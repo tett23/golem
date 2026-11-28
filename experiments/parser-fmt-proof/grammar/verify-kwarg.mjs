@@ -7,7 +7,7 @@ import {traceCases,expectedTrace,traceModelProgram} from './trace-cases.mjs';
 export function verifyKwArg({here,work,lean,growthEnv,original,model,generator}){
  const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/,directory=work)=>{
   const file=join(directory,name+'.lean');
-  const result=spawnSync(lean,output?['-o',join(directory,name+'.olean'),file]:[file],{...growthEnv,cwd:directory,env:{...growthEnv.env,LEAN_PATH:directory===work?growthEnv.env.LEAN_PATH:directory}});
+  const result=spawnSync(lean,output?['-o',join(directory,name+'.olean'),file]:[file],{...growthEnv,cwd:directory,env:{...growthEnv.env,LEAN_PATH:directory===work?growthEnv.env.LEAN_PATH:directory+':'+work}});
   const text=result.stdout+result.stderr;
   if(reject){
    assert.notEqual(result.status,0,name);assert.match(text,pattern);
@@ -17,7 +17,7 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
   }
   return result.stdout;
  };
- for(const name of ['KwArgMetadata','KwArgTrace','KwArgTraceRegression']){
+ for(const name of ['KwArgMetadata','KwArgTraceModel','KwArgTrace','KwArgTraceRegression']){
   if(join(here,name+'.lean')!==join(work,name+'.lean'))copyFileSync(join(here,name+'.lean'),join(work,name+'.lean'));
   const out=compile(name,name!=='KwArgTraceRegression');
   if(name==='KwArgTraceRegression')assert.match(out,/inline KwArg kept its keyword node only/);
@@ -28,32 +28,23 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  assert.equal(rows.length,traceCases.length);
  rows.forEach((row,index)=>assert.deepEqual(row,expectedTrace(traceCases[index])));
  const source=readFileSync(join(here,'KwArgTrace.lean'),'utf8');
+ const modelSource=readFileSync(join(here,'KwArgTraceModel.lean'),'utf8');
  const mutants=[
   ['IgnoreInline','KeywordTrace.body grammar "KwArg"','KeywordTrace.body {grammar with inline := grammar.inline.filter (fun name => name != "KwArg")} "KwArg"'],
   ['WrongDispatch','name == "KeywordArgument"','name == "Word"'],
   ['WrongRule','KeywordTrace.body grammar "KwArg"','KeywordTrace.body grammar "Missing"'],
  ];
- const definitions=text=>{
-  const rows=[];let skipping=false;
-  for(const row of text.split(String.fromCharCode(10))){
-   if(row.startsWith('theorem '))skipping=true;
-   else if(/^(def |#print |end )/.test(row))skipping=false;
-   if(!skipping&&!row.startsWith('#print '))rows.push(row);
-  }
-  return rows.join(String.fromCharCode(10));
- };
  for(const [name,before,after] of mutants){
-  const changed=source.replace(before,after);assert.notEqual(changed,source,name);
-  writeFileSync(join(work,'WrongKwArg'+name+'.lean'),changed);
-  compile('WrongKwArg'+name,false,true);
-  try{
-   writeFileSync(join(work,'KwArgTrace.lean'),definitions(changed));
-   compile('KwArgTrace',true);
-   compile('KwArgTraceRegression',false,true,/missing inline KwArg capture/);
-  }finally{
-   writeFileSync(join(work,'KwArgTrace.lean'),source);
-   compile('KwArgTrace',true);
-  }
+  const directory=join(work,'kwarg-model-'+name);mkdirSync(directory);
+  const changed=modelSource.replace(before,after);assert.notEqual(changed,modelSource,name);
+  writeFileSync(join(directory,'KwArgTraceModel.lean'),changed);
+  compile('KwArgTraceModel',true,false,undefined,directory);
+  writeFileSync(join(directory,'WrongKwArg'+name+'.lean'),source);
+  compile('WrongKwArg'+name,false,true,undefined,directory);
+  writeFileSync(join(directory,'KwArgTrace.lean'),source.slice(0,source.indexOf('\ntheorem '))+'\nend KwArgTrace\n');
+  compile('KwArgTrace',true,false,undefined,directory);
+  copyFileSync(join(here,'KwArgTraceRegression.lean'),join(directory,'KwArgTraceRegression.lean'));
+  compile('KwArgTraceRegression',false,true,/missing inline KwArg capture/,directory);
  }
  assert.match(compile('KwArgTraceRegression'),/inline KwArg kept its keyword node only/);
  const controls=join(work,'kwarg-metadata');mkdirSync(controls);
@@ -101,5 +92,5 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  writeFileSync(join(controls,'Generated.lean'),metadataOnly);
  compile('Generated',true,false,undefined,controls);
  compile('KwArgMetadata',false,false,undefined,controls);
- return {modules:2,metadataControls:1,semanticMutants:mutants.length,runtimeWitnesses:mutants.length,sourceMutants:sourceMutants.length,fixtures:traceCases.length,nativeShapeCounterexamples:sourceMutants.length,nativeScopeControls:1};
+ return {modules:3,metadataControls:1,semanticMutants:mutants.length,runtimeWitnesses:mutants.length,sourceMutants:sourceMutants.length,fixtures:traceCases.length,nativeShapeCounterexamples:sourceMutants.length,nativeScopeControls:1};
 }

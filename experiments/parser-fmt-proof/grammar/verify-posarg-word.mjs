@@ -29,7 +29,7 @@ export function verifyPosargWord({here,work,lean,growthEnv}) {
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'PosArgWordBoundary.lean'),'utf8');
   assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'PosArgWordRuntime.lean'),'import PosArgTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'PosArgWordRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
   const mutants=[
     ['WrongDispatch','name == "Argument"','name == "ArgValue"'],
     ['WrongWrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],
