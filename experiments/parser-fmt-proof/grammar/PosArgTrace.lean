@@ -1,4 +1,4 @@
-import ArgumentTrace
+import ArgumentTraceModel
 import PosArgMetadata
 namespace PosArgTrace
 open PegModel CstWrapper

@@ -1,14 +1,7 @@
+import KwArgTraceModel
 import KeywordTrace
-import KwArgMetadata
 namespace KwArgTrace
 open PegModel CstWrapper
-
-def read (grammar : Grammar) (fuel : Nat) (input : List Char) : KeywordTrace.Result :=
-  if fuel < 2 then .error "fuel"
-  else KeywordTrace.body grammar "KwArg"
-    (fun name args source =>
-      if name == "KeywordArgument" && args.isEmpty then KeywordTrace.keyword grammar (fuel-2) source
-      else KeywordTrace.leaf grammar (fuel-2) name args source) input
 
 theorem I1_quoted_capture (name : WordRoundTrip.Word) (parts : List StringRoundTrip.Part)
     (suffix : List Char) (extra : Nat) (safe : WordRoundTrip.startsComment name.chars = false) :
