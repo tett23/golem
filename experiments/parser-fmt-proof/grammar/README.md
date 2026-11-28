@@ -573,3 +573,11 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `KeywordTraceModel.lean` と `ArgumentTraceModel.lean` は既存の計算定義をそのまま分けたもので、引用値と語の従来の成功と AST の契約は保つ。
 一般の受理や AST 全体を証明したものではなく、非 token の捕捉をエラーにする既存の制限も残る。
 八入力を二入口で本体と比較した成功十二件と、native は成功するがモデルは未対応の四件を分け、既存の変異を保つ範囲と公理を [引数の捕捉文字と残入力](../../../docs/research/0351-argument-prefix-lossless-proof-dependencies.md) に記す。
+
+
+## 位置引数の捕捉と AST 値の対応
+
+`ArgumentLoweringShape.lean` は、計算した捕捉の成功から Word または StringLit の単一 token の形を導き、モデルの変換で値が失われないことへ接続する。
+`ArgumentLoweringCorrespondence.lean` は、同じ捕捉文字と Word 値、または引用符と escape を処理した文字列の値を同時に結ぶ。
+本体との有限比較は既存の十二例のローカル観測を保つが、非 token の全捕捉、本体 AST と通常 fmt の一般的な往復は未完了である。
+値の個数だけでは防げない変更の対照、公理と再現手順は [位置引数の捕捉と AST 値の対応](../../../docs/research/0351-argument-lowering-proof-dependencies.md) に記す。
