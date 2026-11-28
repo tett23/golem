@@ -35,4 +35,9 @@ theorem root_adr0351_i1_all_fuels_inputs_erasure (fuel : Nat) (input : List Char
     KeywordTrace.erase (capture fuel input) =
       PegModel.recognizeEnv Generated.pegGrammar [] fuel (.ref "VarExpr" []) input :=
   I1_erasure fuel input
+theorem root_adr0351_i1_trivia_fields : capture 100 "cinder %%left%% . %%=right%% value7]".toList = .ok (some ([']'],
+    [.node "VarExpr" [.token "ExprIdent" "cinder".toList,
+      .token "Ws" [' '],.token "Comment" "%%left%%".toList,.token "Ws" [' '],
+      .token "Dot" ['.'],.token "Ws" [' '],.token "ProofComment" "%%=right%%".toList,
+      .token "Ws" [' '],.token "ExprIdent" "value7".toList]])) := by rfl
 end VarPathTraceBoundary

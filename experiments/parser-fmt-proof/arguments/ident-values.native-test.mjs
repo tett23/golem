@@ -21,7 +21,7 @@ test('root ADR 0351: identifier tokens match native variable ASTs and ordinary f
       const work=mkdtempSync(join(tmpdir(),'golem-ident-value-'));
       const source='[= '+name+']\n',file=join(work,'a.gm');
       try{
-        const expected={cst:[name],ast:[name]};writeFileSync(file,source);
+        const expected={cst:[name],ast:[name],rendered:name};writeFileSync(file,source);
         assert.deepEqual(JSON.parse(run(probe,[file])),expected);
         run(process.env.GOLEM??'golem',['fmt',file],{cwd:work});
         assert.deepEqual(JSON.parse(run(probe,[file])),expected);
@@ -38,7 +38,7 @@ test('root ADR 0351: identifier tokens match native variable ASTs and ordinary f
       const work=mkdtempSync(join(tmpdir(),'golem-var-path-value-'));
       const source='[= '+text.slice(0,text.length-suffix.length)+']\n',file=join(work,'a.gm');
       try{
-        const expected={cst:names,ast:names};writeFileSync(file,source);
+        const expected={cst:names,ast:names,rendered:text.slice(0,text.length-suffix.length)};writeFileSync(file,source);
         assert.deepEqual(JSON.parse(run(probe,[file])),expected);
         run(process.env.GOLEM??'golem',['fmt',file],{cwd:work});
         assert.deepEqual(JSON.parse(run(probe,[file])),expected);
@@ -50,13 +50,16 @@ test('root ADR 0351: identifier tokens match native variable ASTs and ordinary f
     });
     await t.test('root ADR 0351: proof comment remains outside diagnostic-free VarExpr lowering',()=>{
       const work=mkdtempSync(join(tmpdir(),'golem-var-path-proof-comment-'));
+      const source='[= cinder %%left%% . %%=right%% value7]\n';
       try{
-        const file=join(work,'a.gm');writeFileSync(file,'[= cinder %%left%% . %%=right%% value7]\n');
+        const file=join(work,'a.gm');writeFileSync(file,source);
         for(const [command,args] of [[probe,[file]],[process.env.GOLEM??'golem',['fmt',file]]]){
           const result=spawnSync(command,args,{encoding:'utf8',cwd:work});
           assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.notEqual(result.status,0);
           assert.match(result.stdout+result.stderr,/G01101/);
         }
+      }catch(error){
+        saveProjectFailure('arguments',work,source,error,'var-path-proof-comment','ident-values.native-test.mjs');throw error;
       }finally{rmSync(work,{recursive:true,force:true});}
     });
   }finally{rmSync(compiled,{recursive:true,force:true});}

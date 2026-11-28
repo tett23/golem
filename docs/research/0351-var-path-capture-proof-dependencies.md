@@ -1,5 +1,9 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 変数パスの捕捉と名前列
 
+この文書は checkpoint `89ff44e25de3a2822d778436709adbd11026088c` と、その tree を保つ `12cdbea749d78b5bd312fe3755f9c5b7c97aefaa` の記録である。
+後の [CST の文字列復元](0351-cst-prefix-lossless-proof-dependencies.md) では ES の子を残すモデルへ移行した。
+以下の数値と再現手順は、この文書の checkpoint に対するものである。
+
 ## 対象と範囲
 
 この増分は、変数パスの認識から、捕捉した名前の順序と残入力へ接続する。

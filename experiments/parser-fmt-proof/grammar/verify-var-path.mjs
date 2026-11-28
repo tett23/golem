@@ -33,7 +33,7 @@ export function verifyVarPath({here,work,lean,growthEnv,original}){
       writeFileSync(join(work,'VarPathTraceModel.lean'),changed);compile('VarPathTraceModel',true);
       // A different field order still erases to the same recognizer.  Only the
       // guard mutation is expected to refute the all-input erasure theorem.
-      compile('VarPathTrace',false,erasureRejected);
+      compile('VarPathTrace',!erasureRejected,erasureRejected);
       if(erasureRejected) compile('VarPathKeyword',false,true);
       else {compile('VarPathKeyword',true);compile('VarPathCanonical',false,true);}
       compile('VarPathFixtures',false,true,/different variable path names|missing variable path names|unexpected variable path recognition/);

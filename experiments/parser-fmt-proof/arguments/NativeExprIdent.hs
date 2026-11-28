@@ -17,13 +17,18 @@ idents node = concatMap item (C.nodeChildren node)
     item (C.ElemNode child) = idents child
     item _ = []
 
+variableTexts :: C.Node -> [T.Text]
+variableTexts node =
+  [C.render node | C.nodeKind node == C.NVarExpr]
+    <> concat [variableTexts child | C.ElemNode child <- C.nodeChildren node]
+
 main :: IO ()
 main = do
   [file] <- getArgs
   source <- TIO.readFile file
   let (A.File _ blocks, tree, diagnostics) = P.parseAst (FileId 0) source
   if null diagnostics then pure () else error (show diagnostics)
-  case blocks of
-    [A.Located _ (A.Paragraph [A.Located _ (A.Expr (A.Located _ (A.EVar names)))])] ->
-      B.putStrLn (J.encode (J.object ["cst" J..= idents tree, "ast" J..= names]))
+  case (blocks, variableTexts tree) of
+    ([A.Located _ (A.Paragraph [A.Located _ (A.Expr (A.Located _ (A.EVar names)))])], [rendered]) ->
+      B.putStrLn (J.encode (J.object ["cst" J..= idents tree, "ast" J..= names, "rendered" J..= rendered]))
     _ -> error (show blocks)
