@@ -1,4 +1,5 @@
 import VarPathTraceModel
+import ExpressionTriviaTrace
 import UnboundSequenceTotal
 namespace VarPathTrace
 open PegModel CstWrapper KeywordTrace
@@ -89,8 +90,17 @@ theorem readExpr_erasure (fuel : Nat) (expr : Expr) (input : List Char)
   | succ fuel ih =>
     cases supported with
     | reference name allowed =>
-      simp only [readExpr,allowed,ite_true]
-      exact project_erasure _ _ _ _ _
+      by_cases es : name = "ES"
+      · subst name
+        change erase (ExpressionTriviaTrace.capture (fuel+1) input) = _
+        exact ExpressionTriviaTrace.I1_erasure _ _
+      · have notEs : (name == "ES") = false := by
+          cases h : name == "ES" with
+          | false => rfl
+          | true => exact False.elim (es (eq_of_beq h))
+        have leaf : (name == "Dot" || name == "ExprIdent") = true := by simpa [notEs] using allowed
+        simp only [readExpr,notEs,ite_false,leaf,ite_true]
+        exact project_erasure _ _ _ _ _
     | negative child =>
       simp only [readExpr]
       cases recognizeEnv Generated.pegGrammar [] (fuel+1) (.notPred child) input with

@@ -553,5 +553,15 @@ Word checkpoint の検証記録を保持し、全体の実装、Haskell AST、�
 
 [VarPathCanonical.lean](VarPathCanonical.lean) は、実際の `VarExpr` の捕捉から、ドットで区切った任意長の名前列と残入力を導く。
 名前の字句条件と文字による予約語除外から各子の認識を導き、子の成功や結論の等値を前提にしない。
-`VarPathTrace.lean` は全入力と全 fuel について消去と実認識の等値を示すが、空白やコメントの全 CST の子まで保存するモデルではない。
+`VarPathTrace.lean` は全入力と全 fuel について、捕捉だけを消した結果と実認識の等値を示す。
+後の文字列復元の増分では ES の空白とコメントの子も残し、成功した捕捉の文字と残入力から元の入力を復元する。
 Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` の対照はローカルの既存九観測器の中で検証し、公理、変異と未完の範囲は [変数パスの捕捉と名前列](../../../docs/research/0351-var-path-capture-proof-dependencies.md) に記す。
+
+
+## CST の文字列復元
+
+`SuffixSafety.lean` は任意の実認識の成功から残入力の suffix 性を導き、`CstTokenLossless.lean` は token の捕捉文字へ接続する。
+`ExpressionTriviaLossless.lean` と `VarPathLossless.lean` は、実規則を読む捕捉結果の部分正当性を全入力と fuel について示す。
+失敗時に成功を主張するものではなく、消去一致と既存の名前列の捕捉成功の一般定理を合わせて使う。
+本体の CST の復元、通常 AST と fmt の二十正例はローカル観測器で確認し、全 CST のタグ、全 AST と整形の一般往復は未完了である。
+公理、六変異、有限の本体比較、ローカルと CI の区別は [CST の文字列復元と残入力](../../../docs/research/0351-cst-prefix-lossless-proof-dependencies.md) に記す。

@@ -16,9 +16,9 @@ private theorem es_at (fuel : Nat) (input : List Char) (clean : ExpressionTrivia
   cases fuel with
   | zero => simp at enough <;> omega
   | succ fuel =>
-    change project Generated.pegGrammar "ES" (fuel+1) input [] = _
+    change ExpressionTriviaTrace.capture (fuel+1) input = _
     rw [show fuel+1=input.length+21+(fuel+1-(input.length+21)) by omega]
-    exact empty_es _ _ clean
+    exact ExpressionTriviaTrace.empty_capture _ _ clean
 
 private theorem name_at (fuel : Nat) (name : Name) (suffix : List Char)
     (boundary : ∀ c rest, suffix = c::rest → ExpressionIdentTotal.continues c = false)

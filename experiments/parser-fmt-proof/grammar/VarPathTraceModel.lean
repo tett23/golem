@@ -1,5 +1,6 @@
 import KeywordTrace
 import ExprIdentTrace
+import ExpressionTriviaTraceModel
 namespace VarPathTrace
 open PegModel CstWrapper KeywordTrace
 set_option autoImplicit false
@@ -20,7 +21,8 @@ def readExpr : Nat → Expr → List Char → Result
   | fuel+1, expr, input =>
     match expr with
     | .ref name [] =>
-      if name == "ES" || name == "Dot" || name == "ExprIdent" then
+      if name == "ES" then ExpressionTriviaTrace.capture (fuel+1) input
+      else if name == "Dot" || name == "ExprIdent" then
         CstWrapper.project Generated.pegGrammar name (fuel+1) input []
       else .error "unsupported path reference"
     | .notPred child =>
@@ -44,7 +46,7 @@ inductive Supported : Expr → Prop
       (children : ∀ items ∈ alts, ∀ item ∈ items, Supported item) : Supported (.choice alts)
   | repetition (child : Expr) (supported : Supported child) : Supported (.star child)
 
--- This projection retains names and punctuation, not the complete comment CST.
+-- Capture retains expression trivia tokens; names selects identifier tokens only.
 def rule : Rule :=
   (Generated.pegGrammar.rules.find? (fun rule => rule.name == "VarExpr")).getD default
 
