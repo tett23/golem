@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expectedTrace, traceCases, traceModelProgram, scopeProgram, diagnosticTraceCases, diagnosticModelProgram } from './trace-cases.mjs';
 
 export function verifyTrace({here,work,lean,growthEnv,grammar}) {
-  const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/) => {
-    const file=join(work,name+'.lean');
-    const result=spawnSync(lean,output?['-o',join(work,name+'.olean'),file]:[file],growthEnv);
+  const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/,directory=work) => {
+    const file=join(directory,name+'.lean');
+    const result=spawnSync(lean,output?['-o',join(directory,name+'.olean'),file]:[file],
+      {...growthEnv,cwd:directory,env:{...growthEnv.env,LEAN_PATH:directory+':'+work}});
     const text=result.stdout+result.stderr;
     if(reject) {
       assert.notEqual(result.status,0,name);
@@ -19,10 +20,10 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
     }
     return result.stdout;
   };
-  for(const name of ['KeywordTrace','KeywordTraceRegression','KeywordDiagnosticRegression']) {
+  for(const name of ['KeywordTraceModel','KeywordTrace','KeywordTraceRegression','KeywordDiagnosticRegression']) {
     if(join(here,name+'.lean')!==join(work,name+'.lean'))
       copyFileSync(join(here,name+'.lean'),join(work,name+'.lean'));
-    const out=compile(name,name==='KeywordTrace');
+    const out=compile(name,name==='KeywordTrace'||name==='KeywordTraceModel');
     if(name==='KeywordTraceRegression') assert.match(out,/generated keyword CST and decoded AST matched/);
     if(name==='KeywordDiagnosticRegression') assert.match(out,/modeled G01102 quote predicate matched/);
   }
@@ -37,6 +38,7 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
   writeFileSync(join(work,'TraceScope.lean'),scopeProgram);
   assert.match(compile('TraceScope'),/unsupported non-token capture rejected/);
   const source=readFileSync(join(here,'KeywordTrace.lean'),'utf8');
+  const modelSource=readFileSync(join(here,'KeywordTraceModel.lean'),'utf8');
   const mutants=[
     ['DropChildren','(rest,first++last)','(rest,[])'],
     ['ReverseChildren','(rest,first++last)','(rest,last++first)'],
@@ -50,19 +52,25 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
     ['DropQuoteProjection','.node "KeywordArgument" fields => keywordQuoteCodes fields','.node "KeywordArgument" fields => []'],
   ];
   for(const [name,before,after] of mutants) {
-    const changed=source.replace(before,after);
-    assert.notEqual(changed,source,name);
-    writeFileSync(join(work,'WrongTrace'+name+'.lean'),changed);
-    compile('WrongTrace'+name,false,true);
+    if(modelSource.includes(before)){
+      const directory=join(work,'trace-model-'+name);mkdirSync(directory);
+      writeFileSync(join(directory,'KeywordTraceModel.lean'),modelSource.replace(before,after));
+      compile('KeywordTraceModel',true,false,undefined,directory);
+      writeFileSync(join(directory,'WrongTrace'+name+'.lean'),source);
+      compile('WrongTrace'+name,false,true,undefined,directory);
+    }else{
+      const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+      writeFileSync(join(work,'WrongTrace'+name+'.lean'),changed);compile('WrongTrace'+name,false,true);
+    }
   }
-  const forged=source.replace('.error "unmodeled non-token capture"','.ok (some (rest,[]))');
-  assert.notEqual(forged,source);
+  const forged=modelSource.replace('.error "unmodeled non-token capture"','.ok (some (rest,[]))');
+  assert.notEqual(forged,modelSource);
   try {
-    writeFileSync(join(work,'KeywordTrace.lean'),forged);
+    writeFileSync(join(work,'KeywordTraceModel.lean'),forged);compile('KeywordTraceModel',true);
     compile('KeywordTrace',true);
     compile('TraceScope',false,true,/expected unsupported non-token capture/);
   } finally {
-    writeFileSync(join(work,'KeywordTrace.lean'),source);
+    writeFileSync(join(work,'KeywordTraceModel.lean'),modelSource);compile('KeywordTraceModel',true);
     compile('KeywordTrace',true);
   }
   assert.match(compile('TraceScope'),/unsupported non-token capture rejected/);
@@ -72,5 +80,5 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
     {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'trace-native-cache')}});
   assert.equal(native.status,0,native.stdout+native.stderr);
   assert.match(native.stdout,/Expr/);
-  return {modules:1,proofMutants:mutants.length,runtimeMutants:1,fixtures:traceCases.length,diagnosticFixtures:diagnosticTraceCases.length,nativeScopeControls:1};
+  return {modules:2,proofMutants:mutants.length,runtimeMutants:1,fixtures:traceCases.length,diagnosticFixtures:diagnosticTraceCases.length,nativeScopeControls:1};
 }

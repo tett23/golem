@@ -565,3 +565,11 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 失敗時に成功を主張するものではなく、消去一致と既存の名前列の捕捉成功の一般定理を合わせて使う。
 本体の CST の復元、通常 AST と fmt の二十正例はローカル観測器で確認し、全 CST のタグ、全 AST と整形の一般往復は未完了である。
 公理、六変異、有限の本体比較、ローカルと CI の区別は [CST の文字列復元と残入力](../../../docs/research/0351-cst-prefix-lossless-proof-dependencies.md) に記す。
+
+
+## 引数の捕捉文字の復元
+
+`ArgumentLossless.lean` は、任意の文法と入力で計算した Argument の捕捉が成功したとき、文字列に戻した CST と残入力から元の文字列を復元する。
+`KeywordTraceModel.lean` と `ArgumentTraceModel.lean` は既存の計算定義をそのまま分けたもので、引用値と語の従来の成功と AST の契約は保つ。
+一般の受理や AST 全体を証明したものではなく、非 token の捕捉をエラーにする既存の制限も残る。
+八入力を二入口で本体と比較した成功十二件と、native は成功するがモデルは未対応の四件を分け、既存の変異を保つ範囲と公理を [引数の捕捉文字と残入力](../../../docs/research/0351-argument-prefix-lossless-proof-dependencies.md) に記す。

@@ -7,7 +7,7 @@ import {argumentCases,expectedArgument,argumentModelProgram} from './argument-ca
 export function verifyArgument({here,work,lean,growthEnv,original,model,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/,directory=work)=>{
     const result=spawnSync(lean,output?['-o',join(directory,name+'.olean'),join(directory,name+'.lean')]:[join(directory,name+'.lean')],
-      {...growthEnv,cwd:directory,env:{...growthEnv.env,LEAN_PATH:directory===work?growthEnv.env.LEAN_PATH:directory}});
+      {...growthEnv,cwd:directory,env:{...growthEnv.env,LEAN_PATH:directory===work?growthEnv.env.LEAN_PATH:directory+':'+work}});
     const text=result.stdout+result.stderr;
     if(reject){
       assert.notEqual(result.status,0,name);assert.match(text,pattern);
@@ -17,7 +17,7 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
     }
     return result.stdout;
   };
-  for(const name of ['ArgumentMetadata','ArgumentTrace','ArgumentTraceRegression']) {
+  for(const name of ['ArgumentMetadata','ArgumentTraceModel','ArgumentTrace','ArgumentTraceRegression']) {
     if(join(here,name+'.lean')!==join(work,name+'.lean'))copyFileSync(join(here,name+'.lean'),join(work,name+'.lean'));
     const out=compile(name,name!=='ArgumentTraceRegression');
     if(name==='ArgumentTraceRegression')assert.match(out,/positional word and quoted captures retain their node and kind/);
@@ -27,21 +27,33 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   assert.equal(rows.length,argumentCases.length);
   rows.forEach((row,index)=>assert.deepEqual(row,expectedArgument(argumentCases[index])));
   const source=readFileSync(join(here,'ArgumentTrace.lean'),'utf8');
+  const modelSource=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
   const mutants=[
     ['InlineNode','KeywordTrace.body grammar "Argument"','KeywordTrace.body {grammar with inline := "Argument"::grammar.inline} "Argument"'],
     ['WrongDispatch','name == "ArgValue"','name == "StringLit"'],
     ['WrongValue','.map Argument.positional','.map (fun _ => Argument.positional (.word []))'],
   ];
   for(const [name,before,after] of mutants) {
-    const changed=source.replace(before,after);assert.notEqual(changed,source,name);
-    writeFileSync(join(work,'WrongArgument'+name+'.lean'),changed);
-    compile('WrongArgument'+name,false,true);
-    try {
-      const definitions=changed.slice(0,changed.indexOf('\ntheorem '))+'\nend ArgumentTrace\n';
-      writeFileSync(join(work,'ArgumentTrace.lean'),definitions);compile('ArgumentTrace',true);
-      compile('ArgumentTraceRegression',false,true,/(missing|wrong) positional argument (capture|lowering)/);
-    }finally{
-      writeFileSync(join(work,'ArgumentTrace.lean'),source);compile('ArgumentTrace',true);
+    if(modelSource.includes(before)){
+      const directory=join(work,'argument-model-'+name);mkdirSync(directory);
+      writeFileSync(join(directory,'ArgumentTraceModel.lean'),modelSource.replace(before,after));
+      compile('ArgumentTraceModel',true,false,undefined,directory);
+      writeFileSync(join(directory,'WrongArgument'+name+'.lean'),source);
+      compile('WrongArgument'+name,false,true,undefined,directory);
+      writeFileSync(join(directory,'ArgumentTrace.lean'),source.slice(0,source.indexOf('\ntheorem '))+'\nend ArgumentTrace\n');
+      compile('ArgumentTrace',true,false,undefined,directory);
+      copyFileSync(join(here,'ArgumentTraceRegression.lean'),join(directory,'ArgumentTraceRegression.lean'));
+      compile('ArgumentTraceRegression',false,true,/(missing|wrong) positional argument (capture|lowering)/,directory);
+    }else{
+      const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+      writeFileSync(join(work,'WrongArgument'+name+'.lean'),changed);compile('WrongArgument'+name,false,true);
+      try {
+        const definitions=changed.slice(0,changed.indexOf('\ntheorem '))+'\nend ArgumentTrace\n';
+        writeFileSync(join(work,'ArgumentTrace.lean'),definitions);compile('ArgumentTrace',true);
+        compile('ArgumentTraceRegression',false,true,/(missing|wrong) positional argument (capture|lowering)/);
+      }finally{
+        writeFileSync(join(work,'ArgumentTrace.lean'),source);compile('ArgumentTrace',true);
+      }
     }
   }
   assert.match(compile('ArgumentTraceRegression'),/positional word and quoted captures retain their node and kind/);
@@ -87,6 +99,6 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
     ?line.replaceAll(/line := ([0-9]+)/g,(_,value)=>'line := '+(Number(value)+17)):line).join(String.fromCharCode(10));
   assert.notEqual(metadataOnly,model);writeFileSync(join(controls,'Generated.lean'),metadataOnly);
   compile('Generated',true,false,undefined,controls);compile('ArgumentMetadata',false,false,undefined,controls);
-  return {modules:2,fixtures:argumentCases.length,semanticMutants:mutants.length,runtimeWitnesses:mutants.length,
+  return {modules:3,fixtures:argumentCases.length,semanticMutants:mutants.length,runtimeWitnesses:mutants.length,
     sourceMutants:sourceMutants.length,metadataControls:1,nativeShapeCounterexamples:sourceMutants.length,nativeScopeControls:1};
 }

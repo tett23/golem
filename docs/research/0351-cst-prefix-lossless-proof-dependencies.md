@@ -1,5 +1,9 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): CST の文字列復元と残入力
 
+この文書は checkpoint `cb7d7ebf1046aae23a725e92ac69a1581e7f3700` と、その tree を保つ `d6fbc27f1d1023d1defd25d74a45fd803ea3bc60` の記録である。
+後の [引数の文字復元](0351-argument-prefix-lossless-proof-dependencies.md) では計算定義を証明から分けた。
+以下の数値と再現手順は、この文書の checkpoint に対するものである。
+
 ## 対象と範囲
 
 基準は `12cdbea749d78b5bd312fe3755f9c5b7c97aefaa` と、この変更である。
