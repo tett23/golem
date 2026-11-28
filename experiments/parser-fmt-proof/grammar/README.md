@@ -549,4 +549,9 @@ Word checkpoint の検証記録を保持し、全体の実装、Haskell AST、�
 `ExprIdentTrace.lean` と `ExprIdentCapture.lean` は、既存の識別子の認識から、元の綴りのトークン一つとその名前の読み出しへ接続する。
 文字の条件から捕捉と名前を導く二定理と、任意の入力と fuel で捕捉だけを消す一貫性の一補題を加え、子の成功や結果の一致を前提には置かない。
 共有 36 入力をモデルと実 PEG 入口で比較し、九ファイルの明示的なローカル観測では、そのうち変数として使う十個の名前を本体の AST と通常の整形へ渡す。
-変数の入口の予約語の条件から捕捉を導くこと、変数の名前の列、Haskell の AST と整形の一般的な対応は未完了で、公理、変異、再現手順と保証の範囲は [式の識別子の記録](../../../docs/research/0351-expr-ident-capture-proof-dependencies.md) に記す。
+`ExprIdentCapture.lean` 単独では、変数の入口の予約語の条件から捕捉を導くこと、変数の名前の列、Haskell の AST と整形の一般的な対応は未完了で、公理、変異、再現手順と保証の範囲は [式の識別子の記録](../../../docs/research/0351-expr-ident-capture-proof-dependencies.md) に記す。
+
+[VarPathCanonical.lean](VarPathCanonical.lean) は、実際の `VarExpr` の捕捉から、ドットで区切った任意長の名前列と残入力を導く。
+名前の字句条件と文字による予約語除外から各子の認識を導き、子の成功や結論の等値を前提にしない。
+`VarPathTrace.lean` は全入力と全 fuel について消去と実認識の等値を示すが、空白やコメントの全 CST の子まで保存するモデルではない。
+Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` の対照はローカルの既存九観測器の中で検証し、公理、変異と未完の範囲は [変数パスの捕捉と名前列](../../../docs/research/0351-var-path-capture-proof-dependencies.md) に記す。
