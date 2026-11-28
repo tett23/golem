@@ -126,7 +126,13 @@ Haskell の `Lower.arguments` はキーワード引数から名前と値を取�
 位置情報、全 CST のタグ、全 AST、評価と整形の一般往復も未完了である。
 既存の本体との有限比較を、今回の新しい一般定理の件数には加えない。
 
-Reader の先行増分の全検査を待ち、この増分の全体ハーネスはまだ開始していない。
+先行する Reader の増分 `4232c001a358eaa424e1fe8fef4fef1ecfaffad9` を通常マージし、統合版 `54a5e287952d41850e34b8b901621d457cf1b9b5` を保存した。
+統合後に 44 モジュールを fresh に構築し、位置引数とキーワード引数、認識成功の三つの focused 検査は実終了コード 0 となった。
+対象三組の依存調査も再取得し、元の調査出力とそれぞれ byte 一致した。
+全ハーネスはローカルで実終了コード 0 となった。
+151 規則で未対応選択肢ゼロ、正例の証明モジュール 134 個、変異 398 件、metadata 対照 16 件、本体 parser 167 例を検査した。
+ローカル専用の本体 AST と fmt の 104 テスト、引数の 60 テスト、観測器を漏らさず実行する四つのテストも成功し、失敗と skip はゼロだった。
+前後で形式的な検査の入力と文法、環境ファイルと CLI の計 239 個の SHA はすべて一致した。
 新しい証明の成否はローカルで先に確定し、CI の構成と必須検査には手を加えない。
 
 ## 再現と保存先
@@ -175,6 +181,9 @@ API の赤と依存の構築は `/private/tmp/golem-0351-keyword-lowering-repo-c
 - `_private.KeywordLoweringShape.0.KeywordTrace.sequence.match_2.eq_1`
 - `_private.KeywordLoweringShape.0.KeywordTrace.sequence.match_2.eq_2`
 - `_private.KeywordLoweringShape.0.KeywordTrace.sequence.match_2.eq_3`
+
+統合後の局所検査は `/private/tmp/golem-0351-merged-correspondence-focus-nov29/{build.log,run.log}`、全検査は `/private/tmp/golem-0351-correspondence-full-nov29.{sh,log}` に保存する。
+固定した入力は `/private/tmp/golem-0351-correspondence-frozen-inputs-nov29.json` にある。
 
 ## 全宣言と公理取得の最小コード
 
