@@ -29,7 +29,7 @@ export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   rows.forEach((row,index)=>assert.deepEqual(row,expectedEof(eofWords[index])));
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'EofBoundary.lean'),'utf8');assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'EofRuntime.lean'),'import PosArgTrace\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'EofRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\n#eval'+boundary.split('#eval')[1]);
   for(const [name,before,after] of [
     ['Dispatch','name == "Argument"','name == "ArgValue"'],
     ['Wrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],
