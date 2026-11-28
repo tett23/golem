@@ -9,6 +9,7 @@ export const nativeTests = [
   'lowered-cst.native-test.mjs', 'raw-cst.native-test.mjs',
   'token-values.native-test.mjs', 'trace-values.native-test.mjs',
   'trace-diagnostics.native-test.mjs', 'positional-values.native-test.mjs',
+  'ident-values.native-test.mjs',
 ];
 export function validateNativeTests(directory) {
   const actual = readdirSync(directory).filter(name => name.endsWith('.native-test.mjs')).sort();

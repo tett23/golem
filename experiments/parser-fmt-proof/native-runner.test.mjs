@@ -11,8 +11,8 @@ function fixture(action) {
   try { for(const name of nativeTests)writeFileSync(join(work,name),'');action(work); }
   finally { rmSync(work,{recursive:true,force:true}); }
 }
-test('root ADR 0351: the local native runner includes all eight files',()=>fixture(work=>{
-  assert.equal(nativeTests.length,8);
+test('root ADR 0351: the local native runner includes all nine files',()=>fixture(work=>{
+  assert.equal(nativeTests.length,9);
   assert.deepEqual(validateNativeTests(work),nativeTests);
 }));
 test('root ADR 0351: each missing observer fails rather than silently passing',()=>{

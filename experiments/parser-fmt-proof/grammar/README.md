@@ -492,8 +492,8 @@ node --test experiments/parser-fmt-proof/arguments/positional-values.native-test
 
 ## ローカルでの全実行と CI の境界
 
-新しい native observer は `arguments/*.native-test.mjs` の八ファイルである。
-語と引用値、混合値、CST の token と node、AST への変換、keyword の capture と diagnostic、通常引数の capture を観測する。
+新しい native observer は `arguments/*.native-test.mjs` の九ファイルである。
+語と引用値、混合値、CST の token と node、AST への変換、keyword の capture と diagnostic、通常引数の capture と式の識別子の綴りを観測する。
 上記の GHC、Cabal plan、PEG_HS、Lean と GOLEM を指定し、次で証明と正負の例、変異、全 native observer、既存の引数テストをまとめて実行する。
 失敗しても後続を検査し、最後に失敗を返す。
 
@@ -501,7 +501,7 @@ node --test experiments/parser-fmt-proof/arguments/positional-values.native-test
 sh experiments/parser-fmt-proof/check-local.sh
 ```
 
-`native-runner.mjs` は八ファイルの一覧とディレクトリを照合し、一つでも欠けた場合や、新しい observer が一覧にない場合は失敗する。
+`native-runner.mjs` は九ファイルの一覧とディレクトリを照合し、一つでも欠けた場合や、新しい observer が一覧にない場合は失敗する。
 この検査自体にも、各ファイルの欠落と一覧への追加を試す回帰がある。
 既存の CI は構成と `*.test.mjs` の検査を保ち、新しい native observer はこのローカルの経路で検証する。
 CI の所要時間と成否を、新しい native observer の通過の証拠にはしない。
@@ -542,3 +542,11 @@ Word checkpoint の検証記録を保持し、全体の実装、Haskell AST、�
 語の内部に左角括弧がないことと Word が全入力を消費することからガードを導き、後ろへ仮の区切りを補わない。
 共有十二例を入力末尾まで読む本体の PosArg 入口と比較し、通常原稿全体の受理や Haskell AST と整形の一般的な保証とは区別する。
 公理、変異、全体検証と残件は [入力末尾の語の記録](../../../docs/research/0351-posarg-eof-proof-dependencies.md) に記す。
+
+
+## 式の識別子の捕捉
+
+`ExprIdentTrace.lean` と `ExprIdentCapture.lean` は、既存の識別子の認識から、元の綴りのトークン一つとその名前の読み出しへ接続する。
+文字の条件から捕捉と名前を導く二定理と、任意の入力と fuel で捕捉だけを消す一貫性の一補題を加え、子の成功や結果の一致を前提には置かない。
+共有 36 入力をモデルと実 PEG 入口で比較し、九ファイルの明示的なローカル観測では、そのうち変数として使う十個の名前を本体の AST と通常の整形へ渡す。
+変数の入口の予約語の条件から捕捉を導くこと、変数の名前の列、Haskell の AST と整形の一般的な対応は未完了で、公理、変異、再現手順と保証の範囲は [式の識別子の記録](../../../docs/research/0351-expr-ident-capture-proof-dependencies.md) に記す。

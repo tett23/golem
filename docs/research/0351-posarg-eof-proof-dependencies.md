@@ -270,6 +270,9 @@ native parser は 1 行 2 列で構文の診断を返す。
 
 ## 全体のローカル検証
 
+この節と入力の SHA-256 は、checkpoint `d352f4600527caa5c4b4886788349f9a6765486c` の検証記録である。
+識別子の捕捉を加えた後の検証は、[別の記録](0351-expr-ident-capture-proof-dependencies.md) に記す。
+
 ```sh
 export PATH=/Users/tett23/.ghcup/ghc/9.10.3/bin:$PATH
 export GHC=/Users/tett23/.ghcup/ghc/9.10.3/bin/ghc
