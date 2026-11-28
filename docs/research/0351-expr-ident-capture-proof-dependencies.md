@@ -273,3 +273,6 @@ LEAN_CLOSURE
 | `experiments/parser-fmt-proof/arguments/NativeExprIdent.hs` | `df3cf7f26de92895a644946c89094a0424aaf512d0691b2f44988133800e1202` |
 | `experiments/parser-fmt-proof/arguments/ident-values.native-test.mjs` | `25e3b6aa0b12db0ae691e6489e66e222dd7db21b8e27b205dc3a3bd9df3e089a` |
 | `modules/golem-parser/grammar/Golem.hpeg` | `82c0987f5952d519c27cb137c5fe31c77b5c3d7db6c36cdae902a4b9cec7eefb` |
+
+この文書の全体ハーネスの件数は、checkpoint `ea5facefb6602768d37f53918f4d9051f9a80684` の検証を示す。
+後続の [変数パスの捕捉と名前列](0351-var-path-capture-proof-dependencies.md) は、予約語のガードと任意長の名前列の合成を追加するが、全 AST、全診断と fmt の一般証明は引き続き未完了である。
