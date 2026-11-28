@@ -29,7 +29,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
   rows.forEach((row,index)=>assert.deepEqual(row,expectedBracket(bracketCases[index])));
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'PosArgBracketBoundary.lean'),'utf8');assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'BracketRuntime.lean'),'import PosArgTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'BracketRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
   const mutants=[
     ['Dispatch','name == "Argument"','name == "ArgValue"'],
     ['Wrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],

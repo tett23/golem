@@ -1,5 +1,9 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 引数の捕捉文字と残入力
 
+この記録の再現手順と件数は checkpoint `60bf6ff8d86f622ea5802d7005b92dceb38cbb21` と統合版 `b60ed93a7df1730c929a318fb9a12087ec8a9a66` のものである。
+後の [名前付き引数と位置引数の復元](0351-reader-prefix-lossless-proof-dependencies.md) では共有補題の import を加えたため、後の版で再現するときはその記録のビルド順と環境を使う。
+以前の件数を後の版の依存取得結果として数えない。
+
 ## 対象と範囲
 
 基準は `d6fbc27f1d1023d1defd25d74a45fd803ea3bc60` と、この変更である。

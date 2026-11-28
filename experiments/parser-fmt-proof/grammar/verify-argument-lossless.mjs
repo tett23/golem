@@ -14,7 +14,7 @@ export function verifyArgumentLossless({here,work,lean,growthEnv,original}){
     else{assert.equal(result.status,0,text);assert.doesNotMatch(text,/sorryAx|declaration uses 'sorry'/);}
     return result.stdout;
   };
-  const modules=['ArgumentLossless','ArgumentLosslessBoundary'];
+  const modules=['TraceReaderLossless','ArgumentLossless','ArgumentLosslessBoundary'];
   for(const name of modules){copyFileSync(join(here,name+'.lean'),join(work,name+'.lean'));compile(name,{output:true});}
   const keyword=readFileSync(join(here,'KeywordTraceModel.lean'),'utf8');
   const argument=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
@@ -33,6 +33,7 @@ import CstRender
     const directory=join(work,'argument-lossless-'+name);mkdirSync(directory);
     writeFileSync(join(directory,'KeywordTraceModel.lean'),keywordModel);compile('KeywordTraceModel',{directory,output:true});
     writeFileSync(join(directory,'ArgumentTraceModel.lean'),argumentModel);compile('ArgumentTraceModel',{directory,output:true});
+    copyFileSync(join(here,'TraceReaderLossless.lean'),join(directory,'TraceReaderLossless.lean'));compile('TraceReaderLossless',{directory,output:true});
     copyFileSync(join(here,'ArgumentLossless.lean'),join(directory,'ArgumentLossless.lean'));compile('ArgumentLossless',{directory,reject:true});
     writeFileSync(join(directory,'ArgumentLosslessRuntime.lean'),runtime);compile('ArgumentLosslessRuntime',{directory,reject:true,pattern:/different argument reconstruction/});
   }
