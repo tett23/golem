@@ -588,4 +588,5 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `ExprIdentLoweringShape.lean` と `VarPathLoweringShape.lean` は、捕捉成功から到達する子の形を導き、変換用の識別子の分類と既存の名前の射影を接続する。
 `TriviaIdentifierExclusion.lean` は式中の空白とコメントが平坦な三種の token だけであることを導き、node の内部に隠れた識別子も排除する。
 `VarPathRecognitionLowering.lean` は既存の無条件の消去定理を使い、生の認識成功から同じ捕捉形と名前の射影へ接続する。
-本体の Haskell の変換全体、名前の非空と字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
+`VarPathNonemptyNames.lean` は捕捉成功から先頭の識別子 token を導き、名前の列が空でないことへ接続する。
+本体の Haskell の変換全体、個々の名前の payload 文字列の非空と字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。

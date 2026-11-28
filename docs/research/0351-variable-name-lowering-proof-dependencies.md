@@ -4,8 +4,9 @@
 
 開始時の基準は `9ed4fff8a3bff7d4e44d8a9fb52920258c6325a3` と、この変更である。
 Reader の増分を含む main `c734ae0c7e1a18904c705725ac7d1f71ce5f0a88` を通常マージし、`000109220b8786f61f734a1bf556d0d14c8cbe1e` へ統合した。
-新しい十ファイルと、その依存の計算はこの統合で変わっていない。
-Lean 4.7.0 で一般定理 27 本と境界 28 件を確認したが、root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md) 全体は未完了である。
+この統合で既存の十ファイルと、その依存の計算は変わっていない。
+その後、名前の列の非空性を扱う二ファイルを追加した。
+Lean 4.7.0 で一般定理 32 本と境界 33 件を確認したが、root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md) 全体は未完了である。
 製品の parser、公開 IR、CI の構成と予算は変えていない。
 
 既存の [変数の捕捉](0351-var-path-capture-proof-dependencies.md) は、認識結果と捕捉した名前などを扱った。
@@ -54,11 +55,18 @@ Lean 4.7.0 で一般定理 27 本と境界 28 件を確認したが、root [ADR 
 その結果へ新しい名前の定理を適用し、捕捉成功、単一の node と変換用の名前の射影を一つに接続する。
 全 Haskell parser の実行や原稿全体の AST の同値を、この接続だけで保証したとは扱わない。
 
+## 名前の列の非空性
+
+`VarPathNonemptyNames` は、捕捉成功だけから子の先頭に `ExprIdent` token があることを導く。
+実規則の先読みと必須の識別子、後続の列の順序を内部で分解し、名前の列が空でないことへ接続する。
+個々の token の payload 文字列が非空であることは、この定理の結論ではなく未完了である。
+字句妥当性や子の捕捉成功、先頭の形を公開前提には追加しない。
+
 ## 手書きの定理と定義
 
-対象は五つの本体モジュールで、境界の五モジュールの 28 式は依存件数へ含めない。
-手書きは一般定理 27 本と定義五つの計 32 宣言である。
-公開 17 宣言と private 15 宣言で、公開定理は 12 本である。
+対象は六つの本体モジュールで、境界の六モジュールの 33 式は依存件数へ含めない。
+手書きは一般定理 32 本と定義五つの計 37 宣言である。
+公開 19 宣言と private 18 宣言で、公開定理は 14 本である。
 表の private 名も完全名で示す。
 
 | 宣言 | 位置 | 範囲 | 前提と結論 |
@@ -95,16 +103,22 @@ Lean 4.7.0 で一般定理 27 本と境界 28 件を確認したが、root [ADR 
 | `_private.VarPathLoweringShape.0.VarPathLoweringShape.fields_names` | [203 行](../../experiments/parser-fmt-proof/grammar/VarPathLoweringShape.lean#L203) | private | 平坦な五タグの条件から二つの名前の射影の一致を導く。 |
 | `VarPathLoweringShape.I1_names` | [215 行](../../experiments/parser-fmt-proof/grammar/VarPathLoweringShape.lean#L215) | 公開 | 変数の捕捉成功から VarExpr の子と二つの名前の射影を接続する。 |
 | `VarPathRecognitionLowering.I1_recognition_lowering` | [7 行](../../experiments/parser-fmt-proof/grammar/VarPathRecognitionLowering.lean#L7) | 公開 | 同 fuel の実認識成功から捕捉形と名前の射影へ接続する。 |
+| `VarPathNonemptyNames.I1_capture_head` | [68 行](../../experiments/parser-fmt-proof/grammar/VarPathNonemptyNames.lean#L68) | 公開 | 捕捉成功だけから単一 VarExpr node の子が識別子 token で始まることを導く。 |
+| `VarPathNonemptyNames.I1_names_nonempty` | [88 行](../../experiments/parser-fmt-proof/grammar/VarPathNonemptyNames.lean#L88) | 公開 | 捕捉成功だけから名前の列が空でないことを導く。 |
+| `_private.VarPathNonemptyNames.0.VarPathNonemptyNames.body_head` | [39 行](../../experiments/parser-fmt-proof/grammar/VarPathNonemptyNames.lean#L39) | private | 実 VarExpr の本体の成功から先頭の識別子 token を導く。 |
+| `_private.VarPathNonemptyNames.0.VarPathNonemptyNames.ident_sequence` | [12 行](../../experiments/parser-fmt-proof/grammar/VarPathNonemptyNames.lean#L12) | private | 必須識別子から始まる列の成功から、先頭の識別子 token を導く。 |
+| `_private.VarPathNonemptyNames.0.VarPathNonemptyNames.one_choice` | [7 行](../../experiments/parser-fmt-proof/grammar/VarPathNonemptyNames.lean#L7) | private | 一個の選択肢の計算がその列の計算と一致する。 |
 
-生成 129 宣言は公開 19 個と private 110 個で、分岐、列の計算や再帰の展開などに由来する。
-全対象は 80 定理、80 定義と生成実行用の axiom 一個の計 161 宣言である。
+生成 182 宣言は公開 19 個と private 163 個で、分岐、列の計算や再帰の展開などに由来する。
+全対象は 108 定理、110 定義と生成実行用の axiom 一個の計 219 宣言である。
 旧四モジュールの調査は 79 定理と 80 定義と axiom 一個であり、最後の接続で定理一個だけが増えた。
-元の調査を上書きせず、五モジュールの記録を別に保存した。
+五モジュールでは 80 定理と 80 定義と axiom 一個だった。
+今回の非空性の接続で定理 28 個と定義 30 個が増え、元の調査を上書きせず六モジュールの記録を別に保存した。
 
 ## 公理と論理依存
 
-全 80 定理の型、証明項、直接参照と `#print axioms` を取得した。
-標準三公理を使う十本、`propext` だけの 26 本、公理なしの 44 本だった。
+全 108 定理の型、証明項、直接参照と `#print axioms` を取得した。
+標準三公理を使う 12 本、`propext` だけの 32 本、公理なしの 64 本だった。
 `propext` は命題の同値から等式を得る Prop の公理である。
 `Quot.sound` は商の関係から等式を得る Prop の公理である。
 `Classical.choice` は非空の型から値を選び、Prop ではない。
@@ -112,15 +126,15 @@ Lean 4.7.0 で一般定理 27 本と境界 28 件を確認したが、root [ADR 
 
 独自の論理公理はない。
 `sorry`、`admit` と `sorryAx` の使用と間接依存もない。
-80 定義のうち safe は 24 個、unsafe は生成された 56 個で、partial はない。
+110 定義のうち safe は 31 個、unsafe は生成された 79 個で、partial はない。
 生成実行用の `List.filterMap` の unsafe axiom 一個は関数型であり、Prop ではない。
 完全名は `List.filterMap._at.ExprIdentConvertedNames.names._spec_1`、型は `(x : List CstWrapper.Element) → (fun x => (fun x => List (List Char)) x) x` である。
 この宣言は論理 closure には参照されていない。
 
-全定理の型と証明項から、定義と opaque の本体、recursor の規則の右辺までたどった和集合は 1,225 定数だった。
+全定理の型と証明項から、定義と opaque の本体、recursor の規則の右辺までたどった和集合は 1,253 定数だった。
 unsafe 定義、partial 定義、unsafe axiom と欠けた参照はすべてゼロだった。
-旧四モジュールの 1,168 定数との差は 57 定数である。
-生成実行用の `_cstage2` など 36 宣言の Prop 分類が取得できなかったことは、論理参照の欠落とは区別する。
+旧五モジュールの 1,225 定数との差は 28 定数である。
+生成実行用の `_cstage2` など 52 宣言の Prop 分類が取得できなかったことは、論理参照の欠落とは区別する。
 
 ### 公理の依存図
 
@@ -128,11 +142,11 @@ unsafe 定義、partial 定義、unsafe axiom と欠けた参照はすべてゼ�
 
 ```mermaid
 flowchart LR
-  P[propext] --> Three[標準三公理10本]
+  P[propext] --> Three[標準三公理12本]
   Q[Quot.sound] --> Three
   C[Classical.choice] --> Three
-  P --> OnlyP[propextだけ26本]
-  None[公理なし44本]
+  P --> OnlyP[propextだけ32本]
+  None[公理なし64本]
   Runtime[生成実行用unsafe axiom1は論理依存なし]
 ```
 
@@ -144,125 +158,138 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  N0["ExprIdentConvertedNames.names"]
+  N0["ExprIdentConvertedNames.I1_capture_lower"]
   N1["ExprIdentConvertedNames.I1_capture_names"]
-  N2["ExprIdentConvertedNames.I1_capture_lower"]
+  N2["ExprIdentConvertedNames.names"]
   N3["ExprIdentLoweringShape.I1_capture_shape"]
   N4["ExprIdentLoweringShape.I1_read_value"]
-  N5["TriviaIdentifierExclusion.Fields"]
-  N6["TriviaIdentifierExclusion.Excluded"]
-  N7["TriviaIdentifierExclusion.project_excluded"]
-  N8["TriviaIdentifierExclusion.append_excluded"]
-  N9["TriviaIdentifierExclusion.sequence_excluded"]
-  N10["TriviaIdentifierExclusion.choices_excluded"]
-  N11["TriviaIdentifierExclusion.finish_excluded"]
-  N12["TriviaIdentifierExclusion.es_supported"]
-  N13["TriviaIdentifierExclusion.comment_supported"]
-  N14["TriviaIdentifierExclusion.readExpr_excluded"]
-  N15["TriviaIdentifierExclusion.capture_excluded"]
-  N16["TriviaIdentifierExclusion.I1_token_tags"]
-  N17["TriviaIdentifierExclusion.fields_empty"]
-  N18["TriviaIdentifierExclusion.I1_capture"]
-  N19["VarPathLoweringShape.Fields"]
-  N20["VarPathLoweringShape.Excluded"]
-  N21["VarPathLoweringShape.project_excluded"]
-  N22["VarPathLoweringShape.trivia_excluded"]
-  N23["VarPathLoweringShape.append_excluded"]
-  N24["VarPathLoweringShape.sequence_excluded"]
-  N25["VarPathLoweringShape.choices_excluded"]
-  N26["VarPathLoweringShape.actual_supported"]
-  N27["VarPathLoweringShape.readExpr_excluded"]
-  N28["VarPathLoweringShape.I1_capture_shape"]
-  N29["VarPathLoweringShape.fields_names"]
-  N30["VarPathLoweringShape.I1_names"]
-  N31["VarPathRecognitionLowering.I1_recognition_lowering"]
-  N0 --> N1
+  N5["TriviaIdentifierExclusion.Excluded"]
+  N6["TriviaIdentifierExclusion.Fields"]
+  N7["TriviaIdentifierExclusion.I1_capture"]
+  N8["TriviaIdentifierExclusion.I1_token_tags"]
+  N9["TriviaIdentifierExclusion.capture_excluded"]
+  N10["TriviaIdentifierExclusion.readExpr_excluded"]
+  N11["VarPathLoweringShape.Excluded"]
+  N12["VarPathLoweringShape.Fields"]
+  N13["VarPathLoweringShape.I1_capture_shape"]
+  N14["VarPathLoweringShape.I1_names"]
+  N15["VarPathLoweringShape.readExpr_excluded"]
+  N16["VarPathNonemptyNames.I1_capture_head"]
+  N17["VarPathNonemptyNames.I1_names_nonempty"]
+  N18["VarPathRecognitionLowering.I1_recognition_lowering"]
+  N19["TriviaIdentifierExclusion.append_excluded"]
+  N20["TriviaIdentifierExclusion.choices_excluded"]
+  N21["TriviaIdentifierExclusion.comment_supported"]
+  N22["TriviaIdentifierExclusion.es_supported"]
+  N23["TriviaIdentifierExclusion.fields_empty"]
+  N24["TriviaIdentifierExclusion.finish_excluded"]
+  N25["TriviaIdentifierExclusion.project_excluded"]
+  N26["TriviaIdentifierExclusion.sequence_excluded"]
+  N27["VarPathLoweringShape.actual_supported"]
+  N28["VarPathLoweringShape.append_excluded"]
+  N29["VarPathLoweringShape.choices_excluded"]
+  N30["VarPathLoweringShape.fields_names"]
+  N31["VarPathLoweringShape.project_excluded"]
+  N32["VarPathLoweringShape.sequence_excluded"]
+  N33["VarPathLoweringShape.trivia_excluded"]
+  N34["VarPathNonemptyNames.body_head"]
+  N35["VarPathNonemptyNames.ident_sequence"]
+  N36["VarPathNonemptyNames.one_choice"]
+  N2 --> N0
+  N3 --> N0
+  N2 --> N1
   N3 --> N1
-  N0 --> N2
-  N3 --> N2
   N3 --> N4
-  N5 --> N6
-  N6 --> N7
-  N5 --> N7
-  N5 --> N8
+  N6 --> N5
+  N2 --> N7
+  N23 --> N7
+  N8 --> N7
   N6 --> N8
-  N6 --> N9
-  N8 --> N9
-  N6 --> N10
-  N6 --> N11
-  N5 --> N11
-  N6 --> N14
-  N7 --> N14
-  N11 --> N14
+  N5 --> N8
+  N9 --> N8
+  N5 --> N9
+  N10 --> N9
+  N5 --> N10
+  N25 --> N10
+  N24 --> N10
+  N22 --> N10
+  N21 --> N10
+  N20 --> N10
+  N26 --> N10
+  N19 --> N10
+  N12 --> N11
+  N12 --> N13
+  N11 --> N13
+  N15 --> N13
+  N27 --> N13
   N12 --> N14
+  N2 --> N14
   N13 --> N14
-  N10 --> N14
-  N9 --> N14
-  N8 --> N14
-  N6 --> N15
-  N14 --> N15
-  N5 --> N16
-  N6 --> N16
-  N15 --> N16
-  N5 --> N17
-  N0 --> N17
-  N0 --> N18
-  N17 --> N18
-  N16 --> N18
-  N19 --> N20
-  N20 --> N21
-  N19 --> N21
-  N20 --> N22
-  N5 --> N22
-  N16 --> N22
-  N19 --> N23
-  N20 --> N23
-  N20 --> N24
-  N23 --> N24
-  N20 --> N25
-  N20 --> N27
-  N22 --> N27
-  N21 --> N27
-  N25 --> N27
-  N24 --> N27
-  N23 --> N27
-  N19 --> N28
-  N20 --> N28
-  N27 --> N28
-  N26 --> N28
-  N19 --> N29
-  N0 --> N29
-  N19 --> N30
-  N0 --> N30
-  N28 --> N30
-  N29 --> N30
-  N0 --> N31
-  N19 --> N31
-  N30 --> N31
-  Existing[VarPathTrace.I1_erasure] --> N31
+  N30 --> N14
+  N11 --> N15
+  N33 --> N15
+  N31 --> N15
+  N29 --> N15
+  N32 --> N15
+  N28 --> N15
+  N34 --> N16
+  N16 --> N17
+  N2 --> N18
+  N12 --> N18
+  N14 --> N18
+  N6 --> N19
+  N5 --> N19
+  N5 --> N20
+  N6 --> N23
+  N2 --> N23
+  N5 --> N24
+  N6 --> N24
+  N5 --> N25
+  N6 --> N25
+  N5 --> N26
+  N19 --> N26
+  N12 --> N28
+  N11 --> N28
+  N11 --> N29
+  N12 --> N30
+  N2 --> N30
+  N11 --> N31
+  N12 --> N31
+  N11 --> N32
+  N28 --> N32
+  N11 --> N33
+  N6 --> N33
+  N8 --> N33
+  N36 --> N34
+  N35 --> N34
+  N3 --> N35
+  Existing[VarPathTrace.I1_erasure] --> N18
 ```
 
 ## 赤と変異の対照
 
 リポジトリに新しい API がない赤を先に保存した。
 実 `Golem.hpeg` から生成した `Generated.sourceSha256` が入力の SHA と一致した。
-十ソースを試作とリポジトリと新しい cache で byte 比較し、全依存と逆依存の 36 モジュールを旧 olean なしで構築した。
-一般定理 27 本と境界 28 件はローカル Lean で成功した。
+十二ソースを試作とリポジトリと新しい cache で byte 比較し、全依存と逆依存の 38 モジュールを旧 olean なしで構築した。
+一般定理 32 本と境界 33 件はローカル Lean で成功した。
 
-新しい検査には五つの計算変異を接続した。
+新しい検査には六つの計算変異を接続した。
 単一識別子の捕捉を二重にする変異は計算のコンパイル後に捕捉形の一般定理が拒否する。
 変換後の payload を空にする変異は、形が同じままでも名前の対応の一般定理が拒否する。
 trivia に `Ident` token を加える場合と、`ES` node の内部へ同じ token を隠す場合は、平坦な token 列の一般定理が拒否する。
 後の node の対照は二つの直接の名前の射影が空のままでも、子を展開すると識別子が見えることを区別する。
 
-最後の変異は、捕捉を変えず名前の列だけを逆順にする。
+五番目の変異は、捕捉を変えず名前の列だけを逆順にする。
 元の捕捉形の命題と証明は通るが、名前の対応の一般定理と二つの異なる名前の実行対照が拒否する。
 古い canonical の証明の失敗を新しい拒否には数えない。
 既存の消去定理を使う最後の接続を、新しい parser の動作の変異として数えてもいない。
 
+六番目の変異は、変数パスの捕捉から先頭の識別子 token だけを除く。
+元の名前の計算は保持したまま新しい非空性の証明が拒否し、単一の名前が空列へ変わる対照と二つの名前の先頭が失われる対照も残す。
+
 各変異は fresh な計算だけのモジュールをコンパイルしてから、原文の新しい一般証明を検査する。
 未知名、import、構文と計算の深さの失敗を意味の拒否へ数えない。
-局所の検査は十モジュール、五つの意味変異と五つの実行対照、閉じた 15 式を含み、実終了コード 0 となった。
+局所の検査は十二モジュール、六つの意味変異と六つの実行対照、閉じた 18 式を含み、実終了コード 0 となった。
 全ハーネスはまだこの増分で実行していない。
 
 ## 本体との境界と再現
@@ -271,7 +298,7 @@ trivia に `Ident` token を加える場合と、`ES` node の内部へ同じ to
 既存のローカル専用観測器の本体 AST と fmt の有限比較は保持するが、今回その Haskell 側の対象を増やしたとは主張しない。
 新しい MJS の局所検査は Lean だけを使い、新しい GHC の依存や CI の観測器を追加していない。
 
-名前の非空と字句妥当性、本体の Haskell の変換全体との一般一致、原稿位置、全 AST と評価と fmt の往復は未完了である。
+個々の名前の payload 文字列の非空と字句妥当性、本体の Haskell の変換全体との一般一致、原稿位置、全 AST と評価と fmt の往復は未完了である。
 この成功条件付きの接続だけで root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md) の全受入条件を完了にしない。
 
 | 入力 | SHA-256 |
@@ -286,11 +313,14 @@ trivia に `Ident` token を加える場合と、`ES` node の内部へ同じ to
 | `VarPathLoweringShapeBoundary.lean` | `dc1af6d2323569855af6f664ba77e5ccc0c9a0c0033e255942650333e4e6f7d9` |
 | `VarPathRecognitionLowering.lean` | `08dd3310ecd6e46f67d5fd4c7340c254b5afcb8b89ee19f3ccc383903800bac1` |
 | `VarPathRecognitionLoweringBoundary.lean` | `980ed650c889d7fd6a46774168cb9e7a193be6ee1ba33c24e0d5378ec0162ca2` |
+| `VarPathNonemptyNames.lean` | `aa706632355b32c5bf6fc6d99dc6f9312555a6d2e12967fe53de649b4b408116` |
+| `VarPathNonemptyNamesBoundary.lean` | `a20c4347e725f3162b0408c1635e704cb588f0bc89fa47f8c18a81c14e6bf1c5` |
 
-新しい接続を含む fresh な構築は `/private/tmp/golem-0351-varpath-lowering-bridge-repo-cache-nov29` に保存した。
-元の四モジュールの調査は `/private/tmp/golem-0351-varpath-lowering-survey-nov29`、五モジュールの調査は `/private/tmp/golem-0351-varpath-lowering-bridge-survey-nov29` に分けた。
+新しい接続を含む fresh な構築は `/private/tmp/golem-0351-varpath-lowering-nonempty-repo-cache-nov29` に保存した。
+元の四モジュールの調査は `/private/tmp/golem-0351-varpath-lowering-survey-nov29`、五モジュールの調査は `/private/tmp/golem-0351-varpath-lowering-bridge-survey-nov29`、六モジュールの調査は `/private/tmp/golem-0351-varpath-lowering-nonempty-survey-nov29` に分けた。
 型、証明項と公理の実出力、論理 closure、生成宣言の安全性と SHA の記録を含む。
 最初の八モジュールの局所検査は `/private/tmp/golem-0351-identifier-lowering-focus-nov29`、最後の接続を含む検査は `/private/tmp/golem-0351-identifier-lowering-bridge-focus-nov29` にある。
+十二モジュールと六変異の最終局所検査は `/private/tmp/golem-0351-identifier-lowering-nonempty-focus-nov29` にある。
 
 ```sh
 export PATH=/Users/tett23/.ghcup/ghc/9.10.3/bin:$PATH
@@ -308,7 +338,7 @@ PEG のバイナリーは pin `4b4adc7046a14d18c8eec711f18dbcaa9b059cca` に対�
 
 ## 生成定理の一覧
 
-生成 53 定理の完全名を、分岐と再帰の等式や特殊化した計算の補助定理として環境から取得した。
+生成 76 定理の完全名を、分岐と再帰の等式や特殊化した計算の補助定理として環境から取得した。
 型と証明項も手書きの一般定理と同じ調査に含める。
 
 - `TriviaIdentifierExclusion._auxLemma.1`
@@ -364,6 +394,29 @@ PEG のバイナリーは pin `4b4adc7046a14d18c8eec711f18dbcaa9b059cca` に対�
 - `_private.VarPathLoweringShape.0.VarPathTrace.sequence.match_1.eq_3`
 - `_private.VarPathLoweringShape.0.VarPathTrace.sequence.match_2.eq_1`
 - `_private.VarPathLoweringShape.0.VarPathTrace.sequence.match_2.eq_2`
+- `_private.VarPathNonemptyNames.0.ExprIdentTrace.lower.match_1.eq_1`
+- `_private.VarPathNonemptyNames.0.ExprIdentTrace.lower.match_1.eq_2`
+- `_private.VarPathNonemptyNames.0.List.filterMap._eq_1`
+- `_private.VarPathNonemptyNames.0.List.filterMap._eq_2`
+- `_private.VarPathNonemptyNames.0.List.foldlM._eq_1`
+- `_private.VarPathNonemptyNames.0.List.foldlM._eq_2`
+- `_private.VarPathNonemptyNames.0.List.foldlM.match_1.eq_1`
+- `_private.VarPathNonemptyNames.0.List.foldlM.match_1.eq_2`
+- `_private.VarPathNonemptyNames.0.List.isEmpty.match_1.eq_1`
+- `_private.VarPathNonemptyNames.0.List.isEmpty.match_1.eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.names.match_1.eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.names.match_1.eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.readExpr._eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.readExpr._eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.readExpr.match_2.eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.readExpr.match_2.eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence._eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence._eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence.match_1.eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence.match_1.eq_2`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence.match_1.eq_3`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence.match_2.eq_1`
+- `_private.VarPathNonemptyNames.0.VarPathTrace.sequence.match_2.eq_2`
 
 ## 全宣言と公理取得の最小コード
 
@@ -374,8 +427,9 @@ PEG のバイナリーは pin `4b4adc7046a14d18c8eec711f18dbcaa9b059cca` に対�
 ```lean
 import Lean
 import VarPathRecognitionLowering
+import VarPathNonemptyNames
 open Lean Elab Command Meta
-def handwritten : List String := ["ExprIdentLoweringShape.I1_capture_shape","ExprIdentLoweringShape.I1_read_value","ExprIdentConvertedNames.names","ExprIdentConvertedNames.I1_capture_names","ExprIdentConvertedNames.I1_capture_lower","TriviaIdentifierExclusion.Fields","TriviaIdentifierExclusion.Excluded","TriviaIdentifierExclusion.project_excluded","TriviaIdentifierExclusion.append_excluded","TriviaIdentifierExclusion.sequence_excluded","TriviaIdentifierExclusion.choices_excluded","TriviaIdentifierExclusion.finish_excluded","TriviaIdentifierExclusion.es_supported","TriviaIdentifierExclusion.comment_supported","TriviaIdentifierExclusion.readExpr_excluded","TriviaIdentifierExclusion.capture_excluded","TriviaIdentifierExclusion.I1_token_tags","TriviaIdentifierExclusion.fields_empty","TriviaIdentifierExclusion.I1_capture","VarPathLoweringShape.Fields","VarPathLoweringShape.Excluded","VarPathLoweringShape.project_excluded","VarPathLoweringShape.trivia_excluded","VarPathLoweringShape.append_excluded","VarPathLoweringShape.sequence_excluded","VarPathLoweringShape.choices_excluded","VarPathLoweringShape.actual_supported","VarPathLoweringShape.readExpr_excluded","VarPathLoweringShape.I1_capture_shape","VarPathLoweringShape.fields_names","VarPathLoweringShape.I1_names","VarPathRecognitionLowering.I1_recognition_lowering"]
+def handwritten : List String := ["ExprIdentLoweringShape.I1_capture_shape","ExprIdentLoweringShape.I1_read_value","ExprIdentConvertedNames.names","ExprIdentConvertedNames.I1_capture_names","ExprIdentConvertedNames.I1_capture_lower","TriviaIdentifierExclusion.Fields","TriviaIdentifierExclusion.Excluded","TriviaIdentifierExclusion.project_excluded","TriviaIdentifierExclusion.append_excluded","TriviaIdentifierExclusion.sequence_excluded","TriviaIdentifierExclusion.choices_excluded","TriviaIdentifierExclusion.finish_excluded","TriviaIdentifierExclusion.es_supported","TriviaIdentifierExclusion.comment_supported","TriviaIdentifierExclusion.readExpr_excluded","TriviaIdentifierExclusion.capture_excluded","TriviaIdentifierExclusion.I1_token_tags","TriviaIdentifierExclusion.fields_empty","TriviaIdentifierExclusion.I1_capture","VarPathLoweringShape.Fields","VarPathLoweringShape.Excluded","VarPathLoweringShape.project_excluded","VarPathLoweringShape.trivia_excluded","VarPathLoweringShape.append_excluded","VarPathLoweringShape.sequence_excluded","VarPathLoweringShape.choices_excluded","VarPathLoweringShape.actual_supported","VarPathLoweringShape.readExpr_excluded","VarPathLoweringShape.I1_capture_shape","VarPathLoweringShape.fields_names","VarPathLoweringShape.I1_names","VarPathRecognitionLowering.I1_recognition_lowering","VarPathNonemptyNames.one_choice","VarPathNonemptyNames.ident_sequence","VarPathNonemptyNames.body_head","VarPathNonemptyNames.I1_capture_head","VarPathNonemptyNames.I1_names_nonempty"]
 
 def constKind : ConstantInfo → String
   | .axiomInfo _ => "axiom"
@@ -398,7 +452,7 @@ def actualRefs (ci : ConstantInfo) : Array Name :=
 
 run_cmd do
   let env ← getEnv
-  let modules : List Name := [`ExprIdentLoweringShape,`ExprIdentConvertedNames,`TriviaIdentifierExclusion,`VarPathLoweringShape,`VarPathRecognitionLowering]
+  let modules : List Name := [`ExprIdentLoweringShape,`ExprIdentConvertedNames,`TriviaIdentifierExclusion,`VarPathLoweringShape,`VarPathRecognitionLowering,`VarPathNonemptyNames]
   let target := env.constants.toList.filter fun (name,_) =>
     match env.getModuleIdxFor? name with
     | none => false

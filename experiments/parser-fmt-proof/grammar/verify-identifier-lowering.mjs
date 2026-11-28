@@ -19,7 +19,8 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   'ExprIdentConvertedNames','ExprIdentConvertedNamesBoundary',
   'TriviaIdentifierExclusion','TriviaIdentifierExclusionBoundary',
   'VarPathLoweringShape','VarPathLoweringShapeBoundary',
-  'VarPathRecognitionLowering','VarPathRecognitionLoweringBoundary'];
+  'VarPathRecognitionLowering','VarPathRecognitionLoweringBoundary',
+  'VarPathNonemptyNames','VarPathNonemptyNamesBoundary'];
  for(const name of modules){copyFileSync(join(here,name+'.lean'),join(work,name+'.lean'));compile(name,{output:true});}
  const once=(text,needle,replacement)=>{assert.equal(text.split(needle).length,2,needle);return text.replace(needle,replacement);};
  const originalIdent=source('ExprIdentTrace');
@@ -79,6 +80,19 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   put(dir,'Runtime',pathRuntime);compile('Runtime',{dir,reject:true,pattern:/name order reversed/});
   put(dir,'Counterexample','import VarPathTraceModel\nexample : VarPathTrace.capture 100 "cinder.value7]".toList = .ok (some ([\']\'],[.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList,"cinder".toList])) := by rfl\nexample : VarPathTrace.names [.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]] ≠ ["cinder".toList,"value7".toList] := by decide\n');compile('Counterexample',{dir});
  }
- return {modules:modules.length,semanticMutants:5,runtimeWitnesses:5,closedWitnesses:15,
-  baselineRuntimeControls:4,shapeOnlyControls:1,projectionScopeControls:3};
+ {
+  const dir=directory('drop-first');let model=source('VarPathTraceModel');
+  model=once(model,'def capture :','def originalCapture :');
+  const replacement='def capture (fuel : Nat) (input : List Char) : Result :=\n  (originalCapture fuel input).map (fun result => result.map fun (rest,fields) =>\n    (rest,fields.map fun field => match field with\n      | .node "VarExpr" (.token "ExprIdent" _ :: tail) => .node "VarExpr" tail\n      | other => other))\n\ndef names (';
+  model=once(model,'def names (',replacement);
+  put(dir,'VarPathTraceModel',model);compile('VarPathTraceModel',{dir,output:true});
+  preserve(dir,'VarPathNonemptyNames');compile('VarPathNonemptyNames',{dir,reject:true});
+  const runtime='import VarPathTraceModel\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := VarPathTrace.capture 100 "cinder]".toList\n    | throw (IO.userError "unexpected miss")\n  if (VarPathTrace.names fields).isEmpty then throw (IO.userError "empty names after successful capture")\n';
+  put(work,'IdentifierNonemptyBaseline',runtime);compile('IdentifierNonemptyBaseline');
+  put(dir,'Runtime',runtime);compile('Runtime',{dir,reject:true,pattern:/empty names after successful capture/});
+  const counter='import VarPathTraceModel\nexample : VarPathTrace.capture 100 "cinder]".toList = .ok (some ([\']\'],[.node "VarExpr" []])) := by rfl\nexample : VarPathTrace.read 100 "cinder]".toList = .ok (some ([\']\'],[])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList])) := by rfl\n';
+  put(dir,'Counterexample',counter);compile('Counterexample',{dir});
+ }
+ return {modules:modules.length,semanticMutants:6,runtimeWitnesses:6,closedWitnesses:18,
+  baselineRuntimeControls:5,shapeOnlyControls:1,projectionScopeControls:3};
 }
