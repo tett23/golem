@@ -581,3 +581,19 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `ArgumentLoweringCorrespondence.lean` は、同じ捕捉文字と Word 値、または引用符と escape を処理した文字列の値を同時に結ぶ。
 本体との有限比較は既存の十二例のローカル観測を保つが、非 token の全捕捉、本体 AST と通常 fmt の一般的な往復は未完了である。
 値の個数だけでは防げない変更の対照、公理と再現手順は [位置引数の捕捉と AST 値の対応](../../../docs/research/0351-argument-lowering-proof-dependencies.md) に記す。
+
+
+## キーワード引数の捕捉と AST の対応
+
+`KeywordLoweringShape.lean` は、生成文法のキーワード引数の捕捉成功だけから、変換後の名前と値の対応を導く。
+名前と値の捕捉の形は内部で導き、語の値はそのまま、引用した値は既存の `unquote` の結果へ対応させる。
+捕捉の形だけでは変換後の名前や値の誤りを検出できないことも変異で分けて確かめる。
+公理、変異と本体への未接続範囲は [対応の記録](../../../docs/research/0351-keyword-lowering-proof-dependencies.md) に記す。
+
+
+## 捕捉成功と実 PEG 入口の認識
+
+`CaptureSoundness.lean` と `CaptureSoundnessExtended.lean` は、四つの引数入口の捕捉成功から、同じ fuel と残入力で生の認識も成功することを導く。
+子の認識成功を公開前提に置かず、生成した実文法の選択肢から内部で導く。
+モデルが未対応の構文でエラーになる場合には結論を置かず、全結果の消去等式や全原稿の受理の保証とは区別する。
+公理、反対例と未接続の範囲は [認識への接続の記録](../../../docs/research/0351-capture-soundness-proof-dependencies.md) に記す。
