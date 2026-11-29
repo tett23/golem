@@ -1,5 +1,8 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 単一識別子の payload の非空性
 
+後続の [全ての名前の非空性](0351-varpath-all-nonempty-proof-dependencies.md) は、変数パスと変換用の名前へ接続する。
+この記録の依存件数と入力 SHA は、単一識別子の checkpoint `9df65f1f97da79757ae4387ba3f63bf8c05cb532` に対するものである。
+
 ## 対象と範囲
 
 基準は `9e0af3e67ed6d074395fe61cd42aa12a6a72b7c0` と、この増分である。

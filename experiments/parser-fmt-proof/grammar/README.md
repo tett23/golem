@@ -613,11 +613,18 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `TriviaIdentifierExclusion.lean` は式中の空白とコメントが平坦な三種の token だけであることを導き、node の内部に隠れた識別子も排除する。
 `VarPathRecognitionLowering.lean` は既存の無条件の消去定理を使い、生の認識成功から同じ捕捉形と名前の射影へ接続する。
 `VarPathNonemptyNames.lean` は捕捉成功から先頭の識別子 token を導き、名前の列が空でないことへ接続する。
-本体の Haskell の変換全体、個々の名前の payload 文字列の非空と字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
+本体の Haskell の変換全体、字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
 
 ## 単一識別子の payload の非空性
 
 `ExprIdentPayloadNonempty.lean` は、任意 fuel の実識別子の認識成功から必須の一文字と suffix 関係を導き、消費した文字列が空でないことを証明する。
 捕捉成功だけから同じ非空文字列を payload とする一個の token も導き、字句条件や子の成功を追加前提にしない。
-変数パスの全ての名前への接続、本体の変換全体と全 AST と通常 fmt の往復は未完了である。
+本体の変換全体と全 AST と通常 fmt の往復は未完了であり、変数パスへの接続は後続の節で扱う。
 公理、元の型と証明を保つ汎用依存の抽出、空の先頭への計算変異と再現手順は [単一識別子の非空性](../../../docs/research/0351-exprident-payload-nonempty-proof-dependencies.md) に記す。
+
+## 変数パスの全ての名前の非空性
+
+`VarPathAllNonempty.lean` は単一識別子の非空性と trivia の除外を再利用し、捕捉成功から選ばれる全ての名前の payload が非空であることを導く。
+名前の列に要素があることと、各要素の文字列が空でないことを区別する。
+`VarPathNonemptyLowering.lean` は既存の生の認識と変換用の名前の対応へ接続し、認識成功だけから列と各 payload の非空性を得る。
+本体の Haskell 全体、字句分類、全 AST と評価と通常 fmt の一般往復は未完了であり、公理、計算変異と再現手順は [全ての名前の記録](../../../docs/research/0351-varpath-all-nonempty-proof-dependencies.md) に記す。
