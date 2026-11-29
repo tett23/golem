@@ -44,8 +44,11 @@ native 104 件、引数 60 件と runner 四件も成功し、skip は全てゼ�
 
 ## 合成後の全検査
 
-合成後の全ローカル検査は実行中であり、成功を先取りしない。
-開始前に入力と読み取り専用の plan、package DB、CLI の計 273 入力の SHA を固定し、完了後に照合する。
+合成したソースの checkpoint `203bb5fd347935f13e7b38b01b50c5df486063f5` で、全ローカル検査の実終了コードは 0 となった。
+151 規則全て、未対応ゼロ、162 正例モジュール、411 変異、16 metadata 対照と 167 本体 parser 例を検査した。
+ローカル専用の native 104 件、引数 60 件と runner 四件も成功し、全て skip はゼロだった。
+開始前に固定したソースと読み取り専用の plan、package DB、CLI の計 273 入力の SHA は、終了後も全て一致した。
+全検査のログは `/private/tmp/golem-0351-success-contracts-full-nov29.log`、入力の SHA は同じ接頭辞の `frozen-inputs-nov29.json` と `post-hashes-nov29.log` に保存した。
 Lean の成否、変異と本体の有限照合はローカルで先に確認し、既存 CI の結果と計測は別に記録する。
 新しい証明専用の workflow や GHC の依存は追加していない。
 

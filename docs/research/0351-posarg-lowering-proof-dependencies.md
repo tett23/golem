@@ -167,8 +167,9 @@ flowchart LR
 外部の初期の試作は `/private/tmp/golem-0351-posarg-lowering-trial-nov29` に保存した。
 リポジトリのソースでの局所実行は `/private/tmp/golem-0351-posarg-lowering-focus-nov29`、公理の再調査は `/private/tmp/golem-0351-posarg-lowering-parent-survey-nov29` に分けた。
 新しいソースからの型と証明の調査結果は、初期の試作の inspection.log と summary.json に byte 一致した。
-全ハーネスはこの増分ではまだ実行していない。
-CI、PR と新しい Haskell 本体の有限照合を完了したとは扱わない。
+単体の checkpoint 時点では全ハーネスは未実行だった。
+後続の合成後の全検査は、[統合の記録](0351-success-contracts-integration-checks.md) に分ける。
+この単体の記録では、後続の CI と PR の成否や、新しい Haskell 本体の有限照合を完了扱いにしない。
 
 ```sh
 export PATH=/Users/tett23/.ghcup/ghc/9.10.3/bin:$PATH

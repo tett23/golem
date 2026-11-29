@@ -135,7 +135,8 @@ flowchart LR
 
 元の試作は `/private/tmp/golem-0351-eq-capture-trial-nov29` に保存した。
 全依存の構築は `/private/tmp/golem-0351-eq-capture-original-fresh-nov29`、局所の変異対照は `/private/tmp/golem-0351-eq-capture-focus-nov29`、公理の調査は `/private/tmp/golem-0351-eq-capture-survey-nov29` に分けた。
-全ハーネスと CI はこの増分ではまだ実行していない。
+単体の checkpoint 時点では全ハーネスと CI は未実行だった。
+後続の合成後の全検査は、[統合の記録](0351-success-contracts-integration-checks.md) に分ける。
 全ての AST、Haskell 本体、診断と通常 fmt の一般対応、root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md) 全体は未完了のままである。
 
 ```sh
