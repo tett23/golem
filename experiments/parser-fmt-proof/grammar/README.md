@@ -605,3 +605,12 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 負の先読みは成功時に入力を消費しないことを実認識から導くが、先読みを除いても文字保存だけは通るため、受理の一致とは区別する。
 有限の比較は、モデルと本体の token 列と残入力が一致する 16 件、拒否する三件、本体は成功するがモデルは未対応の八件を分け、全入力の受理、全 AST と通常 fmt の一般往復は未完了である。
 計算の分離、四変異、公理、ローカルと CI の範囲、実測と再現手順は [名前付き引数と位置引数の復元](../../../docs/research/0351-reader-prefix-lossless-proof-dependencies.md) に記す。
+
+
+## 変数の捕捉形と名前の変換
+
+`ExprIdentLoweringShape.lean` と `VarPathLoweringShape.lean` は、捕捉成功から到達する子の形を導き、変換用の識別子の分類と既存の名前の射影を接続する。
+`TriviaIdentifierExclusion.lean` は式中の空白とコメントが平坦な三種の token だけであることを導き、node の内部に隠れた識別子も排除する。
+`VarPathRecognitionLowering.lean` は既存の無条件の消去定理を使い、生の認識成功から同じ捕捉形と名前の射影へ接続する。
+`VarPathNonemptyNames.lean` は捕捉成功から先頭の識別子 token を導き、名前の列が空でないことへ接続する。
+本体の Haskell の変換全体、個々の名前の payload 文字列の非空と字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
