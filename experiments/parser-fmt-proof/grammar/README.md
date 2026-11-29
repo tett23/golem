@@ -644,3 +644,11 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 子の成功は公開前提にせず、先読みが入力を消費しないことを実計算から導く。
 Splat のモデル未対応と製品の受理を区別し、全 Haskell AST、位置、diagnostics と通常 fmt の一般対応は未完了のままである。
 公理、二つの計算変異と再現手順は [位置引数の変換の記録](../../../docs/research/0351-posarg-lowering-proof-dependencies.md) に記す。
+
+
+## 等号の実捕捉から文字と形を導く
+
+`EqCaptureShape.lean` は、実 Eq の捕捉成功だけから、元の入力が等号一文字と残入力の連結であり、等号 token 一個が返ることを導く。
+任意の fuel、入力と子の列を扱い、正規入力や十分な fuel を追加の公開前提に置かない。
+Haskell 全体、原稿位置と診断、全 AST と通常 fmt の一般対応は未完了のままである。
+公理、リテラルの変異と再現手順は [等号の捕捉の記録](../../../docs/research/0351-eq-capture-proof-dependencies.md) に記す。
