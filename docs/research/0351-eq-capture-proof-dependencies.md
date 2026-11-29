@@ -1,5 +1,8 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 等号の実捕捉から文字と形を導く
 
+この記録の入力 SHA と依存調査は checkpoint `d6b97dfead45a204cc442f0a07508dd0e7b9225a` のソースに対するものである。
+他の増分を合わせたテスト登録と全検査は、[統合の記録](0351-success-contracts-integration-checks.md) に分ける。
+
 ## 対象と範囲
 
 基準は `d013e6d638751e85e9a152d86d9a9b94a21d208d` と、この増分である。

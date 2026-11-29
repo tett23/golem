@@ -1,5 +1,8 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 位置引数の成功から子と変換値を導く
 
+この記録の入力 SHA と依存調査は checkpoint `e2c24e5299d16452e16774f28317eb46dfaa4012` のソースに対するものである。
+他の増分を合わせたテスト登録と全検査は、[統合の記録](0351-success-contracts-integration-checks.md) に分ける。
+
 ## 対象と範囲
 
 基準は `284b5d3e2562abf996f2492b49c10ca6c8e5eb52` と、この増分である。

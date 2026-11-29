@@ -1,5 +1,8 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 変数パスの全ての名前の非空性
 
+この記録の入力 SHA と依存調査は checkpoint `f5dc3dae1c6afdcd64200748e9ad1519f9092bb1` のソースに対するものである。
+他の増分を合わせたテスト登録と全検査は、[統合の記録](0351-success-contracts-integration-checks.md) に分ける。
+
 ## 対象と範囲
 
 基準は単一識別子の保存済み増分 `9df65f1f97da79757ae4387ba3f63bf8c05cb532` と、この変更である。
