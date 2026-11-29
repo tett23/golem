@@ -159,7 +159,8 @@ root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md) 全体は未�
 元の試作、赤、変異と取得結果は `/private/tmp/golem-0351-exprident-nonempty-trial-nov29` に分けた。
 リポジトリのソースをコピーした fresh な構築は `/private/tmp/golem-0351-ident-nonempty-repo-cache-nov29` にある。
 最終の局所検査器の出力は `/private/tmp/golem-0351-ident-nonempty-focus-nov29/run.log` に保存した。
-全ハーネスは、この増分ではまだ実行していない。
+単一識別子の checkpoint 時点では全ハーネスは未実行だった。
+後続の全要素の接続を含む全検査の結果は、[全ての名前の記録](0351-varpath-all-nonempty-proof-dependencies.md#検証の範囲と再現) に分けて記す。
 
 ```sh
 export PATH=/Users/tett23/.ghcup/ghc/9.10.3/bin:$PATH
