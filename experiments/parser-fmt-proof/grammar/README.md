@@ -658,3 +658,10 @@ Haskell 全体、原稿位置と診断、全 AST と通常 fmt の一般対応�
 
 非空性、識別子の字句条件、位置引数と Eq の捕捉を合わせた版でも、各証明の前提と未完了の範囲を保つ。
 同じ検査の登録を一回ずつ保ち、既存入力と別に全ローカルハーネスを検査する手順は [統合の記録](../../../docs/research/0351-success-contracts-integration-checks.md) に示す。
+
+## 変数パスで選ばれた全名前の字句条件
+
+`VarPathNameInvariant.lean` は、葉の名前が満たす述語を、実際の変数パスの捕捉が返す名前全体へ伝播する。
+`VarPathLexicalInvariant.lean` は葉の字句条件を既存の証明から導き、全体の捕捉成功だけを前提に、各名前に既存の `VarPathLexical.Name` の値を対応させる。
+全 AST、通常 fmt、評価との一般対応と root [ADR 0351](../../../docs/adr/0351-prove-parser-formatter-round-trips.md) 全体は未完了のままである。
+前提、公理とローカルの検証範囲は [全名前の字句条件の記録](../../../docs/research/0351-varpath-all-lexical-proof-dependencies.md) に示す。
