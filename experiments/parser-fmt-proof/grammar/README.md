@@ -636,3 +636,11 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `ExprIdentLexicalSuccess.lean` と `ExprIdentCaptureLexical.lean` は実識別子の認識成功と捕捉成功だけから、先頭と後続の字句条件へ接続する。
 正規入力や十分な fuel を追加前提にせず、変数パスの全ての名前、全 Haskell と原稿全体の診断、全 AST と評価と通常 fmt の一般往復は未完了である。
 公理、原文の汎用依存を保つ計算変異と再現手順は [識別子の字句条件](../../../docs/research/0351-identifier-lexical-proof-dependencies.md) に記す。
+
+
+## 位置引数の成功から子と変換値を導く
+
+`PosArgLoweringCorrespondence.lean` は、実捕捉の成功だけから、同じ入力と残入力に対する子 Argument の成功と、語または引用値の正確な変換を導く。
+子の成功は公開前提にせず、先読みが入力を消費しないことを実計算から導く。
+Splat のモデル未対応と製品の受理を区別し、全 Haskell AST、位置、diagnostics と通常 fmt の一般対応は未完了のままである。
+公理、二つの計算変異と再現手順は [位置引数の変換の記録](../../../docs/research/0351-posarg-lowering-proof-dependencies.md) に記す。
