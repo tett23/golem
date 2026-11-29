@@ -628,3 +628,11 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 名前の列に要素があることと、各要素の文字列が空でないことを区別する。
 `VarPathNonemptyLowering.lean` は既存の生の認識と変換用の名前の対応へ接続し、認識成功だけから列と各 payload の非空性を得る。
 本体の Haskell 全体、字句分類、全 AST と評価と通常 fmt の一般往復は未完了であり、公理、計算変異と再現手順は [全ての名前の記録](../../../docs/research/0351-varpath-all-nonempty-proof-dependencies.md) に記す。
+
+
+## 識別子の成功から字句条件を導く
+
+`CharacterClassStar.lean` は任意の文字クラスの繰り返しの成功から、消費した prefix の全ての文字が指定範囲に入ることを導く。
+`ExprIdentLexicalSuccess.lean` と `ExprIdentCaptureLexical.lean` は実識別子の認識成功と捕捉成功だけから、先頭と後続の字句条件へ接続する。
+正規入力や十分な fuel を追加前提にせず、変数パスの全ての名前、全 Haskell と原稿全体の診断、全 AST と評価と通常 fmt の一般往復は未完了である。
+公理、原文の汎用依存を保つ計算変異と再現手順は [識別子の字句条件](../../../docs/research/0351-identifier-lexical-proof-dependencies.md) に記す。
