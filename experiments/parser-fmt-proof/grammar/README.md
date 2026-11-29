@@ -613,4 +613,48 @@ Haskell AST と通常 fmt の新しい十例、校正コメントの `G01101` �
 `TriviaIdentifierExclusion.lean` は式中の空白とコメントが平坦な三種の token だけであることを導き、node の内部に隠れた識別子も排除する。
 `VarPathRecognitionLowering.lean` は既存の無条件の消去定理を使い、生の認識成功から同じ捕捉形と名前の射影へ接続する。
 `VarPathNonemptyNames.lean` は捕捉成功から先頭の識別子 token を導き、名前の列が空でないことへ接続する。
-本体の Haskell の変換全体、個々の名前の payload 文字列の非空と字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
+本体の Haskell の変換全体、字句妥当性、全 AST と評価と fmt の往復は未完了であり、公理、変異と再現手順は [変数の名前の記録](../../../docs/research/0351-variable-name-lowering-proof-dependencies.md) に記す。
+
+## 単一識別子の payload の非空性
+
+`ExprIdentPayloadNonempty.lean` は、任意 fuel の実識別子の認識成功から必須の一文字と suffix 関係を導き、消費した文字列が空でないことを証明する。
+捕捉成功だけから同じ非空文字列を payload とする一個の token も導き、字句条件や子の成功を追加前提にしない。
+本体の変換全体と全 AST と通常 fmt の往復は未完了であり、変数パスへの接続は後続の節で扱う。
+公理、元の型と証明を保つ汎用依存の抽出、空の先頭への計算変異と再現手順は [単一識別子の非空性](../../../docs/research/0351-exprident-payload-nonempty-proof-dependencies.md) に記す。
+
+## 変数パスの全ての名前の非空性
+
+`VarPathAllNonempty.lean` は単一識別子の非空性と trivia の除外を再利用し、捕捉成功から選ばれる全ての名前の payload が非空であることを導く。
+名前の列に要素があることと、各要素の文字列が空でないことを区別する。
+`VarPathNonemptyLowering.lean` は既存の生の認識と変換用の名前の対応へ接続し、認識成功だけから列と各 payload の非空性を得る。
+本体の Haskell 全体、字句分類、全 AST と評価と通常 fmt の一般往復は未完了であり、公理、計算変異と再現手順は [全ての名前の記録](../../../docs/research/0351-varpath-all-nonempty-proof-dependencies.md) に記す。
+
+
+## 識別子の成功から字句条件を導く
+
+`CharacterClassStar.lean` は任意の文字クラスの繰り返しの成功から、消費した prefix の全ての文字が指定範囲に入ることを導く。
+`ExprIdentLexicalSuccess.lean` と `ExprIdentCaptureLexical.lean` は実識別子の認識成功と捕捉成功だけから、先頭と後続の字句条件へ接続する。
+正規入力や十分な fuel を追加前提にせず、変数パスの全ての名前、全 Haskell と原稿全体の診断、全 AST と評価と通常 fmt の一般往復は未完了である。
+公理、原文の汎用依存を保つ計算変異と再現手順は [識別子の字句条件](../../../docs/research/0351-identifier-lexical-proof-dependencies.md) に記す。
+
+
+## 位置引数の成功から子と変換値を導く
+
+`PosArgLoweringCorrespondence.lean` は、実捕捉の成功だけから、同じ入力と残入力に対する子 Argument の成功と、語または引用値の正確な変換を導く。
+子の成功は公開前提にせず、先読みが入力を消費しないことを実計算から導く。
+Splat のモデル未対応と製品の受理を区別し、全 Haskell AST、位置、diagnostics と通常 fmt の一般対応は未完了のままである。
+公理、二つの計算変異と再現手順は [位置引数の変換の記録](../../../docs/research/0351-posarg-lowering-proof-dependencies.md) に記す。
+
+
+## 等号の実捕捉から文字と形を導く
+
+`EqCaptureShape.lean` は、実 Eq の捕捉成功だけから、元の入力が等号一文字と残入力の連結であり、等号 token 一個が返ることを導く。
+任意の fuel、入力と子の列を扱い、正規入力や十分な fuel を追加の公開前提に置かない。
+Haskell 全体、原稿位置と診断、全 AST と通常 fmt の一般対応は未完了のままである。
+公理、リテラルの変異と再現手順は [等号の捕捉の記録](../../../docs/research/0351-eq-capture-proof-dependencies.md) に記す。
+
+
+## 成功から導く条件と変換の統合
+
+非空性、識別子の字句条件、位置引数と Eq の捕捉を合わせた版でも、各証明の前提と未完了の範囲を保つ。
+同じ検査の登録を一回ずつ保ち、既存入力と別に全ローカルハーネスを検査する手順は [統合の記録](../../../docs/research/0351-success-contracts-integration-checks.md) に示す。

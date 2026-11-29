@@ -1,5 +1,9 @@
 # root [ADR 0351](../adr/0351-prove-parser-formatter-round-trips.md): 変数の捕捉形と名前の変換
 
+後続の [単一識別子の非空性](0351-exprident-payload-nonempty-proof-dependencies.md) は、単一の `ExprIdent` の payload 文字列へ接続する。
+この記録の依存件数と検証結果は本記録の基準の版に対するものである。
+この基準で未完了だった全要素の非空性は、後続の [全ての名前の非空性](0351-varpath-all-nonempty-proof-dependencies.md) で扱う。
+
 ## 対象と範囲
 
 開始時の基準は `9ed4fff8a3bff7d4e44d8a9fb52920258c6325a3` と、この変更である。
