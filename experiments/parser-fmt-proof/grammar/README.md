@@ -665,3 +665,10 @@ Haskell 全体、原稿位置と診断、全 AST と通常 fmt の一般対応�
 `VarPathLexicalInvariant.lean` は葉の字句条件を既存の証明から導き、全体の捕捉成功だけを前提に、各名前に既存の `VarPathLexical.Name` の値を対応させる。
 全 AST、通常 fmt、評価との一般対応と root [ADR 0351](../../../docs/adr/0351-prove-parser-formatter-round-trips.md) 全体は未完了のままである。
 前提、公理とローカルの検証範囲は [全名前の字句条件の記録](../../../docs/research/0351-varpath-all-lexical-proof-dependencies.md) に示す。
+
+## 数値の捕捉と生の認識からの名前の接続
+
+`NumberCaptureShape.lean` は、実際の Number の捕捉成功だけから、元の入力の consumed を持つ単一 token と payload の非空性を導く。
+`VarPathRawLexicalLowering.lean` は、生の VarExpr 認識成功から同じ捕捉と名前の射影を導き、全名前の字句条件へつなぐ。
+数値の型と値、全 AST と評価や通常 fmt の一般対応は未完了である。
+公理、計算を変えた対照と範囲は [数値と名前の接続の記録](../../../docs/research/0351-number-and-name-lowering-proof-dependencies.md) に示す。
