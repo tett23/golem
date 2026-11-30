@@ -642,7 +642,7 @@ IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago
 IEEE の三つの一次資料例とほかの三つのスタイルの一例ずつ、IEEE の著者名の六人と七人の境界を照合している。
 APA の三例は研究文書に記録した二次資料の文字列と照合し、名前の二十人と二十一人の境界、斜体の範囲、0.5 インチの字下げは APA の公式資料で確かめている。
 Chicago の二つは Widener University の案内（二次資料）の書誌例と照合し、注の本文の書式は確かめていない。
-`samples/papers/` の三つの見本の論文は、CI の `sample-papers` のジョブが診断なしで組めることを確かめる。
+`samples/papers/` の四つの見本の論文は、CI の `sample-papers` のジョブが診断なしで組めることを確かめる。
 差し込み片の `renderBibliographyFragments` は、欄の値と句読点を分け、値の欄名を保持する。
 `renderBibliographyFragmentsWith` は値を引く関数に数の表記も渡し、月名と数の月を選べるようにする。
 `bibliographyEntryParts` が欄ごとの文字スタイルを付け、HTML、EPUB、PDF はスタイルを、テキストはその中の文字を出す。
