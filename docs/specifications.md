@@ -496,6 +496,7 @@ driver の両脚は、従来どおり一覧を一度の `cabal test` に渡す�
 テストのラッパーは `cabal.project.local` から使い、スイートごとの上限、手順の 20 分の上限、試験用の環境変数を保つ。
 rest のテストの後にも、ビルド済みの計画との要素の一覧を `scripts/ci/same-plan.sh` で照合する。
 直列化後も、CI 全体の 300 秒の予算と 20 回の測定は残る（[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md)）。
+直列化の後の 20 回の中央値は 1914.5 秒で、予算を超えている（[記録](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
