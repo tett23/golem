@@ -63,6 +63,7 @@ import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage
 import Golem.Doc.Validate (langTagMessage)
 import Golem.Eval.Analysis (analyse)
 import Golem.Eval.Builtin
+import Golem.Eval.CitationArgument (CitationArgument (..), CitationKeyword (..), decodeCitationArgument, validateCitationLocatorNames, validateCitationLocatorValue)
 import Golem.Eval.Expr
 import Golem.Eval.Functions
 import Golem.Eval.Number (exactText)
@@ -3565,6 +3566,7 @@ builtinWith ctx inHeading sp b args slots = do
                     Left (code, m) -> err code sp m >> pure []
       _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
     BCite -> cite ctx sp args
+    BCites -> cites ctx inHeading sp args slots
     BRuby
       | not (null pos) -> err "G02157" sp "ruby の指定はキーと値で書きます" >> pure []
       | otherwise -> case rubyOptions kw of
@@ -3844,30 +3846,92 @@ cite ctx sp args = do
           | k `elem` ks -> (ks, es <> [Right ("G02147", "一つの引用に同じキーを二度書いています: " <> k)])
           | not (Set.member k (ctxCiteKeys ctx)) -> (ks <> [k], es <> [Right ("G02021", "書誌データにないキーです: " <> k)])
           | otherwise -> (ks <> [k], es)
-  pageValue <- traverse (\(A.Located asp v) -> argValue ctx asp v) (keywordAt "page" args)
-  let (locator, pageErrors) = case pageValue of
-        Nothing -> (Nothing, [])
-        Just (Left d) -> (Nothing, [Left d])
-        Just (Right v) -> case pageOf v of
-          Just l -> (Just (Locator LocatorPage l), [])
-          Nothing -> (Nothing, [Right ("G02148", "page には頁の数、範囲、文字列を書きます: " <> valueText v)])
-      manyKeys = [Right ("G02149", "page は文献を一つだけ引く cite に書きます") | isJust pageValue, length keys >= 2]
+  let namedArgs = [(asp, nameAt, name, value) | A.Located asp (A.Keyword (A.Located nameAt name) value) <- args]
+  namedValues <- mapM namedValue namedArgs
+  let successful = [keyword | Just (Right keyword) <- namedValues]
+      valueProblems = [case result of Nothing -> []; Just (Left d) -> [d]; Just (Right keyword) -> validateCitationLocatorValue keyword <> affixProblems keyword <> formProblems keyword | result <- namedValues]
+      nameProblems = validateCitationLocatorNames [(nameAt, name) | (_, nameAt, name, _) <- namedArgs]
+      keywordProblems = concat (zipWith (<>) nameProblems valueProblems)
+      locator = listToMaybe [value | keyword <- successful, Just (CitationLocator value) <- [decodeCitationArgument (ckName keyword) (ckValue keyword)]]
+      hasPage = any (\(_, _, name, _) -> name == "page") namedArgs
+      otherLocators = [nameAt | (_, nameAt, name, _) <- namedArgs, name /= "page", isJust (locatorLabelNamed name)]
+      manyKeys
+        | length keys < 2 = []
+        | hasPage = [Right ("G02149", "page は文献を一つだけ引く cite に書きます")]
+        | at : _ <- otherLocators = [Left (diagnostic "G02300" Error at "位置を指定する cite には文献を一つだけ書きます")]
+        | otherwise = []
       noKey = [Right ("G02151", "cite には書誌データのキーを書きます") | null positional]
-      problems = keyErrors <> pageErrors <> manyKeys <> noKey
+      prefix = [Text (ckValueSpan keyword) text | keyword <- successful, ckName keyword == "prefix", VString text <- [ckValue keyword]]
+      suffix = [Text (ckValueSpan keyword) text | keyword <- successful, ckName keyword == "suffix", VString text <- [ckValue keyword]]
+      problems = keyErrors <> map Left keywordProblems <> manyKeys <> noKey
   mapM_ (either report (\(code, msg) -> err code sp msg)) problems
-  pure [Cite sp [CiteItem k locator [] [] | k <- keys] | null problems]
+  -- root ADR 0470 keeps the ordinary citation after an invalid form;
+  -- all other citation errors still remove it.
+  let constructor = if any (\keyword -> ckName keyword == "form" && ckValue keyword == VString "year") successful then CiteYearItem else CiteItem
+  pure [Cite sp [constructor k locator prefix suffix | k <- keys] | not (any blocking problems)]
   where
+    blocking (Left d) = diagCode d /= DiagnosticCode "G02289"
+    blocking (Right _) = True
+    formProblems keyword
+      | ckName keyword == "form",
+        ckValue keyword /= VString "year" =
+          [diagnostic "G02289" Error (ckValueSpan keyword) ("cite の form は year だけを書けます: " <> valueText (ckValue keyword))]
+      | otherwise = []
+    namedValue (asp, nameAt, name, value)
+      | isNothing (locatorLabelNamed name), name `notElem` ["prefix", "suffix", "form"] = pure Nothing
+      | otherwise = do
+          result <- argValue ctx asp value
+          pure (Just (CitationKeyword nameAt (valueSite asp value) name <$> result))
+    valueSite asp = \case
+      A.ExprArg (A.Located valueAt _) -> valueAt
+      A.CommandArg (A.Located valueAt _) -> valueAt
+      A.Word word -> mkSpan (spanFile asp) (max (spanStart asp) (spanEnd asp - T.length word)) (spanEnd asp)
+      A.StringLit _ -> asp
+    affixProblems keyword
+      | ckName keyword `elem` ["prefix", "suffix"] = case ckValue keyword of
+          VString _ -> []
+          _ -> [diagnostic "G02299" Error (ckValueSpan keyword) ("cite の " <> ckName keyword <> " には文字列を書きます")]
+      | otherwise = []
     keyValue asp v = fmap keyOf <$> argValue ctx asp v
     keyOf = \case
       VString k -> Just k
       _ -> Nothing
-    pageOf = \case
-      VNat n -> Just (LocNumber (toInteger n))
-      VInt n | n >= 0 -> Just (LocNumber n)
-      VRat q | denominator q == 1, q >= 0 -> Just (LocNumber (numerator q))
-      VRange a b | a >= 0 -> Just (LocRange a b)
-      VString t | not (T.null t) -> Just (LocText t)
-      _ -> Nothing
+
+{- | Each cites slot contains one single-key cite (root ADR 0385).
+The original item, including its locator and affixes, moves as a whole.
+Duplicate keys are reported at the repeated key, not at the outer command.
+-}
+cites :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+cites ctx inHeading sp args slots
+  | not (null args) || null slots = malformed sp >> pure []
+  | otherwise = do
+      parsed <- walk Set.empty slots
+      pure [Cite sp (map snd located) | Just located <- [sequence parsed]]
+  where
+    malformed at = err "G02038" at "cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます"
+    walk _ [] = pure []
+    walk seen (slot : rest) = do
+      item <- one slot
+      checked <- case item of
+        Just (at, value)
+          | citKey value `Set.member` seen ->
+              err "G02147" at ("一つの引用に同じキーを二度書いています: " <> citKey value) >> pure Nothing
+        _ -> pure item
+      let seen' = maybe seen (\(_, value) -> Set.insert (citKey value) seen) item
+      remaining <- walk seen' rest
+      pure (checked : remaining)
+    one slot = case trimLine slot of
+      [node@(A.Located commandSpan (A.Command (A.Located _ "cite") childArgs _))] -> do
+        before <- gets (length . stDiags)
+        result <- evalInlines ctx inHeading [node]
+        problems <- gets (any (\d -> isError d && diagCode d /= DiagnosticCode "G02289") . drop before . stDiags)
+        case result of
+          [Cite _ [item]]
+            | not problems ->
+                pure (Just (fromMaybe commandSpan (listToMaybe [at | A.Located at (A.Positional _) <- childArgs]), item))
+          _ | problems -> pure Nothing
+          _ -> malformed commandSpan >> pure Nothing
+      _ -> malformed (maybe sp (\(A.Located at _) -> at) (listToMaybe slot)) >> pure Nothing
 
 -- | The first keyword argument @k@, at the position of the argument.
 keywordAt :: Text -> [A.Located A.Argument] -> Maybe (A.Located A.ArgValue)

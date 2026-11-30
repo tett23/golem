@@ -536,7 +536,7 @@ jobs:
         if: matrix.tests && matrix.suites == 'rest-a'
         run: |
           sh scripts/gen-embedded.sh
-          git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
+          git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs
       - name: Cache the fonts of the manuals (docs/adr/0022, docs/adr/0024)
         if: matrix.outputs || matrix.artifacts || matrix.env
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -1284,6 +1284,13 @@ jobs:
             !modules/golem-emet/src/Golem/Emet/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
             !modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs
+            !modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs
       # the archives of the downloads, from the cache of main; each is checked
       # by its SHA-256 before it is used (docs/adr/0243)
       - id: downloads
@@ -1305,7 +1312,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106): the tests of
   # the crates, and the committed plugins/wasm/*.wasm are the bytes the
@@ -1586,12 +1593,39 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     uses: ./.github/workflows/parser-fmt-proofs.yml
 
+  # The three sample papers of root ADR 0470, built by the CLI of the
+  # build job with the fonts of the manuals; any diagnostic fails
+  # (root ADR 0470 A2, root ADR 0475 A2)
+  sample-papers:
+    needs: [changes, build]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: golem-linux-x86_64
+          path: golem-linux-x86_64
+      - name: Cache the fonts of the manuals (docs/adr/0022, docs/adr/0024)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: manual/fonts
+          key: manual-fonts-samples-${{ hashFiles('scripts/manual/fetch-fonts.sh') }}
+      - name: The sample papers build without diagnostics (root ADR 0470 A2)
+        timeout-minutes: 10
+        run: |
+          chmod +x golem-linux-x86_64/golem
+          sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
+
   # The one check of ci.yml that the protection of main requires: every job
   # succeeded, or was skipped for a change of documents only (docs/adr/0021)
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

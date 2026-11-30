@@ -10,6 +10,7 @@ module Golem.Evaluate
     hostContext,
     functionPaths,
     loadBibliography,
+    loadBibliographyRecords,
     metadataValues,
     localStylesOf,
     docStyles,
@@ -30,15 +31,15 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Exception (SomeException, try)
-import Control.Monad (forM)
+import Control.Monad (forM, void)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight, lefts, rights)
-import Data.List (nub, sort)
+import Data.List (nub, nubBy, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -46,8 +47,15 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Unsafe (lengthWord8)
 import Data.Time.Calendar (showGregorian, toGregorian)
 import Golem.Assemble
-import Golem.Bibliography (CslEntry (..), EntryPart, formatEntry)
-import Golem.Bibliography.Csl (CslJsonError (..), decodeCslJson)
+import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), formatBibliographyCitationMark)
+import Golem.Assemble.BibliographyNames qualified as BibNames
+import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations, formatBibliographyNoteCitations)
+import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
+import Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
+import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
+import Golem.Assemble.BibliographyStyle qualified as Bib
+import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart, formatEntry)
+import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslRecords, recordDate, recordEntry, recordNames, recordText)
 import Golem.Doc.IR
 import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExports)
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
@@ -66,6 +74,8 @@ import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (ReadFailure (..), checkText, readInfo, readSourceFile, readTableSource)
 import Golem.Parser.SourceSettings (SourceSettings, defaultSourceSettings)
 import Golem.Project
+import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
+import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style
@@ -220,16 +230,147 @@ evaluateProjectWith files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, _) <- loadBibliography files manifest
+              (bibDiags, citeKeys, records) <- loadBibliographyRecords files manifest
               let results = evalAll profile project style assets citeKeys hook table
                   s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
                   projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
-                  reassemble = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags
+                  reassemble values =
+                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
+                     in case assembled of
+                          Nothing -> (Nothing, diagnostics)
+                          Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
                   (book, s1Diags) = reassemble results
                   again = reeval profile project style assets citeKeys hook table results
               pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions)))
+
+-- | Resolve list entries once, before any output (root ADR 0470).
+resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text CslRecord -> Book -> (Book, [Diagnostic])
+resolveBibliographyRecords style fid manifest records book = case selected of
+  Left problems -> (book, problems)
+  Right Nothing ->
+    let missing = Map.fromListWith (\_ earlier -> earlier) [(locatorLabelName label, sp) | (sp, items) <- bookCitationItems book, item <- items, Just (Locator label _) <- [citLocator item], label /= LocatorPage]
+     in (book, [diagnostic "G03006" Error sp ("引用の位置 " <> label <> " のラベルがありません。参考文献のスタイルを宣言して指定します") | (label, sp) <- Map.toList missing])
+  Right (Just declaration) ->
+    let language = mdLanguage (manifestMetadata manifest)
+        effectiveFor record = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
+        usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems book, item <- items] <> [key | (_, entries) <- bookBibliographies book, (key, _) <- entries])
+        requiredProblems =
+          nub
+            [ message
+            | key <- Set.toList usedKeys,
+              Just record <- [Map.lookup key records],
+              Right effective <- [effectiveFor record],
+              (_, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
+            ]
+        suffixes = Map.fromList [((at, key), suffix) | (at, entries) <- bookBibliographies book, let groups = [(key, identity) | (key, _) <- entries, Just record <- [Map.lookup key records], Just identity <- [recordIdentity record]], (key, suffix) <- Map.toList (bibliographyYearSuffixes groups)]
+        recordIdentity record = do
+          DateParts year _ _ <- ceIssued (recordEntry record)
+          let authors = ceAuthors (recordEntry record)
+              name = \case
+                PersonalName family given -> (False, family, given)
+                LiteralName text -> (True, Just text, Nothing)
+          if null authors then Nothing else Just (map name authors, year)
+        suffixFor at key effective
+          | Bib.bsYearSuffix effective == Just True = Map.findWithDefault "" (at, key) suffixes
+          | otherwise = ""
+        entry at (key, number) = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          effective <- effectiveFor record
+          parts <- formatBibliographyRecordWithSuffix (suffixFor at key effective) effective number record
+          pure ((at, key), parts)
+        label at (key, number) = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          effective <- effectiveFor record
+          text <- formatBibliographyLabelWithSuffix (suffixFor at key effective) effective number record
+          pure ((at, key), text)
+        listControls = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+        firstAuthor record = case recordNames "author" record of
+          CslPerson person reading : _ -> (Just (case person of PersonalName family given -> BibNames.PersonalName family given; LiteralName literal -> BibNames.LiteralName literal), reading)
+          [] -> (Nothing, Nothing)
+        fields (key, number) = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
+          effective <- effectiveFor record
+          let (person, reading) = firstAuthor record
+              separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter)
+              year = case recordDate "issued" record of Just (DateParts value _ _) -> Just value; _ -> Nothing
+          pure (SortFields (authorSortKey separator reading person) year (fromMaybe "" (recordText "title" record)) (fromMaybe language (ceLanguage (recordEntry record))) number)
+        sortList pair@(Nothing, _) = Right pair
+        sortList (at, entries) = do
+          controls <- listControls
+          resolved <- traverse fields entries
+          pure (at, map snd (sortBibliographyEntries (fromMaybe [] (Bib.bsSort controls)) (Bib.bsLanguageOrder controls) fst (zip resolved entries)))
+        sortedLists = traverse sortList (bookBibliographies book)
+        labels = [label at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
+        indent = do
+          controls <- listControls
+          pure ((\case Abs amount -> BibliographyIndentSp (unSp amount); Zw ratio -> BibliographyIndentZw ratio) <$> Bib.bsHangingIndent controls)
+        warnings =
+          [ diagnostic "G03306" Warning (mkSpan fid 0 0) ("著者名 " <> name <> " に並べ替えのキー（golem-sort-key）がありません。符号位置の順で並べます")
+          | (_, name) <-
+              nubBy
+                (\(left, _) (right, _) -> left == right)
+                [ (person, case person of Just (BibNames.PersonalName family given) -> T.intercalate separator (catMaybes [family, given]); Just (BibNames.LiteralName text) -> text; Nothing -> "")
+                | (Just _, entries) <- bookBibliographies book,
+                  (key, _) <- entries,
+                  Just record <- [Map.lookup key records],
+                  let (person, reading) = firstAuthor record,
+                  Right effective <- [effectiveFor record],
+                  let separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter),
+                  authorNeedsSortKeyWarning True (fromMaybe [] (Bib.bsSort effective)) reading person
+                ]
+          ]
+        mark (sp, items) = do
+          global <- either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+          values <- traverse (citation sp) items
+          pieces <- formatBibliographyCitationMark global values
+          pure (sp, [(items, pieces)])
+        citation sp item = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
+          number <- maybe (Left "引用番号がありません") Right (citeNumber book sp (citKey item))
+          effective <- effectiveFor record
+          let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
+          pure (item, BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) BibliographyInitialCitation)
+        marks = map mark (bookCitationItems book)
+        -- note mode: the first citation of a work in document order is the initial one, and a later
+        -- citation in another note cites that first note (root ADR 0470 I5); the channels share one order
+        noteOccurrences = [(ncoContext occurrence, index, citKey item) | occurrence <- bibliographyNoteCitations (bookDocs book), (index, item) <- zip [0 :: Int ..] (ncoItems occurrence)]
+        noteUses = snd (foldl noteUse (Map.empty, Map.empty) noteOccurrences)
+        noteUse (firsts, uses) (context, index, key) = case Map.lookup key firsts of
+          Nothing -> (Map.insert key context firsts, uses)
+          Just earlier
+            | sameNote earlier context -> (firsts, uses)
+            | otherwise -> (firsts, Map.insert (context, index) (BibliographyDeferredSubsequentCitation (nccNoteSpan earlier) (nccNumber earlier)) uses)
+        sameNote left right = left {nccOccurrence = 0} == right {nccOccurrence = 0}
+        noteCitation occurrence index item = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
+          effective <- effectiveFor record
+          let sp = ncoSpan occurrence
+              at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
+              number = fromMaybe 0 (citeNumber book sp (citKey item))
+              use = Map.findWithDefault BibliographyInitialCitation (ncoContext occurrence, index) noteUses
+          pure (BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) use)
+        noteTable = case listControls of
+          Right global
+            | Bib.bsCitationMode global == Just "note" ->
+                first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
+          _ -> Right Map.empty
+        results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
+        problems messages = [diagnostic "G03006" Error (mkSpan fid 0 0) message | message <- messages]
+     in if null requiredProblems
+          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings)
+          else (book, problems requiredProblems)
+  where
+    selected = selectedBibliographyDeclaration style fid
+
+-- | The selected declaration: the writer's, or a bundled one by its name (root ADR 0470).
+selectedBibliographyDeclaration :: Style -> FileId -> Either [Diagnostic] (Maybe (Bib.BibliographyStyle Dim))
+selectedBibliographyDeclaration style fid = case Map.lookup (Bib.bibSelected declarations) (Bib.bibStyles declarations) of
+  Just declaration -> Right (Just declaration)
+  Nothing -> bundledBibliographyDeclaration fid (Bib.bibSelected declarations)
+  where
+    declarations = stBibliography style
 
 {- | The files the plugins take as data (docs/adr/0105) and the .wasm of
 the plugins of the project (docs/adr/0109), which the LSP watches with
@@ -260,7 +401,11 @@ assembleResults channels handlers program style styleFid styleText manifest proj
           cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
-          (book, s1Diags) = assemble cfg evalDeferred resolvedDocs
+          -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)
+          noteStyle = case selectedBibliographyDeclaration style styleFid of
+            Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
+            _ -> Nothing
+          (book, s1Diags) = assemble cfg evalDeferred (maybe id prepareBibliographyNotes noteStyle resolvedDocs)
           -- the separators between numbers and titles, by file: a heading's from
           -- its [headings.<l>], a caption's from the paragraph style caption (Golem ADR 0372)
           separators =
@@ -757,6 +902,15 @@ FileId 0, as G03002 does, because the manifest keeps no positions.
 -}
 loadBibliography :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
 loadBibliography files manifest = do
+  (diagnostics, keys, records) <- loadBibliographyRecords files manifest
+  pure (diagnostics, keys, Map.map (formatEntry . recordEntry) records)
+
+{- | The same file and character checks as 'loadBibliography', retaining
+all eligible CSL fields for the declared formatter (root ADR 0470).
+Duplicate IDs retain the last record, as the legacy entry map does.
+-}
+loadBibliographyRecords :: Files -> Manifest -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
+loadBibliographyRecords files manifest = do
   results <- forM (manifestBibliography manifest) $ \p -> do
     res <- filesResolve files p
     case res of
@@ -764,7 +918,7 @@ loadBibliography files manifest = do
       Left e -> pure (Left (diagnostic "G03003" Error manifestHead (T.pack (pathErrorMessage e <> ": " <> p))))
       Right rel -> do
         r <- try (BL.fromStrict <$> filesRead files rel) :: IO (Either SomeException BL.ByteString)
-        pure $ case decodeCslJson <$> r of
+        pure $ case decodeCslRecords <$> r of
           Left _ -> Left (unreadable ("参考文献のファイルがありません: " <> T.pack p))
           Right (Left (CslNotJson err)) -> Left (unreadable ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
           Right (Left CslNotArray) -> Left (unreadable ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
@@ -781,7 +935,7 @@ loadBibliography files manifest = do
                     <> (if more == 0 then "" else "、ほか " <> T.pack (show more) <> " 件")
               )
           Right (Right es) -> Right es
-  let m = Map.fromList [(ceId c, formatEntry c) | c <- concat (rights results)]
+  let m = Map.fromList [(ceId (recordEntry c), c) | c <- concat (rights results)]
   pure (lefts results, Map.keysSet m, m)
   where
     manifestHead = mkSpan (FileId 0) 0 0

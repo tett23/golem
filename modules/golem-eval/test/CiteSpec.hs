@@ -2,10 +2,15 @@
 module CiteSpec (tests) where
 
 import Control.Monad (forM_)
+import Data.List (permutations)
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Eval.Builtin (BuiltinInline (..))
 import Golem.Eval.File
+import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -31,7 +36,99 @@ tests :: TestTree
 tests =
   testGroup
     "citations (docs/adr/0266)"
-    [ testCase "I6: no cause: a citation of as many items as keys, in the order written" $ do
+    [ testCase "root ADR 0385 I1: source accepts every declared locator kind" $
+        forM_ [minBound .. maxBound] $ \label ->
+          citesOf ("[cite a " <> locatorLabelName label <> "=2]\n") @?= ([[CiteItem "a" (Just (Locator label (LocNumber 2))) [] []]], []),
+      testCase "root ADR 0385 I1: source rejects conflicting and repeated locator kinds" $ do
+        forM_ [minBound .. maxBound] $ \first -> do
+          let name = locatorLabelName first
+          codes ("[cite a " <> name <> "=1 " <> name <> "=2]\n") @?= ["G02077", "G02296"]
+          forM_ [second | second <- [minBound .. maxBound], second /= first] $ \second ->
+            codes ("[cite a " <> name <> "=1 " <> locatorLabelName second <> "=2]\n") @?= ["G02295"],
+      testCase "root ADR 0385 I1: source rejects unknown keywords and invalid non-page values" $ do
+        codes "[cite a pages=1]\n" @?= ["G02297"]
+        codes "[cite a chapter=-1]\n" @?= ["G02298"]
+        codes "[cite a chapter=[= nil]]\n" @?= ["G02298"]
+        codes "[cite a b chapter=2]\n" @?= ["G02300"],
+      testCase "root ADR 0385 I1: locator errors retain keyword and value spans" $
+        forM_ [("[cite a pages=1]\n", "G02297", (8, 13)), ("[cite a chapter=-1]\n", "G02298", (16, 18)), ("[cite a page=1 chapter=2]\n", "G02295", (15, 22))] $ \(source, code, site) ->
+          let (ds, _) = evalSource ctx source
+           in [(diagCodeText d, (spanStart (diagSpan d), spanEnd (diagSpan d))) | d <- ds] @?= [(code, site)],
+      testCase "root ADR 0470: invalid citation forms diagnose but preserve the ordinary citation" $
+        forM_ ["author", "YEAR", "\"\"", "7", "[= true]", "[= nil]", "[= [1]]", "[= 1/2]", "2...4"] $ \value ->
+          let (items, ds) = citesOf ("[cite a form=" <> value <> "]\n")
+           in (items, map fst ds) @?= ([[citeItem "a"]], ["G02289"]),
+      testCase "root ADR 0470: cites retains ordinary items after invalid forms" $
+        let (items, ds) = citesOf "[cites: [cite a form=author]|[cite b]]\n"
+         in (items, map fst ds) @?= ([[citeItem "a", citeItem "b"]], ["G02289"]),
+      testCase "root ADR 0470: invalid forms interleave with blocking locator errors in input order" $
+        forM_ [("form=author chapter=-1", ["G02289", "G02298"]), ("chapter=-1 form=author", ["G02298", "G02289"])] $ \(arguments, expected) ->
+          let (items, ds) = citesOf ("[cite a " <> arguments <> "]\n")
+           in (items, map fst ds) @?= ([], expected),
+      testCase "root ADR 0470: invalid forms point at the evaluated value" $
+        forM_ [("[cite a form=7]\n", (13, 14)), ("[cite a form=[= true]]\n", (13, 21))] $ \(source, expected) ->
+          let (ds, _) = evalSource ctx source
+           in [(diagCodeText d, (spanStart (diagSpan d), spanEnd (diagSpan d))) | d <- ds] @?= [("G02289", expected)],
+      testCase "root ADR 0470: the valid year citation form has no invalid-form diagnostic" $
+        citesOf "[cite a form=year]\n" @?= ([[CiteYearItem "a" Nothing [] []]], []),
+      testCase "root ADR 0470: cites keeps each explicit form with its key and locator" $
+        let (items, ds) = citesOf "[cites: [cite a form=year chapter=3 prefix=\"<see>& \" suffix=\"!\"]|[cite b]]\n"
+         in (ds, [[(citKey item, citationYearOnly item, citLocator item, [text | Text _ text <- citPrefix item], [text | Text _ text <- citSuffix item]) | item <- xs] | xs <- items])
+              @?= ([], [[("a", True, Just (Locator LocatorChapter (LocNumber 3)), ["<see>& "], ["!"]), ("b", False, Nothing, [], [])]]),
+      testCase "root ADR 0475 I6: citation affixes are literal text, including markup and empty strings" $
+        forM_ ["", "<a>&[cite x]", "参照: {year}"] $ \literal ->
+          let source = "[cite a prefix=" <> ("\"" <> literal <> "\"") <> " suffix=" <> ("\"" <> literal <> "\"") <> "]\n"
+              (items, ds) = citesOf source
+           in (ds, [[([t | Text _ t <- citPrefix item], [t | Text _ t <- citSuffix item]) | item <- xs] | xs <- items])
+                @?= ([], [[([literal], [literal])]]),
+      testCase "root ADR 0475 I1, I6: every non-string affix reports G02299 and removes the citation" $
+        forM_ ["prefix", "suffix"] $ \name ->
+          forM_ ["7", "[= true]", "[= nil]", "[= [1]]", "[= 1/2]", "2...4"] $ \value ->
+            let (items, ds) = citesOf ("[cite a " <> name <> "=" <> value <> "]\n")
+             in (items, map fst ds) @?= ([], ["G02299"]),
+      testCase "root ADR 0475 I6: each cites slot preserves its own affixes" $
+        let (items, ds) = citesOf "[cites: [cite a prefix=\"A\" suffix=\"!\"]|[cite b prefix=\"B\" suffix=\"?\"]]\n"
+         in (ds, [[(citKey item, [t | Text _ t <- citPrefix item], [t | Text _ t <- citSuffix item]) | item <- xs] | xs <- items])
+              @?= ([], [[("a", ["A"], ["!"]), ("b", ["B"], ["?"])]]),
+      testCase "root ADR 0475 I1, I6: affix errors point at numeric and expression values" $
+        forM_ [("[cite a prefix=7]\n", (15, 16)), ("[cite a suffix=[= true]]\n", (15, 23))] $ \(source, expected) ->
+          let (ds, _) = evalSource ctx source
+           in [(diagCodeText d, (spanStart (diagSpan d), spanEnd (diagSpan d))) | d <- ds] @?= [("G02299", expected)],
+      testCase "root ADR 0385 I1: cites aggregation preserves the locator and affix IR" $
+        let command = PluginCommand $ \args _ at -> case args of
+              [PluginPositional (VString key)] -> Right ([Cite at [CiteItem key (Just (Locator LocatorChapter (LocNumber 2))) [Text at "cf. "] [Text at "!"]]], [])
+              _ -> Left []
+            custom = ctx {ctxPlugins = noPlugins {phOverrides = Map.singleton BCite command}}
+            (ds, result) = evalSource custom "[cites: [cite \"a\"]|[cite \"b\"]]\n"
+            itemParts item = (citKey item, citLocator item, [t | Text _ t <- citPrefix item], [t | Text _ t <- citSuffix item])
+         in (map diagCodeText ds, [[itemParts item | item <- items] | Paragraph _ xs <- resultBodies result, Cite _ items <- xs])
+              @?= ([], [[(key, Just (Locator LocatorChapter (LocNumber 2)), ["cf. "], ["!"]) | key <- ["a", "b"]]]),
+      testCase "root ADR 0385 I1: cites keeps each page across every four-key permutation" $
+        forM_ (permutations [("a", 2), ("b", 5), ("c", 7), ("d", 11)]) $ \entries ->
+          let source = "[cites: " <> T.intercalate "|" ["[cite " <> key <> " page=" <> T.pack (show (number :: Integer)) <> "]" | (key, number) <- entries] <> "]\n"
+           in citesOf source @?= ([[CiteItem key (page (LocNumber number)) [] [] | (key, number) <- entries]], []),
+      testCase "root ADR 0385 I1: cites accepts line wrapping around slot citations" $
+        citesOf "[cites:\n [cite a] |\n [cite b]\n]\n" @?= ([[citeItem "a", citeItem "b"]], []),
+      testCase "root ADR 0385 I1: a duplicate points at its repeated key" $
+        let (ds, _) = evalSource ctx "[cites: [cite a]|[cite b]|[cite a]]\n"
+         in [(spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- ds] @?= [(32, 33)],
+      testCase "root ADR 0385 I1: duplicate and child errors are all reported in source order" $
+        codes "[cites: [cite a]|[cite a]|[cite x]]\n" @?= ["G02147", "G02021"],
+      testCase "root ADR 0385 I1: cites combines single-key citations in written order" $
+        citesOf "[cites: [cite c]|[cite a]]\n" @?= ([[citeItem "c", citeItem "a"]], []),
+      testCase "root ADR 0385 I1: each cites item retains its own page" $
+        citesOf "[cites: [cite a page=5]|[cite b page=7...9]]\n"
+          @?= ([[CiteItem "a" (page (LocNumber 5)) [] [], CiteItem "b" (page (LocRange 7 9)) [] []]], []),
+      testCase "root ADR 0385 I1: cites permits surrounding slot whitespace" $
+        citesOf "[cites: [cite a] | [cite b] ]\n" @?= ([[citeItem "a", citeItem "b"]], []),
+      testCase "root ADR 0385 I1: duplicate cites keys are G02147" $
+        codes "[cites: [cite a]|[cite b]|[cite a]]\n" @?= ["G02147"],
+      testCase "root ADR 0385 I1: cites slots require one single-key citation" $
+        forM_ ["[cites]", "[cites:]", "[cites: text]", "[cites: [cite a b]]", "[cites: [cite a][cite b]]", "[cites: [cite a]|]", "[cites a: [cite a]]"] $ \source ->
+          assertEqual (show source) ["G02038"] (codes (source <> "\n")),
+      testCase "root ADR 0385 I1: child citation errors are retained once" $
+        codes "[cites: [cite x]|[cite a]]\n" @?= ["G02021"],
+      testCase "I6: no cause: a citation of as many items as keys, in the order written" $ do
         citesOf "[cite a]\n" @?= ([[citeItem "a"]], [])
         citesOf "[cite c a]\n" @?= ([[citeItem "c", citeItem "a"]], [])
         citesOf "[cite a b c d]\n" @?= ([map citeItem ["a", "b", "c", "d"]], [])

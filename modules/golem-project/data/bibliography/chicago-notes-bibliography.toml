@@ -1,0 +1,67 @@
+# Chicago 18th ed., notes and bibliography: secondary sources.
+# Bibliography examples: Widener University's guide
+# https://widener.libguides.com/Chicago18/examples
+# 18th-edition changes (no place, six authors then three et al.):
+# https://guides.library.uq.edu.au/referencing/chicago-18th-edition-notes-and-bibliography
+# Transcriptions: docs/research/bibliography-styles.md, Chicago.
+# The note forms below are not verified against a transcribed example.
+# Complete root ADR 0470 acceptance checks remain pending.
+[bibliography]
+style = 'chicago-notes-bibliography'
+
+[bibliography.styles.chicago-notes-bibliography]
+citation-mode = 'note'
+note-channel = 'footnote'
+citation = ['{author}', ', {title}', ', {locator}', '.']
+subsequent = ['{author}', ', {title}', ', {locator}', '.']
+citation-delimiter = '; '
+citation-sort = 'written'
+sort = ['author', 'title', 'year']
+hanging-indent = '0.5in'
+year-suffix = false
+page-range = 'full'
+range-delimiter = '–'
+
+[bibliography.styles.chicago-notes-bibliography.names.author]
+order = 'first-family-given'
+part-delimiter = ', '
+initials = false
+delimiter = ', '
+last-delimiter = ', and '
+pair-delimiter = ', and '
+max = 6
+use-first = 3
+et-al = ', et al'
+
+[bibliography.styles.chicago-notes-bibliography.names.editor]
+order = 'given-family'
+part-delimiter = ' '
+initials = false
+delimiter = ', '
+last-delimiter = ', and '
+pair-delimiter = ' and '
+label = ['ed.', 'eds.']
+
+[bibliography.styles.chicago-notes-bibliography.locator-labels]
+page = ['', '']
+
+[bibliography.styles.chicago-notes-bibliography.locator-delimiters]
+page = ''
+
+[bibliography.styles.chicago-notes-bibliography.types.book]
+pieces = ['{author}', '. {title}', '. {publisher}', ', {year}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+citation = ['{author}', ', {title}', ' ({publisher}, {year})', ', {locator}', '.']
+char-styles = { title = 'italic' }
+
+[bibliography.styles.chicago-notes-bibliography.types.article-journal]
+pieces = ['{author}', '. “{title}.”', ' {container-title}', ' {volume}', ', no. {issue}', ' ({year})', ': {page}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+citation = ['{author}', ', “{title},”', ' {container-title}', ' {volume}', ', no. {issue}', ' ({year})', ': {locator}', '.']
+char-styles = { container-title = 'italic' }
+
+[bibliography.styles.chicago-notes-bibliography.types.chapter]
+pieces = ['{author}', '. “{title}.”', ' In {container-title}', ', edited by {editor}', '. {publisher}', ', {year}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+citation = ['{author}', ', “{title},”', ' in {container-title}', ', ed. {editor}', ' ({publisher}, {year})', ', {locator}', '.']
+char-styles = { container-title = 'italic' }
+
+[bibliography.styles.chicago-notes-bibliography.types.default]
+pieces = ['{author}', '. {title}', ', {year}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']

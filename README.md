@@ -592,6 +592,70 @@ cabal build all
 cabal test all
 ```
 
+`[cites: [cite a page=5]|[cite b page=7]]` は、文献ごとの頁を一つの引用の印にまとめる（[root ADR 0385](docs/adr/0385-bibliography-and-citation-styles.md)）。
+各スロットには単一キーの `cite` を一つ置き、同じキーを二度書くと、そのキーの位置で G02147 になる。
+
+引用の引数を扱うライブラリ API の `Golem.Eval.CitationArgument.decodeCitationArgument` は、位置の 26 種類と文字列の前置き・後置きを型付きの値に変換する。
+通常の `cite` は、この API で位置と文字列の前置き・後置きを読む。
+`validateCitationLocatorArguments` は、名前と値の位置を持つ引数列について、位置の種類の競合と重複、未知の引数名、不正な位置の値を入力順に検査する。
+通常の CLI も同じように検査し、引数名と値の位置で誤りを報告する。
+
+参考文献の宣言の差し込み片を扱うライブラリ API は、golem-assemble の `Golem.Assemble.BibliographyFormats` にある（[root ADR 0470](docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+通常の CLI の一覧にも `sort` と `label` を適用し、PDF、HTML、EPUB の二行目以降は `hanging-indent` で字下げする。
+差し込み片のテストは `cabal test golem-assemble-test --test-options='-p /0470/'` で実行する。
+宣言向けの書誌データは `Golem.Bibliography.Csl.decodeCslRecords` で読み、編者、DOI、名前の並べ替えのキーなどを保持する。
+書誌データの読み取りのテストは `cabal test golem-bibliography-test` で実行する。
+スタイル宣言の型は `Golem.Assemble.BibliographyStyle`、TOML の読み取りと書式の検査は `Golem.Project.Bibliography` にある。
+宣言のテストは `cabal test golem-project-test --test-options='-p /0470/'` で実行する。
+`parseStyle` は、未選択の宣言も含めて必須キーを検査する（[root ADR 0475](docs/adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
+著者のキーで並べる宣言では、名前を表示しなくても `names.author.part-delimiter` が必要になる（[root ADR 0480](docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
+本と言語別の宣言を合成した後にも不足を検査し、明示した空文字列は有効な区切りとして扱う。
+名前の先頭と末尾の保持、二人のときの区切り、言語別の上書き、引用全体の囲みを扱う API もある。
+二度目以降の注の書式を選ぶ API は、選んだ種類、全体の二度目の書式、全体の通常の書式の順に調べ、呼出側から最初の注番号を受け取る。
+通常の CLI は、選んだ自作の宣言から引用と一覧の共通の出力を作る。
+名前の書式、文献ごとの言語、引用全体の囲み、引用の年順と著者年順、同著者同年の接尾辞、宣言で選ぶ位置ラベルとその前後の配置と区切り、前置きと後置きを扱い、PDF、HTML、EPUB、テキストで使う。
+`[cite キー form=year]` は、著者と年のスタイルでは `citation-year` で組み、番号と注のスタイルでは通常の引用と同じになる。
+種類ごとの `citation` と `citation-year` で通常の引用と年だけの引用を上書きできる。
+選んだ種類の表で項目を省くと全体の書式を使い、明示した空配列ではその書式の片を出力しない。
+片には、欄が無い場合だけ組む `{!DOI}{URL}` などの条件と、数の文字列を英語の序数にする `{edition:ordinal-en}` を書ける。
+`ordinal-en` を書いた欄の JSON 数値は、固定幅整数に切り詰めずに十進の文字列にして使い、整数でない値はそのまま書く。
+係数の桁数と指数の絶対値の和が 1024 を超える値は、10 の累乗を展開せず、指数の形のまま書く。
+同じ片の配列にある、その欄の通常の差し込みと不在条件も同じ値を読み、表記を書かない差し込みには序数の接尾辞を付けない。
+`citation-mode = "note"` の宣言を選ぶと、通常の CLI は、書き手の注の外の引用を `note-channel` の注にし、注の本文に `citation` の書式で文献を組む。
+書き手の注の中の引用は、新しい注を作らず、その場で組む。
+同じ文献を別の注で二度目から引くと `subsequent` の書式になり、`{first-note}` は、その文献を最初に引用した注の番号になる。
+最初の注の識別情報は、PDF のページ別脚注では確定した番号に変わり、ほかの媒体とチャネルでは S1 の番号のままである。
+この経路では、実際の注番号が指定した数の表記の範囲外なら PDF の生成を中止する。
+S1 の注に含まれる引用を、注のチャネルと位置と番号、注内の出現順とともに読み出す API もあり、同じ原稿位置と内容の引用を区別する。
+同じ原稿を複数回使って注番号を振り直す場合も、文書の出現順で区別する。
+この読み出しは、最初の注を決めたり、原稿や出力を変えたりしない。
+解決済みの文献と最初の注の指定を呼出側から渡し、この出現順で注ごとの引用の表を作る API もある。
+
+`formatBibliographyCitationMark` は、解決済みの文献を受け取り、一つの印の並べ替えと個別の書式、前置きと後置き、全体の囲みを共通に組む。
+最初の注やチャネルは、この API では選ばない。
+
+ライブラリの `prepareBibliographyNotes` は、注モードの引用印を S1 の前に未採番の注へ包む。
+元からある注は保持する。
+注ごとの引用の片の表は通常の CLI が作り、PDF、HTML、EPUB、テキストが注内の出現順を使って片を選ぶ。
+PDF のルビの親文字の中の引用の字面は未接続である。
+IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago の二つ（`chicago-notes-bibliography`、`chicago-author-date`）の同梱宣言は `modules/golem-project/data/bibliography/` にあり、同じ読み手を使って選び、別名に写した宣言と同じ文字列を組む。
+IEEE の三つの一次資料例とほかの三つのスタイルの一例ずつ、IEEE の著者名の六人と七人の境界を照合している。
+APA の三例は研究文書に記録した二次資料の文字列と照合し、名前の二十人と二十一人の境界、斜体の範囲、0.5 インチの字下げは APA の公式資料で確かめている。
+Chicago の二つは Widener University の案内（二次資料）の書誌例と照合し、注の本文の書式は確かめていない。
+`samples/papers/` の三つの見本の論文は、CI の `sample-papers` のジョブが診断なしで組めることを確かめる。
+差し込み片の `renderBibliographyFragments` は、欄の値と句読点を分け、値の欄名を保持する。
+`renderBibliographyFragmentsWith` は値を引く関数に数の表記も渡し、月名と数の月を選べるようにする。
+`bibliographyEntryParts` が欄ごとの文字スタイルを付け、HTML、EPUB、PDF はスタイルを、テキストはその中の文字を出す。
+名前の書式と文献の並べ替えは `Golem.Assemble.BibliographyNames` と `Golem.Assemble.BibliographySort` にあり、解決済みのオプションとキーを受け取る。
+部分宣言の上書きは `overlayBibliographyStyle` が行い、省略されたキーの既定値を追加しない。
+`bibliographyTypeFor` は文献種別の宣言を選び、その種別の宣言が無いときは明示した `types.default` を使う。
+`applyBibliographyNames` は、呼出側の明示したオプションに、宣言で書いた名前のキーだけを重ねる。
+数で渡したページ範囲は、`Golem.Assemble.BibliographyRanges` が明示した `full` または `minimal` と区切り文字列で組む。
+ラテン文字のソートキーは `Golem.Unicode.Latin` が Unicode 17.0.0 の表から作る。
+`authorNeedsSortKeyWarning` は、一覧に載せるか、著者順で並べるか、並べ替えのキーがあるかと第一著者の姓から、警告が必要かを返す。
+姓の漢字・かなの判定は `Golem.Unicode.Script` が Unicode 17.0.0 の Script の表を使って行う。
+一次資料の書誌例 4 件と、その例を組む宣言は `modules/golem-project/test/fixtures/bibliography/` にある。
+
 依存のバージョンは `cabal.project.freeze` で固定している。
 このファイルを消してビルドすると、依存のバージョンが変わりうる。
 

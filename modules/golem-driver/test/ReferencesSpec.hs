@@ -1,7 +1,7 @@
 module ReferencesSpec (refPageNumeralTests, indexTests, bibliographyFormatTests, tableTests, columnWidthTests, tocTests, indexColumnTests, urlBreakTests) where
 
 import Codec.Archive.Zip (findEntryByPath, fromEntry, toArchive)
-import Control.Monad (forM_, zipWithM_)
+import Control.Monad (forM_, unless, when, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
@@ -11,11 +11,18 @@ import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (IndexGroup (..), IndexLocator (..), IndexSection (..))
-import Golem.Bibliography (EntryPart (..), entryText)
-import Golem.Doc.IR (Inline, InlineF (..))
+import Golem.Assemble (AssembleConfig (..), Book (..), IndexGroup (..), IndexLocator (..), IndexSection (..), NoteChannelKind (..), NoteCitationContext (..), NoteNumbering (..), assemble, citationPiecesFor)
+import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations)
+import Golem.Assemble.BibliographyNotes
+import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
+import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
+import Golem.Doc.Citation (CitePiece (..), citationText)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), citeItem, noteBody, plainTable, tableCaption)
 import Golem.Driver
-import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), glueRatio, noLeaf, placeLine)
+import Golem.Eval.File (EvalResult (..))
+import Golem.Evaluate (loadBibliographyRecords)
+import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), MarkBox (..), MarkNumber (..), glueRatio, noLeaf, placeLine)
 import Golem.Layout.Look (Look (..), noBoxSource, plainLook)
 import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOut, PageOutAt (..), Slotted (..), labelPages, markPages)
@@ -23,12 +30,13 @@ import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor
 import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
 import Golem.Project (Project (..), ProjectFailure (..))
+import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
-import Golem.Typeset (IndexLine (..), PdfLayout (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, tocPage)
+import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
 import Support
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -47,6 +55,15 @@ refsJson = "[{\"id\": \"knuth1981\", \"title\": \"Breaking Paragraphs into Lines
 -- | Three entries, a, b and c, as CSL-JSON, and their entries for the PDF.
 abcJson :: BS.ByteString
 abcJson = "[{\"id\": \"a\", \"title\": \"A\"}, {\"id\": \"b\", \"title\": \"B\"}, {\"id\": \"c\", \"title\": \"C\"}]"
+
+-- | The research note's APA book, article and chapter, and a page with a URL only (root ADR 0480 A2).
+bundledRefsJson :: BS.ByteString
+bundledRefsJson =
+  TE.encodeUtf8
+    "[{\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"jackson2019\", \"type\": \"book\", \"author\": [{\"family\": \"Jackson\", \"given\": \"L. M.\"}], \"title\": \"The psychology of prejudice: From attitudes to social action\", \"edition\": 2, \"DOI\": \"10.1037/0000168-000\", \"URL\": \"https://example.org/jackson\"},\
+    \ {\"issued\": {\"date-parts\": [[2019]]}, \"id\": \"grady2019\", \"type\": \"article-journal\", \"author\": [{\"family\": \"Grady\", \"given\": \"J. S.\"}, {\"family\": \"Her\", \"given\": \"M.\"}, {\"family\": \"Moreno\", \"given\": \"G.\"}, {\"family\": \"Perez\", \"given\": \"C.\"}, {\"family\": \"Yelinek\", \"given\": \"J.\"}], \"title\": \"Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States\", \"volume\": \"8\", \"issue\": \"3\", \"page\": \"207-217\", \"DOI\": \"10.1037/ppm0000185\", \"container-title\": \"Psychology of Popular Media Culture\"},\
+    \ {\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"aron2019\", \"type\": \"chapter\", \"author\": [{\"family\": \"Aron\", \"given\": \"L.\"}, {\"family\": \"Botella\", \"given\": \"M.\"}, {\"family\": \"Lubart\", \"given\": \"T.\"}], \"editor\": [{\"family\": \"Subotnik\", \"given\": \"R. F.\"}, {\"family\": \"Olszewski-Kubilius\", \"given\": \"P.\"}, {\"family\": \"Worrell\", \"given\": \"F. C.\"}], \"title\": \"Culinary arts: Talent and their development\", \"page\": \"345-359\", \"DOI\": \"10.1037/0000120-016\", \"container-title\": \"The psychology of high performance\"},\
+    \ {\"issued\": {\"date-parts\": [[2020]]}, \"id\": \"web2020\", \"type\": \"webpage\", \"author\": [{\"family\": \"Web\", \"given\": \"A.\"}], \"title\": \"A page\", \"URL\": \"https://example.org/page\"}]"
 
 abcEntries :: Map.Map T.Text [EntryPart]
 abcEntries = Map.fromList [(k, [EntryText ("Entry " <> T.toUpper k)]) | k <- ["a", "b", "c"]]
@@ -210,13 +227,703 @@ bibPartsOf bibLine files = withBibProject bibLine "本文。\n" files $ \tmp -> 
       (ds, _, m) <- loadBibliography (diskFiles tmp) (projectManifest (evProject e))
       pure (ds, m)
 
+customBibliographyDeclaration :: T.Text
+customBibliographyDeclaration =
+  T.unlines
+    [ "[bibliography]",
+      "style='custom'",
+      "[bibliography.styles.custom]",
+      "citation-mode='numeric'",
+      "citation=['ref-{number}']",
+      "citation-delimiter=', '",
+      "citation-prefix='('",
+      "citation-suffix=')'",
+      "citation-sort='written'",
+      "sort=['citation']",
+      "hanging-indent='0pt'",
+      "year-suffix=false",
+      "page-range='full'",
+      "range-delimiter='–'",
+      "[bibliography.styles.custom.types.book]",
+      "pieces=['DOI {DOI}.']"
+    ]
+
 -- | A Japanese entry, by a literal author, as CSL-JSON.
 jaRefsJson :: BS.ByteString
 jaRefsJson = TE.encodeUtf8 "[{\"id\": \"jisx4061\", \"title\": \"JIS X 4061:1996 日本語文字列照合順番\", \"publisher\": \"日本規格協会\", \"issued\": {\"date-parts\": [[1996]]}}, {\"id\": \"lit\", \"author\": [{\"literal\": \"日本規格協会\", \"family\": \"x\"}], \"title\": \"照合順番\", \"issued\": {\"literal\": \"n.d.\"}}]"
 
 bibliographyFormatTests :: [TestTree]
 bibliographyFormatTests =
-  [ testCase "root ADR 0482 I1, I2: non-PDF sidenote bodies in ruby captions and cells occur once" $
+  [ testCase "root ADR 0470 I4, I9: declared list order and labels reach text HTML and EPUB" $
+      forM_ [(labelled, sortKey) | labelled <- [False, True], sortKey <- ["title", "author"]] $ \(labelled, sortKey) ->
+        withBibProject "bibliography = [\"refs.json\"]" "[cite c] [cite a] [cite b]\n\n@bibliography\n" [("refs.json", TE.encodeUtf8 "[{\"id\":\"a\",\"title\":\"A\",\"author\":[{\"family\":\"Kádár\"}]},{\"id\":\"b\",\"title\":\"B\",\"author\":[{\"family\":\"Kz\"}]},{\"id\":\"c\",\"title\":\"C\",\"author\":[{\"family\":\"Z\"}]}]")] $ \tmp -> do
+          let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}']" (T.replace "sort=['citation']" ("sort=['" <> sortKey <> "']\n" <> if labelled then "label='({number:kanji})'" else "") customBibliographyDeclaration))
+          TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.author]\npart-delimiter=''\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml, TargetEpub]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          let expected = if labelled then "(二) A\n(三) B\n(一) C" else "A\nB\nC"
+          assertBool (T.unpack output) (expected `T.isInfixOf` output)
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          assertBool "native list numbering disabled" ("list-style: none" `T.isInfixOf` html)
+          assertBool "first label" ((if labelled then "(二) A</li>" else ">A</li>") `T.isInfixOf` html)
+          archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+          let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+          assertBool "EPUB label" ((if labelled then "(二) A</li>" else ">A</li>") `T.isInfixOf` xhtml),
+    testCase "root ADR 0470 I7: author-sorted lists warn once per missing Japanese author key" $
+      forM_ [False, True] $ \listed ->
+        withBibProject "bibliography = [\"refs.json\"]" ("[cite a] [cite b]\n" <> if listed then "\n@bibliography\n" else "") [("refs.json", TE.encodeUtf8 "[{\"id\":\"a\",\"title\":\"A\",\"author\":[{\"family\":\"山田\"}]},{\"id\":\"b\",\"title\":\"B\",\"author\":[{\"family\":\"山田\"}]}]")] $ \tmp -> do
+          let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}']" (T.replace "sort=['citation']" "sort=['author']" customBibliographyDeclaration)) <> "\n[bibliography.styles.custom.names.author]\npart-delimiter=''\n"
+          TIO.appendFile (tmp </> "style.toml") declaration
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          length [() | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03306"] @?= if listed then 1 else 0,
+    testCase "root ADR 0470 I7: missing author keys are deduplicated by name across language delimiters" $
+      forM_ [False, True] $ \differentGiven ->
+        let source = "[{\"id\":\"a\",\"title\":\"A\",\"language\":\"ja\",\"author\":[{\"family\":\"山田\",\"given\":\"太郎\"}]},{\"id\":\"b\",\"title\":\"B\",\"language\":\"en\",\"author\":[{\"family\":\"山田\",\"given\":\"" <> (if differentGiven then "次郎" else "太郎") <> "\"}]}]"
+         in withBibProject "bibliography = [\"refs.json\"]" "[cite a] [cite b]\n\n@bibliography\n" [("refs.json", TE.encodeUtf8 source)] $ \tmp -> do
+              let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}']" (T.replace "sort=['citation']" "sort=['author']" customBibliographyDeclaration)) <> "\n[bibliography.styles.custom.names.author]\npart-delimiter=''\n[bibliography.styles.custom.languages.en.names.author]\npart-delimiter=', '\n"
+              TIO.appendFile (tmp </> "style.toml") declaration
+              TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+              result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "no errors" [] (filter isError (brDiagnostics result))
+              length [() | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03306"] @?= if differentGiven then 2 else 1,
+    testCase "root ADR 0470 I5: prepared identical-source marks reach S1 and PDF by distinct note contexts" $
+      forM_ ["footnote", "endnote"] $ \channel -> do
+        result <- withMiniInput fakeProvider miniManifest horizontalStyle "seed" [] $ \input geom fonts -> do
+          let original = piBook input
+              fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+              source = mkSpan fid 0 1
+              items = [citeItem "a", citeItem "b"]
+              mark = Cite source items
+              raw = [Document fid [Block source Nothing Nothing (Paragraph Nothing [mark, Text source " / ", mark, Text source " / ", mark])]]
+              style = emptyBibliographyStyle {bsCitationMode = Just "note", bsNoteChannel = Just channel} :: BibliographyStyle Int
+              config = AssembleConfig Map.empty "{n}" Map.empty NumberPerBook [] "{n}" "{n}" Map.empty 16 NumberPerBook
+              (assembled, diagnostics) = assemble config (\_ _ _ -> Right "") (prepareBibliographyNotes style raw)
+              noteOccurrences = bibliographyNoteCitations (bookDocs assembled)
+              prepared = Map.fromList [(ncoContext occurrence, (ncoSpan occurrence, ncoItems occurrence, [CiteText ("C" <> T.pack (show (nccNumber (ncoContext occurrence))))])) | occurrence <- noteOccurrences]
+              book = original {bookDocs = bookDocs assembled, bookNoteCitationPieces = prepared}
+              allLines layout = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems (plLines layout)]
+              allText layout = T.concat [bcText box | line <- allLines layout, Box _ box <- lineItems line]
+          diagnostics @?= []
+          map (nccNumber . ncoContext) noteOccurrences @?= [1, 2, 3]
+          map (nccOccurrence . ncoContext) noteOccurrences @?= [0, 0, 0]
+          map ncoSpan noteOccurrences @?= replicate 3 source
+          map ncoItems noteOccurrences @?= replicate 3 items
+          resolved <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          forM_ ["C1", "C2", "C3"] $ \token -> T.count token (allText resolved) @?= 1
+        either (assertFailure . show) pure result,
+    testCase "root ADR 0470 I5: PDF keeps repeated document note contexts separate" $
+      forM_ [(channel, chapterEnd, site, prefixCount, sameChapter) | (channel, chapterEnd) <- [(FootnoteChannel, False), (FootnoteChannel, True), (EndnoteChannel, False), (SidenoteChannel, False)], site <- [0 :: Int .. 3], prefixCount <- [0, 1], sameChapter <- [False, True]] $ \(channel, chapterEnd, site, prefixCount, sameChapter) -> do
+        let style = horizontalStyle <> "\n[notes]\nnumbering='file'\nplacement='" <> (if chapterEnd then "chapter-end" else "page-foot") <> "'\n[endnotes]\nnumbering='file'\n" <> if channel == SidenoteChannel then "\n[sidenotes]\nwidth='6zw'\ngap='1zw'\n" else ""
+        result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
+          let original = piBook input
+              fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+              target = mkSpan fid 0 1
+              citation = mkSpan fid 2 3
+              items = [citeItem "a"]
+              mark = Cite citation items
+              para xs = Block target Nothing Nothing (Paragraph Nothing xs)
+              note = case channel of FootnoteChannel -> Note; SidenoteChannel -> Sidenote; EndnoteChannel -> Endnote
+              content = [Text target "X", note target 1 Nothing [para [mark]]]
+              document =
+                Document
+                  fid
+                  [ case site of
+                      1 -> Block target Nothing Nothing (TableBlock (plainTable [AlignLeft] [] [[content]]))
+                      2 -> Block target Nothing Nothing (TableBlock ((plainTable [AlignLeft] [] [[[Text target "cell"]]]) {tableCaption = Just content}))
+                      3 -> Block target Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing (Just content) True [] False))
+                      _ -> para content
+                  ]
+              table = Map.fromList [(NoteCitationContextInDocument target channel 1 0 k, (citation, items, [CiteText text])) | (k, text) <- [(prefixCount, "DOCZERO"), (prefixCount + 1, "DOCONE")]]
+              chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
+              book = original {bookDocs = replicate prefixCount (Document fid []) <> [document, document], bookChapterOf = chapterOf, bookNoteCitationPieces = table}
+              allLines layout = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems (plLines layout)] <> [ptLine part | placed <- concat (Map.elems (plSidenotes layout)), part <- psLines placed]
+              allText layout = T.concat [bcText box | line <- allLines layout, Box _ box <- lineItems line]
+          resolved <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          forM_ ["DOCZERO", "DOCONE"] $ \token -> assertEqual (show (channel, chapterEnd, site, prefixCount, sameChapter, token)) 1 (T.count token (allText resolved))
+        either (assertFailure . show) pure result,
+    testGroup
+      "PDF note occurrence consumers"
+      [ testCase ("root ADR 0470 I5: PDF structural note ordinals in " <> name <> if vertical then " vertically" else " horizontally") $ do
+          let style =
+                replaceIn "writing-mode = \"horizontal\"" (if vertical then "writing-mode = \"vertical\"" else "writing-mode = \"horizontal\"") (replaceIn "lines = 30" "lines = 12" horizontalStyle)
+                  <> (if channel == SidenoteChannel then "\n[sidenotes]\nwidth='6zw'\ngap='1zw'\n" else "")
+                  <> "\n[notes]\nplacement='"
+                  <> (if atChapterEnd then "chapter-end" else "page-foot")
+                  <> "'\n"
+                  <> if keeps then "\n[paragraph-styles.sidenote]\nline-breaks='keep'\n" else ""
+          result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
+            pgVertical geom @?= vertical
+            let original = piBook input
+                fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+                target = mkSpan fid 0 1
+                citation = mkSpan fid 2 3
+                items = [citeItem "a"]
+                mark = Cite citation items
+                para xs = Block target Nothing Nothing (Paragraph Nothing xs)
+                note = case channel of FootnoteChannel -> Note; SidenoteChannel -> Sidenote; EndnoteChannel -> Endnote
+                body n = if n == (1 :: Int) then if channel == SidenoteChannel then [para (if keeps then [mark, LineBreak target, mark, LineBreak target, mark] else [mark, mark, mark])] else [para [Lang target "en" [mark, mark]], para [mark]] else [para [mark]]
+                content = [mark, note target 1 Nothing (body 1)] <> [note target 2 Nothing (body 2) | channel /= SidenoteChannel]
+                base = original {bookDocs = [Document fid [para content]], bookCitationPieces = Map.singleton citation [(items, [CiteText "G"])]}
+                table = Map.fromList [(NoteCitationContext target channel n occurrence, (citation, items, [CiteText text])) | (n, occurrence, text) <- [(1, 0, "C0"), (1, 1, "C1"), (1, 2, "C2"), (2, 0, "D0")]]
+                allLines layout = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems (plLines layout)] <> [ptLine part | placed <- concat (Map.elems (plSidenotes layout)), part <- psLines placed]
+                allText layout = T.concat [bcText box | line <- allLines layout, Box _ box <- lineItems line]
+                equivalent = Map.map (\(source, values, _) -> (source, values, [CiteText "G"])) table
+                mismatched = Map.map (\(source, _, pieces) -> (source, [citeItem "different"], pieces)) table
+            legacy <- layoutPdf input {piBook = base} geom fonts >>= either (assertFailure . show) pure
+            resolved <- layoutPdf input {piBook = base {bookNoteCitationPieces = table}} geom fonts >>= either (assertFailure . show) pure
+            let text = allText resolved
+            forM_ ["C0", "C1", "C2"] $ \token -> T.count token text @?= 1
+            T.count "D0" text @?= if channel == SidenoteChannel then 0 else 1
+            T.count "G" text @?= 1
+            T.count "G" (allText legacy) @?= if channel == SidenoteChannel then 4 else 5
+            assertBool "all note bodies fit" (all (null . poUnmet) (plPages resolved))
+            forM_ [equivalent, mismatched] $ \prepared -> do
+              control <- layoutPdf input {piBook = base {bookNoteCitationPieces = prepared}} geom fonts >>= either (assertFailure . show) pure
+              map lineItems (allLines control) @?= map lineItems (allLines legacy)
+          either (assertFailure . show) pure result
+      | (name, channel, atChapterEnd, vertical, keeps) <- [(name, channel, atChapterEnd, vertical, False) | (name, channel, atChapterEnd) <- [("footnotes", FootnoteChannel, False), ("chapter notes", FootnoteChannel, True), ("endnotes", EndnoteChannel, False)], vertical <- [False, True]] <> [("sidenotes", SidenoteChannel, False, False, False), ("kept sidenotes", SidenoteChannel, False, False, True)]
+      ],
+    testCase "root ADR 0470 I5: final page-local first-note notation ranges stop PDF generation" $
+      forM_ [(50, False, True), (51, False, True), (51, True, True), (51, False, False)] $ \(targetNumber, resetPage, usePieces) -> do
+        let style = replaceIn "size = \"A5\"" "size = { width = \"841mm\", height = \"1189mm\" }" (replaceIn "lines = 30" "lines = 150" horizontalStyle) <> "\n[notes]\nnumbering='page'\n"
+        result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
+          let original = piBook input
+              fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+              target = mkSpan fid 0 1
+              citation = mkSpan fid 2 3
+              items = [citeItem "a"]
+              nodes = concat [[LineBreak target | resetPage && n == targetNumber, _ <- [1 .. 150 :: Int]] <> [Note target n Nothing (noteBody target (if n == targetNumber + 1 then [Cite citation items] else [Text target "x"]))] | n <- [1 .. targetNumber + 1]]
+              piece = CiteNoteNumber target targetNumber (Just "circled") Nothing
+              prepared = Map.singleton (NoteCitationContext target FootnoteChannel (if usePieces then targetNumber + 1 else 999) 0) (citation, items, [piece])
+              book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing nodes)]], bookNoteCitationPieces = prepared}
+          initial <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          unless resetPage (length (plPages initial) @?= 1)
+          final <- layoutPdf input {piBook = book} geom fonts
+          if targetNumber == 50 || resetPage || not usePieces
+            then do
+              layout <- either (assertFailure . show) pure final
+              let finalReferenceText = [bcText box | sl <- Map.elems (plLines layout), line <- slLine sl : concatMap snd (slNotes sl), Box _ box <- lineItems line, Just markBox <- [bcMark box], Just CiteNoteMarkNumber {} <- [mbNumber markBox]]
+              finalReferenceText @?= [if resetPage then "①" else "㊿" | usePieces]
+            else case final of
+              Left ds -> do
+                codesOf ds @?= ["G03006"]
+                map diagSpan ds @?= [mkSpan (piStyleFile input) 0 0]
+              Right _ -> assertFailure "an actual first-note number outside circled must stop the PDF"
+        either (assertFailure . show) pure result,
+    testCase "root ADR 0470 I5: note-local ordinals retain deferred first-note targets during page renumbering" $ do
+      result <- withMiniInput fakeProvider miniManifest (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[notes]\nnumbering='page'\n") "seed" [] $ \input geom fonts -> do
+        let original = piBook input
+            fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+            target = mkSpan fid 0 1
+            citation = mkSpan fid 2 3
+            items = [citeItem "a"]
+            mark = Cite citation items
+            note n body = Note target n Nothing (noteBody target body)
+            filler = concat (replicate 7 [Text target "あ", LineBreak target])
+            source = [Text target "始", note 1 [Text target "unrelated"], LineBreak target] <> filler <> [Text target "次", note 2 [mark, Text target " / ", mark], LineBreak target] <> filler <> [Text target "後", note 3 [mark]]
+            reference = [CiteNoteNumber target 2 Nothing (Just "2")]
+            table = Map.fromList [(NoteCitationContext target FootnoteChannel n occurrence, (citation, items, pieces)) | (n, occurrence, pieces) <- [(2, 0, [CiteText "FIRST"]), (2, 1, reference), (3, 0, reference)]]
+            book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing source)]], bookNoteCitationPieces = table}
+            allLines layout = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems (plLines layout)]
+            references layout = [(mnNumber number, bcText box) | line <- allLines layout, Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber markBox]]
+            calls layout = length [() | line <- allLines layout, Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number <- [mbNumber markBox], mnCall number]
+        initial <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+        numbered <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+        references initial @?= [(2, "2"), (2, "2")]
+        references numbered @?= [(1, "1"), (1, "1")]
+        calls initial @?= 3
+        calls numbered @?= 3
+      either (assertFailure . show) pure result,
+    testCase "root ADR 0470 I5: shared-span first notes retain S1 identity, page renumbering and non-page-local fallbacks" $
+      forM_ [("page", False), ("book", False), ("page", True)] $ \(numbering, endnotes) -> do
+        result <- withMiniInput fakeProvider miniManifest (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[notes]\nnumbering='" <> numbering <> "'\n") "seed" [] $ \input geom fonts -> do
+          let original = piBook input
+              fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
+              target = mkSpan fid 0 1
+              citation = mkSpan fid 2 3
+              note = if endnotes then Endnote else Note
+              filler = concat (replicate 7 [Text target "あ", LineBreak target])
+              content = [Text target "始", note target 1 Nothing (noteBody target [Text target "first"]), LineBreak target] <> filler <> [Text target "次", note target 2 Nothing (noteBody target [Text target "second"]), LineBreak target, Text citation "参[", Cite citation [citeItem "a"], Text citation "/", Cite citation [citeItem "b"], Text citation "]"]
+              pieces = Map.singleton citation [([citeItem "a"], [CiteNoteNumber target 1 (Just "kanji") (Just "一")]), ([citeItem "b"], [CiteNoteNumber target 2 (Just "kanji") (Just "二")])]
+              book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing content)]], bookCitationPieces = pieces}
+              deferred layout = [(mnNumber number, bcText box) | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber mark]]
+              calls layout = length [() | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number <- [mbNumber mark], mnCall number]
+              text layout = T.concat [bcText box | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl)]
+              pageLocal = numbering == "page" && not endnotes
+          unnumbered <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          deferred unnumbered @?= if pageLocal then [(1, "一"), (2, "二")] else []
+          numberedLayout <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          assertBool "notes reach separate physical pages" (length (gridPages numberedLayout) >= 2)
+          deferred numberedLayout @?= if pageLocal then [(1, "一"), (1, "一")] else []
+          assertBool "the reference text keeps its resolved or ordinary form" ((if pageLocal then "参[一/一]" else "参[一/二]") `T.isInfixOf` text numberedLayout)
+          calls numberedLayout @?= calls unnumbered
+          when pageLocal $ calls numberedLayout @?= 2
+        either (assertFailure . show) pure result,
+    testCase "root ADR 0470 I2: relative hanging indent retains font units without a PDF grid" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}']" (T.replace "hanging-indent='0pt'" "hanging-indent='1.5zw'" customBibliographyDeclaration))
+        TIO.writeFile (tmp </> "style.toml") declaration
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "HTML-only dimensions need no PDF grid" [] (filter isError (brDiagnostics result))
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        forM_ [html, xhtml] $ \output ->
+          assertBool (T.unpack output) ("padding-inline-start: 1.5em; text-indent: -1.5em" `T.isInfixOf` output),
+    testCase "root ADR 0470 I2: hanging indent offsets only continuation lines in both writing directions" $
+      forM_ [False, True] $ \vertical -> do
+        let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}']" (T.replace "hanging-indent='0pt'" "hanging-indent='20pt'" customBibliographyDeclaration))
+            style = replaceIn "writing-mode = \"horizontal\"" (if vertical then "writing-mode = \"vertical\"" else "writing-mode = \"horizontal\"") (replaceIn "lines = 30" "lines = 12" horizontalStyle) <> TE.encodeUtf8 declaration
+            manifest = "bibliography = [\"refs.json\"]\n" <> miniManifest
+            records = TE.encodeUtf8 ("[{\"id\":\"a\",\"title\":\"" <> T.replicate 30 "あ" <> "\"}]")
+        result <- withMiniInput fakeProvider manifest style "[cite a]\n\n@bibliography\n" [("refs.json", records)] $ \input geom fonts -> do
+          layout <- layoutPdf input geom fonts >>= either (assertFailure . show) pure
+          let entries = [sl | sl <- Map.elems (plLines layout), "あ" `T.isInfixOf` setLineText sl]
+          assertBool "entry wraps" (length entries >= 2)
+          map slIndent entries @?= 0 : replicate (length entries - 1) (20 * pt)
+          assertBool "no fixed numeric label" (not (any (T.isInfixOf "[1]" . setLineText) entries))
+        either (assertFailure . show) pure result,
+    testCase "root ADR 0470: project loading retains the last complete CSL record without changing legacy entries"
+      $ withBibProject
+        "bibliography = [\"first.json\", \"second.json\"]"
+        "本文。\n"
+        [ ("first.json", "[{\"id\":\"shared\",\"title\":\"Earlier\",\"DOI\":\"old\"}]"),
+          ("second.json", "[{\"id\":\"shared\",\"title\":\"Later\",\"DOI\":\"10.1/later\",\"publisher-place\":\"Kyoto\"}]")
+        ]
+      $ \tmp -> do
+        ev <- evaluateProject Dev tmp
+        case ev of
+          Left failure -> assertFailure (show (pfDiagnostics failure))
+          Right e -> do
+            let files = diskFiles tmp
+                manifest = projectManifest (evProject e)
+            (ds, keys, records) <- loadBibliographyRecords files manifest
+            (legacyDs, legacyKeys, legacy) <- loadBibliography files manifest
+            ds @?= []
+            (legacyDs, legacyKeys) @?= (ds, keys)
+            keys @?= Map.keysSet records
+            (Map.lookup "shared" records >>= recordText "DOI") @?= Just "10.1/later"
+            (Map.lookup "shared" records >>= recordText "publisher-place") @?= Just "Kyoto"
+            legacy @?= Map.map (formatEntry . recordEntry) records,
+    testCase "root ADR 0385 I1: locator and literal affixes reach every text output" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2 prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        let declaration = T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ', {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.locator-labels]\nchapter=['ch.', 'chs.']\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(<a>&[cite x]ref-1, ch. 2?)" `T.isInfixOf` output)
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack html) ("&lt;a&gt;&amp;[cite x]ref-" `T.isInfixOf` html)
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        assertBool (T.unpack xhtml) ("&lt;a&gt;&amp;[cite x]ref-" `T.isInfixOf` xhtml),
+    testCase "root ADR 0470 I6: a selected bundled IEEE book matches the primary example" $
+      let records = "[{\"id\":\"robot\",\"type\":\"book\",\"author\":[{\"family\":\"Klaus\",\"given\":\"B.\"},{\"family\":\"Horn\",\"given\":\"P.\"}],\"title\":\"Robot Vision\",\"publisher\":\"MIT Press\",\"publisher-place\":\"Cambridge, MA, USA\",\"issued\":{\"date-parts\":[[1986]]}}]"
+       in withBibProject "bibliography = [\"refs.json\"]" "[cite robot]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do
+            TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle='ieee'\n"
+            TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+            result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+            assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+            output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+            assertBool (T.unpack output) ("B. Klaus and P. Horn, Robot Vision. Cambridge, MA, USA: MIT Press, 1986." `T.isInfixOf` output),
+    testCase "root ADR 0470 I4: same-author years receive key-ordered suffixes after number notation" $
+      forM_ [False, True] $ \languageOverride ->
+        let records = "[{\"id\":\"z\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Z\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}},{\"id\":\"a\",\"type\":\"book\",\"language\":\"en\",\"title\":\"A\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}},{\"id\":\"unused\",\"type\":\"book\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}}]"
+         in withBibProject "bibliography = [\"refs.json\"]" "[cite z] [cite a]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do
+              let base = T.replace "citation=['ref-{number}']" "citation=['{year:kanji-digits}']" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title} {year:kanji-digits}.']" customBibliographyDeclaration)
+                  declaration = if languageOverride then base <> "\n[bibliography.styles.custom.languages.ja]\nyear-suffix=true\n" else T.replace "year-suffix=false" "year-suffix=true" base
+              TIO.appendFile (tmp </> "style.toml") declaration
+              TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+              result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+              output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+              assertBool (T.unpack output) (all (`T.isInfixOf` output) ["(一九八八b) (一九八八a)", "Z 一九八八b.", "A 一九八八a."])
+              -- Separate bibliography scopes do not disambiguate each other.
+              TIO.writeFile (tmp </> "a.gm") "[cite z]\n\n@bibliography\n\n[cite a]\n\n@bibliography\n"
+              scoped <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "scoped errors" [] (map diagCode (filter isError (brDiagnostics scoped)))
+              scopedText <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+              T.count "(一九八八)" scopedText @?= 2
+              -- An uncited peer does not make a single cited work ambiguous.
+              TIO.writeFile (tmp </> "a.gm") "[cite z]\n\n@bibliography\n"
+              single <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "single errors" [] (map diagCode (filter isError (brDiagnostics single)))
+              singleText <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+              T.count "(一九八八)" singleText @?= 1,
+    testCase "root ADR 0470: citation year order keeps locators and affixes on their keys" $
+      forM_ [False, True] $ \languageOverride ->
+        let records = "[{\"id\":\"a\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1990]]}},{\"id\":\"b\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1970]]}},{\"id\":\"c\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1985]]}}]"
+         in withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite a page=11 prefix=\"A\"]|[cite b page=22 prefix=\"B\"]|[cite c page=33 prefix=\"C\"]]\n" [("refs.json", records)] $ \tmp -> do
+              let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+                  ordered = if languageOverride then base <> "\n[bibliography.styles.custom.languages.ja]\ncitation-sort='year'\n" else T.replace "citation-sort='written'" "citation-sort='year'" base
+                  declaration = T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ', {locator}']" ordered
+              TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.locator-labels]\npage=['p.', 'pp.']\n")
+              TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+              result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+              output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+              assertBool (T.unpack output) ("(Bref-2, p. 22, Cref-3, p. 33, Aref-1, p. 11)" `T.isInfixOf` output),
+    testCase "root ADR 0470: formatted citation numbers retain bibliography links" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        let declaration = T.replace "ref-{number}" "{number:kanji}" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+        TIO.appendFile (tmp </> "style.toml") declaration
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack html) ("#cite-a\">一</a>" `T.isInfixOf` html)
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        assertBool (T.unpack xhtml) ("#cite-a\">一</a>" `T.isInfixOf` xhtml),
+    testCase "root ADR 0385: default style emits literal affixes in every text output" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("[<a>&[cite x]1?]" `T.isInfixOf` output)
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack html) ("&lt;a&gt;&amp;[cite x]" `T.isInfixOf` html),
+    testCase "root ADR 0480 I1: final record language controls the required sort separator" $
+      forM_ ["en", "ja"] $ \language ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", TE.encodeUtf8 ("[{\"id\":\"a\",\"language\":\"" <> language <> "\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\",\"golem-sort-key\":\"Smith\"}]}]"))] $ \tmp -> do
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+          TIO.appendFile (tmp </> "style.toml") (base <> "\n[bibliography.styles.custom.languages.ja]\nsort=['author']\n[bibliography.styles.custom.languages.ja.names.author]\npart-delimiter=''\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          let errors = filter isError (brDiagnostics result)
+          if language == "en"
+            then do
+              map diagCode errors @?= [DiagnosticCode "G03006"]
+              assertBool (show errors) (all (T.isInfixOf "names.author.part-delimiter" . diagMessage) errors)
+            else assertEqual "explicit empty Japanese separator" [] errors,
+    testCase "root ADR 0480 I2: explicit locator placement and spacing reach all text outputs" $
+      forM_ [(position, delimiter) | position <- ["before", "after"], delimiter <- ["", " ", "  ", " | "]] $ \(position, delimiter) ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite a page=5]。\n" [("refs.json", abcJson)] $ \tmp -> do
+          createDirectoryIfMissing True (tmp </> "fonts")
+          forM_ fakeFontFiles $ \(path, bytes) -> BS.writeFile (tmp </> path) bytes
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+              expected = if position == "before" then "頁" <> delimiter <> "5" else "5" <> delimiter <> "頁"
+          TIO.appendFile (tmp </> "style.toml") (T.replace "citation=['ref-{number}']" "citation=['{locator}']" base <> "locator-labels={page=['頁','頁']}\nlocator-positions={page='" <> position <> "'}\nlocator-delimiters={page='" <> delimiter <> "'}\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          text <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          assertBool (T.unpack text) (("(" <> expected <> ")") `T.isInfixOf` text)
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          let visible = T.pack . outside False . T.unpack
+              outside _ [] = []
+              outside _ ('<' : cs) = outside True cs
+              outside _ ('>' : cs) = outside False cs
+              outside True (_ : cs) = outside True cs
+              outside False (c : cs) = c : outside False cs
+          assertBool (T.unpack html) (expected `T.isInfixOf` visible html)
+          assertBool "literal delimiter is preserved" (("white-space: pre\">" <> delimiter <> "</span>") `T.isInfixOf` html)
+          archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+          let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+          assertBool (T.unpack xhtml) (expected `T.isInfixOf` visible xhtml)
+          BS.appendFile (tmp </> "style.toml") fakeBody
+          forM_ [False, True] $ \kept -> do
+            let mark = "[cite a page=\"" <> T.replicate 21 "1" <> "\"]"
+                source = if kept then "[style no-break: " <> mark <> "]\n" else mark <> "\n"
+            TIO.writeFile (tmp </> "a.gm") source
+            pdf <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+            assertEqual "PDF has no errors" [] (filter isError (brDiagnostics pdf))
+            let overflowCodes = [code | d <- brDiagnostics pdf, let DiagnosticCode code = diagCode d, code `elem` ["G07105", "G07122"]]
+            assertEqual "ordinary overflow remains distinct from a user no-break range" [if kept then "G07122" else "G07105"] overflowCodes,
+    testCase "root ADR 0480 I3: citation and year templates follow the selected record type" $
+      forM_ (["typed", "global", "empty"] :: [T.Text]) $ \bookTemplate ->
+        withBibProject "bibliography = [\"refs.json\"]" "通常 [cites: [cite b]|[cite a]|[cite r]|[cite m]]。\n\n年 [cites: [cite b form=year]|[cite a form=year]|[cite r form=year]|[cite m form=year]]。\n" [("refs.json", "[{\"id\":\"b\",\"type\":\"book\",\"title\":\"Book\",\"issued\":{\"date-parts\":[[2001]]}},{\"id\":\"a\",\"type\":\"article-journal\",\"title\":\"Article\",\"issued\":{\"date-parts\":[[2002]]}},{\"id\":\"r\",\"type\":\"report\",\"title\":\"Report\",\"issued\":{\"date-parts\":[[2003]]}},{\"id\":\"m\",\"title\":\"Missing\",\"issued\":{\"date-parts\":[[2004]]}}]")] $ \tmp -> do
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+              global = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['GY-{year}']" (T.replace "citation=['ref-{number}']" "citation=['G-{title}']" base)
+              book = case bookTemplate of "typed" -> "citation=['B-{title}']\ncitation-year=['BY-{year}']\n"; "empty" -> "citation=[]\ncitation-year=[]\n"; _ -> ""
+              typed = "\n[bibliography.styles.custom.types.book]\npieces=[]\n" <> book <> "[bibliography.styles.custom.types.article-journal]\npieces=[]\ncitation=['A-{title}']\ncitation-year=['AY-{year}']\n[bibliography.styles.custom.types.default]\npieces=[]\ncitation=['D-{title}']\ncitation-year=['DY-{year}']\n"
+              normalBook = case bookTemplate of "typed" -> "B-Book, "; "empty" -> ""; _ -> "G-Book, "
+              yearBook = case bookTemplate of "typed" -> "BY-2001, "; "empty" -> ""; _ -> "GY-2001, "
+          TIO.appendFile (tmp </> "style.toml") (global <> typed)
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          assertBool (T.unpack output) (("(" <> normalBook <> "A-Article, D-Report, D-Missing)") `T.isInfixOf` output)
+          assertBool (T.unpack output) (("(" <> yearBook <> "AY-2002, DY-2003, DY-2004)") `T.isInfixOf` output),
+    testCase "root ADR 0480 I3: a non-string CSL type is absent rather than an inferred type name" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite n]|[cite s]|[cite absent]]\n" [("refs.json", "[{\"id\":\"n\",\"type\":1,\"title\":\"Number\"},{\"id\":\"s\",\"type\":\"1\",\"title\":\"String\"},{\"id\":\"absent\",\"type\":null,\"title\":\"Absent\"}]")] $ \tmp -> do
+        let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+        TIO.appendFile (tmp </> "style.toml") (base <> "[bibliography.styles.custom.types.default]\npieces=[]\ncitation=['D-{title}']\n[bibliography.styles.custom.types.'1']\npieces=[]\ncitation=['S-{title}']\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(D-Number, S-String, D-Absent)" `T.isInfixOf` output),
+    testCase "root ADR 0480 I4: author-year order uses raw author keys stable unknown years and original citation payloads" $ do
+      let records = TE.encodeUtf8 "[{\"id\":\"b\",\"language\":\"en\",\"author\":[{\"family\":\"Beta\"}],\"issued\":{\"date-parts\":[[1900]]}},{\"id\":\"z\",\"language\":\"en\",\"author\":[{\"family\":\"Alpha\"}],\"issued\":{\"date-parts\":[[2000]]}},{\"id\":\"x\",\"language\":\"en\",\"author\":[{\"family\":\"Alpha\"}],\"issued\":{\"literal\":\"寛永某年\"}},{\"id\":\"c\",\"language\":\"en\",\"author\":[{\"family\":\"Alpha\"}]},{\"id\":\"a\",\"language\":\"en\",\"author\":[{\"family\":\"Alpha\"}],\"issued\":{\"date-parts\":[[2000]]}},{\"id\":\"g\",\"language\":\"en\",\"author\":[{\"family\":\"Gamma\",\"golem-sort-key\":\"Able\"}],\"issued\":{\"date-parts\":[[2020]]}},{\"id\":\"e\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1950]]}}]"
+          source = "[cites: [cite b page=11 prefix=\"B\"]|[cite z page=22 prefix=\"A\"]|[cite x page=33 prefix=\"N\"]|[cite c page=44 prefix=\"M\"]|[cite a page=55 prefix=\"T\"]|[cite g page=66 prefix=\"G\"]|[cite e page=77 prefix=\"E\"]]\n"
+          expected = "(Eref-7 p. 77, Gref-6 p. 66, Nref-3 p. 33, Mref-4 p. 44, Aref-2 p. 22, Tref-5 p. 55, Bref-1 p. 11)"
+      withBibProject "bibliography = [\"refs.json\"]" source [("refs.json", records)] $ \tmp -> do
+        let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+            declaration = T.replace "citation-sort='written'" "citation-sort='author-year'" (T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ' {locator}']" base)
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "[bibliography.styles.custom.names.author]\npart-delimiter=' '\n[bibliography.styles.custom.locator-labels]\npage=['p.', 'pp.']\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) (expected `T.isInfixOf` output)
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack html) (expected `T.isInfixOf` T.replace "\xA0" " " html)
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        assertBool (T.unpack xhtml) (expected `T.isInfixOf` T.replace "\xA0" " " xhtml),
+    testCase "root ADR 0480 I4: book language chooses the order and record language chooses the author separator" $
+      forM_ ["ja", "en"] $ \bookLanguage ->
+        withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite ja]|[cite en]]\n" [("refs.json", "[{\"id\":\"ja\",\"language\":\"ja\",\"author\":[{\"family\":\"AA\",\"given\":\"A\"}]},{\"id\":\"en\",\"language\":\"en\",\"author\":[{\"family\":\"A\",\"given\":\"Z\"}]}]")] $ \tmp -> do
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+          TIO.appendFile (tmp </> "style.toml") (base <> "[bibliography.styles.custom.names.author]\npart-delimiter=' '\n[bibliography.styles.custom.languages.ja]\ncitation-sort='author-year'\n[bibliography.styles.custom.languages.ja.names.author]\npart-delimiter=''\n")
+          manifest <- TIO.readFile (tmp </> "manifest.toml")
+          TIO.writeFile (tmp </> "manifest.toml") (T.replace "language = \"ja\"" ("language = \"" <> bookLanguage <> "\"") manifest <> "[targets.text]\n")
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          let expected = if bookLanguage == "ja" then "(ref-2, ref-1)" else "(ref-1, ref-2)"
+          assertBool (T.unpack output) (expected `T.isInfixOf` output),
+    testCase "root ADR 0475 I5: non-string record languages follow the book language" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite n]|[cite en]|[cite absent]]\n" [("refs.json", "[{\"id\":\"n\",\"language\":1,\"title\":\"Number\"},{\"id\":\"en\",\"language\":\"en\",\"title\":\"English\"},{\"id\":\"absent\",\"language\":null,\"title\":\"Absent\"}]")] $ \tmp -> do
+        let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+        TIO.appendFile (tmp </> "style.toml") (T.replace "citation=['ref-{number}']" "citation=['E-{title}']" base <> "[bibliography.styles.custom.languages.ja]\ncitation=['J-{title}']\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(J-Number, E-English, J-Absent)" `T.isInfixOf` output),
+    testCase "root ADR 0480 I4: citation author order adds no reading warning without an author-sorted list" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n" [("refs.json", TE.encodeUtf8 "[{\"id\":\"a\",\"author\":[{\"family\":\"山田\"}]}]")] $ \tmp -> do
+        let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+        TIO.appendFile (tmp </> "style.toml") (T.replace "citation-sort='written'" "citation-sort='author-year'" base <> "[bibliography.styles.custom.names.author]\npart-delimiter=''\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        assertBool (show (brDiagnostics result)) (DiagnosticCode "G03306" `notElem` map diagCode (brDiagnostics result)),
+    testCase "root ADR 0480 I5, I6: conditional links and explicit ordinals reach the shared outputs" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite a]|[cite b]|[cite c]|[cite d]|[cite e]|[cite f]]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"title\":\"A\",\"DOI\":\"10.1/<a>&\",\"URL\":\"https://example.org/hidden\",\"edition\":\"1\"},{\"id\":\"b\",\"title\":\"B\",\"DOI\":\"10.1/b\",\"edition\":\"2nd\"},{\"id\":\"c\",\"title\":\"C\",\"URL\":\"https://example.org/c?q=1&x=2\",\"edition\":\"1.5\"},{\"id\":\"d\",\"title\":\"D\",\"edition\":2},{\"id\":\"e\",\"title\":\"E\",\"DOI\":\"\",\"URL\":\"\",\"edition\":12},{\"id\":\"f\",\"title\":\"F\",\"edition\":\"123456789012345678901\"}]")] $ \tmp -> do
+        let declaration = T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}: ', '{edition:ordinal-en}', ' doi={DOI}', '{!DOI} url={URL}', '{!DOI}{!URL} no-link']" customBibliographyDeclaration)
+            expected = ["A: 1st doi=10.1/<a>&", "B: 2nd doi=10.1/b", "C: 1.5 url=https://example.org/c?q=1&x=2", "D: 2nd no-link", "E: 12th no-link", "F: 123456789012345678901st no-link"]
+        TIO.appendFile (tmp </> "style.toml") declaration
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        text <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack text) (all (`T.isInfixOf` text) expected)
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        forM_ [html, xhtml] $ \page -> do
+          assertBool (T.unpack page) ("A: 1st doi=10.1/&lt;a&gt;&amp;" `T.isInfixOf` page)
+          assertBool (T.unpack page) ("href=\"https://example.org/c?q=1&amp;x=2\"" `T.isInfixOf` page)
+          assertBool "DOI suppresses the alternative URL" (not ("https://example.org/hidden" `T.isInfixOf` page))
+          assertBool "literal values are escaped once" (not ("&amp;lt;" `T.isInfixOf` page)),
+    testCase "root ADR 0480 I6: zero and negative string or JSON integer ordinals report G03006" $
+      forM_ ["0", "-1", "\"0\"", "\"-1\""] $ \edition ->
+        withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":" <> edition <> "}]")] $ \tmp -> do
+          TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+          map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
+    testCase "root ADR 0480 I6: unscaled JSON integer coefficients reach explicit ordinal formatting without narrowing" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":123456789012345678901,\"volume\":123456789012345678903,\"issued\":{\"date-parts\":[[1e1000000000]]}}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "citation=['ref-{number}']" "citation=['citation={edition}', 'ref-{number}']" (T.replace "pieces=['DOI {DOI}.']" "pieces=['edition={edition:ordinal-en}', ' plain={edition}', '{!edition} ABSENT', ' other={volume}', ' year={year:kanji}']" customBibliographyDeclaration)))
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("edition=123456789012345678901st plain=123456789012345678901" `T.isInfixOf` output)
+        assertBool "the ordinal and its absence guard use the same field availability" (not ("ABSENT" `T.isInfixOf` output))
+        assertBool "other fields, separate citation arrays and guarded years keep the existing projection" (not (any (`T.isInfixOf` output) ["other=", "citation=", "year="]))
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        forM_ [html, xhtml] $ \page -> assertBool (T.unpack page) ("edition=123456789012345678901st" `T.isInfixOf` page),
+    testCase "root ADR 0480 I6: scaled and non-integral JSON numbers reach explicit ordinals as decimal text" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a][cite b][cite c][cite d][cite e]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":2.5},{\"id\":\"b\",\"edition\":1e2},{\"id\":\"c\",\"edition\":2.0},{\"id\":\"d\",\"edition\":123456789012345678901e1},{\"id\":\"e\",\"edition\":1e1000000000}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['E={edition:ordinal-en}']" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        forM_ ["E=2.5\n", "E=100th\n", "E=2nd\n", "E=1234567890123456789010th\n", "E=1.0e1000000000\n"] $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
+    testCase "root ADR 0480 I6: negative unscaled JSON integer coefficients retain G03006" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":-123456789012345678901}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03006"],
+    testCase "root ADR 0480 I5: malformed absence guards retain G03304 and required name tables retain G03006" $
+      forM_ [("{!DOI?}", "G03304"), ("{!DOI:kanji}", "G03304"), ("{!unknown}", "G03304"), ("{!author}fallback", "G03006")] $ \(piece, code) ->
+        withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+          TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" ("pieces=['" <> piece <> "']") customBibliographyDeclaration))
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+          assertBool (show (brDiagnostics result)) (DiagnosticCode code `elem` map diagCode (filter isError (brDiagnostics result))),
+    testCase "root ADR 0470 I5: the normal CLI turns note-mode citations into notes and cites the first note again" $
+      forM_ ["footnote", "endnote"] $ \channel ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。次[cite b]。再[cite a page=5]。書き手[note: 注[cite b][cite c]。]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+              declaration = T.replace "citation-mode='numeric'" ("citation-mode='note'\nnote-channel='" <> channel <> "'\nsubsequent=['S{first-note}']") (T.replace "citation=['ref-{number}']" "citation=['N{title}']" base)
+          TIO.appendFile (tmp </> "style.toml") (declaration <> "[bibliography.styles.custom.types.default]\npieces=['{title}']\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          -- three generated notes and the writer's note; the writer's note makes none
+          forM_ ["(NA)", "(NB)", "(NC)", "(S1)", "(S2)"] $ \token -> assertEqual (T.unpack token <> " in " <> T.unpack output) 1 (T.count token output)
+          assertBool "the citation leaves the running text" (not ("本文(NA)" `T.isInfixOf` output))
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          forM_ ["(NA)", "(S1)", "(S2)"] $ \token -> assertBool (T.unpack html) (token `T.isInfixOf` html),
+    testCase "root ADR 0470 I1, root ADR 0475 I7, root ADR 0480 I7: a book without a style keeps the legacy marks, entries and diagnostics" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite knuth1981]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+        brDiagnostics result @?= []
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        record <- either (assertFailure . show) pure (decodeCslRecords (BL.fromStrict refsJson)) >>= \case [one] -> pure one; _ -> assertFailure "one record"
+        assertBool (T.unpack output) ("本文[1]。" `T.isInfixOf` output)
+        assertBool (T.unpack output) (("[1] " <> entryText (formatEntry (recordEntry record))) `T.isInfixOf` output),
+    testCase "root ADR 0475 A1, root ADR 0480 A1: each bundled style and its writer copy give the same PDF, HTML, EPUB and text" $
+      forM_ ["ieee", "vancouver", "sist02", "unified-linguistics", "apa", "chicago-notes-bibliography", "chicago-author-date"] $ \name -> do
+        source <- maybe (assertFailure ("no bundled " <> T.unpack name)) pure (bundledBibliographySource name)
+        let copy = T.replace ("[bibliography.styles." <> name) "[bibliography.styles.writer-copy" (T.replace ("style = '" <> name <> "'") "style = 'writer-copy'" source)
+            outputs declaration = withBibProject "bibliography = [\"refs.json\"]" "本文[cite jackson2019 page=5]。[cites: [cite grady2019 page=7]|[cite aron2019]]。再[cite jackson2019]。\n\n@bibliography\n" [("refs.json", bundledRefsJson)] $ \tmp -> do
+              createDirectoryIfMissing True (tmp </> "fonts")
+              forM_ fakeFontFiles $ \(path, bytes) -> BS.writeFile (tmp </> path) bytes
+              TIO.appendFile (tmp </> "style.toml") ("\n" <> declaration)
+              BS.appendFile (tmp </> "style.toml") fakeBody
+              TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+              result <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub, TargetText], optFonts = fakeProvider}
+              assertEqual (T.unpack name) [] (filter isError (brDiagnostics result))
+              text <- BS.readFile (tmp </> "build/text/horizontal/a.txt")
+              html <- BS.readFile (tmp </> "build/html/a.html")
+              archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+              let xhtml = maybe "" (BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+              pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (tmp </> "build/pdf")
+              pdf <- mapM (BS.readFile . ((tmp </> "build/pdf") </>)) (sort pdfs)
+              pure (text, html, xhtml, pdf)
+        named <- outputs ("[bibliography]\nstyle = '" <> name <> "'\n")
+        copied <- outputs copy
+        let (nText, nHtml, nXhtml, nPdf) = named
+            (cText, cHtml, cXhtml, cPdf) = copied
+        assertEqual (T.unpack name <> " text") nText cText
+        assertEqual (T.unpack name <> " html") nHtml cHtml
+        assertEqual (T.unpack name <> " epub") nXhtml cXhtml
+        -- the second /ID of the trailer hashes the inputs, style.toml among them
+        let withoutId pdf = let (before, rest) = BS.breakSubstring "/ID [" pdf in before <> BS.drop 1 (BC.dropWhile (/= ']') rest)
+        assertBool (T.unpack name <> " pdf") (map withoutId nPdf == map withoutId cPdf && not (null nPdf)),
+    testCase "root ADR 0480 A2: bundled APA DOI and URL, book and article, multiple citations and editions follow the research examples" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite jackson2019]|[cite grady2019]] [cite web2020]\n\n@bibliography\n" [("refs.json", bundledRefsJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle = 'apa'\n"
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        -- the research note's APA book and article; the book also has a URL, which the DOI replaces
+        forM_
+          [ "(Grady et al., 2019; Jackson, 2019)",
+            "Jackson, L. M. (2019). The psychology of prejudice: From attitudes to social action (2nd ed.). American Psychological Association. https://doi.org/10.1037/0000168-000\n",
+            "Grady, J. S., Her, M., Moreno, G., Perez, C., & Yelinek, J. (2019). Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States. Psychology of Popular Media Culture, 8(3), 207\8211\&217. https://doi.org/10.1037/ppm0000185",
+            "Web, A. (2020). A page. https://example.org/page"
+          ]
+          $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
+    testCase "root ADR 0475 I1: no list needs no entry type declaration" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(ref-1)" `T.isInfixOf` output),
+    testCase "root ADR 0470: citation uses explicitly declared short names" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite knuth1981]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
+        let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=[]" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(Knuth, 1981)" `T.isInfixOf` output),
+    testCase "root ADR 0470: year-only citation selects citation-year only in author-year mode" $
+      forM_ ["numeric", "author-year"] $ \mode ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite knuth1981 form=year prefix=\"before \" suffix=\" after\"]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
+          let base = T.replace "citation-mode='numeric'" ("citation-mode='" <> mode <> "'\ncitation-year=['{year}']") (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+              declaration = if mode == "author-year" then T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" base else base
+          TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          let expected = if mode == "author-year" then "(before 1981 after)" else "(before ref-1 after)"
+          assertBool (T.unpack output) (expected `T.isInfixOf` output),
+    testCase "root ADR 0470 I4: two citation marks may share a plugin source span" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a] と [cite b]。\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
+        evaluated <- evaluateProject Dev tmp
+        case evaluated of
+          Left failure -> assertFailure (show (pfDiagnostics failure))
+          Right e -> do
+            let shared = mkSpan (fst (Map.findMin (evResults e))) 0 1
+                rewrite (Document fid blocks) = Document fid [case blockBody b of Paragraph st xs -> b {blockBody = Paragraph st [case inline of Cite _ items -> Cite shared items; _ -> inline | inline <- xs]}; _ -> b | b <- blocks]
+                results = Map.map (\r -> r {erDocument = rewrite (erDocument r)}) (evResults e)
+            case evReassemble e results of
+              (Nothing, ds) -> assertFailure (show ds)
+              (Just book, ds) -> do
+                assertEqual "no errors" [] (map diagCode (filter isError ds))
+                citationText (citationPiecesFor book shared [(citeItem "a", Just 1)]) @?= "(ref-1)"
+                citationText (citationPiecesFor book shared [(citeItem "b", Just 2)]) @?= "(ref-2)",
+    testCase "root ADR 0470: ordinary and year forms of the same key retain a shared plugin span" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite knuth1981 form=year] と [cite knuth1981]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
+        let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
+        evaluated <- evaluateProject Dev tmp
+        case evaluated of
+          Left failure -> assertFailure (show (pfDiagnostics failure))
+          Right e -> do
+            let shared = mkSpan (fst (Map.findMin (evResults e))) 0 1
+                rewrite (Document fid blocks) = Document fid [case blockBody b of Paragraph st xs -> b {blockBody = Paragraph st [case inline of Cite _ items -> Cite shared items; _ -> inline | inline <- xs]}; _ -> b | b <- blocks]
+                results = Map.map (\r -> r {erDocument = rewrite (erDocument r)}) (evResults e)
+            case evReassemble e results of
+              (Nothing, ds) -> assertFailure (show ds)
+              (Just book, ds) -> do
+                assertEqual "no errors" [] (map diagCode (filter isError ds))
+                citationText (citationPiecesFor book shared [(CiteYearItem "knuth1981" Nothing [] [], Just 1)]) @?= "(1981)"
+                citationText (citationPiecesFor book shared [(citeItem "knuth1981", Just 1)]) @?= "(Knuth, 1981)",
+    testCase "root ADR 0470: an actual SDK Wasm filter preserves the explicit year form" $ do
+      wasm <- BS.readFile (".." </> ".." </> "plugins" </> "wasm" </> "auto-tcy.wasm")
+      withBibProject "bibliography = [\"refs.json\"]" "12\n\n[cite knuth1981 form=year]。\n" [("refs.json", refsJson), ("auto-tcy.wasm", wasm)] $ \tmp -> do
+        TIO.writeFile (tmp </> "style.toml") (T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (TE.decodeUtf8 horizontalStyle))
+        let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[plugins.auto-tcy]\npath='auto-tcy.wasm'\n[[filters]]\nplugin='auto-tcy'\nfilter='auto-tcy'\nfiles=['a.gm']\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack html) ("<span class=\"tcy\">12</span>" `T.isInfixOf` html)
+        assertBool (T.unpack html) ("(1981)" `T.isInfixOf` html),
+    testCase "root ADR 0470: selected declaration formats retained CSL metadata in HTML" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite custom]。\n\n@bibliography\n" [("refs.json", "[{\"id\":\"custom\",\"type\":\"book\",\"title\":\"Legacy title\",\"DOI\":\"10.1/example\"}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+        assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
+        page <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool (T.unpack page) ("DOI 10.1/example." `T.isInfixOf` page)
+        text <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack text) ("DOI 10.1/example." `T.isInfixOf` text)
+        assertBool (T.unpack text) ("(ref-1)" `T.isInfixOf` text)
+        archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+        let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+        assertBool (T.unpack xhtml) ("DOI 10.1/example." `T.isInfixOf` xhtml),
+    testCase "root ADR 0482 I1, I2: non-PDF sidenote bodies in ruby captions and cells occur once" $
       withBibProject "" "# 章\n\n本文[sidenote: 注一]。\n\n[ruby: 字[sidenote: 注二]|じ]。\n\n@caption 表[sidenote: 注三]\n| A[sidenote: 注四] |\n| --- |\n| B[sidenote: 注五] |\n\n@caption コード[sidenote: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
         TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
@@ -232,6 +939,19 @@ bibliographyFormatTests =
           assertEqual "text mark and body" 2 (T.count ("※" <> number) text)
           forM_ [html, xhtml] $ \output ->
             assertEqual "one HTML/XHTML callmark per sidenote" 1 (T.count ("<sup class=\"sidenote-ref\">" <> number <> "</sup>") output),
+    testCase "root ADR 0470 I5 and root ADR 0482 I2: declared citation formats reach ruby note bodies in all non-PDF media" $
+      forM_ ["note", "endnote", "sidenote"] $ \channel ->
+        withBibProject "bibliography = [\"refs.json\"]" ("[ruby: 字[" <> channel <> ": 注[cite a]]|じ]。\n\n@bibliography\n") [("refs.json", "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"DOI\":\"10.1/a\"}]")] $ \tmp -> do
+          TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          text <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+          let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+          assertEqual (T.unpack text) 1 (T.count "(ref-1)" text)
+          forM_ [html, xhtml] $ \output -> assertEqual (T.unpack output) 1 (T.count "(ref-<a href=\"#cite-a\">1</a>)" output),
     testCase "root ADR 0482 I1, I2, I3: writer notes in captions and ruby retain bodies and PDF destinations" $
       withBibProject "" "# 章\n\n本文[note: 注一]。\n\n[ruby: 字[note: 注二]|じ]。\n\n@caption 表[note: 注三]\n| A[note: 注四] |\n| --- |\n| B[note: 注五] |\n\n@caption コード[note: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
         createDirectoryIfMissing True (tmp </> "fonts")
