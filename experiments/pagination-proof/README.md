@@ -2106,3 +2106,11 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 `PlacedEventsFonts.hs` は同じ本体の `numberUnit` を単位の列に沿って呼び、`sourceText` と番号の数をこのモデルと比べる。
 行のない見出しが本体で起きるかと、回り込む図版と脇の段落は未完のままである。
 公理、境界と有限比較の範囲は [表を含む事象の列と置く順の ID](../../docs/research/0352-placed-events-dependencies.md) に記す。
+
+[WrappedNumbering.lean](WrappedNumbering.lean) は、回り込む図版が脇の段落を採番する規則を書き写す。
+図版は番号の数を ID に取り、脇の段落の行はその次から段落の順に ID を取る。
+脇に置く行と後に続ける行の境目をどこに置いても、`sourceText` は図版の ID と全行の ID を連続して加え、行を失わない。
+この事象を前の事象の列に加えても、置く順の ID は増え続けて番号の数より小さい。
+`WrappedNumberingFonts.hs` は本体の `numberUnit` で原稿全体を採番し、回り込む図版の ID、脇と後の行の ID、番号の数をこのモデルと比べる。
+境目の行数そのもの（`narrowCount`）を求める計算は未完のままである。
+公理、境界と有限比較の範囲は [回り込む図版と脇の段落の採番](../../docs/research/0352-wrapped-numbering-dependencies.md) に記す。

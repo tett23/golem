@@ -827,6 +827,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/PlacedEvents.olean" "$placedEvents"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PlacedEventsBoundary.lean"
 echo "root ADR 0352 I5: tables and numberOther branches keep placed IDs increasing below the counter, given headings with a line"
 
+# Wrapped figures: the figure's ID, then its beside paragraphs, cut anywhere.
+wrappedNumbering=$root/experiments/pagination-proof/WrappedNumbering.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$wrappedNumbering"; then
+  echo "unproved or unchecked Lean declaration in $wrappedNumbering" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/WrappedNumbering.olean" "$wrappedNumbering"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/WrappedNumberingBoundary.lean"
+echo "root ADR 0352 I5: a wrapped figure places its ID and then every beside line in order wherever the cut falls"
+
 
 
 
