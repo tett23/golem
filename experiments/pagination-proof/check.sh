@@ -817,6 +817,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/NumberTable.olean" "$numberTable"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NumberTableBoundary.lean"
 echo "root ADR 0352 I5: numberTable places consecutive IDs from the counter with the caption above or below, and no space after a table"
 
+# Tables and numberOther branches in one event sequence under sourceText.
+placedEvents=$root/experiments/pagination-proof/PlacedEvents.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$placedEvents"; then
+  echo "unproved or unchecked Lean declaration in $placedEvents" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/PlacedEvents.olean" "$placedEvents"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PlacedEventsBoundary.lean"
+echo "root ADR 0352 I5: tables and numberOther branches keep placed IDs increasing below the counter, given headings with a line"
+
 
 
 

@@ -2099,3 +2099,10 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 `NumberTableFonts.hs` は同じ本体の `numberTable` を表の列に沿って呼び、ID、キャプションの側、前のアキ、番号の数をこのモデルと比べる。
 組めない表のエラーの分岐、行の高さとキャプションの行数を求める計算、任意の `Unit` からの対応は未完のままである。
 公理、境界と有限比較の範囲は [表の採番](../../docs/research/0352-number-table-dependencies.md) に記す。
+
+[PlacedEvents.lean](PlacedEvents.lean) は、`numberOther` の分岐と表を一つの事象の列にまとめ、置く順の ID の射影 `sourceText` で ID の順序を示す。
+見出しは最初の行の ID だけを置くので、行のない見出しは `headId []` の 0 を置き、順序を壊す。
+そのため、列の定理は見出しに行があることを前提にし、前提がないと成り立たない例も定理として示す。
+`PlacedEventsFonts.hs` は同じ本体の `numberUnit` を単位の列に沿って呼び、`sourceText` と番号の数をこのモデルと比べる。
+行のない見出しが本体で起きるかと、回り込む図版と脇の段落は未完のままである。
+公理、境界と有限比較の範囲は [表を含む事象の列と置く順の ID](../../docs/research/0352-placed-events-dependencies.md) に記す。
