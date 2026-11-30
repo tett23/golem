@@ -56,6 +56,7 @@ module Golem.Doc.IR
     RubySize (..),
     defaultRubyOptions,
     NumberStyle (..),
+    TcyContent (..),
     VerticalNumbers (..),
     verticalStyleOf,
     verticalNumbersNamed,
@@ -418,10 +419,10 @@ data InlineF r
   | Kenten !SrcSpan !(Maybe Text) [InlineF r]
   | Color !SrcSpan !Text [InlineF r]
   | CharStyle !SrcSpan !Text [InlineF r]
-  | Tcy !SrcSpan Text
+  | Tcy !SrcSpan !TcyContent
   | Warichu !SrcSpan Text
   | Upright !SrcSpan Text
-  | Number !SrcSpan !Integer !(Maybe NumberStyle)
+  | Number !SrcSpan !Rational !(Maybe NumberStyle)
   | Ref !SrcSpan !RefKind !Text
   | Deferred !SrcSpan DeferredExpr
   | -- | a footnote, its number in its file, its label (root ADR 0422) and its body: paragraphs without a paragraph style, whatever r is (docs/adr/0263)
@@ -514,6 +515,10 @@ pattern RubySegment base reading <- RubySegmentData base reading _ _
     RubySegment base reading = RubySegmentData base reading Nothing defaultRubyOptions
 
 {-# COMPLETE RubySegment #-}
+
+-- | The shared tate-chu-yoko payload, retaining literal spelling or an exact value.
+data TcyContent = TcyLiteral !Text | TcyNumber !Rational
+  deriving stock (Eq, Show)
 
 data NumberStyle = StyleKanji | StyleKanjiDigits | StyleTcy
   deriving stock (Eq, Show, Enum, Bounded)

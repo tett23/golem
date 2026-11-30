@@ -7,6 +7,7 @@ import Codec.CBOR.Write (toStrictByteString)
 import Control.Exception (ErrorCall, evaluate, try)
 import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
+import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.Cbor
@@ -49,7 +50,7 @@ cddlValidator = do
 
 tests :: TestTree
 tests =
-  testGroup "golem-doc" [cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
+  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
 
 -- | The levels of a heading are 1 to 6 (docs/adr/0188).
 headingLevelTests :: TestTree
@@ -93,12 +94,12 @@ int64Tests =
         let is = [Number sp n Nothing | n <- [2 ^ (63 :: Int) - 1, negate (2 ^ (63 :: Int))]]
         decodeInlines (encodeInlines is) @?= Right is,
       testCase "a Number of 2^63 is out of range" $
-        inl (TList [TInt 9, spT, TInteger (2 ^ (63 :: Int)), TNull]) @?= Left outOfRange,
+        inl (TList [TInt 9, spT, TTagged 30 (TList [TInteger (2 ^ (63 :: Int)), TInt 1]), TNull]) @?= Left outOfRange,
       testCase "a Number of -2^63 - 1 is out of range" $
-        inl (TList [TInt 9, spT, TInteger (negate (2 ^ (63 :: Int)) - 1), TNull]) @?= Left outOfRange,
+        inl (TList [TInt 9, spT, TTagged 30 (TList [TInteger (negate (2 ^ (63 :: Int)) - 1), TInt 1]), TNull]) @?= Left outOfRange,
       testCase "a Number as a bignum (tag 2 and 3) is out of range" $ do
-        inl (TList [TInt 9, spT, TInteger (2 ^ (70 :: Int)), TNull]) @?= Left outOfRange
-        inl (TList [TInt 9, spT, TInteger (negate (2 ^ (70 :: Int))), TNull]) @?= Left outOfRange,
+        inl (TList [TInt 9, spT, TTagged 30 (TList [TInteger (2 ^ (70 :: Int)), TInt 1]), TNull]) @?= Left outOfRange
+        inl (TList [TInt 9, spT, TTagged 30 (TList [TInteger (negate (2 ^ (70 :: Int))), TInt 1]), TNull]) @?= Left outOfRange,
       testCase "the start of a span at 2^64 + 5 is not read as 5" $
         inl (TList [TInt 0, TList [TInt 0, TInteger (2 ^ (64 :: Int) + 5), TInteger (2 ^ (64 :: Int) + 6)], TString "a"]) @?= Left outOfRange,
       testCase "the other integers: @number, aki, a code line, an expression" $ do
@@ -447,6 +448,51 @@ cbor =
         validateInlines size [] [IndexMark sp (IndexEntry ["a", "b", "c"] ["a", "b", "c"] IndexPoint)] @?= ["索引の項目の段の数が不正です"]
     ]
 
+rationalNumberTests :: TestTree
+rationalNumberTests =
+  testGroup
+    "root ADR 0478 rational Number CBOR"
+    [ testCase "root ADR 0478 I6: IR validation also rejects out-of-range numerator and denominator" $ do
+        let invalid q = validateInlines (const (Just 1)) [] [Number sp q Nothing]
+        assertBool "numerator" (not (null (invalid (2 ^ (63 :: Int)))))
+        assertBool "denominator" (not (null (invalid (1 % (2 ^ (63 :: Int)))))),
+      testCase "root ADR 0478 I3: integers also encode as canonical rational tag 30" $
+        encodeInlines [Number sp 1 Nothing] @?= wire (TTagged 30 (TList [TInt 1, TInt 1])),
+      testCase "root ADR 0478 I3: a fraction decodes exactly" $
+        case decodeInlines (wire (TTagged 30 (TList [TInt 1, TInt 3]))) of
+          Right [Number _ n Nothing] -> toRational n @?= 1 % 3
+          other -> assertFailure (show other),
+      testCase "root ADR 0478 I6: reject old integer payload" $
+        assertBool "old Number integer is not the new ABI" (rejected (TInt 1)),
+      testCase "root ADR 0478 I6: reject invalid rational payloads" $
+        mapM_
+          (\t -> assertBool (show t) (rejected t))
+          [TTagged 30 (TList [TInt 1, TInt 0]), TTagged 30 (TList [TInt 1, TInt (-1)]), TTagged 30 (TList [TInt 2, TInt 4]), TTagged 30 (TList [TInteger (2 ^ (63 :: Int)), TInt 1])]
+    ]
+  where
+    wire value = toStrictByteString (encodeTerm (TList [TList [TInt 9, TList [TInt 0, TInt 0, TInt 1], value, TNull]]))
+    rejected value = case decodeInlines (wire value) of Left _ -> True; Right _ -> False
+
+unifiedTcyTests :: TestTree
+unifiedTcyTests =
+  testGroup
+    "root ADR 0479 common TCY CBOR"
+    [ testCase "root ADR 0479 I4: literal payload preserves leading zeroes" $ roundtrip (TList [TInt 0, TString "001"]),
+      testCase "root ADR 0479 I4: numeric payload preserves an exact rational" $ roundtrip (TList [TInt 1, TTagged 30 (TList [TInt 1, TInt 3])]),
+      testCase "root ADR 0479 I4: legacy tag 8 string payload is rejected" $ rejected (wire (TString "001")),
+      testCase "root ADR 0479 I4: malformed numeric TCY is rejected" $
+        mapM_ (rejected . wire . TList . (TInt 1 :) . pure) [TString "0.1", TTagged 30 (TList [TInt 1, TInt 0]), TTagged 30 (TList [TInt 2, TInt 4]), TTagged 30 (TList [TInteger 9223372036854775808, TInt 1])],
+      testCase "root ADR 0479 I3: Number with StyleTcy is rejected" $
+        rejected (toStrictByteString (encodeTerm (TList [TList [TInt 9, spT, TTagged 30 (TList [TInt 1, TInt 1]), TInt 2]])))
+    ]
+  where
+    spT = TList [TInt 0, TInt 0, TInt 1]
+    wire value = toStrictByteString (encodeTerm (TList [TList [TInt 8, spT, value]]))
+    roundtrip value = case decodeInlines (wire value) of
+      Right nodes -> encodeInlines nodes @?= wire value
+      Left e -> assertFailure (show e)
+    rejected value = case decodeInlines value of Left _ -> pure (); Right nodes -> assertFailure (show nodes)
+
 -- | The shared first-grapheme boundary of PDF, HTML and diagnostics (root ADR 0465).
 dropInitialTests :: TestTree
 dropInitialTests =
@@ -465,7 +511,7 @@ dropInitialTests =
         result [Text sp "👩", CharStyle sp "accent" [Text sp "\x200D\&💻b"]] @?= Just ("👩\x200D\&💻", "b"),
       testCase "root ADR 0465 I5: ruby and tate-chu-yoko are not text initials" $ do
         result [Ruby sp () [RubySegment [Text sp "漢"] (Just "かん")], Text sp "後"] @?= Nothing
-        result [Tcy sp "12", Text sp "月"] @?= Nothing,
+        result [Tcy sp (TcyLiteral "12"), Text sp "月"] @?= Nothing,
       testCase "root ADR 0465 I5: references remain non-text after they resolve" $ do
         result [Ref sp RefTitle "h"] @?= Nothing
         result [Resolved sp RefTitle "h" [Text sp "題"]] @?= Nothing,
