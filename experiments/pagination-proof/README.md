@@ -2114,3 +2114,10 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 `WrappedNumberingFonts.hs` は本体の `numberUnit` で原稿全体を採番し、回り込む図版の ID、脇と後の行の ID、番号の数をこのモデルと比べる。
 境目の行数そのもの（`narrowCount`）を求める計算は未完のままである。
 公理、境界と有限比較の範囲は [回り込む図版と脇の段落の採番](../../docs/research/0352-wrapped-numbering-dependencies.md) に記す。
+
+[NarrowCount.lean](NarrowCount.lean) は、その境目の行数 `narrowCount` を書き写す。
+grid では、境目は除外の行数と、除外の中で始まる段落のドロップキャップの終わりをすべて覆う最小の行数である。
+free では、境目は先頭から除外にかかる行が続く限りの行数で、境目の行は除外にかからない。
+`NarrowCountFonts.hs` は本体の `numberUnit` の境目と、本体の値から求めたこのモデルの境目を比べる。
+除外の行数と、各行が除外にかかるかの判定そのものは、モデルの入力のままである。
+公理、境界と有限比較の範囲は [回り込む図版の境目の行数](../../docs/research/0352-narrow-count-dependencies.md) に記す。
