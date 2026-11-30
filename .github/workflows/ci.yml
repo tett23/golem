@@ -1591,12 +1591,39 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     uses: ./.github/workflows/parser-fmt-proofs.yml
 
+  # The three sample papers of root ADR 0470, built by the CLI of the
+  # build job with the fonts of the manuals; any diagnostic fails
+  # (root ADR 0470 A2, root ADR 0475 A2)
+  sample-papers:
+    needs: [changes, build]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: golem-linux-x86_64
+          path: golem-linux-x86_64
+      - name: Cache the fonts of the manuals (docs/adr/0022, docs/adr/0024)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: manual/fonts
+          key: manual-fonts-samples-${{ hashFiles('scripts/manual/fetch-fonts.sh') }}
+      - name: The sample papers build without diagnostics (root ADR 0470 A2)
+        timeout-minutes: 10
+        run: |
+          chmod +x golem-linux-x86_64/golem
+          sh scripts/ci/sample-papers.sh "$PWD/golem-linux-x86_64/golem"
+
   # The one check of ci.yml that the protection of main requires: every job
   # succeeded, or was skipped for a change of documents only (docs/adr/0021)
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

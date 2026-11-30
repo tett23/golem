@@ -49,7 +49,7 @@ style = "court-notes"
 [bibliography.styles.court-notes]
 citation-mode = "note"
 note-channel = "endnote"
-citation = ["{author}『{title}』", "（{year:kanji}年）", "。"]
+citation = ["{author}『{title}』", "（{year:kanji-digits}年）", "。"]
 citation-delimiter = "　"
 citation-sort = "written"
 subsequent = ["{author}、前掲注（{first-note:kanji}）。"]
@@ -68,9 +68,9 @@ last-delimiter = "・"
 
 [bibliography.styles.court-notes.types.book]
 pieces = []
-citation = ["{author}『{title}』", "（{publisher}", "、{year:kanji}年", "）。"]
+citation = ["{author}『{title}』", "（{publisher}", "、{year:kanji-digits}年", "）。"]
 [bibliography.styles.court-notes.types.article-journal]
 pieces = []
-citation = ["{author}「{title}」", "（『{container-title}』", "{volume:kanji}巻", "{issue:kanji}号", "、{year:kanji}年", "）。"]
+citation = ["{author}「{title}」", "（『{container-title}』", "第{volume:kanji-digits}巻", "第{issue:kanji-digits}号", "、{year:kanji-digits}年", "）。"]
 [bibliography.styles.court-notes.types.default]
 pieces = []
