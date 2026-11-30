@@ -2092,3 +2092,10 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 `NumberOtherEventsFonts.hs` は同じ本体の `numberOther` を単位の列に沿って呼び、flow の形、ID、番号の数をこのモデルと比べる。
 表、回り込む図版、任意の `Unit` から事象を選ぶ過程の一般的な対応は未完のままである。
 公理、境界と有限比較の範囲は [numberOther の分岐と番号の数](../../docs/research/0352-number-other-events-dependencies.md) に記す。
+
+[NumberTable.lean](NumberTable.lean) は、一つの段に収まる表を `numberTable` が採番する規則を書き写す。
+キャプションが上でも下でも、表は置く順の ID の射影 `sourceText` に、番号の数から新しい番号の数の手前までの連続した ID を加える。
+番号の数は、キャプションと全行の行数の和だけ進み、表の直後の表は前のアキを取らない。
+`NumberTableFonts.hs` は同じ本体の `numberTable` を表の列に沿って呼び、ID、キャプションの側、前のアキ、番号の数をこのモデルと比べる。
+組めない表のエラーの分岐、行の高さとキャプションの行数を求める計算、任意の `Unit` からの対応は未完のままである。
+公理、境界と有限比較の範囲は [表の採番](../../docs/research/0352-number-table-dependencies.md) に記す。
