@@ -302,6 +302,9 @@ A module that imports a module of another suite lists that module too in the `ot
 The `-threaded` suite `golem-driver-parallel-test` is wrapped in `watchTests` of `Golem.TestSupport.Watchdog` in `modules/golem-test-support`.
 A POSIX thread outside the Haskell runtime measures the wall-clock time; when a test runs for more than 300 seconds times the value of `GOLEM_RACE_TESTS`, or the process has not exited that long after its tests ended, it writes the names of the running tests and the heartbeat of the runtime to the standard error and stops the process with `abort()` ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
 
+`golem-cli-test` is also wrapped in `watchTests 300`.
+The suite once stopped for 600 seconds in CI on aarch64, and the watchdog is applied to a suite once a stop is observed in it ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
+
 `golem-emet-test` is also wrapped in `watchTests 300`.
 The same suite also wraps the whole tree in `localOption (NumThreads 1)`, so its tests run one at a time and `-j` on the command line has no effect.
 The reason is a bug of the threaded runtime of GHC on aarch64: when tests that parse .emet run at the same time in one process, every Haskell thread rarely stops, or the process crashes with SIGSEGV (GHC issue #28001).

@@ -21,6 +21,7 @@ import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Golem.TestSupport.Watchdog (watchTests)
 import KinsokuSpec (kinsokuTests)
 import LocaleSpec (localeTests)
 import RtsSpec (rtsTests)
@@ -36,7 +37,9 @@ import Test.Tasty.HUnit
 import Text.Printf (printf)
 
 main :: IO ()
-main = defaultMain tests
+-- The watchdog of docs/adr/0117 names the running tests if the suite stops,
+-- as it once did on aarch64 after `golem build --nope` (run 46144917352).
+main = defaultMain (watchTests 300 tests)
 
 -- | Runs golem in an empty directory; the output is stdout followed by stderr.
 golem :: [String] -> IO (ExitCode, String)
