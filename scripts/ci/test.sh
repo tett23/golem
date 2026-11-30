@@ -2241,6 +2241,21 @@ for w in "$CI_YML:build" "$HERE/../../.github/workflows/race.yml:race"; do
   fi
 done
 
+# the grammar model of the proofs runs only at night, by hand, or with the
+# input grammar: true; ci.yml calls the workflow without it (docs/adr/0484)
+PFP_YML=$HERE/../../.github/workflows/parser-fmt-proofs.yml
+pfp_on() { awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$PFP_YML"; }
+pfp_input() { pfp_on | awk '/^      grammar:$/ { on = 1; next } on && !/^        / { on = 0 } on && !/^ *description:/ { sub(/^ +/, ""); print }'; }
+if [ "$(pfp_input)" = "$(printf 'type: boolean\ndefault: false')" ]; then ok; else ng "parser-fmt-proofs.yml: workflow_call has the boolean input grammar, false by default (docs/adr/0484)"; fi
+if [ "$(pfp_on | grep -c '^  [a-z_]*:')" = 3 ] && pfp_on | grep -q '^  workflow_call:$' && pfp_on | grep -q '^  schedule:$' && pfp_on | grep -q '^  workflow_dispatch:$'; then ok; else ng "parser-fmt-proofs.yml: started by workflow_call, schedule and workflow_dispatch only (docs/adr/0484)"; fi
+PFP_ALL='["eval/Eval", "arguments/Arguments", "tables/Table", "grammar"]'
+PFP_PR='["eval/Eval", "arguments/Arguments", "tables/Table"]'
+PFP_MODEL="        model: \${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.grammar) && '$PFP_ALL' || '$PFP_PR') }}"
+if [ "$(job_of "$PFP_YML" prove | grep '^        model:')" = "$PFP_MODEL" ]; then ok; else ng "parser-fmt-proofs.yml: prove checks grammar only on schedule, workflow_dispatch or grammar: true (docs/adr/0484)"; fi
+if job_of "$PFP_YML" prove | grep -q '^ *include:\|^ *exclude:'; then ng "parser-fmt-proofs.yml: prove has no include: nor exclude: besides the model list (docs/adr/0484)"; else ok; fi
+if [ "$(job_lines parser-fmt-proofs | grep -v '^ *#' | grep -v '^$')" = "$(printf '    needs: [changes]\n    if: needs.changes.outputs.build == '"'"'true'"'"'\n    uses: ./.github/workflows/parser-fmt-proofs.yml\n')" ]; then ok; else ng "ci.yml: parser-fmt-proofs calls the proofs without the input grammar (docs/adr/0484)"; fi
+if [ "$(job_of "$PFP_YML" nightly-cli | grep '^    if:')" = "    if: github.event_name == 'schedule'" ]; then ok; else ng "parser-fmt-proofs.yml: nightly-cli runs on schedule only (docs/adr/0484)"; fi
+
 # mise itself is pinned to an exact version and the SHA-256 of its linux-x64
 # binary, with the same values in ci.yml and release.yml, and every step of
 # jdx/mise-action passes both (docs/adr/0085)
