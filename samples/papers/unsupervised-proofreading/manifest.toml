@@ -1,0 +1,16 @@
+chapters = ["paper.gm"]
+bibliography = ["references.json"]
+
+[metadata]
+id = "urn:uuid:04700000-0000-4000-8000-000000000004"
+title = "教師なしトークナイザーによる日本語の校正支援"
+language = "ja"
+date = 2026-12-01
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.html]
+[targets.epub]
+[targets.text]
