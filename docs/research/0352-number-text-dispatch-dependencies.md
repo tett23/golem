@@ -76,6 +76,12 @@ flowchart LR
 箱の中の stanza に加える分岐の条件 `i > 0` を `i >= 0` に一時的に変えた変異は、空の flow から `Just 0` の箱入りの verse の後に `Just 0` の verse を続ける列で比較が拒否した。
 比較の後に本体のソースを元に戻し、この変異はコミットに含めていない。
 
+`check.sh` の全検査は、基準のコミットの上で、そのままでは終了コード 1 で止まった。
+一つ目の原因は、[root ADR 0476](../adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md) の実装 `ab1053b61` で `PhysicalSettings` に `physicalHardPrefixes` が加わり、三つの比較用の Haskell が古い引数の数のままだったことである。
+二つ目の原因は、`de2a519fe` で本文を新しく組む `composeUnit` の呼び出しに行頭の除外の引数が加わり、`check-side-payload-shape.sh` の期待する形と合わなくなっていたことである。
+この変更では、三つの Haskell に空の `physicalHardPrefixes` を渡し、期待する形を今の呼び出しに合わせた。
+この後、ローカルでビルドしたプロジェクトの plan で動かした `check.sh` の全検査は終了コード 0 で終わった。
+
 ```sh
 LEAN_PATH=<Physical と NumberTextOrder の olean の場所> \
   lean experiments/pagination-proof/NumberTextDispatch.lean

@@ -12,7 +12,7 @@ awk '
   capture { sub(/--.*/, ""); print }
 ' "$source" | tr -d '[:space:]' >"$tmp/fresh"
 cat <<'EXPECTED' | tr -d '[:space:]' >"$tmp/expected-fresh"
-c <- forceComposed (composeUnit fe widths (lineWidths !!) u)
+c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
 ((j, (c, offset)) :) <$> go (j + 1) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
 EXPECTED
 diff -u "$tmp/expected-fresh" "$tmp/fresh"
