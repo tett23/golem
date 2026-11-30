@@ -60,7 +60,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, sort, zip4, zip5)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Unsafe (lengthWord8)
@@ -78,6 +78,7 @@ import Golem.Length qualified as L
 import Golem.Numerals (kanji, kanjiDigits)
 import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat, parseMarkFormat)
 import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, writeNumber)
+import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style (Dim (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
@@ -932,7 +933,7 @@ piecesOf env inl = case inl of
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
   Kenten _ sh xs -> concatMap (piecesOf env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}}) xs
   Ruby sp _ segs -> at sp (rubyPieces env segs)
-  Tcy sp t -> at sp [PBox lk t KindTcy (lkSize lk)]
+  Tcy sp content -> at sp (tcyPieces env content)
   Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPieces lk t)
   Warichu sp t ->
     let half = lk {lkSize = L.zwToSp (lkSize lk) (1 % 2)}
@@ -947,7 +948,7 @@ piecesOf env inl = case inl of
         digits = case pageLabelInlines sp label of
           [Number _ n _] -> case ceRefPageNumbers env of
             Just v | ceVertical env -> numberPieces env {ceVerticalNumbers = v} n Nothing
-            _ -> textPieces lk (T.pack (show n))
+            _ -> textPieces lk (renderIRNumber n)
           is -> textPieces lk (T.concat [t | Text _ t <- is])
      in at sp (PAnchor (`AnchorPageRef` l) : digits)
   Ref sp _ l -> at sp (textPieces lk l)
@@ -1059,7 +1060,7 @@ A number set flat is text here: only the box of a mark sets it flat
 markInlines :: SrcSpan -> [MarkPart] -> [Inline]
 markInlines sp = map $ \case
   MarkText t -> Text sp t
-  MarkTcy t -> Tcy sp t
+  MarkTcy t -> Tcy sp (TcyLiteral t)
   MarkFlat t -> Text sp t
 
 -- | The text of the parts of a mark.
@@ -1306,14 +1307,32 @@ codePieces lk = go 0
         let (run, rest) = T.break (\c -> c == ' ' || c == '\t') t
          in (i, PCode lk run 0 0) : go (i + T.length run) rest
 
-numberPieces :: ComposeEnv -> Integer -> Maybe NumberStyle -> [Piece]
-numberPieces env n style
+tcyText :: TcyContent -> Text
+tcyText (TcyLiteral t) = t
+tcyText (TcyNumber q) = renderIRNumber q
+
+-- The same visible text and look always use the same TCY box factory.
+tcyPieces :: ComposeEnv -> TcyContent -> [Piece]
+tcyPieces env content = case content of
+  TcyNumber _ | not (ceVertical env) -> textPieces look value
+  _ -> [PBox look value KindTcy (lkSize look)]
+  where
+    look = ceLook env
+    value = tcyText content
+
+numberPieces :: ComposeEnv -> Rational -> Maybe NumberStyle -> [Piece]
+numberPieces env q style
+  | denominator q /= 1 =
+      if ceVertical env && (style == Just StyleTcy || (isNothing style && ceVerticalNumbers env == VerticalFixed StyleTcy))
+        then tcyPieces env (TcyNumber q)
+        else textPieces lk (renderIRNumber q)
   | not (ceVertical env) = textPieces lk (T.pack (show n))
   | otherwise = case fromMaybe (verticalStyleOf (ceVerticalNumbers env) n) style of
       StyleKanji -> textPieces lk (kanji n)
       StyleKanjiDigits -> textPieces lk (kanjiDigits n)
-      StyleTcy -> [PBox lk (T.pack (show n)) KindTcy (lkSize lk)]
+      StyleTcy -> tcyPieces env (TcyNumber q)
   where
+    n = numerator q
     lk = ceLook env
 
 {- | Ruby: half-size reading above the base. Several segments, or one
@@ -1374,10 +1393,10 @@ baseChars env lk inl = case inl of
   Lang _ l xs -> concatMap (baseChars env lk {lkLang = Just l}) xs
   Resolved _ _ _ xs -> concatMap (baseChars env lk) xs
   Kenten _ _ xs -> concatMap (baseChars env lk) xs
-  Tcy _ t -> each t
+  Tcy _ t -> each (tcyText t)
   Warichu _ t -> each t
   Upright _ t -> each t
-  Number _ n _ -> each (T.pack (show n))
+  Number _ n _ -> each (renderIRNumber n)
   _ -> []
   where
     -- a base character with its combining characters is one base (golem-driver ADR 0036)
@@ -2430,14 +2449,21 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
                 bcEdgeEnd = bcEdgeEnd c + edge (akiBetween set (AkiChar l) AkiLineEnd)
               }
       _ -> c
-    -- the classes come from the base characters, without combining characters (golem-driver ADR 0036)
+    -- Use a non-numeric ideograph only for the outside of a tcy box
+    -- (root ADR 0479). Its stored/drawn text stays intact. This keeps
+    -- outer kinsoku and number-unit rules without leaking inner characters.
+    -- Other edges come from base characters without combining characters.
     baseOf = baseText . bcText
-    firstChar c = case T.uncons (baseOf c) of
-      Just (ch, _) | not (isRuby c) -> Just ch
-      _ -> Nothing
-    lastChar c = case T.unsnoc (baseOf c) of
-      Just (_, ch) | not (isRuby c) -> Just ch
-      _ -> Nothing
+    firstChar c
+      | boxKind c == KindTcy = Just '漢'
+      | otherwise = case T.uncons (baseOf c) of
+          Just (ch, _) | not (isRuby c) -> Just ch
+          _ -> Nothing
+    lastChar c
+      | boxKind c == KindTcy = Just '漢'
+      | otherwise = case T.unsnoc (baseOf c) of
+          Just (_, ch) | not (isRuby c) -> Just ch
+          _ -> Nothing
     firstClass c = lookClass (bcLook c) <$> firstChar c
     lastClass c = lookClass (bcLook c) <$> lastChar c
     {- a character of both scripts in a Latin span (docs/adr ADR 0187): no

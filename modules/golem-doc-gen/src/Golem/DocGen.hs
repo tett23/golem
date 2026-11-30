@@ -9,6 +9,7 @@ module Golem.DocGen (genDocument, genInline, genExpr, genInt64) where
 
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
+import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Void (Void)
 import Golem.Doc.IR
@@ -40,10 +41,10 @@ genInlineWith mr =
   Gen.recursive
     Gen.choice
     ( [ Text <$> genSpan <*> genText,
-        Tcy <$> genSpan <*> genText,
+        Tcy <$> genSpan <*> Gen.choice [TcyLiteral <$> genText, TcyNumber <$> genRational],
         Warichu <$> genSpan <*> genText,
         Upright <$> genSpan <*> genText,
-        Number <$> genSpan <*> genInt64 <*> Gen.maybe Gen.enumBounded,
+        Number <$> genSpan <*> genRational <*> Gen.maybe (Gen.element [StyleKanji, StyleKanjiDigits]),
         Ref <$> genSpan <*> Gen.enumBounded <*> genText,
         Deferred <$> genSpan <*> (DeferredExpr <$> genExpr),
         -- every kind of a mark, a target of one level or two (docs/adr/0265)
@@ -252,3 +253,6 @@ genTopBlock =
 -- | Every kind of an index mark, a target of one level or two (docs/adr/0265).
 genIndexKind :: Gen IndexKind
 genIndexKind = Gen.choice [pure IndexPoint, pure IndexRangeBegin, pure IndexRangeEnd, IndexSee <$> Gen.enumBounded <*> Gen.list (Range.linear 1 2) (Gen.text (Range.linear 1 8) (Gen.element ("aあ漢😀 [" :: String)))]
+
+genRational :: Gen Rational
+genRational = (%) <$> genInt64 <*> Gen.integral (Range.linear 1 (2 ^ (63 :: Int) - 1))
