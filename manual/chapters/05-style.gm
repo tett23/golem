@@ -1295,7 +1295,7 @@ style = "apa"
 いちばん早いのは、近い書式の同梱のスタイルを写して直すことです。
 同梱のスタイルの宣言は、Golem のリポジトリの [code: modules/golem-project/data/bibliography/] に、名前ごとのファイルで置いてあります。
 
-+ 近い書式のファイル（たとえば [code: apa.toml]）の中身を、[code: style.toml] の末尾に写します。
++ 近い書式のファイル（たとえば [code: apa.toml]）の [code: \[bibliography.styles.apa\]] の行から後を、[code: style.toml] の末尾に写します。
 + [code: \[bibliography.styles.apa\]] で始まる表の名前の [code: apa] を、すべて自分の名前（たとえば [code: journal]）に変えます。決まった名前のままでは宣言できず、G03305 のエラーになります。
 + [code: style] を、変えた名前にします。
 + 欄の順、区切り、括弧、名前の書き方を、投稿先の規定に合わせて直します。
@@ -1305,7 +1305,7 @@ style = "apa"
 必要な項目が足りない宣言は、G03006 のエラーで、足りない項目の名前を示します。
 
 [code: citation-mode = "note"] のスタイルでは、本文の引用が注になります。
-注の本文には [code: citation] の書式で文献を組み、同じ文献を二度目から引くと [code: subsequent] の書式になります。
+注の本文には [code: citation] の書式で文献を組み、同じ文献を別の注で二度目から引くと [code: subsequent] の書式になります。
 [code: subsequent] の [code: \{first-note\}] は、その文献を最初に引いた注の番号です（「前掲注（3）」など）。
 書き手が書いた注の中の引用は、新しい注を作らず、その場に文献を組みます。
 

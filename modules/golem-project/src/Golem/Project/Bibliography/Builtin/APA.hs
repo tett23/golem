@@ -16,6 +16,8 @@ sourceText =
     "\n"
     [ "# APA 7: the three examples are secondary transcriptions checked via Crossref.",
       "# Sources and exact example titles: docs/research/bibliography-styles.md, APA.",
+      "# Non-English sources: University of Melbourne's guide",
+      "# https://library.unimelb.edu.au/recite/referencing-styles/apa7/referencing-non-english-sources",
       "# Name limits, ellipsis, italic fields and 0.5in hanging indent were checked",
       "# against APA's official handouts on 2026-11-28:",
       "# https://apastyle.apa.org/instructional-aids/creating-reference-list.pdf",
