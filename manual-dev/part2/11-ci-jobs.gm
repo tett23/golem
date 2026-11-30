@@ -454,6 +454,19 @@ L7 は、分割の候補の部分集合をすべて調べる素朴な探索と�
 和文の約物と仮名、欧文の字、[code: /]、[code: _]、[code: "]、空白の 15 の部品の並びを [code: \[code: …\]] に入れ、禁則の強さと区間の言語のすべてで組み、L1 から L13 と、コードの改行の述語 C1 から C8 が成り立つことを確かめる。
 部品の数と行の幅は、23 の部品の並びと同じである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md]（golem-layout の ADR 0034「本文の中のコードの和文の字のあいだで改行できるようにする」）]
 
+## parser-fmt-proofs.yml
+
+文法の証明は 15〜55 分かかるので、プルリクエストの CI では動かさず、夜間と手で起動したときだけ動かす。[index reading="parser-fmt-proofs.yml": parser-fmt-proofs.yml]
+[code: .github/workflows/parser-fmt-proofs.yml] は、パーサーと整形処理の Lean のモデルを、[code: eval/Eval]、[code: arguments/Arguments]、[code: tables/Table]、[code: grammar] の四つに分けて確かめる。
+[code: ci.yml] はこのワークフローを [code: parser-fmt-proofs] のジョブとして呼び、そのときは文法のモデル [code: grammar] のほかの三つだけを確かめる。
+[code: schedule] で毎日一回起動したときと、[code: workflow_dispatch] で手で起動したときは、四つすべてを確かめる。
+呼び出す側が真偽値の入力 [code: grammar] を真にして渡したときも、四つを確かめる。
+
+夜間の実行が落ちたことが、メンテナーへの知らせになる。
+落ちたら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
+文法の入力（[code: modules/golem-parser/grammar/Golem.hpeg] と [code: experiments/parser-fmt-proof/grammar/]）を変えるプルリクエストでは、そのブランチで [code: workflow_dispatch] を一度動かし、結果をプルリクエストの本文に書く。
+CI は、これを強制しない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0484-run-the-grammar-proof-only-at-night.md]（root ADR 0484「文法の証明を夜間だけで動かす」）]
+
 ## 取り消しと時間
 
 同じプルリクエストに新しいコミットを push すると、走っている前の実行は取り消される。

@@ -1,8 +1,20 @@
 name: Parser and formatter proofs
+
+# Checks the parser and formatter proofs (docs/adr/0351). The grammar model
+# takes 15 to 55 minutes, so it runs only once a day, when the workflow is
+# started by hand, and when a caller passes grammar: true; ci.yml calls the
+# workflow without it, so a pull request checks the other three models only
+# (docs/adr/0484). A failed scheduled run is the notice to the maintainer.
 on:
   workflow_call:
+    inputs:
+      grammar:
+        description: Also check the grammar model (docs/adr/0484)
+        type: boolean
+        default: false
   schedule:
     - cron: "17 18 * * *"
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -12,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [eval/Eval, arguments/Arguments, tables/Table, grammar]
+        # the grammar model only at night, by hand, or with grammar: true (docs/adr/0484)
+        model: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.grammar) && '["eval/Eval", "arguments/Arguments", "tables/Table", "grammar"]' || '["eval/Eval", "arguments/Arguments", "tables/Table"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
