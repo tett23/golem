@@ -12,6 +12,7 @@ module Golem.Bibliography.Csl
     recordValue,
     recordText,
     recordUnscaledIntegerText,
+    recordNumberText,
     recordNames,
     recordDate,
     cslEntry,
@@ -26,7 +27,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.List (sortOn)
 import Data.Maybe (mapMaybe, maybeToList)
-import Data.Scientific (Scientific, base10Exponent, coefficient, toBoundedInteger)
+import Data.Scientific (FPFormat (..), Scientific, base10Exponent, coefficient, formatScientific, normalize, toBoundedInteger)
 import Data.Text qualified as T
 import Data.Vector qualified as V
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..))
@@ -90,6 +91,23 @@ recordUnscaledIntegerText :: T.Text -> CslRecord -> Maybe T.Text
 recordUnscaledIntegerText key record = case recordValue key record of
   Just (J.Number n) | base10Exponent n == 0 -> Just (T.pack (show (coefficient n)))
   _ -> Nothing
+
+{- | Any JSON number as decimal text (root ADR 0480 I6): an integral value
+as its integer, another as its fixed-point decimal. A value that would need
+more than 1024 digits stays in exponent form ("1.0e1000000000"), which is
+not an integer, so an explicit ordinal keeps it as written instead of
+expanding a power of ten.
+-}
+recordNumberText :: T.Text -> CslRecord -> Maybe T.Text
+recordNumberText key record = case recordValue key record of
+  Just (J.Number n) -> Just (T.pack (numberText (normalize n)))
+  _ -> Nothing
+  where
+    numberText n
+      | width n > 1024 = formatScientific Exponent Nothing n
+      | base10Exponent n >= 0 = show (coefficient n * 10 ^ base10Exponent n)
+      | otherwise = formatScientific Fixed Nothing n
+    width n = length (show (abs (coefficient n))) + abs (base10Exponent n)
 
 -- | Eligible names in order, each retaining its own explicit sort key.
 recordNames :: T.Text -> CslRecord -> [CslPerson]

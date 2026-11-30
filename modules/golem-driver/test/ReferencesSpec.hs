@@ -748,6 +748,14 @@ bibliographyFormatTests =
         archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
         let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
         forM_ [html, xhtml] $ \page -> assertBool (T.unpack page) ("edition=123456789012345678901st" `T.isInfixOf` page),
+    testCase "root ADR 0480 I6: scaled and non-integral JSON numbers reach explicit ordinals as decimal text" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a][cite b][cite c][cite d][cite e]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":2.5},{\"id\":\"b\",\"edition\":1e2},{\"id\":\"c\",\"edition\":2.0},{\"id\":\"d\",\"edition\":123456789012345678901e1},{\"id\":\"e\",\"edition\":1e1000000000}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['E={edition:ordinal-en}']" customBibliographyDeclaration))
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        forM_ ["E=2.5\n", "E=100th\n", "E=2nd\n", "E=1234567890123456789010th\n", "E=1.0e1000000000\n"] $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
     testCase "root ADR 0480 I6: negative unscaled JSON integer coefficients retain G03006" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"edition\":-123456789012345678901}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{edition:ordinal-en}']" customBibliographyDeclaration))

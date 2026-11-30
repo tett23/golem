@@ -29,6 +29,14 @@ tests =
             recordText "edition" record @?= Nothing
             ceVolume (recordEntry record) @?= Nothing
           _ -> assertFailure "expected one record",
+      testCase "root ADR 0480 I6: every JSON number has a decimal text, and only an exponent beyond 1024 digits stays in exponent form" $ do
+        records <- either (assertFailure . show) pure $ decodeCslRecords "[{\"id\":\"a\",\"edition\":123456789012345678901,\"scaled\":123456789012345678901e1,\"hundred\":1e2,\"decimal\":1.0,\"fraction\":2.5,\"negative\":-0.125,\"huge\":1e1000000000,\"tiny\":1e-1000000000,\"string\":\"3\",\"object\":{}}]"
+        case records of
+          [record] -> do
+            map (`recordNumberText` record) ["edition", "scaled", "hundred", "decimal", "fraction", "negative"] @?= map Just ["123456789012345678901", "1234567890123456789010", "100", "1", "2.5", "-0.125"]
+            map (`recordNumberText` record) ["huge", "tiny"] @?= map Just ["1.0e1000000000", "1.0e-1000000000"]
+            map (`recordNumberText` record) ["string", "object", "missing"] @?= replicate 3 Nothing
+          _ -> assertFailure "expected one record",
       testCase "root ADR 0470 I9: sort keys stay with their corresponding valid author" $ do
         records <- either (assertFailure . show) pure $ decodeCslRecords "[{\"id\":\"a\",\"author\":[{}, {\"family\":\"Kadar\",\"given\":\"Daniel\",\"golem-sort-key\":\"kadar\"}, {\"literal\":\"Team\",\"golem-sort-key\":\"team\"}]}]"
         case records of

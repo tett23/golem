@@ -124,7 +124,7 @@ recordFragmentsDeferring defer suffix shortAuthor firstNote style number locatio
         | key == "month", Just _ <- notation = numericMonth
         | otherwise = fromMaybe (raw key) (Map.lookup key derived)
       raw key
-        | Set.member key ordinalFields = recordUnscaledIntegerText key record <|> recordText key record
+        | Set.member key ordinalFields = recordNumberText key record <|> recordText key record
         | otherwise = recordText key record
   fragments <- renderBibliographyFragmentsDeferring defer value pieces
   pure [(case fragment of BibliographyField "year" text -> BibliographyField "year" (text <> suffix); _ -> fragment, notation) | (fragment, notation) <- fragments]
