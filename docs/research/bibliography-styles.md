@@ -266,3 +266,61 @@ SIST の事業は 2011 年度の末に終わり、サイトは更新されてい
 
 室町期の朝廷の論文の投稿先は、一覧でなく、論文の末尾の注に文献を書く。
 [ADR 0385](../adr/0385-bibliography-and-citation-styles.md) は一覧（番号の方式か著者と年の方式）を前提にするので、注の形の引用は、そのままでは書けない。
+
+## 四つ目の見本：教師なしトークナイザーによる校正
+
+2026-12-01 に、四つ目の見本の論文の投稿先と参考文献を調べた。
+この論文は、教師なしで学習したトークナイザー（サブワードの分割や教師なしの単語分割）を使い、日本語の文章の誤字や表記の不統一を見つける校正のソフトウェアを扱う。
+
+### 投稿先
+
+投稿先は、言語処理学会の年次大会（NLP2027）である。
+和文の自然言語処理の研究とシステムを、2 段組みの見本に合う短い論文で報告できる場がこの大会だからである。
+投稿の案内（`https://www.anlp.jp/nlp2027/submit.html`）は、A4 の和文または英文で、本文 4 ページ、謝辞と参考文献を含めて 5 ページまでとし、学会のスタイルファイルで書くことを求める。
+ただし、この案内は参考文献の書式を定めていない。
+スタイルファイル（`https://www.anlp.jp/nlp2027/zip/nlp2027-template_v1.0.zip`）は読んでいないので、2 段組みであることと、その中の文献の例は未確認である。
+
+そのため、見本は、同じ学会の会誌『自然言語処理』の原稿執筆案内（`https://www.anlp.jp/guide/guideline.html`、2026.11 版）の「3.5 参考文献」に従う。
+会誌はシステムの成果をまとめる応用システム論文も受け付けるので、会誌もこの論文の投稿先の候補である。
+
+### 書式
+
+本文の引用は、筆頭著者の名前と年を括弧で囲み、`(Fitzpatrick and Sager 1974; Kay 1979)` と書く。
+同じ著者の同じ年の文献は、年の後ろにアルファベットを付けて区別する。
+
+参考文献は、著者名のアルファベット順の一つの一覧で、日本語と欧文を混ぜる。
+雑誌論文は著者、年（西暦）、標題、雑誌名、巻、号、ページの順に、書籍は著者、年、書名、発行所の順に書く。
+著者が 10 名以上のときは、`筆頭著者 他` か `first author et al.` と書いてよい。
+日本語の文献には、ローマ字の表記を `[ ]` で添える。
+ローマ字の著者名は、1 名か 2 名なら `S. Kurohashi and M. Nagao` のように全員を書き、3 名以上なら `T. Araki et al.` と書く。
+次の例は、案内のとおりである。
+
+- 和文：`荒木哲郎，池原悟，横川秀人，鈴木誠 (1995). アクセント、ポーズ位置情報を用いた日本語音節文候補の絞り込み. 言語処理学会第1回年次大会予稿集, pp. 21-24. [T. Araki et al. (1995). Akusento, Pozu Ichijoho-wo Mochiita Nihongoonsetsubunkoho-no Shiborikomi. Gengoshorigakkai Dai 1 Kai Yokoshuu, pp. 21-24.].`
+- 欧文：`Kay, M. (1979). "Syntactic Processing." In 17th Annual Meeting of the Association for Computational Linguistics, pp. 1-2, La Jolla, California, USA. Association for Computational Linguistics.`
+
+欧文の例は、著者の名を頭文字にし、題を `" "` で囲む。
+和文の例は、題を『』や「」で囲まず、著者の区切りに全角のコンマ `，` を使う。
+
+### 参考文献
+
+次の文献は、ACL Anthology（aclanthology.org の BibTeX）、Crossref（api.crossref.org）、CiNii Research（cir.nii.ac.jp の OpenSearch）で書誌を確かめた。
+和文の 3 件のローマ字の表記は、著者による英訳を確かめていないので書かない（未確認）。
+
+```text
+1. Goldwater, S., Griffiths, T. L., and Johnson, M. (2009). "A Bayesian Framework for Word Segmentation: Exploring the Effects of Context." Cognition, 112 (1), pp. 21-54. https://doi.org/10.1016/j.cognition.2009.03.008 （Crossref）
+2. Kudo, T. (2018). "Subword Regularization: Improving Neural Network Translation Models with Multiple Subword Candidates." In Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 66-75. Association for Computational Linguistics. https://doi.org/10.18653/v1/P18-1007 （Crossref）
+3. Kudo, T. and Richardson, J. (2018). "SentencePiece: A Simple and Language Independent Subword Tokenizer and Detokenizer for Neural Text Processing." In Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing: System Demonstrations, pp. 66-71. Association for Computational Linguistics. https://doi.org/10.18653/v1/D18-2012 （Crossref）
+4. Kudo, T., Yamamoto, K., and Matsumoto, Y. (2004). "Applying Conditional Random Fields to Japanese Morphological Analysis." In Proceedings of the 2004 Conference on Empirical Methods in Natural Language Processing, pp. 230-237, Barcelona, Spain. Association for Computational Linguistics. https://aclanthology.org/W04-3230/ （ACL Anthology）
+5. Mizumoto, T., Komachi, M., Nagata, M., and Matsumoto, Y. (2011). "Mining Revision Log of Language Learning SNS for Automated Japanese Error Correction of Second Language Learners." In Proceedings of 5th International Joint Conference on Natural Language Processing, pp. 147-155, Chiang Mai, Thailand. Asian Federation of Natural Language Processing. https://aclanthology.org/I11-1017/ （ACL Anthology）
+6. Mochihashi, D., Yamada, T., and Ueda, N. (2009). "Bayesian Unsupervised Word Segmentation with Nested Pitman-Yor Language Modeling." In Proceedings of the Joint Conference of the 47th Annual Meeting of the ACL and the 4th International Joint Conference on Natural Language Processing of the AFNLP, pp. 100-108, Suntec, Singapore. Association for Computational Linguistics. https://aclanthology.org/P09-1012/ （ACL Anthology）
+7. Neubig, G., Nakata, Y., and Mori, S. (2011). "Pointwise Prediction for Robust, Adaptable Japanese Morphological Analysis." In Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies, pp. 529-533, Portland, Oregon, USA. Association for Computational Linguistics. https://aclanthology.org/P11-2093/ （ACL Anthology）
+8. Sennrich, R., Haddow, B., and Birch, A. (2016). "Neural Machine Translation of Rare Words with Subword Units." In Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 1715-1725. Association for Computational Linguistics. https://doi.org/10.18653/v1/P16-1162 （Crossref）
+9. Tanaka, Y., Murawaki, Y., Kawahara, D., and Kurohashi, S. (2020). "Building a Japanese Typo Dataset from Wikipedia's Revision History." In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics: Student Research Workshop, pp. 230-236. Association for Computational Linguistics. https://doi.org/10.18653/v1/2020.acl-srw.31 （Crossref）
+10. 荒木哲郎，池原悟，塚原信幸 (2000). m重マルコフ連鎖モデルを用いた日本語文の誤字・脱落・誤挿入誤り文字列の検出と訂正法. 電子情報通信学会論文誌. D-2, 情報・システム. 2, パターン処理, 83 (6), pp. 1516-1528. https://cir.nii.ac.jp/crid/1520853835195958912 （CiNii Research）
+11. 下村秀樹，並木美太郎，中川正樹，高橋延匡 (1992). 最小コストパス探索モデルの形態素解析に基づく日本文誤り検出の一方式. 情報処理学会論文誌, 33 (4), pp. 457-464. https://cir.nii.ac.jp/crid/1050564287841362176 （CiNii Research）
+12. 山本和英 (2015). 日本語の表記ゆれ問題に関する考察と対処. Japio year book, 特集・寄稿集編, pp. 202-205. 日本特許情報機構. https://cir.nii.ac.jp/crid/1522262181030180736 （CiNii Research。巻は無く、号の欄が「特集・寄稿集編」である）
+```
+
+この書式は、ほかの三つの見本の書式と二つの点で違う。
+一つ目に、欧文の題を `" "` で囲み、和文の題を囲まないので、言語ごとに題の括弧を変える宣言が要る。
+二つ目に、和文の項目にローマ字の表記を `[ ]` で添えるので、一つの文献を二つの表記で書く宣言が要る。
