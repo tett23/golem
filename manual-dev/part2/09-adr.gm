@@ -36,6 +36,8 @@ CPU 時間は待たされても延びないが、CPU を使わずに待ち続け
 [code: -threaded] の [code: golem-driver-parallel-test] は、[code: watchTests] で包む。
 Haskell のランタイムの外の POSIX のスレッドが実時間を測り、一つのテストが [code: GOLEM_RACE_TESTS] の値の 300 倍の秒数を超えるか、テストが終わってもプロセスが同じ秒数を超えて終わらないと、走っていたテストの名前とランタイムの心拍を書いてプロセスを止める。
 ランタイムそのものが止まっても働くので、tasty の時間切れでは捕まえられない止まり方も、名前つきの失敗になる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md]（docs/adr の ADR 0117「golem-driver-parallel-test に、Haskell のランタイムの外で実時間を測る見張りを付ける」）]
+ほかの [code: -threaded] のスイートも、止まりを観測したら同じ見張りで包む。
+[code: golem-cli-test] は、aarch64 の CI で一度 600 秒の間止まったので、木の全体を 300 秒の [code: watchTests] で包む。
 [code: golem-emet-test] も、木の全体を [code: watchTests] で包み、さらに [code: localOption (NumThreads 1)] で包んでテストを一つずつ走らせる。
 aarch64 の GHC の threaded のランタイムには、.emet を構文解析するテストが同じプロセスの中で同時に走ると、まれにすべての Haskell のスレッドが止まるか、プロセスが落ちる不具合があるからである。
 [code: -threaded] と [code: -N] は残すので、テストの中でスレッドを同時に走らせる並列の評価のテストは、複数のコアで走る。
