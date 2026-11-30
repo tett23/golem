@@ -98,6 +98,7 @@ paths "empty input" true
 paths "an ADR" false docs/adr/0009-ci-speed.md
 paths "Markdown at the root" false README.md CONTRIBUTING.en.md
 paths "docs only" false docs/specifications.md docs/golem-pdf/adr/0005-producer.md
+paths "a cited bibliography research note" false docs/research/bibliography-styles.md
 paths "docs and a module" true docs/specifications.md modules/golem-font/src/Golem/Font.hs
 paths "a workflow" true .github/workflows/ci.yml
 paths "a script" true scripts/determinism.sh
@@ -538,6 +539,9 @@ if grep -q 'docs/new.md' "$WORK/err"; then ok; else ng "docs-refs: the document 
 printf -- '-- docs/adr/0001-x.md\nmain = readFile "../../docs/diagnostics.md"\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
 expect "docs-refs: an ADR and a listed document" 0
+printf -- '-- Examples are transcribed in docs/research/bibliography-styles.md\nmain = readFile "test/fixtures/bibliography/ieee.toml"\n' >"$R/modules/x/test/Main.hs"
+run docs_refs "$R"
+expect "docs-refs: bibliography provenance is a citation, not a build input" 0
 # a path built from "docs" needs the annotation (docs/adr/0069)
 printf 'main = readFile ("../.." </> "docs" </> "new.md")\n' >"$R/modules/x/test/Main.hs"
 run docs_refs "$R"
@@ -1759,12 +1763,12 @@ job_lines() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [a-z]/ { on =
 EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics.md"
 if step_if "$EMBEDDED_STEP" "if: matrix.tests && matrix.suites == 'rest-a'" &&
   step_has "$EMBEDDED_STEP" "sh scripts/gen-embedded.sh" &&
-  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" &&
+  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
   [ "$(awk '/^      - name: / { print }' "$CI_YML" | grep -A1 -F "name: Generated parser matches the grammar" | sed -n 2p)" = "      - $EMBEDDED_STEP" ]; then ok; else
   ng "ci.yml: the step after the generated parser runs gen-embedded.sh and checks that the generated modules of golem-driver have no diff (docs/adr/0203)"
 fi
 # the format job leaves the generated modules to the script, like the parser
-for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs; do
+for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs; do
   if job_lines format | grep -qF -- "!$f" && job_lines format | grep -qF -- "--ignore-glob=\"$f\""; then ok; else
     ng "ci.yml: fourmolu and hlint skip $f (docs/adr/0203)"
   fi
@@ -2241,6 +2245,21 @@ for w in "$CI_YML:build" "$HERE/../../.github/workflows/race.yml:race"; do
   fi
 done
 
+# the grammar model of the proofs runs only at night, by hand, or with the
+# input grammar: true; ci.yml calls the workflow without it (docs/adr/0484)
+PFP_YML=$HERE/../../.github/workflows/parser-fmt-proofs.yml
+pfp_on() { awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$PFP_YML"; }
+pfp_input() { pfp_on | awk '/^      grammar:$/ { on = 1; next } on && !/^        / { on = 0 } on && !/^ *description:/ { sub(/^ +/, ""); print }'; }
+if [ "$(pfp_input)" = "$(printf 'type: boolean\ndefault: false')" ]; then ok; else ng "parser-fmt-proofs.yml: workflow_call has the boolean input grammar, false by default (docs/adr/0484)"; fi
+if [ "$(pfp_on | grep -c '^  [a-z_]*:')" = 3 ] && pfp_on | grep -q '^  workflow_call:$' && pfp_on | grep -q '^  schedule:$' && pfp_on | grep -q '^  workflow_dispatch:$'; then ok; else ng "parser-fmt-proofs.yml: started by workflow_call, schedule and workflow_dispatch only (docs/adr/0484)"; fi
+PFP_ALL='["eval/Eval", "arguments/Arguments", "tables/Table", "grammar"]'
+PFP_PR='["eval/Eval", "arguments/Arguments", "tables/Table"]'
+PFP_MODEL="        model: \${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.grammar) && '$PFP_ALL' || '$PFP_PR') }}"
+if [ "$(job_of "$PFP_YML" prove | grep '^        model:')" = "$PFP_MODEL" ]; then ok; else ng "parser-fmt-proofs.yml: prove checks grammar only on schedule, workflow_dispatch or grammar: true (docs/adr/0484)"; fi
+if job_of "$PFP_YML" prove | grep -q '^ *include:\|^ *exclude:'; then ng "parser-fmt-proofs.yml: prove has no include: nor exclude: besides the model list (docs/adr/0484)"; else ok; fi
+if [ "$(job_lines parser-fmt-proofs | grep -v '^ *#' | grep -v '^$')" = "$(printf '    needs: [changes]\n    if: needs.changes.outputs.build == '"'"'true'"'"'\n    uses: ./.github/workflows/parser-fmt-proofs.yml\n')" ]; then ok; else ng "ci.yml: parser-fmt-proofs calls the proofs without the input grammar (docs/adr/0484)"; fi
+if [ "$(job_of "$PFP_YML" nightly-cli | grep '^    if:')" = "    if: github.event_name == 'schedule'" ]; then ok; else ng "parser-fmt-proofs.yml: nightly-cli runs on schedule only (docs/adr/0484)"; fi
+
 # mise itself is pinned to an exact version and the SHA-256 of its linux-x64
 # binary, with the same values in ci.yml and release.yml, and every step of
 # jdx/mise-action passes both (docs/adr/0085)
@@ -2413,10 +2432,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success >"$WORK/in"
+needs changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=success editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped >"$WORK/in"
+needs changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=success editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -4920,8 +4939,8 @@ wasm: changes'
 # workflow. Keep the ADR 0392 fixture and all its original edges unchanged.
 CP_CURRENT_NEEDS=$(
   {
-    printf '%s\n' "$CP_NEEDS" | sed '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs/'
-    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes'
+    printf '%s\n' "$CP_NEEDS" | sed '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers/'
+    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build'
   } | cp_norm
 )
 run cpath --needs
@@ -5445,8 +5464,11 @@ CC=$HERE/testdata/ci-checks
     } { print }' "$CC/before-0395.txt" |
     # the generated module of docs/diagnostics.md is that of golem-evaluate
     # (root ADR 0434)
-    sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|'
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts
+    sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|' |
+    # root ADR 0470 adds its bundled declaration to the same generated-file
+    # comparison. Every original file and runner is retained.
+    sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|'
+  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,

@@ -64,7 +64,8 @@ import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Unsafe (lengthWord8)
-import Golem.Doc.Citation (CitePiece (..), citationPieces, citationText)
+import Data.Void (absurd)
+import Golem.Doc.Citation (CitePiece (..), citationCount, citationOffsets, citationPieces, citationText)
 import Golem.Doc.IR
 import Golem.Layout.Aki (AkiPos (..), AkiSet, akiBetween, defaultAkiSet, noAki)
 import Golem.Layout.Aki qualified as A
@@ -77,7 +78,7 @@ import Golem.Layout.Warichu (splitWarichu)
 import Golem.Length qualified as L
 import Golem.Numerals (kanji, kanjiDigits)
 import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat, parseMarkFormat)
-import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, writeNumber)
+import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style (Dim (..), dimToSp)
@@ -173,6 +174,10 @@ data ComposeEnv = ComposeEnv
     ceSidenoteMarkStyle :: !(Maybe Text),
     -- | the number of a cited work (golem-driver ADR 0007)
     ceCiteNumber :: SrcSpan -> Text -> Maybe Int,
+    ceCitePieces :: SrcSpan -> [CiteItem ()] -> Maybe [CitePiece],
+    -- | Optional occurrence-local lookup for one S1 note (root ADR 0470).
+    ceCitePiecesAt :: Maybe (Int -> SrcSpan -> [CiteItem ()] -> Maybe [CitePiece]),
+    ceCiteOrdinal :: !Int,
     {- | the penalty of a break after a hyphen or dash in a Latin word;
     10000 or more means no such break (golem-layout ADR 0008)
     -} ceExplicitHyphenPenalty :: !Int,
@@ -243,7 +248,9 @@ data ComposeEnv = ComposeEnv
     number in the book of the note a label is on, when its channel is
     numbered per page; a [ref-number] to it reserves the widest number of
     the channel and the layout numbers it again. Nothing for any other label
-    -} ceNoteRefOf :: Text -> Maybe (NoteChannel, Int)
+    -} ceNoteRefOf :: Text -> Maybe (NoteChannel, Int),
+    -- | The first note by source and S1 number; a plugin may share one source among notes. Only page-local targets resolve.
+    ceCiteNoteRefOf :: SrcSpan -> Int -> Maybe (NoteChannel, Int)
   }
 
 -- | The mark of a sidenote in the text: its number, ※ or nothing.
@@ -274,6 +281,9 @@ defaultComposeEnv fs =
       ceSidenoteMarker = MarkerNumber,
       ceSidenoteMarkStyle = Nothing,
       ceCiteNumber = \_ _ -> Nothing,
+      ceCitePieces = \_ _ -> Nothing,
+      ceCitePiecesAt = Nothing,
+      ceCiteOrdinal = 0,
       ceExplicitHyphenPenalty = 50,
       ceNumberUnitPenalty = 10000,
       ceAkiSet = defaultAkiSet,
@@ -298,7 +308,8 @@ defaultComposeEnv fs =
       ceCiteLink = \_ _ -> Nothing,
       ceTextEdges = (False, False),
       ceMarkReserve = Nothing,
-      ceNoteRefOf = const Nothing
+      ceNoteRefOf = const Nothing,
+      ceCiteNoteRefOf = \_ _ -> Nothing
     }
   where
     defaultAdvance c
@@ -352,6 +363,7 @@ boxKind = toEnum . bcTag
 data Piece
   = PChar !Look !Char !Text -- the character and its variation selectors; kenten is in the look
   | PWord !Look !Text ![Int] !(Maybe WordShys) -- a Latin word (no spaces), where the soft hyphens taken out of it were (docs/adr ADR 0272), and what they make of it in the joined word (docs/adr ADR 0285)
+  | PLocator !Look !Text !Text !Text !Bool ![(Int -> Int, Piece)] -- structured literal locator, with only its joining boundary held
   | PSpace !Look !Bool -- an inter-word space, and whether no line breaks at it (docs/adr/0277)
   | PBox !Look !Text !BoxKind !Sp -- ruby, tcy, …: an unbreakable box of a given width
   | PWarichu !Look !Text !Text !Sp
@@ -382,13 +394,29 @@ data WordShys = WordShys
   }
   deriving stock (Eq, Show)
 
+-- | Environments of siblings, without a mutable lookup counter.
+citationEnvironments :: ComposeEnv -> [InlineF r] -> [(ComposeEnv, InlineF r)]
+citationEnvironments env xs = case ceCitePiecesAt env of
+  Nothing -> map (env,) xs
+  Just _ -> [(env {ceCiteOrdinal = ceCiteOrdinal env + offset}, value) | (offset, value) <- citationOffsets xs]
+
+citationLookup :: ComposeEnv -> SrcSpan -> [CiteItem ()] -> Maybe [CitePiece]
+citationLookup env sp items =
+  (ceCitePiecesAt env >>= (\lookupAt -> lookupAt (ceCiteOrdinal env) sp items)) <|> ceCitePieces env sp items
+
+piecesAll :: ComposeEnv -> [Inline] -> [(Sourced, Piece)]
+piecesAll env xs = case ceCitePiecesAt env of
+  Nothing -> concatMap (piecesOf env) xs
+  Just _ -> concatMap (uncurry piecesOf) (citationEnvironments env xs)
+
 -- | Display text before line breaking, including resolved numbers and only the base of ruby.
 displayedInlines :: ComposeEnv -> [Inline] -> Text
-displayedInlines env = foldMap (foldMap (display . snd) . piecesOf env)
+displayedInlines env = foldMap (display . snd) . piecesAll env
   where
     display = \case
       PChar _ ch selectors -> T.cons ch selectors
       PWord _ text _ _ -> text
+      PLocator _ label delimiter value after _ -> citationText [CiteLocatorFormatted label delimiter value after]
       PSpace {} -> " "
       PBox _ text _ _ -> text
       PWarichu _ a b _ -> a <> b
@@ -416,16 +444,19 @@ composeInlinesTree env inls =
       leaves = [l | (l, _, _) <- sourced0]
       -- padCode and scriptRanges keep one piece for each piece
       pieces = scriptRanges env (padCode (map snd sourced))
-      (items, anchors, codeSpaces) = foldl' emit ([], [], IntSet.empty) (zip5 leaves (map fst sourced) prevs (zip leads pieces) nexts)
-      emit (acc, as, cs) (_, _, _, (_, PAnchor f), _) = (acc, (length acc, f) : as, cs)
+      (items, anchors, codeSpaces, locatorBounds) = foldl' emit ([], [], IntSet.empty, []) (zip5 leaves (map fst sourced) prevs (zip leads pieces) nexts)
+      emit (acc, as, cs, bounds) (_, _, _, (_, PAnchor f), _) = (acc, (length acc, f) : as, cs, bounds)
+      emit (acc, as, cs, bounds) (l, (src, offs), pv, (lead, PLocator lk label delimiter value after inner), nx) =
+        let (new, boundary) = locatorItems env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv nx lk label delimiter value after inner
+         in (acc <> new, as, cs, bounds <> [(length acc + a, length acc + b) | (a, b) <- boundary])
       -- the boxes of a piece carry its source (golem-cli ADR 0008) and its leaf (docs/adr ADR 0183)
-      emit (acc, as, cs) (l, (src, offs), pv, (lead, p), nx) =
+      emit (acc, as, cs, bounds) (l, (src, offs), pv, (lead, p), nx) =
         let new = itemsFor env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv p nx
             -- the glue of a space of inline code, by its index (golem-layout ADR 0037)
             cs' = case p of
               PSpace lk _ | lkCode lk -> IntSet.union cs (IntSet.fromList [length acc + k | (k, Glue {}) <- zip [0 ..] new])
               _ -> cs
-         in (acc <> new, as, cs')
+         in (acc <> new, as, cs', bounds)
       -- the neighbours of each piece, anchors and breaks between mono ruby bases skipped
       solid = \case
         PAnchor _ -> False
@@ -439,10 +470,11 @@ composeInlinesTree env inls =
       leads = map (== Just True) (scanl latinBefore Nothing pieces)
       latinBefore acc = \case
         PWord lk w _ _ | not (isScript lk) -> Just (acc == Just True || T.any (\c -> not (isExtending c) && c `notElem` ("-‐–—" :: String)) w)
+        PLocator lk label delimiter value after _ -> foldl' latinBefore acc (textPieces lk (citationText [CiteLocatorFormatted label delimiter value after]))
         q | solid q -> Nothing
         _ -> acc
       nexts = drop 1 (scanr (\p acc -> if solid p then Just p else acc) Nothing pieces)
-      spaced = normalize env codeSpaces (kernPairs env items)
+      spaced = holdLocatorGaps items locatorBounds (normalize env codeSpaces (kernPairs env items))
       -- anchors index the normalized items: the spacing inserted before a box shifts it, a space taken out the items after it
       positions = alignPositions items spaced
       {- the spaces between words (golem-layout ADR 0032) and the spaces of
@@ -486,7 +518,9 @@ source ('ceSourceAt'; -1 where the source does not have it), and why.
 softHyphenSites :: ComposeEnv -> [Inline] -> [(SrcSpan, Int, SoftHyphenNote)]
 softHyphenSites env inls =
   let (nodes, sourced) = structured env inls
-      here = [(snd src, offs 0, note) | (_, (src, offs), PShy _ _ (Just note)) <- sourced]
+      here = [(snd src, offs (at' 0), note) | (_, (src, offs), piece) <- sourced, (at', PShy _ _ (Just note)) <- inside piece]
+      inside (PLocator _ _ _ _ _ inner) = inner
+      inside piece = [(id, piece)]
    in here <> concatMap (softHyphenSites env) (concatMap bodies nodes)
   where
     bodies = \case
@@ -545,14 +579,17 @@ structured env inls =
               labelEnv = maybe env (\t -> env {ceLook = (ceLook env) {lkLink = Just t}}) link
               (st1, ns1, ps1) = walkAll labelEnv st0 labelled
               (st2, after) = freshLeaf st1
-              (_, ns2, ps2) = walkAll env st2 rest
+              (_, ns2, ps2) = walkAll (case ceCitePiecesAt env of Nothing -> env; Just _ -> env {ceCiteOrdinal = ceCiteOrdinal env + citationCount labelled}) st2 rest
               inner = NodeLeaf 0 : ns1
            in (NodeElem RoleLabel (maybe inner (\t -> [NodeLink t labelled inner]) link) : after : ns2, joinShys (ps1 <> ps2))
 
 walkAll :: ComposeEnv -> LeafState -> [Inline] -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
-walkAll env st0 xs = foldl' step (st0, [], []) (zip xs (textEdges env xs))
+walkAll env st0 xs = case ceCitePiecesAt env of
+  Nothing -> foldl' step (st0, [], []) (zip xs (textEdges env xs))
+  Just _ -> foldl' stepAt (st0, [], []) (zip (citationEnvironments env xs) (textEdges env xs))
   where
     step (st, ns, ps) (inl, e) = let (st', ns', ps') = walk env {ceTextEdges = e} st inl in (st', ns <> ns', ps <> ps')
+    stepAt (st, ns, ps) ((here, inl), e) = let (st', ns', ps') = walk here {ceTextEdges = e} st inl in (st', ns <> ns', ps <> ps')
 
 {- | The edges of each of inlines (docs/adr ADR 0283): whether the nearest
 character before it and the nearest after it in the run of the characters
@@ -563,8 +600,12 @@ run, has False on both sides: what it holds does not read them.
 textEdges :: ComposeEnv -> [Inline] -> [(Bool, Bool)]
 textEdges env xs =
   let (outerBefore, outerAfter) = ceTextEdges env
-      befores = scanl (\acc x -> fromMaybe acc (edgeOf True env x)) outerBefore xs
-      afters = drop 1 (scanr (\x acc -> fromMaybe acc (edgeOf False env x)) outerAfter xs)
+      befores = case ceCitePiecesAt env of
+        Nothing -> scanl (\acc x -> fromMaybe acc (edgeOf True env x)) outerBefore xs
+        Just _ -> scanl (\acc (here, x) -> fromMaybe acc (edgeOf True here x)) outerBefore (citationEnvironments env xs)
+      afters = case ceCitePiecesAt env of
+        Nothing -> drop 1 (scanr (\x acc -> fromMaybe acc (edgeOf False env x)) outerAfter xs)
+        Just _ -> drop 1 (scanr (\(here, x) acc -> fromMaybe acc (edgeOf False here x)) outerAfter (citationEnvironments env xs))
    in [if inRun x then (b, a) else (False, False) | (x, b, a) <- zip3 xs befores afters]
   where
     inRun = \case
@@ -599,7 +640,7 @@ edgeOf fromEnd env inl = case inl of
   Resolved _ _ _ xs -> inner env xs
   Kenten _ sh xs -> inner env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   -- a citation mark: the characters of its text, read as text (docs/adr ADR 0298)
-  Cite sp is -> textEdge (citationText (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]))
+  Cite sp is -> textEdge (citationText (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
   IndexMark {} -> Nothing
   ChannelItem {} -> Nothing
   ProofComment {} -> Nothing
@@ -611,7 +652,9 @@ edgeOf fromEnd env inl = case inl of
     restyled = env {ceLook = ceRestyle env lk inl}
     ordered :: [a] -> [a]
     ordered = if fromEnd then reverse else id
-    inner e ys = listToMaybe (mapMaybe (edgeOf fromEnd e) (ordered ys))
+    inner e ys = case ceCitePiecesAt e of
+      Nothing -> listToMaybe (mapMaybe (edgeOf fromEnd e) (ordered ys))
+      Just _ -> listToMaybe (mapMaybe (uncurry (edgeOf fromEnd)) (ordered (citationEnvironments e ys)))
     -- the nearest character of a text that is not of both scripts outside a span, past soft hyphens
     textEdge t =
       let bases = [T.head u | u <- clusters (T.filter (/= softHyphen) t)]
@@ -700,19 +743,24 @@ walk env st@(LeafState next cur seen) inl = case inl of
   Cite sp is
     | isNothing (lkLink lk),
       any isJust [ceCiteLink env sp (citKey i) | i <- is] ->
-        let pieces = citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]
+        let pieces = fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)
+            reference = \case
+              CiteNumber key n -> Just (key, T.pack (show n))
+              CiteReference key text -> Just (key, text)
+              _ -> Nothing
             go s = \case
               [] -> (s, [], [])
-              CiteNumber key n : rest
-                | Just t <- ceCiteLink env sp key ->
+              piece : rest
+                | Just (key, text) <- reference piece,
+                  Just t <- ceCiteLink env sp key ->
                     let LeafState m c sn = s
                         (s', after) = freshLeaf (LeafState (m + 1) c sn)
-                        here = [(m, src, p) | (src, p) <- at sp (textPieces lk {lkLink = Just t} (T.pack (show n)))]
+                        here = [(m, src, p) | (src, p) <- at sp (textPieces lk {lkLink = Just t} text)]
                         (s'', ns, ps) = go s' rest
-                     in (s'', NodeLink t [Text sp (T.pack (show n))] [NodeLeaf m] : after : ns, here <> ps)
+                     in (s'', NodeLink t [Text sp text] [NodeLeaf m] : after : ns, here <> ps)
               piece : rest ->
                 let (s', ns, ps) = go s rest
-                 in (s', ns, [(leafOf s, src, p) | (src, p) <- at sp (citeTextPieces lk [piece])] <> ps)
+                 in (s', ns, [(leafOf s, src, p) | (src, p) <- at sp (citeTextPieces env lk [piece])] <> ps)
          in element RoleReference (`go` pieces)
   Cite {} -> element RoleReference (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf env inl]))
   _ -> (st, [], [(cur, src, p) | (src, p) <- piecesOf env inl])
@@ -922,16 +970,16 @@ piecesOf env inl = case inl of
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
   Link _ _ xs -> restyled xs
   -- the language likewise; the inner span wins (docs/adr ADR 0187)
-  Lang _ l xs -> concatMap (piecesOf env {ceLook = lk {lkLang = Just l}}) xs
+  Lang _ l xs -> piecesAll env {ceLook = lk {lkLang = Just l}} xs
   -- [ref-number] to a note numbered per page: its number alone in a box that reserves the widest (root ADR 0422)
   Resolved sp RefNumber l _
     | Just (ch, n) <- ceNoteRefOf env l ->
         let num = MarkNumber ch n False True
          in at sp [PMark lk lk (bareNumberParts env n) 0 0 (Just num)]
   -- a resolved reference is set as what it holds (docs/adr/0215)
-  Resolved _ _ _ xs -> concatMap (piecesOf env) xs
+  Resolved _ _ _ xs -> piecesAll env xs
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
-  Kenten _ sh xs -> concatMap (piecesOf env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}}) xs
+  Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   Ruby sp _ segs -> at sp (rubyPieces env segs)
   Tcy sp content -> at sp (tcyPieces env content)
   Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPieces lk t)
@@ -979,7 +1027,7 @@ piecesOf env inl = case inl of
   -- nothing shows; its page is followed like that of an index mark (golem-doc ADR 0007)
   ChannelItem sp _ -> at sp [PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))]
   -- the mark of the default style; a key whose number is not known as itself (docs/adr/0266)
-  Cite sp is -> at sp (citeTextPieces lk (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]))
+  Cite sp is -> at sp (citeTextPieces env lk (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
   ProofComment {} -> []
   -- the lines of a keep style are split before they are composed (docs/adr
   -- ADR 0005); what reaches here is a hard break (docs/adr ADR 0016)
@@ -989,7 +1037,7 @@ piecesOf env inl = case inl of
     lk = ceLook env
     at sp = map (((ceSizeSource env, sp), const (spanStart sp)),)
     -- the look inside: the inner setting wins, the rest is inherited (golem-driver ADR 0004)
-    restyled = concatMap (piecesOf env {ceLook = ceRestyle env lk inl, ceSizeSource = ceSizeSourceOf env (ceSizeSource env) inl})
+    restyled = piecesAll env {ceLook = ceRestyle env lk inl, ceSizeSource = ceSizeSourceOf env (ceSizeSource env) inl}
     -- the mark of a note or a numbered sidenote (golem-driver ADR 0018) in the look of mark-style (docs/adr/0177)
     markPiece num parts = PMark lk (ceNoteMarkLook env lk) parts 0 0 num
     {- a labelled note is followed like an index mark, by its span: the page
@@ -1093,17 +1141,106 @@ textPieces lk = map snd . textPiecesAt lk
 text joined, as other text, the space between the label of each locator
 and its value held (docs/adr/0277): a line does not break at it.
 -}
-citeTextPieces :: Look -> [CitePiece] -> [Piece]
-citeTextPieces lk pieces = [hold (at' 0) p | (at', p) <- textPiecesAt lk (citationText pieces)]
+citeTextPieces :: ComposeEnv -> Look -> [CitePiece] -> [Piece]
+citeTextPieces env lk pieces = case break special pieces of
+  (plain, []) -> ordinary plain
+  (plain, CiteLocatorFormatted label delimiter value after : rest) -> ordinary plain <> [PLocator lk label delimiter value after (locatorPieces lk label delimiter value after)] <> citeTextPieces env lk rest
+  (plain, CiteNoteNumber target numberInBook notation _ : rest)
+    | Just (channel, number) <- ceCiteNoteRefOf env target numberInBook ->
+        let metadata = CiteNoteMarkNumber channel number False True notation
+         in ordinary plain <> [PMark lk lk (citeNoteNumberParts notation number) 0 0 (Just metadata)] <> citeTextPieces env lk rest
+  (plain, _) -> ordinary plain
   where
-    -- the index in the text of each space between a label and its value
-    held = IntSet.fromList (concat (snd (mapAccumL place 0 pieces)))
-    place i piece = case piece of
-      CiteLocator l v -> (i + T.length l + 1 + T.length v, [i + T.length l])
-      _ -> (i + T.length (citationText [piece]), [])
-    hold i = \case
-      PSpace l _ | IntSet.member i held -> PSpace l True
+    special CiteLocatorFormatted {} = True
+    special (CiteNoteNumber target numberInBook _ _) = isJust (ceCiteNoteRefOf env target numberInBook)
+    special _ = False
+    ordinary plain = [hold (at' 0) p | (at', p) <- textPiecesAt lk (citationText plain)]
+      where
+        held = IntSet.fromList (concat (snd (mapAccumL place 0 plain)))
+        place i piece = case piece of
+          CiteLocator l v -> (i + T.length l + 1 + T.length v, [i + T.length l])
+          _ -> (i + T.length (citationText [piece]), [])
+        hold i = \case
+          PSpace l _ | IntSet.member i held -> PSpace l True
+          p -> p
+
+{- | Expand one locator without splitting a shaped word at a field boundary.
+The interval records the last box on the left and the first on the right.
+-}
+locatorItems :: ComposeEnv -> Bool -> Maybe Piece -> Maybe Piece -> Look -> Text -> Text -> Text -> Bool -> [(Int -> Int, Piece)] -> ([Item], [(Int, Int)])
+locatorItems env lead previous following lk label delimiter value after inner =
+  (items, [(i, j) | not (T.null left || T.null right), (i, _, _) <- take 1 (reverse [b | b@(_, start, _) <- boxes, start < low]), (j, _, _) <- take 1 [b | b@(_, _, end) <- boxes, end > high], i < j])
+  where
+    (left, right) = if after then (value, label) else (label, value)
+    low = T.length left
+    high = low + T.length delimiter
+    raw = [(at', relook p) | (at', p) <- inner]
+    relook = \case
+      PChar _ c marks -> PChar lk c marks
+      PWord _ w shys joined -> PWord lk w shys joined
+      PSpace _ held -> PSpace lk held
+      PCode _ t a b -> PCode lk t a b
+      PDashes _ t -> PDashes lk t
+      PShy _ inWord note -> PShy lk inWord note
       p -> p
+    ps = padCode (map snd raw)
+    solid = \case
+      PAnchor _ -> False
+      PShy {} -> False
+      PRubyBreak -> False
+      _ -> True
+    prevs = scanl (\a q -> if solid q then Just q else a) previous ps
+    nexts = drop 1 (scanr (\q a -> if solid q then Just q else a) following ps)
+    latinBefore a = \case
+      PWord look word _ _ | not (isScript look) -> Just (a == Just True || T.any (\c -> not (isExtending c) && c `notElem` ("-‐–—" :: String)) word)
+      q | solid q -> Nothing
+      _ -> a
+    leads = map (== Just True) (scanl latinBefore (if lead then Just True else Nothing) ps)
+    (items, boxes) = foldl' emit ([], []) (zip5 (map fst raw) prevs leads ps nexts)
+    emit (acc, coordinates) (at', pv, before, p, nx) =
+      let new = itemsFor env {ceBoxAt = id} before pv p nx
+          positions = [(length acc + i, at' (bcAt c), at' (bcAt c + T.length (bcText c))) | (i, Box _ c) <- zip [0 ..] new]
+          restore = \case
+            Box w c -> Box w c {bcAt = ceBoxAt env (at' (bcAt c))}
+            x -> x
+       in (acc <> map restore new, coordinates <> positions)
+
+-- | Ordinary word and soft-hyphen analysis, with the literal joining spaces retained.
+locatorPieces :: Look -> Text -> Text -> Text -> Bool -> [(Int -> Int, Piece)]
+locatorPieces lk label delimiter value after =
+  raw
+  where
+    (left, right) = if after then (value, label) else (label, value)
+    text = left <> delimiter <> right
+    low = T.length left
+    high = low + T.length delimiter
+    raw = concatMap literalSpaces (textPiecesAt lk text)
+    literalSpaces pair@(at', p) = case p of
+      PSpace {} ->
+        let start = at' 0
+            end = start + T.length (T.takeWhile (== ' ') (T.drop start text))
+            literal = max 0 (min end high - max start low)
+            ordinary = if start < low || end > high then 1 else 0
+         in replicate (if literal == 0 then 1 else literal + ordinary) pair
+      _ -> [pair]
+
+{- | Keep widths and glyphs, suppressing candidates only across the joining gap.
+No Look is marked as a user-written no-break range.
+-}
+holdLocatorGaps :: [Item] -> [(Int, Int)] -> [Item] -> [Item]
+holdLocatorGaps _ [] xs = xs
+holdLocatorGaps raw bounds xs = go False 0 xs
+  where
+    positions = alignPositions raw xs
+    held = IntSet.fromList [k | (a, b) <- bounds, Just i <- [lookup a positions], Just j <- [lookup b positions], k <- [i + 1 .. j - 1]]
+    go _ _ [] = []
+    go previous i (x : rest) =
+      let current = case x of
+            Penalty w p h | IntSet.member i held && p > negate infPenalty -> Penalty w infPenalty h
+            _ -> x
+          extra = [Penalty 0 infPenalty NoHyphen | IntSet.member i held, not previous, Glue {} <- [x]]
+          guarded = case current of Penalty _ p _ -> p >= infPenalty; _ -> False
+       in extra <> [current] <> go guarded (i + 1) rest
 
 -- | The soft hyphen, U+00AD (docs/adr ADR 0272).
 softHyphen :: Char
@@ -1420,7 +1557,7 @@ withRuby = \case
   Sidenote s n lbl bs -> Sidenote s n lbl bs
   Endnote s n lbl bs -> Endnote s n lbl bs
   IndexMark s e -> IndexMark s e
-  Cite s is -> Cite s [CiteItem k l (map withRuby p) (map withRuby q) | CiteItem k l p q <- is]
+  Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
@@ -1542,6 +1679,7 @@ pieceLook :: Piece -> Maybe Look
 pieceLook = \case
   PChar lk _ _ -> Just lk
   PWord lk _ _ _ -> Just lk
+  PLocator lk _ _ _ _ _ -> Just lk
   PSpace lk _ -> Just lk
   PBox lk _ _ _ -> Just lk
   PWarichu lk _ _ _ -> Just lk
@@ -1583,6 +1721,8 @@ scriptRanges env = go
     charsOf = \case
       PChar lk c _ -> [(lk, c)]
       PWord lk t _ _ -> [(lk, c) | c <- T.unpack t]
+      PMark _ lk parts _ _ (Just CiteNoteMarkNumber {}) -> [(lk, c) | c <- T.unpack (markPartsText parts)]
+      PLocator lk label delimiter value after _ -> [(lk, c) | c <- T.unpack (citationText [CiteLocatorFormatted label delimiter value after])]
       PSpace lk _ -> [(lk, ' ')]
       PBox lk t _ _ -> [(lk, c) | c <- T.unpack t]
       PWarichu lk a b _ -> [(lk, c) | c <- T.unpack (a <> b)]
@@ -1593,6 +1733,8 @@ scriptRanges env = go
     settle pos glyphs = \case
       PChar lk c vs -> PChar (set lk) c vs
       PWord lk t shys ws -> PWord (set lk) t shys ws
+      PMark place lk parts ps pe number@(Just CiteNoteMarkNumber {}) -> PMark (set place) (set lk) parts ps pe number
+      PLocator lk label delimiter value after inner -> PLocator (set lk) label delimiter value after inner
       PSpace lk held -> PSpace (set lk) held
       PBox lk t kind w -> PBox (set lk) t kind (if w == lkSize lk then lkSize (set lk) else w)
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
@@ -1622,6 +1764,7 @@ and dashes at its start (docs/adr ADR 0280).
 -}
 itemsFor :: ComposeEnv -> Bool -> Maybe Piece -> Piece -> Maybe Piece -> [Item]
 itemsFor env lead prev p next = case p of
+  PLocator lk label delimiter value after inner -> fst (locatorItems env lead prev next lk label delimiter value after inner)
   PChar lk c vs ->
     let cls = lookClass lk c
         fs = lkSize lk
@@ -1750,9 +1893,21 @@ Latin text turned, a tate-chu-yoko number an em of the mark.
 markItem :: ComposeEnv -> Look -> Look -> [MarkPart] -> Sp -> Sp -> Maybe MarkNumber -> Item
 markItem env place lk parts ps pe num =
   let (txt, parts', w) = markLayout env lk parts ps pe
+      citation = case num of Just CiteNoteMarkNumber {} -> True; _ -> False
+      -- A bibliography number is ordinary citation text outside its reserved box.
+      kind
+        | citation = citeNoteBoxKind env parts'
+        | otherwise = KindNoteMark
+      afterTracking = if citation then tracking lk else 0
       -- numbered per page, the widest number the mark can take (docs/adr/0383)
       reserved = maybe w (\mn -> max w (markReserve env lk mn ps pe)) num
-   in Box reserved (BoxContent txt False 0 0 (fromEnum KindNoteMark) lk 0 0 [] ps pe (ceBoxSource env) (Just (MarkBox place parts' num)) (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing)
+   in Box (reserved + afterTracking) (BoxContent txt False 0 0 (fromEnum kind) lk 0 (negate afterTracking) [] ps pe (ceBoxSource env) (Just (MarkBox place parts' num)) (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing)
+
+-- | The ordinary orientation of a bibliography number, without note-call placement.
+citeNoteBoxKind :: ComposeEnv -> [(Int, Text, Sp)] -> BoxKind
+citeNoteBoxKind env parts
+  | ceVertical env && all (\(kind, _, _) -> kind == fromEnum KindRotated) parts = KindRotated
+  | otherwise = KindText
 
 {- | The text of a mark, its parts, each with the kind of its box, its
 text and where it starts along the line from the start of the box, and
@@ -1818,9 +1973,20 @@ format of its channel, or, for a reference to a note (root ADR 0422), those
 of the number alone.
 -}
 numberMarkParts :: ComposeEnv -> MarkNumber -> Int -> [MarkPart]
+numberMarkParts _ (CiteNoteMarkNumber _ _ _ _ notation) k = citeNoteNumberParts notation k
 numberMarkParts env mn k
   | mnBare mn = bareNumberParts env k
   | otherwise = channelMarkParts env (mnChannel mn) k
+
+-- | Keep the explicit bibliography notation; absence is raw Arabic, even vertically.
+citeNoteNumberParts :: Maybe Text -> Int -> [MarkPart]
+citeNoteNumberParts notation number =
+  [MarkText (fromMaybe (T.pack (show number)) formatted)]
+  where
+    formatted = do
+      name <- notation
+      selected <- if name == "ordinal-en" then Just ordinalEnNotation else notationNamed name
+      writeNumber selected (toInteger number)
 
 {- | The parts of a number alone, as the text sets a number of no style
 ('numberPieces'): in horizontal text its Arabic numerals, in vertical text
@@ -1840,10 +2006,11 @@ width the one it reserved. Any other box is as it is.
 -}
 renumberMark :: ComposeEnv -> (NoteChannel -> Int -> Int) -> BoxContent -> BoxContent
 renumberMark env numberOf c = case bcMark c of
-  Just mb@(MarkBox _ _ (Just num@(MarkNumber ch n _ _))) ->
-    let n' = numberOf ch n
+  Just mb@(MarkBox _ _ (Just num)) ->
+    let n' = numberOf (mnChannel num) (mnNumber num)
         (txt, parts', _) = markLayout env (bcLook c) (numberMarkParts env num n') (bcPadStart c) (bcPadEnd c)
-     in c {bcText = txt, bcMark = Just mb {mbParts = parts', mbNumber = Just num {mnNumber = n'}}}
+        tag = case num of CiteNoteMarkNumber {} -> fromEnum (citeNoteBoxKind env parts'); _ -> bcTag c
+     in c {bcText = txt, bcTag = tag, bcMark = Just mb {mbParts = parts', mbNumber = Just num {mnNumber = n'}}}
   _ -> c
 
 {- | The mark at the start of the body of a note or a sidenote numbered per
@@ -2094,8 +2261,21 @@ or with such a character before it or after it, is not a break, and is
 G07124 (docs/adr ADR 0297).
 -}
 joinShys :: [(Int, Sourced, Piece)] -> [(Int, Sourced, Piece)]
-joinShys = go
+joinShys source
+  | any locator source = restore source (go (concatMap expand source))
+  | otherwise = go source
   where
+    locator (_, _, PLocator {}) = True
+    locator _ = False
+    expand (leaf, (src, offs), PLocator _ _ _ _ _ inner) = [(leaf, (src, offs . at'), p) | (at', p) <- inner]
+    expand x = [x]
+    restore [] _ = []
+    restore ((leaf, src, PLocator lk label delimiter value after inner) : rest) joined =
+      let (inside, remaining) = splitAt (length inner) joined
+          updated = [(at', p) | ((at', _), (_, _, p)) <- zip inner inside]
+       in (leaf, src, PLocator lk label delimiter value after updated) : restore rest remaining
+    restore (_ : rest) (x : remaining) = x : restore rest remaining
+    restore _ [] = []
     go xs = case break member xs of
       (before, []) -> before
       (before, rest) -> let (run, after) = span (\x -> member x || anchor x) rest in before <> joinRun run <> go after

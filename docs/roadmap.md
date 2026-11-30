@@ -36,17 +36,16 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### テストと CI
 
-- **CI の予算超過の改善**：再利用ワークフローを含む同じ 20 回の中央値は 864 秒で、予算 300 秒を超える。検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)、[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）。
+- **CI の予算超過の改善**：再利用ワークフローを含めて測ると、プルリクエストの CI の時間は予算 300 秒を超える。[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の直後の 20 回の中央値は 864 秒（[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）、[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md) の後の 20 回の中央値は 1914.5 秒だった（[計測](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。後の 20 回では、最も長い道はすべて文法の証明のジョブを通り、最長の build の脚（tests-rest-b）もすべて 300 秒を超えた。文法の証明は [root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md) でプルリクエストの CI から外し、夜間だけで動かすことにしたが、tests-rest-b の脚は外した後も予算を超える（後の 20 回の中央値は 364 秒）。tests-rest-b の脚を検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 - **行の帯の区間のテストの高速化**：[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md) のテスト設計は、0 から 10 の格子の上の頂点が 3 から 6 の多角形をすべて列挙すると書く。今は、テストの時間の上限に収めるため、頂点の数ごとに全体から均等に選んだ 40 個で確かめている（メンテナーが 2026-11-25 に認めた）。`stripInside` とテストを速くし、選ぶ数を増やすか、すべてを列挙する。着手するときに ADR を作る。
 - **軽量な形式手法の残りの範囲**：規則を不変条件として書き、小さな入力のすべてで確かめる手法を、範囲ごとに一つの ADR と一つのプルリクエストで広げる（[docs/adr/0208](adr/0208-widen-lightweight-formal-methods.md) の 1）。次の範囲では、試作で調べた入力を回帰テストに取り込み、CI で常時調べる範囲を実行時間から決める。
-  - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
-  - **文法の全体の証明のモデル（未実装）**：文法の証明は、18 個の選択肢がまだ未証明である。CI は、表せない選択肢が `experiments/parser-fmt-proof/grammar/deferred-choices.txt` の一覧と一致することを確かめ、一覧に無い選択肢と、表せるようになった一覧の選択肢で落ちる。残りは、ブロックを入れ子に含む構造（File、Blocks、リストの項目と末尾、表、BlockCommand と BlockGroup、GroupBody、Div、DivBlocks）、ReservedBracketBody である。BlockGroup はコマンドの返す値で読み方が決まり、モデルはこの値を計算しない。子ルールを含む再帰全体と、AST、整形、評価の往復の検査も残る。 [root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)。
+  - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) と [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
+  - **文法のモデルと実装の一般的な対応（未実装）**：子ルールを含む再帰全体、Haskell が返す値、AST、コメントの保存、復旧と診断の位置、整形と評価の往復の一般的な対応を証明し、実装と照合する（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。
   - **位置の変換**：UTF-16 の列、`pages.json`、LSP の位置の変換を、サロゲートペアを含む短い文字列の列挙で確かめる。家族の絵文字では、ゼロ幅接合子（ZWJ）の前後の文字境界と、一つのサロゲートペアの途中を区別する。
   - **長さの換算と丸め**：golem-length と `headingBlock` の丸めを、整数の範囲の列挙で確かめる。絶対長 5 単位の 325 入力で半 sp を含む丸めの境界を、見出し 1,296 入力で必要行数と上下余白を整数の述語で確かめた。この有限列挙を回帰テストに取り込み、列挙の範囲を超える値についても形式手法で丸めの性質を検証する。検証器と証明する範囲は着手時に決める。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
   - **ページ分割の残りの要素**：罫線、コード、段の切り替え、手での制御、表、回り込む図版を、改ページの列挙の要素に足す。表と回り込む図版も含め、本文の各行と図版がそれぞれ一度ずつ出力されることを確かめる（[golem-layout ADR 0025](golem-layout/adr/0025-need-lines-and-blank-lines-after-figures-sent-on.md)）。
   - **画像の実効解像度と診断の境界**：整数の ppi がしきい値を下回る場合に G09006 が出ることを調べる。実効解像度が 1 ppi の入力に対し、しきい値 0、1、2 で native CLI を各 3 回動かすと、G09006 はそれぞれ 0、0、1 件だった。同じ述語を wasm32 のプリフライトのテストでも検査する。
-- **プルリクエストの CI の時間の記録（未実装）**：tests-rest の脚を二つに分けた後の、プルリクエストの CI の 20 回の中央値を `docs/ci-timings/` に記録する（[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の A1）。記録したら、0457 を実装済みにする。中央値が 300 秒を超えたら、0457 の「測る」の節のとおり、次の手を新しい ADR で決める。
 
 ### 記法と設定の値
 
@@ -69,18 +68,12 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **組版の自由の原則に反する箇所**：仕様書の「設計原則」の「組版の自由」に反し、スタイルを当てる手段のない文字を直す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md) の「原則に反する今の箇所」）。それぞれ、組むものの範囲と既定の見た目を決め直す必要があるので、別々の ADR で直す。網羅したとは言えず、読んだ範囲で見つけたものである。
   - **HTML と EPUB のキャプションと傍注の段落の組み方（未決）**：`caption` と `sidenote` の字下げ、`space-between`、`line-breaks` は、PDF だけに当たる。HTML と EPUB の `figcaption` と傍注の CSS には、書体と大きさだけを書く。ADR は部品の内幅と行数で組み方を決め、HTML と EPUB に触れていない。CSS にも出すかを決める。 [Golem ADR 0367](adr/0367-caption-sidenote-paragraphs.md)。
-- **段落スタイルの拡張（未実装）**：[root ADR 0374](adr/0374-paragraph-style-controls.md) のうち `next-style`、`initial-style`、`opening-indent` と、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md) が変更した行送りを除く部分を、機能ごとの ADR に分けた。
-  - **ドロップキャップ（未実装）**：`drop-lines` と `drop-gap`。 [root ADR 0465](adr/0465-drop-caps.md)。今の `drop-lines` は、値の検査と、`fit-characters` との併用の誤り（G03301、[root ADR 0466](adr/0466-fit-characters.md)）のためにだけ読む。 空段にも収まらない先頭部分は、PDF の生成を止める（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
 
 - **縦中横とルビの内部の字間**：縦中横の中の文字、ルビの親文字と読みのそれぞれに、書き手が字間を指定できるようにする。外側の箱どうしのトラッキングは [Golem ADR 0370](adr/0370-tracking-inline-boxes.md) で扱う。
-
-### ページ分割
-
 
 ### 本の部品の拡張
 
 - **図版とキャプションの拡張（未実装）**：複数のページに分ける、見開きに置くといった扱い、ページの端や塗り足しの領域まで伸ばす図版、キャプションの位置（画像の上、横）と揃え、画像とキャプションのあいだの空き、図番号とキャプションの本文で書体や大きさを変えること（[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0005](golem-driver/adr/0005-pdf-wrapped-figures.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0004](golem-layout/adr/0004-wrapped-figures.md)）。 [Golem ADR 0382](adr/0382-figure-extent-and-captions.md)。
-- **参考文献のスタイル（未実装）**：雑誌や出版社ごとに決まった参考文献の書式を守れるように、書き手が文献スタイルを自作し、投稿先の雑誌ごとに指定できるようにする。TeX（BibTeX と biblatex）の文献のスタイルと同等のことができるのを目指す。v0.1.0-rc3 で欄を増やした書式（[golem-doc ADR 0005](golem-doc/adr/0005-bibliography-fields.md)）を既定のスタイルとして引き継ぐ。着手するときに ADR を作成する。本文の引用の印の書式（今は番号の書式の一種類だけ）を選べるようにすること、引用の前置きと後置き、`page` のほかの位置の種類（`chapter` など）、文献ごとの頁を一つの印に書く記法（biblatex の `\cites`）、引用の印の文言（`p.` と「頁」の選び方）、著者名の順の一覧、書誌のぶら下げ字下げもこの項目で決める（[golem-doc ADR 0002](golem-doc/adr/0002-document-assembly.md)、[golem-driver ADR 0007](golem-driver/adr/0007-pdf-index-and-bibliography.md)）。意味論 IR の引用はそれらの値をすでに持ち、今は出力の前の検査で止める（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)）。 [Golem ADR 0385](adr/0385-bibliography-and-citation-styles.md)。 スタイルの書き方、決まった名前、注の引用、見本の論文は [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) で決めた。 必須項目、名前の省略、引用全体の囲み、言語の上書きは [root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md) で補足した。
 
 ### マニュアル
 
@@ -105,6 +98,8 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **基礎の IR と、組み込みの命令の Emet への移行**：基礎の IR を定め、組み込みの命令のほとんどを Emet に移す（間に合えば v1.0.0）。`@import` を、driver のエフェクトのインターフェースで Emet に実装できるかを調べる。 [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)。
 - **番号と題を区切る SVG**：見出しやキャプションの番号と題の間に、書き手が任意の SVG を指定できるようにする。v1 の文字列による区切りは [Golem ADR 0372](adr/0372-number-title-separator.md) で扱う。
 - **人工言語と独自方言の言語タグ**：ロジバンなどの言語や独自方言について、著者が言語タグとその扱いを設定できるようにする。たとえばロジバンは `jbo`、著者独自の日本語の方言は私用部分を持つ `ja-x-my-dialect` と表せる。表示名と組版の継承規則、標準タグと設定の優先順位、各出力に書くタグを決める。
+- **著者と年の引用から一覧へのリンク**：著者と年の方式の引用の印を、HTML と EPUB で参考文献の一覧の項目へのリンクにする。番号の方式の印はリンクになるが、著者と年の方式の印はまだリンクにならない。着手するときに ADR を作る。
+- **PDF のルビの親文字の中の引用**：ルビの親文字の中の引用の字面を PDF で組む。[root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) は、ルビの中の注の配置を対象から外した。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。
 - **数の表記の追加**：登録表に、和文と欧文のほかの表記（アラビア・インド数字、デーヴァナーガリー数字、ギリシャ文字、ヘブライ数字など）を加える（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。CSS の表記と同じ規則の表記には、CSS の名前を使う。
 - **オンメモリのプロジェクト**：プロジェクトを、ファイルシステムに読み書きせずに、メモリの上だけで組めるようにする。マニフェスト、`style.toml`、原稿、図版、フォント、表のファイルを仮想ファイルシステムから読み、出力も仮想ファイルシステムに書く。理由は二つある。一つは、テストのたびに一時ディレクトリにプロジェクトを作らずに済み、テストを書きやすく、速くすることである。もう一つは、Golem を部品として使うソフトウェアのためである。たとえば、外国語の論文の PDF を、日本語訳と原文を左右に並べて組み、原文をいつも確かめながら読めるソフトウェアを後に作る予定がある。このソフトウェアは訳を改めるたびに組み直すので、そのたびにファイルシステムに書き出すのは効率が悪い。仮想ファイルシステムの形（読み込みと書き出しの境界、パスの扱い、プロジェクトの外を指すパスの拒否）、どのモジュールがファイルシステムを直接触っているかの洗い出し、プラグインのキャッシュとフォントの扱い、ライブラリとして公開する API の形を ADR で決める。同じ入力なら、ディスクから組んでもメモリから組んでも同じバイト列になることを、決定性の検査に加える。CLI の振る舞いは変えない。
@@ -141,7 +136,7 @@ v2.0.0-rc1 は、数式の組版かその下準備、あるいはその両方を
 - **notice の局所的な抑制**：textlint の無効にするコメントのように、`.gm` の中で notice を局所的に抑制するブロックコマンド。今の抑制は `manifest.toml` の `silence-notices` と `--no-notices` による本の全体の単位であり、縮めた図版の notice の G07039 も図版ごとには抑制できない。本の全体での抑制で困る例が出たら、別の ADR で加える（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 - **目次の拡張**：章ごとの小目次（v1 の `@toc` は文書に一つだけ）、リーダーの字の設定、折り返した題のぶら下げ、図目次と表目次（[golem-driver ADR 0009](golem-driver/adr/0009-pdf-toc-page-numbers.md)）。
 - **縦組みの傍注**：v1 の傍注は横組みに限る（[golem-layout ADR 0006](golem-layout/adr/0006-sidenotes.md)）。
-- **索引の拡張**：索引の三段以上の階層（v1 は二段まで）、副項目の折り返した行の字下げ、縦組みの本の索引を横組みにして巻末から始めること。参考文献の書式の選択（著者名の順の一覧を含む）と書誌のぶら下げ字下げは、v1.0.0 の「参考文献のスタイル」で扱う（[golem-doc ADR 0002](golem-doc/adr/0002-document-assembly.md)、[golem-driver ADR 0007](golem-driver/adr/0007-pdf-index-and-bibliography.md)）。
+- **索引の拡張**：索引の三段以上の階層（v1 は二段まで）、副項目の折り返した行の字下げ、縦組みの本の索引を横組みにして巻末から始めること（[golem-doc ADR 0002](golem-doc/adr/0002-document-assembly.md)、[golem-driver ADR 0007](golem-driver/adr/0007-pdf-index-and-bibliography.md)）。
 - **Web 経路のスタイル**：HTML と EPUB で、見出しの `font` と `size`、文字スタイルの `size`、`caption` と `sidenote` 以外の段落スタイルの `size` を使うこと、Web 経路のフォントのサブセット化（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-html ADR 0001](golem-html/adr/0001-xhtml-serializer.md)）。
 - **特色（スポットカラー）**：Separation と DeviceN の色空間。今の Golem はプロセスカラーだけを扱う（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)）。
 - **プラグインの配布機構**：レジストリと、許容するバージョンの範囲を宣言して解決する方式、配布されたバイナリがどのソースから作られたかの検証、キャッシュの削除と整理のコマンド（[golem-plugin ADR 0002](golem-plugin/adr/0002-distribution-and-lock.md)）。
@@ -191,6 +186,8 @@ v3 の GUI は、次の原則に従って作る。
 実装は終わり、自動のテストも通っているが、ADR が求める手作業の確かめがまだ残っている項目をここにまとめる。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 
+- **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
+- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトである。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `modules/golem-driver/test/fixtures/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
@@ -235,9 +232,12 @@ v1 より後のバージョンのための事項には、そのバージョン�
 以下は、レビューで個別の結論が出ていない設計上の選択である。
 各 ADR に書いた方式を出発点とし、変更を決めた場合は、その ADR の状態に従って決定を記録する。
 
+
 - **換算ページ数と実際の折り返し**：換算に使う 1 行文字数と 1 ページ行数を任意に指定できること、本文をマスターフレームに限定することは決まった。換算時に実際の版面の折り返しを引き継ぐかは未決である。現案は段落と明示改行を保ち、指定した字数で折り返し直す。[Golem ADR 0355](adr/0355-manuscript-statistics.md)
 
 ### その他の未決事項
+
+- **参考文献を並べ替えた後の番号**：一覧の `sort` を著者順などにしたとき、引用順で振った番号を保持するか、並べ替えた一覧の順に振り直すかを明文化する。現在の実装は、引用順の番号を保って並べ替える。[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md) と [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の対応を確認する。
 
 - **PDF のルビ内の注の配置**：親文字の中の注の印を置く位置と、読みの範囲や幅との関係が未決である。印をルビの外へ移すか、ルビを分割するかも決めていない。[root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象から分け、後の ADR で決める。
 - **テキストフレームの実装で ADR に無かった判断**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の実装で、ADR に書いていない次の扱いを決めた。メンテナーが、そのまま認めるか、ADR で直すかを決める。

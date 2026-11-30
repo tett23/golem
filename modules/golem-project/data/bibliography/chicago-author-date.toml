@@ -1,0 +1,72 @@
+# Chicago 18th ed., author-date: secondary sources.
+# Examples: Widener University's guide
+# https://widener.libguides.com/Chicago18/examples
+# Transcriptions: docs/research/bibliography-styles.md, Chicago.
+# The guide's article form "33, (1): 53-69" looks like a typo; the
+# conventional "33 (1): 53–69" used here is not verified against CMOS.
+# Complete root ADR 0470 acceptance checks remain pending.
+[bibliography]
+style = 'chicago-author-date'
+
+[bibliography.styles.chicago-author-date]
+citation-mode = 'author-year'
+citation = ['{author} {year}', ', {locator}']
+citation-year = ['{year}', ', {locator}']
+citation-prefix = '('
+citation-suffix = ')'
+citation-delimiter = '; '
+citation-sort = 'written'
+sort = ['author', 'year', 'title']
+hanging-indent = '0.5in'
+year-suffix = true
+page-range = 'full'
+range-delimiter = '–'
+
+[bibliography.styles.chicago-author-date.names.author]
+order = 'first-family-given'
+part-delimiter = ', '
+initials = false
+delimiter = ', '
+last-delimiter = ', and '
+pair-delimiter = ', and '
+max = 6
+use-first = 3
+et-al = ', et al'
+
+[bibliography.styles.chicago-author-date.names.editor]
+order = 'given-family'
+part-delimiter = ' '
+initials = false
+delimiter = ', '
+last-delimiter = ', and '
+pair-delimiter = ' and '
+label = ['ed.', 'eds.']
+
+[bibliography.styles.chicago-author-date.names.short]
+delimiter = ', '
+last-delimiter = ', and '
+pair-delimiter = ' and '
+max = 3
+use-first = 1
+et-al = ' et al.'
+
+[bibliography.styles.chicago-author-date.locator-labels]
+page = ['', '']
+
+[bibliography.styles.chicago-author-date.locator-delimiters]
+page = ''
+
+[bibliography.styles.chicago-author-date.types.book]
+pieces = ['{author}', '. {year}', '. {title}', '. {publisher}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+char-styles = { title = 'italic' }
+
+[bibliography.styles.chicago-author-date.types.article-journal]
+pieces = ['{author}', '. {year}', '. “{title}.”', ' {container-title}', ' {volume}', ' ({issue})', ': {page}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+char-styles = { container-title = 'italic' }
+
+[bibliography.styles.chicago-author-date.types.chapter]
+pieces = ['{author}', '. {year}', '. “{title}.”', ' In {container-title}', ', edited by {editor}', '. {publisher}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']
+char-styles = { container-title = 'italic' }
+
+[bibliography.styles.chicago-author-date.types.default]
+pieces = ['{author}', '. {year}', '. {title}', '.', ' https://doi.org/{DOI}.', '{!DOI} {URL}.']

@@ -183,11 +183,13 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (NoteNumbering (..))
+import Golem.Assemble.BibliographyStyle qualified as Bib
 import Golem.Assemble.Formats (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), NumberSlotName (..), Piece (..), Slot (..), arabic, defaultMarkFormat, notationName, parseFormat, parseHeadingNumberFormatText, parseMarkFormat, parseNumberFormatText, unknownSlot)
 import Golem.Assemble.ListMarkers (NumberFormat, parseNumberFormat, parseNumberFormatLegacy)
 import Golem.Assemble.Numbering (TitlePiece (..))
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
 import Golem.Project.Manifest (codedMessage, decodeStrictBy, decodeStrictTableWith, decodeStrictWith, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
@@ -534,9 +536,10 @@ data ParaStyleDef = ParaStyleDef
     psLineNumberInterval :: !(Maybe Int),
     -- | the format of a numbered caption (root ADR 0463)
     psTitleFormat :: !(Maybe [TitleFormatPart]),
-    {- | the lines of a drop cap (root ADR 0465): read for the check of
-    G03301 (root ADR 0466); the drop cap itself is not set yet
-    -} psDropLines :: !(Maybe Int),
+    -- | the lines occupied by a drop cap (root ADR 0465)
+    psDropLines :: !(Maybe Int),
+    -- | the gap between a drop cap and the text (root ADR 0465), zero when absent
+    psDropGap :: !(Maybe Dim),
     -- | the characters of the width a one-line paragraph is set to (root ADR 0466)
     psFitCharacters :: !(Maybe Int)
   }
@@ -688,7 +691,7 @@ noCharDef = CharStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | A paragraph style with no key written.
 noParaDef :: ParaStyleDef
-noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+noParaDef = ParaStyleDef Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | The keys body has without a definition (docs/adr ADR 0005, 0006, 0019; docs/adr/0020, 0189).
 bodyDefaults :: ParaStyleDef
@@ -1093,6 +1096,7 @@ overPara u b =
     (psLineNumberInterval u <|> psLineNumberInterval b)
     (psTitleFormat u <|> psTitleFormat b)
     (psDropLines u <|> psDropLines b)
+    (psDropGap u <|> psDropGap b)
     (psFitCharacters u <|> psFitCharacters b)
 
 {- | The parent of a paragraph style: body and code have none (golem-driver
@@ -2111,6 +2115,7 @@ data Style = Style
     stAkiSets :: !(Map Text AkiSetDef),
     -- | [index]: the columns of the index (docs/adr ADR 0025)
     stIndex :: !(Maybe IndexStyle),
+    stBibliography :: !(Bib.Bibliography Dim),
     -- | [code] and [code.colors] (golem-driver ADR 0023)
     stCode :: !CodeStyle,
     -- | [hidden-folio] (golem-driver ADR 0021)
@@ -2164,6 +2169,7 @@ defaultStyle =
       stLists = defaultListStyle,
       stAkiSets = Map.empty,
       stIndex = Nothing,
+      stBibliography = Bib.defaultBibliography,
       stCode = defaultCodeStyle,
       stHiddenFolio = defaultHiddenFolio
     }
@@ -2606,8 +2612,9 @@ instance FromValue ParaStyleDef where
     format <- optKeyOf "title-format" titleFormatOf
     -- a natural number greater than 0; any other value is G03006, a negative one too (root ADR 0465, 0466)
     drop' <- optKeyOf "drop-lines" (positiveCount "drop-lines")
+    gap <- dimKey "drop-gap"
     fit <- optKeyOf "fit-characters" (positiveCount "fit-characters")
-    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' fit)
+    pure (ParaStyleDef b f s ((\x -> if x == "keep" then KeepLines else JoinLines) <$> lb) pitch sb sbDim ind fli' rs aki k t p bs bg pad' border bw bst bsides brad rb ra align sbefore sbeforeDim safter safterDim endInd fs kwn kal kfl kll start adjustment slim sord tord pw nxt ini (oind >>= \v -> lookup v (zip openingIndentValues [minBound .. maxBound])) separator interval format drop' gap fit)
     where
       positiveCount :: Text -> Value' l -> Matcher l Int
       positiveCount key = withValue $ \l x -> if x < 1 then failAt l (T.unpack key <> " は 0 より大きい整数です: " <> show x) else pure x
@@ -3309,6 +3316,7 @@ instance FromValue Style where
           (n : _) -> inKey n (failAt (keyPosition v n) (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
+    bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))
     CodeSec code <- fromMaybe (CodeSec defaultCodeStyle) <$> optKey "code"
     let hiddenDefault = defaultHiddenFolio {hfEnabled = maybe True ((/= SinglePage) . pageLayout) page}
     hidden <- fmap (fromMaybe hiddenDefault) . optKeyOf "hidden-folio" $ \v -> do
@@ -3360,6 +3368,7 @@ instance FromValue Style where
           stLists = lists,
           stAkiSets = akiSets,
           stIndex = index,
+          stBibliography = bibliography,
           stCode = code,
           stHiddenFolio = hidden
         }
@@ -3719,6 +3728,7 @@ styleChecks owner s =
     <> markPositionChecks s
     <> endnoteChecks s
     <> dropFitChecks s
+    <> BibParser.bibliographyChecks (stBibliography s)
     <> [("G03302", "", styleKeys ["headings", T.pack (show level), "paragraph-style"], "見出しの paragraph-style が指す段落スタイル " <> name <> " がありません") | (level, h) <- Map.toAscList (stHeadings s), Just name <- [hsParagraphStyle h], Map.notMember name (stParaStyles s)]
 
 {- | G03301 (root ADR 0466): a paragraph style that has drop-lines and
@@ -4020,6 +4030,7 @@ codeStyleChecks s =
             ("initial-style", isJust (psInitialStyle d)),
             ("opening-indent", isJust (psOpeningIndent d)),
             ("drop-lines", isJust (psDropLines d)),
+            ("drop-gap", isJust (psDropGap d)),
             ("fit-characters", isJust (psFitCharacters d))
           ],
         written
@@ -4634,6 +4645,7 @@ styleSchema =
       ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str)])),
       ("character-styles", NNamed (Just CharStyles) charStyleNode),
       ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
+      ("bibliography", BibParser.bibliographySchema),
       ("separators", NNamed Nothing separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
@@ -4878,6 +4890,7 @@ paraStyleNode =
         ("initial-style", ref CharStyles),
         ("opening-indent", enum openingIndentValues),
         ("drop-lines", int),
+        ("drop-gap", dim),
         ("fit-characters", int)
       ]
         <> featureNodes

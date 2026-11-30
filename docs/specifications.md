@@ -496,6 +496,16 @@ driver の両脚は、従来どおり一覧を一度の `cabal test` に渡す�
 テストのラッパーは `cabal.project.local` から使い、スイートごとの上限、手順の 20 分の上限、試験用の環境変数を保つ。
 rest のテストの後にも、ビルド済みの計画との要素の一覧を `scripts/ci/same-plan.sh` で照合する。
 直列化後も、CI 全体の 300 秒の予算と 20 回の測定は残る（[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md)）。
+直列化の後の 20 回の中央値は 1914.5 秒で、予算を超えている（[記録](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。
+
+文法の証明は、プルリクエストの CI では動かさず、夜間と手で始めた実行だけで動かす（[root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md)）。
+パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`eval/Eval`、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
+このうち、15〜55 分かかる文法のモデル `grammar` は、`schedule` と `workflow_dispatch` の実行と、真偽値の入力 `grammar`（既定は偽）を真にして呼んだときだけ確かめる。
+`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの三つのモデルだけを確かめる。
+失敗した夜間の実行は、メンテナーへの知らせになる。
+夜間の実行が失敗したら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
+文法の証明の入力（`modules/golem-parser/grammar/Golem.hpeg` と `experiments/parser-fmt-proof/grammar/`）を変えるプルリクエストでは、作業者がそのブランチで `workflow_dispatch` を一度動かし、結果をプルリクエストの本文に書く。
+CI は、これを強制しない。
 
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
@@ -568,7 +578,7 @@ flowchart TD
     numerals["golem-numerals<br/>数の表記（最下層）"]
     syntax["golem-syntax<br/>diagnostic とソース位置（最下層）"]
     length["golem-length<br/>長さの型と単位の変換（最下層）"]
-    unicode["golem-unicode<br/>書記素と語の分割、文字クラス（最下層）"]
+    unicode["golem-unicode<br/>書記素と語の分割、文字クラス<br/>ラテン文字のキー（最下層）"]
     geometry["golem-geometry<br/>パスと矩形、閉じたパスの内側"]
     preflight["golem-preflight<br/>プリフライトの設定と検査"]
     subgraph pdfpath["PDF 経路"]
@@ -587,7 +597,9 @@ flowchart TD
         text["golem-text<br/>プレーンテキスト（縦書きと横書き）"]
     end
     assemble --> doc
+    assemble --> bibliography
     assemble --> numerals
+    assemble --> unicode
     cli --> driver
     cli --> lsp
     doc --> parser
@@ -605,9 +617,7 @@ flowchart TD
     fmt --> parser
     html --> assemble
     html --> bibliography
-    html --> unicode
     layout --> project
-    layout --> unicode
     layoutspec --> pdf
     layoutspec --> project
     lint --> eval
@@ -644,7 +654,10 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 - golem-font は長さを持たず、位置と寸法をフォントの単位で返すので、golem-length に依存しない。
 - golem-unicode は base、containers、text だけに依存し、golem のどのパッケージにも依存しない（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
   UAX #29 の拡張書記素クラスタの分割（`Golem.Unicode.Grapheme`）と語の境界（`Golem.Unicode.Word`）、一般カテゴリが L か N かの判定（`Golem.Unicode.Category`）、JLReq の文字クラス（`Golem.Unicode.CharClass`）を持つ。
-  分割は Haskell の純粋な関数であり、FFI を使わないので、wasm でもそのまま組める。
+  ラテン文字のソートキーは `Golem.Unicode.Latin` が作り、golem-assemble が名前の並べ替えに使う（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+  `Golem.Unicode.Script` は Unicode 17.0.0 の Script が Han、Hiragana、Katakana のいずれかに当たるかを判定する。
+  golem-assemble の `authorNeedsSortKeyWarning` は、その判定を使って、著者順の一覧に載る第一著者の姓に並べ替えのキーが必要かを返す。
+  これらは Haskell の純粋な関数であり、FFI を使わないので、wasm でもそのまま組める。
   分割の規則は libgrapheme 3.0.0 の実装に倣い、字の性質の表は Unicode 17.0.0 のデータから `scripts/gen-unicode-segmentation.sh` が生成する。
   golem-html と golem-unicode のライブラリが golem-layout と golem-project に依存しないことは、`scripts/ci/test.sh` が `.cabal` を読んで確かめる。
 - golem-geometry は base、text、golem-length だけに依存し、パスと矩形の型、パスのデータの読み込み、曲線を折れ線に直すことと、閉じたパスの内側の区間を持つ（[root ADR 0437](adr/0437-paths-and-the-box-model.md)、「パスとボックスモデル」）。
@@ -664,6 +677,77 @@ golem-doc は意味論 IR とプラグインの ABI（`schema/golem-doc.cddl`）
 golem-numerals は golem のどのパッケージにも依存せず、golem-bibliography は golem-syntax だけに依存する。
 golem-doc はこの三つに依存せず、golem-bibliography と golem-numerals は golem-doc に依存しない。
 この向きは、cabal が解決した計画を読む `scripts/ci/doc-deps.sh` が CI の `build` ジョブで確かめる。
+
+参考文献の宣言の差し込み片は、golem-assemble の `Golem.Assemble.BibliographyFormats` が読み、値を引く関数を受けて展開する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+使える差し込みの名前は呼出側が渡し、数の表記と括弧のエスケープは共通の書式の処理を使う。
+必須の値が無い片は句読点ごと省き、`?` のある差し込みは値だけを省く。
+数として読めない値には数の表記を当てず、そのまま書く。
+
+`renderBibliographyFragments` は、欄の値とリテラルの断片を分け、欄名を保持する。
+片を省く規則と数の表記は文字列を返す API と共通で、書式の解釈を二重に持たない。
+`renderBibliographyFragmentsWith` は、値を引く関数に、差し込みで明示した数の表記も渡す。
+呼出側は、`{month}` に月名を、`{month:kanji}` に数の月を返せる。
+必須の値が無いかどうかも、その差し込みの表記で選んだ値で判定する。
+既存の `renderBibliographyFragments` は、数の表記によらず同じ値を使う。
+`bibliographyEntryParts` は、断片の欄名に対応する文字スタイルを `EntryStyled` にし、句読点はスタイルの外に保つ。
+`URL` の欄は `EntryUrl` を保ち、文字スタイルの中でも従来の URL の扱いを使う。
+HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は `CharStyle` のインラインにする。
+テキストは文字スタイルの中の文字を出す。
+
+宣言向けの書誌データは、golem-bibliography の `decodeCslRecords` で読み、`recordText`、`recordNames`、`recordDate` から欄を引く（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+編者と DOI などの欄、名前ごとの `golem-sort-key` も保持する。
+既定の書式で使う `decodeCslJson` と `recordEntry` の項目の形、読み込む順、不正な文字の検査は従来と同じである。
+
+`[bibliography]` の名前と宣言の構造は、`Golem.Project.Bibliography` が読み、`Style` の `stBibliography` に保持する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+宣言の型 `Golem.Assemble.BibliographyStyle` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
+書式の誤りは値ごとの G03304、無いスタイルの選択は G03303、決まった名前の再定義は G03305 にする。
+キーの型と範囲の誤りは G03006 にする。
+
+宣言の必須キーと名前の省略の検査は `Golem.Project.BibliographyRequirements` が行う（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
+`parseStyle` は、未選択の宣言と基礎の宣言も検査し、必須キーの不足を G03006 にする。
+書いた文献種別の差し込みが名前を参照するときは、一覧の有無によらず、その名前の書式も検査する。
+必須キーを検査する API は、`sort` が `author` を含む宣言と `citation-sort = "author-year"` の型付きの宣言について、名前の表示や書誌データの明示したキーによらず、`names.author.part-delimiter` を必須にする（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
+ソートだけのために名前の表示用の設定を要求せず、区切りの空文字列も保持する。
+通常の CLI は、実際に使う文献について本の言語の並べ方と文献の言語の名前の設定を合成した後にも必須キーを検査する。
+実際に一覧で使う文献種別と位置ラベルの検査は、`bibliographyRequiredChecks` に使用状況を渡す API である。
+通常の CLI は、実際に使う文献種別と位置ラベルの不足も検査し、自作の宣言による引用と一覧を組む。
+
+`resolveBibliographyNames` と `resolveBibliographyShortNames` は、必須キーを検査してから、ほかのスタイルの値を借りずに名前のオプションを作る。
+`max` の省略は人数の上限なし、`use-last` の省略は 0、`pair-delimiter` の省略は `last-delimiter` と同じにする。
+上限を超えたときは、先頭と末尾の名前をそれぞれ通常の `delimiter` で組み、その間に `et-al` の文字列を一度だけ入れる。
+元の第一著者だけを姓先にする書式では、末尾の名前だけを残しても、その名前を第一著者として組み直さない。
+
+`bibliographyForLanguages` は、本の言語で引用全体の並べ方や囲みを、各文献の言語で個々の名前や差し込みを解決する API である。
+言語タグの ASCII の大文字小文字を区別せず、`ja`、`ja-JP` のように粗い指定から細かい指定へ重ねる。
+`joinBibliographyCitations` は、個々の引用を区切りで連結し、文字列の `citation-prefix` と `citation-suffix` で全体を一度だけ囲む。
+空の引用しかなければ囲みも出さず、値を原稿や HTML として読み直さない。
+
+名前の書式は `Golem.Assemble.BibliographyNames` が、解決済みのオプションを受けて組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+姓名の順、頭文字、名前の列の区切りと人数の上限を扱い、頭文字には書記素クラスタを使う。
+省略を示す接尾の文字列は、前の空きや区切りも含め、呼出側が指定する。
+この API は、宣言で省略したキーの既定値を決めない。
+
+`applyBibliographyNames` と `applyBibliographyNameList` は、呼出側の完全なオプションに、宣言で書いたキーだけを重ねる。
+`et-al` の値を接尾辞へ写す関数も、呼出側が渡す。
+`bibliographyEditorLabel` は、明示した単数と複数のラベルから編者の人数に合うものを返し、編者がいなければ値を返さない。
+
+文献の並べ替えは `Golem.Assemble.BibliographySort` が、項目とそのキーを一緒に動かす安定ソートで行う。
+著者のキーは、明示した読み、無ければ指定の区切りでつないだ姓と名から作り、小文字にしてラテン文字の正準分解による発音区別符号を除く。
+2 件以上がある同著者同年のグループに、文献キーの順に `a`、`b` などの年の接尾辞を割り当てる。
+
+ページ範囲の数の終端は、`Golem.Assemble.BibliographyRanges.formatBibliographyRange` が組む。
+0 以上の二つの終端と、方式と区切り文字列を呼出側が渡す。
+`full` は終端を略さず、`minimal` は同じ桁数の昇順の範囲で共通する上の桁を終端から省く（`284-7` など）。
+
+ラテン文字の表は Unicode 17.0.0 の `UnicodeData.txt` と `Scripts.txt` から `scripts/gen-unicode-latin.sh` で作り、両入力の SHA-256 を固定する。
+
+部分宣言の上書きは、`overlayBibliographyStyle` と `overlayBibliographyNames` が行う。
+明示した空文字列、空配列、`false`、ゼロは上書きの値として保ち、書かなかったキーは引き継ぐ。
+種類ごとの書式、名前の書式、言語の表は、キーごとに重ねる。
+
+一次資料の書誌例は、`modules/golem-project/test/fixtures/bibliography/` の TOML 宣言と CSL-JSON を読み、差し込み片と名前と範囲の API で組んで照合する。
+IEEE、NLM、SIST の論文の 3 例と、Mouton の Heller の章の 1 例を対象にする。
+対照用の宣言の名前の上限は、各書誌例の人数を明示した値である。
 
 ### golem-evaluate と golem-driver
 
@@ -3201,7 +3285,8 @@ PDF の合成の太字の線の幅は、和文で文字の大きさの 1/80、�
 | `next-style`、`initial-style` | 次の段落の段落スタイルと、段落の先頭の一字の文字スタイル（「次の段落スタイルと先頭の文字スタイル」、[ADR 0374](adr/0374-paragraph-style-controls.md)） |
 | `opening-indent` | 始め括弧類で始まる段落の字下げ（「字下げ」、[ADR 0374](adr/0374-paragraph-style-controls.md)） |
 | `fit-characters` | 一行の段落を組む幅の字数。0 より大きい整数（「字取り」、[root ADR 0466](adr/0466-fit-characters.md)） |
-| `drop-lines` | ドロップキャップの行数。0 より大きい整数。今は `fit-characters` との併用の検査にだけ使い、ドロップキャップは組まない（「字取り」、[root ADR 0465](adr/0465-drop-caps.md)） |
+| `drop-lines` | ドロップキャップの行数。0 より大きい整数（「ドロップキャップ」、[root ADR 0465](adr/0465-drop-caps.md)） |
+| `drop-gap` | ドロップキャップの字と本文のあいだの空き。0 以上の寸法で、既定は 0（「ドロップキャップ」、[root ADR 0465](adr/0465-drop-caps.md)） |
 | `number-title-separator` | 番号と題のあいだの区切りの文字列。段落スタイル `caption` のものを、図版、コードブロック、表のキャプションに使う（「見出しの属性と番号」の節、[Golem ADR 0372](adr/0372-number-title-separator.md)） |
 | `title-format` | 番号のあるキャプションの題の書式。段落スタイル `caption` のものを、図版、コードブロック、表のキャプションに使う（「見出しの属性と番号」の節、[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)） |
 
@@ -4309,6 +4394,48 @@ class ではなく属性で示すので、class の無い `p` を選ぶ `body` �
 縦組みの行は天から地へ進み、ノドと小口が行の方向に交わらないためである。
 位置は `align` の値（`@style-def` ではそのキーの引数）とする。
 
+#### ドロップキャップ
+
+段落スタイルの `drop-lines = n` は、段落の先頭のテキストの一書記素を、n 行の高さのドロップキャップとして組む（[root ADR 0465](adr/0465-drop-caps.md)）。
+`drop-lines` は 0 より大きい整数であり、それ以外の値は G03006 とする。
+字と本文のあいだの空きは、0 以上の寸法の `drop-gap` で指定し、既定は 0 である。
+
+横組みの欧文の字は、キャップハイトの上端を一行目のキャップハイトの上端に、ベースラインを n 行目のベースラインにそろえる。
+和文の字と縦組みの字は、仮想ボディの外側の辺を、一行目の仮想ボディの始まりの辺と n 行目の終わりの辺にそろえる。
+書体は `initial-style` の文字スタイルのものを使い、`initial-style` が無ければ段落のものを使う。
+`initial-style` の文字の大きさは使わない。
+
+一行目から n 行目までの本文の幅は、字の送り幅と `drop-gap` の和だけ短くする。
+回り込む図版の脇では、図版の分だけ短くした幅から、さらにこの和を引く。
+段落の行が n 行より少なければ空の行を足す。
+補った空行も含め、先頭 n 行のあいだでページと段を分けない（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
+`first-line-indent` と `opening-indent` は当てず、`indent` はどの行にも当てる。
+
+現在の段に収まらなければ、同じページの次の段と次のページを、通常のページ分割の順に調べる。
+回り込みを離れて行の幅が変わる場合は組み直す。
+`@page-lines` による一時的な縮小や前から持ち越した注だけを理由に、生成を失敗にしない。
+合法な `@page-lines` の拡張によって現在の段に収まる場合は、その段に置く。
+
+通常の空段は、その段落の版面から既存の本文と持ち越した注を除き、`@page-lines` の一時的な調整を 0 にした段とする。
+同じページの残りの段にも置けず、次のページの通常の空段にも置けない場合は、G07145 で PDF の生成を止める。
+配置の判定には、段落自身の行送り、補った空行、必要な脚注と区切り、囲みの余白を含める。
+一般の保持指定を満たせない場合と異なり、先頭 n 行を分割して生成を続けない。
+脚注自体が配置できないなど、保持とは独立した失敗は既存のコードを保つ。
+G07145 の後は、生成する対象に選ばれた印刷用 PDF と画面用 PDF、およびそれぞれのページ情報を残さない。
+ほかの媒体の既存の成果物は、この PDF の失敗だけでは消さない。
+HTML と EPUB だけを生成する場合は、PDF の容量を判定しない。
+
+当てるのは、文書の最上位の段落と、結果をその場に置く本体（`@style` など）の中の段落である。
+リストの項目、表のセル、キャプション、注、フレームの中の段落と、見出しには当てず、diagnostic も出さない。
+`line-breaks = "keep"` の段落では、最初の行の部分にだけ当てる。
+始め括弧や引用符で始まる段落は、その字をドロップキャップにする。
+ルビや縦中横など、テキストでないインラインで始まる段落はドロップキャップを組まず、段落ごとに一つ G07143 を出す。
+空の段落はドロップキャップを組まず、diagnostic も出さない。
+
+HTML と EPUB では、その段落スタイルの段落の `::first-letter` に、`initial-letter: <n>` と `margin-inline-end: <drop-gap>` を書く。
+当てない段落と、テキストでないインラインで始まる段落には `data-no-drop` を付け、`:not([data-no-drop])` で規則から外す。
+ブラウザーの組み方は PDF と同じにならない。
+
 #### 字取り
 
 段落スタイルの `fit-characters` は、一行の段落を、段落の文字の大きさの指定した字数分の幅に組む（[root ADR 0466](adr/0466-fit-characters.md)）。
@@ -4344,7 +4471,6 @@ PDF の `fit-characters` は、文書の最上位の段落と、結果をその�
 `based-on` をたどって決まった段落スタイルが `drop-lines` と `fit-characters` の両方を持てば、エラーの G03301 とする。
 位置はその段落スタイルの定義（`style.toml` では `[paragraph-styles.<名前>]` の見出しの表の名前、原稿では `@style-def`）で、両方を持つ段落スタイルごとに一つ出す。
 エラーの後は、その段落スタイルの段落を、二つのキーが無いものとして組む。
-`drop-lines` は、値を読んでこの検査に使うだけで、ドロップキャップは組まない（[root ADR 0465](adr/0465-drop-caps.md) の実装を待つ）。
 
 HTML と EPUB では、`fit-characters` を持つ段落スタイルの段落に、`width: <n>em`、`text-align: justify`、`text-align-last: justify`、`text-justify: inter-character` を書く。
 規則は `p.ps-<名前>`（`body` では `p`、ファイルの段落スタイルではファイルの class の下）に書く。
@@ -9269,27 +9395,38 @@ CSL-JSON は、文献管理ソフトが書き出せる標準の形式である�
 
 - 位置引数のすべてを、書いた順に書誌データのキーとして読む。キーは名前か文字列で書き、`[= ...]` の値が文字列でもよい。`*[式]` で配列を展開してもよい。
 - `page` は引用した文献の頁である。値は 0 以上の整数（`page=5`）、0 以上の端を持つ範囲（`page=5...7`）、空でない文字列（`page=xii`、`page="5f."`）のいずれかである。
-- `page` は、キーが一つの引用にだけ書ける。文献ごとに頁が要るときは、`[cite a page=5][cite b page=7]` と書く。
+- `page` は、キーが一つの引用にだけ書ける。文献ごとに頁が要るときは、`[cites: [cite a page=5]|[cite b page=7]]` で一つの印にまとめられる。
 - 散文スロットは取らない（[G02038](diagnostics.md#g02038)）。
 - 書誌データにないキー（[G02021](diagnostics.md#g02021)）、一つの引用に二度書いたキー（[G02147](diagnostics.md#g02147)）、頁として読めない `page`（[G02148](diagnostics.md#g02148)）、キーが二つ以上の引用の `page`（[G02149](diagnostics.md#g02149)）、キーとして読めない位置引数（[G02150](diagnostics.md#g02150)）、キーのない `[cite]`（[G02151](diagnostics.md#g02151)）はエラーとする。一つの `[cite]` に原因が二つ以上あれば、それぞれを書いた順に報告し、引用を作らない。
+
+`[cites: …]` は、スロットごとの単一キーの `cite` を一つの引用にまとめる（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)、[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+引数は取らず、各スロットの前後の空白は無視する。
+スロットのない呼び出しや、単一キーの `cite` が一つでないスロットは G02038 とする。
+キーが重複したときは、二度目以降のキーの位置で G02147 とする。
+子の `cite` のエラーと重複するキーは、書いた順に報告する。
+G02289 以外のエラーが一つでもあれば、外側の引用を作らない。
+`form` の値が不正な G02289 では、通常の引用として一件を残すが、ビルドはエラーで止まる。
 
 引用された文献だけがチャネルに送られ、`@bibliography` の位置に一覧として出る。
 
 意味論 IR の引用は、引用の一件（`CiteItem`）の一つ以上の列である。
 一件は、キー、位置（`Locator`、CSL 1.0.2 の 26 の種類のどれかと、数、範囲、文字列のどれかの値）、前置き、後置きを持つ。
-しかし、記法が作るのは、前置きと後置きの空な一件と、種類が `page` の位置だけである。
-種類が `page` でない位置と、空でない前置きか後置きは、まだどの出力も組まないので、プラグインと Emet の関数の出力の検査（`Golem.Doc.Validate`）が不正とする（G06009、E06104）。
+`form=year` の一件は `CiteYearItem` として保ち、通常の `CiteItem` の構築と区別する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+記法も、26 種類の位置と文字列の前置きと後置きを作る（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)）。
+`page` 以外の位置を展開するときは、選んだ宣言に対応するラベルを要する。
+プラグインと Emet の関数の出力の検査（`Golem.Doc.Validate`）も、これらの位置と地の文の前置きと後置きを許す。
+装飾などのインラインを含む前置きと後置きは、まだ組まないので不正とする（G06009、E06104）。
 検査は、このほかに、一件もない引用、同じキーの二件、空の文字列の位置、負の数と逆向きの範囲を不正とする。
 
 #### 引用の印
 
-本文の引用の印は、PDF も HTML も番号（`[1]`、`[1–3]`、`[1, p. 5]`）で組み、次の書式（番号の書式）に従う。
+スタイルを指定しないときの引用の印は、PDF も HTML も番号（`[1]`、`[1–3]`、`[1, p. 5]`）で組み、次の書式（番号の書式）に従う。
 書式の規則は golem-doc の `Golem.Doc.Citation.citationPieces` に一つだけ置き、PDF、HTML、EPUB、プレーンテキストが同じ片を使う。
-片は、番号（`CiteNumber`）、文字列（`CiteText`）、頁の文言と値の組（`CiteLocator`、`"pp."` と `"5–7"`）の三つである（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
+片は、番号（`CiteNumber`）、指定した表記の番号と参照先（`CiteReference`）、文字列（`CiteText`）、位置の文言と値の組（`CiteLocator`、`"pp."` と `"5–7"`）である（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
 PDF とプレーンテキストの文字列は、組の文言と値を U+0020 でつなぐ。
 
 1. 位置を持つ件が一つもなければ、番号を昇順に並べ、三つ以上連続する番号を `a–b`（U+2013 EN DASH）にまとめ、残りを `, ` で区切る。`[1, 2]`、`[1–3]`、`[1, 3–5, 7]` になる。
-2. 位置を持つ件があれば、件を書いた順に並べ、`; ` で区切る。位置は番号の後に `, ` をはさんで置く。記法から作れるのは `[1, p. 5]` のような一件の引用だけである。
+2. 位置を持つ件があれば、件を書いた順に並べ、`; ` で区切る。位置は番号の後に `, ` をはさんで置く。`[cites: [cite a page=5]|[cite b page=7]]` は `[1, p. 5; 2, p. 7]` のように組む。
 3. `page` の位置は、数と文字列を `p. 5`、`p. xii`、範囲を `pp. 5–7` と組む。両端の等しい範囲は `p. 5` と組む。
 4. 番号を引けない件は、PDF ではキーを組み（1 では番号の後に書いた順で並べる）、HTML とプレーンテキストでは印の全体を出さない。
 
@@ -9303,18 +9440,19 @@ PDF では、頁の文言と値のあいだで行を分けない（[docs/adr/027
 HTML と EPUB では、頁の文言と値のあいだを U+0020 の代わりに U+00A0 NO-BREAK SPACE で書き、閲覧環境でも行を分けない（下の HTML と EPUB の段落）。
 プレーンテキストは行を折り返さないので、U+0020 のまま書く。
 
-引用の書式は、処理系が持つこの一種類だけである。
-引用の書式は数千種類あり、それを解釈する処理系の実装は独立した大きな仕事になるためである（書式を選べるようにする予定は [docs/roadmap.md](roadmap.md)）。
+この節の書式は、既定の `golem` の番号式である。
+宣言を選んだときは、後述の宣言の引用の書式を使う。
+CSL の XML と BibTeX のスタイルプログラムは読まない（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 
 #### 参考文献の番号とリンク
 
 参考文献の番号は、一覧ごとに 1 から振る（[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md)）。
-一覧の中の順は、その一覧の範囲で最初に引用された順である。
+既定の `golem` スタイルの一覧の中の順は、その一覧の範囲で最初に引用された順である。
 同じ文献を二つの一覧の範囲で引用すれば、両方の一覧に載り、それぞれの一覧の番号を持つ。
 引用の印は、その印が載る一覧での番号を表示する。
 文書に `@bibliography` がなければ、文書の全体で番号を振る。
 
-PDF は、`@bibliography` の位置に `[n] ` と書誌を、最初に引用された順に並べる。
+既定の `golem` スタイルでは、PDF は `@bibliography` の位置に `[n] ` と書誌を、最初に引用された順に並べる。
 `@bibliography` が二つ以上あれば、それぞれの位置に、その一覧の範囲の書誌を並べる。
 
 HTML と EPUB の参考文献の項目の `id` は、本の全体で一意にする。
@@ -9323,7 +9461,7 @@ HTML と EPUB の参考文献の項目の `id` は、本の全体で一意にす
 
 HTML と EPUB の引用の印は、`<span class="cite">` の中に、括弧、区切り、位置の文字列と、番号ごとのリンクを置く（[golem-html ADR 0003](golem-html/adr/0003-cite-links-across-files.md)、[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)）。
 リンクの行き先は、その印が載る一覧の、その文献の項目の `id` である（`<span class="cite">[<a href="#cite-knuth1981">1</a>, p.&#xA0;5]</span>`）。
-頁の文言と値のあいだは U+00A0 である（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
+既定の書式では、頁の文言と値のあいだは U+00A0 である（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
 例の `&#xA0;` は説明のための書き方で、出力には実体参照ではなく U+00A0 の文字を書く。
 まとめた範囲の途中の番号（`[1–3]` の 2）は、文字に出ないのでリンクを持たない。
 一覧が別のファイルにあれば、そのファイルへの相対リンク（HTML では `../chapters/99.html#cite-knuth1981`、EPUB では `../chapters/99.xhtml#cite-knuth1981` など）にする。
@@ -9335,9 +9473,177 @@ HTML と EPUB の引用の印は、`<span class="cite">` の中に、括弧、�
 書式は golem-bibliography の `Golem.Bibliography` が決め、HTML、EPUB、PDF、プレーンテキストが同じ文字列を使う。
 一件は文字列と URL の部分の列であり、URL の部分だけを出力が区別して組む。
 書誌データにないキーは、キーをそのまま出す。
-参考文献のスタイル（誌ごとの書式、TeX と互換の書式）は選べず、どの本もこの節の書式で組む（スタイルを選べるようにする予定は [docs/roadmap.md](roadmap.md)）。
+`[bibliography]` の `style` を省略したときと `golem` を選んだときは、この節の書式で組む。
+自作の宣言を選んだときは、宣言の文献種別の `pieces` と欄ごとの文字スタイルで組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 
-書式は、項目ごとに和文の項目か欧文の項目かで変わる。
+選んだ自作の宣言は、通常の CLI の PDF、HTML、EPUB、テキストの引用と一覧に適用する。
+本の言語で印全体の囲みと区切りを、文献の言語で個々の引用、名前、位置ラベルと一覧の書式を解決する（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
+
+一覧は、本の言語で選んだ `sort` のキーの順に並べ、同順位では引用された順を保つ。
+項目の頭は文献の言語で選んだ `label` の書式で組み、省略か空文字列なら頭を付けない。
+PDF、HTML、EPUB は、本の言語で選んだ `hanging-indent` を項目の二行目以降に当てる。
+絶対寸法はその大きさを保ち、`zw` の寸法は出力する項目のフォントの大きさで解決する。
+HTML と EPUB は `zw` を `em` へ写すので、PDF の版面を指定しない本でも相対的な字下げを保つ。
+HTML と EPUB は宣言の頭とは別の自動番号を付けず、テキストは一項目を一行に出す。
+
+種類の表と言語別の宣言の選択には、CSL の文字列の `type` と `language` を使い、それ以外は指定なしとして扱う。
+種類ごとの `citation` と `citation-year` は、通常の引用と年だけの引用の書式を上書きする（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
+一致する種類の表が無ければ `types.default` を選ぶ。
+表が無い場合と、選んだ表で項目を省いた場合は、全体の同名の書式を使う。
+明示した空配列ではその書式の片を出力せず、全体の書式へ戻さない。
+種類ごとの指定があっても、全体の `citation` と、`author-year` モードの全体の `citation-year` は必須にする。
+種類の表の `pieces` も必須とし、一覧の無い本で引用だけに使う表には `pieces = []` を書く。
+種類ごとの `subsequent` も読み取り、未使用のものも含めて書式の構文と必要な名前の設定を検査する。
+片の `{!欄}` は、同じ欄の通常の差し込みが欠落する場合だけ、条件自体を出力せずに残りを組む。
+複数の不在条件はすべてが成立する場合だけ組み、通常の必須欄が欠けた片は従来どおり省く。
+DOI と URL なら `pieces = ["https://doi.org/{DOI}", "{!DOI}{URL}"]` と書き、両方の欄があるときの URL を省ける。
+不在条件に `?` や数の表記を重ねたり、未知の欄を書いたりすると G03304 にする。
+必要な名前の表の検査も不在条件へ適用する。
+`{edition:ordinal-en}` などは、読み出した欄の文字列全体を符号付き十進整数として調べ、正整数なら先頭の 0 を省いて英語の序数にする。
+11、12、13 で終わる数は `th`、それ以外は末尾の 1、2、3 に `st`、`nd`、`rd`、ほかに `th` を付ける。
+0 と負数は G03006 にし、整数として読めない `1.5` や `2nd` などの文字列はそのまま保つ。
+表記を省いた欄を暗黙に序数へ変えず、ほかの数の表記は保つ。
+これらは通常の CLI の引用と一覧に適用し、URL のリンクと媒体ごとの文字のエスケープは既存の扱いを保つ。
+
+`ordinal-en` を書いた欄は、同じ片の配列内では、JSON の数値の読み取りも共有する。
+数値は `Scientific` の係数と 10 の指数で保持しており、固定幅整数に切り詰めずに十進の文字列にする（`golem-bibliography` の `recordNumberText`）。
+整数の値は十進整数（`1e2` は `100`、`2.0` は `2`）に、ほかの値は小数（`2.5`）にする。
+係数の桁数と指数の絶対値の和が 1024 を超える値だけは、10 の累乗を展開せずに指数の形（`1.0e1000000000`）の文字列にする。
+小数と指数の形の文字列は整数として読めないので、`ordinal-en` はそのまま書く（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md) I6）。
+たとえば、`pieces = ["{edition:ordinal-en}", " ({edition})", "{!edition}なし"]` と `edition` の数値 `123456789012345678901` なら、`123456789012345678901st (123456789012345678901)` を出す。
+同じ欄の通常の差し込みと不在条件もこの値を使い、表記を書かない差し込みには序数の接尾辞を付けない。
+別の片の配列や、`ordinal-en` を書いていない別の欄は、従来の読み取りを保つ。
+波括弧をエスケープした文字列は、表記の指定として扱わない。
+JSON の元のトークンは保持しないため、`1e0` と `1.0` は `1` になる。
+既定の `golem` の書誌と、巨大な指数を展開しない年の読み取りの規則は変えない（[root ADR 0035](adr/0035-security-hardening.md)）。
+
+`locator-positions` と `locator-delimiters` は、位置の 26 種類ごとにラベルの前後と区切りを指定する（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
+位置は `before` ならラベル、区切り、値の順、`after` なら値、区切り、ラベルの順で組み、省略時は `before` と U+0020 一つにする。
+空文字列と空白をそのまま保持し、ラベルの文字から配置や区切りを推測しない。
+二つの表にその種類のキーが無い場合は、従来の出力を保つ。
+ラベルが空でなければ、HTML と EPUB はラベルと値のあいだに U+00A0 を使い、空のラベルでは区切りを追加しない。
+どちらかの表にその種類のキーを書いた場合は、HTML と EPUB でも区切りの文字列をそのまま使う。
+文献の言語の宣言で上書きし、未知の種類や位置、文字列でない区切りは G03006 にする。
+`citation-sort = "year"` は、一つの印の文献を発行年の古い順に動かし、各キーの位置、前置きと後置きも一緒に動かす。
+比較には `issued` の `date-parts` の数値年を使う。
+`issued.literal` と年の無い文献は、数値年のある文献より前に置き、その中では入力順を保つ。
+`citation-sort = "author-year"` は、第一著者のキー、年、入力順で一つの印の文献を並べる。
+第一著者の `golem-sort-key` を使い、無い場合と空白だけの場合は名前からキーを作る。
+名前の `literal` の値があればその値を使い、個人名では姓と名を `names.author.part-delimiter` でつなぐ。
+有効な著者名が無い場合は空のキーを使う。
+キーを小文字にし、ラテン文字の発音区別符号を除いて比べる。
+名前の区切りは文献の言語、順序の指定は本の言語から選ぶ。
+同じキーの中では、年の無い文献と `issued.literal` の文献を数値年のある文献より前に置き、年不明どうしと同年の文献は入力順を保つ。
+位置、前置きと後置きも文献と一緒に動かし、この指定だけでは G03306 を出さない。
+`[cite キー form=year]` は、`author-year` では `citation-year` の片で組み、ほかのモードでは通常の引用と同じになる。
+位置、前置き、後置きと年の接尾辞は、年だけの引用でも保つ。
+`issued.literal` の文字列も年の値として使い、暦を推測したり、ほかの暦へ換算したりしない。
+`year-suffix = true` は、一つの一覧の範囲で引用する文献の著者列と `date-parts` の数値年を比べ、同じ組の文献にキーの順で `a`、`b` を付ける。
+`issued.literal` と年の無い文献は、接尾辞の対象にしない。
+接尾辞は `{year}` の数の表記の後に付き、引用と一覧で同じものを使う。
+別の一覧の範囲と、引用しない文献は、この割り当てに加えない。
+前置きと後置きは差し込みやマークアップとして読み直さず、HTML と EPUB では文字をエスケープする。
+漢数字などで組んだ番号も、対応する一覧へのリンクを保つ。
+一覧を置かない本では、一覧の文献種別の書式を要しない。
+IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago の二つの同梱宣言のファイルは `modules/golem-project/data/bibliography/` にある。
+`ieee`、`vancouver`、`sist02`、`unified-linguistics`、`apa`、`chicago-notes-bibliography`、`chicago-author-date` を選ぶと、埋め込んだ宣言を自作の宣言と同じ読み手で読み、別名に写した宣言と同じ文字列を組む。
+通常の CLI でも、名前で選んだ本と別名に写した本の PDF、HTML、EPUB、テキストは、PDF の入力から作る `/ID` を除いて同じになる（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md) A1、[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md) A1）。
+
+決まった名前と、書誌例の出どころは次のとおりである（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+二次資料による三つは、一次資料で確かめるまで二次資料によるものとして扱い、宣言のファイルの頭にも同じ出典を書く。
+
+| 名前 | 書式 | 引用 | 書誌例の出典 |
+| --- | --- | --- | --- |
+| `golem` | 既定の書式 | 番号 | この節の「参考文献の書式」 |
+| `ieee` | IEEE Reference Guide（V 3.28.2025） | 番号 | 一次資料：[IEEE Reference Guide](https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/IEEE_Reference_Guide.pdf) |
+| `vancouver` | NLM の見本のページの書式 | 番号 | 一次資料：[NLM の Samples of Formatted References](https://www.nlm.nih.gov/bsd/uniform_requirements.html) |
+| `sist02` | SIST 02（2007） | 番号 | 一次資料：[SIST 02「参照文献の書き方」](https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist02_2007/main.htm) |
+| `unified-linguistics` | Unified Style Sheet for Linguistics | 著者と年 | 一次資料：[De Gruyter Mouton Journal Style Sheet v1.3](https://www.degruyterbrill.com/publication/journal_key/JPLR/downloadAsset/JPLR_Mouton_journal_stylesheet.pdf)、[Unified Style Sheet for Linguistics](https://www.linguisticsociety.org/sites/default/files/style-sheet_0.pdf) |
+| `chicago-notes-bibliography` | Chicago 18 版の注と書誌 | 注 | 二次資料：[Widener University の案内](https://widener.libguides.com/Chicago18/examples)、[University of Queensland の案内](https://guides.library.uq.edu.au/referencing/chicago-18th-edition-notes-and-bibliography) |
+| `chicago-author-date` | Chicago 18 版の著者と年 | 著者と年 | 二次資料：Widener University の案内（同上） |
+| `apa` | APA 7 版 | 著者と年 | 二次資料：APA の例の書誌を Crossref で確かめたもの、[University of Melbourne の案内](https://library.unimelb.edu.au/recite/referencing-styles/apa7/referencing-non-english-sources) |
+
+IEEE の書籍と論文と章の三つの一次資料例と、ほかの三つのスタイルの一例ずつ、IEEE の著者名の六人と七人の境界を照合している。
+APA の三例は、[研究文書](research/bibliography-styles.md) に記録した二次資料の書誌例と照合する。
+著者二十人までは全員を書き、二十一人以上は先頭十九人、省略記号、最後の一人を書く。
+省略記号は `, . . . ` とし、最後の著者の前にアンパサンドを付けない。
+誌名と巻数を斜体にし、その間のコンマ、号数、ページは斜体にしない。
+これらと 0.5 インチの字下げは、[APA の参考文献の公式資料](https://apastyle.apa.org/instructional-aids/creating-reference-list.pdf) と [第七版の変更の公式資料](https://apastyle.apa.org/instructional-aids/whats-new-7e-guide.pdf) で確認した範囲である。
+この照合は、同梱スタイル全体の投稿規定への適合を終えたものではない。
+Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録した Widener University の案内の書誌例（二次資料）による。
+`chicago-notes-bibliography` は脚注の `note` モードで、論文の書誌と章の編者の書き方を書誌例と照合している。
+注の本文の書式は、照合できる書誌例が研究文書に無く、一次資料で確かめていない。
+`chicago-author-date` の論文の巻と号の `33 (1)` の形も、研究文書のとおり未確認である。
+宣言は句読点を自動で直さないので、名の最後がピリオドの著者（`Richard S.`）は、続く片のピリオドと重なって `S..` になる（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
+
+宣言を扱うライブラリ API は golem-assemble にある（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+`Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
+型付きの宣言では、一覧の片と文字スタイルは従来の `BibliographyType` と `bsTypes` に保ち、種類ごとの引用の三つの書式は `bsTypeCitations` に保持する。
+TOML の同じ種類の表から読み、一覧と引用の表の選択には `bibliographyTypeNameFor` を共用する。
+`Golem.Assemble.BibliographyRecords.formatBibliographySubsequentCitationWithSuffix` は、`note` モードの二度目以降の引用に使う書式を選ぶ API である。
+選んだ種類の `subsequent`、全体の `subsequent`、全体の `citation` の順に選び、種類の `citation` へは戻さない。
+選んだ種類があれば `types.default` の `subsequent` へは戻さず、明示した空配列は空の片として保つ。
+最初の注の表示番号は呼出側から受け取り、`{first-note}` にはこの番号を指定した数の表記で組む。
+CSL の同名の欄から最初の注番号を推測せず、通常の引用や一覧では `{first-note}` を欠落した欄として扱う。
+この API だけでは注を作成しない。
+通常の CLI は、下の `prepareBibliographyNotes` で作った注に、この書式を当てる。
+
+`Golem.Assemble.BibliographyCitations.formatBibliographyCitationMark` は、呼出側で解決した本全体の宣言と、文献ごとの宣言、番号、年の接尾辞を受け取り、一つの引用印を組む。
+文献ごとの位置と前置きと後置きを保って並べ替え、個別の書式と印全体の囲みを当てる。
+注については、通常の引用か、実番号を使う二度目の引用か、遅延番号を使う二度目の引用かを、呼出側が文献ごとに指定する。
+この API は最初の注やチャネルを選ばない。
+宣言を選んだ本の通常の CLI の数値方式と著者年方式も、この API から引用印を組む。
+
+`Golem.Assemble.BibliographyNotes.prepareBibliographyNotes` は、選択済みの `note` モードの宣言を受け取り、S1 の前に一つの引用印を一つの未採番の注へ包む API である。
+`note-channel` が `endnote` なら後注を、ほかは既定の脚注を作り、同じ印の複数の文献項目を同じ注へ保つ。
+元からある脚注、傍注、後注と、その本文の引用は変更しない。
+この処理は原稿位置を変えず、繰り返しても注を重ねず、`note` 以外のモードでは文書を変更しない。
+通常の CLI は、選んだ宣言を本の言語で重ねた結果が `note` モードなら、S1 の前にこの API を当てる（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) I5）。
+ライブラリでは、本文、表のセルと見出し行、表とコードのキャプション、ルビ内の引用から準備した注を S1 で採番する。
+PDF のルビ内の注の配置は未完成である。
+
+`Golem.Assemble.BibliographyNoteContext.bibliographyNoteCitations` は、S1 で採番済みの文書から、注に含まれる引用を文書の順に読み出す。
+各引用には、注の原稿位置とチャネルと S1 の番号、ゼロから数える注内の引用の出現順を保持する。
+同じ原稿を複数回使い、注の位置とチャネルと番号が文書間で重なる場合は、本の先頭からゼロで数える文書の出現順も保持する。
+同じ原稿位置と同じ文献項目の引用も、別の注や同じ注内の別の出現として区別する。
+この API は文献項目とその順を保持し、最初の注の選択、文書の変更、出力への接続は行わない。
+
+同じモジュールの `formatBibliographyNoteCitations` は、採番済みの文書から、注ごとの引用の片の表を作る。
+呼出側が文献ごとの宣言、番号、年の接尾辞、通常か二度目かの書式と最初の注の指定を解決する処理を渡し、共通の印フォーマッターで組む。
+解決の処理には、印の中でゼロから数える文献項目の出現順も渡す。
+印の中で文献を並べ替えても、表の照合に使う項目は元の順を保つ。
+解決か書式に誤りがあれば、文書の構造の順で最初に失敗した引用印の原稿位置、元の文献項目の列、注の文脈と理由を返し、一部だけ組んだ表は返さない。
+文書と注番号を変更せず、最初の注やチャネルも選ばない。
+
+ライブラリの `Book.bookNoteCitationPieces` に注の文脈ごとの片を渡すと、PDF、HTML、EPUB、テキストは注内の出現順も使って片を選ぶ。
+この表は文献項目と引用の原稿位置も照合し、対応する片が無い場合は従来の引用の表を使う。
+注内の段落や文字のコンテナーをまたいでも出現順を保ち、可変のカウンターは使わない。
+通常の CLI は、`note` モードの本でこの表を作る。
+注に含まれる引用を文書の順にたどり、文献ごとに最初の引用を `citation` の書式で、別の注での二度目からの引用を `subsequent` の書式で組む。
+最初の注は、チャネルを区別せず、その文献を最初に引用した注である。
+同じ注の中で同じ文献を重ねて引いても、二度目の書式にはしない。
+`{first-note}` は、最初の注の原稿位置と S1 の番号を保持する。
+PDF のページごとに番号を振る脚注では、下の遅延経路で確定した番号に差し替え、ほかの媒体とチャネルでは S1 の番号を使う。
+PDF は脚注と傍注の本文、章末の脚注と後注の各段落へ、出現順の開始値を明示して渡す。
+字幅の判定と描画のために同じ引用を繰り返し参照しても、この順は変わらない。
+PDF のルビの親文字に含まれる引用は出現順に数えるが、字面の生成はまだ接続していない。
+
+`formatBibliographyDeferredSubsequentCitationWithSuffix` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
+型付きの片を渡すライブラリの PDF 経路では、ページ別脚注の原稿位置と S1 の番号の両方で注を照合し、既存の確定番号へ差し替える。
+原稿位置が同じ別の注も区別し、参照から新しい注の呼出印を作らない。
+このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03006](diagnostics.md#g03006) で PDF の生成を中止する。
+S1 の仮の番号だけでは範囲の誤りにせず、実際に組んだ参照の片を検査する。
+通常の CLI の `note` モードの二度目からの引用も、PDF のページ別脚注では、この遅延経路を通る。
+
+
+引用の引数を扱うライブラリ API の `Golem.Eval.CitationArgument.decodeCitationArgument` は、位置の 26 種類と文字列の前置きと後置きを型付きの値に変換する。
+通常の `cite` は、この API で位置と文字列の前置きと後置きを読む。
+`validateCitationLocatorArguments` は、名前と値の位置を持つ引数列について、位置の種類の競合と重複、未知の引数名、不正な位置の値を入力順に検査する。
+通常の CLI も同じように検査し、引数名と値の位置で誤りを報告する。
+位置の種類の競合は G02295、重複は G02296、未知の引数名は G02297、不正な位置の値は G02298、文字列でない前置きと後置きは G02299 とする。
+`page` の不正な値と複数キーへの指定は従来の G02148 と G02149、ほかの位置の複数キーへの指定は G02300 とする。
+
+既定の書式は、項目ごとに和文の項目か欧文の項目かで変わる。
 項目の `language` があれば、その主の副タグ（最初の `-` の前を英小文字にしたもの）が `ja` のとき和文の項目とし、それ以外は欧文の項目とする。
 `language` がなければ、題、著者、発行者のうち最初にある欄が和字（平仮名、片仮名、CJK 統合漢字とその拡張 A、CJK 互換漢字、「々」「〆」「〇」）を含むとき和文の項目とする。
 `language` が `zh` や `ko` の項目は、欧文の項目として組む。
@@ -9855,7 +10161,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
-| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`aki`、`link`、`lang`、`shy` の二十四） | なし |
+| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy` の二十五） | なし |
 | ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`）と、`frame` の十四 |
 
 上書きできないコマンドは、二つの種類に限る。
@@ -9987,6 +10293,10 @@ HTML、EPUB、プレーンテキストは、中のインラインをほかのイ
 `value` は、`[0, uint64]`（数）、`[1, uint64, uint64]`（範囲）、`[2, tstr]`（空でない文字列）のいずれかである。
 以前の引用のタグ 15 は廃止し、使い回さない。
 プラグインの SDK の `Inline::Cite` は `items: Vec<CiteItem>` を持ち、位置の種類を文字列のまま通す。
+年だけの一件は、通常の四要素の後に五つめの要素 `"year"` を持つ（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+通常の一件は、従来の四要素のままである。
+SDK の `CiteItem.form` は `CitationForm::Normal` か `CitationForm::Year` で、`CiteItem::key` は前者を作る。
+Emet では、通常の `Inline.CiteItem` のほかに、同じ四つの引数を取る `Inline.CiteYearItem` を使う。
 
 脚注は `[23, span, uint64, [+ block]]`、傍注は `[24, span, uint64, [+ block]]` であり、本文はブロックの並びである（[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)）。
 脚注、傍注、章末の注は、ラベルを持つときだけ、本文の後に五つめの要素としてラベルの文字列を持つ（`? label: tstr`、[root ADR 0422](adr/0422-references-to-notes.md)）。

@@ -1,7 +1,9 @@
 module Main (main) where
 
+import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
+import DropCapsSpec (dropCapsTests)
 import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
@@ -36,7 +38,8 @@ tests :: TestTree
 tests =
   testGroup
     "golem-typeset"
-    [ pdfDctTests,
+    [ bibliographyTests,
+      pdfDctTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
       testGroup "the size of a figure fitted to the column (root ADR 0440)" fitFigureTests,
@@ -60,5 +63,6 @@ tests =
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
       noBreakProductTests,
       openingIndentTests,
-      fitCharactersTests
+      fitCharactersTests,
+      dropCapsTests
     ]

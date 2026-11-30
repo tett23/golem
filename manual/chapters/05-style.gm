@@ -1265,6 +1265,53 @@ color = "accent"
 このマニュアルは、傍注の領域を取るために一行の字数を減らしています。
 傍注の領域は小口側の余白の中に収まる必要があるからです。
 
+@label bibliography-styles
+## 参考文献のスタイル
+
+引用の印と参考文献の一覧の書式は、[code: \[bibliography\]] の [code: style] で選びます[index reading=さんこうぶんけんのすたいる: 参考文献のスタイル]。
+[code: style] を書かなければ、[code: golem] の番号の書式で組みます。
+このマニュアルの参考文献も、この書式です。
+
+```toml
+[bibliography]
+style = "apa"
+```
+
+名前で選べるスタイルは、次の八つです。
+二次資料の書誌例で確かめたスタイルは、投稿の前に、投稿先の規定と照らしてください。
+
+| 名前 | 書式 | 引用 | 書誌例の出どころ |
+| --- | --- | --- | --- |
+| [code: golem] | 既定の書式 | 番号 | Golem の仕様 |
+| [code: ieee] | IEEE Reference Guide | 番号 | 一次資料 |
+| [code: vancouver] | NLM の見本の書式 | 番号 | 一次資料 |
+| [code: sist02] | SIST 02 | 番号 | 一次資料 |
+| [code: unified-linguistics] | Unified Style Sheet for Linguistics | 著者と年 | 一次資料 |
+| [code: chicago-notes-bibliography] | Chicago 18 版の注と書誌 | 注 | 二次資料 |
+| [code: chicago-author-date] | Chicago 18 版の著者と年 | 著者と年 | 二次資料 |
+| [code: apa] | APA 7 版 | 著者と年 | 二次資料 |
+
+投稿先の書式がこの中に無ければ、[code: \[bibliography.styles.<名前>\]] にスタイルを宣言して、その名前を選びます。
+いちばん早いのは、近い書式の同梱のスタイルを写して直すことです。
+同梱のスタイルの宣言は、Golem のリポジトリの [code: modules/golem-project/data/bibliography/] に、名前ごとのファイルで置いてあります。
+
++ 近い書式のファイル（たとえば [code: apa.toml]）の [code: \[bibliography.styles.apa\]] の行から後を、[code: style.toml] の末尾に写します。
++ [code: \[bibliography.styles.apa\]] で始まる表の名前の [code: apa] を、すべて自分の名前（たとえば [code: journal]）に変えます。決まった名前のままでは宣言できず、G03305 のエラーになります。
++ [code: style] を、変えた名前にします。
++ 欄の順、区切り、括弧、名前の書き方を、投稿先の規定に合わせて直します。
+
+宣言は、文献の種類ごとの欄の並び（[code: pieces]）、引用の印の書式（[code: citation]）、名前の書き方（[code: names.author]）などの表です。
+[code: \{title\}] のような差し込みの値が無い片は、前後の句読点ごと組みません。
+必要な項目が足りない宣言は、G03006 のエラーで、足りない項目の名前を示します。
+
+[code: citation-mode = "note"] のスタイルでは、本文の引用が注になります。
+注の本文には [code: citation] の書式で文献を組み、同じ文献を別の注で二度目から引くと [code: subsequent] の書式になります。
+[code: subsequent] の [code: \{first-note\}] は、その文献を最初に引いた注の番号です（「前掲注（3）」など）。
+書き手が書いた注の中の引用は、新しい注を作らず、その場に文献を組みます。
+
+日本語の著者を五十音順に並べるときは、書誌データの名前に読みを [code: golem-sort-key] で書きます。
+Golem は漢字の読みを推し量らないので、読みが無ければ文字の符号の順に並べ、G03306 の警告を出します。
+
 @label toc-styles
 ## 目次の項目の書式
 

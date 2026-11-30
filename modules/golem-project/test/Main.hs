@@ -1,5 +1,9 @@
 module Main (main) where
 
+import Bibliography0475RoundtripSpec qualified
+import BibliographyExamplesSpec qualified
+import BibliographyRequirementsSpec qualified
+import BibliographyStyleSpec qualified
 import ColophonSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
@@ -1013,6 +1017,10 @@ tests =
             (Map.lookup 1 (stHeadings st) >>= hsSize) @?= Just (Abs (16 * 65536)),
       TitleFormatSpec.tests,
       FitCharactersSpec.tests,
+      Bibliography0475RoundtripSpec.tests,
+      BibliographyRequirementsSpec.tests,
+      BibliographyExamplesSpec.tests,
+      BibliographyStyleSpec.tests,
       VarsSpec.tests,
       testCase "dimensions" $ do
         parseDim "1pt" @?= Just (Abs 65536)
@@ -2721,6 +2729,7 @@ localStyleTests =
               "opening-indent" -> "half"
               "line-number-interval" -> "5"
               "drop-lines" -> "2"
+              "drop-gap" -> "2pt"
               "fit-characters" -> "4"
               _ -> "x"
             known k key = not (isLeftE (localStyleDef k [(key, LocalWord (valueOf key))]))

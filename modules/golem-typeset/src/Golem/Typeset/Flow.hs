@@ -68,6 +68,7 @@ module Golem.Typeset.Flow
     openingIndent,
     -- the paragraphs of fit-characters (root ADR 0466)
     fitItems,
+    dropCapMetrics,
     fitCharacterWarnings,
     fixpoint,
     fixpointWith,
@@ -134,6 +135,7 @@ import Golem.Assemble
 import Golem.Assemble.ListMarkers
 import Golem.Assemble.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
 import Golem.Bibliography (EntryPart (..))
+import Golem.Doc.Citation (citationCount)
 import Golem.Doc.FigureWidth (figureWidthSp, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Doc.Url (checkUrl)
@@ -164,7 +166,7 @@ import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeom
 import Golem.Length qualified as L
 import Golem.Numerals (circled)
 import Golem.Numerals.Format (renderMarkFormat)
-import Golem.Numerals.Notation (writeNumber)
+import Golem.Numerals.Notation (notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Files (Files (..))
@@ -805,10 +807,14 @@ layoutFigures reuse numbered inp geom fonts figures = do
               let pagesResult = paginateBuilt inp geom capacity built
                   pages = fromRight [] pagesResult
                   errors =
-                    [ diagnostic "G07125" Error sp ("脚注の印、区切りの領域と脚注本文の一行が " <> T.pack (show n) <> " 行の段に収まりません")
+                    [ diagnostic "G07145" Error source ("ドロップキャップの先頭 " <> T.pack (show n) <> " 行を空の段にも配置できません")
                     | p <- pages,
-                      UnplaceableFootnote (NoteId sp _) n <- poUnmet p
+                      UnplaceablePrefix source n <- poUnmet p
                     ]
+                      <> [ diagnostic "G07125" Error sp ("脚注の印、区切りの領域と脚注本文の一行が " <> T.pack (show n) <> " 行の段に収まりません")
+                         | p <- pages,
+                           UnplaceableFootnote (NoteId sp _) n <- poUnmet p
+                         ]
                       <> separatorHoldErrors built pages
                in case pagesResult of
                     Left ds -> Left (ds <> bCaptionWarnings built)
@@ -846,7 +852,7 @@ layoutFigures reuse numbered inp geom fonts figures = do
           tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
           -- the page number of each entry as set, for the text of its link (docs/adr/0267)
           tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
-       in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> concat [ds | (_, Left ds) <- placed] of
+       in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> (if numbered then citationNoteNumberDiagnostics (piStyleFile inp) built else []) <> concat [ds | (_, Left ds) <- placed] of
             [] ->
               let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> (if numbered then chapterPageNoteWarnings inp (pageNoteNumbers pages built0) else [])) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty
                   -- the text frames, once, on the settled pages (root ADR 0438)
@@ -912,7 +918,7 @@ separatorSpans built = Set.fromList [uSpan u | (_, u) <- bUnits built, USeparato
 paginateBuilt :: PdfInput -> PageGeometry -> Int -> Built -> Either [Diagnostic] [PageOutAt Sp]
 paginateBuilt inp geom capacity built
   | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysical settings (bRetainedFlow built)) (bFreePages built))
-  | otherwise = Right (map normalize (paginateAvoiding (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
+  | otherwise = Right (map normalize (paginateHardPrefixes (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
   where
     pitch = pgLinePitch geom
     face = pgFontSize geom
@@ -925,6 +931,7 @@ paginateBuilt inp geom capacity built
     settings = physicalSettings inp geom capacity built
     atLine ident = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) ident (bLineSpans built)
     physicalError failure = case failure of
+      PhysicalPrefixTooTall source n -> diagnostic "G07145" Error source ("ドロップキャップの先頭 " <> T.pack (show n) <> " 行を空の段にも配置できません")
       PhysicalLineTooTall ident ->
         let (sp, name) = fromMaybe (atLine ident, "body") (paraOfLine built ident)
          in diagnostic "G07129" Error sp ("段落スタイル " <> name <> " の一行が段に収まりません")
@@ -936,10 +943,33 @@ paginateBuilt inp geom capacity built
       PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
 
+-- | Actual composed drop-cap prefixes, updated after causal recomposition.
+hardPrefixes :: Built -> Map Int (Int, SrcSpan)
+hardPrefixes built =
+  Map.fromList
+    [ (ident, (n, uSpan (cuUnits composedUnits Map.! index)))
+    | (index, ident) <- Map.toList firsts,
+      Just composed <- [fmap fst (Map.lookup index (cuBesides (bComposed built))) <|> Map.lookup index (cuSingles (bComposed built))],
+      Just (n, _) <- [cDropInset composed]
+    ]
+  where
+    composedUnits = bComposed built
+    firsts =
+      Map.union
+        (bUnitFirsts built)
+        ( Map.fromList
+            ( concat
+                [ snd (mapAccumL (\ident index -> let (c, _) = cuBesides composedUnits Map.! index in (ident + length (cLines c), (index, ident))) (firstId + 1) (besideParagraphs (cuUnits composedUnits) (cuBesides composedUnits) figure))
+                | figure <- Map.keys (cuFigures composedUnits),
+                  Just firstId <- [Map.lookup figure (bUnitFirsts built)]
+                ]
+            )
+        )
+
 -- | Resolve the same physical geometry for a causal trial and final pagination.
 physicalSettings :: PdfInput -> PageGeometry -> Int -> Built -> PhysicalSettings
 physicalSettings inp geom capacity built =
-  PhysicalSettings pitch face height (fromIntegral (max 0 (adjustLimit geom - 1)) * pitch + face) (fromIntegral (pgNoteSeparator geom) * pitch) (fmap (\n -> fromIntegral n * pitch) (pageColumnSet (piStyle inp) geom)) (bLinePitches built) (Map.map slSize (bLines built)) (bBoxPadding built) (bWrappedBefore built) headingBounds Nothing (separatorSpans built) (avoidAcross inp geom built)
+  PhysicalSettings pitch face height (fromIntegral (max 0 (adjustLimit geom - 1)) * pitch + face) (fromIntegral (pgNoteSeparator geom) * pitch) (fmap (\n -> fromIntegral n * pitch) (pageColumnSet (piStyle inp) geom)) (bLinePitches built) (Map.map slSize (bLines built)) (bBoxPadding built) (bWrappedBefore built) headingBounds Nothing (separatorSpans built) (avoidAcross inp geom built) (hardPrefixes built)
   where
     pitch = pgLinePitch geom
     face = pgFontSize geom
@@ -1010,6 +1040,30 @@ renumberPageNotes pages built
       other -> other
     partLine pl = pl {ptLine = line (ptLine pl)}
     setLine sl = sl {slLine = line (slLine sl), slNotes = [(k, map line ls) | (k, ls) <- slNotes sl], slSidenotes = [(sp, map partLine ls) | (sp, ls) <- slSidenotes sl]}
+
+{- | Check only composed deferred marks after the actual page numbers settle.
+An out-of-range S1 number may become representable on its final page.
+-}
+citationNoteNumberDiagnostics :: FileId -> Built -> [Diagnostic]
+citationNoteNumberDiagnostics styleFile built =
+  nubOrdOn
+    (\diagnosis -> (diagSpan diagnosis, diagMessage diagnosis))
+    [ diagnostic "G03006" Error (mkSpan styleFile 0 0) ("差し込み {first-note} の数を " <> name <> " で表せません: " <> T.pack (show number))
+    | line <- lines',
+      Box _ box <- lineItems line,
+      Just mark <- [bcMark box],
+      Just (CiteNoteMarkNumber _ number _ _ (Just name)) <- [mbNumber mark],
+      Just notation <- [if name == "ordinal-en" then Just ordinalEnNotation else notationNamed name],
+      null (writeNumber notation (toInteger number))
+    ]
+  where
+    lines' =
+      concatMap setLines (Map.elems (bLines built))
+        <> concatMap (concatMap (setLines . snd)) (Map.elems (bTableLines built))
+        <> concatMap (map ptLine . pfCaption) (Map.elems (bFigures built))
+        <> concatMap (map ptLine . ciCaption) (Map.elems (bCodes built))
+        <> concatMap (map ptLine . ccLines) (Map.elems (bTableCaptions built))
+    setLines set = slLine set : concatMap snd (slNotes set) <> concatMap (map ptLine . snd) (slSidenotes set)
 
 {- | The number each note and sidenote takes on its page (docs/adr/0383),
 by its channel and its number in the book: its place among the marks in
@@ -1136,6 +1190,7 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       DroppedBlank sp -> [infoDiagnostic "G07047" sp "段の先頭に来た @blank-line の空きを捨てました"]
       -- G07142 is an error of the layout (root ADR 0456)
       UnplacedBlock _ -> []
+      UnplaceablePrefix {} -> []
       TallHeading i n room ->
         [ notice "G07100" sp ("見出しが段に入りません（" <> name <> "。見出しは " <> T.pack (show n) <> " 行、段の残りは " <> T.pack (show room) <> " 行）")
         | Just (sp, name) <- [Map.lookup i names]
@@ -1771,9 +1826,12 @@ it has none; a URL is in the character style url (golem-doc ADR 0005),
 and a link when it passes the checks of [link] (docs/adr ADR 0182).
 -}
 bibliographyLines :: Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
-bibliographyLines bib cites =
+bibliographyLines = bibliographyLinesWithLabels (\_ n -> "[" <> T.pack (show n) <> "] ")
+
+bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
+bibliographyLinesWithLabels labelFor bib cites =
   -- the number its own inline: the label of the entry (docs/adr ADR 0183)
-  [ Text sp0 ("[" <> T.pack (show n) <> "] ") : merged (fromMaybe [EntryText k] (Map.lookup k bib))
+  [ [Text sp0 label | let { label = labelFor k n }, not (T.null label)] <> merged (fromMaybe [EntryText k] (Map.lookup k bib))
   | (k, n) <- cites
   ]
   where
@@ -1781,6 +1839,7 @@ bibliographyLines bib cites =
     merged = \case
       EntryText a : EntryText b : rest -> merged (EntryText (a <> b) : rest)
       EntryText a : rest -> Text sp0 a : merged rest
+      EntryStyled name parts : rest -> CharStyle sp0 name (merged parts) : merged rest
       EntryUrl u : rest
         | Nothing <- checkUrl u -> Link sp0 u [CharStyle sp0 "url" [Text sp0 u]] : merged rest
         | otherwise -> CharStyle sp0 "url" [Text sp0 u] : merged rest
@@ -2617,7 +2676,11 @@ data Unit = Unit
     -- | the /Lang of the element of the unit, of a block with a language (docs/adr ADR 0187)
     uLang :: Maybe Text,
     -- | the box of a paragraph at the top of the document of a style with one (docs/adr/0271)
-    uBox :: Maybe UnitBox
+    uBox :: Maybe UnitBox,
+    -- | Explicit S1 note context of a chapter-note paragraph, when prepared.
+    uNoteCitationContext :: Maybe NoteCitationContext,
+    -- | The immutable occurrence of the source document in the book.
+    uDocumentIndex :: Int
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
@@ -2965,8 +3028,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
       let style = styleOf fid
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
-          start = [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing | Just st <- [Map.lookup k sections]]
-       in (start <>) <$> blocks style [] True n bs
+          start = [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | Just st <- [Map.lookup k sections]]
+       in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
     there (golem-driver ADR 0026) -}
@@ -2976,9 +3039,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
           us = concat uss
        in (n',) $ case reverse docs of
             (Document fid _ : _)
-              | let notes = [notesList ChannelNote (notesTitle lang) (noteStyleFor PlaceChapterEnd (styleOf fid)) (concatMap documentNotes docs) | stNotesPlacement (styleOf fid) == PlaceChapterEnd]
+              | let notes = [notesList ChannelNote (notesTitle lang) (noteStyleFor PlaceChapterEnd (styleOf fid)) [(k, sp, number, paragraphs) | (k, d) <- idocs, (sp, number, paragraphs) <- documentNotes d] | stNotesPlacement (styleOf fid) == PlaceChapterEnd]
                     -- the endnotes after the notes, always (root ADR 0412)
-                    endnotes = notesList ChannelEndnote (endnotesTitle lang) (endnoteStyle (styleOf fid)) (concatMap documentEndnotes docs),
+                    endnotes = notesList ChannelEndnote (endnotesTitle lang) (endnoteStyle (styleOf fid)) [(k, sp, number, paragraphs) | (k, d) <- idocs, (sp, number, paragraphs) <- documentEndnotes d],
                 not (all null notes) || not (null endnotes) ->
                   let (breaks, body) = span isBreakUnit (reverse us)
                    in reverse body <> concat notes <> endnotes <> reverse breaks
@@ -2994,19 +3057,23 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
     notesList ch title style notes =
       case notes of
         [] -> []
-        ns@((sp, _, _) : _) ->
+        ns@((documentIndex, sp, _, _) : _) ->
           let -- the paragraph styles of [notes] heading-style and body-style (docs/adr/0366)
               (titleLook, titleSource) = notesTitleLook lang style geom
               bodyStyle = stNotesBodyStyle style
               look = noteBodyLook style geom
               source = noteBodySource style
-           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing
+           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex
                 -- the first paragraph after the mark, the others without one and without space between (docs/adr/0263)
                 : concat
-                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing
-                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing | more <- rest]
-                  | (nsp, n, para0 : rest) <- ns
+                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k
+                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
+                  | (k, nsp, n, para0 : rest) <- ns
                   ]
+          where
+            noteContext k targetSpan n offset
+              | Map.null (bookNoteCitationPieces book) = Nothing
+              | otherwise = Just (NoteCitationContextInDocument targetSpan (case ch of ChannelNote -> FootnoteChannel; ChannelSidenote -> SidenoteChannel; ChannelEndnote -> EndnoteChannel) n offset k)
     {- a list of blocks inside the lists @ctx@, from the list number @n@,
     with the spaces before and after of paragraphs when @spaced@ (not in a
     definition list): in a list item, paragraphs are not indented by their
@@ -3101,7 +3168,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
       Just (Block _ _ _ a)
         | g <- gapLines style ctx spaced a b,
           g > 0 ->
-            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing]
+            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0]
       _ -> []
     {- the grid lines between two blocks (docs/adr/0189): only the blank
     lines across them; none before a forced break or a control of page
@@ -3132,7 +3199,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
     blockUnits style ctx n (Block sp lbl blang body) =
-      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing
+      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
        in case body of
@@ -3184,7 +3251,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
                         (face, ind) = paraLook style geom st
                      in (unit (UTocEntry (teLevel e) (teSpan e) ind 0) Nothing (bookNumberedTitle book (Just (teLevel e)) lang (teSpan e) (teNumber e) (teTitle e)) face {lkLink = Just (LinkTo (DestHeading (teSpan e)))} SourceGrid) {uParaStyle = st, uRules = paraRules style st}
                   spaceOf key dimKey st = paragraphSpace style st key dimKey
-                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing | g > 0]
+                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | g > 0]
                   -- the spaces before the first entry, between the entries and after the last (docs/adr/0264)
                   between a b
                     | styleOf' a == styleOf' b = spaceOf psSpaceBetween psSpaceBetweenDim (styleOf' b)
@@ -3214,7 +3281,14 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
               let (face, ind) = paraLook style geom st
                   locators = maybe False channelLocators (Map.lookup name (bookChannelDecls book))
                in (n + 1, inFrame (frame n FChannel) [(unit (UPara (if null ctx then ind else noIndent)) Nothing is face (paraSizeSource style st)) {uParaStyle = st} | is <- channelLines (pgVertical geom) pageOf locators (channelAt book sp)])
-            ChannelOutput BibliographyOutput -> (n + 1, inFrame (frame n FBibliography) [plainUnit (UPara noIndent) Nothing is | is <- bibliographyLines bib (bibliographyAt book sp)])
+            ChannelOutput BibliographyOutput ->
+              let at = Just (spanFile sp, sp)
+                  hanging = case bookBibliographyHangingIndent book of
+                    Nothing -> 0
+                    Just (BibliographyIndentSp amount) -> Sp amount
+                    Just (BibliographyIndentZw ratio) -> L.zwToSp (pgFontSize geom) ratio
+                  indent = noIndent {inStart = hanging, inFirst = -hanging}
+               in (n + 1, inFrame (frame n FBibliography) [plainUnit (UPara indent) Nothing is | is <- bibliographyLinesWithLabels (bibliographyLabelFor book at) (bibliographyEntriesFor book at bib) (bibliographyAt book sp)])
             ForcedBreak k -> (n, [plainUnit (UBreak k) Nothing []])
             PageControl (NoBreakLines 0) -> (n, [])
             PageControl c -> (n, [plainUnit (UPageControl c) Nothing []])
@@ -3336,7 +3410,12 @@ data Composed = Composed
     -- | The source prefix already committed by causal free wrapping.
     cItemStart :: Int,
     cReflowed :: Bool,
-    cActualIndents :: Maybe [Sp]
+    cActualIndents :: Maybe [Sp],
+    -- | the lines occupied by a drop cap and their extra inset (root ADR 0465)
+    cDropInset :: Maybe (Int, Sp),
+    cDropPrefix :: Int,
+    -- | extra start inset retaining the initial beside a varying exclusion
+    cDropCorrections :: [Sp]
   }
 
 {- | The environment in which the units of the body are set (docs/adr/0173):
@@ -3360,7 +3439,8 @@ data FlowEnv = FlowEnv
     -- | where the characters of a text are in the sources (docs/adr ADR 0195)
     feSourceAt :: SrcSpan -> Text -> Int -> Int,
     -- | with notes numbered per page, how many notes and sidenotes the book has (docs/adr/0383)
-    feMarkReserve :: Maybe (Int, Int)
+    feMarkReserve :: Maybe (Int, Int),
+    feDocumentIndex :: Int
   }
 
 flowEnv :: PdfInput -> PageGeometry -> LoadedFonts -> Assumed -> FlowEnv
@@ -3381,12 +3461,24 @@ flowEnv inp geom fonts assumed = fe
           feBodyEnv = body,
           feTocReserve = fst (tocMetrics body) + 2 * fs,
           feSourceAt = sourceAt (Map.map (TE.encodeUtf8 . sfText) (projectSources (piProject inp))),
-          feMarkReserve = if stNotesNumbering style == NumberPerPage then Just (noteCounts (piBook inp)) else Nothing
+          feMarkReserve = if stNotesNumbering style == NumberPerPage then Just (noteCounts (piBook inp)) else Nothing,
+          feDocumentIndex = 0
         }
+
+-- | Attach one prepared S1 note's immutable structural occurrence lookup.
+noteCitationEnv :: FlowEnv -> NoteCitationContext -> ComposeEnv -> ComposeEnv
+noteCitationEnv fe context env
+  | Map.null (bookNoteCitationPieces book) = env
+  | otherwise = env {ceCiteOrdinal = nccOccurrence context, ceCitePiecesAt = Just (\ordinal -> resolvedNoteCitationPieces book scoped {nccOccurrence = ordinal})}
+  where
+    book = piBook (feInput fe)
+    scoped = case context of
+      NoteCitationContext sp channel number occurrence -> NoteCitationContextInDocument sp channel number occurrence (feDocumentIndex fe)
+      NoteCitationContextInDocument {} -> context
 
 -- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
 lookEnv :: FlowEnv -> Look -> ComposeEnv
-lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l}
+lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
 mark of the note it is on, followed as an index mark by its span (root
@@ -3406,6 +3498,16 @@ pageNumberedNote book l = case Map.lookup l (bookLabels book) >>= ltNote of
   Just (NoteTarget FootnoteChannel n) -> Just (ChannelNote, n)
   Just (NoteTarget SidenoteChannel n) -> Just (ChannelSidenote, n)
   _ -> Nothing
+
+{- | A bibliography first-note target by its source and S1 number (root
+ADR 0470). Page-local footnotes have unique book numbers (root ADR 0383),
+including when a plugin emits several at one source. Endnotes are not
+numbered per page and must not use this reservation.
+-}
+pageNumberedCiteNote :: Book -> SrcSpan -> Int -> Maybe (NoteChannel, Int)
+pageNumberedCiteNote book =
+  let targets = Map.fromList [((sp, n), (ChannelNote, n)) | (ChannelNote, n, sp) <- bookNoteSites book]
+   in \sp n -> Map.lookup (sp, n) targets
 
 -- | The label of each note that has one, by the span of the note (root ADR 0422).
 noteLabelSpans :: Book -> Map SrcSpan Text
@@ -3453,7 +3555,7 @@ withDocStyle st e = e {ceRestyle = restyle st, ceRubyReading = styledReading st,
 
 -- | The composition of the text of a unit: its look, its document's style and the aki set of its paragraph style.
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
-unitEnv fe u = (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u)))) {ceAkiSet = akiSetOf (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
+unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
   where
     exceptionsOf = if madeByGolem u then id else withFileExceptions fe (spanFile (uSpan u))
 
@@ -3509,8 +3611,12 @@ unitLabelLink u = listToMaybe [LinkTo (DestNoteMark (NoteId sp 0)) | Frame _ (FE
 M of each list; a unit in lists is indented by them (golem-driver ADR 0013).
 -}
 flowUnits :: FlowEnv -> ([(Int, Unit)], Map Int Sp)
-flowUnits fe = ([(i, (withFit (withBox (withReserve (withListIndent u)))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] rawUnits], widths)
+flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u))))) {uIndex = i}) | (i, u) <- zip [0 :: Int ..] rawUnits], widths)
   where
+    -- Split off the initial grapheme without losing its inline wrappers.
+    withDrop u = case (uKind u, unitDropLines u, splitInitialText (uInlines u)) of
+      (UPara (Indent start _ end align), Just _, Just (capText, rest)) -> u {uKind = UPara (Indent start 0 end align), uInlines = capText <> rest}
+      _ -> u
     {- a paragraph fitted to its fit-characters is one line, ragged, put by
     its align (root ADR 0466); one that is not fitted keeps its align -}
     withFit u = case uKind u of
@@ -3606,8 +3712,8 @@ sidenotes and index marks. A unit in a box is composed and broken as with
 hanging-punctuation = false: its edge is the inner edge of the box, not the
 type area (docs/adr/0279).
 -}
-composeUnit :: FlowEnv -> Map Int Sp -> (Int -> Sp) -> Unit -> Composed
-composeUnit fe widths lineWidth u =
+composeUnit :: FlowEnv -> Map Int Sp -> (Int -> Sp) -> (Int -> Sp) -> Unit -> Composed
+composeUnit fe widths lineWidth lineStart u =
   let boxed = isJust (uBox u)
       env = unitTextEnv fe u
       params
@@ -3616,7 +3722,11 @@ composeUnit fe widths lineWidth u =
       marker = markerItems env (listInner widths u) u
       -- the anchors count the items of the text; the marker comes first
       shift = length marker
-      (textItems0, anchors0) = composeInlines env (uInlines u)
+      capComposition = dropComposition fe u
+      (textItems0, anchors0) = maybe (composeInlines env (uInlines u)) (\(_, _, its, as) -> (its, as)) capComposition
+      inset = (\(n, cut, _, _) -> (n, cut)) <$> capComposition
+      corrections = dropStartCorrections (maybe 0 fst inset) lineStart
+      actualWidth k = lineWidth k - dropInsetAt inset k - dropCorrectionAt corrections k
       {- numbered per page, the mark of a note at the end of a chapter is one
       box of the reserved width (docs/adr/0383); one box too when its
       number is set flat (docs/adr/0381) -}
@@ -3628,15 +3738,104 @@ composeUnit fe widths lineWidth u =
         Just n | not (fitBroken u), Just (fitted, at) <- fitItems env (fitWidth n u) textItems1 -> (fitted, map (anchorAt at) anchors0)
         _ -> (textItems1, anchors0)
       items = marker <> textItems
-      breaks = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) lineWidth items
-      lines' = brLines breaks
-   in Composed lines' (unitNotes fe u anchors) (unitSidenotes fe u shift anchors) (unitMarks fe u shift anchors) anchors items shift (brPositions breaks) 0 False Nothing
+      breaks = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) actualWidth items
+      lines' = padDropLines (maybe 0 fst inset) actualWidth (brLines breaks)
+   in Composed lines' (unitNotes fe u anchors) (unitSidenotes fe u shift anchors) (unitMarks fe u shift anchors) anchors items shift (brPositions breaks) 0 False Nothing inset (maybe 0 (\(_, _, its, _) -> length (takeWhile (\case Box 0 _ -> True; _ -> False) its)) capComposition) corrections
 
 {- | The environment the text of a unit is composed in: a unit in a box
 with hanging-punctuation = false (docs/adr/0279).
 -}
 unitTextEnv :: FlowEnv -> Unit -> ComposeEnv
 unitTextEnv fe u = (unitEnv fe u) {ceSizeSource = uSource u, ceSite = unitSiteOf u, ceHanging = ceHanging (unitEnv fe u) && isNothing (uBox u)}
+
+-- | Applicable drop caps, excluding later kept source lines and the fit conflict (root ADR 0465).
+unitDropLines :: Unit -> Maybe Int
+unitDropLines u = case uKind u of
+  UPara _
+    | topParagraph u,
+      maybe True (== 0) (uStanza u),
+      Just d <- paraStyle (uStyle u) (uParaStyle u),
+      Just n <- psDropLines d,
+      isNothing (psFitCharacters d),
+      isJust (splitInitialText (uInlines u)) ->
+        Just n
+  _ -> Nothing
+
+-- | The inset of a body line beside its drop cap (root ADR 0465).
+dropInsetAt :: Maybe (Int, Sp) -> Int -> Sp
+dropInsetAt inset k = case inset of
+  Just (n, width) | k < n -> width
+  _ -> 0
+
+{- | The initial is kept clear of the greatest start exclusion in its rows.
+The same start edge then protects it from every adjacent body row,
+including a row after a short figure ends (root ADR 0465 I4).
+-}
+dropStartCorrections :: Int -> (Int -> Sp) -> [Sp]
+dropStartCorrections n start =
+  let starts = [start k | k <- [0 .. n - 1]]
+      widest = maximum (0 : starts)
+   in map (widest -) starts
+
+-- | No extra inset after the initial's rows.
+dropCorrectionAt :: [Sp] -> Int -> Sp
+dropCorrectionAt corrections k = fromMaybe 0 (listToMaybe (drop k corrections))
+
+-- | Short drop-cap paragraphs reserve the empty rows of the initial (root ADR 0465).
+padDropLines :: Int -> (Int -> Sp) -> [Line] -> [Line]
+padDropLines n width ls = case ls of
+  template : _ -> ls <> [template {lineItems = [], lineRatio = 0, lineTarget = width k, lineExpansion = 0, lineProtrusion = (0, 0), lineOverflow = 0, lineEdge = (0, 0)} | k <- [length ls .. n - 1]]
+  [] -> []
+
+{- | Size and baseline shift of an initial (root ADR 0465), for n >= 1
+and positive cap-height ratios. Latin capitals align at the first and
+last baselines; the other initials align the outside edges of the em boxes.
+-}
+dropCapMetrics :: Bool -> Bool -> Sp -> Sp -> Int -> Rational -> Rational -> (Sp, Sp)
+dropCapMetrics vertical latin bodySize pitch n bodyCap initialCap =
+  let extra = fromIntegral (n - 1) * pitch
+      capitals = latin && not vertical
+      size = if capitals then Sp (round ((toRational (unSp bodySize) * bodyCap + toRational (unSp extra)) / initialCap)) else bodySize + extra
+      baseline
+        | capitals = negate extra
+        | vertical = Sp (unSp (bodySize - size) `div` 2)
+        | otherwise = L.zwToSp (bodySize - size) baselineRatio
+   in (size, baseline)
+
+{- | The initial grapheme placed beside the first n body lines. Its boxes
+have no advance in the body: their negative inner offset places them in
+the reserved inset. Both parts retain the leaves of the split inline
+structure, including the anchors of the body (root ADR 0465).
+-}
+dropComposition :: FlowEnv -> Unit -> Maybe (Int, Sp, [Item], [Anchor])
+dropComposition fe u = do
+  n <- unitDropLines u
+  (capText, rest) <- splitInitialText (uInlines u)
+  let env = unitTextEnv fe u
+      bodySize = lkSize (uLook u)
+      chosenLook = maybe (uLook u) (\name -> restyle (uStyle u) (uLook u) (CharStyle (uSpan u) name [])) (paraStyle (uStyle u) (uParaStyle u) >>= psInitialStyle)
+      initialFont look = look {lkFace = lkFace chosenLook, lkLatinFace = lkLatinFace chosenLook, lkSynthetic = lkSynthetic chosenLook, lkLatinSynthetic = lkLatinSynthetic chosenLook, lkSize = bodySize}
+      initialEnv = env {ceLook = initialFont chosenLook, ceRestyle = \look inline -> initialFont (ceRestyle env look inline)}
+      (initial, _) = composeInlines initialEnv capText
+      original = [(w, c) | Box w c <- initial]
+  (_, firstBox) <- listToMaybe original
+  let fonts = feFonts fe
+      geom = feGeom fe
+      pitch = fromMaybe (pgLinePitch geom) (paraStyle (uStyle u) (uParaStyle u) >>= resolvedParagraphPitch (uStyle u))
+      vertical = pgVertical geom
+      initialLook = bcLook firstBox
+      capHeight look text = fromMaybe 1 (listToMaybe [h | glyph <- lfShape fonts (shapingForFonts fonts False look (maybe 'H' fst (T.uncons text))) text, let h = lfCapHeight fonts (shFace glyph), h > 0])
+      latin = not vertical && maybe False (isLatin initialLook . fst) (T.uncons (bcText firstBox))
+      (size, baseline) = dropCapMetrics vertical latin bodySize pitch n (capHeight (uLook u) "H") (capHeight initialLook (bcText firstBox))
+      scaled = [(Sp (round (toRational (unSp w) * toRational (unSp size) / toRational (unSp (lkSize (bcLook c))))), c) | (w, c) <- original]
+      advance = sum (map fst scaled)
+      gap = maybe 0 (dimToSp bodySize) (paraStyle (uStyle u) (uParaStyle u) >>= psDropGap)
+      cut = advance + gap
+      prefix = [Box 0 c {bcLook = (bcLook c) {lkSize = size, lkBaselineShift = baseline}, bcPadStart = offset - cut, bcPadEnd = 0, bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0, bcSource = (uSource u, snd (bcSource c))} | ((_, c), offset) <- zip scaled (scanl (+) 0 (map fst scaled))]
+      (body, anchors) = composeInlines env rest
+      offsetLeaf = maximum (0 : [leafIndex (bcLeaf c) | (_, c) <- original])
+      shifted = [case item of Box w c -> Box w c {bcLeaf = (bcLeaf c) {leafIndex = leafIndex (bcLeaf c) + offsetLeaf}}; _ -> item | item <- body]
+  pure (n, cut, prefix <> shifted, map (anchorAt (+ length prefix)) anchors)
 
 {- | The fit-characters of a unit (root ADR 0466): of a paragraph at the
 top of the document, or of the body of @style put in place there, whose
@@ -3885,7 +4084,7 @@ notesTitleLook lang st geom = case stNotesHeadingStyle st of
 -- | The footnotes of a unit, each a paragraph of its own; none when the notes are at the end of the chapter (golem-driver ADR 0026).
 unitNotes :: FlowEnv -> Unit -> [Golem.Layout.Japanese.Anchor] -> [(NoteId, [Line])]
 unitNotes fe u anchors =
-  [ (k, footnoteLines fe (withFileExceptions fe (spanFile (noteIdSpan k)) (noteEnv fe (uStyle u))) (uStyle u) k n nbody)
+  [ (k, footnoteLines fe {feDocumentIndex = uDocumentIndex u} (withFileExceptions fe (spanFile (noteIdSpan k)) (noteEnv fe (uStyle u))) (uStyle u) k n nbody)
   | not (feNotesAtEnd fe),
     (_, k, n, nbody) <- noteAnchors anchors
   ]
@@ -3900,18 +4099,18 @@ footnoteLines fe env st0 k n ps =
   let st = noteStyleFor PlaceFoot st0
    in concat
         [ brLines (breakParagraph (adjustedParams st (stNotesBodyStyle st) (feParams fe)) (const (feMeasure fe)) (labelled (fst (composeInlines env' is))))
-        | (j, para) <- zip [0 :: Int ..] ps,
+        | (j, offset, para) <- zip3 [0 :: Int ..] (scanl (\count paragraph -> count + citationCount paragraph) 0 ps) ps,
           let (env', is) =
                 if j == 0
-                  then (env {ceSite = noteSite k, ceLabelInlines = noteMarkCount st (ceVertical env) (noteIdSpan k) n, ceLabelLink = Just (LinkTo (DestNoteMark k))}, withNoteMark st (ceVertical env) (noteIdSpan k) n para)
-                  else (env {ceSite = noteParagraphSite k j, ceLabelInlines = 0}, para),
+                  then (noteCitationEnv fe (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteSite k, ceLabelInlines = noteMarkCount st (ceVertical env) (noteIdSpan k) n, ceLabelLink = Just (LinkTo (DestNoteMark k))}, withNoteMark st (ceVertical env) (noteIdSpan k) n para)
+                  else (noteCitationEnv fe (NoteCitationContext (noteIdSpan k) FootnoteChannel n offset) env {ceSite = noteParagraphSite k j, ceLabelInlines = 0}, para),
           -- numbered per page, the mark at the start is one box of the reserved width (docs/adr/0383); set flat, one box too (docs/adr/0381)
           let labelled = if j == 0 && noteMarkBoxed st (ceVertical env) n then markLabelBox env' ChannelNote n else id
         ]
 
 -- | The sidenotes of a unit: the item index of the marker after the list marker, the span and the lines.
 unitSidenotes :: FlowEnv -> Unit -> Int -> [Golem.Layout.Japanese.Anchor] -> [(Int, SrcSpan, [PartLine])]
-unitSidenotes fe u shift anchors = [(i + shift, sp, sidenoteLines fe (uStyle u) sp n (concat snBody)) | AnchorSidenote i n sp snBody <- anchors]
+unitSidenotes fe u shift anchors = [(i + shift, sp, sidenoteLines fe {feDocumentIndex = uDocumentIndex u} (uStyle u) sp n (concat snBody)) | AnchorSidenote i n sp snBody <- anchors]
 
 -- | The index marks of a unit, those of its notes and sidenotes with the item of their marker.
 unitMarks :: FlowEnv -> Unit -> Int -> [Golem.Layout.Japanese.Anchor] -> [(Int, SrcSpan)]
@@ -3933,6 +4132,9 @@ sidenoteLines fe st sp n snBody =
       (_, snSize', _) = sidenoteMetrics st geom
       prefix = sidenotePrefix fe sp n
       snEnv = (withFileExceptions fe (spanFile sp) (sidenoteEnv fe st)) {ceSite = sidenoteSite sp n, ceLabelInlines = length prefix}
+      snParts = if (paraStyle st (Just "sidenote") >>= psLineBreaks) == Just KeepLines then splitAtLineBreaks (prefix <> snBody) else [prefix <> snBody]
+      offsets = Map.fromList (zip [0 :: Int ..] (scanl (\count part -> count + citationCount part) 0 snParts))
+      atOccurrence j = noteCitationEnv fe (NoteCitationContext sp SidenoteChannel n (Map.findWithDefault 0 j offsets))
       snParams = (adjustedParams st (Just "sidenote") (feParams fe)) {pEmergencyStretch = dimToSp snSize' (compEmergencyStretch (stComposition (piStyle (feInput fe))))}
       snMeasure = maybe 0 (rectW . fst) (pgSidenotes geom)
       -- numbered per page, the number at the start is one box of the reserved width (docs/adr/0383)
@@ -3940,7 +4142,7 @@ sidenoteLines fe st sp n snBody =
         MarkerNumber | j == 0, isJust (feMarkReserve fe) -> markLabelBox snEnv ChannelSidenote n
         _ -> id
    in -- the paragraph of the body, the number first, in the indents of sidenote (docs/adr/0367)
-      partLines st geom "sidenote" snMeasure (\j width is -> brLines (breakParagraph snParams width (labelled j (fst (composeInlines (if j == 0 then snEnv else snEnv {ceLabelInlines = 0}) is))))) [prefix <> snBody]
+      partLines st geom "sidenote" snMeasure (\j width is -> brLines (breakParagraph snParams width (labelled j (fst (composeInlines (atOccurrence j (if j == 0 then snEnv else snEnv {ceLabelInlines = 0})) is))))) [prefix <> snBody]
 
 -- | The composition of sidenotes: the role and size of the paragraph style sidenote of the document (docs/adr ADR 0014).
 sidenoteEnv :: FlowEnv -> Style -> ComposeEnv
@@ -4141,13 +4343,15 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
       | Just u@Unit {uKind = UPara _, uRules = (Nothing, Nothing), uBox = Nothing} <- Map.lookup j unitAt,
         sameItem u = do
           -- the exclusion and the frames of wrap around, the larger on each side (root ADR 0456)
-          let taken k =
-                let (s, e) = besideCut fe i j offset k
-                    narrow = if narrowed u distance k then besideTake fe ex u offset distance k else 0
-                 in if exSide ex == WrapStart then max narrow s + e else s + max narrow e
+          let lineCuts =
+                [ let (s, e) = besideCut fe i j offset k
+                      narrow = if narrowed u distance k then besideTake fe ex u offset distance k else 0
+                   in if exSide ex == WrapStart then (max narrow s, e) else (s, max narrow e)
+                | k <- [0 ..]
+                ]
               -- each line's width once: the line breaking asks for it again and again (root ADR 0464)
-              lineWidths = [feMeasure fe - taken k - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
-          c <- forceComposed (composeUnit fe widths (lineWidths !!) u)
+              lineWidths = [feMeasure fe - uncurry (+) (lineCuts !! k) - unitLineIndent pageFace (uKind u) k - unitEndIndent (uKind u) | k <- [0 ..]]
+          c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
           ((j, (c, offset)) :) <$> go (j + 1) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
       | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (j + 1) offset (distance + sum [gap | FSpace gap <- controls])
       | otherwise = pure []
@@ -4280,7 +4484,7 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
 order, for the tests of 'forceTable' (docs/adr ADR 0299).
 -}
 composedTables :: PdfInput -> PageGeometry -> LoadedFonts -> [Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])]
-composedTables inp geom fonts = [composeTable fe i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t | (i, u@Unit {uKind = UTable t}) <- fst (flowUnits fe)]
+composedTables inp geom fonts = [composeTable fe {feDocumentIndex = uDocumentIndex u} i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t | (i, u@Unit {uKind = UTable t}) <- fst (flowUnits fe)]
   where
     fe = flowEnv inp geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty)
 
@@ -4434,7 +4638,15 @@ numberedLines fe nextId u c indentOf =
       boxes = [LineBox lid [NoteBody key (length nls) | (key, nls) <- Map.findWithDefault [] k noteLines] (if k == 0 && cItemStart c == 0 then unitLabel u else []) (Map.findWithDefault [] k marksOf) (lineReach fe l) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]
       -- a line not justified moves by its alignment (docs/adr/0189)
       shiftOf k = A.lineShift (unitAlign u) (k == length ls - 1)
-      set = Map.fromList [(lid, SetLine l size (maybe (indentOf k) (!! k) (cActualIndents c) + shiftOf k l) (Map.findWithDefault [] k noteLines) (Map.findWithDefault [] k sidenoteLinesOf) (unitSpine u)) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]
+      -- The initial stays at the paragraph edge even when its body is aligned.
+      capAtEdge k l
+        | k == 0,
+          cItemStart c == 0,
+          cDropPrefix c > 0 =
+            let (cap, rest) = splitAt (cDropPrefix c) (lineItems l)
+             in l {lineItems = [case item of { Box w box -> Box w box {bcPadStart = bcPadStart box - shiftOf k l}; _ -> item } | item <- cap] <> rest}
+        | otherwise = l
+      set = Map.fromList [(lid, SetLine (capAtEdge k l) size (maybe (indentOf k + dropInsetAt (cDropInset c) k + dropCorrectionAt (cDropCorrections c) k) (!! k) (cActualIndents c) + shiftOf k l) (Map.findWithDefault [] k noteLines) (Map.findWithDefault [] k sidenoteLinesOf) (unitSpine u)) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]
    in (boxes, set)
 
 {- | A rule of a paragraph or heading for pagination (golem-driver ADR
@@ -4660,7 +4872,10 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
                 any (\k -> if free && isJust (cActualIndents c) then lineTarget (cLines c !! k) <= 0 else feMeasure fe - (if narrowed j off distance k then takes j off distance k else 0) - unitLineIndent fs (uKind (unitAt Map.! j)) k - unitEndIndent (uKind (unitAt Map.! j)) <= 0) [0 .. length (cLines c) - 1]
               ]
             (nextId', allBoxes, sets, wrappedBefore) = foldl go (nextId + 1, [], Map.empty, Map.empty) parasAt
-            narrowCount = if free then length (takeWhile id [narrowed j off distance k | (j, c, off, distance, _) <- parasAt, k <- [0 .. length (cLines c) - 1]]) else exLines ex
+            naturalCount = if free then length (takeWhile id [narrowed j off distance k | (j, c, off, distance, _) <- parasAt, k <- [0 .. length (cLines c) - 1]]) else exLines ex
+            starts = scanl (+) 0 [length (cLines c) | (_, c, _, _, _) <- parasAt]
+            initialEnd = maximum (naturalCount : [at + n | ((_, c, _, _, _), at) <- zip parasAt starts, at < naturalCount, Just (n, _) <- [cDropInset c]])
+            narrowCount = if free then naturalCount else initialEnd
             (beside, continued) = splitAt narrowCount allBoxes
             extent = if free then pfExclusionLength pf else fromIntegral (exLines ex) * pagePitch
          in nb
@@ -4711,7 +4926,7 @@ keep-last-lines and keep-all-lines, those of body when not written.
 -}
 keepOf :: Unit -> Keep
 keepOf u = case unitParaStyle u of
-  Just d -> Keep (fromMaybe 2 (psKeepFirstLines d)) (fromMaybe 2 (psKeepLastLines d)) (fromMaybe False (psKeepAllLines d))
+  Just d -> Keep (max (if isNothing (uStanza u) then fromMaybe 0 (unitDropLines u) else 0) (fromMaybe 2 (psKeepFirstLines d))) (fromMaybe 2 (psKeepLastLines d)) (fromMaybe False (psKeepAllLines d))
   Nothing -> defaultKeep
 
 {- | Whether a paragraph takes keep-with-next and page-break
@@ -4943,12 +5158,13 @@ buildFlow inp geom fonts images prev assumed = do
       isTable u = case uKind u of
         UTable {} -> True
         _ -> False
-      tableUnits = [(i, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
+      tableUnits = [(i, uDocumentIndex u, spanFile (uSpan u), uStyle u, lkLang (uLook u), t) | (i, u@Unit {uKind = UTable t}) <- units]
   _ <- mapper (\(_, (pf, _, _, _)) -> evaluate (length (show (map (lineRatio . ptLine) (pfCaption pf))))) (Map.toList figures)
   -- the lines under the frames of wrap around are shorter by their cuts (root ADR 0438)
   let cutWidth i k = maybe 0 (uncurry (+)) (Map.lookup i (asCuts assumed) >>= Map.lookup k)
-  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (forceComposed (composeUnit fe widths (\k -> unitLineWidth fe (uKind u) k - cutWidth i k) u)) pure (reused cuSingles i)) rest
-  tables <- Map.fromList <$> mapper (\(i, fid, st, l, t) -> maybe (let r = composeTable fe i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (reused cuTables i)) tableUnits
+      startCut i k = maybe 0 fst (Map.lookup i (asCuts assumed) >>= Map.lookup k)
+  singles <- Map.fromList . zip (map fst rest) <$> mapper (\(i, u) -> maybe (forceComposed (composeUnit fe widths (\k -> unitLineWidth fe (uKind u) k - cutWidth i k) (startCut i) u)) pure (reused cuSingles i)) rest
+  tables <- Map.fromList <$> mapper (\(i, documentIndex, fid, st, l, t) -> maybe (let r = composeTable fe {feDocumentIndex = documentIndex} i fid st l t in forceTable r >> pure (i, r)) (pure . (i,)) (reused cuTables i)) tableUnits
   -- Numbering is pure and can be repeated for an uncommitted physical
   -- paragraph trial without reshaping its source or changing a snapshot.
   let ownedControls =
@@ -5099,7 +5315,7 @@ rebreakComposed fe u width start source =
   let boxed = isJust (uBox u)
       params = if boxed then (feParams fe) {pProtrusion = compProtrusion (stComposition (piStyle (feInput fe)))} else feParams fe
       result = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) width (drop start (cItems source))
-   in source {cLines = brLines result, cBreakPositions = map (+ start) (brPositions result), cItemStart = start, cReflowed = True, cActualIndents = Nothing}
+   in source {cLines = brLines result, cBreakPositions = map (+ start) (brPositions result), cItemStart = start, cReflowed = True, cActualIndents = Nothing, cDropInset = Nothing, cDropCorrections = []}
 
 itemAfterBreak :: Composed -> Int -> Int
 itemAfterBreak source index = skip (index + 1) (drop (index + 1) (cItems source))
@@ -5226,9 +5442,14 @@ causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Not
           exclusionWidths = [maybe 0 (\ex -> lineTake ex (physicalParagraphOrigin at + fromIntegral k * pitch - origin + faceOffset pitch face) face) (pfExclusion pf) | k <- [0 :: Int ..]]
           narrowed k = (page, column) == (actualPage, actualColumn) && intersects (rowExtent (physicalParagraphOrigin at + fromIntegral k * pitch) pitch face) (origin, end)
           indent k = unitLineIndent (pgFontSize geom) (uKind unit) (countBefore + k)
-          width k = feMeasure fe - (if narrowed k then exclusionWidth k else 0) - indent k - unitEndIndent (uKind unit)
-          tailComposed = rebreakComposed fe unit width start source
-          tailIndents = [indent k + if pfWrap pf == Just WrapStart && narrowed k then exclusionWidth k else 0 | k <- [0 .. length (cLines tailComposed) - 1]]
+          dropCut k = dropInsetAt (cDropInset source) (countBefore + k)
+          initialRows = maybe 0 (subtract countBefore . fst) (cDropInset source)
+          startTake k = if pfWrap pf == Just WrapStart && narrowed k then exclusionWidth k else 0
+          corrections = dropStartCorrections initialRows startTake
+          width k = feMeasure fe - (if narrowed k then exclusionWidth k else 0) - indent k - unitEndIndent (uKind unit) - dropCut k - dropCorrectionAt corrections k
+          rebroken = rebreakComposed fe unit width start source
+          tailComposed = rebroken {cLines = padDropLines initialRows width (cLines rebroken)}
+          tailIndents = [indent k + dropCut k + startTake k + dropCorrectionAt corrections k | k <- [0 .. length (cLines tailComposed) - 1]]
        in (tailComposed, tailIndents)
     probeNext job pf origin region index later built cursor wanted = case later of
       [] ->
