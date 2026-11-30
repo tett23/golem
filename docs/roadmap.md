@@ -36,7 +36,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### テストと CI
 
-- **CI の予算超過の改善**：再利用ワークフローを含めて測ると、プルリクエストの CI の時間は予算 300 秒を超える。[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の直後の 20 回の中央値は 864 秒（[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）、[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md) の後の 20 回の中央値は 1914.5 秒だった（[計測](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。後の 20 回では、最も長い道はすべて文法の証明のジョブを通り、最長の build の脚（tests-rest-b）もすべて 300 秒を超えた。検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
+- **CI の予算超過の改善**：再利用ワークフローを含めて測ると、プルリクエストの CI の時間は予算 300 秒を超える。[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の直後の 20 回の中央値は 864 秒（[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）、[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md) の後の 20 回の中央値は 1914.5 秒だった（[計測](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。後の 20 回では、最も長い道はすべて文法の証明のジョブを通り、最長の build の脚（tests-rest-b）もすべて 300 秒を超えた。文法の証明は [root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md) でプルリクエストの CI から外し、夜間だけで動かすことにしたが、tests-rest-b の脚は外した後も予算を超える（後の 20 回の中央値は 364 秒）。tests-rest-b の脚を検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 - **行の帯の区間のテストの高速化**：[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md) のテスト設計は、0 から 10 の格子の上の頂点が 3 から 6 の多角形をすべて列挙すると書く。今は、テストの時間の上限に収めるため、頂点の数ごとに全体から均等に選んだ 40 個で確かめている（メンテナーが 2026-11-25 に認めた）。`stripInside` とテストを速くし、選ぶ数を増やすか、すべてを列挙する。着手するときに ADR を作る。
 - **軽量な形式手法の残りの範囲**：規則を不変条件として書き、小さな入力のすべてで確かめる手法を、範囲ごとに一つの ADR と一つのプルリクエストで広げる（[docs/adr/0208](adr/0208-widen-lightweight-formal-methods.md) の 1）。次の範囲では、試作で調べた入力を回帰テストに取り込み、CI で常時調べる範囲を実行時間から決める。
   - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) と [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
@@ -69,7 +69,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **組版の自由の原則に反する箇所**：仕様書の「設計原則」の「組版の自由」に反し、スタイルを当てる手段のない文字を直す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md) の「原則に反する今の箇所」）。それぞれ、組むものの範囲と既定の見た目を決め直す必要があるので、別々の ADR で直す。網羅したとは言えず、読んだ範囲で見つけたものである。
   - **HTML と EPUB のキャプションと傍注の段落の組み方（未決）**：`caption` と `sidenote` の字下げ、`space-between`、`line-breaks` は、PDF だけに当たる。HTML と EPUB の `figcaption` と傍注の CSS には、書体と大きさだけを書く。ADR は部品の内幅と行数で組み方を決め、HTML と EPUB に触れていない。CSS にも出すかを決める。 [Golem ADR 0367](adr/0367-caption-sidenote-paragraphs.md)。
 - **段落スタイルの拡張（未実装）**：[root ADR 0374](adr/0374-paragraph-style-controls.md) のうち `next-style`、`initial-style`、`opening-indent` と、[root ADR 0397](adr/0397-paragraph-line-pitch-and-dimensional-spacing.md) が変更した行送りを除く部分を、機能ごとの ADR に分けた。
-  - **ドロップキャップ（未実装）**：`drop-lines` と `drop-gap`。 [root ADR 0465](adr/0465-drop-caps.md)。今の `drop-lines` は、値の検査と、`fit-characters` との併用の誤り（G03301、[root ADR 0466](adr/0466-fit-characters.md)）のためにだけ読む。 空段にも収まらない先頭部分は、PDF の生成を止める（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
+  - **ドロップキャップの保持と容量不足エラー（未実装）**：先頭の指定行数を分けず、空段にも収まらなければ G07145 で PDF の生成を止める（[root ADR 0476](adr/0476-reject-drop-caps-that-cannot-fit-an-empty-column.md)）。
 
 - **縦中横とルビの内部の字間**：縦中横の中の文字、ルビの親文字と読みのそれぞれに、書き手が字間を指定できるようにする。外側の箱どうしのトラッキングは [Golem ADR 0370](adr/0370-tracking-inline-boxes.md) で扱う。
 
@@ -192,6 +192,7 @@ v3 の GUI は、次の原則に従って作る。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、三つが診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
+- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトである。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `modules/golem-driver/test/fixtures/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
@@ -235,6 +236,7 @@ v1 より後のバージョンのための事項には、そのバージョン�
 
 以下は、レビューで個別の結論が出ていない設計上の選択である。
 各 ADR に書いた方式を出発点とし、変更を決めた場合は、その ADR の状態に従って決定を記録する。
+
 
 - **換算ページ数と実際の折り返し**：換算に使う 1 行文字数と 1 ページ行数を任意に指定できること、本文をマスターフレームに限定することは決まった。換算時に実際の版面の折り返しを引き継ぐかは未決である。現案は段落と明示改行を保ち、指定した字数で折り返し直す。[Golem ADR 0355](adr/0355-manuscript-statistics.md)
 
