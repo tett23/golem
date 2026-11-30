@@ -1,0 +1,202 @@
+[
+  {
+    "id": "araki2000-markov",
+    "type": "article-journal",
+    "title": "m重マルコフ連鎖モデルを用いた日本語文の誤字・脱落・誤挿入誤り文字列の検出と訂正法",
+    "author": [
+      { "family": "荒木", "given": "哲郎", "golem-sort-key": "Araki, Tetsuo" },
+      { "family": "池原", "given": "悟" },
+      { "family": "塚原", "given": "信幸" }
+    ],
+    "issued": { "date-parts": [[2000, 6]] },
+    "language": "ja",
+    "container-title": "電子情報通信学会論文誌. D-2, 情報・システム. 2, パターン処理",
+    "volume": "83",
+    "issue": "6",
+    "page": "1516-1528",
+    "URL": "https://cir.nii.ac.jp/crid/1520853835195958912"
+  },
+  {
+    "id": "goldwater2009-bayesian",
+    "type": "article-journal",
+    "title": "A Bayesian Framework for Word Segmentation: Exploring the Effects of Context",
+    "author": [
+      { "family": "Goldwater", "given": "Sharon" },
+      { "family": "Griffiths", "given": "Thomas L." },
+      { "family": "Johnson", "given": "Mark" }
+    ],
+    "issued": { "date-parts": [[2009, 7]] },
+    "language": "en",
+    "container-title": "Cognition",
+    "volume": "112",
+    "issue": "1",
+    "page": "21-54",
+    "publisher": "Elsevier BV",
+    "DOI": "10.1016/j.cognition.2009.03.008"
+  },
+  {
+    "id": "kudo2004-crf",
+    "type": "paper-conference",
+    "title": "Applying Conditional Random Fields to Japanese Morphological Analysis",
+    "author": [
+      { "family": "Kudo", "given": "Taku" },
+      { "family": "Yamamoto", "given": "Kaoru" },
+      { "family": "Matsumoto", "given": "Yuji" }
+    ],
+    "issued": { "date-parts": [[2004, 7]] },
+    "language": "en",
+    "container-title": "Proceedings of the 2004 Conference on Empirical Methods in Natural Language Processing",
+    "page": "230-237",
+    "publisher": "Association for Computational Linguistics",
+    "event-place": "Barcelona, Spain",
+    "URL": "https://aclanthology.org/W04-3230/"
+  },
+  {
+    "id": "kudo2018-subword",
+    "type": "paper-conference",
+    "title": "Subword Regularization: Improving Neural Network Translation Models with Multiple Subword Candidates",
+    "author": [
+      { "family": "Kudo", "given": "Taku" }
+    ],
+    "issued": { "date-parts": [[2018]] },
+    "language": "en",
+    "container-title": "Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    "page": "66-75",
+    "publisher": "Association for Computational Linguistics",
+    "DOI": "10.18653/v1/P18-1007"
+  },
+  {
+    "id": "kudo-richardson2018-sentencepiece",
+    "type": "paper-conference",
+    "title": "SentencePiece: A Simple and Language Independent Subword Tokenizer and Detokenizer for Neural Text Processing",
+    "author": [
+      { "family": "Kudo", "given": "Taku" },
+      { "family": "Richardson", "given": "John" }
+    ],
+    "issued": { "date-parts": [[2018]] },
+    "language": "en",
+    "container-title": "Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing: System Demonstrations",
+    "page": "66-71",
+    "publisher": "Association for Computational Linguistics",
+    "DOI": "10.18653/v1/D18-2012"
+  },
+  {
+    "id": "mizumoto2011-revision",
+    "type": "paper-conference",
+    "title": "Mining Revision Log of Language Learning SNS for Automated Japanese Error Correction of Second Language Learners",
+    "author": [
+      { "family": "Mizumoto", "given": "Tomoya" },
+      { "family": "Komachi", "given": "Mamoru" },
+      { "family": "Nagata", "given": "Masaaki" },
+      { "family": "Matsumoto", "given": "Yuji" }
+    ],
+    "issued": { "date-parts": [[2011, 11]] },
+    "language": "en",
+    "container-title": "Proceedings of 5th International Joint Conference on Natural Language Processing",
+    "page": "147-155",
+    "publisher": "Asian Federation of Natural Language Processing",
+    "event-place": "Chiang Mai, Thailand",
+    "URL": "https://aclanthology.org/I11-1017/"
+  },
+  {
+    "id": "mochihashi2009-npylm",
+    "type": "paper-conference",
+    "title": "Bayesian Unsupervised Word Segmentation with Nested Pitman-Yor Language Modeling",
+    "author": [
+      { "family": "Mochihashi", "given": "Daichi" },
+      { "family": "Yamada", "given": "Takeshi" },
+      { "family": "Ueda", "given": "Naonori" }
+    ],
+    "issued": { "date-parts": [[2009, 8]] },
+    "language": "en",
+    "container-title": "Proceedings of the Joint Conference of the 47th Annual Meeting of the ACL and the 4th International Joint Conference on Natural Language Processing of the AFNLP",
+    "page": "100-108",
+    "publisher": "Association for Computational Linguistics",
+    "event-place": "Suntec, Singapore",
+    "URL": "https://aclanthology.org/P09-1012/"
+  },
+  {
+    "id": "neubig2011-pointwise",
+    "type": "paper-conference",
+    "title": "Pointwise Prediction for Robust, Adaptable Japanese Morphological Analysis",
+    "author": [
+      { "family": "Neubig", "given": "Graham" },
+      { "family": "Nakata", "given": "Yosuke" },
+      { "family": "Mori", "given": "Shinsuke" }
+    ],
+    "issued": { "date-parts": [[2011, 6]] },
+    "language": "en",
+    "container-title": "Proceedings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies",
+    "page": "529-533",
+    "publisher": "Association for Computational Linguistics",
+    "event-place": "Portland, Oregon, USA",
+    "URL": "https://aclanthology.org/P11-2093/"
+  },
+  {
+    "id": "sennrich2016-bpe",
+    "type": "paper-conference",
+    "title": "Neural Machine Translation of Rare Words with Subword Units",
+    "author": [
+      { "family": "Sennrich", "given": "Rico" },
+      { "family": "Haddow", "given": "Barry" },
+      { "family": "Birch", "given": "Alexandra" }
+    ],
+    "issued": { "date-parts": [[2016]] },
+    "language": "en",
+    "container-title": "Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    "page": "1715-1725",
+    "publisher": "Association for Computational Linguistics",
+    "DOI": "10.18653/v1/P16-1162"
+  },
+  {
+    "id": "shimomura1992-cost",
+    "type": "article-journal",
+    "title": "最小コストパス探索モデルの形態素解析に基づく日本文誤り検出の一方式",
+    "author": [
+      { "family": "下村", "given": "秀樹", "golem-sort-key": "Shimomura, Hidexi" },
+      { "family": "並木", "given": "美太郎" },
+      { "family": "中川", "given": "正樹" },
+      { "family": "高橋", "given": "延匡" }
+    ],
+    "issued": { "date-parts": [[1992, 4, 15]] },
+    "language": "ja",
+    "container-title": "情報処理学会論文誌",
+    "volume": "33",
+    "issue": "4",
+    "page": "457-464",
+    "publisher": "一般社団法人情報処理学会",
+    "URL": "https://cir.nii.ac.jp/crid/1050564287841362176"
+  },
+  {
+    "id": "tanaka2020-typo",
+    "type": "paper-conference",
+    "title": "Building a Japanese Typo Dataset from Wikipedia's Revision History",
+    "author": [
+      { "family": "Tanaka", "given": "Yu" },
+      { "family": "Murawaki", "given": "Yugo" },
+      { "family": "Kawahara", "given": "Daisuke" },
+      { "family": "Kurohashi", "given": "Sadao" }
+    ],
+    "issued": { "date-parts": [[2020]] },
+    "language": "en",
+    "container-title": "Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics: Student Research Workshop",
+    "page": "230-236",
+    "publisher": "Association for Computational Linguistics",
+    "DOI": "10.18653/v1/2020.acl-srw.31"
+  },
+  {
+    "id": "yamamoto2015-hyoki",
+    "type": "article-journal",
+    "title": "日本語の表記ゆれ問題に関する考察と対処",
+    "author": [
+      { "family": "山本", "given": "和英", "golem-sort-key": "Yamamoto, Kazuhide" }
+    ],
+    "issued": { "date-parts": [[2015]] },
+    "language": "ja",
+    "container-title": "Japio year book",
+    "issue": "特集・寄稿集編",
+    "page": "202-205",
+    "publisher": "日本特許情報機構",
+    "URL": "https://cir.nii.ac.jp/crid/1522262181030180736"
+  }
+]

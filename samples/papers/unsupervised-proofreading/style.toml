@@ -1,0 +1,102 @@
+# Fonts are the same pinned assets used for the manuals in CI.
+[page]
+size = "A4"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "10pt"
+characters = 24
+lines = 44
+line-pitch = "15pt"
+columns = 2
+column-gap = "2zw"
+position = { top = "20mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[headings.1]
+font = "heading"
+size = "16pt"
+[headings.2]
+font = "heading"
+size = "12pt"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+
+# Declaration after section 3.5 of the author guidelines of the journal
+# Shizen Gengo Shori (https://www.anlp.jp/guide/guideline.html), which this
+# NLP2027 sample follows because the annual meeting fixes no reference
+# format: author-year citations, one alphabetical list mixing Japanese and
+# English, Latin titles in double quotes, Japanese titles without brackets.
+# The romanised readings the journal asks for are left out (unverified).
+[bibliography]
+style = "anlp"
+[bibliography.styles.anlp]
+citation-mode = "author-year"
+citation = ["{author} {year}"]
+citation-year = ["{year}"]
+citation-prefix = "("
+citation-suffix = ")"
+citation-delimiter = "; "
+citation-sort = "written"
+sort = ["author", "year", "title"]
+hanging-indent = "1zw"
+year-suffix = true
+page-range = "full"
+range-delimiter = "-"
+
+[bibliography.styles.anlp.names.author]
+order = "family-given"
+part-delimiter = ", "
+initials = true
+initial-format = "{i}."
+initial-delimiter = " "
+delimiter = ", "
+last-delimiter = ", and "
+pair-delimiter = " and "
+[bibliography.styles.anlp.names.short]
+delimiter = ", "
+last-delimiter = " and "
+max = 2
+use-first = 1
+et-al = " et al."
+
+[bibliography.styles.anlp.types.article-journal]
+pieces = ["{author} ({year}). ", "\"{title}.\" ", "{container-title}", ", {volume}", " ({issue})", ", pp. {page}", ".", " https://doi.org/{DOI}"]
+[bibliography.styles.anlp.types.paper-conference]
+pieces = ["{author} ({year}). ", "\"{title}.\" ", "In {container-title}", ", pp. {page}", ", {event-place}", ". {publisher}", ".", " https://doi.org/{DOI}"]
+[bibliography.styles.anlp.types.default]
+pieces = ["{author} ({year}). ", "\"{title}.\""]
+
+[bibliography.styles.anlp.languages.ja.names.author]
+order = "family-given"
+part-delimiter = ""
+initials = false
+delimiter = "，"
+last-delimiter = "，"
+[bibliography.styles.anlp.languages.ja.names.short]
+delimiter = "・"
+last-delimiter = "・"
+max = 2
+use-first = 1
+et-al = "他"
+[bibliography.styles.anlp.languages.ja.types.article-journal]
+pieces = ["{author} ({year}). ", "{title}. ", "{container-title}", ", {volume}", " ({issue})", ", pp. {page}", "."]
+
+[character-styles.body]
+font = "body"

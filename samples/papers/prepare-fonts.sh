@@ -4,7 +4,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 sh "$ROOT/scripts/manual/fetch-fonts.sh" "$ROOT/manual/fonts"
-for project in muromachi-court discourse-politeness honorifics; do
+for project in muromachi-court discourse-politeness honorifics unsupervised-proofreading; do
     mkdir -p "$HERE/$project/fonts"
     cp "$ROOT/manual/fonts/"* "$HERE/$project/fonts/"
 done
