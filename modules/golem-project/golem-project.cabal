@@ -35,6 +35,8 @@ library
     Golem.Project.TomlMessage
     Golem.Project.TomlSchema
   other-modules: Golem.Project.Bibliography.Builtin.APA
+                 Golem.Project.Bibliography.Builtin.ChicagoAuthorDate
+                 Golem.Project.Bibliography.Builtin.ChicagoNotesBibliography
                  Golem.Project.Bibliography.Builtin.IEEE
                  Golem.Project.Bibliography.Builtin.Vancouver
                  Golem.Project.Bibliography.Builtin.Sist02

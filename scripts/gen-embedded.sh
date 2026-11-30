@@ -12,6 +12,8 @@
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs  modules/golem-project/data/bibliography/sist02.toml
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs  modules/golem-project/data/bibliography/unified-linguistics.toml
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs  modules/golem-project/data/bibliography/apa.toml
+#   modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs  modules/golem-project/data/bibliography/chicago-notes-bibliography.toml
+#   modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs  modules/golem-project/data/bibliography/chicago-author-date.toml
 #
 #   sh scripts/gen-embedded.sh
 #
@@ -98,6 +100,8 @@ PVOUT=$PSRC/Vancouver.hs
 PSOUT=$PSRC/Sist02.hs
 PUOUT=$PSRC/UnifiedLinguistics.hs
 PAOUT=$PSRC/APA.hs
+PCNOUT=$PSRC/ChicagoNotesBibliography.hs
+PCAOUT=$PSRC/ChicagoAuthorDate.hs
 mkdir -p "$DSRC/Version" "$ESRC/Explain" "$PSRC"
 if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$VOUT" &&
   gen docs/diagnostics.md Golem.Evaluate.Explain.Embedded documentText Golem.Evaluate.Explain "$EOUT" &&
@@ -105,7 +109,9 @@ if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$
   gen modules/golem-project/data/bibliography/vancouver.toml Golem.Project.Bibliography.Builtin.Vancouver sourceText Golem.Project.Bibliography.Builtin "$PVOUT" &&
   gen modules/golem-project/data/bibliography/sist02.toml Golem.Project.Bibliography.Builtin.Sist02 sourceText Golem.Project.Bibliography.Builtin "$PSOUT" &&
   gen modules/golem-project/data/bibliography/unified-linguistics.toml Golem.Project.Bibliography.Builtin.UnifiedLinguistics sourceText Golem.Project.Bibliography.Builtin "$PUOUT" &&
-  gen modules/golem-project/data/bibliography/apa.toml Golem.Project.Bibliography.Builtin.APA sourceText Golem.Project.Bibliography.Builtin "$PAOUT"; then
+  gen modules/golem-project/data/bibliography/apa.toml Golem.Project.Bibliography.Builtin.APA sourceText Golem.Project.Bibliography.Builtin "$PAOUT" &&
+  gen modules/golem-project/data/bibliography/chicago-notes-bibliography.toml Golem.Project.Bibliography.Builtin.ChicagoNotesBibliography sourceText Golem.Project.Bibliography.Builtin "$PCNOUT" &&
+  gen modules/golem-project/data/bibliography/chicago-author-date.toml Golem.Project.Bibliography.Builtin.ChicagoAuthorDate sourceText Golem.Project.Bibliography.Builtin "$PCAOUT"; then
   mv "$VOUT.tmp" "$VOUT"
   mv "$EOUT.tmp" "$EOUT"
   mv "$POUT.tmp" "$POUT"
@@ -113,7 +119,9 @@ if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$
   mv "$PSOUT.tmp" "$PSOUT"
   mv "$PUOUT.tmp" "$PUOUT"
   mv "$PAOUT.tmp" "$PAOUT"
+  mv "$PCNOUT.tmp" "$PCNOUT"
+  mv "$PCAOUT.tmp" "$PCAOUT"
 else
-  rm -f "$VOUT.tmp" "$EOUT.tmp" "$POUT.tmp" "$PVOUT.tmp" "$PSOUT.tmp" "$PUOUT.tmp" "$PAOUT.tmp"
+  rm -f "$VOUT.tmp" "$EOUT.tmp" "$POUT.tmp" "$PVOUT.tmp" "$PSOUT.tmp" "$PUOUT.tmp" "$PAOUT.tmp" "$PCNOUT.tmp" "$PCAOUT.tmp"
   exit 1
 fi

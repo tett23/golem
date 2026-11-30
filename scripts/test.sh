@@ -148,7 +148,7 @@ BSRC=$GE/modules/golem-project/data/bibliography/ieee.toml
 mkdir -p "$GE/scripts" "$GE/docs" "$(dirname "$VMOD")" "$(dirname "$EMOD")"
 mkdir -p "$(dirname "$PMOD")" "$(dirname "$BSRC")"
 printf '%s\n' "citation-mode = 'numeric'" >"$BSRC"
-for style in vancouver sist02 unified-linguistics apa; do
+for style in vancouver sist02 unified-linguistics apa chicago-notes-bibliography chicago-author-date; do
   printf '%s\n' "citation-mode = 'numeric'" >"$(dirname "$BSRC")/$style.toml"
 done
 cp "$HERE/gen-embedded.sh" "$GE/scripts/gen-embedded.sh"

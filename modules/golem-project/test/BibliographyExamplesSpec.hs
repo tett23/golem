@@ -35,6 +35,7 @@ tests =
     ( [example name | name <- ["ieee", "vancouver", "sist02", "unified-linguistics"]]
         <> [bundledExample name | name <- ["ieee", "vancouver", "sist02", "unified-linguistics"]]
         <> apaTests
+        <> chicagoTests
         <> [ testCase "root ADR 0470: bundled IEEE lists six names and abbreviates seven to the first" $ do
                declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) "ieee") >>= require "bundled IEEE declaration"
                options <- require "IEEE author options" (Map.lookup "author" (Decl.bsNames declaration))
@@ -85,6 +86,41 @@ apaTests =
       Names.formatBibliographyNamesWith extras format (people 20) @?= T.intercalate ", " (map written [1 .. 19]) <> ", & " <> written 20
       Names.formatBibliographyNamesWith extras format (people 21) @?= T.intercalate ", " (map written [1 .. 19]) <> ", . . . " <> written 21
   ]
+
+-- Chicago examples are secondary transcriptions (Widener University's guide).
+-- The research note writes the guide's curly quotation marks as ASCII ones,
+-- so the comparison maps the declared curly marks back. Examples whose
+-- names end with a period ("Richard S.") are left out: a declaration adds
+-- its own period, and root ADR 0480 adds no automatic punctuation repair.
+chicagoTests :: [TestTree]
+chicagoTests =
+  [ testCase "root ADR 0470 I2: bundled Chicago declarations equal their files and writer copies (secondary sources)" $
+      forM_ ["chicago-notes-bibliography", "chicago-author-date"] $ \name -> do
+        declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) name) >>= require "bundled Chicago declaration"
+        source <- TIO.readFile ("data/bibliography/" <> T.unpack name <> ".toml")
+        bundledBibliographySource name @?= Just source
+        let copy = T.replace ("[bibliography.styles." <> name) "[bibliography.styles.writer-copy" (T.replace ("style = '" <> name <> "'") "style = 'writer-copy'" source)
+        copied <- either (failure . show) pure (parseStyle (FileId 0) copy)
+        Map.lookup "writer-copy" (Decl.bibStyles (stBibliography copied)) @?= Just declaration,
+    testCase "root ADR 0470 I6: secondary-source Chicago notes-bibliography article matches the transcribed example" $ do
+      text <- chicagoEntry "chicago-notes-bibliography" huckstein
+      text @?= "Huckstein, Erika. \"The Politics of Peace and Reproduction in the Anti-Fascist Campaigns of British Women's Organisations.\" Contemporary European History 33, no. 1 (2024): 53\8211\&69. https://doi.org/10.1017/S0960777322000157.",
+    testCase "root ADR 0470 I6: secondary-source Chicago notes-bibliography chapter writes its editors as transcribed" $ do
+      text <- chicagoEntry "chicago-notes-bibliography" "[{\"id\": \"smith2022\", \"type\": \"chapter\", \"author\": [{\"family\": \"Smith\", \"given\": \"Jordan\"}], \"title\": \"'For How Could We Do Without Sugar and Rum?' \8230\", \"container-title\": \"Global Commerce and Economic Conscience in Europe, 1700\8211\&1900\", \"editor\": [{\"family\": \"Brahm\", \"given\": \"Felix\"}, {\"family\": \"Rosenhaft\", \"given\": \"Eve\"}], \"publisher\": \"Oxford University Press\", \"issued\": {\"date-parts\": [[2022]]}}]"
+      assertBool (T.unpack text) ("In Global Commerce and Economic Conscience in Europe, 1700\8211\&1900, edited by Felix Brahm and Eve Rosenhaft. Oxford University Press, 2022." `T.isSuffixOf` text),
+    testCase "root ADR 0470 I2: Chicago author-date article puts the year after the author (secondary source; volume and issue form unverified)" $ do
+      text <- chicagoEntry "chicago-author-date" huckstein
+      text @?= "Huckstein, Erika. 2024. \"The Politics of Peace and Reproduction in the Anti-Fascist Campaigns of British Women's Organisations.\" Contemporary European History 33 (1): 53\8211\&69. https://doi.org/10.1017/S0960777322000157."
+  ]
+  where
+    huckstein = "[{\"id\": \"huckstein2024\", \"type\": \"article-journal\", \"author\": [{\"family\": \"Huckstein\", \"given\": \"Erika\"}], \"title\": \"The Politics of Peace and Reproduction in the Anti-Fascist Campaigns of British Women's Organisations\", \"container-title\": \"Contemporary European History\", \"volume\": \"33\", \"issue\": \"1\", \"page\": \"53-69\", \"issued\": {\"date-parts\": [[2024]]}, \"DOI\": \"10.1017/S0960777322000157\"}]"
+    chicagoEntry :: Text -> Text -> IO Text
+    chicagoEntry name json = do
+      declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) name) >>= require "bundled Chicago declaration"
+      records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 json)))
+      record <- case records of [one] -> pure one; _ -> failure "one Chicago record required"
+      parts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+      pure (T.map (\c -> if c == '\8220' || c == '\8221' then '"' else c) (Csl.entryText parts))
 
 apaExamples :: [(Text, Text, [(Text, Text)])]
 apaExamples =
