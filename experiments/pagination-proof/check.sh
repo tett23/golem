@@ -837,6 +837,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/WrappedNumbering.olean" "$wrappedNumbering"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/WrappedNumberingBoundary.lean"
 echo "root ADR 0352 I5: a wrapped figure places its ID and then every beside line in order wherever the cut falls"
 
+# narrowCount: the least grid cut over the exclusion and drop caps, the narrowed free prefix.
+narrowCount=$root/experiments/pagination-proof/NarrowCount.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$narrowCount"; then
+  echo "unproved or unchecked Lean declaration in $narrowCount" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/NarrowCount.olean" "$narrowCount"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NarrowCountBoundary.lean"
+echo "root ADR 0352 I5: the wrap cut is the least grid count over the exclusion and drop caps, or the whole narrowed free prefix"
+
 
 
 
