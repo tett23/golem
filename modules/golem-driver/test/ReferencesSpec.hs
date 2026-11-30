@@ -16,7 +16,7 @@ import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibl
 import Golem.Assemble.BibliographyNotes
 import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
-import Golem.Bibliography.Csl (recordEntry, recordText)
+import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), citeItem, noteBody, plainTable, tableCaption)
 import Golem.Driver
@@ -30,12 +30,13 @@ import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor
 import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
 import Golem.Project (Project (..), ProjectFailure (..))
+import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
 import Support
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -54,6 +55,15 @@ refsJson = "[{\"id\": \"knuth1981\", \"title\": \"Breaking Paragraphs into Lines
 -- | Three entries, a, b and c, as CSL-JSON, and their entries for the PDF.
 abcJson :: BS.ByteString
 abcJson = "[{\"id\": \"a\", \"title\": \"A\"}, {\"id\": \"b\", \"title\": \"B\"}, {\"id\": \"c\", \"title\": \"C\"}]"
+
+-- | The research note's APA book, article and chapter, and a page with a URL only (root ADR 0480 A2).
+bundledRefsJson :: BS.ByteString
+bundledRefsJson =
+  TE.encodeUtf8
+    "[{\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"jackson2019\", \"type\": \"book\", \"author\": [{\"family\": \"Jackson\", \"given\": \"L. M.\"}], \"title\": \"The psychology of prejudice: From attitudes to social action\", \"edition\": 2, \"DOI\": \"10.1037/0000168-000\", \"URL\": \"https://example.org/jackson\"},\
+    \ {\"issued\": {\"date-parts\": [[2019]]}, \"id\": \"grady2019\", \"type\": \"article-journal\", \"author\": [{\"family\": \"Grady\", \"given\": \"J. S.\"}, {\"family\": \"Her\", \"given\": \"M.\"}, {\"family\": \"Moreno\", \"given\": \"G.\"}, {\"family\": \"Perez\", \"given\": \"C.\"}, {\"family\": \"Yelinek\", \"given\": \"J.\"}], \"title\": \"Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States\", \"volume\": \"8\", \"issue\": \"3\", \"page\": \"207-217\", \"DOI\": \"10.1037/ppm0000185\", \"container-title\": \"Psychology of Popular Media Culture\"},\
+    \ {\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"aron2019\", \"type\": \"chapter\", \"author\": [{\"family\": \"Aron\", \"given\": \"L.\"}, {\"family\": \"Botella\", \"given\": \"M.\"}, {\"family\": \"Lubart\", \"given\": \"T.\"}], \"editor\": [{\"family\": \"Subotnik\", \"given\": \"R. F.\"}, {\"family\": \"Olszewski-Kubilius\", \"given\": \"P.\"}, {\"family\": \"Worrell\", \"given\": \"F. C.\"}], \"title\": \"Culinary arts: Talent and their development\", \"page\": \"345-359\", \"DOI\": \"10.1037/0000120-016\", \"container-title\": \"The psychology of high performance\"},\
+    \ {\"issued\": {\"date-parts\": [[2020]]}, \"id\": \"web2020\", \"type\": \"webpage\", \"author\": [{\"family\": \"Web\", \"given\": \"A.\"}], \"title\": \"A page\", \"URL\": \"https://example.org/page\"}]"
 
 abcEntries :: Map.Map T.Text [EntryPart]
 abcEntries = Map.fromList [(k, [EntryText ("Entry " <> T.toUpper k)]) | k <- ["a", "b", "c"]]
@@ -764,6 +774,59 @@ bibliographyFormatTests =
           assertBool "the citation leaves the running text" (not ("本文(NA)" `T.isInfixOf` output))
           html <- TIO.readFile (tmp </> "build/html/a.html")
           forM_ ["(NA)", "(S1)", "(S2)"] $ \token -> assertBool (T.unpack html) (token `T.isInfixOf` html),
+    testCase "root ADR 0470 I1, root ADR 0475 I7, root ADR 0480 I7: a book without a style keeps the legacy marks, entries and diagnostics" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite knuth1981]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+        brDiagnostics result @?= []
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        record <- either (assertFailure . show) pure (decodeCslRecords (BL.fromStrict refsJson)) >>= \case [one] -> pure one; _ -> assertFailure "one record"
+        assertBool (T.unpack output) ("本文[1]。" `T.isInfixOf` output)
+        assertBool (T.unpack output) (("[1] " <> entryText (formatEntry (recordEntry record))) `T.isInfixOf` output),
+    testCase "root ADR 0475 A1, root ADR 0480 A1: each bundled style and its writer copy give the same PDF, HTML, EPUB and text" $
+      forM_ ["ieee", "vancouver", "sist02", "unified-linguistics", "apa", "chicago-notes-bibliography", "chicago-author-date"] $ \name -> do
+        source <- maybe (assertFailure ("no bundled " <> T.unpack name)) pure (bundledBibliographySource name)
+        let copy = T.replace ("[bibliography.styles." <> name) "[bibliography.styles.writer-copy" (T.replace ("style = '" <> name <> "'") "style = 'writer-copy'" source)
+            outputs declaration = withBibProject "bibliography = [\"refs.json\"]" "本文[cite jackson2019 page=5]。[cites: [cite grady2019 page=7]|[cite aron2019]]。再[cite jackson2019]。\n\n@bibliography\n" [("refs.json", bundledRefsJson)] $ \tmp -> do
+              createDirectoryIfMissing True (tmp </> "fonts")
+              forM_ fakeFontFiles $ \(path, bytes) -> BS.writeFile (tmp </> path) bytes
+              TIO.appendFile (tmp </> "style.toml") ("\n" <> declaration)
+              BS.appendFile (tmp </> "style.toml") fakeBody
+              TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
+              result <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub, TargetText], optFonts = fakeProvider}
+              assertEqual (T.unpack name) [] (filter isError (brDiagnostics result))
+              text <- BS.readFile (tmp </> "build/text/horizontal/a.txt")
+              html <- BS.readFile (tmp </> "build/html/a.html")
+              archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
+              let xhtml = maybe "" (BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
+              pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (tmp </> "build/pdf")
+              pdf <- mapM (BS.readFile . ((tmp </> "build/pdf") </>)) (sort pdfs)
+              pure (text, html, xhtml, pdf)
+        named <- outputs ("[bibliography]\nstyle = '" <> name <> "'\n")
+        copied <- outputs copy
+        let (nText, nHtml, nXhtml, nPdf) = named
+            (cText, cHtml, cXhtml, cPdf) = copied
+        assertEqual (T.unpack name <> " text") nText cText
+        assertEqual (T.unpack name <> " html") nHtml cHtml
+        assertEqual (T.unpack name <> " epub") nXhtml cXhtml
+        -- the second /ID of the trailer hashes the inputs, style.toml among them
+        let withoutId pdf = let (before, rest) = BS.breakSubstring "/ID [" pdf in before <> BS.drop 1 (BC.dropWhile (/= ']') rest)
+        assertBool (T.unpack name <> " pdf") (map withoutId nPdf == map withoutId cPdf && not (null nPdf)),
+    testCase "root ADR 0480 A2: bundled APA DOI and URL, book and article, multiple citations and editions follow the research examples" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite jackson2019]|[cite grady2019]] [cite web2020]\n\n@bibliography\n" [("refs.json", bundledRefsJson)] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle = 'apa'\n"
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        -- the research note's APA book and article; the book also has a URL, which the DOI replaces
+        forM_
+          [ "(Grady et al., 2019; Jackson, 2019)",
+            "Jackson, L. M. (2019). The psychology of prejudice: From attitudes to social action (2nd ed.). American Psychological Association. https://doi.org/10.1037/0000168-000\n",
+            "Grady, J. S., Her, M., Moreno, G., Perez, C., & Yelinek, J. (2019). Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States. Psychology of Popular Media Culture, 8(3), 207\8211\&217. https://doi.org/10.1037/ppm0000185",
+            "Web, A. (2020). A page. https://example.org/page"
+          ]
+          $ \expected -> assertBool (T.unpack output) (expected `T.isInfixOf` output),
     testCase "root ADR 0475 I1: no list needs no entry type declaration" $
       withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", abcJson)] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration))
