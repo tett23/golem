@@ -36,7 +36,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### テストと CI
 
-- **CI の予算超過の改善**：再利用ワークフローを含む同じ 20 回の中央値は 864 秒で、予算 300 秒を超える。検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)、[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）。
+- **CI の予算超過の改善**：再利用ワークフローを含めて測ると、プルリクエストの CI の時間は予算 300 秒を超える。[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の直後の 20 回の中央値は 864 秒（[訂正した計測](ci-timings/2026-11-27-ci-critical-path-at-execution-revisions.md)）、[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md) の後の 20 回の中央値は 1914.5 秒だった（[計測](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。後の 20 回では、最も長い道はすべて文法の証明のジョブを通り、最長の build の脚（tests-rest-b）もすべて 300 秒を超えた。検査の範囲と予算を保って短くする手段を、別の ADR で決める（[root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md)）。
 - **行の帯の区間のテストの高速化**：[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md) のテスト設計は、0 から 10 の格子の上の頂点が 3 から 6 の多角形をすべて列挙すると書く。今は、テストの時間の上限に収めるため、頂点の数ごとに全体から均等に選んだ 40 個で確かめている（メンテナーが 2026-11-25 に認めた）。`stripInside` とテストを速くし、選ぶ数を増やすか、すべてを列挙する。着手するときに ADR を作る。
 - **軽量な形式手法の残りの範囲**：規則を不変条件として書き、小さな入力のすべてで確かめる手法を、範囲ごとに一つの ADR と一つのプルリクエストで広げる（[docs/adr/0208](adr/0208-widen-lightweight-formal-methods.md) の 1）。次の範囲では、試作で調べた入力を回帰テストに取り込み、CI で常時調べる範囲を実行時間から決める。
   - **パーサーと `golem fmt` の往復（未実装）**：文法から作る短い原稿を列挙し、`golem fmt` の往復と diagnostics の位置の不変条件で確かめる。[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) と [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) に従い、実際の文法から作った Lean モデルの結果を、パーサーと整形処理の出力に照らして確かめる。
@@ -46,7 +46,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   - **ページ分割の Lean 検証（未実装）**：[ADR 0352](adr/0352-prove-pagination-in-lean.md) に従い、既存の Alloy モデルの 42 コマンドを Lean の定理または具体例に対応付ける。境界入力でモデルの結果とレイアウトエンジンの出力を照合する。
   - **ページ分割の残りの要素**：罫線、コード、段の切り替え、手での制御、表、回り込む図版を、改ページの列挙の要素に足す。表と回り込む図版も含め、本文の各行と図版がそれぞれ一度ずつ出力されることを確かめる（[golem-layout ADR 0025](golem-layout/adr/0025-need-lines-and-blank-lines-after-figures-sent-on.md)）。
   - **画像の実効解像度と診断の境界**：整数の ppi がしきい値を下回る場合に G09006 が出ることを調べる。実効解像度が 1 ppi の入力に対し、しきい値 0、1、2 で native CLI を各 3 回動かすと、G09006 はそれぞれ 0、0、1 件だった。同じ述語を wasm32 のプリフライトのテストでも検査する。
-- **プルリクエストの CI の時間の記録（未実装）**：tests-rest の脚を二つに分けた後の、プルリクエストの CI の 20 回の中央値を `docs/ci-timings/` に記録する（[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の A1）。記録したら、0457 を実装済みにする。中央値が 300 秒を超えたら、0457 の「測る」の節のとおり、次の手を新しい ADR で決める。
 
 ### 記法と設定の値
 
