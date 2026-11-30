@@ -9454,13 +9454,15 @@ DOI と URL なら `pieces = ["https://doi.org/{DOI}", "{!DOI}{URL}"]` と書き
 これらは通常の CLI の引用と一覧に適用し、URL のリンクと媒体ごとの文字のエスケープは既存の扱いを保つ。
 
 `ordinal-en` を書いた欄は、同じ片の配列内では、JSON の数値の読み取りも共有する。
-数値は `Scientific` の係数と 10 の指数で保持しており、指数が 0 の場合は、係数を固定幅整数に切り詰めずに十進整数の文字列にする。
+数値は `Scientific` の係数と 10 の指数で保持しており、固定幅整数に切り詰めずに十進の文字列にする（`golem-bibliography` の `recordNumberText`）。
+整数の値は十進整数（`1e2` は `100`、`2.0` は `2`）に、ほかの値は小数（`2.5`）にする。
+係数と指数の桁が合わせて 1024 を超える値だけは、10 の累乗を展開せずに指数の形（`1.0e1000000000`）の文字列にする。
+小数と指数の形の文字列は整数として読めないので、`ordinal-en` はそのまま書く（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md) I6）。
 たとえば、`pieces = ["{edition:ordinal-en}", " ({edition})", "{!edition}なし"]` と `edition` の数値 `123456789012345678901` なら、`123456789012345678901st (123456789012345678901)` を出す。
 同じ欄の通常の差し込みと不在条件もこの値を使い、表記を書かない差し込みには序数の接尾辞を付けない。
 別の片の配列や、`ordinal-en` を書いていない別の欄は、従来の読み取りを保つ。
 波括弧をエスケープした文字列は、表記の指定として扱わない。
-JSON の元のトークンは保持しないため、`1e0` も指数が 0 の数値になる。
-指数が 0 でない巨大整数と、JSON の非整数をこの書式へ渡す処理は、まだ実装していない。
+JSON の元のトークンは保持しないため、`1e0` と `1.0` は `1` になる。
 既定の `golem` の書誌と、巨大な指数を展開しない年の読み取りの規則は変えない（[root ADR 0035](adr/0035-security-hardening.md)）。
 
 `locator-positions` と `locator-delimiters` は、位置の 26 種類ごとにラベルの前後と区切りを指定する（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
@@ -9491,9 +9493,24 @@ JSON の元のトークンは保持しないため、`1e0` も指数が 0 の数
 前置きと後置きは差し込みやマークアップとして読み直さず、HTML と EPUB では文字をエスケープする。
 漢数字などで組んだ番号も、対応する一覧へのリンクを保つ。
 一覧を置かない本では、一覧の文献種別の書式を要しない。
-注の引用、二つの Chicago の同梱宣言、見本の論文三冊は実装途中である。
-IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA の同梱宣言のファイルは `modules/golem-project/data/bibliography/` にある。
-`ieee`、`vancouver`、`sist02`、`unified-linguistics`、`apa` を選ぶと、埋め込んだ宣言を自作の宣言と同じ読み手で読み、別名に写した宣言と同じ文字列を組む。
+IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago の二つの同梱宣言のファイルは `modules/golem-project/data/bibliography/` にある。
+`ieee`、`vancouver`、`sist02`、`unified-linguistics`、`apa`、`chicago-notes-bibliography`、`chicago-author-date` を選ぶと、埋め込んだ宣言を自作の宣言と同じ読み手で読み、別名に写した宣言と同じ文字列を組む。
+通常の CLI でも、名前で選んだ本と別名に写した本の PDF、HTML、EPUB、テキストは、PDF の入力から作る `/ID` を除いて同じになる（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md) A1、[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md) A1）。
+
+決まった名前と、書誌例の出どころは次のとおりである（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+二次資料による三つは、一次資料で確かめるまで二次資料によるものとして扱い、宣言のファイルの頭にも同じ出典を書く。
+
+| 名前 | 書式 | 引用 | 書誌例の出典 |
+| --- | --- | --- | --- |
+| `golem` | 既定の書式 | 番号 | この節の「参考文献の書式」 |
+| `ieee` | IEEE Reference Guide（V 3.28.2025） | 番号 | 一次資料：[IEEE Reference Guide](https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/IEEE_Reference_Guide.pdf) |
+| `vancouver` | NLM の見本のページの書式 | 番号 | 一次資料：[NLM の Samples of Formatted References](https://www.nlm.nih.gov/bsd/uniform_requirements.html) |
+| `sist02` | SIST 02（2007） | 番号 | 一次資料：[SIST 02「参照文献の書き方」](https://warp.ndl.go.jp/20220119/20220113214833/jipsti.jst.go.jp/sist/handbook/sist02_2007/main.htm) |
+| `unified-linguistics` | Unified Style Sheet for Linguistics | 著者と年 | 一次資料：[De Gruyter Mouton Journal Style Sheet v1.3](https://www.degruyterbrill.com/publication/journal_key/JPLR/downloadAsset/JPLR_Mouton_journal_stylesheet.pdf)、[Unified Style Sheet for Linguistics](https://www.linguisticsociety.org/sites/default/files/style-sheet_0.pdf) |
+| `chicago-notes-bibliography` | Chicago 18 版の注と書誌 | 注 | 二次資料：[Widener University の案内](https://widener.libguides.com/Chicago18/examples)、[University of Queensland の案内](https://guides.library.uq.edu.au/referencing/chicago-18th-edition-notes-and-bibliography) |
+| `chicago-author-date` | Chicago 18 版の著者と年 | 著者と年 | 二次資料：Widener University の案内（同上） |
+| `apa` | APA 7 版 | 著者と年 | 二次資料：APA の例の書誌を Crossref で確かめたもの、[University of Melbourne の案内](https://library.unimelb.edu.au/recite/referencing-styles/apa7/referencing-non-english-sources) |
+
 IEEE の書籍と論文と章の三つの一次資料例と、ほかの三つのスタイルの一例ずつ、IEEE の著者名の六人と七人の境界を照合している。
 APA の三例は、[研究文書](research/bibliography-styles.md) に記録した二次資料の書誌例と照合する。
 著者二十人までは全員を書き、二十一人以上は先頭十九人、省略記号、最後の一人を書く。
@@ -9501,6 +9518,11 @@ APA の三例は、[研究文書](research/bibliography-styles.md) に記録し�
 誌名と巻数を斜体にし、その間のコンマ、号数、ページは斜体にしない。
 これらと 0.5 インチの字下げは、[APA の参考文献の公式資料](https://apastyle.apa.org/instructional-aids/creating-reference-list.pdf) と [第七版の変更の公式資料](https://apastyle.apa.org/instructional-aids/whats-new-7e-guide.pdf) で確認した範囲である。
 この照合は、同梱スタイル全体の投稿規定への適合を終えたものではない。
+Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録した Widener University の案内の書誌例（二次資料）による。
+`chicago-notes-bibliography` は脚注の `note` モードで、論文の書誌と章の編者の書き方を書誌例と照合している。
+注の本文の書式は、照合できる書誌例が研究文書に無く、一次資料で確かめていない。
+`chicago-author-date` の論文の巻と号の `33 (1)` の形も、研究文書のとおり未確認である。
+宣言は句読点を自動で直さないので、名の最後がピリオドの著者（`Richard S.`）は、続く片のピリオドと重なって `S..` になる（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
 
 宣言を扱うライブラリ API は golem-assemble にある（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 `Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
@@ -9511,7 +9533,8 @@ TOML の同じ種類の表から読み、一覧と引用の表の選択には `b
 選んだ種類があれば `types.default` の `subsequent` へは戻さず、明示した空配列は空の片として保つ。
 最初の注の表示番号は呼出側から受け取り、`{first-note}` にはこの番号を指定した数の表記で組む。
 CSL の同名の欄から最初の注番号を推測せず、通常の引用や一覧では `{first-note}` を欠落した欄として扱う。
-この API だけでは注を作成せず、注の自動生成と実際のページ別番号への接続は実装途中である。
+この API だけでは注を作成しない。
+通常の CLI は、下の `prepareBibliographyNotes` で作った注に、この書式を当てる。
 
 `Golem.Assemble.BibliographyCitations.formatBibliographyCitationMark` は、呼出側で解決した本全体の宣言と、文献ごとの宣言、番号、年の接尾辞を受け取り、一つの引用印を組む。
 文献ごとの位置と前置きと後置きを保って並べ替え、個別の書式と印全体の囲みを当てる。
@@ -9523,7 +9546,7 @@ CSL の同名の欄から最初の注番号を推測せず、通常の引用や�
 `note-channel` が `endnote` なら後注を、ほかは既定の脚注を作り、同じ印の複数の文献項目を同じ注へ保つ。
 元からある脚注、傍注、後注と、その本文の引用は変更しない。
 この処理は原稿位置を変えず、繰り返しても注を重ねず、`note` 以外のモードでは文書を変更しない。
-この API は通常の CLI には接続していない。
+通常の CLI は、選んだ宣言を本の言語で重ねた結果が `note` モードなら、S1 の前にこの API を当てる（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) I5）。
 ライブラリでは、本文、表のセルと見出し行、表とコードのキャプション、ルビ内の引用から準備した注を S1 で採番する。
 PDF のルビ内の注の配置は未完成である。
 
@@ -9543,7 +9566,11 @@ PDF のルビ内の注の配置は未完成である。
 ライブラリの `Book.bookNoteCitationPieces` に注の文脈ごとの片を渡すと、PDF、HTML、EPUB、テキストは注内の出現順も使って片を選ぶ。
 この表は文献項目と引用の原稿位置も照合し、対応する片が無い場合は従来の引用の表を使う。
 注内の段落や文字のコンテナーをまたいでも出現順を保ち、可変のカウンターは使わない。
-通常の CLI はこの表を作らず、自動注や最初の注番号の選択は引き続き実装途中である。
+通常の CLI は、`note` モードの本でこの表を作る。
+注に含まれる引用を文書の順にたどり、文献ごとに最初の引用を `citation` の書式で、別の注での二度目からの引用を `subsequent` の書式で組む。
+最初の注は、チャネルを区別せず、その文献を最初に引用した注である。
+同じ注の中で同じ文献を重ねて引いても、二度目の書式にはしない。
+`{first-note}` は、最初の注の原稿位置と S1 の番号を保持し、下の遅延経路で確定した番号に差し替える。
 PDF は脚注と傍注の本文、章末の脚注と後注の各段落へ、出現順の開始値を明示して渡す。
 字幅の判定と描画のために同じ引用を繰り返し参照しても、この順は変わらない。
 PDF のルビの親文字に含まれる引用は出現順に数えるが、字面の生成はまだ接続していない。
@@ -9553,7 +9580,7 @@ PDF のルビの親文字に含まれる引用は出現順に数えるが、字�
 原稿位置が同じ別の注も区別し、参照から新しい注の呼出印を作らない。
 このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03006](diagnostics.md#g03006) で PDF の生成を中止する。
 S1 の仮の番号だけでは範囲の誤りにせず、実際に組んだ参照の片を検査する。
-通常の CLI から自動注を作り、この遅延経路へつなぐ処理は、実装途中である。
+通常の CLI の `note` モードの二度目からの引用は、この遅延経路を通る。
 
 
 引用の引数を扱うライブラリ API の `Golem.Eval.CitationArgument.decodeCitationArgument` は、位置の 26 種類と文字列の前置きと後置きを型付きの値に変換する。
