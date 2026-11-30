@@ -2085,3 +2085,10 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 `NumberTextDispatchFonts.hs` は同じ本体の `numberText` を事象の列に沿って呼び、flow の形、行 ID、次の番号を書き写したモデルと比べる。
 任意の `Unit` から呼び出しの値を作る過程と、配置後の全 `Built` との接続は未完のままである。
 公理、境界と有限比較の範囲は [numberText の分岐の選択と呼び出しの列](../../docs/research/0352-number-text-dispatch-dependencies.md) に記す。
+
+[NumberOtherEvents.lean](NumberOtherEvents.lean) は、`numberOther` のうち表と回り込む図版を除く分岐を、番号の数と flow の組への操作として書き写す。
+本文、コードブロック、置く図版、行を持たない flow、何もしない単位の任意の列で、行は単位の順に並び、行の ID は増え続けて番号の数より小さいままである。
+番号の数は、本文とコードブロックの行数と、置く図版ごとの 1 の和だけ進む。
+`NumberOtherEventsFonts.hs` は同じ本体の `numberOther` を単位の列に沿って呼び、flow の形、ID、番号の数をこのモデルと比べる。
+表、回り込む図版、任意の `Unit` から事象を選ぶ過程の一般的な対応は未完のままである。
+公理、境界と有限比較の範囲は [numberOther の分岐と番号の数](../../docs/research/0352-number-other-events-dependencies.md) に記す。
