@@ -2078,3 +2078,10 @@ sh experiments/pagination-proof/check-alloy-diff.sh 97
 `NumberTextOrderFonts.hs` は同じ本体の `numberText` を直接呼び、横組みと縦組み、grid と free で計 4,032 条件の行 ID、保存した行の内容、次の番号を比較する。
 モデルの各分岐と任意の本体の unit の一般的な対応、配置後の全 `Built` との接続は未完のままである。
 公理、生成された宣言と有限比較の範囲は [numberText の行の順序](../../docs/research/0352-number-text-order-dependencies.md) に記す。
+
+[NumberTextDispatch.lean](NumberTextDispatch.lean) は、`numberText` が `unsnoc` と `i > 0` の条件で分岐を選ぶ `flow'` の全体を書き写し、どの分岐でも旧行の後へ新行を加えることを示す。
+呼び出しと行を持たない制御の任意の列では、各呼び出しの新行が呼び出しの順に並ぶ。
+keep-with-next を置かない stanza の呼び出しの後は、次の verse がその stanza に加わる形が残る。
+`NumberTextDispatchFonts.hs` は同じ本体の `numberText` を事象の列に沿って呼び、flow の形、行 ID、次の番号を書き写したモデルと比べる。
+任意の `Unit` から呼び出しの値を作る過程と、配置後の全 `Built` との接続は未完のままである。
+公理、境界と有限比較の範囲は [numberText の分岐の選択と呼び出しの列](../../docs/research/0352-number-text-dispatch-dependencies.md) に記す。

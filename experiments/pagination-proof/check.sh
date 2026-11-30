@@ -787,6 +787,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/NumberTextOrder.olean" "$numberTextOrder"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NumberTextOrderBoundary.lean"
 echo "root ADR 0352 I5: numberText ordinary, stanza, boxed-stanza and transparent controls preserve composed row order"
 
+# The unsnoc classification of numberText and any sequence of its calls.
+numberTextDispatch=$root/experiments/pagination-proof/NumberTextDispatch.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$numberTextDispatch"; then
+  echo "unproved or unchecked Lean declaration in $numberTextDispatch" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/NumberTextDispatch.olean" "$numberTextDispatch"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NumberTextDispatchBoundary.lean"
+echo "root ADR 0352 I5: numberText dispatch by unsnoc and any sequence of calls and controls append the numbered rows in call order"
+
 
 
 

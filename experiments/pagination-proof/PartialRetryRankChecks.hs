@@ -12,7 +12,7 @@ import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
 
 settings :: Int -> PhysicalSettings
-settings capacity = PhysicalSettings 10 10 (Sp (fromIntegral (capacity * 10))) (Sp (fromIntegral (capacity * 10 + 20))) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid
+settings capacity = PhysicalSettings 10 10 (Sp (fromIntegral (capacity * 10))) (Sp (fromIntegral (capacity * 10 + 20))) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
 
 main :: IO ()
 main = do
