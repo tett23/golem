@@ -1,6 +1,6 @@
 # ADR 0351: 原稿の整形と再パースの往復を Lean で証明する
 
-Status: superseded-pending [{"by":["docs/adr/0354-remove-leading-boms-from-table-files.md"],"part":"不変条件 9 の先頭の連続 BOM"}]
+Status: superseded-pending [{"by":["docs/adr/0354-remove-leading-boms-from-table-files.md"],"part":"不変条件 9 の先頭の連続 BOM"},{"part":"実装すること","by":["docs/adr/0484-run-the-grammar-proof-only-at-night.md"],"kind":"supplement"}]
 
 ## 文脈
 
