@@ -49,6 +49,8 @@ import Data.Time.Calendar (showGregorian, toGregorian)
 import Golem.Assemble
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), formatBibliographyCitationMark)
 import Golem.Assemble.BibliographyNames qualified as BibNames
+import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations, formatBibliographyNoteCitations)
+import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
 import Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
 import Golem.Assemble.BibliographyStyle qualified as Bib
@@ -331,16 +333,44 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
           pure (item, BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) BibliographyInitialCitation)
         marks = map mark (bookCitationItems book)
+        -- note mode: the first citation of a work in document order is the initial one, and a later
+        -- citation in another note cites that first note (root ADR 0470 I5); the channels share one order
+        noteOccurrences = [(ncoContext occurrence, index, citKey item) | occurrence <- bibliographyNoteCitations (bookDocs book), (index, item) <- zip [0 :: Int ..] (ncoItems occurrence)]
+        noteUses = snd (foldl noteUse (Map.empty, Map.empty) noteOccurrences)
+        noteUse (firsts, uses) (context, index, key) = case Map.lookup key firsts of
+          Nothing -> (Map.insert key context firsts, uses)
+          Just earlier
+            | sameNote earlier context -> (firsts, uses)
+            | otherwise -> (firsts, Map.insert (context, index) (BibliographyDeferredSubsequentCitation (nccNoteSpan earlier) (nccNumber earlier)) uses)
+        sameNote left right = left {nccOccurrence = 0} == right {nccOccurrence = 0}
+        noteCitation occurrence index item = do
+          record <- maybe (Left "文献キーがありません") Right (Map.lookup (citKey item) records)
+          effective <- effectiveFor record
+          let sp = ncoSpan occurrence
+              at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks book)
+              number = fromMaybe 0 (citeNumber book sp (citKey item))
+              use = Map.findWithDefault BibliographyInitialCitation (ncoContext occurrence, index) noteUses
+          pure (BibliographyCitationRecord record effective number (suffixFor at (citKey item) effective) use)
+        noteTable = case listControls of
+          Right global
+            | Bib.bsCitationMode global == Just "note" ->
+                first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
+          _ -> Right Map.empty
         results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
         problems messages = [diagnostic "G03006" Error (mkSpan fid 0 0) message | message <- messages]
      in if null requiredProblems
-          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks)}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> warnings)
+          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings)
           else (book, problems requiredProblems)
   where
+    selected = selectedBibliographyDeclaration style fid
+
+-- | The selected declaration: the writer's, or a bundled one by its name (root ADR 0470).
+selectedBibliographyDeclaration :: Style -> FileId -> Either [Diagnostic] (Maybe (Bib.BibliographyStyle Dim))
+selectedBibliographyDeclaration style fid = case Map.lookup (Bib.bibSelected declarations) (Bib.bibStyles declarations) of
+  Just declaration -> Right (Just declaration)
+  Nothing -> bundledBibliographyDeclaration fid (Bib.bibSelected declarations)
+  where
     declarations = stBibliography style
-    selected = case Map.lookup (Bib.bibSelected declarations) (Bib.bibStyles declarations) of
-      Just declaration -> Right (Just declaration)
-      Nothing -> bundledBibliographyDeclaration fid (Bib.bibSelected declarations)
 
 {- | The files the plugins take as data (docs/adr/0105) and the .wasm of
 the plugins of the project (docs/adr/0109), which the LSP watches with
@@ -371,7 +401,11 @@ assembleResults channels handlers program style styleFid styleText manifest proj
           cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
           -- the lines of a page; without [page.grid], no limit (docs/adr ADR 0047)
           pageLines = maybe maxBound (fromIntegral . gridLines) (stPage style >>= pageGrid)
-          (book, s1Diags) = assemble cfg evalDeferred resolvedDocs
+          -- a note-mode style turns each citation outside a writer's note into a note before S1 numbers the notes (root ADR 0470 I5)
+          noteStyle = case selectedBibliographyDeclaration style styleFid of
+            Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
+            _ -> Nothing
+          (book, s1Diags) = assemble cfg evalDeferred (maybe id prepareBibliographyNotes noteStyle resolvedDocs)
           -- the separators between numbers and titles, by file: a heading's from
           -- its [headings.<l>], a caption's from the paragraph style caption (Golem ADR 0372)
           separators =

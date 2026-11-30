@@ -749,6 +749,21 @@ bibliographyFormatTests =
           TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" ("pieces=['" <> piece <> "']") customBibliographyDeclaration))
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
           assertBool (show (brDiagnostics result)) (DiagnosticCode code `elem` map diagCode (filter isError (brDiagnostics result))),
+    testCase "root ADR 0470 I5: the normal CLI turns note-mode citations into notes and cites the first note again" $
+      forM_ ["footnote", "endnote"] $ \channel ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。次[cite b]。再[cite a page=5]。書き手[note: 注[cite b][cite c]。]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+          let base = fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration)
+              declaration = T.replace "citation-mode='numeric'" ("citation-mode='note'\nnote-channel='" <> channel <> "'\nsubsequent=['S{first-note}']") (T.replace "citation=['ref-{number}']" "citation=['N{title}']" base)
+          TIO.appendFile (tmp </> "style.toml") (declaration <> "[bibliography.styles.custom.types.default]\npieces=['{title}']\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+          assertEqual "no errors" [] (filter isError (brDiagnostics result))
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          -- three generated notes and the writer's note; the writer's note makes none
+          forM_ ["(NA)", "(NB)", "(NC)", "(S1)", "(S2)"] $ \token -> assertEqual (T.unpack token <> " in " <> T.unpack output) 1 (T.count token output)
+          assertBool "the citation leaves the running text" (not ("本文(NA)" `T.isInfixOf` output))
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          forM_ ["(NA)", "(S1)", "(S2)"] $ \token -> assertBool (T.unpack html) (token `T.isInfixOf` html),
     testCase "root ADR 0475 I1: no list needs no entry type declaration" $
       withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。\n" [("refs.json", abcJson)] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") (fst (T.breakOn "[bibliography.styles.custom.types.book]" customBibliographyDeclaration))
