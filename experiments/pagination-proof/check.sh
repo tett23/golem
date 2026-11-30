@@ -797,6 +797,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/NumberTextDispatch.olean" "$numberTextDispatch
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NumberTextDispatchBoundary.lean"
 echo "root ADR 0352 I5: numberText dispatch by unsnoc and any sequence of calls and controls append the numbered rows in call order"
 
+# numberOther's text, code, placed-figure, line-free and skipping branches.
+numberOtherEvents=$root/experiments/pagination-proof/NumberOtherEvents.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$numberOtherEvents"; then
+  echo "unproved or unchecked Lean declaration in $numberOtherEvents" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/NumberOtherEvents.olean" "$numberOtherEvents"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NumberOtherEventsBoundary.lean"
+echo "root ADR 0352 I5: numberOther branches without tables and wrapped figures keep row order, increasing IDs below the counter, and the counter sum"
+
 
 
 

@@ -5,7 +5,6 @@
 module Main where
 
 import Control.Monad (forM_, replicateM, unless, when)
-import Data.List (foldl')
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
@@ -95,7 +94,7 @@ main = withSystemTempDirectory "golem-number-text-dispatch" $ \tmp -> do
               [] -> error "missing boxed fixture"
             keep = F.keepOf base
             priors =
-              [ ("empty", [], []),
+              [ ("empty" :: String, [], []),
                 ("stanza", [FStanza keep [[]]], [SStanza [[]]]),
                 ("boxed-stanza", [FBoxed 97 0 0 [FStanza keep [[]]]], [SBoxed [SStanza [[]]]]),
                 ("boxed-two-stanzas", [FBoxed 97 0 0 [FStanza keep [[]], FStanza keep [[]]]], [SBoxed [SStanza [[]], SStanza [[]]]])
