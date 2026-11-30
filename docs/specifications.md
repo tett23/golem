@@ -498,6 +498,15 @@ rest のテストの後にも、ビルド済みの計画との要素の一覧を
 直列化後も、CI 全体の 300 秒の予算と 20 回の測定は残る（[root ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md)）。
 直列化の後の 20 回の中央値は 1914.5 秒で、予算を超えている（[記録](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。
 
+文法の証明は、プルリクエストの CI では動かさず、夜間と手で始めた実行だけで動かす（[root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md)）。
+パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`eval/Eval`、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
+このうち、15〜55 分かかる文法のモデル `grammar` は、`schedule` と `workflow_dispatch` の実行と、真偽値の入力 `grammar`（既定は偽）を真にして呼んだときだけ確かめる。
+`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの三つのモデルだけを確かめる。
+失敗した夜間の実行は、メンテナーへの知らせになる。
+夜間の実行が失敗したら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
+文法の証明の入力（`modules/golem-parser/grammar/Golem.hpeg` と `experiments/parser-fmt-proof/grammar/`）を変えるプルリクエストでは、作業者がそのブランチで `workflow_dispatch` を一度動かし、結果をプルリクエストの本文に書く。
+CI は、これを強制しない。
+
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
 テストを助けるモジュールをパッケージの内部のライブラリにしないので、テストだけの依存の検査（`scripts/ci/test-only-deps.sh`）は変わらない。
