@@ -917,6 +917,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/DecimalWidth.olean" "$decimalWidth"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/DecimalWidthBoundary.lean"
 echo "root ADR 0352 I5: a written decimal is its exact rational, and trailing zeros never change a width in sp"
 
+# A figure turned onto a page of its own.
+turnedFigure=$root/experiments/pagination-proof/TurnedFigure.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$turnedFigure"; then
+  echo "unproved or unchecked Lean declaration in $turnedFigure" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/TurnedFigure.olean" "$turnedFigure"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/TurnedFigureBoundary.lean"
+echo "root ADR 0352 I5: a turned figure stays within the turned page's length along, and with its caption within its lines across"
+
 
 
 
