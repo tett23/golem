@@ -316,7 +316,7 @@ Golem はこれらを入力から純粋に計算する。
 - EPUB の zip のエントリには、時刻として 0 を渡している（[code: writeEpub]）。
 
 乱数を使うのは [code: golem new] だけで、その乱数も golem-cli の [code: app/Main.hs] が [code: UUID.nextRandom] で作る。
-golem-driver の [code: templateFiles] は、その UUID を引数の文字列として受け取る純粋な関数である。
+golem-driver の [code: templateFilesFor] は、その UUID を引数の文字列として受け取る純粋な関数である。
 乱数はコマンドの入口で一度だけ作り、ライブラリの側には値として渡している。
 
 ## 純粋性が保証しないこと

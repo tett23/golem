@@ -4,7 +4,6 @@ module Golem.Driver.PageMap
     FixedPage (..),
     PageMapError (..),
     decodePageMap,
-    resolvePageMap,
     resolvePageMapWithAst,
   )
 where
@@ -27,7 +26,6 @@ import Golem.Assemble (Book (..))
 import Golem.Doc.IR
 import Golem.Driver.PageMap.Alignment (sourceOffset)
 import Golem.Html (pagePath)
-import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
@@ -83,10 +81,7 @@ decodePageMap bytes = do
   either (Left . PageMapSchema . T.pack) Right (parseEither J.parseJSON value)
 
 -- | Each returned link has an anchor in body text; unmapped pages are omitted.
-resolvePageMap :: Map FileId (FilePath, Text) -> FileTable -> Book -> PageMap -> Either PageMapError (Map SrcSpan [(Int, Text, Text)], [(Text, FilePath, Text)])
-resolvePageMap sources = resolvePageMapWithAst (Map.mapWithKey (\fid (_, source) -> let (ast, _, _) = parseAst fid source in ast) sources) sources
-
--- | Reuse the project's original AST so that merged text keeps source positions.
+-- Reuse the project's original AST so that merged text keeps source positions.
 resolvePageMapWithAst :: Map FileId A.File -> Map FileId (FilePath, Text) -> FileTable -> Book -> PageMap -> Either PageMapError (Map SrcSpan [(Int, Text, Text)], [(Text, FilePath, Text)])
 resolvePageMapWithAst asts sources files book mapping = do
   let required = [path | (path, _) <- Map.elems sources]

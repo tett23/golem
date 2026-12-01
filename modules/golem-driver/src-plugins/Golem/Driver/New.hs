@@ -4,7 +4,6 @@ releases and checked against fixed hashes.
 -}
 module Golem.Driver.New
   ( Language (..),
-    templateFiles,
     templateFilesFor,
     FontSource (..),
     templateFonts,
@@ -36,11 +35,8 @@ import System.FilePath (splitDirectories, takeDirectory, (</>))
 data Language = Japanese | English
   deriving stock (Eq, Show)
 
--- | The files of a new project, given the UUID of its id.
-templateFiles :: Language -> Text -> [(FilePath, Text)]
-templateFiles = templateFilesFor False
-
--- | The screen template uses the screen preflight rules and omits bleed.
+-- | The files of a new project, given the UUID of its id; the screen
+-- template uses the screen preflight rules and omits bleed.
 templateFilesFor :: Bool -> Language -> Text -> [(FilePath, Text)]
 templateFilesFor screen lang uuid =
   [ ("manifest.toml", manifest),
