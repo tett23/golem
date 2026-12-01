@@ -18,11 +18,17 @@ library
   exposed-modules:
     Golem.Bibliography
     Golem.Bibliography.Csl
+    Golem.Bibliography.Formats
+    Golem.Bibliography.Names
+    Golem.Bibliography.Style
   build-depends:
     , aeson         >=2.1  && <2.3
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
+    , containers    >=0.6  && <0.8
+    , golem-numerals
     , golem-syntax
+    , golem-unicode
     , scientific    >=0.3  && <0.4
     , text          >=2.0  && <2.2
     , vector        >=0.13 && <0.14
@@ -33,12 +39,14 @@ test-suite golem-bibliography-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BibliographySpec CslSpec CslRecordSpec
+  other-modules:    BibliographySpec BibliographyFormatsSpec BibliographyNamesSpec CslSpec CslRecordSpec
   build-depends:
     , aeson
     , base
     , bytestring
+    , containers
     , golem-bibliography
+    , golem-numerals
     , golem-test-support
     , scientific
     , tasty          >=1.4 && <1.6

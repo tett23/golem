@@ -64,14 +64,12 @@ test-suite golem-lsp-test
     , containers
     , directory
     , filepath
-    , golem-driver
     , golem-eval
     , golem-evaluate
     , golem-lsp
     , golem-plugin
     , golem-syntax
     , golem-test-support
-    , golem-typeset
     , hedgehog       >=1.4 && <1.6
     , lsp
     , lsp-test       >=0.17 && <0.19

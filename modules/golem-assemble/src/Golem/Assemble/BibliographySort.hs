@@ -17,8 +17,8 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyNames (BibliographyName (..))
-import Golem.Assemble.Formats (lowerAlphaNotation, writeNumber)
+import Golem.Bibliography.Names (BibliographyName (..))
+import Golem.Numerals.Notation (lowerAlphaNotation, writeNumber)
 import Golem.Unicode.Latin (latinSortKey)
 import Golem.Unicode.Script (isHanOrKana)
 

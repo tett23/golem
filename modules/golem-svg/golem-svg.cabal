@@ -26,6 +26,7 @@ library
     , bytestring    >=0.11 && <0.13
     , containers    >=0.6  && <0.8
     , golem-color
+    , golem-geometry
     , text          >=2.0  && <2.2
   default-language: GHC2021
 
@@ -44,6 +45,8 @@ test-suite golem-svg-test
     , bytestring
     , directory
     , filepath
+    , golem-color
+    , golem-geometry
     , golem-svg
     , golem-test-support
     , tasty          >=1.4 && <1.6

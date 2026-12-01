@@ -13,11 +13,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (IndexGroup (..), IndexLocator (..), IndexSection (..))
-import Golem.Assemble.Formats (notationNamed)
 import Golem.Doc.IR (InlineF (..), SeeKind (..))
 import Golem.Driver
 import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
 import Golem.LayoutSpec (pageGeometry)
+import Golem.Numerals.Notation (notationNamed)
 import Golem.Project
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax

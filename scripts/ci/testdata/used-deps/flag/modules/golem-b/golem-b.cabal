@@ -1,0 +1,16 @@
+cabal-version: 3.0
+name:          golem-b
+version:       0.1.0
+
+flag plugins
+  default: True
+  manual:  True
+
+library
+  hs-source-dirs:  src
+  exposed-modules: Golem.B
+  build-depends:   base
+  if flag(plugins)
+    hs-source-dirs:  src-plugins
+    exposed-modules: Golem.B.New
+    build-depends:   golem-a
