@@ -1,6 +1,6 @@
 # ADR 0470: 参考文献のスタイルを、決まった名前と宣言の二つで選ぶ
 
-Status: superseded [{"part":"宣言の形と引用の細部","by":["docs/adr/0475-complete-bibliography-declarations-and-citation-delimiters.md"],"kind":"supplement"},{"part":"位置ラベルの前後と区切り","by":["docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md"],"kind":"replace"},{"part":"著者ソート、種類別引用、引用順、不在条件、英語序数","by":["docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md"],"kind":"supplement"},{"part":"I1（既定出力の互換性）の注欠落修正の例外","by":["docs/adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md"],"kind":"supplement"}]
+Status: superseded [{"part":"宣言の形と引用の細部","by":["docs/adr/0475-complete-bibliography-declarations-and-citation-delimiters.md"],"kind":"supplement"},{"part":"位置ラベルの前後と区切り","by":["docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md"],"kind":"replace"},{"part":"著者ソート、種類別引用、引用順、不在条件、英語序数","by":["docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md"],"kind":"supplement"},{"part":"I1（既定出力の互換性）の注欠落修正の例外","by":["docs/adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md"],"kind":"supplement"},{"part":"年の接尾辞の順（不変条件 I4 の境界の行）と sort の author の比較（I9）","by":["docs/adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md"],"kind":"replace"}]
 
 ## 文脈
 
