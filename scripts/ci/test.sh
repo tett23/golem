@@ -5563,7 +5563,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0481 changes only the rest invocation, retaining the original
 # checks and environments. Normalize that adopted change for this old
 # snapshot comparison; ci-checks.sh itself reports the real steps.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' "$WORK/out" |
+# Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
