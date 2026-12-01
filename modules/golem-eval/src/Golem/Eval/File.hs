@@ -3464,7 +3464,7 @@ builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.A
 builtinWith ctx inHeading sp b args slots = do
   kw <- keywords ctx args
   let pos = [v | A.Located _ (A.Positional v) <- args]
-      plainComposition constructor = plainCompositionWith oneSlot constructor
+      plainComposition = plainCompositionWith oneSlot
       plainCompositionWith slot constructor = slot $ \xs ->
         if all isPlain xs
           then pure [constructor sp (T.concat [t | Text _ t <- xs])]

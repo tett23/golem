@@ -3948,7 +3948,7 @@ fillDistributeWarnings fe units =
     <> nubOrdOn
       diagSpan
       [ diagnostic "G07146" Warning sp ("語句が distribute の幅 " <> maybe (L.ptText w <> "pt") widthText (lookup sp written) <> " に収まらないので、割り付けません")
-      | u <- nubOrdOn uSpan [u' | (_, u') <- units, not (null (concatMap distributesIn (uInlines u')))],
+      | u <- nubOrdOn uSpan [u' | (_, u') <- units, not (all (null . distributesIn) (uInlines u'))],
         let written = concatMap distributesIn (uInlines u),
         Box bw c <- fst (composeInlines (unitTextEnv fe u) (uInlines u)),
         boxKind c == KindDistribute,
