@@ -6,7 +6,7 @@ import Golem.Doc.IR
 import Golem.Layout.Look (plainLook)
 import Golem.Project.Style (OpeningIndent (..), ParaAlign (..), Sp (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
-import Golem.Typeset.Internal (Indent (..), openingIndent)
+import Golem.Typeset.Flow (Indent (..), openingIndent)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -46,7 +46,7 @@ firstWith f blang = inFirst . openingIndent (Just OpeningHalf) (plainLook "body"
 openingIndentTests :: TestTree
 openingIndentTests =
   testGroup
-    "the indent of a paragraph that starts with an opening bracket (root ADR 0374, 0469)"
+    "the indent of a paragraph that starts with an opening bracket (root ADR 0374, 0469, root ADR 0495 I3)"
     ( [ testCase ("root ADR 0469 I2: " <> name) $ (firstWith fs blang is /= fs) @?= opens
       | (name, is, blang, opens) <- openingTable
       ]
