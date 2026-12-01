@@ -1856,6 +1856,14 @@ if step_if "name: The EPUB of epub-forms passes epubcheck" "$EPUBCHECK_IF" && st
 # epubcheck (docs/adr/0433)
 if step_if "name: The EPUB with the license documents of its fonts passes epubcheck" "$EPUBCHECK_IF" && step_has "name: The EPUB with the license documents of its fonts passes epubcheck" "build --profile prod --target epub" && step_has "name: The EPUB with the license documents of its fonts passes epubcheck" "epubcheck build/epub/book.epub"; then ok; else ng "ci.yml: the EPUB with the license documents of its fonts passes epubcheck on the x86-64 runner of the outputs"; fi
 if step_if "name: qpdf is installed" "$QPDF_IF" && step_has "name: qpdf is installed" "bg.sh wait apt"; then ok; else ng "ci.yml: the runners of the tests and the x86-64 runner of the outputs wait for qpdf"; fi
+# wat2wasm of WABT, pinned by its version and the SHA-256 of the tarball of
+# each architecture, on the runners of the tests (root ADR 0495)
+if grep -Eq '^  WABT_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"$' "$CI_YML" && grep -Eq '^  WABT_SHA256_X64: "[0-9a-f]{64}"$' "$CI_YML" && grep -Eq '^  WABT_SHA256_ARM64: "[0-9a-f]{64}"$' "$CI_YML"; then ok; else ng "root ADR 0495: ci.yml pins the version and the SHA-256 of WABT"; fi
+if step_if "name: wat2wasm in the background" "if: matrix.tests" &&
+  step_has "name: wat2wasm in the background" 'sh scripts/ci/bg.sh start wabt timeout -k 10 600 sh scripts/ci/wabt-install.sh "$WABT_VERSION" "$WABT_SHA256_X64" "$WABT_SHA256_ARM64"' &&
+  step_if "name: wat2wasm is installed" "if: matrix.tests" && step_has "name: wat2wasm is installed" "bg.sh wait wabt"; then ok; else
+  ng "root ADR 0495: the runners of the tests install wat2wasm with the pinned version and wait for it"
+fi
 # the manuals pass golem preflight with the rules of CI, and their PDFs
 # name no typeface but the fonts of their fonts/ (docs/adr/0232)
 MANUAL_IF="if: matrix.runner == 'ubuntu-24.04' && matrix.outputs"
@@ -5555,7 +5563,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0481 changes only the rest invocation, retaining the original
 # checks and environments. Normalize that adopted change for this old
 # snapshot comparison; ci-checks.sh itself reports the real steps.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' "$WORK/out" |
+# Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -5897,7 +5906,7 @@ unsafe_ffi_0435() {
 : >"$WORK/in"
 : >"$WORK/out"
 : >"$WORK/err"
-for uf_call in "golem-plugin/src/Golem/Plugin.hs golem_plugin.h golem_plugin_load" "golem-plugin/src/Golem/Plugin.hs golem_plugin.h golem_wat2wasm" "golem-font/src/Golem/Font.hs golem_font.h golem_font_open" "golem-font/src/Golem/Font.hs golem_font.h golem_font_subset"; do
+for uf_call in "golem-plugin/src/Golem/Plugin.hs golem_plugin.h golem_plugin_load" "golem-font/src/Golem/Font.hs golem_font.h golem_font_open" "golem-font/src/Golem/Font.hs golem_font.h golem_font_subset"; do
   uf_file=${uf_call%% *} uf_entity=${uf_call#* }
   if grep -qF "foreign import capi safe \"$uf_entity\"" "$HERE/../../modules/$uf_file"; then ok; else
     ng "root ADR 0435 I1: $uf_entity is a safe foreign import of modules/$uf_file"

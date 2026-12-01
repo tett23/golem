@@ -1,4 +1,4 @@
-{- | Tests that need an external tool (qpdf, cddl, openssl).
+{- | Tests that need an external tool (qpdf, cddl, openssl, wat2wasm).
 
 Where the tool is not found, such a test is reported as SKIP with the
 reason, instead of passing as if it had checked something. With
@@ -9,7 +9,9 @@ run ("Golem.TestSupport.Skipped"), and the suite writes the counts after
 its results (docs/adr ADR 0074).
 
 The test suites of golem-doc, golem-doc-gen, golem-pdf, golem-driver
-and golem-plugin use it (docs/adr/0028, docs/adr/0197).
+and golem-plugin use it (docs/adr/0028, docs/adr/0197), and those of
+golem-plugin, golem-driver and golem-lsp through "Golem.TestSupport.Wat"
+(root ADR 0495).
 -}
 module Golem.TestSupport.ExternalTool
   ( needsTool,

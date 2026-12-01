@@ -212,15 +212,3 @@ done:
 }
 
 void golem_plugin_free_bytes(void *b) { free(b); }
-
-uint8_t *golem_wat2wasm(const char *wat, size_t len, size_t *out_len, char **err) {
-  wasm_byte_vec_t out;
-  wasmtime_error_t *e = wasmtime_wat2wasm(wat, len, &out);
-  if (e) { *err = error_text(e); return NULL; }
-  uint8_t *r = malloc(out.size ? out.size : 1);
-  if (!r) { wasm_byte_vec_delete(&out); *err = copy_msg("out of memory", 13); return NULL; }
-  memcpy(r, out.data, out.size);
-  *out_len = out.size;
-  wasm_byte_vec_delete(&out);
-  return r;
-}

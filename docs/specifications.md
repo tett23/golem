@@ -1049,7 +1049,7 @@ wasm32 では `GOLEM_TEST_PACKAGE_DIR` があればそこへ移り、ネイテ�
 次に一覧のテストを一つずつ走らせ、落ちることを確かめる。
 一覧を除く `-p` の式が 65,536 バイトを超えたときは、スイートを起動せず、その名前と式の長さを出してジョブを落とす（[ADR 0307](adr/0307-preopen-a-temporary-directory-at-tmp-for-the-wasm-tests.md)）。
 一覧にないテストが落ちたとき、一覧のテストが通ったとき、一覧のテストがスイートにないときは、ジョブが落ちる。
-同じスイートを、ネイティブの GHC で外部の道具（qpdf、cddl、pdfinfo、pdftoppm）を `PATH` に置かず、`GOLEM_REQUIRE_EXTERNAL_TOOLS` を渡さずに走らせる。
+同じスイートを、ネイティブの GHC で外部の道具（qpdf、cddl、pdfinfo、pdftoppm、wat2wasm）を `PATH` に置かず、`GOLEM_REQUIRE_EXTERNAL_TOOLS` を渡さずに走らせる。
 wasm32 で SKIP になったテストはこのときの SKIP に含まれ、一覧のテストはネイティブで通ることを、`scripts/wasm/check-skips.sh` が確かめる。
 組めなかったスイートは、ジョブの要約に書き、ジョブを落とす。
 ジョブは `ci.yml` の `wasm` のジョブのキャッシュ（ツールチェーンと wasm の cabal の store、`dist-wasm`）を戻すだけで、保存しない。
@@ -10453,7 +10453,8 @@ NaN と、正と負の無限大は有理数を持たないので、G06100 のエ
 `first` は `last` 以下である。
 `value` の map の形は範囲だけであり、連想配列は渡せない。
 端が `int64` に収まらない範囲は、ほかの整数と同じく G02091 とし、プラグインを呼ばない。
-`value` を読むときは、`first` が `last` より大きい map と、キーが `first` と `last` の二つでない map を、スキーマの誤りとする（`Golem.Plugin.termValue`）。
+`value` を読むときは、`first` が `last` より大きい map と、キーが `first` と `last` の二つでない map を、スキーマの誤りとする。
+ホストは `value` を書くだけで読まないので、この読み方は golem-plugin のテストの `termValue` が持つ（[root ADR 0495](adr/0495-no-src-code-only-for-tests.md)）。
 
 遅延した式の範囲 `a...b` は、二項演算子の `[10, ...]` ではなく `[14, span, expr, expr]` で書き、復号もこの形を読む。
 
@@ -11310,7 +11311,7 @@ spark は純粋な値の計算を別の capability に委ねるだけなので�
 
 C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりうるものは `safe` で呼ぶ（[root ADR 0435](adr/0435-call-long-ffi-functions-safely.md)）。
 `unsafe` の呼び出しは終わるまで capability を手放さないので、そのあいだに GC の同期が起きると、ほかのすべての capability が待たされる。
-プラグインのコンパイル（`golem_plugin_load`）、WAT から wasm への変換（`golem_wat2wasm`）、フォントを開くこと（`golem_font_open`）、サブセットを作ること（`golem_font_subset`）は `safe` で呼ぶので、そのあいだも LSP の応答や並べて組む段落は止まらない。
+プラグインのコンパイル（`golem_plugin_load`）、フォントを開くこと（`golem_font_open`）、サブセットを作ること（`golem_font_subset`）は `safe` で呼ぶので、そのあいだも LSP の応答や並べて組む段落は止まらない。
 `unsafe` で呼んでよいのは、次の三つのどれかに当たる呼び出しだけである。
 
 1. 呼び出しの時間が入力の大きさによらず短く、ロックを待たない呼び出し（値の読み出し、領域の解放など）。
