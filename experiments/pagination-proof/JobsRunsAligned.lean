@@ -13,9 +13,10 @@ open PhysicalPagination JobsSteps JobsRuns PartsFirstIds BesideReuse BesideOwner
 golem-typeset's `paragraphs` takes the table `built` and hands the next
 paragraph the table `paragraph` or `stanza` returns (`nextBuilt`).  `ParasT`
 gives what the loop reads as functions of that table `σ`; `table t index
-later at` is the table the paragraph or the stanza starting at `index`
-returns from the cursor `at`.  Both calls are functions of the table, the
-indices and the cursor, so `table` can stand for any of them. -/
+later at` is the table the paragraph starting at `index` returns from the
+cursor `at`, and `verses t index later at` the table and the cursor the
+stanza starting at `index` returns (`stanza` hands on the table of the
+verse lines it placed, `chosenBuilt`). -/
 
 /-- What `paragraphs` reads, at each table. -/
 structure ParasT (σ : Type) where
@@ -24,7 +25,7 @@ structure ParasT (σ : Type) where
   orig : σ → Nat → List Line
   paragraph : σ → Nat → List Nat → St → Except Failure St
   beside : σ → Beside
-  stanza : σ → StanzaArgs
+  verses : σ → Nat → List Nat → St → Except Failure (σ × St)
   table : σ → Nat → List Nat → St → σ
 
 /-- What `paragraphs` reads at the table `t`, as `Paras`. -/
@@ -50,12 +51,11 @@ def paragraphsT {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (prior
               (verseRows (p.beside t) (p.at t) (pre :: trials).dropLast (verseSpan (p.beside t) index later).1) with
           | .error e => .error e
           | .ok ready =>
-            match stanza env region (p.beside t) (p.stanza t) (verseSpan (p.beside t) index later).2
-                ((p.beside t).keepOf index) true ready (verseSpan (p.beside t) index later).1 with
+            match p.verses t index later ready with
             | .error e => .error e
-            | .ok next =>
+            | .ok (t', next) =>
               paragraphsT env region p (((verseSpan (p.beside t) index later).1.getLast?).getD index)
-                (p.table t index later ready) next (verseSpan (p.beside t) index later).2
+                t' next (verseSpan (p.beside t) index later).2
       else
         match p.ready t prior index cursor [(p.beside t).compose pre index] with
         | .error e => .error e
@@ -63,56 +63,6 @@ def paragraphsT {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (prior
           match p.paragraph t index later ready with
           | .error e => .error e
           | .ok next => paragraphsT env region p index (p.table t index later ready) next later
-termination_by indices.length
-decreasing_by
-  all_goals simp_wf
-  all_goals (have := verseSpan_after (p.beside t) index later; omega)
-
-/-- Where no call changes the table, the loop is `paragraphs` at that
-    table: the model with the table only widens `PhysicalPagination`'s. -/
-theorem paragraphsT_const {σ : Type} (env : Env) (region : Region) (p : ParasT σ)
-    (hc : ∀ t index later c, p.table t index later c = t) (prior : Nat) (t : σ) (cursor : St)
-    (indices : List Nat) :
-    paragraphsT env region p prior t cursor indices =
-      (paragraphs env region (p.beside t) (p.stanza t) (p.at t) prior cursor indices).map (t, ·) := by
-  match indices with
-  | [] => rw [paragraphsT, paragraphs]; rfl
-  | index :: later =>
-    rw [paragraphsT, paragraphs]
-    simp only [ParasT.at]
-    cases p.preliminary t prior index cursor with
-    | error e => rfl
-    | ok pre =>
-      dsimp only
-      split
-      · cases tryVerses env region (p.beside t) pre (verseSpan (p.beside t) index later).1 with
-        | error e => rfl
-        | ok trials =>
-          dsimp only
-          cases p.ready t prior index cursor
-              (verseRows (p.beside t)
-                { preliminary := p.preliminary t, ready := p.ready t, orig := p.orig t, paragraph := p.paragraph t }
-                (pre :: trials).dropLast (verseSpan (p.beside t) index later).1) with
-          | error e => rfl
-          | ok ready =>
-            dsimp only
-            cases stanza env region (p.beside t) (p.stanza t) (verseSpan (p.beside t) index later).2
-                ((p.beside t).keepOf index) true ready (verseSpan (p.beside t) index later).1 with
-            | error e => rfl
-            | ok next =>
-              dsimp only
-              rw [hc]
-              exact paragraphsT_const env region p hc _ t next _
-      · cases p.ready t prior index cursor [(p.beside t).compose pre index] with
-        | error e => rfl
-        | ok ready =>
-          dsimp only
-          cases p.paragraph t index later ready with
-          | error e => rfl
-          | ok next =>
-            dsimp only
-            rw [hc]
-            exact paragraphsT_const env region p hc index t next later
 termination_by indices.length
 decreasing_by
   all_goals simp_wf
@@ -138,21 +88,15 @@ theorem text_of_step {c s : St} (h : Step c s [] []) : (text s).length = (text c
     cursor, when the table agrees with the cursor at the start (`Aligned`),
     a paragraph adds lines so from a cursor its table agrees with, and each
     paragraph or stanza returns a table that agrees with the cursor it
-    leaves for the next one (`hn`, `hs`).  `compose`, the fallback of a
-    verse line and the hold keep the premises of `I5_paragraphs_counts`. -/
+    leaves for the next one (`hn`, `hs`); a stanza adds lines so from a
+    cursor its table agrees with (`hs`). -/
 theorem I5_paragraphsT_counts {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (first : σ → Nat → Nat)
-    (hP : ∀ t c i, lineIds ((p.beside t).compose c i) = ids (text c).length ((p.beside t).compose c i).length)
-    (hf : ∀ t i later c s, (p.stanza t).fallback i later c = .ok s → Counts c s)
-    (hh : ∀ t i r l s, Step s ((p.beside t).hold i r l s) [] [])
     (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
     (hp : ∀ t index later c s, first t index = (text c).length → p.paragraph t index later c = .ok s → Counts c s)
     (hn : ∀ t index later c s n, first t index = (text c).length → p.paragraph t index later c = .ok s →
       Step c s (ids (text c).length n) [] → Aligned first (p.table t index later c) s later)
-    (hs : ∀ t index later c s n, first t index = (text c).length →
-      stanza env region (p.beside t) (p.stanza t) (verseSpan (p.beside t) index later).2 ((p.beside t).keepOf index)
-        true c (verseSpan (p.beside t) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      Aligned first (p.table t index later c) s (verseSpan (p.beside t) index later).2)
+    (hs : ∀ t index later c t' s, first t index = (text c).length → p.verses t index later c = .ok (t', s) →
+      Counts c s ∧ Aligned first t' s (verseSpan (p.beside t) index later).2)
     (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
     (ha : Aligned first t cursor indices)
     (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : Counts cursor s := by
@@ -175,12 +119,10 @@ theorem I5_paragraphsT_counts {σ : Type} (env : Env) (region : Region) (p : Par
             have hi' : first t index = (text ready).length := by rw [text_of_step sr]; exact hi
             split at h
             · cases h
-            · rename_i next es
-              obtain ⟨n, sn⟩ := (stanza_accept_counts env region (p.beside t) (p.stanza t) (hP t) (hf t) (hh t) _).1
-                _ _ _ ready _ next rfl es
-              have an := hs t index later ready next n hi' es sn
-              exact ((Counts.ofStep sr).trans ⟨n, sn⟩).trans
-                (I5_paragraphsT_counts env region p first hP hf hh hr hp hn hs _ _ next _ t' s an h)
+            · rename_i t1 next es
+              obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
+              exact ((Counts.ofStep sr).trans cn).trans
+                (I5_paragraphsT_counts env region p first hr hp hn hs _ _ next _ t' s an h)
       · split at h
         · cases h
         · rename_i ready er
@@ -192,7 +134,7 @@ theorem I5_paragraphsT_counts {σ : Type} (env : Env) (region : Region) (p : Par
             obtain ⟨n, sn⟩ := hp t index later ready next hi' en
             have an := hn t index later ready next n hi' en sn
             exact ((Counts.ofStep sr).trans ⟨n, sn⟩).trans
-              (I5_paragraphsT_counts env region p first hP hf hh hr hp hn hs index _ next later t' s an h)
+              (I5_paragraphsT_counts env region p first hr hp hn hs index _ next later t' s an h)
 termination_by indices.length
 decreasing_by
   all_goals simp_wf
@@ -263,8 +205,8 @@ theorem engine_paragraph_counts {α : Type} (env : Env) (region : Region) (a : P
 /-! ### The run of a figure, with the table
 
 `RunAtT` is `JobsRuns.RunAt` with the table: `table` is `built` when the run
-starts, `first` the first ids it gives (`bUnitFirsts`), and `next` the table
-a paragraph or a stanza returns. -/
+starts, `first` the first ids it gives (`bUnitFirsts`), `next` the table a
+paragraph returns, and `verses` the table and the cursor a stanza returns. -/
 
 structure RunAtT (σ : Type) where
   pre : List Flow
@@ -275,7 +217,7 @@ structure RunAtT (σ : Type) where
   table : σ
   first : σ → Nat → Nat
   beside : Region → Int → σ → Beside
-  stanza : Region → Int → σ → StanzaArgs
+  verses : Region → Int → σ → Nat → List Nat → St → Except Failure (σ × St)
   controls : σ → Nat → Nat → List Flow
   ahead : σ → Nat → List (List Line) → List Flow
   orig : σ → Nat → List Line
@@ -289,7 +231,7 @@ def engineParasT {σ : Type} (inner : Inner) (e : Env) (r : RunAtT σ) (region :
     orig := r.orig,
     paragraph := r.paragraph region origin,
     beside := r.beside region origin,
-    stanza := r.stanza region origin,
+    verses := r.verses region origin,
     table := r.next region origin }
 
 /-- `runJob` of `causalFreeFlow` with the table: the paragraphs beside the
@@ -307,67 +249,21 @@ def runAtT {σ : Type} (inner : Inner) (e : Env) (r : RunAtT σ) (job : Nat) (at
       | .error f => .error f
       | .ok (t, placed) => .ok (t, endWrap region placed)
 
-/-- What the run reads at the table `t`, as `RunAt`. -/
-def RunAtT.at {σ : Type} (r : RunAtT σ) (t : σ) : RunAt :=
-  { pre := r.pre, ident := r.ident, extent := r.extent, origin := r.origin, positions := r.positions,
-    beside := fun region origin => r.beside region origin t, stanza := fun region origin => r.stanza region origin t,
-    controls := r.controls t, ahead := r.ahead t, orig := r.orig t,
-    paragraph := fun region origin => r.paragraph region origin t }
-
-/-- Where no paragraph changes the table, the run is `JobsRuns.runAt` at the
-    table it starts from. -/
-theorem runAtT_const {σ : Type} (inner : Inner) (e : Env) (r : RunAtT σ)
-    (hc : ∀ region origin t index later c, r.next region origin t index later c = t) (job : Nat) (c : St) :
-    runAtT inner e r job c = (runAt inner e (r.at r.table) job c).map (fun s => (r.table, s)) := by
-  unfold runAtT runAt
-  rw [show (r.at r.table).pre = r.pre from rfl, show (r.at r.table).ident = r.ident from rfl,
-    show (r.at r.table).extent = r.extent from rfl, show (r.at r.table).origin = r.origin from rfl,
-    show (r.at r.table).positions = r.positions from rfl]
-  cases prefixStep inner e c [.wrapped r.ident r.extent []] r.pre with
-  | error f => rfl
-  | ok ready =>
-    dsimp only
-    cases beginWrap e ready r.ident r.extent with
-    | error f => rfl
-    | ok ar =>
-      obtain ⟨anchored, region⟩ := ar
-      dsimp only
-      rw [paragraphsT_const e region (engineParasT inner e r region (r.origin anchored region))
-        (fun t index later c => hc region _ t index later c)]
-      have hq : (engineParasT inner e r region (r.origin anchored region)).at r.table =
-          engineParas inner e (r.at r.table) region (r.origin anchored region) := rfl
-      have hb : (engineParasT inner e r region (r.origin anchored region)).beside r.table =
-          (r.at r.table).beside region (r.origin anchored region) := rfl
-      have hs : (engineParasT inner e r region (r.origin anchored region)).stanza r.table =
-          (r.at r.table).stanza region (r.origin anchored region) := rfl
-      rw [hq, hb, hs]
-      cases paragraphs e region ((r.at r.table).beside region (r.origin anchored region))
-          ((r.at r.table).stanza region (r.origin anchored region))
-          (engineParas inner e (r.at r.table) region (r.origin anchored region)) job anchored r.positions with
-      | error f => rfl
-      | ok placed => rfl
-
 /-- The premises of `I5_paragraphsT_counts` for the paragraphs beside the
     figure.  `paragraph` asks only for a cursor its table agrees with;
-    `next` and `stanzaNext` ask that the table a paragraph or a stanza
-    returns agree with the cursor it leaves.  `compose`, `fallback`, `hold`
-    and `controls` are those of `RunCounts`. -/
+    `next` asks that the table a paragraph returns agree with the cursor it
+    leaves, and `verses` that a stanza from a cursor its table agrees with
+    add lines numbered on from it and return a table that agrees with the
+    cursor it leaves.  `controls` is that of `RunCounts`. -/
 structure RunCountsT {σ : Type} (e : Env) (r : RunAtT σ) : Prop where
-  compose : ∀ region origin t c i,
-    lineIds ((r.beside region origin t).compose c i) = ids (text c).length ((r.beside region origin t).compose c i).length
-  fallback : ∀ region origin t i later c s, (r.stanza region origin t).fallback i later c = .ok s → Counts c s
-  hold : ∀ region origin t i req l s, Step s ((r.beside region origin t).hold i req l s) [] []
   paragraph : ∀ region origin t index later c s, r.first t index = (text c).length →
     r.paragraph region origin t index later c = .ok s → Counts c s
   next : ∀ region origin t index later c s n, r.first t index = (text c).length →
     r.paragraph region origin t index later c = .ok s → Step c s (ids (text c).length n) [] →
     Aligned r.first (r.next region origin t index later c) s later
-  stanzaNext : ∀ region origin t index later c s n, r.first t index = (text c).length →
-    stanza e region (r.beside region origin t) (r.stanza region origin t)
-      (verseSpan (r.beside region origin t) index later).2 ((r.beside region origin t).keepOf index) true c
-      (verseSpan (r.beside region origin t) index later).1 = .ok s →
-    Step c s (ids (text c).length n) [] →
-    Aligned r.first (r.next region origin t index later c) s (verseSpan (r.beside region origin t) index later).2
+  verses : ∀ region origin t index later c t' s, r.first t index = (text c).length →
+    r.verses region origin t index later c = .ok (t', s) →
+    Counts c s ∧ Aligned r.first t' s (verseSpan (r.beside region origin t) index later).2
   controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
 
 /-- What a run from `c` places, as `runPlaced`. -/
@@ -408,8 +304,8 @@ theorem I5_runAtT_steps {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : En
           have st := step_prefixStep inner hi e _ _ c s h
           rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
           exact st
-        obtain ⟨n, s3⟩ := I5_paragraphsT_counts e region (engineParasT inner e r region (r.origin anchored region)) r.first (hc.compose region _) (hc.fallback region _)
-          (hc.hold region _) hr (hc.paragraph region _) (hc.next region _) (hc.stanzaNext region _)
+        obtain ⟨n, s3⟩ := I5_paragraphsT_counts e region (engineParasT inner e r region (r.origin anchored region)) r.first
+          hr (hc.paragraph region _) (hc.next region _) (hc.verses region _)
           job r.table anchored _ t1 placed al hpl
         have s4 := step_endWrap region placed
         rw [la] at s3

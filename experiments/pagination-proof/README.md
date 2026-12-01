@@ -1706,7 +1706,8 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `engineBreaker` と Flow.hs の改行器の一致は定理ではなく、`PartsFirstIdsFonts.hs` の 75 件の組み直しと、写した三行が Flow.hs にそのままあることの検査で確かめる。
    欠けているのは、`RunCounts` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
    `RunCounts` の `paragraph` はどのカーソルでも番号が本文に続くことを求めるが、本体の段落は行の id を表の先頭 id から振るので、表とカーソルが合うときにしか成り立たない。
-   `JobsRunsAligned.lean` は、各段落と詩が返した表を次の段落に渡す `paragraphs` と `runJob` の写し（`paragraphsT`、`runAtT`）を定め、表が変わらなければ以前の写しと一致することを示す（`paragraphsT_const`、`runAtT_const`）。
+   `JobsRunsAligned.lean` は、各段落と詩が返した表を次の段落に渡す `paragraphs` と `runJob` の写し（`paragraphsT`、`runAtT`）を定める。
+   詩は表とカーソルの組を返す欄 `verses` で、`paragraphsT` は詩が返す表を次の段落に渡す。
    `I5_runAtT_steps` は、`RunCounts` の `paragraph` を、表と合うカーソルからだけ番号の続く行を求める欄と、段落と詩が返す表が次のカーソルと合うこと（表の進み）の欄に分けた前提 `RunCountsT` と、図版の id と最初の脇の段落の先頭 id が置いた本文の数に合うことのもとで、`I5_runAt_steps` と同じ結論を導く。
    前者の欄は、本体の段落について `root_adr0352_i5_engine_parts_lines` から定理にした（`engine_paragraph_field`）。
    `JobsRunsAdvance.lean` は、段落を終える試しを返す `parts` の写し `partsK` を定め（`partsK_parts`）、本体の段落が置く行数が、その試しの確定済みの行数と組み直した行数の和であることを示す（`partsK_lines`）。
@@ -1735,9 +1736,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsBase.lean` は、`runJob` が表のほかに読むもの（図版の id、図版の前の流れ、添字の列、段落の前の制御、詩の後の保持）を写した土台 `engineBase` と、`paragraph` の保持と表に入れる値 `combined` の行の数を写した呼び出し `CallArgs.call` を定める。
    この二つについて、前提 `htable`、`hident`、`hpre`、`hpos`、`controls`、`hold`、`callHold`、`callSize` を定理にした（`root_adr0352_i5_flow_jobsFromT_base`）。
    写した行と Flow.hs の一致は、`check-jobs-runs-base-shape.sh` で確かめる。
-   残るのは、`EngineRun.Ok` の `figure`（`hfig`）、詩の `compose`、`fallback`、`stanzaNext` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の行の数を `size` が読むこと（`hset`）を本体から導くことである。
-   詩の `compose` と `stanzaNext` は今の写しのままでは導けない。
-   Flow.hs は詩の行の番号を表の先頭 id から振り、詩の後に詩の行の試しで組み直した表を返すが、写しは番号をカーソルから求め、詩の後の表を段落の試しの表とするからである。
+   `JobsRunsVerses.lean` は、`tryVerses` と `stanza` に表を足した写し（`tryVersesT`、`stanzaT`）を定める。
+   写しは、詩の行の番号を前の詩の行が残した表の先頭 id から振り、受け入れた試しの表（`chosenBuilt`）を返す。
+   表がカーソルと合うときだけ番号が本文の数から続くという形で、詩の前提 `verses` と、詩が表のキーを保つ前提 `vkeys` を定理にした（`root_adr0352_i5_flow_jobsFromT_verses`）。
+   写した行と Flow.hs の一致は、`check-jobs-runs-verses-shape.sh` で確かめる。
+   残るのは、`EngineRun.Ok` の `figure`（`hfig`）と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の行の数を `size` が読むこと（`hset`）を本体から導くことである。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
