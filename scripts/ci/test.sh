@@ -3713,6 +3713,15 @@ deps "golem-test-support depends on Hackage packages only" 0 "$PLANS/support-hac
 deps "a library depends directly on golem-doc-gen" 1 "$PLANS/docgen-direct.json" golem-driver:lib
 deps "a library reaches golem-doc-gen through another package" 1 "$PLANS/docgen-transitive.json" golem-driver:lib golem-plugin:lib
 deps "only test suites depend on golem-doc-gen, which depends on golem-doc" 0 "$PLANS/docgen-test-only.json"
+# a test suite depends on no golem-* package that the library of its
+# package does not reach, but golem-test-support and golem-doc-gen
+# (root ADR 0494)
+deps "the golem-* packages of a test suite are in the closure of its library (root ADR 0494 I1, I2)" 0 "$PLANS/suite-in-closure.json"
+deps "a test suite adds golem-test-support and golem-doc-gen only (root ADR 0494 I1, I2)" 0 "$PLANS/suite-test-only.json"
+deps "a test suite depends on a golem-* package outside the closure of its library (root ADR 0494 I2)" 1 "$PLANS/suite-outside.json" golem-layout:test:golem-layout-test
+deps "the test suites of two packages, one per-package, each depend on one (root ADR 0494 I2)" 1 "$PLANS/suite-two-packages.json" golem-layout:test:golem-layout-test golem-lsp:test:golem-lsp-test
+deps "a package without a library: the closure of its executable (root ADR 0494 I1, I2)" 1 "$PLANS/suite-executable.json" golem-cli:test:golem-cli-test
+if grep -q 'golem-driver' "$WORK/err"; then ng "test-only-deps: golem-driver, which the executable reaches, is not on stderr (root ADR 0494 I1)"; else ok; fi
 deps "no such file" 2 "$WORK/no-such-plan.json"
 printf 'not json\n' >"$WORK/bad.json"
 deps "not JSON" 2 "$WORK/bad.json"
@@ -3721,6 +3730,57 @@ deps "no install-plan" 2 "$WORK/no-plan.json"
 : >"$WORK/in"
 run test_only_deps
 expect "test-only-deps: no argument" 2
+
+# ---------------------------------------------------------------- used-deps.sh
+# (root ADR 0493): each tree of testdata/used-deps is a ROOT with modules/
+
+USED=$HERE/testdata/used-deps
+used_deps() { sh "$HERE/used-deps.sh" "$@"; }
+# used NAME CODE TREE [LINE...]: the exit code, and the lines on stderr
+# (exactly these, when the code is 1)
+used() {
+  name=$1 code=$2 tree=$3
+  shift 3
+  : >"$WORK/in"
+  run used_deps "$tree"
+  if [ "$CODE" != "$code" ]; then
+    ng "used-deps: $name (exit code $CODE, expected $code)"
+    return 0
+  fi
+  if [ "$code" = 0 ] && [ -s "$WORK/err" ]; then
+    ng "used-deps: $name (stderr is not empty)"
+    return 0
+  fi
+  if [ "$code" = 1 ]; then
+    for l in "$@"; do
+      if ! grep -qxF "used-deps: $l, but no source of it imports a module of it" "$WORK/err"; then
+        ng "used-deps: $name ($l is not on stderr)"
+        return 0
+      fi
+    done
+    if [ "$(wc -l <"$WORK/err" | tr -d ' ')" != $# ]; then
+      ng "used-deps: $name (stderr has not $# lines)"
+      return 0
+    fi
+  fi
+  ok
+}
+
+used "every declaration is used, qualified imports, a test suite and its own library (root ADR 0493 I1)" 0 "$USED/used"
+used "a library declares a package it does not import (root ADR 0493 I1, I2)" 1 "$USED/library" \
+  "golem-b library declares golem-a"
+used "a test suite and an executable each declare one (root ADR 0493 I1, I2)" 1 "$USED/test-and-exe" \
+  "golem-b test-suite golem-b-test declares golem-a" "golem-b executable golem-b declares golem-a"
+used "a common stanza declares one (root ADR 0493 I2, I3)" 1 "$USED/common" \
+  "golem-b library declares golem-a"
+used "only the sources of a flag import it (root ADR 0493 I1, I3)" 0 "$USED/flag"
+used "only comments import it (root ADR 0493 I1)" 1 "$USED/comment" \
+  "golem-b library declares golem-a"
+used "Golem.DocGen is not a module of golem-doc (root ADR 0493 I1)" 1 "$USED/prefix" \
+  "golem-b library declares golem-doc"
+used "a .cabal file without a name (root ADR 0493 I1)" 2 "$USED/unreadable"
+used "no .cabal file (root ADR 0493 I1)" 2 "$WORK/no-such-root"
+used "the repository (root ADR 0493 I4)" 0 "$HERE/../.."
 
 # ---------------------------------------------------------------- determinism-hashes.sh
 # (docs/adr/0173)
@@ -3819,6 +3879,14 @@ docdeps "root ADR 0434 I1, I2: golem-evaluate depends on golem-typeset, and gole
 docdeps "root ADR 0434 I2: golem-lsp depends on golem-driver" 1 "$DOC_PLANS/lsp-driver.json" \
   "doc-deps: golem-lsp depends on golem-driver"
 docdeps "root ADR 0434 I1: no library of golem-evaluate in the plan" 2 "$DOC_PLANS/no-evaluate.json"
+# the library of golem-project, which reads manifest.toml and style.toml,
+# reaches neither golem-assemble nor golem-doc (root ADR 0498)
+docdeps "root ADR 0498 I1, I2: golem-project, golem-bibliography and golem-numerals as the ADR has them" 0 "$DOC_PLANS/ok.json"
+docdeps "root ADR 0498 I1: golem-project depends on golem-assemble, and through it on golem-doc" 1 "$DOC_PLANS/project-assemble.json" \
+  "doc-deps: golem-project depends on golem-assemble" "doc-deps: golem-project depends on golem-doc"
+docdeps "root ADR 0498 I1: golem-project reaches golem-doc through another package" 1 "$DOC_PLANS/project-doc-through.json" \
+  "doc-deps: golem-project depends on golem-doc"
+docdeps "root ADR 0498 I1: no library of golem-project in the plan" 2 "$DOC_PLANS/no-project.json"
 docdeps "a package missing from the plan" 2 "$DOC_PLANS/no-numerals.json"
 docdeps "no such file" 2 "$WORK/no-such-plan.json"
 printf 'not json\n' >"$WORK/bad.json"
@@ -6377,6 +6445,29 @@ run toc "$TC"
 expect "root ADR 0495 I1: a type that only the module that defines it uses as a constructor is named" 1
 if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "modules/a/src/A.hs: T" ]; then ok; else
   ng "root ADR 0495 I1: the constructor of the declaration is not a use of the type"
+fi
+
+# ---------------------------------------------------------------- root ADR 0496
+# The fill rules, caps, joins and colours of paths have one type each, and
+# golem-typeset sees one type named Anchor (the type of golem-layout).
+R496=$HERE/../../modules
+R496_DRAWING=$R496/golem-pdf/src/Golem/Pdf/Drawing.hs
+if [ -z "$(grep -rnE --include='*.hs' '^data (FillRule|LineCap|LineJoin)( |$)' "$R496" | grep -v '^[^:]*/golem-geometry/src/')" ]; then ok; else
+  ng "root ADR 0496 I1: FillRule, LineCap and LineJoin are defined only in golem-geometry"
+fi
+if [ -z "$(grep -rnwE --include='*.hs' 'CapButt|CapRound|CapSquare|JoinMiter|JoinRound|JoinBevel|ppEvenOdd' "$R496")" ]; then ok; else
+  ng "root ADR 0496 I1: the constructors of golem-svg and the Bool and Int fields of golem-pdf are gone"
+fi
+if grep -qF 'ppFillRule :: !FillRule,' "$R496_DRAWING" && grep -qF 'psCap :: !LineCap,' "$R496_DRAWING" && grep -qF 'psJoin :: !LineJoin,' "$R496_DRAWING"; then ok; else
+  ng "root ADR 0496 I1: the drawing of golem-pdf holds the types of golem-geometry"
+fi
+if [ -z "$(grep -rnE --include='*.hs' '^data Color( |$)' "$R496/golem-svg/src")" ] && ! grep -qF '(Int, Int, Int)' "$R496_DRAWING" &&
+  grep -qF 'ppFill :: !(Maybe Rgb8),' "$R496_DRAWING" && grep -qF 'psColor :: !Rgb8,' "$R496_DRAWING"; then ok; else
+  ng "root ADR 0496 I2: the colours of golem-svg and of the drawing of golem-pdf are Rgb8"
+fi
+if [ -z "$(grep -rnE --include='*.hs' '^data Anchor( |$)' "$R496/golem-layout-spec/src")" ] &&
+  [ -z "$(grep -rnE --include='*.hs' 'import Golem\.LayoutSpec.*[(,] *Anchor' "$R496/golem-typeset")" ]; then ok; else
+  ng "root ADR 0496 I5: golem-layout-spec names its anchor PageAnchor and golem-typeset imports no other Anchor"
 fi
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

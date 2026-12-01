@@ -5,9 +5,9 @@ import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyNames
-import Golem.Assemble.BibliographyStyle qualified as D
 import Golem.Assemble.CitationFormats
+import Golem.Bibliography.Names
+import Golem.Bibliography.Style qualified as D
 import Golem.Doc.Citation
 import Test.Tasty
 import Test.Tasty.HUnit
