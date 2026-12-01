@@ -167,7 +167,13 @@ golem-test-support に依存してよいのはテストスイートだけであ�
 golem-test-support は golem のパッケージに依存してはいけない。
 依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する（[docs/adr/0087](./docs/adr/0087-test-support-dependencies-and-shared-fixtures.md)）。
 
-golem のパッケージの、名前が `.Internal` で終わるモジュールは、そのパッケージのテストのためにあり、ほかのパッケージから import しない。
+ライブラリと実行ファイルのソース（`src` など）には、製品の経路に無いコードを置かない（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
+製品の経路に無いコードとは、テストのための切り替え（引数、フラグ、環境変数）、誤りの差し込み、テストのための別の入り口、テストのための別の実装、テストの道具である。
+テストのために名前を集める窓口のモジュール（`Internal` など）も置かない。
+製品の経路で使っている関数は、定義したモジュールから公開して、テストから直に呼んでよい。
+製品の誤りを差し込んで検査が働くかを確かめるテストは、検査を担う製品の関数に、壊れた入力を与えて確かめる。
+golem-test-support と golem-doc-gen は、テストだけが使うパッケージなので、この決まりの対象にしない。
+`scripts/ci/test-only-code.sh` が、製品のどこでも使われない公開の名前と、名前が `Internal` のモジュールを数える。
 今あるのは `Golem.TestSupport.ExternalTool.Internal` だけである（[docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)）。
 
 ゴールデンのファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
