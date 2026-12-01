@@ -937,6 +937,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/StyleDimension.olean" "$styleDimension"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/StyleDimensionBoundary.lean"
 echo "root ADR 0352 I5: a style dimension is its exact decimal in its unit, trailing zeros keep it, and a minus negates it in sp"
 
+# The type area of the page.
+pageArea=$root/experiments/pagination-proof/PageArea.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$pageArea"; then
+  echo "unproved or unchecked Lean declaration in $pageArea" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/PageArea.olean" "$pageArea"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PageAreaBoundary.lean"
+echo "root ADR 0352 I5: facing type areas mirror at the gutter, columns tile the type area, and every line of the grid lies in it"
+
 
 
 

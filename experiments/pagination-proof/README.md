@@ -2182,3 +2182,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 小数部の末尾の 0 は、どの単位でも、どの文字の大きさでも sp にした長さを変えず、先頭の `-` は長さの符号だけを反転する。
 `StyleDimensionFonts.hs` は、本体の `parseDim`、`parseSignedDim`、`dimToSp` を 6336 の書き方で呼び、このモデルと比べる。
 公理、境界と有限比較の範囲は [style.toml の寸法の読み取り](../../docs/research/0352-style-dimension-dependencies.md) に記す。
+
+[PageArea.lean](PageArea.lean) は、`pageGeometry` が求める版面の大きさ、奇数と偶数のページの位置、段、行の位置を書き写す。
+見開きの版面は、ノドからの距離と高さが奇数と偶数のページで同じで、左右固定の版面はどのページでも同じ位置にある。
+段は版面の中に一つの段間ずつ空けて並び、最後の段は版面の端で終わり、どの行の字面も行の並びの中に収まる。
+`PageAreaFonts.hs` は、さまざまな style.toml で本体の `pageGeometry` を呼び、版面、段、行の位置と G07001 の有無をこのモデルと比べる。
+公理、境界と有限比較の範囲は [版面の計算](../../docs/research/0352-page-area-dependencies.md) に記す。
