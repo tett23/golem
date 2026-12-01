@@ -39,7 +39,7 @@ suite = do
   race <- raceFactor
   -- the font files themselves, for the CFF checks (Golem ADR 0357)
   -- the number of the glyphs as FreeType counts it, from the test suite (root ADR 0495, I3)
-  let cff f = (\n -> (fontBytes f, n)) <$> numGlyphs f
+  let cff f = (fontBytes f,) <$> numGlyphs f
   cffSans <- cff sans
   cffHan <- cff han
   cffNoto <- cff noto

@@ -184,6 +184,14 @@ metricsChild spec = do
 load :: ByteString -> IO Font
 load b = loadFont b >>= either (assertFailure . show) pure
 
+-- | A font of the repository: its path, its bytes, the font and the number of its glyphs (root ADR 0495, I3).
+loadRepositoryFont :: FilePath -> IO (FilePath, ByteString, Font, Int)
+loadRepositoryFont path = do
+  b <- BS.readFile path
+  f <- load b
+  n <- numGlyphs f
+  pure (path, b, f, n)
+
 randomFontTests :: TestTree
 randomFontTests =
   testGroup
@@ -254,7 +262,7 @@ randomFontTests =
           forM_ ["FT_Init_FreeType", "FT_Set_Default_Properties"] $ \name ->
             assertBool (file <> " names " <> name) (not (name `isInfixOf` source)),
       -- the fonts of the repository are loaded once: each glyph of a CFF font is read once
-      withResource (forM repositoryFonts (\path -> BS.readFile path >>= \b -> load b >>= \f -> (\n -> (path, b, f, n)) <$> numGlyphs f)) (const (pure ())) $ \fonts ->
+      withResource (forM repositoryFonts loadRepositoryFont) (const (pure ())) $ \fonts ->
         testGroup
           "the fonts of the repository"
           [ goldenTest
