@@ -1,6 +1,10 @@
 module Main (main) where
 
+import Data.List (sort)
 import Golem.Color
+
+clamp :: Int -> Int
+clamp = max 0 . min 255
 
 assert :: (Eq a, Show a) => String -> a -> a -> IO ()
 assert name expected actual = if expected == actual then pure () else error (name <> ": " <> show actual <> " /= " <> show expected)
@@ -31,6 +35,8 @@ main = do
   assert "root ADR 0474 I1: gray invalid" Nothing (gray (3 / 2))
   assert "root ADR 0474 I1: rgb8 invalid" Nothing (rgb8 0 0 256)
   assert "root ADR 0474 I1: rgb16 invalid" Nothing (rgb16 65536 0 0)
+  mapM_ (\(r, g, b) -> assert "root ADR 0496 I2: rgb8Clamped brings each component into 0 to 255" (rgb8 (clamp r) (clamp g) (clamp b)) (Just (rgb8Clamped r g b))) [(r, g, b) | r <- [-1, 0, 1, 254, 255, 256], g <- [-300, 128, 300], b <- [0, 255]]
+  assert "root ADR 0496 I2: Rgb8 is ordered by its components" [(0, 0, 1), (0, 1, 0), (1, 0, 0)] (map rgb8Components (sort [rgb8Clamped 1 0 0, rgb8Clamped 0 0 1, rgb8Clamped 0 1 0]))
   assert "root ADR 0474 I5: neutral gray" (Just (3 / 8)) (neutralCmykGray neutral)
   assert "root ADR 0474 I4: CSS percentage" 128 (percentageToRgb8 50)
   assert "root ADR 0474 I4: PDF half-up" 1 (quantizeHalfUp 1 (1 / 2))

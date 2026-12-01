@@ -20,7 +20,9 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Ratio ((%))
 import Data.Text.Encoding qualified as TE
+import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
+import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Pdf.Number (showRationalDigits)
 
 -- | A drawing: its width and height, and what it draws, y downwards from the top left.
@@ -40,19 +42,19 @@ data DrawItem
 
 data PathPaint = PathPaint
   { -- | sRGB from 0 to 255
-    ppFill :: !(Maybe (Int, Int, Int)),
-    ppEvenOdd :: !Bool,
+    ppFill :: !(Maybe Rgb8),
+    ppFillRule :: !FillRule,
     ppStroke :: !(Maybe PathStroke)
   }
   deriving stock (Eq, Show)
 
 data PathStroke = PathStroke
-  { psColor :: !(Int, Int, Int),
+  { psColor :: !Rgb8,
     psWidth :: !Rational,
-    -- | 0 butt, 1 round, 2 square (J)
-    psCap :: !Int,
-    -- | 0 miter, 1 round, 2 bevel (j)
-    psJoin :: !Int,
+    -- | written as J: 0 butt, 1 round, 2 square
+    psCap :: !LineCap,
+    -- | written as j: 0 miter, 1 round, 2 bevel
+    psJoin :: !LineJoin,
     psMiterLimit :: !Rational,
     -- | empty for a solid line
     psDash :: ![Rational],
@@ -106,7 +108,7 @@ drawingContentWithPrecision digits (Drawing (_, h) items _) =
           <> "Q"
           <> nl
       DrawPath p segs ->
-        let rgb (r, g, b) = component digits r <> sp <> component digits g <> sp <> component digits b
+        let rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
             fill = maybe mempty (\c -> rgb c <> " sc" <> nl) (ppFill p)
             stroke = case ppStroke p of
               Nothing -> mempty
@@ -115,9 +117,9 @@ drawingContentWithPrecision digits (Drawing (_, h) items _) =
                   <> " SC "
                   <> fixed (psWidth s)
                   <> " w "
-                  <> B.intDec (psCap s)
+                  <> B.intDec (capNumber (psCap s))
                   <> " J "
-                  <> B.intDec (psJoin s)
+                  <> B.intDec (joinNumber (psJoin s))
                   <> " j "
                   <> fixed (psMiterLimit s)
                   <> " M ["
@@ -128,8 +130,8 @@ drawingContentWithPrecision digits (Drawing (_, h) items _) =
                   <> nl
             path = mconcat (map seg segs)
             op = case (ppFill p, ppStroke p) of
-              (Just _, Just _) -> if ppEvenOdd p then "B*" else "B"
-              (Just _, Nothing) -> if ppEvenOdd p then "f*" else "f"
+              (Just _, Just _) -> case ppFillRule p of NonZero -> "B"; EvenOdd -> "B*"
+              (Just _, Nothing) -> case ppFillRule p of NonZero -> "f"; EvenOdd -> "f*"
               (Nothing, Just _) -> "S"
               (Nothing, Nothing) -> "n"
          in "q" <> nl <> fill <> stroke <> path <> op <> nl <> "Q" <> nl
@@ -138,3 +140,17 @@ drawingContentWithPrecision digits (Drawing (_, h) items _) =
       SegLine p -> point p <> " l" <> nl
       SegCurve a b c -> point a <> sp <> point b <> sp <> point c <> " c" <> nl
       SegClose -> "h" <> nl
+
+-- | The number of J for a cap (ISO 32000-1 8.4.3.3).
+capNumber :: LineCap -> Int
+capNumber = \case
+  ButtCap -> 0
+  RoundCap -> 1
+  SquareCap -> 2
+
+-- | The number of j for a join (ISO 32000-1 8.4.3.4).
+joinNumber :: LineJoin -> Int
+joinNumber = \case
+  MiterJoin -> 0
+  RoundJoin -> 1
+  BevelJoin -> 2
