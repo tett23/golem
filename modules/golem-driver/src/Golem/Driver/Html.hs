@@ -205,6 +205,8 @@ alignDecls bindingRight = \case
   ParaFullyJustified -> ["text-align: justify", "text-align-last: justify"]
   ParaTowardsSpine -> [if bindingRight then "text-align: right" else "text-align: left"]
   ParaAwayFromSpine -> [if bindingRight then "text-align: left" else "text-align: right"]
+  -- every line spread between its characters, the last too (root ADR 0491)
+  ParaDistributed -> ["text-align: justify", "text-align-last: justify", "text-justify: inter-character"]
 
 {- | A rule of a paragraph style or a heading for CSS (golem-driver ADR
 0027, 0028, 0035): zw of the length and the indents as em, the line style as one of the border styles of CSS

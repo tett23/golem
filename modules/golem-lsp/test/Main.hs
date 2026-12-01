@@ -289,7 +289,7 @@ tests =
             found = completions ws "b.gm"
             keys = map cmpLabel (found (offsetIn src "@style-def paragraph letter \n" 28))
         assertBool (show keys) (all (`elem` keys) ["align=", "space-before=", "space-after=", "end-indent="])
-        map cmpLabel (found (offsetIn src "align=\n" 6)) @?= ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine"],
+        map cmpLabel (found (offsetIn src "align=\n" 6)) @?= ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine", "distributed"],
       testCase "completion: @style-def regex (docs/adr ADR 0015)" $ do
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "@style-def paragraph letter\n\n@label second\n# 次の章\n\n@style-def regex \n\n@style-def regex body \n\n@style-def regex body pattern=x style=\n"
