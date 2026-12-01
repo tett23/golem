@@ -58,7 +58,7 @@ fontBytes = "FONT"
 
 -- | The paths golem new writes (W), with or without fonts.
 writesFor :: Bool -> [FilePath]
-writesFor noFonts = map fst (templateFiles Japanese uuid0) <> (if noFonts then [] else map fsPath fonts)
+writesFor noFonts = map fst (templateFilesFor False Japanese uuid0) <> (if noFonts then [] else map fsPath fonts)
 
 data Input = Input {inTarget :: Argument, inEntries :: [(FilePath, Entry)], inNoFonts :: Bool}
   deriving stock (Show)
@@ -215,7 +215,7 @@ runIn setup arg noFonts fetchFails k = withSystemTempDirectory "golem-new" $ \tm
         atomicModifyIORef' calls (\n -> (n + 1, ()))
         pure (if fetchFails then Left "offline" else Right fontBytes)
   before <- snapshot tmp
-  r <- createProject (tmp </> arg) (templateFiles Japanese uuid0) (if noFonts then Nothing else Just (fetch, fonts))
+  r <- createProject (tmp </> arg) (templateFilesFor False Japanese uuid0) (if noFonts then Nothing else Just (fetch, fonts))
   afterRun <- snapshot tmp
   n <- readIORef calls
   k tmp (Outcome r before afterRun n)
@@ -223,7 +223,7 @@ runIn setup arg noFonts fetchFails k = withSystemTempDirectory "golem-new" $ \tm
 -- | The bytes of a project made in an empty directory, by path.
 reference :: Bool -> IO (Map.Map FilePath BS.ByteString)
 reference noFonts = withSystemTempDirectory "golem-new-ref" $ \tmp -> do
-  _ <- createProject (tmp </> "p") (templateFiles Japanese uuid0) (if noFonts then Nothing else Just (\_ -> pure (Right fontBytes), fonts))
+  _ <- createProject (tmp </> "p") (templateFilesFor False Japanese uuid0) (if noFonts then Nothing else Just (\_ -> pure (Right fontBytes), fonts))
   Map.fromList <$> forM (writesFor noFonts) (\p -> (p,) <$> BS.readFile (tmp </> "p" </> p))
 
 -- | I1: every entry that was there before is there after, the same.

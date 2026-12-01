@@ -9,7 +9,6 @@ module Golem.Fmt
     formatTable,
     format,
     FormatResult (..),
-    astFingerprint,
     astFingerprintWith,
     removableEscape,
     rules,
@@ -54,10 +53,6 @@ formatTable = normalizeLineEndings . T.dropWhile (== '\xFEFF')
 
 normalizeLineEndings :: Text -> Text
 normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
-
--- | The AST without source positions.
-astFingerprint :: Text -> Text
-astFingerprint = astFingerprintWith (const False)
 
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).

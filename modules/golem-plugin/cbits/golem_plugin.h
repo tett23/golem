@@ -36,6 +36,4 @@ int golem_plugin_call(golem_plugin *p, int mode, uint64_t fuel, int64_t memory_l
                       uint32_t *out_u32, uint64_t *used, char **err);
 void golem_plugin_free_bytes(void *b);
 
-/* The binary form of a module in the text format. */
-uint8_t *golem_wat2wasm(const char *wat, size_t len, size_t *out_len, char **err);
 #endif

@@ -1740,8 +1740,21 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    写しは、詩の行の番号を前の詩の行が残した表の先頭 id から振り、受け入れた試しの表（`chosenBuilt`）を返す。
    表がカーソルと合うときだけ番号が本文の数から続くという形で、詩の前提 `verses` と、詩が表のキーを保つ前提 `vkeys` を定理にした（`root_adr0352_i5_flow_jobsFromT_verses`）。
    写した行と Flow.hs の一致は、`check-jobs-runs-verses-shape.sh` で確かめる。
-   残るのは、`EngineRun.Ok` の `figure`（`hfig`）と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の行の数を `size` が読むこと（`hset`）を本体から導くことである。
+   `JobsRunsUnits.lean` は、単位の分類 `slots` と種類 `current` を、単位の一つの写し `UnitClass` から読む（`FlowModel.Classified`）。
+   ループを始める表を、番号を振るときに分類に使う表 `shape` とし、そのキーを `composeBeside` が回り込みの図版に与えるキーの写し（`gather`）とする（`FirstKeys`）。
+   この形で、`EngineRun.Ok` の `figure`（`hfig`）、`shape` についての `typed`、`hshape` を定理にした（`root_adr0352_i5_flow_jobsFromT_units`）。
+   写した行と Flow.hs の一致は、`check-jobs-runs-units-shape.sh` で確かめる。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
+   詩の `follows`（`probeNext`）と、`fallback` の呼び出しの `follows` は、引数 `args` と `callArgs` の中にだけ現れ、どの前提にも現れない。
+   `root_adr0352_i5_flow_jobsFromT_units` に残る前提は、次のとおりである。
+   - 写しが単位の流れに求める条件 `FlowModel.Ok`（`mok`）と、単位の項目が連続すること（`hcont`）。
+   - 図版の項目が、どの図版でも項目なしか、どの図版でも単位の項目であること（`hkey`）。
+   - 保持 `retain`（`markBookParts`）が本文を変えないこと（`hret`）。
+   - 値の行の数を `size` が読むこと（`hset`）。
+   - 本体の各単位が写しの `UnitClass` のどれに当たるかと、各単位の id の数（前提 `hc : m.Classified units` が読む `units`）。
+   - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。
+     前のラウンドの組版を使い回す `reusedBeside` の経路は、この前提の外にある。
+   - 図版の列が昇順で、どれも回り込みの図版であること（`hinc`、`hjobs`）と、最初のカーソルの本文の数が流れの最初の id と等しいこと（`h0`）。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
    `markBookParts` の定義の項と表、入れ子のリスト、段組みが二つ以上の段、本文と行送りの違う段落スタイル、脚注を区切りと並べた原稿は、照合していない。
