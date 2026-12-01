@@ -34,6 +34,25 @@ borderRectsBefore (Rect x y w h) t =
 allSides :: [BoxSide]
 allSides = [SideBefore, SideAfter, SideStart, SideEnd]
 
+{- | The rectangle of a part of a box of n grid lines from grid line slot
+of a column, from start to end less the end indent, as the product finds
+it with 'boxAreaAt': its before side in the middle of the space above its
+first grid line, its after side in the middle of the space below its last
+(docs/adr/0271).
+-}
+boxArea :: Bool -> Rect -> Sp -> Sp -> Int -> Int -> Sp -> Sp -> Rect
+boxArea vertical ta p fs slot n = boxAreaAt vertical ta (fromIntegral slot * p - Sp (unSp (p - fs) `div` 2)) (fromIntegral n * p)
+
+{- | The corners of a rectangle on the page with their radii: lower left,
+lower right, upper right, upper left. In horizontal text before is the
+top and start the left; in vertical text before is the right and start
+the top.
+-}
+physicalCorners :: Bool -> Rect -> Corners -> [((Sp, Sp), Rational)]
+physicalCorners vertical (Rect x y w h) (Corners bs be as ae) =
+  let (bl, br, tr, tl) = if vertical then (ae, be, bs, as) else (as, ae, be, bs)
+   in [((x, y), bl), ((x + w, y), br), ((x + w, y + h), tr), ((x, y + h), tl)]
+
 boxTests :: [TestTree]
 boxTests =
   [ testGroup
@@ -65,7 +84,7 @@ boxTests =
                   inner = (toRational (unSp p - unSp h) / 2) + toRational k * toRational (unSp p)
               assertBool (show (p, h, d, k)) (inner >= toRational (unSp d) && inner < toRational (unSp d + unSp p))
               assertBool (show (p, h, d, k)) (k == 0 || inner - toRational (unSp p) < toRational (unSp d)),
-        testCase "B5, B6: the before side in the middle of the space above the first grid line; along the lines d inside, in horizontal text" $ do
+        testCase "B5, B6, root ADR 0495 I3: the before side in the middle of the space above the first grid line; along the lines d inside, in horizontal text" $ do
           let (p, h, d) = (1200, 800, 500)
               k = boxLinesAround p h d
               col = Rect 1000 2000 30000 24000
@@ -83,7 +102,7 @@ boxTests =
           -- along the lines: from the start of the column plus the indent to its end less the end indent; the lines d inside
           (rectX r, rectX r + rectW r) @?= (rectX col + 600, rectX col + rectW col - 900)
           boxLineRange 600 900 d @?= (600 + d, 900 + d),
-        testCase "B5, B6: the before side on the right in vertical text" $ do
+        testCase "B5, B6, root ADR 0495 I3: the before side on the right in vertical text" $ do
           let (p, h, d) = (1200, 800, 500)
               col = Rect 1000 2000 24000 30000
               first = 3
@@ -118,7 +137,7 @@ cornerTests =
             expect c = if rounded c then r' else 0
         (vertical, r, first, lastPart, sides, border, [beforeStart cs, beforeEnd cs, afterStart cs, afterEnd cs])
           @?= (vertical, r, first, lastPart, sides, border, map expect [(SideBefore, SideStart), (SideBefore, SideEnd), (SideAfter, SideStart), (SideAfter, SideEnd)]),
-    testCase "B9: the outline and the paths of the border are inside the rectangle, through its corners where they are square" $
+    testCase "B9, root ADR 0495 I3: the outline and the paths of the border are inside the rectangle, through its corners where they are square" $
       forM_ cases $ \(vertical, rect, r, (first, lastPart), sides, border) -> do
         let cs = boxCorners border sides first lastPart (cornerRadius r rect)
             outline = boxOutline vertical rect cs

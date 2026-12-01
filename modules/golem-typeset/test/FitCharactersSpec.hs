@@ -7,11 +7,10 @@ import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Layout.Japanese (composeInlines, defaultComposeEnv)
+import Golem.Layout.Japanese (composeInlines, defaultComposeEnv, fitItems)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..))
 import Golem.Project.Style (Sp (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
-import Golem.Typeset.Internal (fitItems)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -67,7 +66,7 @@ edgesOf its =
 fitCharactersTests :: TestTree
 fitCharactersTests =
   testGroup
-    "fit-characters (root ADR 0466)"
+    "fit-characters (root ADR 0466, root ADR 0495 I3)"
     [ testCase "root ADR 0466 I2, I3: 2 characters fitted to 4: the width of 4, the space of 2 between them" $ case fitted (4 * fs) [txt "目次"] of
         Just its -> do
           lineLength its @?= 4 * fs

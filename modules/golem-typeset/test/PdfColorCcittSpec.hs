@@ -5,14 +5,14 @@ judged by its visible pixels.
 -}
 module PdfColorCcittSpec (pdfColorCcittTests) where
 
-import CcittEncode (encodeCcitt)
+import CcittEncode (defaultCcittParams, encodeCcitt)
 import Data.Bits (testBit)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
 import Golem.Pdf qualified as P
-import Golem.Typeset.Ccitt (CcittParams (..), defaultCcittParams)
+import Golem.Typeset.Ccitt (CcittParams (..))
 import Golem.Typeset.FigureColor (analyzeRaster)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Test.Tasty
