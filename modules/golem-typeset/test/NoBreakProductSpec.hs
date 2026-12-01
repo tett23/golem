@@ -4,12 +4,13 @@ composition environment of the product (root ADR 0436): the environment of
 font provider and the look of the paragraph style body, for four
 properties of fonts: the pair kerning of Source Sans Pro, the ligatures of
 Source Serif Variable, and the proportional advances of Noto Serif JP set
-horizontally (palt) and vertically (vpal).
+horizontally (palt) and vertically (vpal). I1 also takes the subset of
+Source Han Sans, the third font of S1 of root ADR 0314, whose check in
+the tests of golem-layout root ADR 0494 removed.
 
-The predicate of S1 is that of the tests of golem-layout (root ADR 0314),
-copied: the items of a run with its ranges off, the soft hyphens touching
-a range taken out and the boxes around them joined, are those of the run
-with its ranges on.
+The predicate of S1 is that of root ADR 0314, copied: the items of a run
+with its ranges off, the soft hyphens touching a range taken out and the
+boxes around them joined, are those of the run with its ranges on.
 -}
 module NoBreakProductSpec (noBreakProductTests) where
 
@@ -38,9 +39,10 @@ import Test.Tasty.HUnit
 -- * The environments
 
 -- | The fonts of the tests, read at their places in the repository.
-sourceSans, sourceSerif, notoSerif :: FilePath
+sourceSans, sourceSerif, sourceHanSans, notoSerif :: FilePath
 sourceSans = "../golem-font/test/fonts/SourceSansPro-Regular.otf"
 sourceSerif = "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf"
+sourceHanSans = "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
 notoSerif = "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 -- | The files of the disk at the paths as written, from the directory of the package.
@@ -212,7 +214,7 @@ inlinesWith style i = concatMap group (runs (zip (partStarts i) (runOf i)))
       PText _ -> True
       _ -> False
 
--- * The predicate of S1, of the tests of golem-layout (root ADR 0314)
+-- * The predicate of S1 (root ADR 0314)
 
 {- | The characters of an input, by their number ('partStarts'): whether
 each is of a range, whether it is a soft hyphen, and the text inline it is
@@ -391,13 +393,13 @@ noBreakProductTests :: TestTree
 noBreakProductTests =
   testGroup
     "S1 of the ranges that do not break in the composition environment of the product (root ADR 0436)"
-    [ testGroup "root ADR 0436 I1" ([i1 p | p <- properties] <> i1Edges),
+    [ testGroup "root ADR 0436 I1" ([i1 (prName p) (prSetup p) | p <- properties] <> [i1 "Source Han Sans (a subset), as root ADR 0314 set it" (setupOf False sourceHanSans "")] <> i1Edges),
       testGroup "root ADR 0436 I2" (concat [i2 p | p <- properties]),
       testGroup "root ADR 0436 I3" ([i3 p | p <- properties] <> [i3Palt False "palt", i3Palt True "vpal"])
     ]
   where
-    i1 p = testCase ("root ADR 0436 I1: S1 holds for the 1814 inputs of root ADR 0314 in " <> prName p) $ do
-      su <- prSetup p
+    i1 name setup = testCase ("root ADR 0436 I1: S1 holds for the 1814 inputs of root ADR 0314 in " <> name) $ do
+      su <- setup
       length probeInputs @?= 1814
       take 1 (s1Failures (suEnv su)) @?= []
     i1Edges =
