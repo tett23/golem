@@ -16,10 +16,6 @@ module Golem.Svg
     DrawOp (..),
     Paint (..),
     Stroke (..),
-    Color (..),
-    FillRule (..),
-    LineCap (..),
-    LineJoin (..),
     Segment (..),
     Point,
     Matrix (..),
@@ -45,7 +41,9 @@ import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
+import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Svg.Colors (namedColor)
 import Golem.Svg.Css
 import Golem.Svg.Number
@@ -68,21 +66,8 @@ data DrawOp
     DGroup !Matrix !(Maybe ClipRect) ![DrawOp]
   deriving stock (Eq, Show)
 
--- | An sRGB colour, each component from 0 to 255.
-data Color = Color !Int !Int !Int
-  deriving stock (Eq, Show)
-
-data FillRule = NonZero | EvenOdd
-  deriving stock (Eq, Show)
-
-data LineCap = CapButt | CapRound | CapSquare
-  deriving stock (Eq, Show)
-
-data LineJoin = JoinMiter | JoinRound | JoinBevel
-  deriving stock (Eq, Show)
-
 data Stroke = Stroke
-  { stColor :: !Color,
+  { stColor :: !Rgb8,
     stWidth :: !Rational,
     stCap :: !LineCap,
     stJoin :: !LineJoin,
@@ -94,7 +79,7 @@ data Stroke = Stroke
   deriving stock (Eq, Show)
 
 data Paint = Paint
-  { paFill :: !(Maybe Color),
+  { paFill :: !(Maybe Rgb8),
     paFillRule :: !FillRule,
     paStroke :: !(Maybe Stroke)
   }
@@ -401,20 +386,20 @@ paint v
   | otherwise = Nothing
 
 -- | A colour; @currentColor@ is the colour given.
-color :: Maybe Color -> Text -> Maybe Color
+color :: Maybe Rgb8 -> Text -> Maybe Rgb8
 color current v0 =
   let v = T.strip v0
    in if
         | v == "currentColor" -> current
-        | Just h <- T.stripPrefix "#" v, T.all isHex h, [r, g, b] <- map (Color.hexNibbleTo8 . hexDigit) (T.unpack h) -> Just (Color r g b)
-        | Just h <- T.stripPrefix "#" v, T.length h == 6, T.all isHex h -> let pair i = Color.hexPairTo8 (hexDigit (T.index h i)) (hexDigit (T.index h (i + 1))) in Just (Color (pair 0) (pair 2) (pair 4))
+        | Just h <- T.stripPrefix "#" v, T.all isHex h, [r, g, b] <- map (Color.hexNibbleTo8 . hexDigit) (T.unpack h) -> Just (Color.rgb8Clamped r g b)
+        | Just h <- T.stripPrefix "#" v, T.length h == 6, T.all isHex h -> let pair i = Color.hexPairTo8 (hexDigit (T.index h i)) (hexDigit (T.index h (i + 1))) in Just (Color.rgb8Clamped (pair 0) (pair 2) (pair 4))
         | Just inner <- T.stripPrefix "rgb(" v >>= T.stripSuffix ")" ->
             case map T.strip (T.splitOn "," inner) of
-              [r, g, b] -> Color <$> component r <*> component g <*> component b
+              [r, g, b] -> Color.rgb8Clamped <$> component r <*> component g <*> component b
               _ -> case T.words inner of
-                [r, g, b] -> Color <$> component r <*> component g <*> component b
+                [r, g, b] -> Color.rgb8Clamped <$> component r <*> component g <*> component b
                 _ -> Nothing
-        | otherwise -> (\(r, g, b) -> Color r g b) <$> namedColor (T.toLower v)
+        | otherwise -> (\(r, g, b) -> Color.rgb8Clamped r g b) <$> namedColor (T.toLower v)
   where
     isHex c = isDigit c || c `elem` ("abcdefABCDEF" :: String)
     hexDigit c
@@ -470,8 +455,8 @@ paintOf st =
                     Stroke
                       { stColor = c,
                         stWidth = width,
-                        stCap = case get "stroke-linecap" of "round" -> CapRound; "square" -> CapSquare; _ -> CapButt,
-                        stJoin = case get "stroke-linejoin" of "round" -> JoinRound; "bevel" -> JoinBevel; _ -> JoinMiter,
+                        stCap = case get "stroke-linecap" of "round" -> RoundCap; "square" -> SquareCap; _ -> ButtCap,
+                        stJoin = case get "stroke-linejoin" of "round" -> RoundJoin; "bevel" -> BevelJoin; _ -> MiterJoin,
                         stMiterLimit = fromMaybe 4 (parseNumber (get "stroke-miterlimit")),
                         stDash = dash,
                         stDashOffset = lengthOf "stroke-dashoffset"

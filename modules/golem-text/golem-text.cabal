@@ -40,6 +40,7 @@ test-suite golem-text-test
     , golem-assemble
     , golem-bibliography
     , golem-doc
+    , golem-numerals
     , golem-syntax
     , golem-text
     , golem-test-support

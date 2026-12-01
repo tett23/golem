@@ -145,9 +145,9 @@ tests =
         case Map.lookup "body" (pgMasters g) of
           Just (MasterGeometry (Just (co, ce, ho, he)) (Just (_, fo, _)) _ _) -> do
             (co, ce) @?= (oneLine (RefHeading 1 HeadShort PickFirst), oneLine (RefMeta "title"))
-            ho @?= Anchor (ox + ow) (Sp (unSp (oy + oh + a5H) `div` 2)) AlignEnd
-            he @?= Anchor ex (Sp (unSp (oy + oh + a5H) `div` 2)) AlignStart
-            fo @?= Anchor (ox + Sp (unSp ow `div` 2)) (Sp (unSp oy `div` 2)) AlignCenter
+            ho @?= PageAnchor (ox + ow) (Sp (unSp (oy + oh + a5H) `div` 2)) AlignEnd
+            he @?= PageAnchor ex (Sp (unSp (oy + oh + a5H) `div` 2)) AlignStart
+            fo @?= PageAnchor (ox + Sp (unSp ow `div` 2)) (Sp (unSp oy `div` 2)) AlignCenter
           other -> assertFailure (show other),
       testCase "a running head of more lines than the margin holds is G07052 (golem-driver ADR 0022)" $ do
         -- 30 lines of 10pt at a 17pt pitch: the type area is 503pt deep; the margin is 1.5 pitches

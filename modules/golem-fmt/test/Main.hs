@@ -43,7 +43,7 @@ grammarRoundTrips :: TestTree
 grammarRoundTrips =
   testGroup
     "Golem ADR 0310"
-    [ testCase "G1: generated manuscripts retain syntax" $ do
+    [ testCase "G1: generated manuscripts retain syntax (root ADR 0495 I3)" $ do
         marks <- grammarHeadings
         let letters = ["a", "漢", "😀"]
             manuscripts =
@@ -54,7 +54,7 @@ grammarRoundTrips =
           ( \source -> case format source of
               Formatted result -> do
                 assertEqual ("source: " <> show source) [] (snd (parse (FileId 0) source))
-                assertEqual ("source: " <> show source) (astFingerprint source) (astFingerprint result)
+                assertEqual ("source: " <> show source) (astFingerprintWith (const False) source) (astFingerprintWith (const False) result)
               Unformattable diagnostics -> assertFailure ("source: " <> show source <> ": " <> show diagnostics)
           )
           manuscripts,
@@ -175,9 +175,9 @@ tests =
         case format src of
           Formatted r -> astFingerprintWith removableEscape r === astFingerprintWith removableEscape (preprocess src)
           Unformattable _ -> discard,
-      testCase "Golem ADR 0351 I2: literal SrcSpan text remains part of the AST" $ do
+      testCase "Golem ADR 0351 I2: literal SrcSpan text remains part of the AST (root ADR 0495 I3)" $ do
         let pairs = [("SrcSpan {first}", "SrcSpan {other}"), ("SrcSpan {first", "SrcSpan {other")]
-        mapM_ (\(a, b) -> assertBool (show (a, b)) (astFingerprint a /= astFingerprint b)) pairs,
+        mapM_ (\(a, b) -> assertBool (show (a, b)) (astFingerprintWith (const False) a /= astFingerprintWith (const False) b)) pairs,
       testCase "Golem ADR 0339 I2: comment boundaries and order format idempotently" $ do
         let source = "[cmd%%注%%]\n\n[cmd x %%注%% : 本文]\n\n[cmd \"x\"%%甲%%%%乙%%key=y]\n\n[= 1+%%注%%2]\n"
             expected = "[cmd %%注%%]\n\n[cmd x %%注%%: 本文]\n\n[cmd \"x\" %%甲%% %%乙%% key=y]\n\n[= 1+ %%注%% 2]\n"
@@ -276,13 +276,13 @@ tests =
         formatted "##36##\n" @?= "##36##\n"
         formatted "[number-text 36]\n" @?= "[number-text 36]\n"
         formatted "\\##1##\n" @?= "\\##1##\n",
-      testCase "golem-parser ADR 0014 I5: styled shorthands and explicit commands retain their own spelling" $
+      testCase "golem-parser ADR 0014 I5: styled shorthands and explicit commands retain their own spelling (root ADR 0495 I3)" $
         mapM_
           ( \source -> do
               assertBool ("formattable: " <> show source) (isFormatted (format source))
               let once = formatted source
               once @?= source
-              astFingerprint once @?= astFingerprint source
+              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
               formatted once @?= once
               formatted (formatted once) @?= once
           )
@@ -292,26 +292,26 @@ tests =
             "# 第##47:kanji##章\n\n本文##23:tcy##。\n",
             "| ##47:tcy## | [number-text 47 style=tcy] |\n|---|---|\n| ##804:kanji-digits## | ##23:kanji## |\n"
           ],
-      testCase "golem-parser ADR 0014 I3, I5: code and escaped styled shorthands survive repeated formatting" $
+      testCase "golem-parser ADR 0014 I3, I5: code and escaped styled shorthands survive repeated formatting (root ADR 0495 I3)" $
         mapM_
           ( \source -> do
               assertBool ("formattable: " <> show source) (isFormatted (format source))
               let once = formatted source
               once @?= source
-              astFingerprint once @?= astFingerprint source
+              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
               formatted once @?= once
           )
           [ "[code: ##47:tcy##]\n",
             "```\n##47:tcy##\n##804:kanji-digits##\n```\n",
             "\\##47:tcy##\n"
           ],
-      testCase "golem-parser ADR 0014 I4, I5: formatting retains malformed bodies for evaluation diagnostics" $
+      testCase "golem-parser ADR 0014 I4, I5: formatting retains malformed bodies for evaluation diagnostics (root ADR 0495 I3)" $
         mapM_
           ( \source -> do
               assertBool ("formattable: " <> show source) (isFormatted (format source))
               let once = formatted source
               once @?= source
-              astFingerprint once @?= astFingerprint source
+              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
               formatted once @?= once
           )
           ["##047:tcy##\n", "##47:##\n", "##47::tcy##\n", "##47: tcy##\n", "##47:Tcy##\n", "##47:tcy\n"],
@@ -326,10 +326,10 @@ tests =
             formatted "@verse\n  a\n" @?= "@verse\n  a\n",
           testCase "only the formatting rules apply to @verse" $
             formatted "@verse   \n  a  \n" @?= "@verse\n  a\n",
-          testCase "the AST of the source is kept" $
+          testCase "the AST of the source is kept (root ADR 0495 I3)" $
             let src = "@label song\n@verse\n  Full fathom five\n"
              in case format src of
-                  Formatted r -> astFingerprint r @?= astFingerprint src
+                  Formatted r -> astFingerprintWith (const False) r @?= astFingerprintWith (const False) src
                   Unformattable ds -> assertFailure (show ds)
         ],
       testGroup
@@ -354,10 +354,10 @@ tests =
             "@a\n:::\n@b\n:::\n一\n\n二\n:::\n\n三\n:::\n",
             "@a\n:::\n@figure x.png\n\n:::\n"
           ],
-      testCase "root ADR 0459 I7: the blocks between ::: lines are formatted as a body without indentation" $ do
+      testCase "root ADR 0459 I7: the blocks between ::: lines are formatted as a body without indentation (root ADR 0495 I3)" $ do
         let s = "@stage-direction   x\n:::\n一   \n\n\n\n二\n:::   \n"
         formatted s @?= "@stage-direction x\n:::\n一\n\n二\n:::\n"
-        astFingerprint (formatted s) @?= astFingerprint s,
+        astFingerprintWith (const False) (formatted s) @?= astFingerprintWith (const False) s,
       tableTests,
       grammarRoundTrips
     ]

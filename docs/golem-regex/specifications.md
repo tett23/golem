@@ -18,12 +18,10 @@ data RegexError = RegexError
 compile :: Text -> Either RegexError Regex
 matches :: Regex -> Text -> [(Int, Int)]
 matchesCounting :: Regex -> Text -> ([(Int, Int)], Int)
-programSize :: Regex -> Int
 ```
 
 - `matches` は、重ならない一致の範囲 `[始まり, 終わり)` を、対象の文字の数で返す。
 - `matchesCounting` は、`matches` と同じ結果と、照合の手順の数を返す。テストで手順の上限を確かめるためにある。
-- `programSize` は、照合のプログラムの命令の数である。手順の上限の計算に使う。
 
 ## 方言
 

@@ -32,7 +32,7 @@ def toyRun (t : Nat) : RunAtT Nat :=
   { pre := [], ident := t, extent := 2 * CausalBoundary.zw, origin := fun _ _ => 0, positions := [5],
     table := t + 1, first := fun t _ => t,
     beside := fun _ _ _ => twoLines,
-    stanza := fun _ _ _ => { follows := fun _ _ _ _ => .ok (0, false, false), fallback := fun _ _ c => .ok c },
+    verses := fun _ _ t _ _ c => .ok (t, c),
     controls := fun _ _ _ => [.noBreak], ahead := fun _ _ rows => rows.map (.paragraph defaultKeep ·),
     orig := fun _ _ => [],
     paragraph := fun _ _ t _ _ c => placeAll CausalBoundary.inner e40 c [.paragraph defaultKeep (rowsFrom t 2)],

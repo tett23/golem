@@ -16,7 +16,7 @@ forced break. The parts of a range are set in the character style
 @no-break@, those around them as they are; a run of parts in a range or
 out of one is one inline, so that a word in a range is one piece.
 -}
-module NoBreakEnum (noBreakTests, noBreakPrDepth, realProbe) where
+module NoBreakEnum (noBreakTests, noBreakPrDepth) where
 
 import Control.Applicative ((<|>))
 import Data.List (mapAccumL, zip4)
@@ -434,17 +434,3 @@ noBreakTests =
     tailsOf xs = case xs of
       [] -> []
       _ : rest -> xs : tailsOf rest
-
--- | Apply the original S1 predicate to boxes composed with measured words.
-realProbe :: (Text -> Rational) -> (Int, [String])
-realProbe word =
-  let measures = env {ceWordAdvance = const word}
-      atoms = [(PText t, b) | t <- ["A", "V", "f", "i", "\xAD"], b <- [False, True]]
-      original = [(p, b) | p <- nbParts, b <- [False, True]]
-      originalRuns = [] : [[a] | a <- original] ++ [[a, b] | a <- original, b <- original]
-      latinRuns = [] : [[a] | a <- atoms] ++ [[a, b] | a <- atoms, b <- atoms] ++ [[a, b, c] | a <- atoms, b <- atoms, c <- atoms]
-      cases = [Input 0 run 0 3 | run <- originalRuns ++ latinRuns]
-      checks i =
-        let compose s = fst (composeInlines measures (inlinesWith s i))
-         in s1With measures i (compose "no-break") (compose "nb-off")
-   in (length cases, [show i ++ ": " ++ show (map violationDetail vs) | i <- cases, let vs = checks i, not (null vs)])

@@ -6,9 +6,9 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyFormats (bibliographyPieceFields, parseBibliographyPiece)
-import Golem.Assemble.BibliographyNames (nameListProblems)
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Formats (bibliographyPieceFields, parseBibliographyPiece)
+import Golem.Bibliography.Names (nameListProblems)
+import Golem.Bibliography.Style
 import Toml.Schema (Scope (..))
 
 {- | Nothing means no list; Just [] means an empty list. Locator names

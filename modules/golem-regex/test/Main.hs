@@ -258,22 +258,25 @@ performanceTests :: TestTree
 performanceTests =
   testGroup
     "steps"
-    [ bounded "(a*)*b",
-      bounded "(a|aa)*c",
-      bounded "(?=(a+))*b",
-      bounded "(a+)+$x",
+    [ bounded "(a*)*b" 7,
+      bounded "(a|aa)*c" 9,
+      bounded "(?=(a+))*b" 10,
+      bounded "(a+)+$x" 13,
       testCase "Eq and Show compare the source" $ do
         compile "a+" @?= compile "a+"
         assertBool "different" (compile "a+" /= compile "a*")
     ]
   where
     subject = T.replicate 10000 "a"
-    bounded p = testCase (T.unpack p <> " over 10000 a") $ case compile p of
+    -- size: the number of instructions the pattern compiles to, the P of
+    -- the bound P × 10001 × 4 (root ADR 0015); the library does not
+    -- export it (root ADR 0495)
+    bounded p size = testCase (T.unpack p <> " over 10000 a (root ADR 0015, root ADR 0495 I3)") $ case compile p of
       Left e -> assertFailure (show e)
       Right r -> do
         let (ms, steps) = matchesCounting r subject
         ms @?= matches r subject
-        assertBool ("steps " <> show steps) (steps <= programSize r * 10001 * 4)
+        assertBool ("steps " <> show steps) (steps <= size * 10001 * 4)
 
 suiteTests :: TestTree
 suiteTests =
