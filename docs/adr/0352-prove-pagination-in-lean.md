@@ -1,6 +1,6 @@
 # ADR 0352: 改ページの規則と終了を Lean 4 で証明する
 
-Status: superseded-pending [{"part":"再試行の停止反例と是正","by":["docs/adr/0483-finish-forced-paragraph-placement-without-repeating-the-retry.md"],"kind":"supplement"}]
+Status: superseded-pending [{"part":"再試行の停止反例と是正","by":["docs/adr/0483-finish-forced-paragraph-placement-without-repeating-the-retry.md"],"kind":"supplement"},{"part":"テスト設計 の 完了時に Alloy の定期実行を終了すること","by":["docs/adr/0499-remove-alloy-after-the-lean-proof.md"],"kind":"supplement"}]
 
 ## 文脈
 

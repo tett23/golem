@@ -1,6 +1,6 @@
 # ADR 0235: マニュアルの wat の例、diagnostic の説明への節のリンク、Alloy のモデルを CI で確かめる
 
-Status: superseded [{"by":["docs/adr/0242-run-the-heavy-commands-of-the-alloy-models-every-night.md"],"part":"重いコマンドの毎晩の検査"}]
+Status: superseded [{"by":["docs/adr/0242-run-the-heavy-commands-of-the-alloy-models-every-night.md"],"part":"重いコマンドの毎晩の検査"},{"part":"WAT から wasm への変換","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"},{"part":"Alloy のモデルの検査","by":["docs/adr/0499-remove-alloy-after-the-lean-proof.md"],"kind":"replace"}]
 
 ## 文脈
 
