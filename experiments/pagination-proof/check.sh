@@ -877,6 +877,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/HeadingBlock.olean" "$headingBlock"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/HeadingBlockBoundary.lean"
 echo "root ADR 0352 I5: a heading or caption block rounds its pitch to the nearest, takes the fewest grid lines that hold it, and stays inside them"
 
+# fitFigure and the written width of a figure that does not wrap.
+fitFigure=$root/experiments/pagination-proof/FitFigure.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$fitFigure"; then
+  echo "unproved or unchecked Lean declaration in $fitFigure" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/FitFigure.olean" "$fitFigure"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/FitFigureBoundary.lean"
+echo "root ADR 0352 I5: a figure that does not wrap fits its room across the lines, narrower and in proportion when fitted"
+
 
 
 

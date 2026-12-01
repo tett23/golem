@@ -2144,3 +2144,10 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 どの揃えでも、行は行数の範囲に収まる。
 `HeadingBlockFonts.hs` は、本体の `headingBlockAligned` を小さな値の全組と実寸の値で直接呼び、図版のキャプションの行送りと行数も本体と比べる。
 公理、境界と有限比較の範囲は [見出しとキャプションの行の区画](../../docs/research/0352-heading-block-dependencies.md) に記す。
+
+[FitFigure.lean](FitFigure.lean) は、回り込まない図版の大きさを決める `fitFigure` と、図版の幅の指定を sp にする `figureWidthSp` を書き写す。
+図版は、行に交わる方向で、段の行数からキャプションの行数を除いた余地、キャプションがなければ段の深さを超えない。
+余地に収まる図版は指定の幅のままで、収まらない図版は幅が狭まり、縦横比を 1sp の精度で保つ。
+余地が広がって図版が小さくなることはなく、100% 以下の幅は行長を超えない。
+`FitFigureFonts.hs` は、本体の `fitFigure` と `figureWidthSp` を直接呼び、図版の幅と行に交わる長さも本体と比べる。
+公理、境界と有限比較の範囲は [回り込まない図版の大きさ](../../docs/research/0352-fit-figure-dependencies.md) に記す。
