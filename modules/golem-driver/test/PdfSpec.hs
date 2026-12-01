@@ -19,7 +19,7 @@ import Data.Word (Word8)
 import Golem.Doc.IR (defaultRubyOptions)
 import Golem.Driver
 #ifdef GOLEM_PLUGINS
-import Golem.Driver.New (Language (..), createProject, templateFiles)
+import Golem.Driver.New (Language (..), createProject, templateFilesFor)
 #endif
 import Golem.Layout.Japanese (BoxKind (..))
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Hyphen (..), Item (..), Line (..), noLeaf, placeLine)
@@ -2465,9 +2465,9 @@ glyphColours g content = go [] Nothing (BC.lines content)
 englishTemplateTests :: [TestTree]
 #ifdef GOLEM_PLUGINS
 englishTemplateTests =
-  [ testCase "the English template: 0.125in of bleed, and Japanese marks without G07002 (golem-pdf ADR 0010, golem-project ADR 0010)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+  [ testCase "the English template: 0.125in of bleed, and Japanese marks without G07002 (golem-pdf ADR 0010, golem-project ADR 0010, root ADR 0495 I3)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
       let dir = tmp </> "book"
-      createProject dir (templateFiles English uuid0) Nothing >>= assertBool "written" . isRight
+      createProject dir (templateFilesFor False English uuid0) Nothing >>= assertBool "written" . isRight
       createDirectoryIfMissing True (dir </> "fonts")
       copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (dir </> "fonts/SourceSerif4-Regular.otf")
       r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optMarks = JapaneseMarks}

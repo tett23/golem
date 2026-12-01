@@ -7,7 +7,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
-import Golem.Epub (packageDocument)
+import Golem.Epub (packageDocumentWithLicenses)
 import Golem.Eval.Expr (evalExpr, plainEnv)
 import Golem.Eval.Value (Value (..))
 import Golem.Parser (parseAst)
@@ -123,9 +123,9 @@ colophonTests =
       evalMeta colophonMeta "meta.roles.translator" >>= (@?= Left "G02002")
       evalMeta plainMeta "meta.printing" >>= (@?= Left "G02002")
       evalMeta plainMeta "meta.publisher_person" >>= (@?= Left "G02002"),
-    testCase "EPUB: creators and contributors with their codes; no printer, binder, printings or publisher person" $ do
+    testCase "EPUB: creators and contributors with their codes; no printer, binder, printings or publisher person (root ADR 0495 I3)" $ do
       md <- metadataOf colophonMeta
-      let opf = packageDocument (epubConfig md Nothing False) ["a.xhtml"] []
+      let opf = packageDocumentWithLicenses (epubConfig md Nothing False) [] ["a.xhtml"] []
       linesWith "<dc:creator" opf @?= ["<dc:creator id=\"creator1\">山田 太郎</dc:creator>"]
       linesWith "<dc:contributor" opf
         @?= [ "<dc:contributor id=\"contributor1\">鈴木 花子</dc:contributor>",
@@ -141,9 +141,9 @@ colophonTests =
       linesWith "<meta refines=\"#contributor1\" property=\"file-as\"" opf @?= ["<meta refines=\"#contributor1\" property=\"file-as\">すずき はなこ</meta>"]
       linesWith "<dc:publisher" opf @?= ["<dc:publisher>ゴーレム書房</dc:publisher>"]
       assertBool "no printer, binder or publisher person" (not (any (`T.isInfixOf` opf) ["印刷", "製本", "佐藤", "2026-10-16", "2028-01-10"])),
-    testCase "EPUB: a translator is trl" $ do
+    testCase "EPUB: a translator is trl (root ADR 0495 I3)" $ do
       md <- metadataOf (T.replace "role = \"author\"" "role = \"translator\"" plainMeta <> "\n[[metadata.creators]]\nname = \"訳者\"\nrole = \"translator\"\n")
-      linesWith "<meta refines=\"#creator1\" property=\"role\"" (packageDocument (epubConfig md Nothing False) [] [])
+      linesWith "<meta refines=\"#creator1\" property=\"role\"" (packageDocumentWithLicenses (epubConfig md Nothing False) [] [] [])
         @?= ["<meta refines=\"#creator1\" property=\"role\" scheme=\"marc:relators\">trl</meta>"],
     testCase "XMP: creators and contributors without the printer and the binder" $ do
       md <- metadataOf colophonMeta
