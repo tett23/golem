@@ -52,6 +52,7 @@ library
     , golem-emet
     , golem-eval
     , golem-lint
+    , golem-numerals
     , golem-parser
     , golem-project
     , golem-syntax

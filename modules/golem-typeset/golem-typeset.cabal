@@ -105,6 +105,7 @@ test-suite golem-typeset-test
     PdfColorType3Spec
     PdfColorSpec
     PdfDctSpec
+    PositionEnumSpec
     SvgColorSpec
     TcySpec
     WrapMarkSpec
@@ -125,7 +126,6 @@ test-suite golem-typeset-test
     , golem-typeset
     , golem-test-support
     , golem-svg
-    , golem-unicode
     , bytestring
     , hedgehog       >=1.4 && <1.6
     , tasty          >=1.4 && <1.6

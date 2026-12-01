@@ -15,10 +15,10 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
-import Golem.Assemble.Formats (arabic)
 import Golem.Doc.IR
 import Golem.Html
 import Golem.Html.Markup (AttrValue (..), Node (..), writeDocument)
+import Golem.Numerals.Notation (arabic)
 import Golem.Syntax.Span
 import Hedgehog (Gen, forAll, property, (===))
 import Hedgehog.Gen qualified as Gen

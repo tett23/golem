@@ -4,7 +4,7 @@ module Golem.Project.Bibliography.Builtin (bundledBibliographySource, bundledBib
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Style
 import Golem.Project.Bibliography.Builtin.APA qualified as APA
 import Golem.Project.Bibliography.Builtin.ChicagoAuthorDate qualified as ChicagoAuthorDate
 import Golem.Project.Bibliography.Builtin.ChicagoNotesBibliography qualified as ChicagoNotesBibliography
