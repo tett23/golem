@@ -37,7 +37,7 @@ import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
-import System.FilePath ((</>))
+import System.FilePath (takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -64,6 +64,14 @@ bundledRefsJson =
     \ {\"issued\": {\"date-parts\": [[2019]]}, \"id\": \"grady2019\", \"type\": \"article-journal\", \"author\": [{\"family\": \"Grady\", \"given\": \"J. S.\"}, {\"family\": \"Her\", \"given\": \"M.\"}, {\"family\": \"Moreno\", \"given\": \"G.\"}, {\"family\": \"Perez\", \"given\": \"C.\"}, {\"family\": \"Yelinek\", \"given\": \"J.\"}], \"title\": \"Emotions in storybooks: A comparison of storybooks that represent ethnic and racial groups in the United States\", \"volume\": \"8\", \"issue\": \"3\", \"page\": \"207-217\", \"DOI\": \"10.1037/ppm0000185\", \"container-title\": \"Psychology of Popular Media Culture\"},\
     \ {\"issued\": {\"date-parts\": [[2019]]}, \"publisher\": \"American Psychological Association\", \"id\": \"aron2019\", \"type\": \"chapter\", \"author\": [{\"family\": \"Aron\", \"given\": \"L.\"}, {\"family\": \"Botella\", \"given\": \"M.\"}, {\"family\": \"Lubart\", \"given\": \"T.\"}], \"editor\": [{\"family\": \"Subotnik\", \"given\": \"R. F.\"}, {\"family\": \"Olszewski-Kubilius\", \"given\": \"P.\"}, {\"family\": \"Worrell\", \"given\": \"F. C.\"}], \"title\": \"Culinary arts: Talent and their development\", \"page\": \"345-359\", \"DOI\": \"10.1037/0000120-016\", \"container-title\": \"The psychology of high performance\"},\
     \ {\"issued\": {\"date-parts\": [[2020]]}, \"id\": \"web2020\", \"type\": \"webpage\", \"author\": [{\"family\": \"Web\", \"given\": \"A.\"}], \"title\": \"A page\", \"URL\": \"https://example.org/page\"}]"
+
+-- | A book of one author and an article of seven, no name with a period (root ADR 0487 I3).
+noPeriodRefsJson :: T.Text
+noPeriodRefsJson =
+  "[{\"id\":\"one\",\"type\":\"book\",\"title\":\"A Book\",\"publisher\":\"Pub\",\"publisher-place\":\"Tokyo\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\"}],\"issued\":{\"date-parts\":[[2020]]}},"
+    <> "{\"id\":\"seven\",\"type\":\"article-journal\",\"title\":\"An Article\",\"container-title\":\"Journal\",\"volume\":\"8\",\"issue\":\"3\",\"page\":\"207-217\",\"issued\":{\"date-parts\":[[2019]]},\"author\":["
+    <> T.intercalate "," ["{\"family\":\"" <> family <> "\",\"given\":\"Ann\"}" | family <- ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta"]]
+    <> "]}]"
 
 abcEntries :: Map.Map T.Text [EntryPart]
 abcEntries = Map.fromList [(k, [EntryText ("Entry " <> T.toUpper k)]) | k <- ["a", "b", "c"]]
@@ -290,6 +298,44 @@ bibliographyFormatTests =
               result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
               assertEqual "no errors" [] (filter isError (brDiagnostics result))
               length [() | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03306"] @?= if differentGiven then 2 else 1,
+    testCase "root ADR 0487 I1, I2: a given name J. before '. {year}' keeps its two periods and warns once at the head of style.toml" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite smith]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"smith\",\"type\":\"book\",\"title\":\"A Book\",\"publisher\":\"Pub\",\"author\":[{\"family\":\"Smith\",\"given\":\"J.\"}],\"issued\":{\"date-parts\":[[2020]]}}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle = 'chicago-author-date'\n"
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        let warned = [d | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03307"]
+        map diagMessage warned @?= ["文献 smith の author が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します"]
+        map diagSeverity warned @?= [Warning]
+        [(takeFileName . siPath <$> Map.lookup (spanFile (diagSpan d)) (brSources result), spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- warned] @?= [(Just "style.toml", 0, 0)]
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("Smith, J.. 2020." `T.isInfixOf` output),
+    testCase "root ADR 0487 I1: John before '. {year}' does not warn" $
+      withBibProject "bibliography = [\"refs.json\"]" "[cite smith]\n\n@bibliography\n" [("refs.json", "[{\"id\":\"smith\",\"type\":\"book\",\"title\":\"A Book\",\"publisher\":\"Pub\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\"}],\"issued\":{\"date-parts\":[[2020]]}}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle = 'chicago-author-date'\n"
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        [d | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03307"] @?= []
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("Smith, John. 2020." `T.isInfixOf` output),
+    testCase "root ADR 0487 I1: one list entry and two notes of the same work warn three times" $
+      withBibProject "bibliography = [\"refs.json\"]" "本文[cite a]。再[cite a]。\n\n@bibliography\n" [("refs.json", "[{\"id\":\"a\",\"title\":\"Done.\",\"author\":[{\"family\":\"Smith\",\"given\":\"John\"}]}]")] $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") "\n[bibliography]\nstyle = 'chicago-notes-bibliography'\n"
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText, TargetHtml]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        [diagMessage d | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03307"] @?= replicate 3 "文献 a の title が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します",
+    testCase "root ADR 0487 I3: no bundled style warns for names without a period, with one author and with seven" $
+      forM_ ["ieee", "vancouver", "sist02", "unified-linguistics", "apa", "chicago-notes-bibliography", "chicago-author-date"] $ \name ->
+        withBibProject "bibliography = [\"refs.json\"]" "本文[cite one]。[cite seven]。\n\n@bibliography\n" [("refs.json", TE.encodeUtf8 noPeriodRefsJson)] $ \tmp -> do
+          TIO.appendFile (tmp </> "style.toml") ("\n[bibliography]\nstyle = '" <> name <> "'\n")
+          TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+          assertEqual (T.unpack name) [] (filter isError (brDiagnostics result))
+          assertEqual (T.unpack name) [] [d | d <- brDiagnostics result, diagCode d == DiagnosticCode "G03307"]
+          output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+          assertBool (T.unpack name <> ": " <> T.unpack output) (not ("et al.." `T.isInfixOf` output))
+          when (name == "vancouver") $ assertBool (T.unpack output) ("et al. An Article." `T.isInfixOf` output),
     testCase "root ADR 0470 I5: prepared identical-source marks reach S1 and PDF by distinct note contexts" $
       forM_ ["footnote", "endnote"] $ \channel -> do
         result <- withMiniInput fakeProvider miniManifest horizontalStyle "seed" [] $ \input geom fonts -> do
