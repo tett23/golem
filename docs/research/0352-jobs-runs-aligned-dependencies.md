@@ -41,6 +41,9 @@ Lean 4.7.0 で、公開定理 7 本の証明と公理の依存を確認した。
 | `I5_runAtT_steps` | [382 行](../../experiments/pagination-proof/JobsRunsAligned.lean#L382) | 前提 `RunCountsT` と、図版の id が実行の前の本文の数と前の流れの行の数の和と等しく、最初の脇の段落の先頭 id がその次であることのもとで、実行は前の流れの行と図版、図版の id、本文に続く番号の行を順に置く。 |
 | `engine_paragraph_field` | [421 行](../../experiments/pagination-proof/JobsRunsAligned.lean#L421) | 本体の `paragraph` は、所有する本文のキーの条件と空の保持のもとで、改行器の読む先頭 id が表の `first` と等しければ（`hfirst`）、`RunCountsT` の欄 `paragraph` を満たす。 |
 
+`paragraphsT_const` と `runAtT_const` は、後の [詩の行の番号と詩が返す表](0352-jobs-runs-verses-dependencies.md) の変更で詩が表を返すようになったので、消した。
+この表の行番号は、この文書の基準のものである。
+
 `RunCountsT` は `RunCounts` の欄 `paragraph` を二つに分ける。
 新しい欄 `paragraph` は、表と合うカーソルからだけ番号の続く行を求め、`engine_paragraph_field` が本体の段落についてこれを導く。
 欄 `next` と `stanzaNext` は、段落と詩の表の進みで、前提として残る。

@@ -171,9 +171,17 @@ structure BaseArgs where
   extent : Int
   origin : St → Region → Int
   beside : Region → Int → Beside
-  stanza : Region → Int → StanzaArgs
+  follows : Region → Int → Nat → List Nat → St → Nat → Except Failure (Nat × Bool × Bool)
   ahead : Nat → List (List Line) → List Flow
   orig : Nat → List Line
+
+/-- The verse lines and paragraphs beside the figure at the table `t₁`, with
+    the hold `held`. -/
+def baseBeside {α : Type} (keepAfter spanOf : Nat → Nat) (args : (Nat → Option α) → BaseArgs) (region : Region)
+    (origin : Int) (t₁ : Nat → Option α) : Beside :=
+  { (args t₁).beside region origin with
+    holds := fun i => 0 < keepAfter i,
+    hold := fun i required linesOnly s => keepPhysicalNext (spanOf i) required linesOnly s }
 
 /-- The run of the figure `job` after `prior` (and the list item `done`) at
     the table `t`, as `runJob` reads it. -/
@@ -181,6 +189,8 @@ def engineBase {α : Type} (m : FlowModel α) (itemOf : Nat → Option Nat)
     (retain : (Nat → Option α) → List Flow → List Flow) (unitAt : Nat → Option UnitKind)
     (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
     (args : (Nat → Option α) → Option Nat → Option Nat → Nat → (Nat → Option α) → BaseArgs)
+    (verses : (Nat → Option α) → Option Nat → Option Nat → Nat → Region → Int → (Nat → Option α) → Nat →
+      List Nat → St → Except Failure ((Nat → Option α) × St))
     (t : Nat → Option α) (prior done : Option Nat) (job : Nat) : RunAtT (Nat → Option α) :=
   { pre := (m.withShape t).pre itemOf retain t prior done job,
     ident := (m.withShape t).firstOf t job,
@@ -189,11 +199,8 @@ def engineBase {α : Type} (m : FlowModel α) (itemOf : Nat → Option Nat)
     positions := besideGo (fun k => (t k).isSome) (controlAt m.current) (job + 1) (m.count - (job + 1)),
     table := t,
     first := fun _ _ => 0,
-    beside := fun region origin t₁ =>
-      { (args t prior done job t₁).beside region origin with
-        holds := fun i => 0 < keepAfter i,
-        hold := fun i required linesOnly s => keepPhysicalNext (spanOf i) required linesOnly s },
-    stanza := fun region origin t₁ => (args t prior done job t₁).stanza region origin,
+    beside := baseBeside keepAfter spanOf (args t prior done job),
+    verses := verses t prior done job,
     controls := fun _ prior' index => controlPrefix unitAt startBreak prior' index,
     ahead := fun t₁ => (args t prior done job t₁).ahead,
     orig := fun t₁ => (args t prior done job t₁).orig,
@@ -219,32 +226,21 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
     (args : (Nat → Option α) → Option Nat → Option Nat → Nat → (Nat → Option α) → BaseArgs)
     (hfig : ∀ j, m.Wr j → m.current j = some .figure)
-    (compose : ∀ t prior done job region origin t₁ c i,
-      lineIds (((args t prior done job t₁).beside region origin).compose c i) =
-        ids (text c).length (((args t prior done job t₁).beside region origin).compose c i).length)
-    (fallback : ∀ t prior done job region origin t₁ i later c s,
-      ((args t prior done job t₁).stanza region origin).fallback i later c = .ok s → Counts c s)
-    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+    (verses : (Nat → Option α) → Option Nat → Option Nat → Nat → Region → Int → (Nat → Option α) → Nat →
+      List Nat → St → Except Failure ((Nat → Option α) × St))
+    (hverses : ∀ t prior done job, ((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).Ok →
+      ∀ region origin t₁ index later c t' s,
       ((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call setLines)).InvAfter
         t₁ (text c).length (index :: later) →
-      stanza e region ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
-          region origin t₁)
-        ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).stanza region origin t₁)
-        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
-          region origin t₁) index later).2
-        (((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
-          region origin t₁).keepOf index) true c
-        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
-          region origin t₁) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      ((m.withShape t).run job (fun region origin t₁ index later =>
+      verses t prior done job region origin t₁ index later c = .ok (t', s) →
+      Counts c s ∧ ((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call setLines)).InvAfter
-        (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).table e region origin t₁ index
-          later c) (text s).length
-        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
-          region origin t₁) index later).2)
+        t' (text s).length (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses
+          t prior done job).beside region origin t₁) index later).2)
+    (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
+      verses t prior done job region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (typed : ∀ k, (m.shape k).isSome = true → m.current k = some .paragraph)
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
     (hshape : SameKeys t m.shape)
@@ -253,28 +249,26 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
-        (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) job c)
+        (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
         (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
-          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) c u))
+          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
-          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) job c)
+          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) job c)
         part).shape none none jobs) ts s :=
   root_adr0352_i5_flow_jobsFromT_keys inner hi e m mok itemOf hkey hcont retain hret after part
     (fun t prior done job region origin t₁ index later => (callArgs t prior done job region origin t₁ index later).call setLines)
-    (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args)
+    (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses)
     (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) hfig
     (fun _ _ _ _ _ _ _ _ _ s => root_adr0352_i5_call_hold setLines _ s)
     (fun _ _ _ _ _ _ _ _ _ at' b start v =>
       root_adr0352_i5_call_size m.size setLines hset _ at' b start v)
-    compose fallback
-    (fun _ _ _ _ _ _ _ _ _ _ s => step_waitForPrior _ _ s)
-    stanzaNext
+    hverses vkeys
     (fun _ _ _ _ _ p index => root_adr0352_i5_base_controls unitAt startBreak p index)
     typed (fun _ _ _ _ => rfl) t cursor jobs t' s hshape hinc hjobs h0 h
 
