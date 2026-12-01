@@ -3,7 +3,7 @@ module BibliographyStyleSpec (tests) where
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyStyle qualified as Bib
+import Golem.Bibliography.Style qualified as Bib
 import Golem.Project.Style
 import Golem.Syntax
 import Test.Tasty

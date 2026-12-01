@@ -48,14 +48,14 @@ import Data.Text.Unsafe (lengthWord8)
 import Data.Time.Calendar (showGregorian, toGregorian)
 import Golem.Assemble
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), bibliographyCitationMarkDoubledPeriods, formatBibliographyCitationMark)
-import Golem.Assemble.BibliographyNames qualified as BibNames
 import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations, formatBibliographyNoteCitations)
 import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
 import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
-import Golem.Assemble.BibliographyStyle qualified as Bib
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart, formatEntry)
 import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslRecords, recordDate, recordEntry, recordNames, recordText)
+import Golem.Bibliography.Names qualified as BibNames
+import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.IR
 import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExports)
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
