@@ -5,7 +5,6 @@ ADR 0002 and 0003, golem-font ADR 0001 and 0002).
 -}
 module Golem.Typeset.FontProvider
   ( golemFontProvider,
-    unmemoisedFontProvider,
     cffFontProgram,
     pdfFontDiagnostics,
     toUnicodeOf,
@@ -47,17 +46,7 @@ G08003, G08004); G08005 is checked only when all are loaded. The
 diagnostics are at the top of @fid@ (golem-driver ADR 0016).
 -}
 golemFontProvider :: FontProvider
-golemFontProvider = fontProvider True
-
-{- | The provider without the memo of the shaping of texts (docs/adr/0253),
-for the tests that compare the two: the measures and the shaping are the
-same, computed at every call.
--}
-unmemoisedFontProvider :: FontProvider
-unmemoisedFontProvider = fontProvider False
-
-fontProvider :: Bool -> FontProvider
-fontProvider memoise = FontProvider $ \files fid style locals ->
+golemFontProvider = FontProvider $ \files fid style locals ->
   let body = bodyRole style
       err code = diagnostic code Error (mkSpan fid 0 0)
       read' path = do
@@ -122,7 +111,7 @@ fontProvider memoise = FontProvider $ \files fid style locals ->
                     ]
                in case clashes of
                     ((n, p1, p2) : _) -> Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")]
-                    [] -> Right (provide memoise fid [(f, p) | (_, f, p) <- faces] body roleFaces)
+                    [] -> Right (provide fid [(f, p) | (_, f, p) <- faces] body roleFaces)
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.
@@ -191,8 +180,8 @@ and its OpenType features. A role that is not loaded is the body role.
 The measures are kept by the shaping too: its features change them
 (docs/adr/0020).
 -}
-provide :: Bool -> FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> LoadedFonts
-provide memoise fid faces body roles =
+provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> LoadedFonts
+provide fid faces body roles =
   LoadedFonts
     { lfAdvance = advance,
       -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
@@ -226,7 +215,7 @@ provide memoise fid faces body roles =
     shaped in the composition is not shaped again when it is drawn, nor in
     the second round of the page references (docs/adr/0253) -}
     shapedOf = memoWith key unkey (uncurry shapeText)
-    shaped s t = if memoise then shapedOf (s, t) else shapeText s t
+    shaped = curry shapedOf
     -- the roles by their order in the table, a short key (docs/adr/0253)
     key = shapingTextKey (Map.keys roles)
     unkey = fromShapingTextKey (Map.keys roles)

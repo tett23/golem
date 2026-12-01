@@ -12,12 +12,16 @@ true; zero fill after each row without end-of-line codes when
 EncodedByteAlign is true; the tag bit of each row when K > 0; and RTC or
 EOFB at the end when EndOfBlock is true.
 -}
-module CcittEncode (encodeCcitt, changesOf, packRows, endMarked) where
+module CcittEncode (defaultCcittParams, encodeCcitt, changesOf, packRows, endMarked) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Word (Word8)
 import Golem.Typeset.Ccitt (CcittParams (..), Code (..), blackCodes, modeCodes, whiteCodes)
+
+-- | The parameters of the filter with the defaults of ISO 32000-1 Table 11, which the tests change field by field.
+defaultCcittParams :: CcittParams
+defaultCcittParams = CcittParams 0 False False 1728 0 True False
 
 -- | The rows of pixels, True for black, as the filter's encoded data.
 encodeCcitt :: CcittParams -> [[Bool]] -> ByteString
