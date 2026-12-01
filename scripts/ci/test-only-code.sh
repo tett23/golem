@@ -206,7 +206,7 @@ LEX='
 while read -r pkg sdir; do
   [ -d "$ROOT/$sdir" ] || continue
   find "$ROOT/$sdir" -name '*.hs' | LC_ALL=C sort | while read -r f; do
-    LC_ALL=C awk -v pkg="$pkg" "$LEX"'
+    LC_ALL=C awk -v pkg="$pkg" -v defs="$WORK/defs.tsv" "$LEX"'
       # words W: prints the words of W but EXCL
       function words(w, excl,   t) {
         while (match(w, "[A-Za-z_]" ident "*|" opchars "+")) {
@@ -255,19 +255,26 @@ while read -r pkg sdir; do
             if (current ~ /^(instance|deriving|default|where)$/) current = ""
           }
         } else if (inimport || skip) next
+        if (current != "") print pkg, current >> defs
         line = code
         # the names before :: (signatures, fields, methods, GADT constructors)
         while (match(line, "(^|[{,(])[ \t]*[A-Za-z_]" ident "*([ \t]*,[ \t]*[A-Za-z_]" ident "*)*[ \t]*::")) {
           pre = substr(line, 1, RSTART - 1); mid = substr(line, RSTART, RLENGTH); post = substr(line, RSTART + RLENGTH)
+          dm = mid
+          while (match(dm, "[A-Za-z_]" ident "*")) { print pkg, substr(dm, RSTART, RLENGTH) >> defs; dm = substr(dm, RSTART + RLENGTH) }
           gsub(/[A-Za-z_][A-Za-z0-9_\047]*/, " ", mid)
           line = pre mid post
         }
         # the operators before :: at column 0: (<+>) :: ...
-        if (match(line, "^\\(" opchars "+\\)[ \t]*::")) line = substr(line, RLENGTH + 1)
+        if (match(line, "^\\(" opchars "+\\)[ \t]*::")) {
+          dm = substr(line, 2, RLENGTH); sub(/\).*$/, "", dm); print pkg, dm >> defs
+          line = substr(line, RLENGTH + 1)
+        }
         # the constructors that a data declaration declares
         if (indata) {
           while (match(line, "(^|[=|])[ \t]*(forall[^.]*\\.)?[ \t]*[A-Z]" ident "*")) {
             pre = substr(line, 1, RSTART - 1); mid = substr(line, RSTART, RLENGTH); post = substr(line, RSTART + RLENGTH)
+            if (match(mid, "[A-Z]" ident "*$")) print pkg, substr(mid, RSTART, RLENGTH) >> defs
             sub(/[A-Z][A-Za-z0-9_\047]*$/, "_", mid)
             line = pre mid post
           }
@@ -352,11 +359,16 @@ while read -r pkg sdir; do
   ' {} +
 done <"$WORK/dir.tsv" | LC_ALL=C sort -u >"$WORK/imports.tsv"
 
+# an exported name that the package does not define is a re-export of
+# another package: it is a name of that package, not of this one
+touch "$WORK/defs.tsv"
 LC_ALL=C awk '
   FILENAME ~ /users\.tsv$/ { users[$1] = users[$1] " " $2; next }
   FILENAME ~ /uses\.tsv$/ { used[$1, $2] = 1; next }
+  FILENAME ~ /defs\.tsv$/ { defined[$1, $2] = 1; next }
   FILENAME ~ /imports\.tsv$/ { imported[$1, $2] = 1; next }
   FILENAME ~ /exports\.tsv$/ {
+    if (!(($1, $3) in defined)) next
     n = split(users[$1], u, " "); ok = 0
     for (i = 1; i <= n; i++) if ((u[i], $3) in used) { ok = 1; break }
     if (!ok) print $2 ": " $3
@@ -371,7 +383,7 @@ LC_ALL=C awk '
       if (!ok) print $2 ": module " m
     }
   }
-' "$WORK/users.tsv" "$WORK/uses.tsv" "$WORK/imports.tsv" "$WORK/exports.tsv" "$WORK/modules.tsv" |
+' "$WORK/users.tsv" "$WORK/uses.tsv" "$WORK/defs.tsv" "$WORK/imports.tsv" "$WORK/exports.tsv" "$WORK/modules.tsv" |
   LC_ALL=C sort -u >"$WORK/found"
 
 if [ "$REPORT" = 1 ]; then

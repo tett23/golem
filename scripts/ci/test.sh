@@ -6446,6 +6446,13 @@ expect "root ADR 0495 I1: a type that only the module that defines it uses as a 
 if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "modules/a/src/A.hs: T" ]; then ok; else
   ng "root ADR 0495 I1: the constructor of the declaration is not a use of the type"
 fi
+# the module of the package name re-exports a name of another package: the
+# name is not a name of this package (root ADR 0495, 実装しないこと)
+printf 'module B (b, usedInside, T (..)) where\n\nimport A (T (..), usedByB, usedInside)\n\nb :: Int\nb = usedByB\n' >"$TC/modules/b/src/B.hs"
+run toc "$TC"
+if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "modules/a/src/A.hs: T" ]; then ok; else
+  ng "root ADR 0495 I1: a re-export of the names of another package is not a name of the package"
+fi
 
 # ---------------------------------------------------------------- root ADR 0496
 # The fill rules, caps, joins and colours of paths have one type each, and
