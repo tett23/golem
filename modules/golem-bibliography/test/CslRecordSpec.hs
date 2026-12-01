@@ -20,12 +20,10 @@ tests =
             map (`recordText` record) ["DOI", "ISBN", "publisher-place", "collection-title", "collection-number", "edition"] @?= map Just ["10.1000/a", "123", "Tokyo", "Series", "3", "2"]
             ceId (recordEntry record) @?= "a"
           _ -> assertFailure "expected one record",
-      testCase "root ADR 0480 I6, I7: the unscaled integer view keeps the legacy scalar and entry views unchanged" $ do
+      testCase "root ADR 0480 I7, root ADR 0495 I3: integers beyond the legacy scalar limits leave the legacy scalar and entry views unchanged" $ do
         records <- either (assertFailure . show) pure $ decodeCslRecords "[{\"id\":\"a\",\"edition\":123456789012345678901,\"volume\":-123456789012345678901,\"small\":1e0,\"decimal\":1.0,\"string\":\"123456789012345678901\",\"fraction\":1.25,\"huge\":1e1000000000,\"tiny\":1e-1000000000,\"object\":{}}]"
         case records of
           [record] -> do
-            map (`recordUnscaledIntegerText` record) ["edition", "volume", "small"] @?= map Just ["123456789012345678901", "-123456789012345678901", "1"]
-            map (`recordUnscaledIntegerText` record) ["decimal", "string", "fraction", "huge", "tiny", "object", "missing"] @?= replicate 7 Nothing
             recordText "edition" record @?= Nothing
             ceVolume (recordEntry record) @?= Nothing
           _ -> assertFailure "expected one record",
@@ -84,9 +82,9 @@ tests =
             recordNames "author" record @?= []
             recordDate "issued" record @?= Nothing
           _ -> assertFailure "expected one record",
-      testCase "root ADR 0470 I1: legacy entries and their order are unchanged" $ do
+      testCase "root ADR 0470 I1, root ADR 0495 I3: legacy entries and their order are unchanged" $ do
         let input = "[{\"id\":\"a\",\"title\":\"Title\",\"author\":[{\"family\":\"Knuth\",\"given\":\"Donald\"}],\"issued\":{\"date-parts\":[[1981]]}},{\"title\":\"no id\"},null,{\"id\":\"b\"}]"
-        fmap (map recordEntry) (decodeCslRecords input) @?= decodeCslJson input
+        fmap (map (ceId . recordEntry)) (decodeCslRecords input) @?= Right ["a", "b"]
         fmap (map (entryText . formatEntry . recordEntry)) (decodeCslRecords input) @?= Right ["Knuth Donald. Title. 1981.", ""],
       testCase "root ADR 0470 I1: unknown fields still participate in unwritable character validation" $
         decodeCslRecords (BL.pack "[{\"id\":\"a\",\"unread\":\"\\u0000\"}]") @?= Left (CslUnwritable '\0' "/0/unread" 0),
