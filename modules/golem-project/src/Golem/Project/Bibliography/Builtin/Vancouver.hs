@@ -42,7 +42,7 @@ sourceText =
       "last-delimiter = ', '",
       "max = 6",
       "use-first = 6",
-      "et-al = ', et al.'",
+      "et-al = ', et al'",
       "[bibliography.styles.vancouver.types.article-journal]",
       "pieces = ['{author}. ', '{title}. ', '{container-title}. ', '{year}', ' {month}', ' {day}', ';{volume}', '({issue})', ':{page}', '.']",
       "char-styles = {  }",
