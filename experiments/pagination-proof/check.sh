@@ -977,6 +977,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/HiddenFolio.olean" "$hiddenFolio"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/HiddenFolioBoundary.lean"
 echo "root ADR 0352 I5: the hidden folio column sits gutter from the gutter, mirrored, and overlaps one mirrored page exactly when it overlaps the other"
 
+# The check of a paragraph or heading rule.
+ruleCheck=$root/experiments/pagination-proof/RuleCheck.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$ruleCheck"; then
+  echo "unproved or unchecked Lean declaration in $ruleCheck" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/RuleCheck.olean" "$ruleCheck"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/RuleCheckBoundary.lean"
+echo "root ADR 0352 I5: a rule leaves the trim exactly when it passes a margin, and a passing rule on columns stays within half the gap"
+
 
 
 
