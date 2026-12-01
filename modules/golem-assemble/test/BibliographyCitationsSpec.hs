@@ -49,14 +49,17 @@ tests =
             let value = (resolved a 8 (BibliographyDeferredSubsequentCitation sp 60)) {bcrStyle = style {bsSubsequent = Just ["see {first-note:circled}"]}}
             formatBibliographyCitationMark style [(citeItem "a", value)] @?= Right [CiteText "(", CiteText "see ", CiteNoteNumber sp 60 (Just "circled") Nothing, CiteText ")"]
           _ -> assertFailure "source record expected",
-      testCase "root ADR 0480 I4: author-year uses normalized authors then numeric or literal unknown years stably" $ do
+      testCase "root ADR 0488 I6: author-year uses normalized author lists then numeric or literal unknown years stably" $ do
         rs <- records
-        case rs of
-          a : b : c : _ -> do
+        coauthored <- either (assertFailure . show) pure (decodeCslRecords (TLE.encodeUtf8 "[{\"id\":\"kr\",\"type\":\"book\",\"title\":\"KR\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Richardson\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"k\",\"type\":\"book\",\"title\":\"K\",\"author\":[{\"family\":\"Kudo\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"km\",\"type\":\"book\",\"title\":\"KM\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Matsumoto\"}],\"issued\":{\"date-parts\":[[2018]]}}]"))
+        case (rs, coauthored) of
+          (a : b : c : _, kr : k : km : _) -> do
             let names = Map.singleton "author" emptyBibliographyNames {bnPartDelimiter = Just ""}
                 value record n = (resolved record n BibliographyInitialCitation) {bcrStyle = style {bsNames = names, bsCitation = Just ["{title} {year}"]}}
-            textOf (formatBibliographyCitationMark style {bsCitationSort = Just "author-year"} [(citeItem "b", value b 2), (citeItem "a", value a 1), (citeItem "c", value c 3)]) @?= Right "(C 寛永某年; A 2020; B 1990)"
-          _ -> assertFailure "three source records expected",
+                sorted = formatBibliographyCitationMark style {bsCitationSort = Just "author-year"}
+            textOf (sorted [(citeItem "b", value b 2), (citeItem "a", value a 1), (citeItem "c", value c 3)]) @?= Right "(C 寛永某年; A 2020; B 1990)"
+            textOf (sorted [(citeItem "kr", value kr 1), (citeItem "k", value k 2), (citeItem "km", value km 3)]) @?= Right "(K 2018; KM 2018; KR 2018)"
+          _ -> assertFailure "six source records expected",
       testCase "root ADR 0470 I2: year-only forms and linked number identities survive common composition" $ do
         rs <- records
         case rs of
