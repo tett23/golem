@@ -18,8 +18,7 @@ import Golem.Syntax (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
 
--- | An item of a key alone: no locator, no prefix, no suffix (a helper of
--- the tests, root ADR 0495).
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
 citeItem :: Text -> IR.CiteItem r
 citeItem k = IR.CiteItem k Nothing [] []
 
