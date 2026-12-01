@@ -957,6 +957,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/SidenoteArea.olean" "$sidenoteArea"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/SidenoteAreaBoundary.lean"
 echo "root ADR 0352 I5: sidenote columns sit a gap beside the type area at the fore-edge, and the footnote separator takes the fewest lines that hold it"
 
+# The running heads and folios of master pages.
+runningHead=$root/experiments/pagination-proof/RunningHead.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$runningHead"; then
+  echo "unproved or unchecked Lean declaration in $runningHead" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/RunningHead.olean" "$runningHead"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/RunningHeadBoundary.lean"
+echo "root ADR 0352 I5: running heads anchor in the middle of their margin, step out one pitch a line, and fit when their outermost lines do"
+
 
 
 

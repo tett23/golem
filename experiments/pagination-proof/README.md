@@ -2194,3 +2194,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 区切り線の行数は 1 以上で、前後のアキと線の太さを収める最少の行数である。
 `SidenoteAreaFonts.hs` は、傍注と区切り線を加えた style.toml で本体の `pageGeometry` を呼び、傍注の領域、区切り線の行数、G07001 の有無をこのモデルと比べる。
 公理、境界と有限比較の範囲は [傍注の領域と脚注の区切り線](../../docs/research/0352-sidenote-area-dependencies.md) に記す。
+
+[RunningHead.lean](RunningHead.lean) は、柱とノンブルの位置 `masterGeometry` と、柱の行のベースライン、柱がページからはみ出す G07052 の判定を書き写す。
+位置は天または地の余白の中央（切り捨て）で、outside はノドと反対の版面の端、inside はノドの側の端にあり、見開きの二つのページで鏡像になる。
+柱の行は、版面に最も近い行が位置の上にあり、ほかの行は一行送りずつ外へ並ぶので、最も外の行と最も内の行の字面を確かめれば、すべての行を確かめたことになる。
+`RunningHeadFonts.hs` は、柱とノンブルを置いた style.toml で本体の `pageGeometry` と `runningHeadBaselines` を呼び、位置、ベースライン、G07052 の有無をこのモデルと比べる。
+公理、境界と有限比較の範囲は [柱とノンブルの位置](../../docs/research/0352-running-head-dependencies.md) に記す。
