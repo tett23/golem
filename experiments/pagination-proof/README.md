@@ -1687,10 +1687,14 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    総デメリットの等しい経路から最後の行の fitness と前の改行の列で選ぶ規則は、照合の入力でも区別されていない。
 2. `causalFreeFlow` のループの、任意の入力についての行の過不足と順序。
    `I5_itemJobs_lines` と `I5_jobsFrom_lines` は前提 `JobsLines` を置き、前提なしの `I5_causal_jobsFrom_lines` は `CausalBoundary.lean` の 4864 個の原稿についての定理である。
-   `I5_stanza_lines` は `fallback` と `hold` についての仮定を置き、`I5_parts_lines` の前提 `hb`（改行し直しても段落の最初の行の id が変わらないこと）は未確認である。
-   欠けているのは、golem-typeset の改行器と後続の判定について、これらの前提を導く定理か、前提を確かめる照合である。
-   `CausalFirstIds.lean` の四つの補題は、原稿順の採番を数の列の走査として表し、先行する単位の加算量が変わらなければ、現在の単位の行数を変えても先頭の id が変わらないことを証明する。
-   この算術部分と `numberComposedFlow`、`besideFirsts`、`parts` の写しとの接続はまだなく、補題だけで `hb` を解消したとは扱わない。
+   `I5_stanza_lines` は `fallback` と `hold` についての仮定を置く。
+   `I5_parts_lines` の前提 `hb`（改行し直しても段落の最初の行の id が変わらないこと）は、`causalFreeFlow` の `parts` の改行器の写し `PartsFirstIds.engineBreaker` について解消した。
+   `engineBreaker` は、組み直した段落を表の値に置き換え（`Map.adjust` と `rebuild`）、`numberComposedFlow` と `besideFirsts` の二段階の走査で読んだ先頭 id に確定済みの行数を足して、`numberedLines` と同じく連番を振る。
+   `root_adr0352_i5_engine_breaker_hb` は、`CausalFirstIds.lean` と `PriorUnitCounts.lean` の補題から、どのカーソルで組み直しても先頭 id が組み直す前の表の値と等しいことを導き、`hb` を定理にする。
+   `root_adr0352_i5_engine_parts_lines` は、この改行器について `hb` を置かずに `I5_parts_lines` の結論を導く。
+   残る前提は、所有する本文のキーの条件（`typed`、`figure`、`earlier`、`selected`）と、後続を保持する処理が行を置かないこと（`hh`）である。
+   `engineBreaker` と Flow.hs の改行器の一致は定理ではなく、`PartsFirstIdsFonts.hs` の 75 件の組み直しと、写した三行が Flow.hs にそのままあることの検査で確かめる。
+   欠けているのは、`JobsLines` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
    `markBookParts` の定義の項と表、入れ子のリスト、段組みが二つ以上の段、本文と行送りの違う段落スタイル、脚注を区切りと並べた原稿は、照合していない。
@@ -1835,6 +1839,9 @@ sh experiments/pagination-proof/check.sh
 `check-parts-numbered-shape.sh` は、その述語と元の `parts` の分岐と引数を比較する。
 `PartsNumberedOutput.lean` は `PartsNumberedEntries.olean` を読み込み、到達入口から成功結果の行 ID の条件を検査する。
 24 入力の有限検査は、Lean の実行結果を `check.sh` で `true` と比較する。
+`PartsFirstIds.lean` は `PriorUnitCounts.olean` と `PartsNumberedOutput.olean` を読み込み、`parts` の改行器の写しについて前提 `hb` を導き、`PartsFirstIdsBoundary.lean` の 26 件で連番と先頭 id を検査する。
+`PartsFirstIdsFonts.hs` は、実フォントの原稿で段落を組み直し、本体の `numberComposedFlow` と `numberedLines` が振る id をモデルと 75 件で比べる。
+前提と残りは [組み直した段落の先頭 id の依存調査](../../docs/research/0352-parts-first-ids-dependencies.md) に記録する。
 `CausalFirstIds.lean` は、採番の算術部分だけをほかのモデルを読み込まずに検査する。
 `BuiltFirstIds.lean` はその出力を読み込み、二段階の走査と 648 入力、対照の 2 件を検査する。
 `NumberedPayload.lean` は `Physical.olean` を読み込み、既成行の採番と ID の射影、分割する先頭の行の内容を検査する。
