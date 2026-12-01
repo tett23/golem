@@ -15,10 +15,10 @@ import Data.Text qualified as T
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
-import Golem.Assemble.Formats (arabic)
 import Golem.Doc.IR
 import Golem.Epub
 import Golem.Html
+import Golem.Numerals.Notation (arabic)
 import Golem.Syntax.Span
 import System.Directory (createDirectoryIfMissing, setModificationTime)
 import System.FilePath (takeDirectory, (</>))

@@ -11,13 +11,14 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), NoteNumbering (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
-import Golem.Assemble.Formats (arabic, kanjiNotation)
-import Golem.Assemble.ListMarkers (defaultNumberFormat)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR
 import Golem.Html
+import Golem.Numerals.ListMarkers (defaultNumberFormat)
+import Golem.Numerals.Notation (arabic, kanjiNotation)
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
 import Hedgehog (forAll, property, (===))

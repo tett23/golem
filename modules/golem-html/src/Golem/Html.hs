@@ -51,8 +51,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
-import Golem.Assemble.ListMarkers
-import Golem.Assemble.Numbering (formatSeparator, formatTitle, titleSeparator)
+import Golem.Assemble.ListMarkers (ListSite (..), listSites)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -63,8 +62,10 @@ import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Numerals
+import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
+import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
 import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn)

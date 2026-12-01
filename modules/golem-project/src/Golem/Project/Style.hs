@@ -183,13 +183,13 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Assemble (NoteNumbering (..))
-import Golem.Assemble.BibliographyStyle qualified as Bib
-import Golem.Assemble.Formats (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), NumberSlotName (..), Piece (..), Slot (..), arabic, defaultMarkFormat, notationName, parseFormat, parseHeadingNumberFormatText, parseMarkFormat, parseNumberFormatText, unknownSlot)
-import Golem.Assemble.ListMarkers (NumberFormat, parseNumberFormat, parseNumberFormatLegacy)
-import Golem.Assemble.Numbering (TitlePiece (..))
+import Golem.Bibliography.Style qualified as Bib
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Numerals.Format (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), NumberSlotName (..), Piece (..), Slot (..), defaultMarkFormat, parseFormat, parseHeadingNumberFormatText, parseMarkFormat, parseNumberFormatText, unknownSlot)
+import Golem.Numerals.ListMarkers (NumberFormat, parseNumberFormat, parseNumberFormatLegacy)
+import Golem.Numerals.Notation (arabic, notationName)
+import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
 import Golem.Project.Manifest (codedMessage, decodeStrictBy, decodeStrictTableWith, decodeStrictWith, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)

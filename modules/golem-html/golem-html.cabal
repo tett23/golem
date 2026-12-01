@@ -49,6 +49,7 @@ test-suite golem-html-test
     , golem-bibliography
     , golem-doc
     , golem-html
+    , golem-numerals
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

@@ -20,7 +20,7 @@ import System.Exit (die)
 
 box :: Int -> Sp -> Item
 box ident width =
-  Box width (BoxContent (T.pack (show ident)) False 0 0 ident look 0 0 [] 0 0 noBoxSource Nothing noLeaf ident Nothing)
+  Box width (BoxContent (T.pack (show ident)) False 0 0 ident look 0 0 [] 0 0 noBoxSource Nothing noLeaf ident Nothing Nothing)
   where
     look = ceLook (defaultComposeEnv (10 * 65536))
 
@@ -81,7 +81,7 @@ leanExample (items, result) =
 -- with protrusion.
 protrudingBox :: Item
 protrudingBox =
-  Box 25 (BoxContent "p" False 2 3 0 look 1 4 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing)
+  Box 25 (BoxContent "p" False 2 3 0 look 1 4 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
   where
     look = ceLook (defaultComposeEnv (10 * 65536))
 
@@ -89,7 +89,7 @@ protrudingBox =
 -- times the limits below is not a multiple of 1000, so expansionOf rounds.
 expandableBox :: Item
 expandableBox =
-  Box 201 (BoxContent "e" True 0 0 0 look 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing)
+  Box 201 (BoxContent "e" True 0 0 0 look 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
   where
     look = ceLook (defaultComposeEnv (10 * 65536))
 
