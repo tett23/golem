@@ -171,6 +171,17 @@ fillTests =
         case fitItems env (8 * fs) its of
           Just (fitted, _) -> [w | Box w c <- fitted, boxKind c == KindDistribute] @?= [4 * fs]
           Nothing -> assertFailure "not fitted",
+      testCase "root ADR 0491 I5: a line that ends with a hyphen spreads the hyphen as a grapheme" $ do
+        let env = defaultComposeEnv fs
+            its = [b | b@Box {} <- fst (composeInlines env [sp0 "東京"])] <> [Penalty fs 50 (PatternHyphen 0)]
+        case fitItemsWith (FitEnds True False False) env (6 * fs) its of
+          Just (fitted, _) -> do
+            sum [itemWidth it | it <- fitted] @?= 6 * fs
+            [w | Box w c <- fitted, T.null (bcText c)] @?= [Sp (unSp (3 * fs) `div` 2), 3 * fs - Sp (unSp (3 * fs) `div` 2)]
+            case reverse fitted of
+              Penalty {} : _ -> pure ()
+              _ -> assertFailure "the hyphen does not end the line"
+          Nothing -> assertFailure "not fitted",
       testCase "root ADR 0491: no break at the start of a line before 。 after a distribute, one between it and an ideograph" $ do
         let its = fst (composeInlines (defaultComposeEnv fs) [sp0 "本", IR.Distribute sp (IR.AkiZw 3) [sp0 "東京"], sp0 "。"])
             breaksAround = [p | (Penalty _ p _, k) <- zip its [0 :: Int ..], k > 0, k < length its - 3]
