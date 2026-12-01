@@ -97,6 +97,10 @@ htmlConfig :: HtmlConfig
 htmlConfig =
   HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False True Map.empty False "center" "space-between" "center" Nothing Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty
 
+-- | A face that sets neither a font nor a size.
+noFace :: Face
+noFace = Face Nothing Nothing
+
 -- | The archive writeEpub writes for a book of two empty files.
 written :: IO Archive
 written = withSystemTempDirectory "golem-epub" $ \tmp -> do
