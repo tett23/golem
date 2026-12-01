@@ -3819,6 +3819,14 @@ docdeps "root ADR 0434 I1, I2: golem-evaluate depends on golem-typeset, and gole
 docdeps "root ADR 0434 I2: golem-lsp depends on golem-driver" 1 "$DOC_PLANS/lsp-driver.json" \
   "doc-deps: golem-lsp depends on golem-driver"
 docdeps "root ADR 0434 I1: no library of golem-evaluate in the plan" 2 "$DOC_PLANS/no-evaluate.json"
+# the library of golem-project, which reads manifest.toml and style.toml,
+# reaches neither golem-assemble nor golem-doc (root ADR 0498)
+docdeps "root ADR 0498 I1, I2: golem-project, golem-bibliography and golem-numerals as the ADR has them" 0 "$DOC_PLANS/ok.json"
+docdeps "root ADR 0498 I1: golem-project depends on golem-assemble, and through it on golem-doc" 1 "$DOC_PLANS/project-assemble.json" \
+  "doc-deps: golem-project depends on golem-assemble" "doc-deps: golem-project depends on golem-doc"
+docdeps "root ADR 0498 I1: golem-project reaches golem-doc through another package" 1 "$DOC_PLANS/project-doc-through.json" \
+  "doc-deps: golem-project depends on golem-doc"
+docdeps "root ADR 0498 I1: no library of golem-project in the plan" 2 "$DOC_PLANS/no-project.json"
 docdeps "a package missing from the plan" 2 "$DOC_PLANS/no-numerals.json"
 docdeps "no such file" 2 "$WORK/no-such-plan.json"
 printf 'not json\n' >"$WORK/bad.json"
