@@ -1,6 +1,6 @@
 # ADR 0490: フレームの書字の方向を確かめ、送りの測り方を直し、仕様書に書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
