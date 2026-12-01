@@ -2237,6 +2237,7 @@ cabal_dir_case "$HERE/../../.github/workflows/race.yml" race "race.yml: race"
 cabal_dir_case "$RELEASE_YML" build "release.yml: build"
 cabal_dir_case "$HERE/../../.github/workflows/parser-fmt-proofs.yml" prove "parser-fmt-proofs.yml: prove"
 cabal_dir_case "$HERE/../../.github/workflows/parser-fmt-proofs.yml" nightly-cli "parser-fmt-proofs.yml: nightly-cli"
+cabal_dir_case "$HERE/../../.github/workflows/pagination-proof.yml" check "pagination-proof.yml: check"
 for w in "$CI_YML:build" "$HERE/../../.github/workflows/race.yml:race"; do
   index=$(step_line "${w%:*}" "${w##*:}" 'path: ~/.cabal/packages/hackage.haskell.org')
   check=$(step_line "${w%:*}" "${w##*:}" 'cabal path -z --config-file')
@@ -2259,6 +2260,16 @@ if [ "$(job_of "$PFP_YML" prove | grep '^        model:')" = "$PFP_MODEL" ]; the
 if job_of "$PFP_YML" prove | grep -q '^ *include:\|^ *exclude:'; then ng "parser-fmt-proofs.yml: prove has no include: nor exclude: besides the model list (docs/adr/0484)"; else ok; fi
 if [ "$(job_lines parser-fmt-proofs | grep -v '^ *#' | grep -v '^$')" = "$(printf '    needs: [changes]\n    if: needs.changes.outputs.build == '"'"'true'"'"'\n    uses: ./.github/workflows/parser-fmt-proofs.yml\n')" ]; then ok; else ng "ci.yml: parser-fmt-proofs calls the proofs without the input grammar (docs/adr/0484)"; fi
 if [ "$(job_of "$PFP_YML" nightly-cli | grep '^    if:')" = "    if: github.event_name == 'schedule'" ]; then ok; else ng "parser-fmt-proofs.yml: nightly-cli runs on schedule only (docs/adr/0484)"; fi
+
+# the pagination proof runs at night and by hand only, building every package
+# and running check.sh, never from ci.yml (docs/adr/0485)
+PPF_YML=$HERE/../../.github/workflows/pagination-proof.yml
+ppf_on() { awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$PPF_YML" 2>/dev/null; }
+if [ "$(ppf_on | grep '^  [a-z_]*:')" = "$(printf '  schedule:\n  workflow_dispatch:')" ] && ppf_on | grep -qx '    - cron: "47 18 \* \* \*"'; then ok; else ng "pagination-proof.yml: started by schedule (47 18 * * *) and workflow_dispatch only (docs/adr/0485)"; fi
+if job_of "$PPF_YML" check 2>/dev/null | grep -qx '        run: sh experiments/pagination-proof/check.sh'; then ok; else ng "pagination-proof.yml: check runs experiments/pagination-proof/check.sh (docs/adr/0485)"; fi
+if [ "$(step_line "$PPF_YML" check 'run: cabal build all' 2>/dev/null)" != "" ] && [ "$(step_line "$PPF_YML" check 'run: cabal build all' 2>/dev/null)" -lt "$(step_line "$PPF_YML" check 'run: sh experiments/pagination-proof/check.sh' 2>/dev/null || echo 0)" ]; then ok; else ng "pagination-proof.yml: check builds all packages before check.sh (docs/adr/0485)"; fi
+if job_of "$PPF_YML" check 2>/dev/null | grep -qx '    timeout-minutes: 120'; then ok; else ng "pagination-proof.yml: check has timeout-minutes: 120 (docs/adr/0485)"; fi
+if grep -q 'pagination-proof' "$CI_YML"; then ng "ci.yml: does not call the pagination proof (docs/adr/0485)"; else ok; fi
 
 # mise itself is pinned to an exact version and the SHA-256 of its linux-x64
 # binary, with the same values in ci.yml and release.yml, and every step of
