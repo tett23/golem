@@ -43,4 +43,5 @@ prepareBibliographyNotes style
       CharStyle sp name xs -> CharStyle sp name (map inline xs)
       Lang sp language xs -> Lang sp language (map inline xs)
       Resolved sp kind target xs -> Resolved sp kind target (map inline xs)
+      Distribute sp w xs -> Distribute sp w (map inline xs)
       other -> other

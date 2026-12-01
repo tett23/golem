@@ -181,6 +181,7 @@ breakErrors top is =
       Link _ _ xs -> deep xs
       Lang _ _ xs -> deep xs
       Resolved _ _ _ xs -> deep xs
+      Distribute _ _ xs -> deep xs
       _ -> False
     deep :: [InlineF r] -> Bool
     deep = any (\x -> isBreak x || nested x)
@@ -227,6 +228,8 @@ inlineErrors fileSize allowed i =
           _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> ["アキの量が負です" | negativeAki a]
+    -- a width greater than 0 (root ADR 0491)
+    Distribute _ w xs -> ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
     -- the body sends nothing to another channel (golem-doc ADR 0007)
     ChannelItem _ c ->
       sub (ciBody c)
@@ -284,10 +287,14 @@ inlineErrors fileSize allowed i =
       Link _ _ xs -> any sends xs
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
+      Distribute _ _ xs -> any sends xs
       _ -> False
     negativeAki = \case
       AkiZw r -> r < 0
       AkiAbs x -> x < 0
+    positiveAki = \case
+      AkiZw r -> r > 0
+      AkiAbs x -> x > 0
 
 -- | The errors of a link itself: its URL, and the elements inside it that are links (docs/adr ADR 0182).
 linkOwnErrors :: Text -> [InlineF r] -> [Text]
@@ -312,6 +319,7 @@ linkErrors = concatMap $ \case
   ChannelItem _ c -> linkErrors (ciBody c)
   Lang _ _ xs -> linkErrors xs
   Resolved _ _ _ xs -> linkErrors xs
+  Distribute _ _ xs -> linkErrors xs
   _ -> []
 
 -- | The message of a language tag not of the form of BCP 47 (G02132, docs/adr ADR 0187).
@@ -341,6 +349,7 @@ langErrors = concatMap $ \case
   Cite _ is -> langErrors (citeInlines is)
   ChannelItem _ c -> langErrors (ciBody c)
   Resolved _ _ _ xs -> langErrors xs
+  Distribute _ _ xs -> langErrors xs
   _ -> []
 
 inlineSpan :: InlineF r -> SrcSpan
@@ -364,6 +373,8 @@ inlineSpan = \case
   ProofComment s _ -> s
   LineBreak s -> s
   Aki s _ -> s
+  Fill s -> s
+  Distribute s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

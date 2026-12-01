@@ -180,6 +180,10 @@ allHtml s = T.concat (map snd (htmlPages s)) <> indexPage cfg0 ft (sBook s)
 allEpub :: Sample -> Text
 allEpub s = T.concat (map snd (epubPages s))
 
+-- | A fill and distributes, one that fits and one that does not (root ADR 0491).
+fillSample :: Sample
+fillSample = sample "fill" $ bookOf [para 0 [txt "本文", Fill (at 1), txt "署名"], para 2 [Distribute (at 3) (AkiZw 5) [txt "東京都"], Distribute (at 4) (AkiZw 2) [txt "東京都"], Distribute (at 5) (AkiAbs (10 * 65536)) [txt "都"]]]
+
 -- | A text frame between two paragraphs (root ADR 0438).
 frameSample :: Sample
 frameSample = sample "frame" $ bookOf [para 0 [txt "前の段落"], Block (at 1) Nothing Nothing (FrameBlock "quote" [para 2 [txt "枠の一"], para 3 [txt "枠の二"]]), para 4 [txt "後の段落"]]
@@ -374,6 +378,14 @@ htmlSyntaxTests =
       testCase "root ADR 0432 I3: & and < as &amp; and &lt; in both" $ do
         let s = sampleNamed "escapes"
         forM_ [allHtml s, allEpub s] $ \page -> assertBool (T.unpack page) ("a &amp; b &lt; c &gt; d &quot;e&quot;" `T.isInfixOf` page),
+      testCase "root ADR 0491 I7: a fill is one U+0020, a distribute a span of its width whether it fits or not, in both" $ do
+        let s = fillSample
+            span' w t = "<span class=\"distribute\" style=\"display: inline-block; width: " <> w <> "; text-align-last: justify; text-justify: inter-character\">" <> t <> "</span>"
+        forM_ [allHtml s, allEpub s] $ \page -> do
+          assertBool (T.unpack page) ("本文 署名" `T.isInfixOf` page)
+          assertBool (T.unpack page) (span' "5em" "東京都" `T.isInfixOf` page)
+          assertBool (T.unpack page) (span' "2em" "東京都" `T.isInfixOf` page)
+          assertBool (T.unpack page) (span' "10pt" "都" `T.isInfixOf` page),
       testCase "root ADR 0432 I3: the word joiners around an aki as &#x2060; in both" $ do
         let s = sampleNamed "aki"
         forM_ [allHtml s, allEpub s] $ \page -> assertBool (T.unpack page) ("前&#x2060;<span class=\"aki\" style=\"margin-inline-start: 0.5em\"></span>&#x2060;後" `T.isInfixOf` page),
