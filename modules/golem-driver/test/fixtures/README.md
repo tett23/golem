@@ -176,6 +176,17 @@ it in either writing mode. They are not inputs of the visual regression
 test: the golem-driver test `FrameWritingModeSpec` builds them with the
 fonts of the tests (the fonts are copied in as for the other books).
 
+`specimens/gutter-frames/left/` and `right/` are two horizontal A5
+books, bound on the left and on the right, of text frames across the
+gutter of a spread ([root ADR 0492](../../../../docs/adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md) A1):
+a horizontal title in the top margin and a vertical frame below the
+type area, both `@frame`s of page 2, from the outside and past the
+gutter, so that pages 2 and 3 are a spread where each continues on the
+other page. They are not inputs of the visual regression test: the
+maintainer builds them to PDF, after copying the fonts in as for the
+other books, puts the two pages of a spread side by side, and checks by
+eye that the lines join across the gutter.
+
 `specimens/drop-caps/latin/`, `horizontal/`, and `vertical/` hold the
 three drop-cap specimens of [root ADR 0465](../../../../docs/adr/0465-drop-caps.md)
 A1. Each has an initial spanning three lines, a 2pt gap, and a short

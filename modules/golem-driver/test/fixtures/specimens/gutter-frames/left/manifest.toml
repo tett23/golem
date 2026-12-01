@@ -1,0 +1,21 @@
+# のどを越えるテキストフレームの見本：左綴じの横組みの本（root ADR 0492）。メンテナーが組んで、見開きを目で確かめる（A1）。
+# フォントはコミットしない。組む前に fonts/ja.otf と fonts/latin.otf を写す（../../../README.md）。
+chapters = [
+  { file = "chapters/01-spread.gm", master = "body" },
+]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000492001"
+title = "のどを越えるフレーム（左綴じ）"
+language = "ja"
+date = 2026-12-01
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

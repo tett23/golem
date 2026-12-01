@@ -82,6 +82,7 @@ expected = \case
   StyledGlyphRun st _ _ gs -> [(g, fromIntegral (rsScale st)) | (g, _, _) <- gs]
   TransformedGlyphRun _ _ _ gs -> [(g, 1000) | (_, g, _, _) <- gs]
   Saved ms -> concatMap expected ms
+  Clipped _ ms -> concatMap expected ms
   Translated _ _ ms -> concatMap expected ms
   ActualText _ ms -> concatMap expected ms
   Turned _ _ ms -> concatMap expected ms
@@ -98,6 +99,7 @@ numbered = snd . mapAccumL mark 1
       StyledGlyphRun st f s gs -> let (n', gs') = plain n gs in (n', StyledGlyphRun st f s gs')
       TransformedGlyphRun f s w gs -> let (n', gs') = mapAccumL (\k (t, _, x, y) -> (k + 1, (t, k, x, y))) n gs in (n', TransformedGlyphRun f s w gs')
       Saved ms -> Saved <$> mapAccumL mark n ms
+      Clipped r ms -> Clipped r <$> mapAccumL mark n ms
       Translated x y ms -> Translated x y <$> mapAccumL mark n ms
       ActualText t ms -> ActualText t <$> mapAccumL mark n ms
       Turned t r ms -> Turned t r <$> mapAccumL mark n ms
