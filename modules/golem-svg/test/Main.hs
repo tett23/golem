@@ -9,6 +9,9 @@ import Data.List (isSuffixOf, sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Color (Rgb8)
+import Golem.Color qualified as Color
+import Golem.Geometry (LineCap (..), LineJoin (..))
 import Golem.Svg
 import Golem.Svg.Css
 import Golem.Svg.Xml
@@ -156,7 +159,11 @@ xmlTests =
         Left e -> assertFailure (show e)
   ]
 
-fillOf :: [DrawOp] -> [Maybe Color]
+-- | An sRGB colour from 0 to 255.
+rgb :: Int -> Int -> Int -> Rgb8
+rgb = Color.rgb8Clamped
+
+fillOf :: [DrawOp] -> [Maybe Rgb8]
 fillOf = map (paFill . fst) . paths
 
 cssTests :: [TestTree]
@@ -164,11 +171,11 @@ cssTests =
   [ testCase "presentation attributes, specificity, order and the style attribute" $ do
       let sheet = "<style>rect { fill: #0000ff } .proc { fill: #00ff00 } rect.proc { stroke: #000 } .late { fill: #ff00ff } </style>"
       ops <- drawing (sheet <> "<rect class=\"proc\" fill=\"#ff0000\" width=\"1\" height=\"1\"/><rect fill=\"#ff0000\" width=\"1\" height=\"1\"/><rect class=\"proc\" style=\"fill:#ffffff\" width=\"1\" height=\"1\"/><rect class=\"proc late\" width=\"1\" height=\"1\"/>")
-      fillOf ops @?= [Just (Color 0 255 0), Just (Color 0 0 255), Just (Color 255 255 255), Just (Color 255 0 255)]
-      map (fmap stColor . paStroke . fst) (paths ops) @?= [Just (Color 0 0 0), Nothing, Just (Color 0 0 0), Just (Color 0 0 0)],
+      fillOf ops @?= [Just (rgb 0 255 0), Just (rgb 0 0 255), Just (rgb 255 255 255), Just (rgb 255 0 255)]
+      map (fmap stColor . paStroke . fst) (paths ops) @?= [Just (rgb 0 0 0), Nothing, Just (rgb 0 0 0), Just (rgb 0 0 0)],
     testCase "inherited properties come from the parent" $ do
       ops <- drawing "<g fill=\"red\" stroke=\"#123\" stroke-width=\"3\"><g><rect width=\"1\" height=\"1\"/></g></g>"
-      fillOf ops @?= [Just (Color 255 0 0)]
+      fillOf ops @?= [Just (rgb 255 0 0)]
       map (fmap stWidth . paStroke . fst) (paths ops) @?= [Just 3],
     testCase "a style sheet: comments, a list of selectors, the universal selector, an id" $
       parseStylesheet "/* a comment */ rect, .a { fill: red } *{stroke:blue;} #x { FILL : #000 }"
@@ -307,24 +314,24 @@ colourTests =
       ops <- drawing ("<rect fill=\"" <> v <> "\" width=\"1\" height=\"1\"/>")
       fillOf ops @?= [c]
   | (v, c) <-
-      [ ("#abc", Just (Color 170 187 204)),
-        ("#AbCdEf", Just (Color 171 205 239)),
-        ("rgb(255, 0, 10)", Just (Color 255 0 10)),
-        ("rgb(1 2 3)", Just (Color 1 2 3)),
+      [ ("#abc", Just (rgb 170 187 204)),
+        ("#AbCdEf", Just (rgb 171 205 239)),
+        ("rgb(255, 0, 10)", Just (rgb 255 0 10)),
+        ("rgb(1 2 3)", Just (rgb 1 2 3)),
         -- 50% of 255 is 127.5, rounded half to even
-        ("rgb(100%, 50%, 0%)", Just (Color 255 128 0)),
-        ("rgb(300, 0, 0)", Just (Color 255 0 0)),
-        ("RED", Just (Color 255 0 0)),
+        ("rgb(100%, 50%, 0%)", Just (rgb 255 128 0)),
+        ("rgb(300, 0, 0)", Just (rgb 255 0 0)),
+        ("RED", Just (rgb 255 0 0)),
         ("none", Nothing),
         ("transparent", Nothing)
       ]
   ]
     <> [ testCase "currentColor is the color property" $ do
            ops <- drawing "<g color=\"#010203\"><rect fill=\"currentColor\" width=\"1\" height=\"1\"/></g>"
-           fillOf ops @?= [Just (Color 1 2 3)],
+           fillOf ops @?= [Just (rgb 1 2 3)],
          testCase "the fill is black when nothing says otherwise" $ do
            ops <- drawing "<rect width=\"1\" height=\"1\"/>"
-           fillOf ops @?= [Just (Color 0 0 0)]
+           fillOf ops @?= [Just (rgb 0 0 0)]
        ]
     <> [ testCase (T.unpack v <> " is unsupported") $
            map unName (unsupported (svg ("<rect fill=\"" <> v <> "\" width=\"1\" height=\"1\"/>"))) @?= ["fill"]
@@ -338,13 +345,13 @@ strokeTests :: [TestTree]
 strokeTests =
   [ testCase "a stroke has width 1, butt caps, miter joins, miter limit 4 and no dash by default" $ do
       ss <- strokeOf "stroke=\"#000\""
-      ss @?= [Just (Stroke (Color 0 0 0) 1 CapButt JoinMiter 4 [] 0)],
+      ss @?= [Just (Stroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0)],
     testCase "caps, joins, the miter limit, the dash array and its offset are read" $ do
       ss <- strokeOf "stroke=\"#000\" stroke-width=\"2px\" stroke-linecap=\"square\" stroke-linejoin=\"bevel\" stroke-miterlimit=\"10\" stroke-dasharray=\"1, 2\" stroke-dashoffset=\"3\""
-      ss @?= [Just (Stroke (Color 0 0 0) 2 CapSquare JoinBevel 10 [1, 2] 3)],
+      ss @?= [Just (Stroke (rgb 0 0 0) 2 SquareCap BevelJoin 10 [1, 2] 3)],
     testCase "round caps and round joins" $ do
       ss <- strokeOf "stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\""
-      map (fmap (\st -> (stCap st, stJoin st))) ss @?= [Just (CapRound, JoinRound)],
+      map (fmap (\st -> (stCap st, stJoin st))) ss @?= [Just (RoundCap, RoundJoin)],
     testCase "a dash array of odd length is repeated to even length" $ do
       ss <- strokeOf "stroke=\"#000\" stroke-dasharray=\"1 2 3\""
       map (fmap stDash) ss @?= [Just [1, 2, 3, 1, 2, 3]],

@@ -7,6 +7,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
+import Golem.Color qualified as Color
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
 import Golem.TestSupport.ExternalTool (needsTool)
@@ -19,6 +20,10 @@ import System.Process (readProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An sRGB colour from 0 to 255.
+rgb :: Int -> Int -> Int -> Color.Rgb8
+rgb = Color.rgb8Clamped
+
 -- | A red square with a black outline, 20 by 10.
 redSquare :: Drawing
 redSquare =
@@ -28,7 +33,7 @@ redSquare =
         [1, 0, 0, 1, 2, 3]
         Nothing
         [ DrawPath
-            (PathPaint (Just (255, 0, 0)) False (Just (PathStroke (0, 0, 0) 1 0 0 4 [] 0)))
+            (PathPaint (Just (rgb 255 0 0)) NonZero (Just (PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0)))
             [SegMove (0, 0), SegLine (5, 0), SegCurve (6, 1) (6, 2) (5, 5), SegClose]
         ]
     ]
@@ -96,7 +101,7 @@ tests =
               [ DrawGroup
                   [1, 0, 0, 1, 2, 3]
                   (Just (0, 0, 4, 5))
-                  [DrawPath (PathPaint (Just (128, 0, 255)) True Nothing) [SegMove (0, 0), SegLine (1 / 3, 1), SegClose]]
+                  [DrawPath (PathPaint (Just (rgb 128 0 255)) EvenOdd Nothing) [SegMove (0, 0), SegLine (1 / 3, 1), SegClose]]
               ]
               [1, 0, 0, 1, 0, 0]
           )
@@ -106,23 +111,38 @@ tests =
         drawingContent (Drawing (1, 1) [DrawGroup [2, 0, 0, 2, 0, 0] Nothing []] [1, 0, 0, 1, 0, 0])
           @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\nq 2 0 0 2 0 0 cm\nQ\n",
       testCase "a dashed stroke writes its colour, width, cap, join, miter limit and dash array" $
-        drawingContent (Drawing (1, 1) [DrawPath (PathPaint Nothing False (Just (PathStroke (0, 255, 0) (1 / 2) 1 2 10 [1, 2, 3] (1 / 2)))) [SegMove (0, 0), SegCurve (1, 0) (1, 1) (0, 1)]] [1, 0, 0, 1, 0, 0])
+        drawingContent (Drawing (1, 1) [DrawPath (PathPaint Nothing NonZero (Just (PathStroke (rgb 0 255 0) (1 / 2) RoundCap BevelJoin 10 [1, 2, 3] (1 / 2)))) [SegMove (0, 0), SegCurve (1, 0) (1, 1) (0, 1)]] [1, 0, 0, 1, 0, 0])
           @?= "1 0 0 -1 0 1 cm\n/GolemSRGB cs /GolemSRGB CS\nq\n0 1 0 SC 0.5 w 1 J 2 j 10 M [1 2 3] 0.5 d\n0 0 m\n1 0 1 1 0 1 c\nS\nQ\n",
       testGroup
         "the painting operator follows the fill, the fill rule and the stroke"
         [ testCase (name <> " paints with " <> show op) $
-            let content = drawingContent (Drawing (1, 1) [DrawPath (PathPaint fill evenOdd stroke) [SegMove (0, 0)]] [1, 0, 0, 1, 0, 0])
+            let content = drawingContent (Drawing (1, 1) [DrawPath (PathPaint fill rule stroke) [SegMove (0, 0)]] [1, 0, 0, 1, 0, 0])
              in assertBool (show content) (("0 0 m\n" <> op <> "\nQ\n") `BS.isSuffixOf` content)
-        | (name, fill, evenOdd, stroke, op) <-
-            [ ("a fill", Just (0, 0, 0), False, Nothing, "f"),
-              ("an even-odd fill", Just (0, 0, 0), True, Nothing, "f*"),
-              ("a fill and a stroke", Just (0, 0, 0), False, Just black, "B"),
-              ("an even-odd fill and a stroke", Just (0, 0, 0), True, Just black, "B*"),
-              ("a stroke", Nothing, False, Just black, "S"),
-              ("a stroke with the even-odd rule", Nothing, True, Just black, "S"),
-              ("neither", Nothing, False, Nothing, "n")
+        | (name, fill, rule, stroke, op) <-
+            [ ("a fill", Just (rgb 0 0 0), NonZero, Nothing, "f"),
+              ("an even-odd fill", Just (rgb 0 0 0), EvenOdd, Nothing, "f*"),
+              ("a fill and a stroke", Just (rgb 0 0 0), NonZero, Just black, "B"),
+              ("an even-odd fill and a stroke", Just (rgb 0 0 0), EvenOdd, Just black, "B*"),
+              ("a stroke", Nothing, NonZero, Just black, "S"),
+              ("a stroke with the even-odd rule", Nothing, EvenOdd, Just black, "S"),
+              ("neither", Nothing, NonZero, Nothing, "n")
             ]
         ],
+      testGroup
+        "root ADR 0496 I4: the fill rules, caps and joins of golem-geometry write the operators and numbers of before"
+        ( [ testCase ("root ADR 0496 I4: " <> show rule <> (if stroked then " with a stroke" else "") <> " paints with " <> show op) $
+              let content = drawingContent (Drawing (1, 1) [DrawPath (PathPaint (Just (rgb 0 0 0)) rule (if stroked then Just black else Nothing)) [SegMove (0, 0)]] [1, 0, 0, 1, 0, 0])
+               in assertBool (show content) (("0 0 m\n" <> op <> "\nQ\n") `BS.isSuffixOf` content)
+          | (rule, stroked, op) <- [(NonZero, False, "f"), (EvenOdd, False, "f*"), (NonZero, True, "B"), (EvenOdd, True, "B*")]
+          ]
+            <> [ testCase ("root ADR 0496 I4: " <> show cap <> " and " <> show join <> " write " <> show expected) $
+                   let content = drawingContent (Drawing (1, 1) [DrawPath (PathPaint Nothing NonZero (Just black {psCap = cap, psJoin = join})) [SegMove (0, 0)]] [1, 0, 0, 1, 0, 0])
+                    in assertBool (show content) (expected `BS.isInfixOf` content)
+               | (cap, capNumber) <- [(ButtCap, "0"), (RoundCap, "1"), (SquareCap, "2")],
+                 (join, joinNumber) <- [(MiterJoin, "0"), (RoundJoin, "1"), (BevelJoin, "2")],
+                 let expected = " w " <> capNumber <> " J " <> joinNumber <> " j "
+               ]
+        ),
       testCase "the Form XObject of a drawing has its size as BBox and a Matrix to the unit square" $ do
         let pdf = writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
         -- redSquare is 20 by 10: the Matrix scales by 1/20 and 1/10
@@ -149,7 +169,7 @@ tests =
             assertEqual (out <> err) ExitSuccess code
     ]
   where
-    black = PathStroke (0, 0, 0) 1 0 0 4 [] 0
+    black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0
     -- a PDF figure in DeviceRGB, which gets the sRGB profile
     rgbFigure = minimalPdfWith "1 0 0 rg 0 0 1 1 re f"
 
