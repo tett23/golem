@@ -567,11 +567,11 @@ bibliographyFormatTests =
       let records = TE.encodeUtf8 "[{\"id\":\"kr\",\"type\":\"book\",\"language\":\"en\",\"title\":\"KR\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Richardson\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"k\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Solo\",\"author\":[{\"family\":\"Kudo\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"km\",\"type\":\"book\",\"language\":\"en\",\"title\":\"KM\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Matsumoto\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"abe\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Abe\",\"author\":[{\"family\":\"Abe\"},{\"family\":\"Zeta\"}],\"issued\":{\"date-parts\":[[2018]]}}]"
       withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite kr]|[cite k]|[cite km]|[cite abe]]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do
         let declaration =
-              T.replace "sort=['citation']" "sort=['author', 'year', 'title']" $
-                T.replace "year-suffix=false" "year-suffix=true" $
-                  T.replace "citation-sort='written'" "citation-sort='author-year'" $
-                    T.replace "citation=['ref-{number}']" "citation=['{title} {year}']" $
-                      T.replace "pieces=['DOI {DOI}.']" "pieces=['{title} {year}.']" customBibliographyDeclaration
+              T.replace "sort=['citation']" "sort=['author', 'year', 'title']"
+                $ T.replace "year-suffix=false" "year-suffix=true"
+                $ T.replace "citation-sort='written'" "citation-sort='author-year'"
+                $ T.replace "citation=['ref-{number}']" "citation=['{title} {year}']"
+                $ T.replace "pieces=['DOI {DOI}.']" "pieces=['{title} {year}.']" customBibliographyDeclaration
         TIO.appendFile (tmp </> "style.toml") (declaration <> "[bibliography.styles.custom.names.author]\npart-delimiter=' '\n")
         TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
         result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
