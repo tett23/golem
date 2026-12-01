@@ -1732,7 +1732,12 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsKeys.lean` は、実行が返す表のキーが実行を始める表のキーと同じであること（`root_adr0352_i5_engine_runAtT_keys`）を示し、ループの不変条件でこれを運ぶ（`root_adr0352_i5_engine_jobsFromT_keysG`）。
    そのうえで、単位を今の表で分類する写し `withShape` について `root_adr0352_i5_flow_jobsFromT` と同じ結論を導き、`typed` を最初の表のキーについての前提にする（`root_adr0352_i5_flow_jobsFromT_keys`）。
    本体が `cuBesides` を `Map.adjust` でだけ書き換え、図版の脇の単位をそのキーで分類することは、`check-jobs-runs-keys-shape.sh` で確かめる。
-   残るのは、`EngineRun.Ok` の `figure`、`hold`、`size`、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）、以前からの `compose`、`fallback`、`controls`、`hpos` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、実行の土台が写しを使うこと（`htable`、`hident`、`hpre`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed` を本体から導くことである。
+   `JobsRunsBase.lean` は、`runJob` が表のほかに読むもの（図版の id、図版の前の流れ、添字の列、段落の前の制御、詩の後の保持）を写した土台 `engineBase` と、`paragraph` の保持と表に入れる値 `combined` の行の数を写した呼び出し `CallArgs.call` を定める。
+   この二つについて、前提 `htable`、`hident`、`hpre`、`hpos`、`controls`、`hold`、`callHold`、`callSize` を定理にした（`root_adr0352_i5_flow_jobsFromT_base`）。
+   写した行と Flow.hs の一致は、`check-jobs-runs-base-shape.sh` で確かめる。
+   残るのは、`EngineRun.Ok` の `figure`（`hfig`）、詩の `compose`、`fallback`、`stanzaNext` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の行の数を `size` が読むこと（`hset`）を本体から導くことである。
+   詩の `compose` と `stanzaNext` は今の写しのままでは導けない。
+   Flow.hs は詩の行の番号を表の先頭 id から振り、詩の後に詩の行の試しで組み直した表を返すが、写しは番号をカーソルから求め、詩の後の表を段落の試しの表とするからである。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
