@@ -3713,6 +3713,15 @@ deps "golem-test-support depends on Hackage packages only" 0 "$PLANS/support-hac
 deps "a library depends directly on golem-doc-gen" 1 "$PLANS/docgen-direct.json" golem-driver:lib
 deps "a library reaches golem-doc-gen through another package" 1 "$PLANS/docgen-transitive.json" golem-driver:lib golem-plugin:lib
 deps "only test suites depend on golem-doc-gen, which depends on golem-doc" 0 "$PLANS/docgen-test-only.json"
+# a test suite depends on no golem-* package that the library of its
+# package does not reach, but golem-test-support and golem-doc-gen
+# (root ADR 0494)
+deps "the golem-* packages of a test suite are in the closure of its library (root ADR 0494 I1, I2)" 0 "$PLANS/suite-in-closure.json"
+deps "a test suite adds golem-test-support and golem-doc-gen only (root ADR 0494 I1, I2)" 0 "$PLANS/suite-test-only.json"
+deps "a test suite depends on a golem-* package outside the closure of its library (root ADR 0494 I2)" 1 "$PLANS/suite-outside.json" golem-layout:test:golem-layout-test
+deps "the test suites of two packages, one per-package, each depend on one (root ADR 0494 I2)" 1 "$PLANS/suite-two-packages.json" golem-layout:test:golem-layout-test golem-lsp:test:golem-lsp-test
+deps "a package without a library: the closure of its executable (root ADR 0494 I1, I2)" 1 "$PLANS/suite-executable.json" golem-cli:test:golem-cli-test
+if grep -q 'golem-driver' "$WORK/err"; then ng "test-only-deps: golem-driver, which the executable reaches, is not on stderr (root ADR 0494 I1)"; else ok; fi
 deps "no such file" 2 "$WORK/no-such-plan.json"
 printf 'not json\n' >"$WORK/bad.json"
 deps "not JSON" 2 "$WORK/bad.json"
