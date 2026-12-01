@@ -64,6 +64,8 @@ jobs:
         run: sh scripts/ci/incomplete-patterns.sh
       - name: Every package errors on warnings (docs/adr/0245)
         run: sh scripts/ci/werror.sh
+      - name: Every declared golem-* dependency is imported (root ADR 0493)
+        run: sh scripts/ci/used-deps.sh
       - name: The uses of unsafePerformIO are the listed ones (docs/adr/0034)
         run: sh scripts/ci/unsafe-io.sh
       - name: No program changes its number of capabilities while it runs

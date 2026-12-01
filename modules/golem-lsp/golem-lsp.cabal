@@ -64,7 +64,6 @@ test-suite golem-lsp-test
     , containers
     , directory
     , filepath
-    , golem-driver
     , golem-eval
     , golem-evaluate
     , golem-lsp
