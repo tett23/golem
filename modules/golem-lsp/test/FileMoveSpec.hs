@@ -14,7 +14,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Lsp.FileMove.Chapters (ChapterTransfer (..), transferChapters)
+import Golem.Lsp.FileMove.Chapters (ByteEdit, ChapterTransfer (..), Partition, Placement (..), partitionChapters, partitionOutgoing, partitionTransfers, rebuildChapters)
 import Golem.Lsp.FileRename (planWikiMove)
 import Golem.Lsp.Server (runGolemLspWithHandles)
 import Language.LSP.Protocol.Message qualified as M
@@ -29,6 +29,24 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, assertFailure, testCase, (@?=))
 import Toml.Syntax (parseRawToml)
 import Toml.Syntax.Types (Expr (..), Val (..))
+
+{- | Transfer complete chapter occurrences from a source manifest to a
+destination, through the product's 'partitionChapters' and
+'rebuildChapters'. Text between the value spans is assigned to the
+adjacent chapters, including comments after commas.
+-}
+transferChapters :: (FilePath -> Either String (Maybe (FilePath, FilePath))) -> Text -> Maybe Text -> Either String ([ByteEdit], [ByteEdit], [ChapterTransfer])
+transferChapters moved source destination = do
+  part <- partitionChapters (\path -> path >>= fmap (maybe Keep (uncurry (Transfer () 0))) . moved) source
+  if null (partitionTransfers part)
+    then pure ([], [], [])
+    else do
+      replaceDestination <- traverse (append [node | (_, _, node) <- partitionOutgoing part]) destination
+      pure (rebuildChapters part [], concat replaceDestination, [transfer | (_, _, transfer) <- partitionTransfers part])
+  where
+    append transferred text = do
+      existing <- partitionChapters (const (Right Keep)) text
+      pure (rebuildChapters (existing :: Partition ()) transferred)
 
 fileMoveTests :: TestTree
 fileMoveTests =
@@ -59,7 +77,7 @@ fileMoveTests =
             Left (M.TResponseError _ _ (Just payload)) ->
               length (values (look ["issues"] payload)) @?= 1
             other -> assertFailure (show other),
-      testCase "root ADR 0399 I2: chapter partition keeps nested table attributes and comments" $ do
+      testCase "root ADR 0399 I2, root ADR 0495 I3: chapter partition keeps nested table attributes and comments" $ do
         let source = "# manifest\nchapters = [\n  # moving-group\n  [\n    \"sub/a.gm\", # moving-a\n    {file='sub/b.gm', master='special', page-numbering={start=3}},\n  ],\n  # staying\n  \"remain.gm\"\n]\n[metadata]\ntitle=\"Old\"\n"
             dest = "chapters = [\"existing.gm\"] # outside\n[metadata]\ntitle=\"New\"\n"
             move path
@@ -78,7 +96,7 @@ fileMoveTests =
             assertBool "moved commentary, destination metadata and table attributes survive" $
               all (`T.isInfixOf` newText) ["# moving-group", "# moving-a", "master='special'", "page-numbering={start=3}", "# outside", "existing.gm"]
           other -> assertFailure (show other),
-      testCase "root ADR 0399 I2: array-table chapters retain attributes and attached comments" $ do
+      testCase "root ADR 0399 I2, root ADR 0495 I3: array-table chapters retain attributes and attached comments" $ do
         let source = "title = 'other key'\n# moving\n[[chapters]]\nfile = 'a.gm' # line note\n[chapters.page-numbering]\nstart = 3\n\n[metadata]\ntitle = 'keep'\n"
             dest = "[[chapters]]\nfile = 'before.gm'\n"
             move _ = Right (Just ("destination/new/a.gm", "new/a.gm"))
@@ -163,7 +181,7 @@ fileMoveTests =
             Left (M.TResponseError _ _ (Just payload)) ->
               map (look ["uri"]) (values (look ["issues"] payload)) @?= [uri root "元 作品/draft/build/helper.emet"]
             other -> assertFailure (show other),
-      testCase "root ADR 0399 I2: chapter paths containing line breaks are valid TOML strings" $ do
+      testCase "root ADR 0399 I2, root ADR 0495 I3: chapter paths containing line breaks are valid TOML strings" $ do
         let source = "chapters=['x.gm']\n"
             target = "folder\nname/x.gm"
         case transferChapters (const (Right (Just (target, target)))) source (Just "chapters=[]\n") of
