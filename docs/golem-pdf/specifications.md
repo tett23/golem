@@ -173,7 +173,6 @@ wasm32 の GHC の `Int` は 32 ビットであり、ネイティブのビルド
 - `GoTo` の注釈は、`/A` の代わりに `/Dest [p 0 R /XYZ null t null]` を持つ。`p` は行先のページのオブジェクト、`t` は `/Rect` と同じ書き方の数である。名前の付いた行先と `/GoTo` のアクションは書かない。ほかのキーは `UriAction` の注釈と同じである。
 - 一つのページの注釈は、`UriAction` と `GoTo` を分けずに与えられた順に書く。
 - `framePageWith` は、内容と同じだけ注釈の矩形を動かす（塗り足しとトンボの分）。行先の `t` は動かさないので、呼ぶ側が同じ分を足して渡す。
-- `framePage` は、注釈のないページを作る。
 - `documentObjects` は、注釈を PDF/X-4 の出力インテントと XMP の後、構造の木と文書情報の前に、ページの順、ページの中の順で書く。
 - 注釈のあるページの辞書は、`/Annots` と `/Tabs /S` を持つ。
 - `annotLink` のある注釈は `/StructParent` を持つ。番号は、ページの `StructParents`（ページの番号）の後に、注釈の順に振る。`ParentTree` はその番号から `Link` を引き、`Link` の `KidAnnot` は注釈ごとの `OBJR` になる（[docs/adr/0183](../adr/0183-tagged-pdf-and-pdf-a.md)）。

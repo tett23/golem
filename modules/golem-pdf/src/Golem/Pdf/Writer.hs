@@ -48,8 +48,8 @@ module Golem.Pdf.Writer
     writePdf,
     writePdfWith,
     parPages,
-    contentStream,
     pageStream,
+    markBuilder,
     structureText,
     leafTexts,
     contentLeaves,
@@ -425,14 +425,6 @@ num = B.byteString . TE.encodeUtf8 . spToPt
 
 ratio :: Rational -> B.Builder
 ratio = B.byteString . TE.encodeUtf8 . showRational4
-
--- | The content stream of a page, with resource names already assigned.
-contentStream :: Map FontRef Int -> Map ImageRef Int -> [Mark] -> ByteString
-contentStream fontNames imageNames = contentStreamWith fontNames imageNames Map.empty
-
--- | 'contentStream' with the names of the Form XObjects of PDF figures (ADR 0008).
-contentStreamWith :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> [Mark] -> ByteString
-contentStreamWith fontNames imageNames formNames marks = BL.toStrict (B.toLazyByteString (mconcat (map (markBuilder fontNames imageNames formNames) marks)))
 
 {- | The content stream of a page of tagged content and artifacts (docs/adr
 ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the

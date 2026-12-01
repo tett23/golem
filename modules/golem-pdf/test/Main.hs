@@ -5,6 +5,7 @@ import Control.Monad (forM_)
 import Data.Bits (shiftR)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (toUpper)
@@ -49,6 +50,10 @@ main = do
   enterPackageDirectory
   tinyJpeg <- BS.readFile "test/fixtures/tiny.jpg"
   defaultMainReportingSkips (const (tests tinyJpeg))
+
+-- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
+contentStream :: Map.Map FontRef Int -> Map.Map ImageRef Int -> [Mark] -> ByteString
+contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markBuilder fontNames imageNames Map.empty)
 
 page :: [Mark] -> Page
 page m = Page a4 a4 a4 [Tagged (LeafId [0]) m] []
@@ -116,6 +121,24 @@ sample tinyJpeg =
     [ page [SetColor (Swatch 0 80 100 0), GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536), (2, 77 * 65536, 700 * 65536)], Rule (Rect 0 0 65536 32768)],
       page [Image (ImageRef 1) (Rect 0 0 (100 * 65536) (50 * 65536)), ScaledGlyphRun (FontRef 7) (9 * 65536) 1015 [(1, 0, 0)]]
     ]
+
+{- | The numbers (from 1) of the pages that the page box check of 'verify'
+reports (ADR 0002): one empty page for each (MediaBox, TrimBox, BleedBox),
+in a PDF/X-4 document (root ADR 0495 I3).
+-}
+boxProblems :: ByteString -> [(Rect, Rect, Rect)] -> [Int]
+boxProblems tinyJpeg boxes =
+  concat
+    [ map (read . T.unpack) (T.splitOn "、" (T.takeWhile (/= ' ') (x4Detail p)))
+    | p <- verify (documentObjects (documentWith tinyJpeg [Page media trim bleed [] [] | (media, trim, bleed) <- boxes]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}),
+      x4Requirement p == "ページのボックス"
+    ]
+
+-- | Boxes whose numbers are read as points, so that the PDF numbers keep each edge of them apart.
+inPoints :: (Rect, Rect, Rect) -> (Rect, Rect, Rect)
+inPoints (media, trim, bleed) = (pt media, pt trim, pt bleed)
+  where
+    pt (Rect x y w h) = Rect (x * 65536) (y * 65536) (w * 65536) (h * 65536)
 
 countOf :: ByteString -> ByteString -> Int
 countOf needle hay = case BS.breakSubstring needle hay of
@@ -188,9 +211,9 @@ problem.
 -}
 verifyTests :: ByteString -> [TestTree]
 verifyTests tinyJpeg =
-  [ testCase "what Golem writes with an output intent has no problem" $ do
+  [ testCase "what Golem writes with an output intent has no problem (golem-cli ADR 0006, root ADR 0495 I3)" $ do
       verify (documentObjects x4Sample) @?= []
-      verify (documentObjects (documentWith tinyJpeg [framePage Nothing 0 (100 * 65536, 100 * 65536) [], framePage (Just Japanese) (3 * 65536) (100 * 65536, 100 * 65536) []]) {docPdfX = Just x4px}) @?= [],
+      verify (documentObjects (documentWith tinyJpeg [framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] [], framePageWith (Just Japanese) (3 * 65536) (100 * 65536, 100 * 65536) [] []]) {docPdfX = Just x4px}) @?= [],
     testCase "without an output intent the intent, the XMP and Trapped are missing" $ do
       let ps = verify (documentObjects (sample tinyJpeg))
       assertBool (show ps) (not (null ps)),
@@ -212,7 +235,7 @@ verifyTests tinyJpeg =
     testCase "versions up to 1.6 pass; 1.10, 2.0 and malformed ones do not" $
       [(v, map x4Requirement (verify ((documentObjects x4Sample) {pdfVersion = v}))) | v <- ["1.4", "1.6", "1.10", "2.0", "1", "1.6.0", "a.b", ""]]
         @?= [("1.4", []), ("1.6", []), ("1.10", ["PDF のバージョン"]), ("2.0", ["PDF のバージョン"]), ("1", ["PDF のバージョン"]), ("1.6.0", ["PDF のバージョン"]), ("a.b", ["PDF のバージョン"]), ("", ["PDF のバージョン"])],
-    testCase "the details name the pages, the fonts and the names found" $ do
+    testCase "the details name the pages, the fonts and the names found (golem-cli ADR 0006, root ADR 0495 I3)" $ do
       let pages = verify (mapObjs (onDict isPage (dropKey "TrimBox")) (documentObjects x4Twopage))
       map x4Detail pages @?= ["1、2 ページ目に TrimBox がありません"]
       let names = verify (mapObjs (onDict isCatalog (<> [("Names", ODict [("JavaScript", ORef 1)]), ("AA", ODict [("URI", OName "Launch")])])) (documentObjects x4Sample))
@@ -251,7 +274,7 @@ verifyTests tinyJpeg =
   where
     x4px = PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing
     x4Sample = (sample tinyJpeg) {docPdfX = Just x4px}
-    x4Twopage = (documentWith tinyJpeg [framePage Nothing 0 (100 * 65536, 100 * 65536) [], framePage Nothing 0 (100 * 65536, 100 * 65536) []]) {docPdfX = Just x4px}
+    x4Twopage = (documentWith tinyJpeg [framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] [], framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] []]) {docPdfX = Just x4px}
     one name requirement f =
       testCase name $
         map x4Requirement (verify (f (documentObjects x4Sample))) @?= [requirement]
@@ -338,8 +361,8 @@ marksTests tinyJpeg =
           boxesOf s @?= (Rect 0 0 (w + 2 * m) (h + 2 * m), Rect m m w h, Rect (m - b) (m - b) (w + 2 * b) (h + 2 * b)),
         testCase "Western marks without bleed start 3mm out" $
           shOrigin (sheet (Just Western) 0 (w, h)) @?= mm3 + mm13,
-        testCase "every sheet passes the page box checks" $
-          checkPdfX [boxesOf (sheet ms bl (w, h)) | ms <- [Nothing, Just Japanese, Just Western], bl <- [0, b]] @?= [],
+        testCase "every sheet passes the page box checks (ADR 0004, root ADR 0495 I3)" $
+          boxProblems tinyJpeg [boxesOf (sheet ms bl (w, h)) | ms <- [Nothing, Just Japanese, Just Western], bl <- [0, b]] @?= [],
         testCase "24 Japanese and 16 Western lines, outside the BleedBox and inside the MediaBox" $ do
           length (markRules Japanese b (w, h)) @?= 24
           length (markRules Western b (w, h)) @?= 16
@@ -417,18 +440,18 @@ marksTests tinyJpeg =
           assertBool "XObject" ("/XObject << /Im1 " `BS.isInfixOf` pdf)
           assertBool "Font" ("/Font << /F1 " `BS.isInfixOf` pdf)
           assertBool "jpeg" (jpeg tinyJpeg `BS.isInfixOf` pdf),
-        testCase "a framed page without marks or bleed keeps its content" $ do
+        testCase "a framed page without marks or bleed keeps its content (ADR 0004, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
-          framePage Nothing 0 (w, h) content @?= Page (Rect 0 0 w h) (Rect 0 0 w h) (Rect 0 0 w h) content [],
-        testCase "a framed page with Japanese marks draws them in the registration colour over the moved content" $ do
+          framePageWith Nothing 0 (w, h) content [] @?= Page (Rect 0 0 w h) (Rect 0 0 w h) (Rect 0 0 w h) content [],
+        testCase "a framed page with Japanese marks draws them in the registration colour over the moved content (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
               m = b + mm13
-          pageContent (framePage (Just Japanese) b (w, h) content)
+          pageContent (framePageWith (Just Japanese) b (w, h) content [])
             @?= [Moved (MoveBy m m) (content <> [Artifact Pagination [RegistrationRules (markRules Japanese b (w, h))]])],
-        testCase "a framed page without marks has no registration rules" $ do
+        testCase "a framed page without marks has no registration rules (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
           forM_ [0, b] $ \bl ->
-            registrationRects (pageContent (framePage Nothing bl (w, h) content)) @?= [],
+            registrationRects (pageContent (framePageWith Nothing bl (w, h) content [])) @?= [],
         testCase "registration rules: q, the Separation All fill, the rectangles, Q" $
           contentStream Map.empty Map.empty [RegistrationRules [Rect 0 0 65536 65536]] @?= "q\n/Reg cs 1 scn\n0 0 1 1 re f\nQ\n",
         testCase "a page with registration rules has the Reg colour space resource" $ do
@@ -442,22 +465,22 @@ marksTests tinyJpeg =
         testCase "registration rules inside Translated and Saved still add the resource" $ do
           let pdf = writePdf (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [RegistrationRules [Rect 0 0 65536 65536]]]]])
           assertBool (show pdf) (registrationResource `BS.isInfixOf` pdf),
-        testCase "framed pages keep the registration colour out of the BleedBox" $
+        testCase "framed pages keep the registration colour out of the BleedBox (ADR 0007, root ADR 0495 I3)" $
           forM_ [(st, bl) | st <- [Japanese, Western], bl <- [0, b]] $ \(st, bl) ->
-            checkRegistration [framePage (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]] @?= [],
-        testCase "registration rules on the trimmed page are reported by page number" $ do
-          let framed = framePage Nothing b (w, h) []
+            checkRegistration [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []] @?= [],
+        testCase "registration rules on the trimmed page are reported by page number (ADR 0007, root ADR 0495 I3)" $ do
+          let framed = framePageWith Nothing b (w, h) [] []
               inside = framed {pageContent = [Artifact Layout [Translated b b [RegistrationRules [Rect 0 0 65536 65536]]]]}
           checkRegistration [framed, inside] @?= [2],
         testCase "registration rules inside Translated are found at their moved positions" $
           registrationRects [Artifact Layout [Rule (Rect 0 0 1 1), Translated 10 20 [Saved [RegistrationRules [Rect 1 2 3 4]], Translated 100 200 [RegistrationRules [Rect 0 0 5 5]]]]]
             @?= [Rect 11 22 3 4, Rect 110 220 5 5],
         needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
-          testCase "qpdf --check accepts a page with Japanese marks" $ do
+          testCase "qpdf --check accepts a page with Japanese marks (ADR 0007, root ADR 0495 I3)" $ do
             exe <- qpdf
             withSystemTempDirectory "golem-pdf" $ \dir -> do
               let path = dir </> "marks.pdf"
-                  framed = framePage (Just Japanese) b (w, h) [Tagged (LeafId [0]) [GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536)]]]
+                  framed = framePageWith (Just Japanese) b (w, h) [Tagged (LeafId [0]) [GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536)]]] []
               BS.writeFile path (writePdf (documentWith tinyJpeg [framed]) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)})
               (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
               assertEqual (out <> err) ExitSuccess code
@@ -1037,7 +1060,7 @@ tests tinyJpeg =
       testProperty "any page content is written with consistent xref" $ property $ do
         marks <- forAll (Gen.list (Range.linear 0 20) mark)
         assert (xrefConsistent (writePdf (documentWith tinyJpeg [page marks]))),
-      testCase "PDF/X-4: output intent, XMP version, Trapped, boxes, embedded fonts, nothing forbidden" $ do
+      testCase "PDF/X-4: output intent, XMP version, Trapped, boxes, embedded fonts, nothing forbidden (ADR 0002, root ADR 0495 I3)" $ do
         let px = PdfX "fake-japan-color-profile" "JC200103" ["山田 太郎"] [] Nothing
             pdf = writePdf (sample tinyJpeg) {docPdfX = Just px}
         BS.take 9 pdf @?= "%PDF-1.6\n"
@@ -1052,24 +1075,27 @@ tests tinyJpeg =
         assertBool "xref" (xrefConsistent pdf)
         -- the same checks as golem preflight (golem-cli ADR 0006)
         verify (documentObjects (sample tinyJpeg) {docPdfX = Just px}) @?= []
-        checkPdfX [(pageMediaBox p, pageTrimBox p, pageBleedBox p) | p <- docPages (sample tinyJpeg)] @?= []
-        checkPdfX [(Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)] @?= [1],
-      testCase "checkPdfX: each edge of the TrimBox and the BleedBox, and boxes that meet" $ do
+        boxProblems tinyJpeg (map inPoints [(Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)]) @?= [1],
+      testCase "the page box check: each edge of the TrimBox and the BleedBox, and boxes that meet (ADR 0002, root ADR 0495 I3)" $ do
         let media = Rect 0 0 100 100
             ok = (media, Rect 10 10 80 80, Rect 5 5 90 90)
-        checkPdfX [ok, (media, media, media)] @?= []
+        boxProblems tinyJpeg (map inPoints [ok, (media, media, media)]) @?= []
         -- the TrimBox past each edge of the BleedBox, then the BleedBox past each edge of the MediaBox
-        checkPdfX
-          [ ok,
-            (media, Rect 4 10 80 80, Rect 5 5 90 90),
-            (media, Rect 10 4 80 80, Rect 5 5 90 90),
-            (media, Rect 10 10 86 80, Rect 5 5 90 90),
-            (media, Rect 10 10 80 86, Rect 5 5 90 90),
-            (media, Rect 10 10 80 80, Rect (-1) 5 90 90),
-            (media, Rect 10 10 80 80, Rect 5 (-1) 90 90),
-            (media, Rect 10 10 80 80, Rect 5 5 96 90),
-            (media, Rect 10 10 80 80, Rect 5 5 90 96)
-          ]
+        boxProblems
+          tinyJpeg
+          ( map
+              inPoints
+              [ ok,
+                (media, Rect 4 10 80 80, Rect 5 5 90 90),
+                (media, Rect 10 4 80 80, Rect 5 5 90 90),
+                (media, Rect 10 10 86 80, Rect 5 5 90 90),
+                (media, Rect 10 10 80 86, Rect 5 5 90 90),
+                (media, Rect 10 10 80 80, Rect (-1) 5 90 90),
+                (media, Rect 10 10 80 80, Rect 5 (-1) 90 90),
+                (media, Rect 10 10 80 80, Rect 5 5 96 90),
+                (media, Rect 10 10 80 80, Rect 5 5 90 96)
+              ]
+          )
           @?= [2 .. 9],
       testCase "uuidText writes every byte as two hex digits in the 8-4-4-4-12 form" $
         uuidText (BS.pack [0 .. 15]) @?= "00010203-0405-0607-0809-0a0b0c0d0e0f",
