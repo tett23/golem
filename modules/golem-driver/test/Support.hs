@@ -21,7 +21,7 @@ import Golem.Doc.IR (Inline)
 import Golem.Driver
 import Golem.Layout.Japanese (punctSpace)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
-import Golem.Layout.Paginate (BoxSegmentAt (..), Flow, PageOut, PageOutAt (..), Slotted (..))
+import Golem.Layout.Paginate (BoxSegmentAt (..), Flow, FlowAt, PageOut, PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Pdf (Font (..), FontProgram (..))
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
@@ -30,7 +30,10 @@ import Golem.Project.Style (Sp (..), parseStyle)
 import Golem.Syntax
 import Golem.TestSupport.ExternalTool (optionalTool)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Golem.Typeset (ClusterPart (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), flowLines, layoutPageGeometry, layoutPages, layoutPdf, runningHeads)
+import Golem.Typeset (ClusterPart (..), IndexLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), TocPage (..), folioText, layoutLabels, layoutPdf, runningHeads)
+import Golem.Typeset.Flow (FlowEnv (..), buildFlow, checkedGeometry, drawsFolio, emptyAssumed, loadFigures, pageMasters, pagesOf)
+import Golem.Typeset.Flow qualified as Flow
+import Golem.Typeset.Fonts (codeInput)
 import Golem.Unicode.CharClass (charClass)
 import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, findExecutable, listDirectory)
 import System.Exit (ExitCode (..))
@@ -140,6 +143,77 @@ verseLines style src = withVerseProject style src $ \tmp -> do
         r <- flowLines (FontProvider (\_ _ _ _ -> pure (Right fakeFonts))) (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e))
         geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (evStyle e))
         either (assertFailure . show) (\(flows, ls) -> pure (map (fmap (gridCount (pgLinePitch geom))) flows, ls)) r
+
+{- | The flow and its lines as (line length, indent), in order, laid out
+with no page numbers assumed: the first round of S2, composed of the
+product's functions (root ADR 0495).
+-}
+flowLines :: FontProvider -> PdfInput -> IO (Either [Diagnostic] ([FlowAt Sp], [(Sp, Sp)]))
+flowLines provider inp0 = case checkedGeometry inp of
+  Left ds -> pure (Left ds)
+  Right geom -> do
+    lf <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
+    case lf of
+      Left ds -> pure (Left ds)
+      Right fonts -> do
+        figures <- Map.mapMaybe (either (const Nothing) Just) <$> loadFigures inp
+        built <- buildFlow inp geom fonts figures Nothing emptyAssumed
+        pure (Right (Flow.bFlow built, [(lineTarget (slLine sl), slIndent sl) | sl <- Map.elems (Flow.bLines built)]))
+  where
+    inp = codeInput inp0
+
+{- | The text of the lines of each page, as far as the layout goes
+(golem-driver ADR 0007): the boxes of a line joined; the product's
+'layoutPdf' after the product's checks of the geometry and the fonts
+(root ADR 0495).
+-}
+layoutPages :: FontProvider -> PdfInput -> IO (Either [Diagnostic] [[T.Text]])
+layoutPages provider inp0 = case checkedGeometry inp of
+  Left ds -> pure (Left ds)
+  Right geom -> do
+    lf <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
+    case lf of
+      Left ds -> pure (Left ds)
+      Right fonts -> fmap texts <$> layoutPdf inp geom fonts
+  where
+    inp = codeInput inp0
+    texts layout =
+      [ [ case Map.lookup lid (plTableLines layout) of
+            Just cells -> T.intercalate " " (map (setLineText . snd) cells)
+            Nothing -> setLineText sl
+            <> maybe "" (\tp -> boxesText (tpLeader tp) <> boxesText (tpNumber tp)) (Map.lookup lid (plTocPages layout))
+        | (_, s) <- poSlots p,
+          lid <- case s of
+            SLine l -> [l]
+            SHeading l m -> [l .. l + m - 1]
+            SCode l k _ -> [l .. l + k - 1]
+            _ -> [],
+          Just sl <- [Map.lookup lid (plLines layout)]
+        ]
+      | p <- plPages layout
+      ]
+    boxesText l = T.concat [bcText c | Box _ c <- lineItems l]
+
+-- | The inlines of a line of the index (docs/adr/0265).
+indexLineInlines :: IndexLine -> [Inline]
+indexLineInlines = \case
+  IndexHeadingLine is -> is
+  IndexEntryLine is -> is
+
+{- | The folio drawn on each page that draws one, by page (docs/adr/0260):
+the product's 'folioText' on the pages the product draws a folio on
+(root ADR 0495).
+-}
+folioTexts :: PdfInput -> PageGeometry -> PdfLayout -> Map.Map Int T.Text
+folioTexts inp geom layout =
+  Map.fromList
+    [ (poNumber p, t)
+    | (p : _, Just m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout),
+      drawsFolio (poBlank p) (Just m),
+      Right t <- [folioText labels m (poNumber p)]
+    ]
+  where
+    labels = layoutLabels inp layout
 
 -- | horizontalStyle with 30 characters a line (300pt), and more.
 horizontal30 :: BS.ByteString -> BS.ByteString
@@ -831,7 +905,7 @@ normalizes positions to sp. Reject any non-grid result in these fixtures.
 gridPages :: PdfLayout -> [PageOut]
 gridPages layout = map restore (plPages layout)
   where
-    pitch = pgLinePitch (layoutPageGeometry layout)
+    pitch = pgLinePitch (feGeom (plFlowEnv layout))
     count = gridCount pitch
     restore page = fmap count page {poBoxes = [seg {bsLast = bsLast seg - pitch} | seg <- poBoxes page]}
 

@@ -25,7 +25,8 @@ import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
 import Golem.Project.Style (Dim (..), HeadForm (..), HeadPick (..), RunningContent (..), RunningPart (..), RunningRef (..), dimToSp, parseDim, parseRunningFormat, parseStyle)
 import Golem.Syntax
-import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedSidenote (..), SetLine (..), figureRect, headingDefaults, runningHeadLines, syntheticStroke, syntheticStrokeJa, syntheticStrokeLatin, usedRoles)
+import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedSidenote (..), SetLine (..), headingDefaults, syntheticStroke, syntheticStrokeJa, syntheticStrokeLatin, usedRoles)
+import Golem.Typeset.Flow (figureRectAt, runningHeadLinesWith)
 import Support
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>))
@@ -395,12 +396,12 @@ runningHeadTests =
     testCase "ADR 0364: without a character style, the body role at the size of the grid" $ do
       (heads, folios) <- masterGlyphs "" ""
       [(dSize d, c) | (d, c) <- heads <> folios] @?= replicate 4 ("10", Nothing),
-    testCase "first and last headings of a page" $ do
+    testCase "first and last headings of a page (root ADR 0495 I3)" $ do
       let h1 = Map.fromList [(1, Just umi)]
           h12 = Map.fromList [(1, Just umi), (2, Just asa)]
           h12' = Map.fromList [(1, Just umi), (2, Just hiru)]
           h1' = Map.fromList [(1, Just yama), (2, Nothing)]
-          at c st hs = listToMaybe (runningHeadLines meta Map.empty Map.empty c st hs)
+          at c st hs = listToMaybe (runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty Map.empty c st hs)
       -- 海 and 一 朝 start on the page
       at (heading 1 HeadShort PickFirst) Map.empty [umi, asa] @?= Just "海"
       at (heading 2 HeadShort PickFirst) Map.empty [umi, asa] @?= Just "朝"
@@ -447,9 +448,9 @@ runningHeadTests =
     testCase "fixed text is on every page (ADR 0022)" $ do
       lines'' (fmt [["校正刷り"]]) Map.empty [] @?= ["校正刷り"]
       lines'' (fmt [["校正刷り"]]) Map.empty [umi] @?= ["校正刷り"],
-    testCase "variables of the file (ADR 0022)" $ do
-      runningHeadLines meta Map.empty (Map.fromList [(["revision"], "r1")]) (fmt [["{set.revision}"]]) Map.empty [] @?= ["r1"]
-      runningHeadLines meta Map.empty (Map.fromList [(["values", "price"], "100")]) (fmt [["{set.values.price}"]]) Map.empty [] @?= ["100"]
+    testCase "variables of the file (ADR 0022, root ADR 0495 I3)" $ do
+      runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty (Map.fromList [(["revision"], "r1")]) (fmt [["{set.revision}"]]) Map.empty [] @?= ["r1"]
+      runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty (Map.fromList [(["values", "price"], "100")]) (fmt [["{set.values.price}"]]) Map.empty [] @?= ["100"]
       forM_ [("\"r1\"", "r1"), ("3", "3"), ("0.5", "0.5")] $ \(v, shown) -> do
         (heads, _) <- layoutHeads miniManifest (headsStyle "content = [\"{set.revision}\"]") [("a.gm", "@set revision = " <> v <> "\n\n" <> twoChapters)]
         Map.lookup 2 heads @?= Just [shown],
@@ -569,7 +570,7 @@ runningHeadTests =
     hiru = info 2 2 "二" "昼"
     yama = info 1 2 "第二章" "山"
     meta = Map.fromList [("title", "書名"), ("language", "ja")]
-    lines'' = runningHeadLines meta Map.empty Map.empty
+    lines'' = runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty Map.empty
     heading l f p = RunningLines ([PartRef (RefHeading l f p) False] :| [])
     -- a format, read as style.toml reads it
     fmt ls = case traverse (fmap concat . traverse parseRunningFormat) ls of
@@ -899,18 +900,18 @@ wrapTests =
       map slIndent beside @?= replicate (exLines ex) 0
       length rest @?= 7
       assertBool "full lines" (all ((== 240 * pt) . lineTarget . slLine) rest),
-    testCase "wrap=start indents the lines beside it; the image sits at the line start or end" $ do
+    testCase "wrap=start indents the lines beside it; the image sits at the line start or end (root ADR 0495 I3)" $ do
       img <- tinyImage
       (geom, pl) <- layoutOk horizontal24 (wrapped "start" "4zw" <> longPara 30) img
       (_, pf, p, slot) <- theFigure pl
       ex <- maybe (assertFailure "no exclusion") pure (pfExclusion pf)
       let ta = typeAreaFor geom (poNumber p)
       map (slIndent . snd) (take (exLines ex) (linesFrom pl p slot)) @?= replicate (exLines ex) (50 * pt)
-      rectX (figureRect geom (poNumber p) ta slot pf) @?= rectX ta
+      rectX (figureRectAt geom (poNumber p) ta (fromIntegral slot * pgLinePitch geom) pf) @?= rectX ta
       (geom', pl') <- layoutOk horizontal24 (wrapped "end" "4zw" <> longPara 30) img
       (_, pf', p', slot') <- theFigure pl'
       let ta' = typeAreaFor geom' (poNumber p')
-          r = figureRect geom' (poNumber p') ta' slot' pf'
+          r = figureRectAt geom' (poNumber p') ta' (fromIntegral slot' * pgLinePitch geom') pf'
       rectX r + rectW r @?= rectX ta' + rectW ta',
     testCase "a paragraph after a short one beside the figure starts short" $ do
       img <- tinyImage
@@ -955,13 +956,13 @@ wrapTests =
       assertBool ("the note is on the page of the figure: " <> show (poFootnotes p)) (not (null (poFootnotes p)))
       assertBool ("some side lines are sent on: " <> show (map slotsOf next)) (not (all (null . slotsOf) next))
       map slotsOf next @?= map (\q -> take (length (slotsOf q)) [0 ..]) next,
-    testCase "vertical: the image hangs from the top at its grid line; lines beside it are indented" $ do
+    testCase "vertical: the image hangs from the top at its grid line; lines beside it are indented (root ADR 0495 I3)" $ do
       img <- tinyImage
       (geom, pl) <- layoutOk (figStyle pdfStyle) (wrapped "start" "4zw" <> longPara 30) img
       (_, _, p, slot) <- theFigure pl
       (_, pf, _, _) <- theFigure pl
       let ta = typeAreaFor geom (poNumber p)
-          r = figureRect geom (poNumber p) ta slot pf
+          r = figureRectAt geom (poNumber p) ta (fromIntegral slot * pgLinePitch geom) pf
           fs = pgFontSize geom
       rectY r + rectH r @?= rectY ta + rectH ta
       rectX r + rectW r @?= rectX ta + rectW ta - fromIntegral slot * pgLinePitch geom
@@ -1003,12 +1004,12 @@ wrapTests =
       [s | (s, SLine _) <- poSlots p, s > slot] @?= [slot + 25]
       content <- miniPdf fakeProvider True horizontal24 source img >>= fmap BS.concat . inflateAll
       assertBool "caption glyphs" (fromEnum 'キ' `elem` map dGlyph (drawnGlyphs content)),
-    testCase "vertical: a figure that does not wrap is inside the type area" $ do
+    testCase "vertical: a figure that does not wrap is inside the type area (root ADR 0495 I3)" $ do
       img <- tinyImage
       (geom, pl) <- layoutOk (figStyle (replaceIn "characters = 42" "characters = 20" pdfStyle)) "@figure images/tiny.jpg alt=\"t\"\n  キャプション。\n\n後の段落。\n" img
       (_, pf, p, slot) <- theFigure pl
       let ta = typeAreaFor geom (poNumber p)
-          r = figureRect geom (poNumber p) ta slot pf
+          r = figureRectAt geom (poNumber p) ta (fromIntegral slot * pgLinePitch geom) pf
       assertBool (show (r, ta)) (rectX r >= rectX ta && rectX r + rectW r <= rectX ta + rectW ta && rectY r >= rectY ta && rectY r + rectH r <= rectY ta + rectH ta),
     testCase "a page reference beside a wrapped figure converges" $ do
       img <- tinyImage

@@ -35,7 +35,8 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
-import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
+import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
+import Golem.Typeset.Flow (bibliographyLinesWithLabels)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath (takeFileName, (</>))
@@ -106,8 +107,8 @@ indexTests =
           numbersIn l @?= [3, 12]
           rendered l @?= "組版　3、12"
         other -> assertFailure (show other),
-    testCase "bibliography lines: number and entry, or the key when it is unknown" $
-      map rendered (bibliographyLines (Map.fromList [("knuth1981", [EntryText "Knuth Donald. Breaking."])]) [("knuth1981", 1), ("missing", 2)]) @?= ["[1] Knuth Donald. Breaking.", "[2] missing"],
+    testCase "bibliography lines: number and entry, or the key when it is unknown (root ADR 0495 I3)" $
+      map rendered (bibliographyLinesWithLabels numberLabel (Map.fromList [("knuth1981", [EntryText "Knuth Donald. Breaking."])]) [("knuth1981", 1), ("missing", 2)]) @?= ["[1] Knuth Donald. Breaking.", "[2] missing"],
     testCase "the index of a book shows the pages of its marks" $ do
       let source =
             "# 一\n\n本文[index reading=くみはん: 組版]。\n\n"
@@ -1099,9 +1100,9 @@ bibliographyFormatTests =
         assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
         page <- TIO.readFile (tmp </> "build/html/a.html")
         assertBool (T.unpack page) ("JIS X 4061:1996 日本語文字列照合順番、日本規格協会、1996。</li>" `T.isInfixOf` page),
-    testCase "the PDF bibliography line has no space before a Latin period" $ do
+    testCase "the PDF bibliography line has no space before a Latin period (root ADR 0495 I3)" $ do
       (_, m) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", jaRefsJson)]
-      let ls = map rendered (bibliographyLines (Map.map (pure . EntryText) m) [("jisx4061", 1)])
+      let ls = map rendered (bibliographyLinesWithLabels numberLabel (Map.map (pure . EntryText) m) [("jisx4061", 1)])
       assertBool (show ls) (not (any ("日本規格協会 ." `T.isInfixOf`) ls))
       assertBool (show ls) (any ("日本規格協会、" `T.isInfixOf`) ls),
     -- golem-doc ADR 0005
@@ -1131,9 +1132,9 @@ bibliographyFormatTests =
         assertBool (T.unpack page) (not ("href=\"javascript" `T.isInfixOf` page))
         css' <- TIO.readFile (tmp </> "build/html/style.css")
         assertBool (T.unpack css') (not ("cs-url" `T.isInfixOf` css')),
-    testCase "PDF: the URL of an entry is in the character style url, in a link (docs/adr ADR 0182)" $ do
+    testCase "PDF: the URL of an entry is in the character style url, in a link (docs/adr ADR 0182, root ADR 0495 I3)" $ do
       (_, m) <- bibPartsOf "bibliography = [\"refs.json\"]" [("refs.json", urlRefsJson)]
-      case bibliographyLines m [("jlreq", 1)] of
+      case bibliographyLinesWithLabels numberLabel m [("jlreq", 1)] of
         -- the number its own inline: the label of the entry in the structure tree (docs/adr ADR 0183)
         [[Text _ number, Text _ before, Link _ u0 [CharStyle _ "url" [Text _ u]], Text _ rest]] -> do
           number @?= "[1] "
@@ -1147,6 +1148,10 @@ bibliographyFormatTests =
 -- | A Japanese web page with a URL and a date of access, and an entry with a URL of javascript:.
 urlRefsJson :: BS.ByteString
 urlRefsJson = TE.encodeUtf8 "[{\"id\": \"jlreq\", \"type\": \"webpage\", \"title\": \"日本語組版処理の要件\", \"publisher\": \"W3C\", \"issued\": {\"date-parts\": [[2020]]}, \"URL\": \"https://www.w3.org/TR/jlreq/\", \"accessed\": {\"date-parts\": [[2026, 10, 16]]}}, {\"id\": \"js\", \"title\": \"Script\", \"URL\": \"javascript:alert(1)\"}]"
+
+-- | The label of an entry of the bibliography by its number: @[n] @.
+numberLabel :: T.Text -> Int -> T.Text
+numberLabel _ n = "[" <> T.pack (show n) <> "] "
 
 -- | A line of one box of a width (a page number in the tests of tocPage).
 oneBoxLine :: Sp -> Line

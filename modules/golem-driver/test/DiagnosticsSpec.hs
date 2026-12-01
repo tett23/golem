@@ -18,7 +18,7 @@ import Golem.Layout.Paginate (ColumnSetAt (..), PageOut, PageOutAt (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Golem.Typeset (Assumed (..), fixpoint)
+import Golem.Typeset (Assumed (..), fixpointWith)
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Support
 import System.Directory (createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
@@ -732,7 +732,7 @@ outputDiagnosticTests =
     testCase "without style.toml, G07001 is at the top of manifest.toml" $ do
       b <- buildMarksFiles id Nothing []
       map (whereIs b) (ofCode "G07001" b) @?= [(Just "manifest.toml", 0)],
-    testCase "G07021: the labels that keep moving, at the block of the first" $ do
+    testCase "G07021: the labels that keep moving, at the block of the first (root ADR 0495 I3)" $ do
       calls <- newIORef (0 :: Int)
       let spanA = mkSpan (FileId 3) 10 20
           spanB = mkSpan (FileId 3) 30 40
@@ -741,7 +741,7 @@ outputDiagnosticTests =
             modifyIORef' calls (+ 1)
             n <- readIORef calls
             pure (Right ((), pagesWith (if odd n then [["a", "b"], []] else [[], ["a", "b"]])))
-      r <- fixpoint Map.empty labelSpan (const "") (\_ _ -> Map.empty) (const flipping)
+      r <- fixpointWith Map.empty labelSpan (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) (const flipping)
       case r of
         Left [d] -> do
           diagCode d @?= DiagnosticCode "G07021"
@@ -750,7 +750,7 @@ outputDiagnosticTests =
           diagRelated d @?= [(spanB, "ページが定まりません")]
         other -> assertFailure (show (fmap fst other))
       readIORef calls >>= (@?= 5),
-    testCase "G07021 is not reported when a round of the layout fails" $ do
+    testCase "G07021 is not reported when a round of the layout fails (root ADR 0495 I3)" $ do
       calls <- newIORef (0 :: Int)
       let failing _ = do
             modifyIORef' calls (+ 1)
@@ -759,7 +759,7 @@ outputDiagnosticTests =
               if n == 2
                 then Left [diagnostic "G07022" Error (mkSpan (FileId 1) 0 0) "x"]
                 else Right ((), pagesWith [["a"]])
-      r <- fixpoint Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ a -> failing (a :: Assumed))
+      r <- fixpointWith Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) (\_ a -> failing (a :: Assumed))
       either (map diagCode) (const []) r @?= [DiagnosticCode "G07022"],
     testCase "G07025: an indent that leaves exactly 8 characters is not G07025; one character more is" $ do
       -- 12 characters of 10pt

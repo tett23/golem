@@ -17,7 +17,7 @@ import Golem.Driver
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), layoutPages)
+import Golem.Typeset (PdfInput (..))
 import Support hiding (codesOf)
 import System.Environment (lookupEnv)
 import System.FilePath ((</>))

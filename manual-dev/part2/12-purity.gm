@@ -105,7 +105,7 @@ Golem の構成は、IO を処理の両端に寄せ、そのあいだを純粋�
 @figure images/purity.svg alt="左に読む側の IO のエッジ（原稿と manifest.toml、プラグインの配布物、図版と書誌と CSV と TSV、フォント）、中央に純粋なカーネル（構文解析、S0 の evalFile、S1 の assemble、S2 の行分割と改ページ、直列化）、右に書く側の IO のエッジ（build/ の下の出力）を置いた図。中央には、wasmtime と HarfBuzz と FreeType を純粋な関数として包んだ箱が点線で描かれ、下の帯に、時計、乱数、環境変数、ロケール、タイムゾーン、ディレクトリの列挙、ネットワーク、システムのフォントを出力に影響させないことが書かれている"
   純粋なカーネルと、読む側と書く側の IO のエッジ。
 
-IO を持つのは、golem-evaluate の [code: evaluateProjectWith]、golem-driver の [code: buildCore]、golem-typeset の PDF を組む [code: renderPdf] と [code: renderPdfView]、golem-project の [code: loadProjectWith] と [code: resolveInRoot]、golem-font のフォントを開く [code: loadFont] とサブセットを作る [code: subsetFont]、golem-plugin のプラグインを読み込む [code: loadPlugin] と [code: Golem.Plugin.Lock] のキャッシュの読み書き、golem-epub の [code: writeEpub]、それに golem-cli と golem-lsp である。
+IO を持つのは、golem-evaluate の [code: evaluateProjectWith]、golem-driver の [code: buildCore]、golem-typeset の PDF を組む [code: renderPdfOutputs]、golem-project の [code: loadProjectWith] と [code: resolveInRoot]、golem-font のフォントを開く [code: loadFont] とサブセットを作る [code: subsetFont]、golem-plugin のプラグインを読み込む [code: loadPlugin] と [code: Golem.Plugin.Lock] のキャッシュの読み書き、golem-epub の [code: writeEpub]、それに golem-cli と golem-lsp である。
 開発用の golem-fixtures と golem-test-support を除き、ほかのライブラリのモジュールは、公開する関数の型に [code: IO] を持たない。
 処理の各段階は、読み込みの済んだ値を受け取る純粋な関数として書いてある。
 主な関数の型は次のとおりである。
@@ -177,7 +177,7 @@ golem-plugin の [code: defaultCacheDir] は、[code: getXdgDirectory] でプラ
 C のライブラリを呼ぶ関数のうち、エッジで呼べるものは IO の関数にしてある。
 golem-font の [code: loadFont :: ByteString -> IO (Either FontError Font)] は、golem-typeset の [code: Golem.Typeset.FontProvider] がフォントのファイルを読んだ直後に、IO の中で呼ぶ。
 フォントを開いた時点で決まる値（upem、範囲、PostScript 名、ROS、[code: fontEmBoxCentral]、CID-keyed のフォントの各グリフの CID）は、このときに読んで [code: Font] の値に持たせる。
-PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfView] が組版を終えた後に、使ったグリフの表から呼ぶ。
+PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfOutputs] が組版を終えた後に、使ったグリフの表から呼ぶ。
 golem-plugin の [code: loadPlugin] と、テストでだけ使う [code: watToWasm] も IO である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 
 エッジに出せないのは、組版と評価の内側から、進み具合に応じて呼ぶものである。
