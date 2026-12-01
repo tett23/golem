@@ -39,7 +39,7 @@ i5 :: SetLine -> Assertion
 i5 sl = case placedOf sl of
   [(s, e)] -> do
     let target = lineTarget (slLine sl)
-    assertBool ("at the centre: " <> show (s, e, target)) (abs ((s - 0) - (target - e)) <= 1)
+    assertBool ("at the centre: " <> show (s, e, target)) (abs (s - (target - e)) <= 1)
   ps@(_ : _) -> do
     fmap fst (listToMaybe ps) @?= Just 0
     fmap snd (lastOf ps) @?= Just (lineTarget (slLine sl))
