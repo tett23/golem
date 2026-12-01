@@ -230,22 +230,10 @@ theorem root_adr0352_i5_engine_jobsFromT_afterG {α : Type} (inner : Inner) (hi 
     (part : Option PartUnit)
     (r : (Nat → Option α) → Option Nat → Option Nat → Nat → EngineRun α)
     (base : (Nat → Option α) → Option Nat → Option Nat → Nat → RunAtT (Nat → Option α))
-    (compose : ∀ t prior done job region origin t₁ c i,
-      lineIds (((base t prior done job).beside region origin t₁).compose c i) =
-        ids (text c).length (((base t prior done job).beside region origin t₁).compose c i).length)
-    (fallback : ∀ t prior done job region origin t₁ i later c s,
-      ((base t prior done job).stanza region origin t₁).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ t prior done job region origin t₁ i req l s,
-      Step s (((base t prior done job).beside region origin t₁).hold i req l s) [] [])
-    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+    (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
       (r t prior done job).InvAfter t₁ (text c).length (index :: later) →
-      stanza e region ((base t prior done job).beside region origin t₁) ((base t prior done job).stanza region origin t₁)
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2
-        (((base t prior done job).beside region origin t₁).keepOf index) true c
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      (r t prior done job).InvAfter ((r t prior done job).table e region origin t₁ index later c) (text s).length
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
+      Counts c s ∧ (r t prior done job).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -289,8 +277,7 @@ theorem root_adr0352_i5_engine_jobsFromT_afterG {α : Type} (inner : Inner) (hi 
     G gnext gend hstart hitem houtside hrest
     (fun t prior done job later c t' s g ha hrun =>
       let ⟨p, n⟩ := root_adr0352_i5_engine_runAtT_after inner hi e (r t prior done job) (ok t prior done job later g)
-        (base t prior done job) (compose t prior done job) (fallback t prior done job) (hold t prior done job)
-        (stanzaNext t prior done job) (controls t prior done job) (typed t prior done job) (hpos t prior done job)
+        (base t prior done job) (verses t prior done job (ok t prior done job later g)) (controls t prior done job) (typed t prior done job) (hpos t prior done job)
         (hid t prior done job) job c t' s ha hrun
       let ⟨u, pl, st⟩ := p
       ⟨u, pl, st, by rw [hafter t prior done job later t' g, n]⟩)

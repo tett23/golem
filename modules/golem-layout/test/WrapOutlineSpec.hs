@@ -6,10 +6,11 @@ module WrapOutlineSpec (wrapOutlineTests) where
 
 import Data.Text qualified as T
 import Golem.Geometry (FillRule (..))
-import Golem.Geometry.Polygon (RPoint, insidePolygons)
+import Golem.Geometry.Polygon (RPoint)
 import Golem.Layout.KnuthPlass (Sp (..))
 import Golem.Layout.Wrap
 import Golem.Project.PathData (outlineScale, readOutlinePath)
+import InsidePolygons (insidePolygons)
 import Test.Tasty
 import Test.Tasty.HUnit (assertBool, assertFailure, testCase, (@?=))
 

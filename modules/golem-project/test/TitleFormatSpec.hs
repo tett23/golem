@@ -6,7 +6,7 @@ module TitleFormatSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Assemble.Numbering (TitlePiece (..))
+import Golem.Numerals.Numbering (TitlePiece (..))
 import Golem.Project.Style
 import Golem.Syntax
 import Test.Tasty
