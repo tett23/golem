@@ -34,19 +34,18 @@ svgDrawing s = P.Drawing (S.svgSize s) (map item (S.svgDrawing s)) (let S.Matrix
     item = \case
       S.DPath p segs -> P.DrawPath (paint p) (map seg segs)
       S.DGroup (S.Matrix a b c d e f) clip ops -> P.DrawGroup [a, b, c, d, e, f] ((\(S.ClipRect x y w h) -> (x, y, w, h)) <$> clip) (map item ops)
-    rgb (S.Color r g b) = (r, g, b)
     paint p =
       P.PathPaint
-        { P.ppFill = rgb <$> S.paFill p,
-          P.ppEvenOdd = S.paFillRule p == S.EvenOdd,
+        { P.ppFill = S.paFill p,
+          P.ppFillRule = S.paFillRule p,
           P.ppStroke = stroke <$> S.paStroke p
         }
     stroke st =
       P.PathStroke
-        { P.psColor = rgb (S.stColor st),
+        { P.psColor = S.stColor st,
           P.psWidth = S.stWidth st,
-          P.psCap = case S.stCap st of S.CapButt -> 0; S.CapRound -> 1; S.CapSquare -> 2,
-          P.psJoin = case S.stJoin st of S.JoinMiter -> 0; S.JoinRound -> 1; S.JoinBevel -> 2,
+          P.psCap = S.stCap st,
+          P.psJoin = S.stJoin st,
           P.psMiterLimit = S.stMiterLimit st,
           P.psDash = S.stDash st,
           P.psDashOffset = S.stDashOffset st
@@ -125,12 +124,13 @@ drawingImportedPage drawing =
 recolorFigure :: Cmyk -> P.FigureContent -> P.FigureContent
 recolorFigure swatch figure@(P.SvgFigure drawing)
   | Set.null used = figure
-  | all gray (Set.toList used) = paint (\(r, _, _) -> rgbTone swatch (Color.sampleRatio (fromIntegral r) 255))
-  | Set.size used == 1 = paint (const (rgbTone swatch 0))
+  | all gray (Set.toList used) = paint (\c -> let (r, _, _) = Color.rgb8Components c in toRgb8 (rgbTone swatch (Color.sampleRatio (fromIntegral r) 255)))
+  | Set.size used == 1 = paint (const (toRgb8 (rgbTone swatch 0)))
   | otherwise = figure
   where
     used = Set.fromList (concatMap colors (P.drItems drawing))
-    gray (r, g, b) = r == g && g == b
+    gray c = let (r, g, b) = Color.rgb8Components c in r == g && g == b
+    toRgb8 (r, g, b) = Color.rgb8Clamped r g b
     colors (P.DrawPath p _) = maybe [] pure (P.ppFill p) <> maybe [] (pure . P.psColor) (P.ppStroke p)
     colors (P.DrawGroup _ _ items) = concatMap colors items
     paint convert = P.SvgFigure drawing {P.drItems = map (replace convert) (P.drItems drawing)}
@@ -146,7 +146,7 @@ drawingSvg (P.Drawing (width, height) items _) =
     number = showRationalDigits 12
     point (x, y) = number x <> " " <> number y
     attribute key value = " " <> key <> "=\"" <> value <> "\""
-    rgb (r, g, b) = "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"
+    rgb c = let (r, g, b) = Color.rgb8Components c in "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"
     children prefix xs = T.concat [item (prefix <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
     item ident = \case
       P.DrawGroup matrix clip xs ->
@@ -161,7 +161,7 @@ drawingSvg (P.Drawing (width, height) items _) =
         "<path"
           <> attribute "d" (T.intercalate " " (map segment segments))
           <> attribute "fill" (maybe "none" rgb (P.ppFill paint))
-          <> attribute "fill-rule" (if P.ppEvenOdd paint then "evenodd" else "nonzero")
+          <> attribute "fill-rule" (case P.ppFillRule paint of P.NonZero -> "nonzero"; P.EvenOdd -> "evenodd")
           <> maybe (attribute "stroke" "none") stroke (P.ppStroke paint)
           <> "/>"
     segment = \case
@@ -172,8 +172,8 @@ drawingSvg (P.Drawing (width, height) items _) =
     stroke s =
       attribute "stroke" (rgb (P.psColor s))
         <> attribute "stroke-width" (number (P.psWidth s))
-        <> attribute "stroke-linecap" (case P.psCap s of 1 -> "round"; 2 -> "square"; _ -> "butt")
-        <> attribute "stroke-linejoin" (case P.psJoin s of 1 -> "round"; 2 -> "bevel"; _ -> "miter")
+        <> attribute "stroke-linecap" (case P.psCap s of P.ButtCap -> "butt"; P.RoundCap -> "round"; P.SquareCap -> "square")
+        <> attribute "stroke-linejoin" (case P.psJoin s of P.MiterJoin -> "miter"; P.RoundJoin -> "round"; P.BevelJoin -> "bevel")
         <> attribute "stroke-miterlimit" (number (P.psMiterLimit s))
         <> attribute "stroke-dasharray" (if null (P.psDash s) then "none" else T.intercalate " " (map number (P.psDash s)))
         <> attribute "stroke-dashoffset" (number (P.psDashOffset s))

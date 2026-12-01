@@ -1,7 +1,9 @@
 # golem-svg 仕様書
 
 golem-svg は、`@figure` の SVG の図版を、PDF に描ける形（パス、塗りと線、行列とクリップを持つグループ）に読むパッケージである（[golem-pdf ADR 0009](../golem-pdf/adr/0009-svg-figures.md)）。
-依存は `base`、`bytestring`、`containers`、`text` だけである。
+依存は `base`、`bytestring`、`containers`、`text` と、golem の `golem-color`、`golem-geometry` だけである。
+塗りの規則、線の端、線の角は golem-geometry の `FillRule`、`LineCap`、`LineJoin` で、色は golem-color の `Rgb8` で表す（[root ADR 0496](../adr/0496-share-the-paint-types-of-paths.md)）。
+点と線分は、有理数の座標を保つため、golem-svg の `Point` と `Segment` のままにする。
 読める範囲と、範囲の外を G08011 にすることは、[仕様書](../specifications.md) の図版の節に書く。
 この文書には、図の大きさにかかわらず読み終えるための上限と、その判定の場所を書く。
 
