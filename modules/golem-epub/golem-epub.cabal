@@ -23,6 +23,7 @@ library
     , filepath      >=1.4  && <1.6
     , golem-assemble
     , golem-html
+    , golem-numerals
     , golem-syntax
     , text          >=2.0  && <2.2
     , time          >=1.12 && <1.15
@@ -45,6 +46,7 @@ test-suite golem-epub-test
     , golem-doc
     , golem-epub
     , golem-html
+    , golem-numerals
     , golem-syntax
     , golem-test-support
     , tasty          >=1.4 && <1.6

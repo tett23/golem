@@ -18,13 +18,13 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
-import Golem.Assemble.ListMarkers
-import Golem.Assemble.Numbering (numberedTitleText)
 import Golem.Bibliography (EntryPart, entryText)
 import Golem.Doc.Citation (citationText)
 import Golem.Doc.IR
 import Golem.Numerals
+import Golem.Numerals.ListMarkers
 import Golem.Numerals.Number (renderIRNumber)
+import Golem.Numerals.Numbering (numberedTitleText)
 import Golem.Syntax.Span
 import System.FilePath (replaceExtension)
 

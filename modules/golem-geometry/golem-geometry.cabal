@@ -31,6 +31,7 @@ test-suite golem-geometry-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    FlattenSpec
+                    Inside
                     PathDataSpec
                     ReachSpec
                     RegionSpec

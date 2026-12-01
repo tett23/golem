@@ -1,0 +1,8 @@
+cabal-version: 3.0
+name:          golem-doc-gen
+version:       0.1.0
+
+library
+  hs-source-dirs:  src
+  exposed-modules: Golem.DocGen
+  build-depends:   base

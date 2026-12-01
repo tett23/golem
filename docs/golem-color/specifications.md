@@ -3,6 +3,9 @@
 `golem-color` は、ファイル形式、描画、ICC プロファイルを扱わない、色成分の純粋な計算モジュールである（[root ADR 0474](../adr/0474-centralize-color-conversions-with-a-fixed-approximation.md)）。
 実行時の依存は `base` だけである。
 RGB、CMYK、グレースケール、8-bit と 16-bit の符号化成分を別の型とし、0 から 1 の成分と整数成分の範囲外を構築時に拒む。
+ただし、8-bit の RGB（`Rgb8`）には、範囲の外の成分を 0 と 255 に収めて作る全域の `rgb8Clamped` もある（[root ADR 0496](../adr/0496-share-the-paint-types-of-paths.md)）。
+SVG の図版の色と、golem-pdf の SVG の描画の色は `Rgb8` で表す。
+`Rgb8` は成分の順に比べる `Ord` を持ち、図版の色の集合に入れられる。
 各変換の途中では成分を丸めない。
 
 ## 固定の RGB から CMYK への近似

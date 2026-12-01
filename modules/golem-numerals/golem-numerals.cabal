@@ -19,8 +19,10 @@ library
   exposed-modules:
     Golem.Numerals
     Golem.Numerals.Format
+    Golem.Numerals.ListMarkers
     Golem.Numerals.Notation
     Golem.Numerals.Number
+    Golem.Numerals.Numbering
   build-depends:
     , base  >=4.20 && <4.21
     , text  >=2.0  && <2.2
@@ -31,6 +33,7 @@ test-suite golem-numerals-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  other-modules:    NumberingSpec
   build-depends:
     , base
     , golem-numerals

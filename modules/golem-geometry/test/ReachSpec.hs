@@ -8,6 +8,7 @@ module ReachSpec (tests) where
 import Data.List (nub)
 import Golem.Geometry (FillRule (..))
 import Golem.Geometry.Polygon
+import Inside (insidePolygons)
 import Test.Tasty
 import Test.Tasty.HUnit (testCase, (@?=))
 
@@ -15,45 +16,49 @@ tests :: TestTree
 tests =
   testGroup
     "the reach of a region in a box (root ADR 0464)"
-    [ testCase "root ADR 0464 I2: a square reaches its right side in a box across it" $
-        reachInBox NonZero [square 0 0 10 10] (0, 20) (2, 4) @?= Just 10,
-      testCase "root ADR 0464 I2: a box that misses the region has no reach" $
-        reachInBox NonZero [square 0 0 10 10] (0, 20) (11, 12) @?= Nothing,
-      testCase "root ADR 0464 I2: a triangle reaches its widest point in the band, at a side of the band" $
+    [ testCase "root ADR 0464 I2, root ADR 0495 I3: a square reaches its right side in a box across it" $
+        reach [square 0 0 10 10] (0, 20) (2, 4) @?= Just 10,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: a box that misses the region has no reach" $
+        reach [square 0 0 10 10] (0, 20) (11, 12) @?= Nothing,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: a triangle reaches its widest point in the band, at a side of the band" $
         -- apex (5, 0), base from (0, 10) to (10, 10): the right edge is at x = 5 + y / 2
-        reachInBox NonZero [[(0, 10), (10, 10), (5, 0)]] (0, 20) (2, 4) @?= Just 7,
-      testCase "root ADR 0464 I2: a vertex inside the band is the reach" $
+        reach [[(0, 10), (10, 10), (5, 0)]] (0, 20) (2, 4) @?= Just 7,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: a vertex inside the band is the reach" $
         -- a diamond whose right corner (10, 5) is in the band
-        reachInBox NonZero [[(5, 0), (10, 5), (5, 10), (0, 5)]] (0, 20) (4, 6) @?= Just 10,
-      testCase "root ADR 0464 I2: a vertex exactly on the top side of the band is in the band" $
+        reach [[(5, 0), (10, 5), (5, 10), (0, 5)]] (0, 20) (4, 6) @?= Just 10,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: a vertex exactly on the top side of the band is in the band" $
         -- a triangle above the band whose lowest vertex (8, 4) touches the band from 4 to 6
-        reachInBox NonZero [[(0, 0), (10, 0), (8, 4)]] (0, 20) (4, 6) @?= Just 8,
-      testCase "root ADR 0464 I3: a region past the right side of the box is clipped to it" $
-        reachInBox NonZero [square 0 0 30 10] (0, 20) (2, 4) @?= Just 20,
-      testCase "root ADR 0464 I3: a region wholly past the right side of the box has no reach" $
-        reachInBox NonZero [square 25 0 5 10] (0, 20) (2, 4) @?= Nothing,
-      testCase "root ADR 0464 I2: a band across the hollow of a concave region reaches only what is filled" $
+        reach [[(0, 0), (10, 0), (8, 4)]] (0, 20) (4, 6) @?= Just 8,
+      testCase "root ADR 0464 I3, root ADR 0495 I3: a region past the right side of the box is clipped to it" $
+        reach [square 0 0 30 10] (0, 20) (2, 4) @?= Just 20,
+      testCase "root ADR 0464 I3, root ADR 0495 I3: a region wholly past the right side of the box has no reach" $
+        reach [square 25 0 5 10] (0, 20) (2, 4) @?= Nothing,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: a band across the hollow of a concave region reaches only what is filled" $
         -- a U open to the right: the band from 4 to 6 meets only its spine, x = 0 to 3
-        reachInBox NonZero [[(0, 0), (10, 0), (10, 3), (3, 3), (3, 7), (10, 7), (10, 10), (0, 10)]] (0, 20) (4, 6) @?= Just 3,
-      testCase "root ADR 0464 I2: the empty polygon has no reach" $
-        reachInBox NonZero [] (0, 20) (0, 10) @?= Nothing,
-      testCase "root ADR 0464 I2, I5: the triangles on the grid of 0 to 4 reach the furthest inside point of each box, exactly" $
+        reach [[(0, 0), (10, 0), (10, 3), (3, 3), (3, 7), (10, 7), (10, 10), (0, 10)]] (0, 20) (4, 6) @?= Just 3,
+      testCase "root ADR 0464 I2, root ADR 0495 I3: the empty polygon has no reach" $
+        reach [] (0, 20) (0, 10) @?= Nothing,
+      testCase "root ADR 0464 I2, I5, root ADR 0495 I3: the triangles on the grid of 0 to 4 reach the furthest inside point of each box, exactly" $
         let wrong =
-              [ (t, b, reachInBox NonZero [t] bx by, brute t bx by)
+              [ (t, b, reach [t] bx by, brute t bx by)
               | t <- triangles,
                 b@(bx, by) <- boxes,
-                reachInBox NonZero [t] bx by /= brute t bx by
+                reach [t] bx by /= brute t bx by
               ]
          in take 1 wrong @?= [],
-      testCase "root ADR 0464 I2: the quadrilaterals on the grid of 0 to 4, self-crossing ones included, reach the furthest inside point of each box" $
+      testCase "root ADR 0464 I2, root ADR 0495 I3: the quadrilaterals on the grid of 0 to 4, self-crossing ones included, reach the furthest inside point of each box" $
         let wrong =
-              [ (q, b, reachInBox NonZero [q] bx by, brute q bx by)
+              [ (q, b, reach [q] bx by, brute q bx by)
               | q <- quads,
                 b@(bx, by) <- boxes,
-                reachInBox NonZero [q] bx by /= brute q bx by
+                reach [q] bx by /= brute q bx by
               ]
          in take 1 wrong @?= []
     ]
+
+-- | The reach of the region inside polygons by nonzero within a box, by the product's index of their edges.
+reach :: [[RPoint]] -> (Rational, Rational) -> (Rational, Rational) -> Maybe Rational
+reach = reachInIndex NonZero . indexPolygons
 
 square :: Rational -> Rational -> Rational -> Rational -> [RPoint]
 square x y w h = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
