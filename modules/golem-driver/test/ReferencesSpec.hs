@@ -1695,3 +1695,7 @@ unwritableTests =
           (errs, _, _) <- unwritableBuild Dev [TargetHtml] tmp
           errs @?= [(DiagnosticCode "G03108", "参考文献のファイルに出力に書けない文字（U+001B）があります: refs.json（/3/note）、ほか 1 件")]
     ]
+
+-- | The declaration with every key omitted (root ADR 0495: a test fixture).
+emptyBibliographyStyle :: BibliographyStyle d
+emptyBibliographyStyle = BibliographyStyle Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty

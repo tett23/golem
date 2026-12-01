@@ -687,12 +687,11 @@ golem-doc はこの三つに依存せず、golem-bibliography と golem-numerals
 必須の値が無い片は句読点ごと省き、`?` のある差し込みは値だけを省く。
 数として読めない値には数の表記を当てず、そのまま書く。
 
-`renderBibliographyFragments` は、欄の値とリテラルの断片を分け、欄名を保持する。
-片を省く規則と数の表記は文字列を返す API と共通で、書式の解釈を二重に持たない。
-`renderBibliographyFragmentsWith` は、値を引く関数に、差し込みで明示した数の表記も渡す。
+`renderBibliographyFragmentsDeferring` は、欄の値とリテラルの断片を分け、欄名を保持する。
+片を省く規則と数の表記は一つの関数だけが持ち、書式の解釈を二重に持たない。
+値を引く関数には、差し込みで明示した数の表記も渡す。
 呼出側は、`{month}` に月名を、`{month:kanji}` に数の月を返せる。
 必須の値が無いかどうかも、その差し込みの表記で選んだ値で判定する。
-既存の `renderBibliographyFragments` は、数の表記によらず同じ値を使う。
 `bibliographyEntryParts` は、断片の欄名に対応する文字スタイルを `EntryStyled` にし、句読点はスタイルの外に保つ。
 `URL` の欄は `EntryUrl` を保ち、文字スタイルの中でも従来の URL の扱いを使う。
 HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は `CharStyle` のインラインにする。
@@ -731,8 +730,6 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 省略を示す接尾の文字列は、前の空きや区切りも含め、呼出側が指定する。
 この API は、宣言で省略したキーの既定値を決めない。
 
-`applyBibliographyNames` と `applyBibliographyNameList` は、呼出側の完全なオプションに、宣言で書いたキーだけを重ねる。
-`et-al` の値を接尾辞へ写す関数も、呼出側が渡す。
 `bibliographyEditorLabel` は、明示した単数と複数のラベルから編者の人数に合うものを返し、編者がいなければ値を返さない。
 
 文献の並べ替えは `Golem.Assemble.BibliographySort` が、項目とそのキーを一緒に動かす安定ソートで行う。
@@ -9779,7 +9776,7 @@ Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録
 `Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
 型付きの宣言では、一覧の片と文字スタイルは従来の `BibliographyType` と `bsTypes` に保ち、種類ごとの引用の三つの書式は `bsTypeCitations` に保持する。
 TOML の同じ種類の表から読み、一覧と引用の表の選択には `bibliographyTypeNameFor` を共用する。
-`Golem.Assemble.BibliographyRecords.formatBibliographySubsequentCitationWithSuffix` は、`note` モードの二度目以降の引用に使う書式を選ぶ API である。
+`Golem.Assemble.BibliographyRecords.formatBibliographyCitationFormWithSuffix` に `SubsequentCitationForm` を渡すと、`note` モードの二度目以降の引用に使う書式を選ぶ。
 選んだ種類の `subsequent`、全体の `subsequent`、全体の `citation` の順に選び、種類の `citation` へは戻さない。
 選んだ種類があれば `types.default` の `subsequent` へは戻さず、明示した空配列は空の片として保つ。
 最初の注の表示番号は呼出側から受け取り、`{first-note}` にはこの番号を指定した数の表記で組む。
@@ -9827,7 +9824,7 @@ PDF は脚注と傍注の本文、章末の脚注と後注の各段落へ、出�
 字幅の判定と描画のために同じ引用を繰り返し参照しても、この順は変わらない。
 PDF のルビの親文字に含まれる引用は出現順に数えるが、字面の生成はまだ接続していない。
 
-`formatBibliographyDeferredSubsequentCitationWithSuffix` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
+`DeferredSubsequentCitationForm` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
 型付きの片を渡すライブラリの PDF 経路では、ページ別脚注の原稿位置と S1 の番号の両方で注を照合し、既存の確定番号へ差し替える。
 原稿位置が同じ別の注も区別し、参照から新しい注の呼出印を作らない。
 このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03006](diagnostics.md#g03006) で PDF の生成を中止する。

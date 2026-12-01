@@ -8,10 +8,7 @@ module Golem.Assemble.BibliographyFormats
     parseBibliographyPiece,
     bibliographyPieceFields,
     bibliographyPieceNumberNotations,
-    renderBibliographyPieces,
     BibliographyFragment (..),
-    renderBibliographyFragments,
-    renderBibliographyFragmentsWith,
     renderBibliographyFragmentsDeferring,
     bibliographyEntryParts,
     bibliographyDoubledPeriods,
@@ -56,23 +53,9 @@ parseBibliographyPiece names source = do
             then Right (NumberSlot (FieldSlot name optional))
             else Left (unknownSlot ("未知の差し込みです: {" <> written <> "}"))
 
-{- | Concatenates the retained pieces. A missing required value removes
-its entire piece, including punctuation; optional values alone vanish.
-Empty values count as missing. Values are literal text, never formats.
-An integer uses the requested notation; other values stay as written.
--}
-renderBibliographyPieces :: (Text -> Maybe Text) -> [BibliographyPiece] -> Either Text Text
-renderBibliographyPieces value = fmap (T.concat . map text) . renderBibliographyFragments value
-  where
-    text (BibliographyLiteral t) = t
-    text (BibliographyField _ t) = t
-
 -- | Literal punctuation, or a formatted value retaining its field identity.
 data BibliographyFragment = BibliographyLiteral !Text | BibliographyField !Text !Text
   deriving stock (Eq, Show)
-
-renderBibliographyFragments :: (Text -> Maybe Text) -> [BibliographyPiece] -> Either Text [BibliographyFragment]
-renderBibliographyFragments value = renderBibliographyFragmentsWith (const . value)
 
 {- | Apply per-field character styles without styling adjacent punctuation.
 URL fields keep the existing URL behavior of each output.
@@ -84,13 +67,14 @@ bibliographyEntryParts styles = map $ \case
     let part = if name == "URL" then EntryUrl text else EntryText text
      in maybe part (\style -> EntryStyled style [part]) (Map.lookup name styles)
 
-{- | Field lookup can distinguish a plain value from an explicit number
-notation, for example a month label from its numeric month (root ADR 0470).
--}
-renderBibliographyFragmentsWith :: (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [BibliographyFragment]
-renderBibliographyFragmentsWith value = fmap (map fst) . renderBibliographyFragmentsDeferring (const False) value
+{- | Render the retained pieces. A missing required value removes its
+entire piece, including punctuation; optional values alone vanish. Empty
+values count as missing. Values are literal text, never formats. An
+integer uses the requested notation; other values stay as written. Field
+lookup can distinguish a plain value from an explicit number notation,
+for example a month label from its numeric month (root ADR 0470).
 
-{- | Keep a selected field's literal value and explicit notation for a later
+Keep a selected field's literal value and explicit notation for a later
 numbering pass. Other fields use the existing formatting and range checks.
 Missing fields and conditional pieces are resolved before deferral.
 -}

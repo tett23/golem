@@ -104,3 +104,7 @@ foldPath = foldr (\scope rest -> case scope of ScopeKey key -> key <> (if rest =
 
 assertContains :: Text -> [Text] -> Assertion
 assertContains key result = assertBool (show (key, result)) (key `elem` result)
+
+-- | The declaration with every key omitted (root ADR 0495: a test fixture).
+emptyBibliographyStyle :: BibliographyStyle d
+emptyBibliographyStyle = BibliographyStyle Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
