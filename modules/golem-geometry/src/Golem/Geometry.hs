@@ -22,7 +22,6 @@ module Golem.Geometry
     solidStroke,
     Rect (..),
     rectPath,
-    insideRect,
     PathDataError (..),
     parsePathData,
   )
@@ -85,15 +84,6 @@ data Rect = Rect {rectX :: !Sp, rectY :: !Sp, rectW :: !Sp, rectH :: !Sp}
 -- | The rectangle as a closed path: from its lower left corner counterclockwise.
 rectPath :: Rect -> Path
 rectPath (Rect x y w h) = Path [SubPath (x, y) [LineTo (x + w, y), LineTo (x + w, y + h), LineTo (x, y + h)] True]
-
--- | Whether a point is in the rectangle, its edges included.
-insideRect :: Rect -> (Rational, Rational) -> Bool
-insideRect (Rect x y w h) (px, py) =
-  let x0 = toRational (unSp (min x (x + w)))
-      x1 = toRational (unSp (max x (x + w)))
-      y0 = toRational (unSp (min y (y + h)))
-      y1 = toRational (unSp (max y (y + h)))
-   in x0 <= px && px <= x1 && y0 <= py && py <= y1
 
 -- | Why path data cannot be read: the offset of the character in the text, and what is wrong there.
 data PathDataError = PathDataError {pdeOffset :: !Int, pdeReason :: !Text}

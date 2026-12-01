@@ -356,6 +356,14 @@ ruled b a = HtmlParaStyle Nothing False 0 "0" "0" noFeatures b a defaultAlignDec
 plainPara :: HtmlParaStyle
 plainPara = HtmlParaStyle Nothing False 0 "0em" "0em" noFeatures Nothing Nothing defaultAlignDecls 0 0 "0em" [] Nothing Nothing Nothing Nothing Nothing
 
+-- | Features that set none of the keys of the spacing of characters.
+noFeatures :: HtmlFeatures
+noFeatures = HtmlFeatures Nothing Nothing Nothing Nothing []
+
+-- | A face that sets neither a font nor a size.
+noFace :: Face
+noFace = Face Nothing Nothing
+
 -- | The rules of the CSS that have a declaration of the keys of docs/adr/0189, but those of the cells of tables.
 alignSpaceLines :: HtmlConfig -> [Text]
 alignSpaceLines cfg = [l | l <- cssLines "" cfg, not (".align-" `T.isPrefixOf` l), any (`T.isInfixOf` l) ["text-align: justify", "text-align: start", "text-align: end", "text-align: center", "text-align: left", "text-align: right", "padding-inline-end", "margin-block-start"]]

@@ -18,6 +18,7 @@ import Golem.Doc.Cbor (documentTerm)
 import Golem.Doc.IR hiding (abiVersion)
 import Golem.Plugin
 import Golem.Syntax
+import Golem.TestSupport.Wat (watToWasm)
 import Support (callSpan, cbor)
 import Test.Tasty
 import Test.Tasty.HUnit

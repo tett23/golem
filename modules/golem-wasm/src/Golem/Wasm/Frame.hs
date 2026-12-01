@@ -16,7 +16,6 @@ stopped it). Status 1: the input could not be read; both lengths are 0.
 module Golem.Wasm.Frame
   ( FrameError (..),
     readFiles,
-    writeFiles,
     Result (..),
     writeResult,
     respond,
@@ -101,12 +100,6 @@ firstDuplicate paths = case [(i, p) | _ : (p, i) : _ <- groupBy ((==) `on` fst) 
   [] -> Nothing
   again -> Just (snd (minimum again))
 
--- | The input frame of files, for hosts and the tests.
-writeFiles :: [(FilePath, ByteString)] -> ByteString
-writeFiles = BL.toStrict . B.toLazyByteString . foldMap one
-  where
-    one (p, c) = let raw = encodeUtf8 p in sized raw <> sized c
-
 -- | What a call of the entry point returns.
 data Result
   = -- | the PDF, when one was made, and the JSON of the diagnostics
@@ -154,10 +147,6 @@ isNormalized p = normalizeRelative p == Just p
     splitOn s = case break (== '/') s of
       (a, []) -> [a]
       (a, _ : rest) -> a : splitOn rest
-
--- | UTF-8 of a string; a lone surrogate becomes U+FFFD, as in text.
-encodeUtf8 :: String -> ByteString
-encodeUtf8 = BL.toStrict . B.toLazyByteString . B.stringUtf8
 
 {- | Strict UTF-8 (RFC 3629): no overlong form, no surrogate, nothing above
 U+10FFFF, nothing truncated.

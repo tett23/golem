@@ -1,5 +1,6 @@
 module BibliographyCitationsSpec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map

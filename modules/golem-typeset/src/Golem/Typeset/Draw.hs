@@ -5,10 +5,9 @@ module Golem.Typeset.Draw
     fitCharacterDiagnostics,
     renderPdfStructure,
     renderPdfLeafTexts,
-    renderPdfWithTree,
-    renderPdfWithDests,
     renderPdfAllReusing,
     orphanErrors,
+    linkDestinationErrors,
     folioText,
     pdfPageLabels,
   )
@@ -79,35 +78,6 @@ renderPdfLeafTexts version provider inp = fmap (\(_, _, _, st, _) -> snd st) <$>
 -- | The structure tree as text, and the texts of its leaves ('renderPdfLeafTexts'), for the tests.
 type Structure = (Text, [(P.LeafId, Text, Text)])
 
-{- | 'renderPdf' with the structure tree changed by a function before the
-PDF is checked and written: for the tests only, as a stand-in for a
-mistake of Golem that leaves drawn content out of the tree (G07107,
-docs/adr ADR 0216).
--}
-renderPdfWithTree :: (P.StructElem -> P.StructElem) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ByteString)
-renderPdfWithTree tamper version provider inp = fmap (\(bytes, _, _, _, _) -> bytes) <$> renderPdfAllWith untouched {tmTree = tamper} version provider inp
-
-{- | 'renderPdf' with the destinations of the links inside the document
-changed by a function before they are used: for the tests only, as a
-stand-in for a mistake of Golem that leaves a destination out of the table
-(G07120, docs/adr/0267).
--}
-renderPdfWithDests :: (Map LinkDest P.Dest -> Map LinkDest P.Dest) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ByteString)
-renderPdfWithDests tamper version provider inp = fmap (\(bytes, _, _, _, _) -> bytes) <$> renderPdfAllWith untouched {tmDests = tamper} version provider inp
-
-{- | What the tests change before the PDF is checked and written: the
-structure tree (G07107, docs/adr ADR 0216) and the destinations of the
-links inside the document (G07120, docs/adr/0267).
--}
-data Tamper = Tamper
-  { tmTree :: P.StructElem -> P.StructElem,
-    tmDests :: Map LinkDest P.Dest -> Map LinkDest P.Dest
-  }
-
--- | Nothing changed.
-untouched :: Tamper
-untouched = Tamper id id
-
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
 @printed@, and that for the screen, with the PDF/UA of [targets.pdf-screen],
 when it is given; without the PDF for print, its output intent is not read
@@ -119,7 +89,7 @@ Producer and the instance ID (docs/adr/0192). The view is lazy: golem
 build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing True untouched (PdfOutputs printed screen) version provider inp
+renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing True (PdfOutputs printed screen) version provider inp
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -132,18 +102,14 @@ printOnly = PdfOutputs True Nothing
 
 -- | The PDF, its notices, its view, its structure tree as text with the texts of its leaves, and where its pages start.
 renderPdfAll :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAll = renderPdfAllWith untouched
-
--- | 'renderPdfAll' with the structure tree or the destinations changed by functions (the tests of G07107 and G07120 only).
-renderPdfAllWith :: Tamper -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllWith = renderPdfAllUsing True
+renderPdfAll = renderPdfAllUsing True
 
 {- | 'renderPdfAll' with the compositions of the units that did not change
 reused between the rounds of S2 or not, for the tests that compare the two
 (docs/adr ADR 0251).
 -}
 renderPdfAllReusing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllReusing reuse = renderPdfAllUsing reuse untouched
+renderPdfAllReusing = renderPdfAllUsing
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -197,14 +163,14 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-renderPdfAllUsing :: Bool -> Tamper -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllUsing reuse tamper version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing reuse tamper printOnly version provider inp
+renderPdfAllUsing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
+renderPdfAllUsing reuse version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing reuse printOnly version provider inp
 
 {- | 'renderPdfAllUsing' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: Bool -> Tamper -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing reuse tamper (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: Bool -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -229,8 +195,8 @@ renderPdfOutputsUsing reuse tamper (PdfOutputs printed screen) version provider 
                 [] -> do
                   -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                   screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView tamper version PrintPdf inp geom fonts layout intent
-                      screenView = [writeDocumentView tamper version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
+                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView version PrintPdf inp geom fonts layout intent
+                      screenView = [writeDocumentView version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
                       stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
                   {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                   G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
@@ -381,6 +347,18 @@ orphanErrors fallback units = \case
       k : f : s : e : _ | k == -8 || k == -9, s >= 0, e >= s -> Just (mkSpan (FileId f) s e)
       i : _ | i >= 0 -> Map.lookup i units
       _ -> Nothing
+
+{- | G07120 (docs/adr/0267): one error for the sources whose destinations
+are not among those drawn, the links (their targets and sources, in the
+order drawn) and then the entries of the table of contents, at the first of
+them, with their number. None when every destination is drawn.
+-}
+linkDestinationErrors :: [(LinkTarget, SrcSpan)] -> [TocEntry] -> Map LinkDest d -> [Diagnostic]
+linkDestinationErrors links entries dests = case unreached of
+  [] -> []
+  sp : _ -> [diagnostic "G07120" Error sp ("リンクの元かしおりの項目の行先が、描いたページにありません（" <> T.pack (show (length unreached)) <> " か所）。Golem の誤りです。この入力を添えて報告してください")]
+  where
+    unreached = nub ([sp | (LinkTo d, sp) <- links, Map.notMember d dests] <> [teSpan e | e <- entries, Map.notMember (DestHeading (teSpan e)) dests])
 
 {- | G07105 (docs/adr ADR 0210): a warning for each line drawn past its
 measure, with the message and the facts of G09013, on each page it is
@@ -551,8 +529,8 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Tamper -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View, Structure))
-writeDocumentView tamper version variant inp0 geom fonts layout0 intent =
+writeDocumentView :: Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View, Structure))
+writeDocumentView version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
         PrintPdf -> (inp0, layout0, False)
@@ -612,17 +590,14 @@ writeDocumentView tamper version variant inp0 geom fonts layout0 intent =
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
         LinkTo d -> P.GoTo <$> Map.lookup d dests
-      (structure, linkContents) = first (tmTree tamper) (structureTree (plFlowEnv layout) (plUnits layout) figureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout)))
-      dests = tmDests tamper (destinations origin vertical' drawn layout)
+      (structure, linkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
+      dests = destinations origin vertical' drawn layout
       vertical' = pgVertical geom
       -- the outline: the entries of the table of contents, nested by their levels (docs/adr/0267)
       tocEntries = tocWithinDepth (piBook inp)
       outline = P.outlineFromLevels [(teLevel e, outlineTitle inp e, d) | e <- tocEntries, Just d <- [Map.lookup (DestHeading (teSpan e)) dests]]
       -- G07120: the sources of links and the entries whose destinations are not drawn (docs/adr/0267)
-      unreached = nub ([sp | pd <- drawn, (LinkTo d, _, sp, _) <- pdLinks pd, Map.notMember d dests] <> [teSpan e | e <- tocEntries, Map.notMember (DestHeading (teSpan e)) dests])
-      destErrors = case unreached of
-        [] -> []
-        sp : _ -> [diagnostic "G07120" Error sp ("リンクの元かしおりの項目の行先が、描いたページにありません（" <> T.pack (show (length unreached)) <> " か所）。Golem の誤りです。この入力を添えて報告してください")]
+      destErrors = linkDestinationErrors [(t, sp) | pd <- drawn, (t, _, sp, _) <- pdLinks pd] tocEntries dests
       linkOfLeaf = linksOfLeaves structure
       {- the BBox of the Figure of each figure where it is first drawn, in the
       space of its page, and its placement (docs/adr ADR 0183) -}

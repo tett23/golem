@@ -178,7 +178,7 @@ C のライブラリを呼ぶ関数のうち、エッジで呼べるものは IO
 golem-font の [code: loadFont :: ByteString -> IO (Either FontError Font)] は、golem-typeset の [code: Golem.Typeset.FontProvider] がフォントのファイルを読んだ直後に、IO の中で呼ぶ。
 フォントを開いた時点で決まる値（upem、範囲、PostScript 名、ROS、[code: fontEmBoxCentral]、CID-keyed のフォントの各グリフの CID）は、このときに読んで [code: Font] の値に持たせる。
 PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfOutputs] が組版を終えた後に、使ったグリフの表から呼ぶ。
-golem-plugin の [code: loadPlugin] と、テストでだけ使う [code: watToWasm] も IO である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
+golem-plugin の [code: loadPlugin] も IO である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 
 エッジに出せないのは、組版と評価の内側から、進み具合に応じて呼ぶものである。
 何を問い合わせるかは組版が進むまで決まらないので、先に読んでおくことができない。
@@ -235,7 +235,7 @@ C の関数を呼ぶ [code: foreign import] は、[code: safe] か [code: unsafe
 そのあいだに GC の同期が起きると、ほかのすべての capability が、その呼び出しが終わるまで待たされる。
 [code: safe] の呼び出しは、capability を手放してから C の関数に入るので、ほかのスレッドは止まらない。
 [code: golem] は [code: -threaded -N] で動き、LSP も同じ実行ファイルの中で動くので、長い [code: unsafe] の呼び出しは、LSP の応答や並べて組む段落をまとめて遅らせる。
-そこで、プラグインのコンパイル（[code: golem_plugin_load]）、WAT から wasm への変換（[code: golem_wat2wasm]）、フォントを開くこと（[code: golem_font_open]）、サブセットを作ること（[code: golem_font_subset]）は、[code: safe] で呼ぶ。
+そこで、プラグインのコンパイル（[code: golem_plugin_load]）、フォントを開くこと（[code: golem_font_open]）、サブセットを作ること（[code: golem_font_subset]）は、[code: safe] で呼ぶ。
 どれもプラグインかフォントの数だけしか呼ばないので、[code: safe] の費用は無視できる。
 
 [code: unsafe] で呼んでよいのは、次の三つのどれかに当たる呼び出しだけである。
@@ -316,7 +316,7 @@ Golem はこれらを入力から純粋に計算する。
 - EPUB の zip のエントリには、時刻として 0 を渡している（[code: writeEpub]）。
 
 乱数を使うのは [code: golem new] だけで、その乱数も golem-cli の [code: app/Main.hs] が [code: UUID.nextRandom] で作る。
-golem-driver の [code: templateFiles] は、その UUID を引数の文字列として受け取る純粋な関数である。
+golem-driver の [code: templateFilesFor] は、その UUID を引数の文字列として受け取る純粋な関数である。
 乱数はコマンドの入口で一度だけ作り、ライブラリの側には値として渡している。
 
 ## 純粋性が保証しないこと

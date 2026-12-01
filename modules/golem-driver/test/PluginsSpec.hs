@@ -18,7 +18,7 @@ import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File (EvalResult (..), PluginHook (..))
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Evaluate.Plugins (LoadedPlugins (..), loadPlugins)
-import Golem.Plugin (HostContext (..), maxDataBytes, watToWasm)
+import Golem.Plugin (HostContext (..), maxDataBytes)
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Project.Files (diskFiles)
@@ -28,6 +28,7 @@ import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Env (withEnv)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Golem.TestSupport.Wat (needsWat2wasm, watToWasm)
 import Golem.Typeset (PdfInput (..))
 import Support
 import System.Directory (createDirectoryIfMissing, createFileLink, listDirectory)
@@ -1258,209 +1259,211 @@ epubFormsTests =
         assertBool (T.unpack back) (all (`T.isInfixOf` back) ["組版", "行分割"])
   ]
 
+{- | The tests of the plugins. Those that serve a plugin written in wat
+need wat2wasm, and are a SKIP without it (root ADR 0495); the sample
+plugins of plugins/wasm need nothing.
+-}
 pluginTests :: [TestTree]
 pluginTests =
-  channelTests
-    <> dataTests
-    <> localPluginTests
-    <> anyDataTests
-    <> checkDataTests
+  map needsWat2wasm (channelTests <> dataTests <> localPluginTests <> anyDataTests <> checkDataTests)
     <> [testGroup "the sample plugin glossary (docs/adr/0126)" glossaryTests]
     <> [testGroup "the fixture epub-forms (docs/adr ADR 0232)" epubFormsTests]
     <> [testGroup "the sample plugin sou-ruby (docs/adr/0130)" souRubyTests]
     <> [testGroup "the sample plugin first-ruby (docs/adr/0131)" firstRubyTests]
-    <> contextTests
+    <> map needsWat2wasm contextTests
     <> kansujiTests
     <> autoTcyTests
     <> tsvTableTests
-    <> blockCommandTests
-    <> blockOverrideTests
+    <> map needsWat2wasm (blockCommandTests <> blockOverrideTests)
     <> pluginFigureTests
-    <> [ testCase "a filter runs over the declared files and keeps the output" $ do
-           plain <- buildAndRead Dev "build/text/horizontal/chapters/01.txt"
-           filtered <- withPluginProject pluginDecl $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
-             BL.fromStrict <$> BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
-           filtered @?= plain,
-         testCase "G06009: a command whose answer is invalid names the command, at the call" $
-           withPluginProject pluginDecl $ \tmp -> do
-             BS.appendFile (tmp </> "chapters/02.gm") "\n[broken: x]\n"
-             r <- build (defaultOptions tmp)
-             case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
-               [d] -> do
-                 assertBool (show d) ("identity.broken: " `T.isPrefixOf` diagMessage d)
-                 Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
-                 assertBool (show d) (spanStart (diagSpan d) > 0)
-               ds -> assertFailure (show ds),
-         testCase "G06009: a filter that fails points at the top of the file it was applied to" $
-           withPlugins [("loop", "loop-filter.wat")] (pluginDeclOf "loop" "" <> filterDecl "loop" "spin") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
-               [d] -> do
-                 assertBool (show d) ("loop.spin: " `T.isPrefixOf` diagMessage d)
-                 Just (diagSpan d) @?= topOf r "chapters/01.gm"
-               ds -> assertFailure (show ds),
-         -- docs/adr ADR 0101
-         testCase "G06100: a command that writes NaN, Infinity or -Infinity in a deferred expression, at the call" $
-           mapM_
-             ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "") $ \tmp -> do
-                 BS.appendFile (tmp </> "chapters/02.gm") ("\n[" <> TE.encodeUtf8 name <> "]\n")
-                 r <- build (defaultOptions tmp)
-                 case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
-                   [d] -> do
-                     diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
-                     Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
-                   ds -> assertFailure (show ds)
-             )
-             nonFinite,
-         testCase "G06100: a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the top of the file" $
-           mapM_
-             ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "" <> filterDecl "nf" (TE.encodeUtf8 name)) $ \tmp -> do
-                 r <- build (defaultOptions tmp)
-                 case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
-                   [d] -> do
-                     diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
-                     Just (diagSpan d) @?= topOf r "chapters/01.gm"
-                   ds -> assertFailure (show ds)
-             )
-             nonFinite,
-         testCase "G06002: a plugin missing from the lock, or with another URL there" $
-           withPluginProject pluginDecl $ \tmp -> do
-             locked <- TIO.readFile (tmp </> "plugins.lock")
-             BS.writeFile (tmp </> "plugins.lock") ""
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= [(DiagnosticCode "G06002", "plugins.lock にないプラグインです。golem plugin lock を実行してください: identity")])
-             r' <- withEnv "XDG_CACHE_HOME" (tmp </> "empty-cache") $ build (defaultOptions tmp) {optCheckOnly = True}
-             map diagCode (brDiagnostics r') @?= [DiagnosticCode "G06002"]
-             TIO.writeFile (tmp </> "plugins.lock") (T.replace "identity.wasm" "other.wasm" locked)
-             r'' <- build (defaultOptions tmp)
-             atManifestTop r'' >>= (@?= [(DiagnosticCode "G06002", "plugins.lock の URL が manifest.toml と違います。golem plugin lock を実行してください: identity")]),
-         testCase "root ADR 0461 I4: G06002, and G02282 in place of G02022 for the commands after a plugin fails to load" $
-           withPluginProject pluginDecl $ \tmp -> do
-             BS.writeFile (tmp </> "plugins.lock") ""
-             BS.appendFile (tmp </> "chapters/02.gm") "\n[broken: x]\n"
-             r <- build (defaultOptions tmp)
-             map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02282", DiagnosticCode "G06002"],
-         testCase "G06003: an uncached plugin asks for golem plugin fetch" $
-           withPluginProject pluginDecl $ \tmp -> do
-             r <- withEnv "XDG_CACHE_HOME" (tmp </> "empty-cache") $ build (defaultOptions tmp)
-             atManifestTop r >>= (@?= [(DiagnosticCode "G06003", "キャッシュにないプラグインです。golem plugin fetch を実行してください: identity")]),
-         testCase "G06004: a cached plugin that does not match its hash" $
-           withPluginProject pluginDecl $ \tmp -> do
-             cache <- defaultCacheDir
-             files <- listDirectory cache
-             forM_ files $ \f -> do
-               b <- BS.readFile (cache </> f)
-               BS.writeFile (cache </> f) (BS.cons (BS.head b + 1) (BS.tail b))
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= [(DiagnosticCode "G06004", "キャッシュの配布物のハッシュが plugins.lock と一致しません: identity")]),
-         testCase "G06005: a plugin that cannot be loaded" $
-           withPlugins [("imports", "imports.wat")] (pluginDeclOf "imports" "") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             ds <- atManifestTop r
-             map fst ds @?= [DiagnosticCode "G06005"]
-             assertBool (show ds) (all (T.isPrefixOf "imports: プラグインが import を要求しています" . snd) ds),
-         testCase "G06006: one per command, naming the plugins in order" $
-           withPlugins [("b", "identity.wat"), ("a", "identity.wat")] (pluginDeclOf "b" "" <> pluginDeclOf "a" "") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= [(DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: broken（a、b）")]),
-         testCase "G06007: a collision with a built-in command, each of which may be overridden (root ADR 0471)" $
-           withPlugins [("names", "builtin-names.wat")] (pluginDeclOf "names" "") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             ds <- atManifestTop r
-             sort ds
-               @?= sort
-                 [ (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.ruby"),
-                   (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.note"),
-                   (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.link")
-                 ],
-         testCase "G06008: one per name in overrides" $ do
-           let g06008 m = [(DiagnosticCode "G06008", m)]
-           withPluginProject (pluginDeclWith "overrides = [\"ruby\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= g06008 "プラグインが提供していないコマンドを overrides に書いています: identity.ruby")
-           withPluginProject (pluginDeclWith "overrides = [\"xyz\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= g06008 "プラグインが提供していないコマンドを overrides に書いています: identity.xyz")
-           -- note and link may be overridden since root ADR 0471
-           -- (the chapters then call the plugin, which answers nothing: diagnostics of their own)
-           withPlugins [("names", "builtin-names.wat")] (pluginDeclOf "names" "overrides = [\"note\", \"ruby\", \"link\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             filter (`elem` [DiagnosticCode "G06007", DiagnosticCode "G06008"]) (map diagCode (brDiagnostics r)) @?= [],
-         -- docs/adr ADR 0031, root ADR 0471
-         testCase "root ADR 0471 I5: overrides = [\"code\"], [\"aki\"] and [\"cite\"] load" $ do
-           withPlugins [("cd", "override-code.wat")] (pluginDeclOf "cd" "overrides = [\"code\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             brDiagnostics r @?= []
-           withPlugins [("ak", "override-aki.wat")] (pluginDeclOf "ak" "overrides = [\"aki\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= [])
-           withPlugins [("ct", "override-cite.wat")] (pluginDeclOf "ct" "overrides = [\"cite\"]\n") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             atManifestTop r >>= (@?= []),
-         testCase "evPluginCommands: the names of the commands of the plugins" $
-           withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
-             e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
-             evPluginCommands e @?= ["broken"],
-         testCase "with a syntax error the plugins are loaded: their names, the hook of evReevaluate and their diagnostics" $ do
-           withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
-             TIO.appendFile (tmp </> "chapters/01.gm") "\n[broken: x]\n"
-             TIO.appendFile (tmp </> "chapters/02.gm") "\n本文の [b\n"
-             e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
-             evPluginCommands e @?= ["broken"]
-             case [(fid, sf) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "chapters/01.gm"] of
-               [(fid, sf)] -> do
-                 let codes = map diagCode (erDiagnostics (evReevaluate e fid sf))
-                 assertBool (show codes) (DiagnosticCode "G02022" `notElem` codes)
-                 codes @?= [DiagnosticCode "G02002", DiagnosticCode "G02002", DiagnosticCode "G06009"]
-               other -> assertFailure (show (map fst other))
-           withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
-             TIO.appendFile (tmp </> "chapters/02.gm") "\n本文の [b\n"
-             BS.writeFile (tmp </> "plugins.lock") ""
-             e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
-             let codes = map diagCode (evDiagnostics e)
-             assertBool (show codes) (DiagnosticCode "G06002" `elem` codes)
-             assertBool (show codes) (any (\(DiagnosticCode c) -> "G01" `T.isPrefixOf` c) codes)
-             evPluginCommands e @?= [],
-         testCase "Golem ADR 0330 F1: undeclared plugin and missing filter use distinct codes and value positions" $ do
-           withPluginProject (pluginDeclOf "identity" "" <> filterDecl "ghost" "x") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             [(diagCode d, diagMessage d) | d <- filter isError (brDiagnostics r)] @?= [(DiagnosticCode "G06010", "宣言されていないプラグインです: ghost（フィルタ ghost.x）")]
-             manifest <- BS.readFile (tmp </> "manifest.toml")
-             map (spanStart . diagSpan) (filter isError (brDiagnostics r)) @?= [BS.length (fst (BS.breakSubstring "\"ghost\"" manifest))]
-           withPluginProject (pluginDeclOf "identity" "" <> filterDecl "identity" "nope") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             manifest <- BS.readFile (tmp </> "manifest.toml")
-             map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G06107"]
-             map (spanStart . diagSpan) (filter isError (brDiagnostics r)) @?= [BS.length (fst (BS.breakSubstring "\"nope\"" manifest))],
-         testCase "Golem ADR 0330 F2: a provided filter has no declaration error" $
-           withPluginProject (pluginDeclOf "identity" "" <> filterDecl "identity" "same") $ \tmp -> do
-             r <- build (defaultOptions tmp)
-             assertBool (show (map diagCode (brDiagnostics r))) (all (\d -> diagCode d `notElem` [DiagnosticCode "G06010", DiagnosticCode "G06107"]) (brDiagnostics r)),
-         testCase "the hook keeps overrides by type and other commands by name (docs/adr ADR 0027)" $ do
-           -- (all names, the names of the overrides): the commands of the plugins
-           -- and the overrides they declare
-           let keysOf plugins extra = withPlugins plugins extra $ \tmp -> do
-                 cache <- defaultCacheDir
-                 lockText <- TIO.readFile (tmp </> "plugins.lock")
-                 m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
-                 hook <- loadPlugins tmp Map.empty cache (FileId 0) (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
-                 let overrides = map builtinName (Map.keys (phOverrides hook))
-                 pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
-           keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))
-           -- root ADR 0471 I5: cite, which a plugin may override since 0471, is a key of the overrides
-           keysOf [("ct", "override-cite.wat")] (pluginDeclOf "ct" "overrides = [\"cite\"]\n") >>= (@?= (["cite"], ["cite"]))
-           keysOf [("identity", "identity.wat")] (pluginDeclOf "identity" "") >>= (@?= (["broken"], [])),
-         testCase "G06011: plugins.lock that cannot be read points into plugins.lock" $
-           withPluginProject pluginDecl $ \tmp -> do
-             BS.writeFile (tmp </> "plugins.lock") "[plugins.identity\nurl = 1\n"
-             r <- build (defaultOptions tmp)
-             map diagCode (brDiagnostics r) @?= [DiagnosticCode "G06011"]
-             assertBool "plugins.lock is a source" (isJust (sourceFileId r "plugins.lock"))
-             map (Just . spanFile . diagSpan) (brDiagnostics r) @?= [sourceFileId r "plugins.lock"]
-       ]
+    <> map needsWat2wasm watPluginTests
   where
+    -- the tests of plugins written in wat (golem-plugin's tests)
+    watPluginTests =
+      [ testCase "a filter runs over the declared files and keeps the output" $ do
+          plain <- buildAndRead Dev "build/text/horizontal/chapters/01.txt"
+          filtered <- withPluginProject pluginDecl $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
+            BL.fromStrict <$> BS.readFile (tmp </> "build/text/horizontal/chapters/01.txt")
+          filtered @?= plain,
+        testCase "G06009: a command whose answer is invalid names the command, at the call" $
+          withPluginProject pluginDecl $ \tmp -> do
+            BS.appendFile (tmp </> "chapters/02.gm") "\n[broken: x]\n"
+            r <- build (defaultOptions tmp)
+            case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
+              [d] -> do
+                assertBool (show d) ("identity.broken: " `T.isPrefixOf` diagMessage d)
+                Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
+                assertBool (show d) (spanStart (diagSpan d) > 0)
+              ds -> assertFailure (show ds),
+        testCase "G06009: a filter that fails points at the top of the file it was applied to" $
+          withPlugins [("loop", "loop-filter.wat")] (pluginDeclOf "loop" "" <> filterDecl "loop" "spin") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
+              [d] -> do
+                assertBool (show d) ("loop.spin: " `T.isPrefixOf` diagMessage d)
+                Just (diagSpan d) @?= topOf r "chapters/01.gm"
+              ds -> assertFailure (show ds),
+        -- docs/adr ADR 0101
+        testCase "G06100: a command that writes NaN, Infinity or -Infinity in a deferred expression, at the call" $
+          mapM_
+            ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "") $ \tmp -> do
+                BS.appendFile (tmp </> "chapters/02.gm") ("\n[" <> TE.encodeUtf8 name <> "]\n")
+                r <- build (defaultOptions tmp)
+                case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
+                  [d] -> do
+                    diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
+                    Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
+                  ds -> assertFailure (show ds)
+            )
+            nonFinite,
+        testCase "G06100: a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the top of the file" $
+          mapM_
+            ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "" <> filterDecl "nf" (TE.encodeUtf8 name)) $ \tmp -> do
+                r <- build (defaultOptions tmp)
+                case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
+                  [d] -> do
+                    diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
+                    Just (diagSpan d) @?= topOf r "chapters/01.gm"
+                  ds -> assertFailure (show ds)
+            )
+            nonFinite,
+        testCase "G06002: a plugin missing from the lock, or with another URL there" $
+          withPluginProject pluginDecl $ \tmp -> do
+            locked <- TIO.readFile (tmp </> "plugins.lock")
+            BS.writeFile (tmp </> "plugins.lock") ""
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= [(DiagnosticCode "G06002", "plugins.lock にないプラグインです。golem plugin lock を実行してください: identity")])
+            r' <- withEnv "XDG_CACHE_HOME" (tmp </> "empty-cache") $ build (defaultOptions tmp) {optCheckOnly = True}
+            map diagCode (brDiagnostics r') @?= [DiagnosticCode "G06002"]
+            TIO.writeFile (tmp </> "plugins.lock") (T.replace "identity.wasm" "other.wasm" locked)
+            r'' <- build (defaultOptions tmp)
+            atManifestTop r'' >>= (@?= [(DiagnosticCode "G06002", "plugins.lock の URL が manifest.toml と違います。golem plugin lock を実行してください: identity")]),
+        testCase "root ADR 0461 I4: G06002, and G02282 in place of G02022 for the commands after a plugin fails to load" $
+          withPluginProject pluginDecl $ \tmp -> do
+            BS.writeFile (tmp </> "plugins.lock") ""
+            BS.appendFile (tmp </> "chapters/02.gm") "\n[broken: x]\n"
+            r <- build (defaultOptions tmp)
+            map diagCode (brDiagnostics r) @?= [DiagnosticCode "G02282", DiagnosticCode "G06002"],
+        testCase "G06003: an uncached plugin asks for golem plugin fetch" $
+          withPluginProject pluginDecl $ \tmp -> do
+            r <- withEnv "XDG_CACHE_HOME" (tmp </> "empty-cache") $ build (defaultOptions tmp)
+            atManifestTop r >>= (@?= [(DiagnosticCode "G06003", "キャッシュにないプラグインです。golem plugin fetch を実行してください: identity")]),
+        testCase "G06004: a cached plugin that does not match its hash" $
+          withPluginProject pluginDecl $ \tmp -> do
+            cache <- defaultCacheDir
+            files <- listDirectory cache
+            forM_ files $ \f -> do
+              b <- BS.readFile (cache </> f)
+              BS.writeFile (cache </> f) (BS.cons (BS.head b + 1) (BS.tail b))
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= [(DiagnosticCode "G06004", "キャッシュの配布物のハッシュが plugins.lock と一致しません: identity")]),
+        testCase "G06005: a plugin that cannot be loaded" $
+          withPlugins [("imports", "imports.wat")] (pluginDeclOf "imports" "") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            ds <- atManifestTop r
+            map fst ds @?= [DiagnosticCode "G06005"]
+            assertBool (show ds) (all (T.isPrefixOf "imports: プラグインが import を要求しています" . snd) ds),
+        testCase "G06006: one per command, naming the plugins in order" $
+          withPlugins [("b", "identity.wat"), ("a", "identity.wat")] (pluginDeclOf "b" "" <> pluginDeclOf "a" "") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= [(DiagnosticCode "G06006", "複数のプラグインが同じコマンドを提供しています: broken（a、b）")]),
+        testCase "G06007: a collision with a built-in command, each of which may be overridden (root ADR 0471)" $
+          withPlugins [("names", "builtin-names.wat")] (pluginDeclOf "names" "") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            ds <- atManifestTop r
+            sort ds
+              @?= sort
+                [ (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.ruby"),
+                  (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.note"),
+                  (DiagnosticCode "G06007", "組み込みのコマンドと衝突しています（overrides で宣言してください）: names.link")
+                ],
+        testCase "G06008: one per name in overrides" $ do
+          let g06008 m = [(DiagnosticCode "G06008", m)]
+          withPluginProject (pluginDeclWith "overrides = [\"ruby\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= g06008 "プラグインが提供していないコマンドを overrides に書いています: identity.ruby")
+          withPluginProject (pluginDeclWith "overrides = [\"xyz\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= g06008 "プラグインが提供していないコマンドを overrides に書いています: identity.xyz")
+          -- note and link may be overridden since root ADR 0471
+          -- (the chapters then call the plugin, which answers nothing: diagnostics of their own)
+          withPlugins [("names", "builtin-names.wat")] (pluginDeclOf "names" "overrides = [\"note\", \"ruby\", \"link\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            filter (`elem` [DiagnosticCode "G06007", DiagnosticCode "G06008"]) (map diagCode (brDiagnostics r)) @?= [],
+        -- docs/adr ADR 0031, root ADR 0471
+        testCase "root ADR 0471 I5: overrides = [\"code\"], [\"aki\"] and [\"cite\"] load" $ do
+          withPlugins [("cd", "override-code.wat")] (pluginDeclOf "cd" "overrides = [\"code\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            brDiagnostics r @?= []
+          withPlugins [("ak", "override-aki.wat")] (pluginDeclOf "ak" "overrides = [\"aki\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= [])
+          withPlugins [("ct", "override-cite.wat")] (pluginDeclOf "ct" "overrides = [\"cite\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            atManifestTop r >>= (@?= []),
+        testCase "evPluginCommands: the names of the commands of the plugins" $
+          withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
+            e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
+            evPluginCommands e @?= ["broken"],
+        testCase "with a syntax error the plugins are loaded: their names, the hook of evReevaluate and their diagnostics" $ do
+          withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
+            TIO.appendFile (tmp </> "chapters/01.gm") "\n[broken: x]\n"
+            TIO.appendFile (tmp </> "chapters/02.gm") "\n本文の [b\n"
+            e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
+            evPluginCommands e @?= ["broken"]
+            case [(fid, sf) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "chapters/01.gm"] of
+              [(fid, sf)] -> do
+                let codes = map diagCode (erDiagnostics (evReevaluate e fid sf))
+                assertBool (show codes) (DiagnosticCode "G02022" `notElem` codes)
+                codes @?= [DiagnosticCode "G02002", DiagnosticCode "G02002", DiagnosticCode "G06009"]
+              other -> assertFailure (show (map fst other))
+          withPlugins [("identity", "identity.wat")] (pluginDeclOf "identity" "") $ \tmp -> do
+            TIO.appendFile (tmp </> "chapters/02.gm") "\n本文の [b\n"
+            BS.writeFile (tmp </> "plugins.lock") ""
+            e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
+            let codes = map diagCode (evDiagnostics e)
+            assertBool (show codes) (DiagnosticCode "G06002" `elem` codes)
+            assertBool (show codes) (any (\(DiagnosticCode c) -> "G01" `T.isPrefixOf` c) codes)
+            evPluginCommands e @?= [],
+        testCase "Golem ADR 0330 F1: undeclared plugin and missing filter use distinct codes and value positions" $ do
+          withPluginProject (pluginDeclOf "identity" "" <> filterDecl "ghost" "x") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            [(diagCode d, diagMessage d) | d <- filter isError (brDiagnostics r)] @?= [(DiagnosticCode "G06010", "宣言されていないプラグインです: ghost（フィルタ ghost.x）")]
+            manifest <- BS.readFile (tmp </> "manifest.toml")
+            map (spanStart . diagSpan) (filter isError (brDiagnostics r)) @?= [BS.length (fst (BS.breakSubstring "\"ghost\"" manifest))]
+          withPluginProject (pluginDeclOf "identity" "" <> filterDecl "identity" "nope") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            manifest <- BS.readFile (tmp </> "manifest.toml")
+            map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G06107"]
+            map (spanStart . diagSpan) (filter isError (brDiagnostics r)) @?= [BS.length (fst (BS.breakSubstring "\"nope\"" manifest))],
+        testCase "Golem ADR 0330 F2: a provided filter has no declaration error" $
+          withPluginProject (pluginDeclOf "identity" "" <> filterDecl "identity" "same") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            assertBool (show (map diagCode (brDiagnostics r))) (all (\d -> diagCode d `notElem` [DiagnosticCode "G06010", DiagnosticCode "G06107"]) (brDiagnostics r)),
+        testCase "the hook keeps overrides by type and other commands by name (docs/adr ADR 0027)" $ do
+          -- (all names, the names of the overrides): the commands of the plugins
+          -- and the overrides they declare
+          let keysOf plugins extra = withPlugins plugins extra $ \tmp -> do
+                cache <- defaultCacheDir
+                lockText <- TIO.readFile (tmp </> "plugins.lock")
+                m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
+                hook <- loadPlugins tmp Map.empty cache (FileId 0) (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
+                let overrides = map builtinName (Map.keys (phOverrides hook))
+                pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
+          keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))
+          -- root ADR 0471 I5: cite, which a plugin may override since 0471, is a key of the overrides
+          keysOf [("ct", "override-cite.wat")] (pluginDeclOf "ct" "overrides = [\"cite\"]\n") >>= (@?= (["cite"], ["cite"]))
+          keysOf [("identity", "identity.wat")] (pluginDeclOf "identity" "") >>= (@?= (["broken"], [])),
+        testCase "G06011: plugins.lock that cannot be read points into plugins.lock" $
+          withPluginProject pluginDecl $ \tmp -> do
+            BS.writeFile (tmp </> "plugins.lock") "[plugins.identity\nurl = 1\n"
+            r <- build (defaultOptions tmp)
+            map diagCode (brDiagnostics r) @?= [DiagnosticCode "G06011"]
+            assertBool "plugins.lock is a source" (isJust (sourceFileId r "plugins.lock"))
+            map (Just . spanFile . diagSpan) (brDiagnostics r) @?= [sourceFileId r "plugins.lock"]
+      ]
     pluginDecl = pluginDeclWith ""
     -- the commands and filters of nonfinite.wat and the values they write (docs/adr ADR 0101)
     nonFinite :: [(T.Text, T.Text)]

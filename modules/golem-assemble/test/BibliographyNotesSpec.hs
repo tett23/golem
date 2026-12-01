@@ -1,5 +1,6 @@
 module BibliographyNotesSpec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Golem.Assemble

@@ -6,7 +6,6 @@ module Golem.Pdf.X4
     PdfALevel (..),
     PdfUaPart (..),
     xmpPacket,
-    checkPdfX,
     uuidText,
     X4Problem (..),
     verify,
@@ -22,7 +21,6 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Pdf.Object
 import Golem.Pdf.Paint (unembeddedFonts)
-import Golem.Pdf.Rect (Rect (..))
 import Golem.Syntax.Text (escapeXml)
 import Text.Printf (printf)
 
@@ -142,19 +140,6 @@ xmpPacket mpx ua title producer (y, m, d) docId inst =
                "</x:xmpmeta>",
                "<?xpacket end=\"w\"?>"
              ]
-
-{- | The page box requirements: a TrimBox on every page, the BleedBox
-inside the MediaBox, the TrimBox inside the BleedBox. Returns the
-numbers (from 1) of the pages that break them.
--}
-checkPdfX :: [(Rect, Rect, Rect)] -> [Int]
-checkPdfX boxes =
-  [ i
-  | (i, (media, trim, bleed)) <- zip [1 ..] boxes,
-    not (inside bleed media && inside trim bleed)
-  ]
-  where
-    inside (Rect x y w h) (Rect ox oy ow oh) = x >= ox && y >= oy && x + w <= ox + ow && y + h <= oy + oh
 
 -- ------------------------------------------------------------------ verify
 

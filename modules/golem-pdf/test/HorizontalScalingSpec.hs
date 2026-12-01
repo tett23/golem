@@ -13,7 +13,9 @@ module HorizontalScalingSpec (tests) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
+import Data.ByteString.Lazy qualified as BL
 import Data.List (mapAccumL)
 import Data.Map.Strict qualified as Map
 import Golem.Pdf.Rect (Rect (..))
@@ -70,8 +72,9 @@ font = FontRef 7
 size :: Sp
 size = 10 * 65536
 
+-- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 stream :: [Mark] -> ByteString
-stream = contentStream (Map.fromList [(font, 1)]) Map.empty
+stream = BL.toStrict . B.toLazyByteString . foldMap (markBuilder (Map.fromList [(font, 1)]) Map.empty Map.empty)
 
 -- | Each glyph a mark draws, with the scaling it is drawn with, in order.
 expected :: Mark -> [(GlyphId, Rational)]
