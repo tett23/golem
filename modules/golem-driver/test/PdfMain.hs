@@ -9,6 +9,7 @@ import FontInstanceSpec qualified
 import FrameWritingModeSpec (frameWritingModeTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import GutterFramesSpec (gutterFramesTests)
 import LinkSpec (linkTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
@@ -52,6 +53,7 @@ tests =
       specimenGeometryTests,
       tateChuYokoTests,
       frameWritingModeTests,
+      gutterFramesTests,
       expansionTests,
       codeFontTests,
       openTypeFeaturesTests,

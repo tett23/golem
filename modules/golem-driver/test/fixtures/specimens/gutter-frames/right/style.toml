@@ -1,0 +1,43 @@
+# のどを越えるテキストフレームの見本：右綴じの横組みの本（root ADR 0492）
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+# 版面は天から 21mm、20 行で 134mm まで。その下の余白に縦組みのフレームを置く
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 20
+line-pitch = "16pt"
+position = { top = "60pt", gutter = "60pt" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+# フレームの段落：字下げを持たない
+[paragraph-styles.framed]
+first-line-indent = "0zw"
+
+# 原稿の @frame で置く横組みのフレーム：天の余白で、小口から 50mm、幅 160mm なので、のどを 62mm 越えて隣のページに続く
+[frames.spread-title]
+x = "50mm"
+y = "8mm"
+width = "160mm"
+height = "12mm"
+x-from = "outside"
+paragraph-style = "framed"
+
+# 原稿の @frame で置く縦組みのフレーム：版面の下で、小口から 110mm、幅 70mm なので、のどを 32mm 越える
+[frames.tate-band]
+x = "110mm"
+y = "145mm"
+width = "70mm"
+height = "45mm"
+x-from = "outside"
+writing-mode = "vertical"
+paragraph-style = "framed"
+
+[masters.body]

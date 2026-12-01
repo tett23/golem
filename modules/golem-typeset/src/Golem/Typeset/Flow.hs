@@ -162,7 +162,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Layout.Sidenotes (SidenoteError (..), placeSidenotes)
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..), layoutTable)
 import Golem.Layout.Wrap (Exclusion (..), PlacedOutline (..), exclusion, lineTake, outlinedExclusion, placeOutline)
-import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, gutterSide, gutterSideFor, pageGeometry, pgBindingRight, sidenoteAreaFor, typeAreaFor)
+import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, gutterSide, gutterSideFor, pageGeometry, pgBindingRight, sidenoteAreaFor, spreadPartner, typeAreaFor)
 import Golem.Length qualified as L
 import Golem.Numerals (circled)
 import Golem.Numerals.Format (renderMarkFormat)
@@ -2264,11 +2264,33 @@ besideLines built =
    in Map.fromList [(lid, (uSpan u, Map.lookup lid narrow >>= exclusionOf u off distance k)) | (u, firstLine, count, off, distance) <- paragraphs, (k, lid) <- zip [0 ..] (take count [firstLine ..])]
 
 {- | The frames of wrap around of the master page of each page (root ADR
-0438): by page number, each by its name and its bounding rectangle on a
-page.
+0438), and those of the master page of the other page of its spread moved
+onto it (root ADR 0492): by page number, each by its name and its bounding
+rectangle on a page.
 -}
 aroundFramesByPage :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int [(Text, Int -> Rect)]
-aroundFramesByPage inp geom built pages = Map.map (maybe [] (aroundFramesOf inp geom)) (pageMastersOf inp geom built pages)
+aroundFramesByPage inp geom built pages =
+  let masters = pageMastersOf inp geom built pages
+   in Map.mapWithKey (\n m -> maybe [] (aroundFramesOf inp geom) m <> [(name, const r) | (name, r) <- partnerAroundFrames inp geom masters n]) masters
+
+{- | The frames of wrap around of the master page of the other page of the
+spread of page n (root ADR 0492), each by its name and its bounding
+rectangle moved onto page n by the width of the page: from the master
+pages of the pages of the book by number, which give the number of its
+pages too.
+-}
+partnerAroundFrames :: PdfInput -> PageGeometry -> Map Int (Maybe Text) -> Int -> [(Text, Rect)]
+partnerAroundFrames inp geom masters n =
+  [ (name, r {rectX = rectX r + dx})
+  | Just (total, _) <- [Map.lookupMax masters],
+    Just m <- [spreadPartner (pgLayout geom) total n],
+    Just side <- [gutterSideFor (pgLayout geom) m],
+    let pw = fst (pgPageSize geom)
+        dx = if side == SideRight then negate pw else pw,
+    Just (Just pm) <- [Map.lookup m masters],
+    (name, boundsOn) <- aroundFramesOf inp geom pm,
+    let r = boundsOn m
+  ]
 
 -- | The frames of wrap around of a master page, each by its name and its bounding rectangle on a page (root ADR 0438).
 aroundFramesOf :: PdfInput -> PageGeometry -> Text -> [(Text, Int -> Rect)]
@@ -2327,10 +2349,10 @@ avoidAcross inp geom built n c set ident
           along (Rect cx cy cw ch) (Rect bx by bw bh)
             | pgVertical geom = by < cy + ch && by + bh > cy
             | otherwise = bx < cx + cw && bx + bw > cx
+          -- those of the other page of the spread too, from the round before (root ADR 0492)
+          frames = [boundsOn n | Just m <- [master], (_, boundsOn) <- aroundFramesOf inp geom m] <> map snd (partnerAroundFrames inp geom (asMasters (feAssumed (bFlowEnv built))) n)
        in [ acrossColumn geom col bounds
-          | Just m <- [master],
-            (_, boundsOn) <- aroundFramesOf inp geom m,
-            let bounds = boundsOn n,
+          | bounds <- frames,
             col <- take 1 (drop c (columnSetRects geom n set)),
             rectsOverlap col bounds,
             along (alongOf col) bounds
