@@ -6340,6 +6340,113 @@ sed 's|run-rest-suites.sh "$SUITES"|run-rest-suites.sh "rest-a"|' "$R481/rest.ym
 run sh "$HERE/ci-checks.sh" "$R481/hardcoded.yml" "$R481/modules"
 expect "root ADR 0481 I6: static coverage rejects a hardcoded rest part" 1
 
+
+# ---------------------------------------------------------------- test-only-code.sh
+
+# root ADR 0495: the public names that only the tests use (I1) and the
+# modules named Internal (I5)
+toc() { sh "$HERE/test-only-code.sh" "$@"; }
+: >"$WORK/in"
+run toc --report "$HERE/../.."
+expect "root ADR 0495 I1: the report of the repository exits 0" 0
+TC=$WORK/toc
+# tc_pkg NAME DEPS MODULES: modules/NAME/NAME.cabal with a library of
+# MODULES under src that depends on DEPS (lines of build-depends), and a
+# test suite under test that depends on it
+tc_pkg() {
+  mkdir -p "$TC/modules/$1/src" "$TC/modules/$1/test"
+  printf 'cabal-version: 3.0\nname: %s\nversion: 0.1.0\n\nlibrary\n  hs-source-dirs: src\n  exposed-modules: %s\n  build-depends:\n    , base\n%s\n\ntest-suite %s-test\n  hs-source-dirs: test\n  main-is: Main.hs\n  build-depends:\n    , base\n    , %s\n' \
+    "$1" "$3" "$2" "$1" "$1" >"$TC/modules/$1/$1.cabal"
+}
+mkdir -p "$TC/modules/a/src/A"
+tc_pkg a "" "A A.Internal"
+tc_pkg b "    , a" "B"
+tc_pkg c "" "C"
+cat >"$TC/modules/a/src/A.hs" <<'EOF'
+module A
+  ( usedInside,
+    usedByB,
+    onlyRecursive,
+    onlyTests,
+    T (..),
+    (<+>),
+  )
+where
+
+-- | onlyTests in a comment is not a use
+usedInside :: Int -> Int
+usedInside n = n
+
+helper :: Int -> Int
+helper = usedInside
+
+usedByB :: Int
+usedByB = helper 1
+
+onlyRecursive :: Int -> Int
+onlyRecursive 0 = 0
+onlyRecursive n = onlyRecursive (n - 1)
+
+onlyTests :: String
+onlyTests = "onlyRecursive in a string is not a use"
+
+data T = T Int
+
+(<+>) :: Int -> Int -> Int
+a <+> b = a + b
+EOF
+printf 'module A.Internal (usedInside) where\n\nimport A (usedInside)\n' >"$TC/modules/a/src/A/Internal.hs"
+printf 'module B (b) where\n\nimport A (usedByB)\n\nb :: Int\nb = usedByB\n' >"$TC/modules/b/src/B.hs"
+printf 'module C (c) where\n\nc :: Int\nc = onlyTests\n\nonlyTests :: Int\nonlyTests = 0\n' >"$TC/modules/c/src/C.hs"
+printf 'main = print (onlyTests, onlyRecursive 1, T 1, 1 <+> 2, b, c)\n' >"$TC/modules/a/test/Main.hs"
+run toc "$TC"
+expect "root ADR 0495 I1: a public name that only the tests use fails the check" 1
+toc_want='modules/a/src/A.hs: <+>
+modules/a/src/A.hs: T
+modules/a/src/A.hs: onlyRecursive
+modules/a/src/A.hs: onlyTests
+modules/a/src/A/Internal.hs: module A.Internal
+modules/b/src/B.hs: b
+modules/c/src/C.hs: c'
+if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "$toc_want" ]; then ok; else
+  ng "root ADR 0495 I1, I5: the names that only the tests use, the name used by a package that does not depend on it, and the module Internal are named"
+fi
+run toc --report "$TC"
+expect "root ADR 0495 I1: --report writes the list to stdout and exits 0" 0 "$toc_want"
+# the names are used inside their module, by a package that depends on
+# the package, and by an executable
+rm "$TC/modules/a/src/A/Internal.hs"
+tc_pkg a "" "A"
+cat >"$TC/modules/a/src/A.hs" <<'EOF'
+module A (usedInside, usedByB, T (..), (<+>)) where
+
+usedInside :: Int -> Int
+usedInside n = n
+
+usedByB :: Int
+usedByB = usedInside 1 <+> 2
+
+data T = T Int
+
+(<+>) :: Int -> Int -> Int
+a <+> b = a + b
+EOF
+printf 'module B (b, tee) where\n\nimport A (T (..), usedByB)\n\nb :: Int\nb = usedByB\n\ntee :: T\ntee = T b\n' >"$TC/modules/b/src/B.hs"
+mkdir -p "$TC/modules/b/app" "$TC/modules/c/app"
+printf '\nexecutable b\n  hs-source-dirs: app\n  main-is: Main.hs\n  build-depends: b\n' >>"$TC/modules/b/b.cabal"
+printf 'module Main (main) where\n\nimport B (tee)\n\nmain :: IO ()\nmain = tee `seq` pure ()\n' >"$TC/modules/b/app/Main.hs"
+printf '\nexecutable c\n  hs-source-dirs: app\n  main-is: Main.hs\n  build-depends: c\n' >>"$TC/modules/c/c.cabal"
+printf 'module Main (main) where\n\nimport C (c)\n\nmain :: IO ()\nmain = print c\n' >"$TC/modules/c/app/Main.hs"
+run toc "$TC"
+expect "root ADR 0495 I1: names used inside their module, by a dependent package and by an executable pass" 0
+printf 'module B (b) where\n\nimport A (usedByB)\n\nb :: Int\nb = usedByB\n' >"$TC/modules/b/src/B.hs"
+printf 'module Main (main) where\n\nimport B (b)\n\nmain :: IO ()\nmain = print b\n' >"$TC/modules/b/app/Main.hs"
+run toc "$TC"
+expect "root ADR 0495 I1: a type that only the module that defines it uses as a constructor is named" 1
+if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "modules/a/src/A.hs: T" ]; then ok; else
+  ng "root ADR 0495 I1: the constructor of the declaration is not a use of the type"
+fi
+
 # ---------------------------------------------------------------- root ADR 0496
 # The fill rules, caps, joins and colours of paths have one type each, and
 # golem-typeset sees one type named Anchor (the type of golem-layout).
