@@ -202,12 +202,12 @@ import Golem.Regex (RegexError (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Numeric.Natural (Natural)
-import Prelude hiding (fail)
 import Toml qualified
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
 import Toml.Semantics (valueAnn, valueType)
 import Toml.Syntax (Position (..))
+import Prelude hiding (fail)
 
 -- | An absolute length in sp, or a length relative to the font size.
 data Dim = Abs !Sp | Zw !Rational

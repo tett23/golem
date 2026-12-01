@@ -24,7 +24,6 @@ import Data.Text qualified as T
 import Golem.Numerals.Format
 import Golem.Numerals.Notation
 
-
 {- | How a number of a list is written: @{n}@ is the book's notation, the
 others a notation of the table (docs/adr/0177).
 -}

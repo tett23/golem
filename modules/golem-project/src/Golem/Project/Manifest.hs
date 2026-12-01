@@ -76,8 +76,8 @@ import Toml.Semantics
     semantics,
     valueAnn,
   )
-import Prelude hiding (fail)
 import Toml.Syntax (Located (..), Position (..), parseRawToml)
+import Prelude hiding (fail)
 
 data Manifest = Manifest
   { manifestMetadata :: !Metadata,
