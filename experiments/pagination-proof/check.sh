@@ -1236,6 +1236,17 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsOuter.olean" "$jobsRunsOuter"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsOuterBoundary.lean"
 echo "root ADR 0352 I5: the loop over the figures hands on the table and gives each run its premise ha from the first id of the next unit"
 
+# The table a run returns gives the unit after the figure the length of the
+# text the run leaves (the premise hnext of the loop over the figures).
+jobsRunsAfter=$root/experiments/pagination-proof/JobsRunsAfter.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsAfter"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsAfter" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsAfter.olean" "$jobsRunsAfter"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsAfterBoundary.lean"
+echo "root ADR 0352 I5: the table a run of a figure returns gives the unit after it the length of the text"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
