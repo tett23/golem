@@ -2645,15 +2645,16 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       Japanese character with no spacing of the aki set before or after it,
       a break before and after it where one may be between it and an
       ideograph; the phrase spaced on its own, as no start of a paragraph -}
-      Box _ c | boxKind c == KindDistributeStart ->
-        let (inner, more) = phraseOf (0 :: Int) [] rest
-            broken = case outside before of
-              Just p -> [Penalty 0 0 NoHyphen | not (prohibitedAcross False p (ideograph c) Nothing)]
-              Nothing -> []
-            k' = k + 1 + length inner
-         in broken <> [x] <> go (k + 1) AfterAki False inner <> case more of
-              e : after -> e : go (k' + 1) (AfterDistribute c) False after
-              [] -> []
+      Box _ c
+        | boxKind c == KindDistributeStart ->
+            let (inner, more) = phraseOf (0 :: Int) [] rest
+                broken = case outside before of
+                  Just p -> [Penalty 0 0 NoHyphen | not (prohibitedAcross False p (ideograph c) Nothing)]
+                  Nothing -> []
+                k' = k + 1 + length inner
+             in broken <> [x] <> go (k + 1) AfterAki False inner <> case more of
+                  e : after -> e : go (k' + 1) (AfterDistribute c) False after
+                  [] -> []
       {- a note mark joins the box before it (golem-driver ADR 0018): no
       break and no spacing before it, and the spacing of the pair around
       it after it; it has no edges. So does each box of a range of

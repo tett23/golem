@@ -10,6 +10,7 @@ import ExceptionsSpec qualified
 import ExprSpec qualified
 import FigureOutlineSpec qualified
 import FileSpec qualified
+import FillDistributeSpec qualified
 import FollowOnSpec qualified
 import FunctionSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -30,7 +31,6 @@ import RangeSpec qualified
 import RationalSpec qualified
 import RegexStyleSpec qualified
 import ShySpec qualified
-import FillDistributeSpec qualified
 import StyleArgumentsSpec qualified
 import TableAttributesSpec qualified
 import TableSpec qualified
