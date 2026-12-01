@@ -5,6 +5,7 @@ by the same sets with and without the locators.
 -}
 module CiteSpec (tests) where
 
+import CborDecode (decodeDocument)
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Monad (forM_)
@@ -27,6 +28,11 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 sp :: SrcSpan
 sp = SrcSpan (FileId 0) 0 1

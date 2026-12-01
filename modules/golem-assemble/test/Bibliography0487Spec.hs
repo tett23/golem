@@ -12,10 +12,15 @@ import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithS
 import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography (entryText)
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
-import Golem.Doc.IR (citeItem)
+import Golem.Doc.IR (CiteItem (..))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 tests :: TestTree
 tests =

@@ -6,8 +6,13 @@ on this package, which depends on golem-doc (docs/adr/0197).
 -}
 module CborSpec (tests) where
 
+import Codec.CBOR.Read (deserialiseFromBytes)
+import Codec.CBOR.Term (decodeTerm)
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
 import Golem.Doc.Cbor
+import Golem.Doc.IR (Document)
 import Golem.DocGen (genDocument)
 import Golem.TestSupport.ExternalTool (needsTool)
 import Hedgehog
@@ -56,3 +61,14 @@ tests =
         let bs = encodeDocument d
         fmap encodeDocument (decodeDocument bs) === Right bs
     ]
+
+{- | A document read back from its bytes, for the round trip (root ADR
+0495): the product reads the CBOR term a plugin returns with
+'termDocumentE', so this reads the term first and rejects bytes after it.
+-}
+decodeDocument :: BS.ByteString -> Either String Document
+decodeDocument bs = case deserialiseFromBytes decodeTerm (BL.fromStrict bs) of
+  Left e -> Left (show e)
+  Right (rest, t)
+    | BL.null rest -> first show (termDocumentE t)
+    | otherwise -> Left "bytes after the CBOR term"

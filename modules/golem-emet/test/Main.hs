@@ -1,6 +1,7 @@
 module Main (main) where
 
 import Data.Ratio ((%))
+import Data.Text (Text)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests)
@@ -17,6 +18,11 @@ import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
+
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> D.CiteItem r
+citeItem k = D.CiteItem k Nothing [] []
 
 {- | The tests run one at a time, under the watchdog (docs/adr ADR 0207).
 
@@ -41,7 +47,7 @@ tests =
     [ testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
         let sp = S.callSpan
             year = D.CiteYearItem "a" (Just (D.Locator D.LocatorChapter (D.LocNumber 3))) [D.Text sp "<see>& "] [D.Text sp "!"]
-            input = [D.Cite sp [year, D.citeItem "b"]]
+            input = [D.Cite sp [year, citeItem "b"]]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
         result <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeInlines carried sp result @?= Right input,

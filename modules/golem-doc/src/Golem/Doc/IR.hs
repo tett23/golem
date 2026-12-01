@@ -66,7 +66,6 @@ module Golem.Doc.IR
     IndexKind (..),
     SeeKind (..),
     CiteItem (..),
-    citeItem,
     citationYearOnly,
     citeInlines,
     Locator (..),
@@ -608,10 +607,6 @@ data CiteItem r
 citationYearOnly :: CiteItem r -> Bool
 citationYearOnly CiteYearItem {} = True
 citationYearOnly CiteItem {} = False
-
--- | An item of a key alone: no locator, no prefix, no suffix.
-citeItem :: Text -> CiteItem r
-citeItem k = CiteItem k Nothing [] []
 
 -- | The prefix and the suffix of the items of a citation, in order: the inlines it holds.
 citeInlines :: [CiteItem r] -> [InlineF r]

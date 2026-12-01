@@ -2,6 +2,7 @@ module BibliographyNotesSpec (tests) where
 
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
+import Data.Text (Text)
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext
 import Golem.Assemble.BibliographyNotes
@@ -10,6 +11,11 @@ import Golem.Doc.IR
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 sp :: Int -> SrcSpan
 sp n = mkSpan (FileId 0) n (n + 1)

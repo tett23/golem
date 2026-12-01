@@ -1,6 +1,7 @@
 -- | Tables with numbers, captions, column widths and a paragraph style (docs/adr/0262).
 module TableSpec (tests) where
 
+import CborDecode (decodeDocument)
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Data.ByteString qualified as BS

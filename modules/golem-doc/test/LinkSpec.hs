@@ -3,6 +3,7 @@ module LinkSpec (tests) where
 
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
+import Data.Text (Text)
 import Golem.Doc.Cbor
 import Golem.Doc.IR
 import Golem.Doc.Url
@@ -10,6 +11,11 @@ import Golem.Doc.Validate
 import Golem.Syntax.Span
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 sp :: SrcSpan
 sp = SrcSpan (FileId 0) 0 1

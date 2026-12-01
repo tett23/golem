@@ -14,6 +14,11 @@ import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An item of a key alone: no locator, no prefix, no suffix (a helper of
+-- the tests, root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
+
 records :: IO [CslRecord]
 records = either (assertFailure . show) pure (decodeCslRecords (TLE.encodeUtf8 "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"author\":[{\"family\":\"Kádár\"}],\"issued\":{\"date-parts\":[[2020]]}},{\"id\":\"b\",\"type\":\"book\",\"title\":\"B\",\"author\":[{\"family\":\"Kz\"}],\"issued\":{\"date-parts\":[[1990]]}},{\"id\":\"c\",\"type\":\"book\",\"title\":\"C\",\"author\":[{\"family\":\"Kádár\"}],\"issued\":{\"literal\":\"寛永某年\"}}]"))
 
