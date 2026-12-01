@@ -17,9 +17,7 @@ module Golem.Geometry.Polygon
     flatPieces,
     flattenPath,
     flattenPathWith,
-    insidePolygons,
     stripInside,
-    reachInBox,
     EdgeIndex,
     indexPolygons,
     reachInIndex,
@@ -97,14 +95,6 @@ flattenPathWith rp (Path subs) = [polygon s | s <- subs, not (null (subSegments 
 -- | The edges of polygons, each closed back to its start; edges of no length are left out.
 edgesOf :: [[RPoint]] -> [(RPoint, RPoint)]
 edgesOf polys = [(a, b) | poly@(_ : rest) <- polys, (a, b) <- zip poly (rest <> take 1 poly), a /= b]
-
-{- | Whether a point is inside polygons by the fill rule, the edges
-included: a point on an edge or at a vertex is inside.
--}
-insidePolygons :: FillRule -> [[RPoint]] -> RPoint -> Bool
-insidePolygons rule polys p =
-  let es = edgesOf polys
-   in elem p (concat polys) || any (onEdge p) es || covered rule (winding es p)
 
 covered :: FillRule -> Int -> Bool
 covered rule w = case rule of
@@ -248,20 +238,6 @@ dedupe = \case
   a : rest -> a : dedupe rest
   [] -> []
 
-{- | The furthest x of the region inside polygons by the fill rule within
-the box from x0 to x1 and from y0 to y1, edges included (root ADR 0464):
-Nothing when the region does not meet the box.
-
-The furthest point of the region in the box is on the boundary of their
-common part: a vertex in the box, a point where an edge crosses a side of
-the box, or a corner of the box inside the region. Along an edge the x is
-furthest at an end of the part of the edge in the box, and along a side of
-the box inside the region at an edge or at a corner, so these points are
-all that need looking at.
--}
-reachInBox :: FillRule -> [[RPoint]] -> (Rational, Rational) -> (Rational, Rational) -> Maybe Rational
-reachInBox rule = reachInIndex rule . indexPolygons
-
 {- | The edges and vertices of polygons by where they are across the
 lines (y), so that 'reachInIndex' looks only at those near a box: a curve
 flattened within 1/4 sp has many short edges.
@@ -286,7 +262,17 @@ indexPolygons polys =
         (maximum (0 : [highY e - lowY e | e <- es]))
         (keyed [(y, x) | poly <- polys, length poly > 1, (x, y) <- poly])
 
--- | 'reachInBox' of the polygons of an index.
+{- | The furthest x of the region inside the polygons of an index by the
+fill rule within the box from x0 to x1 and from y0 to y1, edges included
+(root ADR 0464): Nothing when the region does not meet the box.
+
+The furthest point of the region in the box is on the boundary of their
+common part: a vertex in the box, a point where an edge crosses a side of
+the box, or a corner of the box inside the region. Along an edge the x is
+furthest at an end of the part of the edge in the box, and along a side of
+the box inside the region at an edge or at a corner, so these points are
+all that need looking at.
+-}
 reachInIndex :: FillRule -> EdgeIndex -> (Rational, Rational) -> (Rational, Rational) -> Maybe Rational
 reachInIndex rule ix (x0, x1) (y0, y1)
   | x0 > x1 || y0 > y1 = Nothing

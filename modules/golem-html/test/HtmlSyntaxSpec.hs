@@ -113,6 +113,10 @@ bookOfDocs docs =
       bookSeparators = Map.empty
     }
 
+-- | A face that sets neither a font nor a size.
+noFace :: Face
+noFace = Face Nothing Nothing
+
 bookOf :: [Block] -> Book
 bookOf bs = bookOfDocs [Document fidA bs]
 
