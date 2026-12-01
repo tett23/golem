@@ -1,0 +1,21 @@
+# フレームの書字の方向の見本：横組みの本の中の縦組みのフレーム（root ADR 0490）。golem-driver のテストが組む。
+# フォントはコミットしない。組む前に fonts/ja.otf と fonts/latin.otf を写す（../../../README.md）。
+chapters = [
+  { file = "chapters/01-frames.gm", master = "body" },
+]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000490001"
+title = "横組みの本の中の縦組みのフレーム"
+language = "ja"
+date = 2026-12-01
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

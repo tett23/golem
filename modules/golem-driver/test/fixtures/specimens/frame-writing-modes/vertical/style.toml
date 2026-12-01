@@ -1,0 +1,44 @@
+# フレームの書字の方向の見本：縦組みの本の中の横組みのフレーム（root ADR 0490）
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 20
+line-pitch = "16pt"
+position = { top = "60pt", gutter = "50pt" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+# フレームの段落：字下げを持たず、和文に vpal（横組みでは palt）を当てる
+[paragraph-styles.framed]
+first-line-indent = "0zw"
+proportional-metrics = true
+
+# 原稿の @frame で置く横組みのフレーム。行長は 18 字
+[frames.yoko]
+x = "110pt"
+y = "405pt"
+width = "180pt"
+height = "180pt"
+writing-mode = "horizontal"
+paragraph-style = "framed"
+
+# 地の側の横組みの囲み：本文の行を短くして避ける
+[frames.margin]
+x = "260pt"
+y = "300pt"
+width = "140pt"
+height = "90pt"
+wrap = "around"
+writing-mode = "horizontal"
+paragraph-style = "framed"
+text = "この囲みは横組みで、本文は縦組みのまま短くなる。"
+
+[masters.body]
+frames = ["margin"]
