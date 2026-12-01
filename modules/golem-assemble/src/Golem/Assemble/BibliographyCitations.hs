@@ -57,10 +57,11 @@ formatBibliographyCitationMark global input = do
       _ -> Nothing
     citationAuthorYear pair@(_, value) = do
       separator <- maybe (Left "names.author.part-delimiter がありません") Right (Map.lookup "author" (bsNames (bcrStyle value)) >>= bnPartDelimiter)
-      let (person, reading) = case recordNames "author" (bcrRecord value) of
-            CslPerson name key : _ -> (Just (case name of PersonalName family given -> Names.PersonalName family given; LiteralName literal -> Names.LiteralName literal), key)
-            [] -> (Nothing, Nothing)
-      pure (authorSortKey separator reading person, citationYear pair)
+      -- The whole author list, as in the list's author key (root ADR 0488).
+      let bibName = \case
+            PersonalName family given -> Names.PersonalName family given
+            LiteralName literal -> Names.LiteralName literal
+      pure ([authorSortKey separator reading (Just (bibName name)) | CslPerson name reading <- recordNames "author" (bcrRecord value)], citationYear pair)
     citation (item, value) = do
       pieces <- formatBibliographyCitationFormWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)
       let literal inlines = [CiteText text | let text = foldMap inlineText inlines, text /= ""]

@@ -30,6 +30,6 @@ PDF は `build/pdf/`、HTML は `build/html/`、EPUB は `build/epub/`、二種�
 二つ目に、大会のスタイルファイルを読んでいないので、二段組みであることと、ページの寸法は大会の規定と照合していない。
 
 目で判断してほしい点は二つある。
-一つ目に、並べ替えのキーは第一著者、年、題の順なので、同じ年の Kudo の二件は、共著の SentencePiece の論文が単著の論文より先に並ぶ。
+一つ目に、並べ替えのキーは著者の並び、年、題の順であり、同じ第一著者では単著を先にするので、同じ年の Kudo の二件は、単著の論文が共著の SentencePiece の論文より先に並ぶ（[root ADR 0488](../../../docs/adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md)）。
 二つ目に、DOI の無い文献の URL は書誌データに保つが、会誌の書式に合わせて一覧には出さない。
 CI の `sample-papers` のジョブが、ほかの三つの見本と同じく、診断なしで組めることを確かめる。
