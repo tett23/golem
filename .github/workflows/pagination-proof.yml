@@ -1,0 +1,44 @@
+name: Pagination proof
+
+# Checks the pagination proof (docs/adr/0352) with
+# experiments/pagination-proof/check.sh, which also compares the Lean models
+# with the layout functions through runghc. It takes about 15 minutes, so it
+# runs only once a day and when the workflow is started by hand; ci.yml does
+# not call it (docs/adr/0485). A failed scheduled run is the notice to the
+# maintainer: find the cause among that day's merges and fix it.
+on:
+  schedule:
+    - cron: "47 18 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.7.0
+        run: sh scripts/ci/install-parser-proof-lean.sh
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: "9.10.3"
+          cabal-version: "3.18.2.0"
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: Update the Cabal index
+        run: cabal update
+      - name: Fetch Wasmtime
+        run: scripts/fetch-wasmtime.sh
+      - name: Build every package for plan.json and cabal exec
+        run: cabal build all
+      - name: Check the pagination proof
+        run: sh experiments/pagination-proof/check.sh

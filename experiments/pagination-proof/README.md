@@ -1813,6 +1813,9 @@ cabal build golem-layout golem-driver:tests
 sh experiments/pagination-proof/check.sh
 ```
 
+CI では、`.github/workflows/pagination-proof.yml` が毎日一回と手で始めたときに、全パッケージを組んでから `check.sh` を動かす（[root ADR 0485](../../docs/adr/0485-run-the-pagination-proof-at-night.md)）。
+プルリクエストの CI では動かないので、本体の関数の形を変えたときは手元で `check.sh` を動かす。
+
 `check.sh` は、境界入力、自由な配置の境界入力、区切り、キャプションの評価値と実フォントの照合で `cabal exec` から `runghc` を呼ぶので、先に golem-layout をビルドしておく。
 区切りとキャプションの実フォントの照合は golem-driver のテストの `Support.hs` を読み込むので、golem-driver のテストもビルドしておく。
 照合に使う GHC は、`dist-newstyle/cache/plan.json` の `compiler-id` から選ぶ。
