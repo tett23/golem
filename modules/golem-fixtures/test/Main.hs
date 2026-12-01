@@ -136,7 +136,8 @@ aozoraVerseCases =
   [ ( "root ADR 0491 I8: the foot of the line and the raised lines as [fill] and [aki]",
       footInput,
       "@style verse\n  [fill]署名\\\n  [fill]日付[aki 3zw]\\\n  本文[fill]署[aki 2zw]\\\n  [fill]あ\\\n  [fill]い\\\n  [fill]う[aki 1zw]\n\n@nonumber\n# 底本と作成者\n\n底本：「本」\n"
-    ), ( "root ADR 0473 I1: empty verse has no stanza",
+    ),
+    ( "root ADR 0473 I1: empty verse has no stanza",
       aozora "",
       "@nonumber\n# 底本と作成者\n\n底本：「本」\n"
     ),
