@@ -1,0 +1,21 @@
+cabal-version: 3.0
+name:          golem-b
+version:       0.1.0
+
+common warnings
+  ghc-options: -Wall
+
+library
+  import:          warnings
+  hs-source-dirs:  src
+  exposed-modules: Golem.B
+  build-depends:
+    , base
+    , golem-a
+
+test-suite golem-b-test
+  import:         warnings
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  build-depends:  base, golem-a, golem-b

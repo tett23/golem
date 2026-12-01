@@ -623,7 +623,6 @@ flowchart TD
     html --> assemble
     html --> bibliography
     layout --> project
-    layoutspec --> pdf
     layoutspec --> project
     lint --> eval
     lsp --> evaluate
@@ -832,6 +831,14 @@ IR に構成子を足すと、このテストがコンパイルできなくな�
 golem-doc-gen の依存の検査は、golem-test-support と一部だけ同じである。
 リポジトリのライブラリと実行ファイル（golem-test-support と golem-doc-gen のものを除く）がこのパッケージに届かないことも、`scripts/ci/test-only-deps.sh` が確かめる。
 golem のパッケージに依存しないことの検査は golem-test-support だけに当て、golem-doc に依存する golem-doc-gen には当てない。
+
+どのパッケージのどのコンポーネント（library、executable、test-suite、benchmark）も、`build-depends` に宣言した golem-\* のパッケージを、そのコンポーネントのソースで使う（[root ADR 0493](adr/0493-use-every-declared-golem-dependency.md)）。
+使うとは、`hs-source-dirs` の下（フラグで切り替える置き場を含む）のどれかの Haskell のファイルが、そのパッケージのライブラリの `exposed-modules` のモジュールを少なくとも一つ import することである。
+宣言は、コンポーネントが `import` で取り込む `common` の節のものも数え、`if` のどの枝のものも数える。
+CI の `changes` ジョブの `scripts/ci/used-deps.sh` が、`.cabal` とソースの `import` の行を突き合わせて確かめる。
+宣言を使っていないコンポーネントがあれば、パッケージ、コンポーネント、依存の名前を一行ずつ標準エラーに書き、終了コード 1 で終わる。
+注釈の中の `import` は数えず、CPP の `#if` の中の `import` は、枝が有効か無効かによらず数える。
+golem-\* でない依存（`text`、`containers` など）は確かめない。
 
 ### warning を出さないビルド
 
