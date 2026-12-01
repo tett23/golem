@@ -1692,6 +1692,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    golem-typeset の `jobsFrom` と `itemJobs` の形の `engineJobs` では、図版の間の流れを `stepPhysicalCursor` の写しで進め、リスト項目を `retainPhysicalPart` の写しで保持する。
    `root_adr0352_i5_engine_jobs_steps` は、図版の実行（`runJob`）を除く四つのピースと保持について、どの流れでも `JobsSteps` の条件を導く。
    この形で残る前提は、図版の実行が置く行と図版についての条件 `hr` だけで、`engineJobs` と Flow.hs の一致は写した五行の検査（`check-jobs-steps-shape.sh`）で確かめる。
+   `JobsRuns.lean` は、図版の前の流れを任意の流れとした `runJob` の写し `runAt` を定め、それを図版の実行にした `engineJobs` について `hr` を定理にする（`root_adr0352_i5_engine_runs_steps`）。
+   実行は、前の流れの行と図版、図版の id、置いた本文の数から続く番号の脇の行を順に置く（`I5_runAt_steps`）。
+   この形で残る前提は、脇の段落についての `RunCounts` の五つの欄のうち、照合で確かめる制御の欄を除く四つ（`compose` の番号、詩の行の `fallback`、`paragraph`、保持 `hold`）である。
+   図版の id が置いた本文の数と等しいことも前提として残り、`runPlaced_numbered` はその前提のもとで実行が番号を続けることを示す。
+   `CausalBoundary.runJob` は `runAt` の一例で（`runJob_runAt`）、`runAt` と Flow.hs の一致は写した十四行と `besideControlFlow` の全体の検査（`check-jobs-runs-shape.sh`）で確かめる。
    `I5_stanza_lines` は `fallback` と `hold` についての仮定を置く。
    `I5_parts_lines` の前提 `hb`（改行し直しても段落の最初の行の id が変わらないこと）は、`causalFreeFlow` の `parts` の改行器の写し `PartsFirstIds.engineBreaker` について解消した。
    `engineBreaker` は、組み直した段落を表の値に置き換え（`Map.adjust` と `rebuild`）、`numberComposedFlow` と `besideFirsts` の二段階の走査で読んだ先頭 id に確定済みの行数を足して、`numberedLines` と同じく連番を振る。
@@ -1699,7 +1704,9 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `root_adr0352_i5_engine_parts_lines` は、この改行器について `hb` を置かずに `I5_parts_lines` の結論を導く。
    残る前提は、所有する本文のキーの条件（`typed`、`figure`、`earlier`、`selected`）と、後続を保持する処理が行を置かないこと（`hh`）である。
    `engineBreaker` と Flow.hs の改行器の一致は定理ではなく、`PartsFirstIdsFonts.hs` の 75 件の組み直しと、写した三行が Flow.hs にそのままあることの検査で確かめる。
-   欠けているのは、`JobsSteps` の図版の実行の条件 `hr` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
+   欠けているのは、`RunCounts` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
+   `RunCounts` の `compose` と `paragraph` を `root_adr0352_i5_engine_parts_lines` から導くには、表の先頭 id と確定済みの行数の和が、カーソルまでに置いた本文の数と等しいことを示す必要がある。
+   浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
    `markBookParts` の定義の項と表、入れ子のリスト、段組みが二つ以上の段、本文と行送りの違う段落スタイル、脚注を区切りと並べた原稿は、照合していない。
@@ -1850,6 +1857,9 @@ sh experiments/pagination-proof/check.sh
 `JobsSteps.lean` は `CausalBoundary.olean` を読み込み、行と図版を合わせた `jobsFrom` の前提と、`engineJobs` の四つのピースの条件を検査する。
 `JobsStepsBoundary.lean` は、リスト項目の有無と並びの 35 通りで `jobsFrom` のピースの列を比べ、`check-jobs-steps-shape.sh` は写した五行を Flow.hs と比べる。
 前提と残りは [図版の間の流れのピースの依存調査](../../docs/research/0352-jobs-steps-dependencies.md) に記録する。
+`JobsRuns.lean` は `JobsSteps.olean` を読み込み、図版の実行 `runAt` が置く行と図版と、`CausalBoundary.runJob` がその一例であることを検査する。
+`JobsRunsBoundary.lean` は、前の流れと脇の段落の 11 通りで `runAt` が置く本文と図版を比べ、`check-jobs-runs-shape.sh` は写した十四行と `besideControlFlow` を本体と比べる。
+前提と残りは [図版の実行の依存調査](../../docs/research/0352-jobs-runs-dependencies.md) に記録する。
 `CausalFirstIds.lean` は、採番の算術部分だけをほかのモデルを読み込まずに検査する。
 `BuiltFirstIds.lean` はその出力を読み込み、二段階の走査と 648 入力、対照の 2 件を検査する。
 `NumberedPayload.lean` は `Physical.olean` を読み込み、既成行の採番と ID の射影、分割する先頭の行の内容を検査する。
