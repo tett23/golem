@@ -987,6 +987,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/RuleCheck.olean" "$ruleCheck"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/RuleCheckBoundary.lean"
 echo "root ADR 0352 I5: a rule leaves the trim exactly when it passes a margin, and a passing rule on columns stays within half the gap"
 
+# The order in which paragraph and heading rules are checked.
+ruleOrder=$root/experiments/pagination-proof/RuleOrder.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$ruleOrder"; then
+  echo "unproved or unchecked Lean declaration in $ruleOrder" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/RuleOrder.olean" "$ruleOrder"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/RuleOrderBoundary.lean"
+echo "root ADR 0352 I5: the first rule problem in paragraph-before, paragraph-after, heading order is the one reported"
+
 
 
 
