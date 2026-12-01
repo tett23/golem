@@ -2188,3 +2188,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 段は版面の中に一つの段間ずつ空けて並び、最後の段は版面の端で終わり、どの行の字面も行の並びの中に収まる。
 `PageAreaFonts.hs` は、さまざまな style.toml で本体の `pageGeometry` を呼び、版面、段、行の位置と G07001 の有無をこのモデルと比べる。
 公理、境界と有限比較の範囲は [版面の計算](../../docs/research/0352-page-area-dependencies.md) に記す。
+
+[SidenoteArea.lean](SidenoteArea.lean) は、`pageGeometry` が求める傍注の領域と、脚注の区切り線が占める行数 `separatorLines` を書き写す。
+傍注の領域は、版面と同じ高さで、版面から gap だけ離れて置かれ、outside の傍注はノドと反対の小口の側に置かれ、見開きの二つのページで鏡像になる。
+区切り線の行数は 1 以上で、前後のアキと線の太さを収める最少の行数である。
+`SidenoteAreaFonts.hs` は、傍注と区切り線を加えた style.toml で本体の `pageGeometry` を呼び、傍注の領域、区切り線の行数、G07001 の有無をこのモデルと比べる。
+公理、境界と有限比較の範囲は [傍注の領域と脚注の区切り線](../../docs/research/0352-sidenote-area-dependencies.md) に記す。
