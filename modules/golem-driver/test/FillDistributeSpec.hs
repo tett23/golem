@@ -5,6 +5,7 @@ module FillDistributeSpec (fillDistributeTests) where
 
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
@@ -13,6 +14,8 @@ import Golem.Length (Sp (..))
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support
+import Data.Text.IO qualified as TIO
+import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -23,6 +26,26 @@ fs = 655360
 -- | horizontalStyle (12 characters of 10pt a line) with the paragraph style title of fit-characters = 4.
 fitStyle :: BS.ByteString
 fitStyle = horizontalStyle <> "\n[paragraph-styles.title]\nfirst-line-indent = \"0zw\"\nfit-characters = 4\n"
+
+-- | horizontalStyle with the paragraph style d of align = "distributed" and no indent.
+distributedStyle :: BS.ByteString
+distributedStyle = horizontalStyle <> "\n[paragraph-styles.d]\nfirst-line-indent = \"0zw\"\nalign = \"distributed\"\n"
+
+{- | I5: a line spread between its graphemes: the characters from its
+start to its end, the spaces between them 1sp apart at most; one
+character at the centre.
+-}
+i5 :: SetLine -> Assertion
+i5 sl = case placedOf sl of
+  [(s, e)] -> do
+    let target = lineTarget (slLine sl)
+    assertBool ("at the centre: " <> show (s, e, target)) (abs ((s - 0) - (target - e)) <= 1)
+  ps@(_ : _) -> do
+    fmap fst (listToMaybe ps) @?= Just 0
+    fmap snd (lastOf ps) @?= Just (lineTarget (slLine sl))
+    let gs = gapsOf sl
+    assertBool ("the spaces differ by 1sp at most: " <> show gs) (maximum gs - minimum gs <= 1)
+  [] -> assertFailure "no character"
 
 -- | The lines of a layout, in order.
 linesOf :: PdfLayout -> [SetLine]
@@ -99,5 +122,50 @@ fillDistributeTests =
       (_, pl) <- layoutOk fitStyle "@style title\n[distribute 2zw: 目]次\n" []
       case linesOf pl of
         [sl] -> sum [w | Box w _ <- lineItems (slLine sl)] @?= 4 * fs
-        ls -> assertFailure (show (length ls))
+        ls -> assertFailure (show (length ls)),
+    testCase "root ADR 0491 I5: a distributed paragraph of three lines: every line from its start to its end" $ do
+      (_, pl) <- layoutOk distributedStyle ("@style d\n" <> T.replicate 26 "あ" <> "\n") []
+      length (linesOf pl) @?= 3
+      mapM_ i5 (linesOf pl),
+    testCase "root ADR 0491 I5: a distributed paragraph of one line fills the line" $ do
+      (_, pl) <- layoutOk distributedStyle "@style d\n東京都\n" []
+      case linesOf pl of
+        [sl] -> do
+          i5 sl
+          gapsOf sl @?= [Sp (unSp (9 * fs) `div` 2), Sp (unSp (9 * fs) `div` 2)]
+        ls -> assertFailure (show (length ls)),
+    testCase "root ADR 0491 I5: the last line of one character at the centre, of two at both ends" $ do
+      (_, one) <- layoutOk distributedStyle ("@style d\n" <> T.replicate 13 "あ" <> "\n") []
+      mapM_ i5 (linesOf one)
+      (_, two) <- layoutOk distributedStyle ("@style d\n" <> T.replicate 14 "あ" <> "\n") []
+      mapM_ i5 (linesOf two)
+      map (length . textsOf) (linesOf two) @?= [12, 2],
+    testCase "root ADR 0491 I5: a full stop hung at the end of a distributed line keeps hanging, the other characters spread to the end" $ do
+      let style = distributedStyle <> "\n[composition]\nhanging-punctuation = true\n"
+      (_, pl) <- layoutOk style ("@style d\n" <> T.replicate 11 "あ" <> "い。う\n") []
+      case linesOf pl of
+        sl : _ -> do
+          let ps = placedOf sl
+              target = lineTarget (slLine sl)
+          textsOf sl @?= T.chunksOf 1 (T.replicate 11 "あ" <> "い。")
+          fmap snd (lastOf (init ps)) @?= Just target
+          fmap fst (lastOf ps) @?= Just target
+        [] -> assertFailure "no line",
+    testCase "root ADR 0491 I5: a distributed paragraph in vertical text" $ do
+      (_, pl) <- layoutOk (pdfStyle <> "\n[paragraph-styles.d]\nfirst-line-indent = \"0zw\"\nalign = \"distributed\"\n") "@style d\n東京都\n" []
+      mapM_ i5 (linesOf pl),
+    testCase "root ADR 0491 I3, I5: a distribute in a distributed paragraph is one grapheme, its box of 4zw kept" $ do
+      (_, pl) <- layoutOk distributedStyle "@style d\n[distribute 4zw: 本文]末\n" []
+      case linesOf pl of
+        [sl] -> do
+          textsOf sl @?= ["本", "文", "末"]
+          -- 本 and 文 at the ends of the box of 4zw, 末 at the end of the line
+          gapsOf sl @?= [2 * fs, 7 * fs]
+        ls -> assertFailure (show (length ls)),
+    testCase "root ADR 0491 I7: HTML writes text-align-last: justify for a distributed paragraph style" $ withSystemTempDirectory "golem-distributed-css" $ \tmp -> do
+      writeProject tmp (miniManifest <> "\n[targets.html]\n") distributedStyle "@style d\n東京都\n" []
+      r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optFonts = fakeProvider}
+      filter isError (brDiagnostics r) @?= []
+      css <- TIO.readFile (tmp </> "build/html/style.css")
+      assertBool (T.unpack css) ("text-align: justify; text-align-last: justify; text-justify: inter-character;" `T.isInfixOf` css)
   ]
