@@ -2200,3 +2200,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 柱の行は、版面に最も近い行が位置の上にあり、ほかの行は一行送りずつ外へ並ぶので、最も外の行と最も内の行の字面を確かめれば、すべての行を確かめたことになる。
 `RunningHeadFonts.hs` は、柱とノンブルを置いた style.toml で本体の `pageGeometry` と `runningHeadBaselines` を呼び、位置、ベースライン、G07052 の有無をこのモデルと比べる。
 公理、境界と有限比較の範囲は [柱とノンブルの位置](../../docs/research/0352-running-head-dependencies.md) に記す。
+
+[HiddenFolio.lean](HiddenFolio.lean) は、トンボのある PDF の隠しノンブルの位置と、隠しノンブルが版面か傍注の領域に重なる G07050 の判定 `hiddenFolioGeometry` を書き写す。
+隠しノンブルの中心線は、ノドの仕上がり線から gutter の位置にあり、見開きの二つのページで鏡像になる。
+隠しノンブルの列は、版面か傍注の領域の片側に収まるときだけ重ならず、見開きで鏡像の版面には、一方のページで重なるときに限り、もう一方のページでも重なる。
+`HiddenFolioFonts.hs` は、隠しノンブルの指定を加えた style.toml で本体の `pageGeometry` をトンボありとなしで呼び、隠しノンブルと G07050 の有無をこのモデルと比べる。
+公理、境界と有限比較の範囲は [隠しノンブルの位置と重なり](../../docs/research/0352-hidden-folio-dependencies.md) に記す。
