@@ -197,7 +197,10 @@ setIn bookVertical mode vertical text lineCount = do
   let at c = [(ptToRational (dX d), ptToRational (dY d)) | d <- drawn, dGlyph d == fromEnum c]
       along (x, y) = if vertical then negate y else x
       across (x, y) = if vertical then negate x else negate y
-  positions <- mapM (\t -> mapM (\c -> case at c of [p] -> pure p; other -> assertFailure (c : ": " <> show other)) (T.unpack t)) (frameLineTexts frame)
+      only c = case at c of
+        [p] -> pure p
+        other -> assertFailure (c : ": " <> show other)
+  positions <- mapM (mapM only . T.unpack) (frameLineTexts frame)
   forM_ positions $ \ps -> do
     assertBool ("the characters of a line in order: " <> show ps) (and (zipWith (\a b -> along b > along a) ps (drop 1 ps)))
     assertBool ("a line across: " <> show ps) (and (zipWith (\a b -> across a == across b) ps (drop 1 ps)))
