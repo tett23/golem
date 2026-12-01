@@ -1212,6 +1212,18 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsNext.olean" "$jobsRunsNext"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsNextBoundary.lean"
 echo "root ADR 0352 I5: golem-typeset's paragraph beside a figure keeps the invariant of the table it hands on"
 
+# The invariant holds when a run of golem-typeset starts: its indices are
+# those besideParagraphs selects and the figure's id is its first id.
+sh "$root/experiments/pagination-proof/check-jobs-runs-start-shape.sh"
+jobsRunsStart=$root/experiments/pagination-proof/JobsRunsStart.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsStart"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsStart" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsStart.olean" "$jobsRunsStart"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsStartBoundary.lean"
+echo "root ADR 0352 I5: the invariant of the table holds when golem-typeset's run of a figure starts"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
