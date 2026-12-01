@@ -3,13 +3,12 @@ modules, calling its functions with the handlers of their requirements
 (docs/adr/0161), and formatting a file.
 -}
 module Golem.Emet
-  ( Program,
+  ( Program (prGlobals, prFiles),
     SourceProblem (..),
     evaluateExpression,
     sessionPath,
     loadProgram,
     callFunction,
-    callFunctionCounted,
     callFunctionLimited,
     programOthers,
     programModules,
@@ -33,7 +32,6 @@ module Golem.Emet
     parseModule,
     readEmet,
     formatEmet,
-    programFiles,
     programExports,
     Export (..),
     ExportArg (..),
@@ -127,10 +125,6 @@ cannot call, with why: those that are not @pub fn@ (docs/adr/0162).
 -}
 programOthers :: Program -> Map FilePath (Map Name Text)
 programOthers = prOthers
-
--- | The files of the program and their ids, the built-in modules left out.
-programFiles :: Program -> Map FilePath FileId
-programFiles = prFiles
 
 -- | The built-in modules, checked once.
 builtins :: ([Diagnostic], Map Name ModInfo, Globals)
@@ -308,7 +302,3 @@ callFunction hs p at path name = evalCall hs (prGlobals p) (prFiles p) at (path,
 -- | 'callFunction' with another limit of steps (docs/adr/0162: a filter's grows with the document).
 callFunctionLimited :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> Either Diagnostic Result
 callFunctionLimited limit hs p at path name = fst . evalCallLimited limit hs (prGlobals p) (prFiles p) at (path, name)
-
--- | 'callFunction' with the steps the call took (for measuring the work of functions).
-callFunctionCounted :: Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> (Either Diagnostic Result, Int64)
-callFunctionCounted hs p at path name = evalCallCounted hs (prGlobals p) (prFiles p) at (path, name)

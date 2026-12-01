@@ -22,6 +22,7 @@ theorem SameKeys.trans {α : Type} {a b c : Nat → Option α} (h : SameKeys a b
 /-- Where each paragraph hands on a table that keeps `Q`, so does the loop. -/
 theorem paragraphsT_keeps {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (Q : σ → Prop)
     (hq : ∀ t index later c, Q t → Q (p.table t index later c))
+    (hv : ∀ t index later c t' s, Q t → p.verses t index later c = .ok (t', s) → Q t')
     (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St) (ht : Q t)
     (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : Q t' := by
   match indices with
@@ -39,12 +40,13 @@ theorem paragraphsT_keeps {σ : Type} (env : Env) (region : Region) (p : ParasT 
           · cases h
           · split at h
             · cases h
-            · exact paragraphsT_keeps env region p Q hq _ _ _ _ t' s (hq t index later _ ht) h
+            · rename_i t1 _ ev
+              exact paragraphsT_keeps env region p Q hq hv _ _ _ _ t' s (hv t index later _ t1 _ ht ev) h
       · split at h
         · cases h
         · split at h
           · cases h
-          · exact paragraphsT_keeps env region p Q hq index _ _ later t' s (hq t index later _ ht) h
+          · exact paragraphsT_keeps env region p Q hq hv index _ _ later t' s (hq t index later _ ht) h
 termination_by indices.length
 decreasing_by
   all_goals simp_wf
@@ -65,7 +67,10 @@ theorem table_keys {α : Type} (r : EngineRun α) (env : Env) (region : Region) 
 /-- The table a run of golem-typeset returns has the keys of the table it
     starts from. -/
 theorem root_adr0352_i5_engine_runAtT_keys {α : Type} (inner : Inner) (e : Env) (r : EngineRun α)
-    (base : RunAtT (Nat → Option α)) (job : Nat) (c : St) (t : Nat → Option α) (s : St)
+    (base : RunAtT (Nat → Option α))
+    (vkeys : ∀ region origin t index later c t' s, base.verses region origin t index later c = .ok (t', s) →
+      SameKeys t' t)
+    (job : Nat) (c : St) (t : Nat → Option α) (s : St)
     (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) : SameKeys t base.table := by
   unfold runAtT at h
   split at h
@@ -76,11 +81,13 @@ theorem root_adr0352_i5_engine_runAtT_keys {α : Type} (inner : Inner) (e : Env)
       · cases h
       · rename_i t1 placed hpl
         injection h with h; injection h with h1 _; subst h1
-        refine paragraphsT_keeps e _ _ (fun t => SameKeys t base.table) ?_ job base.table _ _ _ placed
+        refine paragraphsT_keeps e _ _ (fun t => SameKeys t base.table) ?_ ?_ job base.table _ _ _ placed
           (fun _ => rfl) hpl
-        intro t index later c ht k
-        dsimp only [engineParasT, EngineRun.runAtT]
-        exact (table_keys r e _ _ t index later c k).trans (ht k)
+        · intro t index later c ht k
+          dsimp only [engineParasT, EngineRun.runAtT]
+          exact (table_keys r e _ _ t index later c k).trans (ht k)
+        · intro t index later c t' s ht hv k
+          exact (vkeys _ _ t index later c t' s hv k).trans (ht k)
 
 /-! ### The loop carries the keys
 
@@ -99,22 +106,12 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
     (base : (Nat → Option α) → Option Nat → Option Nat → Nat → RunAtT (Nat → Option α))
     (K : (Nat → Option α) → Prop)
     (hK : ∀ t prior done job t₁, K t → SameKeys t₁ (base t prior done job).table → K t₁)
-    (compose : ∀ t prior done job region origin t₁ c i,
-      lineIds (((base t prior done job).beside region origin t₁).compose c i) =
-        ids (text c).length (((base t prior done job).beside region origin t₁).compose c i).length)
-    (fallback : ∀ t prior done job region origin t₁ i later c s,
-      ((base t prior done job).stanza region origin t₁).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ t prior done job region origin t₁ i req l s,
-      Step s (((base t prior done job).beside region origin t₁).hold i req l s) [] [])
-    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+    (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
       (r t prior done job).InvAfter t₁ (text c).length (index :: later) →
-      stanza e region ((base t prior done job).beside region origin t₁) ((base t prior done job).stanza region origin t₁)
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2
-        (((base t prior done job).beside region origin t₁).keepOf index) true c
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      (r t prior done job).InvAfter ((r t prior done job).table e region origin t₁ index later c) (text s).length
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
+      Counts c s ∧ (r t prior done job).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+    (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -168,10 +165,9 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
     refine ⟨_, ⟨t, rfl⟩, st, ⟨?_, g⟩, kt⟩
     rw [houtside t prior done job later key kt g hk, ha, st.1, List.length_append]
   · intro t prior done job later c t' s ⟨⟨ha, g⟩, kt⟩ hrun
-    have kt' := hK t prior done job t' kt (root_adr0352_i5_engine_runAtT_keys inner e _ _ job c t' s hrun)
+    have kt' := hK t prior done job t' kt (root_adr0352_i5_engine_runAtT_keys inner e _ _ (vkeys t prior done job) job c t' s hrun)
     obtain ⟨⟨u, pl, st⟩, n⟩ := root_adr0352_i5_engine_runAtT_after inner hi e (r t prior done job)
-      (ok t prior done job later kt g) (base t prior done job) (compose t prior done job) (fallback t prior done job)
-      (hold t prior done job) (stanzaNext t prior done job) (controls t prior done job)
+      (ok t prior done job later kt g) (base t prior done job) (verses t prior done job (ok t prior done job later kt g)) (controls t prior done job)
       (fun k => typed t prior done job k kt) (hpos t prior done job) (hid t prior done job kt) job c t' s ha hrun
     exact ⟨u, ⟨t, pl⟩, st, ⟨by rw [hafter t prior done job later t' kt kt' g, n], gnext prior done job later g⟩, kt'⟩
   · intro t key prior later c s hp hh ⟨⟨ha, g⟩, kt⟩ ho
@@ -309,23 +305,12 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
     (callSize : ∀ t prior done job region origin t₁ index later at' b start v,
       m.size ((call t prior done job region origin t₁ index later).combine at' b start v) =
         b + ((call t prior done job region origin t₁ index later).compose at' b start).length)
-    (compose : ∀ t prior done job region origin t₁ c i,
-      lineIds (((base t prior done job).beside region origin t₁).compose c i) =
-        ids (text c).length (((base t prior done job).beside region origin t₁).compose c i).length)
-    (fallback : ∀ t prior done job region origin t₁ i later c s,
-      ((base t prior done job).stanza region origin t₁).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ t prior done job region origin t₁ i req l s,
-      Step s (((base t prior done job).beside region origin t₁).hold i req l s) [] [])
-    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+    (verses : ∀ t prior done job, ((m.withShape t).run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
       ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
-      stanza e region ((base t prior done job).beside region origin t₁) ((base t prior done job).stanza region origin t₁)
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2
-        (((base t prior done job).beside region origin t₁).keepOf index) true c
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      ((m.withShape t).run job (call t prior done job)).InvAfter
-        (((m.withShape t).run job (call t prior done job)).table e region origin t₁ index later c) (text s).length
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
+      Counts c s ∧ ((m.withShape t).run job (call t prior done job)).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+    (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -366,7 +351,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
     (fun t => (m.withShape t).rest t) after part
     (fun t prior done job => (m.withShape t).run job (call t prior done job)) base (fun t => SameKeys t m.shape)
     (fun t prior done job t₁ _ h₁ => by dsimp only; rw [htable] at h₁; exact h₁.trans ‹SameKeys t m.shape›)
-    compose fallback hold stanzaNext controls
+    verses vkeys controls
     (fun t prior done job k kt hk => by dsimp only; rw [htable] at hk; exact typed k ((kt k).symm.trans hk))
     hpos
     (fun t prior done job kt => by dsimp only; rw [hident, htable, m.withShape_firstOf t kt, m.withShape_run t kt, ownerFirst_run])
