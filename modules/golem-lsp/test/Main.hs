@@ -92,14 +92,15 @@ cacheHomeTests start =
     "XDG_CACHE_HOME (docs/adr ADR 0072)"
     AllFinish
     [ -- docs/adr ADR 0031
-      needsWat2wasm $ testCase "completion: the commands of the plugins after the built-in ones, with a syntax error too" $
-        withIdentityPlugin $ \tmp -> do
-          ws0 <- openWorkspace tmp
-          ws <- updateFile ws0 "b.gm" "本文。\n\n["
-          let names = map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n[")))
-          names @?= builtinInlineCommands <> ["broken"]
-          ws' <- updateFile ws0 "b.gm" "本文。\n\n[b"
-          assertBool "broken" ("broken" `elem` map cmpLabel (completions ws' "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n[b")))),
+      needsWat2wasm $
+        testCase "completion: the commands of the plugins after the built-in ones, with a syntax error too" $
+          withIdentityPlugin $ \tmp -> do
+            ws0 <- openWorkspace tmp
+            ws <- updateFile ws0 "b.gm" "本文。\n\n["
+            let names = map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n[")))
+            names @?= builtinInlineCommands <> ["broken"]
+            ws' <- updateFile ws0 "b.gm" "本文。\n\n[b"
+            assertBool "broken" ("broken" `elem` map cmpLabel (completions ws' "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n[b")))),
       testCase "XDG_CACHE_HOME is as it was when the suite started" $
         lookupEnv "XDG_CACHE_HOME" >>= (@?= start)
     ]
