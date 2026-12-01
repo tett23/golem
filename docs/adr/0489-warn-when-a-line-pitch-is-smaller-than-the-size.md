@@ -1,6 +1,6 @@
 # ADR 0489: 行送りが文字の大きさより小さいときに警告を出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
