@@ -1,6 +1,6 @@
 # ADR 0496: パスの塗りと線の種類の型を golem-geometry と golem-color で共有する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
