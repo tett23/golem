@@ -1,6 +1,6 @@
 # ADR 0492: 見開きののどを越えるテキストのフレームを、隣のページにも描く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
