@@ -159,10 +159,10 @@ decorationsTests =
         a <- contents horizontal "[style u: 漢字 ]abc\n"
         b <- contents horizontal "[style u: 漢字]abc\n"
         map (take 3) (concatMap rects a) @?= map (take 3) (concatMap rects b),
-      testCase "tagged PDF: a Span with TextDecorationType, nested for both" $ do
+      testCase "root ADR 0495 I4: tagged PDF: a Span with TextDecorationType, nested for both" $ do
         st <- withSystemTempDirectory "golem-decorations" $ \tmp -> do
           writeProject tmp miniManifest horizontal "[style u: 下線] [style both: 両方]\n" []
-          r <- pdfStructure (defaultOptions tmp) {optFonts = fakeProvider}
+          r <- builtStructure (defaultOptions tmp) {optFonts = fakeProvider}
           either (\ds -> assertFailure (show (map diagCode ds)) >> pure "") pure r
         assertBool (T.unpack st) ("TextDecorationType /Underline" `T.isInfixOf` st)
         assertBool (T.unpack st) ("TextDecorationType /LineThrough" `T.isInfixOf` st),

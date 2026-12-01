@@ -1668,17 +1668,16 @@ codeTests =
       let glyphs = drawnGlyphs (BS.concat contents)
       assertBool "marks" (any ((== fromEnum '>') . dGlyph) glyphs)
       nub [ptD (dSize d) | d <- glyphs, dGlyph d `elem` map fromEnum "->"] @?= [6],
-    testCase "W8 (golem-layout ADR 0042): the shape of the mark adds nothing to ToUnicode and to the text of the leaves" $ do
+    testCase "W8 (golem-layout ADR 0042), root ADR 0495 I3: the shape of the mark adds nothing to ToUnicode and to the text of the leaves" $ do
       pdf <- miniPdf fakeProvider False (horizontal30 "") ("[code: " <> wrapMsg <> "]\n") []
       streams <- inflateAll pdf
       let tu = toUnicodeEntries streams
       assertBool "ToUnicode" (T.pack "罫" `elem` Map.elems tu)
       assertBool (show tu) (T.pack "\x23CE" `notElem` Map.elems tu)
-      leaves <- withSystemTempDirectory "golem-wrap-mark" $ \tmp -> do
-        writeProject tmp miniManifest (horizontal30 "") ("[code: " <> wrapMsg <> "]\n") []
-        pdfLeafTexts (defaultOptions tmp) {optFonts = fakeProvider} >>= either (\ds -> assertFailure (show ds) >> pure []) pure
+      -- the texts of the leaves read from the bytes of the PDF (root ADR 0495)
+      let leaves = pdfLeafRuns pdf
       assertBool "leaves" (not (null leaves))
-      [() | (_, a, b) <- leaves, T.any (== '\x23CE') (a <> b)] @?= [],
+      [() | t <- leaves, T.any (== '\x23CE') t] @?= [],
     testCase "W11 (golem-layout ADR 0042): the wrap mark of a code block is its glyph at the size of the code, in line-number-color" $ do
       let style = horizontalStyle <> TE.encodeUtf8 "\n[color.swatches]\nln = { cmyk = [45, 25, 0, 15] }\n\n[code]\nwrap-mark = \"→\"\nline-number-color = \"ln\"\n"
       contents <- miniPdf fakeProvider False style "```\nabcdefghijklmnopqrstuvwxyzabcd\n```\n" [] >>= pageContents

@@ -11,8 +11,8 @@ import Golem.Driver (BuildOptions (..), BuildResult (..), Target (..), build, de
 import Golem.Layout.Paginate (Slotted (..), poSlots)
 import Golem.Project.Files (Files (..))
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutPdf, renderPdfLeafTexts, renderPdfStructure)
-import Support (fakeProvider, horizontalStyle, layoutMini, miniManifest, withMiniInput, writeProject)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutPdf, renderPdf)
+import Support (fakeProvider, horizontalStyle, layoutMini, miniManifest, pdfLeafRuns, pdfStructureText, withMiniInput, writeProject)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -22,7 +22,7 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0377: nested figures"
-    [ testCase "root ADR 0377: repeated nested figures load their shared source once" $ do
+    [ testCase "root ADR 0377, root ADR 0495 I3, I4: repeated nested figures load their shared source once" $ do
         let files = sharedFigureFiles
             manuscript = sharedFigureSource
             sharedStyle = sharedFiguresStyle
@@ -37,18 +37,17 @@ tests =
           case actual of
             Left diagnostics -> assertFailure (show diagnostics)
             Right layout -> length [() | page <- plPages layout, (_, SFigure _) <- poSlots page] @?= 3
-          tree <- renderPdfStructure "test" fakeProvider inp
-          case tree of
+          -- the structure tree and the texts of its leaves read from the bytes of the PDF (root ADR 0495)
+          pdf <- renderPdf "test" fakeProvider inp
+          case pdf of
             Left diagnostics -> assertFailure (show diagnostics)
-            Right value -> do
-              let roles = map (T.takeWhile (/= ' ') . T.strip) (T.lines value)
+            Right (bytes, _) -> do
+              let roles = map (T.takeWhile (/= ' ') . T.strip) (T.lines (pdfStructureText bytes))
+                  values = pdfLeafRuns bytes
               length (filter (== "Figure") roles) @?= 3
               length (filter (== "Caption") roles) @?= 3
-          leaves <- renderPdfLeafTexts "test" fakeProvider inp
-          case leaves of
-            Left diagnostics -> assertFailure (show diagnostics)
-            Right values -> forM_ ["Fig1", "Fig2", "Fig3", "one", "two", "three"] $ \text ->
-              assertBool (show values) (text `T.isInfixOf` T.concat [value | (_, _, value) <- values])
+              forM_ ["Fig1", "Fig2", "Fig3", "one", "two", "three"] $ \text ->
+                assertBool (show values) (text `T.isInfixOf` T.concat values)
         either (assertFailure . show) pure result,
       testCase "root ADR 0377: nested figure errors retain each original position" $ do
         let broken = [("images/shared.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><linearGradient id=\"g\"/></svg>")]

@@ -233,7 +233,7 @@ conformanceTree style manifest = withSystemTempDirectory "golem-inside" $ \tmp -
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "style.toml")) style
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest
-  r <- pdfStructure (defaultOptions tmp)
+  r <- builtStructure (defaultOptions tmp)
   either (\ds -> assertFailure (show (map diagCode ds)) >> pure []) (pure . T.lines) r
 
 -- | Each line of a structure tree with the type of its parent element.
@@ -568,7 +568,7 @@ outlineTests =
 
 conformanceTests :: [TestTree]
 conformanceTests =
-  [ testCase "I3 I9 each kind of source has a Link with annotations, under a Reference or a Lbl" $
+  [ testCase "I3 I9, root ADR 0495 I4: each kind of source has a Link with annotations, under a Reference or a Lbl" $
       forM_ [(Nothing, Nothing), (Just "style-vertical.toml", Just "manifest-vertical.toml")] $ \(st, mf) -> do
         t <- conformanceTree st mf
         let ps = withParents t

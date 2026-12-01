@@ -44,7 +44,7 @@ renderedWith :: Bool -> PdfInput -> IO (Either [(DiagnosticCode, SrcSpan, Text)]
 renderedWith reuse inp = do
   r <- renderPdfAllReusing reuse golemVersion fakeProvider inp
   let ds = map (\d -> (diagCode d, diagSpan d, diagMessage d))
-  pure (either (Left . ds) (\(bytes, notices, _, _, _) -> Right (bytes, ds notices)) r)
+  pure (either (Left . ds) (\(bytes, notices, _, _) -> Right (bytes, ds notices)) r)
 
 -- | I1: the PDF and the diagnostics with the reuse are those without it.
 sameWithReuse :: BS.ByteString -> Text -> [(FilePath, BS.ByteString)] -> Assertion

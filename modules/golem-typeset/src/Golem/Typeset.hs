@@ -77,8 +77,6 @@ module Golem.Typeset
     renderPdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
-    renderPdfStructure,
-    renderPdfLeafTexts,
     LinkDest (..),
     orphanErrors,
     linkDestinationErrors,

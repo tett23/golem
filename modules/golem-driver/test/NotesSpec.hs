@@ -91,10 +91,10 @@ notesTests =
       dc <- drawn c
       da @?= db
       da @?= dc,
-    testCase "tagged PDF: a Note holds the lbl Lbl of its mark and a P for each paragraph" $ do
+    testCase "root ADR 0495 I4: tagged PDF: a Note holds the lbl Lbl of its mark and a P for each paragraph" $ do
       t <- withSystemTempDirectory "golem-structure" $ \tmp -> do
         writeProject tmp miniManifest horizontalStyle three []
-        r <- pdfStructure (defaultOptions tmp) {optFonts = fakeProvider}
+        r <- builtStructure (defaultOptions tmp) {optFonts = fakeProvider}
         either (assertFailure . show . map diagCode) (pure . map T.strip . T.lines) r
       let note = takeWhile (\l -> not ("H" `T.isPrefixOf` l)) (drop 1 (dropWhile (not . ("Note" `T.isPrefixOf`)) t))
       length (filter (== "P") note) @?= 3
