@@ -1,6 +1,6 @@
 # ADR 0487: 文献の項目で欄の値の後にピリオドが重なるときに警告を出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

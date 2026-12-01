@@ -1,6 +1,6 @@
 # ADR 0488: 年の接尾辞を引用の順に付け、同じ第一著者では単著を先に並べる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
