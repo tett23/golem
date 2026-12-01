@@ -67,7 +67,8 @@ Lean のモデルに入れた三つの変異は、すべて検査で失敗した
 本体との比較は [HeadingLinesFonts.hs](../../experiments/pagination-proof/HeadingLinesFonts.hs) で行う。
 この比較は、本の言語（ja と en）、スタイルの `lines`（なし、1、3）、見出しの段落スタイルの行送り（なし、12pt、21pt）、揃え（start、center、end）、見出しの文字数（4 と 30）を組み合わせた原稿を組む。
 各原稿の 1〜3 階層の見出しについて、本体の `headingLines` の値をモデルと比べ、組んだ見出しの区画の行送り、行数、位置を、行送りがあればこの増分のモデル、なければ前の増分の `HeadingBlock` の写しと比べる。
-free では 108 原稿の 324 見出し（うち段落スタイルの行送りを持つもの 216）が、grid では行送りのない 36 原稿の 108 見出しが一致した。
+横組みと縦組みのそれぞれで、free では 108 原稿の 324 見出し（うち段落スタイルの行送りを持つもの 216）が、grid では行送りのない 36 原稿の 108 見出しが一致した。
+縦組みの比較は、[幅の小数の読み取り](0352-decimal-width-dependencies.md) の変更で加えた。
 本体の段落スタイルの行送りを持つ見出しの行数の切り上げを、一時的に切り捨てに変えた変異は、比較が拒否した。
 比較の後に本体のソースを元に戻し、この変異はコミットに含めていない。
 新しい比較は、`-Wall` での型検査の警告が 0 件で、hlint 3.10 の指摘も 0 件だった。
@@ -75,11 +76,13 @@ free では 108 原稿の 324 見出し（うち段落スタイルの行送り�
 
 ```sh
 LEAN_PATH=<olean の場所> lean experiments/pagination-proof/HeadingLines.lean
-for alignment in free grid; do
-  HEADING_LINES_ALIGNMENT="$alignment" \
-    RUNGHC=<プロジェクトのパッケージを読む runghc> \
-    sh experiments/pagination-proof/check-built-first-ids.sh \
-      experiments/pagination-proof/HeadingLinesFonts.hs
+for writing in horizontal vertical; do
+  for alignment in free grid; do
+    HEADING_LINES_WRITING="$writing" HEADING_LINES_ALIGNMENT="$alignment" \
+      RUNGHC=<プロジェクトのパッケージを読む runghc> \
+      sh experiments/pagination-proof/check-built-first-ids.sh \
+        experiments/pagination-proof/HeadingLinesFonts.hs
+  done
 done
 ```
 
@@ -87,4 +90,4 @@ done
 
 対象の新しいソースに `sorry`、`admit`、`sorryAx` はなく、公理の依存にも証明の穴は現れなかった。
 八定理は、見出しの最少行数が与えた値か段に収まる既定値になり、段落スタイルの行送りを持つ見出しの区画が見出しの行を収めることを示す。
-見出しの本文の組版と行数、文字の大きさの既定値、見出しが版面に入らない誤り、縦組みの比較、脇の段落の選び方と字下げ、配置後の全 `Built` との接続は、この増分の完了範囲に含めない。
+見出しの本文の組版と行数、文字の大きさの既定値、見出しが版面に入らない誤り、脇の段落の選び方と字下げ、配置後の全 `Built` との接続は、この増分の完了範囲に含めない。
