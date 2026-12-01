@@ -63,7 +63,7 @@ Lean のモデルに入れた四つの変異は、すべて検査で失敗した
 本体との比較は [StyleDimensionFonts.hs](../../experiments/pagination-proof/StyleDimensionFonts.hs) で行う。
 この比較は、16 種類の数、11 種類の単位、6 種類の前後の空白、6 種類の符号を組み合わせた 6336 の書き方で本体の `parseDim` と `parseSignedDim` を呼び、モデルの結果と比べる。
 数には全角の数字とアラビア文字の数字を、空白には全角の空白と、空白として扱わないゼロ幅の空白を含める。
-6336 件すべてが一致し、`parseDim` は 310 件、`parseSignedDim` は 1220 件を寸法として受け付けた。
+6336 件すべてが一致し、`parseDim` は 310 件、`parseSignedDim` は 610 件を寸法として受け付けた（[root ADR 0486](../adr/0486-reject-a-space-after-the-minus-of-a-length.md) の前は 1220 件）。
 受け付けた寸法は、4 種類の文字の大きさで `dimToSp` の値も一致し、`-` を付けた寸法は付けない寸法の符号の反転になった。
 本体の `parseSignedDim` と `parseDim` に一時的に入れた三つの変異は、比較がすべて拒否した。
 `-` が二つ続く書き方を拒まない変異、`zw` の符号を反転しない変異、小数部の分母を一桁多くする変異（同じ式を持つ 2 か所が変わった）である。
