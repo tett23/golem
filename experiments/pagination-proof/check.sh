@@ -1140,10 +1140,20 @@ if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|exte
   echo "unproved or unchecked Lean declaration in $partsNumberedOutput" >&2
   exit 1
 fi
-LEAN_PATH="$tmp" "$lean" "$partsNumberedOutput" > "$tmp/parts-numbered-output"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/PartsNumberedOutput.olean" "$partsNumberedOutput" > "$tmp/parts-numbered-output"
 printf '%s\n' true > "$tmp/parts-numbered-output-expected"
 diff -u "$tmp/parts-numbered-output-expected" "$tmp/parts-numbered-output"
 echo "root ADR 0352 I5: successful modeled paragraph output preserves its prefix and sequential line IDs; 24 direct boundaries pass"
+
+# The breaker of causalFreeFlow's parts keeps the paragraph's first ID (premise hb of I5_parts_lines).
+partsFirstIds=$root/experiments/pagination-proof/PartsFirstIds.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$partsFirstIds"; then
+  echo "unproved or unchecked Lean declaration in $partsFirstIds" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/PartsFirstIds.olean" "$partsFirstIds"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PartsFirstIdsBoundary.lean"
+echo "root ADR 0352 I5: the breaker of parts numbers a re-broken paragraph from an unchanged first ID, so I5_parts_lines holds without hb"
 
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
