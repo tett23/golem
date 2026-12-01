@@ -8,14 +8,13 @@ import Control.Monad (filterM, forM_, replicateM, unless)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isSpace)
-import Data.Either (isRight)
 import Data.List (isInfixOf, isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
-import Golem.Pdf (LeafId (..), StructElem (..), StructKid (..), StructType (..))
+import Golem.Pdf (LeafId (..), StructElem (..), StructKid (..), StructType (..), orphanLeaves, structElem)
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (orphanErrors)
@@ -322,14 +321,14 @@ taggedPdfTests =
                [c | c <- codesOf (prDiagnostics p), c == "G09014"] @?= []
          ]
 
-{- | The PDF of a one-chapter project with its structure tree changed
-before it is written, as a test-only stand-in for a mistake of Golem
-(docs/adr ADR 0216).
+{- | The G07107 of a structure tree broken by a function and the leaves
+drawn, through the two functions of the check (docs/adr ADR 0216, root
+ADR 0495): 'orphanLeaves' finds the leaves the tree lost and
+'orphanErrors' places them, with the spans of the units and the start of
+manifest.toml as the fallback.
 -}
-tamperedPdf :: Profile -> BS.ByteString -> BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> (StructElem -> StructElem) -> IO (Either [Diagnostic] BS.ByteString)
-tamperedPdf profile manifest style source files f = withSystemTempDirectory "golem-orphans" $ \tmp -> do
-  writeProject tmp manifest style source files
-  pdfWithTree f (defaultOptions tmp) {optFonts = fakeProvider, optProfile = profile}
+orphansOf :: (StructElem -> StructElem) -> StructElem -> [LeafId] -> Map.Map Int SrcSpan -> [Diagnostic]
+orphansOf broken tree drawn units = orphanErrors (mkSpan (FileId 0) 0 0) units (orphanLeaves (broken tree) drawn)
 
 -- | The tree without its last element under the Document.
 withoutLast :: StructElem -> StructElem
@@ -360,29 +359,33 @@ fixtureBooks = do
 
 orphanTests :: [TestTree]
 orphanTests =
-  [ testCase "G07107 S2 S3 S4: a unit drawn but missing from the tree is one G07107 at the unit, with no PDF, in dev and prod, with and without pdfa and pdfua" $ do
+  [ testCase "G07107 S1 S2 S3 S4 (root ADR 0216, root ADR 0495 I3): a unit drawn but missing from the tree is one G07107 at the unit; the whole tree none, and a PDF in dev and prod, with and without pdfa and pdfua" $ do
       let source = "一つめ。\n\n二つめの段落。\n"
           cases =
-            [ (TE.encodeUtf8 (declaredManifest "ja" ""), horizontalStyle, []),
-              (TE.encodeUtf8 (declaredManifest "ja" "pdfa = \"2a\"\n"), intentStyle, intentFiles),
-              (TE.encodeUtf8 (declaredManifest "ja" "pdfua = \"1\"\n"), horizontalStyle, [])
+            [ (declaredManifest "ja" "", horizontalStyle, []),
+              (declaredManifest "ja" "pdfa = \"2a\"\n", intentStyle, intentFiles),
+              (declaredManifest "ja" "pdfua = \"1\"\n", horizontalStyle, [])
             ]
+      -- S1 and S4: the source as it is gives a PDF with no G07107, whatever the profile and the declarations
       forM_ [(p, c) | p <- [Dev, Prod], c <- cases] $ \(profile, (manifest, style, files)) -> do
-        -- the leaves the tree loses, from the tree as it is
-        whole <- tamperedPdf profile manifest style source files id
-        assertBool "S1: the whole tree gives a PDF" (isRight whole)
-        r <- tamperedPdf profile manifest style source files withoutLast
-        case r of
-          Left ds -> do
-            [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07107", Error, offsetOf "二つめの段落。" source)]
-            map diagMessage ds @?= [orphanMessage 1]
-          Right _ -> assertFailure "a PDF was written",
-    testCase "G07107 S2 S3: the body of a footnote missing from the tree is one G07107 at the note" $ do
+        d <- buildDeclared profile manifest style source files
+        errorsOf d @?= []
+        hasPdf d @?= True
+      -- S2 and S3: the tree of the two paragraphs without the second; the check takes no profile nor declaration (S4)
+      let spanOf t = mkSpan (FileId 1) (offsetOf t source) (offsetOf t source + BS.length (TE.encodeUtf8 t))
+          units = Map.fromList [(0, spanOf "一つめ。"), (1, spanOf "二つめの段落。")]
+          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0])]), KidElem (structElem SP [KidLeaf (LeafId [1, 0, 0])])]
+          drawn = [LeafId [0, 0, 0], LeafId [1, 0, 0]]
+      orphansOf id tree drawn units @?= []
+      [(diagCode d, diagSeverity d, diagSpan d, diagMessage d) | d <- orphansOf withoutLast tree drawn units]
+        @?= [(DiagnosticCode "G07107", Error, spanOf "二つめの段落。", orphanMessage 1)],
+    testCase "G07107 S2 S3 (root ADR 0216, root ADR 0495 I3): the body of a footnote missing from the tree is one G07107 at the note" $ do
       let source = "本文[note: 注の本文。]の後。\n"
-      r <- tamperedPdf Dev miniManifest horizontalStyle source [] withoutNotes
-      case r of
-        Left ds -> [(diagCode d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07107", offsetOf "[note:" source)]
-        Right _ -> assertFailure "a PDF was written",
+          start = offsetOf "[note:" source
+          end = offsetOf "の後" source
+          note = LeafId [-8, 1, start, end, 0, 0]
+          tree = structElem SDocument [KidElem (structElem SP [KidLeaf (LeafId [0, 0, 0]), KidElem (structElem SNote [KidLeaf note])])]
+      [(diagCode d, diagSpan d) | d <- orphansOf withoutNotes tree [LeafId [0, 0, 0], note] Map.empty] @?= [(DiagnosticCode "G07107", mkSpan (FileId 1) start end)],
     testCase "G07107 S2 S3: the count is of the different leaves; a leaf of no place found is at the start of manifest.toml" $ do
       let manifestSpan = mkSpan (FileId 0) 0 0
           unitSpan = mkSpan (FileId 3) 10 20
