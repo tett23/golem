@@ -907,6 +907,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/HeadingLines.olean" "$headingLinesProof"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/HeadingLinesBoundary.lean"
 echo "root ADR 0352 I5: a heading takes its given or default least lines, and its block holds it at a paragraph style's pitch"
 
+# The decimals of a written width.
+decimalWidth=$root/experiments/pagination-proof/DecimalWidth.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$decimalWidth"; then
+  echo "unproved or unchecked Lean declaration in $decimalWidth" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/DecimalWidth.olean" "$decimalWidth"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/DecimalWidthBoundary.lean"
+echo "root ADR 0352 I5: a written decimal is its exact rational, and trailing zeros never change a width in sp"
+
 
 
 

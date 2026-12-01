@@ -64,10 +64,11 @@ block align fs p given s m least =
 main :: IO ()
 main = do
   alignment <- maybe "free" T.pack <$> lookupEnv "HEADING_LINES_ALIGNMENT"
+  writing <- maybe "horizontal" T.pack <$> lookupEnv "HEADING_LINES_WRITING"
   let cases = [(lang, lines', pitch', align, chars) | lang <- ["ja", "en"], lines' <- [Nothing, Just 1, Just 3], pitch' <- if alignment == "free" then [Nothing, Just "12pt", Just "21pt"] else [Nothing], align <- ["start", "center", "end"], chars <- [4, 30 :: Int]]
   results <- forM cases $ \(lang, lines', pitch', align, chars) -> withSystemTempDirectory "golem-heading-lines" $ \tmp -> do
     TIO.writeFile (tmp </> "manifest.toml") ("chapters = [\"a.gm\"]\n[metadata]\nid = \"urn:uuid:03520000-0000-4000-8000-000000000001\"\ntitle = \"0352 heading fixture\"\nlanguage = \"" <> lang <> "\"\ndate = 2026-12-01\n[[metadata.creators]]\nname = \"Fixture\"\nrole = \"author\"\n[targets.pdf]\n")
-    TIO.writeFile (tmp </> "style.toml") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\nlatin = \"NotoSerifJP-Regular.otf\"\n"
+    TIO.writeFile (tmp </> "style.toml") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\nlatin = \"NotoSerifJP-Regular.otf\"\n"
     let headingKeys level = "[headings." <> T.pack (show level) <> "]\nblock-align = \"" <> align <> "\"\n" <> maybe "" (\l -> "lines = " <> T.pack (show l) <> "\n") lines' <> maybe "" (const ("paragraph-style = \"h" <> T.pack (show level) <> "\"\n")) pitch'
         paraKeys level = maybe "" (\pt -> "[paragraph-styles.h" <> T.pack (show level) <> "]\nline-pitch = \"" <> pt <> "\"\n") pitch'
     TIO.appendFile (tmp </> "style.toml") (T.concat [headingKeys level <> paraKeys level | level <- [1, 2, 3 :: Int]])
@@ -111,4 +112,4 @@ main = do
           pure [isJust pitch' | _ <- checks]
         (_, Left diagnostics) -> error (show diagnostics)
         (Nothing, _) -> error "fixture has no book"
-  putStrLn ("root ADR 0352 I5: headingLines and heading blocks " <> T.unpack alignment <> " = " <> show (length results) <> " manuscripts, " <> show (length (concat results)) <> " headings (" <> show (length (concatMap (filter id) results)) <> " with a paragraph style pitch) follow HeadingLines and HeadingBlock")
+  putStrLn ("root ADR 0352 I5: headingLines and heading blocks " <> T.unpack writing <> "/" <> T.unpack alignment <> " = " <> show (length results) <> " manuscripts, " <> show (length (concat results)) <> " headings (" <> show (length (concatMap (filter id) results)) <> " with a paragraph style pitch) follow HeadingLines and HeadingBlock")

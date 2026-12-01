@@ -2162,5 +2162,11 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 [HeadingLines.lean](HeadingLines.lean) は、見出しの最少行数 `headingLines` と、段落スタイルの行送りを持つ見出しの区画を書き写す。
 最少行数は、スタイルが与えた値をそのまま使い、なければ階層の既定値を段の行数で抑えた値で、日本語の本では既定値が少ない。
 段落スタイルの行送りを持つ見出しの区画は、最少行数以上で、見出しの行を収める最少の行数を取り、どの揃えでも行をその範囲に置く。
-`HeadingLinesFonts.hs` は、本体の `headingLines` と、組んだ見出しの区画を、このモデルと前の増分の `HeadingBlock` と比べる。
+`HeadingLinesFonts.hs` は、本体の `headingLines` と、組んだ見出しの区画を、横組みと縦組みで、このモデルと前の増分の `HeadingBlock` と比べる。
 公理、境界と有限比較の範囲は [見出しの最少行数と段落スタイルの行送り](../../docs/research/0352-heading-lines-dependencies.md) に記す。
+
+[DecimalWidth.lean](DecimalWidth.lean) は、図版の幅に書いた小数を有理数にする `decimal` を書き写す。
+小数は、整数部と小数部の数字を続けた数を 10 の小数部の桁数乗で割った正確な有理数で、整数部や小数点の後が空なら数にならない。
+整数部の先頭の 0 は値を変えず、小数部の末尾の 0 や `.0` は、どの単位でも sp にした幅を変えない。
+`DecimalWidthFonts.hs` は、本体の `parseFigureWidth` を 648 の書き方で呼び、このモデルと比べる。
+公理、境界と有限比較の範囲は [幅の小数の読み取り](../../docs/research/0352-decimal-width-dependencies.md) に記す。
