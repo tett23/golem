@@ -116,7 +116,7 @@ tomlTests =
           testCase "root ADR 0397 A2: spacing completion includes named lengths and counts" $
             labelsIn "style.toml" "[values.length]\ngap = \"1zw\"\n[values.count]\nrows = 2\n[paragraph-styles.body]\nspace-between = ▮" @?= ["\"gap\"", "\"rows\""],
           -- docs/adr/0189
-          exactly "style.toml" "[paragraph-styles.quote]\nalign = ▮" ["\"left\"", "\"center\"", "\"right\"", "\"left-justified\"", "\"center-justified\"", "\"right-justified\"", "\"fully-justified\"", "\"towards-spine\"", "\"away-from-spine\""],
+          exactly "style.toml" "[paragraph-styles.quote]\nalign = ▮" ["\"left\"", "\"center\"", "\"right\"", "\"left-justified\"", "\"center-justified\"", "\"right-justified\"", "\"fully-justified\"", "\"towards-spine\"", "\"away-from-spine\"", "\"distributed\""],
           including "style.toml" "[paragraph-styles.quote]\n▮" ["align", "space-before", "space-after", "end-indent"] [],
           exactly "style.toml" "[character-styles.em]\nbackground = ▮" ["false"],
           exactly "style.toml" "[color.swatches.a]\ncmyk = [0, 0, 0, 0]\n[character-styles.em]\nbackground = ▮" ["\"a\"", "false"],

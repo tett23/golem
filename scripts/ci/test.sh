@@ -3722,6 +3722,57 @@ deps "no install-plan" 2 "$WORK/no-plan.json"
 run test_only_deps
 expect "test-only-deps: no argument" 2
 
+# ---------------------------------------------------------------- used-deps.sh
+# (root ADR 0493): each tree of testdata/used-deps is a ROOT with modules/
+
+USED=$HERE/testdata/used-deps
+used_deps() { sh "$HERE/used-deps.sh" "$@"; }
+# used NAME CODE TREE [LINE...]: the exit code, and the lines on stderr
+# (exactly these, when the code is 1)
+used() {
+  name=$1 code=$2 tree=$3
+  shift 3
+  : >"$WORK/in"
+  run used_deps "$tree"
+  if [ "$CODE" != "$code" ]; then
+    ng "used-deps: $name (exit code $CODE, expected $code)"
+    return 0
+  fi
+  if [ "$code" = 0 ] && [ -s "$WORK/err" ]; then
+    ng "used-deps: $name (stderr is not empty)"
+    return 0
+  fi
+  if [ "$code" = 1 ]; then
+    for l in "$@"; do
+      if ! grep -qxF "used-deps: $l, but no source of it imports a module of it" "$WORK/err"; then
+        ng "used-deps: $name ($l is not on stderr)"
+        return 0
+      fi
+    done
+    if [ "$(wc -l <"$WORK/err" | tr -d ' ')" != $# ]; then
+      ng "used-deps: $name (stderr has not $# lines)"
+      return 0
+    fi
+  fi
+  ok
+}
+
+used "every declaration is used, qualified imports, a test suite and its own library (root ADR 0493 I1)" 0 "$USED/used"
+used "a library declares a package it does not import (root ADR 0493 I1, I2)" 1 "$USED/library" \
+  "golem-b library declares golem-a"
+used "a test suite and an executable each declare one (root ADR 0493 I1, I2)" 1 "$USED/test-and-exe" \
+  "golem-b test-suite golem-b-test declares golem-a" "golem-b executable golem-b declares golem-a"
+used "a common stanza declares one (root ADR 0493 I2, I3)" 1 "$USED/common" \
+  "golem-b library declares golem-a"
+used "only the sources of a flag import it (root ADR 0493 I1, I3)" 0 "$USED/flag"
+used "only comments import it (root ADR 0493 I1)" 1 "$USED/comment" \
+  "golem-b library declares golem-a"
+used "Golem.DocGen is not a module of golem-doc (root ADR 0493 I1)" 1 "$USED/prefix" \
+  "golem-b library declares golem-doc"
+used "a .cabal file without a name (root ADR 0493 I1)" 2 "$USED/unreadable"
+used "no .cabal file (root ADR 0493 I1)" 2 "$WORK/no-such-root"
+used "the repository (root ADR 0493 I4)" 0 "$HERE/../.."
+
 # ---------------------------------------------------------------- determinism-hashes.sh
 # (docs/adr/0173)
 

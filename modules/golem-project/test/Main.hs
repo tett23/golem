@@ -2120,8 +2120,8 @@ alignSpaceTests =
         (paraStyle b (Just "body") >>= psSpaceAfter) @?= Just 0
         (paraStyle b (Just "body") >>= psEndIndent) @?= Just (Zw 0)
         (paraStyle b (Just "verse") >>= psAlign) @?= Just ParaLeftJustified,
-      testCase "the nine values of align" $
-        forM_ (zip alignValues [ParaLeft, ParaCenter, ParaRight, ParaLeftJustified, ParaCenterJustified, ParaRightJustified, ParaFullyJustified, ParaTowardsSpine, ParaAwayFromSpine]) $ \(v, a) -> do
+      testCase "root ADR 0491: the values of align, distributed among them" $
+        forM_ (zip alignValues [ParaLeft, ParaCenter, ParaRight, ParaLeftJustified, ParaCenterJustified, ParaRightJustified, ParaFullyJustified, ParaTowardsSpine, ParaAwayFromSpine, ParaDistributed]) $ \(v, a) -> do
           s <- styleOf ("[paragraph-styles.quote]\nalign = \"" <> v <> "\"\n")
           (paraStyle s (Just "quote") >>= psAlign) @?= Just a,
       testCase "another align, a negative space and a negative end-indent are G03006" $ do
@@ -2176,7 +2176,7 @@ alignSpaceTests =
             codes (parseStyle (FileId 0) ("[paragraph-styles." <> n <> "]\n" <> kv <> "\n")) @?= [],
       testCase "the keys of the schema for completion" $ do
         forM_ ["align", "space-before", "space-after", "end-indent"] $ \k -> assertBool (T.unpack k) (k `elem` paraStyleKeys)
-        alignValues @?= ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine"]
+        alignValues @?= ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine", "distributed"]
     ]
   where
     styleOf t = either (\ds -> assertFailure (show ds) >> pure defaultStyle) pure (parseStyle (FileId 0) t)

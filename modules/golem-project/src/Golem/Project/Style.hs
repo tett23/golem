@@ -455,6 +455,8 @@ data ParaAlign
   | ParaFullyJustified
   | ParaTowardsSpine
   | ParaAwayFromSpine
+  | -- | every line, the last among them, spread over the line between its graphemes (root ADR 0491); not a name of InDesign
+    ParaDistributed
   deriving stock (Eq, Show, Enum, Bounded)
 
 -- | [paragraph-styles.<name>] (docs/adr ADR 0005).
@@ -4681,7 +4683,7 @@ captionPositionValues = ["above", "below"]
 
 -- | The values of align, in the order of 'ParaAlign' (docs/adr/0189).
 alignValues :: [Text]
-alignValues = ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine"]
+alignValues = ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine", "distributed"]
 
 -- | The values of kerning (docs/adr/0020).
 kerningValues :: [(Text, Kerning)]

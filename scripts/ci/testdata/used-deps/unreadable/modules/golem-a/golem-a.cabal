@@ -1,0 +1,7 @@
+cabal-version: 3.0
+version:       0.1.0
+
+library
+  hs-source-dirs:  src
+  exposed-modules: Golem.A
+  build-depends:   base

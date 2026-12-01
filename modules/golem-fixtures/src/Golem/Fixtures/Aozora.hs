@@ -4,7 +4,7 @@
 Handled: ruby 《》 and ｜, emphasis dots ［＃「…」に傍点］, tate-chu-yoko
 ［＃「…」は縦中横］, headings ［＃「…」は大／中／小見出し］, the gaiji used
 in the text, and the colophon (kept at the end, as the Aozora terms ask).
-Layout annotations (字下げ, 字詰め, 罫囲み, 地付き) are dropped.
+Layout annotations (字下げ, 字詰め, 罫囲み, 地付き, 字上げ) are dropped.
 Each paragraph is one line, for [source] paragraph-separator = "line"
 (docs/adr/0013).
 
@@ -14,7 +14,10 @@ same bytes for the same input.
 convertAozoraWith (aozora-prose and aozora-verse, docs/adr/0026) adds the
 shapes of kenten, bold and italic, kunten, page breaks, kunojiten, more
 gaiji names and headings over lines, and keeps the indents: as paragraph
-styles indent-F-R in prose, as full-width spaces in verse.
+styles indent-F-R in prose, as full-width spaces in verse. It writes the
+foot of the line (地付き) as [fill] where it is, and a line raised N
+characters from the foot (地からN字上げ) as [fill] there and [aki Nzw] at
+the end of the line, on a line and over lines (root ADR 0491).
 -}
 module Golem.Fixtures.Aozora (AozoraMode (..), convertAozora, convertAozoraWith) where
 
@@ -22,7 +25,7 @@ import Control.Applicative ((<|>))
 import Data.Char (chr, isAlphaNum, isAscii, isHexDigit)
 import Data.List (findIndex, intercalate, isPrefixOf, stripPrefix, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Fixtures.Python
@@ -213,6 +216,8 @@ convertLineWith rules line00 = do
     mark kind marks target = Right ((kind target, target) : marks, "\0" ++ show (length marks) ++ "\0")
     kunten raws note = case kuntenOf note of
       Just k -> Right (("[style kunten: " ++ slot k ++ "]") : raws, "\1" ++ show (length raws) ++ "\1")
+      -- the foot of the line, raised or not (root ADR 0491); the aki of a raised line is added at its end
+      Nothing | note == "地付き" || isJust (raisedBy note) -> Right ("[fill]" : raws, "\1" ++ show (length raws) ++ "\1")
       Nothing -> Right (raws, "")
 
 -- | The annotations on a quoted target of docs/adr/0026 and their kinds.
@@ -371,33 +376,59 @@ convertAozoraWith mode src = do
     headingBlock h g = "@nonumber\n" <> T.replicate h "#" <> " " <> T.pack g
     showT = T.pack . show
 
+{- | The N of 地からN字上げ, in ASCII or full-width digits (root ADR
+0491).
+-}
+raisedBy :: String -> Maybe Int
+raisedBy s = do
+  r <- stripPrefix "地から" s
+  let (ds, rest) = span (`elem` ("0123456789０１２３４５６７８９" :: String)) r
+  if null ds || rest /= "字上げ" then Nothing else Just (foldl (\a d -> a * 10 + fromMaybe 0 (lookup d (zip "0123456789" [0 ..] <> zip "０１２３４５６７８９" [0 ..]))) 0 ds)
+
+{- | The annotations of the foot of the line on a line (root ADR 0491): how
+far its last annotation raises it, 0 for 地付き alone.
+-}
+footOf :: String -> Maybe Int
+footOf l = case [n | ('［' : '＃' : r) <- tails l, let note = takeWhile (/= '］') r, Just n <- [if note == "地付き" then Just 0 else raisedBy note]] of
+  [] -> Nothing
+  ns -> Just (last ns)
+
 -- | The items of the lines, with the state of the indents and headings that span lines.
 readItems :: [String] -> Either String [Item]
-readItems = go Nothing
+readItems = go Nothing Nothing
   where
-    go _ [] = Right []
-    go block (l : ls)
+    go _ _ [] = Right []
+    go block foot (l : ls)
+      -- the foot of the lines over lines (root ADR 0491): [fill] at the start of each, [aki Nzw] at its end
+      | strip' l == "［＃ここから地付き］" = go block (Just 0) ls
+      | Just n <- stripPrefix "［＃ここから" (strip' l) >>= stripEnd "］" >>= raisedBy = go block (Just n) ls
+      | strip' l `elem` ["［＃ここで地付き終わり］", "［＃ここで字上げ終わり］"] = go block Nothing ls
       | Just size <- headingStart l = do
           let (inside, rest) = break (isHeadingEnd size) ls
           (g, _) <- convertLineWith Extended (intercalate "　" [strip' x | x <- inside, not (null (strip' x))])
-          (Heading (headingLevel size) g :) <$> go block (drop 1 rest)
-      | strip' l == "［＃改ページ］" = (Break "@page-break" :) <$> go block ls
-      | strip' l `elem` ["［＃改丁］", "［＃改見開き］"] = (Break "@page-break recto" :) <$> go block ls
-      | Just indent <- blockStart (strip' l) = go (Just indent) ls
-      | strip' l == "［＃ここで字下げ終わり］" = go Nothing ls
+          (Heading (headingLevel size) g :) <$> go block foot (drop 1 rest)
+      | strip' l == "［＃改ページ］" = (Break "@page-break" :) <$> go block foot ls
+      | strip' l `elem` ["［＃改丁］", "［＃改見開き］"] = (Break "@page-break recto" :) <$> go block foot ls
+      | Just indent <- blockStart (strip' l) = go (Just indent) foot ls
+      | strip' l == "［＃ここで字下げ終わり］" = go Nothing foot ls
       | otherwise = do
           let (lineIndent, l') = case lineStart l of
                 Just (indent, r) -> (Just indent, r)
                 Nothing -> (Nothing, l)
-          (g, level) <- convertLineWith Extended l'
+          (g0, level) <- convertLineWith Extended l'
+          let aki n = if n > 0 then "[aki " ++ show n ++ "zw]" else ""
+              g = case foot of
+                Just n | not (null (strip' g0)) -> "[fill]" ++ g0 ++ aki n
+                _ -> g0 ++ maybe "" aki (footOf l')
           let item = case level of
                 Just h -> [Heading h g]
                 Nothing
                   | not (null (strip' g)) -> [Para (lineIndent <|> block) g]
                   | null (strip' l) -> [Blank]
                   | otherwise -> []
-          (item <>) <$> go block ls
+          (item <>) <$> go block foot ls
     strip' = T.unpack . pyStrip . T.pack
+    stripEnd suffix x = reverse <$> stripPrefix (reverse suffix) (reverse x)
     headingStart l = case strip' l of
       '［' : '＃' : 'こ' : 'こ' : 'か' : 'ら' : size : r | r == "見出し］", size `elem` ("大中小" :: String) -> Just size
       _ -> Nothing
