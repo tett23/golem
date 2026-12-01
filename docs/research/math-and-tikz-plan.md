@@ -4,6 +4,7 @@
 メンテナーは、2026-12-01 に、TeX の数式の記法、unicode-math、TikZ の一部を、リリースを遅らせても同時に入れると決めた。
 どの版に入れるかは、メンテナーがリリースの見積もりを直してから決める。
 ロードマップへの反映も、そのときに行う。
+また、HarfBuzz と FreeType を置き換える sofer を、数式より先に完成させると決めた（「sofer との関係」の節）。
 ここに書く分け方と順序は案であり、どれも着手するときに ADR で決める。
 
 調べた版は origin/main の 9e69e59e9 である。
@@ -50,8 +51,29 @@
 依存の向きは、各 .cabal のとおり次のようになっている。
 
 - golem-color と golem-length が根で、golem-pdf（golem-color、golem-geometry、golem-length、golem-syntax）と golem-svg（golem-color）はその上にある。
-- golem-layout は golem-font と golem-doc に、golem-html は golem-doc と golem-assemble に依存し、互いに依存しない。golem-html は golem-font に依存しない。
+- golem-layout は golem-doc に、golem-html は golem-doc と golem-assemble に依存し、互いに依存しない。golem-layout と golem-html は、どちらも golem-font に依存しない（golem-layout はテストだけが golem-font に依存する）。
 - golem-typeset が、golem-layout、golem-pdf、golem-svg、golem-font、golem-html をつなぐ。
+
+次の図は、数式と TikZ に関わるパッケージのライブラリの依存を描いたもので、矢印は依存する側から依存される側へ向く。
+依存の向きを示すのに要らないパッケージ（golem-geometry、golem-unicode など）と、ほかの経路でたどれる依存（golem-typeset から golem-color など）は省いた。
+
+```mermaid
+graph TD
+  typeset[golem-typeset] --> layout[golem-layout]
+  typeset --> pdf[golem-pdf]
+  typeset --> svg[golem-svg]
+  typeset --> font[golem-font]
+  typeset --> html[golem-html]
+  layout --> doc[golem-doc]
+  html --> doc
+  html --> assemble[golem-assemble]
+  epub[golem-epub] --> html
+  doc --> parser[golem-parser]
+  pdf --> color[golem-color]
+  pdf --> length[golem-length]
+  svg --> color
+  layout --> length
+```
 
 IR の `InlineF` と `BlockBody` に構成子を足すと、パターンマッチを直す箇所が広い。
 `Aki` を扱うモジュール（golem-doc、golem-doc-gen、golem-emet、golem-eval、golem-plugin、golem-layout、golem-html、golem-text、golem-typeset）に加えて、中身や番号を持つ構成子（`Note`、`IndexMark` など）を扱う golem-assemble、golem-epub、golem-driver も触る。
@@ -84,6 +106,36 @@ golem-drawing は、golem-svg の型を取り出すだけでは足りない。
 字形の番号とフォントの参照を golem-drawing のどの型で持つか、golem-pdf と golem-svg が golem-drawing に依存するか、今のように golem-typeset で写し続けるかは、段 0 で決める。
 golem-layout と golem-typeset が組んだ結果は `Mark` なので、TikZ のノードの中身の関数を作るには、`Mark` から golem-drawing の型への変換か、字形の葉を型の引数にする設計が要る。
 
+次の図は、新しいパッケージ（太い枠）と、それをつなぐ今のパッケージの依存の案である。
+golem-pdf と golem-svg から golem-drawing への点線の矢印は、段 0 で決める依存を表す。
+golem-typeset から golem-svg への今の依存は省いた。
+golem-opentype-math と sofer の関係は、「sofer との関係」の節で書く。
+
+```mermaid
+graph TD
+  classDef new stroke-width:3px
+  mathsyntax[golem-math-syntax]:::new --> syntax[golem-syntax]
+  mathlayout[golem-math-layout]:::new --> mathsyntax
+  mathlayout --> otmath[golem-opentype-math]:::new
+  tikzsyntax[golem-tikz-syntax]:::new --> syntax
+  tikzlayout[golem-tikz-layout]:::new --> tikzsyntax
+  tikzlayout --> drawing[golem-drawing]:::new
+  drawing --> color[golem-color]
+  typeset[golem-typeset] --> mathlayout
+  typeset --> tikzlayout
+  typeset --> drawing
+  typeset --> font[golem-font]
+  typeset --> pdf[golem-pdf]
+  typeset --> layout[golem-layout]
+  typeset --> html[golem-html]
+  html --> mathsyntax
+  pdf -.-> drawing
+  svg[golem-svg] -.-> drawing
+```
+
+golem-html が golem-math-syntax に依存するのは、MathML を構文木から作るためである。
+TikZ の図の SVG を golem-html で作るか golem-typeset で作るかは、段 0 の「HTML と EPUB の図の文字」の決定による。
+
 ### 今のパッケージへの変更
 
 - **golem-parser**：生の文字列を受け取る記法（インラインの数式、ディスプレイの数式、TikZ の図）を足す。
@@ -99,9 +151,17 @@ golem-layout と golem-typeset が組んだ結果は `Mark` なので、TikZ の
 
 ### sofer との関係
 
-MATH テーブルを HarfBuzz ではなく自前で読むのは、HarfBuzz と FreeType を sofer に置き換える計画（`docs/roadmap.md:165-170`）とぶつけないためである。
-golem-opentype-math はバイト列だけを受け取るので、置き換えの後もそのまま使える。
-数式の中の文字のシェイピング（上付きの字形の `ssty` など）は、golem-font の今のシェイピングに feature を渡して行い、置き換えのときに一緒に移る。
+メンテナーは、2026-12-01 に、HarfBuzz と FreeType を置き換える sofer（`docs/roadmap.md:165-170`）を、数式より先に完成させると決めた。
+そのため、段 1 の MATH テーブルの読み取りと、段 2 から先は、sofer の後に始める。
+段 1 の数式の構文と記号の表、TikZ の構文は、段 0 の後に sofer と並べて進められる。
+段 0 の決定のうち、記法、IR、行送り、縦組みなど、フォントの層に触れないものは、sofer と並べて進められる。
+
+sofer を先に作るなら、MATH テーブルの読み取りは、sofer の OpenType のテーブルの読み取りの一部にするのが自然である。
+数式の字形の組み立てとカーンは、ほかのテーブル（GSUB、GPOS、glyf、CFF）と同じ読み取りの仕組みと、同じテストの仕組みを使えるからである。
+新しいパッケージの表と「今のパッケージへの変更」の golem-font の項目は、golem-opentype-math を別のパッケージにする場合の案である。
+golem-opentype-math を別のパッケージにするか、sofer の中に置くかは、sofer の ADR でパッケージの置き場所を決めるときに一緒に決める。
+どちらにしても、MATH テーブルは HarfBuzz の API を通さずに読む。
+数式の中の文字のシェイピング（上付きの字形の `ssty` など）も、sofer のシェイピングに feature を渡して行う。
 
 ## 実装の順序
 
@@ -109,9 +169,32 @@ golem-opentype-math はバイト列だけを受け取るので、置き換えの
 
 実装は、段 0 の決定と、五つの実装の段に分ける。
 段 1 の三つは、互いに依存しないので並べて進められる。
+ただし、MATH テーブルの読み取りは sofer の後になる。
 TikZ の構文がノードの中身を生の文字列で持つので、golem-tikz-syntax も golem-math-syntax と独立である。
 段 4 の前半（golem-drawing）は、字形の葉の型を段 0 で決めた後なら、段 2 と並べられる。
-ただし、golem-drawing の取り出しは golem-svg と golem-typeset を変えるので、段 3 の統合とは同じファイルで衝突しうる。
+なお、golem-drawing の取り出しは golem-svg と golem-typeset を変えるので、段 3 の統合とは同じファイルで衝突しうる。
+
+次の図は、段の前後の関係である。
+矢印の先の段は、元の段が終わってから始める。
+
+```mermaid
+graph LR
+  sofer[sofer] --> s1font["段 1: MATH テーブル"]
+  s0["段 0: 決定"] --> s1font
+  s0 --> s1math["段 1: 数式の構文と記号の表"]
+  s0 --> s1tikz["段 1: TikZ の構文"]
+  s0 --> s4draw["段 4 前半: golem-drawing と行列とクリップ"]
+  s1font --> s2["段 2: golem-math-layout"]
+  s1math --> s2
+  s2 --> s3["段 3: 数式の統合"]
+  s1tikz --> s4tikz["段 4 後半: golem-tikz-layout と統合"]
+  s4draw --> s4tikz
+  s3 --> s4tikz
+  s3 --> s5["段 5: サンプル、マニュアル、visual"]
+  s4tikz --> s5
+```
+
+段 4 の後半が段 3 の後になるのは、ノードと tikz-cd のセルの中の数式を、段 3 の統合した数式の組み方で組むためである。
 
 | 段 | 中身 | ADR の数の見込み |
 | --- | --- | --- |
