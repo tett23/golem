@@ -116,6 +116,7 @@ test-suite golem-layout-test
                     ScriptSpec
                     PhysicalPaginateSpec
                     FreeGeometrySpec
+                    LinePitchGapSpec
                     Fixtures
                     InseparableSpec
                     KnuthPlassBrute

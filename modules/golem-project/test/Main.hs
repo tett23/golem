@@ -41,6 +41,7 @@ import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
+import LinePitchWarningSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
 import OutputCharsSpec qualified
@@ -873,6 +874,7 @@ tests =
   testGroup
     "golem-project"
     [ ParagraphPitchSpec.tests,
+      LinePitchWarningSpec.tests,
       -- golem-parser ADR 0011
       testCase "[numbers] vertical takes auto and auto-digits" $ do
         let vertical src = stNumbersVertical <$> parseStyle (FileId 0) src
