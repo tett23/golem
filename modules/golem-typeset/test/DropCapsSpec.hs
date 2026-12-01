@@ -4,7 +4,7 @@ module DropCapsSpec (dropCapsTests) where
 import Data.Ratio ((%))
 import Golem.LayoutSpec (baselineRatio)
 import Golem.Project.Style (Sp (..))
-import Golem.Typeset.Internal (dropCapMetrics)
+import Golem.Typeset.Flow (dropCapMetrics)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -21,7 +21,7 @@ spRatio = toRational . unSp
 dropCapsTests :: TestTree
 dropCapsTests =
   testGroup
-    "root ADR 0465 initial geometry"
+    "root ADR 0465 initial geometry (root ADR 0495 I3)"
     [ testCase "root ADR 0465 I4: Latin cap-height tops and last baselines align across fonts" $
         sequence_
           [ do
