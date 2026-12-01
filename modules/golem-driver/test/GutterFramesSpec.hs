@@ -146,7 +146,7 @@ buildBoth style source = withSystemTempDirectory "golem-gutter" $ \tmp -> do
 
 -- | The content streams of the pages of the PDF for print of a book.
 contentsOf :: BS.ByteString -> T.Text -> IO [BS.ByteString]
-contentsOf style source = fst <$> buildBoth style source >>= pageContents
+contentsOf style source = buildBoth style source >>= pageContents . fst
 
 -- | The diagnostics and the view of golem preflight of a book.
 preflightOf :: BS.ByteString -> T.Text -> IO ([Diagnostic], View)
@@ -224,7 +224,7 @@ gutterFramesTests =
           other -> assertFailure (show (length other) <> " pages")
         screen <- pageContents screenPdf
         forM_ (concatMap clips screen) $ \r -> assertBool (show r) (near r [0, 0, pageW, pageH])
-        assertBool "clips on the screen" (not (null (concatMap clips screen))),
+        assertBool "clips on the screen" (not (all (null . clips) screen)),
       testCase "root ADR 0492 I4: an underline of a line across the gutter is drawn on the other page, clipped" $ do
         cs <- contentsOf (gutterStyle False [titleFrame ""]) (onPage2 "@frame title\n  [style u: アイウエオカキクケコサシ]\n\n")
         case cs of

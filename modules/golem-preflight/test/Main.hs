@@ -507,7 +507,7 @@ checkTests =
       -- across the gutter and near the fore-edge: the fore-edge
       edgesOf (paired 3) [frameLine (-10) 137 100] @?= [(False, False, True)],
     testCase "root ADR 0492 I5, I6, I7: the underline of a line of a text frame across the gutter is not measured at the gutter, and the one drawn again on the other page is not G09018" $ do
-      let underline g = RuleView "下線" (pt 0.2) (Rect (mm 100) (mm 100) (mm 38) (pt 0.2)) g
+      let underline = RuleView "下線" (pt 0.2) (Rect (mm 100) (mm 100) (mm 38) (pt 0.2))
           paired = (emptyPage 2) {pvSpreadPartner = True}
           codes p rs = [c | d <- check printRules (withPages [p {pvRules = rs}]), DiagnosticCode c <- [diagCode d], c `elem` ["G09012", "G09018"]]
       codes paired [underline RuleAcrossGutter] @?= ["G09018"]

@@ -2285,9 +2285,9 @@ partnerAroundFrames inp geom masters n =
   | Just (total, _) <- [Map.lookupMax masters],
     Just m <- [spreadPartner (pgLayout geom) total n],
     Just side <- [gutterSideFor (pgLayout geom) m],
-    Just (Just pm) <- [Map.lookup m masters],
     let pw = fst (pgPageSize geom)
         dx = if side == SideRight then negate pw else pw,
+    Just (Just pm) <- [Map.lookup m masters],
     (name, boundsOn) <- aroundFramesOf inp geom pm,
     let r = boundsOn m
   ]
