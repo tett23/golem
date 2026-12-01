@@ -1711,8 +1711,13 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    前者の欄は、本体の段落について `root_adr0352_i5_engine_parts_lines` から定理にした（`engine_paragraph_field`）。
    `JobsRunsAdvance.lean` は、段落を終える試しを返す `parts` の写し `partsK` を定め（`partsK_parts`）、本体の段落が置く行数が、その試しの確定済みの行数と組み直した行数の和であることを示す（`partsK_lines`）。
    `root_adr0352_i5_engine_paragraph_next` は、これと先頭 id の算術（`root_adr0352_i5_first_advance`）から、表に入れる値の行数がその和であること（`hsize`）のもとで、本体の段落が返す表で次のキーの先頭 id が段落の後の本文の数と等しいこと（表の進み）を導く。
-   残るのは、`RunCountsT` の欄 `next` を、表のキーの列が保たれ `later` の先頭が次のキーである場合に弱め、本体の表の型で `RunAtT` を組んでこの定理から欄を導く接続である。
-   図版の id と最初の脇の段落の先頭 id を本体の表から導く接続と、表を図版の実行の間で渡す `jobsFrom` の写しも残る。
+   `JobsRunsNext.lean` は、ループが運ぶ条件を `Aligned` から表の任意の不変条件に広げた前提 `RunInvT` を定め、その下で `I5_runAtT_steps` と同じ結論を導く（`I5_runAtT_inv_steps`）。
+   `RunCountsT` は `Aligned` についての `RunInvT` である（`runCountsT_inv`）。
+   本体の段落は、表の型を `Nat → Option α` とした `EngineRun` で表し、不変条件 `EngineRun.Inv` は、値のあるキーが段落であることと、所有者が選ぶキーの列が残る添字の列で終わることと、その先頭の先頭 id が本文の数と等しいことである。
+   この不変条件について、欄 `paragraph` と `next` を定理にした（`root_adr0352_i5_engine_paragraph_inv`、`root_adr0352_i5_engine_next_inv`）。
+   段落が渡す表と先頭 id を読む表と Flow.hs の一致は、写した二行の検査（`check-jobs-runs-next-shape.sh`）で確かめる。
+   残るのは、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext` である。
+   実行を始める表で不変条件が成り立つこと（`h0`）と図版の id（`ha`）を本体の表から導く接続と、表を図版の実行の間で渡す `jobsFrom` の写しも残る。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
