@@ -1264,6 +1264,19 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsFlow.olean" "$jobsRunsFlow"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsFlowBoundary.lean"
 echo "root ADR 0352 I5: the first ids the loop over the figures reads are those of the flow numberComposedFlow numbers"
 
+# Every table the loop over the figures reaches has the keys of the first
+# one, so typed is needed only of the first table, and the units classified
+# at the table the loop holds are those classified at the first table.
+jobsRunsKeys=$root/experiments/pagination-proof/JobsRunsKeys.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsKeys"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsKeys" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-keys-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsKeys.olean" "$jobsRunsKeys"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsKeysBoundary.lean"
+echo "root ADR 0352 I5: the tables the loop over the figures reaches keep the keys of the first one"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
