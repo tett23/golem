@@ -1200,6 +1200,18 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsAdvance.olean" "$jobsRunsAdvance"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsAdvanceBoundary.lean"
 echo "root ADR 0352 I5: a paragraph beside a figure moves the next paragraph's first id by the lines it placed"
 
+# The paragraphs beside a figure under an invariant of the table they hand on;
+# golem-typeset's paragraph keeps it.
+sh "$root/experiments/pagination-proof/check-jobs-runs-next-shape.sh"
+jobsRunsNext=$root/experiments/pagination-proof/JobsRunsNext.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsNext"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsNext" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsNext.olean" "$jobsRunsNext"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsNextBoundary.lean"
+echo "root ADR 0352 I5: golem-typeset's paragraph beside a figure keeps the invariant of the table it hands on"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
