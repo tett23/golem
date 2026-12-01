@@ -24,12 +24,13 @@ import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
 import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles)
 import Golem.Lsp.Workspace
-import Golem.Plugin (watToWasm)
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Syntax
 import Golem.TestSupport.Env (withEnv)
 import Golem.TestSupport.Gen (genText)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import Golem.TestSupport.Wat (needsWat2wasm, watToWasm)
 import Hedgehog hiding (assert)
 import Hedgehog qualified as H
 import Hedgehog.Gen qualified as Gen
@@ -78,7 +79,7 @@ frameStyle = "[color.swatches]\naccent = { cmyk = [0, 80, 100, 0] }\n\n[paragrap
 main :: IO ()
 main = do
   cacheHome <- lookupEnv "XDG_CACHE_HOME"
-  defaultMain (dependentTestGroup "golem-lsp" AllFinish [tests, cacheHomeTests cacheHome])
+  defaultMainReportingSkips (const (dependentTestGroup "golem-lsp" AllFinish [tests, cacheHomeTests cacheHome]))
 
 {- | The tests that set XDG_CACHE_HOME, one at a time after the others, and
 last a check that it is as it was when the suite started (docs/adr ADR
@@ -91,7 +92,7 @@ cacheHomeTests start =
     "XDG_CACHE_HOME (docs/adr ADR 0072)"
     AllFinish
     [ -- docs/adr ADR 0031
-      testCase "completion: the commands of the plugins after the built-in ones, with a syntax error too" $
+      needsWat2wasm $ testCase "completion: the commands of the plugins after the built-in ones, with a syntax error too" $
         withIdentityPlugin $ \tmp -> do
           ws0 <- openWorkspace tmp
           ws <- updateFile ws0 "b.gm" "本文。\n\n["

@@ -34,6 +34,7 @@ import Golem.Plugin.Lock
 import Golem.Syntax
 import Golem.TestSupport.ExternalTool (needsTool)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import Golem.TestSupport.Wat (needsWat2wasm, watToWasm)
 import Network.Connection (TLSSettings (..))
 import Network.HTTP.Client (newManager)
 import Network.HTTP.Client.TLS (mkManagerSettings)
@@ -58,8 +59,11 @@ import Test.Tasty
 import Test.Tasty.HUnit
 import Text.Printf (printf)
 
+{- | The tests that load a plugin written in wat need wat2wasm, and are a
+SKIP without it (root ADR 0495).
+-}
 main :: IO ()
-main = defaultMainReportingSkips (const (testGroup "golem-plugin" [tests, lockTests, httpsTests, rootCertTests, responseTests, concurrencyTests, numberTests, dataTests, describeTests, checkDataTests, contextTests, blockTests, fuelTests, manualTests]))
+main = defaultMainReportingSkips (const (testGroup "golem-plugin" [needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm manualTests]))
 
 wat :: FilePath -> IO Text
 wat name = TIO.readFile ("test/plugins/" <> name)

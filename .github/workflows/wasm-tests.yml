@@ -50,7 +50,7 @@ jobs:
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
   # the suites of test-suites.sh wasm on the native GHC, without qpdf,
-  # cddl, pdfinfo and pdftoppm on the PATH and without
+  # cddl, pdfinfo, pdftoppm and wat2wasm on the PATH and without
   # GOLEM_REQUIRE_EXTERNAL_TOOLS: the tests that are a SKIP here are those
   # of needsTool (A4); the results also show that the listed tests pass
   # natively (A3)
@@ -122,7 +122,7 @@ jobs:
         run: |
           OUT=$RUNNER_TEMP/native
           mkdir -p "$OUT"
-          for t in qpdf cddl pdfinfo pdftoppm; do
+          for t in qpdf cddl pdfinfo pdftoppm wat2wasm; do
             if PATH=/usr/bin:/bin command -v "$t" >/dev/null; then echo "$t is on the PATH of the suites" >&2; exit 1; fi
           done
           for target in $(sh scripts/ci/test-suites.sh wasm); do
