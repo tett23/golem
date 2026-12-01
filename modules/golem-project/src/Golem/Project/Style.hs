@@ -4603,7 +4603,7 @@ linePitchDiagnostics fid src s = case stPage s >>= pageGrid of
             -- the nearest style of the chain that writes line-pitch in style.toml, the resolved style;
             -- the auto of the built-in body is written by none
             pitched n = [(w, d) | n `notElem` invalid, w <- take 1 [x | (x, _) <- namedChainOf paraParent (stParaStyles s) n, writesPitch x], Just d <- [paraStyle s (Just n)]]
-            g03308 w m = diagnostic "G03308" Warning (at (paraKey w "line-pitch")) m
+            g03308 w = diagnostic "G03308" Warning (at (paraKey w "line-pitch"))
          in [ g03308 w ("段落スタイル " <> n <> " の行送り（line-pitch）が文字の大きさ（size）より小さいので、この段落スタイルの段落は行の字面が重なります")
             | n <- Map.keys (stParaStyles s),
               (w, d) <- pitched n,
