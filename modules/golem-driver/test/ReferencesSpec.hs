@@ -579,7 +579,7 @@ bibliographyFormatTests =
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
             output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
             assertBool (T.unpack output) ("B. Klaus and P. Horn, Robot Vision. Cambridge, MA, USA: MIT Press, 1986." `T.isInfixOf` output),
-    testCase "root ADR 0470 I4: same-author years receive key-ordered suffixes after number notation" $
+    testCase "root ADR 0488 I1, I3: same-author years receive suffixes in citation order after number notation" $
       forM_ [False, True] $ \languageOverride ->
         let records = "[{\"id\":\"z\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Z\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}},{\"id\":\"a\",\"type\":\"book\",\"language\":\"en\",\"title\":\"A\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}},{\"id\":\"unused\",\"type\":\"book\",\"author\":[{\"family\":\"Author\",\"given\":\"One\"}],\"issued\":{\"date-parts\":[[1988]]}}]"
          in withBibProject "bibliography = [\"refs.json\"]" "[cite z] [cite a]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do
@@ -590,7 +590,13 @@ bibliographyFormatTests =
               result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
               assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
               output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
-              assertBool (T.unpack output) (all (`T.isInfixOf` output) ["(一九八八b) (一九八八a)", "Z 一九八八b.", "A 一九八八a."])
+              assertBool (T.unpack output) (all (`T.isInfixOf` output) ["(一九八八a) (一九八八b)", "Z 一九八八a.", "A 一九八八b."])
+              -- Works in one mark count in written order.
+              TIO.writeFile (tmp </> "a.gm") "[cites: [cite a]|[cite z]]\n\n@bibliography\n"
+              marked <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+              assertEqual "marked errors" [] (map diagCode (filter isError (brDiagnostics marked)))
+              markedText <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+              assertBool (T.unpack markedText) (all (`T.isInfixOf` markedText) ["(一九八八a, 一九八八b)", "Z 一九八八b.", "A 一九八八a."])
               -- Separate bibliography scopes do not disambiguate each other.
               TIO.writeFile (tmp </> "a.gm") "[cite z]\n\n@bibliography\n\n[cite a]\n\n@bibliography\n"
               scoped <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
@@ -603,6 +609,24 @@ bibliographyFormatTests =
               assertEqual "single errors" [] (map diagCode (filter isError (brDiagnostics single)))
               singleText <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
               T.count "(一九八八)" singleText @?= 1,
+    testCase "root ADR 0488 I2, I4, I6: single authors precede coauthored works in marks and lists without suffixes" $ do
+      let records = TE.encodeUtf8 "[{\"id\":\"kr\",\"type\":\"book\",\"language\":\"en\",\"title\":\"KR\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Richardson\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"k\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Solo\",\"author\":[{\"family\":\"Kudo\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"km\",\"type\":\"book\",\"language\":\"en\",\"title\":\"KM\",\"author\":[{\"family\":\"Kudo\"},{\"family\":\"Matsumoto\"}],\"issued\":{\"date-parts\":[[2018]]}},{\"id\":\"abe\",\"type\":\"book\",\"language\":\"en\",\"title\":\"Abe\",\"author\":[{\"family\":\"Abe\"},{\"family\":\"Zeta\"}],\"issued\":{\"date-parts\":[[2018]]}}]"
+      withBibProject "bibliography = [\"refs.json\"]" "[cites: [cite kr]|[cite k]|[cite km]|[cite abe]]\n\n@bibliography\n" [("refs.json", records)] $ \tmp -> do
+        let declaration =
+              T.replace "sort=['citation']" "sort=['author', 'year', 'title']"
+                $ T.replace "year-suffix=false" "year-suffix=true"
+                $ T.replace "citation-sort='written'" "citation-sort='author-year'"
+                $ T.replace "citation=['ref-{number}']" "citation=['{title} {year}']"
+                $ T.replace "pieces=['DOI {DOI}.']" "pieces=['{title} {year}.']" customBibliographyDeclaration
+        TIO.appendFile (tmp </> "style.toml") (declaration <> "[bibliography.styles.custom.names.author]\npart-delimiter=' '\n")
+        TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n"
+        result <- build (defaultOptions tmp) {optTargets = Just [TargetText]}
+        assertEqual "no errors" [] (filter isError (brDiagnostics result))
+        output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
+        assertBool (T.unpack output) ("(Abe 2018, Solo 2018, KM 2018, KR 2018)" `T.isInfixOf` output)
+        let listed = snd (T.breakOn "Abe 2018." output)
+            positions = [T.length (fst (T.breakOn entry listed)) | entry <- ["Abe 2018.", "Solo 2018.", "KM 2018.", "KR 2018."]]
+        assertBool (T.unpack output) (positions == sort positions && all (< T.length listed) positions),
     testCase "root ADR 0470: citation year order keeps locators and affixes on their keys" $
       forM_ [False, True] $ \languageOverride ->
         let records = "[{\"id\":\"a\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1990]]}},{\"id\":\"b\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1970]]}},{\"id\":\"c\",\"language\":\"en\",\"issued\":{\"date-parts\":[[1985]]}}]"

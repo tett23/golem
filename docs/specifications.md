@@ -738,7 +738,9 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 
 文献の並べ替えは `Golem.Assemble.BibliographySort` が、項目とそのキーを一緒に動かす安定ソートで行う。
 著者のキーは、明示した読み、無ければ指定の区切りでつないだ姓と名から作り、小文字にしてラテン文字の正準分解による発音区別符号を除く。
-2 件以上がある同著者同年のグループに、文献キーの順に `a`、`b` などの年の接尾辞を割り当てる。
+`author` のキーは、文献の著者ごとのキーを書いた順に並べた列であり、列を辞書式の順で比べる（[root ADR 0488](adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md)）。
+`bibliographyYearSuffixes` は、文献キー、引用の順の番号、組を受け取り、2 件以上がある同著者同年の組に、番号の小さい順に `a`、`b` などの年の接尾辞を割り当てる。
+同じ文献キーが何度か現れるときは、最も小さい番号を使う。
 
 ページ範囲の数の終端は、`Golem.Assemble.BibliographyRanges.formatBibliographyRange` が組む。
 0 以上の二つの終端と、方式と区切り文字列を呼出側が渡す。
@@ -9490,6 +9492,11 @@ HTML と EPUB の引用の印は、`<span class="cite">` の中に、括弧、�
 本の言語で印全体の囲みと区切りを、文献の言語で個々の引用、名前、位置ラベルと一覧の書式を解決する（[root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
 
 一覧は、本の言語で選んだ `sort` のキーの順に並べ、同順位では引用された順を保つ。
+`sort` の `author` は、著者の並び全体で比べる（[root ADR 0488](adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md)）。
+各著者を、後述の `citation-sort = "author-year"` の段落と同じ方法で著者のキーにし、一人目から順に比べて、最初に違うキーで順を決める。
+一方のキーの列がもう一方の列の真の頭の部分なら、短い列を先にするので、同じ第一著者の文献では単著が共著より先に並び、共著どうしは二人目の著者のキーで並ぶ。
+著者の無い文献のキーは空の列とし、キーの列が等しい文献は `sort` の次のキーで並ぶ。
+
 項目の頭は文献の言語で選んだ `label` の書式で組み、省略か空文字列なら頭を付けない。
 PDF、HTML、EPUB は、本の言語で選んだ `hanging-indent` を項目の二行目以降に当てる。
 絶対寸法はその大きさを保ち、`zw` の寸法は出力する項目のフォントの大きさで解決する。
@@ -9537,10 +9544,10 @@ JSON の元のトークンは保持しないため、`1e0` と `1.0` は `1` に
 `citation-sort = "year"` は、一つの印の文献を発行年の古い順に動かし、各キーの位置、前置きと後置きも一緒に動かす。
 比較には `issued` の `date-parts` の数値年を使う。
 `issued.literal` と年の無い文献は、数値年のある文献より前に置き、その中では入力順を保つ。
-`citation-sort = "author-year"` は、第一著者のキー、年、入力順で一つの印の文献を並べる。
-第一著者の `golem-sort-key` を使い、無い場合と空白だけの場合は名前からキーを作る。
+`citation-sort = "author-year"` は、一覧の `sort` の `author` と同じ著者のキーの列の比較、年、入力順で一つの印の文献を並べる（[root ADR 0488](adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md)）。
+各著者の `golem-sort-key` を使い、無い場合と空白だけの場合は名前からキーを作る。
 名前の `literal` の値があればその値を使い、個人名では姓と名を `names.author.part-delimiter` でつなぐ。
-有効な著者名が無い場合は空のキーを使う。
+有効な著者名が無い文献は、空のキーの列を使う。
 キーを小文字にし、ラテン文字の発音区別符号を除いて比べる。
 名前の区切りは文献の言語、順序の指定は本の言語から選ぶ。
 同じキーの中では、年の無い文献と `issued.literal` の文献を数値年のある文献より前に置き、年不明どうしと同年の文献は入力順を保つ。
@@ -9548,7 +9555,9 @@ JSON の元のトークンは保持しないため、`1e0` と `1.0` は `1` に
 `[cite キー form=year]` は、`author-year` では `citation-year` の片で組み、ほかのモードでは通常の引用と同じになる。
 位置、前置き、後置きと年の接尾辞は、年だけの引用でも保つ。
 `issued.literal` の文字列も年の値として使い、暦を推測したり、ほかの暦へ換算したりしない。
-`year-suffix = true` は、一つの一覧の範囲で引用する文献の著者列と `date-parts` の数値年を比べ、同じ組の文献にキーの順で `a`、`b` を付ける。
+`year-suffix = true` は、一つの一覧の範囲で引用する文献の著者列と `date-parts` の数値年を比べ、同じ組の文献に、本文で最初に引用した順で `a`、`b` を付ける（[root ADR 0488](adr/0488-year-suffixes-by-citation-order-and-single-authors-first.md)）。
+最初に引用した順は `sort` の `citation` のキーと同じ番号で決め、一つの印の中の文献は印に書いた順に数え、`citation-sort` で並べ替えても変えない。
+著者列が違う文献は、第一著者が同じでも別の組になり、接尾辞を付けない。
 `issued.literal` と年の無い文献は、接尾辞の対象にしない。
 接尾辞は `{year}` の数の表記の後に付き、引用と一覧で同じものを使う。
 別の一覧の範囲と、引用しない文献は、この割り当てに加えない。
