@@ -2176,3 +2176,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 回した図版は枠の長さを超えず、キャプションの行数が枠の行数より少なければ、キャプションと合わせて枠の幅に収まる。
 `TurnedFigureFonts.hs` は、`rotate` を付けた図版を横組みと縦組み、free と grid で組み、置いた大きさをこのモデルと比べる。
 公理、境界と有限比較の範囲は [一ページに回した図版の縮小](../../docs/research/0352-turned-figure-dependencies.md) に記す。
+
+[StyleDimension.lean](StyleDimension.lean) は、style.toml の寸法を読む `parseDim` と `parseSignedDim` を、文字の列の上で書き写す。
+寸法は、前後の空白を除いた数と単位からなり、数は前の増分の `decimal` と同じ正確な小数で、単位のない `0` を除き、六つの単位のほかは寸法にならない。
+小数部の末尾の 0 は、どの単位でも、どの文字の大きさでも sp にした長さを変えず、先頭の `-` は長さの符号だけを反転する。
+`StyleDimensionFonts.hs` は、本体の `parseDim`、`parseSignedDim`、`dimToSp` を 6336 の書き方で呼び、このモデルと比べる。
+公理、境界と有限比較の範囲は [style.toml の寸法の読み取り](../../docs/research/0352-style-dimension-dependencies.md) に記す。

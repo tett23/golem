@@ -927,6 +927,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/TurnedFigure.olean" "$turnedFigure"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/TurnedFigureBoundary.lean"
 echo "root ADR 0352 I5: a turned figure stays within the turned page's length along, and with its caption within its lines across"
 
+# The dimensions of style.toml.
+styleDimension=$root/experiments/pagination-proof/StyleDimension.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$styleDimension"; then
+  echo "unproved or unchecked Lean declaration in $styleDimension" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/StyleDimension.olean" "$styleDimension"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/StyleDimensionBoundary.lean"
+echo "root ADR 0352 I5: a style dimension is its exact decimal in its unit, trailing zeros keep it, and a minus negates it in sp"
+
 
 
 
