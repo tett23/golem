@@ -7757,7 +7757,7 @@ golem-layout のテストは、golem-font に依存しないように、実際�
 [ADR 0314](adr/0314-check-no-break-widths-with-harfbuzz.md) の S1（機能の一覧を渡さずに HarfBuzz で組んだ送りでの検査）は、0436 の I1 が製品の送りで確かめる。
 0314 の H1（Source Sans Pro の `AV` がペアの調整を持つこと）は消し、製品の送りでの同じ前提は 0436 の I2 が確かめる。
 その環境は golem-typeset の `composeEnv` が作り、引数は、検査のための `style.toml` を読んだスタイル、その判型から `pageGeometry` で作った版面、フォントの提供者が読んだ書体、空の仮定、本文の段落のスタイルから `paraLook` で作った見た目である。
-`composeEnv`、`paraLook` と空の仮定（`emptyAssumed`）は、テストのための公開のモジュール `Golem.Typeset.Internal` が export する。
+`composeEnv`、`paraLook` と空の仮定（`emptyAssumed`）は、製品の経路で使う関数として、定義したモジュール `Golem.Typeset.Flow` が export し、テストはそこから import する（[root ADR 0495](adr/0495-no-src-code-only-for-tests.md)）。
 確かめる書体の性質は、Source Sans Pro のペアのカーニング、Source Serif Variable の合字、NotoSerifJP（golem-driver のテストの素材）の横組みの `palt` と縦組みの `vpal` の四つである。
 NotoSerifJP では、役割の `ja` と `latin` の両方にこの書体を当て、本文の段落のスタイルの `proportional-metrics = true` と役割の `punctuation-proportional = true` で `palt`（縦組みでは `vpal`）を入れる。
 列は、どの性質でも 0314 と同じ 1814 入力である。

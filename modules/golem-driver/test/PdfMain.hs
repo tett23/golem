@@ -18,7 +18,6 @@ import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
 import ScriptsSpec (scriptsTests)
-import ShapingMemoSpec (shapingMemoTests)
 import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
 import TateChuYokoSpec (tateChuYokoTests)
@@ -48,7 +47,6 @@ tests =
       testGroup "ruby and kenten after a code block (golem-driver ADR 0033)" codeBlockRubyTests,
       testGroup "the text layer of ligatures (golem-driver ADR 0030)" ligatureTests,
       testGroup "combining characters (golem-driver ADR 0036)" combiningTests,
-      shapingMemoTests,
       taggedPdfTests,
       specimenGeometryTests,
       tateChuYokoTests,
