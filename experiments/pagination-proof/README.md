@@ -1705,7 +1705,12 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    残る前提は、所有する本文のキーの条件（`typed`、`figure`、`earlier`、`selected`）と、後続を保持する処理が行を置かないこと（`hh`）である。
    `engineBreaker` と Flow.hs の改行器の一致は定理ではなく、`PartsFirstIdsFonts.hs` の 75 件の組み直しと、写した三行が Flow.hs にそのままあることの検査で確かめる。
    欠けているのは、`RunCounts` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
-   `RunCounts` の `compose` と `paragraph` を `root_adr0352_i5_engine_parts_lines` から導くには、表の先頭 id と確定済みの行数の和が、カーソルまでに置いた本文の数と等しいことを示す必要がある。
+   `RunCounts` の `paragraph` はどのカーソルでも番号が本文に続くことを求めるが、本体の段落は行の id を表の先頭 id から振るので、表とカーソルが合うときにしか成り立たない。
+   `JobsRunsAligned.lean` は、各段落と詩が返した表を次の段落に渡す `paragraphs` と `runJob` の写し（`paragraphsT`、`runAtT`）を定め、表が変わらなければ以前の写しと一致することを示す（`paragraphsT_const`、`runAtT_const`）。
+   `I5_runAtT_steps` は、`RunCounts` の `paragraph` を、表と合うカーソルからだけ番号の続く行を求める欄と、段落と詩が返す表が次のカーソルと合うこと（表の進み）の欄に分けた前提 `RunCountsT` と、図版の id と最初の脇の段落の先頭 id が置いた本文の数に合うことのもとで、`I5_runAt_steps` と同じ結論を導く。
+   前者の欄は、本体の段落について `root_adr0352_i5_engine_parts_lines` から定理にした（`engine_paragraph_field`）。
+   残るのは、表の進みと、図版の id と最初の脇の段落の先頭 id が置いた本文の数に合うことを本体の表から導く接続、表を図版の実行の間で渡す `jobsFrom` の写しである。
+   表の進みには、`parts` が最後に表へ入れた改行の行数が、置いた行数と等しいことを示す必要がある。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
@@ -1863,6 +1868,9 @@ CI では、`.github/workflows/pagination-proof.yml` が毎日一回と手で始
 `JobsRuns.lean` は `JobsSteps.olean` を読み込み、図版の実行 `runAt` が置く行と図版と、`CausalBoundary.runJob` がその一例であることを検査する。
 `JobsRunsBoundary.lean` は、前の流れと脇の段落の 11 通りで `runAt` が置く本文と図版を比べ、`check-jobs-runs-shape.sh` は写した十四行と `besideControlFlow` を本体と比べる。
 前提と残りは [図版の実行の依存調査](../../docs/research/0352-jobs-runs-dependencies.md) に記録する。
+`JobsRunsAligned.lean` は `JobsRuns.olean` と `PartsFirstIds.olean` を読み込み、表を渡す脇の段落の写しと、表とカーソルが合うときの番号を検査する。
+`JobsRunsAlignedBoundary.lean` は、表が合う 5 通りと合わない 3 通りで `runAtT` が置く本文と返す表を比べ、`check-jobs-runs-aligned-shape.sh` は写した九行を Flow.hs と比べる。
+前提と残りは [表から番号を振る脇の段落の依存調査](../../docs/research/0352-jobs-runs-aligned-dependencies.md) に記録する。
 `CausalFirstIds.lean` は、採番の算術部分だけをほかのモデルを読み込まずに検査する。
 `BuiltFirstIds.lean` はその出力を読み込み、二段階の走査と 648 入力、対照の 2 件を検査する。
 `NumberedPayload.lean` は `Physical.olean` を読み込み、既成行の採番と ID の射影、分割する先頭の行の内容を検査する。
