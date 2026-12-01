@@ -153,4 +153,5 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       Lang _ _ xs -> concatMap inlineTexts xs
       Link _ _ xs -> concatMap inlineTexts xs
       Resolved _ _ _ xs -> concatMap inlineTexts xs
+      Distribute _ _ xs -> concatMap inlineTexts xs
       _ -> []

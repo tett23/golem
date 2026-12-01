@@ -12,6 +12,7 @@ import DropCapsSpec (dropCapsTests)
 import EndnotesSpec (endnoteTests)
 import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
+import FillDistributeSpec (fillDistributeTests)
 import FitCharactersSpec (fitCharactersTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -92,6 +93,7 @@ tests =
       testGroup "PDF sidenotes (ADR 0006)" sidenoteTests,
       testGroup "text frames (root ADR 0438)" framesTests,
       testGroup "fit-characters (root ADR 0466)" fitCharactersTests,
+      testGroup "root ADR 0491: fill and distribute" fillDistributeTests,
       testGroup "drop caps (root ADR 0465)" dropCapsTests,
       testGroup "blocks around the frames of wrap around (root ADR 0456)" aroundBlocksTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,

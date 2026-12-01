@@ -5,9 +5,10 @@ evaluation of a file, so that every medium shows the same result.
 Each paragraph is matched alone. Its target is the text of its inlines:
 the characters of 'Text', the bases of 'Ruby' (not the readings), one
 replacement character (U+FFFC) for an element that cannot be split or
-whose text is not known yet ('Tcy', 'Number', 'Ref', 'Deferred', 'Cite'), for 'Aki'
-and for 'Note', 'Sidenote' and 'Endnote', a newline for 'LineBreak', and nothing for
-'IndexMark', 'ProofComment' and 'ChannelItem' (golem-doc ADR 0007).
+whose text is not known yet ('Tcy', 'Number', 'Ref', 'Deferred', 'Cite'), for 'Aki',
+'Fill' and for 'Note', 'Sidenote' and 'Endnote', a newline for 'LineBreak', and nothing for
+'IndexMark', 'ProofComment' and 'ChannelItem' (golem-doc ADR 0007). A
+'Distribute' stands for its phrase and is not split (root ADR 0491).
 -}
 module Golem.Eval.RegexStyle
   ( RegexRules,
@@ -99,6 +100,7 @@ applyRegexStyles rules d
       Link sp u xs -> Link sp u (map sidenotes xs)
       Lang sp l xs -> Lang sp l (map sidenotes xs)
       Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
+      Distribute sp w xs -> Distribute sp w (map sidenotes xs)
       Ruby sp r segs -> Ruby sp r [s {rsBase = map sidenotes (rsBase s)} | s <- segs]
       other -> other
 
@@ -171,6 +173,8 @@ targetOf = \case
   Lang _ _ xs -> T.concat (map targetOf xs)
   -- the text of a resolved reference, likewise (docs/adr/0215)
   Resolved _ _ _ xs -> T.concat (map targetOf xs)
+  -- the phrase of a distribute, likewise (root ADR 0491)
+  Distribute _ _ xs -> T.concat (map targetOf xs)
   LineBreak _ -> "\n"
   IndexMark _ _ -> ""
   ChannelItem _ _ -> ""
@@ -252,6 +256,12 @@ piecesOfOne labels p = \case
     lb : rest
       | all (== lb) rest -> [(Just lb, x)]
       | otherwise -> [(Nothing, Resolved sp k l (wrapRuns labels p xs))]
+  -- a distribute likewise, so that its phrase stays one box (root ADR 0491)
+  x@(Distribute sp w xs) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
+    [] -> [(Just [], x)]
+    lb : rest
+      | all (== lb) rest -> [(Just lb, x)]
+      | otherwise -> [(Nothing, Distribute sp w (wrapRuns labels p xs))]
   x@(LineBreak _) -> [(Nothing, x)]
   x@(Note {}) -> [(Nothing, x)]
   x@(Sidenote {}) -> [(Nothing, x)]
@@ -287,6 +297,8 @@ spanOf = \case
   ProofComment s _ -> s
   LineBreak s -> s
   Aki s _ -> s
+  Fill s -> s
+  Distribute s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

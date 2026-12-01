@@ -88,7 +88,7 @@ test-suite golem-layout-test
   -- -N needs it (docs/adr/0293)
   if !arch(wasm32)
     ghc-options:    -threaded "-with-rtsopts=-N -qg -A64m"
-  other-modules:    AdjacentRules
+  other-modules:    AdjacentRules FillSpec
                     AvoidSpec
                     BookPartsEnum
                     BoxModelSpec

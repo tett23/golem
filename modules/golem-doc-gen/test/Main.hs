@@ -60,6 +60,8 @@ data InlineKind
   | KProofComment
   | KLineBreak
   | KAki
+  | KFill
+  | KDistribute
   | KChannelItem
   | KLink
   | KLang
@@ -104,6 +106,8 @@ inlineKind = \case
   ProofComment {} -> KProofComment
   LineBreak {} -> KLineBreak
   Aki {} -> KAki
+  Fill {} -> KFill
+  Distribute {} -> KDistribute
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
@@ -147,6 +151,8 @@ kinds = foldMap block . docBlocks
       Link _ _ is -> inlines is
       Lang _ _ is -> inlines is
       Resolved _ _ _ is -> inlines is
+      Distribute _ _ is -> inlines is
+      Fill {} -> mempty
       Text {} -> mempty
       Tcy {} -> mempty
       Warichu {} -> mempty

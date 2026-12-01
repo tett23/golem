@@ -346,14 +346,15 @@ buildCore inMemory opts0 = do
                   else pure ([], listDiags, Nothing)
               pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> outDiags)) infos written, pdf, bleed, Just targets)
         _ -> do
-          -- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466)
+          {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
+          G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
           fitDiags <- case evBook e of
             Just book
               | optCheckOnly opts,
                 pdfAny,
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
-                any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) -> do
+                any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || holdsDistribute book -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
             _ -> pure []
@@ -363,6 +364,39 @@ buildCore inMemory opts0 = do
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
     finishWith silenced silencedInfo =
       finishDiagnostics (optProfile opts0) (if optNoNotices opts0 then Nothing else Just silenced) silencedInfo (optVerbose opts0)
+
+-- | Whether a book holds a [distribute], at any depth of its blocks and inlines (root ADR 0491).
+holdsDistribute :: Book -> Bool
+holdsDistribute book = any (any block . docBlocks) (bookDocs book)
+  where
+    block :: Block -> Bool
+    block (Block _ _ _ b) = case b of
+      Paragraph _ is -> any inline is
+      Heading _ a is -> any inline is || maybe False (any inline) (haTocTitle a)
+      BulletList items -> any (any block . itemBlocks) items
+      OrderedList items -> any (any block . itemBlocks) items
+      DefList gs -> any (\g -> any (any inline) (dgTerms g) || any (any block) (dgDefs g)) gs
+      TableBlock t -> any (any inline) (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
+      CodeBlock c -> maybe False (any inline) (codeCaption c)
+      FigureBlock f -> any block (figCaption f)
+      FrameBlock _ bs -> any block bs
+      _ -> False
+    inline :: InlineF r -> Bool
+    inline = \case
+      Distribute {} -> True
+      Ruby _ _ segs -> any (any inline . rsBase) segs
+      Kenten _ _ xs -> any inline xs
+      Color _ _ xs -> any inline xs
+      CharStyle _ _ xs -> any inline xs
+      Link _ _ xs -> any inline xs
+      Lang _ _ xs -> any inline xs
+      Resolved _ _ _ xs -> any inline xs
+      Note _ _ _ bs -> any block bs
+      Sidenote _ _ _ bs -> any block bs
+      Endnote _ _ _ bs -> any block bs
+      Cite _ items -> any inline (citeInlines items)
+      ChannelItem _ c -> any inline (ciBody c)
+      _ -> False
 
 {- | G08102 (docs/adr/0123): a figure of the source whose image HTML and
 EPUB copy (its web image, or itself) would be written under

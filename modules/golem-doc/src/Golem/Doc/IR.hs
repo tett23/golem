@@ -441,6 +441,10 @@ data InlineF r
     LineBreak !SrcSpan
   | -- | a fixed space written with [aki] (docs/adr ADR 0019)
     Aki !SrcSpan !AkiAmount
+  | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
+    Fill !SrcSpan
+  | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
+    Distribute !SrcSpan !AkiAmount [InlineF r]
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -723,6 +727,8 @@ noRuby = \case
   ProofComment s t -> Just (ProofComment s t)
   LineBreak s -> Just (LineBreak s)
   Aki s a -> Just (Aki s a)
+  Fill s -> Just (Fill s)
+  Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs

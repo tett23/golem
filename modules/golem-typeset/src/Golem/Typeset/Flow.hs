@@ -183,7 +183,6 @@ import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
-import Golem.Unicode.Grapheme (graphemeClusters)
 import System.FilePath (takeBaseName)
 
 -- | One line of the flow, with what is needed to draw it.
@@ -1599,7 +1598,7 @@ tocPage tg e number =
       le = tgMeasure tg - max (tgReserve tg) w - g
       k0 = if tgLeaders tg && u > 0 then max 0 (unSp (le - (e + g)) `div` unSp u) else 0
       (ns, k) = if ns0 < e + g then (e + g, 0) else (ns0, k0)
-      leader = Line [Box u (BoxContent "…" False 0 0 (fromEnum KindText) (tgLook tg) 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing) | _ <- [1 .. k]] 0 (fromInteger k * u) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+      leader = Line [Box u (BoxContent "…" False 0 0 (fromEnum KindText) (tgLook tg) 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing) | _ <- [1 .. k]] 0 (fromInteger k * u) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
    in TocPage (le - fromInteger k * u) leader ns number
 
 -- | The measure of a column of the page.
@@ -1924,6 +1923,7 @@ sidenoteDiagnostics geom book
       Color _ _ xs -> concatMap (inlineSites flow) xs
       CharStyle _ _ xs -> concatMap (inlineSites flow) xs
       Resolved _ _ _ xs -> concatMap (inlineSites flow) xs
+      Distribute _ _ xs -> concatMap (inlineSites flow) xs
       _ -> []
 
 -- | The block of each label, where G07021 points (golem-driver ADR 0016).
@@ -2958,6 +2958,7 @@ firstCharOf lang = \case
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
+          Distribute _ _ ys -> inner lang ys
           Ruby _ _ segs -> firstCharOf lang (concatMap rsBase segs) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -3541,6 +3542,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       Lang _ _ xs -> concatMap inlineNotes xs
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs
+      Distribute _ _ xs -> concatMap inlineNotes xs
       _ -> []
 
 {- | The link of the number of a cited work (docs/adr/0267): to its entry
@@ -3707,7 +3709,7 @@ markerItems env inner u = case uMarker u of
   Just m ->
     let boxes = [b | b@Box {} <- fst (composeInlines env {ceSite = markerSite (uIndex u), ceLabelInlines = 0} m)]
         w = sum (map itemWidth boxes)
-     in boxes <> [Box (inner - w) (BoxContent "" False 0 0 (fromEnum KindText) (ceLook env) 0 0 [] 0 0 (uSource u, uSpan u) Nothing noLeaf (spanStart (uSpan u)) Nothing)]
+     in boxes <> [Box (inner - w) (BoxContent "" False 0 0 (fromEnum KindText) (ceLook env) 0 0 [] 0 0 (uSource u, uSpan u) Nothing noLeaf (spanStart (uSpan u)) Nothing Nothing)]
 
 {- | Composes a unit and breaks it into lines of the widths, with its notes,
 sidenotes and index marks. A unit in a box is composed and broken as with
@@ -3738,7 +3740,10 @@ composeUnit fe widths lineWidth lineStart u =
       -- a paragraph of fit-characters that fits, its anchors at the items they went to (root ADR 0466)
       (textItems, anchors) = case unitFit u of
         Just n | not (fitBroken u), Just (fitted, at) <- fitItems env (fitWidth n u) textItems1 -> (fitted, map (anchorAt at) anchors0)
+        -- a fill of a paragraph of fit-characters takes no width (root ADR 0491)
+        Just _ -> (map noFill textItems1, anchors0)
         _ -> (textItems1, anchors0)
+      noFill x = if isFillGlue x then Penalty 0 infPenalty NoHyphen else x
       items = marker <> textItems
       breaks = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) actualWidth items
       lines' = padDropLines (maybe 0 fst inset) actualWidth (brLines breaks)
@@ -3888,6 +3893,7 @@ fitBroken u = any (\(Frame _ k _) -> k == FPara) (uFrames u) || any hasLineBreak
       Link _ _ ys -> any hasLineBreak ys
       Lang _ _ ys -> any hasLineBreak ys
       Resolved _ _ _ ys -> any hasLineBreak ys
+      Distribute _ _ ys -> any hasLineBreak ys
       _ -> False
 
 -- | The text items of a paragraph of fit-characters fitted to its width, when it fits (root ADR 0466).
@@ -3916,84 +3922,6 @@ anchorAt at = \case
   AnchorPageRef i t -> AnchorPageRef (at i) t
   AnchorIndex i s e -> AnchorIndex (at i) s e
 
-{- | The items of a paragraph of fit-characters set to the width @w@ (root
-ADR 0466), with the item each item went to; Nothing when its graphemes
-are wider than @w@. The graphemes are the boxes of the text, a Latin word
-split into its grapheme clusters, and the spaces between words. The other
-glue (the aki of punctuation, the space between Japanese and Latin text)
-goes with the grapheme before it, or the first one, at its natural width;
-the penalties go. What @w@ leaves goes between the graphemes as empty
-boxes, evenly, the remainder of the rounding to sp 1 sp at a time from
-the first space, none at the ends; one grapheme is put at the centre, the
-odd sp after it. Nothing breaks the line but its end, and nothing in it
-stretches, shrinks, expands or sticks out.
--}
-fitItems :: ComposeEnv -> Sp -> [Item] -> Maybe ([Item], Int -> Int)
-fitItems env w items0
-  | null graphemes = Just (items0, id)
-  | natural > w = Nothing
-  | otherwise = Just (map snd out, at)
-  where
-    -- the end of the paragraph: a penalty of no break, the glue of fill and the forced break
-    (body, end) = case reverse items0 of
-      f@(Penalty _ q _) : g@Glue {} : p@(Penalty _ n _) : rest | n >= 10000, q <= -10000 -> (reverse rest, [p, g, f])
-      _ -> (items0, [])
-    tokens = concatMap token (zip [0 :: Int ..] body)
-    token (i, it) = case it of
-      Box bw c -> case splitBox c of
-        Just parts -> [Left [(Just i, b)] | b <- parts]
-        Nothing -> [Left [(Just i, Box bw (still c))]]
-      Glue {itemWidth = gw, itemKind = k}
-        | gw <= 0 -> []
-        | k `elem` [WordSpaceGlue, OtherGlue] -> [Left [(Just i, spacer gw)]]
-        | otherwise -> [Right (Just i, spacer gw)]
-      Penalty {} -> []
-    -- the graphemes, each with the glue that goes with it
-    graphemes = place [] [] tokens
-    place acc lead = \case
-      Left g : rest -> place ((lead <> g) : acc) [] rest
-      Right a : rest -> case acc of
-        d : ds -> place ((d <> [a]) : ds) lead rest
-        [] -> place [] (lead <> [a]) rest
-      [] -> reverse (if null lead then acc else lead : acc)
-    natural = sum [itemWidth it | g <- graphemes, (_, it) <- g]
-    left = w - natural
-    count = length graphemes
-    laid = case graphemes of
-      [g] ->
-        let before = Sp (unSp left `div` 2)
-         in [(Nothing, spacer before) | before > 0] <> g <> [(Nothing, spacer (left - before)) | left - before > 0]
-      _ ->
-        let (q, r) = unSp left `divMod` fromIntegral (count - 1)
-            gaps = [Sp (q + (if k < r then 1 else 0)) | k <- [0 .. fromIntegral count - 2]] <> [0]
-         in concat (zipWith (\g gap -> g <> [(Nothing, spacer gap) | gap > 0]) graphemes gaps)
-    out = laid <> [(Just (length body + k), it) | (k, it) <- zip [0 ..] end]
-    firsts = Map.fromListWith min [(i, p) | (p, (Just i, _)) <- zip [0 :: Int ..] out]
-    at i = maybe (length out) snd (Map.lookupGE i firsts)
-    -- a box of text that does not stretch, expand or stick out
-    still c = c {bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0}
-    spacer x = Box x (BoxContent "" False 0 0 (fromEnum KindAki) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (-1) Nothing)
-    {- a Latin word of more than one grapheme, as a box for each: its
-    advance in the look of the word, and the tracking after each
-    character; where each starts in the source, after the bytes of those
-    before it -}
-    splitBox c
-      | boxKind c `elem` [KindText, KindRotated],
-        null (bcBaseLooks c),
-        isNothing (bcWarichu c),
-        isNothing (bcMark c),
-        bcPadStart c == 0,
-        bcPadEnd c == 0,
-        gs@(_ : _ : _) <- graphemeClusters (bcText c) =
-          let lk = bcLook c
-              tr = Sp (round (toInteger (lkTracking lk) * unSp (lkSize lk) % 1000))
-              starts = scanl (+) 0 (map (BS.length . TE.encodeUtf8) gs)
-           in Just
-                [ Box (L.zwToSp (lkSize lk) (ceWordAdvance env lk g) + tr * fromIntegral (T.length g)) (still c {bcText = g, bcAt = if bcAt c >= 0 then bcAt c + off else bcAt c})
-                | (g, off) <- zip gs starts
-                ]
-      | otherwise = Nothing
-
 {- | G07144 (root ADR 0466): a paragraph of fit-characters that is not
 fitted, for its line breaks or for its graphemes wider than its width,
 once for each paragraph, at its block, in the order of the units.
@@ -4006,14 +3934,63 @@ fitWarnings fe units =
     Just n <- [unitFit u]
   ]
 
+{- | G07147 and G07146 (root ADR 0491): each [fill] of a paragraph of
+fit-characters, an error at the fill; then each [distribute] whose
+phrase is longer than its width, a warning once for each, at it. In the
+order of the units, of the units whose inlines hold them.
+-}
+fillDistributeWarnings :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+fillDistributeWarnings fe units =
+  [ diagnostic "G07147" Error sp "fit-characters の段落には fill を置けません"
+  | u <- nubOrdOn uSpan [u' | (_, u') <- units, isJust (unitFit u')],
+    sp <- concatMap fillsIn (uInlines u)
+  ]
+    <> nubOrdOn
+      diagSpan
+      [ diagnostic "G07146" Warning sp ("語句が distribute の幅 " <> maybe (L.ptText w <> "pt") widthText (lookup sp written) <> " に収まらないので、割り付けません")
+      | u <- nubOrdOn uSpan [u' | (_, u') <- units, not (all (null . distributesIn) (uInlines u'))],
+        let written = concatMap distributesIn (uInlines u),
+        Box bw c <- fst (composeInlines (unitTextEnv fe u) (uInlines u)),
+        boxKind c == KindDistribute,
+        Just (w, _) <- [bcInner c],
+        bw > w,
+        let sp = snd (bcSource c)
+      ]
+  where
+    fillsIn = \case
+      Fill sp -> [sp]
+      Kenten _ _ xs -> concatMap fillsIn xs
+      Color _ _ xs -> concatMap fillsIn xs
+      CharStyle _ _ xs -> concatMap fillsIn xs
+      Link _ _ xs -> concatMap fillsIn xs
+      Lang _ _ xs -> concatMap fillsIn xs
+      Resolved _ _ _ xs -> concatMap fillsIn xs
+      _ -> []
+    -- the distributes and their widths, a distribute in one too
+    distributesIn = \case
+      Distribute sp w xs -> (sp, w) : concatMap distributesIn xs
+      Kenten _ _ xs -> concatMap distributesIn xs
+      Color _ _ xs -> concatMap distributesIn xs
+      CharStyle _ _ xs -> concatMap distributesIn xs
+      Link _ _ xs -> concatMap distributesIn xs
+      Lang _ _ xs -> concatMap distributesIn xs
+      Resolved _ _ _ xs -> concatMap distributesIn xs
+      _ -> []
+    -- the width as the IR keeps it: in zw, or in pt
+    widthText = \case
+      AkiZw r -> L.emText r <> "zw"
+      AkiAbs x -> L.ptText x <> "pt"
+
 {- | G07144 of a book as its layout gives it (root ADR 0466), without the
 pages: for golem check, which does not lay out the book. The input is
-that of the layout, the code styles in it ('codeInput').
+that of the layout, the code styles in it ('codeInput'). With G07147 and
+G07146 (root ADR 0491).
 -}
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let fe = flowEnv inp geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty)
-   in fitWarnings fe (fst (flowUnits fe))
+      units = fst (flowUnits fe)
+   in fitWarnings fe units <> fillDistributeWarnings fe units
 
 {- | The place of the text of a unit in the structure tree (docs/adr ADR
 0183): none for the title of the notes at the end of a chapter, which is
@@ -4100,7 +4077,7 @@ footnoteLines :: FlowEnv -> ComposeEnv -> Style -> NoteId -> Int -> [[Inline]] -
 footnoteLines fe env st0 k n ps =
   let st = noteStyleFor PlaceFoot st0
    in concat
-        [ brLines (breakParagraph (adjustedParams st (stNotesBodyStyle st) (feParams fe)) (const (feMeasure fe)) (labelled (fst (composeInlines env' is))))
+        [ map flattenLine (brLines (breakParagraph (adjustedParams st (stNotesBodyStyle st) (feParams fe)) (const (feMeasure fe)) (labelled (fst (composeInlines env' is)))))
         | (j, offset, para) <- zip3 [0 :: Int ..] (scanl (\count paragraph -> count + citationCount paragraph) 0 ps) ps,
           let (env', is) =
                 if j == 0
@@ -4144,7 +4121,7 @@ sidenoteLines fe st sp n snBody =
         MarkerNumber | j == 0, isJust (feMarkReserve fe) -> markLabelBox snEnv ChannelSidenote n
         _ -> id
    in -- the paragraph of the body, the number first, in the indents of sidenote (docs/adr/0367)
-      partLines st geom "sidenote" snMeasure (\j width is -> brLines (breakParagraph snParams width (labelled j (fst (composeInlines (atOccurrence j (if j == 0 then snEnv else snEnv {ceLabelInlines = 0})) is))))) [prefix <> snBody]
+      partLines st geom "sidenote" snMeasure (\j width is -> map flattenLine (brLines (breakParagraph snParams width (labelled j (fst (composeInlines (atOccurrence j (if j == 0 then snEnv else snEnv {ceLabelInlines = 0})) is)))))) [prefix <> snBody]
 
 -- | The composition of sidenotes: the role and size of the paragraph style sidenote of the document (docs/adr ADR 0014).
 sidenoteEnv :: FlowEnv -> Style -> ComposeEnv
@@ -4226,7 +4203,7 @@ placeFigure fe u fig content =
       captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
       -- the caption as paragraphs of caption over the inner width (docs/adr/0367)
       -- in the style of the file of the caption (docs/adr/0389)
-      captionAt len = partLines (uStyle u) geom "caption" len (\_ width is -> brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) is)))) captionParas
+      captionAt len = partLines (uStyle u) geom "caption" len (\_ width is -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) is))))) captionParas
       -- the grid lines a caption of k lines takes: the fewest that hold it, its pitch in the body's ratio of pitch to size
       captionSpanOf k = if k == 0 then (pitch, 0) else let cb' = headingBlock fs pitch cs k 1 in (hbPitch cb', hbSpan cb')
       -- the caption in the measure before fitting (golem-driver ADR 0034)
@@ -4539,7 +4516,7 @@ captionLinesOf fe u lead number = \case
         captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
         -- a paragraph of caption over the measure less the lead (docs/adr/0367)
         -- in the style of the file of the caption (docs/adr/0389)
-        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure fe - lead) (\_ width xs -> brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs)))) [captionInlines]
+        ls = partLines (uStyle u) (feGeom fe) "caption" (feMeasure fe - lead) (\_ width xs -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) xs))))) [captionInlines]
         cb = headingBlock fs pitch cs (partRows ls) 1
         notes = unitNotes fe u captionAnchors
         lineOf = lineIndexOfItems [] (map ptLine ls)
@@ -5249,7 +5226,7 @@ numberComposedFlow inp geom fe units widths composed =
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
       -- G07127: each caption over its inner width, in the order of the units (docs/adr/0389); G07144 after them (root ADR 0466)
       captionWarnings =
-        (<> fitWarnings fe units) $
+        (<> (fitWarnings fe units <> fillDistributeWarnings fe units)) $
           concat
             [ case uKind u of
                 UFigure _ | Just (pf, _, _, _) <- Map.lookup i figures -> captionIndentWarnings fe u (pfFullAlong pf) (pfCaption pf)
@@ -5753,6 +5730,7 @@ inlinesReferToPage = any $ \case
   Ref _ RefPage _ -> True
   Resolved _ RefPage _ _ -> True
   Resolved _ _ _ is -> inlinesReferToPage is
+  Distribute _ _ is -> inlinesReferToPage is
   Ruby _ _ segs -> any (inlinesReferToPage . rsBase) segs
   Kenten _ _ is -> inlinesReferToPage is
   Color _ _ is -> inlinesReferToPage is
@@ -5913,7 +5891,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
       -- the size of the paragraph style code, at the code block (golem-cli ADR 0008)
       source = (uSource u, uSpan u)
       blockStart = spanStart (snd source)
-      emptyBox off w = Box w (BoxContent "" False 0 0 (fromEnum KindText) lk 0 0 [] 0 0 source Nothing noLeaf off Nothing)
+      emptyBox off w = Box w (BoxContent "" False 0 0 (fromEnum KindText) lk 0 0 [] 0 0 source Nothing noLeaf off Nothing Nothing)
       {- pieces at offsets from the padding: (offset, text, width, Latin,
       swatch, leaf); line numbers and wrap marks are of no leaf: artifacts
       (docs/adr ADR 0183); every box of a row is at the source of its row
@@ -5922,7 +5900,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
         let go _ [] = []
             go x ((o, t, w, latin, col, leaf) : rest) =
               [emptyBox off (o - x) | o > x]
-                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 source Nothing leaf off Nothing)]
+                <> [Box w (BoxContent t False 0 0 (tagOf latin) (lookOf col) 0 0 [] 0 0 source Nothing leaf off Nothing Nothing)]
                 <> go (o + w) rest
          in Line (go 0 (sortOn (\(o, _, _, _, _, _) -> o) pieces)) 0 (measure - lead - 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
       at leaf o col t = [(o + cpOffset p, cpText p, cpWidth p, cpLatin p, col, leaf) | p <- oneRow t]
@@ -6037,7 +6015,8 @@ codeRowStarts atoms rows = zipWith startOf [0 :: Int ..] (scanl (+) 0 (map glyph
 -- | Which line (0-based) contains the item at an index.
 lineIndexOfItems :: [Item] -> [Line] -> Int -> Int
 lineIndexOfItems _ ls i =
-  let counts = scanl1 (+) (map (length . lineItems) ls)
+  -- the boxes of a [distribute] count as the one box they were (root ADR 0491)
+  let counts = scanl1 (+) (map (length . filter (not . isOpened) . lineItems) ls)
    in length (takeWhile (<= i) counts) `min` max 0 (length ls - 1)
 
 -- | A figure by its file and its page (1 unless a PDF figure says otherwise).

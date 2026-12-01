@@ -269,7 +269,11 @@ tests =
       map
         (\a -> only (horizontal (bookOf [para 0 [txt "a", Aki (at 1) a, txt "b"]])))
         [AkiZw 2, AkiZw 1.5, AkiZw 2.99, AkiZw 0.5, AkiZw 0, AkiZw (-1), AkiAbs (10 * 65536)]
-        @?= ["a\x3000\x3000\&b\n", "a\x3000\&b\n", "a\x3000\x3000\&b\n", "ab\n", "ab\n", "ab\n", "ab\n"]
+        @?= ["a\x3000\x3000\&b\n", "a\x3000\&b\n", "a\x3000\x3000\&b\n", "ab\n", "ab\n", "ab\n", "ab\n"],
+    testCase "root ADR 0491 I9: a fill is one U+0020, a distribute its phrase alone" $ do
+      only (horizontal (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名"]])) @?= "本文 署名\n"
+      only (horizontal (bookOf [para 0 [Distribute (at 1) (AkiZw 5) [txt "東京都"]]])) @?= "東京都\n"
+      only (vertical (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名", Distribute (at 2) (AkiZw 2) [txt "東京都"]]])) @?= "本文 署名東京都\n"
   ]
 
 textOutputTests :: TestTree
