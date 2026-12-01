@@ -1247,6 +1247,23 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsAfter.olean" "$jobsRunsAfter"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsAfterBoundary.lean"
 echo "root ADR 0352 I5: the table a run of a figure returns gives the unit after it the length of the text"
 
+# The loop over the figures sees the figures left, and the equations of the
+# table it takes (hstart, hitem, houtside, hrest, hafter, h0) follow from the
+# flow numberComposedFlow numbers.
+jobsRunsGuard=$root/experiments/pagination-proof/JobsRunsGuard.lean
+jobsRunsFlow=$root/experiments/pagination-proof/JobsRunsFlow.lean
+for f in "$jobsRunsGuard" "$jobsRunsFlow"; do
+  if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$f"; then
+    echo "unproved or unchecked Lean declaration in $f" >&2
+    exit 1
+  fi
+done
+sh "$root/experiments/pagination-proof/check-jobs-runs-flow-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsGuard.olean" "$jobsRunsGuard"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsFlow.olean" "$jobsRunsFlow"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsFlowBoundary.lean"
+echo "root ADR 0352 I5: the first ids the loop over the figures reads are those of the flow numberComposedFlow numbers"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

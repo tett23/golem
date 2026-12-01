@@ -1725,7 +1725,12 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsAfter.lean` は、表の値から走査で計算した図版の後の単位の先頭 id（`EngineRun.after`、図版の先頭 id に 1 と脇の段落の行の数を足した値）を定め、実行が返す表で `after` が実行の後の本文の数と等しいことを導く（`root_adr0352_i5_engine_runAtT_after`）。
    そのために、残る段落がないときに `after` が本文の数と等しいことを `EngineRun.Inv` に加えた不変条件 `EngineRun.InvAfter` を、脇の段落のループで運ぶ。
    `root_adr0352_i5_engine_jobsFromT_after` は、`hnext` を表だけの等式 `hafter`（ループが表から読む図版の後の単位の先頭 id が `after` と等しいこと）に置き換える。
-   残るのは、`hafter`、表だけの四つの等式、ループを始める表とカーソルでの不変条件（`h0`）を本体の表から導くことと、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）である。
+   `JobsRunsGuard.lean` は、ループの不変条件に残る図版の列を見せ、表だけの等式と `EngineRun.Ok` を、ループが実際に読む図版（`prior` より後にあり、終えた項目の外にある回り込みの図版）についてだけ求める形にする（`root_adr0352_i5_engine_jobsFromT_afterG`）。
+   `JobsRunsFlow.lean` は、`numberComposedFlow` が番号を振った流れと `remainingKeyed` の写し `FlowModel` を定め、`nextFirst` を流れの最後の id から残る流れの行の数を引いた値とする。
+   この写しの上で、`hafter`、`hstart`、`hitem`、`houtside`、`hrest`、`h0`、図版の id が先頭 id に等しいこと（`hid`）と `EngineRun.Ok` の `earlier` を定理にした（`root_adr0352_i5_flow_jobsFromT`）。
+   写しと Flow.hs の一致は、写した十三行の検査（`check-jobs-runs-flow-shape.sh`）で確かめる。
+   残るのは、各実行の `typed` と、`EngineRun.Ok` の `figure`、`hold`、`size`、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）、以前からの `compose`、`fallback`、`controls`、`hpos` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）を本体から導くことである。
+   写しの単位の分類は、ループが渡す表のキーが最初の表のキーと同じであることを使うが、このことはまだ定理にしていない。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
