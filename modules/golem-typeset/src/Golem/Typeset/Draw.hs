@@ -9,7 +9,6 @@ module Golem.Typeset.Draw
     renderPdfLeafTexts,
     renderPdfWithTree,
     renderPdfWithDests,
-    renderPdfAllReusing,
     orphanErrors,
     folioTexts,
     pdfPageLabels,
@@ -132,7 +131,7 @@ when it is given. The layout, its diagnostics and the view are those of
 and its bytes are not written.
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing True untouched (PdfOutputs printed screen) version provider inp
+renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing untouched (PdfOutputs printed screen) version provider inp
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -149,14 +148,7 @@ renderPdfAll = renderPdfAllWith untouched
 
 -- | 'renderPdfAll' with the structure tree or the destinations changed by functions (the tests of G07107 and G07120 only).
 renderPdfAllWith :: Tamper -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllWith = renderPdfAllUsing True
-
-{- | 'renderPdfAll' with the compositions of the units that did not change
-reused between the rounds of S2 or not, for the tests that compare the two
-(docs/adr ADR 0251).
--}
-renderPdfAllReusing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllReusing reuse = renderPdfAllUsing reuse untouched
+renderPdfAllWith = renderPdfAllUsing
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -210,14 +202,14 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-renderPdfAllUsing :: Bool -> Tamper -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllUsing reuse tamper version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing reuse tamper printOnly version provider inp
+renderPdfAllUsing :: Tamper -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
+renderPdfAllUsing tamper version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing tamper printOnly version provider inp
 
 {- | 'renderPdfAllUsing' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: Bool -> Tamper -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing reuse tamper (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: Tamper -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing tamper (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -231,7 +223,7 @@ renderPdfOutputsUsing reuse tamper (PdfOutputs printed screen) version provider 
         case li of
           Left ds -> pure (Left ds)
           Right intent -> do
-            laid <- layoutPdfWith reuse inp geom fonts
+            laid <- layoutPdf inp geom fonts
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)
