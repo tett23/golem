@@ -207,7 +207,7 @@ verifyExample name changeDeclaration changeExpected = do
             _ -> Nothing
         | otherwise = Map.lookup key fields <|> Json.recordText key record
   parsed <- either (failure . T.unpack) pure (traverse (parseBibliographyPiece Decl.bibliographyFields) pieces)
-  fragments <- either (failure . T.unpack) pure (map fst <$> renderBibliographyFragmentsDeferring (const False) field parsed)
+  fragments <- either (failure . T.unpack) (pure . map fst) (renderBibliographyFragmentsDeferring (const False) field parsed)
   let parts = bibliographyEntryParts (Decl.btCharStyles entry) fragments
   expected <- TIO.readFile (path ".txt") >>= require "expected example ends with newline" . T.stripSuffix "\n"
   Csl.entryText parts @?= changeExpected expected
