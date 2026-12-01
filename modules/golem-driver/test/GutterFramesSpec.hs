@@ -257,7 +257,7 @@ gutterFramesTests =
         [(pvIndex p, length [() | gl <- pvGlyphs p, T.any (frameChar . fromEnum) (gvText gl)]) | p <- vwPages view] @?= [(1, 12), (2, 12), (3, 12)]
         [(pvIndex p, length [() | l <- pvLines p, lvKind l == "フレームの行"]) | p <- vwPages view] @?= [(1, 1), (2, 2), (3, 2)]
         [(pvIndex p, pvSpreadPartner p) | p <- vwPages view] @?= [(1, False), (2, True), (3, True)]
-        [c | d <- ds, let DiagnosticCode c = diagCode d, c `elem` ["G07140", "G07105", "G07122", "G09004", "G09013"]] @?= [],
+        [c | d <- ds, DiagnosticCode c <- [diagCode d], c `elem` ["G07140", "G07105", "G07122", "G09004", "G09013"]] @?= [],
       testCase "root ADR 0492 I5, I6: golem preflight measures no gutter of a page with the other page for a line across it, and the gutter of page 1" $ do
         (ds, _) <- preflightOf (gutterStyle False [titleFrame "text = \"アイウエオカキクケコサシ\"\n"] <> "\n[masters.body]\nframes = [\"title\"]\n") (longPara 80)
         [pages | (m, pages) <- liveArea ds, "のど" `T.isInfixOf` m] @?= [Just (FactInts [1])],
