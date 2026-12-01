@@ -37,7 +37,6 @@ module Golem.Emet.Solve
     SolveState (..),
     emptySolveState,
     freshMeta,
-    freshRow,
     zonk,
     zonkRow,
     solve,
@@ -93,10 +92,6 @@ emptySolveState = SolveState 0 IntMap.empty IntMap.empty []
 
 freshMeta :: SolveState -> (Ty, SolveState)
 freshMeta s = (TM (ssNext s), s {ssNext = ssNext s + 1})
-
--- | A row of a new variable alone.
-freshRow :: SolveState -> (Row, SolveState)
-freshRow s = let (v, s') = freshMeta s in (rowVar v, s')
 
 zonk :: SolveState -> Ty -> Ty
 zonk s = go

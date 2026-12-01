@@ -5,9 +5,9 @@ import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyFormats
-import Golem.Assemble.Formats (Notation, notationName)
 import Golem.Bibliography (EntryPart (..))
+import Golem.Bibliography.Formats
+import Golem.Numerals.Notation (Notation, notationName)
 import Test.Tasty
 import Test.Tasty.HUnit
 

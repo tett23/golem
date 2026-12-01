@@ -29,6 +29,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
+import Golem.Emet.Eval (evalCallCounted)
 import Golem.Emet.Syntax
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
@@ -75,7 +76,7 @@ callWith hs files f args = case loadMany files of
 -- | The steps of a call of main.emet.
 stepsOf :: Text -> Text -> [Result] -> IO (Either Diagnostic Result, Int64)
 stepsOf src f args = case load src of
-  (ds, Just p) | not (any isError ds) -> pure (callFunctionCounted noHandlers p callSpan "main.emet" f args)
+  (ds, Just p) | not (any isError ds) -> pure (evalCallCounted noHandlers (prGlobals p) (prFiles p) callSpan ("main.emet", f) args)
   (ds, _) -> assertFailure (show ds) >> fail "unreachable"
 
 nat :: Integer -> Result

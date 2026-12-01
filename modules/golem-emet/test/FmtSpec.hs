@@ -14,6 +14,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
+import Golem.Emet.Eval (evalCallCounted)
 import Golem.Emet.Syntax
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), mkSpan)
@@ -93,9 +94,9 @@ i5EvalTests =
         let source = "f :: <file \"data/a.tsv\"> String\nf = File.read \"data/a.tsv\" ++ \"b\"\n"
         compareEvalWith (fileHandlers (Map.fromList [("data/a.tsv", "a")])) source "f" [] 100 (Right (str "ab"))
         compareEval source "f" [] 100 (Left (DiagnosticCode "E05104")),
-      testCase "I5 same budget at boundary preserves value or E04100" $ do
+      testCase "I5 same budget at boundary preserves value or E04100 (root ADR 0495 I3)" $ do
         let source = "id :: Nat -> Nat\nid n = n\n\n\n\nf :: Nat -> Nat\nf x = id (x + 3)\n"
-            counted program = callFunctionCounted noHandlers program callSpan "main.emet" "f" [nat 2]
+            counted program = evalCallCounted noHandlers (prGlobals program) (prFiles program) callSpan ("main.emet", "f") [nat 2]
         formatted <- either (assertFailure . show) pure (formatEmet source)
         assertBool "formatting must move the declaration" (formatted /= source)
         case (load source, load formatted) of
