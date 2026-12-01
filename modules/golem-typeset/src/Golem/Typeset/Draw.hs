@@ -1642,7 +1642,7 @@ textAt env kind anchor name txt =
         Nothing -> marks
         Just sw -> [P.Saved (P.SetColor sw : marks)]
       pad = lkPadding look
-      box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing
+      box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing
       line = SetLine (Line [Box (w + 2 * pad) box | not (T.null txt)] 0 (w + 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform) size 0 [] [] Nothing
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)

@@ -1,0 +1,108 @@
+-- | [fill] and [distribute] (root ADR 0491): their IR and the errors of how they are written.
+module FillDistributeSpec (tests) where
+
+import Data.Maybe (isJust)
+import Data.Text (Text)
+import Golem.Doc.IR
+import Golem.Eval.Builtin (BuiltinInline (..), parseBuiltin, pluginCommandName)
+import Support
+import Test.Tasty
+import Test.Tasty.HUnit
+
+-- | The inlines of the paragraphs of a source.
+paragraphsOf :: Text -> [[Inline]]
+paragraphsOf src = [is | Block _ _ _ (Paragraph _ is) <- resultBlocks (evalResult baseCtx src)]
+
+-- | The inlines without their spans, as a shape to compare.
+data Shape = SText Text | SFill | SDist AkiAmount [Shape] | SRuby [([Shape], Maybe Text)] | SWarichu Text | STcy Text | SStyle Text [Shape] | SBreak | SOther
+  deriving stock (Eq, Show)
+
+shape :: InlineF r -> Shape
+shape = \case
+  Text _ t -> SText t
+  Fill _ -> SFill
+  Distribute _ w xs -> SDist w (map shape xs)
+  Ruby _ _ segs -> SRuby [(map shape (rsBase s), rsReading s) | s <- segs]
+  Warichu _ t -> SWarichu t
+  Tcy _ (TcyLiteral t) -> STcy t
+  CharStyle _ n xs -> SStyle n (map shape xs)
+  LineBreak _ -> SBreak
+  _ -> SOther
+
+shapes :: Text -> [[Shape]]
+shapes = map (map shape) . paragraphsOf
+
+-- | The codes and messages of the diagnostics of a source.
+diags :: Text -> [(Text, Text)]
+diags src = [(c, m) | (c, m, _, _) <- map diagSite (fst (evalSource baseCtx src))]
+
+codes :: Text -> [Text]
+codes = map fst . diags
+
+distributeHint :: Text
+distributeHint = "。[distribute 5zw: 語句] のように、幅を一つと語句を書きます"
+
+tests :: TestTree
+tests =
+  testGroup
+    "root ADR 0491: [fill] and [distribute]"
+    [ testCase "root ADR 0491: [fill] is a Fill between the texts" $ do
+        shapes "本文[fill]署名\n" @?= [[SText "本文", SFill, SText "署名"]]
+        shapes "[fill]中央[fill]\n" @?= [[SFill, SText "中央", SFill]]
+        shapes "[fill]\n" @?= [[SFill]]
+        diags "本文[fill]署名\n" @?= [],
+      testCase "root ADR 0491: G02301 for [fill] with an argument, and nothing put" $ do
+        diags "本文[fill 1zw]署名\n" @?= [("G02301", "fill は引数を取りません")]
+        diags "本文[fill a=1]署名\n" @?= [("G02301", "fill は引数を取りません")]
+        shapes "本文[fill 1zw]署名\n" @?= [[SText "本文署名"]],
+      testCase "root ADR 0491: G02038 for [fill] with prose" $
+        codes "[fill: 本文]\n" @?= ["G02038"],
+      testCase "root ADR 0491: G02303 for [fill] in a ruby base, a reading, a warichu and a tcy; nothing put there" $ do
+        diags "[ruby: 東[fill]京|とうきょう]\n" @?= [("G02303", "ルビの親文字には fill を置けません")]
+        shapes "[ruby: 東[fill]京|とうきょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[ruby: 東京|とう[fill]きょう]\n" @?= [("G02303", "ルビの読みには fill を置けません")]
+        shapes "[ruby: 東京|とう[fill]きょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[warichu: 注[fill]記]\n" @?= [("G02303", "割注には fill を置けません")]
+        shapes "[warichu: 注[fill]記]\n" @?= [[SWarichu "注記"]]
+        diags "[tcy: A[fill]B]\n" @?= [("G02303", "縦中横には fill を置けません")]
+        shapes "[tcy: A[fill]B]\n" @?= [[STcy "AB"]],
+      testCase "root ADR 0491: every [fill] of a ruby base is reported" $
+        codes "[ruby: 東[fill]京[fill]|とうきょう]\n" @?= ["G02303", "G02303"],
+      testCase "root ADR 0491: [distribute 5zw: 東京都] is a Distribute of 5 zw" $ do
+        shapes "[distribute 5zw: 東京都]\n" @?= [[SDist (AkiZw 5) [SText "東京都"]]]
+        assertBool "an absolute width" (case shapes "[distribute 10mm: 東京都]\n" of [[SDist (AkiAbs w) [SText "東京都"]]] -> w > 0; _ -> False)
+        shapes "[distribute 4zw: [strong: 本]文]\n" @?= [[SDist (AkiZw 4) [SStyle "strong" [SText "本"], SText "文"]]]
+        diags "[distribute 5zw: 東京都]\n" @?= [],
+      testCase "root ADR 0491: G02302 for the width, the phrase put at its natural length" $ do
+        diags "[distribute 0zw: 東京都]\n" @?= [("G02302", "幅は 0 より大きくします: 0zw" <> distributeHint)]
+        diags "[distribute -1zw: 東京都]\n" @?= [("G02302", "幅は 0 より大きくします: -1zw" <> distributeHint)]
+        diags "[distribute abc: 東京都]\n" @?= [("G02302", "幅を読めません: abc" <> distributeHint)]
+        diags "[distribute: 東京都]\n" @?= [("G02302", "distribute には幅を一つ書きます" <> distributeHint)]
+        diags "[distribute 5zw 6zw: 東京都]\n" @?= [("G02302", "distribute には幅を一つ書きます" <> distributeHint)]
+        diags "[distribute w=5zw: 東京都]\n" @?= [("G02302", "distribute には幅を一つ書きます" <> distributeHint)]
+        shapes "[distribute 0zw: 東京都]\n" @?= [[SText "東京都"]],
+      testCase "root ADR 0491: G02302 for the phrase" $ do
+        diags "a[distribute 5zw]b\n" @?= [("G02302", "distribute には語句を書きます" <> distributeHint)]
+        diags "[distribute 5zw: ]\n" @?= [("G02302", "distribute には語句を書きます" <> distributeHint)]
+        diags "[distribute 5zw: 東|京]\n" @?= [("G02302", "distribute には語句を書きます" <> distributeHint)]
+        shapes "a[distribute 5zw]b\n" @?= [[SText "ab"]],
+      testCase "root ADR 0491: G02303 for a fill and a distribute in the phrase" $ do
+        diags "[distribute 5zw: 東[fill]京]\n" @?= [("G02303", "distribute の語句には fill を置けません")]
+        shapes "[distribute 5zw: 東[fill]京]\n" @?= [[SDist (AkiZw 5) [SText "東京"]]]
+        diags "[distribute 5zw: 東[distribute 2zw: 京]]\n" @?= [("G02303", "distribute の語句には distribute を置けません")]
+        shapes "[distribute 5zw: 東[distribute 2zw: 京]]\n" @?= [[SDist (AkiZw 5) [SText "東京"]]]
+        -- a line break written in a command is G02056 before the evaluation
+        codes "[distribute 5zw: 東\\\n京]\n" @?= ["G02056"],
+      testCase "root ADR 0491: G02303 for a distribute in a ruby base, a warichu and a tcy; the phrase put without it" $ do
+        diags "[ruby: [distribute 3zw: 東京]|とうきょう]\n" @?= [("G02303", "ルビの親文字には distribute を置けません")]
+        shapes "[ruby: [distribute 3zw: 東京]|とうきょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[warichu: [distribute 3zw: 注記]]\n" @?= [("G02303", "割注には distribute を置けません")]
+        shapes "[warichu: [distribute 3zw: 注記]]\n" @?= [[SWarichu "注記"]]
+        diags "[tcy: [distribute 3zw: AB]]\n" @?= [("G02303", "縦中横には distribute を置けません")]
+        diags "[ruby: 東京|[distribute 3zw: とう]きょう]\n" @?= [("G02303", "ルビの読みには distribute を置けません")],
+      testCase "fill and distribute are built-in commands a plugin may not override by name" $ do
+        parseBuiltin "fill" @?= Just BFill
+        parseBuiltin "distribute" @?= Just BDistribute
+        isJust (pluginCommandName "fill") @?= False
+        isJust (pluginCommandName "distribute") @?= False
+    ]

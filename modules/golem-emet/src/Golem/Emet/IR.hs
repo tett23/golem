@@ -123,6 +123,8 @@ withRuby = \case
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
+  Fill s -> Fill s
+  Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -173,6 +175,9 @@ encodeInline = \case
   Link sp u xs -> encodeInlines xs >>= \b -> at sp "Link" [str u, b]
   -- a language span (docs/adr ADR 0187)
   Lang sp l xs -> encodeInlines xs >>= \b -> at sp "Lang" [str l, b]
+  -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
+  Fill sp -> at sp "Fill" []
+  Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
@@ -412,6 +417,8 @@ inlineD cx = \case
       _ -> arity
     "Link" -> one2 $ \s u xs -> Link s <$> strD u <*> inlinesD cx xs
     "Lang" -> one2 $ \s l xs -> Lang s <$> strD l <*> inlinesD cx xs
+    "Fill" -> one 0 $ \s _ -> pure (Fill s)
+    "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)

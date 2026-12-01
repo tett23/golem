@@ -52,6 +52,8 @@ genInlineWith mr =
         ProofComment <$> genSpan <*> genText,
         LineBreak <$> genSpan,
         Aki <$> genSpan <*> Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64],
+        -- a fill (root ADR 0491)
+        Fill <$> genSpan,
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
       ]
@@ -70,7 +72,9 @@ genInlineWith mr =
       -- a link to an external URL (docs/adr ADR 0182)
       Link <$> genSpan <*> genText <*> sub,
       -- a language span (docs/adr ADR 0187)
-      Lang <$> genSpan <*> genText <*> sub
+      Lang <$> genSpan <*> genText <*> sub,
+      -- a phrase spread over a width greater than 0 (root ADR 0491)
+      Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)

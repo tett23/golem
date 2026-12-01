@@ -43,6 +43,7 @@ numberVerseDocument style doc = doc {docBlocks = map block (docBlocks doc)}
       Link sp n xs -> Link sp n (map inline xs)
       Lang sp n xs -> Lang sp n (map inline xs)
       Resolved sp kind n xs -> Resolved sp kind n (map inline xs)
+      Distribute sp w xs -> Distribute sp w (map inline xs)
       Ruby sp kind segs -> Ruby sp kind [seg {rsBase = map inline (rsBase seg)} | seg <- segs]
       other -> other
 
@@ -78,5 +79,6 @@ hasContent = \case
   Link _ _ xs -> any hasContent xs
   Lang _ _ xs -> any hasContent xs
   Resolved _ _ _ xs -> any hasContent xs
+  Distribute _ _ xs -> any hasContent xs
   Ruby _ _ segs -> any (any hasContent . rsBase) segs
   other -> not (T.null (T.strip (inlineText other)))
