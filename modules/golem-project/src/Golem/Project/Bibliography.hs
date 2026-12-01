@@ -11,9 +11,9 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyFormats (parseBibliographyPiece)
-import Golem.Assemble.BibliographyNames (parseInitialFormat)
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Formats (parseBibliographyPiece)
+import Golem.Bibliography.Names (parseInitialFormat)
+import Golem.Bibliography.Style
 import Golem.Project.BibliographyRequirements (bibliographyAllRequiredChecks)
 import Golem.Project.Manifest (maxNaturalInt)
 import Golem.Project.TomlSchema

@@ -9,6 +9,7 @@ import Golem.Numerals (kanji)
 import Golem.Numerals.Format
 import Golem.Numerals.Notation
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import NumberingSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -163,5 +164,6 @@ tests =
             formatNumber "{n:circled}" [50] Nothing @?= Right "㊿"
             -- a slot without its number writes nothing and is never unwritable
             formatNumber "{chapter:circled}{n}" [3] Nothing @?= Right "3"
-        ]
+        ],
+      NumberingSpec.tests
     ]

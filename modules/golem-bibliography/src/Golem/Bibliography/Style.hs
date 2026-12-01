@@ -3,7 +3,7 @@ an omitted key from an explicit empty value, including language overrides.
 Dimensions are supplied by the project package; the format layer does
 not depend on that package.
 -}
-module Golem.Assemble.BibliographyStyle
+module Golem.Bibliography.Style
   ( Bibliography (..),
     BibliographyStyle (..),
     BibliographyType (..),
@@ -33,7 +33,6 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR (LocatorLabel (..), locatorLabelName)
 
 -- | The selected name and the writer's declarations.
 data Bibliography d = Bibliography
@@ -228,9 +227,40 @@ bibliographyFields =
     "first-note"
   ]
 
--- | The locator keys already used by the citation IR.
+{- | The locator keys already used by the citation IR: the names of
+golem-doc's LocatorLabel in its order, kept here so that this package
+does not depend on golem-doc. A test of golem-assemble checks that the
+two lists are equal (root ADR 0498 I3).
+-}
 bibliographyLocatorNames :: [Text]
-bibliographyLocatorNames = map locatorLabelName [minBound :: LocatorLabel .. maxBound]
+bibliographyLocatorNames =
+  [ "appendix",
+    "article-locator",
+    "book",
+    "canon",
+    "chapter",
+    "column",
+    "elocation",
+    "equation",
+    "figure",
+    "folio",
+    "issue",
+    "line",
+    "note",
+    "opus",
+    "page",
+    "paragraph",
+    "part",
+    "rule",
+    "section",
+    "sub-verbo",
+    "supplement",
+    "table",
+    "timestamp",
+    "title",
+    "verse",
+    "volume"
+  ]
 
 -- | Apply a partial declaration over a base without supplying defaults.
 overlayBibliographyStyle :: BibliographyStyle d -> BibliographyStyle d -> BibliographyStyle d

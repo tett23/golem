@@ -3,7 +3,6 @@ whole document. Page numbers (S2) remain as 'Ref' 'RefPage'.
 -}
 module Golem.Assemble
   ( AssembleConfig (..),
-    NoteNumbering (..),
     DocValues (..),
     Book (..),
     BibliographyHangingIndent (..),
@@ -62,12 +61,12 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble.Collation
-import Golem.Assemble.Numbering (TitlePiece)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.IR
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
+import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
 
 data AssembleConfig = AssembleConfig
@@ -103,14 +102,6 @@ data ChannelEntry = ChannelEntry
     ceBody :: ![Inline],
     ceLocations :: ![(FileId, SrcSpan)]
   }
-  deriving stock (Eq, Show)
-
-{- | The range over which footnotes and sidenotes are numbered from 1
-(golem-driver ADR 0018): a file, a chapter of the manifest, or the book;
-or each page of the PDF (docs/adr/0383), which the layout numbers once
-the pages are known: the book numbers them before as it does the book.
--}
-data NoteNumbering = NumberPerFile | NumberPerChapter | NumberPerBook | NumberPerPage
   deriving stock (Eq, Show)
 
 -- | The values of the @doc@ namespace.
