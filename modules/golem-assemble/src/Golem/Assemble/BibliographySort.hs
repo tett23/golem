@@ -11,11 +11,10 @@ module Golem.Assemble.BibliographySort
   )
 where
 
-import Data.List (elemIndex, findIndex, sortBy)
+import Data.List (elemIndex, findIndex, sortBy, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
-import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble.BibliographyNames (BibliographyName (..))
@@ -23,9 +22,11 @@ import Golem.Assemble.Formats (lowerAlphaNotation, writeNumber)
 import Golem.Unicode.Latin (latinSortKey)
 import Golem.Unicode.Script (isHanOrKana)
 
--- | Resolved keys; the author is lowercase with Latin diacritics removed.
+{- | Resolved keys; each author key is lowercase with Latin diacritics
+removed, and the list keeps the authors in their written order.
+-}
 data SortFields = SortFields
-  { sfAuthor :: !Text,
+  { sfAuthors :: ![Text],
     sfYear :: !(Maybe Integer),
     sfTitle :: !Text,
     sfLanguage :: !Text,
@@ -34,6 +35,8 @@ data SortFields = SortFields
   deriving stock (Eq, Show)
 
 {- | Sort by the declared keys in order, retaining input order for ties.
+Author lists compare lexicographically, a proper prefix first, so a single
+author precedes a coauthored work by the same first author (root ADR 0488).
 A language order groups primary subtags, with unlisted languages at @*@
 or at the end; without an order their primary subtags are compared.
 No declaration defaults are supplied by this function.
@@ -43,7 +46,7 @@ sortBibliographyEntries keys languageOrder fieldsOf =
   map snd . sortBy (\(a, _) (b, _) -> foldMap (compareKey a b) keys) . map (\entry -> (fieldsOf entry, entry))
   where
     compareKey a b = \case
-      "author" -> compare (sfAuthor a) (sfAuthor b)
+      "author" -> compare (sfAuthors a) (sfAuthors b)
       "year" -> compare (sfYear a) (sfYear b)
       "title" -> compare (sfTitle a) (sfTitle b)
       "language" -> case languageOrder of
@@ -64,19 +67,21 @@ authorSortKey separator explicit author = latinSortKey $ case explicit of
     written (LiteralName text) = text
     written (PersonalName family given) = T.intercalate separator (catMaybes [family, given])
 
-{- | The caller supplies the same-author-year groups. Only ambiguous
-groups receive suffixes, in key order; duplicate keys do not add names.
+{- | The caller supplies each key with its first-citation number and its
+same-author-year group. Only ambiguous groups receive suffixes, in citation
+order (root ADR 0488); a repeated key counts from its smallest number and does
+not add names. Equal numbers fall back to key order.
 -}
-bibliographyYearSuffixes :: (Ord group) => [(Text, group)] -> Map Text Text
+bibliographyYearSuffixes :: (Ord group) => [(Text, Int, group)] -> Map Text Text
 bibliographyYearSuffixes entries =
   Map.fromList
     [ (key, fromMaybe "" (writeNumber lowerAlphaNotation index))
-    | keys <- Map.elems groups,
-      Set.size keys > 1,
-      (key, index) <- zip (Set.toAscList keys) [1 ..]
+    | members <- Map.elems groups,
+      Map.size members > 1,
+      (key, index) <- zip (map snd (sortOn fst [(number, member) | (member, number) <- Map.toList members])) [1 :: Integer ..]
     ]
   where
-    groups = Map.fromListWith Set.union [(group, Set.singleton key) | (key, group) <- entries]
+    groups = Map.fromListWith (Map.unionWith min) [(group, Map.singleton key number) | (key, number, group) <- entries]
 
 {- | The caller says whether this author appears in a bibliography. No
 warning is needed outside a listing sorted by author (root ADR 0470 I7).

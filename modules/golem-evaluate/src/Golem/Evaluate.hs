@@ -266,7 +266,7 @@ resolveBibliographyRecords style fid manifest records book = case selected of
               Right effective <- [effectiveFor record],
               (_, _, _, message) <- bibliographyRequiredChecks (Bib.bibSelected (stBibliography style)) (BibliographyUse Nothing []) effective
             ]
-        suffixes = Map.fromList [((at, key), suffix) | (at, entries) <- bookBibliographies book, let groups = [(key, identity) | (key, _) <- entries, Just record <- [Map.lookup key records], Just identity <- [recordIdentity record]], (key, suffix) <- Map.toList (bibliographyYearSuffixes groups)]
+        suffixes = Map.fromList [((at, key), suffix) | (at, entries) <- bookBibliographies book, let groups = [(key, number, identity) | (key, number) <- entries, Just record <- [Map.lookup key records], Just identity <- [recordIdentity record]], (key, suffix) <- Map.toList (bibliographyYearSuffixes groups)]
         recordIdentity record = do
           DateParts year _ _ <- ceIssued (recordEntry record)
           let authors = ceAuthors (recordEntry record)
@@ -288,16 +288,18 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           text <- formatBibliographyLabelWithSuffix (suffixFor at key effective) effective number record
           pure ((at, key), text)
         listControls = either (Left . T.intercalate ", ") Right (Bib.bibliographyForLanguage language declaration)
+        bibName = \case
+          PersonalName family given -> BibNames.PersonalName family given
+          LiteralName literal -> BibNames.LiteralName literal
         firstAuthor record = case recordNames "author" record of
-          CslPerson person reading : _ -> (Just (case person of PersonalName family given -> BibNames.PersonalName family given; LiteralName literal -> BibNames.LiteralName literal), reading)
+          CslPerson person reading : _ -> (Just (bibName person), reading)
           [] -> (Nothing, Nothing)
         fields (key, number) = do
           record <- maybe (Left "文献キーがありません") Right (Map.lookup key records)
           effective <- effectiveFor record
-          let (person, reading) = firstAuthor record
-              separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter)
+          let separator = fromMaybe "" (Map.lookup "author" (Bib.bsNames effective) >>= Bib.bnPartDelimiter)
               year = case recordDate "issued" record of Just (DateParts value _ _) -> Just value; _ -> Nothing
-          pure (SortFields (authorSortKey separator reading person) year (fromMaybe "" (recordText "title" record)) (fromMaybe language (ceLanguage (recordEntry record))) number)
+          pure (SortFields [authorSortKey separator reading (Just (bibName person)) | CslPerson person reading <- recordNames "author" record] year (fromMaybe "" (recordText "title" record)) (fromMaybe language (ceLanguage (recordEntry record))) number)
         sortList pair@(Nothing, _) = Right pair
         sortList (at, entries) = do
           controls <- listControls
