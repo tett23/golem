@@ -1,6 +1,6 @@
 # ADR 0208: 軽量な形式手法を、ページ分割のほかの範囲に広げる
 
-Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"図版の行の数、`checkAllPar` の分け方、毎晩のページ分割の上限、抜き取りの範囲"}]
+Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"図版の行の数、`checkAllPar` の分け方、毎晩のページ分割の上限、抜き取りの範囲"},{"part":"Alloy の運用 と ADR の段での Alloy","by":["docs/adr/0499-remove-alloy-after-the-lean-proof.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0216: 構造の木にない内容を描いた PDF をエラーにする
 
-Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"テストの置き場所とテスト用の関数"}]
+Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"テストの置き場所とテスト用の関数"},{"part":"テストのための誤りの差し込み","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

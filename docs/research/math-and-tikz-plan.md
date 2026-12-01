@@ -97,7 +97,7 @@ golem-* のあいだの依存を足すにも ADR が要る。
 | golem-opentype-math | MATH テーブルのバイト列を読み、定数、イタリック補正、アクセントの位置、カーン、大きさの異なる字形、組み立ての部品を返す | 無し（テーブルのバイト列を受け取る） |
 | golem-math-syntax | TeX の数式の記法と unicode-math の文字を読み、数式の構文木にする。構文木の型と、記号の表（命令から Unicode、数学用の英数字の対応、原子の種類）を持つ | golem-syntax |
 | golem-math-layout | 数式の構文木と、字形の寸法を返す関数の組を受け取り、TeX の数式の組み方の規則を MATH の定数に当てはめた形で、高さと深さを持つ箱の木を作る。行の中の数式の改行の候補も返す | golem-math-syntax、golem-opentype-math |
-| golem-drawing | 描画の結果の型（パス、塗り、線、字形の葉、行列とクリップを持つグループ、色）を一つにまとめる | golem-color |
+| golem-drawing | 描画の結果の型（パス、塗り、線、字形の葉、行列とクリップを持つグループ、色）を一つにまとめる | golem-color、golem-geometry（塗りの規則、線の端と角の型。[root ADR 0496](../adr/0496-share-the-paint-types-of-paths.md)） |
 | golem-tikz-syntax | TikZ の一部を読み、図の構文木にする。ノードの中身は生の文字列のまま持つ | golem-syntax |
 | golem-tikz-layout | 座標、パス、ノードの位置とアンカー、矢印、tikz-cd の格子を計算し、golem-drawing の型にする。ノードの中身は、受け取った関数で組む。その関数は、中身の文字列を受け取って、寸法と golem-drawing の型の描画を返す | golem-tikz-syntax、golem-drawing |
 
@@ -121,6 +121,7 @@ graph TD
   tikzlayout[golem-tikz-layout]:::new --> tikzsyntax
   tikzlayout --> drawing[golem-drawing]:::new
   drawing --> color[golem-color]
+  drawing --> geometry[golem-geometry]
   typeset[golem-typeset] --> mathlayout
   typeset --> tikzlayout
   typeset --> drawing
