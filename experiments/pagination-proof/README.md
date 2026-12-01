@@ -2170,3 +2170,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 整数部の先頭の 0 は値を変えず、小数部の末尾の 0 や `.0` は、どの単位でも sp にした幅を変えない。
 `DecimalWidthFonts.hs` は、本体の `parseFigureWidth` を 648 の書き方で呼び、このモデルと比べる。
 公理、境界と有限比較の範囲は [幅の小数の読み取り](../../docs/research/0352-decimal-width-dependencies.md) に記す。
+
+[TurnedFigure.lean](TurnedFigure.lean) は、一ページに回した図版の大きさ `turned` を、前の増分の `fit`、`acrossMax`、`frameLines` から組み立てる。
+回した図版の幅は、段の字詰めではなく回した枠の長さで抑えられ、行数も枠の行数を使う。
+回した図版は枠の長さを超えず、キャプションの行数が枠の行数より少なければ、キャプションと合わせて枠の幅に収まる。
+`TurnedFigureFonts.hs` は、`rotate` を付けた図版を横組みと縦組み、free と grid で組み、置いた大きさをこのモデルと比べる。
+公理、境界と有限比較の範囲は [一ページに回した図版の縮小](../../docs/research/0352-turned-figure-dependencies.md) に記す。
