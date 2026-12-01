@@ -2137,3 +2137,10 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 `FigureDepthFonts.hs` は、本体の `placeFigure` の画像の長さ、画像の行数、除外の長さと行数を、このモデルと比べる。
 キャプションの行数、行送り、大きさを求める組版そのものは、モデルの入力のままである。
 公理、境界と有限比較の範囲は [回り込む図版の長さ](../../docs/research/0352-figure-depth-dependencies.md) に記す。
+
+[HeadingBlock.lean](HeadingBlock.lean) は、見出しとキャプションの行送り、行数、位置を決める `headingBlockAligned` を書き写す。
+行送りは版面の行送りを文字の大きさの比で縮めた値を、Haskell の `round` と同じく半分は偶数の側へ丸めた値で、正確な値との差は版面の文字の大きさの半分以内である。
+行数は、行を収める最少の行数で、1 行以上かつ指定の最少行数以上である。
+どの揃えでも、行は行数の範囲に収まる。
+`HeadingBlockFonts.hs` は、本体の `headingBlockAligned` を小さな値の全組と実寸の値で直接呼び、図版のキャプションの行送りと行数も本体と比べる。
+公理、境界と有限比較の範囲は [見出しとキャプションの行の区画](../../docs/research/0352-heading-block-dependencies.md) に記す。

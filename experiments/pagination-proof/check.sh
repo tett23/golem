@@ -867,6 +867,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/FigureDepth.olean" "$figureDepth"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/FigureDepthBoundary.lean"
 echo "root ADR 0352 I5: a wrapped figure's depth holds its scaled image and caption, and its exclusion its image lines"
 
+# headingBlockAligned: the pitch, grid lines and offset of headings and captions.
+headingBlock=$root/experiments/pagination-proof/HeadingBlock.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$headingBlock"; then
+  echo "unproved or unchecked Lean declaration in $headingBlock" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/HeadingBlock.olean" "$headingBlock"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/HeadingBlockBoundary.lean"
+echo "root ADR 0352 I5: a heading or caption block rounds its pitch to the nearest, takes the fewest grid lines that hold it, and stays inside them"
+
 
 
 
