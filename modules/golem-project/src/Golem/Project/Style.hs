@@ -32,8 +32,6 @@ module Golem.Project.Style
     genericFamilyName,
     Feature (..),
     FeatureSite (..),
-    charFeatures,
-    paraFeatures,
     CharStyleDef (..),
     PunctuationWidth (..),
     punctuationWidthValues,
@@ -45,7 +43,6 @@ module Golem.Project.Style
     BoxSide (..),
     boxSideValues,
     hasBox,
-    boxStyles,
     borderStyleName,
     borderStyleAt,
     ParaStart (..),
@@ -149,7 +146,6 @@ module Golem.Project.Style
     defaultDecoration,
     decorationStyle,
     paraRules,
-    parseRuleSpec,
     defaultStyle,
     parseStyle,
     styleNotices,
@@ -192,7 +188,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
-import Golem.Project.Manifest (codedMessage, decodeStrictBy, decodeStrictTableWith, decodeStrictWith, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)
+import Golem.Project.Manifest (codedMessage, decodeStrictTableWith, decodeStrictWith, failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
@@ -579,10 +575,6 @@ hasBox d = isJust (join (psBackground d)) || isJust (join (psBorder d))
 -- | The paragraph styles that take none of the keys of a box (docs/adr/0271).
 noBoxStyles :: [Text]
 noBoxStyles = ["caption", "sidenote", "table"] <> map tocStyleName [1 .. 6]
-
--- | The paragraph styles of a style that have a box, resolved; code is not one (docs/adr/0271).
-boxStyles :: Style -> [Text]
-boxStyles s = [n | n <- Map.keys (stParaStyles s), n /= "code", n `notElem` noBoxStyles, Just d <- [paraStyle s (Just n)], hasBox d]
 
 -- | The name of a line style of a border (docs/adr/0271).
 borderStyleName :: RuleStyle -> Text
@@ -1126,16 +1118,6 @@ charStyle :: Style -> Text -> Maybe CharStyleDef
 charStyle style name = case chainOf (const csBasedOn) (stCharStyles style) name of
   [] -> Nothing
   chain@(d : _) -> Just (foldr1 overChar chain) {csBasedOn = csBasedOn d}
-
-{- | The features of a character style through its based-on chain, root
-first (docs/adr/0268); none for an unknown name.
--}
-charFeatures :: Style -> Text -> [Feature]
-charFeatures style = maybe [] csFeatures . charStyle style
-
--- | The features of a paragraph style through its based-on chain, root first (docs/adr/0268).
-paraFeatures :: Style -> Maybe Text -> [Feature]
-paraFeatures style = maybe [] psFeatures . paraStyle style
 
 {- | The definition of style.toml that decided the size of a character
 (golem-cli ADR 0008): the definition that writes @size@ (or @mark-size@,
@@ -1996,10 +1978,6 @@ instance FromValue DecorationSpec where
 -- | 0.3pt.
 defaultRuleWeight :: Sp
 defaultRuleWeight = L.toSp L.Pt (3 % 10)
-
--- | A TOML document that is one rule spec, read by its 'FromValue'; errors are G03006.
-parseRuleSpec :: FileId -> Text -> Either [Diagnostic] RuleSpec
-parseRuleSpec = decodeStrictBy "G03006" (const "G03006")
 
 newtype Swatch = Swatch (Int, Int, Int, Int)
   deriving stock (Eq, Show)

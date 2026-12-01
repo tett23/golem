@@ -72,6 +72,12 @@ main = enterPackageDirectory >> defaultMain tests
 loadProject :: FilePath -> IO (Either [Diagnostic] Project)
 loadProject = fmap (first pfDiagnostics) . P.loadProject
 
+{- | A TOML document that is one rule spec, read by the product's 'FromValue'
+instance of 'RuleSpec'; errors are G03006 (root ADR 0495 I3).
+-}
+parseRuleSpec :: FileId -> Text -> Either [Diagnostic] RuleSpec
+parseRuleSpec = decodeStrictBy "G03006" (const "G03006")
+
 manifest :: [Text] -> Text
 manifest chapters =
   T.unlines
@@ -1252,7 +1258,7 @@ tests =
       testCase "ADR 0383: [notes] numbering = \"page\" numbers the notes per page" $ do
         codes (parseStyle (FileId 0) "[notes]\nnumbering = \"page\"\n") @?= []
         fmap (show . stNotesNumbering) (parseStyle (FileId 0) "[notes]\nnumbering = \"page\"\n") @?= Right "NumberPerPage",
-      testCase "the rule spec, read apart from its users (golem-driver ADR 0024)" $ do
+      testCase "the rule spec, read apart from its users (golem-driver ADR 0024; root ADR 0495 I3)" $ do
         parseRuleSpec (FileId 0) "length = \"30mm\"\nweight = \"0.5pt\"\n" @?= Right (RuleSpec (parseDim "30mm") 32768 Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True)
         -- whether length is required is for the user to decide
         parseRuleSpec (FileId 0) "weight = \"1pt\"\n" @?= Right (RuleSpec Nothing 65536 Nothing Nothing Nothing RuleSolid (Zw 0) Nothing True)
@@ -1279,7 +1285,7 @@ tests =
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"10zw\"\nweight = \"1zw\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"10zw\"\nspace-before = \"-1pt\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[notes.rule]\nlength = \"10zw\"\nspace-after = \"abc\"\n") @?= ["G03257"],
-      testCase "the colour and the style of a rule (golem-driver ADR 0028)" $ do
+      testCase "the colour and the style of a rule (golem-driver ADR 0028; root ADR 0495 I3)" $ do
         let rule = parseRuleSpec (FileId 0)
             pt x = Sp (round (x * 65536 :: Rational))
         fmap (\r -> (rsColor r, rsStyle r)) (rule "") @?= Right (Nothing, RuleSolid)
