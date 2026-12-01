@@ -313,6 +313,24 @@ cbor =
         inl (TList [TInt 18, spT, TList [TInt 1, TInt (-5)], TNull]) @?= Left "スキーマに合いません: アキの分母"
         -- the numerator and the denominator are read in lowest terms
         inl (TList [TInt 18, spT, TList [TInt 2, TInt 10], TNull]) @?= Right [Aki sp (AkiZw (1 / 5))],
+      testCase "root ADR 0491: fill and distribute survive the CBOR round trip as tags 29 and 30" $ do
+        let is = [Fill sp, Distribute sp (AkiZw 5) [Text sp "東京都"], Distribute sp (AkiAbs 65536) [Fill sp]]
+        decodeInlines (encodeInlines is) @?= Right is
+        let spT = TList [TInt 0, TInt 0, TInt 1]
+            inl t = decodeInlines (toStrictByteString (encodeTerm (TList [t])))
+        inl (TList [TInt 29, spT]) @?= Right [Fill sp]
+        inl (TList [TInt 29, spT, TNull]) @?= Left "スキーマに合いません: インラインの種類"
+        inl (TList [TInt 30, spT, TList [TInt 10, TInt 2], TNull, TList []]) @?= Right [Distribute sp (AkiZw 5) []]
+        inl (TList [TInt 30, spT, TNull, TInt 65536, TList []]) @?= Right [Distribute sp (AkiAbs 65536) []]
+        inl (TList [TInt 30, spT, TList [TInt 1, TInt 0], TNull, TList []]) @?= Left "スキーマに合いません: distribute の幅の分母"
+        inl (TList [TInt 30, spT, TList [TInt 1, TInt 5], TInt 3, TList []]) @?= Left "スキーマに合いません: インラインの種類",
+      testCase "root ADR 0491: a distribute of a width not greater than 0 is invalid" $ do
+        let size (FileId 0) = Just 10
+            size _ = Nothing
+        validateInlines size [] [Fill sp, Distribute sp (AkiZw (1 / 5)) [], Distribute sp (AkiAbs 1) []] @?= []
+        validateInlines size [] [Distribute sp (AkiZw 0) []] @?= ["distribute の幅が 0 以下です"]
+        validateInlines size [] [Distribute sp (AkiAbs 0) []] @?= ["distribute の幅が 0 以下です"]
+        validateInlines size [] [Distribute sp (AkiAbs 1) [Aki sp (AkiAbs (-1))]] @?= ["アキの量が負です"],
       testCase "a negative aki is invalid (docs/adr ADR 0019)" $ do
         let size (FileId 0) = Just 10
             size _ = Nothing

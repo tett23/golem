@@ -34,18 +34,21 @@ of every line. A fully justified one is broken as the others; the stretch
 of the glue that ends it is taken from its last line, so that the other
 glue of the line takes up the rest (docs/adr/0211: without the glue at
 the end, a short last line has the badness 10000 and the breaker splits
-a one-line paragraph).
+a one-line paragraph). A fill keeps its stretch (root ADR 0491). The
+boxes of a [distribute] are opened once the lines are broken
+('flattenLine').
 -}
 breakAligned :: ParaAlign -> Params -> (Int -> Sp) -> [Item] -> Breaks
-breakAligned a ps lineWidth items = case a of
+breakAligned a ps lineWidth items = flattened $ case a of
   Ragged _ -> breakParagraph ps {pExpansion = Nothing, pEndStretch = filStretch} lineWidth (map rigid items)
   Justified (Just _) -> breakParagraph ps lineWidth items
   Justified Nothing ->
     let r = breakParagraph ps lineWidth items
      in r {brLines = onLast fillLast (brLines r)}
   where
+    flattened r = r {brLines = map flattenLine (brLines r)}
     rigid = \case
-      g@Glue {} -> g {itemStretch = 0}
+      g@Glue {} | not (isFillGlue g) -> g {itemStretch = 0}
       x -> x
     onLast f = \case
       [] -> []
@@ -57,12 +60,14 @@ breakAligned a ps lineWidth items = case a of
             g@Glue {} : more -> l {lineItems = reverse (before <> (g {itemStretch = 0} : more))}
             _ -> l
     isFill = \case
-      Glue {itemStretch = y} -> y >= filStretch
+      Glue {itemStretch = y, itemKind = k} -> y >= filStretch && k /= FillGlue
       _ -> False
 
 {- | The difference between the target width of a set line and the width
 of its contents at their natural widths, or 0 when the line is shrunk or
-filled. Meaningful for a line whose glue does not stretch.
+filled: a line with a fill fills the line, whatever its alignment, and
+does not move (root ADR 0491). Meaningful for a line whose glue does not
+stretch.
 -}
 lineSlack :: Line -> Sp
 lineSlack l =
@@ -77,7 +82,7 @@ lineSlack l =
       ex = toRational (lineExpansion l) / 1000
       expandable = toRational (unSp (sum [w | Box w c <- its, bcExpandable c]))
       rest = toRational (unSp (lineTarget l - natural)) - expandable * ex
-   in if rest > 0 then Sp (floor rest) else 0
+   in if rest > 0 && not (any isFillGlue its) then Sp (floor rest) else 0
 
 {- | How far a set line moves toward the end of the line: the slack at the
 end for the start, at the start for the end, half on either side for

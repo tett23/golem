@@ -37,7 +37,7 @@ module Golem.Eval.File
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, when, (>=>))
 import Control.Monad.State.Strict
 import Data.Bifunctor qualified as Bi
 import Data.ByteString (ByteString)
@@ -578,10 +578,12 @@ unwritableText = concatMap blockDiags . docBlocks
       Cite sp items -> concat [at sp t | Just (Locator _ (LocText t)) <- map citLocator items] <> inlines (citeInlines items)
       LineBreak {} -> []
       Aki {} -> []
+      Fill {} -> []
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs
       Resolved _ _ _ xs -> inlines xs
+      Distribute _ _ xs -> inlines xs
 
 -- ------------------------------------------------------------------ newlines
 
@@ -1385,6 +1387,7 @@ nameErrors ctx is bs =
       Link _ _ xs -> xs
       Lang _ _ xs -> xs
       Resolved _ _ _ xs -> xs
+      Distribute _ _ xs -> xs
       Ruby _ _ segs -> concat [mapMaybe withRubyInline (rsBase g) | g <- segs]
       _ -> []
     withRubyInline :: InlineNoRuby -> Maybe Inline
@@ -1421,6 +1424,7 @@ fillKenten ctx = \case
   Link s u xs -> Link s u (map (fillKenten ctx) xs)
   Lang s l xs -> Lang s l (map (fillKenten ctx) xs)
   Resolved s k l xs -> Resolved s k l (map (fillKenten ctx) xs)
+  Distribute s w xs -> Distribute s w (map (fillKenten ctx) xs)
   i -> i
 
 -- | 'fillKenten' in the inlines of blocks.
@@ -2330,6 +2334,7 @@ mapBlockInlines f = map blk
       Link sp u xs -> Link sp u (inls xs)
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)
+      Distribute sp w xs -> Distribute sp w (inls xs)
       other -> other
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words
@@ -3459,7 +3464,8 @@ builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.A
 builtinWith ctx inHeading sp b args slots = do
   kw <- keywords ctx args
   let pos = [v | A.Located _ (A.Positional v) <- args]
-      plainComposition constructor = oneSlot $ \xs ->
+      plainComposition = plainCompositionWith oneSlot
+      plainCompositionWith slot constructor = slot $ \xs ->
         if all isPlain xs
           then pure [constructor sp (T.concat [t | Text _ t <- xs])]
           else err "G02040" sp (builtinName b <> " の中身は地の文に限ります") >> pure []
@@ -3467,6 +3473,10 @@ builtinWith ctx inHeading sp b args slots = do
       isPlain _ = False
       oneSlot k = case slots of
         [s] -> evalInlines ctx inHeading s >>= k
+        _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
+      -- the slot of a place that takes no [fill] nor [distribute] (root ADR 0491)
+      oneSlotIn place k = case slots of
+        [s] -> evalInlines ctx inHeading s >>= withoutFill place >>= k
         _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
   case b of
     -- the built-in character styles (docs/adr ADR 0005)
@@ -3489,9 +3499,9 @@ builtinWith ctx inHeading sp b args slots = do
       [v] | Just n <- nameArg v, n `Set.member` ctxCharStyles ctx -> oneSlot (pure . pure . CharStyle sp n)
       [v] | Just n <- nameArg v -> err "G02018" sp ("定義されていない文字スタイルです: " <> n) >> pure []
       _ -> err "G02018" sp "style には文字スタイルの名前を一つ書きます" >> pure []
-    BWarichu -> plainComposition Warichu
+    BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
-    BTcy -> oneSlot $ \case
+    BTcy -> oneSlotIn "縦中横" $ \case
       [Text _ t]
         -- G02063: a number reads better as a number (golem-syntax ADR 0002)
         | not (T.null t) && T.all isDigit t && T.all isAscii t -> report (notice "G02063" sp ("数の縦中横は [number-text " <> t <> " style=tcy] でも書けます")) >> pure [Tcy sp (TcyLiteral t)]
@@ -3581,6 +3591,11 @@ builtinWith ctx inHeading sp b args slots = do
     BShy -> case args of
       [] -> pure [Text sp "\xAD"]
       _ -> err "G02152" sp "shy は引数を取りません。[shy] とだけ書きます" >> pure []
+    -- a space in the line that stretches without bound (root ADR 0491)
+    BFill -> case args of
+      [] -> pure [Fill sp]
+      _ -> err "G02301" sp "fill は引数を取りません" >> pure []
+    BDistribute -> distribute ctx inHeading sp args slots
   where
     refTo k = \case
       [v] | validLabel (argText v) -> pure [Ref sp k (argText v)]
@@ -3663,6 +3678,78 @@ link ctx inHeading sp args slots = case (args, slots) of
       UrlScheme -> "G02126"
       UrlHost -> "G02127"
 
+{- | @[distribute 幅: 語句]@ (root ADR 0491): one positional argument, a
+dimension greater than 0 whose zw is the size of the type there, and one
+prose slot of a phrase that is not empty; otherwise G02302, the phrase,
+if there is one, put as it is. A fill, a distribute and a line break in
+the phrase are G02303 ('withoutFill').
+-}
+distribute :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+distribute ctx inHeading sp args slots = case slots of
+  [s] -> do
+    phrase <- evalInlines ctx inHeading s >>= withoutFillIn True "distribute の語句"
+    if all blank phrase
+      then wrong "distribute には語句を書きます" []
+      else case width of
+        Right w
+          | akiInInt64 w -> pure [Distribute sp w phrase]
+          | otherwise -> outOfInt64 sp >> pure phrase
+        Left why -> wrong why phrase
+  _ -> case width of
+    Left why -> wrong why []
+    Right _ -> wrong "distribute には語句を書きます" []
+  where
+    width = case args of
+      [A.Located _ (A.Positional v)] -> case nameArg v of
+        Just t -> case parseDim t of
+          Just d | positive d -> Right (amountOf d)
+          Just _ -> Left ("幅は 0 より大きくします: " <> t)
+          -- a negative dimension, which parseDim does not read
+          Nothing
+            | Just rest <- T.stripPrefix "-" t, isJust (parseDim rest) -> Left ("幅は 0 より大きくします: " <> t)
+            | otherwise -> Left ("幅を読めません: " <> t)
+        Nothing -> Left "distribute には幅を一つ書きます"
+      _ -> Left "distribute には幅を一つ書きます"
+    positive = \case
+      Zw r -> r > 0
+      Abs x -> x > 0
+    amountOf = \case
+      Zw r -> AkiZw r
+      Abs x -> AkiAbs x
+    blank = \case
+      Text _ t -> T.all isSpaceTab t
+      _ -> False
+    wrong why phrase = err "G02302" sp (why <> "。[distribute 5zw: 語句] のように、幅を一つと語句を書きます") >> pure phrase
+    akiInInt64 = \case
+      AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
+      AkiAbs x -> inInt64 (unSp x)
+
+{- | The inlines of a place that takes no [fill] nor [distribute] (root ADR
+0491), at any depth: G02303 for each, a fill left out and a distribute
+put as its phrase, the texts joined again.
+-}
+withoutFill :: Text -> [Inline] -> M [Inline]
+withoutFill = withoutFillIn False
+
+{- | 'withoutFill', and with @True@, the phrase of a distribute: a line
+break is G02303 there too, and left out.
+-}
+withoutFillIn :: Bool -> Text -> [Inline] -> M [Inline]
+withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
+  where
+    go = withoutFillIn phrase place
+    one = \case
+      Fill s -> err "G02303" s (place <> "には fill を置けません") >> pure []
+      Distribute s _ xs -> err "G02303" s (place <> "には distribute を置けません") >> go xs
+      LineBreak s | phrase -> err "G02303" s (place <> "には強制改行を置けません") >> pure []
+      Kenten s sh xs -> pure . Kenten s sh <$> go xs
+      Color s c xs -> pure . Color s c <$> go xs
+      CharStyle s c xs -> pure . CharStyle s c <$> go xs
+      Link s u xs -> pure . Link s u <$> go xs
+      Lang s l xs -> pure . Lang s l <$> go xs
+      Resolved s k l xs -> pure . Resolved s k l <$> go xs
+      x -> pure [x]
+
 -- | What the amount of an [aki] may be (the message of G02055).
 akiAmounts :: Text
 akiAmounts = "量には、ベタ、全角、二分、三分、四分、五分、六分、八分、二分四分のどれか、単位のない 0、0.2zw のような zw、25% のような百分率、1mm のような寸法のどれかを書きます"
@@ -3718,10 +3805,11 @@ ruby ctx sp options slots
   | length slots /= expected = err "G02038" sp (if expected == 3 then "ruby side=both には散文スロットが三つ必要です" else "ruby には散文スロットが二つ必要です") >> pure []
   | otherwise = case slots of
       baseSlot : readingSlot : others -> do
-        base <- mapM (evalInlines ctx False) (splitSlot '/' baseSlot)
-        reading <- mapM (evalInlines ctx False) (splitSlot '/' readingSlot)
+        -- no [fill] nor [distribute] in the base and the readings (root ADR 0491)
+        base <- mapM (evalInlines ctx False >=> withoutFill "ルビの親文字") (splitSlot '/' baseSlot)
+        reading <- mapM (evalInlines ctx False >=> withoutFill "ルビの読み") (splitSlot '/' readingSlot)
         second <- case others of
-          [slot] -> mapM (evalInlines ctx False) (splitSlot '/' slot)
+          [slot] -> mapM (evalInlines ctx False >=> withoutFill "ルビの読み") (splitSlot '/' slot)
           _ -> pure []
         case (traverse (traverse noRuby) base, traverse rubyReading reading, traverse rubyReading second) of
           (Nothing, _, _) -> err "G02016" sp "ルビの中にルビは入れられません" >> pure []

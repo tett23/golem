@@ -605,6 +605,7 @@ titleNodes = concatMap one
       CharStyle _ _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
+      Distribute _ _ xs -> titleNodes xs
       x -> [textOf (inlineText x)]
 
 {- | The blocks at the top of a document: the block after forced breaks
@@ -745,6 +746,7 @@ firstCharOf lang = \case
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
+          Distribute _ _ ys -> inner lang ys
           Ruby _ _ segs -> firstCharOf lang (concatMap rsBase segs) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
@@ -1200,6 +1202,7 @@ inlineBody c = \case
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
+        Distribute _ _ ys -> any containsRuby ys
         _ -> False
       emphasized context (Ruby sp unit segs) = inline context (Ruby sp unit (map markSegment segs))
       emphasized context (Color sp name ys) = inline context (Color sp name [Kenten sp sh ys])
@@ -1306,6 +1309,11 @@ inlineBody c = \case
       Just t <- Map.lookup l (bookLabels (cBook c)) ->
         [Element "a" [("href", linkTo c (ltFile t) (ltAnchor t))] (inlines c {cInLink = True} xs)]
   Resolved _ _ _ xs -> inlines c xs
+  -- one space: the line is not aligned inside (root ADR 0491)
+  Fill _ -> [textOf " "]
+  {- a block in the line as wide as written, the phrase spread over it,
+  whether it fits or not (root ADR 0491) -}
+  Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   where
     styled name
       | maybe False hcsCode (Map.lookup name (cCharStyles c)) = c {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}}
@@ -1625,6 +1633,7 @@ extendedInlineCss book
       Link _ _ xs -> any hasInline xs
       Lang _ _ xs -> any hasInline xs
       Resolved _ _ _ xs -> any hasInline xs
+      Distribute _ _ xs -> any hasInline xs
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)

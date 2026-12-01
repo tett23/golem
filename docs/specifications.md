@@ -4471,7 +4471,9 @@ HTML と EPUB では、その段落スタイルの段落の `::first-letter` に
 `@style-def` にも、同じキーを同じ検査で書ける。
 
 空きを配る単位を、ここでは書記素と呼ぶ。
-書記素は、和文の一字、欧文の語を分けた拡張書記素クラスタの一つずつ、語のあいだの空白、ルビ、縦中横、割注のように分けない一まとまりである。
+書記素は、和文の一字、欧文の語を分けた拡張書記素クラスタの一つずつ、語のあいだの空白、ルビ、縦中横、割注、`[distribute]` の箱のように分けない一まとまりである。
+`[distribute]` の箱の中には、空きを配り直さない（「行の中の寄せと均等割り付け」の節、[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
+字取りの段落の `[fill]` は幅 0 で置き、G07147 とする。
 約物のアキ量や和欧間のアキのような、ほかのアキは、その前の書記素（前に無ければ最初の書記素）の送り幅に含める。
 
 書記素が二つ以上の段落では、字取りの幅から書記素の送り幅の和を引いた長さを、書記素のあいだに均等に配る。
@@ -7531,6 +7533,64 @@ HTML と EPUB は U+00AD をそのまま書き、閲覧環境はその位置で�
 HTML と EPUB では、文字スタイルの CSS の規則に `white-space: nowrap` を書く。
 プレーンテキストは行を折り返さないので、この欄を読まない。
 
+### 行の中の寄せと均等割り付け
+
+原稿の `[fill]` は、行の中で無限に伸びる空き（以下、フィル）を一つ置く（[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
+意味論 IR では、インラインの `Fill` になる。
+同じ行にフィルが k 個あれば、行の長さから行の内容の自然な幅を引いた余りを k 等分してフィルに配り、sp の余りは始めのフィルから 1 sp ずつ足す。
+フィルのある行では、ほかのグルーは、段落の終わりと強制改行の行末のグルーも含めて伸ばさない。
+内容の自然な幅が行の長さを超える行では、フィルの幅は 0 で、ほかのグルーを「行の調整と追い込み」の規則で縮める。
+この規則で、`本文[fill]署名` は署名を行末に寄せ、`[fill]中央[fill]` は語句を行の中央に置く。
+縦組みでは、行末は地の側になる。
+
+フィルは、KnuthPlass の項目では種類 `FillGlue` のグルーで、行分割の候補にならない。
+フィルと隣の字のあいだにはアキ量のセットの空きを置かないので、フィルの前後では改行しない。
+改行した後の行の頭のフィルも、強制改行の直後と `line-breaks = "keep"` の行の頭のフィルも、捨てずに残す。
+フィルは段落の揃えによらずこの規則で組み、寄せる段落（`left`、`center`、`right`、ノド側、小口側）でも、フィルのある行は行いっぱいに組んで、行の位置を動かさない。
+
+`[fill]` は引数と散文スロットを取らない。
+引数を書けば G02301、散文スロットを書けば G02038 とする。
+ルビの親文字と読み、割注、縦中横、`[distribute]` の語句の中の `[fill]` は G02303 とし、何も置かない。
+字取りの段落の `[fill]` は、段落スタイルを組版の段で解くので、組版の段の G07147 とし、幅 0 で置く。
+G07147 は G07144 と同じく、PDF をターゲットに含むビルドと `golem check` で出し、位置は `[fill]` である。
+
+原稿の `[distribute 幅: 語句]` は、語句を幅の長さの箱に組み、書記素のあいだに均等に空きを配る（均等割り付け）。
+意味論 IR では、幅と語句を持つインラインの `Distribute` になり、幅は `[aki]` の量と同じく `zw` の比か sp で持つ。
+幅は寸法で書き、`zw` はその位置の文字の大きさを一字とする。
+配り方は字取り（「字取り」の節）と同じで、PDF では字取りと同じ処理（`fitItems`）を使う。
+両端には空きを置かず、sp の余りは始めのあいだから 1 sp ずつ足し、書記素が一つなら箱の中央に置く。
+配る空きのほかの空き（約物のアキ、和欧のあいだの空き）は、前の書記素に自然な幅で付ける。
+
+箱は、外から見て一つの和文の字であり、`[aki]` と同じく前後にアキ量のセットの空きを置かない。
+箱の前後の改行は、和文の字（漢字）の前後と同じ禁則の規則で決め、箱の中では改行しない。
+語句には、ルビ、縦中横、文字スタイル、注の印を置ける。
+字取りの段落では、箱を一つの書記素として数え、箱の中には空きを配り直さない。
+行を分けた後で、箱を語句の箱と配った空きの箱に置き換えて描く。
+正規表現スタイルは、語句の文字を前後の文字と一続きに照合し、言語の区間と同じく `[distribute]` を分けない。
+
+書き方の誤りは G02302 とし、散文スロットが一つなら語句を割り付けずに自然な長さで置き、散文スロットが無いか二つ以上なら何も置かない。
+幅が無いか二つ以上か名前付き引数のとき、幅を読めないとき、幅が 0 以下のとき、散文スロットが無いか二つ以上か語句が空のときが誤りである。
+語句の中の強制改行、`[fill]`、`[distribute]` は G02303 とし、何も置かない。
+ルビの親文字と読み、割注、縦中横の中の `[distribute]` も G02303 とし、語句を割り付けずに置く。
+原稿のコマンドの中の強制改行は、評価の前に G02056 になるので、語句の中の強制改行の G02303 は、関数とプラグインが返した語句にだけ出る。
+
+語句の自然な長さが幅を超えるときは、語句を自然な長さで組み、警告の G07146 を出す。
+位置は `[distribute]` で、同じ命令の G07146 は一つだけ出す。
+G07146 は組版の段の diagnostic で、G07144 と同じく PDF をターゲットに含むビルドと `golem check` で出す。
+`golem check` は、`fit-characters` を持つ段落スタイルがあるときに加えて、本に `[distribute]` があるときにも、段落を組んで G07146 を決める。
+PDF の G07146 は、段落、見出し、定義リストの用語のように、組版の単位になる段落の `[distribute]` に出す。
+
+HTML と EPUB では、`[fill]` を一つの空白（U+0020）として出し、行の中の寄せは再現しない。
+`[distribute]` は、`display: inline-block`、`width`、`text-align-last: justify`、`text-justify: inter-character` を `style` に持つ `span`（`class="distribute"`）として出す。
+幅は、`zw` を `em`、絶対の寸法を `pt` で書く。
+語句が収まるかは組版でしか分からないので、収まるかによらず `width` を出す。
+プレーンテキストでは、`[fill]` を一つの空白にし、`[distribute]` は語句だけを出す。
+
+プラグインと Emet には、`Fill` と `Distribute` を `Aki` と同じ形で渡す。
+CBOR のタグは、`Fill` が 29、`Distribute` が 30 で、`Distribute` は幅を `Aki` の量と同じく `zw` の分子と分母か sp で持ち、幅が 0 以下なら妥当でない。
+Emet の型は `Fill` と `Distribute AkiAmount (List Inline)` で、組み込みの `plain` は `Distribute` の語句の文字を返す。
+意味論 IR の型は変わるが、9 はまだどのリリースにも含まれていないので、ABI のバージョンは 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
 ### 引用の印の頁の文言
 
 引用の印の頁の文言（`p.`、`pp.`）と、その後の値（`5`、`5–7`、`xii`）のあいだでは改行しない（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
@@ -10213,7 +10273,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
-| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy` の二十五） | なし |
+| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
 | ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`）と、`frame` の十四 |
 
 上書きできないコマンドは、二つの種類に限る。
