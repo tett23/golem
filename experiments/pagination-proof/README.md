@@ -1729,8 +1729,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsFlow.lean` は、`numberComposedFlow` が番号を振った流れと `remainingKeyed` の写し `FlowModel` を定め、`nextFirst` を流れの最後の id から残る流れの行の数を引いた値とする。
    この写しの上で、`hafter`、`hstart`、`hitem`、`houtside`、`hrest`、`h0`、図版の id が先頭 id に等しいこと（`hid`）と `EngineRun.Ok` の `earlier` を定理にした（`root_adr0352_i5_flow_jobsFromT`）。
    写しと Flow.hs の一致は、写した十三行の検査（`check-jobs-runs-flow-shape.sh`）で確かめる。
-   残るのは、各実行の `typed` と、`EngineRun.Ok` の `figure`、`hold`、`size`、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）、以前からの `compose`、`fallback`、`controls`、`hpos` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）を本体から導くことである。
-   写しの単位の分類は、ループが渡す表のキーが最初の表のキーと同じであることを使うが、このことはまだ定理にしていない。
+   `JobsRunsKeys.lean` は、実行が返す表のキーが実行を始める表のキーと同じであること（`root_adr0352_i5_engine_runAtT_keys`）を示し、ループの不変条件でこれを運ぶ（`root_adr0352_i5_engine_jobsFromT_keysG`）。
+   そのうえで、単位を今の表で分類する写し `withShape` について `root_adr0352_i5_flow_jobsFromT` と同じ結論を導き、`typed` を最初の表のキーについての前提にする（`root_adr0352_i5_flow_jobsFromT_keys`）。
+   本体が `cuBesides` を `Map.adjust` でだけ書き換え、図版の脇の単位をそのキーで分類することは、`check-jobs-runs-keys-shape.sh` で確かめる。
+   残るのは、`EngineRun.Ok` の `figure`、`hold`、`size`、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）、以前からの `compose`、`fallback`、`controls`、`hpos` と、写しが単位に求める条件（`FlowModel.Ok`、単位の項目が連続すること）、実行の土台が写しを使うこと（`htable`、`hident`、`hpre`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed` を本体から導くことである。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
