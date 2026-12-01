@@ -31,8 +31,8 @@ import Golem.Project.Style (parseStyle)
 import Golem.Syntax (FileId (..), mkSpan, spanStart)
 import Golem.TestSupport.Enum (Violation (..))
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaping (..), normalTexts, shapingForFonts)
+import Golem.Typeset.Flow (composeEnv, emptyAssumed, paraLook)
 import Golem.Typeset.FontProvider (golemFontProvider)
-import Golem.Typeset.Internal (composeEnv, emptyAssumed, paraLook)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -392,7 +392,7 @@ advanceFailures su =
 noBreakProductTests :: TestTree
 noBreakProductTests =
   testGroup
-    "S1 of the ranges that do not break in the composition environment of the product (root ADR 0436)"
+    "S1 of the ranges that do not break in the composition environment of the product (root ADR 0436, root ADR 0495 I3)"
     [ testGroup "root ADR 0436 I1" ([i1 (prName p) (prSetup p) | p <- properties] <> [i1 "Source Han Sans (a subset), as root ADR 0314 set it" (setupOf False sourceHanSans "")] <> i1Edges),
       testGroup "root ADR 0436 I2" (concat [i2 p | p <- properties]),
       testGroup "root ADR 0436 I3" ([i3 p | p <- properties] <> [i3Palt False "palt", i3Palt True "vpal"])

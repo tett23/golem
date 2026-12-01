@@ -61,13 +61,12 @@ module Golem.Typeset.Flow
     labelSpans,
     noteNumberDiagnostics,
     Assumed (..),
+    emptyAssumed,
     composeEnv,
     paraLook,
     -- the indent of a paragraph that starts with an opening bracket (root ADR 0374, 0469)
     Indent (..),
     openingIndent,
-    -- the paragraphs of fit-characters (root ADR 0466)
-    fitItems,
     dropCapMetrics,
     fitCharacterWarnings,
     fixpoint,
@@ -2429,6 +2428,10 @@ data Assumed = Assumed
   }
   deriving stock (Eq, Show)
 
+-- | No assumed page numbers: the first round of the page references, and a text without them.
+emptyAssumed :: Assumed
+emptyAssumed = Assumed Map.empty Map.empty Map.empty Map.empty
+
 {- | S2: lays out with assumed page numbers until the pages of the labels
 and index marks settle. A round that fails stops it with its errors;
 after 'maxIterations' rounds, G07021 names what still moves and is at the
@@ -2444,7 +2447,7 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing (Assumed Map.empty Map.empty Map.empty Map.empty)
+fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -4063,7 +4066,7 @@ G07146 (root ADR 0491).
 -}
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
-  let fe = flowEnv inp geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty)
+  let fe = flowEnv inp geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units
 

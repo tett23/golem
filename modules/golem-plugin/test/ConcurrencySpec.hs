@@ -18,6 +18,7 @@ import Golem.Doc.IR
 import Golem.Plugin
 import Golem.Syntax
 import Golem.TestSupport.Parallel (inParallel)
+import Golem.TestSupport.Wat (watToWasm)
 import Test.Tasty
 import Test.Tasty.HUnit
 

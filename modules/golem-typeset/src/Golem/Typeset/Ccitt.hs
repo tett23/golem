@@ -15,7 +15,6 @@ and data that ends inside a row.
 -}
 module Golem.Typeset.Ccitt
   ( CcittParams (..),
-    defaultCcittParams,
     decodeCcitt,
     Code (..),
     modeCodes,
@@ -44,9 +43,6 @@ data CcittParams = CcittParams
     ccittBlackIs1 :: !Bool
   }
   deriving stock (Eq, Show)
-
-defaultCcittParams :: CcittParams
-defaultCcittParams = CcittParams 0 False False 1728 0 True False
 
 -- | A code of the tables of T.4 and T.6: its value and its bits.
 data Code = Code {codeValue :: !Int, codeBits :: !String}

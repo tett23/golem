@@ -1,5 +1,6 @@
 module Bibliography0475Spec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
@@ -24,7 +25,7 @@ tests =
         joinBibliographyCitations "(" ")" "; " [] @?= []
         joinBibliographyCitations "(" ")" "; " [[CiteText ""]] @?= [],
       testCase "root ADR 0475 I5: book controls and local citation fields stay separate" $ do
-        let base = languageBase {D.bsLanguages = Map.fromList [("ja", D.emptyBibliographyStyle {D.bsCitationMode = Just "note", D.bsCitationDelimiter = Just "; ", D.bsCitationPrefix = Just "(", D.bsCitationSuffix = Just ")", D.bsCitation = Just ["Japanese"], D.bsLabel = Just "book-local"}), ("fr", D.emptyBibliographyStyle {D.bsCitationMode = Just "numeric", D.bsCitationDelimiter = Just "WRONG", D.bsCitationPrefix = Just "WRONG", D.bsCitationSuffix = Just "WRONG", D.bsCitation = Just ["French"], D.bsLabel = Just "record-local"})]}
+        let base = languageBase {D.bsLanguages = Map.fromList [("ja", emptyBibliographyStyle {D.bsCitationMode = Just "note", D.bsCitationDelimiter = Just "; ", D.bsCitationPrefix = Just "(", D.bsCitationSuffix = Just ")", D.bsCitation = Just ["Japanese"], D.bsLabel = Just "book-local"}), ("fr", emptyBibliographyStyle {D.bsCitationMode = Just "numeric", D.bsCitationDelimiter = Just "WRONG", D.bsCitationPrefix = Just "WRONG", D.bsCitationSuffix = Just "WRONG", D.bsCitation = Just ["French"], D.bsLabel = Just "record-local"})]}
         out <- either (assertFailure . show) pure (D.bibliographyForLanguages "JA" "FR" base)
         (D.bsCitationMode out, D.bsCitationDelimiter out, D.bsCitationPrefix out, D.bsCitationSuffix out, D.bsCitation out, D.bsLabel out) @?= (Just "note", Just "; ", Just "(", Just ")", Just ["French"], Just "record-local"),
       testCase "root ADR 0475 I2: tail-only retention does not rename the original first author" $ do
@@ -71,7 +72,7 @@ tests =
         D.bsLabel out @?= Just "fine"
         fmap D.bsCitationDelimiter (D.bibliographyForLanguage "jav" languageBase) @?= Right (Just "base"),
       testCase "root ADR 0475 I5: normalized duplicate language keys are rejected" $
-        assertBool "collision" (isLeft (D.bibliographyForLanguage "en" (languageBase {D.bsLanguages = Map.fromList [("ja", D.emptyBibliographyStyle), ("JA", D.emptyBibliographyStyle)]})))
+        assertBool "collision" (isLeft (D.bibliographyForLanguage "en" (languageBase {D.bsLanguages = Map.fromList [("ja", emptyBibliographyStyle), ("JA", emptyBibliographyStyle)]})))
     ]
 
 unlimited :: NameListFormat
@@ -82,13 +83,13 @@ render extras opts = formatShortNamesWith extras opts . map LiteralName
 
 languageBase :: D.BibliographyStyle Int
 languageBase =
-  D.emptyBibliographyStyle
+  emptyBibliographyStyle
     { D.bsCitationDelimiter = Just "base",
       D.bsLanguages =
         Map.fromList
-          [ ("JA", D.emptyBibliographyStyle {D.bsCitationDelimiter = Just "coarse", D.bsYearSuffix = Just False}),
-            ("ja-jp", D.emptyBibliographyStyle {D.bsCitationDelimiter = Just "", D.bsSort = Just [], D.bsHangingIndent = Just 0}),
-            ("JA-jp-X", D.emptyBibliographyStyle {D.bsLabel = Just "private"}),
-            ("ja-JP-x-example", D.emptyBibliographyStyle {D.bsLabel = Just "fine"})
+          [ ("JA", emptyBibliographyStyle {D.bsCitationDelimiter = Just "coarse", D.bsYearSuffix = Just False}),
+            ("ja-jp", emptyBibliographyStyle {D.bsCitationDelimiter = Just "", D.bsSort = Just [], D.bsHangingIndent = Just 0}),
+            ("JA-jp-X", emptyBibliographyStyle {D.bsLabel = Just "private"}),
+            ("ja-JP-x-example", emptyBibliographyStyle {D.bsLabel = Just "fine"})
           ]
     }

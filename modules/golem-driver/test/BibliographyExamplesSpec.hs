@@ -7,13 +7,14 @@ import Control.Applicative ((<|>))
 import Control.Monad (forM_)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.Text.Read qualified as TR
 import Golem.Assemble.BibliographyRanges
-import Golem.Assemble.BibliographyRecords (formatBibliographyRecord)
+import Golem.Assemble.BibliographyRecords (formatBibliographyRecordWithSuffix)
 import Golem.Bibliography qualified as Csl
 import Golem.Bibliography.Csl qualified as Json
 import Golem.Bibliography.Formats
@@ -43,19 +44,19 @@ tests =
                let people n = [Names.PersonalName (Just ("N" <> T.pack (show i))) (Just "A") | i <- [1 :: Int .. n]]
                Names.formatBibliographyNamesWith extras format (people 6) @?= "A. N1, A. N2, A. N3, A. N4, A. N5, and A. N6"
                Names.formatBibliographyNamesWith extras format (people 7) @?= "A. N1 et al.",
-             testCase "root ADR 0470 I8: literal issued dates survive the selected record formatter" $ do
-               let declaration = Decl.emptyBibliographyStyle {Decl.bsTypes = Map.singleton "default" (Decl.BibliographyType (Just ["{year:kanji}", " ({month})", " ({day})"]) Map.empty)}
+             testCase "root ADR 0470 I8, root ADR 0495 I3: literal issued dates survive the selected record formatter" $ do
+               let declaration = emptyBibliographyStyle {Decl.bsTypes = Map.singleton "default" (Decl.BibliographyType (Just ["{year:kanji}", " ({month})", " ({day})"]) Map.empty)}
                forM_ ["n.d.", "circa 2020", "2020/21", "寛永某年", "ヒジュラ暦1445年"] $ \literal -> do
                  let source = "[{\"id\":\"a\",\"issued\":{\"literal\":\"" <> literal <> "\"}}]"
                  records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 source)))
                  case records of
                    [record] -> do
-                     parts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+                     parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
                      Csl.entryText parts @?= literal
                    _ -> failure "one literal-date record required",
-             testCase "root ADR 0470 I8: an explicit numeric month overrides the declared month label" $
+             testCase "root ADR 0470 I8, root ADR 0495 I3: an explicit numeric month overrides the declared month label" $
                verifyExample "ieee" (T.replace "{month?}" "{month?:kanji} ") (T.replace "Oct. " "十 "),
-             testCase "root ADR 0470 I6: an unlisted type uses the explicit default without changing its example" $
+             testCase "root ADR 0470 I6, root ADR 0495 I3: an unlisted type uses the explicit default without changing its example" $
                verifyExample "vancouver" (T.replace ".types.article-journal]" ".types.default]") id
            ]
     )
@@ -63,7 +64,7 @@ tests =
 -- APA examples retain the secondary transcriptions in the research note.
 apaTests :: [TestTree]
 apaTests =
-  [ testCase "root ADR 0470 I2, I6: secondary-source APA examples match named and copied declarations" $ do
+  [ testCase "root ADR 0470 I2, I6, root ADR 0495 I3: secondary-source APA examples match named and copied declarations" $ do
       declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) "apa") >>= require "bundled APA declaration"
       source <- TIO.readFile "../golem-project/data/bibliography/apa.toml"
       bundledBibliographySource "apa" @?= Just source
@@ -73,7 +74,7 @@ apaTests =
       forM_ apaExamples $ \(json, expected, styles) -> do
         records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 json)))
         record <- case records of [one] -> pure one; _ -> failure "one APA record required"
-        parts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+        parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
         Csl.entryText parts @?= expected
         [(name, Csl.entryText body) | Csl.EntryStyled name body <- parts] @?= styles,
     testCase "root ADR 0470 I2, I6: APA lists twenty names and retains nineteen plus the last of twenty-one" $ do
@@ -102,13 +103,13 @@ chicagoTests =
         let copy = T.replace ("[bibliography.styles." <> name) "[bibliography.styles.writer-copy" (T.replace ("style = '" <> name <> "'") "style = 'writer-copy'" source)
         copied <- either (failure . show) pure (parseStyle (FileId 0) copy)
         Map.lookup "writer-copy" (Decl.bibStyles (stBibliography copied)) @?= Just declaration,
-    testCase "root ADR 0470 I6: secondary-source Chicago notes-bibliography article matches the transcribed example" $ do
+    testCase "root ADR 0470 I6, root ADR 0495 I3: secondary-source Chicago notes-bibliography article matches the transcribed example" $ do
       text <- chicagoEntry "chicago-notes-bibliography" huckstein
       text @?= "Huckstein, Erika. \"The Politics of Peace and Reproduction in the Anti-Fascist Campaigns of British Women's Organisations.\" Contemporary European History 33, no. 1 (2024): 53\8211\&69. https://doi.org/10.1017/S0960777322000157.",
-    testCase "root ADR 0470 I6: secondary-source Chicago notes-bibliography chapter writes its editors as transcribed" $ do
+    testCase "root ADR 0470 I6, root ADR 0495 I3: secondary-source Chicago notes-bibliography chapter writes its editors as transcribed" $ do
       text <- chicagoEntry "chicago-notes-bibliography" "[{\"id\": \"smith2022\", \"type\": \"chapter\", \"author\": [{\"family\": \"Smith\", \"given\": \"Jordan\"}], \"title\": \"'For How Could We Do Without Sugar and Rum?' \8230\", \"container-title\": \"Global Commerce and Economic Conscience in Europe, 1700\8211\&1900\", \"editor\": [{\"family\": \"Brahm\", \"given\": \"Felix\"}, {\"family\": \"Rosenhaft\", \"given\": \"Eve\"}], \"publisher\": \"Oxford University Press\", \"issued\": {\"date-parts\": [[2022]]}}]"
       assertBool (T.unpack text) ("In Global Commerce and Economic Conscience in Europe, 1700\8211\&1900, edited by Felix Brahm and Eve Rosenhaft. Oxford University Press, 2022." `T.isSuffixOf` text),
-    testCase "root ADR 0470 I2: Chicago author-date article puts the year after the author (secondary source; volume and issue form unverified)" $ do
+    testCase "root ADR 0470 I2, root ADR 0495 I3: Chicago author-date article puts the year after the author (secondary source; volume and issue form unverified)" $ do
       text <- chicagoEntry "chicago-author-date" huckstein
       text @?= "Huckstein, Erika. 2024. \"The Politics of Peace and Reproduction in the Anti-Fascist Campaigns of British Women's Organisations.\" Contemporary European History 33 (1): 53\8211\&69. https://doi.org/10.1017/S0960777322000157."
   ]
@@ -119,7 +120,7 @@ chicagoTests =
       declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) name) >>= require "bundled Chicago declaration"
       records <- either (failure . show) pure (Json.decodeCslRecords (BL.fromStrict (TE.encodeUtf8 json)))
       record <- case records of [one] -> pure one; _ -> failure "one Chicago record required"
-      parts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+      parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
       pure (T.map (\c -> if c == '\8220' || c == '\8221' then '"' else c) (Csl.entryText parts))
 
 apaExamples :: [(Text, Text, [(Text, Text)])]
@@ -130,10 +131,10 @@ apaExamples =
   ]
 
 example :: String -> TestTree
-example name = testCase ("root ADR 0470 I6: explicit " <> name <> " declaration matches its primary-source example") (verifyExample name id id)
+example name = testCase ("root ADR 0470 I6, root ADR 0495 I3: explicit " <> name <> " declaration matches its primary-source example") (verifyExample name id id)
 
 bundledExample :: String -> TestTree
-bundledExample name = testCase ("root ADR 0470 I2, I6: bundled " <> name <> " equals its file, writer copy and primary examples") $ do
+bundledExample name = testCase ("root ADR 0470 I2, I6, root ADR 0495 I3: bundled " <> name <> " equals its file, writer copy and primary examples") $ do
   source <- TIO.readFile ("../golem-project/data/bibliography/" <> name <> ".toml")
   let styleName = T.pack name
   bundledBibliographySource styleName @?= Just source
@@ -146,7 +147,7 @@ bundledExample name = testCase ("root ADR 0470 I2, I6: bundled " <> name <> " eq
     records <- BL.readFile (fixture ".json") >>= either (failure . show) pure . Json.decodeCslRecords
     case records of
       [record] -> do
-        parts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+        parts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
         expected <- T.stripEnd <$> TIO.readFile (fixture ".txt")
         Csl.entryText parts @?= expected
       _ -> failure "exactly one primary example required"
@@ -165,16 +166,16 @@ verifyExample name changeDeclaration changeExpected = do
   author <- require "explicit author options" (Map.lookup "author" (Decl.bsNames declaration))
   initial <- either (failure . T.unpack) pure (Names.parseInitialFormat "{i}!")
   let base = Names.NameFormat Names.FirstFamilyGiven "::" True initial "/" (Names.NameListFormat "|" "~" (Just 0) 0 "unused")
-  format <- either (failure . T.unpack) pure (Names.applyBibliographyNames id base author)
+  format <- either (failure . T.unpack) pure (applyNames base author)
   editorFields <- case Json.recordNames "editor" record of
     [] -> pure []
     editors -> do
       options <- require "explicit editor options" (Map.lookup "editor" (Decl.bsNames declaration))
-      editorFormat <- either (failure . T.unpack) pure (Names.applyBibliographyNames id base options)
+      editorFormat <- either (failure . T.unpack) pure (applyNames base options)
       labels <- require "explicit editor labels" (Decl.bnLabel options)
       let people = map person editors
       label <- require "editor label" (Names.bibliographyEditorLabel labels people)
-      pure [("editor", Names.formatBibliographyNames editorFormat people), ("editor-label", label)]
+      pure [("editor", Names.formatBibliographyNamesWith plainExtras editorFormat people), ("editor-label", label)]
   mode <- case Decl.bsPageRange declaration of
     Just "full" -> pure FullPageRange
     Just "minimal" -> pure MinimalPageRange
@@ -197,7 +198,7 @@ verifyExample name changeDeclaration changeExpected = do
   entryType <- require "entry type" (Json.recordText "type" record)
   entry <- require "explicit entry type declaration" (Decl.bibliographyTypeFor entryType declaration)
   pieces <- require "explicit pieces" (Decl.btPieces entry)
-  let authorField = Names.formatBibliographyNames format (map person (Json.recordNames "author" record))
+  let authorField = Names.formatBibliographyNamesWith plainExtras format (map person (Json.recordNames "author" record))
       fields = Map.fromList ([("author", authorField), ("page", uncurry (formatBibliographyRange mode delimiter) endpoints)] <> date <> editorFields)
       field key notation
         | key == "month",
@@ -206,11 +207,11 @@ verifyExample name changeDeclaration changeExpected = do
             _ -> Nothing
         | otherwise = Map.lookup key fields <|> Json.recordText key record
   parsed <- either (failure . T.unpack) pure (traverse (parseBibliographyPiece Decl.bibliographyFields) pieces)
-  fragments <- either (failure . T.unpack) pure (renderBibliographyFragmentsWith field parsed)
+  fragments <- either (failure . T.unpack) (pure . map fst) (renderBibliographyFragmentsDeferring (const False) field parsed)
   let parts = bibliographyEntryParts (Decl.btCharStyles entry) fragments
   expected <- TIO.readFile (path ".txt") >>= require "expected example ends with newline" . T.stripSuffix "\n"
   Csl.entryText parts @?= changeExpected expected
-  selectedParts <- either (failure . T.unpack) pure (formatBibliographyRecord declaration 1 record)
+  selectedParts <- either (failure . T.unpack) pure (formatBibliographyRecordWithSuffix "" declaration 1 record)
   selectedParts @?= parts
   [(styleName, Csl.entryText body) | Csl.EntryStyled styleName body <- parts]
     @?= case name of
@@ -223,6 +224,41 @@ person (Json.CslPerson value _) = case value of
   Csl.PersonalName family given -> Names.PersonalName family given
   Csl.LiteralName literal -> Names.LiteralName literal
 
+{- | The oracle's overlay of the written name keys on a complete base
+(root ADR 0495 I3: moved from the library, which resolves declarations
+with 'Names.resolveBibliographyNames' instead).
+-}
+applyNames :: Names.NameFormat -> Decl.BibliographyNames -> Either Text Names.NameFormat
+applyNames base declaration = do
+  order <- case Decl.bnOrder declaration of
+    Nothing -> Right (Names.nfOrder base)
+    Just "family-given" -> Right Names.FamilyGiven
+    Just "given-family" -> Right Names.GivenFamily
+    Just "first-family-given" -> Right Names.FirstFamilyGiven
+    Just unknown -> Left ("名前の順を解釈できません: " <> unknown)
+  initials <- maybe (Right (Names.nfInitialFormat base)) Names.parseInitialFormat (Decl.bnInitialFormat declaration)
+  let list = Names.nfList base
+  pure
+    base
+      { Names.nfOrder = order,
+        Names.nfPartDelimiter = fromMaybe (Names.nfPartDelimiter base) (Decl.bnPartDelimiter declaration),
+        Names.nfInitials = fromMaybe (Names.nfInitials base) (Decl.bnInitials declaration),
+        Names.nfInitialFormat = initials,
+        Names.nfInitialDelimiter = fromMaybe (Names.nfInitialDelimiter base) (Decl.bnInitialDelimiter declaration),
+        Names.nfList =
+          list
+            { Names.nlDelimiter = fromMaybe (Names.nlDelimiter list) (Decl.bnDelimiter declaration),
+              Names.nlLastDelimiter = fromMaybe (Names.nlLastDelimiter list) (Decl.bnLastDelimiter declaration),
+              Names.nlMax = Decl.bnMax declaration <|> Names.nlMax list,
+              Names.nlUseFirst = fromMaybe (Names.nlUseFirst list) (Decl.bnUseFirst declaration),
+              Names.nlEtAl = fromMaybe (Names.nlEtAl list) (Decl.bnEtAl declaration)
+            }
+      }
+
+-- | No retained last names and no pair delimiter (root ADR 0495 I3).
+plainExtras :: Names.NameListExtras
+plainExtras = Names.NameListExtras 0 Nothing
+
 natural :: Text -> IO Natural
 natural source = case TR.decimal source of
   Right (value, rest) | T.null rest -> pure value
@@ -233,3 +269,7 @@ require message = maybe (failure message) pure
 
 failure :: String -> IO a
 failure message = assertFailure message >> fail message
+
+-- | The declaration with every key omitted (root ADR 0495: a test fixture).
+emptyBibliographyStyle :: Decl.BibliographyStyle d
+emptyBibliographyStyle = Decl.BibliographyStyle Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty

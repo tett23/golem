@@ -31,6 +31,12 @@ env:
   # (docs/adr/0062)
   EPUBCHECK_VERSION: "5.4.0"
   EPUBCHECK_SHA256: "33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c"
+  # WABT, whose wat2wasm converts the test plugins written in wat, at an
+  # exact version and the SHA-256 of the tarballs of its release for
+  # x86-64 and arm64 Linux (root ADR 0495)
+  WABT_VERSION: "1.0.42"
+  WABT_SHA256_X64: "84895407a6bbb80e918f33b16b2fb2206021c150b6bc9ff6f761263a745ab131"
+  WABT_SHA256_ARM64: "a7632c1cc66f70886441842ecf5a2ffa91a98c79e026059458451234ad013ea8"
   # mise, which installs the pinned Claude Code of mise.toml, at an exact
   # version and the SHA-256 of its linux-x64 binary (docs/adr/0085)
   MISE_VERSION: "2026.11.5"
@@ -271,6 +277,14 @@ jobs:
       - name: qpdf in the background (golem-pdf ADR 0001)
         if: matrix.tests || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
         run: sh scripts/ci/bg.sh start apt timeout -k 10 300 sh scripts/ci/apt-install.sh qpdf poppler-utils
+      # the suites of golem-plugin, golem-driver and golem-lsp convert their
+      # test plugins written in wat with wat2wasm of WABT, from the tarball
+      # of its release pinned by the version and the SHA-256; it goes to
+      # /usr/local/bin, so PATH does not change (root ADR 0495,
+      # docs/adr/0097)
+      - name: wat2wasm in the background (root ADR 0495)
+        if: matrix.tests
+        run: sh scripts/ci/bg.sh start wabt timeout -k 10 600 sh scripts/ci/wabt-install.sh "$WABT_VERSION" "$WABT_SHA256_X64" "$WABT_SHA256_ARM64"
       # epubcheck checks the EPUB of x86-64. It comes from the release zip
       # of w3c/epubcheck, not from apt, and runs with the Java of the
       # runner image; the zip is cached by its version and SHA-256
@@ -470,6 +484,10 @@ jobs:
         if: matrix.tests || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
         timeout-minutes: 5
         run: sh scripts/ci/bg.sh wait apt
+      - name: wat2wasm is installed (root ADR 0495)
+        if: matrix.tests
+        timeout-minutes: 5
+        run: sh scripts/ci/bg.sh wait wabt
       # epubcheck goes on PATH here, after cabal build: cabal keeps PATH in
       # the configuration of every package, and a directory added before
       # the build on this runner alone made it configure and build every
@@ -480,9 +498,9 @@ jobs:
         run: |
           sh scripts/ci/bg.sh wait epubcheck
           echo "$RUNNER_TEMP/epubcheck/bin" >> "$GITHUB_PATH"
-      # qpdf, cddl and openssl are installed above (openssl comes with the
-      # runner image): a test that needs one of them fails here instead of
-      # being skipped. A suite that does not finish in 10 minutes is
+      # qpdf, cddl, wat2wasm and openssl are installed above (openssl comes
+      # with the runner image): a test that needs one of them fails here
+      # instead of being skipped. A suite that does not finish in 10 minutes is
       # stopped and fails (the test wrapper scripts/ci/suite-timeout.sh in
       # cabal.project.local); the step itself stops after 20, so that a
       # hang fails in minutes, not at the job's timeout

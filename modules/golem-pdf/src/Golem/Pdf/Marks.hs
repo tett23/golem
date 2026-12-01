@@ -9,7 +9,6 @@ module Golem.Pdf.Marks
     Sheet (..),
     sheet,
     markRules,
-    framePage,
     frameOrigin,
     framePageWith,
     registrationRects,
@@ -109,15 +108,12 @@ markRules style bleed (w, h) = concatMap corner corners <> centres
         vertical (-(o + hl)) (cy - hl) l
       ]
 
-{- | A page of size @(w, h)@ with its content, framed by the bleed and the
-marks. The content is moved to the trimmed page; the marks are drawn
-after it in the registration colour (ADR 0007), as a Pagination artifact
+{- | A page of size @(w, h)@ with its content and its annotations, framed
+by the bleed and the marks. The content and the annotations are moved to
+the trimmed page (docs/adr ADR 0182); the marks are drawn after the
+content in the registration colour (ADR 0007), as a Pagination artifact
 (docs/adr ADR 0183).
 -}
-framePage :: Maybe MarkStyle -> Sp -> (Sp, Sp) -> [Content] -> Page
-framePage marks bleed size content = framePageWith marks bleed size content []
-
--- | 'framePage' with the annotations of the page, moved with the content (docs/adr ADR 0182).
 framePageWith :: Maybe MarkStyle -> Sp -> (Sp, Sp) -> [Content] -> [Annotation] -> Page
 framePageWith marks bleed size content annots =
   let s = sheet marks bleed size
@@ -129,7 +125,7 @@ framePageWith marks bleed size content annots =
       moved a@LinkAnnotation {annotRect = Rect x y w h} = a {annotRect = Rect (x + m) (y + m) w h}
    in Page (shMedia s) (shTrim s) (shBleed s) content' (map moved annots)
 
--- | Where 'framePage' moves the content of a page to: the lower left corner of the trimmed page, on both axes.
+-- | Where 'framePageWith' moves the content of a page to: the lower left corner of the trimmed page, on both axes.
 frameOrigin :: Maybe MarkStyle -> Sp -> (Sp, Sp) -> Sp
 frameOrigin marks bleed size = shOrigin (sheet marks bleed size)
 
