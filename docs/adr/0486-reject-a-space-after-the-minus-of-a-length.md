@@ -1,6 +1,6 @@
 # ADR 0486: 寸法のマイナスの後の空白を受け付けない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

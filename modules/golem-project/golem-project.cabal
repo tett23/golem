@@ -85,6 +85,7 @@ test-suite golem-project-test
                     LinePitchWarningSpec
                     ParagraphPitchSpec
                     NaturalKeySpec
+                    SignedDimSpaceSpec
                     SinglePageSpec
                     StyleCauseCodesSpec
                     StylePositionSpec

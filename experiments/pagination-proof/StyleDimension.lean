@@ -88,9 +88,11 @@ def neg : Dim → Dim
   | .abs x => .abs (-x)
   | .zw n d => .zw (-n) d
 
+/-- `parseSignedDim`: one leading `-` right before the number; a second `-`
+    or a space after it is not a dimension (root ADR 0486). -/
 def parseSignedDim (s : List Char) : Option Dim :=
   match strip s with
-  | '-' :: rest => if rest.head? = some '-' then none else (parseDim rest).map neg
+  | '-' :: rest => if rest.head? = some '-' ∨ rest.head?.any isSpace = true then none else (parseDim rest).map neg
   | _ => parseDim s
 
 /-- `zwToSp`: Haskell's `round`, half to even and symmetric about zero. -/
@@ -313,14 +315,15 @@ private theorem zwSp_neg (fs : Nat) (n : Int) (d : Nat) : zwSp fs (-n) d = -zwSp
     · rw [if_neg h', if_pos h, Int.neg_neg]
   · rw [if_pos (by omega : (0 : Int) ≤ -n), if_neg h, Int.neg_neg]
 
-/-- A leading minus negates the dimension, and Haskell's `round` keeps the
-    negated length in sp the negation of the length, at any size of type. -/
+/-- A leading minus right before the number negates the dimension, and
+    Haskell's `round` keeps the negated length in sp the negation of the
+    length, at any size of type. -/
 theorem root_adr0352_i5_dim_signed (fs : Nat) (s : List Char) (hs : strip ('-' :: s) = '-' :: s)
-    (hm : s.head? ≠ some '-') :
+    (hm : s.head? ≠ some '-') (hw : s.head?.any isSpace = false) :
     (parseSignedDim ('-' :: s)).map (dimToSp fs) = (parseDim s).map (fun x => -dimToSp fs x) := by
   unfold parseSignedDim
   rw [hs]
-  simp only [if_neg hm]
+  simp only [if_neg (show ¬(s.head? = some '-' ∨ s.head?.any isSpace = true) by simp [hm, hw])]
   cases parseDim s with
   | none => rfl
   | some x =>

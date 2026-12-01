@@ -49,6 +49,7 @@ import ParagraphPitchSpec qualified
 import PathDataSpec qualified
 import PositionSpec qualified
 import SharedValuesSpec qualified
+import SignedDimSpaceSpec qualified
 import SinglePageSpec qualified
 import StyleCauseCodesSpec qualified
 import StylePositionSpec qualified
@@ -992,6 +993,7 @@ tests =
       UnderlineSpec.tests,
       OutputCharsSpec.tests,
       SharedValuesSpec.tests,
+      SignedDimSpaceSpec.tests,
       SinglePageSpec.tests,
       StylePositionSpec.tests,
       StyleCauseCodesSpec.tests,

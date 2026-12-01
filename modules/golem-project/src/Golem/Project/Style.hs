@@ -171,7 +171,7 @@ import Control.Monad (foldM, join, unless, when)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
 import Data.ByteString qualified as BS
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isLetter)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isLetter, isSpace)
 import Data.Either (isRight)
 import Data.Foldable (asum, toList)
 import Data.List (find, nub, nubBy, sortOn)
@@ -239,13 +239,14 @@ parseDim t =
       _ -> Nothing
 
 {- | A dimension that may be negative: one leading @-@ and a dimension
-(docs/adr ADR 0006).
+(docs/adr ADR 0006), with no space between the @-@ and the number (root
+ADR 0486).
 -}
 parseSignedDim :: Text -> Maybe Dim
 parseSignedDim t = case T.stripPrefix "-" (T.strip t) of
   Just rest
-    | not ("-" `T.isPrefixOf` rest) -> negateDim <$> parseDim rest
-    | otherwise -> Nothing
+    | Just (c, _) <- T.uncons rest, c == '-' || isSpace c -> Nothing
+    | otherwise -> negateDim <$> parseDim rest
   Nothing -> parseDim t
   where
     negateDim = \case
