@@ -89,16 +89,10 @@ theorem root_adr0352_i5_engine_h0 {α : Type} (r : EngineRun α) (t : Nat → Op
     is its first id in the table the run starts from. -/
 theorem root_adr0352_i5_engine_runAtT_start {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
     (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
-    (compose : ∀ region origin t c i,
-      lineIds ((base.beside region origin t).compose c i) = ids (text c).length ((base.beside region origin t).compose c i).length)
-    (fallback : ∀ region origin t i later c s, (base.stanza region origin t).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ region origin t i req l s, Step s ((base.beside region origin t).hold i req l s) [] [])
-    (stanzaNext : ∀ region origin t index later c s n, r.Inv t (text c).length (index :: later) →
-      stanza e region (base.beside region origin t) (base.stanza region origin t)
-        (verseSpan (base.beside region origin t) index later).2 ((base.beside region origin t).keepOf index) true c
-        (verseSpan (base.beside region origin t) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      r.Inv (r.table e region origin t index later c) (text s).length (verseSpan (base.beside region origin t) index later).2)
+    (verses : ∀ region origin t index later c t' s,
+      r.Inv t (text c).length (index :: later) →
+      base.verses region origin t index later c = .ok (t', s) →
+      Counts c s ∧ r.Inv t' (text s).length (verseSpan (base.beside region origin t) index later).2)
     (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = [])
     (typed : ∀ k, (base.table k).isSome = true → r.current k = some .paragraph)
     (hpos : base.positions =
@@ -108,7 +102,7 @@ theorem root_adr0352_i5_engine_runAtT_start {α : Type} (inner : Inner) (hi : In
     (ha : base.ident = (text c).length + (sourceText base.pre).length)
     (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
     ∃ u, runPlacedT (r.runAtT e base) c u ∧ Step c s u.1 u.2 :=
-  root_adr0352_i5_engine_runAtT_steps inner hi e r ok base compose fallback hold stanzaNext controls job c t s ha
+  root_adr0352_i5_engine_runAtT_steps inner hi e r ok base verses controls job c t s ha
     (root_adr0352_i5_engine_h0 r base.table base.positions base.ident typed hpos hid) h
 
 end JobsRunsStart

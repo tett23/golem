@@ -1,8 +1,10 @@
 {- | The separator between a number and its title (golem-html ADR 0002),
-and the title formats of numbered headings and captions (root ADR 0463).
+and the title formats of numbered headings and captions (root ADR 0463);
+and the range over which notes are numbered (root ADR 0498).
 -}
-module Golem.Assemble.Numbering
-  ( numberSeparator,
+module Golem.Numerals.Numbering
+  ( NoteNumbering (..),
+    numberSeparator,
     titleSeparator,
     TitlePiece (..),
     formatSeparator,
@@ -73,3 +75,11 @@ numberedTitleText :: Text -> Maybe Text -> Maybe [TitlePiece] -> Text -> Text ->
 numberedTitleText lang separator format number title = case format of
   Just pieces -> formatTitle id number title (formatSeparator lang separator) pieces
   Nothing -> number <> titleSeparator lang separator number title <> title
+
+{- | The range over which footnotes and sidenotes are numbered from 1
+(golem-driver ADR 0018): a file, a chapter of the manifest, or the book;
+or each page of the PDF (docs/adr/0383), which the layout numbers once
+the pages are known: the book numbers them before as it does the book.
+-}
+data NoteNumbering = NumberPerFile | NumberPerChapter | NumberPerBook | NumberPerPage
+  deriving stock (Eq, Show)

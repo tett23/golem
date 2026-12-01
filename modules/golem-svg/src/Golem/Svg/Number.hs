@@ -4,7 +4,7 @@ fixed number of terms, so that x86-64 and aarch64 give the same values
 (docs/adr ADR 0002). Values that come out of a series are rounded to
 'precisionBits' bits, which keeps the rationals small.
 
-A number read from the SVG is 0, or between 'numberFloor' (10^-9) and
+A number read from the SVG is 0, or between 10^-9 and
 'numberLimit' (10^9) in absolute value (docs/adr ADR 0041, ADR 0083); a
 number outside the range is not a number that can be read, and
 'outOfRange' tells such a value apart from a malformed one.
@@ -13,7 +13,6 @@ module Golem.Svg.Number
   ( parseNumber,
     numberPrefix,
     numberLimit,
-    numberFloor,
     outOfRange,
     tooLarge,
     tooSmall,
@@ -43,10 +42,6 @@ roundTo x = round (x * 2 ^ precisionBits) % (2 ^ precisionBits)
 numberLimit :: Integer
 numberLimit = 10 ^ (9 :: Int)
 
--- | The smallest absolute value of a number read that is not 0 (docs/adr ADR 0083).
-numberFloor :: Rational
-numberFloor = 1 % (10 ^ (9 :: Int))
-
 -- | A whole SVG number: sign, digits, a fraction, an exponent.
 parseNumber :: Text -> Maybe Rational
 parseNumber t = case numberPrefix (T.strip t) of
@@ -61,7 +56,7 @@ numberPrefix t = case lexNumber t of
 
 {- | Whether a text has a number of the form of an SVG number whose value
 is outside the range: larger than 'numberLimit', or not 0 and smaller
-than 'numberFloor', in absolute value. Hexadecimal colours are the
+than 10^-9, in absolute value. Hexadecimal colours are the
 caller's to leave out.
 -}
 outOfRange :: Text -> Bool
@@ -71,7 +66,7 @@ outOfRange = anyNumber outside
 tooLarge :: Text -> Bool
 tooLarge = anyNumber exceeds
 
--- | Whether a text has a number that is not 0 and smaller than 'numberFloor' in absolute value.
+-- | Whether a text has a number that is not 0 and smaller than 10^-9 in absolute value.
 tooSmall :: Text -> Bool
 tooSmall = anyNumber below
 

@@ -3,7 +3,7 @@ module NumberingSpec (tests) where
 
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.Numbering
+import Golem.Numerals.Numbering
 import Golem.TestSupport.Enum
 import Test.Tasty
 import Test.Tasty.HUnit
