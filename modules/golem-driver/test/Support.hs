@@ -11,7 +11,7 @@ import Data.Char (isDigit)
 import Data.IORef (IORef, modifyIORef')
 import Data.List (groupBy, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -1009,7 +1009,7 @@ pageMarkedTexts objs page = Map.fromListWith (flip (<>)) (go "" [] (BC.lines con
           -- the MCID of the marked content the line is in, outside an ActualText span
           leaf
             | Just (-1) `elem` stack = Nothing
-            | otherwise = listToMaybe [m | Just m <- stack]
+            | otherwise = listToMaybe (catMaybes stack)
           emit t = [(m, t) | Just m <- [leaf]]
        in case reverse ts of
             "BDC" : _
