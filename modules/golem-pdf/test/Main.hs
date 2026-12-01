@@ -1075,7 +1075,7 @@ tests tinyJpeg =
         assertBool "xref" (xrefConsistent pdf)
         -- the same checks as golem preflight (golem-cli ADR 0006)
         verify (documentObjects (sample tinyJpeg) {docPdfX = Just px}) @?= []
-        boxProblems tinyJpeg (map inPoints [(Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)]) @?= [1],
+        boxProblems tinyJpeg [inPoints (Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)] @?= [1],
       testCase "the page box check: each edge of the TrimBox and the BleedBox, and boxes that meet (ADR 0002, root ADR 0495 I3)" $ do
         let media = Rect 0 0 100 100
             ok = (media, Rect 10 10 80 80, Rect 5 5 90 90)
