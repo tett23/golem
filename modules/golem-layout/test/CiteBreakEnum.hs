@@ -22,7 +22,7 @@ import Control.Monad (forM_)
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Fixtures (fs, sp)
+import Fixtures (fs, markFormatOf, sp)
 import Golem.Doc.Citation (CitePiece (..), citationPieces, citationText)
 import Golem.Doc.IR qualified as IR
 import Golem.Layout.Japanese
@@ -350,7 +350,7 @@ firstNoteText :: Maybe Text -> Int -> Text
 firstNoteText selected n = case selected of
   Nothing -> decimal
   Just "ordinal-en" | n > 0 -> decimal <> if n `mod` 100 `elem` [11, 12, 13] then "th" else case n `mod` 10 of 1 -> "st"; 2 -> "nd"; 3 -> "rd"; _ -> "th"
-  Just name -> case parseMarkFormat ("{n:" <> name <> "}") of
+  Just name -> case markFormatOf ("{n:" <> name <> "}") of
     Right (MarkFormat pre notation suf) -> markPartsText (markParts False pre notation (toInteger n) suf)
     Left _ -> decimal
   where
