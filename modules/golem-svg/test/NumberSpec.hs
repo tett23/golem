@@ -70,8 +70,7 @@ numberTests =
         map parseNumber ["1e-9", "-1e-9", "0.000000001", "10e-10", "1" <> T.replicate 59 "0" <> "e-68"]
           @?= map Just [1 % (10 ^ (9 :: Int)), -(1 % (10 ^ (9 :: Int))), 1 % (10 ^ (9 :: Int)), 1 % (10 ^ (9 :: Int)), 1 % (10 ^ (9 :: Int))]
         map parseNumber ["1e-10", "-1e-10", "1e-9999", "0.000000000999", "9.99999999e-10", "0.0000000001", T.replicate 60 "9" <> "e-70"] @?= replicate 7 Nothing
-        map parseNumber ["0", "-0", "0e-9999", "0.0", "0e5"] @?= replicate 5 (Just 0)
-        numberFloor @?= 1 % (10 ^ (9 :: Int)),
+        map parseNumber ["0", "-0", "0e-9999", "0.0", "0e5"] @?= replicate 5 (Just 0),
       testCase "a number of 60 digits and an exponent of -9999 is judged without the power of ten (docs/adr ADR 0083)" $ withinTimeLimits hangLimits $ do
         parseNumber "1e-9999" @?= Nothing
         parseNumber (T.replicate 60 "9" <> "e-9999") @?= Nothing

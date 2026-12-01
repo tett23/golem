@@ -5,8 +5,8 @@ import Data.List (permutations)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyNames (BibliographyName (..))
 import Golem.Assemble.BibliographySort
+import Golem.Bibliography.Names (BibliographyName (..))
 import Test.Tasty
 import Test.Tasty.HUnit
 

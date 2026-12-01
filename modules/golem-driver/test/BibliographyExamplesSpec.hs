@@ -12,13 +12,13 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.Text.Read qualified as TR
-import Golem.Assemble.BibliographyFormats
-import Golem.Assemble.BibliographyNames qualified as Names
 import Golem.Assemble.BibliographyRanges
 import Golem.Assemble.BibliographyRecords (formatBibliographyRecord)
-import Golem.Assemble.BibliographyStyle qualified as Decl
 import Golem.Bibliography qualified as Csl
 import Golem.Bibliography.Csl qualified as Json
+import Golem.Bibliography.Formats
+import Golem.Bibliography.Names qualified as Names
+import Golem.Bibliography.Style qualified as Decl
 import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration, bundledBibliographySource)
 import Golem.Project.Style (parseStyle, stBibliography)
 import Golem.Syntax (FileId (..))
@@ -65,7 +65,7 @@ apaTests :: [TestTree]
 apaTests =
   [ testCase "root ADR 0470 I2, I6: secondary-source APA examples match named and copied declarations" $ do
       declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) "apa") >>= require "bundled APA declaration"
-      source <- TIO.readFile "data/bibliography/apa.toml"
+      source <- TIO.readFile "../golem-project/data/bibliography/apa.toml"
       bundledBibliographySource "apa" @?= Just source
       let copy = T.replace "[bibliography.styles.apa" "[bibliography.styles.writer-copy" (T.replace "style = 'apa'" "style = 'writer-copy'" source)
       copied <- either (failure . show) pure (parseStyle (FileId 0) copy)
@@ -97,7 +97,7 @@ chicagoTests =
   [ testCase "root ADR 0470 I2: bundled Chicago declarations equal their files and writer copies (secondary sources)" $
       forM_ ["chicago-notes-bibliography", "chicago-author-date"] $ \name -> do
         declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) name) >>= require "bundled Chicago declaration"
-        source <- TIO.readFile ("data/bibliography/" <> T.unpack name <> ".toml")
+        source <- TIO.readFile ("../golem-project/data/bibliography/" <> T.unpack name <> ".toml")
         bundledBibliographySource name @?= Just source
         let copy = T.replace ("[bibliography.styles." <> name) "[bibliography.styles.writer-copy" (T.replace ("style = '" <> name <> "'") "style = 'writer-copy'" source)
         copied <- either (failure . show) pure (parseStyle (FileId 0) copy)
@@ -134,7 +134,7 @@ example name = testCase ("root ADR 0470 I6: explicit " <> name <> " declaration 
 
 bundledExample :: String -> TestTree
 bundledExample name = testCase ("root ADR 0470 I2, I6: bundled " <> name <> " equals its file, writer copy and primary examples") $ do
-  source <- TIO.readFile ("data/bibliography/" <> name <> ".toml")
+  source <- TIO.readFile ("../golem-project/data/bibliography/" <> name <> ".toml")
   let styleName = T.pack name
   bundledBibliographySource styleName @?= Just source
   declaration <- either (failure . show) pure (bundledBibliographyDeclaration (FileId 0) styleName) >>= require "bundled declaration"
@@ -142,7 +142,7 @@ bundledExample name = testCase ("root ADR 0470 I2, I6: bundled " <> name <> " eq
   copied <- either (failure . show) pure (parseStyle (FileId 0) copy)
   Map.lookup "writer-copy" (Decl.bibStyles (stBibliography copied)) @?= Just declaration
   forM_ (if name == "ieee" then [name, "ieee-book", "ieee-chapter"] else [name]) $ \exampleName -> do
-    let fixture extension = "test/fixtures/bibliography/" <> exampleName <> extension
+    let fixture extension = "../golem-project/test/fixtures/bibliography/" <> exampleName <> extension
     records <- BL.readFile (fixture ".json") >>= either (failure . show) pure . Json.decodeCslRecords
     case records of
       [record] -> do
@@ -153,7 +153,7 @@ bundledExample name = testCase ("root ADR 0470 I2, I6: bundled " <> name <> " eq
 
 verifyExample :: String -> (Text -> Text) -> (Text -> Text) -> Assertion
 verifyExample name changeDeclaration changeExpected = do
-  let path extension = "test/fixtures/bibliography/" <> name <> extension
+  let path extension = "../golem-project/test/fixtures/bibliography/" <> name <> extension
   source <- changeDeclaration <$> TIO.readFile (path ".toml")
   style <- either (failure . show) pure (parseStyle (FileId 0) source)
   Decl.bibSelected (stBibliography style) @?= "example"

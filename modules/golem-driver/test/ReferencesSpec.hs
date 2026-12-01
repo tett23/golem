@@ -11,12 +11,12 @@ import Data.Maybe (mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (AssembleConfig (..), Book (..), IndexGroup (..), IndexLocator (..), IndexSection (..), NoteChannelKind (..), NoteCitationContext (..), NoteNumbering (..), assemble, citationPiecesFor)
+import Golem.Assemble (AssembleConfig (..), Book (..), IndexGroup (..), IndexLocator (..), IndexSection (..), NoteChannelKind (..), NoteCitationContext (..), assemble, citationPiecesFor)
 import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations)
 import Golem.Assemble.BibliographyNotes
-import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
 import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), citeItem, noteBody, plainTable, tableCaption)
 import Golem.Driver
@@ -28,6 +28,7 @@ import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOut, PageOutAt (..), Slotted (..), labelPages, markPages)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor)
 import Golem.Length (Sp (..))
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf (spToPt)
 import Golem.Project (Project (..), ProjectFailure (..))
 import Golem.Project.Bibliography.Builtin (bundledBibliographySource)

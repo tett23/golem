@@ -18,9 +18,15 @@ entry = CslEntry "k" Nothing Nothing [] Nothing Nothing Nothing Nothing Nothing 
 utf8 :: Text -> BL.ByteString
 utf8 = BL.fromStrict . TE.encodeUtf8
 
+{- | The entries of a CSL-JSON array as the product reads them: the records
+of 'decodeCslRecords' in their legacy entry view (root ADR 0495 I3).
+-}
+decodeEntries :: BL.ByteString -> Either CslJsonError [CslEntry]
+decodeEntries = fmap (map recordEntry) . decodeCslRecords
+
 -- | The entries of a JSON array, or a failure that names the error.
 entries :: Text -> IO [CslEntry]
-entries s = case decodeCslJson (utf8 s) of
+entries s = case decodeEntries (utf8 s) of
   Right es -> pure es
   Left e -> assertFailure ("not read: " <> showError e) >> pure []
 
@@ -41,15 +47,15 @@ one fields = do
 tests :: TestTree
 tests =
   testGroup
-    "CSL-JSON (docs/adr ADR 0089)"
+    "CSL-JSON (docs/adr ADR 0089, root ADR 0495 I3)"
     [ testCase "text that is not JSON is CslNotJson with the message of aeson's eitherDecode" $
         -- the message of eitherDecode for "{" with the aeson of cabal.project.freeze
-        case decodeCslJson "{" of
+        case decodeEntries "{" of
           Left (CslNotJson m) -> m @?= "Unexpected end-of-input, expecting record key literal or }"
           r -> assertFailure (either showError show r),
       testCase "JSON other than an array is CslNotArray" $ do
         mapM_
-          ( \s -> case decodeCslJson s of
+          ( \s -> case decodeEntries s of
               Left CslNotArray -> pure ()
               r -> assertFailure (either showError show r)
           )
@@ -98,7 +104,7 @@ tests =
 
 -- | The result of decoding JSON text, the error as CslUnwritable or else Nothing.
 unwritable :: Text -> Maybe (Char, Text, Int)
-unwritable s = case decodeCslJson (utf8 s) of
+unwritable s = case decodeEntries (utf8 s) of
   Left (CslUnwritable c p n) -> Just (c, p, n)
   _ -> Nothing
 
@@ -106,7 +112,7 @@ unwritable s = case decodeCslJson (utf8 s) of
 unwritableTests :: TestTree
 unwritableTests =
   testGroup
-    "characters that cannot be written to the output (docs/adr/0159)"
+    "characters that cannot be written to the output (docs/adr/0159, root ADR 0495 I3)"
     [ testCase "\\u0001 in a title is CslUnwritable at /0/title" $
         unwritable "[{\"id\": \"a\", \"title\": \"x\\u0001y\"}]" @?= Just ('\x01', "/0/title", 0),
       testCase "ESC, NUL, U+FFFE and U+FFFF are refused too" $

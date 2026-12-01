@@ -1,5 +1,6 @@
 module Main (main) where
 
+import BibliographyExamplesSpec qualified
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
 import ColophonSpec
@@ -71,6 +72,7 @@ tests skips =
              testGroup "line breaks inside a URL and the space after a note mark (golem-layout ADR 0018)" urlBreakTests,
              testGroup "index columns (docs/adr ADR 0025)" indexColumnTests,
              testGroup "the numerals of ref-page in vertical text (docs/adr/0118)" refPageNumeralTests,
-             publicDomainTests skips
+             publicDomainTests skips,
+             BibliographyExamplesSpec.tests
            ]
     )
