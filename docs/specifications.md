@@ -629,6 +629,7 @@ flowchart TD
     lsp --> fmt
     lsp --> preflight
     pdf --> geometry
+    svg --> geometry
     wasm --> driver
     plugin --> eval
     preflight --> pdf
@@ -667,9 +668,9 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 - golem-geometry は base、text、golem-length だけに依存し、パスと矩形の型、パスのデータの読み込み、曲線を折れ線に直すことと、閉じたパスの内側の区間を持つ（[root ADR 0437](adr/0437-paths-and-the-box-model.md)、「パスとボックスモデル」）。
   計算は整数と有理数だけで行う。
   golem-geometry のライブラリが base、text、golem-length だけに依存することは、`scripts/ci/test.sh` が `.cabal` を読んで確かめる。
-  golem-pdf、golem-project、golem-layout、golem-layout-spec、golem-typeset が golem-geometry に依存する。
+  golem-pdf、golem-project、golem-layout、golem-layout-spec、golem-svg、golem-typeset が golem-geometry に依存する。
 - golem-regex は base、text、containers、array だけに依存する正規表現の照合器である（[docs/adr/0015](adr/0015-regex-styles.md)）。
-- golem-svg は base、bytestring、containers、text だけに依存し、SVG の図版を PDF に描ける形に読む（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、仕様は [golem-svg の仕様書](golem-svg/specifications.md)）。
+- golem-svg は base、bytestring、containers、text と、golem-color、golem-geometry だけに依存し、SVG の図版を PDF に描ける形に読む（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0496](adr/0496-share-the-paint-types-of-paths.md)、仕様は [golem-svg の仕様書](golem-svg/specifications.md)）。
   golem-pdf は golem-svg に依存せず、golem-typeset が golem-svg の描画を golem-pdf の描画に直す。
 
 ### golem-doc と、そこから分けたモジュール
@@ -7787,7 +7788,10 @@ PDF の既定の線端（butt）と角の形（miter）は、`J` と `j` を書�
 PDF に書くパスの印（`FilledPath` と `StrokedPath`）、段落スタイルの囲みの輪郭と枠線（`Golem.Typeset.Box`）、罫線の線種の形（`Golem.Typeset.RuleShape`）、コードの折り返しの印は、golem-geometry のパスで表す。
 囲みの輪郭の点は有理数で求め、パスの点にするときに一度だけ sp に丸める。
 この表し方を入れる前と同じ入力の PDF は、バイト列まで変わらない。
-SVG の図版の表し方（golem-svg の `Segment` と、golem-pdf の `Golem.Pdf.Drawing` の `PathSeg`）は、図版の座標系と書き出しの桁数を保つため、これとは別にする。
+SVG の図版の点と線分（golem-svg の `Segment` と、golem-pdf の `Golem.Pdf.Drawing` の `PathSeg`）は、図版の座標系と書き出しの桁数を保つため、これとは別にする。
+ただし、塗りの規則、線の端、線の角の型は、golem-geometry の `FillRule`、`LineCap`、`LineJoin` を、golem-svg と golem-pdf の SVG の描画（`PathPaint` の `ppFillRule`、`PathStroke` の `psCap` と `psJoin`）も使う（[root ADR 0496](adr/0496-share-the-paint-types-of-paths.md)）。
+SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちらも、golem-color の `Rgb8` で表す。
+`J` と `j` の数（0、1、2）に直すのは、golem-pdf の書き出しだけである。
 
 ### ボックスモデル
 
