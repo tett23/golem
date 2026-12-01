@@ -1,6 +1,6 @@
 module BibliographySortSpec (tests) where
 
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, replicateM, when)
 import Data.List (permutations)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -112,8 +112,8 @@ tests =
         sortBibliographyEntries ["author"] Nothing entry [] @?= ([] :: [String]),
       testCase "root ADR 0488 I4, I5: author lists of zero to three authors compare lexicographically, shorter prefix first" $ do
         let names = ["abe", "kudo", "richardson"]
-            lists = concat [sequence (replicate count names) | count <- [0 .. 3]]
-            fields authors number = SortFields authors Nothing "" "" number
+            lists = concat [replicateM count names | count <- [0 .. 3]]
+            fields authors = SortFields authors Nothing "" ""
             lexicographic [] [] = EQ
             lexicographic [] _ = LT
             lexicographic _ [] = GT
@@ -129,7 +129,7 @@ tests =
             assertEqual (show (left, right)) expected sorted
             -- I5: different first-author keys keep the order before root ADR 0488.
             when (firstKey left /= firstKey right) $
-              assertEqual (show (left, right)) (if compare (firstKey left) (firstKey right) == GT then reverse input else input) sorted,
+              assertEqual (show (left, right)) (if firstKey left > firstKey right then reverse input else input) sorted,
       testCase "root ADR 0488 I4: a single author precedes a coauthored work by the same first author" $
         sortBibliographyEntries ["author", "year", "title"] Nothing id [SortFields ["kudo", "richardson"] (Just 2018) "a" "" 0, SortFields ["kudo"] (Just 2018) "z" "" 1]
           @?= [SortFields ["kudo"] (Just 2018) "z" "" 1, SortFields ["kudo", "richardson"] (Just 2018) "a" "" 0],
