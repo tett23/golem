@@ -2151,3 +2151,10 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 余地が広がって図版が小さくなることはなく、100% 以下の幅は行長を超えない。
 `FitFigureFonts.hs` は、本体の `fitFigure` と `figureWidthSp` を直接呼び、図版の幅と行に交わる長さも本体と比べる。
 公理、境界と有限比較の範囲は [回り込まない図版の大きさ](../../docs/research/0352-fit-figure-dependencies.md) に記す。
+
+[UnitsFrame.lean](UnitsFrame.lean) は、書いた長さを sp にする `toSp` と、一ページに回した図版の枠 `figurePageFrame` を書き写す。
+長さは正確な値に最も近い sp に、半分は偶数の側へ丸め、整数の pt と in は丸めずに正確である。
+1Q と 1H は同じ長さで、`n` mm と `4n` Q は同じ sp になる。
+回した枠の行数は 1 以上で、版面が一行を収める限り、その行数は版面に収まり、一行増やすと収まらない。
+`UnitsFrameFonts.hs` は、本体の `toSp` を直接呼び、さまざまな版面で `figurePageFrame` も本体と比べる。
+公理、境界と有限比較の範囲は [長さの換算と回した図版の枠](../../docs/research/0352-units-frame-dependencies.md) に記す。

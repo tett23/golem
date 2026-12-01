@@ -887,6 +887,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/FitFigure.olean" "$fitFigure"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/FitFigureBoundary.lean"
 echo "root ADR 0352 I5: a figure that does not wrap fits its room across the lines, narrower and in proportion when fitted"
 
+# toSp and the frame of a figure turned onto its own page.
+unitsFrame=$root/experiments/pagination-proof/UnitsFrame.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$unitsFrame"; then
+  echo "unproved or unchecked Lean declaration in $unitsFrame" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/UnitsFrame.olean" "$unitsFrame"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/UnitsFrameBoundary.lean"
+echo "root ADR 0352 I5: written lengths round to the nearest sp, and a turned page's grid lines fit across its type area"
+
 
 
 
