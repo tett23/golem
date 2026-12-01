@@ -1,6 +1,6 @@
 # ADR 0456: 回り込むフレームに、短くできないブロックと回り込む図版の脇の段落も重ならないようにする
 
-Status: accepted
+Status: superseded [{"part":"実装すること","by":["docs/adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md"],"kind":"supplement"}]
 
 ## 文脈
 
