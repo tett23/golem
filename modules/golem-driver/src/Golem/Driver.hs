@@ -75,8 +75,7 @@ import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 #endif
 import Golem.Assemble
-import Golem.Assemble.Formats (MarkFormat (..))
-import Golem.Assemble.ListMarkers (defaultNumberFormat, listNumberDiagnostics)
+import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.IR
 import Golem.Driver.Html
@@ -87,6 +86,9 @@ import Golem.Epub
 import Golem.Evaluate
 import Golem.Html
 import Golem.Length qualified as GL
+import Golem.Numerals.Format (MarkFormat (..))
+import Golem.Numerals.ListMarkers (defaultNumberFormat)
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser.Read (readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)

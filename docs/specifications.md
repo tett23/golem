@@ -679,11 +679,14 @@ golem-doc は意味論 IR とプラグインの ABI（`schema/golem-doc.cddl`）
 文書構造（S1）の集約は golem-assemble、参考文献の読み込みと書式は golem-bibliography、漢数字、丸数字、番号の書式は golem-numerals が持つ（[ADR 0173](adr/0173-rc4-refactoring.md)）。
 
 依存の向きは、次のように決まっている。
-golem-numerals は golem のどのパッケージにも依存せず、golem-bibliography は golem-syntax だけに依存する。
+golem-numerals は golem のどのパッケージにも依存せず、golem-bibliography は golem-syntax、golem-numerals、golem-unicode だけに依存する（[root ADR 0498](adr/0498-read-style-without-golem-assemble.md)）。
 golem-doc はこの三つに依存せず、golem-bibliography と golem-numerals は golem-doc に依存しない。
+`manifest.toml` と `style.toml` を読む golem-project は、golem-assemble と golem-doc に依存しない（[root ADR 0498](adr/0498-read-style-without-golem-assemble.md)）。
+golem-project が読む番号の書式（`Golem.Numerals.ListMarkers`）、見出しと図表の題の書式と注の番号を振り直す範囲（`Golem.Numerals.Numbering`）は golem-numerals が、参考文献のスタイルの宣言（`Golem.Bibliography.Style`、`Golem.Bibliography.Formats`、`Golem.Bibliography.Names`）は golem-bibliography が持つ。
+golem-assemble の `Golem.Assemble.ListMarkers` は、文書のリストの項目と、書式で書けない番号の診断だけを持つ。
 この向きは、cabal が解決した計画を読む `scripts/ci/doc-deps.sh` が CI の `build` ジョブで確かめる。
 
-参考文献の宣言の差し込み片は、golem-assemble の `Golem.Assemble.BibliographyFormats` が読み、値を引く関数を受けて展開する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+参考文献の宣言の差し込み片は、golem-bibliography の `Golem.Bibliography.Formats` が読み、値を引く関数を受けて展開する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 使える差し込みの名前は呼出側が渡し、数の表記と括弧のエスケープは共通の書式の処理を使う。
 必須の値が無い片は句読点ごと省き、`?` のある差し込みは値だけを省く。
 数として読めない値には数の表記を当てず、そのまま書く。
@@ -704,7 +707,7 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 既定の書式で使う `decodeCslJson` と `recordEntry` の項目の形、読み込む順、不正な文字の検査は従来と同じである。
 
 `[bibliography]` の名前と宣言の構造は、`Golem.Project.Bibliography` が読み、`Style` の `stBibliography` に保持する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
-宣言の型 `Golem.Assemble.BibliographyStyle` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
+宣言の型 `Golem.Bibliography.Style` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
 書式の誤りは値ごとの G03304、無いスタイルの選択は G03303、決まった名前の再定義は G03305 にする。
 キーの型と範囲の誤りは G03006 にする。
 
@@ -727,7 +730,7 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 `joinBibliographyCitations` は、個々の引用を区切りで連結し、文字列の `citation-prefix` と `citation-suffix` で全体を一度だけ囲む。
 空の引用しかなければ囲みも出さず、値を原稿や HTML として読み直さない。
 
-名前の書式は `Golem.Assemble.BibliographyNames` が、解決済みのオプションを受けて組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+名前の書式は golem-bibliography の `Golem.Bibliography.Names` が、解決済みのオプションを受けて組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 姓名の順、頭文字、名前の列の区切りと人数の上限を扱い、頭文字には書記素クラスタを使う。
 省略を示す接尾の文字列は、前の空きや区切りも含め、呼出側が指定する。
 この API は、宣言で省略したキーの既定値を決めない。
@@ -9780,7 +9783,7 @@ Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録
 同梱の見本の論文 `samples/papers/honorifics` の文献は、名を `"Richard J"` と書き、見本の CI を diagnostic なしで通す。
 
 宣言を扱うライブラリ API は golem-assemble にある（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
-`Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
+`Golem.Bibliography.Style.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
 型付きの宣言では、一覧の片と文字スタイルは従来の `BibliographyType` と `bsTypes` に保ち、種類ごとの引用の三つの書式は `bsTypeCitations` に保持する。
 TOML の同じ種類の表から読み、一覧と引用の表の選択には `bibliographyTypeNameFor` を共用する。
 `Golem.Assemble.BibliographyRecords.formatBibliographySubsequentCitationWithSuffix` は、`note` モードの二度目以降の引用に使う書式を選ぶ API である。

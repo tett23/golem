@@ -1,7 +1,6 @@
 module Main (main) where
 
 import Bibliography0475RoundtripSpec qualified
-import BibliographyExamplesSpec qualified
 import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
 import ColophonSpec qualified
@@ -27,10 +26,11 @@ import FontLicensesSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
-import Golem.Assemble (NoteNumbering (..))
-import Golem.Assemble.Formats (MarkFormat (..), arabic, asterisksNotation, circledNotation, kanjiNotation, lowerAlphaNotation, notationName, noteSymbolsNotation)
-import Golem.Assemble.ListMarkers (ListNumberStyle (..), NumberFormat (..))
 import Golem.Length qualified as L
+import Golem.Numerals.Format (MarkFormat (..))
+import Golem.Numerals.ListMarkers (ListNumberStyle (..), NumberFormat (..))
+import Golem.Numerals.Notation (arabic, asterisksNotation, circledNotation, kanjiNotation, lowerAlphaNotation, notationName, noteSymbolsNotation)
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings
 import Golem.Project hiding (loadProject)
@@ -1023,7 +1023,6 @@ tests =
       FitCharactersSpec.tests,
       Bibliography0475RoundtripSpec.tests,
       BibliographyRequirementsSpec.tests,
-      BibliographyExamplesSpec.tests,
       BibliographyStyleSpec.tests,
       VarsSpec.tests,
       testCase "dimensions" $ do

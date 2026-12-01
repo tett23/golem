@@ -22,7 +22,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Assemble (NoteChannelKind (..), NoteCitationContext (..))
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord, formatBibliographyCitationMark)
-import Golem.Assemble.BibliographyStyle (BibliographyStyle)
+import Golem.Bibliography.Style (BibliographyStyle)
 import Golem.Doc.Citation (CitePiece, citationCount, citationOffsets)
 import Golem.Doc.IR
 import Golem.Syntax (SrcSpan)
