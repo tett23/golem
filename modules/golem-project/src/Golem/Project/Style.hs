@@ -161,6 +161,7 @@ module Golem.Project.Style
     FontFile (..),
     fontFilesWithLicenses,
     fontLicenseKeyDiagnostics,
+    linePitchDiagnostics,
     pageSize,
   )
 where
@@ -3654,9 +3655,7 @@ parseStyle fid src = do
       _ -> []
     tree = either (const Nothing) Just (Toml.parse src)
     -- the span of the value to fix, of its table, or the start of the file
-    at path = case tree >>= (`checkPosition` path) of
-      Just (Position _ l c) | Just off <- lineColToOffset (mkLineIndex src) (LineCol (l - 1) (c - 1)) -> mkSpan fid off off
-      _ -> mkSpan fid 0 0
+    at = styleSpanAt fid src
     {- each feature with where it is written, for G08103 (docs/adr/0268):
     the built-in styles have none, so the features of a style are those of
     its table, in order -}
@@ -4590,6 +4589,65 @@ fontLicenseKeyDiagnostics fid style present =
     present (ffPath f),
     isNothing (ffLicense f)
   ]
+
+{- | G03308 (root ADR 0489): a warning for each paragraph style, and for
+each heading level, of free placement whose line pitch is smaller than
+the size it sets, as resolved for the typesetting.
+-}
+linePitchDiagnostics :: FileId -> Text -> Style -> [Diagnostic]
+linePitchDiagnostics fid src s = case stPage s >>= pageGrid of
+  Just g
+    | gridAlignment g == AlignFree ->
+        let fs = dimToSp 0 (gridFontSize g)
+            -- the styles whose line pitch is already G03006 (paragraphDimensionChecks)
+            invalid = [n | (_, n, _, _) <- paragraphDimensionChecks s]
+            -- the nearest style of the chain that writes line-pitch in style.toml, the resolved style;
+            -- the auto of the built-in body is written by none
+            pitched n = [(w, d) | n `notElem` invalid, w <- take 1 [x | (x, _) <- namedChainOf paraParent (stParaStyles s) n, writesPitch x], Just d <- [paraStyle s (Just n)]]
+            g03308 w = diagnostic "G03308" Warning (at (paraKey w "line-pitch"))
+         in [ g03308 w ("段落スタイル " <> n <> " の行送り（line-pitch）が文字の大きさ（size）より小さいので、この段落スタイルの段落は行の字面が重なります")
+            | n <- Map.keys (stParaStyles s),
+              (w, d) <- pitched n,
+              Just p <- [resolvedParagraphPitch s d],
+              p < maybe fs (dimToSp fs) (psSize d)
+            ]
+              <> [ g03308 w ("見出し " <> T.pack (show level) <> " の行送り（段落スタイル " <> n <> " の line-pitch）が文字の大きさ（size）より小さいので、二行以上の見出しは行の字面が重なります")
+                 | (level, h) <- Map.toAscList (stHeadings s),
+                   Just n <- [hsParagraphStyle h],
+                   Map.member n (stParaStyles s),
+                   let size = dimToSp fs (fromMaybe (headingDefaultSize level) (hsSize h)),
+                   (w, d) <- pitched n,
+                   -- zw of the pitch is the size of the heading, as the typesetting sets it
+                   Just p <- [resolvedParagraphPitch s d {psSize = Just (Abs size)}],
+                   p < size
+                 ]
+  _ -> []
+  where
+    at = styleSpanAt fid src
+    tree = either (const Nothing) Just (Toml.parse src)
+    writesPitch n = case tree >>= Map.lookup "paragraph-styles" . unTable of
+      Just (_, Table' _ styles) | Just (_, Table' _ d) <- Map.lookup n (unTable styles) -> Map.member "line-pitch" (unTable d)
+      _ -> False
+    unTable (MkTable t) = t
+
+{- | The default size of the headings of a level, as golem-typeset's
+headingDefaults sets it (golem-driver ADR 0032), copied to compare it with
+the line pitch (root ADR 0489).
+-}
+headingDefaultSize :: Int -> Dim
+headingDefaultSize = \case
+  1 -> Zw (3 % 2)
+  2 -> Zw (5 % 4)
+  _ -> Zw 1
+
+-- | The span of the value at a path of style.toml, of its table, or the start of the file.
+styleSpanAt :: FileId -> Text -> [Scope] -> SrcSpan
+styleSpanAt fid src path = case tree >>= (`checkPosition` path) of
+  Just (Position _ l c) | Just off <- lineColToOffset index (LineCol (l - 1) (c - 1)) -> mkSpan fid off off
+  _ -> mkSpan fid 0 0
+  where
+    tree = either (const Nothing) Just (Toml.parse src)
+    index = mkLineIndex src
 
 -- ------------------------------------------------------------------ the schema
 

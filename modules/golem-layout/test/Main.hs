@@ -64,6 +64,7 @@ import LangSpec (langTests)
 import LanguagesSpec (languagesTests)
 import LineBreakInvariantsSpec (lineInvariantTests)
 import LineBreakingSpec (lineBreakingTests)
+import LinePitchGapSpec (linePitchGapTests)
 import LinkSpec (linkTests)
 import NarrowPunctuationSpec (narrowPunctuationTests)
 import NoBreakEnum (noBreakTests)
@@ -424,6 +425,7 @@ tests =
       physicalPaginateTests,
       avoidTests,
       freeGeometryTests,
+      linePitchGapTests,
       adjustOrderTests,
       unbreakablePairsTests,
       unbreakableSpacingTests,

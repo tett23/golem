@@ -2,19 +2,22 @@ module ParagraphPitchSpec (paragraphPitchTests) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.List (sort)
+import Data.ByteString.Lazy qualified as BL
+import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Driver (BuildOptions (..))
+import Golem.Driver (BuildOptions (..), BuildResult (..), Target (..), build, defaultOptions)
 import Golem.Layout.KnuthPlass (Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (typeAreaFor)
 import Golem.Length (Sp (..))
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), isError, spanFile)
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), Severity (..), isError, spanFile)
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support hiding (pt)
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
+import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
 
 freeStyle :: BS.ByteString
@@ -23,11 +26,31 @@ freeStyle = TE.encodeUtf8 (T.replace "[page.grid]" "[page.grid]\nalignment = \"f
 pt :: Integer -> Sp
 pt n = Sp (65536 * n)
 
+{- | A free book whose paragraph style tight has the line pitch 1pt (root
+ADR 0489), or none of it: its PDF and diagnostics.
+-}
+pitchBook :: Bool -> IO (BL.ByteString, [Diagnostic])
+pitchBook tight = withSystemTempDirectory "golem-0489" $ \tmp -> do
+  let style = freeStyle <> (if tight then "\n[paragraph-styles.tight]\nsize = \"10pt\"\nline-pitch = \"1pt\"\n" else "")
+      source = "前の段落。\n\n" <> (if tight then "@style tight\n" else "") <> T.replicate 30 "重なる行の段落。" <> "\n\n後の段落。\n"
+  writeProject tmp miniManifest style source []
+  r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+  case filter (".pdf" `isSuffixOf`) (brWritten r) of
+    [p] -> (,brDiagnostics r) . BL.fromStrict <$> BS.readFile p
+    _ -> assertFailure (show (brDiagnostics r))
+
 paragraphPitchTests :: TestTree
 paragraphPitchTests =
   testGroup
     "physical paragraph layout"
-    [ testCase "root ADR 0397 I14, root ADR 0400 I2 I3: free single-page layout keeps physical left and right fixed" $
+    [ goldenVsString "root ADR 0489 I3: a book with a paragraph of line pitch 1pt sets the PDF it set before G03308" "test/golden/adr-0489-i3-tight.pdf" (fst <$> pitchBook True),
+      goldenVsString "root ADR 0489 I3: the book without it sets the PDF it set before G03308" "test/golden/adr-0489-i3-plain.pdf" (fst <$> pitchBook False),
+      testCase "root ADR 0489 I1: a build reports G03308 once as a warning for tight, and none without it" $ do
+        (_, tight) <- pitchBook True
+        (_, plain) <- pitchBook False
+        [diagSeverity d | d <- tight, diagCode d == DiagnosticCode "G03308"] @?= [Warning]
+        [d | d <- plain, diagCode d == DiagnosticCode "G03308"] @?= [],
+      testCase "root ADR 0397 I14, root ADR 0400 I2 I3: free single-page layout keeps physical left and right fixed" $
         forM_ ["horizontal", "vertical"] $ \mode -> forM_ ["left", "right"] $ \edge -> do
           let base = if mode == "vertical" then replaceIn "lines = 30" "lines = 20" freeStyle else freeStyle
               style =
