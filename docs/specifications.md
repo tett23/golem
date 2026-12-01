@@ -791,6 +791,11 @@ golem-html は golem-project に依存せず、golem-driver が `style.toml` の
 
 `modules/golem-fixtures` は、テストの fixture の原文を Golem の原稿に変換する開発用の実行ファイルなので、図に含めない。
 golem の実行ファイルはこのパッケージに依存せず、このパッケージはリリースの配布物にも入らない（[docs/adr/0023](adr/0023-fixture-converters-without-python.md)）。
+青空文庫の変換の `aozora-prose` と `aozora-verse` は、行の頭か途中の `［＃地付き］` を注記の位置の `[fill]` に、`［＃地からN字上げ］` を注記の位置の `[fill]` と行末の `[aki Nzw]` にする（[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
+`［＃ここから地付き］` から `［＃ここで地付き終わり］` までと、`［＃ここから地からN字上げ］` から `［＃ここで字上げ終わり］` までは、範囲の各行の頭に `[fill]` を置き、字上げでは行末に `[aki Nzw]` を置く。
+N は全角の数字も半角の数字も読む。
+地付きの行が行の長さを超えて折り返すときは、最初の行だけが寄る。
+`aozora`（Classic）は、[docs/adr/0026](adr/0026-ten-public-domain-fixtures.md) のとおり、これらの注記を捨てる。
 
 `modules/golem-test-support` は、テストスイートだけが使うテストの補助のパッケージなので、図に含めない。
 二つ以上のパッケージのテストが使う、次のような補助を持つ。
@@ -4370,7 +4375,8 @@ class ではなく属性で示すので、class の無い `p` を選ぶ `body` �
 
 #### 行揃え
 
-段落スタイルの `align` は段落の行揃えであり、値は InDesign の行揃えの名前を kebab-case にしたものである（[docs/adr/0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)）。
+段落スタイルの `align` は段落の行揃えであり、値は `distributed` を除いて InDesign の行揃えの名前を kebab-case にしたものである（[docs/adr/0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)）。
+`distributed` は、InDesign の行揃えに無い値である（[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
 既定は `"left-justified"` である。
 
 | 値 | 最後のほかの行 | 最後の行 | InDesign |
@@ -4384,6 +4390,7 @@ class ではなく属性で示すので、class の無い `p` を選ぶ `body` �
 | `fully-justified` | 両端を揃える | 両端を揃える | 両端揃え |
 | `towards-spine` | ノドの側に寄せる | ノドの側に寄せる | ノド側に揃える |
 | `away-from-spine` | 小口の側に寄せる | 小口の側に寄せる | 小口側に揃える |
+| `distributed` | 書記素のあいだを均等に空ける | 書記素のあいだを均等に空ける | なし |
 
 縦組みでは、`left` を天付き、`right` を地付きと読む。
 ほかの値は G03006 とする。
@@ -4406,6 +4413,19 @@ class ではなく属性で示すので、class の無い `p` を選ぶ `body` �
 行の分け方は `left-justified` と同じである（[ADR 0211](adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md)）。
 伸びるグルーを持たない最後の行（欧文の一語だけの行など）は伸ばせないので、行の始まりに寄せる。
 `line-breaks = "keep"` の段落は、改行で区切った一行ずつを単位として揃え、`fully-justified` は各単位の最後の行も伸ばす。
+
+`distributed` の段落は、字形の伸縮を使わずに、`left-justified` と同じ方法で行に分ける。
+そのうえで、行の長さから行の内容の自然な幅を引いた余りが 0 以上の行は、最後の行と強制改行の行も含めて、余りを書記素のあいだに均等に配る。
+自然な幅は、行末のハイフンの幅とぶら下げた約物の突き出しを含めて、ほかの揃えの行の余りと同じく数える。
+書記素と配り方は字取り（「字取り」の節）と同じで、PDF では字取りと同じ処理（`fitItems`）を行ごとに使う。
+両端には空きを置かず、sp の余りは始めのあいだから 1 sp ずつ足し、書記素が一つの行は行の中央に置く。
+字取りと違い、行末のハイフンは捨てずに一つの書記素として数え、ぶら下げた約物は突き出したまま、その約物を除く書記素で配る。
+余りが負の行（行分けで縮めた行）は、`left-justified` と同じく縮めて組み、空きを配らない。
+`[fill]` のある行は「行の中の寄せと均等割り付け」の節の規則で組み、書記素のあいだに空きを配らない。
+欧文の語の中も、和文の字のあいだと区別せずに空ける。
+`distributed` は、ほかの `align` の値と同じ箇所（段落と、`paragraph-style` で段落スタイルを結び付けた見出し）で使い、`align` を使わない箇所（フレーム、脚注、傍注、キャプションなど）では使わない。
+`fit-characters` を持つ段落では `fit-characters` を先に当て、`distributed` は字取りに組んだ行を `left` と同じく置く。
+HTML と EPUB では、`text-align: justify`、`text-align-last: justify`、`text-justify: inter-character` を書く。
 
 `towards-spine` と `away-from-spine` は横組みの本で、行を、その行が置かれたページのノドの側か小口の側に寄せる。
 行の分け方は `left` と同じである。
@@ -7547,6 +7567,7 @@ HTML と EPUB では、文字スタイルの CSS の規則に `white-space: nowr
 フィルと隣の字のあいだにはアキ量のセットの空きを置かないので、フィルの前後では改行しない。
 改行した後の行の頭のフィルも、強制改行の直後と `line-breaks = "keep"` の行の頭のフィルも、捨てずに残す。
 フィルは段落の揃えによらずこの規則で組み、寄せる段落（`left`、`center`、`right`、ノド側、小口側）でも、フィルのある行は行いっぱいに組んで、行の位置を動かさない。
+`distributed` の段落でも、フィルのある行はこの規則で組み、書記素のあいだに空きを配らない。
 
 `[fill]` は引数と散文スロットを取らない。
 引数を書けば G02301、散文スロットを書けば G02038 とする。
@@ -7564,7 +7585,7 @@ G07147 は G07144 と同じく、PDF をターゲットに含むビルドと `go
 箱は、外から見て一つの和文の字であり、`[aki]` と同じく前後にアキ量のセットの空きを置かない。
 箱の前後の改行は、和文の字（漢字）の前後と同じ禁則の規則で決め、箱の中では改行しない。
 語句には、ルビ、縦中横、文字スタイル、注の印を置ける。
-字取りの段落では、箱を一つの書記素として数え、箱の中には空きを配り直さない。
+字取りの段落と `distributed` の段落では、箱を一つの書記素として数え、箱の中には空きを配り直さない。
 行を分けた後で、箱を語句の箱と配った空きの箱に置き換えて描く。
 正規表現スタイルは、語句の文字を前後の文字と一続きに照合し、言語の区間と同じく `[distribute]` を分けない。
 

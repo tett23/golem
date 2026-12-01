@@ -25,7 +25,14 @@ data LineAlign = LineStart | LineCenter | LineEnd
 every line but the last justified and the last set as a 'LineAlign', or
 justified too ('Nothing').
 -}
-data ParaAlign = Ragged LineAlign | Justified (Maybe LineAlign)
+data ParaAlign
+  = Ragged LineAlign
+  | Justified (Maybe LineAlign)
+  | {- | every line spread between its graphemes (root ADR 0491): broken as
+    a justified paragraph without glyph expansion; golem-typeset spreads
+    the lines and opens their boxes of [distribute]
+    -}
+    Distributed
   deriving stock (Eq, Show)
 
 {- | Breaks a paragraph of an alignment. A ragged paragraph: the stretch of
@@ -36,16 +43,20 @@ glue of the line takes up the rest (docs/adr/0211: without the glue at
 the end, a short last line has the badness 10000 and the breaker splits
 a one-line paragraph). A fill keeps its stretch (root ADR 0491). The
 boxes of a [distribute] are opened once the lines are broken
-('flattenLine').
+('flattenLine'), but those of a distributed paragraph, which is broken as
+a justified one without glyph expansion: golem-typeset spreads its lines
+and opens them (root ADR 0491).
 -}
 breakAligned :: ParaAlign -> Params -> (Int -> Sp) -> [Item] -> Breaks
-breakAligned a ps lineWidth items = flattened $ case a of
-  Ragged _ -> breakParagraph ps {pExpansion = Nothing, pEndStretch = filStretch} lineWidth (map rigid items)
-  Justified (Just _) -> breakParagraph ps lineWidth items
-  Justified Nothing ->
-    let r = breakParagraph ps lineWidth items
-     in r {brLines = onLast fillLast (brLines r)}
+breakAligned a ps lineWidth items = (if a == Distributed then id else flattened) (aligned a)
   where
+    aligned = \case
+      Ragged _ -> breakParagraph ps {pExpansion = Nothing, pEndStretch = filStretch} lineWidth (map rigid items)
+      Justified (Just _) -> breakParagraph ps lineWidth items
+      Justified Nothing ->
+        let r = breakParagraph ps lineWidth items
+         in r {brLines = onLast fillLast (brLines r)}
+      Distributed -> breakParagraph ps {pExpansion = Nothing} lineWidth items
     flattened r = r {brLines = map flattenLine (brLines r)}
     rigid = \case
       g@Glue {} | not (isFillGlue g) -> g {itemStretch = 0}
