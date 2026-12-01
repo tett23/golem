@@ -9,7 +9,7 @@ parameters of the filter.
 -}
 module CcittSpec (ccittTests) where
 
-import CcittEncode (changesOf, encodeCcitt, endMarked, packRows)
+import CcittEncode (changesOf, defaultCcittParams, encodeCcitt, endMarked, packRows)
 import Codec.Picture (DynamicImage, Image (..), PixelRGB8 (..), convertRGB8, pixelAt, readImage)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS

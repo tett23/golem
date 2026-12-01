@@ -10,12 +10,10 @@ module Golem.Typeset.Box
   ( groupBoxes,
     boxLinesAround,
     boxLineRange,
-    boxArea,
     boxAreaAt,
     Corners (..),
     cornerRadius,
     boxCorners,
-    physicalCorners,
     Point,
     kappa,
     boxOutline,
@@ -68,15 +66,6 @@ a padding: the lines are the padding inside the box (docs/adr/0271).
 -}
 boxLineRange :: Sp -> Sp -> Sp -> (Sp, Sp)
 boxLineRange start end d = (start + d, end + d)
-
-{- | The rectangle of a part of a box of n grid lines from grid line slot
-of a column, from start to end less the end indent, as the area of a
-code block: its before side in the middle of the space above its first
-grid line, its after side in the middle of the space below its last
-(docs/adr/0271).
--}
-boxArea :: Bool -> Rect -> Sp -> Sp -> Int -> Int -> Sp -> Sp -> Rect
-boxArea vertical ta p fs slot n = boxAreaAt vertical ta (fromIntegral slot * p - Sp (unSp (p - fs) `div` 2)) (fromIntegral n * p)
 
 -- | A box specified by physical start and extent, without grid conversion.
 boxAreaAt :: Bool -> Rect -> Sp -> Sp -> Sp -> Sp -> Rect
@@ -132,12 +121,6 @@ physical :: Bool -> Corners -> Physical
 physical vertical (Corners bs be as ae)
   | vertical = Physical ae be bs as
   | otherwise = Physical as ae be bs
-
--- | The corners of a rectangle on the page with their radii: lower left, lower right, upper right, upper left.
-physicalCorners :: Bool -> Rect -> Corners -> [((Sp, Sp), Rational)]
-physicalCorners vertical (Rect x y w h) cs =
-  let Physical bl br tr tl = physical vertical cs
-   in [((x, y), bl), ((x + w, y), br), ((x + w, y + h), tr), ((x, y + h), tl)]
 
 {- | The four sides of a rectangle on the page from the lower left corner
 counterclockwise, each from where it starts to where it ends, with the

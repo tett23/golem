@@ -33,7 +33,6 @@ module Golem.Font
     fontUnitsPerEm,
     fontIsCff,
     fontIsCff2,
-    fontNumGlyphs,
     fontExtents,
     fontEmBoxCentral,
     fontBytes,
@@ -130,7 +129,6 @@ data Font = Font
     fontIsCff :: !Bool,
     -- | whether the font has CFF2 outlines, which the PDF does not take (golem-font ADR 0003)
     fontIsCff2 :: !Bool,
-    fontNumGlyphs :: !Int,
     -- | ascender, descender, cap height in font units
     fontExtents :: !(Int, Int, Int),
     fontPostScriptName :: !Text,
@@ -229,7 +227,7 @@ loadRest fp p bytes fsType axes named coords = do
   pure $
     if embeddingRestricted fsType
       then Left (EmbeddingRestricted fsType)
-      else Right (Font fp bytes upem cff cff2 n ext ps ros central cids tags axes named coords)
+      else Right (Font fp bytes upem cff cff2 ext ps ros central cids tags axes named coords)
 
 {- | Whether fsType forbids Golem to embed the font (golem-driver ADR 0016),
 as the OpenType specification reads it: bits 0 to 3 are usage permissions

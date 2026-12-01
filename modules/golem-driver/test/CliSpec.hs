@@ -51,7 +51,7 @@ import Test.Tasty.HUnit
 #ifdef GOLEM_PLUGINS
 -- | A file of the template; one that is not in it fails the test (docs/adr/0064).
 templateText :: Language -> FilePath -> IO T.Text
-templateText lang file = maybe (assertFailure ("the template has no " <> file)) pure (lookup file (templateFiles lang uuid0))
+templateText lang file = maybe (assertFailure ("the template has no " <> file)) pure (lookup file (templateFilesFor False lang uuid0))
 
 -- | The page size, vertical writing and right binding the template's style.toml lays out.
 templatePage :: Language -> IO (Either [Diagnostic] ((Sp, Sp), Bool, Bool))
@@ -105,27 +105,27 @@ newProjectTests =
                        "75784a295293a8992f5a8d99210566e0064a012e6dab6731305e3787f15896c7"
                      ]
                assertBool "HTTPS" (all (("https://raw.githubusercontent.com/" `T.isPrefixOf`) . fsUrl) (templateFonts Japanese <> templateFonts English)),
-             testCase "fetched fonts are written next to the template" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+             testCase "fetched fonts are written next to the template, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
                let dir = tmp </> "book"
-               r <- createProject dir (templateFiles Japanese uuid0) (Just (fakeFetch (Right "FONT"), [fakeFont "FONT"]))
+               r <- createProject dir (templateFilesFor False Japanese uuid0) (Just (fakeFetch (Right "FONT"), [fakeFont "FONT"]))
                assertBool (show r) (isRight r)
                BS.readFile (dir </> "fonts/a.otf") >>= (@?= "FONT")
                expected <- templateText Japanese "style.toml"
                TIO.readFile (dir </> "style.toml") >>= (@?= expected)
                TIO.readFile (dir </> ".gitignore") >>= (@?= "build/\n"),
-             testCase "a hash mismatch writes nothing" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+             testCase "a hash mismatch writes nothing, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
                let dir = tmp </> "book"
-               r <- createProject dir (templateFiles Japanese uuid0) (Just (fakeFetch (Right "OTHER"), [fakeFont "FONT"]))
+               r <- createProject dir (templateFilesFor False Japanese uuid0) (Just (fakeFetch (Right "OTHER"), [fakeFont "FONT"]))
                assertBool "error" (either (const True) (const False) r)
                doesDirectoryExist dir >>= assertBool "no directory" . not,
-             testCase "a failed download writes nothing" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+             testCase "a failed download writes nothing, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
                let dir = tmp </> "book"
-               r <- createProject dir (templateFiles English uuid0) (Just (fakeFetch (Left "offline"), [fakeFont "FONT"]))
+               r <- createProject dir (templateFilesFor False English uuid0) (Just (fakeFetch (Left "offline"), [fakeFont "FONT"]))
                assertBool "error" (either (const True) (const False) r)
                doesDirectoryExist dir >>= assertBool "no directory" . not,
-             testCase "without fonts nothing is fetched and the style still names them" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+             testCase "without fonts nothing is fetched and the style still names them, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
                let dir = tmp </> "book"
-               r <- createProject dir (templateFiles English uuid0) Nothing
+               r <- createProject dir (templateFilesFor False English uuid0) Nothing
                assertBool (show r) (isRight r)
                doesDirectoryExist (dir </> "fonts") >>= assertBool "no fonts" . not
                TIO.readFile (dir </> "style.toml") >>= assertBool "font path" . T.isInfixOf "fonts/SourceSerif4-Regular.otf",
@@ -148,12 +148,12 @@ newPreflightTests =
         ja <- templateText Japanese "preflight.toml"
         en <- templateText English "preflight.toml"
         uncommented ja @?= uncommented en,
-    testCase "preflight.toml is written without fonts" $ withSystemTempDirectory "golem-new" $ \tmp -> do
-      createProject (tmp </> "book") (templateFiles English uuid0) Nothing >>= assertBool "written" . isRight
+    testCase "preflight.toml is written without fonts, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+      createProject (tmp </> "book") (templateFilesFor False English uuid0) Nothing >>= assertBool "written" . isRight
       expected <- templateText English "preflight.toml"
       TIO.readFile (tmp </> "book/preflight.toml") >>= (@?= expected),
-    testCase "a failed download writes no preflight.toml" $ withSystemTempDirectory "golem-new" $ \tmp -> do
-      _ <- createProject (tmp </> "book") (templateFiles Japanese uuid0) (Just (fakeFetch (Left "offline"), [fakeFont "FONT"]))
+    testCase "a failed download writes no preflight.toml, root ADR 0495 I3" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+      _ <- createProject (tmp </> "book") (templateFilesFor False Japanese uuid0) (Just (fakeFetch (Left "offline"), [fakeFont "FONT"]))
       doesFileExist (tmp </> "book/preflight.toml") >>= assertBool "no preflight.toml" . not,
     testCase "the template reads as print, and each paragraph of its examples uncommented too" $
       forM_ [Japanese, English] $ \lang -> do
@@ -429,9 +429,9 @@ preflightTests =
 templatePreflightTests :: [TestTree]
 #ifdef GOLEM_PLUGINS
 templatePreflightTests =
-  [ testCase ("the template fails print with G09014 only, and passes with intent; it has a bleed (golem-pdf ADR 0010) (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
+  [ testCase ("the template fails print with G09014 only, and passes with intent; it has a bleed (golem-pdf ADR 0010, root ADR 0495 I3) (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
            let dir = tmp </> "book"
-           createProject dir (templateFiles lang uuid0) Nothing >>= assertBool "written" . isRight
+           createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            writeFiles dir [(fsPath f, "fake") | f <- templateFonts lang]
            p <- preflightIn dir
            sort (errorCodes (prDiagnostics p)) @?= [DiagnosticCode "G09014"]
