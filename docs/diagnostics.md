@@ -15709,15 +15709,21 @@ v1 の図版は版面の中に置くので、版面の余白が `distance` 以�
 左右固定モードでは、横方向の辺を「左」「右」と表示する。
 検査順は天、地、左、右であり、距離、しきい値、重大度は変えない（[root ADR 0400](adr/0400-single-page-layout-with-fixed-left-and-right.md)）。
 
+テキストフレームの行がのどを越え、そのページに見開きの相手のページがあるときは、その行と、その行の下線と打ち消し線について、のどの辺を測らない（[root ADR 0492](adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md)）。
+行の範囲の一部がのどの辺より外にあれば、行はのどを越える。
+のどを越えた行は相手のページにも描かれ、相手のページに描いた行は、そのページの天、地、小口の辺で測る。
+のどを越えないフレームの行、相手のページの無いページ（1 ページ目、相手の無い最後のページ、左右固定モードのページ）の行、フレームの行でない行は、今のとおりのどの辺も測る。
+
 - メッセージ: `文字が仕上がりの線に近すぎます: <要素>（<辺>、仕上がりの線から <距離>、PDF の <ページ> ページ目）`
 - 段階とモジュール: プリフライト（golem-preflight の `Golem.Preflight`）
-- ADR: [golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)
+- ADR: [golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)、[root ADR 0492](adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md)
 
 ### 主な原因
 
 - `[masters]` の柱かノンブルの位置が、仕上がりの線に近い。
 - 版面の余白が狭い。
 - 段落スタイルか見出しの罫線を、`start-indent`、`end-indent`、`keep-in-column = false` で仕上がりの線の近くまで出した（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)）。
+- テキストフレームを、1 ページ目か相手の無い最後のページで、のどの外へはみ出させた。
 
 ### 直し方
 

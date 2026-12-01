@@ -373,7 +373,7 @@ edges p (Rect x y w h) =
         Nothing -> [("左", left), ("右", right)]
         Just gutterLeft ->
           let (gutter, outer) = if gutterLeft then (left, right) else (right, left)
-           in [("小口", outer), ("のど", gutter)]
+           in [("小口", outer), (gutterEdge, gutter)]
    in [("天", (ty + th) - (y + h)), ("地", y - ty)] <> horizontal
 
 -- | G09011: an edge of an image near the trim line that does not reach the bleed line.
@@ -402,12 +402,19 @@ liveArea r v =
     [ at (ruLiveArea r) "G09012" sp ("文字が仕上がりの線に近すぎます: " <> kind <> "（" <> edge <> "、仕上がりの線から " <> mmText e <> "、" <> pagesPhrase ps <> "）") [pagesFact ps]
     | ((kind, edge), ps, (sp, e) : _) <-
         groups
-          ( [((lvKind l, edge), pvIndex p, (lvSpan l, e)) | p <- vwPages v, l <- pvLines p, (edge, e) <- take 1 (outside p (lvRect l))]
-              <> [((rvKind ru, edge), pvIndex p, (vwStyleSpan v, e)) | p <- vwPages v, ru <- pvRules p, (edge, e) <- take 1 (outside p (rvRect ru))]
+          ( [((lvKind l, edge), pvIndex p, (lvSpan l, e)) | p <- vwPages v, l <- pvLines p, (edge, e) <- take 1 (outside p (lvKind l == frameLineKind && acrossGutter p (lvRect l)) (lvRect l))]
+              <> [((rvKind ru, edge), pvIndex p, (vwStyleSpan v, e)) | p <- vwPages v, ru <- pvRules p, (edge, e) <- take 1 (outside p (rvGutter ru /= RuleInPage) (rvRect ru))]
           )
     ]
   where
-    outside p rect = [(edge, e) | (edge, e) <- edges p rect, e < ruLiveAreaDistance r]
+    {- a line of a text frame across the gutter, and its decorations, are not
+    measured at the gutter of a page with the other page of its spread (root ADR 0492) -}
+    outside p across rect = [(edge, e) | (edge, e) <- edges p rect, e < ruLiveAreaDistance r, not (across && pvSpreadPartner p && edge == gutterEdge)]
+    acrossGutter p rect = any (\(edge, e) -> edge == gutterEdge && e < 0) (edges p rect)
+
+-- | The name of the gutter among 'edges'.
+gutterEdge :: Text
+gutterEdge = "のど"
 
 {- | A line that sticks out past its measure (docs/adr ADR 0210): where,
 the message and the facts that G09013 and the G07105 of golem build
@@ -486,12 +493,14 @@ blankPages r v = case [pvIndex p | p <- vwPages v, pvBlank p] of
   [] -> []
   ps -> at (ruBlankPages r) "G09017" (vwManifestSpan v) ("空白のページです（" <> pagesPhrase ps <> "）") [pagesFact ps]
 
--- | G09018: rules thinner than min, per kind.
+{- | G09018: rules thinner than min, per kind; not the decorations drawn
+again on the other page of a spread (root ADR 0492).
+-}
 strokeWeight :: Rules -> View -> [Diagnostic]
 strokeWeight r v =
   concat
     [ at (ruStrokeWeight r) "G09018" (vwStyleSpan v) ("線が細すぎます: " <> kind <> "（" <> mmText w <> "、" <> mmText (ruStrokeMin r) <> " 未満、" <> pagesPhrase ps <> "）") [pagesFact ps]
-    | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvWeight ru < ruStrokeMin r]
+    | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, rvWeight ru < ruStrokeMin r]
     ]
 
 -- | Each once, in the order of the first.

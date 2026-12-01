@@ -31,6 +31,21 @@ tests =
   testGroup
     "golem-layout-spec (ADR 0001)"
     [ SinglePageSpec.tests,
+      testCase "root ADR 0492 I1: the other page of a spread, for books of 1 to 6 pages, bound left, right and as single pages" $
+        forM_ [FacingLeft, FacingRight, SinglePage] $ \layout -> forM_ [1 .. 6] $ \total -> forM_ [1 .. total] $ \n -> do
+          -- the spreads are [1], [2, 3], [4, 5], ..., cut at the last page
+          let spread = [p | p <- [1 .. total], p `div` 2 == n `div` 2]
+              expected
+                | layout == SinglePage = Nothing
+                | otherwise = case filter (/= n) spread of
+                    [m] -> Just m
+                    _ -> Nothing
+              partner = spreadPartner layout total n
+          (layout, total, n, partner) @?= (layout, total, n, expected)
+          -- the other page is on the side of the gutter (the page after is on the right of a book bound left), and has this page as its other page
+          forM_ partner $ \m -> do
+            (n, gutterSideFor layout n) @?= (n, Just (if (m > n) == (layout == FacingLeft) then SideRight else SideLeft))
+            spreadPartner layout total m @?= Just n,
       testCase "root ADR 0380 I1: character advance changes the type area, not the glyph size" $ do
         forM_ [False, True] $ \vertical -> forM_ [8, 12] $ \step -> do
           let specified = (grid 20 20 1 Nothing) {gridCharacterAdvance = Just (Abs (pt step))}
