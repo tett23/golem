@@ -22,11 +22,11 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble (Book (..), HeadingInfo (..))
-import Golem.Assemble.Numbering (TitlePiece (..))
 import Golem.Eval.Expr (embedValue)
 import Golem.Eval.File (EvalResult (..))
 import Golem.Eval.Value (Value, projectVarValues, typeName)
 import Golem.Evaluate.ProjectVars (lookupProjectVar)
+import Golem.Numerals.Numbering (TitlePiece (..))
 import Golem.Parser.AST qualified as A
 import Golem.Project
 import Golem.Project.Style

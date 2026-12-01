@@ -11,13 +11,14 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), NoteNumbering (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
-import Golem.Assemble.Formats (arabic, kanjiNotation)
-import Golem.Assemble.ListMarkers (defaultNumberFormat)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR
 import Golem.Html
+import Golem.Numerals.ListMarkers (defaultNumberFormat)
+import Golem.Numerals.Notation (arabic, kanjiNotation)
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
 import Hedgehog (forAll, property, (===))
@@ -358,6 +359,14 @@ ruled b a = HtmlParaStyle Nothing False 0 "0" "0" noFeatures b a defaultAlignDec
 -- | A paragraph style of the defaults of body (docs/adr/0189).
 plainPara :: HtmlParaStyle
 plainPara = HtmlParaStyle Nothing False 0 "0em" "0em" noFeatures Nothing Nothing defaultAlignDecls 0 0 "0em" [] Nothing Nothing Nothing Nothing Nothing
+
+-- | Features that set none of the keys of the spacing of characters.
+noFeatures :: HtmlFeatures
+noFeatures = HtmlFeatures Nothing Nothing Nothing Nothing []
+
+-- | A face that sets neither a font nor a size.
+noFace :: Face
+noFace = Face Nothing Nothing
 
 -- | The rules of the CSS that have a declaration of the keys of docs/adr/0189, but those of the cells of tables.
 alignSpaceLines :: HtmlConfig -> [Text]

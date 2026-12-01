@@ -11,7 +11,9 @@
 # project, depends on none of golem-driver, golem-typeset, golem-font,
 # golem-layout, golem-html, golem-epub and golem-pdf, and the library of
 # golem-lsp on none of these but golem-pdf, which golem-preflight brings
-# (root ADR 0434).
+# (root ADR 0434). The library of golem-project, which reads manifest.toml
+# and style.toml, depends on neither golem-assemble nor golem-doc (root ADR
+# 0498).
 #
 #   doc-deps.sh PLAN_JSON
 #
@@ -27,7 +29,7 @@
 #   `doc-deps: <package> depends on <package>`.
 # Exit code 2: the plan cannot be read, or the library of a package of
 # RULES (golem-doc, golem-bibliography, golem-numerals, golem-typeset,
-# golem-evaluate, golem-lsp) is not in it.
+# golem-evaluate, golem-lsp, golem-project) is not in it.
 set -eu
 
 cannot() {
@@ -49,7 +51,8 @@ golem-bibliography golem-doc
 golem-numerals golem-doc
 golem-typeset golem-driver golem-eval golem-emet golem-plugin golem-epub golem-text golem-lint golem-fmt golem-lsp golem-cli
 golem-evaluate golem-driver golem-typeset golem-font golem-layout golem-html golem-epub golem-pdf
-golem-lsp golem-driver golem-typeset golem-font golem-layout golem-html golem-epub'
+golem-lsp golem-driver golem-typeset golem-font golem-layout golem-html golem-epub
+golem-project golem-assemble golem-doc'
 
 # reached PACKAGE: the pkg-names of the local packages that the library of
 # PACKAGE reaches, one per line; exit code 3 when it has no library

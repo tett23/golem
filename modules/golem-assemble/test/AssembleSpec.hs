@@ -9,6 +9,7 @@ import Golem.Assemble
 import Golem.Assemble.Collation
 import Golem.Doc.IR
 import Golem.Numerals
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

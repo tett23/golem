@@ -10,10 +10,11 @@ import Data.Either (isLeft)
 import Data.Text qualified as T
 import Fixtures (look0)
 import Golem.Geometry
-import Golem.Geometry.Polygon (RPoint, flattenPath, insidePolygons)
+import Golem.Geometry.Polygon (RPoint, flattenPath)
 import Golem.Layout.BoxModel
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (noBoxSource)
+import InsidePolygons (insidePolygons)
 import Test.Tasty
 import Test.Tasty.HUnit
 
