@@ -84,7 +84,7 @@ neg = \case
 modelSigned :: String -> Maybe ModelDim
 modelSigned s = case strip s of
   '-' : rest
-    | take 1 rest == "-" -> Nothing
+    | take 1 rest == "-" || any isSpaceModel (take 1 rest) -> Nothing
     | otherwise -> neg <$> modelDim rest
   _ -> modelDim s
 

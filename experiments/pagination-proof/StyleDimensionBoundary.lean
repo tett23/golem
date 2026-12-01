@@ -136,12 +136,12 @@ example : parseSignedDim "-0.5zw".toList = some (.zw (-5) 10) := by decide
 example : parseSignedDim "--5mm".toList = none := by decide
 example : parseSignedDim "--0".toList = none := by decide
 example : parseSignedDim " --0 ".toList = none := by decide
-example : parseSignedDim "- 5mm".toList = some (.abs (-928857)) := by decide
+example : parseSignedDim "- 5mm".toList = none := by decide
 example : parseSignedDim " -1.25pt ".toList = some (.abs (-81920)) := by decide
 example : parseSignedDim "-".toList = none := by decide
 example : parseSignedDim "-zw".toList = none := by decide
 example : parseSignedDim "5mm".toList = some (.abs (928857)) := by decide
-example : parseSignedDim "-\u300010Q".toList = some (.abs (-464428)) := by decide
+example : parseSignedDim "-\u300010Q".toList = none := by decide
 example : parseSignedDim "-1-2mm".toList = none := by decide
 example : (parseSignedDim "-0.5zw".toList).map (dimToSp 1) = some (0) := by decide
 example : (parseSignedDim "-0.5zw".toList).map (dimToSp 3) = some (-2) := by decide
@@ -170,9 +170,10 @@ example (fs : Nat) (k : DUnit) (i f : List Char) (hi0 : i ≠ []) (hf0 : f ≠ [
     (parseDim (i ++ '.' :: (f ++ ['0']) ++ unitText k)).map (dimToSp fs) =
       (parseDim (i ++ '.' :: f ++ unitText k)).map (dimToSp fs) :=
   root_adr0352_i5_dim_trailing_zero fs k i f hi0 hf0 hi hf
-example (fs : Nat) (s : List Char) (hs : strip ('-' :: s) = '-' :: s) (hm : s.head? ≠ some '-') :
+example (fs : Nat) (s : List Char) (hs : strip ('-' :: s) = '-' :: s) (hm : s.head? ≠ some '-')
+    (hw : s.head?.any isSpace = false) :
     (parseSignedDim ('-' :: s)).map (dimToSp fs) = (parseDim s).map (fun x => -dimToSp fs x) :=
-  root_adr0352_i5_dim_signed fs s hs hm
+  root_adr0352_i5_dim_signed fs s hs hm hw
 example (s rest : List Char) (hs : strip s = '-' :: '-' :: rest) : parseSignedDim s = none :=
   root_adr0352_i5_dim_double_minus s rest hs
 example (fs : Nat) (s : List Char) (x : Dim) (h : parseDim s = some x) : 0 ≤ dimToSp fs x :=

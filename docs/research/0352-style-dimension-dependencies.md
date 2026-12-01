@@ -23,12 +23,12 @@ Lean 4.7.0 で、公開一般定理 6 本の証明と公理の依存を確認し
 
 | 定理 | 位置 | 前提と結論 |
 | --- | --- | --- |
-| `root_adr0352_i5_dim_decimal` | [153 行](../../experiments/pagination-proof/StyleDimension.lean#L153) | 数字だけの列と、小数点で区切った数字の列は、前の増分の `decimal` と同じ数になる。 |
-| `root_adr0352_i5_dim_trailing_zero` | [253 行](../../experiments/pagination-proof/StyleDimension.lean#L253) | 整数部と小数部が空でなければ、小数部の末尾に 0 を足しても、六つのどの単位でも、どの文字の大きさでも、sp にした長さは変わらない。 |
-| `root_adr0352_i5_dim_signed` | [318 行](../../experiments/pagination-proof/StyleDimension.lean#L318) | 前後に空白がなく、`-` が一つだけ付いた寸法は、`-` を外した寸法の sp の符号を反転した長さになる。 |
-| `root_adr0352_i5_dim_double_minus` | [332 行](../../experiments/pagination-proof/StyleDimension.lean#L332) | 空白を除いた先頭に `-` が二つ続く書き方は寸法にならない。 |
-| `root_adr0352_i5_dim_nonneg` | [339 行](../../experiments/pagination-proof/StyleDimension.lean#L339) | 符号を受け付けない読み取りの寸法は、どの文字の大きさでも sp で負にならない。 |
-| `root_adr0352_i5_dim_unknown_unit` | [352 行](../../experiments/pagination-proof/StyleDimension.lean#L352) | 数の後に六つの単位のほかの文字列が続く書き方は、`0` と `-0` を除き、寸法にならない。 |
+| `root_adr0352_i5_dim_decimal` | [155 行](../../experiments/pagination-proof/StyleDimension.lean#L155) | 数字だけの列と、小数点で区切った数字の列は、前の増分の `decimal` と同じ数になる。 |
+| `root_adr0352_i5_dim_trailing_zero` | [255 行](../../experiments/pagination-proof/StyleDimension.lean#L255) | 整数部と小数部が空でなければ、小数部の末尾に 0 を足しても、六つのどの単位でも、どの文字の大きさでも、sp にした長さは変わらない。 |
+| `root_adr0352_i5_dim_signed` | [321 行](../../experiments/pagination-proof/StyleDimension.lean#L321) | 前後に空白がなく、`-` が一つだけ付き、その直後が空白でない寸法は、`-` を外した寸法の sp の符号を反転した長さになる。 |
+| `root_adr0352_i5_dim_double_minus` | [335 行](../../experiments/pagination-proof/StyleDimension.lean#L335) | 空白を除いた先頭に `-` が二つ続く書き方は寸法にならない。 |
+| `root_adr0352_i5_dim_nonneg` | [342 行](../../experiments/pagination-proof/StyleDimension.lean#L342) | 符号を受け付けない読み取りの寸法は、どの文字の大きさでも sp で負にならない。 |
+| `root_adr0352_i5_dim_unknown_unit` | [355 行](../../experiments/pagination-proof/StyleDimension.lean#L355) | 数の後に六つの単位のほかの文字列が続く書き方は、`0` と `-0` を除き、寸法にならない。 |
 
 符号の定理は、Haskell の `round` が半分を偶数の側へ丸めるので、負の値の丸めが正の値の丸めの符号の反転になることを使う。
 `#print axioms` の結果では、`root_adr0352_i5_dim_double_minus` は公理に依存しない。
@@ -80,11 +80,12 @@ RUNGHC=<プロジェクトのパッケージを読む runghc> \
 ## 読み取りの性質
 
 比較と境界は、本体の次の振る舞いを確かめた。
-`- 5mm` のように `-` の後に空白を置いた書き方は、`parseSignedDim` が `-` を外した後の文字列の空白を再び除くので、`-5mm` と同じ長さになる。
+`- 5mm` のように `-` の後に空白を置いた書き方は、寸法にならない（[root ADR 0486](../adr/0486-reject-a-space-after-the-minus-of-a-length.md)）。
+この ADR の前は、`parseSignedDim` が `-` を外した後の文字列の空白を再び除くので、`-5mm` と同じ長さになっていた。
 符号を受け付けない `parseDim` も `-0` を長さ 0 として受け付けるが、0 の符号は長さを変えないので、負の長さは生じない。
 単位のない数のうち受け付けるのは `0` だけで、`00` と `0.0` は寸法にならない。
 全角の数字は数字として読まず、全角の空白は前後の空白として除く。
-これらは観察した振る舞いの記録であり、仕様の変更を提案するものではない。
+`-` の後の空白のほかは、観察した振る舞いの記録であり、仕様の変更を提案するものではない。
 
 ## 証明の穴と残る接続
 
