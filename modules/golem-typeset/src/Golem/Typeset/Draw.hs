@@ -42,7 +42,7 @@ import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
 import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), placeRubyAtEdges, rubyStyleWith)
-import Golem.LayoutSpec (Anchor (..), HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
+import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
 import Golem.Length (zwToSp)
 import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
@@ -1626,7 +1626,7 @@ style are drawn as those of a horizontal line of the body of one box of
 its text (docs/adr/0410), in vertical books too: the padding of code
 before and after the text, which does not move the characters.
 -}
-textAt :: DrawEnv -> Text -> LS.Anchor -> Maybe Text -> Text -> (LineRec, ([P.Content], [GlyphUse]))
+textAt :: DrawEnv -> Text -> LS.PageAnchor -> Maybe Text -> Text -> (LineRec, ([P.Content], [GlyphUse]))
 textAt env kind anchor name txt =
   let style = piStyle (deInput env)
       look = masterLook style (pgFontSize (deGeom env)) name
