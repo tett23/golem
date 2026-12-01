@@ -768,7 +768,8 @@ glueAmounts l
   {- a line with fills (root ADR 0491): what the line leaves goes to them
   alone, in equal parts, the odd sp one at a time from the first; the
   other glue keeps its width. A line that shrinks leaves them none -}
-  | fills > 0, rest > 0 =
+  | fills > 0,
+    rest > 0 =
       let (q, r) = floor rest `divMod` fills
           share k = toRational (q + (if k < r then 1 else 0))
        in snd (mapAccumL (\k g -> if isFillGlue g then (k + 1, share k) else (k, 0)) 0 gs)
