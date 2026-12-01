@@ -15,7 +15,6 @@ module Golem.Color
     rgbComponents,
     rgb8Components,
     cmykComponents,
-    grayComponent,
     cmyk8Components,
     cmyk16Components,
     rgbToCmyk,
@@ -25,9 +24,7 @@ module Golem.Color
     ycbcr8ToRgb8,
     ycck8ToCmyk8,
     cmykPercentToRgb8,
-    neutralCmykGray,
     neutralCmykGrayRaw,
-    tintCmyk,
     tintPercent,
     rgb8OfTintPercent,
     rgb16OfTintPercent,
@@ -106,9 +103,6 @@ rgb8Components (Rgb8 r g b) = (r, g, b)
 cmykComponents :: Cmyk -> (Rational, Rational, Rational, Rational)
 cmykComponents (Cmyk c m y k) = (c, m, y, k)
 
-grayComponent :: Gray -> Rational
-grayComponent (Gray g) = g
-
 cmyk8Components :: Cmyk8 -> (Int, Int, Int, Int)
 cmyk8Components (Cmyk8 c m y k) = (c, m, y, k)
 
@@ -184,18 +178,9 @@ cmykPercentToRgb8 (c, m, y, k) =
 cmykToRgbRaw :: (Rational, Rational, Rational, Rational) -> (Rational, Rational, Rational)
 cmykToRgbRaw (c, m, y, k) = ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
 
-neutralCmykGray :: Cmyk -> Maybe Rational
-neutralCmykGray (Cmyk c m y k)
-  | c == m && m == y = Just (neutralCmykGrayRaw c k)
-  | otherwise = Nothing
-
 -- | Existing PDF component operands can be outside the nominal unit interval.
 neutralCmykGrayRaw :: Rational -> Rational -> Rational
 neutralCmykGrayRaw c k = (1 - c) * (1 - k)
-
--- | Apply the ink amount 1 - the gray brightness to a selected swatch.
-tintCmyk :: Cmyk -> Gray -> Cmyk
-tintCmyk (Cmyk c m y k) (Gray g) = let amount = 1 - g in Cmyk (c * amount) (m * amount) (y * amount) (k * amount)
 
 tintPercent :: (Int, Int, Int, Int) -> Rational -> (Rational, Rational, Rational, Rational)
 tintPercent (c, m, y, k) brightness =
