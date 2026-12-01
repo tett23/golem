@@ -14,13 +14,11 @@ module Golem.Eval.Functions
     argTypeText,
     KeywordParam (..),
     Params (..),
-    noParams,
     InlineFunction (..),
     BlockFunction (..),
     ExprFunction (..),
     FunctionNamespace (..),
     svgDataPrefix,
-    emptyNamespace,
     FunctionTable (..),
     noFunctions,
     FunctionRef (..),
@@ -78,9 +76,6 @@ data Params = Params
   }
   deriving stock (Eq, Show)
 
-noParams :: Params
-noParams = Params [] Nothing []
-
 {- | An inline command: what it takes, the number of its prose slots, and
 the call with the values (the positional ones, the variable ones as an
 array, then the keyword ones in the order of the signature), the slots
@@ -125,9 +120,6 @@ data FunctionNamespace = FunctionNamespace
     fnExpr :: !(Map Text ExprFunction),
     fnOthers :: !(Map Text Text)
   }
-
-emptyNamespace :: FunctionNamespace
-emptyNamespace = FunctionNamespace Map.empty Map.empty Map.empty Map.empty
 
 {- | The .emet of a project by their paths from the root. @ftUnloaded@:
 the .emet could not be loaded or checked, and their errors are reported

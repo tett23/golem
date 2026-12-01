@@ -71,5 +71,11 @@ at start = mkSpan (FileId 7) start (start + 1)
 kw :: Int -> Text -> Value -> CitationKeyword
 kw start = CitationKeyword (at start) (at (start + 2))
 
+{- | The name and value checks of the keywords, interleaved in input order
+as cite runs them (root ADR 0495 I3).
+-}
 problems :: [CitationKeyword] -> [(Text, SrcSpan)]
-problems = map (\d -> (let DiagnosticCode code = diagCode d in code, diagSpan d)) . validateCitationLocatorArguments
+problems keywords =
+  map
+    (\d -> (let DiagnosticCode code = diagCode d in code, diagSpan d))
+    (concat (zipWith (<>) (validateCitationLocatorNames [(ckNameSpan k, ckName k) | k <- keywords]) (map validateCitationLocatorValue keywords)))

@@ -10,6 +10,8 @@ module Support
     resultBodies,
     diagCodeText,
     diagSite,
+    noParams,
+    emptyNamespace,
   )
 where
 
@@ -18,7 +20,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (Block, BlockBody, blockBody, docBlocks)
 import Golem.Eval.File
-import Golem.Eval.Functions (noFunctions)
+import Golem.Eval.Functions (FunctionNamespace (..), Params (..), noFunctions)
 import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
 import Golem.Project.Style (defaultStyle, noLocalStyles)
@@ -74,3 +76,11 @@ diagCodeText d = let DiagnosticCode x = diagCode d in x
 -- | The code, message, start and end of a diagnostic (golem-eval ADR 0003).
 diagSite :: Diagnostic -> (Text, Text, Int, Int)
 diagSite d = (diagCodeText d, diagMessage d, spanStart (diagSpan d), spanEnd (diagSpan d))
+
+-- | What a function that takes no arguments takes (moved from src, root ADR 0495 I3).
+noParams :: Params
+noParams = Params [] Nothing []
+
+-- | A namespace of no functions, to update with record syntax (moved from src, root ADR 0495 I3).
+emptyNamespace :: FunctionNamespace
+emptyNamespace = FunctionNamespace Map.empty Map.empty Map.empty Map.empty
