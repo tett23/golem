@@ -165,6 +165,17 @@ builds it to PDF, after copying the fonts in as for the other books, and
 checks by eye that the text keeps the wrap gap from each outline. The
 tests of golem-driver build it with the fonts of the tests.
 
+`specimens/frame-writing-modes/horizontal/` and `vertical/` are two
+one-column books of the writing mode of text frames
+([root ADR 0490](../../../../docs/adr/0490-test-the-writing-mode-of-a-frame.md)):
+a horizontal book with vertical frames and a vertical book with
+horizontal frames. Each has a frame of `wrap = "around"` on its master
+page and a `@frame` whose paragraph mixes Japanese set with `palt` or
+`vpal`, Latin, tate-chu-yoko and a number; the content of each frame fits
+it in either writing mode. They are not inputs of the visual regression
+test: the golem-driver test `FrameWritingModeSpec` builds them with the
+fonts of the tests (the fonts are copied in as for the other books).
+
 `specimens/drop-caps/latin/`, `horizontal/`, and `vertical/` hold the
 three drop-cap specimens of [root ADR 0465](../../../../docs/adr/0465-drop-caps.md)
 A1. Each has an initial spanning three lines, a 2pt gap, and a short
