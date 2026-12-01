@@ -47,11 +47,11 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Unsafe (lengthWord8)
 import Data.Time.Calendar (showGregorian, toGregorian)
 import Golem.Assemble
-import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), formatBibliographyCitationMark)
+import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), bibliographyCitationMarkDoubledPeriods, formatBibliographyCitationMark)
 import Golem.Assemble.BibliographyNames qualified as BibNames
 import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations, formatBibliographyNoteCitations)
 import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
-import Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
+import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
 import Golem.Assemble.BibliographyStyle qualified as Bib
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart, formatEntry)
@@ -359,9 +359,30 @@ resolveBibliographyRecords style fid manifest records book = case selected of
                 first (\(occurrence, message) -> diagnostic "G03006" Error (ncoSpan occurrence) message) (formatBibliographyNoteCitations global noteCitation (bookDocs book))
           _ -> Right Map.empty
         results = [entry at pair | (at@(Just _), entries) <- bookBibliographies book, pair <- entries]
+        -- G03307: a field's period before a literal's, per list entry and per note citation (root ADR 0487)
+        doubledPeriods =
+          [ doubledPeriod key field
+          | (at@(Just _), entries) <- bookBibliographies book,
+            (key, number) <- entries,
+            Just record <- [Map.lookup key records],
+            Right effective <- [effectiveFor record],
+            Right doubledFields <- [bibliographyRecordDoubledPeriodsWithSuffix (suffixFor at key effective) effective number record],
+            field <- doubledFields
+          ]
+            <> case listControls of
+              Right global
+                | Bib.bsCitationMode global == Just "note" ->
+                    [ doubledPeriod key field
+                    | occurrence <- bibliographyNoteCitations (bookDocs book),
+                      Right values <- [traverse (\(index, item) -> (item,) <$> noteCitation occurrence index item) (zip [0 ..] (ncoItems occurrence))],
+                      Right pairs <- [bibliographyCitationMarkDoubledPeriods values],
+                      (key, field) <- pairs
+                    ]
+              _ -> []
+        doubledPeriod key field = diagnostic "G03307" Warning (mkSpan fid 0 0) ("文献 " <> key <> " の " <> field <> " が「.」で終わり、続く書式の文字列が「.」で始まるので、「..」と出力します")
         problems messages = [diagnostic "G03006" Error (mkSpan fid 0 0) message | message <- messages]
      in if null requiredProblems
-          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings)
+          then (book {bookBibliographies = fromRight (bookBibliographies book) sortedLists, bookBibliographyEntries = Map.fromList (rights results), bookBibliographyLabels = Map.fromList (rights labels), bookBibliographyHangingIndent = fromRight Nothing indent, bookCitationPieces = Map.fromListWith (<>) (rights marks), bookNoteCitationPieces = fromRight Map.empty noteTable}, problems (lefts results <> lefts labels <> lefts marks <> lefts [void sortedLists, void indent]) <> lefts [noteTable] <> warnings <> doubledPeriods)
           else (book, problems requiredProblems)
   where
     selected = selectedBibliographyDeclaration style fid
