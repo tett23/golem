@@ -847,6 +847,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/NarrowCount.olean" "$narrowCount"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/NarrowCountBoundary.lean"
 echo "root ADR 0352 I5: the wrap cut is the least grid count over the exclusion and drop caps, or the whole narrowed free prefix"
 
+# The exclusion lines and the free overlap of each line beside a wrapped figure.
+exclusionGeometry=$root/experiments/pagination-proof/ExclusionGeometry.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$exclusionGeometry"; then
+  echo "unproved or unchecked Lean declaration in $exclusionGeometry" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/ExclusionGeometry.olean" "$exclusionGeometry"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/ExclusionGeometryBoundary.lean"
+echo "root ADR 0352 I5: exclusion lines round the length up, and a line overlaps exactly when its extent starts before the end"
+
 
 
 
