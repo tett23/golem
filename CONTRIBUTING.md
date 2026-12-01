@@ -169,6 +169,9 @@ golem-test-support は golem のパッケージに依存してはいけない。
 どのコンポーネントも、`build-depends` に宣言した golem-\* のパッケージのモジュールを、そのソースのどれかで import する。
 使わなくなった依存は宣言から外す。
 宣言だけの依存が残ると、CI の `changes` ジョブの `scripts/ci/used-deps.sh` が失敗する（[root ADR 0493](./docs/adr/0493-use-every-declared-golem-dependency.md)）。
+テストスイートが依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（無ければ実行ファイル）が直接か間接に依存するもの、golem-test-support、golem-doc-gen に限る。
+ほかのパッケージの関数を確かめたいテストは、その関数を持つパッケージのテストに置く。
+テストだけが別の golem-\* のパッケージに依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する（[root ADR 0494](./docs/adr/0494-no-golem-dependency-only-in-tests.md)）。
 
 golem のパッケージの、名前が `.Internal` で終わるモジュールは、そのパッケージのテストのためにあり、ほかのパッケージから import しない。
 今あるのは `Golem.TestSupport.ExternalTool.Internal` だけである（[docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)）。
