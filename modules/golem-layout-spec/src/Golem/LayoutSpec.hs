@@ -7,7 +7,7 @@ module Golem.LayoutSpec
   ( Rect (..),
     Side (..),
     Align (..),
-    Anchor (..),
+    PageAnchor (..),
     MasterGeometry (..),
     PageGeometry (..),
     pgBindingRight,
@@ -40,14 +40,14 @@ data Align = AlignStart | AlignCenter | AlignEnd
   deriving stock (Eq, Show)
 
 -- | A point and how text is aligned to it horizontally.
-data Anchor = Anchor {anX :: !Sp, anY :: !Sp, anAlign :: !Align}
+data PageAnchor = PageAnchor {anX :: !Sp, anY :: !Sp, anAlign :: !Align}
   deriving stock (Eq, Show)
 
 data MasterGeometry = MasterGeometry
   { -- | the contents of odd and even pages and their anchors (golem-driver ADR 0014)
-    mgRunningHead :: !(Maybe (RunningContent, RunningContent, Anchor, Anchor)),
+    mgRunningHead :: !(Maybe (RunningContent, RunningContent, PageAnchor, PageAnchor)),
     -- | number format and the anchors on odd and even pages
-    mgFolio :: !(Maybe (Text, Anchor, Anchor)),
+    mgFolio :: !(Maybe (Text, PageAnchor, PageAnchor)),
     -- | the character style of the running head, the same on odd and even pages (docs/adr/0364)
     mgHeadStyle :: !(Maybe Text),
     -- | the character style of the folio (docs/adr/0364)
@@ -304,14 +304,14 @@ ruleChecks style fs measure columned gap vertical (ml, mr, mt, mb) =
 the foot margin: the middle of the head margin is above the middle of
 the page, the middle of the foot margin below it.
 -}
-anchorAtHead :: Sp -> Anchor -> Bool
+anchorAtHead :: Sp -> PageAnchor -> Bool
 anchorAtHead ph a = 2 * anY a > ph
 
 {- | The baselines of the lines of a running head (golem-driver ADR 0022),
 in their order, at a pitch: the line nearest the type area is on the
 anchor, the others go out towards the edge of the page.
 -}
-runningHeadBaselines :: Sp -> Sp -> Anchor -> Int -> [Sp]
+runningHeadBaselines :: Sp -> Sp -> PageAnchor -> Int -> [Sp]
 runningHeadBaselines ph pitch a n
   | anchorAtHead ph a = [anY a + fromIntegral (n - 1 - i) * pitch | i <- [0 .. n - 1]]
   | otherwise = [anY a - fromIntegral i * pitch | i <- [0 .. n - 1]]
@@ -386,4 +386,4 @@ masterGeometry ph bindingRight oddArea evenArea md =
             "-outside" -> if gutterLeft then (x + w, AlignEnd) else (x, AlignStart)
             "-inside" -> if gutterLeft then (x, AlignStart) else (x + w, AlignEnd)
             _ -> (x + Sp (unSp w `div` 2), AlignCenter)
-       in Anchor ax ay al
+       in PageAnchor ax ay al
