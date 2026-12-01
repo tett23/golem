@@ -80,8 +80,9 @@ decodePageMap bytes = do
   value <- either (Left . PageMapJson . T.pack) Right (J.eitherDecode bytes)
   either (Left . PageMapSchema . T.pack) Right (parseEither J.parseJSON value)
 
--- | Each returned link has an anchor in body text; unmapped pages are omitted.
--- Reuse the project's original AST so that merged text keeps source positions.
+{- | Each returned link has an anchor in body text; unmapped pages are omitted.
+Reuse the project's original AST so that merged text keeps source positions.
+-}
 resolvePageMapWithAst :: Map FileId A.File -> Map FileId (FilePath, Text) -> FileTable -> Book -> PageMap -> Either PageMapError (Map SrcSpan [(Int, Text, Text)], [(Text, FilePath, Text)])
 resolvePageMapWithAst asts sources files book mapping = do
   let required = [path | (path, _) <- Map.elems sources]
