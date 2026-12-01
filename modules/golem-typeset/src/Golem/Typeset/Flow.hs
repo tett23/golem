@@ -2113,7 +2113,8 @@ does not fit its shape. Its shape is the rectangle or the path of its
 [frames.<name>], the origin at the top of the trimmed page and y going
 down; x-from inside and outside mirror it on the pages whose spine is on
 the right and on the left. Its paragraphs are set in its paragraph style
-(body without one) and writing mode, from the edge its lines start from,
+(body without one) and writing mode, measured as in a book of that
+writing mode (root ADR 0490), from the edge its lines start from,
 a line pitch of the paragraph style apart ('flowInBox'). A frame without
 a shape (an error of style.toml) holds nothing.
 -}
@@ -2128,7 +2129,8 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         pitch = fromMaybe (pgLinePitch geom) (paraStyle st para >>= resolvedParagraphPitch st)
         path = frameOutline geom st n f shape
         box = textBox (if vertical then Vertical else Horizontal) path
-        env = (withDocStyle st (lookEnv fe (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para, ceVertical = vertical}
+        -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
+        env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para}
         params = adjustedParams st para (feParams fe)
      in case flowInBox params box size pitch (map (fst . composeInlines env) (faParagraphs a)) of
           Left BoxOverflow -> Nothing

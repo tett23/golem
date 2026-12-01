@@ -1132,6 +1132,8 @@ paragraph-style = "quote"
 長さには [code: zw] も使え、フレームの段落スタイルの文字の大きさで測ります。
 [code: paragraph-style] はフレームの中の文字を組む段落スタイルで、書かなければ [code: body] です。
 [code: writing-mode] に [code: "horizontal"] か [code: "vertical"] を書くと、版面と違う向きで組めます。
+書かなければ、[code: \[page\]] の [code: writing-mode] の向きで組みます。
+HTML と EPUB では、フレームの [code: writing-mode] を使わず、フレームの中身も本全体の向きで書きます。
 
 四角でないフレームは、[code: x]、[code: y]、[code: width]、[code: height] の代わりに、[code: path] に形を書きます。
 形は SVG のパスの書き方の [code: M]、[code: L]、[code: C]、[code: Z] で、[code: unit] に座標の単位（[code: "mm"]、[code: "pt"]、[code: "Q"]）を書きます。

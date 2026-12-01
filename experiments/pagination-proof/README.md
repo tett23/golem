@@ -1722,7 +1722,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    表が次の単位に与える先頭 id がカーソルの本文の数と等しいことをループの不変条件として運び、各実行の前提 `ha`（図版の id が実行の前に置いた本文の数と前の流れの行の数の和に等しいこと）をそれから導く（`root_adr0352_i5_engine_jobsFromT_runs`）。
    `ha` に代わる前提は、図版の id と次の単位の先頭 id を流れの行の数で結ぶ表だけの四つの等式（`hstart`、`hitem`、`houtside`、`hrest`）と、実行が返す表で図版の後の単位の先頭 id が実行の後の本文の数と等しいこと（`hnext`）である。
    `jobsFromT` と Flow.hs の一致は、写した十行の検査（`check-jobs-runs-outer-shape.sh`）で確かめる。
-   残るのは、`hnext`、表だけの四つの等式、ループを始める表とカーソルでの不変条件（`h0`）を本体の表から導くことと、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext` である。
+   `JobsRunsAfter.lean` は、表の値から走査で計算した図版の後の単位の先頭 id（`EngineRun.after`、図版の先頭 id に 1 と脇の段落の行の数を足した値）を定め、実行が返す表で `after` が実行の後の本文の数と等しいことを導く（`root_adr0352_i5_engine_runAtT_after`）。
+   そのために、残る段落がないときに `after` が本文の数と等しいことを `EngineRun.Inv` に加えた不変条件 `EngineRun.InvAfter` を、脇の段落のループで運ぶ。
+   `root_adr0352_i5_engine_jobsFromT_after` は、`hnext` を表だけの等式 `hafter`（ループが表から読む図版の後の単位の先頭 id が `after` と等しいこと）に置き換える。
+   残るのは、`hafter`、表だけの四つの等式、ループを始める表とカーソルでの不変条件（`h0`）を本体の表から導くことと、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext`（`InvAfter` を運ぶ）である。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
