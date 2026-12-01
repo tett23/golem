@@ -19,7 +19,6 @@ main = do
       white = expectJust "white" (rgb 1 1 1)
       sample = expectJust "sample" (rgb (1 / 5) (2 / 5) (3 / 5))
       grayRgb = expectJust "gray" (rgb (1 / 2) (1 / 2) (1 / 2))
-      neutral = expectJust "neutral" (cmyk (1 / 2) (1 / 2) (1 / 2) (1 / 4))
       sample8 = expectJust "sample8" (rgb8 51 102 153)
       sample16 = expectJust "sample16" (rgb16 13107 26214 39321)
   assert "root ADR 0474 I1: black" (0, 0, 0, 1) (cmykComponents (rgbToCmyk black))
@@ -37,7 +36,7 @@ main = do
   assert "root ADR 0474 I1: rgb16 invalid" Nothing (rgb16 65536 0 0)
   mapM_ (\(r, g, b) -> assert "root ADR 0496 I2: rgb8Clamped brings each component into 0 to 255" (rgb8 (clamp r) (clamp g) (clamp b)) (Just (rgb8Clamped r g b))) [(r, g, b) | r <- [-1, 0, 1, 254, 255, 256], g <- [-300, 128, 300], b <- [0, 255]]
   assert "root ADR 0496 I2: Rgb8 is ordered by its components" [(0, 0, 1), (0, 1, 0), (1, 0, 0)] (map rgb8Components (sort [rgb8Clamped 1 0 0, rgb8Clamped 0 0 1, rgb8Clamped 0 1 0]))
-  assert "root ADR 0474 I5: neutral gray" (Just (3 / 8)) (neutralCmykGray neutral)
+  assert "root ADR 0474 I5, root ADR 0495 I3: neutral gray" (3 / 8) (neutralCmykGrayRaw (1 / 2) (1 / 4))
   assert "root ADR 0474 I4: CSS percentage" 128 (percentageToRgb8 50)
   assert "root ADR 0474 I4: PDF half-up" 1 (quantizeHalfUp 1 (1 / 2))
   assert "root ADR 0474 I2: inverse tie-even" (128, 0, 0, 253) (cmyk8Components (rgb8ToCmyk8 (expectJust "tie" (rgb8 1 2 2))))
