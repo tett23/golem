@@ -1,6 +1,6 @@
 # ADR 0493: 宣言した golem-* の依存を、そのコンポーネントのソースで使う
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

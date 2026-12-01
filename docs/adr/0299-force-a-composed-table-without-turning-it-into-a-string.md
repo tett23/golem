@@ -1,6 +1,6 @@
 # ADR 0299: 組んだ表を、文字列にせずに評価しきる
 
-Status: superseded [{"by":["docs/adr/0306-measure-the-residency-of-forcing-a-table-by-heap-profiles.md"],"part":"最大常駐の確かめ方"}]
+Status: superseded [{"by":["docs/adr/0306-measure-the-residency-of-forcing-a-table-by-heap-profiles.md"],"part":"最大常駐の確かめ方"},{"part":"テストのための composedTables","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

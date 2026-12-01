@@ -1,6 +1,6 @@
 # ADR 0434: プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける
 
-Status: superseded [{"part":"文脈と調査した事項の、golem-lsp のライブラリが golem-driver から使うものの一覧","by":["docs/adr/0448-check-font-license-keys-in-golem-project.md"],"kind":"supplement"}]
+Status: superseded [{"part":"文脈と調査した事項の、golem-lsp のライブラリが golem-driver から使うものの一覧","by":["docs/adr/0448-check-font-license-keys-in-golem-project.md"],"kind":"supplement"},{"part":"実装すること の golem-lsp と、実装しないこと の golem-lsp のテストの依存","by":["docs/adr/0494-no-golem-dependency-only-in-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

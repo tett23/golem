@@ -1,6 +1,6 @@
 # ADR 0495: テストのためだけの本体のコードを置かない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

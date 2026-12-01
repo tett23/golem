@@ -1,6 +1,6 @@
 # ADR 0498: golem-project が golem-assemble に依存せずに設定を読むようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

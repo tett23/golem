@@ -1,6 +1,6 @@
 # ADR 0436: 改行しない範囲の S1 を、製品と同じ組版の環境の送りで確かめる
 
-Status: accepted
+Status: superseded [{"part":"実装しないこと の 0314 の検査を残すこと","by":["docs/adr/0494-no-golem-dependency-only-in-tests.md"],"kind":"replace"},{"part":"製品の環境で確かめる の Golem.Typeset.Internal","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

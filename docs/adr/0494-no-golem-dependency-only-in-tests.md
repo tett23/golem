@@ -1,6 +1,6 @@
 # ADR 0494: テストだけが持つ golem-* の依存を置かない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

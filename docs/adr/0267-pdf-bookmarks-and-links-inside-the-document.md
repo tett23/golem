@@ -1,6 +1,6 @@
 # ADR 0267: PDF のしおりと文書の中のリンク
 
-Status: superseded [{"by":["docs/adr/0350-omit-page-link-annotations-from-pdf-x-4.md"],"part":"PDF/X-4 の本文リンク注釈"}]
+Status: superseded [{"by":["docs/adr/0350-omit-page-link-annotations-from-pdf-x-4.md"],"part":"PDF/X-4 の本文リンク注釈"},{"part":"テストのための誤りの差し込み","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
