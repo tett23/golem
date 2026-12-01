@@ -15,7 +15,9 @@
 # I1. The public names of a package are the names in the export lists of
 # the exposed-modules of its library: a name, an operator, the type or class
 # before (..), and the names inside T(a, B); module M re-exports are not
-# names of the package. A module without an export list exports the names
+# names of the package, nor is a name that no module of the package
+# defines (a module of the package name may re-export the names of another
+# package; root ADR 0495 leaves it as it is). A module without an export list exports the names
 # of its top-level type signatures and declarations. A public name is used
 # when it is a word of the product of the package or of a package that
 # depends on it through the build-depends of libraries and executables (the
