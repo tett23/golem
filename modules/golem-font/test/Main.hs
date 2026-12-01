@@ -16,6 +16,7 @@ import Golem.TestSupport.CffRos (withRos)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Parallel (raceFactor)
 import InstanceSpec (instanceTests)
+import NumGlyphs (numGlyphs)
 import RandomFontSpec (metricsChild, randomFontTests)
 import System.Environment (lookupEnv)
 import Test.Tasty
@@ -37,8 +38,12 @@ suite = do
   noto <- BS.readFile notoPath >>= loadFont >>= either (fail . show) pure
   race <- raceFactor
   -- the font files themselves, for the CFF checks (Golem ADR 0357)
-  let cff f = (fontBytes f, fontNumGlyphs f)
-  defaultMain (testGroup "golem-font" [tests race han sans serif noto, cffTests (cff sans) (cff han) (cff noto), randomCffTests, seacTests (cff sans) (cff han) (cff noto), randomFontTests, instanceTests serif (fontBytes sans)])
+  -- the number of the glyphs as FreeType counts it, from the test suite (root ADR 0495, I3)
+  let cff f = (\n -> (fontBytes f, n)) <$> numGlyphs f
+  cffSans <- cff sans
+  cffHan <- cff han
+  cffNoto <- cff noto
+  defaultMain (testGroup "golem-font" [tests race han sans serif noto, cffTests cffSans cffHan cffNoto, randomCffTests, seacTests cffSans cffHan cffNoto, randomFontTests, instanceTests serif (fontBytes sans)])
 
 -- | Noto Serif JP of golem-driver's 蟹工船 fixture, which broken-cmap of scripts/wasm/compare.sh breaks too.
 notoPath :: FilePath
@@ -178,10 +183,11 @@ tests race han sans serif noto =
             f <- loadFont sub >>= either (assertFailure . show) pure
             fontCidSystemInfo f @?= fontCidSystemInfo han
             map (glyphCid f) used @?= map (glyphCid han) used,
-          testCase "I10: the ROS rewritten to Adobe-Japan1-7 is the ROS of the font (docs/adr ADR 0232)" $ do
+          testCase "I10: the ROS rewritten to Adobe-Japan1-7 is the ROS of the font (docs/adr ADR 0232, root ADR 0495 I3)" $ do
             f <- japan1 han
             fontCidSystemInfo f @?= Just (CidSystemInfo "Adobe" "Japan1" 7)
-            fontNumGlyphs f @?= fontNumGlyphs han,
+            n <- numGlyphs f
+            (n @?=) =<< numGlyphs han,
           testCase "I10: a subset of the font of Adobe-Japan1-7 keeps its ROS (docs/adr ADR 0232)" $ do
             f <- japan1 han
             let used = [g | (g, _, _) <- shapeUnits f (shapeRequest "「日本語の組版」、ー。")]
@@ -190,12 +196,13 @@ tests race han sans serif noto =
             s <- loadFont sub >>= either (assertFailure . show) pure
             fontCidSystemInfo s @?= Just (CidSystemInfo "Adobe" "Japan1" 7)
             map (glyphCid s) used @?= map (glyphCid han) used,
-          testCase "a glyph id outside a CID-keyed font is its own CID (docs/adr ADR 0034)" $ do
-            let n = fontNumGlyphs han
+          testCase "a glyph id outside a CID-keyed font is its own CID (docs/adr ADR 0034, root ADR 0495 I3)" $ do
+            n <- numGlyphs han
             map (glyphCid han) [n, n + 1, n + 1000] @?= [n, n + 1, n + 1000]
             glyphCid han 0 @?= 0,
-          testCase "a font that is not CID-keyed gives the glyph id as the CID" $
-            map (glyphCid sans) [0, 1, 2, fontNumGlyphs sans + 3] @?= [0, 1, 2, fontNumGlyphs sans + 3]
+          testCase "a font that is not CID-keyed gives the glyph id as the CID (root ADR 0495 I3)" $ do
+            n <- numGlyphs sans
+            map (glyphCid sans) [0, 1, 2, n + 3] @?= [0, 1, 2, n + 3]
         ],
       concurrencyTests race han noto,
       cmapTests notoPath
