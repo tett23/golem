@@ -120,3 +120,5 @@ sh experiments/pagination-proof/check-jobs-runs-verses-shape.sh
 - 写しの条件（`FlowModel.Ok`、`hkey`、`hcont`、`retain`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の型の `hset`。
 - 詩の `follows`（`probeNext`）と、`fallback` の呼び出しの `follows` は、写しの引数のままである。
   どちらも行の数と番号の前提には現れない。
+
+`hfig`、`hshape`、`typed` は、後の [単位の写しと最初の表](0352-jobs-runs-units-dependencies.md) で定理にした。
