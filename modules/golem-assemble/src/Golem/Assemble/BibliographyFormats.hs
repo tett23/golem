@@ -14,6 +14,7 @@ module Golem.Assemble.BibliographyFormats
     renderBibliographyFragmentsWith,
     renderBibliographyFragmentsDeferring,
     bibliographyEntryParts,
+    bibliographyDoubledPeriods,
   )
 where
 
@@ -142,3 +143,16 @@ absence conditions do not select a number view (root ADR 0480 I5-I7).
 bibliographyPieceNumberNotations :: BibliographyPiece -> [(Text, Notation)]
 bibliographyPieceNumberNotations (BibliographyPiece pieces) =
   [(name, notation) | PNumber (FieldSlot name _) (Just notation) <- pieces]
+
+{- | The fields whose value ends with a period right before a literal that
+starts with one (root ADR 0487), one name per place, in fragment order.
+Omitted pieces are already gone, so the literal is the one written next.
+Field pairs, literal pairs and a literal before a field are not looked at.
+-}
+bibliographyDoubledPeriods :: [BibliographyFragment] -> [Text]
+bibliographyDoubledPeriods fragments =
+  [ name
+  | (BibliographyField name value, BibliographyLiteral next) <- zip fragments (drop 1 fragments),
+    "." `T.isSuffixOf` value,
+    "." `T.isPrefixOf` next
+  ]

@@ -9591,6 +9591,16 @@ Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録
 `chicago-author-date` の論文の巻と号の `33 (1)` の形も、研究文書のとおり未確認である。
 宣言は句読点を自動で直さないので、名の最後がピリオドの著者（`Richard S.`）は、続く片のピリオドと重なって `S..` になる（[root ADR 0480](adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
 
+この重なりは、出力を変えずに警告 G03307 で知らせる（[root ADR 0487](adr/0487-warn-of-a-doubled-period-in-bibliography-entries.md)）。
+一覧の項目と、注に出す文献の書式を組むとき、欄の値が `.` で終わり、その直後の書式の文字列が `.` で始まる箇所ごとに一つ出す。
+差し込みの無い欄の文字列を省いた後の並びで調べ、項目の最後の欄の後と、全角の `．` や `…` では出さない。
+欄どうし、書式の文字列どうし、書式の文字列の後の欄の重なりと、本文の引用の印は調べない。
+一つの本の評価で、一覧の項目ごとと、注に出す文献の出現ごとに数え、出力の形式の数では増やさない。
+位置は G03306 と同じく `style.toml` の先頭とし、メッセージに文献のキーと欄の名前を書く。
+`..` はそのまま出力し、一つにまとめない。
+同梱の `vancouver` の `et-al` は `', et al'` とし、続く `'. '` と合わせて `et al. ` を出す。
+同梱の見本の論文 `samples/papers/honorifics` の文献は、名を `"Richard J"` と書き、見本の CI を diagnostic なしで通す。
+
 宣言を扱うライブラリ API は golem-assemble にある（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 `Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
 型付きの宣言では、一覧の片と文字スタイルは従来の `BibliographyType` と `bsTypes` に保ち、種類ごとの引用の三つの書式は `bsTypeCitations` に保持する。
