@@ -897,6 +897,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/UnitsFrame.olean" "$unitsFrame"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/UnitsFrameBoundary.lean"
 echo "root ADR 0352 I5: written lengths round to the nearest sp, and a turned page's grid lines fit across its type area"
 
+# headingLines and the block of a heading at a paragraph style's pitch.
+headingLinesProof=$root/experiments/pagination-proof/HeadingLines.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$headingLinesProof"; then
+  echo "unproved or unchecked Lean declaration in $headingLinesProof" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/HeadingLines.olean" "$headingLinesProof"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/HeadingLinesBoundary.lean"
+echo "root ADR 0352 I5: a heading takes its given or default least lines, and its block holds it at a paragraph style's pitch"
+
 
 
 

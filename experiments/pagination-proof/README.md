@@ -2158,3 +2158,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 回した枠の行数は 1 以上で、版面が一行を収める限り、その行数は版面に収まり、一行増やすと収まらない。
 `UnitsFrameFonts.hs` は、本体の `toSp` を直接呼び、さまざまな版面で `figurePageFrame` も本体と比べる。
 公理、境界と有限比較の範囲は [長さの換算と回した図版の枠](../../docs/research/0352-units-frame-dependencies.md) に記す。
+
+[HeadingLines.lean](HeadingLines.lean) は、見出しの最少行数 `headingLines` と、段落スタイルの行送りを持つ見出しの区画を書き写す。
+最少行数は、スタイルが与えた値をそのまま使い、なければ階層の既定値を段の行数で抑えた値で、日本語の本では既定値が少ない。
+段落スタイルの行送りを持つ見出しの区画は、最少行数以上で、見出しの行を収める最少の行数を取り、どの揃えでも行をその範囲に置く。
+`HeadingLinesFonts.hs` は、本体の `headingLines` と、組んだ見出しの区画を、このモデルと前の増分の `HeadingBlock` と比べる。
+公理、境界と有限比較の範囲は [見出しの最少行数と段落スタイルの行送り](../../docs/research/0352-heading-lines-dependencies.md) に記す。
