@@ -1,6 +1,6 @@
 # ADR 0173: rc4 の前に、出力を変えずにコードを整理する
 
-Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"整理のプルリクエストがマニュアルの原稿を直して見た目の回帰テストの参照を変えること"}]
+Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"整理のプルリクエストがマニュアルの原稿を直して見た目の回帰テストの参照を変えること"},{"part":"130 行の表と、パッケージの依存の表の golem-project の行","by":["docs/adr/0498-read-style-without-golem-assemble.md"],"kind":"replace"}]
 
 ## 文脈
 

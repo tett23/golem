@@ -1,6 +1,6 @@
 # ADR 0253: ランのシェイピングもメモ化し、メモのキーを短くする
 
-Status: superseded [{"by":["docs/adr/0255-record-what-implementations-decided-on-2026-11-09.md"],"part":"符号つきの特徴、スタイルにない役割のキー、`trieAt` とメモリの見積もり、テストの依存と公開した提供者"}]
+Status: superseded [{"by":["docs/adr/0255-record-what-implementations-decided-on-2026-11-09.md"],"part":"符号つきの特徴、スタイルにない役割のキー、`trieAt` とメモリの見積もり、テストの依存と公開した提供者"},{"part":"テストのための unmemoisedFontProvider","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
