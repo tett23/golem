@@ -16,6 +16,8 @@ module Golem.Preflight.View
     -- and the callers of this module (golem-cli ADR 0008)
     SizeSource (..),
     RuleView (..),
+    RuleGutter (..),
+    frameLineKind,
   )
 where
 
@@ -78,7 +80,9 @@ data PageView = PageView
     -- | nothing but the master page (running head, folio)
     pvBlank :: !Bool,
     -- | The gutter is on the left, or absent on a single page (root ADR 0400).
-    pvGutterLeft :: !(Maybe Bool)
+    pvGutterLeft :: !(Maybe Bool),
+    -- | The page has the other page of its spread (root ADR 0492).
+    pvSpreadPartner :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -137,6 +141,20 @@ data GlyphPart = PartBase | PartRuby | PartKenten | PartWarichu
 data RuleView = RuleView
   { rvKind :: !Text,
     rvWeight :: !Sp,
-    rvRect :: !Rect
+    rvRect :: !Rect,
+    -- | whether the rule decorates a line of a text frame that crosses the gutter (root ADR 0492)
+    rvGutter :: !RuleGutter
   }
   deriving stock (Eq, Show)
+
+{- | What a rule is to the gutter (root ADR 0492): not a decoration of a
+line of a text frame that crosses the gutter; such a decoration on the
+page of its frame; or one drawn again on the other page of the spread,
+which G09012 alone measures.
+-}
+data RuleGutter = RuleInPage | RuleAcrossGutter | RuleAcrossFromPartner
+  deriving stock (Eq, Show)
+
+-- | The kind of a line of a text frame (root ADR 0438), as messages name it.
+frameLineKind :: Text
+frameLineKind = "フレームの行"

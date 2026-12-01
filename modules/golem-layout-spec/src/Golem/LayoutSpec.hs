@@ -12,6 +12,7 @@ module Golem.LayoutSpec
     PageGeometry (..),
     pgBindingRight,
     gutterSideFor,
+    spreadPartner,
     HiddenFolioGeometry (..),
     pageGeometry,
     gutterSide,
@@ -113,6 +114,19 @@ gutterSide bindingRight page
 gutterSideFor :: PageLayout -> Int -> Maybe Side
 gutterSideFor SinglePage _ = Nothing
 gutterSideFor layout p = Just (gutterSide (layout == FacingRight) p)
+
+{- | The other page of the spread of physical page n (from 1) of a book of
+@total@ pages (root ADR 0492): an even page faces the page after it, an
+odd page from the third the page before it; the first page, a last even
+page and every page of single pages (root ADR 0400) have none. The other
+page is on the side of the gutter ('gutterSideFor').
+-}
+spreadPartner :: PageLayout -> Int -> Int -> Maybe Int
+spreadPartner SinglePage _ _ = Nothing
+spreadPartner _ total n
+  | even n && n + 1 <= total = Just (n + 1)
+  | odd n && n >= 3 = Just (n - 1)
+  | otherwise = Nothing
 
 pgBindingRight :: PageGeometry -> Bool
 pgBindingRight = (== FacingRight) . pgLayout

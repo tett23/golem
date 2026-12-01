@@ -516,7 +516,10 @@ data LineRec = LineRec
     -} lrOverfullNoBreak :: !Bool,
     {- | the id of the line of the flow it is drawn for, where it can be the
     destination of a link (docs/adr/0267): not a line drawn again
-    -} lrAnchor :: !(Maybe Int)
+    -} lrAnchor :: !(Maybe Int),
+    {- | whether it is a line of a text frame across the gutter, on the page
+    of its frame or drawn again on the other page of the spread (root ADR 0492)
+    -} lrGutter :: !V.RuleGutter
   }
 
 -- | What one page draws.
@@ -525,7 +528,8 @@ data PageDrawn = PageDrawn
     pdUses :: [GlyphUse],
     pdLines :: [(LineRec, [GlyphUse])],
     pdImages :: [(Rect, PlacedFigure)],
-    pdRules :: [(Text, Rect, Sp)],
+    -- | each with what it is to the gutter (root ADR 0492)
+    pdRules :: [(Text, Rect, Sp, V.RuleGutter)],
     pdBlank :: Bool,
     pdNumber :: Int,
     pdBackgrounds :: [P.Swatch],
@@ -561,7 +565,9 @@ data DrawEnv = DrawEnv
     -- | the page and column where each line of the flow is first drawn (docs/adr ADR 0183)
     deFirstPlace :: Map Int (Int, Int),
     -- | the label of each page (docs/adr/0260)
-    deLabels :: Map Int PageLabel
+    deLabels :: Map Int PageLabel,
+    -- | the number of the pages of the book (root ADR 0492)
+    dePageCount :: Int
   }
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -604,10 +610,13 @@ writeDocumentView tamper version variant inp0 geom fonts layout0 intent =
             deHidden = hiddenFolios inp geom layout,
             deFormRefs = formRefs,
             deFirstPlace = Map.fromListWith (\_ old -> old) [(lid, (poNumber p, poColumn p)) | p <- plPages layout, (_, SLine lid) <- poSlots p],
-            deLabels = layoutLabels inp layout
+            deLabels = layoutLabels inp layout,
+            dePageCount = length (pagesOf (plPages layout))
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith (drawPage env) (pagesOf (plPages layout)) masters
+      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) masters
+      -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
+      clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
       formKeys = nubOrdOn fst [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]]
       formOf = \case
@@ -701,10 +710,12 @@ writeDocumentView tamper version variant inp0 geom fonts layout0 intent =
                   V.pvTrim = Rect 0 0 pw ph,
                   V.pvImages = [V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) | (r, pf) <- pdImages pd],
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
-                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, u <- us],
-                  V.pvRules = [V.RuleView k t r | (k, r, t) <- pdRules pd],
+                  -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
+                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
+                  V.pvRules = [V.RuleView k t r g | (k, r, t, g) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
-                  V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd)
+                  V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
+                  V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
                 }
             swatchName sw = listToMaybe [n | (n, Swatch (c, m, y', k)) <- Map.toList (stSwatches style), P.Swatch c m y' k == sw]
             used' = nub ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
@@ -1135,7 +1146,7 @@ entry :: DrawEnv -> Text -> SrcSpan -> Rect -> Sp -> SetLine -> (LineRec, ([P.Co
 entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [GlyphUse]))
-entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing, drawLineAt env start sl)
+entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage, drawLineAt env start sl)
 
 -- | The underlines and strikethroughs of a line as golem preflight sees them (docs/adr/0270).
 decorationRecords :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Text, Rect, Sp, Maybe P.Swatch)]
@@ -1636,7 +1647,7 @@ textAt env kind anchor name txt =
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
-      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) False Nothing
+      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) False Nothing V.RuleInPage
    in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) (runAtU env (source, V.PartBase, styleSpan) look False False 0 (x0, anY anchor) txt))
   where
     fonts = deFonts env
@@ -1855,9 +1866,11 @@ drawColumn env p =
     vertical = pgVertical (deGeom env)
     gridAt slot = gridLine geom 0 + blockStart env slot
 
--- the columns of a page, its sidenotes and, once, its running head and folio
-drawPage :: DrawEnv -> [PageOutAt Sp] -> Maybe MasterGeometry -> PageDrawn
-drawPage env ps master = case ps of
+{- the columns of a page, its sidenotes, once its running head and folio,
+and the lines of the text frames of the page and of those of the other
+page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
+drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe MasterGeometry -> PageDrawn
+drawPage env clip ps master = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] []
   (p : _) ->
     let n = poNumber p
@@ -1873,15 +1886,30 @@ drawPage env ps master = case ps of
             let (_, snSize', snPitch) = sidenoteMetrics (docStyle inp (spanFile (psSpan ps'))) geom,
             pl' <- psLines ps'
           ]
-        -- the lines of the text frames of the page, as the running head, artifacts (root ADR 0438)
+        -- the lines of the text frames of the page, as the running head, artifacts (root ADR 0438); each across the gutter clipped (root ADR 0492)
         frameParts =
-          [ asArtifact P.Pagination (entryAt envOf "フレームの行" (pfrSpan f) (frameLineStart f r sl) sl)
+          [ if acrossGutter n e then onGutter V.RuleAcrossGutter e else e
           | f <- Map.findWithDefault [] n (plFrames layout),
-            let envOf = if pfrVertical f == pgVertical geom then env else env {deGeom = geom {pgVertical = pfrVertical f}},
-            (r, sl) <- pfrLines f
+            (r, sl) <- pfrLines f,
+            let e = frameEntry f 0 r sl
+          ]
+        {- the lines of the text frames of the other page of the spread that
+        cross its gutter, moved by the width of the page, those that meet
+        the clip, without their links and measured by G09012 alone (root ADR 0492) -}
+        partnerParts =
+          [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = False, lrAnchor = Nothing}, part)
+          | Just m <- [LS.spreadPartner (pgLayout geom) (dePageCount env) n],
+            Just mSide <- [LS.gutterSideFor (pgLayout geom) m],
+            let dx = if mSide == SideRight then negate pw else pw,
+            f <- Map.findWithDefault [] m (plFrames layout),
+            (r, sl) <- pfrLines f,
+            acrossGutter m (frameEntry f 0 r sl),
+            let moved@(movedRec, _) = frameEntry f dx r sl,
+            maybe False (rectsMeet clip) (lrRect movedRec),
+            let (rec, part) = onGutter V.RuleAcrossFromPartner moved
           ]
         columnParts = concat [t | (t, _, _, _) <- columns]
-        allParts = columnParts <> sidenoteParts <> masterParts <> frameParts
+        allParts = columnParts <> sidenoteParts <> masterParts <> frameParts <> partnerParts
         images = concat [snd f | (_, f, _, _) <- columns]
         rules = concat [snd r | (_, _, r, _) <- columns]
         backs = concat [fst b | (_, _, _, b) <- columns]
@@ -1891,7 +1919,7 @@ drawPage env ps master = case ps of
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = rules <> [(k, r, t) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec],
+            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
@@ -1902,6 +1930,19 @@ drawPage env ps master = case ps of
     inp = deInput env
     geom = deGeom env
     layout = deLayout env
+    pw = fst (pgPageSize geom)
+    -- a line of a frame in its writing mode, moved by dx (root ADR 0438, root ADR 0490)
+    frameEntry f dx r sl =
+      let envOf = if pfrVertical f == pgVertical geom then env else env {deGeom = geom {pgVertical = pfrVertical f}}
+       in asArtifact P.Pagination (entryAt envOf V.frameLineKind (pfrSpan f) (first (+ dx) (frameLineStart f r sl)) sl)
+    -- whether the face of a line on page k sticks out past its gutter (root ADR 0492)
+    acrossGutter k (rec, _) = case (LS.gutterSideFor (pgLayout geom) k, lrRect rec) of
+      (Just SideRight, Just r) -> rectX r + rectW r > pw
+      (Just SideLeft, Just r) -> rectX r < 0
+      _ -> False
+    -- a line across the gutter, clipped (root ADR 0492)
+    onGutter g (rec, (cs, us)) = (rec {lrGutter = g}, ([P.Artifact k [P.Clipped clip ms] | P.Artifact k ms <- cs], us))
+    rectsMeet (Rect x y w h) (Rect x' y' w' h') = x < x' + w' && x' < x + w && y < y' + h' && y' < y + h
 
 {- the band of a paragraph or heading rule in a column (golem-driver ADR
 0027): along the line from the start of the column and start-indent,

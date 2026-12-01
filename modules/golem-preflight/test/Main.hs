@@ -39,7 +39,7 @@ manifestSpan = mkSpan (FileId 8) 0 0
 srcSpan = mkSpan (FileId 0) 10 20
 
 emptyPage :: Int -> PageView
-emptyPage n = PageView n trim [] [] [] [] False (Just (odd n))
+emptyPage n = PageView n trim [] [] [] [] False (Just (odd n)) False
 
 emptyView :: View
 emptyView =
@@ -484,6 +484,36 @@ checkTests =
       map diagSeverity ds @?= [Warning]
       lookup "pdf-pages" (concatMap diagFacts ds) @?= Just (FactInts [1, 2, 3, 4])
       assertBool (show ds) (all (\d -> "ノンブル" `T.isInfixOf` diagMessage d && "地" `T.isInfixOf` diagMessage d) ds),
+    testCase "root ADR 0492 I5, I6: a line of a text frame across the gutter of a page with the other page of its spread is not measured at the gutter" $ do
+      -- page 2 has its gutter on the right (128mm), page 3 on the left (0)
+      let frameLine x w y = LineView (Rect (mm x) (mm y) (mm w) (mm 3)) "フレームの行" srcSpan Nothing
+          edgesOf p ls = [(T.isInfixOf "のど" m, T.isInfixOf "天" m, T.isInfixOf "小口" m) | d <- only "G09012" (check printRules (withPages [p {pvLines = ls}])), let m = diagMessage d]
+          paired n = (emptyPage n) {pvSpreadPartner = True}
+      -- across the gutter by 10mm, on both pages of the spread
+      edgesOf (paired 2) [frameLine 100 38 100] @?= []
+      edgesOf (paired 3) [frameLine (-10) 38 100] @?= []
+      -- across by 1sp
+      edgesOf (paired 2) [LineView (Rect (mm 100) (mm 100) (mm 28 + 1) (mm 3)) "フレームの行" srcSpan Nothing] @?= []
+      -- without the other page: the gutter as before
+      edgesOf (emptyPage 2) [frameLine 100 38 100] @?= [(True, False, False)]
+      -- touching the gutter, or stopping 1mm before it: as before
+      edgesOf (paired 2) [frameLine 100 28 100] @?= [(True, False, False)]
+      edgesOf (paired 2) [frameLine 100 27 100] @?= [(True, False, False)]
+      -- a line of the body across the gutter: as before
+      edgesOf (paired 2) [LineView (Rect (mm 100) (mm 100) (mm 38) (mm 3)) "本文の行" srcSpan Nothing] @?= [(True, False, False)]
+      -- across the gutter and the head: the head, on both pages
+      edgesOf (paired 2) [frameLine 100 38 181] @?= [(False, True, False)]
+      edgesOf (paired 3) [frameLine (-10) 38 181] @?= [(False, True, False)]
+      -- across the gutter and near the fore-edge: the fore-edge
+      edgesOf (paired 3) [frameLine (-10) 137 100] @?= [(False, False, True)],
+    testCase "root ADR 0492 I5, I6, I7: the underline of a line of a text frame across the gutter is not measured at the gutter, and the one drawn again on the other page is not G09018" $ do
+      let underline g = RuleView "下線" (pt 0.2) (Rect (mm 100) (mm 100) (mm 38) (pt 0.2)) g
+          paired = (emptyPage 2) {pvSpreadPartner = True}
+          codes p rs = [c | d <- check printRules (withPages [p {pvRules = rs}]), let DiagnosticCode c = diagCode d, c `elem` ["G09012", "G09018"]]
+      codes paired [underline RuleAcrossGutter] @?= ["G09018"]
+      codes paired [underline RuleAcrossFromPartner] @?= []
+      codes paired [underline RuleInPage] @?= ["G09012", "G09018"]
+      codes (emptyPage 2) [underline RuleAcrossGutter] @?= ["G09012", "G09018"],
     testCase "G09012: a line well inside is not reported" $
       only "G09012" (check printRules (withPages [(emptyPage 1) {pvLines = [LineView (Rect (mm 20) (mm 20) (mm 50) (mm 3)) "本文の行" srcSpan Nothing]}])) @?= [],
     testCase "G09013: an overfull line, in mm to two decimals rounded up, at the box that crosses the measure (docs/adr ADR 0103, ADR 0210)" $ do
@@ -522,11 +552,11 @@ checkTests =
       only "G09017" (check printRules v) @?= []
       map diagMessage (only "G09017" (check printRules {ruBlankPages = LevelWarning} v)) @?= ["空白のページです（PDF の 1、3 ページ目）"],
     testCase "G09018: 0.2pt is too thin in print, 0.3pt is not" $ do
-      let at w = length (only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (pt w) (Rect (mm 20) (mm 20) (mm 50) (pt w))]}])))
+      let at w = length (only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (pt w) (Rect (mm 20) (mm 20) (mm 50) (pt w)) RuleInPage]}])))
       at 0.2 @?= 1
       at 0.3 @?= 0,
     testCase "G09018: a line of 0.06mm is told apart from the threshold of 0.1mm (docs/adr ADR 0103)" $ do
-      let ds = only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (mm 0.06) (Rect (mm 20) (mm 20) (mm 50) (mm 0.06))]}]))
+      let ds = only "G09018" (check printRules (withPages [(emptyPage 1) {pvRules = [RuleView "表の罫線" (mm 0.06) (Rect (mm 20) (mm 20) (mm 50) (mm 0.06)) RuleInPage]}]))
       map diagMessage ds @?= ["線が細すぎます: 表の罫線（0.06mm、0.10mm 未満、PDF の 1 ページ目）"],
     testCase "twelve pages: ten are listed, then ほか 2 ページ" $ do
       pagesPhrase [1 .. 12] @?= "PDF の 1、2、3、4、5、6、7、8、9、10 ページ目ほか 2 ページ"

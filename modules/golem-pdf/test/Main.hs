@@ -363,6 +363,9 @@ marksTests tinyJpeg =
                   Rect (-8192) (-(o + l)) 16384 l,
                   Rect (-b - 8192) (-(o + l)) 16384 l
                 ],
+        testCase "root ADR 0492 I4: clipped marks are inside q, the rectangle, W n, and Q" $
+          contentStream Map.empty Map.empty [Clipped (Rect (-3 * 65536) (-3 * 65536) (20 * 65536) (30 * 65536)) [Rule (Rect 0 0 65536 65536)]]
+            @?= "q -3 -3 20 30 re W n\n0 0 1 1 re f\nQ\n",
         testCase "a filled disc is four cubic curves, the control points 0.5523 of the radius away (golem-driver ADR 0028)" $
           contentStream Map.empty Map.empty [Disc (10 * 65536) (10 * 65536) (2 * 65536)]
             @?= "12 10 m\n12 11.1046 11.1046 12 10 12 c\n8.8954 12 8 11.1046 8 10 c\n8 8.8954 8.8954 8 10 8 c\n11.1046 8 12 8.8954 12 10 c\nf\n",
