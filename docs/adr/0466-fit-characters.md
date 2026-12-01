@@ -1,6 +1,6 @@
 # ADR 0466: 段落スタイルの fit-characters で字取りを組む
 
-Status: accepted
+Status: superseded [{"part":"テストのための公開の fitItems","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

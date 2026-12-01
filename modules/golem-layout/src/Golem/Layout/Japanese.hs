@@ -37,6 +37,8 @@ module Golem.Layout.Japanese
     displayedInlines,
     composeInlinesTree,
     fitItems,
+    FitEnds (..),
+    fitItemsWith,
     softHyphenSites,
     SoftHyphenNote (..),
     trailingSpaces,
@@ -559,7 +561,24 @@ odd sp after it. Nothing breaks the line but its end, and nothing in it
 stretches, shrinks, expands or sticks out.
 -}
 fitItems :: ComposeEnv -> Sp -> [Item] -> Maybe ([Item], Int -> Int)
-fitItems env w items0
+fitItems = fitItemsWith (FitEnds False False False)
+
+{- | How 'fitItemsWith' takes the ends of the items of a set line (root ADR
+0491): the penalty that ends them, with its width (a hyphen), as a
+grapheme of its own, and the box that sticks out at the start or at the
+end as a part of the grapheme next to it, so that the space is spread
+over the other graphemes and the box keeps sticking out.
+-}
+data FitEnds = FitEnds
+  { fitHyphen :: !Bool,
+    fitHangStart :: !Bool,
+    fitHangEnd :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | 'fitItems' with the ends of a set line taken as given.
+fitItemsWith :: FitEnds -> ComposeEnv -> Sp -> [Item] -> Maybe ([Item], Int -> Int)
+fitItemsWith ends env w items0
   | null graphemes = Just (items0, id)
   | natural > w = Nothing
   | otherwise = Just (map snd out, at)
@@ -577,9 +596,17 @@ fitItems env w items0
         | gw <= 0 -> []
         | k `elem` [WordSpaceGlue, OtherGlue] -> [Left [(Just i, spacer gw)]]
         | otherwise -> [Right (Just i, spacer gw)]
+      -- the hyphen that ends a set line (root ADR 0491)
+      Penalty {itemWidth = pw} | fitHyphen ends, i == length body - 1, pw > 0 -> [Left [(Just i, it)]]
       Penalty {} -> []
-    -- the graphemes, each with the glue that goes with it
-    graphemes = place [] [] tokens
+    -- the graphemes, each with the glue that goes with it; a box that sticks out with the one next to it
+    graphemes = hangEnd (hangStart (place [] [] tokens))
+    hangStart = \case
+      a : b : rest | fitHangStart ends -> (a <> b) : rest
+      gs -> gs
+    hangEnd gs = case reverse gs of
+      a : b : rest | fitHangEnd ends -> reverse ((b <> a) : rest)
+      _ -> gs
     place acc lead = \case
       Left g : rest -> place ((lead <> g) : acc) [] rest
       Right a : rest -> case acc of

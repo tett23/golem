@@ -1,6 +1,6 @@
 # ADR 0242: Alloy のモデルの重いコマンドを毎晩走らせる
 
-Status: accepted
+Status: superseded [{"part":null,"by":["docs/adr/0499-remove-alloy-after-the-lean-proof.md"],"kind":"replace"}]
 
 ## 文脈
 

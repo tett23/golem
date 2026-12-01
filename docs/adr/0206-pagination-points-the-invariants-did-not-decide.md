@@ -1,6 +1,6 @@
 # ADR 0206: 改ページの不変条件の述語が判定しなかった仕様の点を決める
 
-Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"境界の表の段落の行の数 C、C + 1"}]
+Status: superseded [{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"境界の表の段落の行の数 C、C + 1"},{"part":"9. 文書 の Alloy のモデルの述語とコマンド","by":["docs/adr/0499-remove-alloy-after-the-lean-proof.md"],"kind":"replace"}]
 
 ## 文脈
 

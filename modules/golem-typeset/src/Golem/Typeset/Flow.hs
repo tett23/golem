@@ -2871,6 +2871,7 @@ layoutAlign = \case
       ParaFullyJustified -> A.Justified Nothing
       ParaTowardsSpine -> A.Ragged A.LineStart
       ParaAwayFromSpine -> A.Ragged A.LineStart
+      ParaDistributed -> A.Distributed
 
 -- | Whether the lines of a unit go towards the spine (True) or away from it (False) (docs/adr/0189).
 spineOf :: UnitKind -> Maybe Bool
@@ -3767,7 +3768,7 @@ composeUnit fe widths lineWidth lineStart u =
         _ -> (textItems1, anchors0)
       noFill x = if isFillGlue x then Penalty 0 infPenalty NoHyphen else x
       items = marker <> textItems
-      breaks = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) actualWidth items
+      breaks = breakUnit env u (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) actualWidth items
       lines' = padDropLines (maybe 0 fst inset) actualWidth (brLines breaks)
    in Composed lines' (unitNotes fe u anchors) (unitSidenotes fe u shift anchors) (unitMarks fe u shift anchors) anchors items shift (brPositions breaks) 0 False Nothing inset (maybe 0 (\(_, _, its, _) -> length (takeWhile (\case Box 0 _ -> True; _ -> False) its)) capComposition) corrections
 
@@ -3924,6 +3925,55 @@ unitFitted fe u = case unitFit u of
   Just n | not (fitBroken u) -> let env = unitTextEnv fe u in fitItems env (fitWidth n u) (fst (composeInlines env (uInlines u)))
   _ -> Nothing
 
+{- | The items of a unit broken into lines by its alignment
+('A.breakAligned'); the lines of a distributed paragraph spread
+('distributeLine') and their boxes of [distribute] opened after (root
+ADR 0491).
+-}
+breakUnit :: ComposeEnv -> Unit -> Params -> (Int -> Sp) -> [Item] -> Breaks
+breakUnit env u ps width items =
+  let a = unitAlign u
+      breaks = A.breakAligned a ps width items
+   in if a == A.Distributed then breaks {brLines = map (flattenLine . distributeLine env) (brLines breaks)} else breaks
+
+{- | A set line of a distributed paragraph (root ADR 0491): what the line
+leaves, its natural width counted as 'A.lineSlack' counts it, spread
+between its graphemes as fit-characters spreads them ('fitItemsWith'),
+the hyphen at its end a grapheme, the punctuation that sticks out kept
+sticking out and left out of the graphemes. A line with a fill, and one
+that shrinks, as it is. The items of the line keep their number for
+'lineIndexOfItems': those added are marked as opened, those taken out
+stand as penalties of no width at the start.
+-}
+distributeLine :: ComposeEnv -> Line -> Line
+distributeLine env l
+  | any isFillGlue its || rest < 0 = l
+  | otherwise = case fitItemsWith (FitEnds True (protS > 0) (protE > 0)) env width its of
+      Just (fitted, _) -> l {lineItems = counted fitted, lineRatio = 0, lineExpansion = 0, lineOverflow = 0}
+      Nothing -> l
+  where
+    its = lineItems l
+    (protS, protE) = lineProtrusion l
+    (edgeS, edgeE) = lineEdge l
+    lastIx = length its - 1
+    isPenalty = \case
+      Penalty {} -> True
+      _ -> False
+    natural = sum [itemWidth it | (i, it) <- zip [0 :: Int ..] its, not (isPenalty it) || i == lastIx] - protS - protE + edgeS + edgeE
+    rest = lineTarget l - natural
+    width = lineTarget l + protS + protE - edgeS - edgeE
+    before = length (filter (not . isOpened) its)
+    counted xs =
+      let extra = length xs - before
+          openable = \case
+            Box _ c -> isNothing (bcInner c)
+            _ -> False
+          mark n = \case
+            [] -> []
+            x@(Box w c) : more | n > 0, openable x -> Box w c {bcInner = Just (0, [])} : mark (n - 1) more
+            x : more -> x : mark n more
+       in if extra >= 0 then reverse (mark extra (reverse xs)) else replicate (negate extra) (Penalty 0 infPenalty NoHyphen) <> xs
+
 {- | The align of a fitted line (root ADR 0466): ragged, put as the align
 puts the last line of a paragraph; fully justified at the start, and
 towards and away from the spine as they are.
@@ -3934,6 +3984,8 @@ fitAlign = \case
   ParaCenterJustified -> ParaCenter
   ParaRightJustified -> ParaRight
   ParaFullyJustified -> ParaLeft
+  -- root ADR 0491
+  ParaDistributed -> ParaLeft
   a -> a
 
 -- | An anchor at the item an item went to.
@@ -5315,7 +5367,7 @@ rebreakComposed :: FlowEnv -> Unit -> (Int -> Sp) -> Int -> Composed -> Composed
 rebreakComposed fe u width start source =
   let boxed = isJust (uBox u)
       params = if boxed then (feParams fe) {pProtrusion = compProtrusion (stComposition (piStyle (feInput fe)))} else feParams fe
-      result = A.breakAligned (unitAlign u) (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) width (drop start (cItems source))
+      result = breakUnit (unitTextEnv fe u) u (adjustedParams (uStyle u) (case uKind u of UHeading {} -> Nothing; _ -> uParaStyle u) params) width (drop start (cItems source))
    in source {cLines = brLines result, cBreakPositions = map (+ start) (brPositions result), cItemStart = start, cReflowed = True, cActualIndents = Nothing, cDropInset = Nothing, cDropCorrections = []}
 
 itemAfterBreak :: Composed -> Int -> Int

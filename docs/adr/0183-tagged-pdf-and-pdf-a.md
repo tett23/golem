@@ -1,6 +1,6 @@
 # ADR 0183: タグ付き PDF と、PDF/A-2a と PDF/UA-1 への準拠
 
-Status: superseded [{"by":["docs/adr/0216-drawn-content-missing-from-the-structure-tree-is-an-error.md"],"part":"構造の木にない内容の扱い"},{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"CI の ICC プロファイル、最初の見出しの G07103 のメッセージ、校正のコメントの行"},{"by":["docs/adr/0215-ref-number-and-ref-title-as-reference.md"],"note":"で実装","part":"`[ref-number]` と `[ref-title]` の `Reference`"},{"by":["docs/adr/0227-draw-the-glyphs-of-a-box-in-the-order-of-its-text.md"],"part":"一つの葉の中の字形の順"},{"by":["docs/adr/0244-take-verapdf-off-the-critical-path-of-ci.md"],"part":"CI の `verapdf` の待ち方"}]
+Status: superseded [{"by":["docs/adr/0216-drawn-content-missing-from-the-structure-tree-is-an-error.md"],"part":"構造の木にない内容の扱い"},{"by":["docs/adr/0211-record-what-implementations-decided-found-by-the-review-of-2026-11-08.md"],"part":"CI の ICC プロファイル、最初の見出しの G07103 のメッセージ、校正のコメントの行"},{"by":["docs/adr/0215-ref-number-and-ref-title-as-reference.md"],"note":"で実装","part":"`[ref-number]` と `[ref-title]` の `Reference`"},{"by":["docs/adr/0227-draw-the-glyphs-of-a-box-in-the-order-of-its-text.md"],"part":"一つの葉の中の字形の順"},{"by":["docs/adr/0244-take-verapdf-off-the-critical-path-of-ci.md"],"part":"CI の `verapdf` の待ち方"},{"part":"テストのための構造木の文字列","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

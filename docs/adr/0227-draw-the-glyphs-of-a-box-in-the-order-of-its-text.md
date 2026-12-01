@@ -1,6 +1,6 @@
 # ADR 0227: 一つの箱の字形を、書体ごとにまとめず、原稿の字の順に内容のストリームに描く
 
-Status: accepted
+Status: superseded [{"part":"テストのための葉のテキスト","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

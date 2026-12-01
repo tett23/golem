@@ -266,7 +266,7 @@ space-after = 1
 | [code: indent] | すべての行の始まりの字下げです。既定は [code: "0zw"] です。 |
 | [code: first-line-indent] | 最初の行に [code: indent] へ加える字下げです。負の値はぶら下げになります。[code: indent] との和は 0 以上にします。既定は [code: "0zw"] です。 |
 | [code: end-indent] | すべての行の終わりの側の字下げです。縦組みでは地からの距離です。既定は [code: "0zw"] です。 |
-| [code: align] | 行揃えです。[code: "left"]、[code: "center"]、[code: "right"]、[code: "left-justified"]、[code: "center-justified"]、[code: "right-justified"]、[code: "fully-justified"]、[code: "towards-spine"]、[code: "away-from-spine"] のどれかを書きます。縦組みでは [code: "left"] が天付き、[code: "right"] が地付きです。最後の二つは見開きモードの横組みの本でだけ書けます。既定は [code: "left-justified"] です。 |
+| [code: align] | 行揃えです。[code: "left"]、[code: "center"]、[code: "right"]、[code: "left-justified"]、[code: "center-justified"]、[code: "right-justified"]、[code: "fully-justified"]、[code: "towards-spine"]、[code: "away-from-spine"]、[code: "distributed"] のどれかを書きます。縦組みでは [code: "left"] が天付き、[code: "right"] が地付きです。[code: "towards-spine"] と [code: "away-from-spine"] は見開きモードの横組みの本でだけ書けます。[code: "distributed"] は、どの行も字のあいだを均等に空けて行いっぱいに組みます。既定は [code: "left-justified"] です。 |
 | [code: line-pitch] | [code: "auto"]（既定）は版面の行送りです。自由な配置では正の寸法も書けます。[code: zw] はその段落の文字の大きさを基準とします。 |
 | [code: line-breaks] | [code: "keep"] にすると、段落の中の改行を行の区切りにします。既定は [code: "join"] です。 |
 | [code: space-between] | 同じ段落スタイルの段落が続くときに、あいだに追加するアキです。0 以上の整数行を使い、自由な配置では 0 以上の寸法も書けます。既定は [code: 0] です。 |

@@ -1,6 +1,6 @@
 # ADR 0034: unsafePerformIO を減らし、残すものを検査で固定する
 
-Status: accepted
+Status: superseded [{"part":"watToWasm","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
