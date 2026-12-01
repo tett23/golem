@@ -1166,6 +1166,17 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsSteps.olean" "$jobsSteps"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsStepsBoundary.lean"
 echo "root ADR 0352 I5: jobsFrom places the lines and figures of its pieces in order, its pieces but the runs derived for any flows"
 
+# What the run of a figure (runJob) places, whatever flows precede the figure.
+sh "$root/experiments/pagination-proof/check-jobs-runs-shape.sh"
+jobsRuns=$root/experiments/pagination-proof/JobsRuns.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRuns"; then
+  echo "unproved or unchecked Lean declaration in $jobsRuns" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRuns.olean" "$jobsRuns"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsBoundary.lean"
+echo "root ADR 0352 I5: a run of a figure places its prefix's lines and figures, the figure and lines numbered on from the text, given the premises of the paragraphs beside it"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
