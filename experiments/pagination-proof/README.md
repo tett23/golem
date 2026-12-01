@@ -1718,8 +1718,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    段落が渡す表と先頭 id を読む表と Flow.hs の一致は、写した二行の検査（`check-jobs-runs-next-shape.sh`）で確かめる。
    `JobsRunsStart.lean` は、実行を始める表で不変条件が成り立つこと（`h0`）を、値のあるキーが段落であること、添字の列が `besideParagraphs` の写し `besideGo` の列であること、図版の id が図版の先頭 id（`EngineRun.ownerFirst`）であることから導く（`root_adr0352_i5_engine_h0`）。
    `runJob` の `paras` と `besideParagraphs` の一致は、写した五行の検査（`check-jobs-runs-start-shape.sh`）で確かめる。
-   残るのは、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext` である。
-   図版の id が実行の前に置いた本文の数と等しいこと（`ha`）を導く、表を図版の実行の間で渡す `jobsFrom` の写しも残る。
+   `JobsRunsOuter.lean` は、図版の実行が返した表を次の実行に渡す `jobsFrom` と `itemJobs` の写し（`jobsFromT`、`itemJobsT`）を定める。
+   表が次の単位に与える先頭 id がカーソルの本文の数と等しいことをループの不変条件として運び、各実行の前提 `ha`（図版の id が実行の前に置いた本文の数と前の流れの行の数の和に等しいこと）をそれから導く（`root_adr0352_i5_engine_jobsFromT_runs`）。
+   `ha` に代わる前提は、図版の id と次の単位の先頭 id を流れの行の数で結ぶ表だけの四つの等式（`hstart`、`hitem`、`houtside`、`hrest`）と、実行が返す表で図版の後の単位の先頭 id が実行の後の本文の数と等しいこと（`hnext`）である。
+   `jobsFromT` と Flow.hs の一致は、写した十行の検査（`check-jobs-runs-outer-shape.sh`）で確かめる。
+   残るのは、`hnext`、表だけの四つの等式、ループを始める表とカーソルでの不変条件（`h0`）を本体の表から導くことと、所有者と呼び出しの前提 `EngineRun.Ok`（`hsize` を含む）と、詩の欄 `stanzaNext` である。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
