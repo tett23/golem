@@ -1155,6 +1155,17 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/PartsFirstIds.olean" "$partsFirstIds"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PartsFirstIdsBoundary.lean"
 echo "root ADR 0352 I5: the breaker of parts numbers a re-broken paragraph from an unchanged first ID, so I5_parts_lines holds without hb"
 
+# The premise JobsLines of jobsFrom, with figures, for the flows between the figures of causalFreeFlow.
+sh "$root/experiments/pagination-proof/check-jobs-steps-shape.sh"
+jobsSteps=$root/experiments/pagination-proof/JobsSteps.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsSteps"; then
+  echo "unproved or unchecked Lean declaration in $jobsSteps" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsSteps.olean" "$jobsSteps"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsStepsBoundary.lean"
+echo "root ADR 0352 I5: jobsFrom places the lines and figures of its pieces in order, its pieces but the runs derived for any flows"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

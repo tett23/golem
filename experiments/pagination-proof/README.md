@@ -1687,6 +1687,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    総デメリットの等しい経路から最後の行の fitness と前の改行の列で選ぶ規則は、照合の入力でも区別されていない。
 2. `causalFreeFlow` のループの、任意の入力についての行の過不足と順序。
    `I5_itemJobs_lines` と `I5_jobsFrom_lines` は前提 `JobsLines` を置き、前提なしの `I5_causal_jobsFrom_lines` は `CausalBoundary.lean` の 4864 個の原稿についての定理である。
+   `JobsLines` は各ピースが図版を置かないことも求めるので、図版の間に浮動する図版や表を挟む原稿には当てはまらない。
+   `JobsSteps.lean` は、各ピースが置く行と図版を合わせて扱う前提 `JobsSteps` を定め、その下で `jobsFrom` が各ピースの行と図版を一度ずつ順に置くこと（`I5_jobsFrom_steps`）を証明し、`JobsLines` から `JobsSteps` を導く。
+   golem-typeset の `jobsFrom` と `itemJobs` の形の `engineJobs` では、図版の間の流れを `stepPhysicalCursor` の写しで進め、リスト項目を `retainPhysicalPart` の写しで保持する。
+   `root_adr0352_i5_engine_jobs_steps` は、図版の実行（`runJob`）を除く四つのピースと保持について、どの流れでも `JobsSteps` の条件を導く。
+   この形で残る前提は、図版の実行が置く行と図版についての条件 `hr` だけで、`engineJobs` と Flow.hs の一致は写した五行の検査（`check-jobs-steps-shape.sh`）で確かめる。
    `I5_stanza_lines` は `fallback` と `hold` についての仮定を置く。
    `I5_parts_lines` の前提 `hb`（改行し直しても段落の最初の行の id が変わらないこと）は、`causalFreeFlow` の `parts` の改行器の写し `PartsFirstIds.engineBreaker` について解消した。
    `engineBreaker` は、組み直した段落を表の値に置き換え（`Map.adjust` と `rebuild`）、`numberComposedFlow` と `besideFirsts` の二段階の走査で読んだ先頭 id に確定済みの行数を足して、`numberedLines` と同じく連番を振る。
@@ -1694,7 +1699,7 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `root_adr0352_i5_engine_parts_lines` は、この改行器について `hb` を置かずに `I5_parts_lines` の結論を導く。
    残る前提は、所有する本文のキーの条件（`typed`、`figure`、`earlier`、`selected`）と、後続を保持する処理が行を置かないこと（`hh`）である。
    `engineBreaker` と Flow.hs の改行器の一致は定理ではなく、`PartsFirstIdsFonts.hs` の 75 件の組み直しと、写した三行が Flow.hs にそのままあることの検査で確かめる。
-   欠けているのは、`JobsLines` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
+   欠けているのは、`JobsSteps` の図版の実行の条件 `hr` と `I5_stanza_lines` の仮定を golem-typeset の改行器と後続の判定から導く定理と、所有キーの条件を本体の表から導く接続である。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
    `markBookParts` の定義の項と表、入れ子のリスト、段組みが二つ以上の段、本文と行送りの違う段落スタイル、脚注を区切りと並べた原稿は、照合していない。
@@ -1813,6 +1818,9 @@ cabal build golem-layout golem-driver:tests
 sh experiments/pagination-proof/check.sh
 ```
 
+CI では、`.github/workflows/pagination-proof.yml` が毎日一回と手で始めたときに、全パッケージを組んでから `check.sh` を動かす（[root ADR 0485](../../docs/adr/0485-run-the-pagination-proof-at-night.md)）。
+プルリクエストの CI では動かないので、本体の関数の形を変えたときは手元で `check.sh` を動かす。
+
 `check.sh` は、境界入力、自由な配置の境界入力、区切り、キャプションの評価値と実フォントの照合で `cabal exec` から `runghc` を呼ぶので、先に golem-layout をビルドしておく。
 区切りとキャプションの実フォントの照合は golem-driver のテストの `Support.hs` を読み込むので、golem-driver のテストもビルドしておく。
 照合に使う GHC は、`dist-newstyle/cache/plan.json` の `compiler-id` から選ぶ。
@@ -1842,6 +1850,9 @@ sh experiments/pagination-proof/check.sh
 `PartsFirstIds.lean` は `PriorUnitCounts.olean` と `PartsNumberedOutput.olean` を読み込み、`parts` の改行器の写しについて前提 `hb` を導き、`PartsFirstIdsBoundary.lean` の 26 件で連番と先頭 id を検査する。
 `PartsFirstIdsFonts.hs` は、実フォントの原稿で段落を組み直し、本体の `numberComposedFlow` と `numberedLines` が振る id をモデルと 75 件で比べる。
 前提と残りは [組み直した段落の先頭 id の依存調査](../../docs/research/0352-parts-first-ids-dependencies.md) に記録する。
+`JobsSteps.lean` は `CausalBoundary.olean` を読み込み、行と図版を合わせた `jobsFrom` の前提と、`engineJobs` の四つのピースの条件を検査する。
+`JobsStepsBoundary.lean` は、リスト項目の有無と並びの 35 通りで `jobsFrom` のピースの列を比べ、`check-jobs-steps-shape.sh` は写した五行を Flow.hs と比べる。
+前提と残りは [図版の間の流れのピースの依存調査](../../docs/research/0352-jobs-steps-dependencies.md) に記録する。
 `CausalFirstIds.lean` は、採番の算術部分だけをほかのモデルを読み込まずに検査する。
 `BuiltFirstIds.lean` はその出力を読み込み、二段階の走査と 648 入力、対照の 2 件を検査する。
 `NumberedPayload.lean` は `Physical.olean` を読み込み、既成行の採番と ID の射影、分割する先頭の行の内容を検査する。

@@ -507,6 +507,11 @@ rest のテストの後にも、ビルド済みの計画との要素の一覧を
 文法の証明の入力（`modules/golem-parser/grammar/Golem.hpeg` と `experiments/parser-fmt-proof/grammar/`）を変えるプルリクエストでは、作業者がそのブランチで `workflow_dispatch` を一度動かし、結果をプルリクエストの本文に書く。
 CI は、これを強制しない。
 
+ページ分割の証明の検査（`experiments/pagination-proof/check.sh`）は、ワークフロー `.github/workflows/pagination-proof.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で動かす（[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md)）。
+`ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
+ジョブは、Lean 4.7.0 と GHC 9.10.3 を用意し、`cabal build all` で全パッケージを組んでから `check.sh` を動かし、120 分で打ち切る。
+失敗した夜間の実行は、メンテナーへの知らせになり、その日のマージから原因を探して直す。
+
 四つのスイート golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test は、一つだった golem-driver-test を領域ごとに分けたもので、テストの名前と数は分ける前と同じである（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I1）。
 四つは、共通の stanza `driver-suite` の設定と依存を読み、テストを助けるモジュール（`Support` と、ほかのモジュールが読む `PdfSpec`、`LinkSpec` などの `*Spec` のモジュール）を、それぞれの `other-modules` に挙げて組む。
 テストを助けるモジュールをパッケージの内部のライブラリにしないので、テストだけの依存の検査（`scripts/ci/test-only-deps.sh`）は変わらない。
