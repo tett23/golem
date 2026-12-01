@@ -3,6 +3,7 @@ module Golem.Assemble.BibliographyCitations
   ( BibliographyCitationUse (..),
     BibliographyCitationRecord (..),
     formatBibliographyCitationMark,
+    bibliographyCitationMarkDoubledPeriods,
   )
 where
 
@@ -61,15 +62,25 @@ formatBibliographyCitationMark global input = do
             [] -> (Nothing, Nothing)
       pure (authorSortKey separator reading person, citationYear pair)
     citation (item, value) = do
-      let suffix = bcrYearSuffix value
-          style = bcrStyle value
-          ordinary = if citationYearOnly item then formatBibliographyYearCitationWithSuffix suffix else formatBibliographyCitationWithSuffix suffix
-          formatter
-            | bsCitationMode style /= Just "note" = ordinary
-            | otherwise = case bcrUse value of
-                BibliographyInitialCitation -> ordinary
-                BibliographySubsequentCitation firstNote -> formatBibliographySubsequentCitationWithSuffix suffix firstNote
-                BibliographyDeferredSubsequentCitation target number -> formatBibliographyDeferredSubsequentCitationWithSuffix suffix (target, number)
-      pieces <- formatter style (bcrNumber value) (citLocator item) (bcrRecord value)
+      pieces <- formatBibliographyCitationFormWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)
       let literal inlines = [CiteText text | let text = foldMap inlineText inlines, text /= ""]
       pure (literal (citPrefix item) <> pieces <> literal (citSuffix item))
+
+{- | The cited key and field of each place in the items where a field's
+period meets the next literal's (root ADR 0487), in input order. The
+literal affixes and the envelope of the mark are not looked at.
+-}
+bibliographyCitationMarkDoubledPeriods :: [(CiteItem (), BibliographyCitationRecord d)] -> Either Text [(Text, Text)]
+bibliographyCitationMarkDoubledPeriods = fmap concat . traverse doubled
+  where
+    doubled (item, value) = map (citKey item,) <$> bibliographyCitationDoubledPeriodsWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)
+
+-- | A note-mode style chooses by the use; any style takes the year form for a year-only item.
+citationForm :: CiteItem () -> BibliographyCitationRecord d -> BibliographyCitationForm
+citationForm item value = case bcrUse value of
+  BibliographySubsequentCitation firstNote | note -> SubsequentCitationForm firstNote
+  BibliographyDeferredSubsequentCitation target number | note -> DeferredSubsequentCitationForm (target, number)
+  _ | citationYearOnly item -> YearCitationForm
+  _ -> OrdinaryCitationForm
+  where
+    note = bsCitationMode (bcrStyle value) == Just "note"

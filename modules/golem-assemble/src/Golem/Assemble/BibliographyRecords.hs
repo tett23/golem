@@ -1,5 +1,5 @@
 -- | Resolve a CSL record through an explicit declaration (root ADR 0470).
-module Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecord, formatBibliographyRecordWithSuffix, formatBibliographyCitation, formatBibliographyCitationWith, formatBibliographyCitationWithSuffix, formatBibliographyYearCitationWithSuffix, formatBibliographySubsequentCitationWithSuffix, formatBibliographyDeferredSubsequentCitationWithSuffix) where
+module Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecord, formatBibliographyRecordWithSuffix, formatBibliographyCitation, formatBibliographyCitationWith, formatBibliographyCitationWithSuffix, formatBibliographyYearCitationWithSuffix, formatBibliographySubsequentCitationWithSuffix, formatBibliographyDeferredSubsequentCitationWithSuffix, BibliographyCitationForm (..), formatBibliographyCitationFormWithSuffix, bibliographyRecordDoubledPeriodsWithSuffix, bibliographyCitationDoubledPeriodsWithSuffix) where
 
 import Control.Applicative ((<|>))
 import Data.Map.Strict qualified as Map
@@ -31,10 +31,19 @@ formatBibliographyRecord = formatBibliographyRecordWithSuffix ""
 -- | The scope supplies the disambiguation suffix; number notation precedes it.
 formatBibliographyRecordWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text [EntryPart]
 formatBibliographyRecordWithSuffix suffix style number record = do
+  (entry, fragments) <- recordEntryFragments suffix style number record
+  pure (bibliographyEntryParts (btCharStyles entry) fragments)
+
+-- | The fields of a list entry whose period meets the next literal's (root ADR 0487).
+bibliographyRecordDoubledPeriodsWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text [Text]
+bibliographyRecordDoubledPeriodsWithSuffix suffix style number record = bibliographyDoubledPeriods . snd <$> recordEntryFragments suffix style number record
+
+recordEntryFragments :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text (BibliographyType, [BibliographyFragment])
+recordEntryFragments suffix style number record = do
   entry <- maybe (Left "文献種別の書式がありません") Right (bibliographyTypeFor (fromMaybe "" (ceType (recordEntry record))) style)
   sources <- maybe (Left "文献種別の pieces がありません") Right (btPieces entry)
   fragments <- recordFragments suffix False Nothing style number Nothing record sources
-  pure (bibliographyEntryParts (btCharStyles entry) fragments)
+  pure (entry, fragments)
 
 formatBibliographyCitation :: BibliographyStyle d -> Int -> CslRecord -> Either Text [CitePiece]
 formatBibliographyCitation style number = formatBibliographyCitationWith style number Nothing
@@ -44,39 +53,36 @@ formatBibliographyCitationWith = formatBibliographyCitationWithSuffix ""
 
 -- | Only author-year styles use their explicit year template (root ADR 0470).
 formatBibliographyYearCitationWithSuffix :: Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyYearCitationWithSuffix suffix style
-  | bsCitationMode style == Just "author-year" = formatBibliographyCitationSelecting btcCitationYear bsCitationYear Nothing suffix style
-  | otherwise = formatBibliographyCitationWithSuffix suffix style
+formatBibliographyYearCitationWithSuffix = formatBibliographyCitationFormWithSuffix YearCitationForm
 
 formatBibliographyCitationWithSuffix :: Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitationWithSuffix = formatBibliographyCitationSelecting btcCitation bsCitation Nothing
-
-formatBibliographySubsequentCitationWithSuffix :: Text -> Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
+formatBibliographyCitationWithSuffix = formatBibliographyCitationFormWithSuffix OrdinaryCitationForm
 
 {- | The caller supplies the first displayed note number after numbering.
 Page-local counters must not be guessed from a global citation number.
 -}
-formatBibliographySubsequentCitationWithSuffix suffix firstNote style
-  | bsCitationMode style == Just "note" = formatBibliographyCitationSelecting btcSubsequent (\declaration -> bsSubsequent declaration <|> bsCitation declaration) (Just firstNote) suffix style
-  | otherwise = formatBibliographyCitationWithSuffix suffix style
+formatBibliographySubsequentCitationWithSuffix :: Text -> Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
+formatBibliographySubsequentCitationWithSuffix suffix firstNote = formatBibliographyCitationFormWithSuffix (SubsequentCitationForm firstNote) suffix
 
 -- | Preserve first-note identity for a caller that resolves page-local numbering later.
 formatBibliographyDeferredSubsequentCitationWithSuffix :: Text -> (SrcSpan, Int) -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyDeferredSubsequentCitationWithSuffix suffix target@(_, firstNote) style
-  | bsCitationMode style == Just "note" = formatBibliographyCitationSelectingWith (Just target) btcSubsequent (\declaration -> bsSubsequent declaration <|> bsCitation declaration) (Just (toInteger firstNote)) suffix style
-  | otherwise = formatBibliographyCitationWithSuffix suffix style
+formatBibliographyDeferredSubsequentCitationWithSuffix suffix target = formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm target) suffix
 
-formatBibliographyCitationSelecting :: (BibliographyTypeCitations -> Maybe [Text]) -> (BibliographyStyle d -> Maybe [Text]) -> Maybe Integer -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitationSelecting = formatBibliographyCitationSelectingWith Nothing
+{- | The template a citation asks for. A form the style's mode does not
+use falls back to the ordinary citation: the year form outside
+@author-year@, the subsequent forms outside @note@.
+-}
+data BibliographyCitationForm
+  = OrdinaryCitationForm
+  | YearCitationForm
+  | SubsequentCitationForm !Integer
+  | DeferredSubsequentCitationForm !(SrcSpan, Int)
+  deriving stock (Eq, Show)
 
-formatBibliographyCitationSelectingWith :: Maybe (SrcSpan, Int) -> (BibliographyTypeCitations -> Maybe [Text]) -> (BibliographyStyle d -> Maybe [Text]) -> Maybe Integer -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitationSelectingWith target typeTemplate globalTemplate firstNote suffix style number location record = do
-  let selected = do
-        kind <- bibliographyTypeNameFor (fromMaybe "" (ceType (recordEntry record))) style
-        templates <- Map.lookup kind (bsTypeCitations style)
-        typeTemplate templates
-  sources <- maybe (Left "citation がありません") Right (selected <|> globalTemplate style)
-  fragments <- recordFragmentsDeferring (\name -> name == "first-note" && isJust target) suffix (bsCitationMode style `elem` [Just "numeric", Just "author-year"]) firstNote style number location record sources
+formatBibliographyCitationFormWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
+formatBibliographyCitationFormWithSuffix form suffix style number location record = do
+  let (target, _, _, _) = citationTemplates form style
+  fragments <- citationFragments form suffix style number location record
   pure
     [ case fragment of
         BibliographyField "first-note" _
@@ -98,6 +104,32 @@ formatBibliographyCitationSelectingWith target typeTemplate globalTemplate first
         BibliographyLiteral value -> CiteText value
     | (fragment, notation) <- fragments
     ]
+
+-- | The fields of a citation whose period meets the next literal's (root ADR 0487).
+bibliographyCitationDoubledPeriodsWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [Text]
+bibliographyCitationDoubledPeriodsWithSuffix form suffix style number location record =
+  bibliographyDoubledPeriods . map fst <$> citationFragments form suffix style number location record
+
+-- | The deferred target, the type and global templates and the first note of a form.
+citationTemplates :: BibliographyCitationForm -> BibliographyStyle d -> (Maybe (SrcSpan, Int), BibliographyTypeCitations -> Maybe [Text], BibliographyStyle d -> Maybe [Text], Maybe Integer)
+citationTemplates form style = case form of
+  YearCitationForm | bsCitationMode style == Just "author-year" -> (Nothing, btcCitationYear, bsCitationYear, Nothing)
+  SubsequentCitationForm firstNote | note -> (Nothing, btcSubsequent, subsequent, Just firstNote)
+  DeferredSubsequentCitationForm target@(_, firstNote) | note -> (Just target, btcSubsequent, subsequent, Just (toInteger firstNote))
+  _ -> (Nothing, btcCitation, bsCitation, Nothing)
+  where
+    note = bsCitationMode style == Just "note"
+    subsequent declaration = bsSubsequent declaration <|> bsCitation declaration
+
+citationFragments :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [(BibliographyFragment, Maybe Notation)]
+citationFragments form suffix style number location record = do
+  let (target, typeTemplate, globalTemplate, firstNote) = citationTemplates form style
+      selected = do
+        kind <- bibliographyTypeNameFor (fromMaybe "" (ceType (recordEntry record))) style
+        templates <- Map.lookup kind (bsTypeCitations style)
+        typeTemplate templates
+  sources <- maybe (Left "citation がありません") Right (selected <|> globalTemplate style)
+  recordFragmentsDeferring (\name -> name == "first-note" && isJust target) suffix (bsCitationMode style `elem` [Just "numeric", Just "author-year"]) firstNote style number location record sources
 
 recordFragments :: Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either Text [BibliographyFragment]
 recordFragments suffix shortAuthor firstNote style number location record sources =
