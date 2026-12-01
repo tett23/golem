@@ -1,0 +1,281 @@
+/- Root ADR 0352: the run of a figure (`runJob`) and the call of its
+   paragraphs (`paragraph`) as golem-typeset's causalFreeFlow gives them, so
+   that the premises of `root_adr0352_i5_flow_jobsFromT_keys` on what the
+   run reads besides the table (`htable`, `hident`, `hpre`, `hpos`,
+   `controls`, the hold of a stanza) and on the call (`callHold`,
+   `callSize`) are theorems. -/
+import JobsRunsKeys
+
+namespace JobsRunsBase
+open PhysicalPagination JobsSteps JobsRuns PartsFirstIds BesideReuse BesideOwnership BesideProducer CausalFirstIds
+  JobsRunsAligned JobsRunsAdvance JobsRunsNext JobsRunsStart JobsRunsOuter JobsRunsAfter JobsRunsGuard
+  BesideClassifiedPrefix JobsRunsFlow JobsRunsKeys
+
+/-! ### The controls between two paragraphs beside a figure
+
+`besideControlFlow` gives the flows of a unit between two paragraphs beside a
+figure, `controlsBetween` those of the units between two of them, and the
+prefix of a paragraph is the controls with its start break (`FSection`).
+`UnitKind` is what `besideControlFlow` reads of `uKind`: `other` stands for
+the kinds it gives `Nothing`. -/
+
+/-- The kinds of a unit `besideControlFlow` tells apart. -/
+inductive UnitKind where
+  | gap (n : Int)
+  | brk (k : BreakKind)
+  | noBreak
+  | noBreakLines (n : Nat)
+  | needLines (n : Nat)
+  | adjustLines (n : Int)
+  | blank (n : Nat)
+  | keepNext (sp n : Nat)
+  | heldNeedLines
+  | other
+
+/-- `besideControlFlow`. -/
+def besideControlFlow : UnitKind → Option (List Flow)
+  | .gap n => some [.space n]
+  | .brk k => some [.brk k]
+  | .noBreak => some [.noBreak]
+  | .noBreakLines n => some [.noBreakLines n]
+  | .needLines n => some [.needLines n]
+  | .adjustLines n => some [.adjustLines n]
+  | .blank n => some [.blank n]
+  | .keepNext sp n => some [.keepNext n sp]
+  | .heldNeedLines => some []
+  | .other => none
+
+/-- `controlsBetween`: the flows `besideControlFlow` gives the units from
+    `prior + 1` to `index - 1`. -/
+def controlsBetween (unitAt : Nat → Option UnitKind) (prior index : Nat) : List Flow :=
+  ((List.range (index - (prior + 1))).map fun k => ((unitAt (prior + 1 + k)).bind besideControlFlow).getD []).join
+
+/-- The prefix of the paragraph `index`: the controls and its start break. -/
+def controlPrefix (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (prior index : Nat) :
+    List Flow :=
+  controlsBetween unitAt prior index ++ (startBreak index).toList.map Flow.start
+
+theorem besideControlFlow_controls (u : UnitKind) (fs : List Flow) (h : besideControlFlow u = some fs) :
+    fs.all isControl = true := by
+  cases u <;> simp only [besideControlFlow, Option.some.injEq] at h <;> subst h <;> rfl
+
+theorem getD_controls (o : Option UnitKind) : ((o.bind besideControlFlow).getD []).all isControl = true := by
+  cases o with
+  | none => rfl
+  | some u =>
+    cases hu : besideControlFlow u with
+    | none => simp only [Option.some_bind, hu, Option.getD_none, List.all_nil]
+    | some fs => simp only [Option.some_bind, hu, Option.getD_some]; exact besideControlFlow_controls u fs hu
+
+theorem all_append (a b : List Flow) : (a ++ b).all isControl = (a.all isControl && b.all isControl) := by
+  induction a with
+  | nil => rfl
+  | cons x xs ih => simp only [List.cons_append, List.all_cons, ih, Bool.and_assoc]
+
+theorem join_controls : ∀ (l : List (List Flow)), (∀ x, x ∈ l → x.all isControl = true) → l.join.all isControl = true
+  | [], _ => rfl
+  | x :: xs, h => by
+    rw [List.join, all_append, h x (List.mem_cons_self x xs),
+      join_controls xs (fun y hy => h y (List.mem_cons_of_mem x hy))]
+    rfl
+
+/-- The prefix of a paragraph beside a figure is controls only. -/
+theorem controlPrefix_controls (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind)
+    (prior index : Nat) : (controlPrefix unitAt startBreak prior index).all isControl = true := by
+  rw [controlPrefix, all_append]
+  have hc : (controlsBetween unitAt prior index).all isControl = true := by
+    apply join_controls
+    intro x hx
+    obtain ⟨i, _, e⟩ := List.mem_map.mp hx
+    rw [← e]; exact getD_controls _
+  rw [hc]
+  cases startBreak index <;> rfl
+
+/-- The field `controls`: the prefix places no lines and no figures. -/
+theorem root_adr0352_i5_base_controls (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind)
+    (prior index : Nat) :
+    sourceText (controlPrefix unitAt startBreak prior index) = [] ∧
+      sourceFigs (controlPrefix unitAt startBreak prior index) = [] :=
+  control_text _ (controlPrefix_controls unitAt startBreak prior index)
+
+/-! ### The hold after a paragraph or a stanza
+
+`paragraph` and `stanza` hold the cursor they leave for the lines the unit
+keeps with what follows (`keepPhysicalNext`), where its style keeps any
+(`snd (paraStartAndKeep unit) > 0`). -/
+
+/-- `keepPhysicalNext`. -/
+def keepPhysicalNext (sp wanted : Nat) (linesOnly : Bool) (st : St) : St :=
+  waitForPrior (.keepNext sp) (max 1 wanted, linesOnly) st
+
+/-- `held` of `paragraph` and `stanza`. -/
+def held (keepAfter sp : Nat) (probe : St → Nat × Bool) (s : St) : St :=
+  if 0 < keepAfter then keepPhysicalNext sp (probe s).1 (probe s).2 s else s
+
+theorem step_held (keepAfter sp : Nat) (probe : St → Nat × Bool) (s : St) :
+    Step s (held keepAfter sp probe s) [] [] := by
+  unfold held
+  split
+  · exact step_waitForPrior _ _ s
+  · exact Step.refl s
+
+/-! ### The call of `paragraph`
+
+`paragraph` composes the paragraph `index` again part by part.  The value
+it stores in the table is the source with the lines committed before the
+part and the lines composed for it (`combined`); the table reads of a value
+its number of lines (`size`).  `setLines v n` is `v` with `n` lines, and
+`CallArgs` is what a call reads besides the hold and the combination. -/
+
+/-- What one call of `paragraph` reads besides the hold and `combined`. -/
+structure CallArgs where
+  compose : St → Nat → Nat → List (Line × Nat)
+  afterUnits : St → Nat → Nat → List Nat
+  items : Nat
+  lastWanted : Nat
+  follows : St → Bool
+  keepAfter : Nat
+  span : Nat
+  probe : St → Nat × Bool
+  keep : Keep
+
+/-- The call: `combined` has the `b` lines committed (`countBefore`) and
+    those the part composes, and the hold is `held`. -/
+def CallArgs.call {α : Type} (setLines : α → Nat → α) (a : CallArgs) : PartsCall α :=
+  { compose := a.compose, combine := fun at' b start v => setLines v (b + (a.compose at' b start).length),
+    afterUnits := a.afterUnits, items := a.items, lastWanted := a.lastWanted, follows := a.follows,
+    hold := held a.keepAfter a.span a.probe, keep := a.keep }
+
+/-- The premise `callHold`. -/
+theorem root_adr0352_i5_call_hold {α : Type} (setLines : α → Nat → α) (a : CallArgs) (s : St) :
+    Step s ((a.call setLines).hold s) [] [] :=
+  step_held _ _ _ s
+
+/-- The premise `callSize`, where `size` reads the lines `setLines` sets. -/
+theorem root_adr0352_i5_call_size {α : Type} (size : α → Nat) (setLines : α → Nat → α)
+    (hset : ∀ v n, size (setLines v n) = n) (a : CallArgs) (at' : St) (b start : Nat) (v : α) :
+    size ((a.call setLines).combine at' b start v) = b + ((a.call setLines).compose at' b start).length :=
+  hset _ _
+
+/-! ### The base of the run
+
+`runJob` reads, at the table `built` it starts from, the figure's first id
+(`bUnitFirsts built ! job`), the indices `besideParagraphs` selects, and the
+prefix of each paragraph; `jobsFrom` gives it the flows before the figure.
+`engineBase` is the run with these, and with the hold of a stanza as
+`held`; what else it reads (`BaseArgs`) is left as it is. -/
+
+/-- What the run reads besides the table, the figure's id, the flows before
+    it, the indices, the controls and the hold. -/
+structure BaseArgs where
+  extent : Int
+  origin : St → Region → Int
+  beside : Region → Int → Beside
+  stanza : Region → Int → StanzaArgs
+  ahead : Nat → List (List Line) → List Flow
+  orig : Nat → List Line
+
+/-- The run of the figure `job` after `prior` (and the list item `done`) at
+    the table `t`, as `runJob` reads it. -/
+def engineBase {α : Type} (m : FlowModel α) (itemOf : Nat → Option Nat)
+    (retain : (Nat → Option α) → List Flow → List Flow) (unitAt : Nat → Option UnitKind)
+    (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
+    (args : (Nat → Option α) → Option Nat → Option Nat → Nat → (Nat → Option α) → BaseArgs)
+    (t : Nat → Option α) (prior done : Option Nat) (job : Nat) : RunAtT (Nat → Option α) :=
+  { pre := (m.withShape t).pre itemOf retain t prior done job,
+    ident := (m.withShape t).firstOf t job,
+    extent := (args t prior done job t).extent,
+    origin := (args t prior done job t).origin,
+    positions := besideGo (fun k => (t k).isSome) (controlAt m.current) (job + 1) (m.count - (job + 1)),
+    table := t,
+    first := fun _ _ => 0,
+    beside := fun region origin t₁ =>
+      { (args t prior done job t₁).beside region origin with
+        holds := fun i => 0 < keepAfter i,
+        hold := fun i required linesOnly s => keepPhysicalNext (spanOf i) required linesOnly s },
+    stanza := fun region origin t₁ => (args t prior done job t₁).stanza region origin,
+    controls := fun _ prior' index => controlPrefix unitAt startBreak prior' index,
+    ahead := fun t₁ => (args t prior done job t₁).ahead,
+    orig := fun t₁ => (args t prior done job t₁).orig,
+    paragraph := fun _ _ _ _ _ _ => .error (.noProgress 0),
+    next := fun _ _ t₁ _ _ _ => t₁ }
+
+open JobsRunsFlow.FlowModel in
+/-- `root_adr0352_i5_flow_jobsFromT_keys` with the run `engineBase` and the
+    calls `CallArgs.call`: the premises `htable`, `hident`, `hpre`, `hpos`,
+    `controls`, the hold of a stanza (`hold`), `callHold` and `callSize`
+    are theorems.  Left are `hfig`, `compose`, `fallback`, `stanzaNext`,
+    the conditions of the copy and of the first table, and that `size`
+    reads the lines `setLines` sets (`hset`). -/
+theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
+    (m : JobsRunsFlow.FlowModel α) (mok : m.Ok)
+    (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
+    (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
+    (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
+    (setLines : α → Nat → α) (hset : ∀ v n, m.size (setLines v n) = n)
+    (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
+      Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
+    (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
+    (args : (Nat → Option α) → Option Nat → Option Nat → Nat → (Nat → Option α) → BaseArgs)
+    (hfig : ∀ j, m.Wr j → m.current j = some .figure)
+    (compose : ∀ t prior done job region origin t₁ c i,
+      lineIds (((args t prior done job t₁).beside region origin).compose c i) =
+        ids (text c).length (((args t prior done job t₁).beside region origin).compose c i).length)
+    (fallback : ∀ t prior done job region origin t₁ i later c s,
+      ((args t prior done job t₁).stanza region origin).fallback i later c = .ok s → Counts c s)
+    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+      ((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).InvAfter
+        t₁ (text c).length (index :: later) →
+      stanza e region ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
+          region origin t₁)
+        ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).stanza region origin t₁)
+        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
+          region origin t₁) index later).2
+        (((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
+          region origin t₁).keepOf index) true c
+        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
+          region origin t₁) index later).1 = .ok s →
+      Step c s (ids (text c).length n) [] →
+      ((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).InvAfter
+        (((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).table e region origin t₁ index
+          later c) (text s).length
+        (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job).beside
+          region origin t₁) index later).2)
+    (typed : ∀ k, (m.shape k).isSome = true → m.current k = some .paragraph)
+    (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
+    (hshape : SameKeys t m.shape)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
+      (fun t => (m.withShape t).rest t) after
+      (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+        (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) job c)
+      part) none none t cursor jobs = .ok (t', s)) :
+    ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) c u))
+      cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
+        (fun t => (m.withShape t).rest t) after
+        (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args t prior done job)) job c)
+        part).shape none none jobs) ts s :=
+  root_adr0352_i5_flow_jobsFromT_keys inner hi e m mok itemOf hkey hcont retain hret after part
+    (fun t prior done job region origin t₁ index later => (callArgs t prior done job region origin t₁ index later).call setLines)
+    (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args)
+    (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) hfig
+    (fun _ _ _ _ _ _ _ _ _ s => root_adr0352_i5_call_hold setLines _ s)
+    (fun _ _ _ _ _ _ _ _ _ at' b start v =>
+      root_adr0352_i5_call_size m.size setLines hset _ at' b start v)
+    compose fallback
+    (fun _ _ _ _ _ _ _ _ _ _ s => step_waitForPrior _ _ s)
+    stanzaNext
+    (fun _ _ _ _ _ p index => root_adr0352_i5_base_controls unitAt startBreak p index)
+    typed (fun _ _ _ _ => rfl) t cursor jobs t' s hshape hinc hjobs h0 h
+
+end JobsRunsBase
