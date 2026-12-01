@@ -5,7 +5,7 @@
 この文書は、[図版のループが読む先頭 id と番号を振った流れ](0352-jobs-runs-flow-dependencies.md) で残した二つのことを定理にする。
 一つは、各実行の前提 `typed`（表に値のあるキーが段落であること）を、ループが渡すどの表についても求めていた点である。
 もう一つは、流れの写し `FlowModel` が単位の分類を固定の表 `shape` から読み、本体が今の表から読む差である。
-基準は `a143560f7accf69d27bf83082321bb6e1d4fe027` と、この文書と同じ変更に含める `JobsRunsKeys.lean` である。
+基準は `a143560f7accf69d27bf83082321bb6e1d4fe027`（Flow.hs の行番号はこのコミットのもの）と、この文書と同じ変更に含める `JobsRunsKeys.lean` である。
 Lean 4.7.0 で、公開定理 18 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 `EngineRun`、`EngineRun.table`、`EngineRun.InvAfter`、`jobsFromT`、`FlowModel` は、前の文書とそこから辿る文書の定義に従う。
@@ -14,9 +14,9 @@ Lean 4.7.0 で、公開定理 18 本の証明と公理の依存を確認した�
 
 本体は、図版の脇の段落の組版を表 `cuBesides` に `Map.adjust` でだけ書き込む。
 `Map.adjust` は値のあるキーの値だけを変えるので、表のキーは変わらない。
-Flow.hs で `cuBesides` を書き換えるレコードの更新は四か所あり、どれも `Map.adjust` である（[5421 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5421)、[5488 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5488)、[5514 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5514)、[5578 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5578)）。
+Flow.hs で `cuBesides` を書き換えるレコードの更新は四か所あり、どれも `Map.adjust` である（[5421 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5421)、[5488 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5488)、[5514 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5514)、[5578 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5578)）。
 四か所はどれも、書き換えた表を `rebuild`（`numberComposedFlow`）に渡す。
-`numberComposedFlow` は受け取った表をそのまま返す `Built` に入れ（[5309 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5309)）、表を書き換えない。
+`numberComposedFlow` は受け取った表をそのまま返す `Built` に入れ（[5309 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5309)）、表を書き換えない。
 写しの `EngineRun.table` は、5578 行の `Map.adjust` を `BesideAdjustment.lean` の `adjustBeside` で写したものである。
 
 そこで `JobsRunsKeys.lean` は、二つの表のキーが同じであることを `SameKeys a b`（どのキー `k` でも `a k` と `b k` の値の有無が等しいこと）と定める。
@@ -35,7 +35,7 @@ Flow.hs で `cuBesides` を書き換えるレコードの更新は四か所あ�
 
 ## 今の表で分類する写し
 
-本体の `numberOther` は、単位が図版の脇にあるかを、今の表のキーだけで決める（[Flow.hs 4812 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4812)）。
+本体の `numberOther` は、単位が図版の脇にあるかを、今の表のキーだけで決める（[Flow.hs 4812 行](https://github.com/tett23/golem/blob/a143560f7accf69d27bf83082321bb6e1d4fe027/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4812)）。
 写しの分類 `classifiedParts` も表の値の有無だけを読むので、`classifiedParts_keys` は、キーが同じ二つの表で分類が等しいことを示す。
 
 `FlowModel.withShape m t` は、写し `m` の分類を表 `t` で行うようにしたもので、本体が今の表で分類するのに当たる。
