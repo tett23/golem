@@ -6,6 +6,7 @@ import DoubleDashSpec (doubleDashTests)
 import ExpansionSpec (expansionTests)
 import FigureExternalSpec (figureExternalTests)
 import FontInstanceSpec qualified
+import FrameWritingModeSpec (frameWritingModeTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import LinkSpec (linkTests)
@@ -50,6 +51,7 @@ tests =
       taggedPdfTests,
       specimenGeometryTests,
       tateChuYokoTests,
+      frameWritingModeTests,
       expansionTests,
       codeFontTests,
       openTypeFeaturesTests,
