@@ -2219,3 +2219,9 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 段組みでは、判定を通った罫線が段から出る長さは段間の半分以下で、length のない罫線は段の終わりから end-indent の位置で終わる。
 `RuleCheckFonts.hs` は、段落スタイルに罫線を書いた style.toml で本体の `pageGeometry` を呼び、最初の G07001 の文言をこのモデルと比べる。
 公理、境界と有限比較の範囲は [段落の罫線の検査](../../docs/research/0352-rule-check-dependencies.md) に記す。
+
+[RuleOrder.lean](RuleOrder.lean) は、`ruleChecks` が罫線を判定する順序と、最初の問題だけを G07001 にする `take 1` を書き写す。
+順序は、段落スタイルの rule-before を名前の順に、次に rule-after を、最後に見出しの罫線を階層の順に並べ、同じ階層では rule-before を先にする。
+段落スタイルの罫線に問題があれば見出しの罫線は報告されず、問題がないことは、どの罫線も判定を通ることと同値である。
+`RuleOrderFonts.hs` は、段落スタイルと二つの階層の見出しに罫線を書いた style.toml で本体の `pageGeometry` を呼び、最初の G07001 の文言をこのモデルと前の増分の `RuleCheck` と比べる。
+公理、境界と有限比較の範囲は [見出しの罫線と罫線を判定する順序](../../docs/research/0352-rule-order-dependencies.md) に記す。
