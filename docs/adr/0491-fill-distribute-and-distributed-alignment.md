@@ -1,6 +1,6 @@
 # ADR 0491: 行の中の寄せ、均等割り付け、行ごとの均等配置
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

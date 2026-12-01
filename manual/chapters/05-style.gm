@@ -439,13 +439,14 @@ keep-with-next = "more"
 ## 行揃えと段落の前後のアキ
 
 段落スタイルの [code: align] で、段落の行の揃え方を変えます。
-値は InDesign の行揃えに当たります。
+値は、[code: "distributed"] のほかは InDesign の行揃えに当たります。
 
 - [code: "left"]、[code: "center"]、[code: "right"]：左揃え、中央揃え、右揃えです。縦組みでは天付き、中央、地付きです。
 - [code: "left-justified"]：両端を揃え、最後の行を行の始まりに寄せます。既定の値で、これまでの組み方です。
 - [code: "center-justified"]、[code: "right-justified"]：両端を揃え、最後の行を中央か行の終わりに寄せます。
 - [code: "fully-justified"]：最後の行も両端を揃えます。
 - [code: "towards-spine"]、[code: "away-from-spine"]：行をページのノドの側か小口の側に寄せます。見開きモードの横組みの本でだけ使えます。
+- [code: "distributed"]：最後の行も含めて、どの行も字のあいだを均等に空けて行いっぱいに組みます。一字だけの行は中央に置きます。欧文の語の中も空きます。
 
 揃えは、字下げを引いた残りの長さの中で決まります。
 両端を揃えない行は、字間を広げずに組み、余った長さを行の端に回します。

@@ -262,9 +262,11 @@ at the end of each Japanese book.
   the English patterns.
 - Aozora Bunko (all five): gaiji given only by a JIS X 0213 plane-row-cell
   number, without a Unicode code point, become `〓` (6 in 高野聖, 7 in 一握の
-  砂, 2 in 春と修羅, 14 in 平将門). 傍線, 地付き and 地からの字上げ,
-  行右小書き, 段階の小さな文字 and ページの左右中央 are dropped and the text
-  kept. Kaeriten and the okurigana of kunten are small characters in the
+  砂, 2 in 春と修羅, 14 in 平将門). 傍線, 行右小書き, 段階の小さな文字
+  and ページの左右中央 are dropped and the text kept. The converters now
+  write 地付き and 地からの字上げ as `[fill]` and `[aki Nzw]` (root ADR
+  0491), but the committed sources were converted before and keep them
+  dropped until they are converted again. Kaeriten and the okurigana of kunten are small characters in the
   line (`[style kunten: …]`), not at the lower left of the kanji. 同行見出し
   become bold.
 
