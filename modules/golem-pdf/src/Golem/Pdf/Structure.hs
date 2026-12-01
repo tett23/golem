@@ -11,7 +11,6 @@ module Golem.Pdf.Structure
     StructElem (..),
     StructKid (..),
     structElem,
-    elemLeaves,
   )
 where
 
@@ -126,14 +125,3 @@ data StructKid = KidElem !StructElem | KidLeaf !LeafId | KidAnnot !AnnotId
 -- | An element of a type with its kids, and nothing else.
 structElem :: StructType -> [StructKid] -> StructElem
 structElem t = StructElem t Nothing Nothing Nothing []
-
--- | The leaves of an element and of the elements inside it, in order.
-elemLeaves :: StructElem -> [LeafId]
-elemLeaves e =
-  concat
-    [ case k of
-        KidElem c -> elemLeaves c
-        KidLeaf l -> [l]
-        KidAnnot _ -> []
-    | k <- seKids e
-    ]

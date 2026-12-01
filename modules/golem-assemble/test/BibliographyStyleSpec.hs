@@ -1,10 +1,11 @@
 module BibliographyStyleSpec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Applicative ((<|>))
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyRecords (formatBibliographyCitationWith, formatBibliographyDeferredSubsequentCitationWithSuffix, formatBibliographySubsequentCitationWithSuffix)
+import Golem.Assemble.BibliographyRecords (BibliographyCitationForm (..), formatBibliographyCitationFormWithSuffix)
 import Golem.Bibliography.Csl qualified as Json
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
@@ -98,22 +99,22 @@ withDefault = base {bsTypes = Map.insert "default" fallback (bsTypes base)}
 
 locatorTests :: [TestTree]
 locatorTests =
-  [ testCase "root ADR 0480 I2: every locator preserves explicit position delimiter and plurality" $ do
+  [ testCase "root ADR 0480 I2, root ADR 0495 I3: every locator preserves explicit position delimiter and plurality" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       forM_ [(label, position, delimiter, value, word, rendered) | label <- [minBound .. maxBound], position <- ["before", "after"], delimiter <- ["", " ", " | "], (value, word, rendered) <- [(LocNumber 5, "one", "5"), (LocRange 5 7, "many", "5–7"), (LocRange 5 5, "one", "5"), (LocText "xii", "one", "xii")]] $ \(label, position, delimiter, value, word, rendered) -> do
         let kind = locatorLabelName label
             declaration = locatorStyle {bsLocatorLabels = Map.singleton kind ("one", "many"), bsLocatorPositions = Map.singleton kind position, bsLocatorDelimiters = Map.singleton kind delimiter}
             expectedText = if position == "before" then word <> delimiter <> rendered else rendered <> delimiter <> word
-        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationWith declaration 1 (Just (Locator label value)) record)
+        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" declaration 1 (Just (Locator label value)) record)
         citationText pieces @?= expectedText,
-    testCase "root ADR 0480 I2: record language overlays locator position and delimiter independently" $ do
+    testCase "root ADR 0480 I2, root ADR 0495 I3: record language overlays locator position and delimiter independently" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let declaration = locatorStyle {bsLocatorLabels = Map.singleton "page" ("p.", "pp."), bsLanguages = Map.fromList [("ja", emptyBibliographyStyle {bsLocatorLabels = Map.singleton "page" ("頁", "頁"), bsLocatorPositions = Map.singleton "page" "after", bsLocatorDelimiters = Map.singleton "page" ""}), ("ja-JP", emptyBibliographyStyle {bsLocatorDelimiters = Map.singleton "page" " | "})]}
       forM_ [("en", "JA-jp", "5 | 頁"), ("ja", "en", "p. 5")] $ \(bookLanguage, recordLanguage, expectedText) -> do
         effective <- either (locatorFailure . show) pure (bibliographyForLanguages bookLanguage recordLanguage declaration)
-        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationWith effective 1 (Just (Locator LocatorPage (LocNumber 5))) record)
+        pieces <- either (locatorFailure . T.unpack) pure (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" effective 1 (Just (Locator LocatorPage (LocNumber 5))) record)
         citationText pieces @?= expectedText
   ]
 
@@ -125,29 +126,29 @@ locatorFailure message = assertFailure message >> fail message
 
 subsequentTests :: [TestTree]
 subsequentTests =
-  [ testCase "root ADR 0470 I5: deferred first-note slots keep their identity, separate notations and surrounding literals" $ do
+  [ testCase "root ADR 0470 I5, root ADR 0495 I3: deferred first-note slots keep their identity, separate notations and surrounding literals" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"first-note\":99}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let target = mkSpan (FileId 7) 30 40
           declaration = locatorStyle {bsCitationMode = Just "note", bsSubsequent = Just ["({first-note:kanji})/{first-note:ordinal-en}/{first-note}"]}
-      formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 12) declaration 1 Nothing record
+      formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 12)) "" declaration 1 Nothing record
         @?= Right [CiteText "(", CiteNoteNumber target 12 (Just "kanji") (Just "十二"), CiteText ")/", CiteNoteNumber target 12 (Just "ordinal-en") (Just "12th"), CiteText "/", CiteNoteNumber target 12 Nothing (Just "12")],
-    testCase "root ADR 0470 I5: an initially unwritable deferred first-note retains its notation instead of failing early" $ do
+    testCase "root ADR 0470 I5, root ADR 0495 I3: an initially unwritable deferred first-note retains its notation instead of failing early" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let target = mkSpan (FileId 7) 30 40
           declaration = locatorStyle {bsCitationMode = Just "note", bsSubsequent = Just ["{first-note:circled}"]}
-      formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 60) declaration 1 Nothing record @?= Right [CiteNoteNumber target 60 (Just "circled") Nothing]
-      assertBool "the old formatter still reports its range error" (either (const True) (const False) (formatBibliographySubsequentCitationWithSuffix "" 60 declaration 1 Nothing record)),
-    testCase "root ADR 0470 I5: deferred templates keep conditional omission, optional fields and an explicit empty template" $ do
+      formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 60)) "" declaration 1 Nothing record @?= Right [CiteNoteNumber target 60 (Just "circled") Nothing]
+      assertBool "the old formatter still reports its range error" (either (const True) (const False) (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 60) "" declaration 1 Nothing record)),
+    testCase "root ADR 0470 I5, root ADR 0495 I3: deferred templates keep conditional omission, optional fields and an explicit empty template" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let target = mkSpan (FileId 7) 30 40
           declaration = locatorStyle {bsCitationMode = Just "note", bsSubsequent = Just ["{title}{first-note:circled}", "{first-note?:kanji}", "{!first-note}wrong", "{!DOI}({first-note})"]}
-      formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 60) declaration 1 Nothing record
+      formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 60)) "" declaration 1 Nothing record
         @?= Right [CiteNoteNumber target 60 (Just "kanji") (Just "六十"), CiteText "(", CiteNoteNumber target 60 Nothing (Just "60"), CiteText ")"]
-      formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 60) declaration {bsSubsequent = Just []} 1 Nothing record @?= Right [],
-    testCase "root ADR 0470 I5: deferred selection retains type and global fallbacks including empty templates" $ do
+      formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 60)) "" declaration {bsSubsequent = Just []} 1 Nothing record @?= Right [],
+    testCase "root ADR 0470 I5, root ADR 0495 I3: deferred selection retains type and global fallbacks including empty templates" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"type\":\"book\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let target = mkSpan (FileId 7) 30 40
@@ -155,29 +156,29 @@ subsequentTests =
         let selected = case tables of [] -> Nothing; first : _ -> Just first
             metadata kind = emptyBibliographyTypeCitations {btcSubsequent = if Just kind == selected then typed else Just ["wrong"]}
             declaration = locatorStyle {bsCitationMode = Just "note", bsCitation = initial, bsSubsequent = later, bsTypes = Map.fromList [(kind, BibliographyType (Just []) Map.empty) | kind <- tables], bsTypeCitations = Map.fromList [(kind, metadata kind) | kind <- tables]}
-            actual = formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 3) declaration 1 Nothing record
-        fmap citationText actual @?= fmap citationText (formatBibliographySubsequentCitationWithSuffix "" 3 declaration 1 Nothing record)
+            actual = formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 3)) "" declaration 1 Nothing record
+        fmap citationText actual @?= fmap citationText (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 3) "" declaration 1 Nothing record)
         case actual of
           Right pieces -> assertBool "surviving fields retain identity" (all (\case CiteText text -> not ("三" `T.isInfixOf` text || "3" `T.isInfixOf` text); _ -> True) pieces)
           Left _ -> pure (),
-    testCase "root ADR 0470 I5: deferred first-note does not defer other range errors or accept an unknown notation" $ do
+    testCase "root ADR 0470 I5, root ADR 0495 I3: deferred first-note does not defer other range errors or accept an unknown notation" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"edition\":60}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let target = mkSpan (FileId 7) 30 40
           declaration = locatorStyle {bsCitationMode = Just "note"}
       forM_ ["{first-note}/{edition:circled}", "{first-note:unknown}"] $ \source -> do
         let selected = declaration {bsSubsequent = Just [source]}
-        formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 12) selected 1 Nothing record @?= formatBibliographySubsequentCitationWithSuffix "" 12 selected 1 Nothing record
+        formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 12)) "" selected 1 Nothing record @?= formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 12) "" selected 1 Nothing record
       forM_ ["numeric", "author-year"] $ \mode -> do
         let selected = declaration {bsCitationMode = Just mode, bsCitation = Just ["{number}"], bsSubsequent = Just ["{first-note}"]}
-        formatBibliographyDeferredSubsequentCitationWithSuffix "" (target, 12) selected 1 Nothing record @?= formatBibliographyCitationWith selected 1 Nothing record,
-    testCase "root ADR 0470 I5: raw CSL cannot supply the derived first-note outside a subsequent note" $ do
+        formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm (target, 12)) "" selected 1 Nothing record @?= formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" selected 1 Nothing record,
+    testCase "root ADR 0470 I5, root ADR 0495 I3: raw CSL cannot supply the derived first-note outside a subsequent note" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"first-note\":99}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       forM_ ["note", "numeric", "author-year"] $ \mode -> do
         let declaration = locatorStyle {bsCitationMode = Just mode, bsCitation = Just ["{first-note}"]}
-        fmap citationText (formatBibliographyCitationWith declaration 1 Nothing record) @?= Right "",
-    testCase "root ADR 0480 I3: subsequent templates use the selected type then global subsequent then global citation" $ do
+        fmap citationText (formatBibliographyCitationFormWithSuffix OrdinaryCitationForm "" declaration 1 Nothing record) @?= Right "",
+    testCase "root ADR 0480 I3, root ADR 0495 I3: subsequent templates use the selected type then global subsequent then global citation" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"type\":\"book\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       forM_ [(tables, typed, later, initial) | tables <- [[], ["book"], ["default"], ["book", "default"]], typed <- choices "typed", later <- choices "subsequent", initial <- choices "initial"] $ \(tables, typed, later, initial) -> do
@@ -186,18 +187,18 @@ subsequentTests =
             declaration = locatorStyle {bsCitationMode = Just "note", bsCitation = initial, bsSubsequent = later, bsTypes = Map.fromList [(kind, BibliographyType (Just []) Map.empty) | kind <- tables], bsTypeCitations = Map.fromList [(kind, metadata kind) | kind <- tables]}
             effectiveTyped = selected >> typed
             expectedText = maybe (Left "citation がありません") (Right . T.concat) (effectiveTyped <|> later <|> initial)
-        fmap citationText (formatBibliographySubsequentCitationWithSuffix "" 3 declaration 1 Nothing record) @?= expectedText,
-    testCase "root ADR 0470 I5: the caller supplies the first displayed note number and its explicit notation" $ do
+        fmap citationText (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 3) "" declaration 1 Nothing record) @?= expectedText,
+    testCase "root ADR 0470 I5, root ADR 0495 I3: the caller supplies the first displayed note number and its explicit notation" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\",\"first-note\":99}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       let declaration = locatorStyle {bsCitationMode = Just "note", bsCitation = Just ["initial"], bsSubsequent = Just ["Note {first-note:kanji}"]}
-      fmap citationText (formatBibliographySubsequentCitationWithSuffix "" 3 declaration 1 Nothing record) @?= Right "Note 三",
-    testCase "root ADR 0470 I5: subsequent selection does not alter non-note citations" $ do
+      fmap citationText (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 3) "" declaration 1 Nothing record) @?= Right "Note 三",
+    testCase "root ADR 0470 I5, root ADR 0495 I3: subsequent selection does not alter non-note citations" $ do
       records <- either (locatorFailure . show) pure (Json.decodeCslRecords "[{\"id\":\"a\"}]")
       record <- case records of [one] -> pure one; _ -> locatorFailure "one record required"
       forM_ ["numeric", "author-year"] $ \mode -> do
         let declaration = locatorStyle {bsCitationMode = Just mode, bsCitation = Just ["normal"], bsSubsequent = Just ["wrong"]}
-        fmap citationText (formatBibliographySubsequentCitationWithSuffix "" 3 declaration 1 Nothing record) @?= Right "normal"
+        fmap citationText (formatBibliographyCitationFormWithSuffix (SubsequentCitationForm 3) "" declaration 1 Nothing record) @?= Right "normal"
   ]
 
 choices :: T.Text -> [Maybe [T.Text]]

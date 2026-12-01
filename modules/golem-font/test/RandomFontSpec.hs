@@ -48,6 +48,7 @@ import Data.Word (Word8)
 import Golem.Font
 import Golem.Font.Cff (CffResult (..), checkCffReferences, sfntCffTable)
 import Golem.TestSupport.Parallel (inParallel)
+import NumGlyphs (numGlyphs)
 import System.Directory (listDirectory)
 import System.Environment (getEnvironment, getExecutablePath, setEnv, unsetEnv)
 import System.Info (arch)
@@ -166,9 +167,9 @@ charString font gid =
 be :: Int -> ByteString -> Int -> Int
 be n b o = foldl (\a i -> a `shiftL` 8 .|. fromIntegral (BS.index b (o + i))) 0 [0 .. n - 1]
 
--- | The metrics of every glyph of a font as lines of text.
-metricsText :: Font -> BL.ByteString
-metricsText f = BL.fromStrict (BC.unlines [BC.pack (show g <> " " <> show (glyphMetrics f g)) | g <- [0 .. fontNumGlyphs f - 1]])
+-- | The metrics of every glyph of a font of n glyphs as lines of text.
+metricsText :: Font -> Int -> BL.ByteString
+metricsText f n = BL.fromStrict (BC.unlines [BC.pack (show g <> " " <> show (glyphMetrics f g)) | g <- [0 .. n - 1]])
 
 {- | What the suite does when it runs as the process that reads a glyph in
 another environment (I1): the metrics of the glyph of a font file, given as
@@ -182,6 +183,14 @@ metricsChild spec = do
 
 load :: ByteString -> IO Font
 load b = loadFont b >>= either (assertFailure . show) pure
+
+-- | A font of the repository: its path, its bytes, the font and the number of its glyphs (root ADR 0495, I3).
+loadRepositoryFont :: FilePath -> IO (FilePath, ByteString, Font, Int)
+loadRepositoryFont path = do
+  b <- BS.readFile path
+  f <- load b
+  n <- numGlyphs f
+  pure (path, b, f, n)
 
 randomFontTests :: TestTree
 randomFontTests =
@@ -253,19 +262,19 @@ randomFontTests =
           forM_ ["FT_Init_FreeType", "FT_Set_Default_Properties"] $ \name ->
             assertBool (file <> " names " <> name) (not (name `isInfixOf` source)),
       -- the fonts of the repository are loaded once: each glyph of a CFF font is read once
-      withResource (forM repositoryFonts (\path -> BS.readFile path >>= \b -> (,,) path b <$> load b)) (const (pure ())) $ \fonts ->
+      withResource (forM repositoryFonts loadRepositoryFont) (const (pure ())) $ \fonts ->
         testGroup
           "the fonts of the repository"
           [ goldenTest
-              "ADR 0390 I4: the metrics of every glyph of every font of the repository are those before ADR 0390"
+              "ADR 0390 I4: the metrics of every glyph of every font of the repository are those before ADR 0390 (root ADR 0495 I3)"
               (BC.lines <$> BS.readFile "test/golden/adr-0390-metrics.txt")
-              (map (\(path, _, f) -> BC.pack (path <> " " <> show (fontNumGlyphs f) <> " " <> showDigest (sha256 (metricsText f)))) <$> fonts)
+              (map (\(path, _, f, n) -> BC.pack (path <> " " <> show n <> " " <> showDigest (sha256 (metricsText f n)))) <$> fonts)
               (\golden new -> pure (if golden == new then Nothing else Just (unlines ("expected:" : map BC.unpack golden <> ("but got:" : map BC.unpack new)))))
               (BS.writeFile "test/golden/adr-0390-metrics.txt" . BC.unlines),
-            testCase "ADR 0390 A1: no glyph of a font of the repository is G08108 or G08109, nor runs random" $ do
+            testCase "ADR 0390 A1: no glyph of a font of the repository is G08108 or G08109, nor runs random (root ADR 0495 I3)" $ do
               loaded <- fonts
-              forM_ loaded $ \(path, bytes, f) -> do
-                let gids = [0 .. fontNumGlyphs f - 1]
+              forM_ loaded $ \(path, bytes, f, n) -> do
+                let gids = [0 .. n - 1]
                     r = checkCffReferences bytes gids
                 assertEqual (path <> ": G08108") [] (cffUnverifiable r)
                 assertEqual (path <> ": random") [] (cffRandom r)

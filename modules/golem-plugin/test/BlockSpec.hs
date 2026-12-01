@@ -20,6 +20,7 @@ import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Plugin
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
+import Golem.TestSupport.Wat (watToWasm)
 import Support (callSpan, cbor)
 import Test.Tasty
 import Test.Tasty.HUnit
