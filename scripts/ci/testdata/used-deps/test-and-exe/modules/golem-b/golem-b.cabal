@@ -1,0 +1,19 @@
+cabal-version: 3.0
+name:          golem-b
+version:       0.1.0
+
+library
+  hs-source-dirs:  src
+  exposed-modules: Golem.B
+  build-depends:   base, golem-a
+
+executable golem-b
+  hs-source-dirs: app
+  main-is:        Main.hs
+  build-depends:  base, golem-a, golem-b
+
+test-suite golem-b-test
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  build-depends:  base, golem-a, golem-b

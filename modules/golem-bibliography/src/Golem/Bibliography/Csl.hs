@@ -4,14 +4,12 @@ Finding and reading the files, and the diagnostics, stay in golem-driver.
 -}
 module Golem.Bibliography.Csl
   ( CslJsonError (..),
-    decodeCslJson,
     CslRecord,
     CslPerson (..),
     decodeCslRecords,
     recordEntry,
     recordValue,
     recordText,
-    recordUnscaledIntegerText,
     recordNumberText,
     recordNames,
     recordDate,
@@ -60,8 +58,8 @@ recordEntry :: CslRecord -> CslEntry
 recordEntry (CslRecord entry _) = entry
 
 {- | Reads the whole CSL array, retaining each eligible item's fields.
-Unwritable characters anywhere in the file reject it, just as in
-'decodeCslJson', including fields no selected style uses.
+Unwritable characters anywhere in the file reject it, including fields no
+selected style uses.
 -}
 decodeCslRecords :: BL.ByteString -> Either CslJsonError [CslRecord]
 decodeCslRecords source = case J.eitherDecode source of
@@ -81,16 +79,6 @@ recordValue key (CslRecord _ object) = KM.lookup (JK.fromText key) object
 -- | A nonblank string or a bounded integer as text, by its CSL field name.
 recordText :: T.Text -> CslRecord -> Maybe T.Text
 recordText key (CslRecord _ object) = strOrInt key object
-
-{- | A JSON number whose Scientific exponent is zero, without narrowing its
-already parsed coefficient. This neither expands a power of ten nor changes
-'recordText', the legacy entry view or the guarded CSL year projection.
-The original JSON token is not retained.
--}
-recordUnscaledIntegerText :: T.Text -> CslRecord -> Maybe T.Text
-recordUnscaledIntegerText key record = case recordValue key record of
-  Just (J.Number n) | base10Exponent n == 0 -> Just (T.pack (show (coefficient n)))
-  _ -> Nothing
 
 {- | Any JSON number as decimal text (root ADR 0480 I6): an integral value
 as its integer, another as its fixed-point decimal. A value that would need
@@ -121,14 +109,6 @@ recordNames key (CslRecord _ object) = case KM.lookup (JK.fromText key) object o
 -- | A date with the same date-parts and literal rules as the default entry.
 recordDate :: T.Text -> CslRecord -> Maybe CslDate
 recordDate key (CslRecord _ object) = KM.lookup (JK.fromText key) object >>= date
-
-{- | The entries of a CSL-JSON array, in order; the items that are not
-entries are left out. The whole file is refused when a string or a key
-anywhere in it, read by Golem or not, has a character that cannot be
-written to the output (docs/adr/0159, docs/adr ADR 0042).
--}
-decodeCslJson :: BL.ByteString -> Either CslJsonError [CslEntry]
-decodeCslJson = fmap (map recordEntry) . decodeCslRecords
 
 {- | The strings and keys of a JSON value with a character that cannot be
 written, each with its first such character and its JSON Pointer (RFC

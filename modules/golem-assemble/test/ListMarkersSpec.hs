@@ -5,12 +5,14 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book, NoteNumbering (..), assemble)
+import Golem.Assemble (AssembleConfig (..), Book, assemble)
 import Golem.Assemble.ListMarkers
 import Golem.Doc.IR
 import Golem.Numerals (kanji)
 import Golem.Numerals.Format (Legacy (..))
+import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

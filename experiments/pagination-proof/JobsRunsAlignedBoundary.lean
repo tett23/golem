@@ -26,7 +26,7 @@ def toy (pre : List Flow) (ident : Nat) (positions : List Nat) (start : Nat) (ne
   { pre := pre, ident := ident, extent := 2 * CausalBoundary.zw, origin := fun _ _ => 0, positions := positions,
     table := start, first := fun t _ => t,
     beside := fun _ _ _ => twoLines,
-    stanza := fun _ _ _ => { follows := fun _ _ _ _ => .ok (0, false, false), fallback := fun _ _ c => .ok c },
+    verses := fun _ _ t _ _ c => .ok (t, c),
     controls := fun _ _ _ => [.noBreak], ahead := fun _ _ rows => rows.map (.paragraph defaultKeep ·),
     orig := fun _ _ => [],
     paragraph := fun _ _ t _ _ c => placeAll CausalBoundary.inner e4 c [.paragraph defaultKeep (rowsFrom t 2)],
@@ -56,8 +56,3 @@ def cases : List (String × Option (List Nat × List Nat × Nat) × Option (List
   let bad := cases.filterMap fun (name, got, want) => if got == want then none else some (name, got, want)
   unless bad.isEmpty do throw (IO.userError s!"runAtT differs from the branches of runJob: {repr bad}")
 
-/-- With the table kept, `runAtT` is `runAt` at that table. -/
-example (pre : List Flow) (ident : Nat) (positions : List Nat) (start : Nat) (c : St) :
-    runAtT CausalBoundary.inner e4 (toy pre ident positions start id) 0 c =
-      (runAt CausalBoundary.inner e4 ((toy pre ident positions start id).at start) 0 c).map (fun s => (start, s)) :=
-  runAtT_const CausalBoundary.inner e4 (toy pre ident positions start id) (fun _ _ _ _ _ _ => rfl) 0 c

@@ -166,6 +166,12 @@ golem-test-support に依存してよいのはテストスイートだけであ�
 一つのテストスイートしか使わない補助は、golem-test-support に置かず、そのパッケージのテストに置く。
 golem-test-support は golem のパッケージに依存してはいけない。
 依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する（[docs/adr/0087](./docs/adr/0087-test-support-dependencies-and-shared-fixtures.md)）。
+どのコンポーネントも、`build-depends` に宣言した golem-\* のパッケージのモジュールを、そのソースのどれかで import する。
+使わなくなった依存は宣言から外す。
+宣言だけの依存が残ると、CI の `changes` ジョブの `scripts/ci/used-deps.sh` が失敗する（[root ADR 0493](./docs/adr/0493-use-every-declared-golem-dependency.md)）。
+テストスイートが依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（無ければ実行ファイル）が直接か間接に依存するもの、golem-test-support、golem-doc-gen に限る。
+ほかのパッケージの関数を確かめたいテストは、その関数を持つパッケージのテストに置く。
+テストだけが別の golem-\* のパッケージに依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する（[root ADR 0494](./docs/adr/0494-no-golem-dependency-only-in-tests.md)）。
 
 ライブラリと実行ファイルのソース（`src` など）には、製品の経路に無いコードを置かない（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
 製品の経路に無いコードとは、テストのための切り替え（引数、フラグ、環境変数）、誤りの差し込み、テストのための別の入り口、テストのための別の実装、テストの道具である。

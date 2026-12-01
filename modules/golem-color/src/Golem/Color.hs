@@ -11,6 +11,7 @@ module Golem.Color
     cmyk,
     gray,
     rgb8,
+    rgb8Clamped,
     rgb16,
     rgbComponents,
     rgb8Components,
@@ -63,7 +64,8 @@ data Cmyk = Cmyk !Rational !Rational !Rational !Rational deriving (Eq, Show)
 
 newtype Gray = Gray Rational deriving (Eq, Show)
 
-data Rgb8 = Rgb8 !Int !Int !Int deriving (Eq, Show)
+-- | Ordered by its components, so that a set can hold the colours of a figure (root ADR 0496).
+data Rgb8 = Rgb8 !Int !Int !Int deriving (Eq, Ord, Show)
 
 data Rgb16 = Rgb16 !Int !Int !Int deriving (Eq, Show)
 
@@ -89,6 +91,12 @@ gray _ = Nothing
 rgb8 :: Int -> Int -> Int -> Maybe Rgb8
 rgb8 r g b | all (bounded 255) [r, g, b] = Just (Rgb8 r g b)
 rgb8 _ _ _ = Nothing
+
+-- | An 'Rgb8' from any components, each brought into 0 to 255 (root ADR 0496).
+rgb8Clamped :: Int -> Int -> Int -> Rgb8
+rgb8Clamped r g b = Rgb8 (clamp r) (clamp g) (clamp b)
+  where
+    clamp = max 0 . min 255
 
 rgb16 :: Int -> Int -> Int -> Maybe Rgb16
 rgb16 r g b | all (bounded 65535) [r, g, b] = Just (Rgb16 r g b)
