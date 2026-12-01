@@ -6340,5 +6340,28 @@ sed 's|run-rest-suites.sh "$SUITES"|run-rest-suites.sh "rest-a"|' "$R481/rest.ym
 run sh "$HERE/ci-checks.sh" "$R481/hardcoded.yml" "$R481/modules"
 expect "root ADR 0481 I6: static coverage rejects a hardcoded rest part" 1
 
+# ---------------------------------------------------------------- root ADR 0496
+# The fill rules, caps, joins and colours of paths have one type each, and
+# golem-typeset sees one type named Anchor (the type of golem-layout).
+R496=$HERE/../../modules
+R496_DRAWING=$R496/golem-pdf/src/Golem/Pdf/Drawing.hs
+if [ -z "$(grep -rnE --include='*.hs' '^data (FillRule|LineCap|LineJoin)( |$)' "$R496" | grep -v '^[^:]*/golem-geometry/src/')" ]; then ok; else
+  ng "root ADR 0496 I1: FillRule, LineCap and LineJoin are defined only in golem-geometry"
+fi
+if [ -z "$(grep -rnwE --include='*.hs' 'CapButt|CapRound|CapSquare|JoinMiter|JoinRound|JoinBevel|ppEvenOdd' "$R496")" ]; then ok; else
+  ng "root ADR 0496 I1: the constructors of golem-svg and the Bool and Int fields of golem-pdf are gone"
+fi
+if grep -qF 'ppFillRule :: !FillRule,' "$R496_DRAWING" && grep -qF 'psCap :: !LineCap,' "$R496_DRAWING" && grep -qF 'psJoin :: !LineJoin,' "$R496_DRAWING"; then ok; else
+  ng "root ADR 0496 I1: the drawing of golem-pdf holds the types of golem-geometry"
+fi
+if [ -z "$(grep -rnE --include='*.hs' '^data Color( |$)' "$R496/golem-svg/src")" ] && ! grep -qF '(Int, Int, Int)' "$R496_DRAWING" &&
+  grep -qF 'ppFill :: !(Maybe Rgb8),' "$R496_DRAWING" && grep -qF 'psColor :: !Rgb8,' "$R496_DRAWING"; then ok; else
+  ng "root ADR 0496 I2: the colours of golem-svg and of the drawing of golem-pdf are Rgb8"
+fi
+if [ -z "$(grep -rnE --include='*.hs' '^data Anchor( |$)' "$R496/golem-layout-spec/src")" ] &&
+  [ -z "$(grep -rnE --include='*.hs' 'import Golem\.LayoutSpec.*[(,] *Anchor' "$R496/golem-typeset")" ]; then ok; else
+  ng "root ADR 0496 I5: golem-layout-spec names its anchor PageAnchor and golem-typeset imports no other Anchor"
+fi
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]
