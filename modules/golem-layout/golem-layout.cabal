@@ -127,7 +127,6 @@ test-suite golem-layout-test
                     LineBreakingSpec
                     NarrowPunctuationSpec
                     NoBreakEnum
-                    NoBreakShapeSpec
                     NumberUnitSpec
                     TcyBoundarySpec
                     SoftHyphenSpec
@@ -156,7 +155,6 @@ test-suite golem-layout-test
     , containers
     , golem-doc
     , golem-geometry
-    , golem-font
     , golem-layout
     , golem-length
     , golem-project

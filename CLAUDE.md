@@ -21,6 +21,7 @@ Golem はユーザーに組版システムと組版にまつわるワークフ�
   - ADR からソースコード（`modules/`、`scripts/`、`.github/` などのファイル）を参照するときは、コミットのハッシュを含む GitHub の URL で書く（例: `https://github.com/tett23/golem/blob/<コミットのハッシュ>/modules/golem-layout/src/Golem/Layout/Paginate.hs#L209-L215`）。ファイルの全体を指すときも、行を指すときも同じ形にする。main は rebase も force push もしないので、ハッシュの URL は変わらない。GitHub から移るときは、adr-guard を変えるか、URL を書き換えて対応する。
   - **docs/audits/**、**docs/benchmarks/** 監査と性能計測の記録。コミット済みのものは変更、削除、移動不可（adr-guard が強制する）。単数形の **docs/audit/** と **docs/benchmark/** も同じ扱いだが、新しい記録は複数形のディレクトリに書く。訂正や追加の計測は、新しいファイルに記録する。`docs/ci-timings/` など別の名前の記録は検査されないが、同じくコミット後は変更しない。
 - **modules/** 各モジュールを配置する
+  - テストスイートが依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（無ければ実行ファイル）の依存の閉包にあるもの、golem-test-support、golem-doc-gen に限る。ほかのパッケージの関数を確かめるテストは、その関数を持つパッケージのテストに置く。`scripts/ci/test-only-deps.sh` が検査する（[docs/adr/0494](docs/adr/0494-no-golem-dependency-only-in-tests.md)）。
 
 ## skills
 
