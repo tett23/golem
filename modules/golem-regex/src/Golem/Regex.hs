@@ -16,7 +16,6 @@ module Golem.Regex
     compile,
     matches,
     matchesCounting,
-    programSize,
   )
 where
 
@@ -35,8 +34,7 @@ import Data.Text qualified as T
 -- | A compiled regular expression. Eq and Show compare the source.
 data Regex = Regex
   { rxSource :: !Text,
-    rxProgram :: !(Array Int Instr),
-    rxSize :: !Int
+    rxProgram :: !(Array Int Instr)
   }
 
 instance Eq Regex where
@@ -55,10 +53,6 @@ data RegexError = RegexError
 -- | The largest program, in instructions, a pattern may compile to.
 maxProgramSize :: Int
 maxProgramSize = 10000
-
--- | The number of instructions of the program (for the bound of the steps).
-programSize :: Regex -> Int
-programSize = rxSize
 
 -- ------------------------------------------------------------------ syntax
 
@@ -136,7 +130,7 @@ compile src = do
   when (total > toInteger maxProgramSize) $ failAt 0 tooLarge
   let code = emit 0 node <> [IMatch]
       n = length code
-  pure (Regex src (listArray (0, n - 1) code) n)
+  pure (Regex src (listArray (0, n - 1) code))
 
 tooLarge :: Text
 tooLarge = "照合のプログラムが大きすぎます。量指定子の展開を含めて " <> T.pack (show maxProgramSize) <> " 命令までです"
