@@ -601,12 +601,12 @@ cabal test all
 `validateCitationLocatorArguments` は、名前と値の位置を持つ引数列について、位置の種類の競合と重複、未知の引数名、不正な位置の値を入力順に検査する。
 通常の CLI も同じように検査し、引数名と値の位置で誤りを報告する。
 
-参考文献の宣言の差し込み片を扱うライブラリ API は、golem-assemble の `Golem.Assemble.BibliographyFormats` にある（[root ADR 0470](docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+参考文献の宣言の差し込み片を扱うライブラリ API は、golem-bibliography の `Golem.Bibliography.Formats` にある（[root ADR 0470](docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 通常の CLI の一覧にも `sort` と `label` を適用し、PDF、HTML、EPUB の二行目以降は `hanging-indent` で字下げする。
 差し込み片のテストは `cabal test golem-assemble-test --test-options='-p /0470/'` で実行する。
 宣言向けの書誌データは `Golem.Bibliography.Csl.decodeCslRecords` で読み、編者、DOI、名前の並べ替えのキーなどを保持する。
 書誌データの読み取りのテストは `cabal test golem-bibliography-test` で実行する。
-スタイル宣言の型は `Golem.Assemble.BibliographyStyle`、TOML の読み取りと書式の検査は `Golem.Project.Bibliography` にある。
+スタイル宣言の型は `Golem.Bibliography.Style`、TOML の読み取りと書式の検査は `Golem.Project.Bibliography` にある。
 宣言のテストは `cabal test golem-project-test --test-options='-p /0470/'` で実行する。
 `parseStyle` は、未選択の宣言も含めて必須キーを検査する（[root ADR 0475](docs/adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
 著者のキーで並べる宣言では、名前を表示しなくても `names.author.part-delimiter` が必要になる（[root ADR 0480](docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
@@ -647,7 +647,7 @@ Chicago の二つは Widener University の案内（二次資料）の書誌例�
 差し込み片の `renderBibliographyFragments` は、欄の値と句読点を分け、値の欄名を保持する。
 `renderBibliographyFragmentsWith` は値を引く関数に数の表記も渡し、月名と数の月を選べるようにする。
 `bibliographyEntryParts` が欄ごとの文字スタイルを付け、HTML、EPUB、PDF はスタイルを、テキストはその中の文字を出す。
-名前の書式と文献の並べ替えは `Golem.Assemble.BibliographyNames` と `Golem.Assemble.BibliographySort` にあり、解決済みのオプションとキーを受け取る。
+名前の書式と文献の並べ替えは `Golem.Bibliography.Names` と `Golem.Assemble.BibliographySort` にあり、解決済みのオプションとキーを受け取る。
 部分宣言の上書きは `overlayBibliographyStyle` が行い、省略されたキーの既定値を追加しない。
 `bibliographyTypeFor` は文献種別の宣言を選び、その種別の宣言が無いときは明示した `types.default` を使う。
 `applyBibliographyNames` は、呼出側の明示したオプションに、宣言で書いた名前のキーだけを重ねる。

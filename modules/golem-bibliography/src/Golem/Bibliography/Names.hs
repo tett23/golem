@@ -3,7 +3,7 @@ This layer supplies no defaults for omitted declaration keys. In
 particular the omission suffix is already complete, including its
 separator, so resolving a declaration remains the caller's task.
 -}
-module Golem.Assemble.BibliographyNames
+module Golem.Bibliography.Names
   ( BibliographyName (..),
     NameOrder (..),
     NameListFormat (..),
@@ -30,8 +30,8 @@ import Data.Bifunctor (first)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyStyle qualified as Decl
-import Golem.Assemble.Formats (Braces (..), Piece (..), Slot (..), formatReason, parseFormat, unknownSlot)
+import Golem.Bibliography.Style qualified as Decl
+import Golem.Numerals.Format (Braces (..), Piece (..), Slot (..), formatReason, parseFormat, unknownSlot)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
 -- | The parts already read from CSL; literal names keep their full text.

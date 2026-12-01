@@ -132,8 +132,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
-import Golem.Assemble.ListMarkers
-import Golem.Assemble.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
+import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.FigureWidth (figureWidthSp, parseFigureWidth)
@@ -166,7 +165,9 @@ import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeom
 import Golem.Length qualified as L
 import Golem.Numerals (circled)
 import Golem.Numerals.Format (renderMarkFormat)
+import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (notationNamed, ordinalEnNotation, writeNumber)
+import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Files (Files (..))

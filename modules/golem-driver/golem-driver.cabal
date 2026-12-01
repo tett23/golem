@@ -53,6 +53,7 @@ library
     , golem-evaluate
     , golem-html
     , golem-length
+    , golem-numerals
     , golem-pdf
     , golem-parser
     , golem-preflight
@@ -104,6 +105,7 @@ common driver-suite
     , golem-layout
     , golem-layout-spec
     , golem-length
+    , golem-numerals
     , golem-parser
     , golem-pdf
     , golem-preflight
@@ -233,6 +235,7 @@ test-suite golem-driver-output-test
   -- the modules of golem-evaluate that the tests import (root ADR 0434)
   build-depends:    golem-evaluate
   other-modules:
+    BibliographyExamplesSpec
     BookLanguageSpec
     BuildSpec
     ColophonSpec
