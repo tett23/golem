@@ -857,6 +857,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/ExclusionGeometry.olean" "$exclusionGeometry"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/ExclusionGeometryBoundary.lean"
 echo "root ADR 0352 I5: exclusion lines round the length up, and a line overlaps exactly when its extent starts before the end"
 
+# The length of a wrapped figure across the lines: image, caption and gap.
+figureDepth=$root/experiments/pagination-proof/FigureDepth.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$figureDepth"; then
+  echo "unproved or unchecked Lean declaration in $figureDepth" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/FigureDepth.olean" "$figureDepth"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/FigureDepthBoundary.lean"
+echo "root ADR 0352 I5: a wrapped figure's depth holds its scaled image and caption, and its exclusion its image lines"
+
 
 
 
