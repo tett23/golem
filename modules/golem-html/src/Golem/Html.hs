@@ -14,11 +14,9 @@ module Golem.Html
     defaultAlignDecls,
     HtmlRule (..),
     HtmlFeatures (..),
-    noFeatures,
     HtmlLocalStyles (..),
     anonymousStyleNumbers,
     Face (..),
-    noFace,
     HtmlCode (..),
     codeTokens,
     XhtmlSite (..),
@@ -34,7 +32,6 @@ module Golem.Html
     escapeXml,
     cmykToRgb,
     indexPage,
-    langAttrs,
     titleWithLanguages,
   )
 where
@@ -54,8 +51,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
-import Golem.Assemble.ListMarkers
-import Golem.Assemble.Numbering (formatSeparator, formatTitle, titleSeparator)
+import Golem.Assemble.ListMarkers (ListSite (..), listSites)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -66,8 +62,10 @@ import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Numerals
+import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
+import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
 import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn)
@@ -202,9 +200,6 @@ data Face = Face
   }
   deriving stock (Eq)
 
-noFace :: Face
-noFace = Face Nothing Nothing
-
 -- | A resolved character style for CSS (docs/adr ADR 0005).
 data HtmlCharStyle = HtmlCharStyle
   { hcsFont :: !(Maybe Text),
@@ -246,9 +241,6 @@ data HtmlFeatures = HtmlFeatures
     hfOpenType :: ![(Text, Int)]
   }
   deriving stock (Eq)
-
-noFeatures :: HtmlFeatures
-noFeatures = HtmlFeatures Nothing Nothing Nothing Nothing []
 
 -- | Only the paragraph properties applicable to a heading (root ADR 0468).
 data HtmlHeadingStyle = HtmlHeadingStyle
@@ -580,10 +572,6 @@ idAttr = maybe [] (\l -> [("id", l)])
 -- | The attributes of a language in the tree: lang and xml:lang, which HTML leaves out (docs/adr ADR 0187, root ADR 0432).
 langPairs :: Text -> [(Text, Text)]
 langPairs l = [("lang", l), ("xml:lang", l)]
-
--- | The attributes of a language as XHTML writes them: lang and xml:lang (docs/adr ADR 0187).
-langAttrs :: Text -> Text
-langAttrs l = T.concat [" " <> k <> "=\"" <> escapeXml v <> "\"" | (k, v) <- langPairs l]
 
 {- | A title as escaped XHTML text, for the navigation document of EPUB:
 the language spans kept as spans with lang and xml:lang, every other

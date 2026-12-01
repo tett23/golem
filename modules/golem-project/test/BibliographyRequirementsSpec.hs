@@ -2,7 +2,7 @@ module BibliographyRequirementsSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Style
 import Golem.Project.BibliographyRequirements
 import Test.Tasty
 import Test.Tasty.HUnit

@@ -8,11 +8,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), bibliographyCitationMarkDoubledPeriods)
-import Golem.Assemble.BibliographyFormats (BibliographyFragment (..), bibliographyDoubledPeriods)
 import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyRecordWithSuffix)
-import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography (entryText)
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
+import Golem.Bibliography.Formats (BibliographyFragment (..), bibliographyDoubledPeriods)
+import Golem.Bibliography.Style
 import Golem.Doc.IR (citeItem)
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty

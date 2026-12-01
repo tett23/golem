@@ -6,10 +6,10 @@ import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Assemble.BibliographyRecords (BibliographyCitationForm (..), formatBibliographyCitationFormWithSuffix)
-import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography.Csl qualified as Json
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
-import Golem.Doc.IR (Locator (..), LocatorLabel (LocatorPage), LocatorValue (..), locatorLabelName)
+import Golem.Doc.IR (Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -52,7 +52,9 @@ tests :: TestTree
 tests =
   testGroup
     "bibliography declaration overlays"
-    $ [ testCase "root ADR 0470 I2: an explicit type wins over types.default" $
+    $ [ testCase "root ADR 0498 I3: golem-bibliography's locator names are golem-doc's LocatorLabel names in the same order" $
+          bibliographyLocatorNames @?= map locatorLabelName [minBound :: LocatorLabel .. maxBound],
+        testCase "root ADR 0470 I2: an explicit type wins over types.default" $
           bibliographyTypeFor "book" withDefault @?= Map.lookup "book" (bsTypes base),
         testCase "root ADR 0470 I2: an unknown type uses the explicit default declaration" $
           bibliographyTypeFor "report" withDefault @?= Just fallback,

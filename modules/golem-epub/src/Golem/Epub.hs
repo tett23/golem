@@ -4,7 +4,6 @@ The same inputs produce the same bytes with the same build (Golem ADR 0361).
 module Golem.Epub
   ( EpubConfig (..),
     EpubCreator (..),
-    packageDocument,
     packageDocumentWithLicenses,
     navDocument,
     containerXml,
@@ -23,8 +22,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (Day, showGregorian)
 import Golem.Assemble
-import Golem.Assemble.Numbering (formatSeparator, formatTitle, titleSeparator)
 import Golem.Html
+import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
 import Golem.Syntax.Span
 import System.FilePath (takeExtension, (</>))
 
@@ -80,12 +79,9 @@ licenseMediaType p = if map toLower (takeExtension p) == ".md" then "text/markdo
 itemId :: Int -> Text
 itemId i = "item" <> T.pack (show i)
 
--- | The package document. Pages keep the order of the book (spine).
-packageDocument :: EpubConfig -> [FilePath] -> [FilePath] -> Text
-packageDocument cfg = packageDocumentWithLicenses cfg []
-
 {- | The package document whose items of @licenses@ are license documents
 of fonts, of the media type 'licenseMediaType' (root ADR 0433).
+Pages keep the order of the book (spine).
 -}
 packageDocumentWithLicenses :: EpubConfig -> [FilePath] -> [FilePath] -> [FilePath] -> Text
 packageDocumentWithLicenses cfg licenses pages others =

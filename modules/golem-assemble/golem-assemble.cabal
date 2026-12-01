@@ -24,13 +24,8 @@ library
     Golem.Assemble.BibliographyNotes
     Golem.Assemble.BibliographyRecords
     Golem.Assemble.BibliographySort
-    Golem.Assemble.BibliographyNames
-    Golem.Assemble.BibliographyFormats
-    Golem.Assemble.BibliographyStyle
     Golem.Assemble.Collation
-    Golem.Assemble.Formats
     Golem.Assemble.ListMarkers
-    Golem.Assemble.Numbering
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -49,7 +44,7 @@ test-suite golem-assemble-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographyFormatsSpec BibliographyNamesSpec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexSpec ListMarkersSpec NumberingSpec TableNumberSpec
+  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexSpec ListMarkersSpec TableNumberSpec
   build-depends:
     , base
     , bytestring

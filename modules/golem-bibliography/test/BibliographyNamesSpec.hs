@@ -2,7 +2,7 @@ module BibliographyNamesSpec (tests) where
 
 import Data.Either (isLeft)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyNames
+import Golem.Bibliography.Names
 import Test.Tasty
 import Test.Tasty.HUnit
 

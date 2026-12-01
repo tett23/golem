@@ -8,10 +8,11 @@ import Golem.Assemble
 import Golem.Assemble.BibliographyCitations
 import Golem.Assemble.BibliographyNoteContext
 import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
-import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

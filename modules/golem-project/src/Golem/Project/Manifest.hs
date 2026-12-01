@@ -60,7 +60,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time.Calendar (Day)
-import Golem.Assemble.Formats (Notation, notationName, notationNamed, notations)
+import Golem.Numerals.Notation (Notation, notationName, notationNamed, notations)
 import Golem.Parser.SourceSettings
 import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, syntaxMessage)
 import Golem.Project.TomlSchema (Node, unknownKeys)

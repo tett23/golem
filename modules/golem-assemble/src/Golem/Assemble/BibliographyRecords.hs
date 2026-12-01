@@ -8,15 +8,15 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Read qualified as TR
-import Golem.Assemble.BibliographyFormats
-import Golem.Assemble.BibliographyNames qualified as Names
 import Golem.Assemble.BibliographyRanges
-import Golem.Assemble.BibliographyStyle
-import Golem.Assemble.Formats (Notation, notationName, writeNumber)
 import Golem.Bibliography (CslDate (..), CslEntry (ceId, ceType), CslName (..), EntryPart)
 import Golem.Bibliography.Csl
+import Golem.Bibliography.Formats
+import Golem.Bibliography.Names qualified as Names
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR (Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
+import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Syntax.Span (SrcSpan)
 
 -- | Labels use the same record fields and number notation as entry pieces.

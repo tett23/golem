@@ -3,6 +3,8 @@ module Main (main) where
 
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
+import Data.ByteString.Lazy qualified as BL
 import Data.List (nub)
 import Data.Word (Word8)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -83,6 +85,17 @@ anyFrame = do
 le32 :: Int -> [Word8]
 le32 n = map (\s -> fromIntegral (n `div` (256 ^ s) `mod` 256)) [0 :: Int .. 3]
 
+{- | The input frame of files, as a host writes it: for each file, the
+length of its path, the path (UTF-8), the length of its content and the
+content, the lengths little-endian uint32 (root ADR 0495: a tool of the
+tests, not of the product).
+-}
+writeFiles :: [(FilePath, BS.ByteString)] -> BS.ByteString
+writeFiles = BL.toStrict . B.toLazyByteString . foldMap one
+  where
+    one (p, c) = sized (BL.toStrict (B.toLazyByteString (B.stringUtf8 p))) <> sized c
+    sized b = B.word32LE (fromIntegral (BS.length b)) <> B.byteString b
+
 -- | A call of the entry point that must not build.
 noBuild :: [(FilePath, BS.ByteString)] -> IO (Maybe BS.ByteString, BS.ByteString)
 noBuild fs = assertFailure ("built " <> show (map fst fs)) >> pure (Nothing, BS.empty)
@@ -97,7 +110,7 @@ tests =
     [ testProperty "F3: the files written and read again are the same" $ property $ do
         fs <- forAll files
         readFiles (writeFiles fs) === Right fs,
-      testCase "an input frame is lengths, paths and contents, little-endian" $
+      testCase "an input frame is lengths, paths and contents, little-endian (docs/adr/0199; the frame the tests write, root ADR 0495 I3)" $
         writeFiles [("a.gm", "xyz")] @?= BS.pack (le32 4 <> map (fromIntegral . fromEnum) "a.gm" <> le32 3 <> map (fromIntegral . fromEnum) "xyz"),
       testCase "the empty input is no file" $ readFiles BS.empty @?= Right [],
       testCase "a frame cut short is refused" $ do

@@ -8,6 +8,7 @@ import Data.List (sort)
 import Golem.Geometry
 import Golem.Geometry.Polygon
 import Golem.Length (Sp (..))
+import Inside (edgesOfT, insideEdges, insidePolygons, insideRect)
 import Test.Tasty
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 
@@ -15,7 +16,7 @@ tests :: TestTree
 tests =
   testGroup
     "regions"
-    [ testCase "root ADR 0437 I1: rectPath r covers the points of r, edges included, on a grid of small rectangles" $
+    [ testCase "root ADR 0437 I1, root ADR 0495 I3: rectPath r covers the points of r, edges included, on a grid of small rectangles" $
         let rects = [Rect (Sp x) (Sp y) (Sp w) (Sp h) | x <- [-1 .. 1], y <- [-1 .. 1], w <- [0 .. 3], h <- [0 .. 3]]
             grid = [(px / 2, py / 2) | px <- [-4 .. 10], py <- [-4 .. 10]]
             wrong = [(r, rule, p) | r <- rects, rule <- [NonZero, EvenOdd], p <- grid, insideRect r p /= insidePolygons rule (flattenPath (rectPath r)) p]
@@ -157,22 +158,6 @@ insideOverStrip rule polys y0 y1 =
             ys = withMidpoints (cuts <> filter (\y -> y0 < y && y < y1) atX)
          in all (\y -> insideEdges rule vertices es (x, y)) ys
 
--- | 'insidePolygons' on the vertices and the edges of the polygons, found once.
-insideEdges :: FillRule -> [RPoint] -> [(RPoint, RPoint)] -> RPoint -> Bool
-insideEdges rule vertices es p@(px, py) = elem p vertices || any onEdgeT es || covers (sum (map crossing es))
-  where
-    covers w = case rule of
-      NonZero -> w /= 0
-      EvenOdd -> odd w
-    onEdgeT ((ax, ay), (bx, by)) =
-      (bx - ax) * (py - ay) == (by - ay) * (px - ax) && min ax bx <= px && px <= max ax bx && min ay by <= py && py <= max ay by
-    crossing ((ax, ay), (bx, by))
-      | ay <= py && py < by && side > 0 = 1 :: Int
-      | by <= py && py < ay && side < 0 = -1
-      | otherwise = 0
-      where
-        side = (bx - ax) * (py - ay) - (px - ax) * (by - ay)
-
 -- | The method of root ADR 0437: the x inside at both lines of the strip and at the lines of the vertices in it.
 linesMethod :: FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rational)]
 linesMethod rule polys y0 y1 =
@@ -211,9 +196,6 @@ withMidpoints zs =
 -- | The values sorted, each once.
 sortedSet :: [Rational] -> [Rational]
 sortedSet = foldr (\x acc -> if take 1 acc == [x] then acc else x : acc) [] . sort
-
-edgesOfT :: [[RPoint]] -> [(RPoint, RPoint)]
-edgesOfT polys = [(a, b) | poly@(_ : rest) <- polys, (a, b) <- zip poly (rest <> take 1 poly), a /= b]
 
 -- | The y where two edges meet at one point.
 crossAt :: (RPoint, RPoint) -> (RPoint, RPoint) -> Maybe Rational

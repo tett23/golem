@@ -17,19 +17,13 @@ the table `t`, the length `n` of the text and the indices `l` left. -/
 
 /-- `I5_paragraphsT_counts` with the invariant `A` in place of `Aligned`. -/
 theorem I5_paragraphsT_inv {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (A : σ → Nat → List Nat → Prop)
-    (hP : ∀ t c i, lineIds ((p.beside t).compose c i) = ids (text c).length ((p.beside t).compose c i).length)
-    (hf : ∀ t i later c s, (p.stanza t).fallback i later c = .ok s → Counts c s)
-    (hh : ∀ t i r l s, Step s ((p.beside t).hold i r l s) [] [])
     (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
     (hp : ∀ t index later c s, A t (text c).length (index :: later) → p.paragraph t index later c = .ok s →
       Counts c s)
     (hn : ∀ t index later c s n, A t (text c).length (index :: later) → p.paragraph t index later c = .ok s →
       Step c s (ids (text c).length n) [] → A (p.table t index later c) (text s).length later)
-    (hs : ∀ t index later c s n, A t (text c).length (index :: later) →
-      stanza env region (p.beside t) (p.stanza t) (verseSpan (p.beside t) index later).2 ((p.beside t).keepOf index)
-        true c (verseSpan (p.beside t) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      A (p.table t index later c) (text s).length (verseSpan (p.beside t) index later).2)
+    (hs : ∀ t index later c t' s, A t (text c).length (index :: later) → p.verses t index later c = .ok (t', s) →
+      Counts c s ∧ A t' (text s).length (verseSpan (p.beside t) index later).2)
     (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
     (ha : A t (text cursor).length indices)
     (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : Counts cursor s := by
@@ -51,12 +45,10 @@ theorem I5_paragraphsT_inv {σ : Type} (env : Env) (region : Region) (p : ParasT
             have hi' : A t (text ready).length (index :: later) := by rw [text_of_step sr]; exact ha
             split at h
             · cases h
-            · rename_i next es
-              obtain ⟨n, sn⟩ := (stanza_accept_counts env region (p.beside t) (p.stanza t) (hP t) (hf t) (hh t) _).1
-                _ _ _ ready _ next rfl es
-              have an := hs t index later ready next n hi' es sn
-              exact ((Counts.ofStep sr).trans ⟨n, sn⟩).trans
-                (I5_paragraphsT_inv env region p A hP hf hh hr hp hn hs _ _ next _ t' s an h)
+            · rename_i t1 next es
+              obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
+              exact ((Counts.ofStep sr).trans cn).trans
+                (I5_paragraphsT_inv env region p A hr hp hn hs _ _ next _ t' s an h)
       · split at h
         · cases h
         · rename_i ready er
@@ -68,7 +60,7 @@ theorem I5_paragraphsT_inv {σ : Type} (env : Env) (region : Region) (p : ParasT
             obtain ⟨n, sn⟩ := hp t index later ready next hi' en
             have an := hn t index later ready next n hi' en sn
             exact ((Counts.ofStep sr).trans ⟨n, sn⟩).trans
-              (I5_paragraphsT_inv env region p A hP hf hh hr hp hn hs index _ next later t' s an h)
+              (I5_paragraphsT_inv env region p A hr hp hn hs index _ next later t' s an h)
 termination_by indices.length
 decreasing_by
   all_goals simp_wf
@@ -77,21 +69,14 @@ decreasing_by
 /-- The premises of `I5_paragraphsT_inv` for the paragraphs beside the
     figure, as `RunCountsT` with `A` in place of `Aligned`. -/
 structure RunInvT {σ : Type} (e : Env) (r : RunAtT σ) (A : σ → Nat → List Nat → Prop) : Prop where
-  compose : ∀ region origin t c i,
-    lineIds ((r.beside region origin t).compose c i) = ids (text c).length ((r.beside region origin t).compose c i).length
-  fallback : ∀ region origin t i later c s, (r.stanza region origin t).fallback i later c = .ok s → Counts c s
-  hold : ∀ region origin t i req l s, Step s ((r.beside region origin t).hold i req l s) [] []
   paragraph : ∀ region origin t index later c s, A t (text c).length (index :: later) →
     r.paragraph region origin t index later c = .ok s → Counts c s
   next : ∀ region origin t index later c s n, A t (text c).length (index :: later) →
     r.paragraph region origin t index later c = .ok s → Step c s (ids (text c).length n) [] →
     A (r.next region origin t index later c) (text s).length later
-  stanzaNext : ∀ region origin t index later c s n, A t (text c).length (index :: later) →
-    stanza e region (r.beside region origin t) (r.stanza region origin t)
-      (verseSpan (r.beside region origin t) index later).2 ((r.beside region origin t).keepOf index) true c
-      (verseSpan (r.beside region origin t) index later).1 = .ok s →
-    Step c s (ids (text c).length n) [] →
-    A (r.next region origin t index later c) (text s).length (verseSpan (r.beside region origin t) index later).2
+  verses : ∀ region origin t index later c t' s, A t (text c).length (index :: later) →
+    r.verses region origin t index later c = .ok (t', s) →
+    Counts c s ∧ A t' (text s).length (verseSpan (r.beside region origin t) index later).2
   controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
 
 /-- `Aligned` as an invariant: the table gives the next index the length. -/
@@ -100,11 +85,9 @@ def alignedInv {σ : Type} (first : σ → Nat → Nat) (t : σ) (n : Nat) (l : 
 
 /-- `RunCountsT` is `RunInvT` for `Aligned`, so `RunInvT` only weakens it. -/
 theorem runCountsT_inv {σ : Type} (e : Env) (r : RunAtT σ) (hc : RunCountsT e r) : RunInvT e r (alignedInv r.first) :=
-  { compose := hc.compose, fallback := hc.fallback, hold := hc.hold,
-    paragraph := fun region origin t index later c s ha => hc.paragraph region origin t index later c s (ha index rfl),
+  { paragraph := fun region origin t index later c s ha => hc.paragraph region origin t index later c s (ha index rfl),
     next := fun region origin t index later c s n ha => hc.next region origin t index later c s n (ha index rfl),
-    stanzaNext := fun region origin t index later c s n ha =>
-      hc.stanzaNext region origin t index later c s n (ha index rfl),
+    verses := fun region origin t index later c t' s ha => hc.verses region origin t index later c t' s (ha index rfl),
     controls := hc.controls }
 
 /-- `I5_runAtT_steps` under the invariant `A`: where the figure's id is the
@@ -141,8 +124,7 @@ theorem I5_runAtT_inv_steps {σ : Type} (inner : Inner) (hi : InnerOk inner) (e 
           rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
           exact st
         obtain ⟨n, s3⟩ := I5_paragraphsT_inv e region (engineParasT inner e r region (r.origin anchored region)) A
-          (hc.compose region _) (hc.fallback region _) (hc.hold region _) hr (hc.paragraph region _)
-          (hc.next region _) (hc.stanzaNext region _) job r.table anchored _ t1 placed al hpl
+          hr (hc.paragraph region _) (hc.next region _) (hc.verses region _) job r.table anchored _ t1 placed al hpl
         have s4 := step_endWrap region placed
         rw [la] at s3
         exact ⟨_, ⟨n, rfl⟩, by simpa using ((s1.trans s2).trans s3).trans s4⟩
@@ -361,20 +343,13 @@ theorem root_adr0352_i5_engine_next_inv {α : Type} (r : EngineRun α) (ok : r.O
 
 /-- `I5_runAtT_inv_steps` for golem-typeset's paragraph: the fields
     `paragraph` and `next` are theorems, and the premises left are those of
-    the stanza, `compose`, the hold and the controls, with the invariant of
+    the stanza (`verses`) and the controls, with the invariant of
     the table the run starts from (`h0`) and the figure's id (`ha`). -/
 theorem root_adr0352_i5_engine_runAtT_steps {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
     (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
-    (compose : ∀ region origin t c i,
-      lineIds ((base.beside region origin t).compose c i) = ids (text c).length ((base.beside region origin t).compose c i).length)
-    (fallback : ∀ region origin t i later c s, (base.stanza region origin t).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ region origin t i req l s, Step s ((base.beside region origin t).hold i req l s) [] [])
-    (stanzaNext : ∀ region origin t index later c s n, r.Inv t (text c).length (index :: later) →
-      stanza e region (base.beside region origin t) (base.stanza region origin t)
-        (verseSpan (base.beside region origin t) index later).2 ((base.beside region origin t).keepOf index) true c
-        (verseSpan (base.beside region origin t) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      r.Inv (r.table e region origin t index later c) (text s).length (verseSpan (base.beside region origin t) index later).2)
+    (verses : ∀ region origin t index later c t' s, r.Inv t (text c).length (index :: later) →
+      base.verses region origin t index later c = .ok (t', s) →
+      Counts c s ∧ r.Inv t' (text s).length (verseSpan (base.beside region origin t) index later).2)
     (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = [])
     (job : Nat) (c : St) (t : Nat → Option α) (s : St)
     (ha : base.ident = (text c).length + (sourceText base.pre).length)
@@ -382,11 +357,10 @@ theorem root_adr0352_i5_engine_runAtT_steps {α : Type} (inner : Inner) (hi : In
     (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
     ∃ u, runPlacedT (r.runAtT e base) c u ∧ Step c s u.1 u.2 :=
   I5_runAtT_inv_steps inner hi e (r.runAtT e base) r.Inv
-    { compose := compose, fallback := fallback, hold := hold,
-      paragraph := fun region origin t index later c s ha h =>
+    { paragraph := fun region origin t index later c s ha h =>
         root_adr0352_i5_engine_paragraph_inv r ok e region origin t index later c s ha h,
       next := fun region origin t index later c s _ ha h _ =>
         root_adr0352_i5_engine_next_inv r ok e region origin t index later c s ha h,
-      stanzaNext := stanzaNext, controls := controls } job c t s ha h0 h
+      verses := verses, controls := controls } job c t s ha h0 h
 
 end JobsRunsNext

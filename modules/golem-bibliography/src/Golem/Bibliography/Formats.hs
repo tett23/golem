@@ -3,7 +3,7 @@ The reader takes the caller's table of field names, and the renderer takes
 already formatted field values. Neither knows the entry data or the
 selected style. Field identities remain available for per-field output styles.
 -}
-module Golem.Assemble.BibliographyFormats
+module Golem.Bibliography.Formats
   ( BibliographyPiece,
     parseBibliographyPiece,
     bibliographyPieceFields,
@@ -22,8 +22,9 @@ import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Read qualified as TR
-import Golem.Assemble.Formats (Braces (..), Notation, Piece (..), Slot (..), formatReason, notationName, notations, ordinalEnNotation, parseFormatWithNotations, unknownSlot, writeNumber)
 import Golem.Bibliography (EntryPart (..))
+import Golem.Numerals.Format (Braces (..), Piece (..), Slot (..), formatReason, parseFormatWithNotations, unknownSlot)
+import Golem.Numerals.Notation (Notation, notationName, notations, ordinalEnNotation, writeNumber)
 
 -- | One conditional piece, parsed once; a slot keeps its name and @?@.
 newtype BibliographyPiece = BibliographyPiece [Piece BibliographySlot]

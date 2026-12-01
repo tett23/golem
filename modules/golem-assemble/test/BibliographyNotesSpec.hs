@@ -6,8 +6,9 @@ import Data.Map.Strict qualified as Map
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext
 import Golem.Assemble.BibliographyNotes
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Style
 import Golem.Doc.IR
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
