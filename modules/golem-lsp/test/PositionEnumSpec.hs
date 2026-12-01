@@ -2,12 +2,10 @@ module PositionEnumSpec (positionEnumTests) where
 
 import Control.Monad (replicateM, when)
 import Data.ByteString qualified as BS
-import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Features qualified as Lsp
-import Golem.Syntax (FileId (..), LineCol (..), mkLineIndex)
-import Golem.Typeset (pagesJson)
+import Golem.Syntax (LineCol (..), mkLineIndex)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertEqual, testCase, (@?=))
 
@@ -47,22 +45,6 @@ positionEnumTests =
               assertEqual context (Just byte) (Lsp.fromLineCol Lsp.Utf8 index (Lsp.toLineCol Lsp.Utf8 index byte))
               when (source == "a😀" && count == 2) $
                 Lsp.toLineCol Lsp.Utf8 index byte @?= LineCol 0 5
-          )
-          boundaries,
-      testCase "U2: pagesJson uses independent UTF-16 line and column" $
-        mapM_
-          ( \(source, count) -> do
-              let (byte, LineCol line column) = expected source count
-                  fid = FileId 0
-                  actual = pagesJson (Map.singleton fid ("in.gm", T.pack source)) [Just (fid, byte)]
-                  value = T.pack . show
-                  want =
-                    "[{\"page\":1,\"file\":\"in.gm\",\"line\":"
-                      <> value line
-                      <> ",\"character\":"
-                      <> value column
-                      <> "}]\n"
-              assertEqual ("source: " ++ show source ++ ", boundary: " ++ show count) want actual
           )
           boundaries,
       testCase "U3: positions inside supplementary characters have no byte offset" $ do

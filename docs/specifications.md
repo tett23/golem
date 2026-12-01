@@ -623,7 +623,6 @@ flowchart TD
     html --> assemble
     html --> bibliography
     layout --> project
-    layoutspec --> pdf
     layoutspec --> project
     lint --> eval
     lsp --> evaluate
@@ -832,6 +831,19 @@ IR に構成子を足すと、このテストがコンパイルできなくな�
 golem-doc-gen の依存の検査は、golem-test-support と一部だけ同じである。
 リポジトリのライブラリと実行ファイル（golem-test-support と golem-doc-gen のものを除く）がこのパッケージに届かないことも、`scripts/ci/test-only-deps.sh` が確かめる。
 golem のパッケージに依存しないことの検査は golem-test-support だけに当て、golem-doc に依存する golem-doc-gen には当てない。
+
+どのパッケージのどのコンポーネント（library、executable、test-suite、benchmark）も、`build-depends` に宣言した golem-\* のパッケージを、そのコンポーネントのソースで使う（[root ADR 0493](adr/0493-use-every-declared-golem-dependency.md)）。
+使うとは、`hs-source-dirs` の下（フラグで切り替える置き場を含む）のどれかの Haskell のファイルが、そのパッケージのライブラリの `exposed-modules` のモジュールを少なくとも一つ import することである。
+宣言は、コンポーネントが `import` で取り込む `common` の節のものも数え、`if` のどの枝のものも数える。
+CI の `changes` ジョブの `scripts/ci/used-deps.sh` が、`.cabal` とソースの `import` の行を突き合わせて確かめる。
+宣言を使っていないコンポーネントがあれば、パッケージ、コンポーネント、依存の名前を一行ずつ標準エラーに書き、終了コード 1 で終わる。
+注釈の中の `import` は数えず、CPP の `#if` の中の `import` は、枝が有効か無効かによらず数える。
+golem-\* でない依存（`text`、`containers` など）は確かめない。
+
+テストだけが持つ golem-\* の依存は置かない（[root ADR 0494](adr/0494-no-golem-dependency-only-in-tests.md)）。
+どのパッケージのどの test-suite も、依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（ライブラリが無ければ実行ファイル）の依存の閉包にあるもの、golem-test-support、golem-doc-gen に限る。
+こうした依存はライブラリの依存の図に現れず、純粋なパッケージのテストが C のライブラリのビルドを要することにもなるからである。
+`scripts/ci/test-only-deps.sh` が、cabal が解決した計画で、test-suite が直に依存する golem-\* のパッケージを確かめ、決まりに反する test-suite と依存の組ごとに標準エラーに一行を書き、終了コード 1 で終わる。
 
 ### warning を出さないビルド
 
@@ -7736,13 +7748,16 @@ S2 は、範囲に触れるソフトハイフンが罰点を残さないこと�
 プルリクエストの CI は部品 2 個まで、毎晩の `enum.yml` は部品 3 個までを調べる。
 
 S1 は、実際の書体の送りでも確かめる。
-golem-layout のテスト（`modules/golem-layout/test/NoBreakShapeSpec.hs`）は、[ADR 0314](adr/0314-check-no-break-widths-with-harfbuzz.md) に従い、Source Sans Pro、Source Serif Variable、Source Han Sans のサブセットの三つの書体で、機能の一覧を渡さずに HarfBuzz で組んだ語の送りを使う。
-golem-typeset のテスト（`modules/golem-typeset/test/NoBreakProductSpec.hs`）は、[ADR 0436](adr/0436-check-no-break-s1-through-the-product-shaping.md) に従い、製品と同じ組版の環境で S1 を確かめる。
+golem-typeset のテスト（`modules/golem-typeset/test/NoBreakProductSpec.hs`）が、[ADR 0436](adr/0436-check-no-break-s1-through-the-product-shaping.md) に従い、製品と同じ組版の環境で S1 を確かめる。
+golem-layout のテストは、golem-font に依存しないように、実際の書体を使わない（[root ADR 0494](adr/0494-no-golem-dependency-only-in-tests.md)）。
+[ADR 0314](adr/0314-check-no-break-widths-with-harfbuzz.md) の S1（機能の一覧を渡さずに HarfBuzz で組んだ送りでの検査）は、0436 の I1 が製品の送りで確かめる。
+0314 の H1（Source Sans Pro の `AV` がペアの調整を持つこと）は消し、製品の送りでの同じ前提は 0436 の I2 が確かめる。
 その環境は golem-typeset の `composeEnv` が作り、引数は、検査のための `style.toml` を読んだスタイル、その判型から `pageGeometry` で作った版面、フォントの提供者が読んだ書体、空の仮定、本文の段落のスタイルから `paraLook` で作った見た目である。
 `composeEnv`、`paraLook` と空の仮定（`emptyAssumed`）は、テストのための公開のモジュール `Golem.Typeset.Internal` が export する。
 確かめる書体の性質は、Source Sans Pro のペアのカーニング、Source Serif Variable の合字、NotoSerifJP（golem-driver のテストの素材）の横組みの `palt` と縦組みの `vpal` の四つである。
 NotoSerifJP では、役割の `ja` と `latin` の両方にこの書体を当て、本文の段落のスタイルの `proportional-metrics = true` と役割の `punctuation-proportional = true` で `palt`（縦組みでは `vpal`）を入れる。
 列は、どの性質でも 0314 と同じ 1814 入力である。
+S1 は、この四つの性質に加えて、0314 が使った Source Han Sans のサブセット（golem-font のテストの素材）を `ja` と `latin` の両方に当てた役割でも、同じ 1814 入力で確かめる（[root ADR 0494](adr/0494-no-golem-dependency-only-in-tests.md)）。
 各性質が語の送りに現れること（`AV` が `A` と `V` の和より短い、`fi` が `f` と `i` の和と違う、`「あ` が `palt`（`vpal`）の無い役割より短い）と、性質を持たない役割では現れないことも確かめる。
 列のどの字も、一字の送り（`ceAdvance`）は、golem-font の `shapeUnits` にその字と役割の機能の一覧を渡した送りに等しい。
 ルビの送りと、字間の追加（トラッキング）を通した送りは、この検査に含めない。
