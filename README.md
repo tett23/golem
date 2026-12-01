@@ -336,6 +336,7 @@ ICC を解釈せず、印刷色の一致と総インク量を保証しない（[
 和欧間や括弧類の前後などの字間の空き（アキ）の量は、`[aki-sets.<名前>]` で文字のクラスの組ごとに定義したアキ量のセットを、段落スタイルの `aki-set` で選んで変えられる（既定は行末約物半角の `gyomatsu-yakumono-hankaku`）。
 横組みの `１２３` や `￥１００` の内側など、分割禁止の字間は行の調整で伸ばさない（[ADR 0362](docs/adr/0362-unbreakable-spacing.md)）。
 原稿の任意の位置には、`3[aki 四分]kg` のように固定の空きを置ける。
+行の一部は `本文[fill]署名` のように行末に寄せられ、語句は `[distribute 5zw: 東京都]` のように指定した長さに均等に割り付けられる（[root ADR 0491](docs/adr/0491-fill-distribute-and-distributed-alignment.md)）。
 長さとアキ量のゼロは、設定では `0` または `"0"` と書ける。
 `@blank-line 0` は行アキを作らず、info の G02254 を出す（[Golem ADR 0345](./docs/adr/0345-revise-unitless-zero-in-length-fields.md)）。
 

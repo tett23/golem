@@ -304,6 +304,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       Endnote _ _ _ nb -> any (any (inlineHas st)) (noteParagraphs nb)
       -- the title a [ref-title] copies may hold code (docs/adr/0215)
       Resolved _ _ _ xs -> any (inlineHas st) xs
+      Distribute _ _ xs -> any (inlineHas st) xs
       Ruby _ _ segs -> or [any (inlineHas st) b | RubySegment b _ <- segs]
       _ -> False
 
@@ -435,6 +436,7 @@ kentenRubyNotices book =
       CharStyle _ _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
+      Distribute _ _ xs -> concatMap (sites inKenten) xs
       Note _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Sidenote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Endnote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
@@ -447,6 +449,7 @@ kentenRubyNotices book =
       CharStyle _ _ xs -> concatMap kentenIn xs
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
+      Distribute _ _ xs -> concatMap kentenIn xs
       _ -> []
 
 -- | Every list of inlines of a block, captions and nested blocks included.

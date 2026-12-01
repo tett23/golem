@@ -172,7 +172,7 @@ layoutTable params measure gap specs aligns header rows = do
       setCell r c =
         let w = widths !! c
             items = cell r c
-            ls = if null items then [] else brLines (breakParagraph ps (const w) items)
+            ls = if null items then [] else map flattenLine (brLines (breakParagraph ps (const w) items))
             shift l =
               let room = max 0 (w - contentWidth l)
                in case alignOf c of

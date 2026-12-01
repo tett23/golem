@@ -203,6 +203,10 @@ inlineT rt = \case
   LineBreak s -> tagged 17 [spanT s]
   Aki s (AkiZw r) -> tagged 18 [spanT s, TList [int (numerator r), int (denominator r)], TNull]
   Aki s (AkiAbs x) -> tagged 18 [spanT s, TNull, int (unSp x)]
+  -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
+  Fill s -> tagged 29 [spanT s]
+  Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
+  Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
   -- a link to an external URL (docs/adr ADR 0182)
   Link s u xs -> tagged 20 [spanT s, text u, sub xs]
@@ -616,6 +620,13 @@ termInline rd t =
           d' <- asInt d
           if d' > 0 then Right (Aki s (AkiZw (n' % d'))) else bad "アキの分母"
         (18, [TNull, x]) -> Aki s . AkiAbs . Sp . toInteger <$> asNatural x
+        -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
+        (29, []) -> Right (Fill s)
+        (30, [TList [n, d], TNull, x]) -> do
+          n' <- toInteger <$> asNatural n
+          d' <- asInt d
+          if d' > 0 then Distribute s (AkiZw (n' % d')) <$> sub x else bad "distribute の幅の分母"
+        (30, [TNull, w, x]) -> Distribute s . AkiAbs . Sp . toInteger <$> asNatural w <*> sub x
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         (19, [c, k, r, x]) -> fmap (ChannelItem s) (ChannelItemData <$> asText c <*> asOpt asText k <*> asOpt asText r <*> termInlinesE x)
         -- a link to an external URL (docs/adr ADR 0182)

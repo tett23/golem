@@ -58,6 +58,10 @@ data BuiltinInline
     BLang
   | -- | a soft hyphen, U+00AD (docs/adr ADR 0272)
     BShy
+  | -- | a space in the line that stretches without bound (root ADR 0491)
+    BFill
+  | -- | a phrase spread evenly over a width (root ADR 0491)
+    BDistribute
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -91,6 +95,8 @@ builtinName = \case
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
+  BFill -> "fill"
+  BDistribute -> "distribute"
 
 -- | The command of a name, the inverse of 'builtinName'.
 parseBuiltin :: Text -> Maybe BuiltinInline
@@ -131,6 +137,10 @@ takesNoSlot = \case
   BLang -> False
   -- docs/adr ADR 0272
   BShy -> True
+  -- root ADR 0491
+  BFill -> True
+  -- [distribute] reports a slot that is not one phrase as G02302 itself (root ADR 0491)
+  BDistribute -> False
 
 -- | The name of a plugin command that is not a built-in one.
 newtype PluginCommandName = PluginCommandName Text

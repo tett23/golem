@@ -37,7 +37,7 @@ where
 
 import Golem.Geometry (FillRule (..), Path (..), Rect (..), rectPath)
 import Golem.Geometry.Polygon (RPoint, flattenPath, stripInside)
-import Golem.Layout.KnuthPlass (Item, Line (..), Params, brLines, breakParagraph, lineOverfull)
+import Golem.Layout.KnuthPlass (Item, Line (..), Params, brLines, breakParagraph, flattenLine, lineOverfull)
 import Golem.Length (Sp (..))
 
 -- | A box: its shape, the rule of the inside of its shape, and what it does with text.
@@ -182,7 +182,7 @@ flowInBox params box size pitch = go (lineSlots box size pitch)
             width i = case drop i widths of
               w : _ -> w
               [] -> rectLength (slotRect (last' lastSlot slots))
-            ls = brLines (breakParagraph params width items)
+            ls = map flattenLine (brLines (breakParagraph params width items))
             n = length ls
          in if n > length slots || any lineOverfull ls
               then Left BoxOverflow

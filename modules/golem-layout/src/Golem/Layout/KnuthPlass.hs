@@ -7,6 +7,10 @@ module Golem.Layout.KnuthPlass
   ( Sp (..),
     Item (..),
     glue,
+    fillGlue,
+    isFillGlue,
+    flattenLine,
+    isOpened,
     GlueKind (..),
     glueKindName,
     AdjustOrder (..),
@@ -38,7 +42,7 @@ module Golem.Layout.KnuthPlass
   )
 where
 
-import Data.List (maximumBy, sortOn)
+import Data.List (mapAccumL, maximumBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
@@ -90,7 +94,12 @@ data BoxContent = BoxContent
     and nothing that draws the box does.
     -} bcAt :: !Int,
     -- | the two lines of an inline cutting note (root ADR 0380)
-    bcWarichu :: !(Maybe (Text, Text))
+    bcWarichu :: !(Maybe (Text, Text)),
+    {- | of the box of a [distribute] (root ADR 0491): the width written and
+    the boxes of its phrase laid in the box, which 'flattenLine' puts in
+    its place once the lines are broken; Nothing for any other box. The
+    algorithm does not read it.
+    -} bcInner :: !(Maybe (Sp, [Item]))
   }
   deriving stock (Eq, Show)
 
@@ -207,6 +216,41 @@ data Item
 glue :: Sp -> Sp -> Sp -> Item
 glue w y z = Glue w y z OtherGlue 0
 
+{- | The glue of a [fill] (root ADR 0491): no width, a stretch without
+bound, no shrink. No line breaks at it, and none drops it at the start
+of a line.
+-}
+fillGlue :: Item
+fillGlue = Glue 0 filStretch 0 FillGlue 0
+
+-- | Whether an item is the glue of a [fill] that stretches (root ADR 0491).
+isFillGlue :: Item -> Bool
+isFillGlue = \case
+  Glue {itemKind = FillGlue, itemStretch = y} -> y > 0
+  _ -> False
+
+{- | A set line with each box of a [distribute] replaced by the boxes laid
+in it (root ADR 0491), which are as wide as the box: where the items are
+placed does not change. The boxes after the first of each are marked as
+opened ('isOpened'), so that the items of the line can still be counted
+as they were broken.
+-}
+flattenLine :: Line -> Line
+flattenLine l = l {lineItems = concatMap open (lineItems l)}
+  where
+    open = \case
+      Box _ BoxContent {bcInner = Just (_, first : rest)} -> first : map opened rest
+      x -> [x]
+    opened = \case
+      Box w c -> Box w c {bcInner = Just (0, [])}
+      x -> x
+
+-- | Whether an item is a box of a [distribute] after its first that 'flattenLine' put in a line (root ADR 0491).
+isOpened :: Item -> Bool
+isOpened = \case
+  Box _ BoxContent {bcInner = Just (_, [])} -> True
+  _ -> False
+
 {- | The kind of a glue, the space it is made of (docs/adr/0278): the
 places of line adjustment of JLReq 3.8.3 and 3.8.4. A space between two
 characters takes the first kind of the list that it is.
@@ -230,6 +274,8 @@ data GlueKind
     BetweenCharactersGlue
   | -- | any other glue: of a space of code, the end of a paragraph
     OtherGlue
+  | -- | the glue of a [fill] (root ADR 0491): the only glue that stretches in its line
+    FillGlue
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The name of a kind in shrink-order and stretch-order (docs/adr/0278); 'OtherGlue' has none.
@@ -244,6 +290,7 @@ glueKindName = \case
   JapaneseWesternGlue -> Just "japanese-western"
   BetweenCharactersGlue -> Just "between-characters"
   OtherGlue -> Nothing
+  FillGlue -> Nothing
 
 {- | How the shortfall or the excess of a set line is spread over its glue
 (docs/adr/0278): by one ratio over all of it, or in stages of kinds, each
@@ -440,6 +487,8 @@ breakParagraph ps lineWidth items =
     sumsTo i = pre Map.! i -- totals of items [0, i)
     isBreak i = case at i of
       Penalty _ p _ -> p < infPenalty
+      -- no line breaks at a fill (root ADR 0491)
+      Glue {itemKind = FillGlue} -> False
       Glue {} -> i > 0 && isBox (at (i - 1))
       Box {} -> False
     isBox = \case
@@ -455,6 +504,8 @@ breakParagraph ps lineWidth items =
           | otherwise = case at j of
               Box {} -> j
               Penalty _ p _ | p <= negate infPenalty -> j
+              -- a fill at the start of a line stays (root ADR 0491)
+              Glue {itemKind = FillGlue} -> j
               _ -> skip (j + 1)
     run tol emergency usePatterns allowOverfull =
       let candidates = [i | i <- [0 .. n - 1], isBreak i, usePatterns || not (patternAt i)]
@@ -713,13 +764,22 @@ paragraph, which takes every stretch, stretches as one of
 stretches by before the stages share it.
 -}
 glueAmounts :: Line -> [Rational]
-glueAmounts l = case lineAdjustOrder l of
-  AdjustStaged shrinkOrder stretchOrder
-    | rest < 0 -> staged shrinkOrder itemShrink (negate rest) negate (const [])
-    | rest > 0, not (any ((>= filStretch) . itemStretch) gs) -> staged stretchOrder itemStretch capped id spread
-  _ -> uniform
+glueAmounts l
+  {- a line with fills (root ADR 0491): what the line leaves goes to them
+  alone, in equal parts, the odd sp one at a time from the first; the
+  other glue keeps its width. A line that shrinks leaves them none -}
+  | fills > 0, rest > 0 =
+      let (q, r) = floor rest `divMod` fills
+          share k = toRational (q + (if k < r then 1 else 0))
+       in snd (mapAccumL (\k g -> if isFillGlue g then (k + 1, share k) else (k, 0)) 0 gs)
+  | otherwise = case lineAdjustOrder l of
+      AdjustStaged shrinkOrder stretchOrder
+        | rest < 0 -> staged shrinkOrder itemShrink (negate rest) negate (const [])
+        | rest > 0, not (any ((>= filStretch) . itemStretch) gs) -> staged stretchOrder itemStretch capped id spread
+      _ -> uniform
   where
     gs = [g | g@Glue {} <- lineItems l]
+    fills = toInteger (length (filter isFillGlue gs))
     rest = lineRest l
     num = toRational . unSp
     uniform =

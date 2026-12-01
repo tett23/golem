@@ -136,7 +136,7 @@ para n = concat [letter i size : [glue 0 (size `divSp'` 4) 0 | i < n - 1] | i <-
     divSp' (Sp a) b = Sp (a `div` b)
 
 letter :: Int -> Sp -> Item
-letter t w = Box w (BoxContent (T.pack (show t)) False 0 0 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing)
+letter t w = Box w (BoxContent (T.pack (show t)) False 0 0 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
 
 finish :: [Item]
 finish = [Penalty 0 infPenalty NoHyphen, glue 0 filStretch 0, Penalty 0 (negate infPenalty) NoHyphen]

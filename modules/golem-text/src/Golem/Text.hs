@@ -268,6 +268,8 @@ inline c = \case
   -- the whole part of an amount in zw as ideographic spaces; less than one, and absolute amounts, are nothing (docs/adr ADR 0019)
   Aki _ (AkiZw r) -> T.replicate (fromInteger (max 0 (floor r))) "\x3000"
   Aki _ (AkiAbs _) -> ""
+  -- one space (root ADR 0491)
+  Fill _ -> " "
   -- the text and the URL in full-width parentheses, as ruby; the URL alone when it is the text (docs/adr ADR 0182)
   Link _ u xs ->
     let t = inlines c xs
@@ -276,6 +278,8 @@ inline c = \case
   Lang _ _ xs -> inlines c xs
   -- the text the reference resolved to (docs/adr/0215)
   Resolved _ _ _ xs -> inlines c xs
+  -- the phrase alone (root ADR 0491)
+  Distribute _ _ xs -> inlines c xs
 
 {- | Ruby as 「対象（読み）」. Consecutive segments with readings are joined;
 segments without a reading are written as they are.
