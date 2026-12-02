@@ -258,25 +258,48 @@ performanceTests :: TestTree
 performanceTests =
   testGroup
     "steps"
-    [ bounded "(a*)*b" 7,
-      bounded "(a|aa)*c" 9,
-      bounded "(?=(a+))*b" 10,
-      bounded "(a+)+$x" 13,
+    [ bounded "(a*)*b",
+      bounded "(a|aa)*c",
+      bounded "(?=(a+))*b",
+      bounded "(a+)+$x",
+      testCase "the size read from compile is one instruction a character and one for the match" $
+        [programSizeOf (T.replicate n "a") | n <- [1, 2, 5, 13, 50]] @?= map Just [2, 3, 6, 14, 51],
       testCase "Eq and Show compare the source" $ do
         compile "a+" @?= compile "a+"
         assertBool "different" (compile "a+" /= compile "a*")
     ]
   where
     subject = T.replicate 10000 "a"
-    -- size: the number of instructions the pattern compiles to, the P of
-    -- the bound P × 10001 × 4 (root ADR 0015); the library does not
-    -- export it (root ADR 0495)
-    bounded p size = testCase (T.unpack p <> " over 10000 a (root ADR 0015, root ADR 0495 I3)") $ case compile p of
-      Left e -> assertFailure (show e)
-      Right r -> do
+    bounded p = testCase (T.unpack p <> " over 10000 a (root ADR 0015, root ADR 0495 I3)") $ case (compile p, programSizeOf p) of
+      (Left e, _) -> assertFailure (show e)
+      (_, Nothing) -> assertFailure "the size of the program is not read from compile"
+      (Right r, Just size) -> do
         let (ms, steps) = matchesCounting r subject
         ms @?= matches r subject
-        assertBool ("steps " <> show steps) (steps <= size * 10001 * 4)
+        assertBool ("steps " <> show steps <> ", P " <> show size) (steps <= size * 10001 * 4)
+
+{- | The number of instructions a pattern compiles to, the P of the bound
+P × 10001 × 4 (root ADR 0015), read from what 'compile' accepts rather than
+from the library, which does not export it (root ADR 0495): a program may
+have at most 10000 instructions, and @(?:p){k}@ compiles to k copies of the
+s instructions of p before its one final match, so the largest k that
+compiles is 9999 div s. Nothing when that k leaves s ambiguous.
+-}
+programSizeOf :: Text -> Maybe Int
+programSizeOf p
+  | not (fits 1) = Nothing
+  | otherwise = case [s | s <- [1 .. 9999], 9999 `div` s == largest 1 10000] of
+      [s] -> Just (s + 1)
+      _ -> Nothing
+  where
+    fits k = isRight (compile ("(?:" <> p <> "){" <> T.pack (show (k :: Int)) <> "}"))
+    -- the largest k in [lo, hi) that compiles, when lo does and hi does not
+    largest lo hi
+      | hi - lo <= 1 = lo
+      | fits mid = largest mid hi
+      | otherwise = largest lo mid
+      where
+        mid = (lo + hi) `div` 2
 
 suiteTests :: TestTree
 suiteTests =
