@@ -53,7 +53,8 @@ number tok = case BC.uncons tok of
        in case BC.uncons rest of
             Nothing | not (BS.null i) -> Just (digits i % 1)
             Just ('.', frac)
-              | BC.all (`elem` ['0' .. '9']) frac, not (BS.null i && BS.null frac) ->
+              | BC.all (`elem` ['0' .. '9']) frac,
+                not (BS.null i && BS.null frac) ->
                   Just ((digits i * 10 ^ BS.length frac + digits frac) % (10 ^ BS.length frac))
             _ -> Nothing
     digits t = if BS.null t then 0 else maybe 0 fst (BC.readInteger t)
