@@ -5,13 +5,14 @@ import Data.ByteString qualified as BS
 import Data.List (isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Driver
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..), placeLine)
 import Golem.Layout.Look (Look (..), Synthetic (..))
-import Golem.Layout.Paginate (Flow, FlowAt (..), LineBox (..), PageOutAt (..), Slotted (..), defaultKeep, paginate)
+import Golem.Layout.Paginate (ColumnSetAt (..), Flow, FlowAt (..), LineBox (..), PageOutAt (..), Slotted (..), defaultKeep, paginateHardPrefixes)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor, typeAreaFor)
 import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
@@ -86,13 +87,13 @@ hardBreakTests =
       (_, withBreak) <- verseLines pdfStyle "@style verse\n  a\\\n  b\n"
       (_, plain) <- verseLines pdfStyle "@style verse\n  a\n  b\n"
       withBreak @?= plain,
-    testCase "PDF: a paragraph of hard breaks is one paragraph for the widow and orphan rules" $ do
+    testCase "PDF: a paragraph of hard breaks is one paragraph for the widow and orphan rules (root ADR 0495 I3)" $ do
       (flow, ls) <- verseLines (horizontal30 "") "一行目\\\n二行目\\\n三行目\n"
       length ls @?= 3
       [length bs | FParagraph _ bs <- flow] @?= [3]
       -- one line left on a page: the paragraph moves whole rather than leave its first line alone
       case flow of
-        [p@(FParagraph _ _)] -> map (map fst . poSlots) (paginate 1 4 [FParagraph defaultKeep [LineBox i [] [] [] 0 | i <- [100, 101, 102]], p]) @?= [[0, 1, 2], [0, 1, 2]]
+        [p@(FParagraph _ _)] -> map (map fst . poSlots) (paginateHardPrefixes Map.empty (\_ _ _ _ -> []) Set.empty maxBound 1 (ColumnSet 1 0 0 0) 4 [FParagraph defaultKeep [LineBox i [] [] [] 0 | i <- [100, 101, 102]], p]) @?= [[0, 1, 2], [0, 1, 2]]
         other -> assertFailure (show (length other)),
     testCase "HTML: a hard break is br inside the p; verse keeps its lines" $ do
       withVerseProject "" "a\\\nb\n\n- c\\\n  d\n" $ \tmp -> do

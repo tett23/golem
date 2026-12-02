@@ -16,6 +16,10 @@ import Support
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
+
 ctx :: EvalContext
 ctx = baseCtx {ctxCiteKeys = Set.fromList ["a", "b", "c", "d"]}
 

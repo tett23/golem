@@ -7,14 +7,11 @@ float a plugin writes in an expression is read as its exact rational.
 -}
 module Golem.Doc.Cbor
   ( encodeDocument,
-    decodeDocument,
     encodeInlines,
     decodeInlines,
     documentTerm,
     blocksTerm,
     inlinesTerm,
-    termDocument,
-    termInlines,
     termDocumentE,
     termBlocksE,
     termInlinesE,
@@ -290,17 +287,8 @@ describeDecodeError = \case
 
 type D = Either DecodeError
 
-decodeDocument :: ByteString -> Either Text Document
-decodeDocument bs = first describeDecodeError (termOf bs >>= termDocumentE)
-
 decodeInlines :: ByteString -> Either Text [Inline]
 decodeInlines bs = first describeDecodeError (termOf bs >>= termInlinesE)
-
-termDocument :: Term -> Either Text Document
-termDocument = first describeDecodeError . termDocumentE
-
-termInlines :: Term -> Either Text [Inline]
-termInlines = first describeDecodeError . termInlinesE
 
 termOf :: ByteString -> D Term
 termOf bs = case deserialiseFromBytes decodeTerm (BL.fromStrict bs) of

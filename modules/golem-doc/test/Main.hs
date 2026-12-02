@@ -1,5 +1,6 @@
 module Main (main) where
 
+import CborDecode (decodeDocument)
 import CborExprSpec qualified
 import CiteSpec qualified
 import Codec.CBOR.Term (Term (..), encodeTerm)

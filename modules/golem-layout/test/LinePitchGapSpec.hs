@@ -8,6 +8,7 @@ import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
+import PaginateFixtures (noAvoid)
 import Test.Tasty
 import Test.Tasty.HUnit
 

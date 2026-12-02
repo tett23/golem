@@ -29,6 +29,7 @@ import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.TestSupport.Enum
 import PaginateEnum
+import PaginateFixtures (paginate, paginateWithin)
 import PaginateInvariants
 import System.Environment (lookupEnv)
 import Test.Tasty

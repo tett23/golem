@@ -6,7 +6,7 @@ explicit hyphens and dashes still break (golem-layout ADR 0008).
 -}
 module Golem.Layout.Hyphenation.Languages
   ( patternsFor,
-    patternsNameFor,
+    bundledFor,
     exceptionPatterns,
     lookupTag,
     outsideSpanTag,
@@ -59,10 +59,6 @@ patterns, none for a language not in it.
 -}
 patternsFor :: Maybe Text -> Maybe Patterns
 patternsFor = fmap snd . bundledFor
-
--- | The name of the hyph-utf8 file of the patterns of 'patternsFor' (@en-us@, @de-1996@).
-patternsNameFor :: Maybe Text -> Maybe Text
-patternsNameFor = fmap fst . bundledFor
 
 {- | The tag of the words outside a language span, by the language of the
 book (docs/adr ADR 0276): the language of the book when the table of the

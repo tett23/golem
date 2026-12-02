@@ -8,6 +8,7 @@ import Golem.Layout.Code (codeGeometry)
 import Golem.Layout.Paginate
 import Golem.Layout.RuleArea
 import Golem.Syntax (FileId (..), mkSpan)
+import PaginateFixtures (paginate)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, assertEqual, testCase)
 

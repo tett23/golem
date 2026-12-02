@@ -3,14 +3,11 @@ All arguments and results are integer sp; no grid rounding is applied.
 -}
 module Golem.Layout.FreeGeometry
   ( faceOffset,
-    centerDistance,
-    columnExtent,
     rowExtent,
     intersects,
     boxExtras,
     ruleBeforeExtra,
     ruleAfterExtra,
-    ruleBetweenExtra,
     ruleBeforeGap,
     ruleAfterGap,
     rulesSharedGap,
@@ -29,12 +26,6 @@ half (Sp n) = Sp (n `div` 2)
 -- | The virtual face starts here relative to the beginning of its line box.
 faceOffset :: Sp -> Sp -> Sp
 faceOffset pitch face = half pitch - half face
-
-centerDistance :: Sp -> Sp -> Sp -> Sp
-centerDistance before after gap = before - half before + half after + gap
-
-columnExtent :: Int -> Sp -> Sp -> Sp
-columnExtent lines' pitch face = fromIntegral (lines' - 1) * pitch + face
 
 -- | The union of the line box and its virtual face, for wrapped figures.
 rowExtent :: Sp -> Sp -> Sp -> (Sp, Sp)
@@ -59,9 +50,6 @@ ruleBeforeExtra pitch face inner weight overhang = max 0 (inner + weight + overh
 
 ruleAfterExtra :: Sp -> Sp -> Sp -> Sp -> Sp
 ruleAfterExtra pitch face inner weight = max 0 (inner + weight - (pitch - face - faceOffset pitch face))
-
-ruleBetweenExtra :: Sp -> Sp -> Sp -> Sp -> Sp -> Sp
-ruleBetweenExtra faceGap inner weight outer overhang = max 0 (inner + weight + outer + overhang - faceGap)
 
 {- | One rule in a physical face-to-face gap. Positions are measured from
 the end of the preceding face; an odd remainder goes to the outer side.

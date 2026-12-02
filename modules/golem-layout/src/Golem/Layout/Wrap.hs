@@ -18,7 +18,6 @@ module Golem.Layout.Wrap
     placeOutline,
     outlinedExclusion,
     lineTake,
-    wrappedLineWidth,
   )
 where
 
@@ -134,11 +133,3 @@ lineTake :: Exclusion -> Sp -> Sp -> Sp
 lineTake ex start face =
   let g = exGap ex
    in maybe 0 (\e -> Sp (ceiling e) + g) (exEdge ex (fromInteger (unSp (start - g))) (fromInteger (unSp (start + face + g))))
-
-{- | L*(i) for a paragraph starting @offset@ grid lines after the top of
-the exclusion area.
--}
-wrappedLineWidth :: Sp -> Exclusion -> Int -> Int -> Sp
-wrappedLineWidth full ex offset i
-  | offset + i < exLines ex = full - exWidth ex
-  | otherwise = full
