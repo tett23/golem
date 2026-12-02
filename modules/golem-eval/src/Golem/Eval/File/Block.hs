@@ -980,7 +980,6 @@ G02097, a body under a command that cannot have one (docs/adr ADR 0056).
 -}
 takesNoArguments, takesNoBody :: Text -> Text
 takesNoArguments name = "@" <> name <> " は引数を取りません"
-
 takesNoBody name = "@" <> name <> " は本体を持てません"
 
 {- | A page-break command: the error of its arguments, if any, then G02097
