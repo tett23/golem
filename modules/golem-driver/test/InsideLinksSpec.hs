@@ -18,7 +18,7 @@ import Golem.Driver
 import Golem.Layout.Look (LinkDest (..), LinkTarget (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Golem.Typeset (linkDestinationErrors)
+import Golem.Typeset.Draw (linkDestinationErrors)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing)
 import System.FilePath ((</>))

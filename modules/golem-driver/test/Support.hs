@@ -30,7 +30,8 @@ import Golem.Project.Style (Sp (..), parseStyle)
 import Golem.Syntax
 import Golem.TestSupport.ExternalTool (optionalTool)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Golem.Typeset (ClusterPart (..), IndexLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), TocPage (..), folioText, layoutLabels, layoutPdf, runningHeads)
+import Golem.Typeset (ClusterPart (..), IndexLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), Shaped (..), Shaping (..), TocPage (..), layoutLabels, layoutPdf, runningHeads)
+import Golem.Typeset.Draw (folioText)
 import Golem.Typeset.Flow (FlowEnv (..), buildFlow, checkedGeometry, drawsFolio, emptyAssumed, loadFigures, pageMasters, pagesOf)
 import Golem.Typeset.Flow qualified as Flow
 import Golem.Typeset.Fonts (codeInput)
