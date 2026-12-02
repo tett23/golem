@@ -13,11 +13,8 @@ module Golem.Color
     rgb8,
     rgb8Clamped,
     rgb16,
-    rgbComponents,
     rgb8Components,
-    cmykComponents,
     cmyk8Components,
-    cmyk16Components,
     rgbToCmyk,
     cmykToRgb,
     rgb8ToCmyk8,
@@ -102,20 +99,11 @@ rgb16 :: Int -> Int -> Int -> Maybe Rgb16
 rgb16 r g b | all (bounded 65535) [r, g, b] = Just (Rgb16 r g b)
 rgb16 _ _ _ = Nothing
 
-rgbComponents :: Rgb -> (Rational, Rational, Rational)
-rgbComponents (Rgb r g b) = (r, g, b)
-
 rgb8Components :: Rgb8 -> (Int, Int, Int)
 rgb8Components (Rgb8 r g b) = (r, g, b)
 
-cmykComponents :: Cmyk -> (Rational, Rational, Rational, Rational)
-cmykComponents (Cmyk c m y k) = (c, m, y, k)
-
 cmyk8Components :: Cmyk8 -> (Int, Int, Int, Int)
 cmyk8Components (Cmyk8 c m y k) = (c, m, y, k)
-
-cmyk16Components :: Cmyk16 -> (Int, Int, Int, Int)
-cmyk16Components (Cmyk16 c m y k) = (c, m, y, k)
 
 -- | The one fixed, uncalibrated inverse approximation of CSS Color 5 §6.1.
 rgbToCmyk :: Rgb -> Cmyk
