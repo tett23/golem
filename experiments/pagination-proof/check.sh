@@ -1371,6 +1371,24 @@ if grep -v -e '^$' -e "depends on axioms: \[propext, Classical.choice, Quot.soun
 fi
 echo "root ADR 0352 I5: the loop whose decisions read the keys of itemOwners at the table returns what the copy returns"
 
+# The values of the table are golem-typeset's: the value paragraph stores
+# is combined, with no function that sets a number of lines on a value.
+jobsRunsValues=$root/experiments/pagination-proof/JobsRunsValues.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsValues"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsValues" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-values-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsValues.olean" "$jobsRunsValues"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsValuesBoundary.lean" > "$tmp/jobs-runs-values-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-values-axioms"; then
+  echo "a theorem of $jobsRunsValues depends on other axioms" >&2
+  exit 1
+fi
+echo "root ADR 0352 I5: the loop holds with the table's values golem-typeset's and the value paragraph stores combined"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

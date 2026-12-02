@@ -124,5 +124,5 @@ sh experiments/pagination-proof/check-jobs-runs-decide-shape.sh
 前提の全体は [README](../../experiments/pagination-proof/README.md) の未完の項目 2 の列のとおりで、そのうちこの文書に関わるのは次である。
 
 - 自由な配置の `FContinued` の所有者が脇の段落であるとき、脇の段落の一番外の項目が図版と違う場合の扱い。
-- 値の行の数を `size` が読むこと（`hset`）。
+- 表に入れる値の行の数（`hcomb`、この文書の時点の `hset` に代わる前提）。[表の値の型](0352-jobs-runs-values-dependencies.md) で、本体の `combined` について `hsize`、`hb`、`hrows` から導いた。
 - `OtherOk`、`Contiguous`、`hfirst`、`hc`、`hinc`、`hjobs`、`h0` と、保持の写しの燃料。

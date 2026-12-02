@@ -654,7 +654,7 @@ def fallbackArgs (a : CallArgs) : CallArgs := { a with keep := defaultKeep, last
 
 /-- The stanza of the figure `job` at the table `t`, as `runJob` hands it to
     `paragraphs`. -/
-def baseVerses (m : JobsRunsFlow.FlowModel α) (setLines : α → Nat → α)
+def baseVerses (m : JobsRunsFlow.FlowModel α) (combine : CallArgs → St → Nat → Nat → α → α)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (keepAfter spanOf : Nat → Nat)
@@ -662,9 +662,9 @@ def baseVerses (m : JobsRunsFlow.FlowModel α) (setLines : α → Nat → α)
     (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (region : Region) (origin : Int)
     (t₁ : Nat → Option α) (index : Nat) (later : List Nat) (c : St) : Except Failure ((Nat → Option α) × St) :=
   engineStanza ((m.withShape t).run job (fun region origin t₁ index later =>
-      (callArgs t prior done job region origin t₁ index later).call setLines))
+      (callArgs t prior done job region origin t₁ index later).call combine))
     ((m.withShape t).run job (fun region origin t₁ index later =>
-      (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call setLines))
+      (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call combine))
     e region origin (baseBeside keepAfter spanOf (args t prior done job) region origin)
     (fun t₁ => (args t prior done job t₁).follows region origin) t₁ index later c
 
@@ -672,14 +672,14 @@ open JobsRunsFlow.FlowModel in
 /-- `root_adr0352_i5_flow_jobsFromT_base` with the stanza `baseVerses`: the
     premises `verses` and `vkeys` (the stanza's `compose`, `fallback` and
     `stanzaNext` before) are theorems.  Left are `hfig`, the conditions of
-    the copy and of the first table, and `hset`. -/
+    the copy and of the first table, and `hcomb`. -/
 theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inner) (e : Env)
     (m : JobsRunsFlow.FlowModel α) (mok : m.Ok)
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (setLines : α → Nat → α) (hset : ∀ v n, m.size (setLines v n) = n)
+    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -692,36 +692,36 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
         (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-          (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+          (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
         (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) c u))
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s :=
-  root_adr0352_i5_flow_jobsFromT_base inner hi e m mok itemOf hkey hcont retain hret after part setLines hset
-    callArgs unitAt startBreak keepAfter spanOf args hfig (baseVerses m setLines callArgs keepAfter spanOf args e)
+  root_adr0352_i5_flow_jobsFromT_base inner hi e m mok itemOf hkey hcont retain hret after part combine hcomb
+    callArgs unitAt startBreak keepAfter spanOf args hfig (baseVerses m combine callArgs keepAfter spanOf args e)
     (fun t prior done job rok region origin t₁ index later c t' s hi h =>
       root_adr0352_i5_engine_verses _ ((m.withShape t).run job (fun region origin t₁ index later =>
-          (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call setLines)) rok
+          (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call combine)) rok
         { figure := rok.figure, earlier := rok.earlier,
-          hold := fun _ _ _ _ _ s => root_adr0352_i5_call_hold setLines _ s,
-          size := fun _ _ _ _ _ at' b start v => root_adr0352_i5_call_size m.size setLines hset _ at' b start v }
+          hold := fun _ _ _ _ _ s => root_adr0352_i5_call_hold combine _ s,
+          size := fun _ _ _ _ _ at' b start v => root_adr0352_i5_call_size m.size combine hcomb _ at' b start v }
         rfl e region origin (baseBeside keepAfter spanOf (args t prior done job) region origin)
           (fun t₁ => (args t prior done job t₁).follows region origin)
           (fun _ _ _ _ s => step_waitForPrior _ _ s) t₁ index later c t' s hi h)
     (fun t prior done job region origin t₁ index later c t' s h =>
       root_adr0352_i5_engine_verses_keys _ ((m.withShape t).run job (fun region origin t₁ index later =>
-          (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call setLines)) e region origin (baseBeside keepAfter spanOf (args t prior done job) region origin)
+          (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call combine)) e region origin (baseBeside keepAfter spanOf (args t prior done job) region origin)
           (fun t₁ => (args t prior done job t₁).follows region origin)
           t₁ index later c t' s h)
     typed t cursor jobs t' s hshape hinc hjobs h0 h

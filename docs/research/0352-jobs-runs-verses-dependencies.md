@@ -117,7 +117,7 @@ sh experiments/pagination-proof/check-jobs-runs-verses-shape.sh
 残る前提は次のとおりである。
 
 - `EngineRun.Ok` の `figure`（`hfig`）。単位の分類 `slots` と種類 `current` を同じ単位の写しから導く必要がある。
-- 写しの条件（`FlowModel.Ok`、`hkey`、`hcont`、`retain`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の型の `hset`。
+- 写しの条件（`FlowModel.Ok`、`hkey`、`hcont`、`retain`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、表に入れる値の行の数 `hcomb`（この文書の時点の `hset` に代わる前提で、[表の値の型](0352-jobs-runs-values-dependencies.md) で定める）。
 - 詩の `follows`（`probeNext`）と、`fallback` の呼び出しの `follows` は、写しの引数のままである。
   どちらも行の数と番号の前提には現れない。
 

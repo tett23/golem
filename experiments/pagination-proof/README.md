@@ -1766,6 +1766,9 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    完了した項目が前の図版の項目であること（`hdone`）をループの不変条件として運び、`m.Ok`、`hcont`、保持の性質のもとで、判断を `rekey` のキーで読む写しが `jobsFromT` と同じ値を返すことを示した（`root_adr0352_i5_decide_jobsFrom`）。
    この形で、`root_adr0352_i5_flow_jobsFromT_inputs` の結論は、判断を表から読むループでも成り立つ（`root_adr0352_i5_decide_inputs`）。
    写した行と Flow.hs の一致は `check-jobs-runs-decide-shape.sh` で確かめ、詳しくは [表から読むループの判断](../../docs/research/0352-jobs-runs-decide-dependencies.md) に書いた。
+   `JobsRunsValues.lean` は、写しの呼び出しが表に入れる値を引数の関数 `combine` に替え、その行の数の条件 `CombineSize` だけを求める形にした。
+   そのうえで、値の型を本体の値の写し `Composed`、`combine` を `combined` の写し `bodyCombine` として、`root_adr0352_i5_decide_inputs` の前提 `hcomb`（前の版の `hset` に代わる前提）を、`hsize`、`hb`、`hrows` から導いた（`root_adr0352_i5_values_inputs`）。
+   写した行と Flow.hs の一致は `check-jobs-runs-values-shape.sh` で確かめ、詳しくは [表の値の型](../../docs/research/0352-jobs-runs-values-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提は、次のとおりである。
    - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
      回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
@@ -1774,10 +1777,9 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。
      ただし、これは id を持つ流れの所有者がそれを出した単位であるという前提に立ち、自由な配置の `FContinued`（所有者が脇の段落）はその外にある。
    - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
-   - 値の行の数を `size` が読むこと（`hset`）。
-     本体の値は行の列なので、その型の上に `setLines` はない。
-     `hset` を外すには、写しが値を行の数だけで読むことを示し、値の型を行の数に置き換える必要がある。
-     ただし、写しの `emit t` は表 `t` を任意に読むので、これには `emit` の行と図版が値の行の数だけで決まることを前提か定理にする必要がある。
+   - 表に入れる値の行の数（`hcomb`、前の版の `hset` に代わる前提）。
+     `root_adr0352_i5_values_inputs` では、値の行の数を `sizeC` が読むこと（`hsize`）と、`combined` の確定済みの行の数が `countBefore` で、組み直した部分の行の数が `rows` の数であること（`hb`、`hrows`）の三つの前提に置き換わる。
+     写しの `paragraph` は確定済みの行の列を持たないので、`combined` の材料は呼び出しの引数から決まる関数として受け取り、本体が表に入れる値がその値と等しいことも前提に残る。
    - 保持の写しが受け取る各流れの所有者が本体の `owner f` であることと、燃料が本体の再帰の回数以上のとき写しの `markBookParts` が本体と同じ値を返すこと。
    - 本体の各単位が写しの `UnitClass` のどれに当たるかと、各単位の id の数（前提 `hc : m.Classified units` が読む `units`）。
    - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。
