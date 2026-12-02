@@ -10,7 +10,7 @@ import Golem.Driver
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), layoutPages)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..))
 import Support hiding (codesOf)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)

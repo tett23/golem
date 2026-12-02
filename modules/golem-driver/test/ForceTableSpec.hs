@@ -1,9 +1,8 @@
 {- | A composed table forced without turning it into a string (docs/adr ADR
 0299): I2 and I3, on the boundary inputs of the ADR. The tables are composed
-as flowLines composes them, from a one-chapter project with the fake fonts;
-the tests are here, not in golem-typeset-test, because a table needs the
-evaluation of a project (golem-driver) and golem-typeset-test depends on
-neither golem-doc nor golem-layout.
+as the product composes them (root ADR 0495), from a one-chapter project
+with the fake fonts; the tests are here, not in golem-typeset-test, because
+a table needs the evaluation of a project (golem-driver).
 -}
 module ForceTableSpec (forceTableTests) where
 
@@ -13,11 +12,24 @@ import Data.ByteString qualified as BS
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass (Line)
+import Golem.Layout.Look (Look (..), NoteId)
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
-import Golem.Typeset (TableRefusal (..), composedTables, forceTable)
+import Golem.LayoutSpec (PageGeometry)
+import Golem.Syntax (SrcSpan, spanFile)
+import Golem.Typeset (LoadedFonts, PartLine, PdfInput, TableRefusal (..), forceTable)
+import Golem.Typeset.Flow (FlowEnv (..), Unit (..), UnitKind (..), composeTable, emptyAssumed, flowEnv, flowUnits)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
+
+{- | The tables of the book in their order, each composed by the product's
+'composeTable' in the environment of the first round of S2, with no page
+numbers assumed (root ADR 0495).
+-}
+composedTables :: PdfInput -> PageGeometry -> LoadedFonts -> [Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])]
+composedTables inp geom fonts = [composeTable fe {feDocumentIndex = uDocumentIndex u} i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t | (i, u@Unit {uKind = UTable t}) <- fst (flowUnits fe)]
+  where
+    fe = flowEnv inp geom fonts emptyAssumed
 
 -- | What a table composes to, the lines of its notes left out.
 type Composed = Either TableRefusal SetTable
@@ -75,49 +87,49 @@ forceTableTests =
     "forcing a composed table without show (docs/adr ADR 0299)"
     [ testGroup
         "I3: the forced table equals the table evaluated by show"
-        [ testCase "I3: a header row alone, no row of the body" $ do
+        [ testCase "I3: a header row alone, no row of the body (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "| 項目 | 値 |\n|---|---|\n" [] >>= set
             (length (stHeader st), stRows st) @?= (2, []),
-          testCase "I3: one cell" $ do
+          testCase "I3: one cell (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "| あ |\n|---|\n" [] >>= set
             length (cellLines st) @?= 1,
-          testCase "I3: a header row of empty cells" $ do
+          testCase "I3: a header row of empty cells (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "@table data/t.csv\n" [("data/t.csv", csvOf [["", ""], ["あ", "い"]])] >>= set
             -- the header row of empty cells is not set, only counted (docs/adr/0224)
             map length (cellLines st) @?= [1, 1],
-          testCase "I3: an empty cell, a cell of one character" $ do
+          testCase "I3: an empty cell, a cell of one character (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "| 項目 | 値 |\n|---|---|\n| | あ |\n" [] >>= set
             -- an empty cell is one empty line
             map length (cellLines st) @?= [1, 1, 1, 1],
-          testCase "I3: a sentence broken into lines in a cell" $ do
+          testCase "I3: a sentence broken into lines in a cell (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds ("| 項目 | 値 |\n|---|---|\n| 幅 | " <> T.replicate 60 "あ" <> " |\n") [] >>= set
             assertBool "the long cell has two lines or more" (maximum (map length (cellLines st)) >= 2),
-          testCase "I3: cells with a note and ruby" $ do
+          testCase "I3: cells with a note and ruby (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "| 項目 | 値 |\n|---|---|\n| 注[note: 注の文。] | [ruby: 漢字 | かんじ] |\n" [] >>= set
             length (cellLines st) @?= 4,
-          testCase "I3: columns that fit their widths" $ do
+          testCase "I3: columns that fit their widths (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "@column-widths 30% 30%\n| 項目 | 値 |\n|---|---|\n| 幅 | 10 |\n" [] >>= set
             length (stWidths st) @?= 2
         ],
       testGroup
         "I2: a refused table stays refused, and forcing it throws nothing"
         [ localOption hangTimeout $
-            testCase "I2: N cells, composed and refused by their widths (G07041)" $
+            testCase "I2: N cells, composed and refused by their widths (G07041, root ADR 0495 I3)" $
               -- 400 rows of 250 cells: 100,000, the limit itself
               holds "@table data/t.csv\n" [("data/t.csv", grid 400 250)] >>= refusedBy >>= \case
                 LayoutRefused es -> assertBool "G07041" (not (null es) && all isColumnsTooWide es)
                 other -> assertFailure (show other),
           localOption hangTimeout $
-            testCase "I2: N + 1 cells (G07108)" $
+            testCase "I2: N + 1 cells (G07108, root ADR 0495 I3)" $
               -- 9,091 rows of 11 cells
               holds "@table data/t.csv\n" [("data/t.csv", grid 9091 11)] >>= refusedBy >>= \case
                 TooManyCells n -> n @?= 100001
                 other -> assertFailure (show other),
-          testCase "I2: widths specified wider than the measure (G07114)" $
+          testCase "I2: widths specified wider than the measure (G07114, root ADR 0495 I3)" $
             holds "@column-widths 50% 51%\n| 項目 | 値 |\n|---|---|\n| 幅 | 10 |\n" [] >>= refusedBy >>= \case
               LayoutRefused [WidthsTooWide {}] -> pure ()
               other -> assertFailure (show other),
-          testCase "I2: a width specified narrower than its cells (G07115)" $
+          testCase "I2: a width specified narrower than its cells (G07115, root ADR 0495 I3)" $
             holds "@column-widths 1zw 1zw\n| 項目 | 値段 |\n|---|---|\n| 幅 | 10 |\n" [] >>= refusedBy >>= \case
               LayoutRefused es -> forM_ es $ \case
                 ColumnTooNarrow {} -> pure ()

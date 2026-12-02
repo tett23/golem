@@ -29,7 +29,8 @@ import Golem.Length (Sp (..))
 import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), markBuilder)
 import Golem.Preflight.View (ImageView (..), LineView (..), PageView (..), View (..))
 import Golem.Syntax
-import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), figureRect, fitFigure)
+import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), fitFigure)
+import Golem.Typeset.Flow (figureRectAt)
 import LinkSpec (annotations)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
@@ -638,7 +639,7 @@ columnOf geom p = columnsFor geom (poNumber p) !! poColumn p
 
 -- | The rectangle of the image of each figure, with its column.
 placedRects :: PageGeometry -> PdfLayout -> [(Rect, Rect)]
-placedRects geom pl = [(figureRect geom (poNumber p) col slot pf, col) | (pf, p, slot) <- figuresIn pl, let col = columnOf geom p]
+placedRects geom pl = [(figureRectAt geom (poNumber p) col (fromIntegral slot * pgLinePitch geom) pf, col) | (pf, p, slot) <- figuresIn pl, let col = columnOf geom p]
 
 inside :: Rect -> Rect -> Bool
 inside (Rect x y w h) (Rect cx cy cw ch) = x >= cx && y >= cy && x + w <= cx + cw && y + h <= cy + ch
@@ -711,14 +712,14 @@ fitFigureTests =
           fitFigure 3 (240 * pt) 10 (15 * pt) (10 * pt) Nothing @?= (Sp (floor (145 * unSp pt % 3)), 145 * pt, True),
         testCase "a figure that fits keeps the measure" $
           fitFigure (1 / 3) (240 * pt) 10 (15 * pt) (10 * pt) Nothing @?= (240 * pt, 80 * pt, False),
-        testCase "vertical: a wide figure with only its number is as deep as the lines the number leaves, its height in proportion" $ do
+        testCase "vertical: a wide figure with only its number is as deep as the lines the number leaves, its height in proportion (root ADR 0495 I3)" $ do
           (geom, pl) <- layoutOk (vertical10 60) (fig "wide" "" "") boxes
           (pf, p, slot) <- single (figuresIn pl)
           pfCaptionSpan pf @?= 1
           pfAcross pf @?= 9 * 15 * pt
           pfAlong pf @?= Sp (floor (fromInteger (unSp (pfAcross pf)) * 100 / 300 :: Rational))
           pfFullAlong pf @?= 240 * pt
-          assertBool "inside the column" (inside (figureRect geom (poNumber p) (columnOf geom p) slot pf) (columnOf geom p)),
+          assertBool "inside the column" (inside (figureRectAt geom (poNumber p) (columnOf geom p) (fromIntegral slot * pgLinePitch geom) pf) (columnOf geom p)),
         testCase "vertical: with a caption, the image takes the lines the caption leaves" $ do
           (geom, pl) <- layoutOk (vertical10 60) (fig "wide" "" "キャプション。") boxes
           (pf, _, slot) <- single (figuresIn pl)

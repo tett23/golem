@@ -17,7 +17,7 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (LocalStyles (..), ParaStyleDef (..), noLocalStyles, noParaDef, parseStyle)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), flowLines, layoutPdf, usedRoles)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), layoutPdf, usedRoles)
 import Support
 import System.FilePath ((</>))
 import Test.Tasty

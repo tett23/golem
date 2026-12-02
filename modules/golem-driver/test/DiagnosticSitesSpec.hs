@@ -15,7 +15,7 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), styleFil
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), labelSpans, renderPdf)
+import Golem.Typeset (PdfInput (..), labelSpans, renderPdfOutputs)
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Support
 import System.FilePath ((</>))
@@ -64,10 +64,10 @@ diagnosticSiteTests =
           style <- either (assertFailure . show) pure (parseStyle (FileId 0) "[fonts.body]\nlatin = \"v.otf\"\n")
           r <- loadFonts golemFontProvider (diskFiles tmp) (FileId 7) style []
           either (map (\d -> (diagCode d, diagSpan d))) (const []) r @?= [(DiagnosticCode "G08019", mkSpan (FileId 7) 0 0)],
-      testCase "G08006: rendering a PDF whose output intent is missing stops at the top of style.toml" $
+      testCase "G08006, root ADR 0495 I3: rendering a PDF whose output intent is missing stops at the top of style.toml" $
         withMiniEvaluated (horizontalStyle <> "\n[color]\nintent = \"icc/none.icc\"\n") "本文。\n" $ \tmp e -> do
           inp <- inputOf tmp e
-          r <- renderPdf golemVersion fakeProvider inp
+          r <- renderPdfOutputs True Nothing golemVersion fakeProvider inp
           either (map (\d -> (diagCode d, diagSpan d, diagMessage d))) (const []) r
             @?= [(DiagnosticCode "G08006", mkSpan (styleFileId (evProject e)) 0 0, "出力インテントの ICC プロファイルがありません: icc/none.icc")],
       testCase "G07021 points at the block a label is attached to" $ do

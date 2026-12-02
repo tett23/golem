@@ -22,7 +22,7 @@ import Golem.LayoutSpec (pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), fixpoint, layoutPdf)
+import Golem.Typeset (PdfInput (..), fixpointWith, layoutPdf)
 import Support
 import System.IO.Temp (withSystemTempDirectory)
 import System.IO.Unsafe (unsafePerformIO)
@@ -118,7 +118,7 @@ reuseTests =
       withInput horizontalStyle bodyParagraphs [] $ \inp -> do
         counts <- countsOf inp
         timesOf counts "zq" @?= 100,
-    testCase "I5: each round is given the value of the round just before it" $ do
+    testCase "I5: each round is given the value of the round just before it (root ADR 0495 I3)" $ do
       seen <- newIORef []
       calls <- newIORef (0 :: Int)
       let flipping prev _ = do
@@ -126,6 +126,6 @@ reuseTests =
             modifyIORef' calls (+ 1)
             n <- readIORef calls
             pure (Right (n, pagesWith (if odd n then [["a"], []] else [[], ["a"]])))
-      _ <- fixpoint Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) flipping
+      _ <- fixpointWith Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) flipping
       readIORef seen >>= (@?= [Nothing, Just 1, Just 2, Just 3, Just 4]) . reverse
   ]

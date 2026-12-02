@@ -1,13 +1,11 @@
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
-  ( renderPdf,
-    renderPdfView,
-    renderPdfOutputs,
+  ( renderPdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
     orphanErrors,
     linkDestinationErrors,
-    folioTexts,
+    folioText,
     pdfPageLabels,
   )
 where
@@ -63,26 +61,16 @@ import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Text.Printf (printf)
 
-{- | The PDF and the notices of its layout (G07030), or the errors that
-stopped it. The first argument is the version of Golem, for the Producer
-and the instance ID (docs/adr/0192).
--}
-renderPdf :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic]))
-renderPdf version provider inp = fmap (\(bytes, notices, _, _) -> (bytes, notices)) <$> renderPdfView version provider inp
-
-{- | 'renderPdf' with the view of the PDF that golem preflight checks
-(golem-cli ADR 0006), and where each page starts in the source (docs/adr
-ADR 0195). The view is lazy: golem build forces only the characters of
-its pages, for G08100 (docs/adr 0081).
--}
-renderPdfView :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]))
-renderPdfView = renderPdfAll
 
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
 @printed@, and that for the screen, with the PDF/UA of [targets.pdf-screen],
-when it is given. The layout, its diagnostics and the view are those of
-'renderPdfView'; without the PDF for print, its output intent is not read
-and its bytes are not written.
+when it is given; without the PDF for print, its output intent is not read
+and its bytes are not written. With them, the notices of the layout
+(G07030), the view of the PDF that golem preflight checks (golem-cli ADR
+0006) and where each page starts in the source (docs/adr ADR 0195); or the
+errors that stopped it. The third argument is the version of Golem, for the
+Producer and the instance ID (docs/adr/0192). The view is lazy: golem
+build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
 renderPdfOutputs printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
@@ -91,14 +79,6 @@ renderPdfOutputs printed screen = renderPdfOutputsUsing (PdfOutputs printed scre
 and that for the screen with its PDF/UA.
 -}
 data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart))
-
--- | The PDF for print alone.
-printOnly :: PdfOutputs
-printOnly = PdfOutputs True Nothing
-
--- | The PDF, its notices, its view, and where its pages start.
-renderPdfAll :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]))
-renderPdfAll version provider inp = fmap (\(bytes, notices, view, starts, _) -> (bytes, notices, view, starts)) <$> renderPdfOutputsUsing printOnly version provider inp
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -152,7 +132,7 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-{- | 'renderPdfAll' for the PDFs of 'PdfOutputs', with the PDF for the
+{- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
 renderPdfOutputsUsing :: PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
@@ -290,18 +270,6 @@ folioText labels m n = case mgFolio m of
   Just (fmt, _, _) ->
     let l = Map.findWithDefault (plainLabel n) n labels
      in formatNumberIn (plNotation l) fmt [plNumber l] Nothing
-
--- | The folio drawn on each page that draws one, by page (docs/adr/0260).
-folioTexts :: PdfInput -> PageGeometry -> PdfLayout -> Map Int Text
-folioTexts inp geom layout =
-  Map.fromList
-    [ (poNumber p, t)
-    | (p : _, Just m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout),
-      drawsFolio (poBlank p) (Just m),
-      Right t <- [folioText labels m (poNumber p)]
-    ]
-  where
-    labels = layoutLabels inp layout
 
 {- | G07106 (docs/adr/0213): for each master page, the first page that
 draws its folio and whose number the format of the folio cannot write, at

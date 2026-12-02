@@ -451,6 +451,10 @@ jobs:
       # on golem-test-support, which only the test suites use (docs/adr/0028)
       - name: Only the test suites depend on golem-test-support (docs/adr/0028)
         run: sh scripts/ci/test-only-deps.sh dist-newstyle/cache/plan.json
+      # the suites of golem-driver that import driver-suite (-threaded, -N)
+      # run their tests under watchTests 300 (root ADR 0500)
+      - name: The threaded suites of golem-driver are under the watchdog (root ADR 0500)
+        run: sh scripts/ci/driver-watchdog.sh
       # golem-doc, the semantic IR and the plugin ABI, depends on none of
       # the packages split from it, and golem-bibliography and
       # golem-numerals do not depend on golem-doc (docs/adr/0173)

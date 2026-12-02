@@ -18,7 +18,7 @@ import Golem.Preflight.Rules (printRules)
 import Golem.Preflight.View qualified as V
 import Golem.Project.Style (SizeSource (..))
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutLabels, layoutPdf, renderPdfView)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutLabels, layoutPdf, renderPdfOutputs)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -46,12 +46,12 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0400"
-    [ testCase "root ADR 0400 A1, A2: physical right folios and multiline heads keep their anchors on three pages" $
+    [ testCase "root ADR 0400 A1, A2, root ADR 0495 I3: physical right folios and multiline heads keep their anchors on three pages" $
         forM_ ["horizontal", "vertical"] $ \mode -> do
           let style = replaceIn "writing-mode = \"horizontal\"" ("writing-mode = \"" <> mode <> "\"") (if mode == "vertical" then replaceIn "lines = 30" "lines = 20" singleStyle else singleStyle) <> "\n[masters.body]\nrunning-head = { position = \"top-left\", content = [\"Heading\", \"Second\"] }\nfolio = { position = \"bottom-right\", format = \"{n}\" }\n"
-          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "甲。\n@page-break\n乙。\n@page-break\n丙。\n" fakeFontFiles $ \inp _ _ -> renderPdfView "test" fakeProvider inp
+          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "甲。\n@page-break\n乙。\n@page-break\n丙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp
           case result of
-            Right (Right (_, _, view, _)) -> do
+            Right (Right (_, _, view, _, _)) -> do
               let pages = V.vwPages view
                   folios = [[V.lvRect line | line <- V.pvLines page, V.lvKind line == "ノンブル"] | page <- pages]
                   heads = [[V.lvRect line | line <- V.pvLines page, V.lvKind line == "柱"] | page <- pages]
@@ -61,15 +61,15 @@ tests =
               assertBool (show heads) (any ((== 2) . length) heads)
               length (nub [hs | hs <- heads, length hs == 2]) @?= 1
             other -> assertFailure (either show (either show (const "unexpected PDF result")) other),
-      testCase "root ADR 0400 I2: index columns stay inside the same asymmetric type area across page parities" $ do
+      testCase "root ADR 0400 I2, root ADR 0495 I3: index columns stay inside the same asymmetric type area across page parities" $ do
         let wide = replaceIn "characters = 12" "characters = 30" singleStyle <> "\n[index]\ncolumns = 2\ncolumn-gap = \"10pt\"\n"
             source = T.unlines ["[index reading=あ: 項目" <> T.pack (show n) <> "]本文。" | n <- [1 .. 120 :: Int]] <> "@index\n"
         result <- withMiniInput fakeProvider miniManifest (withBodyFont wide) source fakeFontFiles $ \inp geom fonts -> do
           pl <- layoutPdf inp geom fonts
-          pdf <- renderPdfView "test" fakeProvider inp
+          pdf <- renderPdfOutputs True Nothing "test" fakeProvider inp
           pure ((\layout drawn -> (geom, layout, drawn)) <$> pl <*> pdf)
         case result of
-          Right (Right (geom, pl, (_, _, view, _))) -> do
+          Right (Right (geom, pl, (_, _, view, _, _))) -> do
             let indexPages = nub [poNumber p | p <- plPages pl, csColumns (poColumnSet p) == 2]
                 area = typeAreaFor geom 1
             assertBool (show indexPages) (length indexPages >= 2)
@@ -78,7 +78,7 @@ tests =
                 let r = V.lvRect line
                 assertBool (show r) (rectX r >= rectX area && rectX r + rectW r <= rectX area + rectW area)
           other -> assertFailure (either show (either show (const "unexpected index output")) other),
-      testCase "root ADR 0400 A6: the fixed excerpt reproduces a 9 to 11 page PDF without blanks" $ do
+      testCase "root ADR 0400 A6, root ADR 0495 I3: the fixed excerpt reproduces a 9 to 11 page PDF without blanks" $ do
         original <- TIO.readFile "test/fixtures/kanikosen/kanikosen.gm"
         source <- TIO.readFile "test/fixtures/single-page/kanikosen.gm"
         source @?= T.unlines (take 164 (T.lines original))
@@ -87,10 +87,10 @@ tests =
         noto <- notoBytes
         result <- withMiniInput realProvider manifest style source [("fonts/ja.otf", noto)] $ \inp geom _ -> do
           typeAreaFor geom 1 @?= typeAreaFor geom 2
-          drawn <- renderPdfView "test" realProvider inp
+          drawn <- renderPdfOutputs True Nothing "test" realProvider inp
           pure ((geom,) <$> drawn)
         case result of
-          Right (Right (geom, (_, _, view, _))) -> do
+          Right (Right (geom, (_, _, view, _, _))) -> do
             let pages = V.vwPages view
                 area = typeAreaFor geom 1
                 centered r = abs (2 * rectX r + rectW r - (2 * rectX area + rectW area)) <= 1
@@ -156,18 +156,18 @@ tests =
             codesOf ds @?= ["G03006"]
             map (spanStart . diagSpan) ds @?= [BS.length (TE.encodeUtf8 prefix)]
           Right _ -> assertFailure "accepted a locally inherited spine alignment",
-      testCase "root ADR 0400 I7: all crop mark styles and ordinary folio choices leave hidden folios absent" $
+      testCase "root ADR 0400 I7, root ADR 0495 I3: all crop mark styles and ordinary folio choices leave hidden folios absent" $
         forM_ [Nothing, Just P.Western, Just P.Japanese] $ \marks -> forM_ [False, True] $ \folio -> do
           let page = replaceIn "layout = \"single\"" "layout = \"single\"\nbleed = \"3mm\"" singleStyle
               style = page <> if folio then "\n[masters.body]\nfolio = { position = \"bottom-right\", format = \"{n}\" }\n" else ""
-          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "本文。\n" fakeFontFiles $ \inp _ _ -> renderPdfView "test" fakeProvider inp {piMarks = marks}
+          result <- withMiniInput fakeProvider miniManifest (withBodyFont style) "本文。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp {piMarks = marks}
           case result of
-            Right (Right (_, _, view, _)) -> assertBool "hidden folios were drawn" (all (all ((/= SourceHiddenFolio) . V.gvSizeSource) . V.pvGlyphs) (V.vwPages view))
+            Right (Right (_, _, view, _, _)) -> assertBool "hidden folios were drawn" (all (all ((/= SourceHiddenFolio) . V.gvSizeSource) . V.pvGlyphs) (V.vwPages view))
             other -> assertFailure (either show (either show (const "unexpected PDF result")) other),
-      testCase "root ADR 0400 I8: rendered single-page views report the physical left edge on both parities" $ do
-        result <- withMiniInput fakeProvider miniManifest (withBodyFont singleStyle) "甲。\n@page-break\n乙。\n" fakeFontFiles $ \inp _ _ -> renderPdfView "test" fakeProvider inp
+      testCase "root ADR 0400 I8, root ADR 0495 I3: rendered single-page views report the physical left edge on both parities" $ do
+        result <- withMiniInput fakeProvider miniManifest (withBodyFont singleStyle) "甲。\n@page-break\n乙。\n" fakeFontFiles $ \inp _ _ -> renderPdfOutputs True Nothing "test" fakeProvider inp
         case result of
-          Right (Right (_, _, view, _)) -> do
+          Right (Right (_, _, view, _, _)) -> do
             let rectangle = Rect 65536 6553600 655360 655360
                 source = mkSpan (FileId 0) 0 1
                 image = P.RasterFigure (P.ImageData 100 100 8 P.CsCmyk Nothing "" False False Nothing)
