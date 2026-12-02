@@ -15,7 +15,7 @@ import Data.IntSet qualified as IS
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Lsp.Features (Encoding (..), commandBytes, semanticTokens)
+import Golem.Lsp.Features (Encoding (..), semanticTokens)
 import Golem.Lsp.Server (rewriteInitializeResponse, runGolemLspWithHandles)
 import Golem.TestSupport.Gen (genText)
 import Hedgehog (Gen, forAll, property, (===))
@@ -273,10 +273,12 @@ semanticTokensTests =
         [(l, c) | (l, c, _, _, _) <- toks Utf8 "[a] [b]\n\n# 見出し\n\n- a\n\n= 用語\n  定義\n", (l, c) `elem` [(0, 3), (2, 1), (4, 1), (6, 1)]] @?= [],
       testCase "the mark of a new definition (golem-lsp ADR 0008)" $
         toks Utf8 "= 用語\n  定義\n=:\n  別\n" @?= [(0, 0, 1, L.SemanticTokenTypes_Keyword, []), (2, 0, 2, L.SemanticTokenTypes_Keyword, [])],
-      testProperty "every byte of commands and expressions is in a token (golem-lsp ADR 0008)" . property $ do
-        src <- forAll (Gen.choice [genText, genCommands])
-        let covered = tokenBytes src
-        [(s, e) | (s, e) <- commandBytes src, not (all (`IS.member` covered) [s .. e - 1])] === [],
+      testGroup
+        "every byte of commands and expressions is in a token (golem-lsp ADR 0008, root ADR 0495 I3)"
+        [ testCase (show src) $
+            [(s, e) | let covered = tokenBytes src, (s, e) <- ranges, not (all (`IS.member` covered) [s .. e - 1])] @?= []
+        | (src, ranges) <- commandRanges
+        ],
       testProperty "tokens of commands are in document order, do not overlap, and encode with the default legend (golem-lsp ADR 0008)" . property $ do
         src <- forAll genCommands
         let ts = toks Utf16 src
@@ -340,6 +342,35 @@ semanticTokensTests =
     typeIndex t =
       let L.SemanticTokensLegend tys _ = L.defaultSemanticTokensLegend
        in maybe 0 fromIntegral (lookup (L.toEnumBaseType t) (zip tys [0 :: Int ..]))
+
+{- | Texts and, written by hand, the byte ranges of their commands and
+expressions (golem-lsp ADR 0008): the CST tokens whose parent is a command
+or an expression node, without their newlines, the indentation of a block
+command, the contents of prose slots, and errors.
+-}
+commandRanges :: [(Text, [(Int, Int)])]
+commandRanges =
+  [ -- a block command and the spaces at its end
+    ("@label intro  \n", [(0, 14)]),
+    -- not the indentation of a block command in a body, nor the prose after it
+    ("@box\n  @label x\n  本文\n", [(0, 4), (7, 15)]),
+    -- not the contents of a prose slot (かんじ) nor the text around commands
+    ("[ruby 漢字: かんじ]と[= f(1, x.y) + 2]。\n", [(0, 14), (23, 24), (27, 44)]),
+    -- the name, the equals sign and the expression of @set
+    ("@set x = 1 + y.z\n", [(0, 16)]),
+    -- a keyword argument with a string
+    ("@figure x.png alt=\"図\"\n", [(0, 23)]),
+    -- not the newline nor the prose in the slot of an inline command over two lines
+    ("[em: a\nb]\n", [(0, 5), (8, 9)]),
+    -- not the space between two commands, a heading nor a list
+    ("[a] [b]\n\n# 見出し\n\n- a\n", [(0, 3), (4, 7)]),
+    -- arrays, unary operators, hashes and calls
+    ("[= [1, 2]] [= -x] [= {\"k\": f(a)}]\n", [(0, 10), (11, 17), (18, 33)]),
+    -- not the error of an unclosed expression (+)
+    ("[= 1 +\n", [(0, 5)]),
+    -- an unclosed inline command
+    ("[ruby 漢字: \n", [(0, 14)])
+  ]
 
 -- | Texts made of pieces of commands and expressions, prose and spaces.
 genCommands :: Gen Text
