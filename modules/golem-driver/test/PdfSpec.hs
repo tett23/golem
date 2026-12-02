@@ -1668,16 +1668,18 @@ codeTests =
       let glyphs = drawnGlyphs (BS.concat contents)
       assertBool "marks" (any ((== fromEnum '>') . dGlyph) glyphs)
       nub [ptD (dSize d) | d <- glyphs, dGlyph d `elem` map fromEnum "->"] @?= [6],
-    testCase "W8 (golem-layout ADR 0042), root ADR 0495 I3: the shape of the mark adds nothing to ToUnicode and to the text of the leaves" $ do
+    testCase "W8 (golem-layout ADR 0042), root ADR 0495 I3: the shape of the mark adds nothing to ToUnicode, to the text of the leaves and to the glyphs drawn in the order of the boxes" $ do
       pdf <- miniPdf fakeProvider False (horizontal30 "") ("[code: " <> wrapMsg <> "]\n") []
       streams <- inflateAll pdf
       let tu = toUnicodeEntries streams
       assertBool "ToUnicode" (T.pack "罫" `elem` Map.elems tu)
       assertBool (show tu) (T.pack "\x23CE" `notElem` Map.elems tu)
-      -- the texts of the leaves read from the bytes of the PDF (root ADR 0495)
-      let leaves = pdfLeafRuns pdf
-      assertBool "leaves" (not (null leaves))
-      [() | t <- leaves, T.any (== '\x23CE') t] @?= [],
+      -- the texts of the leaves read from the bytes of the PDF (root ADR 0495): the code, and nothing of the mark
+      pdfLeafRuns pdf @?= [wrapMsg]
+      -- the glyphs the content streams draw, in the order of the boxes, read without ToUnicode: the fake fonts draw a
+      -- character as the glyph of its code point, so they spell the code, and the mark adds none
+      contents <- pageContents pdf
+      T.pack [toEnum (dGlyph d) | d <- drawnGlyphs (BS.concat contents)] @?= wrapMsg,
     testCase "W11 (golem-layout ADR 0042): the wrap mark of a code block is its glyph at the size of the code, in line-number-color" $ do
       let style = horizontalStyle <> TE.encodeUtf8 "\n[color.swatches]\nln = { cmyk = [45, 25, 0, 15] }\n\n[code]\nwrap-mark = \"→\"\nline-number-color = \"ln\"\n"
       contents <- miniPdf fakeProvider False style "```\nabcdefghijklmnopqrstuvwxyzabcd\n```\n" [] >>= pageContents
