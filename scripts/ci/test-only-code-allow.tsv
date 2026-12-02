@@ -1,0 +1,7 @@
+modules/golem-plugin/src/Golem/Plugin.hs	filterRequest	docs/adr/0105-plugin-data.md
+modules/golem-color/src/Golem/Color.hs	rgbToCmyk	docs/adr/0474-centralize-color-conversions-with-a-fixed-approximation.md
+modules/golem-color/src/Golem/Color.hs	rgb8ToCmyk8	docs/adr/0474-centralize-color-conversions-with-a-fixed-approximation.md
+modules/golem-color/src/Golem/Color.hs	rgb16ToCmyk16	docs/adr/0474-centralize-color-conversions-with-a-fixed-approximation.md
+modules/golem-evaluate/src/Golem/Evaluate/Explain.hs	lookupExplanation	docs/golem-cli/adr/0005-explain-diagnostic-codes.md,docs/adr/0434-split-evaluation-from-golem-driver.md
+modules/golem-project/src/Golem/Project.hs	loadProject	docs/golem-project/adr/0001-manifest-and-import-graph.md
+modules/golem-syntax/src/Golem/Syntax/Diagnostic.hs	preflightCodes	docs/golem-cli/adr/0006-preflight.md

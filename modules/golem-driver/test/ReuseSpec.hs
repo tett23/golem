@@ -3,9 +3,12 @@ rounds of the fixpoint of page references (docs/adr ADR 0251): a unit that
 refers to a page (I2) or that changed (I3) is composed again; the first
 round composes every unit (I4); a round sees only the round before it (I5).
 The product always reuses, so the counts are those of its layout, not a
-ratio against one without the reuse (root ADR 0495): the fake fonts
-measure each word once a composition, so a word is measured as many times
-as it occurs, and once more for each round that composes its unit again.
+ratio against one without the reuse (root ADR 0495). They are not absolute
+either, so they do not depend on how often the fonts are asked for a word
+in one composition: each is compared with the count of the same text in a
+book without references to pages, where every unit is composed once. A
+unit composed in the first round only has the count of that book; one
+composed again in the second round, twice it.
 I1, the PDF the same as without the reuse, is not compared directly; I2 to
 I4 and the goldens of the fixtures laid out in several rounds hold it.
 -}
@@ -84,40 +87,65 @@ wrappedCaption caption = "@figure images/tiny.jpg alt=\"t\" wrap=end width=4zw\n
 bodyParagraphs :: Text
 bodyParagraphs = T.concat ["zq " <> T.pack (show n) <> "\n\n" | n <- [1 .. 100 :: Int]]
 
+-- | The counts of the layout of a one-chapter project with the extra files ('countsOf').
+countsFor :: BS.ByteString -> Text -> [(FilePath, BS.ByteString)] -> IO (Map.Map Text Int)
+countsFor style source files = withInput style source files countsOf
+
+{- | Checks the count of a word against the count of a book without
+references, composed once there: the same count when the unit is composed
+in one round (n = 1), twice it when it is composed again in the second
+(n = 2). The count of the book without references is not 0, so that the
+comparison holds something.
+-}
+composedTimes :: Int -> Map.Map Text Int -> Map.Map Text Int -> Text -> Assertion
+composedTimes n counts once w = do
+  assertBool (T.unpack w <> " is measured in the book without references") (timesOf once w > 0)
+  assertEqual (T.unpack w <> " composed " <> show n <> " times") (n * timesOf once w) (timesOf counts w)
+
+{- | The book of a paragraph of the word ix, without references: the count
+of one composition of a line of the index of the term ix. A book with an
+index cannot give it, since the lines of an index are composed in both
+rounds even when their pages do not change.
+-}
+indexTermOnce :: Text
+indexTermOnce = "ix\n"
+
 reuseTests :: [TestTree]
 reuseTests =
-  [ testCase "I2 I3 I4 root ADR 0495 I3: the second round composes only the index and the paragraph that refers to a page" $
-      withInput horizontalStyle (bodyParagraphs <> "mk[index reading=いんでっくす: ix]\n\nrx [ref-page last]\n\n@label last\nlw\n\n@index\n") [] $ \inp -> do
-        counts <- countsOf inp
-        -- I4: the paragraphs of the body, and the ones of the index mark and of the label: composed in the first round only
-        timesOf counts "zq" @?= 100
-        timesOf counts "mk" @?= 1
-        timesOf counts "lw" @?= 1
-        -- I2: the paragraph of [ref-page], in the first round and again in the second
-        timesOf counts "rx" @?= 2
-        -- I3: the line of the index, whose page changed from the 1 of the first round, again in the second
-        timesOf counts "ix" @?= 2,
+  [ testCase "I2 I3 I4 root ADR 0495 I3: the second round composes only the index and the paragraph that refers to a page" $ do
+      counts <- countsFor horizontalStyle (bodyParagraphs <> "mk[index reading=いんでっくす: ix]\n\nrx [ref-page last]\n\n@label last\nlw\n\n@index\n") []
+      once <- countsFor horizontalStyle (bodyParagraphs <> "mk\n\nrx\n\nlw\n") []
+      indexed <- countsFor horizontalStyle indexTermOnce []
+      -- I4: the paragraphs of the body, and the ones of the index mark and of the label: composed in the first round only
+      mapM_ (composedTimes 1 counts once) ["zq", "mk", "lw"]
+      -- I2: the paragraph of [ref-page], in the first round and again in the second
+      composedTimes 2 counts once "rx"
+      -- I3: the line of the index, whose page changed from the 1 of the first round, again in the second
+      composedTimes 2 counts indexed "ix",
     testCase "I3 root ADR 0495 I3: the paragraphs beside a wrapped figure that did not change are reused; beside one that refers to a page, composed again" $ do
       img <- tinyImage
-      withInput horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "@label last\nlast[index reading=a: ix]\n\n@index\n") img $ \inp -> do
-        counts <- countsOf inp
-        -- the 20 words bw, in the first round only; the line of the index in both
-        timesOf counts "bw" @?= 20
-        timesOf counts "ix" @?= 2
-      withInput horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "[ref-page last]\n\n" <> bodyParagraphs <> "@label last\nlast\n") img $ \inp -> do
-        counts <- countsOf inp
-        -- the 20 words bw, in both rounds
-        timesOf counts "bw" @?= 40,
+      once <- countsFor horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "last\n") img
+      indexed <- countsFor horizontal24 indexTermOnce []
+      counts <- countsFor horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "@label last\nlast[index reading=a: ix]\n\n@index\n") img
+      -- the 20 words bw, in the first round only; the line of the index in both
+      composedTimes 1 counts once "bw"
+      composedTimes 2 counts indexed "ix"
+      counts' <- countsFor horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "[ref-page last]\n\n" <> bodyParagraphs <> "@label last\nlast\n") img
+      -- the 20 words bw, in both rounds
+      composedTimes 2 counts' once "bw",
     testCase "I3 root ADR 0495 I3: the paragraphs beside a wrapped figure whose caption refers to a page are composed again, though they did not change" $ do
       img <- tinyImage
-      withInput horizontal24 (wrappedCaption "see [ref-page last]" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "@label last\nlast\n") img $ \inp -> do
-        counts <- countsOf inp
-        -- the figure is the unit that changes between the rounds; the 20 words bw beside it depend on it, in both rounds
-        timesOf counts "bw" @?= 40,
-    testCase "I4 root ADR 0495 I3: a book without references is laid out in one round, each paragraph composed once" $
-      withInput horizontalStyle bodyParagraphs [] $ \inp -> do
-        counts <- countsOf inp
-        timesOf counts "zq" @?= 100,
+      once <- countsFor horizontal24 (wrappedCaption "see" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "last\n") img
+      counts <- countsFor horizontal24 (wrappedCaption "see [ref-page last]" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "@label last\nlast\n") img
+      -- the figure is the unit that changes between the rounds; the 20 words bw beside it depend on it, in both rounds
+      composedTimes 2 counts once "bw",
+    testCase "I4 root ADR 0495 I3: a book without references is laid out in one round, each paragraph composed once" $ do
+      -- the paragraph rx of a book without references has half the count of the same paragraph composed in two rounds (I2),
+      -- and the body has the count of the body of that book, whose paragraphs are composed in the first round only
+      once <- countsFor horizontalStyle (bodyParagraphs <> "rx\n") []
+      counts <- countsFor horizontalStyle (bodyParagraphs <> "rx [ref-page last]\n\n@label last\nlw\n") []
+      composedTimes 2 counts once "rx"
+      composedTimes 1 counts once "zq",
     testCase "I5: each round is given the value of the round just before it (root ADR 0495 I3)" $ do
       seen <- newIORef []
       calls <- newIORef (0 :: Int)

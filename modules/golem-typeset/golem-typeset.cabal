@@ -25,6 +25,7 @@ library
   exposed-modules:  Golem.Typeset
                     Golem.Typeset.Box
                     Golem.Typeset.Ccitt
+                    Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
                     Golem.Typeset.Flow
                     Golem.Typeset.FontProvider
@@ -41,7 +42,6 @@ library
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
-                    Golem.Typeset.Draw
                     Golem.Typeset.Structure
                     Golem.Typeset.Pages
   build-depends:
