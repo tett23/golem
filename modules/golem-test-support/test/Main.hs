@@ -15,8 +15,8 @@ import Control.Exception (Exception, SomeException, evaluate, throwIO, try)
 import Control.Monad (forM_, guard, replicateM, void)
 import CssCascadeSpec (cssCascadeTests)
 import Data.ByteString qualified as BS
-import Data.IORef (modifyIORef, newIORef, readIORef)
 import Data.Char (isDigit)
+import Data.IORef (modifyIORef, newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, nub, stripPrefix)
 import Data.Text qualified as T
 import EnumSpec (enumTests)
