@@ -578,6 +578,18 @@ tests =
             ("@figure /tmp/a.png alt=x\n", fig0 {figSource = "/tmp/a.png"}),
             ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
           ],
+      -- the files of the three figures above that the plugin path does not
+      -- look up: @figure reports them, every diagnostic with its message and
+      -- position (docs/adr/0123-figures-from-plugins)
+      testCase "root ADR 0123, root ADR 0495 I3: G02033 and G02060: @figure reports the files of the figures that the plugin path does not look up" $ do
+        diags "@figure gone.png alt=x\n" @?= [("G02033", "ファイルがありません: gone.png", 0, 23)]
+        diags "@figure /tmp/a.png alt=x\n" @?= [("G02060", "絶対パスは使えません: /tmp/a.png", 0, 25)]
+        diags "@figure images/a.bmp web=gone.txt alt=x wrap=end\n"
+          @?= [ ("G02074", "図版の形式は PDF、PNG、JPEG、SVG です: images/a.bmp", 0, 49),
+                ("G02073", "web の代替画像は PNG、JPEG、SVG です: gone.txt", 0, 49),
+                ("G02033", "ファイルがありません: images/a.bmp", 0, 49),
+                ("G02033", "ファイルがありません: gone.txt", 0, 49)
+              ],
       testCase "a figure turned to take a page of its own (golem-driver ADR 0034)" $ do
         let rotateOf src = case body src of
               [FigureBlock f] -> pure (figRotate f)
