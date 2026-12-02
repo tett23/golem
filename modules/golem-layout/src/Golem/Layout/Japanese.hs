@@ -32,7 +32,6 @@ module Golem.Layout.Japanese
     markLabelBox,
     -- | the format of [notes] mark-format, for the users of 'ComposeEnv' (docs/adr/0177)
     MarkFormat (..),
-    parseMarkFormat,
     composeInlines,
     displayedInlines,
     composeInlinesTree,
@@ -80,7 +79,7 @@ import Golem.Layout.Ruby
 import Golem.Layout.Warichu (splitWarichu)
 import Golem.Length qualified as L
 import Golem.Numerals (kanji, kanjiDigits)
-import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat, parseMarkFormat)
+import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat)
 import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))

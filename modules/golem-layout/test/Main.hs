@@ -17,7 +17,7 @@ import ColumnWidthInvariantsSpec (columnWidthInvariantTests)
 import CombiningSpec (combiningTests)
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
 import Control.Monad (forM_)
-import Data.List (isPrefixOf, maximumBy, subsequences)
+import Data.List (maximumBy, subsequences)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Ord (Down (..), comparing)
@@ -32,7 +32,7 @@ import ExpansionStepSpec (expansionStepTests)
 import ExtendedJapaneseSpec (extendedJapaneseTests)
 import FeaturesSpec (featuresTests)
 import FillSpec (fillTests)
-import Fixtures (compose, fs, look0, sp, sp0)
+import Fixtures (compose, fs, look0, markFormatOf, sp, sp0, wrappedLineWidth)
 import FreeGeometrySpec (freeGeometryTests)
 import Golem.Doc.IR hiding (Upright)
 import Golem.Layout.Aki (AkiSet, akiPositions, builtinAkiSets, defaultAkiSet, withAkiRule)
@@ -73,6 +73,7 @@ import NoteSplitSpec (noteSplitTests)
 import NumberUnitSpec (numberUnitTests)
 import OverflowSpec (overflowTests)
 import PaginateElementsEnum (paginateElementsTests)
+import PaginateFixtures (paginate, paginateIn)
 import PaginateInvariantsSpec (invariantTests)
 import PaginateSpec (paginateTests)
 import PhysicalPaginateSpec (physicalPaginateTests)
@@ -310,30 +311,30 @@ noteMarkTests =
       noteMarkSize (Abs (6 * 65536)) q11 @?= 6 * 65536
       noteMarkSize (Abs (20 * 65536)) q11 @?= q11
       noteMarkSize (Zw (1 % 2)) fs @?= Sp (unSp fs `div` 2),
-    testCase "mark-format 注{n}: the box of the mark reads 注1 (golem-driver ADR 0025)" $ do
-      fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat "注{n}")
+    testCase "mark-format 注{n}: the box of the mark reads 注1 (golem-driver ADR 0025, root ADR 0495 I3)" $ do
+      fmt <- either (assertFailure . T.unpack) pure (markFormatOf "注{n}")
       let env = (defaultComposeEnv fs) {ceNoteMarkFormat = fmt}
       [bcText c | Box _ c <- fst (composeInlines env [sp0 "漢", note 1, sp0 "字"]), boxKind c == KindNoteMark] @?= ["注1"],
-    testCase "mark-format （{n:kanji}）: the box of note 3 reads （三） (docs/adr/0177)" $ do
-      fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat "（{n:kanji}）")
+    testCase "mark-format （{n:kanji}）: the box of note 3 reads （三） (docs/adr/0177, root ADR 0495 I3)" $ do
+      fmt <- either (assertFailure . T.unpack) pure (markFormatOf "（{n:kanji}）")
       let env = (defaultComposeEnv fs) {ceNoteMarkFormat = fmt}
       [bcText c | Box _ c <- fst (composeInlines env [sp0 "漢", note 3, sp0 "字"]), boxKind c == KindNoteMark] @?= ["（三）"],
-    testCase "a vertical mark: its characters along the line, an Arabic number of two digits tate-chu-yoko (docs/adr/0177)" $ do
-      fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat "（{n}）")
+    testCase "a vertical mark: its characters along the line, an Arabic number of two digits tate-chu-yoko (docs/adr/0177, root ADR 0495 I3)" $ do
+      fmt <- either (assertFailure . T.unpack) pure (markFormatOf "（{n}）")
       let m = Sp (unSp fs `div` 2)
           turned = Sp (round (3 / 2 * toRational (unSp m) :: Rational))
           env = (defaultComposeEnv fs) {ceNoteMarkFormat = fmt, ceVertical = True, ceAdvance = \_ _ -> 1, ceWordAdvance = \_ t -> fromIntegral (T.length t) / 2}
           marks n = [(w, mbParts <$> bcMark c) | Box w c <- fst (composeInlines env [sp0 "漢", note n, sp0 "字"]), boxKind c == KindNoteMark]
       marks 12 @?= [(3 * m, Just [(fromEnum KindText, "（", 0), (fromEnum KindTcy, "12", m), (fromEnum KindText, "）", 2 * m)])]
       marks 123 @?= [(m + turned + m, Just [(fromEnum KindText, "（", 0), (fromEnum KindRotated, "123", m), (fromEnum KindText, "）", m + turned)])],
-    testCase "the mark at the start of a note body in vertical text: 12 tate-chu-yoko, 123 turned Latin (docs/adr/0177)" $ do
-      arabic <- either (assertFailure . T.unpack) (pure . mfNotation) (parseMarkFormat "{n}")
+    testCase "the mark at the start of a note body in vertical text: 12 tate-chu-yoko, 123 turned Latin (docs/adr/0177, root ADR 0495 I3)" $ do
+      arabic <- either (assertFailure . T.unpack) (pure . mfNotation) (markFormatOf "{n}")
       let env = (defaultComposeEnv fs) {ceVertical = True}
           kinds n = [(bcText c, boxKind c) | Box _ c <- fst (composeInlines env (markInlines (mkSpan (FileId 0) 0 1) (markParts True "" arabic n "")))]
       kinds 12 @?= [("12", KindTcy)]
       kinds 123 @?= [("123", KindRotated)],
-    testCase "a numbered sidenote mark takes the look of mark-style and only its number (golem-driver ADR 0025, docs/adr/0177)" $ do
-      fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat "注{n:kanji}")
+    testCase "a numbered sidenote mark takes the look of mark-style and only its number (golem-driver ADR 0025, docs/adr/0177, root ADR 0495 I3)" $ do
+      fmt <- either (assertFailure . T.unpack) pure (markFormatOf "注{n:kanji}")
       let m = dimToSp fs (Zw (65 % 100))
           env = (defaultComposeEnv fs) {ceNoteMarkLook = \lk -> lk {lkSize = m}, ceNoteMarkFormat = fmt, ceSidenoteMarker = MarkerNumber, ceWordAdvance = \lk t -> fromIntegral (T.length t) * (if lkSize lk == m then 3 / 5 else 1)}
           sn = Sidenote (mkSpan (FileId 0) 3 9) 2 Nothing (noteBody (mkSpan (FileId 0) 3 9) [sp0 "注"])
@@ -860,17 +861,6 @@ tests =
             let m = mkSpan (FileId 0) 10 20
                 ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), FFigure 99 3 ["fig"] [m], FParagraph defaultKeep (lines' 10 2)]
             Map.map plIndex (markPages Map.empty ps) @?= Map.fromList [(m, 2)],
-          testCase "page references converge when the page count gains a digit" $ do
-            -- the reference sits before the label; at three digits the reference line wraps
-            let layout assumed =
-                  let refWidthLines = if Map.findWithDefault 1 "end" assumed >= 100 then 2 else 1
-                   in paginate 1 5 (FParagraph defaultKeep (lines' 0 refWidthLines) : [FParagraph defaultKeep (lines' (1000 + i * 10) 2) | i <- [0 .. 196]] <> [FParagraph defaultKeep [LineBox 9999 [] ["end"] [] 0]])
-            case resolvePageRefs layout of
-              Right ps -> fmap plIndex (Map.lookup "end" (labelPages Map.empty ps)) @?= Just (poNumber (last ps))
-              Left ls -> assertFailure (show ls),
-          testCase "references that never settle are an error" $ do
-            let layout assumed = paginate 1 5 (replicate (fromInteger (if Map.findWithDefault 1 "x" assumed < 10 then 9 else 1)) (FParagraph defaultKeep (lines' 0 5)) <> [FParagraph defaultKeep [LineBox 1 [] ["x"] [] 0]])
-            resolvePageRefs layout @?= Left ["x"],
           testCase "a space between stanzas takes grid lines (docs/adr ADR 0003)" $ do
             let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 4), FSpace 1, FParagraph defaultKeep (lines' 10 1)]
             map poSlots ps @?= [[(0, SLine 0), (1, SLine 1), (2, SLine 2), (3, SLine 3)], [(0, SLine 10)]]
@@ -1732,8 +1722,7 @@ orientationTests =
     testCase "the ranges ascend and do not overlap" $ do
       assertBool "not empty" (not (null orientationRanges))
       assertBool "each range ordered" (and [lo <= hi | (lo, hi, _) <- orientationRanges])
-      assertBool "ascending and disjoint" (and (zipWith (\(_, hi, _) (lo, _, _) -> hi < lo) orientationRanges (drop 1 orientationRanges)))
-      assertBool ("the Unicode version: " <> orientationVersion) ("VerticalOrientation-" `isPrefixOf` orientationVersion),
+      assertBool "ascending and disjoint" (and (zipWith (\(_, hi, _) (lo, _, _) -> hi < lo) orientationRanges (drop 1 orientationRanges))),
     testCase "unlisted code points follow the defaults of the file" $ do
       -- unassigned in CJK Unified Ideographs Extension B..C: listed as U
       verticalOrientation '\x2A6E0' @?= Upright

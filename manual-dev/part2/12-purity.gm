@@ -123,11 +123,11 @@ assemble :: AssembleConfig
          -> (DocValues -> SrcSpan -> DeferredExpr
              -> Either Diagnostic Text)
          -> [Document] -> (Book, [Diagnostic])
--- golem-layout（S2 の行分割、改ページ、ページ番号の解決）
+-- golem-layout（S2 の行分割、改ページ）
 breakParagraph :: Params -> (Int -> Sp) -> [Item] -> Breaks
-paginate :: Int -> Int -> [Flow] -> [PageOut]
-resolvePageRefs :: (Map Text Integer -> [PageOut])
-                -> Either [Text] [PageOut]
+paginateHardPrefixes :: Map Int (Int, SrcSpan) -> AvoidAt Int
+                     -> Set SrcSpan -> Int -> Int -> ColumnSet
+                     -> Int -> [Flow] -> [PageOut]
 -- golem-html、golem-pdf（出力の形への直列化）
 renderXhtml :: HtmlConfig -> FileTable -> Book -> XhtmlSite
 writePdf :: Document -> ByteString
@@ -287,10 +287,10 @@ tasty もこれらのスイートのテストを同時に走らせるので、�
 同じ [code: -with-rtsopts] に [code: -A64m] を足して capability ごとの割り当て領域を 64 MB にし、GC の回数を減らしているが、[code: -rtsopts] は付けないので利用者は GC の設定を変えられない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0249-link-golem-with-a-64-mb-allocation-area.md]（docs/adr の ADR 0249「golem を -with-rtsopts=-N -A64m でリンクし、GC の回数を減らす」）]
 環境を変える検査（[code: scripts/env-determinism/check.sh]）は、[code: GHCRTS] で [code: golem] の capability の数を一つと二つに変えて、出力が変わらないことを確かめる（第[ref-number determinism]章）。
 
-S2 の繰り返しも同じ構造をしている。
-golem-layout の [code: resolvePageRefs] は、仮のページ番号から組んだページへの関数を受け取り、ページ番号が変わらなくなるまで繰り返す純粋な関数である。
-golem-typeset の [code: fixpoint] が同じ繰り返しを IO の中で回しているのは、一回の組版が [code: mapConcurrently] を使うからで、繰り返しの判定は仮の値と組んだ結果だけで決まる。
-上限は 5 回で、収束しなければ G07021 のエラーにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
+S2 の繰り返しは IO の中で回るが、繰り返すかどうかは純粋に決まる。
+golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組んだページから求めたページ番号が仮の値と同じになるまで組み直す。
+IO の中で回すのは一回の組版が [code: mapConcurrently] を使うからで、繰り返すかどうかは仮の値と組んだ結果だけで決まる。
+上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 
 ### コンパイルの時点の IO
 
