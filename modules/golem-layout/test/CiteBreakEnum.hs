@@ -38,6 +38,10 @@ import Test.Tasty
 import Test.Tasty.HUnit
 import Text.Read (readMaybe)
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> IR.CiteItem r
+citeItem k = IR.CiteItem k Nothing [] []
+
 -- | A citation of one key, numbered 1, at the page given, or at none.
 citeOf :: Maybe IR.LocatorValue -> IR.Inline
 citeOf v = IR.Cite sp [IR.CiteItem "a" (IR.Locator IR.LocatorPage <$> v) [] []]
@@ -179,7 +183,7 @@ data Part = PText !Text | PCite !IR.Inline
 
 -- | The marks of the runs: those with a page, and one of two numbers.
 citeParts :: [Part]
-citeParts = map PCite (locatedMarks <> [IR.Cite sp [IR.citeItem "a", IR.citeItem "c"]])
+citeParts = map PCite (locatedMarks <> [IR.Cite sp [citeItem "a", citeItem "c"]])
 
 -- | A paragraph: its setting, its expansion, the width of its lines in em, and its parts.
 data Input = Input
@@ -302,8 +306,8 @@ txt :: Text -> IR.Inline
 txt = IR.Text sp
 
 citeA, citeB :: IR.Inline
-citeA = IR.Cite sp [IR.citeItem "a"]
-citeB = IR.Cite sp [IR.citeItem "b"]
+citeA = IR.Cite sp [citeItem "a"]
+citeB = IR.Cite sp [citeItem "b"]
 
 -- | The rows of 「今の振る舞い」 of the ADR, in their order.
 m2Rows :: [[IR.Inline]]
@@ -341,7 +345,7 @@ m2Places =
       (shy, index) <- [("", []), ("\xAD", []), ("", [indexMark])]
     ]
   where
-    marks = citeOf Nothing : locatedMarks <> [IR.Cite sp [IR.citeItem "a", IR.citeItem "c"]]
+    marks = citeOf Nothing : locatedMarks <> [IR.Cite sp [citeItem "a", citeItem "c"]]
     indexMark = IR.IndexMark sp (IR.IndexEntry ["x"] [] IR.IndexPoint)
 
 -- A formatter oracle using the existing public mark formats; ordinal-en is
@@ -399,7 +403,7 @@ firstNoteTests =
         bcEdgeEnd updated @?= bcEdgeEnd c,
     testCase "root ADR 0470 I5: occurrence lookup is structural across repeated shaping and inline containers" $
       forM_ [False, True] $ \vertical -> do
-        let mark = IR.Cite sp [IR.citeItem "a"]
+        let mark = IR.Cite sp [citeItem "a"]
             sources = [mark, IR.Text sp " ", IR.Lang sp "en" [IR.CharStyle sp "body" [mark, IR.Text sp " ", mark]]]
             env = (envOf vertical plain) {ceCitePieces = \_ _ -> Just [CiteText "G"], ceCitePiecesAt = Just (\n _ _ -> Just [CiteText (T.pack (show n))]), ceCiteOrdinal = 4}
             ordinary = [IR.Text sp "4 5 6"]
@@ -407,14 +411,14 @@ firstNoteTests =
         map keyOf (fst (composeInlines env sources)) @?= map keyOf (fst (composeInlines env ordinary))
         displayedInlines env sources @?= "4 5 6",
     testCase "root ADR 0470 I5: occurrence lookup follows ruby segments and falls back when absent" $ do
-      let mark = IR.Cite sp [IR.citeItem "a"]
+      let mark = IR.Cite sp [citeItem "a"]
           sources = [IR.Ruby sp () [IR.RubySegment [mark] (Just "a"), IR.RubySegment [mark] (Just "b")], mark]
           env = (envOf False plain) {ceCitePieces = \_ _ -> Just [CiteText "G"], ceCitePiecesAt = Just (\n _ _ -> if n == 1 then Nothing else Just [CiteText (T.pack (show n))])}
       displayedInlines env sources @?= "2"
       displayedInlines env {ceCitePiecesAt = Nothing} sources @?= "G",
     testCase "root ADR 0470 I5: occurrence text edges agree with the actual glyphs on both shaping passes" $
       forM_ [False, True] $ \vertical -> do
-        let mark = IR.Cite sp [IR.citeItem "a"]
+        let mark = IR.Cite sp [citeItem "a"]
             sources = [mark, IR.Text sp "—", mark, IR.Text sp "—", mark]
             env = (envOf vertical plain) {ceCitePieces = \_ _ -> Just [CiteText "G"], ceCitePiecesAt = Just (\n _ _ -> Just [CiteText (if n == 1 then "あ" else "A")])}
         displayedInlines env sources @?= "A—あ—A"
@@ -535,9 +539,9 @@ citeBreakTests =
       testCase "C2: the items are those before the ADR with a penalty of 10000 before the glue after the label, and only that" $
         inLines locatedMarks (\its before _ -> c2Items its before),
       testCase "C3: the items of a mark without a page are those before the ADR" $
-        inLines [citeOf Nothing, IR.Cite sp (map IR.citeItem ["a", "b", "c"]), IR.Cite sp (map IR.citeItem ["a", "d"])] (\its before _ -> [Violation "C3" (show (map keyOf its)) | map keyOf its /= map keyOf before]),
+        inLines [citeOf Nothing, IR.Cite sp (map citeItem ["a", "b", "c"]), IR.Cite sp (map citeItem ["a", "d"])] (\its before _ -> [Violation "C3" (show (map keyOf its)) | map keyOf its /= map keyOf before]),
       testCase "C3: a mark of two items, one with a page: the break after the separator ; stays" $ do
-        let mark = IR.Cite sp [IR.CiteItem "a" (Just (IR.Locator IR.LocatorPage (IR.LocNumber 5))) [] [], IR.citeItem "b"]
+        let mark = IR.Cite sp [IR.CiteItem "a" (Just (IR.Locator IR.LocatorPage (IR.LocNumber 5))) [] [], citeItem "b"]
             (its, before) = itemsBoth False plain [mark]
         markOf mark @?= "[1, p. 5; 2]"
         c2Items its before @?= []

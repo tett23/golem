@@ -14,6 +14,10 @@ import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
+
 cfg :: AssembleConfig
 cfg = AssembleConfig (Map.fromList [(1, "第{n:kanji}章")]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter
 
