@@ -1780,6 +1780,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    この上で、ループの判断、図版の前の流れ、その `inside` と `outside`、項目の残りをすべて本体のキー `rekey (sideFlow ...)` で求めるループで、`root_adr0352_i5_side_values_inputs` と同じ結論を示した（`root_adr0352_i5_sideloop_keys`、`root_adr0352_i5_sideloop_values_inputs`）。
    本体のキーでは、`inside` が項目の前の空きを含まないことがあるので、図版の実行に渡す流れは写しと違いうるが、行は同じである。
    写した行と Flow.hs の一致は `check-jobs-runs-sideloop-shape.sh` で確かめ、詳しくは [本体のキーで回すループ](../../docs/research/0352-jobs-runs-sideloop-dependencies.md) に書いた。
+   `JobsRunsItemJobs.lean` は、ループの図版と、同じ項目の次の図版に渡す流れを扱う。
+   `numberFigure` の条件と `jobs` の定義の写しから、写しの回り込みの図版がどれも `jobs` にあり、`jobs` が昇順であることを導いた（`root_adr0352_i5_jobs_hall`）。
+   本体の `itemJobs` は次の図版に前の流れの全体を、写しはその `inside` を渡すが、二つの図版の間の流れはどれもその項目の流れなので、写しのキーでも本体のキーでも二つは同じ列である（`root_adr0352_i5_itemjobs_copy`、`root_adr0352_i5_itemjobs_keys`、`root_adr0352_i5_itemjobs_pre`）。
+   写した行と Flow.hs の一致は `check-jobs-runs-itemjobs-shape.sh` で確かめ、詳しくは [ループの図版と、項目の次の図版の前の流れ](../../docs/research/0352-jobs-runs-itemjobs-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提は、次のとおりである。
    - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
      回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
@@ -1791,7 +1795,6 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
      行と図版については、`root_adr0352_i5_sideloop_values_inputs` で、図版の前の流れと項目の残りも本体のキーで求めるループにしたので、自由な配置では、写しのキーで流れを求めることによる食い違いは残らない。
      代わりに、`sideFlow` の前提 `hsd`、`hgap`、`hsdW` と、`sd t i` が `FContinued` の最初の行を持つ脇の段落であることが残る。
      `hlast` は `hsdW` から導いた。
-     同じ項目の次の図版の実行に、本体は前の流れの全体を、写しはその `inside` を渡すことの一致も未確認である。
    - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
    - 表に入れる値の行の数（`hcomb`、前の版の `hset` に代わる前提）。
      `root_adr0352_i5_values_inputs` では、値の行の数を `sizeC` が読むこと（`hsize`）と、`combined` の確定済みの行の数が `countBefore` で、組み直した部分の行の数が `rows` の数であること（`hb`、`hrows`）の三つの前提に置き換わる。
@@ -1801,7 +1804,9 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。
      前のラウンドの組版を使い回す `reusedBeside` の経路は、この前提の外にある。
    - 図版の列が昇順で、どれも回り込みの図版であること（`hinc`、`hjobs`）と、最初のカーソルの本文の数が流れの最初の id と等しいこと（`h0`）。
-   - 回り込みの図版がどれも図版の列にあること（`hall`）。Flow.hs の `jobs` の定義と `numberFigure` の条件を検査で固定したが、写した関数から導く定理はない。
+   - 回り込みの図版がどれも図版の列にあること（`hall`）。
+     図版の列に `jobs` の写し `jobsOf figures` を与えれば、`hall` と `hinc` は、写しが回り込みの図版とする単位が `figures` にあって `numberFigure` が `FWrapped` を出す項目の単位であること（`hunits`）と、`figures` の項目が単位の昇順であること（`hsorted`）から導ける（`root_adr0352_i5_jobs_hall`）。
+     ループの定理と合わせた定理はまだない。
 3. 区切りの残り。
    保持の中の `@need-lines`、区切りの前の行アキ、自由な配置（`SeparatorPhysical.lean`）の保持の性質は、照合だけで確かめ、定理がない。
    `markBookParts` の定義の項と表、入れ子のリスト、段組みが二つ以上の段、本文と行送りの違う段落スタイル、脚注を区切りと並べた原稿は、照合していない。
