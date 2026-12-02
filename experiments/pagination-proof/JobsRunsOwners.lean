@@ -727,50 +727,49 @@ theorem core_inside_side (k : Nat) (M Pf B T more : List (Option Nat × Flow)) (
   show core ((B ++ T).reverse.takeWhile (Q k)).reverse = _
   rw [core_reverse, List.reverse_append, (forward k _ hH).1, core_takeWhile_bare k _ _ (allBare_reverse B hB)]
 
-section
-variable {α : Type} (m : JobsRunsFlow.FlowModel α) (ok : m.Ok)
-  (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
-  (t : Nat → Option α)
+/-! ### On any keyed flows whose items keep together
 
-theorem flow_CA : CA (m.flow t) := emitFlows_CA (m.emit t) m.keyOf hcont (m.counts t) 0 m.next
+The arguments below read of the keyed flows `M` only that each item keeps
+its flows together (`CA M`), that a finished item and the item of a figure
+are those of a flow with slot ids (the anchor), and the first flow at the
+figure.  The keys of `M` need not be the copy's (`FlowModel.flow`): they may
+be golem-typeset's owners, such as the paragraph beside a figure that owns
+its `FContinued`. -/
 
-/-- `remainingKeyed` under the key of `itemOwners` differs from the copy's
-    only by bare flows at its start, when a finished item `done` is the
-    item of the figure `prior`. -/
-theorem rel_remaining (prior done : Option Nat) (hp : ∀ p, prior = some p → m.Wr p)
-    (hd : ∀ key, done = some key → ∃ p, prior = some p ∧ m.keyOf p = some key) :
-    Rel (remainingOn (m.flow t) (m.firstOf t) prior done) (remainingOn (rekey (m.flow t)) (m.firstOf t) prior done) := by
-  have hag := agree_rekey (m.flow t)
-  have ha : Agree (afterOn (m.flow t) (m.firstOf t) prior) (afterOn (rekey (m.flow t)) (m.firstOf t) prior) := by
+/-- `remainingKeyed` keyed by `itemOwners` over `M` differs from it only by
+    bare flows at its start, when a finished item is that of a flow with slot
+    ids at the figure `prior`. -/
+theorem rel_remaining_of (M : List (Option Nat × Flow)) (first : Nat → Nat) (hca : CA M) (prior done : Option Nat)
+    (hanc : ∀ key, done = some key → ∃ p y more, prior = some p ∧
+      M.dropWhile (fun e => !isWrappedAt (first p) e.2) = y :: more ∧ bare y.2 = false ∧ y.1 = some key) :
+    Rel (remainingOn M first prior done) (remainingOn (rekey M) first prior done) := by
+  have hag := agree_rekey M
+  have ha : Agree (afterOn M first prior) (afterOn (rekey M) first prior) := by
     cases prior with
     | none => exact hag
     | some p => exact agree_afterWrapped _ _ _ hag
   cases done with
   | none => exact ⟨[], [], _, _, rfl, rfl, (fun _ h => by cases h), (fun _ h => by cases h), ha⟩
   | some key =>
-    obtain ⟨p, hpr, hk⟩ := hd key rfl
+    obtain ⟨p, y, more, hpr, hy, hyb, hyk⟩ := hanc key rfl
     subst hpr
-    obtain ⟨y, more, hy, hyb, hyk⟩ := anchor m ok t p (hp p rfl)
     obtain ⟨y', more', hy', h2, h1, _⟩ := anchor_agree _ _ _ hag y more hy hyb
-    have hL := H_after key _ _ y more (K2_of_CA _ (flow_CA m hcont t)) hy hyb (by rw [hyk, hk])
-    have hR := H_after key _ _ y' more' (K2_rekey _ (flow_CA m hcont t)) hy' (by rw [h2]; exact hyb)
-      (by rw [h1, hyk, hk])
+    have hL := H_after key _ _ y more (K2_of_CA _ hca) hy hyb hyk
+    have hR := H_after key _ _ y' more' (K2_rekey _ hca) hy' (by rw [h2]; exact hyb) (by rw [h1, hyk])
     obtain ⟨_, B, hB, hdB⟩ := forward key _ hL
     obtain ⟨_, B', hB', hdB'⟩ := forward key _ hR
     exact ⟨B, B', _, _, hdB, hdB', hB, hB', (agree_P key _ _ ha).2⟩
 
-/-- The rest of an item after its figure `prior` has the same flows with
-    slot ids under either key. -/
-theorem core_rest (key prior : Nat) (hp : m.Wr prior) (hk : m.keyOf prior = some key) :
-    core ((remainingOn (m.flow t) (m.firstOf t) (some prior) none).takeWhile (Q key)) =
-      core ((remainingOn (rekey (m.flow t)) (m.firstOf t) (some prior) none).takeWhile (Q key)) := by
-  have hag := agree_rekey (m.flow t)
-  obtain ⟨y, more, hy, hyb, hyk⟩ := anchor m ok t prior hp
+/-- The rest of an item after a flow with slot ids of it at `x` has the same
+    flows with slot ids under either key. -/
+theorem core_rest_of (M : List (Option Nat × Flow)) (hca : CA M) (key x : Nat) (y : Option Nat × Flow)
+    (more : List (Option Nat × Flow)) (hy : M.dropWhile (fun e => !isWrappedAt x e.2) = y :: more)
+    (hyb : bare y.2 = false) (hyk : y.1 = some key) :
+    core ((afterWrapped x M).takeWhile (Q key)) = core ((afterWrapped x (rekey M)).takeWhile (Q key)) := by
+  have hag := agree_rekey M
   obtain ⟨y', more', hy', h2, h1, _⟩ := anchor_agree _ _ _ hag y more hy hyb
-  have hL := H_after key _ _ y more (K2_of_CA _ (flow_CA m hcont t)) hy hyb (by rw [hyk, hk])
-  have hR := H_after key _ _ y' more' (K2_rekey _ (flow_CA m hcont t)) hy' (by rw [h2]; exact hyb)
-    (by rw [h1, hyk, hk])
-  show core ((afterWrapped _ (m.flow t)).takeWhile (Q key)) = core ((afterWrapped _ (rekey (m.flow t))).takeWhile (Q key))
+  have hL := H_after key _ _ y more (K2_of_CA _ hca) hy hyb hyk
+  have hR := H_after key _ _ y' more' (K2_rekey _ hca) hy' (by rw [h2]; exact hyb) (by rw [h1, hyk])
   rw [(forward key _ hL).1, (forward key _ hR).1]
   exact agree_core _ _ (agree_P key _ _ (agree_afterWrapped _ _ _ hag)).1
 
@@ -788,6 +787,116 @@ theorem remainingOn_suffix (M : List (Option Nat × Flow)) (first : Nat → Nat)
     show M = P ++ (afterOn M first prior).takeWhile (Q key) ++ (afterOn M first prior).dropWhile (Q key)
     rw [List.append_assoc, JobsRunsFlow.takeWhile_dropWhile]; exact hP
 
+/-- Before a figure at `x` whose first flow is of the item `key`: the flows
+    before it, its `inside` and its `outside` have the same flows with slot
+    ids under either key, and the first flow at the figure has the same key. -/
+theorem core_inside_of (M : List (Option Nat × Flow)) (first : Nat → Nat) (hca : CA M) (prior done : Option Nat)
+    (hanc : ∀ key, done = some key → ∃ p y more, prior = some p ∧
+      M.dropWhile (fun e => !isWrappedAt (first p) e.2) = y :: more ∧ bare y.2 = false ∧ y.1 = some key)
+    (x key : Nat) (w : Option Nat × Flow) (more : List (Option Nat × Flow))
+    (hw : atJob x (remainingOn M first prior done) = w :: more) (hwk : w.1 = some key) :
+    core ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2)) =
+        core ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2)) ∧
+      core (inside key ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2))) =
+        core (inside key ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2))) ∧
+      core (outside key ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2))) =
+        core (outside key ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2))) := by
+  obtain ⟨BL, BR, ZL, ZR, hSL, hSR, hBL, hBR, hZ⟩ := rel_remaining_of M first hca prior done hanc
+  have nw : ∀ B : List (Option Nat × Flow), AllBare B → ∀ e, e ∈ B →
+      (fun e : Option Nat × Flow => !isWrappedAt x e.2) e = true :=
+    fun B hB e he => not_wrapped_bare _ e (hB e he)
+  have hwL : ZL.dropWhile (fun e => !isWrappedAt x e.2) = w :: more := by
+    unfold atJob at hw; rw [hSL, dropWhile_append_all _ _ _ (nw BL hBL)] at hw; exact hw
+  have hwb : bare w.2 = false := by
+    apply wrapped_not_bare x
+    simpa using JobsRunsFlow.FlowModel.dropWhile_head _ ZL w more hwL
+  obtain ⟨w', more', hwR, h2, h1, _⟩ := anchor_agree _ _ _ hZ w more hwL hwb
+  have hXL : (remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2) =
+      BL ++ ZL.takeWhile (fun e => !isWrappedAt x e.2) := by
+    rw [hSL, takeWhile_append_all _ _ _ (nw BL hBL)]
+  have hXR : (remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2) =
+      BR ++ ZR.takeWhile (fun e => !isWrappedAt x e.2) := by
+    rw [hSR, takeWhile_append_all _ _ _ (nw BR hBR)]
+  have hTL : ZL = ZL.takeWhile (fun e => !isWrappedAt x e.2) ++ w :: more := by
+    rw [← hwL, JobsRunsFlow.takeWhile_dropWhile]
+  have hTR : ZR = ZR.takeWhile (fun e => !isWrappedAt x e.2) ++ w' :: more' := by
+    rw [← hwR, JobsRunsFlow.takeWhile_dropWhile]
+  have hT := (agree_flowWhile (fun f => !isWrappedAt x f) ZL ZR hZ).1
+  obtain ⟨PL, hPL⟩ := remainingOn_suffix M first prior done
+  obtain ⟨PR, hPR⟩ := remainingOn_suffix (rekey M) first prior done
+  have hiL := core_inside_side key M PL BL _ more w (K2_of_CA _ hca) (by rw [hPL, hSL, ← hTL]) hBL hwb hwk
+  have hiR := core_inside_side key (rekey M) PR BR _ more' w' (K2_rekey _ hca)
+    (by rw [hPR, hSR, ← hTR]) hBR (by rw [h2]; exact hwb) (by rw [h1, hwk])
+  have hX : core ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2)) =
+      core ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2)) := by
+    rw [hXL, hXR, core_append, core_append, core_allBare BL hBL, core_allBare BR hBR, agree_core _ _ hT]
+  have hin : core (inside key ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2))) =
+      core (inside key ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2))) := by
+    rw [hXL, hXR, hiL, hiR, agree_core _ _ (agree_P key _ _ (agree_reverse _ _ hT)).1]
+  refine ⟨hX, hin, ?_⟩
+  have e1 := congrArg core (JobsRunsFlow.FlowModel.outside_inside key
+    ((remainingOn M first prior done).takeWhile (fun e => !isWrappedAt x e.2)))
+  have e2 := congrArg core (JobsRunsFlow.FlowModel.outside_inside key
+    ((remainingOn (rekey M) first prior done).takeWhile (fun e => !isWrappedAt x e.2)))
+  rw [core_append] at e1 e2
+  rw [hX, ← e2, hin] at e1
+  exact List.append_cancel_right e1
+
+/-- The first flow at a figure at `x` has the same key under either key,
+    when it has slot ids. -/
+theorem heads_of (M : List (Option Nat × Flow)) (first : Nat → Nat) (hca : CA M) (prior done : Option Nat)
+    (hanc : ∀ key, done = some key → ∃ p y more, prior = some p ∧
+      M.dropWhile (fun e => !isWrappedAt (first p) e.2) = y :: more ∧ bare y.2 = false ∧ y.1 = some key)
+    (x : Nat) (w : Option Nat × Flow) (more : List (Option Nat × Flow))
+    (hw : atJob x (remainingOn M first prior done) = w :: more) :
+    ∃ w' more', atJob x (remainingOn (rekey M) first prior done) = w' :: more' ∧ w'.1 = w.1 := by
+  obtain ⟨BL, BR, ZL, ZR, hSL, hSR, hBL, hBR, hZ⟩ := rel_remaining_of M first hca prior done hanc
+  have nw : ∀ B : List (Option Nat × Flow), AllBare B → ∀ e, e ∈ B →
+      (fun e : Option Nat × Flow => !isWrappedAt x e.2) e = true :=
+    fun B hB e he => not_wrapped_bare _ e (hB e he)
+  have hwL : ZL.dropWhile (fun e => !isWrappedAt x e.2) = w :: more := by
+    unfold atJob at hw; rw [hSL, dropWhile_append_all _ _ _ (nw BL hBL)] at hw; exact hw
+  have hwb : bare w.2 = false := by
+    apply wrapped_not_bare x
+    simpa using JobsRunsFlow.FlowModel.dropWhile_head _ ZL w more hwL
+  obtain ⟨w', more', hwR, _, h1, _⟩ := anchor_agree _ _ _ hZ w more hwL hwb
+  refine ⟨w', more', ?_, h1⟩
+  unfold atJob; rw [hSR, dropWhile_append_all _ _ _ (nw BR hBR)]; exact hwR
+
+section
+variable {α : Type} (m : JobsRunsFlow.FlowModel α) (ok : m.Ok)
+  (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
+  (t : Nat → Option α)
+
+theorem flow_CA : CA (m.flow t) := emitFlows_CA (m.emit t) m.keyOf hcont (m.counts t) 0 m.next
+/-- The anchor of a finished item in the copy's flows: the `FWrapped` of
+    the figure `prior`, whose item it is. -/
+theorem anchors (prior done : Option Nat) (hp : ∀ p, prior = some p → m.Wr p)
+    (hd : ∀ key, done = some key → ∃ p, prior = some p ∧ m.keyOf p = some key) :
+    ∀ key, done = some key → ∃ p y more, prior = some p ∧
+      (m.flow t).dropWhile (fun e => !isWrappedAt (m.firstOf t p) e.2) = y :: more ∧ bare y.2 = false ∧
+        y.1 = some key := by
+  intro key hk
+  obtain ⟨p, hpr, hkp⟩ := hd key hk
+  obtain ⟨y, more, hy, hyb, hyk⟩ := anchor m ok t p (hp p hpr)
+  exact ⟨p, y, more, hpr, hy, hyb, by rw [hyk, hkp]⟩
+
+/-- `remainingKeyed` under the key of `itemOwners` differs from the copy's
+    only by bare flows at its start, when a finished item `done` is the
+    item of the figure `prior`. -/
+theorem rel_remaining (prior done : Option Nat) (hp : ∀ p, prior = some p → m.Wr p)
+    (hd : ∀ key, done = some key → ∃ p, prior = some p ∧ m.keyOf p = some key) :
+    Rel (remainingOn (m.flow t) (m.firstOf t) prior done) (remainingOn (rekey (m.flow t)) (m.firstOf t) prior done) :=
+  rel_remaining_of _ _ (flow_CA m hcont t) prior done (anchors m ok t prior done hp hd)
+
+/-- The rest of an item after its figure `prior` has the same flows with
+    slot ids under either key. -/
+theorem core_rest (key prior : Nat) (hp : m.Wr prior) (hk : m.keyOf prior = some key) :
+    core ((remainingOn (m.flow t) (m.firstOf t) (some prior) none).takeWhile (Q key)) =
+      core ((remainingOn (rekey (m.flow t)) (m.firstOf t) (some prior) none).takeWhile (Q key)) := by
+  obtain ⟨y, more, hy, hyb, hyk⟩ := anchor m ok t prior hp
+  exact core_rest_of _ (flow_CA m hcont t) key _ y more hy hyb (by rw [hyk, hk])
+
 /-- Before a figure of the item `key`: the flows the run places with it
     (`inside`) and those placed before the item (`outside`) have the same
     flows with slot ids under either key, and the first flow at the figure
@@ -799,49 +908,11 @@ theorem core_inside (prior done : Option Nat) (job key : Nat) (hj : m.Wr job)
         core (inside key (beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job)) ∧
       core (outside key (beforeOn (m.flow t) (m.firstOf t) prior done job)) =
         core (outside key (beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job)) := by
-  have hrel := rel_remaining m ok hcont t prior done (fun p h => (hp p h).1) hdone
-  obtain ⟨BL, BR, ZL, ZR, hSL, hSR, hBL, hBR, hZ⟩ := hrel
   obtain ⟨w, more, hw, hwk⟩ := JobsRunsInputs.FlowModel.head_remaining m ok t prior done job hj hp hd
   rw [remaining_on] at hw
-  have nw : ∀ B : List (Option Nat × Flow), AllBare B → ∀ e, e ∈ B →
-      (fun e : Option Nat × Flow => !isWrappedAt (m.firstOf t job) e.2) e = true :=
-    fun B hB e he => not_wrapped_bare _ e (hB e he)
-  have hwL : ZL.dropWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) = w :: more := by
-    unfold atJob at hw; rw [hSL, dropWhile_append_all _ _ _ (nw BL hBL)] at hw; exact hw
-  have hwb : bare w.2 = false := by
-    apply wrapped_not_bare (m.firstOf t job)
-    simpa using JobsRunsFlow.FlowModel.dropWhile_head _ ZL w more hwL
-  obtain ⟨w', more', hwR, h2, h1, _⟩ := anchor_agree _ _ _ hZ w more hwL hwb
-  -- the flows before the figure: bare flows, then those of `ZL` and `ZR`
-  have hXL : beforeOn (m.flow t) (m.firstOf t) prior done job =
-      BL ++ ZL.takeWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) := by
-    unfold beforeOn; rw [hSL, takeWhile_append_all _ _ _ (nw BL hBL)]
-  have hXR : beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job =
-      BR ++ ZR.takeWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) := by
-    unfold beforeOn; rw [hSR, takeWhile_append_all _ _ _ (nw BR hBR)]
-  have hTL : ZL = ZL.takeWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) ++ w :: more := by
-    rw [← hwL, JobsRunsFlow.takeWhile_dropWhile]
-  have hTR : ZR = ZR.takeWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) ++ w' :: more' := by
-    rw [← hwR, JobsRunsFlow.takeWhile_dropWhile]
-  have hT := (agree_flowWhile (fun f => !isWrappedAt (m.firstOf t job) f) ZL ZR hZ).1
-  obtain ⟨PL, hPL⟩ := remainingOn_suffix (m.flow t) (m.firstOf t) prior done
-  obtain ⟨PR, hPR⟩ := remainingOn_suffix (rekey (m.flow t)) (m.firstOf t) prior done
-  have hiL := core_inside_side key (m.flow t) PL BL _ more w (K2_of_CA _ (flow_CA m hcont t))
-    (by rw [hPL, hSL, ← hTL]) hBL hwb (by rw [hwk, hk])
-  have hiR := core_inside_side key (rekey (m.flow t)) PR BR _ more' w' (K2_rekey _ (flow_CA m hcont t))
-    (by rw [hPR, hSR, ← hTR]) hBR (by rw [h2]; exact hwb) (by rw [h1, hwk, hk])
-  have hin : core (inside key (beforeOn (m.flow t) (m.firstOf t) prior done job)) =
-      core (inside key (beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job)) := by
-    rw [hXL, hXR, hiL, hiR, agree_core _ _ (agree_P key _ _ (agree_reverse _ _ hT)).1]
-  refine ⟨hin, ?_⟩
-  have hX : core (beforeOn (m.flow t) (m.firstOf t) prior done job) =
-      core (beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job) := by
-    rw [hXL, hXR, core_append, core_append, core_allBare BL hBL, core_allBare BR hBR, agree_core _ _ hT]
-  have e1 := congrArg core (JobsRunsFlow.FlowModel.outside_inside key (beforeOn (m.flow t) (m.firstOf t) prior done job))
-  have e2 := congrArg core (JobsRunsFlow.FlowModel.outside_inside key (beforeOn (rekey (m.flow t)) (m.firstOf t) prior done job))
-  rw [core_append] at e1 e2
-  rw [hX, ← e2, hin] at e1
-  exact List.append_cancel_right e1
+  exact (core_inside_of _ _ (flow_CA m hcont t) prior done (anchors m ok t prior done (fun p h => (hp p h).1) hdone)
+    _ key w more hw (by rw [hwk, hk])).2
+
 /-- The first flow at a figure has the same key under either key: it is the
     figure's `FWrapped`, which has slot ids. -/
 theorem heads (prior done : Option Nat) (job : Nat) (hj : m.Wr job)
@@ -849,20 +920,11 @@ theorem heads (prior done : Option Nat) (job : Nat) (hj : m.Wr job)
     (hdone : ∀ k, done = some k → ∃ p, prior = some p ∧ m.keyOf p = some k) :
     ∃ w more w' more', atOn (m.flow t) (m.firstOf t) prior done job = w :: more ∧
       atOn (rekey (m.flow t)) (m.firstOf t) prior done job = w' :: more' ∧ w'.1 = w.1 ∧ w.1 = m.keyOf job := by
-  obtain ⟨BL, BR, ZL, ZR, hSL, hSR, hBL, hBR, hZ⟩ := rel_remaining m ok hcont t prior done (fun p h => (hp p h).1) hdone
   obtain ⟨w, more, hw, hwk⟩ := JobsRunsInputs.FlowModel.head_remaining m ok t prior done job hj hp hd
   rw [remaining_on] at hw
-  have nw : ∀ B : List (Option Nat × Flow), AllBare B → ∀ e, e ∈ B →
-      (fun e : Option Nat × Flow => !isWrappedAt (m.firstOf t job) e.2) e = true :=
-    fun B hB e he => not_wrapped_bare _ e (hB e he)
-  have hwL : ZL.dropWhile (fun e => !isWrappedAt (m.firstOf t job) e.2) = w :: more := by
-    unfold atJob at hw; rw [hSL, dropWhile_append_all _ _ _ (nw BL hBL)] at hw; exact hw
-  have hwb : bare w.2 = false := by
-    apply wrapped_not_bare (m.firstOf t job)
-    simpa using JobsRunsFlow.FlowModel.dropWhile_head _ ZL w more hwL
-  obtain ⟨w', more', hwR, _, h1, _⟩ := anchor_agree _ _ _ hZ w more hwL hwb
-  refine ⟨w, more, w', more', hw, ?_, h1, hwk⟩
-  unfold atOn atJob; rw [hSR, dropWhile_append_all _ _ _ (nw BR hBR)]; exact hwR
+  obtain ⟨w', more', hw', h1⟩ := heads_of _ _ (flow_CA m hcont t) prior done
+    (anchors m ok t prior done (fun p h => (hp p h).1) hdone) _ w more hw
+  exact ⟨w, more, w', more', hw, hw', h1, hwk⟩
 
 theorem keyAt_head (r : Bool) (y y' : Option Nat × Flow) (a b : List (Option Nat × Flow)) (h : y'.1 = y.1) :
     keyAt r (y' :: b) = keyAt r (y :: a) := by
