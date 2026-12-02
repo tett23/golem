@@ -59,7 +59,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Layout.Aki (AkiPos (..), akiBetween, defaultAkiSet, noAki)
 import Golem.Layout.Aki qualified as A
-import Golem.Layout.Hyphenation (hyphenMins)
+import Golem.Layout.Hyphenation (patLeftMin, patRightMin)
 import Golem.Layout.Hyphenation.Languages (patternsFor)
 import Golem.Layout.Japanese (BoxKind (..), CharClass (..), boxKind, lineEndProhibited, lineStartProhibited, lookClass)
 import Golem.Layout.KnuthPlass
@@ -495,7 +495,8 @@ l9Hyphens _ p =
             where
               (before0, after0) = maybe ("", "") (elementAround (pItems p)) (breakIndex p i)
               -- the letters kept before and after a break are those of the language of the word (docs/adr ADR 0276)
-              (leftMin, rightMin) = maybe (2, 3) hyphenMins (patternsFor (lastBox line >>= lkLang . bcLook))
+              (leftMin, rightMin) = maybe (2, 3) minsOf (patternsFor (lastBox line >>= lkLang . bcLook))
+              minsOf ps = (patLeftMin ps, patRightMin ps)
               -- the letters the patterns see (docs/adr/0222, D4)
               before = T.filter isLetter before0
               after = T.filter isLetter after0

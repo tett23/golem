@@ -8,6 +8,7 @@ import Control.Monad (forM_, unless)
 import Data.List (nub)
 import Golem.Layout.Paginate
 import Golem.Syntax (FileId (..), mkSpan)
+import PaginateFixtures (paginate)
 import Test.Tasty
 import Test.Tasty.HUnit
 

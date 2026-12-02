@@ -18,7 +18,7 @@ import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
 import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
-import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), citeItem, noteBody, plainTable, tableCaption)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), noteBody, plainTable, tableCaption)
 import Golem.Driver
 import Golem.Eval.File (EvalResult (..))
 import Golem.Evaluate (loadBibliographyRecords)
@@ -43,6 +43,10 @@ import System.FilePath (takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: T.Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 -- | The numbers of inlines, those of the page numbers of the index inside their links (docs/adr/0267) too.
 numbersIn :: [Inline] -> [Rational]

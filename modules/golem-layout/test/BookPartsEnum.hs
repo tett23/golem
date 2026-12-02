@@ -14,6 +14,7 @@ import Golem.Layout.Paginate.Physical
 import Golem.Project.Style (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import Golem.TestSupport.Enum
+import PaginateFixtures (noAvoid, paginate)
 import Test.Tasty
 import Test.Tasty.HUnit
 

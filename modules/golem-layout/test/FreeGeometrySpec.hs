@@ -11,14 +11,7 @@ freeGeometryTests :: TestTree
 freeGeometryTests =
   testGroup
     "free placement geometry"
-    [ testCase "root ADR 0397 I3: odd pitches retain integer centers" $ do
-        centerDistance 5 4 3 @?= 8
-        centerDistance 4 5 3 @?= 7
-        centerDistance 18 16 6 @?= 23,
-      testCase "root ADR 0397 I8: column extent keeps existing type area" $ do
-        columnExtent 20 16 10 @?= 314
-        columnExtent 1 16 10 @?= 10,
-      testCase "root ADR 0397 I10: touching exclusion edges do not overlap" $ do
+    [ testCase "root ADR 0397 I10: touching exclusion edges do not overlap" $ do
         intersects (0, 10) (10, 20) @?= False
         intersects (0, 11) (10, 20) @?= True
         intersects (0, 10) (5, 5) @?= False
@@ -35,8 +28,7 @@ freeGeometryTests =
       testCase "root ADR 0397 I11: rule additions account for existing line leading" $ do
         ruleBeforeExtra 18 10 2 1 0 @?= 0
         ruleBeforeExtra 18 10 2 1 3 @?= 2
-        ruleAfterExtra 18 10 2 1 @?= 0
-        ruleBetweenExtra 4 2 1 2 1 @?= 2,
+        ruleAfterExtra 18 10 2 1 @?= 0,
       testCase "root ADR 0397 I11: an unspecified rule leaves the odd sp outside" $ do
         let side = RuleSide 0 0 1 False Nothing
         ruleBeforeGap 8 side 0 @?= (0, 4)

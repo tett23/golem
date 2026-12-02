@@ -22,6 +22,7 @@ import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical (PhysicalSettings (..))
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
+import PaginateFixtures (noAvoid)
 
 {- | One input: the kinds of the two blocks (0 and 1 a paragraph of one or
 two lines, 2 and 3 a heading of one or two line pitches), the side of the
