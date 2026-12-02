@@ -76,6 +76,7 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した（「定
 ## 確かめ方
 
 `check-jobs-runs-beside-shape.sh` は、Flow.hs の十九行がそれぞれちょうど一度あることと、次の四つを確かめる。
+[root ADR 0497](../adr/0497-split-flow-style-and-file-by-responsibility.md) で Flow.hs を `Golem/Typeset/Flow/` の下のモジュールに分けた後は、検査はそれらのモジュールを合わせた中で行を数える。
 
 - `numberOther` が、`cuBesideControls` と `cuBesides` の分岐から始まること。
 - `ownedControls` が、自由な配置でなければ空であること（`if not free` の行は Flow.hs に二つあるので、`ownedControls` の次の二行として確かめる）。

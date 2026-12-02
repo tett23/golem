@@ -1,6 +1,6 @@
 #!/bin/sh
-# Root ADR 0352: the lines of Flow.hs that JobsRunsBeside reads are each once
-# in it: besideParagraphs takes the keys of beside from the unit after the
+# Root ADR 0352: the lines of the modules of Golem.Typeset.Flow
+# (Flow/*.hs) that JobsRunsBeside reads are each once in them: besideParagraphs takes the keys of beside from the unit after the
 # figure, passes over the units besideControlFlow gives flows and ends at
 # anything else; numberFigure sets beside a wrapped figure the paragraphs
 # of besideRows, which are those of besideParagraphs, and its FContinued has
@@ -11,12 +11,15 @@
 # figure of jobs and its last paragraph.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+dir=$root/modules/golem-typeset/src/Golem/Typeset/Flow
+flow=$(mktemp)
+trap 'rm -f "$flow"' EXIT
+cat "$dir"/*.hs > "$flow"
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)
   if [ "$count" != 1 ]; then
-    echo "the line that JobsRunsBeside reads is $count times in $flow: $line" >&2
+    echo "the line that JobsRunsBeside reads is $count times in $dir/*.hs: $line" >&2
     status=1
   fi
 done <<'EOF2'
