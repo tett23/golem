@@ -55,6 +55,7 @@ test-suite golem-pdf-test
                     ImportSpec
                     PaintSpec
                     SecuritySpec
+                    StructureReader
                     UuidSpec
   -- GHC.Stats measures what reading a hostile image allocates (docs/adr ADR 0035)
   ghc-options:      -rtsopts -with-rtsopts=-T
