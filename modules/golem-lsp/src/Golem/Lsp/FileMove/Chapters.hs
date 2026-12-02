@@ -1,6 +1,5 @@
 module Golem.Lsp.FileMove.Chapters
-  ( transferChapters,
-    ChapterTransfer (..),
+  ( ChapterTransfer (..),
     ByteEdit,
     Placement (..),
     Partition,
@@ -73,22 +72,6 @@ data Partition d = Partition
     partitionOutgoing :: ![(d, Int, Node)],
     partitionTransfers :: ![(d, Int, ChapterTransfer)]
   }
-
-{- | Transfer complete chapter occurrences. Text between the value spans is
-assigned to the adjacent chapters, including comments after commas.
--}
-transferChapters :: (FilePath -> Either String (Maybe (FilePath, FilePath))) -> Text -> Maybe Text -> Either String ([ByteEdit], [ByteEdit], [ChapterTransfer])
-transferChapters moved source destination = do
-  part <- partitionChapters (\path -> path >>= fmap (maybe Keep (uncurry (Transfer () 0))) . moved) source
-  if null (partitionTransfers part)
-    then pure ([], [], [])
-    else do
-      replaceDestination <- traverse (append [node | (_, _, node) <- partitionOutgoing part]) destination
-      pure (rebuildChapters part [], concat replaceDestination, [transfer | (_, _, transfer) <- partitionTransfers part])
-  where
-    append transferred text = do
-      existing <- partitionChapters (const (Right Keep)) text
-      pure (rebuildChapters (existing :: Partition ()) transferred)
 
 {- | Split a manifest's chapters by the placement of each entry. The
 classifier receives the entry's path, or why the entry has none.
