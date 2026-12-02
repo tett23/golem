@@ -9,6 +9,7 @@ import FontInstanceSpec qualified
 import FrameWritingModeSpec (frameWritingModeTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (gutterFramesTests)
 import LinkSpec (linkTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
@@ -24,8 +25,11 @@ import TateChuYokoSpec (tateChuYokoTests)
 import Test.Tasty
 import VisualSubsetSpec (visualSubsetTests)
 
+-- under the watchdog of golem-test-support: a test that runs for more than
+-- 300 seconds of wall-clock time aborts the suite with its name (root ADR
+-- 0500)
 main :: IO ()
-main = enterPackageDirectory >> defaultMainReportingSkips (const tests)
+main = enterPackageDirectory >> defaultMainReportingSkips (const (watchTests 300 tests))
 
 {- | The tests of the PDF: its structure, its tags, its fonts and the
 figures that other tools wrote. golem-driver-test was split into four

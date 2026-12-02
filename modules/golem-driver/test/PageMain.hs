@@ -17,6 +17,7 @@ import FitCharactersSpec (fitCharactersTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import Golem.TestSupport.Watchdog (watchTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
@@ -48,8 +49,11 @@ import TitleFormatSpec (titleFormatTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
 
+-- under the watchdog of golem-test-support: a test that runs for more than
+-- 300 seconds of wall-clock time aborts the suite with its name (root ADR
+-- 0500)
 main :: IO ()
-main = enterPackageDirectory >> defaultMainReportingSkips (const tests)
+main = enterPackageDirectory >> defaultMainReportingSkips (const (watchTests 300 tests))
 
 {- | The tests of the pages: paragraphs, headings, notes, figures and
 their placement, and page breaks. golem-driver-test was split into four

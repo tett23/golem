@@ -1,0 +1,45 @@
+cabal-version:      3.0
+name:               golem-driver
+
+common warnings
+  ghc-options:      -Wall
+
+-- the stanza of the threaded suites (root ADR 0500)
+common driver-suite
+  hs-source-dirs:   test
+  if !arch(wasm32)
+    ghc-options:    -threaded "-with-rtsopts=-N"
+  build-depends:
+    , base
+    , golem-test-support
+
+test-suite golem-driver-pdf-test
+  import:           warnings
+  import:           driver-suite
+  type:             exitcode-stdio-1.0
+  main-is:          PdfMain.hs
+
+test-suite golem-driver-page-test
+  import:           warnings, driver-suite
+  type:             exitcode-stdio-1.0
+  main-is:          PageMain.hs
+
+test-suite golem-driver-output-test
+  import:           warnings
+  import:           driver-suite
+  type:             exitcode-stdio-1.0
+  main-is:          OutputMain.hs
+
+test-suite golem-driver-cli-test
+  import:           warnings
+  import:           driver-suite
+  type:             exitcode-stdio-1.0
+  main-is:
+    CliMain.hs
+
+-- not -threaded: not checked (root ADR 0500)
+test-suite golem-driver-global-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          GlobalMain.hs

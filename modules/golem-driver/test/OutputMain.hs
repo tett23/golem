@@ -12,6 +12,7 @@ import ForceTableSpec (forceTableTests)
 import GenericFontsSpec (genericFontsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (Skips, defaultMainReportingSkips)
+import Golem.TestSupport.Watchdog (watchTests)
 import HtmlSyntaxBuildSpec (htmlSyntaxBuildTests)
 import InMemorySpec (inMemoryTests)
 import IndexColumnsSpec (indexColumnsTests)
@@ -25,8 +26,11 @@ import TableFilesSpec
 import Test.Tasty
 import TocStylesSpec (tocStylesTests)
 
+-- under the watchdog of golem-test-support: a test that runs for more than
+-- 300 seconds of wall-clock time aborts the suite with its name (root ADR
+-- 0500)
 main :: IO ()
-main = enterPackageDirectory >> defaultMainReportingSkips tests
+main = enterPackageDirectory >> defaultMainReportingSkips (watchTests 300 . tests)
 
 {- | The tests of the outputs: HTML, EPUB and plain text, the goldens of
 the four targets, bibliographies, indexes and cross references.

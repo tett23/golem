@@ -7,8 +7,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Syntax
-import Golem.Typeset (PdfLayout (..), folioTexts, layoutPdf)
-import Support (buildMini, fakeProvider, horizontalStyle, layoutOk, miniManifest, replaceIn, setLineText, tinyImage, withMiniInput)
+import Golem.Typeset (PdfLayout (..), layoutPdf)
+import Support (buildMini, fakeProvider, folioTexts, horizontalStyle, layoutOk, miniManifest, replaceIn, setLineText, tinyImage, withMiniInput)
 import Test.Tasty
 import Test.Tasty.HUnit
 

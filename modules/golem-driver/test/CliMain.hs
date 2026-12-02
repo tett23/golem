@@ -11,6 +11,7 @@ import FunctionLibrarySpec (functionLibraryTests)
 import FunctionsSpec (functionsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
+import Golem.TestSupport.Watchdog (watchTests)
 import ImportGraphSpec (importGraphTests)
 #ifdef GOLEM_PLUGINS
 import NewPlanSpec (newPlanTests)
@@ -22,8 +23,11 @@ import Test.Tasty
 import UnwritableNumbersSpec (unwritableNumbersTests)
 import VarsSpec (varsTests)
 
+-- under the watchdog of golem-test-support: a test that runs for more than
+-- 300 seconds of wall-clock time aborts the suite with its name (root ADR
+-- 0500)
 main :: IO ()
-main = enterPackageDirectory >> defaultMainReportingSkips (const tests)
+main = enterPackageDirectory >> defaultMainReportingSkips (const (watchTests 300 tests))
 
 {- | The tests of diagnostics, functions, plugins, projects and the
 commands near the CLI. golem-driver-test was split into four suites, each
