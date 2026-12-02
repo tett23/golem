@@ -1,6 +1,6 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow's paragraphs, tryVerses and
-# stanza that JobsRunsVerses copies are each once in Flow.hs: the verse line
+# stanza that JobsRunsVerses copies are each once in Flow/Build.hs: the verse line
 # composed at the cursor from the item 0 with no line committed, stored in the
 # table (updated) and numbered from its first id there, the trials that keep
 # that table, the table of the accepted trials (chosenBuilt) that stanza
@@ -8,7 +8,7 @@
 # paragraph, and the table the loop hands on after a stanza.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

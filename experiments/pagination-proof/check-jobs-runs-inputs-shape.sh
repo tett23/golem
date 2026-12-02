@@ -1,6 +1,6 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow and paragraph that
-# JobsRunsInputs copies are each once in Flow.hs: the loop reads the item of
+# JobsRunsInputs copies are each once in Flow/Build.hs: the loop reads the item of
 # a figure only when it retains, of the first flow at the figure's FWrapped;
 # itemJobs takes the next figure into the item when the first flow at its
 # FWrapped is under the item; the retention is markBookParts when it
@@ -8,7 +8,7 @@
 # and those composed for the part, countBefore the committed ones.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

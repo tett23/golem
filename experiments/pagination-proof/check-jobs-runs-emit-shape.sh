@@ -1,6 +1,6 @@
 #!/bin/sh
 # Root ADR 0352: the lines of numberFigure, numberedLines, itemOwners and
-# remainingKeyed that JobsRunsEmit copies are each once in Flow.hs: a
+# remainingKeyed that JobsRunsEmit copies are each once in Flow/Build.hs: a
 # wrapped figure numbered at nextId with the lines beside it from
 # nextId + 1 on, split at narrowCount into FWrapped and an FContinued only
 # when lines are left; and each flow owned by the unit whose first id is
@@ -9,7 +9,7 @@
 # list item, and the key of a flow the outermost item of its owner.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

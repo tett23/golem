@@ -1,6 +1,6 @@
 # ADR 0497: Flow、Style、File の三つのモジュールを責務で分ける
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

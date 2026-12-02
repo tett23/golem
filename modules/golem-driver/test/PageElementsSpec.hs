@@ -27,7 +27,8 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Types (Dim (..), HeadForm (..), HeadPick (..), RunningContent (..), RunningPart (..), RunningRef (..), dimToSp, parseDim, parseRunningFormat)
 import Golem.Syntax
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedSidenote (..), SetLine (..), headingDefaults, syntheticStroke, syntheticStrokeJa, syntheticStrokeLatin, usedRoles)
-import Golem.Typeset.Flow (figureRectAt, runningHeadLinesWith)
+import Golem.Typeset.Flow.Figures (figureRectAt)
+import Golem.Typeset.Flow.Heads (runningHeadLinesWith)
 import Support
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>))

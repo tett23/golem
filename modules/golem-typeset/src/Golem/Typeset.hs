@@ -75,7 +75,12 @@ where
 
 import Golem.Layout.Look (LinkDest (..))
 import Golem.Typeset.Draw
-import Golem.Typeset.Flow
+import Golem.Typeset.Flow.Build (fixpointWith, layoutPdf)
+import Golem.Typeset.Flow.Figures (fitFigure, forceTable, pdfXPeople)
+import Golem.Typeset.Flow.Geometry (sidenoteIndentDiagnostics, styleLayoutDiagnostics)
+import Golem.Typeset.Flow.Heads (IndexLine (..), TocGeometry (..), bookSections, hiddenFolios, indexLines, layoutLabels, runningHeads, tocPage)
+import Golem.Typeset.Flow.Notes (labelSpans, noteNumberDiagnostics)
+import Golem.Typeset.Flow.Types (Assumed (..), CodeCaption (..), CodeInfo (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), SetLine (..), TableGeometry (..), TableRefusal (..), TocPage (..), bookNoteSites)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Pages (pagesJson)
 import Golem.Typeset.TextLayer (ClusterPart (..))

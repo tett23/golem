@@ -1,0 +1,617 @@
+{-# LANGUAGE MultiWayIf #-}
+
+-- | Running heads, titles, folios, the table of contents, the index and the bibliography (root ADR 0497).
+module Golem.Typeset.Flow.Heads
+  ( headingPages,
+    runningHeadLinesWith,
+    bookNumberedTitle,
+    numberedParagraphs,
+    numberedTitleWith,
+    bookSections,
+    layoutLabels,
+    pagesOf,
+    pageFiles,
+    pageFilesOf,
+    pageStarts,
+    pageMasters,
+    pageMasterNames,
+    masterNamesOf,
+    runningHeads,
+    runningHeadNotices,
+    masterLook,
+    runsOf,
+    lookWidth,
+    drawsFolio,
+    hiddenFolios,
+    TocGeometry (..),
+    tocPage,
+    columnMeasure,
+    pageNumberLine,
+    entryGeometry,
+    tocLineErrors,
+    tocReserveWidth,
+    tocMetrics,
+    IndexLine (..),
+    indexLines,
+    indexRangeDiagnostics,
+    channelLines,
+    bibliographyLinesWithLabels,
+  )
+where
+
+import Control.Applicative ((<|>))
+import Control.Monad (join, mfilter)
+import Data.Bifunctor (bimap)
+import Data.Foldable (toList)
+import Data.List (groupBy, intercalate, mapAccumL, sortOn, zip4)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Ratio ((%))
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Assemble
+import Golem.Bibliography (EntryPart (..))
+import Golem.Doc.IR
+import Golem.Doc.Url (checkUrl)
+import Golem.Layout.Japanese
+import Golem.Layout.KnuthPlass hiding (Sp)
+import Golem.Layout.Look hiding (Kerning (..))
+import Golem.Layout.PageLabel
+import Golem.Layout.Paginate
+import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), gutterSide, pgBindingRight, typeAreaFor)
+import Golem.Length (Sp (..))
+import Golem.Length qualified as L
+import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
+import Golem.Project
+import Golem.Project.Style.Types (HeadForm (..), HeadPick (..), HeadingStyle (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), tocStyleName)
+import Golem.Syntax
+import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.Units
+import Golem.Typeset.Fonts
+
+{- | The page of each heading (golem-driver ADR 0009): the page where the
+first line of its block is placed, keyed by the span of the block.
+-}
+headingPages :: Map Int SrcSpan -> [PageOutAt Sp] -> Map SrcSpan Integer
+headingPages spans ps =
+  Map.fromList [(hs, toInteger (poNumber p)) | p <- ps, (_, SHeading lid _) <- poSlots p, Just hs <- [Map.lookup lid spans]]
+
+{- | The headings that start on each page (golem-driver ADR 0014), in the
+order they are placed, looked up by the first line of their block.
+-}
+headingsOnPages :: (Int -> Maybe HeadingInfo) -> [PageOutAt Sp] -> Map Int [HeadingInfo]
+headingsOnPages infoOf ps =
+  -- the columns of a page in their order (docs/adr ADR 0018)
+  Map.fromListWith (flip (<>)) [(poNumber p, [h | (_, SHeading lid _) <- poSlots p, Just h <- [infoOf lid]]) | p <- ps]
+
+{- | The headings in effect after a heading: it is the one of its level,
+and the levels below it have none.
+-}
+activeAfter :: Map Int (Maybe HeadingInfo) -> HeadingInfo -> Map Int (Maybe HeadingInfo)
+activeAfter m h = Map.insert (hiLevel h) (Just h) (Map.mapWithKey (\l v -> if l > hiLevel h then Nothing else v) m)
+
+{- | The lines of a running head drawn on a page (golem-driver ADR 0014,
+0022), from the text of the metadata, the variables of [vars] by their
+paths (docs/adr/0185), the variables of the page's file, the content, the headings in effect at the start of the page by level,
+and the headings that start on the page. A line with a slot without @?@
+and without a value is left out; a slot with @?@ and without a value is
+empty; a line is trimmed of spaces (U+0020, U+3000) and left out when
+nothing is left. The first argument gives the separator (Golem ADR 0372)
+and the title format (root ADR 0463) of the level and the file of each
+heading.
+-}
+runningHeadLinesWith :: (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [Text]
+runningHeadLinesWith titleStyle meta projectVars vars content start started = case content of
+  RunningNone -> []
+  RunningLines ls -> mapMaybe line (toList ls)
+  where
+    line parts = do
+      pieces <- traverse piece parts
+      let t = T.dropAround (`elem` [' ', '\x3000']) (T.concat pieces)
+      if T.null t then Nothing else Just t
+    piece = \case
+      PartText t -> Just t
+      PartRef r optional -> case mfilter (not . T.null) (value r) of
+        Just v -> Just v
+        Nothing -> if optional then Just "" else Nothing
+    value = \case
+      RefMeta k -> Map.lookup k meta
+      RefVar n -> Map.lookup n vars
+      RefProjectVar n -> Map.lookup n projectVars
+      RefHeading l form pick ->
+        let here = [h | h <- started, hiLevel h == l]
+            atEnd = foldl' activeAfter start started
+            chosen = case pick of
+              PickFirst -> listToMaybe here <|> join (Map.lookup l start)
+              PickLast -> listToMaybe (reverse here) <|> join (Map.lookup l atEnd)
+            short h = T.concat (map inlineText (hiTitle h))
+            render h = case form of
+              HeadShort -> Just (short h)
+              -- the separator of the language of the book (golem-html ADR 0002)
+              HeadNumbered -> Just (maybe (short h) (\n -> uncurry (numberedTitleText (Map.findWithDefault "" "language" meta)) (titleStyle h) n (short h)) (hiNumberText h))
+              HeadNumber -> hiNumberText h
+         in chosen >>= render
+
+{- | 'numberedTitleWith' with the separator the style of the file of the span
+gives for the level of a heading, or for a caption with no level (Golem
+ADR 0372).
+-}
+bookNumberedTitle :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
+bookNumberedTitle book level lang sp num is = case (num, Map.lookup (spanFile sp, level) (bookTitleFormats book)) of
+  -- the format of a numbered title, the inlines of the title at {title} (root ADR 0463)
+  (Just n, Just format) -> formatTitle (\t -> [Text sp t]) [Text sp n] is (formatSeparator lang (Map.lookup (spanFile sp, level) (bookTitleSeparators book))) format
+  _ -> numberPrefix book level lang sp num is <> is
+
+{- | Paragraphs that join at their ends: text put after paragraphs is put at
+the end of the last, before them at the start of the first.
+-}
+newtype Paragraphs = Paragraphs [[Inline]]
+
+instance Semigroup Paragraphs where
+  Paragraphs [] <> b = b
+  a <> Paragraphs [] = a
+  Paragraphs a <> Paragraphs (b : bs) = Paragraphs (init a <> [last a <> b] <> bs)
+
+instance Monoid Paragraphs where
+  mempty = Paragraphs []
+
+{- | The paragraphs of a caption with its number (docs/adr/0367): the number
+and the separator before the first paragraph, or the format of the caption
+with the paragraphs at {title} (root ADR 0463); one paragraph at the least.
+-}
+numberedParagraphs :: Book -> Text -> SrcSpan -> Maybe Text -> [[Inline]] -> [[Inline]]
+numberedParagraphs book lang sp num paras = case (num, Map.lookup (spanFile sp, Nothing) (bookTitleFormats book)) of
+  (Just n, Just format) ->
+    let Paragraphs ps = formatTitle (\t -> Paragraphs [[Text sp t]]) (Paragraphs [[Text sp n]]) (Paragraphs paras) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format
+     in if null ps then [[]] else ps
+  _ ->
+    let prefix = numberPrefix book Nothing lang sp num (concat paras)
+     in case paras of
+          [] -> [prefix]
+          p : ps -> (prefix <> p) : ps
+
+{- | The number and the separator alone; the separator is left out when the
+title (the last argument, only its text is read) is empty (Golem ADR 0372).
+-}
+numberPrefix :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
+numberPrefix book level lang sp num title = numberedTitleWith (Map.lookup (spanFile sp, level) (bookTitleSeparators book)) lang sp num title []
+
+{- | The inlines of a numbered title (golem-html ADR 0002): the number, the
+separator (of the language of the book without one given) and the inlines
+(the last argument); the inlines alone without a number. The separator is
+chosen by the text of the title (the fifth argument).
+-}
+numberedTitleWith :: Maybe Text -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline] -> [Inline]
+numberedTitleWith separator lang sp num title is = maybe [] (\n -> [Text sp (n <> titleSeparator lang separator n (foldMap inlineText title))]) num <> is
+
+{- | The sections of the book (docs/adr/0260): the page-numbering of each
+chapter file, by its place among the chapter files.
+-}
+bookSections :: PdfInput -> Map Int Section
+bookSections inp =
+  Map.fromList
+    [ (i, Section (pnStart n) (pnNotation n))
+    | (i, Just n) <- zip [0 ..] (chapterNumberings (manifestChapters (projectManifest (piProject inp))))
+    ]
+
+-- | The label of each page of a layout, by its number (docs/adr/0260).
+layoutLabels :: PdfInput -> PdfLayout -> Map Int PageLabel
+layoutLabels inp layout = pageLabels (bookSections inp) (plPages layout)
+
+-- | The columns of each page, in order (docs/adr ADR 0018).
+pagesOf :: [PageOutAt Sp] -> [[PageOutAt Sp]]
+pagesOf = groupBy (\a b -> poNumber a == poNumber b)
+
+{- | The file of each page, in order (golem-driver ADR 0014): the file of
+the unit of its first line; a page without lines has the file of the page
+before it, and the first chapter's file when it is the first page.
+-}
+pageFiles :: PdfInput -> PdfLayout -> [FileId]
+pageFiles inp layout = pageFilesOf inp (plLineFiles layout) (plPages layout)
+
+-- | 'pageFiles' of pages, from the file of the unit of each first line.
+pageFilesOf :: PdfInput -> Map Int FileId -> [PageOutAt Sp] -> [FileId]
+pageFilesOf inp lineFiles pages = drop 1 (scanl next firstFile (pagesOf pages))
+  where
+    firstFile = maybe (FileId 0) fst (listToMaybe (projectChapters (piProject inp)))
+    -- through the columns of the page in order (docs/adr ADR 0018)
+    firstLine ps = listToMaybe [lid | p <- ps, (_, s) <- poSlots p, lid <- case s of SLine l -> [l]; SHeading l _ -> [l]; SCode l _ _ -> [l]; _ -> []]
+    next prev p = fromMaybe prev (firstLine p >>= \lid -> snd <$> Map.lookupLE lid lineFiles)
+
+{- | Where each page starts in the source, in order (docs/adr ADR 0195):
+the first character of its first line (through the columns of the page
+in order, as 'pageFiles'), as a file and a byte offset. Characters the
+source does not have (the number of a heading, a list marker) are
+skipped; without a character of the source inside the block of the line
+(a table of contents entry, the cells of a table read from a file), the
+start of the block. A page that starts with the first part of a code
+block starts at the block; one that starts with a later part, at the
+first character of its first row (docs/adr/0218). A page without lines
+has none.
+-}
+pageStarts :: PdfLayout -> [Maybe (FileId, Int)]
+pageStarts layout = map start (pagesOf (plPages layout))
+  where
+    start ps = listToMaybe [lid | p <- ps, (_, s) <- poSlots p, lid <- case s of { SLine l -> [l]; SHeading l _ -> [l]; SCode l _ _ -> [l]; _ -> [] }] >>= lineStart
+    -- the first part of a code block: the caption and the file name come before its lines (docs/adr/0218)
+    firstCodePart lid = maybe False ((== lid) . ciFirst) (Map.lookup lid (plCodes layout))
+    lineStart lid =
+      let block = snd <$> Map.lookupLE lid (plLineSpans layout)
+          sets = maybe (maybe [] pure (Map.lookup lid (plLines layout))) (map snd) (Map.lookup lid (plTableLines layout))
+          -- a block of no length (a heading) holds whatever of its file its line shows
+          inside b c = spanFile (snd (bcSource c)) == spanFile b && bcAt c >= 0 && (spanLength b == 0 || (spanStart b <= bcAt c && bcAt c <= spanEnd b))
+       in case block of
+            Just b | firstCodePart lid -> Just (spanFile b, spanStart b)
+            Just b -> case [bcAt c | sl <- sets, Box _ c <- lineItems (slLine sl), inside b c] of
+              off : _ -> Just (spanFile b, off)
+              [] -> Just (spanFile b, spanStart b)
+            Nothing -> Nothing
+
+{- | The master page of each page, in order: the one its file names in the
+manifest, otherwise @body@, otherwise the first by name.
+-}
+pageMasters :: PdfInput -> PageGeometry -> PdfLayout -> [Maybe MasterGeometry]
+pageMasters inp geom layout = map (fmap snd) (pageMasterNames inp geom layout)
+
+-- | 'pageMasters' with the name of each master page (docs/adr/0213).
+pageMasterNames :: PdfInput -> PageGeometry -> PdfLayout -> [Maybe (Text, MasterGeometry)]
+pageMasterNames inp geom layout = masterNamesOf inp geom (pageFiles inp layout)
+
+-- | 'pageMasterNames' of the files of the pages.
+masterNamesOf :: PdfInput -> PageGeometry -> [FileId] -> [Maybe (Text, MasterGeometry)]
+masterNamesOf inp geom = map masterOf
+  where
+    ms = pgMasters geom
+    named n = (n,) <$> Map.lookup n ms
+    masterOf fid =
+      (Map.lookup fid (piMasters inp) >>= named)
+        <|> named "body"
+        <|> Map.lookupMin ms
+
+{- | The lines of the running head drawn on each page, by page number
+(golem-driver ADR 0014, 0022). None on blank pages, on pages where a
+recto heading starts, and on pages whose master page has no running head.
+-}
+runningHeads :: PdfInput -> PageGeometry -> PdfLayout -> Map Int [Text]
+runningHeads inp geom layout =
+  let pages = [p | (p : _) <- pagesOf (plPages layout)]
+      infoOf lid = Map.lookup lid (plHeadingSpans layout) >>= (`Map.lookup` bookHeadings (piBook inp))
+      started = headingsOnPages infoOf (plPages layout)
+      startedOn p = Map.findWithDefault [] (poNumber p) started
+      starts = scanl (foldl' activeAfter) Map.empty (map startedOn pages)
+      meta = runningMetadata (manifestMetadata (projectManifest (piProject inp)))
+      projectVars = piProjectVars inp
+      recto h = maybe False hsRectoBreak (Map.lookup (hiLevel h) (stHeadings (piStyle inp)))
+      one p st m fid
+        | poBlank p || any recto (startedOn p) = []
+        | otherwise = case m >>= mgRunningHead of
+            Nothing -> []
+            Just (co, ce, _, _) ->
+              runningHeadLinesWith (\h -> let key = (hiFile h, Just (hiLevel h)) in (Map.lookup key (bookTitleSeparators (piBook inp)), Map.lookup key (bookTitleFormats (piBook inp)))) meta projectVars (Map.findWithDefault Map.empty fid (piRunningVars inp)) (if odd (poNumber p) then co else ce) st (startedOn p)
+   in Map.fromList [(poNumber p, one p st m fid) | (p, st, m, fid) <- zip4 pages starts (pageMasters inp geom layout) (pageFiles inp layout)]
+
+{- | G07051 (golem-driver ADR 0022): a line of a running head wider than the
+type area of its page, once for each text, at the top of style.toml. The
+line is drawn as it is, out into the margin.
+-}
+runningHeadNotices :: PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> [Diagnostic]
+runningHeadNotices inp geom fonts layout =
+  [ diagnostic "G07051" Warning (mkSpan (piStyleFile inp) 0 0) ("柱の行が版面の幅を超えています（" <> T.pack (show n) <> " ページ）: " <> t)
+  | (n, t) <- sortOn id [(n, t) | (t, n) <- Map.toList (Map.fromListWith min wide)]
+  ]
+  where
+    masters = Map.fromList [(poNumber p, m) | (p : _, Just m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout)]
+    wide =
+      [ (t, n)
+      | (n, ls) <- Map.toList (runningHeads inp geom layout),
+        let look = masterLook (piStyle inp) (pgFontSize geom) (Map.lookup n masters >>= mgHeadStyle),
+        t <- ls,
+        lookWidth fonts look t > rectW (typeAreaFor geom n)
+      ]
+
+{- | The look of a running head or a folio (docs/adr/0364): the character
+style the component of the master names applied over the body role at the
+size of the grid, as 'restyle' applies one inside a paragraph; the body
+role at that size without one. A size in zw is measured against the size
+of the grid.
+-}
+masterLook :: Style -> Sp -> Maybe Text -> Look
+masterLook style grid name =
+  let base = plainLook (bodyRole style) grid
+   in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
+
+{- the runs of a text in a look: its role and whether it is a Latin
+run; split into Latin and other runs where the two sides differ in
+role or in synthetic bold and slant (golem-driver ADR 0004, docs/adr ADR 0005);
+a combining character stays with the character before it, variation
+selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036) -}
+runsOf :: Look -> Text -> [(Text, Text, Bool)]
+runsOf look txt
+  | lkFace look == lkLatinFace look && lkSynthetic look == lkLatinSynthetic look && not (synBold (lkSynthetic look) || synBold (lkLatinSynthetic look)) = [(lkFace look, txt, False)]
+  | otherwise = [(if latin then lkLatinFace look else lkFace look, r, latin) | r <- T.groupBy (\a b -> isExtending b || isLatin look a == isLatin look b) txt, not (T.null r), let latin = isLatin look (T.head r)]
+
+{- | The width of a horizontal text in a look, unjustified, as
+'Golem.Typeset.Draw' draws it: each run in the role of its side
+('runsOf'), shaped with the features of the look, and the tracking of
+the look after each character (docs/adr/0020, docs/adr/0364).
+-}
+lookWidth :: LoadedFonts -> Look -> Text -> Sp
+lookWidth fonts look txt =
+  sum [L.zwToSp size (shAdvance g) | (role, r, _) <- runsOf look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shapingOf (lfRoleFeatures fonts) False look c) {shRole = role, shVertical = False}) r]
+    + Sp (round (fromIntegral (T.length txt) * unSp tr % 1000))
+  where
+    size = lkSize look
+    tr = fromIntegral (lkTracking look) * size
+
+{- | Whether a page gets its folio (golem-driver ADR 0021): not a blank
+page, and its master page has a folio. 'masterMarks' and 'hiddenFolios'
+share it.
+-}
+drawsFolio :: Bool -> Maybe MasterGeometry -> Bool
+drawsFolio blank master = not blank && isJust (master >>= mgFolio)
+
+{- | The hidden folios of each page by its number (golem-driver ADR 0021):
+each digit of the page number and the centre of its advance box, in the
+trimmed page. Only with crop marks and when enabled; on the pages without
+a folio, or on every page. The digits run from top to bottom one size
+apart, on the line @gutter@ from the trim line of the gutter, and the
+column is centred on the height of the page.
+-}
+hiddenFolios :: PdfInput -> PageGeometry -> PdfLayout -> Map Int [(Char, (Sp, Sp))]
+hiddenFolios inp geom layout = case (piMarks inp, pgHiddenFolio geom) of
+  (Just _, Just hg) ->
+    Map.fromList
+      [ (n, column hg n)
+      | (p : _, m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout),
+        let n = poNumber p,
+        hgAll hg || not (drawsFolio (poBlank p) m)
+      ]
+  _ -> Map.empty
+  where
+    (pw, ph) = pgPageSize geom
+    column hg n =
+      let size = hgSize hg
+          digits = show n
+          k = length digits
+          x = case gutterSide (pgBindingRight geom) n of
+            SideLeft -> hgGutter hg
+            SideRight -> pw - hgGutter hg
+       in [(c, (x, Sp (unSp ph `div` 2 + (fromIntegral (k - 1 - 2 * i) * unSp size) `div` 2))) | (i, c) <- zip [0 ..] digits]
+
+-- | How the last line of a table of contents entry ends (golem-driver ADR 0009).
+data TocGeometry = TocGeometry
+  { -- | the measure of the column
+    tgMeasure :: !Sp,
+    -- | W: the width of the page number 999
+    tgReserve :: !Sp,
+    -- | g: the space on either side of the leader
+    tgGap :: !Sp,
+    -- | u: the advance of one leader character
+    tgLeaderUnit :: !Sp,
+    -- | [toc] leader is "dots"
+    tgLeaders :: !Bool,
+    -- | the look the leader is set in
+    tgLook :: !Look
+  }
+  deriving stock (Show)
+
+{- | Places the leader and the page number on the last line of an entry
+whose title ends at @e@ from the line start (indent included). The page
+number ends at the measure; the leader ends a gap before the reserve (or
+before a wider number) so that leaders line up; integer sp only.
+-}
+tocPage :: TocGeometry -> Sp -> Line -> TocPage
+tocPage tg e number =
+  let w = sum [bw | Box bw _ <- lineItems number]
+      g = tgGap tg
+      u = tgLeaderUnit tg
+      ns0 = tgMeasure tg - w
+      le = tgMeasure tg - max (tgReserve tg) w - g
+      k0 = if tgLeaders tg && u > 0 then max 0 (unSp (le - (e + g)) `div` unSp u) else 0
+      (ns, k) = if ns0 < e + g then (e + g, 0) else (ns0, k0)
+      leader = Line [Box u (BoxContent "…" False 0 0 (fromEnum KindText) (tgLook tg) 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing) | _ <- [1 .. k]] 0 (fromInteger k * u) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+   in TocPage (le - fromInteger k * u) leader ns number
+
+-- | The measure of a column of the page.
+columnMeasure :: PageGeometry -> Sp
+columnMeasure geom = case pgColumns geom of
+  (c : _) -> if pgVertical geom then rectH c else rectW c
+  [] -> 0
+
+{- | A page number of the table of contents (golem-driver ADR 0009): the
+page label as 'pageLabelInlines' writes it (docs/adr/0260) in the
+character style toc-page-number (docs/adr/0264), its boxes as a line.
+-}
+pageNumberLine :: ComposeEnv -> PageLabel -> Line
+pageNumberLine env l =
+  let sp0 = mkSpan (FileId 0) 0 0
+      boxes = [b | b@Box {} <- fst (composeInlines env [CharStyle sp0 "toc-page-number" (pageLabelInlines sp0 l)])]
+      w = sum (map itemWidth boxes)
+   in Line boxes 0 w 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+
+{- | How the last line of an entry of the table of contents ends
+(docs/adr/0264): the reserve W of every level, the gap, and the leader in
+the look of the paragraph style of the entry.
+-}
+entryGeometry :: Sp -> FlowEnv -> Style -> Unit -> TocGeometry
+entryGeometry fs fe style u =
+  let env = unitEnv fe u
+      reserve = case uKind u of
+        UTocEntry _ _ _ r -> r - 2 * fs
+        _ -> 0
+      sp0 = mkSpan (FileId 0) 0 0
+      leaderUnit = sum [w | Box w _ <- fst (composeInlines env [Text sp0 "…"])]
+   in TocGeometry (feMeasure fe) reserve (Sp (unSp fs `div` 2)) leaderUnit (stTocLeader style == "dots") (ceLook env)
+
+{- | G07117 (docs/adr/0264): for each level of the entries of the table of
+contents, once, when the length of a line of its entries (the measure
+less the larger indent of a line, the end indent and R) is less than a
+character of its style; at the table of toc-<l> in style.toml when it is
+written there, at the @toc otherwise.
+-}
+tocLineErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+tocLineErrors fe units =
+  [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
+  | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
+    UTocEntry _ _ (Indent st f e _) r <- [uKind u],
+    feMeasure fe - max (st + f) st - e - r < lkSize (uLook u)
+  ]
+  where
+    inp = feInput fe
+    written l = manifestValueSpan (piStyleFile inp) (piStyleText inp) ["paragraph-styles", tocStyleName l]
+
+{- | W (docs/adr/0264): the width of the page number 999 in the look of the
+entries of each level from 1 to the depth, with toc-page-number on it, the
+widest; in the style of the document of the table of contents.
+-}
+tocReserveWidth :: FlowEnv -> Style -> Int -> Sp
+tocReserveWidth fe style depth =
+  let sp0 = mkSpan (FileId 0) 0 0
+      widthAt l =
+        let (lk, _) = paraLook style (feGeom fe) (Just (tocStyleName l))
+            env = (withDocStyle style (lookEnv fe lk)) {ceAkiSet = akiSetOf style (Just (tocStyleName l))}
+         in sum [w | Box w _ <- fst (composeInlines env [CharStyle sp0 "toc-page-number" [Number sp0 999 Nothing]])]
+   in maximum (0 : map widthAt [1 .. max 1 (min 6 depth)])
+
+-- | W and u, measured once in the body role at the type size.
+tocMetrics :: ComposeEnv -> (Sp, Sp)
+tocMetrics env =
+  let width is = sum [w | Box w _ <- fst (composeInlines env is)]
+      sp0 = mkSpan (FileId 0) 0 0
+   in (width [Number sp0 999 Nothing], width [Text sp0 "…"])
+
+{- | A line of the index (docs/adr/0265): the heading of a section, or an
+entry.
+-}
+data IndexLine = IndexHeadingLine ![Inline] | IndexEntryLine ![Inline]
+  deriving stock (Eq, Show)
+
+{- | The lines of the index (golem-driver ADR 0007, docs/adr/0265): with
+headings, the heading of each section in the built-in character style
+strong before its entries; a main entry and its pages, sub-entries
+indented by a full-width space below their main entry (which is shown
+once, without pages when it has no mark of its own); the references of an
+entry after its pages. Pages are page labels written by 'pageLabelInlines'
+(docs/adr/0260), as 'indexPageRuns' puts them; a mark without a page is
+left out. The sections come sorted from S1.
+-}
+indexLines :: Bool -> Bool -> (SrcSpan -> Maybe PageLabel) -> [IndexSection] -> [IndexLine]
+indexLines vertical headings pageOf = go Nothing
+  where
+    sp0 = mkSpan (FileId 0) 0 0
+    txt = Text sp0
+    go _ [] = []
+    go prevMain (s : ss) =
+      let (prevMain', entries) = mapAccumL entryLines prevMain (isGroups s)
+       in [IndexHeadingLine [CharStyle sp0 "strong" [txt (isHeading s)]] | headings] <> concat entries <> go prevMain' ss
+    entryLines prevMain g = case (igTerms g, igReadings g) of
+      ([t], [r]) -> (Just (t, r), [IndexEntryLine (entry [] t g)])
+      ([t, sub], [r, _]) -> (Just (t, r), [IndexEntryLine [txt t] | prevMain /= Just (t, r)] <> [IndexEntryLine (entry [txt "　"] sub g)])
+      _ -> (prevMain, [])
+    entry prefix term g =
+      let runs = indexPageRuns (mapMaybe ends (igLocators g))
+          refs = indexReferences (not (null (igLocators g))) (igSee g)
+          -- the marks of the entry with their pages, in the order of its locators; the ends of ranges marked
+          marks = concat [[(l, m, isEnd) | Just l <- [pageOf m]] | (m, isEnd) <- concatMap markEnds (igLocators g)]
+          firstOn p onlyEnds = listToMaybe [m | (l, m, isEnd) <- marks, plIndex l == plIndex p, isEnd || not onlyEnds]
+          -- a page number a link to the first mark of the entry on its page; the end of a range to an end mark there (docs/adr/0267)
+          linked target l = case target of
+            Just m -> [Resolved m RefPage "" (pageLabelInlines sp0 l)]
+            Nothing -> pageLabelInlines sp0 l
+          run (a, b)
+            | plIndex a == plIndex b = linked (firstOn a False) a
+            | otherwise = linked (firstOn a False) a <> [txt (if vertical then "〜" else "\x2013")] <> linked (firstOn b True <|> firstOn b False) b
+       in prefix
+            <> [txt term]
+            <> (if null runs then [] else txt "　" : intercalate [txt (if vertical then "、" else ", ")] (map run runs))
+            <> [txt refs | not (T.null refs)]
+    markEnds = \case
+      AtMark (_, m) -> [(m, False)]
+      Between (_, a) (_, b) -> [(a, False), (b, True)]
+    ends = \case
+      AtMark (_, m) -> (\l -> (l, l)) <$> pageOf m
+      Between (_, a) (_, b) -> case (pageOf a, pageOf b) of
+        (Just la, Just lb) -> Just (la, lb)
+        (Just la, Nothing) -> Just (la, la)
+        (Nothing, Just lb) -> Just (lb, lb)
+        (Nothing, Nothing) -> Nothing
+
+{- | The pages of the locators of an entry (docs/adr/0265), each a page or
+the pages from its first to its last: the pages they cover cut into the
+longest runs of pages next to each other, a page after the first page of a
+section in a run of its own, by their places in the book. A run of two
+pages or more is a range; one of one page is that page. A range whose end
+is before its begin, or in another section (G07118, G07119), is its two
+pages.
+-}
+indexPageRuns :: [(PageLabel, PageLabel)] -> [(PageLabel, PageLabel)]
+indexPageRuns locs = merge (sortOn (bimap plIndex plIndex) (concatMap split locs))
+  where
+    split (a, b)
+      | plIndex b < plIndex a || plSectionFirst a /= plSectionFirst b = [(a, a), (b, b)]
+      | otherwise = [(a, b)]
+    merge = \case
+      (a, b) : (c, d) : rest
+        | plIndex c <= plIndex b || (plIndex c == plIndex b + 1 && plSectionFirst c == plSectionFirst b) ->
+            merge ((a, if plIndex d > plIndex b then d else b) : rest)
+      x : rest -> x : merge rest
+      [] -> []
+
+{- | G07118 and G07119 of the ranges of the index on the settled pages
+(docs/adr/0265), at their begin marks: the end on a page before the
+begin, and the two ends in two sections.
+-}
+indexRangeDiagnostics :: Book -> (SrcSpan -> Maybe PageLabel) -> [Diagnostic]
+indexRangeDiagnostics book pageOf =
+  concat
+    [ range (T.intercalate "/" (igTerms g)) a b
+    | (_, sections) <- bookIndexes book,
+      g <- concatMap isGroups sections,
+      Between (_, a) (_, b) <- igLocators g
+    ]
+  where
+    range name a b = case (pageOf a, pageOf b) of
+      (Just la, Just lb)
+        | plIndex lb < plIndex la -> [diagnostic "G07118" Error a ("索引の範囲の終わりのページが、始めのページより前にあります: " <> name)]
+        | plSectionFirst la /= plSectionFirst lb -> [diagnostic "G07119" Error a ("索引の範囲の始めと終わりが、ノンブルの別のセクションにあります: " <> name)]
+      _ -> []
+
+{- | Page labels in the order of the pages, each page once (docs/adr/0260):
+by their places, not their numbers, for iii and 3 have one number.
+-}
+labelsInOrder :: [PageLabel] -> [PageLabel]
+labelsInOrder ls = Map.elems (Map.fromList [(plIndex l, l) | l <- ls])
+
+{- | The lines of the list of a channel of a plugin (golem-doc ADR 0007):
+the body of each entry, and with locators an ideographic space and its
+pages as in the index.
+-}
+channelLines :: Bool -> (SrcSpan -> Maybe PageLabel) -> Bool -> [ChannelEntry] -> [[Inline]]
+channelLines vertical pageOf locators = map line
+  where
+    sp0 = mkSpan (FileId 0) 0 0
+    line e =
+      let ps = labelsInOrder [l | (_, sp) <- ceLocations e, Just l <- [pageOf sp]]
+       in ceBody e <> (if not locators || null ps then [] else Text sp0 "　" : intercalate [Text sp0 (if vertical then "、" else ", ")] (map (pageLabelInlines sp0) ps))
+
+{- | The lines of the bibliography: the label of the entry (by its key and
+number, such as @[n] @) and the entry, or the key when it has none; a URL is in the character style url (golem-doc ADR 0005),
+and a link when it passes the checks of [link] (docs/adr ADR 0182).
+-}
+bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
+bibliographyLinesWithLabels labelFor bib cites =
+  -- the number its own inline: the label of the entry (docs/adr ADR 0183)
+  [ [Text sp0 label | let { label = labelFor k n }, not (T.null label)] <> merged (fromMaybe [EntryText k] (Map.lookup k bib))
+  | (k, n) <- cites
+  ]
+  where
+    sp0 = mkSpan (FileId 0) 0 0
+    merged = \case
+      EntryText a : EntryText b : rest -> merged (EntryText (a <> b) : rest)
+      EntryText a : rest -> Text sp0 a : merged rest
+      EntryStyled name parts : rest -> CharStyle sp0 name (merged parts) : merged rest
+      EntryUrl u : rest
+        | Nothing <- checkUrl u -> Link sp0 u [CharStyle sp0 "url" [Text sp0 u]] : merged rest
+        | otherwise -> CharStyle sp0 "url" [Text sp0 u] : merged rest
+      [] -> []

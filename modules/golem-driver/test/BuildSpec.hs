@@ -33,7 +33,7 @@ import Golem.Syntax
 import Golem.TestSupport.Env (envFlag)
 import Golem.TestSupport.Skipped (Skips, countSkipped)
 import Golem.Typeset (CodeInfo (..), PartLine (..), PdfLayout (..), instanceIdInputs, producer)
-import Golem.Typeset.Flow (numberedTitleWith, runningHeadLinesWith)
+import Golem.Typeset.Flow.Heads (numberedTitleWith, runningHeadLinesWith)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))

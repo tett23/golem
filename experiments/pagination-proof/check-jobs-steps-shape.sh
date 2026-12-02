@@ -1,14 +1,14 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow's jobsFrom and itemJobs that
-# JobsSteps.engineJobs copies are each once in Flow.hs.
+# JobsSteps.engineJobs copies are each once in Flow/Build.hs.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)
   if [ "$count" != 1 ]; then
-    echo "the line of jobsFrom or itemJobs that JobsSteps copies is $count times in Flow.hs: $line" >&2
+    echo "the line of jobsFrom or itemJobs that JobsSteps copies is $count times in Flow/Build.hs: $line" >&2
     status=1
   fi
 done <<'EOF'

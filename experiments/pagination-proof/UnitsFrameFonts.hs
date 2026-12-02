@@ -14,7 +14,7 @@ import Golem.Length (Sp (..), Unit (..), toSp)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
-import Golem.Typeset.Flow qualified as F
+import Golem.Typeset.Flow.Figures qualified as F
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 

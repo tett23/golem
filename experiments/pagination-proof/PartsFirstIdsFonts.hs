@@ -15,7 +15,10 @@ import Golem.LayoutSpec (pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
-import Golem.Typeset.Flow qualified as F
+import Golem.Typeset.Flow.Build qualified as F
+import Golem.Typeset.Flow.Figures qualified as F
+import Golem.Typeset.Flow.Frames qualified as F
+import Golem.Typeset.Flow.Types qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Golem.Typeset.Fonts (FontProvider (..), PdfInput (..))
 import System.Directory (copyFile)
@@ -32,7 +35,7 @@ breakerLines =
 
 main :: IO ()
 main = do
-  flowText <- TIO.readFile "modules/golem-typeset/src/Golem/Typeset/Flow.hs"
+  flowText <- TIO.readFile "modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs"
   let missing = [l | l <- breakerLines, length (filter (== l) (T.lines flowText)) /= 1]
   unless (null missing) (error ("the breaker of parts is not the one PartsFirstIds copies: " <> show missing))
   withSystemTempDirectory "golem-parts-first-ids" $ \tmp -> do

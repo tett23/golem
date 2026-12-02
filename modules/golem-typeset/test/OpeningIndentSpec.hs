@@ -7,7 +7,7 @@ import Golem.Layout.Look (plainLook)
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (OpeningIndent (..), ParaAlign (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
-import Golem.Typeset.Flow (Indent (..), openingIndent)
+import Golem.Typeset.Flow.Types (Indent (..), openingIndent)
 import Test.Tasty
 import Test.Tasty.HUnit
 

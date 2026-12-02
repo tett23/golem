@@ -1,0 +1,279 @@
+{-# LANGUAGE MultiWayIf #-}
+
+-- | The checks of the type area and of the page geometry (root ADR 0497).
+module Golem.Typeset.Flow.Geometry
+  ( styleLayoutDiagnostics,
+    sidenoteIndentDiagnostics,
+    captionIndentWarnings,
+    pageColumnSet,
+    indexColumnSet,
+    columnSetRects,
+    checkedGeometry,
+    kentenGlyphDiagnostics,
+    dashInkNotices,
+    punctuationInkNotices,
+  )
+where
+
+import Data.ByteString qualified as BS
+import Data.List (nub)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Ratio ((%))
+import Data.Set qualified as Set
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Doc.IR
+import Golem.Layout.Japanese
+import Golem.Layout.KnuthPlass hiding (Sp)
+import Golem.Layout.Look hiding (Kerning (..))
+import Golem.Layout.Paginate
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor)
+import Golem.Length (Sp (..))
+import Golem.Length qualified as L
+import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
+import Golem.Project.Style.Types (Dim (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, hasBox, paraStyle)
+import Golem.Syntax
+import Golem.Typeset.Flow.Heads
+import Golem.Typeset.Flow.Types
+import Golem.Typeset.Fonts
+
+{- | What style.toml alone decides before the layout (golem-driver ADR
+0016): the page geometry (G07001) and the indent of each paragraph style
+(G07025), at the top of @fid@. The driver reports them for golem check too.
+-}
+styleLayoutDiagnostics :: FileId -> Bool -> Style -> [LocalStyles] -> [Diagnostic]
+styleLayoutDiagnostics fid marks style locals = either id (\geom -> indentDiagnostics fid style locals geom <> indexDiagnostics fid style geom <> codeMeasureDiagnostics fid style locals geom) (pageGeometry fid marks style)
+
+{- | Whether indents leave no character of the size @z@ on a line of a
+part of the inner width @w@ (docs/adr/0389): @w@ holds one, and the
+narrowest line, @w@ less the indent, a positive first-line indent and the
+end indent, does not. A negative first-line indent only widens the first
+line.
+-}
+leavesNoCharacter :: Sp -> Indent -> Sp -> Bool
+leavesNoCharacter w (Indent s f e _) z = w >= z && w - s - max 0 f - e < z
+
+{- | G07128 (docs/adr/0389): the indents of the paragraph style sidenote
+leave no character on a line of the sidenote column, in style.toml or in
+the style of a file; at most once, at the top of @fid@. Neither a page
+without [sidenotes] nor a vertical page is checked (G07034, G07032). It
+does not stop the layout: neither 'checkedGeometry' nor the driver holds
+the PDF back before the layout for it.
+-}
+sidenoteIndentDiagnostics :: FileId -> Bool -> Style -> [LocalStyles] -> [Diagnostic]
+sidenoteIndentDiagnostics fid marks style locals = case pageGeometry fid marks style of
+  Right geom
+    | not (pgVertical geom),
+      Just (area, _) <- pgSidenotes geom ->
+        take
+          1
+          [ diagnostic "G07128" Warning (mkSpan fid 0 0) "傍注の字下げが傍注の領域の幅を使い切ります。字下げを小さくするか、[sidenotes] の width を広げてください"
+          | st <- style : map (withLocalStyles style) locals,
+            let (lk, ind) = paraLook st geom (Just "sidenote"),
+            leavesNoCharacter (rectW area) ind (lkSize lk)
+          ]
+  _ -> []
+
+{- | G07127 (docs/adr/0389): a caption of a unit with a line or more, set
+over the inner width @w@, whose indents of caption in the style of its
+file leave no character; at the block of the unit.
+-}
+captionIndentWarnings :: FlowEnv -> Unit -> Sp -> [PartLine] -> [Diagnostic]
+captionIndentWarnings fe u w ls =
+  [ diagnostic "G07127" Warning (uSpan u) "キャプションの字下げが行の幅を使い切ります。段落スタイル caption の字下げを小さくしてください"
+  | not (null ls),
+    let (lk, ind) = paraLook (uStyle u) (feGeom fe) (Just "caption"),
+    leavesNoCharacter w ind (lkSize lk)
+  ]
+
+{- | G07043 (golem-driver ADR 0017): the measure of a column less the padding
+on both sides leaves 8 characters of code, in style.toml and in the style
+of each file; at the top of @fid@.
+-}
+codeMeasureDiagnostics :: FileId -> Style -> [LocalStyles] -> PageGeometry -> [Diagnostic]
+codeMeasureDiagnostics fid style locals geom =
+  nub
+    [ diagnostic "G07043" Error (mkSpan fid 0 0) "コードブロックの行長が足りません"
+    | st <- style : map (withLocalStyles style) locals,
+      let lk = codeLook st geom
+          size = lkSize lk,
+      columnMeasure geom - 2 * codePadding st size < 8 * size
+    ]
+
+{- | The columns of the page as a set (docs/adr ADR 0025): their number,
+measure and gap, from line 0.
+-}
+pageColumnSet :: Style -> PageGeometry -> ColumnSet
+pageColumnSet style geom = ColumnSet (length (pgColumns geom)) (columnMeasure geom) (pageColumnGap style geom) 0
+
+-- | The column-gap of [page.grid] in sp; 0 without one.
+pageColumnGap :: Style -> PageGeometry -> Sp
+pageColumnGap style geom = maybe 0 (dimToSp (pgFontSize geom)) (stPage style >>= pageGrid >>= gridColumnGap)
+
+{- | The columns of the index (docs/adr ADR 0025), when [index] columns
+differs from the columns of the page: the width of the type area (its
+columns and their gaps, without the sidenote column) cut into that many
+columns @column-gap@ apart, rounded down to sp.
+-}
+indexColumnSet :: Style -> PageGeometry -> Maybe ColumnSet
+indexColumnSet style geom = do
+  ix <- stIndex style
+  -- at most the largest Int (Golem.Project.Style.Types)
+  n <- fromIntegral <$> ixColumns ix
+  let ta = pgTypeArea geom
+      w = if pgVertical geom then rectH ta else rectW ta
+      gap = maybe (pageColumnGap style geom) (dimToSp (pgFontSize geom)) (ixColumnGap ix)
+  if n == length (pgColumns geom)
+    then Nothing
+    else Just (ColumnSet n (Sp (unSp (w - fromIntegral (n - 1) * gap) `div` toInteger n)) gap 0)
+
+{- | G07044: the columns of the index leave 8 characters of the type
+area's size (docs/adr ADR 0025), at the value of [index] columns.
+-}
+indexDiagnostics :: FileId -> Style -> PageGeometry -> [Diagnostic]
+indexDiagnostics fid style geom =
+  [ diagnostic "G07044" Error (mkSpan fid at at) "索引の段の行長が足りません。columns を減らすか column-gap を狭めてください"
+  | Just set <- [indexColumnSet style geom],
+    csMeasure set < 8 * pgFontSize geom,
+    let at = maybe 0 ixColumnsAt (stIndex style)
+  ]
+
+{- | The rectangles of the columns of a set on page @n@ (docs/adr ADR
+0025): in the type area, left to right in horizontal writing and top to
+bottom in vertical writing.
+-}
+columnSetRects :: PageGeometry -> Int -> ColumnSetAt position -> [Rect]
+columnSetRects geom n set =
+  let Rect x y w h = typeAreaFor geom n
+      m = csMeasure set
+      g = csGap set
+   in [ if pgVertical geom then Rect x (y + h - fromInteger (i + 1) * m - fromInteger i * g) w m else Rect (x + fromInteger i * (m + g)) y m h
+      | i <- [0 .. toInteger (csColumns set) - 1]
+      ]
+
+{- | G07025: every paragraph style leaves 8 characters of its own size on a
+line of a column (docs/adr ADR 0006, golem-driver ADR 0005 and 0016), in
+style.toml and in the style of each file (docs/adr ADR 0014). caption and
+sidenote are set over the inner widths of their parts, not the column
+(docs/adr/0367), and G07043 checks code (golem-driver ADR 0043).
+-}
+indentDiagnostics :: FileId -> Style -> [LocalStyles] -> PageGeometry -> [Diagnostic]
+indentDiagnostics fid style locals geom =
+  nub
+    [ diagnostic "G07025" Error (mkSpan fid 0 0) ("段落スタイルの字下げが大きすぎます。行長を段落の文字の大きさの 8 字分以上残してください: " <> name)
+    | st <- style : map (withLocalStyles style) locals,
+      name <- Map.keys (stParaStyles st),
+      name `notElem` ["caption", "sidenote", "code"],
+      -- the entries of the table of contents are checked by G07117, with the reserve of the page number (docs/adr/0264)
+      not ("toc-" `T.isPrefixOf` name),
+      let (lk, Indent s f e _) = paraLook st geom (Just name),
+      let size = lkSize lk,
+      -- the padding on both sides of a box counts (docs/adr/0271)
+      let pad = case paraStyle st (Just name) of
+            Just d | hasBox d -> 2 * dimToSp size (fromMaybe (Zw (1 % 2)) (psPadding d))
+            _ -> 0,
+      -- the end indent counts (docs/adr/0189)
+      columnMeasure geom - s - max 0 f - e - pad < 8 * size
+    ]
+
+-- | The page geometry, when style.toml passes 'styleLayoutDiagnostics'.
+checkedGeometry :: PdfInput -> Either [Diagnostic] PageGeometry
+checkedGeometry inp = do
+  geom <- pageGeometry (piStyleFile inp) (isJust (piMarks inp)) (piStyle inp)
+  case indentDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom <> indexDiagnostics (piStyleFile inp) (piStyle inp) geom <> codeMeasureDiagnostics (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp)) geom of
+    [] -> Right geom
+    ds -> Left ds
+
+{- | G08009 (golem-driver ADR 0019): a role whose Japanese face has no glyph
+for a kenten shape used in it, once for each role and shape, at the top
+of @fid@.
+-}
+kentenGlyphDiagnostics :: FileId -> Bool -> LoadedFonts -> PdfLayout -> [Diagnostic]
+kentenGlyphDiagnostics fid vertical fonts layout =
+  [ diagnostic "G08009" Error (mkSpan fid 0 0) ("役割 " <> role <> " の和文の書体に圏点の形 " <> kentenShapeName shape <> " の字（" <> codePointText (kentenChar shape) <> "）がありません")
+  | (role, shape) <-
+      Set.toAscList
+        ( Set.fromList
+            ( concat
+                [ let look = bcLook c
+                      opts = lkRubyOptions look
+                   in [(lkFace look, shape) | boxKind c == KindKenten, Just shape <- [lkKenten look]]
+                        <> [(lkFace (readingLook look), shape) | boxKind c `elem` [KindRuby, KindGroupRuby], Just name <- roReadingKenten opts <> roOtherKenten opts, Just shape <- [kentenShapeFromName name]]
+                | l <- layoutLines layout,
+                  Box _ c <- lineItems l
+                ]
+            )
+        ),
+    let gs = kentenShaped fonts vertical role shape,
+    null gs || any ((== 0) . shGlyph) gs
+  ]
+
+{- | G07101 (docs/adr ADR 0172): a run of dashes with a dash whose glyph has
+no ink, once for each run, at its first dash. Such a glyph is drawn
+unscaled.
+-}
+dashInkNotices :: Bool -> LoadedFonts -> PdfLayout -> [Diagnostic]
+dashInkNotices vertical fonts layout =
+  [ notice "G07101" (snd (bcSource c)) ("ダッシュの字形に線がないので、二倍ダッシュの線をつながずに描きます: " <> codePointText ch <> "（" <> T.pack (fst (lfFaceFile fonts (shFace g))) <> "）")
+  | l <- layoutLines layout,
+    Box _ c <- lineItems l,
+    boxKind c == KindDashes,
+    (ch, g) <- take 1 [(ch, g) | ch <- T.unpack (bcText c), g <- dashShaped fonts vertical (bcLook c) ch, isNothing (dashInk fonts vertical g)]
+  ]
+
+{- | G07126 (docs/adr/0302): the ink of a glyph of JLReq's punctuation
+reaches a box next to it on its line. The ink is out of the box of the
+punctuation, tracking aside, by more than the space between the two
+boxes; an overlap that the tracking alone makes is not reported, nor ink
+out at the end of a line. Once for each font file and character, at the
+first such character of the source.
+-}
+punctuationInkNotices :: Bool -> LoadedFonts -> PdfLayout -> [Diagnostic]
+punctuationInkNotices vertical fonts layout =
+  [ notice "G07126" sp ("約物の字面が隣の字にかかります: " <> codePointText ch <> "（" <> T.pack path <> "）")
+  | (_, (sp, ch, path)) <- Map.toAscList (Map.fromListWith min [((path, ch), (sp, ch, path)) | (sp, ch, path) <- overlaps])
+  ]
+  where
+    overlaps = [o | l <- layoutLines layout, o <- lineOverlaps (placeLine l)]
+    lineOverlaps placed =
+      [ (charSpan c ch, ch, fst (lfFaceFile fonts (shFace g)))
+      | (i, (Box _ c, s)) <- zip [0 :: Int ..] placed,
+        boxKind c == KindPunctuation,
+        [ch] <- [T.unpack (bcText c)],
+        let look = bcLook c
+            size = lkSize look
+            gs = lfShape fonts (shapingForFonts fonts vertical look ch) (T.singleton ch),
+        g : _ <- [gs],
+        Just (lo, hi) <- [inkAlong g],
+        let x = s - punctuationPre fonts vertical look ch
+            inkStart = x + L.zwToSp size lo
+            inkEnd = x + L.zwToSp size hi
+            t = trackingOf look
+            boxesBefore = [(s' + w', bcLook c') | (Box w' c', s') <- reverse (take i placed)]
+            boxesAfter = [s' | (Box _ _, s') <- drop (i + 1) placed],
+        or [inkEnd > next + max 0 (negate t) | next : _ <- [boxesAfter]]
+          || or [inkStart < prevEnd - max 0 (trackingOf prevLook) | (prevEnd, prevLook) : _ <- [boxesBefore]]
+      ]
+    -- the ink along the line, in em from the origin of the glyph
+    inkAlong g = do
+      (x0, y0, x1, y1) <- lfInkBox fonts (shFace g) (shGlyph g)
+      let top = lfEmBoxCentral fonts (shFace g) + 1 / 2
+          (a, b) = if vertical && not (shTurned g) then (top - y1, top - y0) else (x0 + fst (shOffset g), x1 + fst (shOffset g))
+      if b > a then Just (a, b) else Nothing
+    trackingOf lk = L.Sp (round (toInteger (lkTracking lk) * L.unSp (lkSize lk) % 1000))
+    -- the character itself where the source has it (docs/adr ADR 0195), else the span of the box
+    charSpan c ch
+      | bcAt c >= 0 = mkSpan (spanFile (snd (bcSource c))) (bcAt c) (bcAt c + BS.length (TE.encodeUtf8 (T.singleton ch)))
+      | otherwise = snd (bcSource c)
+
+-- | Every line of a layout: of the text, notes, sidenotes, tables, captions and the table of contents.
+layoutLines :: PdfLayout -> [Line]
+layoutLines layout =
+  concat
+    [ concat [slLine sl : concatMap snd (slNotes sl) <> map ptLine (concatMap snd (slSidenotes sl)) | sl <- Map.elems (plLines layout)],
+      [slLine sl | sls <- Map.elems (plTableLines layout), (_, sl) <- sls],
+      map ptLine (concatMap pfCaption (Map.elems (plFigures layout))),
+      map ptLine (concatMap psLines (concat (Map.elems (plSidenotes layout)))),
+      concat [[tpLeader tp, tpNumber tp] | tp <- Map.elems (plTocPages layout)]
+    ]

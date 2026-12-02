@@ -1,13 +1,13 @@
 #!/bin/sh
 # Root ADR 0352: the lines of paragraph and numberedLines that
-# JobsRunsValues copies are each once in Flow.hs: countBefore is the
+# JobsRunsValues copies are each once in Flow/Build.hs: countBefore is the
 # number of committed lines, the part is composed at countBefore, the
 # value stored is the source with the committed lines and those of the part
 # (combined), and the rows of the part are numberedLines of it, one box
 # for each of its lines, numbered from nextId.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

@@ -1,0 +1,550 @@
+{-# LANGUAGE MultiWayIf #-}
+
+-- | Frames and the wrapping of text around them (root ADR 0497).
+module Golem.Typeset.Flow.Frames
+  ( layoutFrames,
+    aroundCuts,
+    assumedMasters,
+    avoidAcross,
+    avoidLines,
+    besideRows,
+    besideTake,
+    besideParagraphs,
+    besideControlFlow,
+    paperOf,
+    imageRectAt,
+  )
+where
+
+import Control.Applicative ((<|>))
+import Control.Monad (join)
+import Data.Bifunctor (first, second)
+import Data.Containers.ListUtils (nubOrdOn)
+import Data.Either (lefts)
+import Data.List (mapAccumL, sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Ord (Down (..))
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Assemble
+import Golem.Doc.IR
+import Golem.Geometry (Path (..), Segment (..), SubPath (..), rectPath)
+import Golem.Geometry.Polygon (flattenPath)
+import Golem.Layout.BoxModel (BoxOverflow (..), LineSlot (..), Writing (..), flowInBox, textBox)
+import Golem.Layout.FreeGeometry (faceOffset)
+import Golem.Layout.Japanese
+import Golem.Layout.KnuthPlass hiding (Sp)
+import Golem.Layout.Look hiding (Kerning (..))
+import Golem.Layout.Paginate
+import Golem.Layout.Wrap (Exclusion (..), lineTake)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Side (..), baselineRatio, gutterSideFor, spreadPartner)
+import Golem.Length (Sp (..))
+import Golem.Length qualified as L
+import Golem.Project
+import Golem.Project.Style.Resolve (paraSizeSource)
+import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Syntax
+import Golem.Typeset.Flow.Geometry
+import Golem.Typeset.Flow.Heads
+import Golem.Typeset.Flow.Types
+import Golem.Typeset.Flow.Units
+import Golem.Typeset.Fonts
+
+{- | A text frame asked for on a page (root ADR 0438): its name, where it
+was asked for, whether a master page asks, the style of its paragraphs
+and its paragraphs.
+-}
+data FrameAsk = FrameAsk
+  { faName :: !Text,
+    faSpan :: !SrcSpan,
+    faMaster :: !Bool,
+    faStyle :: !Style,
+    faParagraphs :: ![[Inline]]
+  }
+
+{- | The text frames of the settled pages (root ADR 0438), by page number,
+and their errors. A master page puts its frames on each of its pages,
+each holding the text of its [frames.<name>]. A @frame puts its frame on
+the page of the last line of the nearest block before it in its file that
+has lines; without one, on the page of the first line of the nearest
+block after it; without either, on the first page of its file. A page
+holds the frames of its master page first, then those of the @frame in
+the order of the book.
+
+A name a page already holds is G07140, and the frame is not put again. A
+@frame of a frame of wrap = "around" is G07137. Content that does not fit
+the shape of its frame ('flowInBox') is G07139, and the frame is left
+empty; that of a master page is reported once for each frame.
+-}
+layoutFrames :: PdfInput -> PageGeometry -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
+layoutFrames inp geom layout =
+  let style = piStyle inp
+      defs = stFrames style
+      firsts = [p | (p : _) <- pagesOf (plPages layout)]
+      numbers = map poNumber firsts
+      files = pageFiles inp layout
+      tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
+      masterText name sp = [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
+      masterAsks =
+        [ (n, FrameAsk name sp True style (masterText name sp))
+        | (n, Just (m, _)) <- zip numbers (pageMasterNames inp geom layout),
+          Just md <- [Map.lookup m (stMasters style)],
+          name <- mdFrames md,
+          let sp = tableSpan name
+        ]
+      blocks = [(fid, sp, name, bs) | Document fid docBlocks <- bookDocs (piBook inp), Block sp _ _ (FrameBlock name bs) <- frameBlocksIn docBlocks]
+      -- the lines of the pages: each line on the page it is first drawn on, with the block of its unit
+      linePages = Map.fromListWith min [(lid, poNumber p) | p <- plPages layout, (_, s) <- poSlots p, lid <- linesOf s]
+      lineBlocks = [(lid, n, b) | (lid, n) <- Map.toList linePages, Just (_, b) <- [Map.lookupLE lid (plLineSpans layout)]]
+      pageOf fid sp =
+        let inFile = [(lid, n, b) | (lid, n, b) <- lineBlocks, spanFile b == fid]
+            before = [(lid, n) | (lid, n, b) <- inFile, spanStart b < spanStart sp]
+            after = [(lid, n) | (lid, n, b) <- inFile, spanStart b > spanStart sp]
+         in fmap snd (listToMaybe (sortOn (Down . fst) before))
+              <|> fmap snd (listToMaybe (sortOn fst after))
+              <|> listToMaybe [n | (n, f) <- zip numbers files, f == fid]
+              <|> listToMaybe numbers
+      blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) [is | Block _ _ _ (Paragraph _ is) <- bs]) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
+      aroundErrors =
+        [ diagnostic "G07137" Error sp ("@frame のフレームには wrap = \"around\" を使えません: " <> name)
+        | (_, sp, name, _) <- blocks,
+          Just f <- [Map.lookup name defs],
+          frWrap f == FrameWrapAround
+        ]
+      asked = Map.fromListWith (flip (<>)) [(n, [a]) | (n, a) <- masterAsks <> blockAsks]
+      -- the frames of a page, a name once
+      onPage n as =
+        let go _ [] = ([], [])
+            go seen (a : rest)
+              | faName a `elem` seen = first (diagnostic "G07140" Error (faSpan a) ("一つのページに同じ名前のフレームが二つ置かれます: " <> faName a) :) (go seen rest)
+              | otherwise = second (a :) (go (faName a : seen) rest)
+            (dups, kept) = go [] as
+         in (dups, [(n, a, placeFrame geom (plFlowEnv layout) n a) | a <- kept])
+      results = [onPage n as | (n, as) <- Map.toList asked]
+      placedAll = concatMap snd results
+      overflowOf a = diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
+      overflows = nubOrdOn diagMessage [overflowOf a | (_, a, Nothing) <- placedAll, faMaster a] <> [overflowOf a | (_, a, Nothing) <- placedAll, not (faMaster a)]
+   in ( aroundErrors <> concatMap fst results <> overflows,
+        Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Just pf) <- placedAll]
+      )
+  where
+    linesOf = \case
+      SLine l -> [l]
+      SHeading l c -> take c [l ..]
+      SCode l c _ -> take c [l ..]
+      _ -> []
+
+-- | The text frames among blocks, at any depth, in order (root ADR 0438).
+frameBlocksIn :: [Block] -> [Block]
+frameBlocksIn = concatMap $ \b -> case blockBody b of
+  FrameBlock {} -> [b]
+  BulletList items -> frameBlocksIn (concatMap itemBlocks items)
+  OrderedList items -> frameBlocksIn (concatMap itemBlocks items)
+  DefList gs -> frameBlocksIn (concat (concatMap dgDefs gs))
+  _ -> []
+
+{- | A text frame on page n (root ADR 0438), or Nothing when its content
+does not fit its shape. Its shape is the rectangle or the path of its
+[frames.<name>], the origin at the top of the trimmed page and y going
+down; x-from inside and outside mirror it on the pages whose spine is on
+the right and on the left. Its paragraphs are set in its paragraph style
+(body without one) and writing mode, measured as in a book of that
+writing mode (root ADR 0490), from the edge its lines start from,
+a line pitch of the paragraph style apart ('flowInBox'). A frame without
+a shape (an error of style.toml) holds nothing.
+-}
+placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Maybe PlacedFrame
+placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
+  Nothing -> Just empty
+  Just (f, shape) ->
+    let st = faStyle a
+        para = frParagraphStyle f
+        (role, size) = paraFace st geom (fromMaybe "body" para)
+        vertical = maybe (pgVertical geom) (== "vertical") (frWritingMode f)
+        pitch = fromMaybe (pgLinePitch geom) (paraStyle st para >>= resolvedParagraphPitch st)
+        path = frameOutline geom st n f shape
+        box = textBox (if vertical then Vertical else Horizontal) path
+        -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
+        env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para}
+        params = adjustedParams st para (feParams fe)
+     in case flowInBox params box size pitch (map (fst . composeInlines env) (faParagraphs a)) of
+          Left BoxOverflow -> Nothing
+          Right lss -> Just empty {pfrVertical = vertical, pfrLines = [(slotRect slot, SetLine l size 0 [] [] Nothing) | ls <- lss, (slot, l) <- ls]}
+  where
+    empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
+
+{- | The cuts of the lines of the body under the frames of wrap = "around"
+(root ADR 0438), by the unit and the line of the unit: how much of the
+start and of the end of the line the frame takes; and the errors. On
+each page, each frame of wrap around of its master page shortens, in
+each column its bounding rectangle overlaps, the lines whose em box
+crosses the rectangle across the lines, by the overlap of the rectangle
+and the column along the lines (the part over the margin does not
+count): the lines of paragraphs, of headings and beside a wrapped
+figure, but not those of tables, which go past the frames (root ADR
+0456). The overlap holds the start or the end edge of the column, or it
+is G07136 at the frame; a line left shorter than 8 characters of the
+size of the grid is G07138 at its block, beside a wrapped figure at its
+paragraph once the exclusion of the figure is taken on its side too
+(root ADR 0456).
+-}
+aroundCuts :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> (Map Int (Map Int (Sp, Sp)), [Diagnostic])
+aroundCuts inp geom built pages =
+  let framesOf = aroundFramesByPage inp geom built pages
+      tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
+      vertical = pgVertical geom
+      free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
+      firstOf = Map.fromList [(lid, i) | (i, lid) <- Map.toList (bUnitFirsts built)]
+      -- the lines of tables go past the frames (root ADR 0456)
+      tableLines = Set.fromList (concat [map lbId (h <> concat rs <> c) | FTable {ftHeader = h, ftRows = rs, ftCaption = c} <- bFlow built])
+      beside = besideLines built
+      -- the em box of a line across the column, from its start edge, by its baseline
+      emBox base size = if vertical then (base - Sp (unSp size `div` 2), base + Sp (unSp size `div` 2)) else (base - L.zwToSp size baselineRatio, base + size - L.zwToSp size baselineRatio)
+      toBaseline size = if vertical then Sp (unSp size `div` 2) else L.zwToSp size baselineRatio
+      across lid pos sl =
+        let size = slSize sl
+            pitch = Map.findWithDefault (pgLinePitch geom) lid (bLinePitches built)
+            base
+              | free = pos + faceOffset pitch size + toBaseline size
+              | otherwise = pos + sum (take 1 (pgLineGrid geom))
+         in emBox base size
+      -- the lines of a heading block, each at its place in the block (golem-driver ADR 0003)
+      headingAcross lid j pos sl =
+        let size = slSize sl
+            hb = Map.lookup lid (bHeadings built)
+            top = pos + (if free then faceOffset (pgLinePitch geom) (pgFontSize geom) else 0) + maybe 0 hbOffset hb + fromIntegral j * maybe 0 hbPitch hb
+         in emBox (top + toBaseline size) size
+      slotLines pos = \case
+        SLine lid | Set.notMember lid tableLines -> [(lid, across lid pos sl) | Just sl <- [Map.lookup lid (bLines built)]]
+        SHeading lid count -> [(lid + j, headingAcross lid j pos sl) | j <- [0 .. count - 1], Just sl <- [Map.lookup (lid + j) (bLines built)]]
+        _ -> []
+      results =
+        [ case cutOf col bounds of
+            Nothing -> Left (diagnostic "G07136" Error (tableSpan name) ("回り込むフレームが段の始まりの辺にも終わりの辺にも接していません: " <> name))
+            Just cut -> Right [((ui, lid - firstId), lid, cut, col) | (lid, (c0, c1)) <- lineSpans, c0 < bx1 && c1 > bx0, Just (firstId, ui) <- [Map.lookupLE lid firstOf]]
+        | p <- pages,
+          let n = poNumber p,
+          (name, boundsOn) <- Map.findWithDefault [] n framesOf,
+          let bounds = boundsOn n,
+          col <- take 1 (drop (poColumn p) (columnSetRects geom n (poColumnSet p))),
+          rectsOverlap col bounds,
+          let (bx0, bx1) = acrossColumn geom col bounds
+              lineSpans = concat [slotLines pos s | (pos, s) <- poSlots p]
+        ]
+      cuts = Map.fromListWith (Map.unionWith (\(a, b) (c, d) -> (max a c, max b d))) [(ui, Map.singleton k cut) | Right xs <- results, ((ui, k), _, cut, _) <- xs]
+      measureOf col = if vertical then rectH col else rectW col
+      -- what the line loses: beside a wrapped figure, the exclusion on its side too
+      takes lid (s, e) = case Map.lookup lid beside of
+        Just (_, Just (WrapStart, w)) -> (max s w, e)
+        Just (_, Just (WrapEnd, w)) -> (s, max e w)
+        _ -> (s, e)
+      siteOf ui lid = case Map.lookup lid beside of
+        Just (sp, _) -> Just sp
+        Nothing -> Map.lookup ui (bUnitFirsts built) >>= (`Map.lookup` bLineSpans built)
+      short =
+        nubOrdOn
+          diagSpan
+          [ diagnostic "G07138" Error sp "回り込むフレームで短くした本文の行が、本文の文字の大きさの 8 字に満たなくなります"
+          | Right xs <- results,
+            ((ui, _), lid, cut, col) <- xs,
+            let (s, e) = takes lid cut,
+            measureOf col - s - e < 8 * pgFontSize geom,
+            Just sp <- [siteOf ui lid]
+          ]
+   in (cuts, nubOrdOn diagSpan (lefts results) <> short)
+  where
+    -- along the lines, from the start of the column: what the frame takes at the start or at the end
+    cutOf (Rect cx cy cw ch) (Rect bx by bw bh) =
+      let (measure, a0, a1)
+            | pgVertical geom = (ch, cy + ch - min (by + bh) (cy + ch), cy + ch - max by cy)
+            | otherwise = (cw, max bx cx - cx, min (bx + bw) (cx + cw) - cx)
+       in if a0 <= 0
+            then Just (a1, 0)
+            else if a1 >= measure then Just (0, measure - a0) else Nothing
+
+-- | Whether a bounding rectangle and a column overlap in an area.
+rectsOverlap :: Rect -> Rect -> Bool
+rectsOverlap (Rect cx cy cw ch) (Rect bx by bw bh) = bx < cx + cw && bx + bw > cx && by < cy + ch && by + bh > cy
+
+{- | A bounding rectangle across the lines, from the start edge of the
+column: from its top in horizontal writing, from its right in vertical
+writing.
+-}
+acrossColumn :: PageGeometry -> Rect -> Rect -> (Sp, Sp)
+acrossColumn geom (Rect cx cy cw ch) (Rect bx by bw bh)
+  | pgVertical geom = (cx + cw - (bx + bw), cx + cw - bx)
+  | otherwise = (cy + ch - (by + bh), cy + ch - by)
+
+{- | The lines set beside a wrapped figure (root ADR 0456): by their ids,
+the block of their paragraph and, for the lines beside the exclusion,
+its side and its width.
+-}
+besideLines :: Built -> Map Int (SrcSpan, Maybe (Wrap, Sp))
+besideLines built =
+  let cu = bComposed built
+      units = cuUnits cu
+      free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput (bFlowEnv built))) >>= pageGrid)
+      narrow = Map.fromList [(lbId l, fid) | FWrapped {fwId = fid, fwBeside = ls} <- bFlow built, l <- ls]
+      -- what line k of a paragraph loses to the exclusion of the figure (root ADR 0464)
+      exclusionOf u off distance k fid = Map.lookup fid (bFigures built) >>= fmap (\ex -> (exSide ex, besideTake (bFlowEnv built) ex u off distance k)) . pfExclusion
+      -- the lines of the paragraphs beside each figure, from the line after it (in free placement, by their own units)
+      paragraphs =
+        [ (u, firstLine, length (cLines c), off, distance)
+        | (i, _) <- Map.toList (cuFigures cu),
+          Just figureFirst <- [Map.lookup i (bUnitFirsts built)],
+          (j, c, off, distance, _) <- besideRows (bFlowEnv built) cu i,
+          let firstLine = if free then Map.findWithDefault (figureFirst + 1 + off) j (bUnitFirsts built) else figureFirst + 1 + off,
+          Just u <- [Map.lookup j units]
+        ]
+   in Map.fromList [(lid, (uSpan u, Map.lookup lid narrow >>= exclusionOf u off distance k)) | (u, firstLine, count, off, distance) <- paragraphs, (k, lid) <- zip [0 ..] (take count [firstLine ..])]
+
+{- | The frames of wrap around of the master page of each page (root ADR
+0438), and those of the master page of the other page of its spread moved
+onto it (root ADR 0492): by page number, each by its name and its bounding
+rectangle on a page.
+-}
+aroundFramesByPage :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int [(Text, Int -> Rect)]
+aroundFramesByPage inp geom built pages =
+  let masters = pageMastersOf inp geom built pages
+   in Map.mapWithKey (\n m -> maybe [] (aroundFramesOf inp geom) m <> [(name, const r) | (name, r) <- partnerAroundFrames inp geom masters n]) masters
+
+{- | The frames of wrap around of the master page of the other page of the
+spread of page n (root ADR 0492), each by its name and its bounding
+rectangle moved onto page n by the width of the page: from the master
+pages of the pages of the book by number, which give the number of its
+pages too.
+-}
+partnerAroundFrames :: PdfInput -> PageGeometry -> Map Int (Maybe Text) -> Int -> [(Text, Rect)]
+partnerAroundFrames inp geom masters n =
+  [ (name, r {rectX = rectX r + dx})
+  | Just (total, _) <- [Map.lookupMax masters],
+    Just m <- [spreadPartner (pgLayout geom) total n],
+    Just side <- [gutterSideFor (pgLayout geom) m],
+    let pw = fst (pgPageSize geom)
+        dx = if side == SideRight then negate pw else pw,
+    Just (Just pm) <- [Map.lookup m masters],
+    (name, boundsOn) <- aroundFramesOf inp geom pm,
+    let r = boundsOn m
+  ]
+
+-- | The frames of wrap around of a master page, each by its name and its bounding rectangle on a page (root ADR 0438).
+aroundFramesOf :: PdfInput -> PageGeometry -> Text -> [(Text, Int -> Rect)]
+aroundFramesOf inp geom m =
+  let style = piStyle inp
+   in [ (name, frameBounds geom style f shape)
+      | Just md <- [Map.lookup m (stMasters style)],
+        name <- mdFrames md,
+        Just f <- [Map.lookup name (stFrames style)],
+        frWrap f == FrameWrapAround,
+        Just shape <- [frameShape f]
+      ]
+
+-- | The name of the master page of each page by its number, from the files of its first lines.
+pageMastersOf :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int (Maybe Text)
+pageMastersOf inp geom built pages =
+  let firstPages = [p | (p : _) <- pagesOf pages]
+   in Map.fromList (zip (map poNumber firstPages) (map (fmap fst) (masterNamesOf inp geom (pageFilesOf inp (bLineFiles built) pages))))
+
+{- | The master pages of the pages a round of S2 assumes (root ADR 0456):
+none when no master page has a frame of wrap around, so that the rounds
+of a book without them are those before.
+-}
+assumedMasters :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int (Maybe Text)
+assumedMasters inp geom built pages
+  | hasAroundFrames inp geom = pageMastersOf inp geom built pages
+  | otherwise = Map.empty
+
+-- | Whether a master page of the style has a frame of wrap around (root ADR 0456).
+hasAroundFrames :: PdfInput -> PageGeometry -> Bool
+hasAroundFrames inp geom = not (all (null . aroundFramesOf inp geom) (Map.keys (stMasters (piStyle inp))))
+
+{- | The areas of the frames of wrap around that a block that cannot be
+shortened is not placed over (root ADR 0456), in sp from the start edge of
+the column: on page n, in column c of the set, those of the master page
+the page had in the round before, or of the master page of the file of
+the block when the round before has none; for each frame whose bounding
+rectangle overlaps the column and the block along the lines, its
+rectangle across the lines. Along the lines, a table and a code block
+take the measure of the column; a figure takes its image, and the
+measure of the column with a caption, but for a wrapped figure, whose
+caption is as wide as its image.
+-}
+avoidAcross :: PdfInput -> PageGeometry -> Built -> AvoidAt Sp
+avoidAcross inp geom built n c set ident
+  | not (hasAroundFrames inp geom) = []
+  | otherwise =
+      let file = maybe (FileId 0) snd (Map.lookupLE ident (bLineFiles built))
+          master = case Map.lookup n (asMasters (feAssumed (bFlowEnv built))) of
+            Just m -> m
+            Nothing -> fst <$> join (listToMaybe (masterNamesOf inp geom [file]))
+          alongOf col = case Map.lookup ident (bFigures built) of
+            Just pf
+              | isJust (pfWrap pf) || null (pfCaption pf) -> imageRectAt geom (paperOf geom) col 0 pf
+            _ -> col
+          along (Rect cx cy cw ch) (Rect bx by bw bh)
+            | pgVertical geom = by < cy + ch && by + bh > cy
+            | otherwise = bx < cx + cw && bx + bw > cx
+          -- those of the other page of the spread too, from the round before (root ADR 0492)
+          frames = [boundsOn n | Just m <- [master], (_, boundsOn) <- aroundFramesOf inp geom m] <> map snd (partnerAroundFrames inp geom (asMasters (feAssumed (bFlowEnv built))) n)
+       in [ acrossColumn geom col bounds
+          | bounds <- frames,
+            col <- take 1 (drop c (columnSetRects geom n set)),
+            rectsOverlap col bounds,
+            along (alongOf col) bounds
+          ]
+
+{- | 'avoidAcross' in grid lines (root ADR 0456): for each area, the grid
+lines whose em box of the size of the grid crosses it.
+-}
+avoidLines :: PdfInput -> PageGeometry -> Built -> AvoidAt Int
+avoidLines inp geom built n c set ident =
+  let Sp pitch = pgLinePitch geom
+      face = pgFontSize geom
+      Sp top0 = sum (take 1 (pgLineGrid geom)) - (if pgVertical geom then Sp (unSp face `div` 2) else L.zwToSp face baselineRatio)
+   in [ (lo, hi)
+      | (Sp x0, Sp x1) <- avoidAcross inp geom built n c (fmap (\k -> fromIntegral k * Sp pitch) set) ident,
+        let lo = max 0 (fromInteger ((x0 - top0 - unSp face) `div` pitch) + 1)
+            hi = fromInteger (negate ((top0 - x1) `div` pitch)),
+        lo < hi
+      ]
+
+{- | The outline of a text frame on page n (root ADR 0438): the rectangle
+or the path of its [frames.<name>], the origin at the top of the trimmed
+page and y going down, its lengths in the size of its paragraph style;
+x-from inside and outside mirror it on the pages whose spine is on the
+right and on the left.
+-}
+frameOutline :: PageGeometry -> Style -> Int -> FrameDef -> FrameShape -> Path
+frameOutline geom st n f shape =
+  let size = snd (paraFace st geom (fromMaybe "body" (frParagraphStyle f)))
+      (pw, ph) = pgPageSize geom
+      mirrored = case (frXFrom f, gutterSideFor (pgLayout geom) n) of
+        (FromInside, Just SideRight) -> True
+        (FromOutside, Just SideLeft) -> True
+        _ -> False
+      resolve = dimToSp size
+   in case shape of
+        FrameRect x y w h ->
+          let (x', y', w', h') = (resolve x, resolve y, resolve w, resolve h)
+           in rectPath (Rect (if mirrored then pw - x' - w' else x') (ph - y' - h') w' h')
+        FramePath p -> mapPathPoints (\(px, py) -> (if mirrored then pw - px else px, ph - py)) p
+
+{- | The bounding rectangle of a frame on each page: of its outline made a
+polygon, rounded out to sp.
+-}
+frameBounds :: PageGeometry -> Style -> FrameDef -> FrameShape -> Int -> Rect
+frameBounds geom st f shape n =
+  let pts = concat (flattenPath (frameOutline geom st n f shape))
+      xs = map fst pts
+      ys = map snd pts
+   in case pts of
+        [] -> Rect 0 0 0 0
+        _ ->
+          let x0 = floor (minimum xs)
+              y0 = floor (minimum ys)
+           in Rect (Sp x0) (Sp y0) (Sp (ceiling (maximum xs) - x0)) (Sp (ceiling (maximum ys) - y0))
+
+-- | A path with each of its points moved.
+mapPathPoints :: ((Sp, Sp) -> (Sp, Sp)) -> Path -> Path
+mapPathPoints f (Path subs) = Path [SubPath (f s) (map seg segs) c | SubPath s segs c <- subs]
+  where
+    seg = \case
+      LineTo p -> LineTo (f p)
+      CurveTo p q r -> CurveTo (f p) (f q) (f r)
+
+{- | The paragraphs beside the wrapped figure of the unit i, in order: each
+by its index, its composition, the line of the exclusion it starts at, its
+distance from the top of the exclusion (in free placement, the gaps
+between them counted) and the gap before it.
+-}
+besideRows :: FlowEnv -> ComposedUnits -> Int -> [(Int, Composed, Int, Sp, Sp)]
+besideRows fe cu i = snd (mapAccumL step (i, 0) paras)
+  where
+    besides = cuBesides cu
+    unitAt = cuUnits cu
+    pagePitch = pgLinePitch (feGeom fe)
+    unitPitch j = fromMaybe pagePitch (unitParaStyle (unitAt Map.! j) >>= resolvedParagraphPitch (uStyle (unitAt Map.! j)))
+    paras = [(j, c, off) | j <- besideParagraphs unitAt besides i, let (c, off) = besides Map.! j]
+    gapBetween prior j = sum [gap | k <- [prior + 1 .. j - 1], Just Unit {uKind = UGap gap} <- [Map.lookup k unitAt]]
+    step (prior, distance) (j, c, off) =
+      let gap = gapBetween prior j
+          start = distance + gap
+       in ((j, start + fromIntegral (length (cLines c)) * unitPitch j), (j, c, off, start, gap))
+
+{- | What line k of the paragraph of the unit u beside a wrapped figure
+loses to its exclusion (root ADR 0464): the band of the line is its em
+box, from the start of grid line @offset + k@ of the exclusion on the
+grid, and in free placement from @distance@ and k of its pitches, the face
+in the middle of its row.
+-}
+besideTake :: FlowEnv -> Exclusion -> Unit -> Int -> Sp -> Int -> Sp
+besideTake fe ex u offset distance k = lineTake ex start size
+  where
+    geom = feGeom fe
+    free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+    size = lkSize (uLook u)
+    pitch = fromMaybe (pgLinePitch geom) (unitParaStyle u >>= resolvedParagraphPitch (uStyle u))
+    start
+      | free = distance + fromIntegral k * pitch + faceOffset pitch size
+      | otherwise = fromIntegral (offset + k) * pgLinePitch geom
+
+-- | Paragraphs in one figure's side job; physical paragraph gaps may lie between them.
+besideParagraphs :: Map Int Unit -> Map Int (Composed, Int) -> Int -> [Int]
+besideParagraphs units beside = go . (+ 1)
+  where
+    go j
+      | Map.member j beside = j : go (j + 1)
+      | Just u <- Map.lookup j units, isJust (besideControlFlow u) = go (j + 1)
+      | otherwise = []
+
+{- | Controls with no shaped content preserve an active exclusion. Hard
+layout blocks such as rules, boxes, tables and column changes end it.
+-}
+besideControlFlow :: Unit -> Maybe [FlowAt Sp]
+besideControlFlow u = case uKind u of
+  UGap n -> Just [FSpace n]
+  UBreak kind -> Just [FBreak kind]
+  UPageControl control ->
+    Just
+      [ case control of
+          NoBreak -> FNoBreak (uSpan u)
+          NoBreakLines n -> FNoBreakLines (uSpan u) (fromInteger (min (toInteger n) (toInteger (maxBound :: Int))))
+          NeedLines n -> FNeedLines (uSpan u) n
+          AdjustLines n -> FAdjustLines (uSpan u) n
+      ]
+  UBlank n -> Just [FBlank (uSpan u) (fromIntegral n)]
+  UKeepNext n -> Just [FKeepNext (uSpan u) n]
+  UHeldNeedLines {} -> Just []
+  _ -> Nothing
+
+-- | The trimmed page.
+paperOf :: PageGeometry -> Rect
+paperOf geom = let (pw, ph) = pgPageSize geom in Rect 0 0 pw ph
+
+imageRectAt :: PageGeometry -> Rect -> Rect -> Sp -> PlacedFigure -> Rect
+imageRectAt geom paper ta d pf =
+  let along = pfAlong pf
+      across = pfAcross pf
+      atEnd = case pfWrap pf of
+        Just WrapEnd -> True
+        Just WrapStart -> False
+        Nothing -> along < pfFullAlong pf && nearerEnd (pgVertical geom) paper ta
+   in if pgVertical geom
+        then
+          let right = rectX ta + rectW ta - d
+           in Rect (right - across) (if atEnd then rectY ta else rectY ta + rectH ta - along) across along
+        else
+          let top = rectY ta + rectH ta - d
+           in Rect (if atEnd then rectX ta + rectW ta - along else rectX ta) (top - across) along across
+
+{- | Whether the end of the lines of an area is nearer the edge of the
+paper than their start (golem-driver ADR 0034): the bottom against the
+top in vertical text, the right against the left in horizontal text.
+-}
+nearerEnd :: Bool -> Rect -> Rect -> Bool
+nearerEnd vertical paper ta
+  | vertical = rectY ta - rectY paper < (rectY paper + rectH paper) - (rectY ta + rectH ta)
+  | otherwise = (rectX paper + rectW paper) - (rectX ta + rectW ta) < rectX ta - rectX paper

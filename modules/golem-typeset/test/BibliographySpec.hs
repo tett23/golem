@@ -5,7 +5,7 @@ import Data.Text qualified as T
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR (InlineF (..))
 import Golem.Syntax.Span (FileId (..), mkSpan)
-import Golem.Typeset.Flow (bibliographyLinesWithLabels)
+import Golem.Typeset.Flow.Heads (bibliographyLinesWithLabels)
 import Test.Tasty
 import Test.Tasty.HUnit
 
