@@ -1,6 +1,6 @@
 # ADR 0501: 見張りが止めるときに、子のプロセスとスレッドの状態を書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
