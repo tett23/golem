@@ -5,7 +5,6 @@ module Golem.Typeset.Draw
     fitCharacterDiagnostics,
     renderPdfStructure,
     renderPdfLeafTexts,
-    renderPdfAllReusing,
     orphanErrors,
     linkDestinationErrors,
     folioText,
@@ -89,7 +88,7 @@ Producer and the instance ID (docs/adr/0192). The view is lazy: golem
 build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing True (PdfOutputs printed screen) version provider inp
+renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -102,14 +101,7 @@ printOnly = PdfOutputs True Nothing
 
 -- | The PDF, its notices, its view, its structure tree as text with the texts of its leaves, and where its pages start.
 renderPdfAll :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAll = renderPdfAllUsing True
-
-{- | 'renderPdfAll' with the compositions of the units that did not change
-reused between the rounds of S2 or not, for the tests that compare the two
-(docs/adr ADR 0251).
--}
-renderPdfAllReusing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllReusing = renderPdfAllUsing
+renderPdfAll version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing printOnly version provider inp
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -163,14 +155,11 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-renderPdfAllUsing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllUsing reuse version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing reuse printOnly version provider inp
-
-{- | 'renderPdfAllUsing' for the PDFs of 'PdfOutputs', with the PDF for the
+{- | 'renderPdfAll' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: Bool -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -184,7 +173,7 @@ renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = 
         case li of
           Left ds -> pure (Left ds)
           Right intent -> do
-            laid <- layoutPdfWith reuse inp geom fonts
+            laid <- layoutPdf inp geom fonts
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)

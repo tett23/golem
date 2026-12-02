@@ -1746,8 +1746,17 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    写した行と Flow.hs の一致は、`check-jobs-runs-units-shape.sh` で確かめる。
    浮動する図版や表を図版の間に挟んだ原稿を本体で配置して比べることも、まだしていない。
    詩の `follows`（`probeNext`）と、`fallback` の呼び出しの `follows` は、引数 `args` と `callArgs` の中にだけ現れ、どの前提にも現れない。
-   `root_adr0352_i5_flow_jobsFromT_units` に残る前提は、次のとおりである。
-   - 写しが単位の流れに求める条件 `FlowModel.Ok`（`mok`）と、単位の項目が連続すること（`hcont`）。
+   変更前の `FlowModel.Ok` は、回り込みの図版に id の数 `c` が 0 の場合にも図版の流れを求めたので、回り込みの図版を持つ写しでは成り立たなかった。
+   `JobsRunsFlow.lean` の `Ok.wrapped` を id の数が正のときだけ求める形に直し、回り込みの図版を持つ写しの例 `sample` が `Ok` を満たすこと（`root_adr0352_i5_units_ok_wrapped`）を示した。
+   `JobsRunsEmit.lean` は、回り込みの図版の流れを `numberFigure` から、単位の項目を `itemOwners` から写す。
+   この形で、`mok` を回り込みの図版でない単位の流れについての前提 `OtherOk` に、`hcont` を id を持つ単位の項目が連続するという前提 `Contiguous` にした（`root_adr0352_i5_flow_jobsFromT_emit`）。
+   写した行と Flow.hs の一致は、`check-jobs-runs-emit-shape.sh` で確かめる。
+   `root_adr0352_i5_flow_jobsFromT_emit` に残る前提は、次のとおりである。
+   - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
+     回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
+   - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
+     id を持つ単位が出す id のない流れと、自由な配置の `FContinued` では、写しのキーと本体のキーが食い違うことがある。
+   - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
    - 図版の項目が、どの図版でも項目なしか、どの図版でも単位の項目であること（`hkey`）。
    - 保持 `retain`（`markBookParts`）が本文を変えないこと（`hret`）。
    - 値の行の数を `size` が読むこと（`hset`）。
