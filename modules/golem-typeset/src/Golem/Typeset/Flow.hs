@@ -21,19 +21,22 @@ module Golem.Typeset.Flow
     kentenGlyphDiagnostics,
     dashInkNotices,
     punctuationInkNotices,
-    flowLines,
+    Built (..),
+    buildFlow,
+    loadFigures,
     TableRefusal (..),
     forceTable,
-    composedTables,
+    composeTable,
+    flowEnv,
+    flowUnits,
     layoutPdf,
     Settled (..),
     settlePages,
     numberPages,
-    Built (bLines),
     bookNoteSites,
     gridLine,
-    runningHeadLines,
-    numberedTitle,
+    runningHeadLinesWith,
+    numberedTitleWith,
     bookNumberedTitle,
     pagesOf,
     bookSections,
@@ -43,7 +46,6 @@ module Golem.Typeset.Flow
     pageStarts,
     runningHeads,
     runningHeadNotices,
-    plainWidth,
     lookWidth,
     runsOf,
     isLatin,
@@ -53,12 +55,10 @@ module Golem.Typeset.Flow
     TocGeometry (..),
     TocPage (..),
     tocPage,
-    layoutPages,
     IndexLine (..),
     indexLines,
-    indexLineInlines,
     indexRangeDiagnostics,
-    bibliographyLines,
+    bibliographyLinesWithLabels,
     sidenoteMetrics,
     labelSpans,
     noteNumberDiagnostics,
@@ -71,13 +71,11 @@ module Golem.Typeset.Flow
     openingIndent,
     dropCapMetrics,
     fitCharacterWarnings,
-    fixpoint,
     fixpointWith,
     rubyStyleOf,
     RuledInfo (..),
     BoxInfo (..),
     fitFigure,
-    figureRect,
     figureRectAt,
     imageRect,
     turnedFrame,
@@ -736,23 +734,6 @@ layoutLines layout =
       concat [[tpLeader tp, tpNumber tp] | tp <- Map.elems (plTocPages layout)]
     ]
 
-{- | The flow and its lines as (line length, indent), in order, laid out
-with no page numbers assumed (for tests).
--}
-flowLines :: FontProvider -> PdfInput -> IO (Either [Diagnostic] ([FlowAt Sp], [(Sp, Sp)]))
-flowLines provider inp0 = case checkedGeometry inp of
-  Left ds -> pure (Left ds)
-  Right geom -> do
-    lf <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
-    case lf of
-      Left ds -> pure (Left ds)
-      Right fonts -> do
-        figures <- Map.mapMaybe (either (const Nothing) Just) <$> loadFigures inp
-        built <- buildFlow inp geom fonts figures Nothing (Assumed Map.empty Map.empty Map.empty Map.empty)
-        pure (Right (bFlow built, [(lineTarget (slLine sl), slIndent sl) | sl <- Map.elems (bLines built)]))
-  where
-    inp = codeInput inp0
-
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
 per page on them and the layout finished ('numberPages').
@@ -1266,13 +1247,9 @@ paths (docs/adr/0185), the variables of the page's file, the content, the headin
 and the headings that start on the page. A line with a slot without @?@
 and without a value is left out; a slot with @?@ and without a value is
 empty; a line is trimmed of spaces (U+0020, U+3000) and left out when
-nothing is left.
--}
-runningHeadLines :: Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [Text]
-runningHeadLines = runningHeadLinesWith (const (Nothing, Nothing))
-
-{- | 'runningHeadLines' with the separator (Golem ADR 0372) and the title
-format (root ADR 0463) of the level and the file of each heading.
+nothing is left. The first argument gives the separator (Golem ADR 0372)
+and the title format (root ADR 0463) of the level and the file of each
+heading.
 -}
 runningHeadLinesWith :: (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [Text]
 runningHeadLinesWith titleStyle meta projectVars vars content start started = case content of
@@ -1306,14 +1283,7 @@ runningHeadLinesWith titleStyle meta projectVars vars content start started = ca
               HeadNumber -> hiNumberText h
          in chosen >>= render
 
-{- | The inlines of a numbered title (golem-html ADR 0002): the number, the
-separator of the language of the book and the title; the title alone
-without a number.
--}
-numberedTitle :: Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
-numberedTitle lang sp num is = numberedTitleWith Nothing lang sp num is is
-
-{- | 'numberedTitle' with the separator the style of the file of the span
+{- | 'numberedTitleWith' with the separator the style of the file of the span
 gives for the level of a heading, or for a caption with no level (Golem
 ADR 0372).
 -}
@@ -1357,6 +1327,11 @@ title (the last argument, only its text is read) is empty (Golem ADR 0372).
 numberPrefix :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
 numberPrefix book level lang sp num title = numberedTitleWith (Map.lookup (spanFile sp, level) (bookTitleSeparators book)) lang sp num title []
 
+{- | The inlines of a numbered title (golem-html ADR 0002): the number, the
+separator (of the language of the book without one given) and the inlines
+(the last argument); the inlines alone without a number. The separator is
+chosen by the text of the title (the fifth argument).
+-}
 numberedTitleWith :: Maybe Text -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline] -> [Inline]
 numberedTitleWith separator lang sp num title is = maybe [] (\n -> [Text sp (n <> titleSeparator lang separator n (foldMap inlineText title))]) num <> is
 
@@ -1495,10 +1470,6 @@ masterLook :: Style -> Sp -> Maybe Text -> Look
 masterLook style grid name =
   let base = plainLook (bodyRole style) grid
    in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
-
--- | The width of a text set in a role at a size, unjustified.
-plainWidth :: LoadedFonts -> Text -> Sp -> Text -> Sp
-plainWidth fonts role size txt = sum [L.zwToSp size (shAdvance g) | g <- lfShape fonts (Shaping role False [] False) txt]
 
 -- | Whether a character is Latin in a look: of the language of its span (docs/adr ADR 0187).
 isLatin :: Look -> Char -> Bool
@@ -1677,48 +1648,11 @@ tocMetrics env =
       sp0 = mkSpan (FileId 0) 0 0
    in (width [Number sp0 999 Nothing], width [Text sp0 "…"])
 
-{- | The text of the lines of each page, as far as the layout goes
-(golem-driver ADR 0007): the boxes of a line joined.
--}
-layoutPages :: FontProvider -> PdfInput -> IO (Either [Diagnostic] [[Text]])
-layoutPages provider inp0 = case checkedGeometry inp of
-  Left ds -> pure (Left ds)
-  Right geom -> do
-    lf <- loadFonts provider (piFiles inp) (piStyleFile inp) (piStyle inp) (Map.elems (piLocalStyles inp))
-    case lf of
-      Left ds -> pure (Left ds)
-      Right fonts -> fmap texts <$> layoutPdf inp geom fonts
-  where
-    inp = codeInput inp0
-    texts layout =
-      [ [ case Map.lookup lid (plTableLines layout) of
-            Just cells -> T.intercalate " " (map (setLineText . snd) cells)
-            Nothing -> setLineText sl
-            <> maybe "" (\tp -> boxesText (tpLeader tp) <> boxesText (tpNumber tp)) (Map.lookup lid (plTocPages layout))
-        | (_, s) <- poSlots p,
-          lid <- case s of
-            SLine l -> [l]
-            SHeading l m -> [l .. l + m - 1]
-            SCode l k _ -> [l .. l + k - 1]
-            _ -> [],
-          Just sl <- [Map.lookup lid (plLines layout)]
-        ]
-      | p <- plPages layout
-      ]
-    setLineText = boxesText . slLine
-    boxesText l = T.concat [bcText c | Box _ c <- lineItems l]
-
 {- | A line of the index (docs/adr/0265): the heading of a section, or an
 entry.
 -}
 data IndexLine = IndexHeadingLine ![Inline] | IndexEntryLine ![Inline]
   deriving stock (Eq, Show)
-
--- | The inlines of a line of the index.
-indexLineInlines :: IndexLine -> [Inline]
-indexLineInlines = \case
-  IndexHeadingLine is -> is
-  IndexEntryLine is -> is
 
 {- | The lines of the index (golem-driver ADR 0007, docs/adr/0265): with
 headings, the heading of each section in the built-in character style
@@ -1828,13 +1762,10 @@ channelLines vertical pageOf locators = map line
       let ps = labelsInOrder [l | (_, sp) <- ceLocations e, Just l <- [pageOf sp]]
        in ceBody e <> (if not locators || null ps then [] else Text sp0 "　" : intercalate [Text sp0 (if vertical then "、" else ", ")] (map (pageLabelInlines sp0) ps))
 
-{- | The lines of the bibliography: @[n] @ and the entry, or the key when
-it has none; a URL is in the character style url (golem-doc ADR 0005),
+{- | The lines of the bibliography: the label of the entry (by its key and
+number, such as @[n] @) and the entry, or the key when it has none; a URL is in the character style url (golem-doc ADR 0005),
 and a link when it passes the checks of [link] (docs/adr ADR 0182).
 -}
-bibliographyLines :: Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
-bibliographyLines = bibliographyLinesWithLabels (\_ n -> "[" <> T.pack (show n) <> "] ")
-
 bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
 bibliographyLinesWithLabels labelFor bib cites =
   -- the number its own inline: the label of the entry (docs/adr ADR 0183)
@@ -2444,12 +2375,7 @@ emptyAssumed = Assumed Map.empty Map.empty Map.empty Map.empty
 and index marks settle. A round that fails stops it with its errors;
 after 'maxIterations' rounds, G07021 names what still moves and is at the
 first of them (golem-driver ADR 0016): the block of a label (@labelSpan@)
-or an index mark.
--}
-fixpoint :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpoint sections labelSpan termOf cutsOf = fixpointWith sections labelSpan termOf cutsOf (\_ _ -> Map.empty)
-
-{- | 'fixpoint' with the master pages of the pages laid out (root ADR
+or an index mark. With the master pages of the pages laid out (root ADR
 0456): the pagination of a round places the blocks that cannot be
 shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
@@ -4545,14 +4471,6 @@ forceTable r = evaluate (either refusal (table . fst) r) >> pure r
     spine :: [b] -> ()
     spine = foldr seq ()
 
-{- | The tables of the book composed as 'flowLines' composes them, in their
-order, for the tests of 'forceTable' (docs/adr ADR 0299).
--}
-composedTables :: PdfInput -> PageGeometry -> LoadedFonts -> [Either TableRefusal (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])]
-composedTables inp geom fonts = [composeTable fe {feDocumentIndex = uDocumentIndex u} i (spanFile (uSpan u)) (uStyle u) (lkLang (uLook u)) t | (i, u@Unit {uKind = UTable t}) <- fst (flowUnits fe)]
-  where
-    fe = flowEnv inp geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty)
-
 composeTableCells :: FlowEnv -> Int -> FileId -> Style -> Maybe Text -> Table -> Either [TableError] (SetTable, [[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]])
 composeTableCells fe i fid st lang t =
   let env = withFileExceptions fe fid (tableEnv fe st lang t)
@@ -6287,14 +6205,11 @@ figureDiagnostics inp loaded =
       StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> figSource f <> "（" <> T.pack (show k) <> "）")]
   ]
 
-{- | The rectangle of a figure's image on page @page@ from grid line @slot@
-of the column @ta@ (golem-driver ADR 0005, 0034). A figure turned onto a
+{- | The rectangle of a figure's image on page @page@, @slot@ below the
+top of the column @ta@ (golem-driver ADR 0005, 0034). A figure turned onto a
 page of its own is in the type area @ta@ turned, and its rectangle is
 where it lands on the page.
 -}
-figureRect :: PageGeometry -> Int -> Rect -> Int -> PlacedFigure -> Rect
-figureRect geom n ta slot = figureRectAt geom n ta (fromIntegral slot * pgLinePitch geom)
-
 figureRectAt :: PageGeometry -> Int -> Rect -> Sp -> PlacedFigure -> Rect
 figureRectAt geom _ ta slot pf = case pfTurn pf of
   Nothing -> imageRectAt geom (paperOf geom) ta slot pf

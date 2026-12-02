@@ -32,7 +32,8 @@ import Golem.Project.Style (HeadForm (..), HeadPick (..), RunningContent (..), R
 import Golem.Syntax
 import Golem.TestSupport.Env (envFlag)
 import Golem.TestSupport.Skipped (Skips, countSkipped)
-import Golem.Typeset (CodeInfo (..), PartLine (..), PdfLayout (..), instanceIdInputs, numberedTitle, producer, runningHeadLines)
+import Golem.Typeset (CodeInfo (..), PartLine (..), PdfLayout (..), instanceIdInputs, producer)
+import Golem.Typeset.Flow (numberedTitleWith, runningHeadLinesWith)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
@@ -463,17 +464,17 @@ numberSeparatorTests =
     testCase "HTML: no separator on @nonumber" $ do
       (page, _) <- sepHtml "ja" "第{n:kanji}章" "@nonumber\n# まえがき\n"
       assertBool (T.unpack page) ("\">まえがき</h1>" `T.isInfixOf` page),
-    testCase "HTML and PDF: nothing more after a number format that ends with a space" $ do
+    testCase "HTML and PDF: nothing more after a number format that ends with a space (root ADR 0495 I3)" $ do
       (page, _) <- sepHtml "en" "Chapter {n}: " "# Introduction\n"
       assertBool (T.unpack page) ("<span class=\"number\">Chapter 1: </span>Introduction</h1>" `T.isInfixOf` page)
-      rendered (numberedTitle "en" sp0 (Just "Chapter 1: ") [Text sp0 "Introduction"]) @?= "Chapter 1: Introduction",
-    testCase "PDF: the title of a heading unit" $ do
-      rendered (numberedTitle "en" sp0 (Just "1") [Text sp0 "Introduction"]) @?= "1 Introduction"
-      rendered (numberedTitle "ja" sp0 (Just "第一章") [Text sp0 "海"]) @?= "第一章\x3000海"
-      rendered (numberedTitle "en" sp0 Nothing [Text sp0 "Preface"]) @?= "Preface",
-    testCase "PDF: the running head heading.1.numbered" $ do
-      listToMaybe (runningHeadLines (Map.fromList [("title", "T"), ("language", "en")]) Map.empty Map.empty (RunningLines ([PartRef (RefHeading 1 HeadNumbered PickFirst) False] :| [])) Map.empty [HeadingInfo 1 (Just [1]) (Just "1") [Text sp0 "Introduction"] "Introduction" (FileId 0)]) @?= Just "1 Introduction"
-      listToMaybe (runningHeadLines (Map.fromList [("title", "T"), ("language", "en")]) Map.empty Map.empty (RunningLines ([PartRef (RefHeading 1 HeadNumbered PickFirst) False] :| [])) Map.empty [HeadingInfo 1 (Just [1]) (Just "Chapter 1: ") [Text sp0 "Introduction"] "Introduction" (FileId 0)]) @?= Just "Chapter 1: Introduction",
+      rendered (numberedTitleWith Nothing "en" sp0 (Just "Chapter 1: ") [Text sp0 "Introduction"] [Text sp0 "Introduction"]) @?= "Chapter 1: Introduction",
+    testCase "PDF: the title of a heading unit (root ADR 0495 I3)" $ do
+      rendered (numberedTitleWith Nothing "en" sp0 (Just "1") [Text sp0 "Introduction"] [Text sp0 "Introduction"]) @?= "1 Introduction"
+      rendered (numberedTitleWith Nothing "ja" sp0 (Just "第一章") [Text sp0 "海"] [Text sp0 "海"]) @?= "第一章\x3000海"
+      rendered (numberedTitleWith Nothing "en" sp0 Nothing [Text sp0 "Preface"] [Text sp0 "Preface"]) @?= "Preface",
+    testCase "PDF: the running head heading.1.numbered (root ADR 0495 I3)" $ do
+      listToMaybe (runningHeadLinesWith (const (Nothing, Nothing)) (Map.fromList [("title", "T"), ("language", "en")]) Map.empty Map.empty (RunningLines ([PartRef (RefHeading 1 HeadNumbered PickFirst) False] :| [])) Map.empty [HeadingInfo 1 (Just [1]) (Just "1") [Text sp0 "Introduction"] "Introduction" (FileId 0)]) @?= Just "1 Introduction"
+      listToMaybe (runningHeadLinesWith (const (Nothing, Nothing)) (Map.fromList [("title", "T"), ("language", "en")]) Map.empty Map.empty (RunningLines ([PartRef (RefHeading 1 HeadNumbered PickFirst) False] :| [])) Map.empty [HeadingInfo 1 (Just [1]) (Just "Chapter 1: ") [Text sp0 "Introduction"] "Introduction" (FileId 0)]) @?= Just "Chapter 1: Introduction",
     testCase "PDF: an English book has no ideographic space after the number" $ do
       let style =
             BS.concat

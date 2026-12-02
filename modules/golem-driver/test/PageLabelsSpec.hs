@@ -24,7 +24,7 @@ import Golem.Project
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.TestSupport.Manifest
-import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), TocPage (..), bookSections, folioTexts, hiddenFolios, layoutLabels, layoutPdf, pdfPageLabels)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), TocPage (..), bookSections, hiddenFolios, layoutLabels, layoutPdf, pdfPageLabels)
 import Support
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.FilePath ((</>))
