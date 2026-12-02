@@ -1,6 +1,6 @@
 # ADR 0117: golem-driver-parallel-test に、Haskell のランタイムの外で実時間を測る見張りを付ける
 
-Status: accepted
+Status: superseded [{"part":"見張りの補助","by":["docs/adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md"],"kind":"supplement"}]
 
 ## 文脈
 
