@@ -18,7 +18,7 @@ import Golem.Layout.Look (Look (..))
 import Golem.Length (Sp (..), zwToSp)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..), Shaped (..), Shaping (..), shapingOf)
 import Golem.Typeset.FontProvider (golemFontProvider)

@@ -15,7 +15,7 @@ import Golem.Eval.File.Context (Asset (..), EvalContext (..), PluginBlockCommand
 import Golem.Eval.Functions
 import Golem.Eval.Value
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
-import Golem.Project.Style (LineBreaks (..))
+import Golem.Project.Style.Types (LineBreaks (..))
 import Golem.Syntax
 import Support
 import Test.Tasty

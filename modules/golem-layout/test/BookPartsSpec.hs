@@ -2,7 +2,7 @@ module BookPartsSpec (tests) where
 
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (FileId (..), mkSpan)
 import Hedgehog qualified as H
 import Hedgehog.Gen qualified as Gen

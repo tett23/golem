@@ -5,7 +5,8 @@ import Data.ByteString qualified as BS
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Fonts (linePitchDiagnostics)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

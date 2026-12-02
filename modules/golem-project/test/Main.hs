@@ -26,6 +26,7 @@ import FontLicensesSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
+import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (ListNumberStyle (..), NumberFormat (..))
@@ -36,7 +37,12 @@ import Golem.Parser.SourceSettings
 import Golem.Project hiding (loadProject)
 import Golem.Project qualified as P
 import Golem.Project.Paths
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle, styleNotices)
+import Golem.Project.Style.Fonts (fontFiles, loadStyle)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
+import Golem.Project.Style.Read (alignValues, kentenShapeNames)
+import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified

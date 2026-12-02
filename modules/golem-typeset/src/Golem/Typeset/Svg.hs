@@ -23,7 +23,7 @@ import Golem.Color qualified as Color
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object qualified as O
-import Golem.Project.Style (Style (..), Swatch (..))
+import Golem.Project.Style.Types (Style (..), Swatch (..))
 import Golem.Svg qualified as S
 import Golem.Typeset.FigureColor (Cmyk, rgbTone)
 

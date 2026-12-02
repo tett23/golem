@@ -28,8 +28,9 @@ import Data.Maybe (isJust)
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), segmentEnd)
 import Golem.Geometry qualified as G
 import Golem.LayoutSpec (Rect (..))
+import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
-import Golem.Project.Style (BoxSide (..), RuleStyle (..), Sp (..))
+import Golem.Project.Style.Types (BoxSide (..), RuleStyle (..))
 import Golem.Typeset.RuleShape (RuleShape, ruleMarks, ruleShapes)
 
 {- | Items into runs of boxes (docs/adr/0271, B4): an item with the key of

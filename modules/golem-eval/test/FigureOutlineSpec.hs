@@ -6,7 +6,7 @@ import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Project.PathData (Path (..))
-import Golem.Project.Style (OutlineDef (..), Style (..))
+import Golem.Project.Style.Types (OutlineDef (..), Style (..))
 import Golem.Syntax
 import Support
 import Test.Tasty

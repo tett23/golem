@@ -9,7 +9,7 @@ import Data.Char (isDigit, ord)
 import Data.Ratio ((%))
 import Data.Text qualified as T
 import Golem.Length (Sp (..))
-import Golem.Project.Style (Dim (..), dimToSp, parseDim, parseSignedDim)
+import Golem.Project.Style.Types (Dim (..), dimToSp, parseDim, parseSignedDim)
 
 -- | `StyleDimension.isSpace`: the ASCII controls 9 to 13, the space, and the Unicode spaces.
 isSpaceModel :: Char -> Bool

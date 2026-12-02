@@ -14,7 +14,7 @@ import Golem.Layout.KnuthPlass (Hyphen (..), Item (..), glue, isPatternHyphen)
 import Golem.LayoutSpec (pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Syntax
 import Golem.Typeset.Flow qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)

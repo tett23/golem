@@ -3,7 +3,7 @@ module DropCapsSpec (dropCapsTests) where
 
 import Data.Ratio ((%))
 import Golem.LayoutSpec (baselineRatio)
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Typeset.Flow (dropCapMetrics)
 import Test.Tasty
 import Test.Tasty.HUnit

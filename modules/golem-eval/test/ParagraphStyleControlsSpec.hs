@@ -13,7 +13,9 @@ import Golem.Doc.IR
 import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
-import Golem.Project.Style (OpeningIndent (..), ParaStyleDef (..), Style (..), paraLineBreaks, paraStyle, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (OpeningIndent (..), ParaStyleDef (..), Style (..), paraStyle)
 import Golem.Syntax
 import Support
 import Test.Tasty

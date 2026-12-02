@@ -23,7 +23,7 @@ import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Manifest (parseManifest)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Env (withEnv)

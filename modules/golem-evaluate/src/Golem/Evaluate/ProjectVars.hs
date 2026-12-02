@@ -16,7 +16,7 @@ import Data.Text qualified as T
 import Golem.Eval.Expr (embedValue)
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Project.Manifest (ProjectVar)
-import Golem.Project.Style (RunningRef (..), runningFormatSites)
+import Golem.Project.Style.Types (RunningRef (..), runningFormatSites)
 import Golem.Syntax
 
 -- | The value at a path of the tables of [vars].

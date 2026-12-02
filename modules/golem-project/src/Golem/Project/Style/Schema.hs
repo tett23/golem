@@ -1,0 +1,360 @@
+-- | The schema of style.toml: its keys and their values (docs/adr ADR 0169, root ADR 0497).
+module Golem.Project.Style.Schema
+  ( styleSchema,
+    charStyleNode,
+    paraStyleNode,
+    regexStyleNode,
+  )
+where
+
+import Data.Text (Text)
+import Golem.Project.Bibliography qualified as BibParser
+import Golem.Project.Position qualified as P
+import Golem.Project.Style.Read
+import Golem.Project.Style.Types
+import Golem.Project.TomlSchema
+import Prelude hiding (fail)
+
+{- | The keys of style.toml and their values (docs/adr ADR 0169), in the
+order the decoder reads them. A key the decoder reads and the schema does
+not have is unknown to 'parseStyle'; a key the schema has and the decoder
+does not read is caught by the test of the schema.
+-}
+styleSchema :: Node
+styleSchema =
+  NTable
+    [ ("values", NTable [("length", NNamed Nothing dim), ("aki", NNamed Nothing str), ("count", NNamed Nothing int)]),
+      ("page", pageNode),
+      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str)])),
+      ("character-styles", NNamed (Just CharStyles) charStyleNode),
+      ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
+      ("bibliography", BibParser.bibliographySchema),
+      ("separators", NNamed Nothing separatorNode),
+      ("headings", NNamed Nothing headingNode),
+      ("composition", compositionNode),
+      ("numbers", NTable [("vertical", enum verticalValues), ("ref-page", enum refPageValues)]),
+      ("emphasis", NRejected),
+      ("notes", notesNode),
+      -- the keys of [notes] for the endnotes; numbering = "page" is G03278, which completion leaves out (root ADR 0412)
+      ( "endnotes",
+        NTable
+          [ ("numbering", enum (filter (/= "page") numberingValues)),
+            ("mark-format", str),
+            ("mark-style", ref CharStyles),
+            ("body-mark-style", ref CharStyles),
+            ("body-style", ref ParaStyles),
+            ("heading-style", ref ParaStyles),
+            ("mark-shape", enum markShapeValues)
+          ]
+      ),
+      ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
+      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str)]),
+      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues)]),
+      ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) (NTable [("cmyk", NArray int)]))]),
+      ("masters", NNamed (Just Masters) masterNode),
+      -- the text frames (root ADR 0438)
+      ("frames", NNamed (Just Frames) frameNode),
+      -- the outlines of figures (root ADR 0464)
+      ("outlines", NNamed Nothing (NTable [("path", str)])),
+      ("verse", NRejected),
+      ("printings", NTable [("format", str)]),
+      ("toc", NTable [("leader", enum leaderValues)]),
+      ("lists", NTable [("bullets", NArray str), ("numbers", NArray str), ("gap", dim), ("marker-style", ref CharStyles)]),
+      ("aki-sets", NNamed (Just AkiSets) akiSetNode),
+      ("index", NTable [("columns", int), ("column-gap", dim), ("section-headings", bool)]),
+      ("code", codeNode),
+      ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
+    ]
+  where
+    pageNode =
+      NTable
+        [ ("size", NEither [enum (map fst pageSizes), NTable [("width", dim), ("height", dim)]]),
+          ("binding", enum bindingValues),
+          ("layout", enum ["single", "facing"]),
+          ("writing-mode", enum writingModeValues),
+          ("grid", gridNode),
+          ("bleed", dim)
+        ]
+    gridNode =
+      NTable
+        [ ("font-size", dim),
+          ("character-advance", dim),
+          ("characters", int),
+          ("lines", int),
+          ("line-pitch", dim),
+          ("alignment", enum ["grid", "free"]),
+          ("columns", int),
+          ("column-gap", dim),
+          ("position", NTable [("top", dim), ("gutter", dim), ("left", dim), ("right", dim)])
+        ]
+    headingNode =
+      NTable
+        [ ("paragraph-style", ref ParaStyles),
+          ("font", ref FontRoles),
+          ("size", dim),
+          ("number", str),
+          ("number-title-separator", str),
+          ("title-format", str),
+          ("page-break", enum pageBreakValues),
+          ("block-align", enum (map fst headingBlockAlignValues)),
+          ("lines", int),
+          -- retired (golem-driver ADR 0014): G03019
+          ("running-head", NRejected),
+          ("rule-before", ruleOrFalseNode),
+          ("rule-after", ruleOrFalseNode)
+        ]
+    compositionNode =
+      NTable
+        [ ("keep-parts", enum keepPartsValues),
+          ("kinsoku", enum kinsokuValues),
+          ("hanging-punctuation", bool),
+          ( "ruby",
+            NTable
+              [ ("mono-align", enum monoAlignValues),
+                ("group-align", enum groupAlignValues),
+                ("base-spacing", enum baseSpacingValues),
+                ("overhang", dim),
+                ("overhang-onto", enum overhangOntoValues),
+                ("reading-style", ref CharStyles)
+              ]
+          ),
+          ("kenten", enum kentenShapeNames),
+          ("pretolerance", int),
+          ("tolerance", int),
+          ("emergency-stretch", dim),
+          ("protrusion", bool),
+          ("expansion", NTable [("limit", int), ("step", int)]),
+          ("explicit-hyphen-penalty", int),
+          ("number-unit-penalty", int),
+          -- the tags and the words are checked by hyphenationExceptionChecks (docs/adr ADR 0272)
+          ("hyphenation-exceptions", NNamed Nothing (NArray str))
+        ]
+    notesNode =
+      NTable
+        [ ("placement", enum placementValues),
+          ("numbering", enum numberingValues),
+          -- the place of a rule in its column is for paragraphs and headings (golem-driver ADR 0027)
+          ("rule", NTable ([kv | kv@(k, _) <- ruleKeys, k `notElem` columnKeys] <> [(k, NRejected) | k <- columnKeys])),
+          ("mark-size", dim),
+          ("mark-format", str),
+          ("mark-style", ref CharStyles),
+          ("body-mark-style", ref CharStyles),
+          ("body-style", ref ParaStyles),
+          ("heading-style", ref ParaStyles),
+          ("footnote", NTable [("body-style", ref ParaStyles)]),
+          ("chapter-end", NTable [("body-style", ref ParaStyles), ("heading-style", ref ParaStyles)]),
+          ("mark-shape", enum markShapeValues)
+        ]
+    columnKeys = ["start-indent", "end-indent", "keep-in-column"]
+    masterNode =
+      NTable
+        [ ( "running-head",
+            NTable [("position", enum masterPositions), ("content", runningContent), ("even", runningContent), ("odd", runningContent), ("character-style", ref CharStyles)]
+          ),
+          ("folio", NTable [("position", enum masterPositions), ("content", str), ("format", str), ("character-style", ref CharStyles)]),
+          ("frames", NArray (ref Frames))
+        ]
+    -- a text frame (root ADR 0438)
+    frameNode =
+      NTable
+        [ ("x", dim),
+          ("y", dim),
+          ("width", dim),
+          ("height", dim),
+          ("unit", enum ["mm", "pt", "Q"]),
+          ("path", str),
+          ("x-from", enum ["left", "inside", "outside"]),
+          ("paragraph-style", ref ParaStyles),
+          ("writing-mode", enum writingModeValues),
+          ("wrap", enum ["none", "around"]),
+          ("text", str)
+        ]
+    runningContent = NEither [str, NArray str]
+    akiSetNode =
+      NTable
+        [ ("based-on", ref AkiSets),
+          ( "rules",
+            NArray
+              ( NTable
+                  [ ("before", classes (akiClassNames <> ["line-start", "paragraph-start"])),
+                    ("after", classes (akiClassNames <> ["line-end"])),
+                    ("optimum", str),
+                    ("minimum", str),
+                    ("maximum", str)
+                  ]
+              )
+          )
+        ]
+    classes cs = NEither [enum cs, NArray (enum cs)]
+    codeNode =
+      NTable
+        [ ("number", str),
+          ("line-numbers", bool),
+          ("line-number-color", ref Swatches),
+          ("highlight", ref Swatches),
+          ("added", ref Swatches),
+          ("removed", ref Swatches),
+          ("wrap-mark", str),
+          ("continued", str),
+          -- the kinds are checked by the decoder, with its own message (golem-driver ADR 0023)
+          ("colors", NNamed Nothing (ref Swatches))
+        ]
+
+-- | [character-styles.<name>].
+charStyleNode :: Node
+charStyleNode =
+  NTable
+    ( [ ("based-on", ref CharStyles),
+        ("font", ref FontRoles),
+        ("size", dim),
+        ("color", ref Swatches),
+        ("synthetic-bold", bool),
+        ("synthetic-italic", bool)
+      ]
+        <> featureNodes
+        <> [ ("background", NEither [ref Swatches, NValue LFalse]),
+             ("padding", dim),
+             ("wrap-mark", str),
+             ("no-break", bool),
+             ("features", features),
+             ("position", enum (map fst P.positionValues)),
+             ("underline", decorationNode),
+             ("strikethrough", decorationNode)
+           ]
+    )
+
+-- | An underline or a strikethrough: true, false or a table (docs/adr/0270).
+decorationNode :: Node
+decorationNode =
+  NEither
+    [ bool,
+      NTable
+        [ ("weight", dim),
+          ("offset", dim),
+          ("side", enum ["left", "right"]),
+          ("style", enum (map fst ruleStyleNames)),
+          ("dash", dim),
+          ("gap", dim),
+          ("color", ref Swatches)
+        ]
+    ]
+
+-- | [paragraph-styles.<name>].
+paraStyleNode :: Node
+paraStyleNode =
+  NTable
+    ( [ ("based-on", ref ParaStyles),
+        ("font", ref FontRoles),
+        ("size", dim),
+        ("line-breaks", enum lineBreaksValues),
+        ("line-number-interval", int),
+        ("line-pitch", NEither [enum ["auto"], dim]),
+        ("space-between", NEither [int, dim]),
+        ("number-title-separator", str),
+        ("title-format", str),
+        ("space-before", NEither [int, dim]),
+        ("space-after", NEither [int, dim]),
+        ("align", enum alignValues),
+        ("indent", dim),
+        ("first-line-indent", dim),
+        ("end-indent", dim),
+        ("regex-styles", NArray regexStyleNode),
+        ("aki-set", ref AkiSets),
+        ("keep-with-next", int),
+        ("keep-all-lines", bool),
+        ("keep-first-lines", int),
+        ("keep-last-lines", int),
+        ("page-break", enum paraStartValues),
+        ("line-adjustment", enum lineAdjustmentValues),
+        ("stretch-limit", int),
+        ("shrink-order", adjustOrderNode),
+        ("stretch-order", adjustOrderNode),
+        ("next-style", ref ParaStyles),
+        ("initial-style", ref CharStyles),
+        ("opening-indent", enum openingIndentValues),
+        ("drop-lines", int),
+        ("drop-gap", dim),
+        ("fit-characters", int)
+      ]
+        <> featureNodes
+        <> [ ("background", NEither [ref Swatches, NValue LFalse]),
+             ("padding", dim),
+             ("border", NEither [ref Swatches, NValue LFalse]),
+             ("border-width", dim),
+             -- the box (docs/adr/0271)
+             ("border-style", enum ["solid", "dashed", "dotted"]),
+             ("border-radius", dim),
+             ("border-sides", NArray (enum boxSideValues)),
+             ("rule-before", ruleOrFalseNode),
+             ("rule-after", ruleOrFalseNode),
+             ("features", features)
+           ]
+    )
+
+-- | shrink-order and stretch-order (docs/adr/0278): an array of names and arrays of names.
+adjustOrderNode :: Node
+adjustOrderNode = NArray (NEither [enum adjustPlaceNames, NArray (enum adjustPlaceNames)])
+
+-- | One regex style of a paragraph style (docs/adr ADR 0015).
+regexStyleNode :: Node
+regexStyleNode = NTable [("pattern", str), ("style", ref CharStyles)]
+
+-- | The keys of one named separator (root ADR 0398).
+separatorNode :: Node
+separatorNode =
+  NTable
+    [ ("kind", enum ["blank", "rule", "text"]),
+      ("lines", int),
+      ("space-before", int),
+      ("space-after", int),
+      ("text", str),
+      ("character-style", ref CharStyles),
+      ("align", enum ["start", "center", "end"]),
+      ("rule", NTable [kv | kv@(k, _) <- ruleKeys, k `elem` ["length", "weight", "color", "style", "dash", "gap"]]),
+      ("function", str),
+      ("command", str)
+    ]
+
+-- | The keys of 'featureKeysOf'.
+featureNodes :: [(Text, Node)]
+featureNodes = zip featureKeys [enum (map fst kerningValues), int, bool, dim, enum (map fst punctuationWidthValues)]
+
+-- | A rule spec, or false (golem-driver ADR 0027).
+ruleOrFalseNode :: Node
+ruleOrFalseNode = NEither [NValue LFalse, NTable ruleKeys]
+
+-- | The keys of a rule spec (golem-driver ADR 0024, 0027, 0028).
+ruleKeys :: [(Text, Node)]
+ruleKeys =
+  [ ("length", dim),
+    ("weight", dim),
+    ("space-before", dim),
+    ("space-after", dim),
+    ("color", ref Swatches),
+    ("style", enum (map fst ruleStyleNames)),
+    ("dash", dim),
+    ("gap", dim),
+    ("start-indent", dim),
+    ("end-indent", dim),
+    ("keep-in-column", bool)
+  ]
+
+-- | The OpenType features of a role or a style (docs/adr/0268).
+features :: Node
+features = NArray str
+
+str, dim, int, bool :: Node
+str = NValue LString
+dim = NValue LDimension
+int = NValue LInteger
+bool = NValue LBoolean
+
+-- | a finite number, integer or not (the coordinates of axes, Golem ADR 0358)
+numberNode :: Node
+numberNode = NValue LNumber
+
+enum :: [Text] -> Node
+enum = NValue . LEnum
+
+ref :: Namespace -> Node
+ref = NValue . LRef

@@ -11,7 +11,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.List (nub, sort)
 import Golem.Driver
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (Shaped (..), Shaping (..))
 import Golem.Typeset.FontProvider (golemFontProvider)

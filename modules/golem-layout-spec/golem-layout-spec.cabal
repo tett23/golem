@@ -20,6 +20,7 @@ library
     , base          >=4.20 && <4.21
     , containers    >=0.6  && <0.8
     , golem-geometry
+    , golem-length
     , golem-project
     , golem-syntax
     , text          >=2.0  && <2.2
@@ -37,6 +38,7 @@ test-suite golem-layout-spec-test
     , base
     , containers
     , golem-layout-spec
+    , golem-length
     , golem-project
     , golem-syntax
     , golem-test-support

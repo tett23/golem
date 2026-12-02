@@ -29,7 +29,8 @@ import Golem.Evaluate.ProjectVars (lookupProjectVar)
 import Golem.Numerals.Numbering (TitlePiece (..))
 import Golem.Parser.AST qualified as A
 import Golem.Project
-import Golem.Project.Style
+import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
+import Golem.Project.Style.Types (HeadingStyle (..), ParaStyleDef (..), RunningRef (..), Style (..), TitleFormatPart (..), paraStyle, titleFormatSites)
 import Golem.Syntax
 
 -- | The text of a value in a title: strings and numbers as they are embedded in prose.

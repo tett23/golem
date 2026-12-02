@@ -4,8 +4,8 @@ ADR 0042, W1, W4 to W7, W12 and W13).
 -}
 module WrapMarkSpec (wrapMarkTests) where
 
+import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
-import Golem.Project.Style (Sp (..))
 import Golem.Typeset.WrapMark
 import Test.Tasty
 import Test.Tasty.HUnit

@@ -15,7 +15,8 @@ import Golem.Doc.IR
 import Golem.Driver
 import Golem.Evaluate.Verse
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (ParaStyleDef (..), paraStyle)
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support

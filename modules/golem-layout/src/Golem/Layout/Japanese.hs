@@ -83,7 +83,7 @@ import Golem.Numerals.Format (MarkFormat (..), defaultMarkFormat)
 import Golem.Numerals.Notation (Notation, arabic, kanjiDigitsNotation, kanjiNotation, notationNamed, ordinalEnNotation, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style (Dim (..), dimToSp)
+import Golem.Project.Style.Types (Dim (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
 import Golem.Unicode.CharClass
 import Golem.Unicode.Grapheme (graphemeClusters)

@@ -2,8 +2,9 @@
 module RuleShapeSpec (ruleShapeTests) where
 
 import Golem.LayoutSpec (Rect (..))
+import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
-import Golem.Project.Style (RuleStyle (..), Sp (..))
+import Golem.Project.Style.Types (RuleStyle (..))
 import Golem.Typeset.RuleShape
 import Test.Tasty
 import Test.Tasty.HUnit

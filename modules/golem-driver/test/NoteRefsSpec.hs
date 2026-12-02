@@ -17,7 +17,7 @@ import Golem.Driver
 import Golem.Layout.Japanese (BoxKind (..), boxKind)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), isError)
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support hiding (codesOf)

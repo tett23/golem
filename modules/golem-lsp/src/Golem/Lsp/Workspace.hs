@@ -47,7 +47,9 @@ import Golem.Parser.Read (checkText)
 import Golem.Parser.SourceSettings
 import Golem.Project
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (defaultStyle, fontLicenseKeyDiagnostics, withLocalStyles)
+import Golem.Project.Style.Fonts (fontLicenseKeyDiagnostics)
+import Golem.Project.Style.Local (withLocalStyles)
+import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax
 import System.Directory (doesDirectoryExist, listDirectory)
 import System.FilePath (makeRelative, takeExtension, (</>))

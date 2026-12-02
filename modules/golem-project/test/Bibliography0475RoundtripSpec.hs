@@ -8,7 +8,8 @@ import Data.Text qualified as T
 import Golem.Bibliography.Names
 import Golem.Bibliography.Style qualified as D
 import Golem.Project.BibliographyRequirements
-import Golem.Project.Style (Dim, parseStyle, stBibliography)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim, stBibliography)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

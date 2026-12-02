@@ -4,7 +4,8 @@ module OpeningIndentSpec (openingIndentTests) where
 import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Layout.Look (plainLook)
-import Golem.Project.Style (OpeningIndent (..), ParaAlign (..), Sp (..))
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (OpeningIndent (..), ParaAlign (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import Golem.Typeset.Flow (Indent (..), openingIndent)
 import Test.Tasty

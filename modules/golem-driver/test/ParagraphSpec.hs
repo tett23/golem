@@ -16,7 +16,7 @@ import Golem.Layout.Paginate (ColumnSetAt (..), Flow, FlowAt (..), LineBox (..),
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor, typeAreaFor)
 import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
-import Golem.Project.Style (dimToSp, parseDim)
+import Golem.Project.Style.Types (dimToSp, parseDim)
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (PdfLayout (..), SetLine (..), Shaping (..))

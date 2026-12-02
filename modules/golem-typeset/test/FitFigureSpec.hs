@@ -6,7 +6,7 @@ column that leaves no line for it, the errors G07038 and G07131.
 module FitFigureSpec (fitFigureTests) where
 
 import Control.Monad (forM_)
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Typeset (fitFigure)
 import Test.Tasty
 import Test.Tasty.HUnit

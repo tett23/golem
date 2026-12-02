@@ -12,7 +12,7 @@ import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import PaginateFixtures (noAvoid, paginate, paginateIn)
 import Test.Tasty hiding (after)

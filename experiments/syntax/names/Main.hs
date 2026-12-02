@@ -1,6 +1,6 @@
 module Main (main) where
 import Data.Text qualified as T
-import Golem.Project.Style (parseDim)
+import Golem.Project.Style.Types (parseDim)
 import Names
 import System.Exit (exitFailure)
 

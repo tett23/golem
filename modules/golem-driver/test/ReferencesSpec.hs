@@ -33,7 +33,7 @@ import Golem.Pdf (spToPt)
 import Golem.Project (Project (..), ProjectFailure (..))
 import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), indexLines, layoutPdf, tocPage)
 import Golem.Typeset.Flow (Built (bLines), Settled (..), bibliographyLinesWithLabels, numberPages, settlePages)

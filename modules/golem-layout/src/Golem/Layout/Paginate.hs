@@ -73,7 +73,7 @@ import Golem.Layout.Paginate.State
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..), ruleAfter, ruleAfterAtEnd)
 import Golem.Length (Sp (..))
-import Golem.Project.Style (HeadingBlockAlign (..), KeepParts (..))
+import Golem.Project.Style.Types (HeadingBlockAlign (..), KeepParts (..))
 import Golem.Syntax (SrcSpan)
 
 {- | The pitch, span and offset of a heading of size @s@ and @m@ lines on

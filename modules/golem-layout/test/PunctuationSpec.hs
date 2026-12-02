@@ -12,7 +12,7 @@ import Golem.Doc.IR qualified as IR
 import Golem.Layout.Aki (AkiPos (..), akiPositions)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
-import Golem.Project.Style (akiClassNames)
+import Golem.Project.Style.Types (akiClassNames)
 import Test.Tasty
 import Test.Tasty.HUnit
 

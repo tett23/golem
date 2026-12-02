@@ -16,7 +16,9 @@ import Golem.Eval.File.Block (fileOverrides)
 import Golem.Eval.File.Context (EvalContext (..), Overrides (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Space (..), builtinInlineCommands, callsBuiltin, noPlugins)
 import Golem.Eval.Functions
 import Golem.Parser (parseAst)
-import Golem.Project.Style (LineBreaks (..), paraLineBreaks, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (LineBreaks (..))
 import Golem.Syntax
 import Support
 import Test.Tasty

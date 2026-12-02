@@ -17,7 +17,8 @@ import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (Look)
 import Golem.Layout.Wrap (Exclusion (..))
-import Golem.Project.Style (Style (..), parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Style (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 
 -- | The font size of 'defaultComposeEnv' in the tests: 10pt.

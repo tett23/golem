@@ -21,7 +21,8 @@ import Golem.Bibliography.Formats
 import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style qualified as Decl
 import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration, bundledBibliographySource)
-import Golem.Project.Style (parseStyle, stBibliography)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (stBibliography)
 import Golem.Syntax (FileId (..))
 import Numeric.Natural (Natural)
 import Test.Tasty

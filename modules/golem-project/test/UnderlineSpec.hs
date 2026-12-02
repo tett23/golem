@@ -2,7 +2,9 @@
 module UnderlineSpec (tests) where
 
 import Data.Text (Text)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalValue (..), StyleKind (..), localStyleDef)
+import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), RuleStyle (..), charStyle, decorationStyle, defaultDecoration, noCharDef)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

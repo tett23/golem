@@ -33,7 +33,8 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (dimToSp, parseDim, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (dimToSp, parseDim)
 import Golem.Syntax
 import Golem.TestSupport.CffRos (withRos)
 import Golem.TestSupport.ExternalTool (needsTool)

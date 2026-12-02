@@ -9,7 +9,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text.IO qualified as TIO
 import Data.Time.Calendar (fromGregorian)
 import Golem.Project
-import Golem.Project.Style
+import Golem.Project.Style.Types (ListStyle (..), defaultListStyle, listBullets, textBullets)
 import Golem.Syntax
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)

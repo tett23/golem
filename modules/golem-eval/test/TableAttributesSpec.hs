@@ -7,7 +7,8 @@ import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
-import Golem.Project.Style (LineBreaks (..), defaultStyle, paraLineBreaks)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (LineBreaks (..), defaultStyle)
 import Golem.Syntax
 import Support
 import Test.Tasty

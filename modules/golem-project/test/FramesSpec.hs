@@ -4,8 +4,10 @@ module FramesSpec (tests) where
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Golem.Length (Sp (..))
 import Golem.Project.PathData (Path (..), Segment (..), SubPath (..))
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim (..), FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), MasterDef (..), Style (..), frameShape)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

@@ -5,7 +5,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Assemble (inlineText)
 import Golem.Doc.IR
-import Golem.Project.Style
+import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (..))
 import Golem.Syntax (SrcSpan)
 
 -- | Each paragraph is one verse block and starts its own counter.

@@ -39,7 +39,7 @@ import Golem.Layout.Code (CodeGeometry)
 import Golem.Layout.Look (NoteId (..))
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp)
-import Golem.Project.Style (KeepParts)
+import Golem.Project.Style.Types (KeepParts)
 import Golem.Syntax (SrcSpan)
 
 data NoteBody = NoteBody {nbId :: !NoteId, nbLines :: !Int}

@@ -1832,7 +1832,7 @@ G01010 から G01023 に当たらない構文エラーの既定のコードで�
 どの記法を書いたかは位置で分かる。
 
 - メッセージ: `予約された記法です。今のバージョンでは使えません`
-- 段階とモジュール: 構文（golem-parser）。語と文字列の中の `..` は評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 構文（golem-parser）。語と文字列の中の `..` は評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0115](adr/0115-reserved-syntax-code.md)、[docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0116](adr/0116-narrow-reserved-syntax-recovery.md)
 
 ### 主な原因
@@ -2011,7 +2011,7 @@ prod では、このコメントを出力から落とす。
 dev では出力に残し、診断は出さない。
 
 - メッセージ: `校正用のコメントが残っています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md) が触れる）
 
 ### 主な原因
@@ -2114,7 +2114,7 @@ dev では出力に残し、診断は出さない。
 プラグインの読み込みか検査に誤りがあるときは、プラグインがその名前のコマンドを持つかを決められないので、このコードでなく [G02282](#g02282) を出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `未知のブロックコマンドです: @<名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -2140,7 +2140,7 @@ dev では出力に残し、診断は出さない。
 本体を受け取る `@style` と `@lang` の後に、本体が無いときも同じである。
 
 - メッセージ: `属性の後にブロックがありません`、`@<名前> の後にブロックがありません`、`@style の後にブロックがありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md) が `@style` の条件を加えた。[docs/adr/0003](adr/0003-verse-line-breaks.md) も触れる）
 
 ### 主な原因
@@ -2172,7 +2172,7 @@ dev では出力に残し、診断は出さない。
 入れ子のまとまりにも、同じ規則を当てる（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `属性のまとまりに属性でないコマンドがあります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[docs/adr/0013](adr/0013-paragraph-separator.md)、[docs/adr/0014](adr/0014-in-file-settings.md) が触れる。[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md) が条件を決め直し、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md) が呼ぶ先の分からない名前の扱いを決めた）
 
 ### 主な原因
@@ -2200,7 +2200,7 @@ dev では出力に残し、診断は出さない。
 重複した行のそれぞれに一つずつ出る。
 
 - メッセージ: `同じ属性を二度書いています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)
 
 ### 主な原因
@@ -2226,7 +2226,7 @@ dev では出力に残し、診断は出さない。
 キャプションのないコードブロックと表への `@nonumber` は、付けられる種類のブロックに付けたが意味がないので、このコードではなく [G02134](#g02134) である。
 
 - メッセージ: `@<名前> はこのブロックには付けられません`、`@style は図版のキャプションには付けられません`、`@<名前> は @note には付けられません`、`@style は注の本文には付けられません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0005](adr/0005-character-and-paragraph-styles.md) が `@style` の条件を加えた。[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md) も触れる。[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md) が `@nonumber` を図版とコードブロックに広げた。[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md) が `@caption`、`@nonumber`、`@style` を表に広げ、`@column-widths` を加えた。[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md) が `@note` への属性と本体の段落への `@style` を加えた）
 
 ### 主な原因
@@ -2254,7 +2254,7 @@ dev では出力に残し、診断は出さない。
 見出しの中で、`doc` を使う式か、相互参照（`ref-number`、`ref-title`、`ref-page`）を使った。
 
 - メッセージ: `見出しの中では doc を参照できません`、`見出しの中では相互参照を使えません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2279,7 +2279,7 @@ dev では出力に残し、診断は出さない。
 区切りになるのは原稿に書いた `/` だけであり、`\/` と書いた `/` と、式の値の中の `/` は区切りにならない（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
 
 - メッセージ: `モノルビの対象と読みのセグメントの数が一致しません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)
 
 ### 主な原因
@@ -2304,7 +2304,7 @@ dev では出力に残し、診断は出さない。
 ルビの対象の中に、さらにルビがある。
 
 - メッセージ: `ルビの中にルビは入れられません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2328,7 +2328,7 @@ style.toml にないスウォッチです
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
 - メッセージ: `style.toml にないスウォッチです: <名前>`、`color にはスウォッチの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2354,7 +2354,7 @@ style.toml にないスウォッチです
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
 - メッセージ: `定義されていない文字スタイルです: <名前>`、`style には文字スタイルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
 
 ### 主な原因
@@ -2381,7 +2381,7 @@ number-text の引数が不正です
 範囲（`[number-text 1...3]`、`[number-text [= 1...3]]`）は、このコードではなく [G02113](#g02113) である。
 
 - メッセージ: `style は kanji、kanji-digits、tcy のいずれかです: <値>`、`number-text に渡せるのは数値だけです`、`number-text には数値を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2405,7 +2405,7 @@ number-text の引数が不正です
 `[index ...]` に読み（`reading`）がない。
 
 - メッセージ: `索引には reading が必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2431,7 +2431,7 @@ number-text の引数が不正です
 キーを書かないこと（[G02151](#g02151)）と、キーとして読めない引数（[G02150](#g02150)）は、このコードではない（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)）。
 
 - メッセージ: `書誌データにないキーです: <キー>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md) がキーを一つ書くことを求める側を G02150 と G02151 に分けた）
 
 ### 主な原因
@@ -2458,7 +2458,7 @@ number-text の引数が不正です
 プラグインの読み込みか検査に誤りがあるときは、プラグインがその名前のコマンドを持つかを決められないので、このコードでなく [G02282](#g02282) を出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `未知のコマンドです: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[ADR 0027](adr/0027-exhaustive-command-dispatch-by-types.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -2485,7 +2485,7 @@ number-text の引数が不正です
 位置は、変数の名前か名前空間の語である。
 
 - メッセージ: `予約語は変数の名前に使えません: <名前>`、`予約語は名前空間に使えません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2508,7 +2508,7 @@ number-text の引数が不正です
 同じファイルで、同じ変数を `@set` で二度定義した。
 
 - メッセージ: `変数を二度定義しています: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2534,7 +2534,7 @@ number-text の引数が不正です
 負の数は [G02103](#g02103)、整数でない数は [G02104](#g02104) である（[docs/adr/0102](adr/0102-natural-number-type.md)）。
 
 - メッセージ: `@toc の depth は 1 から 6 の整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)。上限を 6 にしたのは [ADR 0188](adr/0188-headings-beyond-level-3.md) である
 
 ### 主な原因
@@ -2558,7 +2558,7 @@ number-text の引数が不正です
 注の `label` の誤りでは、注はラベルのないまま残る。
 
 - メッセージ: `@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0422](adr/0422-references-to-notes.md)（注の `label`）
 
 ### 主な原因
@@ -2584,7 +2584,7 @@ number-text の引数が不正です
 負の数は [G02103](#g02103)、整数でない数は [G02104](#g02104) である（[docs/adr/0102](adr/0102-natural-number-type.md)）。
 
 - メッセージ: `@number には整数を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2607,7 +2607,7 @@ number-text の引数が不正です
 `@figure` に `alt` がない。
 
 - メッセージ: `図版には alt の代替テキストが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2630,7 +2630,7 @@ PDF の図版には web の代替画像が必要です
 PDF の画像を `@figure` に使い、HTML と EPUB のための `web` の代替画像を書かなかった。
 
 - メッセージ: `PDF の図版には web の代替画像が必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2653,7 +2653,7 @@ wrap は start か end です
 `@figure` の `wrap` の値が `start` でも `end` でもない。
 
 - メッセージ: `wrap は start か end です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2676,7 +2676,7 @@ wrap は start か end です
 `wrap` を書いた図版に `width` がない。
 
 - メッセージ: `回り込む図版には width が必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2699,7 +2699,7 @@ wrap は start か end です
 `@figure` の位置引数が画像のパス一つでない。
 
 - メッセージ: `@figure には画像のパスを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2723,7 +2723,7 @@ wrap は start か end です
 パスが絶対パス、URL、プロジェクトのルートの外を指す場合は、このコードでなく [G02060](#g02060) である。
 
 - メッセージ: `ファイルがありません: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2750,7 +2750,7 @@ wrap は start か end です
 `src=` だけでパスを書いたときは、このコードでなく [G02252](#g02252) を出す（[ADR 0343](adr/0343-revise-retire-table-src.md)）。
 
 - メッセージ: `@table にはファイルのパスが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（定めた）。[docs/adr/0184](adr/0184-table-positional-path.md) がメッセージを改め、位置引数のパスを受け付けた
 
 ### 主な原因
@@ -2779,7 +2779,7 @@ CSV が空か、行ごとのセルの数が一致しません
 今は空の表を [G02085](#g02085)、行のセルの数が違う表を [G02154](#g02154) として、表のファイルの中の位置で報告する。
 
 - メッセージ: `CSV が空です`、`CSV の行ごとのセルの数が一致しません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（定めた）、[golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)（廃止した）
 
 ### 直し方
@@ -2798,7 +2798,7 @@ CSV が空か、行ごとのセルの数が一致しません
 `@listing` にファイルのパスがない。
 
 - メッセージ: `@listing にはファイルのパスが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2827,7 +2827,7 @@ lines の範囲がファイルの行を外れています
 端が負の数なら [G02103](#g02103)、整数でない数なら [G02104](#g02104)、式の評価の上限を超える数なら [G02086](#g02086) になり、語、文字列、式のどれで書いても同じである（[docs/adr/0102](adr/0102-natural-number-type.md)、[ADR 0419](adr/0419-report-a-negative-end-of-a-range-as-a-negative-natural.md)）。
 
 - メッセージ: `@listing の lines の範囲がファイルの行（1〜<行数>）を外れています: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[docs/adr/0113](adr/0113-closed-range-literal.md)
 
 ### 主な原因
@@ -2855,7 +2855,7 @@ lines の範囲がファイルの行を外れています
 `cites` に引数がある、スロットがない、各スロットの単一キーの `cite` が一つでない場合もこのコードになる（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)）。
 
 - メッセージ: `<名前> には散文スロットが一つ必要です`、`index には散文スロットが一つ必要です`、`ruby には散文スロットが二つ必要です`、`ruby side=both には散文スロットが三つ必要です`、`<名前> は散文スロットを取りません`、`link の散文スロットは一つまでです`、`note は名前を書くと散文スロットを取りません`、`cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2882,7 +2882,7 @@ lines の範囲がファイルの行を外れています
 `[kenten ...]` の `shape` が定義された形でない。
 
 - メッセージ: `未知の圏点の形です: <形>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2906,7 +2906,7 @@ lines の範囲がファイルの行を外れています
 `[tcy ...]`、`[warichu ...]`、`[upright ...]` の中に、地の文でないもの（コマンドなど）がある（[root ADR 0380](adr/0380-extended-japanese-composition.md)）。
 
 - メッセージ: `縦中横の中身は地の文に限ります`、`warichu の中身は地の文に限ります`、`upright の中身は地の文に限ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0003](adr/0003-verse-line-breaks.md) が触れる）
 
 ### 主な原因
@@ -2929,7 +2929,7 @@ lines の範囲がファイルの行を外れています
 `[index ...]` の語に、地の文でないものがある。
 
 - メッセージ: `索引の語は地の文に限ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2953,7 +2953,7 @@ lines の範囲がファイルの行を外れています
 語の中の `\/` と、式の値の中の `/` は段の区切りにならない（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
 
 - メッセージ: `索引の語と読みの段の数が不正です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -2979,7 +2979,7 @@ lines の範囲がファイルの行を外れています
 ルビの読みに、地の文とその圏点以外の要素がある。
 
 - メッセージ: `ルビの読みは地の文に限ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0003](adr/0003-verse-line-breaks.md) が触れる）
 
 ### 主な原因
@@ -3025,7 +3025,7 @@ lines の範囲がファイルの行を外れています
 `@style` の本体の段落でないブロックに定めたが、[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md) で `@style` の本体にどのブロックも置けるようにし、このコードは出なくなった。
 
 - メッセージ: `@style の本体には段落だけを置けます。段落は空行で区切ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [docs/adr/0003](adr/0003-verse-line-breaks.md)（`@verse` に定めた）、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（`@style` に一般化した）、[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)（使わなくした）
 
 ### 直し方
@@ -3047,7 +3047,7 @@ lines の範囲がファイルの行を外れています
 本体のブロックは、そのまま出力する。
 
 - メッセージ: `@style の本体に段落がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0003](adr/0003-verse-line-breaks.md)（`@verse` に定めた）、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（`@style` に一般化した）、[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)
 
 ### 主な原因
@@ -3074,7 +3074,7 @@ lines の範囲がファイルの行を外れています
 フィルタのプラグインが、定義されていない段落スタイルの段落を返した場合も出る。
 
 - メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
 - ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
 
 ### 主な原因
@@ -3124,7 +3124,7 @@ lines の範囲がファイルの行を外れています
 その行は、上書きと定義としては扱わない。
 
 - メッセージ: `@manifest、@style-def、@hyphenation-exceptions はファイルの最初に置きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0014](adr/0014-in-file-settings.md)、[docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -3281,7 +3281,7 @@ lines の範囲がファイルの行を外れています
 誤った `[aki]` は何も置かない。
 
 - メッセージ: `<理由>。量には、ベタ、全角、二分、三分、四分、五分、六分、八分、二分四分のどれか、0.2zw のような zw、25% のような百分率、1mm のような寸法のどれかを書きます`。理由は `aki には量を一つ書きます`、`アキの量を読めません: <値>`、`aki は散文スロットを取りません` のどれかである。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0019](adr/0019-aki-settings.md)
 
 ### 主な原因
@@ -3366,7 +3366,7 @@ lines の範囲がファイルの行を外れています
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@page-break の引数は recto か verso です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0017](adr/0017-forced-page-breaks.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
 
 ### 主な原因
@@ -3397,7 +3397,7 @@ lines の範囲がファイルの行を外れています
 フィルタのプラグインが最上位でない位置に改ページを置いた場合は、このコードではなく、プラグインの出力の誤りになる。
 
 - メッセージ: `@page-break と @column-break は文書の最上位にだけ置けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0017](adr/0017-forced-page-breaks.md)
 
 ### 主な原因
@@ -3425,7 +3425,7 @@ lines の範囲がファイルの行を外れています
 その図版、表、ソースコードのリストは作らない。
 
 - メッセージ: `絶対パスは使えません: <パス>`、`URL は使えません: <パス>`、`プロジェクトルートの外を指しています: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`。パスは golem-driver が `resolveInRoot` で調べる）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`。パスは golem-driver が `resolveInRoot` で調べる）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
 ### 主な原因
@@ -3514,7 +3514,7 @@ lines の範囲がファイルの行を外れています
 位置は `[tcy ...]` の全体である。
 
 - メッセージ: `数の縦中横は [number-text <数> style=tcy] でも書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)
 
 ### 主な原因
@@ -3553,7 +3553,7 @@ lines の範囲がファイルの行を外れています
 位置はエスケープの `\` である。
 
 - メッセージ: `行頭のエスケープした空白は無視されます。字下げには全角の空白を使います`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)
 
 ### 主な原因
@@ -3579,7 +3579,7 @@ lines の範囲がファイルの行を外れています
 このコードは廃止され、`src=` だけなら [G02250](#g02250)、位置引数と併記すれば [G02253](#g02253) を出す。
 
 - メッセージ: `@listing の src= は廃止予定です。パスを最初の引数に書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)
 
 ### 主な原因
@@ -3616,7 +3616,7 @@ code はコードブロックの段落スタイルです
 段落は本文の段落スタイルで組む。
 
 - メッセージ: `code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-driver ADR 0017](golem-driver/adr/0017-pdf-code-blocks.md)
 
 ### 主な原因
@@ -3710,7 +3710,7 @@ PDF をターゲットに含むビルドと `golem check`（四つのターゲ�
 位置は、引数の誤りでは誤った引数、差分の印と注釈の印の誤りでは誤った行（`@listing` ではそのコマンド）、`@caption` の誤りではその行である。
 
 - メッセージ: `コードブロックに書けないキーです: <キー>。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます`、`コードブロックの開始の行には、言語の名前とキーワード引数だけを書けます`、`<キー> の値が正しくありません: <値>`、`highlight の行 <番号> はこのコードにありません`、`diff=true のコードの行は +、-、空白のどれかで始めます`、`注釈の印の番号は 1 から 50 までです: <番号>`、`@caption には本文を書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Code`、`Golem.Eval.File.Block`）
 - ADR: [golem-driver ADR 0023](golem-driver/adr/0023-code-block-book-features.md)、[docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)
 
 ### 主な原因
@@ -3747,7 +3747,7 @@ PDF をターゲットに含むビルドと `golem check`（四つのターゲ�
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@need-lines の引数は 1 以上の整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
 
 ### 主な原因
@@ -3777,7 +3777,7 @@ PDF をターゲットに含むビルドと `golem check`（四つのターゲ�
 フィルタのプラグインが最上位でない位置に置いた場合は、このコードではなく、プラグインの出力の誤りになる。
 
 - メッセージ: `@no-page-break、@need-lines、@page-lines は文書の最上位にだけ置けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)
 
 ### 主な原因
@@ -3803,7 +3803,7 @@ PDF をターゲットに含むビルドと `golem check`（四つのターゲ�
 改めることと改めないことを同じ位置に指定しているので、どちらの意図か分からない。
 
 - メッセージ: `@no-page-break と @page-break が同じ位置にあります`、`@no-page-break と @column-break が同じ位置にあります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)
 
 ### 主な原因
@@ -3829,7 +3829,7 @@ web の代替画像の形式が使えません
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `web の代替画像は PNG、JPEG、SVG です: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)
 
 ### 主な原因
@@ -3855,7 +3855,7 @@ web の代替画像の形式が使えません
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `図版の形式は PDF、PNG、JPEG、SVG です: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)
 
 ### 主な原因
@@ -3883,7 +3883,7 @@ PDF の図版の `page` の負の数は [G02103](#g02103)、整数でない数�
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `page は PDF の図版のページを 1 から数えた整数で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)
 
 ### 主な原因
@@ -3911,7 +3911,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 `@printings` のほかの誤り（引数の G02096、本体の G02097、`[[metadata.printings]]` の欠けの G02098）も当たれば、それらと一緒に出る。
 
 - メッセージ: `@printings は日本語の本（language の主の副タグが ja）でだけ使えます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)、[ADR 0375](adr/0375-printings-format.md)（書式を書いた本には出さない）
 
 ### 主な原因
@@ -3943,7 +3943,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 展開したキーの位置は、その `**[...]` である。
 
 - メッセージ: `同じキーを二度書いています: <キー>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Table`、`Golem.Eval.File.Block`）
 - ADR: [golem-parser ADR 0013](golem-parser/adr/0013-splat-after-keyword-arguments.md)、[docs/adr/0112](adr/0112-spread-arguments.md)
 
 ### 主な原因
@@ -3971,7 +3971,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は糖衣構文の全体（開きの `##` から、閉じの `##` か中身の終わりまで）である。
 
 - メッセージ: `## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \## と書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)
 
 ### 主な原因
@@ -4006,7 +4006,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 行の途中のエスケープした空白（`a\ b`）は空白として残り、このお知らせは出ない。
 
 - メッセージ: `行末のエスケープした空白は無視されます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-parser ADR 0012](golem-parser/adr/0012-keep-trailing-escaped-space.md)
 
 ### 主な原因
@@ -4032,7 +4032,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は `format` の引数の全体である。
 
 - メッセージ: `format は csv か tsv です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4060,7 +4060,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 値の数の検査は、表のファイルを読んで見出しの行を得た後に行う。
 
 - メッセージ: `align の値は left、center、right、default のどれかです: <値>`、`align の値の数が表の列の数と違います（列は <m>、align は <n>）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4119,7 +4119,7 @@ CSV の引用符が閉じていません
 位置は開いた引用符である。
 
 - メッセージ: `CSV の引用符が閉じていません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4147,7 +4147,7 @@ CSV の引用符が閉じていません
 位置は `cells` の引数の全体である。
 
 - メッセージ: `cells=markup はまだ実装していません`、`cells は text です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4175,7 +4175,7 @@ CSV の引用符が閉じていません
 空とは、最後の行の終わりを捨てた後（CSV では空の行を除いた後）に行が一つもないことである。
 
 - メッセージ: `CSV が空です`、`TSV が空です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4206,7 +4206,7 @@ CSV の引用符が閉じていません
 指数の絶対値が 1300 を超える数のリテラル（`1e1301`）は、仮数によらずこのエラーになる。
 
 - メッセージ: `数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）`、`小数の桁数が多すぎます（1000 桁までです）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0035](adr/0035-security-hardening.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
 
 ### 主な原因
@@ -4236,7 +4236,7 @@ CSV の引用符が閉じていません
 位置は `@figure` のブロックである。
 
 - メッセージ: `rotate は true か false です: <値>`、`回して置く図版は回り込ませられません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)
 
 ### 主な原因
@@ -4268,7 +4268,7 @@ dev でも prod でもエラーであり、LSP も同じく出す。
 位置は `@table` のブロックである。
 
 - メッセージ: `表のファイルが大きさの上限を超えます: <パス>（<n> バイト、上限は 16777216 バイト）`、`表のファイルが行の数の上限を超えます: <パス>（<r> 行目、上限は 10000 行）`、`表のファイルがセルの数の上限を超えます: <パス>（<r> 行目、上限は 1 行に 256 個）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）。大きさは golem-evaluate の `Golem.Evaluate` がファイルを読む前に調べる
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）。大きさは golem-evaluate の `Golem.Evaluate` がファイルを読む前に調べる
 - ADR: [docs/adr/0043](adr/0043-table-file-size-limits.md)
 
 ### 主な原因
@@ -4304,7 +4304,7 @@ dev と prod の両方でエラーであり、LSP も同じく出す。
 `manifest.toml` の文字列は [G03028](#g03028)、参考文献の CSL-JSON のファイルは [G03108](#g03108) とする。
 
 - メッセージ: `出力に書けない文字（U+0001）があります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Text`）
 - ADR: [docs/adr/0042](adr/0042-control-characters-and-glob-metacharacters.md)
 
 ### 主な原因
@@ -4334,7 +4334,7 @@ dev と prod の両方でエラーであり、LSP も同じく出す。
 チャネルの名前を一つだけ書いていないときは、プラグインによらないので、このコードのままである。
 
 - メッセージ: `宣言されていないチャネルです: <チャネル>`、`@channel にはチャネルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -4372,7 +4372,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `doc` を使わない `[= ...]` の値は本文の文字列になるので、この範囲とは関係しない。
 
 - メッセージ: `数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [golem-doc ADR 0006](golem-doc/adr/0006-integer-range-in-ir.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
 
 ### 主な原因
@@ -4406,7 +4406,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 2 の 63 乗以上の整数は [G02091](#g02091) である。
 
 - メッセージ: `@blank-line の引数は 0 以上の整数を一つだけ書きます`、`@blank-line は本体を持てません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
 
 ### 主な原因
@@ -4435,7 +4435,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `@frame`、`@note`、`@endnote` の本体に書いたものは、このコードではなく、それぞれ [G02256](#g02256) と [G02141](#g02141) である。
 
 - メッセージ: `@blank-line は文書の最上位にだけ置けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
 
 ### 主な原因
@@ -4464,7 +4464,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 お知らせなので、エラーにも警告にもならず、ビルドの成否に影響しない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
 
 - メッセージ: `続けて書いた @blank-line は @blank-line <N> にまとめて書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
 
 ### 主な原因
@@ -4514,7 +4514,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `@no-page-break` にキーワード引数か余分な位置引数を書いたときも、このコードを出す。
 
 - メッセージ: `<名前> は引数を取りません`。行数を取る場合は `@no-page-break の引数には行数を一つだけ指定できます`。`<名前>` は `@` を付けたコマンドの名前である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)
 
 ### 主な原因
@@ -4543,7 +4543,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 無視した `@manifest` のキーは上書きに使わないので、[G02050](#g02050) と [G02051](#g02051) は出さない。
 
 - メッセージ: `<名前> は本体を持てません`。`<名前>` は `@` を付けたコマンドの名前である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
 
 ### 主な原因
@@ -4569,7 +4569,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は `@printings` の行である。
 
 - メッセージ: `マニフェストに [[metadata.printings]] がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)
 
 ### 主な原因
@@ -4597,7 +4597,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
 
 ### 主な原因
@@ -4690,7 +4690,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 0 や 1 以上を求める範囲の検査と、小数を書いた型の誤りは、ファイルごとのコードのままである。
 
 - メッセージ: 原稿では `<何>には 0 以上の整数を書きます（書かれた値は <値>）`、設定のファイルでは `<キー> には 0 以上の整数を書きます`（キーは `page.grid.lines` のような経路で、値は位置で示す）。`<何>` は箇所の名前（`@blank-line の引数`、`round の桁数`、`@listing の lines` など）で、名前がラテン文字で終わるときは「には」の前に空白を置く（`@listing の lines には`）。`<値>` は書かれた値を正確に書いたもので、循環小数になる値は分数（`7/3`）で書く。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、`Golem.Eval.Expr`、`Golem.Eval.Analysis`）、プロジェクト（golem-project の `Golem.Project.Manifest`、`Golem.Project.Style`、golem-preflight の `Golem.Preflight.Rules`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`、`Golem.Eval.Expr`、`Golem.Eval.Analysis`）、プロジェクト（golem-project の `Golem.Project.Manifest`、`Golem.Project.Style.Local`、golem-preflight の `Golem.Preflight.Rules`）
 - ADR: [docs/adr/0102](adr/0102-natural-number-type.md)
 
 ### 主な原因
@@ -4726,7 +4726,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、範囲の値を作るときはその範囲の式である。
 
 - メッセージ: `<何>には 0 以上の整数を書きます（書かれた値 <値> は整数ではありません）`。`<何>` と `<値>` は [G02103](#g02103) と同じである。範囲の値を作るときは `範囲の端には整数を書きます（書かれた値 <値> は整数ではありません）`。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、`Golem.Eval.Expr`、`Golem.Eval.Analysis`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`、`Golem.Eval.Expr`、`Golem.Eval.Analysis`）
 - ADR: [docs/adr/0102](adr/0102-natural-number-type.md)、[docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
 
 ### 主な原因
@@ -4756,7 +4756,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は引数である。
 
 - メッセージ: `<何> には行の番号か範囲を書きます: <値>`。`<何>` は `@listing の lines` か `コードブロックの highlight` である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
 
 ### 主な原因
@@ -4790,7 +4790,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 ライブラリ API `validateCitationLocatorValue` へ逆順の範囲の値を直接渡した場合も、その値の位置で報告する。
 
 - メッセージ: `範囲の始め <a> が終わり <b> より大きくなっています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File`、`Golem.Eval.CitationArgument`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File.Inline`、`Golem.Eval.CitationArgument`）
 - ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
 
 ### 主な原因
@@ -4815,7 +4815,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md) により廃止され、現在はどちらも受け付ける。
 
 - メッセージ: `@listing の lines には範囲を一つだけ書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
 
 ### 主な原因
@@ -4841,7 +4841,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 このコードは [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md) により廃止され、現在は [G02251](#g02251) を出す。
 
 - メッセージ: `- で区切った範囲は廃止予定です。<a>...<b> のように ... で区切ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
 
 ### 主な原因
@@ -4882,7 +4882,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、式の構文ではその誤りの位置、式の評価ではその範囲の式、語と文字列では引数である。
 
 - メッセージ: `範囲の端には数を書きます: <値>`。式の構文の誤りでは `範囲の端には数を書きます`。
-- 段階とモジュール: 構文（golem-parser）、評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.Analysis`、`Golem.Eval.File`）
+- 段階とモジュール: 構文（golem-parser）、評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.Analysis`、`Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
 
 ### 主な原因
@@ -4913,7 +4913,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は `*[...]` の引数である。
 
 - メッセージ: `*[式] の値は配列でなければなりません: <型>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0112](adr/0112-spread-arguments.md)
 
 ### 主な原因
@@ -4940,7 +4940,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は `**[...]` の引数である。
 
 - メッセージ: `**[式] の値は連想配列でなければなりません: <型>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0112](adr/0112-spread-arguments.md)
 
 ### 主な原因
@@ -4974,7 +4974,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `[number-text ...]` と自然数を求めるブロックコマンドでも、コマンドではなく引数を指す。
 
 - メッセージ: `範囲を受け取らない引数に範囲を書いています: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0111](adr/0111-argument-words-as-number-literals.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
 
 ### 主な原因
@@ -5004,7 +5004,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 展開の引数ごとに一つ出し、並びは引数を書いた順である（`@style` も同じ、[docs/adr/0143](adr/0143-style-spread-diagnostic-per-argument.md)）。
 
 - メッセージ: `<コマンド> は評価の前に読むので、*[式] と **[式] を書けません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`、`Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`、`Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0112](adr/0112-spread-arguments.md)、[docs/adr/0142](adr/0142-import-arguments-are-not-spread.md)、[docs/adr/0143](adr/0143-style-spread-diagnostic-per-argument.md)
 
 ### 主な原因
@@ -5114,7 +5114,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `@blank-line`（G02093）、`@page-break`（G02059）、`@no-page-break`（G02071）のように、既存のコードが先に拒むブロックには、このコードを重ねない。
 
 - メッセージ: `図版のキャプションには段落だけを書けます: <種類>`。種類は、図版、箇条書き、番号付きリスト、定義リスト、表、コードブロック、見出し、一覧の出力のどれかである
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0144](adr/0144-figure-captions-hold-paragraphs-only.md)
 
 ### 主な原因
@@ -5142,7 +5142,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、そのキーワード引数である。
 
 - メッセージ: `シグネチャにないキーワード引数です: <名前>（<コマンド> のキーワード引数: <名前の一覧>）`、`シグネチャにないキーワード引数です: <名前>（<コマンド> はキーワード引数を取りません）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
 
 ### 主な原因
@@ -5171,7 +5171,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 式から `pub fn` を呼んだ場合は呼び出しを指す。
 
 - メッセージ: `位置引数の数が合いません: <関数> は <数> 個の位置引数を取りますが、<数> 個あります`。可変長引数を持つ関数では `位置引数の数が合いません: <関数> は <数> 個以上の位置引数を取りますが、<数> 個あります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、`Golem.Eval.Expr`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[Golem ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)
 
 ### 主な原因
@@ -5199,7 +5199,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、呼び出しである。
 
 - メッセージ: `引数の型が合いません: <関数> の <番号> 番目の値は <型> を求めますが、<値の型>です`。キーワード引数では `引数の型が合いません: <関数> のキーワード引数 <名前> は <型> を求めますが、<値の型>です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、`Golem.Eval.Expr`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
 
 ### 主な原因
@@ -5225,7 +5225,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、呼び出しである。
 
 - メッセージ: `散文スロットの数が合いません: <コマンド> は <数> 個の散文スロットを取りますが、<数> 個あります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
 
 ### 主な原因
@@ -5253,7 +5253,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 - 続けて書いたブロックコマンドの最後が出すだけのコマンド（本体を受け取らず、属性でもない `@toc` など）で、その次に `:::` で囲んだブロックを書いた。設定と改ページの仲間を抜いた後にコマンドが残らないまとまりも同じである。囲んだ中は、ふつうのブロックとして順に組む。位置は、まとまりである（[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)）。呼び出しを解いた先の分からない名前は、出すだけのコマンドとして数える（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `本体を受け取らない関数のブロックコマンドに本体があります: @<コマンド>`、`本体を受け取らないコマンドに ::: で囲んだ本体があります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -5283,7 +5283,7 @@ URL は、文字列リテラル（`"..."`）か、文字列を値に持つ式文
 位置は、コマンドである。
 
 - メッセージ: `link の引数が誤っています`。URL の位置引数が語で、散文スロットが `//` で始まるときは `link の引数が誤っています。URL は "https://..." のように引用符で囲みます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0182](adr/0182-external-links.md)
 
 ### 主な原因
@@ -5314,7 +5314,7 @@ URL の形が誤っています
 プラグインと `.emet` の関数が返したリンクの URL の誤りは、プラグインでは [G06009](#g06009)、関数では [E06104](#e06104) になる。
 
 - メッセージ: `URL の形が誤っています: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、golem-doc の `Golem.Doc.Url`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
 - ADR: [docs/adr/0182](adr/0182-external-links.md)
 
 ### 主な原因
@@ -5345,7 +5345,7 @@ scheme のない URL（`example.com` など）も、これに当たる。
 位置は、コマンドである。
 
 - メッセージ: `リンクにできる URL は http と https だけです: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、golem-doc の `Golem.Doc.Url`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
 - ADR: [docs/adr/0182](adr/0182-external-links.md)
 
 ### 主な原因
@@ -5374,7 +5374,7 @@ URL のホストは ASCII で書きます
 位置は、コマンドである。
 
 - メッセージ: `URL のホストは ASCII で書きます: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、golem-doc の `Golem.Doc.Url`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
 - ADR: [docs/adr/0182](adr/0182-external-links.md)
 
 ### 主な原因
@@ -5402,7 +5402,7 @@ URL のホストは ASCII で書きます
 位置は、外側の `[link]` である。
 
 - メッセージ: `リンクの中にリンクになる要素は置けません: <要素>`。要素は `link`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`cite` のどれかである
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`、golem-doc の `Golem.Doc.Url`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
 - ADR: [docs/adr/0182](adr/0182-external-links.md)
 
 ### 主な原因
@@ -5425,7 +5425,7 @@ URL のホストは ASCII で書きます
 このコードは廃止され、`src=` だけなら [G02252](#g02252)、位置引数と併記すれば [G02130](#g02130) だけを出す（[ADR 0343](adr/0343-revise-retire-table-src.md)）。
 
 - メッセージ: `@table の src= は廃止予定です。パスを最初の引数に書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [docs/adr/0184](adr/0184-table-positional-path.md)
 
 ### 主な原因
@@ -5465,7 +5465,7 @@ URL のホストは ASCII で書きます
 位置はコマンドの行である。
 
 - メッセージ: `@table にはファイルのパスを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [docs/adr/0184](adr/0184-table-positional-path.md)（定めた）、[ADR 0343](adr/0343-revise-retire-table-src.md)（`src=` との併記をこのコードだけにした）
 
 ### 主な原因
@@ -5494,7 +5494,7 @@ lang には言語のタグを一つ書きます
 位置はコマンドである。
 
 - メッセージ: `lang には言語のタグを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0187](adr/0187-inline-language-switch.md)
 
 ### 主な原因
@@ -5522,7 +5522,7 @@ lang には言語のタグを一つ書きます
 位置はコマンドである。
 
 - メッセージ: `言語のタグの形が誤っています: <タグ>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0187](adr/0187-inline-language-switch.md)
 
 ### 主な原因
@@ -5552,7 +5552,7 @@ lang には言語のタグを一つ書きます
 dev と prod の両方でエラーである。
 
 - メッセージ: `図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0190](adr/0190-non-wrapping-figure-width.md)
 
 ### 主な原因
@@ -5581,7 +5581,7 @@ dev と prod の両方でエラーである。
 位置は `@nonumber` の行である。
 
 - メッセージ: `キャプションのないコードブロックは番号を持たないので、@nonumber は要りません`、`キャプションのない表は番号を持たないので、@nonumber は要りません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md)、[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)（表）
 
 ### 主な原因
@@ -5610,7 +5610,7 @@ dev と prod の両方でエラーである。
 位置は `@column-widths` の行である。
 
 - メッセージ: `@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)
 
 ### 主な原因
@@ -5638,7 +5638,7 @@ dev と prod の両方でエラーである。
 位置は `@column-widths` の行である。
 
 - メッセージ: `@column-widths の値の数が表の列の数と違います。値を一つか列の数（<列の数>）だけ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)
 
 ### 主な原因
@@ -5664,7 +5664,7 @@ dev と prod の両方でエラーである。
 位置は `[note 名前]` である。
 
 - メッセージ: `定義されていない注の名前です: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5691,7 +5691,7 @@ dev と prod の両方でエラーである。
 位置は `@note` の行である。
 
 - メッセージ: `使われない注の本文です: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5718,7 +5718,7 @@ dev と prod の両方でエラーである。
 二つめ以降の `[note]` ごとに報告し、二つめ以降は何も出力しない。
 
 - メッセージ: `一つの注の本文を二つ以上の [note] が指しています: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5743,7 +5743,7 @@ dev と prod の両方でエラーである。
 二つめ以降の `@note` ごとに報告し、最初の `@note` を使う。
 
 - メッセージ: `同じ名前の注の本文を二度書いています: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5770,7 +5770,7 @@ dev と prod の両方でエラーである。
 このとき、本体がないこと（[G02143](#g02143)）は報告しない。
 
 - メッセージ: `注の本文には段落だけを書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5799,7 +5799,7 @@ dev と prod の両方でエラーである。
 名前の欠けと未定義（[G02137](#g02137)）は直し方が違うので、コードを分ける。
 
 - メッセージ: `注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5827,7 +5827,7 @@ dev と prod の両方でエラーである。
 その名前を指す `[note]` は何も出力しない。
 
 - メッセージ: `@note に本文がありません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5853,7 +5853,7 @@ range は begin か end です
 印は出力に何も置かない。
 
 - メッセージ: `range は begin か end です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
 
 ### 主な原因
@@ -5880,7 +5880,7 @@ range は begin か end です
 印は出力に何も置かない。
 
 - メッセージ: `一つの索引の印に see と range は書けません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
 
 ### 主な原因
@@ -5906,7 +5906,7 @@ see の参照先の語は一段か二段で、空の段を持てません
 印は出力に何も置かない。
 
 - メッセージ: `see の参照先の語は一段か二段で、空の段を持てません: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
 
 ### 主な原因
@@ -5932,7 +5932,7 @@ see の参照先の語は一段か二段で、空の段を持てません
 二度めからの一つごとに報告し、引用は出力に何も置かない。
 
 - メッセージ: `一つの引用に同じキーを二度書いています: <キー>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)
 
 ### 主な原因
@@ -5959,7 +5959,7 @@ page には頁の数、範囲、文字列を書きます
 ライブラリ API `validateCitationLocatorValue` でも同じ値を検査し、その値の位置で報告する。
 
 - メッセージ: `page には頁の数、範囲、文字列を書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)
 
 ### 主な原因
@@ -5985,7 +5985,7 @@ page は文献を一つだけ引く cite に書きます
 どのキーの頁かを記法から決められないので、引用は出力に何も置かない。
 
 - メッセージ: `page は文献を一つだけ引く cite に書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)
 
 ### 主な原因
@@ -6010,7 +6010,7 @@ cite のキーは名前か文字列で書きます
 数、真偽値、配列などの値はこのコードになり、引用は出力に何も置かない。
 
 - メッセージ: `cite のキーは名前か文字列で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)
 
 ### 主な原因
@@ -6035,7 +6035,7 @@ cite には書誌データのキーを書きます
 引用は出力に何も置かない。
 
 - メッセージ: `cite には書誌データのキーを書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)
 
 ### 主な原因
@@ -6061,7 +6061,7 @@ cite には書誌データのキーを書きます
 位置は `[shy]` のコマンドである。
 
 - メッセージ: `shy は引数を取りません。[shy] とだけ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -6113,7 +6113,7 @@ cite には書誌データのキーを書きます
 CSV では引用符の中の改行をまたぐ。
 
 - メッセージ: `CSV の行のセルの数が見出しの行と違います（見出しの行は <m>、この行は <n>）`、`TSV の行のセルの数が見出しの行と違います（見出しの行は <m>、この行は <n>）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [ADR 0328](adr/0328-table-file-shape-diagnostics.md)
 
 ### 主な原因
@@ -6142,7 +6142,7 @@ TSV の途中の空の行は消す。
 `silence-notices` にこのコードを書くと [G03024](#g03024) になる。
 
 - メッセージ: `@set の @ は廃止予定です。set で変数を宣言します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval）
 - ADR: [ADR 0336](adr/0336-unprefixed-variable-declarations.md)、[ADR 0391](adr/0391-keep-the-at-sign-on-variable-declarations.md)
 
 ### 主な原因
@@ -6166,7 +6166,7 @@ TSV の途中の空の行は消す。
 `@no-page-break` の位置引数が数ではない。
 
 - メッセージ: `@no-page-break の行数には 0 以上の整数を書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [Golem ADR 0376](adr/0376-no-page-break-lines.md)
 
 ### 主な原因
@@ -6190,7 +6190,7 @@ TSV の途中の空の行は消す。
 `side=both` で、いずれかの側の読みか読みのセグメントが空の場合も、このエラーになる。
 
 - メッセージ: `ruby の未知の指定です: キー`、`ruby の side の値が不正です: 値` など、指定した欄と値に応じた説明
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [Golem ADR 0379](adr/0379-extended-ruby-placement.md)
 
 ### 主な原因
@@ -6223,7 +6223,7 @@ TSV の途中の空の行は消す。
 位置はその命令である（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）。
 
 - メッセージ: `@separator には名前を一つ書き、本体は付けません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)
 
 ### 主な原因
@@ -6249,7 +6249,7 @@ TSV の途中の空の行は消す。
 `@frame`、`@note`、`@endnote` の本体に書いた区切りは、このコードではなく、それぞれ [G02256](#g02256) と [G02141](#g02141) である。
 
 - メッセージ: `区切りは文書の最上位にだけ置けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)
 
 ### 主な原因
@@ -6274,7 +6274,7 @@ TSV の途中の空の行は消す。
 位置は `src=` の引数である。
 
 - メッセージ: `@listing の src= は使えません。パスを最初の引数に移します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)
 
 ### 主な原因
@@ -6301,7 +6301,7 @@ TSV の途中の空の行は消す。
 位置は引数である。
 
 - メッセージ: `- で区切った範囲は使えません。<始め>...<終わり> のように両端を残して ... で区切ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md)
 
 ### 主な原因
@@ -6326,7 +6326,7 @@ TSV の途中の空の行は消す。
 位置は `src=` の引数である。
 
 - メッセージ: `@table の src= は使えません。パスを最初の引数に移します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [ADR 0343](adr/0343-revise-retire-table-src.md)
 
 ### 主な原因
@@ -6352,7 +6352,7 @@ TSV の途中の空の行は消す。
 位置は二つ目の位置引数か `src=` の引数である。
 
 - メッセージ: `@listing のパスを二つ書いています: <最初のパス>、<二つ目のパス>。採用する一方だけを位置引数に残します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)
 
 ### 主な原因
@@ -6376,7 +6376,7 @@ TSV の途中の空の行は消す。
 まとまりの最初の `@blank-line` に一件出す。
 
 - メッセージ: `行アキは 0 行です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [Golem ADR 0345](adr/0345-revise-unitless-zero-in-length-fields.md)
 
 ### 主な原因
@@ -6402,7 +6402,7 @@ TSV の途中の空の行は消す。
 その `@frame` は、意味論 IR に何も出さない。
 
 - メッセージ: `@frame にはフレームの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -6430,7 +6430,7 @@ TSV の途中の空の行は消す。
 改ページ、改ページの制御、`@blank-line`、区切りも、段落の前に置いて同じまとまりにしたものを含め、一つごとに一件出して除く（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
 
 - メッセージ: `フレームの中身には段落だけを書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -6459,7 +6459,7 @@ TSV の途中の空の行は消す。
 位置は、`@import` の行のその名前である。
 
 - メッセージ: `上書きできない組み込みのコマンドと同じ名前は取り込めません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)、[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)
 
 ### 主な原因
@@ -6488,7 +6488,7 @@ TSV の途中の空の行は消す。
 位置は、`@import` の行のその名前である。
 
 - メッセージ: `プラグインのコマンドと同じ名前は取り込めません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)
 
 ### 主な原因
@@ -6517,7 +6517,7 @@ G02275、G02276、G02278 になった項目は、ほかの `@import` の項目�
 位置は、`@import` の行のその名前（別名を付けた項目では別名）である。
 
 - メッセージ: `ほかの @import が並べた名前と同じです: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -6545,7 +6545,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、二度目以降のその名前（別名を付けた項目では別名）である。
 
 - メッセージ: `同じ並びに二度書いた名前です: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)
 
 ### 主な原因
@@ -6572,7 +6572,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、`@import` の行のその名前である。
 
 - メッセージ: `@set の変数と同じ名前は取り込めません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)
 
 ### 主な原因
@@ -6599,7 +6599,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、`@import` の行のその名前（別名を付けた項目では別名）である。
 
 - メッセージ: `予約語は取り込む名前に使えません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)
 
 ### 主な原因
@@ -6631,7 +6631,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、`@import` の行のその名前（別名を付けた項目でも元の名前）である。
 
 - メッセージ: `<パス> が公開していない名前です: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)
 
 ### 主な原因
@@ -6660,7 +6660,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、`@import` の行のその名前である。
 
 - メッセージ: `組み込みの式の名前と同じ名前は取り込めません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)
 
 ### 主な原因
@@ -6690,7 +6690,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、`@import` の行の別名である。
 
 - メッセージ: `別名の形が不正です: <別名>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0458](adr/0458-rename-listed-imports-with-as.md)
 
 ### 主な原因
@@ -6722,7 +6722,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 メッセージの `<名前>` は原稿に書いた名前で、別名で取り込んだときは別名、名前空間つきのときは `<名前空間>.<名前>` を、ブロックコマンドでは `@` を付けて書く。
 
 - メッセージ: `.emet の誤りのため、この名前を呼べません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File` と `Golem.Eval.Expr`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Context` と `Golem.Eval.Expr`）
 - ADR: [root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -6750,7 +6750,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 位置は、式では呼び出し、コマンドではコマンドの名前である。
 
 - メッセージ: `ほかの @import と重なった名前を呼んでいます: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File` と `Golem.Eval.Expr`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Context`、`Golem.Eval.File.Block` と `Golem.Eval.Expr`）
 - ADR: [root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -6778,7 +6778,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 その参照を含む式は評価しないので、その式で `@set` した変数は定義されず、その変数の参照は [G02002](#g02002) になる。
 
 - メッセージ: `マニフェストの無いファイルでは、取り込んだ名前を解きません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File` と `Golem.Eval.Expr`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Context`、`Golem.Eval.File.Block` と `Golem.Eval.Expr`）
 - ADR: [root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -6806,7 +6806,7 @@ G02275、G02276、G02278 になった前の項目は数えない。
 メッセージの `<名前>` は原稿に書いた名前で、ブロックコマンドでは `@` を付けて書き、チャネルではチャネルの名前を書く。
 
 - メッセージ: `プラグインの誤りのため、この名前のコマンドがあるかを決められません: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Context`）
 - ADR: [root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
 
 ### 主な原因
@@ -6894,7 +6894,7 @@ S0 の評価の後に、どのターゲットのビルドと `golem check` で�
 `[outlines.<名前>]` があってもパスが読めないときは、このコードでなく `style.toml` の [G03300](#g03300) になる。
 
 - メッセージ: `輪郭 <名前> がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)
 
 ### 主な原因
@@ -6921,7 +6921,7 @@ outline は wrap のある図版にだけ使います
 名前が `[outlines]` にあるかは調べないので、[G02285](#g02285) は同時に出ない。
 
 - メッセージ: `outline は wrap のある図版にだけ使います`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)
 
 ### 主な原因
@@ -6952,7 +6952,7 @@ outline は wrap のある図版にだけ使います
 `@style-def` の未知のキーは [G03006](#g03006) である。
 
 - メッセージ: `@style の名前付き引数に書けない名前です: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0467](adr/0467-override-paragraph-style-keys-with-style-arguments.md)
 
 ### 主な原因
@@ -6980,7 +6980,7 @@ cite の form は year だけを書けます
 ビルドはエラーで止まり、成果物を書かない。
 
 - メッセージ: `cite の form は year だけを書けます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)
 
 ### 主な原因
@@ -7007,7 +7007,7 @@ cite の form は year だけを書けます
 本体の範囲に一つ出し、対象媒体の成果物を生成しない。
 
 - メッセージ: `複数のブロックを本体にするには ::: で囲みます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Context`）
 - ADR: [root ADR 0473](adr/0473-normalize-paragraph-blocks-before-body-binding.md)
 
 ### 主な原因
@@ -7138,7 +7138,7 @@ cite の名前付き引数に書けない名前です
 文字列は原稿として再パースせず、前置きと後置きのテキストとして保持する。
 
 - メッセージ: `cite の <名前> には文字列を書きます`
-- 段階とモジュール: 引用の引数値の検証（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 引用の引数値の検証（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0475](adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)
 
 ### 主な原因
@@ -7164,7 +7164,7 @@ cite の名前付き引数に書けない名前です
 `page` の場合は従来の [G02149](#g02149) になる。
 
 - メッセージ: `位置を指定する cite には文献を一つだけ書きます`
-- 段階とモジュール: 引用の引数の検証（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 引用の引数の検証（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0385](adr/0385-bibliography-and-citation-styles.md)、[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)
 
 ### 主な原因
@@ -7190,7 +7190,7 @@ fill は引数を取りません
 散文スロットを書いたときは、ほかの組み込みの命令と同じく [G02038](#g02038) になる。
 
 - メッセージ: `fill は引数を取りません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)
 
 ### 主な原因
@@ -7217,7 +7217,7 @@ distribute の書き方が正しくありません
 
 - メッセージ: `<理由>。[distribute 5zw: 語句] のように、幅を一つと語句を書きます`
 - 理由: `distribute には幅を一つ書きます`、`幅を読めません: <値>`、`幅は 0 より大きくします: <値>`、`distribute には語句を書きます` のどれか
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)
 
 ### 主な原因
@@ -7249,7 +7249,7 @@ distribute の書き方が正しくありません
 
 - メッセージ: `<位置>には fill を置けません`、`<位置>には distribute を置けません`、`distribute の語句には強制改行を置けません` のどれか
 - 位置: `ルビの親文字`、`ルビの読み`、`割注`、`縦中横`、`distribute の語句` のどれか
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File`）
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)
 
 ### 主な原因
@@ -7438,7 +7438,7 @@ style.toml の誤りです
 この検査は、PDF の組版（golem-typeset の `Golem.Typeset.Flow`）で行う。
 
 - メッセージ: `TOML の誤りです: <詳細>`、TOML のスキーマの誤りの文言、または値の検査の文言（`スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: <名前>`、`番号の書式が不正です: <書式>`、`塗り足しには zw を使えません`、`<キー> に使えない値です: <値>（<許す値> のどれか）`、`columns が 2 以上のときは column-gap が要ります`、`space-between は 0 以上です`、`長さの書き方が不正です: <値>（13Q や 20mm のように書きます）`、`長さは文字列で書きます`、`cmyk は 0 から 100 までの整数四つです`、`見出しの段は 1 から 6 のどれかです: <段>`、`見出しの番号の書式の {<k>} は上の階層の番号です。階層 <段> の見出しには書けません: <書式>`、`罫線の <キー> を寸法として読めません: <値>`、`罫線の length は 0 より大きい寸法です`、`罫線の weight には zw を使えません`、`罫線の weight は 0 より大きい寸法です`、`罫線の <キー> は 0 以上の寸法です`、`罫線の style に使えない値です: <値>（<許す値> のどれか）`、`罫線の <キー> には zw を使えません`、`罫線の <キー> は 0 より大きい寸法です`、`罫線の <キー> は style が <線の種類> のときには書けません`、`[notes.rule] には length が要ります`、`[notes] の mark-format が正しくありません（<理由>）: <書式>`、`lines は 1 以上の整数です: <値>`、`罫線の length と end-indent は一緒に書けません`、`罫線には表か false を書きます。true は書けません`、`[notes.rule] には <キー> を書けません。段落スタイルと見出しの罫線だけのキーです`、`段落スタイル <名前> には rule-before と rule-after を書けません`、`段落スタイル table には 0 でない indent、first-line-indent、end-indent を書けません。表のセルは字下げをしません: <キー>`、`[tables] の number には {n} などの差し込みを書きます: <書式>`、`段落スタイル <名前> の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください`、`文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: <名前>` など）。廃止した欄（`[emphasis]`、`[verse]`、`[sidenotes]` の `font` と `size`）は、書き換え先を示す文言になる。TOML のスキーマの誤りの文言は、`知らないキーです: page.bindng`、`必須のキーがありません: <経路>.<キー>`、`page.binding には文字列を書きます（整数が書かれています）` のように、文言の中に経路を書く。Golem の検査の文言には、`(page.grid.font-size)` のように経路を後ろに添え、経路が空のときは添えない。TOML の誤りの詳細も、`文字列が閉じていません`、`閉じた表にキーを足しています: page` などの日本語の文言である。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤りでは誤った値の位置、TOML の構文の誤りではその誤りの位置である。二つのキーの組み合わせの誤りは、文言が直すよう求めているキーの値の位置（`columns` と `column-gap` では `columns`）に出す。読み込んだ後の検査では、直すべき値の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置、それもなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤りでは誤った値の位置、TOML の構文の誤りではその誤りの位置である。二つのキーの組み合わせの誤りは、文言が直すよう求めているキーの値の位置（`columns` と `column-gap` では `columns`）に出す。読み込んだ後の検査では、直すべき値の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置、それもなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）。条件を加えた ADR は [golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[docs/adr/0006](adr/0006-paragraph-indent.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)、[golem-layout ADR 0009](golem-layout/adr/0009-ruby-placement.md)、[golem-driver ADR 0009](golem-driver/adr/0009-pdf-toc-page-numbers.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0011](golem-driver/adr/0011-sidenote-font.md)、[docs/adr/0014](adr/0014-in-file-settings.md)、[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)、[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)、[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)、[golem-driver ADR 0025](golem-driver/adr/0025-note-mark-size-and-format.md)、[golem-driver ADR 0032](golem-driver/adr/0032-default-heading-styles.md)、[golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)、[docs/adr/0118](adr/0118-ref-page-numerals-in-vertical-text.md)（`[numbers]` の `ref-page`）、[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)（`caption` と `sidenote` の字下げを外した）、[ADR 0188](adr/0188-headings-beyond-level-3.md)（`[headings.N]` の階層と見出しの番号の書式の `{k}`）、[ADR 0375](adr/0375-printings-format.md)（`[printings]` の `format`）、[ADR 0373](adr/0373-heading-block-alignment.md)（`[headings.N]` の `block-align`）である。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が TOML の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7520,7 +7520,7 @@ style.toml にないフォントの役割です
 組み込みの段落スタイル `code` と文字スタイル `code` の `font` が既定の役割 `code` を指し、`[fonts.code]` がない場合は、この誤りとせず、本文の役割で組む（[G08008](#g08008)、[golem-driver ADR 0017](golem-driver/adr/0017-pdf-code-blocks.md)）。
 
 - メッセージ: `style.toml にないフォントの役割です: <役割>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [golem-driver ADR 0003](golem-driver/adr/0003-pdf-heading-styles.md)（定めた）、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（段落スタイルに広げた）、[docs/adr/0014](adr/0014-in-file-settings.md)（ファイルの中の定義に広げた）。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7554,7 +7554,7 @@ style.toml にないフォントの役割です
 展開の式は評価しないので、式の中の誤りは出さない。
 
 - メッセージ: `@import は「@import パス * as 名前空間」か「@import パス { 名前, 名前 as 別名, … }」の形で書きます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Imports`）。プロジェクトの外のファイルを評価するときは、golem-eval の `Golem.Eval.File` が同じ関数で調べる。位置はその `@import` のブロック全体である
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Imports`）。プロジェクトの外のファイルを評価するときは、golem-eval の `Golem.Eval.File.Block` が同じ関数で調べる。位置はその `@import` のブロック全体である
 - ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）、[docs/adr/0142](adr/0142-import-arguments-are-not-spread.md)、[docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)（二つの形にした）、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)（別名を足した）。[golem-driver ADR 0003](golem-driver/adr/0003-pdf-heading-styles.md) と [golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md) が使用済みの番号として触れる
 
 ### 主な原因
@@ -7608,7 +7608,7 @@ LSP は出さない。
 段落スタイルの解決した `size` が、`[page.grid]` の文字の大きさを超える。
 
 - メッセージ: `段落スタイルの文字の大きさが版面の文字の大きさを超えます: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7631,7 +7631,7 @@ LSP は出さない。
 段落スタイルの `indent` と `first-line-indent` の和が負になる。
 
 - メッセージ: `段落の最初の行が版面の外に出ます。indent と first-line-indent の和を 0 以上にしてください: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0006](adr/0006-paragraph-indent.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7664,7 +7664,7 @@ style.toml のスタイルの参照が不正です
 段落スタイルの `aki-set` と、アキ量のセットの `based-on` が存在しないセットを指すか、セットの `based-on` が循環する場合も、この誤りとする。
 
 - メッセージ: `style.toml のスタイルの参照が不正です: <理由>`（ファイルの中の定義では `@style-def のスタイルの参照が不正です: <理由>`）。正規表現スタイルの理由は `正規表現スタイルの文字スタイルがありません: <名前>` か `正規表現スタイルの段落スタイルがありません: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（正規表現スタイルの参照は [docs/adr/0015](adr/0015-regex-styles.md)、アキ量のセットの参照は [docs/adr/0019](adr/0019-aki-settings.md)）。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7709,7 +7709,7 @@ style.toml のスタイルの参照が不正です
 位置は誤った値の位置である。
 
 - メッセージ: 語彙と組み合わせの誤りは `柱の内容が正しくありません: <値>。heading.<階層>.short か heading.<階層>.numbered（末尾に .last を付けられます）、title、none のどれかを、content に一つ、または even と odd の両方に書いてください`。組み合わせの誤りでは、`<値>` に書いた欄と値を並べ、どれも書いていなければ `（なし）` とする。書式の誤りは `柱の書式が正しくありません: <理由>`。どちらも誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [golem-driver ADR 0014](golem-driver/adr/0014-running-heads.md)、[golem-driver ADR 0022](golem-driver/adr/0022-running-head-formats.md)、[ADR 0188](adr/0188-headings-beyond-level-3.md)（見出しの階層を 1 から 6 に限った）
 
 ### 主な原因
@@ -7744,7 +7744,7 @@ style.toml のスタイルの参照が不正です
 部分集合の外の構文は、黙って別の意味に読まずにこの誤りとする。
 
 - メッセージ: `正規表現を解釈できません: <理由>（<段落スタイル> の <n> 番目の正規表現の <位置> 字目）`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`、照合器は golem-regex の `Golem.Regex`）。`style.toml` の検査の位置は、その正規表現スタイルの `pattern` の値の位置である。ファイルの中の `@style-def regex` は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、照合器は golem-regex の `Golem.Regex`）。`style.toml` の検査の位置は、その正規表現スタイルの `pattern` の値の位置である。ファイルの中の `@style-def regex` は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその行になる
 - ADR: [docs/adr/0015](adr/0015-regex-styles.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7804,7 +7804,7 @@ manifest.toml がありません
 位置は `size` の値の位置である。
 
 - メッセージ: `未知の判型です: <名前>。表にない判型は size = { width = "…", height = "…" } で書きます`、`判型の width と height はどちらも必須です`、`判型には zw を使えません`、`判型の幅と高さは 0 より大きい寸法です`、または未知のキーと寸法の誤りの TOML のスキーマの文言。どれも誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [golem-project ADR 0005](golem-project/adr/0005-page-size-by-dimensions.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7834,7 +7834,7 @@ manifest.toml がありません
 位置は `position` の値の位置である。
 
 - メッセージ: `未知の位置です: <位置>`。誤った箇所の経路を添える。左右固定モードの禁止値は `左右固定モードでは柱とノンブルの inside と outside を使えません。left、right、center を使います（masters.<名前>.<running-head または folio>.position）`。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7860,7 +7860,7 @@ manifest.toml がありません
 柱に使う見出しは、マスターページの `running-head` の内容で決める。
 
 - メッセージ: `[headings.<l>] の running-head は廃止しました。柱に使う見出しは [masters.<名前>] の running-head の content で指定してください`。誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [golem-driver ADR 0014](golem-driver/adr/0014-running-heads.md)
 
 ### 主な原因
@@ -7885,7 +7885,7 @@ manifest.toml がありません
 ファイルの中の段落スタイルの定義（`@style-def`）の寸法の欄も同じである。
 
 - メッセージ: `アキの量の指定が正しくありません: <理由>`。理由は `アキの量として読めません: <値>`、`未知のクラスの名前です: <名前>`、`line-end は after にだけ書けます`、`<名前> は before にだけ書けます`、`minimum、optimum、maximum の順に小さくない値を書きます`、`組み込みのアキ量のセットと同じ名前です。…`、`アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。…` などである。誤った箇所の経路を添える。`[aki-sets]` の中の型の誤りは、TOML のスキーマの文言になる。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。位置は誤った値の位置であり、組み込みのセットと同じ名前のセットではそのセットの表の見出しの位置である。`@style-def` の寸法の欄は評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。位置は誤った値の位置であり、組み込みのセットと同じ名前のセットではそのセットの表の見出しの位置である。`@style-def` の寸法の欄は評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0019](adr/0019-aki-settings.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7919,7 +7919,7 @@ manifest.toml がありません
 オプティカルカーニングは v2 以降に回した。
 
 - メッセージ: `<欄> の値が正しくありません: <値>`。`tracking` の範囲の外では `（-1000 から 10000 までです）` を添える。`kerning = "optical"` は `v1 ではオプティカルカーニングを使えません（<文字スタイル|段落スタイル> <名前> の kerning）`。値の型の誤りは、`character-styles.<名前>.kerning には文字列を書きます（整数が書かれています）` のように文言の中に経路を書く（`@style-def` では経路は `kerning` だけになる）。そのほかの文言には誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0020](adr/0020-indesign-character-features.md)、`punctuation-width` は [ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が値の型の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -7950,7 +7950,7 @@ manifest.toml がありません
 メッセージがどの欄の誤りかを示す。
 
 - メッセージ: `[lists] の <欄> が正しくありません: <理由>`。理由は `空の配列です`、`空の文字列があります`、`番号の差し込みがありません`、`番号の差し込みが二つ以上あります`、`表にない差し込みです: {x}`、`表にない表記です: {n:x}。…`、`閉じていない { があります。文字の { は \{ と書きます`、`寸法として読めません`、`負の寸法です` など。誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。位置は誤ったキーの値の位置である
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。位置は誤ったキーの値の位置である
 - ADR: [golem-driver ADR 0013](golem-driver/adr/0013-list-indents.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -8048,7 +8048,7 @@ PDF はフォントの設定がないので [G08007](#g08007) で止まるが、
 `[index]` の未知のキーは [G03006](#g03006) である。
 
 - メッセージ: `[index] の columns は 1 以上の整数です`、`[index] の column-gap が正しくありません`、`[index] の section-headings は真偽値です` のいずれか。誤った箇所の経路を添える。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [docs/adr/0025](adr/0025-index-columns.md)。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -8178,7 +8178,7 @@ TOML として読めないか、スキーマに合わない（[G03006](#g03006) 
 diagnostic の事実（JSON の `facts`）に、`gutter`、`size`、`min-gutter`、`max-size` を sp の整数で持つ。
 
 - メッセージ: `[hidden-folio] の gutter（<gutter>）が size（<size>）の半分（<半分>）より小さいため、隠しノンブルの数字が仕上がりの線を越えます（gutter を <下限> 以上にするか、size を <上限> 以下にします）`（例: `size = "6pt"`、`gutter = "2pt"` では `[hidden-folio] の gutter（0.71mm）が size（2.12mm）の半分（1.06mm）より小さいため、隠しノンブルの数字が仕上がりの線を越えます（gutter を 1.06mm 以上にするか、size を 1.41mm 以下にします）`）
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [golem-driver ADR 0041](golem-driver/adr/0041-hidden-folio-overlap-check-by-size.md)
 
 ### 主な原因
@@ -8209,7 +8209,7 @@ diagnostic の事実（JSON の `facts`）に、`gutter`、`size`、`min-gutter`
 `<値>` は書いたとおりの値である（`style.toml` では `"0zw"` のように引用符を付ける）。
 
 - メッセージ: `表のセルは字下げを掛けないので、<スタイル>.<キー> = <値> は効果がありません`（例: `表のセルは字下げを掛けないので、table.indent = "0zw" は効果がありません`）
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`、golem-evaluate の `Golem.Evaluate`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、golem-evaluate の `Golem.Evaluate`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)、[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)、[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)。お知らせにしたのは実装のときのメンテナーの判断である
 
 ### 主な原因
@@ -8470,7 +8470,7 @@ PDF/A が要らなければ、`pdfa` を消す。
 このコードは [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md) により廃止され、現在は [G03250](#g03250) を出す。
 
 - メッセージ: `[lists] の numbers の {{ と }} は廃止予定です。\{ と \} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.styleNotices`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.styleNotices`）
 - ADR: [docs/adr/0177](adr/0177-note-mark-style-and-numerals.md)
 
 ### 主な原因
@@ -8510,7 +8510,7 @@ numbers = ['\{{n}\}']
 このコードは [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md) により廃止され、現在は [G03251](#g03251) を出す。
 
 - メッセージ: `[lists] の numbers の {<見本>} は廃止予定です。{n:<名前>} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.styleNotices`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.styleNotices`）
 - ADR: [docs/adr/0177](adr/0177-note-mark-style-and-numerals.md)
 
 ### 主な原因
@@ -8550,7 +8550,7 @@ numbers = ["{n}.", "({n:lower-alpha})", "{n:kanji}、"]
 このコードは [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md) により廃止され、現在は [G03252](#g03252) を出す。
 
 - メッセージ: `柱の書式の {{ と }} は廃止予定です。\{ と \} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.styleNotices`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.styleNotices`）
 - ADR: [docs/adr/0177](adr/0177-note-mark-style-and-numerals.md)
 
 ### 主な原因
@@ -8589,7 +8589,7 @@ running-head = { position = "top-outside", content = ['\{{meta.title}\}'] }
 このコードは [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md) により廃止され、現在は [G03253](#g03253) を出す。
 
 - メッセージ: `[notes] の mark-size は廃止予定です。[character-styles.note-mark] の size に書きます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.styleNotices`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.styleNotices`）
 - ADR: [docs/adr/0177](adr/0177-note-mark-style-and-numerals.md)
 
 ### 主な原因
@@ -8635,7 +8635,7 @@ InDesign は縦組みのフレームではこの二つを適用しないが、Go
 ファイルの中の定義（`@style-def`）では、位置は `align` の引数であり、その定義を使わない。
 
 - メッセージ: `縦組みの本では、段落スタイル <名前> の align に <値> を書けません。ノドと小口は横組みの本でだけ使えます`（例: `縦組みの本では、段落スタイル quote の align に towards-spine を書けません。ノドと小口は横組みの本でだけ使えます`）
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0189](adr/0189-paragraph-alignment-spacing-and-end-indent.md)
 
 ### 主な原因
@@ -8810,7 +8810,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 `features` に配列でない値を書いた誤りは [G03006](#g03006) である。
 
 - メッセージ: `OpenType の機能の書き方が正しくありません: <文字列>（smcp、-liga、salt=2 のように書きます）`。後ろに `(character-styles.<名前>.features[<番号>])` のように経路を添える
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。位置は、`style.toml` ではその要素の値、`@style-def` ではその行である
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。位置は、`style.toml` ではその要素の値、`@style-def` ではその行である
 - ADR: [ADR 0268](adr/0268-opentype-features-on-character-styles.md)
 
 ### 主な原因
@@ -8840,7 +8840,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 誤りのある定義は捨てる。
 
 - メッセージ: `注の印の文字スタイル <名前> の position は "normal" だけを書けます（印の位置は [notes] で決まります）`。`<名前>` は印の文字スタイルの名前である
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）。位置は、`position` を書いた定義の値である。組み込みの `superscript` か `subscript` に行き着き、`style.toml` に値がなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）では、その行である
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）。位置は、`position` を書いた定義の値である。組み込みの `superscript` か `subscript` に行き着き、`style.toml` に値がなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）では、その行である
 - ADR: [ADR 0269](adr/0269-superscript-and-subscript.md)
 
 ### 主な原因
@@ -8870,7 +8870,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 エラーなので、ビルドは止まる。
 
 - メッセージ: `分綴の例外の一覧のキーが言語のタグの形ではありません: <タグ>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -8899,7 +8899,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 エラーなので、ビルドは止まる。
 
 - メッセージ: `分綴の例外の語には字と - だけを書きます: <語>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -8928,7 +8928,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 エラーなので、ビルドは止まる。
 
 - メッセージ: `分綴の例外の語の - が端にあるか、二つ続いています: <語>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -8956,7 +8956,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 エラーなので、ビルドは止まる。
 
 - メッセージ: `同じ語を二度書いています: <語>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -8984,7 +8984,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 エラーなので、ビルドは止まる。
 
 - メッセージ: `大文字と小文字だけが違う言語のタグの一覧が二つあります: <タグ>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）、評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
 
 ### 主な原因
@@ -9135,7 +9135,7 @@ HarfBuzz が読めるほかの形（`kern[3:5]` のような範囲、`aalt=on` �
 位置はその書式の値である。
 
 - メッセージ: `[lists] の numbers の {{ と }} は使えません。\{ と \} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.parseStyle`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.parseStyle`）
 - ADR: [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)
 
 ### 主な原因
@@ -9179,7 +9179,7 @@ numbers = ['\{{n}\}']
 位置はその書式の値である。
 
 - メッセージ: `[lists] の numbers の {<見本>} は使えません。{n:<名前>} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.parseStyle`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.parseStyle`）
 - ADR: [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)
 
 ### 主な原因
@@ -9221,7 +9221,7 @@ numbers = ["{n}.", "({n:lower-alpha})", "{n:kanji}、"]
 位置はその行の値である。
 
 - メッセージ: `柱の書式の {{ と }} は使えません。\{ と \} と書きます: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.parseStyle`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.parseStyle`）
 - ADR: [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)
 
 ### 主な原因
@@ -9264,7 +9264,7 @@ running-head = { position = "top-outside", content = ['\{{meta.title}\}'] }
 位置は `mark-size` の値である。
 
 - メッセージ: `[notes] の mark-size は使えません。[character-styles.<印の文字スタイル>] の size に移します`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.parseStyle`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.parseStyle`）
 - ADR: [ADR 0344](adr/0344-revise-retire-legacy-style-formats.md)
 
 ### 主な原因
@@ -9307,7 +9307,7 @@ size = "0.65zw"
 位置は後の宣言のキーである。
 
 - メッセージ: `値の名前を重複して登録しています: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Resolve`）
 - ADR: [docs/adr/0346](adr/0346-revise-named-layout-values.md)
 
 ### 主な原因
@@ -9333,7 +9333,7 @@ size = "0.65zw"
 位置は宣言のキーである。
 
 - メッセージ: `値の名前が正しくありません: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Resolve`）
 - ADR: [docs/adr/0346](adr/0346-revise-named-layout-values.md)
 
 ### 主な原因
@@ -9358,7 +9358,7 @@ size = "0.65zw"
 位置は宣言の値である。
 宣言の右辺に書いた名前の宣言がない場合と、種類が違う場合は、このコードではなく G03257 と G03258 である（[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)）。
 
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Resolve`、`Golem.Project.Style.Local`）
 - ADR: [docs/adr/0346](adr/0346-revise-named-layout-values.md)、[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)
 
 ### 主な原因
@@ -9383,7 +9383,7 @@ size = "0.65zw"
 位置は参照した値である。
 
 - メッセージ: `値の名前がありません: <名前>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Resolve`、`Golem.Project.Style.Local`）
 - ADR: [docs/adr/0346](adr/0346-revise-named-layout-values.md)、[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)
 
 ### 主な原因
@@ -9408,7 +9408,7 @@ size = "0.65zw"
 位置は参照した値である。
 
 - メッセージ: `値 <名前> の種類が違います: 要求 <種類>、実際 <種類>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Resolve`、`Golem.Project.Style.Local`）
 - ADR: [docs/adr/0346](adr/0346-revise-named-layout-values.md)、[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)
 
 ### 主な原因
@@ -9464,7 +9464,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 位置は `instance` の値である。
 
 - メッセージ: `fonts.<役割>.instance には文字列を書きます（<型>が書かれています）`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0358](adr/0358-font-instance-selection.md)
 
 ### 主な原因
@@ -9489,7 +9489,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 位置は `axes` の値である。
 
 - メッセージ: `axes には軸のタグと数の表を書きます（{ wght = 650 } のように書きます） (fonts.<役割>.axes)`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0358](adr/0358-font-instance-selection.md)
 
 ### 主な原因
@@ -9514,7 +9514,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 位置はその軸の値である。
 
 - メッセージ: `軸の値には数を書きます (fonts.<役割>.axes.<タグ>)`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0358](adr/0358-font-instance-selection.md)
 
 ### 主な原因
@@ -9539,7 +9539,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 位置はその軸の値である。
 
 - メッセージ: `軸の値には有限の数を書きます (fonts.<役割>.axes.<タグ>)`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0358](adr/0358-font-instance-selection.md)
 
 ### 主な原因
@@ -9566,7 +9566,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 刷は一行に一つなので、書式に改行は書けない。
 
 - メッセージ: `[printings] の format が正しくありません（改行は書けません） (printings.format)`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9591,7 +9591,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（表にない欄です: {<名前>}）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9620,7 +9620,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 刷の書式の欄は、どれも文字の欄なので、表記を書けない。
 
 - メッセージ: `[printings] の format が正しくありません（数でない差し込みには表記を書けません: {<欄>}）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9647,7 +9647,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（閉じていない { があります。文字の { は {{ と書きます）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)（文言）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9673,7 +9673,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（対応する { のない } があります。文字の } は }} と書きます）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md)（文言）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9699,7 +9699,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（空の差し込み {} があります）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0428](adr/0428-recommend-doubled-braces-for-the-empty-printings-field.md)（直し方）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9725,7 +9725,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（\ の後には {、}、\ のどれかを書きます: \<字>）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9752,7 +9752,7 @@ HTML、EPUB、プレーンテキストの注は本の通し番号になる。
 書式に二つ以上の誤りがあるときは、改行を先に、残りは書式の前から読んで最初に出会う誤りのコードを一つだけ出す（[docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)）。
 
 - メッセージ: `[printings] の format が正しくありません（書式の末尾に \ があります。文字の \ は \\ と書きます）: <書式>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）
 - ADR: [docs/adr/0413](adr/0413-new-codes-for-font-axes-and-printing-formats.md)（定めた）、[docs/adr/0375](adr/0375-printings-format.md)
 
 ### 主な原因
@@ -9922,7 +9922,7 @@ file、line、character と原稿の文書順を確かめる。
 `[notes]` の `numbering = "page"`（[ADR 0383](adr/0383-page-local-note-numbers.md)）は、この誤りにならない。
 
 - メッセージ: `章末の注にはページごとの番号を使えません。[endnotes] の numbering には "chapter"、"file"、"book" のどれかを書きます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.endnoteChecks`）。位置は `numbering` の値である
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.endnoteChecks`）。位置は `numbering` の値である
 - ADR: [docs/adr/0412](adr/0412-a-separate-channel-for-endnotes.md)
 
 ### 主な原因
@@ -10003,7 +10003,7 @@ manifest.toml の fonts の値の誤りです
 `style.toml` のほかの誤りと同じく、位置は誤った値である。
 
 - メッセージ: `generic-family に使えない値です: <値>（serif, sans-serif, monospace のどれか）`、または文字列でない値について TOML のスキーマの誤りの文言（`<経路> には文字列を書きます（<型>が書かれています）`）。前者には ` (fonts.body.generic-family)` のように経路を後ろに添える
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [docs/adr/0423](adr/0423-generic-font-families-for-html-and-epub.md)
 
 ### 主な原因
@@ -10119,7 +10119,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 `style.toml` を読むときに出すので、`golem check` と LSP でも出る。
 
 - メッセージ: `フレーム <名前> は矩形のキー（x、y、width、height）と path の両方を持っています。どちらか一方を書きます`、`フレーム <名前> は矩形のキー（x、y、width、height）も path も持っていません。どちらか一方を書きます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -10145,7 +10145,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 位置はフレームの表である。
 
 - メッセージ: `フレーム <名前> の矩形のキーが足りません: <足りないキー>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -10170,7 +10170,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 位置は `path` の値である。
 
 - メッセージ: `フレーム <名前> の path に閉じていない部分パスがあります。部分パスを Z で閉じます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -10196,7 +10196,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 位置は `x-from` の値である。
 
 - メッセージ: `左右固定モードではフレームの x-from に inside と outside を使えません。left を使います（frames.<名前>.x-from）`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -10221,7 +10221,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 `golem check` と LSP でも出る。
 
 - メッセージ: `[frames] にないフレームの名前です: <名前>`（`@frame`）、`マスター <マスター> の frames に、[frames] にないフレームの名前があります: <名前>`（マスターページ）
-- 段階とモジュール: プロジェクト（`@frame` は golem-evaluate の `Golem.Evaluate`、マスターページは golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（`@frame` は golem-evaluate の `Golem.Evaluate`、マスターページは golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
 
 ### 主な原因
@@ -10249,7 +10249,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 位置はその `@import` のブロック全体である。
 
 - メッセージ: `「@import パス as 名前空間」の形は使えません。「@import <パス> * as <名前空間>」と書きます`。パスは書いたとおり（文字列なら引用符を含めて）示す
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Imports`）。プロジェクトの外のファイルを評価するときは、golem-eval の `Golem.Eval.File` が同じ関数で調べる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Imports`）。プロジェクトの外のファイルを評価するときは、golem-eval の `Golem.Eval.File.Block` が同じ関数で調べる
 - ADR: [docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)
 
 ### 主な原因
@@ -10277,7 +10277,7 @@ title-format を書式として読めません
 位置は `style.toml` の値か、`@style-def` の行である。
 
 - メッセージ: `title-format を書式として読めません: <理由>`。`style.toml` では、末尾にキーの道筋（`(headings.1.title-format)` など）を添える。`@style-def` では、`@style-def の値が不正です: ` の後に続く
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）、`@style-def` は評価（golem-eval の `Golem.Eval.Settings`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Types`）、`@style-def` は評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)
 
 ### 主な原因
@@ -10388,7 +10388,7 @@ title-format を書式として読めません
 この輪郭を指す図版は、矩形の除外領域で組み、[G02285](#g02285) は出さない。
 
 - メッセージ: `輪郭 <名前> のパスを読めません: <理由>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)
 
 ### 主な原因
@@ -10418,7 +10418,7 @@ title-format を書式として読めません
 エラーの後は、その段落スタイルの段落を、二つのキーが無いものとして組む。
 
 - メッセージ: `段落スタイル <名前> は drop-lines と fit-characters の両方を持っています。どちらか一方を書きます`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0466](adr/0466-fit-characters.md)
 
 ### 主な原因
@@ -10445,7 +10445,7 @@ title-format を書式として読めません
 エラーの後は、`paragraph-style` を省いたものとして見出しを組む。
 
 - メッセージ: `見出しの paragraph-style が指す段落スタイル <名前> がありません`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
 - ADR: [root ADR 0468](adr/0468-paragraph-styles-for-headings-and-lists.md)
 
 ### 主な原因
@@ -10619,7 +10619,7 @@ title-format を書式として読めません
 出力は変えず、字面が重なるまま組む。
 
 - メッセージ: 段落スタイルでは `段落スタイル <名前> の行送り（line-pitch）が文字の大きさ（size）より小さいので、この段落スタイルの段落は行の字面が重なります`、見出しでは `見出し <階層> の行送り（段落スタイル <名前> の line-pitch）が文字の大きさ（size）より小さいので、二行以上の見出しは行の字面が重なります`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style`）
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Fonts`）
 - ADR: [root ADR 0489](adr/0489-warn-when-a-line-pitch-is-smaller-than-the-size.md)
 
 ### 主な原因

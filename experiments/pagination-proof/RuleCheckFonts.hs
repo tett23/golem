@@ -8,7 +8,9 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry)
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Grid (..), Page (..), ParaStyleDef (..), RuleSpec (..), Style (..), dimToSp, paraStyle)
 import Golem.Syntax
 
 -- | `RuleCheck.check`, with `lengthOf`, `outStart` and `outEnd`.

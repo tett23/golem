@@ -52,7 +52,7 @@ import Golem.Layout.Sidenotes
 import Golem.Layout.Table
 import Golem.Layout.Wrap
 import Golem.Length (zwToSp)
-import Golem.Project.Style (Dim (..), HeadingBlockAlign (..), dimToSp)
+import Golem.Project.Style.Types (Dim (..), HeadingBlockAlign (..), dimToSp)
 import Golem.Syntax (FileId (..), mkSpan)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Hedgehog

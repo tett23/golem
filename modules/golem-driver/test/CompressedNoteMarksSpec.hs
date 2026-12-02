@@ -4,7 +4,7 @@ module CompressedNoteMarksSpec (compressedNoteMarksTests) where
 import Data.ByteString qualified as BS
 import Data.Text.Encoding qualified as TE
 import Golem.Length (Sp (..))
-import Golem.Project.Style (dimToSp, parseDim)
+import Golem.Project.Style.Types (dimToSp, parseDim)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit

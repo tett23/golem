@@ -24,7 +24,10 @@ import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (importsOf)
 import Golem.Project.Paths (PathError (..))
-import Golem.Project.Style (LineBreaks (..), LocalStyles (..), RegexStyleDef (..), Style (..), dimToSp, paraLineBreaks, parseDim, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalStyles (..))
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (LineBreaks (..), RegexStyleDef (..), Style (..), dimToSp, parseDim)
 import Golem.Syntax
 import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen

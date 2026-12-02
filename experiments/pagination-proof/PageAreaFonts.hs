@@ -8,7 +8,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Rect (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim (..), Grid (..), GridPosition (..), Page (..), PageLayout (..), Style (..), dimToSp, pageTrimSize)
 import Golem.Syntax
 
 -- | `HeadingBlock.roundHalfEven`.

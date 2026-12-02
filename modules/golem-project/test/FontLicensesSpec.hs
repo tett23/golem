@@ -6,7 +6,10 @@ import Data.List (subsequences)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Project.Manifest (Targets (..), WebFonts (..), embedsFonts)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
+import Golem.Project.Style.Schema (styleSchema)
+import Golem.Project.Style.Types (FontRole (..), Style (..))
 import Golem.Project.TomlSchema
 import Golem.Syntax
 import Test.Tasty

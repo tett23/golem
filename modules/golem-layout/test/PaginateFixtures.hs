@@ -23,7 +23,7 @@ import Data.Set qualified as Set
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide (keptNeed, nextNeed)
 import Golem.Layout.Paginate.State (Env (..))
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (SrcSpan)
 
 -- | The flow on pages of @columns@ columns of @capacity@ grid lines each.

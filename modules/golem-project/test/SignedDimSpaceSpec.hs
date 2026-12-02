@@ -8,7 +8,8 @@ import Data.Char (isSpace)
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim (..), parseDim, parseSignedDim)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

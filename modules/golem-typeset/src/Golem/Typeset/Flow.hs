@@ -161,6 +161,7 @@ import Golem.Layout.Sidenotes (SidenoteError (..), placeSidenotes)
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..), layoutTable)
 import Golem.Layout.Wrap (Exclusion (..), PlacedOutline (..), exclusion, lineTake, outlinedExclusion, placeOutline)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, gutterSide, gutterSideFor, pageGeometry, pgBindingRight, sidenoteAreaFor, spreadPartner, typeAreaFor)
+import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals (circled)
 import Golem.Numerals.Format (renderMarkFormat)
@@ -173,7 +174,10 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.PathData (outlineScale)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style
+import Golem.Project.Style.Checks (fitCharacters)
+import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
+import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
+import Golem.Project.Style.Types (BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), IndexStyle (..), KeepParts (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), OpeningIndent (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningPart (..), RunningRef (..), SidenoteStyle (..), Style (..), Swatch (..), borderStyleAt, charStyle, defaultAkiSetName, dimToSp, endnoteStyle, frameShape, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, listBullets, noteStyleFor, outlinePath, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing, tocStyleName)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes)
@@ -575,7 +579,7 @@ columns @column-gap@ apart, rounded down to sp.
 indexColumnSet :: Style -> PageGeometry -> Maybe ColumnSet
 indexColumnSet style geom = do
   ix <- stIndex style
-  -- at most the largest Int (Golem.Project.Style)
+  -- at most the largest Int (Golem.Project.Style.Types)
   n <- fromIntegral <$> ixColumns ix
   let ta = pgTypeArea geom
       w = if pgVertical geom then rectH ta else rectW ta

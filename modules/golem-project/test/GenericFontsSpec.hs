@@ -7,7 +7,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Project.Manifest
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (FontRole (..), GenericFamily (..), Style (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

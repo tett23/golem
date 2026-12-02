@@ -14,7 +14,7 @@ import Golem.Layout.Look (Look (..))
 import Golem.LayoutSpec (Rect (..), columnsFor)
 import Golem.Length (Sp (..))
 import Golem.Pdf (spToPt)
-import Golem.Project.Style (dimToSp, parseDim)
+import Golem.Project.Style.Types (dimToSp, parseDim)
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support

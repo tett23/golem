@@ -1,0 +1,108 @@
+-- | The helpers that read style.toml and the values of its enumerations, which the decoder and the schema share (docs/adr ADR 0169, root ADR 0497).
+module Golem.Project.Style.Read
+  ( withValue,
+    optKeyAt,
+    reqKeyAt,
+    textAt,
+    keyPosition,
+    kentenShapeNames,
+    enumKey,
+    baseSpacingValues,
+    bindingValues,
+    groupAlignValues,
+    keepPartsValues,
+    kinsokuValues,
+    leaderValues,
+    lineBreaksValues,
+    markShapeValues,
+    markerValues,
+    monoAlignValues,
+    numberingValues,
+    overhangOntoValues,
+    pageBreakValues,
+    placementValues,
+    refPageValues,
+    sideValues,
+    verticalValues,
+    writingModeValues,
+    captionPositionValues,
+    alignValues,
+  )
+where
+
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Toml.Schema
+import Toml.Semantics (valueAnn)
+import Prelude hiding (fail)
+
+{- | 'fromValue' and then a check of what it read, which fails at the
+value (golem-project ADR 0008).
+-}
+withValue :: (FromValue a) => (l -> a -> Matcher l b) -> Value' l -> Matcher l b
+withValue k v = fromValue v >>= k (valueAnn v)
+
+-- | An optional key with the position of its value.
+optKeyAt :: (FromValue a) => Text -> ParseTable l (Maybe (l, a))
+optKeyAt k = optKeyOf k (\v -> (valueAnn v,) <$> fromValue v)
+
+-- | A required key with the position of its value.
+reqKeyAt :: (FromValue a) => Text -> ParseTable l (l, a)
+reqKeyAt k = reqKeyOf k (\v -> (valueAnn v,) <$> fromValue v)
+
+-- | 'optKeyAt' of a string.
+textAt :: Text -> ParseTable l (Maybe (l, Text))
+textAt = optKeyAt
+
+-- | The position of the value of a key of a table; the table's own without it.
+keyPosition :: Value' l -> Text -> l
+keyPosition v k = case v of
+  Table' l (MkTable t) -> maybe l (valueAnn . snd) (Map.lookup k t)
+  _ -> valueAnn v
+
+{- | The names of the shapes of kenten, in [kenten shape=...] and in
+[composition] kenten (golem-driver ADR 0019): those of CSS
+text-emphasis-style.
+-}
+kentenShapeNames :: [Text]
+kentenShapeNames = ["sesame", "open-sesame", "dot", "open-dot", "circle", "open-circle", "double-circle", "open-double-circle", "triangle", "open-triangle"]
+
+enumKey :: Text -> [Text] -> ParseTable l (Maybe Text)
+enumKey k allowed =
+  optKeyOf k $ withValue $ \l x ->
+    if x `notElem` allowed
+      then failAt l (T.unpack (k <> " に使えない値です: " <> x <> "（" <> T.intercalate ", " allowed <> " のどれか）"))
+      else pure x
+
+{- | The values of the enumerations of style.toml, written once for the
+decoder and the schema (docs/adr ADR 0169).
+-}
+bindingValues, writingModeValues, lineBreaksValues, pageBreakValues, monoAlignValues, groupAlignValues, baseSpacingValues, overhangOntoValues, kinsokuValues, keepPartsValues, sideValues, markerValues, verticalValues, refPageValues, placementValues, numberingValues, markShapeValues, leaderValues :: [Text]
+bindingValues = ["right", "left"]
+writingModeValues = ["vertical", "horizontal"]
+lineBreaksValues = ["join", "keep"]
+pageBreakValues = ["recto", "any"]
+monoAlignValues = ["center", "start"]
+groupAlignValues = ["1:2:1", "0:1:0", "center", "start"]
+baseSpacingValues = ["1:2:1", "0:1:0", "center"]
+overhangOntoValues = ["kana", "none"]
+kinsokuValues = ["strict", "loose"]
+keepPartsValues = ["column", "page", "spread"]
+sideValues = ["outside", "left", "right"]
+markerValues = ["number", "symbol", "none"]
+verticalValues = ["kanji", "kanji-digits", "tcy", "auto", "auto-digits"]
+refPageValues = verticalValues <> ["sideways"]
+placementValues = ["page-foot", "chapter-end"]
+numberingValues = ["chapter", "file", "book", "page"]
+-- [notes] mark-shape (docs/adr/0381): "flat" alone; the usual marks are set without the key
+markShapeValues = ["flat"]
+leaderValues = ["dots", "none"]
+
+-- | [tables] caption-position (docs/adr/0262).
+captionPositionValues :: [Text]
+captionPositionValues = ["above", "below"]
+
+-- | The values of align, in the order of 'ParaAlign' (docs/adr/0189).
+alignValues :: [Text]
+alignValues = ["left", "center", "right", "left-justified", "center-justified", "right-justified", "fully-justified", "towards-spine", "away-from-spine", "distributed"]

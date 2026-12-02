@@ -4,7 +4,8 @@ module HyphenationExceptionsSpec (tests) where
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Composition (..), Style (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

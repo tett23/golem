@@ -118,6 +118,7 @@ test-suite golem-typeset-test
     , golem-doc
     , golem-font
     , golem-layout
+    , golem-length
     , golem-layout-spec
     , golem-pdf
     , golem-project

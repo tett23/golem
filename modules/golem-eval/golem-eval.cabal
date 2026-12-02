@@ -38,6 +38,7 @@ library
     , bytestring    >=0.11 && <0.13
     , containers    >=0.6  && <0.8
     , golem-doc
+    , golem-length
     , golem-numerals
     , golem-parser
     , golem-project

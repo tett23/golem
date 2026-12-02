@@ -38,15 +38,25 @@ import Golem.Layout.Paginate
 import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), placeRubyAtEdges, rubyStyleWith)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
-import Golem.Length (zwToSp)
+import Golem.Length
+  ( Sp (..),
+    zwToSp,
+  )
 import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
 import Golem.Preflight (OverfullLine (..), overfullLine)
 import Golem.Preflight.View qualified as V
 import Golem.Project
-import Golem.Project.Feature (normalFeatures, parseFeature)
-import Golem.Project.Style
+import Golem.Project.Feature
+  ( Feature (..),
+    FeatureSite (..),
+    normalFeatures,
+    parseFeature,
+  )
+import Golem.Project.Style.Local (LocalStyles (..))
+import Golem.Project.Style.Resolve (charSizeSource)
+import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), Grid (..), GridAlignment (..), HiddenFolio (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow

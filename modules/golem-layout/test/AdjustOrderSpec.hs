@@ -23,7 +23,7 @@ import Golem.Doc.IR qualified as IR
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (Look (..), noBoxSource)
-import Golem.Project.Style (adjustPlaceNames)
+import Golem.Project.Style.Types (adjustPlaceNames)
 import Golem.TestSupport.Enum
 import LineBreakEnum
 import LineBreakInvariants (lineEnd)

@@ -26,7 +26,10 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST qualified as A
-import Golem.Project.Style
+import Golem.Project.Feature (Feature (..), FeatureSite (..))
+import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDefWithValues, withLocalStyles)
+import Golem.Project.Style.Types (CharStyleDef (..), ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), captionZeroIndentKeys, singlePage)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 

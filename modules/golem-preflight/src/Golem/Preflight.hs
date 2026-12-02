@@ -24,12 +24,13 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Color qualified as Color
+import Golem.Length (Sp)
 import Golem.Length qualified as L
 import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.Rules
 import Golem.Preflight.View
-import Golem.Project.Style (Sp, sizeSourcePath, sizeSourceText)
+import Golem.Project.Style.Resolve (sizeSourcePath, sizeSourceText)
 import Golem.Syntax
 import Golem.Syntax.Text (tshow)
 

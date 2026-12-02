@@ -9,7 +9,8 @@ module Fixtures
 where
 
 import Golem.LayoutSpec
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (Dim (..), Grid (..), GridAlignment (..), GridPosition (..), Style (..))
 import Golem.Syntax
 import Numeric.Natural (Natural)
 

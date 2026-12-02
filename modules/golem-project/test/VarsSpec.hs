@@ -6,7 +6,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time.Calendar (fromGregorian)
 import Golem.Project
-import Golem.Project.Style (RunningPart (..), RunningRef (..), parseRunningFormat)
+import Golem.Project.Style.Types (RunningPart (..), RunningRef (..), parseRunningFormat)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

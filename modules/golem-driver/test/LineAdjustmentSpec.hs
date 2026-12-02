@@ -13,7 +13,7 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
 import Golem.Layout.KnuthPlass (Line (..), placeLine)
-import Golem.Project.Style (Sp)
+import Golem.Length (Sp)
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support

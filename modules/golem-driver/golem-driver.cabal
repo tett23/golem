@@ -364,6 +364,7 @@ test-suite golem-driver-parallel-test
     , golem-doc
     , golem-driver
     , golem-layout
+    , golem-length
     , golem-layout-spec
     , golem-pdf
     , golem-project

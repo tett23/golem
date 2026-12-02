@@ -71,6 +71,7 @@ import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
 import Golem.Evaluate.TitleFormats (localTitleFormatDiagnostics, resolveTitleFormats, titleFormatSetDiagnostics, titleFormatStyleDiagnostics, titleFormatsOf)
 import Golem.Evaluate.Verse (numberVerseDocument)
+import Golem.Length (Sp (..))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (ReadFailure (..), checkText, readInfo, readSourceFile, readTableSource)
@@ -80,7 +81,11 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle, styleNotices)
+import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
+import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
