@@ -25,9 +25,7 @@ module Golem.Driver
     evaluateLoose,
     functionPaths,
     loadBibliography,
-    pdfStructure,
     manuscriptLines,
-    pdfLeafTexts,
     metadataValues,
     epubConfig,
     Evaluated (..),
@@ -1102,35 +1100,6 @@ manuscriptLines opts = do
               result <- masterFlowText (optFonts opts) (pdfInputOf opts e (evStyleFile e) book bib)
               pure (either failure Right result)
         _ -> pure (failure (evDiagnostics e))
-
-{- | The structure tree of the PDF of a project as text (docs/adr ADR 0183),
-for the tests: what the PDF would be tagged with.
--}
-pdfStructure :: BuildOptions -> IO (Either [Diagnostic] Text)
-pdfStructure opts = do
-  ev <- evaluateProjectWith (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
-  case ev of
-    Left f -> pure (Left (pfDiagnostics f))
-    Right e -> case evBook e of
-      Nothing -> pure (Left (evDiagnostics e))
-      Just book -> do
-        (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
-        renderPdfStructure golemVersion (optFonts opts) (pdfInputOf opts e (evStyleFile e) book bib)
-
-{- | Each leaf of the structure tree of the PDF of a project with the
-text it draws in the order of the content streams and the text of its
-glyphs in the order of the text, for the tests (docs/adr ADR 0227).
--}
-pdfLeafTexts :: BuildOptions -> IO (Either [Diagnostic] [(P.LeafId, Text, Text)])
-pdfLeafTexts opts = do
-  ev <- evaluateProjectWith (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
-  case ev of
-    Left f -> pure (Left (pfDiagnostics f))
-    Right e -> case evBook e of
-      Nothing -> pure (Left (evDiagnostics e))
-      Just book -> do
-        (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
-        renderPdfLeafTexts golemVersion (optFonts opts) (pdfInputOf opts e (evStyleFile e) book bib)
 
 -- | Removes a folder and what it holds, if it is there.
 cleanDir :: FilePath -> IO ()
