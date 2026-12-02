@@ -38,7 +38,7 @@ def model (shape : Nat → Option Nat) : FlowModel Nat :=
 def m : FlowModel Nat := model body
 
 def call : Region → Int → (Nat → Option Nat) → Nat → List Nat → PartsCall Nat := fun _ _ _ _ _ =>
-  { compose := fun _ _ _ => [], combine := fun _ b _ _ => b, afterUnits := fun _ _ _ => [], items := 0,
+  { compose := fun _ _ _ => [], part := fun _ _ _ => ([], []), combine := fun _ cl _ _ _ => cl.length, afterUnits := fun _ _ _ => [], items := 0,
     lastWanted := 0, follows := fun _ => true, hold := id, keep := defaultKeep }
 
 def store (k v : Nat) : Nat → Option Nat := adjustBeside (fun _ => v) k body

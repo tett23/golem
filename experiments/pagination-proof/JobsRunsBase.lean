@@ -125,11 +125,20 @@ theorem step_held (keepAfter sp : Nat) (probe : St → Nat × Bool) (s : St) :
 it stores in the table is the source with the lines committed before the
 part and the lines composed for it (`combined`); the table reads of a value
 its number of lines (`size`).  `combine a` is `combined` of the call `a`,
-and `CallArgs` is what a call reads besides the hold and the combination. -/
+and `CallArgs` is what a call reads besides the hold and the combination:
+the part composed (`composeAt`), and what `numberedLines` numbers its rows
+from.  The rows of the call (`compose`) are the part's lines numbered as
+`numberedLines` numbers them, one row for each line. -/
 
-/-- What one call of `paragraph` reads besides the hold and `combined`. -/
+/-- What one call of `paragraph` reads besides the hold and `combined`:
+    `part at' b start` is the lines and the breaks of the part composed at
+    the cursor `at'` after `b` lines from the item `start` (`tailComposed`),
+    `firstId` the id `numberedLines` numbers its rows from, and `itemAfter
+    at' b start k` the item after the break of its line `k`. -/
 structure CallArgs where
-  compose : St → Nat → Nat → List (Line × Nat)
+  part : St → Nat → Nat → List Line × List Nat
+  firstId : St → Nat → Nat → Nat
+  itemAfter : St → Nat → Nat → Nat → Nat
   afterUnits : St → Nat → Nat → List Nat
   items : Nat
   lastWanted : Nat
@@ -139,37 +148,61 @@ structure CallArgs where
   probe : St → Nat × Bool
   keep : Keep
 
-/-- What `combined` has: the `b` lines committed (`countBefore`) and those
-    the part composes. -/
-def CombineSize {α : Type} (size : α → Nat) (combine : CallArgs → St → Nat → Nat → α → α) : Prop :=
-  ∀ a at' b start v, size (combine a at' b start v) = b + (a.compose at' b start).length
+theorem zip_same_length {β γ : Type} : ∀ (a : List β) (b : List γ), a.length = b.length → (a.zip b).length = a.length
+  | [], _, _ => rfl
+  | _ :: _, [], h => by cases h
+  | _ :: as, _ :: bs, h => by
+    simp only [List.zip_cons_cons, List.length_cons]
+    rw [zip_same_length as bs (by simpa using h)]
+
+/-- The rows `numberedLines` gives the part (`zip [0 ..] (zip ids ls)`,
+    `[0 ..]` cut at the number of lines): the line `k` with the id `firstId
+    + k`, and the item after its break. -/
+def CallArgs.compose (a : CallArgs) (at' : St) (b start : Nat) : List (Line × Nat) :=
+  ((ids 0 (a.part at' b start).1.length).zip
+      ((ids (a.firstId at' b start) (a.part at' b start).1.length).zip (a.part at' b start).1)).map
+    fun e => ({ e.2.2 with id := e.2.1 }, a.itemAfter at' b start e.1)
+
+/-- A row for each line of the part. -/
+theorem root_adr0352_i5_call_rows (a : CallArgs) (at' : St) (b start : Nat) :
+    (a.compose at' b start).length = (a.part at' b start).1.length := by
+  simp only [CallArgs.compose, List.length_map]
+  rw [zip_same_length _ _ (by rw [ids_length, zip_same_length _ _ (by rw [ids_length]), ids_length]), ids_length]
+
+/-- What `combined` has: the lines committed (`countBefore` of them) and
+    the rows the part composes. -/
+def CombineSize {α : Type} (size : α → Nat) (combine : CallArgs → St → List Line → List Nat → Nat → α → α) : Prop :=
+  ∀ a at' cl br start v, size (combine a at' cl br start v) = cl.length + (a.compose at' cl.length start).length
 
 /-- The call: the value stored is `combine a`, and the hold is `held`. -/
-def CallArgs.call {α : Type} (combine : CallArgs → St → Nat → Nat → α → α) (a : CallArgs) : PartsCall α :=
-  { compose := a.compose, combine := combine a,
+def CallArgs.call {α : Type} (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (a : CallArgs) :
+    PartsCall α :=
+  { compose := a.compose, part := a.part, combine := combine a,
     afterUnits := a.afterUnits, items := a.items, lastWanted := a.lastWanted, follows := a.follows,
     hold := held a.keepAfter a.span a.probe, keep := a.keep }
 
 /-- The premise `callHold`. -/
-theorem root_adr0352_i5_call_hold {α : Type} (combine : CallArgs → St → Nat → Nat → α → α) (a : CallArgs) (s : St) :
-    Step s ((a.call combine).hold s) [] [] :=
+theorem root_adr0352_i5_call_hold {α : Type} (combine : CallArgs → St → List Line → List Nat → Nat → α → α)
+    (a : CallArgs) (s : St) : Step s ((a.call combine).hold s) [] [] :=
   step_held _ _ _ s
 
-/-- The premise `callSize`, where `combine` has the lines `CombineSize` asks for. -/
-theorem root_adr0352_i5_call_size {α : Type} (size : α → Nat) (combine : CallArgs → St → Nat → Nat → α → α)
-    (hcomb : CombineSize size combine) (a : CallArgs) (at' : St) (b start : Nat) (v : α) :
-    size ((a.call combine).combine at' b start v) = b + ((a.call combine).compose at' b start).length :=
-  hcomb a at' b start v
+/-- The premise `callSize`, where `combine` has the lines `CombineSize` asks
+    for: the part has a line for each row by `root_adr0352_i5_call_rows`. -/
+theorem root_adr0352_i5_call_size {α : Type} (size : α → Nat)
+    (combine : CallArgs → St → List Line → List Nat → Nat → α → α)
+    (hcomb : CombineSize size combine) (a : CallArgs) : (a.call combine).Sized size :=
+  ⟨hcomb a, fun at' b start => Nat.le_of_eq (root_adr0352_i5_call_rows a at' b start)⟩
 
 /-- `combine` on a value type whose number of lines `setLines v n` sets
     (the number of lines itself, `fun _ n => n`, in
     `JobsRunsBaseBoundary.lean`). -/
-def setCombine {α : Type} (setLines : α → Nat → α) (a : CallArgs) (at' : St) (b start : Nat) (v : α) : α :=
-  setLines v (b + (a.compose at' b start).length)
+def setCombine {α : Type} (setLines : α → Nat → α) (a : CallArgs) (at' : St) (cl : List Line) (_ : List Nat)
+    (start : Nat) (v : α) : α :=
+  setLines v (cl.length + (a.compose at' cl.length start).length)
 
 theorem root_adr0352_i5_set_combine_size {α : Type} (size : α → Nat) (setLines : α → Nat → α)
     (hset : ∀ v n, size (setLines v n) = n) : CombineSize size (setCombine setLines) :=
-  fun _ _ _ _ _ => hset _ _
+  fun _ _ _ _ _ _ => hset _ _
 
 /-! ### The base of the run
 
@@ -234,7 +267,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
+    (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -280,8 +313,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
     (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses)
     (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) hfig
     (fun _ _ _ _ _ _ _ _ _ s => root_adr0352_i5_call_hold combine _ s)
-    (fun _ _ _ _ _ _ _ _ _ at' b start v =>
-      root_adr0352_i5_call_size m.size combine hcomb _ at' b start v)
+    (fun _ _ _ _ _ _ _ _ _ => root_adr0352_i5_call_size m.size combine hcomb _)
     hverses vkeys
     (fun _ _ _ _ _ p index => root_adr0352_i5_base_controls unitAt startBreak p index)
     typed (fun _ _ _ _ => rfl) t cursor jobs t' s hshape hinc hjobs h0 h

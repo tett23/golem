@@ -25,7 +25,7 @@ def body : Nat → Option Nat := fun k => match k with | 2 => some 2 | 3 => some
 def runOf (owner : Nat) (units : List (Nat × Option Nat)) : EngineRun Nat :=
   { current := kinds, count := 7, owner := owner, size := id, units := units, next := 10,
     call := fun _ _ _ _ _ =>
-      { compose := fun _ _ _ => [], combine := fun _ b _ _ => b, afterUnits := fun _ _ _ => [], items := 0,
+      { compose := fun _ _ _ => [], part := fun _ _ _ => ([], []), combine := fun _ cl _ _ _ => cl.length, afterUnits := fun _ _ _ => [], items := 0,
         lastWanted := 0, follows := fun _ => true, hold := id, keep := defaultKeep } }
 
 def first1 : EngineRun Nat := runOf 1 [(1, none)]
@@ -62,7 +62,7 @@ theorem body_typed : ∀ k, (body k).isSome = true → kinds k = some .paragraph
 example : first1.after (store 4 9) = first1.first body 4 + rowCount id (store 4 9) 4 :=
   after_advance first1
     { figure := rfl, earlier := by intro _ _ h; simp [first1, runOf] at h,
-      hold := fun _ _ _ _ _ s => Step.refl s, size := fun _ _ _ _ _ _ _ _ _ => by simp [first1, runOf] }
+      hold := fun _ _ _ _ _ s => Step.refl s, size := fun _ _ _ _ _ => ⟨fun _ _ _ _ _ => by simp [first1, runOf], fun _ _ _ => by simp [first1, runOf]⟩ }
     body (fun _ => 9) [2, 3] 4 body_typed (by decide)
 
 /-- The invariant with no index left, where the run starts beside no paragraph. -/

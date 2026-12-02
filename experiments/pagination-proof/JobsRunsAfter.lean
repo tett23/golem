@@ -142,38 +142,6 @@ def _root_.JobsRunsNext.EngineRun.InvAfter {α : Type} (r : EngineRun α) (t : N
     (l : List Nat) : Prop :=
   r.Inv t n l ∧ (l = [] → r.after t = n)
 
-/-- The trial that ends a paragraph returns the state the paragraph does. -/
-theorem engine_trial {α : Type} (r : EngineRun α) (env : Env) (region : Region) (origin : Int)
-    (t : Nat → Option α) (index : Nat) (later : List Nat) (c s : St)
-    (h : r.paragraph env region origin t index later c = .ok s) :
-    ∃ at' b start, r.trial env region origin t index later c = .ok ((at', b, start), s) := by
-  have hp := partsK_parts env region (engineBreaker (r.args region origin t index later).compose
-    (r.args region origin t index later).combine t r.current r.count r.size r.units
-    (r.args region origin t index later).afterUnits (keysBefore (r.keys t) index) (keysAfter (r.keys t) index) index
-    r.next) (r.args region origin t index later).items (r.args region origin t index later).lastWanted
-    (r.args region origin t index later).follows (r.args region origin t index later).hold none
-    (r.args region origin t index later).keep true 0 0 c
-  have ht : r.trial env region origin t index later c = partsK env region (engineBreaker
-      (r.args region origin t index later).compose (r.args region origin t index later).combine t r.current r.count
-      r.size r.units (r.args region origin t index later).afterUnits (keysBefore (r.keys t) index)
-      (keysAfter (r.keys t) index) index r.next) (r.args region origin t index later).items
-      (r.args region origin t index later).lastWanted (r.args region origin t index later).follows
-      (r.args region origin t index later).hold none (r.args region origin t index later).keep true 0 0 c := rfl
-  have hrun : r.paragraph env region origin t index later c = parts env region (engineBreaker
-      (r.args region origin t index later).compose (r.args region origin t index later).combine t r.current r.count
-      r.size r.units (r.args region origin t index later).afterUnits (keysBefore (r.keys t) index)
-      (keysAfter (r.keys t) index) index r.next) (r.args region origin t index later).items
-      (r.args region origin t index later).lastWanted (r.args region origin t index later).follows
-      (r.args region origin t index later).hold none (r.args region origin t index later).keep true 0 0 c := rfl
-  rw [← hp, ← ht] at hrun
-  rw [hrun] at h
-  cases hk : r.trial env region origin t index later c with
-  | error f => rw [hk] at h; cases h
-  | ok v =>
-    obtain ⟨⟨at', b, start⟩, s'⟩ := v
-    have e : s' = s := by rw [hk] at h; injection h
-    exact ⟨at', b, start, by rw [e]⟩
-
 /-- The field `next` of `RunInvT` for `InvAfter`: after the last index, the
     table the paragraph hands on gives the unit after the figure the length
     of the text the paragraph leaves. -/
@@ -186,21 +154,18 @@ theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r
   subst hl
   obtain ⟨ho, _, hbody, hf⟩ := engine_inv_owned r ok region origin t _ index [] hi.1
   obtain ⟨typed, before, keys, _⟩ := hi.1
-  obtain ⟨at', b, start, hk⟩ := engine_trial r env region origin t index [] c s h
-  have htab : r.table env region origin t index [] c =
-      adjustBeside ((r.call region origin t index []).combine at' b start) index t := by
-    simp only [EngineRun.table, hk]
+  obtain ⟨at', cl, br, start, _, hk, htab⟩ := engine_trial r ok env region origin t index [] ho c s h
   let a := r.args region origin t index []
   have hb := root_adr0352_i5_engine_breaker_hb a.compose a.combine a.body a.current a.count a.owner a.size a.units
     a.afterUnits a.before a.after index a.next ho.typed ho.figure ho.earlier ho.selected
   obtain ⟨_, st⟩ := partsK_lines env region _ a.items a.lastWanted a.follows a.hold _ hb ho.hold
-    none a.keep true 0 0 c at' b start s hk
+    none a.keep true 0 0 c at' cl.length start s hk
   have len : (engineBreaker a.compose a.combine a.body a.current a.count a.size a.units a.afterUnits a.before a.after
-      index a.next at' b start).length = (a.compose at' b start).length := renumber_length _ _
+      index a.next at' cl.length start).length = (a.compose at' cl.length start).length := renumber_length _ _
   rw [len, Nat.sub_zero, Nat.add_zero] at st
   rw [htab, after_advance r ok t _ before index typed keys, st.1, List.length_append, ids_length]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hbody
-  simp only [rowCount, adjustBeside, if_pos rfl, hv, Option.map_some', ok.size]
+  simp only [rowCount, adjustBeside, if_pos rfl, hv, Option.map_some', (ok.size region origin t index []).1]
   rw [hf]
   rfl
 

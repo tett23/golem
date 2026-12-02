@@ -398,7 +398,7 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
     (u : PartUnit) (slotIds : Flow → List Nat) (defKey : Flow → Option δ) (paths : U → List P) (fuel : Nat)
     (owner : (Nat → Option α) → Flow → Option U)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
+    (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)

@@ -39,17 +39,22 @@ def cases : List (String × List Flow × List Flow) :=
   let bad := cases.filterMap fun (name, got, want) => if show' got == show' want then none else some name
   unless bad.isEmpty do throw (IO.userError s!"the controls differ: {bad}")
 
-/-! The line counts of the paragraph's value: `combined` has the `b` lines
-committed before the part and those the part composes. -/
+/-! The line counts of the paragraph's value: `combined` has the lines
+committed before the part and those the part composes.  The part composed
+after `b` lines has `b + 1` lines. -/
 
 def args : CallArgs :=
-  { compose := fun _ b _ => (List.range (b + 1)).map fun k => (⟨k, [], 0⟩, 0), afterUnits := fun _ _ _ => [],
+  { part := fun _ b _ => ((List.range (b + 1)).map fun k => ⟨k, [], 0⟩, []), firstId := fun _ _ _ => 0,
+    itemAfter := fun _ _ _ _ => 0, afterUnits := fun _ _ _ => [],
     items := 0, lastWanted := 0, follows := fun _ => true, keepAfter := 0, span := 0, probe := fun _ => (0, true),
     keep := defaultKeep }
 
+def lines (n : Nat) : List Line := (List.range n).map fun k => ⟨k, [], 0⟩
+
 def sizes : List (String × Nat × Nat) :=
-  [("no line committed, one composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) 0 0 7, 1),
-   ("two lines committed, three composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) 2 0 7, 5)]
+  [("no line committed, one composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) [] [] 0 7, 1),
+   ("two lines committed, three composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) (lines 2) [] 0 7, 5),
+   ("the rows of the call: one for each line of the part", (args.compose (initial (CausalBoundary.env 4)) 2 0).length, 3)]
 
 #eval show IO Unit from do
   let bad := sizes.filterMap fun (name, got, want) => if got == want then none else some (name, got, want)

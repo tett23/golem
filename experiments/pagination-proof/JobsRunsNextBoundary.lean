@@ -24,7 +24,7 @@ def body : Nat → Option Nat := fun k => match k with | 2 => some 2 | 3 => some
 def run : EngineRun Nat :=
   { current := kinds, count := 7, owner := 1, size := id, units := [(1, none)], next := 10,
     call := fun _ _ _ _ _ =>
-      { compose := fun _ _ _ => [], combine := fun _ _ _ v => v, afterUnits := fun _ _ _ => [], items := 0,
+      { compose := fun _ _ _ => [], part := fun _ _ _ => ([], []), combine := fun _ _ _ _ v => v, afterUnits := fun _ _ _ => [], items := 0,
         lastWanted := 0, follows := fun _ => true, hold := id, keep := defaultKeep } }
 
 /-- The paragraph 2 storing 7 rows, as `parts` stores `combined`. -/
