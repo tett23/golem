@@ -7,7 +7,7 @@
    With `SEPARATOR_MODE=free`, the same manuscripts are laid out in the
    free placement: the sp flows of SeparatorPhysical.lean on the paginate
    of Physical.lean, under `freeEnv`, the `PhysicalSettings` that
-   `physicalSettings` (Flow.hs:853) gives for the page of
+   `physicalSettings` (Flow/Build.hs:291) gives for the page of
    SeparatorBoundary.hs.  With `SEPARATOR_MODE` starting with `blocks`,
    the manuscripts with a box, a ruled paragraph or an item of a list
    (`blockManuscripts`) are laid out instead, and with `SEPARATOR_MODE`
@@ -67,9 +67,9 @@ def units (c : (Nat × Nat) × (Nat × Nat)) : Nat → List Item → List Separa
   | id, .x :: r => .other .block [.boxed id 1 1 [.paragraph defaultKeep (lines' id 1)]] (some id) :: units c (id + 1) r
   | id, .r :: r => .other .block [.ruled id true true false (.lines defaultKeep (lines' id 1))] (some id) :: units c (id + 1) r
   | id, .l :: r => .other .block [.paragraph defaultKeep (lines' id 1)] (some id) :: units c (id + 1) r
-  -- the rows numbered from the line `id` on (numberCode, Flow.hs:3866),
+  -- the rows numbered from the line `id` on (numberCode, Flow/Build.hs:1217),
   -- of geometry 1 (`codeLines`: one grid line more than the rows), no
-  -- caption, one row first and no continuation mark (Flow.hs:4944)
+  -- caption, one row first and no continuation mark (Flow/Build.hs:1224)
   | id, .c k :: r => .other .block [.code 1 0 1 false (lines' id k)] (some id) :: units c (id + k) r
 
 /-- `ineffectiveBlankLines` of golem-assemble (Assemble.hs): a blank
@@ -213,7 +213,7 @@ def flowsOf (items : List Item) (capacity : Nat) (us : List Separator.Unit) : Li
     before, 10pt inside and 5pt outside the rule after, on a pitch of 15pt
     and a face of 10pt): one grid line inside the column (`ruleLines`),
     one at its start and at its end, and two shared; the keeps of the
-    visible separators are `held` (`paginateHeld`, Flow.hs:869). -/
+    visible separators are `held` (`paginateHardPrefixes`, Flow/Build.hs:242). -/
 def blockEnv (capacity : Nat) (held : Nat → Bool) : Env :=
   { boundaryEnv capacity held with
     ruleBefore := fun _ _ _ => 1
@@ -222,7 +222,7 @@ def blockEnv (capacity : Nat) (held : Nat → Bool) : Env :=
     ruleAfterAtEnd := fun _ _ => 1 }
 
 /-- The spans of the keeps of the visible separators (`separatorSpans`,
-    Flow.hs:826): those of the separators, by the ids of their lines. -/
+    Flow/Build.hs:236): those of the separators, by the ids of their lines. -/
 def held (us : List Separator.Unit) (sp : Nat) : Bool := (Separator.separatorSpans us).contains sp
 
 /-- The line of the separator at an index of the units. -/
@@ -323,7 +323,7 @@ where
       | _, _ => 0
     (chosen.length : Int) * pitch + noteNeed separator hasNotes chosen + following
 
-/-- `physicalSettings` (Flow.hs:853) for a column of `lines` grid lines:
+/-- `physicalSettings` (Flow/Build.hs:291) for a column of `lines` grid lines:
     its height is `(lines - 1) * pitch + face`; the manuscripts have no
     notes, no `@page-lines`, no headings, no wrapped figures, and the
     boxes have no padding of their own. -/
@@ -334,7 +334,7 @@ def freeEnv (lines : Nat) (held : Nat → Bool) : PhysicalPagination.Env :=
     headingBounds := fun _ => none, wrappedBefore := fun _ => 0, boxPadding := fun _ => none,
     firstNeed := firstNeed pitch cap, retention := none, held := held }
 
-/-- The rules of `blockStyle` as `ruleSide` (Flow.hs:3569) makes them:
+/-- The rules of `blockStyle` as `ruleSide` (Flow/Build.hs:976) makes them:
     the rule before has its space after inside and its space before
     outside, the rule after the other way round; both are spaced and kept
     in the column. -/
@@ -343,7 +343,7 @@ def side : Bool → PhysicalPagination.RuleSide
   | false => ⟨10 * 65536, 5 * 65536, 65536, true, none⟩
 
 /-- `freeEnv` with the padding of the boxes of `blockStyle`, 1zw, by the
-    first line of each box (`bBoxPadding`, Flow.hs:4202). -/
+    first line of each box (`bBoxPadding`, Flow/Build.hs:1619). -/
 def freeBlockEnv (items : List Item) (lines : Nat) (held : Nat → Bool) : PhysicalPagination.Env :=
   { freeEnv lines held with boxPadding := fun i => if (boxKey items i).isSome then some face else none }
 
@@ -376,7 +376,7 @@ def Item.bytes : Item → Nat
 
 /-- Where SeparatorBoundary.hs prints a diagnostic at the unit of the line
     `i`: the id of a separator, or the byte offset of the paragraph
-    (`physicalError` and `paraOfLine`, Flow.hs:840). -/
+    (`physicalError` and `paraOfLine`, Flow/Build.hs:254). -/
 def lineSite (items : List Item) (i : Nat) : String :=
   let rec go : Nat → Nat → List Item → String
     | _, _, [] => s!"?{i}"

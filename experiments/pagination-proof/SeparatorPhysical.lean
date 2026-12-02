@@ -3,25 +3,25 @@ Root ADR 0352: the separators of root ADR 0398 in the free placement of
 root ADR 0397, on the flows of Physical.lean.
 
 golem-typeset makes the units of the separators the same way in both
-modes: `spaceSeparators` and `holdSeparatorNeeds` (the local functions
-of `blocks`, modules/golem-typeset/src/Golem/Typeset/Flow.hs:2484 and
-:2451) read the page grid pitch only, so `Separator.separatorUnits`
+modes: `spaceSeparators` and `holdSeparatorNeeds` (local functions
+of `unitsOf` that `blocks` calls, modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:587 and
+:549) read the page grid pitch only, so `Separator.separatorUnits`
 stands for both.  What the free mode does differently is the length of
 the flows: the flows of `bRetainedFlow` are in sp, and `paginateBuilt`
-(Flow.hs:827) passes them to `paginatePhysical` as they are, while the
+(Flow/Build.hs:241) passes them to `paginatePhysical` as they are, while the
 grid mode divides each length by the line pitch first (`gridUnits`,
-Flow.hs:834).  `flows` maps the grid flows of Whole.lean (those
+Flow/Build.hs:248).  `flows` maps the grid flows of Whole.lean (those
 `WholePagination.Separator.separatorFlows` and SeparatorBlocks.lean make) back to the sp
 flows: a gap of `n` grid lines, which `spaceSeparators` makes `n` times
-the pitch (Flow.hs:2510), is `FSpace` of `n * pitch` sp (Flow.hs:3730);
+the pitch (Flow/Build.hs:613), is `FSpace` of `n * pitch` sp (Flow/Build.hs:1137);
 the box of a paragraph takes its grid lines before and after times the
-pitch (Flow.hs:3908); a ruled block carries the measures of its rules in
-sp (`ruleSide`, Flow.hs:3569), given here by `side`, as the flows of
+pitch (Flow/Build.hs:1320); a ruled block carries the measures of its rules in
+sp (`ruleSide`, Flow/Build.hs:976), given here by `side`, as the flows of
 Whole.lean only say whether it has them.  Blank lines, need-lines and
-keep-with-next stay counts of lines (Flow.hs:3739, :3743, :3744), and a
-visible separator is a paragraph of its one line (Flow.hs:3898).
+keep-with-next stay counts of lines (Flow/Build.hs:1150, :1146, :1151), and a
+visible separator is a paragraph of its one line (Flow/Build.hs:1310).
 
-`separatorHoldErrors` (Flow.hs:793) reads the pages of either mode;
+`separatorHoldErrors` (Flow/Build.hs:202) reads the pages of either mode;
 `holdErrors` below is `Separator.holdErrors` on the pages of
 Physical.lean.  Every definition is total.
 
@@ -57,7 +57,7 @@ def partUnit : WholePagination.KeepParts → PhysicalPagination.PartUnit
   | .page => .page
   | .spread => .spread
 
-/-- `FRuled` (Flow.hs:3888): the rule before (`side true`) and the rule
+/-- `FRuled` (Flow/Build.hs:1300): the rule before (`side true`) and the rule
     after (`side false`) it has, no overhang of the line after it, and its
     lines or its heading of `n` grid lines. -/
 def ruled (pitch : Int) (side : Bool → PhysicalPagination.RuleSide) (i : Nat) (b a j : Bool) :
@@ -69,7 +69,7 @@ def ruled (pitch : Int) (side : Bool → PhysicalPagination.RuleSide) (i : Nat) 
 
 mutual
 /-- The sp flow of a flow of the grid mode, of a pitch of `pitch` sp: the
-    lengths that `gridUnits` (Flow.hs:834) divides by the pitch are
+    lengths that `gridUnits` (Flow/Build.hs:248) divides by the pitch are
     multiplied back.  Only the flows the manuscripts here make are
     mapped; the others are dropped. -/
 def flow (pitch : Int) (side : Bool → PhysicalPagination.RuleSide) : WholePagination.Flow → List PhysicalPagination.Flow
@@ -94,7 +94,7 @@ end
 
 /-! ## G07134 on the pages of the free placement -/
 
-/-- The ids a slot holds (`ids` of `separatorHoldErrors`, Flow.hs:802). A
+/-- The ids a slot holds (`ids` of `separatorHoldErrors`, Flow/Build.hs:211). A
     header line repeated in a later column is `SLine` in Physical.hs. -/
 def slotIds : PhysicalPagination.Slot → List Nat
   | .line i | .figure i | .pageFigure i | .wrapped i | .repeated i => [i]
@@ -102,7 +102,7 @@ def slotIds : PhysicalPagination.Slot → List Nat
   | .code rows _ => rows
 
 /-- The page and the column of the first slot that holds the id
-    (`places` of `separatorHoldErrors`, Flow.hs:801). -/
+    (`places` of `separatorHoldErrors`, Flow/Build.hs:210). -/
 def place (pages : List PhysicalPagination.PageOut) (i : Nat) : Option (Nat × Nat) :=
   (pages.find? (fun p => p.slots.any (fun s => (slotIds s.2).contains i))).map (fun p => (p.number, p.column))
 
@@ -111,7 +111,7 @@ def splitAcross (pages : List PhysicalPagination.PageOut) (ids : List Nat) : Boo
   | p :: rest => rest.any (· != p)
   | [] => false
 
-/-- `separatorHoldErrors` (Flow.hs:793) on the pages of the free
+/-- `separatorHoldErrors` (Flow/Build.hs:202) on the pages of the free
     placement: the index of the first separator of each chain split
     across columns. -/
 def holdErrors (us : List Separator.Unit) (pages : List PhysicalPagination.PageOut) : List Nat :=

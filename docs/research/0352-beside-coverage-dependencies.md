@@ -7,7 +7,7 @@
 本体と既存モデルの振る舞いは変更していない。
 [所有区間の証明](0352-beside-ownership-dependencies.md) が示した順序と重複のなさに加え、対象のキーを過不足なく選ぶ条件を導く。
 
-本体の [besideParagraphs](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4154) は、本文の表にあるキーを選び、制御のキーを飛ばし、両方に当たらないキーで止まる。
+本体の [besideParagraphs](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs#L493) は、本文の表にあるキーを選び、制御のキーを飛ばし、両方に当たらないキーで止まる。
 今回の必要十分条件は、対象より前のすべてのキーが本文か制御に当たり、対象のキーが本文の表にあることとなる。
 前に区切りがあれば対象は選ばれず、制御だけのキーも選ばれない。
 対象が本文と制御の両方に当たる場合は、本文として選ぶ。

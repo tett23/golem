@@ -23,7 +23,7 @@
 ある図版の局所的な採番列に含まれる組は、全列を連結して後の同じキーを優先する格納へ渡しても、同じ ID で読み出せる。
 最後の定理が受け取るのは、その図版の局所的な採番列への所属であり、全列の格納後の照会結果を前提としていない。
 
-本体では [besideFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4966) が図版ごとの採番列を連結する。
+本体では [besideFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) が図版ごとの採番列を連結する。
 この増分はその経路に対応するモデルを検査し、通常の単位の `baseFirsts` との Map の合成や containers の Map の意味論の一般証明とは区別する。
 
 ## 定理と公理

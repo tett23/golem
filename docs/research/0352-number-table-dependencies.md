@@ -7,7 +7,7 @@
 Lean 4.7.0 で、公開一般定理 5 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
-本体の [Flow.hs の numberTable](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4698) は、キャプションの側で ID の付け方を変える。
+本体の [Flow/Build.hs の numberTable](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1018) は、キャプションの側で ID の付け方を変える。
 キャプションが上なら、キャプションの行が番号の数から ID を取り、見出しの行と本体の行がその後に続く。
 キャプションが下なら、見出しの行と本体の行が番号の数から ID を取り、キャプションの行が最後の行の後に続く。
 本体の各行は、前の行の最後の ID の次から、その行の高さの分だけ ID を取る。

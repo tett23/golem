@@ -1228,7 +1228,7 @@ end
 
 /-- A heading with rules takes one grid line or more, and a paragraph
     with rules has a line or more: golem-typeset builds it of the lines
-    of a paragraph (`RuledLines kp boxes`, golem-typeset Flow.hs:3948). -/
+    of a paragraph (`RuledLines kp boxes`, golem-typeset Flow/Build.hs:1304). -/
 def RuledOk : RuledBody → Prop
   | .heading _ n _ => 1 ≤ n
   | .lines _ ls => ls ≠ []

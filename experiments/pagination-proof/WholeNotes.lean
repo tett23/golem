@@ -552,8 +552,10 @@ theorem rel_nextPage (env : Env) (hs : 0 ≤ env.separator) (st : St) : Rel st (
 
 mutual
 /-- The notes of the lines of the flows written.  The rows of a code
-    block carry no notes: golem-typeset makes them without notes
-    (Flow.hs:3814) and `placeCode` of Paginate.hs reads none. -/
+    block carry no notes here.  Since root ADR 0482 golem-typeset puts the
+    footnotes of a code caption on the first row (Flow/Build.hs:1221), and
+    `placeCode` of Paginate.hs reads them; this model does not count them
+    (README.md, the section on the order of footnotes). -/
 def flowNotes : Flow → List Note
   | .paragraph _ ls => ls.bind (·.notes)
   | .continued _ ls => ls.bind (·.notes)

@@ -20,7 +20,7 @@ Lean 4.7.0 で、公開一般定理 5 本の証明と公理の依存を確認し
 行のない見出しが本体の原稿で起きるかは未確認である。
 
 本来の候補だった回り込む図版と脇の段落は、この増分に含めない。
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4838) は、脇の段落を図版の ID の次から採番し直し、除外の行数で `FWrapped` と `FContinued` に分ける。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1158) は、脇の段落を図版の ID の次から採番し直し、除外の行数で `FWrapped` と `FContinued` に分ける。
 脇の段落の選び方、除外の行数、自由な配置での行の判定を一つの PR で書き写して証明する見通しが立たなかったため、表を事象の列へ入れる作業を先にした。
 
 ## 定理と公理

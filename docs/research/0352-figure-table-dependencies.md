@@ -7,8 +7,8 @@
 本体と公開 API は変更していない。
 この増分は、[図版 job の生成](0352-derived-jobs-dependencies.md) が検査する図版の型を、現在の図版の表の生成から導く。
 
-本体の [図版の表](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4865) は、現在の `UFigure` の位置だけから作る。
-[job の選択](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4867) は、その表の値の最初の診断列が空で、回り込みの exclusion があることを検査する。
+本体の [図版の表](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1449) は、現在の `UFigure` の位置だけから作る。
+[job の選択](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1451) は、その表の値の最初の診断列が空で、回り込みの exclusion があることを検査する。
 job の選択で元の単位が図版かどうかをもう一度検査してはいない。
 前のモデルの `jobsFrom` は現在の単位が図版であることも検査するため、この検査が結果を変えない条件を接続する。
 

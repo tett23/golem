@@ -512,10 +512,10 @@ golem-layout の `paginateWithin` は区切りの行数を 1 以上にするの�
 `Win` の状態の `flushJoin` は、残りの行数が負なら脚注の行数が 1 以上なので、使用行数を減らしても `Inv` を保つ（`flushJoin_inv`）。
 
 `I5_paginate_figures` の前提 `BoxesOk` は、golem-typeset が作るフローの列では常に成り立つ。
-golem-typeset は、罫線つきのブロックを前の罫線を共有しないもの（`frJoined` が偽）として作る（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:3944`）。
-`ruledLinks` は、直前のフローが後の罫線を持つ罫線つきのブロックのときだけ共有を付け、箱の本体の中には入らない（`Flow.hs:4712`）。
-golem-typeset は、箱を作ってから `ruledLinks` でブロックをつなぎ、その後で `markBookParts` が本の部を作る（`Flow.hs:4213`、`:4214`、`:4260`）。
-`markBookParts` はフローを本の部で包むだけで、並びを変えない（`Flow.hs:4588`）。
+golem-typeset は、罫線つきのブロックを前の罫線を共有しないもの（`frJoined` が偽）として作る（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1300`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1300)）。
+`ruledLinks` は、直前のフローが後の罫線を持つ罫線つきのブロックのときだけ共有を付け、箱の本体の中には入らない（[`Flow/Build.hs:2086`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L2086)）。
+golem-typeset は、箱を作ってから `ruledLinks` でブロックをつなぎ、その後で `markBookParts` が本の部を作る（[`Flow/Build.hs:1573`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1573)、[`:1574`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1574)、[`:1620`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1620)）。
+`markBookParts` はフローを本の部で包むだけで、並びを変えない（[`Flow/Build.hs:1959`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1959)）。
 そのため、共有は本の部の境をまたいでも起こるが、箱の中のブロックと箱の直後のブロックは共有しない。
 定理にこの前提が要るのは、箱の終わりが使用行数を `boxEnd` まで広げるので、箱の終わりで後の罫線が待つと `Win` の残りの行数が保てないからである。
 `I5_paginate_figures` は、平らにした列で箱の直後のブロックが共有しないことを前提 `BoxesOk` とし、本の部と箱の中でも同じことを求める。
@@ -615,33 +615,33 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 ## 区切りのモデル
 
 `Separator.lean` は、[root ADR 0398](https://github.com/tett23/golem/blob/0d20d3e2e445d69aa576ec97615a51c31114ceec/docs/adr/0398-styled-separators-in-manuscripts.md) の区切りを扱う golem-typeset の四つの関数と、`round'` が診断を足す処理を、`Whole.lean` の `Flow` の上に写したものである。
-`space` は、`blocks` の局所関数 `spaceSeparators`（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:2515`）の `go` を写す。
+`space` は、`unitsOf` の局所関数で `blocks` が呼ぶ `spaceSeparators`（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:587`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L587)）の `go` を写す。
 この関数は、可視の区切りの後に 1 行の `keep-with-next` を足し、区切りとの境界の行アキを一つのアキに置き換える。
-足す `keep-with-next` は区切りの位置を持つ（`Flow.hs:2547`）。
-`holdNeeds` は、`space` の後に働く `holdSeparatorNeeds`（`Flow.hs:2477`）を写す。
+足す `keep-with-next` は区切りの位置を持つ（[`Flow/Build.hs:619`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L619)）。
+`holdNeeds` は、`space` の後に働く `holdSeparatorNeeds`（[`Flow/Build.hs:549`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L549)）を写す。
 区切りの保持は、可視の区切りから、区切り、アキ、行アキ、`keep-with-next`、`UPageControl` が続くあいだの単位の列である（`inHold`）。
 この関数は、区切りの保持に `@need-lines` があると、保持の最初の区切りの前に `@need-lines` を一つ足す。
 足す `@need-lines` の行数は、保持の中の各 `@need-lines` について、保持の前の行アキと保持の中でそれより前の行数に、その行数を足したものの最大で、段の行数を超えない。
 PR #1141 の後、この関数は、保持の中でそれより前の行数と合わせると段の行数を超える `@need-lines` を `UHeldNeedLines` に変え、フローを作らずに G07037 で報告する。
 `settleHolds` はこの置き換えを写し、足す `@need-lines` を決めた後の単位の列で、そのような保持の中の `@need-lines` をフローのない単位に変える。
 保持の前の行アキは、この判定では数えない。
-`reported` は、`unmetWarnings`（`Flow.hs:1027`）が区切りの位置の満たせなかった `@need-lines` と `keep-with-next` を報告しない処理（`Flow.hs:1038`、`Flow.hs:1041`）を写す。
+`reported` は、`unmetWarnings`（[`Flow/Build.hs:344`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L344)）が区切りの位置の満たせなかった `@need-lines` と `keep-with-next` を報告しない処理（[`Flow/Build.hs:355`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L355)、[`Flow/Build.hs:358`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L358)）を写す。
 `Whole.lean` の `Unmet` のうち `needLines` は位置を持たないので、`reported` は位置を `Unmet` と組にして受け取る。
-`holdErrors` は、`separatorHoldErrors`（`Flow.hs:795`）を写す。
+`holdErrors` は、`separatorHoldErrors`（[`Flow/Build.hs:202`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L202)）を写す。
 この関数は、組んだページを読み、区切りの連続と後続ブロックの最初の行が一つの段にない連続ごとに G07134 を返す。
-`postProcess` は、`round'`（`Flow.hs:751`）がこの診断を足す処理を写し、ページをそのまま返して、受け取った診断の後に G07134 を足す。
+`postProcess` は、`round'`（[`Flow/Build.hs:131`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L131)）がこの診断を足す処理を写し、ページをそのまま返して、受け取った診断の後に G07134 を足す。
 
 単位（`Unit`）は、可視の区切り、行アキ、改ページ、アキ、`keep-with-next` と、それ以外の単位からなる。
-可視の区切りは、前後の格子の行数と 1 行の行を持ち、段落のフロー（`Flow.hs:3954`）になる。
+可視の区切りは、前後の格子の行数と 1 行の行を持ち、段落のフロー（[`Flow/Build.hs:1310`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1310)）になる。
 種類が `blank` の区切りは、単位を作る前に行アキへ解決される（`modules/golem-driver/src/Golem/Driver.hs:404`）ので、行アキとして表す。
-アキ（`UGap`）は `FSpace` になり、格子の行へは `paginateBuilt` の `gridUnits`（`Flow.hs:841`）が行送りで割って渡す。
+アキ（`UGap`）は `FSpace` になり、格子の行へは `paginateBuilt` の `gridUnits`（[`Flow/Build.hs:248`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L248)）が行送りで割って渡す。
 それ以外の単位は、フロー、区切りの連続を終えるか通すか切るか（`Role`）、最初の行の id を引数として持つ。
-`separatorHoldErrors` は、`UBreak`、`USection`、`UColumns` で連続を切り、`UGap`、`UBlank`、`UKeepNext`、`UPageControl` を通し、ほかの単位では最初の行を持つときだけ連続を終える（`Flow.hs:812`〜`:826`）。
+`separatorHoldErrors` は、`UBreak`、`USection`、`UColumns` で連続を切り、`UGap`、`UBlank`、`UKeepNext`、`UPageControl`、`UHeldNeedLines` を通し、ほかの単位では最初の行を持つときだけ連続を終える（[`Flow/Build.hs:219-233`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L219-L233)）。
 モデルでは、`USection` と `UColumns` を `reset`、`UPageControl` を `pass`、ほかを `block` の役とする。
 定理はこれらの引数のどの選び方でも成り立つ。
 
 区切りの保持の位置は、格子モードの `Whole.lean` と自由な配置の `Physical.lean`（「自由な配置のモデル」の節）の二つの改ページのモデルに `Env` の引数 `held` として渡す。
-golem-typeset は可視の区切りの位置の集合（`separatorSpans`、`Flow.hs:829`）を golem-layout の `paginateHeld` と `PhysicalSettings` の `physicalHeld` に渡す（`Flow.hs:835`、`:862`）。
+golem-typeset は可視の区切りの位置の集合（`separatorSpans`、[`Flow/Build.hs:236`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L236)）を golem-layout の `paginateHardPrefixes` と `PhysicalSettings` の `physicalHeld` に渡す（[`Flow/Build.hs:242`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L242)、[`:293`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L293)）。
 モデルでは、位置を行の id で表す。
 `Whole.lean` と `Physical.lean` の `keepNext` のフローと満たせなかった `keepNext` は位置の id を持ち、`space` は区切りの後の `keep-with-next` に区切りの行の id を付ける（`keepOf`、`holdOf`）。
 `heldHere`（`modules/golem-layout/src/Golem/Layout/Paginate/State.hs:183` と `Paginate/Physical.hs:935`）は、`held` に入る位置の `keep-with-next` が今の段で待っているかを返す。
@@ -662,8 +662,8 @@ golem-typeset は可視の区切りの位置の集合（`separatorSpans`、`Flow
 `settleHolds` が `need-lines` を除くと箱と罫線つきのブロックが隣り合うことがあるので、`BoxesOk` は `need-lines` を除いた列に置く。
 `space` と `holdNeeds` と `settleHolds` が作るフローは、`need-lines` を除いたこのフローの間に、段落、行アキ、スペース、`keep-with-next`、改ページ、`need-lines` のフロー（`plainFlow`）を挟んだものである（`holdFlows_ins`、`Del`、`Ins.dropNeeds`、`separatorFlows_ins`）。
 `boxesOk_ins` と `figureOk_ins` は、そのようなフローを挟んでも二つの前提が保たれることを示す。
-実際のフローでは、`ruledLinks`（`Flow.hs:4712`）が直前のフローが罫線つきのブロックのときだけ共有を付けるので、共有するブロックの直前には `otherFlows` でも罫線つきのブロックがあり、箱は来ない。
-golem-typeset が単位のフローの後に行う `joinBoxes`（`Flow.hs:4007`）、`ruledLinks`（`Flow.hs:4712`）、`markBookParts`（`Flow.hs:4588`）は、`SeparatorBlocks.lean` に写した。
+実際のフローでは、`ruledLinks`（[`Flow/Build.hs:2086`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L2086)）が直前のフローが罫線つきのブロックのときだけ共有を付けるので、共有するブロックの直前には `otherFlows` でも罫線つきのブロックがあり、箱は来ない。
+golem-typeset が単位のフローの後に行う `joinBoxes`（[`Flow/Build.hs:1363`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1363)）、`ruledLinks`（[`Flow/Build.hs:2086`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L2086)）、`markBookParts`（[`Flow/Build.hs:1959`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1959)）は、`SeparatorBlocks.lean` に写した。
 ここまでの定理は、この三つを通さないフローについて述べる。
 `SeparatorBoundary.lean` は、格子モードでもこの三つを通したフローを評価する。
 段落だけの原稿では、三つを通しても出力は変わらなかった。
@@ -677,8 +677,8 @@ golem-typeset が単位のフローの後に行う `joinBoxes`（`Flow.hs:4007`�
 
 自由な配置の区切りは、`SeparatorPhysical.lean` に写した。
 このファイルは、`Separator.lean` が作る `Whole.lean` のフローを、`Physical.lean` の sp のフローに写す。
-アキと箱の前後の行数には行送りを掛け（`Flow.hs:2541`、`Flow.hs:3781`、`Flow.hs:3964`）、罫線には `ruleSide`（`Flow.hs:3620`）の寸法を持たせる。
-G07134 は、`Physical.lean` のページの上で同じ規則（`Flow.hs:795`）で判定する。
+アキと箱の前後の行数には行送りを掛け（[`Flow/Build.hs:613`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L613)、[`Flow/Build.hs:1137`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1137)、[`Flow/Build.hs:1320`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1320)）、罫線には `ruleSide`（[`Flow/Build.hs:976`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L976)）の寸法を持たせる。
+G07134 は、`Physical.lean` のページの上で同じ規則（[`Flow/Build.hs:202`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L202)）で判定する。
 `textOf` と `figsOf` は、格子モードのフローを sp のフローに写し、その行と図版を `Physical.lean` の `sourceText` と `sourceFigs` で読む。
 どちらも `Nested` を満たす（`textOf_nested`、`figsOf_nested`）ので、`Separator.lean` の生成と三つの変換は、写したフローの行と図版を変えない。
 `I4_free_paginate_ends` は、写したフローの `paginatePhysical` が終わることを示す。
@@ -773,7 +773,7 @@ p がその行数以上であるか、`splitAtBreak` が前の部分について
 `I3_separator_hold_no_error` は、この最後の前提を、出力の行の列についての `text_placeAll` から導く。
 `once_of_uniq` は、前の状態に置いた行と原稿のフローの行の id が重ならないとき（`Uniq`）、id は出力の一つの段にだけあることを示す。
 出力の行の列は前の状態の行と原稿の行を一度ずつ並べたものなので、二つの段にある id は、この列に二度現れるからである。
-golem-typeset は、行、図版、コードの行の id を一つの番号（`nuNext`、`Flow.hs:3863`、`Flow.hs:3873`）から振るので、実際の入力は `Uniq` を満たす。
+golem-typeset は、行、図版、コードの行の id を一つの番号（`nuNext`、[`Flow/Build.hs:1214`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1214)、[`Flow/Build.hs:1224`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1224)）から振るので、実際の入力は `Uniq` を満たす。
 `textSlots` が読まない図版、転置図版、回り込み図版、表の繰り返す見出しの行のスロット（`unlisted`）の id は、`WholeSlots.lean` が原稿の id に結びつける。
 `WholeSlots.lean` の `P S` は、出力済みの段と今の段の `unlisted` のスロットと待機中の図版が `S` の id だけを持つことである。
 `U` は、`WholeNotes.lean` の `Rel` と同じ形で、読んだフローが足す id（`flowUnl`）が `S` にあるとき、関数の前後で `P S` が保たれることを表し、改ページのすべての関数で示される。
@@ -983,7 +983,7 @@ golem-typeset が小さくならない上限で試し直すとき、または後
 `trialParagraphPartLimit` が呼ぶたびに行う `checkPhysicalNotes` は、`trial` も呼ぶたびに行う（`checkRows`）。
 `paginatePhysical` の最初の検査は本の部の中の行を見ないので（`flowLines` の `FBookPart` は空）、本の部の中の段落にはこの検査が働く。
 `slotIds` は、コードのスロットの id を、Physical.hs の最初の行から続く番号でなく、モデルのスロットが持つ行の id の列とする。
-golem-typeset はコードの行に、行と図版と同じ番号から続く番号を振る（`numberCode`、`Flow.hs:3866`）。
+golem-typeset はコードの行に、行と図版と同じ番号から続く番号を振る（`numberCode`、[`Flow/Build.hs:1217`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1217)）。
 `SeparatorBoundary.hs` のコードブロックを含む組（`code` と `code-free`）は、golem-typeset のコードのスロットの最初の行と行数から行の番号を並べ、モデルのスロットの id の列と照合し、すべて一致した。
 これは有限個の原稿の照合であり、定理ではない。
 モデルのコードの行の id を一つずらすと、格子モードで 2620 個、自由な配置で 2300 個の原稿で出力が食い違った。
@@ -1024,7 +1024,7 @@ golem-typeset はコードの行に、行と図版と同じ番号から続く番
 モデルは、最後に行を置いてから二度目に、待つもののないページの最後の段から進むとき、`noProgress` を返す。
 一度目にそこを通った後の段は、ページの番号のほかはどれも同じ状態なので、Haskell の実装はそこから止まらないからである。
 容量 30 sp、送り 10 sp の 1 段で、2 行の段落の後に、送り 14 sp の行 905 だけの見出しの行と本体の行 `[810]`、`[820, 821]` を持つ表を置くと、`paginatePhysical` は 2 秒で 2.8 GB を割り当てても終わらなかった。
-golem-typeset が `physicalPitches` に送りを与えるのは段落の単位の行だけで（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:4222`）、表の行には与えないので、原稿から作る表では見出しの行の送りは行の送りに等しい。
+golem-typeset が `physicalPitches` に送りを与えるのは段落の単位の行だけで（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1582`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1582)）、表の行には与えないので、原稿から作る表では見出しの行の送りは行の送りに等しい。
 
 `judgeNeed`（`FNeedLines` の段のループ）も、空でない段か縮んだ段からだけ次の段へ進むので、`rank` で止まる。
 
@@ -1082,7 +1082,7 @@ golem-typeset が `trials !! (count - 1)` で読む行数は 1 以上で試し�
 `I5_parts_lines` は、`parts` が成功すれば、段落の `before` 番目からの行が一度ずつ順に置かれることを証明する。
 この定理は二つの前提を置く。
 一つ目に、改行器が、置いた行の数 `c` の後の行に、段落の最初の行の id に `c` を足した id から続く番号を振ること（`hb`）である。
-golem-typeset は、行に `bUnitFirsts updated Map.! index + countBefore` から続く番号を振る（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:4523` と `:3601`）。
+golem-typeset は、行に `bUnitFirsts updated Map.! index + countBefore` から続く番号を振る（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1891`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1891) と [`:949`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L949)）。
 段落の最初の行の id が改行し直すたびに変わらないことは、未確認である。
 二つ目に、`hold` が行と図版を足さないこと（`hh`）であり、`keepPhysicalNext` の写しの `waitForPrior` はこれを満たす（`step_waitForPrior`）。
 箱の中身を置く補題は、一段内側の `placeFlow` について同じことが成り立つこと（`InnerOk`）を前提とし、`level_ok` がすべての段数でこの前提を導く。
@@ -1210,11 +1210,11 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 | `Paginate/Physical.hs:538` `splitAtBreak`、`Paginate/Decide.hs:258` `firstPart` | `splitAtBreak`、`firstPart` |
 | `Paginate/Physical.hs:599` `trialParagraphPartLimit` | `trial`、`trialFrom`、`trialRest`、`checkRows`、`Part`、`trialWrap`、`trialWrapFrom`、`trialWrapRest`、`fittingHere`、`fittingWrapGo`、`putHere`、`putHereLines`、`limited` |
 | `Paginate/Physical.hs:210` `PhysicalWrap`、`:240` `activeWrapEnd`、`:245` `endPhysicalWrap`、`:248` `movePhysicalCursor`、`:273` `beginPhysicalWrap` | `Region`、`wrapEnd`、`endWrap`、`moveCursor`、`beginWrap` |
-| `modules/golem-typeset/src/Golem/Typeset/Flow.hs:4512` `paragraph`（`parts`） | `parts`、`nextItem`、`minimumFront`、`limitRank` |
-| `modules/golem-typeset/src/Golem/Typeset/Flow.hs:4451` `tryVerses`、`:4464` `stanza` | `Beside`、`tryVerses`、`StanzaArgs`、`stanza`、`accept` |
-| `modules/golem-typeset/src/Golem/Typeset/Flow.hs:4399` `probeNext`、`:4442` `probeChain` | `Probe`、`verseSpan`、`probeNext`、`probeChain` |
-| `modules/golem-typeset/src/Golem/Typeset/Flow.hs:4307` `jobsFrom`、`:4331` `itemJobs` | `Jobs`、`jobsFrom`、`itemJobs`、`itemEnd` |
-| `modules/golem-typeset/src/Golem/Typeset/Flow.hs:4360` `paragraphs` | `Paras`、`verseRows`、`paragraphs`、`groups`、`placeGroup`、`byGroups` |
+| [`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1880`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1880) `paragraph`（`parts`） | `parts`、`nextItem`、`minimumFront`、`limitRank` |
+| [`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1819`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1819) `tryVerses`、[`:1832`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1832) `stanza` | `Beside`、`tryVerses`、`StanzaArgs`、`stanza`、`accept` |
+| [`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1767`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1767) `probeNext`、[`:1810`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1810) `probeChain` | `Probe`、`verseSpan`、`probeNext`、`probeChain` |
+| [`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1667`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1667) `jobsFrom`、[`:1691`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1691) `itemJobs` | `Jobs`、`jobsFrom`、`itemJobs`、`itemEnd` |
+| [`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1720`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1720) `paragraphs` | `Paras`、`verseRows`、`paragraphs`、`groups`、`placeGroup`、`byGroups` |
 | `Paginate/Physical.hs:646` `placeLines` | `placeLines` |
 | `Paginate/Physical.hs:659` `checkPhysicalNotes`、`:667` `paginatePhysical` | `checkNotes`、`paginate` |
 | `Paginate/Physical.hs:681` `drainCarry` | `drainCarry`、`drainOk` |
@@ -1542,7 +1542,7 @@ golem-layout は、後の罫線を待たせる前に、その罫線が段にと�
 
 本の部の最初のブロックが前のブロックと領域を共有すると、`placeBookPart` の `nextUnit` が待つ罫線を置かずに次の段へ進み、前のブロックの後の罫線が失われる。
 容量 7 行の段で、前後に罫線を持つ 1 行の段落の後に、領域を共有する 1 行の段落と 2 行の段落を `keep-parts = "page"` の本の部に入れると、golem-layout の `paginate` は罫線 100 の後の罫線を置かなかった。
-golem-typeset は、リストの項目と定義の段落に罫線を付けず（`Flow.hs:2596`）、表は罫線つきのブロックでないので、本の部の最初のフローは罫線つきのブロックにならず、この入力は golem-typeset からは来ない。
+golem-typeset は、リストの項目と定義の段落に罫線を付けず（[`Flow/Build.hs:670`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L670)）、表は罫線つきのブロックでないので、本の部の最初のフローは罫線つきのブロックにならず、この入力は golem-typeset からは来ない。
 
 ### 脚注の順
 
@@ -1603,13 +1603,13 @@ golem-typeset は注の id を注の原稿上の範囲と番号から作る（go
 
 定理の前提は次のとおりである。
 フローは箱の中に箱を含まず、見出しと罫線つきの見出しは格子の 1 行以上を取り、本文の行を持つ罫線つきのブロックは 1 行以上を持つ（`plainFlows false`）。
-golem-typeset は、箱を持つ段落のフローだけを箱で包み（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:3963`）、`joinBoxes` は箱の中身をつなぐだけなので（`Flow.hs:4021`〜`:4024`）、箱の中に箱はない。
+golem-typeset は、箱を持つ段落のフローだけを箱で包み（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1319`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1319)）、`joinBoxes` は箱の中身をつなぐだけなので（[`Flow/Build.hs:1377-1380`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1377-L1380)）、箱の中に箱はない。
 箱の直後のブロックは、待っている後の罫線と領域を共有しない（`BoxesOk`）。
 この前提は `I5_paginate_figures` と同じで、golem-typeset が作るフローの列では常に成り立つ（「格子モードの改ページ全体のモデル」の節）。
-罫線つきのブロックの行は、golem-typeset が段落の行から作る（`modules/golem-typeset/src/Golem/Typeset/Flow.hs:3948` の `RuledLines kp boxes`）。
+罫線つきのブロックの行は、golem-typeset が段落の行から作る（[`modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1304`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1304) の `RuledLines kp boxes`）。
 この前提は、`flushJoin` が使用行数を負にした段に後のブロックが置かれないことに使う。
 golem-typeset は行のない段落を作らないので、実際の入力はこの前提を満たす。
-`RuledLines` を作るのは `numberText` だけで（`Flow.hs:3948` と `:3950`）、その行は `composeUnit` が組んだ段落の行（`cuSingles`）である。
+`RuledLines` を作るのは `numberText` だけで（[`Flow/Build.hs:1304`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1304) と [`:1306`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1306)）、その行は `composeUnit` が組んだ段落の行（`cuSingles`）である。
 golem-layout の `composeInlinesTree` は段落の項目の列の最後に `lineEnd` を足し（`modules/golem-layout/src/Golem/Layout/Japanese.hs:458`）、`lineEnd` は強制改行のペナルティで終わる（`Japanese.hs:806`）。
 `breakParagraph` の最後の pass は必ず成功し、強制改行の位置では必ず行を切るので、組んだ段落は 1 行以上を持つ。
 回り込み図版の横で段落を組み直す `rebreakComposed` は図版の横の段落（`cuBesides`）だけを扱い、罫線つきのブロックを作らない。
@@ -1618,7 +1618,7 @@ golem-layout の `composeInlinesTree` は段落の項目の列の最後に `line
 見出しの行数は、golem-layout の `headingBlock` が `max 1 least` 以上にする（`Paginate.hs:96`）ので、実際の入力はこの前提を満たす。
 脚注区切りは 0 行以上で、段は 1 行以上である（`Hyp`）。
 golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
-段の行数は golem-typeset の版面の行の数で（`Flow.hs:736`）、実装はそれが 1 以上であることを確かめていない。
+段の行数は golem-typeset の版面の行の数で（[`Flow/Build.hs:112`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L112)）、実装はそれが 1 以上であることを確かめていない。
 原稿の注の id は互いに異なる（`Distinct`）。
 
 格子モードでは、`WholeNotes.lean` の `I5_paginate_each_note` が、原稿のどの注についても、ページに並ぶその注の行が 0 行目から最後の行まで一度ずつ順に並ぶことを示す。
@@ -1630,7 +1630,7 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
 
 自由な配置では、`PhysicalNotes.lean` の `I5_paginate_each_note` が同じことを、`Physical.lean` の `paginate` が成功し、注の id が互いに異なる（`Distinct`）入力について示す。
 自由な配置では、入らない脚注は `footnoteTooTall` の失敗になり（`Physical.lean:386` と `:3053`）、`drainCarry` の後に繰り越す脚注が残れば `noProgress` の失敗になる（`Physical.lean:3068`）ので、除く注はない。
-この注のモデルでは、コード行の脚注を配置対象として数えていない（`PhysicalNotes.lean:1085`）。
+この注のモデルでは、コード行の脚注を配置対象として数えていない（`PhysicalNotes.lean:1087`）。
 [root ADR 0482](../../docs/adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) 後の本体は、コードのキャプションの脚注を先頭行へ付け、配置と分割の後も保持する。
 この実装経路と注モデルの一般的な一致は未完了である。
 

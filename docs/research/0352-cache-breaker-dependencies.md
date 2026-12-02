@@ -22,7 +22,7 @@
 `hold` が行と図版の ID 列を変えないという条件は前提のままである。
 全入力の成功や、本体の再試行の終了を示すものではない。
 
-本体では [更新した表の ID と採用済みの行数](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5301) で [numberedLines](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4366) を呼ぶ。
+本体では [更新した表の ID と採用済みの行数](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1891) で [numberedLines](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L946) を呼ぶ。
 この増分はその番号付けの形をモデルにする。
 全 `Built` の到達、全呼び出し元、実際に行を作る callback とモデルの入力との一般的一致は残る。
 特に、ここで渡す注やはみ出し量は既に計算した値であり、本体の注の所属の計算から導いたものではない。

@@ -7,7 +7,7 @@
 本体、公開 API、既存モデルは変更していない。
 この増分は、新しく組む本文だけでなく、前のラウンドの結果を再利用する場合にも、選んだキーが現在の段落を指す条件を導く。
 
-本体の [buildFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4841) は、前後の単位数とリストマーカーの幅が等しい場合だけ、変化しなかった単位を記録する。
+本体の [buildFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1425) は、前後の単位数とリストマーカーの幅が等しい場合だけ、変化しなかった単位を記録する。
 単位の比較には、値全体の一致、ページ参照がないこと、仮定した切断位置の一致を使う。
 `reusedBeside` は、図版の所有者から最後の本文の次までを検査し、すべてが変化していない場合だけ前の本文を再利用する。
 この区間は、現在の単位数より小さい添字に限る。

@@ -99,7 +99,7 @@ main = do
             [(i, pf, ex)] -> do
               let len = unSp (F.pfExclusionLength pf)
                   rows = F.besideRows fe cu i
-                  -- the engine's own narrowing (Flow.hs:4858) and exclusion lines
+                  -- the engine's own narrowing (Flow/Build.hs:1178) and exclusion lines
                   engine = [G.intersects (G.rowExtent (distance + fromIntegral k * unitPitch j) (unitPitch j) (lkSize (F.uLook (unitAt Map.! j)))) (0, F.pfExclusionLength pf) | (j, c, _, distance, _) <- rows, k <- [0 .. length (F.cLines c) - 1]]
                   -- the model from the lines, pitches, sizes and spaces of the paragraphs alone
                   model = flags len 0 [(length (F.cLines c), unSp (unitPitch j), unSp (lkSize (F.uLook (unitAt Map.! j))), unSp gap) | (j, c, _, _, gap) <- rows]

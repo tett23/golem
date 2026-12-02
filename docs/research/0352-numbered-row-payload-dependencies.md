@@ -8,14 +8,14 @@
 行を表す型 `α` の値を内容として持ち、ID の射影を既存の `PhysicalPagination.ids` と接続する。
 本体と `Physical.lean` は変更していない。
 
-[Flow.hs:4367](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4367) の `numberedLines` は、行列 `cLines` と連続 ID を組み合わせる。
-[Flow.hs:4381](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4381) は、その行を `SetLine` に格納する。
+[Flow/Build.hs:947](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L947) の `numberedLines` は、行列 `cLines` と連続 ID を組み合わせる。
+[Flow/Build.hs:969](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L969) は、その行を `SetLine` に格納する。
 今回のモデルでは、ID を消して行の値を読むと、重複も順序も含めてもとの列が残ることを証明する。
 先に採用する行とその後ろを分けて採番した場合も、後半の開始 ID を採用行数だけ進めれば、連結した行列を一度に採番した結果と等しい。
 
 これは再組版の前後で行の区切りが同一だと仮定する証明ではない。
 モデルは既成行の列に対する局所的な性質を述べ、再組版で異なる行列に分かれた文字列の全量や順序はまだ扱わない。
-本体の [Flow.hs:5298](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5298) と [Flow.hs:5339](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5339) の採用済みの行と残りの再組版への接続も残る。
+本体の [Flow/Build.hs:1888](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1888) と [Flow/Build.hs:1932](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1932) の採用済みの行と残りの再組版への接続も残る。
 本体の `Int` の範囲、注やリンクなどの付随情報、任意の `Built` の所有関係を証明済みとはしない。
 
 ## 定理と公理

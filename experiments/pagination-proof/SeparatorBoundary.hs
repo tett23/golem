@@ -167,7 +167,7 @@ blockInputs = [(c, capacity, items) | c <- [0 .. length combos - 1], capacity <-
 -- | One or two leading items, one to three items with a visible
 -- separator and a code block of one or three rows, then no paragraph, a
 -- paragraph of one line or a code block.  golem-typeset numbers the rows
--- of a code block by the counter of the lines (numberCode, Flow.hs:3866).
+-- of a code block by the counter of the lines (numberCode, Flow/Build.hs:1217).
 codeManuscripts :: [[Item]]
 codeManuscripts =
   [ lead <> middle <> lastItem

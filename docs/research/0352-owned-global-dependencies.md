@@ -24,7 +24,7 @@ job の選択、対象の所属、図版の開始 ID を、自由な前提とし
 
 固定の採番件数は引き続き単位の分類の入力である。
 開始 ID の加算式をモデル内で接続したことと、本体の全分岐がその固定件数を返す一般的一致とは区別する。
-本体の対象は [numberComposedFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4914) と [besideFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4966) である。
+本体の対象は [numberComposedFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1499) と [besideFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) である。
 
 ## 定理と公理
 

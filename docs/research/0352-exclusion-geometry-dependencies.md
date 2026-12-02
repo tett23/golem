@@ -11,8 +11,8 @@ Lean 4.7.0 で、公開一般定理 8 本の証明と公理の依存を確認し
 この増分は、その二つを図版と段落の値から求める式を書き写す。
 除外の行数は、[Wrap.hs の areaLines](../../modules/golem-layout/src/Golem/Layout/Wrap.hs#L70) が、図版の長さとアキの和を行送りで切り上げて求める。
 輪郭のある図版も、[outlinedExclusion](../../modules/golem-layout/src/Golem/Layout/Wrap.hs#L114) が同じ `exclusion` から行数を引き継ぐ。
-free の判定は、[Flow.hs の 4858 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4858) が、行の範囲 `rowExtent` と除外の範囲 `(0, 長さ)` の重なり `intersects` で決める。
-行の始まりは、[besideRows](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4364) が段落ごとにアキと行数と行送りを足して求める。
+free の判定は、[Flow/Build.hs の 1178 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1178) が、行の範囲 `rowExtent` と除外の範囲 `(0, 長さ)` の重なり `intersects` で決める。
+行の始まりは、[besideRows](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs#L461) が段落ごとにアキと行数と行送りを足して求める。
 
 モデルの入力は、図版の長さとアキの和、行送り、各段落の行数、行送り、文字の大きさ、前のアキである。
 図版の長さそのもの（画像の比率とキャプションから決まる `depth`）と、段落の選び方は、この増分の対象外である。

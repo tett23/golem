@@ -12,7 +12,7 @@ Lean 4.7.0 で、公開一般定理 7 本の証明と公理の依存を確認し
 `spPer` は、1pt が 65536sp、1in が 72pt、1mm が 1in の 25.4 分の 1、1Q と 1H が 0.25mm である（[39 行](../../modules/golem-length/src/Golem/Length.hs#L39)）。
 モデルは量を分子と分母の自然数で、`spPer` を約分しない分数（mm は 47185920/254、Q と H は 47185920/1016）で表す。
 
-[Flow.hs の figurePageFrame](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4181) は、回した図版のための枠を、版面を回したものとして求める。
+[Flow/Figures.hs の figurePageFrame](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L121) は、回した図版のための枠を、版面を回したものとして求める。
 行に沿う長さは横組みでは版面の高さ、縦組みでは幅で、行に交わる長さはその逆である。
 枠の行数は、行に交わる長さから版面の文字の大きさを引いて、負なら 0 にし、行送りで割って切り捨て、1 を足した数である。
 モデルは負の場合を自然数の切り捨ての引き算で表し、結果は同じである。

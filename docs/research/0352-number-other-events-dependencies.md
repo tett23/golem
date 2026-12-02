@@ -7,9 +7,9 @@
 Lean 4.7.0 で、公開一般定理 4 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
-本体の [Flow.hs の numberOther](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4807) は、単位の種類と、組んだ値の表から分岐を選ぶ。
-本文の単位は `numberText` へ渡り、コードブロックは [numberCode](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4897) が行を採番する。
-回り込まない図版は [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4838) の `placed` が ID を一つ予約し、`FFigure` か、回した図版の `FPageFigure` を加える。
+本体の [Flow/Build.hs の numberOther](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1127) は、単位の種類と、組んだ値の表から分岐を選ぶ。
+本文の単位は `numberText` へ渡り、コードブロックは [numberCode](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1217) が行を採番する。
+回り込まない図版は [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1214) の `placed` が ID を一つ予約し、`FFigure` か、回した図版の `FPageFigure` を加える。
 アキ、改ページ、節の開始、四つの改ページの制御、段組みの切り替え、空き行、keep-with-next は、行も ID も持たない flow を一つ加える。
 図版の脇の単位、`UHeldNeedLines`、置いた値のない図版、エラーだけを加える図版は、flow と番号の数を変えない。
 
@@ -18,7 +18,7 @@ Lean 4.7.0 で、公開一般定理 4 本の証明と公理の依存を確認し
 この増分は、番号の数と flow の組 `State` を状態とし、各分岐を `Event.apply` として書き写す。
 本文とコードブロックの行は、`number` で番号の数から順に ID を付けた `Line` の列とし、各行の注とはみ出しの値を本体から受け取る値とする。
 
-この増分は、表の [numberTable](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4698) と、脇の段落を組み直す回り込む図版の分岐を含まない。
+この増分は、表の [numberTable](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1018) と、脇の段落を組み直す回り込む図版の分岐を含まない。
 任意の `Unit` と組んだ値の表から事象を選ぶ過程の一般的な対応も、この増分では証明しない。
 本体のラベル、索引印、`nuLines` や `nuFigures` などの表は、このモデルの対象外である。
 

@@ -133,7 +133,7 @@ flowchart TD
 `check.sh` は、必要な `.olean` を作ってから、分岐と証明をローカルで検査する。
 新しい CI ワークフローは追加していない。
 
-本体は `Flow.hs:5243` の `stanza` と同 5251 の局所関数 `accept` に対応する。
+本体は [`Flow/Build.hs:1833`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1833) の `stanza` と同 [1841 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1841) の局所関数 `accept` に対応する。
 実装も試しの状態を選び、警告を付け、後続が収まらなければ採用する行数を減らすか段を進める。
 一つの詩の行が空の段にも収まらなければ、通常の段落を配置する退避先を使う。
 この分岐を読み合わせたが、組み直す `Built` の全フィールドや任意の実フォントの一致の証明には含めない。

@@ -7,9 +7,9 @@
 Lean 4.7.0 で、公開一般定理 4 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4838) は、除外があり、エラーのない図版について、脇の段落を一つずつ採番する。
-図版は番号の数を ID に取り、`go` は番号の数の次から、各段落の行に前の段落の最後の ID の次の ID を付ける（[4874 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4874)）。
-採番した全行は `narrowCount` 行で分かれ、前の部分が `FWrapped` の脇の行になり、残りがあれば `FContinued` になる（[4879 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4879)、[4883 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4883)）。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1158) は、除外があり、エラーのない図版について、脇の段落を一つずつ採番する。
+図版は番号の数を ID に取り、`go` は番号の数の次から、各段落の行に前の段落の最後の ID の次の ID を付ける（[Flow/Build.hs の 1183 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1183)）。
+採番した全行は `narrowCount` 行で分かれ、前の部分が `FWrapped` の脇の行になり、残りがあれば `FContinued` になる（[Flow/Build.hs の 1199 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1199)、[Flow/Build.hs の 1203 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1203)）。
 番号の数は、図版の 1 と脇の段落の行数の和だけ進む。
 
 この増分は、境目の行数を任意の自然数 `cut` として受け取り、境目の計算を証明の対象から外す。
@@ -66,7 +66,7 @@ flowchart LR
 [Japanese.hs の composeInlinesTree](../../modules/golem-layout/src/Golem/Layout/Japanese.hs#L491) は、どの項目の列の後にも `lineEnd` を付ける。
 [lineEnd](../../modules/golem-layout/src/Golem/Layout/Japanese.hs#L855) は、改行しないペナルティ、フィルのグルー、強制改行のペナルティの三つである。
 [KnuthPlass.hs の breakParagraph](../../modules/golem-layout/src/Golem/Layout/KnuthPlass.hs#L407) は、最後の強制改行で必ず行を終えるため、空の本文も 1 行になる。
-見出しの本文は [composeUnit](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L3726) でこの `composeInlines` を通る。
+見出しの本文は [composeUnit](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Units.hs#L172) でこの `composeInlines` を通る。
 
 ただし、これは八つの原稿の観測とコードの読みであり、全経路の証明ではない。
 `breakParagraph` が強制改行のある列から必ず 1 行以上を返すことは、Lean では証明していない。

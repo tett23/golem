@@ -7,11 +7,11 @@
 Lean 4.7.0 で、公開一般定理 6 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
-本体の [fitFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L6062) は、図版の幅 `along0`、段の行数 `l`、行送り `p`、版面の文字の大きさ `fs`、キャプションの行数を受け取る。
+本体の [fitFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L656) は、図版の幅 `along0`、段の行数 `l`、行送り `p`、版面の文字の大きさ `fs`、キャプションの行数を受け取る。
 行に交わる方向の余地は、キャプションがあれば `l` からキャプションの行数を除いた行数の長さ、なければ段の深さ `(l - 1) * p + fs` で、負にはならない。
 幅に縦横比を掛けた長さが余地に収まれば、図版はそのままの幅で置かれる。
 収まらなければ、行に交わる長さを余地にし、幅を余地を縦横比で割って sp に切り捨てた値にする。
-[placeFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4241) は、回り込まない図版について、幅と行長の小さいほうでこの関数を呼ぶ。
+[placeFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L184) は、回り込まない図版について、幅と行長の小さいほうでこの関数を呼ぶ。
 
 図版の幅は、[FigureWidth.hs の figureWidthSp](../../modules/golem-doc/src/Golem/Doc/FigureWidth.hs#L61) が指定から求める。
 長さの指定はそのまま使い、`zw` は文字の大きさを掛けて半分を偶数の側へ丸め、`%` は行長を掛けて 100 で割り、sp に切り捨てる。

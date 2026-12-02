@@ -18,8 +18,8 @@
 更新後の値の関数について、新しい cache への到達を仮定してはいない。
 更新後の cache レコード全体の到達を証明したものとも扱わない。
 
-本体の [rebuild](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5064) は入力、版面、環境、単位と幅を保つ。
-本文の変更は [trial の格納](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5147)、[次の行の試行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5209)、[段落の試行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5235)、[採用済み prefix と未消費部分の結合](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) で `cuBesides` の `Map.adjust` を使う。
+本体の [rebuild](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1649) は入力、版面、環境、単位と幅を保つ。
+本文の変更は [trial の格納](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1732)、[次の行の試行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1799)、[段落の試行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1825)、[採用済み prefix と未消費部分の結合](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) で `cuBesides` の `Map.adjust` を使う。
 この増分は、その成功した値の更新を並べるモデルである。
 ソースの再解析で単位の型や制御が変わる場合と、失敗した配置をそのまま更新する経路は対象にしない。
 

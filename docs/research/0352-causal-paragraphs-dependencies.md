@@ -107,7 +107,7 @@ flowchart TD
 
 ## 実装形と境界照合
 
-本体の `Flow.hs:5136` の `paragraphs` は、前処理の後に詩か通常の段落に分岐する。
+本体の [`Flow/Build.hs:1721`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1721) の `paragraphs` は、前処理の後に詩か通常の段落に分岐する。
 通常の段落は元のカーソルから `stepPhysicalPrefix` をやり直し、段落を置いて残りへ再帰する。
 詩も元のカーソルから同じ前処理をやり直し、詩を置いて残りへ再帰する。
 `Physical.lean:3727` の写しと、この受け渡し順を読み合わせた。

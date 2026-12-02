@@ -7,8 +7,8 @@
 本体と公開 API は変更していない。
 この増分は、同じキーの更新から、照会対象以上のキーへの一回の更新へ、先頭 ID の安定の保証を広げる。
 
-本体の [tryVerses](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5230) は渡された列の各段落の本文を更新し、後ろの段落へ進む。
-[stanza](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5248) は先頭の段落の ID も読む。
+本体の [tryVerses](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1820) は渡された列の各段落の本文を更新し、後ろの段落へ進む。
+[stanza](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1838) は先頭の段落の ID も読む。
 ここでは、後続のキーへの値の更新が、先行する選択対象の先頭 ID に影響しない条件をモデルで導く。
 本体の全呼び出し元から、その対象の選択とキーの順序を導く接続は残る。
 

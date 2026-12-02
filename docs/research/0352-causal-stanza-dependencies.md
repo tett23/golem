@@ -92,7 +92,7 @@ flowchart TD
 対応モデルの保持は `CausalBoundary.holdNext`（`CausalBoundary.lean:264`）であり、`waitForPrior` へ少なくとも一行を渡す。
 本体の `keepPhysicalNext`（`Paginate/Physical.hs:230`）も同じ形である。
 `stanzaArgs`（`CausalBoundary.lean:399`）の退避先は、既定の保持で、後続の二つの要求をともに 0 にした `paragraphAt` である。
-これは本体の `Flow.hs:5288` から呼ぶ `paragraph` の形に対応する。
+これは本体の [`Flow/Build.hs:1878`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1878) から呼ぶ `paragraph` の形に対応する。
 後続を調べないので、保持へ渡す値は一行で、行だけの要求になる。
 
 最初は追加する定理がなく、名前の検査で失敗した。

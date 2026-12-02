@@ -7,7 +7,7 @@
 本体と既存モデルは変更していない。
 この増分は、[新しく組む本文の型の証明](0352-beside-producer-dependencies.md) に加え、一つのジョブのキーの範囲と順序、二つのジョブの分離を導く。
 
-本体の [composeBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4073) は、所有する図版の次のキーから読み、段落や制御を読むと次のキーへ進む。
+本体の [composeBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L264) は、所有する図版の次のキーから読み、段落や制御を読むと次のキーへ進む。
 別の図版に当たった場合はそこで止まる。
 型の証明だけでは、図版を出力せずに飛ばして、さらに後の本文を拾う誤りまでは区別できない。
 今回は、開始位置以降にある図版より前で出力が終わることを、走査の再帰から導く。

@@ -1067,10 +1067,12 @@ mutual
     all their lines (`putHeading` puts them as those of one line).  A table
     reads the notes of its header once: the header repeated in a later
     column has no notes (`repeatedOf`, `putRepeated`; `lbNotes = []` in
-    modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs:1510, 1558
-    and 1642).  The rows of a code block are not read for notes: `placeCode`
-    of Physical.hs:1448-1472 puts them in an `SCode` slot, and golem-typeset
-    builds them with no notes (modules/golem-typeset/src/Golem/Typeset/Flow.hs:3814). -/
+    modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs:1970, 2024
+    and 2117).  This model reads no notes of the rows of a code block.
+    Since root ADR 0482 golem-typeset puts the footnotes of a code caption
+    on the first row (modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1221),
+    and `placeCode` of Physical.hs:1874 reads them; this model does not
+    count them (README.md, the section on the order of footnotes). -/
 def flowNotes : Flow → List Note
   | .heading _ _ ls => notesOf ls
   | .ruled r => notesOf r.lines

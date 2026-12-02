@@ -101,7 +101,7 @@ flowchart TD
 等式の右辺に 1 を加える変更では Lean の証明も失敗した。
 追加する定理がない段階の名前の検査でも失敗を確認した。
 
-本体の `Flow.hs:5339` は、部分採用した行を `committed` に足して続ける。
+本体の [`Flow/Build.hs:1932`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1932) は、部分採用した行を `committed` に足して続ける。
 対応モデルの `before + count` は、その行数の更新を表す。
 一方、本体の `numberedLines` は組み直した `Built` の `bUnitFirsts` も使う。
 今回のテキスト数の等式だけから、この採番表全体との一致を結論しない。

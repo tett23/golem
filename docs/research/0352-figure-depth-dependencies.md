@@ -8,11 +8,11 @@ Lean 4.7.0 で、公開一般定理 5 本の証明と公理の依存を確認し
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
 前の増分の [除外の行数と行の判定](0352-exclusion-geometry-dependencies.md) は、除外の長さ（図版の長さとアキの和）を入力とした。
-本体の [placeFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4192) は、回り込む図版の長さを次の順に求める。
+本体の [placeFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L131) は、回り込む図版の長さを次の順に求める。
 画像の行に交わる方向の長さ `across` は、行に沿う幅に画像の縦横比を掛けて sp に切り捨てた値である。
 縦横比は、横組みでは高さを幅で割った値、縦組みでは幅を高さで割った値である。
-画像の行数 `m` は `across` を行送りで切り上げた数である（[4246 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4246)）。
-`depth` はキャプションがなければ `across`、あれば画像の行数の長さにキャプションの行送りの `n - 1` 行分と大きさを足した値である（[4260 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4260)）。
+画像の行数 `m` は `across` を行送りで切り上げた数である（[Flow/Figures.hs の 186 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L186)）。
+`depth` はキャプションがなければ `across`、あれば画像の行数の長さにキャプションの行送りの `n - 1` 行分と大きさを足した値である（[Flow/Figures.hs の 200 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L200)）。
 除外の長さは `depth` にアキ `wrap-gap` を足した値である。
 
 モデルの入力は、行に沿う幅、縦横比の分子と分母、行送り、キャプションの行数 `n`、キャプションの行送り `cp` と大きさ `cs`、アキである。

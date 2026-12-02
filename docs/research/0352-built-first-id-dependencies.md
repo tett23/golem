@@ -8,12 +8,12 @@
 本体と `Physical.lean` は変更していない。
 
 本体では、段落を組み直すと、その段落を所有する図版の採番量も変わる。
-[Flow.hs:4606](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4606) は、図版の一つの ID と脇の全段落の行数を進める。
+[Flow/Build.hs:1194](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1194) は、図版の一つの ID と脇の全段落の行数を進める。
 したがって、組み直す段落より前にある全ユニットの採番量が不変だとは言えない。
 図版より前の採番量と、同じ図版に属する先行段落の行数を分けて扱う。
 
-[Flow.hs:4958](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4958) の最初の走査は、図版の先頭 ID を得る。
-[Flow.hs:4967](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4967) の次の走査は、その ID に一つ加え、脇の先行段落の行数だけ進む。
+[Flow/Build.hs:1544](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1544) の最初の走査は、図版の先頭 ID を得る。
+[Flow/Build.hs:1551](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) の次の走査は、その ID に一つ加え、脇の先行段落の行数だけ進む。
 今回のモデルは、この二つの走査から得る現在の段落の先頭 ID が、現在の段落の行数を変えても不変だと証明する。
 図版より前のユニットの採番量と脇の先行段落の行数は固定する。
 先行段落の行数を変えた場合にまで不変だとは主張しない。

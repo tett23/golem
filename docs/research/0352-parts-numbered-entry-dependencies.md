@@ -115,8 +115,8 @@ Haskell の実行には、GHC 9.10.3 でビルド済みの `0aa78f65ac691cdd8d1a
 プランと package DB のキャッシュのハッシュは、前後で変わらなかった。
 標準の Cabal 環境の作成は、この実行では検査していない。
 
-本体の [Flow.hs:5290](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5290) は、`parts` を `start = 0`、採用済み行列が空の状態から呼ぶ。
-[Flow.hs:5295](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5295) は、採用済み行列の長さを `countBefore` として組み直し、`bUnitFirsts updated` の値に加えて改行結果を採番する。
+本体の [Flow/Build.hs:1880](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1880) は、`parts` を `start = 0`、採用済み行列が空の状態から呼ぶ。
+[Flow/Build.hs:1885](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1885) は、採用済み行列の長さを `countBefore` として組み直し、`bUnitFirsts updated` の値に加えて改行結果を採番する。
 今回のモデルはカーソルのテキスト数から採番する。
 組み直した `Built` の採番表と、対応モデルの最初のテキスト数が一致することは、まだ証明していない。
 

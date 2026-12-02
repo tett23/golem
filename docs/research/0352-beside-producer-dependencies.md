@@ -7,10 +7,10 @@
 本体と既存モデルは変更していない。
 この増分は、新しく組んだ回り込み本文の表に図版のキーが入らないことから、[所有区間の証明](0352-beside-ownership-dependencies.md) が求めた図版の区切りの条件を導く。
 
-本体の [composeBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4073) は、罫線も囲みもなく、同じ項目の条件も満たす `UPara` だけを本文の結果へ加える。
+本体の [composeBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L264) は、罫線も囲みもなく、同じ項目の条件も満たす `UPara` だけを本文の結果へ加える。
 自由な配置では所定の制御を飛ばし、それ以外では止まる。
 図版の単位 `UFigure` を本文へ加える分岐はない。
-[buildFlow の新しい組版の経路](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4866) は、図版ごとの結果を連結して本文の Map を作る。
+[buildFlow の新しい組版の経路](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1452) は、図版ごとの結果を連結して本文の Map を作る。
 
 モデルは、単位の種類を `Kind` に写し、段落を許す判定を別の callback にする。
 許可の判定、打ち切り、段落と制御を読んだ後の状態の更新には、任意の全域関数を渡す。
@@ -24,7 +24,7 @@
 この増分は新しく組む経路の有限モデルを扱う。
 `fuel` は、モデルが読む有限の単位の範囲を定める。
 実際の Map の有限な台や Int の添字をその範囲へ写す一般の証明、組版の IO 全体の終了の証明は含めない。
-また、[reusedBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4855) で前のラウンドの結果を再利用する経路は、この証明の対象外である。
+また、[reusedBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1439) で前のラウンドの結果を再利用する経路は、この証明の対象外である。
 前の表の型の性質と、変化がない範囲の検査を次のラウンドへ接続する義務は残る。
 
 ## 定理と依存

@@ -7,7 +7,7 @@ set_option autoImplicit false
     paragraphs beside it: the lines the exclusion covers on the grid
     (`areaLines` of Wrap.hs) and, in free placement, whether each line
     overlaps it (`intersects (rowExtent ...)` of FreeGeometry.hs at
-    Flow.hs:4858, with the starts of `besideRows`). -/
+    Flow/Build.hs:1178, with the starts of `besideRows`). -/
 
 /-- `areaLines pitch gap depth` with `length = depth + gap`: the grid lines
     the exclusion covers, rounding up. -/

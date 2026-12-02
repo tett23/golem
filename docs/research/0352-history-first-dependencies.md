@@ -22,7 +22,7 @@
 この `ident` は、その時点の先行する寄与から計算する。
 以前に別の本文を変えたとき、現在の ID が初期の ID と等しいことは要求していない。
 
-本体では [rebuild](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5064) の下で `cuBesides` の値を更新し、[numberedLines](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5148) や [採用済み行数を加える処理](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5301) が更新後の ID を読む。
+本体では [rebuild](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1649) の下で `cuBesides` の値を更新し、[numberedLines](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1733) や [採用済み行数を加える処理](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1891) が更新後の ID を読む。
 この増分は固定した単位、制御と図版の下で、その成功した値の更新履歴を扱う。
 全 `Built` と全呼び出し元から、モデルの初期の到達と選択を導く部分は引き続き残る。
 

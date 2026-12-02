@@ -7,8 +7,8 @@
 本体と公開 API は変更していない。
 本体の回り込む図版の採番のうち、次に使う ID と、既に組んだ行の列を蓄積する部分をモデルにする。
 
-本体の [numberFigure の go](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4596) は、本文ごとに行を採番して連結し、その行数だけ次の ID を進める。
-[foldl の開始](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4606) は、図版の内部 ID の次である。
+本体の [numberFigure の go](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1183) は、本文ごとに行を採番して連結し、その行数だけ次の ID を進める。
+[foldl の開始](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1194) は、図版の内部 ID の次である。
 そのため、図版一つと所有する本文の全行数が、次の単位への寄与になる。
 ここで扱うのは、exclusion があり、最初の診断列が空で、この回り込みの分岐に入る場合である。
 他の図版の分岐や診断の扱いをまとめて証明したものではない。

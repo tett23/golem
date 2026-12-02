@@ -21,7 +21,7 @@
 生成した図版の組からの選択にも、この一致を適用して job の順序と図版の条件を導く。
 job の状態は添字を受け取る callback の値であり、本体の図版の配置値との一般的な対応は未証明である。
 
-本体の [job の生成](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4867) は、`Map.toList` から得た列を条件で選択する。
+本体の [job の生成](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1451) は、`Map.toList` から得た列を条件で選択する。
 今回のモデルは、範囲の読み取りと列の選択との一致を示す。
 Haskell の Map の実装や、その `toList` が全入力でこの列と一致することを証明したとは扱わない。
 
