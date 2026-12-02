@@ -181,7 +181,7 @@ golem-test-support は golem のパッケージに依存してはいけない。
 製品の経路で使っている関数は、定義したモジュールから公開して、テストから直に呼んでよい。
 製品の誤りを差し込んで検査が働くかを確かめるテストは、検査を担う製品の関数に、壊れた入力を与えて確かめる。
 golem-test-support と golem-doc-gen は、テストだけが使うパッケージなので、この決まりの対象にしない。
-`scripts/ci/test-only-code.sh` が、製品のどこでも使われない公開の名前と、名前が `Internal` のモジュールを書き出す。
+`scripts/ci/test-only-code.sh` が、製品のどこでも使われない公開の名前と、名前が `Internal` のモジュールを書き出し、一つでもあれば CI が失敗する。
 名前が `Internal` のモジュールは、決まりの対象にしない golem-test-support の `Golem.TestSupport.ExternalTool.Internal` だけが残っている（[docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)）。
 
 ただし、採択した ADR が、ある名前か、その名前を含む関数の集まりを公開すると決めているときは、製品のどこでも使われなくても、その名前を残してよい（[root ADR 0502](./docs/adr/0502-allow-the-public-names-that-adrs-decide.md)）。

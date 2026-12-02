@@ -74,8 +74,8 @@ jobs:
         run: sh scripts/ci/used-deps.sh
       - name: The uses of unsafePerformIO are the listed ones (docs/adr/0034)
         run: sh scripts/ci/unsafe-io.sh
-      - name: The public names that only the tests use, reported (root ADR 0495)
-        run: sh scripts/ci/test-only-code.sh --report
+      - name: No public name is used only by the tests (root ADR 0495)
+        run: sh scripts/ci/test-only-code.sh
       - name: No program changes its number of capabilities while it runs
         run: sh scripts/ci/rts-capabilities.sh
       - name: Every test suite has a limit on each architecture (docs/adr ADR 0292)
