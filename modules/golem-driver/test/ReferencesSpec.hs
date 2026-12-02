@@ -36,7 +36,7 @@ import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), indexLines, layoutPdf, tocPage)
-import Golem.Typeset.Flow (Built (..), Settled (..), bibliographyLinesWithLabels, numberPages, settlePages)
+import Golem.Typeset.Flow (Built (bLines), Settled (..), bibliographyLinesWithLabels, numberPages, settlePages)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath (takeFileName, (</>))
