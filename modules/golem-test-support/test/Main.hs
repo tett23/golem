@@ -18,6 +18,7 @@ import Data.ByteString qualified as BS
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef, newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, nub, stripPrefix)
+import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import EnumSpec (enumTests)
 import Foreign.C.Types (CUInt (..))
@@ -602,14 +603,14 @@ watchdogListingTests =
     linuxTests =
       [ testCase "root ADR 0501 I1, I3, I5: on Linux, with no child, one line of no child process and the threads of this process" $ do
           (_, l, err) <- linuxListing "waits"
-          assertBool err (null (listedChildren l) && noChild l && moreChildren l == Nothing),
+          assertBool err (null (listedChildren l) && noChild l && isNothing (moreChildren l)),
         testCaseInfo "root ADR 0501 I1, I2, I5, I7: on Linux, a sleeping child is listed once in state S, followed by its threads, then the threads of this process" $ do
           (pids, l, err) <- linuxListing "child"
           case listedChildren l of
             [c] -> do
               assertBool ("the pid is not one started:\n" <> err) (pids == [childPid c])
               childState c @?= "S"
-              assertBool err (not (noChild l) && moreChildren l == Nothing)
+              assertBool err (not (noChild l) && isNothing (moreChildren l))
               pure (unlines (childLines c))
             cs -> assertFailure ("children listed: " <> show (length cs) <> "\n" <> err),
         testCase "root ADR 0501 I1, I2: on Linux, a child that has ended and is not waited for is listed once in state Z" $ do
@@ -625,7 +626,7 @@ watchdogListingTests =
           length pids @?= 64
           length listed @?= 64
           assertBool ("pids not started, or listed twice:\n" <> err) (all (`elem` pids) listed && nub listed == listed)
-          assertBool err (moreChildren l == Nothing && not (noChild l)),
+          assertBool err (isNothing (moreChildren l) && not (noChild l)),
         testCase "root ADR 0501 I1, I6: on Linux, of 65 children 64 are listed, and one line says 1 more" $ do
           (pids, l, err) <- linuxListing "children65"
           let listed = map childPid (listedChildren l)
