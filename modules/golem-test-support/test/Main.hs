@@ -12,11 +12,13 @@ module Main (main) where
 
 import Control.Concurrent (threadDelay)
 import Control.Exception (Exception, SomeException, evaluate, throwIO, try)
-import Control.Monad (replicateM, void)
+import Control.Monad (forM_, guard, replicateM, void)
 import CssCascadeSpec (cssCascadeTests)
 import Data.ByteString qualified as BS
+import Data.Char (isDigit)
 import Data.IORef (modifyIORef, newIORef, readIORef)
-import Data.List (isPrefixOf)
+import Data.List (isPrefixOf, isSuffixOf, nub, stripPrefix)
+import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import EnumSpec (enumTests)
 import Foreign.C.Types (CUInt (..))
@@ -37,9 +39,11 @@ import System.CPUTime (getCPUTime)
 import System.Directory (getCurrentDirectory)
 import System.Environment (getExecutablePath, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
-import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
+import System.IO (hPutStrLn, stderr)
+import System.Info (os)
+import System.Process (CreateProcess (..), StdStream (..), createProcess, getPid, proc, readCreateProcessWithExitCode)
 import Test.Tasty (TestTree, defaultMain, testGroup)
-import Test.Tasty.HUnit (assertBool, assertFailure, testCase, (@?=))
+import Test.Tasty.HUnit (assertBool, assertFailure, testCase, testCaseInfo, (@?=))
 import Test.Tasty.Options (OptionSet, singleOption)
 import Test.Tasty.Providers (IsTest (..))
 import Test.Tasty.Runners (Result (..), TestTree (..), resultSuccessful)
@@ -65,6 +69,7 @@ allTests =
         skippedTests,
         timeLimitTests,
         watchdogTests,
+        watchdogListingTests,
         enumTests,
         cssCascadeTests,
         packageDirectoryTests
@@ -429,7 +434,33 @@ watchdogChild = \case
   "stays" -> (try (defaultMain (watchTests 3 (testCase "ends" (pure ())))) :: IO (Either ExitCode ())) >> threadDelay 60000000
   -- tests that end within the limit
   "ends" -> defaultMain (watchTests 3 (testGroup "g" [testCase "a" (threadDelay 100000), testCase "b" (pure ())]))
+  -- a test that waits while a child of the process sleeps (root ADR 0501)
+  "child" -> startChildren 1 "/bin/sleep" ["20"] >> waitsUnderTheWatchdog
+  -- a test that waits while a child that has ended is not waited for (root ADR 0501)
+  "zombie" -> startChildren 1 "/bin/true" [] >> waitsUnderTheWatchdog
+  -- tests that wait while 64 and 65 children sleep (root ADR 0501)
+  "children64" -> startChildren 64 "/bin/sleep" ["20"] >> waitsUnderTheWatchdog
+  "children65" -> startChildren 65 "/bin/sleep" ["20"] >> waitsUnderTheWatchdog
   other -> fail ("GOLEM_WATCHDOG_CHILD: " <> other)
+
+{- | Starts n children of the program at the absolute path given (the
+child suites have no PATH), without the streams of this process, and
+writes their pids to the standard error, one a line (root ADR 0501).
+-}
+startChildren :: Int -> FilePath -> [String] -> IO ()
+startChildren n path args = do
+  pids <- replicateM n $ do
+    (_, _, _, h) <- createProcess (proc path args) {std_in = NoStream, std_out = NoStream, std_err = NoStream, close_fds = True}
+    getPid h
+  forM_ pids $ \pid -> hPutStrLn stderr (startedPrefix <> maybe "?" show pid)
+
+-- | Waits under the watchdog with threadDelay, not waitForProcess: the suite is not -threaded.
+waitsUnderTheWatchdog :: IO ()
+waitsUnderTheWatchdog = defaultMain (watchTests 3 (testGroup "g" [testCase "waits" (threadDelay 60000000)]))
+
+-- | The beginning of a line of startChildren.
+startedPrefix :: String
+startedPrefix = "started child "
 
 -- | Runs a child suite: its exit code, its standard error and the seconds it took.
 runChild :: String -> IO (ExitCode, String, Double)
@@ -473,3 +504,139 @@ watchdogTests =
       testCase "the name of a test: its groups and its own, joined with /" $
         watchedName ["a", "b"] "c" @?= "a/b/c"
     ]
+
+-- * the child processes and threads that the watchdog lists (root ADR 0501)
+
+-- | A child process of a listing: its pid, its state, its wchan and its lines.
+data ListedChild = ListedChild {childPid :: Int, childState :: String, childLines :: [String]}
+
+-- | The lines of root ADR 0501 on Linux, read in the order of I7.
+data Listing = Listing {listedChildren :: [ListedChild], moreChildren :: Maybe String, noChild :: Bool, ownThreads :: Int}
+
+-- | The pid and the state of a line of a child process, \"watchdog: child <pid> (<name>) state <state> wchan <wchan>\".
+childLine :: String -> Maybe (Int, String)
+childLine l = do
+  r <- stripPrefix "watchdog: child " l
+  let (ds, r') = span isDigit r
+  guard (not (null ds))
+  r'' <- stripPrefix " (" r'
+  guard (')' `elem` r'')
+  case words (reverse (takeWhile (/= ')') (reverse r''))) of
+    ["state", st, "wchan", _] -> Just (read ds, st)
+    _ -> Nothing
+
+-- | A line of a thread, \"<prefix><tid> (<name>) state <state> wchan <wchan>\".
+threadLine :: String -> String -> Bool
+threadLine prefix l = case stripPrefix prefix l of
+  Just r ->
+    let (ds, r') = span isDigit r
+     in not (null ds) && " (" `isPrefixOf` r' && case words (reverse (takeWhile (/= ')') (reverse r'))) of
+          ["state", _, "wchan", _] -> True
+          _ -> False
+  Nothing -> False
+
+-- | A summary line, \"watchdog: <number><suffix>\".
+summaryLine :: String -> String -> Bool
+summaryLine suffix l = case stripPrefix "watchdog: " l of
+  Just r -> let (ds, r') = span isDigit r in not (null ds) && r' == suffix
+  Nothing -> False
+
+-- | Reads the lines between the heartbeat of root ADR 0117 and the line of the abort as a listing of Linux (I1, I7).
+readListing :: [String] -> Either String Listing
+readListing = children []
+  where
+    children acc (l : rest)
+      | Just (pid, st) <- childLine l =
+          let (ts, rest') = span (threadLine ("watchdog: child " <> show pid <> " thread ")) rest
+              (more, rest'') = span (summaryLine (" more threads of " <> show pid <> " are not listed")) rest'
+           in if null ts || length more > 1
+                then Left ("the child " <> show pid <> " is not followed by its threads")
+                else children (ListedChild pid st (l : ts <> more) : acc) rest''
+    children acc ls = case ls of
+      (l : rest) | summaryLine " more child processes are not listed" l -> own (reverse acc) (Just l) False rest
+      (l : rest) | l == "watchdog: no child process" && null acc -> own [] Nothing True rest
+      _ -> own (reverse acc) Nothing False ls
+    own cs more none ls =
+      let (ts, rest) = span (threadLine "watchdog: thread ") ls
+       in case rest of
+            [] -> Right (Listing cs more none (length ts))
+            [l] | summaryLine " more threads of this process are not listed" l -> Right (Listing cs more none (length ts))
+            (l : _) -> Left ("an unexpected line: " <> show l)
+
+{- | Runs a child suite stopped by the watchdog: the pids it started, and
+the lines between the heartbeat of root ADR 0117 and the line of the
+abort, after checking that the lines of 0117 come as before (I5).
+-}
+listedBy :: String -> IO ([Int], [String], String)
+listedBy mode = do
+  err <- abortedWith mode ["watchdog: \"g/waits\" has run for more than 3 seconds of wall-clock time", "watchdog: the Haskell runtime last ran a thread"] ""
+  let ls = lines err
+      pids = [read p | l <- ls, Just p <- [stripPrefix startedPrefix l], all isDigit p, not (null p)]
+      between = takeWhile (/= "watchdog: aborting the process") (drop 1 (dropWhile (not . ("watchdog: the Haskell runtime last ran a thread" `isPrefixOf`)) ls))
+      ours l = any (`isPrefixOf` l) ["watchdog: child ", "watchdog: thread ", "watchdog: no child process", "watchdog: no /proc"] || " are not listed" `isSuffixOf` l
+  assertBool ("the line of the abort is not the last:\n" <> err) (last ls == "watchdog: aborting the process")
+  assertBool ("a line of root ADR 0501 out of its place:\n" <> err) (length (filter ours ls) == length (filter ours between))
+  pure (pids, between, err)
+
+-- | Reads the listing of a child suite on Linux, failing on a listing out of the order of I7.
+linuxListing :: String -> IO ([Int], Listing, String)
+linuxListing mode = do
+  (pids, between, err) <- listedBy mode
+  case readListing between of
+    Left e -> assertFailure (e <> " in:\n" <> err)
+    Right l -> do
+      assertBool ("no thread of this process (I3):\n" <> err) (ownThreads l >= 1)
+      pure (pids, l, err)
+
+{- | The lines of the child processes and threads of root ADR 0501, by
+the rows of its table of boundaries: those of Linux on Linux, the one of
+macOS on macOS.
+-}
+watchdogListingTests :: TestTree
+watchdogListingTests =
+  testGroup "the child processes and threads that watchTests lists (root ADR 0501)" $
+    case os of
+      "linux" -> linuxTests
+      "darwin" -> [macTest]
+      _ -> []
+  where
+    linuxTests =
+      [ testCase "root ADR 0501 I1, I3, I5: on Linux, with no child, one line of no child process and the threads of this process" $ do
+          (_, l, err) <- linuxListing "waits"
+          assertBool err (null (listedChildren l) && noChild l && isNothing (moreChildren l)),
+        testCaseInfo "root ADR 0501 I1, I2, I5, I7: on Linux, a sleeping child is listed once in state S, followed by its threads, then the threads of this process" $ do
+          (pids, l, err) <- linuxListing "child"
+          case listedChildren l of
+            [c] -> do
+              assertBool ("the pid is not one started:\n" <> err) (pids == [childPid c])
+              childState c @?= "S"
+              assertBool err (not (noChild l) && isNothing (moreChildren l))
+              pure (unlines (childLines c))
+            cs -> assertFailure ("children listed: " <> show (length cs) <> "\n" <> err),
+        testCase "root ADR 0501 I1, I2: on Linux, a child that has ended and is not waited for is listed once in state Z" $ do
+          (pids, l, err) <- linuxListing "zombie"
+          case listedChildren l of
+            [c] -> do
+              assertBool ("the pid is not one started:\n" <> err) (pids == [childPid c])
+              childState c @?= "Z"
+            cs -> assertFailure ("children listed: " <> show (length cs) <> "\n" <> err),
+        testCase "root ADR 0501 I1, I6: on Linux, 64 children are all listed, with no summary" $ do
+          (pids, l, err) <- linuxListing "children64"
+          let listed = map childPid (listedChildren l)
+          length pids @?= 64
+          length listed @?= 64
+          assertBool ("pids not started, or listed twice:\n" <> err) (all (`elem` pids) listed && nub listed == listed)
+          assertBool err (isNothing (moreChildren l) && not (noChild l)),
+        testCase "root ADR 0501 I1, I6: on Linux, of 65 children 64 are listed, and one line says 1 more" $ do
+          (pids, l, err) <- linuxListing "children65"
+          let listed = map childPid (listedChildren l)
+          length pids @?= 65
+          length listed @?= 64
+          assertBool ("pids not started, or listed twice:\n" <> err) (all (`elem` pids) listed && nub listed == listed)
+          moreChildren l @?= Just "watchdog: 1 more child processes are not listed"
+      ]
+    macTest =
+      testCase "root ADR 0501 I4, I5: on macOS, one line of no /proc, and no line of a child or a thread" $ do
+        (_, between, err) <- listedBy "child"
+        between @?= ["watchdog: no /proc, so the processes are not listed"]
+        assertBool err (not (any (\l -> "watchdog: child " `isPrefixOf` l || "watchdog: thread " `isPrefixOf` l) (lines err)))
