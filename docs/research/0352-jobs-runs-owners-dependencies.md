@@ -57,7 +57,8 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 この議論の上で、次の五つの定理を示した。
 どれも `m.Ok` と `hcont` を前提とする。
 `done` を引数に取る三つの定理（`remaining`、`before`、`keyAt`）は、`done` が項目を持つとき、それが前の図版 `prior` の項目であることを前提に置く（`hdone`、`remaining` では `hd`）。
-ループでは、`done` は `itemJobs` が最後に置いた図版の項目なので、この前提は成り立つと見込まれるが、それをループの不変条件として運ぶ定理はまだない。
+ループでは、`done` は `itemJobs` が最後に置いた図版の項目なので、この前提は成り立つ。
+これをループの不変条件として運ぶ定理は、[表から読むループの判断](0352-jobs-runs-decide-dependencies.md) で示した。
 
 ## 定理と公理
 
@@ -144,10 +145,9 @@ sh experiments/pagination-proof/check-jobs-runs-owners-shape.sh
 第二に、id を持つ流れの所有者がそれを出した単位でない場合は、この写しの外にある。
 `bUnitFirsts` に最初の id を持たない単位が id のある流れを出すとこれが起きるが、そうした単位があるかは未確認である。
 
+`hdone` をループの不変条件として運ぶことと、本体のように各段の表から `keyAt` と `nextIn` で判断するループが `jobsFromT` と同じ結果を返すことは、[表から読むループの判断](0352-jobs-runs-decide-dependencies.md) で示した。
 ほかに、次のことが残る。
 
-- `hdone` をループの不変条件として運ぶこと。
-- ループの写し `jobsFromT` と `itemJobsT` は、図版の項目を `itemOf` で読む。本体のように各段の表から `keyAt` と `nextIn` で読むループが `jobsFromT` と同じ結果を返すことは、まだ示していない（`root_adr0352_i5_owners_keyAt` と `root_adr0352_i5_owners_nextIn` は、その各段で使う等式である）。
 - `rekey` のキーでの `inside` と写しの `inside` は、`bare` の流れの分だけ違う。行と図版は同じだが、図版の実行に渡す前置きの流れが違うので、置く位置は違いうる。
 - `hset` は前の文書のとおり残る。写しの `emit t` は表 `t` を任意に読むので、写しが値を行の数だけで読むとは言えない。`hset` を外すには、`emit` の行と図版が表の値の行の数だけで決まることを前提か定理にする必要がある。
 
