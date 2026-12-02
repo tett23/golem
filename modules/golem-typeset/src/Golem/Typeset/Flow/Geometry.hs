@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | The checks of the type area and of the page geometry (root ADR 0497).
 module Golem.Typeset.Flow.Geometry
   ( styleLayoutDiagnostics,

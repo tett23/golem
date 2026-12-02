@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | The composition of a unit of the body: its lines, alignment, indents, drop caps and fitted characters (root ADR 0497).
 module Golem.Typeset.Flow.Units
   ( isLatin,

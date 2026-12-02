@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,

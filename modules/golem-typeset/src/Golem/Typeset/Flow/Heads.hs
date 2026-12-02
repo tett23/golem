@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | Running heads, titles, folios, the table of contents, the index and the bibliography (root ADR 0497).
 module Golem.Typeset.Flow.Heads
   ( headingPages,

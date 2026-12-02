@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | The numbers, the environments and the lines of footnotes and sidenotes (root ADR 0497).
 module Golem.Typeset.Flow.Notes
   ( chapterPageNoteWarnings,

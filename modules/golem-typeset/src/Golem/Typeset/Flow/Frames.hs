@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | Frames and the wrapping of text around them (root ADR 0497).
 module Golem.Typeset.Flow.Frames
   ( layoutFrames,

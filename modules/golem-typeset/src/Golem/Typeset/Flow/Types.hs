@@ -1,5 +1,3 @@
-{-# LANGUAGE MultiWayIf #-}
-
 -- | The types of the flow of the PDF and of its composition environment, and the environment shared by the parts of the flow (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Types
   ( SetLine (..),
