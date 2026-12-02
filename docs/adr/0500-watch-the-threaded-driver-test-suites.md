@@ -1,6 +1,6 @@
 # ADR 0500: golem-driver の driver-suite の四つのテストのスイートに見張りを付ける
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

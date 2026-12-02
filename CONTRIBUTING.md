@@ -375,6 +375,13 @@ Haskell のランタイムの外の POSIX のスレッドが実時間を測り�
 `golem-cli-test` も、木の全体を `watchTests 300` で包む。
 aarch64 の CI で、このスイートが一度、600 秒の間止まったからである。
 見張りは、止まりを観測したスイートに当てる（[docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
+ただし、同じ共通の節で同じ RTS の設定を持つスイートには、そのうち一つで止まりを観測したら、まとめて当てる（[docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)）。
+
+golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（`golem-driver-pdf-test`、`golem-driver-page-test`、`golem-driver-output-test`、`golem-driver-cli-test`）も、木の全体を `watchTests 300` で包む。
+aarch64 の CI で `golem-driver-output-test` が一度止まった。
+四つは `driver-suite` で同じ `-threaded` と `-N` の設定を持ち、同じ止まり方をしうるので、四つとも包む。
+`main` は、`main =` で始まる一行に、`watchTests 300` を含めて書く。
+CI の `scripts/ci/driver-watchdog.sh` は、`driver-suite` を取り込むスイートごとにその行だけを読み、`watchTests 300` を含まないスイートがあると落ちる（[docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)）。
 
 `golem-emet-test` も、木の全体を `watchTests 300` で包む。
 同じスイートは、木の全体を `localOption (NumThreads 1)` でも包み、テストを一つずつ走らせる。
