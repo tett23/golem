@@ -4,7 +4,7 @@ import Control.Monad (replicateM)
 import Data.Char (ord)
 import Data.List (intercalate)
 import qualified Data.Text as T
-import Golem.Eval.File (TableError (..), parseCsv, parseTsv)
+import Golem.Eval.File.Table (TableError (..), parseCsv, parseTsv)
 import Golem.Fmt (formatTable)
 import Golem.Parser.Read (checkTableText)
 import Golem.Syntax (DiagnosticCode (..), FileId (..), diagCode, diagSpan, spanEnd, spanStart)

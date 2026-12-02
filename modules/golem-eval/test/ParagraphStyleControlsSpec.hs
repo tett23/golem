@@ -10,7 +10,7 @@ import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
 import Golem.Project.Style (OpeningIndent (..), ParaStyleDef (..), Style (..), paraLineBreaks, paraStyle, parseStyle)

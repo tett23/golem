@@ -2,7 +2,7 @@ module Main (main) where
 
 import Control.Monad (forM)
 import Data.Map.Strict qualified as Map
-import Golem.Eval.File (Asset(..), EvalContext(..))
+import Golem.Eval.File.Context (Asset(..), EvalContext(..))
 import Golem.Syntax (FileId(..))
 import Support
 import System.Exit (exitFailure)

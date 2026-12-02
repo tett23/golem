@@ -11,7 +11,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Analysis (StaticType (..), inferExpr)
 import Golem.Eval.Expr (Env, evalExpr, plainEnv)
-import Golem.Eval.File (Asset (..), EvalContext (..))
+import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Eval.Value (Value (..))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A

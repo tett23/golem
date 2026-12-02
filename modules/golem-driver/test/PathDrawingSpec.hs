@@ -18,7 +18,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..))
 import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), pluginImagePrefix)
 import Golem.Driver
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)

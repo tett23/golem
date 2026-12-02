@@ -20,7 +20,7 @@ import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), noteBody, plainTable, tableCaption)
 import Golem.Driver
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate (loadBibliographyRecords)
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), MarkBox (..), MarkNumber (..), glueRatio, noLeaf, placeLine)
 import Golem.Layout.Look (Look (..), noBoxSource, plainLook)

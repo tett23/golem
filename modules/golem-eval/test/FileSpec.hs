@@ -17,7 +17,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
-import Golem.Eval.File
+import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Usage (..), VarImports (..), kentenShapes, noPlugins)
 import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value
 import Golem.Parser (parseAst)

@@ -12,7 +12,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Builtin (BuiltinInline (..), OverridableBlock (..), builtinBlockCommands)
-import Golem.Eval.File
+import Golem.Eval.File.Block (fileOverrides)
+import Golem.Eval.File.Context (EvalContext (..), Overrides (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), Space (..), builtinInlineCommands, callsBuiltin, noPlugins)
 import Golem.Eval.Functions
 import Golem.Parser (parseAst)
 import Golem.Project.Style (LineBreaks (..), paraLineBreaks, parseStyle)

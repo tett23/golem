@@ -21,7 +21,7 @@ import Data.Int (Int64)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR (Document (..))
-import Golem.Eval.File (PluginHook (..), noPlugins)
+import Golem.Eval.File.Context (PluginHook (..), noPlugins)
 import Golem.Project.Manifest
 import Golem.Syntax
 

@@ -6,7 +6,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Eval.Builtin (builtinBlockCommands)
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project.Style (LocalStyles (..))
 import Support
 import Test.Tasty

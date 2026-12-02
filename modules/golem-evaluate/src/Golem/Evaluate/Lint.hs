@@ -12,7 +12,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Golem.Assemble (Book (..), LabelTarget (..))
 import Golem.Emet.Lint (lintProgram)
-import Golem.Eval.File (EvalResult (..), Usage (..), noOverrides)
+import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Evaluate
 import Golem.Evaluate.TitleFormats (titleFormatVariables)
 import Golem.Lint

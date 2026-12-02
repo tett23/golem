@@ -58,7 +58,8 @@ import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExport
 import Golem.Emet.Rename qualified as R
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
-import Golem.Eval.File (EvalResult (..), Overrides, Space (..), Usage (..), builtinInlineCommands, callsBuiltin, fileOverrides, noOverrides, noPlugins)
+import Golem.Eval.File.Block (fileOverrides)
+import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
 import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)

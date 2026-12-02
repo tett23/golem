@@ -3,7 +3,7 @@ module Main (main) where
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
-import Golem.Eval.File (Overrides (..), Space (..), Usage (..), noOverrides)
+import Golem.Eval.File.Context (Overrides (..), Space (..), Usage (..), noOverrides)
 import Golem.Lint
 import Golem.Parser (parse)
 import Golem.Parser.SourceSettings
