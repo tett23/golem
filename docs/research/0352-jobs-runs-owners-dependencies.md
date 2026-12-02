@@ -63,14 +63,15 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 ## 定理と公理
 
 完全名は、どれも `JobsRunsOwners.` を付けたものである。
+行番号は、[自由な配置の `FContinued` の所有者](0352-jobs-runs-side-dependencies.md) の変更で証明を補題に分けた後の `JobsRunsOwners.lean` のものである。
 
 | 定理 | 位置 | 前提と結論 |
 | --- | --- | --- |
-| `root_adr0352_i5_owners_remaining` | [JobsRunsOwners.lean 912 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L912) | `prior` があればそれが回り込みの図版で、`hdone` が成り立つもとで、`rekey` の `remainingKeyed` は写しの `remaining` と同じ行と図版を持つ。 |
-| `root_adr0352_i5_owners_rest` | [JobsRunsOwners.lean 922 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L922) | 回り込みの図版 `prior` の項目が `key` であるもとで、`rekey` の項目の残りは写しの `rest` と同じ行と図版を持つ。 |
-| `root_adr0352_i5_owners_before` | [JobsRunsOwners.lean 932 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L932) | `job` が回り込みの図版で、`prior` があればそれが `job` より前の回り込みの図版で、`done` が `job` の項目でなく（`hj`、`hp`、`hd`）、`hdone` が成り立つもとで、図版の前の流れは同じ行と図版を持ち、図版の項目が `key` なら、その `inside` と `outside` も同じ行を持つ。 |
-| `root_adr0352_i5_owners_keyAt` | [JobsRunsOwners.lean 881 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L881) | `G` と `hdone` のもとで、`rekey` の列での `keyAt` は `itemOfC` に等しい。 |
-| `root_adr0352_i5_owners_nextIn` | [JobsRunsOwners.lean 895 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L895) | 前の図版と次の図版が昇順の回り込みの図版であるもとで、`rekey` の列での `nextIn` は、`itemOfC true` が次の図版に `key` を返すことと同値である。 |
+| `root_adr0352_i5_owners_remaining` | [JobsRunsOwners.lean 974 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L974) | `prior` があればそれが回り込みの図版で、`hdone` が成り立つもとで、`rekey` の `remainingKeyed` は写しの `remaining` と同じ行と図版を持つ。 |
+| `root_adr0352_i5_owners_rest` | [JobsRunsOwners.lean 984 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L984) | 回り込みの図版 `prior` の項目が `key` であるもとで、`rekey` の項目の残りは写しの `rest` と同じ行と図版を持つ。 |
+| `root_adr0352_i5_owners_before` | [JobsRunsOwners.lean 994 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L994) | `job` が回り込みの図版で、`prior` があればそれが `job` より前の回り込みの図版で、`done` が `job` の項目でなく（`hj`、`hp`、`hd`）、`hdone` が成り立つもとで、図版の前の流れは同じ行と図版を持ち、図版の項目が `key` なら、その `inside` と `outside` も同じ行を持つ。 |
+| `root_adr0352_i5_owners_keyAt` | [JobsRunsOwners.lean 943 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L943) | `G` と `hdone` のもとで、`rekey` の列での `keyAt` は `itemOfC` に等しい。 |
+| `root_adr0352_i5_owners_nextIn` | [JobsRunsOwners.lean 957 行](../../experiments/pagination-proof/JobsRunsOwners.lean#L957) | 前の図版と次の図版が昇順の回り込みの図版であるもとで、`rekey` の列での `nextIn` は、`itemOfC true` が次の図版に `key` を返すことと同値である。 |
 
 `#print axioms` の結果では、五つの定理は標準三公理 `propext`、`Classical.choice`、`Quot.sound` に依存し、`check.sh` がこの出力を確かめる。
 `JobsRunsOwners.lean` に `sorry`、`admit`、`axiom`、`partial`、`unsafe`、`implemented_by`、`extern`、`native_decide` はなく、`check.sh` がこれを確かめる。
@@ -141,7 +142,9 @@ sh experiments/pagination-proof/check-jobs-runs-owners-shape.sh
 
 `rekey` が本体のキーであるという前提は、二つの場合に成り立たない。
 第一に、自由な配置では脇の段落も最初の id を持つ（[5225 行](https://github.com/tett23/golem/blob/f3d0d9dd2de98b0364f047b3fe1576dea70c3104/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5225)）ので、`FContinued` の所有者は図版でなく脇の段落である。
-脇の段落の一番外の項目が図版と同じなら前提は成り立つが、違うときの扱いは未確認である。
+脇の段落の一番外の項目が図版と同じなら前提は成り立つ。
+違うときの扱いは、[自由な配置の `FContinued` の所有者](0352-jobs-runs-side-dependencies.md) に書いた。
+そこでは、この文書の五つの定理の証明を任意のキーの列についての補題（`rel_remaining_of`、`core_rest_of`、`core_inside_of`、`heads_of`）に分け、五つの定理はその補題から導き直した。
 第二に、id を持つ流れの所有者がそれを出した単位でない場合は、この写しの外にある。
 `bUnitFirsts` に最初の id を持たない単位が id のある流れを出すとこれが起きるが、そうした単位があるかは未確認である。
 

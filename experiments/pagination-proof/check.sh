@@ -1389,6 +1389,25 @@ if grep -v -E -e '^$' -e "does not depend on any axioms$" \
 fi
 echo "root ADR 0352 I5: the loop holds with the table's values golem-typeset's and the value paragraph stores combined"
 
+# In free placement the FContinued of a wrapped figure is the paragraph's
+# beside it: the loop's decisions read only the keys of the FWrapped flows,
+# and hcont keeps the items together under the owner of each FContinued.
+jobsRunsSide=$root/experiments/pagination-proof/JobsRunsSide.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsSide"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsSide" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-side-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsSide.olean" "$jobsRunsSide"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsSideBoundary.lean" > "$tmp/jobs-runs-side-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-side-axioms"; then
+  echo "a theorem of $jobsRunsSide depends on other axioms" >&2
+  exit 1
+fi
+echo "root ADR 0352 I5: the loop holds with golem-typeset's keys of the FContinued flows in free placement"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

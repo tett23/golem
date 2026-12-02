@@ -1769,13 +1769,21 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsValues.lean` は、写しの呼び出しが表に入れる値を引数の関数 `combine` に替え、その行の数の条件 `CombineSize` だけを求める形にした。
    そのうえで、値の型を本体の値の写し `Composed`、`combine` を `combined` の写し `bodyCombine` として、`root_adr0352_i5_decide_inputs` の前提 `hcomb`（前の版の `hset` に代わる前提）を、`hsize`、`hb`、`hrows` から導いた（`root_adr0352_i5_values_inputs`）。
    写した行と Flow.hs の一致は `check-jobs-runs-values-shape.sh` で確かめ、詳しくは [表の値の型](../../docs/research/0352-jobs-runs-values-dependencies.md) に書いた。
+   `JobsRunsSide.lean` は、自由な配置の `FContinued` の所有者が図版でなく脇の段落であることを扱う。
+   `JobsRunsOwners.lean` の行と図版の定理を、項目がまとまる（`CA`）任意のキーの列について述べ直した（`root_adr0352_i5_side_ca_remaining`、`root_adr0352_i5_side_ca_rest`、`root_adr0352_i5_side_ca_before`）。
+   ループの判断は `FWrapped` の流れのキーだけを読み、`FWrapped` のキーが写しと同じ任意の列から判断を読むループでも、`root_adr0352_i5_values_inputs` の結論が成り立つ（`root_adr0352_i5_side_jobsFrom`、`root_adr0352_i5_side_values_inputs`）。
+   各 `FContinued` を所有する脇の段落の項目でキーを付け直した列 `sideFlow` はこの条件を満たし（`root_adr0352_i5_side_sameW`）、`hcont`、`hsd`、`hlast` と、図版と脇の段落の間の単位が流れを出さないこと（`hgap`）から項目がまとまる（`root_adr0352_i5_side_ca`）。
+   写した行と Flow.hs の一致は `check-jobs-runs-side-shape.sh` で確かめ、詳しくは [自由な配置の `FContinued` の所有者](../../docs/research/0352-jobs-runs-side-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提は、次のとおりである。
    - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
      回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。
-     ただし、これは id を持つ流れの所有者がそれを出した単位であるという前提に立ち、自由な配置の `FContinued`（所有者が脇の段落）はその外にある。
+     ただし、これは id を持つ流れの所有者がそれを出した単位であるという前提に立つ。
+     自由な配置の `FContinued`（所有者が脇の段落）は、判断については、`root_adr0352_i5_side_values_inputs` で、判断が読む列が `SameW`（写しと同じ流れを持ち、`FWrapped` では写しと同じキーを持つ）を満たすという前提に置き換えた。
+     行と図版については、`rekey (sideFlow ...)` と `sideFlow` の一致（`root_adr0352_i5_side_remaining` など）までを示し、`sideFlow` と写しの一致は、ループの図版でない回り込みの図版が間にないことを写しの `G` が運ばないので、まだ残る。
+     `sideFlow` の前提 `hsd`、`hgap`、`hlast` も残る。
    - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
    - 表に入れる値の行の数（`hcomb`、前の版の `hset` に代わる前提）。
      `root_adr0352_i5_values_inputs` では、値の行の数を `sizeC` が読むこと（`hsize`）と、`combined` の確定済みの行の数が `countBefore` で、組み直した部分の行の数が `rows` の数であること（`hb`、`hrows`）の三つの前提に置き換わる。
