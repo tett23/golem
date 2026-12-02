@@ -559,7 +559,7 @@ CI のランナーの時間のばらつきが大きいためである（[ADR 018
 図を読みやすくするため、次の矢印を省いている。
 
 - golem-syntax への矢印：golem-syntax は golem-regex、golem-font、golem-svg、golem-length、golem-geometry、golem-numerals、golem-unicode、golem-fixtures、golem-test-support を除くすべてのモジュールが使うので、golem-parser からの矢印だけを示す。
-- golem-length への矢印：golem-length も、golem-syntax と同じく使うモジュール（golem-doc、golem-driver、golem-geometry、golem-html、golem-layout、golem-pdf、golem-preflight、golem-project、golem-typeset）が多いので、矢印を省く。
+- golem-length への矢印：golem-length も、golem-syntax と同じく使うモジュール（golem-doc、golem-driver、golem-eval、golem-evaluate、golem-geometry、golem-html、golem-layout、golem-layout-spec、golem-pdf、golem-preflight、golem-project、golem-typeset）が多いので、矢印を省く。
 - ほかの依存を通して届く依存の矢印。
 
 ```mermaid
