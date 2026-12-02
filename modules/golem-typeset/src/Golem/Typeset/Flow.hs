@@ -5732,11 +5732,13 @@ refersToPage u =
     UFigure fig -> any (any inlinesReferToPage . blockInlineLists) (figCaption fig)
     _ -> False
 
--- | Whether inlines hold a [ref-page], at any depth.
+{- | Whether inlines hold a [ref-page], at any depth. A page number of a
+line of the index (a 'Resolved' to its mark) holds the page already: the
+line changes when the page does, and is composed again by that (I3).
+-}
 inlinesReferToPage :: [InlineF r] -> Bool
 inlinesReferToPage = any $ \case
   Ref _ RefPage _ -> True
-  Resolved _ RefPage _ _ -> True
   Resolved _ _ _ is -> inlinesReferToPage is
   Distribute _ _ is -> inlinesReferToPage is
   Ruby _ _ segs -> any (inlinesReferToPage . rsBase) segs
