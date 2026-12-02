@@ -547,14 +547,23 @@ tests =
         msgs "@figure images/a.pdf page=0 web=images/a.png alt=\"x\"\n" @?= [("G02075", "page は PDF の図版のページを 1 から数えた整数で書きます: 0")]
         errs "@figure images/a.pdf page=x web=images/a.png alt=\"x\"\n" @?= ["G02075"]
         errs "@figure images/a.png page=1 alt=\"x\"\n" @?= ["G02075"],
-      -- the checks of @figure over the IR, for the figures of plugins (docs/adr/0123-figures-from-plugins)
-      testCase "the checks of a figure of the IR report what @figure reports" $
+      -- the checks of @figure over the IR, for the figures of plugins (docs/adr/0123-figures-from-plugins).
+      -- The figure goes through a block command of a plugin, the images it
+      -- carries being the files of the figure that are there; the plugin
+      -- finds its images in them and reports no file of its own (G02033, G02060).
+      testCase "the checks of a figure of the IR report what @figure reports (docs/adr/0123, root ADR 0495 I3)" $
         mapM_
           ( \(src, fig) -> do
-              let sp = mkSpan (FileId 1) 0 (T.length src)
-                  (ds, ok) = figureChecks ctx sp fig
-              map diagSite ds @?= diags src
-              ok @?= null (diags src)
+              let present p = case Map.lookup (T.unpack p) (ctxAssets ctx) of
+                    Just AssetPresent -> True
+                    _ -> False
+                  imgs = Map.fromList [(p, "") | p <- figSource fig : maybe [] pure (figWeb fig), present p]
+                  drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock fig)], imgs, [])))]}
+                  call = "@chart\n"
+                  (bs, _) = run ctx {ctxPlugins = drawn} call
+              [(st, e) | (_, _, st, e) <- diags src] @?= [(0, T.length src) | _ <- diags src]
+              diagsWith ctx {ctxPlugins = drawn} call @?= [(c, m, 0, T.length call) | (c, m, _, _) <- diags src, c `notElem` ["G02033", "G02060"]]
+              not (null bs) @?= null (diags src)
           )
           [ ("@figure images/a.png alt=x\n", fig0),
             ("@figure images/a.bmp alt=x\n", fig0 {figSource = "images/a.bmp"}),
@@ -569,6 +578,18 @@ tests =
             ("@figure /tmp/a.png alt=x\n", fig0 {figSource = "/tmp/a.png"}),
             ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
           ],
+      -- the files of the three figures above that the plugin path does not
+      -- look up: @figure reports them, every diagnostic with its message and
+      -- position (docs/adr/0123-figures-from-plugins)
+      testCase "root ADR 0123, root ADR 0495 I3: G02033 and G02060: @figure reports the files of the figures that the plugin path does not look up" $ do
+        diags "@figure gone.png alt=x\n" @?= [("G02033", "ファイルがありません: gone.png", 0, 23)]
+        diags "@figure /tmp/a.png alt=x\n" @?= [("G02060", "絶対パスは使えません: /tmp/a.png", 0, 25)]
+        diags "@figure images/a.bmp web=gone.txt alt=x wrap=end\n"
+          @?= [ ("G02074", "図版の形式は PDF、PNG、JPEG、SVG です: images/a.bmp", 0, 49),
+                ("G02073", "web の代替画像は PNG、JPEG、SVG です: gone.txt", 0, 49),
+                ("G02033", "ファイルがありません: images/a.bmp", 0, 49),
+                ("G02033", "ファイルがありません: gone.txt", 0, 49)
+              ],
       testCase "a figure turned to take a page of its own (golem-driver ADR 0034)" $ do
         let rotateOf src = case body src of
               [FigureBlock f] -> pure (figRotate f)

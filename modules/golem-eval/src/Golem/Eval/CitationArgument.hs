@@ -6,7 +6,6 @@ module Golem.Eval.CitationArgument
   ( CitationArgument (..),
     decodeCitationArgument,
     CitationKeyword (..),
-    validateCitationLocatorArguments,
     validateCitationLocatorNames,
     validateCitationLocatorValue,
   )
@@ -51,12 +50,6 @@ data CitationKeyword = CitationKeyword
     ckValue :: !Value
   }
   deriving stock (Eq, Show)
-
-{- | Validate locator keywords in input order, leaving affix/form policy to the caller.
-The source evaluator uses the same name and value checks.
--}
-validateCitationLocatorArguments :: [CitationKeyword] -> [Diagnostic]
-validateCitationLocatorArguments keywords = concat (zipWith (\names keyword -> names <> validateCitationLocatorValue keyword) (validateCitationLocatorNames [(ckNameSpan k, ckName k) | k <- keywords]) keywords)
 
 {- | One list per input keyword, so evaluation errors can be interleaved
 without fabricating values for arguments whose evaluation failed.

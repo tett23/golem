@@ -36,7 +36,6 @@ module Golem.Lsp.Features
     encodingKind,
     semanticTokens,
     semanticTokensOf,
-    commandBytes,
     emetSemanticTokens,
   )
 where
@@ -1287,33 +1286,6 @@ semanticTokens enc text = semanticTokensOf enc text (fst (parse (FileId 0) text)
 -- | The same, from a CST of the text already parsed.
 semanticTokensOf :: Encoding -> Text -> C.Node -> [SemanticTokenAbsolute]
 semanticTokensOf enc text root = placeTokens enc text (classify 0 root)
-
-{- | The byte ranges of a .gm text that semantic tokens cover (golem-lsp
-ADR 0008): the CST tokens whose parent is a command or an expression node,
-without their newlines, the indentation of a block command, and errors.
-The contents of a prose slot have the slot as their parent and are not in them.
--}
-commandBytes :: Text -> [(Int, Int)]
-commandBytes text = concatMap (filter (uncurry (<)) . withoutNewlines) (walk 0 (fst (parse (FileId 0) text)))
-  where
-    bytes = TE.encodeUtf8 text
-    walk start n = go start True (C.nodeChildren n)
-      where
-        parent = C.nodeKind n
-        go _ _ [] = []
-        go off first (e : es) =
-          let w = C.elementWidth e
-           in case e of
-                C.ElemNode m -> walk off m <> go (off + w) False es
-                C.ElemToken (C.Token k _)
-                  | parent `elem` commandNodes || parent `elem` expressionNodes,
-                    k `notElem` [C.KNewline, C.KError],
-                    not (first && parent == C.NBlockCommand && k == C.KWhitespace) ->
-                      (off, off + w) : go (off + w) False es
-                  | otherwise -> go (off + w) False es
-    withoutNewlines (s, e) = case BS.elemIndex 10 (BS.take (e - s) (BS.drop s bytes)) of
-      Just i -> (s, s + i) : withoutNewlines (s + i + 1, e)
-      Nothing -> [(s, e)]
 
 -- | The nodes of commands and their arguments (golem-lsp ADR 0008).
 commandNodes :: [C.SyntaxKind]
