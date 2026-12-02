@@ -1429,6 +1429,27 @@ fi
 [ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-sideloop-axioms")" -eq 3 ]
 echo "root ADR 0352 I5: the loop holds with golem-typeset's keys of every flow in free placement"
 
+# golem-typeset's jobs are the figures numberFigure gives an FWrapped, so
+# every wrapped figure of the copy is a figure of the loop (hall); and the
+# run of a later figure of a list item reads all the flows between it and
+# the figure before (itemJobs), which are the copy's flows of the item.
+jobsRunsItemJobs=$root/experiments/pagination-proof/JobsRunsItemJobs.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsItemJobs"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsItemJobs" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-itemjobs-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsItemJobs.olean" "$jobsRunsItemJobs"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsItemJobsBoundary.lean" > "$tmp/jobs-runs-itemjobs-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-itemjobs-axioms"; then
+  echo "a theorem of $jobsRunsItemJobs depends on other axioms" >&2
+  exit 1
+fi
+[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-itemjobs-axioms")" -eq 4 ]
+echo "root ADR 0352 I5: every wrapped figure is a figure of the loop, and a later figure of an item reads golem-typeset's flows"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
