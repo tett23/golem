@@ -174,6 +174,10 @@ golem-test-support は golem のパッケージに依存してはいけない。
 テストスイートが依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（無ければ実行ファイル）が直接か間接に依存するもの、golem-test-support、golem-doc-gen に限る。
 ほかのパッケージの関数を確かめたいテストは、その関数を持つパッケージのテストに置く。
 テストだけが別の golem-\* のパッケージに依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する（[root ADR 0494](./docs/adr/0494-no-golem-dependency-only-in-tests.md)）。
+ただし、golem-length はユーティリティのパッケージであり、どのライブラリ、実行ファイル、テストスイートも、ADR なしで直に依存してよい。
+ユーティリティのパッケージのライブラリは、ほかの golem-\* のパッケージに依存しない。
+依存すると、同じ `scripts/ci/test-only-deps.sh` が失敗する。
+ユーティリティのパッケージを足すには、新しい ADR で決める（[root ADR 0505](./docs/adr/0505-treat-golem-length-as-a-utility-package.md)）。
 
 ライブラリと実行ファイルのソース（`src` など）には、製品の経路に無いコードを置かない（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
 製品の経路に無いコードとは、テストのための切り替え（引数、フラグ、環境変数）、誤りの差し込み、テストのための別の入り口、テストのための別の実装、テストの道具である。

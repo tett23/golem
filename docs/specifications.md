@@ -858,6 +858,14 @@ golem-\* でない依存（`text`、`containers` など）は確かめない。
 こうした依存はライブラリの依存の図に現れず、純粋なパッケージのテストが C のライブラリのビルドを要することにもなるからである。
 `scripts/ci/test-only-deps.sh` が、cabal が解決した計画で、test-suite が直に依存する golem-\* のパッケージを確かめ、決まりに反する test-suite と依存の組ごとに標準エラーに一行を書き、終了コード 1 で終わる。
 
+golem-length は、テストと開発だけに使うパッケージではなく、ユーティリティのパッケージである（[root ADR 0505](adr/0505-treat-golem-length-as-a-utility-package.md)）。
+どのパッケージのライブラリ、実行ファイル、test-suite も、ADR なしで golem-length に直に依存してよい。
+そのため、test-suite が golem-length に依存することは、ライブラリの依存の閉包に golem-length が無くても、上の決まりに反しない。
+ユーティリティのパッケージのライブラリは、ほかの golem-\* のパッケージに依存しない（[docs/adr/0114](adr/0114-sp-in-a-length-package.md)）。
+`scripts/ci/test-only-deps.sh` が、ユーティリティのパッケージのライブラリ（`lib` と `lib:*`）から辿った依存の閉包を確かめ、ほかの golem-\* のパッケージがあれば、その組ごとに標準エラーに一行を書き、終了コード 1 で終わる。
+ユーティリティのパッケージの test-suite の依存は、この検査の対象にしない。
+ユーティリティのパッケージは今は golem-length だけで、足すには新しい ADR で決める。
+
 ### warning を出さないビルド
 
 `modules/` のすべてのパッケージのすべてのコンポーネント（library、executable、test-suite、benchmark）は、`ghc-options` に `-Werror` を持ち、GHC の warning を一つでも出せばビルドに失敗する（[ADR 0245](adr/0245-keep-the-warnings-of-ci-at-zero.md)）。

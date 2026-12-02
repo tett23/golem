@@ -3730,6 +3730,16 @@ deps "a test suite depends on a golem-* package outside the closure of its libra
 deps "the test suites of two packages, one per-package, each depend on one (root ADR 0494 I2)" 1 "$PLANS/suite-two-packages.json" golem-layout:test:golem-layout-test golem-lsp:test:golem-lsp-test
 deps "a package without a library: the closure of its executable (root ADR 0494 I1, I2)" 1 "$PLANS/suite-executable.json" golem-cli:test:golem-cli-test
 if grep -q 'golem-driver' "$WORK/err"; then ng "test-only-deps: golem-driver, which the executable reaches, is not on stderr (root ADR 0494 I1)"; else ok; fi
+# golem-length is a utility package: any component may depend on it,
+# and its library reaches no other golem-* package (root ADR 0505). The
+# tests of root ADR 0494 above stay unchanged (I3).
+deps "a test suite depends on golem-length, which its library does not reach (root ADR 0505 I1)" 0 "$PLANS/utility-suite-only.json"
+deps "a test suite depends on golem-length and golem-pdf: only golem-pdf (root ADR 0505 I1, I3)" 1 "$PLANS/utility-suite-and-other.json" golem-layout:test:golem-layout-test
+if grep -q 'golem-pdf' "$WORK/err" && ! grep -q 'golem-length' "$WORK/err"; then ok; else ng "test-only-deps: golem-pdf, not golem-length, is on stderr (root ADR 0505 I1)"; fi
+deps "the library of golem-length depends on golem-color (root ADR 0505 I2)" 1 "$PLANS/utility-lib-local.json" golem-length:lib
+if grep -q 'golem-color' "$WORK/err"; then ok; else ng "test-only-deps: golem-color is on stderr (root ADR 0505 I2)"; fi
+deps "the lib of a per-package golem-length reaches golem-color through golem-unicode (root ADR 0505 I2)" 1 "$PLANS/utility-lib-package-components.json" golem-length:lib golem-length:lib
+deps "the test suite of golem-length depends on golem-test-support (root ADR 0505 I2)" 0 "$PLANS/utility-suite-support.json"
 deps "no such file" 2 "$WORK/no-such-plan.json"
 printf 'not json\n' >"$WORK/bad.json"
 deps "not JSON" 2 "$WORK/bad.json"
