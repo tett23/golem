@@ -467,6 +467,9 @@ readVariations p = do
 {- | The coordinates as one of shaping, the metrics and the subset holds
 them, as floats (Golem ADR 0358, I1): HarfBuzz reads the 16.16 values of
 fvar so. IO: the subset's are read from an input made for it.
+
+The tests use it to check invariant 1 of root ADR 0358; the product does
+not use it (root ADR 0504).
 -}
 fontCoordinatesFor :: CoordinatesUse -> Font -> IO [(Text, Float)]
 fontCoordinatesFor use f = withForeignPtr (fontPtr f) $ \p -> do

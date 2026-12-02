@@ -1,6 +1,6 @@
 # ADR 0504: インスタンスの座標を確かめる fontCoordinatesFor を、公開の例外として残す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
