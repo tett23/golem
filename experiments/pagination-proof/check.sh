@@ -1327,6 +1327,18 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsEmit.olean" "$jobsRunsEmit"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsEmitBoundary.lean"
 echo "root ADR 0352 I5: the flows of the wrapped figures and the list items of the units are those of numberFigure and itemOwners"
 
+# The list item of a figure the loop reads, the retention markBookParts and
+# the value combined that paragraph stores, copied from causalFreeFlow.
+jobsRunsInputs=$root/experiments/pagination-proof/JobsRunsInputs.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsInputs"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsInputs" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-inputs-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsInputs.olean" "$jobsRunsInputs"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsInputsBoundary.lean"
+echo "root ADR 0352 I5: the item of a figure, the retention and the lines of combined are those of causalFreeFlow and paragraph"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

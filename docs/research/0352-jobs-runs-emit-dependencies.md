@@ -136,3 +136,5 @@ sh experiments/pagination-proof/check-jobs-runs-emit-shape.sh
   自由な配置では脇の段落も最初の id を持つ（[5296 行](https://github.com/tett23/golem/blob/e80ba3ef618872499df8945117c73fb813781624/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5296)）ので、`FContinued` の所有者は図版でなく脇の段落になる。
 - `Wrap` の三つの値と、行の注と幅（`notes`、`reach`）が本体のものであること。
 - 前の文書から引き継ぐ `hkey`、`hret`、`hset`、`hc` の `units`、`hfirst`、`hinc`、`hjobs`、`h0`。
+
+`hkey` と `hret` は、[図版の項目、保持、段落の値の写し](0352-jobs-runs-inputs-dependencies.md) で、所有者を `itemOwners` の写しで求める形で定理にした。
