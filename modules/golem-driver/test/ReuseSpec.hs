@@ -122,7 +122,7 @@ reuseTests =
       composedTimes 2 counts indexed "ix",
     testCase "I3 root ADR 0251 I3: an index line whose mark is on page 1 is typeset once" $ do
       -- the first round lays the mark out on page 1, as it is: the line of the index does not change and is reused in the second
-      counts <- countsFor horizontalStyle ("mk[index reading=いんでっくす: ix]\n\n@index\n") []
+      counts <- countsFor horizontalStyle "mk[index reading=いんでっくす: ix]\n\n@index\n" []
       indexed <- countsFor horizontalStyle indexTermOnce []
       composedTimes 1 counts indexed "ix",
     testCase "I3 root ADR 0495 I3: the paragraphs beside a wrapped figure that did not change are reused; beside one that refers to a page, composed again" $ do
