@@ -1,6 +1,6 @@
 # ADR 0494: テストだけが持つ golem-* の依存を置かない
 
-Status: accepted
+Status: superseded [{"part":"不変条件の I1","by":["docs/adr/0505-treat-golem-length-as-a-utility-package.md"],"kind":"supplement"}]
 
 ## 文脈
 

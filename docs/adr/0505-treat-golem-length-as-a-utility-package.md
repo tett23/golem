@@ -1,6 +1,6 @@
 # ADR 0505: golem-length をユーティリティのパッケージとして扱い、直に依存してよいことにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
