@@ -313,7 +313,7 @@ theorem emitFlows_split (cs : List Nat) (i n k : Nat) (hk : k ≤ cs.length) :
 /-- The flows of the units before the wrapped figure of the unit `i + k`
     are those `takeWhile` keeps before it, and `dropWhile` starts at it. -/
 theorem locate (cs : List Nat) (i n k : Nat) (hk : k < cs.length)
-    (hw : ∀ c, ∃ f fs, emit (i + k) (n + ownedRows (cs.take k)) c = f :: fs ∧
+    (hw : ∀ c, cs.drop k = c :: cs.drop (k + 1) → ∃ f fs, emit (i + k) (n + ownedRows (cs.take k)) c = f :: fs ∧
       isWrappedAt (n + ownedRows (cs.take k)) f = true) :
     (emitFlows emit keyOf i n cs).takeWhile (fun e => !isWrappedAt (n + ownedRows (cs.take k)) e.2) =
         emitFlows emit keyOf i n (cs.take k) ∧
@@ -330,7 +330,7 @@ theorem locate (cs : List Nat) (i n k : Nat) (hk : k < cs.length)
       omega
   rw [takeWhile_append_all _ _ _ none, dropWhile_append_all _ _ _ none]
   obtain ⟨c, hc⟩ := drop_cons_of_lt cs k hk
-  obtain ⟨f, fs, hf, hwf⟩ := hw c
+  obtain ⟨f, fs, hf, hwf⟩ := hw c hc
   rw [hc, emitFlows, hf]
   simp only [List.map_cons, List.cons_append, List.takeWhile, List.dropWhile, hwf, Bool.not_true]
   exact ⟨List.append_nil _, rfl⟩
@@ -437,7 +437,7 @@ def before (itemOf : Nat → Option Nat) (retain : (Nat → Option α) → List 
 structure Ok : Prop where
   text : ∀ t i n c, sourceText (m.emit t i n c) = ids n c
   head : ∀ t i n c f fs, m.emit t i n c = f :: fs → isContinued f = false
-  wrapped : ∀ t i n c, m.Wr i → ∃ x bs, m.emit t i n c = [.wrapped n x bs] ∨
+  wrapped : ∀ t i n c, m.Wr i → 0 < c → ∃ x bs, m.emit t i n c = [.wrapped n x bs] ∨
     ∃ k ls, m.emit t i n c = [.wrapped n x bs, .continued k ls]
 
 theorem flow_text (ok : m.Ok) (t : Nat → Option α) : textOf (m.flow t) = ids m.next (ownedRows (m.counts t)) :=
@@ -457,6 +457,22 @@ theorem counts_drop (j : Nat) (hj : m.Wr j) (t : Nat → Option α) :
   simp only [counts]
   rw [← unitContributions_drop, ← unitContributions_drop, drop_of_get? _ j _ hj]
   rfl
+
+/-- A wrapped figure contributes at least itself. -/
+theorem counts_pos (j : Nat) (hj : m.Wr j) (t : Nat → Option α) :
+    ∀ c rest, (m.counts t).drop j = c :: rest → 0 < c := by
+  intro c rest h
+  rw [m.counts_drop j hj t] at h
+  injection h with h; omega
+
+theorem drop_drop_add {β : Type} (l : List β) : ∀ a b, (l.drop a).drop b = l.drop (a + b) := by
+  induction l with
+  | nil => intro a b; cases a <;> cases b <;> rfl
+  | cons x l ih =>
+    intro a b
+    cases a with
+    | zero => rw [Nat.zero_add]; rfl
+    | succ a => rw [Nat.succ_add]; exact ih a b
 
 theorem lt_counts (j : Nat) (hj : m.Wr j) (t : Nat → Option α) : j < (m.counts t).length := by
   rw [counts, unitContributions_length]; exact lt_of_get? _ j _ hj
@@ -482,9 +498,9 @@ theorem locate_flow (ok : m.Ok) (t : Nat → Option α) (j : Nat) (hj : m.Wr j) 
       (m.flow t).dropWhile (fun e => !isWrappedAt (m.firstOf t j) e.2) =
         emitFlows (m.emit t) m.keyOf j (m.firstOf t j) ((m.counts t).drop j) := by
   have l := locate (m.emit t) m.keyOf (ok.text t) (m.counts t) 0 m.next j (m.lt_counts j hj t) (by
-    intro c
+    intro c hc
     rw [Nat.zero_add]
-    obtain ⟨x, bs, h⟩ := ok.wrapped t j _ c hj
+    obtain ⟨x, bs, h⟩ := ok.wrapped t j _ c hj (m.counts_pos j hj t c _ hc)
     rcases h with h | ⟨k, ls, h⟩ <;> exact ⟨_, _, h, by simp [isWrappedAt]⟩)
   rw [Nat.zero_add] at l
   exact l
@@ -504,7 +520,7 @@ theorem afterWrapped_flow (ok : m.Ok) (t : Nat → Option α) (j : Nat) (hj : m.
   rw [hd, hx]
   generalize hR : emitFlows (m.emit t) m.keyOf (j + 1) _ ((m.counts t).drop (j + 1)) = R
   obtain ⟨x, bs, h⟩ := ok.wrapped t j (m.firstOf t j) (1 + ownedRows (countsFor (candidateKeys t m.current j m.count)
-    (rowCount m.size t))) hj
+    (rowCount m.size t))) hj (by omega)
   rcases h with h | ⟨k, ls, h⟩
   · rw [h]
     simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append]
@@ -627,9 +643,10 @@ theorem locate_after (ok : m.Ok) (t : Nat → Option α) (p job : Nat) (hp : m.W
     have := m.lt_counts job hj t; rw [List.length_drop]; omega
   have l := locate (m.emit t) m.keyOf (ok.text t) ((m.counts t).drop (p + 1)) (p + 1)
     (m.next + ownedRows ((m.counts t).take (p + 1))) (job - (p + 1)) hk (by
-      intro c
+      intro c hc
+      rw [drop_drop_add, show p + 1 + (job - (p + 1)) = job by omega] at hc
       rw [show p + 1 + (job - (p + 1)) = job by omega, hx]
-      obtain ⟨x, bs, h⟩ := ok.wrapped t job (m.firstOf t job) c hj
+      obtain ⟨x, bs, h⟩ := ok.wrapped t job (m.firstOf t job) c hj (m.counts_pos job hj t c _ hc)
       rcases h with h | ⟨k, ls, h⟩ <;> exact ⟨_, _, h, by simp [isWrappedAt]⟩)
   rw [hx, show p + 1 + (job - (p + 1)) = job by omega] at l
   show (afterWrapped (m.firstOf t p) (m.flow t)).takeWhile _ = _ ∧ (afterWrapped (m.firstOf t p) (m.flow t)).dropWhile _ = _
@@ -638,12 +655,12 @@ theorem locate_after (ok : m.Ok) (t : Nat → Option α) (p job : Nat) (hp : m.W
 
 /-- A wrapped figure's flows start with it, under the figure's list item. -/
 theorem wrapped_head (ok : m.Ok) (t : Nat → Option α) (job : Nat) (hj : m.Wr job) (x : Nat) (cs : List Nat)
-    (hcs : cs ≠ []) : ∃ y more, emitFlows (m.emit t) m.keyOf job x cs = y :: more ∧
+    (hcs : cs ≠ []) (hpos : ∀ c rest, cs = c :: rest → 0 < c) : ∃ y more, emitFlows (m.emit t) m.keyOf job x cs = y :: more ∧
       isWrappedAt x y.2 = true ∧ y.1 = m.keyOf job := by
   cases cs with
   | nil => exact absurd rfl hcs
   | cons c rest =>
-    obtain ⟨w, bs, h⟩ := ok.wrapped t job x c hj
+    obtain ⟨w, bs, h⟩ := ok.wrapped t job x c hj (hpos c rest rfl)
     rcases h with h | ⟨k, ls, h⟩ <;>
       exact ⟨(m.keyOf job, _), _, by rw [emitFlows, h]; rfl, by simp [isWrappedAt], rfl⟩
 
@@ -659,7 +676,7 @@ theorem wrapped_in (ok : m.Ok) (t : Nat → Option α) (prior : Option Nat) (job
   | none =>
     have hd := (m.locate_flow ok t job hj).2
     obtain ⟨y, more, hy, hw, hk⟩ := m.wrapped_head ok t job hj (m.firstOf t job) ((m.counts t).drop job)
-      (drop_ne_nil _ _ (m.lt_counts job hj t))
+      (drop_ne_nil _ _ (m.lt_counts job hj t)) (m.counts_pos job hj t)
     rw [hy] at hd
     exact ⟨y, mem_of_mem_dropWhile _ (m.flow t) _ (by rw [hd]; exact List.mem_cons_self y more), hw, hk⟩
   | some p =>
@@ -668,6 +685,7 @@ theorem wrapped_in (ok : m.Ok) (t : Nat → Option α) (prior : Option Nat) (job
     obtain ⟨y, more, hy, hw, hk⟩ := m.wrapped_head ok t job hj (m.firstOf t job)
       (((m.counts t).drop (p + 1)).drop (job - (p + 1)))
       (drop_ne_nil _ _ (by have := m.lt_counts job hj t; rw [List.length_drop]; omega))
+      (by rw [drop_drop_add, show p + 1 + (job - (p + 1)) = job by omega]; exact m.counts_pos job hj t)
     rw [hy] at hd
     exact ⟨y, mem_of_mem_dropWhile _ (m.afterPrior t (some p)) _ (by rw [hd]; exact List.mem_cons_self y more), hw, hk⟩
 

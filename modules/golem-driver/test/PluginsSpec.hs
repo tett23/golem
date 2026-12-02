@@ -29,7 +29,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Env (withEnv)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.TestSupport.Wat (needsWat2wasm, watToWasm)
-import Golem.Typeset (PdfInput (..), layoutPages)
+import Golem.Typeset (PdfInput (..))
 import Support
 import System.Directory (createDirectoryIfMissing, createFileLink, listDirectory)
 import System.Environment (lookupEnv)

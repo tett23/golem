@@ -22,7 +22,7 @@ import Golem.Project
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.TestSupport.Manifest
-import Golem.Typeset (IndexLine (..), PdfInput (..), indexLineInlines, indexLines, layoutPdf)
+import Golem.Typeset (IndexLine (..), PdfInput (..), indexLines, layoutPdf)
 import Support
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)

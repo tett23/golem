@@ -5,6 +5,7 @@ line, and what each line loses.
 module WrapOutlineSpec (wrapOutlineTests) where
 
 import Data.Text qualified as T
+import Fixtures (wrappedLineWidth)
 import Golem.Geometry (FillRule (..))
 import Golem.Geometry.Polygon (RPoint)
 import Golem.Layout.KnuthPlass (Sp (..))

@@ -62,7 +62,7 @@ textOf style source = withSystemTempDirectory "golem-text" $ \tmp -> do
 structureOf :: BS.ByteString -> T.Text -> IO [T.Text]
 structureOf style source = withSystemTempDirectory "golem-structure" $ \tmp -> do
   writeProject tmp miniManifest style source []
-  r <- pdfStructure (defaultOptions tmp) {optFonts = fakeProvider}
+  r <- builtStructure (defaultOptions tmp) {optFonts = fakeProvider}
   either (assertFailure . show . map diagCode) (pure . map T.strip . T.lines) r
 
 -- | The codes of the layout errors of a source.
@@ -162,7 +162,7 @@ tableCaptionsTests =
       refs b @?= refs a
       assertBool (T.unpack a) ("表1-1　題目\n項目\t値\n幅\t10" `T.isInfixOf` a)
       assertBool (T.unpack b) ("項目\t値\n幅\t10\n表1-1　題目" `T.isInfixOf` b),
-    testCase "tagged PDF: the caption is the first child of Table above, the last below" $ do
+    testCase "root ADR 0495 I4: tagged PDF: the caption is the first child of Table above, the last below" $ do
       a <- structureOf (above horizontalStyle) captioned
       take 2 (dropWhile (/= "Table") a) @?= ["Table", "Caption"]
       b <- structureOf (below horizontalStyle) captioned

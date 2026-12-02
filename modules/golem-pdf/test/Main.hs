@@ -34,6 +34,7 @@ import ImportSpec qualified
 import Numeric (readHex)
 import PaintSpec qualified
 import SecuritySpec qualified
+import StructureReader (pdfStructureText)
 import System.Directory (findExecutable)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -910,9 +911,9 @@ conformanceTests tinyJpeg =
             @?= Just (OArr ([OInt 0, ODict [("Type", OName "MCR"), ("Pg", ORef (pages !! 1)), ("MCID", OInt 0)]] <> [ODict [("Type", OName "OBJR"), ("Obj", ORef a), ("Pg", ORef p)] | (a, p) <- zip annots pages]))
         other -> assertFailure (show other)
       assertBool "xref" (xrefConsistent (writePdf doc)),
-    testCase "withOrphans is total: a leaf drawn but not in the tree becomes a P at the end of the Document (golem checks G07107 first, docs/adr ADR 0216)" $ do
+    testCase "withOrphans is total, root ADR 0495 I3: a leaf drawn but not in the tree becomes a P at the end of the Document of the PDF written (golem checks G07107 first, docs/adr ADR 0216)" $ do
       let doc = (documentWith tinyJpeg [page [GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]) {docStructure = structElem SDocument []}
-      structureText doc @?= "Document\n  P\n    \"A\"\n",
+      pdfStructureText (writePdf doc) @?= "Document\n  P\n    \"A\"\n",
     testGroup
       "orphanLeaves: the leaves drawn that the tree has not, in the order first drawn (docs/adr ADR 0216)"
       [ testCase "S1: none when every leaf drawn is in the tree" $
@@ -926,11 +927,11 @@ conformanceTests tinyJpeg =
         testCase "contentLeaves: tagged content without marks is no leaf drawn" $
           contentLeaves [Tagged (LeafId [4]) [], Moved (MoveBy 0 0) [Tagged (LeafId [5]) [GlyphRun (FontRef 7) 65536 [(1, 0, 0)]]]] @?= [LeafId [5]]
       ],
-    testCase "structureText: types, attributes, IDs and the text of each leaf" $ do
+    testCase "docs/adr ADR 0183, root ADR 0495 I3: the structure tree of the PDF written: types, attributes, IDs and the text of each leaf" $ do
       let f = font {fontToUnicode = [(1, "あ"), (2, "い")]}
           tree = (structElem SDocument [KidElem ((structElem SFigure [KidLeaf (LeafId [2])]) {seAlt = Just "絵"}), KidElem (structElem SP [KidLeaf (LeafId [1])])]) {seAttrs = [Attribute "Layout" [("WritingMode", OName "TbRl")]]}
           doc = (documentWith tinyJpeg [Page a4 a4 a4 [Tagged (LeafId [1]) [GlyphRun (FontRef 7) 65536 [(1, 0, 0), (2, 0, 0)]]] []]) {docFonts = Map.fromList [(FontRef 7, f)], docStructure = tree}
-      structureText doc @?= "Document /Layout /WritingMode /TbRl\n  Figure Alt=\"絵\"\n  P\n    \"あい\"\n",
+      pdfStructureText (writePdf doc) @?= "Document /Layout /WritingMode /TbRl\n  Figure Alt=\"絵\"\n  P\n    \"あい\"\n",
     testCase "without PDF/X-4 and PDF/UA there is no XMP" $
       lookup "Metadata" (catalogOf (documentObjects (sample tinyJpeg))) @?= Nothing
   ]

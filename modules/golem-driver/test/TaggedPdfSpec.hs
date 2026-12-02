@@ -60,7 +60,8 @@ hasPdf = any (".pdf" `isSuffixOf`) . dWritten
 offsetOf :: T.Text -> T.Text -> Int
 offsetOf needle hay = BS.length (TE.encodeUtf8 (fst (T.breakOn needle hay)))
 
-{- | The structure tree of the PDF of a copy of a fixture, with the fonts
+{- | The structure tree of the PDF of a copy of a fixture, read from its
+bytes ('builtStructure'), with the fonts
 of the other fixtures as fonts/ja.otf and fonts/latin.otf where it has
 none, and its style and manifest replaced by the files given.
 -}
@@ -78,14 +79,16 @@ fixtureStructure name style manifest = withSystemTempDirectory "golem-structure"
     Just f -> copyFile (tmp </> f) (tmp </> "style.toml")
     Nothing -> pure ()
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest
-  r <- pdfStructure (defaultOptions tmp)
+  r <- builtStructure (defaultOptions tmp)
   either (\ds -> assertFailure (show (map diagCode ds)) >> pure "") pure r
 
--- | The golden of the structure tree of a fixture (docs/adr ADR 0183).
+{- | The golden of the structure tree of a fixture (docs/adr ADR 0183), the
+tree read from the bytes of its PDF (root ADR 0495 I4).
+-}
 structureGolden :: String -> FilePath -> Maybe FilePath -> Maybe FilePath -> TestTree
-structureGolden goldenName name style manifest = goldenVsString goldenName ("test/golden/" <> goldenName) (BL.fromStrict . TE.encodeUtf8 <$> fixtureStructure name style manifest)
+structureGolden goldenName name style manifest = goldenVsString ("root ADR 0183, root ADR 0495 I4: " <> goldenName) ("test/golden/" <> goldenName) (BL.fromStrict . TE.encodeUtf8 <$> fixtureStructure name style manifest)
 
--- | The structure tree of a one-chapter project.
+-- | The structure tree of the PDF of a one-chapter project, read from its bytes ('builtStructure').
 miniStructure :: BS.ByteString -> T.Text -> IO T.Text
 miniStructure style source = miniStructureWith style source []
 
@@ -93,24 +96,27 @@ miniStructure style source = miniStructureWith style source []
 miniStructureWith :: BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> IO T.Text
 miniStructureWith style source files = withSystemTempDirectory "golem-structure" $ \tmp -> do
   writeProject tmp miniManifest style source files
-  r <- pdfStructure (defaultOptions tmp) {optFonts = fakeProvider}
+  r <- builtStructure (defaultOptions tmp) {optFonts = fakeProvider}
   either (\ds -> assertFailure (show (map diagCode ds)) >> pure "") pure r
 
-{- | The leaves of the PDF of a copy of a fixture, as 'fixtureStructure'
-makes it, whose text in the order of the content streams is not the text
-of their glyphs in the order of the text, spaces left out (docs/adr ADR
-0227, R1); a leaf of no glyph (an image) is left out.
+{- | The text of each leaf of the PDF of a copy of a fixture, as
+'fixtureStructure' makes it, read from its bytes in the order of the
+structure tree ('pdfLeafRuns'), and the text of each leaf in the order of
+the text of its boxes, from test/golden/leaf-texts-NAME.txt: a line for
+each leaf, empty for a leaf of no glyph (an image) (docs/adr ADR 0227, R1;
+root ADR 0495). The goldens were made from the texts that golem-typeset
+gave for the leaves before root ADR 0495; a changed or new fixture has its
+golden checked and written by hand.
 -}
-fixtureLeavesOutOfOrder :: FilePath -> IO [(LeafId, T.Text, T.Text)]
-fixtureLeavesOutOfOrder name = withSystemTempDirectory "golem-structure" $ \tmp -> do
+fixtureLeafTexts :: FilePath -> IO ([T.Text], [T.Text])
+fixtureLeafTexts name = withSystemTempDirectory "golem-structure" $ \tmp -> do
   copyTree ("test/fixtures/" <> name) tmp
   createDirectoryIfMissing True (tmp </> "fonts")
   copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
-  r <- pdfLeafTexts (defaultOptions tmp)
-  leaves <- either (\ds -> assertFailure (show (map diagCode ds)) >> pure []) pure r
-  let bare = T.filter (not . isSpace)
-  pure [(l, a, b) | (l, a, b) <- leaves, not (T.null b), bare a /= bare b]
+  pdf <- builtPdf (defaultOptions tmp) >>= either (\ds -> assertFailure (show (map diagCode ds)) >> pure "") pure
+  expected <- T.lines . TE.decodeUtf8 <$> BS.readFile ("test/golden/leaf-texts-" <> name <> ".txt")
+  pure (pdfLeafRuns pdf, expected)
 
 -- | The style of the tests of the order of the glyphs of a box: a Latin face of its own, and synthetic bold on the Japanese side only.
 orderStyle :: BS.ByteString
@@ -164,42 +170,44 @@ structureTests =
     -- docs/adr ADR 0187
     structureGolden "structure-languages.txt" "languages" Nothing Nothing,
     -- docs/adr ADR 0227
-    testCase "R1: the glyphs of a box of two faces and of synthetic bold are drawn in the order of its text" $ do
+    testCase "R1, root ADR 0495 I4: the glyphs of a box of two faces and of synthetic bold are drawn in the order of its text" $ do
       t <- miniStructureWith orderStyle "前[style lat: “a—b”]と[lang ja: [style lat: “Hello”]]と[style lb: “Hello”]、[style lb: x“y”z]。\n" fakeFontFiles
       assertBool (T.unpack t) ("“a—b”" `T.isInfixOf` t)
       length (T.breakOnAll "“Hello”" t) @?= 2
       assertBool (T.unpack t) ("x“y”z" `T.isInfixOf` t),
-    testCase "R1: each leaf of the fixtures languages, complex-horizontal and complex-vertical draws its glyphs in the order of its text" $
+    testCase "R1, root ADR 0495 I3: each leaf of the fixtures languages, complex-horizontal and complex-vertical draws in the PDF the glyphs of its golden, in the order of its text" $
       forM_ ["languages", "complex-horizontal", "complex-vertical"] $ \name -> do
-        bad <- fixtureLeavesOutOfOrder name
-        assertEqual name [] bad,
-    testCase "a language span is a Span of its /Lang; a block with @lang has it on its own element" $ do
+        (drawn, expected) <- fixtureLeafTexts name
+        let bare = T.filter (not . isSpace)
+        assertEqual name (length expected) (length drawn)
+        assertEqual name [] [(d, e) | (d, e) <- zip drawn expected, not (T.null e), bare d /= bare e],
+    testCase "root ADR 0495 I4: a language span is a Span of its /Lang; a block with @lang has it on its own element" $ do
       t <- treeLines <$> miniStructure horizontalStyle "本文[lang fr: x]。\n\n@lang en\nText.\n\n@lang en\n- a\n- b\n\n@lang en\n:::\nOne.\n\nTwo.\n:::\n"
       assertBool (show t) ("Span Lang=fr" `elem` t)
       [l | l <- t, "P Lang=" `T.isPrefixOf` l] @?= ["P Lang=en", "P Lang=en", "P Lang=en"]
       [l | l <- t, "L " `T.isPrefixOf` l] @?= ["L Lang=en /List /ListNumbering /Disc"]
       -- the items of the list take its language from it
       length [l | l <- t, "LI" `T.isPrefixOf` l, "Lang" `T.isInfixOf` l] @?= 0,
-    testCase "a book without [lang] and @lang has no /Lang in its tree" $ do
+    testCase "root ADR 0495 I4: a book without [lang] and @lang has no /Lang in its tree" $ do
       t <- fixtureStructure "conformance" Nothing Nothing
       assertBool "no Lang" (not ("Lang=" `T.isInfixOf` t)),
-    testCase "the elements of each kind of block and inline of the conformance fixture" $ do
+    testCase "root ADR 0495 I4: the elements of each kind of block and inline of the conformance fixture" $ do
       h <- treeLines <$> fixtureStructure "conformance" Nothing Nothing
       let has t = assertBool (T.unpack t) (t `elem` h)
           hasPrefix t = assertBool (T.unpack t) (any (t `T.isPrefixOf`) h)
       mapM_ has ["Document", "TOC", "TOCI", "H1", "H2", "H3", "P", "Ruby", "RB", "RT", "Reference", "Code", "LI", "Lbl", "LBody", "Table", "TR", "TD", "Div", "Caption", "Index", "BibEntry"]
       mapM_ hasPrefix ["L /List /ListNumbering /Disc", "L /List /ListNumbering /Decimal", "L /List /ListNumbering /None", "TH /Table /Scope /Column", "Note ID=note-1", "Note ID=note-2"],
-    testCase "a vertical book's Document has WritingMode TbRl; a horizontal one's has none" $ do
+    testCase "root ADR 0495 I4: a vertical book's Document has WritingMode TbRl; a horizontal one's has none" $ do
       v <- fixtureStructure "conformance" (Just "style-vertical.toml") (Just "manifest-vertical.toml")
       take 1 (T.lines v) @?= ["Document /Layout /WritingMode /TbRl"]
       h <- miniStructure horizontalStyle "本文。\n"
       take 1 (T.lines h) @?= ["Document"],
-    testCase "a ruby is RB then RT, the RT the reading" $ do
+    testCase "root ADR 0495 I4: a ruby is RB then RT, the RT the reading" $ do
       t <- treeLines <$> miniStructure horizontalStyle "前[ruby: 漢字 | かんじ]後。\n"
       let after = drop 1 (dropWhile (/= "Ruby") t)
       take 4 after @?= ["RB", "\"漢字\"", "RT", "\"かんじ\""],
     -- docs/adr/0360: the references in a ruby base are References under its RB
-    testCase "ADR 0360 I1: inv1_ruby_base_references_property: the RB holds one Reference per valid reference of the base, in source order" $
+    testCase "ADR 0360 I1, root ADR 0495 I4: inv1_ruby_base_references_property: the RB holds one Reference per valid reference of the base, in source order" $
       forM_ (concatMap (`replicateM` baseParts) [0 .. 3]) $ \parts -> do
         let source = "@label a\n# 一章\n\n@label b\n# 二章\n\n[ruby: 前" <> T.concat (map fst parts) <> "後 | よみ]。\n"
         (base, reading) <- rubyParts <$> miniStructure horizontalStyle source
@@ -207,45 +215,45 @@ structureTests =
         -- each character of the base is drawn once, in the order of the base; the reading is not in the RB
         assertEqual (T.unpack source) ("前" <> T.concat (map snd parts) <> "後") (T.concat (mapMaybe quoted base))
         assertEqual (T.unpack source) ["\"よみ\""] reading,
-    testCase "ADR 0360 I1: inv1_ruby_base_references_case_1: a base without references has no Reference" $ do
+    testCase "ADR 0360 I1, root ADR 0495 I4: inv1_ruby_base_references_case_1: a base without references has no Reference" $ do
       (base, reading) <- rubyParts <$> miniStructure horizontalStyle "[ruby: 漢字 | かんじ]。\n"
       base @?= ["\"漢字\""]
       reading @?= ["\"かんじ\""],
-    testCase "ADR 0360 I1: inv1_ruby_base_references_case_2: two adjacent references in a base are two References in source order" $ do
+    testCase "ADR 0360 I1, root ADR 0495 I4: inv1_ruby_base_references_case_2: two adjacent references in a base are two References in source order" $ do
       let source = "@label a\n# 一章\n\n@label b\n# 二章\n\n[ruby: 前[ref-title a][ref-title b]後 | よみ]。\n"
       (base, reading) <- rubyParts <$> miniStructure horizontalStyle source
       filter (\l -> l == "Reference" || "\"" `T.isPrefixOf` l) base @?= ["\"前\"", "Reference", "\"一章\"", "Reference", "\"二章\"", "\"後\""]
       reading @?= ["\"よみ\""],
     -- docs/adr/0393: a reference in a segment without a reading is a Reference outside the Ruby
-    testCase "ADR 0393 I1: inv1_ruby_references_case_1: a title in a segment without a reading after one with a reading is a Reference after the Ruby" $ do
+    testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_1: a title in a segment without a reading after one with a reading is a Reference after the Ruby" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: 前/[ref-title a]後|まえ/]")
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
-    testCase "root ADR 0379 I1, root ADR 0393 I2: partial readings keep unread references outside Ruby even beside a long reading" $ do
+    testCase "root ADR 0379 I1, root ADR 0393 I2, root ADR 0495 I4: partial readings keep unread references outside Ruby even beside a long reading" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: 前/[ref-title a]後|まえまえまえまえまえ/]")
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえまえまえまえまえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "\"後。\"")],
-    testCase "ADR 0393 I2: inv2_ruby_references_case_2: a number in the first segment without a reading is a Reference before the Ruby" $ do
+    testCase "ADR 0393 I2, root ADR 0495 I4: inv2_ruby_references_case_2: a number in the first segment without a reading is a Reference before the Ruby" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: [ref-number a]/後|/あと]")
       p @?= [(0, "Reference"), (1, "Link"), (2, "\"1\""), (2, "OBJR 1"), (0, "Ruby"), (1, "RB"), (2, "\"後\""), (1, "RT"), (2, "\"あと\""), (0, "\"。\"")],
-    testCase "ADR 0393 I3: inv3_ruby_references_case_3: a title in a segment with a reading stays a Reference under its RB" $ do
+    testCase "ADR 0393 I3, root ADR 0495 I4: inv3_ruby_references_case_3: a title in a segment with a reading stays a Reference under its RB" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: 前/[ref-title a]|まえ/えー]")
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Ruby"), (1, "RB"), (2, "Reference"), (3, "Link"), (4, "\"一章\""), (4, "OBJR 1"), (1, "RT"), (2, "\"えー\""), (0, "\"。\"")],
-    testCase "ADR 0393 I1: inv1_ruby_references_case_4: two references in a segment without a reading are two References in source order" $ do
+    testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_4: two references in a segment without a reading are two References in source order" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: 前/[ref-title a][ref-title b]|まえ/]")
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Link"), (2, "\"一章\""), (2, "OBJR 1"), (0, "Reference"), (1, "Link"), (2, "\"二章\""), (2, "OBJR 1"), (0, "\"。\"")],
-    testCase "ADR 0393 I1: inv1_ruby_references_case_5: a ruby without references has no Reference" $ do
+    testCase "ADR 0393 I1, root ADR 0495 I4: inv1_ruby_references_case_5: a ruby without references has no Reference" $ do
       p <- lastParagraph <$> miniStructure horizontalStyle (labelledRuby "[ruby: 前/後|まえ/]")
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "\"後。\"")],
-    testCase "ADR 0393 I2: inv2_ruby_references_case_6: under PDF/X-4 a reference in a segment without a reading is a Reference of a Span, without an annotation" $ do
+    testCase "ADR 0393 I2, root ADR 0495 I4: inv2_ruby_references_case_6: under PDF/X-4 a reference in a segment without a reading is a Reference of a Span, without an annotation" $ do
       p <- lastParagraph <$> miniStructureWith intentStyle (labelledRuby "[ruby: 前/[ref-title a]後|まえ/]") intentFiles
       p @?= [(0, "Ruby"), (1, "RB"), (2, "\"前\""), (1, "RT"), (2, "\"まえ\""), (0, "Reference"), (1, "Span"), (2, "\"一章\""), (0, "\"後。\"")],
-    testCase "a Note follows the lbl Reference of its mark; their IDs are one each" $ do
+    testCase "root ADR 0495 I4: a Note follows the lbl Reference of its mark; their IDs are one each" $ do
       t <- treeLines <$> miniStructure horizontalStyle "前[note: 一。]中[note: 二。]後。\n"
       let refs = [i | (i, l) <- zip [0 :: Int ..] t, l == "Reference"]
           notes = [i | (i, l) <- zip [0 :: Int ..] t, "Note" `T.isPrefixOf` l]
       length refs @?= 2
       [n > r | (r, n) <- zip refs notes] @?= [True, True]
       [l | l <- t, "Note" `T.isPrefixOf` l] @?= ["Note ID=note-1", "Note ID=note-2"],
-    testCase "running heads, folios, rules and the marks of kenten are not leaves" $ do
+    testCase "root ADR 0495 I4: running heads, folios, rules and the marks of kenten are not leaves" $ do
       -- the running head of the conformance fixture is the short title of its chapter, a heading once in the tree
       t <- T.lines <$> fixtureStructure "conformance" Nothing Nothing
       length [l | l <- t, "見出しと段落" `T.isInfixOf` l] @?= 2
@@ -253,7 +261,7 @@ structureTests =
       k <- miniStructure horizontalStyle "[kenten: 強調]の字。\n"
       assertBool (T.unpack k) ("\"強調の字。\"" `T.isInfixOf` k)
       assertBool (T.unpack k) (not (T.any (`elem` ("\xFE45\x2022" :: String)) k)),
-    testCase "the header row of a table on its second page is an artifact: the header text is a leaf once" $ do
+    testCase "root ADR 0495 I4: the header row of a table on its second page is an artifact: the header text is a leaf once" $ do
       let rows = T.concat ["| " <> T.pack (show k) <> " | 行 |\n" | k <- [1 .. 40 :: Int]]
       t <- miniStructure horizontalStyle ("| 見出しの列 | 二 |\n|---|---|\n" <> rows)
       length (filter ("見出しの列" `isInfixOf`) (map T.unpack (T.lines t))) @?= 1

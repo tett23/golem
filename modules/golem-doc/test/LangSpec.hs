@@ -1,6 +1,7 @@
 -- | Language spans and the language of blocks in the IR (docs/adr ADR 0187).
 module LangSpec (tests) where
 
+import CborDecode (decodeDocument)
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Golem.Doc.Cbor

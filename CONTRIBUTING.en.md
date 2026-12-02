@@ -302,8 +302,23 @@ A module that imports a module of another suite lists that module too in the `ot
 The `-threaded` suite `golem-driver-parallel-test` is wrapped in `watchTests` of `Golem.TestSupport.Watchdog` in `modules/golem-test-support`.
 A POSIX thread outside the Haskell runtime measures the wall-clock time; when a test runs for more than 300 seconds times the value of `GOLEM_RACE_TESTS`, or the process has not exited that long after its tests ended, it writes the names of the running tests and the heartbeat of the runtime to the standard error and stops the process with `abort()` ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
 
+Before it stops the process, the watchdog also writes the states of the child processes and the threads to the standard error.
+On Linux, it writes one line for each child process of the process.
+The line holds the name of the child, its state (`S`, `Z` and so on) and the kernel function the child sleeps in (`wchan`).
+The lines of the threads of that child follow it, and the lines of the threads of the process itself come last.
+A child in state `Z` has ended, but the test has not received its exit status.
+A child in state `S` or `D` has not ended.
+With no child, it writes `watchdog: no child process` in place of the lines of the children, and still writes the lines of the threads of the process.
+On macOS, which has no `/proc`, it writes only the line `watchdog: no /proc, so the processes are not listed` ([docs/adr/0501](./docs/adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)).
+
 `golem-cli-test` is also wrapped in `watchTests 300`.
 The suite once stopped for 600 seconds in CI on aarch64, and the watchdog is applied to a suite once a stop is observed in it ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
+However, suites that share one common stanza and the same RTS options get the watchdog together once a stop is observed in any one of them ([docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)).
+
+The four suites of golem-driver that import the common stanza `driver-suite` (`golem-driver-pdf-test`, `golem-driver-page-test`, `golem-driver-output-test` and `golem-driver-cli-test`) are also wrapped in `watchTests 300`.
+The four are wrapped because `golem-driver-output-test` once stopped in CI on aarch64, and all four get the same `-threaded` and `-N` options from `driver-suite`, so they can stop in the same way.
+Their `main` is written on a single line that starts with `main =` and contains `watchTests 300`.
+In CI, `scripts/ci/driver-watchdog.sh` reads only that line of each suite that imports `driver-suite`, and fails when one does not contain `watchTests 300` ([docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)).
 
 `golem-emet-test` is also wrapped in `watchTests 300`.
 The same suite also wraps the whole tree in `localOption (NumThreads 1)`, so its tests run one at a time and `-j` on the command line has no effect.

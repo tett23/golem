@@ -808,7 +808,19 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
+  見張りがプロセスを止めるときは、走っていたテストの名前とランタイムの心拍の行の後、`watchdog: aborting the process` の行の前に、子のプロセスとスレッドの行を書く（[docs/adr/0501](adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
+  Linux では、このプロセスを親に持つ子のプロセスごとに、`watchdog: child <pid> (<名前>) state <状態> wchan <wchan>` の行と、その子の各スレッドの `watchdog: child <pid> thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
+  子の後に、このプロセスの各スレッドの `watchdog: thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
+  `<状態>` は `/proc/<pid>/stat` の状態の文字（`S`、`Z` など）、`<wchan>` は `/proc/<pid>/wchan` の値で、スレッドが眠っているカーネルの関数の名前か、走っているスレッドでは `0` である。
+  子が無いときは、子の行の代わりに `watchdog: no child process` を一行書く。
+  子、一つの子のスレッド、このプロセスのスレッドは、それぞれ 64 までを書く。
+  超えた数は、64 の行の直後に、`watchdog: <数> more child processes are not listed`（子）、`watchdog: <数> more threads of <pid> are not listed`（その子のスレッド）、`watchdog: <数> more threads of this process are not listed`（このプロセスのスレッド）の行で書く。
+  `<名前>`、`<状態>`、`<wchan>` の値を読めないときは `?` と書く。
+  子の `stat` を読めないときは、その子の行を書かない。
+  `/proc/self/stat` を開けないとき（macOS など）は、`watchdog: no /proc, so the processes are not listed` の一行だけを書く。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
+  golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）も、木の全体を `watchTests 300` で包む（aarch64 の CI で golem-driver-output-test が一度止まり、四つは同じ RTS の設定を持つため。[docs/adr/0500](adr/0500-watch-the-threaded-driver-test-suites.md)）。
+  CI の `scripts/ci/driver-watchdog.sh` が、四つの `main =` の行に `watchTests 300` があることを確かめる。
   golem-emet-test も木の全体を `watchTests 300` で包み、aarch64 の GHC の不具合（GHC の issue #28001）を避けるために、`localOption (NumThreads 1)` でテストを一つずつ走らせる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。
 - `Golem.TestSupport.CssCascade`：段落スタイルのアキのテストのために、`style.css` のカスケードを評価する小さな評価器（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md)）。
   golem-html-test と golem-driver-page-test がこれを使い、評価器そのもののテストは golem-test-support-test が持つ（[docs/adr/0248](adr/0248-move-the-css-cascade-of-the-tests-into-golem-test-support.md)）。

@@ -105,7 +105,7 @@ Golem の構成は、IO を処理の両端に寄せ、そのあいだを純粋�
 @figure images/purity.svg alt="左に読む側の IO のエッジ（原稿と manifest.toml、プラグインの配布物、図版と書誌と CSV と TSV、フォント）、中央に純粋なカーネル（構文解析、S0 の evalFile、S1 の assemble、S2 の行分割と改ページ、直列化）、右に書く側の IO のエッジ（build/ の下の出力）を置いた図。中央には、wasmtime と HarfBuzz と FreeType を純粋な関数として包んだ箱が点線で描かれ、下の帯に、時計、乱数、環境変数、ロケール、タイムゾーン、ディレクトリの列挙、ネットワーク、システムのフォントを出力に影響させないことが書かれている"
   純粋なカーネルと、読む側と書く側の IO のエッジ。
 
-IO を持つのは、golem-evaluate の [code: evaluateProjectWith]、golem-driver の [code: buildCore]、golem-typeset の PDF を組む [code: renderPdf] と [code: renderPdfView]、golem-project の [code: loadProjectWith] と [code: resolveInRoot]、golem-font のフォントを開く [code: loadFont] とサブセットを作る [code: subsetFont]、golem-plugin のプラグインを読み込む [code: loadPlugin] と [code: Golem.Plugin.Lock] のキャッシュの読み書き、golem-epub の [code: writeEpub]、それに golem-cli と golem-lsp である。
+IO を持つのは、golem-evaluate の [code: evaluateProjectWith]、golem-driver の [code: buildCore]、golem-typeset の PDF を組む [code: renderPdfOutputs]、golem-project の [code: loadProjectWith] と [code: resolveInRoot]、golem-font のフォントを開く [code: loadFont] とサブセットを作る [code: subsetFont]、golem-plugin のプラグインを読み込む [code: loadPlugin] と [code: Golem.Plugin.Lock] のキャッシュの読み書き、golem-epub の [code: writeEpub]、それに golem-cli と golem-lsp である。
 開発用の golem-fixtures と golem-test-support を除き、ほかのライブラリのモジュールは、公開する関数の型に [code: IO] を持たない。
 処理の各段階は、読み込みの済んだ値を受け取る純粋な関数として書いてある。
 主な関数の型は次のとおりである。
@@ -123,11 +123,11 @@ assemble :: AssembleConfig
          -> (DocValues -> SrcSpan -> DeferredExpr
              -> Either Diagnostic Text)
          -> [Document] -> (Book, [Diagnostic])
--- golem-layout（S2 の行分割、改ページ、ページ番号の解決）
+-- golem-layout（S2 の行分割、改ページ）
 breakParagraph :: Params -> (Int -> Sp) -> [Item] -> Breaks
-paginate :: Int -> Int -> [Flow] -> [PageOut]
-resolvePageRefs :: (Map Text Integer -> [PageOut])
-                -> Either [Text] [PageOut]
+paginateHardPrefixes :: Map Int (Int, SrcSpan) -> AvoidAt Int
+                     -> Set SrcSpan -> Int -> Int -> ColumnSet
+                     -> Int -> [Flow] -> [PageOut]
 -- golem-html、golem-pdf（出力の形への直列化）
 renderXhtml :: HtmlConfig -> FileTable -> Book -> XhtmlSite
 writePdf :: Document -> ByteString
@@ -177,7 +177,7 @@ golem-plugin の [code: defaultCacheDir] は、[code: getXdgDirectory] でプラ
 C のライブラリを呼ぶ関数のうち、エッジで呼べるものは IO の関数にしてある。
 golem-font の [code: loadFont :: ByteString -> IO (Either FontError Font)] は、golem-typeset の [code: Golem.Typeset.FontProvider] がフォントのファイルを読んだ直後に、IO の中で呼ぶ。
 フォントを開いた時点で決まる値（upem、範囲、PostScript 名、ROS、[code: fontEmBoxCentral]、CID-keyed のフォントの各グリフの CID）は、このときに読んで [code: Font] の値に持たせる。
-PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfView] が組版を終えた後に、使ったグリフの表から呼ぶ。
+PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfOutputs] が組版を終えた後に、使ったグリフの表から呼ぶ。
 golem-plugin の [code: loadPlugin] も IO である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 
 エッジに出せないのは、組版と評価の内側から、進み具合に応じて呼ぶものである。
@@ -287,10 +287,10 @@ tasty もこれらのスイートのテストを同時に走らせるので、�
 同じ [code: -with-rtsopts] に [code: -A64m] を足して capability ごとの割り当て領域を 64 MB にし、GC の回数を減らしているが、[code: -rtsopts] は付けないので利用者は GC の設定を変えられない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0249-link-golem-with-a-64-mb-allocation-area.md]（docs/adr の ADR 0249「golem を -with-rtsopts=-N -A64m でリンクし、GC の回数を減らす」）]
 環境を変える検査（[code: scripts/env-determinism/check.sh]）は、[code: GHCRTS] で [code: golem] の capability の数を一つと二つに変えて、出力が変わらないことを確かめる（第[ref-number determinism]章）。
 
-S2 の繰り返しも同じ構造をしている。
-golem-layout の [code: resolvePageRefs] は、仮のページ番号から組んだページへの関数を受け取り、ページ番号が変わらなくなるまで繰り返す純粋な関数である。
-golem-typeset の [code: fixpoint] が同じ繰り返しを IO の中で回しているのは、一回の組版が [code: mapConcurrently] を使うからで、繰り返しの判定は仮の値と組んだ結果だけで決まる。
-上限は 5 回で、収束しなければ G07021 のエラーにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
+S2 の繰り返しは IO の中で回るが、繰り返すかどうかは純粋に決まる。
+golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組んだページから求めたページ番号が仮の値と同じになるまで組み直す。
+IO の中で回すのは一回の組版が [code: mapConcurrently] を使うからで、繰り返すかどうかは仮の値と組んだ結果だけで決まる。
+上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 
 ### コンパイルの時点の IO
 

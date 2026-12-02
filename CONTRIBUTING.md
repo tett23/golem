@@ -372,9 +372,25 @@ HTML、EPUB、プレーンテキスト、参考文献、索引、相互参照は
 `-threaded` の `golem-driver-parallel-test` は、`modules/golem-test-support` の `Golem.TestSupport.Watchdog` にある `watchTests` で包む。
 Haskell のランタイムの外の POSIX のスレッドが実時間を測り、一つのテストが `GOLEM_RACE_TESTS` の値の 300 倍の秒数を超えるか、テストが終わってもプロセスが同じ秒数を超えて終わらないと、走っていたテストの名前とランタイムの心拍を標準エラー出力に書いて、プロセスを `abort()` で止める（[docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
 
+見張りは、止める前に、子のプロセスとスレッドの状態も標準エラー出力に書く。
+Linux では、このプロセスの子のプロセスごとに一行を書く。
+行には、子の名前、状態（`S`、`Z` など）、子が眠っているカーネルの関数（`wchan`）を入れる。
+その後にその子のスレッドの行を書き、最後にこのプロセスのスレッドの行を書く。
+子の状態が `Z` なら、子は終わったのに、テストの側が終了の状態を受け取っていない。
+子の状態が `S` か `D` なら、子が終わっていない。
+子が無いときは、子の行の代わりに `watchdog: no child process` を書き、このプロセスのスレッドの行は書く。
+`/proc` の無い macOS では、`watchdog: no /proc, so the processes are not listed` の一行だけを書く（[docs/adr/0501](./docs/adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
+
 `golem-cli-test` も、木の全体を `watchTests 300` で包む。
 aarch64 の CI で、このスイートが一度、600 秒の間止まったからである。
 見張りは、止まりを観測したスイートに当てる（[docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
+ただし、同じ共通の節で同じ RTS の設定を持つスイートには、そのうち一つで止まりを観測したら、まとめて当てる（[docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)）。
+
+golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（`golem-driver-pdf-test`、`golem-driver-page-test`、`golem-driver-output-test`、`golem-driver-cli-test`）も、木の全体を `watchTests 300` で包む。
+aarch64 の CI で `golem-driver-output-test` が一度止まった。
+四つは `driver-suite` で同じ `-threaded` と `-N` の設定を持ち、同じ止まり方をしうるので、四つとも包む。
+`main` は、`main =` で始まる一行に、`watchTests 300` を含めて書く。
+CI の `scripts/ci/driver-watchdog.sh` は、`driver-suite` を取り込むスイートごとにその行だけを読み、`watchTests 300` を含まないスイートがあると落ちる（[docs/adr/0500](./docs/adr/0500-watch-the-threaded-driver-test-suites.md)）。
 
 `golem-emet-test` も、木の全体を `watchTests 300` で包む。
 同じスイートは、木の全体を `localOption (NumThreads 1)` でも包み、テストを一つずつ走らせる。

@@ -50,8 +50,6 @@ module Golem.Pdf.Writer
     parPages,
     pageStream,
     markBuilder,
-    structureText,
-    leafTexts,
     contentLeaves,
     orphanLeaves,
     rectObj,
@@ -938,74 +936,6 @@ structureObjects base pageObj root pageLeaves annots =
     preorder = go []
       where
         go path x = (x, path) : concat [go (path <> [i]) c | (i, KidElem c) <- zip [0 :: Integer ..] (seKids x)]
-
-{- | The structure tree as text, for tests and goldens (docs/adr ADR
-0183): each element on a line, indented by its depth, with its type,
-language, alternate text, ID and attributes, and each leaf with the text
-of the glyphs it draws (by the ToUnicode entries of their fonts, or their
-ActualText) on all pages.
--}
-structureText :: Document -> Text
-structureText input =
-  let doc = printLinksAsText input
-      pages = docPages doc
-      drawn = [l | p <- pages, c <- pageContent p, (l, _) <- taggedContent c]
-      (tree, _) = withOrphans (docStructure doc) drawn
-      texts = leafTexts doc
-      line depth e =
-        T.replicate depth "  "
-          <> structTypeName (seType e)
-          <> T.concat [" Lang=" <> t | Just t <- [seLang e]]
-          <> T.concat [" Alt=" <> quoted t | Just t <- [seAlt e]]
-          <> T.concat [" ID=" <> t | Just t <- [seId e]]
-          <> T.concat [" /" <> atOwner a <> T.concat [" /" <> k <> " " <> objText v | (k, v) <- atEntries a] | a <- seAttrs e]
-      render depth e =
-        line depth e
-          : concat
-            [ case k of
-                KidElem c -> render (depth + 1) c
-                KidLeaf l -> [T.replicate (depth + 1) "  " <> quoted (Map.findWithDefault "" l texts) | Map.member l texts]
-                KidAnnot (AnnotId n) -> [T.replicate (depth + 1) "  " <> "OBJR " <> tshow (length [() | p <- pages, LinkAnnotation {annotLink = Just (AnnotId n')} <- pageAnnots p, n' == n])]
-            | k <- seKids e
-            ]
-   in T.unlines (render 0 tree)
-  where
-    objText o = TE.decodeUtf8 (BL.toStrict (B.toLazyByteString (serialize o)))
-    quoted t = "\"" <> t <> "\""
-
--- | The tagged content of a content item, with its marks (docs/adr ADR 0183).
-taggedContent :: Content -> [(LeafId, [Mark])]
-taggedContent = \case
-  Tagged l ms@(_ : _) -> [(l, ms)]
-  Tagged _ [] -> []
-  Artifact _ _ -> []
-  Moved _ cs -> concatMap taggedContent cs
-
-{- | The text of the glyphs each leaf draws on all pages, in the order of
-the content streams (docs/adr ADR 0183, ADR 0227): by the ToUnicode
-entries of their fonts, or their ActualText.
--}
-leafTexts :: Document -> Map LeafId Text
-leafTexts doc =
-  let drawn = [(l, ms) | p <- docPages doc, c <- pageContent p, (l, ms) <- taggedContent c]
-      entries = Map.map Map.fromList (Map.map fontToUnicode (docFonts doc))
-      glyphText f g = Map.findWithDefault "\xFFFD" g (Map.findWithDefault Map.empty f entries)
-      marksText = T.concat . map markText
-      markText = \case
-        GlyphRun f _ gs -> T.concat [glyphText f g | (g, _, _) <- gs]
-        ScaledGlyphRun f _ _ gs -> T.concat [glyphText f g | (g, _, _) <- gs]
-        RotatedGlyphRun f _ gs -> T.concat [glyphText f g | (g, _, _) <- gs]
-        StyledGlyphRun _ f _ gs -> T.concat [glyphText f g | (g, _, _) <- gs]
-        TransformedGlyphRun f _ _ gs -> T.concat [glyphText f g | (_, g, _, _) <- gs]
-        Saved ms -> marksText ms
-        Clipped _ ms -> marksText ms
-        Translated _ _ ms -> marksText ms
-        Turned _ _ ms -> marksText ms
-        ActualText t _ -> t
-        Image _ _ -> "[image]"
-        Form _ _ -> "[form]"
-        _ -> ""
-   in Map.fromListWith (flip (<>)) [(l, marksText ms) | (l, ms) <- drawn]
 
 {- | A link annotation (docs/adr ADR 0182): no border, no appearance, the
 print flag (PDF/A-2 asks for it; with no appearance nothing is printed),

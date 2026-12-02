@@ -39,53 +39,36 @@ module Golem.Typeset
     PlacedFrame (..),
     PartLine (..),
     PdfLayout (..),
-    layoutPageGeometry,
     TableGeometry (..),
     styleLayoutDiagnostics,
     sidenoteIndentDiagnostics,
     noteNumberDiagnostics,
     layoutPdf,
-    layoutPdfWith,
-    layoutPdfUnnumbered,
     bookNoteSites,
-    layoutPages,
     IndexLine (..),
     indexLines,
-    indexLineInlines,
-    bibliographyLines,
     pdfXPeople,
     Assumed (..),
-    fixpoint,
     fixpointWith,
     labelSpans,
     TocGeometry (..),
     TocPage (..),
     tocPage,
-    numberedTitle,
-    runningHeadLines,
     runningHeads,
     hiddenFolios,
-    folioTexts,
+    folioText,
     pdfPageLabels,
     bookSections,
     layoutLabels,
-    figureRect,
     fitFigure,
-    renderPdf,
-    renderPdfAllReusing,
-    renderPdfView,
     renderPdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
-    renderPdfStructure,
-    renderPdfLeafTexts,
     LinkDest (..),
     orphanErrors,
     linkDestinationErrors,
-    flowLines,
     TableRefusal (..),
     forceTable,
-    composedTables,
     pdfFileName,
     instanceIdInputs,
     producer,
@@ -94,13 +77,8 @@ module Golem.Typeset
 where
 
 import Golem.Layout.Look (LinkDest (..))
-import Golem.LayoutSpec (PageGeometry)
 import Golem.Typeset.Draw
 import Golem.Typeset.Flow
 import Golem.Typeset.Fonts
 import Golem.Typeset.Pages (pagesJson)
 import Golem.Typeset.TextLayer (ClusterPart (..))
-
--- | The geometry against which physical page positions are measured.
-layoutPageGeometry :: PdfLayout -> PageGeometry
-layoutPageGeometry = feGeom . plFlowEnv

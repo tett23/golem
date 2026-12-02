@@ -1,16 +1,11 @@
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
-  ( renderPdf,
-    renderPdfView,
-    renderPdfOutputs,
+  ( renderPdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
-    renderPdfStructure,
-    renderPdfLeafTexts,
-    renderPdfAllReusing,
     orphanErrors,
     linkDestinationErrors,
-    folioTexts,
+    folioText,
     pdfPageLabels,
   )
 where
@@ -66,63 +61,23 @@ import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Text.Printf (printf)
 
-{- | The PDF and the notices of its layout (G07030), or the errors that
-stopped it. The first argument is the version of Golem, for the Producer
-and the instance ID (docs/adr/0192).
--}
-renderPdf :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic]))
-renderPdf version provider inp = fmap (\(bytes, notices, _, _) -> (bytes, notices)) <$> renderPdfView version provider inp
-
-{- | 'renderPdf' with the view of the PDF that golem preflight checks
-(golem-cli ADR 0006), and where each page starts in the source (docs/adr
-ADR 0195). The view is lazy: golem build forces only the characters of
-its pages, for G08100 (docs/adr 0081).
--}
-renderPdfView :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]))
-renderPdfView version provider inp = fmap (\(bytes, notices, view, _, starts) -> (bytes, notices, view, starts)) <$> renderPdfAll version provider inp
-
--- | The structure tree of the PDF as text (docs/adr ADR 0183), for the tests.
-renderPdfStructure :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] Text)
-renderPdfStructure version provider inp = fmap (\(_, _, _, st, _) -> fst st) <$> renderPdfAll version provider inp
-
-{- | Each leaf of the structure tree with the text its glyphs draw in the
-order of the content streams, and the text of its glyphs in the order of
-the text of its boxes, for the tests (docs/adr ADR 0227, R1).
--}
-renderPdfLeafTexts :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] [(P.LeafId, Text, Text)])
-renderPdfLeafTexts version provider inp = fmap (\(_, _, _, st, _) -> snd st) <$> renderPdfAll version provider inp
-
--- | The structure tree as text, and the texts of its leaves ('renderPdfLeafTexts'), for the tests.
-type Structure = (Text, [(P.LeafId, Text, Text)])
-
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
 @printed@, and that for the screen, with the PDF/UA of [targets.pdf-screen],
-when it is given. The layout, its diagnostics and the view are those of
-'renderPdfView'; without the PDF for print, its output intent is not read
-and its bytes are not written.
+when it is given; without the PDF for print, its output intent is not read
+and its bytes are not written. With them, the notices of the layout
+(G07030), the view of the PDF that golem preflight checks (golem-cli ADR
+0006) and where each page starts in the source (docs/adr ADR 0195); or the
+errors that stopped it. The third argument is the version of Golem, for the
+Producer and the instance ID (docs/adr/0192). The view is lazy: golem
+build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputs printed screen version provider inp = fmap (\(bytes, notices, view, _, starts, sb) -> (bytes, notices, view, starts, sb)) <$> renderPdfOutputsUsing True (PdfOutputs printed screen) version provider inp
+renderPdfOutputs printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
 -}
 data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart))
-
--- | The PDF for print alone.
-printOnly :: PdfOutputs
-printOnly = PdfOutputs True Nothing
-
--- | The PDF, its notices, its view, its structure tree as text with the texts of its leaves, and where its pages start.
-renderPdfAll :: Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAll = renderPdfAllUsing True
-
-{- | 'renderPdfAll' with the compositions of the units that did not change
-reused between the rounds of S2 or not, for the tests that compare the two
-(docs/adr ADR 0251).
--}
-renderPdfAllReusing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllReusing = renderPdfAllUsing
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -176,14 +131,11 @@ masterFlowText provider input = case checkedGeometry inp of
             | T.null t -> []
             | otherwise -> T.splitOn "\n" t
 
-renderPdfAllUsing :: Bool -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)]))
-renderPdfAllUsing reuse version provider inp = fmap (\(bytes, notices, view, st, starts, _) -> (bytes, notices, view, st, starts)) <$> renderPdfOutputsUsing reuse printOnly version provider inp
-
-{- | 'renderPdfAllUsing' for the PDFs of 'PdfOutputs', with the PDF for the
+{- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: Bool -> PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, Structure, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -197,7 +149,7 @@ renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = 
         case li of
           Left ds -> pure (Left ds)
           Right intent -> do
-            laid <- layoutPdfWith reuse inp geom fonts
+            laid <- layoutPdf inp geom fonts
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)
@@ -226,12 +178,12 @@ renderPdfOutputsUsing reuse (PdfOutputs printed screen) version provider inp0 = 
                       case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded)))) of
                         [] -> do
                           let fontsOf = Map.mapMaybe (either (const Nothing) Just)
-                              (bytes, view, structure) = finish (fontsOf embedded)
-                              screenBytes = listToMaybe [b | (e, f) <- screenEmbedded, let (b, _, _) = f (fontsOf e)]
+                              (bytes, view) = finish (fontsOf embedded)
+                              screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
                           -- G07101: dashes without ink (docs/adr ADR 0172)
                           -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                           -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                          pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures, view, structure, pageStarts layout, screenBytes))
+                          pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures, view, pageStarts layout, screenBytes))
                         ds -> pure (Left ds)
                 ds -> pure (Left ds)
   where
@@ -317,18 +269,6 @@ folioText labels m n = case mgFolio m of
   Just (fmt, _, _) ->
     let l = Map.findWithDefault (plainLabel n) n labels
      in formatNumberIn (plNotation l) fmt [plNumber l] Nothing
-
--- | The folio drawn on each page that draws one, by page (docs/adr/0260).
-folioTexts :: PdfInput -> PageGeometry -> PdfLayout -> Map Int Text
-folioTexts inp geom layout =
-  Map.fromList
-    [ (poNumber p, t)
-    | (p : _, Just m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout),
-      drawsFolio (poBlank p) (Just m),
-      Right t <- [folioText labels m (poNumber p)]
-    ]
-  where
-    labels = layoutLabels inp layout
 
 {- | G07106 (docs/adr/0213): for each master page, the first page that
 draws its folio and whose number the format of the folio cannot write, at
@@ -554,7 +494,7 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View, Structure))
+writeDocumentView :: Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
 writeDocumentView version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -712,10 +652,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
-            -- each leaf with the text it draws in the order of the content streams and that of its glyphs in the order of the text (docs/adr ADR 0227)
-            inOrder = Map.fromListWith (flip (<>)) [(l, guText u) | pd <- drawn, u <- pdUses pd, Just l <- [guLeaf u]]
-            leaves = Map.toList (Map.unionWith (\(a, _) (_, b) -> (a, b)) (Map.map (,"") (P.leafTexts doc)) (Map.map ("",) inOrder))
-         in (bytes, view, (P.structureText doc, [(l, a, b) | (l, (a, b)) <- leaves]))
+         in (bytes, view)
       -- the characters of the private use area in a PDF/A-2a (G07104, docs/adr ADR 0183)
       privateUse = case P.pxPdfA =<< intent of
         Just _ -> privateUseErrors [(guText u, guSpan u) | pd <- drawn, u <- pdUses pd]

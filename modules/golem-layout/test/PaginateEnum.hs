@@ -38,6 +38,7 @@ import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import Golem.TestSupport.Enum
+import PaginateFixtures (paginateWithin)
 
 -- | One element of a flow.
 data Element

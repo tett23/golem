@@ -5564,7 +5564,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # checks and environments. Normalize that adopted change for this old
 # snapshot comparison; ci-checks.sh itself reports the real steps.
 # Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' "$WORK/out" |
+# Root ADR 0500 adds the check of the watchdog of the threaded suites of
+# golem-driver.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -6484,6 +6486,46 @@ fi
 if [ -z "$(grep -rnE --include='*.hs' '^data Anchor( |$)' "$R496/golem-layout-spec/src")" ] &&
   [ -z "$(grep -rnE --include='*.hs' 'import Golem\.LayoutSpec.*[(,] *Anchor' "$R496/golem-typeset")" ]; then ok; else
   ng "root ADR 0496 I5: golem-layout-spec names its anchor PageAnchor and golem-typeset imports no other Anchor"
+fi
+
+# ---------------------------------------------------------------- root ADR 0500
+# driver-watchdog.sh: every suite of golem-driver that imports driver-suite
+# runs under watchTests 300. Each tree of testdata/driver-watchdog has a
+# golem-driver.cabal with the four suites and golem-driver-global-test,
+# which does not import driver-suite and is never named.
+DW=$HERE/testdata/driver-watchdog
+driver_watchdog() { sh "$HERE/driver-watchdog.sh" "$@"; }
+# watchdog NAME CODE CABAL [SUITE...]: the exit code, and the suites on
+# stderr, exactly these one per line
+watchdog() {
+  name=$1 code=$2 cabal=$3
+  shift 3
+  : >"$WORK/in"
+  run driver_watchdog "$cabal"
+  if [ "$CODE" != "$code" ]; then
+    ng "$name (exit code $CODE, expected $code)"
+    return 0
+  fi
+  if [ "$code" = 2 ]; then
+    ok
+    return 0
+  fi
+  printf '%s\n' "$@" | sed '/^$/d' >"$WORK/expected"
+  if cmp -s "$WORK/expected" "$WORK/err"; then ok; else ng "$name (stderr is not the expected suites)"; fi
+}
+
+watchdog "root ADR 0500 I1, I2: none of the four is watched: four lines" 1 "$DW/unwatched/golem-driver.cabal" \
+  golem-driver-pdf-test golem-driver-page-test golem-driver-output-test golem-driver-cli-test
+watchdog "root ADR 0500 I1, I2: all four under watchTests 300: no line, and the global suite is not checked" 0 "$DW/watched/golem-driver.cabal"
+watchdog "root ADR 0500 I1, I2: one suite does not call watchTests: one line" 1 "$DW/one-unwatched/golem-driver.cabal" golem-driver-output-test
+watchdog "root ADR 0500 I1, I2: watchTests 60: one line" 1 "$DW/limit-60/golem-driver.cabal" golem-driver-page-test
+watchdog "root ADR 0500 I1, I2: watchTests 3000 is not watchTests 300: one line" 1 "$DW/limit-3000/golem-driver.cabal" golem-driver-cli-test
+watchdog "root ADR 0500 I1, I2: watchTests 300 on a line other than main =: one line" 1 "$DW/other-line/golem-driver.cabal" golem-driver-output-test
+watchdog "root ADR 0500 I2: no such cabal file" 2 "$WORK/no-such.cabal"
+watchdog "root ADR 0500 I1: the four suites of the repository are watched" 0 "$HERE/../../modules/golem-driver/golem-driver.cabal"
+if ci_step "name: The threaded suites of golem-driver are under the watchdog (root ADR 0500)" | grep -qF 'run: sh scripts/ci/driver-watchdog.sh' &&
+  [ "$(grep -n 'run: sh scripts/ci/driver-watchdog.sh' "$CI_YML" | head -1 | cut -d: -f1)" -gt "$(grep -n 'run: sh scripts/ci/test-only-deps.sh' "$CI_YML" | head -1 | cut -d: -f1)" ]; then ok; else
+  ng "root ADR 0500: ci.yml runs driver-watchdog.sh in the job of test-only-deps.sh"
 fi
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

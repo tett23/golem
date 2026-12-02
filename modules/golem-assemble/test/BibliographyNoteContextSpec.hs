@@ -3,6 +3,7 @@ module BibliographyNoteContextSpec (tests) where
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Text (Text)
 import Golem.Assemble (AssembleConfig (..), Book (..), NoteChannelKind (..), assemble, bookCitationItems, resolvedNoteCitationPieces)
 import Golem.Assemble.BibliographyNoteContext
 import Golem.Doc.Citation (CitePiece (..))
@@ -11,6 +12,10 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 sp :: SrcSpan
 sp = mkSpan (FileId 1) 10 20

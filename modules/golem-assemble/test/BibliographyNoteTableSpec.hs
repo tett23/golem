@@ -17,6 +17,10 @@ import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: T.Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
+
 sp :: SrcSpan
 sp = mkSpan (FileId 1) 10 20
 
