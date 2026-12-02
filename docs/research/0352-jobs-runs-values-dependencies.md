@@ -127,4 +127,9 @@ sh experiments/pagination-proof/check-jobs-runs-values-shape.sh
 - 確定済みの行の数が `b` であること（`hb`）と、`tail` の行の数が `compose` の長さであること（`hrows`）。写しの `paragraph` が確定済みの行と組み直した部分を持たないので、本体の `countBefore` と `rows` に当たることを前提に置く。
 - `committed`、`breaks`、`tail`、`firstId` が呼び出しの引数から決まるという写しの形。本体では、確定済みの行は `parts` の再帰が運ぶので、引数から決まるとは限らない。定理の証明が `combine` について使うのは `CombineSize` だけである。しかし、写しの `emit` や呼び出しの引数は表の値を任意に読むので、結論が本体に当てはまるには、本体が表に入れる値が `bodyCombine` の値と等しいことが要る。
 
+その後、この三つの前提と、確定した行と改行を呼び出しの引数から決める形は、[段落が確定した行](0352-jobs-runs-committed-dependencies.md) で外した。
+確定した行を `parts` の写しが運び、呼び出しの行を部分に `numberedLines` が振る行とし、番号付けが `sizeC` を読む写しを定めたためである。
+組み直した部分、行の番号の始め、改行の後の項目を呼び出しの引数として受け取る形は残る。
+この文書のほかの節の定義、前提、行の位置は、この文書を書いた時点のものである。
+
 前提の全体は [README](../../experiments/pagination-proof/README.md) の未完の項目 2 の列のとおりである。

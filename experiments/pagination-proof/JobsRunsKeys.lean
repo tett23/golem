@@ -302,9 +302,8 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
     (hfig : ∀ j, m.Wr j → m.current j = some .figure)
     (callHold : ∀ t prior done job region origin t₁ index later s,
       Step s ((call t prior done job region origin t₁ index later).hold s) [] [])
-    (callSize : ∀ t prior done job region origin t₁ index later at' b start v,
-      m.size ((call t prior done job region origin t₁ index later).combine at' b start v) =
-        b + ((call t prior done job region origin t₁ index later).compose at' b start).length)
+    (callSize : ∀ t prior done job region origin t₁ index later,
+      (call t prior done job region origin t₁ index later).Sized m.size)
     (verses : ∀ t prior done job, ((m.withShape t).run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
       ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →

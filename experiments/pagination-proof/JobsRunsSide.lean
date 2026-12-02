@@ -634,12 +634,6 @@ theorem root_adr0352_i5_side_values_inputs {σ U P δ : Type} [DecidableEq P] [D
     (u : PartUnit) (slotIds : Flow → List Nat) (defKey : Flow → Option δ) (paths : U → List P) (fuel : Nat)
     (owner : (Nat → Option Composed) → Flow → Option U)
     (after : (Nat → Option Composed) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (committed : CallArgs → St → Nat → Nat → Composed → List Line)
-    (breaks : CallArgs → St → Nat → Nat → Composed → List Nat) (tail : CallArgs → St → Nat → Nat → Composed)
-    (firstId : CallArgs → St → Nat → Nat → Nat)
-    (hb : ∀ a at' b start v, (committed a at' b start v).length = b)
-    (hrows : ∀ a at' b start, (numberedRows (firstId a at' b start) (tail a at' b start)).length =
-      (a.compose at' b start).length)
     (callArgs : (Nat → Option Composed) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option Composed) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -658,27 +652,27 @@ theorem root_adr0352_i5_side_values_inputs {σ U P δ : Type} [DecidableEq P] [D
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call (bodyCombine committed breaks tail))).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
         (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
           unitAt startBreak keepAfter spanOf args
-          (baseVerses m (bodyCombine committed breaks tail) callArgs keepAfter spanOf args e) t prior done job)) job c)
+          (baseVerses m bodyCombine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) (keyAtM m M retaining) (nextM m M) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t) (fun t => (m.withShape t).rest t) after
         (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call (bodyCombine committed breaks tail))).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args
-            (baseVerses m (bodyCombine committed breaks tail) callArgs keepAfter spanOf args e) t prior done job)) c u'))
+            (baseVerses m bodyCombine callArgs keepAfter spanOf args e) t prior done job)) c u'))
       cursor (jobPieces (engineJobsT inner e (itemOfC retaining m.keyOf)
         (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call (bodyCombine committed breaks tail))).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args
-            (baseVerses m (bodyCombine committed breaks tail) callArgs keepAfter spanOf args e) t prior done job)) job c)
+            (baseVerses m bodyCombine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s := by
   have hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key :=
     fun a b c key hab hbc ha hc' => by
@@ -693,7 +687,7 @@ theorem root_adr0352_i5_side_values_inputs {σ U P δ : Type} [DecidableEq P] [D
   · rfl
   · intro β t trial at' r hr; exact engine_retain _ _ _ _ _ _ _ _ t trial at' r hr
   exact root_adr0352_i5_values_inputs inner hi e m hsize retaining raw hkeys hr u slotIds defKey paths fuel owner
-    after part committed breaks tail firstId hb hrows callArgs unitAt startBreak keepAfter spanOf args units hc
+    after part callArgs unitAt startBreak keepAfter spanOf args units hc
     wrap notes reach other hemit hother free halt allowed paraStep controlStep fresh hfirst cursor jobs t' s
     hinc hjobs h0 h
 

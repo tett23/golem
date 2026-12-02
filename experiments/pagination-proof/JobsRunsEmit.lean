@@ -419,7 +419,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (raw : List (Option (Option Nat))) (hkeys : ∀ i, m.keyOf i = itemKey raw i) (hr : Contiguous raw)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
+    (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)

@@ -1787,8 +1787,13 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsBeside.lean` は、ループの図版の列を本体の `jobs` の写し `jobsOf figures` とし、`hall` と `hinc` を `hunits` と `hsorted` に置き換えたループの定理を置く（`root_adr0352_i5_jobs_values_inputs`）。
    さらに、`besideParagraphs` の写し `besideGo` で脇の段落の範囲を定め、`sd t i` が `i` か回り込みの図版 `i` の脇の段落であること（`SideOf`）と、`numberOther` が流れを出さない単位（脇の段落と、自由な配置で図版と脇の段落の間にある制御、`Quiet`）に写しも流れを出さないこと（`hquiet`）から、`hsd`、`hgap`、`hsdW` を導いた（`root_adr0352_i5_beside_side`、`root_adr0352_i5_beside_values_inputs`）。
    写した行と Flow.hs の一致は `check-jobs-runs-beside-shape.sh` で確かめ、詳しくは [ループの図版の列と、脇の段落の範囲](../../docs/research/0352-jobs-runs-beside-dependencies.md) に書いた。
+   `JobsRunsAdvance.lean` の `partsC` は、本体の `parts` と同じく、確定した行と改行の列を運び、部分を置くたびに組み直した部分の最初の行と改行を足す。
+   段落の試しと渡す表はこの写しで求め（`EngineRun.trial`、`EngineRun.table`）、`partsC_partsK` と `engine_trial_partsK` は、列を長さに置き換えると前の写しの `partsK` の値になることを示す。
+   呼び出しの行は、組み直した部分に `numberedLines` が振る行の写し `CallArgs.compose` で（`root_adr0352_i5_call_rows`）、番号付けは値の行の数を `sizeC` で読む（`composedModel`、`root_adr0352_i5_committed_size`）。
+   この形で、表に入れる値の前提 `hb`、`hrows`、`hsize` を外したループの定理を置いた（`root_adr0352_i5_committed_values_inputs`）。
+   写した行と Build.hs の一致は `check-jobs-runs-committed-shape.sh` で確かめ、詳しくは [段落が確定した行](../../docs/research/0352-jobs-runs-committed-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提と、後の定理でそれを置き換えた前提は、次のとおりである。
-   最も進んだループの定理は `root_adr0352_i5_beside_values_inputs` である。
+   最も進んだループの定理は `root_adr0352_i5_committed_values_inputs` である。
    - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
      回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
@@ -1802,9 +1807,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
      `hquiet` は写しの `emit` についての前提で、写しの `other` から導いていない。
      前の版で残した、`sd t i` が `FContinued` の最初の行を持つことは、ループの定理が使わないので前提にしていない。
    - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
-   - 表に入れる値の行の数（`hcomb`、前の版の `hset` に代わる前提）。
-     `root_adr0352_i5_values_inputs` では、値の行の数を `sizeC` が読むこと（`hsize`）と、`combined` の確定済みの行の数が `countBefore` で、組み直した部分の行の数が `rows` の数であること（`hb`、`hrows`）の三つの前提に置き換わる。
-     写しの `paragraph` は確定済みの行の列を持たないので、`combined` の材料は呼び出しの引数から決まる関数として受け取り、本体が表に入れる値がその値と等しいことも前提に残る。
+   - 表に入れる値の材料のうち、組み直した部分（`part`）、行の番号の始め（`firstId`）、改行の後の項目（`itemAfter`）を呼び出しの引数として受け取ること。
+     前の版の `hcomb`（`hset` に代わる前提）と、それに代わった `hsize`、`hb`、`hrows` は、`root_adr0352_i5_committed_values_inputs` で定理になった。
+     確定した行は `partsC` が運ぶ列で、行の数はその長さであり、呼び出しの行は部分に `numberedLines` が振る行で、番号付けは `sizeC` を読む。
+     写しの `Composed` は本体の値の字下げの列（`cActualIndents`）を持たない。
    - 保持の写しが受け取る各流れの所有者が本体の `owner f` であることと、燃料が本体の再帰の回数以上のとき写しの `markBookParts` が本体と同じ値を返すこと。
    - 本体の各単位が写しの `UnitClass` のどれに当たるかと、各単位の id の数（前提 `hc : m.Classified units` が読む `units`）。
    - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。

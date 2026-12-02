@@ -882,9 +882,7 @@ theorem gend (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ 
 theorem run_ok (job : Nat) (call : Region → Int → (Nat → Option α) → Nat → List Nat → PartsCall α)
     (hfig : m.current job = some .figure)
     (hold : ∀ region origin t index later s, Step s ((call region origin t index later).hold s) [] [])
-    (size : ∀ region origin t index later at' b start v,
-      m.size ((call region origin t index later).combine at' b start v) =
-        b + ((call region origin t index later).compose at' b start).length) :
+    (size : ∀ region origin t index later, (call region origin t index later).Sized m.size) :
     (m.run job call).Ok := by
   refine ⟨hfig, ?_, hold, size⟩
   intro fixed prior hm
@@ -918,9 +916,8 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
     (hfig : ∀ j, m.Wr j → m.current j = some .figure)
     (callHold : ∀ t prior done job region origin t₁ index later s,
       Step s ((call t prior done job region origin t₁ index later).hold s) [] [])
-    (callSize : ∀ t prior done job region origin t₁ index later at' b start v,
-      m.size ((call t prior done job region origin t₁ index later).combine at' b start v) =
-        b + ((call t prior done job region origin t₁ index later).compose at' b start).length)
+    (callSize : ∀ t prior done job region origin t₁ index later,
+      (call t prior done job region origin t₁ index later).Sized m.size)
     (verses : ∀ t prior done job, (m.run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
       (m.run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →

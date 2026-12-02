@@ -30,7 +30,7 @@ def bodyControl : Nat → Option Nat := fun k => if k = 3 then none else body k
 def run (current : Nat → Option Kind) : EngineRun Nat :=
   { current := current, count := 7, owner := 1, size := id, units := [(1, none)], next := 10,
     call := fun _ _ _ _ _ =>
-      { compose := fun _ _ _ => [], combine := fun _ _ _ v => v, afterUnits := fun _ _ _ => [], items := 0,
+      { compose := fun _ _ _ => [], part := fun _ _ _ => ([], []), combine := fun _ _ _ _ v => v, afterUnits := fun _ _ _ => [], items := 0,
         lastWanted := 0, follows := fun _ => true, hold := id, keep := defaultKeep } }
 
 def member (b : Nat → Option Nat) (k : Nat) : Bool := (b k).isSome

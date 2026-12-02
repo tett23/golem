@@ -1471,6 +1471,28 @@ fi
 [ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-beside-axioms")" -eq 3 ]
 echo "root ADR 0352 I5: the loop holds with golem-typeset's jobs and the paragraphs besideParagraphs takes beside a figure"
 
+# The paragraph carries the lines and breaks it committed (partsC), stores
+# combined of them and the part composed after them, its rows are
+# numberedLines of the part, and the numbering reads length (cLines c): the
+# loop holds with no premise on the lines committed, the rows or the
+# numbering of a value.
+jobsRunsCommitted=$root/experiments/pagination-proof/JobsRunsCommitted.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsCommitted"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsCommitted" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-committed-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsCommitted.olean" "$jobsRunsCommitted"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsCommittedBoundary.lean" > "$tmp/jobs-runs-committed-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-committed-axioms"; then
+  echo "a theorem of $jobsRunsCommitted depends on other axioms" >&2
+  exit 1
+fi
+[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-committed-axioms")" -eq 7 ]
+echo "root ADR 0352 I5: the loop holds with the lines the paragraph committed, its rows numberedLines of the part and the numbering reading length (cLines c)"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

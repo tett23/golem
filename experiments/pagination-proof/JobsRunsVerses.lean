@@ -499,8 +499,8 @@ def verseCall (r : EngineRun α) (region : Region) (origin : Int) (t : Nat → O
     first id in the table updated with it. -/
 def verseLines (r : EngineRun α) (region : Region) (origin : Int) (t : Nat → Option α) (c : St) (i : Nat) :
     List Line :=
-  ((engineBreaker (verseCall r region origin t i).compose (verseCall r region origin t i).combine t r.current r.count
-    r.size r.units (verseCall r region origin t i).afterUnits (keysBefore (r.keys t) i) (keysAfter (r.keys t) i) i
+  ((engineBreaker (verseCall r region origin t i).compose (fun _ _ _ => (verseCall r region origin t i).combine c [] [] 0)
+    t r.current r.count r.size r.units (verseCall r region origin t i).afterUnits (keysBefore (r.keys t) i) (keysAfter (r.keys t) i) i
     r.next) c 0 0).map (·.1)
 
 /-- The arguments of `tryVerses` and `stanza` for golem-typeset: `b t` is
@@ -513,7 +513,7 @@ def engineVerseArgs (r fb : EngineRun α) (e : Env) (region : Region) (origin : 
     VerseArgs (Nat → Option α) :=
   { beside := fun t => { b t with compose := verseLines r region origin t },
     follows := follows,
-    update := fun t c i => adjustBeside ((verseCall r region origin t i).combine c 0 0) i t,
+    update := fun t c i => adjustBeside ((verseCall r region origin t i).combine c [] [] 0) i t,
     fallback := fun t i l c =>
       match fb.paragraph e region origin t i l c with
       | .ok s => .ok (fb.table e region origin t i l c, s)
@@ -593,19 +593,19 @@ theorem root_adr0352_i5_engine_verses (r fb : EngineRun α) (ok : r.Ok) (fok : f
     intro t c i l hi
     obtain ⟨ho, _, _, hf⟩ := engine_inv_owned r ok region origin t _ i l hi.1
     have hb := root_adr0352_i5_engine_breaker_hb (verseCall r region origin t i).compose
-      (verseCall r region origin t i).combine t r.current r.count r.owner r.size r.units
+      (fun _ _ _ => (verseCall r region origin t i).combine c [] [] 0) t r.current r.count r.owner r.size r.units
       (verseCall r region origin t i).afterUnits (keysBefore (r.keys t) i) (keysAfter (r.keys t) i) i r.next
       ho.typed ho.figure ho.earlier ho.selected c 0 0
     simp only [verseLines, List.length_map]
     rw [hb, Nat.add_zero]
     exact congrArg (fun x => ids x _) hf
   have hu : ∀ t c i l, r.InvAfter t (text c).length (i :: l) →
-      r.InvAfter (adjustBeside ((verseCall r region origin t i).combine c 0 0) i t)
+      r.InvAfter (adjustBeside ((verseCall r region origin t i).combine c [] [] 0) i t)
         ((text c).length + (verseLines r region origin t c i).length) l := by
     intro t c i l hi
     refine invAfter_adjust r ok region origin t _ _ _ i l (fun v => ?_) hi
     simp only [verseLines, List.length_map, engineBreaker, renumber_length]
-    exact (ok.size region origin t i [] c 0 0 v).trans (Nat.zero_add _)
+    exact ((ok.size region origin t i []).1 c [] [] 0 v).trans (Nat.zero_add _)
   have hf : ∀ t i l c t' s, r.InvAfter t (text c).length (i :: l) →
       (engineVerseArgs r fb e region origin b follows).fallback t i l c = .ok (t', s) →
       Counts c s ∧ r.InvAfter t' (text s).length l := by
@@ -654,7 +654,7 @@ def fallbackArgs (a : CallArgs) : CallArgs := { a with keep := defaultKeep, last
 
 /-- The stanza of the figure `job` at the table `t`, as `runJob` hands it to
     `paragraphs`. -/
-def baseVerses (m : JobsRunsFlow.FlowModel α) (combine : CallArgs → St → Nat → Nat → α → α)
+def baseVerses (m : JobsRunsFlow.FlowModel α) (combine : CallArgs → St → List Line → List Nat → Nat → α → α)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (keepAfter spanOf : Nat → Nat)
@@ -679,7 +679,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
+    (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -715,7 +715,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
           (fallbackArgs (callArgs t prior done job region origin t₁ index later)).call combine)) rok
         { figure := rok.figure, earlier := rok.earlier,
           hold := fun _ _ _ _ _ s => root_adr0352_i5_call_hold combine _ s,
-          size := fun _ _ _ _ _ at' b start v => root_adr0352_i5_call_size m.size combine hcomb _ at' b start v }
+          size := fun _ _ _ _ _ => root_adr0352_i5_call_size m.size combine hcomb _ }
         rfl e region origin (baseBeside keepAfter spanOf (args t prior done job) region origin)
           (fun t₁ => (args t prior done job t₁).follows region origin)
           (fun _ _ _ _ s => step_waitForPrior _ _ s) t₁ index later c t' s hi h)
