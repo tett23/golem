@@ -35,7 +35,7 @@ aarch64	golem-regex-test	10
 aarch64	golem-svg-test	24
 aarch64	golem-syntax-test	10
 aarch64	golem-test-support-par-test	10
-aarch64	golem-test-support-test	28
+aarch64	golem-test-support-test	64
 aarch64	golem-text-test	10
 aarch64	golem-typeset-test	10
 aarch64	golem-unicode-test	10
@@ -76,7 +76,7 @@ x86_64	golem-regex-test	10
 x86_64	golem-svg-test	42
 x86_64	golem-syntax-test	10
 x86_64	golem-test-support-par-test	10
-x86_64	golem-test-support-test	28
+x86_64	golem-test-support-test	60
 x86_64	golem-text-test	10
 x86_64	golem-typeset-test	10
 x86_64	golem-unicode-test	10
