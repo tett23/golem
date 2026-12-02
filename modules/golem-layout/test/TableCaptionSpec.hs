@@ -12,6 +12,7 @@ import Golem.Doc.IR (ColumnWidth (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Table
 import Golem.Length (Sp (..))
+import PaginateFixtures (paginate)
 import Test.Tasty
 import Test.Tasty.HUnit
 

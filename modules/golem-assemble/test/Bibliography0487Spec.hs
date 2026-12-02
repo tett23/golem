@@ -13,10 +13,14 @@ import Golem.Bibliography (entryText)
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
 import Golem.Bibliography.Formats (BibliographyFragment (..), bibliographyDoubledPeriods)
 import Golem.Bibliography.Style
-import Golem.Doc.IR (citeItem)
+import Golem.Doc.IR (CiteItem (..))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 tests :: TestTree
 tests =

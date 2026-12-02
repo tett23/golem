@@ -18,6 +18,10 @@ import Golem.Syntax (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> IR.CiteItem r
+citeItem k = IR.CiteItem k Nothing [] []
+
 env :: ComposeEnv
 env = (defaultComposeEnv fs) {ceRestyle = \lk -> \case IR.CharStyle _ "code" _ -> lk {lkCode = True}; _ -> lk, ceSite = [7, 0]}
 
@@ -189,7 +193,7 @@ structureTests =
         leaves items @?= [("第", Leaf [7, 0] 0), ("2", Leaf [7, 0] 1), ("章", Leaf [7, 0] 2), ("「", Leaf [7, 0] 2), ("設計|せっけい", Leaf [7, 0] 4), ("」", Leaf [7, 0] 7)],
       testCase "root ADR 0470: a formatted citation number preserves its PDF link and drawn text" $ do
         let configured = env {ceCitePieces = \_ _ -> Just [CiteReference "a" "一"], ceCiteLink = \_ _ -> Just (LinkUri "https://example.com/a")}
-            (items, _, nodes) = composeInlinesTree configured [IR.Cite sp [IR.citeItem "a"]]
+            (items, _, nodes) = composeInlinesTree configured [IR.Cite sp [citeItem "a"]]
         [drawn | NodeElem RoleReference ns <- nodes, NodeLink _ drawn _ <- ns] @?= [[txt "一"]]
         map fst (leaves items) @?= ["一"],
       testCase "R4: a resolved reference sets the same boxes as what it holds (docs/adr/0215)" $ do

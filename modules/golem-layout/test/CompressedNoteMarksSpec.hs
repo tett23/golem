@@ -7,7 +7,7 @@ module CompressedNoteMarksSpec (compressedNoteMarksTests) where
 import Control.Monad (forM_)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Fixtures (fs, sp0)
+import Fixtures (fs, markFormatOf, sp0)
 import Golem.Doc.IR
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
@@ -25,7 +25,7 @@ characters of uneven advances, so that halving each one is seen.
 -}
 envOf :: Text -> Bool -> Bool -> IO ComposeEnv
 envOf format vertical flat = do
-  fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat format)
+  fmt <- either (assertFailure . T.unpack) pure (markFormatOf format)
   pure
     (defaultComposeEnv fs)
       { ceNoteMarkFormat = fmt,
@@ -99,10 +99,10 @@ compressedNoteMarksTests =
           a <- markOf normal n
           b <- markOf flat n
           assertEqual (T.unpack format <> " " <> show n) a b,
-    testCase "ADR 0381 I1: the mark at the start of a note body is set flat as the mark in the text" $ do
+    testCase "ADR 0381 I1, root ADR 0495 I3: the mark at the start of a note body is set flat as the mark in the text" $ do
       normal <- envOf "（{n:kanji}）" True False
       flat <- envOf "（{n:kanji}）" True True
-      fmt <- either (assertFailure . T.unpack) pure (parseMarkFormat "（{n:kanji}）")
+      fmt <- either (assertFailure . T.unpack) pure (markFormatOf "（{n:kanji}）")
       let MarkFormat pre notation suf = fmt
           -- the mark at the start of the body: one text in the look of the body, made one box
           labelOf env = markLabelBox env {ceSite = [5]} ChannelNote 12 (fst (composeInlines env {ceSite = [5]} [Text (mkSpan (FileId 0) 1 2) (markPartsText (markParts True pre notation 12 suf))]))

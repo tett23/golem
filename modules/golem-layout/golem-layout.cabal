@@ -50,6 +50,7 @@ library
                     Golem.Layout.PageLabel
                     Golem.Layout.Paginate
                     Golem.Layout.FreeGeometry
+                    Golem.Layout.Paginate.Decide
                     Golem.Layout.Paginate.Physical
                     Golem.Layout.Paginate.State
                     Golem.Layout.Ruby
@@ -60,7 +61,6 @@ library
   other-modules:    Golem.Layout.Hyphenation.Embed
                     Golem.Layout.Orientation.Table
                     Golem.Layout.Paginate.BookParts
-                    Golem.Layout.Paginate.Decide
                     Golem.Layout.Paginate.Types
   build-depends:
     , base               >=4.20 && <4.21
@@ -134,6 +134,7 @@ test-suite golem-layout-test
                     OverflowSpec
                     PaginateEnum
                     PaginateElementsEnum
+                    PaginateFixtures
                     PaginateInvariants
                     PaginateInvariantsSpec
                     PaginateSpec
