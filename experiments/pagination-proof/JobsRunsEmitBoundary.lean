@@ -66,11 +66,37 @@ def itemCases : List (String × List (Option Nat) × List (Option Nat)) :=
     throw (IO.userError s!"the flow of the sample does not start with its figure: {repr got}")
 
 #eval show IO Unit from do
-  -- units whose flows `OtherOk` does not hold: a figure not wrapped takes
-  -- an id (`placed`, `nuNext = nextId + 1`) that no flow holds, and a
-  -- heading of two lines takes two ids (`nuNext = nextId + length ls`)
-  -- while its flow holds the first only
+  -- the ids units take (`flowIds`): a figure not wrapped takes one id
+  -- (`placed`, `nuNext = nextId + 1`), turned or not, and a heading one for
+  -- each of its lines (`nuNext = nextId + length ls`); a wrapped figure its
+  -- id and the lines beside it
+  unless sourceIds [.figure 5 0] == ids 5 1 && sourceIds [.pageFigure 5] == ids 5 1 do
+    throw (IO.userError "a figure not wrapped takes its id")
+  unless sourceIds [.heading false 0 [line 5, line 6]] == ids 5 2 do
+    throw (IO.userError "a heading of two lines takes both ids")
+  unless sourceIds [.heading false 0 [line 5, line 6, line 7]] == ids 5 3 do
+    throw (IO.userError "a heading of three lines takes the three ids")
+  unless sourceIds [.heading false 0 [line 5]] == ids 5 1 do
+    throw (IO.userError "a heading of one line takes its id")
+  for (narrow, c) in [(0, 0), (0, 3), (1, 1), (1, 3), (2, 3), (3, 3)] do
+    unless sourceIds (wrappedFlows ⟨0, narrow, defaultKeep⟩ line 5 c) == ids 5 c do
+      throw (IO.userError s!"the flows of {narrow} and {c} do not take the ids")
+  -- what `OtherOk` still does not hold: their text has not all of the ids
+  -- (`flowIds f = flowText f`), so the figure and the heading of two lines
+  -- meet the ids `OtherOk` asks and not its last part
   if sourceText [.figure 5 0] == ids 5 1 then
-    throw (IO.userError "a figure not wrapped holds its id")
+    throw (IO.userError "a figure not wrapped holds its id in the text")
   if sourceText [.heading false 0 [line 5, line 6]] == ids 5 2 then
-    throw (IO.userError "a heading of two lines holds both ids")
+    throw (IO.userError "a heading of two lines holds both ids in the text")
+  -- contrast: a heading of no lines takes no id, but its flow gives one
+  if sourceIds [.heading false 0 []] == ids 5 0 then
+    throw (IO.userError "a heading of no lines should differ")
+  -- contrast: the verse lines after the first of a stanza add to the
+  -- stanza before, which `emitFlows` does not copy (stage 3)
+  unless sourceIds [.stanza defaultKeep [[line 5], [line 6]]] == ids 5 2 do
+    throw (IO.userError "a stanza takes the ids of its verse lines")
+
+#print axioms JobsRunsFlow.sourceIds_plain
+#print axioms JobsRunsFlow.FlowModel.root_adr0352_i5_flow_ids
+#print axioms JobsRunsFlow.FlowModel.nextFirst_text
+#print axioms JobsRunsEmit.root_adr0352_i5_units_ok

@@ -245,7 +245,7 @@ theorem withShape_remaining (t : Nat → Option α) (h : SameKeys t m.shape) : (
 
 theorem withShape_nextFirst (t : Nat → Option α) (h : SameKeys t m.shape) : (m.withShape t).nextFirst = m.nextFirst := by
   funext u prior done
-  show (m.withShape t).next + (textOf ((m.withShape t).flow u)).length - (textOf ((m.withShape t).remaining u prior done)).length = _
+  show (m.withShape t).next + (idsOf ((m.withShape t).flow u)).length - (idsOf ((m.withShape t).remaining u prior done)).length = _
   rw [m.withShape_flow t h, m.withShape_remaining t h]; rfl
 
 theorem withShape_beforeJob (t : Nat → Option α) (h : SameKeys t m.shape) : (m.withShape t).beforeJob = m.beforeJob := by
@@ -378,7 +378,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
       exact m.root_adr0352_i5_flow_outside mok itemOf retain hret t prior done job key hj hp hd hk)
     (fun t key prior _ kt _ _ => by
       dsimp only
-      rw [m.withShape_nextFirst t kt, m.withShape_rest t kt]; exact m.root_adr0352_i5_flow_rest t key prior)
+      rw [m.withShape_nextFirst t kt, m.withShape_rest t kt]; exact m.root_adr0352_i5_flow_rest mok t key prior)
     (fun t prior done job later t₁ kt k₁ g => by
       dsimp only
       rw [m.withShape_nextFirst t₁ k₁, m.withShape_run t kt]
