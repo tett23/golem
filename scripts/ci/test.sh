@@ -6360,6 +6360,19 @@ toc() { sh "$HERE/test-only-code.sh" "$@"; }
 : >"$WORK/in"
 run toc --report "$HERE/../.."
 expect "root ADR 0495 I1: the report of the repository exits 0" 0
+# the first list of root ADR 0502 takes its seven pairs out of the report
+cat >"$WORK/toc-allowed" <<'EOF'
+modules/golem-plugin/src/Golem/Plugin.hs: filterRequest
+modules/golem-color/src/Golem/Color.hs: rgbToCmyk
+modules/golem-color/src/Golem/Color.hs: rgb8ToCmyk8
+modules/golem-color/src/Golem/Color.hs: rgb16ToCmyk16
+modules/golem-evaluate/src/Golem/Evaluate/Explain.hs: lookupExplanation
+modules/golem-project/src/Golem/Project.hs: loadProject
+modules/golem-syntax/src/Golem/Syntax/Diagnostic.hs: preflightCodes
+EOF
+if [ "$CODE" = 0 ] && ! grep -Fxq -f "$WORK/toc-allowed" "$WORK/out"; then ok; else
+  ng "root ADR 0502 I1: the report of the repository has none of the seven pairs of the first list"
+fi
 TC=$WORK/toc
 # tc_pkg NAME DEPS MODULES: modules/NAME/NAME.cabal with a library of
 # MODULES under src that depends on DEPS (lines of build-depends), and a
@@ -6464,6 +6477,94 @@ run toc "$TC"
 if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "modules/a/src/A.hs: T" ]; then ok; else
   ng "root ADR 0495 I1: a re-export of the names of another package is not a name of the package"
 fi
+
+# root ADR 0502: the list scripts/ci/test-only-code-allow.tsv takes the
+# pairs (file, name) that an ADR made public out of the I1 report. The
+# repository $TA has the package a and two ADRs.
+TA=$WORK/toa
+TA_LIST=$TA/scripts/ci/test-only-code-allow.tsv
+mkdir -p "$TA/modules/a/src/A" "$TA/modules/a/test" "$TA/scripts/ci" "$TA/docs/adr"
+: >"$TA/docs/adr/0001-one.md"
+: >"$TA/docs/adr/0002-two.md"
+printf 'cabal-version: 3.0\nname: a\nversion: 0.1.0\n\nlibrary\n  hs-source-dirs: src\n  exposed-modules: A\n  build-depends:\n    , base\n\ntest-suite a-test\n  hs-source-dirs: test\n  main-is: Main.hs\n  build-depends:\n    , base\n    , a\n' >"$TA/modules/a/a.cabal"
+printf 'main = print unusedOne\n' >"$TA/modules/a/test/Main.hs"
+printf 'module A (used, unusedOne) where\n\nused :: Int\nused = 1\n\nunusedOne :: Int\nunusedOne = used\n' >"$TA/modules/a/src/A.hs"
+# ta_list ROW...: the list holds these rows, one per line
+ta_list() { printf '%s\n' "$@" >"$TA_LIST"; }
+T=$(printf '\t')
+ta_list "modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md"
+run toc "$TA"
+expect "root ADR 0502 I1: one unused name, its pair listed: no line and exit code 0" 0
+if [ ! -s "$WORK/err" ]; then ok; else ng "root ADR 0502 I1: one unused name, its pair listed: nothing on stderr"; fi
+run toc --report "$TA"
+expect "root ADR 0502 I1: one unused name, its pair listed: --report writes nothing and exits 0" 0 ""
+# two unused names, and the same name in two files
+sed -i.bak 's/exposed-modules: A$/exposed-modules: A A.B/' "$TA/modules/a/a.cabal"
+printf 'module A (used, unusedOne, unusedTwo, dup) where\n\nused :: Int\nused = 1\n\nunusedOne :: Int\nunusedOne = used\n\nunusedTwo :: Int\nunusedTwo = used\n\ndup :: Int\ndup = used\n' >"$TA/modules/a/src/A.hs"
+printf 'module A.B (dup) where\n\ndup :: Int\ndup = 2\n' >"$TA/modules/a/src/A/B.hs"
+ta_all='modules/a/src/A.hs: dup
+modules/a/src/A.hs: unusedOne
+modules/a/src/A.hs: unusedTwo
+modules/a/src/A/B.hs: dup'
+rm "$TA_LIST"
+run toc --report "$TA"
+expect "root ADR 0502 I2: without the list the report is that of root ADR 0495" 0 "$ta_all"
+ta_list '# file	name	ADR' '' '# no row'
+run toc --report "$TA"
+expect "root ADR 0502 I2: a list of comments and empty lines leaves the report as it is" 0 "$ta_all"
+run toc "$TA"
+expect "root ADR 0502 I2: a list of comments only: the check fails on the four lines" 1
+if [ "$(sed -n 's/^test-only-code: //p' "$WORK/err")" = "$ta_all" ]; then ok; else
+  ng "root ADR 0502 I2: a list of comments only: the four lines on stderr"
+fi
+ta_list "modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md"
+run toc --report "$TA"
+expect "root ADR 0502 I1, I2: two unused names, one listed: the other stays" 0 'modules/a/src/A.hs: dup
+modules/a/src/A.hs: unusedTwo
+modules/a/src/A/B.hs: dup'
+ta_list "modules/a/src/A/B.hs${T}dup${T}docs/adr/0001-one.md"
+run toc --report "$TA"
+expect "root ADR 0502 I1, I2: the same name in two files, one file listed: the other file stays" 0 'modules/a/src/A.hs: dup
+modules/a/src/A.hs: unusedOne
+modules/a/src/A.hs: unusedTwo'
+ta_list "modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md,docs/adr/0002-two.md" \
+  "modules/a/src/A.hs${T}unusedTwo${T}docs/adr/0002-two.md" \
+  "modules/a/src/A.hs${T}dup${T}docs/adr/0001-one.md" \
+  "modules/a/src/A/B.hs${T}dup${T}docs/adr/0002-two.md"
+run toc --report "$TA"
+expect "root ADR 0502 I3: two ADRs that both exist are no error" 0 ""
+if [ ! -s "$WORK/err" ]; then ok; else ng "root ADR 0502 I3: two ADRs that both exist: nothing on stderr"; fi
+run toc "$TA"
+expect "root ADR 0502 I1: every unused name listed: the check passes" 0
+# ta_bad NAME LINE ROW: the row at LINE of the list is wrong: with and
+# without --report the check writes it, and only it, and exits 1
+ta_bad() {
+  for ta_mode in report check; do
+    if [ "$ta_mode" = report ]; then run toc --report "$TA"; else run toc "$TA"; fi
+    expect "root ADR 0502 I3: $1 ($ta_mode)" 1
+    if [ "$(sed -n 's/^test-only-code: scripts\/ci\/test-only-code-allow\.tsv://p' "$WORK/err")" = "$2: $3" ]; then ok; else
+      ng "root ADR 0502 I3: $1 ($ta_mode): the row on stderr"
+    fi
+  done
+}
+ta_row="modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md,docs/adr/0003-none.md"
+ta_list '# file	name	ADR' "$ta_row" "modules/a/src/A.hs${T}unusedTwo${T}docs/adr/0002-two.md"
+ta_bad "two ADRs, one missing" 2 "$ta_row"
+ta_row="modules/a/src/A.hs${T}unusedOne"
+ta_list "modules/a/src/A.hs${T}unusedTwo${T}docs/adr/0002-two.md" "$ta_row"
+ta_bad "a row of two columns" 2 "$ta_row"
+ta_row="modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md${T}more"
+ta_list "$ta_row"
+ta_bad "a row of four columns" 1 "$ta_row"
+ta_row="modules/a/src/A.hs${T}used${T}docs/adr/0001-one.md"
+ta_list "modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md" "$ta_row"
+ta_bad "a listed name that the product uses" 2 "$ta_row"
+ta_row="modules/a/src/A.hs${T}gone${T}docs/adr/0001-one.md"
+ta_list "$ta_row" "modules/a/src/A.hs${T}unusedOne${T}docs/adr/0001-one.md"
+ta_bad "a listed name that the source no longer has" 1 "$ta_row"
+ta_row="modules/a/src/A/C.hs${T}dup${T}docs/adr/0001-one.md"
+ta_list "$ta_row"
+ta_bad "a listed file that does not exist" 1 "$ta_row"
 
 # ---------------------------------------------------------------- root ADR 0496
 # The fill rules, caps, joins and colours of paths have one type each, and

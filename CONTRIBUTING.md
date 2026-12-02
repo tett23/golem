@@ -181,8 +181,19 @@ golem-test-support は golem のパッケージに依存してはいけない。
 製品の経路で使っている関数は、定義したモジュールから公開して、テストから直に呼んでよい。
 製品の誤りを差し込んで検査が働くかを確かめるテストは、検査を担う製品の関数に、壊れた入力を与えて確かめる。
 golem-test-support と golem-doc-gen は、テストだけが使うパッケージなので、この決まりの対象にしない。
-`scripts/ci/test-only-code.sh` が、製品のどこでも使われない公開の名前と、名前が `Internal` のモジュールを数える。
-今あるのは `Golem.TestSupport.ExternalTool.Internal` だけである（[docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)）。
+`scripts/ci/test-only-code.sh` が、製品のどこでも使われない公開の名前と、名前が `Internal` のモジュールを書き出す。
+名前が `Internal` のモジュールは、決まりの対象にしない golem-test-support の `Golem.TestSupport.ExternalTool.Internal` だけが残っている（[docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)）。
+
+ただし、採択した ADR が、ある名前か、その名前を含む関数の集まりを公開すると決めているときは、製品のどこでも使われなくても、その名前を残してよい（[root ADR 0502](./docs/adr/0502-allow-the-public-names-that-adrs-decide.md)）。
+この決まりで、採択した ADR とは、ステータスが `accepted` か `accepted-pending` の ADR と、公開を決めた節が `replace` の変更で置き換えられていない `superseded [...]` か `superseded-pending [...]` の ADR である（ステータスの書き方は「ADR」の節）。
+
+この例外の名前は、`scripts/ci/test-only-code-allow.tsv` の一覧に書く。
+一覧には一行に一つの名前を書き、列をタブで区切る。
+列は、リポジトリのルートからのファイルのパス、名前、根拠の ADR のファイルのパス（二つ以上は `,` で区切る）の三つである。
+空の行と `#` で始まる行は読み飛ばされる。
+`scripts/ci/test-only-code.sh` は、一覧にある組を報告から除く。
+一覧の行の列が三つでないとき、根拠の ADR のファイルが一つでも無いとき、組を検査が報告しない（もう使われているか、名前かファイルが無い）ときは、検査がその行を標準エラーに書いて失敗する。
+古い行を一覧に残さないためである。
 
 ゴールデンのファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
 書き出したファイルの差分を読み、意図した出力であることを確かめてからコミットする。
