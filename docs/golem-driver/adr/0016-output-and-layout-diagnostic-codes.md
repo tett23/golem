@@ -1,6 +1,6 @@
 # ADR 0016: 版面、ページ番号の収束、縦組みの傍注、フォントの診断のコード
 
-Status: superseded [{"by":["docs/adr/0061-five-digit-diagnostic-codes.md"],"part":"コードの形"}]
+Status: superseded [{"by":["docs/adr/0061-five-digit-diagnostic-codes.md"],"part":"コードの形"},{"part":"G08001 のメッセージ","by":["docs/adr/0503-retire-g08001-and-the-font-provider-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

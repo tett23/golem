@@ -1,6 +1,6 @@
 # ADR 0502: ADR が公開を決めた名前を、テストのためだけの公開の名前の検査から外す
 
-Status: accepted
+Status: superseded [{"part":"公開を決めていない名前","by":["docs/adr/0504-keep-fontcoordinatesfor-to-check-the-instance-coordinates.md"],"kind":"supplement"}]
 
 ## 文脈
 

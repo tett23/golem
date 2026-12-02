@@ -1,6 +1,6 @@
 # ADR 0192: PDF の組版を golem-driver から新しいパッケージに分ける
 
-Status: superseded [{"by":["docs/adr/0196-pass-project-vars-to-golem-typeset.md"],"part":"`PdfInput` の `piProjectVars` と、`Golem.Driver` が export する `projectVarTexts`"}]
+Status: superseded [{"by":["docs/adr/0196-pass-project-vars-to-golem-typeset.md"],"part":"`PdfInput` の `piProjectVars` と、`Golem.Driver` が export する `projectVarTexts`"},{"part":"2. golem-typeset を作る の noFontProvider の export","by":["docs/adr/0503-retire-g08001-and-the-font-provider-for-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
