@@ -36,9 +36,21 @@
 # but the header, imports, comments and pragmas) and no product of the
 # package nor of the packages that depend on it imports it.
 #
+# The list ROOT/scripts/ci/test-only-code-allow.tsv (root ADR 0502) takes
+# out of the I1 findings the pairs of a file and a name that an accepted ADR
+# makes public. A row has three tab-separated columns: the file and the
+# name as the finding writes them, and the ADRs that decide it (paths from
+# ROOT, separated by commas); empty lines and lines that begin with # are
+# skipped, and a missing list is an empty one. A row is wrong when it has
+# not three columns, when one of its ADRs is not a file, or when the check
+# does not find its pair (the name is used, or the file or the name is
+# gone): each wrong row goes to stderr as test-only-code: LIST:LINE: ROW,
+# and the exit code is 1, with --report too.
+#
 # Each finding is a line FILE: NAME (I1) or FILE: module MODULE (I5), sorted.
-# With --report the lines go to stdout and the exit code is 0; without it
-# they go to stderr and the exit code is 1 when there is one.
+# With --report the lines go to stdout and the exit code is 0 unless a row
+# of the list is wrong; without it they go to stderr and the exit code is 1
+# when there is one.
 # Exit code 2: the repository cannot be read.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -388,12 +400,58 @@ LC_ALL=C awk '
 ' "$WORK/users.tsv" "$WORK/uses.tsv" "$WORK/defs.tsv" "$WORK/imports.tsv" "$WORK/exports.tsv" "$WORK/modules.tsv" |
   LC_ALL=C sort -u >"$WORK/found"
 
-if [ "$REPORT" = 1 ]; then
-  cat "$WORK/found"
-  exit 0
+# the list of root ADR 0502: rows.tsv "LINE<tab>FILE: NAME", adrs.tsv
+# "LINE<tab>ADR" and bad "LINE" (a row that has not three columns, names an
+# ADR that is not there, or names a pair that the check does not report)
+LIST=scripts/ci/test-only-code-allow.tsv
+: >"$WORK/rows.tsv"
+: >"$WORK/adrs.tsv"
+: >"$WORK/bad"
+if [ -f "$ROOT/$LIST" ]; then
+  LC_ALL=C awk -F '\t' -v work="$WORK" '
+    /^[ \t]*$/ || /^#/ { next }
+    NF != 3 { print FNR >> (work "/bad"); next }
+    {
+      print FNR "\t" $1 ": " $2 >> (work "/rows.tsv")
+      n = split($3, a, ",")
+      for (i = 1; i <= n; i++) print FNR "\t" a[i] >> (work "/adrs.tsv")
+    }
+  ' "$ROOT/$LIST"
 fi
-if [ -s "$WORK/found" ]; then
-  sed 's/^/test-only-code: /' "$WORK/found" >&2
+TAB=$(printf '\t')
+while IFS=$TAB read -r n adr; do
+  if [ -z "$adr" ] || [ ! -f "$ROOT/$adr" ]; then printf '%s\n' "$n"; fi
+done <"$WORK/adrs.tsv" >>"$WORK/bad"
+# the I1 lines of the listed pairs leave the report
+LC_ALL=C awk -v bad="$WORK/bad" '
+  FILENAME ~ /rows\.tsv$/ {
+    t = index($0, "\t"); k = substr($0, t + 1)
+    row[k] = row[k] " " substr($0, 1, t - 1)
+    next
+  }
+  $0 !~ /: module [^ ]+$/ && ($0 in row) { seen[$0] = 1; next }
+  { print }
+  END {
+    for (k in row) if (!(k in seen)) {
+      n = split(row[k], a, " ")
+      for (i = 1; i <= n; i++) print a[i] >> bad
+    }
+  }
+' "$WORK/rows.tsv" "$WORK/found" >"$WORK/report"
+
+if [ "$REPORT" = 1 ]; then
+  cat "$WORK/report"
+else
+  sed 's/^/test-only-code: /' "$WORK/report" >&2
+fi
+if [ -s "$WORK/bad" ]; then
+  LC_ALL=C sort -n -u "$WORK/bad" | LC_ALL=C awk -v list="$LIST" '
+    FNR == NR { wrong[$1] = 1; next }
+    FNR in wrong { printf "test-only-code: %s:%d: %s\n", list, FNR, $0 }
+  ' - "$ROOT/$LIST" >&2
+  exit 1
+fi
+if [ "$REPORT" = 0 ] && [ -s "$WORK/report" ]; then
   exit 1
 fi
 exit 0

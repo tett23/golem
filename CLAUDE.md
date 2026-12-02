@@ -21,7 +21,7 @@ Golem はユーザーに組版システムと組版にまつわるワークフ�
   - ADR からソースコード（`modules/`、`scripts/`、`.github/` などのファイル）を参照するときは、コミットのハッシュを含む GitHub の URL で書く（例: `https://github.com/tett23/golem/blob/<コミットのハッシュ>/modules/golem-layout/src/Golem/Layout/Paginate.hs#L209-L215`）。ファイルの全体を指すときも、行を指すときも同じ形にする。main は rebase も force push もしないので、ハッシュの URL は変わらない。GitHub から移るときは、adr-guard を変えるか、URL を書き換えて対応する。
   - **docs/audits/**、**docs/benchmarks/** 監査と性能計測の記録。コミット済みのものは変更、削除、移動不可（adr-guard が強制する）。単数形の **docs/audit/** と **docs/benchmark/** も同じ扱いだが、新しい記録は複数形のディレクトリに書く。訂正や追加の計測は、新しいファイルに記録する。`docs/ci-timings/` など別の名前の記録は検査されないが、同じくコミット後は変更しない。
 - **modules/** 各モジュールを配置する
-  - ライブラリと実行ファイルのソース（`src` など）に、製品の経路に無いコード（テストのための切り替え、誤りの差し込み、テストのための別の入り口、テストのための別の実装、テストの道具）と、テストのために名前を集める窓口のモジュール（`Internal` など）を置かない。製品の経路で使っている関数は、定義したモジュールから公開して、テストから直に呼んでよい。golem-test-support と golem-doc-gen は対象にしない（[root ADR 0495](docs/adr/0495-no-src-code-only-for-tests.md)）。
+  - ライブラリと実行ファイルのソース（`src` など）に、製品の経路に無いコード（テストのための切り替え、誤りの差し込み、テストのための別の入り口、テストのための別の実装、テストの道具）と、テストのために名前を集める窓口のモジュール（`Internal` など）を置かない。製品の経路で使っている関数は、定義したモジュールから公開して、テストから直に呼んでよい。golem-test-support と golem-doc-gen は対象にしない（[root ADR 0495](docs/adr/0495-no-src-code-only-for-tests.md)）。ただし、採択した ADR（範囲は CONTRIBUTING.md にある）が、ある名前か、その名前を含む関数の集まりを公開すると決めているときは、製品が使わなくても、その名前を残してよい。その名前は、ファイル、名前、根拠の ADR の組として `scripts/ci/test-only-code-allow.tsv` に書く（[root ADR 0502](docs/adr/0502-allow-the-public-names-that-adrs-decide.md)）。
   - テストスイートが依存してよい golem-\* のパッケージは、そのパッケージ自身、そのパッケージのライブラリ（無ければ実行ファイル）の依存の閉包にあるもの、golem-test-support、golem-doc-gen に限る。ほかのパッケージの関数を確かめるテストは、その関数を持つパッケージのテストに置く。`scripts/ci/test-only-deps.sh` が検査する（[docs/adr/0494](docs/adr/0494-no-golem-dependency-only-in-tests.md)）。
 
 ## skills

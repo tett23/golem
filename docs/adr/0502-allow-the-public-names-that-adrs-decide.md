@@ -1,6 +1,6 @@
 # ADR 0502: ADR が公開を決めた名前を、テストのためだけの公開の名前の検査から外す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

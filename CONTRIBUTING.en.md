@@ -143,8 +143,25 @@ A helper that the tests of two or more packages use goes into golem-test-support
 A helper that only one test suite uses stays in the tests of that package, not in golem-test-support.
 golem-test-support must not depend on a package of Golem; if it does, the same `scripts/ci/test-only-deps.sh` fails ([docs/adr/0087](./docs/adr/0087-test-support-dependencies-and-shared-fixtures.md)).
 
-A module of a Golem package whose name ends in `.Internal` is there for the tests of that package; do not import it from another package.
-The only one now is `Golem.TestSupport.ExternalTool.Internal` ([docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)).
+The sources of libraries and executables (`src` and the like) hold no code outside the product's path ([root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)).
+Code outside the product's path is a switch for the tests (an argument, a flag or an environment variable), an injection of errors, an entry point for the tests, another implementation for the tests, or a tool of the tests.
+The sources also hold no module that gathers names for the tests (such as `Internal`).
+A function that the product's path uses may be exported from the module that defines it and called directly by the tests.
+A test that checks that a check of the product works gives broken input to the function of the product that does the check, instead of injecting an error into the product.
+golem-test-support and golem-doc-gen are packages that only the tests use, so this rule does not cover them.
+`scripts/ci/test-only-code.sh` lists the public names that the product uses nowhere and the modules named `Internal`.
+The only module named `Internal` left is `Golem.TestSupport.ExternalTool.Internal` of golem-test-support, which neither the rule nor the check covers ([docs/adr/0092](./docs/adr/0092-remove-tools-required-exports.md)).
+
+However, when an accepted ADR decides to make public a name or a set of functions that includes it, the name may stay even when the product uses it nowhere ([root ADR 0502](./docs/adr/0502-allow-the-public-names-that-adrs-decide.md)).
+In this rule, an accepted ADR is an ADR whose status is `accepted` or `accepted-pending`, or a `superseded [...]` or `superseded-pending [...]` ADR whose section that makes the name public has no change of kind `replace` (see the ADRs section for the status line).
+
+These exceptions are written in the list `scripts/ci/test-only-code-allow.tsv`.
+Write each exception on its own line of the list, with the columns separated by tabs.
+The three columns are the path of the file from the root of the repository, the name, and the paths of the ADRs that decide it (separated by `,` when there are two or more).
+Empty lines and lines that begin with `#` are skipped.
+`scripts/ci/test-only-code.sh` takes the listed pairs out of its report.
+When a row does not have three columns, when one of its ADR files does not exist, or when the check does not report its pair (the name is used, or the file or the name is gone), the check writes the row to stderr and fails.
+This keeps stale rows out of the list.
 
 Do not write golden files by hand; write them with `--accept` (see the Development section of [README.md](./README.md)).
 Read the diff of the written files and confirm that the output is the intended one before committing.
