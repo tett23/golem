@@ -10,7 +10,6 @@ module Golem.Bibliography.Style
     BibliographyTypeCitations (..),
     BibliographyNames (..),
     defaultBibliography,
-    emptyBibliographyStyle,
     emptyBibliographyNames,
     emptyBibliographyTypeCitations,
     builtinBibliographyNames,
@@ -108,9 +107,6 @@ data BibliographyNames = BibliographyNames
 
 defaultBibliography :: Bibliography d
 defaultBibliography = Bibliography "golem" Map.empty
-
-emptyBibliographyStyle :: BibliographyStyle d
-emptyBibliographyStyle = BibliographyStyle Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
 
 emptyBibliographyNames :: BibliographyNames
 emptyBibliographyNames = BibliographyNames Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing

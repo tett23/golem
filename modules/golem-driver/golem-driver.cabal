@@ -157,7 +157,6 @@ test-suite golem-driver-pdf-test
     PopplerSpec
     PunctuationWidthSpec
     ScriptsSpec
-    ShapingMemoSpec
     SpecimenGeometrySpec
     Support
     TaggedPdfSpec

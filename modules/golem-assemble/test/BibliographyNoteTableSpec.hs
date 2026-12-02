@@ -1,5 +1,6 @@
 module BibliographyNoteTableSpec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -15,6 +16,10 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: T.Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 sp :: SrcSpan
 sp = mkSpan (FileId 1) 10 20

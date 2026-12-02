@@ -7,7 +7,6 @@ module Golem.Layout.Orientation
     verticalOrientation,
     turnsInVertical,
     orientationRanges,
-    orientationVersion,
   )
 where
 
@@ -21,10 +20,6 @@ data Orientation = Upright | Rotated | TransformedUpright | TransformedRotated
 -- | The ranges of the table as code points, ascending and disjoint.
 orientationRanges :: [(Int, Int, Orientation)]
 orientationRanges = [(lo, hi, fromVo v) | (lo, hi, v) <- voRanges]
-
--- | The file the table comes from, such as @VerticalOrientation-18.0.0.txt@.
-orientationVersion :: String
-orientationVersion = unicodeVersion
 
 fromVo :: Vo -> Orientation
 fromVo = \case

@@ -7,6 +7,7 @@ import Golem.Syntax (FileId (..), mkSpan)
 import Hedgehog qualified as H
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import PaginateFixtures (paginate)
 import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (testProperty)

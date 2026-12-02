@@ -28,14 +28,12 @@ module Golem.Plugin
     fuelPerDocumentByte,
     filterFuel,
     defaultMemoryLimit,
-    watToWasm,
     loadPlugin,
     loadPluginWith,
     invokeRaw,
     commandRequest,
     blockCommandRequest,
     valueTerm,
-    termValue,
     filterRequest,
     callCommand,
     callBlockCommand,
@@ -68,7 +66,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Foreign
-import Foreign.C.String (CString, peekCString, withCString, withCStringLen)
+import Foreign.C.String (CString, peekCString, withCString)
 import Foreign.C.Types
 import Golem.Doc.Cbor
 import Golem.Doc.IR hiding (abiVersion)
@@ -97,8 +95,6 @@ foreign import capi safe "golem_plugin.h golem_plugin_call"
   c_call :: Ptr CPlugin -> CInt -> Word64 -> Int64 -> Ptr Word8 -> CSize -> Ptr (Ptr Word8) -> Ptr CSize -> Ptr Word32 -> Ptr Word64 -> Ptr CString -> IO CInt
 
 foreign import capi unsafe "golem_plugin.h golem_plugin_free_bytes" c_freeBytes :: Ptr a -> IO ()
-
-foreign import capi safe "golem_plugin.h golem_wat2wasm" c_wat2wasm :: CString -> CSize -> Ptr CSize -> Ptr CString -> IO (Ptr Word8)
 
 {- | The ABI version of this host, the one of the IR ('Golem.Doc.IR.abiVersion'):
 one more than the last release only when the ABI changed since
@@ -251,20 +247,6 @@ withMessage k = alloca $ \errPtr -> do
   e <- peek errPtr
   msg <- if e == nullPtr then pure "" else T.pack <$> peekCString e <* c_freeBytes e
   pure (r, msg)
-
--- | The text format to the binary format (for test plugins written in wat).
-watToWasm :: Text -> IO (Either Text ByteString)
-watToWasm wat =
-  withCStringLen (T.unpack wat) $ \(p, n) ->
-    alloca $ \lenPtr -> do
-      (out, msg) <- withMessage (c_wat2wasm p (fromIntegral n) lenPtr)
-      if out == nullPtr
-        then pure (Left msg)
-        else do
-          len <- peek lenPtr
-          b <- BS.packCStringLen (castPtr out, fromIntegral len)
-          c_freeBytes out
-          pure (Right b)
 
 loadPlugin :: ByteString -> IO (Either PluginError Plugin)
 loadPlugin = loadPluginWith defaultFuel defaultMemoryLimit
@@ -447,34 +429,6 @@ valueTerm = \case
   VArray vs -> TList <$> mapM valueTerm vs
   VHash _ -> Left (BadOutput "ハッシュはプラグインに渡せません")
   VRange a b -> Right (TMap [(TString "first", TInteger a), (TString "last", TInteger b)])
-
-{- | The @value@ of the CDDL read back, as a plugin reads its arguments
-(docs/adr ADR 0113): an integer as 'VInt', a rational of tag 30 in
-lowest terms, and a range as a map of exactly first and last whose first
-is not after its last. The host writes values and never reads them; this
-is the reading the schema asks of a plugin.
--}
-termValue :: Term -> Either Text Value
-termValue = \case
-  TInt i -> Right (VInt (toInteger i))
-  TInteger i | inInt64 i -> Right (VInt i)
-  TTagged 30 (TList [n, d])
-    | Just a <- int64 n, Just b <- int64 d, b >= 1, gcd a b == 1 -> Right (VRat (fromInteger a / fromInteger b))
-  TString t -> Right (VString t)
-  TBool b -> Right (VBool b)
-  TNull -> Right VNil
-  TList ts -> VArray <$> mapM termValue ts
-  TMap kvs -> case kvs of
-    [(TString "first", f), (TString "last", l)]
-      | Just a <- int64 f, Just b <- int64 l -> if a > b then Left "範囲の first が last より大きくなっています" else Right (VRange a b)
-    _ -> Left "範囲のキーは first と last の二つです"
-  _ -> Left "値の形が不正です"
-  where
-    int64 = \case
-      TInt i -> Just (toInteger i)
-      TInteger i | fitsInt64 i -> Just i
-      _ -> Nothing
-    fitsInt64 i = i >= -9223372036854775808 && i <= 9223372036854775807
 
 {- | The CBOR of a command request (golem-doc.cddl @command-request@), with
 the data of the plugin at the end (docs/adr/0105).

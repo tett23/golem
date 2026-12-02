@@ -26,8 +26,10 @@ module Golem.Typeset.Flow
     forceTable,
     composedTables,
     layoutPdf,
-    layoutPdfWith,
-    layoutPdfUnnumbered,
+    Settled (..),
+    settlePages,
+    numberPages,
+    Built (bLines),
     bookNoteSites,
     gridLine,
     runningHeadLines,
@@ -61,13 +63,12 @@ module Golem.Typeset.Flow
     labelSpans,
     noteNumberDiagnostics,
     Assumed (..),
+    emptyAssumed,
     composeEnv,
     paraLook,
     -- the indent of a paragraph that starts with an opening bracket (root ADR 0374, 0469)
     Indent (..),
     openingIndent,
-    -- the paragraphs of fit-characters (root ADR 0466)
-    fitItems,
     dropCapMetrics,
     fitCharacterWarnings,
     fixpoint,
@@ -752,28 +753,26 @@ flowLines provider inp0 = case checkedGeometry inp of
   where
     inp = codeInput inp0
 
--- | Composition, line breaking and pagination, with page references resolved (S2).
+{- | Composition, line breaking and pagination, with page references
+resolved (S2): the pages settled ('settlePages'), then the notes numbered
+per page on them and the layout finished ('numberPages').
+-}
 layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdf = layoutPdfWith True
+layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
-{- | 'layoutPdf' with the compositions of the units that did not change
-reused between the rounds of S2 or not (docs/adr ADR 0251): the result is
-the same, and the tests compare the two.
+{- | A layout whose pages are settled, before its notes are numbered per
+page (docs/adr/0383): the input of the layout, with the code styles in it
+('codeInput'), its page geometry, the composition, whose marks keep the
+numbers of the book, and the pages.
 -}
-layoutPdfWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdfWith reuse = layoutPdfNumbering reuse True
+data Settled = Settled PdfInput PageGeometry Built [PageOutAt Sp]
 
-{- | 'layoutPdf' without numbering the notes per page once the pages are
-settled (docs/adr/0383): the marks keep the numbers of the book. The
-tests compare it with 'layoutPdf' to see that numbering the pages lays
-out nothing again.
+{- | The first stage of 'layoutPdf': the units composed and the pages laid
+out until the page references settle (S2), the compositions of the units
+that did not change reused between the rounds (docs/adr ADR 0251).
 -}
-layoutPdfUnnumbered :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdfUnnumbered = layoutPdfNumbering True False
-
--- | 'layoutPdfWith', numbering the notes per page or not (docs/adr/0383).
-layoutPdfNumbering :: Bool -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdfNumbering reuse numbered inp0 geom fonts =
+settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePages inp0 geom fonts =
   let inp = codeInput inp0
    in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
@@ -782,11 +781,11 @@ layoutPdfNumbering reuse numbered inp0 geom fonts =
           -- a figure that cannot be placed stops the PDF (G08010, golem-pdf ADR 0008)
           case figureDiagnostics inp loaded of
             ds@(_ : _) -> pure (Left ds)
-            [] -> layoutFigures reuse numbered inp geom fonts (Map.mapMaybe (either (const Nothing) Just) loaded)
+            [] -> layoutFigures inp geom fonts (Map.mapMaybe (either (const Nothing) Just) loaded)
 
--- | 'layoutPdf' with the figures read.
-layoutFigures :: Bool -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] PdfLayout)
-layoutFigures reuse numbered inp geom fonts figures = do
+-- | 'settlePages' with the figures read.
+layoutFigures :: PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures inp geom fonts figures = do
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -799,7 +798,7 @@ layoutFigures reuse numbered inp geom fonts figures = do
   let capacity = length (pgLineGrid geom)
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       round' prev assumed = do
-        built <- buildFlow inp geom fonts figures (if reuse then prev else Nothing) assumed
+        built <- buildFlow inp geom fonts figures prev assumed
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -827,39 +826,47 @@ layoutFigures reuse numbered inp geom fonts figures = do
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
     Right (built, pages)
       | ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) -> Left (sortDiagnostics ds <> bCaptionWarnings built)
-    Right (built0, pages) ->
-      -- sidenotes are placed once, on the settled pages (golem-driver ADR 0006)
-      -- in the size of the document of each sidenote (docs/adr ADR 0014)
-      let -- the lines towards and away from the spine on their pages (docs/adr/0189)
-          -- numbered per page, the marks take the numbers of their pages, once the pages are settled (docs/adr/0383)
-          built = (if numbered then renumberPageNotes pages else id) (built0 {bLines = alignToSpine geom pages (bLines built0)})
-          metricsOf sp = let (_, size, pitch) = sidenoteMetrics (docStyle inp (spanFile sp)) geom in (pitch, size)
-          placed = [(poNumber p, placePageSidenotes geom (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) metricsOf (bLines built) (bTableCaptions built) (bCodes built) p) | p <- pages]
-          -- the pages of the table of contents, once, on the settled pages (golem-driver ADR 0009)
-          hPages = headingPages (bHeadingSpans built) pages
-          pageLbls = pageLabels (bookSections inp) pages
-          unitsAt = Map.fromList (bUnits built)
-          -- the leader and the page number are at the heading of the entry (golem-cli ADR 0008)
-          atHeading hs tp = tp {tpLeader = withBoxSource (SourceGrid, hs) (tpLeader tp), tpNumber = withBoxSource (SourceGrid, hs) (tpNumber tp)}
-          -- each entry in the look of its paragraph style, its page number in toc-page-number (docs/adr/0264)
-          tocEntries =
-            [ (lid, ui, atHeading hs (tocPage (entryGeometry (pgFontSize geom) (bFlowEnv built) (piStyle inp) u) e (pageNumberLine (unitEnv (bFlowEnv built) u) l)))
-            | (lid, (hs, e, ui)) <- Map.toList (bTocLines built),
-              Just u <- [Map.lookup ui unitsAt],
-              Just n <- [Map.lookup hs hPages],
-              let l = Map.findWithDefault (plainLabel (fromInteger n)) (fromInteger n) pageLbls
-            ]
-          tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
-          -- the page number of each entry as set, for the text of its link (docs/adr/0267)
-          tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
-       in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> (if numbered then citationNoteNumberDiagnostics (piStyleFile inp) built else []) <> concat [ds | (_, Left ds) <- placed] of
-            [] ->
-              let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> (if numbered then chapterPageNoteWarnings inp (pageNoteNumbers pages built0) else [])) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty
-                  -- the text frames, once, on the settled pages (root ADR 0438)
-                  (frameErrors0, frames) = layoutFrames inp geom layout0
-                  frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
-               in if null frameErrors then Right layout0 {plFrames = frames} else Left (frameErrors <> bCaptionWarnings built)
-            ds -> Left (ds <> bCaptionWarnings built)
+    Right (built, pages) -> Right (Settled inp geom built pages)
+
+{- | The second stage of 'layoutPdf', on the settled pages: the notes
+numbered per page (docs/adr/0383), the sidenotes, the table of contents
+and the text frames placed, and the layout finished. The pages, the lines
+and their widths are those of the settled layout.
+-}
+numberPages :: Settled -> Either [Diagnostic] PdfLayout
+numberPages (Settled inp geom built0 pages) =
+  -- sidenotes are placed once, on the settled pages (golem-driver ADR 0006)
+  -- in the size of the document of each sidenote (docs/adr ADR 0014)
+  let -- the lines towards and away from the spine on their pages (docs/adr/0189)
+      -- numbered per page, the marks take the numbers of their pages, once the pages are settled (docs/adr/0383)
+      built = renumberPageNotes pages (built0 {bLines = alignToSpine geom pages (bLines built0)})
+      metricsOf sp = let (_, size, pitch) = sidenoteMetrics (docStyle inp (spanFile sp)) geom in (pitch, size)
+      placed = [(poNumber p, placePageSidenotes geom (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) metricsOf (bLines built) (bTableCaptions built) (bCodes built) p) | p <- pages]
+      -- the pages of the table of contents, once, on the settled pages (golem-driver ADR 0009)
+      hPages = headingPages (bHeadingSpans built) pages
+      pageLbls = pageLabels (bookSections inp) pages
+      unitsAt = Map.fromList (bUnits built)
+      -- the leader and the page number are at the heading of the entry (golem-cli ADR 0008)
+      atHeading hs tp = tp {tpLeader = withBoxSource (SourceGrid, hs) (tpLeader tp), tpNumber = withBoxSource (SourceGrid, hs) (tpNumber tp)}
+      -- each entry in the look of its paragraph style, its page number in toc-page-number (docs/adr/0264)
+      tocEntries =
+        [ (lid, ui, atHeading hs (tocPage (entryGeometry (pgFontSize geom) (bFlowEnv built) (piStyle inp) u) e (pageNumberLine (unitEnv (bFlowEnv built) u) l)))
+        | (lid, (hs, e, ui)) <- Map.toList (bTocLines built),
+          Just u <- [Map.lookup ui unitsAt],
+          Just n <- [Map.lookup hs hPages],
+          let l = Map.findWithDefault (plainLabel (fromInteger n)) (fromInteger n) pageLbls
+        ]
+      tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
+      -- the page number of each entry as set, for the text of its link (docs/adr/0267)
+      tocNumbers = Map.fromList [(ui, T.concat [bcText c | Box _ c <- lineItems (tpNumber tp)]) | (_, ui, tp) <- tocEntries]
+   in case pageNoteNumberDiagnostics (piStyle inp) (piBook inp) (pageNoteNumbers pages built0) <> citationNoteNumberDiagnostics (piStyleFile inp) built <> concat [ds | (_, Left ds) <- placed] of
+        [] ->
+          let layout0 = PdfLayout pages (bLinePitches built) (bLines built) (bFigures built) (bHeadings built) (Map.fromList [(n, ps) | (n, Right ps@(_ : _)) <- placed]) (bTableLines built) (bTables built) tocPages (bLineFiles built) (bHeadingSpans built) (bCodes built) (bNotices built <> bCaptionWarnings built <> ruledNotices (bFlow built) (bRules built) pages <> unmetWarnings (pgLinePitch geom) (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) (`Set.member` separatorSpans built) (bHeadingNames built) (paraOfLine built) (styleAtSpan built) pages <> heldNeedNotices (bUnits built) <> softHyphenNotices inp <> chapterPageNoteWarnings inp (pageNoteNumbers pages built0)) (bLineSpans built) (bRules built) (bSeparatorLines built) (bUnits built) (bFlowEnv built) (bTableCaptions built) (bBoxes built) (bDestAnchors built) tocNumbers Map.empty
+              -- the text frames, once, on the settled pages (root ADR 0438)
+              (frameErrors0, frames) = layoutFrames inp geom layout0
+              frameErrors = snd (aroundCuts inp geom built0 pages) <> unplacedErrors built0 pages <> frameErrors0
+           in if null frameErrors then Right layout0 {plFrames = frames} else Left (frameErrors <> bCaptionWarnings built)
+        ds -> Left (ds <> bCaptionWarnings built)
 
 {- | G07142: a table, a code block or a figure that the pagination left out
 of an empty column, as no place of it keeps its least part off the frames
@@ -2429,6 +2436,10 @@ data Assumed = Assumed
   }
   deriving stock (Eq, Show)
 
+-- | No assumed page numbers: the first round of the page references, and a text without them.
+emptyAssumed :: Assumed
+emptyAssumed = Assumed Map.empty Map.empty Map.empty Map.empty
+
 {- | S2: lays out with assumed page numbers until the pages of the labels
 and index marks settle. A round that fails stops it with its errors;
 after 'maxIterations' rounds, G07021 names what still moves and is at the
@@ -2444,7 +2455,7 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing (Assumed Map.empty Map.empty Map.empty Map.empty)
+fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -4063,7 +4074,7 @@ G07146 (root ADR 0491).
 -}
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
-  let fe = flowEnv inp geom fonts (Assumed Map.empty Map.empty Map.empty Map.empty)
+  let fe = flowEnv inp geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units
 

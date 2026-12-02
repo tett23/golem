@@ -9,6 +9,7 @@ import Golem.Layout.Code (CodeGeometry (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
+import PaginateFixtures (paginateAvoiding)
 import Test.Tasty
 import Test.Tasty.HUnit
 

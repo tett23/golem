@@ -17,7 +17,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
 import Fixtures (fs, sp)
 import Golem.Doc.IR qualified as IR
-import Golem.Layout.Hyphenation (hyphenMins, hyphenate)
+import Golem.Layout.Hyphenation (Patterns, hyphenate, patLeftMin, patRightMin)
 import Golem.Layout.Hyphenation.EnUs (englishUS)
 import Golem.Layout.Hyphenation.Languages
 import Golem.Layout.Japanese
@@ -119,18 +119,22 @@ withoutLang = map $ \case
   Box w c -> Box w c {bcLook = (bcLook c) {lkLang = Nothing}, bcLeaf = (bcLeaf c) {leafIndex = 0}}
   x -> x
 
+-- | The letters a break of the patterns keeps before it and after it at least.
+minsOf :: Patterns -> (Int, Int)
+minsOf ps = (patLeftMin ps, patRightMin ps)
+
 languagesTests :: TestTree
 languagesTests =
   testGroup
     "the patterns of the language of a word (docs/adr ADR 0276)"
-    [ testCase "F1: patternsFor looks the tag up in the table, and none for a language not in it" $ do
-        map (patternsNameFor . fst) expectedNames @?= map snd expectedNames
+    [ testCase "F1: patternsFor looks the tag up in the table, and none for a language not in it (root ADR 0495 I3)" $ do
+        map (fmap fst . bundledFor . fst) expectedNames @?= map snd expectedNames
         map (isJust . patternsFor . fst) expectedNames @?= map (isJust . snd) expectedNames,
-      testCase "F1: the words outside a span take the language of the book when the table has it, US English otherwise" $ do
+      testCase "F1: the words outside a span take the language of the book when the table has it, US English otherwise (root ADR 0495 I3)" $ do
         map (outsideSpanTag . fst) expectedOutside @?= map snd expectedOutside
-        map (patternsNameFor . Just . outsideSpanTag) ["fr", "ja", "de-CH", "pt-BR", ""] @?= map Just ["fr", "en-us", "de-1996", "pt", "en-us"],
-      testCase "F1: the letters kept before and after a break are those of hyph-utf8" $
-        [(n, hyphenMins <$> patternsFor (Just n)) | n <- ["en-US", "en-GB", "fr", "de", "es", "it", "pt", "nl"]]
+        map (fmap fst . bundledFor . Just . outsideSpanTag) ["fr", "ja", "de-CH", "pt-BR", ""] @?= map Just ["fr", "en-us", "de-1996", "pt", "en-us"],
+      testCase "F1: the letters kept before and after a break are those of hyph-utf8 (root ADR 0495 I3)" $
+        [(n, minsOf <$> patternsFor (Just n)) | n <- ["en-US", "en-GB", "fr", "de", "es", "it", "pt", "nl"]]
           @?= [("en-US", Just (2, 3)), ("en-GB", Just (2, 3)), ("fr", Just (2, 2)), ("de", Just (2, 2)), ("es", Just (2, 2)), ("it", Just (2, 2)), ("pt", Just (2, 3)), ("nl", Just (2, 2))],
       testCase "F2: each word breaks where TeX's \\showhyphens broke it with the same patterns" $ do
         ws <- texWords
