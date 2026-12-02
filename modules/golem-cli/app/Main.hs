@@ -21,7 +21,7 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
 import Golem.Driver.Version (golemVersion)
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)

@@ -4,7 +4,7 @@ module BuiltinSpec (tests) where
 import Data.List (sort)
 import Data.Maybe (isJust)
 import Golem.Eval.Builtin
-import Golem.Eval.File (builtinInlineCommands)
+import Golem.Eval.File.Context (builtinInlineCommands)
 import Test.Tasty
 import Test.Tasty.HUnit
 

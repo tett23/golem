@@ -15,7 +15,7 @@ import Golem.Assemble (Book (..), inlineText)
 import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubySegment (..), Table (..), TcyContent (..))
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
-import Golem.Eval.File (EvalResult (..), PluginHook (..))
+import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Evaluate.Plugins (LoadedPlugins (..), loadPlugins)
 import Golem.Plugin (HostContext (..), maxDataBytes)

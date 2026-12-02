@@ -18,7 +18,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Eval.File (Overrides, Space (..), Usage (..), callsBuiltin)
+import Golem.Eval.File.Context (Overrides, Space (..), Usage (..), callsBuiltin)
 import Golem.Parser.CST
 import Golem.Parser.SourceSettings
 import Golem.Syntax

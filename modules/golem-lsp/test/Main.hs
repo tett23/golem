@@ -19,7 +19,7 @@ import EditingSpec (editingTests)
 import FileMoveSpec (fileMoveTests)
 import FileRenameSpec (fileRenameTests)
 import FunctionsLspSpec (functionsLspTests)
-import Golem.Eval.File (builtinInlineCommands)
+import Golem.Eval.File.Context (builtinInlineCommands)
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
 import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles)

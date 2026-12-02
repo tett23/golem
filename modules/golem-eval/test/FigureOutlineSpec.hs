@@ -4,7 +4,7 @@ module FigureOutlineSpec (tests) where
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Project.PathData (Path (..))
 import Golem.Project.Style (OutlineDef (..), Style (..))
 import Golem.Syntax

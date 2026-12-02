@@ -10,7 +10,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Stats (RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Eval.File.Table (TableError (..), parseCsv, parseTsv, tableDiagnostic, tableMaxBytes, tableMaxCells, tableMaxRows)
 import Golem.Project.Style (defaultStyle, paraLineBreaks)
 import Golem.Syntax
 import Hedgehog

@@ -20,12 +20,19 @@ library
     Golem.Eval.Builtin
     Golem.Eval.CitationArgument
     Golem.Eval.Expr
-    Golem.Eval.File
+    Golem.Eval.File.Block
+    Golem.Eval.File.Context
+    Golem.Eval.File.Table
+    Golem.Eval.File.Text
     Golem.Eval.Functions
     Golem.Eval.Number
     Golem.Eval.RegexStyle
     Golem.Eval.Settings
     Golem.Eval.Value
+  other-modules:
+    Golem.Eval.File.Code
+    Golem.Eval.File.Functions
+    Golem.Eval.File.Inline
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
