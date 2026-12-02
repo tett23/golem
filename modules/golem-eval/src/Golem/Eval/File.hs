@@ -10,7 +10,6 @@ module Golem.Eval.File
     PluginCommand (..),
     PluginBlockCommand (..),
     noPlugins,
-    figureChecks,
     Usage (..),
     EvalResult (..),
     evalFile,
@@ -2599,15 +2598,6 @@ checkFigure sp exists f = do
         else case figureLayoutError sp sp (figWrap f) (figRotate f) (figWidth f) of
           Just d -> report d >> pure False
           Nothing -> pure True
-
-{- | 'checkFigure' of a figure of the IR, its files found as @figure finds
-them: the diagnostics, and whether the figure passes.
--}
-figureChecks :: EvalContext -> SrcSpan -> Figure -> ([Diagnostic], Bool)
-figureChecks ctx sp f =
-  let st0 = St Map.empty Map.empty Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty []
-      (ok, st) = runState (checkFigure sp (fmap isJust . asset ctx sp) f) st0
-   in (stDiags st, ok)
 
 -- | G02029: a PDF figure without a web image.
 figureNeedsWebError :: SrcSpan -> Diagnostic
