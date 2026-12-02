@@ -903,22 +903,10 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
     (callSize : ∀ t prior done job region origin t₁ index later at' b start v,
       m.size ((call t prior done job region origin t₁ index later).combine at' b start v) =
         b + ((call t prior done job region origin t₁ index later).compose at' b start).length)
-    (compose : ∀ t prior done job region origin t₁ c i,
-      lineIds (((base t prior done job).beside region origin t₁).compose c i) =
-        ids (text c).length (((base t prior done job).beside region origin t₁).compose c i).length)
-    (fallback : ∀ t prior done job region origin t₁ i later c s,
-      ((base t prior done job).stanza region origin t₁).fallback i later c = .ok s → Counts c s)
-    (hold : ∀ t prior done job region origin t₁ i req l s,
-      Step s (((base t prior done job).beside region origin t₁).hold i req l s) [] [])
-    (stanzaNext : ∀ t prior done job region origin t₁ index later c s n,
+    (verses : ∀ t prior done job, (m.run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
       (m.run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
-      stanza e region ((base t prior done job).beside region origin t₁) ((base t prior done job).stanza region origin t₁)
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2
-        (((base t prior done job).beside region origin t₁).keepOf index) true c
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).1 = .ok s →
-      Step c s (ids (text c).length n) [] →
-      (m.run job (call t prior done job)).InvAfter ((m.run job (call t prior done job)).table e region origin t₁ index later c) (text s).length
-        (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
+      Counts c s ∧ (m.run job (call t prior done job)).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -955,7 +943,7 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
       · intro p hp; cases hp
       · intro k hk; cases hk
   exact root_adr0352_i5_engine_jobsFromT_afterG inner hi e itemOf (m.before itemOf retain) m.rest after part
-    (fun t prior done job => m.run job (call t prior done job)) base compose fallback hold stanzaNext controls typed hpos
+    (fun t prior done job => m.run job (call t prior done job)) base verses controls typed hpos
     (fun t prior done job => by rw [hident, htable, ownerFirst_run])
     m.nextFirst m.G
     (fun t prior done job later g =>

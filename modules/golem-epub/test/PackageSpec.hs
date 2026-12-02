@@ -15,10 +15,10 @@ import Data.Text qualified as T
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
-import Golem.Assemble.Formats (arabic)
 import Golem.Doc.IR
 import Golem.Epub
 import Golem.Html
+import Golem.Numerals.Notation (arabic)
 import Golem.Syntax.Span
 import System.Directory (createDirectoryIfMissing, setModificationTime)
 import System.FilePath (takeDirectory, (</>))
@@ -55,7 +55,7 @@ linesWith :: Text -> Text -> [Text]
 linesWith prefix = filter (T.isPrefixOf prefix) . T.lines
 
 opf :: EpubConfig -> Text
-opf cfg = packageDocument cfg ["a.xhtml", "b.xhtml"] ["style.css"]
+opf cfg = packageDocumentWithLicenses cfg [] ["a.xhtml", "b.xhtml"] ["style.css"]
 
 -- | A book with a heading of each level, and the depth of its @toc (golem-epub ADR 0002).
 threeLevels :: Maybe Int -> Book
@@ -96,6 +96,10 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 htmlConfig :: HtmlConfig
 htmlConfig =
   HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False True Map.empty False "center" "space-between" "center" Nothing Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty
+
+-- | A face that sets neither a font nor a size.
+noFace :: Face
+noFace = Face Nothing Nothing
 
 -- | The archive writeEpub writes for a book of two empty files.
 written :: IO Archive
@@ -256,14 +260,14 @@ tests =
           linesWith "<spine" (opf cfg0 {epVertical = True}) @?= ["<spine page-progression-direction=\"rtl\">"],
         testCase "a horizontal book has no page-progression-direction" $
           linesWith "<spine" (opf cfg0) @?= ["<spine>"],
-        testCase "the spine lists the pages in the order of the book, not the other items" $
-          linesWith "<itemref" (packageDocument cfg0 ["b.xhtml", "a.xhtml"] ["style.css", "images/a.png"])
+        testCase "the spine lists the pages in the order of the book, not the other items (root ADR 0495 I3)" $
+          linesWith "<itemref" (packageDocumentWithLicenses cfg0 [] ["b.xhtml", "a.xhtml"] ["style.css", "images/a.png"])
             @?= ["<itemref idref=\"item1\"/>", "<itemref idref=\"item2\"/>"],
-        testCase "an SVG figure is image/svg+xml (golem-pdf ADR 0009)" $
-          linesWith "<item id=\"item2\"" (packageDocument cfg0 ["a.xhtml"] ["images/a.svg"])
+        testCase "an SVG figure is image/svg+xml (golem-pdf ADR 0009, root ADR 0495 I3)" $
+          linesWith "<item id=\"item2\"" (packageDocumentWithLicenses cfg0 [] ["a.xhtml"] ["images/a.svg"])
             @?= ["<item id=\"item2\" href=\"images/a.svg\" media-type=\"image/svg+xml\"/>"],
-        testCase "the manifest has the navigation document and each item with its media type" $
-          linesWith "<item " (packageDocument cfg0 ["b.xhtml"] ["style.css", "images/a.png", "images/b.JPG", "fonts/x.otf"])
+        testCase "the manifest has the navigation document and each item with its media type (root ADR 0495 I3)" $
+          linesWith "<item " (packageDocumentWithLicenses cfg0 [] ["b.xhtml"] ["style.css", "images/a.png", "images/b.JPG", "fonts/x.otf"])
             @?= [ "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>",
                   "<item id=\"item1\" href=\"b.xhtml\" media-type=\"application/xhtml+xml\"/>",
                   "<item id=\"item2\" href=\"style.css\" media-type=\"text/css\"/>",
@@ -271,8 +275,8 @@ tests =
                   "<item id=\"item4\" href=\"images/b.JPG\" media-type=\"image/jpeg\"/>",
                   "<item id=\"item5\" href=\"fonts/x.otf\" media-type=\"font/otf\"/>"
                 ],
-        testCase "every extension has its media type; an unknown one is application/octet-stream" $
-          linesWith "<item id=\"item" (packageDocument cfg0 [] ["a.jpeg", "a.ttf", "a.woff2", "a.TTF", "a.webp", "a"])
+        testCase "every extension has its media type; an unknown one is application/octet-stream (root ADR 0495 I3)" $
+          linesWith "<item id=\"item" (packageDocumentWithLicenses cfg0 [] [] ["a.jpeg", "a.ttf", "a.woff2", "a.TTF", "a.webp", "a"])
             @?= [ "<item id=\"item1\" href=\"a.jpeg\" media-type=\"image/jpeg\"/>",
                   "<item id=\"item2\" href=\"a.ttf\" media-type=\"font/ttf\"/>",
                   "<item id=\"item3\" href=\"a.woff2\" media-type=\"font/woff2\"/>",

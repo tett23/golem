@@ -1,5 +1,5 @@
 -- | Resolve a CSL record through an explicit declaration (root ADR 0470).
-module Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecord, formatBibliographyRecordWithSuffix, formatBibliographyCitation, formatBibliographyCitationWith, formatBibliographyCitationWithSuffix, formatBibliographyYearCitationWithSuffix, formatBibliographySubsequentCitationWithSuffix, formatBibliographyDeferredSubsequentCitationWithSuffix, BibliographyCitationForm (..), formatBibliographyCitationFormWithSuffix, bibliographyRecordDoubledPeriodsWithSuffix, bibliographyCitationDoubledPeriodsWithSuffix) where
+module Golem.Assemble.BibliographyRecords (formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix, BibliographyCitationForm (..), formatBibliographyCitationFormWithSuffix, bibliographyRecordDoubledPeriodsWithSuffix, bibliographyCitationDoubledPeriodsWithSuffix) where
 
 import Control.Applicative ((<|>))
 import Data.Map.Strict qualified as Map
@@ -8,15 +8,15 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Read qualified as TR
-import Golem.Assemble.BibliographyFormats
-import Golem.Assemble.BibliographyNames qualified as Names
 import Golem.Assemble.BibliographyRanges
-import Golem.Assemble.BibliographyStyle
-import Golem.Assemble.Formats (Notation, notationName, writeNumber)
 import Golem.Bibliography (CslDate (..), CslEntry (ceId, ceType), CslName (..), EntryPart)
 import Golem.Bibliography.Csl
+import Golem.Bibliography.Formats
+import Golem.Bibliography.Names qualified as Names
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR (Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
+import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Syntax.Span (SrcSpan)
 
 -- | Labels use the same record fields and number notation as entry pieces.
@@ -24,9 +24,6 @@ formatBibliographyLabelWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRe
 formatBibliographyLabelWithSuffix suffix style number record = do
   fragments <- recordFragments suffix False Nothing style number Nothing record (maybe [] pure (bsLabel style))
   pure (foldMap (\case BibliographyField _ value -> value; BibliographyLiteral value -> value) fragments)
-
-formatBibliographyRecord :: BibliographyStyle d -> Int -> CslRecord -> Either Text [EntryPart]
-formatBibliographyRecord = formatBibliographyRecordWithSuffix ""
 
 -- | The scope supplies the disambiguation suffix; number notation precedes it.
 formatBibliographyRecordWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text [EntryPart]
@@ -45,32 +42,12 @@ recordEntryFragments suffix style number record = do
   fragments <- recordFragments suffix False Nothing style number Nothing record sources
   pure (entry, fragments)
 
-formatBibliographyCitation :: BibliographyStyle d -> Int -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitation style number = formatBibliographyCitationWith style number Nothing
-
-formatBibliographyCitationWith :: BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitationWith = formatBibliographyCitationWithSuffix ""
-
--- | Only author-year styles use their explicit year template (root ADR 0470).
-formatBibliographyYearCitationWithSuffix :: Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyYearCitationWithSuffix = formatBibliographyCitationFormWithSuffix YearCitationForm
-
-formatBibliographyCitationWithSuffix :: Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyCitationWithSuffix = formatBibliographyCitationFormWithSuffix OrdinaryCitationForm
-
-{- | The caller supplies the first displayed note number after numbering.
-Page-local counters must not be guessed from a global citation number.
--}
-formatBibliographySubsequentCitationWithSuffix :: Text -> Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographySubsequentCitationWithSuffix suffix firstNote = formatBibliographyCitationFormWithSuffix (SubsequentCitationForm firstNote) suffix
-
--- | Preserve first-note identity for a caller that resolves page-local numbering later.
-formatBibliographyDeferredSubsequentCitationWithSuffix :: Text -> (SrcSpan, Int) -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either Text [CitePiece]
-formatBibliographyDeferredSubsequentCitationWithSuffix suffix target = formatBibliographyCitationFormWithSuffix (DeferredSubsequentCitationForm target) suffix
-
 {- | The template a citation asks for. A form the style's mode does not
 use falls back to the ordinary citation: the year form outside
-@author-year@, the subsequent forms outside @note@.
+@author-year@, the subsequent forms outside @note@. The subsequent form
+takes the first displayed note number after numbering, since page-local
+counters must not be guessed from a global citation number; the deferred
+form keeps the first note's identity for a caller that numbers later.
 -}
 data BibliographyCitationForm
   = OrdinaryCitationForm

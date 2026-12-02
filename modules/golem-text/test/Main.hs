@@ -12,6 +12,7 @@ import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.Text

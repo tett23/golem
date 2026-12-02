@@ -679,21 +679,23 @@ golem-doc は意味論 IR とプラグインの ABI（`schema/golem-doc.cddl`）
 文書構造（S1）の集約は golem-assemble、参考文献の読み込みと書式は golem-bibliography、漢数字、丸数字、番号の書式は golem-numerals が持つ（[ADR 0173](adr/0173-rc4-refactoring.md)）。
 
 依存の向きは、次のように決まっている。
-golem-numerals は golem のどのパッケージにも依存せず、golem-bibliography は golem-syntax だけに依存する。
+golem-numerals は golem のどのパッケージにも依存せず、golem-bibliography は golem-syntax、golem-numerals、golem-unicode だけに依存する（[root ADR 0498](adr/0498-read-style-without-golem-assemble.md)）。
 golem-doc はこの三つに依存せず、golem-bibliography と golem-numerals は golem-doc に依存しない。
+`manifest.toml` と `style.toml` を読む golem-project は、golem-assemble と golem-doc に依存しない（[root ADR 0498](adr/0498-read-style-without-golem-assemble.md)）。
+golem-project が読む番号の書式（`Golem.Numerals.ListMarkers`）、見出しと図表の題の書式と注の番号を振り直す範囲（`Golem.Numerals.Numbering`）は golem-numerals が、参考文献のスタイルの宣言（`Golem.Bibliography.Style`、`Golem.Bibliography.Formats`、`Golem.Bibliography.Names`）は golem-bibliography が持つ。
+golem-assemble の `Golem.Assemble.ListMarkers` は、文書のリストの項目と、書式で書けない番号の診断だけを持つ。
 この向きは、cabal が解決した計画を読む `scripts/ci/doc-deps.sh` が CI の `build` ジョブで確かめる。
 
-参考文献の宣言の差し込み片は、golem-assemble の `Golem.Assemble.BibliographyFormats` が読み、値を引く関数を受けて展開する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+参考文献の宣言の差し込み片は、golem-bibliography の `Golem.Bibliography.Formats` が読み、値を引く関数を受けて展開する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 使える差し込みの名前は呼出側が渡し、数の表記と括弧のエスケープは共通の書式の処理を使う。
 必須の値が無い片は句読点ごと省き、`?` のある差し込みは値だけを省く。
 数として読めない値には数の表記を当てず、そのまま書く。
 
-`renderBibliographyFragments` は、欄の値とリテラルの断片を分け、欄名を保持する。
-片を省く規則と数の表記は文字列を返す API と共通で、書式の解釈を二重に持たない。
-`renderBibliographyFragmentsWith` は、値を引く関数に、差し込みで明示した数の表記も渡す。
+`renderBibliographyFragmentsDeferring` は、欄の値とリテラルの断片を分け、欄名を保持する。
+片を省く規則と数の表記は一つの関数だけが持ち、書式の解釈を二重に持たない。
+値を引く関数には、差し込みで明示した数の表記も渡す。
 呼出側は、`{month}` に月名を、`{month:kanji}` に数の月を返せる。
 必須の値が無いかどうかも、その差し込みの表記で選んだ値で判定する。
-既存の `renderBibliographyFragments` は、数の表記によらず同じ値を使う。
 `bibliographyEntryParts` は、断片の欄名に対応する文字スタイルを `EntryStyled` にし、句読点はスタイルの外に保つ。
 `URL` の欄は `EntryUrl` を保ち、文字スタイルの中でも従来の URL の扱いを使う。
 HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は `CharStyle` のインラインにする。
@@ -701,10 +703,10 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 
 宣言向けの書誌データは、golem-bibliography の `decodeCslRecords` で読み、`recordText`、`recordNames`、`recordDate` から欄を引く（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 編者と DOI などの欄、名前ごとの `golem-sort-key` も保持する。
-既定の書式で使う `decodeCslJson` と `recordEntry` の項目の形、読み込む順、不正な文字の検査は従来と同じである。
+既定の書式が `recordEntry` で引く項目の形、読み込む順、不正な文字の検査は従来と同じである。
 
 `[bibliography]` の名前と宣言の構造は、`Golem.Project.Bibliography` が読み、`Style` の `stBibliography` に保持する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
-宣言の型 `Golem.Assemble.BibliographyStyle` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
+宣言の型 `Golem.Bibliography.Style` は、キーの省略と空の値を区別し、言語ごとの部分的な上書きも保持する。
 書式の誤りは値ごとの G03304、無いスタイルの選択は G03303、決まった名前の再定義は G03305 にする。
 キーの型と範囲の誤りは G03006 にする。
 
@@ -727,13 +729,11 @@ HTML と EPUB は欄の文字スタイルを `cs-` のクラスにし、PDF は 
 `joinBibliographyCitations` は、個々の引用を区切りで連結し、文字列の `citation-prefix` と `citation-suffix` で全体を一度だけ囲む。
 空の引用しかなければ囲みも出さず、値を原稿や HTML として読み直さない。
 
-名前の書式は `Golem.Assemble.BibliographyNames` が、解決済みのオプションを受けて組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+名前の書式は golem-bibliography の `Golem.Bibliography.Names` が、解決済みのオプションを受けて組む（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 姓名の順、頭文字、名前の列の区切りと人数の上限を扱い、頭文字には書記素クラスタを使う。
 省略を示す接尾の文字列は、前の空きや区切りも含め、呼出側が指定する。
 この API は、宣言で省略したキーの既定値を決めない。
 
-`applyBibliographyNames` と `applyBibliographyNameList` は、呼出側の完全なオプションに、宣言で書いたキーだけを重ねる。
-`et-al` の値を接尾辞へ写す関数も、呼出側が渡す。
 `bibliographyEditorLabel` は、明示した単数と複数のラベルから編者の人数に合うものを返し、編者がいなければ値を返さない。
 
 文献の並べ替えは `Golem.Assemble.BibliographySort` が、項目とそのキーを一緒に動かす安定ソートで行う。
@@ -1046,7 +1046,7 @@ wasm32 では `GOLEM_TEST_PACKAGE_DIR` があればそこへ移り、ネイテ�
 次に一覧のテストを一つずつ走らせ、落ちることを確かめる。
 一覧を除く `-p` の式が 65,536 バイトを超えたときは、スイートを起動せず、その名前と式の長さを出してジョブを落とす（[ADR 0307](adr/0307-preopen-a-temporary-directory-at-tmp-for-the-wasm-tests.md)）。
 一覧にないテストが落ちたとき、一覧のテストが通ったとき、一覧のテストがスイートにないときは、ジョブが落ちる。
-同じスイートを、ネイティブの GHC で外部の道具（qpdf、cddl、pdfinfo、pdftoppm）を `PATH` に置かず、`GOLEM_REQUIRE_EXTERNAL_TOOLS` を渡さずに走らせる。
+同じスイートを、ネイティブの GHC で外部の道具（qpdf、cddl、pdfinfo、pdftoppm、wat2wasm）を `PATH` に置かず、`GOLEM_REQUIRE_EXTERNAL_TOOLS` を渡さずに走らせる。
 wasm32 で SKIP になったテストはこのときの SKIP に含まれ、一覧のテストはネイティブで通ることを、`scripts/wasm/check-skips.sh` が確かめる。
 組めなかったスイートは、ジョブの要約に書き、ジョブを落とす。
 ジョブは `ci.yml` の `wasm` のジョブのキャッシュ（ツールチェーンと wasm の cabal の store、`dist-wasm`）を戻すだけで、保存しない。
@@ -6281,7 +6281,7 @@ path = "M 200 100 C 200 155.2 155.2 200 100 200 C 44.8 200 0 155.2 0 100 C 0 44.
 脇の行は、行ごとに次のように短くする。
 
 1. 行の帯は、行の文字の仮想ボディの範囲（文字の大きさの高さ）とする。格子に揃える版面では格子の行の始まりから、`alignment = "free"` の版面では段落の行送りで決まる行の中の仮想ボディの始まりからである。
-2. 帯を行の送りの方向の前後に `wrap-gap` ずつ広げ、広げた帯と除外領域が重なる部分の、本文の側の端を求める。端は、帯の中にある頂点と、帯の辺と輪郭の交点と、画像の矩形の辺から、有理数で求める（`Golem.Geometry.Polygon.reachInBox`）。
+2. 帯を行の送りの方向の前後に `wrap-gap` ずつ広げ、広げた帯と除外領域が重なる部分の、本文の側の端を求める。端は、帯の中にある頂点と、帯の辺と輪郭の交点と、画像の矩形の辺から、有理数で求める（`Golem.Geometry.Polygon.reachInIndex`）。
 3. 端から `wrap-gap` 離れた位置を、`sp` に切り上げ、その行の本文の始まり（`wrap=start`）か終わり（`wrap=end`）とする。
 4. 広げた帯が除外領域と重ならない行は、本文幅のまま組む。
 
@@ -7754,7 +7754,7 @@ golem-layout のテストは、golem-font に依存しないように、実際�
 [ADR 0314](adr/0314-check-no-break-widths-with-harfbuzz.md) の S1（機能の一覧を渡さずに HarfBuzz で組んだ送りでの検査）は、0436 の I1 が製品の送りで確かめる。
 0314 の H1（Source Sans Pro の `AV` がペアの調整を持つこと）は消し、製品の送りでの同じ前提は 0436 の I2 が確かめる。
 その環境は golem-typeset の `composeEnv` が作り、引数は、検査のための `style.toml` を読んだスタイル、その判型から `pageGeometry` で作った版面、フォントの提供者が読んだ書体、空の仮定、本文の段落のスタイルから `paraLook` で作った見た目である。
-`composeEnv`、`paraLook` と空の仮定（`emptyAssumed`）は、テストのための公開のモジュール `Golem.Typeset.Internal` が export する。
+`composeEnv`、`paraLook` と空の仮定（`emptyAssumed`）は、製品の経路で使う関数として、定義したモジュール `Golem.Typeset.Flow` が export し、テストはそこから import する（[root ADR 0495](adr/0495-no-src-code-only-for-tests.md)）。
 確かめる書体の性質は、Source Sans Pro のペアのカーニング、Source Serif Variable の合字、NotoSerifJP（golem-driver のテストの素材）の横組みの `palt` と縦組みの `vpal` の四つである。
 NotoSerifJP では、役割の `ja` と `latin` の両方にこの書体を当て、本文の段落のスタイルの `proportional-metrics = true` と役割の `punctuation-proportional = true` で `palt`（縦組みでは `vpal`）を入れる。
 列は、どの性質でも 0314 と同じ 1814 入力である。
@@ -9780,10 +9780,10 @@ Chicago の二つは、[研究文書](research/bibliography-styles.md) に記録
 同梱の見本の論文 `samples/papers/honorifics` の文献は、名を `"Richard J"` と書き、見本の CI を diagnostic なしで通す。
 
 宣言を扱うライブラリ API は golem-assemble にある（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
-`Golem.Assemble.BibliographyStyle.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
+`Golem.Bibliography.Style.bibliographyTypeFor` は文献種別に合う宣言を選び、その種別の宣言が無い場合だけ、明示した `types.default` を使う。
 型付きの宣言では、一覧の片と文字スタイルは従来の `BibliographyType` と `bsTypes` に保ち、種類ごとの引用の三つの書式は `bsTypeCitations` に保持する。
 TOML の同じ種類の表から読み、一覧と引用の表の選択には `bibliographyTypeNameFor` を共用する。
-`Golem.Assemble.BibliographyRecords.formatBibliographySubsequentCitationWithSuffix` は、`note` モードの二度目以降の引用に使う書式を選ぶ API である。
+`Golem.Assemble.BibliographyRecords.formatBibliographyCitationFormWithSuffix` に `SubsequentCitationForm` を渡すと、`note` モードの二度目以降の引用に使う書式を選ぶ。
 選んだ種類の `subsequent`、全体の `subsequent`、全体の `citation` の順に選び、種類の `citation` へは戻さない。
 選んだ種類があれば `types.default` の `subsequent` へは戻さず、明示した空配列は空の片として保つ。
 最初の注の表示番号は呼出側から受け取り、`{first-note}` にはこの番号を指定した数の表記で組む。
@@ -9831,7 +9831,7 @@ PDF は脚注と傍注の本文、章末の脚注と後注の各段落へ、出�
 字幅の判定と描画のために同じ引用を繰り返し参照しても、この順は変わらない。
 PDF のルビの親文字に含まれる引用は出現順に数えるが、字面の生成はまだ接続していない。
 
-`formatBibliographyDeferredSubsequentCitationWithSuffix` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
+`DeferredSubsequentCitationForm` は、最初の注の原稿位置と S1 の番号を受け取り、`first-note` の片に注の識別情報と数の表記を保持する。
 型付きの片を渡すライブラリの PDF 経路では、ページ別脚注の原稿位置と S1 の番号の両方で注を照合し、既存の確定番号へ差し替える。
 原稿位置が同じ別の注も区別し、参照から新しい注の呼出印を作らない。
 このページ別脚注の遅延経路では、確定した注番号が指定した数の表記の範囲外なら、[G03006](diagnostics.md#g03006) で PDF の生成を中止する。
@@ -9923,7 +9923,7 @@ JSON として読めた配列は、値の全体をたどり、すべての文字
 引用されている項目かどうか、Golem が読むフィールドかどうかを問わない。
 一つでもあれば、G03108 のエラーを `manifest.toml` の先頭に出し、そのファイルの項目を一つも使わない（G03026 と同じ扱い）。
 dev と prod の両方でエラーであり、ターゲットを問わず出し、LSP も出す。
-検査は golem-bibliography の `Golem.Bibliography.Csl.decodeCslJson` が行い（`CslUnwritable`）、golem-evaluate の `loadBibliography` が G03108 にする。
+検査は golem-bibliography の `Golem.Bibliography.Csl.decodeCslRecords` が行い（`CslUnwritable`）、golem-evaluate の `loadBibliography` が G03108 にする。
 
 G03108 は、一つのファイルに一つ出す。
 たどる順は、配列は添字の小さい順、オブジェクトはキーの符号位置の順（aeson の `KeyMap` の並びには依らない）で、キーはその値より先に検査する。
@@ -10451,7 +10451,8 @@ NaN と、正と負の無限大は有理数を持たないので、G06100 のエ
 `first` は `last` 以下である。
 `value` の map の形は範囲だけであり、連想配列は渡せない。
 端が `int64` に収まらない範囲は、ほかの整数と同じく G02091 とし、プラグインを呼ばない。
-`value` を読むときは、`first` が `last` より大きい map と、キーが `first` と `last` の二つでない map を、スキーマの誤りとする（`Golem.Plugin.termValue`）。
+`value` を読むときは、`first` が `last` より大きい map と、キーが `first` と `last` の二つでない map を、スキーマの誤りとする。
+ホストは `value` を書くだけで読まないので、この読み方は golem-plugin のテストの `termValue` が持つ（[root ADR 0495](adr/0495-no-src-code-only-for-tests.md)）。
 
 遅延した式の範囲 `a...b` は、二項演算子の `[10, ...]` ではなく `[14, span, expr, expr]` で書き、復号もこの形を読む。
 
@@ -11308,7 +11309,7 @@ spark は純粋な値の計算を別の capability に委ねるだけなので�
 
 C のライブラリを呼ぶ FFI の呼び出しのうち、長くかかりうるものは `safe` で呼ぶ（[root ADR 0435](adr/0435-call-long-ffi-functions-safely.md)）。
 `unsafe` の呼び出しは終わるまで capability を手放さないので、そのあいだに GC の同期が起きると、ほかのすべての capability が待たされる。
-プラグインのコンパイル（`golem_plugin_load`）、WAT から wasm への変換（`golem_wat2wasm`）、フォントを開くこと（`golem_font_open`）、サブセットを作ること（`golem_font_subset`）は `safe` で呼ぶので、そのあいだも LSP の応答や並べて組む段落は止まらない。
+プラグインのコンパイル（`golem_plugin_load`）、フォントを開くこと（`golem_font_open`）、サブセットを作ること（`golem_font_subset`）は `safe` で呼ぶので、そのあいだも LSP の応答や並べて組む段落は止まらない。
 `unsafe` で呼んでよいのは、次の三つのどれかに当たる呼び出しだけである。
 
 1. 呼び出しの時間が入力の大きさによらず短く、ロックを待たない呼び出し（値の読み出し、領域の解放など）。

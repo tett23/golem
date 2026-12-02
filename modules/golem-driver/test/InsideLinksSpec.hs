@@ -13,10 +13,12 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Assemble (TocEntry (..))
 import Golem.Driver
-import Golem.Layout.Look (LinkDest (..))
+import Golem.Layout.Look (LinkDest (..), LinkTarget (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Golem.Typeset (linkDestinationErrors)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing)
 import System.FilePath ((</>))
@@ -332,26 +334,24 @@ destinationTests =
         assertBool (show i) (inTop i > 0 && inTop i < 595.28)
       -- no annotation has both, none neither
       length [() | o <- Map.elems (objectsOf pdf), "/Subtype /Link" `BS.isInfixOf` o, "/Dest [" `BS.isInfixOf` o == ("/A <<" `BS.isInfixOf` o)] @?= 0,
-    testCase "G07120: a destination missing from the table is one error at the first source, and no PDF" $
-      withSystemTempDirectory "golem-inside" $ \tmp -> do
-        let src = "@label top\n始まりの段落。\n参照は[ref-page top]と[ref-page top]。\n"
-        writeProject tmp lineManifest horizontalStyle src []
-        whole <- pdfWithDests id (defaultOptions tmp) {optFonts = fakeProvider}
-        assertBool "the whole table gives a PDF" (either (const False) (const True) whole)
-        r <- pdfWithDests (Map.delete (DestLabel "top")) (defaultOptions tmp) {optFonts = fakeProvider}
-        case r of
-          Left ds -> do
-            [(diagCode d, diagSeverity d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07120", Error, offsetIn "[ref-page top]" src)]
-            map diagMessage ds @?= ["リンクの元かしおりの項目の行先が、描いたページにありません（2 か所）。Golem の誤りです。この入力を添えて報告してください"]
-          Right _ -> assertFailure "a PDF was written",
-    testCase "G07120: a bookmark whose heading is missing from the table is at the heading" $
-      withSystemTempDirectory "golem-inside" $ \tmp -> do
-        let src = "前の段落。\n# 章の見出し\n本文。\n"
-        writeProject tmp lineManifest horizontalStyle src []
-        r <- pdfWithDests (Map.filterWithKey (\k _ -> case k of DestHeading _ -> False; _ -> True)) (defaultOptions tmp) {optFonts = fakeProvider}
-        case r of
-          Left ds -> [(diagCode d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07120", offsetIn "# 章の見出し" src)]
-          Right _ -> assertFailure "a PDF was written"
+    testCase "G07120 (root ADR 0267, root ADR 0495 I3): two links whose destination is not drawn are one error at the first source, with their number; the whole table none" $ do
+      let src = "@label top\n始まりの段落。\n参照は[ref-page top]と[ref-page top]。\n"
+          spanOf needle = let o = offsetIn needle src in mkSpan (FileId 1) o (o + BS.length (TE.encodeUtf8 "[ref-page top]"))
+          firstSource = spanOf "[ref-page top]と"
+          links = [(LinkTo (DestLabel "top"), firstSource), (LinkTo (DestLabel "top"), spanOf "[ref-page top]。"), (LinkUri "https://example.com/", firstSource)]
+          at = map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d))
+      -- the source, with every destination drawn, gives a PDF
+      _ <- pdfOf horizontalStyle src []
+      at (linkDestinationErrors links [] (Map.fromList [(DestLabel "top", ())])) @?= []
+      at (linkDestinationErrors links [] (Map.empty :: Map.Map LinkDest ()))
+        @?= [(DiagnosticCode "G07120", Error, firstSource, "リンクの元かしおりの項目の行先が、描いたページにありません（2 か所）。Golem の誤りです。この入力を添えて報告してください")],
+    testCase "G07120 (root ADR 0267, root ADR 0495 I3): a bookmark whose heading is not drawn is at the heading" $ do
+      let src = "前の段落。\n# 章の見出し\n本文。\n"
+          o = offsetIn "# 章の見出し" src
+          heading = mkSpan (FileId 1) o (o + BS.length (TE.encodeUtf8 "# 章の見出し\n"))
+          entry = TocEntry {teLevel = 1, teNumber = Nothing, teTitle = [], teAnchor = "", teFile = FileId 1, teSpan = heading}
+      map diagCode (linkDestinationErrors [] [entry] (Map.fromList [(DestHeading heading, ())])) @?= []
+      [(diagCode d, diagSpan d) | d <- linkDestinationErrors [] [entry] (Map.fromList [(DestLabel "top", ())])] @?= [(DiagnosticCode "G07120", heading)]
   ]
   where
     offsetIn needle hay = BS.length (TE.encodeUtf8 (fst (T.breakOn needle hay)))

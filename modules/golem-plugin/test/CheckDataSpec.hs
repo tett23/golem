@@ -12,6 +12,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Plugin
 import Golem.Syntax (Severity (..))
+import Golem.TestSupport.Wat (watToWasm)
 import Support (cbor)
 import Test.Tasty
 import Test.Tasty.HUnit

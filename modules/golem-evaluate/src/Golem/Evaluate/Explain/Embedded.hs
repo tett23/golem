@@ -8317,7 +8317,7 @@ documentText =
       "LSP も同じく出す。",
       "",
       "- メッセージ: `参考文献のファイルに出力に書けない文字（<符号位置>）があります: <パス>（<JSON Pointer>）、ほか <n> 件`（例: `参考文献のファイルに出力に書けない文字（U+0001）があります: refs.json（/0/title）`）。ほかになければ `、ほか <n> 件` を書かない",
-      "- 段階とモジュール: プロジェクト（golem-bibliography の `Golem.Bibliography.Csl.decodeCslJson`、golem-evaluate の `Golem.Evaluate.loadBibliography`）。`golem check` とどのターゲットのビルドも出す",
+      "- 段階とモジュール: プロジェクト（golem-bibliography の `Golem.Bibliography.Csl.decodeCslRecords`、golem-evaluate の `Golem.Evaluate.loadBibliography`）。`golem check` とどのターゲットのビルドも出す",
       "- ADR: [docs/adr/0159](adr/0159-unwritable-characters-in-csl-json.md)",
       "",
       "### 主な原因",

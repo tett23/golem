@@ -601,12 +601,12 @@ cabal test all
 `validateCitationLocatorArguments` は、名前と値の位置を持つ引数列について、位置の種類の競合と重複、未知の引数名、不正な位置の値を入力順に検査する。
 通常の CLI も同じように検査し、引数名と値の位置で誤りを報告する。
 
-参考文献の宣言の差し込み片を扱うライブラリ API は、golem-assemble の `Golem.Assemble.BibliographyFormats` にある（[root ADR 0470](docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
+参考文献の宣言の差し込み片を扱うライブラリ API は、golem-bibliography の `Golem.Bibliography.Formats` にある（[root ADR 0470](docs/adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 通常の CLI の一覧にも `sort` と `label` を適用し、PDF、HTML、EPUB の二行目以降は `hanging-indent` で字下げする。
 差し込み片のテストは `cabal test golem-assemble-test --test-options='-p /0470/'` で実行する。
 宣言向けの書誌データは `Golem.Bibliography.Csl.decodeCslRecords` で読み、編者、DOI、名前の並べ替えのキーなどを保持する。
 書誌データの読み取りのテストは `cabal test golem-bibliography-test` で実行する。
-スタイル宣言の型は `Golem.Assemble.BibliographyStyle`、TOML の読み取りと書式の検査は `Golem.Project.Bibliography` にある。
+スタイル宣言の型は `Golem.Bibliography.Style`、TOML の読み取りと書式の検査は `Golem.Project.Bibliography` にある。
 宣言のテストは `cabal test golem-project-test --test-options='-p /0470/'` で実行する。
 `parseStyle` は、未選択の宣言も含めて必須キーを検査する（[root ADR 0475](docs/adr/0475-complete-bibliography-declarations-and-citation-delimiters.md)）。
 著者のキーで並べる宣言では、名前を表示しなくても `names.author.part-delimiter` が必要になる（[root ADR 0480](docs/adr/0480-complete-bibliography-sorting-and-conditional-formats.md)）。
@@ -647,7 +647,7 @@ Chicago の二つは Widener University の案内（二次資料）の書誌例�
 差し込み片の `renderBibliographyFragments` は、欄の値と句読点を分け、値の欄名を保持する。
 `renderBibliographyFragmentsWith` は値を引く関数に数の表記も渡し、月名と数の月を選べるようにする。
 `bibliographyEntryParts` が欄ごとの文字スタイルを付け、HTML、EPUB、PDF はスタイルを、テキストはその中の文字を出す。
-名前の書式と文献の並べ替えは `Golem.Assemble.BibliographyNames` と `Golem.Assemble.BibliographySort` にあり、解決済みのオプションとキーを受け取る。
+名前の書式と文献の並べ替えは `Golem.Bibliography.Names` と `Golem.Assemble.BibliographySort` にあり、解決済みのオプションとキーを受け取る。
 部分宣言の上書きは `overlayBibliographyStyle` が行い、省略されたキーの既定値を追加しない。
 `bibliographyTypeFor` は文献種別の宣言を選び、その種別の宣言が無いときは明示した `types.default` を使う。
 `applyBibliographyNames` は、呼出側の明示したオプションに、宣言で書いた名前のキーだけを重ねる。
@@ -774,6 +774,7 @@ cargo install cddl --version 0.10.7 --locked
 ```
 
 ほかに、PDF の構造の検査は qpdf を、プラグインの配布のテストは openssl を使う。
+プラグインを読み込むテストは、wat で書いたテスト用のプラグインを WABT の `wat2wasm` で wasm に直す（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
 これらの外部ツールがないと、それを使うテストは `SKIP` と表示されて飛ばされる。
 tasty は `SKIP` を通ったテストとして数えるので、飛ばした数はテストのスイートの最後に、ツールごとに標準エラー出力へ一行で出る（`3 tests skipped: qpdf is not installed (GOLEM_REQUIRE_EXTERNAL_TOOLS=1 makes them failures)` の形）。
 
@@ -996,6 +997,8 @@ aarch64 では五つのランナーでビルドし、x86-64 と同じく `tests-
 qpdf は apt で入れ、止まったダウンロードを 30 秒で切って 3 回まで取り直す。
 epubcheck は apt を使わず、配布元（w3c/epubcheck）の release の zip（5.4.0）を `ci.yml` に書いた SHA-256 で検査して `scripts/ci/epubcheck-install.sh` で入れ、ランナーにもとからある Java 17 で動かす。
 zip は版と SHA-256 をキーにキャッシュする（[docs/adr/0062](./docs/adr/0062-epubcheck-from-release-with-cache.md)）。
+テストのランナーは、WABT の release の tarball（1.0.42）を、`ci.yml` に書いたアーキテクチャごとの SHA-256 で検査して `scripts/ci/wabt-install.sh` で入れ、`wat2wasm` を `/usr/local/bin` に置く（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
+`PATH` にもとからあるディレクトリに置くので、`PATH` は変わらない。
 
 `env` は日本語のロケールを作り、マニュアルのフォントをキャッシュか `scripts/manual/fetch-fonts.sh` で取る。
 cabal は `PATH` をすべてのパッケージの設定に含めるので、`cabal build` より前に `PATH` を変えるのは、どのランナーでも同じディレクトリを足す GHC の手順だけとし、epubcheck は `cabal build` の後で `PATH` に足す（[docs/adr/0097](./docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md)）。
@@ -1280,7 +1283,7 @@ step を一つも走らせずに取り消されたジョブは、ジョブの一
   スイートごとに空の `/tmp` を用意して後に消し、除外するテストの式が 65,536 バイトを超えれば、スイートを起動せずに失敗する（[docs/adr/0307](./docs/adr/0307-preopen-a-temporary-directory-at-tmp-for-the-wasm-tests.md)）。
   `scripts/wasm/test-failures.tsv` のテストを除いたテストが通るか SKIP になること、一覧のテストがそれだけで走らせると落ちることを確かめ、スイートごとの時間と OK、FAIL、SKIP の数をジョブの要約に書く。
   組めなかったスイートも要約に書き、ジョブを失敗にする。
-- `native`：同じスイートをネイティブの GHC で、外部の道具（qpdf、cddl、pdfinfo、pdftoppm）を `PATH` に置かずに走らせる。
+- `native`：同じスイートをネイティブの GHC で、外部の道具（qpdf、cddl、pdfinfo、pdftoppm、wat2wasm）を `PATH` に置かずに走らせる。
 - `skips`：wasm32 の SKIP がネイティブの SKIP に含まれること、一覧のテストがネイティブで通ることを `scripts/wasm/check-skips.sh` で確かめる。
 
 #### プルリクエストのキャッシュのワークフロー（pr-caches.yml）

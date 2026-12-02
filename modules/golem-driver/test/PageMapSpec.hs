@@ -19,6 +19,7 @@ import Golem.Assemble (Book (..))
 import Golem.Doc.IR
 import Golem.Driver
 import Golem.Driver.PageMap
+import Golem.Parser (parseAst)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
@@ -37,11 +38,11 @@ pageMapTests :: TestTree
 pageMapTests =
   testGroup
     "root ADR 0386 page map"
-    [ testProperty "root ADR 0386 I1: inv1_page_list_and_page_colors_property" $ property $ do
+    [ testProperty "root ADR 0386 I1, root ADR 0495 I3: inv1_page_list_and_page_colors_property" $ property $ do
         count <- forAll (Gen.int (Range.linear 0 4))
         let positions = take count [0 .. 3]
             mapping = PageMap hashes [FixedPage (offset + 1) (T.pack (show offset)) (Just ("a.gm", 0, offset)) | offset <- positions]
-        case resolvePageMap sources files book mapping of
+        case resolveParsed sources files book mapping of
           Left _ -> False === True
           Right (anchors, links) -> do
             map (\(label, _, _) -> label) links === map (T.pack . show) positions
@@ -70,42 +71,42 @@ pageMapTests =
               ("a stale page map", Just "{\"sources\":{\"a.gm\":\"0000000000000000000000000000000000000000000000000000000000000000\"},\"pages\":[]}", "G03276")
             ]
         ],
-      testCase "root ADR 0386 I1: mapped pages preserve their physical order" $ do
+      testCase "root ADR 0386 I1, root ADR 0495 I3: mapped pages preserve their physical order" $ do
         let mapping = PageMap hashes [FixedPage 1 "i" (Just ("a.gm", 0, 0)), FixedPage 2 "1" (Just ("a.gm", 0, 2))]
-        case resolvePageMap sources files book mapping of
+        case resolveParsed sources files book mapping of
           Right (anchors, links) -> do
             links @?= [("i", "a.xhtml", "GolemFixedPage-1"), ("1", "a.xhtml", "GolemFixedPage-2")]
             Map.lookup spanA anchors @?= Just [(0, "GolemFixedPage-1", "i"), (2, "GolemFixedPage-2", "1")]
           Left problem -> assertFailure (show problem),
-      testCase "root ADR 0386 I1: merged escapes and expression output retain their positions" $ do
+      testCase "root ADR 0386 I1, root ADR 0495 I3: merged escapes and expression output retain their positions" $ do
         let raw = "a\\[b [= 1 + 1]"
             sp = mkSpan fid 0 (BS.length (TE.encodeUtf8 raw))
             merged = book {bookDocs = [Document fid [Block sp Nothing Nothing (Paragraph Nothing [Text sp "a[b 2"])]]}
             sourceMap = Map.singleton fid ("a.gm", raw)
             mapping = PageMap (Map.singleton "a.gm" (hex (sha256 (TE.encodeUtf8 raw)))) [FixedPage 1 "a" (Just ("a.gm", 0, 3)), FixedPage 2 "b" (Just ("a.gm", 0, 5))]
-        case resolvePageMap sourceMap files merged mapping of
+        case resolveParsed sourceMap files merged mapping of
           Left problem -> assertFailure (show problem)
           Right (anchors, _) -> Map.lookup sp anchors @?= Just [(2, "GolemFixedPage-1", "a"), (4, "GolemFixedPage-2", "b")],
-      testCase "root ADR 0386 I1: repeated source positions have no ambiguous anchor" $ do
+      testCase "root ADR 0386 I1, root ADR 0495 I3: repeated source positions have no ambiguous anchor" $ do
         let duplicated = book {bookDocs = bookDocs book <> bookDocs book}
-        resolvePageMap sources files duplicated (PageMap hashes [FixedPage 1 "1" (Just ("a.gm", 0, 0))]) @?= Right (Map.empty, []),
-      testCase "root ADR 0386 I1: imported source positions link to their containing document" $ do
+        resolveParsed sources files duplicated (PageMap hashes [FixedPage 1 "1" (Just ("a.gm", 0, 0))]) @?= Right (Map.empty, []),
+      testCase "root ADR 0386 I1, root ADR 0495 I3: imported source positions link to their containing document" $ do
         let (imported, files') = registerFile "part.gm" files
             sp = mkSpan imported 0 4
             importedBook = book {bookDocs = [Document fid [Block sp Nothing Nothing (Paragraph Nothing [Text sp "abcd"])]]}
             sources' = Map.insert imported ("part.gm", "abcd") sources
             hashes' = Map.insert "part.gm" (hex (sha256 "abcd")) hashes
-        case resolvePageMap sources' files' importedBook (PageMap hashes' [FixedPage 1 "1" (Just ("part.gm", 0, 0))]) of
+        case resolveParsed sources' files' importedBook (PageMap hashes' [FixedPage 1 "1" (Just ("part.gm", 0, 0))]) of
           Left problem -> assertFailure (show problem)
           Right (_, links) -> links @?= [("1", "a.xhtml", "GolemFixedPage-1")],
-      testCase "root ADR 0386 I1: pages without body positions are omitted" $
-        resolvePageMap sources files book (PageMap hashes [FixedPage 1 "blank" Nothing]) @?= Right (Map.empty, []),
-      testCase "root ADR 0386 I1: changed manuscript is rejected" $
-        assertBool "stale hash" (isLeft (resolvePageMap (Map.singleton fid ("a.gm", "changed")) files book (PageMap hashes []))),
-      testCase "root ADR 0386 I1: reversed physical pages are rejected" $
-        assertBool "physical order" (isLeft (resolvePageMap sources files book (PageMap hashes [FixedPage 2 "2" Nothing, FixedPage 1 "1" Nothing]))),
-      testCase "root ADR 0386 I1: invalid source coordinates are rejected" $
-        assertBool "coordinate" (isLeft (resolvePageMap sources files book (PageMap hashes [FixedPage 1 "1" (Just ("a.gm", 9, 0))]))),
+      testCase "root ADR 0386 I1, root ADR 0495 I3: pages without body positions are omitted" $
+        resolveParsed sources files book (PageMap hashes [FixedPage 1 "blank" Nothing]) @?= Right (Map.empty, []),
+      testCase "root ADR 0386 I1, root ADR 0495 I3: changed manuscript is rejected" $
+        assertBool "stale hash" (isLeft (resolveParsed (Map.singleton fid ("a.gm", "changed")) files book (PageMap hashes []))),
+      testCase "root ADR 0386 I1, root ADR 0495 I3: reversed physical pages are rejected" $
+        assertBool "physical order" (isLeft (resolveParsed sources files book (PageMap hashes [FixedPage 2 "2" Nothing, FixedPage 1 "1" Nothing]))),
+      testCase "root ADR 0386 I1, root ADR 0495 I3: invalid source coordinates are rejected" $
+        assertBool "coordinate" (isLeft (resolveParsed sources files book (PageMap hashes [FixedPage 1 "1" (Just ("a.gm", 9, 0))]))),
       testCase "root ADR 0386 I1, root ADR 0407 I3: HTML and EPUB recolour only monochrome SVG assets" $
         withChapters "[figures]\ncolor = \"accent\"\n[color.swatches.accent]\ncmyk = [0, 100, 100, 0]\n" [("a.gm", "@nonumber\n@figure mono.svg alt=\"mono\"\n\n@nonumber\n@figure multi.svg alt=\"multi\"\n")] [("mono.svg", monoSvg), ("multi.svg", multiSvg)] $ \root -> do
           result <- build (defaultOptions root) {optTargets = Just [TargetHtml, TargetEpub]}
@@ -304,6 +305,9 @@ pageMapTests =
       result <- build (defaultOptions root) {optTargets = Just [TargetEpub], optFiles = inputFiles}
       codesOf (filter isError (brDiagnostics result)) @?= [expected]
       brWritten result @?= []
+    -- the page map resolved against the ASTs parsed from the sources, as
+    -- `build` passes them (root ADR 0495 I3)
+    resolveParsed sourceTexts = resolvePageMapWithAst (Map.mapWithKey (\fileId (_, contents) -> let (ast, _, _) = parseAst fileId contents in ast) sourceTexts) sourceTexts
     (fid, files) = registerFile "a.gm" emptyFileTable
     source = "abcd"
     sources = Map.singleton fid ("a.gm", source)

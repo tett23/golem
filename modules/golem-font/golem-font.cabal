@@ -88,11 +88,12 @@ test-suite golem-font-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    CffSpec CmapSpec ConcurrencySpec InstanceSpec RandomFontSpec
+  other-modules:    CffSpec CmapSpec ConcurrencySpec InstanceSpec NumGlyphs RandomFontSpec
   -- the number of the charmaps of FreeType, for CmapSpec only: not in the
-  -- library (docs/adr/0238)
+  -- library (docs/adr/0238); the number of the glyphs of FreeType, for the
+  -- tests that go through every glyph (root ADR 0495)
   include-dirs:     cbits/freetype/include
-  c-sources:        test/cbits/golem_test_cmap.c
+  c-sources:        test/cbits/golem_test_cmap.c test/cbits/golem_test_num_glyphs.c
   -- the setjmp.h of FreeType on wasm32, as in the library (docs/adr/0293)
   if arch(wasm32)
     cc-options:     -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false

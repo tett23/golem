@@ -6,7 +6,7 @@ This pass does not render citations or guess a first note's display number.
 module Golem.Assemble.BibliographyNotes (prepareBibliographyNotes) where
 
 import Control.Monad (void)
-import Golem.Assemble.BibliographyStyle
+import Golem.Bibliography.Style
 import Golem.Doc.IR
 
 prepareBibliographyNotes :: BibliographyStyle d -> [Document] -> [Document]

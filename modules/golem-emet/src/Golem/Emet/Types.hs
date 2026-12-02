@@ -18,7 +18,6 @@ module Golem.Emet.Types
     showRow,
     Scheme (..),
     Pred (..),
-    monoScheme,
     tNat,
     tInt,
     tRat,
@@ -26,7 +25,6 @@ module Golem.Emet.Types
     tChar,
     tString,
     tList,
-    tMaybe,
     tTuple,
     tupleKey,
     covariant,
@@ -116,9 +114,6 @@ and the type.
 data Scheme = Scheme ![Text] !Row !Ty
   deriving stock (Eq, Show)
 
-monoScheme :: Ty -> Scheme
-monoScheme = Scheme [] pureRow
-
 {- | The closed predicates of the operators: numbers (arithmetic), types
 that compare (== and <), and types that join (++). They are the built-in
 classes Num, Ord and Concat to be.
@@ -134,9 +129,8 @@ tBool = TC "Bool" []
 tChar = TC "Char" []
 tString = TC "String" []
 
-tList, tMaybe :: Ty -> Ty
+tList :: Ty -> Ty
 tList t = TC "List" [t]
-tMaybe t = TC "Maybe" [t]
 
 tupleKey :: Text
 tupleKey = "(,)"

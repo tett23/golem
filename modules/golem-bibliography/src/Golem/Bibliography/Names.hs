@@ -3,7 +3,7 @@ This layer supplies no defaults for omitted declaration keys. In
 particular the omission suffix is already complete, including its
 separator, so resolving a declaration remains the caller's task.
 -}
-module Golem.Assemble.BibliographyNames
+module Golem.Bibliography.Names
   ( BibliographyName (..),
     NameOrder (..),
     NameListFormat (..),
@@ -17,21 +17,16 @@ module Golem.Assemble.BibliographyNames
     NameFormat (..),
     InitialFormat,
     parseInitialFormat,
-    applyBibliographyNames,
-    applyBibliographyNameList,
     bibliographyEditorLabel,
-    formatBibliographyNames,
-    formatShortNames,
   )
 where
 
-import Control.Applicative ((<|>))
 import Data.Bifunctor (first)
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble.BibliographyStyle qualified as Decl
-import Golem.Assemble.Formats (Braces (..), Piece (..), Slot (..), formatReason, parseFormat, unknownSlot)
+import Golem.Bibliography.Style qualified as Decl
+import Golem.Numerals.Format (Braces (..), Piece (..), Slot (..), formatReason, parseFormat, unknownSlot)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
 -- | The parts already read from CSL; literal names keep their full text.
@@ -76,10 +71,6 @@ parseInitialFormat source = do
     slot "i" = Right (TextSlot ())
     slot name = Left (unknownSlot ("未知の差し込みです: {" <> name <> "}"))
 
--- | Full names, in their original order, with an explicit format.
-formatBibliographyNames :: NameFormat -> [BibliographyName] -> Text
-formatBibliographyNames options = formatList (nfList options) . renderedNames options
-
 renderedNames :: NameFormat -> [BibliographyName] -> [Text]
 renderedNames options = zipWith render [0 :: Int ..] . filter present
   where
@@ -99,13 +90,6 @@ renderedNames options = zipWith render [0 :: Int ..] . filter present
         . filter (not . T.null)
         . T.splitOn "."
 
--- | Short names write only the surname, or the full literal name.
-formatShortNames :: NameListFormat -> [BibliographyName] -> Text
-formatShortNames options = formatList options . filter (not . T.null . T.strip) . map short
-  where
-    short (PersonalName family _) = fromMaybe "" family
-    short (LiteralName literal) = literal
-
 present :: BibliographyName -> Bool
 present = \case
   LiteralName literal -> not (T.null (T.strip literal))
@@ -124,50 +108,6 @@ renderInitial (InitialFormat pieces) initial = T.concat (map piece pieces)
 
 join :: Text -> [Text] -> Text
 join delimiter = T.intercalate delimiter . filter (not . T.null)
-
-formatList :: NameListFormat -> [Text] -> Text
-formatList options names =
-  let omitted = maybe False (length names >) (nlMax options)
-      shown = if omitted then take (nlUseFirst options) names else names
-   in joined shown <> if omitted then nlEtAl options else ""
-  where
-    joined [] = ""
-    joined [one] = one
-    joined [one, final] = one <> nlLastDelimiter options <> final
-    joined (one : rest) = one <> nlDelimiter options <> joined rest
-
-{- | Apply written name keys to caller-supplied complete options. The
-caller also supplies how a raw et-al value becomes the complete suffix.
-Omission separators and joining after truncation remain caller decisions.
--}
-applyBibliographyNames :: (Text -> Text) -> NameFormat -> Decl.BibliographyNames -> Either Text NameFormat
-applyBibliographyNames prepareSuffix base declaration = do
-  order <- case Decl.bnOrder declaration of
-    Nothing -> Right (nfOrder base)
-    Just "family-given" -> Right FamilyGiven
-    Just "given-family" -> Right GivenFamily
-    Just "first-family-given" -> Right FirstFamilyGiven
-    Just unknown -> Left ("名前の順を解釈できません: " <> unknown)
-  initials <- maybe (Right (nfInitialFormat base)) parseInitialFormat (Decl.bnInitialFormat declaration)
-  pure
-    base
-      { nfOrder = order,
-        nfPartDelimiter = fromMaybe (nfPartDelimiter base) (Decl.bnPartDelimiter declaration),
-        nfInitials = fromMaybe (nfInitials base) (Decl.bnInitials declaration),
-        nfInitialFormat = initials,
-        nfInitialDelimiter = fromMaybe (nfInitialDelimiter base) (Decl.bnInitialDelimiter declaration),
-        nfList = applyBibliographyNameList prepareSuffix (nfList base) declaration
-      }
-
-applyBibliographyNameList :: (Text -> Text) -> NameListFormat -> Decl.BibliographyNames -> NameListFormat
-applyBibliographyNameList prepareSuffix base declaration =
-  base
-    { nlDelimiter = fromMaybe (nlDelimiter base) (Decl.bnDelimiter declaration),
-      nlLastDelimiter = fromMaybe (nlLastDelimiter base) (Decl.bnLastDelimiter declaration),
-      nlMax = Decl.bnMax declaration <|> nlMax base,
-      nlUseFirst = fromMaybe (nlUseFirst base) (Decl.bnUseFirst declaration),
-      nlEtAl = maybe (nlEtAl base) prepareSuffix (Decl.bnEtAl declaration)
-    }
 
 -- | Select an explicit singular/plural label by the valid editor count.
 bibliographyEditorLabel :: (Text, Text) -> [BibliographyName] -> Maybe Text

@@ -1277,6 +1277,44 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsKeys.olean" "$jobsRunsKeys"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsKeysBoundary.lean"
 echo "root ADR 0352 I5: the tables the loop over the figures reaches keep the keys of the first one"
 
+# The run of a figure and the call of its paragraphs as runJob and paragraph
+# give them: what the run reads besides the table, the controls, the holds
+# and the line counts of the value a paragraph stores are those of Flow.hs.
+jobsRunsBase=$root/experiments/pagination-proof/JobsRunsBase.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsBase"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsBase" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-base-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsBase.olean" "$jobsRunsBase"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsBaseBoundary.lean"
+echo "root ADR 0352 I5: the run of a figure reads its base and its calls as runJob and paragraph give them"
+
+# The stanza beside a figure as tryVerses and stanza give it: the verse
+# lines numbered from the table the verse lines before them left, and the
+# table of the accepted trials handed on.
+jobsRunsVerses=$root/experiments/pagination-proof/JobsRunsVerses.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsVerses"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsVerses" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-verses-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsVerses.olean" "$jobsRunsVerses"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsVersesBoundary.lean"
+echo "root ADR 0352 I5: the stanza beside a figure numbers its verse lines and hands on its table as tryVerses and stanza do"
+
+# The classes and the kinds of the units read of one copy of the units, and
+# the first table read of the keys composeBeside gives the wrapped figures.
+jobsRunsUnits=$root/experiments/pagination-proof/JobsRunsUnits.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsUnits"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsUnits" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-units-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsUnits.olean" "$jobsRunsUnits"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsUnitsBoundary.lean"
+echo "root ADR 0352 I5: the wrapped figures, the kinds of the units and the first table are read of one copy of the units"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

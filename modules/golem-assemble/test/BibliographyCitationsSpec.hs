@@ -1,13 +1,14 @@
 module BibliographyCitationsSpec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Lazy.Encoding qualified as TLE
 import Golem.Assemble.BibliographyCitations
-import Golem.Assemble.BibliographyStyle
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
+import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR
 import Golem.Syntax

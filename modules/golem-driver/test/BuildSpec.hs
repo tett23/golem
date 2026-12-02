@@ -519,9 +519,9 @@ numberSeparatorTests =
 newTemplateTests :: [TestTree]
 #ifdef GOLEM_PLUGINS
 newTemplateTests =
-  [ testCase ("a project made without fonts builds every target but the PDF (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
+  [ testCase ("a project made without fonts builds every target but the PDF, root ADR 0495 I3 (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
            let dir = tmp </> "book"
-           createProject dir (templateFiles lang uuid0) Nothing >>= assertBool "written" . isRight
+           createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            r <- build (defaultOptions dir) {optTargets = Just allTargets}
            -- HTML and EPUB name generic families and do not look for the fonts (docs/adr/0423)
            codeSeverities r @?= [(DiagnosticCode "G08002", Error)]

@@ -1,5 +1,6 @@
 module Bibliography0487Spec (tests) where
 
+import BibliographyStyleFixture (emptyBibliographyStyle)
 import Control.Monad (forM_, replicateM)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
@@ -7,11 +8,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), bibliographyCitationMarkDoubledPeriods)
-import Golem.Assemble.BibliographyFormats (BibliographyFragment (..), bibliographyDoubledPeriods)
-import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyRecord)
-import Golem.Assemble.BibliographyStyle
+import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Bibliography (entryText)
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
+import Golem.Bibliography.Formats (BibliographyFragment (..), bibliographyDoubledPeriods)
+import Golem.Bibliography.Style
 import Golem.Doc.IR (citeItem)
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty
@@ -31,9 +32,9 @@ tests =
         forM_ entryRows $ \(label, declaration, json, expected) -> do
           record <- one json
           assertEqual label (Right expected) (bibliographyRecordDoubledPeriodsWithSuffix "" declaration 1 record),
-      testCase "root ADR 0487 I2: the entry text keeps the doubled period" $ do
+      testCase "root ADR 0487 I2, root ADR 0495 I3: the entry text keeps the doubled period" $ do
         record <- one (author "J.")
-        fmap entryText (formatBibliographyRecord (declared ["{author}", ". {year}", "."] False) 1 record) @?= Right "Smith, J.. 2020.",
+        fmap entryText (formatBibliographyRecordWithSuffix "" (declared ["{author}", ". {year}", "."] False) 1 record) @?= Right "Smith, J.. 2020.",
       testCase "root ADR 0487 I1: every note citation counts, initial and subsequent, with its key" $ do
         record <- one "{\"id\":\"a\",\"title\":\"Done.\"}"
         let style = (declared ["{title}", "."] False) {bsCitationMode = Just "note", bsCitation = Just ["{title}", "."], bsSubsequent = Just ["{title}", "."]}
