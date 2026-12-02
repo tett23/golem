@@ -1,6 +1,6 @@
 # ADR 0495: テストのためだけの本体のコードを置かない
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"決まり","by":["docs/adr/0502-allow-the-public-names-that-adrs-decide.md"],"kind":"supplement"},{"part":"製品の関数を公開して確かめ直すもの の ほかの候補","by":["docs/adr/0502-allow-the-public-names-that-adrs-decide.md"],"kind":"supplement"},{"part":"不変条件 の I1","by":["docs/adr/0502-allow-the-public-names-that-adrs-decide.md"],"kind":"supplement"}]
 
 ## 文脈
 
