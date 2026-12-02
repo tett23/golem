@@ -1,6 +1,6 @@
 # ADR 0503: G08001 と、フォントを読まないテストのための FontProvider を退役させる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

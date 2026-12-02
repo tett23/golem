@@ -3,9 +3,9 @@ composition and line breaking per paragraph (optionally in parallel),
 pagination with page references resolved to a fixed point (S2), font
 subsetting and the PDF/X-4 writer.
 
-Fonts come from a 'FontProvider'. The real provider is golem-font
-(HarfBuzz and FreeType, golem-font ADR 0001 and 0002), which is not
-implemented yet; 'noFontProvider' reports that.
+Fonts come from a 'FontProvider'. The provider of the product is
+'Golem.Typeset.FontProvider.golemFontProvider', which reads the fonts with
+golem-font (HarfBuzz and FreeType, golem-font ADR 0001 and 0002).
 -}
 module Golem.Typeset
   ( FontProvider (..),
@@ -18,7 +18,6 @@ module Golem.Typeset
     shapingOf,
     shapingForFonts,
     normalTexts,
-    noFontProvider,
     bodyRole,
     bodyFontDiagnostics,
     usedRoles,

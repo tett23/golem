@@ -8,7 +8,7 @@ import Data.ByteString.Char8 qualified as BC
 #ifdef GOLEM_PLUGINS
 import Data.Either (isRight)
 #endif
-import Data.IORef (newIORef, readIORef)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isSuffixOf, nub, sort, sortOn, zip4)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
@@ -52,15 +52,19 @@ pdfPipelineTests :: TestTree
 pdfPipelineTests =
   testGroup
     "PDF pipeline (ADR 0002)"
-    [ testCase "a missing body font is reported" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
+    [ testCase "a missing body font is reported before the fonts are loaded (root ADR 0503 I4)" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
         copyTree fixture tmp
         BS.writeFile (tmp </> "style.toml") pdfStyle
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}
         map diagCode (brDiagnostics r) @?= [DiagnosticCode "G08007"]
         map diagMessage (brDiagnostics r) @?= ["style.toml に本文のフォントがありません。[fonts.body] を書いてください"]
-        -- reported before the fonts are loaded (golem-driver ADR 0016)
-        r' <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = noFontProvider}
-        map diagCode (brDiagnostics r') @?= [DiagnosticCode "G08007"],
+        -- reported before the fonts are loaded (golem-driver ADR 0016): a
+        -- provider that marks the IORef when it is called is never called
+        called <- newIORef False
+        let marking = FontProvider $ \_ _ _ _ -> writeIORef called True >> pure (Left [])
+        r' <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = marking}
+        map diagCode (brDiagnostics r') @?= [DiagnosticCode "G08007"]
+        readIORef called >>= assertBool "the FontProvider is not called" . not,
       testCase "G08100: the characters the font has not, warnings in dev, and the PDF is written (docs/adr 0081)" $
         withMissingGlyphs subsetJa $ \tmp -> do
           r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}

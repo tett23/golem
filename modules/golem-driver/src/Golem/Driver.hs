@@ -39,7 +39,6 @@ module Golem.Driver
     AssetUse (..),
     FontProvider (..),
     LoadedFonts (..),
-    noFontProvider,
     keepStyles,
     sourceSettingsOf,
     builtinKeepStyles,
