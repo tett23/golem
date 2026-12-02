@@ -9,7 +9,7 @@
 
 前の [先頭 ID と行の fold](0352-beside-scan-row-dependencies.md) は、先頭 ID の表を順序付きの列として扱った。
 今回は、同じキーが繰り返されれば後の値を使う既存の `fromPairs` へ接続する。
-これは `Flow.hs:4966` の本文の先頭 ID の scan と、同 4970 の `Map.fromList` の保存に対応させたモデルである。
+これは [`Flow/Build.hs:1551`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) の本文の先頭 ID の scan と、同 [1555 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1555) の `Map.fromList` の保存に対応させたモデルである。
 Haskell の Map 全体の一般的な意味論を新しく証明したものではない。
 
 最初の定理は、キーが重複せず、対象本文の最初の行がある場合を扱う。

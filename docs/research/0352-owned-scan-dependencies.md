@@ -10,7 +10,7 @@
 `numberPairs` は、入力のキーの順に `(key, next)` を出力し、その本文の行数を次の ID に加える。
 0 行の本文にも現在の ID を与える。
 出力のキーの列は入力と同じであり、異なるキーが同じ ID を持つ場合も許す。
-この処理は、本体の [besideFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4966) が行う `mapAccumL` の内側の走査に対応するモデルである。
+この処理は、本体の [besideFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) が行う `mapAccumL` の内側の走査に対応するモデルである。
 
 `storedOwnedFirst` は、この列を既存の `fromPairs` へ渡して対象を照会する。
 `fromPairs` は後の同じキーを優先するため、自由なキーの列では最初の対象の前までの加算量と一致しない場合がある。

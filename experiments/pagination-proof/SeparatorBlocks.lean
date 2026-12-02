@@ -3,15 +3,15 @@ Root ADR 0352: the flows of the separators of root ADR 0398 next to
 boxes, ruled blocks and book parts.
 
 After the units are numbered, golem-typeset changes the flow three
-times before the pagination (modules/golem-typeset/src/Golem/Typeset/Flow.hs:4156,
-:4157 and :4203): `joinBoxes` (Flow.hs:3951) makes boxes one after the
+times before the pagination (modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1573,
+:1574 and :1620): `joinBoxes` (Flow/Build.hs:1363) makes boxes one after the
 other with only spaces and keep-with-next between them one box,
-`ruledLinks` (Flow.hs:4655) lets a ruled block share the area of its
+`ruledLinks` (Flow/Build.hs:2086) lets a ruled block share the area of its
 rule before with the rule after of the ruled block right before it, and
-`markBookParts` (Flow.hs:4531) wraps the flows of each item of a list in
+`markBookParts` (Flow/Build.hs:1959) wraps the flows of each item of a list in
 a book part.  This file models the three on the flows of Whole.lean, for
 the flows `Separator.separatorFlows` makes.  `spaceAfterCode`
-(Flow.hs:3581), between `joinBoxes` and `ruledLinks`, only adds a space
+(Flow/Build.hs:988), between `joinBoxes` and `ruledLinks`, only adds a space
 after a code block, and the definition terms and the tables that
 `markBookParts` also wraps (its `special`) are not modelled: none is in
 these flows.  Every definition is total.
@@ -73,12 +73,12 @@ def joinGo (key : Nat → Option Nat) : Option (Nat × List Flow × List Flow) �
         | some k' => joinGo key (some (k', [f], [])) rest
         | none => f :: joinGo key none rest
 
-/-- `joinBoxes` (Flow.hs:3951), on the flows. -/
+/-- `joinBoxes` (Flow/Build.hs:1363), on the flows. -/
 def joinBoxes (key : Nat → Option Nat) (flows : List Flow) : List Flow := joinGo key none flows
 
 /-! ## ruledLinks -/
 
-/-- `go` of `ruledLinks` (Flow.hs:4655): a ruled block with a rule
+/-- `go` of `ruledLinks` (Flow/Build.hs:2089): a ruled block with a rule
     before, right after a ruled block with a rule after, shares its area.
     The overhang of the line after a block (`frNextOverhang`) is not in
     the flows of Whole.lean. -/
@@ -95,7 +95,7 @@ def ruledLinks (flows : List Flow) : List Flow := ruledGo none flows
 
 /-! ## markBookParts -/
 
-/-- `owner` of `itemOwners` (Flow.hs:4517): the unit of the greatest
+/-- `owner` of `itemOwners` (Flow/Build.hs:1945): the unit of the greatest
     first line not after the first id of the flow; the units are given
     as their first line and their outermost item of a list, if any. -/
 def ownerOf (owners : List (Nat × Option Nat)) (f : Flow) : Option (Option Nat) :=
@@ -122,7 +122,7 @@ def fillGo : Option (Option Nat) → List (Option (Option Nat) × Option (Option
       | _, _ => none
     (u <|> inherited) :: fillGo (u <|> previous) rest
 
-/-- `itemOwners` (Flow.hs:4513), as the key of the outermost item of each
+/-- `itemOwners` (Flow/Build.hs:1941), as the key of the outermost item of each
     flow (`key 0`). -/
 def itemKeys (owners : List (Nat × Option Nat)) (flows : List Flow) : List (Option Nat) :=
   let raw := flows.map (ownerOf owners)
@@ -156,11 +156,11 @@ where
     let body := special inside
     .bookPart unit 0 (flowsSlotIds body) body
 
-/-- `markBookParts` (Flow.hs:4531) on items of a list one level deep. -/
+/-- `markBookParts` (Flow/Build.hs:1959) on items of a list one level deep. -/
 def markBookParts (unit : KeepParts) (owners : List (Nat × Option Nat)) (flows : List Flow) : List Flow :=
   special (wrapGo unit none ((itemKeys owners flows).zip flows))
 
-/-- The flows `paginateBuilt` receives (`bRetainedFlow`, Flow.hs:4203):
+/-- The flows `paginateBuilt` receives (`bRetainedFlow`, Flow/Build.hs:1620):
     the flows of the units after `spaceSeparators` and
     `holdSeparatorNeeds`, then `joinBoxes`, `ruledLinks` and
     `markBookParts`. -/

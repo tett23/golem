@@ -21,7 +21,7 @@
 残りの二本は、次の番号が予約数と追加行数の和だけ進むことと、すべての行の値が操作の順のまま保存されることを示す。
 この二本では番号の条件を要求しない。
 
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4662) は図版に一つの ID を予約し、その後から本文の行を採番する。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1158) は図版に一つの ID を予約し、その後から本文の行を採番する。
 今回の操作にはこのような空きを表せるが、任意の `numberUnit` の実行をこの操作列へ写した証明ではない。
 本体の `Int` の全範囲とモデルの `Nat` の一般的一致も証明していない。
 

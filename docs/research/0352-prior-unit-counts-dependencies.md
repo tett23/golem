@@ -14,9 +14,9 @@
 あれば、固定の量に、その図版が所有する本文の行数の合計を足す。
 通常の本文などの固定の寄与も列へ含め、先行する図版だけを数えて済ませない。
 
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4570) は、回り込み図版とその本文をまとめて採番する。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1158) は、回り込み図版とその本文をまとめて採番する。
 この有効な経路では、図版の 1 ID に本文の行数を足して次の ID へ進む。
-[numberOther](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4540) は、既に図版の本文として数える単位を飛ばす。
+[numberOther](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1128) は、既に図版の本文として数える単位を飛ばす。
 前の寄与を調べる範囲には、現在の本文を所有する図版そのものを含めない。
 その図版の総寄与は、現在の本文の行数で変わるからである。
 

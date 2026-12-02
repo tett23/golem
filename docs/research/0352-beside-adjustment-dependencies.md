@@ -7,9 +7,9 @@
 本体と既存モデルは変更していない。
 今回の証明は、段落を組み直しても、回り込み図版が所有する本文のキーが変わらないという前提の一部を導く。
 
-本体の [parts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) は、`cuBesides` の現在のキーを `Map.adjust` で更新する。
+本体の [parts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) は、`cuBesides` の現在のキーを `Map.adjust` で更新する。
 この更新は組み直した行と従来のオフセットを返し、キーを消したり追加したりしない。
-段落を選ぶ [besideParagraphs](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4154) は、本文の表への所属と単位の制御判定を読み、本文の行数は読まない。
+段落を選ぶ [besideParagraphs](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs#L493) は、本文の表への所属と単位の制御判定を読み、本文の行数は読まない。
 制御判定に使う単位の表は、この更新の対象ではない。
 
 モデルの `adjustBeside` は、キーから Option の値を得る任意の関数に対し、対象のキーでだけ Option.map を適用する。

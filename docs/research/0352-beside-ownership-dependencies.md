@@ -7,9 +7,9 @@
 本体と既存のモデルは変更していない。
 この増分は、回り込み図版に続く段落を選ぶ走査の、キーの範囲、順序、重複のなさを扱う。
 
-本体の [besideParagraphs](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4154) は図版の次のキーから走査する。
+本体の [besideParagraphs](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs#L493) は図版の次のキーから走査する。
 本文の表にキーがあれば採用し、制御の単位なら飛ばし、どちらでもなければ止まる。
-[besideControlFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4165) の対象には間隔、改段などがあり、図版は含まれない。
+[besideControlFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs#L504) の対象には間隔、改段などがあり、図版は含まれない。
 ただし、同じキーが本文の表にもある場合は、本文の表を先に読む。
 
 `scan` は、この二つの判定を `Class` の二つの Bool に写した有限の走査である。

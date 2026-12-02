@@ -9,8 +9,8 @@ Lean 4.7.0 で、公開一般定理 6 本の証明と公理の依存を確認し
 
 前の増分の [回り込む図版の長さ](0352-figure-depth-dependencies.md) は、キャプションの行送り `cp` を本体から受け取った。
 その値は、[Paginate.hs の headingBlockAligned](../../modules/golem-layout/src/Golem/Layout/Paginate.hs#L98) が求める。
-図版のキャプションは、[Flow.hs の captionSpanOf](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4229) で、中央揃え、最少 1 行のこの関数を使う。
-見出しも、[Flow.hs の 4986 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4986) で、見出しのスタイルの揃えと最少行数でこの関数を使う。
+図版のキャプションは、[Flow/Figures.hs の captionSpanOf](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L169) で、中央揃え、最少 1 行のこの関数を使う。
+見出しも、[Flow/Build.hs の 1299 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1299) で、見出しのスタイルの揃えと最少行数でこの関数を使う。
 
 この関数は、版面の文字の大きさ `fs`、行送り `p`、区画の文字の大きさ `s`、行数 `m`、最少行数 `least`、揃えを受け取る。
 区画の行送り `hp` は `p * s / fs` を Haskell の `round` で丸めた値で、ちょうど半分のときは偶数の側へ丸める。

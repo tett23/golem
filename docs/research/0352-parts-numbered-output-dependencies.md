@@ -104,8 +104,8 @@ Lean の diagnostic と 4 定理の公理依存にも証明の穴はなかった
 本体の `modules/` はこの基準の版と一致し、実行前後の Cabal plan と package cache の SHA-256 も一致した。
 この手順は標準 Cabal 環境の新規構築を検証したものではない。
 
-本体の [Flow.hs:5295](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5295) は、採用した行を `committed` に残し、その行数を次の `countBefore` として使う。
-[Flow.hs:5339](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5339) で、一部を採用して移る際に行列と改行位置を延ばす。
+本体の [Flow/Build.hs:1885](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1885) は、採用した行を `committed` に残し、その行数を次の `countBefore` として使う。
+[Flow/Build.hs:1932](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1932) で、一部を採用して移る際に行列と改行位置を延ばす。
 これらの実際の `Built` と、モデルの ID 列の射影の一致は残る。
 未消費の文字列の全量、全制御、詩の採用、一般のキャプションとの対応も、この増分では閉じない。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) は採択済みで未実装の状態を保つ。

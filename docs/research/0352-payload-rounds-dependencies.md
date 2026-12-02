@@ -22,8 +22,8 @@
 この条件を満たす任意の round の列について、格納後に元のキー順で値を読むと、元の組の列と一致する。
 この証明は同じ順での読み取りであり、任意の列の並べ替えを証明したものではない。
 
-本体の [buildFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4841) は、前の `Built` から表を読み、[reusedBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4855) で同じ表の値を選ぶ。
-[格納箇所](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4870) は、再利用か新規生成で得た組を連結し、`Map.fromList` へ渡す。
+本体の [buildFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1425) は、前の `Built` から表を読み、[reusedBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1439) で同じ表の値を選ぶ。
+[格納箇所](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1452) は、再利用か新規生成で得た組を連結し、`Map.fromList` へ渡す。
 この増分は、この受け渡しをモデルへ接続する。
 Haskell の `Map` の内部や、`Built` の全呼び出し元との一般的な対応を証明したとは扱わない。
 

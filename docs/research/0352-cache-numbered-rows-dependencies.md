@@ -7,8 +7,8 @@
 本体と公開 API は変更していない。
 [更新履歴と選択した接尾部の先頭 ID](0352-later-edits-dependencies.md) を、[既に組んだ行列の採番](0352-numbered-row-payload-dependencies.md) へ接続する。
 
-本体の [paragraph.parts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) は、採用済みの行と組み直した残りを本文へ格納して採番を呼び直す。
-その後で、[新しい表の先頭 ID と採用済みの行数](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5301) を加え、残りを [numberedLines](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4366) へ渡す。
+本体の [paragraph.parts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) は、採用済みの行と組み直した残りを本文へ格納して採番を呼び直す。
+その後で、[新しい表の先頭 ID と採用済みの行数](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1891) を加え、残りを [numberedLines](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L946) へ渡す。
 ここでは、モデルの cache から導いた先頭 ID を使って、この後半の採番と既存の行列の連結を接続する。
 
 初期 cache の到達と任意の先行更新履歴、初期の図版 job と対象の選択を使う。

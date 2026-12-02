@@ -7,9 +7,9 @@
 本体のソースは `0aa78f65ac691cdd8d1a3bd5fc4c8bffb1feabdb` と同一であり、後に採択された配置や注の変更を検証した記録ではない。
 本体と公開 API は変更していない。
 
-本体の `Flow.hs:4966` の `besideFirsts` は、図版の内部 ID の次から、本文ごとの行数を足して先頭 ID の表を作る。
+本体の [`Flow/Build.hs:1551`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) の `besideFirsts` は、図版の内部 ID の次から、本文ごとの行数を足して先頭 ID の表を作る。
 これを `scan` でモデルにした。
-一方、同じソースの `numberFigure` は `Flow.hs:4596` の `go` と同 4606 の fold で行を採番して連結する。
+一方、同じソースの `numberFigure` は [`Flow/Build.hs:1183`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1183) の `go` と同 [1194 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1194) の fold で行を採番して連結する。
 既存の [WrappedRowFold](0352-wrapped-row-fold-dependencies.md) は、この行の fold をモデルにする。
 
 最初の定理は、選んだ本文の先頭 ID が、それより前の本文の行を fold した後の次の ID と一致することを示す。

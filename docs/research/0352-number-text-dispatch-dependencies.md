@@ -8,7 +8,7 @@ Lean 4.7.0 で、公開一般定理 3 本の証明と公理の依存を確認し
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
 前の増分の [numberText の行の順序](0352-number-text-order-dependencies.md) は、分岐が選ばれた後の構成だけを証明した。
-本体の [Flow.hs の flow'](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5011) は、`uStanza` と、それまでの flow を `unsnoc` で分けた最後の要素から分岐を選ぶ。
+本体の [Flow/Build.hs の flow'](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1324) は、`uStanza` と、それまでの flow を `unsnoc` で分けた最後の要素から分岐を選ぶ。
 `uStanza` が `Just i` で `i > 0` のとき、最後の要素が stanza か、stanza 一つだけを入れた箱であれば、その stanza に verse を加える。
 ほかの `Just` は新しい stanza を作り、`Nothing` は通常の七形式の flow を作る。
 この増分は、この選択を含めた `flow'` の全体を `NumberTextDispatch.step` として書き写し、選択の条件を仮定せずに行の列を導く。

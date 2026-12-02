@@ -12,7 +12,7 @@ Lean 4.7.0 で、公開一般定理 8 本の証明と公理の依存を確認し
 既定値は、1 階層が 6 行（日本語の本では 5 行）、2 階層が 4 行（3 行）、3 階層が 2 行、それ以外が 1 行である。
 スタイルの `lines` は、本体の style の読み込みで 1 以上の整数に限られる。
 
-[numberText の hb](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4976) は、見出しの段落スタイルが寸法の行送り `hp` を持つとき、`headingBlockAligned` の代わりに独自の区画を求める。
+[numberText の hb](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1289) は、見出しの段落スタイルが寸法の行送り `hp` を持つとき、`headingBlockAligned` の代わりに独自の区画を求める。
 区画は、`hp` を丸めずに使い、行数を最少行数（1 との最大を取らない）と行を収める最少の行数の最大にする点が、前の増分の関数と異なる。
 行の広がり、余りの空き、揃えによる位置の求め方は同じである。
 寸法の行送りは free の配置でだけ使え、grid では style の読み込みが G03006 を出す。

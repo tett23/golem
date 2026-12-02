@@ -8,9 +8,9 @@
 この増分は、改行器が選んだ位置から、未消費のソースの次の位置が前進するという条件を導く。
 ここでソースとは、シェーピング後のボックス、glue、penalty の列を指す。
 
-本体の [Flow.hs:5046](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5046) は、ソースを `start` から組み直した改行位置に `start` を加える。
-[Flow.hs:5049](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5049) の `itemAfterBreak` はその位置の次から走査し、ボックスか強制改行の penalty で止まる。
-[Flow.hs:5326](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5326) は、一部を採用したときの最後の改行位置をこの関数へ渡す。
+本体の [Flow/Build.hs:1631](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1631) は、ソースを `start` から組み直した改行位置に `start` を加える。
+[Flow/Build.hs:1633](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1633) の `itemAfterBreak` はその位置の次から走査し、ボックスか強制改行の penalty で止まる。
+[Flow/Build.hs:1916](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1916) は、一部を採用したときの最後の改行位置をこの関数へ渡す。
 
 モデルでは、`captionCompared` の選択結果から走査履歴を取り出し、選んだ改行位置がソースの実在する要素であることを導く。
 先に有効な位置や履歴を仮定しない。

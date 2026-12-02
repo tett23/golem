@@ -21,10 +21,10 @@ job は、その位置、全体の個数から後ろに残る個数、その位�
 生成した各 round が合法であることを導き、空の payload cache からの格納と読み取りの定理へ渡す。
 ただし、このモデルと本体の全ての job の生成との一般的一致は、証明していない。
 
-本体は、[現在の図版の表](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4865) を現在の `UFigure` の単位から作る。
-[job の生成](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4867) は、その表を `Map.toList` で列挙し、最初の診断列が空で、回り込みの exclusion がある図版を選ぶ。
-[表の値の型](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4323) では、`PlacedFigure` の直後の列が `[Diagnostic]` である。
-caption の本文は [PlacedFigure.pfCaption](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L323) にあり、この診断列とは別である。
+本体は、[現在の図版の表](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1449) を現在の `UFigure` の単位から作る。
+[job の生成](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1451) は、その表を `Map.toList` で列挙し、最初の診断列が空で、回り込みの exclusion がある図版を選ぶ。
+[表の値の型](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs#L1151) では、`PlacedFigure` の直後の列が `[Diagnostic]` である。
+caption の本文は [PlacedFigure.pfCaption](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs#L279) にあり、この診断列とは別である。
 モデルの選択 callback は、この図版の配置後の選択を表す。
 配置や caption の計算そのものは、この増分ではモデル化していない。
 Map の列挙の意味論と現在の単位の添字との一般的な接続も残る。

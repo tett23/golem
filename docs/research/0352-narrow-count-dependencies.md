@@ -8,7 +8,7 @@ Lean 4.7.0 で、公開一般定理 8 本の証明と公理の依存を確認し
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
 前の増分の [回り込む図版と脇の段落の採番](0352-wrapped-numbering-dependencies.md) は、境目を任意の数として扱った。
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4875) は、配置の方式で境目の求め方を変える（4875〜4878 行）。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1195) は、配置の方式で境目の求め方を変える（[1195〜1198 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1195-L1198)）。
 grid では、`naturalCount` を除外の行数 `exLines` とし、除外の中で始まる段落のドロップキャップの終わり `at + n` との最大を `initialEnd` とする。
 free では、脇の段落の全行を先頭から見て、除外にかかる行が続く数を `naturalCount` とし、それをそのまま境目とする。
 ドロップキャップの行数は、組んだ段落の `cDropInset` から得る。

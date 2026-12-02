@@ -25,13 +25,13 @@
 最後の定理では、[空の cache からの到達](0352-payload-rounds-dependencies.md) を使って表の型も導く。
 先行所有者の範囲と型を、最終定理の自由な前提として残さない。
 
-本体の [numberUnit](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4424) は表を先に処理する。
-[numberOther](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4540) は既存の制御と脇の本文を先に除く。
-回り込み図版は [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4570) で自身の 1 と選択した本文の行数を数える。
-コードは [numberCode](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4627) で行の ID を増やす。
+本体の [numberUnit](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1012) は表を先に処理する。
+[numberOther](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1128) は既存の制御と脇の本文を先に除く。
+回り込み図版は [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1158) で自身の 1 と選択した本文の行数を数える。
+コードは [numberCode](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1218) で行の ID を増やす。
 
-回り込みの再試行の [rebuild](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5064) は、同じ入力、版面、環境、単位と幅を使う。
-本文の更新は [cuBesides だけの更新](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) であり、通常の単位、表、コード、既存の制御の格納値は変えない。
+回り込みの再試行の [rebuild](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1649) は、同じ入力、版面、環境、単位と幅を使う。
+本文の更新は [cuBesides だけの更新](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) であり、通常の単位、表、コード、既存の制御の格納値は変えない。
 この増分はその分類をモデル化するが、固定件数と本体の全分岐の一般的な対応は未証明である。
 
 ## 定理と公理

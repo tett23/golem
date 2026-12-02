@@ -8,7 +8,7 @@
 ## 対象と主張
 
 本文の末尾を保持するため、配置した行数から一行引いた上限で再試行する分岐を対象にする。
-本体は [Flow.hs](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5385) で、正の上限を超えた強制配置を再試行から除く。
+本体は [Flow/Build.hs](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1931) で、正の上限を超えた強制配置を再試行から除く。
 その後、残りの行数が要求した末尾の行数未満であり、採用数が先頭の最低数を超える場合に `count - 1` を渡す。
 モデルの `forcedPrefix` と `limitRank` は [Physical.lean](../../experiments/pagination-proof/Physical.lean#L3286)、対応する入口の述語は [RetryPrefix.lean](../../experiments/pagination-proof/RetryPrefix.lean#L188) にある。
 

@@ -7,9 +7,9 @@
 本体と公開 API は変更していない。
 この増分は、[全図版の所有段落の先頭 ID](0352-owned-global-dependencies.md) を使い、選ばれた所有段落の ID が最初の採番の表との合成後にも存在し、同じ値で残ることを示す。
 
-本体は [unitFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4970) で、所有段落の表を左、全単位の最初の採番で作る `baseFirsts` を右として `Map.union` する。
+本体は [unitFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1555) で、所有段落の表を左、全単位の最初の採番で作る `baseFirsts` を右として `Map.union` する。
 `baseFirsts` は採番数が増えた単位の開始 ID を記録し、図版の所有者自身も含む。
-再改行では [numberedLines へ渡す ID](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5148) や [採用済み行数を加える ID](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5301) を `Map.!` で取得する。
+再改行では [numberedLines へ渡す ID](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1733) や [採用済み行数を加える ID](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1891) を `Map.!` で取得する。
 この取得には、不在の結果同士が一致するだけでは足りない。
 
 モデルの `leftUnion` は、左の表に値があればその値を返し、不在のときだけ右の表を使う。

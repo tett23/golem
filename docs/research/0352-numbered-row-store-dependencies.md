@@ -13,7 +13,7 @@
 今回の四つの公開定理は任意の行の型、行列、開始番号を扱う。
 行の一意性は要求せず、同じ本文の行を複数含めても番号は異なることから、検索した位置の行が保たれると導く。
 
-本体の [numberFigure](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4651) は、各本文の行数だけ番号を進め、[4669 行](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4669) で旧表を優先する `Map.union` を使う。
+本体の [numberFigure](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1186) は、各本文の行数だけ番号を進め、[Flow/Build.hs の 1204 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1204) で旧表を優先する `Map.union` を使う。
 後勝ちの列の保存が、この union と常に同じとはしない。
 旧表優先の union は、旧表に値があればそれを返し、なければ新表を検索する式で表す。
 `Data.Map` ライブラリ自体を Lean へ移して検証したものではない。

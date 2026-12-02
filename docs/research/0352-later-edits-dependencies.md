@@ -22,7 +22,7 @@
 選択した接尾部の先頭から任意の数だけ更新しても、その段落を始める時点の同じ ID が、左優先の合成後にも存在する。
 本全体の初期の ID と一致することは要求しない。
 
-本体の [tryVerses](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5230) は、渡された段落列を順に更新する。
+本体の [tryVerses](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1820) は、渡された段落列を順に更新する。
 この増分は、そのような更新列を扱うモデルの条件を、選択列から導く部分を追加する。
 本体の全呼び出し元の列が、このモデルの選択した接尾部に対応することは引き続き未証明である。
 任意の有限列の一致を示すことと、実際の再試行が終了することも区別する。

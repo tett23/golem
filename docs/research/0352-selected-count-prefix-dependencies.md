@@ -18,7 +18,7 @@
 外側の全単位の寄与の保存を、任意の `Built` の生成経路から導いたわけではない。
 キーはこれまでのモデルと同じ Nat であり、Int のオーバーフローも対象に含めない。
 
-本体では [Map.adjust による更新](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) の後で、[besideFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4961) を作り直す。
+本体では [Map.adjust による更新](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) の後で、[besideFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1546) を作り直す。
 この走査が、選択したキーを順に読み、各本文の `cLines` の長さだけ次の ID を進める部分に対応する。
 現在のキー以外の本文の値を変更しないことから、前の本文の採番量を保つという接続を扱う。
 

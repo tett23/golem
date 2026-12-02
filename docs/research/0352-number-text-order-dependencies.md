@@ -7,7 +7,7 @@
 Lean 4.7.0 で、公開一般定理 5 本と補助定理の証明項を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 
-本体の [Flow.hs の numberText](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4742) は、既存の stanza、単一 stanza を入れた既存の箱、新しい stanza、通常の本文などで、追加する flow の形を変える。
+本体の [Flow/Build.hs の numberText](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1270) は、既存の stanza、単一 stanza を入れた既存の箱、新しい stanza、通常の本文などで、追加する flow の形を変える。
 既存 stanza の二経路は、それまでの verse の後へ新しい行の列を加える。
 新しい stanza と通常の経路は、既存の flow の後へ新しい flow を加える。
 開始の制御と keep-with-next は行を持たず、箱は内部の行の順序を変えない。

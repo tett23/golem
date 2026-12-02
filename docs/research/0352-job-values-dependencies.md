@@ -16,8 +16,8 @@
 さらに、job の初期状態に渡した値が、同じキーの格納表の値でもあることを示す。
 この最後の定理では、格納表との値の一致やキーの重複のなさを自由な前提として残さない。
 
-本体の [job](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4867) は図版の値を持ち、[新規生成の呼び出し](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4868) はその値を `composeBeside` へ渡す。
-`composeBeside` はその値の [pfExclusion](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4080) などを使う。
+本体の [job](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1451) は図版の値を持ち、[新規生成の呼び出し](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1452) はその値を `composeBeside` へ渡す。
+`composeBeside` はその値の [pfExclusion](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L271) などを使う。
 今回のモデルの値は任意の型であるが、本体の配置の全フィールドと callback の計算の一般的一致は証明していない。
 Map の内部と IO の意味論も残る。
 

@@ -24,7 +24,7 @@
 この条件はキー列の対応であり、読み戻した値の一致という結論を前提に置いたものではない。
 モデルの合法なジョブ列のキーは既に数値順だが、任意の未整列の入力と `Map.toAscList` の一致まで主張しない。
 
-本体の [buildFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4870) は、各ジョブの結果を連結して `Data.Map.Strict.fromList` へ渡す。
+本体の [buildFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1452) は、各ジョブの結果を連結して `Data.Map.Strict.fromList` へ渡す。
 [check-side-store-shape.sh](../../experiments/pagination-proof/check-side-store-shape.sh) は、この呼び出しと import の形を確認する。
 この検査は、実装の格納箇所とモデルの対象がずれた場合に停止するための検査である。
 テキストの形の比較を、Haskell の意味論や Map の内部の一般的な証明とは扱わない。

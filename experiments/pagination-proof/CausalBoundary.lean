@@ -18,7 +18,7 @@
    figure is the image of 2 by 3 pixels at a width of `w` zw: its length
    across the lines is 1.5 `w` zw, and the gap of 1zw (`wrap-gap`) is
    added to both its exclusion length and width (`exclusion`,
-   Flow.hs:3315).  A line or a figure has the id of the lines and the
+   Flow/Figures.hs:212).  A line or a figure has the id of the lines and the
    figures placed before it (`bUnitFirsts`), so the first line of a verse
    line (`ident`) is the number of them placed before the cursor.  A verse
    line not yet tried keeps the rows `composeBeside` composed.  A
@@ -72,7 +72,7 @@ where
       | _, _ => 0
     (count : Int) * pitch + following
 
-/-- `physicalSettings` (Flow.hs:853) for a column of `lines` grid lines. -/
+/-- `physicalSettings` (Flow/Build.hs:291) for a column of `lines` grid lines. -/
 def env (lines : Nat) : Env :=
   let cap : Int := ((lines : Int) - 1) * pitch + face
   { pagePitch := pitch, fontSize := face, capacity := cap, maxCapacity := cap, separator := pitch,

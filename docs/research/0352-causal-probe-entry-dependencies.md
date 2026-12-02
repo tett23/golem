@@ -123,7 +123,7 @@ flowchart TD
 前処理後の条件の削除、詩の試しの条件の削除、通常の段落の試しの入力の変更、詩の後の再帰の削除、次の番号の変更、`endWrap` の省略、試しの後の条件の削除、末尾の返却を新しい呼び出しに変える変更は、それぞれ検査に失敗した。
 追加する定理がない段階の名前の検査でも失敗を確認し、元の述語では 6 定理が成功した。
 
-本体は `Flow.hs:5233` の `probeNext` と同 5276 の `probeChain` に対応する。
+本体は [`Flow/Build.hs:1767`](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1767) の `probeNext` と同 [1810 行](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1810) の `probeChain` に対応する。
 前処理を進め、詩か通常の段落を試し、同じ段に必要な行が入り、残りの保持も調べる場合だけ次のプローブに進む。
 この呼び出し順を読み合わせたが、本体のすべての書式や組み直す状態との一般的な対応は残す。
 

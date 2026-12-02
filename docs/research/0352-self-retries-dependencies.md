@@ -7,8 +7,8 @@
 本体と公開 API は変更していない。
 [履歴後の一回の再改行](0352-history-first-dependencies.md) を、同じ対象を更新する任意の有限列へ接続する。
 
-本体の [paragraph](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5290) は `index` を外側から受け取り、内側の `parts` は同じキーの本文を更新する。
-[Map.adjust](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5299) と [継続](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5339) の間で、本文の行数は変わるが対象のキーは変わらない。
+本体の [paragraph](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1880) は `index` を外側から受け取り、内側の `parts` は同じキーの本文を更新する。
+[Map.adjust](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1889) と [継続](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1932) の間で、本文の行数は変わるが対象のキーは変わらない。
 この増分は、その固定したキーへの値の更新を関数の列で表す。
 
 最初に型の合う本文、現在の図版 job と選択から、任意の有限な再試行列の前後で対象の先頭 ID が一致することを導く。

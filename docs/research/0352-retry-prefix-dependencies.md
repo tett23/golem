@@ -7,7 +7,7 @@
 本体と `Physical.lean` は変更していない。
 この増分は、全行を採用した後で末尾の行を減らして試し直す分岐の、行数上限の減少を扱う。
 
-本体の [Flow.hs:5316](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5316) は、全行を採用しても次の段落が収まらなければ、末尾の保持行数を引いて試し直す。
+本体の [Flow/Build.hs:1909](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1909) は、全行を採用しても次の段落が収まらなければ、末尾の保持行数を引いて試し直す。
 モデルの `parts` は、この上限が以前の `limitRank` より小さいかを `h2` で検査する。
 今回の証明は、配置結果が元の行数を超えないことと、正の上限を与えた全行の配置結果がその上限を超えないことから、この減少を導く。
 上限の減少自体を前提にはしない。

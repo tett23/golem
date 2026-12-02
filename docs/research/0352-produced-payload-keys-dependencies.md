@@ -29,8 +29,8 @@ private の `tracePayload` は受け取った状態をそのまま返す。
 格納する組と選択キーの一致を、呼び出し側の自由な前提として残さない。
 ただし、本体の producer 全体とこのモデルとの一般的な対応は残る。
 
-本体の [composeBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4073) は、現在のキーに組んだ値と offset を付け、残りへ進む。
-[reusedBeside](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4855) は、選択したキーで前の表の値を読む。
+本体の [composeBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs#L264) は、現在のキーに組んだ値と offset を付け、残りへ進む。
+[reusedBeside](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1439) は、選択したキーで前の表の値を読む。
 [check-side-payload-shape.sh](../../experiments/pagination-proof/check-side-payload-shape.sh) は、両方の構築箇所の形を確認する。
 このテキストの比較を、本体全体の意味論の証明とは扱わない。
 

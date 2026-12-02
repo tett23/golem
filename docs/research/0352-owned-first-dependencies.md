@@ -23,10 +23,10 @@ job の所有者が現在の図版であること、cache の型、先行所有�
 また、先行する別の図版の本文を変えれば対象図版より前の採番増分は変わりうる。
 この場合でも、対象図版の選択外のキーに対する `none` が変わらないという限定した結論である。
 
-本体の [job の生成](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4867) は、現在の図版の表から選ぶ。
+本体の [job の生成](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1451) は、現在の図版の表から選ぶ。
 選択条件は最初の診断列が空で回り込みの exclusion があることであり、caption の本文の空判定ではない。
-[numberComposedFlow](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4914) は単位の採番後に、回り込み図版の本文の先頭 ID を加える。
-その [besideFirsts](../../modules/golem-typeset/src/Golem/Typeset/Flow.hs#L4966) の計算が、この増分の照合対象である。
+[numberComposedFlow](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1499) は単位の採番後に、回り込み図版の本文の先頭 ID を加える。
+その [besideFirsts](https://github.com/tett23/golem/blob/7d46769eb5ebc2817bacbb0d0ce4505d2707a286/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1551) の計算が、この増分の照合対象である。
 
 ## 定理と公理
 
