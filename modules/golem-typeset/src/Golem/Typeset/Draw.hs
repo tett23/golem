@@ -61,7 +61,6 @@ import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Text.Printf (printf)
 
-
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
 @printed@, and that for the screen, with the PDF/UA of [targets.pdf-screen],
 when it is given; without the PDF for print, its output intent is not read
