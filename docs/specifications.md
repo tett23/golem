@@ -808,6 +808,13 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
+  止まるときは、走っていたテストの名前とランタイムの心拍の行の後、`watchdog: aborting the process` の行の前に、子のプロセスとスレッドの行を書く（[docs/adr/0501](adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
+  Linux では、このプロセスを親に持つ子のプロセスごとに、`watchdog: child <pid> (<名前>) state <状態> wchan <wchan>` の行と、その子の各スレッドの `watchdog: child <pid> thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
+  子の後に、このプロセスの各スレッドの `watchdog: thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
+  子が無いときは、子の行の代わりに `watchdog: no child process` を一行書く。
+  子、一つの子のスレッド、このプロセスのスレッドは、それぞれ 64 までを書き、超えた数を `watchdog: <数> more child processes are not listed`、`watchdog: <数> more threads of <pid> are not listed`、`watchdog: <数> more threads of this process are not listed` の行で書く。
+  読めない値は `?` と書く。
+  `/proc/self/stat` を開けないとき（macOS など）は、`watchdog: no /proc, so the processes are not listed` の一行だけを書く。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
   golem-emet-test も木の全体を `watchTests 300` で包み、aarch64 の GHC の不具合（GHC の issue #28001）を避けるために、`localOption (NumThreads 1)` でテストを一つずつ走らせる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。
 - `Golem.TestSupport.CssCascade`：段落スタイルのアキのテストのために、`style.css` のカスケードを評価する小さな評価器（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md)）。

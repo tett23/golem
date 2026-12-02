@@ -302,6 +302,12 @@ A module that imports a module of another suite lists that module too in the `ot
 The `-threaded` suite `golem-driver-parallel-test` is wrapped in `watchTests` of `Golem.TestSupport.Watchdog` in `modules/golem-test-support`.
 A POSIX thread outside the Haskell runtime measures the wall-clock time; when a test runs for more than 300 seconds times the value of `GOLEM_RACE_TESTS`, or the process has not exited that long after its tests ended, it writes the names of the running tests and the heartbeat of the runtime to the standard error and stops the process with `abort()` ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
 
+Before it stops the process, the watchdog also writes the states of the child processes and the threads to the standard error.
+On Linux, for each child process whose parent is the process, it writes a line with the name, the state (`S`, `Z` and so on) and the kernel function the child sleeps in (`wchan`), followed by the lines of the threads of that child, and then the lines of the threads of the process itself.
+A child in state `Z` has ended, but the test has not received its exit status.
+A child in state `S` or `D` has not ended.
+With no child, it writes `watchdog: no child process`; on macOS, which has no `/proc`, it writes only the line `watchdog: no /proc, so the processes are not listed` ([docs/adr/0501](./docs/adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)).
+
 `golem-cli-test` is also wrapped in `watchTests 300`.
 The suite once stopped for 600 seconds in CI on aarch64, and the watchdog is applied to a suite once a stop is observed in it ([docs/adr/0117](./docs/adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)).
 
