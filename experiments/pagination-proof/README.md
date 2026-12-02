@@ -1762,20 +1762,22 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    図版にある最初の流れのキーも同じで、`keyAt` と `nextIn` は `rekey` のキーでも `itemOfC` と合う（`root_adr0352_i5_owners_keyAt`、`root_adr0352_i5_owners_nextIn`）。
    BookParts.hs の `flowSlotIds` が写した形のままであることは `check-jobs-runs-owners-shape.sh` で、`bare` が `flowSlotIds` と合うことは `JobsRunsOwnersBoundary.lean` の比較で確かめる。
    `OtherOk` を広げる `FlowModel` の変更の計画は、[流れごとのキーと単位ごとのキー](../../docs/research/0352-jobs-runs-owners-dependencies.md) に書いた。
+   `JobsRunsDecide.lean` は、ループの判断（図版の項目と、次の図版が項目の中にあるか）を、本体と同じく渡された表から `keyAt` と `nextIn` で読む写し `jobsFromK` と `itemJobsK` を定める。
+   完了した項目が前の図版の項目であること（`hdone`）をループの不変条件として運び、`m.Ok`、`hcont`、保持の性質のもとで、判断を `rekey` のキーで読む写しが `jobsFromT` と同じ値を返すことを示した（`root_adr0352_i5_decide_jobsFrom`）。
+   この形で、`root_adr0352_i5_flow_jobsFromT_inputs` の結論は、判断を表から読むループでも成り立つ（`root_adr0352_i5_decide_inputs`）。
+   写した行と Flow.hs の一致は `check-jobs-runs-decide-shape.sh` で確かめ、詳しくは [表から読むループの判断](../../docs/research/0352-jobs-runs-decide-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提は、次のとおりである。
    - 回り込みの図版でない単位の流れが自分の id をそのまま持ち、`FContinued` で始まらないこと（`OtherOk`）。
      回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿では成り立たない。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
-     ただし、`root_adr0352_i5_flow_jobsFromT_inputs` は写しのキーで述べているので、この前提はまだ残る。
+     ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。
      ただし、これは id を持つ流れの所有者がそれを出した単位であるという前提に立ち、自由な配置の `FContinued`（所有者が脇の段落）はその外にある。
-     また、完了した項目 `done` が前の図版の項目であること（`hdone`）は、ループの不変条件として運んでいない。
    - 回り込みの図版の範囲、`narrowCount`、最後の段落の保持（`Wrap.keep`）と、行の注と幅が本体のものであること。
    - 値の行の数を `size` が読むこと（`hset`）。
      本体の値は行の列なので、その型の上に `setLines` はない。
      `hset` を外すには、写しが値を行の数だけで読むことを示し、値の型を行の数に置き換える必要がある。
      ただし、写しの `emit t` は表 `t` を任意に読むので、これには `emit` の行と図版が値の行の数だけで決まることを前提か定理にする必要がある。
-   - ループが項目を読むたびに `root_adr0352_i5_inputs_keyAt` と `root_adr0352_i5_inputs_nextIn`（本体のキーでは `root_adr0352_i5_owners_keyAt` と `root_adr0352_i5_owners_nextIn`）を当てはめること。
    - 保持の写しが受け取る各流れの所有者が本体の `owner f` であることと、燃料が本体の再帰の回数以上のとき写しの `markBookParts` が本体と同じ値を返すこと。
    - 本体の各単位が写しの `UnitClass` のどれに当たるかと、各単位の id の数（前提 `hc : m.Classified units` が読む `units`）。
    - 最初の表のキーが `composeBeside` の与えるキーであること（`hfirst`）。

@@ -1355,6 +1355,22 @@ if grep -v -e '^$' -e "depends on axioms: \[propext, Classical.choice, Quot.soun
 fi
 echo "root ADR 0352 I5: the flows the loop reads keep their lines and figures under the keys of itemOwners"
 
+# The loop with its decisions read at the table, as jobsFrom and itemJobs
+# read them (keyAt, nextIn), returns what the copy with itemOf returns.
+jobsRunsDecide=$root/experiments/pagination-proof/JobsRunsDecide.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsDecide"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsDecide" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-decide-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsDecide.olean" "$jobsRunsDecide"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsDecideBoundary.lean" > "$tmp/jobs-runs-decide-axioms"
+if grep -v -e '^$' -e "depends on axioms: \[propext, Classical.choice, Quot.sound\]$" "$tmp/jobs-runs-decide-axioms"; then
+  echo "a theorem of $jobsRunsDecide depends on other axioms" >&2
+  exit 1
+fi
+echo "root ADR 0352 I5: the loop whose decisions read the keys of itemOwners at the table returns what the copy returns"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
