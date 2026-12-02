@@ -6645,5 +6645,142 @@ if ci_step "name: The threaded suites of golem-driver are under the watchdog (ro
   ng "root ADR 0500: ci.yml runs driver-watchdog.sh in the job of test-only-deps.sh"
 fi
 
+# ---------------------------------------------------------------- root ADR 0497
+
+# split_modules ROOT: the modules split from Golem.Eval.File,
+# Golem.Project.Style and Golem.Typeset.Flow (root ADR 0497 I3). Once a
+# package has a module PREFIX.X, the module PREFIX is gone from its .cabal
+# and its source; every PREFIX.X declares something and re-exports no
+# module; and every PREFIX.X in exposed-modules is imported by a Haskell file
+# under ROOT/modules outside the source of the library (another package, or
+# a test suite of the package). Each finding goes to stdout; exit code 1
+# when there is one.
+split_modules() {
+  sm_root=$1 sm_bad=0
+  for sm_pair in golem-eval:Golem.Eval.File golem-project:Golem.Project.Style golem-typeset:Golem.Typeset.Flow; do
+    sm_pkg=${sm_pair%%:*} sm_prefix=${sm_pair#*:}
+    sm_cabal=$sm_root/modules/$sm_pkg/$sm_pkg.cabal
+    [ -f "$sm_cabal" ] || continue
+    # "exposed|other MODULE" and "src DIR" of the library stanza
+    awk '
+      /^[^ \t-]/ { lib = ($1 == "library") ; field = ""; next }
+      !lib { next }
+      {
+        line = $0
+        if (match(line, /^[ \t]+[A-Za-z-]+:/)) {
+          name = substr(line, RSTART, RLENGTH); gsub(/[ \t:]/, "", name)
+          field = name; line = substr(line, RSTART + RLENGTH)
+        }
+        n = split(line, w, /[ \t,]+/)
+        for (i = 1; i <= n; i++) {
+          if (w[i] == "") continue
+          if (field == "exposed-modules") print "exposed " w[i]
+          else if (field == "other-modules") print "other " w[i]
+          else if (field == "hs-source-dirs") print "src " w[i]
+        }
+      }' "$sm_cabal" >"$WORK/sm-fields"
+    grep -q "^[a-z]* $sm_prefix\\." "$WORK/sm-fields" || continue
+    sm_src=$(awk '$1 == "src" { print $2; exit }' "$WORK/sm-fields")
+    sm_dir=$sm_root/modules/$sm_pkg/$sm_src
+    sm_path=$(printf '%s' "$sm_prefix" | tr . /)
+    if grep -q "^[a-z]* $sm_prefix\$" "$WORK/sm-fields" || [ -f "$sm_dir/$sm_path.hs" ]; then
+      echo "root ADR 0497 I3: $sm_pkg still has $sm_prefix"
+      sm_bad=1
+    fi
+    for sm_m in $(awk -v p="$sm_prefix." '($1 == "exposed" || $1 == "other") && index($2, p) == 1 { print $2 }' "$WORK/sm-fields"); do
+      sm_file=$sm_dir/$(printf '%s' "$sm_m" | tr . /).hs
+      if [ ! -f "$sm_file" ]; then
+        echo "root ADR 0497 I3: $sm_m has no source"
+        sm_bad=1
+        continue
+      fi
+      # the export list, and whether a line at column 0 declares something
+      awk '
+        /^\{-/ && !/-\}/ { c = 1; next }
+        c { if (/-\}/) c = 0; next }
+        /^module / { h = 1 }
+        h { print "H " $0; if ($0 ~ /^where/ || $0 ~ /[ \t)]where[ \t]*$/) h = 0; next }
+        /^(import |--|\{-|[ \t]|$)/ { next }
+        { print "D"; exit }' "$sm_file" >"$WORK/sm-module"
+      if ! grep -q '^D$' "$WORK/sm-module"; then
+        echo "root ADR 0497 I3: $sm_m declares nothing"
+        sm_bad=1
+      fi
+      if grep '^H ' "$WORK/sm-module" | sed 's/^H //' | sed '1s/^module [^ (]*//' | grep -Eq '(^|[(,[:space:]])module[[:space:]]'; then
+        echo "root ADR 0497 I3: $sm_m re-exports a module"
+        sm_bad=1
+      fi
+      if grep -q "^exposed $sm_m\$" "$WORK/sm-fields"; then
+        sm_found=$(find "$sm_root/modules" -name '*.hs' ! -path "$sm_dir/*" -exec grep -lE "^import[[:space:]]+(qualified[[:space:]]+)?$sm_m([[:space:]]|\$|\\()" {} + 2>/dev/null | head -1)
+        if [ -z "$sm_found" ]; then
+          echo "root ADR 0497 I3: $sm_m is exposed but only its library imports it"
+          sm_bad=1
+        fi
+      fi
+    done
+  done
+  return "$sm_bad"
+}
+
+: >"$WORK/in"
+run split_modules "$HERE/../.."
+expect "root ADR 0497 I3: the split modules of the repository" 0
+
+# a fixture: golem-eval with Golem.Eval.File.A (exposed, imported by a test)
+# and Golem.Eval.File.B (internal); sm_cabal EXPOSED OTHER writes the .cabal
+# with those modules (separated by spaces)
+SM=$WORK/split-modules
+sm_cabal() {
+  {
+    printf 'cabal-version: 3.0\nname:          golem-eval\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:\n'
+    for m in $1; do printf '    %s\n' "$m"; done
+    if [ -n "$2" ]; then
+      printf '  other-modules:\n'
+      for m in $2; do printf '    %s\n' "$m"; done
+    fi
+    printf '\ntest-suite golem-eval-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n'
+  } >"$SM/modules/golem-eval/golem-eval.cabal"
+}
+sm_fixture() {
+  rm -rf "$SM"
+  mkdir -p "$SM/modules/golem-eval/src/Golem/Eval/File" "$SM/modules/golem-eval/test"
+  sm_cabal Golem.Eval.File.A Golem.Eval.File.B
+  printf 'module Golem.Eval.File.A\n  ( a,\n  )\nwhere\n\nimport Golem.Eval.File.B\n\na :: Int\na = b\n' >"$SM/modules/golem-eval/src/Golem/Eval/File/A.hs"
+  printf '{- | B.\n-}\nmodule Golem.Eval.File.B (b) where\n\nb :: Int\nb = 1\n' >"$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
+  printf 'module Main (main) where\n\nimport Golem.Eval.File.A (a)\n\nmain :: IO ()\nmain = print a\n' >"$SM/modules/golem-eval/test/Main.hs"
+}
+sm_fixture
+run split_modules "$SM"
+expect "root ADR 0497 I3: an exposed module a test imports and an internal module pass" 0
+sm_fixture
+printf 'module Golem.Eval.File where\n\nx :: Int\nx = 1\n' >"$SM/modules/golem-eval/src/Golem/Eval/File.hs"
+run split_modules "$SM"
+expect "root ADR 0497 I3: the source of the original module is left" 1 "root ADR 0497 I3: golem-eval still has Golem.Eval.File"
+sm_fixture
+sm_cabal "Golem.Eval.File Golem.Eval.File.A" Golem.Eval.File.B
+run split_modules "$SM"
+expect "root ADR 0497 I3: the original module is left in the .cabal" 1 "root ADR 0497 I3: golem-eval still has Golem.Eval.File"
+sm_fixture
+printf 'module Golem.Eval.File.A\n  ( module Golem.Eval.File.B,\n  )\nwhere\n\nimport Golem.Eval.File.B\n' >"$SM/modules/golem-eval/src/Golem/Eval/File/A.hs"
+run split_modules "$SM"
+expect "root ADR 0497 I3: a module that only re-exports a module" 1 "root ADR 0497 I3: Golem.Eval.File.A declares nothing
+root ADR 0497 I3: Golem.Eval.File.A re-exports a module"
+sm_fixture
+printf 'module Golem.Eval.File.A (a, module Golem.Eval.File.B) where\n\nimport Golem.Eval.File.B\n\na :: Int\na = b\n' >"$SM/modules/golem-eval/src/Golem/Eval/File/A.hs"
+run split_modules "$SM"
+expect "root ADR 0497 I3: a module that declares a name and re-exports a module" 1 "root ADR 0497 I3: Golem.Eval.File.A re-exports a module"
+sm_fixture
+rm "$SM/modules/golem-eval/test/Main.hs"
+run split_modules "$SM"
+expect "root ADR 0497 I3: an exposed module that only its library imports" 1 "root ADR 0497 I3: Golem.Eval.File.A is exposed but only its library imports it"
+sm_fixture
+sm_cabal "Golem.Eval.File.A Golem.Eval.File.B" ""
+run split_modules "$SM"
+expect "root ADR 0497 I3: an exposed module imported only inside its library" 1 "root ADR 0497 I3: Golem.Eval.File.B is exposed but only its library imports it"
+sm_fixture
+rm "$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
+run split_modules "$SM"
+expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR 0497 I3: Golem.Eval.File.B has no source"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

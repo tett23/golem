@@ -4,7 +4,7 @@ module NoteSpec (tests) where
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
 import Golem.Project.Style (defaultStyle, paraLineBreaks)
 import Golem.Syntax

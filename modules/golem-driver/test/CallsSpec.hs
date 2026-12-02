@@ -18,7 +18,7 @@ import Golem.Doc.IR
 import Golem.DocGen (genDocument, genInline)
 import Golem.Driver
 import Golem.Emet.IR (decodeBlocks, decodeInlines, encodeBlocks, encodeInlines, runEnc)
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
 import Hedgehog (forAll, property, (===))

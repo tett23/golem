@@ -7,7 +7,7 @@ module DiagnosticSitesSpec (tests) where
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Project.Style (LineBreaks (..))
 import Support
 import Test.Tasty

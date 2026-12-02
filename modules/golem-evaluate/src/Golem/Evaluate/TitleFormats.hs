@@ -23,7 +23,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble (Book (..), HeadingInfo (..))
 import Golem.Eval.Expr (embedValue)
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Eval.Value (Value, projectVarValues, typeName)
 import Golem.Evaluate.ProjectVars (lookupProjectVar)
 import Golem.Numerals.Numbering (TitlePiece (..))

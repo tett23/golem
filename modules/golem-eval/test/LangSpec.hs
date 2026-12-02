@@ -7,7 +7,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
-import Golem.Eval.File
+import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Project.Style (LineBreaks (..))
 import Golem.Syntax
 import Support

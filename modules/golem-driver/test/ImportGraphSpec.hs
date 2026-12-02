@@ -10,7 +10,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR (Document)
 import Golem.Driver
-import Golem.Eval.File (EvalResult (..))
+import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Syntax
 import Support (codesOf, withChapters)
 import System.Directory (createDirectoryIfMissing, createFileLink)

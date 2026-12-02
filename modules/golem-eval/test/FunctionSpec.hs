@@ -11,7 +11,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), Usage (..))
 import Golem.Eval.Functions
 import Golem.Eval.Value
 import Golem.Syntax

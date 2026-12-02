@@ -10,7 +10,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Expr (evalExpr, plainEnv)
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Eval.Value
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A

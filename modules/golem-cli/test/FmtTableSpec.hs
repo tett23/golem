@@ -9,7 +9,7 @@ import Data.List (isInfixOf, sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Eval.File (parseCsv, parseTsv)
+import Golem.Eval.File.Table (parseCsv, parseTsv)
 import Golem.Fmt (formatTable)
 import Golem.Syntax (FileId (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)

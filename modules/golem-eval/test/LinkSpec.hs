@@ -4,7 +4,7 @@ module LinkSpec (tests) where
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..))
 import Golem.Syntax
 import Support
 import Test.Tasty

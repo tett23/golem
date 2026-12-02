@@ -13,7 +13,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Eval.File
+import Golem.Eval.File.Context (EvalContext (..), PluginHook (..), VarImports (..), noPlugins)
 import Golem.Eval.Functions
 import Golem.Eval.Value
 import Golem.Syntax

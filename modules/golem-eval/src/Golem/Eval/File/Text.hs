@@ -1,0 +1,253 @@
+{- | The characters for the output, the newlines and the line style of
+the evaluation of a file (root ADR 0497).
+-}
+module Golem.Eval.File.Text
+  ( paragraphBlocks,
+    unwritableText,
+    joinSoftBreaks,
+    isSoftBreak,
+    isHardBreak,
+    normalizeBlock,
+    isStyleCommand,
+    nextStyleName,
+    builtinCommand,
+    isLangCommand,
+  )
+where
+
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Doc.IR
+import Golem.Parser.AST qualified as A
+import Golem.Parser.SourceSettings
+import Golem.Syntax
+
+{- | G02089 at each string of the IR with a character that cannot be
+written to the output (docs/adr ADR 0042): the text of paragraphs,
+headings, lists, table cells, code, figures and notes, whatever the
+target. One for each string, naming its first such character; the lines
+of a code block are one string at the block.
+-}
+unwritableText :: Document -> [Diagnostic]
+unwritableText = concatMap blockDiags . docBlocks
+  where
+    at sp t = case firstUnwritable t of
+      Just c -> [diagnostic "G02089" Error sp ("出力に書けない文字（" <> codePointText c <> "）があります")]
+      Nothing -> []
+    blockDiags (Block sp _ _ b) = case b of
+      Paragraph _ is -> inlines is
+      Heading _ attrs is -> maybe [] inlines (haTocTitle attrs) <> inlines is
+      BulletList items -> concatMap (concatMap blockDiags . itemBlocks) items
+      OrderedList items -> concatMap (concatMap blockDiags . itemBlocks) items
+      DefList groups -> concat [concatMap inlines (dgTerms g) <> concatMap (concatMap blockDiags) (dgDefs g) | g <- groups]
+      TableBlock t -> maybe [] inlines (tableCaption t) <> concatMap inlines (tableHeader t) <> concatMap (concatMap inlines) (tableRows t)
+      CodeBlock c -> maybe [] (at sp) (codeFile c) <> maybe [] inlines (codeCaption c) <> at sp (codeText c)
+      FigureBlock f -> at sp (figAlt f) <> concatMap blockDiags (figCaption f)
+      ChannelOutput _ -> []
+      ForcedBreak _ -> []
+      PageControl _ -> []
+      BlankLines _ -> []
+      Separator _ -> []
+      FrameBlock _ bs -> concatMap blockDiags bs
+    inlines :: [InlineF r] -> [Diagnostic]
+    inlines = concatMap inline
+    inline :: InlineF r -> [Diagnostic]
+    inline = \case
+      Text sp t -> at sp t
+      Ruby sp _ segs -> concat [inlines (rsBase g) <> maybe [] (at sp) (rsReading g) <> maybe [] (at sp) (rsOtherReading g) | g <- segs]
+      Kenten _ _ xs -> inlines xs
+      Color _ _ xs -> inlines xs
+      CharStyle _ _ xs -> inlines xs
+      Tcy sp (TcyLiteral t) -> at sp t
+      Tcy _ (TcyNumber _) -> []
+      Warichu sp t -> at sp t
+      Upright sp t -> at sp t
+      Note _ _ _ bs -> concatMap inlines (noteParagraphs bs)
+      Sidenote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
+      Endnote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
+      IndexMark sp e -> concatMap (at sp) (ieTerms e <> ieReadings e <> case ieKind e of IndexSee _ ts -> ts; _ -> [])
+      ProofComment sp t -> at sp t
+      Number {} -> []
+      Ref {} -> []
+      Deferred {} -> []
+      -- the text of a page is written (docs/adr/0266)
+      Cite sp items -> concat [at sp t | Just (Locator _ (LocText t)) <- map citLocator items] <> inlines (citeInlines items)
+      LineBreak {} -> []
+      Aki {} -> []
+      Fill {} -> []
+      ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
+      Link _ _ xs -> inlines xs
+      Lang _ _ xs -> inlines xs
+      Resolved _ _ _ xs -> inlines xs
+      Distribute _ _ xs -> inlines xs
+
+{- | 'A.SoftBreak' removed and the neighbouring 'A.Text' joined into one,
+whose span covers both (docs/adr ADR 0003). Inlines nested in commands
+are joined too.
+-}
+joinSoftBreaks :: [A.Located A.Inline] -> [A.Located A.Inline]
+joinSoftBreaks = mergeLocated . dropSoft False . map nestedInline
+  where
+    -- 'A.HardBreak' stays (docs/adr ADR 0016), and so does a newline right
+    -- after it: the line after the hard break is empty, which the
+    -- evaluation reports
+    dropSoft afterHard = \case
+      [] -> []
+      (x : rest)
+        | isSoftBreak x && not afterHard -> dropSoft False rest
+        | otherwise -> x : dropSoft (isHardBreak x) rest
+
+isSoftBreak :: A.Located A.Inline -> Bool
+isSoftBreak (A.Located _ A.SoftBreak) = True
+isSoftBreak _ = False
+
+isHardBreak :: A.Located A.Inline -> Bool
+isHardBreak (A.Located _ A.HardBreak) = True
+isHardBreak _ = False
+
+mergeLocated :: [A.Located A.Inline] -> [A.Located A.Inline]
+mergeLocated (A.Located a (A.Text x) : A.Located b (A.Text y) : rest) =
+  mergeLocated (A.Located (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (A.Text (x <> y)) : rest)
+mergeLocated (x : rest) = x : mergeLocated rest
+mergeLocated [] = []
+
+-- | The newlines inside an inline (its slots and arguments) are dropped.
+nestedInline :: A.Located A.Inline -> A.Located A.Inline
+nestedInline (A.Located sp i) = A.Located sp $ case i of
+  A.Command n args slots -> A.Command n (map normalizeArg args) (map joinSoftBreaks slots)
+  other -> other
+
+normalizeArg :: A.Located A.Argument -> A.Located A.Argument
+normalizeArg (A.Located sp a) = A.Located sp $ case a of
+  A.Positional v -> A.Positional (argV v)
+  A.Keyword k v -> A.Keyword k (argV v)
+  other -> other
+  where
+    argV = \case
+      A.CommandArg x -> A.CommandArg (nestedInline x)
+      v -> v
+
+{- | Every inline sequence of a block with its newlines dropped, except the
+paragraphs a paragraph style is given to, which keep them at the top
+level (docs/adr ADR 0005): the paragraphs of the body of @style, of its
+lists and of the @lang and groups in it (root ADR 0460), and the next
+paragraph of a group, which the line style splits when the group is
+evaluated (root ADR 0459). The bodies of @style and @figure are told by
+the built-in command they call (root ADR 0471).
+-}
+normalizeBlock :: (Text -> Bool) -> A.Located A.Block -> A.Located A.Block
+normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
+  A.Paragraph is -> A.Paragraph (joinSoftBreaks is)
+  A.Heading l is -> A.Heading l (joinSoftBreaks is)
+  A.BulletList items -> A.BulletList (map (map normalize) items)
+  A.OrderedList items -> A.OrderedList (map (map normalize) items)
+  A.DefList gs -> A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map normalize) ds) | A.DefGroup ts ds <- gs]
+  A.Table al h rows -> A.Table al (map joinSoftBreaks h) (map (map joinSoftBreaks) rows)
+  A.BlockCommand n args body
+    | builtinCommand isBuiltin lb == Just "style" -> A.BlockCommand n (map normalizeArg args) (map (styledBlock isBuiltin) body)
+    -- the newlines of a caption are left to the paragraph style caption (docs/adr/0367)
+    | builtinCommand isBuiltin lb == Just "figure" -> A.BlockCommand n (map normalizeArg args) (map captionBody body)
+    | otherwise -> A.BlockCommand n (map normalizeArg args) (map normalize body)
+  A.Attributed cs t
+    | any (isStyleCommand isBuiltin) cs -> A.Attributed (map (styledBlock isBuiltin) cs) (styledBlock isBuiltin <$> t)
+    | otherwise -> A.Attributed (map normalize cs) (nextBody <$> t)
+  -- Boundaries are fixed already; the receiver still decides how internal newlines are drawn.
+  A.Fenced closed bs -> A.Fenced closed (map (styledBlock isBuiltin) bs)
+  other -> other
+  where
+    normalize = normalizeBlock isBuiltin
+    captionBody = \case
+      A.Located psp (A.Paragraph is) -> A.Located psp (A.Paragraph (map nestedInline is))
+      other -> normalize other
+    nextBody = \case
+      A.Located psp (A.Paragraph is) -> A.Located psp (A.Paragraph (map nestedInline is))
+      other -> normalize other
+
+{- | A block of the body of @style, its paragraphs with their newlines
+(root ADR 0460): those of lists, definitions, @lang, groups and the
+blocks between ::: lines too. The built-in @lang alone (root ADR 0471).
+-}
+styledBlock :: (Text -> Bool) -> A.Located A.Block -> A.Located A.Block
+styledBlock isBuiltin lb@(A.Located sp b) = case b of
+  A.Paragraph is -> A.Located sp (A.Paragraph (map nestedInline is))
+  A.BulletList items -> A.Located sp (A.BulletList (map (map styled) items))
+  A.OrderedList items -> A.Located sp (A.OrderedList (map (map styled) items))
+  A.DefList gs -> A.Located sp (A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map styled) ds) | A.DefGroup ts ds <- gs])
+  A.BlockCommand n args body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) (map styled body))
+  A.Attributed cs t -> A.Located sp (A.Attributed (map styled cs) (styled <$> t))
+  A.Fenced closed bs -> A.Located sp (A.Fenced closed (map styled bs))
+  _ -> normalizeBlock isBuiltin lb
+  where
+    styled = styledBlock isBuiltin
+
+-- | A block that calls the built-in @style (root ADR 0471).
+isStyleCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
+isStyleCommand isBuiltin c = builtinCommand isBuiltin c == Just "style"
+
+{- | Normalize paragraph boundaries before binding bodies (root ADR 0473).
+Only the source paragraph separator and hard breaks determine the boundary;
+command names, paragraph styles and the next style are not inputs.
+-}
+paragraphBlocks :: SourceSettings -> [A.Located A.Block] -> [A.Located A.Block]
+paragraphBlocks source = concatMap normalize
+  where
+    normalize lb@(A.Located sp value) = case value of
+      A.Paragraph is | ssParagraphSeparator source == LineSeparated -> splitParagraph is
+      A.BulletList items -> [A.Located sp (A.BulletList (map (paragraphBlocks source) items))]
+      A.OrderedList items -> [A.Located sp (A.OrderedList (map (paragraphBlocks source) items))]
+      A.DefList groups -> [A.Located sp (A.DefList [A.DefGroup terms (map (paragraphBlocks source) definitions) | A.DefGroup terms definitions <- groups])]
+      A.BlockCommand name args body -> [A.Located sp (A.BlockCommand name args (paragraphBlocks source body))]
+      A.Fenced closed body -> [A.Located sp (A.Fenced closed (paragraphBlocks source body))]
+      A.Attributed commands target ->
+        let commands' = paragraphBlocks source commands
+         in case maybe [] normalize target of
+              [] -> [A.Located sp (A.Attributed commands' Nothing)]
+              first : rest -> A.Located (mkSpan (spanFile sp) (spanStart sp) (spanEnd (A.locSpan first))) (A.Attributed commands' (Just first)) : rest
+      _ -> [lb]
+
+{- | The lines of a paragraph as paragraphs: spaces and tabs at the start of
+each line are not text (the ideographic space is), and a line left empty
+is dropped.
+-}
+splitParagraph :: [A.Located A.Inline] -> [A.Located A.Block]
+splitParagraph = concatMap paragraph . chunks
+  where
+    chunks xs = case break isSoftBreak xs of
+      (l, []) -> [l]
+      (l, _ : rest) -> l : chunks rest
+    -- the escapes are text before the spaces are dropped (golem-parser ADR 0010)
+    paragraph l = case trimStart (A.plainEscapes l) of
+      [] -> []
+      is@(A.Located first _ : _) ->
+        let A.Located lastSp _ = last is
+         in [A.Located (mkSpan (spanFile first) (spanStart first) (spanEnd lastSp)) (A.Paragraph is)]
+    trimStart = \case
+      (A.Located tsp (A.Text t) : rest) ->
+        let t' = T.dropWhile (\c -> c == ' ' || c == '\t') t
+            -- the characters dropped are one byte each
+            tsp' = mkSpan (spanFile tsp) (spanStart tsp + T.length t - T.length t') (spanEnd tsp)
+         in [A.Located tsp' (A.Text t') | not (T.null t')] <> rest
+      is -> is
+
+{- | The name of the @style the evaluation makes for a next-style
+(docs/adr/0374), which no name written can be: it calls the built-in
+@style whatever the file overrides (root ADR 0471 I8).
+-}
+nextStyleName :: Text
+nextStyleName = "@style"
+
+{- | The built-in block command a block calls: its name, and style for the
+@style of a next-style; Nothing for a block that is no block command, or
+one whose name is overridden where it is (root ADR 0471).
+-}
+builtinCommand :: (Text -> Bool) -> A.Located A.Block -> Maybe Text
+builtinCommand isBuiltin = \case
+  A.Located _ (A.BlockCommand (A.Located _ n) _ _)
+    | not (isBuiltin n) -> Nothing
+    | n == nextStyleName -> Just "style"
+    | otherwise -> Just n
+  _ -> Nothing
+
+-- | A block that calls the built-in @lang (root ADR 0471).
+isLangCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
+isLangCommand isBuiltin c = builtinCommand isBuiltin c == Just "lang"
