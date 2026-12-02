@@ -20,6 +20,10 @@ import Test.Tasty
 import Test.Tasty.HUnit
 import TextOutputSpec (textOutputTests)
 
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
+
 main :: IO ()
 main = enterPackageDirectory >> defaultMain tests
 

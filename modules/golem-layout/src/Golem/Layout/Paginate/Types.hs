@@ -28,7 +28,6 @@ module Golem.Layout.Paginate.Types
     StartOf (..),
     Part (..),
     AvoidAt,
-    noAvoid,
     clearFrom,
     Spot (..),
   )
@@ -365,10 +364,6 @@ first position to the position after it, in the positions of the slots.
 A block whose positions overlap a range is placed from its end.
 -}
 type AvoidAt position = Int -> Int -> ColumnSetAt position -> Int -> [(position, position)]
-
--- | No area: the pagination of the pages without frames of wrap around.
-noAvoid :: AvoidAt position
-noAvoid _ _ _ _ = []
 
 {- | The first position from @u@ where a block of extent @n@ overlaps none
 of the areas (root ADR 0456): past the end of each area it overlaps.

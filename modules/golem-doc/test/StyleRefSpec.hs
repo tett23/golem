@@ -1,6 +1,7 @@
 -- | The paragraph style of a paragraph with the keys of @style (root ADR 0467).
 module StyleRefSpec (tests) where
 
+import CborDecode (decodeDocument)
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Data.ByteString (ByteString)

@@ -18,7 +18,7 @@ import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
 import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
-import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), citeItem, noteBody, plainTable, tableCaption)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), noteBody, plainTable, tableCaption)
 import Golem.Driver
 import Golem.Eval.File (EvalResult (..))
 import Golem.Evaluate (loadBibliographyRecords)
@@ -35,13 +35,18 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style (parseStyle)
 import Golem.Syntax
-import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, layoutPdfUnnumbered, tocPage)
+import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), bibliographyLines, indexLineInlines, indexLines, layoutPdf, tocPage)
+import Golem.Typeset.Flow (Built (..), Settled (..), numberPages, settlePages)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath (takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
+
+-- | An item of a key alone, a helper of the tests (root ADR 0495).
+citeItem :: T.Text -> CiteItem r
+citeItem k = CiteItem k Nothing [] []
 
 -- | The numbers of inlines, those of the page numbers of the index inside their links (docs/adr/0267) too.
 numbersIn :: [Inline] -> [Rational]
@@ -434,7 +439,7 @@ bibliographyFormatTests =
           either (assertFailure . show) pure result
       | (name, channel, atChapterEnd, vertical, keeps) <- [(name, channel, atChapterEnd, vertical, False) | (name, channel, atChapterEnd) <- [("footnotes", FootnoteChannel, False), ("chapter notes", FootnoteChannel, True), ("endnotes", EndnoteChannel, False)], vertical <- [False, True]] <> [("sidenotes", SidenoteChannel, False, False, False), ("kept sidenotes", SidenoteChannel, False, False, True)]
       ],
-    testCase "root ADR 0470 I5: final page-local first-note notation ranges stop PDF generation" $
+    testCase "root ADR 0470 I5 root ADR 0495 I3: final page-local first-note notation ranges stop PDF generation" $
       forM_ [(50, False, True), (51, False, True), (51, True, True), (51, False, False)] $ \(targetNumber, resetPage, usePieces) -> do
         let style = replaceIn "size = \"A5\"" "size = { width = \"841mm\", height = \"1189mm\" }" (replaceIn "lines = 30" "lines = 150" horizontalStyle) <> "\n[notes]\nnumbering='page'\n"
         result <- withMiniInput fakeProvider miniManifest style "seed" [] $ \input geom fonts -> do
@@ -447,9 +452,10 @@ bibliographyFormatTests =
               piece = CiteNoteNumber target targetNumber (Just "circled") Nothing
               prepared = Map.singleton (NoteCitationContext target FootnoteChannel (if usePieces then targetNumber + 1 else 999) 0) (citation, items, [piece])
               book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing nodes)]], bookNoteCitationPieces = prepared}
-          initial <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
-          unless resetPage (length (plPages initial) @?= 1)
-          final <- layoutPdf input {piBook = book} geom fonts
+          -- the pages settled before the notes are numbered per page, then numbered on them as the product does
+          initial@(Settled _ _ _ initialPages) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          unless resetPage (length initialPages @?= 1)
+          let final = numberPages initial
           if targetNumber == 50 || resetPage || not usePieces
             then do
               layout <- either (assertFailure . show) pure final
@@ -461,7 +467,7 @@ bibliographyFormatTests =
                 map diagSpan ds @?= [mkSpan (piStyleFile input) 0 0]
               Right _ -> assertFailure "an actual first-note number outside circled must stop the PDF"
         either (assertFailure . show) pure result,
-    testCase "root ADR 0470 I5: note-local ordinals retain deferred first-note targets during page renumbering" $ do
+    testCase "root ADR 0470 I5 root ADR 0495 I3: note-local ordinals retain deferred first-note targets during page renumbering" $ do
       result <- withMiniInput fakeProvider miniManifest (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[notes]\nnumbering='page'\n") "seed" [] $ \input geom fonts -> do
         let original = piBook input
             fid = case bookDocs original of Document file _ : _ -> file; _ -> FileId 0
@@ -475,17 +481,18 @@ bibliographyFormatTests =
             reference = [CiteNoteNumber target 2 Nothing (Just "2")]
             table = Map.fromList [(NoteCitationContext target FootnoteChannel n occurrence, (citation, items, pieces)) | (n, occurrence, pieces) <- [(2, 0, [CiteText "FIRST"]), (2, 1, reference), (3, 0, reference)]]
             book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing source)]], bookNoteCitationPieces = table}
-            allLines layout = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems (plLines layout)]
-            references layout = [(mnNumber number, bcText box) | line <- allLines layout, Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber markBox]]
-            calls layout = length [() | line <- allLines layout, Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number <- [mbNumber markBox], mnCall number]
-        initial <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
-        numbered <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
-        references initial @?= [(2, "2"), (2, "2")]
-        references numbered @?= [(1, "1"), (1, "1")]
-        calls initial @?= 3
-        calls numbered @?= 3
+            allLines lines' = concat [slLine sl : concatMap snd (slNotes sl) | sl <- Map.elems lines']
+            references lines' = [(mnNumber number, bcText box) | line <- allLines lines', Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber markBox]]
+            calls lines' = length [() | line <- allLines lines', Box _ box <- lineItems line, Just markBox <- [bcMark box], Just number <- [mbNumber markBox], mnCall number]
+        -- the lines settled before the notes are numbered per page, and those numbered on them
+        initial@(Settled _ _ built _) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+        numbered <- either (assertFailure . show) pure (numberPages initial)
+        references (bLines built) @?= [(2, "2"), (2, "2")]
+        references (plLines numbered) @?= [(1, "1"), (1, "1")]
+        calls (bLines built) @?= 3
+        calls (plLines numbered) @?= 3
       either (assertFailure . show) pure result,
-    testCase "root ADR 0470 I5: shared-span first notes retain S1 identity, page renumbering and non-page-local fallbacks" $
+    testCase "root ADR 0470 I5 root ADR 0495 I3: shared-span first notes retain S1 identity, page renumbering and non-page-local fallbacks" $
       forM_ [("page", False), ("book", False), ("page", True)] $ \(numbering, endnotes) -> do
         result <- withMiniInput fakeProvider miniManifest (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[notes]\nnumbering='" <> numbering <> "'\n") "seed" [] $ \input geom fonts -> do
           let original = piBook input
@@ -497,18 +504,19 @@ bibliographyFormatTests =
               content = [Text target "始", note target 1 Nothing (noteBody target [Text target "first"]), LineBreak target] <> filler <> [Text target "次", note target 2 Nothing (noteBody target [Text target "second"]), LineBreak target, Text citation "参[", Cite citation [citeItem "a"], Text citation "/", Cite citation [citeItem "b"], Text citation "]"]
               pieces = Map.singleton citation [([citeItem "a"], [CiteNoteNumber target 1 (Just "kanji") (Just "一")]), ([citeItem "b"], [CiteNoteNumber target 2 (Just "kanji") (Just "二")])]
               book = original {bookDocs = [Document fid [Block target Nothing Nothing (Paragraph Nothing content)]], bookCitationPieces = pieces}
-              deferred layout = [(mnNumber number, bcText box) | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber mark]]
-              calls layout = length [() | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number <- [mbNumber mark], mnCall number]
-              text layout = T.concat [bcText box | sl <- Map.elems (plLines layout), Box _ box <- lineItems (slLine sl)]
+              deferred lines' = [(mnNumber number, bcText box) | sl <- Map.elems lines', Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number@CiteNoteMarkNumber {} <- [mbNumber mark]]
+              calls lines' = length [() | sl <- Map.elems lines', Box _ box <- lineItems (slLine sl), Just mark <- [bcMark box], Just number <- [mbNumber mark], mnCall number]
+              text lines' = T.concat [bcText box | sl <- Map.elems lines', Box _ box <- lineItems (slLine sl)]
               pageLocal = numbering == "page" && not endnotes
-          unnumbered <- layoutPdfUnnumbered input {piBook = book} geom fonts >>= either (assertFailure . show) pure
-          deferred unnumbered @?= if pageLocal then [(1, "一"), (2, "二")] else []
-          numberedLayout <- layoutPdf input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          -- the lines settled before the notes are numbered per page, and those numbered on them
+          unnumbered@(Settled _ _ built _) <- settlePages input {piBook = book} geom fonts >>= either (assertFailure . show) pure
+          deferred (bLines built) @?= if pageLocal then [(1, "一"), (2, "二")] else []
+          numberedLayout <- either (assertFailure . show) pure (numberPages unnumbered)
           assertBool "notes reach separate physical pages" (length (gridPages numberedLayout) >= 2)
-          deferred numberedLayout @?= if pageLocal then [(1, "一"), (1, "一")] else []
-          assertBool "the reference text keeps its resolved or ordinary form" ((if pageLocal then "参[一/一]" else "参[一/二]") `T.isInfixOf` text numberedLayout)
-          calls numberedLayout @?= calls unnumbered
-          when pageLocal $ calls numberedLayout @?= 2
+          deferred (plLines numberedLayout) @?= if pageLocal then [(1, "一"), (1, "一")] else []
+          assertBool "the reference text keeps its resolved or ordinary form" ((if pageLocal then "参[一/一]" else "参[一/二]") `T.isInfixOf` text (plLines numberedLayout))
+          calls (plLines numberedLayout) @?= calls (bLines built)
+          when pageLocal $ calls (plLines numberedLayout) @?= 2
         either (assertFailure . show) pure result,
     testCase "root ADR 0470 I2: relative hanging indent retains font units without a PDF grid" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do

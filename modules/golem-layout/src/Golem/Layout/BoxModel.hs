@@ -26,8 +26,6 @@ module Golem.Layout.BoxModel
     Writing (..),
     LineStart (..),
     textBox,
-    avoidBox,
-    rectBox,
     LineSlot (..),
     lineSlots,
     BoxOverflow (..),
@@ -35,7 +33,7 @@ module Golem.Layout.BoxModel
   )
 where
 
-import Golem.Geometry (FillRule (..), Path (..), Rect (..), rectPath)
+import Golem.Geometry (FillRule (..), Path (..), Rect (..))
 import Golem.Geometry.Polygon (RPoint, flattenPath, stripInside)
 import Golem.Layout.KnuthPlass (Item, Line (..), Params, brLines, breakParagraph, flattenLine, lineOverfull)
 import Golem.Length (Sp (..))
@@ -62,14 +60,6 @@ data LineStart = UsualStart | OppositeStart
 -- | A box that sets text in a shape, from the usual edge, inside by the nonzero rule.
 textBox :: Writing -> Path -> LayoutBox
 textBox w p = LayoutBox p NonZero (SetsText w UsualStart)
-
--- | A box that keeps text out of a shape, inside by the nonzero rule.
-avoidBox :: Path -> LayoutBox
-avoidBox p = LayoutBox p NonZero KeepsTextOut
-
--- | A box of a rectangle that sets text, as the areas of the page are.
-rectBox :: Writing -> Rect -> LayoutBox
-rectBox w = textBox w . rectPath
 
 {- | Where a line of a box goes: the number of its band from 0, and the
 rectangle on the page of its interval in its band, as long as the line

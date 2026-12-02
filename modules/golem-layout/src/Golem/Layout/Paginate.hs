@@ -45,22 +45,13 @@ module Golem.Layout.Paginate
     headingBlock,
     headingBlockAligned,
     Need (..),
-    lookAhead,
-    keptLookAhead,
-    paginate,
-    paginateIn,
-    paginateWithin,
-    paginateHeld,
-    paginateAvoiding,
     paginateHardPrefixes,
     AvoidAt,
-    noAvoid,
     clearFrom,
     Spot (..),
     pageLabels,
     labelPages,
     markPages,
-    resolvePageRefs,
     maxIterations,
   )
 where
@@ -72,7 +63,6 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
-import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
@@ -108,65 +98,31 @@ headingBlockAligned alignment (Sp fs) (Sp p) (Sp s) m least =
         HeadingEnd -> availableSpace
    in HeadingBlock (Sp hp) (fromInteger n) (Sp offset)
 
-{- | The first part of what follows that a heading keeps with it, in a
-column of @capacity@ grid lines: its grid lines and the lines of its
-notes (golem-layout ADR 0019, 0021).
--}
-lookAhead :: Int -> [Flow] -> Need
-lookAhead = nextNeed . lookAheadEnv
+{- | Lays the flow out on pages of the columns of @base@ (docs/adr ADR
+0018), @capacity@ grid lines each, with:
 
-{- | What a paragraph before a no-break keeps with it, in a column of
-@capacity@ grid lines; nothing when no no-break follows (golem-layout ADR 0022).
--}
-keptLookAhead :: Int -> [Flow] -> Maybe Need
-keptLookAhead = keptNeed . lookAheadEnv
-
--- | A page of one column of the given grid lines.
-lookAheadEnv :: Int -> Env
-lookAheadEnv capacity = Env maxBound 1 (ColumnSet 1 0 0 0) KeepColumn Nothing capacity Set.empty noAvoid Map.empty
-
-{- | Lays the flow out on pages of @columns@ columns of @capacity@ grid
-lines each (docs/adr ADR 0018).
--}
-paginate :: Int -> Int -> [Flow] -> [PageOut]
-paginate columns = paginateIn 1 (ColumnSet columns 0 0 0)
-
-{- | 'paginate' with the grid lines of the footnote separator
-(golem-driver ADR 0024) and the columns of the page as a set (docs/adr ADR 0025):
-'FSwitchColumns' starts another set of columns, after the lines used on
-a page of one column or on the next page otherwise, and
-'FRestoreColumns' goes back to @base@ on the next page.
--}
-paginateIn :: Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateIn = paginateWithin maxBound
-
-{- | 'paginateIn' with the most grid lines a column may have after
-'FAdjustLines' (docs/adr ADR 0030).
+- @separatorLines@, the grid lines of the footnote separator
+  (golem-driver ADR 0024);
+- @base@, the columns of the page as a set (docs/adr ADR 0025):
+  'FSwitchColumns' starts another set of columns, after the lines used on
+  a page of one column or on the next page otherwise, and
+  'FRestoreColumns' goes back to @base@ on the next page;
+- @maxLines@, the most grid lines a column may have after 'FAdjustLines'
+  (docs/adr ADR 0030);
+- @held@, the spans of the keep-with-next of the visible separators (root
+  ADR 0398 I7): a separator hold goes with what the block after it keeps,
+  and that block does not leave the hold for its own keeps;
+- @avoid@, the areas of the frames of wrap around of each column (root
+  ADR 0456): the tables, code blocks and figures are placed off them, the
+  tables and code blocks broken before them as between columns, a table
+  without its header row again after them;
+- @hard@, the hard initial rows to retain (root ADR 0476).
 
 The figures given are assumed to be no taller than a column: golem-driver
 shrinks a figure to fit an empty column (golem-driver ADR 0034). A taller
 one is placed in an empty column, past its end; that is not a rule
 (docs/adr/0206).
 -}
-paginateWithin :: Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateWithin = paginateHeld Set.empty
-
-{- | 'paginateWithin' with the spans of the keep-with-next of the visible
-separators (root ADR 0398 I7): a separator hold goes with what the block
-after it keeps, and that block does not leave the hold for its own keeps.
--}
-paginateHeld :: Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateHeld = paginateAvoiding noAvoid
-
-{- | 'paginateHeld' with the areas of the frames of wrap around of each
-column (root ADR 0456): the tables, code blocks and figures are placed
-off them, the tables and code blocks broken before them as between
-columns, a table without its header row again after them.
--}
-paginateAvoiding :: AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
-paginateAvoiding = paginateHardPrefixes Map.empty
-
--- | Like paginateAvoiding, retaining hard initial rows (root ADR 0476).
 paginateHardPrefixes :: Map Int (Int, SrcSpan) -> AvoidAt Int -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> [PageOut]
 paginateHardPrefixes hard avoid held maxLines separatorLines base capacity flows =
   let -- a footnote line always fits under the separator and one line of text
@@ -1016,22 +972,6 @@ markPages sections ps =
   let labels = pageLabels sections ps
    in Map.fromList [(m, Map.findWithDefault (plainLabel (poNumber p)) (poNumber p) labels) | p <- ps, m <- poMarks p]
 
+-- | The most rounds of the fixed point of page-number references (S2).
 maxIterations :: Int
 maxIterations = 5
-
-{- | Lays out with assumed page numbers until the page numbers no longer
-change (S2). References start with a one-digit stand-in. After
-'maxIterations' rounds, the labels whose pages still move are returned.
--}
-resolvePageRefs :: (Map Text Integer -> [PageOut]) -> Either [Text] [PageOut]
-resolvePageRefs layout = go 1 Map.empty
-  where
-    go i assumed =
-      let pages = layout assumed
-          actual = Map.map (toInteger . plIndex) (labelPages Map.empty pages)
-       in if actual == assumed || (i > 1 && actual `Map.isSubmapOf` assumed && assumed `Map.isSubmapOf` actual)
-            then Right pages
-            else
-              if i >= maxIterations
-                then Left (Map.keys (Map.filter id (Map.mergeWithKey (\_ a b -> Just (a /= b)) (Map.map (const True)) (Map.map (const True)) actual assumed)))
-                else go (i + 1) actual

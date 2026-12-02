@@ -118,6 +118,8 @@ sh experiments/pagination-proof/check-jobs-runs-units-shape.sh
 
 - 写しが単位の流れに求める条件 `FlowModel.Ok`（`mok`）と、単位の項目が連続すること（`hcont`）。
   どちらも `numberUnit` と `itemOwners` の写しから導く必要がある。
+  この二つは、[回り込みの図版の流れと単位の項目の写し](0352-jobs-runs-emit-dependencies.md) で扱った。
+  その文書で、この文書の時点の `FlowModel.Ok` は回り込みの図版を持つ写しでは成り立たなかったことがわかり、定義を直した。
 - 図版の項目の写し `itemOf` についての `hkey`、保持 `retain` が本文を変えないこと（`hret`）、値の行の数を `size` が読むこと（`hset`）。
 - 本体の各単位が `UnitClass` のどれに当たるかと、各単位の id の数（`hc` が読む `units`）。
   固定の数は写しの入力で、本体の全分岐の計算式を写したものではない。

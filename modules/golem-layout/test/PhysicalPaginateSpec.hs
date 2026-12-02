@@ -14,6 +14,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import PaginateFixtures (noAvoid, paginate, paginateIn)
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 

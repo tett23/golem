@@ -63,28 +63,28 @@ boxModelTests =
         placed <- flowed box [para 8]
         assertInside box placed
         assertBool (show placed) (all (\(Rect x _ _ _) -> x >= pt 90) placed),
-      testCase "root ADR 0437 I5: content that just fits is set, one line more is an error and sets nothing" $ do
-        let box = rectBox Horizontal (Rect 0 0 (pt 100) (pt 40))
+      testCase "root ADR 0437 I5, root ADR 0495 I3: content that just fits is set, one line more is an error and sets nothing" $ do
+        let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
         map slotBand (lineSlots box size pitch) @?= [0, 1, 2]
         fmap (map length) (flowInBox defaultParams box size pitch [para 30]) @?= Right [3]
         fmap (map length) (flowInBox defaultParams box size pitch [para 20, para 10]) @?= Right [2, 1]
         flowInBox defaultParams box size pitch [para 31] @?= Left BoxOverflow
         flowInBox defaultParams box size pitch [para 20, para 11] @?= Left BoxOverflow,
-      testCase "root ADR 0437 I5: a line longer than its interval is an error" $
-        let box = rectBox Horizontal (Rect 0 0 (pt 100) (pt 40))
+      testCase "root ADR 0437 I5, root ADR 0495 I3: a line longer than its interval is an error" $
+        let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
          in flowInBox defaultParams box size pitch [[letter 0 (pt 101)] <> finish] @?= Left BoxOverflow,
-      testCase "root ADR 0437 I5: content in the empty path or in a shape too narrow is an error; no content fits" $ do
+      testCase "root ADR 0437 I5, root ADR 0495 I3: content in the empty path or in a shape too narrow is an error; no content fits" $ do
         let empty = textBox Horizontal (Path [])
-            narrow = rectBox Horizontal (Rect 0 0 (pt 79) (pt 40))
+            narrow = textBox Horizontal (rectPath (Rect 0 0 (pt 79) (pt 40)))
         lineSlots narrow size pitch @?= []
         isLeft (flowInBox defaultParams empty size pitch [para 1]) @?= True
         isLeft (flowInBox defaultParams narrow size pitch [para 1]) @?= True
         flowInBox defaultParams empty size pitch [] @?= Right []
         flowInBox defaultParams empty size pitch [[]] @?= Right [[]],
-      testCase "a box that keeps text out has no line" $
-        lineSlots (avoidBox (circle 0 0 (pt 50))) size pitch @?= [],
-      testCase "a rectangle's lines start at its edge, one pitch apart, in vertical writing from the right" $
-        map slotRect (lineSlots (rectBox Vertical (Rect 0 0 (pt 40) (pt 100))) size pitch)
+      testCase "root ADR 0437, root ADR 0495 I3: a box that keeps text out has no line" $
+        lineSlots (LayoutBox (circle 0 0 (pt 50)) NonZero KeepsTextOut) size pitch @?= [],
+      testCase "root ADR 0437, root ADR 0495 I3: a rectangle's lines start at its edge, one pitch apart, in vertical writing from the right" $
+        map slotRect (lineSlots (textBox Vertical (rectPath (Rect 0 0 (pt 40) (pt 100)))) size pitch)
           @?= [Rect (pt 30) 0 size (pt 100), Rect (pt 15) 0 size (pt 100), Rect 0 0 size (pt 100)]
     ]
 

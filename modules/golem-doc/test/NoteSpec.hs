@@ -1,6 +1,7 @@
 -- | Notes whose bodies are blocks (docs/adr/0263).
 module NoteSpec (tests) where
 
+import CborDecode (decodeDocument)
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Data.ByteString qualified as BS

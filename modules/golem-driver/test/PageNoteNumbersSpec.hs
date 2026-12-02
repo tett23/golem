@@ -13,7 +13,8 @@ import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Project.Style (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
-import Golem.Typeset (PdfLayout (..), SetLine (..), layoutPdf, layoutPdfUnnumbered)
+import Golem.Typeset (PdfLayout (..), SetLine (..))
+import Golem.Typeset.Flow (Built (..), Settled (..), numberPages, settlePages)
 import Support
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -146,21 +147,20 @@ pageNoteNumbersTests =
           first @?= [(True, 1), (True, 2)]
           second @?= [(True, 1)]
         _ -> assertFailure (show pages),
-    testCase "ADR 0383 I1: inv1_page_local_note_numbers_case_4: numbering the pages breaks no page again" $ do
+    testCase "ADR 0383 I1 root ADR 0495 I3: inv1_page_local_note_numbers_case_4: numbering the pages breaks no page again" $ do
       -- 12 notes: the marks before the numbering run to *12, those of the pages are short
       let src = sourceOf (concat (replicate 12 [WithNote, Filler, Filler, Filler, Filler, Filler]))
-      r <- withMiniInput fakeProvider miniManifest pageStyle src [] $ \inp geom fonts -> do
-        unnumbered <- layoutPdfUnnumbered inp geom fonts
-        numbered <- layoutPdf inp geom fonts
-        pure (unnumbered, numbered)
+      -- the pages settled before the notes are numbered per page, then numbered on them as the product does
+      r <- withMiniInput fakeProvider miniManifest pageStyle src [] $ \inp geom fonts -> fmap (\settled -> (settled, numberPages settled)) <$> settlePages inp geom fonts
       case r of
-        Right (Right unnumbered, Right numbered) -> do
+        Right (Right (Settled _ _ built pages, Right numbered)) -> do
+          let unnumbered = bLines built
           -- the pages, the lines and every width are those before the numbers
-          gridPages numbered @?= gridPages unnumbered
-          map (lineWidths . slLine) (Map.elems (plLines numbered)) @?= map (lineWidths . slLine) (Map.elems (plLines unnumbered))
-          [map lineWidths ls | sl <- Map.elems (plLines numbered), (_, ls) <- slNotes sl] @?= [map lineWidths ls | sl <- Map.elems (plLines unnumbered), (_, ls) <- slNotes sl]
+          plPages numbered @?= pages
+          map (lineWidths . slLine) (Map.elems (plLines numbered)) @?= map (lineWidths . slLine) (Map.elems unnumbered)
+          [map lineWidths ls | sl <- Map.elems (plLines numbered), (_, ls) <- slNotes sl] @?= [map lineWidths ls | sl <- Map.elems unnumbered, (_, ls) <- slNotes sl]
           -- only the numbers change: the marks before run to 12, those after start again on each page
-          let numbersOf pl = [t | sl <- Map.elems (plLines pl), (_, t) <- marksIn (slLine sl)]
+          let numbersOf lines' = [t | sl <- Map.elems lines', (_, t) <- marksIn (slLine sl)]
           numbersOf unnumbered @?= ["*" <> T.pack (show k) | k <- [1 .. 12 :: Int]]
           unless (length [() | (_, cs) <- callsByPage numbered, not (null cs)] >= 2) (assertFailure "the notes are on one page")
           consecutive numbered

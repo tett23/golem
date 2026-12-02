@@ -17,7 +17,6 @@ import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
-import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry (..))
 import Golem.Layout.PageLabel (PageLabel (..), Section (..), pageLabelText)
@@ -31,6 +30,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import PaginateEnum (Element (..), Input (..), controlSpan, enumFlows, noteOf, paginateInput, sectionFlow)
+import PaginateFixtures (keptLookAhead, lookAhead, noAvoid, paginate, paginateIn, paginateWithin)
 import PaginateInvariants (Breach (..), Invariant (..), breaches, p11WaitingBeforeSpace, p9SpaceMoved, w3WaitingAlike, waitingFigures)
 import System.Timeout (timeout)
 import Test.Tasty
@@ -85,7 +85,6 @@ paginateTests =
       testGroup "the look-ahead counts the first part that can be split (golem-layout ADR 0021)" splitPartTests,
       testGroup "the look-ahead of a no-break counts the spaces (golem-layout ADR 0022)" keptSpaceTests,
       testGroup "the rules added by the implementation of ADR 0180 (docs/adr/0205)" addedRuleTests,
-      testGroup "page references that do not settle (S2)" pageRefTests,
       testGroup "figures in the order written (golem-layout ADR 0015)" figureOrderTests,
       testGroup "the side lines of a wrapped figure sent on by their notes (golem-driver ADR 0005)" wrappedNoteTests,
       testGroup "a wrapped figure fits with the notes of its side lines (root ADR 0443)" wrappedFitNoteTests,
@@ -626,33 +625,6 @@ pageFigureTests =
       let ps = paginate 1 5 [FParagraph defaultKeep [LineBox 0 [NoteBody (nid 900) 5] [] [] 0], FPageFigure 50 [] [], FParagraph defaultKeep (lines' 10 2)]
       contents ps @?= [[SLine 0], [SPageFigure 50], [SLine 10, SLine 11]]
       notesByPage ps @?= [(1, [nid 900]), (2, []), (3, [nid 900])]
-  ]
-
-{- | The label "x" on the last of k one-line pages before it, where k is
-the page assumed for "x" capped at cap: the page of "x" is k + 1.
--}
-creeping :: Integer -> Map.Map Text Integer -> [PageOut]
-creeping cap assumed =
-  let k = fromInteger (min cap (Map.findWithDefault 0 "x" assumed))
-   in paginate 1 1 ([FParagraph defaultKeep [LineBox i [] [] [] 0] | i <- [0 .. k - 1]] <> [FParagraph defaultKeep [LineBox 999 [] ["x"] [] 0]])
-
-pageRefTests :: [TestTree]
-pageRefTests =
-  [ testCase "a label that settles in the fifth round is resolved" $
-      -- x moves 1, 2, 3, 4 and stays at 4 in round 5
-      fmap (Map.map plIndex . labelPages Map.empty) (resolvePageRefs (creeping 3)) @?= Right (Map.fromList [("x", 4)]),
-    testCase "a label still moving after the fifth round is named" $
-      -- x moves 1, 2, 3, 4, 5
-      resolvePageRefs (creeping 4) @?= Left ["x"],
-    testCase "only the labels whose pages still move are named, in the order of their names" $ do
-      -- "stable" fills page 1; "b" and "a" jump between page 11 and page 3
-      let layout assumed =
-            let fillers = if Map.findWithDefault 1 "a" assumed < 10 then 9 else 1
-             in paginate 1 5 $
-                  FParagraph defaultKeep (LineBox 0 [] ["stable"] [] 0 : lines' 1 4)
-                    : replicate fillers (FParagraph defaultKeep (lines' 10 5))
-                      <> [FParagraph defaultKeep [LineBox 999 [] ["b", "a"] [] 0]]
-      resolvePageRefs layout @?= Left ["a", "b"]
   ]
 
 -- | A block of the generated flows: a paragraph of n lines, or a heading of one line and a span.
