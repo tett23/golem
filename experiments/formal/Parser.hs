@@ -10,6 +10,10 @@ import Golem.Parser (parse)
 import Golem.Fmt
 import Golem.Syntax
 
+-- | The AST without source positions, as the removed astFingerprint of golem-fmt was (root ADR 0495).
+astFingerprint :: T.Text -> T.Text
+astFingerprint = astFingerprintWith (const False)
+
 main :: IO ()
 main = do
   grammar <- T.readFile "modules/golem-parser/grammar/Golem.hpeg"

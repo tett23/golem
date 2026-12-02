@@ -794,6 +794,11 @@ loopAllocation = 100000000
 hangGuard :: Int
 hangGuard = 120000000
 
+-- | No frame of wrap around in any column, as the removed noAvoid of
+-- golem-layout was (root ADR 0495).
+noAvoid :: AvoidAt position
+noAvoid _ _ _ _ = []
+
 main :: IO ()
 main = mapM_ runWrap wrapTrialInputs >> mapM_ run (paragraphInputs <> figureInputs <> controlInputs <> noteInputs <> ruledInputs <> chainInputs <> startInputs <> headingInputs <> turnedInputs <> stanzaInputs <> codeInputs <> ruledHeadingInputs <> ruledHeadingRuleInputs <> wrappedInputs <> tableInputs <> boxInputs <> mixedBoxInputs <> genericBoxInputs <> bookPartInputs <> tableAcrossInputs <> failureInputs)
   where
