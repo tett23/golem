@@ -32,7 +32,7 @@ import Golem.Pdf qualified as P
 import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
-import Golem.Project.Style
+import Golem.Project.Style.Types (FontRole (..), Style (..))
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)

@@ -5,7 +5,8 @@ import Control.Monad (void)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Project.PathData (Path (..), Segment (..), SubPath (..))
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (OutlineDef (..), Style (..), outlinePath)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

@@ -3,8 +3,9 @@ module BoxSpec (boxTests) where
 
 import Control.Monad (forM_, when)
 import Golem.LayoutSpec (Rect (..))
+import Golem.Length (Sp (..))
 import Golem.Pdf (Segment (..), SubPath (..))
-import Golem.Project.Style (BoxSide (..), RuleStyle (..), Sp (..))
+import Golem.Project.Style.Types (BoxSide (..), RuleStyle (..))
 import Golem.Typeset.Box
 import Golem.Typeset.RuleShape (RuleShape (..))
 import Test.Tasty

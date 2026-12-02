@@ -51,6 +51,7 @@ library
     , golem-doc
     , golem-emet
     , golem-eval
+    , golem-length
     , golem-lint
     , golem-numerals
     , golem-parser

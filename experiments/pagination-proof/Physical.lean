@@ -63,7 +63,7 @@ structure Ruled where
   heading : Option (Bool × Int)
   deriving DecidableEq, Repr
 
-/-- `KeepParts` of Golem.Project.Style: the unit a book part is kept in. -/
+/-- `KeepParts` of Golem.Project.Style.Types: the unit a book part is kept in. -/
 inductive PartUnit where
   | column | page | spread
   deriving DecidableEq, Repr

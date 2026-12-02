@@ -32,7 +32,9 @@ import Golem.Preflight.Rules (Level (..), Rules (..), parseRules, printRules)
 #endif
 import Golem.Preflight.View (GlyphView (..), ImageView (..), LineView (..), PageView (..), RuleView (..), View (..))
 #ifdef GOLEM_PLUGINS
-import Golem.Project.Style (FontFile (..), Page (..), Style (..), fontFilesWithLicenses, parseDim, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Fonts (FontFile (..), fontFilesWithLicenses)
+import Golem.Project.Style.Types (Page (..), Style (..), parseDim)
 #endif
 import Golem.Syntax
 import Support

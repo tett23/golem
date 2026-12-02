@@ -10,7 +10,10 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (EvalContext (..))
-import Golem.Project.Style (LocalValue (..), ParaStyleDef (..), Style (..), paraLineBreaks, paraStyle, paraStyleWith, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (ParaStyleDef (..), Style (..), paraStyle)
 import Golem.Syntax
 import Support
 import Test.Tasty

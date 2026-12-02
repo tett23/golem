@@ -6,7 +6,7 @@ the message, which is the one before the ADR.
 module StyleCauseCodesSpec (tests) where
 
 import Data.Text (Text)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

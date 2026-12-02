@@ -15,7 +15,9 @@ import Golem.LayoutSpec (pageGeometry)
 import Golem.Length (Sp (..))
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (LocalStyles (..), ParaStyleDef (..), noLocalStyles, noParaDef, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles)
+import Golem.Project.Style.Types (ParaStyleDef (..), noParaDef)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), PlacedFigure (..), SetLine (..), layoutPdf, usedRoles)
 import Support

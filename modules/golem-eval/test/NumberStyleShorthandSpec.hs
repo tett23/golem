@@ -11,7 +11,7 @@ import Golem.Eval.Builtin (BuiltinInline (..))
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Functions
 import Golem.Eval.Value
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Support
 import Test.Tasty

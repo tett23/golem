@@ -12,7 +12,7 @@ import Data.ByteString.Lazy qualified as BL
 import Golem.LayoutSpec (Rect (..))
 import Golem.Pdf qualified as P
 import Golem.Pdf.Sha256 (sha256)
-import Golem.Project.Style (BoxSide (..), RuleStyle (..))
+import Golem.Project.Style.Types (BoxSide (..), RuleStyle (..))
 import Golem.Typeset.Box (BoxPaint (..), boxMarks)
 import Golem.Typeset.RuleShape (ruleMarks, ruleShapes)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons)

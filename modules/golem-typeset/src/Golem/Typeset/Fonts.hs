@@ -67,13 +67,18 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.LayoutSpec (PageGeometry (..))
-import Golem.Length (zwToSp)
+import Golem.Length
+  ( Sp (..),
+    zwToSp,
+  )
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Feature (featureText, normalFeatureTexts, normalFeatures, parseFeature)
 import Golem.Project.Files (Files)
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousParaDef, noLocalStyles, withLocalStyles)
+import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
+import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (spanIsJapanese)

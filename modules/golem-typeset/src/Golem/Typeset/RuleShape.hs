@@ -14,9 +14,12 @@ where
 
 import Golem.Geometry (FillRule (..), Path (..), Segment (..), SubPath (..))
 import Golem.LayoutSpec (Rect (..))
-import Golem.Length (divSp)
+import Golem.Length
+  ( Sp (..),
+    divSp,
+  )
 import Golem.Pdf qualified as P
-import Golem.Project.Style (RuleStyle (..), Sp (..))
+import Golem.Project.Style.Types (RuleStyle (..))
 
 -- | A filled shape on the page.
 data RuleShape

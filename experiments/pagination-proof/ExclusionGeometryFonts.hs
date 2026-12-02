@@ -18,7 +18,7 @@ import Golem.Length (Sp (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (resolvedParagraphPitch)
+import Golem.Project.Style.Types (resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)

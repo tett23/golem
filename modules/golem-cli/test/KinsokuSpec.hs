@@ -15,7 +15,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Project (ProjectFailure (..))
-import Golem.Project.Style (Composition (..), Style (..), defaultStyle)
+import Golem.Project.Style.Types (Composition (..), Style (..), defaultStyle)
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import System.Directory (canonicalizePath, createDirectoryIfMissing, createDirectoryLink, removeFile)

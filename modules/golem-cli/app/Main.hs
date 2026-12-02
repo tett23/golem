@@ -36,7 +36,9 @@ import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadPr
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Manifest (Manifest (..), PluginDecl (..), PluginSource (..), parseManifest)
 import Golem.Project.Paths (findProjectRoot, resolveInRoot)
-import Golem.Project.Style (Composition (..), Style (..), defaultStyle, loadStyle, styleNotices)
+import Golem.Project.Style.Checks (styleNotices)
+import Golem.Project.Style.Fonts (loadStyle)
+import Golem.Project.Style.Types (Composition (..), Style (..), defaultStyle)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.ShowTree (showTree)

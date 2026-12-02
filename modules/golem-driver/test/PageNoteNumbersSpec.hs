@@ -11,7 +11,7 @@ import Golem.Driver
 import Golem.Layout.Japanese (BoxKind (..), boxKind)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Golem.Typeset.Flow (Built (..), Settled (..), numberPages, settlePages)

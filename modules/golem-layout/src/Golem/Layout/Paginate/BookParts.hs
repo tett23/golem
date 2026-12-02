@@ -6,7 +6,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Layout.Paginate.State
 import Golem.Layout.Paginate.Types
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (SrcSpan)
 
 -- | Failed trial states are discarded together with their unmet controls and notes.

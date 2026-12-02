@@ -23,7 +23,7 @@ import Golem.Layout.Look (LinkDest (..), LinkTarget (..), Look (..))
 import Golem.Layout.Paginate (NoteId (..))
 import Golem.LayoutSpec (PageGeometry (..))
 import Golem.Pdf qualified as P
-import Golem.Project.Style (CaptionPosition (..), Style (..))
+import Golem.Project.Style.Types (CaptionPosition (..), Style (..))
 import Golem.Syntax
 import Golem.Typeset.Flow
 import Golem.Typeset.Fonts

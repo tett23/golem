@@ -3,7 +3,9 @@ module PositionSpec (tests) where
 
 import Data.Text (Text)
 import Golem.Project.Position
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalValue (..), StyleKind (..), localStyleDef)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), charStyle, defaultStyle, noCharDef)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

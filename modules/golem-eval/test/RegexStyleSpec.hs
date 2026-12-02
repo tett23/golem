@@ -6,7 +6,7 @@ import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.RegexStyle
-import Golem.Project.Style (ParaStyleDef (..), RegexStyleDef (..), Style (..), defaultStyle, noParaDef)
+import Golem.Project.Style.Types (ParaStyleDef (..), RegexStyleDef (..), Style (..), defaultStyle, noParaDef)
 import Golem.Regex (compile)
 import Golem.Syntax
 import Hedgehog (Gen, forAll, property, (===))

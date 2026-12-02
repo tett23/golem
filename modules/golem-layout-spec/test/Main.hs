@@ -8,7 +8,8 @@ import Data.Text qualified as T
 import Fixtures (geom, grid, mm18, mm20, pt)
 import GeometrySpec (geometryTests)
 import Golem.LayoutSpec
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), Grid (..), GridAlignment (..), GridPosition (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), MasterDef (..), Page (..), PageLayout (..), PageSize (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SidenoteStyle (..), Style (..), defaultStyle, noCharDef, noParaDef, parseDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import SinglePageSpec qualified

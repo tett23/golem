@@ -3,7 +3,8 @@ module ParagraphPitchSpec (tests) where
 import Control.Monad (forM_)
 import Data.Text (Text)
 import Golem.Length qualified as L
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (ParaStyleDef (..), ParagraphSpacing (..), paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

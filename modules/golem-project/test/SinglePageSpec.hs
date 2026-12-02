@@ -4,7 +4,7 @@ module SinglePageSpec (tests) where
 import Control.Monad (forM_)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

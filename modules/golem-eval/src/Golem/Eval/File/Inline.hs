@@ -59,9 +59,10 @@ import Golem.Eval.File.Functions
 import Golem.Eval.Functions
 import Golem.Eval.Number (exactText)
 import Golem.Eval.Value
+import Golem.Length (Sp (..))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower qualified as A (numberWord)
-import Golem.Project.Style (Dim (..), Sp (..), parseAki, parseDim)
+import Golem.Project.Style.Types (Dim (..), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Golem.Syntax.Text (isSpaceTab, tshow)

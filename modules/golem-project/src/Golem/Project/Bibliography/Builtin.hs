@@ -12,7 +12,8 @@ import Golem.Project.Bibliography.Builtin.IEEE qualified as IEEE
 import Golem.Project.Bibliography.Builtin.Sist02 qualified as Sist02
 import Golem.Project.Bibliography.Builtin.UnifiedLinguistics qualified as UnifiedLinguistics
 import Golem.Project.Bibliography.Builtin.Vancouver qualified as Vancouver
-import Golem.Project.Style (Dim, parseStyle, stBibliography)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim, stBibliography)
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (Error), diagnostic)
 import Golem.Syntax.Span (FileId, mkSpan)
 

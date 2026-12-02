@@ -29,7 +29,8 @@ import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Project.Style (LocalValue (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), headingParaStyle, paraStyle, paraStyleWith)
+import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
+import Golem.Project.Style.Types (ParaStyleDef (..), RegexStyleDef (..), Style (..), headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
 import Golem.Syntax
 import Golem.Unicode.Grapheme (graphemeClusters)

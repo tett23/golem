@@ -28,7 +28,7 @@ import Golem.Epub (EpubConfig (..), navDocument)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Project (Project (..), ProjectFailure (..))
 import Golem.Project.Manifest (Manifest (..), Metadata (..))
-import Golem.Project.Style (HeadForm (..), HeadPick (..), RunningContent (..), RunningPart (..), RunningRef (..))
+import Golem.Project.Style.Types (HeadForm (..), HeadPick (..), RunningContent (..), RunningPart (..), RunningRef (..))
 import Golem.Syntax
 import Golem.TestSupport.Env (envFlag)
 import Golem.TestSupport.Skipped (Skips, countSkipped)

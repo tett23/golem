@@ -16,7 +16,7 @@ import Golem.Pdf qualified as P
 import Golem.Preflight qualified as V
 import Golem.Preflight.Rules (printRules)
 import Golem.Preflight.View qualified as V
-import Golem.Project.Style (SizeSource (..))
+import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutLabels, layoutPdf, renderPdfOutputs)
 import Support

@@ -80,6 +80,7 @@ import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Evaluate
 import Golem.Html
+import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
 import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
@@ -92,7 +93,10 @@ import Golem.Preflight.View (View)
 import Golem.Project
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
+import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax

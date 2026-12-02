@@ -13,7 +13,7 @@ import Golem.Driver
 import Golem.Driver.Version (golemVersion)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), styleFileId)
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), labelSpans, renderPdfOutputs)
 import Golem.Typeset.FontProvider (golemFontProvider)

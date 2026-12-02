@@ -6,7 +6,10 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project.Feature
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), layoutValueNames, localStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
+import Golem.Project.Style.Resolve (layoutValueSites)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), ParaStyleDef (..), ParagraphPitch (..), charStyle, noCharDef, paraStyle)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

@@ -11,7 +11,11 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Project.Style
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
+import Golem.Project.Style.Read (lineBreaksValues)
+import Golem.Project.Style.Schema (styleSchema)
+import Golem.Project.Style.Types (Style (..))
 import Golem.Project.TomlSchema
 import Golem.Syntax
 import Test.Tasty

@@ -10,7 +10,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project
-import Golem.Project.Style
+import Golem.Project.Style.Checks (checkPosition, parseStyle)
+import Golem.Project.Style.Types (IndexStyle (..), Style (..))
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

@@ -26,7 +26,7 @@ import Data.String (fromString)
 import Data.Text qualified as T
 import Golem.Layout.Paginate (PageOutAt (..), Part (..), Slotted (..), Unmet (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.Typeset (PdfLayout (..))
 import Support (horizontalStyle, layoutMini, replaceIn)

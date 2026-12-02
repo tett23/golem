@@ -9,7 +9,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Layout.Japanese (composeInlines, defaultComposeEnv, fitItems)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..))
-import Golem.Project.Style (Sp (..))
+import Golem.Length (Sp (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit

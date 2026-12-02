@@ -27,7 +27,8 @@ import Data.Text (Text)
 import Golem.Doc.IR (RubyOptions, defaultRubyOptions)
 import Golem.Length (Sp (..))
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style (RuleStyle, SizeSource (..))
+import Golem.Project.Style.Resolve (SizeSource (..))
+import Golem.Project.Style.Types (RuleStyle)
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 
 {- | Where the size of a box comes from and where its characters are in the

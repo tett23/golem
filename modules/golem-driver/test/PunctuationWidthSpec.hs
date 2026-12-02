@@ -18,7 +18,7 @@ import Golem.Layout.Look (Kerning (..), Look (..), plainLook)
 import Golem.Length (Sp (..))
 import Golem.Project.Feature (parseFeature)
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (PdfLayout (..), SetLine (..), Shaped (..), Shaping (..), shapingForFonts, shapingOf)
 import Golem.Typeset.FontProvider (golemFontProvider)

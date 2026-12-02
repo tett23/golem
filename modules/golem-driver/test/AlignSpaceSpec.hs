@@ -10,7 +10,7 @@ import Golem.Driver
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style (dimToSp, parseDim)
+import Golem.Project.Style.Types (dimToSp, parseDim)
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (PdfLayout (..), PlacedFigure (..), SetLine (..))

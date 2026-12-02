@@ -48,7 +48,7 @@ import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (SrcSpan)
 
 {- | What stays the same through one pagination: the most grid lines a

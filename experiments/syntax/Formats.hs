@@ -1,6 +1,6 @@
 module Main (main) where
 import Control.Monad (forM)
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import System.Exit (exitFailure)
 main :: IO ()

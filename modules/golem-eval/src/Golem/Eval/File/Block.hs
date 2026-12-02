@@ -45,7 +45,8 @@ import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
-import Golem.Project.Style (LineBreaks (..), LocalStyles (..), LocalValue (..), ParaStyleDef (..), Style (stOutlines, stPrintingsFormat), StyleKind (..), checkLocalStyles, headingParaStyle, localStyleDefWithValues, paraStyleKeys, paraStyleWith, renderPrintingTemplate, withLocalStyles)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stOutlines, stPrintingsFormat), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)

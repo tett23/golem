@@ -25,7 +25,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Paginate (HeadingBlock (..), headingBlock)
-import Golem.Project.Style (Composition (..), LineAdjustment (..), ParaStyleDef (..), Style (..), dimToSp, paraStyle)
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (Composition (..), LineAdjustment (..), ParaStyleDef (..), Style (..), dimToSp, paraStyle)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.Typeset (PartLine (..), PdfInput (..), PdfLayout (..), PlacedFigure (..), layoutPdf)
 import Support (figStyle, miniManifest, realProvider, withMiniInput)

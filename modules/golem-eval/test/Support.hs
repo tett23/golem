@@ -24,7 +24,8 @@ import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), VarImports (.
 import Golem.Eval.Functions (FunctionNamespace (..), Params (..), noFunctions)
 import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
-import Golem.Project.Style (defaultStyle, noLocalStyles)
+import Golem.Project.Style.Local (noLocalStyles)
+import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax
 
 -- | File 1 at ch/01.gm in dev, with nothing declared, no assets and no plugins.

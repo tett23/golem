@@ -24,9 +24,10 @@ where
 import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
+import Golem.Length (Sp)
 import Golem.Pdf (FigureContent, Paint, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
-import Golem.Project.Style (SizeSource (..), Sp)
+import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
 
 -- | Process colour in percent.

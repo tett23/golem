@@ -30,7 +30,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Rect (..))
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight

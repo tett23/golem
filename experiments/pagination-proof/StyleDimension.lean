@@ -4,7 +4,7 @@ open HeadingBlock UnitsFrame DecimalWidth
 set_option autoImplicit false
 
 /-! The dimensions of style.toml (`parseDim` and `parseSignedDim` of
-    Golem.Project.Style) on the characters of the written text: the text
+    Golem.Project.Style.Types) on the characters of the written text: the text
     without its surrounding spaces, a number of digits and points, and a
     unit of `pt`, `in`, `mm`, `Q`, `H` or `zw`. -/
 

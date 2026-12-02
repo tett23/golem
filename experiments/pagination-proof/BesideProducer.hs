@@ -15,7 +15,7 @@ import Golem.Evaluate
 import Golem.LayoutSpec (pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (Dim (..), RuleSpec (..), RuleStyle (..))
+import Golem.Project.Style.Types (Dim (..), RuleSpec (..), RuleStyle (..))
 import Golem.Syntax
 import Golem.Typeset.Flow qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)

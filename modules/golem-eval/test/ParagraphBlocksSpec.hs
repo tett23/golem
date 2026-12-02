@@ -12,7 +12,10 @@ import Golem.Eval.Functions
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
-import Golem.Project.Style (LineBreaks (..), noLocalStyles, paraLineBreaks, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Local (noLocalStyles)
+import Golem.Project.Style.Resolve (paraLineBreaks)
+import Golem.Project.Style.Types (LineBreaks (..))
 import Golem.Syntax
 import Support
 import Test.Tasty

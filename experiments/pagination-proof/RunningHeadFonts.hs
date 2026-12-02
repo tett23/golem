@@ -8,7 +8,9 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.LayoutSpec (Align (..), Anchor (..), MasterGeometry (..), PageGeometry (..), Rect (..), pageGeometry, runningHeadBaselines)
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Page (..), PageLayout (..), Style (..), pageTrimSize)
 import Golem.Syntax
 
 -- | `HeadingBlock.roundHalfEven`.

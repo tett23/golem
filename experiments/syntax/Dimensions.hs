@@ -2,7 +2,8 @@ module Main (main) where
 
 import Control.Monad (forM)
 import Data.Text qualified as T
-import Golem.Project.Style (Dim (..), parseDim, parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Dim (..), parseDim)
 import Golem.Syntax (FileId (..), diagCode)
 import System.Exit (exitFailure)
 

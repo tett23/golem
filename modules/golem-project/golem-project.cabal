@@ -31,7 +31,13 @@ library
     Golem.Project.Manifest
     Golem.Project.PathData
     Golem.Project.Paths
-    Golem.Project.Style
+    Golem.Project.Style.Checks
+    Golem.Project.Style.Fonts
+    Golem.Project.Style.Local
+    Golem.Project.Style.Read
+    Golem.Project.Style.Resolve
+    Golem.Project.Style.Schema
+    Golem.Project.Style.Types
     Golem.Project.TomlMessage
     Golem.Project.TomlSchema
   other-modules: Golem.Project.Bibliography.Builtin.APA

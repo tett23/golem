@@ -24,10 +24,17 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (StyleRef (..), StyleValue (..))
 import Golem.Html
+import Golem.Length (Sp (..))
 import Golem.Length qualified as L
-import Golem.Project.Feature (normalFeatures)
+import Golem.Project.Feature
+  ( Feature (..),
+    normalFeatures,
+  )
 import Golem.Project.Position (Position (..))
-import Golem.Project.Style
+import Golem.Project.Style.Checks (fitCharacters)
+import Golem.Project.Style.Local (LocalValue (..), anonymousParaDef)
+import Golem.Project.Style.Resolve (charStyleBackground)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), DecorationSpec (..), Dim (..), Grid (..), GridAlignment (..), Kerning (..), LineBreaks (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleName, builtinParaStyles, charStyle, dimToSp, hasBox, headingParaName, headingParaStyle, isCodeCharStyle, pageBindingRight, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
 
 -- | The character styles of a style, resolved for CSS (docs/adr ADR 0005).
 htmlCharStyles :: Style -> Map Text HtmlCharStyle

@@ -7,7 +7,9 @@ module FitCharactersSpec (tests) where
 import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Project.Style
+import Golem.Project.Style.Checks (fitCharacters, parseStyle)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDef, noLocalStyles)
+import Golem.Project.Style.Types (ParaStyleDef (..), Style (..), noParaDef, paraStyle)
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty

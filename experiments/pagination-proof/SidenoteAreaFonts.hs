@@ -9,7 +9,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Rect (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (Grid (..), Page (..), PageLayout (..), RuleSpec (..), SidenoteStyle (..), Style (..), dimToSp, pageTrimSize)
 import Golem.Syntax
 
 -- | `SidenoteArea.placeOn`.

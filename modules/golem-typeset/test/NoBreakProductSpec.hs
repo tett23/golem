@@ -27,7 +27,7 @@ import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (Look (..))
 import Golem.LayoutSpec (pageGeometry)
 import Golem.Project.Files (Files (..))
-import Golem.Project.Style (parseStyle)
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax (FileId (..), mkSpan, spanStart)
 import Golem.TestSupport.Enum (Violation (..))
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaping (..), normalTexts, shapingForFonts)

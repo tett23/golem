@@ -16,7 +16,7 @@ import Golem.Length (Sp (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
-import Golem.Project.Style (HeadingBlockAlign (..), HeadingStyle (..), ParagraphPitch (..), ParaStyleDef (..), Style (..), dimToSp, headingParaStyle)
+import Golem.Project.Style.Types (HeadingBlockAlign (..), HeadingStyle (..), ParagraphPitch (..), ParaStyleDef (..), Style (..), dimToSp, headingParaStyle)
 import Golem.Syntax
 import Golem.Typeset.Flow qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)

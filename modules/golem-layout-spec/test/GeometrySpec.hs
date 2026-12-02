@@ -11,7 +11,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Fixtures (geom, grid, mm18, mm20, pt)
 import Golem.LayoutSpec
-import Golem.Project.Style
+import Golem.Length (Sp (..))
+import Golem.Project.Style.Types (Dim (..), Grid (..), MasterDef (..), Page (..), PageLayout (..), PageSize (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), Style (..), defaultStyle)
 import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit

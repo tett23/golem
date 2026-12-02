@@ -47,7 +47,7 @@ import Golem.Layout.Paginate.Decide qualified as Decide
 import Golem.Layout.Paginate.Types
 import Golem.Layout.RuleArea (RuleSide (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style (KeepParts (..))
+import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax qualified
 
 {- | Page geometry and resolved body line pitches. A missing pitch uses the
