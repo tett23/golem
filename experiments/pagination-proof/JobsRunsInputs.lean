@@ -398,7 +398,7 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
     (u : PartUnit) (slotIds : Flow → List Nat) (defKey : Flow → Option δ) (paths : U → List P) (fuel : Nat)
     (owner : (Nat → Option α) → Flow → Option U)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (setLines : α → Nat → α) (hset : ∀ v n, m.size (setLines v n) = n)
+    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -416,34 +416,34 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
         (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
           unitAt startBreak keepAfter spanOf args
-          (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+          (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t) (fun t => (m.withShape t).rest t) after
         (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) c u'))
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u'))
       cursor (jobPieces (engineJobsT inner e (itemOfC retaining m.keyOf)
         (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s :=
   root_adr0352_i5_flow_jobsFromT_emit inner hi e m (itemOfC retaining m.keyOf)
     (root_adr0352_i5_inputs_hkey retaining m.keyOf) raw hkeys hr
     (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
     (root_adr0352_i5_inputs_hret retaining u slotIds defKey paths fuel (ownersC paths owner)
       (fun t fs => root_adr0352_i5_inputs_owners_length (fun x => (paths x).head?) (owner t) fs))
-    after part setLines hset callArgs unitAt startBreak keepAfter spanOf args units hc wrap notes reach other
+    after part combine hcomb callArgs unitAt startBreak keepAfter spanOf args units hc wrap notes reach other
     hemit hother free halt allowed paraStep controlStep fresh hfirst cursor jobs t' s hinc hjobs h0 h
 
 end JobsRunsInputs

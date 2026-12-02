@@ -55,15 +55,15 @@ Lean 4.7.0 で、公開定理 68 本（`JobsRunsGuard.lean` の 4 本と `JobsRu
 | --- | --- | --- |
 | `I5_jobsFromT_stepsG` | [JobsRunsGuard.lean 93 行](../../experiments/pagination-proof/JobsRunsGuard.lean#L93) | `JobsStepsG` のもとで、`jobsFromT` は各ピースの行と図版を一度ずつ順に置く。 |
 | `root_adr0352_i5_engine_jobsFromT_afterG` | [JobsRunsGuard.lean 227 行](../../experiments/pagination-proof/JobsRunsGuard.lean#L227) | `root_adr0352_i5_engine_jobsFromT_after` の五つの等式と `ok` を、`G` が成り立つところでだけ求める形にした定理である。 |
-| `root_adr0352_i5_flow_h0` | [JobsRunsFlow.lean 530 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L530) | 流れの初めで、ループが読む先頭 id は流れの最初の id である。 |
-| `root_adr0352_i5_flow_after` | [JobsRunsFlow.lean 535 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L535) | `hafter`。回り込みの図版の後で、ループが読む先頭 id は、その図版の実行の `after` である。どの表でも成り立つ。 |
-| `root_adr0352_i5_flow_start` | [JobsRunsFlow.lean 692 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L692) | `hstart`。項目の外の図版（`itemOf job = none`）の id は、ループが読む先頭 id と、図版の前の流れの行の数の和である。図版が `prior` より後にあり、`done` の項目の外にあることを前提とする。 |
-| `root_adr0352_i5_flow_outside` | [JobsRunsFlow.lean 723 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L723) | `houtside`。項目の中の図版（`itemOf job = some key`）について、項目の前の流れと、項目の中で図版の前の流れを分けて足す。 |
-| `root_adr0352_i5_flow_item` | [JobsRunsFlow.lean 770 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L770) | `hitem`。項目の二つ目以降の図版について、前の図版との間の流れがすべて項目に属するので、`inside` は間の流れの全体である。単位の項目が連続していること（`hcont`）を前提とする。 |
-| `root_adr0352_i5_flow_rest` | [JobsRunsFlow.lean 800 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L800) | `hrest`。項目の後でループが読む先頭 id は、項目の最後の図版の後の先頭 id と、項目の残りの行の数の和である。前提はない。 |
-| `gend` | [JobsRunsFlow.lean 839 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L839) | 項目を出た後の図版が、どれも項目の外にある。`itemOf` が `keyOf` に等しいか常に `none` であることと、`hcont` を前提とする。 |
-| `run_ok` | [JobsRunsFlow.lean 864 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L864) | `EngineRun.Ok` の `earlier` を、分類の先頭 `job` 個の所有者の範囲から導く。`figure`、`hold`、`size` は前提のまま受け取る。 |
-| `root_adr0352_i5_flow_jobsFromT` | [JobsRunsFlow.lean 888 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L888) | 流れの写しの上で、増える順に並んだ回り込みの図版の列を流れの初めから実行するループは、各ピースの行と図版を一度ずつ順に置く。 |
+| `root_adr0352_i5_flow_h0` | [JobsRunsFlow.lean 546 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L546) | 流れの初めで、ループが読む先頭 id は流れの最初の id である。 |
+| `root_adr0352_i5_flow_after` | [JobsRunsFlow.lean 551 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L551) | `hafter`。回り込みの図版の後で、ループが読む先頭 id は、その図版の実行の `after` である。どの表でも成り立つ。 |
+| `root_adr0352_i5_flow_start` | [JobsRunsFlow.lean 710 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L710) | `hstart`。項目の外の図版（`itemOf job = none`）の id は、ループが読む先頭 id と、図版の前の流れの行の数の和である。図版が `prior` より後にあり、`done` の項目の外にあることを前提とする。 |
+| `root_adr0352_i5_flow_outside` | [JobsRunsFlow.lean 741 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L741) | `houtside`。項目の中の図版（`itemOf job = some key`）について、項目の前の流れと、項目の中で図版の前の流れを分けて足す。 |
+| `root_adr0352_i5_flow_item` | [JobsRunsFlow.lean 788 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L788) | `hitem`。項目の二つ目以降の図版について、前の図版との間の流れがすべて項目に属するので、`inside` は間の流れの全体である。単位の項目が連続していること（`hcont`）を前提とする。 |
+| `root_adr0352_i5_flow_rest` | [JobsRunsFlow.lean 818 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L818) | `hrest`。項目の後でループが読む先頭 id は、項目の最後の図版の後の先頭 id と、項目の残りの行の数の和である。前提はない。 |
+| `gend` | [JobsRunsFlow.lean 857 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L857) | 項目を出た後の図版が、どれも項目の外にある。`itemOf` が `keyOf` に等しいか常に `none` であることと、`hcont` を前提とする。 |
+| `run_ok` | [JobsRunsFlow.lean 882 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L882) | `EngineRun.Ok` の `earlier` を、分類の先頭 `job` 個の所有者の範囲から導く。`figure`、`hold`、`size` は前提のまま受け取る。 |
+| `root_adr0352_i5_flow_jobsFromT` | [JobsRunsFlow.lean 906 行](../../experiments/pagination-proof/JobsRunsFlow.lean#L906) | 流れの写しの上で、増える順に並んだ回り込みの図版の列を流れの初めから実行するループは、各ピースの行と図版を一度ずつ順に置く。 |
 
 最後の定理には、五つの等式、表とカーソルの不変条件 `h0`、`hid`、`EngineRun.Ok` の `earlier` が前提として残らない。
 残る前提は次のとおりである。

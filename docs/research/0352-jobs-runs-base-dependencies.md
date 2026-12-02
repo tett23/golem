@@ -4,7 +4,7 @@
 
 この文書は、[図版のループが渡す表のキー](0352-jobs-runs-keys-dependencies.md) で残した前提のうち、図版の実行 `runJob` と脇の段落の呼び出し `paragraph` が表のほかに読むものについての前提を定理にする。
 基準は `cf808578393a9a8b2834ca6a6193925813eba1a3`（Flow.hs の行番号はこのコミットのもの）と、この文書と同じ変更に含める `JobsRunsBase.lean` である。
-Lean 4.7.0 で、公開定理 10 本の証明と公理の依存を確認した。
+Lean 4.7.0 で、公開定理 11 本の証明と公理の依存を確認した。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
 `RunAtT`、`PartsCall`、`EngineRun`、`FlowModel`、`withShape` は、前の文書とそこから辿る文書の定義に従う。
 
@@ -30,24 +30,28 @@ Lean 4.7.0 で、公開定理 10 本の証明と公理の依存を確認した�
 
 `combined` は、元の値の行を、確定済みの行と、試しの位置で組み直した行の連結に置き換えたものである（[5628 行](https://github.com/tett23/golem/blob/cf808578393a9a8b2834ca6a6193925813eba1a3/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5628)）。
 確定済みの行の数は `countBefore` で（[5626 行](https://github.com/tett23/golem/blob/cf808578393a9a8b2834ca6a6193925813eba1a3/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5626)）、写しでは `b` である。
-写しの `FlowModel` では、番号を振る走査は値の行の数を `size` で読むので、写しは値 `v` の行の数を `setLines v n` で `n` にする。
-`root_adr0352_i5_call_size` は、`setLines` で置いた行の数を `size` が読むこと（`hset`）のもとで、前提 `callSize` を示す。
-`hset` は値の型の性質で、`JobsRunsBaseBoundary.lean` の例のように値を行の数そのものとすれば、定義から成り立つ。
+写しの `FlowModel` では、番号を振る走査は値の行の数を `size` で読む。
+写しの呼び出し `CallArgs.call combine` は、表に入れる値を引数の関数 `combine` で作り、その行の数が `b` と組み直した行の数の和であること（`CombineSize`）だけを求める。
+`root_adr0352_i5_call_size` は、`combine` がこの条件を満たすこと（`hcomb`）のもとで、前提 `callSize` を示す。
+値の行の数を置く関数 `setLines` を持つ型では、`setCombine setLines` が `CombineSize` を満たす（`root_adr0352_i5_set_combine_size`）。
+`JobsRunsBaseBoundary.lean` の例は、値を行の数そのものとした場合である。
+本体の値の型と `combined` についての条件は、[表の値の型](0352-jobs-runs-values-dependencies.md) で示した。
 
 ## 定理と公理
 
-公開定理 10 本のうち、主な結果は次の四つである。
+公開定理 11 本のうち、主な結果は次の四つである。
 完全名は、どれも `JobsRunsBase.` を付けたものである。
 
 | 定理 | 位置 | 前提と結論 |
 | --- | --- | --- |
 | `root_adr0352_i5_base_controls` | [JobsRunsBase.lean 95 行](../../experiments/pagination-proof/JobsRunsBase.lean#L95) | 前提なしで、段落の前の流れは行も図版も置かない。 |
-| `root_adr0352_i5_call_hold` | [JobsRunsBase.lean 150 行](../../experiments/pagination-proof/JobsRunsBase.lean#L150) | 前提なしで、段落の後の保持は行も図版も置かない。 |
-| `root_adr0352_i5_call_size` | [JobsRunsBase.lean 155 行](../../experiments/pagination-proof/JobsRunsBase.lean#L155) | `hset` のもとで、`combined` の行の数は確定済みの行の数と組み直した行の数の和である。 |
-| `root_adr0352_i5_flow_jobsFromT_base` | [JobsRunsBase.lean 210 行](../../experiments/pagination-proof/JobsRunsBase.lean#L210) | 土台を `engineBase`、呼び出しを `CallArgs.call` とした `root_adr0352_i5_flow_jobsFromT_keys` の結論。前提 `htable`、`hident`、`hpre`、`hpos`、`controls`、`hold`、`callHold`、`callSize` を置かない。 |
+| `root_adr0352_i5_call_hold` | [JobsRunsBase.lean 154 行](../../experiments/pagination-proof/JobsRunsBase.lean#L154) | 前提なしで、段落の後の保持は行も図版も置かない。 |
+| `root_adr0352_i5_call_size` | [JobsRunsBase.lean 159 行](../../experiments/pagination-proof/JobsRunsBase.lean#L159) | `hcomb` のもとで、表に入れる値の行の数は確定済みの行の数と組み直した行の数の和である。 |
+| `root_adr0352_i5_flow_jobsFromT_base` | [JobsRunsBase.lean 231 行](../../experiments/pagination-proof/JobsRunsBase.lean#L231) | 土台を `engineBase`、呼び出しを `CallArgs.call` とした `root_adr0352_i5_flow_jobsFromT_keys` の結論。前提 `htable`、`hident`、`hpre`、`hpos`、`controls`、`hold`、`callHold`、`callSize` を置かない。 |
 
-`#print axioms` の結果では、10 本のどれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` のほかに依存しない。
-4 本は三つすべてに、1 本は `propext` と `Quot.sound` に、4 本は `propext` だけに依存し、`root_adr0352_i5_call_size` はどの公理にも依存しない。
+`#print axioms` の結果では、11 本のどれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` のほかに依存しない。
+4 本は三つすべてに、1 本は `propext` と `Quot.sound` に、4 本は `propext` だけに依存し、`root_adr0352_i5_call_size` と `root_adr0352_i5_set_combine_size` はどの公理にも依存しない。
+`root_adr0352_i5_set_combine_size` は後の [表の値の型](0352-jobs-runs-values-dependencies.md) の変更で足した定理で、その公理は `JobsRunsValuesBoundary.lean` の `#print axioms` で確かめた。
 `JobsRunsBase.lean` に `sorry`、`admit`、`axiom`、`partial`、`unsafe`、`implemented_by`、`extern`、`native_decide` はなく、`check.sh` がこれを確かめる。
 
 ```mermaid
@@ -97,7 +101,7 @@ sh experiments/pagination-proof/check-jobs-runs-base-shape.sh
 
 - `EngineRun.Ok` の `figure`（`hfig`）。図版として数える単位が図版であることで、単位の分類 `slots` と種類 `current` を同じ単位の写しから導く必要がある。
 - 詩の `compose` と `stanzaNext`、詩の `fallback`。
-- 写しの条件（`FlowModel.Ok`、`hkey`、`hcont`、`retain`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、値の型の `hset`。
+- 写しの条件（`FlowModel.Ok`、`hkey`、`hcont`、`retain`）、最初の表のキーが `shape` のキーと同じこと（`hshape`）、`shape` についての `typed`、`combine` の行の数 `hcomb`（[表の値の型](0352-jobs-runs-values-dependencies.md) で本体の値について示した）。
 
 詩の二つの前提は、今の写しのままでは Flow.hs から導けない。
 第一に、`compose` はどのカーソルでも詩の行の番号がカーソルの本文の数から続くことを求めるが、Flow.hs の `tryVerses` は詩の行の番号を表の先頭 id から振る（[5566 行](https://github.com/tett23/golem/blob/cf808578393a9a8b2834ca6a6193925813eba1a3/modules/golem-typeset/src/Golem/Typeset/Flow.hs#L5566)）。

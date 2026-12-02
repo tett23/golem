@@ -61,11 +61,11 @@ Flow.hs で `cuBesides` を書き換えるレコードの更新は四か所あ�
 
 | 定理 | 位置 | 前提と結論 |
 | --- | --- | --- |
-| `root_adr0352_i5_engine_runAtT_keys` | [JobsRunsKeys.lean 67 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L67) | 前提なしで、実行が返す表のキーは実行を始める表のキーと同じである。 |
-| `root_adr0352_i5_engine_jobsFromT_keysG` | [JobsRunsKeys.lean 94 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L94) | ループが表の条件 `K` を運び、表を読む前提を `K` の成り立つ表についてだけ求める。 |
-| `classifiedParts_keys` | [JobsRunsKeys.lean 195 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L195) | キーが同じ二つの表で、単位の分類は等しい。 |
-| `withShape_run` | [JobsRunsKeys.lean 275 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L275) | `t` のキーが `shape` のキーと同じとき、`t` で分類する図版の実行は `shape` で分類する実行に等しい。 |
-| `root_adr0352_i5_flow_jobsFromT_keys` | [JobsRunsKeys.lean 294 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L294) | 今の表で分類する写しの上で、増える順に並んだ回り込みの図版の列を流れの初めから実行するループは、図版の前の流れ、図版の実行、項目の残り、最後に残る流れの行と図版を、一度ずつ順に置く。`typed` は `shape` についてだけ求める。 |
+| `root_adr0352_i5_engine_runAtT_keys` | [JobsRunsKeys.lean 69 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L69) | 前提なしで、実行が返す表のキーは実行を始める表のキーと同じである。 |
+| `root_adr0352_i5_engine_jobsFromT_keysG` | [JobsRunsKeys.lean 101 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L101) | ループが表の条件 `K` を運び、表を読む前提を `K` の成り立つ表についてだけ求める。 |
+| `classifiedParts_keys` | [JobsRunsKeys.lean 191 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L191) | キーが同じ二つの表で、単位の分類は等しい。 |
+| `withShape_run` | [JobsRunsKeys.lean 271 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L271) | `t` のキーが `shape` のキーと同じとき、`t` で分類する図版の実行は `shape` で分類する実行に等しい。 |
+| `root_adr0352_i5_flow_jobsFromT_keys` | [JobsRunsKeys.lean 290 行](../../experiments/pagination-proof/JobsRunsKeys.lean#L290) | 今の表で分類する写しの上で、増える順に並んだ回り込みの図版の列を流れの初めから実行するループは、図版の前の流れ、図版の実行、項目の残り、最後に残る流れの行と図版を、一度ずつ順に置く。`typed` は `shape` についてだけ求める。 |
 
 `#print axioms` の結果では、18 本のどれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` のほかに依存しない。
 6 本は三つすべてに、5 本は `propext` と `Quot.sound` に、3 本は `Quot.sound` だけに依存し、4 本はどの公理にも依存しない。

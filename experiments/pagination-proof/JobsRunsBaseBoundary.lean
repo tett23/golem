@@ -48,8 +48,8 @@ def args : CallArgs :=
     keep := defaultKeep }
 
 def sizes : List (String × Nat × Nat) :=
-  [("no line committed, one composed", (args.call (fun _ n => n)).combine (initial (CausalBoundary.env 4)) 0 0 7, 1),
-   ("two lines committed, three composed", (args.call (fun _ n => n)).combine (initial (CausalBoundary.env 4)) 2 0 7, 5)]
+  [("no line committed, one composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) 0 0 7, 1),
+   ("two lines committed, three composed", (args.call (setCombine fun _ n => n)).combine (initial (CausalBoundary.env 4)) 2 0 7, 5)]
 
 #eval show IO Unit from do
   let bad := sizes.filterMap fun (name, got, want) => if got == want then none else some (name, got, want)

@@ -12,7 +12,7 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 第一に、ループが図版から読む項目を `causalFreeFlow` から写し、`hkey` を定理にした。
 第二に、保持 `retain`（`markBookParts`）を写し、`hret` を定理にした。
 第三に、`paragraph` が表に入れる値 `combined` の行の数が `callSize` の求める数であることを示した。
-ただし、`hset` そのものは写しの値の型についての前提として残る。
+ただし、この文書の時点では、`hset` そのものは写しの値の型についての前提として残っていた（後に [表の値の型](0352-jobs-runs-values-dependencies.md) で置き換えた）。
 
 ## 図版の項目
 
@@ -58,10 +58,10 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 `root_adr0352_i5_inputs_combined_size` は、写しの `combined` の行の数が、`countBefore` と、組み直した行に `numberedLines` が与える行の数の和であることを示す。
 この等式は、`CallArgs.call` が仮定する `callSize` を、`paragraph` の写しの側から裏付ける。
 
-一方、`hset` は残る。
-写しの `FlowModel` は、表の値の型 `α` を行の数だけで読み、値の行の数を `n` にする関数 `setLines v n` を受け取る。
+この文書を書いた時点では、`hset` が残っていた。
+写しの `FlowModel` は、表の値の行の数を `size` で読み、値の行の数を `n` にする関数 `setLines v n` を受け取っていた。
 本体の `combined` は行の数でなく行の列から作られるので、本体の値の型の上には `setLines` がない。
-`hset` を外すには、写しが値を行の数だけで読むことを示し、値の型を行の数に置き換える必要がある。
+後の [表の値の型](0352-jobs-runs-values-dependencies.md) で、写しが表に入れる値を引数の関数 `combine` に替え、`hset` を本体の `combined` についての条件に置き換えた。
 
 ## 定理と公理
 
@@ -132,7 +132,7 @@ sh experiments/pagination-proof/check-jobs-runs-inputs-shape.sh
 
 `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提は、次のとおりである。
 
-- 値の型の `hset`（「段落の値」の節）。
+- 値の型の `hset`（「段落の値」の節）。[表の値の型](0352-jobs-runs-values-dependencies.md) で置き換えた。
 - `root_adr0352_i5_inputs_keyAt` と `root_adr0352_i5_inputs_nextIn` は、表 `t` の写し `m` について述べる。
   ループの各表での写しは `m.withShape t` で、最初の表とキーが同じなら `remaining` と `firstOf` は `m` のものと同じである（`JobsRunsKeys.withShape_remaining`、`withShape_firstOf`）。
   ループが `itemOfC` を読むたびにこの二つの定理を当てはめることは、まだ定理にしていない。

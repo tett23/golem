@@ -419,7 +419,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (raw : List (Option (Option Nat))) (hkeys : ∀ i, m.keyOf i = itemKey raw i) (hr : Contiguous raw)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
-    (setLines : α → Nat → α) (hset : ∀ v n, m.size (setLines v n) = n)
+    (combine : CallArgs → St → Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → CallArgs)
     (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
@@ -435,27 +435,27 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
         (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-          (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+          (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
         (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) c u))
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
-          (callArgs t prior done job region origin t₁ index later).call setLines)).runAtT e
+          (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
-            (baseVerses m setLines callArgs keepAfter spanOf args e) t prior done job)) job c)
+            (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s :=
   JobsRunsUnits.root_adr0352_i5_flow_jobsFromT_units inner hi e m
     (root_adr0352_i5_units_ok m units hc wrap notes reach other hemit hother) itemOf hkey
     (fun a b c key hab hbc ha hc' => by
       rw [hkeys] at ha hc' ⊢; exact root_adr0352_i5_items_hcont raw hr a b c key hab hbc ha hc')
-    retain hret after part setLines hset callArgs unitAt startBreak keepAfter spanOf args units hc
+    retain hret after part combine hcomb callArgs unitAt startBreak keepAfter spanOf args units hc
     free halt allowed paraStep controlStep fresh hfirst cursor jobs t' s hinc hjobs h0 h
 
 end JobsRunsEmit
