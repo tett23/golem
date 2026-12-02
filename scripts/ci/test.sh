@@ -6360,7 +6360,8 @@ toc() { sh "$HERE/test-only-code.sh" "$@"; }
 : >"$WORK/in"
 run toc --report "$HERE/../.."
 expect "root ADR 0495 I1: the report of the repository exits 0" 0
-# the first list of root ADR 0502 takes its seven pairs out of the report
+# the first list of root ADR 0502 takes its seven pairs out of the report,
+# and root ADR 0504 adds fontCoordinatesFor
 cat >"$WORK/toc-allowed" <<'EOF'
 modules/golem-plugin/src/Golem/Plugin.hs: filterRequest
 modules/golem-color/src/Golem/Color.hs: rgbToCmyk
@@ -6369,9 +6370,18 @@ modules/golem-color/src/Golem/Color.hs: rgb16ToCmyk16
 modules/golem-evaluate/src/Golem/Evaluate/Explain.hs: lookupExplanation
 modules/golem-project/src/Golem/Project.hs: loadProject
 modules/golem-syntax/src/Golem/Syntax/Diagnostic.hs: preflightCodes
+modules/golem-font/src/Golem/Font.hs: fontCoordinatesFor
 EOF
 if [ "$CODE" = 0 ] && ! grep -Fxq -f "$WORK/toc-allowed" "$WORK/out"; then ok; else
-  ng "root ADR 0502 I1: the report of the repository has none of the seven pairs of the first list"
+  ng "root ADR 0502 I1, root ADR 0504 I2: the report of the repository has none of the seven pairs of the first list nor fontCoordinatesFor"
+fi
+# root ADR 0504 I1: the list has exactly one row of Font.hs and
+# fontCoordinatesFor, and its ADR is root ADR 0504
+tab=$(printf '\t')
+fcf="modules/golem-font/src/Golem/Font.hs${tab}fontCoordinatesFor${tab}"
+if [ "$(grep -c -F "$fcf" "$HERE/test-only-code-allow.tsv")" = 1 ] &&
+  [ "$(grep -c -Fx "${fcf}docs/adr/0504-keep-fontcoordinatesfor-to-check-the-instance-coordinates.md" "$HERE/test-only-code-allow.tsv")" = 1 ]; then ok; else
+  ng "root ADR 0504 I1: test-only-code-allow.tsv has one row of fontCoordinatesFor, decided by root ADR 0504"
 fi
 TC=$WORK/toc
 # tc_pkg NAME DEPS MODULES: modules/NAME/NAME.cabal with a library of
