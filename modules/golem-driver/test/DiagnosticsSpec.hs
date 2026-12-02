@@ -815,10 +815,6 @@ outputDiagnosticTests =
       img <- tinyImage
       c <- layoutMini (figStyle pdfStyle) "@figure images/tiny.jpg alt=\"t\"\n  キャプション[sidenote: 傍注]。\n" img
       either (map diagCode) (const []) c @?= [DiagnosticCode "G07032"],
-    testCase "G08001: noFontProvider, at the top of style.toml" $ do
-      b <- buildMarksFiles (\o -> o {optFonts = noFontProvider}) (Just (horizontalStyle <> fakeBody)) fakeFontFiles
-      map diagMessage (bErrors b) @?= ["フォントを読まない設定（noFontProvider）では PDF を出力できません"]
-      map (whereIs b) (bErrors b) @?= [(Just "style.toml", 0)],
     testCase "G08007: a role without files names the role; golem check reports it without loading fonts" $ do
       calls <- newIORef (0 :: Int)
       let style = horizontalStyle <> "\n[fonts.mincho]\nfeatures = [\"palt\"]\n"

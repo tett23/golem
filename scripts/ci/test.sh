@@ -6373,6 +6373,12 @@ EOF
 if [ "$CODE" = 0 ] && ! grep -Fxq -f "$WORK/toc-allowed" "$WORK/out"; then ok; else
   ng "root ADR 0502 I1: the report of the repository has none of the seven pairs of the first list"
 fi
+# root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider,
+# but the embedded explanations made from docs/diagnostics.md
+run git -C "$HERE/../.." grep -n noFontProvider -- 'modules/*/src*/*' 'modules/*/app/*'
+if [ -z "$(grep -v '^[^:]*/Golem/Evaluate/Explain/Embedded\.hs:' "$WORK/out")" ]; then ok; else
+  ng "root ADR 0503 I1: no src, src-* nor app of modules/ names noFontProvider but Embedded.hs"
+fi
 TC=$WORK/toc
 # tc_pkg NAME DEPS MODULES: modules/NAME/NAME.cabal with a library of
 # MODULES under src that depends on DEPS (lines of build-depends), and a

@@ -1227,9 +1227,9 @@ PDF を組むときに出るエラーです。
   ふつうのツールが書き出す PDF では起きません。
   図版を作ったツールで PDF を書き出し直すか、図版を SVG か PNG にしてください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
-= [strong: G08001 [code: フォントを読まない設定（noFontProvider）では PDF を出力できません]]
-  Golem を試験するときにだけ使うコードで、[code: golem] のコマンドを使っていれば出ません。
-  出たときは Golem の誤りなので、作者に知らせてください。
+= [strong: G08001 [code: フォントを読まない設定（noFontProvider）では PDF を出力できません]]（廃止）
+  今は出ません。
+  Golem を試験するときにだけ使うコードでしたが、その設定をなくしました。
 
 @nonumber
 ## プラグイン

@@ -6,7 +6,6 @@ module Golem.Typeset.Fonts
     GlyphFrame (..),
     offsetOrigin,
     FontProvider (..),
-    noFontProvider,
     instanceIdInputs,
     producer,
     PdfInput (..),
@@ -180,11 +179,6 @@ newtype FontProvider = FontProvider
     style.toml (golem-driver ADR 0016)
     -} loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts)
   }
-
-noFontProvider :: FontProvider
-noFontProvider =
-  FontProvider $ \_ fid _ _ ->
-    pure (Left [diagnostic "G08001" Error (mkSpan fid 0 0) "フォントを読まない設定（noFontProvider）では PDF を出力できません"])
 
 {- | What the instance ID is computed from: the bytes of every input, the
 embedded font programs and, last, @golem-@ and the version of Golem
