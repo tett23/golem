@@ -1,6 +1,6 @@
 # ADR 0367: キャプションと傍注に段落の組み方も適用する
 
-Status: superseded [{"part":"キャプションと傍注の内部の間隔を整数行に限定すること","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]}]
+Status: superseded [{"part":"キャプションと傍注の内部の間隔を整数行に限定すること","by":["docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md"]},{"part":"実装すること","by":["docs/adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md"],"kind":"supplement"}]
 
 ## 文脈
 
