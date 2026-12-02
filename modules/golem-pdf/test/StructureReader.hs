@@ -3,7 +3,14 @@
 here so that the tests of golem-pdf check what the PDF they write holds
 without a golem-* dependency (root ADR 0494).
 -}
-module StructureReader (pdfStructureText) where
+module StructureReader
+  ( PdfValue (..),
+    pdfTokens,
+    pdfValue,
+    pdfIndirect,
+    pdfStructureText,
+  )
+where
 
 import Codec.Compression.Zlib qualified as Z
 import Data.ByteString qualified as BS

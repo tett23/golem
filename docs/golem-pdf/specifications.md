@@ -19,6 +19,12 @@ golem-pdf は、Golem の PDF を書き、図版を PDF に置くモジュール
 グラフィックスの状態を変えるので、呼ぶ側が `Saved`（`q` と `Q`）の中に置く。
 囲みの背景の角丸のパスは、直線も両端に制御点を置いた曲線として `CurveFill` で書く（見た目の回帰のテストのラスタライザ shem が `l` を読まなかったときの書き方のままである）。
 
+トンボの線は、書いた PDF の上でも BleedBox の内部に入らない（[golem-pdf ADR 0007](adr/0007-registration-crop-marks.md)）。
+そのため、`framePageWith` はトンボの矩形をページの座標で持ち、内容を動かす `cm` の外に置く。
+`RegistrationRules` の矩形は、左と下の辺の位置を pt の小数 4 桁に一度だけ丸めて書き、幅と高さには、丸めた右と上の辺との差を書く。
+BleedBox の辺も同じ丸めで書くので、sp で BleedBox に接するだけの線は、丸めた後も BleedBox の内部に入らない。
+テストは、書いた PDF のバイトから BleedBox と Separation `/All` で塗った矩形を読んで、このことを確かめる。
+
 グリフの符号（`Tj` の `<...>` と `ToUnicode` の CMap の `beginbfchar` の左の値）は、大文字の 16 進 4 桁で書く。
 xref の表の各行のオフセットは、0 で左から埋めた 10 桁の 10 進で書く。
 どちらも `Text.Printf` を使わず、`Golem.Pdf.Number` の `hex4` と `decimal10` が `Builder` で直接に書く。

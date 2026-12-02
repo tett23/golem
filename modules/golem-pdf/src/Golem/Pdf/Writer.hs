@@ -71,7 +71,7 @@ import Data.List (nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, isJust)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -421,6 +421,28 @@ pdfDate (y, m, d) = BC.pack (printf "D:%04d%02d%02d000000Z" y m d)
 num :: Sp -> B.Builder
 num = B.byteString . TE.encodeUtf8 . spToPt
 
+{- | A rectangle filled by its edges each rounded to pt as 'num' rounds
+them, the width and height the differences of the rounded edges: the
+edges written are those of 'num', so a rule that only touches a box
+whose edges are written by 'num' does not enter it (ADR 0007).
+-}
+edgeRule :: Rect -> B.Builder
+edgeRule (Rect x y w h) =
+  let x0 = rounded x
+      y0 = rounded y
+      text = B.byteString . TE.encodeUtf8 . showRational4
+   in text x0 <> " " <> text y0 <> " " <> text (rounded (x + w) - x0) <> " " <> text (rounded (y + h) - y0) <> " re f\n"
+  where
+    -- sp as pt at four decimals, half to even, as 'spToPt' writes it
+    rounded (Sp v) =
+      let scaled = (v * 10000) % 65536
+          (q, r) = numerator scaled `divMod` denominator scaled
+          n = case compare (2 * r) (denominator scaled) of
+            LT -> q
+            GT -> q + 1
+            EQ -> if even q then q else q + 1
+       in n % 10000
+
 ratio :: Rational -> B.Builder
 ratio = B.byteString . TE.encodeUtf8 . showRational4
 
@@ -535,7 +557,8 @@ markBuilder fontNames imageNames formNames = mark
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
       Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
       Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
-      RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map (mark . Rule) rs) <> "Q" <> nl
+      -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
+      RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
       -- the form maps its crop box to the unit square (its Matrix), so it is placed as an image is
       Form f (Rect x y w h) ->
         "q " <> num w <> " 0 0 " <> num h <> sp <> num x <> sp <> num y <> " cm /Fm" <> B.intDec (Map.findWithDefault 0 f formNames) <> " Do Q" <> nl
