@@ -103,9 +103,7 @@ composedTimes n counts once w = do
   assertEqual (T.unpack w <> " composed " <> show n <> " times") (n * timesOf once w) (timesOf counts w)
 
 {- | The book of a paragraph of the word ix, without references: the count
-of one composition of a line of the index of the term ix. A book with an
-index cannot give it, since the lines of an index are composed in both
-rounds even when their pages do not change.
+of one composition of a line of the index of the term ix.
 -}
 indexTermOnce :: Text
 indexTermOnce = "ix\n"
@@ -122,6 +120,11 @@ reuseTests =
       composedTimes 2 counts once "rx"
       -- I3: the line of the index, whose page changed from the 1 of the first round, again in the second
       composedTimes 2 counts indexed "ix",
+    testCase "I3 root ADR 0251 I3: an index line whose mark is on page 1 is typeset once" $ do
+      -- the first round lays the mark out on page 1, as it is: the line of the index does not change and is reused in the second
+      counts <- countsFor horizontalStyle ("mk[index reading=いんでっくす: ix]\n\n@index\n") []
+      indexed <- countsFor horizontalStyle indexTermOnce []
+      composedTimes 1 counts indexed "ix",
     testCase "I3 root ADR 0495 I3: the paragraphs beside a wrapped figure that did not change are reused; beside one that refers to a page, composed again" $ do
       img <- tinyImage
       once <- countsFor horizontal24 (wrapped "end" "4zw" <> T.replicate 20 "bw " <> "\n\n" <> bodyParagraphs <> "last\n") img
