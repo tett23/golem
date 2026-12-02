@@ -16,6 +16,15 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Syntax (FileId (..), mkSpan)
 
+-- | The flow on pages of @columns@ columns of @capacity@ grid lines
+-- each: golem-layout's paginateHardPrefixes with no hard initial rows, no
+-- frames of wrap around, no separator holds, no limit on the grid lines
+-- after FAdjustLines, a footnote separator of one grid line and a page of
+-- one set of columns, as the removed paginate of golem-layout was (root
+-- ADR 0495).
+paginate :: Int -> Int -> [Flow] -> [PageOut]
+paginate columns = paginateHardPrefixes mempty (\_ _ _ _ -> []) mempty maxBound 1 (ColumnSet columns 0 0 0)
+
 lines' :: Int -> Int -> [LineBox]
 lines' base n = [LineBox (base + i) [] [] [] 0 | i <- [0 .. n - 1]]
 

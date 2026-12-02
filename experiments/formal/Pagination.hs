@@ -18,6 +18,9 @@ flow i x = let n = i*10; l = LineBox n [] [] [] 0; at = mkSpan (FileId 0) i (i+1
   KeepTogether -> (FNoBreak at,[])
   Table -> (FTable n 0 [] [[l]] [] False,[n])
   Wrapped -> (FWrapped (1000+n) 1 [] [] [l],[n])
+-- | The removed paginate of golem-layout (root ADR 0495), through paginateHardPrefixes.
+paginate :: Int -> Int -> [Flow] -> [PageOut]
+paginate columns = paginateHardPrefixes mempty (\_ _ _ _ -> []) mempty maxBound 1 (ColumnSet columns 0 0 0)
 main :: IO ()
 main = do
   let cases = [(cap,xs) | cap <- [3..5], n <- [0..3], xs <- replicateM n [minBound..maxBound]]

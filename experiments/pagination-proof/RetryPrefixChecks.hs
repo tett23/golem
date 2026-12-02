@@ -14,6 +14,11 @@ import Golem.Length (Sp (..))
 settings :: Int -> PhysicalSettings
 settings capacity = PhysicalSettings 10 10 (Sp (fromIntegral (capacity * 10))) (Sp (fromIntegral (capacity * 10 + 20))) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
 
+-- | No frame of wrap around in any column, as the removed noAvoid of
+-- golem-layout was (root ADR 0495).
+noAvoid :: AvoidAt position
+noAvoid _ _ _ _ = []
+
 main :: IO ()
 main = do
   let inputs = [(capacity, rowCount, cutoff, keep, start, prefilled) | capacity <- [1, 2, 3, 6], rowCount <- [0 .. 6], cutoff <- [Nothing, Just 0, Just 1, Just 3], keep <- [Keep 1 1 False, Keep 2 2 False, Keep 1 1 True], start <- [False, True], prefilled <- [False, True]]

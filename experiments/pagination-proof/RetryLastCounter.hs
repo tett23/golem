@@ -10,6 +10,11 @@ import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
 
+-- | No frame of wrap around in any column, as the removed noAvoid of
+-- golem-layout was (root ADR 0495).
+noAvoid :: AvoidAt position
+noAvoid _ _ _ _ = []
+
 main :: IO ()
 main = do
   let cfg = PhysicalSettings 10 10 (Sp 30) (Sp 50) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
