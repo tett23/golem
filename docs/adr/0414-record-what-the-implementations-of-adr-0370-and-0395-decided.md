@@ -1,6 +1,6 @@
 # ADR 0414: [ADR 0370](0370-tracking-inline-boxes.md) と [ADR 0395](0395-bring-the-pull-request-ci-under-five-minutes.md) の実装が ADR を越えて決めた点を記録する
 
-Status: accepted
+Status: superseded [{"part":"HTML と EPUB のトラッキング","by":["docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md"],"kind":"replace"}]
 
 ## 文脈
 

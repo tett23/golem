@@ -1,6 +1,6 @@
 # ADR 0507: 縦中横の中と、ルビの親文字と読みの中の字間を決められるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

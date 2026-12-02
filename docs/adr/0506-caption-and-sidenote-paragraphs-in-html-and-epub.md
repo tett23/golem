@@ -1,6 +1,6 @@
 # ADR 0506: HTML と EPUB のキャプションと傍注にも段落の組み方を当てる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0510: テキストフレームの中の段落にもドロップキャップを組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

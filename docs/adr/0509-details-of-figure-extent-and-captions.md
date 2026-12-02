@@ -1,6 +1,6 @@
 # ADR 0509: 図版の分割、見開き、裁ち落としとキャプションの細部を決める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
