@@ -1339,6 +1339,22 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsInputs.olean" "$jobsRunsInputs"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsInputsBoundary.lean"
 echo "root ADR 0352 I5: the item of a figure, the retention and the lines of combined are those of causalFreeFlow and paragraph"
 
+# The keys itemOwners gives the flows, one flow at a time, against the
+# copy's keys of the units: the lists the loop reads keep their lines.
+jobsRunsOwners=$root/experiments/pagination-proof/JobsRunsOwners.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsOwners"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsOwners" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-owners-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsOwners.olean" "$jobsRunsOwners"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsOwnersBoundary.lean" > "$tmp/jobs-runs-owners-axioms"
+if grep -v -e '^$' -e "depends on axioms: \[propext, Classical.choice, Quot.sound\]$" "$tmp/jobs-runs-owners-axioms"; then
+  echo "a theorem of $jobsRunsOwners depends on other axioms" >&2
+  exit 1
+fi
+echo "root ADR 0352 I5: the flows the loop reads keep their lines and figures under the keys of itemOwners"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen
