@@ -142,6 +142,12 @@ Any test suite may add golem-test-support to its build-depends without an ADR ([
 A helper that the tests of two or more packages use goes into golem-test-support instead of being copied.
 A helper that only one test suite uses stays in the tests of that package, not in golem-test-support.
 golem-test-support must not depend on a package of Golem; if it does, the same `scripts/ci/test-only-deps.sh` fails ([docs/adr/0087](./docs/adr/0087-test-support-dependencies-and-shared-fixtures.md)).
+A test suite may depend only on these golem-\* packages: its own package, the packages that the library of its package (its executables when it has none) depends on directly or indirectly, golem-test-support, and golem-doc-gen.
+A test that checks a function of another package goes into the tests of the package that has the function.
+If a test suite alone depends on another golem-\* package, the same `scripts/ci/test-only-deps.sh` fails ([root ADR 0494](./docs/adr/0494-no-golem-dependency-only-in-tests.md)).
+golem-length, however, is a utility package: any library, executable or test suite may depend on it directly without an ADR.
+The library of a utility package depends on no other golem-\* package; if it does, the same `scripts/ci/test-only-deps.sh` fails.
+Adding a utility package takes a new ADR ([root ADR 0505](./docs/adr/0505-treat-golem-length-as-a-utility-package.md)).
 
 The sources of libraries and executables (`src` and the like) hold no code outside the product's path ([root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)).
 Code outside the product's path is a switch for the tests (an argument, a flag or an environment variable), an injection of errors, an entry point for the tests, another implementation for the tests, or a tool of the tests.
