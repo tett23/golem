@@ -2,7 +2,8 @@
 # Tie fresh and reused payload construction to the modeled producer boundary.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-source=${1:-$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs}
+figures=${1:-$root/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs}
+build=${2:-$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 awk '
@@ -10,7 +11,7 @@ awk '
   body && /^[ ]+c <- forceComposed / { capture = 1 }
   capture && /^[ ]+\| free,/ { exit }
   capture { sub(/--.*/, ""); print }
-' "$source" | tr -d '[:space:]' >"$tmp/fresh"
+' "$figures" | tr -d '[:space:]' >"$tmp/fresh"
 cat <<'EXPECTED' | tr -d '[:space:]' >"$tmp/expected-fresh"
 c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) u)
 ((j, (c, offset)) :) <$> go (j + 1) (offset + length (cLines c)) (distance + fromIntegral (length (cLines c)) * unitPitch u)
@@ -21,7 +22,7 @@ awk '
   body && /^      reusedBeside i = do$/ { capture = 1 }
   capture && /^      mapper ::/ { exit }
   capture { sub(/--.*/, ""); print }
-' "$source" | tr -d '[:space:]' >"$tmp/cached"
+' "$build" | tr -d '[:space:]' >"$tmp/cached"
 cat <<'EXPECTED' | tr -d '[:space:]' >"$tmp/expected-cached"
 reusedBeside i = do
   p <- prev

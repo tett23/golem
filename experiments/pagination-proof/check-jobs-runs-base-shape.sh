@@ -5,7 +5,7 @@
 # check-jobs-runs-shape.sh.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 physical=$root/modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs
 status=0
 check() {

@@ -1,6 +1,6 @@
 {- | The structure tree of the PDF (docs/adr ADR 0183): the elements of the
 standard types that the blocks and inlines of the IR make, in the order of
-the IR, whose leaves are the places of composition that 'Golem.Typeset.Flow'
+the IR, whose leaves are the places of composition that 'Golem.Typeset.Flow.Build'
 gives the boxes it composes.
 -}
 module Golem.Typeset.Structure
@@ -25,7 +25,10 @@ import Golem.LayoutSpec (PageGeometry (..))
 import Golem.Pdf qualified as P
 import Golem.Project.Style.Types (CaptionPosition (..), Style (..))
 import Golem.Syntax
-import Golem.Typeset.Flow
+import Golem.Typeset.Flow.Figures (captionEnv, tableEnv)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle)
+import Golem.Typeset.Flow.Notes (noteEnv, sidenoteEnv, sidenotePrefix)
+import Golem.Typeset.Flow.Types (FlowEnv (..), Frame (..), FrameKind (..), Unit (..), UnitKind (..), captionSite, cellSite, codeFileSite, codeRowSite, figureSite, markerSite, noteMarkCount, noteParagraphSite, noteSite, sidenoteSite, unitEnv, unitSite, withNoteMark)
 import Golem.Typeset.Fonts
 
 -- what a unit gives the tree before its frames are made elements

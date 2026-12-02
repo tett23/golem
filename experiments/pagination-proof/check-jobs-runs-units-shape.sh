@@ -1,7 +1,7 @@
 #!/bin/sh
 # Root ADR 0352: the lines of numberUnit, numberOther, numberFigure,
 # composeBeside, buildFlow, numberComposedFlow and causalFreeFlow that
-# JobsRunsUnits copies are each once in Flow.hs: a table numbered by its
+# JobsRunsUnits copies are each once in Flow/Build.hs and Flow/Figures.hs: a table numbered by its
 # rows, a figure numbered through numberFigure and counted with the
 # paragraphs beside it when it has an exclusion and no errors, the
 # paragraphs composeBeside takes and the controls it passes over, the jobs
@@ -10,12 +10,14 @@
 # at it.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
+figures=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs
+types=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Types.hs
 status=0
 while IFS= read -r line; do
-  count=$(grep -F -x -c -- "$line" "$flow" || true)
+  count=$(cat "$flow" "$figures" | grep -F -x -c -- "$line" || true)
   if [ "$count" != 1 ]; then
-    echo "the line that JobsRunsUnits copies is $count times in $flow: $line" >&2
+    echo "the line that JobsRunsUnits copies is $count times in $flow and $figures: $line" >&2
     status=1
   fi
 done <<'EOF2'
@@ -41,9 +43,9 @@ if [ "$count" != 1 ]; then
   echo "the Built that JobsRunsUnits copies is $count times in $flow:$fragment" >&2
   status=1
 fi
-fields=$(sed -n '/^data Built = Built/,/^  }/p' "$flow" | grep -o 'b[A-Z][A-Za-z]* ::' | tr '\n' ' ')
+fields=$(sed -n '/^data Built = Built/,/^  }/p' "$types" | grep -o 'b[A-Z][A-Za-z]* ::' | tr '\n' ' ')
 case "$fields" in
   *'bHeadingNames :: bUnits :: bFlowEnv :: bComposed :: bWidths ::'*) ;;
-  *) echo "the fields of Built in $flow are not bHeadingNames, bUnits, bFlowEnv, bComposed, bWidths in order" >&2; status=1 ;;
+  *) echo "the fields of Built in $types are not bHeadingNames, bUnits, bFlowEnv, bComposed, bWidths in order" >&2; status=1 ;;
 esac
 exit "$status"

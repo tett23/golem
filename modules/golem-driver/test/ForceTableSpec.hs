@@ -17,7 +17,9 @@ import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.LayoutSpec (PageGeometry)
 import Golem.Syntax (SrcSpan, spanFile)
 import Golem.Typeset (LoadedFonts, PartLine, PdfInput, TableRefusal (..), forceTable)
-import Golem.Typeset.Flow (FlowEnv (..), Unit (..), UnitKind (..), composeTable, emptyAssumed, flowEnv, flowUnits)
+import Golem.Typeset.Flow.Build (emptyAssumed, flowEnv, flowUnits)
+import Golem.Typeset.Flow.Figures (composeTable)
+import Golem.Typeset.Flow.Types (FlowEnv (..), Unit (..), UnitKind (..))
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit

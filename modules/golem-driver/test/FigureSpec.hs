@@ -30,7 +30,7 @@ import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), m
 import Golem.Preflight.View (ImageView (..), LineView (..), PageView (..), View (..))
 import Golem.Syntax
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), fitFigure)
-import Golem.Typeset.Flow (figureRectAt)
+import Golem.Typeset.Flow.Figures (figureRectAt)
 import LinkSpec (annotations)
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Root ADR 0352: the decisions of causalFreeFlow's jobsFrom and itemJobs that
-# JobsRunsDecide copies (jobsFromK, itemJobsK) are in Flow.hs as copied:
+# JobsRunsDecide copies (jobsFromK, itemJobsK) are in Flow/Build.hs as copied:
 # remainingKeyed keys each flow by the outermost item of its owner in
 # itemOwners; jobsFrom reads the item of the first flow at the figure's
 # FWrapped in the flows remainingKeyed leaves after prior and done, only
@@ -10,7 +10,7 @@
 # loop, from remainingKeyed to the end of itemJobs, is compared.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 expected=$(cat <<'EOF2'
     -- each flow with its outermost list item; after a finished item, what follows it
     remainingKeyed prior done built =

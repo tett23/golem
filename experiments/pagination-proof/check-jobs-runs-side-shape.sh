@@ -1,5 +1,5 @@
 #!/bin/sh
-# Root ADR 0352: the lines of Flow.hs that JobsRunsSide reads are each once
+# Root ADR 0352: the lines of Flow/Build.hs that JobsRunsSide reads are each once
 # in it: in free placement the paragraphs beside a figure take first ids
 # after the figure's (besideFirsts), so itemOwners gives an FContinued the
 # paragraph that holds its first line; and numberOther gives no flows to
@@ -7,7 +7,7 @@
 # gap between them (the premise hgap of JobsRunsSide).
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

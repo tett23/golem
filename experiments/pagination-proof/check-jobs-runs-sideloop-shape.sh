@@ -1,12 +1,12 @@
 #!/bin/sh
-# Root ADR 0352: the lines of Flow.hs that JobsRunsSideLoop reads are each
+# Root ADR 0352: the lines of Flow/Build.hs that JobsRunsSideLoop reads are each
 # once in it: the loop's figures (jobs) are the figures with an exclusion and
 # no error, which are those numberFigure gives an FWrapped (the premise hall);
 # and jobsFrom and itemJobs compute the flows before a figure, its inside and
 # outside, and the rest of an item on remainingKeyed.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

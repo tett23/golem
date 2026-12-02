@@ -1,10 +1,10 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow's paragraph that JobsRunsNext
 # copies for the table it hands on and the first id it reads are each once
-# in Flow.hs.
+# in Flow/Build.hs.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

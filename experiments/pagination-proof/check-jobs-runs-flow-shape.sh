@@ -2,10 +2,10 @@
 # Root ADR 0352: the lines of numberComposedFlow, numberFigure and
 # causalFreeFlow that JobsRunsFlow copies for the flows between the figures
 # (remainingKeyed, the break of jobsFrom and itemJobs, the flows of a list
-# item, and a wrapped figure's flows) are each once in Flow.hs.
+# item, and a wrapped figure's flows) are each once in Flow/Build.hs.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)

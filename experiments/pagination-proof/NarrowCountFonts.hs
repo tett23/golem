@@ -19,7 +19,11 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Types (resolvedParagraphPitch)
 import Golem.Syntax
-import Golem.Typeset.Flow qualified as F
+import Golem.Typeset.Flow.Build qualified as F
+import Golem.Typeset.Flow.Figures qualified as F
+import Golem.Typeset.Flow.Frames qualified as F
+import Golem.Typeset.Flow.Types qualified as F
+import Golem.Typeset.Flow.Units qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Golem.Typeset.Fonts (FontProvider (..), PdfInput (..))
 import System.Directory (copyFile)

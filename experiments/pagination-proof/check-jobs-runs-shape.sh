@@ -4,7 +4,8 @@
 # each once in the sources, and besideControlFlow is the one it reads.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
+frames=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Frames.hs
 physical=$root/modules/golem-layout/src/Golem/Layout/Paginate/Physical.hs
 status=0
 check() {
@@ -35,7 +36,7 @@ stepPhysicalPrefix cfg (PhysicalCursor st0) prefix following = do
       next <- placeNext cfg st flow (rest <> following)
 EOF
 # besideControlFlow as a whole: its flows are those JobsRuns.isControl lists.
-controls=$(awk '/^besideControlFlow u = case uKind u of$/{f=1} f&&/^$/{exit} f' "$flow")
+controls=$(awk '/^besideControlFlow u = case uKind u of$/{f=1} f&&/^$/{exit} f' "$frames")
 expected=$(cat <<'EOF'
 besideControlFlow u = case uKind u of
   UGap n -> Just [FSpace n]
@@ -55,7 +56,7 @@ besideControlFlow u = case uKind u of
 EOF
 )
 if [ "$controls" != "$expected" ]; then
-  echo "besideControlFlow in $flow is not the one JobsRuns.isControl reads" >&2
+  echo "besideControlFlow in $frames is not the one JobsRuns.isControl reads" >&2
   status=1
 fi
 exit "$status"

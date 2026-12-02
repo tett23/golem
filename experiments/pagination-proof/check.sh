@@ -1279,7 +1279,7 @@ echo "root ADR 0352 I5: the tables the loop over the figures reaches keep the ke
 
 # The run of a figure and the call of its paragraphs as runJob and paragraph
 # give them: what the run reads besides the table, the controls, the holds
-# and the line counts of the value a paragraph stores are those of Flow.hs.
+# and the line counts of the value a paragraph stores are those of Flow/Build.hs.
 jobsRunsBase=$root/experiments/pagination-proof/JobsRunsBase.lean
 if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsBase"; then
   echo "unproved or unchecked Lean declaration in $jobsRunsBase" >&2

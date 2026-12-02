@@ -1,21 +1,22 @@
 #!/bin/sh
-# Root ADR 0352: the lines of Flow.hs that JobsRunsItemJobs reads are each
-# once in it: numberUnit numbers a figure unit by numberFigure on its entry
+# Root ADR 0352: the lines of Flow/Build.hs and Flow/Figures.hs that
+# JobsRunsItemJobs reads are each once in them: numberUnit numbers a figure unit by numberFigure on its entry
 # of cuFigures, which is figures; numberFigure gives an FWrapped past a first
 # guard that needs errors (keepsOffPages or a non-empty ferrs) to Just ex
-# with null ferrs, whose result is the only FWrapped Flow.hs builds; jobs keeps the entries of figures with no errors and an
+# with null ferrs, whose result is the only FWrapped the modules of Golem.Typeset.Flow build; jobs keeps the entries of figures with no errors and an
 # exclusion; itemJobs runs a later figure of the same item with all the
 # flows break leaves after the figure before (map flowOf before), and
 # jobsFrom runs the first figure of an item with those of the item
 # (map flowOf inside).
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
+figures=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Figures.hs
 status=0
 while IFS= read -r line; do
-  count=$(grep -F -x -c -- "$line" "$flow" || true)
+  count=$(cat "$flow" "$figures" | grep -F -x -c -- "$line" || true)
   if [ "$count" != 1 ]; then
-    echo "the line that JobsRunsItemJobs reads is $count times in $flow: $line" >&2
+    echo "the line that JobsRunsItemJobs reads is $count times in $flow and $figures: $line" >&2
     status=1
   fi
 done <<'EOF2'
@@ -38,9 +39,9 @@ keepsOffPages = any ((== DiagnosticCode "G07135") . diagCode)
               (firstBuilt, firstCursor) <- runJob (map flowOf inside) job built at
               itemJobs key job firstBuilt firstCursor rest
 EOF2
-built=$(grep -c -F -- '[FWrapped ' "$flow" || true)
+built=$(cat "$root"/modules/golem-typeset/src/Golem/Typeset/Flow/*.hs | grep -c -F -- '[FWrapped ' || true)
 if [ "$built" != 1 ]; then
-  echo "Flow.hs builds an FWrapped on $built lines, not only in numberFigure" >&2
+  echo "Golem.Typeset.Flow builds an FWrapped on $built lines, not only in numberFigure" >&2
   status=1
 fi
 exit "$status"

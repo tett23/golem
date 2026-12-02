@@ -18,7 +18,8 @@ import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Types (HeadingBlockAlign (..), HeadingStyle (..), ParagraphPitch (..), ParaStyleDef (..), Style (..), dimToSp, headingParaStyle)
 import Golem.Syntax
-import Golem.Typeset.Flow qualified as F
+import Golem.Typeset.Flow.Build qualified as F
+import Golem.Typeset.Flow.Types qualified as F
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Golem.Typeset.Fonts (FontProvider (..), PdfInput (..), headingLines)
 import System.Directory (copyFile)

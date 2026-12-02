@@ -27,7 +27,12 @@ library
                     Golem.Typeset.Ccitt
                     Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
-                    Golem.Typeset.Flow
+                    Golem.Typeset.Flow.Build
+                    Golem.Typeset.Flow.Figures
+                    Golem.Typeset.Flow.Geometry
+                    Golem.Typeset.Flow.Heads
+                    Golem.Typeset.Flow.Types
+                    Golem.Typeset.Flow.Units
                     Golem.Typeset.FontProvider
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
@@ -40,7 +45,9 @@ library
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextLayer
                     Golem.Typeset.WrapMark
-  other-modules:    Golem.Typeset.JpegFrames
+  other-modules:    Golem.Typeset.Flow.Frames
+                    Golem.Typeset.Flow.Notes
+                    Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
                     Golem.Typeset.Structure
                     Golem.Typeset.Pages

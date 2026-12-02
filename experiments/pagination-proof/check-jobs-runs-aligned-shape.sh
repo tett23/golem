@@ -1,10 +1,10 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow's runJob, paragraphs and
 # paragraph that JobsRunsAligned copies with the table each call hands on are
-# each once in Flow.hs.
+# each once in Flow/Build.hs.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
-flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow.hs
+flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
 status=0
 while IFS= read -r line; do
   count=$(grep -F -x -c -- "$line" "$flow" || true)
