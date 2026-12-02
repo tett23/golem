@@ -54,6 +54,7 @@ test-suite golem-pdf-test
                     ImageSpec
                     ImportSpec
                     PaintSpec
+                    RegistrationReader
                     SecuritySpec
                     StructureReader
                     UuidSpec

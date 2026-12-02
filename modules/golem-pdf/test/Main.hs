@@ -33,6 +33,7 @@ import ImageSpec qualified
 import ImportSpec qualified
 import Numeric (readHex)
 import PaintSpec qualified
+import RegistrationReader (PtRect (..), checkRegistration, pdfRegistration)
 import SecuritySpec qualified
 import StructureReader (pdfStructureText)
 import System.Directory (findExecutable)
@@ -444,15 +445,15 @@ marksTests tinyJpeg =
         testCase "a framed page without marks or bleed keeps its content (ADR 0004, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
           framePageWith Nothing 0 (w, h) content [] @?= Page (Rect 0 0 w h) (Rect 0 0 w h) (Rect 0 0 w h) content [],
-        testCase "a framed page with Japanese marks draws them in the registration colour over the moved content (ADR 0007, root ADR 0495 I3)" $ do
+        testCase "a framed page with Japanese marks draws them in the registration colour in page coordinates after the moved content (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
               m = b + mm13
           pageContent (framePageWith (Just Japanese) b (w, h) content [])
-            @?= [Moved (MoveBy m m) (content <> [Artifact Pagination [RegistrationRules (markRules Japanese b (w, h))]])],
+            @?= [Moved (MoveBy m m) content, Artifact Pagination [RegistrationRules [Rect (x + m) (y + m) rw rh | Rect x y rw rh <- markRules Japanese b (w, h)]]],
         testCase "a framed page without marks has no registration rules (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
           forM_ [0, b] $ \bl ->
-            registrationRects (pageContent (framePageWith Nothing bl (w, h) content [])) @?= [],
+            map snd (pdfRegistration (writePdf (documentWith tinyJpeg [framePageWith Nothing bl (w, h) content []]))) @?= [[]],
         testCase "registration rules: q, the Separation All fill, the rectangles, Q" $
           contentStream Map.empty Map.empty [RegistrationRules [Rect 0 0 65536 65536]] @?= "q\n/Reg cs 1 scn\n0 0 1 1 re f\nQ\n",
         testCase "a page with registration rules has the Reg colour space resource" $ do
@@ -466,16 +467,22 @@ marksTests tinyJpeg =
         testCase "registration rules inside Translated and Saved still add the resource" $ do
           let pdf = writePdf (documentWith tinyJpeg [page [Translated 65536 65536 [Saved [RegistrationRules [Rect 0 0 65536 65536]]]]])
           assertBool (show pdf) (registrationResource `BS.isInfixOf` pdf),
-        testCase "framed pages keep the registration colour out of the BleedBox (ADR 0007, root ADR 0495 I3)" $
-          forM_ [(st, bl) | st <- [Japanese, Western], bl <- [0, b]] $ \(st, bl) ->
-            checkRegistration [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []] @?= [],
-        testCase "registration rules on the trimmed page are reported by page number (ADR 0007, root ADR 0495 I3)" $ do
+        testCase "framed pages keep the registration colour out of the BleedBox in the PDF written (ADR 0007, root ADR 0495 I3)" $
+          forM_ [(st, bl) | st <- [Japanese, Western], bl <- [0, b]] $ \(st, bl) -> do
+            let pdf = writePdf (documentWith tinyJpeg [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []])
+            -- every line of the marks is read from the PDF, so the check is not empty
+            map (length . snd) (pdfRegistration pdf) @?= [length (markRules st bl (w, h))]
+            checkRegistration pdf @?= [],
+        testCase "registration rules on the trimmed page are reported by page number in the PDF written (ADR 0007, root ADR 0495 I3)" $ do
           let framed = framePageWith Nothing b (w, h) [] []
               inside = framed {pageContent = [Artifact Layout [Translated b b [RegistrationRules [Rect 0 0 65536 65536]]]]}
-          checkRegistration [framed, inside] @?= [2],
-        testCase "registration rules inside Translated are found at their moved positions" $
-          registrationRects [Artifact Layout [Rule (Rect 0 0 1 1), Translated 10 20 [Saved [RegistrationRules [Rect 1 2 3 4]], Translated 100 200 [RegistrationRules [Rect 0 0 5 5]]]]]
-            @?= [Rect 11 22 3 4, Rect 110 220 5 5],
+          checkRegistration (writePdf (documentWith tinyJpeg [framed, inside])) @?= [2],
+        testCase "registration rules inside Translated are read at their moved positions from the PDF written (ADR 0007, root ADR 0495 I3)" $ do
+          -- in whole points, which the PDF writes exactly
+          let pt = (* 65536)
+              content = [Artifact Layout [Rule (Rect 0 0 (pt 1) (pt 1)), Translated (pt 10) (pt 20) [Saved [RegistrationRules [Rect (pt 1) (pt 2) (pt 3) (pt 4)]], Translated (pt 100) (pt 200) [RegistrationRules [Rect 0 0 (pt 5) (pt 5)]]]]]
+          map snd (pdfRegistration (writePdf (documentWith tinyJpeg [Page a4 a4 a4 content []])))
+            @?= [[PtRect 11 22 14 26, PtRect 110 220 115 225]],
         needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
           testCase "qpdf --check accepts a page with Japanese marks (ADR 0007, root ADR 0495 I3)" $ do
             exe <- qpdf

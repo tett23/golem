@@ -11,13 +11,11 @@ module Golem.Pdf.Marks
     markRules,
     frameOrigin,
     framePageWith,
-    registrationRects,
-    checkRegistration,
   )
 where
 
 import Golem.Pdf.Rect (Rect (..))
-import Golem.Pdf.Writer (Annotation (..), ArtifactKind (..), Content (..), Mark (..), Move (..), Page (..), Sp (..), turnRect)
+import Golem.Pdf.Writer (Annotation (..), ArtifactKind (..), Content (..), Mark (..), Move (..), Page (..), Sp (..))
 
 data MarkStyle = Japanese | Western
   deriving stock (Eq, Show)
@@ -112,50 +110,22 @@ markRules style bleed (w, h) = concatMap corner corners <> centres
 by the bleed and the marks. The content and the annotations are moved to
 the trimmed page (docs/adr ADR 0182); the marks are drawn after the
 content in the registration colour (ADR 0007), as a Pagination artifact
-(docs/adr ADR 0183).
+(docs/adr ADR 0183). The marks are not moved with the content: their
+rectangles are in page coordinates, so that each edge is rounded once,
+as the edges of the BleedBox are, and stays outside it in the PDF.
 -}
 framePageWith :: Maybe MarkStyle -> Sp -> (Sp, Sp) -> [Content] -> [Annotation] -> Page
 framePageWith marks bleed size content annots =
   let s = sheet marks bleed size
       m = shOrigin s
-      drawn = [Artifact Pagination [RegistrationRules (markRules st bleed size)] | Just st <- [marks]]
+      onPage (Rect x y w h) = Rect (x + m) (y + m) w h
+      drawn = [Artifact Pagination [RegistrationRules (map onPage (markRules st bleed size))] | Just st <- [marks]]
       content'
         | m == 0 = content
-        | otherwise = [Moved (MoveBy m m) (content <> drawn)]
+        | otherwise = Moved (MoveBy m m) content : drawn
       moved a@LinkAnnotation {annotRect = Rect x y w h} = a {annotRect = Rect (x + m) (y + m) w h}
    in Page (shMedia s) (shTrim s) (shBleed s) content' (map moved annots)
 
 -- | Where 'framePageWith' moves the content of a page to: the lower left corner of the trimmed page, on both axes.
 frameOrigin :: Maybe MarkStyle -> Sp -> (Sp, Sp) -> Sp
 frameOrigin marks bleed size = shOrigin (sheet marks bleed size)
-
-{- | The rectangles of the 'RegistrationRules' in page content, in page
-coordinates: the moves of 'Translated' are added (ADR 0007).
--}
-registrationRects :: [Content] -> [Rect]
-registrationRects = concatMap (content 0 0)
-  where
-    content dx dy = \case
-      Tagged _ ms -> concatMap (go dx dy) ms
-      Artifact _ ms -> concatMap (go dx dy) ms
-      Moved (MoveBy x y) cs -> concatMap (content (dx + x) (dy + y)) cs
-      Moved (MoveTurn t (Rect x y w h)) cs -> map (turnRect t (Rect (x + dx) (y + dy) w h)) (concatMap (content 0 0) cs)
-    go dx dy = \case
-      RegistrationRules rs -> [Rect (x + dx) (y + dy) w h | Rect x y w h <- rs]
-      Saved ms -> concatMap (go dx dy) ms
-      Clipped _ ms -> concatMap (go dx dy) ms
-      ActualText _ ms -> concatMap (go dx dy) ms
-      Translated x y ms -> concatMap (go (dx + x) (dy + y)) ms
-      -- the frame turned into its rectangle (golem-driver ADR 0034)
-      Turned t (Rect x y w h) ms -> map (turnRect t (Rect (x + dx) (y + dy) w h)) (concatMap (go 0 0) ms)
-      _ -> []
-
-{- | The numbers (from 1) of the pages whose registration colour meets the
-interior of their BleedBox; empty when the colour stays in the marks
-(ADR 0007).
--}
-checkRegistration :: [Page] -> [Int]
-checkRegistration pages =
-  [n | (n, p) <- zip [1 ..] pages, any (overlaps (pageBleedBox p)) (registrationRects (pageContent p))]
-  where
-    overlaps (Rect x y w h) (Rect x' y' w' h') = x < x' + w' && x' < x + w && y < y' + h' && y' < y + h
