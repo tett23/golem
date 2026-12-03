@@ -72,8 +72,8 @@ import Foreign.C.Types (CInt (..))
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
-import Golem.Doc.IR
 import Golem.Doc.FigureWidth (FigureWidth (..))
+import Golem.Doc.IR
 import Golem.Driver.Html
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeMessage)

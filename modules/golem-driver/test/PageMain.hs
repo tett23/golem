@@ -10,6 +10,7 @@ import ChapterNotesSpec
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
 import DropCapsSpec (dropCapsTests)
 import EndnotesSpec (endnoteTests)
+import FigureCaptionPlacementSpec qualified
 import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
@@ -48,7 +49,6 @@ import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
-import FigureCaptionPlacementSpec qualified
 
 -- under the watchdog of golem-test-support: a test that runs for more than
 -- 300 seconds of wall-clock time aborts the suite with its name (root ADR

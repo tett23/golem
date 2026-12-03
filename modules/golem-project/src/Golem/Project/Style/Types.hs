@@ -1858,9 +1858,7 @@ data Style = Style
     -- | [tables] caption-position: the side of the captions of tables (docs/adr/0262)
     stTableCaption :: !CaptionPosition,
     stWrapGap :: !Dim,
-    {- | [figures] caption-position, caption-align and caption-gap: those of
-    a figure that does not write them (root ADR 0509), by their names
-    -}
+    -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them, by their names (root ADR 0509)
     stFigureCaptionPosition :: !Text,
     stFigureCaptionAlign :: !Text,
     stFigureCaptionGap :: !Dim,

@@ -17,7 +17,6 @@ import Test.Tasty.HUnit
 figureWith :: T.Text -> T.Text
 figureWith args = "@figure images/tiny.jpg alt=\"t\"" <> args <> "\n  キャプション。\n\n"
 
-
 placed :: T.Text -> T.Text -> IO PlacedFigure
 placed figures args = do
   img <- tinyImage
