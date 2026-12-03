@@ -1092,6 +1092,7 @@ def flowNotes : Flow → List Note
   | .brk _ => []
   | .needLines _ => []
   | .adjustLines _ => []
+  | .master _ => []
   | .noBreak => []
   | .noBreakLines _ => []
   | .keepNext _ _ => []
@@ -1602,6 +1603,9 @@ theorem rel_placeFlow (inner : Inner) (hi : NotesOk inner) (env : Env) (st : St)
   | adjustLines n =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h
     exact Rel.congr (by simp [flowNotes]) (Rel.same (nm_drainCarried env _))
+  | master k =>
+    simp only [placeFlow, Except.ok.injEq] at h; subst h
+    exact Rel.congr (by simp [flowNotes]) (Rel.same rfl)
   | noBreak =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h
     exact Rel.congr (by simp [flowNotes]) (Rel.same (nm_waitForPrior _ _ st))
@@ -1653,6 +1657,7 @@ theorem nm_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
   split
   · exact a
   · exact a
+  · exact a
 
 theorem rel_placeBody (inner : Inner) (hi : NotesOk inner) (env : Env) (b : St) (flow : Flow) (rest : List Flow)
     (s : St) (h : placeBody inner env b flow rest = .ok s) : Rel b s (flowNotes flow) := by
@@ -1692,6 +1697,7 @@ theorem rel_placeBody (inner : Inner) (hi : NotesOk inner) (env : Env) (b : St) 
   | brk k => exact rel_placeFlow inner hi env b _ s h
   | needLines n => exact rel_placeFlow inner hi env b _ s h
   | adjustLines n => exact rel_placeFlow inner hi env b _ s h
+  | master k => exact rel_placeFlow inner hi env b _ s h
   | start k => exact rel_placeFlow inner hi env b _ s h
   | switchColumns c => exact rel_placeFlow inner hi env b _ s h
   | restoreColumns => exact rel_placeFlow inner hi env b _ s h

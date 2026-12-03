@@ -78,6 +78,10 @@ inductive Flow where
   | brk (k : BreakKind)
   | needLines (n : Nat)
   | adjustLines (n : Int)
+  /-- `FMaster`: the lines of the master frame it asks for (root ADR 0530).
+      It places nothing, and the copy leaves out the length of the column
+      it sets (`masterExtent`). -/
+  | master (k : Nat)
   | noBreak
   | noBreakLines (n : Nat)
   /-- `FKeepNext`: its lines and the id of its span; the keep a visible
@@ -949,6 +953,7 @@ def flowLines : Flow → List Line
   | .brk _ => []
   | .needLines _ => []
   | .adjustLines _ => []
+  | .master _ => []
   | .noBreak => []
   | .noBreakLines _ => []
   | .keepNext _ _ => []
@@ -1329,7 +1334,7 @@ def placeHeading (env : Env) (st : St) (firstId : Nat) (extent : Int) (ls : List
 /-- `keepAhead` of Physical.hs: the last and first lines the controls
     ahead ask for, and the flows without them. -/
 def soft : Flow → Bool
-  | .space _ | .needLines _ | .adjustLines _ | .noBreakLines 0 => true
+  | .space _ | .needLines _ | .adjustLines _ | .master _ | .noBreakLines 0 => true
   | _ => false
 
 def counts : Flow → Option (Nat × Nat)
@@ -1362,7 +1367,7 @@ def followingRows (wanted : Nat) : List Flow → Nat × Bool
   | .stanza k vs :: _ => ((vs.take (max (firstPart k true vs.length) (min wanted vs.length))).join.length, true)
   | .paragraph k ls :: _ => (max (firstPart k true ls.length) (min wanted ls.length), true)
   | .continued k ls :: _ => (max (firstPart k false ls.length) (min wanted ls.length), true)
-  | .space _ :: rest | .needLines _ :: rest | .adjustLines _ :: rest
+  | .space _ :: rest | .needLines _ :: rest | .adjustLines _ :: rest | .master _ :: rest
   | .noBreak :: rest | .noBreakLines _ :: rest | .keepNext _ _ :: rest => followingRows wanted rest
   | _ => (1, false)
 
@@ -2665,6 +2670,7 @@ def fitsFollowingGo (inner : Inner) (env : Env) (st : St) (wanted : Nat) (extra 
   | .space s :: rest => fitsFollowingGo inner env st wanted (extra + s) rest
   | .needLines _ :: rest => fitsFollowingGo inner env st wanted extra rest
   | .adjustLines _ :: rest => fitsFollowingGo inner env st wanted extra rest
+  | .master _ :: rest => fitsFollowingGo inner env st wanted extra rest
   | .noBreak :: rest => fitsFollowingGo inner env st wanted extra rest
   | .noBreakLines _ :: rest => fitsFollowingGo inner env st wanted extra rest
   | .keepNext _ _ :: rest => fitsFollowingGo inner env st wanted extra rest
@@ -4510,6 +4516,7 @@ def placeFlow (inner : Inner) (env : Env) (st : St) : Flow → Except Failure St
     let marked := if env.capacity < required then addUnmet (.needLines n) st else st
     .ok (judgeNeed env bounded marked)
   | .adjustLines n => .ok (drainCarried env (adjustLines env n st))
+  | .master _ => .ok st
   | .noBreak => .ok (waitForPrior .noBreak (1, false) st)
   | .noBreakLines n => if n = 0 then .ok st else .ok (waitForPrior .noBreak (1, false) st)
   | .keepNext _ sp => .ok (waitForPrior (.keepNext sp) (1, false) st)
@@ -4542,13 +4549,14 @@ def occupies : Flow → Bool
 
 /-- The state a flow starts from in `placeNext`: the next column when a
     blank before it leaves too little room, and without a rule waiting to
-    be shared unless the flow is a ruled block. -/
+    be shared unless the flow is a ruled block or a master, which
+    `placeNext` of Physical.hs places on the state as it is. -/
 def beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) : St :=
   let boundaryNeed := min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
   let afterBlank :=
     if st.blankActive ∧ occupies flow ∧ empty st = false ∧ room env st < boundaryNeed then nextColumn env st else st
   match flow with
-  | .ruled _ => afterBlank
+  | .ruled _ | .master _ => afterBlank
   | _ => { afterBlank with join := none }
 
 /-- The placement of the flow itself in `placeNext`. -/
@@ -4682,6 +4690,7 @@ def flowText : Flow → List Nat
   | .brk _ => []
   | .needLines _ => []
   | .adjustLines _ => []
+  | .master _ => []
   | .noBreak => []
   | .noBreakLines _ => []
   | .keepNext _ _ => []
@@ -4714,6 +4723,7 @@ def flowFigs : Flow → List Nat
   | .brk _ => []
   | .needLines _ => []
   | .adjustLines _ => []
+  | .master _ => []
   | .noBreak => []
   | .noBreakLines _ => []
   | .keepNext _ _ => []
@@ -8001,6 +8011,7 @@ theorem adv_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) : Ad
     · exact Adv.refl st
   split
   · exact a
+  · exact a
   · exact a.trans (Adv.same rfl rfl rfl)
 
 /-- A paragraph or a no-break placed by `placeNext` keeps the pages closed
@@ -9360,6 +9371,8 @@ theorem step_placeFlow (inner : Inner) (hi : InnerOk inner) (env : Env) (st : St
     simpa [flowText, flowFigs, headText_eq] using a.trans (step_placeHeading env _ _ extent ls s h)
   | adjustLines n =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h; simpa [flowText, flowFigs] using step_adjustLines env n st
+  | master k =>
+    simp only [placeFlow, Except.ok.injEq] at h; subst h; simpa [flowText, flowFigs] using Step.refl st
   | noBreak =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h; simpa [flowText, flowFigs] using step_waitForPrior _ _ st
   | keepNext n =>
@@ -9414,6 +9427,7 @@ theorem step_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
   dsimp only
   split
   · exact a
+  · exact a
   · simpa using a.trans (Step.same rfl rfl rfl)
 
 theorem step_placeBody (inner : Inner) (hi : InnerOk inner) (env : Env) (b : St) (flow : Flow) (rest : List Flow) (s : St)
@@ -9447,6 +9461,7 @@ theorem step_placeBody (inner : Inner) (hi : InnerOk inner) (env : Env) (b : St)
   | brk k => exact step_placeFlow inner hi env b _ s h
   | needLines n => exact step_placeFlow inner hi env b _ s h
   | adjustLines n => exact step_placeFlow inner hi env b _ s h
+  | master k => exact step_placeFlow inner hi env b _ s h
   | start k => exact step_placeFlow inner hi env b _ s h
   | switchColumns c => exact step_placeFlow inner hi env b _ s h
   | restoreColumns => exact step_placeFlow inner hi env b _ s h

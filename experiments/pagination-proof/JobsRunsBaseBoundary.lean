@@ -8,7 +8,8 @@ span 6, a held need-lines, which gives no flow, and a paragraph (8).  The
 paragraph 9 starts on a page.  `controlsBetween` takes the units after
 `prior` and before `index`, so from 2 to 9 it gives the flows of 3, 4, 6
 and 7 in order, and the units 5 and 8 give none; between neighbours, or
-where `index` is not after `prior`, it gives none.  The expected flows are
+where `index` is not after `prior`, it gives none.  The unit 10 is a master
+of 4 lines, which gives its flow from 9 to 11.  The expected flows are
 written from `besideControlFlow` by hand. -/
 
 def unitAt : Nat → Option UnitKind
@@ -18,6 +19,7 @@ def unitAt : Nat → Option UnitKind
   | 6 => some (.keepNext 6 2)
   | 7 => some .heldNeedLines
   | 8 => some .other
+  | 10 => some (.master 4)
   | _ => none
 
 def startBreak : Nat → Option BreakKind
@@ -33,7 +35,8 @@ def cases : List (String × List Flow × List Flow) :=
    ("8 to 9: neighbours, the start only", controlPrefix unitAt startBreak 8 9, [.start .page]),
    ("3 to 3: no unit between", controlPrefix unitAt startBreak 3 3, []),
    ("5 to 3: the index before the prior", controlPrefix unitAt startBreak 5 3, []),
-   ("6 to 8: the held need-lines gives no flow", controlPrefix unitAt startBreak 6 8, [])]
+   ("6 to 8: the held need-lines gives no flow", controlPrefix unitAt startBreak 6 8, []),
+   ("9 to 11: the master of 10", controlPrefix unitAt startBreak 9 11, [.master 4])]
 
 #eval show IO Unit from do
   let bad := cases.filterMap fun (name, got, want) => if show' got == show' want then none else some name

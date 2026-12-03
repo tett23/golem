@@ -1284,6 +1284,9 @@ theorem dr_placeFlow (inner : Inner) (hi : InvOk inner) (env : Env) (st : St) (f
   | adjustLines n =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h
     exact R.congr (by simp [flowNotes]) (R.same ((dk_drainCarried env _).trans id))
+  | master k =>
+    simp only [placeFlow, Except.ok.injEq] at h; subst h
+    exact R.congr (by simp [flowNotes]) (R.same id)
   | noBreak =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h
     exact R.congr (by simp [flowNotes]) (R.same (dk_waitForPrior _ _ st))
@@ -1336,6 +1339,7 @@ theorem dk_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
   dsimp only
   split
   · exact a
+  · exact a
   · exact fun i => a i
 
 theorem dr_placeBody (inner : Inner) (hi : InvOk inner) (env : Env) (b : St) (flow : Flow) (rest : List Flow)
@@ -1376,6 +1380,7 @@ theorem dr_placeBody (inner : Inner) (hi : InvOk inner) (env : Env) (b : St) (fl
   | brk k => exact dr_placeFlow inner hi env b _ s h
   | needLines n => exact dr_placeFlow inner hi env b _ s h
   | adjustLines n => exact dr_placeFlow inner hi env b _ s h
+  | master k => exact dr_placeFlow inner hi env b _ s h
   | start k => exact dr_placeFlow inner hi env b _ s h
   | switchColumns c => exact dr_placeFlow inner hi env b _ s h
   | restoreColumns => exact dr_placeFlow inner hi env b _ s h
@@ -1523,7 +1528,7 @@ theorem flowNotes_nil : ∀ (f : Flow), partFree f = true → notesOf (flowLines
   | .paragraph _ _, _, n | .continued _ _, _, n | .ruled _, _, n | .heading _ _ _, _, n
   | .defTerm _, _, n | .stanza _ _, _, n | .wrapped _ _ _, _, n => by simpa [flowLines, flowNotes] using n
   | .code _ _ _ _ _, _, _ | .figure _ _, _, _ | .pageFigure _, _, _ | .space _, _, _ | .blank _, _, _
-  | .brk _, _, _ | .needLines _, _, _ | .adjustLines _, _, _ | .noBreak, _, _ | .noBreakLines _, _, _
+  | .brk _, _, _ | .needLines _, _, _ | .adjustLines _, _, _ | .master _, _, _ | .noBreak, _, _ | .noBreakLines _, _, _
   | .keepNext _ _, _, _ | .start _, _, _ | .switchColumns _, _, _ | .restoreColumns, _, _ => by simp [flowNotes]
 theorem sourceNotes_nil : ∀ (fs : List Flow), partsFree fs = true → notesOf (bodyLines fs) = [] → sourceNotes fs = []
   | [], _, _ => rfl

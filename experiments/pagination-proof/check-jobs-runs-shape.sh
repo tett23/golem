@@ -52,6 +52,7 @@ besideControlFlow u = case uKind u of
   UBlank n -> Just [FBlank (uSpan u) (fromIntegral n)]
   UKeepNext n -> Just [FKeepNext (uSpan u) n]
   UHeldNeedLines {} -> Just []
+  UMaster k -> Just [FMaster k]
   _ -> Nothing
 EOF
 )
