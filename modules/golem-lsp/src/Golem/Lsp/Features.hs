@@ -64,7 +64,7 @@ import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Fmt (FormatResult (..), format)
+import Golem.Fmt (FormatResult (..), formatWith)
 import Golem.Lsp.Toml (Context (..), Quote (..), contextAt, definedPaths)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
@@ -1224,7 +1224,9 @@ formatting ws path
         _ -> Nothing
   | otherwise = do
       src <- sourceOf ws path
-      case format (srcText src) of
+      -- the inline commands the plugins of the project override keep their old notation, as in golem fmt (root ADR 0511)
+      let overridden = maybe [] (concatMap pdOverrides . Map.elems . manifestPlugins . projectManifest . evProject) (wsEvaluated ws)
+      case formatWith overridden (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 
