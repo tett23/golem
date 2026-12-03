@@ -64,7 +64,7 @@ import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScre
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageMasters, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
-import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
+import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
@@ -600,7 +600,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
               P.Document
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
-                  P.docImages = Map.fromList [(P.ImageRef i, img) | (i, PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout)],
+                  P.docImages = Map.fromList [(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf)],
                   P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
@@ -2118,12 +2118,26 @@ frameLineStart f r sl
   | pfrVertical f = (rectX r + Sp (unSp (rectW r) `div` 2), rectY r + rectH r)
   | otherwise = (rectX r, rectY r + rectH r - zwToSp (slSize sl) baselineRatio)
 
--- | The image of a figure: the content of its Figure (docs/adr ADR 0183).
+{- | The image of a figure: the content of its Figure (docs/adr ADR 0183).
+A part of a split figure draws the whole image cut to its rectangle, the
+image of its first part; a part after the first is an artifact (root ADR
+0509).
+-}
 figureMark :: DrawEnv -> Int -> Rect -> PlacedFigure -> P.Content
-figureMark env fid r pf = P.Tagged (P.LeafId (figureSite (pfUnit pf) <> [0])) $
-  pure $ case pfContent pf of
-    P.RasterFigure _ -> P.Image (P.ImageRef fid) r
-    _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) r
+figureMark env fid r pf = case pfPart pf of
+  Nothing -> P.Tagged leaf [image fid r]
+  Just fp ->
+    let Rect x y w h = r
+        full
+          | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
+          | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
+        marks = [P.Clipped r [image (fprBase fp) full]]
+     in if fprIndex fp == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
+  where
+    leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+    image imageId rect = case pfContent pf of
+      P.RasterFigure _ -> P.Image (P.ImageRef imageId) rect
+      _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) rect
 
 -- | A line drawn for a line of the flow, where it can be the destination of a link (docs/adr/0267).
 anchoredAt :: Int -> (LineRec, a) -> (LineRec, a)
