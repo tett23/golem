@@ -14,6 +14,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver (BuildOptions (..), BuildResult (..), PreflightOptions (..), PreflightResult (..), Target (..), build, defaultOptions, defaultPreflightOptions, preflight)
+import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Unit (..), toSp)
@@ -21,7 +22,6 @@ import Golem.Preflight.View (LineView (..), PageView (..), View (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), isError)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (PdfLayout (..), PlacedFrame (..), SetLine (..))
-import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Support
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty

@@ -9,7 +9,6 @@ import DiagnosticSitesSpec qualified
 import ExceptionsSpec qualified
 import ExprSpec qualified
 import FigureOutlineSpec qualified
-import MasterSpec qualified
 import FigurePlacementSpec qualified
 import FileSpec qualified
 import FillDistributeSpec qualified
@@ -21,6 +20,7 @@ import ImportListSpec qualified
 import IndexKindSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
+import MasterSpec qualified
 import NaturalSpec qualified
 import NoteSpec qualified
 import NumberStyleShorthandSpec qualified

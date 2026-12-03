@@ -340,10 +340,12 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   {- the master page of the pages after it in the file (root ADR 0530): one
   name and no body (G02333), of [masters] (G02334); else dropped -}
   "master" -> case (map A.locValue args, body) of
-    ([A.Positional v], []) | Just name' <- nameArg v, not (T.null name') ->
-      if Map.member name' (stMasters (ctxStyle ctx))
-        then pure [block sp (MasterBlock name')]
-        else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
+    ([A.Positional v], [])
+      | Just name' <- nameArg v,
+        not (T.null name') ->
+          if Map.member name' (stMasters (ctxStyle ctx))
+            then pure [block sp (MasterBlock name')]
+            else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
     _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
   "page-break" -> forcedBreak sp name args body
   "column-break" -> forcedBreak sp name args body

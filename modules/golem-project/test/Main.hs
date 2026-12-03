@@ -24,7 +24,6 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FramesSpec qualified
-import MasterPagesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
 import Golem.Length (Sp (..))
@@ -49,6 +48,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
+import MasterPagesSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
 import OutputCharsSpec qualified
