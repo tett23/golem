@@ -66,6 +66,8 @@ cfg0 =
       hcFigureCaptionPosition = FigCaptionBelow,
       hcFigureCaptionAlign = FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
+      hcFigureNumberStyle = Nothing,
+      hcFigureTitleStyle = Nothing,
       hcIndexSectionHeadings = True,
       hcBibliography = Map.empty,
       hcDev = False,
@@ -887,6 +889,11 @@ tests =
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
             @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\">キャプション</figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement,
+        testCase "root ADR 0509: number-style on span.number, title-style on a span of the title" $ do
+          let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
+              book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}
+          bodyA cfg0 {hcFigureNumberStyle = Just "num", hcFigureTitleStyle = Just "ttl"} book
+            @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"number cs-num\">図1-1</span>\x3000<span class=\"cs-ttl\">キャプション</span></figcaption>\n</figure>\n",
         -- docs/adr/0190
         testCase "the width of a figure: width and max-width in a horizontal book, height and max-height in a vertical one, in pt, em and %" $ do
           let imgOf cfg w wr =

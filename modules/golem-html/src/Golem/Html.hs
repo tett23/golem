@@ -102,6 +102,9 @@ data HtmlConfig = HtmlConfig
     hcFigureCaptionPosition :: !FigureCaptionPosition,
     hcFigureCaptionAlign :: !FigureCaptionAlign,
     hcFigureCaptionGap :: !FigureWidth,
+    -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
+    hcFigureNumberStyle :: !(Maybe Text),
+    hcFigureTitleStyle :: !(Maybe Text),
     -- | whether the index has its section headings, [index] section-headings (docs/adr/0265)
     hcIndexSectionHeadings :: !Bool,
     hcBibliography :: !(Map Text [EntryPart]), -- key -> formatted entry (golem-doc ADR 0005)
@@ -855,7 +858,11 @@ blockHtml c (Block sp lbl blang body) = case body of
   FigureBlock f ->
     let -- a paragraph of the caption with a language is a span of it (docs/adr ADR 0187)
         cap = concat [maybe id (\l x -> [el "span" (langPairs l) x]) pl (inlines c is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
-        captioned = titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) cap
+        -- the title in a span of the class of title-style, the number with that of number-style (root ADR 0509)
+        titled = case hcFigureTitleStyle (cCfg c) of
+          Just name | not (null cap) -> [el "span" [("class", "cs-" <> name)] cap]
+          _ -> cap
+        captioned = titledNodesWith (hcFigureNumberStyle (cCfg c)) (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) titled
         -- no figcaption without a number and a caption (docs/adr/0200)
         (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
         figcaption = if writesNothing captioned then [] else [el "figcaption" captionStyle captioned, nl]
@@ -951,7 +958,11 @@ file, the level, whether the number has its span, the number, the text
 of the title and its nodes.
 -}
 titledNodes :: Text -> Book -> FileId -> Maybe Int -> Bool -> Maybe Text -> Text -> [Node] -> [Node]
-titledNodes lang book fid level spanned num titleText title = case num of
+titledNodes = titledNodesWith Nothing
+
+-- | 'titledNodes' with the class of a character style on the span of the number (root ADR 0509).
+titledNodesWith :: Maybe Text -> Text -> Book -> FileId -> Maybe Int -> Bool -> Maybe Text -> Text -> [Node] -> [Node]
+titledNodesWith numberStyle lang book fid level spanned num titleText title = case num of
   Nothing -> title
   Just n -> case Map.lookup (fid, level) (bookTitleFormats book) of
     -- the format: the number in its span at each {number}, the title at {title} (root ADR 0463)
@@ -961,7 +972,7 @@ titledNodes lang book fid level spanned num titleText title = case num of
       | otherwise -> textOf (n <> titleSeparator lang separator n titleText) : title
   where
     separator = Map.lookup (fid, level) (bookTitleSeparators book)
-    numberNode n = el "span" [("class", "number")] [textOf n]
+    numberNode n = el "span" [("class", "number" <> maybe "" (" cs-" <>) numberStyle)] [textOf n]
 
 item :: Ctx -> Maybe Integer -> ListItem -> [Node]
 item c value (ListItem _ bs) =

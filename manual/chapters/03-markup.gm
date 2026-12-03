@@ -936,6 +936,7 @@ HTML と EPUB でも、[code: width] を書いた図版は、その長さで置�
 [code: caption-gap] は、画像とキャプションのあいだの空きの最小の長さで、[code: 1zw] や [code: 3mm] のような寸法で書きます。
 PDF では、キャプションも画像も行の格子に載るので、実際の空きは [code: caption-gap] より最大で一行分広くなります。
 本のすべての図版で同じにしたいときは、[code: style.toml] の [code: \[figures\]] に同じ名前のキーを書きます（「[ref-title style-figures]」、[ref-page style-figures] ページ）。
+図番号と題で書体や大きさを変えたいときは、[code: \[figures\]] の [code: number-style] と [code: title-style] に文字スタイルの名前を書きます。
 
 大きく置きたい図版には、[code: rotate=true] を書きます。
 

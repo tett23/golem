@@ -6111,6 +6111,28 @@ HTML と EPUB は、次のように書く。
 - `caption-gap` は、`<figcaption>` の画像の側の余白に書く。`below` は `margin-block-start`、`above` は `margin-block-end`、`side` は `margin-inline-start` である。長さは、`width` と同じく `pt` か `em` にする。
 - `start` の揃えと 0 の空きは、何も書かない。
 
+### 図番号と題の文字スタイル
+
+図版のキャプションの図番号と題には、`[figures]` の `number-style` と `title-style` で、別々の文字スタイルを当てられる（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
+値は `[character-styles]` にある文字スタイルの名前で、無い名前は `style.toml` の [G03013](diagnostics.md#g03013) である。
+二つとも書かなければ、今までどおり、図番号にも題にも段落スタイル `caption` だけが当たる。
+
+```toml
+[figures]
+number-style = "strong"
+title-style = "caption-title"
+```
+
+PDF では、二つの文字スタイルを次のものに当てる。
+
+- `number-style` は、図番号と、番号と題のあいだの区切りの字に当てる。段落スタイル `caption` に `title-format` があれば、`{number}` に置いた番号だけに当て、書式のほかの字には当てない。
+- `title-style` は、キャプションの本文の段落の一つ一つに当てる。`title-format` では、`{title}` に置いた段落に当てる。
+
+HTML と EPUB では、`number-style` を図番号の `span.number` に、`title-style` を題の字を包む `span` に、`cs-<名前>` のクラスとして付ける。
+区切りの字は `span.number` の外にあるので、HTML と EPUB では `number-style` が当たらない。
+題の字を包む `span` は `<figcaption>` の中に置く。
+表とコードブロックのキャプションには、この二つの欄は当たらない。
+
 ### 単色図版の色
 
 `[figures]` の `color` にスウォッチ名を指定すると、単色図版をその色で描く（[ADR 0386](adr/0386-page-list-and-page-colors.md)、[root ADR 0403](adr/0403-include-grayscale-tones-in-single-color-figures.md)）。
