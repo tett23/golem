@@ -23,6 +23,7 @@ import IndexSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
 import NoteSpec qualified
+import FrameImageSpec qualified
 import PathBlockSpec qualified
 import ResolvedSpec qualified
 import StyleRefSpec qualified
@@ -52,7 +53,7 @@ cddlValidator = do
 
 tests :: TestTree
 tests =
-  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
+  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
 
 -- | The levels of a heading are 1 to 6 (docs/adr/0188).
 headingLevelTests :: TestTree

@@ -831,7 +831,8 @@ code: both or neither of the rectangle and the path (G03285), only some
 of the keys of the rectangle (G03286), a path with a subpath that is not
 closed (G03287), and a name in the frames of a master page that
 [frames] does not have (G03289). x-from inside and outside of the
-single-page mode (G03288) is in 'singlePageChecks'.
+single-page mode (G03288) is in 'singlePageChecks'. A frame with both text
+and image is G03315 at its image (root ADR 0527).
 -}
 frameChecks :: Style -> [(Text, Text, [Scope], Text)]
 frameChecks s =
@@ -851,6 +852,11 @@ frameChecks s =
        | (m, md) <- Map.toList (stMasterDefs s),
          n <- mdFrames md,
          Map.notMember n (stFrames s)
+       ]
+    <> [ ("G03315", "", styleKeys ["frames", n, "image"], "フレーム " <> n <> " は text と image の両方を持っています。中身は文字か画像のどちらか一方です")
+       | (n, f) <- Map.toList (stFrames s),
+         isJust (frText f),
+         isJust (frImage f)
        ]
 
 {- | The checks of the parents and the master frames of the master pages
@@ -881,7 +887,8 @@ masterChecks s =
 {- | What is wrong with a frame as the master frame of a page (root ADR
 0530), each with its code and a reason: a frame that is not a rectangle
 (G03320), one whose measure is not that of the type area, the columns and
-their gaps of [page.grid] (G03321), one with text (G03322), and one
+their gaps of [page.grid] (G03321), one with text or an image (G03322,
+root ADR 0527), and one
 shorter across the lines than the font size of [page.grid] (G03323). The
 lengths are in the size of the paragraph style of the frame, as the
 frame is drawn. A frame [frames] does not have, or of a shape that is
@@ -896,7 +903,7 @@ masterFrameProblems s name = case Map.lookup name (stFrames s) of
     Just (FramePath _) -> [("G03320", "矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます")] <> textProblem f
     Just (FrameRect _ _ w h) -> lengthProblems f w h <> textProblem f
   where
-    textProblem f = [("G03322", "マスターフレームには本文だけを流すので、text を書けません") | isJust (frText f)]
+    textProblem f = [("G03322", "マスターフレームには本文だけを流すので、text も image も書けません") | isJust (frText f) || isJust (frImage f)]
     lengthProblems f w h = case (stPage s, stPage s >>= pageGrid) of
       (Just page, Just g@Grid {gridFontSize = Abs fs})
         | fs > 0 ->

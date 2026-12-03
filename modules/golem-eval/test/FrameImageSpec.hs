@@ -1,0 +1,72 @@
+-- | A figure as the content of a frame (root ADR 0527).
+module FrameImageSpec (tests) where
+
+import Data.ByteString qualified as BS
+import Data.List (sort)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Doc.IR
+import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Syntax
+import Support
+import Test.Tasty
+import Test.Tasty.HUnit
+
+-- | A context with the images x.png, y.png and z.png.
+fctx :: EvalContext
+fctx = baseCtx {ctxAssets = Map.fromList [(p, AssetPresent) | p <- ["x.png", "y.png", "z.png"]]}
+
+-- | The kinds of the blocks of the frames (p for a paragraph, figure for a figure, each frame by its name) and the codes.
+run :: Text -> ([Text], [Text])
+run src = let (ds, r) = evalSource fctx src in (concatMap kind (resultBodies r), map diagCodeText ds)
+  where
+    kind = \case
+      FrameBlock n bs -> [n <> ":" <> T.intercalate "," (map (inner . blockBody) bs)]
+      _ -> []
+    inner = \case
+      Paragraph _ _ -> "p"
+      FigureBlock f -> "figure " <> figSource f <> " " <> figAlt f
+      _ -> "other"
+
+-- | Where each diagnostic of a source starts, in bytes.
+starts :: Text -> [Int]
+starts src = [spanStart (diagSpan d) | d <- fst (evalSource fctx src)]
+
+-- | The length of a text in bytes.
+bytes :: Text -> Int
+bytes = BS.length . TE.encodeUtf8
+
+tests :: TestTree
+tests =
+  testGroup
+    "a figure as the content of a frame (root ADR 0527)"
+    [ testCase "root ADR 0527 I9: @frame with one figure is a frame of the figure, without a diagnostic" $
+        run "@frame photo\n  @figure x.png alt=写真\n" @?= (["photo:figure x.png 写真"], []),
+      testCase "root ADR 0527 I9: a figure and a paragraph in the body of @frame are G02329 once, and the frame is not put" $ do
+        run "@frame photo\n:::\n@figure x.png alt=写真\n\n本文。\n:::\n" @?= ([], ["G02329"])
+        run "@frame photo\n:::\n前。\n\n@figure x.png alt=写真\n\n後。\n:::\n" @?= ([], ["G02329"])
+        starts "@frame photo\n:::\n@figure x.png alt=写真\n\n本文。\n:::\n" @?= [0],
+      testCase "root ADR 0527 I9: three figures in the body of @frame are G02330 twice, at the second and the third, and the frame is not put" $ do
+        let src = "@frame photo\n:::\n@figure x.png alt=a\n\n@figure y.png alt=b\n\n@figure z.png alt=c\n\n:::\n"
+        run src @?= ([], ["G02330", "G02330"])
+        starts src @?= [bytes "@frame photo\n:::\n@figure x.png alt=a\n\n", bytes "@frame photo\n:::\n@figure x.png alt=a\n\n@figure y.png alt=b\n\n"],
+      testCase "root ADR 0527 I9: a figure and a list in the body of @frame are G02256 once, and the frame of the figure is put" $
+        run "@frame photo\n:::\n@figure x.png alt=写真\n\n- 項目\n:::\n" @?= (["photo:figure x.png 写真"], ["G02256"]),
+      testCase "root ADR 0527 I9: a block G02256 drops is not counted for G02329 and G02330" $ do
+        run "@frame photo\n:::\n- 項目\n\n@figure x.png alt=写真\n\n- 項目\n:::\n" @?= (["photo:figure x.png 写真"], ["G02256", "G02256"])
+        run "@frame photo\n:::\n@figure x.png alt=a\n\n- 項目\n\n@figure y.png alt=b\n\n:::\n" @?= ([], ["G02256", "G02330"]),
+      testCase "root ADR 0527 I9: a figure with a caption in a frame is G02331 once" $ do
+        snd (run "@frame photo\n:::\n@figure x.png alt=写真\n  キャプション。\n:::\n") @?= ["G02331"]
+        snd (run "@frame photo\n:::\n@figure x.png alt=写真\n  :::\n  一つ目。\n\n  二つ目。\n  :::\n:::\n") @?= ["G02331"],
+      testCase "root ADR 0527 I9: each argument that places a figure is G02332 in a frame" $ do
+        let src = "@frame photo\n  @figure x.png alt=写真 width=50% wrap=start caption-position=above\n"
+        snd (run src) @?= ["G02332", "G02332", "G02332"]
+        starts src @?= [bytes "@frame photo\n  @figure x.png alt=写真 " + k | k <- [0, bytes "width=50% ", bytes "width=50% wrap=start "]]
+        mapM_ (\arg -> snd (run ("@frame photo\n  @figure x.png alt=写真 " <> arg <> "\n")) @?= ["G02332"]) ["rotate=true", "outline=o", "split=2", "spread=true", "extent=trim", "caption-align=center", "caption-gap=1zw"],
+      testCase "root ADR 0527: the file, alt, web and page of a figure in a frame are checked as a figure's" $ do
+        snd (run "@frame photo\n  @figure x.png\n") @?= ["G02028"]
+        snd (run "@frame photo\n  @figure missing.png alt=a\n") @?= ["G02033"]
+        sort (snd (run "@frame photo\n  @figure x.gif alt=a\n")) @?= ["G02033", "G02074"]
+    ]

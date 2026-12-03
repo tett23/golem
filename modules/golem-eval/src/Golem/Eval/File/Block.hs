@@ -1423,10 +1423,13 @@ paragraphsOnly ctx (code, message) styleMessage lb0 = builtinBlockAt ctx >>= \is
       Block bsp l lang (Paragraph _ is) -> [Block bsp l lang (Paragraph Nothing is)]
       _ -> []
 
-{- | @frame NAME and its paragraphs (root ADR 0438): a text frame of
-style.toml that takes no room in the flow. The name is one word of the
-letters of a style name (G02255); the body holds paragraphs only
-(G02256), without @style (G02013), as the body of a @note. Whether
+{- | @frame NAME and its paragraphs or its figure (root ADR 0438, root ADR
+0527): a frame of style.toml that takes no room in the flow. The name is
+one word of the letters of a style name (G02255); the body holds
+paragraphs, without @style (G02013), as the body of a @note, or one figure
+('figureInFrame'). Any other block is G02256 and dropped, and not counted
+below. A figure with a paragraph is G02329 once at the @frame, a figure
+after the first G02330 at each, and either leaves the frame out. Whether
 [frames] has the name is checked once the style is known (G03289).
 -}
 frameBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
@@ -1434,13 +1437,50 @@ frameBlock ctx sp args body = case args of
   [A.Located _ (A.Positional v)]
     | Just name <- nameArg v,
       frameName name -> do
-        bodyValues body (concat <$> mapM (paragraphsOnly ctx ("G02256", "フレームの中身には段落だけを書けます") "@style はフレームの中の段落には付けられません") body) $ \bs ->
-          pure [block sp (FrameBlock name bs)]
+        isBuiltin <- builtinBlockAt ctx
+        let isFigure lb = builtinCommand isBuiltin lb == Just "figure"
+            figures = filter isFigure body
+            one lb
+              | isFigure lb = figureInFrame ctx lb
+              | otherwise = paragraphsOnly ctx ("G02256", "フレームの中身には段落か図版一つだけを書けます") "@style はフレームの中の段落には付けられません" lb
+        bodyValues body (concat <$> mapM one body) $ \bs -> do
+          let paragraphs = [() | Block _ _ _ (Paragraph _ _) <- bs]
+              mixed = not (null figures) && not (null paragraphs)
+          when mixed $ err "G02329" sp "フレームの中身には、図版と段落を混ぜられません。文字か画像のどちらか一方を書きます"
+          mapM_ (\(A.Located fsp _) -> err "G02330" fsp "フレームの中身に書ける図版は一つだけです") (drop 1 figures)
+          pure [block sp (FrameBlock name bs) | not mixed, length figures < 2]
   _ -> err "G02255" sp "@frame にはフレームの名前を一つ書きます" >> pure []
   where
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
+
+{- | A figure in the body of a @frame (root ADR 0527): a figure as any
+other, its file, alt, web and page checked as those of a figure, but with
+no caption (G02331, once) and none of the arguments that place a figure
+(G02332 at each, which is left out). It takes no figure number, as the
+numbering does not go into frames.
+-}
+figureInFrame :: EvalContext -> A.Located A.Block -> M [Block]
+figureInFrame ctx = \case
+  A.Located fsp (A.BlockCommand _ fargs caption) -> do
+    case caption of
+      A.Located csp _ : _ -> err "G02331" csp "フレームの中の図版には、キャプションを付けられません"
+      [] -> pure ()
+    let placing = \case
+          A.Located _ (A.Keyword (A.Located _ k) _) -> k `elem` framePlacementKeys
+          _ -> False
+    mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter placing fargs)
+    figure ctx fsp (filter (not . placing) fargs) []
+  _ -> pure []
+  where
+    placementKey = \case
+      A.Keyword (A.Located _ k) _ -> k
+      _ -> ""
+
+-- | The arguments of a figure that place it and its caption, which a figure in a frame cannot have (root ADR 0527).
+framePlacementKeys :: [Text]
+framePlacementKeys = ["width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]
 
 {- | @path d=... unit=... x-from=... (root ADR 0525): a path of the
 manuscript, which takes no room in the flow. Its coordinates go to the

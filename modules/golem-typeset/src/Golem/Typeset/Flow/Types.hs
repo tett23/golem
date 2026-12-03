@@ -10,6 +10,7 @@ module Golem.Typeset.Flow.Types
     partLines,
     PlacedSidenote (..),
     PlacedFrame (..),
+    FrameImage (..),
     PlacedFigure (..),
     FigurePart (..),
     PageFigure (..),
@@ -100,6 +101,7 @@ import Golem.Layout.Paginate.Physical (PhysicalFailure (..))
 import Golem.Layout.Ruby (RubyStyle (..))
 import Golem.Layout.Ruby qualified as R
 import Golem.Layout.Table (SetTable (..), TableError (..))
+import Golem.Geometry (Path)
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))
@@ -264,7 +266,21 @@ data PlacedFrame = PlacedFrame
     pfrSpan :: !SrcSpan,
     pfrVertical :: !Bool,
     pfrMaster :: !Bool,
-    pfrLines :: ![(Rect, SetLine)]
+    pfrLines :: ![(Rect, SetLine)],
+    -- | the image of a frame that holds one instead of text (root ADR 0527)
+    pfrImage :: !(Maybe FrameImage)
+  }
+  deriving stock (Show)
+
+{- | The image of a frame as placed on a page (root ADR 0527): its file and
+page, what it draws, the rectangle it is drawn in, fitted to the bounds
+of the frame, and the outline of the frame on the page, which clips it.
+-}
+data FrameImage = FrameImage
+  { fiKey :: !(Text, Int),
+    fiContent :: !P.FigureContent,
+    fiRect :: !Rect,
+    fiClip :: !Path
   }
   deriving stock (Show)
 
@@ -468,7 +484,10 @@ data Built = Built
     bWrappedBefore :: Map Int Sp,
     bFreePages :: Maybe (Either PhysicalFailure [PageOutAt Sp]),
     bUnitFirsts :: Map Int Int,
-    bRetainedFlow :: [FlowAt Sp]
+    bRetainedFlow :: [FlowAt Sp],
+    {- | the images the frames may hold, by file and page, each with its
+    size at 100% in sp (root ADR 0527); set once the pages are settled
+    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational))
   }
 
 -- | The leader and the page number of the last line of an entry.

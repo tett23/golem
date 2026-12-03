@@ -123,10 +123,13 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       PageControl _ -> []
       BlankLines _ -> []
       Separator _ -> []
-      -- a frame holds paragraphs only, and is named as a style is (root ADR 0438)
+      {- a frame holds paragraphs, or one figure without a caption and the
+      arguments that place it (root ADR 0438, root ADR 0527), and is named as
+      a style is -}
       FrameBlock name bs ->
         ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
-          <> ["フレームの中身は段落だけです" | not (all isParagraph bs)]
+          <> ["フレームの中身は段落の列か、図版一つです" | not (all isParagraph bs || length [() | Block _ _ _ (FigureBlock _) <- bs] == 1 && length bs == 1)]
+          <> ["フレームの中の図版はキャプションと配置の引数を持てません" | Block _ _ _ (FigureBlock f) <- bs, placed f]
           <> concatMap blockErrors bs
       -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
       PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
@@ -139,6 +142,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
     isParagraph = \case
       Block _ _ _ (Paragraph _ _) -> True
       _ -> False
+    -- a caption, or an argument that places a figure (root ADR 0527)
+    placed f = not (null (figCaption f)) || isJust (figWrap f) || isJust (figWidth f) || figRotate f || isJust (figOutline f) || figPlacement f /= noPlacement
 
 {- | The invariants of a table (docs/adr/0262): as many cells in each row
 as in the header row, no widths or one for each column, every width but

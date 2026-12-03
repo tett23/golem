@@ -536,6 +536,8 @@ allFigures = concatMap go
   where
     go b@(Block _ _ _ body) = case body of
       FigureBlock _ -> [b]
+      -- the figure of a frame (root ADR 0527)
+      FrameBlock _ bs -> allFigures bs
       BulletList items -> allFigures (concatMap itemBlocks items)
       OrderedList items -> allFigures (concatMap itemBlocks items)
       DefList gs -> allFigures (concat (concatMap dgDefs gs))
@@ -931,6 +933,9 @@ blockHtml c (Block sp lbl blang body) = case body of
     Just (SeparatorRuleAppearance before after align len weight color stroke) ->
       [el "div" [("class", "separator separator-rule"), ("style", separatorStyle align before after)] [separatorRuleSvg c sp name len weight color stroke], nl]
     Nothing -> []
+  {- a frame of a figure holds its image with its alt, without a figure, a
+  caption or a fitting (root ADR 0527) -}
+  FrameBlock name [Block _ _ _ (FigureBlock f)] -> [el "aside" [("class", "frame frame-" <> name)] [nl, el "img" [("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] [], nl], nl]
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
   -- a path of the manuscript is for the PDF only (root ADR 0525)

@@ -48,6 +48,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
+import FrameImagesSpec qualified
 import MasterPagesSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
@@ -1000,6 +1001,7 @@ tests =
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
       MasterPagesSpec.tests,
+      FrameImagesSpec.tests,
       PathsSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,

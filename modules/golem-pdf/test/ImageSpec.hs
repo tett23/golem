@@ -320,7 +320,36 @@ scaledRunTests =
     ]
 
 tests :: TestTree
-tests = testGroup "images and scaled runs (golem-pdf ADR 0001)" [filterTests, pngTests, trnsTests, jpegTests, rejectionTests, hostileTests, intWidthTests, scaledRunTests]
+tests = testGroup "images and scaled runs (golem-pdf ADR 0001)" [filterTests, pngTests, trnsTests, jpegTests, rejectionTests, hostileTests, intWidthTests, scaledRunTests, resolutionTests]
+
+-- ------------------------------------------------------------------ resolutions
+
+{- | The resolution of an image, by which a frame takes it at 100% (root
+ADR 0527): pHYs of PNG in pixels per metre, the density of JFIF in dots per
+inch or per centimetre; none without them, or with no unit.
+-}
+resolutionTests :: TestTree
+resolutionTests =
+  testGroup
+    "the resolution of an image (root ADR 0527)"
+    [ testCase "root ADR 0527 I8: a PNG without pHYs, or with pHYs of no unit, has no resolution" $ do
+        imageResolution (grey3x2 [0, 1, 2, 3] [0, 4, 5, 6]) @?= Nothing
+        imageResolution (png [ihdr 3 2 8 0 0, chunk "pHYs" (be32 2835 <> be32 2835 <> BS.pack [0]), idat [0, 1, 2, 3, 0, 4, 5, 6]]) @?= Nothing,
+      testCase "root ADR 0527: pHYs in pixels per metre is a resolution in pixels per inch" $
+        imageResolution (png [ihdr 3 2 8 0 0, chunk "pHYs" (be32 5000 <> be32 10000 <> BS.pack [1]), idat [0, 1, 2, 3, 0, 4, 5, 6]]) @?= Just (127, 254),
+      testCase "root ADR 0527: the density of JFIF in dots per inch and per centimetre" $ do
+        imageResolution (jpegOf [jfif 1 300 150, sof 3]) @?= Just (300, 150)
+        imageResolution (jpegOf [jfif 2 100 100, sof 3]) @?= Just (254, 254)
+        imageResolution (jpegOf [jfif 0 1 1, sof 3]) @?= Nothing
+        imageResolution (jpegOf [sof 3]) @?= Nothing,
+      testCase "root ADR 0527: a density of 0 is no resolution" $ do
+        imageResolution (jpegOf [jfif 1 0 300, sof 3]) @?= Nothing
+        imageResolution (png [ihdr 3 2 8 0 0, chunk "pHYs" (be32 0 <> be32 2835 <> BS.pack [1]), idat [0, 1, 2, 3, 0, 4, 5, 6]]) @?= Nothing
+    ]
+  where
+    -- the APP0 of JFIF 1.02: its unit and its densities
+    jfif :: Word8 -> Int -> Int -> (Word8, ByteString)
+    jfif unit x y = (0xE0, "JFIF\0" <> BS.pack [1, 2, unit, fromIntegral (x `shiftR` 8), fromIntegral x, fromIntegral (y `shiftR` 8), fromIntegral y, 0, 0])
 
 -- ------------------------------------------------------------------ hostile images
 

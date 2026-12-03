@@ -31,6 +31,8 @@ module Golem.Typeset.Flow.Figures
     pageFigureSize,
     loadFigures,
     loadScreenFigures,
+    loadResolutions,
+    frameImageFiles,
     figureDiagnostics,
     figureRectAt,
     imageRect,
@@ -78,7 +80,7 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.PathData (outlineScale)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesOf)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
@@ -920,7 +922,7 @@ JPEG image.
 -}
 loadFigures :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent))
 loadFigures inp = do
-  let keys = nub [figureKey f | (_, f) <- figureBlocks (piBook inp)]
+  let keys = figureKeys inp
   pairs <- mapM (\k -> (k,) <$> loadOne k) keys
   pure (Map.fromList pairs)
   where
@@ -978,7 +980,7 @@ loadScreenFigures :: PdfInput -> IO (Map (Text, Int) P.FigureContent)
 loadScreenFigures inp = case figureColor (piStyle inp) of
   Nothing -> pure Map.empty
   Just swatch -> do
-    let keys = nub [figureKey f | (_, f) <- figureBlocks (piBook inp)]
+    let keys = figureKeys inp
     pairs <- mapM (\k -> fmap (k,) <$> loadOne swatch k) keys
     pure (Map.fromList (catMaybes pairs))
   where
@@ -997,12 +999,50 @@ loadScreenFigures inp = case figureColor (piStyle inp) of
               Right (Just (_, png)) -> either (const Nothing) (Just . P.RasterFigure) (P.readImage png)
               _ -> Nothing
 
--- | The @figure blocks of a book, with their spans.
+{- | The files and pages of the figures of a book and of the images of the
+frames of style.toml (root ADR 0527), each once: the image of a frame of
+style.toml is its file at page 1.
+-}
+figureKeys :: PdfInput -> [(Text, Int)]
+figureKeys inp = nub ([figureKey f | (_, f) <- figureBlocks (piBook inp)] <> [(path, 1) | (_, path) <- frameImageFiles inp])
+
+{- | The image files of the frames of style.toml (root ADR 0527), each with
+the span of its value of image, in the order of the names of the frames.
+-}
+frameImageFiles :: PdfInput -> [(SrcSpan, Text)]
+frameImageFiles inp =
+  [ (fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name, "image"]), path)
+  | (name, f) <- Map.toList (stFrames (piStyle inp)),
+    Just path <- [frImage f]
+  ]
+
+{- | The resolutions of the PNG and JPEG images of the frames (root ADR
+0527), in pixels per inch across and down, by file: of the figures of the
+@frame and of the images of the frames of style.toml, those that have
+one ('P.imageResolution').
+-}
+loadResolutions :: PdfInput -> IO (Map Text (Rational, Rational))
+loadResolutions inp = do
+  let raster s = not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
+      sources = nub (filter raster ([figSource f | (_, f) <- figureBlocks (piBook inp), f `elem` framed] <> map snd (frameImageFiles inp)))
+  pairs <- mapM (\s -> (s,) . P.imageResolution <$> maybe (filesRead (piFiles inp) (fromRight (T.unpack s) (normalizeRelative (T.unpack s)))) pure (Map.lookup s (bookImages (piBook inp)))) sources
+  pure (Map.fromList [(s, r) | (s, Just r) <- pairs])
+  where
+    framed = [f | Document _ bs <- bookDocs (piBook inp), Block _ _ _ (FrameBlock _ held) <- frameBlocksOf bs, Block _ _ _ (FigureBlock f) <- held]
+    frameBlocksOf = concatMap $ \b -> case blockBody b of
+      FrameBlock {} -> [b]
+      BulletList items -> frameBlocksOf (concatMap itemBlocks items)
+      OrderedList items -> frameBlocksOf (concatMap itemBlocks items)
+      DefList gs -> frameBlocksOf (concat (concatMap dgDefs gs))
+      _ -> []
+
+-- | The @figure blocks of a book, and those of its frames (root ADR 0527), with their spans.
 figureBlocks :: Book -> [(SrcSpan, Figure)]
 figureBlocks book = concat [concatMap collect bs | Document _ bs <- bookDocs book]
   where
     collect (Block sp _ _ body) = case body of
       FigureBlock figure -> [(sp, figure)]
+      FrameBlock _ bs -> concatMap collect bs
       BulletList items -> concatMap (concatMap collect . itemBlocks) items
       OrderedList items -> concatMap (concatMap collect . itemBlocks) items
       DefList groups -> concatMap (concatMap (concatMap collect) . dgDefs) groups
@@ -1019,20 +1059,20 @@ stream numbered over 2^31 - 1; one of each per @figure (golem-pdf ADR 0008,
 figureDiagnostics :: PdfInput -> Map (Text, Int) (Either Unplaced P.FigureContent) -> [Diagnostic]
 figureDiagnostics inp loaded =
   [ d
-  | (sp, f) <- figureBlocks (piBook inp),
-    Just (Left why) <- [Map.lookup (figureKey f) loaded],
+  | (sp, source, key) <- [(sp, figSource f, figureKey f) | (sp, f) <- figureBlocks (piBook inp)] <> [(sp, path, (path, 1)) | (sp, path) <- frameImageFiles inp],
+    Just (Left why) <- [Map.lookup key loaded],
     d <- case why of
-      Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> figSource f <> "（" <> reason <> "）")]
-      ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> figSource f <> "（" <> reason <> "）")]
-      EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> figSource f)]
-      MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> figSource f)]
+      Unplaced reason -> [diagnostic "G08010" Error sp ("図版を PDF に置けません: " <> source <> "（" <> reason <> "）")]
+      ColorConversion reason -> [diagnostic "G08113" Error sp ("図版の色を変換できません: " <> source <> "（" <> reason <> "）")]
+      EncryptedPdf -> [diagnostic "G08105" Error sp ("暗号化された PDF の図版は使えません: " <> source)]
+      MissingPdfPage requested count -> [diagnostic "G08106" Error sp ("図版の PDF に " <> T.pack (show requested) <> " ページ目がありません（全 " <> T.pack (show count) <> " ページ）: " <> source)]
       UnsupportedSvg ps ->
-        [diagnostic "G08011" Error sp (unsupportedMessage (figSource f) us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
-          <> [diagnostic "G08016" Error sp (markerMessage "SVG の図版の marker が循環しています: " (figSource f) rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
-          <> [diagnostic "G08017" Error sp (markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " (figSource f) rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
-          <> [diagnostic "G08101" Error sp (markerSegmentsMessage (figSource f) n) | Just n <- [S.spMarkerSegments ps]]
-      ContentTooLarge -> [diagnostic "G08015" Error sp ("図版の PDF のページの内容をつなぐと 256 MiB を超えます: " <> figSource f)]
-      StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> figSource f <> "（" <> T.pack (show k) <> "）")]
+        [diagnostic "G08011" Error sp (unsupportedMessage source us) | Just us <- [nonEmpty (S.spUnsupported ps)]]
+          <> [diagnostic "G08016" Error sp (markerMessage "SVG の図版の marker が循環しています: " source rs) | Just rs <- [nonEmpty (S.spMarkerCycles ps)]]
+          <> [diagnostic "G08017" Error sp (markerMessage "SVG の図版の marker の入れ子が 9 段を超えます: " source rs) | Just rs <- [nonEmpty (S.spMarkerDepth ps)]]
+          <> [diagnostic "G08101" Error sp (markerSegmentsMessage source n) | Just n <- [S.spMarkerSegments ps]]
+      ContentTooLarge -> [diagnostic "G08015" Error sp ("図版の PDF のページの内容をつなぐと 256 MiB を超えます: " <> source)]
+      StreamNumberTooLarge k -> [diagnostic "G08020" Error sp ("図版の PDF のページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます: " <> source <> "（" <> T.pack (show k) <> "）")]
   ]
 
 {- | The rectangle of a figure's image on page @page@, @slot@ below the

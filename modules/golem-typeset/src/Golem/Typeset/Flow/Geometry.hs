@@ -1,6 +1,8 @@
 -- | The checks of the type area and of the page geometry (root ADR 0497).
 module Golem.Typeset.Flow.Geometry
   ( styleLayoutDiagnostics,
+    fitImageRect,
+    naturalSize,
     sidenoteIndentDiagnostics,
     captionIndentWarnings,
     pageColumnSet,
@@ -29,8 +31,9 @@ import Golem.Layout.Paginate
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Pdf qualified as P
 import Golem.Project.Style.Local (LocalStyles (..), withLocalStyles)
-import Golem.Project.Style.Types (Dim (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, hasBox, paraStyle)
+import Golem.Project.Style.Types (Dim (..), FitAnchor, FrameFit (..), Grid (..), IndexStyle (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, fitAnchorFractions, hasBox, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Types
@@ -275,3 +278,51 @@ layoutLines layout =
       map ptLine (concatMap psLines (concat (Map.elems (plSidenotes layout)))),
       concat [[tpLeader tp, tpNumber tp] | tp <- Map.elems (plTocPages layout)]
     ]
+
+{- | The rectangle the image of a frame is drawn in (root ADR 0527): from the
+bounding rectangle of the frame on the page and the size of the image at
+100%, in sp, by the fitting of InDesign. none and center keep 100%; fill
+proportionally takes the least scale that covers the bounds, fit
+proportionally the largest that fits in them, and fit content the bounds
+themselves. The reference point of the image is put on that of the bounds:
+the top left for none and the centre for center, whatever the anchor,
+and the anchor for the others. The scale and the place are rationals, and
+each edge is rounded to sp, half to even. The y of the rectangle goes up.
+-}
+fitImageRect :: FrameFit -> FitAnchor -> Rect -> (Rational, Rational) -> Rect
+fitImageRect fit anchor (Rect (Sp bx) (Sp by) (Sp bw) (Sp bh)) (iw, ih) =
+  let (bx', by', bw', bh') = (fromInteger bx, fromInteger by, fromInteger bw, fromInteger bh)
+      scaled k = (iw * k, ih * k)
+      (w, h) = case fit of
+        FitNone -> (iw, ih)
+        FitCenter -> (iw, ih)
+        FitFillProportionally -> scaled (max (bw' / iw) (bh' / ih))
+        FitProportionally -> scaled (min (bw' / iw) (bh' / ih))
+        FitContent -> (bw', bh')
+      (ax, ay) = case fit of
+        FitNone -> (0, 0)
+        FitCenter -> (1 / 2, 1 / 2)
+        _ -> fitAnchorFractions anchor
+      x0 = bx' + ax * (bw' - w)
+      -- ay is from the top, and y goes up
+      y0 = by' + (1 - ay) * (bh' - h)
+      edge :: Rational -> Integer
+      edge = round
+   in Rect (Sp (edge x0)) (Sp (edge y0)) (Sp (edge (x0 + w) - edge x0)) (Sp (edge (y0 + h) - edge y0))
+
+{- | The size of an image at 100% in sp (root ADR 0527): a PNG or a JPEG its
+pixels at its resolution in pixels per inch, 72 without one; a PDF figure
+the crop box of its page after its rotation, and an SVG figure its size,
+as figures take them (golem-pdf ADR 0008, 0009). Never zero.
+-}
+naturalSize :: Maybe (Rational, Rational) -> P.FigureContent -> (Rational, Rational)
+naturalSize resolution content =
+  let (w, h) = case content of
+        P.RasterFigure img ->
+          let (rx, ry) = fromMaybe (72, 72) resolution
+           in (fromIntegral (P.imgWidth img) * 72 / rx, fromIntegral (P.imgHeight img) * 72 / ry)
+        P.VectorFigure ip -> P.ipSize ip
+        P.SvgFigure d -> P.drSize d
+      -- a point in sp
+      perPt = 1 / L.fromSp L.Pt (Sp 1)
+   in (max 1 (w * perPt), max 1 (h * perPt))

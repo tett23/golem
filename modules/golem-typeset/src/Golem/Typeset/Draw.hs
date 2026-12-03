@@ -65,7 +65,7 @@ import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, m
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
-import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
+import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
@@ -469,7 +469,9 @@ data PageDrawn = PageDrawn
     pdNumber :: Int,
     pdBackgrounds :: [P.Swatch],
     -- | the links of the page, in the order drawn (docs/adr ADR 0182)
-    pdLinks :: [(LinkTarget, Maybe Leaf, SrcSpan, Rect)]
+    pdLinks :: [(LinkTarget, Maybe Leaf, SrcSpan, Rect)],
+    -- | the images of the frames of the page, each with its frame (root ADR 0527)
+    pdFrameImages :: [(FrameImage, PlacedFrame)]
   }
 
 {- | What the drawing of a document shares: the input, the page geometry,
@@ -504,7 +506,9 @@ data DrawEnv = DrawEnv
     -- | the number of the pages of the book (root ADR 0492)
     dePageCount :: Int,
     -- | the paths of the manuscript on each page, in the order of the book (root ADR 0525)
-    deManuscriptPaths :: Map Int [LS.Shape]
+    deManuscriptPaths :: Map Int [LS.Shape],
+    -- | the image XObject of each PNG and JPEG image of the frames, by file and page (root ADR 0527)
+    deFrameImageRefs :: Map (Text, Int) P.ImageRef
   }
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -520,7 +524,11 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
         PrintPdf -> (inp0, layout0, False)
         ScreenPdf _ figures ->
           ( inp0 {piMarks = Nothing},
-            layout0 {plFigures = Map.map (\pf -> maybe pf (\c -> pf {pfContent = c}) (Map.lookup (pfSource pf, pfPage pf) figures)) (plFigures layout0)},
+            layout0
+              { plFigures = Map.map (\pf -> maybe pf (\c -> pf {pfContent = c}) (Map.lookup (pfSource pf, pfPage pf) figures)) (plFigures layout0),
+                -- the images of the frames too (root ADR 0527)
+                plFrames = Map.map (map (\f -> f {pfrImage = (\i -> maybe i (\c -> i {fiContent = c}) (Map.lookup (fiKey i) figures)) <$> pfrImage f})) (plFrames layout0)
+              },
             True
           )
       -- the PDF/UA of [targets.pdf], or of [targets.pdf-screen] (root ADR 0431)
@@ -548,14 +556,22 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             deFirstPlace = Map.fromListWith (\_ old -> old) [(lid, (poNumber p, poColumn p)) | p <- plPages layout, (_, SLine lid) <- poSlots p],
             deLabels = layoutLabels inp layout,
             dePageCount = length (pagesOf (plPages layout)),
-            deManuscriptPaths = layoutPaths inp layout
+            deManuscriptPaths = layoutPaths inp layout,
+            deFrameImageRefs = Map.fromList frameRasters
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
       drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
-      formKeys = nubOrdOn fst [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]]
+      formKeys = nubOrdOn fst ([((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]])
+      -- the images of the frames in the order of the pages (root ADR 0527)
+      frameImages = [i | fs <- Map.elems (plFrames layout), f <- fs, Just i <- [pfrImage f]]
+      {- one image XObject per file and page of the PNG and JPEG images of the
+      frames, numbered after the figures (root ADR 0527) -}
+      frameRasterImages = nubOrdOn fst [(fiKey i, img) | i <- frameImages, P.RasterFigure img <- [fiContent i]]
+      frameImageBase = 1 + maximum (0 : Map.keys (plFigures layout))
+      frameRasters = [(k, P.ImageRef n) | ((k, _), n) <- zip frameRasterImages [frameImageBase ..]]
       formOf = \case
         P.VectorFigure ip -> Just (P.ImportedForm ip)
         P.SvgFigure d -> Just (P.DrawnForm d)
@@ -603,7 +619,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
               P.Document
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
-                  P.docImages = Map.fromList [(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)],
+                  P.docImages = Map.fromList ([(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)] <> [(P.ImageRef n, img) | ((_, img), n) <- zip frameRasterImages [frameImageBase ..]]),
                   P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
@@ -642,7 +658,8 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
               V.PageView
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
-                  V.pvImages = [V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) | (r, pf) <- pdImages pd],
+                  -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
+                  V.pvImages = [V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) | (r, pf) <- pdImages pd] <> [V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False | (fi, f) <- pdFrameImages pd],
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
@@ -1865,7 +1882,7 @@ and the lines of the text frames of the page and of those of the other
 page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
-  [] -> PageDrawn [] [] [] [] [] True 0 [] []
+  [] -> PageDrawn [] [] [] [] [] True 0 [] [] []
   (p : _) ->
     let n = poNumber p
         -- the body of a page with a master frame is in the frame (root ADR 0530)
@@ -1893,7 +1910,7 @@ drawPage env clip ps named bodyFrame = case ps of
             <> drawnOn [("パス", shape) | not coveredPage, shape <- Map.findWithDefault [] n (deManuscriptPaths env)]
         bordersDrawn =
           drawnOn
-            [ ("フレームの枠", shape)
+            [ ("フレームの枠", if isJust (pfrImage f) then shape {LS.shContent = LS.ImageContent} else shape)
             | not coveredPage,
               f <- Map.findWithDefault [] n (plFrames layout),
               Just fd <- [Map.lookup (pfrName f) (stFrames style)],
@@ -1911,6 +1928,13 @@ drawPage env clip ps named bodyFrame = case ps of
           Swatch (cy, mg, yl, bk) <- Map.lookup c (stSwatches style)
           pure (P.Swatch cy mg yl bk)
         shapesDrawn = pathsDrawn <> bordersDrawn
+        {- the image of each frame that holds one, clipped to the outline of the
+        frame, as an artifact of the pages, before the borders (root ADR 0527) -}
+        frameImagesOn = [(i, f) | not coveredPage, f <- Map.findWithDefault [] n (plFrames layout), Just i <- [pfrImage f]]
+        frameImageMarks = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) [mark]] | (i, _) <- frameImagesOn, Just mark <- [frameImageMark i]]
+        frameImageMark i = case fiContent i of
+          P.RasterFigure _ -> (`P.Image` fiRect i) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
+          _ -> (`P.Form` fiRect i) <$> Map.lookup (fiKey i) (deFormRefs env)
         -- paths and borders are artifacts of layout, as rules are (docs/adr ADR 0183)
         artifactOf ds = [P.Artifact P.Layout (concat [sdMarks d | (_, _, d) <- ds]) | not (null ds)]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
@@ -1958,6 +1982,7 @@ drawPage env clip ps named bodyFrame = case ps of
               artifactOf pathsDrawn
                 <> backs
                 <> concatMap (fst . snd) beforeFrames
+                <> frameImageMarks
                 <> artifactOf bordersDrawn
                 <> concatMap (fst . snd) (frameParts <> partnerParts)
                 <> concat [fst f | (_, f, _, _) <- columns]
@@ -1972,7 +1997,8 @@ drawPage env clip ps named bodyFrame = case ps of
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
             pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- shapesDrawn, Just sw <- [shapeSwatch sh]],
-            pdLinks = concat [lrLinks rec | (rec, _) <- allParts]
+            pdLinks = concat [lrLinks rec | (rec, _) <- allParts],
+            pdFrameImages = frameImagesOn
           }
   where
     inp = deInput env

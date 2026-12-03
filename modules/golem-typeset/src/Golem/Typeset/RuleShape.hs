@@ -214,7 +214,7 @@ shapeMarks (pw, ph) mirrored sw shape = do
   let w = lsdWeight ls
       st = lsdStyle ls
       outline@(Path subs) = upPath (shPath shape)
-      frame = shContent shape == TextContent
+      frame = shContent shape /= NoContent
       parts = [subpathParts w st frame outline sub | sub <- subs, isBand sub || not (zeroLength sub)]
       mirrorX x = pw - x
       mirrorPart = \case
