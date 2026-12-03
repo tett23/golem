@@ -1877,9 +1877,23 @@ drawColumn env p =
     vertical = pgVertical (deGeom env)
     gridAt slot = gridLine geom 0 + blockStart env slot
 
-{- the columns of a page, its sidenotes, once its running head and folio,
-and the lines of the text frames of the page and of those of the other
-page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
+{- | The border of a text frame as drawn on a page (root ADR 0525, root ADR
+0533): its kind, its swatch, its marks, the rectangle round them on the
+page, the weight of its thinnest part, and how it lies on the gutter.
+-}
+data BorderDrawn = BorderDrawn
+  { bdKind :: !Text,
+    bdSwatch :: !(Maybe P.Swatch),
+    bdMarks :: ![P.Mark],
+    bdBounds :: !Rect,
+    bdThinnest :: !Sp,
+    bdGutter :: !V.RuleGutter
+  }
+
+{- the paths of a page, its text frames with their borders and those of
+the other page of its spread that cross the gutter, clipped to @clip@
+(root ADR 0492, root ADR 0533), then its columns, its sidenotes, once its
+running head and folio -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] [] []
@@ -1893,11 +1907,11 @@ drawPage env clip ps named bodyFrame = case ps of
         master = snd <$> named
         masterParts = if coveredPage then [] else masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
         {- the paths of the master page, in the order of its paths (root ADR
-        0525), first on the page; and the border of each text frame, before
-        its text -}
+        0525), first on the page -}
         style = piStyle inp
         pathsDrawn =
           drawnOn
+            n
             [ ("パス", shape)
             | not coveredPage,
               Just (m, _) <- [named],
@@ -1907,35 +1921,83 @@ drawPage env clip ps named bodyFrame = case ps of
               Just shape <- [LS.pathShape style pd]
             ]
             -- then those of @path, in the order of the book (root ADR 0525)
-            <> drawnOn [("パス", shape) | not coveredPage, shape <- Map.findWithDefault [] n (deManuscriptPaths env)]
-        bordersDrawn =
-          drawnOn
-            [ ("フレームの枠", if isJust (pfrImage f) then shape {LS.shContent = LS.ImageContent} else shape)
-            | not coveredPage,
-              f <- Map.findWithDefault [] n (plFrames layout),
-              Just fd <- [Map.lookup (pfrName f) (stFrames style)],
-              Just shape <- [frameShapeOf geom style fd]
-            ]
-        drawnOn shapes = [(k, sh, d) | (k, sh) <- shapes, Just d <- [shapeMarks (pgPageSize geom) (mirroredOn (LS.shXFrom sh)) (shapeSwatch sh) sh]]
+            <> drawnOn n [("パス", shape) | not coveredPage, shape <- Map.findWithDefault [] n (deManuscriptPaths env)]
+        -- the border of a text frame placed on page k, as drawn on k (root ADR 0525)
+        borderOf k f =
+          listToMaybe
+            ( drawnOn
+                k
+                [ ("フレームの枠", if isJust (pfrImage f) then shape {LS.shContent = LS.ImageContent} else shape)
+                | Just fd <- [Map.lookup (pfrName f) (stFrames style)],
+                  Just shape <- [frameShapeOf geom style fd]
+                ]
+            )
+        drawnOn k shapes = [(kind, sh, d) | (kind, sh) <- shapes, Just d <- [shapeMarks (pgPageSize geom) (mirroredOn k (LS.shXFrom sh)) (shapeSwatch sh) sh]]
         -- x-from inside and outside mirror a shape on the pages whose spine is on the right and on the left (root ADR 0525)
-        mirroredOn = \case
-          FromInside -> LS.gutterSideFor (pgLayout geom) n == Just SideRight
-          FromOutside -> LS.gutterSideFor (pgLayout geom) n == Just SideLeft
+        mirroredOn k = \case
+          FromInside -> LS.gutterSideFor (pgLayout geom) k == Just SideRight
+          FromOutside -> LS.gutterSideFor (pgLayout geom) k == Just SideLeft
           FromLeft -> False
+        {- the border of a frame of the page: clipped when its band sticks
+        out past the gutter, as the lines of frames are (root ADR 0533) -}
+        ownBorder f = do
+          (k, sh, d) <- borderOf n f
+          let across = rectAcrossGutter n (sdBounds d)
+          pure (BorderDrawn k (shapeSwatch sh) (if across then [P.Clipped clip (sdMarks d)] else sdMarks d) (sdBounds d) (sdThinnest d) (if across then V.RuleAcrossGutter else V.RuleInPage))
+        {- the border of a frame of the other page m of the spread whose band
+        sticks out past the gutter of m, moved by dx and clipped, when it
+        meets the clip (root ADR 0533) -}
+        partnerBorder m dx f = do
+          (k, sh, d) <- borderOf m f
+          let b = sdBounds d
+              moved = b {rectX = rectX b + dx}
+          if rectAcrossGutter m b && rectsMeet clip moved
+            then Just (BorderDrawn k (shapeSwatch sh) [P.Clipped clip [P.Translated dx 0 (sdMarks d)]] moved (sdThinnest d) V.RuleAcrossFromPartner)
+            else Nothing
+        -- the frames of the page, each its image, its border and its lines, in the order they are placed (root ADR 0527, root ADR 0533)
+        ownFrames =
+          [ (frameImageMarksOf f, ownBorder f, [if acrossGutter n e then onGutter V.RuleAcrossGutter e else e | (r, sl) <- pfrLines f, let e = frameEntry f 0 r sl])
+          | not coveredPage,
+            f <- Map.findWithDefault [] n (plFrames layout)
+          ]
+        {- the frames of the other page of the spread, each its border and
+        its lines that cross its gutter, moved by the width of the page,
+        those that meet the clip, the lines without their links and
+        measured by G09012 alone (root ADR 0492, root ADR 0533) -}
+        partnerFrames =
+          [ ( [],
+              partnerBorder m dx f,
+              [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = False, lrAnchor = Nothing}, part)
+              | (r, sl) <- pfrLines f,
+                acrossGutter m (frameEntry f 0 r sl),
+                let moved@(movedRec, _) = frameEntry f dx r sl,
+                maybe False (rectsMeet clip) (lrRect movedRec),
+                let (rec, part) = onGutter V.RuleAcrossFromPartner moved
+              ]
+            )
+          | not coveredPage,
+            Just m <- [LS.spreadPartner (pgLayout geom) (dePageCount env) n],
+            Just mSide <- [LS.gutterSideFor (pgLayout geom) m],
+            let dx = if mSide == SideRight then negate pw else pw,
+            f <- Map.findWithDefault [] m (plFrames layout)
+          ]
+        frames = ownFrames <> partnerFrames
+        borders = [b | (_, Just b, _) <- frames]
+        -- a frame drawn: its image (root ADR 0527), its border, an artifact of layout as rules are (docs/adr ADR 0183), then its lines
+        frameContent (img, border, ls) = img <> [P.Artifact P.Layout (bdMarks b) | Just b <- [border]] <> concatMap (fst . snd) ls
         shapeSwatch sh = do
           ls <- LS.shLineStyle sh
           c <- lsdColor ls
           Swatch (cy, mg, yl, bk) <- Map.lookup c (stSwatches style)
           pure (P.Swatch cy mg yl bk)
-        shapesDrawn = pathsDrawn <> bordersDrawn
         {- the image of each frame that holds one, clipped to the outline of the
         frame, as an artifact of the pages, before the borders (root ADR 0527) -}
         frameImagesOn = [(i, f) | not coveredPage, f <- Map.findWithDefault [] n (plFrames layout), Just i <- [pfrImage f]]
-        frameImageMarks = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) [mark]] | (i, _) <- frameImagesOn, Just mark <- [frameImageMark i]]
+        frameImageMarksOf f = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) [mark]] | Just i <- [pfrImage f], Just mark <- [frameImageMark i]]
         frameImageMark i = case fiContent i of
           P.RasterFigure _ -> (`P.Image` fiRect i) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
           _ -> (`P.Form` fiRect i) <$> Map.lookup (fiKey i) (deFormRefs env)
-        -- paths and borders are artifacts of layout, as rules are (docs/adr ADR 0183)
+        -- paths are artifacts of layout, as rules are (docs/adr ADR 0183)
         artifactOf ds = [P.Artifact P.Layout (concat [sdMarks d | (_, _, d) <- ds]) | not (null ds)]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
@@ -1947,44 +2009,21 @@ drawPage env clip ps named bodyFrame = case ps of
             let (_, snSize', snPitch) = sidenoteMetrics (docStyle inp (spanFile (psSpan ps'))) geom,
             pl' <- psLines ps'
           ]
-        -- the lines of the text frames of the page, as the running head, artifacts (root ADR 0438); each across the gutter clipped (root ADR 0492)
-        frameParts =
-          [ if acrossGutter n e then onGutter V.RuleAcrossGutter e else e
-          | not coveredPage,
-            f <- Map.findWithDefault [] n (plFrames layout),
-            (r, sl) <- pfrLines f,
-            let e = frameEntry f 0 r sl
-          ]
-        {- the lines of the text frames of the other page of the spread that
-        cross its gutter, moved by the width of the page, those that meet
-        the clip, without their links and measured by G09012 alone (root ADR 0492) -}
-        partnerParts =
-          [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = False, lrAnchor = Nothing}, part)
-          | not coveredPage,
-            Just m <- [LS.spreadPartner (pgLayout geom) (dePageCount env) n],
-            Just mSide <- [LS.gutterSideFor (pgLayout geom) m],
-            let dx = if mSide == SideRight then negate pw else pw,
-            f <- Map.findWithDefault [] m (plFrames layout),
-            (r, sl) <- pfrLines f,
-            acrossGutter m (frameEntry f 0 r sl),
-            let moved@(movedRec, _) = frameEntry f dx r sl,
-            maybe False (rectsMeet clip) (lrRect movedRec),
-            let (rec, part) = onGutter V.RuleAcrossFromPartner moved
-          ]
+        -- the lines of the text frames, as the running head, artifacts (root ADR 0438)
+        frameParts = concat [ls | (_, _, ls) <- frames]
         columnParts = concat [t | (t, _, _, _) <- columns]
-        allParts = columnParts <> sidenoteParts <> masterParts <> frameParts <> partnerParts
-        beforeFrames = columnParts <> sidenoteParts <> masterParts
+        allParts = columnParts <> sidenoteParts <> masterParts <> frameParts
+        afterFrames = columnParts <> sidenoteParts <> masterParts
         images = concat [snd f | (_, f, _, _) <- columns]
         rules = concat [snd r | (_, _, r, _) <- columns]
         backs = concat [fst b | (_, _, _, b) <- columns]
      in PageDrawn
-          { pdContent =
+          { -- the paths, the frames, the body, the figures and the rules, the hidden folio (root ADR 0533)
+            pdContent =
               artifactOf pathsDrawn
+                <> concatMap frameContent frames
                 <> backs
-                <> concatMap (fst . snd) beforeFrames
-                <> frameImageMarks
-                <> artifactOf bordersDrawn
-                <> concatMap (fst . snd) (frameParts <> partnerParts)
+                <> concatMap (fst . snd) afterFrames
                 <> concat [fst f | (_, f, _, _) <- columns]
                 <> concat [fst r | (_, _, r, _) <- columns]
                 <> concatMap fst hiddenParts,
@@ -1992,11 +2031,11 @@ drawPage env clip ps named bodyFrame = case ps of
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [(k, sdBounds d, sdThinnest d, V.RuleInPage) | (k, _, d) <- shapesDrawn],
+            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [(k, sdBounds d, sdThinnest d, V.RuleInPage) | (k, _, d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- shapesDrawn, Just sw <- [shapeSwatch sh]],
+            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- pathsDrawn, Just sw <- [shapeSwatch sh]] <> [sw | b <- borders, Just sw <- [bdSwatch b]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts],
             pdFrameImages = frameImagesOn
           }
@@ -2010,9 +2049,11 @@ drawPage env clip ps named bodyFrame = case ps of
       let envOf = if pfrVertical f == pgVertical geom then env else env {deGeom = geom {pgVertical = pfrVertical f}}
        in asArtifact P.Pagination (entryAt envOf V.frameLineKind (pfrSpan f) (first (+ dx) (frameLineStart f r sl)) sl)
     -- whether the face of a line on page k sticks out past its gutter (root ADR 0492)
-    acrossGutter k (rec, _) = case (LS.gutterSideFor (pgLayout geom) k, lrRect rec) of
-      (Just SideRight, Just r) -> rectX r + rectW r > pw
-      (Just SideLeft, Just r) -> rectX r < 0
+    acrossGutter k (rec, _) = maybe False (rectAcrossGutter k) (lrRect rec)
+    -- whether a rectangle on page k sticks out past its gutter; one that just touches it does not (root ADR 0492, root ADR 0533)
+    rectAcrossGutter k r = case LS.gutterSideFor (pgLayout geom) k of
+      Just SideRight -> rectX r + rectW r > pw
+      Just SideLeft -> rectX r < 0
       _ -> False
     -- a line across the gutter, clipped (root ADR 0492)
     onGutter g (rec, (cs, us)) = (rec {lrGutter = g}, ([P.Artifact k [P.Clipped clip ms] | P.Artifact k ms <- cs], us))
