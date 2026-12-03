@@ -66,21 +66,40 @@ boxModelTests =
       testCase "root ADR 0437 I5, root ADR 0495 I3: content that just fits is set, one line more is an error and sets nothing" $ do
         let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
         map slotBand (lineSlots box size pitch) @?= [0, 1, 2]
-        fmap (map length) (flowInBox defaultParams box size pitch [para 30]) @?= Right [3]
-        fmap (map length) (flowInBox defaultParams box size pitch [para 20, para 10]) @?= Right [2, 1]
-        flowInBox defaultParams box size pitch [para 31] @?= Left BoxOverflow
-        flowInBox defaultParams box size pitch [para 20, para 11] @?= Left BoxOverflow,
+        fmap (map length) (flowPlain defaultParams box size pitch [para 30]) @?= Right [3]
+        fmap (map length) (flowPlain defaultParams box size pitch [para 20, para 10]) @?= Right [2, 1]
+        flowPlain defaultParams box size pitch [para 31] @?= Left BoxOverflow
+        flowPlain defaultParams box size pitch [para 20, para 11] @?= Left BoxOverflow,
       testCase "root ADR 0437 I5, root ADR 0495 I3: a line longer than its interval is an error" $
         let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
-         in flowInBox defaultParams box size pitch [[letter 0 (pt 101)] <> finish] @?= Left BoxOverflow,
+         in flowPlain defaultParams box size pitch [[letter 0 (pt 101)] <> finish] @?= Left BoxOverflow,
       testCase "root ADR 0437 I5, root ADR 0495 I3: content in the empty path or in a shape too narrow is an error; no content fits" $ do
         let empty = textBox Horizontal (Path [])
             narrow = textBox Horizontal (rectPath (Rect 0 0 (pt 79) (pt 40)))
         lineSlots narrow size pitch @?= []
-        isLeft (flowInBox defaultParams empty size pitch [para 1]) @?= True
-        isLeft (flowInBox defaultParams narrow size pitch [para 1]) @?= True
-        flowInBox defaultParams empty size pitch [] @?= Right []
-        flowInBox defaultParams empty size pitch [[]] @?= Right [[]],
+        isLeft (flowPlain defaultParams empty size pitch [para 1]) @?= True
+        isLeft (flowPlain defaultParams narrow size pitch [para 1]) @?= True
+        flowPlain defaultParams empty size pitch [] @?= Right []
+        flowPlain defaultParams empty size pitch [[]] @?= Right [[]],
+      testCase "root ADR 0510 I2, I5, I6: a paragraph's lines are shortened by its inset, padded to its least lines, and an inset that leaves no length is BoxNoRoom" $ do
+        let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
+            flow = flowInBox defaultParams box size pitch
+            targets = fmap (map (map (lineTarget . snd)))
+        targets (flow [BoxParagraph (para 12) (\k -> if k < 2 then pt 30 else 0) 2 0]) @?= Right [[pt 70, pt 70]]
+        fmap (map (map (length . lineItems . snd))) (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[3, 0, 0]]
+        targets (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[pt 70, pt 70, pt 70]]
+        flow [BoxParagraph (para 1) (const 0) 4 0] @?= Left BoxOverflow
+        flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 100 else 0) 3 0] @?= Left BoxNoRoom
+        targets (flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 99 else 0) 3 0]) @?= Right [[pt 100, pt 100, pt 1]],
+      testCase "root ADR 0512 I1: the first n lines start at the innermost start of theirs, in either writing" $ do
+        let horizontal = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
+            vertical = textBox Vertical (rectPath (Rect 0 0 (pt 40) (pt 100)))
+            across x = LineSlot 0 (Rect (pt x) 0 (pt 90) size)
+            down top = LineSlot 0 (Rect 0 (pt (100 - top - 80)) size (pt 80))
+        take 4 (alignedOffsets horizontal 2 [across 10, across 30, across 0]) @?= [pt 20, 0, 0, 0]
+        take 4 (alignedOffsets horizontal 3 [across 10, across 30, across 0]) @?= [pt 20, 0, pt 30, 0]
+        take 3 (alignedOffsets vertical 2 [down 5, down 0]) @?= [0, pt 5, 0]
+        take 2 (alignedOffsets horizontal 0 [across 10]) @?= [0, 0],
       testCase "root ADR 0437, root ADR 0495 I3: a box that keeps text out has no line" $
         lineSlots (LayoutBox (circle 0 0 (pt 50)) NonZero KeepsTextOut) size pitch @?= [],
       testCase "root ADR 0437, root ADR 0495 I3: a rectangle's lines start at its edge, one pitch apart, in vertical writing from the right" $
@@ -95,9 +114,13 @@ pitch = pt 15
 pt :: Rational -> Sp
 pt r = Sp (round (r * 65536))
 
+-- | Paragraphs set in a box with no inset and no least number of lines.
+flowPlain :: Params -> LayoutBox -> Sp -> Sp -> [[Item]] -> Either BoxOverflow [[(LineSlot, Line)]]
+flowPlain params box size' pitch' = flowInBox params box size' pitch' . map (\items -> BoxParagraph items (const 0) 0 0)
+
 -- | The rectangles of the virtual bodies of the glyphs placed in a box.
 flowed :: LayoutBox -> [[Item]] -> IO [Rect]
-flowed box paras = case flowInBox defaultParams box size pitch paras of
+flowed box paras = case flowPlain defaultParams box size pitch paras of
   Left e -> assertFailure (show e) >> pure []
   Right ps -> pure [glyph slot off w | (slot, l) <- concat ps, (Box w _, off) <- placeLine l]
   where

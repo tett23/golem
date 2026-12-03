@@ -212,7 +212,7 @@ theorem gwend (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨
   · rw [h prior] at hp; cases hp
   · exact ⟨prior, rfl, by rw [← h]; exact hp⟩
 
-theorem tagged_ok (ok : m.Ok) : (tagged m).Ok := ⟨ok.text, ok.head, ok.wrapped⟩
+theorem tagged_ok (ok : m.Ok) : (tagged m).Ok := ⟨ok.takes, ok.plain, ok.head, ok.wrapped⟩
 
 /-- The copy's flows are the tagged flows keyed by the item of the unit. -/
 theorem flow_tagged (t : Nat → Option α) : m.flow t = ((tagged m).flow t).map (tagKey (fun u _ => m.keyOf u)) :=
@@ -395,9 +395,10 @@ theorem beforeJob_on (t : Nat → Option α) (prior done : Option Nat) (job : Na
 
 /-- With `done` none, the first id the loop reads is the copy's on any keys
     that agree with the copy's at the `FWrapped` flows. -/
-theorem next_none (t : Nat → Option α) (M : List (Option Nat × Flow)) (hM : SameW (m.flow t) M) (prior : Option Nat) :
-    nextK M m.next (m.firstOf t) prior none = m.nextFirst t prior none := by
-  simp only [nextK, JobsRunsFlow.FlowModel.nextFirst]
+theorem next_none (ok : m.Ok) (t : Nat → Option α) (M : List (Option Nat × Flow)) (hM : SameW (m.flow t) M)
+    (prior : Option Nat) : nextK M m.next (m.firstOf t) prior none = m.nextFirst t prior none := by
+  rw [m.nextFirst_text ok]
+  simp only [nextK]
   rw [remaining_on, ← sameW_text _ _ hM]
   show _ = m.next + (textOf (m.flow t)).length - (textOf (afterOn (m.flow t) (m.firstOf t) prior)).length
   rw [sameW_text _ _ (sameW_afterOn _ _ (m.firstOf t) prior hM)]
@@ -418,7 +419,8 @@ theorem next_side (t : Nat → Option α) (prior done : Option Nat) (job : Nat) 
   have hs := (root_adr0352_i5_side_sameW m sd t).2
   have hr := (root_adr0352_i5_side_remaining m hcont sd hsd hgap hlast t ok prior done g.1.2.1 g.2.2).1
   have hl := (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).2
-  simp only [nextK, JobsRunsFlow.FlowModel.nextFirst]
+  rw [m.nextFirst_text ok]
+  simp only [nextK]
   rw [← sameW_text _ _ hs, hr, hl, remaining_on]
 
 theorem facts_of (prior done : Option Nat) (job : Nat) (later : List Nat) (g : GW m prior done (job :: later)) :
@@ -581,7 +583,7 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
       obtain ⟨hj, hp, _⟩ := facts_of m (some prior) none next more g
       obtain ⟨hwp, hlt⟩ := hp prior rfl
       rw [hident, hpre, m.withShape_firstOf t kt, pre_text m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret t (some prior) none next more g,
-        next_none m t _ (hside t)]
+        next_none m mok t _ (hside t)]
       exact m.root_adr0352_i5_flow_item mok itemOf retain key (keyed key prior hip) hcont t prior next hwp hj hlt hip hin)
     (fun t prior done job later key kt g hk => by
       dsimp only
@@ -593,10 +595,10 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
     (fun t key prior _ _ _ _ => rest_next _ _ _ key prior)
     (fun t prior done job later t₁ kt _ g => by
       dsimp only
-      rw [next_none m t₁ _ (hside t₁), m.withShape_run t kt]
+      rw [next_none m mok t₁ _ (hside t₁), m.withShape_run t kt]
       exact m.root_adr0352_i5_flow_after mok t₁ job (facts_of m prior done job later g).1 (call t prior done job))
     none none t cursor jobs t' s hshape g0
-    (by dsimp only; rw [next_none m t _ (hside t), m.root_adr0352_i5_flow_h0, h0]) h
+    (by dsimp only; rw [next_none m mok t _ (hside t), m.root_adr0352_i5_flow_h0, h0]) h
 
 /-- `engineBase` with the flows a run places before its figure computed on
     golem-typeset's keys. -/

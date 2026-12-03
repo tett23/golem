@@ -190,7 +190,10 @@ eye that the lines join across the gutter.
 `specimens/drop-caps/latin/`, `horizontal/`, and `vertical/` hold the
 three drop-cap specimens of [root ADR 0465](../../../../docs/adr/0465-drop-caps.md)
 A1. Each has an initial spanning three lines, a 2pt gap, and a short
-paragraph that must still reserve three lines. Copy the fonts as below,
+paragraph that must still reserve three lines. Each also puts the text
+frame `opening`, whose paragraph has the same drop cap, for
+[root ADR 0510](../../../../docs/adr/0510-drop-caps-in-text-frames.md)
+A1. Copy the fonts as below,
 then run `golem build` in each project. The maintainer checks the letter
 size and the adjacent lines in the PDFs. The projects also produce HTML
 and EPUB, whose browser layout may differ from the PDFs.

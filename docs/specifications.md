@@ -849,6 +849,11 @@ N は全角の数字も半角の数字も読む。
   golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）も、木の全体を `watchTests 300` で包む（aarch64 の CI で golem-driver-output-test が一度止まり、四つは同じ RTS の設定を持つため。[docs/adr/0500](adr/0500-watch-the-threaded-driver-test-suites.md)）。
   CI の `scripts/ci/driver-watchdog.sh` が、四つの `main =` の行に `watchTests 300` があることを確かめる。
   golem-emet-test も木の全体を `watchTests 300` で包み、aarch64 の GHC の不具合（GHC の issue #28001）を避けるために、`localOption (NumThreads 1)` でテストを一つずつ走らせる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。
+  golem-cli-test と golem-driver-pdf-test も、同じ形の `watchTests 300 (localOption (NumThreads 1) tests)` でテストを一つずつ走らせる（[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md)）。
+  二つのスイートを一つずつ走らせるのは、CI でテストのスレッドが一本だけ戻らずに止まったためである。
+  止まりの原因は決まっておらず、同じ GHC の不具合の系統と見ている。
+  GHC の不具合が直った版を使うか、[root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の証拠で原因が分かったら、ADR で `NumThreads 1` を外す。
+  `scripts/ci/test.sh` が、二つのファイルにこの形があることを確かめる。
 - `Golem.TestSupport.CssCascade`：段落スタイルのアキのテストのために、`style.css` のカスケードを評価する小さな評価器（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md)）。
   golem-html-test と golem-driver-page-test がこれを使い、評価器そのもののテストは golem-test-support-test が持つ（[docs/adr/0248](adr/0248-move-the-css-cascade-of-the-tests-into-golem-test-support.md)）。
 
@@ -4531,15 +4536,19 @@ G07145 の後は、生成する対象に選ばれた印刷用 PDF と画面用 P
 ほかの媒体の既存の成果物は、この PDF の失敗だけでは消さない。
 HTML と EPUB だけを生成する場合は、PDF の容量を判定しない。
 
-当てるのは、文書の最上位の段落と、結果をその場に置く本体（`@style` など）の中の段落である。
-リストの項目、表のセル、キャプション、注、フレームの中の段落と、見出しには当てず、diagnostic も出さない。
+当てるのは、文書の最上位の段落と、結果をその場に置く本体（`@style` など）の中の段落と、PDF のテキストフレームの中の段落である（フレームは [root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
+リストの項目、表のセル、キャプション、注と、見出しには当てず、diagnostic も出さない。
+フレームの中の段落の組み方は、「テキストフレーム」の「フレームに文字を組む」の節に書く。
 `line-breaks = "keep"` の段落では、最初の行の部分にだけ当てる。
 始め括弧や引用符で始まる段落は、その字をドロップキャップにする。
 ルビや縦中横など、テキストでないインラインで始まる段落はドロップキャップを組まず、段落ごとに一つ G07143 を出す。
+フレームの中の段落にも、同じく出す。
 空の段落はドロップキャップを組まず、diagnostic も出さない。
 
 HTML と EPUB では、その段落スタイルの段落の `::first-letter` に、`initial-letter: <n>` と `margin-inline-end: <drop-gap>` を書く。
 当てない段落と、テキストでないインラインで始まる段落には `data-no-drop` を付け、`:not([data-no-drop])` で規則から外す。
+フレームの中の段落は、PDF でドロップキャップを組むかどうかによらず、`data-no-drop` を付ける（[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
+HTML と EPUB にはフレームの位置と形が無いので、フレームの段落のドロップキャップは PDF との差として残る。
 ブラウザーの組み方は PDF と同じにならない。
 
 #### 字取り
@@ -6097,11 +6106,11 @@ caption-gap = "0.5zw"
 
 - `above` は、画像の前（横組みで上、縦組みで右）にキャプションを置く。キャプションは図版の最初の格子の線から始め、画像は、キャプションの終わりから `caption-gap` 以上離れた最初の格子の線から始める。
 - `below` は、画像の後（横組みで下、縦組みで左）にキャプションを置く。キャプションの一行目は、画像の終わりから `caption-gap` 以上離れた最初の格子の線から始める。
-- `side` は、画像の行の方向の終わりの側（横組みで右、縦組みで下）にキャプションを置く。画像は段の行の始まりの端にそろえ、キャプションの行は画像の終わりから `caption-gap` 離れた位置から始める。キャプションの一行目は、画像と同じ最初の格子の線から始める。
+- `side` は、画像の行の方向の終わりの側（横組みで右、縦組みで下）にキャプションを置く。画像は段の行の始まりの端にそろえ、キャプションの行は画像の終わりから `caption-gap` 離れた位置から始める。キャプションの一行目は、画像の始まりの辺（横組みで上の辺、縦組みで右の辺）が載る格子の線に置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 
 したがって、`above` と `below` で、画像とキャプションのあいだの空きは、`caption-gap` 以上で、`caption-gap` に行送りを足した値より小さい。
 `caption-gap = 0` の `below` は、キャプションを画像の直後の格子の線から始めるので、画像の終わりが格子の線の上にあればキャプションは画像に接する。
-`zw` は、`wrap-gap` と同じく本文の文字の大きさ（`[page.grid]` の `font-size`）を一字とする。
+`caption-gap` の `zw` は、`wrap-gap` と同じく版面の文字の大きさ（`[page.grid]` の `font-size`）を一字とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 図版が占める格子の行の数は、`above` と `below` では画像の行とキャプションの行の和、`side` では二つの多いほうである。
 
 段に収めるための縮めは、キャプションの位置に合わせて上限を変える。
@@ -6157,7 +6166,7 @@ PDF では、二つの文字スタイルを次のものに当てる。
 
 HTML と EPUB では、`number-style` を図番号の `span.number` に、`title-style` を題の字を包む `span` に、`cs-<名前>` のクラスとして付ける。
 区切りの字は `span.number` の外にあるので、HTML と EPUB では `number-style` が当たらない。
-題の字を包む `span` は `<figcaption>` の中に置く。
+題の字を包む `span` は、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md) のキャプションの段落の要素の中に置く。0506 を実装するまでは、`<figcaption>` の直下に置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 表とコードブロックのキャプションには、この二つの欄は当たらない。
 
 ### 分けて置く図版
@@ -8013,6 +8022,12 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 ボックスに中身が収まらないときは、そのボックスに文字を置かずに、収まらないことを返す（`BoxOverflow`）。
 収まらないのは、行の数がボックスの行の数を超えるとき、区間より長い行（あふれる行）があるとき、中身があるのに区間が一つも無い形（空のパス、細すぎる形）のときである。
 中身の無いボックスは、形によらず収まる。
+
+ボックスに流す段落は、行ごとに始まりの側で短くする長さと、最少の行数を持てる（[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
+段落は、最初の何行の始まりを、それらの行の区間の始まりのうち最も内側のものにそろえるかも持てる（[root ADR 0512](adr/0512-align-drop-caps-in-path-frames-to-the-innermost-start.md)）。
+段落の行は、区間の長さから、そろえるために動かした長さとその行の短くする長さを引いた幅で分け、足りない行を最少の行数まで空の行で補う。
+最少の行数までの行のうち、ボックスの行に当たるものの幅が 0 以下になれば、文字を置かずに、そのことを返す（`BoxNoRoom`）。
+テキストフレームのドロップキャップの段落は、これで脇の行を短くする。
 ボックスに文字を流すのはテキストフレームであり、収まらないことは G07139 として報告する（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0447](adr/0447-find-the-strip-intervals-by-pieces-between-vertices-and-crossings.md)）。
 
 一つの行の帯に区間が二つ以上ある形では、一つの区間にしか文字を置かないので、凹んだ形の残りは空く。
@@ -8116,7 +8131,26 @@ unit = "mm"
 フレームの中身は、フレームの段落スタイルと書字の方向で、「閉じたパスの内側に文字を置く」の規則で組む。
 行は、フレームの行の始まりの辺から、段落スタイルの行送り（`line-pitch`、無ければ版面の行送り）で並べ、本文の行の位置には合わせない。
 段落スタイルの字下げ（`indent`、`first-line-indent`、`end-indent`）は使わない。
+ただし、ドロップキャップの段落では、`indent` をどの行にも当てる（次の段落）。
 段落と段落のあいだは空けず、次の段落は次の行から始める。
+
+フレームの段落スタイルが `drop-lines = n` を持てば、フレームの中の段落にも、本文と同じ規則でドロップキャップを組む（「ドロップキャップ」の節、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
+`@frame` の本体の段落にも、マスターページが置くフレームの `text` の段落にも当てる。
+本文と同じく、テキストでないインラインで始まる段落と空の段落には組まない（「ドロップキャップ」の節）。
+テキストでないインラインで始まる `@frame` の本体の段落には、本文と同じく段落ごとに一つ G07143 を出す。
+
+ドロップキャップの字の位置は、1 行目から n 行目のフレームの行の始まりのうち、最も内側（行の進む向きで最も後ろ）のものにそろえる（[root ADR 0512](adr/0512-align-drop-caps-in-path-frames-to-the-innermost-start.md)）。
+これを、そろえる始まりと呼ぶ。
+字は、そろえる始まりから `indent` だけ離れた位置に置く。
+1 行目から n 行目までの行は、そろえる始まりに、`indent`、ドロップキャップの字の送り幅、`drop-gap` を足した位置から始め、フレームのその行の終わりまでを長さとする。
+矩形のフレームではどの行の始まりも同じなので、行の長さは、フレームの行の長さからこの三つを引いた長さになる。
+パスの形のフレームでは、行ごとに始まりが違うので、字は内側の行にそろい、外側に出た行の始まりとのあいだはフレームの中の空きとして残る。
+「ドロップキャップ」の節の脇の行の規則と同じく `indent` はどの行にも当てるので、n 行目より後の行も `indent` だけ短くする。
+段落の行が n 行より少なければ、空の行で補う。
+補った空の行を含め、1 行目から n 行目までがフレームに収まらなければ、ほかの中身と同じく G07139 とする。
+フレームの段落は次の段やページへ送らないので、G07145 の送りの規則は当てない。
+1 行目から n 行目までに長さが 0 以下になる行があれば G07150 とし、そのフレームに中身を置かない。
+マスターページが置くフレームの G07150 は、G07139 と同じく、フレームごとに一度だけ出す。
 
 フレームの `writing-mode` は、そのフレームの段落の組み方と描き方を決める（[root ADR 0490](adr/0490-test-the-writing-mode-of-a-frame.md)）。
 書かなければ、`[page]` の `writing-mode` を使う。

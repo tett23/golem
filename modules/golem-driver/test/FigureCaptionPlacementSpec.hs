@@ -58,6 +58,14 @@ tests =
         (_, pf, _, _) <- theFigure pl
         pfCaptionAt pf @?= FigCaptionSide
         filter (== DiagnosticCode "G07148") (map diagCode (plNotices pl)) @?= [],
+      testCase "root ADR 0513 I3: in horizontal writing the first line of a side caption is on the grid line of the top edge of the image" $ do
+        pf <- placed "" " width=8zw caption-position=side"
+        (pfCaptionAt pf, pfImageOffset pf, pfCaptionOffset pf) @?= (FigCaptionSide, 0, 0),
+      testCase "root ADR 0513 I3: in vertical writing the first line of a side caption is on the grid line of the right edge of the image" $ do
+        img <- tinyImage
+        (_, pl) <- layoutOk pdfStyle ("@nonumber\n" <> figureWith " width=10zw caption-position=side" <> longPara 2) img
+        (_, pf, _, _) <- theFigure pl
+        (pfCaptionAt pf, pfImageOffset pf, pfCaptionOffset pf) @?= (FigCaptionSide, 0, 0),
       testCase "root ADR 0509: caption-align=center and end move the line within the measure" $ do
         start <- placed "" " width=8zw"
         center <- placed "" " width=8zw caption-align=center"

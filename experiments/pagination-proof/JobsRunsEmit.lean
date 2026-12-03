@@ -44,10 +44,12 @@ def unitEmit {α : Type} (units : List UnitClass) (wrap : (Nat → Option α) �
   | _ => other t i n c
 
 /-- What `FlowModel.Ok` asks of the flows of the units that are not wrapped
-    figures. -/
+    figures: they take the unit's ids (`sourceIds`), do not start with
+    `FContinued`, and each has its ids as its text. -/
 def OtherOk {α : Type} (units : List UnitClass) (other : (Nat → Option α) → Nat → Nat → Nat → List Flow) : Prop :=
   ∀ t i n c, units.get? i ≠ some .wrapped →
-    sourceText (other t i n c) = ids n c ∧ ∀ f fs, other t i n c = f :: fs → isContinued f = false
+    sourceIds (other t i n c) = ids n c ∧ (∀ f fs, other t i n c = f :: fs → isContinued f = false) ∧
+      ∀ f, f ∈ other t i n c → flowIds f = flowText f
 
 theorem lineIds_map (notes : Nat → List Note) (reach : Nat → Int) :
     ∀ s c, lineIds ((ids s c).map (fun z => (⟨z, notes z, reach z⟩ : Line))) = ids s c
@@ -88,19 +90,39 @@ theorem root_adr0352_i5_units_ok {α : Type} (m : FlowModel α) (units : List Un
     (wrap : (Nat → Option α) → Nat → Wrap) (notes : (Nat → Option α) → Nat → List Note)
     (reach : (Nat → Option α) → Nat → Int) (other : (Nat → Option α) → Nat → Nat → Nat → List Flow)
     (hemit : m.emit = unitEmit units wrap notes reach other) (hother : OtherOk units other) : m.Ok := by
-  refine ⟨?_, ?_, ?_⟩
+  have plainW : ∀ t i n c f, f ∈ wrappedFlows (wrap t i) (fun z => ⟨z, notes t z, reach t z⟩) n c →
+      flowIds f = flowText f := by
+    intro t i n c f hf
+    cases c with
+    | zero => cases hf
+    | succ c =>
+      simp only [wrappedFlows] at hf
+      rcases List.mem_cons.mp hf with e | hf
+      · rw [e]; simp only [flowIds, flowText]
+      · split at hf
+        · cases hf
+        · rcases List.mem_cons.mp hf with e | hf
+          · rw [e]; simp only [flowIds, flowText]
+          · cases hf
+  refine ⟨?_, ?_, ?_, ?_⟩
   · intro t i n c
     rw [hemit]; unfold unitEmit
     split
-    · exact wrappedFlows_text (wrap t i) (notes t) (reach t) n c
+    · rw [sourceIds_plain _ (plainW t i n c)]
+      exact wrappedFlows_text (wrap t i) (notes t) (reach t) n c
     · next h => exact (hother t i n c h).1
+  · intro t i n c f hf
+    rw [hemit] at hf; unfold unitEmit at hf
+    split at hf
+    · exact plainW t i n c f hf
+    · next h => exact (hother t i n c h).2.2 f hf
   · intro t i n c f fs hf
     rw [hemit] at hf; unfold unitEmit at hf
     split at hf
     · cases c with
       | zero => cases hf
       | succ c => simp only [wrappedFlows] at hf; injection hf with hf; rw [← hf]; rfl
-    · next h => exact (hother t i n c h).2 f fs hf
+    · next h => exact (hother t i n c h).2.1 f fs hf
   · intro t i n c hi hpos
     rw [hemit]; unfold unitEmit
     rw [wr_wrapped m units hc i hi]
@@ -140,10 +162,14 @@ theorem sample_classified : sample.Classified sampleUnits := ⟨rfl, fun _ => rf
 
 theorem paragraphOther_ok : OtherOk sampleUnits paragraphOther := by
   intro t i n c _
-  refine ⟨?_, ?_⟩
-  · simp only [paragraphOther, sourceText, flowText, List.append_nil]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [paragraphOther, sourceIds, flowIds, List.append_nil]
     exact lineIds_map (fun _ => []) (fun _ => 0) n c
   · intro f fs h; injection h with h; rw [← h]; rfl
+  · intro f hf
+    rcases List.mem_cons.mp hf with e | hf
+    · rw [e]; simp only [flowIds, flowText]
+    · cases hf
 
 /-- `FlowModel.Ok` is met by a model with a wrapped figure. -/
 theorem root_adr0352_i5_units_ok_wrapped : sample.Ok ∧ sample.Wr 0 :=

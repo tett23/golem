@@ -34,12 +34,18 @@ import System.Timeout (timeout)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
+import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
 
 main :: IO ()
 -- The watchdog of docs/adr/0117 names the running tests if the suite stops,
 -- as it once did on aarch64 after `golem build --nope` (run 46144917352).
-main = defaultMain (watchTests 300 tests)
+-- The suite still stopped in CI with one test thread that did not return,
+-- so the outermost 'localOption' overrides @-j@ and tasty runs one test at
+-- a time, as golem-emet-test does (root ADR 0521, root ADR 0207). The
+-- restriction works around a GHC bug (#28001), not a property of Golem: an
+-- ADR lifts it once a GHC that fixes it is in use or the cause is known.
+main = defaultMain (watchTests 300 (localOption (NumThreads 1) tests))
 
 -- | Runs golem in an empty directory; the output is stdout followed by stderr.
 golem :: [String] -> IO (ExitCode, String)
