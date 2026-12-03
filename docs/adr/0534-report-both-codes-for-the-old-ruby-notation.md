@@ -1,6 +1,6 @@
 # ADR 0534: 旧記法のルビ `[ruby: 東/京|とう/きょう]` には G02304 と G02038 の両方を出す
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
