@@ -162,7 +162,7 @@ frameImagesTests =
         (codes, pdf) <- buildMini fakeProvider False (horizontalStyle <> frameDef "quote" "x = \"20pt\"\ny = \"20pt\"\nwidth = \"100pt\"\nheight = \"25pt\"\n") "@frame quote\n  文。\n\n本文。\n" []
         codes @?= []
         contents <- maybe (assertFailure "no PDF") pageContents pdf
-        assertBool "no clip of a path" (not (any (any (== "h W n") . BC.lines) contents)),
+        assertBool "no clip of a path" (not (any (elem "h W n" . BC.lines) contents)),
       testCase "root ADR 0527: HTML writes the image of @frame as an img with its alt in the aside of the frame" $ do
         page <- withSystemTempDirectory "golem-html" $ \tmp -> do
           writeProject tmp (miniManifest <> "[targets.html]\n") (horizontalStyle <> photoFrame "") "@frame photo\n  @figure photo.png alt=写真\n\n本文。\n" [("photo.png", greyPng 20 20 Nothing)]
