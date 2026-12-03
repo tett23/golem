@@ -10937,7 +10937,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)））と、`frame` の十五 |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。

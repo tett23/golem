@@ -7692,7 +7692,7 @@ ruby の other には空でない読みを書きます
 
 ## G02320
 
-一つの表に @table-style を二つ以上書けません。最初のものを使います
+一つの表に @table-style を二つ以上書けません
 
 - 重大度: エラー
 - 状態: 使用中
@@ -7705,7 +7705,7 @@ ruby の other には空でない読みを書きます
 重複した属性の [G02012](#g02012) は、`@table-style` には出さない。
 位置は、二つ目からの `@table-style` の行である。
 
-- メッセージ: `一つの表に @table-style を二つ以上書けません。最初のものを使います`
+- メッセージ: `一つの表に @table-style を二つ以上書けません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
 

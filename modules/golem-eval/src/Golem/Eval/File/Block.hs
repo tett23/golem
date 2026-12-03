@@ -1253,7 +1253,7 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
     ("table-style", TableBlock t) -> case oneTableStyle args of
       Nothing -> err "G02319" sp "@table-style には表のスタイルの名前を一つ書きます" >> pure (label, body)
       Just n
-        | Set.member sp extraTableStyles -> err "G02320" sp "一つの表に @table-style を二つ以上書けません。最初のものを使います" >> pure (label, body)
+        | Set.member sp extraTableStyles -> err "G02320" sp "一つの表に @table-style を二つ以上書けません" >> pure (label, body)
         | n /= "default" && Map.notMember n (stTableStyles (ctxStyle ctx)) -> err "G02318" sp ("定義されていない表のスタイルです: " <> n) >> pure (label, body)
         | otherwise -> pure (label, TableBlock t {tableStyleName = Just n})
     -- the language goes to any block, after the other attributes (docs/adr ADR 0187)
