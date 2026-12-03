@@ -995,6 +995,8 @@ aarch64 では五つのランナーでビルドし、x86-64 と同じく `tests-
 テストの道具は、ビルドと並べて入れる。
 テストのラッパーは、すべての `cabal` のコマンドが同じ設定を読むように `cabal.project.local` に書き、qpdf と epubcheck はビルドの裏で入れる（[docs/adr/0037](./docs/adr/0037-ci-build-job-speedup.md)）。
 qpdf は apt で入れ、止まったダウンロードを 30 秒で切って 3 回まで取り直す。
+apt のミラーが遅いときのために、`apt-get update` と `install` の組も 80 秒で切り、3 回まで繰り返す。
+二回目と三回目の前には、`dpkg --configure -a` で中断した dpkg の状態を戻す（[root ADR 0522](./docs/adr/0522-retry-the-apt-install-of-qpdf-in-ci.md)）。
 epubcheck は apt を使わず、配布元（w3c/epubcheck）の release の zip（5.4.0）を `ci.yml` に書いた SHA-256 で検査して `scripts/ci/epubcheck-install.sh` で入れ、ランナーにもとからある Java 17 で動かす。
 zip は版と SHA-256 をキーにキャッシュする（[docs/adr/0062](./docs/adr/0062-epubcheck-from-release-with-cache.md)）。
 テストのランナーは、WABT の release の tarball（1.0.42）を、`ci.yml` に書いたアーキテクチャごとの SHA-256 で検査して `scripts/ci/wabt-install.sh` で入れ、`wat2wasm` を `/usr/local/bin` に置く（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。

@@ -1289,6 +1289,9 @@ apt_install() { sh "$HERE/apt-install.sh" "$@"; }
 : >"$WORK/in"
 run apt_install
 expect "apt-install: no package" 2
+# each attempt is cut by timeout (root ADR 0522); GNU timeout is on the
+# runners, macOS has none unless coreutils is installed
+if command -v timeout >/dev/null 2>&1; then
 # a fake sudo on PATH records each command and what it read; FAIL_ON makes that command fail
 mkdir -p "$WORK/fakebin"
 cat >"$WORK/fakebin/sudo" <<'FAKE'
@@ -1312,6 +1315,66 @@ run env PATH="$WORK/fakebin:$PATH" FAIL_ON="apt-get -o Acquire::http::Timeout=30
 expect "apt-install: a failed update fails" 1
 if ! grep -q 'apt-get install' "$SUDO_LOG"; then ok; else ng "apt-install: nothing is installed after a failed update"; fi
 unset SUDO_LOG
+
+# root ADR 0522: the pair of update and install is cut by timeout and tried
+# up to 3 times, with dpkg --configure -a before the 2nd and the 3rd. This
+# fake sudo makes the Nth update hang (sleep past the attempt), fail or
+# pass, by the Nth word of APT_PLAN; APT_INSTALL_ATTEMPT_SECONDS cuts the
+# attempt in 1 second instead of 80
+mkdir -p "$WORK/aptbin"
+cat >"$WORK/aptbin/sudo" <<'FAKE'
+#!/bin/sh
+case "$1" in debconf-set-selections) cat >/dev/null ;; esac
+printf '%s\n' "$*" >>"$SUDO_LOG"
+case "$*" in
+  *" update")
+    n=$(($(cat "$APT_COUNT") + 1))
+    echo "$n" >"$APT_COUNT"
+    set -- $APT_PLAN
+    shift $((n - 1))
+    case "$1" in hang) sleep 5; exit 1 ;; fail) exit 100 ;; esac ;;
+esac
+exit 0
+FAKE
+chmod +x "$WORK/aptbin/sudo"
+# apt_plan PLAN: runs apt-install.sh qpdf with the fake sudo and the plan
+apt_plan() {
+  : >"$WORK/sudo.log"
+  echo 0 >"$WORK/apt.count"
+  run env PATH="$WORK/aptbin:$PATH" SUDO_LOG="$WORK/sudo.log" APT_COUNT="$WORK/apt.count" APT_PLAN="$1" \
+    APT_INSTALL_ATTEMPT_SECONDS=1 sh "$HERE/apt-install.sh" qpdf
+}
+# apt_attempts NAME COUNT DPKG ERR: the number of updates, of the runs of
+# dpkg --configure -a, and the stderr of the last run
+apt_attempts() {
+  if [ "$(cat "$WORK/apt.count")" = "$2" ] &&
+    [ "$(grep -c -x 'dpkg --configure -a' "$WORK/sudo.log")" = "$3" ] &&
+    [ "$(cat "$WORK/err")" = "$4" ]; then ok; else
+    ng "$1 (attempts $(cat "$WORK/apt.count"), expected $2)"
+    sed 's/^/  sudo: /' "$WORK/sudo.log"
+  fi
+}
+apt_plan "ok"
+expect "root ADR 0522 I3: the first attempt passes" 0
+apt_attempts "root ADR 0522 I3: one attempt and no line on stderr" 1 0 ""
+apt_plan "hang ok"
+expect "root ADR 0522 I1: the first attempt hangs" 0
+apt_attempts "root ADR 0522 I1: the second attempt passes after dpkg --configure -a" 2 1 "apt-install.sh: attempt 2 of 3 succeeded"
+apt_plan "hang hang ok"
+expect "root ADR 0522 I1: the first two attempts hang" 0
+apt_attempts "root ADR 0522 I1: the third attempt passes" 3 2 "apt-install.sh: attempt 3 of 3 succeeded"
+apt_plan "fail ok"
+expect "root ADR 0522 I1: the first attempt fails without hanging" 0
+apt_attempts "root ADR 0522 I1: the second attempt passes after a failure" 2 1 "apt-install.sh: attempt 2 of 3 succeeded"
+apt_plan "hang fail hang"
+if [ "$CODE" != 0 ]; then ok; else ng "root ADR 0522 I2: three failed attempts fail"; fi
+apt_attempts "root ADR 0522 I2: no fourth attempt" 3 2 "apt-install.sh: all 3 attempts failed"
+if ! grep -q ' install ' "$WORK/sudo.log"; then ok; else ng "root ADR 0522 I2: nothing is installed after three failed updates"; fi
+apt_plan "fail fail fail"
+expect "root ADR 0522 I2: three failures keep the exit code of apt-get" 100
+else
+  skip 16 "apt-install (no timeout command)"
+fi
 
 # ---------------------------------------------------------------- fetch-url.sh
 # (docs/adr/0243): a fake curl on PATH records its arguments, fails
@@ -6791,6 +6854,15 @@ sm_fixture
 rm "$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
 run split_modules "$SM"
 expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR 0497 I3: Golem.Eval.File.B has no source"
+
+# ---------------------------------------------------------------- root ADR 0521
+# golem-cli-test and golem-driver-pdf-test run their whole tree one test at
+# a time, under the watchdog, as golem-emet-test does (root ADR 0207)
+for nt in modules/golem-cli/test/Main.hs modules/golem-driver/test/PdfMain.hs; do
+  if grep -qF 'watchTests 300 (localOption (NumThreads 1) tests)' "$HERE/../../$nt"; then ok; else
+    ng "root ADR 0521 I1: $nt runs watchTests 300 (localOption (NumThreads 1) tests)"
+  fi
+done
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]
