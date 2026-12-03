@@ -53,9 +53,9 @@ main = lookupEnv "GOLEM_WATCHDOG_CHILD" >>= maybe allTests watchdogChild
 
 allTests :: IO ()
 allTests =
-  defaultMain $
-    testGroup "golem-test-support" $
-      [ needsToolTests,
+  defaultMain
+    $ testGroup "golem-test-support"
+    $ [ needsToolTests,
         optionalToolTests,
         requiredByEnvTests,
         envFlagTests,
@@ -73,7 +73,7 @@ allTests =
         cssCascadeTests,
         packageDirectoryTests
       ]
-        <> debugRtsTests
+      <> debugRtsTests
 
 -- | enterPackageDirectory on the native target (docs/adr/0293 A5).
 packageDirectoryTests :: TestTree

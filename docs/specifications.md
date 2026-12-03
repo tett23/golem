@@ -853,7 +853,7 @@ N は全角の数字も半角の数字も読む。
   フラグを無効にした見張りの動きと出力は、フラグが無かったときと同じである。
   CI は、テストのランナーと cache-dist で、見張りを使うスイートをフラグを有効にして debug の RTS で組む。
   `scripts/ci/debug-rts.sh config` が、`constraints: golem-test-support +debug-rts` の行と、`watchTests` を使うテストを持つパッケージ（golem-cli、golem-driver、golem-emet、golem-test-support）ごとの `ghc-options: -debug` の行を書き、CI はそれを `cabal.project.local` に足す。
-  `ghc-options` はパッケージの全体に効くので、テストのランナーでは、同じパッケージの実行ファイル（golem-cli の golem など）も debug の RTS でリンクされる。
+  `ghc-options` はパッケージの全体に適用されるので、テストのランナーでは、同じパッケージの実行ファイル（golem-cli の golem など）も debug の RTS でリンクされる。
   そのため、出力を組むランナーにはこの行を足さない。
   テストのランナーは、ビルドの後に、これらのパッケージのスイートの実行ファイルが `printAllThreads` を持つこと、つまり debug の RTS でリンクされたことを `nm` で確かめる。
   ローカルの開発とリリースの成果物は、フラグを有効にしない。
