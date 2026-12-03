@@ -12,6 +12,7 @@ module Golem.Project.Style.Checks
     exceptionWordErrors,
     regexStyleErrors,
     styleSpanAt,
+    pathStyleWarnings,
   )
 where
 
@@ -24,6 +25,7 @@ import Data.Maybe (isJust, isNothing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Geometry.Along (zeroLength)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (Legacy (..), NumberSlotName (..), Piece (..), parseHeadingNumberFormatText, parseNumberFormatText)
@@ -236,6 +238,9 @@ parseStyle fid src = do
       ScopeKey "headings" : _ : ScopeKey "running-head" : _ -> "G03019"
       -- the keys of kerning, tracking and baseline shift are G03021 (docs/adr/0020)
       ScopeKey t : _ : ScopeKey k : _ | t `elem` ["character-styles", "paragraph-styles"], k `elem` featureKeys -> "G03021"
+      -- the tracking inside a ruby base and a tate-chu-yoko, as tracking (root ADR 0507)
+      [ScopeKey "composition", ScopeKey "ruby", ScopeKey "base-tracking"] -> "G03021"
+      [ScopeKey "composition", ScopeKey "tate-chu-yoko", ScopeKey "tracking"] -> "G03021"
       -- an element of features that does not read is G03124 (docs/adr/0268)
       [ScopeKey t, _, ScopeKey "features", ScopeIndex _] | t `elem` ["fonts", "character-styles", "paragraph-styles"] -> "G03124"
       -- a generic-family that is no generic family is G03281 (docs/adr/0423)
@@ -261,6 +266,7 @@ styleChecks owner s =
     <> ruleStyleChecks s
     <> singlePageChecks s
     <> frameChecks s
+    <> pathChecks s
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
     <> fontRoleChecks s
@@ -393,7 +399,7 @@ numberFormatChecks s =
 -- | G03006: the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)), not (validStyleName n)]
+  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
@@ -721,6 +727,8 @@ styleReferenceChecks owner s =
             <> [("", styleKeys ["figures", "color"], "[figures] の color のスウォッチがありません: " <> c) | Just c <- [stFigureColor s], Map.notMember c (stSwatches s)]
             -- the swatch of a rule (golem-driver ADR 0028)
             <> [("", styleKeys ["notes", "rule", "color"], "[notes.rule] の color のスウォッチがありません: " <> c) | Just RuleSpec {rsColor = Just c} <- [stNotesRule s], Map.notMember c (stSwatches s)]
+            -- the swatch of a line style (root ADR 0525)
+            <> [("", styleKeys ["line-styles", n, "color"], "線のスタイル " <> n <> " の color のスウォッチがありません: " <> c) | (n, LineStyleDef {lsdColor = Just c}) <- Map.toList (stLineStyles s), Map.notMember c (stSwatches s)]
             <> [ (n, styleKeys ["paragraph-styles", n, k, "color"], "段落スタイル " <> n <> " の罫線の color のスウォッチがありません: " <> c)
                | (n, d) <- Map.toList ps,
                  (k, Just (Just RuleSpec {rsColor = Just c})) <- [("rule-before", psRuleBefore d), ("rule-after", psRuleAfter d)],
@@ -836,6 +844,46 @@ frameChecks s =
          Map.notMember n (stFrames s)
        ]
 
+{- | The checks of the line styles and the paths (root ADR 0525), each
+cause its own code, each for every place it is at: a path of [paths]
+without the key path (G03309), a name in the paths of a master page that
+[paths] does not have (G03310), a line-style that [line-styles] does not
+have, at each value (G03311), and a subpath of no length of a path of
+[paths] or of a frame, for each subpath (G03312). G03313, a warning, is
+'pathStyleWarnings'.
+-}
+pathChecks :: Style -> [(Text, Text, [Scope], Text)]
+pathChecks s =
+  [ ("G03309", "", styleKeys ["paths", n], "パス " <> n <> " に path がありません")
+  | (n, PathDef {pdPath = Nothing}) <- Map.toList (stPaths s)
+  ]
+    <> [ ("G03310", "", styleKeys ["masters", m, "paths"], "マスター " <> m <> " の paths に、[paths] にないパスの名前があります: " <> n)
+       | (m, md) <- Map.toList (stMasters s),
+         n <- mdPaths md,
+         Map.notMember n (stPaths s)
+       ]
+    <> [ ("G03311", "", styleKeys [kind, n, "line-style"], "[line-styles] にない線のスタイルの名前です: " <> ls <> "（" <> kind <> "." <> n <> ".line-style）")
+       | (kind, n, Just ls) <- [("frames", n, frLineStyle f) | (n, f) <- Map.toList (stFrames s)] <> [("paths", n, pdLineStyle p) | (n, p) <- Map.toList (stPaths s)],
+         Map.notMember ls (stLineStyles s)
+       ]
+    <> [ ("G03312", "", styleKeys [kind, n, "path"], "パスに長さが 0 の部分パスがあります（" <> kind <> "." <> n <> ".path の " <> T.pack (show i) <> " 番目の部分パス）")
+       | (kind, n, Just (Path subs)) <- [("paths", n, pdPath p) | (n, p) <- Map.toList (stPaths s)] <> [("frames", n, frPath f) | (n, f) <- Map.toList (stFrames s)],
+         (i, sub) <- zip [1 :: Int ..] subs,
+         zeroLength sub
+       ]
+
+{- | G03313 (root ADR 0525): a warning for each name in the paths of a
+master page whose path has no line-style, which draws nothing; once for
+each master page and name.
+-}
+pathStyleWarnings :: FileId -> Text -> Style -> [Diagnostic]
+pathStyleWarnings fid src s =
+  [ diagnostic "G03313" Warning (styleSpanAt fid src (styleKeys ["masters", m, "paths"])) ("マスター " <> m <> " の paths のパスに line-style がなく、何も描きません: " <> n)
+  | (m, md) <- Map.toList (stMasters s),
+    n <- nub (mdPaths md),
+    Just PathDef {pdLineStyle = Nothing} <- [Map.lookup n (stPaths s)]
+  ]
+
 {- | The outlines of figures that cannot be read or are not closed
 (root ADR 0464): G03300 at the path of each.
 -}
@@ -861,6 +909,11 @@ singlePageChecks s
         <> [ ("G03288", "", styleKeys ["frames", n, "x-from"], "左右固定モードではフレームの x-from に inside と outside を使えません。left を使います（frames." <> n <> ".x-from）")
            | (n, f) <- Map.toList (stFrames s),
              frXFrom f `elem` [FromInside, FromOutside]
+           ]
+        -- the x of a path from the spine or the fore-edge, for the same cause (root ADR 0525)
+        <> [ ("G03288", "", styleKeys ["paths", n, "x-from"], "左右固定モードではパスの x-from に inside と outside を使えません。left を使います（paths." <> n <> ".x-from）")
+           | (n, p) <- Map.toList (stPaths s),
+             pdXFrom p `elem` [FromInside, FromOutside]
            ]
 
 {- | The errors of the i-th (from 0) regex style of a paragraph style

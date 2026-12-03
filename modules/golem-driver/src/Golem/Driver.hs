@@ -386,7 +386,7 @@ holdsDistribute book = any (any block . docBlocks) (bookDocs book)
     inline :: InlineF r -> Bool
     inline = \case
       Distribute {} -> True
-      Ruby _ _ segs -> any (any inline . rsBase) segs
+      Ruby _ _ a -> any inline (raBase a)
       Kenten _ _ xs -> any inline xs
       Color _ _ xs -> any inline xs
       CharStyle _ _ xs -> any inline xs
@@ -812,6 +812,9 @@ htmlConfig dev embed e book missing bib =
       hcRubyGroupAlign = rubyAlignCss (rdGroupAlign ruby),
       hcRubyBaseSpacing = rubyAlignCss (rdBaseSpacing ruby),
       hcRubyReadingStyle = rdReadingStyle ruby,
+      hcRubyAdjacent = fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent ruby) rubyAdjacentNames),
+      hcRubyBaseTracking = rdBaseTracking ruby,
+      hcTcyTracking = compTcyTracking (stComposition style),
       hcBreakKinds = Set.fromList [k | Document _ bs <- bookDocs book, Block _ _ _ (ForcedBreak k) <- bs],
       hcNoBreak = or [keepsPageBreak c | Document _ bs <- bookDocs book, Block _ _ _ (PageControl c) <- bs],
       -- only a book with [lists] changes the markers (golem-driver ADR 0013)
@@ -1016,7 +1019,7 @@ writeTextTarget root dev e bib ft book = do
           TextVertical -> ("vertical", GT.Vertical)
           TextHorizontal -> ("horizontal", GT.Horizontal)
     -- each document with the indents of its style (docs/adr ADR 0014)
-    let pages = GT.renderText (mdLanguage md) (stNumbersVertical style) dev (textIndents . docStyles e) (textLists style) (stTableCaption style == CaptionBelow) bib gv ft book
+    let pages = GT.renderText (mdLanguage md) (stNumbersVertical style) dev (textIndents . docStyles e) (textLists style) (stTableCaption style == CaptionBelow) bib (fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames)) gv ft book
     forM pages $ \(p, t) -> do
       writeUtf8File (dir </> sub </> p) t
       pure (dir </> sub </> p)

@@ -3,7 +3,7 @@
 @label intro
 # はじめに
 
-Golem は[ruby: 組/版|くみ/はん]の結果を、同じ入力から常に同じバイト列として出力する[note: この性質を決定性と呼ぶ。]。
+Golem は[ruby くみ: 組][ruby はん: 版]の結果を、同じ入力から常に同じバイト列として出力する[note: この性質を決定性と呼ぶ。]。
 本書は第[= values.version]版、価格は[= fixed(values.price, 2)]である。全[= doc.chapters.count]章。
 %%= 図を一枚入れる %%
 

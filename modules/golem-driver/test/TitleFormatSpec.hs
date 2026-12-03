@@ -196,7 +196,7 @@ outputTests =
       startingWith "序論（第1章）" pl @?= 2
       startingWith "第1章" pl @?= 0,
     testCase "root ADR 0463 I2: HTML: the number in its span at {number}, the title's inlines at {title}" $ do
-      o <- buildOutputs (headingFormat "{title}（{number}）") "@toc\n\n# 序[ruby: 論|ろん]\n"
+      o <- buildOutputs (headingFormat "{title}（{number}）") "@toc\n\n# 序[ruby ろん: 論]\n"
       has (oHtml o) "序<ruby class=\"mono\">論<rp>（</rp><rt>ろん</rt><rp>）</rp></ruby>（<span class=\"number\">第1章</span>）</h1>"
       has (oText o) "序論（ろん）（第1章）",
     testCase "root ADR 0463 I2: {separator} is the separator written, or that of the language" $ do

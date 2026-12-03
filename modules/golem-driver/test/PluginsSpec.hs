@@ -12,7 +12,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), inlineText)
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubySegment (..), Table (..), TcyContent (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..))
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
@@ -1097,7 +1097,7 @@ rubyText tmp = do
       paras = [(sfPath sf, [T.concat (map shown is) | b <- docBlocks (erDocument r), Paragraph _ is <- [blockBody b]]) | (fid, sf) <- Map.toList srcs, Just r <- [Map.lookup fid (evResults e)]]
       shown = \case
         Text _ t -> t
-        Ruby _ _ segs -> T.concat [T.concat (map inlineText (rsBase s)) <> maybe "" (\r -> "《" <> r <> "》") (rsReading s) | s <- segs]
+        Ruby _ _ a -> T.concat (map inlineText (raBase a)) <> "《" <> raReading a <> "》"
         _ -> ""
   pure (sort paras, [(diagCode d, pathOf (spanFile (diagSpan d)), diagMessage d) | d <- evDiagnostics e])
 
@@ -1126,7 +1126,7 @@ souRubyTests =
 firstRubyTests :: [TestTree]
 firstRubyTests =
   [ testCase "the first occurrence in each file gets ruby, b.gm again; a ruby of the source counts" $
-      withRubyFilter "first-ruby" "data = { words = \"words.tsv\" }\n" [("words.tsv", TE.encodeUtf8 "東京\tとうきょう\n大阪\tおおさか\n"), ("a.gm", TE.encodeUtf8 "# 東京\n\n東京と[ruby: 大阪|おおさか]。\n\n東京と大阪。\n"), ("b.gm", TE.encodeUtf8 "大阪と東京と東京。\n")] $ \tmp -> do
+      withRubyFilter "first-ruby" "data = { words = \"words.tsv\" }\n" [("words.tsv", TE.encodeUtf8 "東京\tとうきょう\n大阪\tおおさか\n"), ("a.gm", TE.encodeUtf8 "# 東京\n\n東京と[ruby おおさか: 大阪]。\n\n東京と大阪。\n"), ("b.gm", TE.encodeUtf8 "大阪と東京と東京。\n")] $ \tmp -> do
         (paras, ds) <- rubyText tmp
         paras @?= [("a.gm", ["東京《とうきょう》と大阪《おおさか》。", "東京と大阪。"]), ("b.gm", ["大阪《おおさか》と東京《とうきょう》と東京。"])]
         ds @?= [],

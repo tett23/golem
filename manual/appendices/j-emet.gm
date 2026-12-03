@@ -252,7 +252,7 @@ Emet では、改行が等式や選択肢の区切りになります。
 | 関数 | 作るもの |
 |:---|:---|
 | [code: Inline.text s] | 文字 |
-| [code: Inline.ruby 親文字 読み] | ルビ |
+| [code: Inline.ruby 読み 親文字] | ルビ。読みは文字列、親文字は [code: Inlines] で、原稿の [code: \[ruby 読み: 親文字\]] と同じ順に受け取ります |
 | [code: Inline.style 名前 xs] | 文字スタイルを付けた要素 |
 | [code: Inline.kenten xs]、[code: Inline.tcy s] | 圏点、縦中横 |
 | [code: Inline.note xs] | 注 |
@@ -263,6 +263,11 @@ Emet では、改行が等式や選択肢の区切りになります。
 
 [code: Inline.Text] や [code: Block.Paragraph] のように大文字で始まる名前は、要素の形そのもの（コンストラクタ）です。
 パターンに書けば、受け取った本文の要素の中身を読めます。
+ルビの要素は [code: Inline.Ruby (Inline.RubyAnnotation 親文字 読み 反対側の読み)] の形で、反対側の読みは [code: Maybe String] です。
+
+原稿の [code: ruby] を関数で置き換えるときは、読みを [code: String] の引数で、親文字を [code: Inlines] の引数で受け取ります。
+反対側の読みの [code: other=] は、既定値を空の文字列 [code: ""] とするキーワード引数で受け取り、空の文字列を反対側の読みが無いことと読みます。
+読みの圏点は、置き換えた関数には渡りません。
 
 @nonumber
 ### ほかの関数のファイルを使う

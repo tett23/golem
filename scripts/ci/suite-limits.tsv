@@ -1,85 +1,127 @@
-# architecture, suite, seconds: max(10, ceil(2 m)), m the median of the last runs (scripts/ci/suite-limits.sh, docs/adr ADR 0292)
-aarch64	golem-assemble-test	10
-aarch64	golem-bibliography-test	10
-aarch64	golem-cli-test	58
-aarch64	golem-color-test	10
-aarch64	golem-doc-gen-test	10
-aarch64	golem-doc-test	10
-aarch64	golem-driver-cli-test	48
-aarch64	golem-driver-global-test	44
-aarch64	golem-driver-output-test	112
-aarch64	golem-driver-page-test	226
-aarch64	golem-driver-parallel-test	32
-aarch64	golem-driver-pdf-test	194
-aarch64	golem-emet-test	126
-aarch64	golem-epub-test	10
-aarch64	golem-eval-test	10
-aarch64	golem-fixtures-test	10
-aarch64	golem-fmt-test	10
-aarch64	golem-font-race-test	10
-aarch64	golem-font-test	12
-aarch64	golem-geometry-test	12
-aarch64	golem-html-test	10
-aarch64	golem-layout-spec-test	10
-aarch64	golem-layout-test	78
-aarch64	golem-length-test	10
-aarch64	golem-lint-test	10
-aarch64	golem-lsp-test	16
-aarch64	golem-numerals-test	10
-aarch64	golem-parser-test	40
-aarch64	golem-pdf-test	166
-aarch64	golem-plugin-test	10
-aarch64	golem-preflight-test	10
-aarch64	golem-project-test	10
-aarch64	golem-regex-test	10
-aarch64	golem-svg-test	22
-aarch64	golem-syntax-test	10
-aarch64	golem-test-support-debug-rts-test	30
-aarch64	golem-test-support-par-test	10
-aarch64	golem-test-support-test	62
-aarch64	golem-text-test	10
-aarch64	golem-typeset-test	16
-aarch64	golem-unicode-test	10
-aarch64	golem-wasm-test	10
-x86_64	golem-assemble-test	10
-x86_64	golem-bibliography-test	10
-x86_64	golem-cli-test	44
-x86_64	golem-color-test	10
-x86_64	golem-doc-gen-test	10
-x86_64	golem-doc-test	10
-x86_64	golem-driver-cli-test	50
-x86_64	golem-driver-global-test	50
-x86_64	golem-driver-output-test	112
-x86_64	golem-driver-page-test	176
-x86_64	golem-driver-parallel-test	32
-x86_64	golem-driver-pdf-test	182
-x86_64	golem-emet-test	89
-x86_64	golem-epub-test	10
-x86_64	golem-eval-test	10
-x86_64	golem-fixtures-test	10
-x86_64	golem-fmt-test	10
-x86_64	golem-font-race-test	10
-x86_64	golem-font-test	10
-x86_64	golem-geometry-test	10
-x86_64	golem-html-test	10
-x86_64	golem-layout-spec-test	10
-x86_64	golem-layout-test	85
-x86_64	golem-length-test	10
-x86_64	golem-lint-test	10
-x86_64	golem-lsp-test	14
-x86_64	golem-numerals-test	10
-x86_64	golem-parser-test	34
-x86_64	golem-pdf-test	102
-x86_64	golem-plugin-test	10
-x86_64	golem-preflight-test	10
-x86_64	golem-project-test	10
-x86_64	golem-regex-test	10
-x86_64	golem-svg-test	20
-x86_64	golem-syntax-test	10
-x86_64	golem-test-support-debug-rts-test	30
-x86_64	golem-test-support-par-test	10
-x86_64	golem-test-support-test	62
-x86_64	golem-text-test	10
-x86_64	golem-typeset-test	12
-x86_64	golem-unicode-test	10
-x86_64	golem-wasm-test	10
+# architecture, cloud, suite, seconds: max(10, ceil(2 m)), m the median of the last runs; fewer than 5 runs: the largest of the previous row and the other clouds (scripts/ci/suite-limits.sh, docs/adr ADR 0292, root ADR 0532)
+aarch64	azure	golem-assemble-test	10
+aarch64	azure	golem-bibliography-test	10
+aarch64	azure	golem-cli-test	58
+aarch64	azure	golem-color-test	10
+aarch64	azure	golem-doc-gen-test	10
+aarch64	azure	golem-doc-test	10
+aarch64	azure	golem-driver-cli-test	48
+aarch64	azure	golem-driver-global-test	44
+aarch64	azure	golem-driver-output-test	111
+aarch64	azure	golem-driver-page-test	226
+aarch64	azure	golem-driver-parallel-test	32
+aarch64	azure	golem-driver-pdf-test	189
+aarch64	azure	golem-emet-test	126
+aarch64	azure	golem-epub-test	10
+aarch64	azure	golem-eval-test	10
+aarch64	azure	golem-fixtures-test	10
+aarch64	azure	golem-fmt-test	10
+aarch64	azure	golem-font-race-test	10
+aarch64	azure	golem-font-test	12
+aarch64	azure	golem-geometry-test	12
+aarch64	azure	golem-html-test	10
+aarch64	azure	golem-layout-spec-test	10
+aarch64	azure	golem-layout-test	79
+aarch64	azure	golem-length-test	10
+aarch64	azure	golem-lint-test	10
+aarch64	azure	golem-lsp-test	16
+aarch64	azure	golem-numerals-test	10
+aarch64	azure	golem-parser-test	39
+aarch64	azure	golem-pdf-test	166
+aarch64	azure	golem-plugin-test	10
+aarch64	azure	golem-preflight-test	10
+aarch64	azure	golem-project-test	10
+aarch64	azure	golem-regex-test	10
+aarch64	azure	golem-svg-test	22
+aarch64	azure	golem-syntax-test	10
+aarch64	azure	golem-test-support-debug-rts-test	10
+aarch64	azure	golem-test-support-par-test	10
+aarch64	azure	golem-test-support-test	62
+aarch64	azure	golem-text-test	10
+aarch64	azure	golem-typeset-test	16
+aarch64	azure	golem-unicode-test	10
+aarch64	azure	golem-wasm-test	10
+x86_64	aws	golem-assemble-test	10
+x86_64	aws	golem-bibliography-test	10
+x86_64	aws	golem-cli-test	43
+x86_64	aws	golem-color-test	10
+x86_64	aws	golem-doc-gen-test	10
+x86_64	aws	golem-doc-test	10
+x86_64	aws	golem-driver-cli-test	42
+x86_64	aws	golem-driver-global-test	50
+x86_64	aws	golem-driver-output-test	106
+x86_64	aws	golem-driver-page-test	172
+x86_64	aws	golem-driver-parallel-test	30
+x86_64	aws	golem-driver-pdf-test	156
+x86_64	aws	golem-emet-test	76
+x86_64	aws	golem-epub-test	10
+x86_64	aws	golem-eval-test	10
+x86_64	aws	golem-fixtures-test	10
+x86_64	aws	golem-fmt-test	10
+x86_64	aws	golem-font-race-test	10
+x86_64	aws	golem-font-test	10
+x86_64	aws	golem-geometry-test	10
+x86_64	aws	golem-html-test	10
+x86_64	aws	golem-layout-spec-test	10
+x86_64	aws	golem-layout-test	84
+x86_64	aws	golem-length-test	10
+x86_64	aws	golem-lint-test	10
+x86_64	aws	golem-lsp-test	12
+x86_64	aws	golem-numerals-test	10
+x86_64	aws	golem-parser-test	32
+x86_64	aws	golem-pdf-test	100
+x86_64	aws	golem-plugin-test	10
+x86_64	aws	golem-preflight-test	10
+x86_64	aws	golem-project-test	10
+x86_64	aws	golem-regex-test	10
+x86_64	aws	golem-svg-test	19
+x86_64	aws	golem-syntax-test	10
+x86_64	aws	golem-test-support-debug-rts-test	30
+x86_64	aws	golem-test-support-par-test	10
+x86_64	aws	golem-test-support-test	60
+x86_64	aws	golem-text-test	10
+x86_64	aws	golem-typeset-test	10
+x86_64	aws	golem-unicode-test	10
+x86_64	aws	golem-wasm-test	10
+x86_64	azure	golem-assemble-test	10
+x86_64	azure	golem-bibliography-test	10
+x86_64	azure	golem-cli-test	29
+x86_64	azure	golem-color-test	10
+x86_64	azure	golem-doc-gen-test	10
+x86_64	azure	golem-doc-test	10
+x86_64	azure	golem-driver-cli-test	62
+x86_64	azure	golem-driver-global-test	72
+x86_64	azure	golem-driver-output-test	142
+x86_64	azure	golem-driver-page-test	282
+x86_64	azure	golem-driver-parallel-test	42
+x86_64	azure	golem-driver-pdf-test	194
+x86_64	azure	golem-emet-test	97
+x86_64	azure	golem-epub-test	10
+x86_64	azure	golem-eval-test	10
+x86_64	azure	golem-fixtures-test	10
+x86_64	azure	golem-fmt-test	10
+x86_64	azure	golem-font-race-test	10
+x86_64	azure	golem-font-test	11
+x86_64	azure	golem-geometry-test	12
+x86_64	azure	golem-html-test	10
+x86_64	azure	golem-layout-spec-test	10
+x86_64	azure	golem-layout-test	119
+x86_64	azure	golem-length-test	10
+x86_64	azure	golem-lint-test	10
+x86_64	azure	golem-lsp-test	18
+x86_64	azure	golem-numerals-test	10
+x86_64	azure	golem-parser-test	38
+x86_64	azure	golem-pdf-test	176
+x86_64	azure	golem-plugin-test	10
+x86_64	azure	golem-preflight-test	10
+x86_64	azure	golem-project-test	10
+x86_64	azure	golem-regex-test	10
+x86_64	azure	golem-svg-test	23
+x86_64	azure	golem-syntax-test	10
+x86_64	azure	golem-test-support-debug-rts-test	30
+x86_64	azure	golem-test-support-par-test	10
+x86_64	azure	golem-test-support-test	64
+x86_64	azure	golem-text-test	10
+x86_64	azure	golem-typeset-test	12
+x86_64	azure	golem-unicode-test	10
+x86_64	azure	golem-wasm-test	10

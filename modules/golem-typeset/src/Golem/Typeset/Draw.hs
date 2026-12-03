@@ -35,7 +35,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), placeRubyAtEdges, rubyStyleWith)
+import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, clusterGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
 import Golem.Length
@@ -56,22 +56,23 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), Grid (..), GridAlignment (..), HiddenFolio (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
+import Golem.Typeset.Flow.Frames (frameShapeOf)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageMasters, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
-import Golem.Typeset.RuleShape (ruleMarks, ruleShapes, ruleThinnest)
+import Golem.Typeset.RuleShape (ShapeDrawn (..), ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
-import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit)
+import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -527,7 +528,6 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       md = manifestMetadata (projectManifest (piProject inp))
       (pw, ph) = pgPageSize geom
       -- the master page of each page (golem-driver ADR 0014)
-      masters = pageMasters inp geom layout
       style = piStyle inp
       styleSpan = mkSpan (piStyleFile inp) 0 0
       env =
@@ -548,7 +548,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             dePageCount = length (pagesOf (plPages layout))
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) masters
+      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
@@ -804,11 +804,29 @@ syntheticOf look latin = if latin then lkLatinSynthetic look else lkSynthetic lo
 
 -- glyph marks of a text in a look starting at a point, and the glyphs used
 runAt :: DrawEnv -> Look -> Bool -> Bool -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
-runAt env look v rotated scale = runAtSqueezed env look v rotated scale 1000
+runAt env look v rotated scale = runAtSqueezed env look v rotated scale 1000 (lookTracking look)
 
--- 'runAt' with the glyphs placed along the line at a scale in permille of their advances (golem-driver ADR 0045)
-runAtSqueezed :: DrawEnv -> Look -> Bool -> Bool -> Int -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
-runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
+{- | The tracking of a look after a cluster of @ characters, for each of
+its characters, as the boxes count it (docs/adr/0020).
+-}
+lookTracking :: Look -> Int -> Sp
+lookTracking look n = Sp (round (fromIntegral n * unSp (fromIntegral (lkTracking look) * lkSize look) % 1000))
+
+{- | Whether each glyph of a shaped text ends its cluster: the space after a
+cluster goes after its last glyph (docs/adr/0020).
+-}
+clusterEnds :: Text -> [Shaped] -> [Bool]
+clusterEnds r shaped =
+  let starts = map shCluster shaped
+      nexts = drop 1 starts <> [T.length r]
+   in zipWith (/=) starts nexts
+
+{- | 'runAt' with the glyphs placed along the line at a scale in permille of
+their advances (golem-driver ADR 0045), and  n@ after each cluster
+of @ characters (root ADR 0507).
+-}
+runAtSqueezed :: DrawEnv -> Look -> Bool -> Bool -> Int -> Int -> (Int -> Sp) -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
+runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
   let size = lkSize look
       -- the baseline shift: up in horizontal text, right in vertical text (docs/adr/0020)
       shift = lkBaselineShift look
@@ -816,14 +834,11 @@ runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
       -- shaped with the features of the look; rotated Latin is shaped horizontally
       vv = v && not rotated
       shapingFor role r = (shapingForFonts fonts vv look (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = vv}
-      {- the tracking after the last glyph of each cluster, for each of its
-      characters, as the boxes count it (docs/adr/0020) -}
-      tr = fromIntegral (lkTracking look) * size
+      -- the gap after the last glyph of each cluster (docs/adr/0020)
       trackingAfter r shaped =
         let starts = map shCluster shaped
-            nexts = drop 1 starts <> [T.length r]
             cluster c = minimum (T.length r : filter (> c) starts) - c
-         in [if n /= c then Sp (round (fromIntegral (cluster c) * unSp tr % 1000)) else 0 | (c, n) <- zip starts nexts]
+         in [if ends then gapOf (cluster c) else 0 | (c, ends) <- zip starts (clusterEnds r shaped)]
       -- the stroke of synthetic bold of a side: Latin or Japanese (golem-driver ADR 0012)
       strokeOf latin s
         | synBold s = syntheticStroke (if latin then syntheticStrokeLatin else syntheticStrokeJa) size
@@ -888,8 +903,9 @@ runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
 {- | A tate-chu-yoko in vertical text (golem-driver ADR 0045), its box of
 the size of its look from y0 down the line, centred on x_c across it:
 its text shaped horizontally and drawn upright in the horizontal fonts,
-side by side, without tracking, squeezed horizontally to the size when
-its advances are wider ('tcyFit'), and inside q and Q then, so that the
+side by side, the tracking of [composition.tate-chu-yoko] between two
+of its characters (root ADR 0507), squeezed horizontally to the size
+when its advances are wider ('tcyFit'), and inside q and Q then, so that the
 scale does not stay on the text after it. The centre of the string is
 on x_c, moved right by the baseline shift, and the centre of the em box
 of the Japanese face at the centre of the box: the baseline
@@ -900,11 +916,13 @@ tcyAt env look (xc, y0) txt =
   let s = lkSize look
       flat = look {lkTracking = 0, lkBaselineShift = 0}
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
-      advances = [unSp (toSp s (shAdvance g)) | (role, r, _) <- runsOf flat txt, g <- lfShape fonts (shapingFor role r) r]
+      -- the tracking inside, between two clusters, not after the last (root ADR 0507)
+      gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
       fit = tcyFit (unSp s) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
-      (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (left, base) txt
+      (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (const gap) (left, base) txt
    in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
   where
     fonts = deFonts env
@@ -1142,12 +1160,14 @@ decorationBands env (x0, y0) sl =
         | kind `elem` [KindRuby, KindGroupRuby],
           (base, reading) <- T.breakOn "|" (bcText c),
           T.length reading > 1,
-          roSide (lkRubyOptions (bcLook c)) /= RubyAfter ->
+          -- a reading before the base, the reading on the other side of one after it included (root ADR 0511)
+          roSide (lkRubyOptions (bcLook c)) /= RubyAfter || isJust (lkRubyOtherReading (bcLook c)) ->
             let look = bcLook c
                 looks = zipWith const (bcBaseLooks c <> repeat look) (clusters base)
                 big = if null looks then lkSize look else maximum (map lkSize looks)
                 rsize = lkSize (readingLook look)
-                extra = if any isJust (roReadingKenten (lkRubyOptions look)) then half rsize else 0
+                beforeMarks = if roSide (lkRubyOptions look) == RubyAfter then roOtherKenten (lkRubyOptions look) else roReadingKenten (lkRubyOptions look)
+                extra = if any isJust beforeMarks then half rsize else 0
              in [rubyOverhang True 0 big rsize (lkBaselineShift look) + extra]
       KindKenten | Just _ <- lkKenten (bcLook c) -> let look = bcLook c in [kentenOverhang True 0 (lkSize look) 0 (lkBaselineShift look)]
       _ -> []
@@ -1210,11 +1230,14 @@ rubyPositionsFor env edges w c replacement =
         Just (ch, rest) | T.null rest -> toSp (lkSize lk) (lfAdvance fonts (shapingForFonts fonts vertical lk ch) ch)
         Just (ch, _) -> toSp (lkSize lk) (lfWordAdvance fonts (shapingForFonts fonts vertical lk ch) u)
         Nothing -> 0
-      baseAdv = zipWith advOf baseLooks baseUnits
-      readAdv = map (advOf rlook . T.singleton) (T.unpack rt)
-      -- the tracking after the box is outside the ruby (docs/adr/0370)
-      outer = Sp (round (toInteger (lkTracking look) * unSp (lkSize look) % 1000))
-      rp = placeRubyAtEdges edges (w - if snd edges then 0 else outer) (rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))) (if kind == KindRuby then MonoRuby else GroupRuby) baseAdv readAdv (bcEdgeStart c, bcEdgeEnd c + outer)
+      rstyle = rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))
+      -- the base-tracking between two base characters, the tracking of the reading between two reading characters (root ADR 0507)
+      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith advOf baseLooks baseUnits)
+      readAdv = trackInside (clusterGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt) (map (advOf rlook . T.singleton) (T.unpack rt))
+      {- the tracking after the box is outside the ruby (docs/adr/0370), and so
+      is the base-tracking after a segment that another follows (root ADR 0507) -}
+      outer = thousandths (lkTracking look) (lkSize look) + segmentGap rstyle (lkRubyFollowed look) (map lkSize baseLooks)
+      rp = placeRubyAtEdges edges (w - if snd edges then 0 else outer) rstyle (if kind == KindRuby then MonoRuby else GroupRuby) baseAdv readAdv (bcEdgeStart c, bcEdgeEnd c + outer)
    in (rt, rlook, baseLooks, baseUnits, baseAdv, rp)
 
 -- Recover the outer allowance only for ruby boxes at the physical edges.
@@ -1365,7 +1388,8 @@ drawLineAt env (x0, y0) sl =
                           placed1 = [inColour lk (runAtU env (whoOf V.PartBase c) lk vertical False 0 (origin (rubyOff + pos)) u) | (u, lk, pos) <- zip3 baseUnits baseLooks (rpBase rp)]
                           primarySide = if roSide (lkRubyOptions look) == RubyAfter then RubyAfter else RubyBefore
                           afterAcross = if vertical then negate across else negate (zwToSp (big + rsize) (1 - baselineRatio) + zwToSp rsize baselineRatio)
-                          readingRuns = (primarySide, rt, rp) : [(RubyAfter, other, otherPlacement) | roSide (lkRubyOptions look) == RubyBoth, Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
+                          -- the reading on the other side, opposite the reading (root ADR 0511)
+                          readingRuns = (primarySide, rt, rp) : [(if primarySide == RubyBefore then RubyAfter else RubyBefore, other, otherPlacement) | Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
                           placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) (T.singleton ch)) | (side, text, placement) <- readingRuns, (ch, pos) <- zip (T.unpack text) (rpReading placement)]
                           readingMarks side = if side == primarySide then roReadingKenten (lkRubyOptions look) else roOtherKenten (lkRubyOptions look)
                           markSize = Sp (unSp rsize `div` 2)
@@ -1767,16 +1791,16 @@ drawColumn env p =
       {- each rule with its band, the weight of its thinnest part, its
       marks and its swatch (golem-driver ADR 0028) -}
       rules =
-        [("表の罫線", r, t, [P.Rule r], Nothing) | seg <- poTables p, Just tg <- [Map.lookup (tsTable seg) (deTableInks env)], (r, t) <- tableRules env ta seg tg]
+        [("表の罫線", r, t, ruleShapeMarks env r (LineStyleDef t Nothing RuleSolid) Nothing, Nothing) | seg <- poTables p, Just tg <- [Map.lookup (tsTable seg) (deTableInks env)], (r, t) <- tableRules env ta seg tg]
           -- the rules of paragraphs and headings (golem-driver ADR 0027, 0028)
-          <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleMarks sw (ruleShapes vertical band (rsStyle spec)), sw)
+          <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleShapeMarks env band (specLineStyle spec) sw, sw)
              | pr <- poRules p,
                Just info <- [Map.lookup (prId pr) (plRules layout)],
                Just spec <- [if prBefore pr then riBefore info else riAfter info],
                let band = paragraphRule env ta (riSize info) spec (prAt pr)
                    sw = ruleSwatch env spec
              ]
-          <> [ ("区切りの罫線", band, ruleThinnest (Sp weight) lineStyle, ruleMarks sw (ruleShapes vertical band lineStyle), sw)
+          <> [ ("区切りの罫線", band, ruleThinnest (Sp weight) lineStyle, ruleShapeMarks env band (LineStyleDef (Sp weight) color lineStyle) sw, sw)
              | (slot, SLine lid) <- poSlots p,
                Just (SeparatorRuleAppearance _ _ align len weight color stroke) <- [Map.lookup lid (plSeparatorRules layout)],
                let measure = if vertical then rectH ta else rectW ta
@@ -1802,7 +1826,7 @@ drawColumn env p =
                      Swatch (c, m, y, k) <- Map.lookup name (stSwatches style)
                      pure (P.Swatch c m y k)
              ]
-          <> [ ("脚注の罫線", r, ruleThinnest t (rsStyle rule), ruleMarks sw (ruleShapes vertical r (rsStyle rule)), sw)
+          <> [ ("脚注の罫線", r, ruleThinnest t (rsStyle rule), ruleShapeMarks env r (specLineStyle rule) sw, sw)
              | not (null noteLines),
                Just rule <- [stNotesRule style],
                let (r, t) = noteRule env ta rule (poLines p - fromIntegral (length noteLines) * pgLinePitch geom)
@@ -1824,15 +1848,52 @@ drawColumn env p =
 {- the columns of a page, its sidenotes, once its running head and folio,
 and the lines of the text frames of the page and of those of the other
 page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
-drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe MasterGeometry -> PageDrawn
-drawPage env clip ps master = case ps of
+drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> PageDrawn
+drawPage env clip ps named = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] []
   (p : _) ->
     let n = poNumber p
         columns = map (drawColumn env) ps
         -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
         coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
+        master = snd <$> named
         masterParts = if coveredPage then [] else masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
+        {- the paths of the master page, in the order of its paths (root ADR
+        0525), first on the page; and the border of each text frame, before
+        its text -}
+        style = piStyle inp
+        pathsDrawn =
+          drawnOn
+            [ ("パス", shape)
+            | not coveredPage,
+              Just (m, _) <- [named],
+              Just md <- [Map.lookup m (stMasters style)],
+              name <- mdPaths md,
+              Just pd <- [Map.lookup name (stPaths style)],
+              Just shape <- [LS.pathShape style pd]
+            ]
+        bordersDrawn =
+          drawnOn
+            [ ("フレームの枠", shape)
+            | not coveredPage,
+              f <- Map.findWithDefault [] n (plFrames layout),
+              Just fd <- [Map.lookup (pfrName f) (stFrames style)],
+              Just shape <- [frameShapeOf geom style fd]
+            ]
+        drawnOn shapes = [(k, sh, d) | (k, sh) <- shapes, Just d <- [shapeMarks (pgPageSize geom) (mirroredOn (LS.shXFrom sh)) (shapeSwatch sh) sh]]
+        -- x-from inside and outside mirror a shape on the pages whose spine is on the right and on the left (root ADR 0525)
+        mirroredOn = \case
+          FromInside -> LS.gutterSideFor (pgLayout geom) n == Just SideRight
+          FromOutside -> LS.gutterSideFor (pgLayout geom) n == Just SideLeft
+          FromLeft -> False
+        shapeSwatch sh = do
+          ls <- LS.shLineStyle sh
+          c <- lsdColor ls
+          Swatch (cy, mg, yl, bk) <- Map.lookup c (stSwatches style)
+          pure (P.Swatch cy mg yl bk)
+        shapesDrawn = pathsDrawn <> bordersDrawn
+        -- paths and borders are artifacts of layout, as rules are (docs/adr ADR 0183)
+        artifactOf ds = [P.Artifact P.Layout (concat [sdMarks d | (_, _, d) <- ds]) | not (null ds)]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
@@ -1869,20 +1930,29 @@ drawPage env clip ps master = case ps of
           ]
         columnParts = concat [t | (t, _, _, _) <- columns]
         allParts = columnParts <> sidenoteParts <> masterParts <> frameParts <> partnerParts
+        beforeFrames = columnParts <> sidenoteParts <> masterParts
         images = concat [snd f | (_, f, _, _) <- columns]
         rules = concat [snd r | (_, _, r, _) <- columns]
         backs = concat [fst b | (_, _, _, b) <- columns]
      in PageDrawn
-          { pdContent = backs <> concatMap (fst . snd) allParts <> concat [fst f | (_, f, _, _) <- columns] <> concat [fst r | (_, _, r, _) <- columns] <> concatMap fst hiddenParts,
+          { pdContent =
+              artifactOf pathsDrawn
+                <> backs
+                <> concatMap (fst . snd) beforeFrames
+                <> artifactOf bordersDrawn
+                <> concatMap (fst . snd) (frameParts <> partnerParts)
+                <> concat [fst f | (_, f, _, _) <- columns]
+                <> concat [fst r | (_, _, r, _) <- columns]
+                <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec],
+            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [(k, sdBounds d, sdThinnest d, V.RuleInPage) | (k, _, d) <- shapesDrawn],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec],
+            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- shapesDrawn, Just sw <- [shapeSwatch sh]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts]
           }
   where
@@ -1918,6 +1988,18 @@ paragraphRule env ta size spec at =
         else Rect (rectX ta + start) (rectY ta + rectH ta - at - w) len w
   where
     vertical = pgVertical (deGeom env)
+
+{- the marks of a rule in its band (golem-driver ADR 0028): the shape of one
+segment with the line style of the rule, drawn as the band again (root
+ADR 0525) -}
+ruleShapeMarks :: DrawEnv -> Rect -> LineStyleDef -> Maybe P.Swatch -> [P.Mark]
+ruleShapeMarks env band ls sw =
+  let geom = deGeom env
+   in maybe [] sdMarks (shapeMarks (pgPageSize geom) False sw (ruleShape (snd (pgPageSize geom)) (pgVertical geom) band ls))
+
+-- the line style of a rule spec: its weight, its swatch and its style (root ADR 0525)
+specLineStyle :: RuleSpec -> LineStyleDef
+specLineStyle spec = LineStyleDef (rsWeight spec) (rsColor spec) (rsStyle spec)
 
 -- the swatch of a rule, if it has one (golem-driver ADR 0028)
 ruleSwatch :: DrawEnv -> RuleSpec -> Maybe P.Swatch

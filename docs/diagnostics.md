@@ -2270,27 +2270,21 @@ dev では出力に残し、診断は出さない。
 ルビの対象と読みの数が一致しません
 
 - 重大度: エラー
-- 状態: 使用中
+- 状態: 廃止
 
 ### 意味
 
-`/` で区切ったルビの対象と読みのセグメントの数が合わない。
-対象を区切らず、読みだけを `/` で区切った場合も、このコードになる。
-区切りになるのは原稿に書いた `/` だけであり、`\/` と書いた `/` と、式の値の中の `/` は区切りにならない（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
+廃止した。
+`/` で区切ったルビの対象と読みのセグメントの数が合わない場合に定めたが、ルビを親文字一つと読み一つのコマンドにし、`/` で分けなくしたので、このコードは出なくなった（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 
 - メッセージ: `モノルビの対象と読みのセグメントの数が一致しません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)
-
-### 主な原因
-
-- `/` で区切ったルビの対象と読みで、`/` の数が違う。
-- 対象を区切らずに、読みに `/` を書いた。
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)（定めた）、[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)（使わなくした）
 
 ### 直し方
 
-対象と読みの `/` の数をそろえる。
-区切りでない `/` を対象や読みに書くときは、`\/` と書く。
+字ごとに振るルビは、字ごとに一つのルビを書く（`[ruby とう: 東][ruby きょう: 京]`）。
+旧記法の `[ruby: 東/京|とう/きょう]` は [G02304](#g02304) になり、`golem fmt` で書き換えられる。
 
 ## G02016
 
@@ -2853,8 +2847,10 @@ lines の範囲がファイルの行を外れています
 `link` の散文スロットは一つまでで、二つ以上書くとこのコードになる（[docs/adr/0182](adr/0182-external-links.md)）。
 `[note 名前: 本文]` のように、名前と散文スロットを両方書いた `note` もこのコードになり、何も出力しない（[docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)）。
 `cites` に引数がある、スロットがない、各スロットの単一キーの `cite` が一つでない場合もこのコードになる（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)）。
+`ruby` は親文字の散文スロットをちょうど一つ取り、0 か 2 以上ならこのコードになり、そのルビを組まない（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+位置引数の数も誤っていれば、[G02304](#g02304) も出す。
 
-- メッセージ: `<名前> には散文スロットが一つ必要です`、`index には散文スロットが一つ必要です`、`ruby には散文スロットが二つ必要です`、`ruby side=both には散文スロットが三つ必要です`、`<名前> は散文スロットを取りません`、`link の散文スロットは一つまでです`、`note は名前を書くと散文スロットを取りません`、`cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます`
+- メッセージ: `<名前> には散文スロットが一つ必要です`、`index には散文スロットが一つ必要です`、`ruby には散文スロットが一つ必要です`、`<名前> は散文スロットを取りません`、`link の散文スロットは一つまでです`、`note は名前を書くと散文スロットを取りません`、`cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
 
@@ -2865,8 +2861,8 @@ lines の範囲がファイルの行を外れています
 ### 直し方
 
 コマンドの書き方を確かめ、スロットの数をそろえる。
-ルビは対象と読みの二つを書く。
-`side=both` では、対象、通常側の読み、反対側の読みの三つを書く（[root ADR 0379](adr/0379-extended-ruby-placement.md)）。
+ルビは親文字だけを散文スロットに書き、読みは位置引数に書く（`[ruby とうきょう: 東京]`）。
+反対側の読みは `other=` に書く。
 散文スロットを取らないコマンドからは、`: ` の後の本文を消す。
 名前を書いた `note` の本文は、`@note 名前` の本体に書く。
 
@@ -2926,7 +2922,7 @@ lines の範囲がファイルの行を外れています
 
 ### 意味
 
-`[index ...]` の語に、地の文でないものがある。
+`[index ...]` の語か副項目の `sub` に、地の文でないものがある（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 
 - メッセージ: `索引の語は地の文に限ります`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
@@ -2942,30 +2938,29 @@ lines の範囲がファイルの行を外れています
 
 ## G02042
 
-索引の語と読みの段の数が不正です
+索引の副項目、語、読みが不正です
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-`/` で区切った索引の語の段が 3 段以上あるか、語と読みの段の数が違うか、空の段がある。
-語の中の `\/` と、式の値の中の `/` は段の区切りにならない（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
+`[index]` の `sub` と `sub-reading` の片方だけを書いたか、主項目か副項目の語か読みが空か、読みが地の文でない（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+印は出力に何も置かない。
 
-- メッセージ: `索引の語と読みの段の数が不正です`
+- メッセージ: `索引の sub と sub-reading は両方を書くか、両方を書きません`、`索引の語と読みは空にできません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
 
 ### 主な原因
 
-- `/` で区切った索引の語の段が 3 段以上ある。
-- 語と読みで段の数が違う。
-- 空の段がある。
+- 副項目の語を `sub` に書き、読みの `sub-reading` を書き忘れた（その逆も）。
+- `reading=""` のように、空の読みを書いた。
 
 ### 直し方
 
-段は 2 段までとし、語と読みの `/` の数をそろえる。
-区切りでない `/` を語に書くときは、`\/` と書く。
+副項目は、`[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版]` のように、`sub` と `sub-reading` を両方書く。
+語と読みには、空でない地の文を書く。
 
 ## G02043
 
@@ -2976,7 +2971,7 @@ lines の範囲がファイルの行を外れています
 
 ### 意味
 
-ルビの読みに、地の文とその圏点以外の要素がある。
+ルビの読みか `other=` に、地の文とその圏点以外の要素がある（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 
 - メッセージ: `ルビの読みは地の文に限ります`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
@@ -5892,31 +5887,28 @@ range は begin か end です
 
 ## G02146
 
-see の参照先の語は一段か二段で、空の段を持てません
+see の参照先の語が不正です
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-`[index]` の `see` の値を `/` で区切った段が、一つか二つでないか、空の段を持つ（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
-索引の項目は二段までなので、参照先も二段までである。
-`see` は引数なので、`\/` で `/` を書けない。
+`[index]` の `see-sub` を `see` なしで書いたか、`see` か `see-sub` の参照先の語が空か地の文でない（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)、[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 印は出力に何も置かない。
 
-- メッセージ: `see の参照先の語は一段か二段で、空の段を持てません: <値>`
+- メッセージ: `see-sub は see と一緒に書きます`、`see と see-sub の参照先の語は、空でない地の文です`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
+- ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)、[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
 
 ### 主な原因
 
-- `see=組版/和文/横組み` のように、三段の語を書いた。
-- `see=組版/` のように、`/` の前か後ろの語を書き忘れた。
+- 副項目を指す `see-sub` を書き、主項目の `see` を書き忘れた。
 - `see=""` のように、空の値を書いた。
 
 ### 直し方
 
-参照先の項目の語を、`see=組版` か `see=組版/和文組版` の形で書く。
+参照先の主項目の語を `see` に書き、副項目を指すときは `see-sub` にその語を書く（`see=組版 see-sub=和文組版`）。
 
 ## G02147
 
@@ -6186,27 +6178,26 @@ TSV の途中の空の行は消す。
 ### 意味
 
 `[ruby]` のキー、側、かける側、配置、読みの寸法が許された値ではない。
-`side=both` で、いずれかの側の読みか読みのセグメントが空の場合も、このエラーになる。
+`side` は `before` か `after` であり、`side=both` もこのエラーになる（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+反対側の読みは `other=` に書く。
 
 - メッセージ: `ruby の未知の指定です: キー`、`ruby の side の値が不正です: 値` など、指定した欄と値に応じた説明
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [Golem ADR 0379](adr/0379-extended-ruby-placement.md)
+- ADR: [Golem ADR 0379](adr/0379-extended-ruby-placement.md)、[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
 
 ### 主な原因
 
 - `side=left` や `overhang-side=left` と書いた。
-- `before` のような位置引数を書いた。
+- 旧記法の `side=both` を書いた。
 - `size=0pt` のように、正でない寸法を書いた。
 - 未定義のキーや配置を書いた。
-- `side=both` の読みを空にした。
 
 ### 直し方
 
-`side` には `before`、`after`、`both` を書く。
+`side` には `before` か `after` を書き、反対側の読みは `other=` に書く（`[ruby とうきょう other=Tokyo: 東京]`）。
 `overhang-side` には `none`、`start`、`end`、`both` を書く。
 `align` には `start`、`center`、`1-2-1`、`0-1-0` を書く。
 `size` には `6pt` や `0.75zw` のような正の寸法を書く。
-`side=both` では両側の各セグメントに空でない読みを書く。
 
 ## G02158
 
@@ -7253,13 +7244,44 @@ distribute の書き方が正しくありません
 
 ### 主な原因
 
-- `[ruby: 東[fill]京|とうきょう]` のように、ルビの親文字に `[fill]` を書いた。
+- `[ruby とうきょう: 東[fill]京]` のように、ルビの親文字に `[fill]` を書いた。
 - `[distribute 5zw: 東[distribute 2zw: 京]]` のように、`[distribute]` を入れ子にした。
 
 ### 直し方
 
 `[fill]` と `[distribute]` を、ルビ、割注、縦中横、`[distribute]` の外に書く。
-ルビの親文字を割り付けるときは、`[distribute 3zw: [ruby: 東京|とうきょう]]` のように、ルビを `[distribute]` の語句に書く。
+ルビの親文字を割り付けるときは、`[distribute 3zw: [ruby とうきょう: 東京]]` のように、ルビを `[distribute]` の語句に書く。
+
+## G02304
+
+ruby には読みを位置引数に一つ書きます
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[ruby]` の位置引数（読み）が 0 か 2 以上である（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+一つのルビのコマンドは、読みを位置引数にちょうど一つ、親文字を `:` の後の散文スロットにちょうど一つ書く。
+旧記法の `[ruby: 東/京|とう/きょう]` は、位置引数が無いので、このコードになる。
+散文スロットの数も誤っていれば、[G02038](#g02038) も出す。
+どちらかを出したルビは組まない。
+
+- メッセージ: `ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（[ruby よみ: 親文字]）。旧記法は golem fmt で書き換えられます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
+
+### 主な原因
+
+- 旧記法で、読みを散文スロットに書いた（`[ruby: 東京|とうきょう]`）。
+- 空白を含む読みを引用符で囲まずに書いた（`[ruby Tokyo Tower: 東京タワー]`）。
+
+### 直し方
+
+読みを位置引数に、親文字を `:` の後に書く（`[ruby とうきょう: 東京]`）。
+空白を含む読みは文字列で書く（`[ruby "Tokyo Tower": 東京タワー]`）。
+字ごとに振るときは、字ごとに一つのルビを書く（`[ruby とう: 東][ruby きょう: 京]`）。
+旧記法の原稿は、`golem fmt` で新しい記法に書き換えられる。
 
 ## G02305
 
@@ -7529,6 +7551,87 @@ spread は true か false です
 ### 直し方
 
 見開きに置くなら `spread=true` を書き、置かないなら `spread` を消す。
+
+## G02315
+
+索引の語は「/」で段に分けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[index]` の散文スロットの、入れ子のコマンドの外にある地の文に、エスケープしていない `/` がある（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+索引は `/` で段に分けず、副項目は `sub` と `sub-reading` に書く。
+旧記法の原稿が黙って意味を変えないよう、この誤りを残す。
+`/` の一つごとに出し、その索引を作らない。
+後の ADR で外すまで残し、外す時期は v1.0.0 のリリースより後に決める。
+
+- メッセージ: `索引の語は「/」で段に分けません。副項目は sub= と sub-reading= に書き、「/」は「\/」と書きます。旧記法は golem fmt で書き換えられます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
+
+### 主な原因
+
+- 旧記法で、主項目と副項目を `/` で区切って書いた（`[index reading=くみはん/わぶん: 組版/和文]`）。
+- 語の字の `/` を、エスケープせずに書いた。
+
+### 直し方
+
+副項目は `[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]` のように書く。
+語の字の `/` は `\/` と書く。
+旧記法の原稿は、`golem fmt` で新しい記法に書き換えられる。
+
+## G02316
+
+索引の読みと参照先は「/」で段に分けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[index]` の `reading`、`sub-reading`、`see`、`see-sub` の値に `/` がある（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+旧記法の原稿が黙って意味を変えないよう、この誤りを残す。
+`/` を持つ値の一つごとに出し、その索引を作らない。
+後の ADR で外すまで残し、外す時期は v1.0.0 のリリースより後に決める。
+
+- メッセージ: `索引の読みと参照先は「/」で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
+
+### 主な原因
+
+- 旧記法で、読みや参照先を `/` で段に分けて書いた（`reading=くみはん/わぶん`、`see=組版/和文組版`）。
+
+### 直し方
+
+副項目の読みは `sub-reading` に、参照先の副項目は `see-sub` に書く。
+旧記法の原稿は、`golem fmt` で新しい記法に書き換えられる。
+
+## G02317
+
+ruby の other には空でない読みを書きます
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[ruby]` の `other=`（反対側の読み）が空である（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+そのルビを組まない。
+
+- メッセージ: `ruby の other には空でない読みを書きます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
+
+### 主な原因
+
+- `other=""` と書いた。
+
+### 直し方
+
+反対側の読みを書くか、反対側に読みを置かないなら `other=` を消す。
 
 ## G03001
 
@@ -8184,11 +8287,12 @@ manifest.toml がありません
 ### 意味
 
 文字スタイルか段落スタイルの `kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` の値が正しくない。
+`[composition.ruby]` の `base-tracking` と `[composition.tate-chu-yoko]` の `tracking` の値が正しくないときも、`tracking` と同じくこのコードになる（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 `style.toml` の `[character-styles.<名前>]` と `[paragraph-styles.<名前>]` にも、ファイルの中の定義（`@style-def`）にも出る。
 `kerning = "optical"` もこのコードになる。
 オプティカルカーニングは v2 以降に回した。
 
-- メッセージ: `<欄> の値が正しくありません: <値>`。`tracking` の範囲の外では `（-1000 から 10000 までです）` を添える。`kerning = "optical"` は `v1 ではオプティカルカーニングを使えません（<文字スタイル|段落スタイル> <名前> の kerning）`。値の型の誤りは、`character-styles.<名前>.kerning には文字列を書きます（整数が書かれています）` のように文言の中に経路を書く（`@style-def` では経路は `kerning` だけになる）。そのほかの文言には誤った箇所の経路を添える。
+- メッセージ: `<欄> の値が正しくありません: <値>`。`tracking` と `base-tracking` の範囲の外では `（-1000 から 10000 までです）` を添える。`kerning = "optical"` は `v1 ではオプティカルカーニングを使えません（<文字スタイル|段落スタイル> <名前> の kerning）`。値の型の誤りは、`character-styles.<名前>.kerning には文字列を書きます（整数が書かれています）` のように文言の中に経路を書く（`@style-def` では経路は `kerning` だけになる）。そのほかの文言には誤った箇所の経路を添える。
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0020](adr/0020-indesign-character-features.md)、`punctuation-width` は [ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が値の型の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
@@ -8197,6 +8301,7 @@ manifest.toml がありません
 - `kerning` に `metrics`、`japanese-equal-width`、`none` のほかの値を書いた。
 - `kerning = "optical"` と書いた。
 - `tracking` が -1000 から 10000 までの整数でない。
+- `[composition.ruby]` の `base-tracking` か `[composition.tate-chu-yoko]` の `tracking` が -1000 から 10000 までの整数でない。
 - `proportional-metrics` が真偽値でない。
 - `baseline-shift` が `"1pt"` や `"-0.25zw"` のような寸法として読めない。
 - `punctuation-width` が `"full-width"` でも `"font"` でもない。
@@ -10454,20 +10559,21 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 
 ## G03288
 
-左右固定モードではフレームの x-from に inside と outside を使えません
+左右固定モードではフレームとパスの x-from に inside と outside を使えません
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-左右固定モード（`[page]` の `layout = "single"`）で、`[frames.<名前>]` の `x-from` に `inside` か `outside` を書いた。
+左右固定モード（`[page]` の `layout = "single"`）で、`[frames.<名前>]` か `[paths.<名前>]` の `x-from` に `inside` か `outside` を書いた。
+パスは、フレームと同じ原因なので、同じコードにする（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 左右固定モードでは、ページの偶奇で左右を反転しないので、のどと小口が決まらない。
 位置は `x-from` の値である。
 
-- メッセージ: `左右固定モードではフレームの x-from に inside と outside を使えません。left を使います（frames.<名前>.x-from）`
+- メッセージ: `左右固定モードではフレームの x-from に inside と outside を使えません。left を使います（frames.<名前>.x-from）`（フレーム）、`左右固定モードではパスの x-from に inside と outside を使えません。left を使います（paths.<名前>.x-from）`（パス）
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
-- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
+- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
 
 ### 主な原因
 
@@ -10903,6 +11009,136 @@ title-format を書式として読めません
 `line-pitch` を `size` 以上にする。
 見出しでは、結び付けた段落スタイルの `line-pitch` を見出しの `size` 以上にするか、見出しの `size` を小さくする。
 字面の重なりを意図したときは、そのまま組める。
+
+## G03309
+
+[paths] のパスに path がありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[paths.<名前>]` に、パスのデータの `path` のキーが無い。
+`path` の無いパスは、置く形が決まらない。
+位置は `[paths.<名前>]` の表である。
+
+- メッセージ: `パス <名前> に path がありません`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `[paths.<名前>]` に `unit` や `line-style` だけを書き、`path` を書き忘れた。
+
+### 直し方
+
+`path = "M 20 40 L 190 40"` のように、パスのデータを書く。
+
+## G03310
+
+マスターページの paths に、[paths] にないパスの名前があります
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[masters.<名前>]` の `paths` に挙げた名前が、`style.toml` の `[paths]` に無い。
+名前ごとに一つ出す。
+位置は `paths` の値である。
+
+- メッセージ: `マスター <マスター> の paths に、[paths] にないパスの名前があります: <名前>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- パスの名前を書き誤った。
+- `[paths.<名前>]` を消したが、マスターページに名前が残っている。
+
+### 直し方
+
+名前を `[paths]` にある名前に直すか、`[paths.<名前>]` を足す。
+
+## G03311
+
+[line-styles] にない線のスタイルの名前です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[frames.<名前>]` か `[paths.<名前>]` の `line-style` の名前が、`style.toml` の `[line-styles]` に無い。
+`line-style` の値の位置ごとに一つ出す。
+位置は `line-style` の値である。
+
+- メッセージ: `[line-styles] にない線のスタイルの名前です: <線のスタイル>（<frames か paths>.<名前>.line-style）`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- 線のスタイルの名前を書き誤った。
+- `[line-styles.<名前>]` を定義していない。
+
+### 直し方
+
+名前を `[line-styles]` にある名前に直すか、`[line-styles.<名前>]` を足す。
+
+## G03312
+
+パスに長さが 0 の部分パスがあります
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[paths.<名前>]` か `[frames.<名前>]` の `path` に、すべての点（曲線の制御点を含む）が同じ位置にある部分パスがある。
+長さが 0 の部分パスは、線を引けない。
+部分パスごとに一つ出す。
+位置は `path` の値である。
+
+- メッセージ: `パスに長さが 0 の部分パスがあります（<frames か paths>.<名前>.path の <番号> 番目の部分パス）`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `M 20 40 L 20 40` のように、始点と同じ点へ線分を引いた。
+
+### 直し方
+
+部分パスの点を直すか、その部分パスを消す。
+
+## G03313
+
+マスターページの paths のパスに line-style がなく、何も描きません
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`[masters.<名前>]` の `paths` に挙げたパスが `line-style` を持たない。
+線のスタイルの無いパスは何も描かないので、書いた設定が出力に表れないことを知らせる。
+マスターページと名前ごとに一つ出す。
+出力は変えない。
+位置は `paths` の値である。
+
+- メッセージ: `マスター <マスター> の paths のパスに line-style がなく、何も描きません: <名前>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.pathStyleWarnings`、golem-evaluate の `Golem.Evaluate` が出す）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `[paths.<名前>]` に `line-style` を書き忘れた。
+
+### 直し方
+
+`[paths.<名前>]` に `line-style = "<線のスタイル>"` を書くか、マスターページの `paths` から名前を消す。
 
 ## G04001
 
@@ -12816,7 +13052,7 @@ PDF は書く。
 
 ### 主な原因
 
-- `[ruby: [kenten: 漢]|かん]` のように、ルビの親文字に圏点を付けた。
+- `[ruby かん: [kenten: 漢]]` のように、ルビの親文字に圏点を付けた。
 ルビ全体を `[kenten]` で囲む場合は、各読みの外側に圏点を置き、このお知らせは出さない（[Golem ADR 0379](adr/0379-extended-ruby-placement.md)）。
 
 ### 直し方

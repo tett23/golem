@@ -16,6 +16,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
@@ -190,6 +191,7 @@ tests =
         doesFileExist (tmp </> "other/.DS_Store") >>= (@?= True),
       fmtCrTests,
       fmtTableTests,
+      fmtRubyTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,
@@ -262,6 +264,12 @@ fmtCrTests =
         ([(code, _, err)], files') <- golemSteps files [["fmt"]]
         assertEqual err (ExitFailure 1) code
         files' @?= files,
+      -- the same chapter as golem-lsp's test of formatting with a plugin that overrides ruby
+      testCase "root ADR 0511: the old notation of a ruby a plugin overrides is kept" $ do
+        let manifest = crManifest ["b.gm"] <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
+        ([(code, _, err)], files') <- golemSteps [("manifest.toml", manifest), ("b.gm", "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n")] [["fmt"]]
+        assertEqual err ExitSuccess code
+        lookup "b.gm" files' @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
       -- docs/adr/0162
       testCase "golem fmt formats a .emet given, and those the project uses without arguments" $ do
         let messy = "pub inline f :: Inlines\nf = Inline.text \"x\"   \n\n\n\nhelper :: Nat\nhelper = 1\n"

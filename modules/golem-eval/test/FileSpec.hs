@@ -14,6 +14,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Void (absurd)
 import Golem.Doc.IR
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
@@ -249,7 +250,7 @@ stripSpans = concatMap go
       CharStyle _ n xs -> ("<" <> n <> ">") : stripSpans xs
       LineBreak _ -> ["<br>"]
       Note _ n _ bs -> ("<note " <> tshow n <> ">") : stripSpans (concat (noteParagraphs bs))
-      Ruby _ _ segs -> ["<ruby " <> tshow (length segs) <> ">"]
+      Ruby _ _ a -> ["<ruby " <> T.concat (stripSpans (map (fmap absurd) (raBase a))) <> ">"]
       Tcy _ (TcyLiteral t) -> ["<tcy literal " <> t <> ">"]
       Tcy _ (TcyNumber q) -> ["<tcy number " <> renderIRNumber q <> ">"]
       Number _ n st -> ["<number " <> renderIRNumber n <> " " <> tshow st <> ">"]
@@ -296,10 +297,10 @@ fst3 (a, _, _) = a
 fst4 :: (a, b, c, d) -> a
 fst4 (a, _, _, _) = a
 
--- | The rubies of a paragraph: the base and the reading of each segment.
-rubiesOf :: Text -> [[([Text], Maybe Text)]]
+-- | The rubies of a paragraph: the base and the reading of each (root ADR 0511).
+rubiesOf :: Text -> [([Text], Text)]
 rubiesOf src = case body src of
-  [Paragraph Nothing is] -> [[(baseText b, r) | RubySegment b r <- segs] | Ruby _ _ segs <- is]
+  [Paragraph Nothing is] -> [(baseText (raBase a), raReading a) | Ruby _ _ a <- is]
   other -> error (show other)
   where
     baseText :: [InlineNoRuby] -> [Text]
@@ -319,42 +320,33 @@ escapeTests :: TestTree
 escapeTests =
   testGroup
     "escaped characters (golem-parser ADR 0010)"
-    [ testCase "root ADR 0379 I1: both sides accept one reading per side" $
-        errs "[ruby side=both: 東京|とうきょう|Tokyo]\n" @?= [],
-      testCase "root ADR 0379 I1: missing, extra, and unequal readings are rejected" $ do
-        errs "[ruby side=both: 東|とう]\n" @?= ["G02038"]
-        errs "[ruby side=after: 東|とう|East]\n" @?= ["G02038"]
-        errs "[ruby side=both: 東/京|とう/きょう|Tokyo]\n" @?= ["G02015"]
-        errs "[ruby side=both: 東|とう|]\n" @?= ["G02157"]
-        errs "[ruby side=both: 東||East]\n" @?= ["G02157"]
-        errs "[ruby side=both: 東/京|とう/|East/Capital]\n" @?= ["G02157"],
+    [ testCase "root ADR 0379 I1, root ADR 0511 I1: a reading on each side" $
+        errs "[ruby とうきょう other=Tokyo: 東京]\n" @?= [],
+      testCase "root ADR 0379 I1, root ADR 0511 I3: side=both and an empty other are rejected" $ do
+        errs "[ruby とう side=both: 東]\n" @?= ["G02157"]
+        errs "[ruby とう other=\"\": 東]\n" @?= ["G02317"],
       testCase "root ADR 0379 I1: invalid inline options fail at the ruby" $ do
-        mapM_ (\arg -> errs ("[ruby " <> arg <> ": 東|とう]\n") @?= ["G02157"]) ["side=left", "overhang-side=left", "size=0pt", "size=-1pt", "size=nan", "align=left", "before"]
-        errs "[ruby side=after overhang-side=end size=0.75zw align=start: 東|とう]\n" @?= [],
+        mapM_ (\arg -> errs ("[ruby とう " <> arg <> ": 東]\n") @?= ["G02157"]) ["side=left", "overhang-side=left", "size=0pt", "size=-1pt", "size=nan", "align=left", "nosuch=x"]
+        errs "[ruby とう side=after overhang-side=end size=0.75zw align=start: 東]\n" @?= [],
       testCase "root ADR 0379 I1: dimensions that cannot cross the IR boundary are G02091" $
-        mapM_ (\size -> errs ("[ruby size=" <> size <> ": 漢|かん]\n") @?= ["G02091"]) ["140737488355328pt", "9223372036854775808zw", "0.00000000000000000001zw"],
+        mapM_ (\size -> errs ("[ruby かん size=" <> size <> ": 漢]\n") @?= ["G02091"]) ["140737488355328pt", "9223372036854775808zw", "0.00000000000000000001zw"],
       testCase "root ADR 0379 I1: invalid options and missing readings keep the manuscript span" $
-        mapM_ (\command -> [(a, b) | (_, _, a, b) <- diags ("head " <> command <> "\n")] @?= [(5, 5 + T.length command)]) ["[ruby size=0pt: a|b]", "[ruby side=both: a|b]"],
+        mapM_ (\command -> [(a, b) | (_, _, a, b) <- diags ("head " <> command <> "\n")] @?= [(5, 5 + T.length command)]) ["[ruby b size=0pt: a]", "[ruby b side=both: a]"],
       testCase "root ADR 0379 I1: kenten is accepted independently in both readings" $
-        errs "[ruby side=both: 東|[kenten: とう]|[kenten shape=dot: East]]\n" @?= [],
-      testCase "\\/ in the base of a ruby is no separator" $ do
-        rubiesOf "[ruby: a\\/b|えー]\n" @?= [[(["a/b"], Just "えー")]]
-        errs "[ruby: a\\/b|えー]\n" @?= [],
-      testCase "\\/ in the reading is a / of the reading" $
-        rubiesOf "[ruby: 漢字|かん\\/じ]\n" @?= [[(["漢字"], Just "かん/じ")]],
-      testCase "the reading of one segment against a base of two is G02015" $
-        errs "[ruby: 漢/字|かん\\/じ]\n" @?= ["G02015"],
-      testCase "the separators written in the source are as before" $ do
-        errs "[ruby: 東京|とう/きょう]\n" @?= ["G02015"]
-        rubiesOf "[ruby: 漢/字|かん/]\n" @?= [[(["漢"], Just "かん"), (["字"], Nothing)]]
-        rubiesOf "[ruby: [bold: 漢/字]|かんじ]\n" @?= [[(["<bold>", "漢/字"], Just "かんじ")]],
-      testCase "a / in the value of an expression is no separator" $ do
-        rubiesOf "[ruby: [= \"a/b\"]|えー]\n" @?= [[(["a/b"], Just "えー")]]
-        errs "[ruby: [= \"a/b\"]|えー]\n" @?= [],
-      testCase "\\/ in the term of an index is no separator" $ do
+        errs "[ruby [kenten: とう] other=[kenten shape=dot: East]: 東]\n" @?= [],
+      testCase "\\/ in the base of a ruby is a / of the base" $ do
+        rubiesOf "[ruby えー: a\\/b]\n" @?= [(["a/b"], "えー")]
+        errs "[ruby えー: a\\/b]\n" @?= [],
+      testCase "root ADR 0511 I7: a / of the base and the reading is a /" $ do
+        rubiesOf "[ruby \"かん/じ\": 漢字]\n" @?= [(["漢字"], "かん/じ")]
+        rubiesOf "[ruby かんじ: [bold: 漢/字]]\n" @?= [(["<bold>", "漢/字"], "かんじ")],
+      testCase "a / in the value of an expression is a /" $ do
+        rubiesOf "[ruby えー: [= \"a/b\"]]\n" @?= [(["a/b"], "えー")]
+        errs "[ruby えー: [= \"a/b\"]]\n" @?= [],
+      testCase "\\/ in the term of an index is a /" $ do
         indexOf "[index reading=えー: a\\/b]\n" @?= [IndexEntry ["a/b"] ["えー"] IndexPoint]
         errs "[index reading=えー: a\\/b]\n" @?= []
-        indexOf "[index reading=くみはん/わぶん: 組版/和文]\n" @?= [IndexEntry ["組版", "和文"] ["くみはん", "わぶん"] IndexPoint],
+        indexOf "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n" @?= [IndexEntry ["組版", "和文"] ["くみはん", "わぶん"] IndexPoint],
       testCase "the IR of escaped text is as before: one text, one span" $
         case body "a\\[b\\\\c\n" of
           [Paragraph Nothing [Text sp t]] -> (t, spanStart sp, spanEnd sp) @?= ("a[b\\c", 0, 7)
@@ -453,10 +445,9 @@ tests =
         errs "# [ref-title intro]\n" @?= ["G02014"],
       testCase "notes are numbered per file" $
         paraOf "a[note: 一]b[note: 二]\n" @?= ["a", "<note 1>", "一", "b", "<note 2>", "二"],
-      testCase "ruby segments" $ do
-        paraOf "[ruby: 東/京|とう/きょう][ruby: 五月雨|さみだれ][ruby: お/父/さん|/とう/]\n" @?= ["<ruby 2>", "<ruby 1>", "<ruby 3>"]
-        errs "[ruby: 東/京|とう]\n" @?= ["G02015"]
-        errs "[ruby: [ruby: a|b]|c]\n" @?= ["G02016"],
+      testCase "rubies (root ADR 0511)" $ do
+        paraOf "[ruby とう: 東][ruby きょう: 京][ruby さみだれ: 五月雨]お[ruby とう: 父]さん\n" @?= ["<ruby 東>", "<ruby 京>", "<ruby 五月雨>", "お", "<ruby 父>", "さん"]
+        errs "[ruby c: [ruby b: a]]\n" @?= ["G02016"],
       testCase "number-text" $ do
         paraOf "[number-text 10 style=tcy]\n" @?= ["<tcy number 10>"]
         errs "[number-text 1.5]\n" @?= []
@@ -471,7 +462,7 @@ tests =
       testCase "index requires a reading" $ do
         errs "[index reading=くみはん: 組版]\n" @?= []
         errs "[index: 組版]\n" @?= ["G02020"]
-        errs "[index reading=あ/い/う: a/b/c]\n" @?= ["G02042"],
+        errs "[index reading=あ sub=い: a]\n" @?= ["G02042"],
       testCase "unknown commands" $ do
         errs "[nope: x]\n" @?= ["G02022"]
         errs "@nope\n" @?= ["G02009"],
@@ -789,11 +780,10 @@ shorthandTests =
         map (fmap stripSpans . paraInlines) (fst (run ctx {ctxPlugins = overCode} "[code: ##1##]\n")) @?= [Just ["##1##"]]
         map (fmap stripSpans . paraInlines) (fst (run ctx {ctxPlugins = overNumber} "a##1##\n")) @?= [Just ["aPLUGIN"]],
       testCase "a ruby base takes a number; a reading does not, as [number-text 1]" $ do
-        case body "[ruby: 第##1##|だいいち]\n" of
-          [Paragraph Nothing [Ruby _ _ segs]] -> assertBool (show segs) (or [True | RubySegment b _ <- segs, Number {} <- b])
+        case body "[ruby だいいち: 第##1##]\n" of
+          [Paragraph Nothing [Ruby _ _ a]] -> assertBool (show a) (or [True | Number {} <- raBase a])
           other -> assertFailure (show other)
-        errs "[ruby: 一|##1##]\n" @?= errs "[ruby: 一|[number-text 1]]\n"
-        assertBool "G02043" ("G02043" `elem` errs "[ruby: 一|##1##]\n"),
+        assertBool "G02043" ("G02043" `elem` errs "[ruby [number-text 1]: 一]\n"),
       testCase "[tcy: ##10##] is G02040 as [tcy: [number-text 10]]" $ do
         errs "[tcy: ##10##]\n" @?= errs "[tcy: [number-text 10]]\n"
         assertBool "G02040" ("G02040" `elem` errs "[tcy: ##10##]\n")
@@ -2040,7 +2030,7 @@ diagnosticTests =
         msgs "[strong]\n" @?= [("G02038", "strong には散文スロットが一つ必要です")]
         msgs "[strong: a|b]\n" @?= [("G02038", "strong には散文スロットが一つ必要です")]
         msgs "[index reading=a]\n" @?= [("G02038", "index には散文スロットが一つ必要です")]
-        msgs "[ruby: a]\n" @?= [("G02038", "ruby には散文スロットが二つ必要です")],
+        msgs "[ruby a]\n" @?= [("G02038", "ruby には散文スロットが一つ必要です")],
       testCase "[aki] puts a fixed space (docs/adr ADR 0019)" $ do
         let akiOf src = case body src of
               [Paragraph Nothing is] -> [(spanStart s, spanEnd s, a) | Aki s a <- is]
@@ -2086,7 +2076,7 @@ diagnosticTests =
         errs "a[tcy: %% c %%]b\n" @?= []
         paraOf "a[tcy: %% c %%]b\n" @?= ["ab"]
         msgs "[index reading=あ: [strong: 語]]\n" @?= [("G02041", "索引の語は地の文に限ります")]
-        msgs "[ruby: 字|[strong: じ]]\n" @?= [("G02043", "ルビの読みは地の文に限ります")],
+        msgs "[ruby [strong: じ]: 字]\n" @?= [("G02043", "ルビの読みは地の文に限ります")],
       testCase "G02005: kept in dev, a warning over the comment in prod" $ do
         errs "本文%%= メモ %%\n" @?= []
         case body "本文%%= メモ %%\n" of
@@ -2111,10 +2101,10 @@ diagnosticTests =
       testCase "G02013: attributes on the wrong block" $ do
         diags "@notoc\n本文。\n" @?= [("G02013", "@notoc はこのブロックには付けられません", 0, 7)]
         diags "@figure images/a.png alt=x\n  @style quote\n  キャプション。\n" @?= [("G02013", "@style は図版のキャプションには付けられません", 27, 42)],
-      testCase "G02015: every ruby split into segments must match" $ do
-        msgs "[ruby: 東京|とう/きょう]\n" @?= [("G02015", "モノルビの対象と読みのセグメントの数が一致しません")]
-        errs "[ruby: 五月雨|さみだれ]\n" @?= []
-        errs "[ruby: お/父/さん|/とう/]\n" @?= [],
+      testCase "G02304: a ruby of another number of readings (root ADR 0511)" $ do
+        map fst (msgs "[ruby: 東京|とうきょう]\n") @?= ["G02304", "G02038"]
+        errs "[ruby さみだれ: 五月雨]\n" @?= []
+        errs "お[ruby とう: 父]さん\n" @?= [],
       testCase "G02017, G02018, G02150: an argument that is not a name" $ do
         msgs "[color [= \"x\"]: a]\n" @?= [("G02017", "color にはスウォッチの名前を一つ書きます")]
         msgs "[style [= \"x\"]: a]\n" @?= [("G02018", "style には文字スタイルの名前を一つ書きます")]

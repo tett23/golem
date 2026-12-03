@@ -1,16 +1,17 @@
 -- Text: ruby, manuscript pages, page references and index terms.
 -- In .gm: `@import fn/text.emet * as t`.
 
--- 6. Mono ruby: one reading for each character of the base. A character
--- without a reading has none.
+-- 6. Mono ruby: one ruby for each character of the base, next to each
+-- other, which are set as one jukugo ruby. A character without a reading
+-- is outside a ruby.
 -- `[t.mono 漢字 かん じ]` → 漢(かん)字(じ)
 pub inline mono :: String -> Varargs String -> Inlines
-mono base readings = [Inline.Ruby (segments (String.chars base) readings [])]
+mono base readings = rubies (String.chars base) readings []
 
-segments :: List Char -> List String -> List Inline.RubySegment -> List Inline.RubySegment
-segments [] _ acc = List.reverse acc
-segments (c : cs) [] acc = segments cs [] (Inline.RubySegment [Inline.Text (String.fromChar c)] Nothing : acc)
-segments (c : cs) (r : rs) acc = segments cs rs (Inline.RubySegment [Inline.Text (String.fromChar c)] (Just r) : acc)
+rubies :: List Char -> List String -> Inlines -> Inlines
+rubies [] _ acc = List.reverse acc
+rubies (c : cs) [] acc = rubies cs [] (Inline.Text (String.fromChar c) : acc)
+rubies (c : cs) (r : rs) acc = rubies cs rs (Inline.Ruby (Inline.RubyAnnotation [Inline.Text (String.fromChar c)] r Nothing) : acc)
 
 -- 8. The number of 400-character manuscript sheets (genkō yōshi) a text
 -- fills, counting every character but spaces and line breaks, rounded up.

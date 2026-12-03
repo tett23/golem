@@ -47,8 +47,8 @@ emetSamplesTests =
           [t | Tcy _ t <- numbers] @?= [TcyLiteral "12"]
           -- 9. unit: a quarter-em aki between the value and the unit
           [a | Aki _ a <- numbers] @?= [AkiZw 0.25]
-          -- 6. mono: a segment of ruby a character
-          [map segment segs | Ruby _ _ segs <- inlinesOf text] @?= [[("漢", Just "かん"), ("字", Just "じ")]]
+          -- 6. mono: a ruby a character (root ADR 0511)
+          [segment a | Ruby _ _ a <- inlinesOf text] @?= [("漢", "かん"), ("字", "じ")]
           -- 10. see: a reference to the page of a label
           [(k, l) | Ref _ k l <- inlinesOf text] @?= [(RefPage, "terms")]
           [l | Block _ (Just l) Nothing _ <- text] @?= ["terms"]
@@ -63,15 +63,15 @@ emetSamplesTests =
                   (Just "box", "活版の時代には、組版は職人の仕事でした。")
                 ]
           -- 13. glossary: a definition list whose terms have ruby
-          [[map segment segs | [Ruby _ _ segs] <- ts] | Block _ _ _ (DefList gs) <- blocks, DefGroup ts _ <- gs]
-            @?= [[[("組版", Just "くみはん")]], [[("禁則", Just "きんそく")]], [[("校正", Just "こうせい")]]]
+          [[segment a | [Ruby _ _ a] <- ts] | Block _ _ _ (DefList gs) <- blocks, DefGroup ts _ <- gs]
+            @?= [[("組版", "くみはん")], [("禁則", "きんそく")], [("校正", "こうせい")]]
           -- 14. price-table: the numeric columns aligned right
           [as | Block _ _ _ (TableBlock Table {tableAligns = as}) <- blocks] @?= [[AlignDefault, AlignRight, AlignRight]]
           -- 15. checklist: a bullet list of four items
           [length items | Block _ _ _ (BulletList items) <- blocks] @?= [4]
           -- 18. first-ruby: the first occurrence of each word, the longest word first
-          [map segment segs | Ruby _ _ segs <- inlinesOf filters]
-            @?= [[("薔薇", Just "ばら")], [("檸檬水", Just "れもんすい")], [("檸檬", Just "れもん")], [("苺", Just "いちご")]]
+          [segment a | Ruby _ _ a <- inlinesOf filters]
+            @?= [("薔薇", "ばら"), ("檸檬水", "れもんすい"), ("檸檬", "れもん"), ("苺", "いちご")]
           -- 20. halfwidth: the code block is left alone
           [map clText (codeLines c) | Block _ _ _ (CodeBlock c) <- filters] @?= [["ＧＯＬＥＭ"]]
     ]
@@ -192,9 +192,9 @@ inlinesOf = concatMap (\(Block _ _ _ b) -> inBody b)
       Sidenote _ _ _ bs -> concatMap deep (noteParagraphs bs)
       _ -> []
 
--- | The base and the reading of a segment of ruby.
-segment :: RubySegment -> (Text, Maybe Text)
-segment (RubySegment base reading) = (T.concat [t | Text _ t <- base], reading)
+-- | The base and the reading of a ruby.
+segment :: RubyAnnotation -> (Text, Text)
+segment a = (T.concat [t | Text _ t <- raBase a], raReading a)
 
 plainOf :: [Inline] -> Text
 plainOf is = T.concat [t | Text _ t <- is]

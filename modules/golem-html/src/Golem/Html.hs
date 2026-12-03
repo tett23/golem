@@ -114,6 +114,12 @@ data HtmlConfig = HtmlConfig
     hcRubyGroupAlign :: !Text,
     hcRubyBaseSpacing :: !Text,
     hcRubyReadingStyle :: !(Maybe Text),
+    -- | [composition.ruby] adjacent: how adjacent rubies are written (root ADR 0511)
+    hcRubyAdjacent :: !RubyAdjacent,
+    -- | [composition.ruby] base-tracking, in 1/1000 em (root ADR 0507)
+    hcRubyBaseTracking :: !Int,
+    -- | [composition.tate-chu-yoko] tracking, in 1/1000 em (root ADR 0507)
+    hcTcyTracking :: !Int,
     -- | the kinds of forced break the book uses (docs/adr ADR 0017)
     hcBreakKinds :: !(Set BreakKind),
     -- | whether the book uses @no-page-break (docs/adr ADR 0030)
@@ -594,7 +600,7 @@ titleNodes = concatMap one
     one :: InlineF r -> [Node]
     one = \case
       Lang _ l xs -> [el "span" (langPairs l) (titleNodes xs)]
-      Ruby _ _ segs -> concat [titleNodes b | RubySegment b _ <- segs]
+      Ruby _ _ a -> titleNodes (raBase a)
       Kenten _ _ xs -> titleNodes xs
       Color _ _ xs -> titleNodes xs
       CharStyle _ _ xs -> titleNodes xs
@@ -742,7 +748,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
-          Ruby _ _ segs -> firstCharOf lang (concatMap rsBase segs) <|> firstCharOf lang xs
+          Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
           ChannelItem {} -> firstCharOf lang xs
@@ -1250,8 +1256,52 @@ labelSpan l = el "span" [("id", l)] []
 spanAnchor :: SrcSpan -> Text
 spanAnchor (SrcSpan (FileId f) s _) = "i-" <> T.pack (show f) <> "-" <> T.pack (show s)
 
+-- | The nodes of inlines; a run of adjacent rubies is written as one ruby of its segments (root ADR 0511).
 inlines :: Ctx -> [InlineF r] -> [Node]
-inlines c = concatMap (uncurry inline) . inlineContexts c
+inlines c = concatMap one . rubyRuns (hcRubyAdjacent (cCfg c)) snd . inlineContexts c
+  where
+    one = \case
+      Left (context, x) -> inline context x
+      Right run -> rubyRun [(context, a) | ((context, _), _, a) <- run]
+
+{- | A run of rubies (root ADR 0511), as one ruby of its segments was: the
+rubies of a run of two or more, or of one base character, are mono ruby
+(golem-layout ADR 0009). A run with overrides or a reading on the other
+side is a ruby element for each, its readings on its sides.
+-}
+rubyRun :: [(Ctx, RubyAnnotation)] -> [Node]
+rubyRun run
+  | any (\(_, a) -> raOptions a /= defaultRubyOptions || isJust (raOtherReading a)) run = concatMap extendedRuby run
+  | otherwise =
+      [ el
+          "ruby"
+          [("class", "mono") | length run >= 2 || T.length (T.concat [foldMap inlineText (raBase a) | (_, a) <- run]) == 1]
+          (concat [rubyBase context (inlines context (raBase a)) <> [el "rp" [] [textOf "（"], el "rt" [] [textOf (raReading a)], el "rp" [] [textOf "）"]] | (context, a) <- run])
+      ]
+  where
+    extendedRuby (context, a) =
+      let options = raOptions a
+          monoClass = [("class", "mono") | length run >= 2 || T.length (foldMap inlineText (raBase a)) == 1]
+          alignment = case roAlign options of
+            Just "1-2-1" -> "ruby-align:space-around;"
+            Just "0-1-0" -> "ruby-align:space-between;"
+            Just value -> "ruby-align:" <> value <> ";"
+            Nothing -> ""
+          readingSize = case roSize options of
+            Just (RubySizeAbsolute size) -> [("style", "font-size:" <> L.ptText size <> "pt;")]
+            Just (RubySizeRelative size) -> [("style", "font-size:" <> L.emText size <> "em;")]
+            Nothing -> []
+          readingHtml side readingText marks = [case mark of Nothing -> textOf (T.singleton ch); Just shape -> el "span" [("style", "text-emphasis-position:" <> (if side == "under" then "under left" else "over right") <> ";"), ("class", "kenten kenten-" <> shape)] [textOf (T.singleton ch)] | (ch, mark) <- zip (T.unpack readingText) (marks <> repeat Nothing)]
+          wrap side baseNodes readingText marks = [el "ruby" (monoClass <> [("style", "ruby-position:" <> side <> ";" <> alignment)]) (baseNodes <> [el "rp" [] [textOf "（"], el "rt" readingSize (readingHtml side readingText marks), el "rp" [] [textOf "）"]])]
+          base = rubyBase context (inlines context (raBase a))
+          (near, opposite) = case roSide options of
+            RubyBefore -> ("over", "under")
+            RubyAfter -> ("under", "over")
+          primary = wrap near base (raReading a) (roReadingKenten options)
+       in case raOtherReading a of
+            Nothing -> primary
+            -- the reading on the other side wraps the ruby of the reading (root ADR 0511)
+            Just other -> wrap opposite primary other (roOtherKenten options)
 
 inline :: Ctx -> InlineF r -> [Node]
 inline c value = anchor <> inlineBody c value
@@ -1268,40 +1318,11 @@ inline c value = anchor <> inlineBody c value
 inlineBody :: Ctx -> InlineF r -> [Node]
 inlineBody c = \case
   Text sp t -> pageTextWith (textHtml c) (Map.findWithDefault [] sp (cPageBreaks c)) t
-  Ruby _ _ segs
-    | any (\seg -> rsOptions seg /= defaultRubyOptions || isJust (rsOtherReading seg)) segs ->
-        concatMap extendedRuby (zip (map fst (arrayContexts c (map rsBase segs))) segs)
-    where
-      extendedRuby (context, seg) =
-        let options = rsOptions seg
-            monoClass = [("class", "mono") | length segs >= 2 || T.length (foldMap inlineText (rsBase seg)) == 1]
-            alignment = case roAlign options of
-              Just "1-2-1" -> "ruby-align:space-around;"
-              Just "0-1-0" -> "ruby-align:space-between;"
-              Just value -> "ruby-align:" <> value <> ";"
-              Nothing -> ""
-            readingSize = case roSize options of
-              Just (RubySizeAbsolute size) -> [("style", "font-size:" <> L.ptText size <> "pt;")]
-              Just (RubySizeRelative size) -> [("style", "font-size:" <> L.emText size <> "em;")]
-              Nothing -> []
-            readingHtml side readingText marks = [case mark of Nothing -> textOf (T.singleton ch); Just shape -> el "span" [("style", "text-emphasis-position:" <> (if side == "under" then "under left" else "over right") <> ";"), ("class", "kenten kenten-" <> shape)] [textOf (T.singleton ch)] | (ch, mark) <- zip (T.unpack (fromMaybe "" readingText)) (marks <> repeat Nothing)]
-            wrap side baseNodes readingText marks = [el "ruby" (monoClass <> [("style", "ruby-position:" <> side <> ";" <> alignment)]) (baseNodes <> [el "rp" [] [textOf "（"], el "rt" readingSize (readingHtml side readingText marks), el "rp" [] [textOf "）"]])]
-            base = inlines context (rsBase seg)
-         in case roSide options of
-              RubyBefore -> wrap "over" base (rsReading seg) (roReadingKenten options)
-              RubyAfter -> wrap "under" base (rsReading seg) (roReadingKenten options)
-              RubyBoth -> wrap "under" (wrap "over" base (rsReading seg) (roReadingKenten options)) (rsOtherReading seg) (roOtherKenten options)
-  Ruby _ _ segs ->
-    -- several segments, or one base character, are mono ruby (golem-layout ADR 0009)
-    [ el
-        "ruby"
-        [("class", "mono") | length segs >= 2 || T.length (T.concat [foldMap inlineText b | RubySegment b _ <- segs]) == 1]
-        (concat [inlines context b <> [el "rp" [] [textOf "（"], el "rt" [] (maybe [] (\r' -> [textOf r']) r), el "rp" [] [textOf "）"]] | (context, RubySegment b r) <- zip (map fst (arrayContexts c (map rsBase segs))) segs])
-    ]
+  Ruby _ _ a -> rubyRun [(c, a)]
   -- the shape of the IR; none (from a plugin) is sesame (golem-driver ADR 0019)
   Kenten _ sh xs ->
     if any containsRuby xs
-      then concatMap (uncurry emphasized) (inlineContexts c xs)
+      then concatMap emphasizedRun (rubyRuns (hcRubyAdjacent (cCfg c)) snd (inlineContexts c xs))
       else [el "span" [("class", "kenten kenten-" <> fromMaybe "sesame" sh)] (inlines c xs)]
     where
       containsRuby = \case
@@ -1313,17 +1334,20 @@ inlineBody c = \case
         Resolved _ _ _ ys -> any containsRuby ys
         Distribute _ _ ys -> any containsRuby ys
         _ -> False
-      emphasized context (Ruby sp unit segs) = inline context (Ruby sp unit (map markSegment segs))
+      -- a run of rubies under kenten, the marks on its readings (root ADR 0511)
+      emphasizedRun = \case
+        Left (context, x) -> emphasized context x
+        Right run -> rubyRun [(context, marked a) | ((context, _), _, a) <- run]
       emphasized context (Color sp name ys) = inline context (Color sp name [Kenten sp sh ys])
       emphasized context (CharStyle sp name ys) = inline context (CharStyle sp name [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
       emphasized context x = [el "span" [("class", "kenten kenten-" <> fromMaybe "sesame" sh)] (inline context x)]
-      markSegment seg =
-        let opts = rsOptions seg
+      marked a =
+        let opts = raOptions a
             marks reading previous = take (maybe 0 T.length reading) (map (Just . fromMaybe (fromMaybe "sesame" sh)) (previous <> repeat Nothing))
-         in seg {rsOptions = opts {roReadingKenten = marks (rsReading seg) (roReadingKenten opts), roOtherKenten = marks (rsOtherReading seg) (roOtherKenten opts)}}
+         in a {raOptions = opts {roReadingKenten = marks (Just (raReading a)) (roReadingKenten opts), roOtherKenten = marks (raOtherReading a) (roOtherKenten opts)}}
   Color _ s xs -> [el "span" [("class", "swatch-" <> s)] (inlines c xs)]
   -- the built-in character styles keep their elements (docs/adr ADR 0005)
   CharStyle _ "strong" xs -> [el "strong" [] (inlines (styled "strong") xs)]
@@ -1735,7 +1759,7 @@ extendedInlineCss book
     hasInline = \case
       Warichu {} -> True
       Upright {} -> True
-      Ruby _ _ segments -> any (any hasInline . rsBase) segments
+      Ruby _ _ a -> any hasInline (raBase a)
       CharStyle _ _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
@@ -1802,6 +1826,14 @@ css cfg book =
            "rt { ruby-align: " <> hcRubyGroupAlign cfg <> "; }",
            "ruby.mono rt { ruby-align: " <> hcRubyMonoAlign cfg <> "; }"
          ]
+      {- the space inside a ruby and a tate-chu-yoko (root ADR 0507): the
+      base-tracking on the span of each base, the tracking of the
+      tate-chu-yoko on it; a reading and a tate-chu-yoko do not inherit the
+      letter-spacing of a style around them, the reading taking that of its
+      reading-style ('readingRules') -}
+      <> [".ruby-base { letter-spacing: " <> thousandths (hcRubyBaseTracking cfg) <> "em; }" | hcRubyBaseTracking cfg /= 0]
+      <> ["rt { letter-spacing: 0; }" | outerTracking]
+      <> [".tcy { letter-spacing: " <> (if hcTcyTracking cfg == 0 then "0" else thousandths (hcTcyTracking cfg) <> "em") <> "; }" | hcTcyTracking cfg /= 0 || outerTracking]
       -- the caption's font and size (golem-driver ADR 0010)
       -- on the captions of tables too, as the PDF sets them in caption (root ADR 0506)
       <> [faceRule "figcaption, table > caption" (hcCaptionFace cfg) | isJust (faFont (hcCaptionFace cfg)) || isJust (faSize (hcCaptionFace cfg))]
@@ -1921,6 +1953,14 @@ css cfg book =
                ]
     -- a role a bold (italic) character style sets: its font is declared bold (italic)
     allCharStyles = Map.elems (hcCharStyles cfg) <> concatMap (Map.elems . hlCharStyles) (Map.elems (hcLocalStyles cfg))
+    -- whether a style of the book writes a tracking other than 0 (root ADR 0507)
+    outerTracking =
+      any
+        (maybe False (/= 0) . hfTracking)
+        ( map hcsFeatures allCharStyles
+            <> map hpsFeatures (Map.elems (hcParaStyles cfg) <> concatMap (Map.elems . hlParaStyles) (Map.elems (hcLocalStyles cfg)) <> Map.elems (hcAnonymousStyles cfg) <> concatMap Map.elems (Map.elems (hcLocalAnonymousStyles cfg)))
+            <> map hhsFeatures (Map.elems (hcHeadingStyles cfg) <> concatMap Map.elems (Map.elems (hcLocalHeadingStyles cfg)))
+        )
     boldRoles = [r | HtmlCharStyle {hcsFont = Just r, hcsBold = True} <- allCharStyles]
     italicRoles = [r | HtmlCharStyle {hcsFont = Just r, hcsItalic = True} <- allCharStyles]
     selectorOf = \case
@@ -2373,6 +2413,12 @@ figureWidthStyle vertical width = case width >>= parseFigureWidth of
           WidthZw r -> L.emText r <> "em"
           WidthPercent r -> showRationalDigits 4 r <> "%"
      in [("style", prop <> ": " <> len <> "; max-" <> prop <> ": 100%")]
+
+-- | The base of a segment of a ruby, in a span of its own with a base-tracking (root ADR 0507).
+rubyBase :: Ctx -> [Node] -> [Node]
+rubyBase c nodes
+  | hcRubyBaseTracking (cCfg c) /= 0 = [el "span" [("class", "ruby-base")] nodes]
+  | otherwise = nodes
 
 -- The literal and numeric payload share the same output element.
 tcyNodes :: Bool -> TcyContent -> [Node]

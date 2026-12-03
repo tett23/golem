@@ -28,7 +28,7 @@ where
 import Control.Monad.State.Strict
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe)
 import Data.Sequence (Seq)
 import Data.Sequence qualified as Seq
 import Data.Text (Text)
@@ -52,7 +52,8 @@ data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, Fig
 data Carried = Carried
   { cHidden :: !(Seq Hidden),
     cDeferred :: !(Seq DeferredExpr),
-    cRubyFormatting :: !(Seq (Maybe Text, RubyOptions))
+    -- | the overrides of the rubies that came in (root ADR 0379, 0511)
+    cRubyFormatting :: !(Seq RubyOptions)
   }
 
 emptyCarried :: Carried
@@ -134,20 +135,18 @@ withRuby = \case
 encodeInline :: Inline -> Enc Result
 encodeInline = \case
   Text sp t -> at sp "Text" [str t]
-  Ruby sp _ segs -> do
-    ss <-
-      listE
-        ( \seg -> do
-            b <- encodeNoRuby (rsBase seg)
-            if rsOptions seg == defaultRubyOptions && isNothing (rsOtherReading seg)
-              then pure (con "RubySegment" [b, maybeR str (rsReading seg)])
-              else do
-                i <- gets (Seq.length . cRubyFormatting)
-                modify' (\cx -> cx {cRubyFormatting = cRubyFormatting cx Seq.|> (rsOtherReading seg, rsOptions seg)})
-                pure (con "RubySegment" [b, maybeR str (rsReading seg), nat i])
-        )
-        segs
-    at sp "Ruby" [ss]
+  -- the overrides of a ruby, which its data type does not have, are carried by their index (root ADR 0511)
+  Ruby sp _ a -> do
+    b <- encodeNoRuby (raBase a)
+    let fields = [b, str (raReading a), maybeR str (raOtherReading a)]
+    annotation <-
+      if raOptions a == defaultRubyOptions
+        then pure (con "RubyAnnotation" fields)
+        else do
+          i <- gets (Seq.length . cRubyFormatting)
+          modify' (\cx -> cx {cRubyFormatting = cRubyFormatting cx Seq.|> raOptions a})
+          pure (con "RubyAnnotation" (fields <> [nat i]))
+    at sp "Ruby" [annotation]
   Kenten sp sh xs -> encodeInlines xs >>= \b -> at sp "Kenten" [maybeR str sh, b]
   Color sp c xs -> encodeInlines xs >>= \b -> at sp "Color" [str c, b]
   CharStyle sp c xs -> encodeInlines xs >>= \b -> at sp "CharStyle" [str c, b]
@@ -384,7 +383,7 @@ inlineD :: Ctx -> Result -> Dec Inline
 inlineD cx = \case
   RCon c fs -> case c of
     "Text" -> one1 $ \s t -> Text s <$> strD t
-    "Ruby" -> one1 $ \s segs -> Ruby s () <$> listD segment segs
+    "Ruby" -> one1 $ \s a -> Ruby s () <$> annotation a
     "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD strD sh <*> inlinesD cx xs
     "Color" -> one2 $ \s n xs -> Color s <$> strD n <*> inlinesD cx xs
     "CharStyle" -> one2 $ \s n xs -> CharStyle s <$> strD n <*> inlinesD cx xs
@@ -440,16 +439,17 @@ inlineD cx = \case
   r -> bad ("インラインではない値です: " <> shown r)
   where
     Ctx carried _ = cx
-    segment = \case
-      RCon "RubySegment" (base : reading : rest) | length rest <= 1 -> do
+    annotation = \case
+      RCon "RubyAnnotation" (base : reading : other : rest) | length rest <= 1 -> do
         bs <- inlinesD cx base
         nr <- maybe (bad "ルビの親文字にルビがあります") pure (traverse noRuby bs)
-        r <- maybeD strD reading
-        let (other, opts) = case rest of
+        r <- strD reading
+        o <- maybeD strD other
+        let opts = case rest of
               [RPrim (VNat j)] | Just formatting <- Seq.lookup (fromIntegral j) (cRubyFormatting carried) -> formatting
-              _ -> (Nothing, defaultRubyOptions)
-        pure ((RubySegment nr r) {rsOtherReading = other, rsOptions = opts})
-      r -> bad ("ルビの区切りではない値です: " <> shown r)
+              _ -> defaultRubyOptions
+        pure (RubyAnnotation nr r o opts)
+      r -> bad ("ルビの注記ではない値です: " <> shown r)
     numberStyle = \case
       RCon "Kanji" [] -> pure StyleKanji
       RCon "KanjiDigits" [] -> pure StyleKanjiDigits

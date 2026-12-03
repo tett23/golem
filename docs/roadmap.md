@@ -33,6 +33,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **IR と ABI の設計と妥当性の検査**：意味論の IR とプラグインの ABI を設計し、その設計が妥当であることを検査する。どちらも v1.0.0 の後に変えると互換を壊すので、v1.0.0 の前に扱う。検査の方法は、着手するときに ADR で決める。記法、IR、ABI を変えるほかの項目は、この項目の後に扱う。
 - **余白などのブロックの命令が重なったときの AST から IR への変換**：`@blank-line`、`@need-lines`、`@page-lines`、`@page-break`、`@column-break`、`@no-page-break` など、余白や改ページを決めるブロックの命令が、ほかのブロックを挟まずに複数並んだときに、AST をどの IR に変換するかを一般の規則として定める。今は `@blank-line` どうしの足し合わせ、`@blank-line` と改ページの組み合わせ（G04010）など、組み合わせごとに個別に決めているだけで（[docs/adr/0046](adr/0046-blank-line-command.md)、[docs/adr/0030](adr/0030-manual-page-break-control.md)）、決めていない組み合わせの変換は定義されていない。段落スタイルの分割禁止と連動（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）は改ページの手での制御と同じ仕組みで組んだ。
 - **パス（未実装）**：閉じていないパスの上に文字を置けるようにする。字ごとの位置と回転を有理数で決める方法を ADR で決める。円と星形の閉じたパスのテキストフレームの見本を目で確かめる受けいれ条件 A1 は、「手で確かめる項目」の「閉じたパスのテキストフレームの見本」に移した（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。
+- **原稿のパス（未実装）**：原稿にブロックコマンド `@path` でパスを書き、その前の `@style` で線のスタイルを当てられるようにする（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。意味論 IR のブロック `PathBlock`（CBOR のタグ 17）には番号だけを残し、座標は評価の時にソースファイルごとの原稿の形の表としてレイアウト IR に移す。プラグインと Emet の宣言の形の `PathBlock`、G02321 から G02328、`golem-doc.cddl`、`golem fmt` と LSP の補完も含む。`style.toml` の `[line-styles]`、`[paths]`、フレームの枠は実装した。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。Emet ですでに動いている処理を、プラグインのために Rust などで書き直す手間を省くためである。重すぎると分かったら v1.x に移す。着手するときに ADR を作る。
 
 ### テストと CI
@@ -52,10 +53,10 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### 記法と設定の値
 
 - **上書きできない基礎的な命令の用語と基準（未決）**：上書きすると基礎的なことができなくなる命令のほかは上書きできてよい、とメンテナーは決めた（2026-11-26）。どの命令を基礎的とするかの用語と基準を決め、[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md) の二つの種類を、その基準で決め直す。
-- **ルビの区切りの記法（未実装）**：ルビを親文字一つと読み一つの `[ruby 読み: 親文字]` にし、隣り合うルビを熟語ルビにまとめ、索引の段を名前の付いた引数で書く。旧記法は `golem fmt` で書き換える（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
-- **青空文庫の記法の取り込み**：青空文庫の記法（`｜親文字《読み》` など）の原稿を、Golem の記法の原稿に変換して取り込む。Golem の本文の記法には青空文庫の記法を足さず、取り込むときに変換する。読めない記法があれば、変換を止めて error とする。ルビの区切りの記法を決めた後に扱う。着手するときに ADR を作る。
+- **青空文庫の記法の取り込み**：青空文庫の記法（`｜親文字《読み》` など）の原稿を、Golem の記法の原稿に変換して取り込む。Golem の本文の記法には青空文庫の記法を足さず、取り込むときに変換する。読めない記法があれば、変換を止めて error とする。着手するときに ADR を作る。
 - **`@style` への統合**：表のスタイルを選ぶ `@table-style`（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を `@style` にまとめ、`@style` が直後のブロックの種類（段落、パス、表など）に合うスタイルを当てる文法にする。文法はメンテナーが考えている途中である。今の `@style` と `@table-style` を書いた原稿を書き換える破壊的な変更なので、v1.0.0 で扱う。着手するときに ADR を作る。
-- **ルビの入力の補助**：ルビの記法を短くする糖衣構文や短い名前は足さず、LSP の補完とコードアクション（選んだ字をルビで包むなど）で入力の手間を減らす。ルビの区切りの記法を決めた後に扱う。着手するときに ADR を作る。
+- **ルビの入力の補助**：ルビの記法を短くする糖衣構文や短い名前は足さず、LSP の補完とコードアクション（選んだ字をルビで包むなど）で入力の手間を減らす。着手するときに ADR を作る。
+- **索引の中の `/` の検査を外す**（v1.0.0 のリリースで外す）：旧記法の索引が黙って意味を変えないよう移行のために足した G02315（索引の散文スロットのエスケープしていない `/`）と G02316（`reading=`、`sub-reading=`、`see=`、`see-sub=` の値の `/`）を取り除く。旧記法の原稿は、それまでに `golem fmt` で書き換えておく。外すと、索引の語と値の `/` はエスケープしなくても地の文の字になるので、エスケープの一覧から索引の語の `/` を外し、`golem fmt` が `/` のエスケープを外さない規則も見直す。[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md) は、二つのコードを後の ADR で外すまで残し、外す時期を v1.0.0 のリリースより後に決めるとした。v1.0.0 のリリースで外すには、外す ADR でこの時期を決め直す。
 
 ### diagnostics とビルドの結果
 
@@ -72,10 +73,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるのは、同梱の HarfBuzz の変換でグリフが崩れたので、HarfBuzz を更新し、変換の前と後で使うすべてのグリフの描画を比べる回帰テストを通してからにする（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
-
-### スタイル
-
-- **縦中横とルビの内部の字間（未実装）**：縦中横の中の文字、ルビの親文字と読みのそれぞれに、書き手が字間を指定できるようにする（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。外側の箱どうしのトラッキングは [Golem ADR 0370](adr/0370-tracking-inline-boxes.md) で扱う。
 
 ### 本の部品の拡張
 
@@ -202,6 +199,7 @@ v3 の GUI は、次の原則に従って作る。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `modules/golem-driver/test/fixtures/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
+- **履歴書の見本**：[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md) の A1（JIS の様式と厚生労働省の様式の履歴書を、写真の欄のあるものと無いものの 4 つ組み、線が様式の位置に引かれ、文字と写真が欄の中に収まっていることを PDF で目で確かめる）が残っている。見本は、写真の欄の画像のフレーム（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）、原稿から選ぶマスターページ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、内容の変数（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）を実装した後に作る。0525 は、この確かめを終えるまで `accepted-pending` のままとする。
 - **回り込むフレームのまわりのブロックの見本**：[root ADR 0456](adr/0456-keep-every-block-off-around-frames.md) の A1（回り込むフレームと、表、コードブロック、図版、回り込む図版の脇の段落、見出しを持つ見本を組み、どれもフレームと重ならないことと、送った後の空きが組版として不自然でないことを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 4 ページ目から 9 ページ目（`chapters/03-blocks.gm`。表、コードブロック、見出し、図版、フレームと反対の側の回り込む図版、同じ側の回り込む図版の順）である。
 - **エディタ向けの構文の定義の読み込み**：`tools/editors/README.md` の読み込ませ方のうち、Visual Studio Code の手順（手元の拡張機能の `package.json` を VS Code が読むこと）を、実際のエディタで確かめていない。文法そのものは、VS Code と同じ `vscode-textmate` で読む `vscode-tmgrammar-test` が、CI の `editors` ジョブで確かめている。Neovim の手順のうち nvim-treesitter を使わないものは CI の `editors-lsp` ジョブが、Helix の手順は `editors` ジョブが確かめる。nvim-treesitter で GitHub から入れる手順は、Neovim 0.12.6 と nvim-treesitter の main ブランチの `e289100` で、ヘッドレスで確かめた（[docs/adr/0170](adr/0170-emet-editor-support.md)、[docs/adr/0171](adr/0171-neovim-setup-from-github-and-emet-lsp.md)、[docs/adr/0231](adr/0231-run-the-lsp-and-the-editor-grammars-in-headless-neovim-and-helix.md)）。
 - **画面で読む PDF の見え方**：`pdf-screen` で組んだマニュアルを Acrobat Reader と macOS のプレビューで開き、リンクが押せること、`[figures]` の `color` で置き換えた PDF の図版を除いて色が HTML の出力と同じに見えること、塗り足しとトンボが無いことを、手で確かめていない。版、ページの寸法、リンクの注釈、色の値、図版の色は、golem-pdf と golem-driver のテストが確かめる（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md) の A1、[root ADR 0445](adr/0445-keep-the-cmyk-recoloring-of-pdf-figures-in-pdf-screen.md)）。
@@ -236,6 +234,7 @@ v3 の GUI は、次の原則に従って作る。
 - **ページ分割の証明の夜間の実行の時間**：[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md) の A1（マージの後の夜間の実行 5 回の時間を、実行の記録から集めて、この文書に書く）が残っている。2026-12-03 の時点で、夜間の実行は [46913269108](https://github.com/tett23/golem/actions/runs/46913269108) の 1 回（約 35 分）だけである。A2（マージの後の `workflow_dispatch` で `check.sh` が exit 0 で終わる）は、実行 [46614925152](https://github.com/tett23/golem/actions/runs/46614925152) が通ったことで確かめた。
 - **一つずつ走らせた二つのスイートの止まり**：[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md) の A1（マージの後の `main` の CI の 20 回で、golem-cli-test と golem-driver-pdf-test に見張りの止まりが無いことを、CI の記録で確かめる）が残っている。確かめるまで、0521 は `accepted-pending` のままとする。
 - **qpdf の apt のインストールの繰り返し**：[root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md) の A1（マージの後の CI の 50 回で、「qpdf is installed」の段の失敗の数を数え、実装の前の 432 回中 11 件と比べて `docs/ci-timings/` に記録する）が残っている。確かめるまで、0522 は `accepted-pending` のままとする。
+- **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 - **資源を作るあいだを数えない見張りの毎晩の実行**：[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md) の A1（マージの後の `debug-rts-nightly.yml` の実行で、golem-driver-pdf-test が見張りに止められずに終わることを、実行の記録で確かめる）が残っている。この A1 と 0523 の A1 は、同じ実行で確かめてよい。確かめるまで、0528 は `accepted-pending` のままとする。
 
@@ -254,6 +253,9 @@ v1 より後のバージョンのための事項には、そのバージョン�
 - **換算ページ数と実際の折り返し**：換算に使う 1 行文字数と 1 ページ行数を任意に指定できること、本文をマスターフレームに限定することは決まった。換算時に実際の版面の折り返しを引き継ぐかは未決である。現案は段落と明示改行を保ち、指定した字数で折り返し直す。[Golem ADR 0355](adr/0355-manuscript-statistics.md)
 
 ### その他の未決事項
+
+- **索引の旧記法の誤り（G02315、G02316）を外す時期**：索引の語のエスケープしていない `/`（G02315）と、読みと参照先の値の `/`（G02316）は、旧記法の原稿が黙って意味を変えないよう残している。外す時期は v1.0.0 のリリースより後に決め、外すときは ADR を作る（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+- **読みの一部の字の圏点**：旧記法では、読みの一部の字にだけ圏点を付けられた（`[ruby: 東|[kenten: と]う]`）。読みを一つの位置引数に書く記法（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）では書けず、`golem fmt` もこの旧記法を書き換えない。書けなくしてよいか、書く方法を足すかを決める。
 
 - **参考文献を並べ替えた後の番号**：一覧の `sort` を著者順などにしたとき、引用順で振った番号を保持するか、並べ替えた一覧の順に振り直すかを明文化する。現在の実装は、引用順の番号を保って並べ替える。[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md) と [root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の対応を確認する。
 

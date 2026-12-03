@@ -2,11 +2,11 @@
 @label app-errors
 # 付録E 診断の一覧
 
-この付録は、Golem が出す診断（エラー、警告、お知らせ、情報）を、コードの順ではなく、原因の種類ごとにまとめたものです。[index reading=しんだん/いちらん: 診断/一覧]
+この付録は、Golem が出す診断（エラー、警告、お知らせ、情報）を、コードの順ではなく、原因の種類ごとにまとめたものです。[index reading=しんだん sub=一覧 sub-reading=いちらん: 診断]
 各項目は、コード、表示されるメッセージ、意味と直し方の順に並べています。
 メッセージの [code: …] の部分には、名前やファイルのパスが入ります。
-エラーと警告の読み方は、第[ref-number check]章「[ref-title check]」で説明しています。[index reading=えらー/いちらん: エラー/一覧]
-同じ説明は、[code: golem explain G02015] のように、コマンドでも表示できます。
+エラーと警告の読み方は、第[ref-number check]章「[ref-title check]」で説明しています。[index reading=えらー sub=一覧 sub-reading=いちらん: エラー]
+同じ説明は、[code: golem explain G02304] のように、コマンドでも表示できます。
 コードは [code: G] か [code: E] の後に 5 桁の数字を続けたものです。
 [code: E] で始まるコードは、関数を書くファイル（[code: .emet]）の誤りです（[ref-title app-emet]）。
 以前の版の 4 桁のコード（[code: G0215] など）は、[code: G] の次の 2 桁の後に [code: 0] を一つ足して読み替えます（[code: G02015]）。
@@ -128,7 +128,7 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   プラグインのエラー（G06 で始まるもの）を先に直してください。
 = [strong: G02038 [code: … には散文スロットが一つ必要です]]、[strong: [code: … は散文スロットを取りません]] など
   コマンドの [code: :] の後の本文（散文スロット。「[ref-title inline-commands]」、[ref-page inline-commands] ページ）の数が違います。
-  ルビは [code: \[ruby: 親文字\|読み\]] のように、[code: \|] で区切って二つ書きます。
+  ルビの親文字は、[code: \[ruby とうきょう: 東京\]] のように、[code: :] の後に一つだけ書きます。
   相互参照のコマンドには [code: :] の後の本文を書けません。
 = [strong: G02056 [code: 強制改行は段落の中にだけ書けます。コマンドの中では使えません]]
   角括弧の中で行末に [code: \\] を書いています。
@@ -147,18 +147,21 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02303 [code: ルビの親文字には fill を置けません]] など
   [code: \[fill\]] か [code: \[distribute\]] を、ルビの親文字と読み、割注、縦中横、[code: \[distribute\]] の語句の中に書いています。
   それらの外に書いてください。
-  ルビの親文字を割り付けるときは、[code: \[distribute 3zw: \[ruby: 東京\|とうきょう\]\]] のように、ルビを語句の中に書きます。
-= [strong: G02015 [code: モノルビの対象と読みのセグメントの数が一致しません]]
-  [code: /] で区切ったルビの、親文字の区切りと読みの区切りの数が違います。
-  親文字を区切らずに読みだけを区切った場合も出ます。
-  [code: \[ruby: 東/京\|とう/きょう\]] のように、[code: /] の数をそろえてください。
-  [code: \\/] と書いた [code: /] は区切りになりません。
-  区切りでない [code: /] を書くときは、[code: \\/] と書いてください。
+  ルビの親文字を割り付けるときは、[code: \[distribute 3zw: \[ruby とうきょう: 東京\]\]] のように、ルビを語句の中に書きます。
+= [strong: G02304 [code: ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（…）。…]]
+  ルビの読みが書かれていないか、二つ以上書かれています。
+  以前の版の [code: \[ruby: 東京\|とうきょう\]] の書き方でも出ます。
+  [code: \[ruby とうきょう: 東京\]] のように、読みを一つ書き、親文字を [code: :] の後に書いてください。
+  字ごとに振るときは [code: \[ruby とう: 東\]\[ruby きょう: 京\]] のように一字ずつ書き、空白を含む読みは [code: "…"] で囲みます。
+  以前の版の書き方は、[code: golem fmt] で書き換えられます。
+= [strong: G02317 [code: ruby の other には空でない読みを書きます]]
+  反対側の読みの [code: other=] が空です。
+  反対側の読みを書くか、[code: other=] を消してください。
 = [strong: G02016 [code: ルビの中にルビは入れられません]]
   ルビの親文字の中に、別のルビがあります。
 = [strong: G02043 [code: ルビの読みは地の文に限ります]]
-  ルビの読みに、コマンドが入っています。
-  読みには文字だけを書いてください。
+  ルビの読みか [code: other=] に、圏点のほかのコマンドが入っています。
+  読みには文字か [code: \[kenten: …\]] を書いてください。
 = [strong: G02039 [code: 未知の圏点の形です: …]]
   [code: \[kenten ...\]] の [code: shape] の値が違います。
   付録A の形の名前から選んでください。
@@ -179,19 +182,26 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02041 [code: 索引の語は地の文に限ります]]
   索引の語に、コマンドが入っています。
   文字だけを書いてください。
-= [strong: G02042 [code: 索引の語と読みの段の数が不正です]]
-  [code: /] で区切った索引の段が三つ以上あるか、語と読みで [code: /] の数が違うか、空の段があります。
-  段は二つまでにし、語と読みの [code: /] の数をそろえてください。
-  語の中の [code: \\/] は段の区切りになりません。
+= [strong: G02042 [code: 索引の sub と sub-reading は両方を書くか、両方を書きません]] など
+  副項目の [code: sub] と [code: sub-reading] の片方だけを書いているか、語か読みが空です。
+  副項目は [code: \[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版\]] のように、二つを両方書いてください。
+= [strong: G02315 [code: 索引の語は「/」で段に分けません。…]]
+  索引の語に、[code: \\/] と書いていない [code: /] があります。
+  副項目は [code: sub] と [code: sub-reading] に書き、語の中の [code: /] は [code: \\/] と書いてください。
+  以前の版の書き方は、[code: golem fmt] で書き換えられます。
+= [strong: G02316 [code: 索引の読みと参照先は「/」で段に分けません。…]]
+  [code: reading]、[code: sub-reading]、[code: see]、[code: see-sub] の値に [code: /] があります。
+  副項目の読みは [code: sub-reading] に、送り先の副項目は [code: see-sub] に書いてください。
+  以前の版の書き方は、[code: golem fmt] で書き換えられます。
 = [strong: G02144 [code: range は begin か end です: …]]
   [code: \[index\]] の [code: range] に、[code: begin] と [code: end] のほかの値を書いています。
   範囲の始めには [code: range=begin]、終わりには [code: range=end] を書いてください。
 = [strong: G02145 [code: 一つの索引の印に see と range は書けません]]
   一つの [code: \[index\]] に、[code: see] と [code: range] の両方を書いています。
   参照と範囲を、別の [code: \[index\]] に分けてください。
-= [strong: G02146 [code: see の参照先の語は一段か二段で、空の段を持てません: …]]
-  [code: see] の送り先の語を [code: /] で三段以上に区切っているか、空の段があります。
-  [code: see=組版] か [code: see=組版/和文組版] の形で書いてください。
+= [strong: G02146 [code: see-sub は see と一緒に書きます]] など
+  [code: see-sub] を [code: see] なしで書いているか、送り先の語が空です。
+  [code: see=組版] か [code: see=組版 see-sub=和文組版] の形で書いてください。
 = [strong: G02021 [code: 書誌データにないキーです: …]]
   [code: \[cite ...\]] のキーが、文献のデータにありません。
   データの [code: id] と綴りを見比べてください。
@@ -803,10 +813,15 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G03285]〜[strong: G03288] テキストフレームの形と位置の誤り
   [code: \[frames.名前\]] には、四角のキー（[code: x]、[code: y]、[code: width]、[code: height]）か [code: path] のどちらか一方を書きます（両方かどちらも無ければ G03285、四角のキーが足りなければ G03286）。
   [code: path] の形は [code: Z] で閉じてください（G03287）。
-  左右固定モードでは、[code: x-from] に [code: "inside"] と [code: "outside"] を使えません（G03288）。
+  左右固定モードでは、[code: x-from] に [code: "inside"] と [code: "outside"] を使えません（G03288）。[code: \[paths.名前\]] の [code: x-from] も同じです。
 = [strong: G03289 [code: \[frames\] にないフレームの名前です: …]]
   [code: @frame] かマスターページの [code: frames] に書いた名前が、[code: \[frames\]] にありません。
   名前の綴りを確かめるか、[code: \[frames.名前\]] を足してください。
+= [strong: G03309]〜[strong: G03313] 線（パス）と線のスタイルの誤り
+  [code: \[paths.名前\]] には [code: path] を書きます（G03309）。
+  マスターページの [code: paths] の名前は [code: \[paths\]] に（G03310）、[code: line-style] の名前は [code: \[line-styles\]] にあるものを書きます（G03311）。
+  パスに、すべての点が同じ位置にある長さ 0 の部分パスを書かないでください（G03312）。
+  マスターページに挙げたパスに [code: line-style] が無いと、何も描かないので警告（G03313）が出ます。
 = [strong: G03300 [code: 輪郭 … のパスを読めません: …]]
   [code: \[outlines.名前\]] の [code: path] が無いか、読めないか、閉じていません。
   [code: M]、[code: L]、[code: C]、[code: Z] の絶対座標で書き、部分パスを [code: Z] で閉じてください。
@@ -857,6 +872,7 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: indent] のような寸法のキーには、[code: "四分"] や [code: "25%"] ではなく [code: "0.5zw"] のような寸法を書きます。
 = [strong: G03021 [code: … の値が正しくありません: …]]
   [code: kerning]、[code: tracking]、[code: proportional-metrics]、[code: baseline-shift] の値が違います。
+  [code: \[composition.ruby\]] の [code: base-tracking] と [code: \[composition.tate-chu-yoko\]] の [code: tracking] も、-1000 から 10000 までの整数で書いてください。
   [code: kerning = "optical"] はまだ使えないので、[code: "metrics"] にしてください。
 = [strong: G03124 [code: OpenType の機能の書き方が正しくありません: …]]
   フォントの役割、文字スタイル、段落スタイルの [code: features] に、読めない機能の文字列があります。

@@ -75,6 +75,9 @@ cfg0 =
       hcRubyGroupAlign = "space-between",
       hcRubyBaseSpacing = "center",
       hcRubyReadingStyle = Nothing,
+      hcRubyAdjacent = RubyAdjacentJukugo,
+      hcRubyBaseTracking = 0,
+      hcTcyTracking = 0,
       hcBreakKinds = Set.empty,
       hcNoBreak = False,
       hcLists = Nothing,
@@ -128,6 +131,10 @@ para n = Block (at n) Nothing Nothing . Paragraph Nothing
 
 txt :: Text -> Inline
 txt = Text (at 0)
+
+-- | A ruby at a position of a base and a reading (root ADR 0511).
+ruby :: Int -> Text -> Text -> Inline
+ruby n base reading = Ruby (at n) () (RubyAnnotation [Text (at n) base] reading Nothing defaultRubyOptions)
 
 -- | What is inside the body of a page.
 bodyOf :: Text -> Text
@@ -250,7 +257,7 @@ citeLinkTests =
                 1 -> TableBlock (plainTable [AlignLeft] [] [[[call]]])
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text (at 0) "cell"]]]) {tableCaption = Just [call], tableNoNumber = True})
                 3 -> CodeBlock (Code Nothing Nothing Nothing (Just [call]) True [] False)
-                4 -> Paragraph Nothing [Ruby (at 0) () [RubySegment [call] (Just "じ")]]
+                4 -> Paragraph Nothing [Ruby (at 0) () (RubyAnnotation [call] "じ" Nothing defaultRubyOptions)]
                 _ -> Paragraph Nothing [call]
               one = assembled [[Block (at 0) Nothing Nothing body]]
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
@@ -560,9 +567,9 @@ tests =
             noteBodyOf n = if n == 1 then [para 4 first, para 5 [mark]] else [para 4 [mark]]
             raw = Cite (at 3) [citeItem "a"]
             first = case variant of
-              1 -> [Ruby (at 3) () [RubySegment [raw] (Just "a"), RubySegment [raw] (Just "b")]]
+              1 -> [Ruby (at 3) () (RubyAnnotation [raw] "a" Nothing defaultRubyOptions), Ruby (at 3) () (RubyAnnotation [raw] "b" Nothing defaultRubyOptions)]
               2 -> [CharStyle (at 3) "strong" [Lang (at 3) "ja" [mark, mark]]]
-              3 -> [Kenten (at 3) Nothing [Ruby (at 3) () [RubySegment [raw] (Just "a")], mark]]
+              3 -> [Kenten (at 3) Nothing [Ruby (at 3) () (RubyAnnotation [raw] "a" Nothing defaultRubyOptions), mark]]
               _ -> [mark, mark]
             base =
               (bookOf [para 0 [mark, note (at 1) 1 Nothing (noteBodyOf 1), note (at 1) 2 Nothing (noteBodyOf 2)]])
@@ -814,17 +821,47 @@ tests =
     testGroup "notes at the end of the chapter (golem-driver ADR 0026)" chapterNoteTests,
     testGroup
       "ruby"
-      [ testCase "root ADR 0379 I1: both readings, size, alignment, and outside kenten survive XHTML" $ do
-          let opts = defaultRubyOptions {roSide = RubyBoth, roSize = Just (RubySizeRelative (3 / 4)), roAlign = Just "start", roOtherKenten = [Just "dot"]}
-              seg = (RubySegment [Text (at 1) "漢"] (Just "かん")) {rsOtherReading = Just "K", rsOptions = opts}
-              html = bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () [seg]]])
+      [ testCase "root ADR 0379 I1, root ADR 0511: both readings, size, alignment, and outside kenten survive XHTML" $ do
+          let opts = defaultRubyOptions {roSize = Just (RubySizeRelative (3 / 4)), roAlign = Just "start", roOtherKenten = [Just "dot"]}
+              seg = RubyAnnotation [Text (at 1) "漢"] "かん" (Just "K") opts
+              html = bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () seg]])
           mapM_ (\piece -> assertBool (T.unpack piece) (piece `T.isInfixOf` html)) ["ruby-position:under", "ruby-position:over", "ruby-align:start", "font-size:0.75em", "かん", "kenten-dot", "text-emphasis-position:under left"],
         testCase "group ruby is one rt between rp" $
-          bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢字"] (Just "かんじ")]]])
+          bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () (RubyAnnotation [Text (at 1) "漢字"] "かんじ" Nothing defaultRubyOptions)]])
             @?= "<p><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby></p>\n",
-        testCase "mono ruby has one rt per segment" $
-          bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢"] (Just "かん"), RubySegment [Text (at 2) "字"] (Just "じ")]]])
-            @?= "<p><ruby class=\"mono\">漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n"
+        testCase "root ADR 0511 I4: adjacent rubies are mono ruby of one rt per segment" $
+          bodyA cfg0 (bookOf [para 0 [ruby 1 "漢" "かん", ruby 2 "字" "じ"]])
+            @?= "<p><ruby class=\"mono\">漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n",
+        testCase "root ADR 0511 I5: separate writes adjacent rubies one by one" $
+          bodyA cfg0 {hcRubyAdjacent = RubyAdjacentSeparate} (bookOf [para 0 [ruby 1 "東" "とう", ruby 2 "京" "きょう"]])
+            @?= bodyA cfg0 (bookOf [para 0 [ruby 1 "東" "とう", Text (at 3) "", ruby 2 "京" "きょう"]]),
+        testCase "root ADR 0511 I6: rubies not next to each other are written one by one, whatever adjacent is" $
+          sequence_
+            [ bodyA cfg0 (bookOf [para 0 is]) @?= bodyA cfg0 {hcRubyAdjacent = RubyAdjacentSeparate} (bookOf [para 0 is])
+            | is <-
+                [ [ruby 1 "東" "とう", Text (at 3) " ", ruby 2 "京" "きょう"],
+                  [CharStyle (at 3) "bold" [ruby 1 "東" "とう"], ruby 2 "京" "きょう"],
+                  [Ruby (at 1) () (RubyAnnotation [Text (at 1) "東"] "とう" Nothing defaultRubyOptions {roSize = Just (RubySizeRelative (1 / 2))}), ruby 2 "京" "きょう"],
+                  [Ruby (at 1) () (RubyAnnotation [Text (at 1) "東"] "とう" (Just "Tō") defaultRubyOptions), ruby 2 "京" "きょう"],
+                  [ruby 1 "東" "", ruby 2 "京" "きょう"]
+                ]
+            ],
+        -- root ADR 0507: the tracking inside a ruby and a tate-chu-yoko
+        testCase "root ADR 0507: a base-tracking puts the base of each segment in a span of its own" $ do
+          let cfg = cfg0 {hcRubyBaseTracking = 100}
+          bodyA cfg (bookOf [para 0 [ruby 1 "漢" "かん", ruby 2 "字" "じ"]])
+            @?= "<p><ruby class=\"mono\"><span class=\"ruby-base\">漢</span><rp>（</rp><rt>かん</rt><rp>）</rp><span class=\"ruby-base\">字</span><rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n"
+          cssLines ".ruby-base" cfg @?= [".ruby-base { letter-spacing: 0.1em; }"],
+        testCase "root ADR 0507: no base-tracking, no reading tracking and no tracking anywhere write nothing" $ do
+          cssLines ".ruby-base" cfg0 @?= []
+          cssLines "rt { letter" cfg0 @?= []
+          cssLines ".tcy {" cfg0 @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }"],
+        testCase "root ADR 0507: with a tracking in a style, the reading and a tate-chu-yoko do not inherit it" $ do
+          let cfg = cfg0 {hcParaStyles = Map.insert "body" plainPara {hpsFeatures = noFeatures {hfTracking = Just 50}} (hcParaStyles cfg0)}
+          cssLines "rt { letter" cfg @?= ["rt { letter-spacing: 0; }"]
+          cssLines ".tcy {" cfg @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }", ".tcy { letter-spacing: 0; }"],
+        testCase "root ADR 0507: the tracking of [composition.tate-chu-yoko] is the letter-spacing of the tate-chu-yoko" $
+          cssLines ".tcy {" cfg0 {hcTcyTracking = -50} @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }", ".tcy { letter-spacing: -0.05em; }"]
       ],
     testCase "kenten is a span with the class of its shape" $
       bodyA cfg0 (bookOf [para 0 [Kenten (at 1) (Just "dot") [txt "傍点"]]]) @?= "<p><span class=\"kenten kenten-dot\">傍点</span></p>\n",
@@ -1325,7 +1362,7 @@ openingTable =
     ("“ first in a block of en", [txt "“a”"], Just "en", False),
     ("an empty paragraph", [], Nothing, False),
     ("「 first in a character style after an empty text", [txt "", CharStyle (at 0) "em" [txt "「あ」"]], Nothing, True),
-    ("「 first in the base of ruby", [Ruby (at 0) () [RubySegment [Text (at 0) "「漢"] (Just "かん")]], Nothing, True),
+    ("「 first in the base of ruby", [Ruby (at 0) () (RubyAnnotation [Text (at 0) "「漢"] "かん" Nothing defaultRubyOptions)], Nothing, True),
     ("a line break first", [LineBreak (at 0), txt "「あ」"], Nothing, False)
   ]
 
@@ -1520,7 +1557,7 @@ dropCapsTests =
           @?= ["body.file-1 p.ps-lead:not([data-no-drop])::first-letter { initial-letter: 3; margin-inline-end: 2pt; }"],
       testCase "root ADR 0465 I5, I7, root ADR 0510 I8: ruby initials, list items and frames are excluded" $ do
         let bodyParagraph = paragraph [txt "あいう"]
-            book = bookOf [bodyParagraph, Block (at 1) Nothing Nothing (BulletList [ListItem Nothing [bodyParagraph]]), Block (at 2) Nothing Nothing (FrameBlock "f" [bodyParagraph]), paragraph [Ruby (at 3) () [RubySegment [Text (at 3) "漢"] (Just "かん")]]]
+            book = bookOf [bodyParagraph, Block (at 1) Nothing Nothing (BulletList [ListItem Nothing [bodyParagraph]]), Block (at 2) Nothing Nothing (FrameBlock "f" [bodyParagraph]), paragraph [Ruby (at 3) () (RubyAnnotation [Text (at 3) "漢"] "かん" Nothing defaultRubyOptions)]]
         T.count "data-no-drop" (bodyA cfg book) @?= 3,
       testCase "root ADR 0465 I2: only the first source-line indent is suppressed for kept lines" $ do
         let rules = cssLines "" cfg {hcParaStyles = Map.singleton "lead" dropped {hpsKeepLines = True}}

@@ -142,7 +142,7 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       Ref sp _ _ -> [(sp, "")]
       Cite sp _ -> [(sp, "")]
       ChannelItem sp _ -> [(sp, "")]
-      Ruby _ _ segments -> concatMap (concatMap inlineTexts . rsBase) segments
+      Ruby _ _ a -> concatMap inlineTexts (raBase a)
       Kenten _ _ xs -> concatMap inlineTexts xs
       Color _ _ xs -> concatMap inlineTexts xs
       CharStyle _ _ xs -> concatMap inlineTexts xs

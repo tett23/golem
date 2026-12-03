@@ -102,7 +102,7 @@ applyRegexStyles rules d
       Lang sp l xs -> Lang sp l (map sidenotes xs)
       Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
       Distribute sp w xs -> Distribute sp w (map sidenotes xs)
-      Ruby sp r segs -> Ruby sp r [s {rsBase = map sidenotes (rsBase s)} | s <- segs]
+      Ruby sp r a -> Ruby sp r a {raBase = map sidenotes (raBase a)}
       other -> other
 
 -- ------------------------------------------------------------------ the first character
@@ -164,7 +164,7 @@ wrap rs is =
 targetOf :: InlineF r -> Text
 targetOf = \case
   Text _ x -> x
-  Ruby _ _ segs -> T.concat [T.concat (map targetOf (rsBase s)) | s <- segs]
+  Ruby _ _ a -> T.concat (map targetOf (raBase a))
   Kenten _ _ xs -> T.concat (map targetOf xs)
   Color _ _ xs -> T.concat (map targetOf xs)
   CharStyle _ _ xs -> T.concat (map targetOf xs)
@@ -230,14 +230,13 @@ piecesOfOne labels p = \case
   Kenten sp k xs -> container (Kenten sp k) xs
   Color sp c xs -> container (Color sp c) xs
   CharStyle sp c xs -> container (CharStyle sp c) xs
-  x@(Ruby sp r segs) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
+  x@(Ruby sp r a) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
     [] -> [(Just [], x)]
     l : rest
       | all (== l) rest -> [(Just l, x)]
       | otherwise ->
-          -- a boundary inside the base: each base is wrapped inside, and the ruby is not wrapped
-          let starts = scanl (+) p [sum (map width (rsBase s)) | s <- segs]
-           in [(Nothing, Ruby sp r [s {rsBase = wrapRuns labels q (rsBase s)} | (s, q) <- zip segs starts])]
+          -- a boundary inside the base: the base is wrapped inside, and the ruby is not wrapped
+          [(Nothing, Ruby sp r a {raBase = wrapRuns labels p (raBase a)})]
   {- a link is not split (docs/adr ADR 0182): wrapped whole when its
   characters have the same regex styles, otherwise wrapped inside -}
   x@(Link sp u xs) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of

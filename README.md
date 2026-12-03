@@ -277,8 +277,11 @@ HTML と EPUB は、既定ではフォントのファイルを同梱せず、役
 
 ルビの読みだけに当てる文字スタイルは、`[composition.ruby]` の `reading-style` で選ぶ。
 文字スタイルが書かない書体と色は外側から引き継ぎ、大きさを書かなければ親文字の半分で組む（[Golem ADR 0369](docs/adr/0369-ruby-reading-style.md)）。
-`[ruby side=both size=0.75zw overhang-side=start: 東京|とうきょう|Tokyo]` のように、個々のルビの側、大きさ、かける側も選べる。
-`side=before` は横組みの上と縦組みの右、`after` は反対側で、`both` は第 3 スロットの読みを反対側に置く（[Golem ADR 0379](docs/adr/0379-extended-ruby-placement.md)）。
+ルビは `[ruby とうきょう: 東京]` のように、読みを位置引数に、親文字を `:` の後に一つずつ書き、字ごとのルビ（`[ruby とう: 東][ruby きょう: 京]`）は隣り合うルビの組として熟語ルビの規則で組む（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+組み方は `[composition.ruby]` の `adjacent`（`"jukugo"` か `"separate"`）で選ぶ。
+`[ruby とうきょう side=after other=Tokyo size=0.75zw overhang-side=start: 東京]` のように、個々のルビの側、大きさ、かける側、反対側の読みも選べる。
+`side=before` は横組みの上と縦組みの右、`after` は反対側で、`other=` の読みは `side` の反対側に置く（[Golem ADR 0379](docs/adr/0379-extended-ruby-placement.md)）。
+旧記法の `[ruby: 東/京|とう/きょう]` は G02304 になり、`golem fmt` で書き換えられる。
 
 綴じない配布資料は、`[page]` の `layout = "single"` で左右固定にする。
 `binding` を省き、版面の `position` には `top` と、`left` または `right` のちょうど一方を書く。
@@ -314,6 +317,7 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 文字スタイルと段落スタイルの `kerning`（`metrics`、`japanese-equal-width`、`none`）、`tracking`、`proportional-metrics`、`baseline-shift` で、カーニングの方式、トラッキング、プロポーショナルメトリクス、ベースラインシフトを指定する。
 既定はフォントのペアカーニングを和文にも欧文にもかける `metrics` である（[docs/adr/0020](docs/adr/0020-indesign-character-features.md)）。
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
+箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。
 文字スタイルと段落スタイルの `punctuation-width = "font"` で、フォントの字形のまま組む（[ADR 0302](docs/adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)）。
 PDF の本文の横組みで約物にもプロポーショナルメトリクス（`palt`）を当てるには、`[fonts.body]` に `punctuation-proportional = true` と `features = ["palt"]` を指定する。
@@ -410,6 +414,7 @@ PDF の章末注一覧で番号が重なる場合も警告し、PDF のページ
 
 PDF の索引は、`[index]` の `columns` と `column-gap` で、一段組みの本でも二段のように版面と異なる段数で組める（[docs/adr/0025](docs/adr/0025-index-columns.md)）。
 索引の項目には、`[index reading=くみはん range=begin: 組版]` と `range=end` でページの範囲を、`see=組版` で「（組版を見よ）」「（組版をも見よ）」の参照を書ける。
+副項目は `sub` と `sub-reading` に、参照先の副項目は `see-sub` に書く（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 続くページは「5–6」のように範囲にまとめ、項目は「あ」「か」のような行の見出しの下に並べる（見出しは `[index]` の `section-headings = false` で外せる。[docs/adr/0265](./docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 
 PDF/X-4 ではリンクの文字としおりを保ち、本文のクリック領域を省く。
@@ -426,8 +431,8 @@ HTML と EPUB では、`[ref-number]` と `[ref-title]` もラベルの行先へ
 CI がその PDF を veraPDF で検証する（[docs/adr/0183](docs/adr/0183-tagged-pdf-and-pdf-a.md)）。
 タグ付き PDF の構造の木では、相互参照は `Reference` になる。
 ルビの親文字の中の `[ref-number]` と `[ref-title]` も `Reference` になる。
-読みのある区切りの参照は、親文字の `RB` の中に置く（[Golem ADR 0360](docs/adr/0360-ruby-base-references.md)）。
-読みのない区切りの参照は、`Ruby` の外の、区切りの字が入る親の構造の要素の中に置く（[Golem ADR 0393](docs/adr/0393-references-in-ruby-segments-without-readings.md)）。
+ルビの参照は、親文字の `RB` の中に置く（[Golem ADR 0360](docs/adr/0360-ruby-base-references.md)）。
+読みを振らない字はルビの外に書くので、その参照はルビの外の参照になる（[Golem ADR 0393](docs/adr/0393-references-in-ruby-segments-without-readings.md)、[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 
 画面で読む PDF は `golem build --target pdf-screen` で作り、`build/pdf-screen/` に書く（[root ADR 0431](docs/adr/0431-plain-pdf-1-7-target.md)）。
 画面で読む PDF は、入稿する PDF と組版を共有する PDF 1.7 で、出力インテント、塗り足し、トンボを持たず、リンクを押せ、スウォッチの色を HTML と同じ sRGB で書く。
@@ -938,7 +943,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 - 全パッケージのすべてのコンポーネントが `-Werror` でビルドされること（`scripts/ci/werror.sh`、[docs/adr/0245](./docs/adr/0245-keep-the-warnings-of-ci-at-zero.md)）。
 - `unsafePerformIO` の使用が一覧のとおりであること（`scripts/ci/unsafe-io.sh`、[docs/adr/0034](./docs/adr/0034-fewer-unsafe-perform-io.md)）。
 - `modules/` のプログラムが実行中に capability の数を変えないこと（`scripts/ci/rts-capabilities.sh`）。
-- すべてのテストのスイートが `x86_64` と `aarch64` のそれぞれに時間の上限を一つずつ持つこと（`scripts/ci/suite-limits.sh --check`、[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
+- すべてのテストのスイートが、(`x86_64`, `aws`)、(`x86_64`, `azure`)、(`aarch64`, `azure`) のアーキテクチャと実行機のクラウドの組のそれぞれに、時間の上限を一つずつ持つこと（`scripts/ci/suite-limits.sh --check`、[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 - プラグインの ABI のバージョンが直前のリリースからの ABI の変更に合っていること（`scripts/ci/abi-version.sh`、[docs/adr/0052](./docs/adr/0052-plugin-abi-version-bump-rule.md)。直前のリリースが `v1.0.0` 以降なら、ABI の変更の予告と patch の規則も）。
 - 直前のリリースが `v1.0.0` 以降なら、diagnostic のコードが 1.x の約束を守っていること（`scripts/ci/diagnostic-codes.sh`、[docs/adr/0174](./docs/adr/0174-compatibility-promises-for-1-0.md)）。
 
@@ -956,8 +961,8 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 
 `build` は、x86-64 と aarch64 の Linux でビルドとテストを行う。
 10 分で終わらないテストのスイートは `scripts/ci/suite-timeout.sh` が止めて失敗にする。
-終わったスイートは、かかった秒を標準エラーに一行で書き、その秒が `scripts/ci/suite-limits.tsv` のアーキテクチャごとの上限を超えれば失敗にする。
-上限は、直近の `main` への push の 20 回の中央値 m から `max(10, ceil(2 × m))` で決める（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
+終わったスイートは、かかった秒を標準エラーに一行で書き、その秒が `scripts/ci/suite-limits.tsv` のアーキテクチャと実行機のクラウド（`scripts/ci/runner-cloud.sh`）の組ごとの上限を超えれば失敗にする。
+上限は、直近の `main` への push の 20 回の中央値 m から `max(10, ceil(2 × m))` で決める（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 
 ビルドの後に、生成物と出力を確かめる。
 生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics.md` と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。

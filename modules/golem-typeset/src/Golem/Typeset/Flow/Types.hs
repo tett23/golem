@@ -523,6 +523,7 @@ composeEnv bookLang style geom fonts assumed look =
           ceExplicitHyphenPenalty = compExplicitHyphenPenalty comp,
           ceNumberUnitPenalty = compNumberUnitPenalty comp,
           ceRuby = rubyStyleOf style (lkSize look),
+          ceRubyAdjacent = fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames),
           ceRubyReading = styledReading style,
           ceVerticalNumbers = verticalNumbersNamed (stNumbersVertical style),
           ceRefPageNumbers = case fromMaybe (stNumbersVertical style) (stNumbersRefPage style) of
@@ -650,7 +651,8 @@ styledReading style outer = do
   let reading = readingLook outer {lkRubyReading = Nothing}
       full = if lkPosition outer == PositionNormal then lkSize outer else lkNominalSize outer
       under = if isJust (csSize def) then reading {lkSize = full, lkNominalSize = full} else reading
-  pure (restyle style under (CharStyle (mkSpan (FileId 0) 0 0) name [])) {lkRubyReading = Nothing}
+  -- the tracking inside the reading is that the style writes, 0 when it writes none (root ADR 0507)
+  pure (restyle style under (CharStyle (mkSpan (FileId 0) 0 0) name [])) {lkRubyReading = Nothing, lkTracking = fromMaybe 0 (csTracking def)}
 
 {- | The placement of ruby from [composition.ruby] (golem-layout ADR
 0009); @zw@ is the size of the paragraph.
@@ -663,7 +665,7 @@ rubyStyleOf style fs =
         "0:1:0" -> R.Align010
         "start" -> R.AlignStart
         _ -> R.AlignCenter
-   in RubyStyle (align (rdMonoAlign rd)) (align (rdGroupAlign rd)) (align (rdBaseSpacing rd)) (dimToSp fs (rdOverhang rd)) (rdOverhangOnto rd == "kana")
+   in RubyStyle (align (rdMonoAlign rd)) (align (rdGroupAlign rd)) (align (rdBaseSpacing rd)) (dimToSp fs (rdOverhang rd)) (rdOverhangOnto rd == "kana") (rdBaseTracking rd)
 
 {- | The parameters of the breaking of a paragraph of a paragraph style
 (docs/adr/0274): its line-adjustment, pulling in first unless it is
@@ -954,7 +956,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
-          Ruby _ _ segs -> firstCharOf lang (concatMap rsBase segs) <|> firstCharOf lang xs
+          Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
           ChannelItem {} -> firstCharOf lang xs
@@ -1098,7 +1100,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
   where
     inlineNotes :: InlineF r -> [(NoteChannel, Int, SrcSpan)]
     inlineNotes = \case
-      Ruby _ _ segments -> concatMap (concatMap inlineNotes . rsBase) segments
+      Ruby _ _ a -> concatMap inlineNotes (raBase a)
       Note sp n _ nb -> (ChannelNote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
       Sidenote sp n _ nb -> (ChannelSidenote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
       -- the endnotes are not numbered per page: their bodies alone (root ADR 0412)

@@ -59,7 +59,7 @@ tests =
             tree node rubyNode =
               [ Document
                   (FileId 0)
-                  [ paragraph 0 [node 1, Kenten (sp 2) Nothing [node 2], Ruby (sp 3) () [RubySegment [rubyNode 3] (Just "じ")]],
+                  [ paragraph 0 [node 1, Kenten (sp 2) Nothing [node 2], Ruby (sp 3) () (RubyAnnotation [rubyNode 3] "じ" Nothing defaultRubyOptions)],
                     block 4 (TableBlock (plainTable [AlignDefault] [[node 5]] [[[node 6]]]) {tableCaption = Just [node 4]}),
                     block 7 (CodeBlock (Code Nothing Nothing Nothing (Just [node 7]) False [] False)),
                     block 8 (FigureBlock (Figure "a.png" Nothing "alt" Nothing Nothing [paragraph 8 [node 8]] Nothing False False Nothing noPlacement)),

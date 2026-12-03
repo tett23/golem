@@ -42,6 +42,7 @@ import ParagraphStyleControlsSpec (paragraphStyleControlsTests)
 import ParagraphWrapPitchSpec (paragraphWrapPitchTests)
 import ReuseSpec
 import SeparatorSpec (visibleSeparatorTests)
+import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
@@ -132,6 +133,7 @@ tests =
       testGroup "the title formats of numbered headings and captions (root ADR 0463)" titleFormatTests,
       testGroup "verse line numbers (root ADR 0384)" verseLineNumberTests,
       testGroup "the rules of paragraph styles and headings (ADR 0027)" paragraphRuleTests,
+      testGroup "the paths and the borders of frames (root ADR 0525)" shapePathsTests,
       paragraphPitchTests,
       paragraphWrapPitchTests,
       WrapOutlineSpec.tests,

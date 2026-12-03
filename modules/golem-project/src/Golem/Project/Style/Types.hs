@@ -92,6 +92,8 @@ module Golem.Project.Style.Types
     FrameXFrom (..),
     FrameWrap (..),
     FrameDef (..),
+    LineStyleDef (..),
+    PathDef (..),
     OutlineDef (..),
     outlinePath,
     outlineProblem,
@@ -1094,7 +1096,11 @@ data Composition = Composition
     {- | [composition.hyphenation-exceptions] (docs/adr ADR 0272): the words
     of each language tag as written, hyphens where they may break
     -} compHyphenationExceptions :: !(Map Text [Text]),
-    compKeepParts :: !KeepParts
+    compKeepParts :: !KeepParts,
+    {- | [composition.tate-chu-yoko] tracking: the space between two
+    characters inside a tate-chu-yoko, in thousandths of its size (root ADR
+    0507)
+    -} compTcyTracking :: !Int
   }
   deriving stock (Eq, Show)
 
@@ -1109,13 +1115,17 @@ data RubyStyleDef = RubyStyleDef
     rdOverhang :: !Dim,
     -- | "kana" | "none"
     rdOverhangOnto :: !Text,
-    rdReadingStyle :: !(Maybe Text)
+    rdReadingStyle :: !(Maybe Text),
+    -- | "jukugo" | "separate": how adjacent rubies are set (root ADR 0511)
+    rdAdjacent :: !Text,
+    -- | the space between two base characters, in thousandths of their size (root ADR 0507)
+    rdBaseTracking :: !Int
   }
   deriving stock (Eq, Show)
 
 -- | JLReq's usual setting.
 defaultRubyStyleDef :: RubyStyleDef
-defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing
+defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing "jukugo" 0
 
 {- | [sidenotes]: the sidenote column and the marker. The font and the size
 are the paragraph style sidenote's (golem-driver ADR 0011).
@@ -1278,7 +1288,9 @@ data MasterDef = MasterDef
     mdFolio :: !(Maybe (Text, Text)), -- position, format
     mdFolioCharacterStyle :: !(Maybe Text),
     -- | the text frames the master page puts on its pages, in the order written (root ADR 0438)
-    mdFrames :: ![Text]
+    mdFrames :: ![Text],
+    -- | the paths of [paths] the master page puts on its pages, in the order written (root ADR 0525)
+    mdPaths :: ![Text]
   }
   deriving stock (Eq, Show)
 
@@ -1312,8 +1324,25 @@ data FrameDef = FrameDef
     frWritingMode :: !(Maybe Text),
     frWrap :: !FrameWrap,
     -- | the text of a frame a master page puts (no expression)
-    frText :: !(Maybe Text)
+    frText :: !(Maybe Text),
+    -- | the line style of [line-styles] of its border (root ADR 0525)
+    frLineStyle :: !(Maybe Text)
   }
+  deriving stock (Eq, Show)
+
+{- | A line style of @[line-styles.<name>]@ (root ADR 0525): the keys of a
+rule spec that draw the line, its weight in sp (0.3pt by default), its
+swatch, and its style with the lengths resolved from the weight.
+-}
+data LineStyleDef = LineStyleDef {lsdWeight :: !Sp, lsdColor :: !(Maybe Text), lsdStyle :: !RuleStyle}
+  deriving stock (Eq, Show)
+
+{- | A path of @[paths.<name>]@ (root ADR 0525): its path in sp, y going
+down from the top of the trimmed page (none when the key path is not
+written, G03309), where its x is measured from, and the name of its line
+style.
+-}
+data PathDef = PathDef {pdPath :: !(Maybe Path), pdXFrom :: !FrameXFrom, pdLineStyle :: !(Maybe Text)}
   deriving stock (Eq, Show)
 
 {- | An outline of @[outlines.<name>]@ (root ADR 0464): its path in the
@@ -1870,6 +1899,9 @@ data Style = Style
     stMasters :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
+    -- | the line styles and the paths by their names (root ADR 0525)
+    stLineStyles :: !(Map Text LineStyleDef),
+    stPaths :: !(Map Text PathDef),
     -- | the outlines of figures by their names (root ADR 0464)
     stOutlines :: !(Map Text OutlineDef),
     -- | [toc] leader: "dots" or "none" (golem-driver ADR 0009)
@@ -1891,7 +1923,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn
+defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
 
 defaultStyle :: Style
 defaultStyle =
@@ -1935,6 +1967,8 @@ defaultStyle =
       stSwatches = Map.empty,
       stMasters = Map.empty,
       stFrames = Map.empty,
+      stLineStyles = Map.empty,
+      stPaths = Map.empty,
       stOutlines = Map.empty,
       stTocLeader = "dots",
       stPrintingsFormat = Nothing,
@@ -2470,6 +2504,8 @@ instance FromValue RubyStyleDef where
     o <- dimKey "overhang"
     onto <- enumKey "overhang-onto" overhangOntoValues
     reading <- optKey "reading-style"
+    adjacent <- enumKey "adjacent" rubyAdjacentValues
+    baseTracking <- optKeyOf "base-tracking" (insideTracking "base-tracking")
     let d = defaultRubyStyleDef
     pure
       RubyStyleDef
@@ -2478,8 +2514,25 @@ instance FromValue RubyStyleDef where
           rdBaseSpacing = fromMaybe (rdBaseSpacing d) b,
           rdOverhang = fromMaybe (rdOverhang d) o,
           rdOverhangOnto = fromMaybe (rdOverhangOnto d) onto,
-          rdReadingStyle = reading
+          rdReadingStyle = reading,
+          rdAdjacent = fromMaybe (rdAdjacent d) adjacent,
+          rdBaseTracking = fromMaybe 0 baseTracking
         }
+
+{- | The space between two characters inside a ruby base or a
+tate-chu-yoko (root ADR 0507): an integer in thousandths of the size of
+the characters from -1000 to 10000, as tracking; its errors are G03021.
+-}
+insideTracking :: Text -> Value' l -> Matcher l Int
+insideTracking key =
+  withValue $ \l n ->
+    if n < -1000 || n > 10000 then failAt l (T.unpack (key <> " の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
+
+-- | [composition.tate-chu-yoko] (root ADR 0507).
+newtype TcyDef = TcyDef Int
+
+instance FromValue TcyDef where
+  fromValue = parseTableFromValue (TcyDef . fromMaybe 0 <$> optKeyOf "tracking" (insideTracking "tracking"))
 
 data Expansion = Expansion Int Int
 
@@ -2501,6 +2554,7 @@ instance FromValue Composition where
     nu <- optKey "number-unit-penalty"
     hx <- optKey "hyphenation-exceptions"
     parts <- enumKey "keep-parts" keepPartsValues
+    tcy <- optKey "tate-chu-yoko"
     let d = defaultComposition
     pure
       Composition
@@ -2516,7 +2570,8 @@ instance FromValue Composition where
           compExplicitHyphenPenalty = fromMaybe (compExplicitHyphenPenalty d) eh,
           compNumberUnitPenalty = fromMaybe (compNumberUnitPenalty d) nu,
           compHyphenationExceptions = fromMaybe Map.empty hx,
-          compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn
+          compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
+          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy
         }
 
 instance FromValue SidenoteStyle where
@@ -2619,9 +2674,10 @@ instance FromValue MasterDef where
     rh <- optKey "running-head"
     fo <- optKey "folio"
     frames <- fromMaybe [] <$> optKey "frames"
+    paths <- fromMaybe [] <$> optKey "paths"
     let pc (PosContent a b _) = (a, b)
         cs (PosContent _ _ n) = n
-    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames)
+    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames paths)
 
 {- | A text frame (root ADR 0438). A width or a height of 0 is wrong at its
 value; the path is read in its unit. Which keys of the shape are written
@@ -2654,7 +2710,8 @@ instance FromValue FrameDef where
       Text' _ "around" -> pure FrameWrapAround
       v -> failAt (valueAnn v) "wrap は none か around です"
     text <- optKey "text"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text)
+    lineStyle' <- optKey "line-style"
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text lineStyle')
     where
       positive v = do
         DimV d <- fromValue v
@@ -2662,6 +2719,37 @@ instance FromValue FrameDef where
           Abs n | n <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
           Zw r | r <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
           _ -> pure d
+
+{- | A line style (root ADR 0525): weight, color, style, dash and gap as
+in a rule spec, read by 'lineKeys'; any other key is unknown (G03006).
+-}
+instance FromValue LineStyleDef where
+  fromValue = parseTableFromValue $ do
+    LineKeys weight' color styleOf dashOf gapOf <- lineKeys False
+    let abs' = fmap (\case Abs x -> x; Zw _ -> 0)
+        w = fromMaybe defaultRuleWeight (abs' weight')
+    pure (LineStyleDef w color (lineStyle w styleOf (abs' dashOf) (abs' gapOf)))
+
+{- | A path of [paths] (root ADR 0525): path read in its unit (G03006 when
+it cannot be read), x-from and line-style; a missing path is G03309 in
+the checks of the style.
+-}
+instance FromValue PathDef where
+  fromValue = parseTableFromValue $ do
+    unitText <- optKeyOf "unit" $ \case
+      Text' l t -> either (\_ -> failAt l ("パスの unit は mm、pt、Q のどれかです: " <> T.unpack t)) pure (pathUnit (Just t))
+      v -> failAt (valueAnn v) "パスの unit は文字列で書きます"
+    let unit = fromMaybe L.Mm unitText
+    path <- optKeyOf "path" $ \case
+      Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readStylePath unit t)
+      v -> failAt (valueAnn v) "パスは文字列で書きます"
+    xFrom <- optKeyOf "x-from" $ \case
+      Text' _ "left" -> pure FromLeft
+      Text' _ "inside" -> pure FromInside
+      Text' _ "outside" -> pure FromOutside
+      v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
+    lineStyle' <- optKey "line-style"
+    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle')
 
 instance FromValue Swatch where
   fromValue = parseTableFromValue $ do
@@ -3037,6 +3125,9 @@ instance FromValue Style where
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
+    -- the line styles and the paths (root ADR 0525)
+    lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
+    paths <- fromMaybe Map.empty <$> optKey "paths"
     -- the outlines of figures (root ADR 0464)
     outlines <- fromMaybe Map.empty <$> optKey "outlines"
     (_ :: Maybe VerseV) <- optKey "verse"
@@ -3102,6 +3193,8 @@ instance FromValue Style where
           stSwatches = swatches,
           stMasters = masters,
           stFrames = frames,
+          stLineStyles = lineStyles,
+          stPaths = paths,
           stOutlines = outlines,
           stTocLeader = fromMaybe (stTocLeader d) leader,
           stPrintingsFormat = fromMaybe Nothing printingFormat,

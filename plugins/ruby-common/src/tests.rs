@@ -96,13 +96,7 @@ fn the_text_of_inlines() {
 fn a_ruby_of_segments() {
     assert_eq!(
         ruby(SP, &[seg("お", None), seg("父", Some("とう"))]),
-        Inline::Ruby {
-            span: SP,
-            segments: vec![
-                RubySegment { base: vec![t("お")], reading: None },
-                RubySegment { base: vec![t("父")], reading: Some("とう".into()) }
-            ]
-        }
+        vec![t("お"), Inline::Ruby { span: SP, ruby: RubyAnnotation::new(vec![t("父")], "とう".into()) }]
     );
 }
 
@@ -147,7 +141,7 @@ fn doc() -> Document {
                         t("a"),
                         Inline::Note { span: SP, number: 1, label: None, body: note_body(SP, vec![t("note")]) },
                         Inline::Color { span: SP, swatch: "red".into(), body: vec![t("red")] },
-                        Inline::Ruby { span: SP, segments: vec![RubySegment { base: vec![t("参謀")], reading: Some("さんぼう".into()) }] },
+                        Inline::Ruby { span: SP, ruby: RubyAnnotation::new(vec![t("参謀")], "さんぼう".into()) },
                     ],
                     kept,
                     vec![t("b")],

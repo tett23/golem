@@ -930,12 +930,12 @@ rubyTests =
       in the base or around it, and ruby in a paragraph long enough to break -}
       forM_ ["accent", "large", "wide", "heavy", "gothic", "loud"] $ \name ->
         forM_
-          [ "[ruby: 漢|かん]字\n",
-            "[ruby: 五月雨|さみだれ]が降る。\n",
-            "[ruby: 漢/字|かん/じ]を読む。\n",
-            "前[ruby: [strong: 漢]字|かんじ]後\n",
-            "[strong: [ruby: 漢|かん]]字\n",
-            T.replicate 12 "[ruby: 漢|かん]字" <> "\n"
+          [ "[ruby かん: 漢]字\n",
+            "[ruby さみだれ: 五月雨]が降る。\n",
+            "[ruby かん: 漢][ruby じ: 字]を読む。\n",
+            "前[ruby かんじ: [strong: 漢]字]後\n",
+            "[strong: [ruby かん: 漢]]字\n",
+            T.replicate 12 "[ruby かん: 漢]字" <> "\n"
           ]
           $ \source -> do
             let clearRuby lk = lk {lkRubyReading = Nothing, lkRubyOptions = defaultRubyOptions, lkRubyOtherReading = Nothing}
@@ -950,19 +950,19 @@ rubyTests =
             assertEqual (show (name, source)) (sort (baseGlyphs plainDrawn)) (sort (baseGlyphs styledDrawn)),
     testCase "root ADR 0379 I1: PDF line edges keep the reading inside and align the base" $ do
       (plain, _) <- readingDrawn "" "漢字\n"
-      (start, _) <- readingDrawn "" "[ruby: 漢|かなかな]字\n"
-      (final, _) <- readingDrawn "" "漢[ruby: 字|かなかな]\n"
+      (start, _) <- readingDrawn "" "[ruby かなかな: 漢]字\n"
+      (final, _) <- readingDrawn "" "漢[ruby かなかな: 字]\n"
       let xs ch ds = [ptToRational (dX d) | d <- ds, dGlyph d == fromEnum ch]
       xs '漢' start @?= xs '漢' plain
       assertBool "no reading outside the start" (minimum (xs 'か' start <> xs 'な' start) >= minimum (xs '漢' start))
       maximum (xs '字' final) + 10 @?= maximum (xs 'な' final) + 5,
     testCase "root ADR 0379 I1: inline size overrides reading-style and uses the nominal size in scripts" $ do
-      (styled, _) <- readingDrawn "large" "[ruby size=0.75zw: 漢|か]字\n"
+      (styled, _) <- readingDrawn "large" "[ruby か size=0.75zw: 漢]字\n"
       drawnSizes 'か' styled @?= ["7.5"]
-      (script, _) <- readingDrawn "" "[style superscript: [ruby size=0.75zw: 漢|か]]字\n"
+      (script, _) <- readingDrawn "" "[style superscript: [ruby か size=0.75zw: 漢]]字\n"
       drawnSizes 'か' script @?= ["7.5"],
     testCase "root ADR 0379 I1: both readings use the inline size on opposite sides" $ do
-      (ds, _) <- readingDrawn "" "[ruby side=both size=0.75zw: 漢|か|な]字\n"
+      (ds, _) <- readingDrawn "" "[ruby か other=な size=0.75zw: 漢]字\n"
       drawnSizes 'か' ds @?= ["7.5"]
       drawnSizes 'な' ds @?= ["7.5"]
       let ys ch = [ptToRational (dY d) | d <- ds, dGlyph d == fromEnum ch]
@@ -971,38 +971,38 @@ rubyTests =
         other -> assertFailure (show other),
     testCase "ADR 0369 I1: inv1_ruby_reading_style_case_1" $ do
       -- no reading style: half the base, in the font and the colour around
-      boxes <- rubyBoxes "" "[ruby: 漢|か]字\n"
+      boxes <- rubyBoxes "" "[ruby か: 漢]字\n"
       [(lkSize r, lkColor r, lkFace r) | r <- map (readingLook . snd) boxes] @?= [(5 * pt, Nothing, "body")]
-      (ds, _) <- readingDrawn "" "[ruby: 漢|か]字\n"
+      (ds, _) <- readingDrawn "" "[ruby か: 漢]字\n"
       drawnSizes 'か' ds @?= ["5"],
     testCase "ADR 0369 I1: inv1_ruby_reading_style_case_2" $ do
       -- a colour alone: half the base, in the colour of the style and the font around
-      boxes <- rubyBoxes "accent" "[ruby: 漢|か]字\n"
+      boxes <- rubyBoxes "accent" "[ruby か: 漢]字\n"
       [(lkSize r, lkColor r, lkFace r) | r <- map (readingLook . snd) boxes] @?= [(5 * pt, Just "red", "body")]
-      (ds, content) <- readingDrawn "accent" "[ruby: 漢|か]字\n"
+      (ds, content) <- readingDrawn "accent" "[ruby か: 漢]字\n"
       drawnSizes 'か' ds @?= ["5"]
       assertBool "red" ("0 1 1 0 k" `BS.isInfixOf` content)
-      (_, plainContent) <- readingDrawn "" "[ruby: 漢|か]字\n"
+      (_, plainContent) <- readingDrawn "" "[ruby か: 漢]字\n"
       assertBool "not red" (not ("0 1 1 0 k" `BS.isInfixOf` plainContent)),
     testCase "ADR 0369 I1: inv1_ruby_reading_style_case_3" $ do
       -- a size: that size; zw is counted in the size of the base
       forM_ ["large", "wide"] $ \name -> do
-        boxes <- rubyBoxes name "[ruby: 漢|か]字\n"
+        boxes <- rubyBoxes name "[ruby か: 漢]字\n"
         [lkSize (readingLook lk) | (_, lk) <- boxes] @?= [8 * pt]
-        (ds, _) <- readingDrawn name "[ruby: 漢|か]字\n"
+        (ds, _) <- readingDrawn name "[ruby か: 漢]字\n"
         drawnSizes 'か' ds @?= ["8"]
         drawnSizes '漢' ds @?= ["10"],
     testCase "ADR 0369: the reading is placed by its advances in its own size" $ do
       -- two 5pt kana fit the base of 10pt; two of 8pt make the box 16pt between kanji
-      plain <- rubyBoxes "" "漢[ruby: 字|かな]漢\n"
-      large <- rubyBoxes "large" "漢[ruby: 字|かな]漢\n"
+      plain <- rubyBoxes "" "漢[ruby かな: 字]漢\n"
+      large <- rubyBoxes "large" "漢[ruby かな: 字]漢\n"
       map fst plain @?= [10 * pt]
       map fst large @?= [16 * pt]
-      (ds, _) <- readingDrawn "large" "漢[ruby: 字|かな]漢\n"
+      (ds, _) <- readingDrawn "large" "漢[ruby かな: 字]漢\n"
       drawnSizes 'か' ds @?= ["8"]
       drawnSizes 'な' ds @?= ["8"],
     testCase "ADR 0369: a file that defines the reading style with @style-def sets its readings in that definition" $ do
-      boxes <- rubyBoxes "large" "@style-def character large size=\"6pt\"\n\n[ruby: 漢|か]字\n"
+      boxes <- rubyBoxes "large" "@style-def character large size=\"6pt\"\n\n[ruby か: 漢]字\n"
       [lkSize (readingLook lk) | (_, lk) <- boxes] @?= [6 * pt],
     testCase "ADR 0370 I1: the tracking after a ruby box moves neither its base nor its reading, and the next character by the tracking once" $ do
       {- mono and group ruby, with a reading longer than the base, one that
@@ -1013,7 +1013,7 @@ rubyTests =
           xOf ds ch = [read (BC.unpack (dX d)) :: Double | d <- ds, dGlyph d == fromEnum ch]
           relative ds first chars = [x - x0 | x0 <- take 1 (xOf ds first), ch <- chars, x <- xOf ds ch]
       forM_ [("漢", "かんじ", "字"), ("漢", "かんじ", "あ"), ("漢", "か", "字"), ("五月雨", "さみだれ", "が")] $ \(base, reading, next) -> do
-        let ruby = "[ruby: " <> base <> "|" <> reading <> "]"
+        let ruby = "[ruby " <> reading <> ": " <> base <> "]"
         plain <- drawn ("い" <> ruby <> next <> "\n")
         spaced <- drawn ("い[style spaced: " <> ruby <> "]" <> next <> "\n")
         let inside ds = relative ds (T.head base) (T.unpack (T.tail base) <> T.unpack reading)
@@ -1021,15 +1021,15 @@ rubyTests =
         assertEqual (T.unpack base) (inside plain) (inside spaced)
         assertEqual (T.unpack base) (map (+ 2) (relative plain (T.head base) (T.unpack next))) (relative spaced (T.head base) (T.unpack next)),
     testCase "ADR 0369: a font of the reading style is the font of the reading alone" $ do
-      boxes <- rubyBoxes "gothic" "[ruby: 漢|か]字\n"
+      boxes <- rubyBoxes "gothic" "[ruby か: 漢]字\n"
       [(lkFace lk, lkFace (readingLook lk)) | (_, lk) <- boxes] @?= [("body", "gothic")],
     testCase "the reading of a group ruby is drawn where placeRuby puts it" $ do
-      let source = "[ruby: 五月雨|さみだれ]が降る。\n"
+      let source = "[ruby さみだれ: 五月雨]が降る。\n"
           drawnAt align = do
             content <- miniPdf fakeProvider True (horizontalStyle <> "\n[composition.ruby]\ngroup-align = \"" <> align <> "\"\n") source [] >>= fmap BS.concat . inflateAll
             pure [dX d | d <- drawnGlyphs content, dSize d == "5"]
           expected a =
-            let style = RubyStyle a a a 0 True
+            let style = RubyStyle a a a 0 True 0
              in [rpReading (placeRuby style GroupRuby (replicate 3 (10 * pt)) (replicate 4 (5 * pt)) (0, 0))]
       geom <- either (assertFailure . show) pure (parseStyle (FileId 0) (TE.decodeUtf8 horizontalStyle) >>= pageGeometry (FileId 0) False)
       let ta = typeAreaFor geom 1
@@ -1040,12 +1040,12 @@ rubyTests =
       [centred] @?= map xsOf (expected AlignCenter)
       assertBool "different" (spaced /= centred),
     testCase "bold on the second base character: that glyph alone is synthetic bold (golem-layout ADR 0011)" $ do
-      runs <- miniPdf fakeProvider True horizontalStyle "[ruby: 漢[bold: 字]|かんじ]\n" [] >>= fmap (strokeRuns . BS.concat) . inflateAll
+      runs <- miniPdf fakeProvider True horizontalStyle "[ruby かんじ: 漢[bold: 字]]\n" [] >>= fmap (strokeRuns . BS.concat) . inflateAll
       widthsOf '字' runs @?= [Just "0.125"]
       widthsOf '漢' runs @?= [Nothing]
       widthsOf 'か' runs @?= [Nothing],
     testCase "a colour on the first base character: set before that glyph, the reading in the default colour (golem-layout ADR 0011)" $ do
-      content <- miniPdf fakeProvider True (horizontalStyle <> "\n[color.swatches]\naccent = { cmyk = [0, 80, 100, 0] }\n") "[ruby: [color accent: 漢]字|かんじ]\n" [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True (horizontalStyle <> "\n[color.swatches]\naccent = { cmyk = [0, 80, 100, 0] }\n") "[ruby かんじ: [color accent: 漢]字]\n" [] >>= fmap BS.concat . inflateAll
       let (before, coloured) = BS.breakSubstring "0 0.8 1 0 k" content
           inside = fst (BS.breakSubstring "\nQ\n" coloured)
       assertBool "coloured" (not (BS.null coloured))
@@ -1053,7 +1053,7 @@ rubyTests =
       assertBool (show inside) (not ("<5B57>" `BS.isInfixOf` inside) && not ("<304B>" `BS.isInfixOf` inside))
       assertBool "the reading is drawn outside" ("<304B>" `BS.isInfixOf` (before <> BS.drop (BS.length inside) coloured)),
     testCase "a base character 1.5 times the size: the reading's baseline is 1.5 s above the base (golem-layout ADR 0011)" $ do
-      content <- miniPdf fakeProvider True (horizontalStyle <> "\n[character-styles.big]\nsize = \"1.5zw\"\n") "[ruby: [style big: 漢]字|かんじ]\n" [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True (horizontalStyle <> "\n[character-styles.big]\nsize = \"1.5zw\"\n") "[ruby かんじ: [style big: 漢]字]\n" [] >>= fmap BS.concat . inflateAll
       let ds = drawnGlyphs content
           ysOf c = nub [read (BC.unpack (dY d)) :: Double | d <- ds, dGlyph d == fromEnum c]
       ysOf '漢' @?= ysOf '字'
@@ -1064,13 +1064,13 @@ rubyTests =
     testCase "a regex style matching part of a ruby base sets the match in its role (golem-layout ADR 0011)" $ do
       let style = pdfStyle <> fakeBody <> "\n[fonts.heading]\nja = \"fonts/h.otf\"\nlatin = \"fonts/h.otf\"\n\n[character-styles.n]\nfont = \"heading\"\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = '[0-9]+', style = \"n\" }]\n"
           fontsOf content c = nub [dFont d | d <- drawnGlyphs content, dGlyph d == fromEnum c]
-      styled <- miniPdf fakeProvider True style "[ruby: 東京12|とうきょう]へ\n" fakeFontFiles >>= fmap BS.concat . inflateAll
-      plain <- miniPdf fakeProvider True (pdfStyle <> fakeBody <> "\n[fonts.heading]\nja = \"fonts/h.otf\"\nlatin = \"fonts/h.otf\"\n") "[ruby: 東京12|とうきょう]へ\n" fakeFontFiles >>= fmap BS.concat . inflateAll
+      styled <- miniPdf fakeProvider True style "[ruby とうきょう: 東京12]へ\n" fakeFontFiles >>= fmap BS.concat . inflateAll
+      plain <- miniPdf fakeProvider True (pdfStyle <> fakeBody <> "\n[fonts.heading]\nja = \"fonts/h.otf\"\nlatin = \"fonts/h.otf\"\n") "[ruby とうきょう: 東京12]へ\n" fakeFontFiles >>= fmap BS.concat . inflateAll
       -- 2, not 1: the folio draws a 1 in the body role
       (fontsOf styled '2', fontsOf plain '2') @?= (["/F2"], ["/F1"])
       fontsOf styled '東' @?= fontsOf plain '東',
     testCase "a ruby at the line start does not stick out of the type area" $ do
-      let source = T.replicate 12 "あ" <> "[ruby: 字|あいう]の" <> T.replicate 6 "あ" <> "\n"
+      let source = T.replicate 12 "あ" <> "[ruby あいう: 字]の" <> T.replicate 6 "あ" <> "\n"
       content <- miniPdf fakeProvider True horizontalStyle source [] >>= fmap BS.concat . inflateAll
       geom <- either (assertFailure . show) pure (parseStyle (FileId 0) (TE.decodeUtf8 horizontalStyle) >>= pageGeometry (FileId 0) False)
       let left = read (T.unpack (spToPt (rectX (typeAreaFor geom 1)))) :: Double
@@ -1079,14 +1079,14 @@ rubyTests =
       assertBool (show (left, xs)) (all (>= left - 0.001) xs)
       assertBool (show (left, xs)) (any (\x -> abs (x - left) < 0.001) xs),
     testCase "HTML: mono ruby has class mono; the style sheet sets ruby-align" $ do
-      (page, css') <- htmlMini horizontalStyle "[ruby: 組/版|くみ/はん]と[ruby: 五月雨|さみだれ]と[ruby: 字|じ]\n"
+      (page, css') <- htmlMini horizontalStyle "[ruby くみ: 組][ruby はん: 版]と[ruby さみだれ: 五月雨]と[ruby じ: 字]\n"
       assertBool (T.unpack page) ("<ruby class=\"mono\">組<rp>" `T.isInfixOf` page)
       assertBool (T.unpack page) ("<ruby>五月雨<rp>" `T.isInfixOf` page)
       assertBool (T.unpack page) ("<ruby class=\"mono\">字<rp>" `T.isInfixOf` page)
       assertBool (T.unpack css') ("ruby { ruby-align: space-around; }" `T.isInfixOf` css')
       assertBool (T.unpack css') ("rt { ruby-align: space-around; }" `T.isInfixOf` css')
       assertBool (T.unpack css') ("ruby.mono rt { ruby-align: center; }" `T.isInfixOf` css')
-      (_, css2) <- htmlMini (horizontalStyle <> "\n[composition.ruby]\ngroup-align = \"0:1:0\"\n") "[ruby: 五月雨|さみだれ]\n"
+      (_, css2) <- htmlMini (horizontalStyle <> "\n[composition.ruby]\ngroup-align = \"0:1:0\"\n") "[ruby さみだれ: 五月雨]\n"
       assertBool (T.unpack css2) ("rt { ruby-align: space-between; }" `T.isInfixOf` css2)
   ]
 
@@ -1271,18 +1271,18 @@ kentenTests =
       [(c, diagMessage d) | d <- nDiagnostics n, let DiagnosticCode c = diagCode d, c == "G08009"]
         @?= [("G08009", "役割 body の和文の書体に圏点の形 open-sesame の字（U+FE46）がありません")],
     testCase "root ADR 0482 I5: note-free code captions retain their existing notice scope" $
-      forM_ ["[ruby: [kenten: 字]|じ]", "ab[shy]。"] $ \caption -> do
+      forM_ ["[ruby じ: [kenten: 字]]", "ab[shy]。"] $ \caption -> do
         let src = "# 章\n\n@caption " <> caption <> "\n```text\ncode\n```\n"
         n <- buildNotified ([("manifest.toml", miniManifest), ("style.toml", withBodyFont horizontalStyle <> "\n[fonts.code]\nlatin = \"fonts/w.otf\"\n"), ("a.gm", TE.encodeUtf8 src)] <> fakeFontFiles) id
         nDiagnostics n @?= []
         assertBool "the PDF" (any ((".pdf" `isSuffixOf`) . fst) (nOutputs n)),
     testCase "G07045: kenten in a ruby base is a notice; the PDF is written" $
-      forM_ [("[ruby: [kenten: 漢]|かん]\n", 7)] $ \(src, at) -> do
+      forM_ [("[ruby かん: [kenten: 漢]]\n", 14)] $ \(src, at) -> do
         n <- buildNotified ([("manifest.toml", miniManifest), ("style.toml", withBodyFont horizontalStyle), ("a.gm", TE.encodeUtf8 src)] <> fakeFontFiles) id
         [(c, diagSeverity d, spanStart (diagSpan d)) | d <- nDiagnostics n, let { DiagnosticCode c = diagCode d }, c == "G07045"] @?= [("G07045", Notice, at)]
         assertBool "the PDF" (any ((".pdf" `isSuffixOf`) . fst) (nOutputs n)),
     testCase "root ADR 0379 I1: outside kenten follows both readings without G07045" $ do
-      n <- buildNotified ([("manifest.toml", miniManifest), ("style.toml", withBodyFont horizontalStyle), ("a.gm", TE.encodeUtf8 "[kenten shape=dot: [ruby side=both: 漢|か|な]]\n")] <> fakeFontFiles) id
+      n <- buildNotified ([("manifest.toml", miniManifest), ("style.toml", withBodyFont horizontalStyle), ("a.gm", TE.encodeUtf8 "[kenten shape=dot: [ruby か other=な: 漢]]\n")] <> fakeFontFiles) id
       [c | d <- nDiagnostics n, let { DiagnosticCode c = diagCode d }, c == "G07045"] @?= []
       assertBool "the PDF" (any ((".pdf" `isSuffixOf`) . fst) (nOutputs n)),
     testCase "HTML: the class of the shape; no shape is sesame" $ do
@@ -2017,7 +2017,7 @@ inlineCodeBackgroundTests =
             [] -> assertFailure "no あ"
         other -> assertFailure (show other),
     testCase "ruby on the code: the reading outside the rectangle and drawn after it" $ do
-      content <- miniPdf fakeProvider True (horizontalStyle <> cbg) "あ[code: [ruby: 値|あたい]x]\n" [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True (horizontalStyle <> cbg) "あ[code: [ruby あたい: 値]x]\n" [] >>= fmap BS.concat . inflateAll
       let rects = filledRects content
           readings = [d | d <- drawnGlyphs content, dSize d == "5"]
       length rects @?= 1
@@ -2026,7 +2026,7 @@ inlineCodeBackgroundTests =
       let (before, _) = BS.breakSubstring "<3042>" content
       assertBool "the rectangle first" (" re f" `BS.isInfixOf` before),
     testCase "ruby before and after the code: the readings do not touch the rectangle" $ do
-      content <- miniPdf fakeProvider True (horizontalStyle <> cbg) "[ruby: 漢|かんじかん][code: ab][ruby: 字|じじじじ]\n" [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True (horizontalStyle <> cbg) "[ruby かんじかん: 漢][code: ab][ruby じじじじ: 字]\n" [] >>= fmap BS.concat . inflateAll
       let rects = filledRects content
           readings = [d | d <- drawnGlyphs content, dSize d == "5"]
       length rects @?= 1
@@ -2041,7 +2041,7 @@ inlineCodeBackgroundTests =
       assertBool (show (rects, map emBox marks)) (not (any (\d -> any (overlaps (emBox d)) rects) marks)),
     testCase "ruby on the next line does not touch the rectangle" $ do
       let style = replaceIn "lines = 30" "lines = 20" (replaceIn "line-pitch = \"15pt\"" "line-pitch = \"20pt\"" horizontalStyle) <> cbg
-      content <- miniPdf fakeProvider True style ("[code: abcdefghijklmnopqrstuvw]\n\n[ruby: 漢|かん]" <> T.replicate 10 "字" <> "\n") [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True style ("[code: abcdefghijklmnopqrstuvw]\n\n[ruby かん: 漢]" <> T.replicate 10 "字" <> "\n") [] >>= fmap BS.concat . inflateAll
       let rects = filledRects content
           readings = [d | d <- drawnGlyphs content, dSize d == "5"]
       length rects @?= 1
@@ -2163,7 +2163,7 @@ codeBlockRubyTests =
       lineOverhang False (10 * pt) (const 0) (lineOf [rubyBox KindRuby "漢|かん" [], rubyBox KindRuby "字|じ" [plainLook "body" (20 * pt)]])
         @?= Sp (round (15.6 * 65536 :: Rational)),
     testCase "a paragraph with ruby after a code block with a background: one grid line between, the reading off the background" $ do
-      let src = "```\na\n```\n\n[ruby: 漢|かん]字。\n"
+      let src = "```\na\n```\n\n[ruby かん: 漢]字。\n"
       (_, pl) <- layoutOk (horizontalStyle <> codeBg) src []
       firstLineSlot pl @?= Just (codeEnd pl + 1)
       content <- miniPdf fakeProvider True (horizontalStyle <> codeBg) src [] >>= fmap BS.concat . inflateAll
@@ -2174,13 +2174,13 @@ codeBlockRubyTests =
       (_, pl) <- layoutOk (horizontalStyle <> codeBg) "```\na\n```\n\n漢字。\n" []
       firstLineSlot pl @?= Just (codeEnd pl),
     testCase "a code block without background, band or border takes no space line" $ do
-      (_, pl) <- layoutOk horizontalStyle "```\na\n```\n\n[ruby: 漢|かん]字。\n" []
+      (_, pl) <- layoutOk horizontalStyle "```\na\n```\n\n[ruby かん: 漢]字。\n" []
       firstLineSlot pl @?= Just (codeEnd pl),
     testCase "kenten after a code block with a background takes a space line too" $ do
       (_, pl) <- layoutOk (horizontalStyle <> codeBg) "```\na\n```\n\n[kenten: 漢]字。\n" []
       firstLineSlot pl @?= Just (codeEnd pl + 1),
     testCase "vertical: the reading after a code block is off the background" $ do
-      let src = "```\na\n```\n\n[ruby: 漢|かん]字。\n"
+      let src = "```\na\n```\n\n[ruby かん: 漢]字。\n"
       content <- miniPdf fakeProvider True (pdfStyle <> codeBg) src [] >>= fmap BS.concat . inflateAll
       let ds = drawnGlyphs content
           sizeOf d = read (BC.unpack (dSize d)) :: Double
@@ -2194,15 +2194,15 @@ codeBlockRubyTests =
       length readings @?= 2
       assertBool (show (filledRects content, map vbox readings)) (not (any (\d -> any (overlaps (vbox d)) (filledRects content)) readings)),
     testCase "a code block that ends a column: the paragraph with ruby starts the next one, with no space line" $ do
-      (_, pl) <- layoutOk (fiveLines <> codeBg) "一。\n\n二。\n\n三。\n\n```\na\n```\n\n[ruby: 漢|かん]字。\n" []
+      (_, pl) <- layoutOk (fiveLines <> codeBg) "一。\n\n二。\n\n三。\n\n```\na\n```\n\n[ruby かん: 漢]字。\n" []
       case gridPages pl of
         [_, p2] -> take 1 [s | (s, SLine _) <- poSlots p2] @?= [0]
         ps -> assertFailure (show (map poSlots ps)),
     testCase "a blank line after a code block with a background takes the place of the space line (docs/adr ADR 0046)" $ do
-      (_, pl) <- layoutOk (horizontalStyle <> codeBg) "```\na\n```\n\n@blank-line\n\n[ruby: 漢|かん]字。\n" []
+      (_, pl) <- layoutOk (horizontalStyle <> codeBg) "```\na\n```\n\n@blank-line\n\n[ruby かん: 漢]字。\n" []
       firstLineSlot pl @?= Just (codeEnd pl + 1),
     testCase "two builds with ruby after a code block give the same bytes" $ do
-      let src = "```\na\n```\n\n[ruby: 漢|かん]字。\n"
+      let src = "```\na\n```\n\n[ruby かん: 漢]字。\n"
       a <- miniPdf fakeProvider True (horizontalStyle <> codeBg) src []
       b <- miniPdf fakeProvider False (horizontalStyle <> codeBg) src []
       assertBool "the same bytes" (a == b)
