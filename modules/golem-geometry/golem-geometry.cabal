@@ -18,6 +18,7 @@ library
   hs-source-dirs:   src
   exposed-modules:
     Golem.Geometry
+    Golem.Geometry.Along
     Golem.Geometry.Polygon
   build-depends:
     , base          >=4.20 && <4.21
@@ -30,7 +31,8 @@ test-suite golem-geometry-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    FlattenSpec
+  other-modules:    AlongSpec
+                    FlattenSpec
                     Inside
                     PathDataSpec
                     ReachSpec

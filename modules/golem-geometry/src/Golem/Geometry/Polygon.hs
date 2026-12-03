@@ -18,6 +18,7 @@ module Golem.Geometry.Polygon
     flattenPath,
     flattenPathWith,
     stripInside,
+    coversPoint,
     EdgeIndex,
     indexPolygons,
     reachInIndex,
@@ -120,6 +121,13 @@ winding es (px, py) = sum (map at es)
       | otherwise = 0
       where
         side = (bx - ax) * (py - ay) - (px - ax) * (by - ay)
+
+{- | Whether polygons cover a point by the fill rule, by the winding number
+of their edges round it (a point on an edge counts as the winding number
+gives it); the side of the border of a frame (root ADR 0525).
+-}
+coversPoint :: FillRule -> [[RPoint]] -> RPoint -> Bool
+coversPoint rule polys p = covered rule (winding (edgesOf polys) p)
 
 {- | The intervals of x whose points are inside the polygons by the fill
 rule at every y from the first to the second (the strip), in order;

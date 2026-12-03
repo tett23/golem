@@ -92,6 +92,8 @@ module Golem.Project.Style.Types
     FrameXFrom (..),
     FrameWrap (..),
     FrameDef (..),
+    LineStyleDef (..),
+    PathDef (..),
     OutlineDef (..),
     outlinePath,
     outlineProblem,
@@ -1286,7 +1288,9 @@ data MasterDef = MasterDef
     mdFolio :: !(Maybe (Text, Text)), -- position, format
     mdFolioCharacterStyle :: !(Maybe Text),
     -- | the text frames the master page puts on its pages, in the order written (root ADR 0438)
-    mdFrames :: ![Text]
+    mdFrames :: ![Text],
+    -- | the paths of [paths] the master page puts on its pages, in the order written (root ADR 0525)
+    mdPaths :: ![Text]
   }
   deriving stock (Eq, Show)
 
@@ -1320,8 +1324,25 @@ data FrameDef = FrameDef
     frWritingMode :: !(Maybe Text),
     frWrap :: !FrameWrap,
     -- | the text of a frame a master page puts (no expression)
-    frText :: !(Maybe Text)
+    frText :: !(Maybe Text),
+    -- | the line style of [line-styles] of its border (root ADR 0525)
+    frLineStyle :: !(Maybe Text)
   }
+  deriving stock (Eq, Show)
+
+{- | A line style of @[line-styles.<name>]@ (root ADR 0525): the keys of a
+rule spec that draw the line, its weight in sp (0.3pt by default), its
+swatch, and its style with the lengths resolved from the weight.
+-}
+data LineStyleDef = LineStyleDef {lsdWeight :: !Sp, lsdColor :: !(Maybe Text), lsdStyle :: !RuleStyle}
+  deriving stock (Eq, Show)
+
+{- | A path of @[paths.<name>]@ (root ADR 0525): its path in sp, y going
+down from the top of the trimmed page (none when the key path is not
+written, G03309), where its x is measured from, and the name of its line
+style.
+-}
+data PathDef = PathDef {pdPath :: !(Maybe Path), pdXFrom :: !FrameXFrom, pdLineStyle :: !(Maybe Text)}
   deriving stock (Eq, Show)
 
 {- | An outline of @[outlines.<name>]@ (root ADR 0464): its path in the
@@ -1878,6 +1899,9 @@ data Style = Style
     stMasters :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
+    -- | the line styles and the paths by their names (root ADR 0525)
+    stLineStyles :: !(Map Text LineStyleDef),
+    stPaths :: !(Map Text PathDef),
     -- | the outlines of figures by their names (root ADR 0464)
     stOutlines :: !(Map Text OutlineDef),
     -- | [toc] leader: "dots" or "none" (golem-driver ADR 0009)
@@ -1943,6 +1967,8 @@ defaultStyle =
       stSwatches = Map.empty,
       stMasters = Map.empty,
       stFrames = Map.empty,
+      stLineStyles = Map.empty,
+      stPaths = Map.empty,
       stOutlines = Map.empty,
       stTocLeader = "dots",
       stPrintingsFormat = Nothing,
@@ -2648,9 +2674,10 @@ instance FromValue MasterDef where
     rh <- optKey "running-head"
     fo <- optKey "folio"
     frames <- fromMaybe [] <$> optKey "frames"
+    paths <- fromMaybe [] <$> optKey "paths"
     let pc (PosContent a b _) = (a, b)
         cs (PosContent _ _ n) = n
-    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames)
+    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames paths)
 
 {- | A text frame (root ADR 0438). A width or a height of 0 is wrong at its
 value; the path is read in its unit. Which keys of the shape are written
@@ -2683,7 +2710,8 @@ instance FromValue FrameDef where
       Text' _ "around" -> pure FrameWrapAround
       v -> failAt (valueAnn v) "wrap は none か around です"
     text <- optKey "text"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text)
+    lineStyle' <- optKey "line-style"
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text lineStyle')
     where
       positive v = do
         DimV d <- fromValue v
@@ -2691,6 +2719,37 @@ instance FromValue FrameDef where
           Abs n | n <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
           Zw r | r <= 0 -> failAt (valueAnn v) "フレームの幅と高さは 0 より大きい長さです"
           _ -> pure d
+
+{- | A line style (root ADR 0525): weight, color, style, dash and gap as
+in a rule spec, read by 'lineKeys'; any other key is unknown (G03006).
+-}
+instance FromValue LineStyleDef where
+  fromValue = parseTableFromValue $ do
+    LineKeys weight' color styleOf dashOf gapOf <- lineKeys False
+    let abs' = fmap (\case Abs x -> x; Zw _ -> 0)
+        w = fromMaybe defaultRuleWeight (abs' weight')
+    pure (LineStyleDef w color (lineStyle w styleOf (abs' dashOf) (abs' gapOf)))
+
+{- | A path of [paths] (root ADR 0525): path read in its unit (G03006 when
+it cannot be read), x-from and line-style; a missing path is G03309 in
+the checks of the style.
+-}
+instance FromValue PathDef where
+  fromValue = parseTableFromValue $ do
+    unitText <- optKeyOf "unit" $ \case
+      Text' l t -> either (\_ -> failAt l ("パスの unit は mm、pt、Q のどれかです: " <> T.unpack t)) pure (pathUnit (Just t))
+      v -> failAt (valueAnn v) "パスの unit は文字列で書きます"
+    let unit = fromMaybe L.Mm unitText
+    path <- optKeyOf "path" $ \case
+      Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readStylePath unit t)
+      v -> failAt (valueAnn v) "パスは文字列で書きます"
+    xFrom <- optKeyOf "x-from" $ \case
+      Text' _ "left" -> pure FromLeft
+      Text' _ "inside" -> pure FromInside
+      Text' _ "outside" -> pure FromOutside
+      v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
+    lineStyle' <- optKey "line-style"
+    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle')
 
 instance FromValue Swatch where
   fromValue = parseTableFromValue $ do
@@ -3066,6 +3125,9 @@ instance FromValue Style where
     masters <- fromMaybe Map.empty <$> optKey "masters"
     -- the text frames (root ADR 0438)
     frames <- fromMaybe Map.empty <$> optKey "frames"
+    -- the line styles and the paths (root ADR 0525)
+    lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
+    paths <- fromMaybe Map.empty <$> optKey "paths"
     -- the outlines of figures (root ADR 0464)
     outlines <- fromMaybe Map.empty <$> optKey "outlines"
     (_ :: Maybe VerseV) <- optKey "verse"
@@ -3131,6 +3193,8 @@ instance FromValue Style where
           stSwatches = swatches,
           stMasters = masters,
           stFrames = frames,
+          stLineStyles = lineStyles,
+          stPaths = paths,
           stOutlines = outlines,
           stTocLeader = fromMaybe (stTocLeader d) leader,
           stPrintingsFormat = fromMaybe Nothing printingFormat,

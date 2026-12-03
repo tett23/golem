@@ -235,9 +235,9 @@ boxMarks vertical rect bp isFirst isLast =
           | square -> [(sw, m) | m <- ruleMarks (Just sw) (boxBands vertical rect t style (bpSides bp))]
           | otherwise ->
               let stroke = case style of
-                    RuleDashed d g -> P.LineStroke (G.solidStroke t) [d, g]
-                    RuleDotted g -> P.LineStroke (G.Stroke t G.RoundCap G.MiterJoin) [0, t + g]
-                    _ -> P.LineStroke (G.solidStroke t) []
+                    RuleDashed d g -> P.LineStroke (G.solidStroke t) [d, g] 0
+                    RuleDotted g -> P.LineStroke (G.Stroke t G.RoundCap G.MiterJoin) [0, t + g] 0
+                    _ -> P.LineStroke (G.solidStroke t) [] 0
                in [(sw, P.Saved (P.SetColor sw : [P.StrokedPath stroke (Path [SubPath start (if closed then dropClosing start segs else segs) closed]) | SubPath start segs closed <- boxBorderRuns vertical rect cs (bpSides bp)]))]
         Nothing -> []
    in (background, border)

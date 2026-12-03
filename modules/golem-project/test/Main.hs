@@ -53,6 +53,7 @@ import OutlinesSpec qualified
 import OutputCharsSpec qualified
 import ParagraphPitchSpec qualified
 import PathDataSpec qualified
+import PathsSpec qualified
 import PositionSpec qualified
 import SharedValuesSpec qualified
 import SignedDimSpaceSpec qualified
@@ -996,6 +997,7 @@ tests =
       ColophonSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
+      PathsSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,
       GenericFontsSpec.tests,
