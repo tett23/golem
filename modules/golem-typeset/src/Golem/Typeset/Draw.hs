@@ -1724,7 +1724,7 @@ drawColumn env p =
         [ let pageTa = typeAreaFor geom n
               (paper, area) = turnedFrame geom t pageTa pf
               imageR = imageRect geom paper area 0 pf
-              captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
+              captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
               onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
            in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), (P.turnRect t pageTa imageR, pf), map onPage captions)
         | (_, SPageFigure fid) <- poSlots p,
@@ -2049,22 +2049,22 @@ headingLineAt env k hb j sl =
 placedFigures :: PageOutAt Sp -> [(Sp, Int)]
 placedFigures p = [(slot, fid) | (slot, s) <- poSlots p, fid <- case s of SFigure f -> [f]; SWrapped f -> [f]; _ -> []]
 
-{- line j of a caption: from the top of the grid line after the image,
-j caption pitches on, at the top of its lines (golem-driver ADR 0010) -}
+{- line j of a caption: from the top of the grid line of its first line,
+after the image or before it (root ADR 0509), j caption pitches on, at the
+top of its lines (golem-driver ADR 0010) -}
 captionLineAt :: DrawEnv -> Sp -> PlacedFigure -> Int -> Sp
 captionLineAt env slot pf j =
   let cs = pfCaptionSize pf
-      top = figureStart env slot pf + fromIntegral (pfImageLines pf) * pgLinePitch geom + fromIntegral (j :: Int) * pfCaptionPitch pf
+      top = figureStart env slot pf + pfCaptionOffset pf + fromIntegral (j :: Int) * pfCaptionPitch pf
    in top + (if vertical then Sp (unSp cs `div` 2) else zwToSp cs baselineRatio)
   where
-    geom = deGeom env
     vertical = pgVertical (deGeom env)
 
--- caption lines start where the image starts (golem-driver ADR 0005)
+-- caption lines start where the image starts (golem-driver ADR 0005), or past it and the gap beside it (root ADR 0509)
 captionIndent :: DrawEnv -> Rect -> PlacedFigure -> Sp
 captionIndent env ta pf
   | pfWrap pf == Just WrapEnd = (if vertical then rectH ta else rectW ta) - pfAlong pf
-  | otherwise = 0
+  | otherwise = pfCaptionStart pf
   where
     vertical = pgVertical (deGeom env)
 

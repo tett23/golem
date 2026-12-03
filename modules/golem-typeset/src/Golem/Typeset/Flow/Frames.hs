@@ -555,13 +555,16 @@ imageRectAt geom paper ta d pf =
       atEnd = case pfWrap pf of
         Just WrapEnd -> True
         Just WrapStart -> False
-        Nothing -> along < pfFullAlong pf && nearerEnd (pgVertical geom) paper ta
+        -- an image with its caption beside it is at the start (root ADR 0509)
+        Nothing -> along < pfFullAlong pf && pfCaptionAt pf /= FigCaptionSide && nearerEnd (pgVertical geom) paper ta
+      -- the image after a caption above it (root ADR 0509)
+      d' = d + pfImageOffset pf
    in if pgVertical geom
         then
-          let right = rectX ta + rectW ta - d
+          let right = rectX ta + rectW ta - d'
            in Rect (right - across) (if atEnd then rectY ta else rectY ta + rectH ta - along) across along
         else
-          let top = rectY ta + rectH ta - d
+          let top = rectY ta + rectH ta - d'
            in Rect (if atEnd then rectX ta + rectW ta - along else rectX ta) (top - across) along across
 
 {- | Whether the end of the lines of an area is nearer the edge of the

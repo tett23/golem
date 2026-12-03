@@ -1858,6 +1858,10 @@ data Style = Style
     -- | [tables] caption-position: the side of the captions of tables (docs/adr/0262)
     stTableCaption :: !CaptionPosition,
     stWrapGap :: !Dim,
+    -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them, by their names (root ADR 0509)
+    stFigureCaptionPosition :: !Text,
+    stFigureCaptionAlign :: !Text,
+    stFigureCaptionGap :: !Dim,
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
     stMasters :: !(Map Text MasterDef),
@@ -1919,6 +1923,9 @@ defaultStyle =
       stTableNumber = "表{chapter}-{n}",
       stTableCaption = CaptionAbove,
       stWrapGap = Zw 1,
+      stFigureCaptionPosition = "below",
+      stFigureCaptionAlign = "start",
+      stFigureCaptionGap = Abs 0,
       stIntent = Nothing,
       stSwatches = Map.empty,
       stMasters = Map.empty,
@@ -2836,7 +2843,8 @@ instance FromValue CodeSec where
           [] -> pure cs
     pure (CodeSec (CodeStyle (fromMaybe (cdNumber d) number) (fromMaybe False ln) lnc hl added removed (fromMaybe "" wm) (fromMaybe "" cont) colors))
 
-data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text)
+-- | [figures]: number, wrap-gap, color, caption-position, caption-align and caption-gap (root ADR 0509).
+data Figures = Figures (Maybe Text) (Maybe Dim) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Dim)
 
 {- | The side of the captions of tables (docs/adr/0262): above is before
 the table (on its right in vertical text), below after it (on its left).
@@ -2851,7 +2859,7 @@ instance FromValue TablesSec where
   fromValue = parseTableFromValue (TablesSec <$> optKey "number" <*> enumKey "caption-position" captionPositionValues)
 
 instance FromValue Figures where
-  fromValue = parseTableFromValue (Figures <$> optKey "number" <*> dimKey "wrap-gap" <*> optKey "color")
+  fromValue = parseTableFromValue (Figures <$> optKey "number" <*> dimKey "wrap-gap" <*> optKey "color" <*> enumKey "caption-position" figureCaptionPositionValues <*> enumKey "caption-align" figureCaptionAlignValues <*> dimKey "caption-gap")
 
 -- | The retired [verse] (docs/adr ADR 0005, 0006): an error that names its replacement.
 data VerseV
@@ -3018,7 +3026,7 @@ instance FromValue Style where
     -- the endnotes (root ADR 0412)
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"
     side <- optKey "sidenotes"
-    Figures fnum fgap fcolor <- fromMaybe (Figures Nothing Nothing Nothing) <$> optKey "figures"
+    Figures fnum fgap fcolor fcpos fcalign fcgap <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
     TablesSec tnum tcap <- fromMaybe (TablesSec Nothing Nothing) <$> optKey "tables"
     ColorSec intent swatches <- fromMaybe (ColorSec Nothing Map.empty) <$> optKey "color"
     masters <- fromMaybe Map.empty <$> optKey "masters"
@@ -3080,6 +3088,9 @@ instance FromValue Style where
           stTableNumber = fromMaybe (stTableNumber d) tnum,
           stTableCaption = if tcap == Just "below" then CaptionBelow else CaptionAbove,
           stWrapGap = fromMaybe (stWrapGap d) fgap,
+          stFigureCaptionPosition = fromMaybe (stFigureCaptionPosition d) fcpos,
+          stFigureCaptionAlign = fromMaybe (stFigureCaptionAlign d) fcalign,
+          stFigureCaptionGap = fromMaybe (stFigureCaptionGap d) fcgap,
           stIntent = T.unpack <$> intent,
           stSwatches = swatches,
           stMasters = masters,
