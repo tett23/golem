@@ -7,7 +7,6 @@ that removes escapes is checked with the escapes it may remove made text
 module Golem.Fmt
   ( preprocess,
     formatTable,
-    format,
     formatWith,
     FormatResult (..),
     astFingerprintWith,
@@ -78,15 +77,10 @@ astFingerprintWith p src =
       | otherwise = c : quoted delimiter rest
     quoted _ [] = []
 
-{- | Formats a source. The AST of the preprocessed source is what every
-rule must keep.
--}
-format :: Text -> FormatResult
-format = formatWith []
-
 {- | Formats a source of a project whose plugins override the inline
 commands named: the old notation of those of ruby and index is left as it
-is (root ADR 0511).
+is (root ADR 0511). The AST of the preprocessed source is what every rule
+must keep.
 -}
 formatWith :: [Text] -> Text -> FormatResult
 formatWith overridden src0 =
