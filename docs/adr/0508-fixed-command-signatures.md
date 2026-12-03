@@ -1,6 +1,6 @@
 # ADR 0508: コマンドのシグネチャを固定し、引数の数や字で役割を変えない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

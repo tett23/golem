@@ -110,6 +110,12 @@ To abandon an ADR, set its status to `discarded` and record the reason in [docs/
 Do not commit an ADR until it has been reviewed.
 A proposal can only be revised until it is committed.
 
+### Command signatures
+
+An ADR that adds a built-in command or changes the arguments of one writes the signature of the command in its 「実装すること」 section and shows that the signature meets points 1 to 5 of 「コマンドのシグネチャの固定」 in the 「設計原則」 section of [docs/specifications.md](./docs/specifications.md) ([docs/adr/0508](./docs/adr/0508-fixed-command-signatures.md)).
+The signature gives the role of each positional argument, keyword argument and prose slot, and the default value used when one is omitted.
+Nothing checks the principle automatically, so the review of the ADR checks it.
+
 ### Alloy models of the rules
 
 An ADR that adds or changes rules covered by an Alloy model (`docs/<module>/models/`) fixes the model, runs it again, and writes the incompatible pairs of rules and their smallest examples in the README of the model and in the test design of the ADR.
