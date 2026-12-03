@@ -5638,8 +5638,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # snapshot comparison; ci-checks.sh itself reports the real steps.
 # Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
 # Root ADR 0500 adds the check of the watchdog of the threaded suites of
-# golem-driver.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' "$WORK/out" |
+# golem-driver. Root ADR 0520 adds the check of the debug RTS of the suites
+# under the watchdog, and golem-test-support-debug-rts-test.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'linked with the debug RTS' -e 'golem-test-support:test:golem-test-support-debug-rts-test' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -6863,6 +6864,46 @@ for nt in modules/golem-cli/test/Main.hs modules/golem-driver/test/PdfMain.hs; d
     ng "root ADR 0521 I1: $nt runs watchTests 300 (localOption (NumThreads 1) tests)"
   fi
 done
+
+# ---------------------------------------------------------------- root ADR 0520
+# debug-rts.sh: the packages whose test directory uses watchTests, and the
+# lines of cabal.project.local that build them with the flag debug-rts and
+# -debug. R520 is a tree of modules: a uses watchTests in a nested test
+# file, b names it only inside a longer word, c has no test directory.
+R520=$WORK/r520
+mkdir -p "$R520/a/test/Sub" "$R520/b/test" "$R520/c/src"
+printf 'main = defaultMain (watchTests 300 tests)\n' >"$R520/a/test/Sub/Main.hs"
+printf 'main = notwatchTestsAtAll\n' >"$R520/b/test/Main.hs"
+printf 'watchTests\n' >"$R520/c/src/A.hs"
+: >"$WORK/in"
+run sh "$HERE/debug-rts.sh" packages "$R520"
+expect "root ADR 0520: the packages are golem-test-support and those whose tests use watchTests" 0 "a
+golem-test-support"
+run sh "$HERE/debug-rts.sh" config "$R520"
+expect "root ADR 0520: the flag of golem-test-support and -debug for each package" 0 "-- written by scripts/ci/debug-rts.sh (root ADR 0520)
+constraints: golem-test-support +debug-rts
+package a
+  ghc-options: -debug
+package golem-test-support
+  ghc-options: -debug"
+run sh "$HERE/debug-rts.sh" packages "$WORK/no-such-modules"
+expect "root ADR 0520: no directory of modules" 1
+run sh "$HERE/debug-rts.sh" other "$R520"
+expect "root ADR 0520: an unknown command" 2
+run sh "$HERE/debug-rts.sh" packages
+expect "root ADR 0520: the packages of the repository under the watchdog" 0 "golem-cli
+golem-driver
+golem-emet
+golem-test-support"
+# the runners of the tests and cache-dist, whose dist-newstyle they
+# restore, write the lines; the runners of the outputs do not
+if [ "$(grep -c 'run: sh scripts/ci/debug-rts.sh config >> cabal.project.local' "$CI_YML")" = 2 ] &&
+  ci_step "name: The debug RTS for the suites under the watchdog (root ADR 0520)" | grep -qxF '        if: matrix.tests'; then ok; else
+  ng "root ADR 0520: ci.yml writes the lines of debug-rts.sh on the runners of the tests and in cache-dist"
+fi
+if ci_step "name: The suites under the watchdog are linked with the debug RTS (root ADR 0520)" | grep -qF 'sh scripts/ci/debug-rts.sh packages'; then ok; else
+  ng "root ADR 0520 A1: ci.yml checks that the suites under the watchdog are linked with the debug RTS"
+fi
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

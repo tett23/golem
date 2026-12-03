@@ -54,8 +54,7 @@ main = lookupEnv "GOLEM_WATCHDOG_CHILD" >>= maybe allTests watchdogChild
 allTests :: IO ()
 allTests =
   defaultMain $
-    testGroup
-      "golem-test-support"
+    testGroup "golem-test-support" $
       [ needsToolTests,
         optionalToolTests,
         requiredByEnvTests,
@@ -74,6 +73,7 @@ allTests =
         cssCascadeTests,
         packageDirectoryTests
       ]
+        <> debugRtsTests
 
 -- | enterPackageDirectory on the native target (docs/adr/0293 A5).
 packageDirectoryTests :: TestTree
@@ -572,7 +572,8 @@ listedBy mode = do
   err <- abortedWith mode ["watchdog: \"g/waits\" has run for more than 3 seconds of wall-clock time", "watchdog: the Haskell runtime last ran a thread"] ""
   let ls = lines err
       pids = [read p | l <- ls, Just p <- [stripPrefix startedPrefix l], all isDigit p, not (null p)]
-      between = takeWhile (/= "watchdog: aborting the process") (drop 1 (dropWhile (not . ("watchdog: the Haskell runtime last ran a thread" `isPrefixOf`)) ls))
+      -- the line of the Haskell threads of root ADR 0520 follows the lines of 0501 when the flag debug-rts is on
+      between = takeWhile (\l -> l /= "watchdog: aborting the process" && not (haskellThreadsPrefix `isPrefixOf` l)) (drop 1 (dropWhile (not . ("watchdog: the Haskell runtime last ran a thread" `isPrefixOf`)) ls))
       ours l = any (`isPrefixOf` l) ["watchdog: child ", "watchdog: thread ", "watchdog: no child process", "watchdog: no /proc"] || " are not listed" `isSuffixOf` l
   assertBool ("the line of the abort is not the last:\n" <> err) (last ls == "watchdog: aborting the process")
   assertBool ("a line of root ADR 0501 out of its place:\n" <> err) (length (filter ours ls) == length (filter ours between))
@@ -640,3 +641,27 @@ watchdogListingTests =
         (_, between, err) <- listedBy "child"
         between @?= ["watchdog: no /proc, so the processes are not listed"]
         assertBool err (not (any (\l -> "watchdog: child " `isPrefixOf` l || "watchdog: thread " `isPrefixOf` l) (lines err)))
+
+-- * the Haskell threads with the debug RTS (root ADR 0520)
+
+-- | The beginning of the line that the watchdog writes after those of root ADR 0501 with the flag debug-rts.
+haskellThreadsPrefix :: String
+haskellThreadsPrefix = "watchdog: the Haskell threads"
+
+{- | With the flag debug-rts, the suite is linked with -debug, and the
+watchdog says after the lines of root ADR 0501 that it cannot list the
+Haskell threads of this suite, which is not -threaded; the threaded
+runtime is tested in golem-test-support-debug-rts-test (root ADR 0520
+I1). With the flag off, the tests of 0117 and 0501 above check I2.
+-}
+debugRtsTests :: [TestTree]
+#ifdef GOLEM_DEBUG_RTS
+debugRtsTests =
+  [ testCase "root ADR 0520: the watchdog of a suite that is not -threaded says that the Haskell threads are not listed, then aborts" $ do
+      err <- abortedWith "waits" ["watchdog: \"g/waits\" has run for more than 3 seconds of wall-clock time"] "by printAllThreads"
+      let ls = lines err
+      drop (length ls - 2) ls @?= ["watchdog: the Haskell threads are not listed: the runtime is not threaded, and cannot be paused", "watchdog: aborting the process"]
+  ]
+#else
+debugRtsTests = []
+#endif

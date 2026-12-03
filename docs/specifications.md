@@ -845,6 +845,19 @@ N は全角の数字も半角の数字も読む。
   `<名前>`、`<状態>`、`<wchan>` の値を読めないときは `?` と書く。
   子の `stat` を読めないときは、その子の行を書かない。
   `/proc/self/stat` を開けないとき（macOS など）は、`watchdog: no /proc, so the processes are not listed` の一行だけを書く。
+  golem-test-support の cabal のフラグ `debug-rts`（既定は無効）を有効にすると、見張りは、子のプロセスとスレッドの行の後、`watchdog: aborting the process` の行の前に、Haskell のスレッドの一覧を書く（[root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md)）。
+  見張りは、`rts_pause` で Haskell のランタイムを止め、`watchdog: the Haskell threads, by printAllThreads of the debug RTS:` の行を書き、debug の RTS の `printAllThreads` でスレッドごとの番号、状態、止まっている理由を書く。
+  `rts_pause` が 10 秒で戻らないときは、一覧の代わりに `watchdog: the Haskell threads are not listed: the runtime did not pause in 10 seconds` を書いて止める。
+  `-threaded` でないスイートでは、ランタイムを止められないので、一覧の代わりに `watchdog: the Haskell threads are not listed: the runtime is not threaded, and cannot be paused` を書く。
+  `printAllThreads` は debug の RTS にだけあるので、フラグを有効にしたときは、見張りを使うスイートを `-debug` でリンクする。
+  フラグを無効にした見張りの動きと出力は、フラグが無かったときと同じである。
+  CI は、テストのランナーと cache-dist で、見張りを使うスイートをフラグを有効にして debug の RTS で組む。
+  `scripts/ci/debug-rts.sh config` が、`constraints: golem-test-support +debug-rts` の行と、`watchTests` を使うテストを持つパッケージ（golem-cli、golem-driver、golem-emet、golem-test-support）ごとの `ghc-options: -debug` の行を書き、CI はそれを `cabal.project.local` に足す。
+  `ghc-options` はパッケージの全体に効くので、テストのランナーでは、同じパッケージの実行ファイル（golem-cli の golem など）も debug の RTS でリンクされる。
+  そのため、出力を組むランナーにはこの行を足さない。
+  テストのランナーは、ビルドの後に、これらのパッケージのスイートの実行ファイルが `printAllThreads` を持つこと、つまり debug の RTS でリンクされたことを `nm` で確かめる。
+  ローカルの開発とリリースの成果物は、フラグを有効にしない。
+  フラグを有効にしたときだけ組むスイート golem-test-support-debug-rts-test（`-threaded`）が、上限を 2 秒にして眠るテストで一覧が出ることと、`rts_pause` が戻らないときに一覧なしで止まることを確かめる。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
   golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）も、木の全体を `watchTests 300` で包む（aarch64 の CI で golem-driver-output-test が一度止まり、四つは同じ RTS の設定を持つため。[docs/adr/0500](adr/0500-watch-the-threaded-driver-test-suites.md)）。
   CI の `scripts/ci/driver-watchdog.sh` が、四つの `main =` の行に `watchTests 300` があることを確かめる。

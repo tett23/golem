@@ -309,6 +309,13 @@ jobs:
       - name: The test wrapper for every cabal command (docs/adr/0037)
         run: |
           printf -- '-- written by ci.yml (docs/adr/0037)\ntest-wrapper: %s/scripts/ci/suite-timeout.sh\n' "$PWD" >> cabal.project.local
+      # the suites under the watchdog with the flag debug-rts and the debug
+      # RTS, so that the watchdog writes every Haskell thread before it
+      # aborts; on the runners of the tests alone, so that the outputs are
+      # made by a golem without it (root ADR 0520)
+      - name: The debug RTS for the suites under the watchdog (root ADR 0520)
+        if: matrix.tests
+        run: sh scripts/ci/debug-rts.sh config >> cabal.project.local
       - name: Image and GHC directory for the cache keys (docs/adr/0009)
         run: |
           # ImageOS is set on the runner, not in the env context
@@ -455,6 +462,25 @@ jobs:
       # run their tests under watchTests 300 (root ADR 0500)
       - name: The threaded suites of golem-driver are under the watchdog (root ADR 0500)
         run: sh scripts/ci/driver-watchdog.sh
+      # each suite of the runner in a package of debug-rts.sh packages is
+      # linked with the debug RTS, which alone has printAllThreads (root
+      # ADR 0520 A1)
+      - name: The suites under the watchdog are linked with the debug RTS (root ADR 0520)
+        if: matrix.tests
+        env:
+          SUITES: ${{ matrix.suites }}
+        run: |
+          PACKAGES=" $(sh scripts/ci/debug-rts.sh packages | tr '\n' ' ') "
+          for t in $(sh scripts/ci/test-suites.sh "$SUITES"); do
+            case "$PACKAGES" in *" ${t%%:*} "*) ;; *) continue ;; esac
+            # grep -c reads all of nm, which grep -q under pipefail would cut
+            if nm "$(cabal list-bin -v0 "$t")" | grep -cw printAllThreads >/dev/null; then
+              echo "$t: linked with the debug RTS"
+            else
+              echo "$t: not linked with the debug RTS" >&2
+              exit 1
+            fi
+          done
       # golem-doc, the semantic IR and the plugin ABI, depends on none of
       # the packages split from it, and golem-bibliography and
       # golem-numerals do not depend on golem-doc (docs/adr/0173)
@@ -784,6 +810,11 @@ jobs:
       - name: The test wrapper for every cabal command (docs/adr/0037)
         run: |
           printf -- '-- written by ci.yml (docs/adr/0037)\ntest-wrapper: %s/scripts/ci/suite-timeout.sh\n' "$PWD" >> cabal.project.local
+      # the suites under the watchdog with the flag debug-rts and the debug
+      # RTS, as on the runners of the tests, which restore this
+      # dist-newstyle (root ADR 0520)
+      - name: The debug RTS for the suites under the watchdog (root ADR 0520)
+        run: sh scripts/ci/debug-rts.sh config >> cabal.project.local
       - name: Image and GHC directory for the cache keys (docs/adr/0009)
         run: |
           # ImageOS is set on the runner, not in the env context
