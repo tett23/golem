@@ -1,6 +1,6 @@
 # ADR 0527: 画像をフレームの中身にし、InDesign と同じくフレームに合わせる
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"画像を中身にするフレーム","by":["docs/adr/0531-content-variables-declared-by-set.md"],"kind":"supplement"}]
 
 ## 文脈
 

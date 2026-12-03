@@ -1,6 +1,6 @@
 # ADR 0391: 原稿の変数の宣言を @set に戻す
 
-Status: accepted
+Status: superseded [{"part":null,"by":["docs/adr/0531-content-variables-declared-by-set.md"],"kind":"supplement"}]
 
 ## 文脈
 

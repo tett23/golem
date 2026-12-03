@@ -75,6 +75,8 @@ cfg0 =
       hcRubyGroupAlign = "space-between",
       hcRubyBaseSpacing = "center",
       hcRubyReadingStyle = Nothing,
+      hcRubyBaseTracking = 0,
+      hcTcyTracking = 0,
       hcBreakKinds = Set.empty,
       hcNoBreak = False,
       hcLists = Nothing,
@@ -824,7 +826,23 @@ tests =
             @?= "<p><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby></p>\n",
         testCase "mono ruby has one rt per segment" $
           bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢"] (Just "かん"), RubySegment [Text (at 2) "字"] (Just "じ")]]])
-            @?= "<p><ruby class=\"mono\">漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n"
+            @?= "<p><ruby class=\"mono\">漢<rp>（</rp><rt>かん</rt><rp>）</rp>字<rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n",
+        -- root ADR 0507: the tracking inside a ruby and a tate-chu-yoko
+        testCase "root ADR 0507: a base-tracking puts the base of each segment in a span of its own" $ do
+          let cfg = cfg0 {hcRubyBaseTracking = 100}
+          bodyA cfg (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢"] (Just "かん"), RubySegment [Text (at 2) "字"] (Just "じ")]]])
+            @?= "<p><ruby class=\"mono\"><span class=\"ruby-base\">漢</span><rp>（</rp><rt>かん</rt><rp>）</rp><span class=\"ruby-base\">字</span><rp>（</rp><rt>じ</rt><rp>）</rp></ruby></p>\n"
+          cssLines ".ruby-base" cfg @?= [".ruby-base { letter-spacing: 0.1em; }"],
+        testCase "root ADR 0507: no base-tracking, no reading tracking and no tracking anywhere write nothing" $ do
+          cssLines ".ruby-base" cfg0 @?= []
+          cssLines "rt { letter" cfg0 @?= []
+          cssLines ".tcy {" cfg0 @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }"],
+        testCase "root ADR 0507: with a tracking in a style, the reading and a tate-chu-yoko do not inherit it" $ do
+          let cfg = cfg0 {hcParaStyles = Map.insert "body" plainPara {hpsFeatures = noFeatures {hfTracking = Just 50}} (hcParaStyles cfg0)}
+          cssLines "rt { letter" cfg @?= ["rt { letter-spacing: 0; }"]
+          cssLines ".tcy {" cfg @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }", ".tcy { letter-spacing: 0; }"],
+        testCase "root ADR 0507: the tracking of [composition.tate-chu-yoko] is the letter-spacing of the tate-chu-yoko" $
+          cssLines ".tcy {" cfg0 {hcTcyTracking = -50} @?= [".tcy { text-combine-upright: all; -epub-text-combine: horizontal; }", ".tcy { letter-spacing: -0.05em; }"]
       ],
     testCase "kenten is a span with the class of its shape" $
       bodyA cfg0 (bookOf [para 0 [Kenten (at 1) (Just "dot") [txt "傍点"]]]) @?= "<p><span class=\"kenten kenten-dot\">傍点</span></p>\n",

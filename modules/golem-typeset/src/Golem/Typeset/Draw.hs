@@ -35,7 +35,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), placeRubyAtEdges, rubyStyleWith)
+import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, clusterGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
 import Golem.Length
@@ -56,7 +56,7 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), Grid (..), GridAlignment (..), HiddenFolio (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), Grid (..), GridAlignment (..), HiddenFolio (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
@@ -71,7 +71,7 @@ import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.RuleShape (ruleMarks, ruleShapes, ruleThinnest)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
-import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit)
+import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -804,11 +804,29 @@ syntheticOf look latin = if latin then lkLatinSynthetic look else lkSynthetic lo
 
 -- glyph marks of a text in a look starting at a point, and the glyphs used
 runAt :: DrawEnv -> Look -> Bool -> Bool -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
-runAt env look v rotated scale = runAtSqueezed env look v rotated scale 1000
+runAt env look v rotated scale = runAtSqueezed env look v rotated scale 1000 (lookTracking look)
 
--- 'runAt' with the glyphs placed along the line at a scale in permille of their advances (golem-driver ADR 0045)
-runAtSqueezed :: DrawEnv -> Look -> Bool -> Bool -> Int -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
-runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
+{- | The tracking of a look after a cluster of @ characters, for each of
+its characters, as the boxes count it (docs/adr/0020).
+-}
+lookTracking :: Look -> Int -> Sp
+lookTracking look n = Sp (round (fromIntegral n * unSp (fromIntegral (lkTracking look) * lkSize look) % 1000))
+
+{- | Whether each glyph of a shaped text ends its cluster: the space after a
+cluster goes after its last glyph (docs/adr/0020).
+-}
+clusterEnds :: Text -> [Shaped] -> [Bool]
+clusterEnds r shaped =
+  let starts = map shCluster shaped
+      nexts = drop 1 starts <> [T.length r]
+   in zipWith (/=) starts nexts
+
+{- | 'runAt' with the glyphs placed along the line at a scale in permille of
+their advances (golem-driver ADR 0045), and  n@ after each cluster
+of @ characters (root ADR 0507).
+-}
+runAtSqueezed :: DrawEnv -> Look -> Bool -> Bool -> Int -> Int -> (Int -> Sp) -> (Sp, Sp) -> Text -> ([P.Mark], [(P.FontRef, Int, Text, ClusterPart)])
+runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
   let size = lkSize look
       -- the baseline shift: up in horizontal text, right in vertical text (docs/adr/0020)
       shift = lkBaselineShift look
@@ -816,14 +834,11 @@ runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
       -- shaped with the features of the look; rotated Latin is shaped horizontally
       vv = v && not rotated
       shapingFor role r = (shapingForFonts fonts vv look (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = vv}
-      {- the tracking after the last glyph of each cluster, for each of its
-      characters, as the boxes count it (docs/adr/0020) -}
-      tr = fromIntegral (lkTracking look) * size
+      -- the gap after the last glyph of each cluster (docs/adr/0020)
       trackingAfter r shaped =
         let starts = map shCluster shaped
-            nexts = drop 1 starts <> [T.length r]
             cluster c = minimum (T.length r : filter (> c) starts) - c
-         in [if n /= c then Sp (round (fromIntegral (cluster c) * unSp tr % 1000)) else 0 | (c, n) <- zip starts nexts]
+         in [if ends then gapOf (cluster c) else 0 | (c, ends) <- zip starts (clusterEnds r shaped)]
       -- the stroke of synthetic bold of a side: Latin or Japanese (golem-driver ADR 0012)
       strokeOf latin s
         | synBold s = syntheticStroke (if latin then syntheticStrokeLatin else syntheticStrokeJa) size
@@ -888,8 +903,9 @@ runAtSqueezed env look v rotated scale squeeze (bx, by) txt =
 {- | A tate-chu-yoko in vertical text (golem-driver ADR 0045), its box of
 the size of its look from y0 down the line, centred on x_c across it:
 its text shaped horizontally and drawn upright in the horizontal fonts,
-side by side, without tracking, squeezed horizontally to the size when
-its advances are wider ('tcyFit'), and inside q and Q then, so that the
+side by side, the tracking of [composition.tate-chu-yoko] between two
+of its characters (root ADR 0507), squeezed horizontally to the size
+when its advances are wider ('tcyFit'), and inside q and Q then, so that the
 scale does not stay on the text after it. The centre of the string is
 on x_c, moved right by the baseline shift, and the centre of the em box
 of the Japanese face at the centre of the box: the baseline
@@ -900,11 +916,13 @@ tcyAt env look (xc, y0) txt =
   let s = lkSize look
       flat = look {lkTracking = 0, lkBaselineShift = 0}
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
-      advances = [unSp (toSp s (shAdvance g)) | (role, r, _) <- runsOf flat txt, g <- lfShape fonts (shapingFor role r) r]
+      -- the tracking inside, between two clusters, not after the last (root ADR 0507)
+      gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
       fit = tcyFit (unSp s) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
-      (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (left, base) txt
+      (marks, uses) = runAtSqueezed env flat False False (tfScale fit - 1000) (tfScale fit) (const gap) (left, base) txt
    in (if tfScale fit /= 1000 then [P.Saved marks] else marks, uses)
   where
     fonts = deFonts env
@@ -1210,11 +1228,14 @@ rubyPositionsFor env edges w c replacement =
         Just (ch, rest) | T.null rest -> toSp (lkSize lk) (lfAdvance fonts (shapingForFonts fonts vertical lk ch) ch)
         Just (ch, _) -> toSp (lkSize lk) (lfWordAdvance fonts (shapingForFonts fonts vertical lk ch) u)
         Nothing -> 0
-      baseAdv = zipWith advOf baseLooks baseUnits
-      readAdv = map (advOf rlook . T.singleton) (T.unpack rt)
-      -- the tracking after the box is outside the ruby (docs/adr/0370)
-      outer = Sp (round (toInteger (lkTracking look) * unSp (lkSize look) % 1000))
-      rp = placeRubyAtEdges edges (w - if snd edges then 0 else outer) (rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))) (if kind == KindRuby then MonoRuby else GroupRuby) baseAdv readAdv (bcEdgeStart c, bcEdgeEnd c + outer)
+      rstyle = rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))
+      -- the base-tracking between two base characters, the tracking of the reading between two reading characters (root ADR 0507)
+      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith advOf baseLooks baseUnits)
+      readAdv = trackInside (clusterGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt) (map (advOf rlook . T.singleton) (T.unpack rt))
+      {- the tracking after the box is outside the ruby (docs/adr/0370), and so
+      is the base-tracking after a segment that another follows (root ADR 0507) -}
+      outer = thousandths (lkTracking look) (lkSize look) + segmentGap rstyle (lkRubyFollowed look) (map lkSize baseLooks)
+      rp = placeRubyAtEdges edges (w - if snd edges then 0 else outer) rstyle (if kind == KindRuby then MonoRuby else GroupRuby) baseAdv readAdv (bcEdgeStart c, bcEdgeEnd c + outer)
    in (rt, rlook, baseLooks, baseUnits, baseAdv, rp)
 
 -- Recover the outer allowance only for ruby boxes at the physical edges.

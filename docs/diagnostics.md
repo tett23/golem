@@ -8184,11 +8184,12 @@ manifest.toml がありません
 ### 意味
 
 文字スタイルか段落スタイルの `kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` の値が正しくない。
+`[composition.ruby]` の `base-tracking` と `[composition.tate-chu-yoko]` の `tracking` の値が正しくないときも、`tracking` と同じくこのコードになる（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 `style.toml` の `[character-styles.<名前>]` と `[paragraph-styles.<名前>]` にも、ファイルの中の定義（`@style-def`）にも出る。
 `kerning = "optical"` もこのコードになる。
 オプティカルカーニングは v2 以降に回した。
 
-- メッセージ: `<欄> の値が正しくありません: <値>`。`tracking` の範囲の外では `（-1000 から 10000 までです）` を添える。`kerning = "optical"` は `v1 ではオプティカルカーニングを使えません（<文字スタイル|段落スタイル> <名前> の kerning）`。値の型の誤りは、`character-styles.<名前>.kerning には文字列を書きます（整数が書かれています）` のように文言の中に経路を書く（`@style-def` では経路は `kerning` だけになる）。そのほかの文言には誤った箇所の経路を添える。
+- メッセージ: `<欄> の値が正しくありません: <値>`。`tracking` と `base-tracking` の範囲の外では `（-1000 から 10000 までです）` を添える。`kerning = "optical"` は `v1 ではオプティカルカーニングを使えません（<文字スタイル|段落スタイル> <名前> の kerning）`。値の型の誤りは、`character-styles.<名前>.kerning には文字列を書きます（整数が書かれています）` のように文言の中に経路を書く（`@style-def` では経路は `kerning` だけになる）。そのほかの文言には誤った箇所の経路を添える。
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。`style.toml` の検査の位置は、直すべき値（`font`、`size`、`first-line-indent`、`based-on`、`color`、`kerning` など）の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置である。ファイルの中の定義は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
 - ADR: [docs/adr/0020](adr/0020-indesign-character-features.md)、`punctuation-width` は [ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が値の型の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
@@ -8197,6 +8198,7 @@ manifest.toml がありません
 - `kerning` に `metrics`、`japanese-equal-width`、`none` のほかの値を書いた。
 - `kerning = "optical"` と書いた。
 - `tracking` が -1000 から 10000 までの整数でない。
+- `[composition.ruby]` の `base-tracking` か `[composition.tate-chu-yoko]` の `tracking` が -1000 から 10000 までの整数でない。
 - `proportional-metrics` が真偽値でない。
 - `baseline-shift` が `"1pt"` や `"-0.25zw"` のような寸法として読めない。
 - `punctuation-width` が `"full-width"` でも `"font"` でもない。
