@@ -5,9 +5,9 @@ than caption-gap and a pitch more, the caption on the grid.
 module FigureCaptionSpec (figureCaptionTests) where
 
 import Control.Monad (forM_)
-import Golem.Doc.IR (FigureCaptionPosition (..))
+import Golem.Doc.IR (FigureCaptionPosition (..), FigureExtent (..))
 import Golem.Length (Sp (..))
-import Golem.Typeset.Flow.Figures (CaptionGeometry (..), captionGeometry, captionRoom, fitAcross, splitRanges)
+import Golem.Typeset.Flow.Figures (CaptionGeometry (..), captionGeometry, captionRoom, fitAcross, pageFigureRects, splitRanges)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -73,7 +73,38 @@ figureCaptionTests =
           map fst (take 1 parts) @?= [0]
           map snd (drop (n - 1) parts) @?= [across]
           and (zipWith (\(_, e) (s, _) -> e == s) parts (drop 1 parts)) @? show (w, h, n, l, parts)
-          all (\(s, e) -> s <= e && e - s <= room) parts @? show (w, h, n, l, room, parts)
+          all (\(s, e) -> s <= e && e - s <= room) parts @? show (w, h, n, l, room, parts),
+      testCase "root ADR 0509 I1: the halves of a spread split the image at the gutter, once, without overlap" $
+        forM_ [(iw, ih, ext) | iw <- [1 .. 4], ih <- [1 .. 4], ext <- [ExtentTrim, ExtentBleed]] $ \(iw, ih, ext) -> do
+          let ((lx, ly, lw, lh), (lcx, _, lcw, _)) = pageFigureRects page bleed ext True True (iw, ih)
+              ((rx, ry, rw, rh), (rcx, _, _, _)) = pageFigureRects page bleed ext True False (iw, ih)
+              -- where the gutter cuts the image, in its pixels from its start, on each page
+              leftCut = (lcx + lcw - lx) * iw / lw
+              rightCut = (rcx - rx) * iw / rw
+              msg = show (iw, ih, ext)
+          -- the same image on both pages, the right one moved by the width of a page
+          (ly, lw, lh) @?= (ry, rw, rh)
+          rx @?= lx - fst page
+          -- one cut inside the image: the left half is [0, c], the right [c, iw]
+          leftCut @?= rightCut
+          assertBool msg (leftCut > 0 && leftCut < iw),
+      testCase "root ADR 0509 I7: the image of a figure of extent covers its area and keeps its proportions" $
+        forM_ [(iw, ih, ext, spread) | iw <- [1 .. 4], ih <- [1 .. 4], ext <- [ExtentTrim, ExtentBleed], spread <- [False, True]] $ \(iw, ih, ext, spread) -> do
+          let ((x, y, w, h), _) = pageFigureRects page bleed ext spread True (iw, ih)
+              b = if ext == ExtentBleed then bleed else 0
+              areaW = (if spread then 2 * fst page else fst page) + 2 * b
+              msg = show (iw, ih, ext, spread)
+          assertBool msg (w / h == iw / ih)
+          assertBool msg (x <= negate b && y <= negate b && x + w >= negate b + areaW && y + h >= snd page + b)
+          -- covering, not more: one side fits the area exactly
+          assertBool msg (w == areaW || h == snd page + 2 * b),
+      testCase "root ADR 0509 I7: a tall image with extent=bleed covers the bleed and is cut above and below" $ do
+        let ((x, y, w, h), clip) = pageFigureRects (3, 4) 1 ExtentBleed False True (1, 4)
+        (x, w) @?= (-1, 5)
+        assertBool (show (y, h)) (y < -1 && y + h > 5)
+        clip @?= (-1, -1, 5, 6)
     ]
   where
+    page = (3, 4) :: (Rational, Rational)
+    bleed = 1 / 2 :: Rational
     splitCases = [(w, h, n, l) | w <- [1 .. 4 :: Int], h <- [1 .. 4 :: Int], n <- [2 .. 4], l <- [1 .. 4]]

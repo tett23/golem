@@ -951,6 +951,22 @@ PDF で、画像を行の送りの方向（横組みでは上から下、縦組�
 [code: split] は [code: wrap] とも [code: rotate] とも一緒に書けません（G02312）。
 HTML と EPUB では、分けずに一つの画像として置きます。
 
+写真のように、ページの端まで大きく見せたい図版には、[code: extent] か [code: spread] を書きます。
+
+```
+@figure images/sea.jpg alt="海" spread=true extent=bleed
+  夏の海。
+```
+
+[code: extent=trim] はページの仕上がりの寸法を、[code: extent=bleed] は塗り足しまでを覆います。
+図版は本文の無い一ページに置かれ、そのページには柱とノンブルを置きません。
+[code: spread=true] は、偶数のページと次の奇数のページの見開きに図版を置き、二ページを覆います。
+置くのは、図版を書いた位置の後で最初に始まる見開きです。
+画像は、縦横の比を保ったまま、ページを覆う大きさにし、はみ出す部分を切り落とします。
+キャプションは画像に重ねて、版面の始まりか終わりに置きます。
+単ページの本では、[code: spread] の図版を一ページに置き、警告（G07149）が出ます。
+HTML と EPUB では、ふつうの図版と同じく段の幅に置きます。
+
 大きく置きたい図版には、[code: rotate=true] を書きます。
 
 ```
@@ -968,7 +984,7 @@ PDF で、図版とキャプションを一緒に 90 度回し、本文のない
 [code: @page-break] を二つ以上続けて書いても同じです。
 白いページが要るときは、回した図版のページの次のページが奇数なら [code: @page-break verso] を、偶数なら [code: @page-break recto] を書きます。
 HTML と EPUB では回さずに置きます。
-[code: rotate=true] と [code: wrap] は一緒に書けず、エラー（G02087）になります。
+[code: rotate=true] と [code: wrap] は一緒に書けず、エラー（G02312）になります。
 
 @label cross-references
 ## 相互参照

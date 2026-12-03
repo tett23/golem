@@ -26,6 +26,8 @@ module Golem.Typeset.Flow.Figures
     captionRoom,
     splitRanges,
     figureParts,
+    pageFigureRects,
+    pageFigureSize,
     loadFigures,
     loadScreenFigures,
     figureDiagnostics,
@@ -75,7 +77,7 @@ import Golem.Project.Files (Files (..))
 import Golem.Project.PathData (outlineScale)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
@@ -182,12 +184,23 @@ placeFigure fe u fig content =
       sideImage = let (a, _, _) = fitOf (min alongSp lineLen) gridLines 0 in a
       sideMeasure = lineLen - sideImage - captionGap
       hasCaption = partRows (captionAt lineLen) > 0
-      written0 = fromMaybe (styleCaptionPosition style) (fpCaptionPosition placement)
+      -- a figure on a page of its own (root ADR 0509): across a spread, or on one page in a book of single pages (G07149)
+      pageFigure = case (fpExtent placement, fpSpread placement) of
+        (Nothing, False) -> Nothing
+        (e, s) -> Just (PageFigure (fromMaybe ExtentTrim e) (s && pgLayout geom /= SinglePage) 0)
+      singleSpread = fpSpread placement && pgLayout geom == SinglePage
+      -- the measure of the type area, which the caption of a figure of a page of its own takes
+      typeMeasure = let ta = pgTypeArea geom in if pgVertical geom then rectH ta else rectW ta
+      -- [figures] caption-position side is below for a figure of a page of its own (root ADR 0509)
+      written0 = case fromMaybe (styleCaptionPosition style) (fpCaptionPosition placement) of
+        FigCaptionSide | isJust pageFigure -> FigCaptionBelow
+        p -> p
       sideTooShort = written0 == FigCaptionSide && hasCaption && sideMeasure < 4 * cs
       captionPos = if sideTooShort then FigCaptionBelow else written0
       sideWarnings = [diagnostic "G07148" Warning (uSpan u) ("キャプションを横に置く行の長さが 4 字に満たないので、画像の下に置きました（" <> L.ptText sideMeasure <> "pt）") | sideTooShort]
       -- the caption in the measure before fitting (golem-driver ADR 0034)
       caption
+        | isJust pageFigure = captionAt typeMeasure
         | captionPos == FigCaptionSide = captionAt sideMeasure
         | otherwise = captionAt (if isJust (figWrap fig) then alongSp else lineLen)
       captionMarks = [sp | AnchorIndex _ sp _ <- captionAnchors]
@@ -230,6 +243,7 @@ placeFigure fe u fig content =
           not tooDeep
         ]
           <> sideWarnings
+      pageNotices = [diagnostic "G07149" Warning (uSpan u) "単ページの本の見開きの図版を、一ページの図版として置きました" | singleSpread]
       depth = cgDepth geometry
       gap = dimToSp fs (stWrapGap style)
       -- the outline of the figure (root ADR 0464): of style.toml, read and closed; otherwise its rectangle
@@ -280,7 +294,38 @@ placeFigure fe u fig content =
         | pgVertical geom = Just P.TurnedRight
         | otherwise = Just P.TurnedLeft
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
-   in (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing, errs, notices, captionMarks)
+      -- a figure of a page of its own: its caption over the image at the start or the end of the type area (root ADR 0509)
+      pageCaptionOffset = if captionPos == FigCaptionAbove then 0 else fromIntegral (max 0 (capacity - span')) * pitch
+      placed = (PlacedFigure content (min alongSp lineLen) across0 Nothing 0 caption cs cp span' Nothing 0 (figSource fig) (snd (figureKey fig)) (uSpan u) typeMeasure Nothing (uIndex u) captionPos 0 pageCaptionOffset 0 0 0 1 Nothing pageFigure, [], pageNotices, captionMarks)
+   in if isJust pageFigure then placed else (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing Nothing, errs, notices, captionMarks)
+
+{- | Where the image of a figure of a page of its own goes on a page
+(root ADR 0509), in the coordinates of the page: the rectangle the image
+fills, and the rectangle it is clipped to. The area is the trimmed page,
+or the page with its bleed, and across a spread the two pages side by
+side; the image covers it, keeping its proportions, centred. A half of a
+spread shows the area of its page, cut at the gutter: the left page from
+its outer edge to the gutter, the right page from the gutter to its outer
+edge. Exact, in rationals: the page size, the bleed, the extent, whether
+across a spread, whether this page is the left page, and the size of
+the image.
+-}
+pageFigureRects :: (Rational, Rational) -> Rational -> FigureExtent -> Bool -> Bool -> (Rational, Rational) -> ((Rational, Rational, Rational, Rational), (Rational, Rational, Rational, Rational))
+pageFigureRects (pw, ph) bleed extent spread isLeft (iw, ih) =
+  let b = if extent == ExtentBleed then bleed else 0
+      -- the area in the coordinates of this page: across a spread, the right page starts at the gutter
+      areaW = (if spread then 2 * pw else pw) + 2 * b
+      areaH = ph + 2 * b
+      areaX = (if spread && not isLeft then negate pw else 0) - b
+      areaY = negate b
+      s = max (areaW / iw) (areaH / ih)
+      (w, h) = (iw * s, ih * s)
+      image = (areaX + (areaW - w) / 2, areaY + (areaH - h) / 2, w, h)
+      clip
+        | not spread = (areaX, areaY, areaW, areaH)
+        | isLeft = (negate b, negate b, pw + b, areaH)
+        | otherwise = (0, negate b, pw + b, areaH)
+   in (image, clip)
 
 {- | The parts of a figure split into n (root ADR 0509): equal parts of
 the image across the lines, in sp, the first from the start.
@@ -806,6 +851,10 @@ figureProportions = \case
   P.RasterFigure img -> (fromIntegral (max 1 (P.imgWidth img)), fromIntegral (max 1 (P.imgHeight img)))
   P.VectorFigure ip -> let (w, h) = P.ipSize ip in (max (1 / 65536) w, max (1 / 65536) h)
   P.SvgFigure d -> let (w, h) = P.drSize d in (max (1 / 65536) w, max (1 / 65536) h)
+
+-- | The width and the height of the image of a figure, by which it covers a page (root ADR 0509).
+pageFigureSize :: P.FigureContent -> (Rational, Rational)
+pageFigureSize = figureProportions
 
 {- | The size of a figure that does not wrap (golem-driver ADR 0034): along
 and across the lines and whether it was fitted. It takes the measure

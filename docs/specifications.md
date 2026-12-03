@@ -6146,7 +6146,7 @@ G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲット
 一つの図版に誤りが二つ以上あれば、それぞれを引数の位置に出す。
 `[figures]` の欄の値の誤りは、ほかの欄と同じく `style.toml` の diagnostic（G03006 など）で拒む。
 
-意味論 IR の `figure` は、この節の三つの引数と `split`（「[分けて置く図版](#分けて置く図版)」）を書いたとおりに、省ける十一番目の欄 `placement` に持つ（`[caption-position, caption-align, caption-gap, split]`、書かない引数は null）。
+意味論 IR の `figure` は、この節の三つの引数と `split`（「[分けて置く図版](#分けて置く図版)」）と `spread` と `extent`（「[見開きと裁ち落としの図版](#見開きと裁ち落としの図版)」）を書いたとおりに、省ける十一番目の欄 `placement` に持つ（`[caption-position, caption-align, caption-gap, split, spread, extent]`、書かない引数は null、`spread` は書かなければ `false`）。
 どれも書かない図版は `placement` を書かないので、前からの IR と同じバイト列になる。
 `placement` を足しても、ABI のバージョンは上げていない（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
@@ -6203,10 +6203,55 @@ HTML と EPUB では、`number-style` を図番号の `span.number` に、`title
 
 `split` の値の誤りは、評価のエラーとし、その図版を出力に置かない。
 整数でなければ [G02309](diagnostics.md#g02309)、2 より小さければ [G02310](diagnostics.md#g02310) である。
-`split` は `wrap` とも `rotate` とも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics.md#g02312) とする。
+`split` は `wrap`、`rotate`、`spread`、`extent` のどれとも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics.md#g02312) とする（組の全体は「[見開きと裁ち落としの図版](#見開きと裁ち落としの図版)」）。
 G02312 の位置は、組の二つの引数のうち原稿で後に書いた引数で、値によらず二つを書けば組とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 
 HTML と EPUB は、`split` の図版を分けず、一つの画像として置く。
+
+### 見開きと裁ち落としの図版
+
+`@figure` の `extent` と `spread` は、図版を本文を置かないページに置き、ページの全体を覆わせる（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
+`extent` は `trim`（仕上がり）か `bleed`（塗り足し）で、`spread` は真偽値である。
+二つとも図版ごとの引数だけで書き、`[figures]` には置かない。
+
+`extent` の図版は、本文を置かない一ページに置く。
+画像は、縦横の比を保って、`trim` ならページの仕上がりの寸法を、`bleed` なら塗り足しまで含めた寸法を覆う大きさにし、中心を合わせ、はみ出す部分を切り抜く。
+
+`spread=true` の図版は、見開きの組の二ページ（偶数のページと次の奇数のページ）に置く。
+
+- 置くのは、図版を書いた位置の後で最初に始まる見開きの組である。偶数のページに書いた図版は、次の偶数のページから置く。
+- 組の二ページ目が本に無ければ、ページを足す。
+- 画像は、二ページを並べた矩形を覆う大きさにし、のどの線で左右に分け、それぞれのページの矩形で切り抜く。左のページは、綴じ側が右にあるページである。
+- `extent` を書かない `spread` は、`extent=trim` とする。
+- 画像の内容は PDF に一度だけ持ち、論理構造では一ページ目が `Figure` の内容で、二ページ目はアーティファクトである。
+
+図版を待つあいだの本文と送った図版は、回した図版と同じく先に流す。
+図版を置くページには、本文の行も注も置かない。
+`extent` と `spread` の図版を置くページには、柱、ノンブル、マスターページのフレームを置かない。
+隠しノンブルは置く。
+`[page]` の `layout` が `single` の本の `spread` は、警告の [G07149](diagnostics.md#g07149) を出し、`extent` の一ページの図版として置く。
+
+`extent` と `spread` の図版のキャプションは、版面の中に、画像に重ねて置く。
+`above` なら最初のページの版面の始まり（横組みで上、縦組みで右）に、`below` なら最後のページの版面の終わりに置き、行の長さは版面の行の長さ、揃えは `caption-align` とする。
+`below` のキャプションの最後の行は、版面の最後の格子の行に載る。
+`extent` か `spread=true` の図版の `caption-position` の引数に `side` を書くと、エラー（[G02313](diagnostics.md#g02313)）とする。
+`[figures]` の `caption-position` が `side` のときは、`extent` と `spread` の図版には当てず、`below` とする。
+
+`extent` の値が `trim` でも `bleed` でもなければ [G02311](diagnostics.md#g02311)、`spread` の値が `true` でも `false` でもなければ [G02314](diagnostics.md#g02314) とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
+`wrap`（G02030）、`rotate`（G02087）、`spread`（G02314）の値の誤りは、引数ごとに一つずつ出す。
+
+一つの図版に一緒に書けない二つの引数の組は、次のとおりで、組ごとに [G02312](diagnostics.md#g02312) を一つ出す。
+
+- `split` と、`wrap`、`rotate`、`spread`、`extent` のどれか。
+- `spread` か `extent` と、`wrap`、`rotate`、`width` のどれか。
+- `rotate=true` と `wrap`。
+
+`rotate=true` と `wrap` の組のほかは、値によらず二つを書けば組とする。
+`wrap`、`rotate`、`spread` の値の誤りがある図版には、G02312 を出さない。
+誤った値の引数は真偽値か位置として読めず、組を決められないためである。
+
+意味論 IR の `figure` の `placement` は、`spread` を五番目の要素（真偽値）に、`extent` を六番目の要素（`0` が `trim`、`1` が `bleed`、書かなければ null）に持つ。
+HTML と EPUB は、`extent` と `spread` の図版を分けず、一つの画像として段の幅に置く。
 
 ### 単色図版の色
 
@@ -6393,7 +6438,8 @@ HTML と EPUB では回り込ませる図版も回り込ませない図版とし
 
 `@figure` に `rotate=true` を書くと、PDF で図版とキャプションを一緒に 90 度回し、本文を持たない一ページに置く（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回すのは書き手が指定したときだけであり、自動では回さない。
-`rotate` の値が `true` でも `false` でもない場合と、`rotate=true` と `wrap` を両方書いた場合はエラー（G02087）とする。
+`rotate` の値が `true` でも `false` でもない場合はエラー（G02087）とする。
+`rotate=true` と `wrap` を両方書いた場合は、両立しない引数の組のエラー（[G02312](diagnostics.md#g02312)）とする（[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)）。
 `rotate` は意味論 IR の `Figure` の八つめの要素（真偽値）に入る。
 
 - 縦組みでは右に 90 度回し、図版の上の辺をページの右に向ける。横組みでは左に 90 度回し、図版の上の辺をページの左に向ける（JLReq §2.3.2）。ページの奇数と偶数では変えない。
@@ -10897,7 +10943,7 @@ golem-evaluate が、インラインのコマンドの `overrides` と同じく�
 同じバイト列の画像は、一つになる。
 この名前は `://` を含むので、原稿の `@figure` に書くと URL（G02060）になり、プロジェクトのファイルとは取り違えない。
 
-評価は、プラグインの図版を、`@figure` と同じ段の検査（`checkFigure`。`page` の G02075、`wrap` と `rotate` と `width` の G02087 と G02031）に、呼び出しの位置で通す。
+評価は、プラグインの図版を、`@figure` と同じ段の検査（`checkFigure`。`page` の G02075、回して回り込ませる図版の G02312、`wrap` と `width` の G02031）に、呼び出しの位置で通す。
 検査を通らない図版はブロックにならず、その画像も残らない。
 キャプションの段落スタイルは G02013 とし、スタイルを除く。
 

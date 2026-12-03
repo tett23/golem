@@ -211,8 +211,8 @@ pluginBlockTests =
         -- wrapped without a width: G02031 at the call, and no figure, as @figure
         diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd})} "@chart\n" @?= [("G02031", "回り込む図版には width が必要です", 0, 7)]
         fst (run ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd})} "@chart\n") @?= []
-        -- turned and wrapped: G02087
-        map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd, figWidth = Just "50%", figRotate = True})} "@chart\n") @?= ["G02087"]
+        -- turned and wrapped: G02312 (root ADR 0524 I3)
+        map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd, figWidth = Just "50%", figRotate = True})} "@chart\n") @?= ["G02312"]
         -- a page of a figure that is not PDF: G02075
         map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figPage = Just 2})} "@chart\n") @?= ["G02075"],
       testCase "the image of a figure that fails the checks is not kept" $ do
@@ -576,7 +576,6 @@ tests =
             ("@figure images/a.pdf web=images/a.png page=0 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 0}),
             ("@figure images/a.pdf web=images/a.png page=3 alt=x\n", fig0 {figSource = "images/a.pdf", figWeb = Just "images/a.png", figPage = Just 3}),
             ("@figure images/a.png alt=x wrap=end\n", fig0 {figWrap = Just WrapEnd}),
-            ("@figure images/a.png alt=x wrap=start width=4zw rotate=true\n", fig0 {figWrap = Just WrapStart, figWidth = Just "4zw", figRotate = True}),
             ("@figure gone.png alt=x\n", fig0 {figSource = "gone.png"}),
             ("@figure /tmp/a.png alt=x\n", fig0 {figSource = "/tmp/a.png"}),
             ("@figure images/a.bmp web=gone.txt alt=x wrap=end\n", fig0 {figSource = "images/a.bmp", figWeb = Just "gone.txt", figWrap = Just WrapEnd})
@@ -600,8 +599,24 @@ tests =
         rotateOf "@figure images/a.png alt=\"x\" rotate=true\n" >>= (@?= True)
         rotateOf "@figure images/a.png alt=\"x\" rotate=false\n" >>= (@?= False)
         rotateOf "@figure images/a.png alt=\"x\"\n" >>= (@?= False)
-        msgs "@figure images/a.png alt=\"x\" rotate=yes\n" @?= [("G02087", "rotate は true か false です: yes")]
-        msgs "@figure images/a.png alt=\"x\" rotate=true wrap=end width=4zw\n" @?= [("G02087", "回して置く図版は回り込ませられません")],
+        msgs "@figure images/a.png alt=\"x\" rotate=yes\n" @?= [("G02087", "rotate は true か false です: yes")],
+      testCase "root ADR 0524 I1: spread=true, spread=false or none is no G02314; spread=yes is one" $ do
+        let codes src = map fst (msgs src)
+        codes "@figure images/a.png alt=\"x\" spread=true\n" @?= []
+        codes "@figure images/a.png alt=\"x\" spread=false\n" @?= []
+        codes "@figure images/a.png alt=\"x\"\n" @?= []
+        msgs "@figure images/a.png alt=\"x\" spread=yes\n" @?= [("G02314", "spread は true か false です: yes")],
+      testCase "root ADR 0524 I2: G02087 only for a value of rotate that is neither true nor false" $ do
+        map fst (msgs "@figure images/a.png alt=\"x\" rotate=yes\n") @?= ["G02087"]
+        map fst (msgs "@figure images/a.png alt=\"x\" rotate=true wrap=end width=4zw\n") @?= ["G02312"],
+      testCase "root ADR 0524 I3: rotate=true with wrap is one G02312 naming the two, rotate=false with wrap none" $ do
+        msgs "@figure images/a.png alt=\"x\" rotate=true wrap=end width=4zw\n" @?= [("G02312", "rotate と wrap は一緒に書けません")]
+        msgs "@figure images/a.png alt=\"x\" rotate=false wrap=end width=4zw\n" @?= [],
+      testCase "root ADR 0524 I4, I5: each wrong value of wrap, rotate and spread is one diagnostic, and no G02312 with them" $ do
+        let codes src = sort (map fst (msgs src))
+        codes "@figure images/a.png alt=\"x\" wrap=up rotate=yes\n" @?= ["G02030", "G02087"]
+        codes "@figure images/a.png alt=\"x\" wrap=up rotate=yes spread=no\n" @?= ["G02030", "G02087", "G02314"]
+        codes "@figure images/a.png alt=\"x\" rotate=yes wrap=end width=4zw\n" @?= ["G02087"],
       -- docs/adr/0190
       testCase "root ADR 0345 I2: G02133: a width that is neither a length nor a percentage of the measure, or 0, at the width, for every kind of figure" $
         mapM_
