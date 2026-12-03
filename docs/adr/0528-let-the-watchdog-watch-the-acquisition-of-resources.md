@@ -1,6 +1,6 @@
 # ADR 0528: 見張りは、資源を作るあいだを「テストが走っていない時間」に数えない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

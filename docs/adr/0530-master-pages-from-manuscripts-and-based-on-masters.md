@@ -1,6 +1,6 @@
 # ADR 0530: 原稿でマスターページを選び、マスターページの親と本文のフレームを決める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
