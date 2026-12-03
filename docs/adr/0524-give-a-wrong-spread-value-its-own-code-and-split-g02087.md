@@ -1,6 +1,6 @@
 # ADR 0524: `spread` の誤った値に専用のコードを与え、G02087 の二つの原因を分ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
