@@ -1206,6 +1206,14 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
                 nuErrors = nuErrors nb <> tooNarrow,
                 nuWrappedBefore = Map.union (nuWrappedBefore nb) wrappedBefore
               }
+  -- a figure across a spread: its halves on the even page and the page after it, the caption above on the first and below on the second (root ADR 0509)
+  _
+    | Just pgf <- pfPageFigure pf,
+      pgfSpread pgf ->
+        let half k = pf {pfPageFigure = Just pgf {pgfHalf = k}, pfCaption = if (k == 0) == (pfCaptionAt pf == FigCaptionAbove) then pfCaption pf else []}
+         in nb {nuNext = nextId + 2, nuFlow = nuFlow nb <> [FSpreadFigure nextId (unitLabel u) fmarks], nuFigures = Map.insert (nextId + 1) (half 1) (Map.insert nextId (half 0) (nuFigures nb)), nuErrors = nuErrors nb <> ferrs}
+  -- a figure that covers a page takes a page of its own, as a turned figure (root ADR 0509)
+  _ | isJust (pfPageFigure pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
   -- a turned figure takes a page of its own (golem-driver ADR 0034)
   _ | isJust (pfTurn pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
   {- a split figure: its parts in order, each a figure of a column, the

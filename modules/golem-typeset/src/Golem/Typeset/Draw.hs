@@ -60,11 +60,11 @@ import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), Grid (..), G
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
-import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, turnedFrame)
+import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageMasters, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
-import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
+import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
@@ -600,7 +600,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
               P.Document
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
-                  P.docImages = Map.fromList [(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf)],
+                  P.docImages = Map.fromList [(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)],
                   P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
@@ -1731,6 +1731,33 @@ drawColumn env p =
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just t <- [pfTurn pf]
         ]
+      {- a figure on a page of its own that covers it (root ADR 0509): its
+      image covering the trimmed page or the page with its bleed, across a
+      spread cut at the gutter, the caption over it in the type area -}
+      pageOut =
+        [ let pageTa = typeAreaFor geom n
+              (pw, ph) = pgPageSize geom
+              bleed = maybe 0 pageBleed (stPage style)
+              -- the left page of a spread: the even page when its gutter is on its right
+              firstLeft = LS.gutterSide (LS.pgBindingRight geom) (if even n then n else n - 1) == SideRight
+              isLeft = (pgfHalf pgf == 0) == firstLeft
+              r (x, y, w, h) = Rect (Sp (floor x)) (Sp (floor y)) (Sp (ceiling w)) (Sp (ceiling h))
+              q (Sp v) = fromInteger v :: Rational
+              (iw, ih) = pageFigureSize (pfContent pf)
+              (imageR, clipR) = pageFigureRects (q pw, q ph) (q bleed) (pgfExtent pgf) (pgfSpread pgf) isLeft (iw, ih)
+              image = case pfContent pf of
+                P.RasterFigure _ -> P.Image (P.ImageRef (if pgfHalf pgf == 0 then fid else fid - 1)) (r imageR)
+                _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) (r imageR)
+              leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+              marks = [P.Clipped (r clipR) [image]]
+              mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
+              captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
+           in -- the caption over the image: drawn after it (root ADR 0509)
+              (mark : concat [cs | (_, (cs, _)) <- captions], (r clipR, pf), [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
+        | (_, SPageFigure fid) <- poSlots p,
+          Just pf <- [Map.lookup fid (plFigures layout)],
+          Just pgf <- [pfPageFigure pf]
+        ]
       figMarks = [figureMark env fid r pf | (fid, r, pf) <- figures]
       -- one note's lines are in one line of the flow (golem-driver ADR 0018)
       noteLines = concat [[(nid, l) | l <- take cnt (drop from (Map.findWithDefault [] nid (deNoteBodies env)))] | (nid, from, cnt) <- poFootnotes p]
@@ -1781,8 +1808,8 @@ drawColumn env p =
                let (r, t) = noteRule env ta rule (poLines p - fromIntegral (length noteLines) * pgLinePitch geom)
                    sw = ruleSwatch env rule
              ]
-   in ( lineParts <> noteParts <> concat [cs | (_, _, cs) <- turnedOut],
-        (figMarks <> [m | (m, _, _) <- turnedOut], [(r, pf) | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut]),
+   in ( lineParts <> noteParts <> concat [cs | (_, _, cs) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
+        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [(r, pf) | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])
@@ -1803,7 +1830,9 @@ drawPage env clip ps master = case ps of
   (p : _) ->
     let n = poNumber p
         columns = map (drawColumn env) ps
-        masterParts = masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
+        -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
+        coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
+        masterParts = if coveredPage then [] else masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
@@ -1817,7 +1846,8 @@ drawPage env clip ps master = case ps of
         -- the lines of the text frames of the page, as the running head, artifacts (root ADR 0438); each across the gutter clipped (root ADR 0492)
         frameParts =
           [ if acrossGutter n e then onGutter V.RuleAcrossGutter e else e
-          | f <- Map.findWithDefault [] n (plFrames layout),
+          | not coveredPage,
+            f <- Map.findWithDefault [] n (plFrames layout),
             (r, sl) <- pfrLines f,
             let e = frameEntry f 0 r sl
           ]
@@ -1826,7 +1856,8 @@ drawPage env clip ps master = case ps of
         the clip, without their links and measured by G09012 alone (root ADR 0492) -}
         partnerParts =
           [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = False, lrAnchor = Nothing}, part)
-          | Just m <- [LS.spreadPartner (pgLayout geom) (dePageCount env) n],
+          | not coveredPage,
+            Just m <- [LS.spreadPartner (pgLayout geom) (dePageCount env) n],
             Just mSide <- [LS.gutterSideFor (pgLayout geom) m],
             let dx = if mSide == SideRight then negate pw else pw,
             f <- Map.findWithDefault [] m (plFrames layout),

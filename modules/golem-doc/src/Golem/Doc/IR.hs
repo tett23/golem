@@ -49,6 +49,8 @@ module Golem.Doc.IR
     FigureCaptionAlign (..),
     figureCaptionPositionNames,
     figureCaptionAlignNames,
+    FigureExtent (..),
+    figureExtentNames,
     InlineF (..),
     splitInitialText,
     AkiAmount (..),
@@ -428,13 +430,25 @@ data FigurePlacement = FigurePlacement
     -- | the gap between the image and its caption, a dimension as written
     fpCaptionGap :: !(Maybe Text),
     -- | how many equal parts the image is cut into across the lines, 2 or more
-    fpSplit :: !(Maybe Natural)
+    fpSplit :: !(Maybe Natural),
+    -- | whether the figure is set across the two pages of a spread
+    fpSpread :: !Bool,
+    -- | the page area the figure covers on a page of its own
+    fpExtent :: !(Maybe FigureExtent)
   }
   deriving stock (Eq, Show)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
-noPlacement = FigurePlacement Nothing Nothing Nothing Nothing
+noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing
+
+-- | What a figure of a page of its own covers (root ADR 0509): the trimmed page, or the page with its bleed.
+data FigureExtent = ExtentTrim | ExtentBleed
+  deriving stock (Eq, Show, Enum, Bounded)
+
+-- | The values of extent, by their names.
+figureExtentNames :: [(Text, FigureExtent)]
+figureExtentNames = [("trim", ExtentTrim), ("bleed", ExtentBleed)]
 
 -- | Where the caption of a figure goes (root ADR 0509): before, after or beside the image.
 data FigureCaptionPosition = FigCaptionAbove | FigCaptionBelow | FigCaptionSide

@@ -11,6 +11,7 @@ import CompressedNoteMarksSpec (compressedNoteMarksTests)
 import DropCapsSpec (dropCapsTests)
 import EndnotesSpec (endnoteTests)
 import FigureCaptionPlacementSpec qualified
+import FigurePageSpec qualified
 import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
@@ -135,6 +136,7 @@ tests =
       paragraphWrapPitchTests,
       WrapOutlineSpec.tests,
       FigureCaptionPlacementSpec.tests,
+      FigurePageSpec.tests,
       testGroup "root ADR 0398: visible separators" visibleSeparatorTests,
       testGroup "the alignment, spaces and end indent of paragraph styles (docs/adr/0189)" alignSpaceTests,
       testGroup "the named arguments of @style in the PDF (root ADR 0467)" styleArgumentsPdfTests,

@@ -32,6 +32,7 @@ module Golem.Layout.Paginate.State
     startSet,
     pageFigure,
     isPageFigure,
+    spreadFigure,
     flushDeferred,
     flushFigures,
     drainPendingNotes,
@@ -341,8 +342,7 @@ advance env toPage st =
             sBoxes = []
           }
       -- the turned figures waiting first take pages of their own before the notes go on (golem-driver ADR 0034)
-      (turned, waiting) = if toPage then span isPageFigure (sDeferred st) else ([], sDeferred st)
-      fresh' = foldl' (\s' (i, labels, marks) -> pageFigure env s' i labels marks) fresh [(i, labels, marks) | FPageFigure i labels marks <- turned]
+      (fresh', waiting) = if toPage then pageFigures env fresh (sDeferred st) else (fresh, sDeferred st)
       withNotes = foldl' (carryNote env) fresh' (sPendingNotes st)
    in openBox (placeDeferred env withNotes {sDeferred = []} waiting)
 
@@ -374,9 +374,25 @@ startSet env st set first =
           sBoxes = []
         }
 
+{- | The figures of pages of their own waiting first, each on its page: a
+turned figure on the page, a figure of a spread on an even page and the
+page after it (root ADR 0509); one of a spread on an odd page waits, and
+those after it with it. With what is left waiting.
+-}
+pageFigures :: Env -> St -> [Flow] -> (St, [Flow])
+pageFigures env st = \case
+  FPageFigure i labels marks : rest -> pageFigures env (pageFigure env st i labels marks) rest
+  FSpreadFigure i labels marks : rest | even (sPage st) -> pageFigures env (spreadFigure env st i labels marks) rest
+  rest -> (st, rest)
+
+-- | The two pages of a figure across a spread (root ADR 0509): its halves, the labels and marks with the first.
+spreadFigure :: Env -> St -> Int -> [Text] -> [SrcSpan] -> St
+spreadFigure env st i labels marks = pageFigure env (pageFigure env st i labels marks) (i + 1) [] []
+
 isPageFigure :: Flow -> Bool
 isPageFigure = \case
   FPageFigure {} -> True
+  FSpreadFigure {} -> True
   _ -> False
 
 -- | A page of nothing but a turned figure; the next page starts empty.
@@ -447,6 +463,7 @@ placeDeferred env st (FFigure i n labels marks : rest) = case spotOf env st i n 
   SpotNone -> st {sDeferred = FFigure i n labels marks : rest}
 -- a turned figure waits for the next page, and the figures after it with it (golem-driver ADR 0034)
 placeDeferred _ st rest@(FPageFigure {} : _) = st {sDeferred = rest}
+placeDeferred _ st rest@(FSpreadFigure {} : _) = st {sDeferred = rest}
 placeDeferred env st (_ : rest) = placeDeferred env st rest
 
 flushDeferred :: Env -> St -> St

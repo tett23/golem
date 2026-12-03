@@ -4231,23 +4231,22 @@ CSV の引用符が閉じていません
 ### 意味
 
 `@figure` の `rotate` の値が `true` でも `false` でもない。
-または、`rotate=true` と `wrap` を両方書いた。
-回して置く図版は一ページを占め、脇に本文を置かないので、回り込ませられない。
 位置は `@figure` のブロックである。
+`wrap`（[G02030](#g02030)）と `spread`（[G02314](#g02314)）の値の誤りも、それぞれ出す。
+値の誤りがある図版には、両立しない引数の組の [G02312](#g02312) を出さない。
+`rotate=true` と `wrap` を両方書いたときは、このコードではなく G02312 になる。
 
-- メッセージ: `rotate は true か false です: <値>`、`回して置く図版は回り込ませられません`
+- メッセージ: `rotate は true か false です: <値>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)
+- ADR: [golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)、[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)
 
 ### 主な原因
 
 - `rotate=yes` のように、`true` と `false` 以外の値を書いた。
-- 回り込ませていた図版に `rotate=true` を足した。
 
 ### 直し方
 
 `rotate` には `true` か `false` を書く。
-回して置く図版からは `wrap` と `width` を消す。
 
 ## G02088
 
@@ -7423,6 +7422,31 @@ split は 2 以上です
 
 分けるなら 2 以上の整数を書き、分けないなら `split` を消す。
 
+## G02311
+
+extent は trim か bleed です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@figure` の `extent` に、`trim` と `bleed` のどちらでもない値を書いた。
+書いた `@figure` の一つごとに、`extent` の引数の位置に一つ出す。
+その図版は出力に置かない。
+
+- メッセージ: `extent は trim か bleed です: <値>`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)
+
+### 主な原因
+
+- `extent=page` のように、ほかの名前で書いた。
+
+### 直し方
+
+ページの仕上がりの寸法を覆うなら `trim`、塗り足しまで覆うなら `bleed` を書く。
+
 ## G02312
 
 <引数> と <引数> は一緒に書けません
@@ -7433,23 +7457,78 @@ split は 2 以上です
 ### 意味
 
 一つの `@figure` に、一緒に書けない二つの引数を書いた。
-一緒に書けない組は、`split` と `wrap`、`split` と `rotate` である。
-引数の値によらず、書いたことで組になる。
+一緒に書けない組は、`split` と、`wrap`、`rotate`、`spread`、`extent` のどれかの組、`spread` か `extent` と、`wrap`、`rotate`、`width` のどれかの組、`rotate=true` と `wrap` の組である。
+`rotate` と `wrap` の組のほかは、引数の値によらず、書いたことで組になる。
+`wrap`、`rotate`、`spread` の値の誤り（[G02030](#g02030)、[G02087](#g02087)、[G02314](#g02314)）がある図版には、このコードを出さない。
 一緒に書けない組が二つ以上あれば、組ごとに一つずつ出す。
 位置は、組の二つの引数のうち後に書いたほうである。
 その図版は出力に置かない。
 
 - メッセージ: `<引数> と <引数> は一緒に書けません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)
+- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)、[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)
 
 ### 主な原因
 
-- 分けて置く図版に、回り込みや回転を書いた。
+- 分けて置く図版や一ページを占める図版に、回り込みや回転を書いた。
+- 回り込ませていた図版に `rotate=true` を足した。
 
 ### 直し方
 
 組のどちらかの引数を消す。
+
+## G02313
+
+extent か spread の図版のキャプションは横に置けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`extent` を書いた図版か `spread=true` の図版に、`caption-position=side` を書いた。
+一ページを占める図版のキャプションは、画像に重ねて版面の始まりか終わりに置くので、横には置けない。
+位置は `caption-position` の引数である。
+その図版は出力に置かない。
+`[figures]` の `caption-position` が `side` のときは、このコードを出さず、その図版のキャプションを `below` で置く。
+
+- メッセージ: `extent か spread の図版のキャプションは横に置けません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)
+
+### 主な原因
+
+- 一ページを占める図版に、ほかの図版の `caption-position=side` を写した。
+
+### 直し方
+
+`caption-position` を `above` か `below` にするか、消す。
+
+## G02314
+
+spread は true か false です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@figure` の `spread` の値が `true` でも `false` でもない。
+位置は `@figure` のブロックである。
+その図版は出力に置かない。
+`wrap`（[G02030](#g02030)）と `rotate`（[G02087](#g02087)）の値の誤りも、それぞれ出す。
+
+- メッセージ: `spread は true か false です: <値>`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)
+
+### 主な原因
+
+- `spread=yes` のように、`true` と `false` 以外の値を書いた。
+
+### 直し方
+
+見開きに置くなら `spread=true` を書き、置かないなら `spread` を消す。
 
 ## G03001
 
@@ -14410,6 +14489,33 @@ PDF をターゲットに含む `golem build` で、図版の一つごとに一�
 `width` を小さくして、横に 4 字以上を残す。
 `caption-gap` を小さくしてもよい。
 横に置かなくてよいなら、`caption-position` を `below` か `above` にする。
+
+## G07149
+
+単ページの本の見開きの図版を、一ページの図版として置きました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`[page]` の `layout` が `single` の本で、`spread=true` の図版を書いた。
+単ページの本には見開きが無いので、その図版を `extent` の一ページの図版として置く。
+`extent` を書かなければ `trim` である。
+PDF をターゲットに含む `golem build` で、図版の一つごとに一つ出し、位置は `@figure` である。
+
+- メッセージ: `単ページの本の見開きの図版を、一ページの図版として置きました`
+- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset.Flow.Figures`）
+- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)
+
+### 主な原因
+
+- 見開きの本のために書いた原稿を、単ページの本として組んだ。
+
+### 直し方
+
+一ページで足りるなら、`spread=true` を `extent=trim` か `extent=bleed` にする。
+見開きに置くなら、`[page]` の `layout` を見開きにする。
 
 ## G07150
 

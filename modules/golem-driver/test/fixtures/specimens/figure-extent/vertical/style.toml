@@ -1,0 +1,27 @@
+# 図版の分割、見開き、裁ち落としの見本の本（root ADR 0509 A1）
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "vertical"
+bleed = "3mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 34
+lines = 20
+line-pitch = "21H"
+position = { top = "18mm", gutter = "17mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[headings.1]
+page-break = "any"
+size = "1.5zw"
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[figures]
+number = "図{n}"

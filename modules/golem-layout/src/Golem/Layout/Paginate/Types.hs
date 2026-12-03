@@ -106,6 +106,12 @@ data FlowAt position
     at the start of a later page
     -}
     FPageFigure {fpId :: !Int, fpLabels :: ![Text], fpMarks :: ![SrcSpan]}
+  | {- | a figure across the two pages of a spread (root ADR 0509): its
+    halves are the figures 'fsId' and the one after it, on an even page
+    with nothing on it and the page after it; it waits as a turned figure
+    for the first even page that starts after it
+    -}
+    FSpreadFigure {fsId :: !Int, fsLabels :: ![Text], fsMarks :: ![SrcSpan]}
   | {- | the rest of a paragraph whose first lines are beside a wrapped
     figure: no orphan rule for its first line (golem-driver ADR 0005)
     -}
