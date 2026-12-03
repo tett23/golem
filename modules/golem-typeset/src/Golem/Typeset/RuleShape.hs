@@ -15,6 +15,7 @@ module Golem.Typeset.RuleShape
   )
 where
 
+import Data.Bifunctor (bimap, first, second)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
@@ -194,7 +195,7 @@ shapeMarks (pw, ph) mirrored sw shape = do
       mirrorX x = pw - x
       mirrorPart = \case
         Left shapes -> Left (map (mirrorShape mirrorX) shapes)
-        Right strokes -> Right [(stroke, mapPoints (\(px, py) -> (mirrorX px, py)) p) | (stroke, p) <- strokes]
+        Right strokes -> Right [(stroke, mapPoints (first mirrorX) p) | (stroke, p) <- strokes]
       placed = if mirrored then map mirrorPart parts else parts
       marks = concatMap (either (ruleMarks sw) (strokeMarks sw)) placed
       bounds = boundsOf (concatMap (either (concatMap shapePoints) (concatMap strokePoints)) placed)
@@ -202,7 +203,7 @@ shapeMarks (pw, ph) mirrored sw shape = do
     [] -> Nothing
     _ -> Just (ShapeDrawn marks (ruleThinnest w st) bounds)
   where
-    upPath = mapPoints (\(px, py) -> (px, ph - py))
+    upPath = mapPoints (second (ph -))
     strokeMarks c strokes = [P.Saved (maybe id (\x -> (P.SetColor x :)) c [P.StrokedPath stroke p | (stroke, p) <- strokes]) | not (null strokes)]
     shapePoints = \case
       ShapeRect (Rect x y rw rh) -> [(x, y), (x + rw, y + rh)]
@@ -239,7 +240,7 @@ mirrorShape :: (Sp -> Sp) -> RuleShape -> RuleShape
 mirrorShape m = \case
   ShapeRect (Rect x y rw rh) -> ShapeRect (Rect (m (x + rw)) y rw rh)
   ShapeDisc x y r -> ShapeDisc (m x) y r
-  ShapePath p -> ShapePath (mapPoints (\(x, y) -> (m x, y)) p)
+  ShapePath p -> ShapePath (mapPoints (first m) p)
 
 {- | What a subpath draws (root ADR 0525), y going up: the filled shapes
 of a band, or the strokes along it.
@@ -253,7 +254,7 @@ subpathParts w st frame outline sub = case sub of
         pts = if frame && closed then outsideFirst outline pts0 else pts0
         len = polylineLength closed pts
         polyline ps = Path [SubPath p (map LineTo rest) closed | p : rest <- [ps]]
-        line width cap join' dash phase = P.LineStroke (Stroke width cap join') dash phase
+        line width cap join' = P.LineStroke (Stroke width cap join')
      in Right $ case st of
           RuleSolid -> [(line w ButtCap MiterJoin [] 0, Path [sub])]
           RuleMulti ratios -> [(line lw ButtCap MiterJoin [] 0, polyline (offsetPolyline closed (5 * w) off pts)) | (off, lw) <- multiLines w ratios]
@@ -290,4 +291,4 @@ bandShapes w st (ax, ay) (bx, by)
     turned (Rect rx ry rw rh) = map $ \case
       ShapeRect (Rect x y sw' sh) -> ShapeRect (Rect (2 * rx + rw - x - sw') (2 * ry + rh - y - sh) sw' sh)
       ShapeDisc x y r -> ShapeDisc (2 * rx + rw - x) (2 * ry + rh - y) r
-      ShapePath p -> ShapePath (mapPoints (\(x, y) -> (2 * rx + rw - x, 2 * ry + rh - y)) p)
+      ShapePath p -> ShapePath (mapPoints (bimap (2 * rx + rw -) (2 * ry + rh -)) p)

@@ -4,6 +4,7 @@ widths, ends, corners and dash arrays.
 -}
 module ShapePathsSpec (shapePathsTests) where
 
+import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isPrefixOf)
@@ -72,7 +73,7 @@ shapePathsTests =
     testCase "root ADR 0525: a path parallel to an axis is drawn as a rule, filled, not stroked" $ do
       cs <- contents (style ("[line-styles.l]\nweight = \"1pt\"\n[paths.a]\npath = \"M 20 40 L 100 40\"\nline-style = \"l\"\n" <> master "\"a\"")) body
       concatMap strokes cs @?= []
-      assertBool "a filled rectangle" (any (\c -> not (null (rulesIn c))) cs),
+      assertBool "a filled rectangle" (any (not . null . rulesIn) cs),
     testCase "root ADR 0525 I6: the border of a rectangular frame of thick-thin is two S, the thick one outside" $ do
       ss <- allStrokes (style "[line-styles.l]\nweight = \"3pt\"\nstyle = \"thick-thin\"\n[frames.f]\nx = \"30mm\"\ny = \"30mm\"\nwidth = \"50mm\"\nheight = \"20mm\"\nline-style = \"l\"\n[masters.body]\nframes = [\"f\"]\n") body
       map widthOf ss @?= [1.5, 0.75]
@@ -102,7 +103,7 @@ shapePathsTests =
         [a1, b1, a2, b2] -> do
           map widthOf ss @?= [1.5, 0.75, 1.5, 0.75]
           let pw = 148 * 72 / 254 * 10
-              mirror = map (\(x, y) -> (pw - x, y))
+              mirror = map (first (pw -))
               close (x, y) (x', y') = abs (x - x') <= 1 / 100 && abs (y - y') <= 1 / 100
               same ps qs = length ps == length qs && and (zipWith close ps qs)
           assertBool "the thick lines mirrored" (same (mirror (pointsOf a1)) (pointsOf a2))

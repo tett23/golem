@@ -470,7 +470,7 @@ frameShapeOf :: PageGeometry -> Style -> FrameDef -> Maybe Shape
 frameShapeOf geom st f = do
   shape <- frameShape f
   let ph = snd (pgPageSize geom)
-  pure (Shape (mapPathPoints (\(x, y) -> (x, ph - y)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
+  pure (Shape (mapPathPoints (second (ph -)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
 
 {- | The bounding rectangle of a frame on each page: of its outline made a
 polygon, rounded out to sp.

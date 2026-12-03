@@ -28,6 +28,7 @@ module Golem.Geometry.Along
   )
 where
 
+import Data.Bifunctor (bimap)
 import Data.Ratio ((%))
 import Golem.Geometry (FillRule (..), Path (..), Point, Segment (..), SubPath (..))
 import Golem.Geometry.Polygon (RPoint, coversPoint, flattenPath, flattenPathWith)
@@ -53,7 +54,7 @@ isqrt n
 
 -- | Whether every point of a subpath, its control points too, is at one place.
 zeroLength :: SubPath -> Bool
-zeroLength (SubPath s segs _) = all (== s) (concatMap pointsOf segs)
+zeroLength (SubPath s segs _) = all (all (== s) . pointsOf) segs
   where
     pointsOf = \case
       LineTo p -> [p]
@@ -241,7 +242,7 @@ outsideFirst shape ps =
         let mid = ((fst (toRP a) + fst (toRP b)) / 2, (snd (toRP a) + snd (toRP b)) / 2)
             n = leftNormal 1 s
             leftOut = outside (plus mid n)
-            rightOut = outside (plus mid (negate (fst n), negate (snd n)))
+            rightOut = outside (plus mid (bimap negate negate n))
          in case (leftOut, rightOut) of
               (True, False) -> 1
               (False, True) -> -1
@@ -272,7 +273,7 @@ wavePath closed w ps =
       amp = (w - t) `quotSp` 2
       lift = toRational (unSp (4 * amp)) / 3
       starts = scanl (+) 0 [toRational l | Sp l <- lens]
-      at s = placeAt segs lens starts s
+      at = placeAt segs lens starts
       bound j = toRational total * fromInteger j / fromInteger m
       half j =
         let s0 = bound j
