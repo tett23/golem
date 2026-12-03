@@ -128,8 +128,8 @@ outputTests =
       has (oHtml o) "<span class=\"number\">1</span>：海</h1>"
       has (oHtml o) ">1：海</a>"
       has (oHtml o) "<span class=\"number\">図1</span>／空"
-      has (oHtml o) "<caption><span class=\"number\">表1</span>／表題"
-      has (oHtml o) "<figcaption>L1／例</figcaption>"
+      has (oHtml o) "<caption><span class=\"para\"><span class=\"number\">表1</span>／表題"
+      has (oHtml o) "<figcaption><span class=\"para\">L1／例</span></figcaption>"
       has (oNav o) ">1：海</a>"
       mapM_ (has (oText o)) ["1：海", "図1／空", "表1／表題", "L1／例"],
     testCase "ADR 0372 I1: an empty string joins the number and the title with nothing" $ do
@@ -138,14 +138,14 @@ outputTests =
       captionTexts pl @?= (["図1空"], ["表1表題"], ["L1例"])
       o <- buildOutputs (sepStyle "number-title-separator = \"\"\n" "" "number-title-separator = \"\"\n") captioned
       has (oHtml o) "<span class=\"number\">1</span>海</h1>"
-      has (oHtml o) "<figcaption>L1例</figcaption>",
+      has (oHtml o) "<figcaption><span class=\"para\">L1例</span></figcaption>",
     testCase "ADR 0372 I1: a number without a title has no separator" $ do
       let style = sepStyle "" "" "number-title-separator = \"／\"\n"
           source = "# 海\n\n@figure images/wide.svg alt=\"t\"\n"
       pl <- layoutOne style source
       captionTexts pl @?= (["図1"], [], [])
       o <- buildOutputs style source
-      has (oHtml o) "<span class=\"number\">図1</span></figcaption>"
+      has (oHtml o) "<span class=\"number\">図1</span></span></figcaption>"
       has (oText o) "［図1］",
     testCase "ADR 0372: caption takes the separator of body through based-on; headings keep that of the language" $ do
       let style = sepStyle "" "number-title-separator = \"＊\"\n" ""
@@ -155,7 +155,7 @@ outputTests =
     testCase "ADR 0372: @style-def of caption in a file sets the separator of the captions of that file" $ do
       o <- buildOutputs (sepStyle "" "" "number-title-separator = \"／\"\n") ("@style-def paragraph caption number-title-separator=\"＋\"\n\n" <> captioned)
       has (oHtml o) "<span class=\"number\">図1</span>＋空"
-      has (oHtml o) "<figcaption>L1＋例</figcaption>",
+      has (oHtml o) "<figcaption><span class=\"para\">L1＋例</span></figcaption>",
     testCase "ADR 0372: without number-title-separator, the separator of the language" $ do
       pl <- layoutOne (sepStyle "" "" "") captioned
       length (filter ("1\x3000海" `T.isPrefixOf`) (lineTexts pl)) @?= 2
