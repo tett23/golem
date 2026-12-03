@@ -1,6 +1,6 @@
 # ADR 0292: テストのスイートごとの時間に、`main` の中央値から決めた上限を置く
 
-Status: superseded [{"by":["docs/adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md"],"part":"テストを足して伸びたスイートの上限の求め方"}]
+Status: superseded [{"by":["docs/adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md"],"part":"テストを足して伸びたスイートの上限の求め方"},{"part":"実装すること の 1. 上限の表、2. 上限を超えたスイートを失敗にする、3. 表を作る、4. 表を改める規則","by":["docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md"],"kind":"replace"},{"part":"不変条件 の L3、L4","by":["docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md"],"kind":"replace"}]
 
 ## 文脈
 

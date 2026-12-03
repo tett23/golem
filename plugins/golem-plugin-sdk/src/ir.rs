@@ -22,10 +22,28 @@ pub struct Span {
     pub end: u64,
 }
 
+/// What a ruby holds (root ADR 0511): its base, its reading, the reading
+/// on the other side when it has one, and its overrides, kept as the host
+/// wrote them.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RubySegment {
+pub struct RubyAnnotation {
     pub base: Vec<Inline>,
-    pub reading: Option<String>,
+    pub reading: String,
+    pub other_reading: Option<String>,
+    pub options: Value,
+}
+
+impl RubyAnnotation {
+    /// A ruby of a base and a reading, with the overrides of the style.
+    pub fn new(base: Vec<Inline>, reading: String) -> Self {
+        RubyAnnotation { base, reading, other_reading: None, options: default_ruby_options() }
+    }
+}
+
+/// The overrides of a ruby that keep the choices of the style: before, both
+/// overhang sides, no size, no alignment, no kenten.
+pub fn default_ruby_options() -> Value {
+    Value::Array(vec![Value::Int(0), Value::Int(3), Value::Null, Value::Null, Value::Array(vec![]), Value::Array(vec![])])
 }
 
 /// A reduced rational with an int64 numerator and positive int64 denominator.
@@ -125,8 +143,8 @@ pub enum RefKind {
 pub enum Inline {
     /// 0
     Text { span: Span, text: String },
-    /// 4; its bases hold no ruby
-    Ruby { span: Span, segments: Vec<RubySegment> },
+    /// 4; its base holds no ruby (root ADR 0511)
+    Ruby { span: Span, ruby: RubyAnnotation },
     /// 5
     Kenten { span: Span, shape: Option<String>, body: Vec<Inline> },
     /// 6
@@ -399,11 +417,7 @@ pub fn inline_value(x: &Inline) -> Value {
     };
     match x {
         Inline::Text { span, text: s } => t(0, span, vec![text(s)]),
-        Inline::Ruby { span, segments } => t(
-            4,
-            span,
-            vec![Value::Array(segments.iter().map(|g| Value::Array(vec![inlines_value(&g.base), opt_text(&g.reading)])).collect())],
-        ),
+        Inline::Ruby { span, ruby } => t(4, span, vec![inlines_value(&ruby.base), text(&ruby.reading), opt_text(&ruby.other_reading), ruby.options.clone()]),
         Inline::Kenten { span, shape, body } => t(5, span, vec![opt_text(shape), inlines_value(body)]),
         Inline::Color { span, swatch, body } => t(6, span, vec![text(swatch), inlines_value(body)]),
         Inline::CharStyle { span, style, body } => t(7, span, vec![text(style), inlines_value(body)]),
@@ -700,15 +714,9 @@ pub fn inline_of(v: &Value) -> R<Inline> {
     let bad = || DecodeError::Shape("inline");
     Ok(match (tag, rest) {
         (0, [s]) => Inline::Text { span, text: text_of(s)? },
-        (4, [segs]) => Inline::Ruby {
+        (4, [b, r, o, options]) => Inline::Ruby {
             span,
-            segments: arr(segs)?
-                .iter()
-                .map(|g| match arr(g)? {
-                    [b, r] => Ok(RubySegment { base: inlines_of(b)?, reading: opt(r, text_of)? }),
-                    _ => Err(bad()),
-                })
-                .collect::<R<_>>()?,
+            ruby: RubyAnnotation { base: inlines_of(b)?, reading: text_of(r)?, other_reading: opt(o, text_of)?, options: options.clone() },
         },
         (5, [shape, body]) => Inline::Kenten { span, shape: opt(shape, text_of)?, body: inlines_of(body)? },
         (6, [sw, body]) => Inline::Color { span, swatch: text_of(sw)?, body: inlines_of(body)? },
@@ -927,9 +935,15 @@ mod tests {
             Inline::Text { span: sp(0, 3), text: "漢字".into() },
             Inline::Warichu { span: sp(0, 3), text: "割注".into() },
             Inline::Upright { span: sp(0, 3), text: "AB".into() },
+            Inline::Ruby { span: sp(0, 3), ruby: RubyAnnotation::new(vec![Inline::Text { span: sp(0, 3), text: "漢".into() }], "かん".into()) },
             Inline::Ruby {
                 span: sp(0, 3),
-                segments: vec![RubySegment { base: vec![Inline::Text { span: sp(0, 3), text: "漢".into() }], reading: Some("かん".into()) }],
+                ruby: RubyAnnotation {
+                    base: vec![Inline::Text { span: sp(0, 3), text: "東".into() }],
+                    reading: "とう".into(),
+                    other_reading: Some("Tō".into()),
+                    options: Value::Array(vec![Value::Int(1), Value::Int(0), Value::Null, Value::Text("start".into()), Value::Array(vec![]), Value::Array(vec![])]),
+                },
             },
             Inline::Tcy { span: sp(1, 2), content: TcyContent::Number((-5).into()) },
             Inline::Aki { span: sp(1, 2), zw: None, sp: Some(Sp(65536)) },

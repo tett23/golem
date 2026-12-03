@@ -134,7 +134,7 @@ pub fn plain(xs: &[Inline]) -> String {
         .map(|x| match x {
             Inline::Tcy { content: golem_plugin_sdk::TcyContent::Literal(text), .. } => text.clone(),
             Inline::Text { text, .. } | Inline::Warichu { text, .. } | Inline::Upright { text, .. } => text.clone(),
-            Inline::Ruby { segments, .. } => segments.iter().map(|s| plain(&s.base)).collect(),
+            Inline::Ruby { ruby, .. } => plain(&ruby.base),
             Inline::Kenten { body, .. } | Inline::Color { body, .. } | Inline::CharStyle { body, .. } | Inline::Link { body, .. } | Inline::Lang { body, .. } => plain(body),
             _ => String::new(),
         })
@@ -350,10 +350,7 @@ mod tests {
 
     #[test]
     fn the_key_is_the_text_of_the_slot_and_its_ruby() {
-        let slot = vec![Inline::Ruby {
-            span: SPAN,
-            segments: vec![RubySegment { base: vec![text("組")], reading: Some("くみ".into()) }, RubySegment { base: vec![text("版")], reading: None }],
-        }];
+        let slot = vec![Inline::Ruby { span: SPAN, ruby: RubyAnnotation::new(vec![text("組")], "くみ".into()) }, text("版")];
         assert_eq!(plain(&slot), "組版");
         let styled = vec![Inline::CharStyle { span: SPAN, style: "em".into(), body: vec![text("組"), text("版")] }];
         assert_eq!(plain(&styled), "組版");

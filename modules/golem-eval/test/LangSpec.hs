@@ -97,7 +97,7 @@ tests =
       testCase "a span in a character style, a note and the base of a ruby" $ do
         inlinesOf "[style term: [lang en: a]]\n" @?= [[CharStyle z "term" [Lang z "en" [Text z "a"]]]]
         inlinesOf "本文[note: [lang en: a]]\n" @?= [[Text z "本文", Note z 1 Nothing (noteBody z [Lang z "en" [Text z "a"]])]]
-        msgs "[ruby: [lang ja: 東] | ひがし]\n" @?= [],
+        msgs "[ruby ひがし: [lang ja: 東]]\n" @?= [],
       testCase "a span in a heading stays in its title" $
         [map unspan is | Heading _ _ is <- resultBodies (evalResult ctx "# [lang en: Tokyo] の話\n")] @?= [[Lang z "en" [Text z "Tokyo"], Text z " の話"]],
       testCase "a span in a cell of a table" $

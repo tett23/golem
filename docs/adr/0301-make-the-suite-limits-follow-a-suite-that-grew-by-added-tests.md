@@ -1,6 +1,6 @@
 # ADR 0301: テストを足して伸びたスイートの上限を、伸びた後の時間から決める
 
-Status: accepted
+Status: superseded [{"part":"実装すること","by":["docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md"],"kind":"replace"},{"part":"不変条件 の G1、G2","by":["docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md"],"kind":"replace"}]
 
 ## 文脈
 

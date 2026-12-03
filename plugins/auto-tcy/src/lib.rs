@@ -188,11 +188,7 @@ impl Flat {
                 // the text of a language span likewise (docs/adr ADR 0187)
                 Inline::Lang { body, .. } => self.run(body, editable),
                 Inline::Kenten { body, .. } => self.run(body, false),
-                Inline::Ruby { segments, .. } => {
-                    for s in segments {
-                        self.run(&s.base, false);
-                    }
-                }
+                Inline::Ruby { ruby, .. } => self.run(&ruby.base, false),
                 Inline::Tcy { span, content: golem_plugin_sdk::TcyContent::Literal(text) } => {
                     let l = self.leaf(*span, None);
                     self.chars(text, l);
@@ -314,10 +310,7 @@ fn rebuild(xs: Vec<Inline>, edits: &Edits, count: &mut usize) -> Vec<Inline> {
             Inline::Link { span, uri, body } => out.push(Inline::Link { span, uri, body: rebuild(body, edits, count) }),
             Inline::Lang { span, lang, body } => out.push(Inline::Lang { span, lang, body: rebuild(body, edits, count) }),
             Inline::Kenten { span, shape, body } => out.push(Inline::Kenten { span, shape, body: rebuild(body, edits, count) }),
-            Inline::Ruby { span, segments } => out.push(Inline::Ruby {
-                span,
-                segments: segments.into_iter().map(|s| RubySegment { base: rebuild(s.base, edits, count), reading: s.reading }).collect(),
-            }),
+            Inline::Ruby { span, ruby } => out.push(Inline::Ruby { span, ruby: RubyAnnotation { base: rebuild(ruby.base, edits, count), ..ruby } }),
             other => out.push(other),
         }
     }
@@ -470,7 +463,7 @@ mod tests {
     fn code_ruby_kenten_and_tcy_are_not_rewritten() {
         let code = vec![style("code", vec![t("12")])];
         assert_eq!(go(code.clone()), (code, none()));
-        let ruby = vec![Inline::Ruby { span: S, segments: vec![RubySegment { base: vec![t("12")], reading: Some("x".into()) }] }];
+        let ruby = vec![Inline::Ruby { span: S, ruby: RubyAnnotation::new(vec![t("12")], "x".into()) }];
         assert_eq!(go(ruby.clone()), (ruby, none()));
         let kenten = vec![Inline::Kenten { span: S, shape: None, body: vec![t("!?")] }];
         assert_eq!(go(kenten.clone()), (kenten, none()));

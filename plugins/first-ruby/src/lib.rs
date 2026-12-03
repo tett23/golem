@@ -44,7 +44,7 @@ impl Visitor for First<'_> {
                     if !plain.is_empty() {
                         out.push(Inline::Text { span, text: std::mem::take(&mut plain) });
                     }
-                    out.push(ruby(span, segs));
+                    out.extend(ruby(span, segs));
                     self.seen.insert(w);
                 }
                 Piece::Word(w, _) | Piece::Plain(w) => plain.push_str(&w),

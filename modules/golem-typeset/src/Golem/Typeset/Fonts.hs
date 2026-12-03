@@ -304,7 +304,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       -- the title a [ref-title] copies may hold code (docs/adr/0215)
       Resolved _ _ _ xs -> any (inlineHas st) xs
       Distribute _ _ xs -> any (inlineHas st) xs
-      Ruby _ _ segs -> or [any (inlineHas st) b | RubySegment b _ <- segs]
+      Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
 {- | The styles code of a style as the PDF uses them (golem-driver ADR
@@ -430,7 +430,7 @@ kentenRubyNotices book =
     sites :: Bool -> Inline -> [SrcSpan]
     sites inKenten = \case
       Kenten _ _ xs -> concatMap (sites True) xs
-      Ruby _ _ segs -> concat [concatMap kentenIn b | RubySegment b _ <- segs]
+      Ruby _ _ a -> concatMap kentenIn (raBase a)
       Color _ _ xs -> concatMap (sites inKenten) xs
       CharStyle _ _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs

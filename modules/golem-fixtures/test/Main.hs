@@ -115,7 +115,7 @@ aozoraProseCases :: [(String, Text, Text)]
 aozoraProseCases =
   [ ( "indents, emphasis, kunten, breaks and dropped annotations",
       aozora "［＃５字下げ］一［＃「一」は中見出し］\n［＃ここから５字下げ］\nホテルの帳場。\n［＃ここで字下げ終わり］\n［＃ここから改行天付き、折り返して１字下げ］\nさと　　船はもう［＃「もう」に白丸傍点］著いた。\n［＃ここで字下げ終わり］\n［＃改行天付き、折り返して２字下げ］とみ　　ひゆう［＃「ひゆう」に傍点］。\n［＃３字下げ］三字［＃「三字」は太字］下げの行\n［＃ここから２字下げ、折り返して３字下げ］\n奉［＃レ］答［＃二］高季迪［＃一］と、｜奉［＃レ］答《こたえ》、一［＃（ト）］。\n［＃ここで字下げ終わり］\nたま／＼、／″＼、※［＃始め二重括弧、1-2-54］一※［＃終わり二重括弧、1-2-55］\n傍線［＃「傍線」に傍線］と［＃地付き］地付き、＊［＃「＊」は行右小書き］\n［＃改ページ］\n［＃ここから中見出し］\n春と修羅\n　　（mental sketch）\n［＃ここで中見出し終わり］\nパート五［＃「パート五」は同行小見出し］の行\n［＃改丁］\n最後\n",
-      "@nonumber\n# 一\n\n@style indent-5-5\nホテルの帳場。\n@style indent-0-1\nさと　　船は[kenten shape=open-circle: もう]著いた。\n@style indent-0-2\nとみ　　[kenten: ひゆう]。\n@style indent-3-3\n[bold: 三字]下げの行\n@style indent-2-3\n奉[style kunten: レ]答[style kunten: 二]高季迪[style kunten: 一]と、[ruby: 奉[style kunten: レ]答|こたえ]、一[style kunten: ト]。\nたま〳〵、〴〵、⦅一⦆\n傍線と[fill]地付き、＊\n@page-break\n\n@nonumber\n# 春と修羅　（mental sketch）\n\n[bold: パート五]の行\n@page-break recto\n最後\n\n@nonumber\n# 底本と作成者\n\n底本：「本」\n"
+      "@nonumber\n# 一\n\n@style indent-5-5\nホテルの帳場。\n@style indent-0-1\nさと　　船は[kenten shape=open-circle: もう]著いた。\n@style indent-0-2\nとみ　　[kenten: ひゆう]。\n@style indent-3-3\n[bold: 三字]下げの行\n@style indent-2-3\n奉[style kunten: レ]答[style kunten: 二]高季迪[style kunten: 一]と、[ruby こたえ: 奉[style kunten: レ]答]、一[style kunten: ト]。\nたま〳〵、〴〵、⦅一⦆\n傍線と[fill]地付き、＊\n@page-break\n\n@nonumber\n# 春と修羅　（mental sketch）\n\n[bold: パート五]の行\n@page-break recto\n最後\n\n@nonumber\n# 底本と作成者\n\n底本：「本」\n"
     ),
     ( "root ADR 0491 I8: the foot of the line and the raised lines as [fill] and [aki]",
       footInput,
@@ -151,7 +151,7 @@ aozoraVerseCases =
     ),
     ( "stanzas, indents of full-width spaces, headings and breaks",
       aozora "［＃ページの左右中央］\n　　心象スケツチ［＃「心象スケツチ」は１段階小さな文字］\n　　春と修羅\n［＃改丁］\n\n［＃２字下げ］序［＃「序」は大見出し］\n\nわたくしといふ現象は\n［＃２字下げ］仮定された\n［＃ここから３字下げ］\n有機交流電燈の\nひとつの\n［＃ここで字下げ終わり］\n\n東海《とうかい》の小島\n［＃地付き］（一九二二、一、六）\n#行頭\n",
-      "@style verse\n  　　心象スケツチ\\\n  　　春と修羅\n\n@page-break recto\n\n@nonumber\n# 序\n\n@style verse\n  わたくしといふ現象は\\\n  　　仮定された\\\n  　　　有機交流電燈の\\\n  　　　ひとつの\n\n@style verse\n  [ruby: 東海|とうかい]の小島\\\n  [fill]（一九二二、一、六）\\\n  \\#行頭\n\n@nonumber\n# 底本と作成者\n\n底本：「本」\n"
+      "@style verse\n  　　心象スケツチ\\\n  　　春と修羅\n\n@page-break recto\n\n@nonumber\n# 序\n\n@style verse\n  わたくしといふ現象は\\\n  　　仮定された\\\n  　　　有機交流電燈の\\\n  　　　ひとつの\n\n@style verse\n  [ruby とうかい: 東海]の小島\\\n  [fill]（一九二二、一、六）\\\n  \\#行頭\n\n@nonumber\n# 底本と作成者\n\n底本：「本」\n"
     )
   ]
 
@@ -206,11 +206,11 @@ aozoraCases =
     ),
     ( "ruby on kanji, after hiragana, and with a bar",
       "蟹工船\13\&\n小林多喜二\13\&\n\13\&\n-------------------------------------------------------\13\&\n【テキスト中に現れる記号について】\13\&\n\13\&\n《》：ルビ\13\&\n-------------------------------------------------------\13\&\n\13\&\nこれは漢字《かんじ》です。\13\&\n｜青い空《あおいそら》と、カタカナ《かたかな》とABC《エービーシー》。\13\&\n《よみ》だけ、「《かぎ》」、ａｂ１《ぜんかく》、\\《x》\13\&\n々《のま》と※印《こめじるし》\13\&\n\13\&\n底本：「蟹工船・党生活者」新潮文庫\13\&\n入力：入力者\13\&\n",
-      "これは[ruby: 漢字|かんじ]です。\n[ruby: 青い空|あおいそら]と、[ruby: カタカナ|かたかな]と[ruby: ABC|エービーシー]。\n《よみ》だけ[ruby: 、「|かぎ]」、[ruby: ａｂ１|ぜんかく]、\\\\《x》\n[ruby: 々|のま]と[ruby: ※印|こめじるし]\n\n@nonumber\n# 底本と作成者\n\n底本：「蟹工船・党生活者」新潮文庫\n入力：入力者\n"
+      "これは[ruby かんじ: 漢字]です。\n[ruby あおいそら: 青い空]と、[ruby かたかな: カタカナ]と[ruby エービーシー: ABC]。\n《よみ》だけ[ruby かぎ: 、「]」、[ruby ぜんかく: ａｂ１]、\\\\《x》\n[ruby のま: 々]と[ruby こめじるし: ※印]\n\n@nonumber\n# 底本と作成者\n\n底本：「蟹工船・党生活者」新潮文庫\n入力：入力者\n"
     ),
     ( "emphasis dots and tate-chu-yoko",
       "蟹工船\13\&\n小林多喜二\13\&\n\13\&\n-------------------------------------------------------\13\&\n【テキスト中に現れる記号について】\13\&\n\13\&\n《》：ルビ\13\&\n-------------------------------------------------------\13\&\n\13\&\nそれは重要［＃「重要」に傍点］だ。\13\&\n蟹工船《かにこうせん》だ［＃「蟹工船《かにこうせん》だ」に傍点］。\13\&\n１２［＃「１２」は縦中横］日、ない［＃「ある」に傍点］。\13\&\n!?［＃「!?」は縦中横］\13\&\n\13\&\n底本：「蟹工船・党生活者」新潮文庫\13\&\n入力：入力者\13\&\n",
-      "それは[kenten: 重要]だ。\n[ruby: 蟹工船|かにこうせん]だ。\n[tcy: １２]日、ない。\n[tcy: !?]\n\n@nonumber\n# 底本と作成者\n\n底本：「蟹工船・党生活者」新潮文庫\n入力：入力者\n"
+      "それは[kenten: 重要]だ。\n[ruby かにこうせん: 蟹工船]だ。\n[tcy: １２]日、ない。\n[tcy: !?]\n\n@nonumber\n# 底本と作成者\n\n底本：「蟹工船・党生活者」新潮文庫\n入力：入力者\n"
     ),
     ( "headings of three sizes",
       "蟹工船\13\&\n小林多喜二\13\&\n\13\&\n-------------------------------------------------------\13\&\n【テキスト中に現れる記号について】\13\&\n\13\&\n《》：ルビ\13\&\n-------------------------------------------------------\13\&\n\13\&\n一［＃「一」は大見出し］\13\&\n本文\13\&\n二［＃「二」は中見出し］\13\&\n［＃５字下げ］三［＃「三」は小見出し］\13\&\n次の段落\13\&\n\13\&\n底本：「蟹工船・党生活者」新潮文庫\13\&\n入力：入力者\13\&\n",

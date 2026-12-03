@@ -1005,7 +1005,7 @@ bibliographyFormatTests =
         let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
         assertBool (T.unpack xhtml) ("DOI 10.1/example." `T.isInfixOf` xhtml),
     testCase "root ADR 0482 I1, I2: non-PDF sidenote bodies in ruby captions and cells occur once" $
-      withBibProject "" "# 章\n\n本文[sidenote: 注一]。\n\n[ruby: 字[sidenote: 注二]|じ]。\n\n@caption 表[sidenote: 注三]\n| A[sidenote: 注四] |\n| --- |\n| B[sidenote: 注五] |\n\n@caption コード[sidenote: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
+      withBibProject "" "# 章\n\n本文[sidenote: 注一]。\n\n[ruby じ: 字[sidenote: 注二]]。\n\n@caption 表[sidenote: 注三]\n| A[sidenote: 注四] |\n| --- |\n| B[sidenote: 注五] |\n\n@caption コード[sidenote: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
         TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
         assertEqual "no errors" [] (filter isError (brDiagnostics result))
@@ -1022,7 +1022,7 @@ bibliographyFormatTests =
             assertEqual "one HTML/XHTML callmark per sidenote" 1 (T.count ("<sup class=\"sidenote-ref\">" <> number <> "</sup>") output),
     testCase "root ADR 0470 I5 and root ADR 0482 I2: declared citation formats reach ruby note bodies in all non-PDF media" $
       forM_ ["note", "endnote", "sidenote"] $ \channel ->
-        withBibProject "bibliography = [\"refs.json\"]" ("[ruby: 字[" <> channel <> ": 注[cite a]]|じ]。\n\n@bibliography\n") [("refs.json", "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"DOI\":\"10.1/a\"}]")] $ \tmp -> do
+        withBibProject "bibliography = [\"refs.json\"]" ("[ruby じ: 字[" <> channel <> ": 注[cite a]]]。\n\n@bibliography\n") [("refs.json", "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"DOI\":\"10.1/a\"}]")] $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration
           TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
           result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
@@ -1034,7 +1034,7 @@ bibliographyFormatTests =
           assertEqual (T.unpack text) 1 (T.count "(ref-1)" text)
           forM_ [html, xhtml] $ \output -> assertEqual (T.unpack output) 1 (T.count "(ref-<a href=\"#cite-a\">1</a>)" output),
     testCase "root ADR 0482 I1, I2, I3: writer notes in captions and ruby retain bodies and PDF destinations" $
-      withBibProject "" "# 章\n\n本文[note: 注一]。\n\n[ruby: 字[note: 注二]|じ]。\n\n@caption 表[note: 注三]\n| A[note: 注四] |\n| --- |\n| B[note: 注五] |\n\n@caption コード[note: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
+      withBibProject "" "# 章\n\n本文[note: 注一]。\n\n[ruby じ: 字[note: 注二]]。\n\n@caption 表[note: 注三]\n| A[note: 注四] |\n| --- |\n| B[note: 注五] |\n\n@caption コード[note: 注六]\n```text\ncode\n```\n" [] $ \tmp -> do
         createDirectoryIfMissing True (tmp </> "fonts")
         BS.writeFile (tmp </> "fonts/b.otf") "fake font selected by fakeProvider"
         BS.appendFile (tmp </> "style.toml") fakeBody

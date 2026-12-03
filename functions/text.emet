@@ -32,7 +32,7 @@ lookupChar ((from, to) : rest) c = from == c ? to : lookupChar rest c
 -- >>> [text.mama: 云う]
 -- 云う（ママ）
 pub inline mama :: Inlines -> Inlines
-mama xs = [Inline.Ruby [Inline.RubySegment xs (Just "ママ")]]
+mama xs = [Inline.Ruby (Inline.RubyAnnotation xs "ママ" Nothing)]
 
 -- 題辞（エピグラフ）。本体の段落を段落スタイル `style`（既定は
 -- epigraph）で組み、`source` があれば、その後ろに出典を「――」に続けて

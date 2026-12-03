@@ -36,7 +36,7 @@ tests =
         decodeInlines bytes @?= Right [l],
       testCase "nested spans and a span in the base of a ruby survive the CBOR round trip" $ do
         let n = Lang sp "en" [Text sp "a", Lang sp "fr" [Text sp "b"], Text sp "c"]
-            r = Ruby sp () [RubySegment [Lang sp "ja" [Text sp "東"]] (Just "ひがし")]
+            r = Ruby sp () (RubyAnnotation [Lang sp "ja" [Text sp "東"]] "ひがし" Nothing defaultRubyOptions)
         decodeInlines (encodeInlines [n, r]) @?= Right [n, r],
       testCase "the language of a block survives the CBOR round trip as [span, label, lang, body]" $ do
         let d = Document (FileId 0) [Block sp Nothing (Just "en") (para [Text sp "a"]), Block sp (Just "l") Nothing (para [])]

@@ -49,7 +49,7 @@ statsTests =
         styled <- run "e[lang en: \x301]\n" []
         styled @?= plain
         take 2 plain @?= ["本文文字数: 1", "ワード数: 1"]
-        ruby <- run "[ruby: air | reading]\n" []
+        ruby <- run "[ruby reading: air]\n" []
         take 2 ruby @?= ["本文文字数: 3", "ワード数: 1"]
         family <- run "👨\x200d👩\x200d👧\x200d👦\n" (grid 1 1)
         take 2 family @?= ["本文文字数: 1", "ワード数: 0"]

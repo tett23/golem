@@ -73,7 +73,7 @@ tests =
                 1 -> TableBlock ((plainTable [AlignLeft] [] [[[mark]]]) {tableNoNumber = True})
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text sp "cell"]]]) {tableCaption = Just [mark], tableNoNumber = True})
                 3 -> CodeBlock (Code Nothing Nothing Nothing (Just [mark]) True [] False)
-                4 -> Paragraph Nothing [Ruby sp () [RubySegment [mark] (Just "a")]]
+                4 -> Paragraph Nothing [Ruby sp () (RubyAnnotation [mark] "a" Nothing defaultRubyOptions)]
                 5 -> TableBlock ((plainTable [AlignLeft] [[mark]] []) {tableNoNumber = True})
                 _ -> Paragraph Nothing [mark]
               selected = style {bsNoteChannel = Just name}
@@ -131,5 +131,5 @@ tests =
             assertBool "the existing formatter error is retained" (not (T.null message))
           Right _ -> assertFailure "out-of-range direct notation must fail",
       testCase "root ADR 0470 I5: outside-note and raw ruby citations do not invoke the note resolver" $
-        formatBibliographyNoteCitations style (\_ _ _ -> Left "must not be called") [document [Cite sp [citeItem "a"], Ruby sp () [RubySegment [Cite sp [citeItem "a"]] (Just "a")]]] @?= Right Map.empty
+        formatBibliographyNoteCitations style (\_ _ _ -> Left "must not be called") [document [Cite sp [citeItem "a"], Ruby sp () (RubyAnnotation [Cite sp [citeItem "a"]] "a" Nothing defaultRubyOptions)]] @?= Right Map.empty
     ]

@@ -140,7 +140,7 @@ kinds = foldMap block . docBlocks
     inline i = (mempty, Set.singleton (inlineKind i)) <> children i
     children :: InlineF r -> (Set BlockKind, Set InlineKind)
     children = \case
-      Ruby _ _ segs -> foldMap (inlines . rsBase) segs
+      Ruby _ _ a -> inlines (raBase a)
       Kenten _ _ is -> inlines is
       Color _ _ is -> inlines is
       CharStyle _ _ is -> inlines is

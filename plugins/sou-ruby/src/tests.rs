@@ -1,5 +1,5 @@
 use super::*;
-use golem_plugin_sdk::{Block, BlockBody, RubySegment, Value};
+use golem_plugin_sdk::{Block, BlockBody, RubyAnnotation, Value};
 
 const SP: Span = Span { file: 2, start: 5, end: 9 };
 
@@ -8,9 +8,9 @@ fn t(s: &str) -> Inline {
 }
 
 fn r(segs: &[(&str, Option<&str>)]) -> Inline {
-    Inline::Ruby {
-        span: SP,
-        segments: segs.iter().map(|(b, r)| RubySegment { base: vec![t(b)], reading: r.map(Into::into) }).collect(),
+    match segs {
+        [(b, Some(reading))] => Inline::Ruby { span: SP, ruby: RubyAnnotation::new(vec![t(b)], (*reading).into()) },
+        _ => panic!("a ruby has one reading (root ADR 0511)"),
     }
 }
 
@@ -44,7 +44,7 @@ const TSV: &str = "東京\tとうきょう\n住/む\tす/\n今日\t\n";
 fn every_occurrence_of_each_word() {
     let (bs, ds) = run(vec![para(vec![t("東京に住む。東京")])], &words(TSV), None);
     assert_eq!(ds, vec![]);
-    assert_eq!(bs, vec![para(vec![g("東京", "とうきょう"), t("に"), r(&[("住", Some("す")), ("む", None)]), t("。"), g("東京", "とうきょう")])]);
+    assert_eq!(bs, vec![para(vec![g("東京", "とうきょう"), t("に"), g("住", "す"), t("む。"), g("東京", "とうきょう")])]);
 }
 
 #[test]

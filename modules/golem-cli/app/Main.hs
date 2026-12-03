@@ -25,7 +25,7 @@ import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
-import Golem.Fmt (FormatResult (..), format, formatTable, preprocess)
+import Golem.Fmt (FormatResult (..), formatTable, formatWith, preprocess)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -575,8 +575,13 @@ formatFiles check files0 = do
   case files of
     Nothing -> pure (ExitFailure 1)
     Just fs -> do
+      -- the inline commands the plugins of the project override keep their old notation (root ADR 0511)
+      overridden <-
+        loadProjectWith (diskFiles ".") Map.empty "." >>= \case
+          Right p -> pure (concatMap pdOverrides (Map.elems (manifestPlugins (projectManifest p))))
+          Left _ -> pure []
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
-      results <- mapM (uncurry one) fs
+      results <- mapM (uncurry (one overridden)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
   where
     -- a file given is a table file by its extension (docs/adr/0186)
@@ -584,22 +589,22 @@ formatFiles check files0 = do
       | map toLower (takeExtension path) `elem` [".csv", ".tsv"] = FmtTable
       | otherwise = FmtSource
     -- a file that is not there is G03002, and the others are formatted (golem-cli ADR 0007)
-    one path kind =
+    one overridden path kind =
       readArgument path >>= \case
         Nothing -> missingArgument path >> pure False
         Just bytes -> case TE.decodeUtf8' bytes of
           Left _ -> TIO.hPutStrLn stderr (T.pack path <> ": UTF-8 として読めないため整形しません") >> pure False
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
-            FmtSource -> formatOne path bytes src
-    formatOne path bytes src
+            FmtSource -> formatOne overridden path bytes src
+    formatOne overridden path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case format src of
+      | otherwise = case formatWith overridden src of
           Unformattable ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False

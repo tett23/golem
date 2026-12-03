@@ -100,7 +100,7 @@ scriptsTests =
       {- the reading of a ruby in a range of synthesis is half the outer
       size, not of the shrunk base, and takes no position (ADR 0269, ルビ、圏点、注の印との関係) -}
       testCase "I3, I8: ruby in a range of synthesis: its reading measured and drawn at half the outer size" $ do
-        let ruby = "[ruby: 漢|かんじ]"
+        let ruby = "[ruby かんじ: 漢]"
             inRange = "漢[style superscript: " <> ruby <> "]\n"
             outside = "漢" <> ruby <> "\n"
             rubyWidths pl = [w | (w, c) <- boxesOf pl, "|" `T.isInfixOf` bcText c]

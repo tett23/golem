@@ -1,5 +1,5 @@
 use super::*;
-use golem_plugin_sdk::{note_body, Block, BlockBody, RubySegment, Value};
+use golem_plugin_sdk::{note_body, Block, BlockBody, RubyAnnotation, Value};
 
 const SP: Span = Span { file: 2, start: 5, end: 9 };
 const TOP: Span = Span { file: 2, start: 0, end: 0 };
@@ -9,9 +9,9 @@ fn t(s: &str) -> Inline {
 }
 
 fn r(segs: &[(&str, Option<&str>)]) -> Inline {
-    Inline::Ruby {
-        span: SP,
-        segments: segs.iter().map(|(b, r)| RubySegment { base: vec![t(b)], reading: r.map(Into::into) }).collect(),
+    match segs {
+        [(b, Some(reading))] => Inline::Ruby { span: SP, ruby: RubyAnnotation::new(vec![t(b)], (*reading).into()) },
+        _ => panic!("a ruby has one reading (root ADR 0511)"),
     }
 }
 
@@ -47,7 +47,7 @@ fn only_the_first_occurrence_in_the_file() {
 #[test]
 fn mono_ruby_and_partial_ruby_as_the_tsv_writes() {
     let (bs, _) = run(vec![para(vec![t("お父さんが")])], TSV);
-    assert_eq!(bs, vec![para(vec![r(&[("お", None), ("父", Some("とう")), ("さん", None)]), t("が")])]);
+    assert_eq!(bs, vec![para(vec![t("お"), r(&[("父", Some("とう"))]), t("さん"), t("が")])]);
 }
 
 #[test]

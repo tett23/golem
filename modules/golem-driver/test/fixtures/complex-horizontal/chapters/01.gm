@@ -3,11 +3,11 @@
 @label deps
 # 依存関係を読む
 
-## [ruby: 依存 | いぞん]のグラフ
+## [ruby いぞん: 依存]のグラフ
 
 ビルドツール[index reading=びるどつーる: ビルドツール]の仕事は、[kenten: 変わったものだけを作り直す]ことである。
 そのためには、どのファイルがどのファイルから作られるかを知っていなければならない。
-この関係を[ruby: 依/存/関/係 | い/ぞん/かん/けい][index reading=いぞんかんけい/ぐらふ: 依存関係/グラフ]と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。
+この関係を[ruby い: 依][ruby ぞん: 存][ruby かん: 関][ruby けい: 係][index reading=いぞんかんけい sub=グラフ sub-reading=ぐらふ: 依存関係]と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。
 図[ref-number fig-graph]は、四つのファイルの依存関係を表している。
 
 @label fig-graph
@@ -69,7 +69,7 @@ C のコンパイラーの多くは、ソースファイルが読み込んだヘ
 @book.option-table
   ツールが受け付けるオプション。
 
-オプションの名前は、make の慣習にならった[note: GNU make の同じ名前のオプション（[cite make]）と同じ意味にしている。[index reading=めいく/おぷしょん: make/オプション]]。
+オプションの名前は、make の慣習にならった[note: GNU make の同じ名前のオプション（[cite make]）と同じ意味にしている。[index reading=めいく sub=オプション sub-reading=おぷしょん: make]]。
 慣れた名前を使えば、利用者は説明を読まずに使い始められる。
 
 @style box

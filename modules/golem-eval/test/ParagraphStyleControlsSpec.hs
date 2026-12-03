@@ -44,7 +44,7 @@ shape :: Inline -> Text
 shape = \case
   Text _ x -> x
   CharStyle _ n xs -> "<" <> n <> ":" <> T.concat (map shape xs) <> ">"
-  Ruby _ _ segs -> "<ruby:" <> T.concat [T.concat (map shapeNoRuby (rsBase s')) | s' <- segs] <> ">"
+  Ruby _ _ a -> "<ruby:" <> T.concat (map shapeNoRuby (raBase a)) <> ">"
   Tcy _ x -> "<tcy " <> (case x of TcyLiteral t -> t; TcyNumber q -> renderIRNumber q) <> ">"
   LineBreak _ -> "<br>"
   IndexMark {} -> "<index>"
@@ -182,7 +182,7 @@ initialStyleTests =
         paragraphs s "e\x0301te\n" @?= [(Nothing, ["<drop:e\x0301>", "te"])]
         -- the styles written by hand are split and copied inside, as in the regex styles (docs/adr ADR 0015)
         paragraphs s "[style em: 本文]です\n" @?= [(Nothing, ["<drop:<em:本>>", "<em:文>", "です"])]
-        paragraphs s "[ruby: 漢字|かんじ]です\n" @?= [(Nothing, ["<ruby:<drop:漢>字>", "です"])]
+        paragraphs s "[ruby かんじ: 漢字]です\n" @?= [(Nothing, ["<ruby:<drop:漢>字>", "です"])]
         -- an element that is not split is one character, as for the regex styles (docs/adr ADR 0015)
         paragraphs s "[tcy: 12]日\n" @?= [(Nothing, ["<drop:<tcy 12>>", "日"])],
       testCase "ADR 0374: initial-style decorates the first line only of a paragraph that keeps its lines" $ do

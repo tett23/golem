@@ -116,6 +116,7 @@ styleSchema =
                 ("overhang", dim),
                 ("overhang-onto", enum overhangOntoValues),
                 ("reading-style", ref CharStyles),
+                ("adjacent", enum rubyAdjacentValues),
                 ("base-tracking", int)
               ]
           ),

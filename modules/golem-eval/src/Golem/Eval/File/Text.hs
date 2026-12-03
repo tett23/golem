@@ -54,7 +54,7 @@ unwritableText = concatMap blockDiags . docBlocks
     inline :: InlineF r -> [Diagnostic]
     inline = \case
       Text sp t -> at sp t
-      Ruby sp _ segs -> concat [inlines (rsBase g) <> maybe [] (at sp) (rsReading g) <> maybe [] (at sp) (rsOtherReading g) | g <- segs]
+      Ruby sp _ a -> inlines (raBase a) <> at sp (raReading a) <> maybe [] (at sp) (raOtherReading a)
       Kenten _ _ xs -> inlines xs
       Color _ _ xs -> inlines xs
       CharStyle _ _ xs -> inlines xs

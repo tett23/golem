@@ -21,7 +21,7 @@ pub block glossary :: <file "data/glossary.tsv"> Blocks
 glossary = Block.definitions (List.concatMap entry (tsv (File.read "data/glossary.tsv")))
 
 entry :: List String -> List (Inlines, Blocks)
-entry [word, reading, description] = [(Inline.ruby word reading, Block.paragraph (Inline.text description))]
+entry [word, reading, description] = [(Inline.ruby reading (Inline.text word), Block.paragraph (Inline.text description))]
 entry _ = []
 
 -- 14. The table of data/prices.tsv: the first row is the header; a column

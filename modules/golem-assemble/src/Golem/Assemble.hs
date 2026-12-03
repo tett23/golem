@@ -398,7 +398,7 @@ noteInlines outer = concatMap $ \case
   Note sp n label body -> [(outer, Note sp n label body)]
   Sidenote sp n label body -> [(outer, Sidenote sp n label body)]
   Endnote sp n label body -> [(outer, Endnote sp n label body)]
-  Ruby _ _ segments -> concatMap (noteInlines outer . rsBase) segments
+  Ruby _ _ a -> noteInlines outer (raBase a)
   Kenten _ _ xs -> noteInlines outer xs
   Color _ _ xs -> noteInlines outer xs
   CharStyle _ _ xs -> noteInlines outer xs
@@ -438,7 +438,7 @@ headingAnchor Nothing (SrcSpan (FileId f) s _) = "h-" <> T.pack (show f) <> "-" 
 inlineText :: InlineF r -> Text
 inlineText = \case
   Text _ t -> t
-  Ruby _ _ segs -> foldMap (foldMap inlineText . rsBase) segs
+  Ruby _ _ a -> foldMap inlineText (raBase a)
   Kenten _ _ xs -> foldMap inlineText xs
   Color _ _ xs -> foldMap inlineText xs
   CharStyle _ _ xs -> foldMap inlineText xs
@@ -862,7 +862,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
     baseList xs = concat <$> mapM baseRefs xs
     -- A title can contain ruby itself. Only its base fits inside another ruby.
     baseOnly = \case
-      Ruby _ _ segs -> concatMap rsBase segs
+      Ruby _ _ a -> raBase a
       Kenten sp style xs -> [Kenten sp style (concatMap baseOnly xs)]
       Color sp color xs -> [Color sp color (concatMap baseOnly xs)]
       CharStyle sp style xs -> [CharStyle sp style (concatMap baseOnly xs)]
@@ -891,9 +891,9 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
               pure []
             title -> pure [Resolved sp RefTitle l (map (relocate sp) title)]
           (Just _, RefPage) -> pure [Ref sp k l]
-      Ruby sp annotation segments -> do
-        resolved <- mapM (\segment -> (\xs -> segment {rsBase = xs}) <$> baseList (rsBase segment)) segments
-        pure [Ruby sp annotation resolved]
+      Ruby sp unit a -> do
+        resolved <- baseList (raBase a)
+        pure [Ruby sp unit a {raBase = resolved}]
       Deferred sp e -> case evalDeferred dv sp e of
         Left d -> modify' (\(s, ds) -> (s, ds <> [d])) >> pure []
         Right t -> pure [Text sp t]
@@ -948,7 +948,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
     inls = mapM inl
     inl :: InlineF r -> State (Int, Int, Int) (InlineF r)
     inl = \case
-      Ruby sp annotation segments -> Ruby sp annotation <$> mapM (\segment -> (\xs -> segment {rsBase = xs}) <$> inls (rsBase segment)) segments
+      Ruby sp unit a -> (\xs -> Ruby sp unit a {raBase = xs}) <$> inls (raBase a)
       Note sp _ lbl xs -> do
         (n, m, e) <- get
         put (n + 1, m, e)
@@ -1211,7 +1211,7 @@ bodyCitationItems body =
     collect :: Bool -> Bool -> InlineF r -> [(SrcSpan, [CiteItem ()])]
     collect inRuby inNote = \case
       Cite sp items | not inRuby || inNote -> [(sp, map void items)]
-      Ruby _ _ segments -> concatMap (concatMap (collect True inNote) . rsBase) segments
+      Ruby _ _ a -> concatMap (collect True inNote) (raBase a)
       Note _ _ _ blocks -> concatMap (concatMap (collect inRuby True)) (noteParagraphs blocks)
       Sidenote _ _ _ blocks -> concatMap (concatMap (collect inRuby True)) (noteParagraphs blocks)
       Endnote _ _ _ blocks -> concatMap (concatMap (collect inRuby True)) (noteParagraphs blocks)
