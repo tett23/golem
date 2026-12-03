@@ -10,6 +10,11 @@
    starts (scripts/ci/rts-capabilities.sh, the roadmap's unsafe FFI
    calls).
 
+   The table also holds the resources of tasty that are being acquired
+   or released (root ADR 0528): while one is, the time with no test
+   running is not counted, and it restarts when the resource is done.
+   They have no limit of their own; the report names their groups.
+
    Before it aborts, it lists the child processes of this process and
    the threads of each, and the threads of this process, with their
    states and the kernel functions they sleep in (root ADR 0501). On
@@ -48,8 +53,11 @@ extern void printAllThreads(void);
 #define SLOTS 1024
 #define NAME_MAX_BYTES 1024
 
+/* A slot holds a test that runs, or a resource of tasty that is being
+   acquired or released (root ADR 0528). */
 struct slot {
   int used;
+  int resource;
   double started;
   char name[NAME_MAX_BYTES];
 };
@@ -308,7 +316,7 @@ static void fire(double t) {
   int running = 0;
   say("\n");
   for (int i = 0; i < SLOTS; i++) {
-    if (!slots[i].used) continue;
+    if (!slots[i].used || slots[i].resource) continue;
     running++;
     if (t - slots[i].started > (double)limit_seconds) {
       snprintf(line, sizeof line, "watchdog: \"%s\" has run for more than %ld seconds of wall-clock time\n",
@@ -317,9 +325,15 @@ static void fire(double t) {
     }
   }
   for (int i = 0; i < SLOTS; i++) {
-    if (!slots[i].used || t - slots[i].started > (double)limit_seconds) continue;
+    if (!slots[i].used || slots[i].resource || t - slots[i].started > (double)limit_seconds) continue;
     snprintf(line, sizeof line, "watchdog: \"%s\" is also running, for %.0f seconds\n", slots[i].name,
              t - slots[i].started);
+    say(line);
+  }
+  for (int i = 0; i < SLOTS; i++) {
+    if (!slots[i].used || !slots[i].resource) continue;
+    snprintf(line, sizeof line, "watchdog: a resource of the group \"%s\" is being acquired or released, for %.0f seconds\n",
+             slots[i].name, t - slots[i].started);
     say(line);
   }
   if (running == 0) {
@@ -347,13 +361,19 @@ static void *watch(void *unused) {
     sleep(1);
     pthread_mutex_lock(&lock);
     double t = now();
-    int running = 0, over = 0;
+    int running = 0, acquiring = 0, over = 0;
     for (int i = 0; i < SLOTS; i++) {
       if (!slots[i].used) continue;
+      if (slots[i].resource) {
+        acquiring++;
+        continue;
+      }
       running++;
       if (t - slots[i].started > (double)limit_seconds) over = 1;
     }
-    if (over || (running == 0 && t - last_change > (double)limit_seconds)) fire(t);
+    /* the time while a resource is being acquired or released is not time
+       with no test running, and has no limit of its own (root ADR 0528) */
+    if (over || (running == 0 && acquiring == 0 && t - last_change > (double)limit_seconds)) fire(t);
     pthread_mutex_unlock(&lock);
   }
   return NULL;
@@ -381,14 +401,13 @@ int golem_watchdog_start(long limit) {
   return r;
 }
 
-/* Records a test that starts: the slot to give back to
-   golem_watchdog_leave, or -1 when every slot is taken. */
-int golem_watchdog_enter(const char *name) {
+static int take_slot(const char *name, int resource) {
   int r = -1;
   pthread_mutex_lock(&lock);
   for (int i = 0; i < SLOTS; i++) {
     if (slots[i].used) continue;
     slots[i].used = 1;
+    slots[i].resource = resource;
     slots[i].started = last_change = now();
     snprintf(slots[i].name, NAME_MAX_BYTES, "%s", name);
     r = i;
@@ -398,7 +417,17 @@ int golem_watchdog_enter(const char *name) {
   return r;
 }
 
-/* Records that the test of the slot has ended. */
+/* Records a test that starts: the slot to give back to
+   golem_watchdog_leave, or -1 when every slot is taken. */
+int golem_watchdog_enter(const char *name) { return take_slot(name, 0); }
+
+/* Records that a resource of the group named is being acquired or
+   released (root ADR 0528): the slot to give back to
+   golem_watchdog_leave, which counts the time with no test running from
+   then, or -1 when every slot is taken. */
+int golem_watchdog_acquire(const char *group) { return take_slot(group, 1); }
+
+/* Records that the test or the resource of the slot has ended. */
 void golem_watchdog_leave(int slot) {
   if (slot < 0 || slot >= SLOTS) return;
   pthread_mutex_lock(&lock);
