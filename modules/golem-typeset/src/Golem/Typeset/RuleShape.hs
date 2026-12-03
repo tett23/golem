@@ -12,6 +12,8 @@ module Golem.Typeset.RuleShape
     ShapeDrawn (..),
     shapeMarks,
     ruleShape,
+    BandSide (..),
+    bandShape,
   )
 where
 
@@ -171,6 +173,28 @@ ruleShape ph vertical (Rect x y bw bh) ls =
         | otherwise = let cy = y + w - w `divSp` 2 in ((x, cy), (x + bw, cy))
    in Shape (Path [SubPath (down a) [LineTo (down b)] False]) FromLeft (Just ls) NoContent
 
+-- | The side of its band the before side of a rule is on (root ADR 0526).
+data BandSide = BeforeTop | BeforeBottom | BeforeLeft | BeforeRight
+  deriving stock (Eq, Show)
+
+{- | The shape of a rule drawn in its band (root ADR 0526), as
+'ruleShape', with its before side on the side given: a band across the
+page for the top and the bottom, one down the page for the left and the
+right. The segment goes so that the side is on its left hand.
+-}
+bandShape :: Sp -> BandSide -> Rect -> LineStyleDef -> Shape
+bandShape ph side (Rect x y bw bh) ls =
+  let w = lsdWeight ls
+      down (px, py) = (px, ph - py)
+      cy = y + w - w `divSp` 2
+      cx = x + w - w `divSp` 2
+      (a, b) = case side of
+        BeforeTop -> ((x, cy), (x + bw, cy))
+        BeforeBottom -> ((x + bw, cy), (x, cy))
+        BeforeRight -> ((cx, y + bh), (cx, y))
+        BeforeLeft -> ((cx, y), (cx, y + bh))
+   in Shape (Path [SubPath (down a) [LineTo (down b)] False]) FromLeft (Just ls) NoContent
+
 {- | The marks of a shape on a page of a size (root ADR 0525), mirrored
 when the second argument is true, with the swatch of its line style;
 nothing without a line style. The before side of each subpath is the
@@ -190,7 +214,7 @@ shapeMarks (pw, ph) mirrored sw shape = do
   let w = lsdWeight ls
       st = lsdStyle ls
       outline@(Path subs) = upPath (shPath shape)
-      frame = shContent shape == TextContent
+      frame = shContent shape /= NoContent
       parts = [subpathParts w st frame outline sub | sub <- subs, isBand sub || not (zeroLength sub)]
       mirrorX x = pw - x
       mirrorPart = \case

@@ -58,7 +58,11 @@ import Golem.Project.Paths (PathError (..))
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Read (kentenShapeNames)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (LineBreaks (..), Style)
+import Golem.Project.Style.Types
+  ( LineBreaks (..),
+    PathDef,
+    Style,
+  )
 import Golem.Syntax
 
 -- | The call of one plugin command.
@@ -187,7 +191,12 @@ data EvalResult = EvalResult
     -- | the line of each @number by the span of the block it numbers (G04007, golem-syntax ADR 0002)
     erNumberSites :: !(Map SrcSpan SrcSpan),
     -- | the images plugins made for the figures of the file, by their source (docs/adr/0123)
-    erImages :: !(Map Text ByteString)
+    erImages :: !(Map Text ByteString),
+    {- | the table of the shapes of the manuscript of the file (root ADR
+    0525): each path of @path, of a plugin and of Emet by its number, its
+    coordinates in sp, its x-from and the name of its line style; the
+    PDF reads it, the semantic IR keeps the number alone
+    -} erPaths :: !(Map Int PathDef)
   }
 
 {- | Where a file overrides the built-in commands (root ADR 0471), for the
@@ -250,7 +259,9 @@ data St = St
     -- | the names listed by, and the namespaces of, the @import lines of variable files the evaluation does not resolve (root ADR 0455)
     stUnresolvedVars :: !(Set Text),
     stUnresolvedNamespaces :: !(Set Text),
-    stBodyScopes :: ![BodyScope]
+    stBodyScopes :: ![BodyScope],
+    -- | the table of the shapes of the file so far: each path by its number, from 1 (root ADR 0525)
+    stPaths :: !(Map Int PathDef)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).
@@ -342,7 +353,7 @@ builtinInlineCommands :: [Text]
 builtinInlineCommands = map builtinName allBuiltins
 
 attributeCommands :: [Text]
-attributeCommands = ["label", "toc-title", "number", "nonumber", "notoc", "style", "caption", "lang", "column-widths"]
+attributeCommands = ["label", "toc-title", "number", "nonumber", "notoc", "style", "caption", "lang", "column-widths", "table-style"]
 
 -- | The shapes of kenten (golem-driver ADR 0019); an unknown one is G02039.
 kentenShapes :: [Text]

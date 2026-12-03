@@ -1520,7 +1520,7 @@ if grep -v -E -e '^$' -e "does not depend on any axioms$" \
   echo "a theorem of $jobsRunsStanza depends on other axioms" >&2
   exit 1
 fi
-[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-stanza-axioms")" -eq 9 ]
+[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-stanza-axioms")" -eq 12 ]
 echo "root ADR 0352 I5: the loop holds on golem-typeset's flows with each verse line after the first in the stanza before it"
 
 

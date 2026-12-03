@@ -37,12 +37,12 @@ import Golem.TestSupport.Watchdog
 import Hedgehog.Gen qualified as Gen
 import System.CPUTime (getCPUTime)
 import System.Directory (getCurrentDirectory)
-import System.Environment (getExecutablePath, lookupEnv, setEnv, unsetEnv)
+import System.Environment (getExecutablePath, lookupEnv, setEnv, unsetEnv, withArgs)
 import System.Exit (ExitCode (..))
 import System.IO (hPutStrLn, stderr)
 import System.Info (os)
 import System.Process (CreateProcess (..), StdStream (..), createProcess, getPid, proc, readCreateProcessWithExitCode)
-import Test.Tasty (TestTree, defaultMain, testGroup)
+import Test.Tasty (DependencyType (..), TestTree, after, defaultMain, testGroup, withResource)
 import Test.Tasty.HUnit (assertBool, assertFailure, testCase, testCaseInfo, (@?=))
 import Test.Tasty.Options (OptionSet, singleOption)
 import Test.Tasty.Providers (IsTest (..))
@@ -69,6 +69,7 @@ allTests =
         timeLimitTests,
         watchdogTests,
         watchdogListingTests,
+        watchdogResourceTests,
         enumTests,
         cssCascadeTests,
         packageDirectoryTests
@@ -441,6 +442,12 @@ watchdogChild = \case
   -- tests that wait while 64 and 65 children sleep (root ADR 0501)
   "children64" -> startChildren 64 "/bin/sleep" ["20"] >> waitsUnderTheWatchdog
   "children65" -> startChildren 65 "/bin/sleep" ["20"] >> waitsUnderTheWatchdog
+  -- the trees of the table of root ADR 0528, under a limit of 2 seconds
+  "resource-slow" -> defaultMain (watchTests 2 (testGroup "g" [testCase "first" (pure ()), after AllFinish "first" (withResource (threadDelay 3000000) pure (\_ -> testCase "second" (pure ())))]))
+  "resource-stays" -> (try (defaultMain (watchTests 2 (testGroup "g" [withResource (pure ()) pure (\_ -> testCase "ends" (pure ()))]))) :: IO (Either ExitCode ())) >> threadDelay 60000000
+  "resource-then-waits" -> defaultMain (watchTests 2 (testGroup "g" [withResource (pure ()) pure (\_ -> testCase "waits" (threadDelay 60000000))]))
+  -- a test that waits while a resource of another group is being acquired, two tests at once
+  "resource-acquiring" -> withArgs ["--num-threads", "2"] (defaultMain (watchTests 2 (testGroup "g" [testCase "waits" (threadDelay 60000000), testGroup "r" [withResource (threadDelay 60000000) pure (\_ -> testCase "uses" (pure ()))]])))
   other -> fail ("GOLEM_WATCHDOG_CHILD: " <> other)
 
 {- | Starts n children of the program at the absolute path given (the
@@ -503,6 +510,35 @@ watchdogTests =
         assertBool err (not ("watchdog" `T.isInfixOf` T.pack err)),
       testCase "the name of a test: its groups and its own, joined with /" $
         watchedName ["a", "b"] "c" @?= "a/b/c"
+    ]
+
+-- * the resources under the watchdog (root ADR 0528)
+
+-- | The line that the watchdog writes for a resource that is being acquired or released.
+resourceLinePrefix :: String
+resourceLinePrefix = "watchdog: a resource of the group "
+
+{- | The trees of the table of root ADR 0528 in child processes, with a
+limit of 2 seconds: the time to acquire a resource is not counted as
+time with no test running.
+-}
+watchdogResourceTests :: TestTree
+watchdogResourceTests =
+  testGroup
+    "the resources under watchTests (root ADR 0528)"
+    [ testCase "root ADR 0528 I1: a resource that takes 3 seconds, after a test and before one, does not stop the process" $ do
+        (code, err, _) <- runChild "resource-slow"
+        assertBool ("exit code " <> show code <> ", standard error:\n" <> err) (code == ExitSuccess)
+        assertBool err (not ("watchdog" `T.isInfixOf` T.pack err)),
+      testCase "root ADR 0528 I2: a process that does not exit after the tests of a resource is stopped" $
+        void (abortedWith "resource-stays" ["watchdog: no test is running, and the last one ended"] resourceLinePrefix),
+      testCase "root ADR 0528 I3: a test that runs for 3 seconds after a resource is stopped and named" $
+        void (abortedWith "resource-then-waits" ["watchdog: \"g/waits\" has run for more than 2 seconds of wall-clock time"] resourceLinePrefix),
+      testCase "root ADR 0528 I4: a tree without resources is stopped with the same lines, and none of a resource" $
+        void (abortedWith "waits" ["watchdog: \"g/waits\" has run for more than 3 seconds of wall-clock time", "watchdog: the Haskell runtime last ran a thread"] resourceLinePrefix),
+      testCase "root ADR 0528: when the watchdog fires while a resource is being acquired, one line names its group" $ do
+        err <- abortedWith "resource-acquiring" ["watchdog: \"g/waits\" has run for more than 2 seconds of wall-clock time", resourceLinePrefix <> "\"g/r\" is being acquired or released"] ""
+        length (filter (resourceLinePrefix `isPrefixOf`) (lines err)) @?= 1
     ]
 
 -- * the child processes and threads that the watchdog lists (root ADR 0501)

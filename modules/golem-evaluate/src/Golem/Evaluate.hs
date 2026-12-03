@@ -13,6 +13,7 @@ module Golem.Evaluate
     loadBibliographyRecords,
     metadataValues,
     localStylesOf,
+    manuscriptPaths,
     docStyles,
     runningVars,
     projectVarTexts,
@@ -81,11 +82,11 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (parseStyle, pathStyleWarnings, styleNotices)
+import Golem.Project.Style.Checks (manifestBodyFrameDiagnostics, parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
@@ -128,6 +129,10 @@ data Evaluated = Evaluated
 -- | The styles each file defines, of the files that define any (docs/adr ADR 0014).
 localStylesOf :: Evaluated -> Map FileId LocalStyles
 localStylesOf = Map.filter (/= noLocalStyles) . Map.map erStyles . evResults
+
+-- | The table of the shapes of the manuscript of each file (root ADR 0525), which the PDF reads.
+manuscriptPaths :: Evaluated -> Map FileId (Map Int PathDef)
+manuscriptPaths = Map.map erPaths . evResults
 
 -- | The style of each document: style.toml with the styles its file defines over it.
 docStyles :: Evaluated -> FileId -> Style
@@ -222,12 +227,14 @@ evaluateProjectWith files overlay profile root = do
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
               -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
+          -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
+          frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           if hasErrors synDiags
             then do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags
+              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags
               pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions)))
             else do
               let manifest = manifest0
@@ -237,6 +244,8 @@ evaluateProjectWith files overlay profile root = do
                     | m <- nub [m | (_, Just m) <- projectChapters project],
                       not (Map.member m (stMasters style))
                     ]
+                      -- G03319 to G03323 of the body-frame of the chapters, once for each chapter (root ADR 0530)
+                      <> manifestBodyFrameDiagnostics (projectManifestFile project) style (projectChapterSites project)
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
@@ -245,7 +254,7 @@ evaluateProjectWith files overlay profile root = do
                   s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
                   reassemble values =
                     let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
                      in case assembled of
@@ -429,6 +438,8 @@ assembleResults channels handlers program style styleFid styleText manifest proj
           chapterOfFile = [i | (i, e) <- zip [0 :: Int ..] (manifestChapters manifest), _ <- chapterFiles [e]] <> [length (manifestChapters manifest) ..]
           chapterRuns = [(erDocument r, ch) | ((fid, _), ch) <- zip (projectChapters project) chapterOfFile, Just r <- [Map.lookup fid results]]
           (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText (map fst chapterRuns)
+          -- G02334 of a MasterBlock a plugin or Emet made of a name [masters] does not have, dropped (root ADR 0530)
+          (masteredDocs, masterDiags) = unzip [(Document fid bs', ds) | Document fid bs <- resolvedDocs, let (bs', ds) = knownMasters style bs]
           -- where G04007 points (golem-syntax ADR 0002)
           numberSites = Map.unions (map erNumberSites (Map.elems results))
           cfg = AssembleConfig (Map.mapMaybe hsNumber (stHeadings style)) (stFigureNumber style) numberSites (stNotesNumbering style) (map snd chapterRuns) (cdNumber (stCode style)) (stTableNumber style) channels pageLines (stNotesNumbering (endnoteStyle style))
@@ -438,7 +449,7 @@ assembleResults channels handlers program style styleFid styleText manifest proj
           noteStyle = case selectedBibliographyDeclaration style styleFid of
             Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
             _ -> Nothing
-          (book, s1Diags) = assemble cfg evalDeferred (maybe id prepareBibliographyNotes noteStyle resolvedDocs)
+          (book, s1Diags) = assemble cfg evalDeferred (maybe id prepareBibliographyNotes noteStyle masteredDocs)
           -- the separators between numbers and titles, by file: a heading's from
           -- its [headings.<l>], a caption's from the paragraph style caption (Golem ADR 0372)
           separators =
@@ -468,10 +479,35 @@ assembleResults channels handlers program style styleFid styleText manifest proj
               Block sp _ _ (FrameBlock name _) <- framesIn bs,
               Map.notMember name (stFrames style)
             ]
-       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> separatorDiags <> frameDiags <> formatDiags <> s1Diags)
+       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> separatorDiags <> concat masterDiags <> frameDiags <> formatDiags <> s1Diags)
   where
     -- G03297 to G03299 of the title formats of @style-def, at the definitions (root ADR 0463)
     localFormatDiags = localTitleFormatDiagnostics manifest project results
+
+{- | The blocks without the MasterBlocks of a name [masters] does not have,
+at any depth, and G02334 at each, in order (root ADR 0530). The @master of
+the manuscript is checked as it is evaluated; these are those of plugins
+and of Emet.
+-}
+knownMasters :: Style -> [Block] -> ([Block], [Diagnostic])
+knownMasters style bs = (keep bs, [diagnostic "G02334" Error sp ("[masters] にないマスターページです: " <> name) | Block sp _ _ (MasterBlock name) <- mastersIn bs, unknown name])
+  where
+    unknown name = Map.notMember name (stMasters style)
+    keep = concatMap $ \b -> case blockBody b of
+      MasterBlock name | unknown name -> []
+      BulletList items -> [b {blockBody = BulletList [i {itemBlocks = keep (itemBlocks i)} | i <- items]}]
+      OrderedList items -> [b {blockBody = OrderedList [i {itemBlocks = keep (itemBlocks i)} | i <- items]}]
+      DefList gs -> [b {blockBody = DefList [g {dgDefs = map keep (dgDefs g)} | g <- gs]}]
+      _ -> [b]
+
+-- | The MasterBlocks of blocks, at any depth, in order (root ADR 0530).
+mastersIn :: [Block] -> [Block]
+mastersIn = concatMap $ \b -> case blockBody b of
+  MasterBlock {} -> [b]
+  BulletList items -> mastersIn (concatMap itemBlocks items)
+  OrderedList items -> mastersIn (concatMap itemBlocks items)
+  DefList gs -> mastersIn (concat (concatMap dgDefs gs))
+  _ -> []
 
 -- | The text frames of blocks, at any depth, in order (root ADR 0438).
 framesIn :: [Block] -> [Block]
@@ -535,6 +571,28 @@ readMaybeBytes :: Files -> FilePath -> IO (Maybe BS.ByteString)
 readMaybeBytes files p = do
   e <- isPresent files p
   if e then Just <$> filesRead files p else pure Nothing
+
+{- | The checks of the image of each frame of style.toml (root ADR 0527),
+as those of the file of a figure, at the value of its image: a format
+that is not PDF, PNG, JPEG or SVG is G02074; a file that is not there
+G02033, and a path that cannot be used G02060.
+-}
+frameImageDiagnostics :: Files -> FileId -> Text -> Style -> IO [Diagnostic]
+frameImageDiagnostics files styleFid styleText style =
+  concat
+    <$> sequence
+      [ do
+          resolved <- filesResolve files (T.unpack path)
+          let sp = fromMaybe (mkSpan styleFid 0 0) (manifestValueSpan styleFid styleText ["frames", name, "image"])
+              format = [diagnostic "G02074" Error sp ("図版の形式は PDF、PNG、JPEG、SVG です: " <> path) | not (any (`T.isSuffixOf` T.toLower path) [".pdf", ".png", ".jpg", ".jpeg", ".svg"])]
+          pure $
+            format <> case resolved of
+              Left Missing -> [diagnostic "G02033" Error sp ("ファイルがありません: " <> path)]
+              Left e -> [diagnostic "G02060" Error sp (T.pack (pathErrorMessage e) <> ": " <> path)]
+              Right _ -> []
+      | (name, f) <- Map.toList (stFrames style),
+        Just path <- [frImage f]
+      ]
 
 -- | Whether a file of the root by its name is there: anything but Missing.
 isPresent :: Files -> FilePath -> IO Bool
@@ -670,8 +728,11 @@ runningVars e =
       style = evStyle e
       masters = stMasters style
       masterOf name = (name >>= \n -> (n,) <$> Map.lookup n masters) <|> (("body",) <$> Map.lookup "body" masters) <|> Map.lookupMin masters
-      perFile (fid, name) = case (masterOf name, Map.lookup fid (evResults e)) of
-        (Just (mname, MasterDef {mdRunningHead = Just rh}), Just _) ->
+      -- the master page of the manifest and those its @master select (root ADR 0530)
+      mastersOf fid name = nubBy (\a b -> fst a == fst b) (maybe [] pure (masterOf name) <> [(m, d) | Just r <- [Map.lookup fid (evResults e)], Block _ _ _ (MasterBlock m) <- mastersIn (docBlocks (erDocument r)), Just d <- [Map.lookup m masters]])
+      perFile (fid, name) = foldMap (perMaster fid) (mastersOf fid name)
+      perMaster fid master = case (master, Map.lookup fid (evResults e)) of
+        ((mname, MasterDef {mdRunningHead = Just rh}), Just _) ->
           let refs = Map.fromListWith (&&) [(n, q) | c <- [rhOdd rh, rhEven rh], (RefVar n, q) <- runningRefs c]
               lookupVar = fileVariable project (evResults e) fid
               at = mkSpan fid 0 0
@@ -685,9 +746,10 @@ runningVars e =
                   Right t -> ([(n, t)], [])
                   Left _ -> ([], [(diagnostic "G02068" Error at ("柱に出せるのは文字列と数です: " <> T.intercalate "." n <> " は " <> typeName v)) {diagRelated = related}])
               (vals, ds) = foldMap one (Map.toList refs)
-           in (Map.singleton fid (Map.fromList vals), ds)
-        _ -> (Map.empty, [])
-   in foldMap perFile (nub [(fid, name) | (fid, name) <- projectChapters project])
+           in ([(fid, Map.fromList vals)], ds)
+        _ -> ([], [])
+      (perFiles, diags) = foldMap perFile (nub [(fid, name) | (fid, name) <- projectChapters project])
+   in (Map.fromListWith (flip Map.union) perFiles, diags)
 
 {- | A variable of a file by its path in @{set.<name>}@ or
 @{set.<namespace>.<name>}@ (golem-driver ADR 0022): its own or one an

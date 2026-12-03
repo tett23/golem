@@ -38,6 +38,7 @@ import Golem.Eval.File.Inline
 import Golem.Eval.File.Table
 import Golem.Eval.File.Text
 import Golem.Eval.Functions
+import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
 import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
 import Golem.Eval.Settings
 import Golem.Eval.Value
@@ -46,7 +47,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stOutlines, stPrintingsFormat), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stMasters, stOutlines, stPrintingsFormat, stTableStyles), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -100,7 +101,7 @@ evalFile ctx0 (A.File fid blocks0) =
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
       st0 =
-        (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 (settingDiags <> styleDiags <> exceptionDiags) Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [])
+        (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 (settingDiags <> styleDiags <> exceptionDiags) Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
           { stFileImports = rights (importsOf (A.File fid blocks0)),
             stSetNames = Set.fromList (concatMap setNames blocks0)
           }
@@ -114,9 +115,13 @@ evalFile ctx0 (A.File fid blocks0) =
       (bs, nestedDiags) = nestedBreaks bs0
       breakDiags = blankDiags <> nestedDiags <> conflictingBreaks bs
       doc0 = Document fid bs
-      (doc, filterDiags) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
+      (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
         Left ds -> (doc0, ds)
-        Right (d, ws) -> (fillFilterKenten ctx d, ws <> unknownParaStyles ctx d <> functionFilterNames ctx d)
+        Right (d, ws) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
+      -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
+      (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
+      doc = filtered {docBlocks = filteredBlocks}
+      filterDiags = filterDiags0 <> filterPathDiags
       -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
       rules = regexRules fileStyle
       -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
@@ -129,7 +134,8 @@ evalFile ctx0 (A.File fid blocks0) =
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
-          erImages = stImages st
+          erImages = stImages st,
+          erPaths = Map.union (stPaths st) filterPaths
         }
 
 {- | The blocks at the top of a file evaluated in order (docs/adr/0374):
@@ -245,7 +251,8 @@ evalBlockRaw ctx (A.Located sp b) = case b of
             | srcDuplicates@(_ : _) <- [(asp, k) | (asp, k) <- repeatedKeys args, k == "src"] -> do
                 mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) srcDuplicates
                 pure []
-          _ -> prepareArgs args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body)
+          -- the paths a plugin or Emet declared take numbers of the table of the file (root ADR 0525)
+          _ -> prepareArgs args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
@@ -337,6 +344,18 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
     _ -> err "G02158" sp "@separator には名前を一つ書き、本体は付けません" >> pure []
   -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
   "frame" -> frameBlock ctx sp args body
+  -- a path of the manuscript without a @style before it (root ADR 0525)
+  "path" -> pathCommand ctx sp sp NoPathStyle args
+  {- the master page of the pages after it in the file (root ADR 0530): one
+  name and no body (G02333), of [masters] (G02334); else dropped -}
+  "master" -> case (map A.locValue args, body) of
+    ([A.Positional v], [])
+      | Just name' <- nameArg v,
+        not (T.null name') ->
+          if Map.member name' (stMasters (ctxStyle ctx))
+            then pure [block sp (MasterBlock name')]
+            else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
+    _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
   "page-break" -> forcedBreak sp name args body
   "column-break" -> forcedBreak sp name args body
   "no-page-break" -> noPageBreak ctx sp args body
@@ -533,7 +552,12 @@ pluginBlock ctx sp pb args body = do
       Left ds -> mapM_ report ds >> pure []
       Right (out, imgs, ds) -> do
         mapM_ report ds
-        concat <$> mapM (memoryFigure sp body' imgs) out
+        -- a table it returned with a table style that is not there (root ADR 0526)
+        out' <- forM out $ \b ->
+          if b `elem` body'
+            then pure b
+            else let (tds, b') = tableStylesKnown ctx b in mapM_ report tds >> pure b'
+        concat <$> mapM (memoryFigure sp body' imgs) out'
 
 {- | A figure a block command made, whose image is in memory (docs/adr/0123,
 root ADR 0439), goes through the checks of @figure (checkFigure), its
@@ -707,7 +731,8 @@ after it with the body; an attribute goes to the first block of what
 follows; a command that puts out blocks is evaluated where it is written,
 its blocks before the rest. G02013 for an attribute, @style or @lang
 outside @note and @endnote, which are left out; G02012 for each one
-written again, all but the last left out (root ADR 0462); G02011 once for the group when a command
+written again, all but the last left out (root ADR 0462), but
+@table-style, whose second is G02320 in 'attach' (root ADR 0526); G02011 once for the group when a command
 that puts out blocks has an attribute outside it, or the next block after
 it; G02123 for the blocks between ::: lines after it. A name the
 evaluation cannot call counts as a command that puts out blocks for them,
@@ -769,7 +794,8 @@ commandRow ctx passed sp cmds0 target = do
     (_, A.Located asp (A.BlockCommand (A.Located _ n) _ _)) -> err "G02013" asp ("@" <> n <> " は @" <> noteName <> " には付けられません")
     _ -> pure ()
   let tagged1 = (if null fromNote then outside else filter (not . wrapper) outside) <> fromNote
-      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c]
+      -- a second @table-style is G02320 of its own, and the first is kept ('attach', root ADR 0526)
+      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c, n /= "table-style"]
       repeated = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (take j once)]
       -- of a command written twice, the one written last is kept (root ADR 0462)
       dropped = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (drop (j + 1) once)]
@@ -827,7 +853,10 @@ attach ctx attrs0 bs = do
       case [asp | ("number", asp) <- named] of
         (asp : _) -> modify' (\s -> s {stNumberSites = Map.insert bsp asp (stNumberSites s)})
         [] -> pure ()
-      (label, body') <- foldl (\acc x -> acc >>= \a -> applyAttr ctx a x) (pure (label0, body)) attrs
+      -- the @table-style lines after the first that names one table style (root ADR 0526)
+      let tableStyles = [asp | A.Located asp (A.BlockCommand (A.Located _ "table-style") args _) <- attrs, isJust (oneTableStyle args)]
+          extraTableStyles = Set.fromList (drop 1 tableStyles)
+      (label, body') <- foldl (\acc x -> acc >>= \a -> applyAttr ctx extraTableStyles a x) (pure (label0, body)) attrs
       -- G02134: @nonumber on a code block without a caption, whichever line comes first (docs/adr/0200)
       body'' <- case body' of
         CodeBlock c
@@ -1208,8 +1237,8 @@ belowTop = inner
     item (ListItem n bs') = ListItem n <$> nested bs'
     nested bs' = concat <$> traverse inner bs'
 
-applyAttr :: EvalContext -> (Maybe Text, BlockBody) -> A.Located A.Block -> M (Maybe Text, BlockBody)
-applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
+applyAttr :: EvalContext -> Set.Set SrcSpan -> (Maybe Text, BlockBody) -> A.Located A.Block -> M (Maybe Text, BlockBody)
+applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
   A.BlockCommand (A.Located _ name) args _ -> case (name, body) of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
@@ -1236,6 +1265,16 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
           | otherwise -> pure (label, TableBlock t {tableStyle = Just r})
         Nothing -> pure (label, body)
     ("column-widths", TableBlock t) -> (\ws -> (label, TableBlock t {tableWidths = ws})) <$> columnWidths sp (length (tableHeader t)) args
+    {- the table style of the rules of a table (root ADR 0526): one name, or
+    G02319 and dropped; a second one after the first is G02320; a name
+    that is neither default nor a key of [table-styles] is G02318, and
+    the table takes that of [tables] table-style -}
+    ("table-style", TableBlock t) -> case oneTableStyle args of
+      Nothing -> err "G02319" sp "@table-style には表のスタイルの名前を一つ書きます" >> pure (label, body)
+      Just n
+        | Set.member sp extraTableStyles -> err "G02320" sp "一つの表に @table-style を二つ以上書けません" >> pure (label, body)
+        | n /= "default" && Map.notMember n (stTableStyles (ctxStyle ctx)) -> err "G02318" sp ("定義されていない表のスタイルです: " <> n) >> pure (label, body)
+        | otherwise -> pure (label, TableBlock t {tableStyleName = Just n})
     -- the language goes to any block, after the other attributes (docs/adr ADR 0187)
     ("lang", _) -> pure (label, body)
     -- the caption of a code block: the rest of the line, inlines included (golem-driver ADR 0023)
@@ -1269,6 +1308,12 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
       A.Located _ (A.Positional v) -> v
       A.Located _ (A.Keyword _ v) -> v
       A.Located _ _ -> A.Word ""
+
+-- | The name of @table-style, when its arguments are one name (root ADR 0526).
+oneTableStyle :: [A.Located A.Argument] -> Maybe Text
+oneTableStyle = \case
+  [A.Located _ (A.Positional v)] -> nameArg v
+  _ -> Nothing
 
 {- | The widths of @column-widths for a table of @n@ columns (docs/adr/0262):
 auto, a length or a percentage each; G02135 at each value that is none of
@@ -1378,10 +1423,13 @@ paragraphsOnly ctx (code, message) styleMessage lb0 = builtinBlockAt ctx >>= \is
       Block bsp l lang (Paragraph _ is) -> [Block bsp l lang (Paragraph Nothing is)]
       _ -> []
 
-{- | @frame NAME and its paragraphs (root ADR 0438): a text frame of
-style.toml that takes no room in the flow. The name is one word of the
-letters of a style name (G02255); the body holds paragraphs only
-(G02256), without @style (G02013), as the body of a @note. Whether
+{- | @frame NAME and its paragraphs or its figure (root ADR 0438, root ADR
+0527): a frame of style.toml that takes no room in the flow. The name is
+one word of the letters of a style name (G02255); the body holds
+paragraphs, without @style (G02013), as the body of a @note, or one figure
+('figureInFrame'). Any other block is G02256 and dropped, and not counted
+below. A figure with a paragraph is G02329 once at the @frame, a figure
+after the first G02330 at each, and either leaves the frame out. Whether
 [frames] has the name is checked once the style is known (G03289).
 -}
 frameBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
@@ -1389,13 +1437,93 @@ frameBlock ctx sp args body = case args of
   [A.Located _ (A.Positional v)]
     | Just name <- nameArg v,
       frameName name -> do
-        bodyValues body (concat <$> mapM (paragraphsOnly ctx ("G02256", "フレームの中身には段落だけを書けます") "@style はフレームの中の段落には付けられません") body) $ \bs ->
-          pure [block sp (FrameBlock name bs)]
+        isBuiltin <- builtinBlockAt ctx
+        let isFigure lb = builtinCommand isBuiltin lb == Just "figure"
+            figures = filter isFigure body
+            one lb
+              | isFigure lb = figureInFrame ctx lb
+              | otherwise = paragraphsOnly ctx ("G02256", "フレームの中身には段落か図版一つだけを書けます") "@style はフレームの中の段落には付けられません" lb
+        bodyValues body (concat <$> mapM one body) $ \bs -> do
+          let paragraphs = [() | Block _ _ _ (Paragraph _ _) <- bs]
+              mixed = not (null figures) && not (null paragraphs)
+          when mixed $ err "G02329" sp "フレームの中身には、図版と段落を混ぜられません。文字か画像のどちらか一方を書きます"
+          mapM_ (\(A.Located fsp _) -> err "G02330" fsp "フレームの中身に書ける図版は一つだけです") (drop 1 figures)
+          pure [block sp (FrameBlock name bs) | not mixed, length figures < 2]
   _ -> err "G02255" sp "@frame にはフレームの名前を一つ書きます" >> pure []
   where
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
+
+{- | A figure in the body of a @frame (root ADR 0527): a figure as any
+other, its file, alt, web and page checked as those of a figure, but with
+no caption (G02331, once) and none of the arguments that place a figure
+(G02332 at each, which is left out). It takes no figure number, as the
+numbering does not go into frames.
+-}
+figureInFrame :: EvalContext -> A.Located A.Block -> M [Block]
+figureInFrame ctx = \case
+  A.Located fsp (A.BlockCommand _ fargs caption) -> do
+    case caption of
+      A.Located csp _ : _ -> err "G02331" csp "フレームの中の図版には、キャプションを付けられません"
+      [] -> pure ()
+    let placing = \case
+          A.Located _ (A.Keyword (A.Located _ k) _) -> k `elem` framePlacementKeys
+          _ -> False
+    mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter placing fargs)
+    figure ctx fsp (filter (not . placing) fargs) []
+  _ -> pure []
+  where
+    placementKey = \case
+      A.Keyword (A.Located _ k) _ -> k
+      _ -> ""
+
+-- | The arguments of a figure that place it and its caption, which a figure in a frame cannot have (root ADR 0527).
+framePlacementKeys :: [Text]
+framePlacementKeys = ["width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]
+
+{- | @path d=... unit=... x-from=... (root ADR 0525): a path of the
+manuscript, which takes no room in the flow. Its coordinates go to the
+table of the shapes of the file under the next number, and the semantic
+IR keeps that number alone. No d is G02323 and an argument but d, unit
+and x-from G02324 for each, which is left out; the checks of the values
+and of the line style are those of 'checkPath'. A path that is not put
+gives no block.
+-}
+pathCommand :: EvalContext -> SrcSpan -> SrcSpan -> PathStyle -> [A.Located A.Argument] -> M [Block]
+pathCommand ctx sp styleSp lineStyle args = do
+  let known = ["d", "unit", "x-from"]
+      value k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
+  forM_ args $ \case
+    A.Located _ (A.Keyword (A.Located _ k) _) | k `elem` known -> pure ()
+    A.Located asp _ -> err "G02324" asp "@path に書ける引数は d、unit、x-from です"
+  let site k = maybe sp fst (value k)
+      text k = fmap (\(_, v) -> fromMaybe "" (nameArg v)) (value k)
+      sites = PathSites sp (site "d") (site "unit") (site "x-from") styleSp
+  case value "d" of
+    Nothing -> err "G02323" sp "@path には d でパスのデータを書きます" >> pure []
+    Just _ -> do
+      let (ds, row) = checkPath (ctxStyle ctx) sites (text "d") (text "unit") (text "x-from") lineStyle
+      mapM_ report ds
+      case row of
+        Nothing -> pure []
+        Just r -> do
+          n <- gets ((+ 1) . Map.size . stPaths)
+          modify' (\s -> s {stPaths = Map.insert n r (stPaths s)})
+          pure [block sp (PathBlock (PathNumber n))]
+
+{- | The paths a plugin or Emet declared in what a command put out (root
+ADR 0525): checked as @path at the span of their block, the call or the
+request, each that passes numbered after the paths of the file so far;
+one that does not pass is left out.
+-}
+takePaths :: EvalContext -> [Block] -> M [Block]
+takePaths ctx bs = do
+  used <- gets (Map.size . stPaths)
+  let (ds, rows, bs') = takeDeclared (ctxStyle ctx) used bs
+  mapM_ report ds
+  modify' (\s -> s {stPaths = Map.union (stPaths s) rows})
+  pure bs'
 
 {- | The notes written by name take the bodies of their @note
 (docs/adr/0263): G02137 for a name no @note of the file defines, G02139
@@ -1565,7 +1693,21 @@ styleBody ctx sp headerEnd args body
   -- no body at all, or a body of comments only (the command spans more than its line)
   | null body && spanEnd sp <= headerEnd + 1 = err "G02010" sp "@style の後にブロックがありません" >> pure []
   | null body = err "G02046" sp "@style の本体に段落がありません" >> pure []
-  | otherwise = do
+  | [lb@(A.Located _ (A.BlockCommand _ pathArgs _))] <- body =
+      builtinBlockAt ctx >>= \isBuiltin ->
+        if builtinCommand isBuiltin lb == Just "path"
+          then prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan lb) sp st args')
+          else paragraphStyled
+  | otherwise = paragraphStyled
+  where
+    {- the @style of a @path names a line style of [line-styles] (root ADR
+    0525): a named argument is G02328 for each, and left out -}
+    lineStyleOf = do
+      forM_ [asp | A.Located asp (A.Keyword _ _) <- args] $ \asp -> err "G02328" asp "@path に当てる @style には名前付き引数を書けません"
+      case [v | A.Located _ (A.Positional v) <- args] of
+        [v] | Just n <- nameArg v -> pure (PathStyleNamed n)
+        _ -> err "G02047" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
+    paragraphStyled = do
       ref <- styleName ctx sp args
       -- The body is validated before styling can become a successful result.
       bodyValues body (concat <$> mapM (evalStyled ctx (Passed sp ref)) body) $ \bs -> do
@@ -1667,6 +1809,35 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
       FigureBlock f -> concatMap go (figCaption f)
       FrameBlock _ inner -> concatMap go inner
       _ -> []
+
+{- | The tables a plugin returned whose table style is not there (root ADR
+0526): G02318 for each, and the table without the name, so that it takes
+that of [tables] table-style. A table of the source has a name only when
+it is there.
+-}
+knownTableStyles :: EvalContext -> Document -> (Document, [Diagnostic])
+knownTableStyles ctx (Document fid bs) = let (ds, bs') = traverse (tableStylesKnown ctx) bs in (Document fid bs', ds)
+
+-- | A block of a plugin with the tables in it checked as 'knownTableStyles' checks them (root ADR 0526).
+tableStylesKnown :: EvalContext -> Block -> ([Diagnostic], Block)
+tableStylesKnown ctx = go
+  where
+    known n = n == "default" || Map.member n (stTableStyles (ctxStyle ctx))
+    go :: Block -> ([Diagnostic], Block)
+    go b@(Block sp lbl lang body) = case body of
+      TableBlock t
+        | Just n <- tableStyleName t,
+          not (known n) ->
+            ([diagnostic "G02318" Error sp ("定義されていない表のスタイルです: " <> n)], Block sp lbl lang (TableBlock t {tableStyleName = Nothing}))
+      BulletList items -> rebuild BulletList <$> traverse item items
+      OrderedList items -> rebuild OrderedList <$> traverse item items
+      DefList gs -> rebuild DefList <$> traverse (\(DefGroup ts ds) -> DefGroup ts <$> traverse (traverse go) ds) gs
+      FigureBlock f -> rebuild (\c -> FigureBlock f {figCaption = c}) <$> traverse go (figCaption f)
+      FrameBlock name inner -> rebuild (FrameBlock name) <$> traverse go inner
+      _ -> ([], b)
+      where
+        rebuild f x = Block sp lbl lang (f x)
+    item (ListItem n bs') = ListItem n <$> traverse go bs'
 
 {- | The checks of a figure over the IR (golem-pdf ADR 0008, 0009,
 golem-driver ADR 0034): the formats (G02074, G02073), the page (G02075),
@@ -1922,6 +2093,8 @@ figure ctx sp args body = do
       Heading {} -> Just "見出し"
       ChannelOutput _ -> Just "一覧の出力"
       FrameBlock _ _ -> Just "フレーム"
+      PathBlock _ -> Just "パス"
+      MasterBlock _ -> Just "マスターページの指定"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

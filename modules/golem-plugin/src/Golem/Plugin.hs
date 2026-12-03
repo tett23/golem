@@ -70,7 +70,7 @@ import Foreign.C.String (CString, peekCString, withCString)
 import Foreign.C.Types
 import Golem.Doc.Cbor
 import Golem.Doc.IR hiding (abiVersion)
-import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, validateCommandBlocks, validateDocument)
+import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, pathErrors, validateCommandBlocks, validateDocument)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
@@ -522,7 +522,8 @@ callBlockCommand plugin name args body sp = do
   checkItems plugin (documentItems bodyDoc) (documentItems madeDoc)
   checkOutput allowedSpans (documentDeferred bodyDoc) (documentSpans madeDoc) (documentDeferred madeDoc)
   checkDiagnosticSpans allowedSpans diags
-  case validateCommandBlocks (const (Just maxBound)) (documentDeferred bodyDoc) made of
+  -- a path in the number form is one of the body, once (root ADR 0525)
+  case validateCommandBlocks (const (Just maxBound)) (documentDeferred bodyDoc) made <> pathErrors (pathNumbers body) bs of
     [] -> Right (bs, used, diags)
     errs -> Left (BadOutput (T.intercalate "、" errs))
   where
@@ -606,6 +607,10 @@ blockKind (Block _ lbl _ body)
       Separator _ -> Right ()
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
+      -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
+      PathBlock _ -> Right ()
+      -- a master page takes no room in the flow (root ADR 0530)
+      MasterBlock _ -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -635,7 +640,8 @@ filtered plugin doc out = do
   checkDiagnosticSpans (Set.insert (mkSpan (docFile doc) 0 0) (Set.fromList (documentSpans doc))) diags
   -- the invariants of the IR, such as forced breaks only at the top (docs/adr ADR 0017);
   -- the spans were checked above, so every file is taken to be large enough
-  case validateDocument (const (Just maxBound)) (documentDeferred doc) doc' of
+  -- a path in the number form is one of the document that came in, once (root ADR 0525)
+  case validateDocument (const (Just maxBound)) (documentDeferred doc) doc' <> pathErrors (pathNumbers (docBlocks doc)) (docBlocks doc') of
     [] -> Right (doc', diags)
     errs -> Left (BadOutput (T.intercalate "、" errs))
 

@@ -41,9 +41,12 @@ TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明�
 パスはプロジェクトのフォルダからの相対パスで、プロジェクトの外や、[code: /] で始まる絶対パス、URL は書けません。
 要素を配列にすると、いくつかのファイルを一つの章として続けて組みます。
 要素を [code: { file = "chapters/02.gm", paragraph-separator = "blank-line" }] のようなテーブルにすると、その章だけ原稿の読み方を変えられます。
-テーブルに書けるのは、[code: file]（必須）と、[code: \[source\]] と同じキーと、[code: master] です。
+テーブルに書けるのは、[code: file]（必須）と、[code: \[source\]] と同じキーと、[code: master] と [code: body-frame] です。
 [code: master] には、その章で使う [code: style.toml] のマスターページの名前を書きます（付録C の [code: \[masters.名前\]]）。
 書かなければ [code: body] のマスターページを使います。
+原稿の [code: @master] で選んだページは、そのマスターページを使います（付録A）。
+[code: body-frame] には、そのファイルのページのうち [code: @master] で選んでいないページで、本文を版面の代わりに流し込むテキストフレームの名前を書きます。
+そのフレームは、そのページのマスターページの [code: frames] に挙げたものでなければならず、違えばエラー（G03319）になります（付録C の [code: body-frame]）。
 テーブルには [code: page-numbering] も書けます。
 [code: page-numbering] は、そのファイルからノンブルの数え方を変えるテーブルで、[code: style]（ノンブルの表記）と [code: start]（最初のページの番号、1 以上の整数）を書きます（「[ref-title front-matter-folios]」、[ref-page front-matter-folios] ページ）。
 [code: style] が表記の名前でなければ G03121、[code: start] が 0 なら G03122 になります。

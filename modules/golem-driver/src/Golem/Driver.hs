@@ -30,6 +30,7 @@ module Golem.Driver
     epubConfig,
     Evaluated (..),
     localStylesOf,
+    manuscriptPaths,
     docStyles,
     runningVars,
     projectVarTexts,
@@ -97,6 +98,7 @@ import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
+import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
 import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
@@ -799,6 +801,9 @@ htmlConfig dev embed e book missing bib =
           ],
       hcAnonymousTableFaces = Map.fromList [(r, anonymousFace r) | r <- anonymous],
       hcTableCaptionBelow = stTableCaption style == CaptionBelow,
+      -- the table style of the tables without one, and the rules of the table styles (root ADR 0526)
+      hcTableStyle = tableStyleOf style Nothing,
+      hcTableRules = Map.fromList [(n, htmlTableRules style (tableRulesOf style (Just n))) | n <- Map.keys (stTableStyles style)],
       -- [figures] for the figures that do not write their own (root ADR 0509)
       hcFigureCaptionPosition = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition style) figureCaptionPositionNames),
       hcFigureCaptionAlign = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign style) figureCaptionAlignNames),
@@ -1095,7 +1100,7 @@ pdfInputOf opts e diagFid book bib =
   let project = evProject e
       -- the manifest, style.toml, the sources and the options that change the output (golem-pdf ADR 0004)
       inputs = projectManifestText project : evStyleText e : [sfText sf | sf <- Map.elems (projectSources project)] <> [optionsInput opts]
-   in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e)
+   in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.
 manuscriptLines :: BuildOptions -> IO (Either (Map FileId SourceInfo, [Diagnostic]) ([Text], Integer))

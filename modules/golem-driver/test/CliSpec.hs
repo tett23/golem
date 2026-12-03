@@ -2,6 +2,7 @@
 
 module CliSpec (newProjectTests, newPreflightTests, preflightTests) where
 
+import Codec.Picture qualified as J
 #ifdef GOLEM_PLUGINS
 import Control.Exception (try)
 #endif
@@ -378,6 +379,20 @@ preflightTests =
         p <- preflightIn tmp
         let codes = map diagCode (prDiagnostics p)
         assertBool (show codes) (DiagnosticCode "G09008" `elem` codes && DiagnosticCode "G09006" `notElem` codes),
+    testCase "root ADR 0527: golem preflight checks the image of a frame at the scale it is placed at" $ do
+      let frameStyle fit = horizontalStyle <> "\n[frames.photo]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"50pt\"\nheight = \"50pt\"\nfit = \"" <> fit <> "\"\n"
+          png = BL.toStrict (J.encodePng (J.generateImage (\x y -> fromIntegral ((x + y) `mod` 256)) 720 720 :: J.Image J.Pixel8))
+          frameImageCodes fit = withPreflightProject (frameStyle fit) "@frame photo\n  @figure images/a.png alt=\"t\"\n\n本文。\n" [("images/a.png", png)] $ \tmp -> do
+            p <- preflightIn tmp
+            v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+            map ivPath (concatMap pvImages (vwPages v)) @?= ["images/a.png"]
+            pure (map diagCode (prDiagnostics p))
+      -- at 100%, 72 ppi
+      none <- frameImageCodes "none"
+      assertBool (show none) (DiagnosticCode "G09006" `elem` none)
+      -- 720 pixels in 50pt, 1036.8 ppi
+      fitted <- frameImageCodes "fit-content"
+      assertBool (show fitted) (DiagnosticCode "G09006" `notElem` fitted),
     testCase "P4: a broken PNG and insufficient bleed are both reported (Golem ADR 0325)" $
       withPreflightProject horizontalStyle "# 章\n\n@figure images/a.png alt=\"t\"\n\n本文。\n" [("images/a.png", "\x89PNG\r\n\x1a\n")] $ \tmp -> do
         p <- preflightIn tmp

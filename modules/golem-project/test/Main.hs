@@ -23,6 +23,7 @@ import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
+import FrameImagesSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
@@ -48,6 +49,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
+import MasterPagesSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
 import OutputCharsSpec qualified
@@ -65,6 +67,7 @@ import System.Directory (createDirectoryIfMissing, createFileLink)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
+import TableStylesSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
 import TitleFormatSpec qualified
@@ -997,7 +1000,10 @@ tests =
       ColophonSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
+      MasterPagesSpec.tests,
+      FrameImagesSpec.tests,
       PathsSpec.tests,
+      TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,
       GenericFontsSpec.tests,

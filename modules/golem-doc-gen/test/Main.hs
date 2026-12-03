@@ -37,6 +37,8 @@ data BlockKind
   | KBlankLines
   | KSeparator
   | KFrameBlock
+  | KPathBlock
+  | KMasterBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -84,6 +86,8 @@ blockKind = \case
   BlankLines {} -> KBlankLines
   Separator {} -> KSeparator
   FrameBlock {} -> KFrameBlock
+  PathBlock {} -> KPathBlock
+  MasterBlock {} -> KMasterBlock
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -134,6 +138,8 @@ kinds = foldMap block . docBlocks
       BlankLines _ -> mempty
       Separator _ -> mempty
       FrameBlock _ bs -> blocks bs
+      PathBlock _ -> mempty
+      MasterBlock _ -> mempty
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)

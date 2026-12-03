@@ -150,13 +150,14 @@ golem-driver の `-threaded` のスイートのうち、プロセスの状態を
 テストは threaded の RTS で同時に走るので、CPU 時間では測らない（[docs/adr/0237](./docs/adr/0237-raise-the-hang-time-outs-of-golem-driver-test-to-300-seconds.md)）。
 `Support.hs` の外に `mkTimeout` があると、`scripts/ci/test.sh` が失敗する。
 
-CI の `build` ジョブは、テストのスイートの全体の時間を、`scripts/ci/suite-limits.tsv` のアーキテクチャごとの上限と比べ、超えたスイートを失敗にする（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
-上限は、直近の `main` への push の 20 回の秒の中央値 m から `max(10, ceil(2 × m))` で決める。
+CI の `build` ジョブは、テストのスイートの全体の時間を、`scripts/ci/suite-limits.tsv` のアーキテクチャと実行機のクラウドの組ごとの上限と比べ、超えたスイートを失敗にする（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
+組は (`x86_64`, `aws`)、(`x86_64`, `azure`)、(`aarch64`, `azure`) の三つで、ジョブのクラウドは、ジョブのログの先頭の `Cloud:` の行で読める。
+上限は、直近の `main` への push の 20 回の、その組の秒の中央値 m から `max(10, ceil(2 × m))` で決める。
 スイートが上限を超えたら、次の順で扱う。
 
 1. まず性能の後退かどうかを調べる。後退なら直す。
-2. テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行を `sh scripts/ci/suite-limits.sh --set <アーキテクチャ> <スイート> <秒>` で求め直す。秒はプルリクエストの CI のそのスイートの秒 t で、上限は `max(10, ceil(2 × t))` になり、ほかの行は変わらない（[ADR 0301](./docs/adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md)）。プルリクエストの説明に、前と後の上限と、使った秒を書く。伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 | sh scripts/ci/suite-limits.sh > scripts/ci/suite-limits.tsv` で表全体を作り直してもよい。
-3. 新しいスイートを足すプルリクエストは、そのスイートの行を、プルリクエストの CI の秒から同じ式で求めて、`x86_64` と `aarch64` の二行を足す。行を足し忘れると、`changes` ジョブの `scripts/ci/suite-limits.sh --check` が落ち、テストのラッパーもそのスイートを走らせずに落とす。
+2. テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行を `sh scripts/ci/suite-limits.sh --set <アーキテクチャ> <クラウド> <スイート> <秒>` で求め直す。秒はプルリクエストの CI のそのスイートの秒 t、クラウドはそのジョブのクラウドで、その組の上限は `max(10, ceil(2 × t))` になる。同じアーキテクチャとスイートのほかのクラウドの行も、今の行どうしの比で同じだけ伸ばし（縮めはしない）、ほかの行は変わらない（[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。プルリクエストの説明に、前と後の上限と、使った秒とクラウドを書く。伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 > lines.tsv && sh scripts/ci/suite-limits.sh --previous scripts/ci/suite-limits.tsv < lines.tsv > new.tsv && mv new.tsv scripts/ci/suite-limits.tsv` で表全体を作り直してもよい。
+3. 新しいスイートを足すプルリクエストは、CI が走った組の行を、プルリクエストの CI の秒から同じ式で求め、走らなかった組の行を同じ値として、三つの組の行を足す。行を足し忘れると、`changes` ジョブの `scripts/ci/suite-limits.sh --check` が落ち、テストのラッパーもそのスイートを走らせずに落とす。
 
 手元でラッパーを使うときは `SUITE_LIMITS=` を付けると、上限を当てない。
 

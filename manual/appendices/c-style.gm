@@ -601,9 +601,30 @@ CalRGB は三つの成分が等しいとき、Lab は a* と b* がともに 0 �
 |:---|:---|
 | [code: number] | 表番号の書式です。[code: {n}] などの差し込みを必ず含めます。既定は [code: "表{chapter}-{n}"] で、「表2-1」のように組みます。 |
 | [code: caption-position] | 表のキャプションを置く側です。[code: "above"]（横組みでは上、縦組みでは右）か [code: "below"]（横組みでは下、縦組みでは左）を書きます。既定は [code: "above"] です。 |
+| [code: table-style] | [code: @table-style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
 
 キャプションの位置は本ごとに一つで、表ごとには変えられません。
 PDF では、上のキャプションは見出しの行と本体の最初の行と、下のキャプションは本体の最後の行と、同じページに置きます。
+
+@nonumber
+## [code: \[table-styles.名前\]]
+
+表の罫を決める表のスタイルです（第[ref-number markup]章「表の罫」）。
+名前は段落スタイルの名前と同じ形で書きます。
+組み込みの [code: default] は、書いたキーだけを上書きします。
+罫の値は、線のスタイルの名前、線のスタイルのキー（[code: weight]、[code: color]、[code: style]、[code: dash]、[code: gap]）を書いた表、[code: false] のどれかです。
+
+| キー | 意味 |
+|:---|:---|
+| [code: frame-before] | 表の始まり（横組みの上、縦組みの右）の罫です。[code: default] は 0.6pt の実線です。 |
+| [code: frame-after] | 表の終わり（横組みの下、縦組みの左）の罫です。[code: default] は 0.6pt の実線です。 |
+| [code: frame-start] | 行の始まりの側の縁（横組みの左、縦組みの上）の罫です。[code: default] は引きません。 |
+| [code: frame-end] | 行の終わりの側の縁（横組みの右、縦組みの下）の罫です。[code: default] は引きません。 |
+| [code: header] | 見出しの行の下の罫です。[code: default] は 0.3pt の実線です。 |
+| [code: rows] | 本体の行と行のあいだの罫です。[code: default] は引きません。 |
+| [code: columns] | 列と列のあいだの罫です。[code: default] は引きません。 |
+
+二重線と三重線の最初の線は、表の縁の罫では表の外側に、[code: header] と [code: rows] では表の始まりの側に、[code: columns] では行の始まりの側に引きます。
 
 @nonumber
 ## [code: \[code\]] と [code: \[code.colors\]]
@@ -786,7 +807,7 @@ HTML と EPUB では、CMYK の値を RGB に近似して使います。
 @nonumber
 ## [code: \[frames.名前\]]
 
-ページの好きな位置に置くテキストフレームです（第5章「テキストフレーム」）。
+ページの好きな位置に置くフレームです（第5章「テキストフレーム」と「フレームに画像を置く」）。
 PDF でだけ形と位置を使います。
 四角のキー（[code: x]、[code: y]、[code: width]、[code: height]）か [code: path] のどちらか一方を書きます。
 
@@ -800,7 +821,11 @@ PDF でだけ形と位置を使います。
 | [code: paragraph-style] | 中の文字を組む段落スタイルです。書かなければ [code: body] です。 |
 | [code: writing-mode] | [code: "horizontal"] か [code: "vertical"] です。書かなければ [code: \[page\]] と同じです。 |
 | [code: wrap] | [code: "none"]（書かないとき）なら本文と重なり、[code: "around"] なら本文の行を短くしてフレームを避け、表、コードブロック、図版はフレームを越えた位置から置きます。[code: "around"] はマスターページに置くフレームだけで使えます。 |
-| [code: text] | マスターページに置くときにフレームに組む文字です。 |
+| [code: text] | マスターページに置くときにフレームに組む文字です。[code: image] と一緒には書けません（G03315）。 |
+| [code: image] | マスターページに置くときにフレームに置く画像のファイルです。PDF、PNG、JPEG、SVG のどれかで、プロジェクトのルートからのパスで書きます。 |
+| [code: alt] | [code: image] の代替テキストです。書かなくてもかまいません。 |
+| [code: fit] | 画像をフレームに合わせる方法です。[code: "none"]（書かないとき）、[code: "fill-proportionally"]、[code: "fit-proportionally"]、[code: "fit-content"]、[code: "center"] のどれかです（第5章「フレームに画像を置く」）。 |
+| [code: fit-anchor] | 画像を合わせる基準点です。[code: "top-left"]、[code: "top"]、[code: "top-right"]、[code: "left"]、[code: "center"]（書かないとき）、[code: "right"]、[code: "bottom-left"]、[code: "bottom"]、[code: "bottom-right"] のどれかです。 |
 | [code: line-style] | 枠の線のスタイルの名前です。[code: \[line-styles.名前\]] にあるものです。書かなければ枠を引きません。 |
 
 長さには [code: zw] も使え、フレームの段落スタイルの文字の大きさで測ります。
@@ -836,6 +861,7 @@ PDF でだけ使います。
 柱とノンブルとテキストフレームと線を置くマスターページです。
 PDF でだけ有効です。
 章は [code: body] という名前のマスターページを使い、[code: manifest.toml] の章の項目の [code: master] で別のものを選べます。
+原稿の [code: @master] で、ページの途中から別のものに切り替えることもできます（付録A）。
 
 | キー | 意味 |
 |:---|:---|
@@ -843,6 +869,8 @@ PDF でだけ有効です。
 | [code: folio] | ノンブルです。[code: { position = "bottom-outside", format = "{n}" }] のように、位置と書式を書きます。書かなければノンブルを組みません。 |
 | [code: frames] | そのマスターページのすべてのページに置くテキストフレームの名前の配列です。[code: \["ornament"\]] のように書きます。名前は [code: \[frames.名前\]] にあるものです。 |
 | [code: paths] | そのマスターページのすべてのページに引く線の名前の配列です。名前は [code: \[paths.名前\]] にあるものです。 |
+| [code: based-on] | 親のマスターページの名前です。書かなかった [code: running-head]、[code: folio]、[code: body-frame] を親から引き継ぎ、[code: frames] と [code: paths] は親のものの後に自分のものを続けます。名前が [code: \[masters\]] に無ければ G03316、たどって自分に戻れば G03317 になります。 |
+| [code: body-frame] | 本文を版面の代わりに流し込むフレーム（マスターフレーム）の名前です。[code: frames] に挙げた矩形のフレームで、行長の向きの長さが版面の行長と同じものでなければなりません。各段の行数は、行の進む向きの長さに、版面の行送りで入る行の数になります。[code: frames] に無ければ G03318、矩形でなければ G03320、行長が違えば G03321、[code: text] があれば G03322、文字の大きさより短ければ G03323 になります。 |
 | [code: character-style] | [code: running-head] と [code: folio] の中に書くキーです。柱、ノンブルの文字に当てる文字スタイルの名前を、[code: { position = "bottom-outside", format = "{n}", character-style = "folio" }] のように書きます。この例の [code: folio] は、[code: \[character-styles.folio\]] に定義した文字スタイルです。書かなければ、本文の書体と版面の文字の大きさで組みます。柱とノンブルには別々の文字スタイルを指定でき、左右のページの柱には同じ文字スタイルを当てます。 |
 
 位置には、[code: top-] または [code: bottom-] に [code: outside]、[code: inside]、[code: center]、[code: left]、[code: right] を続けた値を書きます。

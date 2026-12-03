@@ -1,0 +1,104 @@
+{- | The paths of the manuscript (root ADR 0525): @path and the @style
+before it, the number the semantic IR keeps, the table of the shapes of
+the file the evaluation gives with it, the paths a plugin and a filter
+declare, and the diagnostics G02321 to G02328.
+-}
+module PathSpec (tests) where
+
+import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text.Encoding qualified as TE
+import Golem.Doc.Cbor (encodeDocument)
+import Golem.Doc.IR
+import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginHook (..), noPlugins)
+import Golem.Project.PathData (Path, pathUnit, readStylePath)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..))
+import Golem.Syntax
+import Support
+import Test.Tasty
+import Test.Tasty.HUnit
+
+-- | A context whose style.toml defines the line style rule.
+ctx :: EvalContext
+ctx = baseCtx {ctxStyle = either (error . show) id (parseStyle (FileId 9) "[line-styles.rule]\nweight = \"1pt\"\n")}
+
+-- | The codes of the diagnostics of a source.
+codes :: EvalContext -> Text -> [Text]
+codes c = map diagCodeText . fst . evalSource c
+
+-- | The blocks of a source, without their spans.
+bodies :: EvalContext -> Text -> [BlockBody]
+bodies c = resultBodies . evalResult c
+
+-- | Path data of style.toml in mm, read as golem-project reads it.
+inMm :: Text -> Maybe Path
+inMm t = case pathUnit Nothing of
+  Right u -> either (const Nothing) Just (readStylePath u t)
+  Left _ -> Nothing
+
+-- | A plugin whose block command @draw returns a path declared with the data d.
+drawing :: Text -> PluginHook
+drawing d = noPlugins {phBlocks = Map.fromList [("draw", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (PathBlock (PathDeclared (PathDecl d "mm" "left" (Just "rule"))))], Map.empty, [])))]}
+
+tests :: TestTree
+tests =
+  testGroup
+    "paths of the manuscript (root ADR 0525)"
+    [ testCase "root ADR 0525 I8: @path leaves its number in the semantic IR and its coordinates in the table of the file" $ do
+        let r = evalResult ctx "@style rule\n@path d=\"M 20 40 L 190 40\"\n"
+        resultBodies r @?= [PathBlock (PathNumber 1)]
+        erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule"))]
+        (pdPath <$> Map.lookup 1 (erPaths r)) /= Just Nothing @? "the table holds the coordinates",
+      testCase "root ADR 0525 I8: the CBOR of the semantic IR of a chapter with @path has no coordinates of it" $ do
+        let r = evalResult ctx "本文。\n\n@style rule\n@path d=\"M 123.25 456.5 L 190 40\"\n"
+            bytes = encodeDocument (erDocument r)
+        BS.isInfixOf (TE.encodeUtf8 "123.25") bytes @?= False
+        BS.isInfixOf (TE.encodeUtf8 "M ") bytes @?= False,
+      testCase "root ADR 0525 I8: the paths of a file are numbered from 1 in the order of the evaluation" $ do
+        bodies ctx "@style rule\n@path d=\"M 0 0 L 1 0\"\n\n@style rule\n@path d=\"M 0 0 L 0 1\" unit=pt x-from=outside\n"
+          @?= [PathBlock (PathNumber 1), PathBlock (PathNumber 2)]
+        fmap pdXFrom (erPaths (evalResult ctx "@style rule\n@path d=\"M 0 0 L 0 1\" unit=pt x-from=outside\n")) @?= Map.fromList [(1, FromOutside)],
+      testCase "root ADR 0525 I8: a path a plugin declares takes a number, and the IR keeps the number alone" $ do
+        let r = evalResult ctx {ctxPlugins = drawing "M 0 0 L 10 0"} "@draw\n"
+        resultBodies r @?= [PathBlock (PathNumber 1)]
+        Map.keys (erPaths r) @?= [1],
+      testCase "root ADR 0525 I8: a path a filter declares takes the number after those of the evaluation" $ do
+        let hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (PathBlock (PathDeclared (PathDecl "M 0 0 L 5 5" "mm" "left" (Just "rule"))))]), [])}
+            r = evalResult ctx {ctxPlugins = hook} "@style rule\n@path d=\"M 0 0 L 1 0\"\n"
+        resultBodies r @?= [PathBlock (PathNumber 1), PathBlock (PathNumber 2)]
+        Map.keys (erPaths r) @?= [1, 2],
+      testCase "root ADR 0525 I9: @path without @style is G02322 once, a warning, and the path is put" $ do
+        codes ctx "@path d=\"M 0 0 L 1 0\"\n" @?= ["G02322"]
+        bodies ctx "@path d=\"M 0 0 L 1 0\"\n" @?= [PathBlock (PathNumber 1)],
+      testCase "root ADR 0525 I9: a subpath of length 0 is G02327 once, and the path is not put" $ do
+        codes ctx "@style rule\n@path d=\"M 0 0 L 0 0\"\n" @?= ["G02327"]
+        bodies ctx "@style rule\n@path d=\"M 0 0 L 0 0\"\n" @?= [],
+      testCase "root ADR 0525 I9: G02327 once for each subpath of length 0" $
+        codes ctx "@style rule\n@path d=\"M 0 0 L 0 0 M 1 1 L 2 2 M 3 3 L 3 3\"\n" @?= ["G02327", "G02327"],
+      testCase "root ADR 0525 I9: two arguments but d, unit and x-from are G02324 twice, and the path is put" $ do
+        codes ctx "@style rule\n@path d=\"M 0 0 L 1 0\" x=1 y=2\n" @?= ["G02324", "G02324"]
+        bodies ctx "@style rule\n@path d=\"M 0 0 L 1 0\" x=1 y=2\n" @?= [PathBlock (PathNumber 1)],
+      testCase "root ADR 0525 I9: a line style [line-styles] does not have is G02321 once, without G02322" $ do
+        codes ctx "@style none-such\n@path d=\"M 0 0 L 1 0\"\n" @?= ["G02321"]
+        fmap pdLineStyle (erPaths (evalResult ctx "@style none-such\n@path d=\"M 0 0 L 1 0\"\n")) @?= Map.fromList [(1, Nothing)],
+      testCase "root ADR 0525 I9: @path without d is G02323 once, and nothing is put" $ do
+        codes ctx "@style rule\n@path unit=mm\n" @?= ["G02323"]
+        bodies ctx "@style rule\n@path unit=mm\n" @?= [],
+      testCase "root ADR 0525 I9: a d that is no path data is G02325 once" $ do
+        codes ctx "@style rule\n@path d=\"M 0 0 Q 1 1\"\n" @?= ["G02325"]
+        bodies ctx "@style rule\n@path d=\"M 0 0 Q 1 1\"\n" @?= [],
+      testCase "root ADR 0525 I9: a wrong unit and a wrong x-from are G02326 once each" $ do
+        codes ctx "@style rule\n@path d=\"M 0 0 L 1 0\" unit=cm\n" @?= ["G02326"]
+        codes ctx "@style rule\n@path d=\"M 0 0 L 1 0\" x-from=up\n" @?= ["G02326"]
+        codes ctx "@style rule\n@path d=\"M 0 0 L 1 0\" unit=cm x-from=up\n" @?= ["G02326", "G02326"]
+        bodies ctx "@style rule\n@path d=\"M 0 0 L 1 0\" unit=cm\n" @?= [],
+      testCase "root ADR 0525 I9: a named argument of the @style of a @path is G02328 for each, and left out" $ do
+        codes ctx "@style rule weight=2pt color=red\n@path d=\"M 0 0 L 1 0\"\n" @?= ["G02328", "G02328"]
+        fmap pdLineStyle (erPaths (evalResult ctx "@style rule weight=2pt\n@path d=\"M 0 0 L 1 0\"\n")) @?= Map.fromList [(1, Just "rule")],
+      testCase "root ADR 0525 I9: a path a plugin declares with a d that is no path data is G02325 once, at the call" $ do
+        let (ds, r) = evalSource ctx {ctxPlugins = drawing "M 0 0 Q"} "本文。\n\n@draw\n"
+        [(diagCodeText d, spanStart (diagSpan d)) | d <- ds] @?= [("G02325", 11)]
+        resultBodies r @?= [Paragraph Nothing [Text (mkSpan (FileId 1) 0 9) "本文。"]]
+    ]

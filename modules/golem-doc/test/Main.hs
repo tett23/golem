@@ -11,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import FrameImageSpec qualified
 import Golem.Doc.Cbor
 import Golem.Doc.IR
 import Golem.Doc.Validate
@@ -23,6 +24,7 @@ import IndexSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
 import NoteSpec qualified
+import PathBlockSpec qualified
 import ResolvedSpec qualified
 import StyleRefSpec qualified
 import System.Directory (findExecutable)
@@ -51,7 +53,7 @@ cddlValidator = do
 
 tests :: TestTree
 tests =
-  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
+  testGroup "golem-doc" [unifiedTcyTests, rationalNumberTests, cbor, CborExprSpec.tests, verticalNumbers, int64Tests, LinkSpec.tests, LangSpec.tests, ResolvedSpec.tests, TableSpec.tests, StyleRefSpec.tests, NoteSpec.tests, PathBlockSpec.tests, FrameImageSpec.tests, CiteSpec.tests, IndexSpec.tests, headingLevelTests, dropInitialTests]
 
 -- | The levels of a heading are 1 to 6 (docs/adr/0188).
 headingLevelTests :: TestTree

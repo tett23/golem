@@ -190,6 +190,11 @@ data FlowAt position
     FNeedLines !SrcSpan !Int
   | -- | change the grid lines of the current column
     FAdjustLines !SrcSpan !Int
+  | {- | the grid lines of each column of the master frame of the pages
+    after it (root ADR 0530): of the page it is on while nothing is placed
+    there, of the next page otherwise
+    -}
+    FMaster !Int
   | {- | blank lines before what follows (docs/adr ADR 0046), in its
     column; dropped at the top of a column
     -}

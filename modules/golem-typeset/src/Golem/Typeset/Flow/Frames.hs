@@ -1,6 +1,7 @@
 -- | Frames and the wrapping of text around them (root ADR 0497).
 module Golem.Typeset.Flow.Frames
   ( layoutFrames,
+    layoutPaths,
     aroundCuts,
     assumedMasters,
     avoidAcross,
@@ -12,6 +13,8 @@ module Golem.Typeset.Flow.Frames
     paperOf,
     imageRectAt,
     frameShapeOf,
+    masterFrameRect,
+    bodyAreaGeometry,
   )
 where
 
@@ -39,9 +42,10 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, spreadPartner)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
@@ -52,17 +56,20 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 
-{- | A text frame asked for on a page (root ADR 0438): its name, where it
-was asked for, whether a master page asks, the style of its paragraphs
-and its paragraphs.
+{- | A frame asked for on a page (root ADR 0438): its name, where it was
+asked for, whether a master page asks, the style of its paragraphs and
+what it holds.
 -}
 data FrameAsk = FrameAsk
   { faName :: !Text,
     faSpan :: !SrcSpan,
     faMaster :: !Bool,
     faStyle :: !Style,
-    faParagraphs :: ![[Inline]]
+    faContent :: !FrameContent
   }
+
+-- | What a frame holds (root ADR 0527): paragraphs, or an image by its file and page.
+data FrameContent = FrameText ![[Inline]] | FrameImageOf !(Text, Int)
 
 {- | The text frames of the settled pages (root ADR 0438), by page number,
 and their errors. A master page puts its frames on each of its pages,
@@ -79,35 +86,31 @@ the shape of its frame ('flowInBox') is G07139, a line beside a drop cap
 no longer than 0 G07150 (root ADR 0510), and the frame is left empty;
 those of a master page are reported once for each frame.
 -}
-layoutFrames :: PdfInput -> PageGeometry -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
-layoutFrames inp geom layout =
+layoutFrames :: PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
+layoutFrames inp geom images layout =
   let style = piStyle inp
       defs = stFrames style
       firsts = [p | (p : _) <- pagesOf (plPages layout)]
       numbers = map poNumber firsts
-      files = pageFiles inp layout
       tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
-      masterText name sp = [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
+      -- the image of a frame of style.toml, or its text (root ADR 0527)
+      masterContent name sp = case Map.lookup name defs >>= frImage of
+        Just path -> FrameImageOf (path, 1)
+        Nothing -> FrameText [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
       masterAsks =
-        [ (n, FrameAsk name sp True style (masterText name sp))
+        [ (n, FrameAsk name sp True style (masterContent name sp))
         | (n, Just (m, _)) <- zip numbers (pageMasterNames inp geom layout),
           Just md <- [Map.lookup m (stMasters style)],
           name <- mdFrames md,
           let sp = tableSpan name
         ]
       blocks = [(fid, sp, name, bs) | Document fid docBlocks <- bookDocs (piBook inp), Block sp _ _ (FrameBlock name bs) <- frameBlocksIn docBlocks]
-      -- the lines of the pages: each line on the page it is first drawn on, with the block of its unit
-      linePages = Map.fromListWith min [(lid, poNumber p) | p <- plPages layout, (_, s) <- poSlots p, lid <- linesOf s]
-      lineBlocks = [(lid, n, b) | (lid, n) <- Map.toList linePages, Just (_, b) <- [Map.lookupLE lid (plLineSpans layout)]]
-      pageOf fid sp =
-        let inFile = [(lid, n, b) | (lid, n, b) <- lineBlocks, spanFile b == fid]
-            before = [(lid, n) | (lid, n, b) <- inFile, spanStart b < spanStart sp]
-            after = [(lid, n) | (lid, n, b) <- inFile, spanStart b > spanStart sp]
-         in fmap snd (listToMaybe (sortOn (Down . fst) before))
-              <|> fmap snd (listToMaybe (sortOn fst after))
-              <|> listToMaybe [n | (n, f) <- zip numbers files, f == fid]
-              <|> listToMaybe numbers
-      blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) [is | Block _ _ _ (Paragraph _ is) <- bs]) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
+      pageOf = placedPage inp layout
+      -- a @frame of a figure holds its image (root ADR 0527)
+      blockContent = \case
+        [Block _ _ _ (FigureBlock f)] -> FrameImageOf (figSource f, maybe 1 fromIntegral (figPage f))
+        bs -> FrameText [is | Block _ _ _ (Paragraph _ is) <- bs]
+      blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) (blockContent bs)) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
       aroundErrors =
         [ diagnostic "G07137" Error sp ("@frame のフレームには wrap = \"around\" を使えません: " <> name)
         | (_, sp, name, _) <- blocks,
@@ -122,7 +125,7 @@ layoutFrames inp geom layout =
               | faName a `elem` seen = first (diagnostic "G07140" Error (faSpan a) ("一つのページに同じ名前のフレームが二つ置かれます: " <> faName a) :) (go seen rest)
               | otherwise = second (a :) (go (faName a : seen) rest)
             (dups, kept) = go [] as
-         in (dups, [(n, a, placeFrame geom (plFlowEnv layout) n a) | a <- kept])
+         in (dups, [(n, a, placeFrame geom (plFlowEnv layout) images n a) | a <- kept])
       results = [onPage n as | (n, as) <- Map.toList asked]
       placedAll = concatMap snd results
       misfitOf a = \case
@@ -132,6 +135,26 @@ layoutFrames inp geom layout =
    in ( aroundErrors <> concatMap fst results <> overflows,
         Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Right pf) <- placedAll]
       )
+
+{- | The page a block that takes no room in the flow is put on (root ADR
+0438, root ADR 0525): the page of the last line of the nearest block
+before it in its file that has lines; without one, that of the first line
+of the nearest block after it; without either, the first page of its
+file, and the first page of the book without that.
+-}
+placedPage :: PdfInput -> PdfLayout -> FileId -> SrcSpan -> Maybe Int
+placedPage inp layout fid sp =
+  let numbers = [poNumber p | (p : _) <- pagesOf (plPages layout)]
+      files = pageFiles inp layout
+      -- the lines of the pages: each line on the page it is first drawn on, with the block of its unit
+      linePages = Map.fromListWith min [(lid, poNumber p) | p <- plPages layout, (_, s) <- poSlots p, lid <- linesOf s]
+      inFile = [(lid, n, b) | (lid, n) <- Map.toList linePages, Just (_, b) <- [Map.lookupLE lid (plLineSpans layout)], spanFile b == fid]
+      before = [(lid, n) | (lid, n, b) <- inFile, spanStart b < spanStart sp]
+      after = [(lid, n) | (lid, n, b) <- inFile, spanStart b > spanStart sp]
+   in fmap snd (listToMaybe (sortOn (Down . fst) before))
+        <|> fmap snd (listToMaybe (sortOn fst after))
+        <|> listToMaybe [n | (n, f) <- zip numbers files, f == fid]
+        <|> listToMaybe numbers
   where
     linesOf = \case
       SLine l -> [l]
@@ -139,10 +162,28 @@ layoutFrames inp geom layout =
       SCode l c _ -> take c [l ..]
       _ -> []
 
--- | The text frames among blocks, at any depth, in order (root ADR 0438).
+{- | The paths of the manuscript by page (root ADR 0525): the shape of
+each path block in the order of the book, from the row of the table of
+the shapes of its file, its line style looked up in [line-styles]; put
+on its page as a @frame is ('placedPage').
+-}
+layoutPaths :: PdfInput -> PdfLayout -> Map Int [Shape]
+layoutPaths inp layout =
+  Map.fromListWith
+    (flip (<>))
+    [ (n, [shape])
+    | Document fid docBlocks <- bookDocs (piBook inp),
+      Block sp _ _ (PathBlock (PathNumber k)) <- frameBlocksIn docBlocks,
+      Just pd <- [Map.lookup fid (piPaths inp) >>= Map.lookup k],
+      Just shape <- [pathShape (piStyle inp) pd],
+      Just n <- [placedPage inp layout fid sp]
+    ]
+
+-- | The text frames and the paths among blocks, at any depth, in order (root ADR 0438, root ADR 0525).
 frameBlocksIn :: [Block] -> [Block]
 frameBlocksIn = concatMap $ \b -> case blockBody b of
   FrameBlock {} -> [b]
+  PathBlock {} -> [b]
   BulletList items -> frameBlocksIn (concatMap itemBlocks items)
   OrderedList items -> frameBlocksIn (concatMap itemBlocks items)
   DefList gs -> frameBlocksIn (concat (concatMap dgDefs gs))
@@ -165,9 +206,16 @@ first n lines (root ADR 0512), each of those lines starting after the
 initial and drop-gap, its later lines shorter by indent, and empty lines
 up to n.
 -}
-placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
-placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
+placeFrame :: PageGeometry -> FlowEnv -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
+placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
   Nothing -> Right empty
+  -- an image fitted to the bounds of the frame, clipped to its outline (root ADR 0527)
+  Just (f, shape) | FrameImageOf key <- faContent a -> case Map.lookup key images of
+    Nothing -> Right empty
+    Just (content, size) ->
+      let st = faStyle a
+          bounds = frameBounds geom st f shape n
+       in Right empty {pfrImage = Just (FrameImage key content (fitImageRect (frFit f) (frFitAnchor f) bounds size) (frameOutline geom st n f shape))}
   Just (f, shape) ->
     let st = faStyle a
         para = frParagraphStyle f
@@ -185,7 +233,7 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
           Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
           Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
-        paragraphs = map paragraph (faParagraphs a)
+        paragraphs = map paragraph (textOf (faContent a))
      in case flowInBox params box size pitch paragraphs of
           Left misfit -> Left misfit
           Right lss ->
@@ -199,7 +247,7 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
                     ]
                 }
   where
-    empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
+    empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) [] Nothing
 
 {- | The cuts of the lines of the body under the frames of wrap = "around"
 (root ADR 0438), by the unit and the line of the unit: how much of the
@@ -362,6 +410,9 @@ aroundFramesOf inp geom m =
    in [ (name, frameBounds geom style f shape)
       | Just md <- [Map.lookup m (stMasters style)],
         name <- mdFrames md,
+        -- a master frame takes the body, and does not shorten its lines (root ADR 0530)
+        Just name /= mdBodyFrame md,
+        name `notElem` Map.elems (projectBodyFrames (piProject inp)),
         Just f <- [Map.lookup name (stFrames style)],
         frWrap f == FrameWrapAround,
         Just shape <- [frameShape f]
@@ -371,7 +422,7 @@ aroundFramesOf inp geom m =
 pageMastersOf :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int (Maybe Text)
 pageMastersOf inp geom built pages =
   let firstPages = [p | (p : _) <- pagesOf pages]
-   in Map.fromList (zip (map poNumber firstPages) (map (fmap fst) (masterNamesOf inp geom (pageFilesOf inp (bLineFiles built) pages))))
+   in Map.fromList (zip (map poNumber firstPages) (map (fmap fst) (masterNamesOf inp geom (pageMasterSitesOf inp (bLineFiles built) (bLineSpans built) pages))))
 
 {- | The master pages of the pages a round of S2 assumes (root ADR 0456):
 none when no master page has a frame of wrap around, so that the rounds
@@ -404,7 +455,7 @@ avoidAcross inp geom built n c set ident
       let file = maybe (FileId 0) snd (Map.lookupLE ident (bLineFiles built))
           master = case Map.lookup n (asMasters (feAssumed (bFlowEnv built))) of
             Just m -> m
-            Nothing -> fst <$> join (listToMaybe (masterNamesOf inp geom [file]))
+            Nothing -> fst <$> join (listToMaybe (masterNamesOf inp geom [(file, Nothing)]))
           alongOf col = case Map.lookup ident (bFigures built) of
             Just pf
               | isJust (pfWrap pf) || null (pfCaption pf) -> imageRectAt geom (paperOf geom) col 0 pf
@@ -471,6 +522,31 @@ frameShapeOf geom st f = do
   shape <- frameShape f
   let ph = snd (pgPageSize geom)
   pure (Shape (mapPathPoints (second (ph -)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
+
+{- | The rectangle of a master frame on page n (root ADR 0530), as a frame
+is placed there; none for a frame that is not a rectangle (G03320).
+-}
+masterFrameRect :: PdfInput -> PageGeometry -> Int -> Text -> Maybe Rect
+masterFrameRect inp geom n name = do
+  f <- Map.lookup name (stFrames (piStyle inp))
+  shape <- frameShape f
+  case shape of
+    FrameRect {} -> Just (frameBounds geom (piStyle inp) f shape n)
+    FramePath _ -> Nothing
+
+{- | The geometry of page n with its body in a master frame (root ADR
+0530): the frame is the type area, and its columns are those of the type
+area moved into it, as long across the lines as the frame. The frame is
+as long along the lines as the type area (G03321).
+-}
+bodyAreaGeometry :: PageGeometry -> Int -> Rect -> PageGeometry
+bodyAreaGeometry geom n area@(Rect fx fy fw fh) =
+  let Rect tx ty _ _ = if odd n then pgTypeArea geom else pgTypeAreaEven geom
+      columns = if odd n then pgColumns geom else pgColumnsEven geom
+      moved
+        | pgVertical geom = [Rect fx (y - ty + fy) fw h | Rect _ y _ h <- columns]
+        | otherwise = [Rect (x - tx + fx) fy w fh | Rect x _ w _ <- columns]
+   in geom {pgTypeArea = area, pgTypeAreaEven = area, pgColumns = moved, pgColumnsEven = moved}
 
 {- | The bounding rectangle of a frame on each page: of its outline made a
 polygon, rounded out to sp.
@@ -558,6 +634,7 @@ besideControlFlow u = case uKind u of
   UBlank n -> Just [FBlank (uSpan u) (fromIntegral n)]
   UKeepNext n -> Just [FKeepNext (uSpan u) n]
   UHeldNeedLines {} -> Just []
+  UMaster k -> Just [FMaster k]
   _ -> Nothing
 
 -- | The trimmed page.
@@ -591,3 +668,9 @@ nearerEnd :: Bool -> Rect -> Rect -> Bool
 nearerEnd vertical paper ta
   | vertical = rectY ta - rectY paper < (rectY paper + rectH paper) - (rectY ta + rectH ta)
   | otherwise = (rectX paper + rectW paper) - (rectX ta + rectW ta) < rectX ta - rectX paper
+
+-- | The paragraphs a frame holds; none for an image (root ADR 0527).
+textOf :: FrameContent -> [[Inline]]
+textOf = \case
+  FrameText ps -> ps
+  FrameImageOf _ -> []

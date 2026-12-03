@@ -311,6 +311,7 @@ flowchart TD
     ir --> html["HTML"]
     html --> epub["EPUB"]
     stylefile["style.toml"] --> layoutir["レイアウト IR"]
+    eval -.->|原稿の形の表| layoutir
     ir --> layout["行分割と改ページ（S2）"]
     layoutir --> layout
     font["フォント"] --> layout
@@ -323,7 +324,7 @@ flowchart TD
 2. CST から空白とコメントを取り除き、意味だけを残した **AST**（抽象構文木）を作る。エスケープした文字は、`\` を除いた文字に印を付けて残す。評価は、索引の語の `/`（G02315）のようにエスケープで意味の変わる箇所を読んでから、エスケープした文字を地の文に戻す（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
 3. AST を評価し、**意味論 IR** を作る。意味論 IR は、式やコマンドの評価が済んだ文書の表現であり、位置や大きさの情報を持たない。すべての出力はここから分かれる。
 4. Web 経路（HTML、EPUB）とテキスト経路は、意味論 IR をそのまま出力の形式に写す。
-5. PDF 経路は、`style.toml` から作る**レイアウト IR**（版面[^type-area]、フレーム、マスターページ[^master]などの幾何の定義）を意味論 IR と合わせ、行分割と改ページを行ってから PDF を書く。
+5. PDF 経路は、`style.toml` から作る**レイアウト IR**（版面[^type-area]、フレーム、マスターページ[^master]などの幾何の定義）に、評価が返す原稿の形の表（原稿の `@path` の座標）を足し、意味論 IR と合わせて、行分割と改ページを行ってから PDF を書く（「パスと線のスタイル」の節）。
 
 評価で決まる値は、決まる時期によって三つの段階に分かれる。
 **S0** は一つのファイルの中で決まる値、**S1** は全ファイルを集めて初めて決まる文書構造（目次や章番号）、**S2** はレイアウトの後に決まるページ番号である。
@@ -374,6 +375,9 @@ Golem の設計は、次の十一の原則に従う。
 意味論 IR は幾何情報を一切持たない。
 EPUB と HTML はリフローであり、位置情報が意味論に混入した時点で破綻するためである。
 幾何は専用のレイアウト IR に隔離し、PDF 経路だけがそれを読む。
+
+原稿に書くパス（`@path`）も、この隔離を保つ（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
+パスの座標は評価の時にレイアウト IR に移り、意味論 IR にはパスの番号だけが残る（「パスと線のスタイル」の節の「原稿のパス」）。
 
 ### 広い型、狭い実装
 
@@ -832,6 +836,11 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
+  見張りは、tasty の `withResource` の資源を作る処理と片づける処理も包み、そのあいだを「最後のテストが終わってからの時間」に数えない（[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md)）。
+  資源を作り終えるか片づけ終えると、その時から数え直す。
+  資源を作る処理と片づける処理には見張りの上限を当てず、時間の上限はスイートの打ち切りだけである。
+  見張りが止めるときに資源を作っているか片づけている最中なら、テストの行の後、ランタイムの心拍の行の前に、資源ごとに `watchdog: a resource of the group "<グループ>" is being acquired or released, for <秒> seconds` の行を書く。
+  `<グループ>` は、資源を包む `testGroup` の名前を、外側から `/` でつないだものである。
   見張りがプロセスを止めるときは、走っていたテストの名前とランタイムの心拍の行の後、`watchdog: aborting the process` の行の前に、子のプロセスとスレッドの行を書く（[docs/adr/0501](adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
   Linux では、このプロセスを親に持つ子のプロセスごとに、`watchdog: child <pid> (<名前>) state <状態> wchan <wchan>` の行と、その子の各スレッドの `watchdog: child <pid> thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
   子の後に、このプロセスの各スレッドの `watchdog: thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
@@ -963,29 +972,51 @@ CI の実行の時間は、`build` のランナーのうち最も遅いもので
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
 
 CI の `build` ジョブのテストのスイートには、スイートの全体の時間の上限がある（[ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
-上限は、アーキテクチャ（`uname -m` の値、`x86_64` と `aarch64`）ごと、スイートごとに `scripts/ci/suite-limits.tsv` に一行ずつ、アーキテクチャ、スイートの名前、秒をタブで区切って書く。
-上限の秒は、直近の `main` への push の 20 回の、そのアーキテクチャとスイートの秒の中央値 m から、`max(10, ceil(2 × m))` で求める。
+上限は、アーキテクチャ（`uname -m` の値、`x86_64` と `aarch64`）と実行機のクラウド（`aws` と `azure`）の組ごと、スイートごとに、`scripts/ci/suite-limits.tsv` に一行ずつ書く（[root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
+行は、アーキテクチャ、クラウド、スイートの名前、秒の四つの欄をタブで区切ったものである。
+表は、各スイートについて、(`x86_64`, `aws`)、(`x86_64`, `azure`)、(`aarch64`, `azure`) の三つの組の行をちょうど一つずつ持つ。
+組を分けるのは、`x86_64` の実行機に AWS と Azure の二種類があり、Azure の実行機ではスイートが約 1.6 倍遅いためである（[調査の記録](research/2026-12-03-suite-times-by-cloud.md)）。
+`aarch64` の実行機は Azure だけなので、(`aarch64`, `aws`) の行は置かない。
+
+実行機のクラウドは、`scripts/ci/runner-cloud.sh` が `aws`、`azure`、`other` のどれか一つを一行で出す。
+`/sys/class/dmi/id/sys_vendor` が `Amazon EC2` なら `aws`、`Microsoft Corporation` なら `azure` で、ファイルが読めないか、ほかの値なら `other` である。
+この二つの値は、2026-12-03 に CI の AWS と Azure の実行機で確かめた。
+環境の変数 `RUNNER_CLOUD` が空でなければ、その値が `aws`、`azure`、`other` のどれかならそれを出し、ほかの値なら `other` を出す（テストと手元の実行のため）。
+
+上限の秒は、直近の `main` への push の 20 回の、その組とスイートの秒の中央値 m から、`max(10, ceil(2 × m))` で求める。
 偶数個の中央値は、中央の二つの平均とする。
-テストのラッパー `scripts/ci/suite-timeout.sh` は、壁時計で量ったスイートの秒が上限を超えたら、`<スイート>: finished in <秒> seconds, over its limit of <上限> seconds (scripts/ci/suite-limits.tsv)` を標準エラーに書き、スイートが通っていても失敗にする。
+20 回は `main` への push の実行の数で、組ごとの数ではない。
+テストのラッパー `scripts/ci/suite-timeout.sh` は、`uname -m` のアーキテクチャ、`runner-cloud.sh` のクラウド、スイートの行の上限を使う。
+その行が無いとき（クラウドが `other` のときを含む）は、同じアーキテクチャとスイートの行のうち最も大きい上限を使い、最も緩い上限で見張る。
+ラッパーは、壁時計で量ったスイートの秒が上限を超えたら、`<スイート>: finished in <秒> seconds, over its limit of <上限> seconds (scripts/ci/suite-limits.tsv)` を標準エラーに書き、スイートが通っていても失敗にする。
 スイートが落ちていれば、スイートの終了コードのままにする。
-表にそのアーキテクチャとスイートの行がなければ、スイートを走らせずに失敗にする。
+表にそのアーキテクチャとスイートの行がどの組にもなければ、スイートを走らせずに失敗にする。
 600 秒で止まらないスイートを止める時間切れは、上限によらず働く。
 環境の変数 `SUITE_LIMITS` で表の場所を変えられ、空にすると上限を当てない（手元でラッパーを使うとき）。
-CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`scripts/ci/test-suites.sh` が展開するすべてのスイートについて、`x86_64` と `aarch64` のそれぞれにちょうど一行があり、スイートのない行がないことを確かめる。
+CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`scripts/ci/test-suites.sh` が展開するすべてのスイートについて、三つの組のそれぞれにちょうど一行があり、ほかの組の行とスイートのない行がないことを確かめる。
 目的は、行の数に比例する探索のような、時間が桁で変わる後退を見つけることである。
 そのため、golem-syntax の 10 万行の位置の往復のテストも、時間切れはほかと同じ 30 秒とし（[ADR 0073](adr/0073-time-bounds-in-tests.md)）、探索の後退はこのスイートの上限で見つける。
 `enum.yml` と `race.yml` など、`build` ジョブの外で走るスイートと、手元の `cabal test` には上限を当てない。
 
 上限を超えたら、まず性能の後退かどうかを調べ、後退なら直す。
-テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行だけを、そのプルリクエストの CI の秒 t から `max(10, ceil(2 × t))` で求め直す（[ADR 0301](adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md)）。
+テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行だけを、そのプルリクエストの CI の秒 t から求め直す（[ADR 0301](adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md)、[root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 中央値は伸びる前の値に引かれ、伸びた後の値が過半になるまで上限が伸びに追いつかないからである。
-`scripts/ci/suite-limits.sh --set ARCH SUITE SECONDS [TABLE]` は、表のその行の秒だけをこの式で書き換え、ほかの行を変えない。
-表にその行がちょうど一つなければ、表を変えずに失敗する。
-プルリクエストの説明には、前と後の上限と、使った秒を書く。
-伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 | sh scripts/ci/suite-limits.sh` で表全体を作り直してもよい。
+`scripts/ci/suite-limits.sh --set ARCH CLOUD SUITE SECONDS [TABLE]` は、表の (ARCH, CLOUD, SUITE) の行を `max(10, ceil(2 × t))` に書き換える。
+プルリクエストの CI は、`x86_64` では一つのクラウドでしか走らない。
+そのため `--set` は、同じ ARCH と SUITE のほかのクラウドの行も、その行の今の値 ÷ 指定した行の今の値を r として、`max(その行の今の値, ceil(2 × t × r))` に書き換え、ほかの行を変えない。
+表に (ARCH, CLOUD, SUITE) の行がちょうど一つなければ、表を変えずに失敗する。
+プルリクエストの説明には、前と後の上限と、使った秒とクラウドを書く。
+クラウドは、CI のジョブのログの先頭の `Cloud:` の行で読める。
+伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 | sh scripts/ci/suite-limits.sh --previous scripts/ci/suite-limits.tsv` で表全体を作り直してもよい。
 この作り直しは任意の手順である。
-新しいスイートを足すプルリクエストは、そのスイートの行を、プルリクエストの CI の秒から同じ式で求めて足す。
-`--fetch N` は、`gh run list` で `main` への push の成功した実行のうちテストを走らせた直近の N 回を選び、テストのランナーのログを API から `curl` で取って、`finished in` の行にアーキテクチャを前に付けて書く。
+新しいスイートを足すプルリクエストは、CI が走った組の行を、プルリクエストの CI の秒から `max(10, ceil(2 × t))` で求め、走らなかった組の行を同じ値として、三つの組の行を足す。
+
+`--fetch N` は、`gh run list` で `main` への push の成功した実行のうちテストを走らせた直近の N 回を選び、テストのランナーのログを API から `curl` で取って、`finished in` の行を `<アーキテクチャ><タブ><クラウド><タブ><ログの行>` の形で書く。
+クラウドは、そのログの最初の `Cloud:` の行の値が `AWS` なら `aws`、`Azure` なら `azure` で、その行が無いか、ほかの値なら `other` である。
+表を作るモード（`suite-limits.sh [--previous TABLE] < LINES`）は、クラウドが `other` の行を使わない。
+組とスイートの秒が入力に 5 個以上あれば、その行は中央値から求める。
+5 個に満たない行と、入力にあるスイートの `--previous` の行のうち入力に秒が無い組の行は、`--previous` の同じ行の値と、入力の秒が 5 個以上ある同じアーキテクチャとスイートのほかのクラウドの値のうち、最も大きいものとする。
+どれも無ければ、表を書かずに、その組とスイートを標準エラーに書いて失敗する。
 
 ### プロジェクトのファイルの読み方
 
@@ -1249,6 +1280,7 @@ Golem はこの二つを別の仕組みで扱う。
 内容の合成はマニフェストに書く。
 どの章ファイルをどの順で並べるかはマニフェストの章の配列で表し、章をさらにファイルに分ける場合は配列を入れ子にする。
 章の配列の各項目には、そのファイルに使うマスターページを指定できる（例：`{ file = "chapters/01.gm", master = "body" }`）。
+章の項目の `body-frame` は、そのファイルのページのうち `@master` で切り替えていないページのマスターフレームを、マスターページの `body-frame` より優先して決める（例：`{ file = "chapters/01.gm", body-frame = "main" }`。「マスターフレーム」の節、[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
 
 ソースファイルが別のソースファイルの内容を取り込む記法は持たない。
 このため内容の循環は構造上起こりえず、各ソースファイルは単独で検査、コンパイルできる単位になる。
@@ -1633,7 +1665,7 @@ paragraph-separator = "line"
 | --- | --- |
 | 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない |
-| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths` |
+| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@table-style`（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)） |
 | 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（`@set`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
@@ -2741,7 +2773,7 @@ HTML と EPUB は、欧文の文字クラスでない書記素（空白を除く
 `[page]` の `writing-mode` は、本全体の書字の方向を決める（[golem-project ADR 0002](golem-project/adr/0002-style-toml.md)、[root ADR 0490](adr/0490-test-the-writing-mode-of-a-frame.md)）。
 値は `vertical`（縦組み）か `horizontal`（横組み）で、書かなければ `horizontal` である。
 本の行は、この方向で組む。
-テキストフレームだけは、自分の `writing-mode` で別の方向に組める（「テキストフレーム」の節）。
+テキストフレームだけは、自分の `writing-mode` で別の方向に組める（「フレーム」の節）。
 
 `[page]` の `layout` は `"facing"`（既定）と `"single"` をとる（[root ADR 0400](adr/0400-single-page-layout-with-fixed-left-and-right.md)）。
 `facing` は見開きを前提とし、`binding` と `position` の `top`、`gutter` で版面を置く。
@@ -2987,6 +3019,8 @@ HTML、EPUB、プレーンテキストは、`placement` によらず注を章末
 
 罫線の指定は、`style.toml` で罫線を書くための共通の値の形である（[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)）。
 今の使い手は、`[notes.rule]`、`[separators.名前.rule]` と、段落スタイルと見出しの `rule-before`、`rule-after`（[golem-driver ADR 0027](golem-driver/adr/0027-paragraph-style-rules.md)、[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）である。
+表のスタイルの罫（`[table-styles.名前]` の `frame-before` など）は、線のスタイルの形の表（`weight`、`color`、`style`、`dash`、`gap`）で書き、ほかのキーは G03006 である。
+書かなかったキーは、この節の既定をとる（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)、「表のスタイル」の節）。
 キーは次のとおりであり、`color`、`style`、`dash`、`gap` は [golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md) で加えた。
 
 | キー | 型 | 意味 |
@@ -4567,7 +4601,7 @@ HTML と EPUB だけを生成する場合は、PDF の容量を判定しない�
 
 当てるのは、文書の最上位の段落と、結果をその場に置く本体（`@style` など）の中の段落と、PDF のテキストフレームの中の段落である（フレームは [root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
 リストの項目、表のセル、キャプション、注と、見出しには当てず、diagnostic も出さない。
-フレームの中の段落の組み方は、「テキストフレーム」の「フレームに文字を組む」の節に書く。
+フレームの中の段落の組み方は、「フレーム」の「フレームに文字を組む」の節に書く。
 `line-breaks = "keep"` の段落では、最初の行の部分にだけ当てる。
 始め括弧や引用符で始まる段落は、その字をドロップキャップにする。
 ルビや縦中横など、テキストでないインラインで始まる段落はドロップキャップを組まず、段落ごとに一つ G07143 を出す。
@@ -4697,8 +4731,10 @@ PDF も、親文字のうち一致した字だけを文字スタイルで組む�
 | --- | --- | --- | --- |
 | `number` | 書式 | `"表{chapter}-{n}"` | 表番号の表記 |
 | `caption-position` | `"above"`、`"below"` | `"above"` | 表のキャプションを置く側。`"above"` は表の前（横組みの上、縦組みの右）、`"below"` は表の後（横組みの下、縦組みの左） |
+| `table-style` | 表のスタイルの名前 | `"default"` | `@table-style` を書かない表の表のスタイル（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。キーの名前を `style` にしないのは、表の `@style` がセルの段落スタイルを指すためである |
 
 `caption-position` のほかの値と、文字列でない値は G03006 とする。
+`table-style` の名前が、組み込みの `default` でも `[table-styles]` のキーでもなければ、表の数によらずその値の位置に G03314 を一度だけ出し、既定の表のスタイルを `default` とする。
 キャプションの位置は本ごとに一つであり、表ごとには変えられない。
 
 ### リストの印と番号
@@ -5286,6 +5322,8 @@ running-head = { position = "top-outside", content = ["{meta.title}", "{heading.
 各ページには、そのページの内容が属する章のファイルのマスターページを使う。
 ページのファイルは、そのページの最初の行を組んだファイルとする。
 行を一つも置かないページは前のページのファイルを使い、最初のページに行がなければマニフェストの最初の章のファイルとする。
+ページの最初の行より前にあって同じファイルにある `@master` のうち、最も近いものがあれば、そのページのマスターページはその `@master` の名前のマスターページとする（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+無ければ、ファイルのマスターページを使う。
 ファイルのマスターページは、マニフェストの章の項目の `master` とする。
 `master` のないファイルは、`body` という名前のマスターページがあればそれを、なければ名前の順で最初のマスターページを使う。
 マスターページが一つもなければ、柱もノンブルも描かない。
@@ -5312,6 +5350,35 @@ G07052 の柱の字の外枠は、文字スタイルを当てた文字の大き�
 `size` を書くか `based-on` で引き継ぐ文字スタイルで組んだ柱とノンブルの文字は、G09003 の大きさの出どころを、`size` を書いた定義とする。
 縦組みの本でも柱は横書きで描く。
 柱は行の格子の外に描き、改ページに影響しない。
+
+#### 原稿でマスターページを選ぶ
+
+ブロックコマンド `@master <名前>` は、それより後に最初の行を置くページのマスターページを、原稿の中で選ぶ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+`@master` はページを分けず、本文の流れで場所を占めない。
+ページの最初の行より前に書いた `@master` はそのページから、ページの途中に書いた `@master` は次のページから適用される。
+そのページから変えたいときは、`@master` の前に `@page-break` を書く。
+`@master` が適用されるのは、そのファイルの終わりまでであり、次のファイルには及ばない。
+次のファイルのページは、そのファイルの `@master` が無ければ、マニフェストの規則のマスターページを使う。
+
+`@master` の引数がマスターページの名前一つでないか、本体があるときは G02333 とし、名前が `[masters]` に無いときは G02334 とする。
+どちらの `@master` も捨てる。
+`@master` は意味論 IR の `MasterBlock`（CBOR のタグ 18）になり、プラグインと Emet も `MasterBlock` を作れる。
+`[masters]` に無い名前の `MasterBlock` は、フィルターの後に G02334 として捨てる。
+HTML、EPUB、プレーンテキストは、`@master` に何も書かない。
+`master` は、名前を並べた取り込みとプラグインの `block-overrides` で上書きできる組み込みのブロックコマンドである（「プラグイン」の「種類」の節の表）。
+
+#### マスターページの親
+
+`[masters.<名前>]` の `based-on = "<親の名前>"` は、親のマスターページの項目を引き継ぐ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+子は、自分に書かなかった `running-head`、`folio`、`body-frame` を親から引き継ぐ。
+`frames` と `paths` は、親の項目の後に子の項目を続けたものとし、同じ名前が親と子の両方にあれば親の位置に一つだけ置く。
+親は、さらに親を持てる。
+
+`based-on` の名前が `[masters]` に無ければ、その値の位置に G03316 とする。
+`based-on` をたどって自分に戻れば、その輪の各マスターページの `based-on` の位置に G03317 とし、輪の `based-on` を無いものとして扱う。
+
+マスターページの項目の名前の検査（`frames` の G03289、`paths` の G03310、G03313、`folio` の書式と、柱とノンブルの文字スタイルの検査）は、`style.toml` に書いたマスターページごとに行う。
+子が親から引き継いだ項目では繰り返さないので、一つの誤りは一度だけ報告される。
 
 ### HTML と EPUB が使う設定
 
@@ -5432,7 +5499,7 @@ HTML と EPUB は、文字スタイルの宣言を `ruby > rt` の CSS に書き
 ### フレーム
 
 フレームのレベル 2（名前の付いたフレームのあいだを利用者の決めた順に流すこと）と 3（フレームをまたぐ行の位置の合わせと見開きの制約）の型は無い（予定は [docs/roadmap.md](roadmap.md) の「フレーム」）。
-`[frames]` の表は、ほかのフレームへ文字を流さない、独立したテキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである（「テキストフレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）。
+`[frames]` の表は、ほかのフレームへ文字を流さない、独立したテキストフレームを定義する表であり、レベル 2 と 3 のフレームとは別のものである（「フレーム」の節、[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）。
 レベル 2 と 3 のフレームを入れるときは、`[frames]` とは別のキーの名前を使う。
 
 ## 色
@@ -6592,13 +6659,14 @@ HTML と EPUB の図版は回り込まないので、`outline` を読まない�
 
 表の記法は言語仕様に定める。
 HTML と EPUB は表を `<table>` として出力し、罫線と、列の幅の指定のない表の列の幅は、読者側のエンジンに任せる。
+ただし、表のスタイルを書いた本の罫線は、「表のスタイル」の節の CSS で書く。
 
 ### 表の属性
 
-表には、キャプション（`@caption`）、表番号を外す `@nonumber`、セルの段落スタイル（`@style`）、列の幅（`@column-widths`）を付けられる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+表には、キャプション（`@caption`）、表番号を外す `@nonumber`、セルの段落スタイル（`@style`）、列の幅（`@column-widths`）（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）と、罫の表のスタイル（`@table-style`、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を付けられる。
 これらの属性は、`|` の表と `@table` のどちらにも同じく付く。
 改行の様式でも、属性は直後の表の全体に付く。
-意味論 IR の表は、列の揃え、列の幅、キャプション、`nonumber`、セルの段落スタイル（null は組み込みの `table`）、見出しの行、本体の行を持つ。
+意味論 IR の表は、列の揃え、列の幅、キャプション、`nonumber`、セルの段落スタイル（null は組み込みの `table`）、見出しの行、本体の行と、表のスタイルの名前 `tableStyleName`（null は `[tables]` の `table-style`、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を持つ。
 表番号の数え方と参照は「目次と文書構造の参照」の節に、`[tables]` の設定は「style.toml」の節に書く。
 
 - `@column-widths` は、列の幅を左の列から順に並べる。値は `auto`、寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`）、割合（`%`）であり、数の書き方は図版の `width` と同じである（[ADR 0190](adr/0190-non-wrapping-figure-width.md)）。値を一つだけ書けば、すべての列に当てる。
@@ -6613,6 +6681,76 @@ HTML と EPUB は表を `<table>` として出力し、罫線と、列の幅の�
   - 列の幅の指定のある表は、`<colgroup>` に列ごとの `<col>` を置き、`auto` でない列に `style="width: ..."` を書く。`zw` は `em` に、寸法は図版の `width` と同じく `pt` に、`%` は `%` にする。HTML の `%` は表の幅に対する割合なので、PDF の列が分け合う幅とは基準が違う。
   - `table` でない段落スタイルを当てた表は、`<table>` に `ps-名前` の class を付ける。
 - プレーンテキストでは、キャプションのある表に、表番号と区切りとキャプションの一行を書く。`caption-position` が `"above"` なら行の前に、`"below"` なら行の後に書く。
+
+### 表のスタイル
+
+表のスタイルは、表の罫をまとめて決める（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+`style.toml` の `[table-styles.名前]` で定義し、表の属性 `@table-style 名前` か `[tables]` の `table-style` で表に当てる。
+名前はスタイルの名前と同じ形とし、違えば G03006 である。
+
+表のスタイルは、次の七つの罫を持つ。
+値は、線のスタイルの名前（`[line-styles]`、「パスと線のスタイル」の節）、線のスタイルの形の表（`weight`、`color`、`style`、`dash`、`gap`）、`false`（引かない）のどれかである。
+表に線のスタイルのほかのキーを書くか、`true` などのほかの値を書けば G03006、名前が `[line-styles]` に無ければ G03311、表の `color` のスウォッチが無ければ G03013 とする。
+七つのほかのキーも G03006 である。
+
+| キー | 罫の位置 | 組み込みの `default` の値 |
+| --- | --- | --- |
+| `frame-before` | 表の部分の始まり（横組みの上、縦組みの右） | `weight = "0.6pt"` の実線 |
+| `frame-after` | 表の部分の終わり（横組みの下、縦組みの左） | `weight = "0.6pt"` の実線 |
+| `frame-start` | 表の行の始まりの側の縁（横組みの左、縦組みの上） | `false` |
+| `frame-end` | 表の行の終わりの側の縁（横組みの右、縦組みの下） | `false` |
+| `header` | 見出しの行と本体の行のあいだ | `weight = "0.3pt"` の実線 |
+| `rows` | 本体の行と行のあいだ | `false` |
+| `columns` | 列と列のあいだ | `false` |
+
+組み込みの表のスタイル `default` は、上の表の値を持ち、表のスタイルを書かない本の表の罫は、この値である。
+`[table-styles.default]` を書けば、書いたキーだけを上書きする。
+ほかの表のスタイルで書かなかったキーは、上書きした後の `default` の値を受け継ぐ。
+受け継ぐ単位は罫のキーの一つずつであり、罫の表を書けばその罫は書いた表で置き換わり、罫の表の中で書かなかったキーは罫線の指定の既定（`weight` は `"0.3pt"`、`style` は `"solid"`）をとる。
+たとえば、`frame-before = { color = "red" }` の罫の太さは 0.3pt である。
+
+```toml
+[tables]
+table-style = "grid"
+
+[table-styles.grid]
+frame-start = { }
+frame-end = { }
+rows = { }
+columns = { }
+```
+
+罫の帯の前の側（多重線の比の順の始まり）は、罫ごとに次のとおりであり、パスの進む向きによらない。
+
+- `frame-before`、`frame-after`、`frame-start`、`frame-end`：表の外側。
+- `header`、`rows`：罫線の指定のとおり（横組みの上、縦組みの右）。
+- `columns`：表の行の始まりの側（横組みの左、縦組みの上）。
+
+表の属性 `@table-style` は、引数に表のスタイルの名前を一つ書く。
+
+- `@table-style` は、`|` の表と `@table` のどちらにも付き、ほかの属性と同じく直後の表の全体に付く。
+- 名前が組み込みの `default` でも `[table-styles]` のキーでもなければ、その表ごとに G02318 とし、その表は `[tables]` の `table-style` の表のスタイルで組む。
+- 引数が名前一つでなければ（引数が無い、二つ以上ある、名前付き引数、式）G02319 とし、その `@table-style` を捨てる。
+- 同じ表に名前一つの `@table-style` を二つ以上書けば、二つ目からの一つごとに G02320 とし、最初のものを使う。G02319 で捨てたものは数えない。重複した属性の G02012 は、`@table-style` には出さない。
+- 表でないブロックへの `@table-style` は G02013 である。
+- `@table-style` は、ほかの属性と同じく、上書きできない組み込みのコマンドである（「プラグイン」の節の上書きできるコマンドの表）。
+
+意味論 IR の表は、欄 `tableStyleName` に表のスタイルの名前を持つ（「意味論 IR」の節）。
+プラグインが返す表は欄を省いてよく、省いた表は `[tables]` の `table-style` で組む。
+Emet の表の型には欄が無く、フィルタを通った表は名前を保つ。
+プラグインが返した表の名前が無ければ、その表ごとに G02318 とし、名前を外して `[tables]` の `table-style` で組む。
+図版の `outline` と同じく、プラグインの ABI のバージョンは上げない（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+HTML と EPUB では、表のスタイルを次のように書く。
+
+- `default` でない表のスタイルで組む表は、`<table>` に `table-style-名前` の class を付ける。セルの段落スタイルの `ps-名前` の class があれば、その後に付ける。
+- `style.css` に、表が使う表のスタイルごとに、罫を CSS の論理のプロパティで書く。表の始まりと終わりは `table.table-style-名前` の `border-block-start` と `border-block-end`、行の縁は `border-inline-start` と `border-inline-end`、見出しの下は `> thead > tr > th` の `border-block-end`、本体の行のあいだは `> tbody > tr + tr > td` の `border-block-start`、列のあいだは `th + th` と `td + td` の `border-inline-start` であり、表には `border-collapse: collapse` を書く。引かない罫は `none` である。縦組みでも、表の書字の方向に合わせて同じ罫になる。
+- `[table-styles.default]` を書いた本では、同じ規則を `table` のセレクタで書く。
+- 線の種類は、`solid` を `solid`、`dashed` を `dashed`、`dotted` と `japanese-dots` を `dotted`、多重線と三重線を `double`、`wavy` を `solid` に写す。太さは `pt`、色はスウォッチの RGB で書き、色の無い罫は文字の色になる。多重線の比と波線は PDF と同じにならない。
+- 表のスタイルの class だけを持つ表のセルには、組み込みの `table` の書体と大きさを、`table[class^="table-style-"] th, table[class^="table-style-"] td` の CSS で当てる。
+- `[table-styles]` も `@table-style` も `[tables]` の `table-style` も書かない本の HTML と EPUB は、表のスタイルの前と同じである。
+
+LSP は、`@table-style` の引数と `[tables]` の `table-style` の値で、`default` と `[table-styles]` のキーを補完する。
 
 ### 表のファイル
 
@@ -6679,16 +6817,22 @@ PDF では、表を行の格子の上に組む（[golem-driver ADR 0008](golem-d
   - 収まらなければ、短い列から自然な幅を満たして配る（[golem-driver ADR 0037](golem-driver/adr/0037-table-column-widths.md)）。各列の幅を、上限 C を最小の幅以上、自然な幅以下に収めた値とし、合計が使える幅に収まる最大の整数の C（sp）を二分探索で求める。残りは、水位にある列（最小の幅が C 以下で、自然な幅が C より広い列）に、行の始まりの側の列から 1sp ずつ配る（[ADR 0295](adr/0295-column-widths-of-tables-by-exhaustive-small-inputs.md)）。最小の幅のために C より広い列は、残りを受け取らない。そのため、使える幅が広がって狭くなる列はない。自然な幅が C 以下の短い列は折り返さず、折り返しは長い列に集まる。
   - 最小の幅の合計が収まらない場合は、エラー（G07041）とする。
   - 表の幅が行長より短い場合は、行の始まりの側に寄せる。
-- `@column-widths` を書いた表では、列が分け合う幅を W（行長 − 列の間隔の和）として、`auto` でない列の幅を sp で求める。`zw` は ts に、`%` は W に掛け、どちらも sp の未満を切り捨てる。指定した幅は、自然な幅より広くても狭くてもそのまま使い、指定した列に残りを配らない。
+  - 表のスタイルの `frame-start` か `frame-end` を引く表では、使える幅（行長）から、列の間隔の半分を、引く縁ごとに引く（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。`frame-start` を引く表の最初の列は、行の始まりから列の間隔の半分だけ後ろから始める。どちらも引かない表の列の幅と位置は変わらない。
+- `@column-widths` を書いた表では、列が分け合う幅を W（行長 − 列の間隔の和。`frame-start` と `frame-end` を引く表では、さらに上の半分ずつを引く）として、`auto` でない列の幅を sp で求める。`zw` は ts に、`%` は W に掛け、どちらも sp の未満を切り捨てる。指定した幅は、自然な幅より広くても狭くてもそのまま使い、指定した列に残りを配らない。
   - 指定した幅の和が W を超えれば G07114 とし、表を組まない。
   - 指定した幅がその列のセルの最小の幅より狭い列があれば、列ごとに G07115 とし、表を組まない。
   - `auto` の列は、W から指定した幅の和を引いた残りを使える幅として、上の求め方で決める。最小の幅の和が残りに収まらなければ G07041 とする（G07114 か G07115 の出た表には出さない）。
 - セルの段落では、最後の二つの和文の字（欧文の語、ルビ、縦中横、注の印でない一字の箱）のあいだで改行しない（[golem-driver ADR 0037](golem-driver/adr/0037-table-column-widths.md)）。そのため、あいだの罰点を無限の罰点に替え、アキのグルーの前に無限の罰点を置く。列の最小の幅は、最後の二字を一つの区間として数える。この規則は本文の段落には当てない。
 - セルではぶら下げ組と突き出しを使わない。揃えは、セルの各行の内容の幅と列の幅の差で決め、両端揃えの行には適用しない。
-- 罫線は横の罫だけを引く。表の始まりと終わりに 0.6pt、見出しの行の下に 0.3pt の罫を引く（[golem-driver ADR 0031](golem-driver/adr/0031-table-spacing-and-rules.md)）。罫は、表の字面の外に、すき間 `c` を空けて引く。
+- 罫は、表のスタイル（「表のスタイル」の節）の罫を引く（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。表のスタイルを書かない本では、組み込みの `default` のとおり、表の始まりと終わりに 0.6pt、見出しの行の下に 0.3pt の横の罫だけを引く（[golem-driver ADR 0031](golem-driver/adr/0031-table-spacing-and-rules.md)）。横の罫（`frame-before`、`frame-after`、`header`、`rows`）は、表の字面の外に、すき間 `c` を空けて引く。
   - 字面は、基準線の上の高さ `a` と下の深さ `d` で表し、`a` と `d` は ts のグリフから求める。横組みでは、表のセルに描くグリフの字面の範囲から `a` と `d` を求める（字面を持つグリフがなければ、`a` は文字の大きさの 0.88 倍、`d` はその残り）。縦組みでは、`a` と `d` を文字の大きさの半分ずつとする。
   - `c` は `max 0 ((p − a − d) div 2)`（`p` は行送り）である。
   - 表の始まりの罫の中心は、表の最初の行の基準線（縦組みでは行の中心線）から `a + c` 前にある。見出しの行の下の罫と表の終わりの罫の中心は、それぞれの行の基準線から `d + c` 後にある。縦組みでは、どの罫も、隣り合う格子の行の字面の枠のあいだの空きの中央になる。
+  - `rows` は、各本体の行の終わりの罫として、見出しの行の下の罫と同じ位置の規則で置く。複数の格子の行を占める本体の行では、その行の最後の格子の行の基準線から測る。表の部分の最後の本体の行には、`rows` を引かず、`frame-after` だけを引く。
+  - 縦の罫（`frame-start`、`frame-end`、`columns`）の帯の中心は、列の間隔の中央に置く。`columns` は隣り合う列のあいだごとに一本、`frame-start` は最初の列の始まりから列の間隔の半分だけ前（行長の始まりの端）、`frame-end` は最後の列の終わりから列の間隔の半分だけ後ろに置く。どちらの縁の帯も、行長の外へ太さの半分はみ出してよい。
+  - 縦の罫は、その表の部分の `frame-before` の帯の中心から `frame-after` の帯の中心まで引く。`frame-before` か `frame-after` が `false` なら、その側では、最初か最後の行の字面の外にすき間 `c` を空けた位置（引くときの帯の中心と同じ位置）まで引く。
+  - 横の罫は、引く `frame-start` と `frame-end` の外側の縁まで伸ばす。引かない側では、今までと同じく表の幅の端まで引く。
+  - 線の種類の描き方は罫線の指定のとおりであり、多重線の比の順は「表のスタイル」の節の罫の前の側から並べる。罫の交わる位置では、縦の罫を先に、横の罫を後に描く。罫は golem preflight の細すぎる線（G09018）と総インキ量（G09015）の検査の対象である。
 - 表の前と後に、格子の一行の空きを置く（[golem-driver ADR 0031](golem-driver/adr/0031-table-spacing-and-rules.md)）。ただし、段の最初の行から始まる表と、見出しの直後の表には、前の空きを置かない。段の最後の行で終わる表には後の空きを置かず、次の段の先頭にも持ち越さない。表が二つ続く場合、あいだの空きは一行である。
 - キャプションは、`[tables]` の `caption-position` の側（`"above"` は表の上、縦組みでは右。`"below"` は表の下、縦組みでは左）に置く（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。表番号、区切り、キャプションは、段落スタイル `caption` の見た目と段の行長で、段の行の始まりからそろえて組む。行の送りと格子の行の占め方は、コードブロックのキャプションと同じである。
   - `"above"` では、表の前の空きをキャプションの前に置き、表の始まりの罫をキャプションと見出しの行のあいだに引く。
@@ -6699,7 +6843,7 @@ PDF では、表を行の格子の上に組む（[golem-driver ADR 0008](golem-d
   - キャプションとそれに接する行（`"above"` ではキャプション、見出しの行、本体の最初の行、`"below"` では見出しの行、本体の最後の行、キャプション）が空の段に収まらない場合は、エラー（G07116）とし、表を組まない。キャプションの行を加えなくても収まらない行は、G07116 ではなく G07042 とする。
 - `keep-parts = "page"` と `"spread"` では、キャプションと接する行を、選んだ単位に保つ。保持組が空の単位にも収まらない場合は通常の分割位置を使い、G07133 の notice を一度出す。キャプション単体が空の段にも入らなければ G07116 とする。図版と異なり、表のキャプションを表の行と別の段へ置けるが、キャプション自身の内部に新しい分割位置は加えない（「表、リスト、図版、定義リストのまとまり」の節）。
 - 見出しの行のすべてのセルが空白のほかに中身を持たない場合、PDF ではその表を見出しの行のない表として組む。見出しの行の格子の行を取らず、見出しの行の下の罫を引かず、ページをまたいでも見出しの行を繰り返さない。表のラベルは本体の最初の格子の行に付く。HTML と EPUB は、空の見出しの行も、空のセルの `<thead>` の行として出力する。
-- 改ページは表の行のあいだで行う。見出しを繰り返す境界は「表、リスト、図版、定義リストのまとまり」の節で定める。各段の表の部分には上下の罫を引き、見出しの行を持つ部分には、さらに見出しの下の罫を引く。
+- 改ページは表の行のあいだで行う。見出しを繰り返す境界は「表、リスト、図版、定義リストのまとまり」の節で定める。各段の表の部分には `frame-before` と `frame-after` を引き、見出しの行を持つ部分には、さらに `header` を引く。縦の罫は部分ごとに引く。
   - 前の空きと見出しの行と本体の最初の行が収まらない位置からは表を始めず、空きを置かずに次のページに送る。
   - 送った先の段で、送った図版と続きの脚注が段の先頭と末尾を取って、見出しの行と本体の最初の行が収まらなければ、さらに次の段に送る。ページをまたいで見出しの行を繰り返すときも同じである（[golem-layout ADR 0025](golem-layout/adr/0025-need-lines-and-blank-lines-after-figures-sent-on.md)）。
   - 見出しの行と本体の一行がページに収まらない場合は、エラー（G07042）とする。
@@ -8144,7 +8288,8 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 
 ### パスの記法
 
-パスは `style.toml` にだけ書き、原稿（意味論 IR）には書かない（「幾何の隔離」）。
+パスは `style.toml` と、原稿の `@path` に書く（「パスと線のスタイル」の節）。
+原稿の `@path` の座標は評価の時にレイアウト IR に移り、意味論 IR には残らない（「幾何の隔離」）。
 パスの値は、SVG のパスのデータの書き方の文字列とし、コマンドは `M`、`L`、`C`、`Z` の絶対座標だけを読む（`Golem.Geometry.parsePathData`）。
 数は、符号と小数点を持てる十進の数で、空白かカンマで区切る。
 コマンドの数は繰り返してよく、`M` の後の二つめからの点は線分になる。
@@ -8154,23 +8299,26 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 
 座標の単位は、同じ表の `unit` のキーで `mm`（既定）、`pt`、`Q` から選ぶ（golem-project の `Golem.Project.PathData`）。
 各座標は、書いた十進の数の正確な有理数から、一度だけ sp に丸める（偶数への丸め）。
-パスを書くキーを持つ表は、テキストフレームの `[frames.<名前>]`、名前の付いたパスの `[paths.<名前>]`、図版の輪郭の `[outlines.<名前>]` である（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、「テキストフレーム」の節、[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、「パスと線のスタイル」の節、[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)、「輪郭に沿う回り込み」の節）。
+パスを書くキーを持つ表は、テキストフレームの `[frames.<名前>]`、名前の付いたパスの `[paths.<名前>]`、図版の輪郭の `[outlines.<名前>]` である（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、「フレーム」の節、[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、「パスと線のスタイル」の節、[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)、「輪郭に沿う回り込み」の節）。
 輪郭のパスは `unit` を持たず、座標は単位の無い画像の固有の座標である（`Golem.Project.PathData.readOutlinePath`）。
 各座標は、書いた十進の数の 65536 倍を一度だけ整数に丸めて持ち、図版を置く大きさへの拡大と縮小を、その整数から有理数で行う。
 
 HTML と EPUB はリフローなので、パスの形を使わない。
 閉じたパスのボックスの文字は、本文の流れの中の段落として書く。
 
-## テキストフレーム
+## フレーム
 
-ページの任意の位置にテキストフレームを置き、その中に文字を組める（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）。
-扉の飾りの文、章の扉の引用、本文の外に置く囲み記事などに使う。
-テキストフレームは、「パスとボックスモデル」の節の閉じたパスのボックスであり、その内側に文字を置く。
+ページの任意の位置にフレームを置き、その中に文字か画像を置ける（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
+文字を組むフレームは、扉の飾りの文、章の扉の引用、本文の外に置く囲み記事などに使う。
+画像を置くフレームは、履歴書の写真の欄のように、ページの決まった位置の枠に画像を置くのに使う。
+フレームは、「パスとボックスモデル」の節の閉じたパスのボックスであり、その内側に中身を置く。
+フレームの中身は、文字（段落の列）か画像のどちらか一方である。
+この節では、文字を中身にするフレームをテキストフレームと呼ぶ。
 フレームの形と位置は `style.toml` にだけ書き、原稿にはフレームの名前だけを書く（「幾何の隔離」）。
 
 ### フレームの定義
 
-テキストフレームは、`style.toml` の `[frames.<名前>]` で定義する。
+フレームは、`style.toml` の `[frames.<名前>]` で定義する。
 名前は、スタイルの名前と同じく、英小文字で始まり、英小文字、数字、`-` だけからなる（違えば G03006）。
 フレームの形は、次のどちらか一方で決める。
 
@@ -8190,8 +8338,13 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 長さは、`style.toml` のほかの長さと同じ単位と、値の名前（「組版用の値の名前」の節）で書く。
 `zw` は、フレームの段落スタイルの文字の大きさで解く。
 
-フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap`）、マスターページが置くときの中身（`text`）、枠の線のスタイル（`line-style`）を持つ。
+フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap`）、マスターページが置くときの中身（`text` か `image`）、枠の線のスタイル（`line-style`）、画像の合わせ方（`fit` と `fit-anchor`）を持つ。
 `text` は、式を含まない文字列である。
+`image` は、画像のファイルのパス（プロジェクトのルートからの相対パス）であり、`alt` はその代替テキストである。
+`text` と `image` の両方を持つフレームは G03315 とする。
+`image` のファイルが無ければ G02033、パスが使えなければ G02060、形式が図版の形式（PDF、PNG、JPEG、SVG）でなければ G02074 を、`image` の値の位置に出す。
+`alt` は書かなくてよい。
+マスターページが置く画像は、HTML と EPUB に書かないからである。
 `line-style` は、`[line-styles]` の線のスタイルの名前であり、フレームの形のパスに沿って、その線のスタイルで枠を引く（「パスと線のスタイル」の節、[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 `line-style` の無いフレームは、枠を引かない。
 
@@ -8214,12 +8367,21 @@ unit = "mm"
 
 フレームは、二つの方法で置く。
 
-- マスターページ：`[masters.<名前>]` の `frames = ["<名前>", …]` に挙げたフレームを、そのマスターページを使うすべてのページに置く。中身は、`[frames.<名前>]` の `text` である。マスターページの `paths` は、「パスと線のスタイル」の節に書く。
-- 原稿：ブロックコマンド `@frame <名前>` と、その本体の段落を書くと、フレームを一つのページに置き、本体の段落をそのフレームに組む。
+- マスターページ：`[masters.<名前>]` の `frames = ["<名前>", …]` に挙げたフレームを、そのマスターページを使うすべてのページに置く。中身は、`[frames.<名前>]` の `image` があればその画像、無ければ `text` である。マスターページの `paths` は、「パスと線のスタイル」の節に書く。
+- 原稿：ブロックコマンド `@frame <名前>` と、その本体の段落か図版を書くと、フレームを一つのページに置き、本体をそのフレームの中身にする。本体が図版（`@figure`）一つなら画像の中身、段落の列なら文字の中身である。
 
 `@frame` と `frames` の名前が `[frames]` にないときは G03289 とする。
-`@frame` の引数がフレームの名前一つでないときは G02255、本体に段落でないブロックがあるときは G02256 とし、本体の段落の `@style` は G02013 とする。
+`@frame` の引数がフレームの名前一つでないときは G02255、本体に段落でも図版でもないブロックがあるときはブロックごとに G02256 としてそのブロックを捨て、本体の段落の `@style` は G02013 とする。
 本体の改ページの仲間も、段落の前の行に続けて書いて同じまとまりにしたもの（「続けて書いたブロックコマンドと本体」の節）を含め、一つごとに G02256 とする（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
+
+本体に図版と段落を混ぜれば、そのフレームに一つ G02329 を `@frame` の位置に出す。
+図版を二つ以上書けば、二つ目からの図版ごとに G02330 をその図版の位置に出す。
+どちらのときも、そのフレームを置かない。
+G02256 で捨てたブロックは、G02329 と G02330 の数に入れない（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
+
+フレームの中の図版は、キャプションも図番号も持たない。
+キャプションがあれば図版ごとに一つ G02331 を出してキャプションを捨て、図版を置く引数（`width`、`wrap`、`rotate`、`outline`、`split`、`spread`、`extent`、`caption-position`、`caption-align`、`caption-gap`）があれば引数ごとに G02332 を出してその引数を捨てる。
+画像のファイル、`alt`、`web`、`page` は、本文の図版と同じに書き、同じに検査する（「図版」の節）。
 
 次のページの規則は PDF だけに当てる（HTML、EPUB、プレーンテキストは、`@frame` の位置に中身を書く）。
 `@frame` のフレームを置くページは、同じソースファイルで `@frame` より前にあって行を持つブロックのうち、最も近いものの最後の行が置かれたページとする。
@@ -8234,7 +8396,79 @@ unit = "mm"
 
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
-マスターページが置くフレームは、本文を流し込むフレーム（原稿の統計の「マスターフレーム」）とは別のものである。
+マスターページが置くフレームのうち、そのページのマスターページかマニフェストの章の項目の `body-frame` に挙げたフレームは、本文を流し込むフレーム（原稿の統計の「マスターフレーム」）になる（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)、「マスターフレーム」の節）。
+ほかのフレームは、マスターフレームとは別のものである。
+
+### マスターフレーム
+
+マスターフレームは、ページの本文を版面の代わりに流し込むフレームである（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+`[masters.<名前>]` の `body-frame = "<フレームの名前>"` は、そのマスターページを使うページのマスターフレームを決める。
+マニフェストの章の項目の `body-frame` は、そのファイルのページのうち `@master` で切り替えていないページのマスターフレームを、マスターページの `body-frame` より優先して決める。
+`@master` で切り替えたページは、切り替えた先のマスターページの `body-frame` を使う。
+`body-frame` の無いページのマスターフレームは、版面である。
+
+マスターフレームは、次の条件を満たさなければならない。
+
+- そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
+- 矩形のフレームである（違えば G03320）。
+- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と等しい（違えば G03321）。行の分け方はページを決める前に行うので、ページごとに行長を変えられない。
+- `text` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
+- 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
+
+G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位置に、マニフェストの `body-frame` では章の項目ごとにマニフェストの先頭に出す。
+フレームの長さは、フレームを描くときと同じく、フレームの段落スタイルの文字の大きさで解く。
+
+マスターフレームの位置と、行の進む向きの長さは、版面と違ってよい。
+段は、版面と同じ段数と段間で、マスターフレームを分ける。
+行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの各段の行数は `floor((E − F) ÷ P) + 1` とする。
+これは、版面の段の長さ `(L − 1) × P + F` が E 以下になる最大の L である。
+ページは、各ページの最初の行より前にある最も近い `@master`（「柱とノンブル」の節）で決まるマスターフレームの行数で分ける。
+`@master` も `body-frame` も無い本のページの分け方は、この節の前と変わらない。
+
+マスターフレームは、`frames` に挙げても普通のフレームとしては中身を組まず、`paragraph-style`、`wrap`、`writing-mode` を使わない。
+`wrap = "around"` を書いても、本文の行を短くしない。
+
+### フレームに画像を置く
+
+画像を中身にするフレームは、画像をフレームの外接矩形に合わせて置き、フレームのパスで切り抜いて描く（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
+合わせ方は、`[frames.<名前>]` の `fit` で、InDesign の合わせ方と同じものから選ぶ。
+
+| `fit` | InDesign | 大きさ |
+| --- | --- | --- |
+| `"none"`（既定） | 合わせない | 100% |
+| `"fill-proportionally"` | フレームに均等に流し込む | 縦横の比を保ち、外接矩形を覆う最小の倍率 |
+| `"fit-proportionally"` | 内容を縦横比率に応じて合わせる | 縦横の比を保ち、外接矩形に収まる最大の倍率 |
+| `"fit-content"` | 内容をフレームに合わせる | 縦と横を別の倍率で、外接矩形と同じ大きさ |
+| `"center"` | 内容を中央に揃える | 100% |
+
+画像を置く位置は、基準点で決める。
+`fit-anchor` は基準点を `"top-left"`、`"top"`、`"top-right"`、`"left"`、`"center"`（既定）、`"right"`、`"bottom-left"`、`"bottom"`、`"bottom-right"` から選び、画像のその点を外接矩形の同じ点に合わせる。
+ただし、`"none"` は `fit-anchor` によらず左上を、`"center"` は中心をそろえる。
+`"fit-content"` は外接矩形と同じ大きさなので、基準点によらず同じ位置になる。
+`fit` と `fit-anchor` の誤った値は G03006 とする。
+
+外接矩形は、フレームのパスの外接矩形であり、`x-from` で鏡に映した後のものである。
+曲線は、ボックスに文字を流すときと同じく折れ線に近似して外接矩形を求め、その辺を sp に外向きに丸める。
+`fit-anchor` の左右は鏡に映さないので、左右のページで同じ側にそろう。
+
+100% の大きさは、画像の形式ごとに次のとおり決める。
+
+- PNG と JPEG：画素数を、画像の持つ解像度（PNG の `pHYs`、JPEG の JFIF の密度）で割った大きさ。解像度を持たない画像（単位の無い `pHYs`、密度が 0 のものを含む）は 72 ppi とする。
+- PDF：本文の PDF の図版と同じく、`page` のページの切り抜きの枠に `Rotate` を当てた大きさ（「PDF の図版」の節）。
+- SVG：本文の SVG の図版と同じ固有の大きさ（「SVG の図版」の節）。
+
+倍率と位置は有理数で求め、置く矩形の各辺を sp に丸める（偶数への丸め）。
+画像は、フレームのパスで切り抜いて描く（PDF の `W n`）。
+フレームを内容に合わせること、内容に応じた調整、画像を回すこととずらすことは無い。
+
+画像のフレームは、テキストフレームの文字と同じく、PDF のタグ付けの対象外の内容（アーティファクト）として、画像、枠の線の順に描く。
+PNG と JPEG の画像は、同じファイルのものを一つの画像の XObject にまとめ、PDF と SVG の画像は、本文の図版と同じく、ファイルと `page` の組ごとに一つのフォームにまとめる。
+画面で読む PDF は、本文の図版と同じく、画像の色を HTML と同じに変える（「画面で読む PDF」の節）。
+golem preflight は、フレームの画像を本文の図版と同じく検査し、解像度の検査（G09006、G09007）には、置いた矩形で求めた実際の解像度を使う。
+
+HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">` の中の `<img>`（`alt` を持つ）として書き、合わせ方は使わない。
+マスターページが置くフレームの画像は、文字と同じく書かない。
+プレーンテキストは、`@frame` の画像の `alt` を、本文の図版と同じく書く。
 
 ### フレームに文字を組む
 
@@ -8408,6 +8642,14 @@ Emet の `Block` は、`FrameBlock String (List Block)` の構成子を持つ。
 プラグインのブロックコマンドと Emet の関数とフィルタは、`FrameBlock` を返せる。
 ABI のバージョンは、v0.1.0-rc4 の後に上げた 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
+`@master` は、意味論 IR の `MasterBlock`（マスターページの名前）になる（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+CBOR では、タグ 18 の `[18, name]` である（`golem-doc.cddl`）。
+名前だけで座標を持たないので、意味論 IR の「幾何の隔離」は変わらない。
+Emet の `Block` は、`MasterBlock String` の構成子を持つ。
+`Golem.Doc.Validate` は、名前がスタイルの名前の形であることを検査する。
+プラグインのブロックコマンドと Emet の関数とフィルタは、`MasterBlock` を返せる。
+ABI のバージョンは 9 のままである。
+
 ## パスと線のスタイル
 
 PDF のページの任意の位置に、パスを置き、そのパスに沿って太さのある線を引ける（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
@@ -8419,11 +8661,12 @@ PDF のページの任意の位置に、パスを置き、そのパスに沿っ�
 レイアウト IR は、フレーム、罫線、パスを、一つの形（`Golem.LayoutSpec.Shape`）として持つ。
 形は、パス、横の基準（`x-from`）、線のスタイル（無いか一つ）、中身を持つ。
 パスの座標は sp で、原点は仕上がりの寸法の上の端であり、`y` は下へ増える。
-中身は、無いか、文字（テキストフレームの段落）である。
+中身は、無いか、文字（テキストフレームの段落）か、画像である。
 
 - テキストフレームは、中身が文字の形である。枠の線のスタイルは、`[frames.<名前>]` の `line-style` である。
+- 画像のフレームは、中身が画像の形である（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)、「フレームに画像を置く」の節）。
 - 罫線（脚注の区切り線、区切りの罫線、段落と見出しの `rule-before` と `rule-after`、表の罫）は、組んだ後に、帯の中央を通る一つの線分のパスと、罫線の指定の線のスタイルを持つ、中身の無い形になる。
-- `[paths.<名前>]` のパスは、中身の無い形である。
+- `[paths.<名前>]` のパスと、原稿の `@path` のパスは、中身の無い形である。
 
 形は、線のスタイルと中身だけを描く。
 線のスタイルの無い形は、線を描かない。
@@ -8488,13 +8731,78 @@ paths = ["resume-rule"]
 - マスターページの `paths` に挙げたパスに `line-style` が無く、何も描かない：マスターページと名前ごとに G03313（警告）。
 - 左右固定モードで `x-from` が `inside` か `outside`：フレームと同じく G03288。
 
+### 原稿のパス
+
+原稿には、ブロックコマンド `@path` でパスを書く。
+引数は名前付き引数の `d`（パスのデータ、必須）、`unit`（座標の単位。既定は `mm`）、`x-from`（横の基準。既定は `left`）であり、値と意味は `[paths.<名前>]` の `path`、`unit`、`x-from` と同じである。
+`@path` の前に `@style <名前>` を書くと、その名前の線のスタイルをパスに当てる。
+
+```text
+@style resume-rule
+@path d="M 20 40 L 190 40" unit=mm
+```
+
+`@style` は直後のブロックに当たり、その名前の指す先は直後のブロックで決まる。
+直後のブロックが段落なら段落スタイルの名前、`@path` なら `[line-styles]` の名前である。
+表のスタイルは、別のコマンド `@table-style` で選ぶ（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+`@style` の本体を `:::` で囲んだときは、本体が `@path` 一つだけなら線のスタイルを当てる。
+本体に `@path` とほかのブロックがあるときは、`@path` に線のスタイルを当てず、`@style` の無い `@path` と同じに扱う。
+
+`@path` の誤りは、原因ごとに次のコードとする。
+
+- `@path` に当てた `@style` の名前が `[line-styles]` に無い：G02321。パスは置くが、線を描かない。G02322 は重ねない。
+- `@path` に `@style` が無い：G02322（警告）。パスは何も描かないので、書いた入力が出力に表れないことを知らせる。
+- `@path` に `d` が無い：G02323。パスを置かない。
+- `@path` に `d`、`unit`、`x-from` のほかの引数がある：引数ごとに G02324。その引数を捨てる（ほかに誤りが無ければパスは置く）。
+- `d` がパスの記法として読めないか、パスを一つも持たない：G02325。パスを置かない。
+- `unit` か `x-from` の値が誤っている：値ごとに G02326。パスを置かない。
+- パスに長さが 0 の部分パスがある：部分パスごとに G02327。パスを置かない。
+- `@path` に当てた `@style` に名前付き引数がある：引数ごとに G02328。その引数を捨てる。
+- `@path` に当てた `@style` の名前が一つでない：G02047。パスは置くが、線を描かない。
+
+`@path` は、`@frame` を書ける場所に書ける。
+入れ物の本体（`@frame`、`@note`、`@endnote`、図版のキャプション）に書けば、その入れ物の今のコード（「続けて書いたブロックコマンドと本体」の節の表の「入れ物を作る本体」の行）とする。
+図版のキャプションでは、ほかの段落でないブロックと同じく G02118 とする。
+`path` は上書きできる組み込みのブロックコマンドである（「プラグイン」の節の「種類」の表）。
+
+パスを置くページは、`@frame` と同じ規則で決める（「フレーム」の節の「フレームを置く」）。
+`@path` のブロックは、本文の流れで場所を占めない。
+`extent` と `spread` の図版を置くページには、マスターページのパスと同じく置かない。
+
+評価は、パスの座標を意味論 IR に残さず、ソースファイルごとの**原稿の形の表**に入れる。
+原稿の形の表は、パスの番号から、パス（単位を解いた sp の座標）、`x-from`、線のスタイルの名前への表である。
+評価は、この表を評価の結果（golem-eval の `EvalResult` の `erPaths`）として、意味論 IR と並べて返す。
+番号は、ソースファイルの中で、評価の順（関数を展開した後の順）に 1 から振る。
+フィルタが宣言したパスは、評価のパスの後に続く番号を取る。
+golem-eval は、`d` を golem-project の `Golem.Project.PathData` で、`style.toml` のパスと同じく読む。
+PDF の経路は、原稿の形の表を `style.toml` から作るレイアウト IR に足し（golem-typeset の `PdfInput` の `piPaths`）、HTML と EPUB の経路は読まない。
+
+意味論 IR では、`@path` はブロック `PathBlock` になり、そのソースファイルの中のパスの番号だけを持つ。
+プラグインの ABI と Emet の `Block` では、パスのブロックは、番号の形か、宣言の形（`d`、`unit`、`x-from`、線のスタイルの名前）のどちらかを持つ。
+CBOR では、番号の形はタグ 17 の `[17, n]`、宣言の形は `[17, d, unit, x-from, style / null]` である（`golem-doc.cddl`）。
+Emet の `Block` には構成子 `PathBlock PathRef` がある。
+`PathRef` は `PathNumber Nat` か `PathDeclared String String String (Maybe String)` である。
+
+プラグインのブロックコマンドと Emet の関数とフィルタは、パスを作れる。
+Golem は、プラグインと Emet が返した宣言の形のブロックを、受け取ったときに `@path` と同じく検査する（G02321、G02322、G02325 から G02327）。
+diagnostic の位置は、ブロックコマンドでは呼び出しの位置、フィルタではそのブロックの位置である。
+検査を通ったブロックは原稿の形の表に足し、番号の形に置き換え、通らなかったブロックは捨てる。
+そのため、評価の後の意味論 IR と、HTML と EPUB の経路には、座標が残らない。
+`Golem.Doc.Validate` の `pathErrors` は、プラグインと Emet が返した番号の形のブロックのうち、要求で渡した番号に無いものと、同じ番号の二つ目からのものを拒む。
+区切りの定義はパスを返せない。
+ABI のバージョンは 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+HTML、EPUB、プレーンテキストは、`@path` に何も書かず、前後の行アキも `@path` が無いときと同じにする。
+LSP は、`@path` の前の `@style` で `[line-styles]` のキーを補完する。
+`golem fmt` は、`@path` をほかのブロックコマンドと同じく整形する。
+
 ### 描く順
 
 一つのページでは、次の順に描く（[root ADR 0533](adr/0533-draw-frames-first-and-their-borders-across-the-gutter.md)）。
 
-1. マスターページの `paths` のパス（挙げた順）。
+1. マスターページの `paths` のパス（挙げた順）と、原稿の `@path` のパス（本の順）。
 2. フレーム（置く順）。
-   フレームごとに、枠の線、文字の順に描く。
+   フレームごとに、画像（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）、枠の線、文字の順に描く。
    そのページのフレームの後に、見開きの相手のページから来る、のどを越えるフレームの枠と行を、相手のページに置く順に描く（「見開きののどを越えるフレーム」の節）。
 3. 段落の背景と囲み、本文、傍注、柱とノンブル。
 4. 図版と罫線。
@@ -10872,13 +11180,13 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`）と、`frame` の十四 |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
 この二つの種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
-組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる十八（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
+組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
 評価とツールがコマンドの名前で特別に扱う箇所は、呼ぶ先が組み込みのコマンドのときだけ当てる（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 上書きした名前の呼び出しは、ほかの取り込んだ関数とプラグインのコマンドと同じく、関数の型で扱いが決まる。
@@ -10987,6 +11295,8 @@ HTML、EPUB、プレーンテキストは、中のインラインをほかのイ
 プラグインの SDK は、コードブロックを `BlockBody::Other` として CBOR のまま通すので、SDK の型は変わらない。
 
 表は `[14, table]` であり、`table` は `[aligns, widths, caption, nonumber, style, header, rows]` である（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+表のスタイルの名前のある表は、最後に八つ目の要素 `table-style`（文字列）を持つ（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+名前の無い表は七つの要素で書き、プラグインは八つ目を省いても null を書いてもよい。
 `widths` は列ごとの幅の並びか空の並びであり、幅は次のいずれかである。
 
 - `[0]`：`auto`

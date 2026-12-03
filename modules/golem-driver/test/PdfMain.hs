@@ -6,6 +6,7 @@ import DoubleDashSpec (doubleDashTests)
 import ExpansionSpec (expansionTests)
 import FigureExternalSpec (figureExternalTests)
 import FontInstanceSpec qualified
+import FrameImagesSpec (frameImagesTests)
 import FrameWritingModeSpec (frameWritingModeTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
@@ -61,6 +62,7 @@ tests =
       specimenGeometryTests,
       tateChuYokoTests,
       frameWritingModeTests,
+      frameImagesTests,
       gutterFramesTests,
       framesFirstTests,
       expansionTests,

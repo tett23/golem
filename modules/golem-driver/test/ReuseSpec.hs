@@ -43,7 +43,7 @@ withInput style source files k = withSystemTempDirectory "golem-reuse" $ \tmp ->
       _ | errs@(_ : _) <- filter isError (evDiagnostics e) -> assertFailure (show errs)
       Just book -> do
         let (vars, _) = runningVars e
-        k (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e))
+        k (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e))
       Nothing -> assertFailure "no book"
 
 {- | The fake fonts counting the texts they measure and shape, by text:

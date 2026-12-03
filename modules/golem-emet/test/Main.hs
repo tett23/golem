@@ -4,7 +4,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
-import GmFigureSpec (gmFigureTests)
+import GmFigureSpec (gmFigureTests, gmPathTests)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.IR qualified as IR
 import Golem.Syntax.Span (FileId (..), mkSpan)
@@ -78,7 +78,15 @@ tests =
       lintTests,
       fmtTests,
       gmFigureTests,
+      gmPathTests,
       ideTests,
+      testCase "root ADR 0526: an Emet identity keeps the name of the table style of a table, which the type of a table does not have" $ do
+        let sp = S.callSpan
+            table = (D.plainTable [D.AlignDefault] [[D.Text sp "a"]] [[[D.Text sp "1"]]]) {D.tableStyleName = Just "grid"}
+            input = [D.Block sp Nothing Nothing (D.TableBlock table)]
+            (encoded, carried) = IR.runEnc (IR.encodeBlocks input)
+        result <- S.call "identity :: Blocks -> Blocks\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
+        IR.decodeBlocks carried sp result @?= Right input,
       testCase "root ADR 0379 I1: Emet identity preserves both readings and formatting" $ do
         let sp = mkSpan (FileId 1) 0 1
             opts = D.defaultRubyOptions {D.roSide = D.RubyAfter, D.roSize = Just (D.RubySizeRelative (3 / 4))}

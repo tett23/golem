@@ -22,7 +22,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Doc.Validate (validateCommandBlocks, validateDocument, validateInlines)
+import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
 import Golem.Emet.IR
 import Golem.Emet.Types (Ty (..))
@@ -109,7 +109,8 @@ blockFunction hs p e = BlockFunction (paramsOf e) (not (null [() | ArgBody <- ex
           Left why -> Left [invalid sp e why]
           Right out ->
             let made = filter (`notElem` body) out
-             in case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out of
+             in -- a path in the number form is one of the body, once (root ADR 0525)
+                case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out <> pathErrors (pathNumbers body) out of
                   [] -> Right out
                   errs -> Left [invalid sp e (T.intercalate "、" errs)]
 
@@ -121,7 +122,7 @@ separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_
     Right r -> case decodeBlocks emptyCarried sp r of
       Left why -> Left [invalid sp e why]
       Right out ->
-        let kinds = concatMap (\b -> case blockBody b of BlankLines _ -> []; _ -> blockKind b) out
+        let kinds = concatMap (\b -> case blockBody b of BlankLines _ -> []; PathBlock _ -> ["区切りの定義はパスを返せません"]; _ -> blockKind b) out
             recursive = ["区切りの定義から区切りを返せません" | any hasSeparator out]
             errs = kinds <> recursive <> validateDocument (const (Just maxBound)) [] (Document (spanFile sp) out)
          in if null errs then Right out else Left [invalid sp e (T.intercalate "、" errs)]
@@ -196,6 +197,10 @@ blockKind (Block _ _ _ body) = case body of
   Separator _ -> []
   -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
   FrameBlock _ bs -> concatMap blockKind bs
+  -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
+  PathBlock _ -> []
+  -- a master page takes no room in the flow (root ADR 0530)
+  MasterBlock _ -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 
@@ -227,7 +232,7 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
               let doc' = Document (docFile doc) out
                   figures = [b | b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks doc)]
                   newFigures = [() | b@(Block _ _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
-               in case ["フィルタが作った図版です" | not (null newFigures)] <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc' of
+               in case ["フィルタが作った図版です" | not (null newFigures)] <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc' <> pathErrors (pathNumbers (docBlocks doc)) out of
                     [] -> Right doc'
                     errs -> Left [invalid top e (T.intercalate "、" errs)]
   [] -> Nothing

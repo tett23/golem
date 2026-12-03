@@ -75,7 +75,10 @@ test-suite golem-project-test
                     BibliographyStyleSpec
                     ColophonSpec
                     FramesSpec
+                    FrameImagesSpec
+                    MasterPagesSpec
                     PathsSpec
+                    TableStylesSpec
                     OutlinesSpec
                     PathDataSpec
                     KeepPartsSpec

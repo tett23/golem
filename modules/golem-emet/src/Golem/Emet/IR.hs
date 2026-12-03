@@ -42,11 +42,12 @@ import Numeric.Natural (Natural)
 
 {- | What a node carries that its fields do not show: its span, the label
 of a block or a note (root ADR 0422), the language of a block, the number
-of a note, and the outline (root ADR 0464) and the placement (root ADR
-0509) of a figure, which the data type of a figure does not have, so a
-filter passes them through.
+of a note, the outline (root ADR 0464) and the placement (root ADR
+0509) of a figure, which the data type of a figure does not have, and the
+name of the table style of a table (root ADR 0526), which that of a table
+does not have, so a filter passes them through.
 -}
-data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, FigurePlacement)
+data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, FigurePlacement, Maybe Text)
 
 -- | What the nodes that came in carry, by their indexes.
 data Carried = Carried
@@ -160,9 +161,9 @@ encodeInline = \case
     modify' (\s -> s {cDeferred = cDeferred s Seq.|> e})
     at sp "Deferred" [con "Opaque" [nat j]]
   -- the label of a note is carried as that of a block (root ADR 0422)
-  Note sp n lbl bs -> encodeBlocks bs >>= \b -> node "Note" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement))
-  Sidenote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Sidenote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement))
-  Endnote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Endnote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement))
+  Note sp n lbl bs -> encodeBlocks bs >>= \b -> node "Note" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
+  Sidenote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Sidenote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
+  Endnote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Endnote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
   -- the kind of a mark (docs/adr/0265)
   IndexMark sp (IndexEntry ts rs k) -> at sp "IndexMark" [RList (map str ts), RList (map str rs), indexKind k]
   -- the items of a citation (docs/adr/0266)
@@ -182,7 +183,7 @@ encodeInline = \case
   (docs/adr/0215): a resolved one would be the reference as written -}
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
   where
-    at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement))
+    at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
     numberStyle = \case
       StyleKanji -> con "Kanji" []
       StyleKanjiDigits -> con "KanjiDigits" []
@@ -238,7 +239,7 @@ encodeBlock (Block sp lbl blang body) = do
     BulletList items -> (\is -> ("BulletList", [is])) <$> listE item items
     OrderedList items -> (\is -> ("OrderedList", [is])) <$> listE item items
     DefList gs -> (\g -> ("DefList", [g])) <$> listE (\(DefGroup ts ds) -> (\a b -> con "DefGroup" [a, b]) <$> listE encodeInlines ts <*> listE encodeBlocks ds) gs
-    TableBlock (Table al ws cap nonum st h rows) -> do
+    TableBlock (Table al ws cap nonum st h rows _) -> do
       c <- maybeE encodeInlines cap
       hs <- listE encodeInlines h
       rs <- listE (listE encodeInlines) rows
@@ -260,7 +261,11 @@ encodeBlock (Block sp lbl blang body) = do
     BlankLines n -> pure ("BlankLines", [nat n])
     Separator name -> pure ("Separator", [str name])
     FrameBlock name bs -> (\b -> ("FrameBlock", [str name, b])) <$> encodeBlocks bs
-  node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f); _ -> (Nothing, noPlacement)))
+    -- a path of the manuscript, by its number or declared (root ADR 0525)
+    PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
+    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR str st]])
+    MasterBlock name -> pure ("MasterBlock", [str name])
+  node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
     columnWidth = \case
@@ -277,7 +282,7 @@ encodeBlock (Block sp lbl blang body) = do
     that came in carries it, one a function made has none (docs/adr/0218) -}
     codeLine (CodeLine t n m hl cs lsp) =
       let fs = [str t, maybeR nat n, maybeR diffMark m, bool hl, RList (map nat cs)]
-       in maybe (pure (con "CodeLine" fs)) (\s -> node "CodeLine" fs (Hidden s Nothing Nothing 0 (Nothing, noPlacement))) lsp
+       in maybe (pure (con "CodeLine" fs)) (\s -> node "CodeLine" fs (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing))) lsp
     diffMark = \case
       DiffAdded -> con "Added" []
       DiffRemoved -> con "Removed" []
@@ -314,7 +319,7 @@ came in, a new one at the span of new nodes otherwise.
 fieldsOf :: Ctx -> Int -> [Result] -> ([Result], Hidden)
 fieldsOf (Ctx carried sp) n fs = case drop n fs of
   [RPrim (VNat i)] | Just h <- Seq.lookup (fromIntegral i) (cHidden carried) -> (take n fs, h)
-  _ -> (take n fs, Hidden sp Nothing Nothing 0 (Nothing, noPlacement))
+  _ -> (take n fs, Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
 
 bad :: Text -> Dec a
 bad = Left
@@ -528,15 +533,21 @@ blockD cx = \case
     "FrameBlock" -> one 2 $ \case
       [name, bs] -> FrameBlock <$> strD name <*> blocks bs
       _ -> arity
+    "PathBlock" -> one1 $ \case
+      RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
+      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st)
+      r -> bad ("パスではない値です: " <> shown r)
+    "MasterBlock" -> one1 (fmap MasterBlock . strD)
     _ -> bad ("ブロックではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
       one n k =
         let (xs, Hidden s lbl blang _ outline) = fieldsOf cx n fs
          in if length xs == n then Block s lbl blang . withOutline outline <$> k xs else arity
-      -- a figure that came in keeps its outline (root ADR 0464) and its placement (root ADR 0509)
-      withOutline (outline, placement) = \case
+      -- a figure that came in keeps its outline (root ADR 0464) and its placement (root ADR 0509), a table the name of its table style (root ADR 0526)
+      withOutline (outline, placement, tableStyleN) = \case
         FigureBlock f -> FigureBlock f {figOutline = outline, figPlacement = placement}
+        TableBlock t -> TableBlock t {tableStyleName = tableStyleN}
         other -> other
       one1 k = one 1 $ \case
         [a] -> k a
@@ -576,7 +587,7 @@ blockD cx = \case
       RCon "AlignRight" [] -> pure AlignRight
       r -> bad ("揃えではない値です: " <> shown r)
     tableD = \case
-      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . strD) st <*> listD inls h <*> listD (listD inls) rows
+      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . strD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing
       r -> bad ("表ではない値です: " <> shown r)
     columnWidthD = \case
       RCon "ColumnAuto" [] -> pure ColumnAuto

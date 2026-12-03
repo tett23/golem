@@ -13,6 +13,7 @@ import FigurePlacementSpec qualified
 import FileSpec qualified
 import FillDistributeSpec qualified
 import FollowOnSpec qualified
+import FrameImageSpec qualified
 import FunctionSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import ImportAliasSpec qualified
@@ -20,6 +21,7 @@ import ImportListSpec qualified
 import IndexKindSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
+import MasterSpec qualified
 import NaturalSpec qualified
 import NoteSpec qualified
 import NumberStyleShorthandSpec qualified
@@ -28,6 +30,7 @@ import OverrideAllSpec qualified
 import OverrideImportSpec qualified
 import ParagraphBlocksSpec qualified
 import ParagraphStyleControlsSpec qualified
+import PathSpec qualified
 import RangeSpec qualified
 import RationalSpec qualified
 import RegexStyleSpec qualified
@@ -36,8 +39,9 @@ import ShySpec qualified
 import StyleArgumentsSpec qualified
 import TableAttributesSpec qualified
 import TableSpec qualified
+import TableStyleSpec qualified
 import Test.Tasty
 import VarsSpec qualified
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [NumberStyleShorthandSpec.tests, ParagraphBlocksSpec.tests, ExprSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, TableSpec.tests, TableAttributesSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-eval" [NumberStyleShorthandSpec.tests, ParagraphBlocksSpec.tests, ExprSpec.tests, FileSpec.tests, FigureOutlineSpec.tests, MasterSpec.tests, FrameImageSpec.tests, FigurePlacementSpec.tests, RegexStyleSpec.tests, OperatorSpec.tests, DeferredSpec.tests, DiagnosticSitesSpec.tests, BuiltinSpec.tests, TableSpec.tests, TableAttributesSpec.tests, TableStyleSpec.tests, NoteSpec.tests, CitationArgumentSpec.tests, CiteSpec.tests, IndexKindSpec.tests, RubyNotationSpec.tests, RationalSpec.tests, NaturalSpec.tests, RangeSpec.tests, FunctionSpec.tests, ImportListSpec.tests, ImportAliasSpec.tests, OverrideImportSpec.tests, OverrideAllSpec.tests, VarsSpec.tests, LinkSpec.tests, LangSpec.tests, ShySpec.tests, FillDistributeSpec.tests, ExceptionsSpec.tests, ParagraphStyleControlsSpec.tests, StyleArgumentsSpec.tests, BlockBodySpec.tests, FollowOnSpec.tests, PathSpec.tests])

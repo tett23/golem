@@ -174,6 +174,10 @@ data Mark
     outside it is not painted (root ADR 0492)
     -}
     Clipped !Rect ![Mark]
+  | {- | marks drawn inside q and Q, clipped to a path by the nonzero
+    winding rule: what falls outside it is not painted (root ADR 0527)
+    -}
+    ClippedPath !Path ![Mark]
   | -- | marks drawn with the origin moved, inside q and Q (ADR 0004)
     Translated !Sp !Sp ![Mark]
   | {- | crop mark lines filled in the registration colour, the Separation
@@ -552,6 +556,7 @@ markBuilder fontNames imageNames formNames = mark
               <> nl
       Saved ms -> "q" <> nl <> mconcat (map mark ms) <> "Q" <> nl
       Clipped (Rect x y w h) ms -> "q " <> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re W n" <> nl <> mconcat (map mark ms) <> "Q" <> nl
+      ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark ms) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
       ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark ms) <> "EMC" <> nl
       Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
@@ -833,6 +838,7 @@ documentObjectsWith strategy input =
       TransformedGlyphRun f _ _ _ -> [f]
       Saved ms -> concatMap fontsOf ms
       Clipped _ ms -> concatMap fontsOf ms
+      ClippedPath _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
@@ -841,6 +847,7 @@ documentObjectsWith strategy input =
       Image i _ -> [i]
       Saved ms -> concatMap imagesOf ms
       Clipped _ ms -> concatMap imagesOf ms
+      ClippedPath _ ms -> concatMap imagesOf ms
       ActualText _ ms -> concatMap imagesOf ms
       Translated _ _ ms -> concatMap imagesOf ms
       Turned _ _ ms -> concatMap imagesOf ms
@@ -849,6 +856,7 @@ documentObjectsWith strategy input =
       Form f _ -> [f]
       Saved ms -> concatMap formsOf ms
       Clipped _ ms -> concatMap formsOf ms
+      ClippedPath _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
       Turned _ _ ms -> concatMap formsOf ms
@@ -1129,6 +1137,7 @@ usesRgb = \case
   SetRgbColor {} -> True
   Saved ms -> any usesRgb ms
   Clipped _ ms -> any usesRgb ms
+  ClippedPath _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
@@ -1147,6 +1156,7 @@ screenContent = \case
       SetColor (Swatch c m y k) -> let (r, g, b) = cmykToRgb (c, m, y, k) in SetRgbColor r g b
       Saved ms -> Saved (map screenMark ms)
       Clipped r ms -> Clipped r (map screenMark ms)
+      ClippedPath p ms -> ClippedPath p (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
@@ -1157,6 +1167,7 @@ usesRegistration = \case
   RegistrationRules _ -> True
   Saved ms -> any usesRegistration ms
   Clipped _ ms -> any usesRegistration ms
+  ClippedPath _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
   Turned _ _ ms -> any usesRegistration ms
