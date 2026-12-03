@@ -1070,4 +1070,126 @@ theorem root_adr0352_i5_stanza_values_inputs {σ U P δ : Type} [DecidableEq P] 
     (fun _ _ _ _ => rfl) (composedModel m).shape cursor (jobsOf figures) t' s
     (root_adr0352_i5_first_shape (composedModel m).shape) hinc hjobs hall h0 h
 
+
+/-! ### The keys of the flows the join joins, from the owners
+
+The two flows `joinStanzas` joins are under one key when the verse line after
+the first has the owner of the line before it (`StanzaRaw`, H1) and the stanza
+before a verse line after the first is of the line before it (`NextStanzas`,
+H2): the units between two flows next to each other give no flows, so the
+stanza is of the line before or of the line itself. -/
+
+theorem joinKeys_of (cont : Nat → Bool) : ∀ (P : List Tagged),
+    (∀ U a b V, P = U ++ a :: b :: V → joins cont a b = true → a.2.1 = b.2.1) → JoinKeys cont P
+  | [], _ => trivial
+  | [_], _ => trivial
+  | a :: b :: rest, h => ⟨fun hj => h [] a b rest rfl hj,
+      joinKeys_of cont (b :: rest) (fun U x y V hP hj => h (a :: U) x y V (by rw [hP]; rfl) hj)⟩
+
+/-- A unit with an owner has its owner's item as its key. -/
+theorem itemKey_some (raw : List (Option (Option Nat))) (i : Nat) (lead : Option Nat)
+    (h : raw.get? i = some (some lead)) : itemKey raw i = lead := by
+  obtain ⟨u, pv, nx, hu, ho, _, _⟩ := owners_spec (id : Option Nat → Option Nat) raw none i (lt_of_get?_some raw i _ h)
+  rw [h] at hu
+  injection hu with hu
+  subst hu
+  have e : (itemOwners id raw).get? i = some (fill id pv (some lead, nx)).2 := by
+    simp only [itemOwners, mapAccumR_future]; exact ho
+  simp only [itemKey, e, Option.bind]
+  exact fill_own lead pv nx
+
+/-- H1: a verse line after the first has an owner, the owner of the line
+    before it. -/
+def StanzaRaw (cont : Nat → Bool) (raw : List (Option (Option Nat))) : Prop :=
+  ∀ i, cont i = true → 0 < i ∧ ∃ lead, raw.get? i = some (some lead) ∧ raw.get? (i - 1) = some (some lead)
+
+/-- H2: a stanza next to the stanza of a verse line after the first is of
+    that line or of the line before it. -/
+def NextStanzas (cont : Nat → Bool) (P : List Tagged) : Prop :=
+  ∀ U a b V, P = U ++ a :: b :: V → joins cont a b = true → a.1 = b.1 ∨ a.1 + 1 = b.1
+
+/-- `hjoin` from H1 and H2. -/
+theorem root_adr0352_i5_stanza_joinKeys {α : Type} (m : JobsRunsFlow.FlowModel α) (sd : (Nat → Option α) → Nat → Nat)
+    (cont : Nat → Bool) (raw : List (Option (Option Nat))) (hkeys : ∀ i, m.keyOf i = itemKey raw i)
+    (h1 : StanzaRaw cont raw) (t : Nat → Option α) (h2 : NextStanzas cont (tags m sd t)) :
+    JoinKeys cont (tags m sd t) :=
+  joinKeys_of cont _ (fun U a b V hP hj => by
+    have ha : a ∈ tags m sd t := by rw [hP]; exact JobsRunsOwners.mem_append_right' U (List.mem_cons_self a _)
+    have hb : b ∈ tags m sd t := by
+      rw [hP]; exact JobsRunsOwners.mem_append_right' U (List.mem_cons_of_mem a (List.mem_cons_self b V))
+    rw [sideP_keys (m.emit t) m.keyOf (sd t) (m.counts t) 0 m.next a ha,
+      sideP_keys (m.emit t) m.keyOf (sd t) (m.counts t) 0 m.next b hb]
+    have hc : cont b.1 = true := by
+      unfold joins at hj; simp only [Bool.and_eq_true] at hj; exact hj.2
+    obtain ⟨hpos, lead, hi, hp⟩ := h1 b.1 hc
+    rcases h2 U a b V hP hj with e | e
+    · rw [e]
+    · have e' : a.1 = b.1 - 1 := by omega
+      rw [e', hkeys, hkeys, itemKey_some raw _ lead hi, itemKey_some raw _ lead hp])
+
+open JobsRunsFlow.FlowModel in
+/-- `root_adr0352_i5_stanza_values_inputs` with `hjoin` from the owners of
+    the verse lines (`StanzaRaw`, H1) and the stanza next to a verse line
+    after the first (`NextStanzas`, H2). -/
+theorem root_adr0352_i5_stanza_raw_values_inputs {σ U P δ : Type} [DecidableEq P] [DecidableEq δ]
+    (inner : Inner) (hi : InnerOk inner) (e : Env)
+    (m : JobsRunsFlow.FlowModel Composed) (retaining : Bool)
+    (raw : List (Option (Option Nat))) (hkeys : ∀ i, (composedModel m).keyOf i = itemKey raw i) (hr : Contiguous raw)
+    (u : PartUnit) (slotIds : Flow → List Nat) (defKey : Flow → Option δ) (paths : U → List P) (fuel : Nat)
+    (owner : (Nat → Option Composed) → Flow → Option U)
+    (after : (Nat → Option Composed) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
+    (callArgs : (Nat → Option Composed) → Option Nat → Option Nat → Nat →
+      Region → Int → (Nat → Option Composed) → Nat → List Nat → CallArgs)
+    (unitAt : Nat → Option UnitKind) (startBreak : Nat → Option BreakKind) (keepAfter spanOf : Nat → Nat)
+    (args : (Nat → Option Composed) → Option Nat → Option Nat → Nat → (Nat → Option Composed) → BaseArgs)
+    (units : List UnitClass) (hc : (composedModel m).Classified units)
+    (wrap : (Nat → Option Composed) → Nat → Wrap) (notes : (Nat → Option Composed) → Nat → List Note)
+    (reach : (Nat → Option Composed) → Nat → Int) (other : (Nat → Option Composed) → Nat → Nat → Nat → List Flow)
+    (hemit : (composedModel m).emit = unitEmit units wrap notes reach other) (hother : OtherOk units other)
+    (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
+    (fresh : List (Job σ)) (hfirst : FirstKeys (composedModel m).shape free halt allowed paraStep controlStep (composedModel m).current fresh)
+    (sd : (Nat → Option Composed) → Nat → Nat) (hside : SideOf (composedModel m) free sd)
+    (hquiet : ∀ t u n c, Quiet (composedModel m) free t u → (composedModel m).emit t u n c = [])
+    (cont : Nat → Bool) (h1 : StanzaRaw cont raw) (h2 : ∀ t, NextStanzas cont (tags (composedModel m) sd t))
+    (cursor : St) (figures : List Fig) (t' : Nat → Option Composed) (s : St)
+    (hunits : ∀ i, units.get? i = some .wrapped → ∃ f, f ∈ figures ∧ f.index = i ∧ wrappedBy f = true)
+    (hsorted : Ascending (figures.map Fig.index)) (hjobs : ∀ j, j ∈ jobsOf figures → (composedModel m).Wr j)
+    (h0 : idCount cursor = (composedModel m).next)
+    (h : jobsFromK (engineJobsT inner e (itemOfC retaining (composedModel m).keyOf)
+      (fun t => beforeK (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
+        (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t))
+      (fun t => restK (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t)) after
+      (fun t prior done job c => runAtT inner e ((((composedModel m).withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
+        (engineBaseS (composedModel m) (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
+          (fun t => rekey (stanzaFlow (composedModel m) sd cont t)) unitAt startBreak keepAfter spanOf args
+          (baseVerses (composedModel m) bodyCombine callArgs keepAfter spanOf args e) t prior done job)) job c)
+      part) (keyAtM (composedModel m) (fun t => rekey (stanzaFlow (composedModel m) sd cont t)) retaining)
+      (nextM (composedModel m) (fun t => rekey (stanzaFlow (composedModel m) sd cont t)))
+      none none (composedModel m).shape cursor (jobsOf figures) = .ok (t', s)) :
+    ∃ ts, PieceSteps (enginePT
+        (fun t => beforeK (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
+          (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t))
+        (fun t => restK (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t)) after
+        (fun t prior done job c u' => runPlacedT ((((composedModel m).withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
+          (engineBaseS (composedModel m) (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
+            (fun t => rekey (stanzaFlow (composedModel m) sd cont t)) unitAt startBreak keepAfter spanOf args
+            (baseVerses (composedModel m) bodyCombine callArgs keepAfter spanOf args e) t prior done job)) c u'))
+      cursor (jobPieces (engineJobsT inner e (itemOfC retaining (composedModel m).keyOf)
+        (fun t => beforeK (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
+          (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t))
+        (fun t => restK (rekey (stanzaFlow (composedModel m) sd cont t)) ((composedModel m).firstOf t)) after
+        (fun t prior done job c => runAtT inner e ((((composedModel m).withShape t).run job (fun region origin t₁ index later =>
+          (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
+          (engineBaseS (composedModel m) (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
+            (fun t => rekey (stanzaFlow (composedModel m) sd cont t)) unitAt startBreak keepAfter spanOf args
+            (baseVerses (composedModel m) bodyCombine callArgs keepAfter spanOf args e) t prior done job)) job c)
+        part).shape none none (jobsOf figures)) ts s :=
+  root_adr0352_i5_stanza_values_inputs inner hi e m retaining raw hkeys hr u slotIds defKey paths fuel owner after part
+    callArgs unitAt startBreak keepAfter spanOf args units hc wrap notes reach other hemit hother free halt allowed
+    paraStep controlStep fresh hfirst sd hside hquiet cont
+    (fun t => root_adr0352_i5_stanza_joinKeys (composedModel m) sd cont raw hkeys h1 t (h2 t))
+    cursor figures t' s hunits hsorted hjobs h0 h
+
 end JobsRunsStanza
