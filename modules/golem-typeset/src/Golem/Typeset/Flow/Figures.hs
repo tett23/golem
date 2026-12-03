@@ -24,6 +24,8 @@ module Golem.Typeset.Flow.Figures
     CaptionGeometry (..),
     captionGeometry,
     captionRoom,
+    splitRanges,
+    figureParts,
     loadFigures,
     loadScreenFigures,
     figureDiagnostics,
@@ -201,7 +203,12 @@ placeFigure fe u fig content =
         | otherwise = capacity
       fitOf len k s = fitFigure ratio len k pitch fs (if s == 0 then Nothing else Just s)
       -- the most the image may take across the lines with its caption (golem-driver ADR 0034, root ADR 0509)
-      acrossRoom = captionRoom captionPos pitch fs captionGap gridLines (captionExtent, span')
+      captionedRoom = captionRoom captionPos pitch fs captionGap gridLines (captionExtent, span')
+      -- split, the image once so that each part fits a column (root ADR 0509)
+      parts = maybe 1 fromIntegral (fpSplit placement) :: Int
+      acrossRoom
+        | parts > 1 && captionedRoom > 0 = fromIntegral parts * min captionedRoom (fromIntegral (gridLines - 1) * pitch + fs)
+        | otherwise = captionedRoom
       -- step 1 of golem-driver ADR 0034 as docs/adr/0190 has it: along1 is along0 within the measure; fitted when the last along is shorter than along0
       (alongFit, across, fitted) = case figWrap fig of
         Nothing -> let (a, c) = fitAcross ratio (min alongSp lineLen) acrossRoom in (a, c, a < alongSp)
@@ -273,7 +280,40 @@ placeFigure fe u fig content =
         | pgVertical geom = Just P.TurnedRight
         | otherwise = Just P.TurnedLeft
       captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
-   in (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry), errs, notices, captionMarks)
+   in (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry) captionGap parts Nothing, errs, notices, captionMarks)
+
+{- | The parts of a figure split into n (root ADR 0509): equal parts of
+the image across the lines, in sp, the first from the start.
+-}
+splitRanges :: Int -> Sp -> [(Sp, Sp)]
+splitRanges n (Sp a) = [(Sp (i * a `div` k), Sp ((i + 1) * a `div` k)) | i <- [0 .. k - 1]]
+  where
+    k = toInteger (max 1 n)
+
+{- | A figure split into its parts (root ADR 0509), each a figure of its
+part of the image: the caption with the first part when it is above,
+with the last otherwise; the other parts without it.
+-}
+figureParts :: Sp -> PlacedFigure -> [PlacedFigure]
+figureParts p pf =
+  [ pf
+      { pfAcross = e - s,
+        pfImageLines = linesFor (e - s),
+        pfCaption = if captioned i then pfCaption pf else [],
+        pfCaptionSpan = if captioned i then pfCaptionSpan pf else 0,
+        pfImageOffset = cgImageOffset g,
+        pfCaptionOffset = cgCaptionOffset g,
+        pfLines = cgLines g,
+        pfPart = Just (FigurePart i n s (pfAcross pf) 0)
+      }
+  | (i, (s, e)) <- zip [0 ..] (splitRanges n (pfAcross pf)),
+    let g = if captioned i then captionGeometry (pfCaptionAt pf) p (pfCaptionGap pf) (e - s) (extent, pfCaptionSpan pf) else captionGeometry FigCaptionBelow p 0 (e - s) (0, 0)
+  ]
+  where
+    n = pfSplit pf
+    captioned i = if pfCaptionAt pf == FigCaptionAbove then i == 0 else i == n - 1
+    extent = if null (pfCaption pf) then 0 else fromIntegral (partRows (pfCaption pf) - 1) * pfCaptionPitch pf + pfCaptionSize pf
+    linesFor x = fromInteger ((unSp x + unSp p - 1) `div` unSp p)
 
 {- | Where the image and the caption of a figure are across the lines
 (root ADR 0509), from the first grid line of the figure: the image, the

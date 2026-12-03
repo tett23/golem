@@ -334,6 +334,12 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: caption-gap=1zw]、[code: caption-gap=3mm] のように、単位のある寸法で書いてください。割合（[code: %]）は書けません。
 = [strong: G02308 [code: caption-gap は 0 以上の寸法です: …]]
   [code: @figure] の [code: caption-gap] に負の寸法を書きました。0 以上の寸法を書いてください。
+= [strong: G02309 [code: split は整数です: …]]
+  [code: @figure] の [code: split] に、[code: split=2] のような整数を書いてください。
+= [strong: G02310 [code: split は 2 以上です: …]]
+  [code: split] は 2 以上です。分けないなら [code: split] を消してください。
+= [strong: G02312 [code: … と … は一緒に書けません]]
+  [code: @figure] に、一緒に書けない二つの引数を書きました。[code: split] は [code: wrap] とも [code: rotate] とも一緒に書けません。どちらかを消してください。
 = [strong: G02031 [code: 回り込む図版には width が必要です]]
   [code: wrap] を書いた図版に、[code: width=] で幅を書いてください。
 = [strong: G02133 [code: 図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: …]]

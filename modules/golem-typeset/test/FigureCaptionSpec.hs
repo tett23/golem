@@ -7,7 +7,7 @@ module FigureCaptionSpec (figureCaptionTests) where
 import Control.Monad (forM_)
 import Golem.Doc.IR (FigureCaptionPosition (..))
 import Golem.Length (Sp (..))
-import Golem.Typeset.Flow.Figures (CaptionGeometry (..), captionGeometry, captionRoom)
+import Golem.Typeset.Flow.Figures (CaptionGeometry (..), captionGeometry, captionRoom, fitAcross, splitRanges)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -62,5 +62,18 @@ figureCaptionTests =
           let room = captionRoom FigCaptionBelow pitch fs gap l c
           if room <= 0
             then pure ()
-            else assertBool (show (l, gap, c)) (cgLines (captionGeometry FigCaptionBelow pitch gap room c) <= l)
+            else assertBool (show (l, gap, c)) (cgLines (captionGeometry FigCaptionBelow pitch gap room c) <= l),
+      testCase "root ADR 0509 I2: the parts of a split image cover it once, in order, each within a column" $
+        forM_ splitCases $ \(w, h, n, l) -> do
+          let room = captionRoom FigCaptionBelow pitch fs 0 l (0, 0)
+              (_, across) = fitAcross (fromIntegral h / fromIntegral w) (240 * 65536) (fromIntegral n * room)
+              parts = splitRanges n across
+          length parts @?= n
+          -- the union is the whole image and the insides do not overlap: each part starts where the one before ends
+          map fst (take 1 parts) @?= [0]
+          map snd (drop (n - 1) parts) @?= [across]
+          and (zipWith (\(_, e) (s, _) -> e == s) parts (drop 1 parts)) @? show (w, h, n, l, parts)
+          all (\(s, e) -> s <= e && e - s <= room) parts @? show (w, h, n, l, room, parts)
     ]
+  where
+    splitCases = [(w, h, n, l) | w <- [1 .. 4 :: Int], h <- [1 .. 4 :: Int], n <- [2 .. 4], l <- [1 .. 4]]

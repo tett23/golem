@@ -426,13 +426,15 @@ data FigurePlacement = FigurePlacement
   { fpCaptionPosition :: !(Maybe FigureCaptionPosition),
     fpCaptionAlign :: !(Maybe FigureCaptionAlign),
     -- | the gap between the image and its caption, a dimension as written
-    fpCaptionGap :: !(Maybe Text)
+    fpCaptionGap :: !(Maybe Text),
+    -- | how many equal parts the image is cut into across the lines, 2 or more
+    fpSplit :: !(Maybe Natural)
   }
   deriving stock (Eq, Show)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
-noPlacement = FigurePlacement Nothing Nothing Nothing
+noPlacement = FigurePlacement Nothing Nothing Nothing Nothing
 
 -- | Where the caption of a figure goes (root ADR 0509): before, after or beside the image.
 data FigureCaptionPosition = FigCaptionAbove | FigCaptionBelow | FigCaptionSide

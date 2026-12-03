@@ -6146,8 +6146,8 @@ G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲット
 一つの図版に誤りが二つ以上あれば、それぞれを引数の位置に出す。
 `[figures]` の欄の値の誤りは、ほかの欄と同じく `style.toml` の diagnostic（G03006 など）で拒む。
 
-意味論 IR の `figure` は、三つの引数を書いたとおりに、省ける十一番目の欄 `placement` に持つ（`[caption-position, caption-align, caption-gap]`、書かない引数は null）。
-三つとも書かない図版は `placement` を書かないので、前からの IR と同じバイト列になる。
+意味論 IR の `figure` は、この節の三つの引数と `split`（「[分けて置く図版](#分けて置く図版)」）を書いたとおりに、省ける十一番目の欄 `placement` に持つ（`[caption-position, caption-align, caption-gap, split]`、書かない引数は null）。
+どれも書かない図版は `placement` を書かないので、前からの IR と同じバイト列になる。
 `placement` を足しても、ABI のバージョンは上げていない（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
 HTML と EPUB は、次のように書く。
@@ -6178,6 +6178,35 @@ HTML と EPUB では、`number-style` を図番号の `span.number` に、`title
 区切りの字は `span.number` の外にあるので、HTML と EPUB では `number-style` が当たらない。
 題の字を包む `span` は、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md) のキャプションの段落の要素（`span.para`）の中に、題の行ごとに置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 表とコードブロックのキャプションには、この二つの欄は当たらない。
+
+### 分けて置く図版
+
+`@figure` に `split=n` を書くと、PDF で画像を行の送りの方向に n 等分し、部分を順に段とページの流れに置く（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
+`split` は 2 以上の整数で、`[figures]` には置かない。
+横組みでは画像を上から下へ、縦組みでは右から左へ切る。
+画像の行の送りの方向の長さを A sp とすると、部分 i（0 から数える）は、A × i ÷ n の切り捨てから A × (i + 1) ÷ n の切り捨てまでである。
+そのため、部分を画像の座標に戻した矩形の和は画像の全体と等しく、二つの部分の内部は重ならない。
+
+部分は、それぞれ一つの段に置く図版として、同じ順序で流れに置く。
+部分が段に収まらなければ、ほかの図版と同じく次の段へ送るので、部分は前の部分と同じか後の段に置かれる。
+キャプションは、`caption-position` が `above` なら最初の部分の前に、`below` と `side` なら最後の部分に付ける。
+`[composition].keep-parts` の単位は、キャプションを付けた部分とキャプションに当てる。
+
+画像の縮めは、部分ごとではなく画像の全体に一度だけ当てる。
+上限は、キャプションの無い部分の上限（版面の行の送りの方向の長さ）と、キャプションを付けた部分の上限（「[キャプションの位置、揃え、空き](#キャプションの位置揃え空き)」）の小さいほうの n 倍である。
+これで、どの部分も一つの段に収まる。
+縮めたときは、分けない図版と同じく notice の G07039 を図版に一つ出す。
+
+部分は、画像の全体をその部分の矩形で切り抜いて描く。
+画像の内容（PNG と JPEG の画素、PDF と SVG のフォーム）は、PDF に一度だけ持つ。
+論理構造では、最初の部分が `Figure` の内容で、後の部分はアーティファクトである。
+
+`split` の値の誤りは、評価のエラーとし、その図版を出力に置かない。
+整数でなければ [G02309](diagnostics.md#g02309)、2 より小さければ [G02310](diagnostics.md#g02310) である。
+`split` は `wrap` とも `rotate` とも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics.md#g02312) とする。
+G02312 の位置は、組の二つの引数のうち原稿で後に書いた引数で、値によらず二つを書けば組とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
+
+HTML と EPUB は、`split` の図版を分けず、一つの画像として置く。
 
 ### 単色図版の色
 
