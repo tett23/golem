@@ -1,6 +1,6 @@
 # ADR 0031: 表の前後の空きと罫線
 
-Status: accepted
+Status: superseded [{"part":"罫線","by":["docs/adr/0526-table-styles-with-vertical-rules.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0527: 画像をフレームの中身にし、InDesign と同じくフレームに合わせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

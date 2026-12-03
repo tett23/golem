@@ -1,6 +1,6 @@
 # ADR 0525: フレーム、罫線、パスをレイアウト IR の形にまとめ、原稿にパスを書けるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

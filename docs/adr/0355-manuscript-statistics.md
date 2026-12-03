@@ -1,6 +1,6 @@
 # ADR 0355: 本文の分量を数え、指定した字数と行数でページ数に換算する
 
-Status: accepted
+Status: superseded [{"part":"実装すること","by":["docs/adr/0530-master-pages-from-manuscripts-and-based-on-masters.md"],"kind":"supplement"}]
 
 ## 文脈
 

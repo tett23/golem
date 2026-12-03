@@ -1,6 +1,6 @@
 # ADR 0526: 表のスタイルで、表の罫を縦の罫まで選べるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
