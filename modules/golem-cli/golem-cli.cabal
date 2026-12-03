@@ -8,6 +8,16 @@ maintainer:         tett23@gmail.com
 category:           Text
 build-type:         Simple
 
+-- With the flag on, golem-cli-test, which runs under the watchdog, is
+-- linked with the debug RTS, so that the watchdog of golem-test-support
+-- with its own flag debug-rts writes every Haskell thread before it
+-- aborts (root ADR 0520). The executable golem is never linked so. Only
+-- the nightly workflow debug-rts-nightly.yml turns it on (root ADR 0523).
+flag debug-rts
+  description: golem-cli-test is linked with the debug RTS
+  default:     False
+  manual:      True
+
 executable golem
   hs-source-dirs:   app shared
   other-modules:    Golem.Cli.BuildCommand
@@ -59,6 +69,9 @@ test-suite golem-cli-test
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
   ghc-options: -threaded "-with-rtsopts=-N" -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+  -- the debug RTS, with the flag alone (root ADR 0523)
+  if flag(debug-rts)
+    ghc-options:    -debug
   build-tool-depends: golem-cli:golem
   build-depends:
     , aeson

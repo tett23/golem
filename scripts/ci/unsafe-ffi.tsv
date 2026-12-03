@@ -34,4 +34,5 @@ modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_star
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_enter	1	見張りの表のロックを短く取るだけである（root ADR 0117）
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_leave	1	見張りの表のロックを短く取るだけである（root ADR 0117）
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_beat	1	見張りの表のロックを短く取るだけである（root ADR 0117）
+modules/golem-test-support/test/DebugRtsMain.hs	sleep	3	テストのスレッドの capability をわざと持ち続け、rts_pause が戻らないようにする（root ADR 0520）
 modules/golem-test-support/test/Main.hs	sleep	3	非 threaded のランタイムの唯一の OS のスレッドを、わざと止める（root ADR 0117）

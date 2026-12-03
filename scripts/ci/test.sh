@@ -5638,8 +5638,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # snapshot comparison; ci-checks.sh itself reports the real steps.
 # Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
 # Root ADR 0500 adds the check of the watchdog of the threaded suites of
-# golem-driver.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' "$WORK/out" |
+# golem-driver. Root ADR 0523 adds golem-test-support-debug-rts-test, which
+# checks root ADR 0520 I2 on the pull requests.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -6861,6 +6862,117 @@ expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR
 for nt in modules/golem-cli/test/Main.hs modules/golem-driver/test/PdfMain.hs; do
   if grep -qF 'watchTests 300 (localOption (NumThreads 1) tests)' "$HERE/../../$nt"; then ok; else
     ng "root ADR 0521 I1: $nt runs watchTests 300 (localOption (NumThreads 1) tests)"
+  fi
+done
+
+# ---------------------------------------------------------------- root ADR 0523
+# debug-rts.sh: the suites under the watchdog, linked with the debug RTS in
+# debug-rts-nightly.yml alone, and golem without it (root ADR 0520, root
+# ADR 0523)
+D523=$WORK/d523
+mkdir -p "$D523"
+: >"$WORK/in"
+run sh "$HERE/debug-rts.sh" suites
+expect "root ADR 0523: the suites under the watchdog and the suite of root ADR 0520 I1" 0 "golem-cli:test:golem-cli-test
+golem-driver:test:golem-driver-cli-test
+golem-driver:test:golem-driver-output-test
+golem-driver:test:golem-driver-page-test
+golem-driver:test:golem-driver-parallel-test
+golem-driver:test:golem-driver-pdf-test
+golem-emet:test:golem-emet-test
+golem-test-support:test:golem-test-support-debug-rts-test
+golem-test-support:test:golem-test-support-test"
+run sh "$HERE/debug-rts.sh" config
+expect "root ADR 0523: the flag debug-rts of the four packages in cabal.project.local" 0 "-- written by scripts/ci/debug-rts.sh (root ADR 0523)
+package golem-cli
+  flags: +debug-rts
+package golem-driver
+  flags: +debug-rts
+package golem-emet
+  flags: +debug-rts
+package golem-test-support
+  flags: +debug-rts"
+# the packages of the suites are those whose tests call watchTests
+if [ "$(sh "$HERE/debug-rts.sh" suites | sed 's/:.*//' | sort -u)" = "$(cd "$HERE/../../modules" && grep -rlw --include='*.hs' watchTests ./*/test | cut -d/ -f2 | sort -u)" ]; then ok; else
+  ng "root ADR 0523: the suites of debug-rts.sh are in the packages whose tests call watchTests"
+fi
+run sh "$HERE/debug-rts.sh" other
+expect "root ADR 0523: an unknown command" 2
+# stanzas: -debug of a component, of a common section that it imports, and
+# the if lines around it
+printf '%s\n' 'name: p' 'flag debug-rts' '  default: False' 'common w' '  ghc-options: -Wall' 'common s' '  if flag(debug-rts)' '    ghc-options: -debug' 'library' '  import: w' '  ghc-options: -Wall' 'executable e' '  import: w' '  if !arch(wasm32)' '    ghc-options: -threaded' '  -- -debug in a comment' 'test-suite a' '  import: w' '  import: s' 'test-suite b' '  import: w, s' 'test-suite c' '  if !arch(wasm32)' '    ghc-options: -threaded' '  if flag(debug-rts)' '    ghc-options: -debug' '  else' '    ghc-options: -debugger' 'test-suite d' '  ghc-options: -threaded -debug' >"$D523/p.cabal"
+run sh "$HERE/debug-rts.sh" stanzas "$D523/p.cabal"
+expect "root ADR 0523: the components with -debug and their conditions" 0 "test-suite a|flag(debug-rts)
+test-suite b|flag(debug-rts)
+test-suite c|flag(debug-rts)
+test-suite d|"
+printf '%s\n' 'name: q' 'executable golem' '  ghc-options: -threaded' '  if flag(debug-rts)' '    ghc-options: -debug' >"$D523/q.cabal"
+run sh "$HERE/debug-rts.sh" stanzas "$D523/q.cabal"
+expect "root ADR 0523: an executable with -debug under the flag" 0 "executable golem|flag(debug-rts)"
+run sh "$HERE/debug-rts.sh" stanzas "$D523/none.cabal"
+expect "root ADR 0523: no .cabal file" 1
+# the .cabal files of the repository: no library nor executable has
+# -debug, whatever the flags (I1); the test-suite sections of the suites of
+# debug-rts.sh have it under the flag debug-rts, and no other has it (I2)
+fixture "root ADR 0523: the components with -debug in modules/" sh -c 'sh "$1/debug-rts.sh" stanzas "$1"/../../modules/*/*.cabal >"$2"' sh "$HERE" "$D523/stanzas"
+if grep -qE '^(library|executable|foreign-library)' "$D523/stanzas"; then
+  ng "root ADR 0523 I1: no library nor executable of modules/ has -debug"
+  sed 's/^/  /' "$D523/stanzas"
+else ok; fi
+if [ "$(sort "$D523/stanzas")" = "$(sh "$HERE/debug-rts.sh" suites | sed 's/^.*:test:\(.*\)$/test-suite \1|flag(debug-rts)/' | sort)" ]; then ok; else
+  ng "root ADR 0523 I2: the suites of debug-rts.sh, and they alone, have -debug under the flag debug-rts"
+  sed 's/^/  /' "$D523/stanzas"
+fi
+# check: the RTS way of +RTS --info, of a fake golem and fake suites
+fake_rts() { # fake_rts NAME WAY
+  {
+    echo '#!/bin/sh'
+    echo '[ "$*" = "+RTS --info -RTS" ] || exit 9'
+    echo "echo ' [(\"GHC RTS\", \"YES\")'"
+    echo "echo ' ,(\"RTS way\", \"$2\")'"
+    echo "echo ' ,(\"Host platform\", \"x86_64-unknown-linux\")]'"
+  } >"$D523/$1"
+  chmod +x "$D523/$1"
+}
+fake_rts golem rts_thr
+fake_rts suite-a rts_thr_debug
+fake_rts suite-b rts_debug
+fake_rts golem-debug rts_thr_debug
+fake_rts suite-c rts_thr
+printf '#!/bin/sh\necho no info\n' >"$D523/noinfo"
+chmod +x "$D523/noinfo"
+run sh "$HERE/debug-rts.sh" way "$D523/suite-a"
+expect "root ADR 0523: the RTS way of +RTS --info" 0 "rts_thr_debug"
+run sh "$HERE/debug-rts.sh" way "$D523/noinfo"
+expect "root ADR 0523: a program without the RTS way" 1
+run sh "$HERE/debug-rts.sh" check "$D523/golem" "$D523/suite-a" "$D523/suite-b"
+expect "root ADR 0523 I1, I2: golem without the debug RTS and the suites with it" 0 "$D523/golem: rts_thr
+$D523/suite-a: rts_thr_debug
+$D523/suite-b: rts_debug"
+run sh "$HERE/debug-rts.sh" check "$D523/golem-debug" "$D523/suite-a"
+expect "root ADR 0523 I1: golem linked with the debug RTS fails" 1
+if grep -qxF "root ADR 0523 I1: $D523/golem-debug is linked with the debug RTS (rts_thr_debug)" "$WORK/err"; then ok; else ng "root ADR 0523 I1: the check names golem linked with the debug RTS"; fi
+run sh "$HERE/debug-rts.sh" check "$D523/golem" "$D523/suite-a" "$D523/suite-c"
+expect "root ADR 0523 I2: a suite linked without the debug RTS fails" 1
+if grep -qxF "root ADR 0523 I2: $D523/suite-c is not linked with the debug RTS (rts_thr)" "$WORK/err"; then ok; else ng "root ADR 0523 I2: the check names the suite linked without the debug RTS"; fi
+run sh "$HERE/debug-rts.sh" check "$D523/golem" "$D523/noinfo"
+expect "root ADR 0523 I2: a suite without the RTS way fails" 1
+run sh "$HERE/debug-rts.sh" check "$D523/golem"
+expect "root ADR 0523: check needs a suite" 2
+# the pull requests never build with the flag (I3): ci.yml has neither
+# debug-rts nor -debug, and the nightly workflow does not run on them
+if grep -nE 'debug-rts|(^|[ :"])-debug([ "]|$)' "$CI_YML"; then
+  ng "root ADR 0523 I3: ci.yml builds nothing with the flag debug-rts nor -debug"
+else ok; fi
+NIGHTLY=$HERE/../../.github/workflows/debug-rts-nightly.yml
+if [ -f "$NIGHTLY" ] && [ "$(awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on && /^  [a-z_]+:/ { sub(/^  /, ""); sub(/:.*/, ""); print }' "$NIGHTLY" | sort | tr '\n' ' ')" = "schedule workflow_dispatch " ]; then ok; else
+  ng "root ADR 0523 I3: debug-rts-nightly.yml runs on schedule and workflow_dispatch alone"
+fi
+# the nightly workflow: the flag of debug-rts.sh, the check of the RTS
+# ways, no limit of the suites, both architectures, and the logs kept
+for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scripts/ci/debug-rts.sh check' 'SUITE_LIMITS: ""' 'runner: ubuntu-24.04' 'runner: ubuntu-24.04-arm' 'actions/upload-artifact@'; do
+  if [ -f "$NIGHTLY" ] && grep -qF -- "$want" "$NIGHTLY"; then ok; else
+    ng "root ADR 0523: debug-rts-nightly.yml has $want"
   fi
 done
 
