@@ -31,7 +31,7 @@ import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), rectPath)
 import Golem.Geometry.Polygon (flattenPath)
-import Golem.Layout.BoxModel (BoxOverflow (..), LineSlot (..), Writing (..), flowInBox, textBox)
+import Golem.Layout.BoxModel (BoxOverflow (..), BoxParagraph (..), LineSlot (..), Writing (..), alignedOffsets, flowInBox, textBox)
 import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
@@ -43,7 +43,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -74,8 +74,9 @@ the order of the book.
 
 A name a page already holds is G07140, and the frame is not put again. A
 @frame of a frame of wrap = "around" is G07137. Content that does not fit
-the shape of its frame ('flowInBox') is G07139, and the frame is left
-empty; that of a master page is reported once for each frame.
+the shape of its frame ('flowInBox') is G07139, a line beside a drop cap
+no longer than 0 G07150 (root ADR 0510), and the frame is left empty;
+those of a master page are reported once for each frame.
 -}
 layoutFrames :: PdfInput -> PageGeometry -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
 layoutFrames inp geom layout =
@@ -123,10 +124,12 @@ layoutFrames inp geom layout =
          in (dups, [(n, a, placeFrame geom (plFlowEnv layout) n a) | a <- kept])
       results = [onPage n as | (n, as) <- Map.toList asked]
       placedAll = concatMap snd results
-      overflowOf a = diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
-      overflows = nubOrdOn diagMessage [overflowOf a | (_, a, Nothing) <- placedAll, faMaster a] <> [overflowOf a | (_, a, Nothing) <- placedAll, not (faMaster a)]
+      misfitOf a = \case
+        BoxOverflow -> diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
+        BoxNoRoom -> diagnostic "G07150" Error (faSpan a) ("フレームのドロップキャップの脇の行の長さが 0 以下になります: " <> faName a)
+      overflows = nubOrdOn diagMessage [misfitOf a m | (_, a, Left m) <- placedAll, faMaster a] <> [misfitOf a m | (_, a, Left m) <- placedAll, not (faMaster a)]
    in ( aroundErrors <> concatMap fst results <> overflows,
-        Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Just pf) <- placedAll]
+        Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Right pf) <- placedAll]
       )
   where
     linesOf = \case
@@ -144,8 +147,8 @@ frameBlocksIn = concatMap $ \b -> case blockBody b of
   DefList gs -> frameBlocksIn (concat (concatMap dgDefs gs))
   _ -> []
 
-{- | A text frame on page n (root ADR 0438), or Nothing when its content
-does not fit its shape. Its shape is the rectangle or the path of its
+{- | A text frame on page n (root ADR 0438), or why its content
+is not set (G07139, G07150). Its shape is the rectangle or the path of its
 [frames.<name>], the origin at the top of the trimmed page and y going
 down; x-from inside and outside mirror it on the pages whose spine is on
 the right and on the left. Its paragraphs are set in its paragraph style
@@ -153,10 +156,17 @@ the right and on the left. Its paragraphs are set in its paragraph style
 writing mode (root ADR 0490), from the edge its lines start from,
 a line pitch of the paragraph style apart ('flowInBox'). A frame without
 a shape (an error of style.toml) holds nothing.
+
+A paragraph of a paragraph style of drop-lines = n (and no
+fit-characters) that starts with text takes a drop cap as in the body
+(root ADR 0510): its initial at indent from the innermost start of its
+first n lines (root ADR 0512), each of those lines starting after the
+initial and drop-gap, its later lines shorter by indent, and empty lines
+up to n.
 -}
-placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Maybe PlacedFrame
+placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
 placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
-  Nothing -> Just empty
+  Nothing -> Right empty
   Just (f, shape) ->
     let st = faStyle a
         para = frParagraphStyle f
@@ -168,9 +178,25 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
         env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para}
         params = adjustedParams st para (feParams fe)
-     in case flowInBox params box size pitch (map (fst . composeInlines env) (faParagraphs a)) of
-          Left BoxOverflow -> Nothing
-          Right lss -> Just empty {pfrVertical = vertical, pfrLines = [(slotRect slot, SetLine l size 0 [] [] Nothing) | ls <- lss, (slot, l) <- ls]}
+        -- the drop cap of the paragraph style, and its indent (root ADR 0510)
+        dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
+        indent = inStart (snd (paraLook st geom (Just (fromMaybe "body" para))))
+        paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
+          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
+          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
+        paragraphs = map paragraph (faParagraphs a)
+     in case flowInBox params box size pitch paragraphs of
+          Left misfit -> Left misfit
+          Right lss ->
+            Right
+              empty
+                { pfrVertical = vertical,
+                  pfrLines =
+                    [ (slotRect slot, SetLine l size (offset + bpInset p k) [] [] Nothing)
+                    | (p, ls) <- zip paragraphs lss,
+                      (k, (slot, l), offset) <- zip3 [0 ..] ls (alignedOffsets box (bpAligned p) (map fst ls))
+                    ]
+                }
   where
     empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
 
