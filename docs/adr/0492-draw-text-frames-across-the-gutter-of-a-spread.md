@@ -1,6 +1,6 @@
 # ADR 0492: 見開きののどを越えるテキストのフレームを、隣のページにも描く
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 隣のページに描く","by":["docs/adr/0533-draw-frames-first-and-their-borders-across-the-gutter.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1813,7 +1813,7 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    この形で、足した流れを本体のキーで読むループで `root_adr0352_i5_committed_values_inputs` と同じ結論を示した（`root_adr0352_i5_stanza_values_inputs`）。
    写した行と Build.hs の一致は `check-jobs-runs-stanza-shape.sh` で、本体の連と写しの足し方の一致は `StanzaFonts.hs` で確かめ、詳しくは [二つ目からの詩の行](../../docs/research/0352-jobs-runs-stanza-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提と、後の定理でそれを置き換えた前提は、次のとおりである。
-   最も進んだループの定理は `root_adr0352_i5_stanza_values_inputs` である。
+   最も進んだループの定理は `root_adr0352_i5_stanza_raw_values_inputs` である。
    - 回り込みの図版でない単位の流れが単位の id を取り、`FContinued` で始まらず、各流れが取る id の数が置く id の数に等しいこと（`OtherOk`）。
      回り込みでない図版は三つとも満たし、罫のない二行以上の見出しは三つ目（`Placed`）だけを満たさない。
      行のない見出し、罫のある二行以上の見出しは、三つ目を満たすが、一つ目（取る id の条件）を満たさない。
@@ -1822,8 +1822,9 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
      `cont` が本体の続きの行で真になることと、写しの `other` がその `FStanza` を出すことは、境界と観測器で確かめただけで、証明していない。
      `OtherOk` の三つの条件と、一段目より前の本文の条件（単位の流れの本文が単位の id の列であること）は、どちらも他方を導かない。
      たとえば、単位の id の行の流れに、どの単位の id でもない図版の流れを足した流れの列は、前の条件だけを満たす。
-   - `joinStanzas` が足す隣り合う二つの流れが同じキーを持つこと（`hjoin`）。
-     本体では続きの行と前の行は同じ段落の部分だが、`hjoin` は写しの流れについての前提で、`raw` や `Contiguous` から導いていない。
+   - 続きの行の単位とその一つ前の単位が、`raw` で同じ持ち主を持つこと（H1、`StanzaRaw`）と、続きの行の連の直前の流れが連なら、その単位が続きの行の単位か一つ前の単位であること（H2、`NextStanzas`）。
+     `root_adr0352_i5_stanza_values_inputs` の前提 `hjoin`（足す二つの流れが同じキーを持つこと）は、この二つから導いた（`root_adr0352_i5_stanza_joinKeys`、`root_adr0352_i5_stanza_raw_values_inputs`）。
+     H1 と H2 は `StanzaFonts.hs` で本体について確かめたが、写しの前提として残る。外す道筋は [二つ目からの詩の行](../../docs/research/0352-jobs-runs-stanza-dependencies.md) に書いた。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。

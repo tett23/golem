@@ -22,6 +22,10 @@ import Test.Tasty.Hedgehog (testProperty)
 main :: IO ()
 main = defaultMain tests
 
+-- | Formats a source of a project whose plugins override no command.
+format :: Text -> FormatResult
+format = formatWith []
+
 -- The alternatives come from the grammar used by the parser, not a second
 -- handwritten list of accepted heading marks (Golem ADR 0310).
 grammarHeadings :: IO [Text]

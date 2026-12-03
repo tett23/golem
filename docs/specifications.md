@@ -967,29 +967,51 @@ CI の実行の時間は、`build` のランナーのうち最も遅いもので
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
 
 CI の `build` ジョブのテストのスイートには、スイートの全体の時間の上限がある（[ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
-上限は、アーキテクチャ（`uname -m` の値、`x86_64` と `aarch64`）ごと、スイートごとに `scripts/ci/suite-limits.tsv` に一行ずつ、アーキテクチャ、スイートの名前、秒をタブで区切って書く。
-上限の秒は、直近の `main` への push の 20 回の、そのアーキテクチャとスイートの秒の中央値 m から、`max(10, ceil(2 × m))` で求める。
+上限は、アーキテクチャ（`uname -m` の値、`x86_64` と `aarch64`）と実行機のクラウド（`aws` と `azure`）の組ごと、スイートごとに、`scripts/ci/suite-limits.tsv` に一行ずつ書く（[root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
+行は、アーキテクチャ、クラウド、スイートの名前、秒の四つの欄をタブで区切ったものである。
+表は、各スイートについて、(`x86_64`, `aws`)、(`x86_64`, `azure`)、(`aarch64`, `azure`) の三つの組の行をちょうど一つずつ持つ。
+組を分けるのは、`x86_64` の実行機に AWS と Azure の二種類があり、Azure の実行機ではスイートが約 1.6 倍遅いためである（[調査の記録](research/2026-12-03-suite-times-by-cloud.md)）。
+`aarch64` の実行機は Azure だけなので、(`aarch64`, `aws`) の行は置かない。
+
+実行機のクラウドは、`scripts/ci/runner-cloud.sh` が `aws`、`azure`、`other` のどれか一つを一行で出す。
+`/sys/class/dmi/id/sys_vendor` が `Amazon EC2` なら `aws`、`Microsoft Corporation` なら `azure` で、ファイルが読めないか、ほかの値なら `other` である。
+この二つの値は、2026-12-03 に CI の AWS と Azure の実行機で確かめた。
+環境の変数 `RUNNER_CLOUD` が空でなければ、その値が `aws`、`azure`、`other` のどれかならそれを出し、ほかの値なら `other` を出す（テストと手元の実行のため）。
+
+上限の秒は、直近の `main` への push の 20 回の、その組とスイートの秒の中央値 m から、`max(10, ceil(2 × m))` で求める。
 偶数個の中央値は、中央の二つの平均とする。
-テストのラッパー `scripts/ci/suite-timeout.sh` は、壁時計で量ったスイートの秒が上限を超えたら、`<スイート>: finished in <秒> seconds, over its limit of <上限> seconds (scripts/ci/suite-limits.tsv)` を標準エラーに書き、スイートが通っていても失敗にする。
+20 回は `main` への push の実行の数で、組ごとの数ではない。
+テストのラッパー `scripts/ci/suite-timeout.sh` は、`uname -m` のアーキテクチャ、`runner-cloud.sh` のクラウド、スイートの行の上限を使う。
+その行が無いとき（クラウドが `other` のときを含む）は、同じアーキテクチャとスイートの行のうち最も大きい上限を使い、最も緩い上限で見張る。
+ラッパーは、壁時計で量ったスイートの秒が上限を超えたら、`<スイート>: finished in <秒> seconds, over its limit of <上限> seconds (scripts/ci/suite-limits.tsv)` を標準エラーに書き、スイートが通っていても失敗にする。
 スイートが落ちていれば、スイートの終了コードのままにする。
-表にそのアーキテクチャとスイートの行がなければ、スイートを走らせずに失敗にする。
+表にそのアーキテクチャとスイートの行がどの組にもなければ、スイートを走らせずに失敗にする。
 600 秒で止まらないスイートを止める時間切れは、上限によらず働く。
 環境の変数 `SUITE_LIMITS` で表の場所を変えられ、空にすると上限を当てない（手元でラッパーを使うとき）。
-CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`scripts/ci/test-suites.sh` が展開するすべてのスイートについて、`x86_64` と `aarch64` のそれぞれにちょうど一行があり、スイートのない行がないことを確かめる。
+CI の `changes` ジョブの `scripts/ci/suite-limits.sh --check` は、`scripts/ci/test-suites.sh` が展開するすべてのスイートについて、三つの組のそれぞれにちょうど一行があり、ほかの組の行とスイートのない行がないことを確かめる。
 目的は、行の数に比例する探索のような、時間が桁で変わる後退を見つけることである。
 そのため、golem-syntax の 10 万行の位置の往復のテストも、時間切れはほかと同じ 30 秒とし（[ADR 0073](adr/0073-time-bounds-in-tests.md)）、探索の後退はこのスイートの上限で見つける。
 `enum.yml` と `race.yml` など、`build` ジョブの外で走るスイートと、手元の `cabal test` には上限を当てない。
 
 上限を超えたら、まず性能の後退かどうかを調べ、後退なら直す。
-テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行だけを、そのプルリクエストの CI の秒 t から `max(10, ceil(2 × t))` で求め直す（[ADR 0301](adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md)）。
+テストを足したことによる正当な増加なら、そのプルリクエストで、増えたスイートの行だけを、そのプルリクエストの CI の秒 t から求め直す（[ADR 0301](adr/0301-make-the-suite-limits-follow-a-suite-that-grew-by-added-tests.md)、[root ADR 0532](adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 中央値は伸びる前の値に引かれ、伸びた後の値が過半になるまで上限が伸びに追いつかないからである。
-`scripts/ci/suite-limits.sh --set ARCH SUITE SECONDS [TABLE]` は、表のその行の秒だけをこの式で書き換え、ほかの行を変えない。
-表にその行がちょうど一つなければ、表を変えずに失敗する。
-プルリクエストの説明には、前と後の上限と、使った秒を書く。
-伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 | sh scripts/ci/suite-limits.sh` で表全体を作り直してもよい。
+`scripts/ci/suite-limits.sh --set ARCH CLOUD SUITE SECONDS [TABLE]` は、表の (ARCH, CLOUD, SUITE) の行を `max(10, ceil(2 × t))` に書き換える。
+プルリクエストの CI は、`x86_64` では一つのクラウドでしか走らない。
+そのため `--set` は、同じ ARCH と SUITE のほかのクラウドの行も、その行の今の値 ÷ 指定した行の今の値を r として、`max(その行の今の値, ceil(2 × t × r))` に書き換え、ほかの行を変えない。
+表に (ARCH, CLOUD, SUITE) の行がちょうど一つなければ、表を変えずに失敗する。
+プルリクエストの説明には、前と後の上限と、使った秒とクラウドを書く。
+クラウドは、CI のジョブのログの先頭の `Cloud:` の行で読める。
+伸びた後の `main` への push が 20 回たまったら、`sh scripts/ci/suite-limits.sh --fetch 20 | sh scripts/ci/suite-limits.sh --previous scripts/ci/suite-limits.tsv` で表全体を作り直してもよい。
 この作り直しは任意の手順である。
-新しいスイートを足すプルリクエストは、そのスイートの行を、プルリクエストの CI の秒から同じ式で求めて足す。
-`--fetch N` は、`gh run list` で `main` への push の成功した実行のうちテストを走らせた直近の N 回を選び、テストのランナーのログを API から `curl` で取って、`finished in` の行にアーキテクチャを前に付けて書く。
+新しいスイートを足すプルリクエストは、CI が走った組の行を、プルリクエストの CI の秒から `max(10, ceil(2 × t))` で求め、走らなかった組の行を同じ値として、三つの組の行を足す。
+
+`--fetch N` は、`gh run list` で `main` への push の成功した実行のうちテストを走らせた直近の N 回を選び、テストのランナーのログを API から `curl` で取って、`finished in` の行を `<アーキテクチャ><タブ><クラウド><タブ><ログの行>` の形で書く。
+クラウドは、そのログの最初の `Cloud:` の行の値が `AWS` なら `aws`、`Azure` なら `azure` で、その行が無いか、ほかの値なら `other` である。
+表を作るモード（`suite-limits.sh [--previous TABLE] < LINES`）は、クラウドが `other` の行を使わない。
+組とスイートの秒が入力に 5 個以上あれば、その行は中央値から求める。
+5 個に満たない行と、入力にあるスイートの `--previous` の行のうち入力に秒が無い組の行は、`--previous` の同じ行の値と、入力の秒が 5 個以上ある同じアーキテクチャとスイートのほかのクラウドの値のうち、最も大きいものとする。
+どれも無ければ、表を書かずに、その組とスイートを標準エラーに書いて失敗する。
 
 ### プロジェクトのファイルの読み方
 
