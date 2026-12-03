@@ -1,0 +1,68 @@
+{- | The position, the alignment and the gap of the captions of figures in
+the PDF (root ADR 0509): above, below and beside the image, aligned in
+their length, the gap a least space before the next grid line.
+-}
+module FigureCaptionPlacementSpec (tests) where
+
+import Data.Text qualified as T
+import Golem.Doc.IR (FigureCaptionPosition (..))
+import Golem.Layout.KnuthPlass (Line (..))
+import Golem.Syntax (DiagnosticCode (..), diagCode)
+import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..))
+import Support
+import Test.Tasty
+import Test.Tasty.HUnit
+
+-- images/tiny.jpg is 2 by 3 pixels: at 8zw it is 80pt by 120pt, 8 grid lines of 15pt
+figureWith :: T.Text -> T.Text
+figureWith args = "@figure images/tiny.jpg alt=\"t\"" <> args <> "\n  キャプション。\n\n"
+
+
+placed :: T.Text -> T.Text -> IO PlacedFigure
+placed figures args = do
+  img <- tinyImage
+  (_, pl) <- layoutOk (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24) (figureWith args <> longPara 2) img
+  (_, pf, _, _) <- theFigure pl
+  pure pf
+
+tests :: TestTree
+tests =
+  testGroup
+    "the captions of figures (root ADR 0509)"
+    [ testCase "root ADR 0509 I3: a figure without the arguments puts its caption below at the grid line after the image" $ do
+        pf <- placed "" " width=8zw"
+        (pfCaptionAt pf, pfImageOffset pf, pfCaptionOffset pf, pfCaptionStart pf, pfLines pf) @?= (FigCaptionBelow, 0, 120 * pt, 0, 9),
+      testCase "root ADR 0509 I4: caption-gap=1zw puts the caption a grid line further" $ do
+        pf <- placed "" " width=8zw caption-gap=1zw"
+        (pfCaptionOffset pf, pfLines pf) @?= (135 * pt, 10),
+      testCase "root ADR 0509 I4: caption-position=above puts the image at the grid line after the caption" $ do
+        pf <- placed "" " width=8zw caption-position=above"
+        (pfCaptionAt pf, pfCaptionOffset pf, pfImageOffset pf, pfLines pf) @?= (FigCaptionAbove, 0, 15 * pt, 9),
+      testCase "root ADR 0509 I5: a caption beside the image is as long as the measure less the image and the gap, past them" $ do
+        pf <- placed "" " width=8zw caption-position=side caption-gap=10pt"
+        (pfCaptionAt pf, pfCaptionStart pf, map (lineTarget . ptLine) (pfCaption pf), pfCaptionOffset pf, pfLines pf) @?= (FigCaptionSide, 90 * pt, [150 * pt], 0, 8),
+      testCase "root ADR 0509 I5, I6: an image as wide as the column with its caption beside it is G07148 once, the caption below" $ do
+        img <- tinyImage
+        (_, pl) <- layoutOk horizontal24 (figureWith " caption-position=side" <> longPara 2) img
+        (_, pf, _, _) <- theFigure pl
+        pfCaptionAt pf @?= FigCaptionBelow
+        filter (== DiagnosticCode "G07148") (map diagCode (plNotices pl)) @?= [DiagnosticCode "G07148"],
+      testCase "root ADR 0509 I5: a caption beside the image that leaves 4 characters is no G07148" $ do
+        img <- tinyImage
+        -- 240pt less 200pt leaves 40pt, 4 characters of 10pt
+        (_, pl) <- layoutOk horizontal24 (figureWith " width=20zw caption-position=side" <> longPara 2) img
+        (_, pf, _, _) <- theFigure pl
+        pfCaptionAt pf @?= FigCaptionSide
+        filter (== DiagnosticCode "G07148") (map diagCode (plNotices pl)) @?= [],
+      testCase "root ADR 0509: caption-align=center and end move the line within the measure" $ do
+        start <- placed "" " width=8zw"
+        center <- placed "" " width=8zw caption-align=center"
+        end <- placed "" " width=8zw caption-align=end"
+        let indents p = map ptIndent (pfCaption p)
+        assertBool (show (indents start, indents center, indents end)) (indents start < indents center && indents center < indents end),
+      testCase "root ADR 0509: [figures] gives the arguments a figure does not write" $ do
+        pf <- placed "caption-position = \"above\"\ncaption-gap = \"1zw\"\n" " width=8zw"
+        (pfCaptionAt pf, pfImageOffset pf) @?= (FigCaptionAbove, 30 * pt)
+        pf' <- placed "caption-position = \"above\"\n" " width=8zw caption-position=below"
+        pfCaptionAt pf' @?= FigCaptionBelow
+    ]

@@ -48,6 +48,7 @@ import Test.Tasty
 import TitleFormatSpec (titleFormatTests)
 import VerseLineNumbersSpec (verseLineNumberTests)
 import WrapOutlineSpec qualified
+import FigureCaptionPlacementSpec qualified
 
 -- under the watchdog of golem-test-support: a test that runs for more than
 -- 300 seconds of wall-clock time aborts the suite with its name (root ADR
@@ -133,6 +134,7 @@ tests =
       paragraphPitchTests,
       paragraphWrapPitchTests,
       WrapOutlineSpec.tests,
+      FigureCaptionPlacementSpec.tests,
       testGroup "root ADR 0398: visible separators" visibleSeparatorTests,
       testGroup "the alignment, spaces and end indent of paragraph styles (docs/adr/0189)" alignSpaceTests,
       testGroup "the named arguments of @style in the PDF (root ADR 0467)" styleArgumentsPdfTests,
