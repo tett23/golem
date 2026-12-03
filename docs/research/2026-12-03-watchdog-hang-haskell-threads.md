@@ -71,12 +71,42 @@ golem-driver-cli-test は、311 のテストがすべて通ったが、時間の
 この件の報告との違いは、ほかに、x86_64 の Linux と GHC 9.10.3 で起きたことである（報告は aarch64 の macOS の 9.12.4 と 9.14.1）。
 そのため、この件が #28001 の系統かどうかは、この一覧だけでは決められない。
 
+ただし、この件は止まりでなく、次の節の遅いテストの資源だった見込みが高い。
+
+## 2026-12-03、debug-rts-nightly.yml の一回目の golem-driver-pdf-test
+
+### 記録の出どころ
+
+この記録は、[root ADR 0523](../adr/0523-run-the-debug-rts-suites-only-at-night.md) の実装の PR #1415 のブランチで動かした `debug-rts-nightly.yml` の実行 [47059508900](https://github.com/tett23/golem/actions/runs/47059508900) から取った。
+job は、aarch64 の 144091234702 と、x86_64 の 144091234721 である。
+どちらの job でも、`debug-rts.sh check` は golem を `rts_thr`、9 つのスイートを debug の RTS（`rts_thr_debug` か `rts_debug`）と読んだ。
+9 つのうち 8 つは通り、golem-driver-pdf-test だけが、両方の job で見張りに止められた。
+
+### 止まりの形
+
+両方の job で、見張りは golem-driver-pdf-test が走り始めてからちょうど 300 秒後に、前の節と同じ「no test is running, and the last one ended 300 seconds ago」の行を書いた。
+aarch64 では 07:40:44 に走り始め、07:45:44 に止められた。
+x86_64 では 07:41:16 に走り始め、07:46:16 に止められた。
+前の節の PR #1408 の job でも、05:21:18 に走り始め、05:26:18 に止められていた。
+
+三つの job のどれでも、golem-driver-pdf-test のテストの名前で最後に出たのは、`V1: no input uses a kind outside scripts/visual/pdf-subset.txt` で、その結果の行は出なかった。
+このテストは、`modules/golem-driver/test/VisualSubsetSpec.hs` の `withResource inputKinds` の下にある。
+`inputKinds` は、見た目の回帰テストのすべての入力（`scripts/visual/build.sh --list`）を組んで、使った PDF の種類を集める。
+tasty は、資源を、それを使うテストの本体より前に作るので、見張りは資源を作る間を、テストが走っていない時間として数える。
+
+aarch64 の job の Haskell のスレッドの一覧は、次のとおりだった。
+capability 0 のスレッド 35 だけが止まっておらず、スレッド 8 と 10 が MVar を、スレッド 7 が STM を待っていた。
+OS のスレッドは、28 本のうち 2 本の `ghc_worker` が `state R` だった。
+`inputKinds` は、入力ごとにスレッドを作って組み、資源を作るスレッドがその結果の MVar を順に待つので、この形と食い違わない。
+
 ### 推測（未確認）
 
-次のことは、ログから推した仮説で、確かめていない。
+次のことは、ログとテストのソースから推した仮説で、確かめていない。
 
-- spark の評価器が走り続けたまま、テストのスレッドが戻らなかった。spark を作るテストの中の並列の評価が、終わらないか、極めて遅い計算に入った見込みがある。
-どのテストが spark を作ったかは、ログからは分からない。
-- 止まりが、テストの最中でなく、テストとテストの間（tasty の進み具合を待つ STM と MVar）で起きた見込みもある。見張りの「no test is running」は、この見込みと合う。
+- debug の RTS では、`inputKinds` が見張りの 300 秒より長くかかり、見張りは止まりでなく遅さでスイートを止めた。
+  三つの job のすべてで、スイートの始まりからちょうど 300 秒で止まったことは、この仮説と合う。
+- 前の節の PR #1408 の件も、同じ原因の見込みが高い。
+  その件の spark の評価器は、入力の組版の中の並列の評価と見られる。
 
-どちらも、次の止まりの一覧と比べてから、原因の ADR で扱う。
+この仮説が正しければ、毎晩のワークフローでは golem-driver-pdf-test が毎回止められ、止まりの記録が集まらない。
+`inputKinds` をテストの中に移すか、毎晩のワークフローで見張りの数え方を変えるかは、別に決める。
