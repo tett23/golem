@@ -19,3 +19,11 @@ latin = "fonts/latin.otf"
 drop-lines = 3
 drop-gap = "2pt"
 first-line-indent = "1zw"
+
+# root ADR 0510 A1: a frame whose paragraph has the same drop cap.
+[frames.opening]
+x = "20mm"
+y = "130mm"
+width = "100mm"
+height = "45mm"
+paragraph-style = "lead"

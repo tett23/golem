@@ -30,7 +30,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
-import Golem.Project.Style.Types (ParaStyleDef (..), RegexStyleDef (..), Style (..), headingParaStyle, paraStyle)
+import Golem.Project.Style.Types (FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
 import Golem.Syntax
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -305,18 +305,26 @@ spanOf = \case
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
 
--- | G07143 once per applicable non-text initial, before layout (root ADR 0465).
+{- | G07143 once per applicable non-text initial, before layout (root ADR
+0465): of a paragraph at the top of the document, and of a paragraph of
+a text frame of @frame, at any depth, in the paragraph style of its
+frame (root ADR 0510), in the order of the document.
+-}
 dropCapDiagnostics :: Style -> Document -> [Diagnostic]
-dropCapDiagnostics style doc =
-  [ diagnostic "G07143" Warning sp "段落の先頭がテキストでないので、ドロップキャップを組みません"
-  | Block sp _ _ (Paragraph st is) <- docBlocks doc,
-    Just def <- [paraStyleWith style (styleRefNameOf st) (maybe [] refValues st)],
-    isJust (psDropLines def),
-    isNothing (psFitCharacters def),
-    any draws is,
-    isNothing (splitInitialText is)
-  ]
+dropCapDiagnostics style doc = concatMap top (docBlocks doc)
   where
+    warn sp = diagnostic "G07143" Warning sp "段落の先頭がテキストでないので、ドロップキャップを組みません"
+    unsupported def is = isJust (psDropLines def) && isNothing (psFitCharacters def) && any draws is && isNothing (splitInitialText is)
+    top = \case
+      Block sp _ _ (Paragraph st is) -> [warn sp | Just def <- [paraStyleWith style (styleRefNameOf st) (maybe [] refValues st)], unsupported def is]
+      b -> nested b
+    -- the paragraphs of the frames among blocks
+    nested b = case blockBody b of
+      FrameBlock name bs -> [warn sp | Just f <- [Map.lookup name (stFrames style)], Just def <- [paraStyle style (frParagraphStyle f)], Block sp _ _ (Paragraph _ is) <- bs, unsupported def is]
+      BulletList items -> concatMap nested (concatMap itemBlocks items)
+      OrderedList items -> concatMap nested (concatMap itemBlocks items)
+      DefList gs -> concatMap nested (concat (concatMap dgDefs gs))
+      _ -> []
     refValues r = [(k, case v of StyleWord w -> LocalWord w; StyleString t -> LocalString t) | (k, v) <- Map.toAscList (styleRefKeys r)]
     draws = \case
       Text _ t -> not (T.null t)
