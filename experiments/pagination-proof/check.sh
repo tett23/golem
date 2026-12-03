@@ -1324,8 +1324,17 @@ if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|exte
 fi
 sh "$root/experiments/pagination-proof/check-jobs-runs-emit-shape.sh"
 LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsEmit.olean" "$jobsRunsEmit"
-LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsEmitBoundary.lean"
+sh "$root/experiments/pagination-proof/check-jobs-runs-ids-shape.sh"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsEmitBoundary.lean" > "$tmp/jobs-runs-emit-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-emit-axioms"; then
+  echo "a theorem of $jobsRunsEmit depends on other axioms" >&2
+  exit 1
+fi
+[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-emit-axioms")" -eq 4 ]
 echo "root ADR 0352 I5: the flows of the wrapped figures and the list items of the units are those of numberFigure and itemOwners"
+echo "root ADR 0352 I5: the flows of the units take the ids numberComposedFlow gives them, a figure not wrapped one and a heading one for each line"
 
 # The list item of a figure the loop reads, the retention markBookParts and
 # the value combined that paragraph stores, copied from causalFreeFlow.

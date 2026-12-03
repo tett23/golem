@@ -23,19 +23,25 @@ import SpecimenGeometrySpec (specimenGeometryTests)
 import TaggedPdfSpec (taggedPdfTests)
 import TateChuYokoSpec (tateChuYokoTests)
 import Test.Tasty
+import Test.Tasty.Runners (NumThreads (..))
 import VisualSubsetSpec (visualSubsetTests)
 
 -- under the watchdog of golem-test-support: a test that runs for more than
 -- 300 seconds of wall-clock time aborts the suite with its name (root ADR
--- 0500)
+-- 0500). The suite still stopped in CI with one test thread that did not
+-- return, so the outermost 'localOption' overrides @-j@ and tasty runs one
+-- test at a time, as golem-emet-test does (root ADR 0521, root ADR 0207).
+-- The restriction works around a GHC bug (#28001), not a property of
+-- Golem: an ADR lifts it once a GHC that fixes it is in use or the cause
+-- is known.
 main :: IO ()
-main = enterPackageDirectory >> defaultMainReportingSkips (const (watchTests 300 tests))
+main = enterPackageDirectory >> defaultMainReportingSkips (const (watchTests 300 (localOption (NumThreads 1) tests)))
 
 {- | The tests of the PDF: its structure, its tags, its fonts and the
 figures that other tools wrote. golem-driver-test was split into four
 suites, each with this first group, so that the names of the tests did
-not change (root ADR 0416). The suite is -threaded and tasty runs them
-at the same time: none of them changes the state of the process
+not change (root ADR 0416). The suite is -threaded, though tasty runs
+one test at a time (root ADR 0521): none of them changes the state of the process
 (environment variables, the locale encoding, the current directory).
 Those that do are in golem-driver-global-test (GlobalMain.hs, docs/adr/0146).
 -}
