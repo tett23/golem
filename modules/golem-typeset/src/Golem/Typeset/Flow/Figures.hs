@@ -20,6 +20,10 @@ module Golem.Typeset.Flow.Figures
     deepListErrors,
     figureKey,
     fitFigure,
+    fitAcross,
+    CaptionGeometry (..),
+    captionGeometry,
+    captionRoom,
     loadFigures,
     loadScreenFigures,
     figureDiagnostics,
@@ -47,9 +51,10 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
-import Golem.Doc.FigureWidth (figureWidthSp, parseFigureWidth)
+import Golem.Doc.FigureWidth (FigureWidth (..), figureWidthSp, parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Html (codeTokens)
+import Golem.Layout.Align qualified as A
 import Golem.Layout.Code
 import Golem.Layout.FreeGeometry (faceOffset, intersects, rowExtent)
 import Golem.Layout.Japanese
@@ -162,28 +167,47 @@ placeFigure fe u fig content =
       (_, cs) = paraFace (uStyle u) geom "caption"
       captionParams = (adjustedParams style (Just "caption") (feParams fe)) {pEmergencyStretch = dimToSp cs (compEmergencyStretch (stComposition style))}
       captionAnchors = snd (composeInlines (captionEnv fe u) captionInlines)
+      -- the arguments of root ADR 0509, or those of [figures]
+      placement = figPlacement fig
+      captionAlign = fromMaybe (styleCaptionAlign style) (fpCaptionAlign placement)
+      captionGap = maybe (dimToSp fs (stFigureCaptionGap style)) (figureGapSp fs) (fpCaptionGap placement >>= parseCaptionGap)
       -- the caption as paragraphs of caption over the inner width (docs/adr/0367)
-      -- in the style of the file of the caption (docs/adr/0389)
-      captionAt len = partLines (uStyle u) geom "caption" len (\_ width is -> map flattenLine (brLines (breakParagraph captionParams width (fst (composeInlines (captionEnv fe u) is))))) captionParas
+      -- in the style of the file of the caption (docs/adr/0389), each line aligned as caption-align asks (root ADR 0509)
+      captionAt len = alignCaption captionAlign (partLines (uStyle u) geom "caption" len (\_ width is -> captionLines captionAlign captionParams width (fst (composeInlines (captionEnv fe u) is))) captionParas)
       -- the grid lines a caption of k lines takes: the fewest that hold it, its pitch in the body's ratio of pitch to size
       captionSpanOf k = if k == 0 then (pitch, 0) else let cb' = headingBlock fs pitch cs k 1 in (hbPitch cb', hbSpan cb')
+      -- a caption beside the image (root ADR 0509): the image as without a caption, the caption over what it leaves
+      sideImage = let (a, _, _) = fitOf (min alongSp lineLen) gridLines 0 in a
+      sideMeasure = lineLen - sideImage - captionGap
+      hasCaption = partRows (captionAt lineLen) > 0
+      written0 = fromMaybe (styleCaptionPosition style) (fpCaptionPosition placement)
+      sideTooShort = written0 == FigCaptionSide && hasCaption && sideMeasure < 4 * cs
+      captionPos = if sideTooShort then FigCaptionBelow else written0
+      sideWarnings = [diagnostic "G07148" Warning (uSpan u) ("キャプションを横に置く行の長さが 4 字に満たないので、画像の下に置きました（" <> L.ptText sideMeasure <> "pt）") | sideTooShort]
       -- the caption in the measure before fitting (golem-driver ADR 0034)
-      caption = captionAt (if isJust (figWrap fig) then alongSp else lineLen)
+      caption
+        | captionPos == FigCaptionSide = captionAt sideMeasure
+        | otherwise = captionAt (if isJust (figWrap fig) then alongSp else lineLen)
       captionMarks = [sp | AnchorIndex _ sp _ <- captionAnchors]
       -- the rows of the caption, those of space-between included (docs/adr/0367)
       n = partRows caption
       (cp, span') = captionSpanOf n
+      -- the length of the caption across the lines
+      captionExtent = if n > 0 then fromIntegral (n - 1) * cp + cs else 0
       -- the grid lines of the column, or of the frame
       gridLines
         | turned = frameLines
         | free = fromInteger (unSp height `div` unSp pitch)
         | otherwise = capacity
       fitOf len k s = fitFigure ratio len k pitch fs (if s == 0 then Nothing else Just s)
+      -- the most the image may take across the lines with its caption (golem-driver ADR 0034, root ADR 0509)
+      acrossRoom = captionRoom captionPos pitch fs captionGap gridLines (captionExtent, span')
       -- step 1 of golem-driver ADR 0034 as docs/adr/0190 has it: along1 is along0 within the measure; fitted when the last along is shorter than along0
       (alongFit, across, fitted) = case figWrap fig of
-        Nothing -> let (a, c, _) = fitOf (min alongSp lineLen) gridLines span' in (a, c, a < alongSp)
+        Nothing -> let (a, c) = fitAcross ratio (min alongSp lineLen) acrossRoom in (a, c, a < alongSp)
         Just _ -> (alongSp, Sp (floor (fromInteger (unSp alongSp) * ratio)), False)
       m = fromInteger (unSp (across + pitch - 1) `div` unSp pitch)
+      geometry = captionGeometry captionPos pitch captionGap across (captionExtent, span')
       -- the size the figure would take turned, to tell the writer (golem-driver ADR 0034)
       turnedArea =
         let s = snd (captionSpanOf (partRows (captionAt frameAlong)))
@@ -191,13 +215,15 @@ placeFigure fe u fig content =
          in if s >= frameLines then 0 else a * c
       hint = if not turned && turnedArea > alongFit * across then "。rotate=true で回して一ページに置くと、より大きく置けます" else ""
       place' = if turned then "ページ" else "段"
-      tooDeep = isNothing (figWrap fig) && n > 0 && span' >= gridLines
+      tooDeep = isNothing (figWrap fig) && n > 0 && acrossRoom <= 0
+      captionLinesTaken = if captionPos == FigCaptionAbove then cgImageLine geometry else span'
       notices =
         [ notice "G07039" (uSpan u) ("図版を" <> place' <> "に収めるため " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました" <> hint)
         | fitted,
           not tooDeep
         ]
-      depth = if n > 0 then fromIntegral m * pitch + fromIntegral (n - 1) * cp + cs else across
+          <> sideWarnings
+      depth = cgDepth geometry
       gap = dimToSp fs (stWrapGap style)
       -- the outline of the figure (root ADR 0464): of style.toml, read and closed; otherwise its rectangle
       outlined = figOutline fig >>= (`Map.lookup` stOutlines style) >>= outlinePath
@@ -208,14 +234,16 @@ placeFigure fe u fig content =
               P.SvgFigure d | [a, b, c, d', e, f] <- P.drViewBox d -> (a * ix + c * iy + e, b * ix + d' * iy + f)
               _ -> (ix, iy)
       spR (Sp v) = fromInteger v :: Rational
+      imageOffset = spR (cgImageOffset geometry)
       area side = case outlined of
         Nothing -> exclusion side pitch gap alongSp depth
         Just o ->
           outlinedExclusion side pitch gap alongSp depth $
             PlacedOutline
-              (placeOutline (pgVertical geom) side toImage (w, h) (alongSp, across) o)
-              (spR alongSp, spR across)
-              (if n > 0 then Just (spR (fromIntegral m * pitch), spR depth) else Nothing)
+              -- the image after a caption above it (root ADR 0509)
+              [[(a, c + imageOffset) | (a, c) <- poly] | poly <- placeOutline (pgVertical geom) side toImage (w, h) (alongSp, across) o]
+              (spR alongSp, imageOffset + spR across)
+              (if n > 0 then Just (spR (cgCaptionOffset geometry), spR (cgCaptionOffset geometry) + spR captionExtent) else Nothing)
       ex = area <$> figWrap fig
       -- the shortest line beside the figure (root ADR 0464): the most a line of the body on the grid loses
       widest e = maximum [lineTake e (fromIntegral g * pitch + (if free then faceOffset pitch fs else 0)) fs | g <- [0 .. max 1 (exLines e) - 1]]
@@ -238,13 +266,106 @@ placeFigure fe u fig content =
               [diagnostic "G07023" Error (uSpan u) (if free then "回り込む図版の除外領域（長さ " <> L.ptText (depth + gap) <> "pt）が段の長さ " <> L.ptText height <> "pt を超えます" else "回り込む図版の除外領域が一ページの行数を超えます（" <> T.pack (show (exLines e)) <> " 行）")]
         -- a caption that leaves no line for the image (golem-driver ADR 0034)
         _
-          | tooDeep -> [diagnostic "G07038" Error (uSpan u) ("図版のキャプションが" <> place' <> "の行数に達します（" <> T.pack (show span') <> " 行。" <> place' <> "は " <> T.pack (show gridLines) <> " 行）")]
+          | tooDeep -> [diagnostic "G07038" Error (uSpan u) ("図版のキャプションが" <> place' <> "の行数に達します（" <> T.pack (show captionLinesTaken) <> " 行。" <> place' <> "は " <> T.pack (show gridLines) <> " 行）")]
           | otherwise -> []
       turn
         | not turned = Nothing
         | pgVertical geom = Just P.TurnedRight
         | otherwise = Just P.TurnedLeft
-   in (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u), errs, notices, captionMarks)
+      captionStart = if captionPos == FigCaptionSide then alongFit + captionGap else 0
+   in (PlacedFigure content alongFit across (figWrap fig) m caption cs cp span' ex (depth + gap) (figSource fig) (snd (figureKey fig)) (uSpan u) (if isJust (figWrap fig) then alongSp else lineLen) turn (uIndex u) captionPos (cgImageOffset geometry) (cgCaptionOffset geometry) captionStart (cgLines geometry), errs, notices, captionMarks)
+
+{- | Where the image and the caption of a figure are across the lines
+(root ADR 0509), from the first grid line of the figure: the image, the
+caption, the grid line the image starts at, the grid lines the figure
+takes and its depth to the end of what is last.
+-}
+data CaptionGeometry = CaptionGeometry
+  { cgImageOffset :: !Sp,
+    cgCaptionOffset :: !Sp,
+    cgImageLine :: !Int,
+    cgLines :: !Int,
+    cgDepth :: !Sp
+  }
+  deriving stock (Eq, Show)
+
+{- | The places of the image and the caption of a figure (root ADR 0509)
+of the position, the pitch @p@ of the grid, the gap, the length of the
+image across the lines, and the length and the grid lines of the caption
+(0 and 0 without one). The first line of a caption below starts at the
+first grid line at least the gap after the image; an image below a caption
+above starts at the first grid line at least the gap after the caption;
+a caption beside the image starts with it.
+-}
+captionGeometry :: FigureCaptionPosition -> Sp -> Sp -> Sp -> (Sp, Int) -> CaptionGeometry
+captionGeometry pos p gap across (extent, s)
+  | s == 0 = CaptionGeometry 0 0 0 m across
+  | otherwise = case pos of
+      FigCaptionBelow -> let k = linesFor (across + gap) in CaptionGeometry 0 (fromIntegral k * p) 0 (k + s) (fromIntegral k * p + extent)
+      FigCaptionAbove -> let k = linesFor (extent + gap) in CaptionGeometry (fromIntegral k * p) 0 k (k + m) (fromIntegral k * p + across)
+      FigCaptionSide -> CaptionGeometry 0 0 0 (max m s) (max across extent)
+  where
+    linesFor x = fromInteger ((unSp x + unSp p - 1) `div` unSp p)
+    m = linesFor across
+
+{- | The most an image may take across the lines in a column of @l@ grid
+lines (golem-driver ADR 0034, root ADR 0509): without a caption, or with
+one beside it, the column; with one below, the grid lines the caption
+leaves less the gap; with one above, the grid lines left after the
+caption and the gap. Not positive when the caption leaves the image no
+line, or a caption beside the image is deeper than the column.
+-}
+captionRoom :: FigureCaptionPosition -> Sp -> Sp -> Sp -> Int -> (Sp, Int) -> Sp
+captionRoom pos p fs gap l (extent, s)
+  | s == 0 = column
+  | otherwise = case pos of
+      FigCaptionSide -> if s > l then 0 else column
+      FigCaptionBelow -> fromIntegral (l - s) * p - gap
+      FigCaptionAbove -> fromIntegral (l - cgImageLine (captionGeometry pos p gap 0 (extent, s))) * p
+  where
+    column = fromIntegral (l - 1) * p + fs
+
+{- | The size of an image fitted across the lines (golem-driver ADR 0034):
+along the lines as written, unless it is then longer across than the
+room, when it is that long, keeping its proportions (@ratio@ across for
+each along).
+-}
+fitAcross :: Rational -> Sp -> Sp -> (Sp, Sp)
+fitAcross ratio along0 room =
+  let across0 = Sp (floor (fromInteger (unSp along0) * ratio))
+      acrossMax = max 0 room
+   in if across0 <= acrossMax then (along0, across0) else (Sp (floor (fromInteger (unSp acrossMax) / ratio)), acrossMax)
+
+-- | The gap of a figure as written, for the body size (root ADR 0509).
+figureGapSp :: Sp -> FigureWidth -> Sp
+figureGapSp fs = \case
+  WidthLength x -> x
+  WidthZw r -> L.zwToSp fs r
+  WidthPercent _ -> 0
+
+-- | [figures] caption-position (root ADR 0509).
+styleCaptionPosition :: Style -> FigureCaptionPosition
+styleCaptionPosition st = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition st) figureCaptionPositionNames)
+
+-- | [figures] caption-align (root ADR 0509).
+styleCaptionAlign :: Style -> FigureCaptionAlign
+styleCaptionAlign st = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign st) figureCaptionAlignNames)
+
+{- | The lines of a paragraph of a caption (root ADR 0509): justified for
+start, as before; ragged for the centre and the end.
+-}
+captionLines :: FigureCaptionAlign -> Params -> (Int -> Sp) -> [Item] -> [Line]
+captionLines a ps width items = case a of
+  FigCaptionStart -> map flattenLine (brLines (breakParagraph ps width items))
+  FigCaptionCenter -> brLines (A.breakAligned (A.Ragged A.LineCenter) ps width items)
+  FigCaptionEnd -> brLines (A.breakAligned (A.Ragged A.LineEnd) ps width items)
+
+-- | Each line of a caption moved within its length as caption-align asks (root ADR 0509).
+alignCaption :: FigureCaptionAlign -> [PartLine] -> [PartLine]
+alignCaption a = map $ \pl -> case a of
+  FigCaptionStart -> pl
+  FigCaptionCenter -> pl {ptIndent = ptIndent pl + A.lineShift (A.Ragged A.LineCenter) True (ptLine pl)}
+  FigCaptionEnd -> pl {ptIndent = ptIndent pl + A.lineShift (A.Ragged A.LineEnd) True (ptLine pl)}
 
 -- | The error of a figure whose length across the lines before fitting is 0 sp (root ADR 0440).
 zeroAcrossError :: SrcSpan -> Diagnostic
@@ -655,11 +776,11 @@ that deep, keeping its proportions (@ratio@ across for each along).
 -}
 fitFigure :: Rational -> Sp -> Int -> Sp -> Sp -> Maybe Int -> (Sp, Sp, Bool)
 fitFigure ratio along0 l p fs captionSpan =
-  let across0 = Sp (floor (fromInteger (unSp along0) * ratio))
-      acrossMax = max 0 $ case captionSpan of
+  let room = case captionSpan of
         Just s -> fromIntegral (l - s) * p
         Nothing -> fromIntegral (l - 1) * p + fs
-   in if across0 <= acrossMax then (along0, across0, False) else (Sp (floor (fromInteger (unSp acrossMax) / ratio)), acrossMax, True)
+      (along, across) = fitAcross ratio along0 room
+   in (along, across, along /= along0)
 
 {- | The items of a cell without a break between its last two boxes when
 both are one Japanese character (golem-driver ADR 0037): a penalty
@@ -842,7 +963,7 @@ turnedFrame geom t ta pf =
       paper = unturnRect t ta (paperOf geom)
       depth
         | null (pfCaption pf) = pfAcross pf
-        | otherwise = fromIntegral (pfImageLines pf) * pgLinePitch geom + fromIntegral (partRows (pfCaption pf) - 1) * pfCaptionPitch pf + pfCaptionSize pf
+        | otherwise = max (pfImageOffset pf + pfAcross pf) (pfCaptionOffset pf + fromIntegral (partRows (pfCaption pf) - 1) * pfCaptionPitch pf + pfCaptionSize pf)
       spare = max 0 ((if vertical then rectW turned else rectH turned) - depth)
       -- the end across the lines: the left of the frame in vertical text, its bottom in horizontal text
       endNearer

@@ -15,6 +15,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
+import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Html
 import Golem.Html.Markup (AttrValue (..), Node (..), writeDocument)
@@ -58,6 +59,9 @@ cfg0 =
       hcSidenoteFace = noFace,
       hcTableFaces = Map.empty,
       hcTableCaptionBelow = False,
+      hcFigureCaptionPosition = FigCaptionBelow,
+      hcFigureCaptionAlign = FigCaptionStart,
+      hcFigureCaptionGap = WidthLength 0,
       hcIndexSectionHeadings = True,
       hcBibliography = Map.empty,
       hcDev = False,
@@ -143,7 +147,7 @@ samples =
       bookOf
         [ para 0 [txt "一行目", LineBreak (at 1), txt "二行目"],
           Block (at 2) Nothing Nothing (TableBlock (Table [AlignLeft, AlignDefault] [ColumnAuto, ColumnZw 3] Nothing False Nothing [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]]])),
-          Block (at 3) Nothing Nothing (FigureBlock (Figure "images/a.png" Nothing "代替" Nothing Nothing [para 4 [txt "図"]] Nothing False False Nothing))
+          Block (at 3) Nothing Nothing (FigureBlock (Figure "images/a.png" Nothing "代替" Nothing Nothing [para 4 [txt "図"]] Nothing False False Nothing noPlacement))
         ],
     sample "notes" $
       (bookOf [para 0 [txt "本文", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注。"]), Endnote (at 2) 1 Nothing (noteBody (at 2) [txt "後注。"])], Block (at 3) Nothing Nothing (ChannelOutput (TocOutput 2))])

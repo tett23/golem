@@ -73,6 +73,7 @@ import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.IR
+import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Driver.Html
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeMessage)
@@ -798,6 +799,12 @@ htmlConfig dev embed e book missing bib =
           ],
       hcAnonymousTableFaces = Map.fromList [(r, anonymousFace r) | r <- anonymous],
       hcTableCaptionBelow = stTableCaption style == CaptionBelow,
+      -- [figures] for the figures that do not write their own (root ADR 0509)
+      hcFigureCaptionPosition = fromMaybe FigCaptionBelow (lookup (stFigureCaptionPosition style) figureCaptionPositionNames),
+      hcFigureCaptionAlign = fromMaybe FigCaptionStart (lookup (stFigureCaptionAlign style) figureCaptionAlignNames),
+      hcFigureCaptionGap = case stFigureCaptionGap style of
+        Abs x -> WidthLength x
+        Zw r -> WidthZw r,
       hcIndexSectionHeadings = indexSectionHeadings style,
       hcRubyMonoAlign = rubyAlignCss (rdMonoAlign ruby),
       hcRubyGroupAlign = rubyAlignCss (rdGroupAlign ruby),

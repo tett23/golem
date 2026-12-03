@@ -528,6 +528,9 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: number] | 図番号の書式です。既定は [code: "図{chapter}-{n}"] で、「図2-1」のように組みます。 |
 | [code: wrap-gap] | 回り込ませた図版と本文のあいだの空きです。既定は [code: "1zw"] です。 |
 | [code: color] | 単色図版に使うスウォッチの名前です。省くと元の色のままです。 |
+| [code: caption-position] | [code: caption-position] を書かない図版のキャプションを置く側です。[code: "above"]、[code: "below"]、[code: "side"] のどれかで、既定は [code: "below"] です。 |
+| [code: caption-align] | [code: caption-align] を書かない図版のキャプションの行の揃えです。[code: "start"]、[code: "center"]、[code: "end"] のどれかで、既定は [code: "start"] です。 |
+| [code: caption-gap] | [code: caption-gap] を書かない図版の、画像とキャプションのあいだの空きの最小の長さです。既定は [code: "0"] です。 |
 
 [code: \[outlines.名前\]] には、本文を回り込ませる図版の輪郭を書きます。
 キーは [code: path] だけで、値は閉じたパスです。

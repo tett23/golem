@@ -168,6 +168,9 @@
   - [code: width]：図版の行の方向の長さ（横組みでは幅、縦組みでは高さ）です。[code: 12zw]、[code: 40mm] のような寸法か、[code: 50%] のような行長に対する割合で書きます。[code: wrap] を書くときは省けません。回り込ませない図版では省け、省けば行長になります。
   - [code: rotate]：[code: true] を書くと、図版とキャプションを一緒に 90 度回し、一ページに置きます。省けば [code: false] です。PDF でだけ有効で、[code: wrap] とは一緒に書けません。
   - [code: outline]：[code: style.toml] の [code: \[outlines\]] の輪郭の名前です。本文を、四角でなく、その輪郭に沿って回り込ませます。[code: wrap] と一緒に書きます。PDF でだけ有効です。
+  - [code: caption-position]：キャプションを置く側です。[code: above]（画像の前）、[code: below]（画像の後）、[code: side]（画像の横）のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: below] です。
+  - [code: caption-align]：キャプションの行の揃えです。[code: start]、[code: center]、[code: end] のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: start] です。
+  - [code: caption-gap]：画像とキャプションのあいだの空きの最小の長さです。[code: 1zw]、[code: 3mm] のような 0 以上の寸法で書き、省けば [code: \[figures\]] の値、それも無ければ [code: 0] です。
 = [strong: [code: @table ファイル]]
   CSV か TSV のファイルから表を作ります。
   ファイルは最初の引数に書きます。

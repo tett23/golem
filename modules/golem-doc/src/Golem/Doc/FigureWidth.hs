@@ -8,6 +8,7 @@ module Golem.Doc.FigureWidth
   ( FigureWidth (..),
     parseFigureWidth,
     figureWidthSp,
+    parseCaptionGap,
   )
 where
 
@@ -49,10 +50,34 @@ parseFigureWidth t =
       WidthLength s -> s > 0
       WidthZw r -> r > 0
       WidthPercent r -> r > 0
-    decimal s = case T.splitOn "." s of
-      [i] | not (T.null i) -> Just (fromInteger (read (T.unpack i)))
-      [i, f] | not (T.null i), not (T.null f) -> Just (read (T.unpack (i <> f)) % (10 ^ T.length f))
-      _ -> Nothing
+
+{- | Reads the gap between the image of a figure and its caption (root ADR
+0509): a dimension of 0 or more, an unsigned integer or decimal and its
+unit, @mm@, @pt@, @Q@, @H@, @in@ or @zw@, or @0@ without a unit, as the
+dimensions of style.toml. Not a percentage.
+-}
+parseCaptionGap :: Text -> Maybe FigureWidth
+parseCaptionGap t
+  | T.strip t == "0" = Just (WidthLength 0)
+  | otherwise =
+      let (num, unit) = T.span (\c -> isDigit c || c == '.') (T.strip t)
+       in do
+            r <- decimal num
+            case unit of
+              "pt" -> Just (WidthLength (toSp Pt r))
+              "in" -> Just (WidthLength (toSp In r))
+              "mm" -> Just (WidthLength (toSp Mm r))
+              "Q" -> Just (WidthLength (toSp Q r))
+              "H" -> Just (WidthLength (toSp H r))
+              "zw" -> Just (WidthZw r)
+              _ -> Nothing
+
+-- | An unsigned integer or decimal.
+decimal :: Text -> Maybe Rational
+decimal s = case T.splitOn "." s of
+  [i] | not (T.null i) -> Just (fromInteger (read (T.unpack i)))
+  [i, f] | not (T.null i), not (T.null f) -> Just (read (T.unpack (i <> f)) % (10 ^ T.length f))
+  _ -> Nothing
 
 {- | A width in sp, for the body size and the measure: zw rounded half to
 even as the dimensions of style.toml, a percentage truncated to sp from

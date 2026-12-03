@@ -27,7 +27,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Doc.FigureWidth (FigureWidth (..), parseFigureWidth)
+import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
@@ -1729,6 +1729,34 @@ figureLayoutError sp wsp wr rot width
   | Just w <- width, isNothing (parseFigureWidth w) = Just (diagnostic "G02133" Error wsp ("図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w))
   | otherwise = Nothing
 
+{- | The arguments of root ADR 0509 that place a figure and its caption,
+each at its argument, with an error for each that cannot be read:
+caption-position (G02305), caption-align (G02306), caption-gap that is no
+dimension (G02307) or is negative (G02308).
+-}
+figurePlacementArgs :: [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
+figurePlacementArgs args =
+  let named k names what = case keywordAt k args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v) -> case lookup (argText v) names of
+          Just x -> ([], Just x)
+          Nothing -> ([what asp (argText v)], Nothing)
+      (posErrs, cpos) = named "caption-position" figureCaptionPositionNames $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
+      (alignErrs, calign) = named "caption-align" figureCaptionAlignNames $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
+      (gapErrs, cgap) = case keywordAt "caption-gap" args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v)
+          | isJust (parseCaptionGap g) -> ([], Just g)
+          | Just rest <- T.stripPrefix "-" (T.strip g), Just w <- parseCaptionGap rest -> if isZero w then ([], Just rest) else ([diagnostic "G02308" Error asp ("caption-gap は 0 以上の寸法です: " <> g)], Nothing)
+          | otherwise -> ([diagnostic "G02307" Error asp ("caption-gap が読めません。寸法（1zw、3mm など）で書きます: " <> g)], Nothing)
+          where
+            g = argText v
+      isZero = \case
+        WidthLength x -> x == 0
+        WidthZw r -> r == 0
+        WidthPercent r -> r == 0
+   in (posErrs <> alignErrs <> gapErrs, FigurePlacement cpos calign cgap)
+
 -- | The extension of a path in lower case, with its dot.
 figureExtension :: Text -> Text
 figureExtension p = case T.breakOnEnd "." p of
@@ -1742,6 +1770,9 @@ figure ctx sp args body = do
       look k = argText <$> lookup k kw
   case pos of
     [src] -> do
+      -- the arguments of root ADR 0509, each error reported once at its argument
+      let (placementErrs, placement) = figurePlacementArgs args
+      mapM_ report placementErrs
       let path = argText src
           web = look "web"
           ok = and <$> sequence [check path, maybe (pure True) check web]
@@ -1767,7 +1798,7 @@ figure ctx sp args body = do
           Nothing -> err "G02028" sp "図版には alt の代替テキストが必要です" >> pure []
           Just alt
             | figureNeedsWeb path web -> report (figureNeedsWebError sp) >> pure []
-            | not fine || isLeft page -> pure []
+            | not fine || isLeft page || not (null placementErrs) -> pure []
             | otherwise -> do
                 wrap <- case look "wrap" of
                   Nothing -> pure (Right Nothing)
@@ -1787,7 +1818,7 @@ figure ctx sp args body = do
                     Just d -> report d >> pure []
                     Nothing -> do
                       outline <- figureOutline wr
-                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline))]
+                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement))]
     _ -> err "G02032" sp "@figure には画像のパスを一つ書きます" >> pure []
   where
     check p = isJust <$> asset ctx sp p

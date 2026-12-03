@@ -62,7 +62,7 @@ tests =
                   [ paragraph 0 [node 1, Kenten (sp 2) Nothing [node 2], Ruby (sp 3) () [RubySegment [rubyNode 3] (Just "じ")]],
                     block 4 (TableBlock (plainTable [AlignDefault] [[node 5]] [[[node 6]]]) {tableCaption = Just [node 4]}),
                     block 7 (CodeBlock (Code Nothing Nothing Nothing (Just [node 7]) False [] False)),
-                    block 8 (FigureBlock (Figure "a.png" Nothing "alt" Nothing Nothing [paragraph 8 [node 8]] Nothing False False Nothing)),
+                    block 8 (FigureBlock (Figure "a.png" Nothing "alt" Nothing Nothing [paragraph 8 [node 8]] Nothing False False Nothing noPlacement)),
                     block 9 (FrameBlock "frame" [paragraph 9 [node 9]]),
                     block 10 (BulletList [ListItem Nothing [paragraph 10 [node 10]]]),
                     block 11 (OrderedList [ListItem (Just 3) [paragraph 11 [node 11]]]),

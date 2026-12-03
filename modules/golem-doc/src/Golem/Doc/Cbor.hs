@@ -160,8 +160,15 @@ itemT :: ListItem -> Term
 itemT (ListItem n bs) = TList [opt int n, list blockT bs]
 
 figureT :: Figure -> Term
-figureT (Figure src web alt wr w cap pg rot nn ol) =
-  TList [text src, opt text web, text alt, opt (int . fromEnum) wr, opt text w, list blockT cap, opt int pg, TBool rot, TBool nn, opt text ol]
+figureT (Figure src web alt wr w cap pg rot nn ol pl)
+  | pl == noPlacement = TList (common <> [opt text ol])
+  | otherwise = TList (common <> [opt text ol, placementT pl])
+  where
+    common = [text src, opt text web, text alt, opt (int . fromEnum) wr, opt text w, list blockT cap, opt int pg, TBool rot, TBool nn]
+
+-- | The arguments of root ADR 0509 of a figure, written only when some is.
+placementT :: FigurePlacement -> Term
+placementT (FigurePlacement cpos calign cgap) = TList [opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap]
 
 channelT :: ChannelBlock -> Term
 channelT = \case
@@ -545,9 +552,17 @@ termFigure t =
   asList t >>= \case
     -- the outline is the tenth, which a plugin may leave out (root ADR 0464)
     [src, web, alt, wr, w, cap, pg, rot, nn] -> termFigure (TList [src, web, alt, wr, w, cap, pg, rot, nn, TNull])
-    [src, web, alt, wr, w, cap, pg, rot, nn, ol] ->
-      Figure <$> asText src <*> asOpt asText web <*> asText alt <*> asOpt asEnum wr <*> asOpt asText w <*> (asList cap >>= traverse termBlock) <*> asOpt asNatural pg <*> asBool rot <*> asBool nn <*> asOpt asText ol
+    -- the arguments of root ADR 0509 are the eleventh, which a plugin may leave out
+    [src, web, alt, wr, w, cap, pg, rot, nn, ol] -> termFigure (TList [src, web, alt, wr, w, cap, pg, rot, nn, ol, TList [TNull, TNull, TNull]])
+    [src, web, alt, wr, w, cap, pg, rot, nn, ol, pl] ->
+      Figure <$> asText src <*> asOpt asText web <*> asText alt <*> asOpt asEnum wr <*> asOpt asText w <*> (asList cap >>= traverse termBlock) <*> asOpt asNatural pg <*> asBool rot <*> asBool nn <*> asOpt asText ol <*> termPlacement pl
     _ -> bad "図版"
+
+termPlacement :: Term -> D FigurePlacement
+termPlacement t =
+  asList t >>= \case
+    [cpos, calign, cgap] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap
+    _ -> bad "図版の配置"
 
 termChannel :: Term -> D ChannelBlock
 termChannel t =

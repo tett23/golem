@@ -55,7 +55,7 @@ import Golem.Assemble.ListMarkers (ListSite (..), listSites)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
-import Golem.Doc.FigureWidth (FigureWidth (..), parseFigureWidth)
+import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
@@ -98,6 +98,10 @@ data HtmlConfig = HtmlConfig
     hcTableFaces :: !(Map Text Face),
     -- | whether the captions of tables are below them, [tables] caption-position (docs/adr/0262)
     hcTableCaptionBelow :: !Bool,
+    -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them (root ADR 0509)
+    hcFigureCaptionPosition :: !FigureCaptionPosition,
+    hcFigureCaptionAlign :: !FigureCaptionAlign,
+    hcFigureCaptionGap :: !FigureWidth,
     -- | whether the index has its section headings, [index] section-headings (docs/adr/0265)
     hcIndexSectionHeadings :: !Bool,
     hcBibliography :: !(Map Text [EntryPart]), -- key -> formatted entry (golem-doc ADR 0005)
@@ -853,8 +857,15 @@ blockHtml c (Block sp lbl blang body) = case body of
         cap = concat [maybe id (\l x -> [el "span" (langPairs l) x]) pl (inlines c is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
         captioned = titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) cap
         -- no figcaption without a number and a caption (docs/adr/0200)
-        figcaption = if writesNothing captioned then [] else [el "figcaption" [] captioned, nl]
-     in [el "figure" (idAttr lbl) ([nl, el "img" ([("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl] <> figcaption), nl]
+        (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
+        figcaption = if writesNothing captioned then [] else [el "figcaption" captionStyle captioned, nl]
+        image = [el "img" ([("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
+        -- the caption before the image, or beside it along the lines (root ADR 0509)
+        (inner, figureStyle) = case position of
+          FigCaptionAbove -> (figcaption <> image, [])
+          FigCaptionSide | not (null figcaption) -> (image <> figcaption, [("style", "display: flex")])
+          _ -> (image <> figcaption, [])
+     in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl]
   ChannelOutput (TocOutput d) -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
   ChannelOutput (CustomOutput name _) -> channelList c sp name
@@ -2189,6 +2200,31 @@ horizontal book its width, in a vertical one its height, each with the
 maximum of 100% of the same direction, so that a width beyond the measure
 fits it as in the PDF. A length in pt, zw in em, a percentage in %.
 -}
+{- | Where the caption of a figure goes and the style of its figcaption
+(root ADR 0509): the argument of the figure, or [figures]; caption-align
+as its text-align, the gap as its margin on the side of the image. The
+defaults, start and a gap of 0, write no style.
+-}
+figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
+figureCaptionStyle cfg placement =
+  let position = fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement)
+      align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
+      gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
+      alignDecl = case align of
+        FigCaptionStart -> []
+        FigCaptionCenter -> ["text-align: center"]
+        FigCaptionEnd -> ["text-align: end"]
+      side = case position of
+        FigCaptionAbove -> "margin-block-end"
+        FigCaptionBelow -> "margin-block-start"
+        FigCaptionSide -> "margin-inline-start"
+      gapDecl = case gap of
+        WidthLength x | x > 0 -> [side <> ": " <> L.ptText x <> "pt"]
+        WidthZw r | r > 0 -> [side <> ": " <> L.emText r <> "em"]
+        _ -> []
+      decls = alignDecl <> gapDecl
+   in (position, [("style", T.intercalate "; " decls) | not (null decls)])
+
 figureWidthStyle :: Bool -> Maybe Text -> [(Text, Text)]
 figureWidthStyle vertical width = case width >>= parseFigureWidth of
   Nothing -> []
