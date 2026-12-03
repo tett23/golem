@@ -73,6 +73,7 @@ flowSlotIds = \case
   FHeading _ _ _ ls -> map lbId (take 1 ls)
   FFigure i _ _ _ -> [i]
   FPageFigure i _ _ -> [i]
+  FSpreadFigure i _ _ -> [i, i + 1]
   FWrapped i _ _ _ beside -> i : map lbId beside
   FTable _ _ header rows caption _ -> map lbId (header <> concat rows <> caption)
   FCode _ _ _ _ rows -> map lbId rows

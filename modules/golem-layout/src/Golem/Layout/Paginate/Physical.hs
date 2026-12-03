@@ -147,15 +147,19 @@ pendingFaceEnd pending = pendingBase pending + faceOffset (pendingPitch pending)
 data Waiting
   = WaitingFigure !Int !Sp ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
   | WaitingTurned !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
+  | -- | a figure across a spread, waiting for an even page (root ADR 0509)
+    WaitingSpread !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
 
 waitingId :: Waiting -> Int
 waitingId = \case
   WaitingFigure ident _ _ _ -> ident
   WaitingTurned ident _ _ -> ident
+  WaitingSpread ident _ _ -> ident
 
 isTurned :: Waiting -> Bool
 isTurned = \case
   WaitingTurned {} -> True
+  WaitingSpread {} -> True
   WaitingFigure {} -> False
 
 {- | A complete, immutable placement snapshot, including notes, labels,
@@ -422,7 +426,15 @@ placeTurned cfg st = case psDeferred st of
   WaitingTurned ident labels marks : later ->
     let page = PageOut (psPage st) 0 False [(0, SPageFigure ident)] [] labels marks [] (psSet st) [] (limit cfg st) [] [] []
      in placeTurned cfg st {psDone = page : psDone st, psPage = psPage st + 1, psDeferred = later}
+  -- a figure across a spread on an even page and the page after it; on an odd page it waits (root ADR 0509)
+  WaitingSpread ident labels marks : later | even (psPage st) -> placeTurned cfg (spreadPages cfg st ident labels marks) {psDeferred = later}
   _ -> st
+
+-- | The two pages of a figure across a spread (root ADR 0509): its halves, the labels and marks with the first.
+spreadPages :: PhysicalSettings -> PhysicalState -> Int -> [Data.Text.Text] -> [Golem.Syntax.SrcSpan] -> PhysicalState
+spreadPages cfg st ident labels marks =
+  let page n i ls ms = PageOut n 0 False [(0, SPageFigure i)] [] ls ms [] (psSet st) [] (limit cfg st) [] [] []
+   in st {psDone = page (psPage st + 1) (ident + 1) [] [] : page (psPage st) ident labels marks : psDone st, psPage = psPage st + 2}
 
 -- | The page before is the page of a turned figure (golem-driver ADR 0039).
 afterTurned :: PhysicalState -> Bool
@@ -773,6 +785,7 @@ occupies = \case
   FFigure {} -> True
   FWrapped {} -> True
   FPageFigure {} -> True
+  FSpreadFigure {} -> True
   FTable {} -> True
   FCode {} -> True
   FRuled {} -> True
@@ -1100,6 +1113,10 @@ placeFlow cfg st = \case
   FPageFigure ident labels marks
     | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st -> Right (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks))
     | otherwise -> Right st {psDeferred = psDeferred st <> [WaitingTurned ident labels marks]}
+  -- a figure across a spread takes an even page with nothing on it and the page after it, or waits (root ADR 0509)
+  FSpreadFigure ident labels marks
+    | null (psDeferred st) && psColumn st == 0 && psUsed st == 0 && empty st && even (psPage st) -> Right (nextPage cfg (putSlot (nextPage cfg (putSlot st (physicalCapacity cfg) (SPageFigure ident) labels marks)) (physicalCapacity cfg) (SPageFigure (ident + 1)) [] []))
+    | otherwise -> Right st {psDeferred = psDeferred st <> [WaitingSpread ident labels marks]}
   FTable ident before header rows caption below
     | Just (unit, source) <- physicalRetention cfg -> placeTableAcross cfg unit source st ident before header rows caption below
     | otherwise -> placeTable cfg st ident before header rows caption below

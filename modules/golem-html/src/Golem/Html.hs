@@ -2336,7 +2336,11 @@ defaults, start and a gap of 0, write no style.
 -}
 figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
 figureCaptionStyle cfg placement =
-  let position = fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement)
+  let pageFigure = fpSpread placement || isJust (fpExtent placement)
+      -- [figures] side is below for a figure of extent or spread (root ADR 0509)
+      position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
+        FigCaptionSide | pageFigure -> FigCaptionBelow
+        p -> p
       align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of
