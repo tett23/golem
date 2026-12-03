@@ -10456,7 +10456,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 
 ## G03288
 
-左右固定モードではフレームの x-from に inside と outside を使えません
+左右固定モードではフレームとパスの x-from に inside と outside を使えません
 
 - 重大度: エラー
 - 状態: 使用中
@@ -10470,7 +10470,7 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 
 - メッセージ: `左右固定モードではフレームの x-from に inside と outside を使えません。left を使います（frames.<名前>.x-from）`（フレーム）、`左右固定モードではパスの x-from に inside と outside を使えません。left を使います（paths.<名前>.x-from）`（パス）
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
-- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
+- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
 
 ### 主な原因
 
@@ -10918,7 +10918,6 @@ title-format を書式として読めません
 
 `style.toml` の `[paths.<名前>]` に、パスのデータの `path` のキーが無い。
 `path` の無いパスは、置く形が決まらない。
-`golem check` と LSP でも出る。
 位置は `[paths.<名前>]` の表である。
 
 - メッセージ: `パス <名前> に path がありません`
@@ -10970,6 +10969,7 @@ title-format を書式として読めません
 
 `[frames.<名前>]` か `[paths.<名前>]` の `line-style` の名前が、`style.toml` の `[line-styles]` に無い。
 `line-style` の値の位置ごとに一つ出す。
+位置は `line-style` の値である。
 
 - メッセージ: `[line-styles] にない線のスタイルの名前です: <線のスタイル>（<frames か paths>.<名前>.line-style）`
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）

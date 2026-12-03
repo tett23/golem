@@ -1279,7 +1279,9 @@ paths = ["name-line", "photo-guide"]
 ```
 
 テキストフレームにも、[code: line-style] を書くと、フレームの形に沿って枠を引きます。
-二重線の枠では、[code: style] の前の線（[code: "thick-thin"] なら太い線）がフレームの外側に来ます。
+線の「前」の側は、パスの進む向きに向かって左手の側です。
+二重線と三重線は、[code: style] の名前の最初の線（[code: "thick-thin"] なら太い線）を前の側に引きます。
+フレームの枠では、前の側をフレームの外側とするので、[code: "thick-thin"] の枠は太い線が外側に来ます。
 
 ```toml
 [frames.box]
