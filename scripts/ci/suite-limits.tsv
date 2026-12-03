@@ -1,7 +1,7 @@
 # architecture, suite, seconds: max(10, ceil(2 m)), m the median of the last runs (scripts/ci/suite-limits.sh, docs/adr ADR 0292)
 aarch64	golem-assemble-test	10
 aarch64	golem-bibliography-test	10
-aarch64	golem-cli-test	20
+aarch64	golem-cli-test	58
 aarch64	golem-color-test	10
 aarch64	golem-doc-gen-test	10
 aarch64	golem-doc-test	10
@@ -10,7 +10,7 @@ aarch64	golem-driver-global-test	44
 aarch64	golem-driver-output-test	112
 aarch64	golem-driver-page-test	226
 aarch64	golem-driver-parallel-test	32
-aarch64	golem-driver-pdf-test	148
+aarch64	golem-driver-pdf-test	194
 aarch64	golem-emet-test	126
 aarch64	golem-epub-test	10
 aarch64	golem-eval-test	10
@@ -42,7 +42,7 @@ aarch64	golem-unicode-test	10
 aarch64	golem-wasm-test	10
 x86_64	golem-assemble-test	10
 x86_64	golem-bibliography-test	10
-x86_64	golem-cli-test	18
+x86_64	golem-cli-test	44
 x86_64	golem-color-test	10
 x86_64	golem-doc-gen-test	10
 x86_64	golem-doc-test	10
@@ -51,7 +51,7 @@ x86_64	golem-driver-global-test	50
 x86_64	golem-driver-output-test	112
 x86_64	golem-driver-page-test	176
 x86_64	golem-driver-parallel-test	32
-x86_64	golem-driver-pdf-test	146
+x86_64	golem-driver-pdf-test	182
 x86_64	golem-emet-test	89
 x86_64	golem-epub-test	10
 x86_64	golem-eval-test	10
