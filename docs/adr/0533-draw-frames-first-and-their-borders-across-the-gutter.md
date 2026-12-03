@@ -1,6 +1,6 @@
 # ADR 0533: フレームをページの最初に描き、のどを越えるフレームの枠を相手のページにも描く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
