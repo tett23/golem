@@ -630,7 +630,7 @@ InDesign のカーニング、トラッキング、プロポーショナルメ�
 - [code: kerning]：カーニング[index reading=かーにんぐ: カーニング]（字の組ごとの字間の調整）の方式です。[code: "metrics"]（既定）は、フォントのペアカーニングの情報で字間を調整します。InDesign の「メトリクス」に当たります。[code: "japanese-equal-width"] は欧文だけを調整し、和文は全角の送りのまま組みます。InDesign の「和文等幅」に当たります。[code: "none"] は調整しません。
 - [code: tracking]：文字ごとに足す空き（トラッキング[index reading=とらっきんぐ: トラッキング]）です。InDesign と同じく、文字の大きさの 1/1000 を単位に、-1000 から 10000 までの整数で書きます。負の値は字間を詰めます。
   PDF では、縦中横と、ルビ（親文字と読みのまとまり）は、それぞれを一つのまとまりとして扱い、まとまりの後ろに一度だけ足します。
-  まとまりの中の字の間には足しません。
+  まとまりの中の字の間には足しません。中の字の間は、ルビの親文字は [code: \[composition.ruby\]] の [code: base-tracking]、読みは [code: reading-style] の文字スタイルの [code: tracking]、縦中横は [code: \[composition.tate-chu-yoko\]] の [code: tracking] で決めます。
   行末に来たまとまりの後ろにも足しません。
 - [code: proportional-metrics]：[code: true] にすると、和文を字面に合わせた送り（プロポーショナルメトリクス）で組みます。OpenType の [code: palt]（縦組みでは [code: vpal]）の機能を使います。既定では、括弧類、句読点、中点類（[code: ・]、[code: ：]、[code: ；]）は全角のまま組みます。フォントの役割の [code: features] に [code: palt] を書いても同じです。この既定は、フォントの役割の [code: punctuation-proportional] で変えられます（「[ref-title punctuation-width]」）。HTML と EPUB では、これらの約物にも字面に合わせた送りが当たります。
 - [code: baseline-shift]：文字を、横組みでは上へ、縦組みでは右へずらす量（ベースラインシフト）です。[code: "1pt"] や [code: "-0.25zw"] のように書きます。行の位置は変わりません。
@@ -1511,6 +1511,8 @@ overhang-onto = "kana"
 - [code: overhang]：読みが親文字より長いときに、隣の文字にかけてよい量です。
 - [code: overhang-onto]：[code: "kana"] なら仮名と約物の空きにかけ、[code: "none"] ならかけません。
 - [code: reading-style]：読みだけに当てる文字スタイルの名前です。文字スタイルが書かない書体と色は外側から引き継ぎ、大きさを書かなければ親文字の半分で組みます。親文字より大きな読みでは、親文字の占める幅も広がります。
+  読みの字のあいだの空きは、[code: reading-style] の文字スタイルの [code: tracking] で決めます。[code: reading-style] が無いか、その文字スタイルが [code: tracking] を書かなければ、段落の [code: tracking] があっても読みの中には空きを足しません。
+- [code: base-tracking]：親文字の隣り合う字のあいだに足す空きです。[code: tracking] と同じく、字の大きさの 1/1000 を単位に、-1000 から 10000 までの整数で書きます。既定は 0 です。モノルビでは、区切りをまたいで隣り合う字のあいだにも足します。最後の字の後ろには足しません。
 
 縦組みの本で [code: ##10##] や [code: \[number-text ...\]] の数をどう組むかは、[code: \[numbers\]] の [code: vertical] で決めます。
 [code: "kanji"]（十、百二十）、[code: "kanji-digits"]（一〇、一二〇）、[code: "tcy"]（縦中横の算用数字）から選べます。
