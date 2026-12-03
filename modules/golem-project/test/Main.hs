@@ -1399,6 +1399,11 @@ tests =
         codes (parseStyle (FileId 0) "[figures]\ncaption-align = \"middle\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[figures]\ncaption-gap = \"wide\"\n") @?= ["G03257"]
         codes (parseStyle (FileId 0) "[figures]\ncaption-gap = \"-1zw\"\n") @?= ["G03006"],
+      testCase "root ADR 0509: [figures] number-style and title-style name character styles" $ do
+        fmap (\s -> (stFigureNumberStyle s, stFigureTitleStyle s)) (parseStyle (FileId 0) "") @?= Right (Nothing, Nothing)
+        fmap (\s -> (stFigureNumberStyle s, stFigureTitleStyle s)) (parseStyle (FileId 0) "[character-styles.num]\nsynthetic-bold = true\n\n[figures]\nnumber-style = \"num\"\ntitle-style = \"num\"\n") @?= Right (Just "num", Just "num")
+        codes (parseStyle (FileId 0) "[figures]\nnumber-style = \"none\"\n") @?= ["G03013"]
+        codes (parseStyle (FileId 0) "[figures]\ntitle-style = \"none\"\n") @?= ["G03013"],
       testCase "the built-in table is based on body without indents, and takes no indent, rule or background (docs/adr/0262)" $ do
         let s = defaultStyle
             noBase = fmap (\d -> d {psBasedOn = Nothing})
