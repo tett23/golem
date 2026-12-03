@@ -4,6 +4,7 @@
 
 int golem_watchdog_start(long limit);
 int golem_watchdog_enter(const char *name);
+int golem_watchdog_acquire(const char *group);
 void golem_watchdog_leave(int slot);
 void golem_watchdog_beat(void);
 

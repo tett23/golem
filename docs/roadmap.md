@@ -236,6 +236,7 @@ v3 の GUI は、次の原則に従って作る。
 - **qpdf の apt のインストールの繰り返し**：[root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md) の A1（マージの後の CI の 50 回で、「qpdf is installed」の段の失敗の数を数え、実装の前の 432 回中 11 件と比べて `docs/ci-timings/` に記録する）が残っている。確かめるまで、0522 は `accepted-pending` のままとする。
 - **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
+- **資源を作るあいだを数えない見張りの毎晩の実行**：[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md) の A1（マージの後の `debug-rts-nightly.yml` の実行で、golem-driver-pdf-test が見張りに止められずに終わることを、実行の記録で確かめる）が残っている。この A1 と 0523 の A1 は、同じ実行で確かめてよい。確かめるまで、0528 は `accepted-pending` のままとする。
 
 ## 未決事項
 

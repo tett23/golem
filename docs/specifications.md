@@ -832,6 +832,11 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
+  見張りは、tasty の `withResource` の資源を作る処理と片づける処理も包み、そのあいだを「最後のテストが終わってからの時間」に数えない（[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md)）。
+  資源を作り終えるか片づけ終えると、その時から数え直す。
+  資源を作る処理と片づける処理には見張りの上限を当てず、時間の上限はスイートの打ち切りだけである。
+  見張りが止めるときに資源を作っているか片づけている最中なら、テストの行の後、ランタイムの心拍の行の前に、資源ごとに `watchdog: a resource of the group "<グループ>" is being acquired or released, for <秒> seconds` の行を書く。
+  `<グループ>` は、資源を包む `testGroup` の名前を、外側から `/` でつないだものである。
   見張りがプロセスを止めるときは、走っていたテストの名前とランタイムの心拍の行の後、`watchdog: aborting the process` の行の前に、子のプロセスとスレッドの行を書く（[docs/adr/0501](adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
   Linux では、このプロセスを親に持つ子のプロセスごとに、`watchdog: child <pid> (<名前>) state <状態> wchan <wchan>` の行と、その子の各スレッドの `watchdog: child <pid> thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
   子の後に、このプロセスの各スレッドの `watchdog: thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
