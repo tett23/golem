@@ -72,7 +72,7 @@ structure Fig where
   exclusion : Bool
   /-- `ferrs`, each read as whether its code is `G07135`. -/
   errors : List Bool
-  /-- `isNothing (pfTurn pf) && pfImageLines pf + pfCaptionSpan pf == 0`. -/
+  /-- `isNothing (pfTurn pf) && pfLines pf == 0`. -/
   noRows : Bool
 
 /-- `keepsOffPages`: some error has the code `G07135`. -/

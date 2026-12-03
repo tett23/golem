@@ -105,6 +105,10 @@ theorem textOf_map : ∀ l : List (Option Nat × Flow), textOf (l.map φ) = text
   | [] => rfl
   | e :: l => by rw [List.map_cons, textOf_cons, textOf_cons, hφ, textOf_map l]
 
+theorem map_snd_map : ∀ l : List (Option Nat × Flow), (l.map φ).map Prod.snd = l.map Prod.snd
+  | [] => rfl
+  | e :: l => by rw [List.map_cons, List.map_cons, List.map_cons, hφ, map_snd_map l]
+
 end
 
 theorem map_congr' {β γ : Type} (f g : β → γ) : ∀ l : List β, (∀ x, x ∈ l → f x = g x) → l.map f = l.map g
@@ -283,7 +287,9 @@ theorem root_adr0352_i5_sideloop_left (ok : m.Ok) (sd : (Nat → Option α) → 
     (g : GW m prior done (job :: later)) :
     beforeOn (sideFlow m sd t) (m.firstOf t) prior done job = beforeOn (m.flow t) (m.firstOf t) prior done job ∧
       textOf (remainingOn (sideFlow m sd t) (m.firstOf t) prior done) =
-        textOf (remainingOn (m.flow t) (m.firstOf t) prior done) := by
+        textOf (remainingOn (m.flow t) (m.firstOf t) prior done) ∧
+      sourceFigs ((remainingOn (sideFlow m sd t) (m.firstOf t) prior done).map Prod.snd) =
+        sourceFigs ((remainingOn (m.flow t) (m.firstOf t) prior done).map Prod.snd) := by
   obtain ⟨⟨hinc, hwp, hjs⟩, hall, _⟩ := g
   obtain ⟨hj, hlt, hd⟩ := hjs job (List.mem_cons_self _ _)
   obtain ⟨U, w, V, hR, hwk, hwx, hU⟩ := tag_split m ok t prior job hj (fun p hp => ⟨hwp p hp, hlt p hp⟩)
@@ -318,13 +324,15 @@ theorem root_adr0352_i5_sideloop_left (ok : m.Ok) (sd : (Nat → Option α) → 
   obtain ⟨U', h1, h2, hU'⟩ := left_same _ _ (m.firstOf t) ((tagged m).flow t) prior done (m.firstOf t job) U V w hR
     hsame hw hdw
   rw [side_tagged m sd t, flow_tagged m t]
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
   · rw [before_of_left (tagKey (fun u f => m.keyOf (posOf (sd t) u f))) hφs _ _ prior done job U' V w h2
         (fun e he => (hU' e he).2) hwx,
       before_of_left (tagKey (fun u _ => m.keyOf u)) hφc _ _ prior done job U' V w h1 (fun e he => (hU' e he).2) hwx]
     exact map_congr' _ _ U' (fun e he => (hU' e he).1.symm)
   · rw [remainingOn_map (tagKey (fun u f => m.keyOf (posOf (sd t) u f))) hφs,
       remainingOn_map (tagKey (fun u _ => m.keyOf u)) hφc, textOf_map _ hφs, textOf_map _ hφc, h1, h2]
+  · rw [remainingOn_map (tagKey (fun u f => m.keyOf (posOf (sd t) u f))) hφs,
+      remainingOn_map (tagKey (fun u _ => m.keyOf u)) hφc, map_snd_map _ hφs, map_snd_map _ hφc, h1, h2]
 
 end
 
@@ -337,7 +345,7 @@ run places before its figure (`pre`), those placed before a list item
 
 /-- The first id after the flows `remainingKeyed` leaves of `M`. -/
 def nextK (M : List (Option Nat × Flow)) (n : Nat) (first : Nat → Nat) (prior done : Option Nat) : Nat :=
-  n + (textOf M).length - (textOf (remainingOn M first prior done)).length
+  n + placedCount (M.map Prod.snd) - placedCount ((remainingOn M first prior done).map Prod.snd)
 
 /-- The flows a run places before its figure. -/
 def preK (itemOf : Nat → Option Nat) (retain : List Flow → List Flow) (M : List (Option Nat × Flow))
@@ -357,33 +365,41 @@ def beforeK (itemOf : Nat → Option Nat) (retain : List Flow → List Flow) (M 
 def restK (M : List (Option Nat × Flow)) (first : Nat → Nat) (key prior : Nat) : List Flow :=
   ((remainingOn M first (some prior) none).takeWhile (Q key)).map Prod.snd
 
-theorem sameW_text : ∀ (l l' : List (Option Nat × Flow)), SameW l l' → textOf l = textOf l'
+/-- Keyed flows with the same flows have the same flows without the keys. -/
+theorem sameW_map : ∀ (l l' : List (Option Nat × Flow)), SameW l l' → l.map Prod.snd = l'.map Prod.snd
   | [], [], _ => rfl
-  | e :: l, e' :: l', ⟨h2, _, h⟩ => by rw [textOf_cons, textOf_cons, h2, sameW_text l l' h]
+  | e :: l, e' :: l', ⟨h2, _, h⟩ => by rw [List.map_cons, List.map_cons, h2, sameW_map l l' h]
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
+
+/-- Keyed flows with the same lines and figures place as many ids. -/
+theorem placedCount_eq (S S' : List (Option Nat × Flow)) (h1 : textOf S = textOf S')
+    (h2 : sourceFigs (S.map Prod.snd) = sourceFigs (S'.map Prod.snd)) :
+    placedCount (S.map Prod.snd) = placedCount (S'.map Prod.snd) := by
+  simp only [placedCount]
+  rw [show sourceText (S.map Prod.snd) = sourceText (S'.map Prod.snd) from h1, h2]
 
 /-- `hrest` on any keyed flows. -/
 theorem rest_next (M : List (Option Nat × Flow)) (n : Nat) (first : Nat → Nat) (key prior : Nat) :
     nextK M n first (some prior) (some key) =
-      nextK M n first (some prior) none + (sourceText (restK M first key prior)).length := by
+      nextK M n first (some prior) none + placedCount (restK M first key prior) := by
   obtain ⟨P, hP⟩ := remainingOn_suffix M first (some prior) none
   have hs := JobsRunsFlow.takeWhile_dropWhile (Q key) (afterOn M first (some prior))
   have hn : remainingOn M first (some prior) none = afterOn M first (some prior) := rfl
   have hk : remainingOn M first (some prior) (some key) = (afterOn M first (some prior)).dropWhile (Q key) := rfl
-  have hr : (sourceText (restK M first key prior)).length =
-      (textOf ((afterOn M first (some prior)).takeWhile (Q key))).length := rfl
+  have hr : restK M first key prior = ((afterOn M first (some prior)).takeWhile (Q key)).map Prod.snd := rfl
   simp only [nextK]
   rw [hk, hn, hr]
   rw [hn] at hP
-  have hF : (textOf M).length = (textOf P).length + (textOf (afterOn M first (some prior))).length := by
+  have hF : placedCount (M.map Prod.snd) =
+      placedCount (P.map Prod.snd) + placedCount ((afterOn M first (some prior)).map Prod.snd) := by
     conv => lhs; rw [hP]
-    rw [textOf_append, List.length_append]
-  have hA : (textOf (afterOn M first (some prior))).length =
-      (textOf ((afterOn M first (some prior)).takeWhile (Q key))).length +
-      (textOf ((afterOn M first (some prior)).dropWhile (Q key))).length := by
+    rw [List.map_append, JobsRunsFlow.FlowModel.placedCount_append]
+  have hA : placedCount ((afterOn M first (some prior)).map Prod.snd) =
+      placedCount (((afterOn M first (some prior)).takeWhile (Q key)).map Prod.snd) +
+      placedCount (((afterOn M first (some prior)).dropWhile (Q key)).map Prod.snd) := by
     conv => lhs; rw [← hs]
-    rw [textOf_append, List.length_append]
+    rw [List.map_append, JobsRunsFlow.FlowModel.placedCount_append]
   omega
 
 section
@@ -397,12 +413,14 @@ theorem beforeJob_on (t : Nat → Option α) (prior done : Option Nat) (job : Na
     that agree with the copy's at the `FWrapped` flows. -/
 theorem next_none (ok : m.Ok) (t : Nat → Option α) (M : List (Option Nat × Flow)) (hM : SameW (m.flow t) M)
     (prior : Option Nat) : nextK M m.next (m.firstOf t) prior none = m.nextFirst t prior none := by
-  rw [m.nextFirst_text ok]
+  obtain ⟨P, hP⟩ := m.remaining_suffix t prior none
+  have e1 : M.map Prod.snd = (m.flow t).map Prod.snd := (sameW_map _ _ hM).symm
+  have e2 : (remainingOn M (m.firstOf t) prior none).map Prod.snd = (m.remaining t prior none).map Prod.snd := by
+    rw [remaining_on]; exact (sameW_map _ _ (sameW_afterOn _ _ (m.firstOf t) prior hM)).symm
+  rw [m.nextFirst_placed ok t prior none P hP]
   simp only [nextK]
-  rw [remaining_on, ← sameW_text _ _ hM]
-  show _ = m.next + (textOf (m.flow t)).length - (textOf (afterOn (m.flow t) (m.firstOf t) prior)).length
-  rw [sameW_text _ _ (sameW_afterOn _ _ (m.firstOf t) prior hM)]
-  rfl
+  rw [e1, e2, hP, List.map_append, JobsRunsFlow.FlowModel.placedCount_append]
+  omega
 
 variable (ok : m.Ok)
   (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
@@ -417,11 +435,14 @@ theorem next_side (t : Nat → Option α) (prior done : Option Nat) (job : Nat) 
     (g : GW m prior done (job :: later)) :
     nextK (rekey (sideFlow m sd t)) m.next (m.firstOf t) prior done = m.nextFirst t prior done := by
   have hs := (root_adr0352_i5_side_sameW m sd t).2
-  have hr := (root_adr0352_i5_side_remaining m hcont sd hsd hgap hlast t ok prior done g.1.2.1 g.2.2).1
+  have hr := root_adr0352_i5_side_remaining m hcont sd hsd hgap hlast t ok prior done g.1.2.1 g.2.2
   have hl := (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).2
-  rw [m.nextFirst_text ok]
+  obtain ⟨P, hP⟩ := m.remaining_suffix t prior done
+  rw [m.nextFirst_placed ok t prior done P hP]
   simp only [nextK]
-  rw [← sameW_text _ _ hs, hr, hl, remaining_on]
+  rw [← sameW_map _ _ hs, placedCount_eq _ _ hr.1 hr.2, placedCount_eq _ _ hl.1 hl.2, ← remaining_on, hP,
+    List.map_append, JobsRunsFlow.FlowModel.placedCount_append]
+  omega
 
 theorem facts_of (prior done : Option Nat) (job : Nat) (later : List Nat) (g : GW m prior done (job :: later)) :
     m.Wr job ∧ (∀ p, prior = some p → m.Wr p ∧ p < job) ∧ (∀ k, done = some k → m.keyOf job ≠ some k) :=
@@ -429,46 +450,56 @@ theorem facts_of (prior done : Option Nat) (job : Nat) (later : List Nat) (g : G
   ⟨hj.1, fun p hp => ⟨g.1.2.1 p hp, hj.2.1 p hp⟩, hj.2.2⟩
 
 /-- The flows before the figure on golem-typeset's keys have the copy's
-    lines. -/
-theorem before_text (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (later : List Nat)
+    lines and figures. -/
+theorem before_content (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (later : List Nat)
     (g : GW m prior done (job :: later)) :
     textOf (beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job) =
-      textOf (beforeOn (m.flow t) (m.firstOf t) prior done job) := by
+        textOf (beforeOn (m.flow t) (m.firstOf t) prior done job) ∧
+      sourceFigs ((beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job).map Prod.snd) =
+        sourceFigs ((beforeOn (m.flow t) (m.firstOf t) prior done job).map Prod.snd) := by
   have hrel := rel_before (m.firstOf t job) _ _ (rel_remaining_of _ (m.firstOf t)
     (root_adr0352_i5_side_ca m hcont sd hsd hgap hlast t) prior done (side_anchors m sd t ok prior done g.1.2.1 g.2.2))
   rw [← (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).1]
-  exact (content_of_core _ _ (rel_core _ _ hrel).symm).1
+  exact content_of_core _ _ (rel_core _ _ hrel).symm
 
-/-- `pre` on golem-typeset's keys has the copy's lines. -/
-theorem pre_text (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
+theorem placedCount_retain (retain : List Flow → List Flow) (hret : ∀ fs, sourceText (retain fs) = sourceText fs)
+    (hretF : ∀ fs, sourceFigs (retain fs) = sourceFigs fs) (fs : List Flow) :
+    placedCount (retain fs) = placedCount fs := by
+  simp only [placedCount, hret, hretF]
+
+/-- `pre` on golem-typeset's keys places as many ids as the copy's. -/
+theorem pre_count (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (later : List Nat)
     (g : GW m prior done (job :: later)) :
-    sourceText (preK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t) prior done job) =
-      sourceText (m.pre itemOf retain t prior done job) := by
+    placedCount (preK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t) prior done job) =
+      placedCount (m.pre itemOf retain t prior done job) := by
   obtain ⟨hj, hp, hd⟩ := facts_of m prior done job later g
   unfold preK JobsRunsFlow.FlowModel.pre
   rw [beforeJob_on]
   cases hk : itemOf job with
   | none =>
-    simp only [hret]
-    exact before_text m ok hcont sd hsd hgap hlast hsdW t prior done job later g
+    have hb := before_content m ok hcont sd hsd hgap hlast hsdW t prior done job later g
+    rw [placedCount_retain _ (hret t) (hretF t), placedCount_retain _ (hret t) (hretF t)]
+    exact placedCount_eq _ _ hb.1 hb.2
   | some key =>
     have hkk : m.keyOf job = some key := by
       rcases hkey with h | h
       · rw [h job] at hk; cases hk
       · rw [← h]; exact hk
-    show textOf _ = textOf _
-    rw [(root_adr0352_i5_side_before m hcont sd hsd hgap hlast t ok prior done job key hj hp hd g.2.2 hkk).2.2.1,
-      (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).1]
+    have sb := root_adr0352_i5_side_before m hcont sd hsd hgap hlast t ok prior done job key hj hp hd g.2.2 hkk
+    show placedCount ((inside key _).map Prod.snd) = placedCount ((inside key _).map Prod.snd)
+    rw [placedCount_eq _ _ sb.2.2.1 sb.2.2.2.2.1, (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).1]
 
-/-- `before` on golem-typeset's keys has the copy's lines. -/
-theorem outside_text (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
+/-- `before` on golem-typeset's keys places as many ids as the copy's. -/
+theorem outside_count (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (later : List Nat)
     (g : GW m prior done (job :: later)) :
-    sourceText (beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t) prior done job) =
-      sourceText (m.before itemOf retain t prior done job) := by
+    placedCount (beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t) prior done job) =
+      placedCount (m.before itemOf retain t prior done job) := by
   obtain ⟨hj, hp, hd⟩ := facts_of m prior done job later g
   unfold beforeK JobsRunsFlow.FlowModel.before
   rw [beforeJob_on]
@@ -479,10 +510,9 @@ theorem outside_text (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = no
       rcases hkey with h | h
       · rw [h job] at hk; cases hk
       · rw [← h]; exact hk
-    simp only [hret]
-    show textOf _ = textOf _
-    rw [(root_adr0352_i5_side_before m hcont sd hsd hgap hlast t ok prior done job key hj hp hd g.2.2 hkk).2.2.2,
-      (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).1]
+    have sb := root_adr0352_i5_side_before m hcont sd hsd hgap hlast t ok prior done job key hj hp hd g.2.2 hkk
+    rw [placedCount_retain _ (hret t) (hretF t), placedCount_retain _ (hret t) (hretF t)]
+    rw [placedCount_eq _ _ sb.2.2.2.1 sb.2.2.2.2.2, (root_adr0352_i5_sideloop_left m ok sd t (hsdW t) prior done job later g).1]
 
 end
 
@@ -504,6 +534,7 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
       isContinued g = true)
     (hsdW : ∀ t i, sd t i ≠ i → m.Wr i)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (call : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → PartsCall α)
@@ -518,9 +549,9 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
     (callSize : ∀ t prior done job region origin t₁ index later,
       (call t prior done job region origin t₁ index later).Sized m.size)
     (verses : ∀ t prior done job, ((m.withShape t).run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
-      ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
+      ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ ((m.withShape t).run job (call t prior done job)).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ ((m.withShape t).run job (call t prior done job)).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (controls : ∀ t prior done job t₁ p index,
@@ -532,14 +563,14 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
     (hshape : SameKeys t m.shape)
     (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (hall : ∀ x, m.Wr x → x ∈ jobs)
-    (h0 : (text cursor).length = m.next)
+    (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t))
       (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
-        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)
@@ -575,23 +606,23 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
     (fun t prior done job later kt g hk => by
       dsimp only
       obtain ⟨hj, hp, hd⟩ := facts_of m prior done job later g
-      rw [hident, hpre, m.withShape_firstOf t kt, pre_text m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret t prior done job later g,
+      rw [hident, hpre, m.withShape_firstOf t kt, pre_count m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret hretF t prior done job later g,
         next_side m mok hcont sd hsd hgap hlast hsdW t prior done job later g]
-      exact m.root_adr0352_i5_flow_start mok itemOf retain hret t prior done job hj hp hd hk)
+      exact m.root_adr0352_i5_flow_start mok itemOf retain hret hretF t prior done job hj hp hd hk)
     (fun t prior next more key kt g hip hin => by
       dsimp only
       obtain ⟨hj, hp, _⟩ := facts_of m (some prior) none next more g
       obtain ⟨hwp, hlt⟩ := hp prior rfl
-      rw [hident, hpre, m.withShape_firstOf t kt, pre_text m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret t (some prior) none next more g,
+      rw [hident, hpre, m.withShape_firstOf t kt, pre_count m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret hretF t (some prior) none next more g,
         next_none m mok t _ (hside t)]
       exact m.root_adr0352_i5_flow_item mok itemOf retain key (keyed key prior hip) hcont t prior next hwp hj hlt hip hin)
     (fun t prior done job later key kt g hk => by
       dsimp only
       obtain ⟨hj, hp, hd⟩ := facts_of m prior done job later g
-      rw [hident, hpre, m.withShape_firstOf t kt, pre_text m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret t prior done job later g,
-        outside_text m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret t prior done job later g,
+      rw [hident, hpre, m.withShape_firstOf t kt, pre_count m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret hretF t prior done job later g,
+        outside_count m mok hcont sd hsd hgap hlast hsdW itemOf hkey retain hret hretF t prior done job later g,
         next_side m mok hcont sd hsd hgap hlast hsdW t prior done job later g]
-      exact m.root_adr0352_i5_flow_outside mok itemOf retain hret t prior done job key hj hp hd hk)
+      exact m.root_adr0352_i5_flow_outside mok itemOf retain hret hretF t prior done job key hj hp hd hk)
     (fun t key prior _ _ _ _ => rest_next _ _ _ key prior)
     (fun t prior done job later t₁ kt _ g => by
       dsimp only
@@ -640,7 +671,7 @@ theorem root_adr0352_i5_sideloop_values_inputs {σ U P δ : Type} [DecidableEq P
     (hgap : ∀ t i u n c, i < u → u < sd t i → m.emit t u n c = []) (hsdW : ∀ t i, sd t i ≠ i → m.Wr i)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option Composed) (s : St)
     (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (hall : ∀ x, m.Wr x → x ∈ jobs)
-    (h0 : (text cursor).length = m.next)
+    (h0 : idCount cursor = m.next)
     (h : jobsFromK (engineJobsT inner e (itemOfC retaining m.keyOf)
       (fun t => beforeK (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
         (rekey (sideFlow m sd t)) (m.firstOf t))
@@ -656,7 +687,7 @@ theorem root_adr0352_i5_sideloop_values_inputs {σ U P δ : Type} [DecidableEq P
         (fun t => beforeK (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
           (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
-        (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBaseK m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) sd
             unitAt startBreak keepAfter spanOf args
@@ -694,6 +725,8 @@ theorem root_adr0352_i5_sideloop_values_inputs {σ U P δ : Type} [DecidableEq P
     (root_adr0352_i5_inputs_hkey retaining m.keyOf) hcont sd hsd hgap hlast hsdW
     (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
     (root_adr0352_i5_inputs_hret retaining u slotIds defKey paths fuel (ownersC paths owner)
+      (fun t fs => root_adr0352_i5_inputs_owners_length (fun x => (paths x).head?) (owner t) fs))
+    (root_adr0352_i5_inputs_hretF retaining u slotIds defKey paths fuel (ownersC paths owner)
       (fun t fs => root_adr0352_i5_inputs_owners_length (fun x => (paths x).head?) (owner t) fs))
     after part
     (fun t prior done job region origin t₁ index later =>

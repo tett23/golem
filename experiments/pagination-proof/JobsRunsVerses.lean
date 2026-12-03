@@ -3,7 +3,7 @@
    numbers each verse line from its first id in the table the verse lines
    before it left (`bUnitFirsts updated`), and `stanza` returns the table of
    the verse lines it placed (`chosenBuilt`).  So the stanza adds lines
-   numbered on from the text at its cursor only where its table agrees with
+   numbered on from the ids placed at its cursor only where its table agrees with
    the cursor, and the premise `verses` of
    `root_adr0352_i5_flow_jobsFromT_base` is a theorem. -/
 import JobsRunsBase
@@ -145,16 +145,16 @@ end
 
 `A t n l` is what the stanza knows of the table `t` at a cursor whose text
 has the length `n`, with the indices `l` left.  A verse line composed at a
-cursor its table agrees with is numbered on from the text there (`hP`),
+cursor its table agrees with is numbered on from the ids placed there (`hP`),
 updating the table with it moves the agreement past it (`hu`), and the
 fallback adds lines so and returns a table that agrees with the cursor it
 leaves (`hf`). -/
 
-/-- Each trial adds lines numbered on from the text at the cursor, and its
+/-- Each trial adds lines numbered on from the ids placed at the cursor, and its
     table agrees with the cursor it leaves. -/
 def TrialsOk {σ : Type} (A : σ → Nat → List Nat → Prop) (cursor : St) (indices later : List Nat)
     (trials : List (σ × St)) : Prop :=
-  ∀ n tc, trials.get? n = some tc → Counts cursor tc.2 ∧ A tc.1 (text tc.2).length (indices.drop (n + 1) ++ later)
+  ∀ n tc, trials.get? n = some tc → CountsN cursor tc.2 ∧ A tc.1 (idCount tc.2) (indices.drop (n + 1) ++ later)
 
 theorem getElem?_getT {β : Type} (l : List β) (n : Nat) : l[n]? = l.get? n := by
   unfold getElem?
@@ -163,13 +163,13 @@ theorem getElem?_getT {β : Type} (l : List β) (n : Nat) : l[n]? = l.get? n := 
   · rename_i h; rw [List.get?_len_le (by omega)]
 
 theorem tryVersesT_ok {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ) (A : σ → Nat → List Nat → Prop)
-    (hP : ∀ t c i l, A t (text c).length (i :: l) →
-      lineIds ((v.beside t).compose c i) = ids (text c).length ((v.beside t).compose c i).length)
-    (hu : ∀ t c i l, A t (text c).length (i :: l) →
-      A (v.update t c i) ((text c).length + ((v.beside t).compose c i).length) l)
+    (hP : ∀ t c i l, A t (idCount c) (i :: l) →
+      lineIds ((v.beside t).compose c i) = ids (idCount c) ((v.beside t).compose c i).length)
+    (hu : ∀ t c i l, A t (idCount c) (i :: l) →
+      A (v.update t c i) (idCount c + ((v.beside t).compose c i).length) l)
     (later : List Nat) :
     ∀ (indices : List Nat) (t : σ) (cursor : St) (trials : List (σ × St)),
-      A t (text cursor).length (indices ++ later) →
+      A t (idCount cursor) (indices ++ later) →
       tryVersesT env region v t cursor indices = .ok trials → TrialsOk A cursor indices later trials
   | [], t, cursor, trials, _, h => by
     unfold tryVersesT at h
@@ -188,9 +188,9 @@ theorem tryVersesT_ok {σ : Type} (env : Env) (region : Region) (v : VerseArgs �
           injection h with h; subst h
           have a := trialWrap_placed_step env region none ⟨1, 1, false⟩ true cursor _ count placed relaxed hm
           rw [hc.1, List.take_length, hP t cursor index _ ha] at a
-          have c0 : Counts cursor placed := ⟨_, a⟩
-          have a0 : A (v.update t cursor index) (text placed).length (rest ++ later) := by
-            rw [a.1, List.length_append, ids_length]; exact hu t cursor index _ ha
+          have c0 : CountsN cursor placed := ⟨_, a⟩
+          have a0 : A (v.update t cursor index) (idCount placed) (rest ++ later) := by
+            rw [idCount_step a, ids_length]; exact hu t cursor index _ ha
           have ih := tryVersesT_ok env region v A hP hu later rest _ placed more a0 e
           intro n tc en
           cases n with
@@ -204,26 +204,26 @@ theorem tryVersesT_ok {σ : Type} (env : Env) (region : Region) (v : VerseArgs �
       · injection h with h; subst h; intro n tc e; simp at e
     · injection h with h; subst h; intro n tc e; simp at e
 
-/-- `stanza` and `accept` with the table add lines numbered on from the text
+/-- `stanza` and `accept` with the table add lines numbered on from the ids placed
     at their cursor and return a table that agrees with the cursor they
     leave, when the table agrees with the cursor at the start. -/
 theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ) (A : σ → Nat → List Nat → Prop)
-    (hP : ∀ t c i l, A t (text c).length (i :: l) →
-      lineIds ((v.beside t).compose c i) = ids (text c).length ((v.beside t).compose c i).length)
-    (hu : ∀ t c i l, A t (text c).length (i :: l) →
-      A (v.update t c i) ((text c).length + ((v.beside t).compose c i).length) l)
-    (hf : ∀ t i l c t' s, A t (text c).length (i :: l) → v.fallback t i l c = .ok (t', s) →
-      Counts c s ∧ A t' (text s).length l)
+    (hP : ∀ t c i l, A t (idCount c) (i :: l) →
+      lineIds ((v.beside t).compose c i) = ids (idCount c) ((v.beside t).compose c i).length)
+    (hu : ∀ t c i l, A t (idCount c) (i :: l) →
+      A (v.update t c i) (idCount c + ((v.beside t).compose c i).length) l)
+    (hf : ∀ t i l c t' s, A t (idCount c) (i :: l) → v.fallback t i l c = .ok (t', s) →
+      CountsN c s ∧ A t' (idCount s) l)
     (hh : ∀ t i r l s, Step s ((v.beside t).hold i r l s) [] []) : ∀ m,
     (∀ later keep isStart t cursor indices t' s, (indices.length, keepRank keep, rank cursor, 1, 0) = m →
-      A t (text cursor).length (indices ++ later) →
+      A t (idCount cursor) (indices ++ later) →
       stanzaT env region v later keep isStart t cursor indices = .ok (t', s) →
-      Counts cursor s ∧ A t' (text s).length later) ∧
+      CountsN cursor s ∧ A t' (idCount s) later) ∧
     (∀ later keep isStart t cursor indices trials count problems t' s,
       (indices.length, keepRank keep, rank cursor, 0, count) = m →
-      A t (text cursor).length (indices ++ later) → TrialsOk A cursor indices later trials →
+      A t (idCount cursor) (indices ++ later) → TrialsOk A cursor indices later trials →
       acceptT env region v later keep isStart t cursor indices trials count problems = .ok (t', s) →
-      Counts cursor s ∧ A t' (text s).length later) := by
+      CountsN cursor s ∧ A t' (idCount s) later) := by
   intro m
   induction m using lex5_wf.induction with
   | _ m ih =>
@@ -234,7 +234,7 @@ theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ)
     | nil =>
       simp only [stanzaT, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨e1, e2⟩ := h; subst e1; subst e2
-      exact ⟨Counts.ofStep (step_checkWaits cursor), by rw [text_of_step (step_checkWaits cursor)]; exact ha⟩
+      exact ⟨CountsN.ofStep (step_checkWaits cursor), by rw [idCount_of_step (step_checkWaits cursor)]; exact ha⟩
     | cons firstIndex rest =>
       rw [stanzaT] at h
       split at h
@@ -245,20 +245,20 @@ theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ)
             lex5lt ((firstIndex :: rest).length, keepRank keep', rank cursor', 1, 0)
               ((firstIndex :: rest).length, keepRank keep, rank cursor, 1, 0) →
             stanzaT env region v later keep' isStart t cursor' (firstIndex :: rest) = .ok (t', s) →
-            Counts cursor s ∧ A t' (text s).length later := by
+            CountsN cursor s ∧ A t' (idCount s) later := by
           intro keep' cursor' st dec e
           obtain ⟨c1, a1⟩ := (ih _ dec).1 later keep' isStart t cursor' _ t' s rfl
-            (by rw [text_of_step st]; exact ha) e
-          exact ⟨(Counts.ofStep st).trans c1, a1⟩
+            (by rw [idCount_of_step st]; exact ha) e
+          exact ⟨(CountsN.ofStep st).trans c1, a1⟩
         have moved : empty cursor = false →
             stanzaT env region v later keep isStart t (moveCursor env region cursor) (firstIndex :: rest) = .ok (t', s) →
-            Counts cursor s ∧ A t' (text s).length later := fun e =>
+            CountsN cursor s ∧ A t' (idCount s) later := fun e =>
           again keep _ (step_moveCursor env region cursor) (by
             apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left
             exact I4_moveCursor_rank env region cursor (Or.inl e))
         have accepted : ∀ count problems,
             acceptT env region v later keep isStart t cursor (firstIndex :: rest) trials count problems = .ok (t', s) →
-            Counts cursor s ∧ A t' (text s).length later := fun count problems e =>
+            CountsN cursor s ∧ A t' (idCount s) later := fun count problems e =>
           (ih _ (by apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)).2
             later keep isStart t cursor _ trials count problems t' s rfl ha hc e
         dsimp only at h
@@ -296,10 +296,10 @@ theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ)
         have hd : indices.drop (count - 1 + 1) = indices.drop count := by
           congr 1; omega
         rw [hd] at ap
-        have sw : Counts cursor { chosen.2 with unmet := chosen.2.unmet ++ problems } :=
-          cp.trans (Counts.ofStep (step_unmet chosen.2 _))
-        have tw : (text { chosen.2 with unmet := chosen.2.unmet ++ problems }).length = (text chosen.2).length :=
-          text_of_step (step_unmet chosen.2 _)
+        have sw : CountsN cursor { chosen.2 with unmet := chosen.2.unmet ++ problems } :=
+          cp.trans (CountsN.ofStep (step_unmet chosen.2 _))
+        have tw : idCount { chosen.2 with unmet := chosen.2.unmet ++ problems } = idCount chosen.2 :=
+          idCount_of_step (step_unmet chosen.2 _)
         dsimp only at h
         split at h
         · rename_i hr
@@ -309,23 +309,23 @@ theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ)
             | cons x xs => rw [e] at hr; simp [List.isEmpty] at hr
           rw [hnil, List.nil_append] at ap
           have held : ∀ (r : Nat) (l : Bool),
-              Counts cursor
+              CountsN cursor
                 (if (v.beside chosen.1).holds (indices.getLast?.getD 0) then
                   (v.beside chosen.1).hold (indices.getLast?.getD 0) r l
                     (checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
                  else checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems }) ∧
-              A chosen.1 (text (if (v.beside chosen.1).holds (indices.getLast?.getD 0) then
+              A chosen.1 (idCount (if (v.beside chosen.1).holds (indices.getLast?.getD 0) then
                   (v.beside chosen.1).hold (indices.getLast?.getD 0) r l
                     (checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
-                 else checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })).length later := by
+                 else checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })) later := by
             intro r l
-            have sc := Counts.ofStep (step_checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
-            have tc := text_of_step (step_checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
+            have sc := CountsN.ofStep (step_checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
+            have tc := idCount_of_step (step_checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
             split
             · have hs := hh chosen.1 (indices.getLast?.getD 0) r l
                 (checkWaits { chosen.2 with unmet := chosen.2.unmet ++ problems })
-              refine ⟨(sw.trans sc).trans (Counts.ofStep hs), ?_⟩
-              rw [text_of_step hs, tc, tw]; exact ap
+              refine ⟨(sw.trans sc).trans (CountsN.ofStep hs), ?_⟩
+              rw [idCount_of_step hs, tc, tw]; exact ap
             · exact ⟨sw.trans sc, by rw [tc, tw]; exact ap⟩
           split at h
           · cases h
@@ -343,16 +343,16 @@ theorem stanzaT_inv {σ : Type} (env : Env) (region : Region) (v : VerseArgs σ)
                     apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left
                     exact I4_moveCursor_rank env region cursor (Or.inl e))).1
                     later keep isStart t _ indices t' s rfl
-                    (by rw [text_of_step (step_moveCursor env region cursor)]; exact ha) h
-                  exact ⟨(Counts.ofStep (step_moveCursor env region cursor)).trans c1, a1⟩
+                    (by rw [idCount_of_step (step_moveCursor env region cursor)]; exact ha) h
+                  exact ⟨(CountsN.ofStep (step_moveCursor env region cursor)).trans c1, a1⟩
                 · injection h with h; injection h with e1 e2; subst e1; subst e2; exact held _ _
         · rename_i hr
           have hne : indices.length ≠ 0 := by
             intro e; rw [List.length_eq_zero.mp e] at hr; simp [List.isEmpty] at hr
           have sm := step_moveCursor env region { chosen.2 with unmet := chosen.2.unmet ++ problems }
           obtain ⟨c1, a1⟩ := (ih _ (by apply Prod.Lex.left; simp; omega)).1 later keep false chosen.1 _
-            (indices.drop count) t' s rfl (by rw [text_of_step sm, tw]; exact ap) h
-          exact ⟨(sw.trans (Counts.ofStep sm)).trans c1, a1⟩
+            (indices.drop count) t' s rfl (by rw [idCount_of_step sm, tw]; exact ap) h
+          exact ⟨(sw.trans (CountsN.ofStep sm)).trans c1, a1⟩
 
 /-! ### The keys the stanza hands on
 
@@ -576,7 +576,7 @@ theorem invAfter_adjust (r : EngineRun α) (ok : r.Ok) (region : Region) (origin
     rw [after_advance r ok t change before i typed keys, rows, hf]
 
 /-- The premises of `stanzaT_inv` for golem-typeset: the verse line is
-    numbered on from the text at a cursor its table agrees with, the update
+    numbered on from the ids placed at a cursor its table agrees with, the update
     moves `InvAfter` past it, the fallback keeps it, and the hold places
     nothing. -/
 theorem root_adr0352_i5_engine_verses (r fb : EngineRun α) (ok : r.Ok) (fok : fb.Ok)
@@ -585,11 +585,11 @@ theorem root_adr0352_i5_engine_verses (r fb : EngineRun α) (ok : r.Ok) (fok : f
     (follows : (Nat → Option α) → Nat → List Nat → St → Nat → Except Failure (Nat × Bool × Bool))
     (hh : ∀ t i req l s, Step s ((b t).hold i req l s) [] [])
     (t : Nat → Option α) (index : Nat) (later : List Nat) (c : St) (t' : Nat → Option α) (s : St)
-    (hi : r.InvAfter t (text c).length (index :: later))
+    (hi : r.InvAfter t (idCount c) (index :: later))
     (h : engineStanza r fb e region origin b follows t index later c = .ok (t', s)) :
-    Counts c s ∧ r.InvAfter t' (text s).length (verseSpan (b t) index later).2 := by
-  have hP : ∀ t c i l, r.InvAfter t (text c).length (i :: l) →
-      lineIds (verseLines r region origin t c i) = ids (text c).length (verseLines r region origin t c i).length := by
+    CountsN c s ∧ r.InvAfter t' (idCount s) (verseSpan (b t) index later).2 := by
+  have hP : ∀ t c i l, r.InvAfter t (idCount c) (i :: l) →
+      lineIds (verseLines r region origin t c i) = ids (idCount c) (verseLines r region origin t c i).length := by
     intro t c i l hi
     obtain ⟨ho, _, _, hf⟩ := engine_inv_owned r ok region origin t _ i l hi.1
     have hb := root_adr0352_i5_engine_breaker_hb (verseCall r region origin t i).compose
@@ -599,28 +599,28 @@ theorem root_adr0352_i5_engine_verses (r fb : EngineRun α) (ok : r.Ok) (fok : f
     simp only [verseLines, List.length_map]
     rw [hb, Nat.add_zero]
     exact congrArg (fun x => ids x _) hf
-  have hu : ∀ t c i l, r.InvAfter t (text c).length (i :: l) →
+  have hu : ∀ t c i l, r.InvAfter t (idCount c) (i :: l) →
       r.InvAfter (adjustBeside ((verseCall r region origin t i).combine c [] [] 0) i t)
-        ((text c).length + (verseLines r region origin t c i).length) l := by
+        (idCount c + (verseLines r region origin t c i).length) l := by
     intro t c i l hi
     refine invAfter_adjust r ok region origin t _ _ _ i l (fun v => ?_) hi
     simp only [verseLines, List.length_map, engineBreaker, renumber_length]
     exact ((ok.size region origin t i []).1 c [] [] 0 v).trans (Nat.zero_add _)
-  have hf : ∀ t i l c t' s, r.InvAfter t (text c).length (i :: l) →
+  have hf : ∀ t i l c t' s, r.InvAfter t (idCount c) (i :: l) →
       (engineVerseArgs r fb e region origin b follows).fallback t i l c = .ok (t', s) →
-      Counts c s ∧ r.InvAfter t' (text s).length l := by
+      CountsN c s ∧ r.InvAfter t' (idCount s) l := by
     intro t i l c t' s hi h
     have eqInv : ∀ x n l, fb.InvAfter x n l = r.InvAfter x n l := by intro x n l; rw [same]; rfl
-    have hi' : fb.InvAfter t (text c).length (i :: l) := by rw [eqInv]; exact hi
+    have hi' : fb.InvAfter t (idCount c) (i :: l) := by rw [eqInv]; exact hi
     simp only [engineVerseArgs] at h
     split at h
     · rename_i s' hp
       injection h with h; injection h with e1 e2; subst e1; subst e2
       have an := root_adr0352_i5_engine_next_after fb fok e region origin t i l c s' hi' hp
-      refine ⟨root_adr0352_i5_engine_paragraph_inv fb fok e region origin t i l c s' hi'.1 hp, ?_⟩
+      refine ⟨root_adr0352_i5_engine_paragraph_invN fb fok e region origin t i l c s' hi'.1 hp, ?_⟩
       rw [eqInv] at an; exact an
     · cases h
-  have hi2 : r.InvAfter t (text c).length ((verseSpan (b t) index later).1 ++ (verseSpan (b t) index later).2) := by
+  have hi2 : r.InvAfter t (idCount c) ((verseSpan (b t) index later).1 ++ (verseSpan (b t) index later).2) := by
     rw [verseSpan_append]; exact hi
   exact (stanzaT_inv e region (engineVerseArgs r fb e region origin b follows) r.InvAfter hP hu hf
     (fun t => hh t) _).1 _ _ true t c _ t' s rfl hi2 h
@@ -678,6 +678,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
@@ -688,7 +689,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
     (typed : ∀ k, (m.shape k).isSome = true → m.current k = some .paragraph)
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
     (hshape : SameKeys t m.shape)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
@@ -697,7 +698,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
           (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
             (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u))
@@ -708,7 +709,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
             (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s :=
-  root_adr0352_i5_flow_jobsFromT_base inner hi e m mok itemOf hkey hcont retain hret after part combine hcomb
+  root_adr0352_i5_flow_jobsFromT_base inner hi e m mok itemOf hkey hcont retain hret hretF after part combine hcomb
     callArgs unitAt startBreak keepAfter spanOf args hfig (baseVerses m combine callArgs keepAfter spanOf args e)
     (fun t prior done job rok region origin t₁ index later c t' s hi h =>
       root_adr0352_i5_engine_verses _ ((m.withShape t).run job (fun region origin t₁ index later =>

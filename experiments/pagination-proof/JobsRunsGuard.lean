@@ -25,17 +25,17 @@ structure JobsStepsG {σ : Type} (j : JobsT σ) (P : JobPiece → St → List Na
   inItem : ∀ t prior next more key n, j.itemOf prior = some key → j.itemOf next = some key →
     A t (some prior) none (next :: more) n →
     H t (some prior) none next more n
-  outside : ∀ t prior done job rest key c s, j.itemOf job = some key → A t prior done (job :: rest) (text c).length →
+  outside : ∀ t prior done job rest key c s, j.itemOf job = some key → A t prior done (job :: rest) (idCount c) →
     j.outside t prior done job c = .ok s →
-    ∃ u, P (.outside prior done job) c u ∧ Step c s u.1 u.2 ∧ H t prior done job rest (text s).length
-  run : ∀ t prior done job rest c t' s, H t prior done job rest (text c).length →
+    ∃ u, P (.outside prior done job) c u ∧ Step c s u.1 u.2 ∧ H t prior done job rest (idCount s)
+  run : ∀ t prior done job rest c t' s, H t prior done job rest (idCount c) →
     j.run t prior done job c = .ok (t', s) →
-    ∃ u, P (.run prior done job) c u ∧ Step c s u.1 u.2 ∧ A t' (some job) none rest (text s).length
+    ∃ u, P (.run prior done job) c u ∧ Step c s u.1 u.2 ∧ A t' (some job) none rest (idCount s)
   itemRest : ∀ t key prior later c s, j.itemOf prior = some key →
     (∀ x, later.head? = some x → j.itemOf x ≠ some key) →
-    A t (some prior) none later (text c).length → j.itemRest t key prior c = .ok s →
-    ∃ u, P (.rest key prior) c u ∧ Step c s u.1 u.2 ∧ A t (some prior) (some key) later (text s).length
-  finish : ∀ t prior done c s, A t prior done [] (text c).length → j.finish t prior done c = .ok s →
+    A t (some prior) none later (idCount c) → j.itemRest t key prior c = .ok s →
+    ∃ u, P (.rest key prior) c u ∧ Step c s u.1 u.2 ∧ A t (some prior) (some key) later (idCount s)
+  finish : ∀ t prior done c s, A t prior done [] (idCount c) → j.finish t prior done c = .ok s →
     ∃ u, P (.finish prior done) c u ∧ Step c s u.1 u.2
   retain : ∀ {α : Type} (t : σ) (trial : St → Except Failure (α × St)) (at' : St) (r : α × St),
     j.retain t trial at' = .ok r → ∃ s r', trial s = .ok r' ∧ r'.1 = r.1 ∧ Step at' s [] [] ∧ Step r'.2 r.2 [] []
@@ -47,10 +47,10 @@ theorem I5_itemJobsT_stepsG {σ : Type} (j : JobsT σ) (P : JobPiece → St → 
     (H : σ → Option Nat → Option Nat → Nat → List Nat → Nat → Prop)
     (hj : JobsStepsG j P A H) (key : Nat) :
     ∀ (later : List Nat) (prior : Nat) (t : σ) (cursor : St) (r : (σ × Nat × {l : List Nat // l.length ≤ later.length}) × St),
-    j.itemOf prior = some key → A t (some prior) none later (text cursor).length →
+    j.itemOf prior = some key → A t (some prior) none later (idCount cursor) →
     itemJobsT j key prior t cursor later = .ok r →
     (∃ ts, PieceSteps P cursor (itemPieces j.shape key prior later) ts r.2) ∧
-      A r.1.1 (some r.1.2.1) (some key) r.1.2.2.val (text r.2).length
+      A r.1.1 (some r.1.2.1) (some key) r.1.2.2.val (idCount r.2)
   | [], prior, t, cursor, r, hp, ha, h => by
     unfold itemJobsT itemEndT at h
     split at h
@@ -94,7 +94,7 @@ theorem I5_jobsFromT_stepsG {σ : Type} (j : JobsT σ) (P : JobPiece → St → 
     (A : σ → Option Nat → Option Nat → List Nat → Nat → Prop)
     (H : σ → Option Nat → Option Nat → Nat → List Nat → Nat → Prop)
     (hj : JobsStepsG j P A H) (prior done : Option Nat) (t : σ) (cursor : St) (jobs : List Nat) (t' : σ) (s : St)
-    (ha : A t prior done jobs (text cursor).length) (h : jobsFromT j prior done t cursor jobs = .ok (t', s)) :
+    (ha : A t prior done jobs (idCount cursor)) (h : jobsFromT j prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps P cursor (jobPieces j.shape prior done jobs) ts s := by
   match jobs with
   | [] =>
@@ -126,13 +126,13 @@ theorem I5_jobsFromT_stepsG {σ : Type} (j : JobsT σ) (P : JobPiece → St → 
           split at ht
           · cases ht
           · rename_i first firstCursor hrun
-            have hh0 : H t prior done job rest (text s0).length := by rw [text_of_step m0]; exact hh
+            have hh0 : H t prior done job rest (idCount s0) := by rw [idCount_of_step m0]; exact hh
             obtain ⟨ur, pr, sr, ar⟩ := hj.run _ _ _ _ _ _ _ _ hh0 hrun
             obtain ⟨⟨ti, ci⟩, ai⟩ := I5_itemJobsT_stepsG j P A H hj key rest job first firstCursor r' hkey ar ht
             have fig := itemJobsT_figures j key job first firstCursor rest r' ht
             rw [hv] at fig ai
-            have ai' : A placedT (some lastJob) (some key) left (text pc).length := by
-              have e1 := text_of_step m1
+            have ai' : A placedT (some lastJob) (some key) left (idCount pc) := by
+              have e1 := idCount_of_step m1
               simp only at e1 ai
               rw [← e1] at ai; exact ai
             obtain ⟨tj, cj⟩ := I5_jobsFromT_stepsG j P A H hj (some lastJob) (some key) placedT pc left t' s ai' h
@@ -177,26 +177,26 @@ theorem root_adr0352_i5_engine_jobsFromT_stepsG {σ : Type} (inner : Inner) (hi 
     (gend : ∀ prior key later, itemOf prior = some key → (∀ x, later.head? = some x → itemOf x ≠ some key) →
       G (some prior) none later → G (some prior) (some key) later)
     (hstart : ∀ t prior done job later, G prior done (job :: later) → itemOf job = none →
-      ident t prior done job = nextFirst t prior done + (sourceText (pre t prior done job)).length)
+      ident t prior done job = nextFirst t prior done + placedCount (pre t prior done job))
     (hitem : ∀ t prior next more key, G (some prior) none (next :: more) → itemOf prior = some key →
       itemOf next = some key →
-      ident t (some prior) none next = nextFirst t (some prior) none + (sourceText (pre t (some prior) none next)).length)
+      ident t (some prior) none next = nextFirst t (some prior) none + placedCount (pre t (some prior) none next))
     (houtside : ∀ t prior done job later key, G prior done (job :: later) → itemOf job = some key →
-      ident t prior done job = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (pre t prior done job)).length)
+      ident t prior done job = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (pre t prior done job))
     (hrest : ∀ t key prior later, G (some prior) none later → itemOf prior = some key →
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
     (hr : ∀ t prior done job later c t' s, G prior done (job :: later) →
-      ident t prior done job = (text c).length + (sourceText (pre t prior done job)).length →
+      ident t prior done job = idCount c + placedCount (pre t prior done job) →
       run t prior done job c = .ok (t', s) →
-      ∃ u, R t prior done job c u ∧ Step c s u.1 u.2 ∧ nextFirst t' (some job) none = (text s).length)
+      ∃ u, R t prior done job c u ∧ Step c s u.1 u.2 ∧ nextFirst t' (some job) none = idCount s)
     (prior done : Option Nat) (t : σ) (cursor : St) (jobs : List Nat) (t' : σ) (s : St)
-    (g0 : G prior done jobs) (h0 : nextFirst t prior done = (text cursor).length)
+    (g0 : G prior done jobs) (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after run part) prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after R) cursor
       (jobPieces (engineJobsT inner e itemOf before rest after run part).shape prior done jobs) ts s := by
   refine I5_jobsFromT_stepsG _ _ (fun t prior done jobs n => nextFirst t prior done = n ∧ G prior done jobs)
-    (fun t prior done job later n => ident t prior done job = n + (sourceText (pre t prior done job)).length ∧
+    (fun t prior done job later n => ident t prior done job = n + placedCount (pre t prior done job) ∧
       G prior done (job :: later))
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ prior done t cursor jobs t' s ⟨h0, g0⟩ h
   · intro t prior done job later n hk ⟨ha, g⟩
@@ -206,14 +206,14 @@ theorem root_adr0352_i5_engine_jobsFromT_stepsG {σ : Type} (inner : Inner) (hi 
   · intro t prior done job later key c s hk ⟨ha, g⟩ ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ?_, g⟩
-    rw [houtside t prior done job later key g hk, ha, st.1, List.length_append]
+    rw [houtside t prior done job later key g hk, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done job later c t' s ⟨ha, g⟩ hrun
     obtain ⟨u, p, st, n⟩ := hr t prior done job later c t' s g ha hrun
     exact ⟨u, ⟨t, p⟩, st, n, gnext prior done job later g⟩
   · intro t key prior later c s hp hh ⟨ha, g⟩ ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ?_, gend prior key later hp hh g⟩
-    rw [hrest t key prior later g hp, ha, st.1, List.length_append]
+    rw [hrest t key prior later g hp, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done c s _ ho
     exact ⟨_, ⟨t, rfl⟩, step_placeAll inner hi e c _ s ho⟩
   · intro α t trial at' r h
@@ -231,9 +231,9 @@ theorem root_adr0352_i5_engine_jobsFromT_afterG {α : Type} (inner : Inner) (hi 
     (r : (Nat → Option α) → Option Nat → Option Nat → Nat → EngineRun α)
     (base : (Nat → Option α) → Option Nat → Option Nat → Nat → RunAtT (Nat → Option α))
     (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
-      (r t prior done job).InvAfter t₁ (text c).length (index :: later) →
+      (r t prior done job).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ (r t prior done job).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ (r t prior done job).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -250,25 +250,25 @@ theorem root_adr0352_i5_engine_jobsFromT_afterG {α : Type} (inner : Inner) (hi 
     (gend : ∀ prior key later, itemOf prior = some key → (∀ x, later.head? = some x → itemOf x ≠ some key) →
       G (some prior) none later → G (some prior) (some key) later)
     (hstart : ∀ t prior done job later, G prior done (job :: later) → itemOf job = none →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (base t prior done job).pre)
     (hitem : ∀ t prior next more key, G (some prior) none (next :: more) → itemOf prior = some key →
       itemOf next = some key →
       (base t (some prior) none next).ident =
-        nextFirst t (some prior) none + (sourceText (base t (some prior) none next).pre).length)
+        nextFirst t (some prior) none + placedCount (base t (some prior) none next).pre)
     (houtside : ∀ t prior done job later key, G prior done (job :: later) → itemOf job = some key →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (base t prior done job).pre)
     (hrest : ∀ t key prior later, G (some prior) none later → itemOf prior = some key →
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
     (hafter : ∀ t prior done job later t₁, G prior done (job :: later) →
       nextFirst t₁ (some job) none = (r t prior done job).after t₁)
     (prior done : Option Nat) (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (g0 : G prior done jobs) (h0 : nextFirst t prior done = (text cursor).length)
+    (g0 : G prior done jobs) (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after
-        (fun t prior done job c u => runPlacedT ((r t prior done job).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedTN ((r t prior done job).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf before rest after
         (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c)
         part).shape prior done jobs) ts s :=

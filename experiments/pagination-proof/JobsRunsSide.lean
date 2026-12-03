@@ -57,10 +57,15 @@ theorem root_adr0352_i5_side_ca_before (M : List (Option Nat × Flow)) (first : 
         sourceFigs ((beforeOn M first prior done job).map Prod.snd) ∧
       textOf (inside key (beforeOn (rekey M) first prior done job)) = textOf (inside key (beforeOn M first prior done job)) ∧
       textOf (outside key (beforeOn (rekey M) first prior done job)) =
-        textOf (outside key (beforeOn M first prior done job)) := by
+        textOf (outside key (beforeOn M first prior done job)) ∧
+      sourceFigs ((inside key (beforeOn (rekey M) first prior done job)).map Prod.snd) =
+        sourceFigs ((inside key (beforeOn M first prior done job)).map Prod.snd) ∧
+      sourceFigs ((outside key (beforeOn (rekey M) first prior done job)).map Prod.snd) =
+        sourceFigs ((outside key (beforeOn M first prior done job)).map Prod.snd) := by
   obtain ⟨hx, hi, ho⟩ := core_inside_of M first hca prior done hanc (first job) key w more hw hwk
   obtain ⟨h1, h2⟩ := content_of_core _ _ hx.symm
-  exact ⟨h1, h2, (content_of_core _ _ hi.symm).1, (content_of_core _ _ ho.symm).1⟩
+  exact ⟨h1, h2, (content_of_core _ _ hi.symm).1, (content_of_core _ _ ho.symm).1, (content_of_core _ _ hi.symm).2,
+    (content_of_core _ _ ho.symm).2⟩
 
 /-! ### The decisions read only the keys of the `FWrapped` flows
 
@@ -573,7 +578,11 @@ theorem root_adr0352_i5_side_before (prior done : Option Nat) (job key : Nat) (h
       textOf (inside key (beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job)) =
         textOf (inside key (beforeOn (sideFlow m sd t) (m.firstOf t) prior done job)) ∧
       textOf (outside key (beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job)) =
-        textOf (outside key (beforeOn (sideFlow m sd t) (m.firstOf t) prior done job)) := by
+        textOf (outside key (beforeOn (sideFlow m sd t) (m.firstOf t) prior done job)) ∧
+      sourceFigs ((inside key (beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job)).map Prod.snd) =
+        sourceFigs ((inside key (beforeOn (sideFlow m sd t) (m.firstOf t) prior done job)).map Prod.snd) ∧
+      sourceFigs ((outside key (beforeOn (rekey (sideFlow m sd t)) (m.firstOf t) prior done job)).map Prod.snd) =
+        sourceFigs ((outside key (beforeOn (sideFlow m sd t) (m.firstOf t) prior done job)).map Prod.snd) := by
   obtain ⟨w, more, hat, hwk, _⟩ := at_same m ok t (sideFlow m sd t) (root_adr0352_i5_side_sameW m sd t).1
     prior done job hj hp hd
   exact root_adr0352_i5_side_ca_before _ _ (root_adr0352_i5_side_ca m hcont sd hsd hgap hlast t) prior done
@@ -646,7 +655,7 @@ theorem root_adr0352_i5_side_values_inputs {σ U P δ : Type} [DecidableEq P] [D
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (M : (Nat → Option Composed) → List (Option Nat × Flow)) (hM : ∀ t, SameW (m.flow t) (M t))
     (cursor : St) (jobs : List Nat) (t' : Nat → Option Composed) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromK (engineJobsT inner e (itemOfC retaining m.keyOf)
       (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
@@ -659,7 +668,7 @@ theorem root_adr0352_i5_side_values_inputs {σ U P δ : Type} [DecidableEq P] [D
       part) (keyAtM m M retaining) (nextM m M) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args

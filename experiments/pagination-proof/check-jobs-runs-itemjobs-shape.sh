@@ -22,7 +22,7 @@ while IFS= read -r line; do
 done <<'EOF2'
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
-    | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfImageLines pf + pfCaptionSpan pf == 0) ->
+    | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfLines pf == 0) ->
         nb {nuErrors = nuErrors nb <> ferrs}
   Just ex
     | null ferrs ->
