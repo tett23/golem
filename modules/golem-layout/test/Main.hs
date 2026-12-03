@@ -59,6 +59,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import InseparableSpec (inseparableTests)
+import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
 import KnuthPlassReference
 import LangSpec (langTests)
@@ -89,7 +90,6 @@ import Test.Tasty
 import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog (testProperty)
 import TrackingBoxesSpec qualified
-import InsideTrackingSpec qualified
 import UnbreakablePairsSpec (unbreakablePairsTests)
 import UnbreakableSpacingSpec (unbreakableSpacingTests)
 import UrlBreakSpec (urlBreakTests)
