@@ -1187,9 +1187,9 @@ captionTests =
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             TIO.readFile (tmp </> "build/html/style.css")
       a <- css "font = \"caption\"\nsize = \"8pt\"\n"
-      assertBool (T.unpack a) ("figcaption { font-family: \"golem-caption-latin\", serif; font-size: 0.8em; }" `T.isInfixOf` a)
+      assertBool (T.unpack a) ("figcaption, table > caption { font-family: \"golem-caption-latin\", serif; font-size: 0.8em; }" `T.isInfixOf` a)
       b <- css "size = \"0.85zw\"\n"
-      assertBool (T.unpack b) ("figcaption { font-size: 0.85em; }" `T.isInfixOf` b),
+      assertBool (T.unpack b) ("figcaption, table > caption { font-size: 0.85em; }" `T.isInfixOf` b),
     testCase "a font size in CSS is relative to the grid's size, or in pt without a page" $ do
       let styleOf src = either (\ds -> assertFailure (show ds) >> error "unreachable") pure (parseStyle (FileId 0) src)
           dim t = fromMaybe (Abs 0) (parseDim t)

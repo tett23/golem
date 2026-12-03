@@ -50,7 +50,7 @@ application/epub+zip
 </nav>
 </body>
 </html>
-== OEBPS/style.css (deflate, time 315532800, 3573 bytes)
+== OEBPS/style.css (deflate, time 315532800, 3625 bytes)
 body { font-family: serif; }
 body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 pre, code { font-family: monospace; }
@@ -78,6 +78,7 @@ rt { ruby-align: space-around; }
 ruby.mono rt { ruby-align: center; }
 .sidenote { font-size: 0.85em; }
 @media (min-width: 60em) { .sidenote { float: right; clear: right; width: 14em; margin-right: -16em; } }
+figcaption .para, caption .para { display: block; }
 p { padding-inline-start: 0; text-indent: 1em; }
 p.ps-box { padding-inline-start: 0; text-indent: 0; }
 p.ps-caption { padding-inline-start: 0; text-indent: 0; }
@@ -157,7 +158,7 @@ code { padding-inline: 0.25em; }
 </nav>
 </body>
 </html>
-== OEBPS/chapters/01.xhtml (deflate, time 315532800, 8619 bytes)
+== OEBPS/chapters/01.xhtml (deflate, time 315532800, 8645 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -172,7 +173,7 @@ code { padding-inline: 0.25em; }
 <p>ビルドツール<span id="i-2-130"></span>の仕事は、<span class="kenten kenten-dot">変わったものだけを作り直す</span>ことである。そのためには、どのファイルがどのファイルから作られるかを知っていなければならない。この関係を<ruby class="mono">依<rp>（</rp><rt>い</rt><rp>）</rp>存<rp>（</rp><rt>ぞん</rt><rp>）</rp>関<rp>（</rp><rt>かん</rt><rp>）</rp>係<rp>（</rp><rt>けい</rt><rp>）</rp></ruby><span id="i-2-456"></span>と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。図<a href="#fig-graph">1-1</a>は、四つのファイルの依存関係を表している。</p>
 <figure id="fig-graph">
 <img src="../images/graph.svg" alt="四つの箱を矢印でつないだ依存関係のグラフ"/>
-<figcaption><span class="number">図1.1</span>　四つのファイルの依存関係。矢印は「作るのに使う」を表す。</figcaption>
+<figcaption><span class="para"><span class="number">図1.1</span>　四つのファイルの依存関係。矢印は「作るのに使う」を表す。</span></figcaption>
 </figure>
 <p>一番上のファイルを作るには、その下の二つが要り、その二つを作るには、さらに一番下のファイルが要る。グラフを下から順にたどれば、どの順に作ればよいかが分かる。この順を求める手順は、トポロジカルソートとして知られている<a epub:type="noteref" class="noteref" href="#note-1" id="noteref-1">1</a>。</p>
 <h3 id="h-2-1517"><span class="number">1.1.1</span>　循環する依存</h3>
@@ -211,7 +212,7 @@ app app.o util.o</code></pre>
 </section>
 </body>
 </html>
-== OEBPS/chapters/02.xhtml (deflate, time 315532800, 8046 bytes)
+== OEBPS/chapters/02.xhtml (deflate, time 315532800, 8124 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -224,7 +225,7 @@ app app.o util.o</code></pre>
 <h1 id="h-3-0"><span class="number">第2章</span>　<span class="kenten kenten-dot">再ビルドを判定する</span></h1>
 <h2 id="h-3-46"><span class="number">2.1</span>　時刻で比べる</h2>
 <p>一番簡単な判定は、ファイルの更新の時刻を比べることである<span id="i-3-153"></span>。ターゲットより新しいファイルが一つでもあれば、ターゲットを作り直す。make はこの方法を使っている。リスト<a href="#listing-build">2-1</a>は、この判定をシェルスクリプトで書いたものである。</p>
-<figure class="listing" id="listing-build"><figcaption>リスト2.1　時刻で判定するビルドスクリプト</figcaption><pre><code>set -eu
+<figure class="listing" id="listing-build"><figcaption><span class="para">リスト2.1　時刻で判定するビルドスクリプト</span></figcaption><pre><code>set -eu
 while read -r target deps; do
   for dep in $deps; do
     if [ ! -e &quot;$target&quot; ] || [ &quot;$dep&quot; -nt &quot;$target&quot; ]; then
@@ -273,7 +274,7 @@ done &lt;deps.txt</code></pre></figure>
 <p>ハッシュで比べるには、前回のハッシュ値をどこかに記録しておかなければならない<span id="i-3-3147"></span>。この本のツールは、ターゲットごとに一行を書いたテキストのファイルを、ビルドのディレクトリに置く。一行には、ターゲットの名前と、前提のファイルのハッシュ値を並べる。記録のファイルが壊れたり消えたりしたときは、すべてのターゲットを作り直せばよい。作り直しは遅いが、結果は正しい。記録を信じすぎて、作り直すべきものを作り直さないほうが、ずっと困った事態になる。</p>
 <figure id="fig-photo">
 <img src="../images/photo.jpg" alt="小さな写真" style="width: 60%; max-width: 100%"/>
-<figcaption><span class="number">図2.1</span>　記録のファイルを置いたディレクトリの写真（見本）。</figcaption>
+<figcaption><span class="para"><span class="number">図2.1</span>　記録のファイルを置いたディレクトリの写真（見本）。</span></figcaption>
 </figure>
 <p>図<a href="#fig-photo">2-1</a>のように、記録のファイルはビルドの出力と同じ場所に置く。出力を消せば記録も消えるので、二つが食い違うことがない。</p>
 <h3 id="h-3-4096"><span class="number">2.2.3</span>　用語</h3>
@@ -294,7 +295,7 @@ done &lt;deps.txt</code></pre></figure>
 </dl>
 <figure id="fig-pipeline">
 <img src="../images/pipeline.svg" alt="三つの箱を線でつないだ処理の流れ"/>
-<figcaption><span class="number">図2.2</span>　判定から作り直しまでの流れ。</figcaption>
+<figcaption><span class="para"><span class="number">図2.2</span>　判定から作り直しまでの流れ。</span></figcaption>
 </figure>
 <p>図<a href="#fig-pipeline">2-2</a>の「<a href="#fig-pipeline">三つの箱を線でつないだ処理の流れ</a>」のとおり、判定、順の決定、実行の三つの段階を経て、ターゲットが作られる。</p>
 <p>Internationalization and characterization of buildsystem interoperability requirements are discussed in the literature under names like reproducibility and incrementality. Unquestionably, well-understood, straightforward implementations outperform overcomplicated counterparts.</p>

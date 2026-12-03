@@ -324,4 +324,192 @@ theorem engine_paragraph_field {σ α : Type} (env : Env) (first : σ → Nat �
   exact engine_paragraph_counts env region _ index (ho region origin t index later) c s
     (by rw [hfirst]; exact hf) h
 
+/-! ### Counting the ids placed
+
+golem-typeset gives each unit its ids from the next id `nuNext`, which
+counts every id a unit takes: those of its lines, and that of a figure that
+is not wrapped.  A cursor has the ids of the lines in its text and those of
+the figures in its figures, so the number of ids placed at a cursor is the
+length of the two together (`idCount`), not of the text alone.  The ids of a
+heading's lines after the first are in neither.  The theorems below are
+those above with `idCount` in place of the length of the text. -/
+
+/-- The number of ids placed at a cursor: its lines' and its figures'. -/
+def idCount (st : St) : Nat := (text st).length + (figs st).length
+
+/-- The number of ids the flows place: their lines' and their figures'. -/
+def placedCount (l : List Flow) : Nat := (sourceText l).length + (sourceFigs l).length
+
+theorem idCount_step {c s : St} {t g : List Nat} (h : Step c s t g) :
+    idCount s = idCount c + t.length + g.length := by
+  simp only [idCount, h.1, h.2, List.length_append]; omega
+
+theorem idCount_of_step {c s : St} (h : Step c s [] []) : idCount s = idCount c := by
+  rw [idCount_step h]; rfl
+
+/-- From `c` to `s`, lines numbered on from the ids placed at `c` are added,
+    and no figures. -/
+def CountsN (c s : St) : Prop := ∃ n, Step c s (ids (idCount c) n) []
+
+theorem CountsN.ofStep {c s : St} (h : Step c s [] []) : CountsN c s := ⟨0, by simpa [ids] using h⟩
+
+theorem CountsN.refl (c : St) : CountsN c c := CountsN.ofStep (Step.refl c)
+
+theorem CountsN.trans {a b c : St} (h : CountsN a b) (h' : CountsN b c) : CountsN a c := by
+  obtain ⟨n, s⟩ := h
+  obtain ⟨n', s'⟩ := h'
+  have lb : idCount b = idCount a + n := by rw [idCount_step s, ids_length]; rfl
+  rw [lb] at s'
+  exact ⟨n + n', by simpa [ids_append] using s.trans s'⟩
+
+/-- `Aligned` with `idCount`. -/
+def AlignedN {σ : Type} (first : σ → Nat → Nat) (t : σ) (c : St) (indices : List Nat) : Prop :=
+  ∀ j, indices.head? = some j → first t j = idCount c
+
+/-- `I5_paragraphsT_counts` with `idCount`. -/
+theorem I5_paragraphsT_countsN {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (first : σ → Nat → Nat)
+    (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
+    (hp : ∀ t index later c s, first t index = idCount c → p.paragraph t index later c = .ok s → CountsN c s)
+    (hn : ∀ t index later c s n, first t index = idCount c → p.paragraph t index later c = .ok s →
+      Step c s (ids (idCount c) n) [] → AlignedN first (p.table t index later c) s later)
+    (hs : ∀ t index later c t' s, first t index = idCount c → p.verses t index later c = .ok (t', s) →
+      CountsN c s ∧ AlignedN first t' s (verseSpan (p.beside t) index later).2)
+    (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
+    (ha : AlignedN first t cursor indices)
+    (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : CountsN cursor s := by
+  match indices with
+  | [] =>
+    simp only [paragraphsT, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.2]; exact CountsN.refl _
+  | index :: later =>
+    have hi : first t index = idCount cursor := ha index rfl
+    rw [paragraphsT] at h
+    split at h
+    · cases h
+    · split at h
+      · split at h
+        · cases h
+        · split at h
+          · cases h
+          · rename_i ready er
+            have sr := hr _ _ _ _ _ _ er
+            have hi' : first t index = idCount ready := by rw [idCount_of_step sr]; exact hi
+            split at h
+            · cases h
+            · rename_i t1 next es
+              obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
+              exact ((CountsN.ofStep sr).trans cn).trans
+                (I5_paragraphsT_countsN env region p first hr hp hn hs _ _ next _ t' s an h)
+      · split at h
+        · cases h
+        · rename_i ready er
+          have sr := hr _ _ _ _ _ _ er
+          have hi' : first t index = idCount ready := by rw [idCount_of_step sr]; exact hi
+          split at h
+          · cases h
+          · rename_i next en
+            obtain ⟨n, sn⟩ := hp t index later ready next hi' en
+            have an := hn t index later ready next n hi' en sn
+            exact ((CountsN.ofStep sr).trans ⟨n, sn⟩).trans
+              (I5_paragraphsT_countsN env region p first hr hp hn hs index _ next later t' s an h)
+termination_by indices.length
+decreasing_by
+  all_goals simp_wf
+  all_goals (have := verseSpan_after (p.beside t) index later; omega)
+
+/-- `engine_paragraph_counts` with `idCount`: the paragraph adds lines
+    numbered on from the ids placed at a cursor where as many ids are placed
+    as its first id in the table. -/
+theorem engine_paragraph_countsN {α : Type} (env : Env) (region : Region) (a : PartsArgs α) (target : Nat)
+    (ho : Owned a target) (c s : St) (hf : a.first target = idCount c)
+    (h : a.run env region target c = .ok s) : CountsN c s := by
+  obtain ⟨n, st⟩ := root_adr0352_i5_engine_parts_lines env region a.compose a.combine a.body a.current a.count
+    a.owner a.size a.units a.afterUnits a.before a.after target a.next a.items a.lastWanted a.follows a.hold
+    ho.typed ho.figure ho.earlier ho.selected ho.hold none a.keep true 0 0 c s h
+  refine ⟨n, ?_⟩
+  simp only [PartsArgs.first] at hf
+  rw [Nat.add_zero, hf] at st
+  exact st
+
+/-- `RunCountsT` with `idCount`. -/
+structure RunCountsTN {σ : Type} (e : Env) (r : RunAtT σ) : Prop where
+  paragraph : ∀ region origin t index later c s, r.first t index = idCount c →
+    r.paragraph region origin t index later c = .ok s → CountsN c s
+  next : ∀ region origin t index later c s n, r.first t index = idCount c →
+    r.paragraph region origin t index later c = .ok s → Step c s (ids (idCount c) n) [] →
+    AlignedN r.first (r.next region origin t index later c) s later
+  verses : ∀ region origin t index later c t' s, r.first t index = idCount c →
+    r.verses region origin t index later c = .ok (t', s) →
+    CountsN c s ∧ AlignedN r.first t' s (verseSpan (r.beside region origin t) index later).2
+  controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
+
+/-- `runPlacedT` with `idCount`: the lines beside the figure are numbered on
+    from the ids placed at `c`, those of the prefix and the figure's. -/
+def runPlacedTN {σ : Type} (r : RunAtT σ) (c : St) (u : List Nat × List Nat) : Prop :=
+  ∃ n, u = (sourceText r.pre ++ [r.ident] ++ ids (idCount c + placedCount r.pre + 1) n, sourceFigs r.pre)
+
+/-- The ids placed after the prefix and the figure: from `c`, the prefix
+    places its lines and figures and the figure its id. -/
+theorem idCount_anchored (inner : Inner) (hi : InnerOk inner) (e : Env) (pre : List Flow) (ident : Nat) (extent : Int)
+    (c ready : St) (anchored : St) (region : Region)
+    (hready : prefixStep inner e c [.wrapped ident extent []] pre = .ok ready)
+    (hbw : beginWrap e ready ident extent = .ok (anchored, region)) :
+    Step c ready (sourceText pre) (sourceFigs pre) ∧ Step ready anchored [ident] [] ∧
+      idCount anchored = idCount c + placedCount pre + 1 := by
+  have s1 := step_prefixStep inner hi e _ _ c ready hready
+  have s2 := CausalBoundary.step_beginWrap e ready _ _ _ hbw
+  refine ⟨s1, s2, ?_⟩
+  rw [idCount_step s2, idCount_step s1]
+  simp only [placedCount, List.length_cons, List.length_nil]
+  omega
+
+/-- `I5_runAtT_steps` with `idCount`: where the figure's id is the number of
+    ids placed before it (`ha`) and the table gives the first paragraph
+    beside it the next id (`h0`), a run places the lines and figures of the
+    prefix in order, the figure's id, then lines numbered on from the ids
+    placed. -/
+theorem I5_runAtT_stepsN {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : Env) (r : RunAtT σ)
+    (hc : RunCountsTN e r) (job : Nat) (c : St) (t : σ) (s : St)
+    (ha : r.ident = idCount c + placedCount r.pre)
+    (h0 : ∀ j, r.positions.head? = some j → r.first r.table j = r.ident + 1)
+    (h : runAtT inner e r job c = .ok (t, s)) : ∃ u, runPlacedTN r c u ∧ Step c s u.1 u.2 := by
+  unfold runAtT at h
+  split at h
+  · cases h
+  · rename_i ready hready
+    split at h
+    · cases h
+    · rename_i anchored region hbw
+      split at h
+      · cases h
+      · rename_i t1 placed hpl
+        injection h with h; injection h with h1 h2; subst h2
+        obtain ⟨s1, s2, la⟩ := idCount_anchored inner hi e r.pre r.ident r.extent c ready anchored region hready hbw
+        have al : AlignedN r.first r.table anchored r.positions := by
+          intro j hj; rw [h0 j hj, la, ha]
+        have hr : ∀ t prior index c rows s,
+            (engineParasT inner e r region (r.origin anchored region)).ready t prior index c rows = .ok s →
+            Step c s [] [] := by
+          intro t prior index c rows s h
+          have st := step_prefixStep inner hi e _ _ c s h
+          rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
+          exact st
+        obtain ⟨n, s3⟩ := I5_paragraphsT_countsN e region (engineParasT inner e r region (r.origin anchored region))
+          r.first hr (hc.paragraph region _) (hc.next region _) (hc.verses region _)
+          job r.table anchored _ t1 placed al hpl
+        have s4 := step_endWrap region placed
+        rw [la] at s3
+        exact ⟨_, ⟨n, rfl⟩, by simpa using ((s1.trans s2).trans s3).trans s4⟩
+
+/-- `engine_paragraph_field` with `idCount`. -/
+theorem engine_paragraph_fieldN {σ α : Type} (env : Env) (first : σ → Nat → Nat)
+    (args : Region → Int → σ → Nat → List Nat → PartsArgs α)
+    (ho : ∀ region origin t index later, Owned (args region origin t index later) index)
+    (hfirst : ∀ region origin t index later, (args region origin t index later).first index = first t index) :
+    ∀ region origin t index later c s, first t index = idCount c →
+      (args region origin t index later).run env region index c = .ok s → CountsN c s := by
+  intro region origin t index later c s hf h
+  exact engine_paragraph_countsN env region _ index (ho region origin t index later) c s
+    (by rw [hfirst]; exact hf) h
+
 end JobsRunsAligned

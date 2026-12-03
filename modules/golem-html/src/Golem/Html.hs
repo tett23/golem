@@ -818,8 +818,9 @@ blockHtml c (Block sp lbl blang body) = case body of
         -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262)
         styleClass = maybe [] (\r -> [("class", styleClasses c r)]) (tableStyle t)
         -- the caption, the first child whichever side it is on (docs/adr/0262)
+        -- the caption as one paragraph of its own (root ADR 0506)
         caption = case tableCaption t of
-          Just is -> [el "caption" [] (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing True (Map.lookup sp (bookTables (cBook c))) (foldMap inlineText is) (inlines c is)), nl]
+          Just is -> [el "caption" [] (captionNodes c (captionParas (hcLanguage (cCfg c)) (cBook c) (spanFile sp) True (Map.lookup sp (bookTables (cBook c))) (foldMap inlineText is) [captionPara c Nothing is])), nl]
           Nothing -> []
         colgroup
           | null (tableWidths t) = []
@@ -832,7 +833,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         -- a caption or a file name: a figure (golem-driver ADR 0023)
         wrapped = isJust (codeCaption code) || isJust (codeFile code)
         caption =
-          [ el "figcaption" [] (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing False (Map.lookup sp (bookListings (cBook c))) (foldMap inlineText is) (inlines c is))
+          [ el "figcaption" [] (captionNodes c (captionParas (hcLanguage (cCfg c)) (cBook c) (spanFile sp) False (Map.lookup sp (bookListings (cBook c))) (foldMap inlineText is) [captionPara c Nothing is]))
           | Just is <- [codeCaption code]
           ]
         file = [el "div" [("class", "code-file")] [textOf f] | Just f <- [codeFile code]]
@@ -856,16 +857,15 @@ blockHtml c (Block sp lbl blang body) = case body of
         )
           <> sidenotes c blang (fromMaybe [] (codeCaption code))
   FigureBlock f ->
-    let -- a paragraph of the caption with a language is a span of it (docs/adr ADR 0187)
-        cap = concat [maybe id (\l x -> [el "span" (langPairs l) x]) pl (inlines c is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
-        -- the title in a span of the class of title-style, the number with that of number-style (root ADR 0509)
-        titled = case hcFigureTitleStyle (cCfg c) of
-          Just name | not (null cap) -> [el "span" [("class", "cs-" <> name)] cap]
-          _ -> cap
-        captioned = titledNodesWith (hcFigureNumberStyle (cCfg c)) (hcLanguage (cCfg c)) (cBook c) (spanFile sp) Nothing True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) titled
+    let -- the paragraphs of the caption, each with its language (docs/adr ADR 0187, root ADR 0506)
+        -- the number with the class of number-style, each line of the title in a span of title-style (root ADR 0509)
+        titled (CaptionPara l ls) = case hcFigureTitleStyle (cCfg c) of
+          Just name -> CaptionPara l [if null x then x else [el "span" [("class", "cs-" <> name)] x] | x <- ls]
+          Nothing -> CaptionPara l ls
+        paras = captionParasWith (hcFigureNumberStyle (cCfg c)) (hcLanguage (cCfg c)) (cBook c) (spanFile sp) True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) [titled (captionPara c pl is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
         -- no figcaption without a number and a caption (docs/adr/0200)
         (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
-        figcaption = if writesNothing captioned then [] else [el "figcaption" captionStyle captioned, nl]
+        figcaption = if writesNothing (concat [concat ls | CaptionPara _ ls <- paras]) then [] else [el "figcaption" captionStyle (captionNodes c paras), nl]
         image = [el "img" ([("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
         -- the caption before the image, or beside it along the lines (root ADR 0509)
         (inner, figureStyle) = case position of
@@ -958,11 +958,7 @@ file, the level, whether the number has its span, the number, the text
 of the title and its nodes.
 -}
 titledNodes :: Text -> Book -> FileId -> Maybe Int -> Bool -> Maybe Text -> Text -> [Node] -> [Node]
-titledNodes = titledNodesWith Nothing
-
--- | 'titledNodes' with the class of a character style on the span of the number (root ADR 0509).
-titledNodesWith :: Maybe Text -> Text -> Book -> FileId -> Maybe Int -> Bool -> Maybe Text -> Text -> [Node] -> [Node]
-titledNodesWith numberStyle lang book fid level spanned num titleText title = case num of
+titledNodes lang book fid level spanned num titleText title = case num of
   Nothing -> title
   Just n -> case Map.lookup (fid, level) (bookTitleFormats book) of
     -- the format: the number in its span at each {number}, the title at {title} (root ADR 0463)
@@ -972,7 +968,110 @@ titledNodesWith numberStyle lang book fid level spanned num titleText title = ca
       | otherwise -> textOf (n <> titleSeparator lang separator n titleText) : title
   where
     separator = Map.lookup (fid, level) (bookTitleSeparators book)
+    numberNode n = el "span" [("class", "number")] [textOf n]
+
+{- | A paragraph of a caption (root ADR 0506): its language and its lines,
+one line unless the paragraph style caption keeps them.
+-}
+data CaptionPara = CaptionPara !(Maybe Text) ![[Node]]
+
+{- | Paragraphs of a caption that join at their ends, as those of the PDF
+(numberedParagraphs of golem-typeset): text put after paragraphs is put at
+the end of the last line of the last, before them at the start of the
+first line of the first.
+-}
+newtype CaptionParas = CaptionParas [CaptionPara]
+
+instance Semigroup CaptionParas where
+  CaptionParas [] <> b = b
+  a <> CaptionParas [] = a
+  CaptionParas a <> CaptionParas (b : bs) = CaptionParas (init a <> [joinCaptionParas (last a) b] <> bs)
+
+instance Monoid CaptionParas where
+  mempty = CaptionParas []
+
+{- | Two paragraphs of a caption joined into one: the language of the one
+that has it, and each part in a span of its own language when both have
+different ones.
+-}
+joinCaptionParas :: CaptionPara -> CaptionPara -> CaptionPara
+joinCaptionParas (CaptionPara la ls) (CaptionPara lb ms) = case (la, lb) of
+  _ | la == lb -> CaptionPara la (joinLines ls ms)
+  (Nothing, _) -> CaptionPara lb (joinLines ls ms)
+  (_, Nothing) -> CaptionPara la (joinLines ls ms)
+  (Just a, Just b) -> CaptionPara Nothing (joinLines (map (spanOf a) ls) (map (spanOf b) ms))
+  where
+    spanOf l x = [el "span" (langPairs l) x]
+    joinLines [] ys = ys
+    joinLines xs [] = xs
+    joinLines xs (y : ys) = init xs <> [last xs <> y] <> ys
+
+-- | A paragraph of a caption: its lines when the style caption keeps them (root ADR 0506).
+captionPara :: Ctx -> Maybe Text -> [Inline] -> CaptionPara
+captionPara c lang is = CaptionPara lang (if captionKeepsLines c then map (inlines c) (splitAtLineBreaks is) else [inlines c is])
+
+-- | Whether the paragraph style caption of the page keeps the lines (root ADR 0506).
+captionKeepsLines :: Ctx -> Bool
+captionKeepsLines c = maybe False hpsKeepLines (Map.lookup "caption" (cParaStyles c))
+
+{- | The paragraphs of a numbered caption as the PDF has them (root ADR
+0506): the number, in its span when @spanned@, and the separator at the
+start of the first, or the format of the caption with the paragraphs at
+{title} (root ADR 0463); one paragraph at the least with a number. From
+the language of the book, the book, the file, whether the number has its
+span, the number, the text of the caption and its paragraphs.
+-}
+captionParas :: Text -> Book -> FileId -> Bool -> Maybe Text -> Text -> [CaptionPara] -> [CaptionPara]
+captionParas = captionParasWith Nothing
+
+-- | 'captionParas' with the class of a character style on the span of the number (root ADR 0509).
+captionParasWith :: Maybe Text -> Text -> Book -> FileId -> Bool -> Maybe Text -> Text -> [CaptionPara] -> [CaptionPara]
+captionParasWith numberStyle lang book fid spanned num titleText paras = case num of
+  Nothing -> paras
+  Just n -> case Map.lookup (fid, Nothing) (bookTitleFormats book) of
+    Just format ->
+      let CaptionParas ps = formatTitle (\t -> one [textOf t]) (one [numberNode n]) (CaptionParas paras) (formatSeparator lang separator) format
+       in if null ps then [CaptionPara Nothing [[]]] else ps
+    Nothing ->
+      let prefix
+            | spanned = [numberNode n, textOf (titleSeparator lang separator n titleText)]
+            | otherwise = [textOf (n <> titleSeparator lang separator n titleText)]
+          CaptionParas ps = one prefix <> CaptionParas paras
+       in ps
+  where
+    separator = Map.lookup (fid, Nothing) (bookTitleSeparators book)
     numberNode n = el "span" [("class", "number" <> maybe "" (" cs-" <>) numberStyle)] [textOf n]
+    one ns = CaptionParas [CaptionPara Nothing [ns]]
+
+{- | The paragraphs of a caption, each a span.para with its language; its
+lines, when the style caption keeps them, each a span.line, a br between
+them for readers without CSS (root ADR 0506).
+-}
+captionNodes :: Ctx -> [CaptionPara] -> [Node]
+captionNodes c ps =
+  [ el "span" ([("class", "para")] <> maybe [] langPairs l) (if captionKeepsLines c then intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] x] | x <- ls] else concat ls)
+  | CaptionPara l ls <- ps
+  ]
+
+{- | Whether a book has a figure, or a table or a code block with a
+caption, whose paragraphs need their rule (root ADR 0506): a book
+without one keeps its style sheet as before.
+-}
+hasCaptions :: Book -> Bool
+hasCaptions book = any captioned (blocksIn (concatMap docBlocks (bookDocs book)))
+  where
+    blocksIn = concatMap (\b -> b : nested (blockBody b))
+    nested = \case
+      BulletList items -> blocksIn (concat [bs | ListItem _ bs <- items])
+      OrderedList items -> blocksIn (concat [bs | ListItem _ bs <- items])
+      DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
+      FrameBlock _ bs -> blocksIn bs
+      _ -> []
+    captioned b = case blockBody b of
+      FigureBlock _ -> True
+      TableBlock t -> isJust (tableCaption t)
+      CodeBlock code -> isJust (codeCaption code)
+      _ -> False
 
 item :: Ctx -> Maybe Integer -> ListItem -> [Node]
 item c value (ListItem _ bs) =
@@ -1704,11 +1803,15 @@ css cfg book =
            "ruby.mono rt { ruby-align: " <> hcRubyMonoAlign cfg <> "; }"
          ]
       -- the caption's font and size (golem-driver ADR 0010)
-      <> [faceRule "figcaption" (hcCaptionFace cfg) | isJust (faFont (hcCaptionFace cfg)) || isJust (faSize (hcCaptionFace cfg))]
+      -- on the captions of tables too, as the PDF sets them in caption (root ADR 0506)
+      <> [faceRule "figcaption, table > caption" (hcCaptionFace cfg) | isJust (faFont (hcCaptionFace cfg)) || isJust (faSize (hcCaptionFace cfg))]
       -- the sidenote's font and size; smaller than the text when no size is given (golem-driver ADR 0011)
       <> [ faceRule ".sidenote" (hcSidenoteFace cfg) {faSize = Just (fromMaybe "0.85em" (faSize (hcSidenoteFace cfg)))},
            "@media (min-width: 60em) { .sidenote { float: right; clear: right; width: 14em; margin-right: -16em; } }"
          ]
+      -- the paragraphs of captions, and the indents and spaces of caption and sidenote (root ADR 0506)
+      <> ["figcaption .para, caption .para { display: block; }" | hasCaptions book]
+      <> partRules "" builtinPartKeys (Map.lookup "caption" (hcParaStyles cfg)) (Map.lookup "sidenote" (hcParaStyles cfg))
       -- Ordinary paragraph pitch never changes the inside of a note.
       -- the endnotes as the notes, only in a book that has them (root ADR 0412)
       <> ["section.endnotes aside p { margin-block: 0; padding-inline-start: 0; text-indent: 0; }" | hasEndnotes]
@@ -1954,6 +2057,23 @@ css cfg book =
     endIndentRule name ps
       | name == "body" = not (isZero (hpsEndIndent ps))
       | otherwise = hpsEndIndent ps /= maybe "0em" hpsEndIndent bodyPara
+    {- the rules of the paragraphs of captions and of sidenotes under a
+    prefix (root ADR 0506): the indents of caption on the paragraphs of
+    captions and its space-between between them, the indents of sidenote on
+    .sidenote, each where it differs from the keys of the base (the built-in
+    values, or those of style.toml on the page of a file) -}
+    partKeys ps = ((nonZero (hpsIndent ps), nonZero (hpsFirstLineIndent ps)), nonZero (hpsEndIndent ps), spaceBetween ps)
+    nonZero l = if isZero l then Nothing else Just l
+    builtinPartKeys = (zeroPartKeys, zeroPartKeys)
+    zeroPartKeys = ((Nothing, Nothing), Nothing, 0)
+    partRules pre (captionBase, sidenoteBase) caption sidenote =
+      let indents sel (bi, be, _) ps =
+            let (i, e, _) = partKeys ps
+             in [rule (prefixed pre sel) ["padding-inline-start: " <> hpsIndent ps, "text-indent: " <> hpsFirstLineIndent ps] | i /= bi]
+                  <> [rule (prefixed pre sel) ["padding-inline-end: " <> hpsEndIndent ps] | e /= be]
+          between (_, _, bb) ps = [rule (prefixed pre "figcaption .para + .para, caption .para + .para") ["margin-block-start: " <> spaceText ps (spaceBetween ps)] | spaceBetween ps /= bb]
+       in concat [indents "figcaption .para, caption .para" captionBase ps <> between captionBase ps | Just ps <- [caption]]
+            <> concat [indents ".sidenote" sidenoteBase ps | Just ps <- [sidenote]]
     paraRules name ps =
       let sel = if name == "body" then "p" else "p.ps-" <> name
           -- the same style in a row: space-between, also 0 against the spaces before and after (docs/adr/0189)
@@ -2126,7 +2246,7 @@ css cfg book =
               <> spaceRules (const pre) False locals [(a, b) | a <- mergedList, b <- mergedList, Map.member (fst a) (hlParaStyles l) || Map.member (fst b) (hlParaStyles l)]
           faceDecls f = ["font-family: " <> stackOr (faFont f), "font-size: " <> fromMaybe "inherit" (faSize f)]
           faceRules =
-            [rule (pre <> " figcaption") (faceDecls f) | Just f <- [hlCaptionFace l]]
+            [rule (pre <> " figcaption, " <> pre <> " table > caption") (faceDecls f) | Just f <- [hlCaptionFace l]]
               -- the cells of tables (docs/adr/0262)
               <> [rule (T.intercalate ", " [pre <> " " <> sel | sel <- T.splitOn ", " (tableCellSelector name)]) (faceDecls f) | (name, f) <- Map.toAscList (hlTableFaces l)]
               <> [rule (pre <> " .sidenote") (faceDecls f {faSize = Just (fromMaybe "0.85em" (faSize f))}) | Just f <- [hlSidenoteFace l]]
@@ -2136,7 +2256,10 @@ css cfg book =
           boxLocal =
             [rule (pre <> " div.box-" <> name) (hbDecls hb) | (name, ps) <- locals, Just hb <- [hpsBox ps]]
               <> [pre <> " div.box > p { padding-inline-start: 0; padding-inline-end: 0; }" | not (Map.null (hlParaStyles l)), any (isJust . hpsBox . snd) mergedList]
-       in charRules <> markerRules (pre <> " ") (hlCharStyles l) <> readingRules (pre <> " ") (hlCharStyles l) <> paraStyleRules <> faceRules <> boxLocal <> listRule
+          -- caption and sidenote of the file where they differ from those of style.toml (root ADR 0506)
+          globalPartKeys name = maybe zeroPartKeys partKeys (Map.lookup name (hcParaStyles cfg))
+          partLocal = partRules pre (globalPartKeys "caption", globalPartKeys "sidenote") (Map.lookup "caption" (hlParaStyles l)) (Map.lookup "sidenote" (hlParaStyles l))
+       in charRules <> markerRules (pre <> " ") (hlCharStyles l) <> readingRules (pre <> " ") (hlCharStyles l) <> paraStyleRules <> faceRules <> partLocal <> boxLocal <> listRule
 
 -- | Only applicable paragraphs receive initial-letter (root ADR 0465).
 dropRules :: Text -> HtmlParaStyle -> [Text]

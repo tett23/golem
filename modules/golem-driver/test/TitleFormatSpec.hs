@@ -249,15 +249,15 @@ outputTests =
       pl <- layoutOne style captioned
       captionTexts pl @?= (["空（図1）"], ["表題（表1）"], ["例（L1）"])
       o <- buildOutputs style captioned
-      has (oHtml o) "<figcaption>空（<span class=\"number\">図1</span>）</figcaption>"
-      has (oHtml o) "<caption>表題（<span class=\"number\">表1</span>）</caption>"
-      has (oHtml o) "<figcaption>例（<span class=\"number\">L1</span>）</figcaption>"
+      has (oHtml o) "<figcaption><span class=\"para\">空（<span class=\"number\">図1</span>）</span></figcaption>"
+      has (oHtml o) "<caption><span class=\"para\">表題（<span class=\"number\">表1</span>）</span></caption>"
+      has (oHtml o) "<figcaption><span class=\"para\">例（<span class=\"number\">L1</span>）</span></figcaption>"
       mapM_ (has (oText o)) ["［空（図1）］", "表題（表1）", "例（L1）"],
     testCase "root ADR 0463 I2: caption takes the format of body through based-on, and @style-def caption that of its file" $ do
       pl <- layoutOne (horizontal30 (TE.encodeUtf8 "\n[figures]\nnumber = \"図{n}\"\n\n[paragraph-styles.body]\ntitle-format = \"<{number}>{title}\"\n")) "@figure images/wide.svg alt=\"t\"\n  空\n"
       captionTexts pl @?= (["<図1>空"], [], [])
       o <- buildOutputs (fmtStyle "" "title-format = \"{title}（{number}）\"\n") ("@style-def paragraph caption title-format=\"{number}/{title}\"\n\n" <> captioned)
-      has (oHtml o) "<figcaption><span class=\"number\">図1</span>/空</figcaption>",
+      has (oHtml o) "<figcaption><span class=\"para\"><span class=\"number\">図1</span>/空</span></figcaption>",
     testCase "root ADR 0463 I2: a heading format does not reach the captions, nor a caption format the headings" $ do
       pl <- layoutOne (fmtStyle "title-format = \"{title}（{number}）\"\n" "") captioned
       captionTexts pl @?= (["図1\x3000空"], ["表1\x3000表題"], ["L1\x3000例"])
