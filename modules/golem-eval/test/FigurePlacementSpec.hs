@@ -3,8 +3,10 @@ module FigurePlacementSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Syntax (Diagnostic (..), spanStart)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -55,6 +57,16 @@ tests =
         run "@figure images/a.png alt=x split=2 wrap=start width=10zw\n" @?= ([], ["G02312"])
         snd (run "@figure images/a.png alt=x split=2 rotate=true\n") @?= ["G02312"]
         snd (run "@figure images/a.png alt=x split=2 rotate=true wrap=start width=10zw\n") @?= ["G02312", "G02312", "G02087"],
+      testCase "root ADR 0513 I1: a figure with k pairs that cannot go together has k G02312" $ do
+        let g02312 src = length (filter (== "G02312") (snd (run src)))
+        g02312 "@figure images/a.png alt=x split=2 wrap=start width=10zw\n" @?= 1
+        g02312 "@figure images/a.png alt=x split=2 rotate=true wrap=start width=10zw\n" @?= 2,
+      testCase "root ADR 0513 I2: G02312 is at the later of the two arguments in the source" $ do
+        let at src = [T.drop (spanStart (diagSpan d)) src | let (ds, _) = evalSource pctx src, d <- ds, diagCodeText d == "G02312"]
+            starts = map (T.takeWhile (/= '='))
+        starts (at "@figure images/a.png alt=x split=2 wrap=start width=10zw\n") @?= ["wrap"]
+        starts (at "@figure images/a.png alt=x wrap=start width=10zw split=2\n") @?= ["split"]
+        starts (at "@figure images/a.png alt=x rotate=true split=2\n") @?= ["split"],
       testCase "root ADR 0509 I6: each figure reports its own" $
         snd (run "@figure images/a.png alt=x caption-position=left\n\n@figure images/a.png alt=y caption-position=top\n") @?= ["G02305", "G02305"]
     ]
