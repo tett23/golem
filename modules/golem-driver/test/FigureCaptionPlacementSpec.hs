@@ -6,7 +6,8 @@ module FigureCaptionPlacementSpec (tests) where
 
 import Data.Text qualified as T
 import Golem.Doc.IR (FigureCaptionPosition (..))
-import Golem.Layout.KnuthPlass (Line (..))
+import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
+import Golem.Layout.Look (Look (..))
 import Golem.Syntax (DiagnosticCode (..), diagCode)
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..))
 import Support
@@ -71,5 +72,24 @@ tests =
         pf <- placed "caption-position = \"above\"\ncaption-gap = \"1zw\"\n" " width=8zw"
         (pfCaptionAt pf, pfImageOffset pf) @?= (FigCaptionAbove, 30 * pt)
         pf' <- placed "caption-position = \"above\"\n" " width=8zw caption-position=below"
-        pfCaptionAt pf' @?= FigCaptionBelow
+        pfCaptionAt pf' @?= FigCaptionBelow,
+      testCase "root ADR 0509: number-style takes the number and the separator, title-style the caption" $ do
+        let colored = "\n[color.swatches]\nred = { cmyk = [0, 100, 100, 0] }\nblue = { cmyk = [100, 50, 0, 0] }\n\n[character-styles.num]\ncolor = \"red\"\n\n[character-styles.ttl]\ncolor = \"blue\"\n"
+        plain <- captionColors "" ""
+        all ((== Nothing) . snd) plain @? show plain
+        styled <- captionColors "number-style = \"num\"\ntitle-style = \"ttl\"\n" colored
+        assertBool (show styled) (not (null styled))
+        -- F1 and the separator in red, the caption in blue
+        T.concat [t | (t, Just "red") <- styled] @?= "F1\x3000"
+        concat [T.unpack t | (t, Just "blue") <- styled] @?= "キャプション。",
+      testCase "root ADR 0509: with title-format, number-style takes the number at {number} alone" $ do
+        let colored = "\n[color.swatches]\nred = { cmyk = [0, 100, 100, 0] }\n\n[character-styles.num]\ncolor = \"red\"\n"
+        styled <- captionColors "number-style = \"num\"\n" (colored <> "\n[paragraph-styles.caption]\ntitle-format = \"{number}: {title}\"\n")
+        T.concat [t | (t, Just _) <- styled] @?= "F1"
     ]
+  where
+    captionColors figures extra = do
+      img <- tinyImage
+      (_, pl) <- layoutOk (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24 <> extra) (figureWith " width=8zw" <> longPara 2) img
+      (_, pf, _, _) <- theFigure pl
+      pure [(bcText c, lkColor (bcLook c)) | pl' <- pfCaption pf, Box _ c <- lineItems (ptLine pl'), not (T.null (bcText c))]

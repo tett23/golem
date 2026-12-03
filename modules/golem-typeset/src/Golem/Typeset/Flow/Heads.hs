@@ -157,17 +157,25 @@ instance Monoid Paragraphs where
 {- | The paragraphs of a caption with its number (docs/adr/0367): the number
 and the separator before the first paragraph, or the format of the caption
 with the paragraphs at {title} (root ADR 0463); one paragraph at the least.
+The number and the separator are in the character style of number-style,
+or the number alone at {number} of a format; each paragraph of the caption
+is in that of title-style (root ADR 0509).
 -}
-numberedParagraphs :: Book -> Text -> SrcSpan -> Maybe Text -> [[Inline]] -> [[Inline]]
-numberedParagraphs book lang sp num paras = case (num, Map.lookup (spanFile sp, Nothing) (bookTitleFormats book)) of
+numberedParagraphs :: Book -> Text -> SrcSpan -> (Maybe Text, Maybe Text) -> Maybe Text -> [[Inline]] -> [[Inline]]
+numberedParagraphs book lang sp (numberStyle, titleStyle) num paras = case (num, Map.lookup (spanFile sp, Nothing) (bookTitleFormats book)) of
   (Just n, Just format) ->
-    let Paragraphs ps = formatTitle (\t -> Paragraphs [[Text sp t]]) (Paragraphs [[Text sp n]]) (Paragraphs paras) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format
+    let Paragraphs ps = formatTitle (\t -> Paragraphs [[Text sp t]]) (Paragraphs [inStyle numberStyle [Text sp n]]) (Paragraphs titles) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format
      in if null ps then [[]] else ps
   _ ->
-    let prefix = numberPrefix book Nothing lang sp num (concat paras)
-     in case paras of
+    let prefix = inStyle numberStyle (numberPrefix book Nothing lang sp num (concat paras))
+     in case titles of
           [] -> [prefix]
           p : ps -> (prefix <> p) : ps
+  where
+    titles = map (inStyle titleStyle) paras
+    inStyle style xs = case style of
+      Just name | not (null xs) -> [CharStyle sp name xs]
+      _ -> xs
 
 {- | The number and the separator alone; the separator is left out when the
 title (the last argument, only its text is read) is empty (Golem ADR 0372).

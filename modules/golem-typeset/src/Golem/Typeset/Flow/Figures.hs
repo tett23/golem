@@ -161,7 +161,7 @@ placeFigure fe u fig content =
       -- the paragraphs of the caption, the number before the first (docs/adr/0367);
       -- the separator only when some paragraph has text (Golem ADR 0372)
       paras = [is | Block _ _ _ (Paragraph _ is) <- figCaption fig]
-      captionParas = numberedParagraphs (piBook inp) (bookLanguage inp) (uSpan u) number paras
+      captionParas = numberedParagraphs (piBook inp) (bookLanguage inp) (uSpan u) (stFigureNumberStyle style, stFigureTitleStyle style) number paras
       captionInlines = concat captionParas
       -- the caption in the role and size of the paragraph style caption (golem-driver ADR 0010)
       (_, cs) = paraFace (uStyle u) geom "caption"
