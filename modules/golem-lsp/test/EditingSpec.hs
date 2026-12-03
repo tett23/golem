@@ -23,9 +23,10 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import System.Directory (makeAbsolute)
+import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
 import System.FilePath ((</>))
 import System.IO (hClose)
+import System.IO.Temp (withSystemTempDirectory)
 import System.Process (createPipe)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -46,6 +47,13 @@ slice ws (Location p s e) = (p, TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.en
 
 errorsIn :: Workspace -> FilePath -> [Text]
 errorsIn ws p = [c | d <- fromMaybe [] (Map.lookup p (diagnosticsFor ws)), diagSeverity d == Error, let DiagnosticCode c = diagCode d]
+
+-- | A copy of a directory and everything under it.
+copyDir :: FilePath -> FilePath -> IO ()
+copyDir from to = do
+  createDirectoryIfMissing True to
+  entries <- listDirectory from
+  mapM_ (\e -> doesDirectoryExist (from </> e) >>= \d -> if d then copyDir (from </> e) (to </> e) else copyFile (from </> e) (to </> e)) entries
 
 featureTests :: [TestTree]
 featureTests =
@@ -80,6 +88,14 @@ featureTests =
     testCase "formatting a formatted file is no edit" $ do
       ws <- openWorkspace root
       formatting ws "b.gm" @?= Nothing,
+    -- the same project and chapter as golem-cli's test of golem fmt with a plugin that overrides ruby
+    testCase "root ADR 0511: formatting keeps the old notation of a ruby a plugin overrides, as golem fmt does" $
+      withSystemTempDirectory "golem-lsp-fmt" $ \tmp -> do
+        copyDir root tmp
+        BS.appendFile (tmp </> "manifest.toml") "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
+        ws0 <- openWorkspace tmp
+        ws <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n"
+        formatting ws "b.gm" @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
     testCase "closing a file drops its unsaved text and its diagnostics" $ do
       ws0 <- openWorkspace root
       edited <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n[strong: 閉じない\n"
