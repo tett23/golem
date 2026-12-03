@@ -48,7 +48,7 @@ styleSchema =
           ]
       ),
       ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
-      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str)]),
+      ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim)]),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues)]),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) (NTable [("cmyk", NArray int)]))]),
       ("masters", NNamed (Just Masters) masterNode),

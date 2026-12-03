@@ -296,7 +296,16 @@ data PlacedFigure = PlacedFigure
     -- | how a figure turned onto a page of its own is turned
     pfTurn :: !(Maybe P.Turn),
     -- | the unit of the figure: the place of its image and caption in the structure tree (docs/adr ADR 0183)
-    pfUnit :: !Int
+    pfUnit :: !Int,
+    -- | where its caption is, after a side that does not fit went below (root ADR 0509)
+    pfCaptionAt :: !FigureCaptionPosition,
+    -- | from the first grid line of the figure across the lines to its image and to its caption (root ADR 0509)
+    pfImageOffset :: !Sp,
+    pfCaptionOffset :: !Sp,
+    -- | from the start of the lines to the start of the lines of the caption: past the image and the gap beside it (root ADR 0509)
+    pfCaptionStart :: !Sp,
+    -- | the grid lines the figure and its caption take (root ADR 0509)
+    pfLines :: !Int
   }
 
 {- | A table by its first line (golem-driver ADR 0031): its width, the

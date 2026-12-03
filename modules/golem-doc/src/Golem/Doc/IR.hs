@@ -43,6 +43,12 @@ module Golem.Doc.IR
     codeText,
     Figure (..),
     Wrap (..),
+    FigurePlacement (..),
+    noPlacement,
+    FigureCaptionPosition (..),
+    FigureCaptionAlign (..),
+    figureCaptionPositionNames,
+    figureCaptionAlignNames,
     InlineF (..),
     splitInitialText,
     AkiAmount (..),
@@ -406,9 +412,43 @@ data Figure = Figure
     -- | whether the figure takes no figure number (docs/adr/0200)
     figNoNumber :: !Bool,
     -- | the name of the outline in style.toml a wrapped figure wraps along (root ADR 0464)
-    figOutline :: !(Maybe Text)
+    figOutline :: !(Maybe Text),
+    -- | where the figure and its caption go, as written (root ADR 0509)
+    figPlacement :: !FigurePlacement
   }
   deriving stock (Eq, Show)
+
+{- | The arguments of a figure that place it and its caption, as written
+(root ADR 0509): Nothing for an argument not written, which [figures] of
+style.toml gives.
+-}
+data FigurePlacement = FigurePlacement
+  { fpCaptionPosition :: !(Maybe FigureCaptionPosition),
+    fpCaptionAlign :: !(Maybe FigureCaptionAlign),
+    -- | the gap between the image and its caption, a dimension as written
+    fpCaptionGap :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A figure without the arguments of root ADR 0509.
+noPlacement :: FigurePlacement
+noPlacement = FigurePlacement Nothing Nothing Nothing
+
+-- | Where the caption of a figure goes (root ADR 0509): before, after or beside the image.
+data FigureCaptionPosition = FigCaptionAbove | FigCaptionBelow | FigCaptionSide
+  deriving stock (Eq, Show, Enum, Bounded)
+
+-- | How the lines of the caption of a figure are aligned (root ADR 0509).
+data FigureCaptionAlign = FigCaptionStart | FigCaptionCenter | FigCaptionEnd
+  deriving stock (Eq, Show, Enum, Bounded)
+
+-- | The values of caption-position, by their names.
+figureCaptionPositionNames :: [(Text, FigureCaptionPosition)]
+figureCaptionPositionNames = [("above", FigCaptionAbove), ("below", FigCaptionBelow), ("side", FigCaptionSide)]
+
+-- | The values of caption-align, by their names.
+figureCaptionAlignNames :: [(Text, FigureCaptionAlign)]
+figureCaptionAlignNames = [("start", FigCaptionStart), ("center", FigCaptionCenter), ("end", FigCaptionEnd)]
 
 {- | Inline content. With @r = ()@ every constructor is available; with
 @r = Void@ the 'Ruby' constructor cannot be built, which is how ruby

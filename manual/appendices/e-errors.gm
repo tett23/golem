@@ -325,6 +325,15 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02286 [code: outline は wrap のある図版にだけ使います]]（警告）
   [code: wrap] の無い図版に [code: outline] を書きました。[code: outline] は使いません。
   回り込ませるなら [code: wrap] と [code: width] を書き、回り込ませないなら [code: outline] を消してください。
+= [strong: G02305 [code: caption-position は above、below、side のどれかです: …]]
+  [code: @figure] の [code: caption-position] に、[code: above]、[code: below]、[code: side] のどれかを書いてください。
+= [strong: G02306 [code: caption-align は start、center、end のどれかです: …]]
+  [code: @figure] の [code: caption-align] に、[code: start]、[code: center]、[code: end] のどれかを書いてください。
+= [strong: G02307 [code: caption-gap が読めません。寸法（1zw、3mm など）で書きます: …]]
+  [code: @figure] の [code: caption-gap] が寸法として読めません。
+  [code: caption-gap=1zw]、[code: caption-gap=3mm] のように、単位のある寸法で書いてください。割合（[code: %]）は書けません。
+= [strong: G02308 [code: caption-gap は 0 以上の寸法です: …]]
+  [code: @figure] の [code: caption-gap] に負の寸法を書きました。0 以上の寸法を書いてください。
 = [strong: G02031 [code: 回り込む図版には width が必要です]]
   [code: wrap] を書いた図版に、[code: width=] で幅を書いてください。
 = [strong: G02133 [code: 図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: …]]
@@ -1065,6 +1074,10 @@ PDF を組むときに出るエラーです。
   字取り（[code: fit-characters]）の段落に [code: \[fill\]] を書いています。
   字取りの段落は字のあいだに均等に空きを配るので、[code: \[fill\]] は幅 0 で置きます。
   [code: \[fill\]] を外すか、その段落の段落スタイルから [code: fit-characters] を外してください。
+= [strong: G07148 [code: キャプションを横に置く行の長さが 4 字に満たないので、画像の下に置きました（…pt）]]（警告）
+  [code: caption-position=side] の図版で、画像の横に残る長さが、キャプションの文字の 4 字に足りません。
+  キャプションは画像の下（縦組みでは左）に置きます。
+  [code: width] で画像を小さくするか、[code: caption-gap] を小さくしてください。横に置かなくてよいなら [code: caption-position] を [code: below] か [code: above] にしてください。
 
 @nonumber
 ## フォントと色のファイル

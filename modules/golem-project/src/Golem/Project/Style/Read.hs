@@ -26,6 +26,8 @@ module Golem.Project.Style.Read
     verticalValues,
     writingModeValues,
     captionPositionValues,
+    figureCaptionPositionValues,
+    figureCaptionAlignValues,
     alignValues,
   )
 where
@@ -102,6 +104,11 @@ leaderValues = ["dots", "none"]
 -- | [tables] caption-position (docs/adr/0262).
 captionPositionValues :: [Text]
 captionPositionValues = ["above", "below"]
+
+-- | [figures] caption-position and caption-align (root ADR 0509).
+figureCaptionPositionValues, figureCaptionAlignValues :: [Text]
+figureCaptionPositionValues = ["above", "below", "side"]
+figureCaptionAlignValues = ["start", "center", "end"]
 
 -- | The values of align, in the order of 'ParaAlign' (docs/adr/0189).
 alignValues :: [Text]
