@@ -1418,7 +1418,7 @@ dropCapsTests =
         let local = HtmlLocalStyles Map.empty (Map.singleton "lead" dropped) Nothing Nothing Map.empty
         filter (T.isInfixOf "initial-letter") (cssLines "" cfg0 {hcLocalStyles = Map.singleton fidA local})
           @?= ["body.file-1 p.ps-lead:not([data-no-drop])::first-letter { initial-letter: 3; margin-inline-end: 2pt; }"],
-      testCase "root ADR 0465 I5, I7: ruby initials, list items and frames are excluded" $ do
+      testCase "root ADR 0465 I5, I7, root ADR 0510 I8: ruby initials, list items and frames are excluded" $ do
         let bodyParagraph = paragraph [txt "あいう"]
             book = bookOf [bodyParagraph, Block (at 1) Nothing Nothing (BulletList [ListItem Nothing [bodyParagraph]]), Block (at 2) Nothing Nothing (FrameBlock "f" [bodyParagraph]), paragraph [Ruby (at 3) () [RubySegment [Text (at 3) "漢"] (Just "かん")]]]
         T.count "data-no-drop" (bodyA cfg book) @?= 3,
