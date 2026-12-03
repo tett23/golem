@@ -3,6 +3,7 @@ module Main (main) where
 import BibliographyExamplesSpec qualified
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
+import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
 import ComplexFixtureSpec (complexFixtureTests)
 import EmetSamplesSpec (emetSamplesTests)
@@ -71,6 +72,7 @@ tests skips =
              testGroup "PDF tables (ADR 0008)" tableTests,
              testGroup "table numbers, captions, column widths and cell styles (docs/adr/0262)" tableCaptionsTests,
              forceTableTests,
+             testGroup "the paragraphs of captions and sidenotes in HTML and EPUB (root ADR 0506)" captionParagraphsHtmlTests,
              testGroup "table column widths (golem-driver ADR 0037)" columnWidthTests,
              testGroup "PDF table of contents (ADR 0009)" tocTests,
              testGroup "line breaks inside a URL and the space after a note mark (golem-layout ADR 0018)" urlBreakTests,

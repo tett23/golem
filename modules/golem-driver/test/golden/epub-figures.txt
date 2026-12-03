@@ -46,7 +46,7 @@ application/epub+zip
 </nav>
 </body>
 </html>
-== OEBPS/style.css (deflate, time 315532800, 1985 bytes)
+== OEBPS/style.css (deflate, time 315532800, 2037 bytes)
 body { font-family: serif; }
 body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 pre, code { font-family: monospace; }
@@ -74,6 +74,7 @@ rt { ruby-align: space-around; }
 ruby.mono rt { ruby-align: center; }
 .sidenote { font-size: 0.85em; }
 @media (min-width: 60em) { .sidenote { float: right; clear: right; width: 14em; margin-right: -16em; } }
+figcaption .para, caption .para { display: block; }
 p.ps-verse { margin-block: 0; }
 p.ps-verse { padding-inline-start: 2em; text-indent: -2em; }
 p.ps-verse + p.ps-verse { margin-block-start: 1em; }
@@ -85,7 +86,7 @@ li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
 .line + br { display: none; }
 code { padding-inline: 0.25em; }
 .cs-no-break { white-space: nowrap; }
-== OEBPS/figures.xhtml (deflate, time 315532800, 3043 bytes)
+== OEBPS/figures.xhtml (deflate, time 315532800, 3355 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -99,57 +100,57 @@ code { padding-inline: 0.25em; }
 <p>SVG の図版は、PDF でもベクターのまま描く。</p>
 <figure id="fig-diagram">
 <img src="images/diagram.svg" alt="箱から円へ向かう矢印"/>
-<figcaption><span class="number">図1</span>　SVG の図版。</figcaption>
+<figcaption><span class="para"><span class="number">図1</span>　SVG の図版。</span></figcaption>
 </figure>
 <p>PDF の図版は、そのページをベクターのまま置く。</p>
 <figure id="fig-chart">
 <img src="images/chart.svg" alt="四角と斜めの線"/>
-<figcaption><span class="number">図2</span>　PDF の図版。</figcaption>
+<figcaption><span class="para"><span class="number">図2</span>　PDF の図版。</span></figcaption>
 </figure>
 <p>JPEG の図版も置ける。</p>
 <figure>
 <img src="images/photo.jpg" alt="小さな写真"/>
-<figcaption><span class="number">図3</span>　JPEG の図版。</figcaption>
+<figcaption><span class="para"><span class="number">図3</span>　JPEG の図版。</span></figcaption>
 </figure>
 <p>PNG の図版は、画素を取り出して圧縮しなおす。</p>
 <figure>
 <img src="images/gray.png" alt="四段階の灰色"/>
-<figcaption><span class="number">図4</span>　グレースケールの PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図4</span>　グレースケールの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/rgba.png" alt="赤、半透明の緑、青、透明の黄"/>
-<figcaption><span class="number">図5</span>　アルファのある RGB の PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図5</span>　アルファのある RGB の PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/palette.png" alt="黒、赤、緑、青の帯"/>
-<figcaption><span class="number">図6</span>　パレットの PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図6</span>　パレットの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/gray-icc.png" alt="四段階の灰色"/>
-<figcaption><span class="number">図7</span>　ICC プロファイルのあるグレースケールの PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図7</span>　ICC プロファイルのあるグレースケールの PNG。</span></figcaption>
 </figure>
 <p>tRNS で透過する PNG も、PDF で透過を保つ。</p>
 <figure>
 <img src="images/trns-palette.png" alt="透明の赤、半透明の緑、青、黄"/>
-<figcaption><span class="number">図8</span>　tRNS のあるパレットの PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図8</span>　tRNS のあるパレットの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-gray.png" alt="黒、暗い灰色、透明、白"/>
-<figcaption><span class="number">図9</span>　tRNS のあるグレースケールの PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図9</span>　tRNS のあるグレースケールの PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-rgb.png" alt="赤、透明の緑、青、黄"/>
-<figcaption><span class="number">図10</span>　tRNS のある RGB の PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図10</span>　tRNS のある RGB の PNG。</span></figcaption>
 </figure>
 <figure>
 <img src="images/trns-rgb16.png" alt="透明の画素と黒"/>
-<figcaption><span class="number">図11</span>　tRNS のある 16 ビットの RGB の PNG。</figcaption>
+<figcaption><span class="para"><span class="number">図11</span>　tRNS のある 16 ビットの RGB の PNG。</span></figcaption>
 </figure>
 <h1 id="h-1-1434">あとがき</h1>
 <p>章の外の図版は、@nonumber を付けると番号なしで組む（docs/adr/0200）。</p>
 <figure>
 <img src="images/diagram.svg" alt="番号のない図版"/>
-<figcaption>番号のない図版。</figcaption>
+<figcaption><span class="para">番号のない図版。</span></figcaption>
 </figure>
 <figure>
 <img src="images/diagram.svg" alt="番号もキャプションもない図版"/>

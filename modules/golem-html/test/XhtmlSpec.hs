@@ -19,7 +19,7 @@ import Golem.Doc.IR
 import Golem.Html
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Notation (arabic, kanjiNotation)
-import Golem.Numerals.Numbering (NoteNumbering (..))
+import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
 import Hedgehog (forAll, property, (===))
@@ -869,12 +869,12 @@ tests =
         testCase "an ideographic space after the number of a caption, outside the span" $
           let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}
-           in bodyA cfg0 book @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"number\">図1-1</span>\x3000キャプション</figcaption>\n</figure>\n",
+           in bodyA cfg0 book @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション</span></figcaption>\n</figure>\n",
         -- docs/adr/0200
         testCase "a figure without a number: no number span; without a caption either: no figcaption" $ do
           let fig cap = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False True Nothing noPlacement
           bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig [para 3 [txt "キャプション"]]))])
-            @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption>キャプション</figcaption>\n</figure>\n"
+            @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig []))])
             @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n</figure>\n",
         -- root ADR 0509
@@ -882,18 +882,18 @@ tests =
           let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing
               out cfg pl = bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig pl))])
               img = "<img src=\"images/a.png\" alt=\"代替\"/>\n"
-          out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption>キャプション</figcaption>\n</figure>\n"
-          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption>キャプション</figcaption>\n" <> img <> "</figure>\n"
-          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\">キャプション</figcaption>\n</figure>\n"
-          out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\">キャプション</figcaption>\n</figure>\n"
+          out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
+          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
+          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
+          out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
-            @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\">キャプション</figcaption>\n" <> img <> "</figure>\n"
+            @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\"><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement,
         testCase "root ADR 0509: number-style on span.number, title-style on a span of the title" $ do
           let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}
           bodyA cfg0 {hcFigureNumberStyle = Just "num", hcFigureTitleStyle = Just "ttl"} book
-            @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"number cs-num\">図1-1</span>\x3000<span class=\"cs-ttl\">キャプション</span></figcaption>\n</figure>\n",
+            @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number cs-num\">図1-1</span>\x3000<span class=\"cs-ttl\">キャプション</span></span></figcaption>\n</figure>\n",
         -- docs/adr/0190
         testCase "the width of a figure: width and max-width in a horizontal book, height and max-height in a vertical one, in pt, em and %" $ do
           let imgOf cfg w wr =
@@ -1006,7 +1006,7 @@ tests =
       let fig = Figure "images/a.pdf" (Just "images/a.png") "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
           site = renderXhtml cfg0 ft (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)])
        in (maybe "" bodyOf (lookup "a.xhtml" (sitePages site)), siteAssets site)
-            @?= ("<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption>キャプション</figcaption>\n</figure>\n", [("images/a.png", "images/a.png")]),
+            @?= ("<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n", [("images/a.png", "images/a.png")]),
     testCase "a line break is br" $
       bodyA cfg0 (bookOf [para 0 [txt "一行目", LineBreak (at 1), txt "二行目"]]) @?= "<p>一行目<br/>二行目</p>\n",
     testCase "a proof comment is written only in the dev profile" $
@@ -1063,11 +1063,11 @@ blockTests =
     testCase "a table with a caption: the caption first, the table number in its span and the separator (docs/adr/0262)" $ do
       let t = (plainTable [AlignDefault] [[txt "a"]] [[[txt "1"]]]) {tableCaption = Just [txt "題目"]}
           book = (bookOf [Block (at 0) Nothing Nothing (TableBlock t)]) {bookTables = Map.fromList [(at 0, "表1-1")]}
-      bodyA cfg0 book @?= "<table>\n<caption><span class=\"number\">表1-1</span>\x3000題目</caption>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1</td></tr>\n</tbody>\n</table>\n"
+      bodyA cfg0 book @?= "<table>\n<caption><span class=\"para\"><span class=\"number\">表1-1</span>\x3000題目</span></caption>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1</td></tr>\n</tbody>\n</table>\n"
       -- the caption is the first child below too; style.css puts it at the bottom
       bodyA cfg0 {hcTableCaptionBelow = True} book @?= bodyA cfg0 book
       -- without a number, the caption alone
-      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock t {tableNoNumber = True})]) @?= "<table>\n<caption>題目</caption>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1</td></tr>\n</tbody>\n</table>\n",
+      bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (TableBlock t {tableNoNumber = True})]) @?= "<table>\n<caption><span class=\"para\">題目</span></caption>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n<tr><td>1</td></tr>\n</tbody>\n</table>\n",
     testCase "caption-position below writes caption-side: bottom in style.css, above writes nothing (docs/adr/0262)" $ do
       cssLines "table > caption" cfg0 {hcTableCaptionBelow = True} @?= ["table > caption { caption-side: bottom; }"]
       cssLines "table > caption" cfg0 @?= [],
@@ -1216,7 +1216,97 @@ langTests =
     ]
 
 xhtmlTests :: TestTree
-xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests])
+xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests])
+
+-- | A book of the paragraph styles caption and sidenote, and body of the defaults.
+captionCfg :: HtmlParaStyle -> HtmlParaStyle -> HtmlConfig
+captionCfg caption sidenote = cfg0 {hcParaStyles = Map.fromList [("body", plainPara), ("caption", caption), ("sidenote", sidenote)]}
+
+{- | The rules of the CSS that root ADR 0506 writes: those of the paragraphs
+of captions and of sidenotes with an indent, a space or a line.
+-}
+captionRules :: HtmlConfig -> [Text]
+captionRules cfg =
+  [ l
+  | l <- cssLines "" cfg,
+    any (`T.isInfixOf` l) ["figcaption .para", "caption .para", ".sidenote"],
+    any (`T.isInfixOf` l) ["padding-inline", "text-indent", "margin-block-start"]
+  ]
+
+-- | A figure of a.gm with its caption paragraphs and its number.
+captionedFigure :: [Block] -> Maybe Text -> Book
+captionedFigure cap number =
+  let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False False Nothing noPlacement
+   in (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, n) | Just n <- [number]]}
+
+-- | The number of times a text is in another.
+countOf :: Text -> Text -> Int
+countOf needle hay = length (T.breakOnAll needle hay)
+
+-- | The paragraphs of captions and sidenotes in HTML and EPUB (root ADR 0506).
+captionParagraphTests :: TestTree
+captionParagraphTests =
+  testGroup
+    "the paragraphs of captions and sidenotes (root ADR 0506)"
+    [ testCase "root ADR 0506 I1: a first-line indent of caption is a rule of the paragraphs of captions" $
+        captionRules (captionCfg plainPara {hpsFirstLineIndent = "1em"} plainPara)
+          @?= ["figcaption .para, caption .para { padding-inline-start: 0em; text-indent: 1em; }"],
+      testCase "root ADR 0506 I1: the indent and the end indent of caption" $
+        captionRules (captionCfg plainPara {hpsIndent = "2em", hpsEndIndent = "1em"} plainPara)
+          @?= [ "figcaption .para, caption .para { padding-inline-start: 2em; text-indent: 0em; }",
+                "figcaption .para, caption .para { padding-inline-end: 1em; }"
+              ],
+      testCase "root ADR 0506 I1: space-between of caption is the margin between its paragraphs" $
+        captionRules (captionCfg plainPara {hpsSpaceBetween = 1} plainPara)
+          @?= ["figcaption .para + .para, caption .para + .para { margin-block-start: 1em; }"],
+      testCase "root ADR 0506 I1: the indents of sidenote are a rule of .sidenote" $ do
+        captionRules (captionCfg plainPara plainPara {hpsIndent = "1em"})
+          @?= [".sidenote { padding-inline-start: 1em; text-indent: 0em; }"]
+        captionRules (captionCfg plainPara plainPara {hpsEndIndent = "1em"})
+          @?= [".sidenote { padding-inline-end: 1em; }"],
+      testCase "root ADR 0506 I2: caption and sidenote without the keys write none of the rules" $ do
+        captionRules cfg0 @?= []
+        captionRules (captionCfg plainPara plainPara) @?= []
+        captionRules (captionCfg plainPara {hpsKeepLines = True} plainPara) @?= [],
+      testCase "root ADR 0506 I2: space-between and line-breaks of sidenote write no rule" $
+        captionRules (captionCfg plainPara plainPara {hpsSpaceBetween = 1, hpsKeepLines = True}) @?= [],
+      testCase "root ADR 0506 I1: a file whose caption differs from that of style.toml writes the rules on its page" $ do
+        let local = HtmlLocalStyles Map.empty (Map.fromList [("caption", plainPara {hpsSpaceBetween = 1})]) Nothing Nothing Map.empty
+            cfg = (captionCfg plainPara {hpsFirstLineIndent = "1em"} plainPara) {hcLocalStyles = Map.fromList [(fidA, local)]}
+            css = T.lines (siteCss (renderXhtml cfg ft (bookOf [])))
+        [l | l <- css, "body.file-1 figcaption" `T.isPrefixOf` l]
+          @?= [ "body.file-1 figcaption .para, body.file-1 caption .para { padding-inline-start: 0em; text-indent: 0em; }",
+                "body.file-1 figcaption .para + .para, body.file-1 caption .para + .para { margin-block-start: 1em; }"
+              ],
+      testCase "root ADR 0506: the font and the size of caption are on the captions of tables too" $
+        cssLines "figcaption, " cfg0 {hcCaptionFace = Face Nothing (Just "0.9em")} @?= ["figcaption, table > caption { font-size: 0.9em; }"],
+      testCase "root ADR 0506 I3: a caption of two paragraphs is two .para, the number in the first" $
+        bodyA cfg0 (captionedFigure [para 3 [txt "一"], para 4 [txt "二"]] (Just "図1"))
+          @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number\">図1</span>\x3000一</span><span class=\"para\">二</span></figcaption>\n</figure>\n",
+      testCase "root ADR 0506 I3: a caption of no paragraph with a number is one .para of the number" $
+        bodyA cfg0 (captionedFigure [] (Just "図1"))
+          @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"number\">図1</span></span></figcaption>\n</figure>\n",
+      testCase "root ADR 0506 I3: the format of the caption is in the paragraphs as in the PDF" $
+        let book = (captionedFigure [para 3 [txt "一"], para 4 [txt "二"]] (Just "1")) {bookTitleFormats = Map.fromList [((fidA, Nothing), [TitleText "図", TitleNumber, TitleText "（", TitleTitle, TitleText "）"])]}
+         in countOf "class=\"para\"" (bodyA cfg0 book) @?= 2,
+      testCase "root ADR 0506: a paragraph of a caption with a language has it on its .para" $
+        bodyA cfg0 (captionedFigure [Block (at 3) Nothing (Just "en") (Paragraph Nothing [txt "a"])] Nothing)
+          @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\" lang=\"en\" xml:lang=\"en\">a</span></figcaption>\n</figure>\n",
+      testCase "root ADR 0506: the captions of a table and of a code block are one .para" $ do
+        let table = (plainTable [AlignLeft] [] [[[txt "1"]]]) {tableCaption = Just [txt "表題"]}
+            code = Code Nothing Nothing Nothing (Just [txt "題"]) False [] False
+            tableBook = (bookOf [Block (at 0) Nothing Nothing (TableBlock table)]) {bookTables = Map.fromList [(at 0, "表1")]}
+            codeBook = (bookOf [Block (at 0) Nothing Nothing (CodeBlock code)]) {bookListings = Map.fromList [(at 0, "リスト1")]}
+        assertBool (T.unpack (bodyA cfg0 tableBook)) ("<caption><span class=\"para\"><span class=\"number\">表1</span>\x3000表題</span></caption>" `T.isInfixOf` bodyA cfg0 tableBook)
+        assertBool (T.unpack (bodyA cfg0 codeBook)) ("<figcaption><span class=\"para\">リスト1\x3000題</span></figcaption>" `T.isInfixOf` bodyA cfg0 codeBook),
+      testCase "root ADR 0506 I4: a caption that keeps its lines has a .line for each line of its paragraph" $ do
+        let body = bodyA (captionCfg plainPara {hpsKeepLines = True} plainPara) (captionedFigure [para 3 [txt "一", LineBreak (at 3), txt "二"], para 4 [txt "三"]] (Just "図1"))
+        body
+          @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\"><span class=\"line\"><span class=\"number\">図1</span>\x3000一</span><br/>\n<span class=\"line\">二</span></span><span class=\"para\"><span class=\"line\">三</span></span></figcaption>\n</figure>\n"
+        countOf "class=\"line\"" body @?= 3,
+      testCase "root ADR 0506 I4: a caption that joins its lines has no .line" $
+        countOf "class=\"line\"" (bodyA (captionCfg plainPara plainPara) (captionedFigure [para 3 [txt "一", LineBreak (at 3), txt "二"]] (Just "図1"))) @?= 0
+    ]
 
 {- | The table of root ADR 0469 I2, the same as in the tests of golem-typeset:
 a paragraph, the language of its block, and whether its first character

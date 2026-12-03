@@ -238,6 +238,7 @@ test-suite golem-driver-output-test
     BibliographyExamplesSpec
     BookLanguageSpec
     BuildSpec
+    CaptionParagraphsHtmlSpec
     ColophonSpec
     ComplexFixtureSpec
     EmetSamplesSpec

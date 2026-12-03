@@ -445,7 +445,7 @@ numberSeparatorTests =
   [ testCase "HTML: an ideographic space after the number of a heading and of a caption in a Japanese book" $ do
       (page, _) <- sepHtml "ja" "第{n:kanji}章" "# 原稿の記法\n\n@figure images/tiny.jpg alt=\"t\"\n  キャプション。\n"
       assertBool (T.unpack page) ("<span class=\"number\">第一章</span>\x3000原稿の記法</h1>" `T.isInfixOf` page)
-      assertBool (T.unpack page) ("<figcaption><span class=\"number\">図1-1</span>\x3000キャプション。</figcaption>" `T.isInfixOf` page),
+      assertBool (T.unpack page) ("<figcaption><span class=\"para\"><span class=\"number\">図1-1</span>\x3000キャプション。</span></figcaption>" `T.isInfixOf` page),
     testCase "HTML: a space in an English book" $ do
       (page, _) <- sepHtml "en" "{n}" "# Introduction\n"
       assertBool (T.unpack page) ("<span class=\"number\">1</span> Introduction</h1>" `T.isInfixOf` page),
@@ -488,12 +488,12 @@ numberSeparatorTests =
     testCase "HTML: the listing number and the caption of a code block by the language (golem-driver ADR 0042)" $ do
       let source = "@caption Settings\n```\nx\n```\n"
       (en, _) <- sepHtmlStyle "en" (horizontalStyle <> "\n[code]\nnumber = \"L{n}\"\n") source
-      assertBool (T.unpack en) ("<figcaption>L1 Settings</figcaption>" `T.isInfixOf` en)
+      assertBool (T.unpack en) ("<figcaption><span class=\"para\">L1 Settings</span></figcaption>" `T.isInfixOf` en)
       assertBool (T.unpack en) (not ("\x3000" `T.isInfixOf` en))
       (ja, _) <- sepHtmlStyle "ja" (horizontalStyle <> "\n[code]\nnumber = \"L{n}\"\n") source
-      assertBool (T.unpack ja) ("<figcaption>L1\x3000Settings</figcaption>" `T.isInfixOf` ja)
+      assertBool (T.unpack ja) ("<figcaption><span class=\"para\">L1\x3000Settings</span></figcaption>" `T.isInfixOf` ja)
       (spaced, _) <- sepHtmlStyle "en" (horizontalStyle <> "\n[code]\nnumber = \"Listing {n}: \"\n") source
-      assertBool (T.unpack spaced) ("<figcaption>Listing 1: Settings</figcaption>" `T.isInfixOf` spaced),
+      assertBool (T.unpack spaced) ("<figcaption><span class=\"para\">Listing 1: Settings</span></figcaption>" `T.isInfixOf` spaced),
     testCase "PDF: the listing number and the caption of a code block by the language (golem-driver ADR 0042)" $ do
       let caption lang number = do
             (_, pl) <- layoutHeads (langManifest lang) (horizontal30 ("\n[code]\nnumber = \"" <> number <> "\"\n")) [("a.gm", "@caption Settings\n```\na\n```\n")]
