@@ -1806,13 +1806,24 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    呼び出しの行は、組み直した部分に `numberedLines` が振る行の写し `CallArgs.compose` で（`root_adr0352_i5_call_rows`）、番号付けは値の行の数を `sizeC` で読む（`composedModel`、`root_adr0352_i5_committed_size`）。
    この形で、表に入れる値の前提 `hb`、`hrows`、`hsize` を外したループの定理を置いた（`root_adr0352_i5_committed_values_inputs`）。
    写した行と Build.hs の一致は `check-jobs-runs-committed-shape.sh` で確かめ、詳しくは [段落が確定した行](../../docs/research/0352-jobs-runs-committed-dependencies.md) に書いた。
+   `JobsRunsStanza.lean` は、二つ目からの詩の行を扱う。
+   本体は、それまでの流れが `FStanza`（箱の中の `FStanza` を含む）で終わるとき、その行に新しい流れを出さず、その `FStanza` に行を足す。
+   写しは単位ごとの流れを残し、その後で続きの行の連を前の連に足す（`joinStanzas`、本体の流れの写しは `stanzaFlow`）。
+   足した流れは本文、図版、`FWrapped` の位置と、ループが読む列を変えず（`Joined`）、項目もまとまる（`root_adr0352_i5_stanza_ca`）。
+   この形で、足した流れを本体のキーで読むループで `root_adr0352_i5_committed_values_inputs` と同じ結論を示した（`root_adr0352_i5_stanza_values_inputs`）。
+   写した行と Build.hs の一致は `check-jobs-runs-stanza-shape.sh` で、本体の連と写しの足し方の一致は `StanzaFonts.hs` で確かめ、詳しくは [二つ目からの詩の行](../../docs/research/0352-jobs-runs-stanza-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提と、後の定理でそれを置き換えた前提は、次のとおりである。
-   最も進んだループの定理は `root_adr0352_i5_committed_values_inputs` である。
+   最も進んだループの定理は `root_adr0352_i5_stanza_values_inputs` である。
    - 回り込みの図版でない単位の流れが単位の id を取り、`FContinued` で始まらず、各流れが取る id の数が置く id の数に等しいこと（`OtherOk`）。
      回り込みでない図版は三つとも満たし、罫のない二行以上の見出しは三つ目（`Placed`）だけを満たさない。
-     行のない見出し、罫のある二行以上の見出し、二つ目からの詩の行は、三つ目を満たすが、一つ目（取る id の条件）を満たさない。
+     行のない見出し、罫のある二行以上の見出しは、三つ目を満たすが、一つ目（取る id の条件）を満たさない。
+     二つ目からの詩の行は、写しが自分の行の `FStanza` を出せば三つとも満たす（境界の `root_adr0352_i5_stanza_other_ok`）。
+     `root_adr0352_i5_stanza_values_inputs` は、その流れを前の連に足した列でループを読む。
+     `cont` が本体の続きの行で真になることと、写しの `other` がその `FStanza` を出すことは、境界と観測器で確かめただけで、証明していない。
      `OtherOk` の三つの条件と、一段目より前の本文の条件（単位の流れの本文が単位の id の列であること）は、どちらも他方を導かない。
      たとえば、単位の id の行の流れに、どの単位の id でもない図版の流れを足した流れの列は、前の条件だけを満たす。
+   - `joinStanzas` が足す隣り合う二つの流れが同じキーを持つこと（`hjoin`）。
+     本体では続きの行と前の行は同じ段落の部分だが、`hjoin` は写しの流れについての前提で、`raw` や `Contiguous` から導いていない。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。
