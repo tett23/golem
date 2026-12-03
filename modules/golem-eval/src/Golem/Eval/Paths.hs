@@ -12,6 +12,7 @@ module Golem.Eval.Paths
   )
 where
 
+import Data.Either (fromLeft, fromRight)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -68,7 +69,7 @@ checkPath style sites d unit xFrom lineStyle =
       -- the data is read in mm when the unit is wrong: whether it can be read does not hang on the unit
       pathR = case d of
         Nothing -> Left []
-        Just t -> case readStylePath (either (const Mm) id unitR) t of
+        Just t -> case readStylePath (fromRight Mm unitR) t of
           Left e -> Left [diagnostic "G02325" Error (siteData sites) ("@path の d がパスのデータとして読めません: " <> pdeReason e)]
           Right (Path []) -> Left [diagnostic "G02325" Error (siteData sites) "@path の d にパスがありません"]
           Right p ->
@@ -81,7 +82,7 @@ checkPath style sites d unit xFrom lineStyle =
         PathStyleNamed n
           | Map.member n (stLineStyles style) -> ([], Just n)
           | otherwise -> ([diagnostic "G02321" Error (siteStyle sites) ("[line-styles] にない線のスタイルの名前です: " <> n)], Nothing)
-      diags = either pure (const []) unitR <> either pure (const []) xFromR <> either id (const []) pathR <> styleDiags
+      diags = either pure (const []) unitR <> either pure (const []) xFromR <> fromLeft [] pathR <> styleDiags
       row = case (unitR, xFromR, pathR) of
         (Right _, Right x, Right p) -> Just (PathDef (Just p) x styleName)
         _ -> Nothing
@@ -115,5 +116,5 @@ takeDeclared style used0 bs0 =
       FrameBlock name inner -> let (acc', inner') = blocks acc inner in (acc', [Block sp lbl lang (FrameBlock name inner')])
       _ -> (acc, [b])
       where
-        items' items = mapAccumL (\a i -> let (a', bs') = blocks a (itemBlocks i) in (a', i {itemBlocks = bs'})) acc items
+        items' = mapAccumL (\a i -> let (a', bs') = blocks a (itemBlocks i) in (a', i {itemBlocks = bs'})) acc
         wrap k (acc', items) = (acc', [Block sp lbl lang (k items)])
