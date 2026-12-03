@@ -1159,7 +1159,7 @@ numberFigure :: FlowEnv -> ComposedUnits -> Int -> Unit -> (PlacedFigure, [Diagn
 numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
   -- a figure of no rows does not reach the pagination; it has its error (root ADR 0440 I1)
   _
-    | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfImageLines pf + pfCaptionSpan pf == 0) ->
+    | keepsOffPages ferrs || (not (null ferrs) && isNothing (pfTurn pf) && pfLines pf == 0) ->
         nb {nuErrors = nuErrors nb <> ferrs}
   Just ex
     | null ferrs ->
@@ -1208,7 +1208,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
               }
   -- a turned figure takes a page of its own (golem-driver ADR 0034)
   _ | isJust (pfTurn pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
-  _ -> placed (FFigure nextId (fromIntegral (pfImageLines pf + pfCaptionSpan pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
+  _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
   where
     nextId = nuNext nb
     placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}

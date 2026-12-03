@@ -6056,6 +6056,7 @@ XML として読めない SVG、UTF-8 でない SVG、内部サブセットを�
 
 PDF では、図番号とキャプションを、画像の下（縦組みでは左）に、段落スタイル `caption` の `font` と `size` で組む（[golem-driver ADR 0005](golem-driver/adr/0005-pdf-wrapped-figures.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)）。
 指定がなければ、本文と同じ書体と大きさになる。
+キャプションを画像の前や横に置くこと、行の揃え、画像との空きは、「[キャプションの位置、揃え、空き](#キャプションの位置揃え空き)」の引数で変えられる。
 本文より小さいキャプションの行は、本文の行送りと文字の大きさの比を保った行送りで送り、画像の直後の行の格子の先頭にそろえて置く。
 キャプションは、その全体を収める最も少ない数の格子の行を占め、余りはキャプションの後ろに回る。
 画像の行と、キャプションが占める格子の行は、行の格子に載せる。
@@ -6090,6 +6091,71 @@ PDF の組版で、縮める前の図版の行の送りの方向の長さが sp 
 同じ図版が G07038 か G07131 になる場合は、G07135 を出さない。
 切り上げて一行を空けることはしないので、ページ分割に渡す図版の行数はいつも 1 以上である。
 G07135 は、ほかの G07 系のエラーと同じく PDF をターゲットに含む `golem build` だけで出し、`golem check`、LSP、HTML、EPUB、プレーンテキストの出力では出さない。
+
+### キャプションの位置、揃え、空き
+
+図版のキャプションの位置、揃え、画像との空きは、`@figure` の引数 `caption-position`、`caption-align`、`caption-gap` で選ぶ（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0382](adr/0382-figure-extent-and-captions.md)）。
+引数を書かない図版は、`style.toml` の `[figures]` の同じ名前の欄の値を使う。
+欄も書かなければ、既定値の `below`、`start`、`0` になる。
+三つとも既定値の図版は、この節の前からの組み方と同じに組む。
+
+| 引数と欄 | 値 | 既定値 |
+| --- | --- | --- |
+| `caption-position` | `above`、`below`、`side` | `below` |
+| `caption-align` | `start`、`center`、`end` | `start` |
+| `caption-gap` | 0 以上の寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`、単位の無い `0`） | `0` |
+
+```toml
+[figures]
+caption-position = "above"
+caption-align = "center"
+caption-gap = "0.5zw"
+```
+
+`caption-position` は、PDF でキャプションを置く側を決める。
+
+- `above` は、画像の前（横組みで上、縦組みで右）にキャプションを置く。キャプションは図版の最初の格子の線から始め、画像は、キャプションの終わりから `caption-gap` 以上離れた最初の格子の線から始める。
+- `below` は、画像の後（横組みで下、縦組みで左）にキャプションを置く。キャプションの一行目は、画像の終わりから `caption-gap` 以上離れた最初の格子の線から始める。
+- `side` は、画像の行の方向の終わりの側（横組みで右、縦組みで下）にキャプションを置く。画像は段の行の始まりの端にそろえ、キャプションの行は画像の終わりから `caption-gap` 離れた位置から始める。キャプションの一行目は、画像の始まりの辺（横組みで上の辺、縦組みで右の辺）が載る格子の線に置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
+
+したがって、`above` と `below` で、画像とキャプションのあいだの空きは、`caption-gap` 以上で、`caption-gap` に行送りを足した値より小さい。
+`caption-gap = 0` の `below` は、キャプションを画像の直後の格子の線から始めるので、画像の終わりが格子の線の上にあればキャプションは画像に接する。
+`caption-gap` の `zw` は、`wrap-gap` と同じく版面の文字の大きさ（`[page.grid]` の `font-size`）を一字とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
+図版が占める格子の行の数は、`above` と `below` では画像の行とキャプションの行の和、`side` では二つの多いほうである。
+
+段に収めるための縮めは、キャプションの位置に合わせて上限を変える。
+`below` の上限は、（段の行の数 − キャプションが占める格子の行の数）× 行送り − `caption-gap` である。
+`above` の上限は、（段の行の数 − 画像が始まる格子の行の番号）× 行送りである。
+`side` の上限は、キャプションの無い図版と同じく版面の行の送りの方向の長さである。
+上限が 0 以下になる図版は、キャプションが画像の行を残さないので、G07038 とする。
+`side` のキャプションが占める格子の行の数が段の行の数を超える図版も、G07038 とする。
+
+`side` のキャプションの行の長さは、段の行の長さから、縮めた後の画像の行の方向の長さと `caption-gap` を引いた長さである。
+その長さが、キャプションの文字の大きさ（段落スタイル `caption` の `size`）の 4 字に満たなければ、警告の [G07148](diagnostics.md#g07148) を出し、そのキャプションを `below` で置く。
+回り込ませる図版のキャプションの行の長さは画像の幅と同じなので、`side` の回り込ませる図版は、いつも G07148 で `below` になる。
+番号もキャプションも無い図版には、G07148 を出さない。
+G07148 は、ほかの G07 系の diagnostic と同じく PDF をターゲットに含む `golem build` で出す。
+
+`caption-align` は、キャプションの各行を、キャプションの行の長さの中で揃える。
+`start` は、今までどおり、最後の行を除いて両端をそろえ、最後の行を行の始まりに寄せる。
+`center` と `end` は、行の空きを伸ばさずに改行し、各行を行の長さの中で中央か終わりに寄せる。
+
+引数の値の誤りは、評価のエラーとし、その図版を出力に置かない。
+`caption-position` の値が `above`、`below`、`side` のどれでもなければ [G02305](diagnostics.md#g02305)、`caption-align` の値が `start`、`center`、`end` のどれでもなければ [G02306](diagnostics.md#g02306) である。
+`caption-gap` は、寸法として読めなければ [G02307](diagnostics.md#g02307)、負なら [G02308](diagnostics.md#g02308) である。
+一つの図版に誤りが二つ以上あれば、それぞれを引数の位置に出す。
+`[figures]` の欄の値の誤りは、ほかの欄と同じく `style.toml` の diagnostic（G03006 など）で拒む。
+
+意味論 IR の `figure` は、三つの引数を書いたとおりに、省ける十一番目の欄 `placement` に持つ（`[caption-position, caption-align, caption-gap]`、書かない引数は null）。
+三つとも書かない図版は `placement` を書かないので、前からの IR と同じバイト列になる。
+`placement` を足しても、ABI のバージョンは上げていない（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+HTML と EPUB は、次のように書く。
+
+- `above` の図版は、`<figcaption>` を `<img>` の前に置く。`side` の図版は、`<figure>` に `style="display: flex"` を書き、画像とキャプションを行の方向に並べる。
+- `caption-align` の `center` と `end` は、`<figcaption>` の `text-align` に書く。
+- `caption-gap` は、`<figcaption>` の画像の側の余白に書く。`below` は `margin-block-start`、`above` は `margin-block-end`、`side` は `margin-inline-start` である。長さは、`width` と同じく `pt` か `em` にする。
+- `start` の揃えと 0 の空きは、何も書かない。
 
 ### 単色図版の色
 

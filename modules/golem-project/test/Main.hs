@@ -1392,6 +1392,13 @@ tests =
         codes (parseStyle (FileId 0) "[tables]\nnumber = \"表\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[tables]\nnumber = \"表{x}\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[tables]\nsize = \"8pt\"\n") @?= ["G03006"],
+      testCase "root ADR 0509: [figures] caption-position, caption-align and caption-gap, and the errors of their values" $ do
+        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "") @?= Right ("below", "start", Abs 0)
+        fmap (\s -> (stFigureCaptionPosition s, stFigureCaptionAlign s, stFigureCaptionGap s)) (parseStyle (FileId 0) "[figures]\ncaption-position = \"side\"\ncaption-align = \"center\"\ncaption-gap = \"1zw\"\n") @?= Right ("side", "center", Zw 1)
+        codes (parseStyle (FileId 0) "[figures]\ncaption-position = \"left\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[figures]\ncaption-align = \"middle\"\n") @?= ["G03006"]
+        codes (parseStyle (FileId 0) "[figures]\ncaption-gap = \"wide\"\n") @?= ["G03257"]
+        codes (parseStyle (FileId 0) "[figures]\ncaption-gap = \"-1zw\"\n") @?= ["G03006"],
       testCase "the built-in table is based on body without indents, and takes no indent, rule or background (docs/adr/0262)" $ do
         let s = defaultStyle
             noBase = fmap (\d -> d {psBasedOn = Nothing})

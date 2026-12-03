@@ -4,6 +4,7 @@ import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
 import DropCapsSpec (dropCapsTests)
+import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
@@ -44,6 +45,7 @@ tests =
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
       testGroup "the size of a figure fitted to the column (root ADR 0440)" fitFigureTests,
+      figureCaptionTests,
       svgColorTests,
       testGroup "PDF figure colors" pdfColorTests,
       testGroup "PDF figure colour range" pdfColorRangeTests,
