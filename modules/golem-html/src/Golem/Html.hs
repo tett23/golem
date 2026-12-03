@@ -2195,11 +2195,6 @@ columnWidthCss = \case
   ColumnAbs x -> Just (L.ptText x <> "pt")
   ColumnPercent r -> Just (showRationalDigits 4 r <> "%")
 
-{- | The size of the image of a figure with a width (docs/adr/0190): in a
-horizontal book its width, in a vertical one its height, each with the
-maximum of 100% of the same direction, so that a width beyond the measure
-fits it as in the PDF. A length in pt, zw in em, a percentage in %.
--}
 {- | Where the caption of a figure goes and the style of its figcaption
 (root ADR 0509): the argument of the figure, or [figures]; caption-align
 as its text-align, the gap as its margin on the side of the image. The
@@ -2225,6 +2220,11 @@ figureCaptionStyle cfg placement =
       decls = alignDecl <> gapDecl
    in (position, [("style", T.intercalate "; " decls) | not (null decls)])
 
+{- | The size of the image of a figure with a width (docs/adr/0190): in a
+horizontal book its width, in a vertical one its height, each with the
+maximum of 100% of the same direction, so that a width beyond the measure
+fits it as in the PDF. A length in pt, zw in em, a percentage in %.
+-}
 figureWidthStyle :: Bool -> Maybe Text -> [(Text, Text)]
 figureWidthStyle vertical width = case width >>= parseFigureWidth of
   Nothing -> []
