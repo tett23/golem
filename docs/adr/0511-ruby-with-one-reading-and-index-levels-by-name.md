@@ -1,6 +1,6 @@
 # ADR 0511: ルビは親文字一つと読み一つにし、索引の段を名前で書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

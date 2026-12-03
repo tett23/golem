@@ -1,6 +1,6 @@
 # ADR 0379: ルビのかけ方、置く側、両側の読みを指定する
 
-Status: accepted
+Status: superseded [{"part":"実装すること の side=both と例の記法","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"},{"part":"実装しないこと","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"}]
 
 ## 文脈
 
