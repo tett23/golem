@@ -1,6 +1,6 @@
 # ADR 0517: 図版の引数の誤りを、互いに独立に確かめて、すべて報告する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

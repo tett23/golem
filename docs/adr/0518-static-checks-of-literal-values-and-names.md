@@ -1,6 +1,6 @@
 # ADR 0518: 字句で書いた値、列挙、スタイルとマニフェストの名前を静的パスで確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
