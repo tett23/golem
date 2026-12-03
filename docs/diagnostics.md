@@ -7768,7 +7768,8 @@ style.toml のスタイルの参照が不正です
 `[sidenotes]` の `marker-style` が存在しない文字スタイルを指す場合も、このエラーを出す（[Golem ADR 0371](adr/0371-sidenote-marker-style.md)）。
 `[composition.ruby]` の `reading-style` が存在しない文字スタイルを指す場合も、このエラーを出す（[Golem ADR 0369](adr/0369-ruby-reading-style.md)）。
 マスターページの `running-head` か `folio` の `character-style` が存在しない文字スタイルを指す場合も、このエラーを出す（[Golem ADR 0364](adr/0364-running-head-folio-style.md)）。
-`[figures]` の `number-style` か `title-style` が存在しない文字スタイルを指す場合も、このエラーを出す。理由は `[figures] の number-style の文字スタイルがありません: <名前>` か `[figures] の title-style の文字スタイルがありません: <名前>` である（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)）。
+`[figures]` の `number-style` か `title-style` が存在しない文字スタイルを指す場合も、このエラーを出す。
+理由は `[figures] の number-style の文字スタイルがありません: <名前>` か `[figures] の title-style の文字スタイルがありません: <名前>` である（[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)）。
 段落スタイルの `aki-set` と、アキ量のセットの `based-on` が存在しないセットを指すか、セットの `based-on` が循環する場合も、この誤りとする。
 
 - メッセージ: `style.toml のスタイルの参照が不正です: <理由>`（ファイルの中の定義では `@style-def のスタイルの参照が不正です: <理由>`）。正規表現スタイルの理由は `正規表現スタイルの文字スタイルがありません: <名前>` か `正規表現スタイルの段落スタイルがありません: <名前>`

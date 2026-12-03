@@ -6176,7 +6176,7 @@ PDF では、二つの文字スタイルを次のものに当てる。
 
 HTML と EPUB では、`number-style` を図番号の `span.number` に、`title-style` を題の字を包む `span` に、`cs-<名前>` のクラスとして付ける。
 区切りの字は `span.number` の外にあるので、HTML と EPUB では `number-style` が当たらない。
-題の字を包む `span` は、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md) のキャプションの段落の要素の中に置く。0506 を実装するまでは、`<figcaption>` の直下に置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
+題の字を包む `span` は、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md) のキャプションの段落の要素（`span.para`）の中に、題の行ごとに置く（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 表とコードブロックのキャプションには、この二つの欄は当たらない。
 
 ### 単色図版の色
