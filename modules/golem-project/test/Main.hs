@@ -24,7 +24,6 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FramesSpec qualified
-import PathsSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
 import Golem.Length (Sp (..))
@@ -54,6 +53,7 @@ import OutlinesSpec qualified
 import OutputCharsSpec qualified
 import ParagraphPitchSpec qualified
 import PathDataSpec qualified
+import PathsSpec qualified
 import PositionSpec qualified
 import SharedValuesSpec qualified
 import SignedDimSpaceSpec qualified

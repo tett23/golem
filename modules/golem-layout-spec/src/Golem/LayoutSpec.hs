@@ -34,7 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), LineStyleDef (..), PathDef (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight

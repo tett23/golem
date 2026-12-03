@@ -46,15 +46,15 @@ tests =
         let s = styleOf (facing "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[line-styles.a]\n[line-styles.b]\nweight = \"1pt\"\ncolor = \"red\"\nstyle = \"dashed\"\n")
         Map.lookup "a" (stLineStyles s) @?= Just (LineStyleDef (Sp 19661) Nothing RuleSolid)
         Map.lookup "b" (stLineStyles s) @?= Just (LineStyleDef (Sp 65536) (Just "red") (RuleDashed (Sp 196608) (Sp 131072))),
-      testCase "root ADR 0525: the keys of a line style are checked as those of a rule spec (G03006), other keys are unknown" $
-        forM_
+      testCase "root ADR 0525: the keys of a line style are checked as those of a rule spec (G03006), other keys are unknown"
+        $ forM_
           [ "weight = \"0pt\"\n",
             "style = \"zigzag\"\n",
             "dash = \"1pt\"\n",
             "length = \"10mm\"\n",
             "space-before = \"1pt\"\n"
           ]
-          $ \body -> codes (facing ("[line-styles.a]\n" <> body)) @?= [DiagnosticCode "G03006"],
+        $ \body -> codes (facing ("[line-styles.a]\n" <> body)) @?= [DiagnosticCode "G03006"],
       testCase "root ADR 0525: the swatch of a line style must be there (G03013)" $
         codes (facing "[line-styles.a]\ncolor = \"none-such\"\n") @?= [DiagnosticCode "G03013"],
       testCase "root ADR 0525: the names of line styles and of paths are style names (G03006)" $ do

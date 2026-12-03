@@ -36,13 +36,13 @@ import PageMapSpec (pageMapTests)
 import PageNoteNumbersSpec (pageNoteNumbersTests)
 import PageStartsSpec (pageStartsTests)
 import ParagraphPitchSpec (paragraphPitchTests)
-import ShapePathsSpec (shapePathsTests)
 import ParagraphRuleSpec
 import ParagraphSpec
 import ParagraphStyleControlsSpec (paragraphStyleControlsTests)
 import ParagraphWrapPitchSpec (paragraphWrapPitchTests)
 import ReuseSpec
 import SeparatorSpec (visibleSeparatorTests)
+import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
