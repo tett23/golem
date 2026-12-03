@@ -180,7 +180,12 @@ styleSchema =
           ("writing-mode", enum writingModeValues),
           ("wrap", enum ["none", "around"]),
           ("text", str),
-          ("line-style", ref LineStyles)
+          ("line-style", ref LineStyles),
+          -- the image of a frame a master page puts, and how it is fitted (root ADR 0527)
+          ("image", str),
+          ("alt", str),
+          ("fit", enum (map fst frameFitNames)),
+          ("fit-anchor", enum (map fst fitAnchorNames))
         ]
     -- a line style: the keys of a rule spec that draw the line (root ADR 0525)
     -- a rule of a table style: false, the name of a line style, or a line style (root ADR 0526)

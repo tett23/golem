@@ -9,6 +9,7 @@ module Golem.Pdf.Image
     Alpha (..),
     ColorSpace (..),
     readImage,
+    imageResolution,
     unfilterPng,
     inflateUpTo,
     flate,
@@ -61,6 +62,39 @@ readImage b
   | BS.take 2 b == BS.pack [0xFF, 0xD8] = readJpeg b
   | BS.take 8 b == BS.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] = readPng b
   | otherwise = Left "JPEG と PNG 以外の画像は使えません"
+
+{- | The resolution of a PNG or JPEG image in pixels per inch, across and
+down (root ADR 0527): of pHYs in pixels per metre, or of the density of the
+APP0 of JFIF in dots per inch or per centimetre. None for an image
+without them, with no unit (a ratio of the pixels alone) or with a density
+of 0, and for another image.
+-}
+imageResolution :: ByteString -> Maybe (Rational, Rational)
+imageResolution b
+  | BS.take 2 b == BS.pack [0xFF, 0xD8] = jfifDensity 2
+  | BS.take 8 b == BS.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] = case lookup "pHYs" =<< either (const Nothing) Just (pngChunks (BS.drop 8 b)) of
+      Just d | BS.length d >= 9, BS.index d 8 == 1 -> positive (perMetre (be32 d 0), perMetre (be32 d 4))
+      _ -> Nothing
+  | otherwise = Nothing
+  where
+    perMetre n = fromIntegral n * 254 / 10000
+    positive (x, y) = if x > 0 && y > 0 then Just (x, y) else Nothing
+    -- the APP0 of JFIF among the segments before the image data
+    jfifDensity i
+      | i + 4 > BS.length b || BS.index b i /= 0xFF = Nothing
+      | m == 0xD9 || m == 0xDA = Nothing
+      | m == 0xE0 && BS.take 5 seg == "JFIF\0" && BS.length seg >= 12 =
+          let x = fromIntegral (be16 seg 8)
+              y = fromIntegral (be16 seg 10)
+           in case BS.index seg 7 of
+                1 -> positive (x, y)
+                2 -> positive (x * 254 / 100, y * 254 / 100)
+                _ -> Nothing
+      | otherwise = jfifDensity (i + 2 + len)
+      where
+        m = BS.index b (i + 1)
+        len = be16 b (i + 2)
+        seg = BS.take (len - 2) (BS.drop (i + 4) b)
 
 be16 :: ByteString -> Int -> Int
 be16 b i = fromIntegral (BS.index b i) `shiftL` 8 .|. fromIntegral (BS.index b (i + 1))

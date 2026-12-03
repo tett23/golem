@@ -807,7 +807,7 @@ HTML と EPUB では、CMYK の値を RGB に近似して使います。
 @nonumber
 ## [code: \[frames.名前\]]
 
-ページの好きな位置に置くテキストフレームです（第5章「テキストフレーム」）。
+ページの好きな位置に置くフレームです（第5章「テキストフレーム」と「フレームに画像を置く」）。
 PDF でだけ形と位置を使います。
 四角のキー（[code: x]、[code: y]、[code: width]、[code: height]）か [code: path] のどちらか一方を書きます。
 
@@ -821,7 +821,11 @@ PDF でだけ形と位置を使います。
 | [code: paragraph-style] | 中の文字を組む段落スタイルです。書かなければ [code: body] です。 |
 | [code: writing-mode] | [code: "horizontal"] か [code: "vertical"] です。書かなければ [code: \[page\]] と同じです。 |
 | [code: wrap] | [code: "none"]（書かないとき）なら本文と重なり、[code: "around"] なら本文の行を短くしてフレームを避け、表、コードブロック、図版はフレームを越えた位置から置きます。[code: "around"] はマスターページに置くフレームだけで使えます。 |
-| [code: text] | マスターページに置くときにフレームに組む文字です。 |
+| [code: text] | マスターページに置くときにフレームに組む文字です。[code: image] と一緒には書けません（G03315）。 |
+| [code: image] | マスターページに置くときにフレームに置く画像のファイルです。PDF、PNG、JPEG、SVG のどれかで、プロジェクトのルートからのパスで書きます。 |
+| [code: alt] | [code: image] の代替テキストです。書かなくてもかまいません。 |
+| [code: fit] | 画像をフレームに合わせる方法です。[code: "none"]（書かないとき）、[code: "fill-proportionally"]、[code: "fit-proportionally"]、[code: "fit-content"]、[code: "center"] のどれかです（第5章「フレームに画像を置く」）。 |
+| [code: fit-anchor] | 画像を合わせる基準点です。[code: "top-left"]、[code: "top"]、[code: "top-right"]、[code: "left"]、[code: "center"]（書かないとき）、[code: "right"]、[code: "bottom-left"]、[code: "bottom"]、[code: "bottom-right"] のどれかです。 |
 | [code: line-style] | 枠の線のスタイルの名前です。[code: \[line-styles.名前\]] にあるものです。書かなければ枠を引きません。 |
 
 長さには [code: zw] も使え、フレームの段落スタイルの文字の大きさで測ります。

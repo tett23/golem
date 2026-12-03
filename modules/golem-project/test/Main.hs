@@ -23,6 +23,7 @@ import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
+import FrameImagesSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
@@ -1000,6 +1001,7 @@ tests =
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
       MasterPagesSpec.tests,
+      FrameImagesSpec.tests,
       PathsSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,

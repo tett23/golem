@@ -86,7 +86,7 @@ import Golem.Project.Style.Checks (manifestBodyFrameDiagnostics, parseStyle, pat
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
@@ -227,12 +227,14 @@ evaluateProjectWith files overlay profile root = do
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
               -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
+          -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
+          frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           if hasErrors synDiags
             then do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags
+              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags
               pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions)))
             else do
               let manifest = manifest0
@@ -252,7 +254,7 @@ evaluateProjectWith files overlay profile root = do
                   s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
                   reassemble values =
                     let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
                      in case assembled of
@@ -569,6 +571,28 @@ readMaybeBytes :: Files -> FilePath -> IO (Maybe BS.ByteString)
 readMaybeBytes files p = do
   e <- isPresent files p
   if e then Just <$> filesRead files p else pure Nothing
+
+{- | The checks of the image of each frame of style.toml (root ADR 0527),
+as those of the file of a figure, at the value of its image: a format
+that is not PDF, PNG, JPEG or SVG is G02074; a file that is not there
+G02033, and a path that cannot be used G02060.
+-}
+frameImageDiagnostics :: Files -> FileId -> Text -> Style -> IO [Diagnostic]
+frameImageDiagnostics files styleFid styleText style =
+  concat
+    <$> sequence
+      [ do
+          resolved <- filesResolve files (T.unpack path)
+          let sp = fromMaybe (mkSpan styleFid 0 0) (manifestValueSpan styleFid styleText ["frames", name, "image"])
+              format = [diagnostic "G02074" Error sp ("図版の形式は PDF、PNG、JPEG、SVG です: " <> path) | not (any (`T.isSuffixOf` T.toLower path) [".pdf", ".png", ".jpg", ".jpeg", ".svg"])]
+          pure $
+            format <> case resolved of
+              Left Missing -> [diagnostic "G02033" Error sp ("ファイルがありません: " <> path)]
+              Left e -> [diagnostic "G02060" Error sp (T.pack (pathErrorMessage e) <> ": " <> path)]
+              Right _ -> []
+      | (name, f) <- Map.toList (stFrames style),
+        Just path <- [frImage f]
+      ]
 
 -- | Whether a file of the root by its name is there: anything but Missing.
 isPresent :: Files -> FilePath -> IO Bool

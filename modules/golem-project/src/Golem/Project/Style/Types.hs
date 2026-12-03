@@ -93,6 +93,11 @@ module Golem.Project.Style.Types
     basedOnCycles,
     FrameXFrom (..),
     FrameWrap (..),
+    FrameFit (..),
+    FitAnchor (..),
+    fitAnchorFractions,
+    frameFitNames,
+    fitAnchorNames,
     FrameDef (..),
     LineStyleDef (..),
     TableRuleDef (..),
@@ -1361,6 +1366,60 @@ data FrameXFrom = FromLeft | FromInside | FromOutside
 data FrameWrap = FrameWrapNone | FrameWrapAround
   deriving stock (Eq, Show)
 
+{- | How the image of a frame is fitted to it (root ADR 0527), as the
+fitting of InDesign: not at all (none, 100%), filling it proportionally,
+fitting it proportionally, fitting the content to it, and centring it
+(100%).
+-}
+data FrameFit = FitNone | FitFillProportionally | FitProportionally | FitContent | FitCenter
+  deriving stock (Eq, Show)
+
+-- | The reference point of the fitting of a frame (root ADR 0527).
+data FitAnchor
+  = AnchorTopLeft
+  | AnchorTop
+  | AnchorTopRight
+  | AnchorLeft
+  | AnchorCenter
+  | AnchorRight
+  | AnchorBottomLeft
+  | AnchorBottom
+  | AnchorBottomRight
+  deriving stock (Eq, Show)
+
+-- | The values of fit (root ADR 0527).
+frameFitNames :: [(Text, FrameFit)]
+frameFitNames = [("none", FitNone), ("fill-proportionally", FitFillProportionally), ("fit-proportionally", FitProportionally), ("fit-content", FitContent), ("center", FitCenter)]
+
+-- | The values of fit-anchor (root ADR 0527).
+fitAnchorNames :: [(Text, FitAnchor)]
+fitAnchorNames =
+  [ ("top-left", AnchorTopLeft),
+    ("top", AnchorTop),
+    ("top-right", AnchorTopRight),
+    ("left", AnchorLeft),
+    ("center", AnchorCenter),
+    ("right", AnchorRight),
+    ("bottom-left", AnchorBottomLeft),
+    ("bottom", AnchorBottom),
+    ("bottom-right", AnchorBottomRight)
+  ]
+
+{- | Where a reference point is in a rectangle (root ADR 0527): the part
+of its width from its left, and of its height from its top.
+-}
+fitAnchorFractions :: FitAnchor -> (Rational, Rational)
+fitAnchorFractions = \case
+  AnchorTopLeft -> (0, 0)
+  AnchorTop -> (1 / 2, 0)
+  AnchorTopRight -> (1, 0)
+  AnchorLeft -> (0, 1 / 2)
+  AnchorCenter -> (1 / 2, 1 / 2)
+  AnchorRight -> (1, 1 / 2)
+  AnchorBottomLeft -> (0, 1)
+  AnchorBottom -> (1 / 2, 1)
+  AnchorBottomRight -> (1, 1)
+
 {- | A text frame of @[frames.<name>]@ (root ADR 0438): its rectangle (x, y,
 width and height) or its path, as written; the origin is the top of the
 trimmed page, y going down. The checks of the style make sure a frame
@@ -1381,7 +1440,13 @@ data FrameDef = FrameDef
     -- | the text of a frame a master page puts (no expression)
     frText :: !(Maybe Text),
     -- | the line style of [line-styles] of its border (root ADR 0525)
-    frLineStyle :: !(Maybe Text)
+    frLineStyle :: !(Maybe Text),
+    -- | the image file of a frame a master page puts, and its alternative text (root ADR 0527)
+    frImage :: !(Maybe Text),
+    frAlt :: !(Maybe Text),
+    -- | how its image is fitted to it, and the reference point (root ADR 0527)
+    frFit :: !FrameFit,
+    frFitAnchor :: !FitAnchor
   }
   deriving stock (Eq, Show)
 
@@ -2793,7 +2858,15 @@ instance FromValue FrameDef where
       v -> failAt (valueAnn v) "wrap は none か around です"
     text <- optKey "text"
     lineStyle' <- optKey "line-style"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text lineStyle')
+    image <- optKey "image"
+    alt <- optKey "alt"
+    fit <- optKeyOf "fit" $ \case
+      Text' _ t | Just v <- lookup t frameFitNames -> pure v
+      v -> failAt (valueAnn v) "fit は none、fill-proportionally、fit-proportionally、fit-content、center のどれかです"
+    anchor <- optKeyOf "fit-anchor" $ \case
+      Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
+      v -> failAt (valueAnn v) "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
     where
       positive v = do
         DimV d <- fromValue v

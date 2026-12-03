@@ -45,6 +45,7 @@ import Golem.Layout.Wrap (Exclusion (..), lineTake)
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
+import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
@@ -55,17 +56,20 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 
-{- | A text frame asked for on a page (root ADR 0438): its name, where it
-was asked for, whether a master page asks, the style of its paragraphs
-and its paragraphs.
+{- | A frame asked for on a page (root ADR 0438): its name, where it was
+asked for, whether a master page asks, the style of its paragraphs and
+what it holds.
 -}
 data FrameAsk = FrameAsk
   { faName :: !Text,
     faSpan :: !SrcSpan,
     faMaster :: !Bool,
     faStyle :: !Style,
-    faParagraphs :: ![[Inline]]
+    faContent :: !FrameContent
   }
+
+-- | What a frame holds (root ADR 0527): paragraphs, or an image by its file and page.
+data FrameContent = FrameText ![[Inline]] | FrameImageOf !(Text, Int)
 
 {- | The text frames of the settled pages (root ADR 0438), by page number,
 and their errors. A master page puts its frames on each of its pages,
@@ -82,16 +86,19 @@ the shape of its frame ('flowInBox') is G07139, a line beside a drop cap
 no longer than 0 G07150 (root ADR 0510), and the frame is left empty;
 those of a master page are reported once for each frame.
 -}
-layoutFrames :: PdfInput -> PageGeometry -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
-layoutFrames inp geom layout =
+layoutFrames :: PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
+layoutFrames inp geom images layout =
   let style = piStyle inp
       defs = stFrames style
       firsts = [p | (p : _) <- pagesOf (plPages layout)]
       numbers = map poNumber firsts
       tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
-      masterText name sp = [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
+      -- the image of a frame of style.toml, or its text (root ADR 0527)
+      masterContent name sp = case Map.lookup name defs >>= frImage of
+        Just path -> FrameImageOf (path, 1)
+        Nothing -> FrameText [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
       masterAsks =
-        [ (n, FrameAsk name sp True style (masterText name sp))
+        [ (n, FrameAsk name sp True style (masterContent name sp))
         | (n, Just (m, _)) <- zip numbers (pageMasterNames inp geom layout),
           Just md <- [Map.lookup m (stMasters style)],
           name <- mdFrames md,
@@ -99,7 +106,11 @@ layoutFrames inp geom layout =
         ]
       blocks = [(fid, sp, name, bs) | Document fid docBlocks <- bookDocs (piBook inp), Block sp _ _ (FrameBlock name bs) <- frameBlocksIn docBlocks]
       pageOf = placedPage inp layout
-      blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) [is | Block _ _ _ (Paragraph _ is) <- bs]) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
+      -- a @frame of a figure holds its image (root ADR 0527)
+      blockContent = \case
+        [Block _ _ _ (FigureBlock f)] -> FrameImageOf (figSource f, maybe 1 fromIntegral (figPage f))
+        bs -> FrameText [is | Block _ _ _ (Paragraph _ is) <- bs]
+      blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) (blockContent bs)) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
       aroundErrors =
         [ diagnostic "G07137" Error sp ("@frame のフレームには wrap = \"around\" を使えません: " <> name)
         | (_, sp, name, _) <- blocks,
@@ -114,7 +125,7 @@ layoutFrames inp geom layout =
               | faName a `elem` seen = first (diagnostic "G07140" Error (faSpan a) ("一つのページに同じ名前のフレームが二つ置かれます: " <> faName a) :) (go seen rest)
               | otherwise = second (a :) (go (faName a : seen) rest)
             (dups, kept) = go [] as
-         in (dups, [(n, a, placeFrame geom (plFlowEnv layout) n a) | a <- kept])
+         in (dups, [(n, a, placeFrame geom (plFlowEnv layout) images n a) | a <- kept])
       results = [onPage n as | (n, as) <- Map.toList asked]
       placedAll = concatMap snd results
       misfitOf a = \case
@@ -195,9 +206,16 @@ first n lines (root ADR 0512), each of those lines starting after the
 initial and drop-gap, its later lines shorter by indent, and empty lines
 up to n.
 -}
-placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
-placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
+placeFrame :: PageGeometry -> FlowEnv -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
+placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
   Nothing -> Right empty
+  -- an image fitted to the bounds of the frame, clipped to its outline (root ADR 0527)
+  Just (f, shape) | FrameImageOf key <- faContent a -> case Map.lookup key images of
+    Nothing -> Right empty
+    Just (content, size) ->
+      let st = faStyle a
+          bounds = frameBounds geom st f shape n
+       in Right empty {pfrImage = Just (FrameImage key content (fitImageRect (frFit f) (frFitAnchor f) bounds size) (frameOutline geom st n f shape))}
   Just (f, shape) ->
     let st = faStyle a
         para = frParagraphStyle f
@@ -215,7 +233,7 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
           Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
           Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
-        paragraphs = map paragraph (faParagraphs a)
+        paragraphs = map paragraph (textOf (faContent a))
      in case flowInBox params box size pitch paragraphs of
           Left misfit -> Left misfit
           Right lss ->
@@ -229,7 +247,7 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
                     ]
                 }
   where
-    empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
+    empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) [] Nothing
 
 {- | The cuts of the lines of the body under the frames of wrap = "around"
 (root ADR 0438), by the unit and the line of the unit: how much of the
@@ -650,3 +668,9 @@ nearerEnd :: Bool -> Rect -> Rect -> Bool
 nearerEnd vertical paper ta
   | vertical = rectY ta - rectY paper < (rectY paper + rectH paper) - (rectY ta + rectH ta)
   | otherwise = (rectX paper + rectW paper) - (rectX ta + rectW ta) < rectX ta - rectX paper
+
+-- | The paragraphs a frame holds; none for an image (root ADR 0527).
+textOf :: FrameContent -> [[Inline]]
+textOf = \case
+  FrameText ps -> ps
+  FrameImageOf _ -> []
