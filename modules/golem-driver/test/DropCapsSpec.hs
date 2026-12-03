@@ -2,6 +2,7 @@
 module DropCapsSpec (dropCapsTests) where
 
 import Data.ByteString qualified as BS
+import Data.Containers.ListUtils (nubOrd)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -327,6 +328,41 @@ rectFrame w h = "x = \"20pt\"\ny = \"300pt\"\nwidth = \"" <> w <> "\"\nheight = 
 circleFrame :: BS.ByteString
 circleFrame = "path = \"M 60 30 C 60 46.5685 46.5685 60 30 60 C 13.4315 60 0 46.5685 0 30 C 0 13.4315 13.4315 0 30 0 C 46.5685 0 60 13.4315 60 30 Z\"\nunit = \"mm\"\n"
 
+-- | The points of a star of five points, 120mm across, at the top left of the page, in mm from the top left.
+starPoints :: [(Rational, Rational)]
+starPoints = [(60, 0), (74.69, 39.77), (117.06, 41.46), (83.78, 67.73), (95.27, 108.54), (60, 85), (24.73, 108.54), (36.22, 67.73), (2.94, 41.46), (45.31, 39.77)]
+
+-- | The star of 'starPoints' as a frame.
+starFrame :: BS.ByteString
+starFrame = "path = \"M 60 0 L 74.69 39.77 L 117.06 41.46 L 83.78 67.73 L 95.27 108.54 L 60 85 L 24.73 108.54 L 36.22 67.73 L 2.94 41.46 L 45.31 39.77 Z\"\nunit = \"mm\"\n"
+
+{- | A parallelogram 140pt wide whose sides go 4pt to the right for each pt
+down: each row starts 60pt to the right of the one above it, its
+interval 100pt long.
+-}
+slantedFrame :: BS.ByteString
+slantedFrame = "path = \"M 20 300 L 160 300 L 340 345 L 200 345 Z\"\nunit = \"pt\"\n"
+
+-- | Whether a point is inside a polygon, by the crossings of a ray to the right.
+insidePolygon :: [(Rational, Rational)] -> (Rational, Rational) -> Bool
+insidePolygon ps (x, y) =
+  odd (length [() | ((x0, y0), (x1, y1)) <- zip ps (drop 1 ps <> take 1 ps), (y0 > y) /= (y1 > y), x < x0 + (y - y0) * (x1 - x0) / (y1 - y0)])
+
+{- | root ADR 0512 I1, I2 in a horizontal frame of an initial as wide as
+its size: the initial starts at indent from the innermost start of its n
+rows, and the text of each of those rows at the end of the initial and
+drop-gap, each row as long as from there to the end of its slot.
+-}
+alignedInitial :: Sp -> Sp -> Int -> PlacedFrame -> Assertion
+alignedInitial indent gap n f = case (frameInitials f, pfrLines f) of
+  ([(0, size, start)], rows@((r0, _) : _)) | length rows >= n -> do
+    let inner = maximum [rectX r | (r, _) <- take n rows]
+        capStart = rectX r0 + start
+    capStart @?= inner + indent
+    [rectX r + slIndent sl | (r, sl) <- take n rows] @?= replicate n (capStart + size + gap)
+    [lineTarget (slLine sl) | (_, sl) <- take n rows] @?= [rectW r - slIndent sl | (r, sl) <- take n rows]
+  other -> assertFailure (show other)
+
 -- | A source that puts a text in the frame f.
 inFrame :: T.Text -> T.Text
 inFrame text = "前。\n\n@frame f\n  " <> text <> "\n"
@@ -392,7 +428,7 @@ frameDropCapsTests =
       a <- frameNamed with
       b <- frameNamed without
       [(r, setLineText sl, slIndent sl, lineTarget (slLine sl)) | (r, sl) <- pfrLines a] @?= [(r, setLineText sl, slIndent sl, lineTarget (slLine sl)) | (r, sl) <- pfrLines b],
-    testCase "root ADR 0510 I2, I4: a rectangular frame shortens its first three lines by indent, the initial and drop-gap" $ do
+    testCase "root ADR 0510 I2, I4, root ADR 0512 I4: a rectangular frame shortens its first three lines by indent, the initial and drop-gap" $ do
       (_, pl) <- layoutOk (frameStyle "drop-lines = 3\ndrop-gap = \"2pt\"\nindent = \"1zw\"\n" squareFrame) (inFrame (T.replicate 28 "あ")) []
       f <- frameNamed pl
       frameRows False f @?= replicate 3 (100 * pt, 52 * pt, 48 * pt) <> replicate 2 (100 * pt, 10 * pt, 90 * pt)
@@ -405,21 +441,37 @@ frameDropCapsTests =
       frameRows True f @?= replicate 2 (100 * pt, 25 * pt, 75 * pt) <> replicate 2 (100 * pt, 0, 100 * pt)
       frameInitials f @?= [(0, 25 * pt, 0)]
       clearOfSides True 2 f,
-    testCase "root ADR 0510 I3, I4: a circular frame shortens each of its first two lines from that line's length, the initial inside the circle" $ do
+    testCase "root ADR 0512 I1, I2, I3: a circular frame aligns its initial to the innermost start of its two rows, clear of their text" $ do
       (geom, pl) <- layoutOk (frameStyle "drop-lines = 2\n" circleFrame) (inFrame (T.replicate 60 "あ")) []
       f <- frameNamed pl
-      case frameRows False f of
-        rows@((l0, _, _) : (l1, _, _) : _) -> do
-          assertBool "the lines of the circle differ in length" (l0 /= l1)
-          take 2 rows @?= [(l, 25 * pt, l - 25 * pt) | l <- [l0, l1]]
-          [(i, t) | (_, i, t) <- drop 2 rows] @?= [(0, l) | (l, _, _) <- drop 2 rows]
+      case map (rectX . fst) (pfrLines f) of
+        s0 : s1 : _ -> assertBool "the rows of the circle start apart" (s0 /= s1)
         other -> assertFailure (show other)
+      alignedInitial 0 0 2 f
+      [(i, t) | (_, i, t) <- drop 2 (frameRows False f)] @?= [(0, l) | (l, _, _) <- drop 2 (frameRows False f)]
+      clearOfSides False 2 f
       corners <- initialCorners 2 f
       -- the path of four Bezier curves bulges out of the true circle by up to 0.03%; 0.1% is allowed
       let radius = toRational (unSp (toSp Mm 30))
           (cx, cy) = (radius, toRational (unSp (snd (pgPageSize geom))) - radius)
           inCircle (x, y) = (toRational (unSp x) - cx) ^ (2 :: Int) + (toRational (unSp y) - cy) ^ (2 :: Int) <= (radius * 1001 / 1000) ^ (2 :: Int)
       assertBool (show corners) (all inCircle corners),
+    testCase "root ADR 0512 I1, I2, I3: a star-shaped frame aligns its initial to the innermost of its three rows, inside the star" $ do
+      (geom, pl) <- layoutOk (frameStyle "drop-lines = 3\ndrop-gap = \"2pt\"\nindent = \"1zw\"\n" starFrame) (inFrame (T.replicate 60 "あ")) []
+      f <- frameNamed pl
+      assertBool "the rows of the star start apart" (length (nubOrd (map (rectX . fst) (take 3 (pfrLines f)))) > 1)
+      alignedInitial (10 * pt) (2 * pt) 3 f
+      clearOfSides False 3 f
+      corners <- initialCorners 3 f
+      let height = snd (pgPageSize geom)
+          mm v = toRational (unSp v) / toRational (unSp (toSp Mm 1))
+      assertBool (show corners) (all (\(x, y) -> insidePolygon starPoints (mm x, mm (height - y))) corners),
+    testCase "root ADR 0512 I3: a slanted frame whose rows, aligned, leave the first no side is G07150 alone" $ do
+      r <- layoutMini (frameStyle "drop-lines = 2\ndrop-gap = \"20pt\"\n" slantedFrame) (inFrame "あいう") []
+      layoutCodes r @?= ["G07150"],
+    testCase "root ADR 0465 I5, root ADR 0510: a frame paragraph of drop-lines that starts with a ruby warns G07143 once" $ do
+      ds <- buildDiagnostics True (frameStyle "drop-lines = 2\n" squareFrame) "前。\n\n@frame f\n  [ruby: 漢 | かん]です。\n"
+      length (diagnosticsOf "G07143" ds) @?= 1,
     testCase "root ADR 0510 I5: a one-character paragraph takes three lines of a frame" $ do
       (_, pl) <- layoutOk (frameStyle "drop-lines = 3\n" squareFrame) (inFrame "あ") []
       f <- frameNamed pl

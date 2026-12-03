@@ -81,6 +81,7 @@ root ADR 0437 は、帯の両端の線と頂点を通る線のそれぞれで内
 [code: x-from] の [code: inside] と [code: outside] は、[code: gutterSideFor] でノドの側を見て、鏡に映す。
 中身は、フレームの段落スタイルの [code: ComposeEnv] で組み、[code: flowInBox] で行の区間に流す。
 段落スタイルが [code: drop-lines] を持てば、本文と同じ [code: initialItems] でドロップキャップの字を組み、1 行目から [code: drop-lines] 行目までを [code: indent] と字の送り幅と [code: drop-gap] の和だけ、後の行を [code: indent] だけ短くする（root ADR 0510）。
+1 行目から [code: drop-lines] 行目までは、[code: BoxParagraph] の [code: bpAligned] で、始まりを最も内側の行の始まりにそろえる（[code: alignedOffsets]、root ADR 0512）。
 フレームの行は、柱と同じく、タグ付けしない内容（アーティファクト）として [code: drawPage] が描く。
 
 [code: wrap = "around"] のフレームは、本文の行を短くする。

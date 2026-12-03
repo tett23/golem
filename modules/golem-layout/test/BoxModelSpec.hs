@@ -85,12 +85,21 @@ boxModelTests =
         let box = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
             flow = flowInBox defaultParams box size pitch
             targets = fmap (map (map (lineTarget . snd)))
-        targets (flow [BoxParagraph (para 12) (\k -> if k < 2 then pt 30 else 0) 2]) @?= Right [[pt 70, pt 70]]
-        fmap (map (map (length . lineItems . snd))) (flow [BoxParagraph (para 1) (const (pt 30)) 3]) @?= Right [[3, 0, 0]]
-        targets (flow [BoxParagraph (para 1) (const (pt 30)) 3]) @?= Right [[pt 70, pt 70, pt 70]]
-        flow [BoxParagraph (para 1) (const 0) 4] @?= Left BoxOverflow
-        flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 100 else 0) 3] @?= Left BoxNoRoom
-        targets (flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 99 else 0) 3]) @?= Right [[pt 100, pt 100, pt 1]],
+        targets (flow [BoxParagraph (para 12) (\k -> if k < 2 then pt 30 else 0) 2 0]) @?= Right [[pt 70, pt 70]]
+        fmap (map (map (length . lineItems . snd))) (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[3, 0, 0]]
+        targets (flow [BoxParagraph (para 1) (const (pt 30)) 3 0]) @?= Right [[pt 70, pt 70, pt 70]]
+        flow [BoxParagraph (para 1) (const 0) 4 0] @?= Left BoxOverflow
+        flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 100 else 0) 3 0] @?= Left BoxNoRoom
+        targets (flow [BoxParagraph (para 1) (\k -> if k == 2 then pt 99 else 0) 3 0]) @?= Right [[pt 100, pt 100, pt 1]],
+      testCase "root ADR 0512 I1: the first n lines start at the innermost start of theirs, in either writing" $ do
+        let horizontal = textBox Horizontal (rectPath (Rect 0 0 (pt 100) (pt 40)))
+            vertical = textBox Vertical (rectPath (Rect 0 0 (pt 40) (pt 100)))
+            across x = LineSlot 0 (Rect (pt x) 0 (pt 90) size)
+            down top = LineSlot 0 (Rect 0 (pt (100 - top - 80)) size (pt 80))
+        take 4 (alignedOffsets horizontal 2 [across 10, across 30, across 0]) @?= [pt 20, 0, 0, 0]
+        take 4 (alignedOffsets horizontal 3 [across 10, across 30, across 0]) @?= [pt 20, 0, pt 30, 0]
+        take 3 (alignedOffsets vertical 2 [down 5, down 0]) @?= [0, pt 5, 0]
+        take 2 (alignedOffsets horizontal 0 [across 10]) @?= [0, 0],
       testCase "root ADR 0437, root ADR 0495 I3: a box that keeps text out has no line" $
         lineSlots (LayoutBox (circle 0 0 (pt 50)) NonZero KeepsTextOut) size pitch @?= [],
       testCase "root ADR 0437, root ADR 0495 I3: a rectangle's lines start at its edge, one pitch apart, in vertical writing from the right" $
@@ -107,7 +116,7 @@ pt r = Sp (round (r * 65536))
 
 -- | Paragraphs set in a box with no inset and no least number of lines.
 flowPlain :: Params -> LayoutBox -> Sp -> Sp -> [[Item]] -> Either BoxOverflow [[(LineSlot, Line)]]
-flowPlain params box size' pitch' = flowInBox params box size' pitch' . map (\items -> BoxParagraph items (const 0) 0)
+flowPlain params box size' pitch' = flowInBox params box size' pitch' . map (\items -> BoxParagraph items (const 0) 0 0)
 
 -- | The rectangles of the virtual bodies of the glyphs placed in a box.
 flowed :: LayoutBox -> [[Item]] -> IO [Rect]

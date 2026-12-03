@@ -31,7 +31,7 @@ import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), rectPath)
 import Golem.Geometry.Polygon (flattenPath)
-import Golem.Layout.BoxModel (BoxOverflow (..), BoxParagraph (..), LineSlot (..), Writing (..), flowInBox, textBox)
+import Golem.Layout.BoxModel (BoxOverflow (..), BoxParagraph (..), LineSlot (..), Writing (..), alignedOffsets, flowInBox, textBox)
 import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
@@ -159,10 +159,10 @@ a shape (an error of style.toml) holds nothing.
 
 A paragraph of a paragraph style of drop-lines = n (and no
 fit-characters) that starts with text takes a drop cap as in the body
-(root ADR 0510): its initial at indent from the start of its first line,
-each of its first n lines shorter by indent, the advance of the initial
-and drop-gap than the line of the frame it is set on, its later lines by
-indent, and empty lines up to n.
+(root ADR 0510): its initial at indent from the innermost start of its
+first n lines (root ADR 0512), each of those lines starting after the
+initial and drop-gap, its later lines shorter by indent, and empty lines
+up to n.
 -}
 placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Either BoxOverflow PlacedFrame
 placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
@@ -182,12 +182,21 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
         indent = inStart (snd (paraLook st geom (Just (fromMaybe "body" para))))
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
-          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines'
-          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0
+          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines'
+          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0
         paragraphs = map paragraph (faParagraphs a)
      in case flowInBox params box size pitch paragraphs of
           Left misfit -> Left misfit
-          Right lss -> Right empty {pfrVertical = vertical, pfrLines = [(slotRect slot, SetLine l size (bpInset p k) [] [] Nothing) | (p, ls) <- zip paragraphs lss, (k, (slot, l)) <- zip [0 ..] ls]}
+          Right lss ->
+            Right
+              empty
+                { pfrVertical = vertical,
+                  pfrLines =
+                    [ (slotRect slot, SetLine l size (offset + bpInset p k) [] [] Nothing)
+                    | (p, ls) <- zip paragraphs lss,
+                      (k, (slot, l), offset) <- zip3 [0 ..] ls (alignedOffsets box (bpAligned p) (map fst ls))
+                    ]
+                }
   where
     empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
 
