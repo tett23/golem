@@ -1,6 +1,6 @@
 /- Root ADR 0352: golem-typeset's `jobsFrom` with the table `built` it hands
    from one run of a figure to the next, and the premise `ha` of
-   `JobsRunsStart.root_adr0352_i5_engine_runAtT_startN` from an invariant of
+   `JobsRunsStart.root_adr0352_i5_engine_runAtT_start` from an invariant of
    the table that the loop carries. -/
 import JobsRunsStart
 
@@ -363,7 +363,7 @@ theorem root_adr0352_i5_engine_jobsFromT_steps {σ : Type} (inner : Inner) (hi :
     | none => exact ⟨at', r, h, rfl, Step.refl _, Step.refl _⟩
 
 /-- The previous theorem with the runs those of golem-typeset's `runJob`
-    (`JobsRunsStart.root_adr0352_i5_engine_runAtT_startN`): the premise `ha`
+    (`JobsRunsStart.root_adr0352_i5_engine_runAtT_start`): the premise `ha`
     of each run is gone, and each run places the lines and figures of its
     prefix, the figure's id and lines numbered on from the ids placed.  What is
     left of a run is that the table it returns gives the next unit the
@@ -409,7 +409,7 @@ theorem root_adr0352_i5_engine_jobsFromT_runs {α : Type} (inner : Inner) (hi : 
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after
-        (fun t prior done job c u => runPlacedTN ((r t prior done job).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT ((r t prior done job).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf before rest after
         (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c)
         part).shape prior done jobs) ts s :=
@@ -417,7 +417,7 @@ theorem root_adr0352_i5_engine_jobsFromT_runs {α : Type} (inner : Inner) (hi : 
     (fun t prior done job => (base t prior done job).ident) (fun t prior done job => (base t prior done job).pre)
     hstart hitem houtside hrest
     (fun t prior done job c t' s ha hrun =>
-      let ⟨u, p, st⟩ := root_adr0352_i5_engine_runAtT_startN inner hi e (r t prior done job) (ok t prior done job)
+      let ⟨u, p, st⟩ := root_adr0352_i5_engine_runAtT_start inner hi e (r t prior done job) (ok t prior done job)
         (base t prior done job) (verses t prior done job (ok t prior done job)) (controls t prior done job) (typed t prior done job) (hpos t prior done job)
         (hid t prior done job) job c t' s ha hrun
       ⟨u, p, st, hnext t prior done job c t' s ha hrun⟩)

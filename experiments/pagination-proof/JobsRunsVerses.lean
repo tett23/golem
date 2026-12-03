@@ -617,7 +617,7 @@ theorem root_adr0352_i5_engine_verses (r fb : EngineRun α) (ok : r.Ok) (fok : f
     · rename_i s' hp
       injection h with h; injection h with e1 e2; subst e1; subst e2
       have an := root_adr0352_i5_engine_next_after fb fok e region origin t i l c s' hi' hp
-      refine ⟨root_adr0352_i5_engine_paragraph_invN fb fok e region origin t i l c s' hi'.1 hp, ?_⟩
+      refine ⟨root_adr0352_i5_engine_paragraph_inv fb fok e region origin t i l c s' hi'.1 hp, ?_⟩
       rw [eqInv] at an; exact an
     · cases h
   have hi2 : r.InvAfter t (idCount c) ((verseSpan (b t) index later).1 ++ (verseSpan (b t) index later).2) := by
@@ -698,7 +698,7 @@ theorem root_adr0352_i5_flow_jobsFromT_verses (inner : Inner) (hi : InnerOk inne
           (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
             (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u))

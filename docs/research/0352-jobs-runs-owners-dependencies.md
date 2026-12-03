@@ -159,7 +159,7 @@ sh experiments/pagination-proof/check-jobs-runs-owners-shape.sh
 この節は、計画である。
 一段目は、[流れが取る id](0352-jobs-runs-ids-dependencies.md) で実装した。
 実装では `idWeight` を別に定めず、`at_wrapped` を本文の長さで述べたまま残し、本文の条件を前提 `plain` として分けた。
-二段目は [置いた id の数](0352-jobs-runs-idcount-dependencies.md) で進めている。
+二段目は [置いた id の数](0352-jobs-runs-idcount-dependencies.md) で実装した。
 三段目は実装していない。
 目的は、回り込みでない図版、二行以上の見出し、二つ目からの詩の行を含む原稿で、`FlowModel.Ok` の欄 `text`（単位の流れの本文が `ids n c`、一段目の後は欄 `takes` と `plain`）を満たす写しを作ることである。
 
