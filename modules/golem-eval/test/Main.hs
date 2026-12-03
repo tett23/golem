@@ -13,6 +13,7 @@ import FigurePlacementSpec qualified
 import FileSpec qualified
 import FillDistributeSpec qualified
 import FollowOnSpec qualified
+import FrameImageSpec qualified
 import FunctionSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import ImportAliasSpec qualified
@@ -20,7 +21,6 @@ import ImportListSpec qualified
 import IndexKindSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
-import FrameImageSpec qualified
 import MasterSpec qualified
 import NaturalSpec qualified
 import NoteSpec qualified

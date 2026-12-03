@@ -23,6 +23,7 @@ import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
+import FrameImagesSpec qualified
 import FramesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
@@ -48,7 +49,6 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
-import FrameImagesSpec qualified
 import MasterPagesSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified

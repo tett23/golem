@@ -88,6 +88,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Doc.IR
+import Golem.Geometry (Path)
 import Golem.Layout.Aki (AkiSet, resolveAkiSet)
 import Golem.Layout.Code
 import Golem.Layout.Hyphenation.Languages (exceptionPatterns)
@@ -101,7 +102,6 @@ import Golem.Layout.Paginate.Physical (PhysicalFailure (..))
 import Golem.Layout.Ruby (RubyStyle (..))
 import Golem.Layout.Ruby qualified as R
 import Golem.Layout.Table (SetTable (..), TableError (..))
-import Golem.Geometry (Path)
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..))
 import Golem.Length (Sp (..))

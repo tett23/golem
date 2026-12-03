@@ -11,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import FrameImageSpec qualified
 import Golem.Doc.Cbor
 import Golem.Doc.IR
 import Golem.Doc.Validate
@@ -23,7 +24,6 @@ import IndexSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
 import NoteSpec qualified
-import FrameImageSpec qualified
 import PathBlockSpec qualified
 import ResolvedSpec qualified
 import StyleRefSpec qualified

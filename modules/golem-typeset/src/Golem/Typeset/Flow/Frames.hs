@@ -249,7 +249,6 @@ placeFrame geom fe images n a = case Map.lookup (faName a) (stFrames (faStyle a)
   where
     empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) [] Nothing
 
-
 {- | The cuts of the lines of the body under the frames of wrap = "around"
 (root ADR 0438), by the unit and the line of the unit: how much of the
 start and of the end of the line the frame takes; and the errors. On
