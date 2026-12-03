@@ -1,6 +1,7 @@
 -- | The fit of a tate-chu-yoko in its box (golem-driver ADR 0045), with fixed advances.
 module TcySpec (tcyTests) where
 
+import Control.Monad (replicateM)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -52,7 +53,7 @@ tcyTests =
       assertBool (show f) (tfWidth f <= s),
     testCase "root ADR 0507 I4, I5: every 0 to 3 glyphs of 0.3 s to 0.6 s with a tracking of -1000, 0, 100 or 10000: inside the box, squeezed exactly when wider" $
       let advances = [3 * s `div` 10, s `div` 2, 3 * s `div` 5]
-          glyphs = concat [sequence (replicate n advances) | n <- [0 .. 3]]
+          glyphs = concat [replicateM n advances | n <- [0 .. 3]]
           bad =
             [ (t, as, f)
             | t <- [-1000, 0, 100, 10000],
