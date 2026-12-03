@@ -8,6 +8,8 @@ module Golem.Project
     loadProject,
     loadProjectWith,
     styleFileId,
+    projectBodyFrames,
+    projectChapterSites,
     module Golem.Project.Manifest,
     module Golem.Project.Imports,
   )
@@ -60,6 +62,22 @@ data Project = Project
     -- | how each source file is read (docs/adr ADR 0013)
     projectSourceSettings :: !(Map FileId SourceSettings)
   }
+
+{- | The body-frame of each chapter file that names one in the manifest
+(root ADR 0530), by its file; of the last entry of a file written twice,
+as its master page.
+-}
+projectBodyFrames :: Project -> Map FileId Text
+projectBodyFrames p = Map.fromList [(fid, f) | ((fid, _), Just f) <- zip (projectChapters p) (chapterBodyFrames (manifestChapters (projectManifest p)))]
+
+{- | The chapters of the manifest that write a body-frame (root ADR 0530):
+the path of each as written, its master page and its body-frame, in the
+order of the manifest.
+-}
+projectChapterSites :: Project -> [(Text, Maybe Text, Text)]
+projectChapterSites p = [(T.pack path, master, f) | ((path, master, _), Just f) <- zip (chapterFiles chapters) (chapterBodyFrames chapters)]
+  where
+    chapters = manifestChapters (projectManifest p)
 
 -- | The FileId of style.toml: the one after the files of the project.
 styleFileId :: Project -> FileId

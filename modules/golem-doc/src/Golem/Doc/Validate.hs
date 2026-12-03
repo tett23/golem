@@ -131,6 +131,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
       PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
       PathBlock (PathDeclared _) -> []
+      -- a master page is named as a style is (root ADR 0530)
+      MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False

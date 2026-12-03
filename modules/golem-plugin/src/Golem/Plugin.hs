@@ -609,6 +609,8 @@ blockKind (Block _ lbl _ body)
       FrameBlock _ bs -> mapM_ blockKind bs
       -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
       PathBlock _ -> Right ()
+      -- a master page takes no room in the flow (root ADR 0530)
+      MasterBlock _ -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 

@@ -55,22 +55,22 @@ import Golem.Project.Feature
     parseFeature,
   )
 import Golem.Project.Style.Local (LocalStyles (..))
-import Golem.Project.Style.Resolve (charSizeSource)
+import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
-import Golem.Typeset.Flow.Frames (frameShapeOf, layoutPaths)
+import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
-import Golem.Typeset.RuleShape (ShapeDrawn (..), ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
+import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
@@ -551,7 +551,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             deManuscriptPaths = layoutPaths inp layout
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout)
+      drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
@@ -1794,7 +1794,19 @@ drawColumn env p =
       {- each rule with its band, the weight of its thinnest part, its
       marks and its swatch (golem-driver ADR 0028) -}
       rules =
-        [("表の罫線", r, t, ruleShapeMarks env r (LineStyleDef t Nothing RuleSolid) Nothing, Nothing) | seg <- poTables p, Just tg <- [Map.lookup (tsTable seg) (deTableInks env)], (r, t) <- tableRules env ta seg tg]
+        -- the rules of tables by their table styles (root ADR 0526)
+        [ ("表の罫線", band, ruleThinnest (lsdWeight ls) (lsdStyle ls), maybe [] sdMarks (shapeMarks (pgPageSize geom) False sw (bandShape (snd (pgPageSize geom)) side band ls)), sw)
+        | seg <- poTables p,
+          Just tg <- [Map.lookup (tsTable seg) (deTableInks env)],
+          let ends = Set.fromList (map (tsTable seg +) (tgRowEnds tg))
+              -- the grid lines on the page that end a body row, but the last of the part
+              rowEnds = [slot | (slot, SLine lid) <- poSlots p, Set.member lid ends, slot >= tsFirst seg, slot < tsLast seg],
+          (side, band, ls) <- tableRules env ta rowEnds seg tg,
+          let sw = do
+                name <- lsdColor ls
+                Swatch (sc, sm, sy, sk) <- Map.lookup name (stSwatches style)
+                pure (P.Swatch sc sm sy sk)
+        ]
           -- the rules of paragraphs and headings (golem-driver ADR 0027, 0028)
           <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleShapeMarks env band (specLineStyle spec) sw, sw)
              | pr <- poRules p,
@@ -1851,12 +1863,14 @@ drawColumn env p =
 {- the columns of a page, its sidenotes, once its running head and folio,
 and the lines of the text frames of the page and of those of the other
 page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
-drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> PageDrawn
-drawPage env clip ps named = case ps of
+drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
+drawPage env clip ps named bodyFrame = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] []
   (p : _) ->
     let n = poNumber p
-        columns = map (drawColumn env) ps
+        -- the body of a page with a master frame is in the frame (root ADR 0530)
+        bodyEnv = maybe env (\r -> env {deGeom = bodyAreaGeometry (deGeom env) n r}) (bodyFrame >>= masterFrameRect inp (deGeom env) n)
+        columns = map (drawColumn bodyEnv) ps
         -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
         coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
         master = snd <$> named
@@ -2036,11 +2050,18 @@ noteRule env ta rule firstLine =
     geom = deGeom env
     vertical = pgVertical (deGeom env)
 
-{- the rules of a table on a page (golem-driver ADR 0008, 0031): c
-outside the ink of the table, half the space between the ink of two
-lines; in vertical text the ink is the em box -}
-tableRules :: DrawEnv -> Rect -> TableSegmentAt Sp -> TableGeometry -> [(Rect, Sp)]
-tableRules env ta seg tg =
+{- the rules of a table on a page by its table style (root ADR 0526,
+golem-driver ADR 0008, 0031), each with the side of its band before it
+and its line style. The rules across the lines are c outside the ink of
+the table, half the space between the ink of two lines; in vertical text
+the ink is the em box. Those of the rows are after the grid lines that
+end the body rows given. The rules down the lines run from the centre of
+the rule before the part to that of the rule after it, at the start, in
+the middle of each gap between two columns, and at the end; the rules
+across reach the outer edges of those at the start and the end, or the
+width of the table. The rules down come first. -}
+tableRules :: DrawEnv -> Rect -> [Sp] -> TableSegmentAt Sp -> TableGeometry -> [(BandSide, Rect, LineStyleDef)]
+tableRules env ta rowEnds seg tg =
   let p = pgLinePitch geom
       fs = pgFontSize geom
       (a, d)
@@ -2050,11 +2071,39 @@ tableRules env ta seg tg =
       base k = blockStart env k + (if vertical then Sp (unSp fs `div` 2) else zwToSp fs baselineRatio)
       before k = base k - a - c
       after k = base k + d + c
-      w = tgWidth tg
-      rule cy t
-        | vertical = (Rect (rectX ta + rectW ta - cy - Sp (unSp t `div` 2)) (rectY ta + rectH ta - w) t w, t)
-        | otherwise = (Rect (rectX ta) (rectY ta + rectH ta - cy - Sp (unSp t `div` 2)) w t, t)
-   in [rule (before (tsFirst seg)) thickRule] <> [rule (after e) thinRule | Just e <- [tsHeaderEnd seg]] <> [rule (after (tsLast seg)) thickRule]
+      half x = Sp (unSp x `div` 2)
+      rs = tgRules tg
+      cols = tgColumns tg
+      shift = maybe 0 fst (listToMaybe cols)
+      tableEnd = shift + tgWidth tg
+      endCentre = tableEnd + half (tgColumnGap tg)
+      start = maybe 0 (negate . half . lsdWeight) (trFrameStart rs)
+      end = maybe tableEnd (\l -> endCentre - half (lsdWeight l) + lsdWeight l) (trFrameEnd rs)
+      top = before (tsFirst seg)
+      bottom = after (tsLast seg)
+      -- a rule across the lines, its centre cy from the start of the column
+      across' cy t
+        | vertical = Rect (rectX ta + rectW ta - cy - half t) (rectY ta + rectH ta - end) t (end - start)
+        | otherwise = Rect (rectX ta + start) (rectY ta + rectH ta - cy - half t) (end - start) t
+      -- a rule down the lines, its centre x along the line
+      down' x t
+        | vertical = Rect (rectX ta + rectW ta - bottom) (rectY ta + rectH ta - x - half t) (bottom - top) t
+        | otherwise = Rect (rectX ta + x - half t) (rectY ta + rectH ta - bottom) t (bottom - top)
+      (sBefore, sAfter, sStart, sEnd)
+        | vertical = (BeforeRight, BeforeLeft, BeforeTop, BeforeBottom)
+        | otherwise = (BeforeTop, BeforeBottom, BeforeLeft, BeforeRight)
+      h side cy ls = (side, across' cy (lsdWeight ls), ls)
+      v side x ls = (side, down' x (lsdWeight ls), ls)
+      downs =
+        [v sStart 0 l | Just l <- [trFrameStart rs]]
+          <> [v sStart (s + w + half (tgColumnGap tg)) l | Just l <- [trColumns rs], (s, w) <- take (length cols - 1) cols]
+          <> [v sEnd endCentre l | Just l <- [trFrameEnd rs]]
+      acrosses =
+        [h sBefore top l | Just l <- [trFrameBefore rs]]
+          <> [h sBefore (after e) l | Just l <- [trHeader rs], Just e <- [tsHeaderEnd seg]]
+          <> [h sBefore (after e) l | Just l <- [trRows rs], e <- rowEnds]
+          <> [h sAfter bottom l | Just l <- [trFrameAfter rs]]
+   in downs <> acrosses
   where
     geom = deGeom env
     vertical = pgVertical (deGeom env)

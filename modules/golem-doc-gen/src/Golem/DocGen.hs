@@ -174,7 +174,9 @@ genBlock =
         DefList <$> Gen.list (Range.linear 1 2) (DefGroup <$> Gen.list (Range.linear 1 2) inl <*> Gen.list (Range.linear 1 2) (Gen.list (Range.linear 0 2) genBlock)),
         FigureBlock <$> (Figure <$> genText <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded)),
         -- a text frame of paragraphs (root ADR 0438)
-        FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl))
+        FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
+        -- the master page of the pages after it (root ADR 0530)
+        MasterBlock <$> Gen.element ["body", "first-page", "a"]
       ]
   where
     inl = Gen.list (Range.linear 0 3) genInline
@@ -191,7 +193,8 @@ genStyleRef =
 
 {- | A table of two columns (docs/adr/0262): no widths or one for each,
 every width above 0, nonumber only with a caption, the built-in table as
-Nothing, as Golem.Doc.Validate wants.
+Nothing, as Golem.Doc.Validate wants; with or without the name of a table
+style (root ADR 0526).
 -}
 genTable :: Gen Table
 genTable = do
@@ -204,6 +207,8 @@ genTable = do
     <*> Gen.maybe (Gen.filter (/= "table") genStyleRef)
     <*> Gen.list (Range.singleton 2) inl
     <*> Gen.list (Range.linear 0 2) (Gen.list (Range.singleton 2) inl)
+    -- the name of a table style (root ADR 0526)
+    <*> Gen.maybe (Gen.element ["default", "grid", "ruled-rows"])
   where
     inl = Gen.list (Range.linear 0 3) genInline
     width =

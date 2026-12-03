@@ -179,6 +179,8 @@ data BlockBody
     FrameBlock !Text [Block]
   | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
     PathBlock !PathRef
+  | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
+    MasterBlock !Text
   deriving stock (Eq, Show)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
@@ -343,13 +345,15 @@ data Table = Table
     -- | the paragraph style of the cells; Nothing is the built-in table
     tableStyle :: !(Maybe StyleRef),
     tableHeader :: ![[Inline]],
-    tableRows :: ![[[Inline]]]
+    tableRows :: ![[[Inline]]],
+    -- | the name of the table style of its rules (root ADR 0526); Nothing is that of [tables] table-style
+    tableStyleName :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 -- | A table without widths, caption or paragraph style: what a table was before docs/adr/0262.
 plainTable :: [Alignment] -> [[Inline]] -> [[[Inline]]] -> Table
-plainTable al = Table al [] Nothing False Nothing
+plainTable al h rows = Table al [] Nothing False Nothing h rows Nothing
 
 -- | The width of a column of a table (docs/adr/0262).
 data ColumnWidth

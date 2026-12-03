@@ -93,3 +93,16 @@ folio = { position = "bottom-outside", format = "{n}" }
 # すべてのページに入れる
 [hidden-folio]
 pages = "all"
+
+# the table styles of the chapter of the rules of tables (root ADR 0526)
+[table-styles.grid]
+frame-start = { }
+frame-end = { }
+rows = { }
+columns = { }
+
+[table-styles.double]
+frame-before = { weight = "1.2pt", style = "thick-thin" }
+frame-after = { weight = "1.2pt", style = "thick-thin" }
+rows = { style = "dotted" }
+columns = { style = "dashed" }

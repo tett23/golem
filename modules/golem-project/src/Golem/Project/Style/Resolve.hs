@@ -14,6 +14,9 @@ module Golem.Project.Style.Resolve
     quantityKindAt,
     isParagraphSpacingPath,
     layoutValueSites,
+    TableRules (..),
+    tableStyleOf,
+    tableRulesOf,
   )
 where
 
@@ -24,9 +27,11 @@ import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
+import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Length qualified as L
 import Golem.Project.Manifest (maxNaturalInt, positionSpan)
 import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
@@ -340,3 +345,67 @@ layoutValueSites src = case Toml.parse src of
                 leftOk = T.null before || not (boundary (T.last before))
                 rightOk = T.null after || not (boundary (T.head after))
              in [start | leftOk && rightOk] <> scan (start + BS.length (TE.encodeUtf8 name)) after
+
+{- | The rules of a table (root ADR 0526), each a line style or none: the
+start and the end of a part of the table (above and below it in
+horizontal text), the edges at the start and the end of its lines, below
+the header row, between the body rows and between the columns.
+-}
+data TableRules = TableRules
+  { trFrameBefore :: !(Maybe LineStyleDef),
+    trFrameAfter :: !(Maybe LineStyleDef),
+    trFrameStart :: !(Maybe LineStyleDef),
+    trFrameEnd :: !(Maybe LineStyleDef),
+    trHeader :: !(Maybe LineStyleDef),
+    trRows :: !(Maybe LineStyleDef),
+    trColumns :: !(Maybe LineStyleDef)
+  }
+  deriving stock (Eq, Show)
+
+{- | The name of the table style a table is set by (root ADR 0526): its
+own when it is there (the built-in default or a key of [table-styles]),
+else that of [tables] table-style when it is there, else default.
+-}
+tableStyleOf :: Style -> Maybe Text -> Text
+tableStyleOf s name = case name of
+  Just n | known n -> n
+  _ -> case stTableStyle s of
+    Just n | known n -> n
+    _ -> "default"
+  where
+    known n = n == "default" || Map.member n (stTableStyles s)
+
+{- | The rules of a table by the name of its table style (root ADR 0526,
+'tableStyleOf'): each rule key that its style writes, else that default
+writes, else that of the built-in default; a name of a line style that
+[line-styles] does not have (G03311) draws nothing.
+-}
+tableRulesOf :: Style -> Maybe Text -> TableRules
+tableRulesOf s name =
+  TableRules (rule "frame-before") (rule "frame-after") (rule "frame-start") (rule "frame-end") (rule "header") (rule "rows") (rule "columns")
+  where
+    written n = maybe Map.empty (\(TableStyleDef m) -> m) (Map.lookup n (stTableStyles s))
+    rules = written (tableStyleOf s name) `Map.union` written "default" `Map.union` builtinTableRules
+    rule k =
+      Map.lookup k rules >>= \case
+        TableRuleOff -> Nothing
+        TableRuleNamed l -> Map.lookup l (stLineStyles s)
+        TableRuleLine ls -> Just ls
+
+{- | The rules of the built-in table style default (root ADR 0526): those
+of the tables before it, 0.6pt before and after a part of the table and
+0.3pt below the header row (golem-driver ADR 0031).
+-}
+builtinTableRules :: Map Text TableRuleDef
+builtinTableRules =
+  Map.fromList
+    [ ("frame-before", solid (6 % 10)),
+      ("frame-after", solid (6 % 10)),
+      ("frame-start", TableRuleOff),
+      ("frame-end", TableRuleOff),
+      ("header", solid (3 % 10)),
+      ("rows", TableRuleOff),
+      ("columns", TableRuleOff)
+    ]
+  where
+    solid pt = TableRuleLine (LineStyleDef (L.toSp L.Pt pt) Nothing RuleSolid)

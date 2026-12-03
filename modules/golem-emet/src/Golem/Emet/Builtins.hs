@@ -166,6 +166,7 @@ blockSource =
       "  | PathBlock PathRef",
       "",
       "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe String)",
+      "  | MasterBlock String",
       "",
       "pub data StyleKey = StyleKey String StyleValue",
       "",

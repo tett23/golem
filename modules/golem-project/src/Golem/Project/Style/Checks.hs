@@ -13,6 +13,8 @@ module Golem.Project.Style.Checks
     regexStyleErrors,
     styleSpanAt,
     pathStyleWarnings,
+    masterFrameProblems,
+    manifestBodyFrameDiagnostics,
   )
 where
 
@@ -21,7 +23,7 @@ import Control.Monad (join)
 import Data.Char (isLetter)
 import Data.List (nub, nubBy)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -266,6 +268,7 @@ styleChecks owner s =
     <> ruleStyleChecks s
     <> singlePageChecks s
     <> frameChecks s
+    <> masterChecks s
     <> pathChecks s
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
@@ -383,7 +386,7 @@ numberFormatChecks s =
             : (styleKeys ["code", "number"], cdNumber (stCode s))
             : (styleKeys ["tables", "number"], stTableNumber s)
             -- the format of a folio reads as the other number formats (docs/adr/0177)
-            : [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasters s)],
+            : [(styleKeys ["masters", m, "folio", "format"], f) | (m, MasterDef {mdFolio = Just (_, f)}) <- Map.toList (stMasterDefs s)],
         not (validNumberFormat f)
       ]
         <> [ (styleKeys ["headings", T.pack (show l), "number"], m)
@@ -399,7 +402,7 @@ numberFormatChecks s =
 -- | G03006: the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)), not (validStyleName n)]
+  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
@@ -683,7 +686,7 @@ styleReferenceChecks owner s =
             <> [("", styleKeys ["composition", "ruby", "reading-style"], "[composition.ruby] の reading-style の文字スタイルがありません: " <> n) | Just n <- [rdReadingStyle (compRuby (stComposition s))], Map.notMember n cs]
             -- the paragraph style of a text frame (root ADR 0438)
             <> [("", styleKeys ["frames", n, "paragraph-style"], "フレーム " <> n <> " の段落スタイルがありません: " <> p) | (n, FrameDef {frParagraphStyle = Just p}) <- Map.toList (stFrames s), Map.notMember p ps]
-            <> [("", styleKeys ["masters", master, part, "character-style"], "マスター " <> master <> " の " <> part <> " の文字スタイルがありません: " <> name) | (master, def) <- Map.toList (stMasters s), (part, Just name) <- [("running-head", mdRunningHead def >>= rhCharacterStyle), ("folio", mdFolioCharacterStyle def)], Map.notMember name cs]
+            <> [("", styleKeys ["masters", master, part, "character-style"], "マスター " <> master <> " の " <> part <> " の文字スタイルがありません: " <> name) | (master, def) <- Map.toList (stMasterDefs s), (part, Just name) <- [("running-head", mdRunningHead def >>= rhCharacterStyle), ("folio", mdFolioCharacterStyle def)], Map.notMember name cs]
             <> [ (n, charKey n "based-on", "文字スタイル " <> n <> " の based-on がありません: " <> b)
                | (n, CharStyleDef {csBasedOn = Just b}) <- Map.toList cs,
                  Map.notMember b cs
@@ -729,6 +732,12 @@ styleReferenceChecks owner s =
             <> [("", styleKeys ["notes", "rule", "color"], "[notes.rule] の color のスウォッチがありません: " <> c) | Just RuleSpec {rsColor = Just c} <- [stNotesRule s], Map.notMember c (stSwatches s)]
             -- the swatch of a line style (root ADR 0525)
             <> [("", styleKeys ["line-styles", n, "color"], "線のスタイル " <> n <> " の color のスウォッチがありません: " <> c) | (n, LineStyleDef {lsdColor = Just c}) <- Map.toList (stLineStyles s), Map.notMember c (stSwatches s)]
+            -- the swatch of a rule of a table style (root ADR 0526)
+            <> [ ("", styleKeys ["table-styles", n, k, "color"], "表のスタイル " <> n <> " の " <> k <> " の color のスウォッチがありません: " <> c)
+               | (n, TableStyleDef rs) <- Map.toList (stTableStyles s),
+                 (k, TableRuleLine LineStyleDef {lsdColor = Just c}) <- Map.toList rs,
+                 Map.notMember c (stSwatches s)
+               ]
             <> [ (n, styleKeys ["paragraph-styles", n, k, "color"], "段落スタイル " <> n <> " の罫線の color のスウォッチがありません: " <> c)
                | (n, d) <- Map.toList ps,
                  (k, Just (Just RuleSpec {rsColor = Just c})) <- [("rule-before", psRuleBefore d), ("rule-after", psRuleAfter d)],
@@ -839,10 +848,99 @@ frameChecks s =
     | (n, f) <- Map.toList (stFrames s)
     ]
     <> [ ("G03289", "", styleKeys ["masters", m, "frames"], "マスター " <> m <> " の frames に、[frames] にないフレームの名前があります: " <> n)
-       | (m, md) <- Map.toList (stMasters s),
+       | (m, md) <- Map.toList (stMasterDefs s),
          n <- mdFrames md,
          Map.notMember n (stFrames s)
        ]
+
+{- | The checks of the parents and the master frames of the master pages
+(root ADR 0530), each at the value of its key, for each master page as
+written: a based-on that names no master page (G03316), each based-on of
+a cycle of based-on (G03317), a body-frame not in the frames of its master
+page with those it takes over (G03318), and what is wrong with the frame
+of the body-frame ('masterFrameProblems').
+-}
+masterChecks :: Style -> [(Text, Text, [Scope], Text)]
+masterChecks s =
+  [ ("G03316", "", styleKeys ["masters", m, "based-on"], "マスター " <> m <> " の based-on のマスターページがありません: " <> p)
+  | (m, md) <- Map.toList (stMasterDefs s),
+    Just p <- [mdBasedOn md],
+    Map.notMember p (stMasterDefs s)
+  ]
+    <> [ ("G03317", "", styleKeys ["masters", m, "based-on"], "マスター " <> m <> " の based-on をたどると、マスター " <> m <> " に戻ります")
+       | m <- basedOnCycles (stMasterDefs s)
+       ]
+    <> concat
+      [ if name `elem` maybe [] mdFrames (Map.lookup m (stMasters s))
+          then [(code, "", styleKeys ["masters", m, "body-frame"], "マスター " <> m <> " の body-frame " <> name <> " は、" <> reason) | (code, reason) <- masterFrameProblems s name]
+          else [("G03318", "", styleKeys ["masters", m, "body-frame"], "マスター " <> m <> " の body-frame が、そのマスターページの frames にありません: " <> name)]
+      | (m, md) <- Map.toList (stMasterDefs s),
+        Just name <- [mdBodyFrame md]
+      ]
+
+{- | What is wrong with a frame as the master frame of a page (root ADR
+0530), each with its code and a reason: a frame that is not a rectangle
+(G03320), one whose measure is not that of the type area, the columns and
+their gaps of [page.grid] (G03321), one with text (G03322), and one
+shorter across the lines than the font size of [page.grid] (G03323). The
+lengths are in the size of the paragraph style of the frame, as the
+frame is drawn. A frame [frames] does not have, or of a shape that is
+wrong (G03285, G03286), has none; without [page.grid] or its font size as
+an absolute length (G07001), the lengths are not compared.
+-}
+masterFrameProblems :: Style -> Text -> [(Text, Text)]
+masterFrameProblems s name = case Map.lookup name (stFrames s) of
+  Nothing -> []
+  Just f -> case frameShape f of
+    Nothing -> []
+    Just (FramePath _) -> [("G03320", "矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます")] <> textProblem f
+    Just (FrameRect _ _ w h) -> lengthProblems f w h <> textProblem f
+  where
+    textProblem f = [("G03322", "マスターフレームには本文だけを流すので、text を書けません") | isJust (frText f)]
+    lengthProblems f w h = case (stPage s, stPage s >>= pageGrid) of
+      (Just page, Just g@Grid {gridFontSize = Abs fs})
+        | fs > 0 ->
+            let size = maybe fs (dimToSp fs) (paraStyle s (Just (fromMaybe "body" (frParagraphStyle f))) >>= psSize)
+                (measure, across) = if pageVertical page then (dimToSp size h, dimToSp size w) else (dimToSp size w, dimToSp size h)
+                typeMeasure = typeAreaMeasure fs g
+             in [("G03321", "行長の向きの長さ（" <> L.mmText measure <> "）が、版面の行長（" <> L.mmText typeMeasure <> "）と違います") | measure /= typeMeasure]
+                  <> [("G03323", "行の進む向きの長さ（" <> L.mmText across <> "）が、文字の大きさ（" <> L.mmText fs <> "）より短くなっています") | across < fs]
+      _ -> []
+
+{- | The measure of the type area along the lines (root ADR 0530): the
+columns and the gaps between them, each column of its characters, the
+last as large as the font size (root ADR 0380).
+-}
+typeAreaMeasure :: Sp -> Grid -> Sp
+typeAreaMeasure fs g =
+  let n = toInteger (gridCharacters g)
+      cols = toInteger (gridColumns g)
+      cell = maybe fs (dimToSp fs) (gridCharacterAdvance g)
+      column = cell * fromInteger (n - 1) + fs
+      gap = maybe 0 (dimToSp fs) (gridColumnGap g)
+   in fromInteger cols * column + fromInteger (max 0 (cols - 1)) * gap
+
+{- | The body-frame of the chapters of the manifest (root ADR 0530), at
+the top of the manifest @fid@, for each chapter with one: each chapter
+by its path, its master page as the manifest names it, and its
+body-frame. The frame must be in the frames of the master page its file
+has by the manifest (the one it names, else body, else the first by
+name; G03319), and fit as a master frame ('masterFrameProblems').
+-}
+manifestBodyFrameDiagnostics :: FileId -> Style -> [(Text, Maybe Text, Text)] -> [Diagnostic]
+manifestBodyFrameDiagnostics fid s chapters =
+  concat
+    [ case master of
+        Just (_, md)
+          | name `elem` mdFrames md ->
+              [diagnostic code Error at ("章 " <> path <> " の body-frame " <> name <> " は、" <> reason) | (code, reason) <- masterFrameProblems s name]
+        _ -> [diagnostic "G03319" Error at ("章 " <> path <> " の body-frame が、そのファイルのマスターページ" <> maybe "" ((" " <>) . fst) master <> " の frames にありません: " <> name)]
+    | (path, named, name) <- chapters,
+      let master = (named >>= \m -> (m,) <$> Map.lookup m masters) <|> (("body",) <$> Map.lookup "body" masters) <|> Map.lookupMin masters
+    ]
+  where
+    masters = stMasters s
+    at = mkSpan fid 0 0
 
 {- | The checks of the line styles and the paths (root ADR 0525), each
 cause its own code, each for every place it is at: a path of [paths]
@@ -858,13 +956,26 @@ pathChecks s =
   | (n, PathDef {pdPath = Nothing}) <- Map.toList (stPaths s)
   ]
     <> [ ("G03310", "", styleKeys ["masters", m, "paths"], "マスター " <> m <> " の paths に、[paths] にないパスの名前があります: " <> n)
-       | (m, md) <- Map.toList (stMasters s),
+       | (m, md) <- Map.toList (stMasterDefs s),
          n <- mdPaths md,
          Map.notMember n (stPaths s)
        ]
     <> [ ("G03311", "", styleKeys [kind, n, "line-style"], "[line-styles] にない線のスタイルの名前です: " <> ls <> "（" <> kind <> "." <> n <> ".line-style）")
        | (kind, n, Just ls) <- [("frames", n, frLineStyle f) | (n, f) <- Map.toList (stFrames s)] <> [("paths", n, pdLineStyle p) | (n, p) <- Map.toList (stPaths s)],
          Map.notMember ls (stLineStyles s)
+       ]
+    -- a rule of a table style by a name [line-styles] does not have (root ADR 0526)
+    <> [ ("G03311", "", styleKeys ["table-styles", n, k], "[line-styles] にない線のスタイルの名前です: " <> ls <> "（table-styles." <> n <> "." <> k <> "）")
+       | (n, TableStyleDef rs) <- Map.toList (stTableStyles s),
+         k <- tableRuleKeys,
+         Just (TableRuleNamed ls) <- [Map.lookup k rs],
+         Map.notMember ls (stLineStyles s)
+       ]
+    -- [tables] table-style of a table style that is not there, once (root ADR 0526)
+    <> [ ("G03314", "", styleKeys ["tables", "table-style"], "[tables] の table-style の表のスタイルがありません: " <> n)
+       | Just n <- [stTableStyle s],
+         n /= "default",
+         Map.notMember n (stTableStyles s)
        ]
     <> [ ("G03312", "", styleKeys [kind, n, "path"], "パスに長さが 0 の部分パスがあります（" <> kind <> "." <> n <> ".path の " <> T.pack (show i) <> " 番目の部分パス）")
        | (kind, n, Just (Path subs)) <- [("paths", n, pdPath p) | (n, p) <- Map.toList (stPaths s)] <> [("frames", n, frPath f) | (n, f) <- Map.toList (stFrames s)],
@@ -879,7 +990,7 @@ each master page and name.
 pathStyleWarnings :: FileId -> Text -> Style -> [Diagnostic]
 pathStyleWarnings fid src s =
   [ diagnostic "G03313" Warning (styleSpanAt fid src (styleKeys ["masters", m, "paths"])) ("マスター " <> m <> " の paths のパスに line-style がなく、何も描きません: " <> n)
-  | (m, md) <- Map.toList (stMasters s),
+  | (m, md) <- Map.toList (stMasterDefs s),
     n <- nub (mdPaths md),
     Just PathDef {pdLineStyle = Nothing} <- [Map.lookup n (stPaths s)]
   ]
@@ -901,7 +1012,7 @@ singlePageChecks s
       [("G03006", "", styleKeys ["sidenotes", "side"], "左右固定モードの傍注には side = \"left\" または \"right\" を明記します") | Just sn <- [stSidenotes s], snSide sn == "outside"]
         <> [("G03006", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
         <> [ ("G03018", "", styleKeys ["masters", name, kind, "position"], "左右固定モードでは柱とノンブルの inside と outside を使えません。left、right、center を使います（masters." <> name <> "." <> kind <> ".position）")
-           | (name, md) <- Map.toList (stMasters s),
+           | (name, md) <- Map.toList (stMasterDefs s),
              (kind, Just pos) <- [("running-head", rhPosition <$> mdRunningHead md), ("folio", fst <$> mdFolio md)],
              any (`T.isSuffixOf` pos) ["-inside", "-outside"]
            ]

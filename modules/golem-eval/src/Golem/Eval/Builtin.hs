@@ -183,6 +183,8 @@ data OverridableBlock
     BlockEndnote
   | -- | root ADR 0525
     BlockPath
+  | -- | root ADR 0530
+    BlockMaster
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 overridableBlockName :: OverridableBlock -> Text
@@ -206,6 +208,7 @@ overridableBlockName = \case
   BlockNote -> "note"
   BlockEndnote -> "endnote"
   BlockPath -> "path"
+  BlockMaster -> "master"
 
 -- | The overridable block command of a name, the inverse of 'overridableBlockName'.
 parseOverridableBlock :: Text -> Maybe OverridableBlock
@@ -247,6 +250,8 @@ fixedBlockCommands =
     "caption",
     -- docs/adr/0262
     "column-widths",
+    -- root ADR 0526
+    "table-style",
     -- root ADR 0438
     "frame"
   ]

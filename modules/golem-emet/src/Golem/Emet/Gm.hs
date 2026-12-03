@@ -199,6 +199,8 @@ blockKind (Block _ _ _ body) = case body of
   FrameBlock _ bs -> concatMap blockKind bs
   -- a path takes no room in the flow; one declared is checked as @path when it is taken (root ADR 0525)
   PathBlock _ -> []
+  -- a master page takes no room in the flow (root ADR 0530)
+  MasterBlock _ -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 

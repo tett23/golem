@@ -49,7 +49,7 @@ styleSchema =
       ),
       ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
       ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str)]),
-      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues)]),
+      ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles)]),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) (NTable [("cmyk", NArray int)]))]),
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
@@ -57,6 +57,8 @@ styleSchema =
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
+      -- the table styles (root ADR 0526)
+      ("table-styles", NNamed (Just TableStyles) (NTable [(k, tableRuleNode) | k <- tableRuleKeys])),
       -- the outlines of figures (root ADR 0464)
       ("outlines", NNamed Nothing (NTable [("path", str)])),
       ("verse", NRejected),
@@ -159,7 +161,10 @@ styleSchema =
           ),
           ("folio", NTable [("position", enum masterPositions), ("content", str), ("format", str), ("character-style", ref CharStyles)]),
           ("frames", NArray (ref Frames)),
-          ("paths", NArray (ref Paths))
+          ("paths", NArray (ref Paths)),
+          -- the parent and the master frame (root ADR 0530)
+          ("based-on", ref Masters),
+          ("body-frame", ref Frames)
         ]
     -- a text frame (root ADR 0438)
     frameNode =
@@ -178,6 +183,8 @@ styleSchema =
           ("line-style", ref LineStyles)
         ]
     -- a line style: the keys of a rule spec that draw the line (root ADR 0525)
+    -- a rule of a table style: false, the name of a line style, or a line style (root ADR 0526)
+    tableRuleNode = NEither [NValue LFalse, ref LineStyles, lineStyleNode]
     lineStyleNode =
       NTable
         [ ("weight", dim),

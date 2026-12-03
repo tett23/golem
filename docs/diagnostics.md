@@ -2196,6 +2196,7 @@ dev では出力に残し、診断は出さない。
 一つのブロックに、同じ属性を二度付けた。
 続けて書いたブロックコマンドのまとまりに、`@style` か `@lang` を二度書いたときも同じである（[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)）。
 エラーの後の評価では、`@style` も含めて、どのコマンドも最後に書いたものを使う（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
+`@table-style` を二度書いたときは、このコードでなく [G02320](#g02320) とし、最初のものを使う（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
 位置は、重複した属性の二つ目以降の行である。
 重複した行のそれぞれに一つずつ出る。
 
@@ -7635,6 +7636,89 @@ ruby の other には空でない読みを書きます
 
 反対側の読みを書くか、反対側に読みを置かないなら `other=` を消す。
 
+## G02318
+
+定義されていない表のスタイルです
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@table-style` の名前の表のスタイルが無い（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+名前は、組み込みの `default` か、`style.toml` の `[table-styles]` のキーでなければならない。
+その表は、`[tables]` の `table-style` の表のスタイルで組む。
+プラグインが返した表の名前（意味論 IR の `tableStyleName`）が無いときも、このコードとし、同じく `[tables]` の `table-style` で組む。
+表ごとに一つ出す。
+位置は `@table-style` の行、プラグインが返した表ではその表である。
+
+- メッセージ: `定義されていない表のスタイルです: <名前>`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
+
+### 主な原因
+
+- 表のスタイルの名前を書き誤った。
+- `[table-styles.<名前>]` を定義していない。
+
+### 直し方
+
+名前を `default` か `[table-styles]` にある名前に直すか、`style.toml` に `[table-styles.<名前>]` を足す。
+
+## G02319
+
+@table-style には表のスタイルの名前を一つ書きます
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@table-style` の引数が、名前一つでない（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+引数が無い、二つ以上ある、名前付き引数である、式である、のどれかである。
+その `@table-style` を捨てる。
+同じ表のほかの `@table-style` は、捨てたものを数えずに扱う（[G02320](#g02320)）。
+
+- メッセージ: `@table-style には表のスタイルの名前を一つ書きます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
+
+### 主な原因
+
+- `@table-style` の後に名前を書き忘れた。
+- 名前を二つ書いた。
+
+### 直し方
+
+`@table-style <名前>` のように、名前を一つだけ書く。
+
+## G02320
+
+一つの表に @table-style を二つ以上書けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+一つの表に、名前一つの `@table-style` を二つ以上書いた（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+二つ目からの `@table-style` の一つごとに出し、表は最初の `@table-style` を使う。
+最初の名前が無いとき（[G02318](#g02318)）は、表は `[tables]` の `table-style` で組む。
+重複した属性の [G02012](#g02012) は、`@table-style` には出さない。
+位置は、二つ目からの `@table-style` の行である。
+
+- メッセージ: `一つの表に @table-style を二つ以上書けません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
+
+### 主な原因
+
+- 表の属性に `@table-style` の行を二度書いた。
+
+### 直し方
+
+使う `@table-style` の行を一つだけ残す。
+
 ## G02321
 
 [line-styles] にない線のスタイルの名前です
@@ -7843,6 +7927,59 @@ ruby の other には空でない読みを書きます
 ### 直し方
 
 引数を消し、線の見た目は `[line-styles.<名前>]` に書く。
+
+## G02333
+
+@master にはマスターページの名前を一つ書き、本体は付けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+ブロックコマンド `@master` の引数が、マスターページの名前の位置引数一つでないか、`@master` に本体がある。
+名前のない `@master`、二つ以上の引数、キーワード引数、本体のある `@master` は、このコードである。
+その `@master` は捨て、意味論 IR に何も出さない。
+
+- メッセージ: `@master にはマスターページの名前を一つ書き、本体は付けません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- `@master` とだけ書き、名前を書かなかった。
+- `@master a b` のように、名前を二つ書いた。
+- 次の行を字下げして、`@master` の本体にした。
+
+### 直し方
+
+`@master second-page` のように、`style.toml` の `[masters.<名前>]` の名前を一つだけ書き、次の段落を字下げしない。
+
+## G02334
+
+[masters] にないマスターページです
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@master` の名前か、プラグインや Emet が作った `MasterBlock` の名前が、`style.toml` の `[masters]` にない。
+その `@master` と `MasterBlock` は捨てる。
+原稿の `@master` は評価の段階で、プラグインと Emet のものはフィルターの後に、それぞれの位置に一つずつ出す。
+
+- メッセージ: `[masters] にないマスターページです: <名前>`
+- 段階とモジュール: 評価（原稿は golem-eval の `Golem.Eval.File.Block`、プラグインと Emet のものは golem-evaluate の `Golem.Evaluate`）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- マスターページの名前を書き誤った。
+- `[masters.<名前>]` を消したが、原稿に `@master` が残っている。
+
+### 直し方
+
+名前を `[masters]` にある名前に直すか、`[masters.<名前>]` を足す。
 
 ## G03001
 
@@ -11282,12 +11419,13 @@ title-format を書式として読めません
 ### 意味
 
 `[frames.<名前>]` か `[paths.<名前>]` の `line-style` の名前が、`style.toml` の `[line-styles]` に無い。
-`line-style` の値の位置ごとに一つ出す。
-位置は `line-style` の値である。
+`[table-styles.<名前>]` の罫（`frame-before` など）に書いた線のスタイルの名前が `[line-styles]` に無いときも、このコードとする（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+`line-style` と罫の値の位置ごとに一つ出す。
+位置はその値である。
 
-- メッセージ: `[line-styles] にない線のスタイルの名前です: <線のスタイル>（<frames か paths>.<名前>.line-style）`
+- メッセージ: `[line-styles] にない線のスタイルの名前です: <線のスタイル>（<frames か paths>.<名前>.line-style）`、`[line-styles] にない線のスタイルの名前です: <線のスタイル>（table-styles.<名前>.<罫>）`
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
-- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
 
 ### 主な原因
 
@@ -11350,6 +11488,230 @@ title-format を書式として読めません
 ### 直し方
 
 `[paths.<名前>]` に `line-style = "<線のスタイル>"` を書くか、マスターページの `paths` から名前を消す。
+
+## G03314
+
+[tables] の table-style の表のスタイルがありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` の `[tables]` の `table-style` の名前が、組み込みの `default` でも `[table-styles]` のキーでもない（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+表の数によらず一度だけ出し、`@table-style` を書かない表の既定の表のスタイルを `default` とする。
+位置は `table-style` の値である。
+
+- メッセージ: `[tables] の table-style の表のスタイルがありません: <名前>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
+
+### 主な原因
+
+- 表のスタイルの名前を書き誤った。
+- `[table-styles.<名前>]` を定義していない。
+
+### 直し方
+
+名前を `default` か `[table-styles]` にある名前に直すか、`[table-styles.<名前>]` を足す。
+## G03316
+
+based-on のマスターページがありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[masters.<名前>]` の `based-on` が、`[masters]` にないマスターページを指す。
+そのマスターページは、親を持たないものとして扱う。
+位置は `based-on` の値である。
+
+- メッセージ: `マスター <マスター> の based-on のマスターページがありません: <名前>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- 親のマスターページの名前を書き誤った。
+- 親の `[masters.<名前>]` を消したが、`based-on` が残っている。
+
+### 直し方
+
+`based-on` を `[masters]` にある名前に直すか、消す。
+
+## G03317
+
+based-on をたどると自分に戻ります
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`based-on` をたどると、そのマスターページに戻る。
+輪の各マスターページの `based-on` の位置に一つずつ出し、輪の長さが k なら k 個出る。
+輪の `based-on` は、無いものとして扱う。
+
+- メッセージ: `マスター <マスター> の based-on をたどると、マスター <マスター> に戻ります`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- `a` を `b` に、`b` を `a` に基づけた。
+- マスターページを自分自身に基づけた。
+
+### 直し方
+
+輪のどれかの `based-on` を消し、親から子へ一方向にたどれるようにする。
+
+## G03318
+
+body-frame が、そのマスターページの frames にありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`[masters.<名前>]` の `body-frame` が、そのマスターページの `frames`（親から引き継いだものを含む）にない。
+位置は `body-frame` の値である。
+
+- メッセージ: `マスター <マスター> の body-frame が、そのマスターページの frames にありません: <フレーム>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- `frames` にフレームを挙げ忘れた。
+- フレームの名前を書き誤った。
+
+### 直し方
+
+フレームを `frames` に挙げるか、`body-frame` を `frames` にある名前に直す。
+
+## G03319
+
+マニフェストの body-frame が、そのファイルのマスターページの frames にありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+マニフェストの章の項目の `body-frame` が、そのファイルのマスターページ（項目の `master`、無ければ `body`、それも無ければ名前の順で最初のマスターページ）の `frames` にない。
+`@master` で切り替えていないページのマスターページと照らす。
+位置はマニフェストの先頭で、章の項目ごとに一つ出す。
+
+- メッセージ: `章 <パス> の body-frame が、そのファイルのマスターページ <マスター> の frames にありません: <フレーム>`
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.manifestBodyFrameDiagnostics`、golem-evaluate の `Golem.Evaluate` が出す）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- マスターページの `frames` にフレームを挙げ忘れた。
+- 項目の `master` と `body-frame` の組み合わせを誤った。
+
+### 直し方
+
+そのファイルのマスターページの `frames` にフレームを挙げるか、`body-frame` を直す。
+
+## G03320
+
+マスターフレームが矩形ではありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`body-frame` に挙げたフレームが、`path` で書いたフレームである。
+マスターフレームは、`x`、`y`、`width`、`height` で書く矩形でなければならない。
+
+- メッセージ: `マスター <マスター> の body-frame <フレーム> は、矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます`（`style.toml`）、`章 <パス> の body-frame <フレーム> は、矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます`（マニフェスト）
+- 段階とモジュール: プロジェクト（`style.toml` は golem-project の `Golem.Project.Style.Checks`、マニフェストは同じモジュールの `manifestBodyFrameDiagnostics` を golem-evaluate の `Golem.Evaluate` が呼ぶ）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- パスで書いたフレームを `body-frame` に挙げた。
+
+### 直し方
+
+フレームを矩形で書くか、別の矩形のフレームを `body-frame` にする。
+
+## G03321
+
+マスターフレームの行長の向きの長さが、版面の行長と違います
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+マスターフレームの行長の向きの長さ（横組みでは `width`、縦組みでは `height`）が、版面の行長の向きの長さ（段組みでは段の幅と段間の和）と違う。
+行の分け方はページを決める前に行うので、ページごとに行長を変えられない。
+
+- メッセージ: `マスター <マスター> の body-frame <フレーム> は、行長の向きの長さ（<長さ>）が、版面の行長（<長さ>）と違います`（`style.toml`）、`章 <パス> の body-frame <フレーム> は、行長の向きの長さ（<長さ>）が、版面の行長（<長さ>）と違います`（マニフェスト）
+- 段階とモジュール: プロジェクト（`style.toml` は golem-project の `Golem.Project.Style.Checks`、マニフェストは同じモジュールの `manifestBodyFrameDiagnostics` を golem-evaluate の `Golem.Evaluate` が呼ぶ）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- フレームの幅を版面の行長と違う値にした。
+- `[page.grid]` の字数や段数を変えたが、フレームを直していない。
+
+### 直し方
+
+フレームの行長の向きの長さを、版面の行長と同じにする。
+
+## G03322
+
+マスターフレームには text を書けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+マスターフレームのフレームに `text` がある。
+マスターフレームには本文だけを流し、枠の線だけを描く。
+
+- メッセージ: `マスター <マスター> の body-frame <フレーム> は、マスターフレームには本文だけを流すので、text を書けません`（`style.toml`）、`章 <パス> の body-frame <フレーム> は、マスターフレームには本文だけを流すので、text を書けません`（マニフェスト）
+- 段階とモジュール: プロジェクト（`style.toml` は golem-project の `Golem.Project.Style.Checks`、マニフェストは同じモジュールの `manifestBodyFrameDiagnostics` を golem-evaluate の `Golem.Evaluate` が呼ぶ）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- 普通のフレームとして使っていたフレームを `body-frame` に挙げた。
+
+### 直し方
+
+`text` を消すか、別のフレームを `body-frame` にする。
+
+## G03323
+
+マスターフレームの行の進む向きの長さが、文字の大きさより短くなっています
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+マスターフレームの行の進む向きの長さ（横組みでは `height`、縦組みでは `width`）が、`[page.grid]` の文字の大きさより短く、一行も置けない。
+
+- メッセージ: `マスター <マスター> の body-frame <フレーム> は、行の進む向きの長さ（<長さ>）が、文字の大きさ（<長さ>）より短くなっています`（`style.toml`）、`章 <パス> の body-frame <フレーム> は、行の進む向きの長さ（<長さ>）が、文字の大きさ（<長さ>）より短くなっています`（マニフェスト）
+- 段階とモジュール: プロジェクト（`style.toml` は golem-project の `Golem.Project.Style.Checks`、マニフェストは同じモジュールの `manifestBodyFrameDiagnostics` を golem-evaluate の `Golem.Evaluate` が呼ぶ）
+- ADR: [root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)
+
+### 主な原因
+
+- フレームの高さ（縦組みでは幅）を小さくしすぎた。
+
+### 直し方
+
+行の進む向きの長さを、文字の大きさ以上にする。
 
 ## G04001
 

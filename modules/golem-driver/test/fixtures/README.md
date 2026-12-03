@@ -132,6 +132,7 @@ heading.
 | the rules of sections and under headings | yes | yes | [golem-driver ADR 0027](../../../../docs/golem-driver/adr/0027-paragraph-style-rules.md) |
 | the twelve styles of rules with colours, and the footnote separator | yes | | [golem-driver ADR 0028](../../../../docs/golem-driver/adr/0028-rule-colour-and-style.md) |
 | figures fitted to the column and turned | yes | yes | [golem-driver ADR 0034](../../../../docs/golem-driver/adr/0034-fit-figures-to-column.md) |
+| tables of table styles with vertical rules, rules between the rows and lines of two weights | yes | yes | [root ADR 0526](../../../../docs/adr/0526-table-styles-with-vertical-rules.md) |
 
 A book has one footnote separator (`[notes.rule]`), so the twelve styles
 of rules are shown as the rules before twelve paragraphs, which are

@@ -97,6 +97,8 @@ required here k = case here of
   ["separators", _, "rule"] -> dashed
   ["notes", "rule"] -> ("length", Text "10mm") : dashed
   ["line-styles", _] -> dashed
+  -- a rule of a table style written as a line style (root ADR 0526)
+  ["table-styles", _, _] -> dashed
   _ | take 1 (reverse here) `elem` [["rule-before"], ["rule-after"], ["underline"], ["strikethrough"]] -> dashed
   _ -> []
   where

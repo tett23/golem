@@ -211,6 +211,7 @@ test-suite golem-driver-page-test
     KeepOptionsSpec
     LineAdjustmentSpec
     LinkSpec
+    MasterPagesSpec
     NestedFiguresSpec
     NoteBodyStylesSpec
     NoteRefsSpec
@@ -273,6 +274,7 @@ test-suite golem-driver-output-test
     ReferencesSpec
     Support
     TableCaptionsSpec
+    TableRulesSpec
     TableFilesSpec
     TocStylesSpec
 
