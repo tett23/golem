@@ -695,7 +695,7 @@ features = ["palt"]
 @label opentype-features
 ## OpenType の機能
 
-スモールキャップ、分数、数字の形式、スタイルセットなどの OpenType の機能[index reading=おーぷんたいぷ/きのう: OpenType/機能]は、文字スタイルと段落スタイルの [code: features] に書きます。
+スモールキャップ、分数、数字の形式、スタイルセットなどの OpenType の機能[index reading=おーぷんたいぷ sub=機能 sub-reading=きのう: OpenType]は、文字スタイルと段落スタイルの [code: features] に書きます。
 InDesign の文字パネルのメニューの「OpenType 機能」に当たります。
 値は、機能のタグの文字列の配列です。
 
@@ -975,7 +975,7 @@ regex-styles = [
 見出しが続くときは、続く見出しと、その後の段落の最初の 2 行までを、同じページに置きます。
 それらの行に脚注があれば、脚注の本文も同じページに置きます。
 
-## [ruby: 柱 | はしら]とノンブル
+## [ruby はしら: 柱]とノンブル
 
 柱[index reading=はしら: 柱]（ページの余白に置く章の題）とノンブル[index reading=のんぶる: ノンブル]（ページ番号）は、マスターページの [code: \[masters.body\]] で置きます。
 マスターページ[index reading=ますたーぺーじ: マスターページ]は、InDesign の親ページ（InDesign 2022 より前のバージョンではマスターページ）に当たります。
@@ -1466,7 +1466,7 @@ HTML では、[code: toc-1] などの [code: font] だけを目次の項目に�
 ## 索引の段組み
 
 索引は短い語とページ番号の並びなので、本文と同じ行長で組むと、行の後半が空いたままになります。
-[code: \[index\]] を書くと、PDF の索引だけを版面と異なる段数で組めます。[index reading=さくいん/だんぐみ: 索引/段組み]
+[code: \[index\]] を書くと、PDF の索引だけを版面と異なる段数で組めます。[index reading=さくいん sub=段組み sub-reading=だんぐみ: 索引]
 
 ```toml
 [index]
@@ -1563,6 +1563,7 @@ overhang-onto = "kana"
 - [code: group-align]：グループルビの読みの配置です。[code: "1:2:1"] は字のあいだに等しい空きを入れ、両端にその半分を置きます。
 - [code: overhang]：読みが親文字より長いときに、隣の文字にかけてよい量です。
 - [code: overhang-onto]：[code: "kana"] なら仮名と約物の空きにかけ、[code: "none"] ならかけません。
+- [code: adjacent]：あいだに何も挟まずに隣り合うルビの組み方です。[code: "jukugo"]（既定）は一つの熟語のモノルビとして組み、読みが親文字に収まらなければ熟語全体に読みを配ります。[code: "separate"] は、ルビを一つずつ組みます。
 - [code: reading-style]：読みだけに当てる文字スタイルの名前です。文字スタイルが書かない書体と色は外側から引き継ぎ、大きさを書かなければ親文字の半分で組みます。親文字より大きな読みでは、親文字の占める幅も広がります。
   読みの字のあいだの空きは、[code: reading-style] の文字スタイルの [code: tracking] で決めます。[code: reading-style] が無いか、その文字スタイルが [code: tracking] を書かなければ、段落の [code: tracking] があっても読みの中には空きを足しません。
 - [code: base-tracking]：親文字の隣り合う字のあいだに足す空きです。[code: tracking] と同じく、字の大きさの 1/1000 を単位に、-1000 から 10000 までの整数で書きます。既定は 0 です。モノルビでは、区切りをまたいで隣り合う字のあいだにも足します。最後の字の後ろには足しません。

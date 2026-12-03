@@ -22,7 +22,7 @@ shape = \case
   Text _ t -> SText t
   Fill _ -> SFill
   Distribute _ w xs -> SDist w (map shape xs)
-  Ruby _ _ segs -> SRuby [(map shape (rsBase s), rsReading s) | s <- segs]
+  Ruby _ _ a -> SRuby [(map shape (raBase a), Just (raReading a))]
   Warichu _ t -> SWarichu t
   Tcy _ (TcyLiteral t) -> STcy t
   CharStyle _ n xs -> SStyle n (map shape xs)
@@ -58,16 +58,16 @@ tests =
       testCase "root ADR 0491: G02038 for [fill] with prose" $
         codes "[fill: 本文]\n" @?= ["G02038"],
       testCase "root ADR 0491: G02303 for [fill] in a ruby base, a reading, a warichu and a tcy; nothing put there" $ do
-        diags "[ruby: 東[fill]京|とうきょう]\n" @?= [("G02303", "ルビの親文字には fill を置けません")]
-        shapes "[ruby: 東[fill]京|とうきょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
-        diags "[ruby: 東京|とう[fill]きょう]\n" @?= [("G02303", "ルビの読みには fill を置けません")]
-        shapes "[ruby: 東京|とう[fill]きょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[ruby とうきょう: 東[fill]京]\n" @?= [("G02303", "ルビの親文字には fill を置けません")]
+        shapes "[ruby とうきょう: 東[fill]京]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[ruby [fill]: 東京]\n" @?= [("G02303", "ルビの読みには fill を置けません")]
+        shapes "[ruby [fill]: 東京]\n" @?= [[SRuby [([SText "東京"], Just "")]]]
         diags "[warichu: 注[fill]記]\n" @?= [("G02303", "割注には fill を置けません")]
         shapes "[warichu: 注[fill]記]\n" @?= [[SWarichu "注記"]]
         diags "[tcy: A[fill]B]\n" @?= [("G02303", "縦中横には fill を置けません")]
         shapes "[tcy: A[fill]B]\n" @?= [[STcy "AB"]],
       testCase "root ADR 0491: every [fill] of a ruby base is reported" $
-        codes "[ruby: 東[fill]京[fill]|とうきょう]\n" @?= ["G02303", "G02303"],
+        codes "[ruby とうきょう: 東[fill]京[fill]]\n" @?= ["G02303", "G02303"],
       testCase "root ADR 0491: [distribute 5zw: 東京都] is a Distribute of 5 zw" $ do
         shapes "[distribute 5zw: 東京都]\n" @?= [[SDist (AkiZw 5) [SText "東京都"]]]
         assertBool "an absolute width" (case shapes "[distribute 10mm: 東京都]\n" of [[SDist (AkiAbs w) [SText "東京都"]]] -> w > 0; _ -> False)
@@ -94,12 +94,12 @@ tests =
         -- a line break written in a command is G02056 before the evaluation
         codes "[distribute 5zw: 東\\\n京]\n" @?= ["G02056"],
       testCase "root ADR 0491: G02303 for a distribute in a ruby base, a warichu and a tcy; the phrase put without it" $ do
-        diags "[ruby: [distribute 3zw: 東京]|とうきょう]\n" @?= [("G02303", "ルビの親文字には distribute を置けません")]
-        shapes "[ruby: [distribute 3zw: 東京]|とうきょう]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
+        diags "[ruby とうきょう: [distribute 3zw: 東京]]\n" @?= [("G02303", "ルビの親文字には distribute を置けません")]
+        shapes "[ruby とうきょう: [distribute 3zw: 東京]]\n" @?= [[SRuby [([SText "東京"], Just "とうきょう")]]]
         diags "[warichu: [distribute 3zw: 注記]]\n" @?= [("G02303", "割注には distribute を置けません")]
         shapes "[warichu: [distribute 3zw: 注記]]\n" @?= [[SWarichu "注記"]]
         diags "[tcy: [distribute 3zw: AB]]\n" @?= [("G02303", "縦中横には distribute を置けません")]
-        diags "[ruby: 東京|[distribute 3zw: とう]きょう]\n" @?= [("G02303", "ルビの読みには distribute を置けません")],
+        diags "[ruby [distribute 3zw: とうきょう]: 東京]\n" @?= [("G02303", "ルビの読みには distribute を置けません")],
       testCase "fill and distribute are built-in commands a plugin may not override by name" $ do
         parseBuiltin "fill" @?= Just BFill
         parseBuiltin "distribute" @?= Just BDistribute

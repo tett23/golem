@@ -374,7 +374,7 @@ sourceTests =
           other -> assertFailure (show other)
         other -> assertFailure (show other),
     testCase "ADR 0393 I1: inv1_ruby_references_case_7: a reference in a ruby segment without a reading is one annotation over the face of its text" $ do
-      let src = "@label h\n# 題\n参照は[ruby: 前/[ref-title h]後|まえ/]。\n"
+      let src = "@label h\n# 題\n参照は[ruby まえ: 前][ref-title h]後。\n"
       pdf <- pdfOf horizontalStyle src []
       pages <- pageGlyphs pdf
       case insides pdf of
@@ -549,7 +549,7 @@ outlineTests =
       plain <- pdfOf horizontalStyle "本文。\n" []
       assertBool "no Outlines" (not ("/Outlines" `BS.isInfixOf` plain)),
     testCase "I5 the title of an item: the short title of @toc-title, ruby its base alone" $ do
-      pdf <- pdfOf horizontalStyle "@toc-title 短い題\n# 長い[ruby: 題|だい]\n## [ruby: 漢字|かんじ]の節\n本文。\n" []
+      pdf <- pdfOf horizontalStyle "@toc-title 短い題\n# 長い[ruby だい: 題]\n## [ruby かんじ: 漢字]の節\n本文。\n" []
       map (\(_, t, _) -> t) (outlineOf pdf) @?= ["1　短い題", "1.1　漢字の節"],
     testCase "I5 a bookmark goes to its heading" $ do
       pdf <- pdfOf horizontalStyle ("# 一\n" <> lineFillers 40 <> "# 二\n本文。\n") []

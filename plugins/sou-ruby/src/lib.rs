@@ -72,7 +72,7 @@ impl Sou<'_> {
                 Some(segs) => {
                     for (b, r) in segs {
                         match r {
-                            Some(r) => out.push(ruby(span, &[(b, Some(r))])),
+                            Some(r) => out.extend(ruby(span, &[(b, Some(r))])),
                             None => out.text(span, &b),
                         }
                     }
@@ -104,6 +104,15 @@ impl Out {
     fn push(&mut self, x: Inline) {
         self.0.push(x);
     }
+    /// The rubies of a word and the texts between them (root ADR 0511).
+    fn extend(&mut self, xs: Vec<Inline>) {
+        for x in xs {
+            match x {
+                Inline::Text { span, text } => self.text(span, &text),
+                other => self.push(other),
+            }
+        }
+    }
 }
 
 fn kanji_runs(s: &str) -> Vec<String> {
@@ -127,7 +136,7 @@ impl Visitor for Sou<'_> {
         let mut out = Out::default();
         for p in self.dict.scan(&text) {
             match p {
-                Piece::Word(_, Entry::Ruby(segs)) => out.push(ruby(span, segs)),
+                Piece::Word(_, Entry::Ruby(segs)) => out.extend(ruby(span, segs)),
                 Piece::Word(w, Entry::Stop) => out.text(span, &w),
                 Piece::Plain(p) => self.plain(span, p, &mut out),
             }

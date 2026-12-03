@@ -66,7 +66,7 @@ renderBlocks bib cites listings bodies =
             bookImages = Map.empty,
             bookSeparators = Map.empty
           }
-   in renderText "ja" "kanji" False (const (const (0, 0))) lists False bib Horizontal ft book
+   in renderText "ja" "kanji" False (const (const (0, 0))) lists False bib RubyAdjacentJukugo Horizontal ft book
 
 sp :: Int -> SrcSpan
 sp s = mkSpan (FileId 0) s (s + 1)
@@ -92,7 +92,7 @@ renderVariant variant lang format bs =
   let cfg = AssembleConfig (Map.fromList [(1, format)]) "図{chapter}-{n}" Map.empty NumberPerFile [] "リスト{chapter}-{n}" "表{chapter}-{n}" Map.empty 16 NumberPerChapter
       (book, _) = assemble cfg noEval [Document (FileId 0) bs]
       (_, ft) = registerFile "a.gm" emptyFileTable
-   in concatMap (T.lines . snd) (renderText lang "kanji" False (const (const (0, 0))) lists False Map.empty variant ft book)
+   in concatMap (T.lines . snd) (renderText lang "kanji" False (const (const (0, 0))) lists False Map.empty RubyAdjacentJukugo variant ft book)
 
 tests :: TestTree
 tests =
@@ -107,7 +107,7 @@ tests =
                 1 -> TableBlock (plainTable [AlignLeft] [] [[[call]]])
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text (sp 0) "cell"]]]) {tableCaption = Just [call], tableNoNumber = True})
                 3 -> CodeBlock (Code Nothing Nothing Nothing (Just [call]) True [] False)
-                4 -> Paragraph Nothing [Ruby (sp 0) () [RubySegment [call] (Just "じ")]]
+                4 -> Paragraph Nothing [Ruby (sp 0) () (RubyAnnotation [call] "じ" Nothing defaultRubyOptions)]
                 _ -> Paragraph Nothing [call]
               document = Document (FileId 0) [Block (sp 0) Nothing Nothing body]
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
@@ -115,7 +115,7 @@ tests =
               (base, diagnostics) = assemble cfg noEval (replicate prefixCount (Document (FileId 0) []) <> [document, document])
               scoped = Map.fromList [(NoteCitationContextInDocument (sp 1) channel 1 0 docIndex, (sp 3, items, [CiteText text])) | (docIndex, text) <- [(prefixCount, "DOC0"), (prefixCount + 1, "DOC1")]]
               (_, ft) = registerFile "a.gm" emptyFileTable
-              output = map snd (renderText "ja" "kanji" False (const (const (0, 0))) lists False Map.empty Horizontal ft base {bookNoteCitationPieces = scoped})
+              output = map snd (renderText "ja" "kanji" False (const (const (0, 0))) lists False Map.empty RubyAdjacentJukugo Horizontal ft base {bookNoteCitationPieces = scoped})
               counts = map (\text -> (T.count "DOC0" text, T.count "DOC1" text)) output
           diagnostics @?= []
           if sameChapter && channel /= SidenoteChannel
@@ -131,16 +131,16 @@ tests =
               body n = if n == 1 then [para first, para [mark]] else [para [mark]]
               raw = Cite (sp 3) [citeItem "a"]
               first = case variant of
-                1 -> [Ruby (sp 3) () [RubySegment [raw] (Just "a"), RubySegment [raw] (Just "b")]]
+                1 -> [Ruby (sp 3) () (RubyAnnotation [raw] "a" Nothing defaultRubyOptions), Ruby (sp 3) () (RubyAnnotation [raw] "b" Nothing defaultRubyOptions)]
                 2 -> [CharStyle (sp 3) "strong" [Lang (sp 3) "ja" [mark, mark]]]
-                3 -> [Kenten (sp 3) Nothing [Ruby (sp 3) () [RubySegment [raw] (Just "a")], mark]]
+                3 -> [Kenten (sp 3) Nothing [Ruby (sp 3) () (RubyAnnotation [raw] "a" Nothing defaultRubyOptions), mark]]
                 _ -> [mark, mark]
               cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter
               (original, _) = assemble cfg noEval [Document (FileId 0) [para [mark, note (sp 1) 1 Nothing (body 1), note (sp 1) 2 Nothing (body 2)]]]
               base = original {bookCitationPieces = Map.singleton (sp 3) [(items, [CiteText "GLOBAL"])]}
               table = Map.fromList [(NoteCitationContext (sp 1) channel n occurrence, (sp 3, items, [CiteText text])) | (n, occurrence, text) <- [(1, 0, "N1-0"), (1, 1, "N1-1"), (1, 2, "N1-2"), (2, 0, "N2-0")]]
               (_, ft) = registerFile "a.gm" emptyFileTable
-              output book = T.concat (map snd (renderText "ja" "kanji" False (const (const (0, 0))) lists False Map.empty Horizontal ft book))
+              output book = T.concat (map snd (renderText "ja" "kanji" False (const (const (0, 0))) lists False Map.empty RubyAdjacentJukugo Horizontal ft book))
               resolved = output base {bookNoteCitationPieces = table}
           forM_ ["N1-0", "N1-1", "N1-2", "N2-0"] $ \text -> T.count text resolved @?= 1
           T.count "GLOBAL" resolved @?= 1

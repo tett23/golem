@@ -3,7 +3,7 @@
 # 付録B manifest.toml のリファレンス
 
 この付録は、[code: manifest.toml] に書けるキーをすべて並べたものです。
-書き方の流れは、第[ref-number manifest]章「[ref-title manifest]」で説明しています。[index reading=まにふぇすと/きーのいちらん: マニフェスト/キーの一覧]
+書き方の流れは、第[ref-number manifest]章「[ref-title manifest]」で説明しています。[index reading=まにふぇすと sub=キーの一覧 sub-reading=きーのいちらん: マニフェスト]
 ここに載せていないキーを書くと、エラーになります。
 [code: manifest.toml] は TOML の形式で書きます[note: TOML v1.0.0。[code: https://toml.io/en/v1.0.0]]。
 TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明しています。

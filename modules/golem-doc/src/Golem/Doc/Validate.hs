@@ -170,7 +170,7 @@ breakErrors top is =
           (x : _) -> isBreak x || isBreak (last is) || or (zipWith (\a b -> isBreak a && isBreak b) is (drop 1 is))
     nested :: InlineF r -> Bool
     nested = \case
-      Ruby _ _ segs -> any (any (\x -> isBreak x || nested x) . rsBase) segs
+      Ruby _ _ a -> any (\x -> isBreak x || nested x) (raBase a)
       Kenten _ _ xs -> deep xs
       Color _ _ xs -> deep xs
       CharStyle _ _ xs -> deep xs
@@ -187,18 +187,18 @@ breakErrors top is =
     deep = any (\x -> isBreak x || nested x)
 
 -- Inline ruby options are also checked on the plugin boundary (root ADR 0379).
-rubyErrors :: RubySegment -> [Text]
-rubyErrors seg =
-  let opts = rsOptions seg
+rubyErrors :: RubyAnnotation -> [Text]
+rubyErrors a =
+  let opts = raOptions a
       positive = case roSize opts of Nothing -> True; Just (RubySizeAbsolute n) -> n > 0; Just (RubySizeRelative r) -> r > 0
       representable = case roSize opts of Nothing -> True; Just (RubySizeAbsolute (Sp n)) -> inInt64 n; Just (RubySizeRelative r) -> inInt64 (numerator r) && inInt64 (denominator r)
       validMarks reading marks = (null marks || length marks == maybe 0 T.length reading) && all (maybe True (`elem` ["sesame", "open-sesame", "dot", "open-dot", "circle", "open-circle", "double-circle", "open-double-circle", "triangle", "open-triangle"])) marks
    in ["ルビの読みのサイズは正でなければなりません" | not positive]
         <> ["ルビの寸法が意味論 IR の範囲外です" | not representable]
         <> ["ルビの配置が不正です" | maybe False (`notElem` ["start", "center", "1-2-1", "0-1-0"]) (roAlign opts)]
-        <> ["両側ルビにだけ二つ目の読みが必要です" | (roSide opts == RubyBoth) /= isJust (rsOtherReading seg)]
-        <> ["両側ルビの読みは空にできません" | roSide opts == RubyBoth, any (maybe True T.null) [rsReading seg, rsOtherReading seg]]
-        <> ["ルビの圏点が不正です" | not (validMarks (rsReading seg) (roReadingKenten opts) && validMarks (rsOtherReading seg) (roOtherKenten opts))]
+        -- a reading on the other side and the reading beside it are not empty (root ADR 0511)
+        <> ["両側ルビの読みは空にできません" | Just other <- [raOtherReading a], T.null (raReading a) || T.null other]
+        <> ["ルビの圏点が不正です" | not (validMarks (Just (raReading a)) (roReadingKenten opts) && validMarks (raOtherReading a) (roOtherKenten opts))]
 
 spanErrors :: (FileId -> Maybe Int) -> SrcSpan -> [Text]
 spanErrors fileSize (SrcSpan f s e) = case fileSize f of
@@ -210,7 +210,7 @@ inlineErrors fileSize allowed i =
   spanErrors fileSize (inlineSpan i) <> case i of
     Tcy _ (TcyNumber q) -> rationalErrors q
     Number _ q st -> rationalErrors q <> ["明示した縦中横は TcyNumber で表します" | st == Just StyleTcy]
-    Ruby _ _ segs -> concatMap (\seg -> rubyErrors seg <> concatMap (inlineErrors fileSize allowed) (rsBase seg)) segs
+    Ruby _ _ a -> rubyErrors a <> concatMap (inlineErrors fileSize allowed) (raBase a)
     Kenten _ _ xs -> sub xs
     Color _ _ xs -> sub xs
     CharStyle _ _ xs -> sub xs
@@ -280,7 +280,7 @@ inlineErrors fileSize allowed i =
       IndexMark {} -> True
       Cite {} -> True
       ChannelItem {} -> True
-      Ruby _ _ segs -> any (any sends . rsBase) segs
+      Ruby _ _ a -> any sends (raBase a)
       Kenten _ _ xs -> any sends xs
       Color _ _ xs -> any sends xs
       CharStyle _ _ xs -> any sends xs
@@ -308,7 +308,7 @@ linkOwnErrors u xs =
 linkErrors :: [InlineF r] -> [Text]
 linkErrors = concatMap $ \case
   Link _ u xs -> linkOwnErrors u xs <> linkErrors xs
-  Ruby _ _ segs -> concatMap (linkErrors . rsBase) segs
+  Ruby _ _ a -> linkErrors (raBase a)
   Kenten _ _ xs -> linkErrors xs
   Color _ _ xs -> linkErrors xs
   CharStyle _ _ xs -> linkErrors xs
@@ -339,7 +339,7 @@ langErrors :: [InlineF r] -> [Text]
 langErrors = concatMap $ \case
   Lang _ l xs -> langTagErrors (Just l) <> langErrors xs
   Link _ _ xs -> langErrors xs
-  Ruby _ _ segs -> concatMap (langErrors . rsBase) segs
+  Ruby _ _ a -> langErrors (raBase a)
   Kenten _ _ xs -> langErrors xs
   Color _ _ xs -> langErrors xs
   CharStyle _ _ xs -> langErrors xs

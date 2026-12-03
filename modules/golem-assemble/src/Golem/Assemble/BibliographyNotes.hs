@@ -37,7 +37,7 @@ prepareBibliographyNotes style
       Note sp number label blocks -> Note sp number label blocks
       Sidenote sp number label blocks -> Sidenote sp number label blocks
       Endnote sp number label blocks -> Endnote sp number label blocks
-      Ruby sp annotation segments -> Ruby sp annotation [segment {rsBase = map inline (rsBase segment)} | segment <- segments]
+      Ruby sp unit a -> Ruby sp unit a {raBase = map inline (raBase a)}
       Kenten sp shape xs -> Kenten sp shape (map inline xs)
       Color sp color xs -> Color sp color (map inline xs)
       CharStyle sp name xs -> CharStyle sp name (map inline xs)

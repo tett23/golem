@@ -81,8 +81,8 @@ tests =
         msgs "[link \"https://a.example/\": [style term: [cite knuth1981]]]\n" @?= nested "cite"
         inlinesOf "[link \"https://a.example/\": [note: 例]]\n" @?= [[]],
       testCase "ruby, a character style and an index mark inside a link" $ do
-        msgs "[link \"https://a.example/\": [ruby: 漢 | かん][style term: 語][index reading=ご: 語]]\n" @?= []
-        msgs "[ruby: [link \"https://a.example/\": 漢] | かん]\n" @?= [],
+        msgs "[link \"https://a.example/\": [ruby かん: 漢][style term: 語][index reading=ご: 語]]\n" @?= []
+        msgs "[ruby かん: [link \"https://a.example/\": 漢]]\n" @?= [],
       testCase "a link in a note and in a heading" $ do
         msgs "本文[note: [link \"https://a.example/\": 例]]\n" @?= []
         msgs "# [link \"https://a.example/\": 例]\n" @?= []

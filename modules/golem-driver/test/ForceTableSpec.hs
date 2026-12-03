@@ -107,7 +107,7 @@ forceTableTests =
             st <- holds ("| 項目 | 値 |\n|---|---|\n| 幅 | " <> T.replicate 60 "あ" <> " |\n") [] >>= set
             assertBool "the long cell has two lines or more" (maximum (map length (cellLines st)) >= 2),
           testCase "I3: cells with a note and ruby (root ADR 0495 I3, root ADR 0495 I3)" $ do
-            st <- holds "| 項目 | 値 |\n|---|---|\n| 注[note: 注の文。] | [ruby: 漢字 | かんじ] |\n" [] >>= set
+            st <- holds "| 項目 | 値 |\n|---|---|\n| 注[note: 注の文。] | [ruby かんじ: 漢字] |\n" [] >>= set
             length (cellLines st) @?= 4,
           testCase "I3: columns that fit their widths (root ADR 0495 I3, root ADR 0495 I3)" $ do
             st <- holds "@column-widths 30% 30%\n| 項目 | 値 |\n|---|---|\n| 幅 | 10 |\n" [] >>= set

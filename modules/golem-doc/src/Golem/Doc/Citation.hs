@@ -121,7 +121,7 @@ citationCount = sum . map countInline
 countInline :: InlineF r -> Int
 countInline = \case
   Cite {} -> 1
-  Ruby _ _ segments -> sum (map (citationCount . rsBase) segments)
+  Ruby _ _ a -> citationCount (raBase a)
   Kenten _ _ xs -> citationCount xs
   Color _ _ xs -> citationCount xs
   CharStyle _ _ xs -> citationCount xs

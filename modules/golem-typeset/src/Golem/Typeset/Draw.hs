@@ -1160,12 +1160,14 @@ decorationBands env (x0, y0) sl =
         | kind `elem` [KindRuby, KindGroupRuby],
           (base, reading) <- T.breakOn "|" (bcText c),
           T.length reading > 1,
-          roSide (lkRubyOptions (bcLook c)) /= RubyAfter ->
+          -- a reading before the base, the reading on the other side of one after it included (root ADR 0511)
+          roSide (lkRubyOptions (bcLook c)) /= RubyAfter || isJust (lkRubyOtherReading (bcLook c)) ->
             let look = bcLook c
                 looks = zipWith const (bcBaseLooks c <> repeat look) (clusters base)
                 big = if null looks then lkSize look else maximum (map lkSize looks)
                 rsize = lkSize (readingLook look)
-                extra = if any isJust (roReadingKenten (lkRubyOptions look)) then half rsize else 0
+                beforeMarks = if roSide (lkRubyOptions look) == RubyAfter then roOtherKenten (lkRubyOptions look) else roReadingKenten (lkRubyOptions look)
+                extra = if any isJust beforeMarks then half rsize else 0
              in [rubyOverhang True 0 big rsize (lkBaselineShift look) + extra]
       KindKenten | Just _ <- lkKenten (bcLook c) -> let look = bcLook c in [kentenOverhang True 0 (lkSize look) 0 (lkBaselineShift look)]
       _ -> []
@@ -1386,7 +1388,8 @@ drawLineAt env (x0, y0) sl =
                           placed1 = [inColour lk (runAtU env (whoOf V.PartBase c) lk vertical False 0 (origin (rubyOff + pos)) u) | (u, lk, pos) <- zip3 baseUnits baseLooks (rpBase rp)]
                           primarySide = if roSide (lkRubyOptions look) == RubyAfter then RubyAfter else RubyBefore
                           afterAcross = if vertical then negate across else negate (zwToSp (big + rsize) (1 - baselineRatio) + zwToSp rsize baselineRatio)
-                          readingRuns = (primarySide, rt, rp) : [(RubyAfter, other, otherPlacement) | roSide (lkRubyOptions look) == RubyBoth, Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
+                          -- the reading on the other side, opposite the reading (root ADR 0511)
+                          readingRuns = (primarySide, rt, rp) : [(if primarySide == RubyBefore then RubyAfter else RubyBefore, other, otherPlacement) | Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
                           placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) (T.singleton ch)) | (side, text, placement) <- readingRuns, (ch, pos) <- zip (T.unpack text) (rpReading placement)]
                           readingMarks side = if side == primarySide then roReadingKenten (lkRubyOptions look) else roOtherKenten (lkRubyOptions look)
                           markSize = Sp (unSp rsize `div` 2)
