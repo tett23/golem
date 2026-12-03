@@ -273,6 +273,7 @@ test-suite golem-driver-output-test
     ReferencesSpec
     Support
     TableCaptionsSpec
+    TableRulesSpec
     TableFilesSpec
     TocStylesSpec
 

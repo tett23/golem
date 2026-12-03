@@ -32,8 +32,6 @@ module Golem.Typeset.Fonts
     shapingOf,
     shapingForFonts,
     normalTexts,
-    thickRule,
-    thinRule,
     syntheticSlant,
     syntheticStrokeJa,
     syntheticStrokeLatin,
@@ -691,14 +689,6 @@ punctuationPre fonts vertical look ch =
       cls = lookClass look ch
       a = zwToSp size (lfAdvance fonts (shapingForFonts fonts vertical look ch) ch)
    in maybe (zwToSp size (fst (punctSpace cls))) (negate . snd) (narrowPunctuation cls size a)
-
--- | The rules at the top and bottom of a table: 0.6pt (golem-driver ADR 0008).
-thickRule :: Sp
-thickRule = 39322
-
--- | The rule below the header row of a table: 0.3pt.
-thinRule :: Sp
-thinRule = 19661
 
 -- | The slant of synthetic italic: 1/5, about 11.3 degrees (golem-driver ADR 0004).
 syntheticSlant :: Rational

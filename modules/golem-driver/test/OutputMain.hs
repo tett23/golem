@@ -25,6 +25,7 @@ import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
 import TableCaptionsSpec (tableCaptionsTests)
 import TableFilesSpec
+import TableRulesSpec (tableRulesTests)
 import Test.Tasty
 import TocStylesSpec (tocStylesTests)
 
@@ -72,6 +73,7 @@ tests skips =
              testGroup "bibliography entries and G03026 (golem-doc ADR 0004)" bibliographyFormatTests,
              testGroup "PDF tables (ADR 0008)" tableTests,
              testGroup "table numbers, captions, column widths and cell styles (docs/adr/0262)" tableCaptionsTests,
+             testGroup "the rules of tables by their table styles (root ADR 0526)" tableRulesTests,
              forceTableTests,
              testGroup "the paragraphs of captions and sidenotes in HTML and EPUB (root ADR 0506)" captionParagraphsHtmlTests,
              testGroup "table column widths (golem-driver ADR 0037)" columnWidthTests,

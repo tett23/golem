@@ -76,6 +76,7 @@ test-suite golem-project-test
                     ColophonSpec
                     FramesSpec
                     PathsSpec
+                    TableStylesSpec
                     OutlinesSpec
                     PathDataSpec
                     KeepPartsSpec

@@ -189,7 +189,8 @@ genStyleRef =
 
 {- | A table of two columns (docs/adr/0262): no widths or one for each,
 every width above 0, nonumber only with a caption, the built-in table as
-Nothing, as Golem.Doc.Validate wants.
+Nothing, as Golem.Doc.Validate wants; with or without the name of a table
+style (root ADR 0526).
 -}
 genTable :: Gen Table
 genTable = do
@@ -202,6 +203,8 @@ genTable = do
     <*> Gen.maybe (Gen.filter (/= "table") genStyleRef)
     <*> Gen.list (Range.singleton 2) inl
     <*> Gen.list (Range.linear 0 2) (Gen.list (Range.singleton 2) inl)
+    -- the name of a table style (root ADR 0526)
+    <*> Gen.maybe (Gen.element ["default", "grid", "ruled-rows"])
   where
     inl = Gen.list (Range.linear 0 3) genInline
     width =

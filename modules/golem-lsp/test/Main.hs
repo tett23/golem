@@ -242,6 +242,10 @@ tests =
         withFrameProject frameStyle "前。\n\n@frame \n" $ \ws -> do
           let src = textOf ws "a.gm"
           map cmpLabel (completions ws "a.gm" (offsetIn src "@frame " 7)) @?= ["note", "quote"],
+      testCase "root ADR 0526: default and every name of [table-styles] are completed after @table-style" $
+        withFrameProject (frameStyle <> "\n[table-styles.grid]\n[table-styles.default]\n") "@table-style \n| a |\n|---|\n| 1 |\n" $ \ws -> do
+          let src = textOf ws "a.gm"
+          map cmpLabel (completions ws "a.gm" (offsetIn src "@table-style " 13)) @?= ["default", "grid"],
       testCase "root ADR 0438: a name of @frame [frames] does not have is a diagnostic of the LSP" $
         withFrameProject frameStyle "前。\n\n@frame missing\n  引用。\n" $ \ws ->
           [c | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws)), let { DiagnosticCode c = diagCode d }] @?= ["G03289"],
