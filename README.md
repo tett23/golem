@@ -217,14 +217,15 @@ PDF では約物と罫線の区切りを後続の最初の行と同じ段に置�
 字下げした本体が複数ブロックになれば、G02290 で生成を止める（[root ADR 0473](docs/adr/0473-normalize-paragraph-blocks-before-body-binding.md)）。
 図版の既存のキャプション本体も `:::` で囲めるが、`@figure` は字下げも囲みもない直後の段落をキャプションにはしない。
 
-### テキストフレーム
+### フレーム
 
-ページの任意の位置にテキストフレームを置き、その中に文字を組める（[root ADR 0438](docs/adr/0438-place-text-frames-anywhere-on-a-page.md)）。
-フレームの位置と形（矩形か閉じたパス）は `style.toml` の `[frames.名前]` に書き、マスターページの `frames` に挙げるか、原稿に `@frame 名前` と段落を書いて置く。
+ページの任意の位置にフレームを置き、その中に文字を組むか、画像を一枚置ける（[root ADR 0438](docs/adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0527](docs/adr/0527-images-as-the-content-of-frames.md)）。
+画像は、`fit` で選ぶ InDesign と同じ合わせ方（既定は合わせない）で置き、フレームの形で切り抜いて描く。
+フレームの位置と形（矩形か閉じたパス）は `style.toml` の `[frames.名前]` に書き、マスターページの `frames` に挙げるか、原稿に `@frame 名前` と段落か図版一つを書いて置く。
 マスターページが置くフレームは `wrap = "around"` で本文を避けられる。
 本文の行はフレームの分だけ短くなり、表、コードブロック、図版はフレームを越えた位置に送られる（[root ADR 0456](docs/adr/0456-keep-every-block-off-around-frames.md)）。
-HTML と EPUB は `@frame` の段落をその位置の `aside` に書き、マスターページのフレームの文字は書かない。
-規則は [docs/specifications.md](docs/specifications.md) の「テキストフレーム」の節にある。
+HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書き、マスターページのフレームの文字と画像は書かない。
+規則は [docs/specifications.md](docs/specifications.md) の「フレーム」の節にある。
 
 ### 原稿の変数
 

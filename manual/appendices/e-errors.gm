@@ -295,8 +295,8 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: ---] と [code: @separator 名前] は、リストの項目やキャプションの中から文書の最上位へ移してください。
 = [strong: G02255 [code: @frame にはフレームの名前を一つ書きます]]
   [code: @frame 名前] の形で、[code: style.toml] の [code: \[frames\]] にあるフレームの名前を一つだけ書いてください。
-= [strong: G02256 [code: フレームの中身には段落だけを書けます]]
-  [code: @frame] の本体には段落だけを書けます。
+= [strong: G02256 [code: フレームの中身には段落か図版一つだけを書けます]]
+  [code: @frame] の本体には、段落か、図版一つだけを書けます。
   リストや表、改ページ、[code: @blank-line]、区切りなどは、[code: @frame] の外に出してください。
 = [strong: G02321]〜[strong: G02328] 原稿の線（[code: @path]）の誤り
   [code: @path] の前の [code: @style] には、[code: \[line-styles\]] にある線のスタイルの名前を一つだけ書きます（無い名前は G02321、名前付き引数は G02328）。
@@ -304,6 +304,9 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: @path] には [code: d] を書き（G02323）、引数は [code: d]、[code: unit]、[code: x-from] だけにします（G02324）。
   [code: d] は [code: \[paths.名前\]] の [code: path] と同じ書き方で書き（G02325）、[code: unit] と [code: x-from] には使える値を書きます（G02326）。
   すべての点が同じ位置にある長さ 0 の部分パスは書かないでください（G02327）。
+= [strong: G02329]〜[strong: G02332] 画像のフレームの誤り
+  [code: @frame] の本体には、図版と段落を混ぜられません（G02329）。図版は一つだけ書けます（二つ目から G02330）。どちらのときも、そのフレームは置かれません。
+  フレームの中の図版には、キャプション（G02331）と、[code: width]、[code: wrap] などの配置の引数（G02332）を書けません。合わせ方は [code: \[frames.名前\]] の [code: fit] と [code: fit-anchor] に書きます。
 = [strong: G02333 [code: @master にはマスターページの名前を一つ書き、本体は付けません]]
   [code: @master 名前] の形で、マスターページの名前を一つだけ書き、次の行を字下げしないでください。
 = [strong: G02334 [code: \[masters\] にないマスターページです: …]]
@@ -845,12 +848,14 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G03314 [code: \[tables\] の table-style の表のスタイルがありません: …]]
   [code: \[tables\]] の [code: table-style] に書いた名前の表のスタイルがありません。
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
+= [strong: G03315 [code: フレーム … は text と image の両方を持っています。…]]
+  [code: \[frames.名前\]] の中身は、文字（[code: text]）か画像（[code: image]）のどちらか一方です。
 = [strong: G03316]、[strong: G03317] マスターページの親の誤り
   [code: based-on] には [code: \[masters\]] にあるマスターページの名前を書きます（G03316）。
   [code: based-on] をたどって自分に戻らないようにしてください（G03317）。輪のマスターページごとに出ます。
 = [strong: G03318]〜[strong: G03323] マスターフレームの誤り
   [code: body-frame] のフレームは、そのマスターページの [code: frames] に挙げます（G03318）。マニフェストの [code: body-frame] は、そのファイルのマスターページの [code: frames] に挙げます（G03319）。
-  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] を書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
+  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
 = [strong: G03300 [code: 輪郭 … のパスを読めません: …]]
   [code: \[outlines.名前\]] の [code: path] が無いか、読めないか、閉じていません。
   [code: M]、[code: L]、[code: C]、[code: Z] の絶対座標で書き、部分パスを [code: Z] で閉じてください。
