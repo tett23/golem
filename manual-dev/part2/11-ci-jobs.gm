@@ -483,7 +483,8 @@ debug の RTS ではスイートがおよそ 2 倍遅くなり、プルリクエ
 テストの出力と各スイートのログは、成果物 [code: debug-rts-<実行機>] として 30 日残る。
 見張りが止めたときは、ログの [code: watchdog: the Haskell threads, by printAllThreads of the debug RTS:] の行の後に、スレッドごとの状態と止まっている理由が出る。
 その一覧を [code: docs/research/2026-12-03-watchdog-hang-haskell-threads.md] に足し、原因と対策は別の ADR で決める。
-プルリクエストの CI は、このフラグを使わない。[code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
+プルリクエストの CI は、このフラグを使わない。
+[code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
 
 ## 取り消しと時間
 
