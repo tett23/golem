@@ -1,0 +1,23 @@
+name: Runner probe
+
+# Temporary: shows the DMI vendor and product of the runners, to tell AWS
+# from Azure (root ADR 0532). Removed before the pull request is merged.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - run: |
+          printf 'uname -m: %s\n' "$(uname -m)"
+          printf 'sys_vendor: %s\n' "$(cat /sys/class/dmi/id/sys_vendor 2>&1)"
+          printf 'product_name: %s\n' "$(cat /sys/class/dmi/id/product_name 2>&1)"
