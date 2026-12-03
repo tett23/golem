@@ -122,7 +122,11 @@ data PhysicalState = PhysicalState
     -- | the notes at the foot of the page that the columns of a set started on it keep clear (root ADR 0025)
     psReserved :: !Sp,
     -- | what @page-lines changes in every column of a set started on this page (root ADR 0441)
-    psSetAdjustment :: !Sp
+    psSetAdjustment :: !Sp,
+    -- | the extent of a column of this page across the lines: of its master frame (root ADR 0530)
+    psCapacity :: !Sp,
+    -- | that of the master frame of the next page, when an FMaster asks for it
+    psNextCapacity :: !(Maybe Sp)
   }
 
 {- | The rule after of a ruled block that waits to share its area with
@@ -322,10 +326,10 @@ finishPhysicalCursor cfg (PhysicalCursor st) =
         pages -> decorateSections (psSections closed) pages
 
 initial :: PhysicalSettings -> PhysicalState
-initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0
+initial cfg = PhysicalState 1 0 (physicalColumns cfg) 0 0 [] [] [] [] [] [] [] 0 [] 0 False [] [] [] [] Nothing [] [] 0 0 (physicalCapacity cfg) Nothing
 
 limit :: PhysicalSettings -> PhysicalState -> Sp
-limit cfg st = physicalCapacity cfg + psAdjustment st
+limit _ st = psCapacity st + psAdjustment st
 
 room :: PhysicalSettings -> PhysicalState -> Sp
 room cfg st = limit cfg st - psUsed st - psNotesUsed st
@@ -373,6 +377,9 @@ nextColumn cfg st =
             -- the columns of a set started on the page end where its first does (root ADR 0441)
             psAdjustment = if pageEnd then 0 else psSetAdjustment st,
             psSetAdjustment = if pageEnd then 0 else psSetAdjustment st,
+            -- the master frame of the next page (root ADR 0530)
+            psCapacity = if pageEnd then fromMaybe (psCapacity st) (psNextCapacity st) else psCapacity st,
+            psNextCapacity = if pageEnd then Nothing else psNextCapacity st,
             psPendingSpace = 0,
             psBlankActive = False,
             psTables = [],
@@ -386,7 +393,7 @@ nextPage :: PhysicalSettings -> PhysicalState -> PhysicalState
 nextPage cfg st =
   let s = close cfg st
       set = (psSet st) {csFirstLine = 0}
-   in carryInto cfg (placeDeferred cfg (placeTurned cfg s {psPage = psPage st + 1, psColumn = 0, psSet = set, psUsed = 0, psNotesUsed = 0, psReserved = 0, psSetAdjustment = 0, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psAdjustment = 0, psPendingSpace = 0, psBlankActive = False, psTables = [], psBoxes = [], psRules = [], psJoin = Nothing}))
+   in carryInto cfg (placeDeferred cfg (placeTurned cfg s {psPage = psPage st + 1, psColumn = 0, psSet = set, psUsed = 0, psNotesUsed = 0, psReserved = 0, psSetAdjustment = 0, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psAdjustment = 0, psPendingSpace = 0, psBlankActive = False, psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psCapacity = fromMaybe (psCapacity st) (psNextCapacity st), psNextCapacity = Nothing}))
 
 -- | A turned figure waits for the next page, and the figures after it with it (golem-driver ADR 0034).
 placeDeferred :: PhysicalSettings -> PhysicalState -> PhysicalState
@@ -748,7 +755,11 @@ placeAll cfg st (flow : rest) = do
   placeAll cfg next rest
 
 placeNext :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
-placeNext cfg st flow rest = do
+-- the lines of the master frame of the pages after it (root ADR 0530)
+placeNext cfg st (FMaster k) _ = Right (masterExtent cfg st k)
+-- a column is as long as the master frame of its page (root ADR 0530)
+placeNext cfg0 st flow rest = do
+  let cfg = cfg0 {physicalCapacity = psCapacity st}
   let boundaryNeed = min (physicalCapacity cfg) (psPendingSpace st + firstNeed cfg (psNotesUsed st > 0) 1 (flow : rest))
       afterBlank = if psBlankActive st && occupies flow && not (empty st) && boundaryNeed > room cfg st then nextColumn cfg st else st
       before = case flow of
@@ -815,6 +826,7 @@ followingRows wanted = \case
   FSpace {} : rest -> followingRows wanted rest
   FNeedLines {} : rest -> followingRows wanted rest
   FAdjustLines {} : rest -> followingRows wanted rest
+  FMaster {} : rest -> followingRows wanted rest
   FNoBreak {} : rest -> followingRows wanted rest
   FNoBreakLines {} : rest -> followingRows wanted rest
   FKeepNext {} : rest -> followingRows wanted rest
@@ -829,6 +841,7 @@ keepAhead flows = case span soft flows of
       FSpace {} -> True
       FNeedLines {} -> True
       FAdjustLines {} -> True
+      FMaster {} -> True
       FNoBreakLines _ 0 -> True
       _ -> False
     counts = \case
@@ -852,6 +865,7 @@ firstNeed cfg hasNotes wanted = \case
   FBlank _ n : rest -> fromIntegral n * physicalPagePitch cfg + firstNeed cfg hasNotes wanted rest
   FNeedLines _ _ : rest -> firstNeed cfg hasNotes wanted rest
   FAdjustLines _ _ : rest -> firstNeed cfg hasNotes wanted rest
+  FMaster _ : rest -> firstNeed cfg hasNotes wanted rest
   FNoBreak _ : rest -> firstNeed cfg hasNotes wanted rest
   FNoBreakLines _ _ : rest -> firstNeed cfg hasNotes wanted rest
   FKeepNext _ _ : rest -> firstNeed cfg hasNotes wanted rest
@@ -906,6 +920,7 @@ fitsFollowing cfg st wanted = go 0
       FSpace space : rest -> go (extra + space) rest
       FNeedLines {} : rest -> go extra rest
       FAdjustLines {} : rest -> go extra rest
+      FMaster {} : rest -> go extra rest
       FNoBreak {} : rest -> go extra rest
       FNoBreakLines {} : rest -> go extra rest
       FKeepNext {} : rest -> go extra rest
@@ -998,8 +1013,20 @@ block does not leave it for its own keeps, as from an empty column.
 heldHere :: PhysicalSettings -> PhysicalState -> Bool
 heldHere cfg st = or [Set.member sp (physicalHeld cfg) | (UnmetKeepNext sp, page, column, _, _, _) <- psWaits st, page == psPage st, column == psColumn st]
 
+{- | The extent of a column of the master frame of the pages after an
+'FMaster' of k lines (root ADR 0530), (k - 1) × P + F: of the page it is
+on while nothing is placed on the page, else of the next page.
+-}
+masterExtent :: PhysicalSettings -> PhysicalState -> Int -> PhysicalState
+masterExtent cfg st k
+  | psColumn st == 0 && null (psSlots st) && null (psNotes st) && psUsed st == csFirstLine (psSet st) && all ((/= psPage st) . poNumber) (psDone st) = st {psCapacity = extent, psNextCapacity = Nothing}
+  | otherwise = st {psNextCapacity = Just extent}
+  where
+    extent = fromIntegral (max 1 k - 1) * physicalPagePitch cfg + physicalFontSize cfg
+
 placeFlow :: PhysicalSettings -> PhysicalState -> FlowAt Sp -> Either PhysicalFailure PhysicalState
 placeFlow cfg st = \case
+  FMaster k -> Right (masterExtent cfg st k)
   FBookPart unit source kind identifiers body -> do
     let retaining = if unit == KeepColumn then cfg else cfg {physicalRetention = Just (unit, source)}
     (_, PhysicalCursor placed) <-

@@ -606,6 +606,8 @@ blockKind (Block _ lbl _ body)
       Separator _ -> Right ()
       -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
       FrameBlock _ bs -> mapM_ blockKind bs
+      -- a master page takes no room in the flow (root ADR 0530)
+      MasterBlock _ -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 

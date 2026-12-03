@@ -159,7 +159,10 @@ styleSchema =
           ),
           ("folio", NTable [("position", enum masterPositions), ("content", str), ("format", str), ("character-style", ref CharStyles)]),
           ("frames", NArray (ref Frames)),
-          ("paths", NArray (ref Paths))
+          ("paths", NArray (ref Paths)),
+          -- the parent and the master frame (root ADR 0530)
+          ("based-on", ref Masters),
+          ("body-frame", ref Frames)
         ]
     -- a text frame (root ADR 0438)
     frameNode =

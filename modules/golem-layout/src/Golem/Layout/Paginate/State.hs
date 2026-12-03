@@ -22,6 +22,7 @@ module Golem.Layout.Paginate.State
     keep,
     parityStart,
     blankPage,
+    masterLines,
     putSlot,
     putLine,
     putLineKeeping,
@@ -43,6 +44,7 @@ module Golem.Layout.Paginate.State
 where
 
 import Data.Map.Strict (Map)
+import Data.Maybe (fromMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -144,12 +146,16 @@ data St = St
     -- | the parts of boxes in the column (docs/adr/0271)
     sBoxes :: ![BoxSegment],
     -- | the grid lines @page-lines changes in every column of a set started on this page, against the type area (root ADR 0441)
-    sSetAdjust :: !Int
+    sSetAdjust :: !Int,
+    -- | the grid lines of a column of this page: of its master frame (root ADR 0530)
+    sCapacity :: !Int,
+    -- | the grid lines of a column of the master frame of the next page, when an FMaster asks for them
+    sNextCapacity :: !(Maybe Int)
   }
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int
@@ -163,7 +169,7 @@ cap env st = columnLines env st - maybe 0 baAfter (sBox st)
 
 -- | The grid lines of the current column (docs/adr ADR 0030).
 columnLines :: Env -> St -> Int
-columnLines env st = envCapacity env + sAdjust st
+columnLines _ st = sCapacity st + sAdjust st
 
 -- | The grid lines left in the current column.
 free :: Env -> St -> Int
@@ -175,7 +181,7 @@ column, whichever comes first (root ADR 0025, root ADR 0030, root ADR
 0441).
 -}
 typeAreaFree :: Env -> St -> Int
-typeAreaFree env st = min (envCapacity env) (columnLines env st - sNoteLines st) - sUsed st
+typeAreaFree env st = min (sCapacity st) (columnLines env st - sNoteLines st) - sUsed st
 
 {- | Whether nothing is placed in the current column; in a part of a box
 that starts at the top of an empty column, nothing but the grid lines
@@ -239,7 +245,16 @@ parityStart env p st =
    in if p (sPage st1) then st1 else blankPage env st1
 
 blankPage :: Env -> St -> St
-blankPage env st = st {sDone = PageOut (sPage st) 0 True [] [] [] [] [] (sSet st) {csFirstLine = 0} [] (envCapacity env) [] [] [] : sDone st, sPage = sPage st + 1}
+blankPage _ st = st {sDone = PageOut (sPage st) 0 True [] [] [] [] [] (sSet st) {csFirstLine = 0} [] (sCapacity st) [] [] [] : sDone st, sPage = sPage st + 1, sCapacity = fromMaybe (sCapacity st) (sNextCapacity st), sNextCapacity = Nothing}
+
+{- | The grid lines of a column of the master frame of the pages after an
+'FMaster' (root ADR 0530): of the page it is on while nothing is placed
+on the page, else of the next page.
+-}
+masterLines :: Int -> St -> St
+masterLines k st
+  | sColumn st == 0 && null (sSlots st) && null (sNotes st) && sUsed st == top st && null (sBreaks st) && all ((/= sPage st) . poNumber) (sDone st) = st {sCapacity = k, sNextCapacity = Nothing}
+  | otherwise = st {sNextCapacity = Just k}
 
 putSlot :: St -> Int -> Slotted -> [Text] -> [SrcSpan] -> St
 putSlot st n s labels marks = st {sSlots = sSlots st <> [(sUsed st, s)], sUsed = sUsed st + n, sLabels = sLabels st <> labels, sMarks = sMarks st <> marks, sHeadingOnly = False}
@@ -317,7 +332,7 @@ advance env toPage st =
       closed = closePage env (closeBox st)
       -- a page left with nothing in any column is blank
       written = any ((== sPage st) . poNumber) (sDone closed)
-      closed' = if toPage && not written then closed {sDone = PageOut (sPage st) 0 True [] [] [] [] [] (sSet st) {csFirstLine = 0} [] (envCapacity env) [] [] [] : sDone closed} else closed
+      closed' = if toPage && not written then closed {sDone = PageOut (sPage st) 0 True [] [] [] [] [] (sSet st) {csFirstLine = 0} [] (sCapacity st) [] [] [] : sDone closed} else closed
       fresh =
         closed'
           { sPage = if toPage then sPage st + 1 else sPage st,
@@ -326,6 +341,9 @@ advance env toPage st =
             sReserved = if toPage then 0 else sReserved st,
             -- the columns of a set started on the page end where its first does (root ADR 0441)
             sAdjust = if toPage then 0 else sSetAdjust st,
+            -- the master frame of the next page (root ADR 0530)
+            sCapacity = if toPage then fromMaybe (sCapacity st) (sNextCapacity st) else sCapacity st,
+            sNextCapacity = if toPage then Nothing else sNextCapacity st,
             sSetAdjust = if toPage then 0 else sSetAdjust st,
             sUsed = if toPage then 0 else top st,
             sNoteLines = if toPage then 0 else sReserved st,
@@ -397,9 +415,9 @@ isPageFigure = \case
 
 -- | A page of nothing but a turned figure; the next page starts empty.
 pageFigure :: Env -> St -> Int -> [Text] -> [SrcSpan] -> St
-pageFigure env st i labels marks =
+pageFigure _ st i labels marks =
   st
-    { sDone = PageOut (sPage st) 0 False [(0, SPageFigure i)] [] labels marks [] (sSet st) {csFirstLine = 0} [] (envCapacity env) [] [] [] : sDone st,
+    { sDone = PageOut (sPage st) 0 False [(0, SPageFigure i)] [] labels marks [] (sSet st) {csFirstLine = 0} [] (sCapacity st) [] [] [] : sDone st,
       sPage = sPage st + 1
     }
 

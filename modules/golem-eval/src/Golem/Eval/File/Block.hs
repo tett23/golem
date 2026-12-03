@@ -46,7 +46,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stOutlines, stPrintingsFormat), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stMasters, stOutlines, stPrintingsFormat), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -337,6 +337,14 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
     _ -> err "G02158" sp "@separator には名前を一つ書き、本体は付けません" >> pure []
   -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
   "frame" -> frameBlock ctx sp args body
+  {- the master page of the pages after it in the file (root ADR 0530): one
+  name and no body (G02333), of [masters] (G02334); else dropped -}
+  "master" -> case (map A.locValue args, body) of
+    ([A.Positional v], []) | Just name' <- nameArg v, not (T.null name') ->
+      if Map.member name' (stMasters (ctxStyle ctx))
+        then pure [block sp (MasterBlock name')]
+        else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
+    _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
   "page-break" -> forcedBreak sp name args body
   "column-break" -> forcedBreak sp name args body
   "no-page-break" -> noPageBreak ctx sp args body
@@ -1922,6 +1930,7 @@ figure ctx sp args body = do
       Heading {} -> Just "見出し"
       ChannelOutput _ -> Just "一覧の出力"
       FrameBlock _ _ -> Just "フレーム"
+      MasterBlock _ -> Just "マスターページの指定"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

@@ -174,6 +174,8 @@ data BlockBody
     Separator !Text
   | -- | a text frame named in style.toml, holding paragraphs; it takes no room in the flow (root ADR 0438)
     FrameBlock !Text [Block]
+  | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
+    MasterBlock !Text
   deriving stock (Eq, Show)
 
 {- | The paragraph style of a paragraph or of the cells of a table (root

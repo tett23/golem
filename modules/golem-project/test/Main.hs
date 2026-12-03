@@ -24,6 +24,7 @@ import FilesSpec qualified
 import FitCharactersSpec qualified
 import FontLicensesSpec qualified
 import FramesSpec qualified
+import MasterPagesSpec qualified
 import FunctionsSpec qualified
 import GenericFontsSpec qualified
 import Golem.Length (Sp (..))
@@ -997,6 +998,7 @@ tests =
       ColophonSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
+      MasterPagesSpec.tests,
       PathsSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,

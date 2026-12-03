@@ -33,6 +33,7 @@ block-body =
   / [14, table]                                    ; table (docs/adr/0262)
   / [15, name: tstr]                                ; named separator (root ADR 0398)
   / [16, name: tstr, [* block]]                     ; text frame holding paragraphs (root ADR 0438)
+  / [18, name: tstr]                                ; the master page of the pages that follow (root ADR 0530)
 ; 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005);
 ; 5 (table without caption and widths) is retired (docs/adr/0262)
 

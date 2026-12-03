@@ -163,6 +163,7 @@ blockSource =
       "  | BlankLines Nat",
       "  | Separator String",
       "  | FrameBlock String (List Block)",
+      "  | MasterBlock String",
       "",
       "pub data StyleKey = StyleKey String StyleValue",
       "",

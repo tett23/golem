@@ -260,6 +260,7 @@ encodeBlock (Block sp lbl blang body) = do
     BlankLines n -> pure ("BlankLines", [nat n])
     Separator name -> pure ("Separator", [str name])
     FrameBlock name bs -> (\b -> ("FrameBlock", [str name, b])) <$> encodeBlocks bs
+    MasterBlock name -> pure ("MasterBlock", [str name])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f); _ -> (Nothing, noPlacement)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
@@ -528,6 +529,7 @@ blockD cx = \case
     "FrameBlock" -> one 2 $ \case
       [name, bs] -> FrameBlock <$> strD name <*> blocks bs
       _ -> arity
+    "MasterBlock" -> one1 (fmap MasterBlock . strD)
     _ -> bad ("ブロックではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)

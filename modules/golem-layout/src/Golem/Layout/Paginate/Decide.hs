@@ -93,6 +93,7 @@ nextNeed env = \case
   (FKeepNext _ _ : rest) -> nextNeed env rest
   (FNeedLines _ _ : rest) -> nextNeed env rest
   (FAdjustLines _ _ : rest) -> nextNeed env rest
+  (FMaster _ : rest) -> nextNeed env rest
   -- blank lines go with what follows, at most a column (docs/adr ADR 0046)
   (FBlank _ n : rest) -> let r = nextNeed env rest in r {needGrid = min capacity (min capacity n + needGrid r)}
   (FCode g caption first cont ls : _)
@@ -227,6 +228,7 @@ nextFirstLines n after = case dropWhile skipped (flattenBookParts after) of
       FSpace _ -> True
       FNeedLines {} -> True
       FAdjustLines {} -> True
+      FMaster {} -> True
       FNoBreak _ -> True
       FNoBreakLines {} -> True
       FKeepNext {} -> True
@@ -267,6 +269,7 @@ soft = \case
   FNoBreakLines _ 0 -> True
   FNeedLines {} -> True
   FAdjustLines {} -> True
+  FMaster {} -> True
   FSpace _ -> True
   _ -> False
 

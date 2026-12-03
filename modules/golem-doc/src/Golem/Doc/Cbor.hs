@@ -113,6 +113,7 @@ bodyT = \case
   BlankLines n -> tagged 13 [int n]
   Separator name -> tagged 15 [text name]
   FrameBlock name bs -> tagged 16 [text name, list blockT bs]
+  MasterBlock name -> tagged 18 [text name]
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
 before the ADR; with keys, the name and the keys in the order of their
@@ -448,6 +449,7 @@ termBody t =
         13 | [n] <- fs -> BlankLines . fromInteger <$> asInt n
         15 | [name] <- fs -> Separator <$> asText name
         16 | [name, bs] <- fs -> FrameBlock <$> asText name <*> (asList bs >>= traverse termBlock)
+        18 | [name] <- fs -> MasterBlock <$> asText name
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"

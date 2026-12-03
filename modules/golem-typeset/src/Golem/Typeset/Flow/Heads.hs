@@ -14,6 +14,12 @@ module Golem.Typeset.Flow.Heads
     pageMasters,
     pageMasterNames,
     masterNamesOf,
+    pageMasterSites,
+    pageMasterSitesOf,
+    pageBodyFrames,
+    bodyFrameOf,
+    usesMasterFrames,
+    masterFrameLines,
     runningHeads,
     runningHeadNotices,
     masterLook,
@@ -62,7 +68,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
 import Golem.Project
-import Golem.Project.Style.Types (HeadForm (..), HeadPick (..), HeadingStyle (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), tocStyleName)
+import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
@@ -254,26 +260,101 @@ pageStarts layout = map start (pagesOf (plPages layout))
               [] -> Just (spanFile b, spanStart b)
             Nothing -> Nothing
 
-{- | The master page of each page, in order: the one its file names in the
-manifest, otherwise @body@, otherwise the first by name.
+{- | The master page of each page, in order: the one the nearest @master
+before its first line in its file names (root ADR 0530), otherwise the
+one its file names in the manifest, otherwise @body@, otherwise the
+first by name.
 -}
 pageMasters :: PdfInput -> PageGeometry -> PdfLayout -> [Maybe MasterGeometry]
 pageMasters inp geom layout = map (fmap snd) (pageMasterNames inp geom layout)
 
 -- | 'pageMasters' with the name of each master page (docs/adr/0213).
 pageMasterNames :: PdfInput -> PageGeometry -> PdfLayout -> [Maybe (Text, MasterGeometry)]
-pageMasterNames inp geom layout = masterNamesOf inp geom (pageFiles inp layout)
+pageMasterNames inp geom layout = masterNamesOf inp geom (pageMasterSites inp layout)
 
--- | 'pageMasterNames' of the files of the pages.
-masterNamesOf :: PdfInput -> PageGeometry -> [FileId] -> [Maybe (Text, MasterGeometry)]
+{- | The file of each page and the master page the nearest @master before
+its first line in the file selects, if any (root ADR 0530), in order: a
+page without lines has those of the page before it, as 'pageFiles'.
+-}
+pageMasterSites :: PdfInput -> PdfLayout -> [(FileId, Maybe Text)]
+pageMasterSites inp layout = pageMasterSitesOf inp (plLineFiles layout) (plLineSpans layout) (plPages layout)
+
+-- | 'pageMasterSites' of pages, from the file and the block of each first line.
+pageMasterSitesOf :: PdfInput -> Map Int FileId -> Map Int SrcSpan -> [PageOutAt Sp] -> [(FileId, Maybe Text)]
+pageMasterSitesOf inp lineFiles lineSpans pages = drop 1 (scanl next (firstFile, Nothing) (pagesOf pages))
+  where
+    firstFile = maybe (FileId 0) fst (listToMaybe (projectChapters (piProject inp)))
+    sites = masterBlockSites inp
+    firstLine ps = listToMaybe [lid | p <- ps, (_, s) <- poSlots p, lid <- case s of SLine l -> [l]; SHeading l _ -> [l]; SCode l _ _ -> [l]; _ -> []]
+    next prev p = fromMaybe prev $ do
+      lid <- firstLine p
+      fid <- snd <$> Map.lookupLE lid lineFiles
+      let at = maybe maxBound (\(_, b) -> if spanFile b == fid then spanStart b else maxBound) (Map.lookupLE lid lineSpans)
+      pure (fid, fmap snd (lastMaybe [(o, n) | (o, n) <- Map.findWithDefault [] fid sites, o < at]))
+    lastMaybe xs = if null xs then Nothing else Just (last xs)
+
+-- | The MasterBlocks of the book, by file: where each starts and its name, in order (root ADR 0530).
+masterBlockSites :: PdfInput -> Map FileId [(Int, Text)]
+masterBlockSites inp = Map.fromListWith (flip (<>)) [(fid, [(spanStart sp, name)]) | Document fid bs <- bookDocs (piBook inp), Block sp _ _ (MasterBlock name) <- mastersIn bs]
+  where
+    mastersIn = concatMap $ \b -> case blockBody b of
+      MasterBlock {} -> [b]
+      BulletList items -> mastersIn (concatMap itemBlocks items)
+      OrderedList items -> mastersIn (concatMap itemBlocks items)
+      DefList gs -> mastersIn (concat (concatMap dgDefs gs))
+      _ -> []
+
+-- | 'pageMasterNames' of the files of the pages and the master pages @master selects.
+masterNamesOf :: PdfInput -> PageGeometry -> [(FileId, Maybe Text)] -> [Maybe (Text, MasterGeometry)]
 masterNamesOf inp geom = map masterOf
   where
     ms = pgMasters geom
     named n = (n,) <$> Map.lookup n ms
-    masterOf fid =
-      (Map.lookup fid (piMasters inp) >>= named)
+    masterOf (fid, selected) =
+      (selected >>= named)
+        <|> (Map.lookup fid (piMasters inp) >>= named)
         <|> named "body"
         <|> Map.lookupMin ms
+
+{- | The master frame of a page by its file and the master page @master
+selects (root ADR 0530): the body-frame of that master page; without
+@master, the body-frame of its chapter of the manifest, otherwise that of
+the master page of the manifest. None is the type area.
+-}
+bodyFrameOf :: PdfInput -> (FileId, Maybe Text) -> Maybe Text
+bodyFrameOf inp (fid, selected) = case selected of
+  Just m -> Map.lookup m masters >>= mdBodyFrame
+  Nothing -> Map.lookup fid (projectBodyFrames (piProject inp)) <|> (fileMaster >>= mdBodyFrame)
+  where
+    masters = stMasters (piStyle inp)
+    fileMaster = (Map.lookup fid (piMasters inp) >>= (`Map.lookup` masters)) <|> Map.lookup "body" masters <|> fmap snd (Map.lookupMin masters)
+
+-- | The master frame of each page, in order (root ADR 0530).
+pageBodyFrames :: PdfInput -> PdfLayout -> [Maybe Text]
+pageBodyFrames inp layout = map (bodyFrameOf inp) (pageMasterSites inp layout)
+
+-- | Whether a page of the book may have a master frame (root ADR 0530): a master page or a chapter of the manifest names one.
+usesMasterFrames :: PdfInput -> Bool
+usesMasterFrames inp = any (isJust . mdBodyFrame) (stMasters (piStyle inp)) || not (Map.null (projectBodyFrames (piProject inp)))
+
+{- | The grid lines of each column of a master frame (root ADR 0530): of
+its extent across the lines E, floor ((E - F) / P) + 1, the most L whose
+(L - 1) × P + F is no more than E; the lines of the type area without
+one. Its lengths are in the size of its paragraph style, as it is drawn.
+-}
+masterFrameLines :: PdfInput -> PageGeometry -> Maybe Text -> Int
+masterFrameLines inp geom bodyFrame = fromMaybe (length (pgLineGrid geom)) $ do
+  name <- bodyFrame
+  f <- Map.lookup name (stFrames style)
+  FrameRect _ _ w h <- frameShape f
+  let size = snd (paraFace style geom (fromMaybe "body" (frParagraphStyle f)))
+      across = dimToSp size (if pgVertical geom then w else h)
+      Sp e = across
+      Sp face = pgFontSize geom
+      Sp pitch = pgLinePitch geom
+  pure (fromInteger (max 1 ((e - face) `div` pitch + 1)))
+  where
+    style = piStyle inp
 
 {- | The lines of the running head drawn on each page, by page number
 (golem-driver ADR 0014, 0022). None on blank pages, on pages where a

@@ -905,6 +905,8 @@ data UnitKind
     nothing and is reported, G07037 (root ADR 0398 I7)
     -}
     UHeldNeedLines !Int !Int !Int
+  | -- | the grid lines of each column of the master frame of the pages after it (root ADR 0530)
+    UMaster !Int
   deriving stock (Eq)
 
 {- | The look and the indent of a paragraph style (docs/adr ADR 0005, 0006):

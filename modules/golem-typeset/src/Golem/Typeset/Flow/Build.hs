@@ -228,6 +228,7 @@ separatorHoldErrors built pages =
       UKeepNext _ -> groups pending rest
       UPageControl _ -> groups pending rest
       UHeldNeedLines {} -> groups pending rest
+      UMaster _ -> groups pending rest
       _ -> case (reverse pending, Map.lookup index (bUnitFirsts built)) of
         ((site, _) : _, Just ident) -> (site, reverse (map snd pending) <> [ident]) : groups [] rest
         _ -> groups pending rest
@@ -472,8 +473,8 @@ withoutFrames = concatMap $ \b -> case blockBody b of
   DefList gs -> [b {blockBody = DefList [g {dgDefs = map withoutFrames (dgDefs g)} | g <- gs]}]
   _ -> [b]
 
-unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart] -> Map Int (Maybe Integer) -> [Unit]
-unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAccumL chapter 0 indexedChapters))
+unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
+unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = concat (snd (mapAccumL chapter 0 indexedChapters))
   where
     fs = pgFontSize geom
     -- the documents with their places in the book, the places of the chapter files (docs/adr/0260)
@@ -484,6 +485,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
           start = [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | Just st <- [Map.lookup k sections]]
+            -- a file starts with the master frame of the manifest; @master of another file does not reach it (root ADR 0530)
+            <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 | Just linesOf <- [masterLinesOf]]
        in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
@@ -576,6 +579,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
           UKeepNext _ -> True
           UPageControl _ -> True
           UHeldNeedLines {} -> True
+          UMaster _ -> True
           _ -> False
         holdLines u = case uKind u of
           USeparator _ -> 1
@@ -599,6 +603,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
           Nothing -> pending
         go previous pending (u : rest) = case uKind u of
           UBlank _ -> go previous (pending <> [u]) rest
+          -- the master frame of the pages after it places nothing (root ADR 0530)
+          UMaster _ -> u : go previous pending rest
           UBreak _ -> pending <> (u : go Nothing [] rest)
           kind ->
             let explicit = sum [k | Unit {uKind = UBlank k} <- pending]
@@ -640,6 +646,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
       (_, BlankLines _) -> 0
       (_, ForcedBreak _) -> 0
       (_, PageControl _) -> 0
+      (_, MasterBlock _) -> 0
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
       _ -> max (spaceOf psSpaceAfter psSpaceAfterDim a) (spaceOf psSpaceBefore psSpaceBeforeDim b)
@@ -650,6 +657,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
     -- the block before, past the controls of page breaks (docs/adr ADR 0030)
     before prev b = case blockBody b of
       PageControl _ -> prev
+      MasterBlock _ -> prev
       _ -> Just b
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
@@ -759,6 +767,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections = concat (snd (mapAc
                 Nothing -> (n, [])
             -- left out by withoutFrames; set in their frames (root ADR 0438)
             FrameBlock {} -> (n, [])
+            -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
+            MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}
     list style ctx n items =
@@ -911,7 +921,9 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
     style = piStyle inp
     -- a mark without an assumed page yet stands at page 1 in the first round
     markPage sp = Map.lookup sp (asMarks (feAssumed fe)) <|> (if Map.null (asMarks (feAssumed fe)) then Just (plainLabel 1) else Nothing)
-    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSet style geom) (docStyle inp) markPage (piBibliography inp) (Map.map secStart (bookSections inp))
+    -- the lines of the master frames, when a page of the book may have one (root ADR 0530)
+    masterLines = if usesMasterFrames inp then Just (\fid selected -> masterFrameLines inp geom (bodyFrameOf inp (fid, selected))) else Nothing
+    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSet style geom) (docStyle inp) markPage (piBibliography inp) (Map.map secStart (bookSections inp)) masterLines
     widths = listWidths (unitEnv fe) (pgFontSize geom) (lsGap (stLists style)) rawUnits
     withListIndent u
       | null (uLists u) = u
@@ -1150,6 +1162,7 @@ numberOther fe cu nb (i, u)
       UBlank k -> nb {nuFlow = nuFlow nb <> [FBlank (uSpan u) (fromIntegral k)]}
       UKeepNext k -> nb {nuFlow = nuFlow nb <> [FKeepNext (uSpan u) k]}
       UHeldNeedLines {} -> nb
+      UMaster k -> nb {nuFlow = nuFlow nb <> [FMaster k]}
       _ -> numberText fe (partsAround cu i u) u (cuSingles cu Map.! i) nb
 
 {- | Numbers a figure; a wrapped figure with the lines beside it, and the
@@ -1477,6 +1490,7 @@ buildFlow inp geom fonts images prev assumed = do
         UBlank _ -> True
         UKeepNext _ -> True
         UHeldNeedLines {} -> True
+        UMaster _ -> True
         -- code blocks are set by codeBlocks (golem-driver ADR 0017)
         UCode {} -> True
         UColumns _ -> True

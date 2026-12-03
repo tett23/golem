@@ -196,6 +196,8 @@ blockKind (Block _ _ _ body) = case body of
   Separator _ -> []
   -- a frame takes no room in the flow, and holds paragraphs (root ADR 0438)
   FrameBlock _ bs -> concatMap blockKind bs
+  -- a master page takes no room in the flow (root ADR 0530)
+  MasterBlock _ -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 

@@ -114,6 +114,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
         ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
           <> ["フレームの中身は段落だけです" | not (all isParagraph bs)]
           <> concatMap blockErrors bs
+      -- a master page is named as a style is (root ADR 0530)
+      MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False

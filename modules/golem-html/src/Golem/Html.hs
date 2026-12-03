@@ -906,6 +906,8 @@ blockHtml c (Block sp lbl blang body) = case body of
     Nothing -> []
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
+  -- the master page of the pages after it is for the PDF only (root ADR 0530)
+  MasterBlock _ -> []
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)

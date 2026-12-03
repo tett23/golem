@@ -15,6 +15,7 @@ module Golem.Project.Manifest
     PageNumbering (..),
     sameNumbering,
     chapterNumberings,
+    chapterBodyFrames,
     SourceEdit (..),
     Targets (..),
     WebFonts (..),
@@ -197,9 +198,12 @@ data Printing = Printing
   }
   deriving stock (Eq, Show)
 
--- | path, master page, the [source] keys of the entry in order, and the section it starts (docs/adr/0260)
+{- | path, master page, the [source] keys of the entry in order, the
+section it starts (docs/adr/0260), and the frame its pages take the body
+in (root ADR 0530)
+-}
 data ChapterEntry
-  = ChapterFile !FilePath !(Maybe Text) ![SourceEdit] !(Maybe PageNumbering)
+  = ChapterFile !FilePath !(Maybe Text) ![SourceEdit] !(Maybe PageNumbering) !(Maybe Text)
   | ChapterGroup ![ChapterEntry]
   deriving stock (Eq, Show)
 
@@ -227,7 +231,14 @@ sameNumbering a b = fmap key a == fmap key b
 chapterNumberings :: [ChapterEntry] -> [Maybe PageNumbering]
 chapterNumberings = concatMap go
   where
-    go (ChapterFile _ _ _ n) = [n]
+    go (ChapterFile _ _ _ n _) = [n]
+    go (ChapterGroup es) = concatMap go es
+
+-- | The body-frame of the chapter files, in the order of 'chapterFiles' (root ADR 0530).
+chapterBodyFrames :: [ChapterEntry] -> [Maybe Text]
+chapterBodyFrames = concatMap go
+  where
+    go (ChapterFile _ _ _ _ f) = [f]
     go (ChapterGroup es) = concatMap go es
 
 {- | A [source] key written in a chapter entry (docs/adr ADR 0013): the
@@ -352,7 +363,7 @@ and the [source] keys of their entries.
 chapterFiles :: [ChapterEntry] -> [(FilePath, Maybe Text, [SourceEdit])]
 chapterFiles = concatMap go
   where
-    go (ChapterFile p m es _) = [(p, m, es)]
+    go (ChapterFile p m es _ _) = [(p, m, es)]
     go (ChapterGroup es) = concatMap go es
 
 instance FromValue Manifest where
@@ -491,9 +502,9 @@ withNumberingSpans sites0 = snd . go sites0
             (sites'', es') = go sites' es
          in (sites'', e' : es')
     one sites = \case
-      ChapterFile p m ed n -> case sites of
-        s : rest -> (rest, ChapterFile p m ed (fill s <$> n))
-        [] -> ([], ChapterFile p m ed n)
+      ChapterFile p m ed n f -> case sites of
+        s : rest -> (rest, ChapterFile p m ed (fill s <$> n) f)
+        [] -> ([], ChapterFile p m ed n f)
       ChapterGroup es -> ChapterGroup <$> go sites es
     fill s n = case s of
       Just site -> n {pnSpan = nsSpan site, pnStyleSpan = maybe (nsSpan site) fst (nsStyle site)}
@@ -638,9 +649,9 @@ instance FromValue Printing where
 
 instance FromValue ChapterEntry where
   fromValue = \case
-    Text' _ t -> pure (ChapterFile (T.unpack t) Nothing [] Nothing)
+    Text' _ t -> pure (ChapterFile (T.unpack t) Nothing [] Nothing Nothing)
     List' _ xs -> ChapterGroup <$> traverse fromValue xs
-    v@Table' {} -> parseTableFromValue (ChapterFile . T.unpack <$> reqKey "file" <*> optKey "master" <*> sourceEdits <*> optKeyOf "page-numbering" pageNumbering) v
+    v@Table' {} -> parseTableFromValue (ChapterFile . T.unpack <$> reqKey "file" <*> optKey "master" <*> sourceEdits <*> optKeyOf "page-numbering" pageNumbering <*> optKey "body-frame") v
     v -> failAt (valueAnn v) "章は、ファイルのパス、表、配列のどれかで書きます"
 
 {- | The value of page-numbering (docs/adr/0260): a table of style and
