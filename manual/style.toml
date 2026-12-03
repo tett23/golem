@@ -118,3 +118,10 @@ strikethrough = { weight = "0.5pt", color = "accent" }
 style = "wavy"
 weight = "0.08zw"
 offset = "0.05zw"
+
+# the table style of the example of the rules of tables (root ADR 0526)
+[table-styles.grid]
+frame-start = { }
+frame-end = { }
+rows = { style = "dotted" }
+columns = { }
