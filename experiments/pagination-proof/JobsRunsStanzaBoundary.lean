@@ -111,3 +111,6 @@ theorem root_adr0352_i5_stanza_other_ok : OtherOk [.para 1, .para 1, .para 1] ve
 #print axioms root_adr0352_i5_stanza_keys
 #print axioms root_adr0352_i5_stanza_values_inputs
 #print axioms root_adr0352_i5_stanza_other_ok
+#print axioms itemKey_some
+#print axioms root_adr0352_i5_stanza_joinKeys
+#print axioms root_adr0352_i5_stanza_raw_values_inputs

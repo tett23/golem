@@ -15,6 +15,7 @@ Lean 4.7.0 で、定理の証明と公理の依存を確認した（「定理と
 続きの行の単位は、自分の行の `FStanza` を出す写しで `OtherOk` を満たす。
 第二に、足した後の流れを本体のキーで読むループで、[`root_adr0352_i5_committed_values_inputs`](0352-jobs-runs-committed-dependencies.md) と同じ結論が成り立つ（`root_adr0352_i5_stanza_values_inputs`）。
 第三に、その代わりに、足す二つの流れが同じキーを持つという前提 `hjoin` が入った。
+続く変更で、`hjoin` を、詩の行の持ち主についての前提 H1 と、隣り合う連の単位についての前提 H2 から導いた（「`hjoin` を導く前提」の節）。
 
 ## 本体の振る舞い
 
@@ -86,10 +87,45 @@ Lean 4.7.0 で、定理の証明と公理の依存を確認した（「定理と
 `root_adr0352_i5_stanza_values_inputs` は、この二つと上の表の定理から、`root_adr0352_i5_committed_values_inputs` の結論を、`rekey (stanzaFlow ...)` で読むループについて導く。
 前提は `root_adr0352_i5_committed_values_inputs` のものに、`cont` と `hjoin` を足したものである。
 
+## `hjoin` を導く前提
+
+`root_adr0352_i5_stanza_values_inputs` の前提 `hjoin` は、写しの流れについての前提だった。
+続く変更で、`hjoin`（`JoinKeys`）を次の二つの前提から導き（`root_adr0352_i5_stanza_joinKeys`）、`hjoin` を外した定理 `root_adr0352_i5_stanza_raw_values_inputs` を置いた。
+
+- H1（`StanzaRaw cont raw`）: 続きの行の単位 `i` は `0 < i` で、`raw` の `i` 番と `i - 1` 番は、同じ持ち主 `some lead` である。
+- H2（`NextStanzas cont (tags m sd t)`）: 写しの印付きの流れで、続きの行の連 `b` の直前の流れ `a` が連なら、`a` の単位は `b` の単位か、その一つ前である。
+
+H2 は、連で終わる流れを出す単位 `u` と続きの行 `i` の間の単位がどれも流れを出さないなら `u` は `i` か `i - 1` である、という性質を、印付きの流れの隣接で述べたものである。
+この性質は、本体で成り立つと見込み、観測器で確かめたもので、証明していない。
+隣り合う二つの流れの間の単位は、どれも流れを出さないからである。
+
+導き方は次のとおりである。
+`sideP` の流れのキーは、その流れの単位のキーである（`sideP_keys`）。
+持ち主のある単位のキーは、その持ち主の項目である（`itemKey_some`）。
+H2 で `a` の単位が `b` の単位と同じときは、キーは自明に等しい。
+`a` の単位が `b` の単位の一つ前のときは、H1 で二つの単位は同じ持ち主を持つので、キーが等しい。
+
+観測器は、H1 と H2 を本体で確かめる。
+H1 は、本体の各単位の `uStanza` が `Just i`（`i > 0`）である単位について、その単位と一つ前の単位が先頭 id を持ち、`listToMaybe . itemPaths` が等しいことである。
+H2 は、本体の流れを詩の行ごとに分けた印付きの列で、続きの行の連の直前の連の単位が、同じか一つ前であることである。
+結果は、H1 が続きの行 10 行で、H2 が詩の行ごとに分けた流れの隣り合う組 3 組で成り立った。
+続きの行 10 行には、図版の脇から続く行 7 行を含む。
+
+### 前提を外す道筋
+
+H1 と H2 は写しの前提として残る。
+外すには、次の三つを今の前提から示す必要がある。
+
+- `cont` が本体の続きの行に当たることを、単位の写しから定めること。今の `cont` は任意の関数で、H1 はその性質を前提にしている。これは「残る前提」の節の一つ目の対応と同じである。
+- 続きの行の一つ前の単位が流れを出さないのは、その単位の数え分が 0 のとき、つまり回り込みの図版の脇の段落として図版の数え分に入るときであること。これには、`unitContributions` と `classifiedParts` が脇の段落に 0 を与えることの補題が要る。
+- そのとき、前に回り込みの図版 `j` があり、`j + 1` から `i - 1` までの単位が流れを出さず、`j` の流れが `FWrapped` か `FContinued` で終わること。これには、表のキー（`(t u).isSome`）から `besideGo` が脇に取る図版を引く補題と、`wrappedFlows` の形の補題が要る。
+
+この三つがあれば、直前の流れが連であるときは単位 `i - 1` のものだけになり、H2 は定理になる。
+
 ## 定理と公理
 
-`#print axioms` の結果では、境界（[JobsRunsStanzaBoundary.lean](../../experiments/pagination-proof/JobsRunsStanzaBoundary.lean)）が出力する 9 個の定理は、どれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` のうちのものだけに依存する。
-9 個は、`joinStanzas_joined`、`joined_CA`、`root_adr0352_i5_stanza_at`、`root_adr0352_i5_stanza_remaining`、`root_adr0352_i5_stanza_before`、`root_adr0352_i5_stanza_jobsFrom`、`root_adr0352_i5_stanza_keys`、`root_adr0352_i5_stanza_values_inputs`、`root_adr0352_i5_stanza_other_ok` である。
+`#print axioms` の結果では、境界（[JobsRunsStanzaBoundary.lean](../../experiments/pagination-proof/JobsRunsStanzaBoundary.lean)）が出力する 12 個の定理は、どれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` のうちのものだけに依存する。
+12 個は、`joinStanzas_joined`、`joined_CA`、`root_adr0352_i5_stanza_at`、`root_adr0352_i5_stanza_remaining`、`root_adr0352_i5_stanza_before`、`root_adr0352_i5_stanza_jobsFrom`、`root_adr0352_i5_stanza_keys`、`root_adr0352_i5_stanza_values_inputs`、`root_adr0352_i5_stanza_other_ok`、`itemKey_some`、`root_adr0352_i5_stanza_joinKeys`、`root_adr0352_i5_stanza_raw_values_inputs` である。
 `check.sh` は、`JobsRunsStanza.lean` に `sorry`、`admit`、`axiom` などがないことと、境界の出力が標準三公理のほかに依存しないことを確かめる。
 
 ## 検証と再現
@@ -104,12 +140,13 @@ Lean 4.7.0 で、定理の証明と公理の依存を確認した（「定理と
 ### 本体との比較
 
 [StanzaFonts.hs](../../experiments/pagination-proof/StanzaFonts.hs)（以下、観測器）は、実フォントの原稿を本体の `buildFlow` で組む。
-原稿は、段落、三行の連（最後の詩の行は二行に折り返す）、間を空けない一行の連と二行の連、段落の順である。
+原稿は、段落、三行の連（最後の詩の行は二行に折り返す）、間を空けない一行の連と二行の連、段落、回り込みの図版とその脇から続く八行の連の順である。
 観測器は、本体の流れの各連を詩の行ごとの流れに分け、詩の行の最初の id を持つ単位で印を付ける。
 そのうえで、`joinStanzas` の写しで足し直した流れが、本体の流れと同じ連と行を持つことを確かめる。
 結果は、三つの連が `[[1],[2],[3,4]]`、`[[5]]`、`[[6],[7]]` で、足し直した流れは本体の流れと同じ構成子と行の id を持つ。
 観測器が比べるのは構成子と行の id で、保持と箱の id は比べない。
 隣り合う二つ目と三つ目の連は、三つ目の連の最初の行が続きの行でないので、足されない。
+図版の脇から続く八行の連は、本体では図版の `FWrapped` と `FContinued` の行になり、連を作らない。
 
 観測器は `check.sh` から呼ばない。
 再現には、check.sh と同じ cabal の環境で、プロジェクトのパッケージを読む runghc を `RUNGHC` に置く。
@@ -134,14 +171,16 @@ Lean に手で入れた変異は、次のとおりである。
 本体に一時的に入れた二つの変異も、どちらも検査が失敗した。
 `FStanza` に足す条件を `i > 0` から `i >= 0` にする変異では、観測器の比較と `check-jobs-runs-stanza-shape.sh` が失敗した。
 箱の中の `FStanza` に足さずに新しい `FStanza` を出す変異では、`check-jobs-runs-stanza-shape.sh` が失敗した。
+H1 と H2 を導く変更でも、変異を入れた。
+Lean では、H1 から一つ前の単位の持ち主の条件を落とす変異と、H2 を `a.1 ≤ b.1` に弱める変異で `root_adr0352_i5_stanza_joinKeys` が、`itemKey_some` で持ち主を `none` にする変異で `itemKey_some` が失敗した。
+観測器では、H1 を二つ前の単位と比べる変異と、H2 を二つ前の単位と比べる変異で、検査が失敗した。
 変異はコミットに含めていない。
 
 ## 残る前提
 
 三段目で、二つ目からの詩の行の分の `OtherOk` の前提が外れた。
-代わりに、`joinStanzas` が足す隣り合う二つの流れが同じキーを持つこと（`hjoin`）が前提に入った。
-本体では、続きの行と前の行は同じ段落の部分なので、同じ一番外の項目にある。
-ただし、`hjoin` は写しの流れについての前提で、`raw` や `Contiguous` から導いていない。
+代わりに、詩の行の持ち主についての H1 と、隣り合う連の単位についての H2 が前提に入った（「`hjoin` を導く前提」の節）。
+どちらも観測器で本体について確かめたが、写しの前提として残る。
 
 次の二つの対応も、証明していない。
 一つは、`cont` が本体の `uStanza u = Just i`（`i > 0`）の単位で真になることである。
