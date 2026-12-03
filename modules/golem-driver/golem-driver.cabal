@@ -25,6 +25,17 @@ flag plugins
   default:     True
   manual:      True
 
+-- With the flag on, the suites under the watchdog (those of driver-suite,
+-- and golem-driver-parallel-test) are linked with the debug RTS, so that
+-- the watchdog of golem-test-support with its own flag debug-rts writes
+-- every Haskell thread before it aborts (root ADR 0520). The library is
+-- never linked so. Only the nightly workflow debug-rts-nightly.yml turns
+-- it on (root ADR 0523).
+flag debug-rts
+  description: The suites under the watchdog are linked with the debug RTS
+  default:     False
+  manual:      True
+
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
@@ -88,6 +99,9 @@ common driver-suite
   hs-source-dirs:   test
   if !arch(wasm32)
     ghc-options:    -threaded "-with-rtsopts=-N"
+  -- the debug RTS, with the flag alone (root ADR 0523)
+  if flag(debug-rts)
+    ghc-options:    -debug
   build-depends:
     , base
     , bytestring
@@ -357,6 +371,9 @@ test-suite golem-driver-parallel-test
   -- -N needs it (docs/adr/0293)
   if !arch(wasm32)
     ghc-options:    -threaded "-with-rtsopts=-N"
+  -- the debug RTS, with the flag alone (root ADR 0523)
+  if flag(debug-rts)
+    ghc-options:    -debug
   build-depends:
     , base
     , bytestring

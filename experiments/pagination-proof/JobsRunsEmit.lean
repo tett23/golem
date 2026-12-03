@@ -480,7 +480,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
           (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
       part) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
             (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) c u))

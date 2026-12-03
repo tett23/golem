@@ -64,6 +64,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **diagnostics の判定の近似の監査**：数値による診断の境界と、追加の近似を調べる手順を定めた。 [Golem ADR 0322](adr/0322-check-numeric-diagnostic-boundaries.md)（採択）。
 - **`golem check` が G01012 を二度出す件**：check と HTML ビルドで見出しの各位置を照合する回帰テストを定めた。 [Golem ADR 0323](adr/0323-heading-level-diagnostic-occurrences.md)（採択）。
 - **PDF を書かないエラーのときの前のビルドの PDF**：PDF を書けなかった prod ビルドで、安全な旧 PDF とページ情報を片付ける。 [Golem ADR 0326](adr/0326-discard-stale-pdf-after-build-errors.md)（採択）。
+- **印刷用の PDF の画像の解像度の notice**：印刷用の PDF を組むときに、置いた大きさで求めた画像の実効の解像度が、カラーで 300ppi、グレースケールで 600ppi、二値で 1200ppi を下回れば、画像ごとに notice を出す。今は、golem preflight の G09006 だけが解像度を調べ、そのしきい値はカラーとグレースケールが 150ppi（エラー）と 300ppi（警告）、二値が 600ppi と 1200ppi である（`docs/specifications.md` の「golem preflight」の表）。ビルドで早く気づけるようにするためである。グレースケールのしきい値は preflight の 300ppi と違うので、preflight との関係（コードを分けるか、しきい値をそろえるか）と、PDF の図版の中の画像を数えるかを、着手するときに ADR で決める。
 
 ### フォント、PDF、EPUB の出力
 
@@ -120,6 +121,8 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **文字の変形と詰め**：InDesign の文字パネルの水平比率と垂直比率、文字回転、文字ツメ、文字前と文字後のアキ量、二字の間に値を指定する手動のカーニング。水平比率と垂直比率は、縦組みでの比率の意味を資料で確かめられず、HTML と EPUB で字形を伸縮する CSS がない。長体と平体は、幅の異なる書体を役割に指定して代える（[docs/adr/0020](adr/0020-indesign-character-features.md)）。
 - **面付け**：組んだページを、印刷の刷版の大きさの紙に、折りと製本の順に並べた PDF を出す。折丁（一枚の紙を折って作る 8 ページ、16 ページなどのまとまり）の大きさ、中綴じと無線綴じ、フォリオ（ページの上下や左右の並べ方）の選択、面付けの PDF に付けるトンボと折りの印を含む。今の Golem は、一ページを一枚の PDF のページとして出し、面付けは印刷所の側で行う前提である。
 - **EPUB で扱わない項目の一覧**：PDF では組むが、EPUB では扱わない項目（フレームごとの書字の方向など）を、一つの文書にまとめる。Kindle などの読書環境で複雑な組版を支えないと決めた項目が、仕様書の節ごとに散らばっているためである。 [root ADR 0490](adr/0490-test-the-writing-mode-of-a-frame.md)。
+- **レイヤーとレイヤーグループ**：InDesign のレイヤーのように、ページの上の線、フレーム、図版、本文を、名前の付いたレイヤーとその入れ子のグループに分け、重なりの順、表示と印刷の有無、ロックを、レイヤーごとに選べるようにする。PDF ではオプショナルコンテンツ（OCG）に写すかを含めて、フレームとパスをレイアウト IR の形にまとめた後に、着手するときに ADR を作る。
+- **効果**：InDesign の効果パネルにあたる、不透明度、描画モード、ドロップシャドウ、光彩、ベベルとエンボス、サテン、ぼかし（基本、方向性、グラデーション）を、線、フレーム、図版、文字に当てられるようにする。PDF/X-4 の透明の扱いと、ラスタライズせずに書ける効果の範囲を、着手するときに ADR で決める。
 
 ## v2 以降に回した事項
 
@@ -231,6 +234,7 @@ v3 の GUI は、次の原則に従って作る。
 - **ページ分割の証明の夜間の実行の時間**：[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md) の A1（マージの後の夜間の実行 5 回の時間を、実行の記録から集めて、この文書に書く）が残っている。2026-12-03 の時点で、夜間の実行は [46913269108](https://github.com/tett23/golem/actions/runs/46913269108) の 1 回（約 35 分）だけである。A2（マージの後の `workflow_dispatch` で `check.sh` が exit 0 で終わる）は、実行 [46614925152](https://github.com/tett23/golem/actions/runs/46614925152) が通ったことで確かめた。
 - **一つずつ走らせた二つのスイートの止まり**：[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md) の A1（マージの後の `main` の CI の 20 回で、golem-cli-test と golem-driver-pdf-test に見張りの止まりが無いことを、CI の記録で確かめる）が残っている。確かめるまで、0521 は `accepted-pending` のままとする。
 - **qpdf の apt のインストールの繰り返し**：[root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md) の A1（マージの後の CI の 50 回で、「qpdf is installed」の段の失敗の数を数え、実装の前の 432 回中 11 件と比べて `docs/ci-timings/` に記録する）が残っている。確かめるまで、0522 は `accepted-pending` のままとする。
+- **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 
 ## 未決事項
 

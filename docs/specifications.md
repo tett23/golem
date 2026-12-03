@@ -842,6 +842,25 @@ N は全角の数字も半角の数字も読む。
   `<名前>`、`<状態>`、`<wchan>` の値を読めないときは `?` と書く。
   子の `stat` を読めないときは、その子の行を書かない。
   `/proc/self/stat` を開けないとき（macOS など）は、`watchdog: no /proc, so the processes are not listed` の一行だけを書く。
+  golem-test-support の cabal のフラグ `debug-rts`（既定は無効）を有効にすると、見張りは、子のプロセスとスレッドの行の後、`watchdog: aborting the process` の行の前に、Haskell のスレッドの一覧を書く（[root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md)）。
+  見張りは、`rts_pause` で Haskell のランタイムを止め、`watchdog: the Haskell threads, by printAllThreads of the debug RTS:` の行を書き、debug の RTS の `printAllThreads` でスレッドごとの番号、状態、止まっている理由を書く。
+  `rts_pause` が 10 秒で戻らないときは、一覧の代わりに `watchdog: the Haskell threads are not listed: the runtime did not pause in 10 seconds` を書いて止める。
+  `-threaded` でないスイートでは、ランタイムを止められないので、一覧の代わりに `watchdog: the Haskell threads are not listed: the runtime is not threaded, and cannot be paused` を書く。
+  フラグを無効にした見張りの動きと出力は、フラグが無かったときと同じである。
+  `printAllThreads` は debug の RTS にだけあるので、フラグを有効にしたときは、見張りを使うスイートを `-debug` でリンクする（[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md)）。
+  そのため、見張りを使うスイートを持つ四つのパッケージ（golem-cli、golem-driver、golem-emet、golem-test-support）は、どれも同じ名前のフラグ `debug-rts`（既定は無効）を持つ。
+  フラグを有効にすると、そのパッケージの見張りを使う test-suite の節（`scripts/ci/debug-rts.sh suites` の 9 つ）にだけ `ghc-options: -debug` が付き、ライブラリと実行ファイルの節（golem-cli の golem など）には付かない。
+  9 つは、`watchTests` を呼ぶ 8 つのスイート（golem-cli-test、golem-driver-cli-test、golem-driver-output-test、golem-driver-page-test、golem-driver-parallel-test、golem-driver-pdf-test、golem-emet-test、golem-test-support-test）と、golem-test-support-debug-rts-test である。
+  golem-test-support-debug-rts-test（`-threaded`、`-N`）は、フラグを有効にしたときは、上限を 2 秒にして眠るテストで一覧が出ることと、`rts_pause` が戻らないときに一覧なしで止まることを確かめる（0520 の I1）。
+  フラグを無効にしたときは、同じテストで一覧が出ないことを確かめる（0520 の I2）。
+  ほかの test-suite は、フラグを有効にした golem-test-support をリンクできないので、フラグを有効にしたビルドでは組まない。
+  フラグを有効にするのは、毎晩のワークフロー `.github/workflows/debug-rts-nightly.yml` だけで、プルリクエストの CI、ローカルの開発、リリースの成果物は有効にしない。
+  このワークフローは、毎晩（`main` が前の成功から変わった日）と手での起動（`workflow_dispatch`）で、x86-64 と aarch64 の実行機で動く。
+  `scripts/ci/debug-rts.sh config` が書く各パッケージの `flags: +debug-rts` の行を `cabal.project.local` に足し、9 つのスイートだけを組む。
+  組んだ後に、`scripts/ci/debug-rts.sh check` が、`+RTS --info` の `RTS way` で、golem が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを確かめる。
+  スイートは、`SUITE_LIMITS` を空にして、スイートの時間の上限（`scripts/ci/suite-limits.tsv`）なしで走らせる。見張りの 300 秒とスイートの打ち切りの 600 秒は残る。
+  テストの出力と各スイートのログは、ワークフローの成果物 `debug-rts-<実行機>` として 30 日残る。
+  止まりを捕まえたら、スレッドの一覧を [docs/research/2026-12-03-watchdog-hang-haskell-threads.md](research/2026-12-03-watchdog-hang-haskell-threads.md) に足す。
   golem-cli-test も木の全体を `watchTests 300` で包む（aarch64 の CI で一度止まったため。[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md) の「実装しないこと」）。
   golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）も、木の全体を `watchTests 300` で包む（aarch64 の CI で golem-driver-output-test が一度止まり、四つは同じ RTS の設定を持つため。[docs/adr/0500](adr/0500-watch-the-threaded-driver-test-suites.md)）。
   CI の `scripts/ci/driver-watchdog.sh` が、四つの `main =` の行に `watchTests 300` があることを確かめる。

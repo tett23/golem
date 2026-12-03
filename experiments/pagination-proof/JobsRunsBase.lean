@@ -300,7 +300,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
         (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)

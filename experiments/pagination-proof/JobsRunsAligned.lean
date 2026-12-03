@@ -68,84 +68,12 @@ decreasing_by
   all_goals simp_wf
   all_goals (have := verseSpan_after (p.beside t) index later; omega)
 
-/-! ### Lines numbered from the table
-
-golem-typeset numbers the lines of a paragraph beside a figure from its first
-id in the table (`bUnitFirsts`), whatever the cursor.  So a paragraph adds
-lines numbered on from the text at its cursor only where the table agrees
-with the cursor there (`Aligned`): the first id of the next paragraph is the
-number of lines and figures' ids placed. -/
-
-/-- The table `t` gives the next of `indices` the first id the text at `c`
-    numbers on from. -/
-def Aligned {σ : Type} (first : σ → Nat → Nat) (t : σ) (c : St) (indices : List Nat) : Prop :=
-  ∀ j, indices.head? = some j → first t j = (text c).length
-
-theorem text_of_step {c s : St} (h : Step c s [] []) : (text s).length = (text c).length := by
-  rw [h.1, List.append_nil]
-
-/-- `paragraphs` with the table adds lines numbered on from the text at its
-    cursor, when the table agrees with the cursor at the start (`Aligned`),
-    a paragraph adds lines so from a cursor its table agrees with, and each
-    paragraph or stanza returns a table that agrees with the cursor it
-    leaves for the next one (`hn`, `hs`); a stanza adds lines so from a
-    cursor its table agrees with (`hs`). -/
-theorem I5_paragraphsT_counts {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (first : σ → Nat → Nat)
-    (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
-    (hp : ∀ t index later c s, first t index = (text c).length → p.paragraph t index later c = .ok s → Counts c s)
-    (hn : ∀ t index later c s n, first t index = (text c).length → p.paragraph t index later c = .ok s →
-      Step c s (ids (text c).length n) [] → Aligned first (p.table t index later c) s later)
-    (hs : ∀ t index later c t' s, first t index = (text c).length → p.verses t index later c = .ok (t', s) →
-      Counts c s ∧ Aligned first t' s (verseSpan (p.beside t) index later).2)
-    (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
-    (ha : Aligned first t cursor indices)
-    (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : Counts cursor s := by
-  match indices with
-  | [] =>
-    simp only [paragraphsT, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.2]; exact Counts.refl _
-  | index :: later =>
-    have hi : first t index = (text cursor).length := ha index rfl
-    rw [paragraphsT] at h
-    split at h
-    · cases h
-    · split at h
-      · split at h
-        · cases h
-        · split at h
-          · cases h
-          · rename_i ready er
-            have sr := hr _ _ _ _ _ _ er
-            have hi' : first t index = (text ready).length := by rw [text_of_step sr]; exact hi
-            split at h
-            · cases h
-            · rename_i t1 next es
-              obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
-              exact ((Counts.ofStep sr).trans cn).trans
-                (I5_paragraphsT_counts env region p first hr hp hn hs _ _ next _ t' s an h)
-      · split at h
-        · cases h
-        · rename_i ready er
-          have sr := hr _ _ _ _ _ _ er
-          have hi' : first t index = (text ready).length := by rw [text_of_step sr]; exact hi
-          split at h
-          · cases h
-          · rename_i next en
-            obtain ⟨n, sn⟩ := hp t index later ready next hi' en
-            have an := hn t index later ready next n hi' en sn
-            exact ((Counts.ofStep sr).trans ⟨n, sn⟩).trans
-              (I5_paragraphsT_counts env region p first hr hp hn hs index _ next later t' s an h)
-termination_by indices.length
-decreasing_by
-  all_goals simp_wf
-  all_goals (have := verseSpan_after (p.beside t) index later; omega)
-
 /-! ### The paragraph of golem-typeset, numbered from the table
 
 `paragraph` of `causalFreeFlow` is `parts` from the item 0 with no line
 committed, its breaker `engineBreaker` numbering from the paragraph's first
-id in the table.  Where that id is the length of the text at the cursor, it
-adds lines numbered on from that text. -/
+id in the table.  Where that id is the number of ids placed at the cursor
+(`idCount`, defined below), it adds lines numbered on from that number. -/
 
 /-- What `paragraph` reads for one paragraph `target` at one table: the
     arguments of `engineBreaker` and of `parts`. -/
@@ -188,19 +116,6 @@ structure Owned {α : Type} (a : PartsArgs α) (target : Nat) : Prop where
   earlier : ∀ fixed prior, (fixed, some prior) ∈ a.units → prior < a.owner
   selected : candidateKeys a.body a.current a.owner a.count = a.before ++ target :: a.after
   hold : ∀ s, Step s (a.hold s) [] []
-
-/-- The paragraph of golem-typeset adds lines numbered on from the text at a
-    cursor whose text is as long as its first id in the table. -/
-theorem engine_paragraph_counts {α : Type} (env : Env) (region : Region) (a : PartsArgs α) (target : Nat)
-    (ho : Owned a target) (c s : St) (hf : a.first target = (text c).length)
-    (h : a.run env region target c = .ok s) : Counts c s := by
-  obtain ⟨n, st⟩ := root_adr0352_i5_engine_parts_lines env region a.compose a.combine a.body a.current a.count
-    a.owner a.size a.units a.afterUnits a.before a.after target a.next a.items a.lastWanted a.follows a.hold
-    ho.typed ho.figure ho.earlier ho.selected ho.hold none a.keep true 0 0 c s h
-  refine ⟨n, ?_⟩
-  simp only [PartsArgs.first] at hf
-  rw [Nat.add_zero, hf] at st
-  exact st
 
 /-! ### The run of a figure, with the table
 
@@ -249,81 +164,6 @@ def runAtT {σ : Type} (inner : Inner) (e : Env) (r : RunAtT σ) (job : Nat) (at
       | .error f => .error f
       | .ok (t, placed) => .ok (t, endWrap region placed)
 
-/-- The premises of `I5_paragraphsT_counts` for the paragraphs beside the
-    figure.  `paragraph` asks only for a cursor its table agrees with;
-    `next` asks that the table a paragraph returns agree with the cursor it
-    leaves, and `verses` that a stanza from a cursor its table agrees with
-    add lines numbered on from it and return a table that agrees with the
-    cursor it leaves.  `controls` is that of `RunCounts`. -/
-structure RunCountsT {σ : Type} (e : Env) (r : RunAtT σ) : Prop where
-  paragraph : ∀ region origin t index later c s, r.first t index = (text c).length →
-    r.paragraph region origin t index later c = .ok s → Counts c s
-  next : ∀ region origin t index later c s n, r.first t index = (text c).length →
-    r.paragraph region origin t index later c = .ok s → Step c s (ids (text c).length n) [] →
-    Aligned r.first (r.next region origin t index later c) s later
-  verses : ∀ region origin t index later c t' s, r.first t index = (text c).length →
-    r.verses region origin t index later c = .ok (t', s) →
-    Counts c s ∧ Aligned r.first t' s (verseSpan (r.beside region origin t) index later).2
-  controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
-
-/-- What a run from `c` places, as `runPlaced`. -/
-def runPlacedT {σ : Type} (r : RunAtT σ) (c : St) (u : List Nat × List Nat) : Prop :=
-  ∃ n, u = (sourceText r.pre ++ [r.ident] ++ ids ((text c).length + (sourceText r.pre).length + 1) n, sourceFigs r.pre)
-
-/-- `I5_runAt_steps` with the table: where the figure's id is the number of
-    lines and figures' ids placed before it (`ha`) and the table gives the
-    first paragraph beside it the next id (`h0`), a run places the lines and
-    figures of the prefix in order, the figure's id, then lines numbered on
-    from the text placed. -/
-theorem I5_runAtT_steps {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : Env) (r : RunAtT σ)
-    (hc : RunCountsT e r) (job : Nat) (c : St) (t : σ) (s : St)
-    (ha : r.ident = (text c).length + (sourceText r.pre).length)
-    (h0 : ∀ j, r.positions.head? = some j → r.first r.table j = r.ident + 1)
-    (h : runAtT inner e r job c = .ok (t, s)) : ∃ u, runPlacedT r c u ∧ Step c s u.1 u.2 := by
-  unfold runAtT at h
-  split at h
-  · cases h
-  · rename_i ready hready
-    split at h
-    · cases h
-    · rename_i anchored region hbw
-      split at h
-      · cases h
-      · rename_i t1 placed hpl
-        injection h with h; injection h with h1 h2; subst h2
-        have s1 := step_prefixStep inner hi e _ _ c ready hready
-        have s2 := CausalBoundary.step_beginWrap e ready _ _ _ hbw
-        have la : (text anchored).length = (text c).length + (sourceText r.pre).length + 1 := by
-          rw [s2.1, s1.1]; simp only [List.length_append, List.length_cons, List.length_nil]
-        have al : Aligned r.first r.table anchored r.positions := by
-          intro j hj; rw [h0 j hj, la, ha]
-        have hr : ∀ t prior index c rows s,
-            (engineParasT inner e r region (r.origin anchored region)).ready t prior index c rows = .ok s →
-            Step c s [] [] := by
-          intro t prior index c rows s h
-          have st := step_prefixStep inner hi e _ _ c s h
-          rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
-          exact st
-        obtain ⟨n, s3⟩ := I5_paragraphsT_counts e region (engineParasT inner e r region (r.origin anchored region)) r.first
-          hr (hc.paragraph region _) (hc.next region _) (hc.verses region _)
-          job r.table anchored _ t1 placed al hpl
-        have s4 := step_endWrap region placed
-        rw [la] at s3
-        exact ⟨_, ⟨n, rfl⟩, by simpa using ((s1.trans s2).trans s3).trans s4⟩
-
-/-- The field `paragraph` of `RunCountsT` for golem-typeset's paragraph: the
-    run of `parts` with `engineBreaker`, whose first id is the table's,
-    under the premises `root_adr0352_i5_engine_parts_lines` keeps. -/
-theorem engine_paragraph_field {σ α : Type} (env : Env) (first : σ → Nat → Nat)
-    (args : Region → Int → σ → Nat → List Nat → PartsArgs α)
-    (ho : ∀ region origin t index later, Owned (args region origin t index later) index)
-    (hfirst : ∀ region origin t index later, (args region origin t index later).first index = first t index) :
-    ∀ region origin t index later c s, first t index = (text c).length →
-      (args region origin t index later).run env region index c = .ok s → Counts c s := by
-  intro region origin t index later c s hf h
-  exact engine_paragraph_counts env region _ index (ho region origin t index later) c s
-    (by rw [hfirst]; exact hf) h
-
 /-! ### Counting the ids placed
 
 golem-typeset gives each unit its ids from the next id `nuNext`, which
@@ -331,8 +171,13 @@ counts every id a unit takes: those of its lines, and that of a figure that
 is not wrapped.  A cursor has the ids of the lines in its text and those of
 the figures in its figures, so the number of ids placed at a cursor is the
 length of the two together (`idCount`), not of the text alone.  The ids of a
-heading's lines after the first are in neither.  The theorems below are
-those above with `idCount` in place of the length of the text. -/
+heading's lines after the first are in neither.
+
+golem-typeset numbers the lines of a paragraph beside a figure from its first
+id in the table (`bUnitFirsts`), whatever the cursor.  So a paragraph adds
+lines numbered on from the ids placed at its cursor only where the table
+agrees with the cursor there (`Aligned`): the first id of the next paragraph
+is the number of ids placed. -/
 
 /-- The number of ids placed at a cursor: its lines' and its figures'. -/
 def idCount (st : St) : Nat := (text st).length + (figs st).length
@@ -362,20 +207,26 @@ theorem CountsN.trans {a b c : St} (h : CountsN a b) (h' : CountsN b c) : Counts
   rw [lb] at s'
   exact ⟨n + n', by simpa [ids_append] using s.trans s'⟩
 
-/-- `Aligned` with `idCount`. -/
-def AlignedN {σ : Type} (first : σ → Nat → Nat) (t : σ) (c : St) (indices : List Nat) : Prop :=
+/-- The table `t` gives the next of `indices` the first id the ids placed at
+    `c` number on from. -/
+def Aligned {σ : Type} (first : σ → Nat → Nat) (t : σ) (c : St) (indices : List Nat) : Prop :=
   ∀ j, indices.head? = some j → first t j = idCount c
 
-/-- `I5_paragraphsT_counts` with `idCount`. -/
-theorem I5_paragraphsT_countsN {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (first : σ → Nat → Nat)
+/-- `paragraphs` with the table adds lines numbered on from the ids placed at
+    its cursor, when the table agrees with the cursor at the start (`Aligned`),
+    a paragraph adds lines so from a cursor its table agrees with, and each
+    paragraph or stanza returns a table that agrees with the cursor it
+    leaves for the next one (`hn`, `hs`); a stanza adds lines so from a
+    cursor its table agrees with (`hs`). -/
+theorem I5_paragraphsT_counts {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (first : σ → Nat → Nat)
     (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
     (hp : ∀ t index later c s, first t index = idCount c → p.paragraph t index later c = .ok s → CountsN c s)
     (hn : ∀ t index later c s n, first t index = idCount c → p.paragraph t index later c = .ok s →
-      Step c s (ids (idCount c) n) [] → AlignedN first (p.table t index later c) s later)
+      Step c s (ids (idCount c) n) [] → Aligned first (p.table t index later c) s later)
     (hs : ∀ t index later c t' s, first t index = idCount c → p.verses t index later c = .ok (t', s) →
-      CountsN c s ∧ AlignedN first t' s (verseSpan (p.beside t) index later).2)
+      CountsN c s ∧ Aligned first t' s (verseSpan (p.beside t) index later).2)
     (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
-    (ha : AlignedN first t cursor indices)
+    (ha : Aligned first t cursor indices)
     (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : CountsN cursor s := by
   match indices with
   | [] =>
@@ -399,7 +250,7 @@ theorem I5_paragraphsT_countsN {σ : Type} (env : Env) (region : Region) (p : Pa
             · rename_i t1 next es
               obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
               exact ((CountsN.ofStep sr).trans cn).trans
-                (I5_paragraphsT_countsN env region p first hr hp hn hs _ _ next _ t' s an h)
+                (I5_paragraphsT_counts env region p first hr hp hn hs _ _ next _ t' s an h)
       · split at h
         · cases h
         · rename_i ready er
@@ -411,16 +262,16 @@ theorem I5_paragraphsT_countsN {σ : Type} (env : Env) (region : Region) (p : Pa
             obtain ⟨n, sn⟩ := hp t index later ready next hi' en
             have an := hn t index later ready next n hi' en sn
             exact ((CountsN.ofStep sr).trans ⟨n, sn⟩).trans
-              (I5_paragraphsT_countsN env region p first hr hp hn hs index _ next later t' s an h)
+              (I5_paragraphsT_counts env region p first hr hp hn hs index _ next later t' s an h)
 termination_by indices.length
 decreasing_by
   all_goals simp_wf
   all_goals (have := verseSpan_after (p.beside t) index later; omega)
 
-/-- `engine_paragraph_counts` with `idCount`: the paragraph adds lines
+/-- The paragraph of golem-typeset adds lines
     numbered on from the ids placed at a cursor where as many ids are placed
     as its first id in the table. -/
-theorem engine_paragraph_countsN {α : Type} (env : Env) (region : Region) (a : PartsArgs α) (target : Nat)
+theorem engine_paragraph_counts {α : Type} (env : Env) (region : Region) (a : PartsArgs α) (target : Nat)
     (ho : Owned a target) (c s : St) (hf : a.first target = idCount c)
     (h : a.run env region target c = .ok s) : CountsN c s := by
   obtain ⟨n, st⟩ := root_adr0352_i5_engine_parts_lines env region a.compose a.combine a.body a.current a.count
@@ -431,21 +282,26 @@ theorem engine_paragraph_countsN {α : Type} (env : Env) (region : Region) (a : 
   rw [Nat.add_zero, hf] at st
   exact st
 
-/-- `RunCountsT` with `idCount`. -/
-structure RunCountsTN {σ : Type} (e : Env) (r : RunAtT σ) : Prop where
+/-- The premises of `I5_paragraphsT_counts` for the paragraphs beside the
+    figure.  `paragraph` asks only for a cursor its table agrees with;
+    `next` asks that the table a paragraph returns agree with the cursor it
+    leaves, and `verses` that a stanza from a cursor its table agrees with
+    add lines numbered on from the ids placed there and return a table that
+    agrees with the cursor it leaves.  `controls` is that of `RunCounts`. -/
+structure RunCountsT {σ : Type} (e : Env) (r : RunAtT σ) : Prop where
   paragraph : ∀ region origin t index later c s, r.first t index = idCount c →
     r.paragraph region origin t index later c = .ok s → CountsN c s
   next : ∀ region origin t index later c s n, r.first t index = idCount c →
     r.paragraph region origin t index later c = .ok s → Step c s (ids (idCount c) n) [] →
-    AlignedN r.first (r.next region origin t index later c) s later
+    Aligned r.first (r.next region origin t index later c) s later
   verses : ∀ region origin t index later c t' s, r.first t index = idCount c →
     r.verses region origin t index later c = .ok (t', s) →
-    CountsN c s ∧ AlignedN r.first t' s (verseSpan (r.beside region origin t) index later).2
+    CountsN c s ∧ Aligned r.first t' s (verseSpan (r.beside region origin t) index later).2
   controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
 
-/-- `runPlacedT` with `idCount`: the lines beside the figure are numbered on
+/-- What a run from `c` places, as `runPlaced`: the lines beside the figure are numbered on
     from the ids placed at `c`, those of the prefix and the figure's. -/
-def runPlacedTN {σ : Type} (r : RunAtT σ) (c : St) (u : List Nat × List Nat) : Prop :=
+def runPlacedT {σ : Type} (r : RunAtT σ) (c : St) (u : List Nat × List Nat) : Prop :=
   ∃ n, u = (sourceText r.pre ++ [r.ident] ++ ids (idCount c + placedCount r.pre + 1) n, sourceFigs r.pre)
 
 /-- The ids placed after the prefix and the figure: from `c`, the prefix
@@ -463,16 +319,16 @@ theorem idCount_anchored (inner : Inner) (hi : InnerOk inner) (e : Env) (pre : L
   simp only [placedCount, List.length_cons, List.length_nil]
   omega
 
-/-- `I5_runAtT_steps` with `idCount`: where the figure's id is the number of
+/-- `I5_runAt_steps` with the table: where the figure's id is the number of
     ids placed before it (`ha`) and the table gives the first paragraph
     beside it the next id (`h0`), a run places the lines and figures of the
     prefix in order, the figure's id, then lines numbered on from the ids
     placed. -/
-theorem I5_runAtT_stepsN {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : Env) (r : RunAtT σ)
-    (hc : RunCountsTN e r) (job : Nat) (c : St) (t : σ) (s : St)
+theorem I5_runAtT_steps {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : Env) (r : RunAtT σ)
+    (hc : RunCountsT e r) (job : Nat) (c : St) (t : σ) (s : St)
     (ha : r.ident = idCount c + placedCount r.pre)
     (h0 : ∀ j, r.positions.head? = some j → r.first r.table j = r.ident + 1)
-    (h : runAtT inner e r job c = .ok (t, s)) : ∃ u, runPlacedTN r c u ∧ Step c s u.1 u.2 := by
+    (h : runAtT inner e r job c = .ok (t, s)) : ∃ u, runPlacedT r c u ∧ Step c s u.1 u.2 := by
   unfold runAtT at h
   split at h
   · cases h
@@ -485,7 +341,7 @@ theorem I5_runAtT_stepsN {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : E
       · rename_i t1 placed hpl
         injection h with h; injection h with h1 h2; subst h2
         obtain ⟨s1, s2, la⟩ := idCount_anchored inner hi e r.pre r.ident r.extent c ready anchored region hready hbw
-        have al : AlignedN r.first r.table anchored r.positions := by
+        have al : Aligned r.first r.table anchored r.positions := by
           intro j hj; rw [h0 j hj, la, ha]
         have hr : ∀ t prior index c rows s,
             (engineParasT inner e r region (r.origin anchored region)).ready t prior index c rows = .ok s →
@@ -494,22 +350,24 @@ theorem I5_runAtT_stepsN {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : E
           have st := step_prefixStep inner hi e _ _ c s h
           rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
           exact st
-        obtain ⟨n, s3⟩ := I5_paragraphsT_countsN e region (engineParasT inner e r region (r.origin anchored region))
+        obtain ⟨n, s3⟩ := I5_paragraphsT_counts e region (engineParasT inner e r region (r.origin anchored region))
           r.first hr (hc.paragraph region _) (hc.next region _) (hc.verses region _)
           job r.table anchored _ t1 placed al hpl
         have s4 := step_endWrap region placed
         rw [la] at s3
         exact ⟨_, ⟨n, rfl⟩, by simpa using ((s1.trans s2).trans s3).trans s4⟩
 
-/-- `engine_paragraph_field` with `idCount`. -/
-theorem engine_paragraph_fieldN {σ α : Type} (env : Env) (first : σ → Nat → Nat)
+/-- The field `paragraph` of `RunCountsT` for golem-typeset's paragraph: the
+    run of `parts` with `engineBreaker`, whose first id is the table's,
+    under the premises `root_adr0352_i5_engine_parts_lines` keeps. -/
+theorem engine_paragraph_field {σ α : Type} (env : Env) (first : σ → Nat → Nat)
     (args : Region → Int → σ → Nat → List Nat → PartsArgs α)
     (ho : ∀ region origin t index later, Owned (args region origin t index later) index)
     (hfirst : ∀ region origin t index later, (args region origin t index later).first index = first t index) :
     ∀ region origin t index later c s, first t index = idCount c →
       (args region origin t index later).run env region index c = .ok s → CountsN c s := by
   intro region origin t index later c s hf h
-  exact engine_paragraph_countsN env region _ index (ho region origin t index later) c s
+  exact engine_paragraph_counts env region _ index (ho region origin t index later) c s
     (by rw [hfirst]; exact hf) h
 
 end JobsRunsAligned
