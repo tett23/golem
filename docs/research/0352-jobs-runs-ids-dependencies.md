@@ -117,6 +117,7 @@ sh experiments/pagination-proof/check-jobs-runs-ids-shape.sh
 この条件は、ループの不変条件がカーソルの本文の長さで次の id を数えることから来る。
 回り込みでない図版の id は本文でなく図版の列に入り、見出しの二つ目からの行の id はどこにも置かれないので、本文の長さは id の数と合わない。
 計画の二段目は、ループの不変条件の「カーソルの本文の長さ」を、置いた流れが取る id の数に替えて、この条件を外す。
+二段目の二つ目で、この条件は各流れが取る id の数が置く id の数に等しいこと（`Placed`）に弱め、回り込みでない図版の分は外れた（[置いた id の数](0352-jobs-runs-idcount-dependencies.md)）。
 計画は補題を `JobsRunsAligned.lean` と `JobsRunsAdvance.lean` に足すとしていたが、不変条件のカーソルの本文の長さは `JobsRunsAligned.lean` から `JobsRunsCommitted.lean` までの定理の主張に現れるので、二段目はそれらの主張と証明も書き直すことになると見ている。
 
 ほかに、行のない見出し、罫のある二行以上の見出し（`FRuled` の流れの `ruledText` は最初の行の id だけを持つ、[1303 行](https://github.com/tett23/golem/blob/c1e9f0e88064c2d34e84620b0d2766b000aa4ae5/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs#L1303)）、二つ目からの詩の行（計画の三段目）が残る。
