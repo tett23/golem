@@ -1,0 +1,21 @@
+# 図版の分割、見開き、裁ち落としの見本の縦組みの本（root ADR 0509 A1）。メンテナーが PDF に組んで目で確かめる。
+# フォントはコミットしない。組む前に fonts/ja.otf と fonts/latin.otf を写す（../../README.md）。
+chapters = [
+  { file = "chapters/01-figures.gm" },
+]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000509"
+title = "図版の分割、見開き、裁ち落としの見本（縦組み）"
+language = "ja"
+date = 2026-12-03
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

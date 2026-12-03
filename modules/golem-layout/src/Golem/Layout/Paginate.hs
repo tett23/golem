@@ -217,6 +217,7 @@ step env st f rest = case f of
           FFigure i _ _ _ -> any (\case FFigure j _ _ _ -> i == j; _ -> False) (sDeferred st1)
           -- the flow after a turned figure is never on its page
           FPageFigure {} -> True
+          FSpreadFigure {} -> True
           _ -> False
         -- the spaces before a need-lines are those after the last block (golem-layout ADR 0043), a figure sent on by
         -- itself one too: a figure that waits keeps them, unless the breaks before it go on from their column (golem-layout ADR 0047)
@@ -306,6 +307,7 @@ waitsBehind :: St -> Flow -> Bool
 waitsBehind st = \case
   FFigure {} -> not (null (sDeferred st))
   FPageFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0)
+  FSpreadFigure {} -> not (null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 && even (sPage st))
   _ -> False
 
 -- | The flows that place nothing of their own: the breaks, the controls of page breaks, the blank lines and the spaces.
@@ -534,6 +536,10 @@ place env st f rest = case f of
   -- a turned figure takes a page with nothing on it, or waits (golem-driver ADR 0034)
   FPageFigure i labels marks
     | null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 -> pageFigure env st {sAdjust = 0} i labels marks
+    | otherwise -> st {sDeferred = sDeferred st <> [f]}
+  -- a figure across a spread takes an even page with nothing on it and the page after it, or waits (root ADR 0509)
+  FSpreadFigure i labels marks
+    | null (sDeferred st) && sColumn st == 0 && sUsed st == 0 && null (sNotes st) && sNoteLines st == 0 && even (sPage st) -> spreadFigure env st {sAdjust = 0} i labels marks
     | otherwise -> st {sDeferred = sDeferred st <> [f]}
   FWrapped i n labels marks beside ->
     let st0 = flushFigures env st

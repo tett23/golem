@@ -80,6 +80,7 @@ nextNeed env = \case
   (FHeading _ _ n ls : rest) -> Need n (noteLinesOf ls) <> nextNeed env rest
   (FFigure _ n _ _ : _) -> grid (min n capacity)
   (FPageFigure {} : _) -> mempty
+  (FSpreadFigure {} : _) -> mempty
   -- with the notes of the side lines (root ADR 0443)
   (FWrapped _ n _ _ ls : _) -> Need (max n (length ls)) (noteLinesOf ls)
   -- the space before a paragraph goes with what follows it (docs/adr/0205)

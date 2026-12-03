@@ -102,6 +102,9 @@ data HtmlConfig = HtmlConfig
     hcFigureCaptionPosition :: !FigureCaptionPosition,
     hcFigureCaptionAlign :: !FigureCaptionAlign,
     hcFigureCaptionGap :: !FigureWidth,
+    -- | [figures] number-style and title-style: the character styles of the number and the title of the captions of figures (root ADR 0509)
+    hcFigureNumberStyle :: !(Maybe Text),
+    hcFigureTitleStyle :: !(Maybe Text),
     -- | whether the index has its section headings, [index] section-headings (docs/adr/0265)
     hcIndexSectionHeadings :: !Bool,
     hcBibliography :: !(Map Text [EntryPart]), -- key -> formatted entry (golem-doc ADR 0005)
@@ -859,7 +862,11 @@ blockHtml c (Block sp lbl blang body) = case body of
           <> sidenotes c blang (fromMaybe [] (codeCaption code))
   FigureBlock f ->
     let -- the paragraphs of the caption, each with its language (docs/adr ADR 0187, root ADR 0506)
-        paras = captionParas (hcLanguage (cCfg c)) (cBook c) (spanFile sp) True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) [captionPara c pl is | Block _ _ pl (Paragraph _ is) <- figCaption f]
+        -- the number with the class of number-style, each line of the title in a span of title-style (root ADR 0509)
+        titled (CaptionPara l ls) = case hcFigureTitleStyle (cCfg c) of
+          Just name -> CaptionPara l [if null x then x else [el "span" [("class", "cs-" <> name)] x] | x <- ls]
+          Nothing -> CaptionPara l ls
+        paras = captionParasWith (hcFigureNumberStyle (cCfg c)) (hcLanguage (cCfg c)) (cBook c) (spanFile sp) True (Map.lookup sp (bookFigures (cBook c))) (T.concat [foldMap inlineText is | Block _ _ _ (Paragraph _ is) <- figCaption f]) [titled (captionPara c pl is) | Block _ _ pl (Paragraph _ is) <- figCaption f]
         -- no figcaption without a number and a caption (docs/adr/0200)
         (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
         figcaption = if writesNothing (concat [concat ls | CaptionPara _ ls <- paras]) then [] else [el "figcaption" captionStyle (captionNodes c paras), nl]
@@ -1019,7 +1026,11 @@ the language of the book, the book, the file, whether the number has its
 span, the number, the text of the caption and its paragraphs.
 -}
 captionParas :: Text -> Book -> FileId -> Bool -> Maybe Text -> Text -> [CaptionPara] -> [CaptionPara]
-captionParas lang book fid spanned num titleText paras = case num of
+captionParas = captionParasWith Nothing
+
+-- | 'captionParas' with the class of a character style on the span of the number (root ADR 0509).
+captionParasWith :: Maybe Text -> Text -> Book -> FileId -> Bool -> Maybe Text -> Text -> [CaptionPara] -> [CaptionPara]
+captionParasWith numberStyle lang book fid spanned num titleText paras = case num of
   Nothing -> paras
   Just n -> case Map.lookup (fid, Nothing) (bookTitleFormats book) of
     Just format ->
@@ -1033,7 +1044,7 @@ captionParas lang book fid spanned num titleText paras = case num of
        in ps
   where
     separator = Map.lookup (fid, Nothing) (bookTitleSeparators book)
-    numberNode n = el "span" [("class", "number")] [textOf n]
+    numberNode n = el "span" [("class", "number" <> maybe "" (" cs-" <>) numberStyle)] [textOf n]
     one ns = CaptionParas [CaptionPara Nothing [ns]]
 
 {- | The paragraphs of a caption, each a span.para with its language; its
@@ -2345,7 +2356,11 @@ defaults, start and a gap of 0, write no style.
 -}
 figureCaptionStyle :: HtmlConfig -> FigurePlacement -> (FigureCaptionPosition, [(Text, Text)])
 figureCaptionStyle cfg placement =
-  let position = fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement)
+  let pageFigure = fpSpread placement || isJust (fpExtent placement)
+      -- [figures] side is below for a figure of extent or spread (root ADR 0509)
+      position = case fromMaybe (hcFigureCaptionPosition cfg) (fpCaptionPosition placement) of
+        FigCaptionSide | pageFigure -> FigCaptionBelow
+        p -> p
       align = fromMaybe (hcFigureCaptionAlign cfg) (fpCaptionAlign placement)
       gap = fromMaybe (hcFigureCaptionGap cfg) (fpCaptionGap placement >>= parseCaptionGap)
       alignDecl = case align of

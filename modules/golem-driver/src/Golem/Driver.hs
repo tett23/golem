@@ -805,6 +805,8 @@ htmlConfig dev embed e book missing bib =
       hcFigureCaptionGap = case stFigureCaptionGap style of
         Abs x -> WidthLength x
         Zw r -> WidthZw r,
+      hcFigureNumberStyle = stFigureNumberStyle style,
+      hcFigureTitleStyle = stFigureTitleStyle style,
       hcIndexSectionHeadings = indexSectionHeadings style,
       hcRubyMonoAlign = rubyAlignCss (rdMonoAlign ruby),
       hcRubyGroupAlign = rubyAlignCss (rdGroupAlign ruby),

@@ -670,6 +670,11 @@ styleReferenceChecks owner s =
                | (k, Just n) <- [("body-style", enBodyStyle (stEndnotes s)), ("heading-style", enHeadingStyle (stEndnotes s))],
                  Map.notMember n ps
                ]
+            -- the character styles of the number and the title of the captions of figures (root ADR 0509)
+            <> [ ("", styleKeys ["figures", k], "[figures] の " <> k <> " の文字スタイルがありません: " <> n)
+               | (k, Just n) <- [("number-style", stFigureNumberStyle s), ("title-style", stFigureTitleStyle s)],
+                 Map.notMember n cs
+               ]
             <> [("", styleKeys ["lists", "marker-style"], "[lists] の marker-style の文字スタイルがありません: " <> n) | Just n <- [lsMarkerStyle (stLists s)], Map.notMember n cs]
             <> [("", styleKeys ["sidenotes", "marker-style"], "[sidenotes] の marker-style の文字スタイルがありません: " <> n) | Just n <- [stSidenotes s >>= snMarkerStyle], Map.notMember n cs]
             <> [("", styleKeys ["composition", "ruby", "reading-style"], "[composition.ruby] の reading-style の文字スタイルがありません: " <> n) | Just n <- [rdReadingStyle (compRuby (stComposition s))], Map.notMember n cs]

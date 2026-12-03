@@ -1,0 +1,33 @@
+# 図版の分割、見開き、裁ち落とし
+
+この見本では、図版のキャプションの位置、分割、見開き、裁ち落としを目で確かめる（root ADR 0509 A1）。
+
+@figure images/landscape.svg alt="横長の図" width=12zw caption-position=above caption-align=center
+  キャプションを画像の前に置き、中央に揃える。
+
+キャプションを画像の前に置いた図版の後の段落である。
+
+@figure images/landscape.svg alt="横長の図" width=12zw caption-gap=1zw
+  キャプションを画像の後に、一字以上空けて置く。
+
+キャプションを画像の後に置いた図版の後の段落である。
+
+@figure images/landscape.svg alt="横長の図" width=12zw caption-position=side caption-align=end
+  キャプションを画像の横に置き、行の終わりに揃える。
+
+キャプションを横に置いた図版の後の段落である。
+
+@figure images/tall.svg alt="細長い図" split=3
+  三つに分けた細長い図。部分は順に段とページに置かれる。
+
+分けた図版の後の段落である。部分のつながりと順序を確かめる。
+
+@figure images/wide.svg alt="見開きの図" spread=true extent=bleed
+  見開きの二ページを塗り足しまで覆う図。のどで画像がつながる。
+
+見開きの図版を待つあいだに流れる段落である。同じような文を重ねて、ページを埋める。見開きの図版を待つあいだに流れる段落である。同じような文を重ねて、ページを埋める。見開きの図版を待つあいだに流れる段落である。同じような文を重ねて、ページを埋める。
+
+@figure images/tall.svg alt="縦長の図" extent=bleed caption-position=above
+  一ページを塗り足しまで覆う縦長の図。上下が切り落とされる。
+
+一ページの図版の後の段落である。

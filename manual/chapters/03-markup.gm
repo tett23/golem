@@ -950,6 +950,36 @@ HTML と EPUB でも、[code: width] を書いた図版は、その長さで置�
 [code: caption-gap] は、画像とキャプションのあいだの空きの最小の長さで、[code: 1zw] や [code: 3mm] のような寸法で書きます。
 PDF では、キャプションも画像も行の格子に載るので、実際の空きは [code: caption-gap] より最大で一行分広くなります。
 本のすべての図版で同じにしたいときは、[code: style.toml] の [code: \[figures\]] に同じ名前のキーを書きます（「[ref-title style-figures]」、[ref-page style-figures] ページ）。
+図番号と題で書体や大きさを変えたいときは、[code: \[figures\]] の [code: number-style] と [code: title-style] に文字スタイルの名前を書きます。
+
+縦に長い年表のように、一つの段に収めると小さくなりすぎる図版は、[code: split] で分けて置けます。
+
+```
+@figure images/chart.png alt="年表" split=2
+  年表。
+```
+
+PDF で、画像を行の送りの方向（横組みでは上から下、縦組みでは右から左）に、書いた数に等分し、部分を順に段やページに置きます。
+画像は、どの部分も一つの段に収まる大きさに一度だけ縮めます。
+キャプションは、ふつうは最後の部分に付き、[code: caption-position=above] なら最初の部分の前に付きます。
+[code: split] は [code: wrap] とも [code: rotate] とも一緒に書けません（G02312）。
+HTML と EPUB では、分けずに一つの画像として置きます。
+
+写真のように、ページの端まで大きく見せたい図版には、[code: extent] か [code: spread] を書きます。
+
+```
+@figure images/sea.jpg alt="海" spread=true extent=bleed
+  夏の海。
+```
+
+[code: extent=trim] はページの仕上がりの寸法を、[code: extent=bleed] は塗り足しまでを覆います。
+図版は本文の無い一ページに置かれ、そのページには柱とノンブルを置きません。
+[code: spread=true] は、偶数のページと次の奇数のページの見開きに図版を置き、二ページを覆います。
+置くのは、図版を書いた位置の後で最初に始まる見開きです。
+画像は、縦横の比を保ったまま、ページを覆う大きさにし、はみ出す部分を切り落とします。
+キャプションは画像に重ねて、版面の始まりか終わりに置きます。
+単ページの本では、[code: spread] の図版を一ページに置き、警告（G07149）が出ます。
+HTML と EPUB では、ふつうの図版と同じく段の幅に置きます。
 
 大きく置きたい図版には、[code: rotate=true] を書きます。
 
@@ -968,7 +998,7 @@ PDF で、図版とキャプションを一緒に 90 度回し、本文のない
 [code: @page-break] を二つ以上続けて書いても同じです。
 白いページが要るときは、回した図版のページの次のページが奇数なら [code: @page-break verso] を、偶数なら [code: @page-break recto] を書きます。
 HTML と EPUB では回さずに置きます。
-[code: rotate=true] と [code: wrap] は一緒に書けず、エラー（G02087）になります。
+[code: rotate=true] と [code: wrap] は一緒に書けず、エラー（G02312）になります。
 
 @label cross-references
 ## 相互参照

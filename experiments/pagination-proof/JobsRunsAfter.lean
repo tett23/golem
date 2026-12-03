@@ -1,7 +1,7 @@
 /- Root ADR 0352: the premise `hnext` of
    `JobsRunsOuter.root_adr0352_i5_engine_jobsFromT_runs` for golem-typeset's
    run of a figure: the table the run returns gives the unit after the
-   figure the length of the text the run leaves. -/
+   figure the number of ids placed at the cursor the run leaves. -/
 import JobsRunsOuter
 
 namespace JobsRunsAfter
@@ -18,15 +18,15 @@ indices left. -/
     table and the text `paragraphsT` returns, with no indices left. -/
 theorem I5_paragraphsT_last {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (A : σ → Nat → List Nat → Prop)
     (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
-    (hp : ∀ t index later c s, A t (text c).length (index :: later) → p.paragraph t index later c = .ok s →
-      Counts c s)
-    (hn : ∀ t index later c s n, A t (text c).length (index :: later) → p.paragraph t index later c = .ok s →
-      Step c s (ids (text c).length n) [] → A (p.table t index later c) (text s).length later)
-    (hs : ∀ t index later c t' s, A t (text c).length (index :: later) → p.verses t index later c = .ok (t', s) →
-      Counts c s ∧ A t' (text s).length (verseSpan (p.beside t) index later).2)
+    (hp : ∀ t index later c s, A t (idCount c) (index :: later) → p.paragraph t index later c = .ok s →
+      CountsN c s)
+    (hn : ∀ t index later c s n, A t (idCount c) (index :: later) → p.paragraph t index later c = .ok s →
+      Step c s (ids (idCount c) n) [] → A (p.table t index later c) (idCount s) later)
+    (hs : ∀ t index later c t' s, A t (idCount c) (index :: later) → p.verses t index later c = .ok (t', s) →
+      CountsN c s ∧ A t' (idCount s) (verseSpan (p.beside t) index later).2)
     (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
-    (ha : A t (text cursor).length indices)
-    (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : A t' (text s).length [] := by
+    (ha : A t (idCount cursor) indices)
+    (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : A t' (idCount s) [] := by
   match indices with
   | [] =>
     simp only [paragraphsT, Except.ok.injEq, Prod.mk.injEq] at h
@@ -42,7 +42,7 @@ theorem I5_paragraphsT_last {σ : Type} (env : Env) (region : Region) (p : Paras
           · cases h
           · rename_i ready er
             have sr := hr _ _ _ _ _ _ er
-            have hi' : A t (text ready).length (index :: later) := by rw [text_of_step sr]; exact ha
+            have hi' : A t (idCount ready) (index :: later) := by rw [idCount_of_step sr]; exact ha
             split at h
             · cases h
             · rename_i t1 next es
@@ -51,7 +51,7 @@ theorem I5_paragraphsT_last {σ : Type} (env : Env) (region : Region) (p : Paras
         · cases h
         · rename_i ready er
           have sr := hr _ _ _ _ _ _ er
-          have hi' : A t (text ready).length (index :: later) := by rw [text_of_step sr]; exact ha
+          have hi' : A t (idCount ready) (index :: later) := by rw [idCount_of_step sr]; exact ha
           split at h
           · cases h
           · rename_i next en
@@ -134,7 +134,7 @@ theorem after_advance {α : Type} (r : EngineRun α) (ok : r.Ok) (t : Nat → Op
 /-! ### The invariant with the first id after the figure
 
 `EngineRun.Inv` says nothing of the text once no index is left.  `InvAfter`
-adds that then the first id after the figure is the length of the text; the
+adds that then the first id after the figure is the number of ids placed; the
 fields `paragraph` and `next` of `RunInvT` hold for it as for `Inv`. -/
 
 /-- `Inv`, and where no index is left, the first id after the figure is `n`. -/
@@ -143,12 +143,12 @@ def _root_.JobsRunsNext.EngineRun.InvAfter {α : Type} (r : EngineRun α) (t : N
   r.Inv t n l ∧ (l = [] → r.after t = n)
 
 /-- The field `next` of `RunInvT` for `InvAfter`: after the last index, the
-    table the paragraph hands on gives the unit after the figure the length
-    of the text the paragraph leaves. -/
+    table the paragraph hands on gives the unit after the figure the number
+    of ids placed at the cursor the paragraph leaves. -/
 theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r.Ok) (env : Env) (region : Region)
     (origin : Int) (t : Nat → Option α) (index : Nat) (later : List Nat) (c s : St)
-    (hi : r.InvAfter t (text c).length (index :: later)) (h : r.paragraph env region origin t index later c = .ok s) :
-    r.InvAfter (r.table env region origin t index later c) (text s).length later := by
+    (hi : r.InvAfter t (idCount c) (index :: later)) (h : r.paragraph env region origin t index later c = .ok s) :
+    r.InvAfter (r.table env region origin t index later c) (idCount s) later := by
   refine ⟨root_adr0352_i5_engine_next_inv r ok env region origin t index later c s hi.1 h, ?_⟩
   intro hl
   subst hl
@@ -163,7 +163,7 @@ theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r
   have len : (engineBreaker a.compose a.combine a.body a.current a.count a.size a.units a.afterUnits a.before a.after
       index a.next at' cl.length start).length = (a.compose at' cl.length start).length := renumber_length _ _
   rw [len, Nat.sub_zero, Nat.add_zero] at st
-  rw [htab, after_advance r ok t _ before index typed keys, st.1, List.length_append, ids_length]
+  rw [htab, after_advance r ok t _ before index typed keys, idCount_step st, ids_length, List.length_nil, Nat.add_zero]
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hbody
   simp only [rowCount, adjustBeside, if_pos rfl, hv, Option.map_some', (ok.size region origin t index []).1]
   rw [hf]
@@ -173,9 +173,9 @@ theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r
     theorems; the stanza keeps `InvAfter` by the premise `verses`. -/
 theorem engine_runInvAfter {α : Type} (e : Env) (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
     (verses : ∀ region origin t index later c t' s,
-      r.InvAfter t (text c).length (index :: later) →
+      r.InvAfter t (idCount c) (index :: later) →
       base.verses region origin t index later c = .ok (t', s) →
-      Counts c s ∧ r.InvAfter t' (text s).length (verseSpan (base.beside region origin t) index later).2)
+      CountsN c s ∧ r.InvAfter t' (idCount s) (verseSpan (base.beside region origin t) index later).2)
     (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = []) :
     RunInvT e (r.runAtT e base) r.InvAfter :=
   { paragraph := fun region origin t index later c s ha h =>
@@ -197,23 +197,23 @@ theorem root_adr0352_i5_engine_h0_after {α : Type} (r : EngineRun α) (t : Nat 
   simp only [EngineRun.after, ← hpos, countsFor, ownedRows, hid]
 
 /-- A run of golem-typeset places what `root_adr0352_i5_engine_runAtT_start`
-    says, and the table it returns gives the unit after the figure the length
-    of the text it leaves. -/
+    says, and the table it returns gives the unit after the figure the number
+    of ids placed at the cursor it leaves. -/
 theorem root_adr0352_i5_engine_runAtT_after {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
     (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
     (verses : ∀ region origin t index later c t' s,
-      r.InvAfter t (text c).length (index :: later) →
+      r.InvAfter t (idCount c) (index :: later) →
       base.verses region origin t index later c = .ok (t', s) →
-      Counts c s ∧ r.InvAfter t' (text s).length (verseSpan (base.beside region origin t) index later).2)
+      CountsN c s ∧ r.InvAfter t' (idCount s) (verseSpan (base.beside region origin t) index later).2)
     (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = [])
     (typed : ∀ k, (base.table k).isSome = true → r.current k = some .paragraph)
     (hpos : base.positions =
       besideGo (fun k => (base.table k).isSome) (controlAt r.current) (r.owner + 1) (r.count - (r.owner + 1)))
     (hid : base.ident = r.ownerFirst base.table)
     (job : Nat) (c : St) (t : Nat → Option α) (s : St)
-    (ha : base.ident = (text c).length + (sourceText base.pre).length)
+    (ha : base.ident = idCount c + placedCount base.pre)
     (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
-    (∃ u, runPlacedT (r.runAtT e base) c u ∧ Step c s u.1 u.2) ∧ r.after t = (text s).length := by
+    (∃ u, runPlacedT (r.runAtT e base) c u ∧ Step c s u.1 u.2) ∧ r.after t = idCount s := by
   have hc := engine_runInvAfter e r ok base verses controls
   have h0 := root_adr0352_i5_engine_h0_after r base.table base.positions base.ident typed hpos hid
   refine ⟨I5_runAtT_inv_steps inner hi e (r.runAtT e base) r.InvAfter hc job c t s ha h0 h, ?_⟩
@@ -228,11 +228,8 @@ theorem root_adr0352_i5_engine_runAtT_after {α : Type} (inner : Inner) (hi : In
       · cases h
       · rename_i t1 placed hpl
         injection h with h; injection h with h1 h2; subst h1; subst h2
-        have s1 := step_prefixStep inner hi e _ _ c ready hready
-        have s2 := CausalBoundary.step_beginWrap e ready _ _ _ hbw
-        have la : (text anchored).length = (text c).length + (sourceText base.pre).length + 1 := by
-          rw [s2.1, s1.1]; simp only [List.length_append, List.length_cons, List.length_nil]; rfl
-        have al : r.InvAfter base.table (text anchored).length base.positions := by
+        obtain ⟨_, _, la⟩ := idCount_anchored inner hi e base.pre base.ident base.extent c ready anchored region hready hbw
+        have al : r.InvAfter base.table (idCount anchored) base.positions := by
           rw [la, ← ha]; exact h0
         have hr : ∀ t prior index c rows s,
             (engineParasT inner e (r.runAtT e base) region ((r.runAtT e base).origin anchored region)).ready
@@ -244,7 +241,7 @@ theorem root_adr0352_i5_engine_runAtT_after {α : Type} (inner : Inner) (hi : In
         have last := I5_paragraphsT_last e region
           (engineParasT inner e (r.runAtT e base) region ((r.runAtT e base).origin anchored region)) r.InvAfter
           hr (hc.paragraph region _) (hc.next region _) (hc.verses region _) job base.table anchored _ _ placed al hpl
-        rw [text_of_step (step_endWrap region placed)]
+        rw [idCount_of_step (step_endWrap region placed)]
         exact last.2 rfl
 
 /-! ### The loop over the figures without `hnext`
@@ -265,9 +262,9 @@ theorem root_adr0352_i5_engine_jobsFromT_after {α : Type} (inner : Inner) (hi :
     (base : (Nat → Option α) → Option Nat → Option Nat → Nat → RunAtT (Nat → Option α))
     (ok : ∀ t prior done job, (r t prior done job).Ok)
     (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
-      (r t prior done job).InvAfter t₁ (text c).length (index :: later) →
+      (r t prior done job).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ (r t prior done job).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ (r t prior done job).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -279,18 +276,18 @@ theorem root_adr0352_i5_engine_jobsFromT_after {α : Type} (inner : Inner) (hi :
     (hid : ∀ t prior done job, (base t prior done job).ident = (r t prior done job).ownerFirst (base t prior done job).table)
     (nextFirst : (Nat → Option α) → Option Nat → Option Nat → Nat)
     (hstart : ∀ t prior done job, itemOf job = none →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (base t prior done job).pre)
     (hitem : ∀ t prior next key, itemOf next = some key →
       (base t (some prior) none next).ident =
-        nextFirst t (some prior) none + (sourceText (base t (some prior) none next).pre).length)
+        nextFirst t (some prior) none + placedCount (base t (some prior) none next).pre)
     (houtside : ∀ t prior done job key, itemOf job = some key →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (base t prior done job).pre)
     (hrest : ∀ t key prior,
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
     (hafter : ∀ t prior done job t₁, nextFirst t₁ (some job) none = (r t prior done job).after t₁)
     (prior done : Option Nat) (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (h0 : nextFirst t prior done = (text cursor).length)
+    (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :

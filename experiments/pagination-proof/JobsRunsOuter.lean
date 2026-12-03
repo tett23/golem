@@ -138,14 +138,14 @@ structure JobsStepsT {σ : Type} (j : JobsT σ) (P : JobPiece → St → List Na
     (A : σ → Option Nat → Option Nat → Nat → Prop) (H : σ → Option Nat → Option Nat → Nat → Nat → Prop) : Prop where
   start : ∀ t prior done job n, j.itemOf job = none → A t prior done n → H t prior done job n
   inItem : ∀ t prior next key n, j.itemOf next = some key → A t (some prior) none n → H t (some prior) none next n
-  outside : ∀ t prior done job key c s, j.itemOf job = some key → A t prior done (text c).length →
+  outside : ∀ t prior done job key c s, j.itemOf job = some key → A t prior done (idCount c) →
     j.outside t prior done job c = .ok s →
-    ∃ u, P (.outside prior done job) c u ∧ Step c s u.1 u.2 ∧ H t prior done job (text s).length
-  run : ∀ t prior done job c t' s, H t prior done job (text c).length → j.run t prior done job c = .ok (t', s) →
-    ∃ u, P (.run prior done job) c u ∧ Step c s u.1 u.2 ∧ A t' (some job) none (text s).length
-  itemRest : ∀ t key prior c s, A t (some prior) none (text c).length → j.itemRest t key prior c = .ok s →
-    ∃ u, P (.rest key prior) c u ∧ Step c s u.1 u.2 ∧ A t (some prior) (some key) (text s).length
-  finish : ∀ t prior done c s, A t prior done (text c).length → j.finish t prior done c = .ok s →
+    ∃ u, P (.outside prior done job) c u ∧ Step c s u.1 u.2 ∧ H t prior done job (idCount s)
+  run : ∀ t prior done job c t' s, H t prior done job (idCount c) → j.run t prior done job c = .ok (t', s) →
+    ∃ u, P (.run prior done job) c u ∧ Step c s u.1 u.2 ∧ A t' (some job) none (idCount s)
+  itemRest : ∀ t key prior c s, A t (some prior) none (idCount c) → j.itemRest t key prior c = .ok s →
+    ∃ u, P (.rest key prior) c u ∧ Step c s u.1 u.2 ∧ A t (some prior) (some key) (idCount s)
+  finish : ∀ t prior done c s, A t prior done (idCount c) → j.finish t prior done c = .ok s →
     ∃ u, P (.finish prior done) c u ∧ Step c s u.1 u.2
   retain : ∀ {α : Type} (t : σ) (trial : St → Except Failure (α × St)) (at' : St) (r : α × St),
     j.retain t trial at' = .ok r → ∃ s r', trial s = .ok r' ∧ r'.1 = r.1 ∧ Step at' s [] [] ∧ Step r'.2 r.2 [] []
@@ -156,9 +156,9 @@ theorem I5_itemJobsT_steps {σ : Type} (j : JobsT σ) (P : JobPiece → St → L
     (A : σ → Option Nat → Option Nat → Nat → Prop) (H : σ → Option Nat → Option Nat → Nat → Nat → Prop)
     (hj : JobsStepsT j P A H) (key : Nat) :
     ∀ (later : List Nat) (prior : Nat) (t : σ) (cursor : St) (r : (σ × Nat × {l : List Nat // l.length ≤ later.length}) × St),
-    A t (some prior) none (text cursor).length → itemJobsT j key prior t cursor later = .ok r →
+    A t (some prior) none (idCount cursor) → itemJobsT j key prior t cursor later = .ok r →
     (∃ ts, PieceSteps P cursor (itemPieces j.shape key prior later) ts r.2) ∧
-      A r.1.1 (some r.1.2.1) (some key) (text r.2).length
+      A r.1.1 (some r.1.2.1) (some key) (idCount r.2)
   | [], prior, t, cursor, r, ha, h => by
     unfold itemJobsT itemEndT at h
     split at h
@@ -203,7 +203,7 @@ theorem I5_itemJobsT_steps {σ : Type} (j : JobsT σ) (P : JobPiece → St → L
 theorem I5_jobsFromT_steps {σ : Type} (j : JobsT σ) (P : JobPiece → St → List Nat × List Nat → Prop)
     (A : σ → Option Nat → Option Nat → Nat → Prop) (H : σ → Option Nat → Option Nat → Nat → Nat → Prop)
     (hj : JobsStepsT j P A H) (prior done : Option Nat) (t : σ) (cursor : St) (jobs : List Nat) (t' : σ) (s : St)
-    (ha : A t prior done (text cursor).length) (h : jobsFromT j prior done t cursor jobs = .ok (t', s)) :
+    (ha : A t prior done (idCount cursor)) (h : jobsFromT j prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps P cursor (jobPieces j.shape prior done jobs) ts s := by
   match jobs with
   | [] =>
@@ -235,13 +235,13 @@ theorem I5_jobsFromT_steps {σ : Type} (j : JobsT σ) (P : JobPiece → St → L
           split at ht
           · cases ht
           · rename_i first firstCursor hrun
-            have hh0 : H t prior done job (text s0).length := by rw [text_of_step m0]; exact hh
+            have hh0 : H t prior done job (idCount s0) := by rw [idCount_of_step m0]; exact hh
             obtain ⟨ur, pr, sr, ar⟩ := hj.run _ _ _ _ _ _ _ hh0 hrun
             obtain ⟨⟨ti, ci⟩, ai⟩ := I5_itemJobsT_steps j P A H hj key rest job first firstCursor r' ar ht
             have fig := itemJobsT_figures j key job first firstCursor rest r' ht
             rw [hv] at fig ai
-            have ai' : A placedT (some lastJob) (some key) (text pc).length := by
-              have e1 := text_of_step m1
+            have ai' : A placedT (some lastJob) (some key) (idCount pc) := by
+              have e1 := idCount_of_step m1
               simp only at e1 ai
               rw [← e1] at ai; exact ai
             obtain ⟨tj, cj⟩ := I5_jobsFromT_steps j P A H hj (some lastJob) (some key) placedT pc left t' s ai' h
@@ -269,9 +269,9 @@ decreasing_by
 golem-typeset computes the flows between the figures from the table
 (`remainingKeyed prior done built`), so here they are functions of the
 table.  The invariant `A` is that the first id the table `t` gives the next
-unit after `prior` and `done` (`nextFirst`) is the length of the text at
+unit after `prior` and `done` (`nextFirst`) is the number of ids placed at
 the cursor; `H` is the premise `ha` of a run, that the figure's id is the
-length of the text and the lines of the flows before it.  So the part of
+number of ids placed and those the flows before it place.  So the part of
 `ha` that depends on the cursor is carried by the loop, and what is left
 are equations of the table alone (`hstart`, `hitem`, `houtside`, `hrest`)
 and what a run returns (`hnext`). -/
@@ -308,7 +308,7 @@ def enginePT {σ : Type} (before : σ → Option Nat → Option Nat → Nat → 
 
 /-- `jobsFromT` on the jobs of `causalFreeFlow` places the lines and figures
     of each piece once and in order, where the first id of the next unit is
-    the length of the text at the start.  Each run is given only at a
+    the number of ids placed at the start.  Each run is given only at a
     cursor where `ha` holds (`hr`): the loop derives `ha` from the first id
     of the next unit, the flows before the figure (`hstart`, `hitem`,
     `houtside`) and the rest of an item (`hrest`), which are equations of
@@ -321,24 +321,24 @@ theorem root_adr0352_i5_engine_jobsFromT_steps {σ : Type} (inner : Inner) (hi :
     (nextFirst : σ → Option Nat → Option Nat → Nat) (ident : σ → Option Nat → Option Nat → Nat → Nat)
     (pre : σ → Option Nat → Option Nat → Nat → List Flow)
     (hstart : ∀ t prior done job, itemOf job = none →
-      ident t prior done job = nextFirst t prior done + (sourceText (pre t prior done job)).length)
+      ident t prior done job = nextFirst t prior done + placedCount (pre t prior done job))
     (hitem : ∀ t prior next key, itemOf next = some key →
-      ident t (some prior) none next = nextFirst t (some prior) none + (sourceText (pre t (some prior) none next)).length)
+      ident t (some prior) none next = nextFirst t (some prior) none + placedCount (pre t (some prior) none next))
     (houtside : ∀ t prior done job key, itemOf job = some key →
-      ident t prior done job = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (pre t prior done job)).length)
+      ident t prior done job = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (pre t prior done job))
     (hrest : ∀ t key prior,
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
-    (hr : ∀ t prior done job c t' s, ident t prior done job = (text c).length + (sourceText (pre t prior done job)).length →
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
+    (hr : ∀ t prior done job c t' s, ident t prior done job = idCount c + placedCount (pre t prior done job) →
       run t prior done job c = .ok (t', s) →
-      ∃ u, R t prior done job c u ∧ Step c s u.1 u.2 ∧ nextFirst t' (some job) none = (text s).length)
+      ∃ u, R t prior done job c u ∧ Step c s u.1 u.2 ∧ nextFirst t' (some job) none = idCount s)
     (prior done : Option Nat) (t : σ) (cursor : St) (jobs : List Nat) (t' : σ) (s : St)
-    (h0 : nextFirst t prior done = (text cursor).length)
+    (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after run part) prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after R) cursor
       (jobPieces (engineJobsT inner e itemOf before rest after run part).shape prior done jobs) ts s := by
   refine I5_jobsFromT_steps _ _ (fun t prior done n => nextFirst t prior done = n)
-    (fun t prior done job n => ident t prior done job = n + (sourceText (pre t prior done job)).length)
+    (fun t prior done job n => ident t prior done job = n + placedCount (pre t prior done job))
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ prior done t cursor jobs t' s h0 h
   · intro t prior done job n hk ha
     rw [hstart t prior done job hk, ha]
@@ -347,14 +347,14 @@ theorem root_adr0352_i5_engine_jobsFromT_steps {σ : Type} (inner : Inner) (hi :
   · intro t prior done job key c s hk ha ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ?_⟩
-    rw [houtside t prior done job key hk, ha, st.1, List.length_append]
+    rw [houtside t prior done job key hk, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done job c t' s ha hrun
     obtain ⟨u, p, st, n⟩ := hr t prior done job c t' s ha hrun
     exact ⟨u, ⟨t, p⟩, st, n⟩
   · intro t key prior c s ha ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ?_⟩
-    rw [hrest t key prior, ha, st.1, List.length_append]
+    rw [hrest t key prior, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done c s _ ho
     exact ⟨_, ⟨t, rfl⟩, step_placeAll inner hi e c _ s ho⟩
   · intro α t trial at' r h
@@ -365,9 +365,9 @@ theorem root_adr0352_i5_engine_jobsFromT_steps {σ : Type} (inner : Inner) (hi :
 /-- The previous theorem with the runs those of golem-typeset's `runJob`
     (`JobsRunsStart.root_adr0352_i5_engine_runAtT_start`): the premise `ha`
     of each run is gone, and each run places the lines and figures of its
-    prefix, the figure's id and lines numbered on from the text.  What is
+    prefix, the figure's id and lines numbered on from the ids placed.  What is
     left of a run is that the table it returns gives the next unit the
-    length of the text it leaves (`hnext`). -/
+    number of ids placed at the cursor it leaves (`hnext`). -/
 theorem root_adr0352_i5_engine_jobsFromT_runs {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
     (itemOf : Nat → Option Nat) (before : (Nat → Option α) → Option Nat → Option Nat → Nat → List Flow)
     (rest : (Nat → Option α) → Nat → Nat → List Flow) (after : (Nat → Option α) → Option Nat → Option Nat → List Flow)
@@ -376,9 +376,9 @@ theorem root_adr0352_i5_engine_jobsFromT_runs {α : Type} (inner : Inner) (hi : 
     (base : (Nat → Option α) → Option Nat → Option Nat → Nat → RunAtT (Nat → Option α))
     (ok : ∀ t prior done job, (r t prior done job).Ok)
     (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
-      (r t prior done job).Inv t₁ (text c).length (index :: later) →
+      (r t prior done job).Inv t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ (r t prior done job).Inv t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ (r t prior done job).Inv t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -390,21 +390,21 @@ theorem root_adr0352_i5_engine_jobsFromT_runs {α : Type} (inner : Inner) (hi : 
     (hid : ∀ t prior done job, (base t prior done job).ident = (r t prior done job).ownerFirst (base t prior done job).table)
     (nextFirst : (Nat → Option α) → Option Nat → Option Nat → Nat)
     (hstart : ∀ t prior done job, itemOf job = none →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (base t prior done job).pre)
     (hitem : ∀ t prior next key, itemOf next = some key →
       (base t (some prior) none next).ident =
-        nextFirst t (some prior) none + (sourceText (base t (some prior) none next).pre).length)
+        nextFirst t (some prior) none + placedCount (base t (some prior) none next).pre)
     (houtside : ∀ t prior done job key, itemOf job = some key →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (base t prior done job).pre)
     (hrest : ∀ t key prior,
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
     (hnext : ∀ t prior done job c t' s,
-      (base t prior done job).ident = (text c).length + (sourceText (base t prior done job).pre).length →
+      (base t prior done job).ident = idCount c + placedCount (base t prior done job).pre →
       runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c = .ok (t', s) →
-      nextFirst t' (some job) none = (text s).length)
+      nextFirst t' (some job) none = idCount s)
     (prior done : Option Nat) (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (h0 : nextFirst t prior done = (text cursor).length)
+    (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :

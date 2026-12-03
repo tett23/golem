@@ -63,7 +63,7 @@ theorem root_adr0352_i5_values_inputs {σ U P δ : Type} [DecidableEq P] [Decida
     (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option Composed) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromK (engineJobsT inner e (itemOfC retaining m.keyOf)
       (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)

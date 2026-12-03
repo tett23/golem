@@ -334,6 +334,19 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: caption-gap=1zw]、[code: caption-gap=3mm] のように、単位のある寸法で書いてください。割合（[code: %]）は書けません。
 = [strong: G02308 [code: caption-gap は 0 以上の寸法です: …]]
   [code: @figure] の [code: caption-gap] に負の寸法を書きました。0 以上の寸法を書いてください。
+= [strong: G02309 [code: split は整数です: …]]
+  [code: @figure] の [code: split] に、[code: split=2] のような整数を書いてください。
+= [strong: G02310 [code: split は 2 以上です: …]]
+  [code: split] は 2 以上です。分けないなら [code: split] を消してください。
+= [strong: G02312 [code: … と … は一緒に書けません]]
+  [code: @figure] に、一緒に書けない二つの引数を書きました。どちらかを消してください。
+  [code: split] は [code: wrap]、[code: rotate]、[code: spread]、[code: extent] と、[code: spread] と [code: extent] は [code: wrap]、[code: rotate]、[code: width] と一緒に書けません。[code: rotate=true] と [code: wrap] も一緒に書けません。
+= [strong: G02311 [code: extent は trim か bleed です: …]]
+  [code: @figure] の [code: extent] に、[code: trim] か [code: bleed] を書いてください。
+= [strong: G02313 [code: extent か spread の図版のキャプションは横に置けません]]
+  一ページを占める図版のキャプションは画像に重ねて置くので、[code: caption-position=side] は書けません。[code: above] か [code: below] にしてください。
+= [strong: G02314 [code: spread は true か false です: …]]
+  [code: @figure] の [code: spread] に、[code: true] か [code: false] を書いてください。
 = [strong: G02031 [code: 回り込む図版には width が必要です]]
   [code: wrap] を書いた図版に、[code: width=] で幅を書いてください。
 = [strong: G02133 [code: 図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: …]]
@@ -534,10 +547,9 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02075 [code: page は PDF の図版のページを 1 から数えた整数で書きます: …]]
   [code: page=] の値が 1 以上の整数でないか、PDF でない画像に [code: page] を書いています。
   PDF の画像なら [code: page=3] のように書き、PNG、JPEG、SVG の画像からは [code: page] を消してください。
-= [strong: G02087 [code: rotate は true か false です: …]]、[strong: [code: 回して置く図版は回り込ませられません]]
-  [code: rotate=] に [code: true] と [code: false] のほかの値を書いたか、[code: rotate=true] と [code: wrap] を両方書いています。
-  回した図版は一ページを占めるので、本文を脇に回り込ませられません。
-  [code: rotate] には [code: true] か [code: false] を書き、回す図版からは [code: wrap] と [code: width] を消してください。
+= [strong: G02087 [code: rotate は true か false です: …]]
+  [code: rotate=] に [code: true] と [code: false] のほかの値を書いています。[code: rotate] には [code: true] か [code: false] を書いてください。
+  [code: rotate=true] と [code: wrap] を両方書いたときは、このエラーでなく G02312 になります。
 = [strong: G02080 [code: format は csv か tsv です: …]]
   [code: @table] の [code: format] には、[code: csv] か [code: tsv] を書いてください。
 = [strong: G02081 [code: align の値は left、center、right、default のどれかです: …]] など
@@ -1074,6 +1086,8 @@ PDF を組むときに出るエラーです。
   字取り（[code: fit-characters]）の段落に [code: \[fill\]] を書いています。
   字取りの段落は字のあいだに均等に空きを配るので、[code: \[fill\]] は幅 0 で置きます。
   [code: \[fill\]] を外すか、その段落の段落スタイルから [code: fit-characters] を外してください。
+= [strong: G07149 [code: 単ページの本の見開きの図版を、一ページの図版として置きました]]（警告）
+  単ページの本には見開きが無いので、[code: spread=true] の図版を一ページに置きました。[code: extent=trim] か [code: extent=bleed] に書き換えると、この警告は出ません。
 = [strong: G07148 [code: キャプションを横に置く行の長さが 4 字に満たないので、画像の下に置きました（…pt）]]（警告）
   [code: caption-position=side] の図版で、画像の横に残る長さが、キャプションの文字の 4 字に足りません。
   キャプションは画像の下（縦組みでは左）に置きます。

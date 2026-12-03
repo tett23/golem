@@ -129,6 +129,7 @@ theorem root_adr0352_i5_flow_jobsFromT_units {α σ : Type} (inner : Inner) (hi 
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
@@ -139,7 +140,7 @@ theorem root_adr0352_i5_flow_jobsFromT_units {α σ : Type} (inner : Inner) (hi 
     (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
@@ -159,7 +160,7 @@ theorem root_adr0352_i5_flow_jobsFromT_units {α σ : Type} (inner : Inner) (hi 
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args
             (baseVerses m combine callArgs keepAfter spanOf args e) t prior done job)) job c)
         part).shape none none jobs) ts s :=
-  root_adr0352_i5_flow_jobsFromT_verses inner hi e m mok itemOf hkey hcont retain hret after part combine hcomb
+  root_adr0352_i5_flow_jobsFromT_verses inner hi e m mok itemOf hkey hcont retain hret hretF after part combine hcomb
     callArgs unitAt startBreak keepAfter spanOf args (root_adr0352_i5_units_hfig m units hc)
     (root_adr0352_i5_first_typed m.shape free halt allowed paraStep controlStep m.current fresh hfirst)
     m.shape cursor jobs t' s (root_adr0352_i5_first_shape m.shape) hinc hjobs h0 h

@@ -11,6 +11,8 @@ module Golem.Typeset.Flow.Types
     PlacedSidenote (..),
     PlacedFrame (..),
     PlacedFigure (..),
+    FigurePart (..),
+    PageFigure (..),
     TableGeometry (..),
     PdfLayout (..),
     DestAnchor (..),
@@ -305,8 +307,39 @@ data PlacedFigure = PlacedFigure
     -- | from the start of the lines to the start of the lines of the caption: past the image and the gap beside it (root ADR 0509)
     pfCaptionStart :: !Sp,
     -- | the grid lines the figure and its caption take (root ADR 0509)
-    pfLines :: !Int
+    pfLines :: !Int,
+    -- | the gap between the image and its caption (root ADR 0509)
+    pfCaptionGap :: !Sp,
+    -- | how many parts the image is cut into (1 for a figure not split), and the part this is (root ADR 0509)
+    pfSplit :: !Int,
+    pfPart :: !(Maybe FigurePart),
+    -- | a figure on a page of its own that covers it, or a half of one across a spread (root ADR 0509)
+    pfPageFigure :: !(Maybe PageFigure)
   }
+
+{- | A figure on a page of its own (root ADR 0509): what it covers, whether
+it is across a spread, and which half this is (0 on the even page).
+-}
+data PageFigure = PageFigure
+  { pgfExtent :: !FigureExtent,
+    pgfSpread :: !Bool,
+    pgfHalf :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | A part of a figure cut into equal parts across the lines (root ADR
+0509): its index from 0, how many there are, where it starts across the
+lines of the image and how long the image is, and the figure of the first
+part, which holds the image.
+-}
+data FigurePart = FigurePart
+  { fprIndex :: !Int,
+    fprCount :: !Int,
+    fprStart :: !Sp,
+    fprFull :: !Sp,
+    fprBase :: !Int
+  }
+  deriving stock (Eq, Show)
 
 {- | A table by its first line (golem-driver ADR 0031): its width, the
 height a of its ink above the baseline and the depth d below it, and the

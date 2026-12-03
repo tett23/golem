@@ -165,6 +165,18 @@ builds it to PDF, after copying the fonts in as for the other books, and
 checks by eye that the text keeps the wrap gap from each outline. The
 tests of golem-driver build it with the fonts of the tests.
 
+`specimens/figure-extent/horizontal/` and `vertical/` are two one-column
+books of the figures of
+[root ADR 0509](../../../../docs/adr/0509-details-of-figure-extent-and-captions.md)
+(A1): captions above, below and beside the image, a figure split into
+three, a figure across a spread to its bleed and a figure of extent=bleed,
+with SVG images of bands of colour and a line down their middle, which
+meets itself at the gutter of the spread. They are not inputs of the
+visual regression test: the maintainer builds them to PDF, after copying
+the fonts in as for the other books, and checks by eye that the image of
+the spread joins at the gutter when the two pages are shown side by side.
+The tests of golem-driver build them with the fonts of the tests.
+
 `specimens/frame-writing-modes/horizontal/` and `vertical/` are two
 one-column books of the writing mode of text frames
 ([root ADR 0490](../../../../docs/adr/0490-test-the-writing-mode-of-a-frame.md)):

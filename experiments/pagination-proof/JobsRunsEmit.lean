@@ -45,11 +45,11 @@ def unitEmit {α : Type} (units : List UnitClass) (wrap : (Nat → Option α) �
 
 /-- What `FlowModel.Ok` asks of the flows of the units that are not wrapped
     figures: they take the unit's ids (`sourceIds`), do not start with
-    `FContinued`, and each has its ids as its text. -/
+    `FContinued`, and each places as many ids as it takes (`Placed`). -/
 def OtherOk {α : Type} (units : List UnitClass) (other : (Nat → Option α) → Nat → Nat → Nat → List Flow) : Prop :=
   ∀ t i n c, units.get? i ≠ some .wrapped →
     sourceIds (other t i n c) = ids n c ∧ (∀ f fs, other t i n c = f :: fs → isContinued f = false) ∧
-      ∀ f, f ∈ other t i n c → flowIds f = flowText f
+      ∀ f, f ∈ other t i n c → Placed f
 
 theorem lineIds_map (notes : Nat → List Note) (reach : Nat → Int) :
     ∀ s c, lineIds ((ids s c).map (fun z => (⟨z, notes z, reach z⟩ : Line))) = ids s c
@@ -104,6 +104,19 @@ theorem root_adr0352_i5_units_ok {α : Type} (m : FlowModel α) (units : List Un
         · rcases List.mem_cons.mp hf with e | hf
           · rw [e]; simp only [flowIds, flowText]
           · cases hf
+  have placedW : ∀ t i n c f, f ∈ wrappedFlows (wrap t i) (fun z => ⟨z, notes t z, reach t z⟩) n c → Placed f := by
+    intro t i n c f hf
+    cases c with
+    | zero => cases hf
+    | succ c =>
+      simp only [wrappedFlows] at hf
+      rcases List.mem_cons.mp hf with e | hf
+      · rw [e]; simp only [Placed, flowIds, flowText, flowFigs, List.length_nil, Nat.add_zero]
+      · split at hf
+        · cases hf
+        · rcases List.mem_cons.mp hf with e | hf
+          · rw [e]; simp only [Placed, flowIds, flowText, flowFigs, List.length_nil, Nat.add_zero]
+          · cases hf
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro t i n c
     rw [hemit]; unfold unitEmit
@@ -114,7 +127,7 @@ theorem root_adr0352_i5_units_ok {α : Type} (m : FlowModel α) (units : List Un
   · intro t i n c f hf
     rw [hemit] at hf; unfold unitEmit at hf
     split at hf
-    · exact plainW t i n c f hf
+    · exact placedW t i n c f hf
     · next h => exact (hother t i n c h).2.2 f hf
   · intro t i n c f fs hf
     rw [hemit] at hf; unfold unitEmit at hf
@@ -168,7 +181,7 @@ theorem paragraphOther_ok : OtherOk sampleUnits paragraphOther := by
   · intro f fs h; injection h with h; rw [← h]; rfl
   · intro f hf
     rcases List.mem_cons.mp hf with e | hf
-    · rw [e]; simp only [flowIds, flowText]
+    · rw [e]; simp only [Placed, flowIds, flowText, flowFigs, List.length_nil, Nat.add_zero]
     · cases hf
 
 /-- `FlowModel.Ok` is met by a model with a wrapped figure. -/
@@ -444,6 +457,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (raw : List (Option (Option Nat))) (hkeys : ∀ i, m.keyOf i = itemKey raw i) (hr : Contiguous raw)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
@@ -457,7 +471,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
@@ -481,7 +495,7 @@ theorem root_adr0352_i5_flow_jobsFromT_emit {α σ : Type} (inner : Inner) (hi :
     (root_adr0352_i5_units_ok m units hc wrap notes reach other hemit hother) itemOf hkey
     (fun a b c key hab hbc ha hc' => by
       rw [hkeys] at ha hc' ⊢; exact root_adr0352_i5_items_hcont raw hr a b c key hab hbc ha hc')
-    retain hret after part combine hcomb callArgs unitAt startBreak keepAfter spanOf args units hc
+    retain hret hretF after part combine hcomb callArgs unitAt startBreak keepAfter spanOf args units hc
     free halt allowed paraStep controlStep fresh hfirst cursor jobs t' s hinc hjobs h0 h
 
 end JobsRunsEmit

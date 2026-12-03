@@ -1689,9 +1689,13 @@ checkFigure sp exists f = do
     else
       if not (null fmts && pageOk && files)
         then pure False
-        else case figureLayoutError sp sp (figWrap f) (figRotate f) (figWidth f) of
-          Just d -> report d >> pure False
-          Nothing -> pure True
+        else
+          -- a figure turned and wrapped: the pair of rotate and wrap (root ADR 0524)
+          if figRotate f && isJust (figWrap f)
+            then report (diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません") >> pure False
+            else case figureLayoutError sp sp (figWrap f) (figWidth f) of
+              Just d -> report d >> pure False
+              Nothing -> pure True
 
 -- | G02029: a PDF figure without a web image.
 figureNeedsWebError :: SrcSpan -> Diagnostic
@@ -1718,13 +1722,12 @@ isPdfFigure path = figureExtension path == ".pdf"
 figureNeedsWeb :: Text -> Maybe Text -> Bool
 figureNeedsWeb path web = isPdfFigure path && isNothing web
 
-{- | G02087 for a figure both turned and wrapped, G02031 for a wrapped
+{- | G02031 for a wrapped
 figure without a width, G02133 at the width (@wsp@) for a width that is
 neither a length nor a percentage of the measure, or 0 (docs/adr/0190).
 -}
-figureLayoutError :: SrcSpan -> SrcSpan -> Maybe Wrap -> Bool -> Maybe Text -> Maybe Diagnostic
-figureLayoutError sp wsp wr rot width
-  | rot && isJust wr = Just (diagnostic "G02087" Error sp "回して置く図版は回り込ませられません")
+figureLayoutError :: SrcSpan -> SrcSpan -> Maybe Wrap -> Maybe Text -> Maybe Diagnostic
+figureLayoutError sp wsp wr width
   | isJust wr && isNothing width = Just (diagnostic "G02031" Error sp "回り込む図版には width が必要です")
   | Just w <- width, isNothing (parseFigureWidth w) = Just (diagnostic "G02133" Error wsp ("図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w))
   | otherwise = Nothing
@@ -1732,10 +1735,12 @@ figureLayoutError sp wsp wr rot width
 {- | The arguments of root ADR 0509 that place a figure and its caption,
 each at its argument, with an error for each that cannot be read:
 caption-position (G02305), caption-align (G02306), caption-gap that is no
-dimension (G02307) or is negative (G02308).
+dimension (G02307) or is negative (G02308), split that is no integer
+(G02309) or is less than 2 (G02310), and each pair of arguments written
+together that cannot be (G02312).
 -}
-figurePlacementArgs :: [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
-figurePlacementArgs args =
+figurePlacementArgs :: SrcSpan -> [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
+figurePlacementArgs sp args =
   let named k names what = case keywordAt k args of
         Nothing -> ([], Nothing)
         Just (A.Located asp v) -> case lookup (argText v) names of
@@ -1755,7 +1760,61 @@ figurePlacementArgs args =
         WidthLength x -> x == 0
         WidthZw r -> r == 0
         WidthPercent r -> r == 0
-   in (posErrs <> alignErrs <> gapErrs, FigurePlacement cpos calign cgap)
+      -- split: an integer of 2 or more (G02309, G02310)
+      (splitErrs, split) = case keywordAt "split" args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v) -> case integerText (argText v) of
+          Nothing -> ([diagnostic "G02309" Error asp ("split は整数です: " <> argText v)], Nothing)
+          Just k
+            | k < 2 -> ([diagnostic "G02310" Error asp ("split は 2 以上です: " <> argText v)], Nothing)
+            | otherwise -> ([], Just (fromInteger k))
+      (extentErrs, extent) = named "extent" figureExtentNames $ \asp v -> diagnostic "G02311" Error asp ("extent は trim か bleed です: " <> v)
+      -- the values of wrap, rotate and spread, each wrong one reported (root ADR 0524)
+      value k = argText <$> listToMaybe [v | A.Located _ (A.Keyword (A.Located _ k') v) <- args, k' == k]
+      valueErrs =
+        [diagnostic "G02030" Error sp ("wrap は start か end です: " <> w) | Just w <- [value "wrap"], w `notElem` ["start", "end"]]
+          <> [diagnostic "G02087" Error sp ("rotate は true か false です: " <> r) | Just r <- [value "rotate"], r `notElem` ["true", "false"]]
+          <> [diagnostic "G02314" Error sp ("spread は true か false です: " <> s) | Just s <- [value "spread"], s `notElem` ["true", "false"]]
+      spread = value "spread" == Just "true"
+      -- each pair of arguments that cannot be written together, at the later of the two (G02312, root ADR 0513);
+      -- none when a value cannot be read (root ADR 0524)
+      written k = [asp | A.Located asp (A.Keyword (A.Located _ k') _) <- args, k' == k]
+      pairs = incompatibleFigureArguments <> [("rotate", "wrap") | value "rotate" == Just "true"]
+      pairErrs =
+        [ diagnostic "G02312" Error (max a b) (a' <> " と " <> b' <> " は一緒に書けません")
+        | null valueErrs,
+          (a', b') <- pairs,
+          a <- take 1 (written a'),
+          b <- take 1 (written b')
+        ]
+      -- a caption beside a figure of a page of its own (G02313)
+      sideErrs =
+        [ diagnostic "G02313" Error asp "extent か spread の図版のキャプションは横に置けません"
+        | cpos == Just FigCaptionSide,
+          spread || isJust extent,
+          A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
+        ]
+   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent)
+
+{- | The pairs of arguments of a figure that cannot be written together
+(root ADR 0509), whatever their values (root ADR 0513): split with wrap,
+rotate, spread and extent, and spread and extent with wrap, rotate and
+width. rotate=true with wrap is one more (root ADR 0524).
+-}
+incompatibleFigureArguments :: [(Text, Text)]
+incompatibleFigureArguments =
+  [("split", k) | k <- ["wrap", "rotate", "spread", "extent"]]
+    <> [(a, k) | a <- ["spread", "extent"], k <- ["wrap", "rotate", "width"]]
+
+-- | An integer written as an optional - and digits.
+integerText :: Text -> Maybe Integer
+integerText t = case T.stripPrefix "-" t of
+  Just rest -> negate <$> digits rest
+  Nothing -> digits t
+  where
+    digits d
+      | not (T.null d), T.all isDigit d = Just (read (T.unpack d))
+      | otherwise = Nothing
 
 -- | The extension of a path in lower case, with its dot.
 figureExtension :: Text -> Text
@@ -1771,7 +1830,7 @@ figure ctx sp args body = do
   case pos of
     [src] -> do
       -- the arguments of root ADR 0509, each error reported once at its argument
-      let (placementErrs, placement) = figurePlacementArgs args
+      let (placementErrs, placement) = figurePlacementArgs sp args
       mapM_ report placementErrs
       let path = argText src
           web = look "web"
@@ -1798,7 +1857,7 @@ figure ctx sp args body = do
           Nothing -> err "G02028" sp "図版には alt の代替テキストが必要です" >> pure []
           Just alt
             | figureNeedsWeb path web -> report (figureNeedsWebError sp) >> pure []
-            | not fine || isLeft page || not (null placementErrs) -> pure []
+            | not fine || isLeft page -> pure []
             | otherwise -> do
                 wrap <- case look "wrap" of
                   Nothing -> pure (Right Nothing)
@@ -1812,13 +1871,15 @@ figure ctx sp args body = do
                       Just "false" -> Right False
                       Just r -> Left r
                 case (wrap, rotate) of
-                  (Left w, _) -> err "G02030" sp ("wrap は start か end です: " <> w) >> pure []
-                  (_, Left r) -> err "G02087" sp ("rotate は true か false です: " <> r) >> pure []
-                  (Right wr, Right rot) -> case figureLayoutError sp (maybe sp (\(A.Located wsp _) -> wsp) (keywordAt "width" args)) wr rot (look "width") of
+                  -- reported with the arguments of root ADR 0509 (root ADR 0524)
+                  (Left _, _) -> pure []
+                  (_, Left _) -> pure []
+                  (Right wr, Right rot) -> case figureLayoutError sp (maybe sp (\(A.Located wsp _) -> wsp) (keywordAt "width" args)) wr (look "width") of
                     Just d -> report d >> pure []
                     Nothing -> do
                       outline <- figureOutline wr
-                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement))]
+                      -- a figure with an error of the arguments of root ADR 0509 is left out, after its other errors
+                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement)) | null placementErrs]
     _ -> err "G02032" sp "@figure には画像のパスを一つ書きます" >> pure []
   where
     check p = isJust <$> asset ctx sp p

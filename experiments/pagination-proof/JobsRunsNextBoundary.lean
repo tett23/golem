@@ -52,7 +52,7 @@ theorem stored_typed : ∀ k, (stored k).isSome = true → kinds k = some .parag
 
 -- the invariant after the paragraph 2: the keys left are [3, 4] and start at 19
 example : run.Inv stored 19 [3, 4] := ⟨stored_typed, [2], by decide, by intro j hj; cases hj; decide⟩
--- contrast: the length of the text before the 7 rows does not keep it
+-- contrast: the first id the key 3 had before the 7 rows were stored does not keep it
 example : ¬ run.Inv stored 14 [3, 4] := by
   intro ⟨_, _, _, h⟩
   have := h 3 rfl

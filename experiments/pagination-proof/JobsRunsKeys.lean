@@ -107,9 +107,9 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
     (K : (Nat → Option α) → Prop)
     (hK : ∀ t prior done job t₁, K t → SameKeys t₁ (base t prior done job).table → K t₁)
     (verses : ∀ t prior done job, (r t prior done job).Ok → ∀ region origin t₁ index later c t' s,
-      (r t prior done job).InvAfter t₁ (text c).length (index :: later) →
+      (r t prior done job).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ (r t prior done job).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ (r t prior done job).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (controls : ∀ t prior done job t₁ p index,
@@ -129,20 +129,20 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
     (gend : ∀ prior key later, itemOf prior = some key → (∀ x, later.head? = some x → itemOf x ≠ some key) →
       G (some prior) none later → G (some prior) (some key) later)
     (hstart : ∀ t prior done job later, K t → G prior done (job :: later) → itemOf job = none →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (base t prior done job).pre)
     (hitem : ∀ t prior next more key, K t → G (some prior) none (next :: more) → itemOf prior = some key →
       itemOf next = some key →
       (base t (some prior) none next).ident =
-        nextFirst t (some prior) none + (sourceText (base t (some prior) none next).pre).length)
+        nextFirst t (some prior) none + placedCount (base t (some prior) none next).pre)
     (houtside : ∀ t prior done job later key, K t → G prior done (job :: later) → itemOf job = some key →
-      (base t prior done job).ident = nextFirst t prior done + (sourceText (before t prior done job)).length +
-        (sourceText (base t prior done job).pre).length)
+      (base t prior done job).ident = nextFirst t prior done + placedCount (before t prior done job) +
+        placedCount (base t prior done job).pre)
     (hrest : ∀ t key prior later, K t → G (some prior) none later → itemOf prior = some key →
-      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + (sourceText (rest t key prior)).length)
+      nextFirst t (some prior) (some key) = nextFirst t (some prior) none + placedCount (rest t key prior))
     (hafter : ∀ t prior done job later t₁, K t → K t₁ → G prior done (job :: later) →
       nextFirst t₁ (some job) none = (r t prior done job).after t₁)
     (prior done : Option Nat) (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (k0 : K t) (g0 : G prior done jobs) (h0 : nextFirst t prior done = (text cursor).length)
+    (k0 : K t) (g0 : G prior done jobs) (h0 : nextFirst t prior done = idCount cursor)
     (h : jobsFromT (engineJobsT inner e itemOf before rest after
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
@@ -153,7 +153,7 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
         part).shape prior done jobs) ts s := by
   refine I5_jobsFromT_stepsG _ _ (fun t prior done jobs n => (nextFirst t prior done = n ∧ G prior done jobs) ∧ K t)
     (fun t prior done job later n =>
-      ((base t prior done job).ident = n + (sourceText (base t prior done job).pre).length ∧
+      ((base t prior done job).ident = n + placedCount (base t prior done job).pre ∧
         G prior done (job :: later)) ∧ K t)
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ prior done t cursor jobs t' s ⟨⟨h0, g0⟩, k0⟩ h
   · intro t prior done job later n hk ⟨⟨ha, g⟩, kt⟩
@@ -163,7 +163,7 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
   · intro t prior done job later key c s hk ⟨⟨ha, g⟩, kt⟩ ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ⟨?_, g⟩, kt⟩
-    rw [houtside t prior done job later key kt g hk, ha, st.1, List.length_append]
+    rw [houtside t prior done job later key kt g hk, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done job later c t' s ⟨⟨ha, g⟩, kt⟩ hrun
     have kt' := hK t prior done job t' kt (root_adr0352_i5_engine_runAtT_keys inner e _ _ (vkeys t prior done job) job c t' s hrun)
     obtain ⟨⟨u, pl, st⟩, n⟩ := root_adr0352_i5_engine_runAtT_after inner hi e (r t prior done job)
@@ -173,7 +173,7 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
   · intro t key prior later c s hp hh ⟨⟨ha, g⟩, kt⟩ ho
     have st := step_placeAll inner hi e c _ s ho
     refine ⟨_, ⟨t, rfl⟩, st, ⟨?_, gend prior key later hp hh g⟩, kt⟩
-    rw [hrest t key prior later kt g hp, ha, st.1, List.length_append]
+    rw [hrest t key prior later kt g hp, ha, idCount_step st]; simp only [placedCount]; omega
   · intro t prior done c s _ ho
     exact ⟨_, ⟨t, rfl⟩, step_placeAll inner hi e c _ s ho⟩
   · intro α t trial at' r h
@@ -292,6 +292,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (call : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → PartsCall α)
@@ -305,9 +306,9 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
     (callSize : ∀ t prior done job region origin t₁ index later,
       (call t prior done job region origin t₁ index later).Sized m.size)
     (verses : ∀ t prior done job, ((m.withShape t).run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
-      ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
+      ((m.withShape t).run job (call t prior done job)).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ ((m.withShape t).run job (call t prior done job)).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ ((m.withShape t).run job (call t prior done job)).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (controls : ∀ t prior done job t₁ p index,
@@ -318,7 +319,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
       besideGo (fun k => ((base t prior done job).table k).isSome) (controlAt m.current) (job + 1) (m.count - (job + 1)))
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
     (hshape : SameKeys t m.shape)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)
@@ -364,7 +365,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
       dsimp only
       obtain ⟨hj, hp, hd⟩ := facts prior done job later g
       rw [hident, hpre, m.withShape_firstOf t kt, m.withShape_pre t kt, m.withShape_nextFirst t kt]
-      exact m.root_adr0352_i5_flow_start mok itemOf retain hret t prior done job hj hp hd hk)
+      exact m.root_adr0352_i5_flow_start mok itemOf retain hret hretF t prior done job hj hp hd hk)
     (fun t prior next more key kt g hip hin => by
       dsimp only
       obtain ⟨hj, hp, _⟩ := facts (some prior) none next more g
@@ -375,7 +376,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
       dsimp only
       obtain ⟨hj, hp, hd⟩ := facts prior done job later g
       rw [hident, hpre, m.withShape_firstOf t kt, m.withShape_pre t kt, m.withShape_nextFirst t kt, m.withShape_before t kt]
-      exact m.root_adr0352_i5_flow_outside mok itemOf retain hret t prior done job key hj hp hd hk)
+      exact m.root_adr0352_i5_flow_outside mok itemOf retain hret hretF t prior done job key hj hp hd hk)
     (fun t key prior _ kt _ _ => by
       dsimp only
       rw [m.withShape_nextFirst t kt, m.withShape_rest t kt]; exact m.root_adr0352_i5_flow_rest mok t key prior)
