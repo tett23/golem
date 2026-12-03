@@ -1,6 +1,6 @@
 # ADR 0523: debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

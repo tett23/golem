@@ -1,6 +1,6 @@
 # ADR 0520: CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の CI の cabal.project.local","by":["docs/adr/0523-run-the-debug-rts-suites-only-at-night.md"],"kind":"replace"},{"part":"文書","by":["docs/adr/0523-run-the-debug-rts-suites-only-at-night.md"],"kind":"replace"},{"part":"受けいれ条件","by":["docs/adr/0523-run-the-debug-rts-suites-only-at-night.md"],"kind":"replace"},{"part":"トレードオフ","by":["docs/adr/0523-run-the-debug-rts-suites-only-at-night.md"],"kind":"replace"}]
 
 ## 文脈
 
