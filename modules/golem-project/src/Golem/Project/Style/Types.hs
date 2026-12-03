@@ -1114,6 +1114,8 @@ data RubyStyleDef = RubyStyleDef
     -- | "kana" | "none"
     rdOverhangOnto :: !Text,
     rdReadingStyle :: !(Maybe Text),
+    -- | "jukugo" | "separate": how adjacent rubies are set (root ADR 0511)
+    rdAdjacent :: !Text,
     -- | the space between two base characters, in thousandths of their size (root ADR 0507)
     rdBaseTracking :: !Int
   }
@@ -1121,7 +1123,7 @@ data RubyStyleDef = RubyStyleDef
 
 -- | JLReq's usual setting.
 defaultRubyStyleDef :: RubyStyleDef
-defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing 0
+defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing "jukugo" 0
 
 {- | [sidenotes]: the sidenote column and the marker. The font and the size
 are the paragraph style sidenote's (golem-driver ADR 0011).
@@ -2476,6 +2478,7 @@ instance FromValue RubyStyleDef where
     o <- dimKey "overhang"
     onto <- enumKey "overhang-onto" overhangOntoValues
     reading <- optKey "reading-style"
+    adjacent <- enumKey "adjacent" rubyAdjacentValues
     baseTracking <- optKeyOf "base-tracking" (insideTracking "base-tracking")
     let d = defaultRubyStyleDef
     pure
@@ -2486,6 +2489,7 @@ instance FromValue RubyStyleDef where
           rdOverhang = fromMaybe (rdOverhang d) o,
           rdOverhangOnto = fromMaybe (rdOverhangOnto d) onto,
           rdReadingStyle = reading,
+          rdAdjacent = fromMaybe (rdAdjacent d) adjacent,
           rdBaseTracking = fromMaybe 0 baseTracking
         }
 

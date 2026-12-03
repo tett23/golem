@@ -54,7 +54,7 @@ inlineSource =
   T.unlines
     [ "pub data Inline =",
       "  Text String",
-      "  | Ruby (List RubySegment)",
+      "  | Ruby RubyAnnotation",
       "  | Kenten (Maybe String) (List Inline)",
       "  | Color String (List Inline)",
       "  | CharStyle String (List Inline)",
@@ -78,7 +78,7 @@ inlineSource =
       "  | Fill",
       "  | Distribute AkiAmount (List Inline)",
       "",
-      "pub data RubySegment = RubySegment (List Inline) (Maybe String)",
+      "pub data RubyAnnotation = RubyAnnotation (List Inline) String (Maybe String)",
       "",
       "pub data CiteItem = CiteItem String (Maybe Locator) (List Inline) (List Inline) | CiteYearItem String (Maybe Locator) (List Inline) (List Inline)",
       "",
@@ -103,8 +103,8 @@ inlineSource =
       "pub text :: String -> List Inline",
       "text s = [Text s]",
       "",
-      "pub ruby :: String -> String -> List Inline",
-      "ruby base reading = [Ruby [RubySegment [Text base] (Just reading)]]",
+      "pub ruby :: String -> List Inline -> List Inline",
+      "ruby reading base = [Ruby (RubyAnnotation base reading Nothing)]",
       "",
       "pub style :: String -> List Inline -> List Inline",
       "style name xs = [CharStyle name xs]",
@@ -125,7 +125,7 @@ inlineSource =
       "",
       "plainOf :: Inline -> String",
       "plainOf (Text s) = s",
-      "plainOf (Ruby segs) = String.join \"\" (List.map segmentText segs)",
+      "plainOf (Ruby (RubyAnnotation base _ _)) = plain base",
       "plainOf (Kenten _ xs) = plain xs",
       "plainOf (Color _ xs) = plain xs",
       "plainOf (CharStyle _ xs) = plain xs",
@@ -137,10 +137,7 @@ inlineSource =
       "plainOf (Warichu s) = s",
       "plainOf (Upright s) = s",
       "plainOf (Number n _) = String.fromRat n",
-      "plainOf _ = \"\"",
-      "",
-      "segmentText :: RubySegment -> String",
-      "segmentText (RubySegment base _) = plain base"
+      "plainOf _ = \"\""
     ]
 
 {- | The blocks of the semantic IR (docs/adr/0162), as the ABI serialises

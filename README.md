@@ -277,8 +277,11 @@ HTML と EPUB は、既定ではフォントのファイルを同梱せず、役
 
 ルビの読みだけに当てる文字スタイルは、`[composition.ruby]` の `reading-style` で選ぶ。
 文字スタイルが書かない書体と色は外側から引き継ぎ、大きさを書かなければ親文字の半分で組む（[Golem ADR 0369](docs/adr/0369-ruby-reading-style.md)）。
-`[ruby side=both size=0.75zw overhang-side=start: 東京|とうきょう|Tokyo]` のように、個々のルビの側、大きさ、かける側も選べる。
-`side=before` は横組みの上と縦組みの右、`after` は反対側で、`both` は第 3 スロットの読みを反対側に置く（[Golem ADR 0379](docs/adr/0379-extended-ruby-placement.md)）。
+ルビは `[ruby とうきょう: 東京]` のように、読みを位置引数に、親文字を `:` の後に一つずつ書き、字ごとのルビ（`[ruby とう: 東][ruby きょう: 京]`）は隣り合うルビの組として熟語ルビの規則で組む（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+組み方は `[composition.ruby]` の `adjacent`（`"jukugo"` か `"separate"`）で選ぶ。
+`[ruby とうきょう side=after other=Tokyo size=0.75zw overhang-side=start: 東京]` のように、個々のルビの側、大きさ、かける側、反対側の読みも選べる。
+`side=before` は横組みの上と縦組みの右、`after` は反対側で、`other=` の読みは `side` の反対側に置く（[Golem ADR 0379](docs/adr/0379-extended-ruby-placement.md)）。
+旧記法の `[ruby: 東/京|とう/きょう]` は G02304 になり、`golem fmt` で書き換えられる。
 
 綴じない配布資料は、`[page]` の `layout = "single"` で左右固定にする。
 `binding` を省き、版面の `position` には `top` と、`left` または `right` のちょうど一方を書く。
@@ -411,6 +414,7 @@ PDF の章末注一覧で番号が重なる場合も警告し、PDF のページ
 
 PDF の索引は、`[index]` の `columns` と `column-gap` で、一段組みの本でも二段のように版面と異なる段数で組める（[docs/adr/0025](docs/adr/0025-index-columns.md)）。
 索引の項目には、`[index reading=くみはん range=begin: 組版]` と `range=end` でページの範囲を、`see=組版` で「（組版を見よ）」「（組版をも見よ）」の参照を書ける。
+副項目は `sub` と `sub-reading` に、参照先の副項目は `see-sub` に書く（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 続くページは「5–6」のように範囲にまとめ、項目は「あ」「か」のような行の見出しの下に並べる（見出しは `[index]` の `section-headings = false` で外せる。[docs/adr/0265](./docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 
 PDF/X-4 ではリンクの文字としおりを保ち、本文のクリック領域を省く。
@@ -427,8 +431,8 @@ HTML と EPUB では、`[ref-number]` と `[ref-title]` もラベルの行先へ
 CI がその PDF を veraPDF で検証する（[docs/adr/0183](docs/adr/0183-tagged-pdf-and-pdf-a.md)）。
 タグ付き PDF の構造の木では、相互参照は `Reference` になる。
 ルビの親文字の中の `[ref-number]` と `[ref-title]` も `Reference` になる。
-読みのある区切りの参照は、親文字の `RB` の中に置く（[Golem ADR 0360](docs/adr/0360-ruby-base-references.md)）。
-読みのない区切りの参照は、`Ruby` の外の、区切りの字が入る親の構造の要素の中に置く（[Golem ADR 0393](docs/adr/0393-references-in-ruby-segments-without-readings.md)）。
+ルビの参照は、親文字の `RB` の中に置く（[Golem ADR 0360](docs/adr/0360-ruby-base-references.md)）。
+読みを振らない字はルビの外に書くので、その参照はルビの外の参照になる（[Golem ADR 0393](docs/adr/0393-references-in-ruby-segments-without-readings.md)、[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
 
 画面で読む PDF は `golem build --target pdf-screen` で作り、`build/pdf-screen/` に書く（[root ADR 0431](docs/adr/0431-plain-pdf-1-7-target.md)）。
 画面で読む PDF は、入稿する PDF と組版を共有する PDF 1.7 で、出力インテント、塗り足し、トンボを持たず、リンクを押せ、スウォッチの色を HTML と同じ sRGB で書く。

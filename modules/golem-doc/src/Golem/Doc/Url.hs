@@ -140,7 +140,7 @@ linkElements = concatMap $ \case
   Sidenote {} -> ["sidenote"]
   Endnote {} -> ["endnote"]
   Cite {} -> ["cite"]
-  Ruby _ _ segs -> concatMap (linkElements . rsBase) segs
+  Ruby _ _ a -> linkElements (raBase a)
   Kenten _ _ xs -> linkElements xs
   Color _ _ xs -> linkElements xs
   CharStyle _ _ xs -> linkElements xs

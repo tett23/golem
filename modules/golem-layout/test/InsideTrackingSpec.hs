@@ -37,12 +37,12 @@ tests =
       testCase "root ADR 0507 I2: a base of two characters with base-tracking = 100 is 0.1 em longer" $
         inner (env 100 0 Nothing) [ruby 2 0] @?= [2100],
       testCase "root ADR 0507 I2: base-tracking = 100 between the two segments of a mono ruby, nothing after the last" $ do
-        widths (env 100 0 Nothing) [mono 2] @?= [1100, 1000]
-        natural (env 100 0 Nothing) [mono 2] @?= 2100,
+        widths (env 100 0 Nothing) (mono 2) @?= [1100, 1000]
+        natural (env 100 0 Nothing) (mono 2) @?= 2100,
       testCase "root ADR 0507 I2: the base of a mono ruby of 1 to 3 segments with every base-tracking, with the outer tracking after each box" $
         forM_ [1 .. 3] $ \k -> forM_ trackings $ \t -> forM_ [0, 100] $ \o -> do
-          (k, t, o, widths (env t o Nothing) [mono k]) @?= (k, t, o, map toInteger (replicate (k - 1) (1000 + t + o) <> [1000 + o]))
-          (k, t, o, natural (env t o Nothing) [mono k]) @?= (k, t, o, fromIntegral (k * 1000 + (k - 1) * (t + o))),
+          (k, t, o, widths (env t o Nothing) (mono k)) @?= (k, t, o, map toInteger (replicate (k - 1) (1000 + t + o) <> [1000 + o]))
+          (k, t, o, natural (env t o Nothing) (mono k)) @?= (k, t, o, fromIntegral (k * 1000 + (k - 1) * (t + o))),
       testCase "root ADR 0507 I3: a reading of three characters with tracking = 200 in its reading-style is 0.4 of a reading character longer" $
         inner (env 0 0 (Just 200)) [ruby 1 3] @?= [1700],
       testCase "root ADR 0507 I3: the outer tracking = 100 does not change a reading of three characters with no reading-style" $
@@ -57,8 +57,9 @@ tests =
     -- the sum of the advances of n base characters and m reading characters
     base n t = fromIntegral (n * 1000 + max 0 (n - 1) * t)
     reading m r = fromIntegral (m * 500 + max 0 (m - 1) * (r `div` 2))
-    ruby n m = Ruby sp () [RubySegment [Text sp (T.replicate n "漢")] (if m == 0 then Nothing else Just (T.replicate m "か"))]
-    mono k = Ruby sp () [RubySegment [Text sp "漢"] Nothing | _ <- [1 .. k :: Int]]
+    ruby n m = Ruby sp () (RubyAnnotation [Text sp (T.replicate n "漢")] (T.replicate m "か") Nothing defaultRubyOptions)
+    -- adjacent rubies of one base character each, a reading shorter than the base, are one mono ruby (root ADR 0511)
+    mono k = [Ruby sp () (RubyAnnotation [Text sp "漢"] "か" Nothing defaultRubyOptions) | _ <- [1 .. k :: Int]]
     {- base-tracking t, the outer tracking o, and the reading look of the
     reading-style: Nothing is none, Just r one of tracking r -}
     env t o r =

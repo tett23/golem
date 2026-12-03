@@ -696,7 +696,7 @@ checkItems plugin given = mapM_ check
       IndexMark {} -> True
       Cite {} -> True
       ChannelItem {} -> True
-      Ruby _ _ segs -> any (any sends . rsBase) segs
+      Ruby _ _ a -> any sends (raBase a)
       Kenten _ _ xs -> any sends xs
       Color _ _ xs -> any sends xs
       CharStyle _ _ xs -> any sends xs
@@ -710,7 +710,7 @@ checkItems plugin given = mapM_ check
 inlineItems :: InlineF r -> [(SrcSpan, ChannelItem)]
 inlineItems = \case
   ChannelItem s c -> [(s, c)]
-  Ruby _ _ segs -> concat [concatMap inlineItems (rsBase g) | g <- segs]
+  Ruby _ _ a -> concatMap inlineItems (raBase a)
   Kenten _ _ xs -> concatMap inlineItems xs
   Color _ _ xs -> concatMap inlineItems xs
   CharStyle _ _ xs -> concatMap inlineItems xs
@@ -730,7 +730,7 @@ documentItems doc = concat [concatMap inlineItems (blockInlines b) | b <- blocks
 inlineSpans :: InlineF r -> [SrcSpan]
 inlineSpans = \case
   Text s _ -> [s]
-  Ruby s _ segs -> s : concat [concatMap inlineSpans (rsBase g) | g <- segs]
+  Ruby s _ a -> s : concatMap inlineSpans (raBase a)
   Kenten s _ xs -> s : concatMap inlineSpans xs
   Color s _ xs -> s : concatMap inlineSpans xs
   CharStyle s _ xs -> s : concatMap inlineSpans xs
@@ -758,7 +758,7 @@ inlineSpans = \case
 inlineDeferred :: InlineF r -> [DeferredExpr]
 inlineDeferred = \case
   Deferred _ d -> [d]
-  Ruby _ _ segs -> concat [concatMap inlineDeferred (rsBase g) | g <- segs]
+  Ruby _ _ a -> concatMap inlineDeferred (raBase a)
   Kenten _ _ xs -> concatMap inlineDeferred xs
   Color _ _ xs -> concatMap inlineDeferred xs
   CharStyle _ _ xs -> concatMap inlineDeferred xs

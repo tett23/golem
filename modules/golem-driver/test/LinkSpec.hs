@@ -123,7 +123,7 @@ linkTests =
             [] -> assertFailure "no い"
         other -> assertFailure (show other),
     testCase "ruby inside a link: the rectangle is the face of the line of the bases, without the reading" $ do
-      pdf <- miniPdf fakeProvider True horizontalStyle "あ[link \"https://example.com/\": [ruby: 漢字|かんじ]]い\n" []
+      pdf <- miniPdf fakeProvider True horizontalStyle "あ[link \"https://example.com/\": [ruby かんじ: 漢字]]い\n" []
       ds <- glyphs pdf
       case annotations pdf of
         [(_, [x0, y0, x1, y1])] -> do

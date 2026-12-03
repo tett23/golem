@@ -22,6 +22,7 @@ import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
 import OutputGoldenSpec
 import ReferencesSpec
+import RubyAdjacentSpec (rubyAdjacentTests)
 import TableCaptionsSpec (tableCaptionsTests)
 import TableFilesSpec
 import Test.Tasty
@@ -62,7 +63,7 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, complexFixtureTests, insideLinksTests, bookLanguageTests]
+        <> [outputGoldenTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,
              testGroup "generic font families of HTML and EPUB (root ADR 0423)" genericFontsTests,

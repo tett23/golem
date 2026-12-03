@@ -19,6 +19,7 @@ module Golem.Project.Style.Read
     monoAlignValues,
     numberingValues,
     overhangOntoValues,
+    rubyAdjacentValues,
     pageBreakValues,
     placementValues,
     refPageValues,
@@ -100,6 +101,10 @@ numberingValues = ["chapter", "file", "book", "page"]
 -- [notes] mark-shape (docs/adr/0381): "flat" alone; the usual marks are set without the key
 markShapeValues = ["flat"]
 leaderValues = ["dots", "none"]
+
+-- | [composition.ruby] adjacent (root ADR 0511).
+rubyAdjacentValues :: [Text]
+rubyAdjacentValues = ["jukugo", "separate"]
 
 -- | [tables] caption-position (docs/adr/0262).
 captionPositionValues :: [Text]

@@ -109,6 +109,16 @@ slot = concatMap $ \case
   '/' -> "\\/"
   c -> [c]
 
+{- | A reading as the positional argument of a ruby (root ADR 0511): a word
+when its characters may be one, else a string.
+-}
+readingArg :: String -> String
+readingArg r
+  | not (null r), all wordChar r, not ("%%" `isPrefixOf` r) = r
+  | otherwise = "\"" ++ concatMap (\c -> if c == '"' || c == '\\' then ['\\', c] else [c]) r ++ "\""
+  where
+    wordChar c = c `notElem` (" \t\n]:|=[\"\\" :: String)
+
 textEscape :: Text -> Text
 textEscape = T.replace "%%" "\\%%" . T.replace "[" "\\[" . T.replace "\\" "\\\\"
 
@@ -269,7 +279,7 @@ tokens marks raws out line@(c : rest)
       let (base, r) = break (== '《') rest
       (reading, r') <- closing (drop 1 r)
       (golem, plain) <- withRaws base
-      tokens marks raws (("[ruby: " ++ golem ++ "|" ++ slot reading ++ "]", plain) : out) r'
+      tokens marks raws (("[ruby " ++ readingArg reading ++ ": " ++ golem ++ "]", plain) : out) r'
   | c == '《' = do
       (reading, r') <- closing rest
       -- the base: the run of same-class characters just before
@@ -280,7 +290,7 @@ tokens marks raws out line@(c : rest)
           base = reverse baseRev
           tok
             | null base = (textEscapeS ("《" ++ reading ++ "》"), "《" ++ reading ++ "》")
-            | otherwise = ("[ruby: " ++ slot base ++ "|" ++ slot reading ++ "]", base)
+            | otherwise = ("[ruby " ++ readingArg reading ++ ": " ++ slot base ++ "]", base)
       tokens marks raws (tok : out') r'
   | c == '\0' = do
       (number, r') <- case break (== '\0') rest of

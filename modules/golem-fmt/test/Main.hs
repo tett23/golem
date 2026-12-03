@@ -183,6 +183,43 @@ tests =
             expected = "[cmd %%注%%]\n\n[cmd x %%注%%: 本文]\n\n[cmd \"x\" %%甲%% %%乙%% key=y]\n\n[= 1+ %%注%% 2]\n"
         formatted source @?= expected
         formatted expected @?= expected,
+      testCase "root ADR 0511 I9: the old notation of ruby is written as rubies of one reading" $ do
+        formatted "[ruby: 東/京|とう/きょう]\n" @?= "[ruby とう: 東][ruby きょう: 京]\n"
+        formatted "[ruby side=both: 東/京|とう/きょう|Tō/kyō]\n" @?= "[ruby とう other=Tō: 東][ruby きょう other=kyō: 京]\n"
+        formatted "[ruby: お/父/さん|/とう/]\n" @?= "お[ruby とう: 父]さん\n"
+        formatted "[ruby: 五月雨|さみだれ]\n" @?= "[ruby さみだれ: 五月雨]\n"
+        formatted "[ruby: 漢字|]\n" @?= "[ruby \"\": 漢字]\n"
+        formatted "[ruby side=after size=0.5zw: 東/京|とう/きょう]\n" @?= "[ruby とう side=after size=0.5zw: 東][ruby きょう side=after size=0.5zw: 京]\n"
+        formatted "[ruby: 東|[kenten: とう]]\n" @?= "[ruby [kenten: とう]: 東]\n"
+        formatted "[ruby: 東京タワー|Tokyo Tower]\n" @?= "[ruby \"Tokyo Tower\": 東京タワー]\n"
+        formatted "[ruby: 字|\"か\\\\な\"]\n" @?= "[ruby \"\\\"か\\\\な\\\"\": 字]\n"
+        formatted "[ruby: a\\/b|えー]\n" @?= "[ruby えー: a\\/b]\n"
+        formatted "[ruby: [bold: 東]/京|とう/きょう]\n" @?= "[ruby とう: [bold: 東]][ruby きょう: 京]\n"
+        formatted "前[strong: [ruby: 東/京|とう/きょう]]後\n" @?= "前[strong: [ruby とう: 東][ruby きょう: 京]]後\n",
+      testCase "root ADR 0511 I9: the old notation of index is written with sub, sub-reading and see-sub" $ do
+        formatted "[index reading=くみはん/わぶん: 組版/和文]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n"
+        formatted "[index reading=わぶんくみはん see=組版/和文組版: 和文組版]\n" @?= "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]\n"
+        formatted "[index reading=くみはん/わぶん range=begin: 組版/和文]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん range=begin: 組版]\n"
+        formatted "[index reading=くみはん: 組版]\n" @?= "[index reading=くみはん: 組版]\n",
+      testCase "root ADR 0511 I9: what the old evaluation rejected, a comment, or an overridden name is left alone" $ do
+        mapM_
+          (\src -> formatted src @?= src)
+          [ "[ruby: 東/京 | とう]\n",
+            "[ruby: 東 | と/う]\n",
+            "[ruby: 東 | [bold: とう]]\n",
+            "[ruby: 東 | と[kenten: う]]\n",
+            "[ruby: [ruby: a | b] | c]\n",
+            "[ruby: 東[fill] | とう]\n",
+            "[ruby: 東 %%注%%/京 | とう/きょう]\n",
+            "[ruby side=both: 東 | とう | ]\n",
+            "[index reading=あ/い/う: a/b/c]\n",
+            "@import f.emet { ruby }\n\n[ruby: 東/京 | とう/きょう]\n"
+          ]
+        case formatWith ["ruby"] "[ruby: 東/京 | とう/きょう]\n" of
+          Formatted t -> t @?= "[ruby: 東/京 | とう/きょう]\n"
+          Unformattable ds -> assertFailure (show ds),
+      testCase "root ADR 0511 I9: the rewriting is idempotent" $
+        mapM_ (\src -> formatted (formatted src) @?= formatted src) ["[ruby: 東/京|とう/きょう]\n", "[index reading=くみはん/わぶん: 組版/和文]\n", "[ruby: お/父/さん|/とう/]\n"],
       testCase "root ADR 0451 I5: the form without * is written with * as" $ do
         formatted "@import common/values.gm as v\n\n[= v.price]\n" @?= "@import common/values.gm * as v\n\n[= v.price]\n"
         formatted "@import   \"a b.gm\"   as   v\n" @?= "@import \"a b.gm\" * as v\n"
@@ -337,7 +374,7 @@ tests =
         [ testCase "an escape of a plain character is removed" $
             formatted "\\あ\n" @?= "あ\n",
           testCase "escapes the evaluation reads are kept" $ do
-            formatted "[ruby: a\\/b | えー]\n" @?= "[ruby: a\\/b | えー]\n"
+            formatted "[ruby えー: a\\/b]\n" @?= "[ruby えー: a\\/b]\n"
             formatted "a\\ \n" @?= "a\\ \n"
             formatted "\\# 見出しではない\n" @?= "\\# 見出しではない\n",
           testCase "the characters the evaluation tells apart by an escape are not removable" $

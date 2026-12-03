@@ -226,15 +226,17 @@ fn fit(runs: &[(bool, String)], r: &[char], out: &mut Vec<(String, Option<String
     false
 }
 
-/// A ruby whose segments are texts at a span.
-pub fn ruby(span: Span, segments: &[(String, Option<String>)]) -> Inline {
-    Inline::Ruby {
-        span,
-        segments: segments
-            .iter()
-            .map(|(b, r)| RubySegment { base: vec![Inline::Text { span, text: b.clone() }], reading: r.clone() })
-            .collect(),
-    }
+/// The rubies of segments that are texts at a span (root ADR 0511): a ruby
+/// of one reading for each segment with a reading, next to each other, and
+/// the text of each segment without one outside a ruby.
+pub fn ruby(span: Span, segments: &[(String, Option<String>)]) -> Vec<Inline> {
+    segments
+        .iter()
+        .map(|(b, r)| match r {
+            Some(r) => Inline::Ruby { span, ruby: RubyAnnotation::new(vec![Inline::Text { span, text: b.clone() }], r.clone()) },
+            None => Inline::Text { span, text: b.clone() },
+        })
+        .collect()
 }
 
 /// The texts of inlines, the bodies of styles, colors and kenten included.
@@ -243,7 +245,7 @@ pub fn plain_text(xs: &[Inline]) -> String {
         .map(|x| match x {
             Inline::Text { text, .. } => text.clone(),
             Inline::Kenten { body, .. } | Inline::Color { body, .. } | Inline::CharStyle { body, .. } | Inline::Link { body, .. } | Inline::Lang { body, .. } => plain_text(body),
-            Inline::Ruby { segments, .. } => segments.iter().map(|s| plain_text(&s.base)).collect(),
+            Inline::Ruby { ruby, .. } => plain_text(&ruby.base),
             _ => String::new(),
         })
         .collect()
@@ -305,13 +307,20 @@ fn walk_block(b: &mut Block, headings: bool, v: &mut impl Visitor) {
 
 fn walk_run(xs: &mut Vec<Inline>, v: &mut impl Visitor) {
     let old = std::mem::take(xs);
+    // the bases of the rubies of the source next to each other, one word (root ADR 0511)
+    let mut bases = String::new();
     for x in old {
+        if let Inline::Ruby { ruby, .. } = &x {
+            bases.push_str(&plain_text(&ruby.base));
+            xs.push(x);
+            continue;
+        }
+        if !bases.is_empty() {
+            v.ruby(&std::mem::take(&mut bases));
+        }
         match x {
             Inline::Text { span, text } => xs.extend(v.text(span, text)),
-            Inline::Ruby { span, segments } => {
-                v.ruby(&segments.iter().map(|s| plain_text(&s.base)).collect::<String>());
-                xs.push(Inline::Ruby { span, segments });
-            }
+            Inline::Ruby { .. } => xs.push(x),
             Inline::CharStyle { span, style, mut body } => {
                 if style != "code" {
                     walk_run(&mut body, v);
@@ -352,6 +361,9 @@ fn walk_run(xs: &mut Vec<Inline>, v: &mut impl Visitor) {
             }
             other => xs.push(other),
         }
+    }
+    if !bases.is_empty() {
+        v.ruby(&bases);
     }
 }
 

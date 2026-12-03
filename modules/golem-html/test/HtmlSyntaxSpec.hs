@@ -71,6 +71,7 @@ cfg0 =
       hcRubyGroupAlign = "space-between",
       hcRubyBaseSpacing = "center",
       hcRubyReadingStyle = Nothing,
+      hcRubyAdjacent = RubyAdjacentJukugo,
       hcRubyBaseTracking = 0,
       hcTcyTracking = 0,
       hcBreakKinds = Set.empty,

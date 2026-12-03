@@ -72,7 +72,7 @@ bibliographyNoteCitations documents =
       Note sp n _ blocks -> inNote sp FootnoteChannel n blocks
       Sidenote sp n _ blocks -> inNote sp SidenoteChannel n blocks
       Endnote sp n _ blocks -> inNote sp EndnoteChannel n blocks
-      Ruby _ _ segments -> concatMap (notesInlines . rsBase) segments
+      Ruby _ _ a -> notesInlines (raBase a)
       Kenten _ _ xs -> notesInlines xs
       Color _ _ xs -> notesInlines xs
       CharStyle _ _ xs -> notesInlines xs
@@ -108,7 +108,7 @@ citationsInlines = concatMap citation
     citation :: InlineF r -> [(SrcSpan, [CiteItem ()])]
     citation = \case
       Cite sp items -> [(sp, map void items)]
-      Ruby _ _ segments -> concatMap (citationsInlines . rsBase) segments
+      Ruby _ _ a -> citationsInlines (raBase a)
       Kenten _ _ xs -> citationsInlines xs
       Color _ _ xs -> citationsInlines xs
       CharStyle _ _ xs -> citationsInlines xs

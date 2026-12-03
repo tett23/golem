@@ -21,7 +21,7 @@ rubyGo :: List (String, String) -> List String -> String -> String -> Inlines ->
 rubyGo table seen rest acc out changed
   | String.length rest == 0 = (changed ? Just (out ++ flush acc) : Nothing, seen)
   | otherwise = case firstMatch table rest of {
-    Just (w, r) -> List.any (same w) seen ? rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed : rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ Inline.ruby w r) True
+    Just (w, r) -> List.any (same w) seen ? rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed : rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ Inline.ruby r (Inline.text w)) True
     Nothing -> rubyGo table seen (String.drop 1 rest) (acc ++ String.take 1 rest) out changed
   }
 

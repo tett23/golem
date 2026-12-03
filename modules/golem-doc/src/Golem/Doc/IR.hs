@@ -1,5 +1,4 @@
 {-# LANGUAGE DeriveFunctor #-}
-{-# LANGUAGE PatternSynonyms #-}
 
 {- | The semantic IR (golem-doc ADR 0001): evaluated content with no
 geometry. The canonical definition is schema/golem-doc.cddl; these types
@@ -58,7 +57,10 @@ module Golem.Doc.IR
     akiAbsoluteSp,
     Inline,
     InlineNoRuby,
-    RubySegment (RubySegment, rsBase, rsReading, rsOtherReading, rsOptions),
+    RubyAnnotation (..),
+    RubyAdjacent (..),
+    rubyAdjacentNames,
+    rubyRuns,
     RubyOptions (..),
     RubySide (..),
     RubyOverhangSide (..),
@@ -472,7 +474,8 @@ inside ruby is ruled out by the type.
 -}
 data InlineF r
   = Text !SrcSpan Text
-  | Ruby !SrcSpan !r [RubySegment]
+  | -- | a ruby: one base and one reading (root ADR 0511)
+    Ruby !SrcSpan !r !RubyAnnotation
   | Kenten !SrcSpan !(Maybe Text) [InlineF r]
   | Color !SrcSpan !Text [InlineF r]
   | CharStyle !SrcSpan !Text [InlineF r]
@@ -538,8 +541,10 @@ type Inline = InlineF ()
 
 type InlineNoRuby = InlineF Void
 
--- | Per-ruby overrides (root ADR 0379). Nothing keeps the style's choice.
-data RubySide = RubyBefore | RubyAfter | RubyBoth
+{- | Per-ruby overrides (root ADR 0379). Nothing keeps the style's choice.
+The reading on the other side is the annotation's (root ADR 0511).
+-}
+data RubySide = RubyBefore | RubyAfter
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 data RubyOverhangSide = RubyOverhangNone | RubyOverhangStart | RubyOverhangEnd | RubyOverhangBoth
@@ -561,21 +566,56 @@ data RubyOptions = RubyOptions
 defaultRubyOptions :: RubyOptions
 defaultRubyOptions = RubyOptions RubyBefore RubyOverhangBoth Nothing Nothing [] []
 
-data RubySegment = RubySegmentData
-  { rsBase :: [InlineNoRuby],
-    rsReading :: !(Maybe Text),
-    rsOtherReading :: !(Maybe Text),
-    rsOptions :: !RubyOptions
+{- | What a ruby holds (root ADR 0511): its base, its reading, the reading
+on the other side when it has one, and its overrides. The marks of kenten
+on the readings are in the overrides, one for each character.
+-}
+data RubyAnnotation = RubyAnnotation
+  { raBase :: [InlineNoRuby],
+    raReading :: !Text,
+    raOtherReading :: !(Maybe Text),
+    raOptions :: !RubyOptions
   }
   deriving stock (Eq, Show)
 
--- | The original constructor keeps existing source and plugin inputs valid.
-pattern RubySegment :: [InlineNoRuby] -> Maybe Text -> RubySegment
-pattern RubySegment base reading <- RubySegmentData base reading _ _
-  where
-    RubySegment base reading = RubySegmentData base reading Nothing defaultRubyOptions
+-- | How adjacent rubies are set, [composition.ruby] adjacent (root ADR 0511).
+data RubyAdjacent = RubyAdjacentJukugo | RubyAdjacentSeparate
+  deriving stock (Eq, Show, Enum, Bounded)
 
-{-# COMPLETE RubySegment #-}
+-- | The values of adjacent, by their names.
+rubyAdjacentNames :: [(Text, RubyAdjacent)]
+rubyAdjacentNames = [("jukugo", RubyAdjacentJukugo), ("separate", RubyAdjacentSeparate)]
+
+{- | The runs of rubies of a list of inlines (root ADR 0511), each of what
+the list holds projected to its inline: a ruby is in a run with the
+rubies next to it in the list, nothing between them, when adjacent is
+jukugo, both readings are not empty, and their overrides but the marks of
+kenten, and whether they have a reading on the other side, are the same.
+A run is set as one ruby of the segments of its rubies; every ruby is in
+a run, of one ruby when it is alone. What is not a ruby is Left.
+-}
+rubyRuns :: RubyAdjacent -> (a -> InlineF r) -> [a] -> [Either a [(a, SrcSpan, RubyAnnotation)]]
+rubyRuns adjacent inlineOf = go
+  where
+    go [] = []
+    go (x : rest) = case inlineOf x of
+      Ruby sp _ ann ->
+        let (run, rest') = extend ann rest
+         in Right ((x, sp, ann) : run) : go rest'
+      _ -> Left x : go rest
+    extend ann (y : rest)
+      | Ruby sp _ next <- inlineOf y,
+        joins ann next =
+          let (run, rest') = extend next rest
+           in ((y, sp, next) : run, rest')
+    extend _ rest = ([], rest)
+    joins a b =
+      adjacent == RubyAdjacentJukugo
+        && not (T.null (raReading a))
+        && not (T.null (raReading b))
+        && unmarked (raOptions a) == unmarked (raOptions b)
+        && isJust (raOtherReading a) == isJust (raOtherReading b)
+    unmarked o = o {roReadingKenten = [], roOtherKenten = []}
 
 -- | The shared tate-chu-yoko payload, retaining literal spelling or an exact value.
 data TcyContent = TcyLiteral !Text | TcyNumber !Rational
@@ -820,7 +860,7 @@ withoutAnchors :: [InlineF r] -> [InlineF r]
 withoutAnchors = concatMap $ \case
   IndexMark {} -> []
   ChannelItem {} -> []
-  Ruby sp r segs -> [Ruby sp r [s {rsBase = withoutAnchors (rsBase s)} | s <- segs]]
+  Ruby sp r a -> [Ruby sp r a {raBase = withoutAnchors (raBase a)}]
   Kenten sp s xs -> [Kenten sp s (withoutAnchors xs)]
   Color sp c xs -> [Color sp c (withoutAnchors xs)]
   CharStyle sp c xs -> [CharStyle sp c (withoutAnchors xs)]

@@ -97,7 +97,7 @@ nameErrors ctx is bs =
       Lang _ _ xs -> xs
       Resolved _ _ _ xs -> xs
       Distribute _ _ xs -> xs
-      Ruby _ _ segs -> concat [mapMaybe withRubyInline (rsBase g) | g <- segs]
+      Ruby _ _ a -> mapMaybe withRubyInline (raBase a)
       _ -> []
     withRubyInline :: InlineNoRuby -> Maybe Inline
     withRubyInline = \case

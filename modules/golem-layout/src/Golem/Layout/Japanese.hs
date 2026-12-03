@@ -157,6 +157,8 @@ data ComposeEnv = ComposeEnv
     ceRuby :: !RubyStyle,
     -- | the look of the reading of a ruby in a look, [composition.ruby] reading-style (docs/adr/0369)
     ceRubyReading :: Look -> Maybe Look,
+    -- | how adjacent rubies are set, [composition.ruby] adjacent (root ADR 0511)
+    ceRubyAdjacent :: !RubyAdjacent,
     -- | the number notation of vertical text when the source names none
     ceVerticalNumbers :: !VerticalNumbers,
     -- | the notation of a page reference in vertical text; Nothing sets the digits sideways (docs/adr/0118)
@@ -274,6 +276,7 @@ defaultComposeEnv fs =
       ceProtrusion = False,
       ceRuby = defaultRubyStyle fs,
       ceRubyReading = const Nothing,
+      ceRubyAdjacent = RubyAdjacentJukugo,
       ceVerticalNumbers = VerticalFixed StyleKanji,
       ceRefPageNumbers = Just (VerticalFixed StyleKanji),
       cePatterns = const Nothing,
@@ -412,9 +415,13 @@ citationLookup env sp items =
   (ceCitePiecesAt env >>= (\lookupAt -> lookupAt (ceCiteOrdinal env) sp items)) <|> ceCitePieces env sp items
 
 piecesAll :: ComposeEnv -> [Inline] -> [(Sourced, Piece)]
-piecesAll env xs = case ceCitePiecesAt env of
-  Nothing -> concatMap (piecesOf env) xs
-  Just _ -> concatMap (uncurry piecesOf) (citationEnvironments env xs)
+piecesAll env xs = concatMap one (rubyRuns (ceRubyAdjacent env) snd (citationEnvironments env xs))
+  where
+    one = \case
+      Left (here, inl) -> piecesOf here inl
+      -- a run of rubies set as one (root ADR 0511)
+      Right run@(((here, _), _, _) : _) -> rubyRunPieces here [(sp, a) | (_, sp, a) <- run]
+      Right [] -> []
 
 -- | Display text before line breaking, including resolved numbers and only the base of ruby.
 displayedInlines :: ComposeEnv -> [Inline] -> Text
@@ -744,12 +751,15 @@ structured env inls =
            in (NodeElem RoleLabel (maybe inner (\t -> [NodeLink t labelled inner]) link) : after : ns2, joinShys (ps1 <> ps2))
 
 walkAll :: ComposeEnv -> LeafState -> [Inline] -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
-walkAll env st0 xs = case ceCitePiecesAt env of
-  Nothing -> foldl' step (st0, [], []) (zip xs (textEdges env xs))
-  Just _ -> foldl' stepAt (st0, [], []) (zip (citationEnvironments env xs) (textEdges env xs))
+walkAll env st0 xs = foldl' step (st0, [], []) (rubyRuns (ceRubyAdjacent env) (snd . fst) (zip (citationEnvironments env xs) (textEdges env xs)))
   where
-    step (st, ns, ps) (inl, e) = let (st', ns', ps') = walk env {ceTextEdges = e} st inl in (st', ns <> ns', ps <> ps')
-    stepAt (st, ns, ps) ((here, inl), e) = let (st', ns', ps') = walk here {ceTextEdges = e} st inl in (st', ns <> ns', ps <> ps')
+    step (st, ns, ps) item =
+      let (st', ns', ps') = case item of
+            Left ((here, inl), e) -> walk here {ceTextEdges = e} st [] inl
+            -- a run of rubies set as one (root ADR 0511), from its first
+            Right run@((((here, inl), e), _, _) : _) -> walk here {ceTextEdges = e} st [(sp, a) | (_, sp, a) <- run] inl
+            Right [] -> (st, [], [])
+       in (st', ns <> ns', ps <> ps')
 
 {- | The edges of each of inlines (docs/adr ADR 0283): whether the nearest
 character before it and the nearest after it in the run of the characters
@@ -829,8 +839,8 @@ freshLeaf :: LeafState -> (LeafState, InlineNode)
 freshLeaf (LeafState next _ seen) = (LeafState (next + 1) next seen, NodeLeaf next)
 
 -- | The pieces and the structure of one inline.
-walk :: ComposeEnv -> LeafState -> Inline -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
-walk env st@(LeafState next cur seen) inl = case inl of
+walk :: ComposeEnv -> LeafState -> [(SrcSpan, RubyAnnotation)] -> Inline -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
+walk env st@(LeafState next cur seen) run inl = case inl of
   Color _ _ xs -> walkAll restyledEnv st xs
   CharStyle _ _ xs
     -- code inside text that is not code is an element (docs/adr ADR 0183)
@@ -846,7 +856,7 @@ walk env st@(LeafState next cur seen) inl = case inl of
   Kenten _ sh xs -> walkAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} st xs
   -- a language span is an element of its language (docs/adr ADR 0187)
   Lang _ l xs -> element (RoleLang l) (\st' -> walkAll env {ceLook = lk {lkLang = Just l}} st' xs)
-  Ruby _ _ segs -> rubySegments segs
+  Ruby sp _ a -> rubySegments (if null run then [(sp, a)] else run)
   Note sp num _ body ->
     let k = Map.findWithDefault 0 sp seen
         -- the mark a link to the body of its note, keyed by its place among the notes of its span (docs/adr/0267)
@@ -959,32 +969,23 @@ walk env st@(LeafState next cur seen) inl = case inl of
           LeafState n1 _ sn1 = st1
           (st2, after) = freshLeaf (LeafState n1 c sn1)
        in (st2, [NodeElem role (NodeLeaf n : ns), after], ps)
-    {- each segment with a reading is a Ruby of its base and reading, the
-    reading the leaf after the base; a segment without one is content -}
-    rubySegments segs =
-      let go (s, ns, ps) (seg, segPieces) = case rsReading seg of
-            Just _ ->
-              let LeafState n c sn = s
-                  -- Keep n+1 for the reading, independently of the references in RB.
-                  (nextLeaf, _, baseNodes, owners) = rubyBase n (n + 2) (rsBase seg)
-                  (s', after) = freshLeaf (LeafState nextLeaf c sn)
-                  assign (src, PRuby look kind base looks reading) =
-                    (n, src, PRuby look kind base (if null baseNodes then looks else zipWith own looks owners) reading)
-                  assign (src, other) = (n, src, other)
-               in (s', ns <> [NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem RoleRubyText [NodeLeaf (n + 1)]], after], ps <> map assign segPieces)
-            {- the references of a segment without a reading are References in
-            the content around the ruby, as outside a ruby (docs/adr/0393) -}
-            Nothing ->
-              let LeafState n c sn = s
-                  (nextLeaf, lastLeaf, baseNodes, owners) = rubyBase c n (rsBase seg)
-                  assign (src, PRuby look kind base looks reading) =
-                    (c, src, PRuby look kind base (if null baseNodes then looks else zipWith own looks owners) reading)
-                  assign (src, other) = (c, src, other)
-               in (LeafState nextLeaf lastLeaf sn, ns <> baseNodes, ps <> map assign segPieces)
-       in let groups = chunks (piecesOf env inl)
-              effective = case (segs, groups) of
-                (first : _ : _, [_]) -> [first {rsBase = concatMap rsBase segs, rsReading = Just (T.concat [fromMaybe "" (rsReading seg) | seg <- segs])}]
-                _ -> segs
+    {- each ruby of a run (root ADR 0511) is a Ruby of its base and reading,
+    the reading the leaf after the base; a run set as one group ruby is one -}
+    rubySegments rubies =
+      let go (s, ns, ps) (a, segPieces) =
+            let LeafState n c sn = s
+                -- Keep n+1 for the reading, independently of the references in RB.
+                (nextLeaf, _, baseNodes, owners) = rubyBase n (n + 2) (raBase a)
+                (s', after) = freshLeaf (LeafState nextLeaf c sn)
+                assign (src, PRuby look kind base looks reading) =
+                  (n, src, PRuby look kind base (if null baseNodes then looks else zipWith own looks owners) reading)
+                assign (src, other) = (n, src, other)
+             in (s', ns <> [NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem RoleRubyText [NodeLeaf (n + 1)]], after], ps <> map assign segPieces)
+          annotations = map snd rubies
+       in let groups = chunks (rubyRunPieces env rubies)
+              effective = case (annotations, groups) of
+                (first : _ : _, [_]) -> [first {raBase = concatMap raBase annotations, raReading = T.concat (map raReading annotations)}]
+                _ -> annotations
            in foldl' go (st, [], []) (zip effective groups)
     own look (k, link) = look {lkRubyBaseLeaf = Just k, lkLink = link <|> lkLink look}
     rubyBase initial nextLeaf = foldl' visit (nextLeaf, initial, [], [])
@@ -1145,7 +1146,7 @@ piecesOf env inl = case inl of
   Resolved _ _ _ xs -> piecesAll env xs
   -- the shape is a look of the characters inside; the inner kenten wins (golem-driver ADR 0019)
   Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
-  Ruby sp _ segs -> at sp (rubyPieces env segs)
+  Ruby sp _ a -> rubyRunPieces env [(sp, a)]
   Tcy sp content -> at sp (tcyPieces env content)
   Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPieces lk t)
   Warichu sp t ->
@@ -1640,29 +1641,38 @@ numberPieces env q style
     n = numerator q
     lk = ceLook env
 
-{- | Ruby: half-size reading above the base. Several segments, or one
-base character, are mono ruby; one segment over several characters is a
-group ruby (golem-layout ADR 0009). Mono ruby may break between bases.
-The width is decided with the neighbours ('itemsFor').
+{- | The pieces of a run of rubies set as one (root ADR 0511), at the span
+of its first ruby, as one ruby of their segments was.
 -}
-rubyPieces :: ComposeEnv -> [RubySegment] -> [Piece]
+rubyRunPieces :: ComposeEnv -> [(SrcSpan, RubyAnnotation)] -> [(Sourced, Piece)]
+rubyRunPieces env run = case run of
+  (sp, _) : _ -> map (((ceSizeSource env, sp), const (spanStart sp)),) (rubyPieces env (map snd run))
+  [] -> []
+
+{- | Ruby: half-size reading above the base. The rubies of a run of two or
+more, or of one base character, are mono ruby; one ruby over several
+characters is a group ruby (golem-layout ADR 0009, root ADR 0511). Mono
+ruby may break between bases. The width is decided with the neighbours
+('itemsFor').
+-}
+rubyPieces :: ComposeEnv -> [RubyAnnotation] -> [Piece]
 rubyPieces env segs
-  | length parts > 1 && all (isJust . rsReading) segs && any tooLong parts && totalReading > totalBase =
+  | length parts > 1 && any tooLong parts && totalReading > totalBase =
       let firstLook = case parts of (look, _, _, _) : _ -> look; [] -> lk
           other = T.concat [fromMaybe "" (lkRubyOtherReading look) | (look, _, _, _) <- parts]
-          groupedLook = firstLook {lkRubyOtherReading = if roSide (lkRubyOptions firstLook) == RubyBoth then Just other else Nothing, lkRubyOptions = (lkRubyOptions firstLook) {roReadingKenten = concat [take (maybe 0 T.length reading) (roReadingKenten (lkRubyOptions look) <> repeat Nothing) | (look, _, _, reading) <- parts], roOtherKenten = concat [take (maybe 0 T.length (lkRubyOtherReading look)) (roOtherKenten (lkRubyOptions look) <> repeat Nothing) | (look, _, _, _) <- parts]}}
+          groupedLook = firstLook {lkRubyOtherReading = if isJust (lkRubyOtherReading firstLook) then Just other else Nothing, lkRubyOptions = (lkRubyOptions firstLook) {roReadingKenten = concat [take (maybe 0 T.length reading) (roReadingKenten (lkRubyOptions look) <> repeat Nothing) | (look, _, _, reading) <- parts], roOtherKenten = concat [take (maybe 0 T.length (lkRubyOtherReading look)) (roOtherKenten (lkRubyOptions look) <> repeat Nothing) | (look, _, _, _) <- parts]}}
        in [PRuby groupedLook GroupRuby (T.concat [base | (_, base, _, _) <- parts]) (concat [looks | (_, _, looks, _) <- parts]) (Just (T.concat [fromMaybe "" reading | (_, _, _, reading) <- parts]))]
   | otherwise = concat (zipWith piece [0 :: Int ..] parts)
   where
     lk = (ceLook env) {lkKenten = Nothing}
     parts =
-      [ let opts = rsOptions seg
+      [ let opts = raOptions seg
             inheritMarks reading marks = case lkKenten (ceLook env) of
               Nothing -> marks
               Just shape -> take (maybe 0 T.length reading) (map (Just . fromMaybe (kentenShapeName shape)) (marks <> repeat Nothing))
-            styled = lk {lkRubyOptions = opts {roReadingKenten = inheritMarks (rsReading seg) (roReadingKenten opts), roOtherKenten = inheritMarks (rsOtherReading seg) (roOtherKenten opts)}, lkRubyOtherReading = rsOtherReading seg}
-            chars = concatMap (baseChars env styled) (rsBase seg)
-         in (styled, T.concat (map fst chars), map snd chars, rsReading seg)
+            styled = lk {lkRubyOptions = opts {roReadingKenten = inheritMarks (Just (raReading seg)) (roReadingKenten opts), roOtherKenten = inheritMarks (raOtherReading seg) (roOtherKenten opts)}, lkRubyOtherReading = raOtherReading seg}
+            chars = concatMap (baseChars env styled) (raBase seg)
+         in (styled, T.concat (map fst chars), map snd chars, Just (raReading seg))
       | seg <- segs
       ]
     widths (look, base, looks, reading) =

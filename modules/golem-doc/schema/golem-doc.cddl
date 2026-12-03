@@ -58,9 +58,8 @@ inlines = [* inline]
 inlines-no-ruby = [* inline-no-ruby]
 
 inline = ruby / inline-no-ruby
-ruby = [4, span, [+ ruby-segment]]
-ruby-segment = [base: inlines-no-ruby, reading: tstr / null, ? (other-reading: tstr / null, options: ruby-options)]
-ruby-options = [side: 0..2, overhang-side: 0..3, size: ruby-size / null, align: tstr / null, reading-kenten: [* tstr / null], other-kenten: [* tstr / null]]
+ruby = [4, span, base: inlines-no-ruby, reading: tstr, other-reading: tstr / null, options: ruby-options] ; one base and one reading (root ADR 0511)
+ruby-options = [side: 0..1, overhang-side: 0..3, size: ruby-size / null, align: tstr / null, reading-kenten: [* tstr / null], other-kenten: [* tstr / null]]
 ruby-size = [0, int64] / [1, rational]
 
 inline-no-ruby =

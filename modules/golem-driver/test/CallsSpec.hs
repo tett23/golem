@@ -262,7 +262,7 @@ callsTests =
       testCase "a filter of a .emet, with a ruby in a ruby, is E06104 at the top of the file"
         $ withBook
           [("a.gm", "本文。\n")]
-          [("functions/f.emet", "pub filter nest :: Blocks -> Blocks\nnest bs = bs ++ Block.paragraph [Inline.Ruby [Inline.RubySegment (Inline.ruby \"a\" \"b\") Nothing]]\n")]
+          [("functions/f.emet", "pub filter nest :: Blocks -> Blocks\nnest bs = bs ++ Block.paragraph [Inline.Ruby (Inline.RubyAnnotation (Inline.ruby \"b\" (Inline.text \"a\")) \"c\" Nothing)]\n")]
           "[[filters]]\nfunction = \"functions/f.emet\"\nfilter = \"nest\"\nfiles = [\"a.gm\"]\n"
         $ \tmp -> do
           e <- evaluated tmp

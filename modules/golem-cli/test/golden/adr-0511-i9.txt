@@ -1,0 +1,48 @@
+[ruby: 東/京|とう/きょう]
+  ruby 東 とう - [] [] before RubyOverhangBoth Nothing Nothing
+  ruby 京 きょう - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby side=both: 東/京|とう/きょう|Tō/kyō]
+  ruby 東 とう Tō [] [] before RubyOverhangBoth Nothing Nothing
+  ruby 京 きょう kyō [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: お/父/さん|/とう/]
+  ruby 父 とう - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 五月雨|さみだれ]
+  ruby 五月雨 さみだれ - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 漢字|]
+  ruby 漢字  - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby side=after size=0.5zw align=start overhang-side=none: 東/京|とう/きょう]
+  ruby 東 とう - [] [] after RubyOverhangNone Just (RubySizeRelative (1 % 2)) Just "start"
+  ruby 京 きょう - [] [] after RubyOverhangNone Just (RubySizeRelative (1 % 2)) Just "start"
+[ruby: 東|[kenten: とう]]
+  ruby 東 とう - [Just "sesame",Just "sesame"] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 東/京|[kenten shape=dot: とう]/きょう]
+  ruby 東 とう - [Just "dot",Just "dot"] [] before RubyOverhangBoth Nothing Nothing
+  ruby 京 きょう - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby side=both: 東|とう|[kenten: East]]
+  ruby 東 とう East [] [Just "sesame",Just "sesame",Just "sesame",Just "sesame"] before RubyOverhangBoth Nothing Nothing
+[ruby: [bold: 東]/京|とう/きょう]
+  ruby <bold>東</bold> とう - [] [] before RubyOverhangBoth Nothing Nothing
+  ruby 京 きょう - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 東京タワー|Tokyo Tower]
+  ruby 東京タワー Tokyo Tower - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 字|"か\\な"]
+  ruby 字 "か\な" - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: a\/b|えー]
+  ruby a/b えー - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 漢字|かん\/じ]
+  ruby 漢字 かん/じ - [] [] before RubyOverhangBoth Nothing Nothing
+[ruby: 第##1##|だいいち]
+  ruby 第#1 % 1 だいいち - [] [] before RubyOverhangBoth Nothing Nothing
+前[ruby: 東/京|とう/きょう]後
+  ruby 東 とう - [] [] before RubyOverhangBoth Nothing Nothing
+  ruby 京 きょう - [] [] before RubyOverhangBoth Nothing Nothing
+[index reading=くみはん: 組版]
+  index 組版 くみはん IndexPoint
+[index reading=くみはん/わぶん: 組版/和文]
+  index 組版|和文 くみはん|わぶん IndexPoint
+[index reading=わぶんくみはん see=組版/和文組版: 和文組版]
+  index 和文組版 わぶんくみはん see 組版|和文組版
+[index reading=くみはん/わぶん range=begin: 組版/和文]
+  index 組版|和文 くみはん|わぶん IndexRangeBegin
+[index reading=えー: a\/b]
+  index a/b えー IndexPoint

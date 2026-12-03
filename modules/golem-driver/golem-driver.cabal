@@ -250,6 +250,7 @@ test-suite golem-driver-output-test
   -- the modules of golem-evaluate that the tests import (root ADR 0434)
   build-depends:    golem-evaluate
   other-modules:
+    RubyAdjacentSpec
     BibliographyExamplesSpec
     BookLanguageSpec
     BuildSpec
