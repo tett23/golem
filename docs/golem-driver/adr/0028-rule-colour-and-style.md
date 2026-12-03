@@ -1,6 +1,6 @@
 # ADR 0028: 罫線の色と線の種類
 
-Status: accepted
+Status: superseded [{"part":"PDF の描き方","by":["docs/adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md"],"kind":"supplement"}]
 
 ## 文脈
 
