@@ -4,12 +4,16 @@ their length, the gap a least space before the next grid line.
 -}
 module FigureCaptionPlacementSpec (tests) where
 
+import Data.Containers.ListUtils (nubOrd)
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Doc.IR (FigureCaptionPosition (..))
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Look (Look (..))
+import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.Syntax (DiagnosticCode (..), diagCode)
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..))
+import Golem.Typeset.Flow.Types (FigurePart (..))
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -77,9 +81,33 @@ tests =
       testCase "root ADR 0509: with title-format, number-style takes the number at {number} alone" $ do
         let colored = "\n[color.swatches]\nred = { cmyk = [0, 100, 100, 0] }\n\n[character-styles.num]\ncolor = \"red\"\n"
         styled <- captionColors "number-style = \"num\"\n" (colored <> "\n[paragraph-styles.caption]\ntitle-format = \"{number}: {title}\"\n")
-        T.concat [t | (t, Just _) <- styled] @?= "F1"
+        T.concat [t | (t, Just _) <- styled] @?= "F1",
+      testCase "root ADR 0509 I2: split=2 places two parts of the image in order, the caption with the last" $ do
+        img <- tinyImage
+        -- 240pt by 360pt, the column 445pt: two parts of 180pt after 4 lines of text
+        (_, pl) <- layoutOk horizontal24 (longPara 8 <> figureWith " split=2" <> longPara 2) img
+        let parts = placedParts pl
+        map (fmap fprIndex . pfPart . snd) parts @?= [Just 0, Just 1]
+        map (pfAcross . snd) parts @?= [180 * pt, 180 * pt]
+        map (null . pfCaption . snd) parts @?= [True, False]
+        assertBool (show (map fst parts)) (and (zipWith (<) (map fst parts) (drop 1 (map fst parts)))),
+      testCase "root ADR 0509 I2: split with the caption above puts the caption with the first part" $ do
+        img <- tinyImage
+        (_, pl) <- layoutOk horizontal24 (figureWith " split=3 caption-position=above" <> longPara 2) img
+        map (null . pfCaption . snd) (placedParts pl) @?= [False, True, True],
+      testCase "root ADR 0509 I2: split=2 of an image no column holds shrinks the whole image once, with one G07039" $ do
+        img <- tinyImage
+        -- 10 lines of 15pt: 145pt a column, 135pt with the caption line of the last part; the image 240pt by 360pt
+        (_, pl) <- layoutOk (replaceIn "lines = 30" "lines = 10" horizontal24) (figureWith " split=2" <> longPara 2) img
+        let parts = placedParts pl
+        length parts @?= 2
+        assertBool (show (map (pfAcross . snd) parts)) (all ((<= 135 * pt) . pfAcross . snd) parts)
+        length (nubOrd (map (pfAlong . snd) parts)) @?= 1
+        filter (== DiagnosticCode "G07039") (map diagCode (plNotices pl)) @?= [DiagnosticCode "G07039"]
     ]
   where
+    -- the figures of a layout by the place of their slots: page, column and grid line
+    placedParts pl = [((poNumber p, poColumn p, slot), pf) | p <- gridPages pl, (slot, SFigure fid) <- poSlots p, Just pf <- [Map.lookup fid (plFigures pl)]]
     captionColors figures extra = do
       img <- tinyImage
       (_, pl) <- layoutOk (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24 <> extra) (figureWith " width=8zw" <> longPara 2) img
