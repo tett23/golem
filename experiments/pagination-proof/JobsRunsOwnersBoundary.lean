@@ -47,7 +47,7 @@ def bareCases : List (String × Flow × Bool) :=
    ("a box of a paragraph", .boxed 0 0 0 [para 1], false), ("a box of a space", .boxed 0 0 0 [space], true),
    ("a book part", .bookPart .page [1] [para 1], false), ("a space", space, true), ("a section start", sect, true),
    ("a keep", keepN, true), ("a break", .brk .column, true), ("a blank", .blank 1, true),
-   ("a need", .needLines 2, true), ("an adjustment", .adjustLines 1, true), ("no break", .noBreak, true),
+   ("a need", .needLines 2, true), ("an adjustment", .adjustLines 1, true), ("a master", .master 4, true), ("no break", .noBreak, true),
    ("no break of lines", .noBreakLines 2, true), ("a switch of columns", .switchColumns 2, true),
    ("a restore of columns", .restoreColumns, true), ("a heading", .heading false 0 [line 1, line 2], false),
    ("a ruled block", .ruled (ruledOf [line 1] none), false),

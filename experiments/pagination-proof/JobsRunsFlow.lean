@@ -62,6 +62,7 @@ def flowIds : Flow → List Nat
   | .brk _ => []
   | .needLines _ => []
   | .adjustLines _ => []
+  | .master _ => []
   | .noBreak => []
   | .noBreakLines _ => []
   | .keepNext _ _ => []

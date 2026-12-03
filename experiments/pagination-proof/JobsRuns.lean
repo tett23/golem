@@ -40,12 +40,12 @@ theorem prefixStep_causal (e : Env) (following : List Flow) :
     | ok s => exact prefixStep_causal e following rest s
 
 /-- The flows `besideControlFlow` gives (`FSpace`, `FBreak`, `FNoBreak`,
-    `FNoBreakLines`, `FNeedLines`, `FAdjustLines`, `FBlank`, `FKeepNext`)
-    and the start break a paragraph beside a figure begins with
+    `FNoBreakLines`, `FNeedLines`, `FAdjustLines`, `FBlank`, `FKeepNext`,
+    `FMaster`) and the start break a paragraph beside a figure begins with
     (`FSection`). -/
 def isControl : Flow → Bool
   | .space _ | .brk _ | .noBreak | .noBreakLines _ | .needLines _ | .adjustLines _ | .blank _
-  | .keepNext _ _ | .start _ => true
+  | .keepNext _ _ | .master _ | .start _ => true
   | _ => false
 
 /-- Controls place no lines and no figures. -/

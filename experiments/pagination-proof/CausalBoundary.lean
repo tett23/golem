@@ -53,7 +53,7 @@ partial def firstNeed (separator capacity : Int) (hasNotes : Bool) (wanted : Nat
     ((vs.take count).join.length : Int) * pitch + following
   | .space s :: rest => s + firstNeed separator capacity hasNotes wanted rest
   | .blank n :: rest => (n : Int) * pitch + firstNeed separator capacity hasNotes wanted rest
-  | .needLines _ :: rest | .adjustLines _ :: rest | .noBreak :: rest
+  | .needLines _ :: rest | .adjustLines _ :: rest | .master _ :: rest | .noBreak :: rest
   | .noBreakLines _ :: rest | .keepNext _ _ :: rest => firstNeed separator capacity hasNotes wanted rest
   | .figure _ e :: _ => e
   | .wrapped _ e _ :: _ => e

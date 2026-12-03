@@ -288,7 +288,9 @@ Lean は任意の整数の段容量、予約行数、区切り行数で、繰り
 待機する図版は直前の指定行数や行アキを消費しない。
 `I5_all_measured_flows_eof` はその実行列について、入れ子の箱と原稿末尾の処理を含めて図版が原稿順に一度ずつ出ることを示す。
 `MeasuredFlow` は本文の操作列を引数として受け取り、操作列を Haskell の `step` から作るモデルは「格子モードの改ページ全体のモデル」の節の `Whole.lean` にある。
-今の `FlowAt` には、この 22 種のほかに `FNoBreakLines` と `FBookPart` があり、この 2 種は `MeasuredFlow` に含めず、`Whole.lean` の `Flow` で扱う。
+今の `FlowAt` には、この 22 種のほかに `FNoBreakLines`、`FBookPart`、`FMaster` がある。
+`FNoBreakLines` と `FBookPart` は `MeasuredFlow` に含めず、`Whole.lean` の `Flow` で扱う。
+`FMaster` は、`MeasuredFlow` にも `Whole.lean` の `Flow` にも含めない（「自由な配置のモデル」の節）。
 [root ADR 0398](https://github.com/tett23/golem/blob/0d20d3e2e445d69aa576ec97615a51c31114ceec/docs/adr/0398-styled-separators-in-manuscripts.md) で加わった `USeparator` からのフロー生成と G07134 を返す後処理は、「区切りのモデル」の節で扱う。
 
 段落と詩節の通常の分割では、`splitAtBreak` が先頭と末尾に必要な行数を満たす最大の部分を選ぶことを `I3_kept_break_is_largest` が示す。
@@ -816,9 +818,18 @@ PR #1133 は、後続ブロックの最初の部分をそのブロック自身�
 除いた項目は出力の付帯情報で、どの段に何を置くかの判断には使わない。
 `check.sh` は `Physical.lean` に `partial`、`sorry`、`axiom` などがないことを確かめ、ファイルを検査する。
 
-モデルが扱うフローは、段落、続きの段落、図版、回した図版、スペース、行アキ、改段と改ページ（奇数ページと偶数ページの改ページを含む）、`need-lines`、`page-lines`（`FAdjustLines`）、`no-break`、行数を指定した `no-break`、`keep-with-next`、本文の行を持つ罫線つきのブロック（`RuledLines`）、見出しの罫線つきのブロック（`RuledHeading`）、回り込み図版（`FWrapped`）、表（`FTable`）、箱（`FBoxed`）、本の部（`FBookPart`）、節の開始（`FSection`）、段組みの切り替えと戻し（`FSwitchColumns`、`FRestoreColumns`）、見出し（`FHeading`）、定義の項（`FDefTerm`）、詩（`FStanza`）、コード（`FCode`）である。
+モデルが扱うフローは、段落、続きの段落、図版、回した図版、スペース、行アキ、改段と改ページ（奇数ページと偶数ページの改ページを含む）、`need-lines`、`page-lines`（`FAdjustLines`）、`no-break`、行数を指定した `no-break`、`keep-with-next`、本文の行を持つ罫線つきのブロック（`RuledLines`）、見出しの罫線つきのブロック（`RuledHeading`）、回り込み図版（`FWrapped`）、表（`FTable`）、箱（`FBoxed`）、本の部（`FBookPart`）、節の開始（`FSection`）、段組みの切り替えと戻し（`FSwitchColumns`、`FRestoreColumns`）、見出し（`FHeading`）、定義の項（`FDefTerm`）、詩（`FStanza`）、コード（`FCode`）、マスターフレームの指定（`FMaster`）である。
 コードの部分のスロット（`SCode`）は、Haskell の最初の行と行の数の代わりに行の id の列を持つ。
 コードの行の数ごとの格子の行数は、`Code.hs` の `codeSpan` が返す値の列として `Flow.code` の引数（`spans`）に取る。
+
+マスターフレームの指定（`FMaster`、[root ADR 0530](../../docs/adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）は、`Flow.master` に写したが、段の長さの変更を写さない。
+`Paginate/Physical.hs` の `placeNext` は、`FMaster` で何も置かず、今のページか次のページの段の長さ（`psCapacity` と `psNextCapacity`）を `masterExtent` で決める。
+写しは段の長さを `Env.capacity` に固定するので、`Flow.master` は状態を変えず、待つ罫線（`join`）も残す。
+`followingRows`、`keepAhead`、`fitsFollowing`、`CausalBoundary.lean` の `firstNeed` が `FMaster` を読み飛ばすことは写した。
+`FMaster` は `besideControlFlow` が返す制御のフローなので、`JobsRuns.isControl` に含め、行も図版も置かない（`control_text`）。
+格子モードの `Paginate.hs` も `FMaster` で段の行数を変えるが（`masterLines`）、`Whole.lean` は `FMaster` を写さない。
+照合の入力のフローと原稿は、`FMaster` も `@master` も含まない。
+
 見出しは一つのスロット（`SHeading`）に置き、`I5_paginate_text` では見出しの最初の行の id を一つだけ数える。
 脚注は、行ごとの脚注の分割（`splitNotes`）、次の段への繰り越し（`carryInto` と `splitCarried`）、区切りの長さを含めて写した。
 罫線つきのブロックは、前のブロックと罫線の領域を共有する配置（`psJoin`）、共有をやめて次の段へ送る配置（`placeRuledKeeping` と `flushPendingRule`）を含めて写した。

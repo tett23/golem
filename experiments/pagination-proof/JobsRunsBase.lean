@@ -30,6 +30,7 @@ inductive UnitKind where
   | blank (n : Nat)
   | keepNext (sp n : Nat)
   | heldNeedLines
+  | master (k : Nat)
   | other
 
 /-- `besideControlFlow`. -/
@@ -43,6 +44,7 @@ def besideControlFlow : UnitKind → Option (List Flow)
   | .blank n => some [.blank n]
   | .keepNext sp n => some [.keepNext n sp]
   | .heldNeedLines => some []
+  | .master k => some [.master k]
   | .other => none
 
 /-- `controlsBetween`: the flows `besideControlFlow` gives the units from
