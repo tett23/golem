@@ -89,6 +89,8 @@ module Golem.Project.Style.Types
     runningRefs,
     RunningHeadDef (..),
     MasterDef (..),
+    resolveMasters,
+    basedOnCycles,
     FrameXFrom (..),
     FrameWrap (..),
     FrameDef (..),
@@ -150,12 +152,13 @@ import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Foldable (asum, toList)
-import Data.List (find)
+import Data.List (find, nub)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Bibliography.Style qualified as Bib
@@ -1293,9 +1296,58 @@ data MasterDef = MasterDef
     -- | the text frames the master page puts on its pages, in the order written (root ADR 0438)
     mdFrames :: ![Text],
     -- | the paths of [paths] the master page puts on its pages, in the order written (root ADR 0525)
-    mdPaths :: ![Text]
+    mdPaths :: ![Text],
+    -- | the master page whose items it takes over, as written (root ADR 0530)
+    mdBasedOn :: !(Maybe Text),
+    -- | the frame of its frames the body of its pages goes into, the master frame (root ADR 0530)
+    mdBodyFrame :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
+
+{- | The master pages with what they take over from their parents (root
+ADR 0530): a master page has the running head, the folio and the body
+frame of its parent that it does not write itself, and the frames and
+the paths of its parent, then those of its own the parent does not have.
+A parent may have a parent. A based-on that names no master page, or one
+of a cycle of based-on ('basedOnCycles'), is taken as not written.
+-}
+resolveMasters :: Map Text MasterDef -> Map Text MasterDef
+resolveMasters defs = Map.mapWithKey (\name _ -> resolve name) defs
+  where
+    cycled = Set.fromList (basedOnCycles defs)
+    -- a chain outside the cycles ends, so the recursion does
+    resolve name = case Map.lookup name defs of
+      Nothing -> MasterDef Nothing Nothing Nothing [] [] Nothing Nothing
+      Just md
+        | Set.member name cycled -> md
+        | Just p <- mdBasedOn md, Map.member p defs -> inherit md (resolve p)
+        | otherwise -> md
+    inherit own parent =
+      own
+        { mdRunningHead = mdRunningHead own <|> mdRunningHead parent,
+          mdFolio = if isJust (mdFolio own) then mdFolio own else mdFolio parent,
+          mdFolioCharacterStyle = if isJust (mdFolio own) then mdFolioCharacterStyle own else mdFolioCharacterStyle parent,
+          mdFrames = after (mdFrames parent) (mdFrames own),
+          mdPaths = after (mdPaths parent) (mdPaths own),
+          mdBodyFrame = mdBodyFrame own <|> mdBodyFrame parent
+        }
+    after first more = first <> [n | n <- nub more, n `notElem` first]
+
+{- | The master pages whose based-on leads back to themselves (root ADR
+0530), by name in order: each of a cycle of based-on.
+-}
+basedOnCycles :: Map Text MasterDef -> [Text]
+basedOnCycles defs = [name | name <- Map.keys defs, returns name]
+  where
+    returns name = go [] (next name)
+      where
+        go seen = \case
+          Nothing -> False
+          Just n
+            | n == name -> True
+            | n `elem` seen -> False
+            | otherwise -> go (n : seen) (next n)
+    next n = Map.lookup n defs >>= mdBasedOn >>= \p -> if Map.member p defs then Just p else Nothing
 
 {- | Where the x of a text frame is measured from (root ADR 0438): the left
 edge of the trimmed page, the edge at the spine (towards the fore-edge)
@@ -1914,7 +1966,10 @@ data Style = Style
     stFigureTitleStyle :: !(Maybe Text),
     stIntent :: !(Maybe FilePath),
     stSwatches :: !(Map Text Swatch),
+    -- | the master pages with what they take over from their parents (root ADR 0530, 'resolveMasters')
     stMasters :: !(Map Text MasterDef),
+    -- | the master pages as written, which the checks of the style read (root ADR 0530)
+    stMasterDefs :: !(Map Text MasterDef),
     -- | the text frames by their names (root ADR 0438)
     stFrames :: !(Map Text FrameDef),
     -- | the line styles and the paths by their names (root ADR 0525)
@@ -1987,6 +2042,7 @@ defaultStyle =
       stIntent = Nothing,
       stSwatches = Map.empty,
       stMasters = Map.empty,
+      stMasterDefs = Map.empty,
       stFrames = Map.empty,
       stLineStyles = Map.empty,
       stPaths = Map.empty,
@@ -2698,9 +2754,12 @@ instance FromValue MasterDef where
     fo <- optKey "folio"
     frames <- fromMaybe [] <$> optKey "frames"
     paths <- fromMaybe [] <$> optKey "paths"
+    -- the parent and the master frame (root ADR 0530)
+    basedOn <- optKey "based-on"
+    bodyFrame <- optKey "body-frame"
     let pc (PosContent a b _) = (a, b)
         cs (PosContent _ _ n) = n
-    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames paths)
+    pure (MasterDef rh (pc <$> fo) (fo >>= cs) frames paths basedOn bodyFrame)
 
 {- | A text frame (root ADR 0438). A width or a height of 0 is wrong at its
 value; the path is read in its unit. Which keys of the shape are written
@@ -3231,7 +3290,8 @@ instance FromValue Style where
           stFigureTitleStyle = ftstyle,
           stIntent = T.unpack <$> intent,
           stSwatches = swatches,
-          stMasters = masters,
+          stMasters = resolveMasters masters,
+          stMasterDefs = masters,
           stFrames = frames,
           stLineStyles = lineStyles,
           stPaths = paths,

@@ -95,6 +95,9 @@ tomlTests =
               includingNamed "root ADR 0400 A4: complete physical and central master positions" "style.toml" "[masters.default.folio]\nposition = ▮" ["\"top-left\"", "\"top-right\"", "\"bottom-left\"", "\"bottom-right\"", "\"top-center\"", "\"bottom-center\""] []
             ],
           exactly "style.toml" "[page]\nbinding = \"▮" ["right", "left"],
+          -- the parent of a master page and its master frame (root ADR 0530)
+          exactlyNamed "root ADR 0530: based-on of a master page completes the other master pages" "style.toml" "[masters.a]\n[masters.b]\nbased-on = ▮" ["\"a\""],
+          exactlyNamed "root ADR 0530: body-frame of a master page completes the frames" "style.toml" "[frames.x]\n[frames.y]\n[masters.a]\nbody-frame = \"▮" ["x", "y"],
           exactly "style.toml" "[character-styles.em]\nsynthetic-bold = ▮" ["true", "false"],
           exactly "style.toml" "[paragraph-styles.quote]\nbased-on = ▮" ["\"body\"", "\"caption\"", "\"sidenote\"", "\"table\"", "\"toc-1\"", "\"toc-2\"", "\"toc-3\"", "\"toc-4\"", "\"toc-5\"", "\"toc-6\"", "\"verse\""],
           exactly "style.toml" "[fonts.heading]\nja = \"a.otf\"\n[character-styles.em]\nfont = ▮" ["\"heading\""],

@@ -61,9 +61,9 @@ import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
-import Golem.Typeset.Flow.Frames (frameShapeOf)
+import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
@@ -548,7 +548,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             dePageCount = length (pagesOf (plPages layout))
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout)
+      drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
@@ -1860,12 +1860,14 @@ drawColumn env p =
 {- the columns of a page, its sidenotes, once its running head and folio,
 and the lines of the text frames of the page and of those of the other
 page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
-drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> PageDrawn
-drawPage env clip ps named = case ps of
+drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
+drawPage env clip ps named bodyFrame = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] []
   (p : _) ->
     let n = poNumber p
-        columns = map (drawColumn env) ps
+        -- the body of a page with a master frame is in the frame (root ADR 0530)
+        bodyEnv = maybe env (\r -> env {deGeom = bodyAreaGeometry (deGeom env) n r}) (bodyFrame >>= masterFrameRect inp (deGeom env) n)
+        columns = map (drawColumn bodyEnv) ps
         -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
         coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
         master = snd <$> named

@@ -181,6 +181,8 @@ data OverridableBlock
     BlockNote
   | -- | root ADR 0412
     BlockEndnote
+  | -- | root ADR 0530
+    BlockMaster
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 overridableBlockName :: OverridableBlock -> Text
@@ -203,6 +205,7 @@ overridableBlockName = \case
   BlockLang -> "lang"
   BlockNote -> "note"
   BlockEndnote -> "endnote"
+  BlockMaster -> "master"
 
 -- | The overridable block command of a name, the inverse of 'overridableBlockName'.
 parseOverridableBlock :: Text -> Maybe OverridableBlock

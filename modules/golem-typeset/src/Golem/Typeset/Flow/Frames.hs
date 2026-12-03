@@ -12,6 +12,8 @@ module Golem.Typeset.Flow.Frames
     paperOf,
     imageRectAt,
     frameShapeOf,
+    masterFrameRect,
+    bodyAreaGeometry,
   )
 where
 
@@ -362,6 +364,9 @@ aroundFramesOf inp geom m =
    in [ (name, frameBounds geom style f shape)
       | Just md <- [Map.lookup m (stMasters style)],
         name <- mdFrames md,
+        -- a master frame takes the body, and does not shorten its lines (root ADR 0530)
+        Just name /= mdBodyFrame md,
+        name `notElem` Map.elems (projectBodyFrames (piProject inp)),
         Just f <- [Map.lookup name (stFrames style)],
         frWrap f == FrameWrapAround,
         Just shape <- [frameShape f]
@@ -371,7 +376,7 @@ aroundFramesOf inp geom m =
 pageMastersOf :: PdfInput -> PageGeometry -> Built -> [PageOutAt Sp] -> Map Int (Maybe Text)
 pageMastersOf inp geom built pages =
   let firstPages = [p | (p : _) <- pagesOf pages]
-   in Map.fromList (zip (map poNumber firstPages) (map (fmap fst) (masterNamesOf inp geom (pageFilesOf inp (bLineFiles built) pages))))
+   in Map.fromList (zip (map poNumber firstPages) (map (fmap fst) (masterNamesOf inp geom (pageMasterSitesOf inp (bLineFiles built) (bLineSpans built) pages))))
 
 {- | The master pages of the pages a round of S2 assumes (root ADR 0456):
 none when no master page has a frame of wrap around, so that the rounds
@@ -404,7 +409,7 @@ avoidAcross inp geom built n c set ident
       let file = maybe (FileId 0) snd (Map.lookupLE ident (bLineFiles built))
           master = case Map.lookup n (asMasters (feAssumed (bFlowEnv built))) of
             Just m -> m
-            Nothing -> fst <$> join (listToMaybe (masterNamesOf inp geom [file]))
+            Nothing -> fst <$> join (listToMaybe (masterNamesOf inp geom [(file, Nothing)]))
           alongOf col = case Map.lookup ident (bFigures built) of
             Just pf
               | isJust (pfWrap pf) || null (pfCaption pf) -> imageRectAt geom (paperOf geom) col 0 pf
@@ -471,6 +476,31 @@ frameShapeOf geom st f = do
   shape <- frameShape f
   let ph = snd (pgPageSize geom)
   pure (Shape (mapPathPoints (second (ph -)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
+
+{- | The rectangle of a master frame on page n (root ADR 0530), as a frame
+is placed there; none for a frame that is not a rectangle (G03320).
+-}
+masterFrameRect :: PdfInput -> PageGeometry -> Int -> Text -> Maybe Rect
+masterFrameRect inp geom n name = do
+  f <- Map.lookup name (stFrames (piStyle inp))
+  shape <- frameShape f
+  case shape of
+    FrameRect {} -> Just (frameBounds geom (piStyle inp) f shape n)
+    FramePath _ -> Nothing
+
+{- | The geometry of page n with its body in a master frame (root ADR
+0530): the frame is the type area, and its columns are those of the type
+area moved into it, as long across the lines as the frame. The frame is
+as long along the lines as the type area (G03321).
+-}
+bodyAreaGeometry :: PageGeometry -> Int -> Rect -> PageGeometry
+bodyAreaGeometry geom n area@(Rect fx fy fw fh) =
+  let Rect tx ty _ _ = if odd n then pgTypeArea geom else pgTypeAreaEven geom
+      columns = if odd n then pgColumns geom else pgColumnsEven geom
+      moved
+        | pgVertical geom = [Rect fx (y - ty + fy) fw h | Rect _ y _ h <- columns]
+        | otherwise = [Rect (x - tx + fx) fy w fh | Rect x _ w _ <- columns]
+   in geom {pgTypeArea = area, pgTypeAreaEven = area, pgColumns = moved, pgColumnsEven = moved}
 
 {- | The bounding rectangle of a frame on each page: of its outline made a
 polygon, rounded out to sp.
@@ -558,6 +588,7 @@ besideControlFlow u = case uKind u of
   UBlank n -> Just [FBlank (uSpan u) (fromIntegral n)]
   UKeepNext n -> Just [FKeepNext (uSpan u) n]
   UHeldNeedLines {} -> Just []
+  UMaster k -> Just [FMaster k]
   _ -> Nothing
 
 -- | The trimmed page.

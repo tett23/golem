@@ -1276,6 +1276,7 @@ Golem はこの二つを別の仕組みで扱う。
 内容の合成はマニフェストに書く。
 どの章ファイルをどの順で並べるかはマニフェストの章の配列で表し、章をさらにファイルに分ける場合は配列を入れ子にする。
 章の配列の各項目には、そのファイルに使うマスターページを指定できる（例：`{ file = "chapters/01.gm", master = "body" }`）。
+章の項目の `body-frame` は、そのファイルのページのうち `@master` で切り替えていないページのマスターフレームを、マスターページの `body-frame` より優先して決める（例：`{ file = "chapters/01.gm", body-frame = "main" }`。「マスターフレーム」の節、[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
 
 ソースファイルが別のソースファイルの内容を取り込む記法は持たない。
 このため内容の循環は構造上起こりえず、各ソースファイルは単独で検査、コンパイルできる単位になる。
@@ -5317,6 +5318,8 @@ running-head = { position = "top-outside", content = ["{meta.title}", "{heading.
 各ページには、そのページの内容が属する章のファイルのマスターページを使う。
 ページのファイルは、そのページの最初の行を組んだファイルとする。
 行を一つも置かないページは前のページのファイルを使い、最初のページに行がなければマニフェストの最初の章のファイルとする。
+ページの最初の行より前にあって同じファイルにある `@master` のうち、最も近いものがあれば、そのページのマスターページはその `@master` の名前のマスターページとする（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+無ければ、ファイルのマスターページを使う。
 ファイルのマスターページは、マニフェストの章の項目の `master` とする。
 `master` のないファイルは、`body` という名前のマスターページがあればそれを、なければ名前の順で最初のマスターページを使う。
 マスターページが一つもなければ、柱もノンブルも描かない。
@@ -5343,6 +5346,35 @@ G07052 の柱の字の外枠は、文字スタイルを当てた文字の大き�
 `size` を書くか `based-on` で引き継ぐ文字スタイルで組んだ柱とノンブルの文字は、G09003 の大きさの出どころを、`size` を書いた定義とする。
 縦組みの本でも柱は横書きで描く。
 柱は行の格子の外に描き、改ページに影響しない。
+
+#### 原稿でマスターページを選ぶ
+
+ブロックコマンド `@master <名前>` は、それより後に最初の行を置くページのマスターページを、原稿の中で選ぶ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+`@master` はページを分けず、本文の流れで場所を占めない。
+ページの最初の行より前に書いた `@master` はそのページから、ページの途中に書いた `@master` は次のページから適用される。
+そのページから変えたいときは、`@master` の前に `@page-break` を書く。
+`@master` が適用されるのは、そのファイルの終わりまでであり、次のファイルには及ばない。
+次のファイルのページは、そのファイルの `@master` が無ければ、マニフェストの規則のマスターページを使う。
+
+`@master` の引数がマスターページの名前一つでないか、本体があるときは G02333 とし、名前が `[masters]` に無いときは G02334 とする。
+どちらの `@master` も捨てる。
+`@master` は意味論 IR の `MasterBlock`（CBOR のタグ 18）になり、プラグインと Emet も `MasterBlock` を作れる。
+`[masters]` に無い名前の `MasterBlock` は、フィルターの後に G02334 として捨てる。
+HTML、EPUB、プレーンテキストは、`@master` に何も書かない。
+`master` は、名前を並べた取り込みとプラグインの `block-overrides` で上書きできる組み込みのブロックコマンドである（「プラグイン」の「種類」の節の表）。
+
+#### マスターページの親
+
+`[masters.<名前>]` の `based-on = "<親の名前>"` は、親のマスターページの項目を引き継ぐ（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+子は、自分に書かなかった `running-head`、`folio`、`body-frame` を親から引き継ぐ。
+`frames` と `paths` は、親の項目の後に子の項目を続けたものとし、同じ名前が親と子の両方にあれば親の位置に一つだけ置く。
+親は、さらに親を持てる。
+
+`based-on` の名前が `[masters]` に無ければ、その値の位置に G03316 とする。
+`based-on` をたどって自分に戻れば、その輪の各マスターページの `based-on` の位置に G03317 とし、輪の `based-on` を無いものとして扱う。
+
+マスターページの項目の名前の検査（`frames` の G03289、`paths` の G03310、G03313、`folio` の書式と、柱とノンブルの文字スタイルの検査）は、`style.toml` に書いたマスターページごとに行う。
+子が親から引き継いだ項目では繰り返さないので、一つの誤りは一度だけ報告される。
 
 ### HTML と EPUB が使う設定
 
@@ -8342,7 +8374,37 @@ unit = "mm"
 
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
-マスターページが置くフレームは、本文を流し込むフレーム（原稿の統計の「マスターフレーム」）とは別のものである。
+マスターページが置くフレームのうち、そのページのマスターページかマニフェストの章の項目の `body-frame` に挙げたフレームは、本文を流し込むフレーム（原稿の統計の「マスターフレーム」）になる（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)、「マスターフレーム」の節）。
+ほかのフレームは、マスターフレームとは別のものである。
+
+### マスターフレーム
+
+マスターフレームは、ページの本文を版面の代わりに流し込むフレームである（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+`[masters.<名前>]` の `body-frame = "<フレームの名前>"` は、そのマスターページを使うページのマスターフレームを決める。
+マニフェストの章の項目の `body-frame` は、そのファイルのページのうち `@master` で切り替えていないページのマスターフレームを、マスターページの `body-frame` より優先して決める。
+`@master` で切り替えたページは、切り替えた先のマスターページの `body-frame` を使う。
+`body-frame` の無いページのマスターフレームは、版面である。
+
+マスターフレームは、次の条件を満たさなければならない。
+
+- そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
+- 矩形のフレームである（違えば G03320）。
+- 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と等しい（違えば G03321）。行の分け方はページを決める前に行うので、ページごとに行長を変えられない。
+- `text` を持たない（持てば G03322）。マスターフレームには本文だけを流し、枠の線だけを描く。
+- 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
+
+G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位置に、マニフェストの `body-frame` では章の項目ごとにマニフェストの先頭に出す。
+フレームの長さは、フレームを描くときと同じく、フレームの段落スタイルの文字の大きさで解く。
+
+マスターフレームの位置と、行の進む向きの長さは、版面と違ってよい。
+段は、版面と同じ段数と段間で、マスターフレームを分ける。
+行の進む向きの長さを E、版面の行送りを P、`[page.grid]` の文字の大きさを F とすると、そのページの各段の行数は `floor((E − F) ÷ P) + 1` とする。
+これは、版面の段の長さ `(L − 1) × P + F` が E 以下になる最大の L である。
+ページは、各ページの最初の行より前にある最も近い `@master`（「柱とノンブル」の節）で決まるマスターフレームの行数で分ける。
+`@master` も `body-frame` も無い本のページの分け方は、この節の前と変わらない。
+
+マスターフレームは、`frames` に挙げても普通のフレームとしては中身を組まず、`paragraph-style`、`wrap`、`writing-mode` を使わない。
+`wrap = "around"` を書いても、本文の行を短くしない。
 
 ### フレームに文字を組む
 
@@ -8504,6 +8566,14 @@ Emet の `Block` は、`FrameBlock String (List Block)` の構成子を持つ。
 `Golem.Doc.Validate` は、フレームの名前がスタイルの名前の形であることと、中身が段落だけであることを検査する。
 プラグインのブロックコマンドと Emet の関数とフィルタは、`FrameBlock` を返せる。
 ABI のバージョンは、v0.1.0-rc4 の後に上げた 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+`@master` は、意味論 IR の `MasterBlock`（マスターページの名前）になる（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）。
+CBOR では、タグ 18 の `[18, name]` である（`golem-doc.cddl`）。
+名前だけで座標を持たないので、意味論 IR の「幾何の隔離」は変わらない。
+Emet の `Block` は、`MasterBlock String` の構成子を持つ。
+`Golem.Doc.Validate` は、名前がスタイルの名前の形であることを検査する。
+プラグインのブロックコマンドと Emet の関数とフィルタは、`MasterBlock` を返せる。
+ABI のバージョンは 9 のままである。
 
 ## パスと線のスタイル
 
@@ -10964,7 +11034,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）の十八 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）の十九 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。

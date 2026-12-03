@@ -109,8 +109,8 @@ tests =
           )
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
-      testCase "root ADR 0471 I2: the added cites command is overridable with the existing commands" $
-        length overridableInline + length overridableBlockCommands @?= 45,
+      testCase "root ADR 0471 I2: the added cites command is overridable with the existing commands, and master (root ADR 0530)" $
+        length overridableInline + length overridableBlockCommands @?= 46,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do
@@ -153,7 +153,7 @@ tests =
       testCase "root ADR 0471: the list is the overridable names and the names of G02270, apart" $ do
         sort builtinBlockCommands @?= sort (overridableBlockCommands <> fixedBlockCommands)
         overridableBlockCommands `intersect` fixedBlockCommands @?= []
-        length overridableBlockCommands @?= 18
+        length overridableBlockCommands @?= 19
         -- the block names G02270 counts: each of a .emet of block commands alone
         [n | n <- builtinBlockCommands, (c, _, _) <- sites blockOnly (listed n ""), c == "G02270"] @?= fixedBlockCommands,
       testCase "root ADR 0453 I8, root ADR 0461 I1: a name of a .emet that could not be loaded puts out nothing, with G02279" $ do

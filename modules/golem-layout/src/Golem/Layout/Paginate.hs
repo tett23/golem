@@ -167,7 +167,8 @@ placeAll env st [] =
           if null (sDeferred st2)
             then flushDeferred env (dropBlanks st2)
             else flushDeferred env (dropBlanks (nextColumn env st2))
-placeAll env st (f : rest) = placeAll env (step env st f rest) rest
+-- the grid lines of a column are those of the master frame of the page (root ADR 0530)
+placeAll env st (f : rest) = placeAll env (step env {envCapacity = sCapacity st} st f rest) rest
 
 {- | One flow placed, with the flows after it to look ahead to; inside a
 box, those of its body and those after the box (docs/adr/0271).
@@ -195,6 +196,8 @@ step env st f rest = case f of
   FNeedLines sp n -> needMore env sp n st
   -- the continued notes take the room added first (root ADR 0444)
   FAdjustLines sp k -> drainPendingNotes env (adjustLines env (applyBreaks env st) sp k)
+  -- the lines of the master frame of the pages after it (root ADR 0530)
+  FMaster k -> masterLines k st
   -- blank lines with nothing after them that places anything are the end of the book's (docs/adr ADR 0046)
   FBlank sp n
     | all waitsFor rest -> st
@@ -321,6 +324,7 @@ waitsFor = \case
   FKeepNext {} -> True
   FNeedLines _ _ -> True
   FAdjustLines _ _ -> True
+  FMaster _ -> True
   FBlank _ _ -> True
   FSpace _ -> True
   _ -> False
@@ -581,6 +585,7 @@ place env st f rest = case f of
   FKeepNext {} -> st
   FNeedLines _ _ -> st
   FAdjustLines _ _ -> st
+  FMaster _ -> st
   FBlank _ _ -> st
   {- a box (docs/adr/0271): where its grid lines before, the first part
   of its body and its grid lines after fit; its body placed as outside a

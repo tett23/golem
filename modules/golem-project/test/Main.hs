@@ -48,6 +48,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
 import KeepPartsSpec qualified
 import LinePitchWarningSpec qualified
+import MasterPagesSpec qualified
 import NaturalKeySpec qualified
 import OutlinesSpec qualified
 import OutputCharsSpec qualified
@@ -998,6 +999,7 @@ tests =
       ColophonSpec.tests,
       PathDataSpec.pathDataTests,
       FramesSpec.tests,
+      MasterPagesSpec.tests,
       PathsSpec.tests,
       TableStylesSpec.tests,
       OutlinesSpec.tests,

@@ -242,6 +242,10 @@ tests =
         withFrameProject frameStyle "前。\n\n@frame \n" $ \ws -> do
           let src = textOf ws "a.gm"
           map cmpLabel (completions ws "a.gm" (offsetIn src "@frame " 7)) @?= ["note", "quote"],
+      testCase "root ADR 0530: every name of [masters] is completed after @master" $
+        withFrameProject (frameStyle <> "\n[masters.body]\n\n[masters.second]\n") "前。\n\n@master \n" $ \ws -> do
+          let src = textOf ws "a.gm"
+          map cmpLabel (completions ws "a.gm" (offsetIn src "@master " 8)) @?= ["body", "second"],
       testCase "root ADR 0526: default and every name of [table-styles] are completed after @table-style" $
         withFrameProject (frameStyle <> "\n[table-styles.grid]\n[table-styles.default]\n") "@table-style \n| a |\n|---|\n| 1 |\n" $ \ws -> do
           let src = textOf ws "a.gm"

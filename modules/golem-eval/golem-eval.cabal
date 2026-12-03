@@ -54,7 +54,7 @@ test-suite golem-eval-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BlockBodySpec BuiltinSpec FillDistributeSpec CitationArgumentSpec CiteSpec DeferredSpec DiagnosticSitesSpec ExceptionsSpec ExprSpec FigureOutlineSpec FigurePlacementSpec FileSpec FollowOnSpec FunctionSpec ImportAliasSpec ImportListSpec OverrideImportSpec OverrideAllSpec IndexKindSpec RubyNotationSpec LangSpec LinkSpec NaturalSpec NumberStyleShorthandSpec NoteSpec OperatorSpec ParagraphBlocksSpec ParagraphStyleControlsSpec RangeSpec RationalSpec RegexStyleSpec ShySpec StyleArgumentsSpec Support TableAttributesSpec TableSpec TableStyleSpec VarsSpec
+  other-modules:    BlockBodySpec BuiltinSpec FillDistributeSpec CitationArgumentSpec CiteSpec DeferredSpec DiagnosticSitesSpec ExceptionsSpec ExprSpec FigureOutlineSpec FigurePlacementSpec FileSpec FollowOnSpec FunctionSpec ImportAliasSpec ImportListSpec OverrideImportSpec OverrideAllSpec IndexKindSpec RubyNotationSpec LangSpec LinkSpec MasterSpec NaturalSpec NumberStyleShorthandSpec NoteSpec OperatorSpec ParagraphBlocksSpec ParagraphStyleControlsSpec RangeSpec RationalSpec RegexStyleSpec ShySpec StyleArgumentsSpec Support TableAttributesSpec TableSpec TableStyleSpec VarsSpec
   -- GHC.Stats measures the memory of reading a table (docs/adr ADR 0043)
   ghc-options:      -rtsopts "-with-rtsopts=-T"
   build-depends:
