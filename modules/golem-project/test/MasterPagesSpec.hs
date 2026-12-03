@@ -84,7 +84,7 @@ tests =
       testCase "root ADR 0530 I7: a body-frame in the frames a master page takes over is no error" $
         codes (horizontal (xyz <> "[masters.a]\nframes = [\"x\"]\n[masters.b]\nbased-on = \"a\"\nbody-frame = \"x\"\n")) @?= [],
       testCase "root ADR 0530 I7: a master frame of a path is G03320 alone" $
-        codes (horizontal ("[frames.x]\npath = \"M 0 0 L 300 0 L 300 400 L 0 400 Z\"\nunit = \"pt\"\n[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= [DiagnosticCode "G03320"],
+        codes (horizontal "[frames.x]\npath = \"M 0 0 L 300 0 L 300 400 L 0 400 Z\"\nunit = \"pt\"\n[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n") @?= [DiagnosticCode "G03320"],
       testCase "root ADR 0530 I7: a master frame of another measure than the type area is G03321 alone" $
         forM_ [299, 301, 150] $ \w ->
           codes (horizontal (frame "x" w 474 "" <> "[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= [DiagnosticCode "G03321"],
