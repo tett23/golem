@@ -57,9 +57,12 @@ import Golem.Project.Imports (ImportSite (..))
 import Golem.Project.Paths (PathError (..))
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Read (kentenShapeNames)
-import Golem.Project.Style.Types (PathDef)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (LineBreaks (..), Style)
+import Golem.Project.Style.Types
+  ( LineBreaks (..),
+    PathDef,
+    Style,
+  )
 import Golem.Syntax
 
 -- | The call of one plugin command.
