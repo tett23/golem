@@ -266,6 +266,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (combine : CallArgs → St → List Line → List Nat → Nat → α → α) (hcomb : CombineSize m.size combine)
     (callArgs : (Nat → Option α) → Option Nat → Option Nat → Nat →
@@ -280,18 +281,18 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
       ∀ region origin t₁ index later c t' s,
       ((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).InvAfter
-        t₁ (text c).length (index :: later) →
+        t₁ (idCount c) (index :: later) →
       verses t prior done job region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ ((m.withShape t).run job (fun region origin t₁ index later =>
+      CountsN c s ∧ ((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).InvAfter
-        t' (text s).length (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses
+        t' (idCount s) (verseSpan ((engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses
           t prior done job).beside region origin t₁) index later).2)
     (vkeys : ∀ t prior done job region origin t₁ index later c t' s,
       verses t prior done job region origin t₁ index later c = .ok (t', s) → SameKeys t' t₁)
     (typed : ∀ k, (m.shape k).isSome = true → m.current k = some .paragraph)
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
     (hshape : SameKeys t m.shape)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
       (fun t => (m.withShape t).rest t) after
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (fun region origin t₁ index later =>
@@ -299,7 +300,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
         (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
@@ -308,7 +309,7 @@ theorem root_adr0352_i5_flow_jobsFromT_base {α : Type} (inner : Inner) (hi : In
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses t prior done job)) job c)
         part).shape none none jobs) ts s :=
-  root_adr0352_i5_flow_jobsFromT_keys inner hi e m mok itemOf hkey hcont retain hret after part
+  root_adr0352_i5_flow_jobsFromT_keys inner hi e m mok itemOf hkey hcont retain hret hretF after part
     (fun t prior done job region origin t₁ index later => (callArgs t prior done job region origin t₁ index later).call combine)
     (engineBase m itemOf retain unitAt startBreak keepAfter spanOf args verses)
     (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) hfig

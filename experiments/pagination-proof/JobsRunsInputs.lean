@@ -310,6 +310,64 @@ theorem root_adr0352_i5_inputs_hret {α U P δ : Type} [DecidableEq P] [Decidabl
   · show sourceText (special u slotIds defKey fuel _) = _
     rw [special_text, wrapLists_text, map_snd_zip _ _ (hlen t fs)]
 
+theorem sourceFigs_cons (f : Flow) (fs : List Flow) : sourceFigs (f :: fs) = flowFigs f ++ sourceFigs fs := by
+  rw [sourceFigs]
+
+/-- `special` keeps the figures of the flows, in order. -/
+theorem special_figs {δ : Type} [DecidableEq δ] (u : PartUnit) (slotIds : Flow → List Nat) (defKey : Flow → Option δ) :
+    ∀ n fs, sourceFigs (special u slotIds defKey n fs) = sourceFigs fs
+  | 0, fs => rfl
+  | _ + 1, [] => rfl
+  | n + 1, f :: more => by
+    have ih := special_figs u slotIds defKey n
+    cases f with
+    | defTerm ls =>
+      simp only [special, Nat.add_eq, Nat.add_zero]
+      rw [sourceFigs_cons, flowFigs, JobsRunsFlow.sourceFigs_append, JobsRunsFlow.sourceFigs_append, ih, ih]
+      simp only [← JobsRunsFlow.sourceFigs_append, List.append_assoc]
+      rw [splitDescription_append, JobsRunsFlow.takeWhile_dropWhile, JobsRunsFlow.takeWhile_dropWhile]
+    | table i b header rows caption below =>
+      simp only [special, Nat.add_eq, Nat.add_zero]
+      rw [sourceFigs_cons, flowFigs, ih, sourceFigs_cons, sourceFigs_cons, sourceFigs]
+      simp [flowFigs, sourceFigs]
+    | boxed i b a body =>
+      simp only [special, Nat.add_eq, Nat.add_zero]
+      rw [sourceFigs_cons, sourceFigs_cons, flowFigs, flowFigs, ih, ih]
+    | _ => simp only [special, Nat.add_eq, Nat.add_zero]; rw [sourceFigs_cons, sourceFigs_cons, ih]
+
+theorem sourceFigs_map_append {U : Type} (a b : List (Option U × Flow)) :
+    sourceFigs ((a ++ b).map Prod.snd) = sourceFigs (a.map Prod.snd) ++ sourceFigs (b.map Prod.snd) := by
+  rw [List.map_append, JobsRunsFlow.sourceFigs_append]
+
+/-- `wrapLists` keeps the figures of the flows, in order. -/
+theorem wrapLists_figs {U P δ : Type} [DecidableEq P] [DecidableEq δ] (u : PartUnit) (slotIds : Flow → List Nat)
+    (defKey : Flow → Option δ) (paths : U → List P) :
+    ∀ n depth l, sourceFigs (wrapLists u slotIds defKey paths n depth l) = sourceFigs (l.map Prod.snd)
+  | 0, _, l => rfl
+  | _ + 1, _, [] => rfl
+  | n + 1, depth, leading :: more => by
+    have ih := wrapLists_figs u slotIds defKey paths n
+    cases h : key paths depth leading.1 with
+    | some wanted =>
+      simp only [wrapLists, h, Nat.add_eq, Nat.add_zero]
+      rw [sourceFigs_cons, flowFigs, special_figs, ih, ih, ← sourceFigs_map_append, JobsRunsFlow.takeWhile_dropWhile]
+    | none =>
+      simp only [wrapLists, h, Nat.add_eq, Nat.add_zero]
+      rw [JobsRunsFlow.sourceFigs_append, ih, ← sourceFigs_map_append, JobsRunsFlow.takeWhile_dropWhile]
+
+/-- The premise `hretF`: the retention keeps the figures of the flows, when
+    `itemOwners` gives one owner for each flow. -/
+theorem root_adr0352_i5_inputs_hretF {α U P δ : Type} [DecidableEq P] [DecidableEq δ] (retaining : Bool) (u : PartUnit)
+    (slotIds : Flow → List Nat) (defKey : Flow → Option δ) (paths : U → List P) (fuel : Nat)
+    (owners : (Nat → Option α) → List Flow → List (Option U)) (hlen : ∀ t fs, (owners t fs).length = fs.length) :
+    ∀ t fs, sourceFigs (retainC retaining u slotIds defKey paths fuel owners t fs) = sourceFigs fs := by
+  intro t fs
+  unfold retainC
+  cases retaining
+  · rfl
+  · show sourceFigs (special u slotIds defKey fuel _) = _
+    rw [special_figs, wrapLists_figs, map_snd_zip _ _ (hlen t fs)]
+
 /-! `itemOwners` gives one owner for each flow: `owners` above is
 `itemOwners` on the owners `owner f` of the flows. -/
 
@@ -410,7 +468,7 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
     (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e (itemOfC retaining m.keyOf)
       (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
@@ -423,7 +481,7 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
       part) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call combine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args
@@ -442,6 +500,8 @@ theorem root_adr0352_i5_flow_jobsFromT_inputs {α σ U P δ : Type} [DecidableEq
     (root_adr0352_i5_inputs_hkey retaining m.keyOf) raw hkeys hr
     (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
     (root_adr0352_i5_inputs_hret retaining u slotIds defKey paths fuel (ownersC paths owner)
+      (fun t fs => root_adr0352_i5_inputs_owners_length (fun x => (paths x).head?) (owner t) fs))
+    (root_adr0352_i5_inputs_hretF retaining u slotIds defKey paths fuel (ownersC paths owner)
       (fun t fs => root_adr0352_i5_inputs_owners_length (fun x => (paths x).head?) (owner t) fs))
     after part combine hcomb callArgs unitAt startBreak keepAfter spanOf args units hc wrap notes reach other
     hemit hother free halt allowed paraStep controlStep fresh hfirst cursor jobs t' s hinc hjobs h0 h

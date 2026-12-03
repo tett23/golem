@@ -17,6 +17,9 @@ def flowShape : Flow → String × List Nat
 
 def line (z : Nat) : Line := ⟨z, [], 0⟩
 
+/-- `Placed`, as a test: the flow places as many ids as it takes. -/
+def placedB (f : Flow) : Bool := (flowIds f).length == (flowText f).length + (flowFigs f).length
+
 /-- The flows of a wrapped figure at the first id `n` with `c` ids. -/
 def wrapped (narrow n c : Nat) : List (String × List Nat) :=
   (wrappedFlows ⟨0, narrow, defaultKeep⟩ line n c).map flowShape
@@ -81,13 +84,19 @@ def itemCases : List (String × List (Option Nat) × List (Option Nat)) :=
   for (narrow, c) in [(0, 0), (0, 3), (1, 1), (1, 3), (2, 3), (3, 3)] do
     unless sourceIds (wrappedFlows ⟨0, narrow, defaultKeep⟩ line 5 c) == ids 5 c do
       throw (IO.userError s!"the flows of {narrow} and {c} do not take the ids")
-  -- what `OtherOk` still does not hold: their text has not all of the ids
-  -- (`flowIds f = flowText f`), so the figure and the heading of two lines
-  -- meet the ids `OtherOk` asks and not its last part
+  -- what `OtherOk` asks last (`Placed`): a flow places as many ids, in its
+  -- text and its figures, as it takes.  A figure not wrapped, turned or
+  -- not, places its id among the figures, and a box its flows' ids; a
+  -- heading of two lines places only its first line's id, so it meets the
+  -- ids `OtherOk` asks and not its last part
+  for f in [.figure 5 0, .pageFigure 5, .heading false 0 [line 5], .paragraph defaultKeep [line 5, line 6],
+      .boxed 4 0 0 [.figure 5 0, .paragraph defaultKeep [line 6]], .wrapped 5 0 [line 6]] do
+    unless placedB f do
+      throw (IO.userError s!"a flow does not place the ids it takes: {repr (flowShape f)}")
+  if placedB (.heading false 0 [line 5, line 6]) then
+    throw (IO.userError "a heading of two lines places both ids")
   if sourceText [.figure 5 0] == ids 5 1 then
     throw (IO.userError "a figure not wrapped holds its id in the text")
-  if sourceText [.heading false 0 [line 5, line 6]] == ids 5 2 then
-    throw (IO.userError "a heading of two lines holds both ids in the text")
   -- contrast: a heading of no lines takes no id, but its flow gives one
   if sourceIds [.heading false 0 []] == ids 5 0 then
     throw (IO.userError "a heading of no lines should differ")
@@ -96,7 +105,7 @@ def itemCases : List (String × List (Option Nat) × List (Option Nat)) :=
   unless sourceIds [.stanza defaultKeep [[line 5], [line 6]]] == ids 5 2 do
     throw (IO.userError "a stanza takes the ids of its verse lines")
 
-#print axioms JobsRunsFlow.sourceIds_plain
+#print axioms JobsRunsFlow.sourceIds_placed
 #print axioms JobsRunsFlow.FlowModel.root_adr0352_i5_flow_ids
-#print axioms JobsRunsFlow.FlowModel.nextFirst_text
+#print axioms JobsRunsFlow.FlowModel.nextFirst_placed
 #print axioms JobsRunsEmit.root_adr0352_i5_units_ok
