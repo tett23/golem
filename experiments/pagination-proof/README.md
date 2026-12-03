@@ -1816,7 +1816,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    最も進んだループの定理は `root_adr0352_i5_stanza_raw_values_inputs` である。
    - 回り込みの図版でない単位の流れが単位の id を取り、`FContinued` で始まらず、各流れが取る id の数が置く id の数に等しいこと（`OtherOk`）。
      回り込みでない図版は三つとも満たし、罫のない二行以上の見出しは三つ目（`Placed`）だけを満たさない。
-     行のない見出し、罫のある二行以上の見出しは、三つ目を満たすが、一つ目（取る id の条件）を満たさない。
+     罫のある二行以上の見出しは、三つ目を満たすが、一つ目（取る id の条件）を満たさない。
+     行のない見出しは、本体では id を取らず、置かない（`flowSlotIds` の `take 1`）。
+     写しの `flowText` と `ruledText` もそれに合わせて id を置かない（`headText`）。
+     罫のある行のない見出しは、写しでも id を取らず置かないが、罫のない行のない見出しは、写しの `flowIds` が 0 を一つ取るので、一つ目と三つ目を満たさない。
      二つ目からの詩の行は、写しが自分の行の `FStanza` を出せば三つとも満たす（境界の `root_adr0352_i5_stanza_other_ok`）。
      `root_adr0352_i5_stanza_values_inputs` は、その流れを前の連に足した列でループを読む。
      `cont` が本体の続きの行で真になることと、写しの `other` がその `FStanza` を出すことは、境界と観測器で確かめただけで、証明していない。
@@ -1825,6 +1828,12 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    - 続きの行の単位とその一つ前の単位が、`raw` で同じ持ち主を持つこと（H1、`StanzaRaw`）と、続きの行の連の直前の流れが連なら、その単位が続きの行の単位か一つ前の単位であること（H2、`NextStanzas`）。
      `root_adr0352_i5_stanza_values_inputs` の前提 `hjoin`（足す二つの流れが同じキーを持つこと）は、この二つから導いた（`root_adr0352_i5_stanza_joinKeys`、`root_adr0352_i5_stanza_raw_values_inputs`）。
      H1 と H2 は `StanzaFonts.hs` で本体について確かめたが、写しの前提として残る。外す道筋は [二つ目からの詩の行](../../docs/research/0352-jobs-runs-stanza-dependencies.md) に書いた。
+   - 見出しの単位の流れが、取る id の数だけ id を置くこと（見出しについての `OtherOk` の一つ目と三つ目の条件）。
+     本体は見出しに行の数だけ id を取らせるが、置くのは最初の行の id だけである（`flowSlotIds` の `take 1`）。
+     そのため、二行以上の見出しや罫のある見出しの後では、次の単位の先頭 id が、置いた id の数 `idCount` より大きい。
+     この差は、見出しの単位についての前提として残す。
+     外す案は、取ったが置かなかった id の数をループの不変条件に足し、次の単位の先頭 id をその数と `idCount` の和で数えることである。
+     この案は、`idCount` で先頭 id を数えるループの定理（`JobsRunsAligned.lean` から `JobsRunsStanza.lean` まで）の述べ方をすべて変えるので、とらなかった。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。
@@ -2277,8 +2286,8 @@ keep-with-next を置かない stanza の呼び出しの後は、次の verse �
 公理、境界と有限比較の範囲は [表の採番](../../docs/research/0352-number-table-dependencies.md) に記す。
 
 [PlacedEvents.lean](PlacedEvents.lean) は、`numberOther` の分岐と表を一つの事象の列にまとめ、置く順の ID の射影 `sourceText` で ID の順序を示す。
-見出しは最初の行の ID だけを置くので、行のない見出しは `headId []` の 0 を置き、順序を壊す。
-そのため、列の定理は見出しに行があることを前提にし、前提がないと成り立たない例も定理として示す。
+見出しは最初の行の ID だけを置き、行のない見出しは本体の `flowSlotIds` と同じく ID を置かない（`headText`）。
+列の定理は見出しに行があることを前提にし、行のない見出しが ID を置かない例も定理として示す。
 `PlacedEventsFonts.hs` は同じ本体の `numberUnit` を単位の列に沿って呼び、`sourceText` と番号の数をこのモデルと比べる。
 行のない見出しが本体で起きるかと、回り込む図版と脇の段落は未完のままである。
 公理、境界と有限比較の範囲は [表を含む事象の列と置く順の ID](../../docs/research/0352-placed-events-dependencies.md) に記す。

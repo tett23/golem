@@ -15,6 +15,7 @@ def wr (z : Nat) : Flow := .wrapped z 0 []
 def space : Flow := .space 0
 def sect : Flow := .start .page
 def keepN : Flow := .keepNext 1 0
+def ruledOf (ls : List Line) (heading : Option (Bool × Int)) : Ruled := ⟨0, none, none, false, 0, defaultKeep, ls, heading⟩
 
 def keys (l : List (Option Nat × Flow)) : List (Option Nat) := (rekey l).map Prod.fst
 
@@ -49,8 +50,11 @@ def bareCases : List (String × Flow × Bool) :=
    ("a need", .needLines 2, true), ("an adjustment", .adjustLines 1, true), ("no break", .noBreak, true),
    ("no break of lines", .noBreakLines 2, true), ("a switch of columns", .switchColumns 2, true),
    ("a restore of columns", .restoreColumns, true), ("a heading", .heading false 0 [line 1, line 2], false),
-   -- flowSlotIds gives a heading of no line no id (`take 1`), the copy its `headId`: the one case they differ
-   ("a heading of no line, as the copy has it", .heading false 0 [], false)]
+   ("a ruled block", .ruled (ruledOf [line 1] none), false),
+   ("a ruled heading", .ruled (ruledOf [line 1, line 2] (some (false, 0))), false),
+   -- flowSlotIds gives a heading of no line no id (`take 1`)
+   ("root ADR 0352 I5: a heading of no line", .heading false 0 [], true),
+   ("root ADR 0352 I5: a ruled heading of no line", .ruled (ruledOf [] (some (false, 0))), true)]
 
 def textCore (l : List (Option Nat × Flow)) : List Nat := textOf l
 

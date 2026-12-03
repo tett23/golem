@@ -27,7 +27,7 @@ def headed (c : Call) : Bool :=
 
 /-- The IDs a text call adds to `sourceText`. -/
 def textIds (c : Call) (rows : List Line) : List Nat :=
-  if headed c then [headId rows] else lineIds rows
+  if headed c then headText rows else lineIds rows
 
 /-- The IDs an event adds to `sourceText`, numbered from `next`. -/
 def Event.placed : Event → Nat → List Nat
@@ -37,8 +37,8 @@ def Event.placed : Event → Nat → List Nat
   | .other _, _ => []
   | .table pitch t, next => ids next ((NumberTable.apply pitch t ⟨next, []⟩).next - next)
 
-/-- A heading places the ID of its first line; one with no line would place
-    the ID 0 of `headId []`, so the sequence theorems ask for a line. A flow
+/-- A heading places the ID of its first line, and none without a line
+    (`headText`); the sequence theorems keep asking for a line. A flow
     without lines added by `numberOther` places no ID either. -/
 def Event.WellFormed : Event → Prop
   | .other (.text c payload) => headed c = true → payload ≠ []
@@ -95,7 +95,7 @@ private theorem wrap_source (box : Option (Nat × Int × Int)) (flows : List Flo
 private theorem ordinary_source (form : TextForm) (rows : List Line) :
     sourceText (ordinary form rows) =
       (match form with
-       | .heading _ _ | .notesTitle _ | .ruledHeading _ _ _ => [headId rows]
+       | .heading _ _ | .notesTitle _ | .ruledHeading _ _ _ => headText rows
        | _ => lineIds rows) := by
   cases form <;> simp [ordinary, sourceText, flowText, ruledText]
 
@@ -231,7 +231,7 @@ theorem root_adr0352_i5_placed_fresh (e : Event) (s : State) (hw : e.WellFormed)
           obtain ⟨notes, over⟩ := p
           refine ⟨⟨Nat.le_refl _, trivial⟩, ?_⟩
           intro x hx
-          simp only [number, headId] at hx
+          simp only [number, headText, lineIds, List.take, List.map] at hx
           simp only [List.length_cons]
           cases hx with
           | head => omega
@@ -275,12 +275,13 @@ theorem root_adr0352_i5_placed_run (events : List Event) (s : State)
       · exact Nat.lt_of_lt_of_le (hb x hx) (next_mono e s)
       · exact (root_adr0352_i5_placed_fresh e s (hw e (List.Mem.head _))).2 x hx
 
-/-- Without a line, a heading places the ID 0 and breaks the order. -/
+/-- Without a line, a heading places no ID, as `flowSlotIds` (`take 1`), and
+    keeps the order. -/
 theorem root_adr0352_i5_placed_empty_heading :
-    ¬ Inc 0 (sourceText (step
+    sourceText (step
       { stanza := none, form := .heading true 0, kp := defaultKeep, box := none,
         firstOfBlock := false, lastOfBlock := false, start := none, keepNext := 0, span := 0,
-        rows := [] } [.paragraph defaultKeep [⟨3, [], 0⟩]])) := by
-  simp [step, sourceText, flowText, ordinary, wrap, before, after, lineIds, headId, Inc]
+        rows := [] } [.paragraph defaultKeep [⟨3, [], 0⟩]]) = [3] := by
+  simp [step, sourceText, flowText, ordinary, wrap, before, after, lineIds, headText]
 
 end PlacedEvents
