@@ -15,8 +15,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
-import Golem.Fmt (FormatResult (..), format)
 import Golem.Eval.File.Context (EvalResult (..))
+import Golem.Fmt (FormatResult (..), format)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)

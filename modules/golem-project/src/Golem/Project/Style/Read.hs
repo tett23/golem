@@ -90,10 +90,6 @@ monoAlignValues = ["center", "start"]
 groupAlignValues = ["1:2:1", "0:1:0", "center", "start"]
 baseSpacingValues = ["1:2:1", "0:1:0", "center"]
 overhangOntoValues = ["kana", "none"]
-
--- | [composition.ruby] adjacent (root ADR 0511).
-rubyAdjacentValues :: [Text]
-rubyAdjacentValues = ["jukugo", "separate"]
 kinsokuValues = ["strict", "loose"]
 keepPartsValues = ["column", "page", "spread"]
 sideValues = ["outside", "left", "right"]
@@ -105,6 +101,10 @@ numberingValues = ["chapter", "file", "book", "page"]
 -- [notes] mark-shape (docs/adr/0381): "flat" alone; the usual marks are set without the key
 markShapeValues = ["flat"]
 leaderValues = ["dots", "none"]
+
+-- | [composition.ruby] adjacent (root ADR 0511).
+rubyAdjacentValues :: [Text]
+rubyAdjacentValues = ["jukugo", "separate"]
 
 -- | [tables] caption-position (docs/adr/0262).
 captionPositionValues :: [Text]

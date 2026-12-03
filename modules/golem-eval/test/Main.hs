@@ -18,7 +18,6 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import ImportAliasSpec qualified
 import ImportListSpec qualified
 import IndexKindSpec qualified
-import RubyNotationSpec qualified
 import LangSpec qualified
 import LinkSpec qualified
 import NaturalSpec qualified
@@ -32,6 +31,7 @@ import ParagraphStyleControlsSpec qualified
 import RangeSpec qualified
 import RationalSpec qualified
 import RegexStyleSpec qualified
+import RubyNotationSpec qualified
 import ShySpec qualified
 import StyleArgumentsSpec qualified
 import TableAttributesSpec qualified

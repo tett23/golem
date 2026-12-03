@@ -518,13 +518,13 @@
 プラグインのコマンドも、同じ形で呼び出します（第[ref-number plugins]章「[ref-title plugins]」）。
 
 ```
-[ruby とう: 東][ruby きょう: 京]の[kenten shape=dot: 下町][note: 注]。
+[ruby とうきょう: 東京]の[kenten shape=dot: 下町][note: 注]。
 図[ref-number fig-new]は[ref-page fig-new]ページにあります。
 ```
 
 PDF と HTML では、この例の一行めのうち、ルビと圏点を次の段落で実際に組んでいます。
 
-[ruby とう: 東][ruby きょう: 京]の[kenten shape=dot: 下町]。
+[ruby とうきょう: 東京]の[kenten shape=dot: 下町]。
 
 @nonumber
 ## 式

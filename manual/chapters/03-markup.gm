@@ -1074,7 +1074,7 @@ HTML と EPUB の目次は、見出しへのリンクの一覧になります。
 
 ```
 [index reading=はんめん: 版面]
-[index reading=るび sub=グループルビ sub-reading=ぐるーぷるび: ルビ]
+[index reading=ず sub=図版 sub-reading=ずはん: 図]
 ```
 
 印は紙面には何も出しません。

@@ -23,11 +23,11 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Fmt.RubyNotation (rubyNotation)
 import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
-import Golem.Fmt.RubyNotation (rubyNotation)
 import Golem.Syntax
 import Golem.Syntax.Text (isSpaceTab)
 

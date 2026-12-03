@@ -541,8 +541,9 @@ type Inline = InlineF ()
 
 type InlineNoRuby = InlineF Void
 
--- | Per-ruby overrides (root ADR 0379). Nothing keeps the style's choice.
--- The reading on the other side is the annotation's (root ADR 0511).
+{- | Per-ruby overrides (root ADR 0379). Nothing keeps the style's choice.
+The reading on the other side is the annotation's (root ADR 0511).
+-}
 data RubySide = RubyBefore | RubyAfter
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
@@ -576,7 +577,6 @@ data RubyAnnotation = RubyAnnotation
     raOptions :: !RubyOptions
   }
   deriving stock (Eq, Show)
-
 
 -- | How adjacent rubies are set, [composition.ruby] adjacent (root ADR 0511).
 data RubyAdjacent = RubyAdjacentJukugo | RubyAdjacentSeparate

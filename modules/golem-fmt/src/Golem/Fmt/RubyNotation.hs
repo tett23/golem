@@ -264,4 +264,3 @@ splice bytes edits =
         [] -> [BS.drop from bytes]
         (s, e, new) : es -> BS.take (s - from) (BS.drop from bytes) : TE.encodeUtf8 new : go e es
    in TE.decodeUtf8 (BS.concat (go 0 (sortOn (\(s, _, _) -> s) edits)))
-
