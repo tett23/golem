@@ -880,12 +880,12 @@ tests =
           let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing
               out cfg pl = bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig pl))])
               img = "<img src=\"images/a.png\" alt=\"代替\"/>\n"
-          out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption>キャプション</figcaption>\n</figure>\n"
-          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption>キャプション</figcaption>\n" <> img <> "</figure>\n"
-          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\">キャプション</figcaption>\n</figure>\n"
-          out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\">キャプション</figcaption>\n</figure>\n"
+          out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
+          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionAbove} @?= "<figure>\n<figcaption><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
+          out cfg0 noPlacement {fpCaptionPosition = Just FigCaptionSide, fpCaptionGap = Just "1zw"} @?= "<figure style=\"display: flex\">\n" <> img <> "<figcaption style=\"margin-inline-start: 1em\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
+          out cfg0 noPlacement {fpCaptionAlign = Just FigCaptionCenter, fpCaptionGap = Just "3pt"} @?= "<figure>\n" <> img <> "<figcaption style=\"text-align: center; margin-block-start: 3pt\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove, hcFigureCaptionAlign = FigCaptionEnd, hcFigureCaptionGap = WidthZw 1} noPlacement
-            @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\">キャプション</figcaption>\n" <> img <> "</figure>\n"
+            @?= "<figure>\n<figcaption style=\"text-align: end; margin-block-end: 1em\"><span class=\"para\">キャプション</span></figcaption>\n" <> img <> "</figure>\n"
           out cfg0 {hcFigureCaptionPosition = FigCaptionAbove} noPlacement {fpCaptionPosition = Just FigCaptionBelow, fpCaptionGap = Just "0"} @?= out cfg0 noPlacement,
         -- docs/adr/0190
         testCase "the width of a figure: width and max-width in a horizontal book, height and max-height in a vertical one, in pt, em and %" $ do
@@ -1229,7 +1229,7 @@ captionRules cfg =
 -- | A figure of a.gm with its caption paragraphs and its number.
 captionedFigure :: [Block] -> Maybe Text -> Book
 captionedFigure cap number =
-  let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False False Nothing
+  let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing cap Nothing False False Nothing noPlacement
    in (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, n) | Just n <- [number]]}
 
 -- | The number of times a text is in another.
