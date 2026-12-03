@@ -1117,8 +1117,9 @@ if command -v timeout >/dev/null 2>&1; then
   if grep -qx 'sleep: did not finish in 1 seconds' "$WORK/err" && ! grep -q 'finished in' "$WORK/err"; then ok; else ng "suite-timeout: the suite that did not finish is named, without seconds"; fi
 
   # the limits of scripts/ci/testdata/suite-limits/limits.tsv (docs/adr ADR
-  # 0292): golem-x-test is a suite that exits with $ST_CODE and says it ran;
-  # date gives the times of a list, one per call, so that nothing sleeps
+  # 0292, root ADR 0532): golem-x-test is a suite that exits with $ST_CODE
+  # and says it ran; date gives the times of a list, one per call, so that
+  # nothing sleeps
   ST=$WORK/suite-limits-wrapper
   mkdir -p "$ST/bin"
   printf '#!/bin/sh\necho ran >>"%s/ran"\nexit "${ST_CODE:-0}"\n' "$ST" >"$ST/golem-x-test"
@@ -1126,13 +1127,15 @@ if command -v timeout >/dev/null 2>&1; then
   chmod +x "$ST/golem-x-test" "$ST/golem-y-test"
   printf '#!/bin/sh\nhead -n 1 "%s/times"\ntail -n +2 "%s/times" >"%s/times.next"\nmv "%s/times.next" "%s/times"\n' "$ST" "$ST" "$ST" "$ST" "$ST" >"$ST/bin/date"
   chmod +x "$ST/bin/date"
-  # st_run CODE START END PROGRAM...: the suite exits with CODE, and runs from START to END
+  # st_run CODE START END PROGRAM...: the suite exits with CODE, and runs
+  # from START to END, on the runner of the cloud ST_CLOUD (aws unless given)
+  # with the table ST_LIMITS (limits.tsv unless given)
   st_run() {
     printf '%s\n%s\n' "$2" "$3" >"$ST/times"
     rm -f "$ST/ran"
     code=$1
     shift 3
-    run env PATH="$ST/bin:$PATH" ST_CODE="$code" SUITE_LIMITS="$HERE/testdata/suite-limits/limits.tsv" sh "$HERE/suite-timeout.sh" "$@"
+    run env PATH="$ST/bin:$PATH" ST_CODE="$code" RUNNER_CLOUD="${ST_CLOUD:-aws}" SUITE_LIMITS="${ST_LIMITS:-$HERE/testdata/suite-limits/limits.tsv}" sh "$HERE/suite-timeout.sh" "$@"
   }
   st_run 0 100 110 "$ST/golem-x-test"
   expect "suite-timeout: L1 a suite of exactly its limit keeps its exit code" 0
@@ -1146,99 +1149,275 @@ if command -v timeout >/dev/null 2>&1; then
   if [ "$CODE" = 1 ] && grep -qxF "golem-x-test: finished in 11 seconds, over its limit of 10 seconds (scripts/ci/suite-limits.tsv)" "$WORK/err"; then ok; else ng "suite-timeout: L2 a failing suite over its limit keeps its exit code 1, with the line of the limit"; fi
   st_run 3 100 111 "$ST/golem-x-test"
   if [ "$CODE" = 3 ] && grep -qF "over its limit of 10 seconds" "$WORK/err"; then ok; else ng "suite-timeout: L2 a failing suite over its limit keeps its exit code 3"; fi
-  st_run 0 100 101 "$ST/golem-y-test"
-  if [ "$CODE" = 1 ] && [ ! -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: no limit in scripts/ci/suite-limits.tsv" ]; then ok; else ng "suite-timeout: L3 a suite without a row does not run, and fails"; fi
   printf '100\n200\n' >"$ST/times"
   rm -f "$ST/ran"
   run env PATH="$ST/bin:$PATH" SUITE_LIMITS= sh "$HERE/suite-timeout.sh" "$ST/golem-y-test"
   if [ "$CODE" = 0 ] && [ -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: finished in 100 seconds" ]; then ok; else ng "suite-timeout: an empty SUITE_LIMITS puts no limit"; fi
-  run env SUITE_TIMEOUT=1 SUITE_LIMITS="$HERE/testdata/suite-limits/limits.tsv" sh "$HERE/suite-timeout.sh" sleep 30
+  run env SUITE_TIMEOUT=1 RUNNER_CLOUD=aws SUITE_LIMITS="$HERE/testdata/suite-limits/limits.tsv" sh "$HERE/suite-timeout.sh" sleep 30
   if [ "$CODE" = 124 ] && grep -qx 'sleep: did not finish in 1 seconds' "$WORK/err" && ! grep -q 'over its limit' "$WORK/err"; then ok; else ng "suite-timeout: L6 SUITE_TIMEOUT stops a suite whatever its limit"; fi
+
+  # root ADR 0532 I1: the limit is the row of the architecture, the cloud and
+  # the suite; without it, the largest row of the architecture and the
+  # suite; without any, the suite does not run, and fails. The table has a
+  # larger row on another architecture, which never counts.
+  A=$(uname -m)
+  printf '# a comment\n%s\taws\tgolem-x-test\t176\n%s\tazure\tgolem-x-test\t280\nnot-%s\tazure\tgolem-x-test\t999\nnot-%s\taws\tgolem-y-test\t50\n' "$A" "$A" "$A" "$A" >"$ST/i1.tsv"
+  printf '%s\taws\tgolem-x-test\t176\n' "$A" >"$ST/i1-aws.tsv"
+  # i1 CLOUD TABLE LIMIT: the suite of 1000 seconds is over the limit LIMIT
+  i1() {
+    ST_CLOUD=$1 ST_LIMITS=$2 st_run 0 0 1000 "$ST/golem-x-test"
+    if [ "$CODE" = 1 ] && [ -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-x-test: finished in 1000 seconds, over its limit of $3 seconds (scripts/ci/suite-limits.tsv)" ]; then ok; else ng "suite-timeout: root ADR 0532 I1 on $1 with $(basename "$2") the limit is $3"; fi
+  }
+  i1 aws "$ST/i1.tsv" 176
+  i1 azure "$ST/i1.tsv" 280
+  i1 other "$ST/i1.tsv" 280
+  i1 gcp "$ST/i1.tsv" 280
+  i1 azure "$ST/i1-aws.tsv" 176
+  i1 other "$ST/i1-aws.tsv" 176
+  ST_CLOUD=aws ST_LIMITS=$ST/i1.tsv st_run 0 100 101 "$ST/golem-y-test"
+  if [ "$CODE" = 1 ] && [ ! -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: no limit in scripts/ci/suite-limits.tsv" ]; then ok; else ng "suite-timeout: root ADR 0532 I1 a suite without a row of its architecture does not run, and fails"; fi
+  ST_CLOUD=aws st_run 0 100 101 "$ST/golem-y-test"
+  if [ "$CODE" = 1 ] && [ ! -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: no limit in scripts/ci/suite-limits.tsv" ]; then ok; else ng "suite-timeout: root ADR 0532 I1 a suite without any row does not run, and fails"; fi
 else
-  skip 19 "suite-timeout (no timeout command)"
+  skip 23 "suite-timeout (no timeout command)"
 fi
 
+# ---------------------------------------------------------------- runner-cloud.sh
+# root ADR 0532 I2: one line, aws, azure or other
+
+# rc VENDOR RUNNER_CLOUD: runner-cloud.sh with the sys_vendor VENDOR (none
+# when VENDOR is -) and RUNNER_CLOUD (unset when -)
+RC=$WORK/runner-cloud
+mkdir -p "$RC"
+rc() {
+  rm -f "$RC/sys_vendor"
+  [ "$1" = - ] || printf '%s\n' "$1" >"$RC/sys_vendor"
+  if [ "$2" = - ]; then
+    run env -u RUNNER_CLOUD RUNNER_CLOUD_SYS_VENDOR="$RC/sys_vendor" sh "$HERE/runner-cloud.sh"
+  else
+    run env RUNNER_CLOUD="$2" RUNNER_CLOUD_SYS_VENDOR="$RC/sys_vendor" sh "$HERE/runner-cloud.sh"
+  fi
+}
+: >"$WORK/in"
+for case in "Amazon EC2|-|aws" "Microsoft Corporation|-|azure" "QEMU|-|other" "|-|other" "-|-|other" \
+  "Amazon EC2||aws" "Amazon EC2|aws|aws" "Amazon EC2|azure|azure" "Microsoft Corporation|aws|aws" \
+  "Amazon EC2|other|other" "Amazon EC2|gcp|other" "-|AWS|other" "-|azure azure|other"; do
+  vendor=${case%%|*}
+  rest=${case#*|}
+  cloud=${rest%%|*}
+  want=${rest#*|}
+  rc "$vendor" "$cloud"
+  expect "runner-cloud: root ADR 0532 I2 sys_vendor '$vendor' and RUNNER_CLOUD '$cloud' give $want" 0 "$want"
+done
+
 # ---------------------------------------------------------------- suite-limits.sh
-# (docs/adr ADR 0292)
+# (docs/adr ADR 0292, root ADR 0532)
 
 suite_limits() { sh "$HERE/suite-limits.sh" "$@"; }
 SL=$WORK/suite-limits
 mkdir -p "$SL"
-# sl_lines ARCH SECONDS...: lines of suite-timeout.sh of golem-a-test, with the architecture before them
+# sl_lines ARCH CLOUD SECONDS...: lines of suite-timeout.sh of golem-a-test,
+# with the architecture and the cloud before them
 sl_lines() {
-  a=$1
-  shift
-  for s in "$@"; do printf '%s\t2026-11-10T00:00:00.0000000Z golem-a-test: finished in %s seconds\n' "$a" "$s"; done
+  a=$1 c=$2
+  shift 2
+  for s in "$@"; do printf '%s\t%s\t2026-11-10T00:00:00.0000000Z golem-a-test: finished in %s seconds\n' "$a" "$c" "$s"; done
 }
 # L5 the limit is max(10, ceil(2 m)): m = 0, 4.9, 5 and 5.1 give 10, 10, 10 and 11
 for case in "0 10" "4.9 10" "5 10" "5.1 11" "7 14"; do
   set -- $case
-  sl_lines x86_64 "$1" >"$WORK/in"
+  sl_lines x86_64 aws "$1" "$1" "$1" "$1" "$1" >"$WORK/in"
   run suite_limits
-  if [ "$CODE" = 0 ] && grep -qxF "x86_64	golem-a-test	$2" "$WORK/out"; then ok; else ng "suite-limits: L5 a median of $1 seconds gives a limit of $2"; fi
+  if [ "$CODE" = 0 ] && grep -qxF "x86_64	aws	golem-a-test	$2" "$WORK/out"; then ok; else ng "suite-limits: L5 a median of $1 seconds gives a limit of $2"; fi
 done
-# L5 two seconds: their mean; three: the middle; the order of the lines does not matter
-sl_lines aarch64 6 9 >"$WORK/in"
+# L5 an even number of seconds: the mean of the two in the middle; an odd
+# number: the middle; the order of the lines does not matter
+sl_lines aarch64 azure 6 9 6 9 6 9 >"$WORK/in"
 run suite_limits
-if [ "$CODE" = 0 ] && grep -qxF "aarch64	golem-a-test	15" "$WORK/out"; then ok; else ng "suite-limits: L5 the median of two is their mean (7.5, a limit of 15)"; fi
-sl_lines x86_64 40 6 9 >"$WORK/in"
+if [ "$CODE" = 0 ] && grep -qxF "aarch64	azure	golem-a-test	15" "$WORK/out"; then ok; else ng "suite-limits: L5 the median of six is the mean of the two in the middle (7.5, a limit of 15)"; fi
+sl_lines x86_64 azure 40 6 9 6 9 >"$WORK/in"
 run suite_limits
-if [ "$CODE" = 0 ] && grep -qxF "x86_64	golem-a-test	18" "$WORK/out"; then ok; else ng "suite-limits: L5 the median of three is the one in the middle"; fi
-# each architecture and suite apart; the line of a suite over its limit counts; other lines do not
+if [ "$CODE" = 0 ] && grep -qxF "x86_64	azure	golem-a-test	18" "$WORK/out"; then ok; else ng "suite-limits: L5 the median of five is the one in the middle"; fi
+# root ADR 0532 I5 each architecture, cloud and suite apart; the line of a
+# suite over its limit counts; other lines, and the lines of the cloud
+# other, do not
 {
-  sl_lines x86_64 30 30 30
-  sl_lines aarch64 8
-  printf 'x86_64\tgolem-b-test: finished in 12 seconds, over its limit of 10 seconds (scripts/ci/suite-limits.tsv)\n'
-  printf 'x86_64\tgolem-c-test: did not finish in 600 seconds\n'
-  printf 'x86_64\tsomething else\n'
+  sl_lines x86_64 aws 30 30 30 30 30
+  sl_lines x86_64 azure 50 50 50 50 50
+  sl_lines aarch64 azure 8 8 8 8 8
+  sl_lines x86_64 other 1000 1000 1000 1000 1000
+  for i in 1 2 3 4 5; do printf 'x86_64\taws\tgolem-b-test: finished in 12 seconds, over its limit of 10 seconds (scripts/ci/suite-limits.tsv)\n'; done
+  printf 'x86_64\taws\tgolem-c-test: did not finish in 600 seconds\n'
+  printf 'x86_64\taws\tsomething else\n'
 } >"$WORK/in"
 run suite_limits
-if [ "$CODE" = 0 ] && [ "$(grep -v '^#' "$WORK/out")" = "aarch64	golem-a-test	16
-x86_64	golem-a-test	60
-x86_64	golem-b-test	24" ]; then ok; else ng "suite-limits: L5 one row for each architecture and suite, in order"; fi
+if [ "$CODE" = 0 ] && [ "$(grep -v '^#' "$WORK/out")" = "aarch64	azure	golem-a-test	16
+x86_64	aws	golem-a-test	60
+x86_64	aws	golem-b-test	24
+x86_64	azure	golem-a-test	100" ]; then ok; else ng "suite-limits: root ADR 0532 I5 one row for each architecture, cloud and suite, in order, without the cloud other"; fi
 : >"$WORK/in"
 run suite_limits
 expect "suite-limits: no line, no table" 1
 
-# L4 every suite of test-suites.sh, on x86_64 and aarch64, has exactly one row
+# root ADR 0532 I5 a row of fewer than 5 seconds is the largest of the row of
+# --previous and the rows of the other clouds of the same architecture and
+# suite that have 5 or more; without any, the table is not written
+printf '# previous\nx86_64\taws\tgolem-a-test\t70\nx86_64\tazure\tgolem-a-test\t90\naarch64\tazure\tgolem-a-test\t40\nx86_64\taws\tgolem-gone-test\t10\n' >"$SL/previous.tsv"
+# i5 NAME WANT ARGS...: the table of the lines of $WORK/in has the rows WANT
+i5() {
+  name=$1 want=$2
+  shift 2
+  run suite_limits "$@"
+  if [ "$CODE" = 0 ] && [ "$(grep -v '^#' "$WORK/out")" = "$want" ]; then ok; else ng "suite-limits: root ADR 0532 I5 $name"; fi
+}
+{ sl_lines x86_64 aws 30 30 30 30 30; sl_lines x86_64 azure 50 50 50 50 50; sl_lines aarch64 azure 8 8 8 8 8; } >"$WORK/in"
+i5 "5 seconds of each row: the medians, whatever --previous has" "aarch64	azure	golem-a-test	16
+x86_64	aws	golem-a-test	60
+x86_64	azure	golem-a-test	100" --previous "$SL/previous.tsv"
+{ sl_lines x86_64 aws 30 30 30 30 30; sl_lines x86_64 azure 50 50 50 50; sl_lines aarch64 azure 8 8 8 8 8; } >"$WORK/in"
+i5 "4 seconds of x86_64 azure: the row of --previous, larger than aws" "aarch64	azure	golem-a-test	16
+x86_64	aws	golem-a-test	60
+x86_64	azure	golem-a-test	90" --previous "$SL/previous.tsv"
+{ sl_lines x86_64 aws 60 60 60 60 60; sl_lines x86_64 azure 50 50 50 50; sl_lines aarch64 azure 8 8 8 8 8; } >"$WORK/in"
+i5 "4 seconds of x86_64 azure: the row of aws, larger than --previous" "aarch64	azure	golem-a-test	16
+x86_64	aws	golem-a-test	120
+x86_64	azure	golem-a-test	120" --previous "$SL/previous.tsv"
+{ sl_lines x86_64 aws 30 30 30 30 30; sl_lines aarch64 azure 8 8 8 8 8; } >"$WORK/in"
+i5 "no seconds of x86_64 azure: the row of --previous; a row of --previous of a suite not in the lines goes" "aarch64	azure	golem-a-test	16
+x86_64	aws	golem-a-test	60
+x86_64	azure	golem-a-test	90" --previous "$SL/previous.tsv"
+{ sl_lines x86_64 aws 30 30 30 30 30; sl_lines x86_64 azure 50 50 50 50; sl_lines aarch64 azure 100 100 100 100 100; } >"$WORK/in"
+i5 "4 seconds of x86_64 azure, without --previous: the row of aws, not of aarch64" "aarch64	azure	golem-a-test	200
+x86_64	aws	golem-a-test	60
+x86_64	azure	golem-a-test	60"
+{ sl_lines x86_64 aws 30 30 30 30; sl_lines x86_64 azure 50 50 50 50; sl_lines aarch64 azure 8 8 8 8 8; } >"$WORK/in"
+run suite_limits
+if [ "$CODE" = 1 ] && [ ! -s "$WORK/out" ] && grep -qF 'golem-a-test on x86_64 aws' "$WORK/err" && grep -qF 'golem-a-test on x86_64 azure' "$WORK/err"; then ok; else ng "suite-limits: root ADR 0532 I5 rows of 4 seconds without --previous nor another row of 5 fail, and name the rows"; fi
+run suite_limits --previous "$SL/no-such.tsv"
+if [ "$CODE" != 0 ] && [ ! -s "$WORK/out" ]; then ok; else ng "suite-limits: root ADR 0532 I5 a --previous that is not a file fails"; fi
+
+# root ADR 0532 I4 --fetch writes the lines of the logs with the
+# architecture of the runner and the cloud of the line Cloud: of each log;
+# gh and curl are fakes that give one run of four jobs
+FK=$WORK/fetch
+mkdir -p "$FK/bin" "$FK/logs"
+cat >"$FK/bin/gh" <<'FAKE'
+#!/bin/sh
+case "$1 $2" in
+  "auth token") echo token ;;
+  "run list") echo 1001 ;;
+  "api repos/tett23/golem/actions/runs/1001/jobs?per_page=100")
+    printf '11\tbuild (ubuntu-24.04, tests-driver-a)\n12\tbuild (ubuntu-24.04, tests-driver-b)\n13\tbuild (ubuntu-24.04-arm, tests-driver-a)\n14\tbuild (ubuntu-24.04-arm, tests-driver-b)\n' ;;
+  *) echo "fake gh: $*" >&2; exit 1 ;;
+esac
+FAKE
+cat >"$FK/bin/curl" <<FAKE
+#!/bin/sh
+out= url=
+while [ \$# -gt 0 ]; do
+  case "\$1" in -o) out=\$2; shift ;; https://*) url=\$1 ;; esac
+  shift
+done
+id=\${url%/logs}
+id=\${id##*/}
+cp "$FK/logs/\$id.log" "\$out"
+FAKE
+chmod +x "$FK/bin/gh" "$FK/bin/curl"
+# fk_log ID CLOUD SECONDS: the log of job ID, with the line Cloud: CLOUD unless CLOUD is -
+fk_log() {
+  {
+    printf '\357\273\2772026-12-03T01:41:39.1700000Z Current runner version: 2.330.0\r\n'
+    [ "$2" = - ] || printf '2026-12-03T01:41:39.1750187Z Cloud: %s\r\n' "$2"
+    printf '2026-12-03T01:41:39.1749631Z Region: eastus\r\n'
+    printf '2026-12-03T01:50:00.0000000Z golem-a-test: finished in %s seconds\r\n' "$3"
+    printf '2026-12-03T01:50:01.0000000Z Cloud: AWS in a test\r\n'
+  } >"$FK/logs/$1.log"
+}
+fk_log 11 Azure 50
+fk_log 12 AWS 30
+fk_log 13 - 8
+fk_log 14 GCP 9
+: >"$WORK/in"
+run env PATH="$FK/bin:$PATH" GH_REPO=tett23/golem sh "$HERE/suite-limits.sh" --fetch 1
+tr -d '\r' <"$WORK/out" | sed 's/	[^	]*golem-a-test: finished in \([0-9]*\) seconds$/	\1/' >"$FK/got"
+if [ "$CODE" = 0 ] && [ "$(cat "$FK/got")" = "x86_64	azure	50
+x86_64	aws	30
+aarch64	other	8
+aarch64	other	9" ]; then ok; else ng "suite-limits: root ADR 0532 I4 --fetch writes the cloud of the line Cloud: (AWS aws, Azure azure, another or none other)"; fi
+# the lines of --fetch make the table, without the cloud other
+cp "$WORK/out" "$WORK/in"
+run suite_limits
+if [ "$CODE" = 1 ] && [ ! -s "$WORK/out" ]; then ok; else ng "suite-limits: root ADR 0532 I4 the lines of --fetch of 1 run make no table"; fi
+
+# root ADR 0532 I3 every suite of test-suites.sh has exactly one row on each
+# of x86_64 aws, x86_64 azure and aarch64 azure, and the table no other row
 mkdir -p "$SL/modules/golem-p" "$SL/modules/golem-driver"
 printf 'cabal-version: 3.0\nname: golem-p\n\ntest-suite golem-p-test\n  type: exitcode-stdio-1.0\n' >"$SL/modules/golem-p/golem-p.cabal"
 printf 'cabal-version: 3.0\nname: golem-driver\n\ntest-suite golem-driver-test\n  type: exitcode-stdio-1.0\n' >"$SL/modules/golem-driver/golem-driver.cabal"
-printf '# a comment\nx86_64\tgolem-p-test\t10\naarch64\tgolem-p-test\t10\nx86_64\tgolem-driver-test\t20\naarch64\tgolem-driver-test\t20\n' >"$SL/good.tsv"
+printf '# a comment\nx86_64\taws\tgolem-p-test\t10\nx86_64\tazure\tgolem-p-test\t10\naarch64\tazure\tgolem-p-test\t10\nx86_64\taws\tgolem-driver-test\t20\nx86_64\tazure\tgolem-driver-test\t30\naarch64\tazure\tgolem-driver-test\t20\n' >"$SL/good.tsv"
 : >"$WORK/in"
 run suite_limits --check "$SL/good.tsv" "$SL/modules"
-expect "suite-limits: L4 a table with one row for each suite and architecture" 0
-grep -v 'aarch64	golem-p-test' "$SL/good.tsv" >"$SL/missing.tsv"
-run suite_limits --check "$SL/missing.tsv" "$SL/modules"
-if [ "$CODE" = 1 ] && grep -qF 'golem-p-test' "$WORK/err"; then ok; else ng "suite-limits: L4 a suite without its row on one architecture fails"; fi
-{ cat "$SL/good.tsv"; printf 'x86_64\tgolem-p-test\t30\n'; } >"$SL/twice.tsv"
-run suite_limits --check "$SL/twice.tsv" "$SL/modules"
-if [ "$CODE" = 1 ] && grep -qF 'golem-p-test' "$WORK/err"; then ok; else ng "suite-limits: L4 two rows of the same suite and architecture fail"; fi
-{ cat "$SL/good.tsv"; printf 'x86_64\tgolem-gone-test\t30\n'; } >"$SL/extra.tsv"
-run suite_limits --check "$SL/extra.tsv" "$SL/modules"
-if [ "$CODE" = 1 ] && grep -qF 'golem-gone-test' "$WORK/err"; then ok; else ng "suite-limits: L4 a row without its suite fails"; fi
+expect "suite-limits: root ADR 0532 I3 a table with one row for each suite and each of the three" 0
+# i3 NAME SUITE TABLE: --check of TABLE fails and names SUITE
+i3() {
+  run suite_limits --check "$3" "$SL/modules"
+  if [ "$CODE" = 1 ] && grep -qF "$2" "$WORK/err"; then ok; else ng "suite-limits: root ADR 0532 I3 $1"; fi
+}
+for row in "x86_64	aws" "x86_64	azure" "aarch64	azure"; do
+  grep -vF "$row	golem-p-test" "$SL/good.tsv" >"$SL/missing.tsv"
+  i3 "a suite without its row on $row fails" golem-p-test "$SL/missing.tsv"
+done
+{ cat "$SL/good.tsv"; printf 'x86_64\tazure\tgolem-p-test\t30\n'; } >"$SL/twice.tsv"
+i3 "two rows of the same suite, architecture and cloud fail" golem-p-test "$SL/twice.tsv"
+{ cat "$SL/good.tsv"; printf 'aarch64\taws\tgolem-p-test\t30\n'; } >"$SL/arm-aws.tsv"
+i3 "a row of aarch64 aws fails" golem-p-test "$SL/arm-aws.tsv"
+{ cat "$SL/good.tsv"; printf 'x86_64\tother\tgolem-p-test\t30\n'; } >"$SL/other.tsv"
+i3 "a row of the cloud other fails" golem-p-test "$SL/other.tsv"
+{ cat "$SL/good.tsv"; printf 'x86_64\taws\tgolem-gone-test\t30\n'; } >"$SL/extra.tsv"
+i3 "a row without its suite fails" golem-gone-test "$SL/extra.tsv"
+printf 'x86_64\tgolem-p-test\t10\naarch64\tgolem-p-test\t10\nx86_64\tgolem-driver-test\t20\naarch64\tgolem-driver-test\t20\n' >"$SL/three.tsv"
+i3 "a table of three columns fails" golem-p-test "$SL/three.tsv"
 run suite_limits --check
-expect "suite-limits: L4 the table of the repository has every suite of test-suites.sh, once on each architecture" 0
+expect "suite-limits: root ADR 0532 I3 the table of the repository has every suite of test-suites.sh, once on each of the three" 0
 
-# G1 --set ARCH SUITE SECONDS TABLE changes the seconds of that row alone, to
-# max(10, ceil(2 t)): t = 0, 4.9, 5 and 5.1 give 10, 10, 10 and 11; the row
-# of the same suite on the other architecture stays (docs/adr ADR 0301)
-printf '# a comment\naarch64\tgolem-a-test\t30\naarch64\tgolem-b-test\t12\nx86_64\tgolem-a-test\t40\n' >"$SL/set.tsv"
+# root ADR 0532 I6 --set ARCH CLOUD SUITE SECONDS TABLE: the row is
+# max(10, ceil(2 t)); the rows of the other clouds of the same architecture
+# and suite are max(their value, ceil(2 t r)), r their value over the old
+# value of the row; no other row changes
+printf '# a comment\nx86_64\taws\tgolem-a-test\t176\nx86_64\tazure\tgolem-a-test\t280\naarch64\tazure\tgolem-a-test\t300\nx86_64\taws\tgolem-b-test\t50\n' >"$SL/set.tsv"
+# i6 ARCH CLOUD SECONDS AWS AZURE ARM: the rows of golem-a-test after --set
+i6() {
+  cp "$SL/set.tsv" "$SL/t.tsv"
+  : >"$WORK/in"
+  run suite_limits --set "$1" "$2" golem-a-test "$3" "$SL/t.tsv"
+  printf '# a comment\nx86_64\taws\tgolem-a-test\t%s\nx86_64\tazure\tgolem-a-test\t%s\naarch64\tazure\tgolem-a-test\t%s\nx86_64\taws\tgolem-b-test\t50\n' "$4" "$5" "$6" >"$SL/want.tsv"
+  if [ "$CODE" = 0 ] && cmp -s "$SL/t.tsv" "$SL/want.tsv"; then ok; else ng "suite-limits: root ADR 0532 I6 --set $1 $2 golem-a-test $3 gives $4, $5 and $6"; fi
+}
+i6 x86_64 aws 100 200 319 300
+i6 x86_64 aws 50 100 280 300
+i6 x86_64 azure 200 252 400 300
+i6 x86_64 azure 100 176 200 300
+i6 aarch64 azure 200 176 280 400
+# t = 0, 4.9, 5 and 5.1 give 10, 10, 10 and 11, alone in its architecture
+# and suite
 for case in "0 10" "4.9 10" "5 10" "5.1 11" "71 142"; do
   set -- $case
   cp "$SL/set.tsv" "$SL/t.tsv"
-  : >"$WORK/in"
-  run suite_limits --set aarch64 golem-a-test "$1" "$SL/t.tsv"
-  printf '# a comment\naarch64\tgolem-a-test\t%s\naarch64\tgolem-b-test\t12\nx86_64\tgolem-a-test\t40\n' "$2" >"$SL/want.tsv"
-  if [ "$CODE" = 0 ] && cmp -s "$SL/t.tsv" "$SL/want.tsv"; then ok; else ng "suite-limits: G1 --set of $1 seconds gives that row alone a limit of $2"; fi
+  run suite_limits --set x86_64 aws golem-b-test "$1" "$SL/t.tsv"
+  printf '# a comment\nx86_64\taws\tgolem-a-test\t176\nx86_64\tazure\tgolem-a-test\t280\naarch64\tazure\tgolem-a-test\t300\nx86_64\taws\tgolem-b-test\t%s\n' "$2" >"$SL/want.tsv"
+  if [ "$CODE" = 0 ] && cmp -s "$SL/t.tsv" "$SL/want.tsv"; then ok; else ng "suite-limits: root ADR 0532 I6 --set of $1 seconds gives that row alone a limit of $2"; fi
 done
-# G2 --set of a row the table does not have changes nothing, and fails
-for row in "x86_64 golem-b-test" "aarch64 golem-c-test"; do
+# a row the table does not have changes nothing, and fails
+for row in "x86_64 azure golem-b-test" "aarch64 aws golem-a-test" "x86_64 aws golem-c-test"; do
   set -- $row
   cp "$SL/set.tsv" "$SL/t.tsv"
-  run suite_limits --set "$1" "$2" 20 "$SL/t.tsv"
-  if [ "$CODE" != 0 ] && [ "$CODE" != 2 ] && cmp -s "$SL/t.tsv" "$SL/set.tsv" && grep -qF "$2" "$WORK/err"; then ok; else ng "suite-limits: G2 --set of $2 on $1, not in the table, fails and changes nothing"; fi
+  run suite_limits --set "$1" "$2" "$3" 20 "$SL/t.tsv"
+  if [ "$CODE" != 0 ] && [ "$CODE" != 2 ] && cmp -s "$SL/t.tsv" "$SL/set.tsv" && grep -qF "$3" "$WORK/err"; then ok; else ng "suite-limits: root ADR 0532 I6 --set of $3 on $1 $2, not in the table, fails and changes nothing"; fi
 done
+# the old arguments without the cloud are a usage error
+cp "$SL/set.tsv" "$SL/t.tsv"
+run suite_limits --set x86_64 golem-a-test 20 "$SL/t.tsv"
+if [ "$CODE" != 0 ] && cmp -s "$SL/t.tsv" "$SL/set.tsv"; then ok; else ng "suite-limits: root ADR 0532 I6 --set without the cloud fails and changes nothing"; fi
 
 # ---------------------------------------------------------------- bg.sh
 # (docs/adr/0037-ci-build-job-speedup.md)
