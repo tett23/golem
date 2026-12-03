@@ -1,6 +1,6 @@
 # ADR 0438: ページの任意の位置にテキストフレームを置く
 
-Status: superseded [{"part":"IR と ABI","by":[],"kind":"note","note":"メンテナーは 2026-11-25 に、IR と ABI の検査をすべての実装の後に行うと決め、この ADR を先に実装してよいとした。"},{"part":"実装すること","by":["docs/adr/0456-keep-every-block-off-around-frames.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0527-images-as-the-content-of-frames.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0530-master-pages-from-manuscripts-and-based-on-masters.md"],"kind":"supplement"}]
+Status: superseded [{"part":"IR と ABI","by":[],"kind":"note","note":"メンテナーは 2026-11-25 に、IR と ABI の検査をすべての実装の後に行うと決め、この ADR を先に実装してよいとした。"},{"part":"実装すること","by":["docs/adr/0456-keep-every-block-off-around-frames.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0492-draw-text-frames-across-the-gutter-of-a-spread.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0527-images-as-the-content-of-frames.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0530-master-pages-from-manuscripts-and-based-on-masters.md"],"kind":"supplement"},{"part":"実装すること","by":["docs/adr/0531-content-variables-declared-by-set.md"],"kind":"supplement"}]
 
 ## 文脈
 
