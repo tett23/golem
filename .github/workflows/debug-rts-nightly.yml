@@ -1,0 +1,209 @@
+name: Debug RTS nightly
+
+# The test suites under the watchdog, linked with the debug RTS, so that
+# the watchdog writes every Haskell thread before it aborts a hung suite
+# (root ADR 0520, root ADR 0523): the eight suites that call watchTests
+# and the suite of root ADR 0520 I1, the targets of
+# scripts/ci/debug-rts.sh suites, on x86-64 and on aarch64. The flag
+# debug-rts of their four packages links their test-suite sections alone
+# with -debug, never golem; the pull requests never build with it, as the
+# debug RTS makes the suites about twice as slow (root ADR 0523). Once a
+# day on main, on the days main has changed since the last successful run
+# of this workflow, and whenever it is started by hand. The suites have no
+# limit of suite-limits.tsv; the watchdog of 300 seconds and the stop of a
+# suite after 600 seconds stay. The output of the tests is kept as an
+# artifact, so that the threads of a hang can be added to
+# docs/research/2026-12-03-watchdog-hang-haskell-threads.md.
+on:
+  schedule:
+    - cron: "41 20 * * *"
+  workflow_dispatch:
+
+# It reads the repository, and the runs of this workflow for
+# scripts/ci/race-needed.sh (gh run list); it writes nothing but its
+# artifacts. The caches of ci.yml are restored, never saved: the flag
+# builds the four packages again, and their objects would replace those
+# of ci.yml.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: debug-rts-nightly
+  cancel-in-progress: false
+
+env:
+  GHC_VERSION: "9.10.3"
+  # cabal-install, for haskell-actions/setup and the key of the Hackage
+  # index, whose 01-index.cache another version of cabal cannot read
+  CABAL_VERSION: "3.18.2.0"
+  # wat2wasm of WABT for the suites of golem-driver, as in ci.yml (root
+  # ADR 0495)
+  WABT_VERSION: "1.0.42"
+  WABT_SHA256_X64: "84895407a6bbb80e918f33b16b2fb2206021c150b6bc9ff6f761263a745ab131"
+  WABT_SHA256_ARM64: "a7632c1cc66f70886441842ecf5a2ffa91a98c79e026059458451234ad013ea8"
+
+jobs:
+  # whether main has changed since the last successful run; a run started
+  # by hand always runs the suites
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.needed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: needed
+        name: Whether main has changed since the last successful run (docs/adr/0075)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" debug-rts-nightly.yml); fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  suites:
+    needs: prepare
+    if: needs.prepare.outputs.run == 'true'
+    # the four packages are built again with the flag, and the suites take
+    # about twice their time of ci.yml (root ADR 0523)
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+          - runner: ubuntu-24.04-arm
+    name: suites (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: qpdf in the background (golem-pdf ADR 0001)
+        run: sh scripts/ci/bg.sh start apt timeout -k 10 300 sh scripts/ci/apt-install.sh qpdf poppler-utils
+      - name: wat2wasm in the background (root ADR 0495)
+        run: sh scripts/ci/bg.sh start wabt timeout -k 10 600 sh scripts/ci/wabt-install.sh "$WABT_VERSION" "$WABT_SHA256_X64" "$WABT_SHA256_ARM64"
+      # the test wrapper, and the flag debug-rts of the packages of the
+      # suites (root ADR 0523)
+      - name: The test wrapper and the flag debug-rts (docs/adr/0037, root ADR 0523)
+        run: |
+          printf -- '-- written by debug-rts-nightly.yml (docs/adr/0037)\ntest-wrapper: %s/scripts/ci/suite-timeout.sh\n' "$PWD" >> cabal.project.local
+          sh scripts/ci/debug-rts.sh config >> cabal.project.local
+          cat cabal.project.local
+      - name: Image and GHC directory for the cache keys (docs/adr/0009)
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - name: Restore GHC (docs/adr/0009, docs/adr/0141)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim
+      # cabal reads and writes everything under ~/.cabal, whatever the
+      # image and haskell-actions/setup leave in ~/.config/cabal
+      # (docs/adr/0201)
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - id: setup
+        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: false
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: GHC on the PATH (docs/adr/0009)
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - id: index
+        name: Restore the Hackage index (docs/adr/0009, docs/adr/0152)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-no-gz-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: cabal update
+      - name: Restore the cabal store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Restore dist-newstyle (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-
+      # the restored setup-config newer than the .cabal files of the
+      # checkout, as in ci.yml (docs/adr/0147)
+      - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
+        run: |
+          if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
+      - name: Restore the archives of the downloads (docs/adr/0243)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/downloads
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}
+      - name: wasmtime C API (golem-plugin ADR 0001)
+        timeout-minutes: 10
+        run: scripts/fetch-wasmtime.sh
+      # the suites of debug-rts.sh alone: the other suites that link
+      # golem-test-support would not link without -debug (root ADR 0523)
+      - name: cabal build of the suites (root ADR 0523)
+        run: |
+          # each target is one word
+          # shellcheck disable=SC2046
+          cabal build $(sh scripts/ci/debug-rts.sh suites)
+      # golem without the debug RTS, the suites with it (root ADR 0523 I1,
+      # I2)
+      - name: golem without the debug RTS and the suites with it (root ADR 0523 I1, I2)
+        run: |
+          set -- "$(cabal list-bin -v0 golem-cli:exe:golem)"
+          for t in $(sh scripts/ci/debug-rts.sh suites); do set -- "$@" "$(cabal list-bin -v0 "$t")"; done
+          sh scripts/ci/debug-rts.sh check "$@"
+      - name: qpdf is installed
+        timeout-minutes: 5
+        run: sh scripts/ci/bg.sh wait apt
+      - name: wat2wasm is installed (root ADR 0495)
+        timeout-minutes: 5
+        run: sh scripts/ci/bg.sh wait wabt
+      # the environment of the tests of ci.yml, without the limits of
+      # suite-limits.tsv (root ADR 0523); the output goes to the artifact
+      - name: The suites with the debug RTS (root ADR 0520, root ADR 0523)
+        timeout-minutes: 60
+        env:
+          SUITE_LIMITS: ""
+          GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
+          GOLEM_PD_BOOKS: "1"
+          TASTY_NO_CREATE: "true"
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/debug-rts"
+          # each target is one word
+          # shellcheck disable=SC2046
+          cabal test $(sh scripts/ci/debug-rts.sh suites) 2>&1 | tee "$RUNNER_TEMP/debug-rts/cabal-test.log"
+      - name: The logs of the suites
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/debug-rts/suites"
+          find dist-newstyle/build -path '*/test/*.log' -exec cp {} "$RUNNER_TEMP/debug-rts/suites/" \;
+      - name: Upload the logs of the suites (root ADR 0523)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-rts-${{ matrix.runner }}
+          path: ${{ runner.temp }}/debug-rts
+          retention-days: 30
