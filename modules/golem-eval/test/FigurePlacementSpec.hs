@@ -3,8 +3,10 @@ module FigurePlacementSpec (tests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Syntax (Diagnostic (..), spanStart)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -27,9 +29,9 @@ tests =
         placements "@figure images/a.png alt=x\n" @?= [noPlacement]
         snd (run "@figure images/a.png alt=x\n") @?= [],
       testCase "root ADR 0509: each value of caption-position and caption-align, and caption-gap as written" $ do
-        placements "@figure images/a.png alt=x caption-position=above caption-align=center caption-gap=1zw\n" @?= [FigurePlacement (Just FigCaptionAbove) (Just FigCaptionCenter) (Just "1zw")]
-        placements "@figure images/a.png alt=x caption-position=below caption-align=start caption-gap=0\n" @?= [FigurePlacement (Just FigCaptionBelow) (Just FigCaptionStart) (Just "0")]
-        placements "@figure images/a.png alt=x caption-position=side caption-align=end caption-gap=3mm\n" @?= [FigurePlacement (Just FigCaptionSide) (Just FigCaptionEnd) (Just "3mm")],
+        placements "@figure images/a.png alt=x caption-position=above caption-align=center caption-gap=1zw\n" @?= [FigurePlacement (Just FigCaptionAbove) (Just FigCaptionCenter) (Just "1zw") Nothing]
+        placements "@figure images/a.png alt=x caption-position=below caption-align=start caption-gap=0\n" @?= [FigurePlacement (Just FigCaptionBelow) (Just FigCaptionStart) (Just "0") Nothing]
+        placements "@figure images/a.png alt=x caption-position=side caption-align=end caption-gap=3mm\n" @?= [FigurePlacement (Just FigCaptionSide) (Just FigCaptionEnd) (Just "3mm") Nothing],
       testCase "root ADR 0509 I6: caption-position=left is G02305 once, and the figure is left out" $ do
         run "@figure images/a.png alt=x caption-position=left\n" @?= ([], ["G02305"]),
       testCase "root ADR 0509 I6: caption-align=middle is G02306 once" $
@@ -41,6 +43,30 @@ tests =
         snd (run "@figure images/a.png alt=x caption-gap=\"-1zw\"\n") @?= ["G02308"],
       testCase "root ADR 0509 I6: each cause of a figure is reported, each at once" $
         snd (run "@figure images/a.png alt=x caption-position=left caption-align=middle caption-gap=wide\n") @?= ["G02305", "G02306", "G02307"],
+      testCase "root ADR 0509: split keeps the number of the parts" $ do
+        map fpSplit (placements "@figure images/a.png alt=x split=2\n") @?= [Just 2]
+        map fpSplit (placements "@figure images/a.png alt=x split=4 width=10zw\n") @?= [Just 4],
+      testCase "root ADR 0509 I6: a split that is no integer is G02309 once" $ do
+        run "@figure images/a.png alt=x split=two\n" @?= ([], ["G02309"])
+        snd (run "@figure images/a.png alt=x split=2.5\n") @?= ["G02309"],
+      testCase "root ADR 0509 I6: a split less than 2 is G02310 once, not G02309" $ do
+        run "@figure images/a.png alt=x split=1\n" @?= ([], ["G02310"])
+        snd (run "@figure images/a.png alt=x split=0\n") @?= ["G02310"]
+        snd (run "@figure images/a.png alt=x split=-2\n") @?= ["G02310"],
+      testCase "root ADR 0509 I6: split with wrap or with rotate is G02312 once for each pair" $ do
+        run "@figure images/a.png alt=x split=2 wrap=start width=10zw\n" @?= ([], ["G02312"])
+        snd (run "@figure images/a.png alt=x split=2 rotate=true\n") @?= ["G02312"]
+        snd (run "@figure images/a.png alt=x split=2 rotate=true wrap=start width=10zw\n") @?= ["G02312", "G02312", "G02087"],
+      testCase "root ADR 0513 I1: a figure with k pairs that cannot go together has k G02312" $ do
+        let g02312 src = length (filter (== "G02312") (snd (run src)))
+        g02312 "@figure images/a.png alt=x split=2 wrap=start width=10zw\n" @?= 1
+        g02312 "@figure images/a.png alt=x split=2 rotate=true wrap=start width=10zw\n" @?= 2,
+      testCase "root ADR 0513 I2: G02312 is at the later of the two arguments in the source" $ do
+        let at src = [T.drop (spanStart (diagSpan d)) src | let (ds, _) = evalSource pctx src, d <- ds, diagCodeText d == "G02312"]
+            starts = map (T.takeWhile (/= '='))
+        starts (at "@figure images/a.png alt=x split=2 wrap=start width=10zw\n") @?= ["wrap"]
+        starts (at "@figure images/a.png alt=x wrap=start width=10zw split=2\n") @?= ["split"]
+        starts (at "@figure images/a.png alt=x rotate=true split=2\n") @?= ["split"],
       testCase "root ADR 0509 I6: each figure reports its own" $
         snd (run "@figure images/a.png alt=x caption-position=left\n\n@figure images/a.png alt=y caption-position=top\n") @?= ["G02305", "G02305"]
     ]

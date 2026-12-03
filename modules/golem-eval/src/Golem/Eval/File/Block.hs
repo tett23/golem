@@ -1732,7 +1732,9 @@ figureLayoutError sp wsp wr rot width
 {- | The arguments of root ADR 0509 that place a figure and its caption,
 each at its argument, with an error for each that cannot be read:
 caption-position (G02305), caption-align (G02306), caption-gap that is no
-dimension (G02307) or is negative (G02308).
+dimension (G02307) or is negative (G02308), split that is no integer
+(G02309) or is less than 2 (G02310), and each pair of arguments written
+together that cannot be (G02312).
 -}
 figurePlacementArgs :: [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
 figurePlacementArgs args =
@@ -1755,7 +1757,39 @@ figurePlacementArgs args =
         WidthLength x -> x == 0
         WidthZw r -> r == 0
         WidthPercent r -> r == 0
-   in (posErrs <> alignErrs <> gapErrs, FigurePlacement cpos calign cgap)
+      -- split: an integer of 2 or more (G02309, G02310)
+      (splitErrs, split) = case keywordAt "split" args of
+        Nothing -> ([], Nothing)
+        Just (A.Located asp v) -> case integerText (argText v) of
+          Nothing -> ([diagnostic "G02309" Error asp ("split は整数です: " <> argText v)], Nothing)
+          Just k
+            | k < 2 -> ([diagnostic "G02310" Error asp ("split は 2 以上です: " <> argText v)], Nothing)
+            | otherwise -> ([], Just (fromInteger k))
+      -- each pair of arguments that cannot be written together, at the later of the two (G02312)
+      written k = [asp | A.Located asp (A.Keyword (A.Located _ k') _) <- args, k' == k]
+      pairErrs =
+        [ diagnostic "G02312" Error (max a b) (a' <> " と " <> b' <> " は一緒に書けません")
+        | (a', b') <- incompatibleFigureArguments,
+          a <- take 1 (written a'),
+          b <- take 1 (written b')
+        ]
+   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> pairErrs, FigurePlacement cpos calign cgap split)
+
+{- | The pairs of arguments of a figure that cannot be written together
+(root ADR 0509): split with wrap and with rotate.
+-}
+incompatibleFigureArguments :: [(Text, Text)]
+incompatibleFigureArguments = [("split", "wrap"), ("split", "rotate")]
+
+-- | An integer written as an optional - and digits.
+integerText :: Text -> Maybe Integer
+integerText t = case T.stripPrefix "-" t of
+  Just rest -> negate <$> digits rest
+  Nothing -> digits t
+  where
+    digits d
+      | not (T.null d), T.all isDigit d = Just (read (T.unpack d))
+      | otherwise = Nothing
 
 -- | The extension of a path in lower case, with its dot.
 figureExtension :: Text -> Text
@@ -1798,7 +1832,7 @@ figure ctx sp args body = do
           Nothing -> err "G02028" sp "図版には alt の代替テキストが必要です" >> pure []
           Just alt
             | figureNeedsWeb path web -> report (figureNeedsWebError sp) >> pure []
-            | not fine || isLeft page || not (null placementErrs) -> pure []
+            | not fine || isLeft page -> pure []
             | otherwise -> do
                 wrap <- case look "wrap" of
                   Nothing -> pure (Right Nothing)
@@ -1818,7 +1852,8 @@ figure ctx sp args body = do
                     Just d -> report d >> pure []
                     Nothing -> do
                       outline <- figureOutline wr
-                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement))]
+                      -- a figure with an error of the arguments of root ADR 0509 is left out, after its other errors
+                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement)) | null placementErrs]
     _ -> err "G02032" sp "@figure には画像のパスを一つ書きます" >> pure []
   where
     check p = isJust <$> asset ctx sp p
