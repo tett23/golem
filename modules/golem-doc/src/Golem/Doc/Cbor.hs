@@ -135,10 +135,12 @@ pageControlT = \case
   NeedLines n -> TList [int (1 :: Int), int n]
   AdjustLines n -> TList [int (2 :: Int), int n]
 
--- | A table (docs/adr/0262).
+{- | A table (docs/adr/0262); the name of its table style is an eighth
+field, written only when it has one (root ADR 0526).
+-}
 tableT :: Table -> Term
-tableT (Table al ws cap nn st h rows) =
-  TList [list (int . fromEnum) al, list columnWidthT ws, opt inlinesTerm cap, TBool nn, opt styleRefT st, list inlinesTerm h, list (list inlinesTerm) rows]
+tableT (Table al ws cap nn st h rows tsn) =
+  TList ([list (int . fromEnum) al, list columnWidthT ws, opt inlinesTerm cap, TBool nn, opt styleRefT st, list inlinesTerm h, list (list inlinesTerm) rows] <> maybe [] (pure . text) tsn)
 
 -- | The width of a column: auto, zw, sp or percent (docs/adr/0262).
 columnWidthT :: ColumnWidth -> Term
@@ -466,7 +468,9 @@ termPageControl t =
 termTable :: Term -> D Table
 termTable t =
   asList t >>= \case
-    [al, ws, cap, nn, st, h, rows] ->
+    -- the name of the table style is the eighth, which a plugin may leave out (root ADR 0526)
+    [al, ws, cap, nn, st, h, rows] -> termTable (TList [al, ws, cap, nn, st, h, rows, TNull])
+    [al, ws, cap, nn, st, h, rows, tsn] ->
       Table
         <$> (asList al >>= traverse asEnum)
         <*> (asList ws >>= traverse termColumnWidth)
@@ -475,6 +479,7 @@ termTable t =
         <*> asOpt termStyleRef st
         <*> (asList h >>= traverse termInlinesE)
         <*> (asList rows >>= traverse (asList >=> traverse termInlinesE))
+        <*> asOpt asText tsn
     _ -> bad "表"
 
 {- | A paragraph style (root ADR 0467): a name, or a name and its keys,

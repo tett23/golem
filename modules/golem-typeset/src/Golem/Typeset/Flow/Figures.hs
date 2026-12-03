@@ -6,6 +6,7 @@ module Golem.Typeset.Flow.Figures
     captionEnv,
     tableEnv,
     tableCellSize,
+    tableFrame,
     placeFigure,
     keepsOffPages,
     composeBeside,
@@ -76,7 +77,7 @@ import Golem.Project
 import Golem.Project.Files (Files (..))
 import Golem.Project.PathData (outlineScale)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Resolve (paraSizeSource)
+import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesOf)
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
 import Golem.Syntax
@@ -111,17 +112,29 @@ the language of the table (docs/adr ADR 0187).
 -}
 tableEnv :: FlowEnv -> Style -> Maybe Text -> Table -> ComposeEnv
 tableEnv fe st lang t =
-  let name = tableStyleName t
+  let name = tableCellStyle t
       (role, ts) = paraFace st (feGeom fe) name
    in (withDocStyle st (lookEnv fe ((styleLook st (Just name) role ts) {lkLang = lang}))) {ceHanging = False, ceAkiSet = akiSetOf st (Just name), ceSizeSource = paraSizeSource st (Just name)}
 
 -- | The paragraph style of the cells of a table (docs/adr/0262).
-tableStyleName :: Table -> Text
-tableStyleName = fromMaybe "table" . styleRefNameOf . tableStyle
+tableCellStyle :: Table -> Text
+tableCellStyle = fromMaybe "table" . styleRefNameOf . tableStyle
 
 -- | The size of the cells of a table (docs/adr/0262).
 tableCellSize :: FlowEnv -> Style -> Table -> Sp
-tableCellSize fe st t = snd (paraFace st (feGeom fe) (tableStyleName t))
+tableCellSize fe st t = snd (paraFace st (feGeom fe) (tableCellStyle t))
+
+{- | The rules of a table by its table style (root ADR 0526), and how far
+its first column starts from the start of the line: half the gap between
+columns when it has the rule frame-start, else 0. The columns share the
+line less half the gap for each of frame-start and frame-end.
+-}
+tableFrame :: FlowEnv -> Style -> Table -> (TableRules, Sp, Sp)
+tableFrame fe st t =
+  let rules = tableRulesOf st (tableStyleName t)
+      half = Sp (unSp (tableCellSize fe st t) `div` 2)
+      edges = length (filter isJust [trFrameStart rules, trFrameEnd rules])
+   in (rules, if isJust (trFrameStart rules) then half else 0, feMeasure fe - half * fromIntegral edges)
 
 {- | The frame of a figure turned onto a page of its own (golem-driver ADR
 0034): the type area turned, its length along the lines, and the lines
@@ -573,10 +586,15 @@ composeTableCells fe i fid st lang t =
         Box _ c -> T.all isSpace (bcText c)
         _ -> True
       header = if all (all blank . fst) hCells then [] else hCells
+      -- the line less half a gap at each edge with a rule, the columns from half a gap after frame-start (root ADR 0526)
+      (_, shift, measure) = tableFrame fe st t
+      shifted c = c {scOffset = scOffset c + shift}
    in -- the gap between columns: one character of the cells (docs/adr/0262)
-      case layoutTable (adjustedParams st (Just (tableStyleName t)) (feParams fe)) (feMeasure fe) (tableCellSize fe st t) (tableWidths t) (tableAligns t) (map fst header) (map (map fst) rCells) of
+      case layoutTable (adjustedParams st (Just (tableCellStyle t)) (feParams fe)) measure (tableCellSize fe st t) (tableWidths t) (tableAligns t) (map fst header) (map (map fst) rCells) of
         Left e -> Left e
-        Right set -> Right (set, rowAttached header (stHeader set) (stHeaderLines set) : zipWith3 rowAttached rCells (stRows set) (stRowLines set))
+        Right set0 ->
+          let set = set0 {stHeader = map shifted (stHeader set0), stRows = map (map shifted) (stRows set0)}
+           in Right (set, rowAttached header (stHeader set) (stHeaderLines set) : zipWith3 rowAttached rCells (stRows set) (stRowLines set))
 
 {- | The caption of a table (docs/adr/0262): the table number, the
 separator of the language of the book (golem-driver ADR 0042) and the

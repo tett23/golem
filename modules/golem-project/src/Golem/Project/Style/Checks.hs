@@ -402,7 +402,7 @@ numberFormatChecks s =
 -- | G03006: the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)), not (validStyleName n)]
+  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
@@ -732,6 +732,12 @@ styleReferenceChecks owner s =
             <> [("", styleKeys ["notes", "rule", "color"], "[notes.rule] の color のスウォッチがありません: " <> c) | Just RuleSpec {rsColor = Just c} <- [stNotesRule s], Map.notMember c (stSwatches s)]
             -- the swatch of a line style (root ADR 0525)
             <> [("", styleKeys ["line-styles", n, "color"], "線のスタイル " <> n <> " の color のスウォッチがありません: " <> c) | (n, LineStyleDef {lsdColor = Just c}) <- Map.toList (stLineStyles s), Map.notMember c (stSwatches s)]
+            -- the swatch of a rule of a table style (root ADR 0526)
+            <> [ ("", styleKeys ["table-styles", n, k, "color"], "表のスタイル " <> n <> " の " <> k <> " の color のスウォッチがありません: " <> c)
+               | (n, TableStyleDef rs) <- Map.toList (stTableStyles s),
+                 (k, TableRuleLine LineStyleDef {lsdColor = Just c}) <- Map.toList rs,
+                 Map.notMember c (stSwatches s)
+               ]
             <> [ (n, styleKeys ["paragraph-styles", n, k, "color"], "段落スタイル " <> n <> " の罫線の color のスウォッチがありません: " <> c)
                | (n, d) <- Map.toList ps,
                  (k, Just (Just RuleSpec {rsColor = Just c})) <- [("rule-before", psRuleBefore d), ("rule-after", psRuleAfter d)],
@@ -957,6 +963,19 @@ pathChecks s =
     <> [ ("G03311", "", styleKeys [kind, n, "line-style"], "[line-styles] にない線のスタイルの名前です: " <> ls <> "（" <> kind <> "." <> n <> ".line-style）")
        | (kind, n, Just ls) <- [("frames", n, frLineStyle f) | (n, f) <- Map.toList (stFrames s)] <> [("paths", n, pdLineStyle p) | (n, p) <- Map.toList (stPaths s)],
          Map.notMember ls (stLineStyles s)
+       ]
+    -- a rule of a table style by a name [line-styles] does not have (root ADR 0526)
+    <> [ ("G03311", "", styleKeys ["table-styles", n, k], "[line-styles] にない線のスタイルの名前です: " <> ls <> "（table-styles." <> n <> "." <> k <> "）")
+       | (n, TableStyleDef rs) <- Map.toList (stTableStyles s),
+         k <- tableRuleKeys,
+         Just (TableRuleNamed ls) <- [Map.lookup k rs],
+         Map.notMember ls (stLineStyles s)
+       ]
+    -- [tables] table-style of a table style that is not there, once (root ADR 0526)
+    <> [ ("G03314", "", styleKeys ["tables", "table-style"], "[tables] の table-style の表のスタイルがありません: " <> n)
+       | Just n <- [stTableStyle s],
+         n /= "default",
+         Map.notMember n (stTableStyles s)
        ]
     <> [ ("G03312", "", styleKeys [kind, n, "path"], "パスに長さが 0 の部分パスがあります（" <> kind <> "." <> n <> ".path の " <> T.pack (show i) <> " 番目の部分パス）")
        | (kind, n, Just (Path subs)) <- [("paths", n, pdPath p) | (n, p) <- Map.toList (stPaths s)] <> [("frames", n, frPath f) | (n, f) <- Map.toList (stFrames s)],

@@ -13,6 +13,7 @@ module Golem.Html
     HtmlBox (..),
     defaultAlignDecls,
     HtmlRule (..),
+    HtmlTableRules (..),
     HtmlFeatures (..),
     HtmlLocalStyles (..),
     anonymousStyleNumbers,
@@ -38,7 +39,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper)
-import Data.List (find, intercalate, mapAccumL, sortOn, zip4)
+import Data.List (find, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
@@ -98,6 +99,11 @@ data HtmlConfig = HtmlConfig
     hcTableFaces :: !(Map Text Face),
     -- | whether the captions of tables are below them, [tables] caption-position (docs/adr/0262)
     hcTableCaptionBelow :: !Bool,
+    {- | the table style of a table without one, [tables] table-style, and
+    the rules of the table styles as CSS, by their names: default only when
+    [table-styles.default] is written (root ADR 0526)
+    -} hcTableStyle :: !Text,
+    hcTableRules :: !(Map Text HtmlTableRules),
     -- | [figures] caption-position, caption-align and caption-gap: those of a figure that does not write them (root ADR 0509)
     hcFigureCaptionPosition :: !FigureCaptionPosition,
     hcFigureCaptionAlign :: !FigureCaptionAlign,
@@ -170,6 +176,22 @@ data HtmlRule = HtmlRule
     hrInner :: !Text
   }
   deriving stock (Eq)
+
+{- | The rules of a table style as the values of CSS borders (root ADR
+0526), none for a rule not drawn: the start and the end of the table, the
+edges at the start and the end of its lines, below the header row,
+between the body rows and between the columns.
+-}
+data HtmlTableRules = HtmlTableRules
+  { htrBefore :: !Text,
+    htrAfter :: !Text,
+    htrStart :: !Text,
+    htrEnd :: !Text,
+    htrHeader :: !Text,
+    htrRows :: !Text,
+    htrColumns :: !Text
+  }
+  deriving stock (Eq, Show)
 
 {- | The paragraph style code for pre (golem-driver ADR 0017): its font
 role, its size and its padding as CSS lengths, and the swatch of its
@@ -821,8 +843,10 @@ blockHtml c (Block sp lbl blang body) = case body of
           AlignRight -> [("class", "align-right")]
           AlignDefault -> []
         row tag cells = [el "tr" [] (zipWith (\a x -> el tag (cls a) (inlines c x)) (al <> repeat AlignDefault) cells), nl]
-        -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262)
-        styleClass = maybe [] (\r -> [("class", styleClasses c r)]) (tableStyle t)
+        -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262); a table style but default after it (root ADR 0526)
+        styleClass = case maybe [] (pure . styleClasses c) (tableStyle t) <> maybe [] (\n -> ["table-style-" <> n]) (tableStyleClass (cCfg c) t) of
+          [] -> []
+          cs -> [("class", T.unwords cs)]
         -- the caption, the first child whichever side it is on (docs/adr/0262)
         -- the caption as one paragraph of its own (root ADR 0506)
         caption = case tableCaption t of
@@ -1855,6 +1879,11 @@ css cfg book =
       <> ["table > caption { caption-side: bottom; }" | hcTableCaptionBelow cfg]
       -- the font and size of the cells of tables (docs/adr/0262)
       <> [faceRule (tableCellSelector name) f | (name, f) <- Map.toAscList (hcTableFaces cfg), isJust (faFont f) || isJust (faSize f)]
+      -- the cells of the built-in table of a table whose only class is its table style (root ADR 0526)
+      <> [faceRule "table[class^=\"table-style-\"] th, table[class^=\"table-style-\"] td" f | not (null usedTableStyles), Just f <- [Map.lookup "table" (hcTableFaces cfg)], isJust (faFont f) || isJust (faSize f)]
+      -- the rules of default when it is written, then of each table style the tables use (root ADR 0526)
+      <> concat [tableRuleLines "table" r | Just r <- [Map.lookup "default" (hcTableRules cfg)]]
+      <> concat [tableRuleLines ("table.table-style-" <> n) r | n <- usedTableStyles, Just r <- [Map.lookup n (hcTableRules cfg)]]
       -- paragraph styles (docs/adr ADR 0005); body is the plain p
       <> concat [paraRules name ps | (name, ps) <- Map.toAscList (hcParaStyles cfg), name /= "code"]
       -- the paragraph styles without a name (root ADR 0467), after those of their names
@@ -1935,6 +1964,7 @@ css cfg book =
         <> spaceRules (const (T.dropWhileEnd (== ' ') pre)) False styles [(a, b) | a <- styles <> allStyles, b <- styles <> allStyles, fst a `elem` map fst styles || fst b `elem` map fst styles]
     marginOf ps = if hpsKeepLines ps || isJust (hpsPhysical ps) then "0" else "1em"
     hasEndnotes = not (all (null . documentEndnotes) (bookDocs book))
+    usedTableStyles = tableStyleClasses cfg book
     separatorPitch = maybe "1lh" ((<> "pt") . L.ptText) (hcSeparatorPitch cfg)
     docs = [fid | Document fid _ <- bookDocs book]
     -- the role of code, then its generic family or monospace (golem-driver ADR 0017, docs/adr/0423)
@@ -2359,6 +2389,41 @@ tableCellSelector :: Text -> Text
 tableCellSelector = \case
   "table" -> "table:not([class]) th, table:not([class]) td"
   name -> "table.ps-" <> name <> " th, table.ps-" <> name <> " td"
+
+{- | The name of the table style of a table for its class (root ADR
+0526): its own or that of [tables] table-style, none for default.
+-}
+tableStyleClass :: HtmlConfig -> Table -> Maybe Text
+tableStyleClass cfg t = case fromMaybe (hcTableStyle cfg) (tableStyleName t) of
+  "default" -> Nothing
+  n -> Just n
+
+{- | The names of the table styles the tables of a book are given as
+their classes, in order and once each (root ADR 0526).
+-}
+tableStyleClasses :: HtmlConfig -> Book -> [Text]
+tableStyleClasses cfg book = nub [n | TableBlock t <- map blockBody (blocksIn (concatMap docBlocks (bookDocs book))), Just n <- [tableStyleClass cfg t]]
+  where
+    blocksIn = concatMap (\b -> b : nested (blockBody b))
+    nested = \case
+      BulletList items -> blocksIn (concat [bs | ListItem _ bs <- items])
+      OrderedList items -> blocksIn (concat [bs | ListItem _ bs <- items])
+      DefList gs -> blocksIn (concat (concat [ds | DefGroup _ ds <- gs]))
+      FigureBlock f -> blocksIn (figCaption f)
+      FrameBlock _ bs -> blocksIn bs
+      _ -> []
+
+{- | The rules of a table style as CSS (root ADR 0526), for the tables a
+selector names: the edges of the table, its rows and its columns, in the
+logical properties so that a vertical table has the same rules.
+-}
+tableRuleLines :: Text -> HtmlTableRules -> [Text]
+tableRuleLines sel r =
+  [ sel <> " { border-collapse: collapse; border-block-start: " <> htrBefore r <> "; border-block-end: " <> htrAfter r <> "; border-inline-start: " <> htrStart r <> "; border-inline-end: " <> htrEnd r <> "; }",
+    sel <> " > thead > tr > th { border-block-end: " <> htrHeader r <> "; }",
+    sel <> " > tbody > tr + tr > td { border-block-start: " <> htrRows r <> "; }",
+    sel <> " th + th, " <> sel <> " td + td { border-inline-start: " <> htrColumns r <> "; }"
+  ]
 
 {- | The width of a column as CSS (docs/adr/0262): zw in em, a length as
 the width of a figure, a percentage in % (of the width of the table, not

@@ -66,6 +66,7 @@ import System.Directory (createDirectoryIfMissing, createFileLink)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
+import TableStylesSpec qualified
 import Test.Tasty
 import Test.Tasty.HUnit
 import TitleFormatSpec qualified
@@ -1000,6 +1001,7 @@ tests =
       FramesSpec.tests,
       MasterPagesSpec.tests,
       PathsSpec.tests,
+      TableStylesSpec.tests,
       OutlinesSpec.tests,
       FeaturesSpec.tests,
       GenericFontsSpec.tests,

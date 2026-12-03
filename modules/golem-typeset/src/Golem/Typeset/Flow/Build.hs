@@ -1080,7 +1080,7 @@ numberTable fe u tbl r nb = case r of
                 nuFlow = nuFlow nb <> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
                 nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
                 nuTableLines = Map.unions (nuTableLines nb : [m | (_, _, m) <- rowsOut]),
-                nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights)) (nuTables nb),
+                nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds) (nuTables nb),
                 nuTableCaptions = Map.union (Map.fromList [(c0, cap) | c0 <- take 1 capIds]) (nuTableCaptions nb)
               }
     where
@@ -1090,6 +1090,8 @@ numberTable fe u tbl r nb = case r of
       headerLines = if null (stHeader t) then 0 else gridLines (stHeaderLines t)
       heights = headerLines : map gridLines (stRowLines t)
       rowLines = map gridLines (stRowLines t)
+      -- the last grid line of each body row from the first line of the table (root ADR 0526)
+      rowEnds = [o + h - 1 | (o, h) <- zip (scanl (+) headerLines rowLines) rowLines]
       tall = [row | (row, h) <- zip [1 :: Int ..] rowLines, h > capacity || headerLines > capacity || toInteger headerLines + toInteger h > retentionCapacity]
       capN = ccSpan (tableCaptionOf fe u tbl)
       -- the row the caption is kept with: the first above, the last below; none when it is too tall itself
@@ -1106,6 +1108,7 @@ numberTable fe u tbl r nb = case r of
     fs = pgFontSize (feGeom fe)
     pitch = pgLinePitch (feGeom fe)
     ts = tableCellSize fe (uStyle u) tbl
+    (rules, shift, _) = tableFrame fe (uStyle u) tbl
     sized = ts == fs
     cellPitch = Sp (round (toRational (unSp pitch) * toRational (unSp ts) / toRational (unSp fs)))
     div' a b = fromInteger (a `div` b)

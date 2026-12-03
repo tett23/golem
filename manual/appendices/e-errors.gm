@@ -421,6 +421,15 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02136 [code: @column-widths の値の数が表の列の数と違います。値を一つか列の数（…）だけ書きます]]
   幅を一つだけ書くか、列の数と同じ数を書いてください。
   幅を決めない列には [code: auto] と書きます。
+= [strong: G02318 [code: 定義されていない表のスタイルです: …]]
+  [code: @table-style] に書いた名前の表のスタイルがありません。
+  名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
+  その表は [code: \[tables\]] の [code: table-style] の表のスタイルで組みます。
+= [strong: G02319 [code: @table-style には表のスタイルの名前を一つ書きます]]
+  [code: @table-style] の後に、名前を一つだけ書いてください。
+= [strong: G02320 [code: 一つの表に @table-style を二つ以上書けません]]
+  一つの表に [code: @table-style] の行が二つ以上あります。
+  使う行を一つだけ残してください。
 = [strong: G02137 [code: 定義されていない注の名前です: …]]
   [code: \[note 名前\]] の名前の [code: @note] が、同じファイルにありません。
   同じファイルに [code: @note 名前] を書くか、名前の綴りを合わせてください。
@@ -824,9 +833,12 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   名前の綴りを確かめるか、[code: \[frames.名前\]] を足してください。
 = [strong: G03309]〜[strong: G03313] 線（パス）と線のスタイルの誤り
   [code: \[paths.名前\]] には [code: path] を書きます（G03309）。
-  マスターページの [code: paths] の名前は [code: \[paths\]] に（G03310）、[code: line-style] の名前は [code: \[line-styles\]] にあるものを書きます（G03311）。
+  マスターページの [code: paths] の名前は [code: \[paths\]] に（G03310）、[code: line-style] と表のスタイルの罫に書いた線のスタイルの名前は [code: \[line-styles\]] にあるものを書きます（G03311）。
   パスに、すべての点が同じ位置にある長さ 0 の部分パスを書かないでください（G03312）。
   マスターページに挙げたパスに [code: line-style] が無いと、何も描かないので警告（G03313）が出ます。
+= [strong: G03314 [code: \[tables\] の table-style の表のスタイルがありません: …]]
+  [code: \[tables\]] の [code: table-style] に書いた名前の表のスタイルがありません。
+  名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
 = [strong: G03316]、[strong: G03317] マスターページの親の誤り
   [code: based-on] には [code: \[masters\]] にあるマスターページの名前を書きます（G03316）。
   [code: based-on] をたどって自分に戻らないようにしてください（G03317）。輪のマスターページごとに出ます。
