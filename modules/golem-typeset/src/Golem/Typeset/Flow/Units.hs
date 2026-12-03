@@ -15,6 +15,7 @@ module Golem.Typeset.Flow.Units
     dropCorrectionAt,
     padDropLines,
     dropCapMetrics,
+    initialItems,
     unitParaStyle,
     unitAlign,
     unitSpine,
@@ -259,32 +260,43 @@ structure, including the anchors of the body (root ADR 0465).
 dropComposition :: FlowEnv -> Unit -> Maybe (Int, Sp, [Item], [Anchor])
 dropComposition fe u = do
   n <- unitDropLines u
-  (capText, rest) <- splitInitialText (uInlines u)
-  let env = unitTextEnv fe u
-      bodySize = lkSize (uLook u)
-      chosenLook = maybe (uLook u) (\name -> restyle (uStyle u) (uLook u) (CharStyle (uSpan u) name [])) (paraStyle (uStyle u) (uParaStyle u) >>= psInitialStyle)
+  let geom = feGeom fe
+      pitch = fromMaybe (pgLinePitch geom) (paraStyle (uStyle u) (uParaStyle u) >>= resolvedParagraphPitch (uStyle u))
+  (cut, items, anchors) <- initialItems (feFonts fe) (pgVertical geom) pitch (unitTextEnv fe u) (uStyle u) (uParaStyle u) (uSpan u) n (uInlines u)
+  pure (n, cut, items, anchors)
+
+{- | The items of a paragraph of a drop cap of n lines, composed in an
+environment whose look is that of its body, in a writing mode (vertical
+or not), at a line pitch, of a paragraph style: its initial grapheme
+before the rest of its text, and the inset of its first n lines (the
+advance of the initial and drop-gap). Nothing when it starts with no
+text. A paragraph of the body ('dropComposition') and one of a text
+frame (root ADR 0510) take the same initial.
+-}
+initialItems :: LoadedFonts -> Bool -> Sp -> ComposeEnv -> Style -> Maybe T.Text -> SrcSpan -> Int -> [Inline] -> Maybe (Sp, [Item], [Anchor])
+initialItems fonts vertical pitch env style para sp n inlines = do
+  (capText, rest) <- splitInitialText inlines
+  let textLook = ceLook env
+      bodySize = lkSize textLook
+      chosenLook = maybe textLook (\name -> restyle style textLook (CharStyle sp name [])) (paraStyle style para >>= psInitialStyle)
       initialFont look = look {lkFace = lkFace chosenLook, lkLatinFace = lkLatinFace chosenLook, lkSynthetic = lkSynthetic chosenLook, lkLatinSynthetic = lkLatinSynthetic chosenLook, lkSize = bodySize}
       initialEnv = env {ceLook = initialFont chosenLook, ceRestyle = \look inline -> initialFont (ceRestyle env look inline)}
       (initial, _) = composeInlines initialEnv capText
       original = [(w, c) | Box w c <- initial]
   (_, firstBox) <- listToMaybe original
-  let fonts = feFonts fe
-      geom = feGeom fe
-      pitch = fromMaybe (pgLinePitch geom) (paraStyle (uStyle u) (uParaStyle u) >>= resolvedParagraphPitch (uStyle u))
-      vertical = pgVertical geom
-      initialLook = bcLook firstBox
+  let initialLook = bcLook firstBox
       capHeight look text = fromMaybe 1 (listToMaybe [h | glyph <- lfShape fonts (shapingForFonts fonts False look (maybe 'H' fst (T.uncons text))) text, let h = lfCapHeight fonts (shFace glyph), h > 0])
       latin = not vertical && maybe False (isLatin initialLook . fst) (T.uncons (bcText firstBox))
-      (size, baseline) = dropCapMetrics vertical latin bodySize pitch n (capHeight (uLook u) "H") (capHeight initialLook (bcText firstBox))
+      (size, baseline) = dropCapMetrics vertical latin bodySize pitch n (capHeight textLook "H") (capHeight initialLook (bcText firstBox))
       scaled = [(Sp (round (toRational (unSp w) * toRational (unSp size) / toRational (unSp (lkSize (bcLook c))))), c) | (w, c) <- original]
       advance = sum (map fst scaled)
-      gap = maybe 0 (dimToSp bodySize) (paraStyle (uStyle u) (uParaStyle u) >>= psDropGap)
+      gap = maybe 0 (dimToSp bodySize) (paraStyle style para >>= psDropGap)
       cut = advance + gap
-      prefix = [Box 0 c {bcLook = (bcLook c) {lkSize = size, lkBaselineShift = baseline}, bcPadStart = offset - cut, bcPadEnd = 0, bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0, bcSource = (uSource u, snd (bcSource c))} | ((_, c), offset) <- zip scaled (scanl (+) 0 (map fst scaled))]
+      prefix = [Box 0 c {bcLook = (bcLook c) {lkSize = size, lkBaselineShift = baseline}, bcPadStart = offset - cut, bcPadEnd = 0, bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0, bcSource = (ceSizeSource env, snd (bcSource c))} | ((_, c), offset) <- zip scaled (scanl (+) 0 (map fst scaled))]
       (body, anchors) = composeInlines env rest
       offsetLeaf = maximum (0 : [leafIndex (bcLeaf c) | (_, c) <- original])
       shifted = [case item of Box w c -> Box w c {bcLeaf = (bcLeaf c) {leafIndex = leafIndex (bcLeaf c) + offsetLeaf}}; _ -> item | item <- body]
-  pure (n, cut, prefix <> shifted, map (anchorAt (+ length prefix)) anchors)
+  pure (cut, prefix <> shifted, map (anchorAt (+ length prefix)) anchors)
 
 {- | The fit-characters of a unit (root ADR 0466): of a paragraph at the
 top of the document, or of the body of @style put in place there, whose
