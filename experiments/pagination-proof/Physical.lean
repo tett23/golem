@@ -4622,7 +4622,8 @@ def paginate (env : Env) (flows : List Flow) : Except Failure (List PageOut) :=
 def textSlots : List (Int × Slot) → List Nat
   | [] => []
   | (_, .line i) :: r => i :: textSlots r
-  | (_, .heading i _) :: r => i :: textSlots r
+  -- a heading of no line places no line
+  | (_, .heading i n) :: r => (if n = 0 then [] else [i]) ++ textSlots r
   | (_, .code ids _) :: r => ids ++ textSlots r
   | (_, .wrapped i) :: r => i :: textSlots r
   | _ :: r => textSlots r
@@ -4647,16 +4648,23 @@ def tableText (header : List Line) (rows : List (List Line)) (caption : List Lin
   if below then lineIds header ++ lineIds rows.join ++ lineIds caption
   else lineIds caption ++ lineIds header ++ lineIds rows.join
 
+/-- The ids a heading adds to the text: that of its first line, and none
+    for a heading of no line (`take 1` of `flowSlotIds`). -/
+def headText (ls : List Line) : List Nat := lineIds (ls.take 1)
+
+theorem headText_eq (ls : List Line) : headText ls = if ls.length = 0 then [] else [headId ls] := by
+  cases ls <;> simp [headText, lineIds, headId]
+
 /-- The ids a ruled block adds to the text: its lines, or the first line
     of a ruled heading. -/
-def ruledText (r : Ruled) : List Nat := if r.heading.isSome then [headId r.lines] else lineIds r.lines
+def ruledText (r : Ruled) : List Nat := if r.heading.isSome then headText r.lines else lineIds r.lines
 
 mutual
 /-- The ids a flow adds to the text: its lines, the first line of a
     heading, a wrapped figure before its lines, and those of the flows of a
     box. -/
 def flowText : Flow → List Nat
-  | .heading _ _ ls => [headId ls]
+  | .heading _ _ ls => headText ls
   | .ruled r => ruledText r
   | .wrapped i _ ls => i :: lineIds ls
   | .table _ _ header rows caption below => tableText header rows caption below
@@ -5446,7 +5454,7 @@ theorem putLine_fields (env : Env) (allow : Bool) (st s : St) (l : Line)
     · injection h with h; subst h; exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem step_putHeading (env : Env) (st : St) (firstId : Nat) (extent : Int) (ls : List Line) (s : St) (h : putHeading env st firstId extent ls = .ok s) :
-    Step st s [firstId] [] := by
+    Step st s (if ls.length = 0 then [] else [firstId]) [] := by
   unfold putHeading at h
   split at h
   · cases h
@@ -5458,7 +5466,7 @@ theorem step_putHeading (env : Env) (st : St) (firstId : Nat) (extent : Int) (ls
     · simp [figs, d, df, figSlots_append, figSlots]
 
 theorem step_placeHeading (env : Env) (st : St) (firstId : Nat) (extent : Int) (ls : List Line) (s : St) (h : placeHeading env st firstId extent ls = .ok s) :
-    Step st s [firstId] [] := by
+    Step st s (if ls.length = 0 then [] else [firstId]) [] := by
   unfold placeHeading at h
   split at h
   · cases h
@@ -5475,7 +5483,7 @@ theorem step_keepFollowing (inner : Inner) (env : Env) (hd : Bool) (st : St) (ex
 
 theorem step_putRuledHeading (env : Env) (ready : St) (b a : Int) (sh ends : List Int) (j : Option Pending) (fid : Nat)
     (e : Int) (ls : List Line) (cl : Bool) (s : St) (h : putRuledHeading env ready b a sh ends j fid e ls cl = .ok s) :
-    Step ready s [fid] [] := by
+    Step ready s (if ls.length = 0 then [] else [fid]) [] := by
   unfold putRuledHeading at h
   split at h
   · cases h
@@ -5708,18 +5716,18 @@ theorem step_placeRuled (inner : Inner) (env : Env) (st : St) (r : Ruled) (later
       put := fun r' _ _ _ _ _ _ _ _ _ hd e e2 => by
         have c := step_putRuledHeading env _ _ _ _ _ _ _ _ _ _ _ e2
         rw [e] at c
-        have : ruledText r = [headId r.lines] := by
+        have : ruledText r = if r.lines.length = 0 then [] else [headId r.lines] := by
           cases hh : r.heading with
           | none => rw [hh] at hd; cases hd
-          | some _ => simp [ruledText, hh]
+          | some _ => simp [ruledText, hh, headText_eq]
         rw [this]; exact c
       head := fun r' _ _ _ hd e e2 => by
         have c := step_placeHeading env _ _ _ _ _ e2
         rw [e] at c
-        have : ruledText r = [headId r.lines] := by
+        have : ruledText r = if r.lines.length = 0 then [] else [headId r.lines] := by
           cases hh : r.heading with
           | none => rw [hh] at hd; cases hd
-          | some _ => simp [ruledText, hh]
+          | some _ => simp [ruledText, hh, headText_eq]
         rw [this]; exact c
       lines := fun _ r' _ _ hd e e2 => by
         have c := ruledLinesHere_step env _ r' _ _ e2
@@ -9349,7 +9357,7 @@ theorem step_placeFlow (inner : Inner) (hi : InnerOk inner) (env : Env) (st : St
       split
       · exact step_parityStart env _ st
       · exact Step.refl st
-    simpa [flowText, flowFigs] using a.trans (step_placeHeading env _ _ extent ls s h)
+    simpa [flowText, flowFigs, headText_eq] using a.trans (step_placeHeading env _ _ extent ls s h)
   | adjustLines n =>
     simp only [placeFlow, Except.ok.injEq] at h; subst h; simpa [flowText, flowFigs] using step_adjustLines env n st
   | noBreak =>
@@ -9464,7 +9472,7 @@ theorem step_placeBody (inner : Inner) (hi : InnerOk inner) (env : Env) (b : St)
       split
       · exact step_parityStart env _ b
       · exact step_keepFollowing inner env true b extent ls rest
-    simpa [flowText, flowFigs] using a.trans (step_placeHeading env _ _ extent ls s h)
+    simpa [flowText, flowFigs, headText_eq] using a.trans (step_placeHeading env _ _ extent ls s h)
 
 theorem step_placeNext (inner : Inner) (hi : InnerOk inner) (env : Env) (st : St) (flow : Flow) (rest : List Flow) (s : St)
     (h : placeNext inner env st flow rest = .ok s) : Step st s (flowText flow) (flowFigs flow) := by
