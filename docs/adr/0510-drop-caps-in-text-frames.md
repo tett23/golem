@@ -1,6 +1,6 @@
 # ADR 0510: テキストフレームの中の段落にもドロップキャップを組む
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"不変条件の I3","by":["docs/adr/0512-align-drop-caps-in-path-frames-to-the-innermost-start.md"],"kind":"replace"}]
 
 ## 文脈
 
