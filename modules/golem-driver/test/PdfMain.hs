@@ -10,7 +10,7 @@ import FrameWritingModeSpec (frameWritingModeTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
-import GutterFramesSpec (gutterFramesTests)
+import GutterFramesSpec (framesFirstTests, gutterFramesTests)
 import LinkSpec (linkTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
@@ -62,6 +62,7 @@ tests =
       tateChuYokoTests,
       frameWritingModeTests,
       gutterFramesTests,
+      framesFirstTests,
       expansionTests,
       codeFontTests,
       openTypeFeaturesTests,

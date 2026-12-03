@@ -7,7 +7,7 @@ The books are A5 and horizontal, with the fake fonts, whose glyph is the
 code of its character: the frames hold katakana, the body hiragana, so
 that the glyphs of the frames are told apart from those of the body.
 -}
-module GutterFramesSpec (gutterFramesTests) where
+module GutterFramesSpec (gutterFramesTests, framesFirstTests) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
@@ -297,4 +297,104 @@ gutterFramesTests =
           _
             | even n -> assertBool (show (n, end, measure, taken)) (taken > 0 && end <= measure - taken)
             | otherwise -> assertBool (show (n, start, taken)) (taken > 0 && start >= taken)
+    ]
+
+-- | The line style l of a 2pt solid line.
+lineStyleL :: BS.ByteString
+lineStyleL = "\n[line-styles.l]\nweight = \"2pt\"\n"
+
+-- | Whether a line of a content stream is a part of a path or strokes one.
+pathLine :: BS.ByteString -> Bool
+pathLine l = case BC.words l of
+  [] -> False
+  ws -> last ws `elem` ["m", "l", "c", "h", "S"]
+
+-- | The lines of the paths of a content stream.
+pathLines :: BS.ByteString -> [BS.ByteString]
+pathLines = filter pathLine . BC.lines
+
+-- | The x of the translations (cm of 1 0 0 1) of a content stream, in pt.
+translations :: BS.ByteString -> [Rational]
+translations c = [number x | l <- BC.lines c, ["q", "1", "0", "0", "1", x, _, "cm"] <- [BC.words l]]
+
+{- | The indices of the lines of a content stream: those that draw the
+glyphs of the frames or paths, and those that draw other glyphs.
+-}
+frameAndOther :: BS.ByteString -> ([Int], [Int])
+frameAndOther c =
+  let ls = zip [0 :: Int ..] (BC.lines c)
+      glyphsOf l = map dGlyph (drawnGlyphs l)
+   in ( [i | (i, l) <- ls, pathLine l || any frameChar (glyphsOf l)],
+        [i | (i, l) <- ls, let gs = glyphsOf l, not (null gs), not (any frameChar gs)]
+      )
+
+-- | Whether everything of the frames of a content stream comes before the glyphs of the body, the running head and the folio.
+framesFirst :: BS.ByteString -> Assertion
+framesFirst c = case frameAndOther c of
+  (fs@(_ : _), os@(_ : _)) -> assertBool (show (maximum fs, minimum os)) (maximum fs < minimum os)
+  other -> assertFailure (show other)
+
+{- | I3: the border of the frame of page 2 across the gutter is drawn on
+page 3 too, the same path moved by the width of the page, clipped.
+-}
+borderOnPartner :: Bool -> Assertion
+borderOnPartner right = do
+  cs <- contentsOf (gutterStyle right [lineStyleL, titleFrame "line-style = \"l\"\n"]) (onPage2 framed)
+  case cs of
+    [c1, c2, c3] -> do
+      pathLines c1 @?= []
+      assertBool "the border on page 2" (not (null (pathLines c2)))
+      pathLines c3 @?= pathLines c2
+      -- the page itself is moved by the bleed; the border, by the width of the page
+      let movedBy' c = [x | x <- translations c, near [x] [if right then pageW else negate pageW]]
+      (length (movedBy' c2), length (movedBy' c3)) @?= (0, 1)
+      forM_ (clips c3) $ \r -> assertBool (show r) (near r [negate bleedPt, negate bleedPt, pageW + 2 * bleedPt, pageH + 2 * bleedPt])
+      assertBool "clipped on page 3" (not (null (clips c3)))
+    other -> assertFailure (show (length other) <> " pages")
+
+framesFirstTests :: TestTree
+framesFirstTests =
+  testGroup
+    "the frames drawn first and their borders across the gutter (root ADR 0533)"
+    [ testCase "root ADR 0533 I2: the lines of a frame without a border come before the body, the running head and the folio" $ do
+        cs <- contentsOf (gutterStyle False [insideFrame]) (onPage2 framed)
+        case cs of
+          [_, c2, _] -> framesFirst c2
+          other -> assertFailure (show (length other) <> " pages"),
+      testCase "root ADR 0533 I2: the border and the lines of a frame of a master come before the body on every page" $ do
+        cs <- contentsOf (gutterStyle False [lineStyleL, titleFrame "text = \"アイウエオカキクケコサシ\"\nline-style = \"l\"\n"] <> "\n[masters.body]\nframes = [\"title\"]\n") (longPara 80)
+        length cs @?= 3
+        mapM_ framesFirst cs,
+      testCase "root ADR 0533 I3: bound left, the border across the gutter of page 2 is drawn at the left of page 3" $ borderOnPartner False,
+      testCase "root ADR 0533 I3: bound right, the border across the gutter of page 2 is drawn at the right of page 3" $ borderOnPartner True,
+      testCase "root ADR 0533 I3: a border whose band just touches the gutter is not drawn on the other page" $ do
+        -- 1pt from the gutter, of a 2pt line: the outer edge of its band on the gutter
+        cs <- contentsOf (gutterStyle False [lineStyleL, frameDef "title" "x = \"1pt\"\ny = \"100pt\"\nwidth = \"150pt\"\nheight = \"45pt\"\nx-from = \"inside\"\nline-style = \"l\"\n"]) (onPage2 framed)
+        case cs of
+          [_, c2, c3] -> do
+            assertBool "the border on page 2" (not (null (pathLines c2)))
+            pathLines c3 @?= []
+            concatMap clips cs @?= []
+          other -> assertFailure (show (length other) <> " pages"),
+      testCase "root ADR 0533 I3: the borders across the gutter of the first page and of a last even page are on no other page" $ do
+        first <- contentsOf (gutterStyle False [lineStyleL, titleFrame "line-style = \"l\"\n"]) (framed <> longPara 60)
+        case first of
+          c1 : rest -> do
+            assertBool "the border on page 1" (not (null (pathLines c1)))
+            concatMap pathLines rest @?= []
+          [] -> assertFailure "no pages"
+        lastEven <- contentsOf (gutterStyle False [lineStyleL, titleFrame "line-style = \"l\"\n"]) (longPara 40 <> framed <> longPara 2)
+        case lastEven of
+          [c1, c2] -> do
+            pathLines c1 @?= []
+            assertBool "the border on page 2" (not (null (pathLines c2)))
+          other -> assertFailure (show (length other) <> " pages"),
+      testCase "root ADR 0533 I4: in the single-page layout, a border across the right edge is drawn on its own page alone" $ do
+        let single = replaceIn "binding = \"left\"" "layout = \"single\"" (replaceIn "gutter =" "left =" (gutterStyle False []))
+        cs <- contentsOf (single <> lineStyleL <> frameDef "title" "x = \"330pt\"\ny = \"100pt\"\nwidth = \"150pt\"\nheight = \"45pt\"\nline-style = \"l\"\n") (onPage2 framed)
+        case cs of
+          [c1, c2, c3] -> do
+            assertBool "the border on page 2" (not (null (pathLines c2)))
+            (pathLines c1, pathLines c3) @?= ([], [])
+          other -> assertFailure (show (length other) <> " pages")
     ]
