@@ -1766,6 +1766,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `nextFirst` は取る id から求め、流れの全体が最初の id から順に id を取ること（`root_adr0352_i5_flow_ids`）は `plain` なしに成り立つ。
    回り込みでない図版と罫のない二行以上の見出しは取る id の条件を満たすが、`plain` は残るので、外れた前提はない。
    写した行と Build.hs の一致は `check-jobs-runs-ids-shape.sh` で確かめ、詳しくは [流れが取る id](../../docs/research/0352-jobs-runs-ids-dependencies.md) に書いた。
+   二段目の始めとして、`JobsRunsAligned.lean` は、カーソルに置いた行と図版の id の数 `idCount`（本文の長さと図版の列の長さの和）を定めた。
+   本体は図版にも番号を振るので、次の単位の先頭 id は本文の長さではなく `idCount` に等しい。
+   `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理には、`idCount` で数える版を足した（`I5_runAtT_stepsN`、`root_adr0352_i5_engine_runAtT_startN` など）。
+   ループの定理はまだ本文の長さの版を使うので、この段で外れた前提はない。
+   本体の先頭 id と `idCount` の比較は `IdCountFonts.hs` で行い、詳しくは [置いた id の数](../../docs/research/0352-jobs-runs-idcount-dependencies.md) に書いた。
    `JobsRunsDecide.lean` は、ループの判断（図版の項目と、次の図版が項目の中にあるか）を、本体と同じく渡された表から `keyAt` と `nextIn` で読む写し `jobsFromK` と `itemJobsK` を定める。
    完了した項目が前の図版の項目であること（`hdone`）をループの不変条件として運び、`m.Ok`、`hcont`、保持の性質のもとで、判断を `rekey` のキーで読む写しが `jobsFromT` と同じ値を返すことを示した（`root_adr0352_i5_decide_jobsFrom`）。
    この形で、`root_adr0352_i5_flow_jobsFromT_inputs` の結論は、判断を表から読むループでも成り立つ（`root_adr0352_i5_decide_inputs`）。
@@ -1982,6 +1987,8 @@ CI では、`.github/workflows/pagination-proof.yml` が毎日一回と手で始
 前提と残りは [図版の実行の依存調査](../../docs/research/0352-jobs-runs-dependencies.md) に記録する。
 `JobsRunsAligned.lean` は `JobsRuns.olean` と `PartsFirstIds.olean` を読み込み、表を渡す脇の段落の写しと、表とカーソルが合うときの番号を検査する。
 `JobsRunsAlignedBoundary.lean` は、表が合う 5 通りと合わない 3 通りで `runAtT` が置く本文と返す表を比べ、`check-jobs-runs-aligned-shape.sh` は写した九行を Flow.hs と比べる。
+`JobsRunsAlignedBoundary.lean` は、図版の後で `idCount` から番号を振る 2 通りと本文の長さから振る対照の 1 通りでも、置いた本文、図版、`idCount` を比べる。
+`IdCountFonts.hs` は、段落の間に図版と回り込みの図版と二行の見出しを置いた実フォントの原稿を本体で組み、各単位の先頭 id を、その前に置いた行と図版の id の数と比べる。
 前提と残りは [表から番号を振る脇の段落の依存調査](../../docs/research/0352-jobs-runs-aligned-dependencies.md) に記録する。
 `JobsRunsAdvance.lean` は `JobsRunsAligned.olean` を読み込み、段落を終える試しを返す `parts` の写しと表の進みを検査する。
 `JobsRunsAdvanceBoundary.lean` は、段落の値を変えた表での先頭 id の 7 通りを比べ、`check-jobs-runs-advance-shape.sh` は写した五行を Flow.hs と比べる。

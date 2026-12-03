@@ -587,4 +587,22 @@ theorem root_adr0352_i5_engine_paragraph_next {α : Type} (env : Env) (region : 
     change hsize h
   rw [adv, st.1, List.length_append, ids_length, hf]
 
+/-- `root_adr0352_i5_engine_paragraph_next` with `idCount`: from a cursor
+    where as many ids are placed as the paragraph's first id, the table it
+    hands on gives the next key the number of ids placed at the cursor it
+    leaves. -/
+theorem root_adr0352_i5_engine_paragraph_nextN {α : Type} (env : Env) (region : Region) (a : PartsArgs α)
+    (i j : Nat) (after : List Nat) (ho : Owned a i) (hafter : a.after = j :: after)
+    (hbody : (a.body i).isSome = true)
+    (c : St) (at' : St) (b t : Nat) (s : St) (change : α → α)
+    (hsize : ∀ v, a.size (change v) = b + (a.compose at' b t).length) (hf : a.first i = idCount c)
+    (h : partsK env region (engineBreaker a.compose a.combine a.body a.current a.count a.size a.units a.afterUnits
+      a.before a.after i a.next) a.items a.lastWanted a.follows a.hold none a.keep true 0 0 c = .ok ((at', b, t), s)) :
+    (besideFirst (adjustBeside change i a.body) a.current a.count a.size a.units [] (a.before ++ [i])
+      after j a.next).getD 0 = idCount s := by
+  obtain ⟨st, adv⟩ := root_adr0352_i5_engine_paragraph_advance env region a i j after ho hafter hbody c at' b t s
+    change hsize h
+  rw [adv, idCount_step st, ids_length, hf]
+  rfl
+
 end JobsRunsAdvance
