@@ -398,21 +398,24 @@ marksTests tinyJpeg =
           contentStream Map.empty Map.empty [FilledPath NonZero (Path [SubPath (0, 0) [CurveTo (65536, 65536) (131072, 65536) (196608, 0), CurveTo (131072, -65536) (65536, -65536) (0, 0)] True])]
             @?= "0 0 m\n1 1 2 1 3 0 c\n2 -1 1 -1 0 0 c\nh f\n",
         testCase "a stroked path sets its width, its dash and round caps; closed, it ends with h S (docs/adr/0271)" $ do
-          contentStream Map.empty Map.empty [StrokedPath (LineStroke (solidStroke 32768) []) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (solidStroke 32768) [] 0) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
             @?= "0.5 w\n0 0 m\n1 0 l\nS\n"
-          contentStream Map.empty Map.empty [StrokedPath (LineStroke (solidStroke 65536) [196608, 131072]) (Path [SubPath (0, 0) [LineTo (65536, 0), LineTo (65536, 65536)] True])]
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (solidStroke 65536) [196608, 131072] 0) (Path [SubPath (0, 0) [LineTo (65536, 0), LineTo (65536, 65536)] True])]
             @?= "1 w [3 2] 0 d\n0 0 m\n1 0 l\n1 1 l\nh S\n"
-          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 RoundCap MiterJoin) [0, 196608]) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 RoundCap MiterJoin) [0, 196608] 0) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
             @?= "1 w 1 J [0 3] 0 d\n0 0 m\n1 0 l\nS\n",
+        testCase "root ADR 0525: the dash array of a stroked path is written with its phase" $
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 RoundCap RoundJoin) [0, 196608] 98304) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
+            @?= "1 w 1 J 1 j [0 3] 1.5 d\n0 0 m\n1 0 l\nS\n",
         testCase "root ADR 0437: a path of two subpaths is filled by even-odd with f*, each closed by h" $
           contentStream Map.empty Map.empty [FilledPath EvenOdd (Path [SubPath (0, 0) [LineTo (65536, 0), LineTo (0, 65536)] True, SubPath (0, 0) [LineTo (65536, 65536)] False])]
             @?= "0 0 m\n1 0 l\n0 1 l\nh\n0 0 m\n1 1 l\nf*\n",
         testCase "root ADR 0437: square ends and round and bevelled corners are J and j; an empty path draws nothing" $ do
-          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 SquareCap RoundJoin) []) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 SquareCap RoundJoin) [] 0) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
             @?= "1 w 2 J 1 j\n0 0 m\n1 0 l\nS\n"
-          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 ButtCap BevelJoin) []) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
+          contentStream Map.empty Map.empty [StrokedPath (LineStroke (Stroke 65536 ButtCap BevelJoin) [] 0) (Path [SubPath (0, 0) [LineTo (65536, 0)] False])]
             @?= "1 w 2 j\n0 0 m\n1 0 l\nS\n"
-          contentStream Map.empty Map.empty [FilledPath NonZero (Path []), StrokedPath (LineStroke (solidStroke 65536) []) (Path [])]
+          contentStream Map.empty Map.empty [FilledPath NonZero (Path []), StrokedPath (LineStroke (solidStroke 65536) [] 0) (Path [])]
             @?= "",
         -- golem-driver ADR 0030
         testCase "ActualText wraps its marks in /Span with the replacement text, BDC to EMC" $ do

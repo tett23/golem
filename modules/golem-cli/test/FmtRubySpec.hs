@@ -16,7 +16,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
-import Golem.Fmt (FormatResult (..), format)
+import Golem.Fmt (FormatResult (..), formatWith)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
@@ -58,7 +58,7 @@ described src = withSystemTempDirectory "golem-0511" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"]}))
   BS.writeFile (tmp </> "style.toml") ""
   -- the manuscript golem fmt writes from the old one (root ADR 0511)
-  let written = case format (src <> "\n") of
+  let written = case formatWith [] (src <> "\n") of
         Formatted out -> out
         Unformattable _ -> src <> "\n"
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 written)

@@ -21,6 +21,9 @@ module Golem.LayoutSpec
     sidenoteAreaFor,
     baselineRatio,
     runningHeadBaselines,
+    Shape (..),
+    ShapeContent (..),
+    pathShape,
   )
 where
 
@@ -29,9 +32,9 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Geometry (Rect (..))
+import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight
@@ -388,3 +391,32 @@ masterGeometry ph bindingRight oddArea evenArea md =
             "-inside" -> if gutterLeft then (x, AlignStart) else (x + w, AlignEnd)
             _ -> (x + Sp (unSp w `div` 2), AlignCenter)
        in PageAnchor ax ay al
+
+{- | What a shape holds (root ADR 0525): nothing (a path, a rule), or the
+text of a text frame, which the frame sets ('Golem.Typeset.Flow.Frames').
+-}
+data ShapeContent = NoContent | TextContent
+  deriving stock (Eq, Show)
+
+{- | A shape of the layout (root ADR 0525): its path in sp, the origin at
+the top of the trimmed page and y going down; where its x is measured
+from (inside and outside mirror it on the pages whose spine is on the
+right and on the left); its line style, if it has one; and what it holds.
+Only the line style and what it holds are drawn: a shape without a line
+style draws no line. A text frame is a shape that holds text, a rule a
+shape of one segment that holds nothing, and a path of [paths] or of the
+manuscript a shape that holds nothing.
+-}
+data Shape = Shape
+  { shPath :: !Path,
+    shXFrom :: !FrameXFrom,
+    shLineStyle :: !(Maybe LineStyleDef),
+    shContent :: !ShapeContent
+  }
+  deriving stock (Eq, Show)
+
+-- | The shape of a path of [paths] (root ADR 0525), its line style looked up in [line-styles]; none without a path.
+pathShape :: Style -> PathDef -> Maybe Shape
+pathShape st pd = do
+  p <- pdPath pd
+  pure (Shape p (pdXFrom pd) (pdLineStyle pd >>= (`Map.lookup` stLineStyles st)) NoContent)

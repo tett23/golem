@@ -1,6 +1,6 @@
 # ADR 0525: フレーム、罫線、パスをレイアウト IR の形にまとめ、原稿にパスを書けるようにする
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の 描く順","by":["docs/adr/0533-draw-frames-first-and-their-borders-across-the-gutter.md"],"kind":"replace"},{"part":"不変条件 の I2","by":["docs/adr/0533-draw-frames-first-and-their-borders-across-the-gutter.md"],"kind":"replace"}]
 
 ## 文脈
 

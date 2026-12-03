@@ -813,10 +813,15 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G03285]〜[strong: G03288] テキストフレームの形と位置の誤り
   [code: \[frames.名前\]] には、四角のキー（[code: x]、[code: y]、[code: width]、[code: height]）か [code: path] のどちらか一方を書きます（両方かどちらも無ければ G03285、四角のキーが足りなければ G03286）。
   [code: path] の形は [code: Z] で閉じてください（G03287）。
-  左右固定モードでは、[code: x-from] に [code: "inside"] と [code: "outside"] を使えません（G03288）。
+  左右固定モードでは、[code: x-from] に [code: "inside"] と [code: "outside"] を使えません（G03288）。[code: \[paths.名前\]] の [code: x-from] も同じです。
 = [strong: G03289 [code: \[frames\] にないフレームの名前です: …]]
   [code: @frame] かマスターページの [code: frames] に書いた名前が、[code: \[frames\]] にありません。
   名前の綴りを確かめるか、[code: \[frames.名前\]] を足してください。
+= [strong: G03309]〜[strong: G03313] 線（パス）と線のスタイルの誤り
+  [code: \[paths.名前\]] には [code: path] を書きます（G03309）。
+  マスターページの [code: paths] の名前は [code: \[paths\]] に（G03310）、[code: line-style] の名前は [code: \[line-styles\]] にあるものを書きます（G03311）。
+  パスに、すべての点が同じ位置にある長さ 0 の部分パスを書かないでください（G03312）。
+  マスターページに挙げたパスに [code: line-style] が無いと、何も描かないので警告（G03313）が出ます。
 = [strong: G03300 [code: 輪郭 … のパスを読めません: …]]
   [code: \[outlines.名前\]] の [code: path] が無いか、読めないか、閉じていません。
   [code: M]、[code: L]、[code: C]、[code: Z] の絶対座標で書き、部分パスを [code: Z] で閉じてください。
