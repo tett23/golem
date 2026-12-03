@@ -1,6 +1,6 @@
 # ADR 0131: 初出の語にルビを振るプラグイン
 
-Status: superseded [{"by":["docs/adr/0153-sample-plugin-codes-are-tails.md"],"part":"diagnostic のコードは後ろの部分（`no-words`、`utf8`、`tsv`）を返すこと"}]
+Status: superseded [{"by":["docs/adr/0153-sample-plugin-codes-are-tails.md"],"part":"diagnostic のコードは後ろの部分（`no-words`、`utf8`、`tsv`）を返すこと"},{"part":"実装すること","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"supplement"}]
 
 ## 文脈
 

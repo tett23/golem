@@ -1,6 +1,6 @@
 # ADR 0393: 読みのないルビの区切りの中の参照を Reference にする
 
-Status: accepted
+Status: superseded [{"part":"読みの無いセグメント","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"}]
 
 ## 文脈
 

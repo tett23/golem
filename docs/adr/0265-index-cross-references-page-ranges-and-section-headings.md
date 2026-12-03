@@ -1,6 +1,6 @@
 # ADR 0265: 索引の参照、ページの範囲、見出し
 
-Status: accepted
+Status: superseded [{"part":"記法","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"}]
 
 ## 文脈
 
