@@ -58,6 +58,9 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### diagnostics とビルドの結果
 
+- **静的な検査の段（未実装）**：評価の前に、原稿の字句と宣言だけで決まる検査をする段を設け、検査を移す（[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0519](adr/0519-static-checks-of-declarations-and-imports.md)）。0514 の後、0515、0516、0517、0518、0519 の順に扱う。
+- **組み込みのコマンドの未知のキーワード引数**：組み込みのコマンドは、シグネチャにないキーワード引数を、今は何も出さずに読み捨てる。新しいコードを決めて誤りにする。静的な検査の段のシグネチャの表（[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)）の後に扱う。着手するときに ADR を作る。
+- **ファイルをまたぐ静的な検査**：本の全体を見る検査（G03259、G04011、G07103、G08008）を、評価の前に行う段を設ける。静的な検査の段の後に扱う。着手するときに ADR を作る。
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 - **diagnostics の判定の近似の監査**：数値による診断の境界と、追加の近似を調べる手順を定めた。 [Golem ADR 0322](adr/0322-check-numeric-diagnostic-boundaries.md)（採択）。
 - **`golem check` が G01012 を二度出す件**：check と HTML ビルドで見出しの各位置を照合する回帰テストを定めた。 [Golem ADR 0323](adr/0323-heading-level-diagnostic-occurrences.md)（採択）。
@@ -78,7 +81,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### 本の部品の拡張
 
 - **図版とキャプションの拡張（未実装）**：複数のページに分ける、見開きに置くといった扱い、ページの端や塗り足しの領域まで伸ばす図版、キャプションの位置（画像の上、横）と揃え、画像とキャプションのあいだの空き、図番号とキャプションの本文で書体や大きさを変えること（[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0005](golem-driver/adr/0005-pdf-wrapped-figures.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0004](golem-layout/adr/0004-wrapped-figures.md)）。 [Golem ADR 0382](adr/0382-figure-extent-and-captions.md)。 細部は [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) で決めた。
-- **テキストフレームの中のドロップキャップ（未実装）**：PDF のテキストフレームの中の段落にも、段落スタイルの `drop-lines` でドロップキャップを組む（[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
 
 ### マニュアル
 
@@ -195,7 +197,7 @@ v3 の GUI は、次の原則に従って作る。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
-- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトである。
+- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）と、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md) の A1（同じ三つの見本のテキストフレーム `opening` の中のドロップキャップを目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトで、どれも本文の段落のほかに、ドロップキャップの段落を持つテキストフレームを一つ置く。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `modules/golem-driver/test/fixtures/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
@@ -230,6 +232,8 @@ v3 の GUI は、次の原則に従って作る。
 - **リリースノートのプロンプトの大きさ**：プロンプトの ADR を題名とステータスの行に絞り、プルリクエストの本文を 4000 バイトで切った後のリリースで、ジョブ `notes` のログのプロンプトのバイト数と、AI のノートが `check-notes.sh` を通ったことを確かめていない。v0.1.0-rc3 から v0.1.0-rc4 までの範囲では、手元で組んだプロンプトは 885692 バイトだった。次のリリースの `notes` のログか、タグの前に `workflow_dispatch` で動かした `release.yml` のログで確かめ、項目を外す（[docs/adr/0246](adr/0246-bound-the-prompt-of-the-release-notes.md)）。
 - **文法の証明を夜間だけで動かした後の CI の時間**：[root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md) の A1（この ADR の後の、`build` を省かなかった直近 20 回の `ci.yml` を [root ADR 0472](adr/0472-count-reusable-workflows-in-ci-timing.md) の方法で測り、最も長い道の中央値と、その道を通るジョブを記録する）が残っている。A2（夜間の実行と `workflow_dispatch` の実行が `grammar` を含む四つのモデルを確かめる）は、`parser-fmt-proofs.yml` の夜間の実行 [46910914635](https://github.com/tett23/golem/actions/runs/46910914635) と `workflow_dispatch` の実行 [46458516948](https://github.com/tett23/golem/actions/runs/46458516948) で、`prove (grammar)` を含む四つのジョブが通ったことを確かめた。
 - **ページ分割の証明の夜間の実行の時間**：[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md) の A1（マージの後の夜間の実行 5 回の時間を、実行の記録から集めて、この文書に書く）が残っている。2026-12-03 の時点で、夜間の実行は [46913269108](https://github.com/tett23/golem/actions/runs/46913269108) の 1 回（約 35 分）だけである。A2（マージの後の `workflow_dispatch` で `check.sh` が exit 0 で終わる）は、実行 [46614925152](https://github.com/tett23/golem/actions/runs/46614925152) が通ったことで確かめた。
+- **一つずつ走らせた二つのスイートの止まり**：[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md) の A1（マージの後の `main` の CI の 20 回で、golem-cli-test と golem-driver-pdf-test に見張りの止まりが無いことを、CI の記録で確かめる）が残っている。確かめるまで、0521 は `accepted-pending` のままとする。
+- **qpdf の apt のインストールの繰り返し**：[root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md) の A1（マージの後の CI の 50 回で、「qpdf is installed」の段の失敗の数を数え、実装の前の 432 回中 11 件と比べて `docs/ci-timings/` に記録する）が残っている。確かめるまで、0522 は `accepted-pending` のままとする。
 
 ## 未決事項
 
