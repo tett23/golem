@@ -1,6 +1,6 @@
 # ADR 0532: テストのスイートの時間の上限を、アーキテクチャとクラウドの組ごとに決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

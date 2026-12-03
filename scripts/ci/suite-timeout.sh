@@ -9,12 +9,15 @@
 # (docs/adr/0244).
 #
 # A suite that finished in more seconds than its limit fails, even when it
-# passed, and says so on the same line; a suite that has no limit for the
-# architecture (uname -m) does not run, and fails (docs/adr ADR 0292). The
-# limits are read from SUITE_LIMITS, scripts/ci/suite-limits.tsv unless
-# given; an empty SUITE_LIMITS puts no limit, for running the wrapper by
-# hand. The rows are ARCHITECTURE<tab>SUITE<tab>SECONDS; a line that
-# starts with # is a comment.
+# passed, and says so on the same line (docs/adr ADR 0292). The limit is
+# the row of the architecture (uname -m), the cloud of the runner
+# (runner-cloud.sh: aws, azure or other) and the suite; without that row,
+# the largest row of the architecture and the suite, the loosest; a suite
+# that has no row for the architecture does not run, and fails (root ADR
+# 0532). The limits are read from SUITE_LIMITS, scripts/ci/suite-limits.tsv
+# unless given; an empty SUITE_LIMITS puts no limit, for running the
+# wrapper by hand. The rows are ARCHITECTURE<tab>CLOUD<tab>SUITE<tab>SECONDS;
+# a line that starts with # is a comment.
 #
 #   cabal test all --test-wrapper="$PWD/scripts/ci/suite-timeout.sh"
 #   suite-timeout.sh PROGRAM [ARGUMENTS...]
@@ -25,7 +28,13 @@ NAME=$(basename "$1")
 MAX=
 if [ -n "$LIMITS" ]; then
   ARCH=$(uname -m)
-  [ -f "$LIMITS" ] && MAX=$(awk -F '\t' -v a="$ARCH" -v s="$NAME" '!/^#/ && $1 == a && $2 == s { print $3; exit }' "$LIMITS")
+  CLOUD=$(sh "$(dirname "$0")/runner-cloud.sh")
+  [ -f "$LIMITS" ] && MAX=$(awk -F '\t' -v a="$ARCH" -v c="$CLOUD" -v s="$NAME" '
+    !/^#/ && $1 == a && $3 == s {
+      if ($2 == c) exact = $4
+      if (loose == "" || $4 + 0 > loose + 0) loose = $4
+    }
+    END { if (exact != "") print exact; else if (loose != "") print loose }' "$LIMITS")
   if [ -z "$MAX" ]; then
     printf '%s: no limit in scripts/ci/suite-limits.tsv\n' "$NAME" >&2
     exit 1
