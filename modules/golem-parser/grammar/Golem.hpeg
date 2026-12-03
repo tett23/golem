@@ -598,17 +598,26 @@ BlockGroup(ind :: Int) :: ()
 # The commands written in a row and their body (root ADR 0459): the blocks
 # between ::: lines, or the next block, right after the line of the last
 # command when it has no indented body.
-BlockGroup <- cs:BlockCommand(ind)+ (&{ not (or (take 1 (reverse cs))) } GroupBody(ind))? { () }
+# A line of ::: right after it is always the opening of the body: when
+# that body does not parse, the group fails, and the line is not read as
+# a paragraph instead (golem-parser ADR 0007).
+BlockGroup <- cs:BlockCommand(ind)+ (&{ or (take 1 (reverse cs)) } / GroupBody(ind) / !(Ind(ind) DivLine)) { () }
 
 GroupBody(ind :: Int) :: ()
 GroupBody <- Div(ind) { () }
-           / &(Ind(ind) !BlockCommandStart ![ \t] !BlankLine) AttributedBlock(ind) { () }
+           / &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }
 
 # The blocks between ::: lines (root ADR 0459). Without the line that
 # closes, the body runs to the end of the file or of the outer body, and
-# the parser reports G01030.
+# the parser reports G01030. It ends there only: at a line at its
+# indentation that is no block, the body does not end, and the Div fails
+# as the labels inside it do (golem-parser ADR 0007).
 Div(ind :: Int) :: ()
-Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.))? { () }
+Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.) / DivEnd(ind)) { () }
+
+# the end of the file, or a line less or more indented than the Div
+DivEnd(ind :: Int) :: ()
+DivEnd <- &(BlankLines? (!. / !(Ind(ind) ![ \t]))) { () }
 
 DivBlocks(ind :: Int) :: ()
 DivBlocks <- (BlankLines? !(Ind(ind) DivLine) &(Ind(ind) ![ \t] !BlankLine .) Block(ind))* { () }
