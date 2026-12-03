@@ -75,7 +75,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### 本の部品の拡張
 
 - **図版とキャプションの拡張（未実装）**：複数のページに分ける、見開きに置くといった扱い、ページの端や塗り足しの領域まで伸ばす図版、キャプションの位置（画像の上、横）と揃え、画像とキャプションのあいだの空き、図番号とキャプションの本文で書体や大きさを変えること（[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0005](golem-driver/adr/0005-pdf-wrapped-figures.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0004](golem-layout/adr/0004-wrapped-figures.md)）。 [Golem ADR 0382](adr/0382-figure-extent-and-captions.md)。 細部は [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) で決めた。
-- **テキストフレームの中のドロップキャップ（未実装）**：PDF のテキストフレームの中の段落にも、段落スタイルの `drop-lines` でドロップキャップを組む（[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
 
 ### マニュアル
 
@@ -193,7 +192,7 @@ v3 の GUI は、次の原則に従って作る。
 確かめたら、結果を実装のプルリクエストか `docs/audits/` の記録に書き、この一覧から消す。
 
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
-- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトである。
+- **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）と、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md) の A1（同じ三つの見本のテキストフレーム `opening` の中のドロップキャップを目で確かめる）が残っている。見本は `modules/golem-driver/test/fixtures/specimens/drop-caps/` の三つのプロジェクトで、どれも本文の段落のほかに、ドロップキャップの段落を持つテキストフレームを一つ置く。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `modules/golem-driver/test/fixtures/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。

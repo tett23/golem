@@ -31,7 +31,7 @@ import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), rectPath)
 import Golem.Geometry.Polygon (flattenPath)
-import Golem.Layout.BoxModel (BoxOverflow (..), LineSlot (..), Writing (..), flowInBox, textBox)
+import Golem.Layout.BoxModel (LayoutBox, LineSlot (..), Writing (..), lineSlots, textBox)
 import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
@@ -43,7 +43,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -74,8 +74,9 @@ the order of the book.
 
 A name a page already holds is G07140, and the frame is not put again. A
 @frame of a frame of wrap = "around" is G07137. Content that does not fit
-the shape of its frame ('flowInBox') is G07139, and the frame is left
-empty; that of a master page is reported once for each frame.
+the shape of its frame ('flowFrame') is G07139, a line beside a drop cap
+no longer than 0 G07150 (root ADR 0510), and the frame is left empty;
+those of a master page are reported once for each frame.
 -}
 layoutFrames :: PdfInput -> PageGeometry -> PdfLayout -> ([Diagnostic], Map Int [PlacedFrame])
 layoutFrames inp geom layout =
@@ -123,10 +124,12 @@ layoutFrames inp geom layout =
          in (dups, [(n, a, placeFrame geom (plFlowEnv layout) n a) | a <- kept])
       results = [onPage n as | (n, as) <- Map.toList asked]
       placedAll = concatMap snd results
-      overflowOf a = diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
-      overflows = nubOrdOn diagMessage [overflowOf a | (_, a, Nothing) <- placedAll, faMaster a] <> [overflowOf a | (_, a, Nothing) <- placedAll, not (faMaster a)]
+      misfitOf a = \case
+        FrameOverflow -> diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
+        FrameNoSide -> diagnostic "G07150" Error (faSpan a) ("フレームのドロップキャップの脇の行の長さが 0 以下になります: " <> faName a)
+      overflows = nubOrdOn diagMessage [misfitOf a m | (_, a, Left m) <- placedAll, faMaster a] <> [misfitOf a m | (_, a, Left m) <- placedAll, not (faMaster a)]
    in ( aroundErrors <> concatMap fst results <> overflows,
-        Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Just pf) <- placedAll]
+        Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Right pf) <- placedAll]
       )
   where
     linesOf = \case
@@ -151,12 +154,19 @@ down; x-from inside and outside mirror it on the pages whose spine is on
 the right and on the left. Its paragraphs are set in its paragraph style
 (body without one) and writing mode, measured as in a book of that
 writing mode (root ADR 0490), from the edge its lines start from,
-a line pitch of the paragraph style apart ('flowInBox'). A frame without
+a line pitch of the paragraph style apart ('flowFrame'). A frame without
 a shape (an error of style.toml) holds nothing.
+
+A paragraph of a paragraph style of drop-lines = n (and no
+fit-characters) that starts with text takes a drop cap as in the body
+(root ADR 0510): its initial at indent from the start of its first line,
+each of its first n lines shorter by indent, the advance of the initial
+and drop-gap than the line of the frame it is set on, its later lines by
+indent, and empty lines up to n.
 -}
-placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Maybe PlacedFrame
+placeFrame :: PageGeometry -> FlowEnv -> Int -> FrameAsk -> Either FrameMisfit PlacedFrame
 placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \f -> (f,) <$> frameShape f of
-  Nothing -> Just empty
+  Nothing -> Right empty
   Just (f, shape) ->
     let st = faStyle a
         para = frParagraphStyle f
@@ -168,11 +178,63 @@ placeFrame geom fe n a = case Map.lookup (faName a) (stFrames (faStyle a)) >>= \
         -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
         env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceSizeSource = paraSizeSource st para}
         params = adjustedParams st para (feParams fe)
-     in case flowInBox params box size pitch (map (fst . composeInlines env) (faParagraphs a)) of
-          Left BoxOverflow -> Nothing
-          Right lss -> Just empty {pfrVertical = vertical, pfrLines = [(slotRect slot, SetLine l size 0 [] [] Nothing) | ls <- lss, (slot, l) <- ls]}
+        -- the drop cap of the paragraph style, and its indent (root ADR 0510)
+        dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
+        indent = inStart (snd (paraLook st geom (Just (fromMaybe "body" para))))
+        paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
+          Just (lines', (cut, items, _)) -> FrameParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines'
+          Nothing -> FrameParagraph (fst (composeInlines env is)) (const 0) 0
+     in case flowFrame params box vertical size pitch (map paragraph (faParagraphs a)) of
+          Left misfit -> Left misfit
+          Right lss -> Right empty {pfrVertical = vertical, pfrLines = [(slotRect slot, SetLine l size inset [] [] Nothing) | ls <- lss, (slot, l, inset) <- ls]}
   where
     empty = PlacedFrame (faName a) (faSpan a) (pgVertical geom) (faMaster a) []
+
+{- | Why the content of a frame is not set: it does not fit the shape of
+the frame (G07139), or a line beside a drop cap is not longer than 0
+(G07150, root ADR 0510).
+-}
+data FrameMisfit = FrameOverflow | FrameNoSide
+
+{- | A paragraph of a frame: its items, how much each of its lines is
+shortened at its start, and how many lines it takes at least (root ADR
+0510).
+-}
+data FrameParagraph = FrameParagraph [Item] (Int -> Sp) Int
+
+{- | Sets the paragraphs of a frame in its box, as 'flowInBox' does, each
+line also shortened at its start by the inset of its paragraph and the
+paragraph padded with empty lines up to its least number of lines: the
+slot, the line and the inset of each line. A line among the least of a
+paragraph, on a slot of the box, that the inset leaves no longer than 0
+is 'FrameNoSide'; more lines than the box has, or a line longer than its
+slot, 'FrameOverflow'.
+-}
+flowFrame :: Params -> LayoutBox -> Bool -> Sp -> Sp -> [FrameParagraph] -> Either FrameMisfit [[(LineSlot, Line, Sp)]]
+flowFrame params box vertical size pitch = go (lineSlots box size pitch)
+  where
+    go _ [] = Right []
+    go slots (FrameParagraph [] _ _ : rest) = ([] :) <$> go slots rest
+    go slots (FrameParagraph items inset least : rest) = case slots of
+      [] -> Left FrameOverflow
+      lastSlot : _ ->
+        let lengths = map (lengthOf . slotRect) slots
+            slotLength i = case drop i lengths of
+              l : _ -> l
+              [] -> lengthOf (slotRect (lastOf lastSlot slots))
+            width i = slotLength i - inset i
+            ls = padDropLines least width (map flattenLine (brLines (breakParagraph params width items)))
+            count = length ls
+         in if any (\i -> width i <= 0) [0 .. min least (length slots) - 1]
+              then Left FrameNoSide
+              else
+                if count > length slots || any lineOverfull ls
+                  then Left FrameOverflow
+                  else (zip3 slots ls (map inset [0 ..]) :) <$> go (drop count slots) rest
+    lengthOf r = if vertical then rectH r else rectW r
+    lastOf d = \case
+      [] -> d
+      xs -> last xs
 
 {- | The cuts of the lines of the body under the frames of wrap = "around"
 (root ADR 0438), by the unit and the line of the unit: how much of the

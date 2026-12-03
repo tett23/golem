@@ -4,14 +4,17 @@ module DropCapsSpec (dropCapsTests) where
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import FramesSpec (layoutCodes)
 import Golem.Driver
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Look (Look (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
-import Golem.Length (Sp (..))
+import Golem.LayoutSpec (PageGeometry (..), Rect (..))
+import Golem.Length (Sp (..), Unit (..), toSp)
 import Golem.Syntax
-import Golem.Typeset (PdfLayout (..), SetLine (..), Shaped (..), Shaping (..))
+import Golem.Typeset (PdfLayout (..), PlacedFrame (..), SetLine (..), Shaped (..), Shaping (..))
 import Support
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.FilePath ((</>))
@@ -46,6 +49,7 @@ dropCapsTests =
     <> integrationHeadingTests
     <> wrappedDropCapsTests
     <> wrappedInitialRowsTests
+    <> frameDropCapsTests
     <> [ testCase "root ADR 0465 I2, I4: three-line drop cap shortens three lines and suppresses first-line indent" $ do
            (_, pl) <- layoutOk (dropStyle "drop-lines = 3\n") ("@style title\n" <> T.replicate 70 "あ" <> "\n") []
            let ls = linesOf pl
@@ -306,3 +310,147 @@ carriedNotePrefixTests =
   | writing <- ["horizontal", "vertical"],
     placement <- ["grid", "free"]
   ]
+
+-- | A frame f set in the paragraph style title of 'dropStyle' with the keys, of a shape.
+frameStyle :: BS.ByteString -> BS.ByteString -> BS.ByteString
+frameStyle keys shape = dropStyle keys <> "\n[frames.f]\nparagraph-style = \"title\"\n" <> shape
+
+-- | A square of 100pt at 20pt from the left and 300pt from the top, as 'FrameWritingModeSpec' has it.
+squareFrame :: BS.ByteString
+squareFrame = "x = \"20pt\"\ny = \"300pt\"\nwidth = \"100pt\"\nheight = \"100pt\"\n"
+
+-- | A rectangle of a width and a height at 20pt from the left and 300pt from the top.
+rectFrame :: BS.ByteString -> BS.ByteString -> BS.ByteString
+rectFrame w h = "x = \"20pt\"\ny = \"300pt\"\nwidth = \"" <> w <> "\"\nheight = \"" <> h <> "\"\n"
+
+-- | A circle of 60mm across, at the top left of the page.
+circleFrame :: BS.ByteString
+circleFrame = "path = \"M 60 30 C 60 46.5685 46.5685 60 30 60 C 13.4315 60 0 46.5685 0 30 C 0 13.4315 13.4315 0 30 0 C 46.5685 0 60 13.4315 60 30 Z\"\nunit = \"mm\"\n"
+
+-- | A source that puts a text in the frame f.
+inFrame :: T.Text -> T.Text
+inFrame text = "前。\n\n@frame f\n  " <> text <> "\n"
+
+-- | The only frame f of a layout.
+frameNamed :: PdfLayout -> IO PlacedFrame
+frameNamed pl = case [f | placed <- Map.elems (plFrames pl), f <- placed, pfrName f == "f"] of
+  [f] -> pure f
+  other -> assertFailure (show (length other) <> " frames f")
+
+-- | The initials of a frame: the line, the size, and where the initial starts from the start of the line's slot.
+frameInitials :: PlacedFrame -> [(Int, Sp, Sp)]
+frameInitials f = [(k, lkSize (bcLook c), slIndent sl + bcPadStart c) | (k, (_, sl)) <- zip [0 ..] (pfrLines f), Box _ c <- lineItems (slLine sl), lkSize (bcLook c) > fs]
+
+-- | Where a slot of a frame starts along its line, the coordinate growing along the line, and its length.
+alongStart, alongLength :: Bool -> Rect -> Sp
+alongStart vertical r = if vertical then negate (rectY r + rectH r) else rectX r
+alongLength vertical r = if vertical then rectH r else rectW r
+
+-- | The lines of a frame: their slots' lengths, their indents and their targets.
+frameRows :: Bool -> PlacedFrame -> [(Sp, Sp, Sp)]
+frameRows vertical f = [(alongLength vertical r, slIndent sl, lineTarget (slLine sl)) | (r, sl) <- pfrLines f]
+
+{- | The corners on the page of the em box of the initial of a horizontal
+frame of n lines, an initial as wide as its size (the fake fonts): along
+the lines from where it starts, across them from the top of the first
+line to the bottom of the n-th.
+-}
+initialCorners :: Int -> PlacedFrame -> IO [(Sp, Sp)]
+initialCorners n f = case (frameInitials f, map fst (pfrLines f)) of
+  ([(0, size, start)], rows@(r0 : _))
+    | rn : _ <- drop (n - 1) rows ->
+        pure [(x, y) | x <- [rectX r0 + start, rectX r0 + start + size], y <- [rectY rn, rectY r0 + rectH r0]]
+  other -> assertFailure (show other)
+
+{- | root ADR 0510 I4: the initial starts at or after the start of each of
+its n slots, and ends before the end of each and before the start of the
+text of each of its n lines.
+-}
+clearOfSides :: Bool -> Int -> PlacedFrame -> Assertion
+clearOfSides vertical n f = case (frameInitials f, pfrLines f) of
+  ([(0, size, start)], rows@((r0, _) : _)) -> do
+    assertBool "n lines" (length rows >= n)
+    let from = alongStart vertical r0 + start
+        to = from + size
+    sequence_
+      [ assertBool (show (k, from, to)) (from >= alongStart vertical r && to <= alongStart vertical r + alongLength vertical r && to <= alongStart vertical r + slIndent sl)
+      | (k, (r, sl)) <- zip [0 :: Int ..] (take n rows)
+      ]
+  other -> assertFailure (show other)
+
+-- | Drop caps in text frames (root ADR 0510).
+frameDropCapsTests :: [TestTree]
+frameDropCapsTests =
+  [ testCase "root ADR 0510 I1: a frame without drop-lines sets its lines as before, without indent" $ do
+      (_, pl) <- layoutOk (frameStyle "indent = \"1zw\"\n" squareFrame) (inFrame (T.replicate 28 "あ")) []
+      f <- frameNamed pl
+      frameRows False f @?= replicate 3 (100 * pt, 0, 100 * pt)
+      frameInitials f @?= [],
+    testCase "root ADR 0510 I1: drop-lines of another paragraph style leaves a frame as without it" $ do
+      (_, with) <- layoutOk (frameStyle "\n[paragraph-styles.lead]\ndrop-lines = 3\n" squareFrame) (inFrame (T.replicate 28 "あ")) []
+      (_, without) <- layoutOk (frameStyle "" squareFrame) (inFrame (T.replicate 28 "あ")) []
+      a <- frameNamed with
+      b <- frameNamed without
+      [(r, setLineText sl, slIndent sl, lineTarget (slLine sl)) | (r, sl) <- pfrLines a] @?= [(r, setLineText sl, slIndent sl, lineTarget (slLine sl)) | (r, sl) <- pfrLines b],
+    testCase "root ADR 0510 I2, I4: a rectangular frame shortens its first three lines by indent, the initial and drop-gap" $ do
+      (_, pl) <- layoutOk (frameStyle "drop-lines = 3\ndrop-gap = \"2pt\"\nindent = \"1zw\"\n" squareFrame) (inFrame (T.replicate 28 "あ")) []
+      f <- frameNamed pl
+      frameRows False f @?= replicate 3 (100 * pt, 52 * pt, 48 * pt) <> replicate 2 (100 * pt, 10 * pt, 90 * pt)
+      frameInitials f @?= [(0, 40 * pt, 10 * pt)]
+      clearOfSides False 3 f,
+    testCase "root ADR 0510 I2, I4: a vertical frame shortens its first two columns" $ do
+      (_, pl) <- layoutOk (frameStyle "drop-lines = 2\n" (squareFrame <> "writing-mode = \"vertical\"\n")) (inFrame (T.replicate 30 "あ")) []
+      f <- frameNamed pl
+      pfrVertical f @?= True
+      frameRows True f @?= replicate 2 (100 * pt, 25 * pt, 75 * pt) <> replicate 2 (100 * pt, 0, 100 * pt)
+      frameInitials f @?= [(0, 25 * pt, 0)]
+      clearOfSides True 2 f,
+    testCase "root ADR 0510 I3, I4: a circular frame shortens each of its first two lines from that line's length, the initial inside the circle" $ do
+      (geom, pl) <- layoutOk (frameStyle "drop-lines = 2\n" circleFrame) (inFrame (T.replicate 60 "あ")) []
+      f <- frameNamed pl
+      case frameRows False f of
+        rows@((l0, _, _) : (l1, _, _) : _) -> do
+          assertBool "the lines of the circle differ in length" (l0 /= l1)
+          take 2 rows @?= [(l, 25 * pt, l - 25 * pt) | l <- [l0, l1]]
+          [(i, t) | (_, i, t) <- drop 2 rows] @?= [(0, l) | (l, _, _) <- drop 2 rows]
+        other -> assertFailure (show other)
+      corners <- initialCorners 2 f
+      -- the path of four Bezier curves bulges out of the true circle by up to 0.03%; 0.1% is allowed
+      let radius = toRational (unSp (toSp Mm 30))
+          (cx, cy) = (radius, toRational (unSp (snd (pgPageSize geom))) - radius)
+          inCircle (x, y) = (toRational (unSp x) - cx) ^ (2 :: Int) + (toRational (unSp y) - cy) ^ (2 :: Int) <= (radius * 1001 / 1000) ^ (2 :: Int)
+      assertBool (show corners) (all inCircle corners),
+    testCase "root ADR 0510 I5: a one-character paragraph takes three lines of a frame" $ do
+      (_, pl) <- layoutOk (frameStyle "drop-lines = 3\n" squareFrame) (inFrame "あ") []
+      f <- frameNamed pl
+      length (pfrLines f) @?= 3
+      frameInitials f @?= [(0, 40 * pt, 0)],
+    testCase "root ADR 0510 I6: three lines of a drop cap in a frame of two lines are G07139 alone" $ do
+      r <- layoutMini (frameStyle "drop-lines = 3\n" (rectFrame "100pt" "30pt")) (inFrame "あいう") []
+      layoutCodes r @?= ["G07139"],
+    testCase "root ADR 0510 I6: a frame whose side lines would be 0 long is G07150 alone" $ do
+      r <- layoutMini (frameStyle "drop-lines = 3\ndrop-gap = \"40pt\"\n" (rectFrame "80pt" "100pt")) (inFrame "あいう") []
+      layoutCodes r @?= ["G07150"],
+    testCase "root ADR 0510 I6: a frame whose side lines are 1pt long is set" $ do
+      r <- layoutMini (frameStyle "drop-lines = 3\ndrop-gap = \"39pt\"\n" (rectFrame "80pt" "100pt")) (inFrame "あ") []
+      layoutCodes r @?= [],
+    testCase "root ADR 0510 I6: a master page's frame whose side lines would be 0 long is G07150 once" $ do
+      r <- layoutMini (frameStyle "drop-lines = 3\ndrop-gap = \"40pt\"\n" (rectFrame "80pt" "100pt" <> TE.encodeUtf8 "text = \"あいう\"\n\n[masters.body]\nframes = [\"f\"]\n")) (T.replicate 800 "本" <> "\n") []
+      layoutCodes r @?= ["G07150"],
+    testCase "root ADR 0510 I2: a master page's frame takes the drop cap of its text" $ do
+      (_, pl) <- layoutOk (frameStyle "drop-lines = 3\ndrop-gap = \"39pt\"\n" (rectFrame "80pt" "100pt" <> TE.encodeUtf8 "text = \"あ\"\n\n[masters.body]\nframes = [\"f\"]\n")) (T.replicate 800 "本" <> "\n") []
+      f <- case concat (Map.elems (plFrames pl)) of
+        first : _ -> pure first
+        [] -> assertFailure "no frame"
+      frameRows False f @?= replicate 3 (80 * pt, 79 * pt, pt)
+      frameInitials f @?= [(0, 40 * pt, 0)]
+  ]
+    <> [ testCase ("root ADR 0510 I7: the initial of a frame is as large as that of the body, " <> T.unpack writing) $ do
+           let style = replaceIn "lines = 30" "lines = 20" (replaceIn "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") (frameStyle "drop-lines = 3\n" squareFrame))
+           (_, pl) <- layoutOk style "@style title\nあいうえお\n\n@frame f\n  かきくけこ\n" []
+           f <- frameNamed pl
+           let body = [lkSize (bcLook c) | sl <- linesOf pl, Box _ c <- lineItems (slLine sl), lkSize (bcLook c) > fs]
+           body @?= [4 * fs]
+           [size | (_, size, _) <- frameInitials f] @?= body
+       | writing <- ["horizontal", "vertical"]
+       ]
