@@ -1,6 +1,6 @@
 # ADR 0511: ルビは親文字一つと読み一つにし、索引の段を名前で書く
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 旧記法の [ruby: 東/京|とう/きょう] の diagnostic と、不変条件 の境界の表のその行","by":["docs/adr/0534-report-both-codes-for-the-old-ruby-notation.md"],"kind":"replace"}]
 
 ## 文脈
 

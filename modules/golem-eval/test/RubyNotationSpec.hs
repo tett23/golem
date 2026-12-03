@@ -59,8 +59,10 @@ tests =
         rubiesOf "[ruby \"\": 漢字]\n" @?= [("漢字", "", Nothing, [])]
         rubiesOf "[ruby とう: 東][ruby きょう: 京]\n" @?= [("東", "とう", Nothing, []), ("京", "きょう", Nothing, [])]
         codes "[ruby さみだれ: 五月雨][ruby とう side=after size=0.5zw align=start overhang-side=none: 東]\n" @?= [],
-      testCase "root ADR 0511 I2: the old notation is G02304, and G02038 for its two slots" $ do
+      testCase "root ADR 0534 I1: the old notation is G02304, and G02038 for its two slots" $ do
         codes "[ruby: 東/京|とう/きょう]\n" @?= ["G02038", "G02304"]
+        rubiesOf "[ruby: 東/京|とう/きょう]\n" @?= [],
+      testCase "root ADR 0511 I2: a wrong count of readings is G02304, of slots G02038" $ do
         codes "[ruby とう きょう: 東京]\n" @?= ["G02304"]
         codes "[ruby とう: 東|京]\n" @?= ["G02038"]
         codes "[ruby: 東|京]\n" @?= ["G02038", "G02304"]

@@ -11,7 +11,7 @@ module Main where
 
 import Control.Monad (unless)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Evaluate
@@ -71,9 +71,11 @@ main =
     TIO.writeFile (tmp </> "style.toml") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 12\nlines = 30\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.tight]\nbased-on = \"verse\"\nspace-before = 0\nspace-after = 0\nspace-between = 0\n"
     -- A paragraph; a stanza of three verse lines, the last of two lines;
     -- a stanza of one line and a stanza of two right after it, with no
-    -- space between them; and a last paragraph.
-    TIO.writeFile (tmp </> "a.gm") ("前文です。\n\n@style verse\n  あいう\n  かきく\n  " <> T.replicate 18 "さ" <> "\n\n@style tight\n  たちつ\n\n@style tight\n  なにぬ\n  はひふ\n\n後文です。\n")
+    -- space between them; a paragraph; and a wrapped figure with a stanza
+    -- of eight verse lines from beside it.
+    TIO.writeFile (tmp </> "a.gm") ("前文です。\n\n@style verse\n  あいう\n  かきく\n  " <> T.replicate 18 "さ" <> "\n\n@style tight\n  たちつ\n\n@style tight\n  なにぬ\n  はひふ\n\n後文です。\n\n@nonumber\n@figure tiny.jpg alt=\"wrapped\" wrap=start width=3zw\n\n@style tight\n  まみむ\n  めもや\n  ゆよら\n  りるれ\n  ろわを\n  " <> T.replicate 20 "ん" <> "\n  あかさ\n  たなは\n")
     copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))
       Right e -> case (evBook e, pageGeometry (FileId 0) False (evStyle e)) of
@@ -105,11 +107,31 @@ main =
               adjacent = or (zipWith (\a b -> fst (shape a) == "stanza" && fst (shape b) == "stanza") flows (drop 1 flows))
           mapM_ (\(name, vs) -> putStrLn (T.unpack name <> " " <> show vs)) (map shape flows)
           unless (map shape flows == rejoined) (error ("the stanzas joined differ from golem-typeset's: " <> show rejoined))
+          -- the verse lines beside the wrapped figure are its FWrapped and
+          -- FContinued, not stanzas
+          let besideIds = concat [i : map lbId ls | FWrapped i _ _ _ ls <- flows] <> concat [map lbId ls | FContinued _ ls <- flows]
+              besideVerses = length [() | (i, Just _) <- Map.toList stanzaOf, Just first <- [Map.lookup i (F.bUnitFirsts built)], first `elem` besideIds]
           -- the fixture: three stanzas, of three, one and two verses, the
           -- last verse of the first of two lines, two of them next to each
-          -- other, and every verse line a verse of a stanza
+          -- other, verse lines beside a wrapped figure, and every other
+          -- verse line a verse of a stanza
           unless (map length stanzas == [3, 1, 2] && map length (concat (take 1 stanzas)) == [1, 1, 2] && adjacent
-              && verseUnits == sum (map length stanzas))
-            (error ("fixture shape: " <> show (stanzas, adjacent, verseUnits)))
+              && besideVerses > 0 && verseUnits == sum (map length stanzas) + besideVerses)
+            (error ("fixture shape: " <> show (stanzas, adjacent, verseUnits, besideVerses)))
+          -- H1 (StanzaRaw): a verse line after the first has ids, and so has
+          -- the line before it, under the same owner (listToMaybe . itemPaths)
+          let units = Map.fromList (F.bUnits built)
+              firsts = F.bUnitFirsts built
+              h1 = [ (i, ok)
+                   | (i, u) <- F.bUnits built, cont i,
+                     let ok = i > 0 && Map.member i firsts && Map.member (i - 1) firsts
+                           && fmap (listToMaybe . F.itemPaths) (Map.lookup (i - 1) units) == Just (listToMaybe (F.itemPaths u))
+                   ]
+              -- H2 (NextStanzas): a stanza next to the stanza of a verse line
+              -- after the first is of that line or of the line before it
+              h2 = [ (fst a, fst b) | (a, b) <- zip tagged (drop 1 tagged), isJust (stanzaRows (snd a)), isJust (stanzaRows (snd b)), cont (fst b) ]
+          unless (not (null h1) && all snd h1) (error ("H1 fails: " <> show h1))
+          unless (not (null h2) && all (\(x, y) -> x == y || x + 1 == y) h2) (error ("H2 fails: " <> show h2))
+          putStrLn ("H1 holds at " <> show (length h1) <> " verse lines after the first, H2 at " <> show (length h2) <> " stanzas next to them, " <> show besideVerses <> " verse lines beside a figure")
           putStrLn ("root ADR 0352 I5: " <> show (length tagged - length flows) <> " verse lines after the first join the stanza before them as joinStanzas joins them")
         _ -> error "fixture evaluation or geometry failed"
