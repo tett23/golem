@@ -93,20 +93,23 @@ captionRules css =
     any (`T.isInfixOf` l) ["padding-inline", "text-indent", "margin-block-start"]
   ]
 
+-- | The captions of the table of I3: a name, the keys of caption and the source.
+captionTable :: [(String, Text, Text)]
+captionTable =
+  [ ("two paragraphs and a number", "", "@figure images/wide.svg alt=\"t\"\n:::\n一つめ。\n\n二つめ。\n:::\n"),
+    ("no paragraph, a number only", "", "@figure images/wide.svg alt=\"t\"\n"),
+    ("one paragraph", "", "@figure images/wide.svg alt=\"t\"\n  一つ。\n"),
+    ("title-format", "title-format = \"{title}（{number}）\"\n", "@figure images/wide.svg alt=\"t\"\n:::\n一つめ。\n\n二つめ。\n:::\n")
+  ]
+
 captionParagraphsHtmlTests :: [TestTree]
 captionParagraphsHtmlTests =
   [ testCase "root ADR 0506 I3: the .para of a caption are the paragraphs of the PDF" $
-      forM_
-        [ ("two paragraphs and a number", "", "@figure images/wide.svg alt=\"t\"\n:::\n一つめ。\n\n二つめ。\n:::\n"),
-          ("no paragraph, a number only", "", "@figure images/wide.svg alt=\"t\"\n"),
-          ("one paragraph", "", "@figure images/wide.svg alt=\"t\"\n  一つ。\n"),
-          ("title-format", "title-format = \"{title}（{number}）\"\n", "@figure images/wide.svg alt=\"t\"\n:::\n一つめ。\n\n二つめ。\n:::\n")
-        ]
-        $ \(name, keys, source) -> do
-          let style = styleWith (TE.encodeUtf8 keys) ""
-          pdf <- pdfParagraphs style source
-          (page, _, _) <- webOutputs style source
-          (name :: String, htmlParagraphs page) @?= (name, pdf),
+      forM_ captionTable $ \(name, keys, source) -> do
+        let style = styleWith (TE.encodeUtf8 keys) ""
+        pdf <- pdfParagraphs style source
+        (page, _, _) <- webOutputs style source
+        (name, htmlParagraphs page) @?= (name, pdf),
     testCase "root ADR 0506 I5: HTML and EPUB of the same input have the same rules" $ do
       let style = styleWith "indent = \"1zw\"\nfirst-line-indent = \"1zw\"\nend-indent = \"1zw\"\nspace-between = 1\n" "indent = \"1zw\"\n"
       (_, css, epubCss) <- webOutputs style "本文[sidenote: 注]。\n\n@figure images/wide.svg alt=\"t\"\n  一つ。\n"
