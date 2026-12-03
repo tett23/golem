@@ -839,13 +839,13 @@ indexMark ctx inHeading sp args slots = case slots of
     kw <- keywords ctx args
     let slashes = [at | A.Located tsp (A.Text t) <- s, at <- slashSpans tsp t]
         values = [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args]
-    mapM_ (\at -> err "G02315" at "索引の語は / で段に分けません。副項目は sub= と sub-reading= に書き、/ は \\/ と書きます。旧記法は golem fmt で書き換えられます") slashes
+    mapM_ (\at -> err "G02315" at "索引の語は「/」で段に分けません。副項目は sub= と sub-reading= に書き、「/」は「\\/」と書きます。旧記法は golem fmt で書き換えられます") slashes
     term <- evalInlines ctx inHeading s
     texts <- forM values $ \(k, asp, v) -> do
       t <- plainText <$> evalInlines ctx inHeading (argInlines asp v)
       pure (k, (asp, t))
     let slashed = [asp | (k, (asp, Just t)) <- texts, k `elem` ["reading", "sub-reading", "see", "see-sub"], T.any (== '/') t]
-    mapM_ (\asp -> err "G02316" asp "索引の読みと参照先は / で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます") slashed
+    mapM_ (\asp -> err "G02316" asp "索引の読みと参照先は「/」で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます") slashed
     let given k = snd <$> lookup k texts
         word k = fromMaybe Nothing (given k)
         present k = isJust (lookup k kw)

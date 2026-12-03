@@ -412,7 +412,7 @@ firstNoteTests =
         displayedInlines env sources @?= "4 5 6",
     testCase "root ADR 0470 I5: occurrence lookup follows ruby segments and falls back when absent" $ do
       let mark = IR.Cite sp [citeItem "a"]
-          sources = [IR.Ruby sp () (IR.rubyAnnotation [mark] "a"), IR.Ruby sp () (IR.rubyAnnotation [mark] "b"), mark]
+          sources = [IR.Ruby sp () ((IR.RubyAnnotation [mark] "a" Nothing IR.defaultRubyOptions)), IR.Ruby sp () ((IR.RubyAnnotation [mark] "b" Nothing IR.defaultRubyOptions)), mark]
           env = (envOf False plain) {ceCitePieces = \_ _ -> Just [CiteText "G"], ceCitePiecesAt = Just (\n _ _ -> if n == 1 then Nothing else Just [CiteText (T.pack (show n))])}
       displayedInlines env sources @?= "2"
       displayedInlines env {ceCitePiecesAt = Nothing} sources @?= "G",

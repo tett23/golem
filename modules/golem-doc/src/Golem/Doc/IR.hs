@@ -58,7 +58,6 @@ module Golem.Doc.IR
     Inline,
     InlineNoRuby,
     RubyAnnotation (..),
-    rubyAnnotation,
     RubyAdjacent (..),
     rubyAdjacentNames,
     rubyRuns,
@@ -578,9 +577,6 @@ data RubyAnnotation = RubyAnnotation
   }
   deriving stock (Eq, Show)
 
--- | The annotation of a ruby of a base and a reading, with the overrides of the style.
-rubyAnnotation :: [InlineNoRuby] -> Text -> RubyAnnotation
-rubyAnnotation base reading = RubyAnnotation base reading Nothing defaultRubyOptions
 
 -- | How adjacent rubies are set, [composition.ruby] adjacent (root ADR 0511).
 data RubyAdjacent = RubyAdjacentJukugo | RubyAdjacentSeparate

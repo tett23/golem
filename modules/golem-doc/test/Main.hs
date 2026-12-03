@@ -87,7 +87,7 @@ int64Tests =
             input = [Ruby sp () segment]
         decodeInlines (encodeInlines input) @?= Right input,
       testCase "root ADR 0379 I1: plugin ruby rejects inconsistent sides and nonpositive sizes" $ do
-        let seg = rubyAnnotation [Text sp "漢"] "かん"
+        let seg = (RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)
             check other opts = validateInlines (const (Just 100)) [] [Ruby sp () seg {raOtherReading = other, raOptions = opts}]
         assertBool "a reading on the other side is not empty" (not (null (check (Just "") defaultRubyOptions)))
         assertBool "a size is positive" (not (null (check Nothing defaultRubyOptions {roSize = Just (RubySizeAbsolute 0)}))),
@@ -200,7 +200,7 @@ cbor =
             bytes = toStrictByteString (encodeTerm (TList [outer]))
         decodeInlines bytes @?= Left "ルビの中にルビがあります"
         -- the same ruby at the top level is accepted
-        decodeInlines (toStrictByteString (encodeTerm (TList [inner]))) @?= Right [Ruby sp () (rubyAnnotation [] "よみ")]
+        decodeInlines (toStrictByteString (encodeTerm (TList [inner]))) @?= Right [Ruby sp () ((RubyAnnotation [] "よみ" Nothing defaultRubyOptions))]
         -- a ruby whose base has a ruby is rejected however deep the inner one is
         let deep = ruby [TList [TInt 7, zeroSpan, TString "strong", TList [inner]]]
         decodeInlines (toStrictByteString (encodeTerm (TList [deep]))) @?= Left "ルビの中にルビがあります",
@@ -532,7 +532,7 @@ dropInitialTests =
       testCase "root ADR 0465 I2: an emoji ZWJ sequence remains one initial" $
         result [Text sp "👩", CharStyle sp "accent" [Text sp "\x200D\&💻b"]] @?= Just ("👩\x200D\&💻", "b"),
       testCase "root ADR 0465 I5: ruby and tate-chu-yoko are not text initials" $ do
-        result [Ruby sp () (rubyAnnotation [Text sp "漢"] "かん"), Text sp "後"] @?= Nothing
+        result [Ruby sp () ((RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)), Text sp "後"] @?= Nothing
         result [Tcy sp (TcyLiteral "12"), Text sp "月"] @?= Nothing,
       testCase "root ADR 0465 I5: references remain non-text after they resolve" $ do
         result [Ref sp RefTitle "h"] @?= Nothing

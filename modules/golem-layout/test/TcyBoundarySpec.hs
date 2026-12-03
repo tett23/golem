@@ -50,7 +50,7 @@ tcyBoundaryTests =
     | vertical <- [False, True]
     ]
       <> [ testCase "root ADR 0479 I4, I5: Ruby parents preserve normalized literal/numeric equivalence" $ do
-             let ruby content = Ruby sp () (rubyAnnotation [Tcy sp content] "よみ")
+             let ruby content = Ruby sp () ((RubyAnnotation [Tcy sp content] "よみ" Nothing defaultRubyOptions))
                  surround x = [sp0 "あ", x, sp0 "い"]
              forM_ [False, True] $ \vertical ->
                trace (env vertical) (surround (ruby (TcyLiteral "0.1"))) @?= trace (env vertical) (surround (ruby (TcyNumber (1 / 10)))),

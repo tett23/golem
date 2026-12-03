@@ -107,7 +107,7 @@ tests =
                 1 -> TableBlock (plainTable [AlignLeft] [] [[[call]]])
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text (sp 0) "cell"]]]) {tableCaption = Just [call], tableNoNumber = True})
                 3 -> CodeBlock (Code Nothing Nothing Nothing (Just [call]) True [] False)
-                4 -> Paragraph Nothing [Ruby (sp 0) () (rubyAnnotation [call] "じ")]
+                4 -> Paragraph Nothing [Ruby (sp 0) () ((RubyAnnotation [call] "じ" Nothing defaultRubyOptions))]
                 _ -> Paragraph Nothing [call]
               document = Document (FileId 0) [Block (sp 0) Nothing Nothing body]
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
@@ -131,9 +131,9 @@ tests =
               body n = if n == 1 then [para first, para [mark]] else [para [mark]]
               raw = Cite (sp 3) [citeItem "a"]
               first = case variant of
-                1 -> [Ruby (sp 3) () (rubyAnnotation [raw] "a"), Ruby (sp 3) () (rubyAnnotation [raw] "b")]
+                1 -> [Ruby (sp 3) () ((RubyAnnotation [raw] "a" Nothing defaultRubyOptions)), Ruby (sp 3) () ((RubyAnnotation [raw] "b" Nothing defaultRubyOptions))]
                 2 -> [CharStyle (sp 3) "strong" [Lang (sp 3) "ja" [mark, mark]]]
-                3 -> [Kenten (sp 3) Nothing [Ruby (sp 3) () (rubyAnnotation [raw] "a"), mark]]
+                3 -> [Kenten (sp 3) Nothing [Ruby (sp 3) () ((RubyAnnotation [raw] "a" Nothing defaultRubyOptions)), mark]]
                 _ -> [mark, mark]
               cfg = AssembleConfig Map.empty "{n}" Map.empty NumberPerFile [] "{n}" "{n}" Map.empty 16 NumberPerChapter
               (original, _) = assemble cfg noEval [Document (FileId 0) [para [mark, note (sp 1) 1 Nothing (body 1), note (sp 1) 2 Nothing (body 2)]]]

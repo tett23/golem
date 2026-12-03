@@ -56,7 +56,7 @@ combiningTests =
         breaks items @?= breaks (compose env "resumes")
         T.concat (boxTexts items) @?= "re\x301sume\x301s",
       testCase "a ruby base of one base and its combining character is mono ruby" $ do
-        let ruby segs = [boxKind c | Box _ c <- fst (composeInlines (defaultComposeEnv fs) [IR.Ruby sp () (IR.rubyAnnotation [IR.Text sp b] r) | (b, r) <- segs])]
+        let ruby segs = [boxKind c | Box _ c <- fst (composeInlines (defaultComposeEnv fs) [IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp b] r Nothing IR.defaultRubyOptions)) | (b, r) <- segs])]
         ruby [("e\x301", "x")] @?= [KindRuby]
         ruby [("e\x301", "x"), ("a", "y")] @?= [KindRuby, KindRuby]
     ]

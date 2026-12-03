@@ -25,7 +25,7 @@ tests =
   testGroup
     "resolved references (docs/adr/0215)"
     [ testCase "a resolved reference survives the CBOR round trip as [22, span, ref-kind, label, inlines]" $ do
-        let r = Resolved sp RefTitle "design" [Text sp "設計", Ruby sp () (rubyAnnotation [Text sp "組版"] "くみはん")]
+        let r = Resolved sp RefTitle "design" [Text sp "設計", Ruby sp () ((RubyAnnotation [Text sp "組版"] "くみはん" Nothing defaultRubyOptions))]
         decodeInlines (encodeInlines [r]) @?= Right [r]
         let n = Resolved sp RefNumber "h" [Number sp 2 Nothing]
             bytes = toStrictByteString (encodeTerm (TList [TList [TInt 22, spT, TInt 0, TString "h", TList [TList [TInt 9, spT, TTagged 30 (TList [TInt 2, TInt 1]), TNull]]]]))
@@ -40,5 +40,5 @@ tests =
         let mark = IndexMark sp (IndexEntry ["組"] ["くみ"] IndexPoint)
         withoutAnchors [Resolved sp RefTitle "h" [Text sp "題", mark] :: Inline] @?= [Resolved sp RefTitle "h" [Text sp "題"]]
         noRuby (Resolved sp RefTitle "h" [Text sp "題"]) @?= Just (Resolved sp RefTitle "h" [Text sp "題"])
-        noRuby (Resolved sp RefTitle "h" [Ruby sp () (rubyAnnotation [Text sp "組"] "く")]) @?= Nothing
+        noRuby (Resolved sp RefTitle "h" [Ruby sp () ((RubyAnnotation [Text sp "組"] "く" Nothing defaultRubyOptions))]) @?= Nothing
     ]

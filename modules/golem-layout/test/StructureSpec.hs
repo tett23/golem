@@ -44,7 +44,7 @@ rubyBaseReferences parts = do
         Just IR.RefNumber -> IR.Resolved sp IR.RefNumber "h" [IR.Text sp "1"]
         Just k -> IR.Resolved sp k "t" [IR.Text sp "題"]
       base = IR.Text sp "a" : map part parts
-      (_, _, nodes) = composeInlinesTree env [IR.Ruby sp () (IR.rubyAnnotation base "reading")]
+      (_, _, nodes) = composeInlinesTree env [IR.Ruby sp () ((IR.RubyAnnotation base "reading" Nothing IR.defaultRubyOptions))]
       inRb = [rb | NodeElem RoleRuby ruby <- nodes, NodeElem RoleRubyBase rb <- ruby]
       inRt = [rt | NodeElem RoleRuby ruby <- nodes, NodeElem RoleRubyText rt <- ruby]
       references ns = [() | NodeElem RoleReference _ <- ns]
@@ -79,7 +79,7 @@ rubyOfSegments segs =
            in (inl : inls, maybe refs (: refs) ref, cs2)
       built = go fresh segs
       -- a segment with a reading a ruby, one without its base outside a ruby (root ADR 0511)
-      rubies = concat [if reading then [IR.Ruby sp () (IR.rubyAnnotation inls "よ")] else map (fmap absurd) inls | ((inls, reading), _) <- built]
+      rubies = concat [if reading then [IR.Ruby sp () ((IR.RubyAnnotation inls "よ" Nothing IR.defaultRubyOptions))] else map (fmap absurd) inls | ((inls, reading), _) <- built]
       baseText = T.concat [t | ((inls, _), _) <- built, inl <- inls, t <- textOf inl]
       textOf = \case
         IR.Text _ t -> [t]
@@ -160,12 +160,12 @@ structureTests =
         nodes @?= [NodeLeaf 0]
         leaves items @?= [("あ", Leaf [7, 0] 0), ("い", Leaf [7, 0] 0)],
       testCase "a ruby with a reading is a Ruby of its base and reading; the text after it is a new leaf" $ do
-        let ruby = IR.Ruby sp () (IR.rubyAnnotation [IR.Text sp "漢"] "かん")
+        let ruby = IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions))
             (items, _, nodes) = composeInlinesTree env [txt "あ", ruby, txt "い"]
         nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem RoleRubyText [NodeLeaf 2]], NodeLeaf 3]
         leaves items @?= [("あ", Leaf [7, 0] 0), ("漢|かん", Leaf [7, 0] 1), ("い", Leaf [7, 0] 3)],
       testCase "a segment without a reading stays in the content" $ do
-        let ruby = IR.Ruby sp () (IR.rubyAnnotation [IR.Text sp "漢"] "かん")
+        let ruby = IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions))
             (_, _, nodes) = composeInlinesTree env [ruby, txt "字"]
         nodes @?= [NodeLeaf 0, NodeElem RoleRuby [NodeElem RoleRubyBase [NodeLeaf 1], NodeElem RoleRubyText [NodeLeaf 2]], NodeLeaf 3],
       testCase "a note mark is a Reference, then the note; two notes of one span count apart" $ do
@@ -183,7 +183,7 @@ structureTests =
         leaves items @?= [("*1", Leaf [7, 0] 0), ("注", Leaf [7, 0] 1)],
       testCase "R3: [ref-number] and [ref-title] resolved are a Reference each, with what they hold inside (docs/adr/0215)" $ do
         let number = IR.Resolved sp IR.RefNumber "design" [txt "2"]
-            title = IR.Resolved sp IR.RefTitle "design" [IR.Ruby sp () (IR.rubyAnnotation [IR.Text sp "設計"] "せっけい")]
+            title = IR.Resolved sp IR.RefTitle "design" [IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp "設計"] "せっけい" Nothing IR.defaultRubyOptions))]
             (items, _, nodes) = composeInlinesTree env [txt "第", number, txt "章「", title, txt "」"]
         nodes
           @?= [ NodeLeaf 0,

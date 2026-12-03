@@ -132,7 +132,7 @@ txt = Text (at 0)
 
 -- | A ruby at a position of a base and a reading (root ADR 0511).
 ruby :: Int -> Text -> Text -> Inline
-ruby n base reading = Ruby (at n) () (rubyAnnotation [Text (at n) base] reading)
+ruby n base reading = Ruby (at n) () ((RubyAnnotation [Text (at n) base] reading Nothing defaultRubyOptions))
 
 -- | What is inside the body of a page.
 bodyOf :: Text -> Text
@@ -255,7 +255,7 @@ citeLinkTests =
                 1 -> TableBlock (plainTable [AlignLeft] [] [[[call]]])
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text (at 0) "cell"]]]) {tableCaption = Just [call], tableNoNumber = True})
                 3 -> CodeBlock (Code Nothing Nothing Nothing (Just [call]) True [] False)
-                4 -> Paragraph Nothing [Ruby (at 0) () (rubyAnnotation [call] "じ")]
+                4 -> Paragraph Nothing [Ruby (at 0) () ((RubyAnnotation [call] "じ" Nothing defaultRubyOptions))]
                 _ -> Paragraph Nothing [call]
               one = assembled [[Block (at 0) Nothing Nothing body]]
               chapterOf = if sameChapter then replicate (prefixCount + 2) 0 else [0 .. prefixCount + 1]
@@ -565,9 +565,9 @@ tests =
             noteBodyOf n = if n == 1 then [para 4 first, para 5 [mark]] else [para 4 [mark]]
             raw = Cite (at 3) [citeItem "a"]
             first = case variant of
-              1 -> [Ruby (at 3) () (rubyAnnotation [raw] "a"), Ruby (at 3) () (rubyAnnotation [raw] "b")]
+              1 -> [Ruby (at 3) () ((RubyAnnotation [raw] "a" Nothing defaultRubyOptions)), Ruby (at 3) () ((RubyAnnotation [raw] "b" Nothing defaultRubyOptions))]
               2 -> [CharStyle (at 3) "strong" [Lang (at 3) "ja" [mark, mark]]]
-              3 -> [Kenten (at 3) Nothing [Ruby (at 3) () (rubyAnnotation [raw] "a"), mark]]
+              3 -> [Kenten (at 3) Nothing [Ruby (at 3) () ((RubyAnnotation [raw] "a" Nothing defaultRubyOptions)), mark]]
               _ -> [mark, mark]
             base =
               (bookOf [para 0 [mark, note (at 1) 1 Nothing (noteBodyOf 1), note (at 1) 2 Nothing (noteBodyOf 2)]])
@@ -825,7 +825,7 @@ tests =
               html = bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () seg]])
           mapM_ (\piece -> assertBool (T.unpack piece) (piece `T.isInfixOf` html)) ["ruby-position:under", "ruby-position:over", "ruby-align:start", "font-size:0.75em", "かん", "kenten-dot", "text-emphasis-position:under left"],
         testCase "group ruby is one rt between rp" $
-          bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () (rubyAnnotation [Text (at 1) "漢字"] "かんじ")]])
+          bodyA cfg0 (bookOf [para 0 [Ruby (at 1) () ((RubyAnnotation [Text (at 1) "漢字"] "かんじ" Nothing defaultRubyOptions))]])
             @?= "<p><ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby></p>\n",
         testCase "root ADR 0511 I4: adjacent rubies are mono ruby of one rt per segment" $
           bodyA cfg0 (bookOf [para 0 [ruby 1 "漢" "かん", ruby 2 "字" "じ"]])
@@ -1344,7 +1344,7 @@ openingTable =
     ("“ first in a block of en", [txt "“a”"], Just "en", False),
     ("an empty paragraph", [], Nothing, False),
     ("「 first in a character style after an empty text", [txt "", CharStyle (at 0) "em" [txt "「あ」"]], Nothing, True),
-    ("「 first in the base of ruby", [Ruby (at 0) () (rubyAnnotation [Text (at 0) "「漢"] "かん")], Nothing, True),
+    ("「 first in the base of ruby", [Ruby (at 0) () ((RubyAnnotation [Text (at 0) "「漢"] "かん" Nothing defaultRubyOptions))], Nothing, True),
     ("a line break first", [LineBreak (at 0), txt "「あ」"], Nothing, False)
   ]
 
@@ -1539,7 +1539,7 @@ dropCapsTests =
           @?= ["body.file-1 p.ps-lead:not([data-no-drop])::first-letter { initial-letter: 3; margin-inline-end: 2pt; }"],
       testCase "root ADR 0465 I5, I7, root ADR 0510 I8: ruby initials, list items and frames are excluded" $ do
         let bodyParagraph = paragraph [txt "あいう"]
-            book = bookOf [bodyParagraph, Block (at 1) Nothing Nothing (BulletList [ListItem Nothing [bodyParagraph]]), Block (at 2) Nothing Nothing (FrameBlock "f" [bodyParagraph]), paragraph [Ruby (at 3) () (rubyAnnotation [Text (at 3) "漢"] "かん")]]
+            book = bookOf [bodyParagraph, Block (at 1) Nothing Nothing (BulletList [ListItem Nothing [bodyParagraph]]), Block (at 2) Nothing Nothing (FrameBlock "f" [bodyParagraph]), paragraph [Ruby (at 3) () ((RubyAnnotation [Text (at 3) "漢"] "かん" Nothing defaultRubyOptions))]]
         T.count "data-no-drop" (bodyA cfg book) @?= 3,
       testCase "root ADR 0465 I2: only the first source-line indent is suppressed for kept lines" $ do
         let rules = cssLines "" cfg {hcParaStyles = Map.singleton "lead" dropped {hpsKeepLines = True}}

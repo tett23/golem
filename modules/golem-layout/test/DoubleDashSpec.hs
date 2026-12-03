@@ -65,7 +65,7 @@ doubleDashTests =
         texts [sp0 ("あ" <> dash), Kenten sp Nothing [sp0 dash], sp0 "い"] @?= ["あ", dash, dash, "い"]
         texts [sp0 ("あ" <> dash), CharStyle sp "s" [sp0 dash], sp0 "い"] @?= ["あ", dash, dash, "い"]
         texts [sp0 ("あ" <> dash), Color sp "red" [sp0 (dash <> dash)], sp0 "い"] @?= ["あ", dash, dash <> dash, "い"]
-        texts [sp0 ("あ" <> dash), Ruby sp () (rubyAnnotation [Text sp dash] "だ"), sp0 "い"] @?= ["あ", dash, dash <> "|だ", "い"]
+        texts [sp0 ("あ" <> dash), Ruby sp () ((RubyAnnotation [Text sp dash] "だ" Nothing defaultRubyOptions)), sp0 "い"] @?= ["あ", dash, dash <> "|だ", "い"]
         -- inside one of them, the run is one box
         texts [sp0 "あ", Kenten sp Nothing [sp0 (dash <> dash)], sp0 "い"] @?= ["あ", dash <> dash, "い"],
       testCase "dashes in a Latin word stay in the word" $ do

@@ -7554,7 +7554,7 @@ spread は true か false です
 
 ## G02315
 
-索引の語は / で段に分けません
+索引の語は「/」で段に分けません
 
 - 重大度: エラー
 - 状態: 使用中
@@ -7567,7 +7567,7 @@ spread は true か false です
 `/` の一つごとに出し、その索引を作らない。
 後の ADR で外すまで残し、外す時期は v1.0.0 のリリースより後に決める。
 
-- メッセージ: `索引の語は / で段に分けません。副項目は sub= と sub-reading= に書き、/ は \/ と書きます。旧記法は golem fmt で書き換えられます`
+- メッセージ: `索引の語は「/」で段に分けません。副項目は sub= と sub-reading= に書き、「/」は「\/」と書きます。旧記法は golem fmt で書き換えられます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
 
@@ -7584,7 +7584,7 @@ spread は true か false です
 
 ## G02316
 
-索引の読みと参照先は / で段に分けません
+索引の読みと参照先は「/」で段に分けません
 
 - 重大度: エラー
 - 状態: 使用中
@@ -7596,7 +7596,7 @@ spread は true か false です
 `/` を持つ値の一つごとに出し、その索引を作らない。
 後の ADR で外すまで残し、外す時期は v1.0.0 のリリースより後に決める。
 
-- メッセージ: `索引の読みと参照先は / で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます`
+- メッセージ: `索引の読みと参照先は「/」で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)
 
