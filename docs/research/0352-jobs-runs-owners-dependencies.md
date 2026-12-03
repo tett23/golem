@@ -38,7 +38,8 @@ Lean 4.7.0 で、公開定理の証明と公理の依存を確認した。
 `bare` の写しは、二つの検査で確かめる。
 本体の `flowSlotIds` が写した形のままであることは、[check-jobs-runs-owners-shape.sh](../../experiments/pagination-proof/check-jobs-runs-owners-shape.sh) が確かめる。
 `bare` が `flowSlotIds` と合うことは、[JobsRunsOwnersBoundary.lean](../../experiments/pagination-proof/JobsRunsOwnersBoundary.lean) の比較が確かめる。
-写しと本体は、見出しと罫線で囲んだ見出しの行が空のときだけ食い違う（写しの `flowText` と `ruledText` は行のない見出しにも id を一つ与え、本体は `take 1` で何も返さない）。
+以前は、見出しと罫線で囲んだ見出しの行が空のときだけ、写しと本体が食い違った（写しの `flowText` と `ruledText` は行のない見出しにも id を一つ与え、本体は `take 1` で何も返さない）。
+今の写しは、見出しの id を本体と同じく最初の行の id の `take 1`（`headText`）とし、行のない見出しの枠も本文に id を足さない（`textSlots`）ので、この食い違いはない。
 
 ## 行と図版が変わらないこと
 
@@ -113,8 +114,8 @@ flowchart LR
 [JobsRunsOwnersBoundary.lean](../../experiments/pagination-proof/JobsRunsOwnersBoundary.lean) は、`#eval` の比較を四つのまとまりで持つ。
 キーの比較 9 件は、流れがないとき、項目の id を持つ流れの後の `FSpace`、項目の中の `FSection`、最初の `FSection`、最後の `FKeepNext`、項目のない段落の後の `FSpace`、別の項目の後の `FSection`、二つの項目の間の二つの `bare` の流れ、図版と回り込みの図版である。
 期待値は `itemOwners` の分岐から手で書いた。
-`bare` の比較 26 件は、Physical.lean の流れの構成子のうち罫線で囲んだ区画を除くものと、行のない段落、行のない見出し、空白だけの枠について、`flowSlotIds` が id を返すかどうかを手で書いたものである。
-行のない見出しは、写しと本体が食い違う例として、写しの値を期待値に置く。
+`bare` の比較 29 件は、Physical.lean の流れの構成子と、行のない段落、罫線で囲んだ見出し、行のない見出し、罫線で囲んだ行のない見出し、空白だけの枠について、`flowSlotIds` が id を返すかどうかを手で書いたものである。
+行のない見出しの 2 件は、名前に `root ADR 0352 I5` を付け、本体の値（id を返さない）を期待値に置く。
 列の比較は、`FSection` が写しでだけ `inside` に入り、`FSpace` が写しでだけ `rest` に入る例で、行が同じことを確かめる。
 あわせて、`remainingKeyed` の行と、図版にある最初の流れのキーも比べる。
 最後に、`hcont` のない列（項目 1 の間に項目 2 の `FSection` がある）では、二つのキーの `rest` の行が違うことを確かめ、前提が要ることを示す。

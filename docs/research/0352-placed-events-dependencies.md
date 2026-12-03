@@ -13,9 +13,10 @@ Lean 4.7.0 で、公開一般定理 5 本の証明と公理の依存を確認し
 そこで、この増分は全事象を `sourceText` の一つの射影で扱う。
 
 `sourceText` は、見出し、注の表題、罫線の付いた見出しについて、最初の行の ID だけを置く。
-行のない見出しでは、`headId []` が ID 0 を返す。
-そのため、行のない見出しを先行する行の後に置くと、置く順の ID は増え続けない。
-この増分は、見出しの呼び出しに行があることを、列の定理の前提 `Event.WellFormed` とする。
+この増分の時点では、行のない見出しに `headId []` の ID 0 を置いたので、行のない見出しを先行する行の後に置くと、置く順の ID は増え続けなかった。
+この増分は、見出しの呼び出しに行があることを、列の定理の前提 `Event.WellFormed` とした。
+後に、写しの見出しの ID を本体の `flowSlotIds` と同じ `take 1`（`headText`）に直したので、今の写しでは行のない見出しは ID を置かない。
+前提 `Event.WellFormed` の見出しの条件は、定理の述べ方としてそのまま残る。
 `numberOther` が加える行を持たない flow については、`sourceText` にも ID を置かないことを同じ前提に含める。
 行のない見出しが本体の原稿で起きるかは未確認である。
 
@@ -33,11 +34,11 @@ Lean 4.7.0 で、公開一般定理 5 本の証明と公理の依存を確認し
 | `root_adr0352_i5_placed_event` | [136 行](../../experiments/pagination-proof/PlacedEvents.lean#L136) | 表と `numberOther` の分岐の任意の事象で、`sourceText` は旧列の後に、その事象が置く ID `Event.placed` を加えたものになる。 |
 | `root_adr0352_i5_placed_fresh` | [211 行](../../experiments/pagination-proof/PlacedEvents.lean#L211) | 前提を満たす事象が置く ID は、番号の数から狭義に増え、事象の後の番号の数より小さい。 |
 | `root_adr0352_i5_placed_run` | [259 行](../../experiments/pagination-proof/PlacedEvents.lean#L259) | 前提を満たす事象の任意の列で、置く順の ID が狭義に増え番号の数より小さいという条件が保たれる。 |
-| `root_adr0352_i5_placed_empty_heading` | [279 行](../../experiments/pagination-proof/PlacedEvents.lean#L279) | ID 3 の段落の後に行のない見出しを置くと、置く順の ID は増え続けない。 |
+| `root_adr0352_i5_placed_empty_heading` | [280 行](../../experiments/pagination-proof/PlacedEvents.lean#L280) | ID 3 の段落の後に行のない見出しを置いても、置く順の ID は段落の 3 だけである（直す前は、増え続けないことを示す反例だった）。 |
 
 `root_adr0352_i5_placed_event` の表の場合は、前の増分の `root_adr0352_i5_table_text` を使う。
 `root_adr0352_i5_placed_run` の条件から、置く ID はどの二つも重ならず、置く順と ID の順が一致する。
-最後の定理は、前提の見出しの条件が外せないことを示す反例である。
+最後の定理は、直す前は前提の見出しの条件が外せないことを示す反例だったが、今は行のない見出しが ID を置かないことを示す。
 
 `#print axioms` の結果では、公開の五定理はいずれも標準三公理 `propext`、`Classical.choice`、`Quot.sound` に依存する。
 `propext` は命題の同値から等式を作り、`Classical.choice` は存在から値を選び、`Quot.sound` は商の関係から等式を作る標準公理である。
@@ -65,7 +66,8 @@ Lean のモデルに入れた四つの変異は、すべて検査で失敗した
 見出しにも全行の ID を置かせる変異と、注の表題を見出しとして扱わない変異は、`root_adr0352_i5_placed_text` を拒否させた。
 表の置く ID を一つずらす変異は、`root_adr0352_i5_placed_event` を拒否させた。
 見出しの行の前提を外す変異は、`root_adr0352_i5_placed_fresh` の証明が型の段で失敗した。
-この失敗は証明の書き方による失敗であり、前提が要ることの意味上の根拠は `root_adr0352_i5_placed_empty_heading` である。
+この失敗は証明の書き方による失敗である。
+直す前は、前提が要ることの意味上の根拠が `root_adr0352_i5_placed_empty_heading` だったが、直した後はこの根拠がない。
 
 本体との比較は [PlacedEventsFonts.hs](../../experiments/pagination-proof/PlacedEventsFonts.hs) で行う。
 この比較は、原稿の見出し、段落、コードブロック、回らない図版、キャプション付きの表の 5 単位について、長さ 1〜3 の全列 155 個を本体の `numberUnit` に渡す。
