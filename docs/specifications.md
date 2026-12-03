@@ -849,6 +849,11 @@ N は全角の数字も半角の数字も読む。
   golem-driver の共通の節 `driver-suite` を取り込む四つのスイート（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）も、木の全体を `watchTests 300` で包む（aarch64 の CI で golem-driver-output-test が一度止まり、四つは同じ RTS の設定を持つため。[docs/adr/0500](adr/0500-watch-the-threaded-driver-test-suites.md)）。
   CI の `scripts/ci/driver-watchdog.sh` が、四つの `main =` の行に `watchTests 300` があることを確かめる。
   golem-emet-test も木の全体を `watchTests 300` で包み、aarch64 の GHC の不具合（GHC の issue #28001）を避けるために、`localOption (NumThreads 1)` でテストを一つずつ走らせる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。
+  golem-cli-test と golem-driver-pdf-test も、同じ形の `watchTests 300 (localOption (NumThreads 1) tests)` でテストを一つずつ走らせる（[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md)）。
+  二つのスイートを一つずつ走らせるのは、CI でテストのスレッドが一本だけ戻らずに止まったためである。
+  止まりの原因は決まっておらず、同じ GHC の不具合の系統と見ている。
+  GHC の不具合が直った版を使うか、[root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の証拠で原因が分かったら、ADR で `NumThreads 1` を外す。
+  `scripts/ci/test.sh` が、二つのファイルにこの形があることを確かめる。
 - `Golem.TestSupport.CssCascade`：段落スタイルのアキのテストのために、`style.css` のカスケードを評価する小さな評価器（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md)）。
   golem-html-test と golem-driver-page-test がこれを使い、評価器そのもののテストは golem-test-support-test が持つ（[docs/adr/0248](adr/0248-move-the-css-cascade-of-the-tests-into-golem-test-support.md)）。
 
