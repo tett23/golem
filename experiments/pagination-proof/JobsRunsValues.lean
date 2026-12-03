@@ -63,7 +63,7 @@ theorem root_adr0352_i5_values_inputs {σ U P δ : Type} [DecidableEq P] [Decida
     (free : Bool) (halt : σ → Bool) (allowed : Nat → σ → Bool) (paraStep controlStep : Nat → σ → σ)
     (fresh : List (Job σ)) (hfirst : FirstKeys m.shape free halt allowed paraStep controlStep m.current fresh)
     (cursor : St) (jobs : List Nat) (t' : Nat → Option Composed) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromK (engineJobsT inner e (itemOfC retaining m.keyOf)
       (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
         (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t)
@@ -76,7 +76,7 @@ theorem root_adr0352_i5_values_inputs {σ U P δ : Type} [DecidableEq P] [Decida
       part) (keyAtR m retaining) (nextR m) none none m.shape cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before (itemOfC retaining m.keyOf)
           (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBase m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner))
             unitAt startBreak keepAfter spanOf args

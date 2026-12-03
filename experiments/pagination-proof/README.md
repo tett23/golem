@@ -1771,6 +1771,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理には、`idCount` で数える版を足した（`I5_runAtT_stepsN`、`root_adr0352_i5_engine_runAtT_startN` など）。
    ループの定理はまだ本文の長さの版を使うので、この段で外れた前提はない。
    本体の先頭 id と `idCount` の比較は `IdCountFonts.hs` で行い、詳しくは [置いた id の数](../../docs/research/0352-jobs-runs-idcount-dependencies.md) に書いた。
+   二段目の二つ目として、`JobsRunsOuter.lean` から `JobsRunsCommitted.lean` までのループの定理を `idCount` の版に移した。
+   表だけの等式（`hstart`、`hitem`、`houtside`、`hrest`）は、前の流れが置く id の数 `placedCount` で述べる。
+   `FlowModel.Ok` と `OtherOk` の `plain` は、各流れが取る id の数が置く id の数に等しいこと（`Placed`）に弱めた。
+   回り込みでない図版の流れは `Placed` を満たすので、その分の前提が外れた。
+   保持 `retain` には、図版も保つという前提 `hretF` を足し、`markBookParts` の写しについて定理にした（`root_adr0352_i5_inputs_hretF`）。
    `JobsRunsDecide.lean` は、ループの判断（図版の項目と、次の図版が項目の中にあるか）を、本体と同じく渡された表から `keyAt` と `nextIn` で読む写し `jobsFromK` と `itemJobsK` を定める。
    完了した項目が前の図版の項目であること（`hdone`）をループの不変条件として運び、`m.Ok`、`hcont`、保持の性質のもとで、判断を `rekey` のキーで読む写しが `jobsFromT` と同じ値を返すことを示した（`root_adr0352_i5_decide_jobsFrom`）。
    この形で、`root_adr0352_i5_flow_jobsFromT_inputs` の結論は、判断を表から読むループでも成り立つ（`root_adr0352_i5_decide_inputs`）。
@@ -1803,10 +1808,11 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    写した行と Build.hs の一致は `check-jobs-runs-committed-shape.sh` で確かめ、詳しくは [段落が確定した行](../../docs/research/0352-jobs-runs-committed-dependencies.md) に書いた。
    `root_adr0352_i5_flow_jobsFromT_inputs` に残る前提と、後の定理でそれを置き換えた前提は、次のとおりである。
    最も進んだループの定理は `root_adr0352_i5_committed_values_inputs` である。
-   - 回り込みの図版でない単位の流れが単位の id を取り、`FContinued` で始まらず、各流れの id が本文であること（`OtherOk`）。
-     回り込みでない図版と、罫のない二行以上の見出しは、三つ目（`plain`）だけを満たさない。
+   - 回り込みの図版でない単位の流れが単位の id を取り、`FContinued` で始まらず、各流れが取る id の数が置く id の数に等しいこと（`OtherOk`）。
+     回り込みでない図版は三つとも満たし、罫のない二行以上の見出しは三つ目（`Placed`）だけを満たさない。
      行のない見出し、罫のある二行以上の見出し、二つ目からの詩の行を含む原稿では、一つ目も成り立たない。
-     三つ目は流れごとに求めるので、前の版の本文の条件より強い。
+     一段目の前の本文の条件とは、どちらもほかを導かない。
+     たとえば、単位の id の行の流れに、どの単位の id でもない図版の流れを足した流れの列は、前の条件だけを満たす。
    - 写しの `raw` が本体の単位の id の有無と一番外の項目であることと、`Contiguous`。
      id のない流れのキーが食い違っても行と図版が変わらないことは、`root_adr0352_i5_owners_*` で示した。
      ループの判断は `root_adr0352_i5_decide_inputs` で `rekey` のキー（本体のキーの写し）から読むが、図版の前の流れと項目の残りは写しのキーで求めるので、この前提はまだ残る。

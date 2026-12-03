@@ -17,6 +17,11 @@ theorem sourceText_append (a b : List Flow) : sourceText (a ++ b) = sourceText a
   | nil => rfl
   | cons f fs ih => simp only [List.cons_append, sourceText, ih, List.append_assoc]
 
+theorem sourceFigs_append (a b : List Flow) : sourceFigs (a ++ b) = sourceFigs a ++ sourceFigs b := by
+  induction a with
+  | nil => rfl
+  | cons f fs ih => simp only [List.cons_append, sourceFigs, ih, List.append_assoc]
+
 /-- The lines of keyed flows. -/
 def textOf (l : List (Option Nat × Flow)) : List Nat := sourceText (l.map Prod.snd)
 
@@ -74,6 +79,20 @@ theorem sourceIds_append (a b : List Flow) : sourceIds (a ++ b) = sourceIds a ++
   | nil => rfl
   | cons f fs ih => simp only [List.cons_append, sourceIds, ih, List.append_assoc]
 
+/-- A flow places as many ids as it takes: its lines' and its figures'. -/
+def Placed (f : Flow) : Prop := (flowIds f).length = (flowText f).length + (flowFigs f).length
+
+/-- Flows each of which places as many ids as it takes place as many ids as
+    they take. -/
+theorem sourceIds_placed : ∀ (l : List Flow), (∀ f, f ∈ l → Placed f) → (sourceIds l).length = placedCount l
+  | [], _ => rfl
+  | f :: fs, h => by
+    have ih := sourceIds_placed fs (fun g hg => h g (List.mem_cons_of_mem f hg))
+    have hf := h f (List.mem_cons_self f fs)
+    simp only [placedCount, Placed] at ih hf ⊢
+    simp only [sourceIds, sourceText, sourceFigs, List.length_append]
+    omega
+
 /-- Flows each of whose ids are its text have their text as their ids. -/
 theorem sourceIds_plain : ∀ (l : List Flow), (∀ f, f ∈ l → flowIds f = flowText f) → sourceIds l = sourceText l
   | [], _ => rfl
@@ -87,10 +106,14 @@ def idsOf (l : List (Option Nat × Flow)) : List Nat := sourceIds (l.map Prod.sn
 theorem idsOf_append (a b : List (Option Nat × Flow)) : idsOf (a ++ b) = idsOf a ++ idsOf b := by
   simp only [idsOf, List.map_append, sourceIds_append]
 
-/-- Keyed flows each of whose ids are its text have their text as their ids. -/
-theorem idsOf_plain (l : List (Option Nat × Flow)) (h : ∀ e, e ∈ l → flowIds e.2 = flowText e.2) :
-    idsOf l = textOf l := by
-  apply sourceIds_plain
+theorem idsOf_cons (e : Option Nat × Flow) (l : List (Option Nat × Flow)) :
+    idsOf (e :: l) = flowIds e.2 ++ idsOf l := by
+  simp only [idsOf, List.map_cons, sourceIds]
+
+/-- Keyed flows each of which places as many ids as it takes. -/
+theorem idsOf_placed (l : List (Option Nat × Flow)) (h : ∀ e, e ∈ l → Placed e.2) :
+    (idsOf l).length = placedCount (l.map Prod.snd) := by
+  apply sourceIds_placed
   intro f hf
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hf
   exact h e he
@@ -216,21 +239,6 @@ theorem emitFlows_mem (emit : Nat → Nat → Nat → List Flow) (keyOf : Nat �
     · obtain ⟨f, hf, rfl⟩ := List.mem_map.mp h
       exact ⟨i, n, c, hf⟩
     · exact ih (i + 1) (n + c) e h
-
-theorem emitFlows_text (emit : Nat → Nat → Nat → List Flow) (keyOf : Nat → Option Nat)
-    (htext : ∀ i n c, sourceText (emit i n c) = ids n c) :
-    ∀ (cs : List Nat) i n, textOf (emitFlows emit keyOf i n cs) = ids n (ownedRows cs) := by
-  intro cs
-  induction cs with
-  | nil => intro _ _; simp [emitFlows, textOf, sourceText, ids, ownedRows]
-  | cons c cs ih =>
-    intro i n
-    have hm : textOf ((emit i n c).map (fun f => (keyOf i, f))) = ids n c := by
-      simp only [textOf, List.map_map]
-      show sourceText ((emit i n c).map id) = _
-      rw [List.map_id, htext]
-    rw [emitFlows, textOf_append, hm, ih, ids_append]
-    rfl
 
 /-- The entries of `emitFlows` are those of its units, under their keys. -/
 theorem emitFlows_keys (emit : Nat → Nat → Nat → List Flow) (keyOf : Nat → Option Nat) :
@@ -361,16 +369,6 @@ theorem mem_ids (n N z : Nat) (h : z ∈ ids n N) : n ≤ z ∧ z < n + N := by
     · omega
     · have := ih (n + 1) h; omega
 
-theorem mem_textOf (L : List (Option Nat × Flow)) (e : Option Nat × Flow) (he : e ∈ L) (z : Nat)
-    (hz : z ∈ flowText e.2) : z ∈ textOf L := by
-  induction L with
-  | nil => cases he
-  | cons y ys ih =>
-    rw [textOf_cons]
-    rcases List.mem_cons.mp he with h | h
-    · subst h; exact List.mem_append_of_mem_left _ hz
-    · exact List.mem_append_of_mem_right _ (ih h)
-
 theorem wrappedAt_text (x : Nat) (f : Flow) (h : isWrappedAt x f = true) : ∃ l, flowText f = x :: l := by
   cases f with
   | wrapped i _ ls =>
@@ -378,11 +376,29 @@ theorem wrappedAt_text (x : Nat) (f : Flow) (h : isWrappedAt x f = true) : ∃ l
     subst h; exact ⟨lineIds ls, by simp [flowText]⟩
   | _ => simp [isWrappedAt] at h
 
-/-- In keyed flows numbered from `n`, a wrapped figure has an id from `n`. -/
-theorem wrapped_bound (L : List (Option Nat × Flow)) (n N x : Nat) (ht : textOf L = ids n N)
+theorem mem_idsOf (L : List (Option Nat × Flow)) (e : Option Nat × Flow) (he : e ∈ L) (z : Nat)
+    (hz : z ∈ flowIds e.2) : z ∈ idsOf L := by
+  induction L with
+  | nil => cases he
+  | cons y ys ih =>
+    rw [idsOf_cons]
+    rcases List.mem_cons.mp he with h | h
+    · subst h; exact List.mem_append_of_mem_left _ hz
+    · exact List.mem_append_of_mem_right _ (ih h)
+
+theorem wrappedAt_ids (x : Nat) (f : Flow) (h : isWrappedAt x f = true) : ∃ l, flowIds f = x :: l := by
+  cases f with
+  | wrapped i _ ls =>
+    simp only [isWrappedAt, beq_iff_eq] at h
+    subst h; exact ⟨lineIds ls, by simp [flowIds]⟩
+  | _ => simp [isWrappedAt] at h
+
+/-- In keyed flows taking the ids from `n`, a wrapped figure has an id from
+    `n`. -/
+theorem wrapped_bound_ids (L : List (Option Nat × Flow)) (n N x : Nat) (ht : idsOf L = ids n N)
     (e : Option Nat × Flow) (he : e ∈ L) (hw : isWrappedAt x e.2 = true) : n ≤ x ∧ x < n + N := by
-  obtain ⟨l, hl⟩ := wrappedAt_text x e.2 hw
-  have := mem_textOf L e he x (by rw [hl]; exact List.mem_cons_self x l)
+  obtain ⟨l, hl⟩ := wrappedAt_ids x e.2 hw
+  have := mem_idsOf L e he x (by rw [hl]; exact List.mem_cons_self x l)
   rw [ht] at this
   exact mem_ids n N x this
 
@@ -399,7 +415,7 @@ theorem ids_split (n N y : Nat) (A B : List Nat) (h : ids n N = A ++ y :: B) : y
 
 section
 variable (emit : Nat → Nat → Nat → List Flow) (keyOf : Nat → Option Nat)
-  (htext : ∀ i n c, sourceText (emit i n c) = ids n c)
+  (hids : ∀ i n c, sourceIds (emit i n c) = ids n c)
 
 theorem emitFlows_split (cs : List Nat) (i n k : Nat) (hk : k ≤ cs.length) :
     emitFlows emit keyOf i n cs =
@@ -423,7 +439,7 @@ theorem locate (cs : List Nat) (i n k : Nat) (hk : k < cs.length)
     cases hb : isWrappedAt (n + ownedRows (cs.take k)) e.2 with
     | false => simp [hb]
     | true =>
-      have := wrapped_bound _ n _ _ (emitFlows_text emit keyOf htext _ i n) e he hb
+      have := wrapped_bound_ids _ n _ _ (emitFlows_ids emit keyOf hids _ i n) e he hb
       omega
   rw [takeWhile_append_all _ _ _ none, dropWhile_append_all _ _ _ none]
   obtain ⟨c, hc⟩ := drop_cons_of_lt cs k hk
@@ -532,29 +548,21 @@ def before (itemOf : Nat → Option Nat) (retain : (Nat → Option α) → List 
 
 /-- What the numbering's units give, as numberComposedFlow numbers them:
     each unit's flows take the ids from its first id, as many as it takes
-    (`takes`), and each of them has its ids as its text (`plain`). -/
+    (`takes`), and each of them places as many ids as it takes, those of its
+    lines and of its figures (`plain`). -/
 structure Ok : Prop where
   takes : ∀ t i n c, sourceIds (m.emit t i n c) = ids n c
-  plain : ∀ t i n c f, f ∈ m.emit t i n c → flowIds f = flowText f
+  plain : ∀ t i n c f, f ∈ m.emit t i n c → Placed f
   head : ∀ t i n c f fs, m.emit t i n c = f :: fs → isContinued f = false
   wrapped : ∀ t i n c, m.Wr i → 0 < c → ∃ x bs, m.emit t i n c = [.wrapped n x bs] ∨
     ∃ k ls, m.emit t i n c = [.wrapped n x bs, .continued k ls]
-
-/-- The flows of a unit have the ids it takes as their text. -/
-theorem Ok.text {β : Type} {M : FlowModel β} (ok : M.Ok) (t : Nat → Option β) :
-    ∀ i n c, sourceText (M.emit t i n c) = ids n c := by
-  intro i n c
-  rw [← sourceIds_plain _ (ok.plain t i n c), ok.takes]
-
-theorem flow_text (ok : m.Ok) (t : Nat → Option α) : textOf (m.flow t) = ids m.next (ownedRows (m.counts t)) :=
-  emitFlows_text _ _ (ok.text t) _ _ _
 
 /-- The flows of the numbering take the ids from the first on. -/
 theorem root_adr0352_i5_flow_ids (ok : m.Ok) (t : Nat → Option α) : idsOf (m.flow t) = ids m.next (ownedRows (m.counts t)) :=
   emitFlows_ids _ _ (ok.takes t) _ _ _
 
-/-- Each flow of the numbering has its ids as its text. -/
-theorem flow_plain (ok : m.Ok) (t : Nat → Option α) : ∀ e, e ∈ m.flow t → flowIds e.2 = flowText e.2 := by
+/-- Each flow of the numbering places as many ids as it takes. -/
+theorem flow_plain (ok : m.Ok) (t : Nat → Option α) : ∀ e, e ∈ m.flow t → Placed e.2 := by
   intro e he
   obtain ⟨k, n, c, hk⟩ := emitFlows_mem _ _ _ _ _ e he
   exact ok.plain t k n c e.2 hk
@@ -613,7 +621,7 @@ theorem locate_flow (ok : m.Ok) (t : Nat → Option α) (j : Nat) (hj : m.Wr j) 
     (m.flow t).takeWhile (fun e => !isWrappedAt (m.firstOf t j) e.2) = emitFlows (m.emit t) m.keyOf 0 m.next ((m.counts t).take j) ∧
       (m.flow t).dropWhile (fun e => !isWrappedAt (m.firstOf t j) e.2) =
         emitFlows (m.emit t) m.keyOf j (m.firstOf t j) ((m.counts t).drop j) := by
-  have l := locate (m.emit t) m.keyOf (ok.text t) (m.counts t) 0 m.next j (m.lt_counts j hj t) (by
+  have l := locate (m.emit t) m.keyOf (ok.takes t) (m.counts t) 0 m.next j (m.lt_counts j hj t) (by
     intro c hc
     rw [Nat.zero_add]
     obtain ⟨x, bs, h⟩ := ok.wrapped t j _ c hj (m.counts_pos j hj t c _ hc)
@@ -649,9 +657,9 @@ theorem afterWrapped_flow (ok : m.Ok) (t : Nat → Option α) (j : Nat) (hj : m.
     simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, isContinued]
     rfl
 
-theorem textOf_emit_length (ok : m.Ok) (t : Nat → Option α) (cs : List Nat) (i n : Nat) :
-    (textOf (emitFlows (m.emit t) m.keyOf i n cs)).length = ownedRows cs := by
-  rw [emitFlows_text _ _ (ok.text t), ids_length]
+theorem idsOf_emit_length (ok : m.Ok) (t : Nat → Option α) (cs : List Nat) (i n : Nat) :
+    (idsOf (emitFlows (m.emit t) m.keyOf i n cs)).length = ownedRows cs := by
+  rw [emitFlows_ids _ _ (ok.takes t), ids_length]
 
 theorem firstOf_succ (j : Nat) (hj : m.Wr j) (t : Nat → Option α) :
     m.next + ownedRows ((m.counts t).take (j + 1)) =
@@ -710,17 +718,16 @@ theorem remaining_suffix (t : Nat → Option α) (prior done : Option Nat) :
     show m.flow t = _ ++ (m.afterPrior t prior).dropWhile (fun e => e.1 == some key)
     rw [List.append_assoc, takeWhile_dropWhile]; exact hP
 
-/-- Under `Ok`, the first id of the next unit counts the text of the flows:
-    each flow has its ids as its text. -/
-theorem nextFirst_text (ok : m.Ok) (t : Nat → Option α) (prior done : Option Nat) :
-    m.nextFirst t prior done = m.next + (textOf (m.flow t)).length - (textOf (m.remaining t prior done)).length := by
-  obtain ⟨P, hP⟩ := m.remaining_suffix t prior done
-  have hr : ∀ e, e ∈ m.remaining t prior done → flowIds e.2 = flowText e.2 := by
-    intro e he
-    apply m.flow_plain ok t e
-    rw [hP]; exact List.mem_append_of_mem_right P he
+/-- Under `Ok`, the first id of the next unit is the first id of the flow
+    plus the ids the flows before those `remainingKeyed` leaves place: each
+    flow places as many ids as it takes. -/
+theorem nextFirst_placed (ok : m.Ok) (t : Nat → Option α) (prior done : Option Nat)
+    (P : List (Option Nat × Flow)) (hP : m.flow t = P ++ m.remaining t prior done) :
+    m.nextFirst t prior done = m.next + placedCount (P.map Prod.snd) := by
+  have hp : ∀ e, e ∈ P → Placed e.2 := fun e he => m.flow_plain ok t e (by rw [hP]; exact List.mem_append_of_mem_left _ he)
   simp only [nextFirst]
-  rw [idsOf_plain _ (m.flow_plain ok t), idsOf_plain _ hr]
+  rw [hP, idsOf_append, List.length_append, ← idsOf_placed P hp]
+  omega
 
 /-- `hafter`: after the wrapped figure `j`, the first id the loop reads is
     `after` of the figure's run. -/
@@ -728,34 +735,47 @@ theorem root_adr0352_i5_flow_after (ok : m.Ok) (t : Nat → Option α) (j : Nat)
     (call : Region → Int → (Nat → Option α) → Nat → List Nat → PartsCall α) :
     m.nextFirst t (some j) none = (m.run j call).after t := by
   have hr : m.remaining t (some j) none = afterWrapped (m.firstOf t j) (m.flow t) := rfl
-  rw [m.nextFirst_text ok]
-  rw [hr, m.afterWrapped_flow ok t j hj, m.textOf_emit_length ok, flow, m.textOf_emit_length ok]
+  simp only [nextFirst]
+  rw [hr, m.afterWrapped_flow ok t j hj, m.idsOf_emit_length ok, flow, m.idsOf_emit_length ok]
   rw [EngineRun.after, ownerFirst_run, ownedRows_take_drop (m.counts t) (j + 1), ← Nat.add_assoc, m.firstOf_succ j hj t]
   show _ = m.firstOf t j + (1 + ownedRows (countsFor (candidateKeys t m.current j m.count) (rowCount m.size t)))
   omega
 
 /-- Where the flows `R` that the loop has left start with the flows before a
     wrapped figure `x`, the figure's id is the first id the loop reads plus
-    the lines of those flows. -/
+    the ids of those flows. -/
 
 theorem at_wrapped (ok : m.Ok) (t : Nat → Option α) (R : List (Option Nat × Flow))
     (hR : ∃ P, m.flow t = P ++ R) (x : Nat) (e : Option Nat × Flow) (more : List (Option Nat × Flow))
     (hd : R.dropWhile (fun e => !isWrappedAt x e.2) = e :: more) :
-    x = m.next + (textOf (m.flow t)).length - (textOf R).length +
-      (textOf (R.takeWhile (fun e => !isWrappedAt x e.2))).length := by
+    x = m.next + (idsOf (m.flow t)).length - (idsOf R).length +
+      (idsOf (R.takeWhile (fun e => !isWrappedAt x e.2))).length := by
   obtain ⟨P, hP⟩ := hR
   have hw : isWrappedAt x e.2 = true := by simpa using dropWhile_head _ R e more hd
-  obtain ⟨l, hl⟩ := wrappedAt_text x e.2 hw
+  obtain ⟨l, hl⟩ := wrappedAt_ids x e.2 hw
   have hs := takeWhile_dropWhile (fun e : Option Nat × Flow => !isWrappedAt x e.2) R
   rw [hd] at hs
   generalize R.takeWhile (fun e => !isWrappedAt x e.2) = T at hs ⊢
   subst hs
-  have ht := m.flow_text ok t
-  rw [hP, textOf_append, textOf_append, textOf_cons, hl, ← List.append_assoc] at ht
+  have ht := m.root_adr0352_i5_flow_ids ok t
+  rw [hP, idsOf_append, idsOf_append, idsOf_cons, hl, ← List.append_assoc] at ht
   have hx := ids_split _ _ _ _ _ ht.symm
   rw [hP]
-  simp only [textOf_append, textOf_cons, hl, List.length_append, List.length_cons] at hx ⊢
+  simp only [idsOf_append, idsOf_cons, hl, List.length_append, List.length_cons] at hx ⊢
   omega
+
+/-- The flows of a suffix of the flow place as many ids as they take. -/
+theorem suffix_placed (ok : m.Ok) (t : Nat → Option α) (R : List (Option Nat × Flow))
+    (hR : ∃ P, m.flow t = P ++ R) : ∀ e, e ∈ R → Placed e.2 := by
+  obtain ⟨P, hP⟩ := hR
+  intro e he
+  exact m.flow_plain ok t e (by rw [hP]; exact List.mem_append_of_mem_right P he)
+
+theorem takeWhile_mem {β : Type} (p : β → Bool) (l : List β) (y : β) (h : y ∈ l.takeWhile p) : y ∈ l := by
+  rw [← takeWhile_dropWhile p l]; exact List.mem_append_of_mem_left _ h
+
+theorem placedCount_append (a b : List Flow) : placedCount (a ++ b) = placedCount a + placedCount b := by
+  simp only [placedCount, sourceText_append, sourceFigs_append, List.length_append]; omega
 
 /-- `break` after the wrapped figure `p` at a later wrapped figure `job`. -/
 theorem locate_after (ok : m.Ok) (t : Nat → Option α) (p job : Nat) (hp : m.Wr p) (hj : m.Wr job) (hlt : p < job) :
@@ -770,7 +790,7 @@ theorem locate_after (ok : m.Ok) (t : Nat → Option α) (p job : Nat) (hp : m.W
     rw [Nat.add_assoc, ← ownedRows_take_add, show p + 1 + (job - (p + 1)) = job by omega]
   have hk : job - (p + 1) < ((m.counts t).drop (p + 1)).length := by
     have := m.lt_counts job hj t; rw [List.length_drop]; omega
-  have l := locate (m.emit t) m.keyOf (ok.text t) ((m.counts t).drop (p + 1)) (p + 1)
+  have l := locate (m.emit t) m.keyOf (ok.takes t) ((m.counts t).drop (p + 1)) (p + 1)
     (m.next + ownedRows ((m.counts t).take (p + 1))) (job - (p + 1)) hk (by
       intro c hc
       rw [drop_drop_add, show p + 1 + (job - (p + 1)) = job by omega] at hc
@@ -834,19 +854,26 @@ theorem found (ok : m.Ok) (t : Nat → Option α) (prior done : Option Nat) (job
       | true => exact absurd (hk ▸ (beq_iff_eq _ _).mp h) (hd key rfl)
     exact dropWhile_nonempty _ _ y (mem_dropWhile _ _ y hy hq) hn
 
+/-- The flows `break` leaves before a figure place as many ids as they take. -/
+theorem beforeJob_placed (ok : m.Ok) (t : Nat → Option α) (prior done : Option Nat) (job : Nat) :
+    ∀ e, e ∈ m.beforeJob t prior done job → Placed e.2 :=
+  fun e he => m.suffix_placed ok t _ (m.remaining_suffix t prior done) e (takeWhile_mem _ _ _ he)
+
 /-- `hstart`: outside a list item, the figure's id is the first id the loop
-    reads plus the lines of the flows before it. -/
+    reads plus the ids the flows before it place. -/
 theorem root_adr0352_i5_flow_start (ok : m.Ok) (itemOf : Nat → Option Nat)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (t : Nat → Option α) (prior done : Option Nat) (job : Nat) (hj : m.Wr job)
     (hp : ∀ p, prior = some p → m.Wr p ∧ p < job) (hd : ∀ key, done = some key → m.keyOf job ≠ some key)
     (hk : itemOf job = none) :
-    m.firstOf t job = m.nextFirst t prior done + (sourceText (m.pre itemOf retain t prior done job)).length := by
+    m.firstOf t job = m.nextFirst t prior done + placedCount (m.pre itemOf retain t prior done job) := by
   obtain ⟨e, more, h⟩ := m.found ok t prior done job hj hp hd
   have hw := m.at_wrapped ok t _ (m.remaining_suffix t prior done) _ e more h
-  have e1 : (sourceText (m.pre itemOf retain t prior done job)).length = (textOf (m.beforeJob t prior done job)).length := by
-    simp only [pre, hk, hret]; rfl
-  rw [m.nextFirst_text ok, e1]; exact hw
+  have e1 : placedCount (m.pre itemOf retain t prior done job) = (idsOf (m.beforeJob t prior done job)).length := by
+    rw [idsOf_placed _ (m.beforeJob_placed ok t prior done job)]
+    simp only [pre, hk, placedCount, hret, hretF]
+  rw [e1]; exact hw
 
 theorem take_left {β : Type} (a b : List β) : (a ++ b).take a.length = a := by
   induction a with
@@ -865,24 +892,25 @@ theorem outside_inside (key : Nat) (l : List (Option Nat × Flow)) : outside key
   rw [List.length_append, Nat.add_sub_cancel, take_left]
 
 /-- `houtside`: for the first figure of a list item, its id is the first id
-    the loop reads plus the lines of the flows before the item and of the
-    item before the figure. -/
+    the loop reads plus the ids the flows before the item and those of the
+    item before the figure place. -/
 theorem root_adr0352_i5_flow_outside (ok : m.Ok) (itemOf : Nat → Option Nat)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (t : Nat → Option α) (prior done : Option Nat) (job key : Nat) (hj : m.Wr job)
     (hp : ∀ p, prior = some p → m.Wr p ∧ p < job) (hd : ∀ k, done = some k → m.keyOf job ≠ some k)
     (hk : itemOf job = some key) :
-    m.firstOf t job = m.nextFirst t prior done + (sourceText (m.before itemOf retain t prior done job)).length +
-      (sourceText (m.pre itemOf retain t prior done job)).length := by
+    m.firstOf t job = m.nextFirst t prior done + placedCount (m.before itemOf retain t prior done job) +
+      placedCount (m.pre itemOf retain t prior done job) := by
   obtain ⟨e, more, h⟩ := m.found ok t prior done job hj hp hd
   have hw := m.at_wrapped ok t _ (m.remaining_suffix t prior done) _ e more h
-  have e1 : (sourceText (m.before itemOf retain t prior done job)).length +
-      (sourceText (m.pre itemOf retain t prior done job)).length = (textOf (m.beforeJob t prior done job)).length := by
-    simp only [before, pre, hk, hret]
-    show (textOf (outside key (m.beforeJob t prior done job))).length +
-      (textOf (inside key (m.beforeJob t prior done job))).length = _
-    rw [← List.length_append, ← textOf_append, outside_inside]
-  rw [m.nextFirst_text ok, Nat.add_assoc, e1]; exact hw
+  have e1 : placedCount (m.before itemOf retain t prior done job) +
+      placedCount (m.pre itemOf retain t prior done job) = (idsOf (m.beforeJob t prior done job)).length := by
+    rw [idsOf_placed _ (m.beforeJob_placed ok t prior done job)]
+    conv => rhs; rw [← outside_inside key (m.beforeJob t prior done job)]
+    rw [List.map_append, placedCount_append]
+    simp only [before, pre, hk, placedCount, hret, hretF]
+  rw [Nat.add_assoc, e1]; exact hw
 
 theorem mem_of_mem_reverse {β : Type} (l : List β) (x : β) (h : x ∈ l.reverse) : x ∈ l := by
   induction l with
@@ -921,7 +949,7 @@ theorem root_adr0352_i5_flow_item (ok : m.Ok) (itemOf : Nat → Option Nat)
     (t : Nat → Option α) (prior next : Nat) (hp : m.Wr prior) (hj : m.Wr next) (hlt : prior < next)
     (hip : itemOf prior = some key) (hin : itemOf next = some key) :
     m.firstOf t next = m.nextFirst t (some prior) none +
-      (sourceText (m.pre itemOf retain t (some prior) none next)).length := by
+      placedCount (m.pre itemOf retain t (some prior) none next) := by
   obtain ⟨e, more, h⟩ := m.found ok t (some prior) none next hj (fun p hp' => by cases hp'; exact ⟨hp, hlt⟩)
     (fun k hk => by cases hk)
   have hw := m.at_wrapped ok t _ (m.remaining_suffix t (some prior) none) _ e more h
@@ -935,33 +963,36 @@ theorem root_adr0352_i5_flow_item (ok : m.Ok) (itemOf : Nat → Option Nat)
     have := length_take_le ((m.counts t).drop (prior + 1)) (next - (prior + 1))
     rw [h3]
     exact hcont prior k next key (by omega) (by omega) (hkey prior hip) (hkey next hin)
-  have e1 : (sourceText (m.pre itemOf retain t (some prior) none next)).length =
-      (textOf (m.beforeJob t (some prior) none next)).length := by
+  have e1 : placedCount (m.pre itemOf retain t (some prior) none next) =
+      (idsOf (m.beforeJob t (some prior) none next)).length := by
+    rw [idsOf_placed _ (m.beforeJob_placed ok t (some prior) none next)]
     simp only [pre, hin]
-    show (textOf (inside key (m.beforeJob t (some prior) none next))).length = _
     rw [inside_all key _ hall]
-  rw [m.nextFirst_text ok, e1]; exact hw
+  rw [e1]; exact hw
 
 /-- `hrest`: after the rest of a list item, the first id the loop reads is
-    the one before it plus the lines of the rest. -/
+    the one before it plus the ids the rest places. -/
 theorem root_adr0352_i5_flow_rest (ok : m.Ok) (t : Nat → Option α) (key prior : Nat) :
-    m.nextFirst t (some prior) (some key) = m.nextFirst t (some prior) none + (sourceText (m.rest t key prior)).length := by
+    m.nextFirst t (some prior) (some key) = m.nextFirst t (some prior) none + placedCount (m.rest t key prior) := by
   obtain ⟨P, hP⟩ := m.remaining_suffix t (some prior) none
   have hs := takeWhile_dropWhile (fun e : Option Nat × Flow => e.1 == some key) (m.afterPrior t (some prior))
   have hn : m.remaining t (some prior) none = m.afterPrior t (some prior) := rfl
   have hk : m.remaining t (some prior) (some key) = (m.afterPrior t (some prior)).dropWhile (fun e => e.1 == some key) := rfl
-  have hr : (sourceText (m.rest t key prior)).length =
-      (textOf ((m.afterPrior t (some prior)).takeWhile (fun e => e.1 == some key))).length := rfl
-  rw [m.nextFirst_text ok, m.nextFirst_text ok]
+  have hpl : ∀ e, e ∈ (m.afterPrior t (some prior)).takeWhile (fun e => e.1 == some key) → Placed e.2 :=
+    fun e he => m.suffix_placed ok t _ ⟨P, hP⟩ e (by rw [hn]; exact takeWhile_mem _ _ _ he)
+  have hr : placedCount (m.rest t key prior) =
+      (idsOf ((m.afterPrior t (some prior)).takeWhile (fun e => e.1 == some key))).length := by
+    rw [idsOf_placed _ hpl]; rfl
+  simp only [nextFirst]
   rw [hk, hn, hr]
   rw [hn] at hP
-  have hF : (textOf (m.flow t)).length = (textOf P).length + (textOf (m.afterPrior t (some prior))).length := by
-    rw [hP, textOf_append, List.length_append]
-  have hA : (textOf (m.afterPrior t (some prior))).length =
-      (textOf ((m.afterPrior t (some prior)).takeWhile (fun e => e.1 == some key))).length +
-      (textOf ((m.afterPrior t (some prior)).dropWhile (fun e => e.1 == some key))).length := by
+  have hF : (idsOf (m.flow t)).length = (idsOf P).length + (idsOf (m.afterPrior t (some prior))).length := by
+    rw [hP, idsOf_append, List.length_append]
+  have hA : (idsOf (m.afterPrior t (some prior))).length =
+      (idsOf ((m.afterPrior t (some prior)).takeWhile (fun e => e.1 == some key))).length +
+      (idsOf ((m.afterPrior t (some prior)).dropWhile (fun e => e.1 == some key))).length := by
     conv => lhs; rw [← hs]
-    rw [textOf_append, List.length_append]
+    rw [idsOf_append, List.length_append]
   omega
 
 /-! ### What the loop knows of the figures left -/
@@ -1035,6 +1066,7 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
     (itemOf : Nat → Option Nat) (hkey : (∀ j, itemOf j = none) ∨ (∀ j, itemOf j = m.keyOf j))
     (hcont : ∀ a b c key, a < b → b < c → m.keyOf a = some key → m.keyOf c = some key → m.keyOf b = some key)
     (retain : (Nat → Option α) → List Flow → List Flow) (hret : ∀ t fs, sourceText (retain t fs) = sourceText fs)
+    (hretF : ∀ t fs, sourceFigs (retain t fs) = sourceFigs fs)
     (after : (Nat → Option α) → Option Nat → Option Nat → List Flow) (part : Option PartUnit)
     (call : (Nat → Option α) → Option Nat → Option Nat → Nat →
       Region → Int → (Nat → Option α) → Nat → List Nat → PartsCall α)
@@ -1048,9 +1080,9 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
     (callSize : ∀ t prior done job region origin t₁ index later,
       (call t prior done job region origin t₁ index later).Sized m.size)
     (verses : ∀ t prior done job, (m.run job (call t prior done job)).Ok → ∀ region origin t₁ index later c t' s,
-      (m.run job (call t prior done job)).InvAfter t₁ (text c).length (index :: later) →
+      (m.run job (call t prior done job)).InvAfter t₁ (idCount c) (index :: later) →
       (base t prior done job).verses region origin t₁ index later c = .ok (t', s) →
-      Counts c s ∧ (m.run job (call t prior done job)).InvAfter t' (text s).length (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
+      CountsN c s ∧ (m.run job (call t prior done job)).InvAfter t' (idCount s) (verseSpan ((base t prior done job).beside region origin t₁) index later).2)
     (controls : ∀ t prior done job t₁ p index,
       sourceText ((base t prior done job).controls t₁ p index) = [] ∧
         sourceFigs ((base t prior done job).controls t₁ p index) = [])
@@ -1060,12 +1092,12 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
       besideGo (fun k => ((base t prior done job).table k).isSome) (controlAt (m.run job (call t prior done job)).current)
         ((m.run job (call t prior done job)).owner + 1) ((m.run job (call t prior done job)).count - ((m.run job (call t prior done job)).owner + 1)))
     (t : Nat → Option α) (cursor : St) (jobs : List Nat) (t' : Nat → Option α) (s : St)
-    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : (text cursor).length = m.next)
+    (hinc : Ascending jobs) (hjobs : ∀ j, j ∈ jobs → m.Wr j) (h0 : idCount cursor = m.next)
     (h : jobsFromT (engineJobsT inner e itemOf (m.before itemOf retain) m.rest after
       (fun t prior done job c => runAtT inner e ((m.run job (call t prior done job)).runAtT e (base t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (m.before itemOf retain) m.rest after
-        (fun t prior done job c u => runPlacedT ((m.run job (call t prior done job)).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedTN ((m.run job (call t prior done job)).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (m.before itemOf retain) m.rest after
         (fun t prior done job c => runAtT inner e ((m.run job (call t prior done job)).runAtT e (base t prior done job)) job c)
         part).shape none none jobs) ts s := by
@@ -1095,7 +1127,7 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
     m.gnext (m.gend itemOf hkey hcont)
     (fun t prior done job later g hk => by
       obtain ⟨hj, hp, hd⟩ := facts prior done job later g
-      rw [hident, hpre]; exact m.root_adr0352_i5_flow_start mok itemOf retain hret t prior done job hj hp hd hk)
+      rw [hident, hpre]; exact m.root_adr0352_i5_flow_start mok itemOf retain hret hretF t prior done job hj hp hd hk)
     (fun t prior next more key g hip hin => by
       obtain ⟨hj, hp, _⟩ := facts (some prior) none next more g
       obtain ⟨hwp, hlt⟩ := hp prior rfl
@@ -1103,7 +1135,7 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
       exact m.root_adr0352_i5_flow_item mok itemOf retain key (keyed key prior hip) hcont t prior next hwp hj hlt hip hin)
     (fun t prior done job later key g hk => by
       obtain ⟨hj, hp, hd⟩ := facts prior done job later g
-      rw [hident, hpre]; exact m.root_adr0352_i5_flow_outside mok itemOf retain hret t prior done job key hj hp hd hk)
+      rw [hident, hpre]; exact m.root_adr0352_i5_flow_outside mok itemOf retain hret hretF t prior done job key hj hp hd hk)
     (fun t key prior _ _ _ => m.root_adr0352_i5_flow_rest mok t key prior)
     (fun t prior done job later t₁ g =>
       m.root_adr0352_i5_flow_after mok t₁ job (facts prior done job later g).1 (call t prior done job))

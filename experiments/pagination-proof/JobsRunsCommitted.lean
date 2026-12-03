@@ -87,7 +87,7 @@ theorem root_adr0352_i5_committed_values_inputs {σ U P δ : Type} [DecidableEq 
     (cursor : St) (figures : List Fig) (t' : Nat → Option Composed) (s : St)
     (hunits : ∀ i, units.get? i = some .wrapped → ∃ f, f ∈ figures ∧ f.index = i ∧ wrappedBy f = true)
     (hsorted : Ascending (figures.map Fig.index)) (hjobs : ∀ j, j ∈ jobsOf figures → (composedModel m).Wr j)
-    (h0 : (text cursor).length = (composedModel m).next)
+    (h0 : idCount cursor = (composedModel m).next)
     (h : jobsFromK (engineJobsT inner e (itemOfC retaining (composedModel m).keyOf)
       (fun t => beforeK (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
         (rekey (sideFlow (composedModel m) sd t)) ((composedModel m).firstOf t))
@@ -103,7 +103,7 @@ theorem root_adr0352_i5_committed_values_inputs {σ U P δ : Type} [DecidableEq 
         (fun t => beforeK (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
           (rekey (sideFlow (composedModel m) sd t)) ((composedModel m).firstOf t))
         (fun t => restK (rekey (sideFlow (composedModel m) sd t)) ((composedModel m).firstOf t)) after
-        (fun t prior done job c u' => runPlacedT ((((composedModel m).withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedTN ((((composedModel m).withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBaseK (composedModel m) (itemOfC retaining (composedModel m).keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) sd
             unitAt startBreak keepAfter spanOf args
