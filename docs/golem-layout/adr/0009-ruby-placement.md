@@ -1,6 +1,6 @@
 # ADR 0009: ルビの配置の設定
 
-Status: accepted
+Status: superseded [{"part":"モノルビとグループルビの区別","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0010: エスケープした文字を AST に残すことと、表の行末の `\`
 
-Status: accepted
+Status: superseded [{"part":"評価：区切りを読んでからエスケープを戻す","by":["docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md"],"kind":"replace"}]
 
 ## 文脈
 
