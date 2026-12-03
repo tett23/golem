@@ -4095,7 +4095,7 @@ EPUB の読書環境が論理的な指定（`border-block-start` など）を読
 - 図版のキャプションは、段落スタイル `caption` の `font` と `size` で組む。`space-before`、`space-after`、`align` はキャプションには適用されない（[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)）。
 - 傍注の本文も同じく、段落スタイル `sidenote` の `font` と `size` で組む（[golem-driver ADR 0011](golem-driver/adr/0011-sidenote-font.md)）。
 - PDF のキャプションと傍注の本文には、ほかに `aki-set`、`line-adjustment`、`stretch-limit`、`shrink-order`、`stretch-order`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` を、どの出力でも `regex-styles` を適用する。
-- PDF のキャプションと傍注の本文には、段落の組み方として、字下げ（`indent`、`first-line-indent`、`end-indent`）、`space-between`、`line-breaks` も適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)）。組み方は、この節の後の段落で定める。
+- キャプションと傍注の本文には、段落の組み方として、字下げ（`indent`、`first-line-indent`、`end-indent`）、`space-between`、`line-breaks` も適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。PDF の組み方はこの節の後の段落で、HTML と EPUB の CSS はこの節の終わりで定める。
 - 図版、コードブロック、表のキャプションには、どの出力でも `caption` の `number-title-separator` を適用する（「見出しの属性と番号」の節、[Golem ADR 0372](adr/0372-number-title-separator.md)）。`sidenote` と `table` の `number-title-separator` は、どこにも適用しない。`title-format` も同じく、`caption` のものだけを適用する（[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)）。
 - 表のセルには、セルの段落スタイル（`@style` を付けた表はその段落スタイル、ほかは `table`）の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
 
@@ -4151,9 +4151,19 @@ G07128 は G07025 と違ってレイアウトを止めないので、prod でも
 
 HTML と EPUB でも、キャプション、傍注、表のセルの書体と大きさを CSS に書く。
 
-- `caption` の `font` と `size` を `figcaption` の CSS に、`sidenote` の `font` と `size` を `.sidenote` の CSS に書く。
+- `caption` の `font` と `size` を `figcaption, table > caption` の CSS に、`sidenote` の `font` と `size` を `.sidenote` の CSS に書く。表のキャプションにも `caption` の書体と大きさを当てるのは、PDF でも表のキャプションを `caption` で組むためである（[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。
 - 表のセルの段落スタイルの `font` と `size` は、`table` を `table:not([class]) th, table:not([class]) td` の CSS に、表に当てたほかの段落スタイルを `table.ps-名前 th, table.ps-名前 td` の CSS に書く（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 - `sidenote` の `size` がなければ、HTML の傍注は本文の 0.85 倍の大きさにする。`size` が絶対の大きさで `[page.grid]` の `font-size` も絶対の大きさなら、その比を `em` で書き、`[page.grid]` がなければ `pt` で書く。
+
+HTML と EPUB のキャプションと傍注にも、段落の組み方を CSS で当てる（[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。
+EPUB の本文は HTML と同じ書き方で書くので、次のことは二つの出力に共通である。
+
+- 図版、表、コードブロックのキャプションは、段落ごとに `span class="para"` の要素に分け、CSS の `figcaption .para, caption .para { display: block; }` で段落ごとに行を改める。この規則は、図版か、キャプションのある表かコードブロックを持つ本にだけ書く。分け方は PDF のキャプションの段落の列と同じで、図番号と区切り、または `title-format` の書式の字は、PDF と同じ段落の要素に入る。番号があって段落の無いキャプションは、番号だけの要素を一つ持つ。言語を持つ段落は、その要素に `lang` の属性を持つ。表とコードブロックのキャプションは一つの段落なので、要素も一つである。
+- `caption` の字下げを、`figcaption .para, caption .para` の規則に、本文の段落スタイルと同じ変換（`indent` を `padding-inline-start` に、`first-line-indent` を `text-indent` に、`end-indent` を `padding-inline-end` に）で書く。`space-between` は、隣り合う段落の要素の `margin-block-start` に書く。
+- `caption` が `line-breaks = "keep"` なら、キャプションの段落の要素の中の行を `.line` の要素に分ける。
+- 傍注の本文は一つの段落なので、要素を分けず、`sidenote` の字下げだけを `.sidenote` の規則に同じ変換で書く。`sidenote` の `space-between` と `line-breaks` は、PDF と同じく傍注を変えない。
+- `caption` と `sidenote` のキーが組み込みの値（字下げは 0、`space-between` は 0、`line-breaks` は `"join"`）のままなら、これらの規則を書かない。ファイルの `@style-def` が `caption` か `sidenote` の値を変えたときは、そのファイルのページに、`style.toml` と違う値の規則を書く。
+- `space-before`、`space-after`、`align` は、PDF と同じく、キャプションと傍注に当てない。CSS の字下げと空きは PDF の行の格子に載らないので、ブラウザーと読書環境での見た目が PDF と同じになるとは限らない。
 
 #### コードブロック
 
@@ -4384,7 +4394,7 @@ G07025 は、段落に字下げを掛ける段落スタイルだけを検査す�
 
 字下げと行揃え（`align`）は、文書の最上位の段落、`@style` の本体の段落、定義リストの説明の段落に適用される。
 リストの項目の中の段落と、図版のキャプション、脚注と傍注の本文、表、見出し、目次、索引、参考文献には適用されない。
-ただし、PDF のキャプションと傍注の本文には、`caption` と `sidenote` の字下げを適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、「組み込みの段落スタイル」の節）。
+ただし、キャプションと傍注の本文には、どの出力でも `caption` と `sidenote` の字下げを適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)、「組み込みの段落スタイル」の節）。
 
 リストの項目の段落は、段落スタイルの字下げを受けず、リストの字下げで組む（[golem-driver ADR 0013](golem-driver/adr/0013-list-indents.md)）。
 PDF では、項目の印を行の始まりにぶら下げ、項目の二行目以降、二つ目以降の段落、項目の中のコードブロックと定義リストの行を、本文の始まりにそろえる。

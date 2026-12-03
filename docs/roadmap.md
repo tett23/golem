@@ -70,9 +70,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### スタイル
 
-- **組版の自由の原則に反する箇所**：仕様書の「設計原則」の「組版の自由」に反し、スタイルを当てる手段のない文字を直す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md) の「原則に反する今の箇所」）。それぞれ、組むものの範囲と既定の見た目を決め直す必要があるので、別々の ADR で直す。網羅したとは言えず、読んだ範囲で見つけたものである。
-  - **HTML と EPUB のキャプションと傍注の段落の組み方（未実装）**：`caption` の字下げ、`space-between`、`line-breaks` と、`sidenote` の字下げを、HTML と EPUB の CSS にも書く（[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。
-
 - **縦中横とルビの内部の字間（未実装）**：縦中横の中の文字、ルビの親文字と読みのそれぞれに、書き手が字間を指定できるようにする（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。外側の箱どうしのトラッキングは [Golem ADR 0370](adr/0370-tracking-inline-boxes.md) で扱う。
 
 ### 本の部品の拡張
@@ -212,6 +209,7 @@ v3 の GUI は、次の原則に従って作る。
 - **コマンドの中の空白の semantic tokens の見え方**：Ghostty の Neovim の本人のテーマで、コマンドと式の中の空白（型は `operator`）に背景や下線が出ないことを、目で確かめていない。既定の色の組で、その位置の強調のグループが背景も下線も持たないことは、CI の `editors-lsp` ジョブが確かめる。本人のテーマの強調のグループは、手元で `NVIM_APPNAME=<設定の名前> GOLEM=<golem> NVIM=nvim sh tools/editors/nvim/test.sh --theme` を走らせて確かめられる。`--theme` は `--clean` を外し、その設定と色の組で空白のテストだけを走らせる。端末の上での色の見え方は、このテストでは確かめない（[golem-lsp ADR 0008](golem-lsp/adr/0008-semantic-tokens-for-whitespace-and-remaining-punctuation.md)、[docs/adr/0231](adr/0231-run-the-lsp-and-the-editor-grammars-in-headless-neovim-and-helix.md)）。
 - **コードブロックの見え方**：コードブロックの EPUB を読書環境で開き、`pre` と `code` の見え方を目で確かめていない。HTML の `pre` と `code` の `white-space` と書体は `browser.yml` が Chromium と Safari で確かめ、背景の色の版とコードの書体の埋め込みは golem-driver のテストと `golem preflight` が確かめる（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)、[docs/adr/0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)、[golem-driver ADR 0017](golem-driver/adr/0017-pdf-code-blocks.md)）。
 - **技術書のコードブロックの見え方**：行番号、キャプション、強調、注釈の印を付けたコードブロックを PDF と HTML で開き、技術書として読める見た目であることを目で確かめていない。HTML で行番号と差分の印が選択とコピーに含まれないことは、`browser.yml` が Chromium と Safari で確かめる（[docs/adr/0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)、[golem-driver ADR 0023](golem-driver/adr/0023-code-block-book-features.md)）。
+- **キャプションと傍注の字下げと空きの EPUB での見え方**：[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md) の A1（字下げと `space-between` を書いた `caption` と、字下げを書いた `sidenote` の見本を EPUB にし、Apple Books と Kindle Previewer で開き、キャプションと傍注の字下げと、キャプションの段落のあいだの空きを、メンテナーが目で確かめる）が残っている。自動のテストは、CSS の規則と段落の要素の数と字の列だけを確かめる。
 - **本文の中のコードの改行の印の刷り**：既定の改行の印は、コードの字の大きさの 1/20 の太さの線を、コードの色の半分の網で描く（13Q で 0.16mm、11Q で 0.14mm）。オフセットの印刷で、網点のために線が途切れて見えないかを、刷って確かめていない。画面と PNG では、二つのマニュアルを組んで目で見た（[golem-layout ADR 0042](golem-layout/adr/0042-draw-the-wrap-mark-of-inline-code-small-and-light.md)）。途切れて見えれば、線の太さか色の比を改める ADR を作る。
 - **マニュアルの中の InDesign の記述**（v1.0.0 のリリースで確かめる）：利用者向けのマニュアルの InDesign との対応と比較の記述（「はじめに」と付録 E）を、InDesign に詳しい人が確かめていない（[docs/adr/0024](adr/0024-manual-audiences-and-policy.md)）。
 - **shem が描く画像と図版**：画像と図版のある見た目の回帰テストの入力（`figures`、`complex-vertical`、`complex-horizontal`、`specimens-horizontal`、`specimens-vertical`）を shem と pdftoppm で描いて並べ、色、透過、向き、切り抜きが合うことを目で確かめていない。shem の描いた結果が正しいことは、shem 自身のテストでも見た目の回帰テストでも示せない（[docs/adr/0294](adr/0294-draw-images-and-figures-in-the-visual-regression-test.md)）。shem は ICC のプロファイルを使わないので、色は近ければよい。
