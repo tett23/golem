@@ -328,7 +328,7 @@ tests =
             p <- load =<< fixed abi (cbor (TList [TInt 1, TInt 2]))
             assertBool "error" (isLeft (shout p)),
           testCase "nested ruby" $ do
-            let inner = inlinesTerm [Ruby callSpan () [RubySegment [Text callSpan "漢"] (Just "かん")]]
+            let inner = inlinesTerm [Ruby callSpan () (rubyAnnotation [Text callSpan "漢"] "かん")]
                 textT = case inlinesTerm [Text callSpan "漢"] of
                   TList [t] -> t
                   t -> t

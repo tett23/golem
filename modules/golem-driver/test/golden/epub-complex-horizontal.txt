@@ -46,7 +46,7 @@ application/epub+zip
 <body>
 <nav epub:type="toc" id="toc">
 <h1>小さなビルドツール</h1>
-<ol><li><a href="chapters/01.xhtml#h-2-0">第1章　依存関係を読む</a><ol><li><a href="chapters/01.xhtml#h-2-69">1.1　依存のグラフ</a><ol><li><a href="chapters/01.xhtml#h-2-1517">1.1.1　循環する依存</a></li></ol></li><li><a href="chapters/01.xhtml#h-2-2565">1.2　依存を書くファイル</a><ol><li><a href="chapters/01.xhtml#h-2-3337">1.2.1　依存を自動で見つける</a></li><li><a href="chapters/01.xhtml#h-2-4503">1.2.2　読み込みのオプション</a></li></ol></li></ol></li><li><a href="chapters/02.xhtml#h-3-0">第2章　再ビルドを判定する</a><ol><li><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li><li><a href="chapters/02.xhtml#h-3-1309">2.2　指紋で比べる</a><ol><li><a href="chapters/02.xhtml#h-3-1850">2.2.1　二つの方法の比べ方</a></li><li><a href="chapters/02.xhtml#h-3-3006">2.2.2　ハッシュの記録</a></li><li><a href="chapters/02.xhtml#h-3-4096">2.2.3　用語</a></li></ol></li></ol></li><li><a href="chapters/03.xhtml#h-4-0">第3章　同時に動かす</a><ol><li><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li><li><a href="chapters/03.xhtml#h-4-1100">3.2　出力を揃える</a><ol><li><a href="chapters/03.xhtml#h-4-1140">3.2.1　混ざる出力</a></li><li><a href="chapters/03.xhtml#h-4-1837">3.2.2　出力をためる</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-2441">3.3　失敗を扱う</a><ol><li><a href="chapters/03.xhtml#h-4-2461">3.3.1　止めるか続けるか</a></li><li><a href="chapters/03.xhtml#h-4-3205">3.3.2　書きかけのファイル</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-3944">3.4　作ったものを使い回す</a><ol><li><a href="chapters/03.xhtml#h-4-3979">3.4.1　キャッシュ</a></li><li><a href="chapters/03.xhtml#h-4-4657">3.4.2　使い回せる条件</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-5308">3.5　まとめ</a></li><li><a href="chapters/03.xhtml#h-4-5893">参考文献</a></li></ol></li><li><a href="back.xhtml#h-5-10">索引</a></li></ol>
+<ol><li><a href="chapters/01.xhtml#h-2-0">第1章　依存関係を読む</a><ol><li><a href="chapters/01.xhtml#h-2-69">1.1　依存のグラフ</a><ol><li><a href="chapters/01.xhtml#h-2-1550">1.1.1　循環する依存</a></li></ol></li><li><a href="chapters/01.xhtml#h-2-2598">1.2　依存を書くファイル</a><ol><li><a href="chapters/01.xhtml#h-2-3370">1.2.1　依存を自動で見つける</a></li><li><a href="chapters/01.xhtml#h-2-4536">1.2.2　読み込みのオプション</a></li></ol></li></ol></li><li><a href="chapters/02.xhtml#h-3-0">第2章　再ビルドを判定する</a><ol><li><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li><li><a href="chapters/02.xhtml#h-3-1325">2.2　指紋で比べる</a><ol><li><a href="chapters/02.xhtml#h-3-1887">2.2.1　二つの方法の比べ方</a></li><li><a href="chapters/02.xhtml#h-3-3059">2.2.2　ハッシュの記録</a></li><li><a href="chapters/02.xhtml#h-3-4165">2.2.3　用語</a></li></ol></li></ol></li><li><a href="chapters/03.xhtml#h-4-0">第3章　同時に動かす</a><ol><li><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li><li><a href="chapters/03.xhtml#h-4-1100">3.2　出力を揃える</a><ol><li><a href="chapters/03.xhtml#h-4-1138">3.2.1　混ざる出力</a></li><li><a href="chapters/03.xhtml#h-4-1835">3.2.2　出力をためる</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-2439">3.3　失敗を扱う</a><ol><li><a href="chapters/03.xhtml#h-4-2459">3.3.1　止めるか続けるか</a></li><li><a href="chapters/03.xhtml#h-4-3203">3.3.2　書きかけのファイル</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-3942">3.4　作ったものを使い回す</a><ol><li><a href="chapters/03.xhtml#h-4-3977">3.4.1　キャッシュ</a></li><li><a href="chapters/03.xhtml#h-4-4671">3.4.2　使い回せる条件</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-5322">3.5　まとめ</a></li><li><a href="chapters/03.xhtml#h-4-5907">参考文献</a></li></ol></li><li><a href="back.xhtml#h-5-10">索引</a></li></ol>
 </nav>
 </body>
 </html>
@@ -130,29 +130,29 @@ code { padding-inline: 0.25em; }
 <ol>
 <li class="toc-1"><a href="chapters/01.xhtml#h-2-0">第1章　<span class="kenten kenten-dot">依存関係を読む</span></a></li>
 <li class="toc-2"><a href="chapters/01.xhtml#h-2-69">1.1　<ruby>依存<rp>（</rp><rt>いぞん</rt><rp>）</rp></ruby>のグラフ</a></li>
-<li class="toc-3"><a href="chapters/01.xhtml#h-2-1517">1.1.1　循環する依存</a></li>
-<li class="toc-2"><a href="chapters/01.xhtml#h-2-2565">1.2　依存を書くファイル</a></li>
-<li class="toc-3"><a href="chapters/01.xhtml#h-2-3337">1.2.1　依存を自動で見つける</a></li>
-<li class="toc-3"><a href="chapters/01.xhtml#h-2-4503">1.2.2　読み込みのオプション</a></li>
+<li class="toc-3"><a href="chapters/01.xhtml#h-2-1550">1.1.1　循環する依存</a></li>
+<li class="toc-2"><a href="chapters/01.xhtml#h-2-2598">1.2　依存を書くファイル</a></li>
+<li class="toc-3"><a href="chapters/01.xhtml#h-2-3370">1.2.1　依存を自動で見つける</a></li>
+<li class="toc-3"><a href="chapters/01.xhtml#h-2-4536">1.2.2　読み込みのオプション</a></li>
 <li class="toc-1"><a href="chapters/02.xhtml#h-3-0">第2章　<span class="kenten kenten-dot">再ビルドを判定する</span></a></li>
 <li class="toc-2"><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li>
-<li class="toc-2"><a href="chapters/02.xhtml#h-3-1309">2.2　<ruby class="mono">指<rp>（</rp><rt>し</rt><rp>）</rp>紋<rp>（</rp><rt>もん</rt><rp>）</rp></ruby>で比べる</a></li>
-<li class="toc-3"><a href="chapters/02.xhtml#h-3-1850">2.2.1　二つの方法の比べ方</a></li>
-<li class="toc-3"><a href="chapters/02.xhtml#h-3-3006">2.2.2　ハッシュの記録</a></li>
-<li class="toc-3"><a href="chapters/02.xhtml#h-3-4096">2.2.3　用語</a></li>
+<li class="toc-2"><a href="chapters/02.xhtml#h-3-1325">2.2　<ruby class="mono">指<rp>（</rp><rt>し</rt><rp>）</rp>紋<rp>（</rp><rt>もん</rt><rp>）</rp></ruby>で比べる</a></li>
+<li class="toc-3"><a href="chapters/02.xhtml#h-3-1887">2.2.1　二つの方法の比べ方</a></li>
+<li class="toc-3"><a href="chapters/02.xhtml#h-3-3059">2.2.2　ハッシュの記録</a></li>
+<li class="toc-3"><a href="chapters/02.xhtml#h-3-4165">2.2.3　用語</a></li>
 <li class="toc-1"><a href="chapters/03.xhtml#h-4-0">第3章　<span class="kenten kenten-dot">同時に動かす</span></a></li>
 <li class="toc-2"><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li>
 <li class="toc-2"><a href="chapters/03.xhtml#h-4-1100">3.2　出力を<ruby class="mono">揃<rp>（</rp><rt>そろ</rt><rp>）</rp></ruby>える</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-1140">3.2.1　<span class="kenten kenten-dot">混ざる</span>出力</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-1837">3.2.2　出力をためる</a></li>
-<li class="toc-2"><a href="chapters/03.xhtml#h-4-2441">3.3　失敗を扱う</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-2461">3.3.1　止めるか続けるか</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-3205">3.3.2　書きかけのファイル</a></li>
-<li class="toc-2"><a href="chapters/03.xhtml#h-4-3944">3.4　作ったものを使い回す</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-3979">3.4.1　キャッシュ</a></li>
-<li class="toc-3"><a href="chapters/03.xhtml#h-4-4657">3.4.2　使い回せる条件</a></li>
-<li class="toc-2"><a href="chapters/03.xhtml#h-4-5308">3.5　まとめ</a></li>
-<li class="toc-2"><a href="chapters/03.xhtml#h-4-5893">参考文献</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-1138">3.2.1　<span class="kenten kenten-dot">混ざる</span>出力</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-1835">3.2.2　出力をためる</a></li>
+<li class="toc-2"><a href="chapters/03.xhtml#h-4-2439">3.3　失敗を扱う</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-2459">3.3.1　止めるか続けるか</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-3203">3.3.2　書きかけのファイル</a></li>
+<li class="toc-2"><a href="chapters/03.xhtml#h-4-3942">3.4　作ったものを使い回す</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-3977">3.4.1　キャッシュ</a></li>
+<li class="toc-3"><a href="chapters/03.xhtml#h-4-4671">3.4.2　使い回せる条件</a></li>
+<li class="toc-2"><a href="chapters/03.xhtml#h-4-5322">3.5　まとめ</a></li>
+<li class="toc-2"><a href="chapters/03.xhtml#h-4-5907">参考文献</a></li>
 <li class="toc-1"><a href="back.xhtml#h-5-10">索引</a></li>
 </ol>
 </nav>
@@ -170,25 +170,25 @@ code { padding-inline: 0.25em; }
 <body>
 <h1 id="h-2-0"><span class="number">第1章</span>　<span class="kenten kenten-dot">依存関係を読む</span></h1>
 <h2 id="h-2-69"><span class="number">1.1</span>　<ruby>依存<rp>（</rp><rt>いぞん</rt><rp>）</rp></ruby>のグラフ</h2>
-<p>ビルドツール<span id="i-2-130"></span>の仕事は、<span class="kenten kenten-dot">変わったものだけを作り直す</span>ことである。そのためには、どのファイルがどのファイルから作られるかを知っていなければならない。この関係を<ruby class="mono">依<rp>（</rp><rt>い</rt><rp>）</rp>存<rp>（</rp><rt>ぞん</rt><rp>）</rp>関<rp>（</rp><rt>かん</rt><rp>）</rp>係<rp>（</rp><rt>けい</rt><rp>）</rp></ruby><span id="i-2-456"></span>と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。図<a href="#fig-graph">1-1</a>は、四つのファイルの依存関係を表している。</p>
+<p>ビルドツール<span id="i-2-128"></span>の仕事は、<span class="kenten kenten-dot">変わったものだけを作り直す</span>ことである。そのためには、どのファイルがどのファイルから作られるかを知っていなければならない。この関係を<ruby class="mono">依<rp>（</rp><rt>い</rt><rp>）</rp>存<rp>（</rp><rt>ぞん</rt><rp>）</rp>関<rp>（</rp><rt>かん</rt><rp>）</rp>係<rp>（</rp><rt>けい</rt><rp>）</rp></ruby><span id="i-2-473"></span>と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。図<a href="#fig-graph">1-1</a>は、四つのファイルの依存関係を表している。</p>
 <figure id="fig-graph">
 <img src="../images/graph.svg" alt="四つの箱を矢印でつないだ依存関係のグラフ"/>
 <figcaption><span class="para"><span class="number">図1.1</span>　四つのファイルの依存関係。矢印は「作るのに使う」を表す。</span></figcaption>
 </figure>
 <p>一番上のファイルを作るには、その下の二つが要り、その二つを作るには、さらに一番下のファイルが要る。グラフを下から順にたどれば、どの順に作ればよいかが分かる。この順を求める手順は、トポロジカルソートとして知られている<a epub:type="noteref" class="noteref" href="#note-1" id="noteref-1">1</a>。</p>
-<h3 id="h-2-1517"><span class="number">1.1.1</span>　循環する依存</h3>
+<h3 id="h-2-1550"><span class="number">1.1.1</span>　循環する依存</h3>
 <p>グラフに循環があると、どこから作ればよいかが決まらない。AがBを要り、BがAを要るなら、どちらも先に作れないからである。ビルドツールは、循環を見つけたらエラーにして止まるのがよい。黙ってどちらかを先に作ると、作るたびに結果が変わってしまう。循環の見つけ方は、深さ優先の探索で、たどっている途中の頂点にもう一度出会うかどうかを調べるのが簡単である。探索の途中の頂点を覚えておくには、頂点ごとに「未訪問」「訪問中」「訪問済み」の三つの状態を持たせればよい。「訪問中」の頂点に出会ったら、そこから今の頂点までが循環である。</p>
 <p class="ps-quote">作り直すべきものだけを作り直し、作り直さなくてよいものには手を触れない。これがビルドツールの約束のすべてである。</p>
 <p class="ps-signature">ある古いビルドツールの手引きから</p>
-<h2 id="h-2-2565"><span class="number">1.2</span>　依存を書くファイル</h2>
+<h2 id="h-2-2598"><span class="number">1.2</span>　依存を書くファイル</h2>
 <p>依存関係は、一行に一つのターゲットと、そのターゲットが要るファイルを並べたテキストのファイルに書くことにする。次の例は、<code>deps.txt</code> という名前のファイルの中身である。</p>
 <pre><code>app.o app.c app.h config.h
 util.o util.c util.h
 app app.o util.o</code></pre>
 <p>一行目は、<code>app.o</code> が <code>app.c</code> と <code>app.h</code> と <code>config.h</code> から作られることを表す。三行目は、実行ファイルの <code>app</code> が二つのオブジェクトファイルから作られることを表す。ファイルの大きさは問わないが、この例のファイルは2 KiBほどの依存を書いても、読み込みに一秒もかからない。</p>
-<h3 id="h-2-3337"><span class="number">1.2.1</span>　依存を自動で見つける</h3>
+<h3 id="h-2-3370"><span class="number">1.2.1</span>　依存を自動で見つける</h3>
 <p>依存関係を手で書くのは、間違いのもとである。ヘッダーファイルを一つ足したのに <code>deps.txt</code> を直し忘れると、そのヘッダーを変えても作り直されない。そこで、多くのビルドツールは、コンパイラーに依存関係を書き出させる。C のコンパイラーの多くは、ソースファイルが読み込んだヘッダーファイルの一覧を、make の形式で書き出すオプションを持っている。この一覧を <code>deps.txt</code> に足せば、手で書く依存は、ソースファイルとターゲットの対応だけになる。ただし、書き出された一覧は、前回のコンパイルのときのものである。ヘッダーファイルを新しく読み込むようにソースを変えたときは、その変更そのものがソースファイルの変更なので、ソースファイルの時刻かハッシュで作り直しが決まる。作り直したときに、新しい一覧が書き出される。この順のおかげで、前回の一覧を使っても、見落としは起きない。</p>
-<h3 id="h-2-4503"><span class="number">1.2.2</span>　読み込みのオプション</h3>
+<h3 id="h-2-4536"><span class="number">1.2.2</span>　読み込みのオプション</h3>
 <p>ツールのオプションは、次の表のとおりである。この表は、Emet の関数が TSV のファイルを読んで作っている。</p>
 <p>ツールが受け付けるオプション。</p>
 <table>
@@ -207,8 +207,8 @@ app app.o util.o</code></pre>
 <p class="ps-box">ビルドツールを自分で作るのは、車輪の再発明に見えるかもしれない。しかし、小さなツールを一つ作ってみると、既存のツールが何を判断しているのかがよく分かる。どのファイルを作り直すかの判定、作る順の決め方、同時に動かす数の制御は、どのビルドツールにも共通する三つの柱である。この本では、その三つを順に作りながら、それぞれの判断の中身を確かめていく。作るのは、シェルスクリプトで百行に満たない小さなツールである。それでも、三つの柱の考え方は、大きなビルドツールと変わらない。大きなツールが持つ機能の多くは、この三つの柱の上に、速さや使いやすさのための工夫を積み重ねたものにすぎない。たとえば、リモートのキャッシュは再ビルドの判定を、分散ビルドは同時に動かす数の制御を、それぞれ広げたものと見ることができる。三つの柱が分かっていれば、新しいツールに出会っても、それがどの柱をどう広げたものかを考えれば、使い方の見当がつく。この見当のつけ方こそ、小さなツールを作る一番の収穫である。もちろん、作ったツールをそのまま仕事に使う必要はない。仕事では、多くの人が使い、多くの不具合が直されてきたツールを使うほうが安全である。小さなツールは、読んで理解するためのものであり、大きなツールの設定を読むときの手がかりになる。手元で動く小さな見本があれば、大きなツールの説明書の一文一文が、どの判断の話をしているのかを確かめながら読める。</p>
 <section class="notes">
 <h2>注</h2>
-<aside epub:type="footnote" id="note-1"><p><a href="#noteref-1">1</a> グラフの頂点を、辺の向きに矛盾しない順に並べる手順。<span class="cite">[<a href="../chapters/03.xhtml#cite-build-systems">1</a>]</span> は、ビルドツールをこの順の決め方と再ビルドの判定の組み合わせとして整理している。<span id="i-2-1439"></span></p></aside>
-<aside epub:type="footnote" id="note-2"><p><a href="#noteref-2">2</a> GNU make の同じ名前のオプション（<span class="cite">[<a href="../chapters/03.xhtml#cite-make">2</a>]</span>）と同じ意味にしている。<span id="i-2-4916"></span></p></aside>
+<aside epub:type="footnote" id="note-1"><p><a href="#noteref-1">1</a> グラフの頂点を、辺の向きに矛盾しない順に並べる手順。<span class="cite">[<a href="../chapters/03.xhtml#cite-build-systems">1</a>]</span> は、ビルドツールをこの順の決め方と再ビルドの判定の組み合わせとして整理している。<span id="i-2-1472"></span></p></aside>
+<aside epub:type="footnote" id="note-2"><p><a href="#noteref-2">2</a> GNU make の同じ名前のオプション（<span class="cite">[<a href="../chapters/03.xhtml#cite-make">2</a>]</span>）と同じ意味にしている。<span id="i-2-4949"></span></p></aside>
 </section>
 </body>
 </html>
@@ -236,9 +236,9 @@ while read -r target deps; do
   done
 done &lt;deps.txt</code></pre></figure>
 <p>時刻の比較には、シェルの <code>-nt</code> の演算子を使っている。ファイルの数が多くても、時刻を読むだけなので速い。ただし、この方法には弱点がある。ファイルの中身が変わらなくても、時刻が変われば作り直してしまう。逆に、時刻が戻ると、変わったファイルを見落とす。チェックアウトのたびに時刻が変わるバージョン管理のシステムでは、不要な作り直しが頻繁に起きる。時刻の精度もシステムによって違い、一秒の単位でしか記録しないファイルシステムでは、一秒の間に二回書き換えたファイルの変更を見落とす。</p>
-<h2 id="h-3-1309"><span class="number">2.2</span>　<ruby class="mono">指<rp>（</rp><rt>し</rt><rp>）</rp>紋<rp>（</rp><rt>もん</rt><rp>）</rp></ruby>で比べる</h2>
-<p>もう一つの方法は、ファイルの中身から計算したハッシュ値を比べることである<span id="i-3-1462"></span>。ハッシュ値は、ファイルの中身の<span class="kenten kenten-dot">指紋</span>のようなもので、中身が少しでも変われば別の値になる。前回のビルドのときのハッシュ値を記録しておき、今のハッシュ値と比べれば、本当に中身が変わったファイルだけが分かる。</p>
-<h3 id="h-3-1850"><span class="number">2.2.1</span>　二つの方法の比べ方</h3>
+<h2 id="h-3-1325"><span class="number">2.2</span>　<ruby class="mono">指<rp>（</rp><rt>し</rt><rp>）</rp>紋<rp>（</rp><rt>もん</rt><rp>）</rp></ruby>で比べる</h2>
+<p>もう一つの方法は、ファイルの中身から計算したハッシュ値を比べることである<span id="i-3-1483"></span>。ハッシュ値は、ファイルの中身の<span class="kenten kenten-dot">指紋</span>のようなもので、中身が少しでも変われば別の値になる。前回のビルドのときのハッシュ値を記録しておき、今のハッシュ値と比べれば、本当に中身が変わったファイルだけが分かる。</p>
+<h3 id="h-3-1887"><span class="number">2.2.1</span>　二つの方法の比べ方</h3>
 <p>二つの方法の費用を、千二百のファイルを持つプロジェクトで測った。結果は次の表のとおりである。この表は CSV のファイルから読んでいる。</p>
 <table>
 <thead>
@@ -260,7 +260,7 @@ done &lt;deps.txt</code></pre></figure>
 </thead>
 <tbody>
 <tr><td class="align-left">速さ</td><td class="align-left">速い</td><td class="align-left">遅い</td></tr>
-<tr><td class="align-left">時刻の変化<span id="i-3-2539"></span></td><td class="align-left">作り直す</td><td class="align-left">作り直さない</td></tr>
+<tr><td class="align-left">時刻の変化<span id="i-3-2576"></span></td><td class="align-left">作り直す</td><td class="align-left">作り直さない</td></tr>
 <tr><td class="align-left">時刻の巻き戻し</td><td class="align-left">見落とす</td><td class="align-left">見落とさない</td></tr>
 <tr><td class="align-left">記録の要否</td><td class="align-left">要らない</td><td class="align-left">要る</td></tr>
 <tr><td class="align-left">精度の制限</td><td class="align-left">ある</td><td class="align-left">ない</td></tr>
@@ -270,14 +270,14 @@ done &lt;deps.txt</code></pre></figure>
 <tr><td class="align-left">ネットワーク越しのファイル</td><td class="align-left">時計のずれに弱い</td><td class="align-left">ずれに強い</td></tr>
 </tbody>
 </table>
-<h3 id="h-3-3006"><span class="number">2.2.2</span>　ハッシュの記録</h3>
-<p>ハッシュで比べるには、前回のハッシュ値をどこかに記録しておかなければならない<span id="i-3-3147"></span>。この本のツールは、ターゲットごとに一行を書いたテキストのファイルを、ビルドのディレクトリに置く。一行には、ターゲットの名前と、前提のファイルのハッシュ値を並べる。記録のファイルが壊れたり消えたりしたときは、すべてのターゲットを作り直せばよい。作り直しは遅いが、結果は正しい。記録を信じすぎて、作り直すべきものを作り直さないほうが、ずっと困った事態になる。</p>
+<h3 id="h-3-3059"><span class="number">2.2.2</span>　ハッシュの記録</h3>
+<p>ハッシュで比べるには、前回のハッシュ値をどこかに記録しておかなければならない<span id="i-3-3200"></span>。この本のツールは、ターゲットごとに一行を書いたテキストのファイルを、ビルドのディレクトリに置く。一行には、ターゲットの名前と、前提のファイルのハッシュ値を並べる。記録のファイルが壊れたり消えたりしたときは、すべてのターゲットを作り直せばよい。作り直しは遅いが、結果は正しい。記録を信じすぎて、作り直すべきものを作り直さないほうが、ずっと困った事態になる。</p>
 <figure id="fig-photo">
 <img src="../images/photo.jpg" alt="小さな写真" style="width: 60%; max-width: 100%"/>
 <figcaption><span class="para"><span class="number">図2.1</span>　記録のファイルを置いたディレクトリの写真（見本）。</span></figcaption>
 </figure>
 <p>図<a href="#fig-photo">2-1</a>のように、記録のファイルはビルドの出力と同じ場所に置く。出力を消せば記録も消えるので、二つが食い違うことがない。</p>
-<h3 id="h-3-4096"><span class="number">2.2.3</span>　用語</h3>
+<h3 id="h-3-4165"><span class="number">2.2.3</span>　用語</h3>
 <p>この章で使った用語を、定義リストにまとめる。</p>
 <dl>
 <dt>ターゲット</dt>
@@ -322,7 +322,7 @@ done &lt;deps.txt</code></pre></figure>
 </ol>
 <p>この手順では、待ちの列から取り出す順が、ビルドの時間を左右する<a epub:type="noteref" class="noteref" href="#note-1" id="noteref-1">1</a>。</p>
 <h2 id="h-4-1100"><span class="number">3.2</span>　出力を<ruby class="mono">揃<rp>（</rp><rt>そろ</rt><rp>）</rp></ruby>える</h2>
-<h3 id="h-4-1140"><span class="number">3.2.1</span>　<span class="kenten kenten-dot">混ざる</span>出力</h3>
+<h3 id="h-4-1138"><span class="number">3.2.1</span>　<span class="kenten kenten-dot">混ざる</span>出力</h3>
 <p>同時に動かすと、それぞれのコマンドの出力が混ざる。次の例は、二つのコンパイルを同時に動かしたときの出力である。</p>
 <pre><code>compiling app.c
 compiling util.c
@@ -331,8 +331,8 @@ app.c:40: warning: implicit conversion loses integer precision: 'long' to 'int' 
 done util.o
 done app.o</code></pre>
 <p>警告の行が、どちらのコマンドのものかは、行の先頭のファイル名を見なければ分からない。出力が多いと、ファイル名のない行がどちらのものか分からなくなる。</p>
-<h3 id="h-4-1837"><span class="number">3.2.2</span>　出力をためる</h3>
-<p>混ざらないようにするには、コマンドごとに出力をためておき、終わったときにまとめて書き出せばよい<span id="i-4-2002"></span>。ただし、長くかかるコマンドの出力は、終わるまで見えなくなる。進み具合を知りたい利用者のために、一行だけの進み具合の表示を別に出すのがよい。</p>
+<h3 id="h-4-1835"><span class="number">3.2.2</span>　出力をためる</h3>
+<p>混ざらないようにするには、コマンドごとに出力をためておき、終わったときにまとめて書き出せばよい<span id="i-4-2000"></span>。ただし、長くかかるコマンドの出力は、終わるまで見えなくなる。進み具合を知りたい利用者のために、一行だけの進み具合の表示を別に出すのがよい。</p>
 <pre><code class="sourceCode language-sh"><span class="fu">run()</span> <span class="kw">{</span>
   <span class="va">name</span><span class="op">=</span><span class="va">$1</span>
   <span class="bu">shift</span>
@@ -345,10 +345,10 @@ done app.o</code></pre>
   <span class="ex">run</span> <span class="st">&quot;</span><span class="va">$t</span><span class="st">&quot;</span> sh <span class="st">&quot;rules/</span><span class="va">$t</span><span class="st">.sh&quot;</span> <span class="kw">&amp;</span>
 <span class="cf">done</span>
 <span class="bu">wait</span></code></pre>
-<h2 id="h-4-2441"><span class="number">3.3</span>　失敗を扱う</h2>
-<h3 id="h-4-2461"><span class="number">3.3.1</span>　止めるか続けるか</h3>
-<p>同時に動かしているコマンドの一つが失敗したとき、ほかのコマンドをどうするかを決めなければならない<span id="i-4-2635"></span><span id="i-4-2671"></span>。既定では、新しいコマンドを動かさず、動いているものが終わるのを待ってから止まる。動いているものを途中で止めないのは、書きかけのファイルを残さないためである。<code>-k</code> のオプションを付けると、失敗したターゲットに依存しないものは作り続ける。大きなプロジェクトで、一度のビルドでなるべく多くの失敗を見つけたいときに便利である。</p>
-<h3 id="h-4-3205"><span class="number">3.3.2</span>　書きかけのファイル</h3>
+<h2 id="h-4-2439"><span class="number">3.3</span>　失敗を扱う</h2>
+<h3 id="h-4-2459"><span class="number">3.3.1</span>　止めるか続けるか</h3>
+<p>同時に動かしているコマンドの一つが失敗したとき、ほかのコマンドをどうするかを決めなければならない<span id="i-4-2633"></span><span id="i-4-2669"></span>。既定では、新しいコマンドを動かさず、動いているものが終わるのを待ってから止まる。動いているものを途中で止めないのは、書きかけのファイルを残さないためである。<code>-k</code> のオプションを付けると、失敗したターゲットに依存しないものは作り続ける。大きなプロジェクトで、一度のビルドでなるべく多くの失敗を見つけたいときに便利である。</p>
+<h3 id="h-4-3203"><span class="number">3.3.2</span>　書きかけのファイル</h3>
 <p>コマンドが途中で失敗すると、ターゲットのファイルが書きかけのまま残ることがある。書きかけのファイルの時刻は前提より新しいので、時刻で判定するツールは、次のビルドでそれを作り直さない。これを避けるには、コマンドに一時的なファイルへ書かせ、成功したときにだけターゲットの名前に移せばよい。移す操作は、同じファイルシステムの中なら一度に行われるので、書きかけのターゲットが見えることはない。</p>
 <pre><code class="sourceCode language-sh"><span class="va">tmp</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$target</span><span class="st">.tmp.</span><span class="va">$$</span><span class="st">&quot;</span>
 <span class="cf">if</span> <span class="fu">sh</span> <span class="st">&quot;rules/</span><span class="va">$target</span><span class="st">.sh&quot;</span> <span class="op">&gt;</span><span class="st">&quot;</span><span class="va">$tmp</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">then</span>
@@ -357,14 +357,14 @@ done app.o</code></pre>
   <span class="fu">rm</span> <span class="at">-f</span> <span class="st">&quot;</span><span class="va">$tmp</span><span class="st">&quot;</span>
   <span class="bu">exit</span> 1
 <span class="cf">fi</span></code></pre>
-<h2 id="h-4-3944"><span class="number">3.4</span>　作ったものを使い回す</h2>
-<h3 id="h-4-3979"><span class="number">3.4.1</span>　キャッシュ<span id="i-4-3998"></span></h3>
-<p>同じ前提から作ったターゲットは、何度作っても同じ中身になるはずである。それなら、一度作ったものを取っておき、同じ前提のときはそれを使い回せばよい<span id="i-4-4285"></span><span id="i-4-4333"></span>。前提のハッシュ値を並べたものから、さらにハッシュ値を計算し、それを名前にしてターゲットを保存しておく。次のビルドで同じ名前のものがあれば、コマンドを動かさずに写すだけで済む。</p>
-<h3 id="h-4-4657"><span class="number">3.4.2</span>　使い回せる条件</h3>
+<h2 id="h-4-3942"><span class="number">3.4</span>　作ったものを使い回す</h2>
+<h3 id="h-4-3977"><span class="number">3.4.1</span>　キャッシュ<span id="i-4-3996"></span></h3>
+<p>同じ前提から作ったターゲットは、何度作っても同じ中身になるはずである。それなら、一度作ったものを取っておき、同じ前提のときはそれを使い回せばよい<span id="i-4-4299"></span><span id="i-4-4347"></span>。前提のハッシュ値を並べたものから、さらにハッシュ値を計算し、それを名前にしてターゲットを保存しておく。次のビルドで同じ名前のものがあれば、コマンドを動かさずに写すだけで済む。</p>
+<h3 id="h-4-4671"><span class="number">3.4.2</span>　使い回せる条件</h3>
 <p>使い回しが正しいのは、コマンドが前提だけから結果を決める場合に限られる。コマンドが時刻や環境変数や乱数を読むと、同じ前提からでも違う結果になる。そうしたコマンドの結果を使い回すと、作り直したときと違うものが手元に残る。使い回しを安全にするには、コマンドが読むものをすべて前提に含めるか、読むものを固定するしかない。どちらも手間がかかるので、小さなツールでは、使い回しを明示的に選んだターゲットだけに限るのがよい。</p>
-<h2 id="h-4-5308"><span class="number">3.5</span>　まとめ</h2>
+<h2 id="h-4-5322"><span class="number">3.5</span>　まとめ</h2>
 <p>この本では、依存関係の読み込み、再ビルドの判定、同時に動かす制御の三つを作った。どれも短いスクリプトで書けるが、それぞれの判断には、時刻とハッシュ、順と同時実行のような、はっきりした選択がある<a epub:type="noteref" class="noteref" href="#note-2" id="noteref-2">2</a>。</p>
-<h2 id="h-4-5893">参考文献</h2>
+<h2 id="h-4-5907">参考文献</h2>
 <ol class="bibliography">
 <li id="cite-build-systems">Mokhov Andrey, Mitchell Neil, Peyton Jones Simon. Build Systems à la Carte. Proceedings of the ACM on Programming Languages, vol. 2. 2018.</li>
 <li id="cite-make">Stallman Richard M., McGrath Roland, Smith Paul D. GNU Make: A Program for Directing Recompilation. Free Software Foundation. 2023. <a class="cs-url" href="https://www.gnu.org/software/make/manual/">https://www.gnu.org/software/make/manual/</a></li>
@@ -391,34 +391,34 @@ done app.o</code></pre>
 <section class="index">
 <p class="index-heading">あ</p>
 <ul>
-<li>依存関係 / グラフ <a href="chapters/01.xhtml#i-2-456">1</a></li>
+<li>依存関係 / グラフ <a href="chapters/01.xhtml#i-2-473">1</a></li>
 </ul>
 <p class="index-heading">か</p>
 <ul>
-<li>キャッシュ <a href="chapters/03.xhtml#i-4-4285">1</a></li>
-<li>キャッシュ / 仕組み <a href="chapters/03.xhtml#i-4-3998">1</a></li>
+<li>キャッシュ <a href="chapters/03.xhtml#i-4-4299">1</a></li>
+<li>キャッシュ / 仕組み <a href="chapters/03.xhtml#i-4-3996">1</a></li>
 </ul>
 <p class="index-heading">さ</p>
 <ul>
 <li>再ビルド / 時刻 <a href="chapters/02.xhtml#i-3-153">1</a></li>
-<li>再ビルド / ハッシュ <a href="chapters/02.xhtml#i-3-1462">1</a></li>
-<li>時刻 / 変化 <a href="chapters/02.xhtml#i-3-2539">1</a></li>
-<li>失敗 <a href="chapters/03.xhtml#i-4-2635">1</a></li>
-<li>出力 <a href="chapters/03.xhtml#i-4-2002">1</a></li>
+<li>再ビルド / ハッシュ <a href="chapters/02.xhtml#i-3-1483">1</a></li>
+<li>時刻 / 変化 <a href="chapters/02.xhtml#i-3-2576">1</a></li>
+<li>失敗 <a href="chapters/03.xhtml#i-4-2633">1</a></li>
+<li>出力 <a href="chapters/03.xhtml#i-4-2000">1</a></li>
 </ul>
 <p class="index-heading">た</p>
 <ul>
-<li>トポロジカルソート <a href="chapters/01.xhtml#i-2-1439">1</a></li>
+<li>トポロジカルソート <a href="chapters/01.xhtml#i-2-1472">1</a></li>
 </ul>
 <p class="index-heading">は</p>
 <ul>
-<li>ハッシュ / 記録 <a href="chapters/02.xhtml#i-3-3147">1</a></li>
-<li>ビルドツール <a href="chapters/01.xhtml#i-2-130">1</a></li>
-<li>並列 <a href="chapters/03.xhtml#i-4-154">1</a>–<a href="chapters/03.xhtml#i-4-2671">2</a></li>
+<li>ハッシュ / 記録 <a href="chapters/02.xhtml#i-3-3200">1</a></li>
+<li>ビルドツール <a href="chapters/01.xhtml#i-2-128">1</a></li>
+<li>並列 <a href="chapters/03.xhtml#i-4-154">1</a>–<a href="chapters/03.xhtml#i-4-2669">2</a></li>
 </ul>
 <p class="index-heading">ま</p>
 <ul>
-<li>make / オプション <a href="chapters/01.xhtml#i-2-4916">1</a></li>
+<li>make / オプション <a href="chapters/01.xhtml#i-2-4949">1</a></li>
 <li>メモ化（キャッシュを見よ）</li>
 </ul>
 </section>

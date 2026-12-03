@@ -171,7 +171,7 @@ everyNoticeProjects =
         [ TE.decodeUtf8 noticeSource,
           "\n本文。\n\n@blank-line 0\n\n", -- G02254 (an info)
           "@style verse\n  ab\\ \n  cd\n\n", -- G02079
-          "[ruby: [kenten: 漢]|かん]\n\n", -- G07045
+          "[ruby かん: [kenten: 漢]]\n\n", -- G07045
           "あ[style inkless: ——]い\n\n", -- G07101
           "[style overhang: あ\x201Dい]\n\n", -- G07126 (docs/adr/0302)
           "a\xAD. [code: x[shy]y]\n\n", -- G07123 and G07124 (docs/adr ADR 0272)

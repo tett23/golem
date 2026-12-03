@@ -31,7 +31,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing, listToMaybe)
+import Data.Maybe (listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.String (IsString (..))
 import Data.Text (Text)
@@ -183,7 +183,7 @@ inlinesTerm = list (inlineT (const TNull))
 inlineT :: (r -> Term) -> InlineF r -> Term
 inlineT rt = \case
   Text s t -> tagged 0 [spanT s, text t]
-  Ruby s r segs -> let _ = rt r in tagged 4 [spanT s, list segT segs]
+  Ruby s r a -> let _ = rt r in tagged 4 [spanT s, list (inlineT absurd) (raBase a), text (raReading a), opt text (raOtherReading a), rubyOptionsT (raOptions a)]
   Kenten s sh xs -> tagged 5 [spanT s, opt text sh, sub xs]
   Color s c xs -> tagged 6 [spanT s, text c, sub xs]
   CharStyle s c xs -> tagged 7 [spanT s, text c, sub xs]
@@ -233,15 +233,6 @@ indexKindT = \case
   IndexRangeBegin -> TList [int (1 :: Int)]
   IndexRangeEnd -> TList [int (2 :: Int)]
   IndexSee k ts -> TList [int (3 :: Int), int (fromEnum k), list text ts]
-
-segT :: RubySegment -> Term
-segT seg@(RubySegment base reading) =
-  TList (original <> extras)
-  where
-    original = [list (inlineT absurd) base, opt text reading]
-    extras
-      | isNothing (rsOtherReading seg) && rsOptions seg == defaultRubyOptions = []
-      | otherwise = [opt text (rsOtherReading seg), rubyOptionsT (rsOptions seg)]
 
 rubyOptionsT :: RubyOptions -> Term
 rubyOptionsT o = TList [int (fromEnum (roSide o)), int (fromEnum (roOverhangSide o)), opt rubySizeT (roSize o), opt text (roAlign o), list (opt text) (roReadingKenten o), list (opt text) (roOtherKenten o)]
@@ -597,7 +588,7 @@ termInline rd t =
       let sub x = asList x >>= traverse (termInline rd)
       case (i, fs) of
         (0, [x]) -> Text s <$> asText x
-        (4, [segs]) -> Ruby s <$> rd TNull <*> (asList segs >>= traverse termSeg)
+        (4, [base, reading, other, options]) -> Ruby s <$> rd TNull <*> termRuby base reading other options
         (5, [sh, x]) -> Kenten s <$> asOpt asText sh <*> sub x
         (6, [c, x]) -> Color s <$> asText c <*> sub x
         (7, [c, x]) -> CharStyle s <$> asText c <*> sub x
@@ -642,18 +633,11 @@ termInline rd t =
         _ -> bad "インラインの種類"
     _ -> bad "インライン"
 
-termSeg :: Term -> D RubySegment
-termSeg t =
-  asList t >>= \case
-    [base, reading] -> original base reading
-    [base, reading, other, options] -> do
-      seg <- original base reading
-      after <- asOpt asText other
-      overrides <- termRubyOptions options
-      pure seg {rsOtherReading = after, rsOptions = overrides}
-    _ -> bad "ルビのセグメント"
+-- | The fields of a ruby (root ADR 0511): its base, reading, reading on the other side and overrides.
+termRuby :: Term -> Term -> Term -> Term -> D RubyAnnotation
+termRuby base reading other options =
+  RubyAnnotation <$> (asList base >>= traverse (termInline noRubyHere)) <*> asText reading <*> asOpt asText other <*> termRubyOptions options
   where
-    original base reading = RubySegment <$> (asList base >>= traverse (termInline noRubyHere)) <*> asOpt asText reading
     noRubyHere :: Term -> D Void
     noRubyHere _ = Left "ルビの中にルビがあります"
 

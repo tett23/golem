@@ -3,7 +3,7 @@
 # 付録C style.toml のリファレンス
 
 この付録は、[code: style.toml] に書けるテーブルとキーをすべて並べたものです。
-書き方の流れは、第[ref-number style]章「[ref-title style]」で説明しています。[index reading=すたいる/きーのいちらん: スタイル/キーの一覧]
+書き方の流れは、第[ref-number style]章「[ref-title style]」で説明しています。[index reading=すたいる sub=キーの一覧 sub-reading=きーのいちらん: スタイル]
 ここに載せていないキーを書くと、エラーになります。
 [code: style.toml] も、[code: manifest.toml] と同じく TOML の形式で書きます（第[ref-number basics]章「[ref-title toml]」）。
 表の「既定」の欄と、説明の中の「既定は」は、キーを省いたときの値です。
@@ -439,6 +439,7 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 | [code: base-spacing] | [code: "1:2:1"] | 読みが親文字より長いときの、親文字の字間の空け方です。[code: "1:2:1"]、[code: "0:1:0"]、[code: "center"] から選びます。 |
 | [code: overhang] | [code: "0.5zw"] | 読みを隣の文字にかけてよい量の上限です。 |
 | [code: overhang-onto] | [code: "kana"] | [code: "kana"] は仮名にだけかけ、[code: "none"] はかけません。 |
+| [code: adjacent] | [code: "jukugo"] | 隣り合うルビの組み方です。[code: "jukugo"] は一つの熟語として組み、[code: "separate"] は一つずつ組みます。 |
 
 [code: "1:2:1"] は、字のあいだに等しい空きを入れ、両端にその半分を置きます。
 [code: "0:1:0"] は、最初と最後の字を両端にそろえ、残りを字のあいだに等しく配ります。

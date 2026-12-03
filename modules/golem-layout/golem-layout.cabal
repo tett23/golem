@@ -107,6 +107,7 @@ test-suite golem-layout-test
                     CodeSpaceSpec
                     CodeStopSpec
                     CombiningSpec
+                    RubyAdjacentSpec
                     CompressedNoteMarksSpec
                     DoubleDashSpec
                     EnumSplitSpec

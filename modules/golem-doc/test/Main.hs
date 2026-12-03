@@ -83,14 +83,14 @@ int64Tests =
             ]
         ],
       testCase "root ADR 0379 I1: both readings and inline overrides survive CBOR" $ do
-        let segment = (RubySegment [Text sp "漢"] (Just "かん")) {rsOtherReading = Just "Kan", rsOptions = RubyOptions RubyBoth RubyOverhangStart (Just (RubySizeRelative (3 / 4))) (Just "start") [] []}
-            input = [Ruby sp () [segment]]
+        let segment = RubyAnnotation [Text sp "漢"] "かん" (Just "Kan") (RubyOptions RubyAfter RubyOverhangStart (Just (RubySizeRelative (3 / 4))) (Just "start") [] [])
+            input = [Ruby sp () segment]
         decodeInlines (encodeInlines input) @?= Right input,
       testCase "root ADR 0379 I1: plugin ruby rejects inconsistent sides and nonpositive sizes" $ do
-        let seg = RubySegment [Text sp "漢"] (Just "かん")
-            check opts = validateInlines (const (Just 100)) [] [Ruby sp () [seg {rsOptions = opts}]]
-        assertBool "a second reading is required" (not (null (check defaultRubyOptions {roSide = RubyBoth})))
-        assertBool "a size is positive" (not (null (check defaultRubyOptions {roSize = Just (RubySizeAbsolute 0)}))),
+        let seg = rubyAnnotation [Text sp "漢"] "かん"
+            check other opts = validateInlines (const (Just 100)) [] [Ruby sp () seg {raOtherReading = other, raOptions = opts}]
+        assertBool "a reading on the other side is not empty" (not (null (check (Just "") defaultRubyOptions)))
+        assertBool "a size is positive" (not (null (check Nothing defaultRubyOptions {roSize = Just (RubySizeAbsolute 0)}))),
       testCase "the ends of int64 survive the CBOR round trip" $ do
         let is = [Number sp n Nothing | n <- [2 ^ (63 :: Int) - 1, negate (2 ^ (63 :: Int))]]
         decodeInlines (encodeInlines is) @?= Right is,
@@ -181,8 +181,8 @@ cbor =
       needsTool "cddl" cddlValidator $ \cddl ->
         testCase "root ADR 0379 I1: the schema accepts both readings and extended formatting" $ do
           exe <- cddl
-          let seg = (RubySegment [Text sp "漢"] (Just "かん")) {rsOtherReading = Just "Kan", rsOptions = defaultRubyOptions {roSide = RubyBoth, roSize = Just (RubySizeRelative (3 / 4)), roReadingKenten = [Just "dot", Nothing]}}
-              document = Document (FileId 0) [Block sp Nothing Nothing (Paragraph Nothing [Ruby sp () [seg]])]
+          let seg = RubyAnnotation [Text sp "漢"] "かん" (Just "Kan") defaultRubyOptions {roSize = Just (RubySizeRelative (3 / 4)), roReadingKenten = [Just "dot", Nothing]}
+              document = Document (FileId 0) [Block sp Nothing Nothing (Paragraph Nothing [Ruby sp () seg])]
           (code, out, err) <- withSystemTempDirectory "golem-ruby" $ \dir -> do
             let path = dir </> "ruby.cbor"
             BS.writeFile path (encodeDocument document)
@@ -192,14 +192,17 @@ cbor =
         BS.length (toStrictByteString (encodeTerm (TInteger 1))) @?= 1,
       testCase "ruby inside ruby is rejected by the decoder" $ do
         let zeroSpan = TList [TInt 0, TInt 0, TInt 1]
-            inner = TList [TInt 4, zeroSpan, TList [TList [TList [], TNull]]]
-            outer = TList [TInt 4, zeroSpan, TList [TList [TList [inner], TString "よみ"]]]
+            options = TList [TInt 0, TInt 3, TNull, TNull, TList [], TList []]
+            -- a ruby: its span, base, reading, reading on the other side and options (root ADR 0511)
+            ruby base = TList [TInt 4, zeroSpan, TList base, TString "よみ", TNull, options]
+            inner = ruby []
+            outer = ruby [inner]
             bytes = toStrictByteString (encodeTerm (TList [outer]))
         decodeInlines bytes @?= Left "ルビの中にルビがあります"
         -- the same ruby at the top level is accepted
-        decodeInlines (toStrictByteString (encodeTerm (TList [inner]))) @?= Right [Ruby sp () [RubySegment [] Nothing]]
+        decodeInlines (toStrictByteString (encodeTerm (TList [inner]))) @?= Right [Ruby sp () (rubyAnnotation [] "よみ")]
         -- a ruby whose base has a ruby is rejected however deep the inner one is
-        let deep = TList [TInt 4, zeroSpan, TList [TList [TList [TList [TInt 7, zeroSpan, TString "strong", TList [inner]]], TString "よみ"]]]
+        let deep = ruby [TList [TInt 7, zeroSpan, TString "strong", TList [inner]]]
         decodeInlines (toStrictByteString (encodeTerm (TList [deep]))) @?= Left "ルビの中にルビがあります",
       testCase "wrong ABI version is rejected" $ do
         let bytes = toStrictByteString (encodeTerm (TList [TInt 99, TInt 0, TList []]))
@@ -529,7 +532,7 @@ dropInitialTests =
       testCase "root ADR 0465 I2: an emoji ZWJ sequence remains one initial" $
         result [Text sp "👩", CharStyle sp "accent" [Text sp "\x200D\&💻b"]] @?= Just ("👩\x200D\&💻", "b"),
       testCase "root ADR 0465 I5: ruby and tate-chu-yoko are not text initials" $ do
-        result [Ruby sp () [RubySegment [Text sp "漢"] (Just "かん")], Text sp "後"] @?= Nothing
+        result [Ruby sp () (rubyAnnotation [Text sp "漢"] "かん"), Text sp "後"] @?= Nothing
         result [Tcy sp (TcyLiteral "12"), Text sp "月"] @?= Nothing,
       testCase "root ADR 0465 I5: references remain non-text after they resolve" $ do
         result [Ref sp RefTitle "h"] @?= Nothing

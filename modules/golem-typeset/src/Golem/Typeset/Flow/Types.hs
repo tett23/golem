@@ -523,6 +523,7 @@ composeEnv bookLang style geom fonts assumed look =
           ceExplicitHyphenPenalty = compExplicitHyphenPenalty comp,
           ceNumberUnitPenalty = compNumberUnitPenalty comp,
           ceRuby = rubyStyleOf style (lkSize look),
+          ceRubyAdjacent = fromMaybe RubyAdjacentJukugo (lookup (rdAdjacent (compRuby (stComposition style))) rubyAdjacentNames),
           ceRubyReading = styledReading style,
           ceVerticalNumbers = verticalNumbersNamed (stNumbersVertical style),
           ceRefPageNumbers = case fromMaybe (stNumbersVertical style) (stNumbersRefPage style) of
@@ -954,7 +955,7 @@ firstCharOf lang = \case
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
           Distribute _ _ ys -> inner lang ys
-          Ruby _ _ segs -> firstCharOf lang (concatMap rsBase segs) <|> firstCharOf lang xs
+          Ruby _ _ a -> firstCharOf lang (raBase a) <|> firstCharOf lang xs
           IndexMark {} -> firstCharOf lang xs
           ProofComment {} -> firstCharOf lang xs
           ChannelItem {} -> firstCharOf lang xs
@@ -1098,7 +1099,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
   where
     inlineNotes :: InlineF r -> [(NoteChannel, Int, SrcSpan)]
     inlineNotes = \case
-      Ruby _ _ segments -> concatMap (concatMap inlineNotes . rsBase) segments
+      Ruby _ _ a -> concatMap inlineNotes (raBase a)
       Note sp n _ nb -> (ChannelNote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
       Sidenote sp n _ nb -> (ChannelSidenote, n, sp) : concatMap inlineNotes (concat (noteParagraphs nb))
       -- the endnotes are not numbered per page: their bodies alone (root ADR 0412)

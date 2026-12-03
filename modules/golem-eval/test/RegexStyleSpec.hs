@@ -114,17 +114,17 @@ tests =
         para digits [Kenten sp Nothing [t "a1"]] @?= [Kenten sp Nothing [t "a"], cs "n" [Kenten sp Nothing [t "1"]]]
         para digits [Color sp "accent" [t "1a"]] @?= [cs "n" [Color sp "accent" [t "1"]], Color sp "accent" [t "a"]],
       testCase "a match inside a ruby base is wrapped inside the base" $
-        para digits [ruby [(["東京12"], Just "とうきょう")]] @?= [ruby' [([Text sp "東京", CharStyle sp "n" [Text sp "12"]], Just "とうきょう")]],
+        para digits [ruby ["東京12"] "とうきょう"] @?= [ruby' [Text sp "東京", CharStyle sp "n" [Text sp "12"]] "とうきょう"],
       testCase "a ruby whose whole base matches is wrapped as a whole" $
-        para digits [ruby [(["12"], Just "じゅうに")]] @?= [cs "n" [ruby [(["12"], Just "じゅうに")]]],
+        para digits [ruby ["12"] "じゅうに"] @?= [cs "n" [ruby ["12"] "じゅうに"]],
       testCase "the text of a link is matched; the link is not split (docs/adr ADR 0182)" $ do
         let l = Link sp "https://example.com/"
         para digits [l [t "第12章"]] @?= [l [t "第", cs "n" [t "12"], t "章"]]
         para digits [l [t "12"]] @?= [cs "n" [l [t "12"]]],
       testCase "the reading is not matched" $
-        para digits [ruby [(["東京"], Just "12")]] @?= [ruby [(["東京"], Just "12")]],
-      testCase "a ruby of several segments split by the match" $
-        para digits [ruby [(["a"], Just "x"), (["1"], Just "y")]] @?= [ruby' [([Text sp "a"], Just "x"), ([CharStyle sp "n" [Text sp "1"]], Just "y")]],
+        para digits [ruby ["東京"] "12"] @?= [ruby ["東京"] "12"],
+      testCase "adjacent rubies are matched each (root ADR 0511)" $
+        para digits [ruby ["a"] "x", ruby ["1"] "y"] @?= [ruby ["a"] "x", cs "n" [ruby ["1"] "y"]],
       testCase "tcy is one replacement character" $ do
         para digits [t "a", Tcy sp (TcyLiteral "12"), t "b"] @?= [t "a", Tcy sp (TcyLiteral "12"), t "b"]
         para (rules [("body", [(".", "n")])]) [Tcy sp (TcyLiteral "12")] @?= [cs "n" [Tcy sp (TcyLiteral "12")]]
@@ -181,5 +181,5 @@ tests =
         map snd (Map.findWithDefault [] "quote" r) @?= ["bold"]
     ]
   where
-    ruby segs = Ruby sp () [RubySegment [Text sp b | b <- bs] rd | (bs, rd) <- segs]
-    ruby' segs = Ruby sp () [RubySegment bs rd | (bs, rd) <- segs]
+    ruby bs rd = Ruby sp () (rubyAnnotation [Text sp b | b <- bs] rd)
+    ruby' bs rd = Ruby sp () (rubyAnnotation bs rd)

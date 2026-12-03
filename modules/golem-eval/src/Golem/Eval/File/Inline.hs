@@ -36,8 +36,9 @@ module Golem.Eval.File.Inline
   )
 where
 
-import Control.Monad (forM, when, (>=>))
+import Control.Monad (forM, when)
 import Control.Monad.State.Strict
+import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
 import Data.Either (lefts)
 import Data.List (partition)
@@ -47,6 +48,7 @@ import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
@@ -544,30 +546,10 @@ builtinWith ctx inHeading sp b args slots = do
       n <- gets ((+ 1) . stSidenote)
       modify' (\s -> s {stSidenote = n})
       pure [Sidenote sp n lbl (noteBody sp body)]
-    BIndex -> case slots of
-      [s] -> do
-        -- the levels are split at the / written in the slot (golem-parser ADR 0010)
-        levels <- mapM (evalInlines ctx inHeading) (splitSlot '/' s)
-        case (traverse plainText levels, argText <$> lookup "reading" kw) of
-          (_, Nothing) -> err "G02020" sp "索引には reading が必要です" >> pure []
-          (Nothing, _) -> err "G02041" sp "索引の語は地の文に限ります" >> pure []
-          (Just ts, Just reading) ->
-            let rs = T.splitOn "/" reading
-             in if length ts > 2 || length ts /= length rs || any T.null (ts <> rs)
-                  then err "G02042" sp "索引の語と読みの段の数が不正です" >> pure []
-                  else case indexKindOf (argText <$> lookup "range" kw) (argText <$> lookup "see" kw) of
-                    Right k -> pure [IndexMark sp (IndexEntry ts rs k)]
-                    Left (code, m) -> err code sp m >> pure []
-      _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
+    BIndex -> indexMark ctx inHeading sp args slots
     BCite -> cite ctx sp args
     BCites -> cites ctx inHeading sp args slots
-    BRuby
-      | not (null pos) -> err "G02157" sp "ruby の指定はキーと値で書きます" >> pure []
-      | otherwise -> case rubyOptions kw of
-          Left message -> err "G02157" sp message >> pure []
-          Right options
-            | maybe True rubySizeInInt64 (roSize options) -> ruby ctx sp options slots
-            | otherwise -> outOfInt64 sp >> pure []
+    BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
     BLink -> link ctx inHeading sp args slots
     BLang -> langSpan ctx inHeading sp args slots
@@ -760,12 +742,17 @@ rubySizeInInt64 = \case
   RubySizeAbsolute n -> inInt64 (unSp n)
   RubySizeRelative r -> all inInt64 (ratioInts r)
 
+{- | The overrides of a ruby (root ADR 0379): side is before or after, the
+reading on the other side is the argument other (root ADR 0511).
+-}
 rubyOptions :: [(Text, A.ArgValue)] -> Either Text RubyOptions
 rubyOptions kw = do
-  case [k | (k, _) <- kw, k `notElem` ["side", "overhang-side", "size", "align"]] of
+  case [k | (k, _) <- kw, k `notElem` ["side", "overhang-side", "size", "align", "other"]] of
     k : _ -> Left ("ruby の未知の指定です: " <> k)
     [] -> pure ()
-  side <- choice "side" RubyBefore [("before", RubyBefore), ("after", RubyAfter), ("both", RubyBoth)]
+  side <- case value "side" of
+    Just "both" -> Left "ruby の side は before か after です。反対側の読みは other= に書きます"
+    _ -> choice "side" RubyBefore [("before", RubyBefore), ("after", RubyAfter)]
   overhang <- choice "overhang-side" RubyOverhangBoth [("none", RubyOverhangNone), ("start", RubyOverhangStart), ("end", RubyOverhangEnd), ("both", RubyOverhangBoth)]
   size <- case value "size" of
     Nothing -> Right Nothing
@@ -784,46 +771,109 @@ rubyOptions kw = do
       Nothing -> Right def
       Just t -> maybe (Left ("ruby の " <> k <> " の値が不正です: " <> t)) Right (lookup t options)
 
-ruby :: EvalContext -> SrcSpan -> RubyOptions -> [[A.Located A.Inline]] -> M [Inline]
-ruby ctx sp options slots
-  | length slots /= expected = err "G02038" sp (if expected == 3 then "ruby side=both には散文スロットが三つ必要です" else "ruby には散文スロットが二つ必要です") >> pure []
-  | otherwise = case slots of
-      baseSlot : readingSlot : others -> do
-        -- no [fill] nor [distribute] in the base and the readings (root ADR 0491)
-        base <- mapM (evalInlines ctx False >=> withoutFill "ルビの親文字") (splitSlot '/' baseSlot)
-        reading <- mapM (evalInlines ctx False >=> withoutFill "ルビの読み") (splitSlot '/' readingSlot)
-        second <- case others of
-          [slot] -> mapM (evalInlines ctx False >=> withoutFill "ルビの読み") (splitSlot '/' slot)
-          _ -> pure []
-        case (traverse (traverse noRuby) base, traverse rubyReading reading, traverse rubyReading second) of
-          (Nothing, _, _) -> err "G02016" sp "ルビの中にルビは入れられません" >> pure []
-          (_, Nothing, _) -> badReading
-          (_, _, Nothing) -> badReading
-          (Just baseSegs, Just readSegs, Just secondSegs)
-            | length baseSegs /= length readSegs || (expected == 3 && length secondSegs /= length baseSegs) -> err "G02015" sp "モノルビの対象と読みのセグメントの数が一致しません" >> pure []
-            | expected == 3 && any (T.null . fst) (readSegs <> secondSegs) -> err "G02157" sp "ruby side=both の両側には、空でない読みを書きます" >> pure []
-            | otherwise ->
-                let optional t = if T.null t then Nothing else Just t
-                    make b (r, marks) other = (RubySegment b (if expected == 2 && length baseSegs == 1 then Just r else optional r)) {rsOtherReading = other >>= optional . fst, rsOptions = options {roReadingKenten = marks, roOtherKenten = maybe [] snd other}}
-                    extras = if expected == 3 then map Just secondSegs else repeat Nothing
-                 in pure [Ruby sp () (zipWith3 make baseSegs readSegs extras)]
-      _ -> pure []
-  where
-    expected = if roSide options == RubyBoth then 3 else 2
-    badReading = err "G02043" sp "ルビの読みは地の文に限ります" >> pure []
-
-{- | A slot split at a character in its top-level text; escaped characters
-and nested commands are not split (golem-parser ADR 0010). A piece keeps
-the span of the text it was cut from.
+{- | A ruby (root ADR 0511): the reading in its one positional argument, the
+base in its one slot, the reading on the other side in other. Another
+number of positional arguments is G02304 and of slots G02038, both when
+both are wrong; the ruby is set only without an error. The readings are
+text and kenten, as in prose; another inline is G02043, an empty other
+G02317. A / splits nothing.
 -}
-splitSlot :: Char -> [A.Located A.Inline] -> [[A.Located A.Inline]]
-splitSlot c = foldr step [[]]
+ruby :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+ruby ctx sp args slots = do
+  kw <- keywords ctx args
+  let positional = [(asp, v) | A.Located asp (A.Positional v) <- args]
+  when (length positional /= 1) $
+    err "G02304" sp "ruby には読みを位置引数に一つ書き、親文字を : の後に書きます（[ruby よみ: 親文字]）。旧記法は golem fmt で書き換えられます"
+  when (length slots /= 1) $ err "G02038" sp "ruby には散文スロットが一つ必要です"
+  options <- case rubyOptions kw of
+    Left message -> err "G02157" sp message >> pure Nothing
+    Right o
+      | maybe True rubySizeInInt64 (roSize o) -> pure (Just o)
+      | otherwise -> outOfInt64 sp >> pure Nothing
+  reading <- case positional of
+    [(asp, v)] -> readingOf asp v
+    _ -> pure Nothing
+  other <- case [(asp, v) | A.Located asp (A.Keyword (A.Located _ "other") v) <- args] of
+    [] -> pure (Just Nothing)
+    (asp, v) : _ ->
+      readingOf asp v >>= \case
+        Just (t, _) | T.null t -> err "G02317" asp "ruby の other には空でない読みを書きます" >> pure Nothing
+        r -> pure (Just <$> r)
+  -- no [fill] nor [distribute] in the base (root ADR 0491)
+  base <- case slots of
+    [s] ->
+      evalInlines ctx False s >>= withoutFill "ルビの親文字" >>= \xs -> case traverse noRuby xs of
+        Nothing -> err "G02016" sp "ルビの中にルビは入れられません" >> pure Nothing
+        b -> pure b
+    _ -> pure Nothing
+  pure $ case (base, reading, other, options) of
+    (Just b, Just (r, marks), Just o, Just opts) | length positional == 1 -> [Ruby sp () (RubyAnnotation b r (fst <$> o) opts {roReadingKenten = marks, roOtherKenten = maybe [] snd o})]
+    _ -> []
   where
-    step (A.Located s (A.Text t)) (cur : rest) =
-      let pieces = [[A.Located s (A.Text p) | not (T.null p)] | p <- T.split (== c) t]
-       in init pieces <> [last pieces <> cur] <> rest
-    step x (cur : rest) = (x : cur) : rest
-    step _ [] = [[]]
+    -- a reading as prose: text and kenten, without [fill] nor [distribute]
+    readingOf asp v =
+      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= \xs -> case rubyReading xs of
+        Nothing -> err "G02043" asp "ルビの読みは地の文に限ります" >> pure Nothing
+        r -> pure r
+
+{- | The value of an argument as prose (root ADR 0511): a word and a string
+are text, a command and an expression themselves.
+-}
+argInlines :: SrcSpan -> A.ArgValue -> [A.Located A.Inline]
+argInlines asp = \case
+  A.Word t -> [A.Located asp (A.Text t)]
+  A.StringLit t -> [A.Located asp (A.Text t)]
+  A.CommandArg i -> [i]
+  A.ExprArg e -> [A.Located asp (A.Expr e)]
+
+{- | [index] (root ADR 0511): the term of the main entry in the slot, its
+reading in reading, the subentry in sub and sub-reading, and the target of
+a reference in see and see-sub. A / splits nothing; while the old notation
+is caught, an unescaped / of the term outside its commands is G02315
+each, and a value of reading, sub-reading, see or see-sub with a / is
+G02316 each, and the mark is not made.
+-}
+indexMark :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+indexMark ctx inHeading sp args slots = case slots of
+  [s] -> do
+    kw <- keywords ctx args
+    let slashes = [at | A.Located tsp (A.Text t) <- s, at <- slashSpans tsp t]
+        values = [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args]
+    mapM_ (\at -> err "G02315" at "索引の語は / で段に分けません。副項目は sub= と sub-reading= に書き、/ は \\/ と書きます。旧記法は golem fmt で書き換えられます") slashes
+    term <- evalInlines ctx inHeading s
+    texts <- forM values $ \(k, asp, v) -> do
+      t <- plainText <$> evalInlines ctx inHeading (argInlines asp v)
+      pure (k, (asp, t))
+    let slashed = [asp | (k, (asp, Just t)) <- texts, k `elem` ["reading", "sub-reading", "see", "see-sub"], T.any (== '/') t]
+    mapM_ (\asp -> err "G02316" asp "索引の読みと参照先は / で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます") slashed
+    let given k = snd <$> lookup k texts
+        word k = fromMaybe Nothing (given k)
+        present k = isJust (lookup k kw)
+    result <- case (plainText term, given "reading") of
+      (_, Nothing) -> err "G02020" sp "索引には reading が必要です" >> pure Nothing
+      (Nothing, _) -> err "G02041" sp "索引の語は地の文に限ります" >> pure Nothing
+      (Just t, Just reading)
+        | present "sub", Nothing <- word "sub" -> err "G02041" sp "索引の語は地の文に限ります" >> pure Nothing
+        | present "sub" /= present "sub-reading" -> err "G02042" sp "索引の sub と sub-reading は両方を書くか、両方を書きません" >> pure Nothing
+        | any (maybe True T.null) (Just t : reading : [word k | k <- ["sub", "sub-reading"], present k]) -> err "G02042" sp "索引の語と読みは空にできません" >> pure Nothing
+        | otherwise -> do
+            let levels = t : maybe [] pure (word "sub")
+                readings = fromMaybe "" reading : maybe [] pure (word "sub-reading")
+            case indexKindOf (argText <$> lookup "range" kw) (given "see") (given "see-sub") of
+              Right k -> pure (Just (IndexEntry levels readings k))
+              Left (code, m) -> err code sp m >> pure Nothing
+    pure [IndexMark sp e | Just e <- [result], null slashes, null slashed]
+  _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
+
+{- | The spans of the / of a text in its span, each its own character when
+the span is the text as written, else the whole span.
+-}
+slashSpans :: SrcSpan -> Text -> [SrcSpan]
+slashSpans tsp t
+  | utf8Length t == spanEnd tsp - spanStart tsp = [mkSpan (spanFile tsp) (spanStart tsp + utf8Length before) (spanStart tsp + utf8Length before + 1) | (before, _) <- T.breakOnAll "/" t]
+  | otherwise = [tsp | _ <- T.breakOnAll "/" t]
+  where
+    utf8Length = BS.length . TE.encodeUtf8
 
 {- | G02077 for each keyword argument whose key a keyword argument before it
 already has (golem-parser ADR 0013). A keyword splat is not expanded yet,
@@ -1017,24 +1067,31 @@ nameArg = \case
   A.StringLit t -> Just t
   _ -> Nothing
 
-{- | The kind of an index mark by its range and see (docs/adr/0265): a
-point without either, an end of a range by range, a reference of one or
-two levels by see; both, another range, or a target of another number of
-levels or of an empty level are the codes of their causes.
+{- | The kind of an index mark by its range, see and see-sub (docs/adr/0265,
+root ADR 0511): a point without them, an end of a range by range, a
+reference to the main entry of see, and to its subentry of see-sub; range
+and see both, another range, or a see-sub without see, an empty target or
+one that is not text are the codes of their causes. Nothing of see and
+see-sub is not written, Just Nothing not text.
 -}
-indexKindOf :: Maybe Text -> Maybe Text -> Either (Text, Text) IndexKind
-indexKindOf range see = case (range, see) of
-  (Just _, Just _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
-  (Just "begin", Nothing) -> Right IndexRangeBegin
-  (Just "end", Nothing) -> Right IndexRangeEnd
-  (Just r, Nothing) -> Left ("G02144", "range は begin か end です: " <> r)
-  (Nothing, Just t)
-    | let target = T.splitOn "/" t,
-      length target <= 2,
-      not (any T.null target) ->
-        Right (IndexSee SeeAuto target)
-    | otherwise -> Left ("G02146", "see の参照先の語は一段か二段で、空の段を持てません: " <> t)
-  (Nothing, Nothing) -> Right IndexPoint
+indexKindOf :: Maybe Text -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either (Text, Text) IndexKind
+indexKindOf range see seeSub = case (range, see, seeSub) of
+  (_, Nothing, Just _) -> Left ("G02146", "see-sub は see と一緒に書きます")
+  (Just _, Just _, _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
+  (Just "begin", Nothing, _) -> Right IndexRangeBegin
+  (Just "end", Nothing, _) -> Right IndexRangeEnd
+  (Just r, Nothing, _) -> Left ("G02144", "range は begin か end です: " <> r)
+  (Nothing, Just target, sub)
+    | Just t <- target,
+      not (T.null t),
+      Just levels <- maybe (Just []) (fmap pure . nonEmptyText) sub ->
+        Right (IndexSee SeeAuto (t : levels))
+    | otherwise -> Left ("G02146", "see と see-sub の参照先の語は、空でない地の文です")
+  (Nothing, Nothing, _) -> Right IndexPoint
+  where
+    nonEmptyText = \case
+      Just u | not (T.null u) -> Just u
+      _ -> Nothing
 
 argText :: A.ArgValue -> Text
 argText = \case

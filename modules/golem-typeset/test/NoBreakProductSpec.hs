@@ -208,7 +208,7 @@ inlinesWith style i = concatMap group (runs (zip (partStarts i) (runOf i)))
         let (ts, rest) = span (isText . snd) ps
             t = T.concat [x | (_, PText x) <- ts]
          in IR.Text (at o (T.length t)) t : inlinesOf rest
-      (o, PRuby2) : rest -> IR.Ruby (at o 2) () [IR.RubySegment [IR.Text (at o 1) "漢"] (Just "かん"), IR.RubySegment [IR.Text (at (o + 1) 1) "字"] (Just "じ")] : inlinesOf rest
+      (o, PRuby2) : rest -> IR.Ruby (at o 1) () (IR.rubyAnnotation [IR.Text (at o 1) "漢"] "かん") : IR.Ruby (at (o + 1) 1) () (IR.rubyAnnotation [IR.Text (at (o + 1) 1) "字"] "じ") : inlinesOf rest
       (o, PCode2) : rest -> IR.CharStyle (at o 3) "code" [IR.Text (at o 3) "a/b"] : inlinesOf rest
       (o, PBreak) : rest -> IR.LineBreak (at o 1) : inlinesOf rest
     isText = \case

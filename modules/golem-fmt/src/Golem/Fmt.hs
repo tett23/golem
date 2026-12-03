@@ -8,6 +8,7 @@ module Golem.Fmt
   ( preprocess,
     formatTable,
     format,
+    formatWith,
     FormatResult (..),
     astFingerprintWith,
     removableEscape,
@@ -26,6 +27,7 @@ import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
+import Golem.Fmt.RubyNotation (rubyNotation)
 import Golem.Syntax
 import Golem.Syntax.Text (isSpaceTab)
 
@@ -80,11 +82,19 @@ astFingerprintWith p src =
 rule must keep.
 -}
 format :: Text -> FormatResult
-format src0 =
+format = formatWith []
+
+{- | Formats a source of a project whose plugins override the inline
+commands named: the old notation of those of ruby and index is left as it
+is (root ADR 0511).
+-}
+formatWith :: [Text] -> Text -> FormatResult
+formatWith overridden src0 =
   let src1 = preprocess src0
       (_, diags) = parse (FileId 0) src1
-      -- the forms of @import are written first; they change the AST (root ADR 0451)
-      rewritten = importForms src1
+      -- the forms of @import and the old notation of ruby and index are
+      -- written first; they change the AST (root ADR 0451, root ADR 0511)
+      rewritten = rubyNotation overridden (importForms src1)
       src = if hasErrors (snd (parse (FileId 0) rewritten)) then src1 else rewritten
       (root, _) = parse (FileId 0) src
    in if hasErrors diags

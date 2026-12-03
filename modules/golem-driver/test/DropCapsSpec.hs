@@ -103,7 +103,7 @@ dropCapsTests =
            (_, pl) <- layoutOk style source []
            [bcText box | sl <- linesOf pl, Box _ box <- lineItems (slLine sl), lkSize (bcLook box) == 4 * fs] @?= [],
          testCase "root ADR 0465 I5: unsupported initials warn once per paragraph, not for a list item" $ do
-           ds <- buildDiagnostics True (dropStyle "drop-lines = 2\n") "@style title\n[ruby: 漢 | かん]です。\n\n@style title\n[tcy: 12]月。\n\n@style title\n  - [ruby: 字 | じ]です。\n"
+           ds <- buildDiagnostics True (dropStyle "drop-lines = 2\n") "@style title\n[ruby かん: 漢]です。\n\n@style title\n[tcy: 12]月。\n\n@style title\n  - [ruby じ: 字]です。\n"
            length (diagnosticsOf "G07143" ds) @?= 2,
          testCase "root ADR 0465 I2: HTML writes initial-letter and gap with excluded paragraphs marked" $ withSystemTempDirectory "golem-drop-html" $ \tmp -> do
            writeProject tmp (miniManifest <> "\n[targets.html]\n") (dropStyle "drop-lines = 3\ndrop-gap = \"2pt\"\n") "@style title\nあいうえお\n\n@style title\n  - あいうえお\n" []
@@ -231,7 +231,7 @@ additionalPrefixTests =
         ("independently impossible note retains its code", "I5", 2, "drop-lines = 3\n", "あ[note: 注]\n", False, Just (if placement == "free" then "G07130" else "G07125")),
         ("initial rows and their own note", "I2", 4, "drop-lines = 3\n", "あ[note: 注]\n", False, Just "G07145"),
         ("ordinary keep remains soft", "I5", 2, "keep-first-lines = 3\n", T.replicate 60 "あ" <> "\n", False, Nothing),
-        ("unsupported ruby initial remains ordinary", "I5", 2, "drop-lines = 3\n", "[ruby: あ | ア]\n", False, Nothing)
+        ("unsupported ruby initial remains ordinary", "I5", 2, "drop-lines = 3\n", "[ruby ア: あ]\n", False, Nothing)
       ]
   ]
 
@@ -470,7 +470,7 @@ frameDropCapsTests =
       r <- layoutMini (frameStyle "drop-lines = 2\ndrop-gap = \"20pt\"\n" slantedFrame) (inFrame "あいう") []
       layoutCodes r @?= ["G07150"],
     testCase "root ADR 0465 I5, root ADR 0510: a frame paragraph of drop-lines that starts with a ruby warns G07143 once" $ do
-      ds <- buildDiagnostics True (frameStyle "drop-lines = 2\n" squareFrame) "前。\n\n@frame f\n  [ruby: 漢 | かん]です。\n"
+      ds <- buildDiagnostics True (frameStyle "drop-lines = 2\n" squareFrame) "前。\n\n@frame f\n  [ruby かん: 漢]です。\n"
       length (diagnosticsOf "G07143" ds) @?= 1,
     testCase "root ADR 0510 I5: a one-character paragraph takes three lines of a frame" $ do
       (_, pl) <- layoutOk (frameStyle "drop-lines = 3\n" squareFrame) (inFrame "あ") []

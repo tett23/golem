@@ -57,7 +57,7 @@ genInlineWith mr =
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
       ]
-        <> maybe [] (\gr -> [Ruby <$> genSpan <*> gr <*> Gen.list (Range.linear 1 3) (RubySegment <$> Gen.list (Range.linear 0 2) genNoRuby <*> Gen.maybe genText)]) mr
+        <> maybe [] (\gr -> [Ruby <$> genSpan <*> gr <*> (rubyAnnotation <$> Gen.list (Range.linear 0 2) genNoRuby <*> genText)]) mr
     )
     [ Kenten <$> genSpan <*> Gen.maybe genText <*> sub,
       Color <$> genSpan <*> genText <*> sub,

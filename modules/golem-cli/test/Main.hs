@@ -16,6 +16,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
@@ -190,6 +191,7 @@ tests =
         doesFileExist (tmp </> "other/.DS_Store") >>= (@?= True),
       fmtCrTests,
       fmtTableTests,
+      fmtRubyTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,

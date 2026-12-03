@@ -19,6 +19,7 @@ module Golem.Project.Style.Read
     monoAlignValues,
     numberingValues,
     overhangOntoValues,
+    rubyAdjacentValues,
     pageBreakValues,
     placementValues,
     refPageValues,
@@ -89,6 +90,10 @@ monoAlignValues = ["center", "start"]
 groupAlignValues = ["1:2:1", "0:1:0", "center", "start"]
 baseSpacingValues = ["1:2:1", "0:1:0", "center"]
 overhangOntoValues = ["kana", "none"]
+
+-- | [composition.ruby] adjacent (root ADR 0511).
+rubyAdjacentValues :: [Text]
+rubyAdjacentValues = ["jukugo", "separate"]
 kinsokuValues = ["strict", "loose"]
 keepPartsValues = ["column", "page", "spread"]
 sideValues = ["outside", "left", "right"]

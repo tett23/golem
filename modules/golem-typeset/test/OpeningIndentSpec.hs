@@ -36,7 +36,7 @@ openingTable =
     ("“ first in a block of en", [txt "“a”"], Just "en", False),
     ("an empty paragraph", [], Nothing, False),
     ("「 first in a character style after an empty text", [txt "", CharStyle sp0 "em" [txt "「あ」"]], Nothing, True),
-    ("「 first in the base of ruby", [Ruby sp0 () [RubySegment [Text sp0 "「漢"] (Just "かん")]], Nothing, True),
+    ("「 first in the base of ruby", [Ruby sp0 () (rubyAnnotation [Text sp0 "「漢"] "かん")], Nothing, True),
     ("a line break first", [LineBreak sp0, txt "「あ」"], Nothing, False)
   ]
 

@@ -15,6 +15,7 @@ import CodeSpaceSpec (codeSpaceTests)
 import CodeStopSpec (codeStopTests)
 import ColumnWidthInvariantsSpec (columnWidthInvariantTests)
 import CombiningSpec (combiningTests)
+import RubyAdjacentSpec (rubyAdjacentTests)
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
 import Control.Monad (forM_)
 import Data.List (maximumBy, subsequences)
@@ -445,6 +446,7 @@ tests =
       tableCaptionTests,
       noteSplitTests,
       combiningTests,
+      rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,
       testGroup "kerning, tracking and baseline shift (docs/adr/0020)" characterFeatureTests,
       TrackingBoxesSpec.tests,
@@ -765,14 +767,14 @@ tests =
             let items = compose (defaultComposeEnv fs) "日本Golem語"
             [w | Glue w _ _ _ _ <- items, w > 0, w < filStretch] @?= [Sp (unSp fs `div` 4), Sp (unSp fs `div` 4)],
           testCase "ruby wider than its base overhangs, then widens the base" $ do
-            let seg base r = RubySegment [Text sp base] (Just r)
-                rubyW e segs = [w | Box w c <- fst (composeInlines e [sp0 "の", Ruby sp () segs, sp0 "の"]), boxKind c `elem` [KindRuby, KindGroupRuby]]
+            let seg base r = Ruby sp () (rubyAnnotation [Text sp base] r)
+                rubyW e segs = [w | Box w c <- fst (composeInlines e ([sp0 "の"] <> segs <> [sp0 "の"])), boxKind c `elem` [KindRuby, KindGroupRuby]]
                 env = (defaultComposeEnv fs) {ceRuby = (defaultRubyStyle fs) {rsOverhang = Sp (unSp fs `div` 2)}}
             rubyW env [seg "字" "じ"] @?= [fs] -- fits
             rubyW env [seg "字" "あいう"] @?= [fs] -- 1.5em reading: overhang absorbs it
             rubyW env [seg "字" "あいうえおか"] @?= [fs * 2] -- 3em: half an em overhangs each kana, the base widens
             -- mono ruby may break between bases
-            assertBool "mono" (any (\case Penalty 0 0 _ -> True; _ -> False) (fst (composeInlines env [Ruby sp () [seg "漢" "かん", seg "字" "じ"]]))),
+            assertBool "mono" (any (\case Penalty 0 0 _ -> True; _ -> False) (fst (composeInlines env [seg "漢" "かん", seg "字" "じ"]))),
           testCase "tate-chu-yoko and tcy numbers are one em boxes; Latin is rotated in vertical text" $ do
             let env = (defaultComposeEnv fs) {ceVertical = True}
                 boxes is = [(w, boxKind c) | Box w c <- fst (composeInlines env is)]
@@ -1511,26 +1513,26 @@ the heading role, a colour its swatch.
 rubyBaseTests :: [TestTree]
 rubyBaseTests =
   [ testCase "a character style in a group ruby base: the looks of the base and the width" $ do
-      let (looks, ws) = baseOf [rubyIn [([t "漢", CharStyle sp "h" [t "字"]], Just "か")]]
+      let (looks, ws) = baseOf [rubyIn [t "漢", CharStyle sp "h" [t "字"]] "か"]
       looks @?= [[outer, heading]]
       ws @?= [2200],
     testCase "no character style: every base character has the outer look, the width is as before" $ do
-      let (looks, ws) = baseOf [rubyIn [([t "漢字"], Just "か")]]
+      let (looks, ws) = baseOf [rubyIn [t "漢字"] "か"]
       looks @?= [[outer, outer]]
       ws @?= [2000],
     testCase "a colour in the base: the character has its swatch" $ do
-      let (looks, _) = baseOf [rubyIn [([t "漢", Color sp "red" [t "字"]], Just "かんじ")]]
+      let (looks, _) = baseOf [rubyIn [t "漢", Color sp "red" [t "字"]] "かんじ"]
       looks @?= [[outer, outer {lkColor = Just "red"}]],
     testCase "kenten in the base: the character's look is the look around it, without kenten" $ do
-      let (looks, _) = baseOf [rubyIn [([Kenten sp Nothing [t "漢"], t "字"], Just "かんじ")]]
+      let (looks, _) = baseOf [rubyIn [Kenten sp Nothing [t "漢"], t "字"] "かんじ"]
       looks @?= [[outer, outer]],
     testCase "root ADR 0379 I1: overlong jukugo readings regroup with all base looks" $ do
       let env' = env {ceRuby = rubyStyle R.AlignCenter}
-          items = fst (composeInlines env' [rubyIn [([CharStyle sp "h" [t "東"]], Just "ひ"), ([t "京"], Just "きょうと")], t "の"])
+          items = fst (composeInlines env' [rubyIn [CharStyle sp "h" [t "東"]] "ひ", rubyIn [t "京"] "きょうと", t "の"])
           grouped = [(boxKind c, bcText c, bcBaseLooks c) | Box _ c <- items, boxKind c `elem` [KindRuby, KindGroupRuby]]
       grouped @?= [(KindGroupRuby, "東京|ひきょうと", [heading, outer])],
     testCase "boxes other than ruby have no base looks" $ do
-      let items = fst (composeInlines env [t "前", rubyIn [([t "字"], Just "じ")], CharStyle sp "h" [t "後"], Tcy sp (TcyLiteral "12")])
+      let items = fst (composeInlines env [t "前", rubyIn [t "字"] "じ", CharStyle sp "h" [t "後"], Tcy sp (TcyLiteral "12")])
       [bcBaseLooks c | Box _ c <- items, boxKind c `notElem` [KindRuby, KindGroupRuby]] @?= [[], [], []]
   ]
   where
@@ -1545,7 +1547,7 @@ rubyBaseTests =
         }
     outer = ceLook env
     heading = outer {lkFace = "heading", lkLatinFace = "heading"}
-    rubyIn segs = Ruby sp () [RubySegment base r | (base, r) <- segs]
+    rubyIn base r = Ruby sp () (rubyAnnotation base r)
     baseOf is = unzip [(bcBaseLooks c, w) | Box w c <- fst (composeInlines env is), boxKind c `elem` [KindRuby, KindGroupRuby]]
 
 rubyStyle :: R.RubyAlign -> RubyStyle
@@ -1590,15 +1592,15 @@ kentenTests =
     testCase "a ruby base has no kenten, inside kenten or with kenten in it (golem-layout ADR 0011)" $ do
       let rubyLooks is = [map lkKenten (bcLook c : bcBaseLooks c) | Box _ c <- fst (composeInlines (defaultComposeEnv 1000) is), boxKind c `elem` [KindRuby, KindGroupRuby]]
           kentenIn = Kenten sp (Just "circle") [Text sp "漢"]
-      rubyLooks [Ruby sp () [RubySegment [kentenIn] (Just "かん")]] @?= [[Nothing, Nothing]]
-      rubyLooks [Kenten sp (Just "circle") [Ruby sp () [RubySegment [Text sp "漢"] (Just "かん")]]] @?= [[Nothing, Nothing]]
+      rubyLooks [Ruby sp () (rubyAnnotation [kentenIn] "かん")] @?= [[Nothing, Nothing]]
+      rubyLooks [Kenten sp (Just "circle") [Ruby sp () (rubyAnnotation [Text sp "漢"] "かん")]] @?= [[Nothing, Nothing]]
   ]
 
 rubyBoxes :: ComposeEnv -> [Inline] -> [(Sp, (Sp, Sp))]
 rubyBoxes env is = [(w, (bcEdgeStart c, bcEdgeEnd c)) | Box w c <- fst (composeInlines env is), boxKind c `elem` [KindRuby, KindGroupRuby]]
 
-rubyOf :: [(Text, Maybe Text)] -> Inline
-rubyOf segs = Ruby sp () [RubySegment [Text sp b] r | (b, r) <- segs]
+rubyOf :: Text -> Text -> Inline
+rubyOf b r = Ruby sp () (rubyAnnotation [Text sp b] r)
 
 -- | A box with edges (the overhang of a ruby).
 edgeBox :: Sp -> (Sp, Sp) -> Item
@@ -1678,23 +1680,23 @@ rubyTests =
       assert (increasing (rpBase r) && increasing (rpReading r))
       assert (last (rpBase r) + last base <= rpWidth r),
     testCase "a reading overhangs kana on both sides" $
-      rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf [("字", Just "あいう")], sp0 "の"] @?= [(1000, (250, 250))],
+      rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf "字" "あいう", sp0 "の"] @?= [(1000, (250, 250))],
     testCase "root ADR 0379 I1: disallowed neighbours constrain only their own side" $ do
-      rubyBoxes (defaultComposeEnv 1000) [sp0 "漢", rubyOf [("字", Just "あいう")], sp0 "の"] @?= [(1000, (0, 500))]
-      rubyBoxes (defaultComposeEnv 1000) [Kenten sp Nothing [sp0 "の"], rubyOf [("字", Just "あいう")], sp0 "の"] @?= [(1000, (0, 500))]
+      rubyBoxes (defaultComposeEnv 1000) [sp0 "漢", rubyOf "字" "あいう", sp0 "の"] @?= [(1000, (0, 500))]
+      rubyBoxes (defaultComposeEnv 1000) [Kenten sp Nothing [sp0 "の"], rubyOf "字" "あいう", sp0 "の"] @?= [(1000, (0, 500))]
       let none = (defaultComposeEnv 1000) {ceRuby = (defaultRubyStyle 1000) {rsOverhangOntoKana = False}}
-      map fst (rubyBoxes none [sp0 "の", rubyOf [("字", Just "あいう")], sp0 "の"]) @?= [1500],
+      map fst (rubyBoxes none [sp0 "の", rubyOf "字" "あいう", sp0 "の"]) @?= [1500],
     testCase "root ADR 0379 I1: jukugo regroups when the total reading is too wide and otherwise uses free space" $ do
-      map fst (rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf [("東", Just "とう"), ("京", Just "きょう")], sp0 "の"]) @?= [2000]
-      rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf [("東", Just "ひ"), ("京", Just "きょう")], sp0 "の"] @?= [(1000, (0, 0)), (1000, (250, 250))],
+      map fst (rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf "東" "とう", rubyOf "京" "きょう", sp0 "の"]) @?= [2000]
+      rubyBoxes (defaultComposeEnv 1000) [sp0 "の", rubyOf "東" "ひ", rubyOf "京" "きょう", sp0 "の"] @?= [(1000, (0, 0)), (1000, (250, 250))],
     testCase "root ADR 0379 I1: punctuation overhang uses actual room, not a half em for narrow glyphs" $ do
       let env = defaultComposeEnv 1000
           narrow = env {ceAdvance = \_ ch -> if ch == '。' then 1 / 2 else 1}
-          items e = rubyBoxes e [sp0 "。", rubyOf [("字", Just "あいう")], sp0 "漢"]
+          items e = rubyBoxes e [sp0 "。", rubyOf "字" "あいう", sp0 "漢"]
       items env @?= [(1000, (500, 0))]
       items narrow @?= [(1500, (0, 0))],
     testCase "a Latin reading is measured with the advances" $
-      map fst (rubyBoxes (defaultComposeEnv 1000) [rubyOf [("字", Just "abcde")]]) @?= [1250],
+      map fst (rubyBoxes (defaultComposeEnv 1000) [rubyOf "字" "abcde"]) @?= [1250],
     testCase "the edges of a box at the line start, inside and at the line end" $
       mapM_
         ( \prot -> do
@@ -2151,7 +2153,7 @@ codeTests =
       let style = rubyStyle R.AlignCenter
           env' = padEnv {ceRuby = style}
           expected = let p = placeRuby style MonoRuby [1000] [500, 500, 500] (0, 0) in (rpWidth p, (rpOverhang p, rpOverhang p))
-          ruby = Ruby sp () [RubySegment [Text sp "漢"] (Just "かんじ")]
+          ruby = Ruby sp () (rubyAnnotation [Text sp "漢"] "かんじ")
       rubyBoxes env' [ruby, CharStyle sp "code" [Text sp "ab"]] @?= [expected],
     testCase "inline code: the space between Japanese and code is as without a background, outside the padding" $ do
       let between name = [x | x <- fst (composeInlines padEnv [Text sp "漢", CharStyle sp name [Text sp "ab"], Text sp "字"]), not (isBox x)]

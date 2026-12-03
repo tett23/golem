@@ -37,7 +37,7 @@ tests =
         encodeInlines [l] @?= bytes
         decodeInlines bytes @?= Right [l],
       testCase "a link in the base of a ruby survives the CBOR round trip" $ do
-        let r = Ruby sp () [RubySegment [Link sp "https://example.com/" [Text sp "a"]] (Just "え")]
+        let r = Ruby sp () (rubyAnnotation [Link sp "https://example.com/" [Text sp "a"]] "え")
         decodeInlines (encodeInlines [r]) @?= Right [r],
       testCase "the form of a URL (G02125)" $ do
         mapM_
@@ -86,7 +86,7 @@ tests =
         validateInlines size [] [link [Note sp 1 Nothing (noteBody sp [])]] @?= [msg "note"]
         validateInlines size [] [link [Sidenote sp 1 Nothing (noteBody sp [])]] @?= [msg "sidenote"]
         validateInlines size [] [link [Cite sp [citeItem "k"]]] @?= [msg "cite"]
-        validateInlines size [] [link [Ruby sp () [RubySegment [Text sp "a"] (Just "b")], IndexMark sp (IndexEntry ["a"] ["a"] IndexPoint), CharStyle sp "url" [Text sp "a"]]] @?= [],
+        validateInlines size [] [link [Ruby sp () (rubyAnnotation [Text sp "a"] "b"), IndexMark sp (IndexEntry ["a"] ["a"] IndexPoint), CharStyle sp "url" [Text sp "a"]]] @?= [],
       testCase "a link in a note, and a line break inside a link" $ do
         let link = Link sp "https://example.com/"
         validateInlines size [] [Note sp 1 Nothing (noteBody sp [link [Text sp "a"]])] @?= []

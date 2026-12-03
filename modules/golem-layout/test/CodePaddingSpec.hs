@@ -97,7 +97,7 @@ codePaddingTests =
         let marked = [txt "あ", IR.CharStyle sp "code" [txt " ", IR.Note sp 1 Nothing (IR.noteBody sp [txt "n"]), txt " "], txt "い"]
         [(bcPadStart c, bcPadEnd c) | Box _ c <- itemsIn env marked, boxKind c == KindNoteMark] @?= [(quarter, quarter)],
       testCase "D1, D2: ruby after a space of code takes no padding, nor does anything else" $ do
-        let ruby = IR.Ruby sp () [IR.RubySegment [IR.Text sp "漢"] (Just "かん")]
+        let ruby = IR.Ruby sp () (IR.rubyAnnotation [IR.Text sp "漢"] "かん")
         [(bcPadStart c, bcPadEnd c) | Box _ c <- itemsIn env [txt "あ", IR.CharStyle sp "code" [txt " ", ruby, txt " "], txt "い"], bcPadStart c /= 0 || bcPadEnd c /= 0] @?= [],
       testCase "D3: code of spaces only has no padding" $ do
         pads env [txt "あ", code " ", txt "い"] @?= [("あ", 0, 0), ("い", 0, 0)]

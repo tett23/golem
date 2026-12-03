@@ -61,7 +61,9 @@ data Ctx = Ctx
     -- | whether the captions of tables are after them, [tables] caption-position (docs/adr/0262)
     cTableCaptionBelow :: Bool,
     cNoteCitationContext :: !(Maybe NoteCitationContext),
-    cDocumentIndex :: Int
+    cDocumentIndex :: Int,
+    -- | [composition.ruby] adjacent: how adjacent rubies are written (root ADR 0511)
+    cRubyAdjacent :: RubyAdjacent
   }
 
 {- | The markers of [lists] (golem-driver ADR 0013): the bullets and the
@@ -81,15 +83,15 @@ line break (Nothing is body; docs/adr ADR 0006, 0014, 0049). The notes of a chap
 after a title (golem-driver ADR 0026). @captionBelow@ puts the captions of
 tables after them (docs/adr/0262).
 -}
-renderText :: Text -> Text -> Bool -> (FileId -> Maybe Text -> (Int, Int)) -> TextLists -> Bool -> Map Text [EntryPart] -> TextVariant -> FileTable -> Book -> [(FilePath, Text)]
-renderText lang numberDefault dev firstLine lists captionBelow bib variant ft book =
+renderText :: Text -> Text -> Bool -> (FileId -> Maybe Text -> (Int, Int)) -> TextLists -> Bool -> Map Text [EntryPart] -> RubyAdjacent -> TextVariant -> FileTable -> Book -> [(FilePath, Text)]
+renderText lang numberDefault dev firstLine lists captionBelow bib adjacent variant ft book =
   [ (replaceExtension (fromMaybe "unknown" (lookupPath fid ft)) "txt", file (ctxOf docIndex fid) d (if isLast then chapter else []))
   | chapter <- indexedChapters,
     (isLast, (docIndex, d@(Document fid _))) <- zip (map (== length chapter) [1 ..]) chapter
   ]
   where
     indexedChapters = snd (mapAccumL (\k ds -> (k + length ds, zip [k ..] ds)) 0 (bookChapters book))
-    ctxOf docIndex fid = Ctx variant lang numberDefault book dev (firstLine fid) False lists bib 0 captionBelow Nothing docIndex
+    ctxOf docIndex fid = Ctx variant lang numberDefault book dev (firstLine fid) False lists bib 0 captionBelow Nothing docIndex adjacent
 
 {- | The blocks of a file, an empty line between two; blank lines add
 their empty lines between two blocks, and nothing before the first
@@ -232,12 +234,17 @@ block c ind (Block sp _ _ body) = case body of
       T.concat ["\n※" <> T.pack (show n) <> " " <> T.intercalate "\n" [inlines context xs | (context, xs) <- noteContexts c SidenoteChannel noteSpan n (noteParagraphs nb)] | (_, noteSpan, n, nb) <- inlineSidenotes is]
 
 inlines :: Ctx -> [InlineF r] -> Text
-inlines c = T.concat . map (uncurry inline) . inlineContexts c
+inlines c = T.concat . map one . rubyRuns (cRubyAdjacent c) snd . inlineContexts c
+  where
+    -- a run of adjacent rubies is written as one ruby of its segments (root ADR 0511)
+    one = \case
+      Left (context, x) -> inline context x
+      Right run -> ruby [(context, a) | ((context, _), _, a) <- run]
 
 inline :: Ctx -> InlineF r -> Text
 inline c = \case
   Text _ t -> t
-  Ruby _ _ segs -> ruby c segs
+  Ruby _ _ a -> ruby [(c, a)]
   Kenten _ _ xs -> inlines c xs
   Color _ _ xs -> inlines c xs
   CharStyle _ _ xs -> inlines c xs
@@ -281,20 +288,15 @@ inline c = \case
   -- the phrase alone (root ADR 0491)
   Distribute _ _ xs -> inlines c xs
 
-{- | Ruby as 「対象（読み）」. Consecutive segments with readings are joined;
-segments without a reading are written as they are.
+{- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
+the readings joined. A run with a reading on the other side writes each
+ruby with its readings.
 -}
-ruby :: Ctx -> [RubySegment] -> Text
-ruby c segs
-  | any (isJust . rsOtherReading) segs =
-      T.concat [inlines context (rsBase seg) <> maybe "" (\t -> "（" <> t <> "）") (rsReading seg) <> maybe "" (\t -> "（" <> t <> "）") (rsOtherReading seg) | (context, seg) <- zip (map fst (arrayContexts c (map rsBase segs))) segs]
-ruby c segments = go (zip (map fst (arrayContexts c (map rsBase segments))) segments)
-  where
-    go [] = ""
-    go segs@((_, RubySegment _ (Just _)) : _) =
-      let (withR, rest) = span (\(_, RubySegment _ r) -> isJust r) segs
-       in T.concat [inlines context b | (context, RubySegment b _) <- withR] <> "（" <> T.concat [r | (_, RubySegment _ (Just r)) <- withR] <> "）" <> go rest
-    go ((context, RubySegment b Nothing) : rest) = inlines context b <> go rest
+ruby :: [(Ctx, RubyAnnotation)] -> Text
+ruby run
+  | any (isJust . raOtherReading . snd) run =
+      T.concat [inlines context (raBase a) <> "（" <> raReading a <> "）" <> maybe "" (\t -> "（" <> t <> "）") (raOtherReading a) | (context, a) <- run]
+  | otherwise = T.concat [inlines context (raBase a) | (context, a) <- run] <> "（" <> T.concat (map (raReading . snd) run) <> "）"
 
 -- These offsets are structural and pure: retries never consume a counter.
 inlineContexts :: Ctx -> [InlineF r] -> [(Ctx, InlineF r)]

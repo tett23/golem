@@ -115,7 +115,8 @@ styleSchema =
                 ("base-spacing", enum baseSpacingValues),
                 ("overhang", dim),
                 ("overhang-onto", enum overhangOntoValues),
-                ("reading-style", ref CharStyles)
+                ("reading-style", ref CharStyles),
+                ("adjacent", enum rubyAdjacentValues)
               ]
           ),
           ("kenten", enum kentenShapeNames),

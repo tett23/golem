@@ -69,7 +69,7 @@ txt = Text (at 0)
 
 -- | The one text file of a book, as the given variant and profile.
 renderWith :: Bool -> TextVariant -> Book -> [(FilePath, Text)]
-renderWith dev variant = renderText "ja" "kanji" dev (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty variant ft
+renderWith dev variant = renderText "ja" "kanji" dev (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo variant ft
 
 horizontal, vertical :: Book -> [(FilePath, Text)]
 horizontal = renderWith False Horizontal
@@ -86,7 +86,7 @@ ft2 :: FileTable
 -- | a.gm and b.gm with one note each, in the chapters given.
 twoFiles :: Text -> Int -> Int -> [Int] -> [(FilePath, Text)]
 twoFiles lang na nb chapters =
-  renderText lang "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty Horizontal ft2 $
+  renderText lang "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo Horizontal ft2 $
     (bookOf [])
       { bookDocs =
           [ Document fid [para 0 [txt "甲", Note (at 1) na Nothing (noteBody (at 1) [txt "注甲。"])]],
@@ -111,18 +111,18 @@ tests =
     testCase "files after the chapters the manifest gives are each a chapter of their own" $
       let (fidC, ft3) = registerFile "chapters/c.gm" ft2
           noted f n t = Document f [Block (mkSpan f 0 1) Nothing Nothing (Paragraph Nothing [txt t, Note (mkSpan f 1 2) n Nothing (noteBody (mkSpan f 1 2) [txt ("注" <> t)])])]
-       in renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty Horizontal ft3 ((bookOf []) {bookDocs = [noted fid 1 "甲", noted fidB 2 "乙", noted fidC 3 "丙"], bookChapterOf = [0]})
+       in renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo Horizontal ft3 ((bookOf []) {bookDocs = [noted fid 1 "甲", noted fidB 2 "乙", noted fidC 3 "丙"], bookChapterOf = [0]})
             @?= [("chapters/a.txt", "甲*1\n\n注\n*1 注甲\n"), ("chapters/b.txt", "乙*2\n\n注\n*2 注乙\n"), ("chapters/c.txt", "丙*3\n\n注\n*3 注丙\n")],
     testCase "the title of the notes is 注 for any language that starts with ja, in any case" $
       [lookup "chapters/b.txt" (twoFiles lang 1 1 [0, 1]) | lang <- ["JA", "ja-JP"]]
         @?= replicate 2 (Just "乙*1\n\n注\n*1 注乙。\n"),
     testCase "the last file of a chapter with no text of its own has the title and the notes only" $
-      renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty Horizontal ft2 ((bookOf []) {bookDocs = [Document fid [para 0 [txt "甲", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注甲。"])]], Document fidB []], bookChapterOf = [0, 0]})
+      renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo Horizontal ft2 ((bookOf []) {bookDocs = [Document fid [para 0 [txt "甲", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注甲。"])]], Document fidB []], bookChapterOf = [0, 0]})
         @?= [("chapters/a.txt", "甲*1\n"), ("chapters/b.txt", "注\n*1 注甲。\n")],
     testCase "the file is named after the source with .txt and ends with one newline" $
       horizontal (bookOf [para 0 [txt "本文。"]]) @?= [("chapters/a.txt", "本文。\n")],
     testCase "the first line and the lines after a line break have their own indents (docs/adr ADR 0049)" $ do
-      let indented ns = only (renderText "ja" "kanji" False (const (const ns)) (TextLists (pure "・") Nothing Nothing) False Map.empty Horizontal ft (bookOf [para 0 [txt "一行目", LineBreak (at 1), txt "二行目"]]))
+      let indented ns = only (renderText "ja" "kanji" False (const (const ns)) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo Horizontal ft (bookOf [para 0 [txt "一行目", LineBreak (at 1), txt "二行目"]]))
       indented (1, 0) @?= "　一行目\n二行目\n"
       indented (1, 1) @?= "　一行目\n　二行目\n",
     testCase "a link: the text and the URL in full-width parentheses; the URL alone when the text is the URL (docs/adr ADR 0182)" $ do
@@ -182,14 +182,18 @@ tests =
     testGroup
       "ruby is base（reading）"
       [ testCase "root ADR 0379 I1: both readings remain in text output" $
-          let seg = (RubySegment [Text (at 1) "漢"] (Just "かん")) {rsOtherReading = Just "Kan", rsOptions = defaultRubyOptions {roSide = RubyBoth}}
-           in only (horizontal (bookOf [para 0 [Ruby (at 1) () [seg]]])) @?= "漢（かん）（Kan）\n",
+          let seg = RubyAnnotation [Text (at 1) "漢"] "かん" (Just "Kan") defaultRubyOptions
+           in only (horizontal (bookOf [para 0 [Ruby (at 1) () seg]])) @?= "漢（かん）（Kan）\n",
         testCase "group ruby" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢字"] (Just "かんじ")]]])) @?= "漢字（かんじ）\n",
-        testCase "mono ruby joins the readings of consecutive segments" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "漢"] (Just "かん"), RubySegment [Text (at 2) "字"] (Just "じ")]]])) @?= "漢字（かんじ）\n",
-        testCase "partial ruby writes the segments without a reading as they are" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () [RubySegment [Text (at 1) "お"] Nothing, RubySegment [Text (at 2) "父"] (Just "とう"), RubySegment [Text (at 3) "さん"] Nothing]]])) @?= "お父（とう）さん\n"
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (rubyAnnotation [Text (at 1) "漢字"] "かんじ")]])) @?= "漢字（かんじ）\n",
+        testCase "root ADR 0511 I4: adjacent rubies join their readings" $
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (rubyAnnotation [Text (at 1) "漢"] "かん"), Ruby (at 2) () (rubyAnnotation [Text (at 2) "字"] "じ")]])) @?= "漢字（かんじ）\n",
+        testCase "root ADR 0511: the characters around a ruby are outside it" $
+          only (horizontal (bookOf [para 0 [Text (at 1) "お", Ruby (at 2) () (rubyAnnotation [Text (at 2) "父"] "とう"), Text (at 3) "さん"]])) @?= "お父（とう）さん\n",
+        testCase "root ADR 0511 I5: separate writes adjacent rubies one by one" $
+          only (renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentSeparate Horizontal ft (bookOf [para 0 [Ruby (at 1) () (rubyAnnotation [Text (at 1) "漢"] "かん"), Ruby (at 2) () (rubyAnnotation [Text (at 2) "字"] "じ")]])) @?= "漢（かん）字（じ）\n",
+        testCase "root ADR 0511 I6: rubies not next to each other are written one by one" $
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (rubyAnnotation [Text (at 1) "漢"] "かん"), Text (at 2) "・", Ruby (at 3) () (rubyAnnotation [Text (at 3) "字"] "じ")]])) @?= "漢（かん）・字（じ）\n"
       ],
     testCase "kenten, colour and character styles write only their content" $
       let book = bookOf [para 0 [Kenten (at 1) Nothing [txt "傍点"], Color (at 2) "accent" [txt "色"], CharStyle (at 3) "strong" [txt "強調"]]]
@@ -206,7 +210,7 @@ tests =
           only (vertical (bookOf [para 0 [Number (at 1) 2026 (Just StyleKanjiDigits)]])) @?= "二〇二六\n",
         -- golem-parser ADR 0011
         testCase "vertical = auto: kanji, as plain text has no tate-chu-yoko" $ do
-          let num def variant n = only (renderText "ja" def False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty variant ft (bookOf [para 0 [Number (at 1) n Nothing]]))
+          let num def variant n = only (renderText "ja" def False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentJukugo variant ft (bookOf [para 0 [Number (at 1) n Nothing]]))
           num "auto" Vertical 9 @?= "九\n"
           num "auto" Vertical 99 @?= "九十九\n"
           num "auto" Vertical 100 @?= "百\n"
@@ -246,7 +250,7 @@ tests =
     testCase "a table with a caption: the number, the separator and the caption a line before the rows, or after them below (docs/adr/0262)" $ do
       let t = (plainTable [] [[txt "名前"], [txt "値"]] [[[txt "a"], [txt "1"]]]) {tableCaption = Just [txt "題目"]}
           book = (bookOf [Block (at 0) Nothing Nothing (TableBlock t)]) {bookTables = Map.fromList [(at 0, "表1-1")]}
-          belowCaption = renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) True Map.empty Horizontal ft
+          belowCaption = renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) True Map.empty RubyAdjacentJukugo Horizontal ft
       only (horizontal book) @?= "表1-1　題目\n名前\t値\na\t1\n"
       only (belowCaption book) @?= "名前\t値\na\t1\n表1-1　題目\n"
       -- without a number, the caption alone

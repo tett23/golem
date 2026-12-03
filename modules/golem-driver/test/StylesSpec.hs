@@ -77,7 +77,7 @@ regexStyleTests =
         assertBool (T.unpack p1) ("第<span class=\"cs-n\">12</span>章" `T.isInfixOf` p1)
         assertBool (T.unpack p2) ("第12章" `T.isInfixOf` p2),
     testCase "PDF: vertical, a match inside a ruby base is set and the reading drawn" $ do
-      content <- miniPdf fakeProvider True (pdfStyle <> "\n" <> regexStyle) "[ruby: 東京12|とうきょう]へ\n" [] >>= fmap BS.concat . inflateAll
+      content <- miniPdf fakeProvider True (pdfStyle <> "\n" <> regexStyle) "[ruby とうきょう: 東京12]へ\n" [] >>= fmap BS.concat . inflateAll
       let ds = drawnGlyphs content
           sizesOf c = nub [dSize d | d <- ds, dGlyph d == fromEnum c]
       (sizesOf 'と', sizesOf '東', sizesOf '1', sizesOf '2') @?= (["4.6063"], ["9.2126"], ["9.2126"], ["9.2126"])
@@ -90,7 +90,7 @@ regexStyleTests =
           assertBool ("と at y " <> show (ry - rs, ry) <> " overlaps 東 at y " <> show (by - bs, by)) (ry - rs < by && by - bs < ry)
         other -> assertFailure (show other)
       -- a ruby whose whole base matches is wrapped as a whole and takes the look
-      whole <- miniPdf fakeProvider True (pdfStyle <> "\n" <> regexStyle) "[ruby: 12|じゅうに]へ\n" [] >>= fmap BS.concat . inflateAll
+      whole <- miniPdf fakeProvider True (pdfStyle <> "\n" <> regexStyle) "[ruby じゅうに: 12]へ\n" [] >>= fmap BS.concat . inflateAll
       let runs = strokeRuns whole
       -- 13Q / 60 for the Latin base, its reading at half the size / 80; へ is not stroked
       (widthsOf '2' runs, widthsOf 'じ' runs, widthsOf 'へ' runs) @?= ([Just "0.1535"], [Just "0.0576"], [Nothing])

@@ -51,6 +51,7 @@ test-suite golem-cli-test
   other-modules:    Golem.Cli.BuildCommand
                     CffRandomSpec
                     CommandsSpec
+                    FmtRubySpec
                     FmtTableSpec
                     KinsokuSpec
                     LocaleSpec

@@ -2083,7 +2083,7 @@ inlinesReferToPage = any $ \case
   Ref _ RefPage _ -> True
   Resolved _ _ _ is -> inlinesReferToPage is
   Distribute _ _ is -> inlinesReferToPage is
-  Ruby _ _ segs -> any (inlinesReferToPage . rsBase) segs
+  Ruby _ _ a -> inlinesReferToPage (raBase a)
   Kenten _ _ is -> inlinesReferToPage is
   Color _ _ is -> inlinesReferToPage is
   CharStyle _ _ is -> inlinesReferToPage is

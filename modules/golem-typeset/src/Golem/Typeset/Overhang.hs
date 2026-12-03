@@ -14,6 +14,7 @@ module Golem.Typeset.Overhang
   )
 where
 
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Golem.Doc.IR (RubyOptions (..), RubySide (..))
 import Golem.Layout.Japanese (BoxKind (..), boxKind, clusters)
@@ -76,9 +77,10 @@ lineOverhang vertical h central l = maximum (0 : concatMap boxOverhang (lineItem
                   opts = lkRubyOptions look
                   rsize = lkSize (readingLook look)
                   plain = rubyOverhang vertical h big rsize (lkBaselineShift look)
-                  marked = any (/= Nothing) (roReadingKenten opts)
+                  -- the marks of the reading before the base, that on the other side of one after it (root ADR 0511)
+                  marked = any (/= Nothing) (if roSide opts == RubyAfter then roOtherKenten opts else roReadingKenten opts)
                   extra = if marked then Sp (unSp rsize `div` 2) else 0
-               in [plain + extra | roSide opts /= RubyAfter]
+               in [plain + extra | roSide opts /= RubyAfter || isJust (lkRubyOtherReading look)]
         KindKenten
           | Just _ <- lkKenten (bcLook c) ->
               let look = bcLook c
