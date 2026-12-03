@@ -108,6 +108,7 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..))
+import Golem.Project.Style.Resolve (TableRules)
 import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), Composition (..), Dim (..), Grid (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStyleDef (..), ParagraphSpacing (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), SidenoteStyle (..), Style (..), charStyle, defaultAkiSetName, dimToSp, endnoteStyle, listBullets, paraStyle, resolvedParagraphSpacing)
 import Golem.Svg qualified as S
 import Golem.Syntax
@@ -344,13 +345,20 @@ data FigurePart = FigurePart
 {- | A table by its first line (golem-driver ADR 0031): its width, the
 height a of its ink above the baseline and the depth d below it, and the
 grid lines of its rows. The writer fills a and d from the glyphs it
-draws in the cells; the layout leaves them 0.
+draws in the cells; the layout leaves them 0. The rules of its table
+style, the start and the width of each column from the start of the
+line, the gap between the columns, and the last grid line of each body
+row from its first line (root ADR 0526).
 -}
 data TableGeometry = TableGeometry
   { tgWidth :: !Sp,
     tgAscent :: !Sp,
     tgDescent :: !Sp,
-    tgLines :: !Int
+    tgLines :: !Int,
+    tgRules :: !TableRules,
+    tgColumns :: ![(Sp, Sp)],
+    tgColumnGap :: !Sp,
+    tgRowEnds :: ![Int]
   }
   deriving stock (Eq, Show)
 

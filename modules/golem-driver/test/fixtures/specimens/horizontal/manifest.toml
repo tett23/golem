@@ -11,6 +11,7 @@ chapters = [
   "chapters/08-rule-styles.gm",
   "chapters/09-figures.gm",
   "chapters/10-boxes.gm",
+  "chapters/11-table-styles.gm",
 ]
 bibliography = ["references.json"]
 

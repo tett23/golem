@@ -601,9 +601,30 @@ CalRGB は三つの成分が等しいとき、Lab は a* と b* がともに 0 �
 |:---|:---|
 | [code: number] | 表番号の書式です。[code: {n}] などの差し込みを必ず含めます。既定は [code: "表{chapter}-{n}"] で、「表2-1」のように組みます。 |
 | [code: caption-position] | 表のキャプションを置く側です。[code: "above"]（横組みでは上、縦組みでは右）か [code: "below"]（横組みでは下、縦組みでは左）を書きます。既定は [code: "above"] です。 |
+| [code: table-style] | [code: @table-style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
 
 キャプションの位置は本ごとに一つで、表ごとには変えられません。
 PDF では、上のキャプションは見出しの行と本体の最初の行と、下のキャプションは本体の最後の行と、同じページに置きます。
+
+@nonumber
+## [code: \[table-styles.名前\]]
+
+表の罫を決める表のスタイルです（第[ref-number markup]章「表の罫」）。
+名前は段落スタイルの名前と同じ形で書きます。
+組み込みの [code: default] は、書いたキーだけを上書きします。
+罫の値は、線のスタイルの名前、線のスタイルのキー（[code: weight]、[code: color]、[code: style]、[code: dash]、[code: gap]）を書いた表、[code: false] のどれかです。
+
+| キー | 意味 |
+|:---|:---|
+| [code: frame-before] | 表の始まり（横組みの上、縦組みの右）の罫です。[code: default] は 0.6pt の実線です。 |
+| [code: frame-after] | 表の終わり（横組みの下、縦組みの左）の罫です。[code: default] は 0.6pt の実線です。 |
+| [code: frame-start] | 行の始まりの側の縁（横組みの左、縦組みの上）の罫です。[code: default] は引きません。 |
+| [code: frame-end] | 行の終わりの側の縁（横組みの右、縦組みの下）の罫です。[code: default] は引きません。 |
+| [code: header] | 見出しの行の下の罫です。[code: default] は 0.3pt の実線です。 |
+| [code: rows] | 本体の行と行のあいだの罫です。[code: default] は引きません。 |
+| [code: columns] | 列と列のあいだの罫です。[code: default] は引きません。 |
+
+二重線と三重線の最初の線は、表の縁の罫では表の外側に、[code: header] と [code: rows] では表の始まりの側に、[code: columns] では行の始まりの側に引きます。
 
 @nonumber
 ## [code: \[code\]] と [code: \[code.colors\]]

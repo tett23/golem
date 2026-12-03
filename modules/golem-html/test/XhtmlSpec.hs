@@ -63,6 +63,8 @@ cfg0 =
       hcSidenoteFace = noFace,
       hcTableFaces = Map.empty,
       hcTableCaptionBelow = False,
+      hcTableStyle = "default",
+      hcTableRules = Map.empty,
       hcFigureCaptionPosition = FigCaptionBelow,
       hcFigureCaptionAlign = FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
@@ -1121,6 +1123,34 @@ blockTests =
       let cfg = cfg0 {hcTableFaces = Map.fromList [("table", Face Nothing (Just "0.8em")), ("small", Face Nothing (Just "0.7em"))]}
       cssLines "table" cfg @?= ["table.ps-small th, table.ps-small td { font-size: 0.7em; }", "table:not([class]) th, table:not([class]) td { font-size: 0.8em; }"]
       cssLines "table" cfg0 {hcTableFaces = Map.fromList [("table", noFace)]} @?= [],
+    testCase "root ADR 0526: a table of a table style but default has its class, after that of its paragraph style" $ do
+      let t = plainTable [AlignDefault] [[txt "a"]] []
+          first' c b = take 1 (T.lines (bodyA c (bookOf [Block (at 0) Nothing Nothing (TableBlock b)])))
+      first' cfg0 t {tableStyleName = Just "grid"} @?= ["<table class=\"table-style-grid\">"]
+      first' cfg0 t {tableStyleName = Just "grid", tableStyle = Just "small"} @?= ["<table class=\"ps-small table-style-grid\">"]
+      first' cfg0 t {tableStyleName = Just "default"} @?= ["<table>"]
+      first' cfg0 {hcTableStyle = "grid"} t @?= ["<table class=\"table-style-grid\">"]
+      first' cfg0 {hcTableStyle = "grid"} t {tableStyleName = Just "default"} @?= ["<table>"],
+    testCase "root ADR 0526: style.css writes the rules of each table style the tables use, in logical properties, and of default when it is written" $ do
+      let rules = HtmlTableRules "none" "0.6pt solid" "none" "none" "0.3pt solid" "none" "0.3pt dashed rgb(255, 0, 0)"
+          cfg = cfg0 {hcTableRules = Map.fromList [("grid", rules), ("unused", rules)]}
+          t = (plainTable [AlignDefault] [[txt "a"]] []) {tableStyleName = Just "grid"}
+          sheet c = T.lines (siteCss (renderXhtml c ft (bookOf [Block (at 0) Nothing Nothing (TableBlock t)])))
+      filter (T.isPrefixOf "table.table-style-") (sheet cfg)
+        @?= [ "table.table-style-grid { border-collapse: collapse; border-block-start: none; border-block-end: 0.6pt solid; border-inline-start: none; border-inline-end: none; }",
+              "table.table-style-grid > thead > tr > th { border-block-end: 0.3pt solid; }",
+              "table.table-style-grid > tbody > tr + tr > td { border-block-start: none; }",
+              "table.table-style-grid th + th, table.table-style-grid td + td { border-inline-start: 0.3pt dashed rgb(255, 0, 0); }"
+            ]
+      filter (T.isPrefixOf "table {") (sheet cfg) @?= []
+      filter (T.isPrefixOf "table {") (sheet cfg {hcTableRules = Map.fromList [("default", rules)]}) @?= ["table { border-collapse: collapse; border-block-start: none; border-block-end: 0.6pt solid; border-inline-start: none; border-inline-end: none; }"],
+    testCase "root ADR 0526 I1: without table styles style.css has no rules of tables" $
+      filter (T.isInfixOf "border") (T.lines (siteCss (renderXhtml cfg0 ft (bookOf [Block (at 0) Nothing Nothing (TableBlock (plainTable [AlignDefault] [[txt "a"]] []))])))) @?= [],
+    testCase "root ADR 0526: the face of the built-in table goes to a table whose only class is its table style" $ do
+      let cfg = cfg0 {hcTableFaces = Map.fromList [("table", Face Nothing (Just "0.8em"))]}
+          t = (plainTable [AlignDefault] [[txt "a"]] []) {tableStyleName = Just "grid"}
+      filter (T.isInfixOf "table-style") (T.lines (siteCss (renderXhtml cfg ft (bookOf [Block (at 0) Nothing Nothing (TableBlock t)]))))
+        @?= ["table[class^=\"table-style-\"] th, table[class^=\"table-style-\"] td { font-size: 0.8em; }"],
     testCase "a numbered list starts at the number of its first item; a later number is the value of its item" $
       bodyA cfg0 (bookOf [Block (at 0) Nothing Nothing (OrderedList [ListItem (Just 3) [para 1 [txt "三"]], ListItem Nothing [para 2 [txt "四"]], ListItem (Just 7) [para 3 [txt "七"]]])])
         @?= "<ol start=\"3\">\n<li>三</li>\n<li>四</li>\n<li value=\"7\">七</li>\n</ol>\n",

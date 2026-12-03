@@ -9,6 +9,7 @@ module Golem.Driver.Html
     htmlAnonymousStyle,
     anonymousValues,
     htmlRule,
+    htmlTableRules,
     htmlFeatures,
     rubyAlignCss,
     cssLength,
@@ -33,8 +34,8 @@ import Golem.Project.Feature
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Checks (fitCharacters)
 import Golem.Project.Style.Local (LocalValue (..), anonymousParaDef)
-import Golem.Project.Style.Resolve (charStyleBackground)
-import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), DecorationSpec (..), Dim (..), Grid (..), GridAlignment (..), Kerning (..), LineBreaks (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleName, builtinParaStyles, charStyle, dimToSp, hasBox, headingParaName, headingParaStyle, isCodeCharStyle, pageBindingRight, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
+import Golem.Project.Style.Resolve (TableRules (..), charStyleBackground)
+import Golem.Project.Style.Types (BoxSide (..), CharStyleDef (..), DecorationSpec (..), Dim (..), Grid (..), GridAlignment (..), Kerning (..), LineBreaks (..), LineStyleDef (..), OpeningIndent (..), Page (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ParagraphSpacing (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), borderStyleName, builtinParaStyles, charStyle, dimToSp, hasBox, headingParaName, headingParaStyle, isCodeCharStyle, pageBindingRight, paraStyle, resolvedParagraphPitch, resolvedParagraphSpacing)
 
 -- | The character styles of a style, resolved for CSS (docs/adr ADR 0005).
 htmlCharStyles :: Style -> Map Text HtmlCharStyle
@@ -215,6 +216,32 @@ alignDecls bindingRight = \case
   -- every line spread between its characters, the last too (root ADR 0491)
   ParaDistributed -> ["text-align: justify", "text-align-last: justify", "text-justify: inter-character"]
 
+{- | A line as a CSS border (golem-driver ADR 0028, root ADR 0526): its
+weight in pt, its style as one of the border styles of CSS (solid and
+wavy as solid, the styles of several lines as double, dashed, dotted and
+japanese-dots as dotted) and its swatch as its RGB; a line without a
+colour takes the colour of the text.
+-}
+cssBorder :: Style -> LineStyleDef -> Text
+cssBorder style ls =
+  let border = case lsdStyle ls of
+        RuleSolid -> "solid"
+        RuleMulti _ -> "double"
+        RuleDashed _ _ -> "dashed"
+        RuleDotted _ -> "dotted"
+        RuleJapaneseDots _ -> "dotted"
+        RuleWavy -> "solid"
+      colour = case lsdColor ls >>= (`Map.lookup` stSwatches style) of
+        Just (Swatch cmyk) -> let (cr, cg, cb) = cmykToRgb cmyk in " rgb(" <> T.pack (show cr) <> ", " <> T.pack (show cg) <> ", " <> T.pack (show cb) <> ")"
+        Nothing -> ""
+   in cssLength (Abs (lsdWeight ls)) <> " " <> border <> colour
+
+-- | The rules of a table style as CSS borders, none for a rule not drawn (root ADR 0526).
+htmlTableRules :: Style -> TableRules -> HtmlTableRules
+htmlTableRules style r =
+  let b f = maybe "none" (cssBorder style) (f r)
+   in HtmlTableRules (b trFrameBefore) (b trFrameAfter) (b trFrameStart) (b trFrameEnd) (b trHeader) (b trRows) (b trColumns)
+
 {- | A rule of a paragraph style or a heading for CSS (golem-driver ADR
 0027, 0028, 0035): zw of the length and the indents as em, the line style as one of the border styles of CSS
 and the swatch as its RGB; a rule without a colour takes the colour of
@@ -230,16 +257,6 @@ htmlRule style r =
       width = case rsLength r of
         Just l -> Just (cssLength l)
         Nothing -> if isJust start || isJust end then Nothing else Just "100%"
-      border = case rsStyle r of
-        RuleSolid -> "solid"
-        RuleMulti _ -> "double"
-        RuleDashed _ _ -> "dashed"
-        RuleDotted _ -> "dotted"
-        RuleJapaneseDots _ -> "dotted"
-        RuleWavy -> "solid"
-      colour = case rsColor r >>= (`Map.lookup` stSwatches style) of
-        Just (Swatch cmyk) -> let (cr, cg, cb) = cmykToRgb cmyk in " rgb(" <> T.pack (show cr) <> ", " <> T.pack (show cg) <> ", " <> T.pack (show cb) <> ")"
-        Nothing -> ""
       {- the spaces between the rule and the text (golem-driver ADR 0035): zw
       is a character of the size of the grid, in pt, or rem without one -}
       gridSize = case stPage style >>= pageGrid of
@@ -255,7 +272,7 @@ htmlRule style r =
         { hrWidth = width,
           hrStartIndent = start,
           hrEndIndent = end,
-          hrBorder = cssLength (Abs (rsWeight r)) <> " " <> border <> colour,
+          hrBorder = cssBorder style (LineStyleDef (rsWeight r) (rsColor r) (rsStyle r)),
           hrOuter = space (rsSpaceBefore r),
           hrInner = space (rsSpaceAfter r)
         }

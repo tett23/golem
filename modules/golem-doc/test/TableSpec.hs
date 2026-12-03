@@ -32,7 +32,8 @@ full =
       tableNoNumber = True,
       tableStyle = Just "small-table",
       tableHeader = [[Text sp "形式"], [Text sp "用途"]],
-      tableRows = [[[Text sp "PDF"], [Text sp "印刷"]]]
+      tableRows = [[[Text sp "PDF"], [Text sp "印刷"]]],
+      tableStyleName = Nothing
     }
 
 docOf :: Table -> Document
@@ -51,6 +52,19 @@ tests =
         let widths = full {tableWidths = [ColumnAuto, columnAbsolute 655360]}
         decodeDocument (encodeDocument (docOf widths)) @?= Right (docOf widths)
         decodeDocument (encodeDocument (docOf (plainTable [AlignDefault] [[]] []))) @?= Right (docOf (plainTable [AlignDefault] [[]] [])),
+      testCase "root ADR 0526 I1: a table without the name of a table style is the seven fields as before" $ do
+        let encoded = encodeDocument (docOf full)
+            spT = TList [TInt 0, TInt 0, TInt 1]
+            seven = TList [TInt 14, TList [TList [TInt 0], TList [], TNull, TBool False, TNull, TList [TList []], TList []]]
+        decodeDocument encoded @?= Right (docOf full)
+        encodeDocument (docOf (plainTable [AlignDefault] [[]] [])) @?= toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, seven]]])),
+      testCase "root ADR 0526: the name of a table style is an eighth field a plugin may leave out" $ do
+        let named = full {tableStyleName = Just "grid"}
+            spT = TList [TInt 0, TInt 0, TInt 1]
+            eight = TList [TInt 14, TList [TList [TInt 0], TList [], TNull, TBool False, TNull, TList [TList []], TList [], TString "grid"]]
+        decodeDocument (encodeDocument (docOf named)) @?= Right (docOf named)
+        decodeDocument (toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, eight]]])))
+          @?= Right (docOf ((plainTable [AlignDefault] [[]] []) {tableStyleName = Just "grid"})),
       testCase "a table is tag 14 and tag 5 is retired" $ do
         let spT = TList [TInt 0, TInt 0, TInt 1]
             doc body = toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, body]]]))
@@ -88,6 +102,8 @@ tests =
               old = toStrictByteString (encodeTerm (TList [TInt abiVersion, TInt 0, TList [TList [spT, TNull, TNull, TList [TInt 5, TList [TInt 0], TList [TList []], TList []]]]]))
           validate (encodeDocument (docOf full)) >>= (@?= ExitSuccess)
           validate (encodeDocument (docOf full {tableWidths = [ColumnAuto, columnAbsolute 65536], tableStyle = Nothing})) >>= (@?= ExitSuccess)
+          -- the name of a table style (root ADR 0526)
+          validate (encodeDocument (docOf full {tableStyleName = Just "grid"})) >>= (@?= ExitSuccess)
           code <- validate old
           assertBool "tag 5" (code /= ExitSuccess)
     ]
