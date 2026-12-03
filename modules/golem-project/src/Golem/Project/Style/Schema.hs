@@ -116,9 +116,11 @@ styleSchema =
                 ("overhang", dim),
                 ("overhang-onto", enum overhangOntoValues),
                 ("reading-style", ref CharStyles),
-                ("adjacent", enum rubyAdjacentValues)
+                ("adjacent", enum rubyAdjacentValues),
+                ("base-tracking", int)
               ]
           ),
+          ("tate-chu-yoko", NTable [("tracking", int)]),
           ("kenten", enum kentenShapeNames),
           ("pretolerance", int),
           ("tolerance", int),

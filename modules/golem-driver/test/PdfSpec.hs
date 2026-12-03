@@ -1029,7 +1029,7 @@ rubyTests =
             content <- miniPdf fakeProvider True (horizontalStyle <> "\n[composition.ruby]\ngroup-align = \"" <> align <> "\"\n") source [] >>= fmap BS.concat . inflateAll
             pure [dX d | d <- drawnGlyphs content, dSize d == "5"]
           expected a =
-            let style = RubyStyle a a a 0 True
+            let style = RubyStyle a a a 0 True 0
              in [rpReading (placeRuby style GroupRuby (replicate 3 (10 * pt)) (replicate 4 (5 * pt)) (0, 0))]
       geom <- either (assertFailure . show) pure (parseStyle (FileId 0) (TE.decodeUtf8 horizontalStyle) >>= pageGeometry (FileId 0) False)
       let ta = typeAreaFor geom 1

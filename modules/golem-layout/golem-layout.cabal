@@ -114,6 +114,7 @@ test-suite golem-layout-test
                     ExceptionsSpec
                     ExpansionStepSpec
                     TrackingBoxesSpec
+                    InsideTrackingSpec
                     FeaturesSpec
                     ScriptSpec
                     PhysicalPaginateSpec

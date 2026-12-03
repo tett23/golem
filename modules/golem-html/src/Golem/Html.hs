@@ -116,6 +116,10 @@ data HtmlConfig = HtmlConfig
     hcRubyReadingStyle :: !(Maybe Text),
     -- | [composition.ruby] adjacent: how adjacent rubies are written (root ADR 0511)
     hcRubyAdjacent :: !RubyAdjacent,
+    -- | [composition.ruby] base-tracking, in 1/1000 em (root ADR 0507)
+    hcRubyBaseTracking :: !Int,
+    -- | [composition.tate-chu-yoko] tracking, in 1/1000 em (root ADR 0507)
+    hcTcyTracking :: !Int,
     -- | the kinds of forced break the book uses (docs/adr ADR 0017)
     hcBreakKinds :: !(Set BreakKind),
     -- | whether the book uses @no-page-break (docs/adr ADR 0030)
@@ -1272,7 +1276,7 @@ rubyRun run
       [ el
           "ruby"
           [("class", "mono") | length run >= 2 || T.length (T.concat [foldMap inlineText (raBase a) | (_, a) <- run]) == 1]
-          (concat [inlines context (raBase a) <> [el "rp" [] [textOf "（"], el "rt" [] [textOf (raReading a)], el "rp" [] [textOf "）"]] | (context, a) <- run])
+          (concat [rubyBase context (inlines context (raBase a)) <> [el "rp" [] [textOf "（"], el "rt" [] [textOf (raReading a)], el "rp" [] [textOf "）"]] | (context, a) <- run])
       ]
   where
     extendedRuby (context, a) =
@@ -1289,7 +1293,7 @@ rubyRun run
             Nothing -> []
           readingHtml side readingText marks = [case mark of Nothing -> textOf (T.singleton ch); Just shape -> el "span" [("style", "text-emphasis-position:" <> (if side == "under" then "under left" else "over right") <> ";"), ("class", "kenten kenten-" <> shape)] [textOf (T.singleton ch)] | (ch, mark) <- zip (T.unpack readingText) (marks <> repeat Nothing)]
           wrap side baseNodes readingText marks = [el "ruby" (monoClass <> [("style", "ruby-position:" <> side <> ";" <> alignment)]) (baseNodes <> [el "rp" [] [textOf "（"], el "rt" readingSize (readingHtml side readingText marks), el "rp" [] [textOf "）"]])]
-          base = inlines context (raBase a)
+          base = rubyBase context (inlines context (raBase a))
           (near, opposite) = case roSide options of
             RubyBefore -> ("over", "under")
             RubyAfter -> ("under", "over")
@@ -1822,6 +1826,14 @@ css cfg book =
            "rt { ruby-align: " <> hcRubyGroupAlign cfg <> "; }",
            "ruby.mono rt { ruby-align: " <> hcRubyMonoAlign cfg <> "; }"
          ]
+      {- the space inside a ruby and a tate-chu-yoko (root ADR 0507): the
+      base-tracking on the span of each base, the tracking of the
+      tate-chu-yoko on it; a reading and a tate-chu-yoko do not inherit the
+      letter-spacing of a style around them, the reading taking that of its
+      reading-style ('readingRules') -}
+      <> [".ruby-base { letter-spacing: " <> thousandths (hcRubyBaseTracking cfg) <> "em; }" | hcRubyBaseTracking cfg /= 0]
+      <> ["rt { letter-spacing: 0; }" | outerTracking]
+      <> [".tcy { letter-spacing: " <> (if hcTcyTracking cfg == 0 then "0" else thousandths (hcTcyTracking cfg) <> "em") <> "; }" | hcTcyTracking cfg /= 0 || outerTracking]
       -- the caption's font and size (golem-driver ADR 0010)
       -- on the captions of tables too, as the PDF sets them in caption (root ADR 0506)
       <> [faceRule "figcaption, table > caption" (hcCaptionFace cfg) | isJust (faFont (hcCaptionFace cfg)) || isJust (faSize (hcCaptionFace cfg))]
@@ -1941,6 +1953,14 @@ css cfg book =
                ]
     -- a role a bold (italic) character style sets: its font is declared bold (italic)
     allCharStyles = Map.elems (hcCharStyles cfg) <> concatMap (Map.elems . hlCharStyles) (Map.elems (hcLocalStyles cfg))
+    -- whether a style of the book writes a tracking other than 0 (root ADR 0507)
+    outerTracking =
+      any
+        (maybe False (/= 0) . hfTracking)
+        ( map hcsFeatures allCharStyles
+            <> map hpsFeatures (Map.elems (hcParaStyles cfg) <> concatMap (Map.elems . hlParaStyles) (Map.elems (hcLocalStyles cfg)) <> Map.elems (hcAnonymousStyles cfg) <> concatMap Map.elems (Map.elems (hcLocalAnonymousStyles cfg)))
+            <> map hhsFeatures (Map.elems (hcHeadingStyles cfg) <> concatMap Map.elems (Map.elems (hcLocalHeadingStyles cfg)))
+        )
     boldRoles = [r | HtmlCharStyle {hcsFont = Just r, hcsBold = True} <- allCharStyles]
     italicRoles = [r | HtmlCharStyle {hcsFont = Just r, hcsItalic = True} <- allCharStyles]
     selectorOf = \case
@@ -2393,6 +2413,12 @@ figureWidthStyle vertical width = case width >>= parseFigureWidth of
           WidthZw r -> L.emText r <> "em"
           WidthPercent r -> showRationalDigits 4 r <> "%"
      in [("style", prop <> ": " <> len <> "; max-" <> prop <> ": 100%")]
+
+-- | The base of a segment of a ruby, in a span of its own with a base-tracking (root ADR 0507).
+rubyBase :: Ctx -> [Node] -> [Node]
+rubyBase c nodes
+  | hcRubyBaseTracking (cCfg c) /= 0 = [el "span" [("class", "ruby-base")] nodes]
+  | otherwise = nodes
 
 -- The literal and numeric payload share the same output element.
 tcyNodes :: Bool -> TcyContent -> [Node]

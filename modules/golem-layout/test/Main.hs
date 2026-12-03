@@ -59,6 +59,7 @@ import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
 import InseparableSpec (inseparableTests)
+import InsideTrackingSpec qualified
 import JoinedWordEnum (joinedWordTests)
 import KnuthPlassReference
 import LangSpec (langTests)
@@ -450,6 +451,7 @@ tests =
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,
       testGroup "kerning, tracking and baseline shift (docs/adr/0020)" characterFeatureTests,
       TrackingBoxesSpec.tests,
+      InsideTrackingSpec.tests,
       testGroup "aki sets and [aki] (docs/adr ADR 0019)" akiTests,
       akiTableTests,
       testGroup
@@ -1551,7 +1553,7 @@ rubyBaseTests =
     baseOf is = unzip [(bcBaseLooks c, w) | Box w c <- fst (composeInlines env is), boxKind c `elem` [KindRuby, KindGroupRuby]]
 
 rubyStyle :: R.RubyAlign -> RubyStyle
-rubyStyle a = RubyStyle a a a 500 True
+rubyStyle a = RubyStyle a a a 500 True 0
 
 {- | Ruby boxes of composed inlines at 1000sp: their width and their edges.
 | The boxes of one-character text: the character, its kind and its kenten shape.

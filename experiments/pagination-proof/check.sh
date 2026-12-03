@@ -1502,6 +1502,27 @@ fi
 [ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-committed-axioms")" -eq 7 ]
 echo "root ADR 0352 I5: the loop holds with the lines the paragraph committed, its rows numberedLines of the part and the numbering reading length (cLines c)"
 
+# A verse line after the first gives no flow of its own: flow' of numberText
+# adds its lines to the stanza before it.  The copy keeps a flow for each
+# unit and joins the stanzas after it (joinStanzas); the loop on the flows
+# joined, keyed by itemOwners, holds as on the copy's.
+jobsRunsStanza=$root/experiments/pagination-proof/JobsRunsStanza.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$jobsRunsStanza"; then
+  echo "unproved or unchecked Lean declaration in $jobsRunsStanza" >&2
+  exit 1
+fi
+sh "$root/experiments/pagination-proof/check-jobs-runs-stanza-shape.sh"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/JobsRunsStanza.olean" "$jobsRunsStanza"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/JobsRunsStanzaBoundary.lean" > "$tmp/jobs-runs-stanza-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/jobs-runs-stanza-axioms"; then
+  echo "a theorem of $jobsRunsStanza depends on other axioms" >&2
+  exit 1
+fi
+[ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-stanza-axioms")" -eq 9 ]
+echo "root ADR 0352 I5: the loop holds on golem-typeset's flows with each verse line after the first in the stanza before it"
+
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
 # fitness, line demerits, cumulative widths, the demerits of the chosen

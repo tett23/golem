@@ -1682,11 +1682,13 @@ rubyPieces env segs
     totalReading = max (sum [sum (readingAdvances env (withRubyReading env look) reading) | (look, _, _, reading) <- parts]) (sum [sum (readingAdvances env (withRubyReading env look) (lkRubyOtherReading look)) | (look, _, _, _) <- parts])
     piece i (look, base, looks, reading) =
       let kind = if length segs >= 2 || length looks == 1 then MonoRuby else GroupRuby
-       in [PRubyBreak | i > 0] <> [PRuby look kind base looks reading]
+       in [PRubyBreak | i > 0] <> [PRuby look {lkRubyFollowed = i < length parts - 1} kind base looks reading]
 
 withRubyReading :: ComposeEnv -> Look -> Look
 withRubyReading env look =
-  let reading = fromMaybe (readingLook look) (ceRubyReading env look)
+  {- the tracking inside the reading is that of the reading-style, 0 without
+  one: the outer tracking stays outside (root ADR 0507) -}
+  let reading = fromMaybe ((readingLook look) {lkTracking = 0}) (ceRubyReading env look)
       size = case roSize (lkRubyOptions look) of
         Nothing -> lkSize reading
         Just (RubySizeAbsolute n) -> n
@@ -1843,9 +1845,14 @@ isKanaClass cls = cls `elem` [Kana, SmallKana, ProlongedSound]
 {- | The advances of the base characters of a ruby (a base character with
 its combining characters, golem-driver ADR 0036), each in its own look
 (golem-layout ADR 0011); characters without one take the ruby's look.
+The base-tracking of [composition.ruby] goes between two of them (root
+ADR 0507).
 -}
 baseAdvances :: ComposeEnv -> Look -> [Look] -> Text -> [Sp]
-baseAdvances env lk looks = zipWith unit (looks <> repeat lk) . clusters
+baseAdvances env lk looks base =
+  let units = clusters base
+      ls = zipWith const (looks <> repeat lk) units
+   in trackInside (baseGaps (ceRuby env) (map lkSize ls)) (zipWith unit ls units)
   where
     -- a base character and its combining characters, shaped together (golem-driver ADR 0036)
     unit l u = case T.unpack u of
@@ -1938,9 +1945,14 @@ scriptRanges env = go
                       lkBaselineShift = lkBaselineShift lk + (if pos == PositionSuperscript then shift else negate shift)
                     }
 
--- | The advances of the reading characters in the 'readingLook' of the base, as drawn.
+{- | The advances of the reading characters in the 'readingLook' of the base,
+as drawn, with the tracking of that look between two of them (root ADR
+0507).
+-}
 readingAdvances :: ComposeEnv -> Look -> Maybe Text -> [Sp]
-readingAdvances env lk = maybe [] (map (advance env (readingLook lk)) . T.unpack)
+readingAdvances env lk = maybe [] (\t -> trackInside (clusterGaps (tracking r) t) (map (advance env r) (T.unpack t)))
+  where
+    r = readingLook lk
 
 {- | The items of a piece between its neighbours, given whether the boxes
 of a Latin word right before it have a character before a run of hyphens
@@ -2042,8 +2054,9 @@ itemsFor env lead prev p next = case p of
           MonoRuby -> KindRuby
           GroupRuby -> KindGroupRuby
         -- one box from outside: the tracking after it, nothing of it inside the base or the reading,
-        -- given back at the line end (docs/adr/0370)
-        outer = tracking lk
+        -- given back at the line end (docs/adr/0370); after a segment of a mono ruby that
+        -- another follows, the base-tracking too, given back as well (root ADR 0507)
+        outer = tracking lk + segmentGap style (lkRubyFollowed lk) (map lkSize (zipWith const (looks <> repeat lk) (clusters base)))
      in [Box (rpWidth rp + outer) (BoxContent (base <> maybe "" ("|" <>) reading) False 0 0 (fromEnum tag) (withReading lk) startOverhang (endOverhang - outer) looks 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   PRubyBreak -> [Penalty 0 0 NoHyphen]
   -- normalize sees no box next to these items: the spacing is that of the line's edge

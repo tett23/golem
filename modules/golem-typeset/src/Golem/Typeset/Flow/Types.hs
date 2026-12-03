@@ -651,7 +651,8 @@ styledReading style outer = do
   let reading = readingLook outer {lkRubyReading = Nothing}
       full = if lkPosition outer == PositionNormal then lkSize outer else lkNominalSize outer
       under = if isJust (csSize def) then reading {lkSize = full, lkNominalSize = full} else reading
-  pure (restyle style under (CharStyle (mkSpan (FileId 0) 0 0) name [])) {lkRubyReading = Nothing}
+  -- the tracking inside the reading is that the style writes, 0 when it writes none (root ADR 0507)
+  pure (restyle style under (CharStyle (mkSpan (FileId 0) 0 0) name [])) {lkRubyReading = Nothing, lkTracking = fromMaybe 0 (csTracking def)}
 
 {- | The placement of ruby from [composition.ruby] (golem-layout ADR
 0009); @zw@ is the size of the paragraph.
@@ -664,7 +665,7 @@ rubyStyleOf style fs =
         "0:1:0" -> R.Align010
         "start" -> R.AlignStart
         _ -> R.AlignCenter
-   in RubyStyle (align (rdMonoAlign rd)) (align (rdGroupAlign rd)) (align (rdBaseSpacing rd)) (dimToSp fs (rdOverhang rd)) (rdOverhangOnto rd == "kana")
+   in RubyStyle (align (rdMonoAlign rd)) (align (rdGroupAlign rd)) (align (rdBaseSpacing rd)) (dimToSp fs (rdOverhang rd)) (rdOverhangOnto rd == "kana") (rdBaseTracking rd)
 
 {- | The parameters of the breaking of a paragraph of a paragraph style
 (docs/adr/0274): its line-adjustment, pulling in first unless it is
