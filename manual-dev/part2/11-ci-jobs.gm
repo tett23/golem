@@ -11,8 +11,8 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 一方、コードのビルドはドキュメントだけの変更では省きたい。
 ワークフローを分ければ、[code: ci.yml] の古い実行が取り消されても、[code: adr] の結果は残る。
 
-ほかに、夜間に [code: main] で動く [code: .github/workflows/race.yml] と [code: .github/workflows/enum.yml] がある。
-これらはプルリクエストを止めないので、後の「race.yml」と「enum.yml」の節で別に説明する。
+ほかに、夜間に [code: main] で動く [code: .github/workflows/race.yml]、[code: .github/workflows/enum.yml]、[code: .github/workflows/debug-rts-nightly.yml] がある。
+これらはプルリクエストを止めないので、後の「race.yml」、「enum.yml」、「debug-rts-nightly.yml」の節で別に説明する。
 
 ## ジョブの一覧
 
@@ -466,6 +466,25 @@ L7 は、分割の候補の部分集合をすべて調べる素朴な探索と�
 落ちたら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
 文法の入力（[code: modules/golem-parser/grammar/Golem.hpeg] と [code: experiments/parser-fmt-proof/grammar/]）を変えるプルリクエストでは、そのブランチで [code: workflow_dispatch] を一度動かし、結果をプルリクエストの本文に書く。
 CI は、これを強制しない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0484-run-the-grammar-proof-only-at-night.md]（root ADR 0484「文法の証明を夜間だけで動かす」）]
+
+## debug-rts-nightly.yml
+
+見張り（[code: watchTests]）がスイートを止めたときに、どの Haskell のスレッドが何を待っていたかを残すため、見張りを使うスイートを debug の RTS で組んで走らせる。[index reading="debug-rts-nightly.yml": debug-rts-nightly.yml]
+debug の RTS ではスイートがおよそ 2 倍遅くなり、プルリクエストの CI の時間を超えるので、[code: .github/workflows/debug-rts-nightly.yml] に分け、夜間と手で起動したときだけ動かす。
+走らせるかの判定と権限は [code: race.yml] と同じで、[code: scripts/ci/race-needed.sh] に [code: debug-rts-nightly.yml] を渡す。
+
+ワークフローは、x86-64 と aarch64 の実行機で、[code: scripts/ci/debug-rts.sh suites] の 9 つのスイートだけを組んで走らせる。
+9 つは、[code: watchTests] を呼ぶ 8 つのスイートと、見張りの一覧そのものを確かめる [code: golem-test-support-debug-rts-test] である。
+[code: scripts/ci/debug-rts.sh config] が書く行を [code: cabal.project.local] に足し、golem-cli、golem-driver、golem-emet、golem-test-support の cabal のフラグ [code: debug-rts] を有効にする。
+フラグは、見張りを使う test-suite の節だけに [code: -debug] を付け、[code: golem] の実行ファイルには付けない。
+組んだ後に、[code: scripts/ci/debug-rts.sh check] が、[code: golem] が debug の RTS でないことと、9 つのスイートが debug の RTS でリンクされたことを、[code: +RTS --info] で確かめる。
+スイートの時間の上限（[code: suite-limits.tsv]）は当てず、見張りの 300 秒とスイートの打ち切りの 600 秒だけを残す。
+
+テストの出力と各スイートのログは、成果物 [code: debug-rts-<実行機>] として 30 日残る。
+見張りが止めたときは、ログの [code: watchdog: the Haskell threads, by printAllThreads of the debug RTS:] の行の後に、スレッドごとの状態と止まっている理由が出る。
+その一覧を [code: docs/research/2026-12-03-watchdog-hang-haskell-threads.md] に足し、原因と対策は別の ADR で決める。
+プルリクエストの CI は、このフラグを使わない。
+[code: scripts/ci/test.sh] が、[code: ci.yml] に [code: debug-rts] も [code: -debug] も無いことを確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md]（root ADR 0520「CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す」）、[style url: https://github.com/tett23/golem/blob/main/docs/adr/0523-run-the-debug-rts-suites-only-at-night.md]（root ADR 0523「debug の RTS で見張りのスイートを組むのは、テストのスイートだけにし、毎晩の CI でだけ走らせる」）]
 
 ## 取り消しと時間
 

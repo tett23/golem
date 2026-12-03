@@ -18,6 +18,14 @@
    holds the lock of malloc does not stop it; elsewhere it writes one
    line that there is no /proc.
 
+   With the cabal flag debug-rts (GOLEM_DEBUG_RTS), it then pauses the
+   Haskell runtime with rts_pause and writes every Haskell thread, its
+   state and why it is blocked, with printAllThreads of the debug RTS
+   (root ADR 0520). The suites are then linked with -debug: only the
+   debug RTS has printAllThreads. A second timer aborts the process when
+   rts_pause has not returned in 10 seconds, without the threads. The
+   non-threaded runtime cannot be paused, and one line says so instead.
+
    The Haskell side calls the functions below as unsafe foreign calls;
    each of them only takes the table's lock for a copy or a store. */
 #ifdef __linux__
@@ -31,6 +39,11 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef GOLEM_DEBUG_RTS
+#include "Rts.h"
+/* in the debug RTS alone, and declared by no installed header */
+extern void printAllThreads(void);
+#endif
 
 #define SLOTS 1024
 #define NAME_MAX_BYTES 1024
@@ -253,6 +266,42 @@ static void list_processes(void) {
   say("watchdog: no /proc, so the processes are not listed\n");
 }
 
+#ifdef GOLEM_DEBUG_RTS
+/* How long rts_pause may take before the process aborts without the
+   Haskell threads (root ADR 0520). */
+#define PAUSE_SECONDS 10
+
+static void *pause_timer(void *unused) {
+  (void)unused;
+  sleep(PAUSE_SECONDS);
+  say("watchdog: the Haskell threads are not listed: the runtime did not pause in 10 seconds\n");
+  say("watchdog: aborting the process\n");
+  abort();
+  return NULL;
+}
+
+/* Pauses the Haskell runtime and writes its threads (root ADR 0520).
+   Called without the lock: a Haskell thread that waits for it in an
+   unsafe call would hold its capability, and rts_pause would wait for
+   that capability. The non-threaded runtime cannot be paused (its
+   rts_pause exits the process), and its one thread may move the threads
+   while they are read, so they are not listed there. */
+static void list_haskell_threads(void) {
+  pthread_t th;
+  if (!rts_isThreaded()) {
+    say("watchdog: the Haskell threads are not listed: the runtime is not threaded, and cannot be paused\n");
+    return;
+  }
+  if (pthread_create(&th, NULL, pause_timer, NULL) != 0) {
+    say("watchdog: the Haskell threads are not listed: the timer of rts_pause could not be made\n");
+    return;
+  }
+  rts_pause();
+  say("watchdog: the Haskell threads, by printAllThreads of the debug RTS:\n");
+  printAllThreads();
+}
+#endif
+
 /* The report, then abort. Called with the lock held. */
 static void fire(double t) {
   char line[NAME_MAX_BYTES + 256];
@@ -283,6 +332,11 @@ static void fire(double t) {
            t - last_beat > 2.0 ? " (it is stuck, not only the tests)" : "");
   say(line);
   list_processes();
+#ifdef GOLEM_DEBUG_RTS
+  /* fire does not return, so the lock is not taken again */
+  pthread_mutex_unlock(&lock);
+  list_haskell_threads();
+#endif
   say("watchdog: aborting the process\n");
   abort();
 }

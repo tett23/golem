@@ -15,6 +15,18 @@ maintainer:         tett23@gmail.com
 category:           Testing
 build-type:         Simple
 
+-- With the flag on, the watchdog writes the Haskell threads with
+-- printAllThreads of the debug RTS before it aborts (root ADR 0520). A
+-- suite that links this library must then be linked with -debug, as only
+-- the debug RTS has printAllThreads: the suites of scripts/ci/debug-rts.sh
+-- are, under the same flag of their packages, and the other suites are
+-- not built with it. Only the nightly workflow debug-rts-nightly.yml turns
+-- it on (root ADR 0523); with it off, the watchdog is as before.
+flag debug-rts
+  description: The watchdog lists the Haskell threads (the suites need -debug)
+  default:     False
+  manual:      True
+
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
@@ -41,7 +53,12 @@ library
     Golem.TestSupport.Watchdog
   -- the thread of the watchdog, outside the Haskell runtime (docs/adr ADR 0117)
   include-dirs:     cbits
-  c-sources:        cbits/golem_watchdog.c
+  -- with the flag debug-rts, the same watchdog that lists the Haskell
+  -- threads (root ADR 0520), from a file of its own
+  if flag(debug-rts)
+    c-sources:      cbits/golem_watchdog_debug_rts.c
+  else
+    c-sources:      cbits/golem_watchdog.c
   build-depends:
     , base        >=4.20 && <4.21
     , bytestring  >=0.11 && <0.13
@@ -61,6 +78,11 @@ test-suite golem-test-support-test
     CssCascadeSpec
     EnumParCases
     EnumSpec
+  -- the debug RTS and the test of root ADR 0520 with the flag alone (root
+  -- ADR 0523)
+  if flag(debug-rts)
+    ghc-options:    -debug
+    cpp-options:    -DGOLEM_DEBUG_RTS
   build-depends:
     , base
     , bytestring
@@ -71,6 +93,27 @@ test-suite golem-test-support-test
     , tasty
     , tasty-hunit         >=0.10 && <0.11
     , text
+  default-language: GHC2021
+
+-- the Haskell threads that the watchdog lists in a suite that is
+-- -threaded and -N, as the suites under the watchdog are: with the flag
+-- debug-rts, linked with -debug, it checks root ADR 0520 I1; without it,
+-- root ADR 0520 I2 (root ADR 0523)
+test-suite golem-test-support-debug-rts-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          DebugRtsMain.hs
+  ghc-options:      -threaded "-with-rtsopts=-N"
+  if flag(debug-rts)
+    ghc-options:    -debug
+    cpp-options:    -DGOLEM_DEBUG_RTS
+  build-depends:
+    , base
+    , golem-test-support
+    , process             >=1.6 && <1.7
+    , tasty
+    , tasty-hunit         >=0.10 && <0.11
   default-language: GHC2021
 
 -- checkAllPar on one and on four processors (docs/adr/0208): -threaded,
