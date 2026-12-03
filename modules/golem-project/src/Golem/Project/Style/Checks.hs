@@ -236,6 +236,9 @@ parseStyle fid src = do
       ScopeKey "headings" : _ : ScopeKey "running-head" : _ -> "G03019"
       -- the keys of kerning, tracking and baseline shift are G03021 (docs/adr/0020)
       ScopeKey t : _ : ScopeKey k : _ | t `elem` ["character-styles", "paragraph-styles"], k `elem` featureKeys -> "G03021"
+      -- the tracking inside a ruby base and a tate-chu-yoko, as tracking (root ADR 0507)
+      [ScopeKey "composition", ScopeKey "ruby", ScopeKey "base-tracking"] -> "G03021"
+      [ScopeKey "composition", ScopeKey "tate-chu-yoko", ScopeKey "tracking"] -> "G03021"
       -- an element of features that does not read is G03124 (docs/adr/0268)
       [ScopeKey t, _, ScopeKey "features", ScopeIndex _] | t `elem` ["fonts", "character-styles", "paragraph-styles"] -> "G03124"
       -- a generic-family that is no generic family is G03281 (docs/adr/0423)

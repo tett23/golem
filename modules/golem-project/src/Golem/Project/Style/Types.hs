@@ -1094,7 +1094,11 @@ data Composition = Composition
     {- | [composition.hyphenation-exceptions] (docs/adr ADR 0272): the words
     of each language tag as written, hyphens where they may break
     -} compHyphenationExceptions :: !(Map Text [Text]),
-    compKeepParts :: !KeepParts
+    compKeepParts :: !KeepParts,
+    {- | [composition.tate-chu-yoko] tracking: the space between two
+    characters inside a tate-chu-yoko, in thousandths of its size (root ADR
+    0507)
+    -} compTcyTracking :: !Int
   }
   deriving stock (Eq, Show)
 
@@ -1109,13 +1113,15 @@ data RubyStyleDef = RubyStyleDef
     rdOverhang :: !Dim,
     -- | "kana" | "none"
     rdOverhangOnto :: !Text,
-    rdReadingStyle :: !(Maybe Text)
+    rdReadingStyle :: !(Maybe Text),
+    -- | the space between two base characters, in thousandths of their size (root ADR 0507)
+    rdBaseTracking :: !Int
   }
   deriving stock (Eq, Show)
 
 -- | JLReq's usual setting.
 defaultRubyStyleDef :: RubyStyleDef
-defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing
+defaultRubyStyleDef = RubyStyleDef "center" "1:2:1" "1:2:1" (Zw (1 % 2)) "kana" Nothing 0
 
 {- | [sidenotes]: the sidenote column and the marker. The font and the size
 are the paragraph style sidenote's (golem-driver ADR 0011).
@@ -1884,7 +1890,7 @@ data Style = Style
   deriving stock (Eq, Show)
 
 defaultComposition :: Composition
-defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn
+defaultComposition = Composition True False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0
 
 defaultStyle :: Style
 defaultStyle =
@@ -2458,6 +2464,7 @@ instance FromValue RubyStyleDef where
     o <- dimKey "overhang"
     onto <- enumKey "overhang-onto" overhangOntoValues
     reading <- optKey "reading-style"
+    baseTracking <- optKeyOf "base-tracking" (insideTracking "base-tracking")
     let d = defaultRubyStyleDef
     pure
       RubyStyleDef
@@ -2466,8 +2473,24 @@ instance FromValue RubyStyleDef where
           rdBaseSpacing = fromMaybe (rdBaseSpacing d) b,
           rdOverhang = fromMaybe (rdOverhang d) o,
           rdOverhangOnto = fromMaybe (rdOverhangOnto d) onto,
-          rdReadingStyle = reading
+          rdReadingStyle = reading,
+          rdBaseTracking = fromMaybe 0 baseTracking
         }
+
+{- | The space between two characters inside a ruby base or a
+tate-chu-yoko (root ADR 0507): an integer in thousandths of the size of
+the characters from -1000 to 10000, as tracking; its errors are G03021.
+-}
+insideTracking :: Text -> Value' l -> Matcher l Int
+insideTracking key =
+  withValue $ \l n ->
+    if n < -1000 || n > 10000 then failAt l (T.unpack (key <> " の値が正しくありません: " <> T.pack (show n) <> "（-1000 から 10000 までです）")) else pure n
+
+-- | [composition.tate-chu-yoko] (root ADR 0507).
+newtype TcyDef = TcyDef Int
+
+instance FromValue TcyDef where
+  fromValue = parseTableFromValue (TcyDef . fromMaybe 0 <$> optKeyOf "tracking" (insideTracking "tracking"))
 
 data Expansion = Expansion Int Int
 
@@ -2489,6 +2512,7 @@ instance FromValue Composition where
     nu <- optKey "number-unit-penalty"
     hx <- optKey "hyphenation-exceptions"
     parts <- enumKey "keep-parts" keepPartsValues
+    tcy <- optKey "tate-chu-yoko"
     let d = defaultComposition
     pure
       Composition
@@ -2504,7 +2528,8 @@ instance FromValue Composition where
           compExplicitHyphenPenalty = fromMaybe (compExplicitHyphenPenalty d) eh,
           compNumberUnitPenalty = fromMaybe (compNumberUnitPenalty d) nu,
           compHyphenationExceptions = fromMaybe Map.empty hx,
-          compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn
+          compKeepParts = case parts of Just "page" -> KeepPage; Just "spread" -> KeepSpread; _ -> KeepColumn,
+          compTcyTracking = maybe (compTcyTracking d) (\(TcyDef t) -> t) tcy
         }
 
 instance FromValue SidenoteStyle where

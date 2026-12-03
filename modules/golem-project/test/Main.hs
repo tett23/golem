@@ -1240,15 +1240,29 @@ tests =
           ["10001", "-10000", "1.5", "\"10\""],
       testCase "[composition.ruby] (golem-layout ADR 0009)" $ do
         let rubyOf = fmap (compRuby . stComposition) . parseStyle (FileId 0)
-        rubyOf "" @?= Right (RubyStyleDef "center" "1:2:1" "1:2:1" (Zw 0.5) "kana" Nothing)
+        rubyOf "" @?= Right (RubyStyleDef "center" "1:2:1" "1:2:1" (Zw 0.5) "kana" Nothing 0)
         rubyOf "[composition.ruby]\nmono-align = \"start\"\ngroup-align = \"0:1:0\"\nbase-spacing = \"center\"\noverhang = \"1zw\"\noverhang-onto = \"none\"\n"
-          @?= Right (RubyStyleDef "start" "0:1:0" "center" (Zw 1) "none" Nothing)
-        rubyOf "[composition.ruby]\ngroup-align = \"center\"\n" @?= Right (RubyStyleDef "center" "center" "1:2:1" (Zw 0.5) "kana" Nothing)
+          @?= Right (RubyStyleDef "start" "0:1:0" "center" (Zw 1) "none" Nothing 0)
+        rubyOf "[composition.ruby]\ngroup-align = \"center\"\n" @?= Right (RubyStyleDef "center" "center" "1:2:1" (Zw 0.5) "kana" Nothing 0)
         codes (parseStyle (FileId 0) "[composition.ruby]\ngroup-align = \"justify\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[composition.ruby]\nmono-align = \"1:2:1\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[composition.ruby]\noverhang = \"-1zw\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[composition.ruby]\nposition = \"mono-center\"\n") @?= ["G03006"]
         codes (parseStyle (FileId 0) "[composition]\nruby = { position = \"mono-center\", overhang = \"1zw\" }\n") @?= ["G03006"],
+      testCase "root ADR 0507 I6: base-tracking and the tracking of [composition.tate-chu-yoko] out of their range or not integers are one G03021, as tracking" $
+        forM_ ["[composition.ruby]\nbase-tracking = ", "[composition.tate-chu-yoko]\ntracking = "] $ \key -> do
+          forM_ ["10001", "-1001", "1.5", "\"100\""] $ \v ->
+            (key, v, codes (parseStyle (FileId 0) (key <> v <> "\n"))) @?= (key, v, ["G03021"])
+          forM_ ["-1000", "0", "100", "10000"] $ \v ->
+            (key, v, codes (parseStyle (FileId 0) (key <> v <> "\n"))) @?= (key, v, []),
+      testCase "root ADR 0507: base-tracking and the tracking of [composition.tate-chu-yoko] are read, 0 when not written" $ do
+        let composition = fmap stComposition . parseStyle (FileId 0)
+        fmap (rdBaseTracking . compRuby) (composition "") @?= Right 0
+        fmap compTcyTracking (composition "") @?= Right 0
+        fmap (rdBaseTracking . compRuby) (composition "[composition.ruby]\nbase-tracking = -50\n") @?= Right (-50)
+        fmap compTcyTracking (composition "[composition.tate-chu-yoko]\ntracking = 120\n") @?= Right 120
+        fmap compTcyTracking (composition "[composition.tate-chu-yoko]\n") @?= Right 0
+        codes (parseStyle (FileId 0) "[composition.tate-chu-yoko]\nspacing = 10\n") @?= ["G03006"],
       testCase "[notes] numbering (golem-driver ADR 0018)" $ do
         fmap stNotesNumbering (parseStyle (FileId 0) "") @?= Right NumberPerChapter
         fmap stNotesNumbering (parseStyle (FileId 0) "[notes]\nplacement = \"page-foot\"\n") @?= Right NumberPerChapter

@@ -115,9 +115,11 @@ styleSchema =
                 ("base-spacing", enum baseSpacingValues),
                 ("overhang", dim),
                 ("overhang-onto", enum overhangOntoValues),
-                ("reading-style", ref CharStyles)
+                ("reading-style", ref CharStyles),
+                ("base-tracking", int)
               ]
           ),
+          ("tate-chu-yoko", NTable [("tracking", int)]),
           ("kenten", enum kentenShapeNames),
           ("pretolerance", int),
           ("tolerance", int),

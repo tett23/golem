@@ -803,6 +803,8 @@ htmlConfig dev embed e book missing bib =
       hcRubyGroupAlign = rubyAlignCss (rdGroupAlign ruby),
       hcRubyBaseSpacing = rubyAlignCss (rdBaseSpacing ruby),
       hcRubyReadingStyle = rdReadingStyle ruby,
+      hcRubyBaseTracking = rdBaseTracking ruby,
+      hcTcyTracking = compTcyTracking (stComposition style),
       hcBreakKinds = Set.fromList [k | Document _ bs <- bookDocs book, Block _ _ _ (ForcedBreak k) <- bs],
       hcNoBreak = or [keepsPageBreak c | Document _ bs <- bookDocs book, Block _ _ _ (PageControl c) <- bs],
       -- only a book with [lists] changes the markers (golem-driver ADR 0013)
