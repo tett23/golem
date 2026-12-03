@@ -1,6 +1,6 @@
 # ADR 0014: 柱の内容
 
-Status: superseded [{"by":["docs/golem-driver/adr/0022-running-head-formats.md"],"part":"内容の書式"},{"by":["docs/golem-html/adr/0002-heading-number-spacing.md"],"part":"番号と題のあいだの区切り"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0022-running-head-formats.md"],"part":"内容の書式"},{"by":["docs/golem-html/adr/0002-heading-number-spacing.md"],"part":"番号と題のあいだの区切り"},{"part":"マスターページ","by":["docs/adr/0530-master-pages-from-manuscripts-and-based-on-masters.md"],"kind":"supplement"}]
 
 ## 文脈
 

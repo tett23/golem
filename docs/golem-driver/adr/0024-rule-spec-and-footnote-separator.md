@@ -1,6 +1,6 @@
 # ADR 0024: 罫線の指定と脚注の区切り線
 
-Status: superseded [{"by":["docs/golem-driver/adr/0028-rule-colour-and-style.md"],"part":"罫線の色と線の種類"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0028-rule-colour-and-style.md"],"part":"罫線の色と線の種類"},{"part":"罫線の指定","by":["docs/adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md"],"kind":"supplement"}]
 
 ## 文脈
 
