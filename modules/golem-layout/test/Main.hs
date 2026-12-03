@@ -767,7 +767,7 @@ tests =
             let items = compose (defaultComposeEnv fs) "日本Golem語"
             [w | Glue w _ _ _ _ <- items, w > 0, w < filStretch] @?= [Sp (unSp fs `div` 4), Sp (unSp fs `div` 4)],
           testCase "ruby wider than its base overhangs, then widens the base" $ do
-            let seg base r = Ruby sp () ((RubyAnnotation [Text sp base] r Nothing defaultRubyOptions))
+            let seg base r = Ruby sp () (RubyAnnotation [Text sp base] r Nothing defaultRubyOptions)
                 rubyW e segs = [w | Box w c <- fst (composeInlines e ([sp0 "の"] <> segs <> [sp0 "の"])), boxKind c `elem` [KindRuby, KindGroupRuby]]
                 env = (defaultComposeEnv fs) {ceRuby = (defaultRubyStyle fs) {rsOverhang = Sp (unSp fs `div` 2)}}
             rubyW env [seg "字" "じ"] @?= [fs] -- fits
@@ -1547,7 +1547,7 @@ rubyBaseTests =
         }
     outer = ceLook env
     heading = outer {lkFace = "heading", lkLatinFace = "heading"}
-    rubyIn base r = Ruby sp () ((RubyAnnotation base r Nothing defaultRubyOptions))
+    rubyIn base r = Ruby sp () (RubyAnnotation base r Nothing defaultRubyOptions)
     baseOf is = unzip [(bcBaseLooks c, w) | Box w c <- fst (composeInlines env is), boxKind c `elem` [KindRuby, KindGroupRuby]]
 
 rubyStyle :: R.RubyAlign -> RubyStyle
@@ -1592,15 +1592,15 @@ kentenTests =
     testCase "a ruby base has no kenten, inside kenten or with kenten in it (golem-layout ADR 0011)" $ do
       let rubyLooks is = [map lkKenten (bcLook c : bcBaseLooks c) | Box _ c <- fst (composeInlines (defaultComposeEnv 1000) is), boxKind c `elem` [KindRuby, KindGroupRuby]]
           kentenIn = Kenten sp (Just "circle") [Text sp "漢"]
-      rubyLooks [Ruby sp () ((RubyAnnotation [kentenIn] "かん" Nothing defaultRubyOptions))] @?= [[Nothing, Nothing]]
-      rubyLooks [Kenten sp (Just "circle") [Ruby sp () ((RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions))]] @?= [[Nothing, Nothing]]
+      rubyLooks [Ruby sp () (RubyAnnotation [kentenIn] "かん" Nothing defaultRubyOptions)] @?= [[Nothing, Nothing]]
+      rubyLooks [Kenten sp (Just "circle") [Ruby sp () (RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)]] @?= [[Nothing, Nothing]]
   ]
 
 rubyBoxes :: ComposeEnv -> [Inline] -> [(Sp, (Sp, Sp))]
 rubyBoxes env is = [(w, (bcEdgeStart c, bcEdgeEnd c)) | Box w c <- fst (composeInlines env is), boxKind c `elem` [KindRuby, KindGroupRuby]]
 
 rubyOf :: Text -> Text -> Inline
-rubyOf b r = Ruby sp () ((RubyAnnotation [Text sp b] r Nothing defaultRubyOptions))
+rubyOf b r = Ruby sp () (RubyAnnotation [Text sp b] r Nothing defaultRubyOptions)
 
 -- | A box with edges (the overhang of a ruby).
 edgeBox :: Sp -> (Sp, Sp) -> Item
@@ -2153,7 +2153,7 @@ codeTests =
       let style = rubyStyle R.AlignCenter
           env' = padEnv {ceRuby = style}
           expected = let p = placeRuby style MonoRuby [1000] [500, 500, 500] (0, 0) in (rpWidth p, (rpOverhang p, rpOverhang p))
-          ruby = Ruby sp () ((RubyAnnotation [Text sp "漢"] "かんじ" Nothing defaultRubyOptions))
+          ruby = Ruby sp () (RubyAnnotation [Text sp "漢"] "かんじ" Nothing defaultRubyOptions)
       rubyBoxes env' [ruby, CharStyle sp "code" [Text sp "ab"]] @?= [expected],
     testCase "inline code: the space between Japanese and code is as without a background, outside the padding" $ do
       let between name = [x | x <- fst (composeInlines padEnv [Text sp "漢", CharStyle sp name [Text sp "ab"], Text sp "字"]), not (isBox x)]

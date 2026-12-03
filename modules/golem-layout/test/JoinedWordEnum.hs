@@ -510,7 +510,7 @@ inSpan l is = maybe is (\x -> [IR.Lang sp x is]) l
 -- | The inlines that stop the search for the nearest character (the ADR, its section 1; the mark of a citation no more, docs/adr ADR 0298), each with a name.
 stoppers :: [(String, IR.Inline)]
 stoppers =
-  [ ("ruby", IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions))),
+  [ ("ruby", IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp "漢"] "かん" Nothing IR.defaultRubyOptions)),
     ("code", IR.CharStyle sp "code" [IR.Text sp "x"]),
     ("the mark of a note", IR.Note sp 1 Nothing (IR.noteBody sp [IR.Text sp "n"]))
   ]

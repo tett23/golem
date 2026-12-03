@@ -31,7 +31,7 @@ tests =
               block n = Block (at n) Nothing Nothing
               table = (plainTable [AlignDefault] [[note 5]] [[[note 6]]]) {tableCaption = Just [note 4]}
               code = Code Nothing Nothing Nothing (Just [note 7]) False [] False
-              docs = [Document (FileId 0) [block 0 (Paragraph Nothing [note 0, note 1, Kenten (at 2) Nothing [note 2], Ruby (at 3) () ((RubyAnnotation [note 3] "" Nothing defaultRubyOptions))]), block 4 (TableBlock table), block 7 (CodeBlock code)]]
+              docs = [Document (FileId 0) [block 0 (Paragraph Nothing [note 0, note 1, Kenten (at 2) Nothing [note 2], Ruby (at 3) () (RubyAnnotation [note 3] "" Nothing defaultRubyOptions)]), block 4 (TableBlock table), block 7 (CodeBlock code)]]
               (book, diagnostics) = assemble config noEval docs
           diagnostics @?= []
           forM_ [0 :: Int .. 7] $ \n -> fmap ltNumber (Map.lookup (label n) (bookLabels book)) @?= Just (Just (Number (at n) (fromIntegral (n + 1)) Nothing))
@@ -42,14 +42,14 @@ tests =
           let constructor = case kind of 0 -> Note; 1 -> Sidenote; _ -> Endnote
               citation = Cite (at 8) [CiteItem "a" Nothing [] []]
               note xs = constructor (at 0) 0 Nothing (noteBody (at 0) xs)
-              ruby xs = Ruby (at 1) () ((RubyAnnotation xs "" Nothing defaultRubyOptions))
+              ruby xs = Ruby (at 1) () (RubyAnnotation xs "" Nothing defaultRubyOptions)
           forM_ [ruby [note [citation]], note [ruby [citation]]] $ \value -> do
             let (book, diagnostics) = assemble config noEval [Document (FileId 0) [Block (at 0) Nothing Nothing (Paragraph Nothing [value])]]
             diagnostics @?= []
             concatMap snd (bookBibliographies book) @?= [("a", 1)]
             citeNumber book (at 8) "a" @?= Just 1,
       testCase "root ADR 0482 I5: raw ruby citations without a written note keep the old uncollected scope" $ do
-        let raw = Ruby (at 1) () ((RubyAnnotation [Cite (at 8) [CiteItem "a" Nothing [] []]] "" Nothing defaultRubyOptions))
+        let raw = Ruby (at 1) () (RubyAnnotation [Cite (at 8) [CiteItem "a" Nothing [] []]] "" Nothing defaultRubyOptions)
             (book, diagnostics) = assemble config noEval [Document (FileId 0) [Block (at 0) Nothing Nothing (Paragraph Nothing [raw])]]
         diagnostics @?= []
         concatMap snd (bookBibliographies book) @?= []

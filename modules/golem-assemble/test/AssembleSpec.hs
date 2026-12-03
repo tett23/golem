@@ -75,7 +75,7 @@ tests =
         codes (snd (assemble cfg noEval [Document (FileId 1) [heading 1 0 1 noHeadingAttrs (Just "a") "x", heading 1 5 1 noHeadingAttrs (Just "a") "y"]])) @?= ["G04001"]
         codes (snd (assemble cfg noEval [Document (FileId 1) [para 1 0 [Ref (sp 1 0) RefTitle "nope"]]])) @?= ["G04003"],
       testCase "R1 R2: [ref-number] and [ref-title] become Resolved around the text they resolve to, in any place (docs/adr/0215)" $ do
-        let title = [Text (sp 1 1) "組版の", Ruby (sp 1 2) () ((RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions))]
+        let title = [Text (sp 1 1) "組版の", Ruby (sp 1 2) () (RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions)]
             h = Block (sp 1 1) (Just "h") Nothing (Heading 1 noHeadingAttrs title)
             fig = Block (sp 1 3) (Just "f") Nothing (FigureBlock (Figure "a.png" Nothing "代替" Nothing Nothing [para 1 3 [Text (sp 1 3) "図の題"]] Nothing False False Nothing noPlacement))
             refs n = [Ref (sp 1 n) RefNumber "h", Ref (sp 1 (n + 1)) RefTitle "h", Ref (sp 1 (n + 2)) RefNumber "f"]
@@ -85,7 +85,7 @@ tests =
             (book, ds) = assemble cfg noEval docs
             resolved n =
               [ Resolved (sp 1 n) RefNumber "h" [Number (sp 1 n) 1 Nothing],
-                Resolved (sp 1 (n + 1)) RefTitle "h" [Text (sp 1 (n + 1)) "組版の", Ruby (sp 1 2) () ((RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions))],
+                Resolved (sp 1 (n + 1)) RefTitle "h" [Text (sp 1 (n + 1)) "組版の", Ruby (sp 1 2) () (RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions)],
                 Resolved (sp 1 (n + 2)) RefNumber "f" [Text (sp 1 (n + 2)) "1-1"]
               ]
         ds @?= []
@@ -96,10 +96,10 @@ tests =
             c @?= resolved 21
           other -> assertFailure (show other),
       testCase "ADR 0360 I1: inv1_ruby_base_references_property: the references in a ruby base resolve as elsewhere; a ruby of a title keeps its base; a missing label is G04003" $ do
-        let title = [Text (sp 1 1) "組版の", Ruby (sp 1 2) () ((RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions))]
+        let title = [Text (sp 1 1) "組版の", Ruby (sp 1 2) () (RubyAnnotation [Text (sp 1 2) "設計"] "せっけい" Nothing defaultRubyOptions)]
             h = Block (sp 1 1) (Just "h") Nothing (Heading 1 noHeadingAttrs title)
             base = [Text (sp 1 5) "前", Ref (sp 1 6) RefNumber "h", CharStyle (sp 1 7) "strong" [Ref (sp 1 7) RefTitle "h"], Text (sp 1 8) "後"]
-            docs = [Document (FileId 1) [h, para 1 4 [Ruby (sp 1 4) () ((RubyAnnotation base "よみ" Nothing defaultRubyOptions))]]]
+            docs = [Document (FileId 1) [h, para 1 4 [Ruby (sp 1 4) () (RubyAnnotation base "よみ" Nothing defaultRubyOptions)]]]
             (book, ds) = assemble cfg noEval docs
         ds @?= []
         case bookDocs book of
@@ -120,7 +120,7 @@ tests =
                       )
                   ]
           other -> assertFailure (show other)
-        codes (snd (assemble cfg noEval [Document (FileId 1) [para 1 0 [Ruby (sp 1 0) () ((RubyAnnotation [Ref (sp 1 0) RefTitle "nope"] "よみ" Nothing defaultRubyOptions))]]])) @?= ["G04003"],
+        codes (snd (assemble cfg noEval [Document (FileId 1) [para 1 0 [Ruby (sp 1 0) () (RubyAnnotation [Ref (sp 1 0) RefTitle "nope"] "よみ" Nothing defaultRubyOptions)]]])) @?= ["G04003"],
       testCase "deferred expressions see the chapter count" $ do
         let docs = [Document (FileId 1) [heading 1 0 1 noHeadingAttrs Nothing "a", heading 1 5 1 noHeadingAttrs Nothing "b", para 1 9 [Deferred (sp 1 9) (DeferredExpr undefined)]]]
         case bookDocs (fst (assemble cfg noEval docs)) of

@@ -123,7 +123,7 @@ ruby bytes args slots = do
   readingArgs <- traverse (reading bytes) readings
   otherArgs <- traverse (traverse (reading bytes)) others
   -- side=both has a reading on each side of every segment
-  True <- Just (not both || all (not . emptyArg) (readingArgs <> concat otherArgs))
+  True <- Just (not both || not (any emptyArg (readingArgs <> concat otherArgs)))
   let one = length bases == 1
       pieces =
         [ if one || not (emptyArg r)
@@ -197,7 +197,7 @@ index bytes args slots = do
       seeLevels = concatMap snd (take 1 (split "see"))
   -- something written with /
   True <- Just (length levels > 1 || length readingLevels > 1 || length seeLevels > 1)
-  True <- Just (length levels <= 2 && length levels == length readingLevels && not (any T.null readingLevels) && all (not . null) levels)
+  True <- Just (length levels <= 2 && length levels == length readingLevels && not (any T.null readingLevels) && not (any null levels))
   True <- Just (null seeLevels || (length seeLevels <= 2 && not (any T.null seeLevels)))
   second <- case drop 1 levels of
     [] -> Just Nothing

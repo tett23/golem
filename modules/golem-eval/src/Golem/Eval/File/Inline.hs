@@ -862,7 +862,7 @@ indexMark ctx inHeading sp args slots = case slots of
             case indexKindOf (argText <$> lookup "range" kw) (given "see") (given "see-sub") of
               Right k -> pure (Just (IndexEntry levels readings k))
               Left (code, m) -> err code sp m >> pure Nothing
-    pure [IndexMark sp e | Just e <- [result], null slashes, null slashed]
+    pure [IndexMark sp e | null slashes, null slashed, Just e <- [result]]
   _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
 
 {- | The spans of the / of a text in its span, each its own character when

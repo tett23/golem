@@ -70,8 +70,8 @@ tests =
     char = Text sp "字"
     sequences0414 n = concat [replicateM k [tcy, ruby, groupRuby, char] | k <- [0 .. n]]
     tcy = Tcy sp (TcyLiteral "12")
-    ruby = Ruby sp () ((RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions))
-    groupRuby = Ruby sp () ((RubyAnnotation [Text sp "漢字"] "かんじ" Nothing defaultRubyOptions))
+    ruby = Ruby sp () (RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)
+    groupRuby = Ruby sp () (RubyAnnotation [Text sp "漢字"] "かんじ" Nothing defaultRubyOptions)
     env t = (defaultComposeEnv 1000) {ceLook = (plainLook "body" 1000) {lkTracking = t}}
     items t xs = fst (composeInlines (env t) xs)
     width es =

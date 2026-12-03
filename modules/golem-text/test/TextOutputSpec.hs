@@ -185,15 +185,15 @@ tests =
           let seg = RubyAnnotation [Text (at 1) "漢"] "かん" (Just "Kan") defaultRubyOptions
            in only (horizontal (bookOf [para 0 [Ruby (at 1) () seg]])) @?= "漢（かん）（Kan）\n",
         testCase "group ruby" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () ((RubyAnnotation [Text (at 1) "漢字"] "かんじ" Nothing defaultRubyOptions))]])) @?= "漢字（かんじ）\n",
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (RubyAnnotation [Text (at 1) "漢字"] "かんじ" Nothing defaultRubyOptions)]])) @?= "漢字（かんじ）\n",
         testCase "root ADR 0511 I4: adjacent rubies join their readings" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () ((RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions)), Ruby (at 2) () ((RubyAnnotation [Text (at 2) "字"] "じ" Nothing defaultRubyOptions))]])) @?= "漢字（かんじ）\n",
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions), Ruby (at 2) () (RubyAnnotation [Text (at 2) "字"] "じ" Nothing defaultRubyOptions)]])) @?= "漢字（かんじ）\n",
         testCase "root ADR 0511: the characters around a ruby are outside it" $
-          only (horizontal (bookOf [para 0 [Text (at 1) "お", Ruby (at 2) () ((RubyAnnotation [Text (at 2) "父"] "とう" Nothing defaultRubyOptions)), Text (at 3) "さん"]])) @?= "お父（とう）さん\n",
+          only (horizontal (bookOf [para 0 [Text (at 1) "お", Ruby (at 2) () (RubyAnnotation [Text (at 2) "父"] "とう" Nothing defaultRubyOptions), Text (at 3) "さん"]])) @?= "お父（とう）さん\n",
         testCase "root ADR 0511 I5: separate writes adjacent rubies one by one" $
-          only (renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentSeparate Horizontal ft (bookOf [para 0 [Ruby (at 1) () ((RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions)), Ruby (at 2) () ((RubyAnnotation [Text (at 2) "字"] "じ" Nothing defaultRubyOptions))]])) @?= "漢（かん）字（じ）\n",
+          only (renderText "ja" "kanji" False (const (const (0, 0))) (TextLists (pure "・") Nothing Nothing) False Map.empty RubyAdjacentSeparate Horizontal ft (bookOf [para 0 [Ruby (at 1) () (RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions), Ruby (at 2) () (RubyAnnotation [Text (at 2) "字"] "じ" Nothing defaultRubyOptions)]])) @?= "漢（かん）字（じ）\n",
         testCase "root ADR 0511 I6: rubies not next to each other are written one by one" $
-          only (horizontal (bookOf [para 0 [Ruby (at 1) () ((RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions)), Text (at 2) "・", Ruby (at 3) () ((RubyAnnotation [Text (at 3) "字"] "じ" Nothing defaultRubyOptions))]])) @?= "漢（かん）・字（じ）\n"
+          only (horizontal (bookOf [para 0 [Ruby (at 1) () (RubyAnnotation [Text (at 1) "漢"] "かん" Nothing defaultRubyOptions), Text (at 2) "・", Ruby (at 3) () (RubyAnnotation [Text (at 3) "字"] "じ" Nothing defaultRubyOptions)]])) @?= "漢（かん）・字（じ）\n"
       ],
     testCase "kenten, colour and character styles write only their content" $
       let book = bookOf [para 0 [Kenten (at 1) Nothing [txt "傍点"], Color (at 2) "accent" [txt "色"], CharStyle (at 3) "strong" [txt "強調"]]]

@@ -83,7 +83,7 @@ tests =
         let sp = mkSpan (FileId 1) 0 1
             opts = D.defaultRubyOptions {D.roSide = D.RubyAfter, D.roSize = Just (D.RubySizeRelative (3 / 4))}
             seg = D.RubyAnnotation [D.Text sp "漢"] "かん" (Just "Kan") opts
-            input = [D.Ruby sp () seg, D.Ruby sp () ((D.RubyAnnotation [D.Text sp "字"] "じ" Nothing D.defaultRubyOptions))]
+            input = [D.Ruby sp () seg, D.Ruby sp () (D.RubyAnnotation [D.Text sp "字"] "じ" Nothing D.defaultRubyOptions)]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
         IR.decodeInlines carried sp encoded @?= Right input
     ]

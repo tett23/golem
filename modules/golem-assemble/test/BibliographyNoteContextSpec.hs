@@ -85,10 +85,10 @@ tests =
         map (nccChannel . ncoContext) (bibliographyNoteCitations (notes [note channel 1 [citation] | channel <- channels])) @?= channels,
       testCase "root ADR 0470 I5: citations outside a note are absent from the note inventory" $ do
         bibliographyNoteCitations [] @?= []
-        bibliographyNoteCitations (notes [citation, Ruby sp () ((RubyAnnotation [citation] "じ" Nothing defaultRubyOptions))]) @?= [],
+        bibliographyNoteCitations (notes [citation, Ruby sp () (RubyAnnotation [citation] "じ" Nothing defaultRubyOptions)]) @?= [],
       testCase "root ADR 0470 I5: note citations in ruby bases and inline containers preserve item payloads" $
         forM_ [FootnoteChannel, SidenoteChannel, EndnoteChannel] $ \channel -> do
-          let wrapped = Lang sp "ja" [CharStyle sp "strong" [Ruby sp () ((RubyAnnotation [citation] "じ" Nothing defaultRubyOptions))]]
+          let wrapped = Lang sp "ja" [CharStyle sp "strong" [Ruby sp () (RubyAnnotation [citation] "じ" Nothing defaultRubyOptions)]]
               occurrences = bibliographyNoteCitations (notes [note channel 7 [wrapped]])
           map ncoContext occurrences @?= [NoteCitationContext sp channel 7 0]
           map ncoItems occurrences @?= [[item]],
@@ -114,7 +114,7 @@ tests =
               items = [CiteYearItem "z" (Just (Locator LocatorPage (LocNumber 3))) [Text sp "<prefix>"] [Text sp "&suffix"], item]
               inside :: InlineF r
               inside = Cite sp items
-              ruby xs = Ruby sp () ((RubyAnnotation xs "じ" Nothing defaultRubyOptions))
+              ruby xs = Ruby sp () (RubyAnnotation xs "じ" Nothing defaultRubyOptions)
               mkNote :: [Inline] -> InlineF r
               mkNote xs = (case channel of FootnoteChannel -> Note; SidenoteChannel -> Sidenote; EndnoteChannel -> Endnote) sp 0 Nothing (noteBody sp xs)
               written = if outside then ruby [mkNote [inside]] else mkNote [ruby [inside]]

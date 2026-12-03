@@ -112,7 +112,7 @@ tests =
   testGroup
     "the ranges, the references and the headings of the index (docs/adr/0265)"
     [ testCase "root ADR 0482 I5: ruby index marks keep the existing uncollected scope" $ do
-        let docs = docsOf [Ruby (sp 0) () ((RubyAnnotation [IndexMark (sp 1) (IndexEntry ["語"] ["じ"] IndexPoint)] "じ" Nothing defaultRubyOptions))]
+        let docs = docsOf [Ruby (sp 0) () (RubyAnnotation [IndexMark (sp 1) (IndexEntry ["語"] ["じ"] IndexPoint)] "じ" Nothing defaultRubyOptions)]
             (book, ds) = assemble cfg noEval docs
         codes ds @?= []
         indexGroups docs @?= []

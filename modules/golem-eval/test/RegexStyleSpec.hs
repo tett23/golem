@@ -181,5 +181,5 @@ tests =
         map snd (Map.findWithDefault [] "quote" r) @?= ["bold"]
     ]
   where
-    ruby bs rd = Ruby sp () ((RubyAnnotation [Text sp b | b <- bs] rd Nothing defaultRubyOptions))
-    ruby' bs rd = Ruby sp () ((RubyAnnotation bs rd Nothing defaultRubyOptions))
+    ruby bs rd = Ruby sp () (RubyAnnotation [Text sp b | b <- bs] rd Nothing defaultRubyOptions)
+    ruby' bs rd = Ruby sp () (RubyAnnotation bs rd Nothing defaultRubyOptions)

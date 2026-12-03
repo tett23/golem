@@ -15,7 +15,7 @@ import Test.Tasty.HUnit
 
 -- | A ruby of a base and a reading.
 ruby :: Text -> Text -> IR.Inline
-ruby base reading = IR.Ruby sp () ((IR.RubyAnnotation [IR.Text sp base] reading Nothing IR.defaultRubyOptions))
+ruby base reading = IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp base] reading Nothing IR.defaultRubyOptions)
 
 -- | A ruby with overrides and a reading on the other side.
 rubyWith :: IR.RubyOptions -> Maybe Text -> Text -> Text -> IR.Inline
