@@ -1,6 +1,6 @@
 # ADR 0513: 0509 の G02312 の数の食い違いを直し、実装で決めた図版の細部を記録する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

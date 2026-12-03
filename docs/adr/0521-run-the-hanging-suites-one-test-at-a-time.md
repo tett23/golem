@@ -1,6 +1,6 @@
 # ADR 0521: 止まりの起きた golem-cli-test と golem-driver-pdf-test のテストを一つずつ走らせる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
