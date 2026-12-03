@@ -87,7 +87,7 @@ int64Tests =
             input = [Ruby sp () segment]
         decodeInlines (encodeInlines input) @?= Right input,
       testCase "root ADR 0379 I1: plugin ruby rejects inconsistent sides and nonpositive sizes" $ do
-        let seg = (RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)
+        let seg = RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions
             check other opts = validateInlines (const (Just 100)) [] [Ruby sp () seg {raOtherReading = other, raOptions = opts}]
         assertBool "a reading on the other side is not empty" (not (null (check (Just "") defaultRubyOptions)))
         assertBool "a size is positive" (not (null (check Nothing defaultRubyOptions {roSize = Just (RubySizeAbsolute 0)}))),
