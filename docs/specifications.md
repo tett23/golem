@@ -6204,6 +6204,7 @@ HTML と EPUB では、`number-style` を図番号の `span.number` に、`title
 `split` の値の誤りは、評価のエラーとし、その図版を出力に置かない。
 整数でなければ [G02309](diagnostics.md#g02309)、2 より小さければ [G02310](diagnostics.md#g02310) である。
 `split` は `wrap` とも `rotate` とも一緒に書けず、一緒に書いた組ごとに [G02312](diagnostics.md#g02312) とする。
+G02312 の位置は、組の二つの引数のうち原稿で後に書いた引数で、値によらず二つを書けば組とする（[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)）。
 
 HTML と EPUB は、`split` の図版を分けず、一つの画像として置く。
 

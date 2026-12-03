@@ -7441,7 +7441,7 @@ split は 2 以上です
 
 - メッセージ: `<引数> と <引数> は一緒に書けません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)
+- ADR: [root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md)、[root ADR 0513](adr/0513-fix-the-g02312-row-of-adr-0509-and-record-the-figure-details.md)
 
 ### 主な原因
 
