@@ -1856,7 +1856,7 @@ codeTests =
       a @?= b,
     testCase "HTML: a caption and a file wrap the block in a figure" $
       withCode (horizontalStyle <> "\n[code]\nnumber = \"L{n}\"\n") "@caption 設定\n```haskell file=a.hs\nx\n```\n\n```\ny\n```\n" $ \_ page -> do
-        assertBool (T.unpack page) ("<figure class=\"listing\"><figcaption>L1　設定</figcaption><div class=\"code-file\">a.hs</div><pre>" `T.isInfixOf` page)
+        assertBool (T.unpack page) ("<figure class=\"listing\"><figcaption><span class=\"para\">L1　設定</span></figcaption><div class=\"code-file\">a.hs</div><pre>" `T.isInfixOf` page)
         assertBool (T.unpack page) ("<pre><code>y</code></pre>" `T.isInfixOf` page),
     testCase "HTML: the lines, the line numbers, the highlight, the diff and the callouts" $
       withCode horizontalStyle "``` numbers=true highlight=1 diff=true callouts=true\n+a <1>\n-b\n c\n```\n" $ \css page -> do
