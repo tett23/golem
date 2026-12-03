@@ -9,10 +9,11 @@
 二段目の一つ目は、置いた id の数 `idCount` を定め、`JobsRunsAligned.lean` から `JobsRunsStart.lean` までの定理に `idCount` の版を足す。
 二段目の二つ目は、`JobsRunsOuter.lean` から `JobsRunsCommitted.lean` までのループの定理を `idCount` の版に移し、`OtherOk` の三つ目の条件を弱める（「二段目の二つ目」の節）。
 二段目の三つ目は、本文の長さで数える版の定理を消し、`idCount` の版に元の名前を付ける（「二段目の三つ目」の節）。
-基準は `eda02386f68ae8ecf051285be65f7598c285eaaa`（Build.hs の行番号はこのコミットのもの）と、この文書を書いた二つの変更に含める Lean の変更である。
-Lean 4.7.0 で、定理の証明と公理の依存を確認した（一つ目は「一つ目の定理と公理」の節、二つ目は「二段目の二つ目」の「検証」の節）。
+基準は `eda02386f68ae8ecf051285be65f7598c285eaaa`（Build.hs の行番号はこのコミットのもの）と、この文書を書いた三つの変更に含める Lean の変更である。
+Lean 4.7.0 で、定理の証明と公理の依存を確認した（一つ目は「一つ目の定理と公理」の節、二つ目は「二段目の二つ目」の「検証」の節、三つ目は「二段目の三つ目」の節）。
+この文書の Lean の名前は、それぞれの変更の時点の名前である（「二段目の三つ目」の節）。
 [root ADR 0352](../adr/0352-prove-pagination-in-lean.md) 全体の実装は未完了である。
-`Step`、`Counts`、`RunCountsT`、`RunInvT`、`runPlacedT`、`EngineRun.Inv` は、[表から番号を振る脇の段落](0352-jobs-runs-aligned-dependencies.md) と [ループが運ぶ表の不変条件](0352-jobs-runs-next-dependencies.md) の定義に従う。
+`Step`、`Counts`、`EngineRun.Inv` と、本文の長さで数える版の `RunCountsT`、`RunInvT`、`runPlacedT` は、[表から番号を振る脇の段落](0352-jobs-runs-aligned-dependencies.md) と [ループが運ぶ表の不変条件](0352-jobs-runs-next-dependencies.md) の定義に従う。
 `flowIds`、`sourceIds`、`idsOf` は [流れが取る id](0352-jobs-runs-ids-dependencies.md) の、`retain` と `hret` は [図版の項目、保持、段落の値の写し](0352-jobs-runs-inputs-dependencies.md) の定義に従う。
 
 結果は三つある。
@@ -188,16 +189,17 @@ Lean に手で入れた五つの変異は、どれも失敗した。
 
 ## 二段目の三つ目
 
-三つ目では、`JobsRunsAligned.lean` から `JobsRunsStart.lean` までの本文の長さで数える版（`Aligned`、`text_of_step`、`RunCountsT`、`runPlacedT`、`RunInvT` と、それらを使う定理）を消した。
+三つ目では、`JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで数える旧版（旧版の `Aligned`、`text_of_step`、`RunCountsT`、`runPlacedT`、`RunInvT` と、それらを使う定理）を消した。
 そのうえで、`idCount` の版から名前の末尾の `N` を除き、元の名前を付けた。
 たとえば、`I5_runAtT_stepsN` は `I5_runAtT_steps` に、`RunInvTN` は `RunInvT` に、`root_adr0352_i5_engine_runAtT_startN` は `root_adr0352_i5_engine_runAtT_start` になった。
 `CountsN` は、Physical.lean の `Counts`（本文の長さで数える）がほかの証明で使われるので、名前を変えていない。
 この節より前の節は、それぞれの変更の時点の名前で書いている。
 消した定理を使う証明は、二つ目の後には残っていなかったので、ほかのファイルは名前の付け替えだけが変わる。
+`check.sh` は三つ目の後も通り、`JobsRunsAligned.lean` から `JobsRunsCommitted.lean` までのすべての `JobsRuns*Boundary.lean` の比較と、公理を出力する九つの境界の確かめも通った。
 
 ## 残る前提と次の段
 
-二段目の二つ目で、回り込みでない図版の分の前提が外れた。
+二段目で、回り込みでない図版の分の前提が外れた。
 罫のない二行以上の見出しは `Placed` を満たさないので、その見出しを含む原稿では `OtherOk` が前提に残る。
 行のない見出し、罫のある二行以上の見出し、二つ目からの詩の行は、`Placed` は満たすが取る id の条件を満たさないので、これも前提に残る。
-二段目の三つ目で、本文の長さで数える版の定理を消した（「二段目の三つ目」の節）。
+次の段は、計画の三段目（二つ目からの詩の行を前の単位の `FStanza` に足すこと）である。

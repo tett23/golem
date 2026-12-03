@@ -63,8 +63,8 @@ the wrapped figure takes 1 and the paragraphs beside it 2 to 5.  The table
 gives the first paragraph the id after the figure's, as `I5_runAtT_steps`
 asks (`ha`, `h0`); the ids placed are then 0 to 5, each once, and the run
 places what `runPlacedT` says.  In the contrast the figure's id is the
-length of the text before it, as the version before the ids were counted
-asked: it is 0, the id of the figure before it. -/
+length of the text before it, counting the lines and not the figures: it is
+0, the id of the figure before it. -/
 
 /-- The text, the figures and `idCount` of the cursor a run leaves. -/
 def placedN (r : RunAtT Nat) : Option (List Nat × List Nat × Nat) :=

@@ -1768,14 +1768,14 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    写した行と Build.hs の一致は `check-jobs-runs-ids-shape.sh` で確かめ、詳しくは [流れが取る id](../../docs/research/0352-jobs-runs-ids-dependencies.md) に書いた。
    二段目の一つ目として、`JobsRunsAligned.lean` は、カーソルに置いた行と図版の id の数 `idCount`（本文の長さと図版の列の長さの和）を定めた。
    本体は回り込みでない図版にも番号を振るので、二行以上の見出しの後を除いて、次の単位の先頭 id は本文の長さではなく `idCount` に等しい。
-   `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理は、`idCount` で数える定理に替えた（`I5_runAtT_steps`、`root_adr0352_i5_engine_runAtT_start` など）。
-   一つ目で `idCount` の版を元の定理の隣に足し、三つ目で本文の長さの版を消して `idCount` の版に元の名前を付けた。
+   `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理には、`idCount` で数える版を隣に足した。
    本体の先頭 id と `idCount` の比較は `IdCountFonts.hs` で行い、詳しくは [置いた id の数](../../docs/research/0352-jobs-runs-idcount-dependencies.md) に書いた。
    二段目の二つ目として、`JobsRunsOuter.lean` から `JobsRunsCommitted.lean` までのループの定理を `idCount` の版に移した。
    表だけの等式（`hstart`、`hitem`、`houtside`、`hrest`）は、前の流れが置く id の数 `placedCount` で述べる。
    `FlowModel.Ok` の欄 `plain` と `OtherOk` の三つ目の条件は、各流れが取る id の数が置く id の数に等しいこと（`Placed`）に弱めた。
    回り込みでない図版の流れは `Placed` を満たすので、その分の前提が外れた。
    保持 `retain` には、図版も保つという前提 `hretF` を足し、`markBookParts` の写しについて定理にした（`root_adr0352_i5_inputs_hretF`）。
+   二段目の三つ目として、本文の長さで数える版の定理を消し、`idCount` の版に元の名前を付けた（`I5_runAtT_steps`、`root_adr0352_i5_engine_runAtT_start` など）。
    `JobsRunsDecide.lean` は、ループの判断（図版の項目と、次の図版が項目の中にあるか）を、本体と同じく渡された表から `keyAt` と `nextIn` で読む写し `jobsFromK` と `itemJobsK` を定める。
    完了した項目が前の図版の項目であること（`hdone`）をループの不変条件として運び、`m.Ok`、`hcont`、保持の性質のもとで、判断を `rekey` のキーで読む写しが `jobsFromT` と同じ値を返すことを示した（`root_adr0352_i5_decide_jobsFrom`）。
    この形で、`root_adr0352_i5_flow_jobsFromT_inputs` の結論は、判断を表から読むループでも成り立つ（`root_adr0352_i5_decide_inputs`）。

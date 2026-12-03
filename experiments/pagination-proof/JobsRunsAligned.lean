@@ -73,7 +73,7 @@ decreasing_by
 `paragraph` of `causalFreeFlow` is `parts` from the item 0 with no line
 committed, its breaker `engineBreaker` numbering from the paragraph's first
 id in the table.  Where that id is the number of ids placed at the cursor
-(`idCount`), it adds lines numbered on from that number. -/
+(`idCount`, defined below), it adds lines numbered on from that number. -/
 
 /-- What `paragraph` reads for one paragraph `target` at one table: the
     arguments of `engineBreaker` and of `parts`. -/
