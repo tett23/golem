@@ -1,6 +1,6 @@
 # ADR 0519: 字句だけで決まる宣言と取り込みの規則を静的パスで確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

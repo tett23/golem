@@ -1,6 +1,6 @@
 # ADR 0514: 評価の前の静的な検査の段を設け、未知のコマンドの名前をそこで確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0515: 組み込みのコマンドのシグネチャの表を作り、引数とスロットと本体の数を静的パスで確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
