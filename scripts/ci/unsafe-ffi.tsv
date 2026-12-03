@@ -32,6 +32,7 @@ modules/golem-plugin/src/Golem/Plugin.hs	golem_plugin_has_export	1	読み込ん�
 modules/golem-plugin/src/Golem/Plugin.hs	golem_plugin_free_bytes	1	C の側が確保した領域を解放するだけである
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_start	1	見張りの表のロックを短く取るだけである（root ADR 0117）
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_enter	1	見張りの表のロックを短く取るだけである（root ADR 0117）
+modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_acquire	1	見張りの表のロックを短く取るだけである（root ADR 0528）
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_leave	1	見張りの表のロックを短く取るだけである（root ADR 0117）
 modules/golem-test-support/src/Golem/TestSupport/Watchdog.hs	golem_watchdog_beat	1	見張りの表のロックを短く取るだけである（root ADR 0117）
 modules/golem-test-support/test/DebugRtsMain.hs	sleep	3	テストのスレッドの capability をわざと持ち続け、rts_pause が戻らないようにする（root ADR 0520）
