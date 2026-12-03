@@ -33,6 +33,8 @@ block-body =
   / [14, table]                                    ; table (docs/adr/0262)
   / [15, name: tstr]                                ; named separator (root ADR 0398)
   / [16, name: tstr, [* block]]                     ; text frame holding paragraphs (root ADR 0438)
+  / [17, number: 1..9223372036854775807]            ; path of the manuscript by its number in its file (root ADR 0525)
+  / [17, d: tstr, unit: tstr, x-from: tstr, line-style: tstr / null] ; path declared by a plugin or Emet (root ADR 0525)
 ; 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005);
 ; 5 (table without caption and widths) is retired (docs/adr/0262)
 

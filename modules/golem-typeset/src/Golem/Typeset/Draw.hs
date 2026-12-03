@@ -61,7 +61,7 @@ import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
-import Golem.Typeset.Flow.Frames (frameShapeOf)
+import Golem.Typeset.Flow.Frames (frameShapeOf, layoutPaths)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
@@ -502,7 +502,9 @@ data DrawEnv = DrawEnv
     -- | the label of each page (docs/adr/0260)
     deLabels :: Map Int PageLabel,
     -- | the number of the pages of the book (root ADR 0492)
-    dePageCount :: Int
+    dePageCount :: Int,
+    -- | the paths of the manuscript on each page, in the order of the book (root ADR 0525)
+    deManuscriptPaths :: Map Int [LS.Shape]
   }
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -545,7 +547,8 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             deFormRefs = formRefs,
             deFirstPlace = Map.fromListWith (\_ old -> old) [(lid, (poNumber p, poColumn p)) | p <- plPages layout, (_, SLine lid) <- poSlots p],
             deLabels = layoutLabels inp layout,
-            dePageCount = length (pagesOf (plPages layout))
+            dePageCount = length (pagesOf (plPages layout)),
+            deManuscriptPaths = layoutPaths inp layout
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
       drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout)
@@ -1872,6 +1875,8 @@ drawPage env clip ps named = case ps of
               Just pd <- [Map.lookup name (stPaths style)],
               Just shape <- [LS.pathShape style pd]
             ]
+            -- then those of @path, in the order of the book (root ADR 0525)
+            <> drawnOn [("パス", shape) | not coveredPage, shape <- Map.findWithDefault [] n (deManuscriptPaths env)]
         bordersDrawn =
           drawnOn
             [ ("フレームの枠", shape)

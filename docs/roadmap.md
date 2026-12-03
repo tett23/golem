@@ -33,7 +33,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **IR と ABI の設計と妥当性の検査**：意味論の IR とプラグインの ABI を設計し、その設計が妥当であることを検査する。どちらも v1.0.0 の後に変えると互換を壊すので、v1.0.0 の前に扱う。検査の方法は、着手するときに ADR で決める。記法、IR、ABI を変えるほかの項目は、この項目の後に扱う。
 - **余白などのブロックの命令が重なったときの AST から IR への変換**：`@blank-line`、`@need-lines`、`@page-lines`、`@page-break`、`@column-break`、`@no-page-break` など、余白や改ページを決めるブロックの命令が、ほかのブロックを挟まずに複数並んだときに、AST をどの IR に変換するかを一般の規則として定める。今は `@blank-line` どうしの足し合わせ、`@blank-line` と改ページの組み合わせ（G04010）など、組み合わせごとに個別に決めているだけで（[docs/adr/0046](adr/0046-blank-line-command.md)、[docs/adr/0030](adr/0030-manual-page-break-control.md)）、決めていない組み合わせの変換は定義されていない。段落スタイルの分割禁止と連動（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）は改ページの手での制御と同じ仕組みで組んだ。
 - **パス（未実装）**：閉じていないパスの上に文字を置けるようにする。字ごとの位置と回転を有理数で決める方法を ADR で決める。円と星形の閉じたパスのテキストフレームの見本を目で確かめる受けいれ条件 A1 は、「手で確かめる項目」の「閉じたパスのテキストフレームの見本」に移した（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。
-- **原稿のパス（未実装）**：原稿にブロックコマンド `@path` でパスを書き、その前の `@style` で線のスタイルを当てられるようにする（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。意味論 IR のブロック `PathBlock`（CBOR のタグ 17）には番号だけを残し、座標は評価の時にソースファイルごとの原稿の形の表としてレイアウト IR に移す。プラグインと Emet の宣言の形の `PathBlock`、G02321 から G02328、`golem-doc.cddl`、`golem fmt` と LSP の補完も含む。`style.toml` の `[line-styles]`、`[paths]`、フレームの枠は実装した。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。Emet ですでに動いている処理を、プラグインのために Rust などで書き直す手間を省くためである。重すぎると分かったら v1.x に移す。着手するときに ADR を作る。
 
 ### テストと CI

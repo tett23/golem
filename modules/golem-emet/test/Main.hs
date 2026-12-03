@@ -4,7 +4,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
-import GmFigureSpec (gmFigureTests)
+import GmFigureSpec (gmFigureTests, gmPathTests)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.IR qualified as IR
 import Golem.Syntax.Span (FileId (..), mkSpan)
@@ -78,6 +78,7 @@ tests =
       lintTests,
       fmtTests,
       gmFigureTests,
+      gmPathTests,
       ideTests,
       testCase "root ADR 0379 I1: Emet identity preserves both readings and formatting" $ do
         let sp = mkSpan (FileId 1) 0 1

@@ -2,11 +2,11 @@
 figure of its own at the top of the output, without a web image, whose
 source is an SVG in a data: source; any other figure is E06104.
 -}
-module GmFigureSpec (gmFigureTests) where
+module GmFigureSpec (gmFigureTests, gmPathTests) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Doc.IR (Block (..), BlockBody (..), Figure (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), Figure (..), PathDecl (..), PathRef (..))
 import Golem.Emet
 import Golem.Emet.Gm (functionNamespaces)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..))
@@ -47,4 +47,16 @@ gmFigureTests =
         callFig ("[" <> figure svg "(Just \"images/a.png\")" <> "]") >>= (@?= ["E06104"]) . codesOfCall,
       testCase "root ADR 0439 I7: a figure in a bulleted list is E06104" $
         callFig ("[Block.BulletList [Block.ListItem Nothing [" <> figure svg "Nothing" <> "]]]") >>= (@?= ["E06104"]) . codesOfCall
+    ]
+
+-- | The paths a block command of .emet returns (root ADR 0525).
+gmPathTests :: TestTree
+gmPathTests =
+  testGroup
+    "the paths of block commands (root ADR 0525)"
+    [ testCase "root ADR 0525 I8: a block command returns a path declared, which passes as it is for the evaluation to take" $ do
+        r <- callFig "[Block.PathBlock (Block.PathDeclared \"M 0 0 L 10 0\" \"mm\" \"left\" (Just \"rule\"))]"
+        fmap (map (\(Block _ _ _ b) -> b)) r @?= Right [PathBlock (PathDeclared (PathDecl "M 0 0 L 10 0" "mm" "left" (Just "rule")))],
+      testCase "root ADR 0525: a path by a number its body does not have is E06104" $
+        callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall
     ]

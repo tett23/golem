@@ -38,6 +38,7 @@ import Golem.Eval.File.Inline
 import Golem.Eval.File.Table
 import Golem.Eval.File.Text
 import Golem.Eval.Functions
+import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
 import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
 import Golem.Eval.Settings
 import Golem.Eval.Value
@@ -100,7 +101,7 @@ evalFile ctx0 (A.File fid blocks0) =
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
       st0 =
-        (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 (settingDiags <> styleDiags <> exceptionDiags) Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [])
+        (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 (settingDiags <> styleDiags <> exceptionDiags) Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
           { stFileImports = rights (importsOf (A.File fid blocks0)),
             stSetNames = Set.fromList (concatMap setNames blocks0)
           }
@@ -114,9 +115,13 @@ evalFile ctx0 (A.File fid blocks0) =
       (bs, nestedDiags) = nestedBreaks bs0
       breakDiags = blankDiags <> nestedDiags <> conflictingBreaks bs
       doc0 = Document fid bs
-      (doc, filterDiags) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
+      (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
         Left ds -> (doc0, ds)
         Right (d, ws) -> (fillFilterKenten ctx d, ws <> unknownParaStyles ctx d <> functionFilterNames ctx d)
+      -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
+      (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
+      doc = filtered {docBlocks = filteredBlocks}
+      filterDiags = filterDiags0 <> filterPathDiags
       -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
       rules = regexRules fileStyle
       -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
@@ -129,7 +134,8 @@ evalFile ctx0 (A.File fid blocks0) =
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
-          erImages = stImages st
+          erImages = stImages st,
+          erPaths = Map.union (stPaths st) filterPaths
         }
 
 {- | The blocks at the top of a file evaluated in order (docs/adr/0374):
@@ -245,7 +251,8 @@ evalBlockRaw ctx (A.Located sp b) = case b of
             | srcDuplicates@(_ : _) <- [(asp, k) | (asp, k) <- repeatedKeys args, k == "src"] -> do
                 mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) srcDuplicates
                 pure []
-          _ -> prepareArgs args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body)
+          -- the paths a plugin or Emet declared take numbers of the table of the file (root ADR 0525)
+          _ -> prepareArgs args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
@@ -337,6 +344,8 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
     _ -> err "G02158" sp "@separator には名前を一つ書き、本体は付けません" >> pure []
   -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
   "frame" -> frameBlock ctx sp args body
+  -- a path of the manuscript without a @style before it (root ADR 0525)
+  "path" -> pathCommand ctx sp sp NoPathStyle args
   "page-break" -> forcedBreak sp name args body
   "column-break" -> forcedBreak sp name args body
   "no-page-break" -> noPageBreak ctx sp args body
@@ -1397,6 +1406,49 @@ frameBlock ctx sp args body = case args of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
 
+{- | @path d=... unit=... x-from=... (root ADR 0525): a path of the
+manuscript, which takes no room in the flow. Its coordinates go to the
+table of the shapes of the file under the next number, and the semantic
+IR keeps that number alone. No d is G02323 and an argument but d, unit
+and x-from G02324 for each, which is left out; the checks of the values
+and of the line style are those of 'checkPath'. A path that is not put
+gives no block.
+-}
+pathCommand :: EvalContext -> SrcSpan -> SrcSpan -> PathStyle -> [A.Located A.Argument] -> M [Block]
+pathCommand ctx sp styleSp lineStyle args = do
+  let known = ["d", "unit", "x-from"]
+      value k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
+  forM_ args $ \case
+    A.Located _ (A.Keyword (A.Located _ k) _) | k `elem` known -> pure ()
+    A.Located asp _ -> err "G02324" asp "@path に書ける引数は d、unit、x-from です"
+  let site k = maybe sp fst (value k)
+      text k = fmap (\(_, v) -> fromMaybe "" (nameArg v)) (value k)
+      sites = PathSites sp (site "d") (site "unit") (site "x-from") styleSp
+  case value "d" of
+    Nothing -> err "G02323" sp "@path には d でパスのデータを書きます" >> pure []
+    Just _ -> do
+      let (ds, row) = checkPath (ctxStyle ctx) sites (text "d") (text "unit") (text "x-from") lineStyle
+      mapM_ report ds
+      case row of
+        Nothing -> pure []
+        Just r -> do
+          n <- gets ((+ 1) . Map.size . stPaths)
+          modify' (\s -> s {stPaths = Map.insert n r (stPaths s)})
+          pure [block sp (PathBlock (PathNumber n))]
+
+{- | The paths a plugin or Emet declared in what a command put out (root
+ADR 0525): checked as @path at the span of their block, the call or the
+request, each that passes numbered after the paths of the file so far;
+one that does not pass is left out.
+-}
+takePaths :: EvalContext -> [Block] -> M [Block]
+takePaths ctx bs = do
+  used <- gets (Map.size . stPaths)
+  let (ds, rows, bs') = takeDeclared (ctxStyle ctx) used bs
+  mapM_ report ds
+  modify' (\s -> s {stPaths = Map.union (stPaths s) rows})
+  pure bs'
+
 {- | The notes written by name take the bodies of their @note
 (docs/adr/0263): G02137 for a name no @note of the file defines, G02139
 for a second [note] of the same name, which puts out nothing, as one of
@@ -1565,7 +1617,21 @@ styleBody ctx sp headerEnd args body
   -- no body at all, or a body of comments only (the command spans more than its line)
   | null body && spanEnd sp <= headerEnd + 1 = err "G02010" sp "@style の後にブロックがありません" >> pure []
   | null body = err "G02046" sp "@style の本体に段落がありません" >> pure []
-  | otherwise = do
+  | [lb@(A.Located _ (A.BlockCommand _ pathArgs _))] <- body =
+      builtinBlockAt ctx >>= \isBuiltin ->
+        if builtinCommand isBuiltin lb == Just "path"
+          then prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan lb) sp st args')
+          else paragraphStyled
+  | otherwise = paragraphStyled
+  where
+    {- the @style of a @path names a line style of [line-styles] (root ADR
+    0525): a named argument is G02328 for each, and left out -}
+    lineStyleOf = do
+      forM_ [asp | A.Located asp (A.Keyword _ _) <- args] $ \asp -> err "G02328" asp "@path に当てる @style には名前付き引数を書けません"
+      case [v | A.Located _ (A.Positional v) <- args] of
+        [v] | Just n <- nameArg v -> pure (PathStyleNamed n)
+        _ -> err "G02047" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
+    paragraphStyled = do
       ref <- styleName ctx sp args
       -- The body is validated before styling can become a successful result.
       bodyValues body (concat <$> mapM (evalStyled ctx (Passed sp ref)) body) $ \bs -> do
@@ -1922,6 +1988,7 @@ figure ctx sp args body = do
       Heading {} -> Just "見出し"
       ChannelOutput _ -> Just "一覧の出力"
       FrameBlock _ _ -> Just "フレーム"
+      PathBlock _ -> Just "パス"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

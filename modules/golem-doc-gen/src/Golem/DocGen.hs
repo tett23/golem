@@ -165,7 +165,9 @@ genBlock =
         Heading <$> Gen.int (Range.linear 1 3) <*> attrs <*> inl,
         CodeBlock <$> genCode,
         ChannelOutput <$> Gen.choice [Gen.element [TocOutput 2, IndexOutput, BibliographyOutput], CustomOutput <$> genText <*> Gen.maybe genText],
-        TableBlock <$> genTable
+        TableBlock <$> genTable,
+        -- a path of the manuscript, by its number or declared (root ADR 0525)
+        PathBlock <$> Gen.choice [PathNumber <$> Gen.int (Range.linear 1 9), PathDeclared <$> (PathDecl <$> genText <*> Gen.element ["mm", "pt", "Q"] <*> Gen.element ["left", "inside", "outside"] <*> Gen.maybe genText)]
       ]
       [ BulletList <$> Gen.list (Range.linear 1 3) (ListItem <$> Gen.maybe genNat <*> Gen.list (Range.linear 0 2) genBlock),
         OrderedList <$> Gen.list (Range.linear 1 3) (ListItem Nothing <$> Gen.list (Range.linear 0 2) genBlock),

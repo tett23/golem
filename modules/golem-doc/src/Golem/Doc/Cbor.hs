@@ -113,6 +113,9 @@ bodyT = \case
   BlankLines n -> tagged 13 [int n]
   Separator name -> tagged 15 [text name]
   FrameBlock name bs -> tagged 16 [text name, list blockT bs]
+  -- a path of the manuscript: its number, or its declaration by a plugin or Emet (root ADR 0525)
+  PathBlock (PathNumber n) -> tagged 17 [int n]
+  PathBlock (PathDeclared (PathDecl d u x st)) -> tagged 17 [text d, text u, text x, opt text st]
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
 before the ADR; with keys, the name and the keys in the order of their
@@ -448,6 +451,8 @@ termBody t =
         13 | [n] <- fs -> BlankLines . fromInteger <$> asInt n
         15 | [name] <- fs -> Separator <$> asText name
         16 | [name, bs] <- fs -> FrameBlock <$> asText name <*> (asList bs >>= traverse termBlock)
+        17 | [n] <- fs -> PathBlock . PathNumber <$> asIntI n
+        17 | [d, u, x, st] <- fs -> PathBlock . PathDeclared <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st)
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"

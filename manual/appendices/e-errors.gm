@@ -298,6 +298,12 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02256 [code: フレームの中身には段落だけを書けます]]
   [code: @frame] の本体には段落だけを書けます。
   リストや表、改ページ、[code: @blank-line]、区切りなどは、[code: @frame] の外に出してください。
+= [strong: G02321]〜[strong: G02328] 原稿の線（[code: @path]）の誤り
+  [code: @path] の前の [code: @style] には、[code: \[line-styles\]] にある線のスタイルの名前を一つだけ書きます（無い名前は G02321、名前付き引数は G02328）。
+  [code: @style] の無い [code: @path] は何も描かないので、警告（G02322）が出ます。
+  [code: @path] には [code: d] を書き（G02323）、引数は [code: d]、[code: unit]、[code: x-from] だけにします（G02324）。
+  [code: d] は [code: \[paths.名前\]] の [code: path] と同じ書き方で書き（G02325）、[code: unit] と [code: x-from] には使える値を書きます（G02326）。
+  すべての点が同じ位置にある長さ 0 の部分パスは書かないでください（G02327）。
 
 = [strong: G02009 [code: 未知のブロックコマンドです: @…]]
   その名前のブロックコマンドがありません。

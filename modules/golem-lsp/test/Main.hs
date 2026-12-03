@@ -242,6 +242,11 @@ tests =
         withFrameProject frameStyle "前。\n\n@frame \n" $ \ws -> do
           let src = textOf ws "a.gm"
           map cmpLabel (completions ws "a.gm" (offsetIn src "@frame " 7)) @?= ["note", "quote"],
+      testCase "root ADR 0525: the @style before @path completes the names of [line-styles], and that before a paragraph the paragraph styles" $
+        withFrameProject (frameStyle <> "\n[line-styles.rule]\nweight = \"1pt\"\n\n[line-styles.thin]\nweight = \"0.1mm\"\n") "前。\n\n@style \n@path d=\"M 0 0 L 10 0\"\n\n@style  \n後。\n" $ \ws -> do
+          let src = textOf ws "a.gm"
+          map cmpLabel (completions ws "a.gm" (offsetIn src "@style \n" 7)) @?= ["rule", "thin"]
+          assertBool "the paragraph styles before a paragraph" ("quote" `elem` map cmpLabel (completions ws "a.gm" (offsetIn src "@style  \n" 7))),
       testCase "root ADR 0438: a name of @frame [frames] does not have is a diagnostic of the LSP" $
         withFrameProject frameStyle "前。\n\n@frame missing\n  引用。\n" $ \ws ->
           [c | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws)), let { DiagnosticCode c = diagCode d }] @?= ["G03289"],

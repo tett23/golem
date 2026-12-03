@@ -164,7 +164,7 @@ layoutAndFontsOf dir = do
           Right fonts -> do
             (_, _, bib) <- loadBibliography (diskFiles dir) (projectManifest (evProject e))
             let (vars, _) = runningVars e
-                inp = PdfInput (diskFiles dir) (evProject e) (evStyle e) book False [] bib Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e)
+                inp = PdfInput (diskFiles dir) (evProject e) (evStyle e) book False [] bib Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)
             layoutPdf inp geom fonts >>= either (assertFailure . show) (\pl -> pure (geom, pl, fonts))
       (_, Left ds) -> assertFailure (show ds)
       (Nothing, _) -> assertFailure "no book"

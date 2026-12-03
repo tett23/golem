@@ -49,7 +49,8 @@ unwritableText = concatMap blockDiags . docBlocks
       BlankLines _ -> []
       Separator _ -> []
       FrameBlock _ bs -> concatMap blockDiags bs
-    inlines :: [InlineF r] -> [Diagnostic]
+      PathBlock _ -> []
+    inlines ::[InlineF r] -> [Diagnostic]
     inlines = concatMap inline
     inline :: InlineF r -> [Diagnostic]
     inline = \case

@@ -3067,8 +3067,10 @@ lines の範囲がファイルの行を外れています
 `@style line-pitch="16pt"` のように、名前付き引数だけを書いて名前を書かなかった場合も出る（[root ADR 0467](adr/0467-override-paragraph-style-keys-with-style-arguments.md)）。
 `@import` したファイルの `@style-def` は、取り込む側では使えない。
 フィルタのプラグインが、定義されていない段落スタイルの段落を返した場合も出る。
+`@path` の前の `@style` に名前を一つ書かなかった場合も、このコードとする。
+そのパスは置くが、線を描かない（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 
-- メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`
+- メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`、`@path に当てる @style には線のスタイルの名前を一つ書きます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
 - ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
 
@@ -7632,6 +7634,214 @@ ruby の other には空でない読みを書きます
 ### 直し方
 
 反対側の読みを書くか、反対側に読みを置かないなら `other=` を消す。
+
+## G02321
+
+[line-styles] にない線のスタイルの名前です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` に当てた `@style` の名前が、`style.toml` の `[line-styles]` に無い。
+プラグインと Emet が宣言の形で返したパスの線のスタイルの名前が無い場合も出る。
+そのパスは置くが、線を描かない。
+`@style` を書いているので、G02322 は重ねない。
+位置は `@style` の行であり、プラグインと Emet が返したパスでは、そのブロックの位置（ブロックコマンドでは呼び出しの位置）である。
+
+- メッセージ: `[line-styles] にない線のスタイルの名前です: <名前>`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `@path` の前の `@style` に、段落スタイルの名前を書いた。
+- 線のスタイルの名前の綴りを誤った。
+
+### 直し方
+
+`style.toml` に `[line-styles.<名前>]` を定義するか、名前の綴りを直す。
+
+## G02322
+
+@path に @style が無いので、パスは何も描きません
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`@path` の前に `@style` が無い。
+線のスタイルの無いパスは何も描かないので、書いた入力が出力に表れないことを知らせる。
+パスは置き、出力は変えない。
+プラグインと Emet が宣言の形で返したパスが線のスタイルの名前を持たない場合も出る。
+
+- メッセージ: `@path に @style が無いので、パスは何も描きません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `@path` の前に `@style <線のスタイル>` を書き忘れた。
+
+### 直し方
+
+`@path` の直前の行に `@style <線のスタイル>` を書く。
+
+## G02323
+
+@path には d でパスのデータを書きます
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` に名前付き引数 `d` が無い。
+そのパスを置かない。
+
+- メッセージ: `@path には d でパスのデータを書きます`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `d=` を書き忘れた。
+- パスのデータを位置引数で書いた（その引数は G02324 になる）。
+
+### 直し方
+
+`@path d="M 20 40 L 190 40"` のように、`d` にパスのデータを書く。
+
+## G02324
+
+@path に書ける引数は d、unit、x-from です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` に、名前付き引数の `d`、`unit`、`x-from` のほかの引数がある。
+引数ごとに一つ出し、その引数を捨てる。
+ほかの引数に誤りが無ければ、パスは置く。
+
+- メッセージ: `@path に書ける引数は d、unit、x-from です`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- 位置引数を書いた。
+- 引数の名前の綴りを誤った。
+
+### 直し方
+
+その引数を消すか、`d`、`unit`、`x-from` のどれかに直す。
+
+## G02325
+
+@path の d がパスのデータとして読めません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` の `d` が、パスの記法（絶対座標の `M`、`L`、`C`、`Z`）として読めないか、パスを一つも持たない。
+プラグインと Emet が宣言の形で返したパスの `d` が読めない場合も出る。
+そのパスを置かない。
+
+- メッセージ: `@path の d がパスのデータとして読めません: <理由>`、`@path の d にパスがありません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- 相対座標のコマンド（`m`、`l` など）や、`Q`、`A` などのコマンドを書いた。
+- 点の数が足りないコマンドを書いた。
+- `d` を空にした。
+
+### 直し方
+
+`d` を、仕様書の「パスの記法」のとおりに直す。
+
+## G02326
+
+@path の unit か x-from の値が誤っています
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` の `unit` が `mm`、`pt`、`Q` のどれでもないか、`x-from` が `left`、`inside`、`outside` のどれでもない。
+プラグインと Emet が宣言の形で返したパスの値が誤っている場合も出る。
+値ごとに一つ出し、そのパスを置かない。
+
+- メッセージ: `@path の unit は mm、pt、Q のどれかです: <値>`、`@path の x-from は left、inside、outside のどれかです: <値>`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `unit=cm` のように、使えない単位を書いた。
+- `x-from` の値の綴りを誤った。
+
+### 直し方
+
+値を、使えるもののどれかに直す。
+
+## G02327
+
+@path のパスに長さが 0 の部分パスがあります
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` のパスに、すべての点（制御点を含む）が同じ位置にある部分パスがある。
+部分パスごとに一つ出し、そのパスを置かない。
+プラグインと Emet が宣言の形で返したパスの場合も出る。
+
+- メッセージ: `@path のパスに長さが 0 の部分パスがあります（<番号> 番目の部分パス）`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- `M 0 0 L 0 0` のように、同じ点だけを書いた。
+
+### 直し方
+
+部分パスの点を直すか、その部分パスを消す。
+
+## G02328
+
+@path に当てる @style には名前付き引数を書けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@path` の前の `@style` に、名前付き引数がある。
+`@path` への `@style` は線のスタイルの名前だけを指し、段落スタイルのキーを持たない。
+引数ごとに一つ出し、その引数を捨てる。
+
+- メッセージ: `@path に当てる @style には名前付き引数を書けません`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+
+### 主な原因
+
+- 線の太さなどを `@style` の名前付き引数で変えようとした。
+
+### 直し方
+
+引数を消し、線の見た目は `[line-styles.<名前>]` に書く。
 
 ## G03001
 

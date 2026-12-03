@@ -215,5 +215,10 @@ tests =
       testCase "root ADR 0438 I6: an empty @frame writes nothing" $
         renderBlocks Map.empty [] Map.empty [Paragraph Nothing [Text (sp 0) "前"], FrameBlock "quote" [], Paragraph Nothing [Text (sp 2) "後"]]
           @?= [("a.txt", "前\n\n後\n")],
+      testCase "root ADR 0525 I2: a path of the manuscript writes nothing, nor the blank lines around it" $ do
+        renderBlocks Map.empty [] Map.empty [Paragraph Nothing [Text (sp 0) "前"], PathBlock (PathNumber 1), Paragraph Nothing [Text (sp 2) "後"]]
+          @?= renderBlocks Map.empty [] Map.empty [Paragraph Nothing [Text (sp 0) "前"], Paragraph Nothing [Text (sp 2) "後"]]
+        renderBlocks Map.empty [] Map.empty [Paragraph Nothing [Text (sp 0) "前"], BlankLines 2, PathBlock (PathNumber 1), Paragraph Nothing [Text (sp 2) "後"]]
+          @?= renderBlocks Map.empty [] Map.empty [Paragraph Nothing [Text (sp 0) "前"], BlankLines 2, Paragraph Nothing [Text (sp 2) "後"]],
       textOutputTests
     ]

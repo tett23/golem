@@ -34,7 +34,7 @@ ordersOf :: BS.ByteString -> Text -> IO [AdjustOrder]
 ordersOf style source = withChapters style [("a.gm", source)] [] $ \tmp -> do
   (e, book) <- evaluatedOk tmp
   geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (evStyle e))
-  r <- layoutPdf (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e)) geom fakeFonts
+  r <- layoutPdf (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) geom fakeFonts
   pl <- either (assertFailure . show) pure r
   pure [lineAdjustOrder (slLine sl) | sl <- Map.elems (plLines pl)]
 

@@ -13,6 +13,7 @@ module Golem.Evaluate
     loadBibliographyRecords,
     metadataValues,
     localStylesOf,
+    manuscriptPaths,
     docStyles,
     runningVars,
     projectVarTexts,
@@ -85,7 +86,7 @@ import Golem.Project.Style.Checks (parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
-import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
+import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), Grid (..), HeadingStyle (..), LineBreaks (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef, RuleSpec (..), RuleStyle (..), RunningHeadDef (..), RunningRef (..), SeparatorDef (..), Style (..), defaultStyle, dimToSp, endnoteStyle, paraStyle, runningRefs)
 import Golem.Syntax
 
 data Evaluated = Evaluated
@@ -128,6 +129,10 @@ data Evaluated = Evaluated
 -- | The styles each file defines, of the files that define any (docs/adr ADR 0014).
 localStylesOf :: Evaluated -> Map FileId LocalStyles
 localStylesOf = Map.filter (/= noLocalStyles) . Map.map erStyles . evResults
+
+-- | The table of the shapes of the manuscript of each file (root ADR 0525), which the PDF reads.
+manuscriptPaths :: Evaluated -> Map FileId (Map Int PathDef)
+manuscriptPaths = Map.map erPaths . evResults
 
 -- | The style of each document: style.toml with the styles its file defines over it.
 docStyles :: Evaluated -> FileId -> Style
