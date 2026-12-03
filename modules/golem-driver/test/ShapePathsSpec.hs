@@ -73,7 +73,7 @@ shapePathsTests =
     testCase "root ADR 0525: a path parallel to an axis is drawn as a rule, filled, not stroked" $ do
       cs <- contents (style ("[line-styles.l]\nweight = \"1pt\"\n[paths.a]\npath = \"M 20 40 L 100 40\"\nline-style = \"l\"\n" <> master "\"a\"")) body
       concatMap strokes cs @?= []
-      assertBool "a filled rectangle" (any (not . null . rulesIn) cs),
+      assertBool "a filled rectangle" (not (all (null . rulesIn) cs)),
     testCase "root ADR 0525 I6: the border of a rectangular frame of thick-thin is two S, the thick one outside" $ do
       ss <- allStrokes (style "[line-styles.l]\nweight = \"3pt\"\nstyle = \"thick-thin\"\n[frames.f]\nx = \"30mm\"\ny = \"30mm\"\nwidth = \"50mm\"\nheight = \"20mm\"\nline-style = \"l\"\n[masters.body]\nframes = [\"f\"]\n") body
       map widthOf ss @?= [1.5, 0.75]
