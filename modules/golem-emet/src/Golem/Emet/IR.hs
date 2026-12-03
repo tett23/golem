@@ -261,6 +261,9 @@ encodeBlock (Block sp lbl blang body) = do
     BlankLines n -> pure ("BlankLines", [nat n])
     Separator name -> pure ("Separator", [str name])
     FrameBlock name bs -> (\b -> ("FrameBlock", [str name, b])) <$> encodeBlocks bs
+    -- a path of the manuscript, by its number or declared (root ADR 0525)
+    PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
+    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR str st]])
     MasterBlock name -> pure ("MasterBlock", [str name])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
@@ -530,6 +533,10 @@ blockD cx = \case
     "FrameBlock" -> one 2 $ \case
       [name, bs] -> FrameBlock <$> strD name <*> blocks bs
       _ -> arity
+    "PathBlock" -> one1 $ \case
+      RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
+      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st)
+      r -> bad ("パスではない値です: " <> shown r)
     "MasterBlock" -> one1 (fmap MasterBlock . strD)
     _ -> bad ("ブロックではない値です: " <> c)
     where

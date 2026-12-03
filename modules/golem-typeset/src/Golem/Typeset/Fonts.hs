@@ -76,7 +76,7 @@ import Golem.Project.Files (Files)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousParaDef, noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
-import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
+import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (spanIsJapanese)
@@ -224,7 +224,11 @@ data PdfInput = PdfInput
     can show, by its path (docs/adr/0185, docs/adr/0196)
     -} piProjectVars :: !(Map [Text] Text),
     -- | the text of style.toml, empty without one: where G07106 points (docs/adr/0213)
-    piStyleText :: !Text
+    piStyleText :: !Text,
+    {- | the table of the shapes of the manuscript of each file (root ADR
+    0525): the coordinates of each path block by its number, which the
+    PDF adds to the layout IR it makes from style.toml
+    -} piPaths :: !(Map FileId (Map Int PathDef))
   }
 
 -- | The language of the book, [metadata] language (golem-html ADR 0002).

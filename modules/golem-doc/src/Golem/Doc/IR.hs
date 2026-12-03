@@ -18,6 +18,9 @@ module Golem.Doc.IR
     styleRefNameOf,
     mapStyleRefs,
     keyedStyleRefs,
+    PathRef (..),
+    PathDecl (..),
+    pathNumbers,
     BreakKind (..),
     PageControl (..),
     keepsPageBreak,
@@ -174,9 +177,52 @@ data BlockBody
     Separator !Text
   | -- | a text frame named in style.toml, holding paragraphs; it takes no room in the flow (root ADR 0438)
     FrameBlock !Text [Block]
+  | -- | a path of the manuscript (root ADR 0525); it takes no room in the flow
+    PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
     MasterBlock !Text
   deriving stock (Eq, Show)
+
+{- | A path of the manuscript in the semantic IR (root ADR 0525). After
+the evaluation, only its number in its source file is left: the number of
+a row of the table of the shapes of the manuscript, which holds its
+coordinates for the layout IR. A plugin and Emet may give a path declared
+by its data instead, which Golem checks as @path and puts in that table
+when it takes it, leaving the number.
+-}
+data PathRef
+  = -- | the number of the path in its source file, from 1 in the order of the evaluation
+    PathNumber !Int
+  | PathDeclared !PathDecl
+  deriving stock (Eq, Show)
+
+{- | A path declared by a plugin or Emet (root ADR 0525): the path data
+(d), the unit of its coordinates, where its x is measured from (x-from),
+and the name of its line style, if it has one, as @path and the @style
+before it write them.
+-}
+data PathDecl = PathDecl
+  { pathDeclData :: !Text,
+    pathDeclUnit :: !Text,
+    pathDeclXFrom :: !Text,
+    pathDeclStyle :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+{- | The numbers of the paths of the blocks in the number form, at any
+depth, in order (root ADR 0525).
+-}
+pathNumbers :: [Block] -> [Int]
+pathNumbers = concatMap blk
+  where
+    blk b = case blockBody b of
+      PathBlock (PathNumber n) -> [n]
+      BulletList items -> concatMap (concatMap blk . itemBlocks) items
+      OrderedList items -> concatMap (concatMap blk . itemBlocks) items
+      DefList gs -> concatMap (concatMap (concatMap blk) . dgDefs) gs
+      FigureBlock fig -> concatMap blk (figCaption fig)
+      FrameBlock _ bs -> concatMap blk bs
+      _ -> []
 
 {- | The paragraph style of a paragraph or of the cells of a table (root
 ADR 0467): the name of the style and the keys of the named arguments of

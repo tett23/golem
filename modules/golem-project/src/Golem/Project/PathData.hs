@@ -3,6 +3,8 @@ of SVG (M, L, C and Z, absolute coordinates), read by golem-geometry,
 and the unit of its coordinates by the key @unit@: @mm@ (the default),
 @pt@ or @Q@. Each coordinate becomes sp once, from its exact decimal.
 The keys that hold a path are those of the text frames (root ADR 0438).
+The evaluation reads the path data of @path the same way (root ADR
+0525), and 'zeroLength' finds its subpaths of length 0.
 
 The outlines of figures (root ADR 0464) are paths of no unit, in the
 coordinates of their image: 'readOutlinePath' keeps each coordinate as an
@@ -18,6 +20,7 @@ module Golem.Project.PathData
     PathUnitError (..),
     pathUnit,
     readStylePath,
+    zeroLength,
     outlineScale,
     readOutlinePath,
   )
@@ -25,6 +28,7 @@ where
 
 import Data.Text (Text)
 import Golem.Geometry (Path (..), PathDataError (..), Segment (..), SubPath (..), parsePathData)
+import Golem.Geometry.Along (zeroLength)
 import Golem.Length (Sp (..), Unit (..), toSp)
 
 -- | The value of @unit@ is not one of @mm@, @pt@ and @Q@.

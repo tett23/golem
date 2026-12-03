@@ -468,6 +468,8 @@ room in the flow (root ADR 0438).
 withoutFrames :: [Block] -> [Block]
 withoutFrames = concatMap $ \b -> case blockBody b of
   FrameBlock {} -> []
+  -- a path takes no room in the flow (root ADR 0525)
+  PathBlock {} -> []
   BulletList items -> [b {blockBody = BulletList [i {itemBlocks = withoutFrames (itemBlocks i)} | i <- items]}]
   OrderedList items -> [b {blockBody = OrderedList [i {itemBlocks = withoutFrames (itemBlocks i)} | i <- items]}]
   DefList gs -> [b {blockBody = DefList [g {dgDefs = map withoutFrames (dgDefs g)} | g <- gs]}]
@@ -768,6 +770,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                 Nothing -> (n, [])
             -- left out by withoutFrames; set in their frames (root ADR 0438)
             FrameBlock {} -> (n, [])
+            PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
     {- the items of the list numbered n: their units are inside it, the first

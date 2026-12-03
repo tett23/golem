@@ -4,7 +4,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
-import GmFigureSpec (gmFigureTests)
+import GmFigureSpec (gmFigureTests, gmPathTests)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.IR qualified as IR
 import Golem.Syntax.Span (FileId (..), mkSpan)
@@ -78,6 +78,7 @@ tests =
       lintTests,
       fmtTests,
       gmFigureTests,
+      gmPathTests,
       ideTests,
       testCase "root ADR 0526: an Emet identity keeps the name of the table style of a table, which the type of a table does not have" $ do
         let sp = S.callSpan

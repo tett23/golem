@@ -348,6 +348,11 @@ htmlSyntaxTests =
           assertFrameInPlace (T.concat (map snd (htmlPages frameSample))),
       testCase "root ADR 0438 I6: the paragraphs of @frame are in an aside at the place of the command in EPUB" $
         assertFrameInPlace (allEpub frameSample),
+      testCase "root ADR 0525 I2: a path of the manuscript writes nothing in HTML and EPUB, nor changes the blank lines around it" $ do
+        let withPath = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), Block (at 2) Nothing Nothing (PathBlock (PathNumber 1)), para 3 [txt "後"]]
+            without = sample "path" $ bookOf [para 0 [txt "前"], Block (at 1) Nothing Nothing (BlankLines 2), para 3 [txt "後"]]
+        htmlPages withPath @?= htmlPages without
+        allEpub withPath @?= allEpub without,
       testCase "root ADR 0432 I1: a book without documents has the index page alone, which starts with the doctype" $ do
         let book = bookOfDocs []
         map fst (sitePages (renderHtml cfg0 ft book)) @?= []

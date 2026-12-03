@@ -103,6 +103,8 @@ topText c = T.concat . go False Nothing Nothing
     -- whether a block was written, explicit blank lines, and a visible separator's trailing space
     go _ _ _ [] = []
     go written _ _ (Block _ _ _ (ForcedBreak _) : rest) = go written Nothing Nothing rest
+    -- a path of the manuscript writes nothing, and leaves the blank lines around it as they are (root ADR 0525)
+    go written blanks after (Block _ _ _ (PathBlock _) : rest) = go written blanks after rest
     go written blanks after (Block _ _ _ (BlankLines n) : rest) = go written ((+ toInteger n) <$> blanks) after rest
     go written blanks after (b@(Block sp _ _ (Separator name)) : rest) =
       let appearance = Map.lookup (sp, name) (bookSeparators (cBook c))
@@ -207,6 +209,8 @@ block c ind (Block sp _ _ body) = case body of
     Nothing -> ""
   -- the paragraphs of a text frame at the place of the command, an empty line between two (root ADR 0438)
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
+  -- a path of the manuscript is for the PDF only (root ADR 0525)
+  PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> ""
   ChannelOutput BibliographyOutput ->

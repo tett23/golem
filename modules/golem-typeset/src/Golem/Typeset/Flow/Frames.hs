@@ -1,6 +1,7 @@
 -- | Frames and the wrapping of text around them (root ADR 0497).
 module Golem.Typeset.Flow.Frames
   ( layoutFrames,
+    layoutPaths,
     aroundCuts,
     assumedMasters,
     avoidAcross,
@@ -41,7 +42,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, spreadPartner)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Project
@@ -87,7 +88,6 @@ layoutFrames inp geom layout =
       defs = stFrames style
       firsts = [p | (p : _) <- pagesOf (plPages layout)]
       numbers = map poNumber firsts
-      files = pageFiles inp layout
       tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
       masterText name sp = [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
       masterAsks =
@@ -98,17 +98,7 @@ layoutFrames inp geom layout =
           let sp = tableSpan name
         ]
       blocks = [(fid, sp, name, bs) | Document fid docBlocks <- bookDocs (piBook inp), Block sp _ _ (FrameBlock name bs) <- frameBlocksIn docBlocks]
-      -- the lines of the pages: each line on the page it is first drawn on, with the block of its unit
-      linePages = Map.fromListWith min [(lid, poNumber p) | p <- plPages layout, (_, s) <- poSlots p, lid <- linesOf s]
-      lineBlocks = [(lid, n, b) | (lid, n) <- Map.toList linePages, Just (_, b) <- [Map.lookupLE lid (plLineSpans layout)]]
-      pageOf fid sp =
-        let inFile = [(lid, n, b) | (lid, n, b) <- lineBlocks, spanFile b == fid]
-            before = [(lid, n) | (lid, n, b) <- inFile, spanStart b < spanStart sp]
-            after = [(lid, n) | (lid, n, b) <- inFile, spanStart b > spanStart sp]
-         in fmap snd (listToMaybe (sortOn (Down . fst) before))
-              <|> fmap snd (listToMaybe (sortOn fst after))
-              <|> listToMaybe [n | (n, f) <- zip numbers files, f == fid]
-              <|> listToMaybe numbers
+      pageOf = placedPage inp layout
       blockAsks = [(n, FrameAsk name sp False (docStyle inp fid) [is | Block _ _ _ (Paragraph _ is) <- bs]) | (fid, sp, name, bs) <- blocks, Just n <- [pageOf fid sp]]
       aroundErrors =
         [ diagnostic "G07137" Error sp ("@frame のフレームには wrap = \"around\" を使えません: " <> name)
@@ -134,6 +124,26 @@ layoutFrames inp geom layout =
    in ( aroundErrors <> concatMap fst results <> overflows,
         Map.fromListWith (flip (<>)) [(n, [pf]) | (n, _, Right pf) <- placedAll]
       )
+
+{- | The page a block that takes no room in the flow is put on (root ADR
+0438, root ADR 0525): the page of the last line of the nearest block
+before it in its file that has lines; without one, that of the first line
+of the nearest block after it; without either, the first page of its
+file, and the first page of the book without that.
+-}
+placedPage :: PdfInput -> PdfLayout -> FileId -> SrcSpan -> Maybe Int
+placedPage inp layout fid sp =
+  let numbers = [poNumber p | (p : _) <- pagesOf (plPages layout)]
+      files = pageFiles inp layout
+      -- the lines of the pages: each line on the page it is first drawn on, with the block of its unit
+      linePages = Map.fromListWith min [(lid, poNumber p) | p <- plPages layout, (_, s) <- poSlots p, lid <- linesOf s]
+      inFile = [(lid, n, b) | (lid, n) <- Map.toList linePages, Just (_, b) <- [Map.lookupLE lid (plLineSpans layout)], spanFile b == fid]
+      before = [(lid, n) | (lid, n, b) <- inFile, spanStart b < spanStart sp]
+      after = [(lid, n) | (lid, n, b) <- inFile, spanStart b > spanStart sp]
+   in fmap snd (listToMaybe (sortOn (Down . fst) before))
+        <|> fmap snd (listToMaybe (sortOn fst after))
+        <|> listToMaybe [n | (n, f) <- zip numbers files, f == fid]
+        <|> listToMaybe numbers
   where
     linesOf = \case
       SLine l -> [l]
@@ -141,10 +151,28 @@ layoutFrames inp geom layout =
       SCode l c _ -> take c [l ..]
       _ -> []
 
--- | The text frames among blocks, at any depth, in order (root ADR 0438).
+{- | The paths of the manuscript by page (root ADR 0525): the shape of
+each path block in the order of the book, from the row of the table of
+the shapes of its file, its line style looked up in [line-styles]; put
+on its page as a @frame is ('placedPage').
+-}
+layoutPaths :: PdfInput -> PdfLayout -> Map Int [Shape]
+layoutPaths inp layout =
+  Map.fromListWith
+    (flip (<>))
+    [ (n, [shape])
+    | Document fid docBlocks <- bookDocs (piBook inp),
+      Block sp _ _ (PathBlock (PathNumber k)) <- frameBlocksIn docBlocks,
+      Just pd <- [Map.lookup fid (piPaths inp) >>= Map.lookup k],
+      Just shape <- [pathShape (piStyle inp) pd],
+      Just n <- [placedPage inp layout fid sp]
+    ]
+
+-- | The text frames and the paths among blocks, at any depth, in order (root ADR 0438, root ADR 0525).
 frameBlocksIn :: [Block] -> [Block]
 frameBlocksIn = concatMap $ \b -> case blockBody b of
   FrameBlock {} -> [b]
+  PathBlock {} -> [b]
   BulletList items -> frameBlocksIn (concatMap itemBlocks items)
   OrderedList items -> frameBlocksIn (concatMap itemBlocks items)
   DefList gs -> frameBlocksIn (concat (concatMap dgDefs gs))

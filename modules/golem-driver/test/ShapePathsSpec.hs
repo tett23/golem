@@ -122,5 +122,26 @@ shapePathsTests =
       with' @?= without,
     testCase "root ADR 0525: a path of a master page without a line style draws nothing" $ do
       ss <- allStrokes (style ("[paths.a]\npath = \"M 20 40 L 100 80\"\n" <> master "\"a\"")) body
-      ss @?= []
+      ss @?= [],
+    testCase "root ADR 0525 I3: a @path of a slanting segment with the @style of a line style is one S of the weight" $ do
+      ss <- allStrokes (style "[line-styles.l]\nweight = \"1pt\"\n") "本文。\n\n@style l\n@path d=\"M 20 40 L 100 80\"\n"
+      map widthOf ss @?= [1],
+    testCase "root ADR 0525: the paths of the master page are drawn before those of @path" $ do
+      ss <- allStrokes (style ("[line-styles.m]\nweight = \"2pt\"\n[line-styles.l]\nweight = \"1pt\"\n[paths.a]\npath = \"M 20 40 L 100 80\"\nline-style = \"m\"\n" <> master "\"a\"")) "本文。\n\n@style l\n@path d=\"M 30 40 L 110 80\"\n"
+      map widthOf ss @?= [2, 1],
+    testCase "root ADR 0525: a @path is drawn on the page of the last line of the block before it" $ do
+      cs <- contents (style "[line-styles.l]\nweight = \"1pt\"\n") "一。\n\n@page-break\n\n二。\n\n@style l\n@path d=\"M 20 40 L 100 80\"\n"
+      [(i, map widthOf (strokes c)) | (i, c) <- zip [1 :: Int ..] cs, not (null (strokes c))] @?= [(2, [1])],
+    testCase "root ADR 0525 I6, I7: a @path of x-from outside of thick-thin on the left and the right pages is mirrored" $ do
+      ss <- allStrokes (style "[line-styles.l]\nweight = \"3pt\"\nstyle = \"thick-thin\"\n") "一。\n\n@style l\n@path d=\"M 20 40 L 60 80 L 100 40\" x-from=outside\n\n@page-break\n\n二。\n\n@style l\n@path d=\"M 20 40 L 60 80 L 100 40\" x-from=outside\n"
+      case ss of
+        [a1, b1, a2, b2] -> do
+          map widthOf ss @?= [1.5, 0.75, 1.5, 0.75]
+          let pw = 148 * 72 / 254 * 10
+              mirror = map (first (pw -))
+              close (x, y) (x', y') = abs (x - x') <= 1 / 100 && abs (y - y') <= 1 / 100
+              same ps qs = length ps == length qs && and (zipWith close ps qs)
+          assertBool "the thick lines mirrored" (same (mirror (pointsOf a1)) (pointsOf a2))
+          assertBool "the thin lines mirrored" (same (mirror (pointsOf b1)) (pointsOf b2))
+        _ -> assertFailure (show ss)
   ]

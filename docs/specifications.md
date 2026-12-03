@@ -311,6 +311,7 @@ flowchart TD
     ir --> html["HTML"]
     html --> epub["EPUB"]
     stylefile["style.toml"] --> layoutir["レイアウト IR"]
+    eval -.->|原稿の形の表| layoutir
     ir --> layout["行分割と改ページ（S2）"]
     layoutir --> layout
     font["フォント"] --> layout
@@ -323,7 +324,7 @@ flowchart TD
 2. CST から空白とコメントを取り除き、意味だけを残した **AST**（抽象構文木）を作る。エスケープした文字は、`\` を除いた文字に印を付けて残す。評価は、索引の語の `/`（G02315）のようにエスケープで意味の変わる箇所を読んでから、エスケープした文字を地の文に戻す（[golem-parser ADR 0010](golem-parser/adr/0010-ruby-slash-escape-and-table-cell-breaks.md)）。
 3. AST を評価し、**意味論 IR** を作る。意味論 IR は、式やコマンドの評価が済んだ文書の表現であり、位置や大きさの情報を持たない。すべての出力はここから分かれる。
 4. Web 経路（HTML、EPUB）とテキスト経路は、意味論 IR をそのまま出力の形式に写す。
-5. PDF 経路は、`style.toml` から作る**レイアウト IR**（版面[^type-area]、フレーム、マスターページ[^master]などの幾何の定義）を意味論 IR と合わせ、行分割と改ページを行ってから PDF を書く。
+5. PDF 経路は、`style.toml` から作る**レイアウト IR**（版面[^type-area]、フレーム、マスターページ[^master]などの幾何の定義）に、評価が返す原稿の形の表（原稿の `@path` の座標）を足し、意味論 IR と合わせて、行分割と改ページを行ってから PDF を書く（「パスと線のスタイル」の節）。
 
 評価で決まる値は、決まる時期によって三つの段階に分かれる。
 **S0** は一つのファイルの中で決まる値、**S1** は全ファイルを集めて初めて決まる文書構造（目次や章番号）、**S2** はレイアウトの後に決まるページ番号である。
@@ -374,6 +375,9 @@ Golem の設計は、次の十一の原則に従う。
 意味論 IR は幾何情報を一切持たない。
 EPUB と HTML はリフローであり、位置情報が意味論に混入した時点で破綻するためである。
 幾何は専用のレイアウト IR に隔離し、PDF 経路だけがそれを読む。
+
+原稿に書くパス（`@path`）も、この隔離を保つ（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
+パスの座標は評価の時にレイアウト IR に移り、意味論 IR にはパスの番号だけが残る（「パスと線のスタイル」の節の「原稿のパス」）。
 
 ### 広い型、狭い実装
 
@@ -8284,7 +8288,8 @@ SVG の図版の色は、golem-svg と golem-pdf の SVG の描画のどちら�
 
 ### パスの記法
 
-パスは `style.toml` にだけ書き、原稿（意味論 IR）には書かない（「幾何の隔離」）。
+パスは `style.toml` と、原稿の `@path` に書く（「パスと線のスタイル」の節）。
+原稿の `@path` の座標は評価の時にレイアウト IR に移り、意味論 IR には残らない（「幾何の隔離」）。
 パスの値は、SVG のパスのデータの書き方の文字列とし、コマンドは `M`、`L`、`C`、`Z` の絶対座標だけを読む（`Golem.Geometry.parsePathData`）。
 数は、符号と小数点を持てる十進の数で、空白かカンマで区切る。
 コマンドの数は繰り返してよく、`M` の後の二つめからの点は線分になる。
@@ -8590,7 +8595,7 @@ PDF のページの任意の位置に、パスを置き、そのパスに沿っ�
 
 - テキストフレームは、中身が文字の形である。枠の線のスタイルは、`[frames.<名前>]` の `line-style` である。
 - 罫線（脚注の区切り線、区切りの罫線、段落と見出しの `rule-before` と `rule-after`、表の罫）は、組んだ後に、帯の中央を通る一つの線分のパスと、罫線の指定の線のスタイルを持つ、中身の無い形になる。
-- `[paths.<名前>]` のパスは、中身の無い形である。
+- `[paths.<名前>]` のパスと、原稿の `@path` のパスは、中身の無い形である。
 
 形は、線のスタイルと中身だけを描く。
 線のスタイルの無い形は、線を描かない。
@@ -8655,11 +8660,76 @@ paths = ["resume-rule"]
 - マスターページの `paths` に挙げたパスに `line-style` が無く、何も描かない：マスターページと名前ごとに G03313（警告）。
 - 左右固定モードで `x-from` が `inside` か `outside`：フレームと同じく G03288。
 
+### 原稿のパス
+
+原稿には、ブロックコマンド `@path` でパスを書く。
+引数は名前付き引数の `d`（パスのデータ、必須）、`unit`（座標の単位。既定は `mm`）、`x-from`（横の基準。既定は `left`）であり、値と意味は `[paths.<名前>]` の `path`、`unit`、`x-from` と同じである。
+`@path` の前に `@style <名前>` を書くと、その名前の線のスタイルをパスに当てる。
+
+```text
+@style resume-rule
+@path d="M 20 40 L 190 40" unit=mm
+```
+
+`@style` は直後のブロックに当たり、その名前の指す先は直後のブロックで決まる。
+直後のブロックが段落なら段落スタイルの名前、`@path` なら `[line-styles]` の名前である。
+表のスタイルは、別のコマンド `@table-style` で選ぶ（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+`@style` の本体を `:::` で囲んだときは、本体が `@path` 一つだけなら線のスタイルを当てる。
+本体に `@path` とほかのブロックがあるときは、`@path` に線のスタイルを当てず、`@style` の無い `@path` と同じに扱う。
+
+`@path` の誤りは、原因ごとに次のコードとする。
+
+- `@path` に当てた `@style` の名前が `[line-styles]` に無い：G02321。パスは置くが、線を描かない。G02322 は重ねない。
+- `@path` に `@style` が無い：G02322（警告）。パスは何も描かないので、書いた入力が出力に表れないことを知らせる。
+- `@path` に `d` が無い：G02323。パスを置かない。
+- `@path` に `d`、`unit`、`x-from` のほかの引数がある：引数ごとに G02324。その引数を捨てる（ほかに誤りが無ければパスは置く）。
+- `d` がパスの記法として読めないか、パスを一つも持たない：G02325。パスを置かない。
+- `unit` か `x-from` の値が誤っている：値ごとに G02326。パスを置かない。
+- パスに長さが 0 の部分パスがある：部分パスごとに G02327。パスを置かない。
+- `@path` に当てた `@style` に名前付き引数がある：引数ごとに G02328。その引数を捨てる。
+- `@path` に当てた `@style` の名前が一つでない：G02047。パスは置くが、線を描かない。
+
+`@path` は、`@frame` を書ける場所に書ける。
+入れ物の本体（`@frame`、`@note`、`@endnote`、図版のキャプション）に書けば、その入れ物の今のコード（「続けて書いたブロックコマンドと本体」の節の表の「入れ物を作る本体」の行）とする。
+図版のキャプションでは、ほかの段落でないブロックと同じく G02118 とする。
+`path` は上書きできる組み込みのブロックコマンドである（「プラグイン」の節の「種類」の表）。
+
+パスを置くページは、`@frame` と同じ規則で決める（「テキストフレーム」の節の「フレームを置く」）。
+`@path` のブロックは、本文の流れで場所を占めない。
+`extent` と `spread` の図版を置くページには、マスターページのパスと同じく置かない。
+
+評価は、パスの座標を意味論 IR に残さず、ソースファイルごとの**原稿の形の表**に入れる。
+原稿の形の表は、パスの番号から、パス（単位を解いた sp の座標）、`x-from`、線のスタイルの名前への表である。
+評価は、この表を評価の結果（golem-eval の `EvalResult` の `erPaths`）として、意味論 IR と並べて返す。
+番号は、ソースファイルの中で、評価の順（関数を展開した後の順）に 1 から振る。
+フィルタが宣言したパスは、評価のパスの後に続く番号を取る。
+golem-eval は、`d` を golem-project の `Golem.Project.PathData` で、`style.toml` のパスと同じく読む。
+PDF の経路は、原稿の形の表を `style.toml` から作るレイアウト IR に足し（golem-typeset の `PdfInput` の `piPaths`）、HTML と EPUB の経路は読まない。
+
+意味論 IR では、`@path` はブロック `PathBlock` になり、そのソースファイルの中のパスの番号だけを持つ。
+プラグインの ABI と Emet の `Block` では、パスのブロックは、番号の形か、宣言の形（`d`、`unit`、`x-from`、線のスタイルの名前）のどちらかを持つ。
+CBOR では、番号の形はタグ 17 の `[17, n]`、宣言の形は `[17, d, unit, x-from, style / null]` である（`golem-doc.cddl`）。
+Emet の `Block` には構成子 `PathBlock PathRef` がある。
+`PathRef` は `PathNumber Nat` か `PathDeclared String String String (Maybe String)` である。
+
+プラグインのブロックコマンドと Emet の関数とフィルタは、パスを作れる。
+Golem は、プラグインと Emet が返した宣言の形のブロックを、受け取ったときに `@path` と同じく検査する（G02321、G02322、G02325 から G02327）。
+diagnostic の位置は、ブロックコマンドでは呼び出しの位置、フィルタではそのブロックの位置である。
+検査を通ったブロックは原稿の形の表に足し、番号の形に置き換え、通らなかったブロックは捨てる。
+そのため、評価の後の意味論 IR と、HTML と EPUB の経路には、座標が残らない。
+`Golem.Doc.Validate` の `pathErrors` は、プラグインと Emet が返した番号の形のブロックのうち、要求で渡した番号に無いものと、同じ番号の二つ目からのものを拒む。
+区切りの定義はパスを返せない。
+ABI のバージョンは 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
+
+HTML、EPUB、プレーンテキストは、`@path` に何も書かず、前後の行アキも `@path` が無いときと同じにする。
+LSP は、`@path` の前の `@style` で `[line-styles]` のキーを補完する。
+`golem fmt` は、`@path` をほかのブロックコマンドと同じく整形する。
+
 ### 描く順
 
 一つのページでは、次の順に描く。
 
-1. マスターページの `paths` のパス（挙げた順）。
+1. マスターページの `paths` のパス（挙げた順）と、原稿の `@path` のパス（本の順）。
 2. 段落の背景と囲み、本文、傍注、柱とノンブル。
 3. フレームの枠（置く順）。
 4. フレームの文字。
@@ -11034,13 +11104,13 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
 | インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`link`、`lang`、`shy`、`fill`、`distribute` の二十七） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）の十九 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
 上書きできないコマンドは、二つの種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
 この二つの種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
-組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる十八（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
+組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
 評価とツールがコマンドの名前で特別に扱う箇所は、呼ぶ先が組み込みのコマンドのときだけ当てる（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 上書きした名前の呼び出しは、ほかの取り込んだ関数とプラグインのコマンドと同じく、関数の型で扱いが決まる。

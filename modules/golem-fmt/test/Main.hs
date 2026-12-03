@@ -187,6 +187,10 @@ tests =
             expected = "[cmd %%注%%]\n\n[cmd x %%注%%: 本文]\n\n[cmd \"x\" %%甲%% %%乙%% key=y]\n\n[= 1+ %%注%% 2]\n"
         formatted source @?= expected
         formatted expected @?= expected,
+      testCase "root ADR 0525: @path and the @style before it are formatted as other block commands" $ do
+        let source = "前。\n\n\n@style   resume-rule\n@path   d=\"M 20 40 L 190 40\"   unit=mm\n"
+        formatted source @?= "前。\n\n@style resume-rule\n@path d=\"M 20 40 L 190 40\" unit=mm\n"
+        formatted (formatted source) @?= formatted source,
       testCase "root ADR 0511 I9: the old notation of ruby is written as rubies of one reading" $ do
         formatted "[ruby: 東/京|とう/きょう]\n" @?= "[ruby とう: 東][ruby きょう: 京]\n"
         formatted "[ruby side=both: 東/京|とう/きょう|Tō/kyō]\n" @?= "[ruby とう other=Tō: 東][ruby きょう other=kyō: 京]\n"

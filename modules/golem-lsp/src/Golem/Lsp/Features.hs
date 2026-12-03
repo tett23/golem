@@ -750,6 +750,10 @@ completions ws path off = case sourceOf ws path of
   Just src ->
     let before = TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 (srcText src)))
         lineBefore = T.takeWhileEnd (/= '\n') before
+        -- whether the next line is a @path, whose @style names a line style (root ADR 0525)
+        pathNext =
+          let nextLine = T.stripStart (T.takeWhile (/= '\n') (T.drop 1 (T.dropWhile (/= '\n') (T.drop (T.length before) (srcText src)))))
+           in nextLine == "@path" || "@path " `T.isPrefixOf` nextLine
         open = activeBracket lineBefore
         lastOpen = fromMaybe "" open
         ws' = T.words lastOpen
@@ -793,7 +797,11 @@ completions ws path off = case sourceOf ws path of
                         else
                           -- paragraph styles after the built-in @style at the start of a line (docs/adr ADR 0005, root ADR 0471)
                           if "@style " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore) && builtinHere BlockSpace "style"
-                            then [Completion n CkParaStyle | n <- paraNames]
+                            then
+                              -- the line styles of [line-styles] for the @style before a built-in @path (root ADR 0525)
+                              if pathNext && builtinHere BlockSpace "path"
+                                then [Completion n CkSettingValue | n <- Map.keys (stLineStyles style)]
+                                else [Completion n CkParaStyle | n <- paraNames]
                             else
                               if "@separator " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
                                 then [Completion n CkSettingValue | n <- separatorNames]

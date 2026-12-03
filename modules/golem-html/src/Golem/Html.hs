@@ -646,6 +646,7 @@ topBlocks c = go Nothing Nothing 0 False
     -- global and file-local paragraph rules, including their physical spacing.
     displayed (Block _ _ _ (BlankLines _)) = False
     displayed (Block _ _ _ (PageControl _)) = False
+    displayed (Block _ _ _ (PathBlock _)) = False
     displayed _ = True
     nextSeparator rest = case filter displayed rest of
       next : _ -> isJust (separatorSpace next)
@@ -667,6 +668,8 @@ topBlocks c = go Nothing Nothing 0 False
     go _ _ _ _ (Block _ _ _ (ForcedBreak k) : rest) = go (breakName k) Nothing 0 False rest
     go _ blanks after previous (Block _ _ _ (PageControl control) : rest) | keepsPageBreak control = go (Just "avoid") blanks after previous rest
     go pending blanks after previous (Block _ _ _ (PageControl _) : rest) = go pending blanks after previous rest
+    -- a path of the manuscript writes nothing (root ADR 0525)
+    go pending blanks after previous (Block _ _ _ (PathBlock _) : rest) = go pending blanks after previous rest
     go pending blanks after previous (Block _ _ _ (BlankLines n) : rest) = go pending ((+ toInteger n) <$> blanks) after previous rest
     -- the paragraphs of one box in its div (docs/adr/0271)
     go pending blanks after previous (b : rest)
@@ -930,6 +933,8 @@ blockHtml c (Block sp lbl blang body) = case body of
     Nothing -> []
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
+  -- a path of the manuscript is for the PDF only (root ADR 0525)
+  PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
   where

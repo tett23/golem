@@ -7,6 +7,7 @@ module Golem.Doc.Validate
     inlineSpan,
     validateBlocks,
     validateCommandBlocks,
+    pathErrors,
     captionErrors,
     linkErrors,
     langErrors,
@@ -42,6 +43,19 @@ break, page control or blank lines.
 -}
 validateBlocks :: (FileId -> Maybe Int) -> [DeferredExpr] -> [Block] -> [Text]
 validateBlocks fileSize allowed = blocksAt fileSize allowed False
+
+{- | The paths in the number form among the blocks a plugin or Emet gives
+back (root ADR 0525): a number the table of the shapes of the file does
+not have (@known@, the numbers of what came in with the request), and
+the second and later of the same number, are errors. The paths in the
+declaration form are checked as @path when Golem takes them.
+-}
+pathErrors :: [Int] -> [Block] -> [Text]
+pathErrors known bs =
+  ["原稿の形の表にないパスの番号です: " <> T.pack (show n) | n <- ns, n `notElem` known]
+    <> ["同じ番号のパスが二つあります: " <> T.pack (show n) | (i, n) <- zip [0 :: Int ..] ns, n `elem` take i ns]
+  where
+    ns = pathNumbers bs
 
 -- | A command result may contain a separator at its outermost level.
 validateCommandBlocks :: (FileId -> Maybe Int) -> [DeferredExpr] -> [Block] -> [Text]
@@ -114,6 +128,9 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
         ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
           <> ["フレームの中身は段落だけです" | not (all isParagraph bs)]
           <> concatMap blockErrors bs
+      -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
+      PathBlock (PathNumber n) -> ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
+      PathBlock (PathDeclared _) -> []
       -- a master page is named as a style is (root ADR 0530)
       MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of

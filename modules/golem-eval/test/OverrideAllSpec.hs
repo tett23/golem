@@ -117,9 +117,9 @@ tests =
         mapM_ (\n -> (n, texts blockOnly (listed n ("@" <> n <> "\n")), codes blockOnly (listed n ("@" <> n <> "\n"))) @?= (n, ["F:" <> n], [])) overridableBlock,
       testCase "root ADR 0471 I2: each inline name listed is the function's, with no G02270 and no diagnostics of the built-in one" $
         mapM_ (\n -> (n, texts inlineOnly (listed n ("[" <> n <> ": a]\n")), codes inlineOnly (listed n ("[" <> n <> ": a]\n"))) @?= (n, ["F:" <> n <> "a"], [])) builtinInlineCommands,
-      testCase "root ADR 0471 I2: the overridable block names are the page breaks, blank-line, figure, table, listing, style, lang, note, endnote, the five of root ADR 0453 and master (root ADR 0530)" $
+      testCase "root ADR 0471 I2: the overridable block names are the page breaks, blank-line, figure, table, listing, style, lang, note, endnote, the five of root ADR 0453, master (root ADR 0530) and path (root ADR 0525)" $
         sort overridableBlock
-          @?= sort ["toc", "index", "bibliography", "printings", "separator", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "figure", "table", "listing", "style", "lang", "note", "endnote", "master"],
+          @?= sort ["toc", "index", "bibliography", "printings", "separator", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "figure", "table", "listing", "style", "lang", "note", "endnote", "master", "path"],
       testCase "root ADR 0471 I2: { note } and @note with a paragraph: the function's output, no G02270 nor G02142" $ do
         texts blockOnly (listed "note" "@note\n段落\n") @?= ["F:note", "段落"]
         codes blockOnly (listed "note" "@note\n段落\n") @?= [],
