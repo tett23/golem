@@ -198,7 +198,11 @@ data Look = Look
     is 'readingLook' of the look (docs/adr/0369)
     -} lkRubyReading :: !(Maybe Look),
     lkRubyOptions :: !RubyOptions,
-    lkRubyOtherReading :: !(Maybe Text)
+    lkRubyOtherReading :: !(Maybe Text),
+    {- | another segment of the same mono ruby follows the base of this
+    one: the base-tracking goes after its last base character (root ADR
+    0507); set on the look of a composed ruby box alone
+    -} lkRubyFollowed :: !Bool
   }
   deriving stock (Eq, Ord, Show)
 
@@ -258,4 +262,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] PositionNormal size False Nothing Nothing False True Nothing Nothing defaultRubyOptions Nothing
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] PositionNormal size False Nothing Nothing False True Nothing Nothing defaultRubyOptions Nothing False

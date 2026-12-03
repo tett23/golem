@@ -6,6 +6,7 @@ when they are wider than it. Lengths in sp.
 module Golem.Typeset.Tcy
   ( TcyFit (..),
     tcyFit,
+    trackedAdvances,
     squeezed,
   )
 where
@@ -32,6 +33,13 @@ tcyFit s advances =
         | w <= s = 1000
         | otherwise = fromInteger ((1000 * s) `div` w)
    in TcyFit scale (squeezed scale w) (map (squeezed scale) (init (scanl (+) 0 advances)))
+
+{- | The advances of the glyphs of a tate-chu-yoko with the tracking @
+inside it (root ADR 0507): each glyph with whether it ends its cluster,
+@ added after each that does, but after the last glyph.
+-}
+trackedAdvances :: Integer -> [(Integer, Bool)] -> [Integer]
+trackedAdvances t glyphs = zipWith (+) (map fst glyphs) (take (length glyphs - 1) [if ends then t else 0 | (_, ends) <- glyphs] <> repeat 0)
 
 -- | A length along the line with a horizontal scale in permille, rounded towards negative infinity.
 squeezed :: Int -> Integer -> Integer

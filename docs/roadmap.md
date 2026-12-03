@@ -73,10 +73,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるのは、同梱の HarfBuzz の変換でグリフが崩れたので、HarfBuzz を更新し、変換の前と後で使うすべてのグリフの描画を比べる回帰テストを通してからにする（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
-### スタイル
-
-- **縦中横とルビの内部の字間（未実装）**：縦中横の中の文字、ルビの親文字と読みのそれぞれに、書き手が字間を指定できるようにする（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。外側の箱どうしのトラッキングは [Golem ADR 0370](adr/0370-tracking-inline-boxes.md) で扱う。
-
 ### 本の部品の拡張
 
 
@@ -236,6 +232,7 @@ v3 の GUI は、次の原則に従って作る。
 - **ページ分割の証明の夜間の実行の時間**：[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md) の A1（マージの後の夜間の実行 5 回の時間を、実行の記録から集めて、この文書に書く）が残っている。2026-12-03 の時点で、夜間の実行は [46913269108](https://github.com/tett23/golem/actions/runs/46913269108) の 1 回（約 35 分）だけである。A2（マージの後の `workflow_dispatch` で `check.sh` が exit 0 で終わる）は、実行 [46614925152](https://github.com/tett23/golem/actions/runs/46614925152) が通ったことで確かめた。
 - **一つずつ走らせた二つのスイートの止まり**：[root ADR 0521](adr/0521-run-the-hanging-suites-one-test-at-a-time.md) の A1（マージの後の `main` の CI の 20 回で、golem-cli-test と golem-driver-pdf-test に見張りの止まりが無いことを、CI の記録で確かめる）が残っている。確かめるまで、0521 は `accepted-pending` のままとする。
 - **qpdf の apt のインストールの繰り返し**：[root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md) の A1（マージの後の CI の 50 回で、「qpdf is installed」の段の失敗の数を数え、実装の前の 432 回中 11 件と比べて `docs/ci-timings/` に記録する）が残っている。確かめるまで、0522 は `accepted-pending` のままとする。
+- **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 
 ## 未決事項

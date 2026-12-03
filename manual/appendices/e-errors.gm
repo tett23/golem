@@ -857,6 +857,7 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   [code: indent] のような寸法のキーには、[code: "四分"] や [code: "25%"] ではなく [code: "0.5zw"] のような寸法を書きます。
 = [strong: G03021 [code: … の値が正しくありません: …]]
   [code: kerning]、[code: tracking]、[code: proportional-metrics]、[code: baseline-shift] の値が違います。
+  [code: \[composition.ruby\]] の [code: base-tracking] と [code: \[composition.tate-chu-yoko\]] の [code: tracking] も、-1000 から 10000 までの整数で書いてください。
   [code: kerning = "optical"] はまだ使えないので、[code: "metrics"] にしてください。
 = [strong: G03124 [code: OpenType の機能の書き方が正しくありません: …]]
   フォントの役割、文字スタイル、段落スタイルの [code: features] に、読めない機能の文字列があります。

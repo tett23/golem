@@ -13,12 +13,20 @@ module Golem.Layout.Ruby
     placeRubyMinimum,
     placeRubyAtEdges,
     rubyStyleWith,
+    thousandths,
+    trackInside,
+    baseGaps,
+    clusterGaps,
+    segmentGap,
   )
 where
 
 import Data.Ratio ((%))
+import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR (RubyOptions (..))
 import Golem.Length (Sp (..))
+import Golem.Unicode.Grapheme (graphemeClusters)
 
 -- | How characters are spread over a longer width (JLReq 1:2:1, 0:1:0, centred, at the start).
 data RubyAlign = Align121 | Align010 | AlignCenter | AlignStart
@@ -34,13 +42,15 @@ data RubyStyle = RubyStyle
     -- | the most a reading may overhang a neighbour, on one side
     rsOverhang :: !Sp,
     -- | overhang onto kana (False: never overhang)
-    rsOverhangOntoKana :: !Bool
+    rsOverhangOntoKana :: !Bool,
+    -- | the space between two base characters, in thousandths of their size (root ADR 0507)
+    rsBaseTracking :: !Int
   }
   deriving stock (Eq, Show)
 
 -- | The defaults, from the size of the paragraph: JLReq's usual setting, half an em of overhang.
 defaultRubyStyle :: Sp -> RubyStyle
-defaultRubyStyle fs = RubyStyle AlignCenter Align121 Align121 (Sp (unSp fs `div` 2)) True
+defaultRubyStyle fs = RubyStyle AlignCenter Align121 Align121 (Sp (unSp fs `div` 2)) True 0
 
 -- | Mono ruby (one base character per reading) or group ruby (a reading over several).
 data RubyKind = MonoRuby | GroupRuby
@@ -126,3 +136,34 @@ distribute align (Sp width) spAdvances =
         _ -> (e % 2, 0)
       starts = scanl (\pos adv -> pos + toRational adv + gap) first advances
    in map (Sp . floor) (take (length advances) starts)
+
+-- | @n@ thousandths of a size, rounded: the unit of tracking (docs/adr/0020).
+thousandths :: Int -> Sp -> Sp
+thousandths n (Sp size) = Sp (round (toInteger n * size % 1000))
+
+{- | The advances of the characters inside a ruby base, a reading or a
+tate-chu-yoko with the space between two of them (root ADR 0507): the
+gap after each character added to its advance, but after the last.
+-}
+trackInside :: [Sp] -> [Sp] -> [Sp]
+trackInside gaps advances = zipWith (+) advances (take (length advances - 1) (gaps <> repeat 0) <> repeat 0)
+
+-- | The base-tracking after each base character, of the sizes of their looks (root ADR 0507).
+baseGaps :: RubyStyle -> [Sp] -> [Sp]
+baseGaps style = map (thousandths (rsBaseTracking style))
+
+{- | The gap after each character of a reading (root ADR 0507): @t@ after
+the last character of each grapheme cluster, 0 after the others.
+-}
+clusterGaps :: Sp -> Text -> [Sp]
+clusterGaps t = concatMap (\g -> replicate (T.length g - 1) 0 <> [t]) . graphemeClusters
+
+{- | The base-tracking after the last base character of a segment of a
+mono ruby, of the sizes of the looks of its base characters, when
+another segment of the same ruby follows it; 0 after the last segment
+(root ADR 0507).
+-}
+segmentGap :: RubyStyle -> Bool -> [Sp] -> Sp
+segmentGap style follows sizes
+  | follows = last (0 : baseGaps style sizes)
+  | otherwise = 0
