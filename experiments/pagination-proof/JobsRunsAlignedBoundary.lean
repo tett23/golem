@@ -56,3 +56,46 @@ def cases : List (String × Option (List Nat × List Nat × Nat) × Option (List
   let bad := cases.filterMap fun (name, got, want) => if got == want then none else some (name, got, want)
   unless bad.isEmpty do throw (IO.userError s!"runAtT differs from the branches of runJob: {repr bad}")
 
+/-! Boundaries of `idCount`: the number of ids placed at a cursor counts
+the figures' ids as well as the text.  A figure that is not wrapped takes
+the next id (`nuNext = nextId + 1` in `numberOther`), so after the figure 0
+the wrapped figure takes 1 and the paragraphs beside it 2 to 5.  The table
+gives the first paragraph the id after the figure's, as `I5_runAtT_stepsN`
+asks (`ha`, `h0`); the ids placed are then 0 to 5, each once, and the run
+places what `runPlacedTN` says.  In the contrast the figure's id is the
+length of the text before it, as `I5_runAtT_steps` asks: it is 0, the id of
+the figure before it. -/
+
+/-- The text, the figures and `idCount` of the cursor a run leaves. -/
+def placedN (r : RunAtT Nat) : Option (List Nat × List Nat × Nat) :=
+  match runAtT CausalBoundary.inner e4 r 0 (initial e4) with
+  | .ok (_, s) => some (text s, figs s, idCount s)
+  | .error _ => none
+
+def idCases : List (String × Option (List Nat × List Nat × Nat) × Option (List Nat × List Nat × Nat)) :=
+  [("figure, then two beside, ids counted", placedN (toy [.figure 0 CausalBoundary.zw] 1 [5, 6] 2 (· + 2)),
+     some ([1, 2, 3, 4, 5], [0], 6)),
+   ("nothing before, ids counted", placedN (toy [] 0 [5] 1 (· + 2)), some ([0, 1, 2], [], 3)),
+   ("contrast: figure's id from the text", placedN (toy [.figure 0 CausalBoundary.zw] 0 [5] 1 (· + 2)),
+     some ([0, 1, 2], [0], 4))]
+
+#eval show IO Unit from do
+  let bad := idCases.filterMap fun (name, got, want) => if got == want then none else some (name, got, want)
+  unless bad.isEmpty do throw (IO.userError s!"idCount differs from the ids placed: {repr bad}")
+  -- with the figure's id from `idCount`, the ids placed are 0 to 5 once each
+  match placedN (toy [.figure 0 CausalBoundary.zw] 1 [5, 6] 2 (· + 2)) with
+  | some (t, g, n) =>
+    unless (g ++ t) == List.range n do throw (IO.userError s!"the ids placed are not 0 to {n}: {repr (g ++ t)}")
+    -- `runPlacedTN`: the prefix's lines and figures, the figure's id, then
+    -- lines numbered on from the ids placed at the start, the prefix's and
+    -- the figure's
+    unless (t, g) == ([] ++ [1] ++ ids (0 + placedCount [.figure 0 CausalBoundary.zw] + 1) 4, [0]) do
+      throw (IO.userError "the run does not place what runPlacedTN says")
+  | none => throw (IO.userError "the run failed")
+  -- contrast: from the text alone the figure's id repeats the figure's before it
+  match placedN (toy [.figure 0 CausalBoundary.zw] 0 [5] 1 (· + 2)) with
+  | some (t, g, _) =>
+    if (g ++ t).length == (g ++ t).eraseDups.length then
+      throw (IO.userError "the contrast should repeat an id")
+  | none => throw (IO.userError "the contrast run failed")
+

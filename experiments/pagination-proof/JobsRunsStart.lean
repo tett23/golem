@@ -105,4 +105,24 @@ theorem root_adr0352_i5_engine_runAtT_start {α : Type} (inner : Inner) (hi : In
   root_adr0352_i5_engine_runAtT_steps inner hi e r ok base verses controls job c t s ha
     (root_adr0352_i5_engine_h0 r base.table base.positions base.ident typed hpos hid) h
 
+/-- `root_adr0352_i5_engine_runAtT_start` with `idCount`: the figure's id is
+    the number of ids placed before it. -/
+theorem root_adr0352_i5_engine_runAtT_startN {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
+    (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
+    (verses : ∀ region origin t index later c t' s,
+      r.Inv t (idCount c) (index :: later) →
+      base.verses region origin t index later c = .ok (t', s) →
+      CountsN c s ∧ r.Inv t' (idCount s) (verseSpan (base.beside region origin t) index later).2)
+    (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = [])
+    (typed : ∀ k, (base.table k).isSome = true → r.current k = some .paragraph)
+    (hpos : base.positions =
+      besideGo (fun k => (base.table k).isSome) (controlAt r.current) (r.owner + 1) (r.count - (r.owner + 1)))
+    (hid : base.ident = r.ownerFirst base.table)
+    (job : Nat) (c : St) (t : Nat → Option α) (s : St)
+    (ha : base.ident = idCount c + placedCount base.pre)
+    (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
+    ∃ u, runPlacedTN (r.runAtT e base) c u ∧ Step c s u.1 u.2 :=
+  root_adr0352_i5_engine_runAtT_stepsN inner hi e r ok base verses controls job c t s ha
+    (root_adr0352_i5_engine_h0 r base.table base.positions base.ident typed hpos hid) h
+
 end JobsRunsStart

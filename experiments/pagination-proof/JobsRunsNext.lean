@@ -431,4 +431,177 @@ theorem root_adr0352_i5_engine_runAtT_steps {α : Type} (inner : Inner) (hi : In
         root_adr0352_i5_engine_next_inv r ok e region origin t index later c s ha h,
       verses := verses, controls := controls } job c t s ha h0 h
 
+/-! ### The loop and golem-typeset's paragraph, counting the ids placed
+
+The theorems above with `idCount` in place of the length of the text. -/
+
+/-- `I5_paragraphsT_inv` with `idCount`. -/
+theorem I5_paragraphsT_invN {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (A : σ → Nat → List Nat → Prop)
+    (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
+    (hp : ∀ t index later c s, A t (idCount c) (index :: later) → p.paragraph t index later c = .ok s →
+      CountsN c s)
+    (hn : ∀ t index later c s n, A t (idCount c) (index :: later) → p.paragraph t index later c = .ok s →
+      Step c s (ids (idCount c) n) [] → A (p.table t index later c) (idCount s) later)
+    (hs : ∀ t index later c t' s, A t (idCount c) (index :: later) → p.verses t index later c = .ok (t', s) →
+      CountsN c s ∧ A t' (idCount s) (verseSpan (p.beside t) index later).2)
+    (prior : Nat) (t : σ) (cursor : St) (indices : List Nat) (t' : σ) (s : St)
+    (ha : A t (idCount cursor) indices)
+    (h : paragraphsT env region p prior t cursor indices = .ok (t', s)) : CountsN cursor s := by
+  match indices with
+  | [] =>
+    simp only [paragraphsT, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.2]; exact CountsN.refl _
+  | index :: later =>
+    rw [paragraphsT] at h
+    split at h
+    · cases h
+    · split at h
+      · split at h
+        · cases h
+        · split at h
+          · cases h
+          · rename_i ready er
+            have sr := hr _ _ _ _ _ _ er
+            have hi' : A t (idCount ready) (index :: later) := by rw [idCount_of_step sr]; exact ha
+            split at h
+            · cases h
+            · rename_i t1 next es
+              obtain ⟨cn, an⟩ := hs t index later ready t1 next hi' es
+              exact ((CountsN.ofStep sr).trans cn).trans
+                (I5_paragraphsT_invN env region p A hr hp hn hs _ _ next _ t' s an h)
+      · split at h
+        · cases h
+        · rename_i ready er
+          have sr := hr _ _ _ _ _ _ er
+          have hi' : A t (idCount ready) (index :: later) := by rw [idCount_of_step sr]; exact ha
+          split at h
+          · cases h
+          · rename_i next en
+            obtain ⟨n, sn⟩ := hp t index later ready next hi' en
+            have an := hn t index later ready next n hi' en sn
+            exact ((CountsN.ofStep sr).trans ⟨n, sn⟩).trans
+              (I5_paragraphsT_invN env region p A hr hp hn hs index _ next later t' s an h)
+termination_by indices.length
+decreasing_by
+  all_goals simp_wf
+  all_goals (have := verseSpan_after (p.beside t) index later; omega)
+
+/-- `RunInvT` with `idCount`. -/
+structure RunInvTN {σ : Type} (e : Env) (r : RunAtT σ) (A : σ → Nat → List Nat → Prop) : Prop where
+  paragraph : ∀ region origin t index later c s, A t (idCount c) (index :: later) →
+    r.paragraph region origin t index later c = .ok s → CountsN c s
+  next : ∀ region origin t index later c s n, A t (idCount c) (index :: later) →
+    r.paragraph region origin t index later c = .ok s → Step c s (ids (idCount c) n) [] →
+    A (r.next region origin t index later c) (idCount s) later
+  verses : ∀ region origin t index later c t' s, A t (idCount c) (index :: later) →
+    r.verses region origin t index later c = .ok (t', s) →
+    CountsN c s ∧ A t' (idCount s) (verseSpan (r.beside region origin t) index later).2
+  controls : ∀ t prior index, sourceText (r.controls t prior index) = [] ∧ sourceFigs (r.controls t prior index) = []
+
+/-- `RunCountsTN` is `RunInvTN` for `AlignedN`. -/
+theorem runCountsTN_inv {σ : Type} (e : Env) (r : RunAtT σ) (hc : RunCountsTN e r) :
+    RunInvTN e r (alignedInv r.first) :=
+  { paragraph := fun region origin t index later c s ha => hc.paragraph region origin t index later c s (ha index rfl),
+    next := fun region origin t index later c s n ha => hc.next region origin t index later c s n (ha index rfl),
+    verses := fun region origin t index later c t' s ha => hc.verses region origin t index later c t' s (ha index rfl),
+    controls := hc.controls }
+
+/-- `I5_runAtT_inv_steps` with `idCount`. -/
+theorem I5_runAtT_inv_stepsN {σ : Type} (inner : Inner) (hi : InnerOk inner) (e : Env) (r : RunAtT σ)
+    (A : σ → Nat → List Nat → Prop) (hc : RunInvTN e r A) (job : Nat) (c : St) (t : σ) (s : St)
+    (ha : r.ident = idCount c + placedCount r.pre)
+    (h0 : A r.table (r.ident + 1) r.positions)
+    (h : runAtT inner e r job c = .ok (t, s)) : ∃ u, runPlacedTN r c u ∧ Step c s u.1 u.2 := by
+  unfold runAtT at h
+  split at h
+  · cases h
+  · rename_i ready hready
+    split at h
+    · cases h
+    · rename_i anchored region hbw
+      split at h
+      · cases h
+      · rename_i t1 placed hpl
+        injection h with h; injection h with h1 h2; subst h2
+        obtain ⟨s1, s2, la⟩ := idCount_anchored inner hi e r.pre r.ident r.extent c ready anchored region hready hbw
+        have al : A r.table (idCount anchored) r.positions := by rw [la, ← ha]; exact h0
+        have hr : ∀ t prior index c rows s,
+            (engineParasT inner e r region (r.origin anchored region)).ready t prior index c rows = .ok s →
+            Step c s [] [] := by
+          intro t prior index c rows s h
+          have st := step_prefixStep inner hi e _ _ c s h
+          rw [(hc.controls t prior index).1, (hc.controls t prior index).2] at st
+          exact st
+        obtain ⟨n, s3⟩ := I5_paragraphsT_invN e region (engineParasT inner e r region (r.origin anchored region)) A
+          hr (hc.paragraph region _) (hc.next region _) (hc.verses region _) job r.table anchored _ t1 placed al hpl
+        have s4 := step_endWrap region placed
+        rw [la] at s3
+        exact ⟨_, ⟨n, rfl⟩, by simpa using ((s1.trans s2).trans s3).trans s4⟩
+
+/-- `root_adr0352_i5_engine_paragraph_inv` with `idCount`. -/
+theorem root_adr0352_i5_engine_paragraph_invN {α : Type} (r : EngineRun α) (ok : r.Ok) (env : Env) (region : Region)
+    (origin : Int) (t : Nat → Option α) (index : Nat) (later : List Nat) (c s : St)
+    (hi : r.Inv t (idCount c) (index :: later)) (h : r.paragraph env region origin t index later c = .ok s) :
+    CountsN c s := by
+  obtain ⟨ho, _, _, hf⟩ := engine_inv_owned r ok region origin t _ index later hi
+  rw [engine_paragraph_run r ok env region origin t index later ho c] at h
+  exact engine_paragraph_countsN env region _ index ho c s hf h
+
+/-- `root_adr0352_i5_engine_next_inv` with `idCount`. -/
+theorem root_adr0352_i5_engine_next_invN {α : Type} (r : EngineRun α) (ok : r.Ok) (env : Env) (region : Region)
+    (origin : Int) (t : Nat → Option α) (index : Nat) (later : List Nat) (c s : St)
+    (hi : r.Inv t (idCount c) (index :: later)) (h : r.paragraph env region origin t index later c = .ok s) :
+    r.Inv (r.table env region origin t index later c) (idCount s) later := by
+  obtain ⟨ho, hafter, hbody, hf⟩ := engine_inv_owned r ok region origin t _ index later hi
+  obtain ⟨typed, before, keys, _⟩ := hi
+  obtain ⟨at', cl, br, start, _, hk, htab⟩ := engine_trial r ok env region origin t index later ho c s h
+  rw [htab]
+  have kept : r.keys (adjustBeside ((r.call region origin t index later).combine at' cl br start) index t) =
+      (before ++ [index]) ++ later := by
+    simp only [EngineRun.keys, candidateKeys]
+    rw [root_adr0352_i5_rebreak_preserves_selected_keys]
+    show r.keys t = _
+    rw [keys, List.append_assoc]; rfl
+  refine ⟨fun k hk' => typed k (by rw [← root_adr0352_i5_adjust_preserves_domain]; exact hk'),
+    before ++ [index], kept, ?_⟩
+  intro j hj
+  cases later with
+  | nil => cases hj
+  | cons j after =>
+    cases hj
+    have u : NoRepeat ((before ++ [index]) ++ j :: after) := by
+      rw [← kept]; exact root_adr0352_i5_beside_keys_unique _ _
+    obtain ⟨sb, sa⟩ := keys_split (before ++ [index]) after j u
+    have hb : (r.args region origin t index (j :: after)).before = before := by
+      show keysBefore (r.keys t) index = before
+      have u' : NoRepeat (before ++ index :: j :: after) := by
+        rw [← keys]; exact root_adr0352_i5_beside_keys_unique _ _
+      rw [keys]; exact (keys_split before (j :: after) index u').1
+    have nx := root_adr0352_i5_engine_paragraph_nextN env region (r.args region origin t index (j :: after)) index j
+      after ho hafter hbody c at' cl.length start s
+      ((r.call region origin t index (j :: after)).combine at' cl br start)
+      (fun v => (ok.size region origin t index (j :: after)).1 at' cl br start v) hf hk
+    rw [hb] at nx
+    simp only [EngineRun.first, kept, sb, sa]
+    exact nx
+
+/-- `root_adr0352_i5_engine_runAtT_steps` with `idCount`. -/
+theorem root_adr0352_i5_engine_runAtT_stepsN {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
+    (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
+    (verses : ∀ region origin t index later c t' s, r.Inv t (idCount c) (index :: later) →
+      base.verses region origin t index later c = .ok (t', s) →
+      CountsN c s ∧ r.Inv t' (idCount s) (verseSpan (base.beside region origin t) index later).2)
+    (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = [])
+    (job : Nat) (c : St) (t : Nat → Option α) (s : St)
+    (ha : base.ident = idCount c + placedCount base.pre)
+    (h0 : r.Inv base.table (base.ident + 1) base.positions)
+    (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
+    ∃ u, runPlacedTN (r.runAtT e base) c u ∧ Step c s u.1 u.2 :=
+  I5_runAtT_inv_stepsN inner hi e (r.runAtT e base) r.Inv
+    { paragraph := fun region origin t index later c s ha h =>
+        root_adr0352_i5_engine_paragraph_invN r ok e region origin t index later c s ha h,
+      next := fun region origin t index later c s _ ha h _ =>
+        root_adr0352_i5_engine_next_invN r ok e region origin t index later c s ha h,
+      verses := verses, controls := controls } job c t s ha h0 h
+
 end JobsRunsNext
