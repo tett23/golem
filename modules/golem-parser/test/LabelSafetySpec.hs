@@ -84,6 +84,10 @@ tests =
         let rows = ["| a | b |\\\n|---|---|\n| c | d |\n", "| a | b |\n|---|---|\n| c | d |\\\n| e | f |\n", "| a | b |\n|---|---|\n| c | d |\\", "| a | b |\n|---|---|\n| c | d \\\n"]
         allAgree rows
         mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse src)))) rows,
+      -- the counterexample of the property below in the CI of PR #1412
+      testCase "a fenced block with a heading closed by an escaped fence" $ do
+        let src = "@label a\n:::\n\26412\25991\n\n# \35211\20986\12375\n:::\\\n:::"
+        assertBool (show (isRight (Stripped.parse src), snd (G.parseSyntaxRecover src))) (agree src),
       testProperty "arbitrary fragments" $ withTests 500 $ property $ do
         src <- forAll (T.concat <$> Gen.list (Range.linear 0 30) fragment)
         assert (agree src),
