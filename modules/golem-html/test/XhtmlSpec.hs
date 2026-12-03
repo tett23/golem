@@ -877,7 +877,7 @@ tests =
             @?= "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n</figure>\n",
         -- root ADR 0509
         testCase "root ADR 0509: caption-position, caption-align and caption-gap in figure and figcaption, [figures] for those not written" $ do
-          let fig pl = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing pl
+          let fig = Figure "images/a.png" Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing
               out cfg pl = bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock (fig pl))])
               img = "<img src=\"images/a.png\" alt=\"代替\"/>\n"
           out cfg0 noPlacement @?= "<figure>\n" <> img <> "<figcaption>キャプション</figcaption>\n</figure>\n"
