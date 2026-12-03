@@ -1,6 +1,6 @@
 # ADR 0520: CI で見張りが止めるときに、すべての Haskell のスレッドの状態を残す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
