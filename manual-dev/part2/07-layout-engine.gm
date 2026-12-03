@@ -63,8 +63,10 @@ root ADR 0437 は、帯の両端の線と頂点を通る線のそれぞれで内
 計算は整数と有理数だけで行うので、ネイティブと wasm で同じ区間になる。
 
 中身がボックスに収まらないとき（行が足りない、区間より長い行がある、区間が一つも無い）、[code: flowInBox] は [code: BoxOverflow] を返し、文字を置かない。
-テキストフレーム（root ADR 0438）は、この流し方を golem-typeset の [code: flowFrame] で写して使い、収まらないことを G07139 にする。
-[code: flowFrame] は、ドロップキャップの段落（root ADR 0510）の行を始まりの側で短くし、空の行で [code: drop-lines] 行まで補うために、段落ごとの短くする長さと最少の行数を持つ。
+この流し方を使うのはテキストフレーム（root ADR 0438）であり、[code: BoxOverflow] は G07139 になる。
+[code: flowInBox] の段落（[code: BoxParagraph]）は、項目のほかに、行ごとに始まりの側で短くする長さと、最少の行数を持つ（root ADR 0510）。
+ドロップキャップの段落は、この二つで脇の行を短くし、空の行で [code: drop-lines] 行まで補う。
+最少の行数までの行が、短くした結果 0 以下の長さになれば、[code: flowInBox] は [code: BoxNoRoom] を返し、G07150 になる。
 
 ## テキストフレーム
 
@@ -77,9 +79,8 @@ root ADR 0437 は、帯の両端の線と頂点を通る線のそれぞれで内
 
 フレームの形は、[code: frameOutline] が仕上がりの寸法の座標から PDF の座標（左下が原点）に直す。
 [code: x-from] の [code: inside] と [code: outside] は、[code: gutterSideFor] でノドの側を見て、鏡に映す。
-中身は、フレームの段落スタイルの [code: ComposeEnv] で組み、[code: flowFrame] で行の区間に流す。
-段落スタイルが [code: drop-lines] を持てば、本文と同じ [code: initialItems] でドロップキャップの字を組み、1 行目から [code: drop-lines] 行目までを [code: indent] と字の送り幅と [code: drop-gap] の和だけ短くする（root ADR 0510）。
-短くした行の長さが 0 以下になれば、[code: FrameNoSide] として G07150 にする。
+中身は、フレームの段落スタイルの [code: ComposeEnv] で組み、[code: flowInBox] で行の区間に流す。
+段落スタイルが [code: drop-lines] を持てば、本文と同じ [code: initialItems] でドロップキャップの字を組み、1 行目から [code: drop-lines] 行目までを [code: indent] と字の送り幅と [code: drop-gap] の和だけ、後の行を [code: indent] だけ短くする（root ADR 0510）。
 フレームの行は、柱と同じく、タグ付けしない内容（アーティファクト）として [code: drawPage] が描く。
 
 [code: wrap = "around"] のフレームは、本文の行を短くする。
