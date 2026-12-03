@@ -36,6 +36,7 @@ import PageMapSpec (pageMapTests)
 import PageNoteNumbersSpec (pageNoteNumbersTests)
 import PageStartsSpec (pageStartsTests)
 import ParagraphPitchSpec (paragraphPitchTests)
+import ShapePathsSpec (shapePathsTests)
 import ParagraphRuleSpec
 import ParagraphSpec
 import ParagraphStyleControlsSpec (paragraphStyleControlsTests)
@@ -132,6 +133,7 @@ tests =
       testGroup "the title formats of numbered headings and captions (root ADR 0463)" titleFormatTests,
       testGroup "verse line numbers (root ADR 0384)" verseLineNumberTests,
       testGroup "the rules of paragraph styles and headings (ADR 0027)" paragraphRuleTests,
+      testGroup "the paths and the borders of frames (root ADR 0525)" shapePathsTests,
       paragraphPitchTests,
       paragraphWrapPitchTests,
       WrapOutlineSpec.tests,

@@ -1105,8 +1105,8 @@ file = "chapters/02.gm"
 
 このマニュアルも、「はじめに」と目次をローマ数字の小文字で組んでいます。
 
-InDesign の親ページとの違いは、置けるものが柱とノンブルとテキストフレームの三つだけであることです。
-親ページのように、罫線や画像を置くことはできません。
+InDesign の親ページとの違いは、置けるものが柱とノンブルとテキストフレームと線（パス）の四つだけであることです。
+親ページのように、画像を置くことはできません。
 マスターページはページごとではなく章のファイルごとに選び、ページごとに親ページの項目を上書きすることもありません。
 
 ## テキストフレーム
@@ -1241,6 +1241,57 @@ x-from = "outside"
 製本でのどに食い込む部分は読みにくくなるので、のどに大事な字を置かないでください。
 
 HTML と EPUB では、[code: @frame] の段落をその位置の囲みとして書き、マスターページのフレームの文字は書きません。
+
+## 線を引く
+
+ページの好きな位置に線[index reading=せん: 線（パス）]を引けます。
+履歴書のように、罫で区切った欄に文字を書く様式の文書に使います。
+線の見た目は線のスタイルで、線の位置と形はパスで決めます。
+
+線のスタイルは、[code: style.toml] の [code: \[line-styles.名前\]] に書きます。
+キーは、脚注の罫線（[code: \[notes.rule\]]）と同じ [code: weight]、[code: color]、[code: style]、[code: dash]、[code: gap] の五つです。
+[code: style] には、実線、二重線、三重線、破線、点線、和文の点線、波線の 12 種のどれかを書きます（付録C の [code: \[notes.rule\]]）。
+
+```toml
+[line-styles.rule]
+weight = "0.5pt"
+
+[line-styles.guide]
+weight = "0.3pt"
+style = "dotted"
+```
+
+線の位置と形は、[code: \[paths.名前\]] に、フレームの [code: path] と同じ書き方で書きます。
+座標の原点は仕上がりの寸法の左上で、[code: y] は下へ向かって増えます。
+[code: line-style] に線のスタイルの名前を書き、マスターページの [code: paths] に名前を挙げると、そのマスターページのすべてのページに線を引きます。
+
+```toml
+[paths.name-line]
+path = "M 20 40 L 190 40"
+line-style = "rule"
+
+[paths.photo-guide]
+path = "M 150 50 L 180 50 L 180 90 L 150 90 Z"
+line-style = "guide"
+
+[masters.body]
+paths = ["name-line", "photo-guide"]
+```
+
+テキストフレームにも、[code: line-style] を書くと、フレームの形に沿って枠を引きます。
+二重線の枠では、[code: style] の前の線（[code: "thick-thin"] なら太い線）がフレームの外側に来ます。
+
+```toml
+[frames.box]
+x = "20mm"
+y = "120mm"
+width = "80mm"
+height = "30mm"
+line-style = "rule"
+```
+
+線は PDF にだけ引き、HTML と EPUB とプレーンテキストには何も書きません。
+[code: line-style] を書かないパスは何も描かないので、マスターページに挙げると警告（G03313）が出ます。
 
 @label notes-style
 ## 注と図の設定

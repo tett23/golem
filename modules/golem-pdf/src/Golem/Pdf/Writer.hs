@@ -128,9 +128,10 @@ data RunStyle = RunStyle
   deriving stock (Eq, Show)
 
 {- | The line a path is stroked with (docs/adr/0271, root ADR 0437): its
-width, ends and corners, and its dash array (empty for a solid line).
+width, ends and corners, its dash array (empty for a solid line) and the
+phase of the dash array (root ADR 0525).
 -}
-data LineStroke = LineStroke {lsStroke :: !Stroke, lsDash :: ![Sp]}
+data LineStroke = LineStroke {lsStroke :: !Stroke, lsDash :: ![Sp], lsPhase :: !Sp}
   deriving stock (Eq, Show)
 
 data Mark
@@ -505,12 +506,12 @@ markBuilder fontNames imageNames formNames = mark
       FilledPath _ (Path []) -> mempty
       FilledPath rule p -> path p (case rule of NonZero -> "f"; EvenOdd -> "f*")
       StrokedPath _ (Path []) -> mempty
-      StrokedPath (LineStroke (Stroke w cap corner) dash) p ->
+      StrokedPath (LineStroke (Stroke w cap corner) dash phase) p ->
         num w
           <> " w"
           <> (case cap of ButtCap -> ""; RoundCap -> " 1 J"; SquareCap -> " 2 J")
           <> (case corner of MiterJoin -> ""; RoundJoin -> " 1 j"; BevelJoin -> " 2 j")
-          <> (if null dash then "" else " [" <> mconcat (zipWith (\i d -> (if i == (0 :: Int) then "" else sp) <> num d) [0 ..] dash) <> "] 0 d")
+          <> (if null dash then "" else " [" <> mconcat (zipWith (\i d -> (if i == (0 :: Int) then "" else sp) <> num d) [0 ..] dash) <> "] " <> num phase <> " d")
           <> nl
           <> path p "S"
       Image i (Rect x y w h) ->

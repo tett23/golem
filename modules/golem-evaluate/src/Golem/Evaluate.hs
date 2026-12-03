@@ -81,7 +81,7 @@ import Golem.Project.Bibliography.Builtin (bundledBibliographyDeclaration)
 import Golem.Project.BibliographyRequirements (BibliographyUse (..), bibliographyRequiredChecks)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Style.Checks (parseStyle, styleNotices)
+import Golem.Project.Style.Checks (parseStyle, pathStyleWarnings, styleNotices)
 import Golem.Project.Style.Fonts (linePitchDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (paraLineBreaks)
@@ -218,7 +218,8 @@ evaluateProjectWith files overlay profile root = do
               -- and G03297 to G03299 of the title formats of style.toml, once for each slot (root ADR 0463)
               runningVarDiags = projectVarDiagnostics styleFid (fromMaybe "" styleText) (manifestVars manifest0) <> titleFormatStyleDiagnostics styleFid (fromMaybe "" styleText) manifest0
               -- G03308 of line pitches smaller than their sizes, once for each style and heading level (root ADR 0489)
-              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style
+              -- and G03313 of the paths of master pages without a line style (root ADR 0525)
+              pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
               -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
           if hasErrors synDiags

@@ -9,17 +9,21 @@ module Golem.Typeset.RuleShape
     ruleShapes,
     ruleThinnest,
     ruleMarks,
+    ShapeDrawn (..),
+    shapeMarks,
+    ruleShape,
   )
 where
 
-import Golem.Geometry (FillRule (..), Path (..), Segment (..), SubPath (..))
-import Golem.LayoutSpec (Rect (..))
+import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
+import Golem.Geometry.Along
+import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
 import Golem.Length
   ( Sp (..),
     divSp,
   )
 import Golem.Pdf qualified as P
-import Golem.Project.Style.Types (RuleStyle (..))
+import Golem.Project.Style.Types (FrameXFrom (..), LineStyleDef (..), RuleStyle (..))
 
 -- | A filled shape on the page.
 data RuleShape
@@ -143,3 +147,147 @@ ruleMarks sw shapes = maybe id (\c ms -> [P.Saved (P.SetColor c : ms)]) sw (map 
       ShapeRect r -> P.Rule r
       ShapeDisc x y r -> P.Disc x y r
       ShapePath p -> P.FilledPath NonZero p
+
+{- | What a shape draws (root ADR 0525): its marks, the weight of the
+thinnest part of its line, which golem preflight checks (G09018), and the
+rectangle round what it draws.
+-}
+data ShapeDrawn = ShapeDrawn {sdMarks :: ![P.Mark], sdThinnest :: !Sp, sdBounds :: !Rect}
+  deriving stock (Eq, Show)
+
+{- | The shape of a rule drawn in its band (root ADR 0525): one segment
+along the middle of the band, the line style of the rule, nothing held.
+The segment goes the way the band runs, so that the before side of the
+band is the before side of the segment: to the right in horizontal text,
+down in vertical text. 'shapeMarks' draws it as the band again.
+-}
+ruleShape :: Sp -> Bool -> Rect -> LineStyleDef -> Shape
+ruleShape ph vertical (Rect x y bw bh) ls =
+  let w = lsdWeight ls
+      down (px, py) = (px, ph - py)
+      (a, b)
+        | vertical = let cx = x + w - w `divSp` 2 in ((cx, y + bh), (cx, y))
+        | otherwise = let cy = y + w - w `divSp` 2 in ((x, cy), (x + bw, cy))
+   in Shape (Path [SubPath (down a) [LineTo (down b)] False]) FromLeft (Just ls) NoContent
+
+{- | The marks of a shape on a page of a size (root ADR 0525), mirrored
+when the second argument is true, with the swatch of its line style;
+nothing without a line style. The before side of each subpath is the
+left hand of the way it goes, decided before the mirroring; that of the
+border of a text frame, its outside ('outsideFirst').
+
+An open subpath of one segment parallel to an axis is drawn in its band
+as a rule ('ruleShapes'); any other subpath is stroked: a solid line
+along the path itself, the other styles along its polyline
+('polylineOf'), the dashes and the dots fitted to its length, the lines
+of several lines moved toward the before side, a wave of curves. A
+subpath of no length draws nothing.
+-}
+shapeMarks :: (Sp, Sp) -> Bool -> Maybe P.Swatch -> Shape -> Maybe ShapeDrawn
+shapeMarks (pw, ph) mirrored sw shape = do
+  ls <- shLineStyle shape
+  let w = lsdWeight ls
+      st = lsdStyle ls
+      outline@(Path subs) = upPath (shPath shape)
+      frame = shContent shape == TextContent
+      parts = [subpathParts w st frame outline sub | sub <- subs, isBand sub || not (zeroLength sub)]
+      mirrorX x = pw - x
+      mirrorPart = \case
+        Left shapes -> Left (map (mirrorShape mirrorX) shapes)
+        Right strokes -> Right [(stroke, mapPoints (\(px, py) -> (mirrorX px, py)) p) | (stroke, p) <- strokes]
+      placed = if mirrored then map mirrorPart parts else parts
+      marks = concatMap (either (ruleMarks sw) (strokeMarks sw)) placed
+      bounds = boundsOf (concatMap (either (concatMap shapePoints) (concatMap strokePoints)) placed)
+  case marks of
+    [] -> Nothing
+    _ -> Just (ShapeDrawn marks (ruleThinnest w st) bounds)
+  where
+    upPath = mapPoints (\(px, py) -> (px, ph - py))
+    strokeMarks c strokes = [P.Saved (maybe id (\x -> (P.SetColor x :)) c [P.StrokedPath stroke p | (stroke, p) <- strokes]) | not (null strokes)]
+    shapePoints = \case
+      ShapeRect (Rect x y rw rh) -> [(x, y), (x + rw, y + rh)]
+      ShapeDisc x y r -> [(x - r, y - r), (x + r, y + r)]
+      ShapePath p -> pathPoints p
+    strokePoints (P.LineStroke (Stroke sw' _ _) _ _, p) =
+      let h = (sw' + 1) `divSp` 2
+       in concat [[(x - h, y - h), (x + h, y + h)] | (x, y) <- pathPoints p]
+    boundsOf = \case
+      [] -> Rect 0 0 0 0
+      ps ->
+        let xs = map fst ps
+            ys = map snd ps
+         in Rect (minimum xs) (minimum ys) (maximum xs - minimum xs) (maximum ys - minimum ys)
+
+-- | The points of a path, its control points too.
+pathPoints :: Path -> [Point]
+pathPoints (Path subs) = concat [s : concatMap segPoints segs | SubPath s segs _ <- subs]
+  where
+    segPoints = \case
+      LineTo p -> [p]
+      CurveTo a b e -> [a, b, e]
+
+-- | A path with each of its points moved.
+mapPoints :: (Point -> Point) -> Path -> Path
+mapPoints f (Path subs) = Path [SubPath (f s) (map seg segs) c | SubPath s segs c <- subs]
+  where
+    seg = \case
+      LineTo p -> LineTo (f p)
+      CurveTo a b e -> CurveTo (f a) (f b) (f e)
+
+-- | A filled shape with its x mirrored.
+mirrorShape :: (Sp -> Sp) -> RuleShape -> RuleShape
+mirrorShape m = \case
+  ShapeRect (Rect x y rw rh) -> ShapeRect (Rect (m (x + rw)) y rw rh)
+  ShapeDisc x y r -> ShapeDisc (m x) y r
+  ShapePath p -> ShapePath (mapPoints (\(x, y) -> (m x, y)) p)
+
+{- | What a subpath draws (root ADR 0525), y going up: the filled shapes
+of a band, or the strokes along it.
+-}
+subpathParts :: Sp -> RuleStyle -> Bool -> Path -> SubPath -> Either [RuleShape] [(P.LineStroke, Path)]
+subpathParts w st frame outline sub = case sub of
+  SubPath a [LineTo b] False | isBand sub -> Left (bandShapes w st a b)
+  _ ->
+    let closed = subClosed sub
+        pts0 = polylineOf sub
+        pts = if frame && closed then outsideFirst outline pts0 else pts0
+        len = polylineLength closed pts
+        polyline ps = Path [SubPath p (map LineTo rest) closed | p : rest <- [ps]]
+        line width cap join' dash phase = P.LineStroke (Stroke width cap join') dash phase
+     in Right $ case st of
+          RuleSolid -> [(line w ButtCap MiterJoin [] 0, Path [sub])]
+          RuleMulti ratios -> [(line lw ButtCap MiterJoin [] 0, polyline (offsetPolyline closed (5 * w) off pts)) | (off, lw) <- multiLines w ratios]
+          RuleDashed d g ->
+            let DashFit _ d' g' = dashFit closed len d g
+             in [(line w ButtCap MiterJoin [d', g'] 0, polyline pts) | d' > 0]
+          RuleDotted g ->
+            let DotFit _ s phase _ = dotFit closed len w g
+             in [(line w RoundCap RoundJoin [0, s] phase, polyline pts) | s > 0]
+          RuleJapaneseDots g ->
+            let DotFit _ s _ phase = dotFit closed len w g
+             in [(line w ButtCap MiterJoin [w, max 0 (s - w)] phase, polyline pts) | s > 0]
+          RuleWavy -> [(line (w `divSp` 4) ButtCap RoundJoin [] 0, wavePath closed w pts)]
+
+-- | Whether a subpath is drawn in its band: open, of one segment parallel to an axis.
+isBand :: SubPath -> Bool
+isBand = \case
+  SubPath a [LineTo b] False -> fst a == fst b || snd a == snd b
+  _ -> False
+
+{- | The filled shapes of a segment parallel to an axis drawn in its band
+of weight w (root ADR 0525), as a rule: the band centred on the segment,
+its before edge w div 2 from it on the left hand of the way it goes. A
+segment going right or down is the band of a rule of horizontal or of
+vertical text; one going left or up, that band turned round its centre.
+-}
+bandShapes :: Sp -> RuleStyle -> Point -> Point -> [RuleShape]
+bandShapes w st (ax, ay) (bx, by)
+  | ay == by && ax <= bx = ruleShapes False (Rect ax (ay + w `divSp` 2 - w) (bx - ax) w) st
+  | ay == by = turned (Rect bx (ay - w `divSp` 2) (ax - bx) w) (ruleShapes False (Rect bx (ay - w `divSp` 2) (ax - bx) w) st)
+  | ay > by = ruleShapes True (Rect (ax + w `divSp` 2 - w) by w (ay - by)) st
+  | otherwise = turned (Rect (ax - w `divSp` 2) ay w (by - ay)) (ruleShapes True (Rect (ax - w `divSp` 2) ay w (by - ay)) st)
+  where
+    turned (Rect rx ry rw rh) = map $ \case
+      ShapeRect (Rect x y sw' sh) -> ShapeRect (Rect (2 * rx + rw - x - sw') (2 * ry + rh - y - sh) sw' sh)
+      ShapeDisc x y r -> ShapeDisc (2 * rx + rw - x) (2 * ry + rh - y) r
+      ShapePath p -> ShapePath (mapPoints (\(x, y) -> (2 * rx + rw - x, 2 * ry + rh - y)) p)

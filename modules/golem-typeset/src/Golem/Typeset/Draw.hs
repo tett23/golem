@@ -56,20 +56,21 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), Grid (..), GridAlignment (..), HiddenFolio (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), Grid (..), GridAlignment (..), FrameXFrom (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageMasters, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
-import Golem.Typeset.RuleShape (ruleMarks, ruleShapes, ruleThinnest)
+import Golem.Typeset.Flow.Frames (frameShapeOf)
+import Golem.Typeset.RuleShape (ShapeDrawn (..), ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
@@ -527,7 +528,6 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       md = manifestMetadata (projectManifest (piProject inp))
       (pw, ph) = pgPageSize geom
       -- the master page of each page (golem-driver ADR 0014)
-      masters = pageMasters inp geom layout
       style = piStyle inp
       styleSpan = mkSpan (piStyleFile inp) 0 0
       env =
@@ -548,7 +548,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
             dePageCount = length (pagesOf (plPages layout))
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
-      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) masters
+      drawn = zipWith (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
@@ -1788,16 +1788,16 @@ drawColumn env p =
       {- each rule with its band, the weight of its thinnest part, its
       marks and its swatch (golem-driver ADR 0028) -}
       rules =
-        [("表の罫線", r, t, [P.Rule r], Nothing) | seg <- poTables p, Just tg <- [Map.lookup (tsTable seg) (deTableInks env)], (r, t) <- tableRules env ta seg tg]
+        [("表の罫線", r, t, ruleShapeMarks env r (LineStyleDef t Nothing RuleSolid) Nothing, Nothing) | seg <- poTables p, Just tg <- [Map.lookup (tsTable seg) (deTableInks env)], (r, t) <- tableRules env ta seg tg]
           -- the rules of paragraphs and headings (golem-driver ADR 0027, 0028)
-          <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleMarks sw (ruleShapes vertical band (rsStyle spec)), sw)
+          <> [ (riKind info, band, ruleThinnest (rsWeight spec) (rsStyle spec), ruleShapeMarks env band (specLineStyle spec) sw, sw)
              | pr <- poRules p,
                Just info <- [Map.lookup (prId pr) (plRules layout)],
                Just spec <- [if prBefore pr then riBefore info else riAfter info],
                let band = paragraphRule env ta (riSize info) spec (prAt pr)
                    sw = ruleSwatch env spec
              ]
-          <> [ ("区切りの罫線", band, ruleThinnest (Sp weight) lineStyle, ruleMarks sw (ruleShapes vertical band lineStyle), sw)
+          <> [ ("区切りの罫線", band, ruleThinnest (Sp weight) lineStyle, ruleShapeMarks env band (LineStyleDef (Sp weight) color lineStyle) sw, sw)
              | (slot, SLine lid) <- poSlots p,
                Just (SeparatorRuleAppearance _ _ align len weight color stroke) <- [Map.lookup lid (plSeparatorRules layout)],
                let measure = if vertical then rectH ta else rectW ta
@@ -1823,7 +1823,7 @@ drawColumn env p =
                      Swatch (c, m, y, k) <- Map.lookup name (stSwatches style)
                      pure (P.Swatch c m y k)
              ]
-          <> [ ("脚注の罫線", r, ruleThinnest t (rsStyle rule), ruleMarks sw (ruleShapes vertical r (rsStyle rule)), sw)
+          <> [ ("脚注の罫線", r, ruleThinnest t (rsStyle rule), ruleShapeMarks env r (specLineStyle rule) sw, sw)
              | not (null noteLines),
                Just rule <- [stNotesRule style],
                let (r, t) = noteRule env ta rule (poLines p - fromIntegral (length noteLines) * pgLinePitch geom)
@@ -1845,15 +1845,52 @@ drawColumn env p =
 {- the columns of a page, its sidenotes, once its running head and folio,
 and the lines of the text frames of the page and of those of the other
 page of its spread that cross the gutter, clipped to @clip@ (root ADR 0492) -}
-drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe MasterGeometry -> PageDrawn
-drawPage env clip ps master = case ps of
+drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> PageDrawn
+drawPage env clip ps named = case ps of
   [] -> PageDrawn [] [] [] [] [] True 0 [] []
   (p : _) ->
     let n = poNumber p
         columns = map (drawColumn env) ps
         -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
         coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
+        master = snd <$> named
         masterParts = if coveredPage then [] else masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
+        {- the paths of the master page, in the order of its paths (root ADR
+        0525), first on the page; and the border of each text frame, before
+        its text -}
+        style = piStyle inp
+        pathsDrawn =
+          drawnOn
+            [ ("パス", shape)
+            | not coveredPage,
+            Just (m, _) <- [named],
+              Just md <- [Map.lookup m (stMasters style)],
+              name <- mdPaths md,
+              Just pd <- [Map.lookup name (stPaths style)],
+              Just shape <- [LS.pathShape style pd]
+            ]
+        bordersDrawn =
+          drawnOn
+            [ ("フレームの枠", shape)
+            | not coveredPage,
+              f <- Map.findWithDefault [] n (plFrames layout),
+              Just fd <- [Map.lookup (pfrName f) (stFrames style)],
+              Just shape <- [frameShapeOf geom style fd]
+            ]
+        drawnOn shapes = [(k, sh, d) | (k, sh) <- shapes, Just d <- [shapeMarks (pgPageSize geom) (mirroredOn (LS.shXFrom sh)) (shapeSwatch sh) sh]]
+        -- x-from inside and outside mirror a shape on the pages whose spine is on the right and on the left (root ADR 0525)
+        mirroredOn = \case
+          FromInside -> LS.gutterSideFor (pgLayout geom) n == Just SideRight
+          FromOutside -> LS.gutterSideFor (pgLayout geom) n == Just SideLeft
+          FromLeft -> False
+        shapeSwatch sh = do
+          ls <- LS.shLineStyle sh
+          c <- lsdColor ls
+          Swatch (cy, mg, yl, bk) <- Map.lookup c (stSwatches style)
+          pure (P.Swatch cy mg yl bk)
+        shapesDrawn = pathsDrawn <> bordersDrawn
+        -- paths and borders are artifacts of layout, as rules are (docs/adr ADR 0183)
+        artifactOf ds = [P.Artifact P.Layout (concat [sdMarks d | (_, _, d) <- ds]) | not (null ds)]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
@@ -1890,20 +1927,29 @@ drawPage env clip ps master = case ps of
           ]
         columnParts = concat [t | (t, _, _, _) <- columns]
         allParts = columnParts <> sidenoteParts <> masterParts <> frameParts <> partnerParts
+        beforeFrames = columnParts <> sidenoteParts <> masterParts
         images = concat [snd f | (_, f, _, _) <- columns]
         rules = concat [snd r | (_, _, r, _) <- columns]
         backs = concat [fst b | (_, _, _, b) <- columns]
      in PageDrawn
-          { pdContent = backs <> concatMap (fst . snd) allParts <> concat [fst f | (_, f, _, _) <- columns] <> concat [fst r | (_, _, r, _) <- columns] <> concatMap fst hiddenParts,
+          { pdContent =
+              artifactOf pathsDrawn
+                <> backs
+                <> concatMap (fst . snd) beforeFrames
+                <> artifactOf bordersDrawn
+                <> concatMap (fst . snd) (frameParts <> partnerParts)
+                <> concat [fst f | (_, f, _, _) <- columns]
+                <> concat [fst r | (_, _, r, _) <- columns]
+                <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec],
+            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [(k, sdBounds d, sdThinnest d, V.RuleInPage) | (k, _, d) <- shapesDrawn],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec],
+            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- shapesDrawn, Just sw <- [shapeSwatch sh]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts]
           }
   where
@@ -1939,6 +1985,18 @@ paragraphRule env ta size spec at =
         else Rect (rectX ta + start) (rectY ta + rectH ta - at - w) len w
   where
     vertical = pgVertical (deGeom env)
+
+{- the marks of a rule in its band (golem-driver ADR 0028): the shape of one
+segment with the line style of the rule, drawn as the band again (root
+ADR 0525) -}
+ruleShapeMarks :: DrawEnv -> Rect -> LineStyleDef -> Maybe P.Swatch -> [P.Mark]
+ruleShapeMarks env band ls sw =
+  let geom = deGeom env
+   in maybe [] sdMarks (shapeMarks (pgPageSize geom) False sw (ruleShape (snd (pgPageSize geom)) (pgVertical geom) band ls))
+
+-- the line style of a rule spec: its weight, its swatch and its style (root ADR 0525)
+specLineStyle :: RuleSpec -> LineStyleDef
+specLineStyle spec = LineStyleDef (rsWeight spec) (rsColor spec) (rsStyle spec)
 
 -- the swatch of a rule, if it has one (golem-driver ADR 0028)
 ruleSwatch :: DrawEnv -> RuleSpec -> Maybe P.Swatch

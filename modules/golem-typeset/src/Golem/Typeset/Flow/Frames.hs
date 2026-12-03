@@ -11,6 +11,7 @@ module Golem.Typeset.Flow.Frames
     besideControlFlow,
     paperOf,
     imageRectAt,
+    frameShapeOf,
   )
 where
 
@@ -38,7 +39,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Side (..), baselineRatio, gutterSideFor, spreadPartner)
+import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Project
@@ -442,19 +443,34 @@ x-from inside and outside mirror it on the pages whose spine is on the
 right and on the left.
 -}
 frameOutline :: PageGeometry -> Style -> Int -> FrameDef -> FrameShape -> Path
-frameOutline geom st n f shape =
+frameOutline geom st n f =
+  frameOutlineMirrored geom st f $ case (frXFrom f, gutterSideFor (pgLayout geom) n) of
+    (FromInside, Just SideRight) -> True
+    (FromOutside, Just SideLeft) -> True
+    _ -> False
+
+-- | 'frameOutline', mirrored or not.
+frameOutlineMirrored :: PageGeometry -> Style -> FrameDef -> Bool -> FrameShape -> Path
+frameOutlineMirrored geom st f mirrored shape =
   let size = snd (paraFace st geom (fromMaybe "body" (frParagraphStyle f)))
       (pw, ph) = pgPageSize geom
-      mirrored = case (frXFrom f, gutterSideFor (pgLayout geom) n) of
-        (FromInside, Just SideRight) -> True
-        (FromOutside, Just SideLeft) -> True
-        _ -> False
       resolve = dimToSp size
    in case shape of
         FrameRect x y w h ->
           let (x', y', w', h') = (resolve x, resolve y, resolve w, resolve h)
            in rectPath (Rect (if mirrored then pw - x' - w' else x') (ph - y' - h') w' h')
         FramePath p -> mapPathPoints (\(px, py) -> (if mirrored then pw - px else px, ph - py)) p
+
+{- | The shape of a text frame (root ADR 0525): its outline as written, y
+going down from the top of the trimmed page (a rectangle the closed path
+of 'rectPath'), its x-from, the line style of its border, holding text;
+none without a shape (an error of style.toml).
+-}
+frameShapeOf :: PageGeometry -> Style -> FrameDef -> Maybe Shape
+frameShapeOf geom st f = do
+  shape <- frameShape f
+  let ph = snd (pgPageSize geom)
+  pure (Shape (mapPathPoints (\(x, y) -> (x, ph - y)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
 
 {- | The bounding rectangle of a frame on each page: of its outline made a
 polygon, rounded out to sp.

@@ -96,6 +96,7 @@ required here k = case here of
     _ -> [("kind", Text "rule")]
   ["separators", _, "rule"] -> dashed
   ["notes", "rule"] -> ("length", Text "10mm") : dashed
+  ["line-styles", _] -> dashed
   _ | take 1 (reverse here) `elem` [["rule-before"], ["rule-after"], ["underline"], ["strikethrough"]] -> dashed
   _ -> []
   where
@@ -119,6 +120,8 @@ sample here node = case (reverse here, node) of
   ("features" : _, _) -> List [Text "smcp"]
   -- the path data of a text frame (root ADR 0438)
   ("path" : _ : "frames" : _, _) -> Text "M 0 0 L 1 0 L 1 1 Z"
+  -- the path data of a path (root ADR 0525)
+  ("path" : _ : "paths" : _, _) -> Text "M 0 0 L 1 0"
   _ -> case node of
     NValue l -> leafSample l
     NTable _ -> Table (table (required here ""))

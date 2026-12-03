@@ -54,6 +54,9 @@ styleSchema =
       ("masters", NNamed (Just Masters) masterNode),
       -- the text frames (root ADR 0438)
       ("frames", NNamed (Just Frames) frameNode),
+      -- the line styles and the paths (root ADR 0525)
+      ("line-styles", NNamed (Just LineStyles) lineStyleNode),
+      ("paths", NNamed (Just Paths) pathNode),
       -- the outlines of figures (root ADR 0464)
       ("outlines", NNamed Nothing (NTable [("path", str)])),
       ("verse", NRejected),
@@ -154,7 +157,8 @@ styleSchema =
             NTable [("position", enum masterPositions), ("content", runningContent), ("even", runningContent), ("odd", runningContent), ("character-style", ref CharStyles)]
           ),
           ("folio", NTable [("position", enum masterPositions), ("content", str), ("format", str), ("character-style", ref CharStyles)]),
-          ("frames", NArray (ref Frames))
+          ("frames", NArray (ref Frames)),
+          ("paths", NArray (ref Paths))
         ]
     -- a text frame (root ADR 0438)
     frameNode =
@@ -169,7 +173,25 @@ styleSchema =
           ("paragraph-style", ref ParaStyles),
           ("writing-mode", enum writingModeValues),
           ("wrap", enum ["none", "around"]),
-          ("text", str)
+          ("text", str),
+          ("line-style", ref LineStyles)
+        ]
+    -- a line style: the keys of a rule spec that draw the line (root ADR 0525)
+    lineStyleNode =
+      NTable
+        [ ("weight", dim),
+          ("color", ref Swatches),
+          ("style", enum (map fst ruleStyleNames)),
+          ("dash", dim),
+          ("gap", dim)
+        ]
+    -- a path (root ADR 0525)
+    pathNode =
+      NTable
+        [ ("path", str),
+          ("unit", enum ["mm", "pt", "Q"]),
+          ("x-from", enum ["left", "inside", "outside"]),
+          ("line-style", ref LineStyles)
         ]
     runningContent = NEither [str, NArray str]
     akiSetNode =

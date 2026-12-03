@@ -800,12 +800,39 @@ PDF でだけ形と位置を使います。
 | [code: writing-mode] | [code: "horizontal"] か [code: "vertical"] です。書かなければ [code: \[page\]] と同じです。 |
 | [code: wrap] | [code: "none"]（書かないとき）なら本文と重なり、[code: "around"] なら本文の行を短くしてフレームを避け、表、コードブロック、図版はフレームを越えた位置から置きます。[code: "around"] はマスターページに置くフレームだけで使えます。 |
 | [code: text] | マスターページに置くときにフレームに組む文字です。 |
+| [code: line-style] | 枠の線のスタイルの名前です。[code: \[line-styles.名前\]] にあるものです。書かなければ枠を引きません。 |
 
 長さには [code: zw] も使え、フレームの段落スタイルの文字の大きさで測ります。
 
+@nonumber
+## [code: \[line-styles.名前\]]
+
+パスとフレームの枠に引く線のスタイルです（第5章「線を引く」）。
+PDF でだけ使います。
+
+| キー | 意味 |
+|:---|:---|
+| [code: weight] | 線の太さです。書かなければ [code: "0.3pt"] です。 |
+| [code: color] | 線の色のスウォッチの名前です。書かなければ色を指定せずに描きます。 |
+| [code: style] | 線の種類です。値は [code: \[notes.rule\]] の [code: style] と同じです。書かなければ [code: "solid"] です。 |
+| [code: dash]、[code: gap] | 破線の線分の長さと、線分や点のあいだの間隔です。書ける線の種類は [code: \[notes.rule\]] と同じです。 |
+
+@nonumber
+## [code: \[paths.名前\]]
+
+ページの好きな位置に引く線の位置と形です（第5章「線を引く」）。
+PDF でだけ使います。
+
+| キー | 意味 |
+|:---|:---|
+| [code: path] | 線の形です。[code: \[frames.名前\]] の [code: path] と同じ書き方で、閉じていない部分パスも書けます。必ず書きます。 |
+| [code: unit] | [code: path] の座標の単位です。[code: "mm"]（書かないとき）、[code: "pt"]、[code: "Q"] のどれかです。 |
+| [code: x-from] | 座標の [code: x] を測る端です。[code: \[frames.名前\]] と同じです。 |
+| [code: line-style] | 線のスタイルの名前です。書かなければ線を引きません。 |
+
 ## [code: \[masters.名前\]]
 
-柱とノンブルとテキストフレームを置くマスターページです。
+柱とノンブルとテキストフレームと線を置くマスターページです。
 PDF でだけ有効です。
 章は [code: body] という名前のマスターページを使い、[code: manifest.toml] の章の項目の [code: master] で別のものを選べます。
 
@@ -814,6 +841,7 @@ PDF でだけ有効です。
 | [code: running-head] | 柱です。[code: { position = "top-outside", content = "heading.1.short" }] のように、位置と内容を書きます。左右のページで変えるときは、[code: content] の代わりに [code: even]（偶数ページ）と [code: odd]（奇数ページ）の両方を書きます。書かなければ柱を組みません。 |
 | [code: folio] | ノンブルです。[code: { position = "bottom-outside", format = "{n}" }] のように、位置と書式を書きます。書かなければノンブルを組みません。 |
 | [code: frames] | そのマスターページのすべてのページに置くテキストフレームの名前の配列です。[code: \["ornament"\]] のように書きます。名前は [code: \[frames.名前\]] にあるものです。 |
+| [code: paths] | そのマスターページのすべてのページに引く線の名前の配列です。名前は [code: \[paths.名前\]] にあるものです。 |
 | [code: character-style] | [code: running-head] と [code: folio] の中に書くキーです。柱、ノンブルの文字に当てる文字スタイルの名前を、[code: { position = "bottom-outside", format = "{n}", character-style = "folio" }] のように書きます。この例の [code: folio] は、[code: \[character-styles.folio\]] に定義した文字スタイルです。書かなければ、本文の書体と版面の文字の大きさで組みます。柱とノンブルには別々の文字スタイルを指定でき、左右のページの柱には同じ文字スタイルを当てます。 |
 
 位置には、[code: top-] または [code: bottom-] に [code: outside]、[code: inside]、[code: center]、[code: left]、[code: right] を続けた値を書きます。
