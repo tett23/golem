@@ -1097,7 +1097,7 @@ theorem root_adr0352_i5_flow_jobsFromT {α : Type} (inner : Inner) (hi : InnerOk
       (fun t prior done job c => runAtT inner e ((m.run job (call t prior done job)).runAtT e (base t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (m.before itemOf retain) m.rest after
-        (fun t prior done job c u => runPlacedTN ((m.run job (call t prior done job)).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT ((m.run job (call t prior done job)).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (m.before itemOf retain) m.rest after
         (fun t prior done job c => runAtT inner e ((m.run job (call t prior done job)).runAtT e (base t prior done job)) job c)
         part).shape none none jobs) ts s := by

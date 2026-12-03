@@ -60,11 +60,11 @@ def cases : List (String × Option (List Nat × List Nat × Nat) × Option (List
 the figures' ids as well as the text.  A figure that is not wrapped takes
 the next id (`nuNext = nextId + 1` in `numberOther`), so after the figure 0
 the wrapped figure takes 1 and the paragraphs beside it 2 to 5.  The table
-gives the first paragraph the id after the figure's, as `I5_runAtT_stepsN`
+gives the first paragraph the id after the figure's, as `I5_runAtT_steps`
 asks (`ha`, `h0`); the ids placed are then 0 to 5, each once, and the run
-places what `runPlacedTN` says.  In the contrast the figure's id is the
-length of the text before it, as `I5_runAtT_steps` asks: it is 0, the id of
-the figure before it. -/
+places what `runPlacedT` says.  In the contrast the figure's id is the
+length of the text before it, as the version before the ids were counted
+asked: it is 0, the id of the figure before it. -/
 
 /-- The text, the figures and `idCount` of the cursor a run leaves. -/
 def placedN (r : RunAtT Nat) : Option (List Nat × List Nat × Nat) :=
@@ -86,11 +86,11 @@ def idCases : List (String × Option (List Nat × List Nat × Nat) × Option (Li
   match placedN (toy [.figure 0 CausalBoundary.zw] 1 [5, 6] 2 (· + 2)) with
   | some (t, g, n) =>
     unless (g ++ t) == List.range n do throw (IO.userError s!"the ids placed are not 0 to {n}: {repr (g ++ t)}")
-    -- `runPlacedTN`: the prefix's lines and figures, the figure's id, then
+    -- `runPlacedT`: the prefix's lines and figures, the figure's id, then
     -- lines numbered on from the ids placed at the start, the prefix's and
     -- the figure's
     unless (t, g) == ([] ++ [1] ++ ids (0 + placedCount [.figure 0 CausalBoundary.zw] + 1) 4, [0]) do
-      throw (IO.userError "the run does not place what runPlacedTN says")
+      throw (IO.userError "the run does not place what runPlacedT says")
   | none => throw (IO.userError "the run failed")
   -- contrast: from the text alone the figure's id repeats the figure's before it
   match placedN (toy [.figure 0 CausalBoundary.zw] 0 [5] 1 (· + 2)) with

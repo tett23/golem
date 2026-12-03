@@ -570,7 +570,7 @@ theorem root_adr0352_i5_sideloop_keys {α : Type} (inner : Inner) (hi : InnerOk 
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
-        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => beforeK itemOf (retain t) (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)
@@ -687,7 +687,7 @@ theorem root_adr0352_i5_sideloop_values_inputs {σ U P δ : Type} [DecidableEq P
         (fun t => beforeK (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner) t)
           (rekey (sideFlow m sd t)) (m.firstOf t))
         (fun t => restK (rekey (sideFlow m sd t)) (m.firstOf t)) after
-        (fun t prior done job c u' => runPlacedTN (((m.withShape t).run job (fun region origin t₁ index later =>
+        (fun t prior done job c u' => runPlacedT (((m.withShape t).run job (fun region origin t₁ index later =>
           (callArgs t prior done job region origin t₁ index later).call bodyCombine)).runAtT e
           (engineBaseK m (itemOfC retaining m.keyOf) (retainC retaining u slotIds defKey paths fuel (ownersC paths owner)) sd
             unitAt startBreak keepAfter spanOf args

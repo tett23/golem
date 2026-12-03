@@ -147,7 +147,7 @@ theorem root_adr0352_i5_engine_jobsFromT_keysG {α : Type} (inner : Inner) (hi :
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after
-        (fun t prior done job c u => runPlacedTN ((r t prior done job).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT ((r t prior done job).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf before rest after
         (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c)
         part).shape prior done jobs) ts s := by
@@ -325,7 +325,7 @@ theorem root_adr0352_i5_flow_jobsFromT_keys {α : Type} (inner : Inner) (hi : In
       (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)
       part) none none t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT (fun t => (m.withShape t).before itemOf retain t) (fun t => (m.withShape t).rest t) after
-        (fun t prior done job c u => runPlacedTN (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf (fun t => (m.withShape t).before itemOf retain t)
         (fun t => (m.withShape t).rest t) after
         (fun t prior done job c => runAtT inner e (((m.withShape t).run job (call t prior done job)).runAtT e (base t prior done job)) job c)

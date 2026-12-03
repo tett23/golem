@@ -1768,8 +1768,8 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
    写した行と Build.hs の一致は `check-jobs-runs-ids-shape.sh` で確かめ、詳しくは [流れが取る id](../../docs/research/0352-jobs-runs-ids-dependencies.md) に書いた。
    二段目の一つ目として、`JobsRunsAligned.lean` は、カーソルに置いた行と図版の id の数 `idCount`（本文の長さと図版の列の長さの和）を定めた。
    本体は回り込みでない図版にも番号を振るので、二行以上の見出しの後を除いて、次の単位の先頭 id は本文の長さではなく `idCount` に等しい。
-   `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理には、`idCount` で数える版を足した（`I5_runAtT_stepsN`、`root_adr0352_i5_engine_runAtT_startN` など）。
-   ループの定理はまだ本文の長さの版を使うので、この段で外れた前提はない。
+   `JobsRunsAligned.lean` から `JobsRunsStart.lean` までの、本文の長さで id を数える定理は、`idCount` で数える定理に替えた（`I5_runAtT_steps`、`root_adr0352_i5_engine_runAtT_start` など）。
+   一つ目で `idCount` の版を元の定理の隣に足し、三つ目で本文の長さの版を消して `idCount` の版に元の名前を付けた。
    本体の先頭 id と `idCount` の比較は `IdCountFonts.hs` で行い、詳しくは [置いた id の数](../../docs/research/0352-jobs-runs-idcount-dependencies.md) に書いた。
    二段目の二つ目として、`JobsRunsOuter.lean` から `JobsRunsCommitted.lean` までのループの定理を `idCount` の版に移した。
    表だけの等式（`hstart`、`hitem`、`houtside`、`hrest`）は、前の流れが置く id の数 `placedCount` で述べる。

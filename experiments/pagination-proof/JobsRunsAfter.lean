@@ -10,11 +10,11 @@ open PhysicalPagination JobsSteps JobsRuns PartsFirstIds BesideReuse BesideOwner
 
 /-! ### The loop leaves the invariant with no indices left
 
-`I5_paragraphsT_invN` concludes only that the loop adds lines.  The invariant
+`I5_paragraphsT_inv` concludes only that the loop adds lines.  The invariant
 it carries also holds of the table and the text the loop returns, with no
 indices left. -/
 
-/-- Under the premises of `I5_paragraphsT_invN`, the invariant holds of the
+/-- Under the premises of `I5_paragraphsT_inv`, the invariant holds of the
     table and the text `paragraphsT` returns, with no indices left. -/
 theorem I5_paragraphsT_last {σ : Type} (env : Env) (region : Region) (p : ParasT σ) (A : σ → Nat → List Nat → Prop)
     (hr : ∀ t prior index c rows s, p.ready t prior index c rows = .ok s → Step c s [] [])
@@ -135,21 +135,21 @@ theorem after_advance {α : Type} (r : EngineRun α) (ok : r.Ok) (t : Nat → Op
 
 `EngineRun.Inv` says nothing of the text once no index is left.  `InvAfter`
 adds that then the first id after the figure is the number of ids placed; the
-fields `paragraph` and `next` of `RunInvTN` hold for it as for `Inv`. -/
+fields `paragraph` and `next` of `RunInvT` hold for it as for `Inv`. -/
 
 /-- `Inv`, and where no index is left, the first id after the figure is `n`. -/
 def _root_.JobsRunsNext.EngineRun.InvAfter {α : Type} (r : EngineRun α) (t : Nat → Option α) (n : Nat)
     (l : List Nat) : Prop :=
   r.Inv t n l ∧ (l = [] → r.after t = n)
 
-/-- The field `next` of `RunInvTN` for `InvAfter`: after the last index, the
+/-- The field `next` of `RunInvT` for `InvAfter`: after the last index, the
     table the paragraph hands on gives the unit after the figure the number
     of ids placed at the cursor the paragraph leaves. -/
 theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r.Ok) (env : Env) (region : Region)
     (origin : Int) (t : Nat → Option α) (index : Nat) (later : List Nat) (c s : St)
     (hi : r.InvAfter t (idCount c) (index :: later)) (h : r.paragraph env region origin t index later c = .ok s) :
     r.InvAfter (r.table env region origin t index later c) (idCount s) later := by
-  refine ⟨root_adr0352_i5_engine_next_invN r ok env region origin t index later c s hi.1 h, ?_⟩
+  refine ⟨root_adr0352_i5_engine_next_inv r ok env region origin t index later c s hi.1 h, ?_⟩
   intro hl
   subst hl
   obtain ⟨ho, _, hbody, hf⟩ := engine_inv_owned r ok region origin t _ index [] hi.1
@@ -169,7 +169,7 @@ theorem root_adr0352_i5_engine_next_after {α : Type} (r : EngineRun α) (ok : r
   rw [hf]
   rfl
 
-/-- The fields of `RunInvTN` for `InvAfter`: `paragraph` and `next` are
+/-- The fields of `RunInvT` for `InvAfter`: `paragraph` and `next` are
     theorems; the stanza keeps `InvAfter` by the premise `verses`. -/
 theorem engine_runInvAfter {α : Type} (e : Env) (r : EngineRun α) (ok : r.Ok) (base : RunAtT (Nat → Option α))
     (verses : ∀ region origin t index later c t' s,
@@ -177,9 +177,9 @@ theorem engine_runInvAfter {α : Type} (e : Env) (r : EngineRun α) (ok : r.Ok) 
       base.verses region origin t index later c = .ok (t', s) →
       CountsN c s ∧ r.InvAfter t' (idCount s) (verseSpan (base.beside region origin t) index later).2)
     (controls : ∀ t prior index, sourceText (base.controls t prior index) = [] ∧ sourceFigs (base.controls t prior index) = []) :
-    RunInvTN e (r.runAtT e base) r.InvAfter :=
+    RunInvT e (r.runAtT e base) r.InvAfter :=
   { paragraph := fun region origin t index later c s ha h =>
-      root_adr0352_i5_engine_paragraph_invN r ok e region origin t index later c s ha.1 h,
+      root_adr0352_i5_engine_paragraph_inv r ok e region origin t index later c s ha.1 h,
     next := fun region origin t index later c s _ ha h _ =>
       root_adr0352_i5_engine_next_after r ok e region origin t index later c s ha h,
     verses := verses, controls := controls }
@@ -196,7 +196,7 @@ theorem root_adr0352_i5_engine_h0_after {α : Type} (r : EngineRun α) (t : Nat 
   rw [besideGo_keys, hl] at hpos
   simp only [EngineRun.after, ← hpos, countsFor, ownedRows, hid]
 
-/-- A run of golem-typeset places what `root_adr0352_i5_engine_runAtT_startN`
+/-- A run of golem-typeset places what `root_adr0352_i5_engine_runAtT_start`
     says, and the table it returns gives the unit after the figure the number
     of ids placed at the cursor it leaves. -/
 theorem root_adr0352_i5_engine_runAtT_after {α : Type} (inner : Inner) (hi : InnerOk inner) (e : Env)
@@ -213,10 +213,10 @@ theorem root_adr0352_i5_engine_runAtT_after {α : Type} (inner : Inner) (hi : In
     (job : Nat) (c : St) (t : Nat → Option α) (s : St)
     (ha : base.ident = idCount c + placedCount base.pre)
     (h : runAtT inner e (r.runAtT e base) job c = .ok (t, s)) :
-    (∃ u, runPlacedTN (r.runAtT e base) c u ∧ Step c s u.1 u.2) ∧ r.after t = idCount s := by
+    (∃ u, runPlacedT (r.runAtT e base) c u ∧ Step c s u.1 u.2) ∧ r.after t = idCount s := by
   have hc := engine_runInvAfter e r ok base verses controls
   have h0 := root_adr0352_i5_engine_h0_after r base.table base.positions base.ident typed hpos hid
-  refine ⟨I5_runAtT_inv_stepsN inner hi e (r.runAtT e base) r.InvAfter hc job c t s ha h0 h, ?_⟩
+  refine ⟨I5_runAtT_inv_steps inner hi e (r.runAtT e base) r.InvAfter hc job c t s ha h0 h, ?_⟩
   unfold runAtT at h
   split at h
   · cases h
@@ -292,7 +292,7 @@ theorem root_adr0352_i5_engine_jobsFromT_after {α : Type} (inner : Inner) (hi :
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after
-        (fun t prior done job c u => runPlacedTN ((r t prior done job).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT ((r t prior done job).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf before rest after
         (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c)
         part).shape prior done jobs) ts s :=

@@ -268,7 +268,7 @@ theorem root_adr0352_i5_engine_jobsFromT_afterG {α : Type} (inner : Inner) (hi 
       (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c) part)
       prior done t cursor jobs = .ok (t', s)) :
     ∃ ts, PieceSteps (enginePT before rest after
-        (fun t prior done job c u => runPlacedTN ((r t prior done job).runAtT e (base t prior done job)) c u))
+        (fun t prior done job c u => runPlacedT ((r t prior done job).runAtT e (base t prior done job)) c u))
       cursor (jobPieces (engineJobsT inner e itemOf before rest after
         (fun t prior done job c => runAtT inner e ((r t prior done job).runAtT e (base t prior done job)) job c)
         part).shape prior done jobs) ts s :=
