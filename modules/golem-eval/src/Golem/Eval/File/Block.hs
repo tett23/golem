@@ -7,8 +7,10 @@ styles, and the figures, tables and listings (root ADR 0497).
 -}
 module Golem.Eval.File.Block
   ( evalFile,
+    evalFileWithStatic,
     fileOverrides,
     staticCommandDiagnostics,
+    collapseBlankLines,
   )
 where
 
@@ -88,7 +90,11 @@ fileOverrides table hook file =
       ExprSpace -> False
 
 evalFile :: EvalContext -> A.File -> EvalResult
-evalFile ctx0 file@(A.File fid blocks0) =
+evalFile ctx file = evalFileWithStatic (staticCommandDiagnostics ctx file) ctx file
+
+-- | Evaluate with observations that the project already made before S0.
+evalFileWithStatic :: [Diagnostic] -> EvalContext -> A.File -> EvalResult
+evalFileWithStatic static ctx0 file@(A.File fid blocks0) =
   let -- the file settings (docs/adr ADR 0014): @manifest over the [source] of the context, and @style-def
       (header, rest) = fileHeader blocks0
       (source, settingDiags) = fileSettings sourceKeys (ctxSource ctx0) header
@@ -102,7 +108,6 @@ evalFile ctx0 file@(A.File fid blocks0) =
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
       st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags}
-      static = staticCommandDiagnostics ctx file
       (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
       -- the notes written by name take their bodies (docs/adr/0263)

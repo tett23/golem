@@ -80,6 +80,8 @@ import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWit
 import Golem.Driver.Svg (activeMessage)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
+import Golem.Eval.File.Block (collapseBlankLines)
+import Golem.Eval.File.Context (Overrides, Space (..), callsBuiltin, noOverrides)
 import Golem.Evaluate
 import Golem.Html
 import Golem.Length (Sp (..))
@@ -87,6 +89,7 @@ import Golem.Length qualified as GL
 import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
+import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
@@ -111,6 +114,7 @@ import Golem.Typeset.Svg (drawingSvg, figureColor, recolorFigure, svgDrawing)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
+import Text.Read (readMaybe)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
@@ -276,12 +280,14 @@ its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Bool -> BuildOptions -> IO (BuildResult, Maybe (BS.ByteString, View), Maybe (SrcSpan, Sp), Maybe [Target])
 buildCore inMemory opts0 = do
-  ev <- evaluateProjectWith (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+  ev <- evaluateProjectWithBookChecks (staticBookDiagnostics (optTargets opts0)) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> pure (BuildResult (finishWith Set.empty Set.empty (pfDiagnostics f)) (pfSources f) [], Nothing, Nothing, optTargets opts0)
-    Right e -> do
+    Right (e, static) -> do
       let project = evProject e
           finish = finishWith (manifestSilencedNotices (projectManifest project)) (manifestSilencedInfo (projectManifest project))
+          reportWithStatic diagnostics = finish (nub static <> filter (\d -> (diagCode d, diagSpan d) `Set.notMember` early) diagnostics)
+          early = Set.fromList [(diagCode d, diagSpan d) | d <- static]
           targets = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
@@ -348,7 +354,7 @@ buildCore inMemory opts0 = do
                 if null listDiags || null webWritable
                   then writeTargets inMemory opts e diagFid book missing webWritable
                   else pure ([], listDiags, Nothing)
-              pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> outDiags)) infos written, pdf, bleed, Just targets)
+              pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> outDiags)) infos written, pdf, bleed, Just targets)
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
@@ -362,7 +368,7 @@ buildCore inMemory opts0 = do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
             _ -> pure []
-          pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> fitDiags)) infos [], Nothing, bleed, Just targets)
+          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> fitDiags)) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -470,7 +476,104 @@ pageNumberingDiagnostics :: Style -> [Target] -> Book -> [Diagnostic]
 pageNumberingDiagnostics style targets book
   | stNotesNumbering style /= NumberPerPage || not (any (`elem` targets) [TargetHtml, TargetEpub, TargetText]) = []
   | otherwise =
-      take 1 [diagnostic "G03259" Warning sp "[notes] の numbering = \"page\" は、ページを持たない出力（HTML、EPUB、プレーンテキスト）では使えないので、注に本の通し番号を振ります" | (_, _, sp) <- bookNoteSites book]
+      take 1 [pageNumberingAt sp | (_, _, sp) <- bookNoteSites book]
+
+pageNumberingAt :: SrcSpan -> Diagnostic
+pageNumberingAt sp = diagnostic "G03259" Warning sp "[notes] の numbering = \"page\" は、ページを持たない出力（HTML、EPUB、プレーンテキスト）では使えないので、注に本の通し番号を振ります"
+
+{- | Checks that can be proved from the manuscript and the selected targets.
+Filters can change these observations, so a book with a filter uses the IR checks.
+-}
+staticBookDiagnostics :: Maybe [Target] -> Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]
+staticBookDiagnostics selected project style styleSource overrides
+  | not (null (manifestFilters manifest)) = []
+  | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks)
+  where
+    manifest = projectManifest project
+    targets = fromMaybe (targetsOf manifest) selected
+    declared = manifestTargets manifest
+    pdf = any isPdfTarget targets
+    pdfua = (TargetPdf `elem` targets && isJust (tgPdfUa declared)) || (TargetPdfScreen `elem` targets && isJust (join (tgPdfScreen declared)))
+    web = any (`elem` targets) [TargetHtml, TargetEpub, TargetText]
+    source fid = case Map.lookup fid (projectSources project) of
+      Just sf | not (hasErrors (sfSyntaxDiagnostics sf)) -> Just (A.fileBlocks (sfAst sf))
+      _ -> Nothing
+    chapters = [(fid, source fid) | (fid, _) <- projectChapters project]
+    blocks = concatMap fileBlocks chapters
+    fileBlocks (fid, Just bs) = [(fid, Just b) | b <- bs]
+    fileBlocks (fid, Nothing) = [(fid, Nothing)]
+    builtin space name sp = callsBuiltin (Map.findWithDefault noOverrides (spanFile sp) overrides) space name (spanStart sp)
+    plain (A.Located _ i) = case i of
+      A.Text _ -> True
+      A.Escaped _ -> True
+      A.SoftBreak -> True
+      A.HardBreak -> True
+      _ -> False
+    hasCode (_, Just (A.Located _ (A.CodeBlock _ [] _))) = True
+    hasCode (_, Just (A.Located _ (A.Paragraph xs))) = any isCode xs
+    hasCode _ = False
+    isCode (A.Located sp (A.Command (A.Located _ "code") [] [body])) = all plain body && builtin InlineSpace "code" sp
+    isCode _ = False
+    numbers
+      | web && stNotesNumbering style == NumberPerPage = maybe [] ((: []) . pageNumberingAt) (firstNote blocks)
+      | otherwise = []
+    firstNote [] = Nothing
+    firstNote ((_, Just (A.Located _ (A.Paragraph xs))) : rest) = findNote xs (firstNote rest)
+    firstNote ((_, Just b) : rest)
+      | knownContent b = firstNote rest
+    firstNote _ = Nothing
+    findNote [] later = later
+    findNote (i@(A.Located sp node) : xs) later = case node of
+      A.Command (A.Located _ name) [] [body]
+        | name `elem` ["note", "sidenote"], all plain body, builtin InlineSpace name sp -> Just sp
+      _ | plain i -> findNote xs later
+      _ -> Nothing
+    headingJumps
+      | pdfua = headings (Just 0) blocks
+      | otherwise = []
+    headings _ [] = []
+    headings previous ((_, Just b@(A.Located sp node)) : rest) = case node of
+      A.Heading level xs
+        | all plain xs ->
+            maybe [] (\before -> headingLevelJump before level sp) previous <> headings (Just level) rest
+      _ | knownContent b || isPlainParagraph b -> headings previous rest
+      _ -> headings Nothing rest
+    headings _ (_ : rest) = headings Nothing rest
+    knownContent (A.Located _ node) = case node of
+      A.CodeBlock _ [] _ -> True
+      A.Separator _ -> True
+      A.SetVar {} -> True
+      A.Heading _ xs -> all plain xs
+      A.BlockCommand (A.Located _ "import") _ [] -> True
+      _ -> False
+    isPlainParagraph (A.Located _ (A.Paragraph xs)) = all plain xs
+    isPlainParagraph _ = False
+    -- Use the S0 and S1 blank-line rules on the subset whose emitted
+    -- blocks and run separators are known, including chapter boundaries.
+    blanks = case (stPage style >>= pageGrid, traverse blankDocument chapters) of
+      (Just grid, Just docs) ->
+        [d | d <- snd (droppedBlankLines (fromIntegral (gridLines grid)) docs), diagCode d == DiagnosticCode "G04011"]
+      _ -> []
+    blankDocument (fid, Just bs) = do
+      projected <- concat <$> traverse blankBlock bs
+      pure (Document fid (fst (collapseBlankLines Map.empty projected)))
+    blankDocument _ = Nothing
+    blankBlock (A.Located sp (A.BlockCommand (A.Located _ "blank-line") args []))
+      | builtin BlockSpace "blank-line" sp,
+        Just count <- blankCount args =
+          Just [Block sp Nothing Nothing (BlankLines count)]
+    blankBlock b@(A.Located sp node)
+      | A.SetVar {} <- node = Just []
+      | A.BlockCommand (A.Located _ "import") _ [] <- node = Just []
+      | knownContent b || isPlainParagraph b = Just [Block sp Nothing Nothing (Paragraph Nothing [])]
+      | otherwise = Nothing
+    blankCount [] = Just 1
+    blankCount [A.Located _ (A.Positional (A.Word value))]
+      | T.all (\c -> '0' <= c && c <= '9') value,
+        Just count <- readMaybe (T.unpack value),
+        count <= toInteger (maxBound :: Int) =
+          Just (fromInteger count)
+    blankCount _ = Nothing
 
 data PreflightOptions = PreflightOptions
   { poRoot :: !FilePath,

@@ -477,6 +477,7 @@ diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagn
 関数を書く言語 Emet のコードは `E` で始まる（[docs/adr/0160](./docs/adr/0160-emet-function-language-core.md)）。
 
 組み込み、Emet、プラグインのコマンド名は、評価の前に検査する。外側のコマンドに誤りがある場合も、中に書いたコマンドの名前を確認する。
+選んだターゲットで、評価前に確定する見出しや注、行アキ、コードの書体も検査する。
 
 原稿から Emet のコマンドを呼ぶとき、位置引数が足りなければ、`golem check` は不足した引数が何番目かを一つずつ表示する（[Golem ADR 0351](./docs/adr/0351-prove-parser-formatter-round-trips.md)）。
 

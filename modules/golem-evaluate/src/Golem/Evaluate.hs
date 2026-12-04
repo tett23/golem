@@ -6,6 +6,7 @@ module Golem.Evaluate
   ( Evaluated (..),
     evaluateProject,
     evaluateProjectWith,
+    evaluateProjectWithBookChecks,
     evaluateLoose,
     hostContext,
     functionPaths,
@@ -40,7 +41,7 @@ import Data.Either (fromRight, lefts, rights)
 import Data.List (nub, nubBy, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -62,7 +63,7 @@ import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExport
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (evalFile, fileOverrides, staticCommandDiagnostics)
+import Golem.Eval.File.Block (evalFile, evalFileWithStatic, fileOverrides, staticCommandDiagnostics)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionTable (..), noFunctions)
@@ -173,7 +174,20 @@ evaluateProject profile root = evaluateProjectWith (diskFiles root) Map.empty pr
 replaces file contents (unsaved edits in the LSP).
 -}
 evaluateProjectWith :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
-evaluateProjectWith files overlay profile root = do
+evaluateProjectWith files overlay profile root =
+  fmap (fmap fst) (evaluateProjectWithBookChecks (\_ _ _ _ -> []) files overlay profile root)
+
+{- | Run target-specific book checks before evaluating any of its manuscripts.
+The caller owns the disposition of each target and combines the diagnostics.
+-}
+evaluateProjectWithBookChecks ::
+  (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
+  Files ->
+  Map FilePath Text ->
+  Profile ->
+  FilePath ->
+  IO (Either ProjectFailure (Evaluated, [Diagnostic]))
+evaluateProjectWithBookChecks bookChecks files overlay profile root = do
   lp <- loadProjectWith files overlay root
   case lp of
     Left f -> pure (Left f)
@@ -229,46 +243,54 @@ evaluateProjectWith files overlay profile root = do
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
           -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
           frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
-          if hasErrors synDiags
-            then do
-              loaded <- loadAssets files overlay table hook project
-              let assets = laAssets loaded
-              (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let staticDiags =
-                    concat
-                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook}) (sfAst source)
-                      | (fid, source) <- Map.toAscList (projectSources project),
-                        not (hasErrors (sfSyntaxDiagnostics source))
+          let styleSource = if isJust styleBytes then styleFid else projectManifestFile project
+              overrides = Map.map (fileOverrides table hook . sfAst) (projectSources project)
+              perFileStatic =
+                Map.mapMaybeWithKey
+                  ( \fid source ->
+                      if hasErrors (sfSyntaxDiagnostics source)
+                        then Nothing
+                        else Just (staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook}) (sfAst source))
+                  )
+                  (projectSources project)
+              staticDiags = concat (Map.elems perFileStatic)
+              staticBook = bookChecks project style styleSource overrides
+          length staticDiags
+            `seq` length staticBook
+            `seq` if hasErrors synDiags
+              then do
+                loaded <- loadAssets files overlay table hook project
+                let assets = laAssets loaded
+                (bibDiags, citeKeys, _) <- loadBibliography files manifest0
+                let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
+                pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions), staticBook))
+              else do
+                let manifest = manifest0
+                    -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
+                    masterDiags =
+                      [ diagnostic "G03007" Error (mkSpan (projectManifestFile project) 0 0) ("style.toml にないマスターページです: " <> m)
+                      | m <- nub [m | (_, Just m) <- projectChapters project],
+                        not (Map.member m (stMasters style))
                       ]
-                  projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
-              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions)))
-            else do
-              let manifest = manifest0
-                  -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
-                  masterDiags =
-                    [ diagnostic "G03007" Error (mkSpan (projectManifestFile project) 0 0) ("style.toml にないマスターページです: " <> m)
-                    | m <- nub [m | (_, Just m) <- projectChapters project],
-                      not (Map.member m (stMasters style))
-                    ]
-                      -- G03319 to G03323 of the body-frame of the chapters, once for each chapter (root ADR 0530)
-                      <> manifestBodyFrameDiagnostics (projectManifestFile project) style (projectChapterSites project)
-              loaded <- loadAssets files overlay table hook project
-              let assets = laAssets loaded
-              -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files manifest
-              let results = evalAll profile project style assets citeKeys hook table
-                  s0Diags = concatMap erDiagnostics (Map.elems results)
-                  -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
-                  syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
-                  reassemble values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
-                     in case assembled of
-                          Nothing -> (Nothing, diagnostics)
-                          Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
-                  (book, s1Diags) = reassemble results
-                  again = reeval profile project style assets citeKeys hook table results
-              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions)))
+                        -- G03319 to G03323 of the body-frame of the chapters, once for each chapter (root ADR 0530)
+                        <> manifestBodyFrameDiagnostics (projectManifestFile project) style (projectChapterSites project)
+                loaded <- loadAssets files overlay table hook project
+                let assets = laAssets loaded
+                -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
+                (bibDiags, citeKeys, records) <- loadBibliographyRecords files manifest
+                let results = evalAll perFileStatic profile project style assets citeKeys hook table
+                    s0Diags = concatMap erDiagnostics (Map.elems results)
+                    -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
+                    syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
+                    projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                    reassemble values =
+                      let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
+                       in case assembled of
+                            Nothing -> (Nothing, diagnostics)
+                            Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
+                    (book, s1Diags) = reassemble results
+                    again = reeval profile project style assets citeKeys hook table results
+                pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions), staticBook))
 
 -- | Resolve list entries once, before any output (root ADR 0470).
 resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text CslRecord -> Book -> (Book, [Diagnostic])
@@ -616,16 +638,19 @@ evalDeferred dv sp (DeferredExpr e) =
    in evalExpr en e >>= embedValue sp
 
 -- | Evaluates files in import order so that imports see their exports.
-evalAll :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult
-evalAll profile project style assets citeKeys hook table = foldl' step Map.empty (projectOrder project)
+evalAll :: Map FileId [Diagnostic] -> Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult
+evalAll perFileStatic profile project style assets citeKeys hook table = foldl' step Map.empty (projectOrder project)
   where
     step acc fid = case Map.lookup fid (projectSources project) of
       Nothing -> acc
-      Just sf -> Map.insert fid (reeval profile project style assets citeKeys hook table acc fid sf) acc
+      Just sf -> Map.insert fid (reevalWith (evalFileWithStatic (Map.findWithDefault [] fid perFileStatic)) profile project style assets citeKeys hook table acc fid sf) acc
 
 -- | S0 of one file, with the exports of its imports taken from @acc@.
 reeval :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult
-reeval profile project style assets citeKeys hook table acc fid sf =
+reeval = reevalWith evalFile
+
+reevalWith :: (EvalContext -> A.File -> EvalResult) -> Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult
+reevalWith evaluateFile profile project style assets citeKeys hook table acc fid sf =
   let meta = metadataValues (manifestMetadata (projectManifest project))
       importsOfFile f = let ImportGraph g = projectImports project in Map.findWithDefault [] f g
       -- each @import line gives the exports of the file the import graph says it points at,
@@ -657,7 +682,7 @@ reeval profile project style assets citeKeys hook table acc fid sf =
             ctxLocalStyles = noLocalStyles,
             ctxFunctions = table
           }
-   in evalFile ctx (sfAst sf)
+   in evaluateFile ctx (sfAst sf)
 
 {- | S0 of a file outside any project, FileId 0, with the built-in styles
 and no plugins (golem-cli ADR 0007): what the LSP shows of an open file

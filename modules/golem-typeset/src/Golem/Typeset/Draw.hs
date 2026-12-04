@@ -1,6 +1,7 @@
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
-  ( renderPdfOutputs,
+  ( headingLevelJump,
+    renderPdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
     orphanErrors,
@@ -368,13 +369,13 @@ declarationErrors printed screen inp =
     isJust pdfA,
     isNothing (stIntent (piStyle inp))
   ]
-    <> [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> tshow' before <> " から " <> tshow' l)
-       | -- the PDF/UA of [targets.pdf], or of [targets.pdf-screen] (root ADR 0431)
-         (printed && isJust pdfUa) || isJust (join screen),
-         let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
-         (before, (l, sp)) <- zip (0 : map fst levels) levels,
-         l > before + 1
-       ]
+    <> concat
+      [ headingLevelJump before l sp
+      | -- the PDF/UA of [targets.pdf], or of [targets.pdf-screen] (root ADR 0431)
+        (printed && isJust pdfUa) || isJust (join screen),
+        let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
+        (before, (l, sp)) <- zip (0 : map fst levels) levels
+      ]
   where
     project = piProject inp
     manifest = projectManifest project
@@ -382,7 +383,13 @@ declarationErrors printed screen inp =
     pdfUa = tgPdfUa (manifestTargets manifest)
     fid = projectManifestFile project
     valueSpan keys = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) keys)
-    tshow' = T.pack . show
+
+-- | One known pair of adjacent heading levels in PDF/UA.
+headingLevelJump :: Int -> Int -> SrcSpan -> [Diagnostic]
+headingLevelJump before level sp =
+  [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> T.pack (show before) <> " から " <> T.pack (show level))
+  | level > before + 1
+  ]
 
 -- | Every block in document order, with the blocks inside lists and figures.
 blocksWithin :: [Block] -> [Block]

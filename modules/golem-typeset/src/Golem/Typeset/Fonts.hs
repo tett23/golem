@@ -15,6 +15,7 @@ module Golem.Typeset.Fonts
     bodyFontDiagnostics,
     usedRoles,
     bookHasCode,
+    codeFontNoticeWhen,
     codeStyles,
     codeInput,
     codeFontNotice,
@@ -385,9 +386,13 @@ anonymousInput inp = case keyedStyleRefs (concatMap docBlocks (bookDocs book)) o
 missing and a style code names the role code; at the top of @fid@.
 -}
 codeFontNotice :: FileId -> Style -> Book -> [Diagnostic]
-codeFontNotice fid style book =
+codeFontNotice fid style book = codeFontNoticeWhen fid style (bookHasCode (const style) book)
+
+-- | Whether confirmed code needs the missing role.
+codeFontNoticeWhen :: FileId -> Style -> Bool -> [Diagnostic]
+codeFontNoticeWhen fid style hasCode =
   [ notice "G08008" (mkSpan fid 0 0) "コードの書体の役割 code がないので、本文の書体で組みます"
-  | bookHasCode (const style) book,
+  | hasCode,
     Map.notMember "code" (stFonts style),
     (paraStyle style (Just "code") >>= psFont) == Just "code" || (charStyle style "code" >>= csFont) == Just "code"
   ]

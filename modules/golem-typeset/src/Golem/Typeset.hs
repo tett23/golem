@@ -24,6 +24,8 @@ module Golem.Typeset
     bookHasCode,
     codeStyles,
     codeFontNotice,
+    codeFontNoticeWhen,
+    headingLevelJump,
     kentenRubyNotices,
     syntheticStroke,
     headingDefaults,
