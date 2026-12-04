@@ -12242,6 +12242,8 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
+実効解像度 1 ppi の PNG または JPEG の配置に対し、しきい値を 0 または 1 ppi にすれば G09006 は出ず、2 ppi にすれば一つ出る。
+この境界のコード、重大度、ソース範囲と事実は、ネイティブと wasm32 の共通のテストで照合する（[root ADR 0540](adr/0540-check-image-resolution-boundaries-in-wasm.md)）。
 
 #### diagnostics の書き方
 

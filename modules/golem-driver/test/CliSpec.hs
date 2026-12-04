@@ -380,21 +380,6 @@ preflightTests =
         p <- preflightIn tmp
         let codes = map diagCode (prDiagnostics p)
         assertBool (show codes) (DiagnosticCode "G09008" `elem` codes && DiagnosticCode "G09006" `notElem` codes),
-    testCase "root ADR 0540 I1, I2: preflight checks an image placed at one ppi" $ do
-      let png = BL.toStrict (J.encodePng (J.generateImage (\_ _ -> J.PixelRGB8 100 80 70) 1 1))
-          source = "@nonumber\n@figure images/one.png width=72pt alt=\"one pixel\"\n\n本文。\n"
-          run limit =
-            let rules = "[image-resolution]\ncolor = { error-below = " <> TE.encodeUtf8 (T.pack (show (limit :: Int))) <> ", warning-below = 0 }\n"
-             in withPreflightProject horizontalStyle source [("images/one.png", png), ("preflight.toml", rules)] $ \tmp -> do
-                  p <- preflightIn tmp
-                  v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
-                  case concatMap pvImages (vwPages v) of
-                    [iv] -> do
-                      ivPath iv @?= "images/one.png"
-                      (rectW (ivRect iv), rectH (ivRect iv)) @?= (72 * 65536, 72 * 65536)
-                      pure [(diagSeverity d, diagSpan d == ivSpan iv, lookup "ppi" (diagFacts d), lookup "limit" (diagFacts d)) | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09006"]
-                    other -> assertFailure (show (length other))
-      mapM run [0, 1, 2] >>= (@?= [[], [], [(Error, True, Just (FactInt 1), Just (FactInt 2))]]),
     testCase "root ADR 0527: golem preflight checks the image of a frame at the scale it is placed at" $ do
       let frameStyle fit = horizontalStyle <> "\n[frames.photo]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"50pt\"\nheight = \"50pt\"\nfit = \"" <> fit <> "\"\n"
           png = BL.toStrict (J.encodePng (J.generateImage (\x y -> fromIntegral ((x + y) `mod` 256)) 720 720 :: J.Image J.Pixel8))
@@ -457,6 +442,31 @@ preflightTests =
   ]
     <> templatePreflightTests
     <> g0904Tests
+    <> nativeResolutionTests
+
+-- | The placed-image check uses the native driver's test watchdog.
+nativeResolutionTests :: [TestTree]
+#ifdef wasm32_HOST_ARCH
+nativeResolutionTests = []
+#else
+nativeResolutionTests =
+  [ testCase "root ADR 0540 I1, I2: preflight checks an image placed at one ppi" $ do
+      let png = BL.toStrict (J.encodePng (J.generateImage (\_ _ -> J.PixelRGB8 100 80 70) 1 1))
+          source = "@nonumber\n@figure images/one.png width=72pt alt=\"one pixel\"\n\n本文。\n"
+          run limit =
+            let rules = "[image-resolution]\ncolor = { error-below = " <> TE.encodeUtf8 (T.pack (show (limit :: Int))) <> ", warning-below = 0 }\n"
+             in withPreflightProject horizontalStyle source [("images/one.png", png), ("preflight.toml", rules)] $ \tmp -> do
+                  p <- preflightIn tmp
+                  v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+                  case concatMap pvImages (vwPages v) of
+                    [iv] -> do
+                      ivPath iv @?= "images/one.png"
+                      (rectW (ivRect iv), rectH (ivRect iv)) @?= (72 * 65536, 72 * 65536)
+                      pure [(diagSeverity d, diagSpan d == ivSpan iv, lookup "ppi" (diagFacts d), lookup "limit" (diagFacts d)) | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09006"]
+                    other -> assertFailure (show (length other))
+      mapM run [0, 1, 2] >>= (@?= [[], [], [(Error, True, Just (FactInt 1), Just (FactInt 2))]])
+  ]
+#endif
 
 -- | The preflight of the template of golem new, only with the plugins, as the library (docs/adr ADR 0300).
 templatePreflightTests :: [TestTree]
