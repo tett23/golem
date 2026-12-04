@@ -130,7 +130,39 @@ setRenameTests :: TestTree
 setRenameTests =
   testGroup
     "renaming the variables of @set (root ADR 0454)"
-    [ testCase "root ADR 0454 I1, I3: a variable F alone uses: its @set and its reference" $
+    [ testCase "root ADR 0552 I1, A1: a variable namespace and an independent namespace in another chapter" $
+        withProject (("h.gm", gText) : filter ((/= "h.gm") . fst) baseFiles) $ \_ ws -> do
+          let wanted = "@import common/f.gm * as other\n\n[= other.price]\n"
+          forM_ [offsetIn gText "as ns" 4, offsetIn gText "ns.price" 1] $ \off -> do
+            edits <- either (assertFailure . show) pure (renameNamespace ws Nothing "g.gm" off "other")
+            applied [("g.gm", gText), ("h.gm", gText)] edits @?= [("g.gm", wanted), ("h.gm", gText)],
+      testCase "root ADR 0552 I1: running heads and title formats keep their members and escaped text" $
+        withProject baseFiles $ \_ ws -> do
+          let style = "[paragraph-styles.test]\ntitle-format = \"{set.ns.price?}\"\n\n[masters.main.running-head]\ncontent = ['{{set.ns.price}} {set.ns.price}']\n"
+          edits <- either (assertFailure . show) pure (renameNamespace ws (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other")
+          lookup "style.toml" (applied [("style.toml", style)] edits)
+            @?= Just "[paragraph-styles.test]\ntitle-format = \"{set.other.price?}\"\n\n[masters.main.running-head]\ncontent = ['{{set.ns.price}} {set.other.price}']\n",
+      testCase "root ADR 0552 I2: a shared format cannot rename an independent namespace of another chapter" $
+        withProject (("h.gm", gText) : filter ((/= "h.gm") . fst) baseFiles) $ \_ ws -> do
+          let style = "[paragraph-styles.test]\ntitle-format = \"{set.ns.price}\"\n"
+          case renameNamespace ws (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other" of
+            Left NotANamespace -> assertFailure "the namespace was not detected"
+            Left _ -> pure ()
+            Right es -> assertFailure (show es),
+      testCase "root ADR 0552 I2: a collision or capture of a new-name reference yields no edits" $
+        forM_ ["@import common/f.gm * as other\n", "\n[= other.price]\n"] $ \addition ->
+          withProject (("g.gm", gText <> addition) : filter ((/= "g.gm") . fst) baseFiles) $ \_ ws ->
+            case renameNamespace ws Nothing "g.gm" (offsetIn gText "ns.price" 1) "other" of
+              Left NotANamespace -> assertFailure "the namespace was not detected"
+              Left _ -> pure ()
+              Right es -> assertFailure (show es),
+      testCase "root ADR 0552 I2: a use before any declaration cannot be renamed" $
+        withProject (("g.gm", "[= ns.price]\n\n" <> gText) : filter ((/= "g.gm") . fst) baseFiles) $ \_ ws ->
+          case renameNamespace ws Nothing "g.gm" 4 "other" of
+            Left NotANamespace -> assertFailure "the namespace was not detected"
+            Left _ -> pure ()
+            Right es -> assertFailure (show es),
+      testCase "root ADR 0454 I1, I3: a variable F alone uses: its @set and its reference" $
         withProject baseFiles $ \tmp ws -> do
           let off = offsetIn fText "tax = 2" 0
           es <- renamed ws Nothing "common/f.gm" off "fee"
