@@ -1,6 +1,7 @@
 -- | The golem command (golem-cli ADR 0001): a thin layer over the modules.
 module Main (main) where
 
+import AozoraImport qualified
 import Control.Monad (forM_, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
@@ -25,6 +26,7 @@ import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
+import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, formatWith, preprocess)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
@@ -68,6 +70,7 @@ data Command
   | Inspect FilePath InspectAs
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
+  | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
@@ -229,6 +232,7 @@ commands =
           "プラグインを管理する"
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
+        <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する")) "外部の原稿を取り込む"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -238,6 +242,14 @@ commands =
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+
+aozoraOptions :: Parser Command
+aozoraOptions =
+  ImportAozora
+    <$> option (choice "文字コード" [("utf-8", AozoraImport.Utf8), ("shift-jis", AozoraImport.ShiftJis), ("Shift_JIS", AozoraImport.ShiftJis)]) (long "encoding" <> value AozoraImport.Utf8 <> metavar "utf-8|shift-jis" <> help "入力の文字コード（既定は UTF-8）")
+    <*> option (choice "原稿の種類" [("verse", Verse), ("prose", Prose)]) (long "mode" <> value Verse <> metavar "verse|prose" <> help "行を保つ韻文か、空行で分ける散文か（既定は verse）")
+    <*> strArgument (metavar "INPUT")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿")
 
 {- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
 writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
@@ -285,6 +297,7 @@ run = \case
     (infos, ds) <- lintProject profile quiet verbose "."
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
+  ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
