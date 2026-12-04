@@ -215,6 +215,7 @@ inlineT rt = \case
   Aki s (AkiAbs x) -> tagged 18 [spanT s, TNull, int (unSp x)]
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill s -> tagged 29 [spanT s]
+  Kern s q -> tagged 31 [spanT s, rationalTerm q]
   Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
   Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
@@ -628,6 +629,7 @@ termInline rd t =
         (18, [TNull, x]) -> Aki s . AkiAbs . Sp . toInteger <$> asNatural x
         -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
         (29, []) -> Right (Fill s)
+        (31, [q]) -> Kern s <$> asRational q
         (30, [TList [n, d], TNull, x]) -> do
           n' <- toInteger <$> asNatural n
           d' <- asInt d

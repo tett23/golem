@@ -128,7 +128,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
         { erDocument = styled,
           erExports = stVars st,
           erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = static <> stDiags st <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled,
+          erDiagnostics = static <> stDiags st <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
@@ -150,7 +150,7 @@ Only import declarations change the state of this pass.
 -}
 staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
 staticCommandDiagnostics ctx file =
-  filter (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282"]) $
+  filter (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) $
     stDiags (execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file))
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
@@ -174,7 +174,13 @@ staticCommandDiagnostics ctx file =
         mapM_ (visitBlock False) body
       _ -> pure ()
     visitInlines = mapM_ $ \(A.Located _ inline) -> case inline of
-      A.Command name args slots -> checkName InlineSpace name >> visitArguments args >> mapM_ visitInlines slots
+      A.Command name args slots -> do
+        checkName InlineSpace name
+        builtinKern <- callsBuiltinKern staticCtx name
+        when builtinKern $
+          mapM_ report [kernKeywordDiagnostic ksp key | A.Located _ (A.Keyword (A.Located ksp key) _) <- args]
+        visitArguments args
+        mapM_ visitInlines slots
       _ -> pure ()
     visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
       A.Positional (A.CommandArg inline) -> visitInlines [inline]

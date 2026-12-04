@@ -1,6 +1,6 @@
 # ADR 0551: インライン命令で二文字の間をカーニングする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

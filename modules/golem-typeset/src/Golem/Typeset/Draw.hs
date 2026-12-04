@@ -62,7 +62,7 @@ import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
-import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
+import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
@@ -174,7 +174,7 @@ renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (
               -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
               -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
               Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
-              Right layout -> case kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout of
+              Right layout -> case kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout of
                 [] -> do
                   -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                   screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
@@ -1180,7 +1180,7 @@ decorationBands env (x0, y0) sl =
         band = bandOf under d run (slIndent sl + s0) (slIndent sl + e0)
   ]
   where
-    boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl)]
+    boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
     vertical = pgVertical (deGeom env)
     half x = Sp (unSp x `div` 2)
     bandOf under d run s0 e0 =
@@ -1235,7 +1235,7 @@ the next one -}
 codeBackgrounds :: DrawEnv -> (Sp, Sp) -> SetLine -> [(P.Swatch, Rect)]
 codeBackgrounds env (x0, y0) sl =
   let size = slSize sl
-      boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl)]
+      boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
       breaksBefore (_, _, p) (_, _, c) = bcPadEnd p > 0 || bcPadStart c > 0 || lkBackground (bcLook p) /= lkBackground (bcLook c)
       runs = groupWhen (\a b -> not (breaksBefore a b)) boxes
       rectOf = faceRect vertical size (x0, y0)
@@ -1331,7 +1331,7 @@ linkRects env start sl =
     let e0 = maximum [o + w | (o, w, _, _, _, _) <- run]
   ]
   where
-    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placeLine (slLine sl))]
+    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placeLine (slLine sl)), boxKind c /= KindKern]
     sameLink (_, _, x, _, _, a) (_, _, y, _, _, b) = x == y && a == b
     parts edges off w c
       | boxKind c `elem` [KindRuby, KindGroupRuby],
@@ -1344,7 +1344,7 @@ linkRects env start sl =
 -- the face of a line: from its first box to the end of its last, the height of its size
 lineFace :: DrawEnv -> (Sp, Sp) -> SetLine -> Maybe Rect
 lineFace env (x0, y0) sl =
-  let boxes = [(off, w) | (Box w _, off) <- placeLine (slLine sl)]
+  let boxes = [(off, w) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
       size = slSize sl
       s0 = slIndent sl + minimum (map fst boxes)
       e0 = slIndent sl + maximum [o + w | (o, w) <- boxes]
@@ -1550,6 +1550,7 @@ drawLineAt env (x0, y0) sl =
                 KindTcy | vertical -> whole (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c)))
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
+                KindKern -> ([], [])
                 -- a run of full-width dashes: one line from end to end of its box (docs/adr ADR 0172)
                 KindDashes -> whole (usesOf (whoOf V.PartBase c) look (dashesAt env look vertical (origin off) (bcText c)))
                 _ ->

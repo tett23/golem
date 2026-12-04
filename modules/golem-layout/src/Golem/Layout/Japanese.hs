@@ -146,6 +146,7 @@ data ComposeEnv = ComposeEnv
     ceCellRatio :: !Rational,
     -- | advance of a Latin word in a look, in em, as shaped (kerning, ligatures)
     ceWordAdvance :: Look -> Text -> Rational,
+    ceManualKern :: !Bool,
     -- | Whether a Unicode font rule applies to a cluster in this look (root ADR 0549).
     ceUnicodeFont :: Maybe (Look -> Text -> Bool),
     {- | advance of one character of a Latin word in the font the word is
@@ -273,6 +274,7 @@ defaultComposeEnv fs =
       ceAdvance = const defaultAdvance,
       ceCellRatio = 1,
       ceWordAdvance = const (sum . map defaultAdvance . T.unpack),
+      ceManualKern = False,
       ceUnicodeFont = Nothing,
       ceWordCharAdvance = \_ _ -> defaultAdvance,
       ceKern = \_ _ _ -> 0,
@@ -364,11 +366,14 @@ the number of a note mark set flat, a part of the box of the mark only
 0491), and 'KindDistributeStart' and 'KindDistributeEnd' the empty boxes
 around the items of its phrase until they are laid in it.
 -}
-data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd
+data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern
   deriving stock (Eq, Show, Enum, Bounded)
 
 boxKind :: BoxContent -> BoxKind
 boxKind = toEnum . bcTag
+
+isKernBox :: BoxContent -> Bool
+isKernBox c = boxKind c == KindKern
 
 -- ------------------------------------------------------------------ pieces
 
@@ -384,6 +389,7 @@ data Piece
   | PRubyBreak -- a break allowed between mono ruby bases
   | PForcedBreak -- a hard line break: the line ends as a paragraph does (docs/adr ADR 0016)
   | PAki !Look !AkiAmount -- [aki]: a fixed space, no break around it (docs/adr ADR 0019)
+  | PKern !Look !Rational -- fixed signed adjustment at a text boundary (root ADR 0551)
   | PFill !Look -- [fill]: a space that stretches without bound, no break around it (root ADR 0491)
   | PDistributeStart !Look !AkiAmount -- the start of the phrase of a [distribute] and its width (root ADR 0491)
   | PDistributeEnd -- the end of the phrase of a [distribute]
@@ -444,6 +450,7 @@ displayedInlines env = foldMap (display . snd) . piecesAll env
       PRubyBreak -> ""
       PForcedBreak -> "\n"
       PAki {} -> ""
+      PKern {} -> ""
       PFill {} -> ""
       PDistributeStart {} -> ""
       PDistributeEnd -> ""
@@ -462,7 +469,7 @@ elements of ruby, references, notes and code.
 -}
 composeInlinesTree :: ComposeEnv -> [Inline] -> ([Item], [Anchor], [InlineNode])
 composeInlinesTree env inls =
-  let (nodes, sourced0) = fmap mergeSpaces (structured env inls)
+  let (nodes, sourced0) = fmap mergeSpaces (structured env {ceManualKern = any hasKern inls} inls)
       sourced = [(src, p) | (_, src, p) <- sourced0]
       leaves = [l | (l, _, _) <- sourced0]
       -- padCode and scriptRanges keep one piece for each piece
@@ -484,6 +491,7 @@ composeInlinesTree env inls =
       solid = \case
         PAnchor _ -> False
         PShy {} -> False
+        PKern {} -> False
         PRubyBreak -> False
         _ -> True
       prevs = scanl (\acc p -> if solid p then Just p else acc) Nothing pieces
@@ -514,6 +522,21 @@ composeInlinesTree env inls =
    in (finish laid, [f (at2 (at1 i)) | (i, f) <- reverse anchors], nodes)
   where
     finish its = its <> lineEnd
+
+{- | Preserve Unicode graphemes when there is a manual boundary. Keep the
+ordinary text splitter for paragraphs that have no manual kerning.
+-}
+hasKern :: Inline -> Bool
+hasKern = \case
+  Kern {} -> True
+  Color _ _ xs -> any hasKern xs
+  CharStyle _ _ xs -> any hasKern xs
+  Kenten _ _ xs -> any hasKern xs
+  Lang _ _ xs -> any hasKern xs
+  Link _ _ xs -> any hasKern xs
+  Resolved _ _ _ xs -> any hasKern xs
+  Distribute _ _ xs -> any hasKern xs
+  _ -> False
 
 {- | The phrase of each [distribute] laid in one box (root ADR 0491): the
 items from the empty box of its start to that of its end become one box
@@ -601,6 +624,7 @@ fitItemsWith ends env w items0
       _ -> (items0, [])
     tokens = concatMap token (zip [0 :: Int ..] body)
     token (i, it) = case it of
+      Box bw c | isKernBox c -> [Right (Just i, Box bw (still c))]
       Box bw c -> case splitBox c of
         Just parts -> [Left [(Just i, b)] | b <- parts]
         Nothing -> [Left [(Just i, Box bw (still c))]]
@@ -818,6 +842,7 @@ edgeOf fromEnd env inl = case inl of
   -- a citation mark: the characters of its text, read as text (docs/adr ADR 0298)
   Cite sp is -> textEdge (citationText (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
   IndexMark {} -> Nothing
+  Kern {} -> Nothing
   ChannelItem {} -> Nothing
   ProofComment {} -> Nothing
   Deferred {} -> Nothing
@@ -1205,6 +1230,7 @@ piecesOf env inl = case inl of
   -- ADR 0005); what reaches here is a hard break (docs/adr ADR 0016)
   LineBreak sp -> at sp [PForcedBreak]
   Aki sp a -> at sp [PAki lk a]
+  Kern sp q -> at sp [PKern lk q]
   -- root ADR 0491
   Fill sp -> at sp [PFill lk]
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
@@ -1565,9 +1591,10 @@ strippedPieces env lk (edgeBefore, edgeAfter) shys t
     {- the units of the text: a base character and the combining characters
     after it, variation selectors among them (golem-pdf ADR 0006,
     golem-driver ADR 0036); the classes come from the base characters -}
-    units = case env >>= ceUnicodeFont of
-      Nothing -> [(u, False) | u <- clusters t]
-      Just chosen -> [(u, chosen lk u) | u <- unicodeFontUnits (chosen lk) clusters t]
+    units
+      | maybe False ceManualKern env = [(u, usesUnicodeFont env lk u) | u <- graphemeClusters t]
+      | Just chosen <- env >>= ceUnicodeFont = [(u, chosen lk u) | u <- unicodeFontUnits (chosen lk) clusters t]
+      | otherwise = [(u, False) | u <- clusters t]
     offsets = scanl (\n (u, _) -> n + T.length u) 0 units
     cs = map (T.head . fst) units
     -- in a language span, the characters of both scripts are of its language (docs/adr ADR 0187)
@@ -1790,6 +1817,7 @@ withRuby = \case
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
+  Kern s q -> Kern s q
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
@@ -1936,6 +1964,7 @@ pieceLook = \case
   PWarichu lk _ _ _ -> Just lk
   PRuby lk _ _ _ _ -> Just lk
   PAki lk _ -> Just lk
+  PKern lk _ -> Just lk
   PFill lk -> Just lk
   PDistributeStart lk _ -> Just lk
   PCode lk _ _ _ -> Just lk
@@ -1993,6 +2022,7 @@ scriptRanges env = go
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
       PWarichu lk a b w -> PWarichu (set lk) a b (L.zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))
       PAki lk a -> PAki (set lk) a
+      PKern lk q -> PKern (set lk) q
       PCode lk t ps pe -> PCode (set lk) t ps pe
       PDashes lk t -> PDashes (set lk) t
       other -> other
@@ -2140,6 +2170,8 @@ itemsFor env lead prev p next = case p of
           AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
      in [Box w (BoxContent "" False 0 0 (fromEnum KindAki) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+  PKern lk q ->
+    [Box (L.zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing)]
   -- root ADR 0491
   PFill _ -> [fillGlue]
   {- the start of the phrase of a [distribute], an empty box that keeps its
@@ -2580,6 +2612,7 @@ joinShys source
       _ -> False
     anchor (_, _, p) = case p of
       PAnchor _ -> True
+      PKern {} -> True
       _ -> False
 
 {- | One joined word of 'joinShys': its word pieces with where each starts,
@@ -2753,6 +2786,8 @@ data Before
     (docs/adr ADR 0280)
     -}
     AfterBox !BoxContent !Bool !(Maybe Text)
+  | -- | The preceding text and its following manual boundary (root ADR 0551).
+    AfterKern !BoxContent !(Maybe Text)
 
 {- | Inserts break opportunities and spacing between neighbouring boxes:
 no break where a prohibition applies (golem-layout ADR 0002), and the
@@ -2771,6 +2806,11 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     go k before first (x : rest) = case x of
       -- an [aki]: no spacing around it, no edges; the paragraph's first character is still to come
       Box _ c | boxKind c == KindAki -> x : go (k + 1) AfterAki first rest
+      Box _ marker | isKernBox marker ->
+        case before of
+          AfterBox prev _ joined -> x : go (k + 1) (AfterKern prev joined) first rest
+          -- A duplicate has already been diagnosed; only the first counts.
+          _ -> Box 0 marker : go (k + 1) before first rest
       -- a [fill]: no spacing around it, as an [aki] (root ADR 0491)
       Glue {itemKind = FillGlue} -> x : go (k + 1) AfterAki first rest
       {- the phrase of a [distribute] (root ADR 0491): from outside one
@@ -2828,6 +2868,11 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
               otherwise (docs/adr ADR 0280) -}
               AfterBox p _ (Just joined) | bcExpandable c -> joinedBreak p c next joined
               AfterBox p _ _ -> between p c next
+              AfterKern p joined ->
+                let gaps = case joined of
+                      Just _ | bcExpandable c -> []
+                      _ -> [g | g@Glue {} <- between p c next]
+                 in Penalty 0 infPenalty NoHyphen : gaps
               AtStart -> leading c
               -- the space of the paragraph start, after the mark: no break there
               AfterStartMark -> case leading c of
@@ -2838,6 +2883,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
             next = wordAfter c rest
             joined' = case before of
               AfterBox _ _ (Just j) | bcExpandable c -> Just (j <> bcText c)
+              AfterKern _ (Just j) | bcExpandable c -> Just (j <> bcText c)
               _ -> if bcExpandable c then Just (bcText c) else Nothing
          in spacing <> [Box w (withEdges first c)] <> go (k + 1) (AfterBox c (isBoxBefore before) joined') False rest
       {- a space between words: no break at it where the character after it
@@ -2860,6 +2906,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       _ -> x : go (k + 1) AtStart first rest
     isBoxBefore = \case
       AfterBox {} -> True
+      AfterKern {} -> True
       _ -> False
     -- the box before, the phrase of a [distribute] one ideograph (root ADR 0491)
     outside = \case
@@ -2923,6 +2970,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     {- the box of a Latin word right after a box of one, with no item
     between them: the next box of the joined word (docs/adr ADR 0280) -}
     wordAfter c = \case
+      Box _ marker : rest | isKernBox marker -> wordAfter c rest
       Box _ d : _ | bcExpandable c && bcExpandable d && not (isScript (bcLook d)) -> Just d
       _ -> Nothing
     {- the prohibitions across a space or a written hyphen: the line start
