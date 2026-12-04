@@ -45,7 +45,7 @@ import Golem.Length
 import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
-import Golem.Preflight (OverfullLine (..), overfullLine)
+import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice)
 import Golem.Preflight.View qualified as V
 import Golem.Project
 import Golem.Project.Feature
@@ -177,8 +177,8 @@ renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (
                 [] -> do
                   -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                   screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView version PrintPdf inp geom fonts layout intent
-                      screenView = [writeDocumentView version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
+                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version PrintPdf inp geom fonts layout intent
+                      screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
                       stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
                   {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                   G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
@@ -457,12 +457,26 @@ data LineRec = LineRec
     -} lrGutter :: !V.RuleGutter
   }
 
+-- | The clipped bounds and actual image rectangle of a drawn figure.
+data DrawnFigure = DrawnFigure
+  { dfClipped :: !Rect,
+    dfPlaced :: !Rect,
+    dfFigure :: !PlacedFigure
+  }
+
+-- | The source and displayed bounds of the original figure placement.
+figureView :: Rect -> PlacedFigure -> V.ImageView
+figureView r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf))
+
+frameImageView :: (FrameImage, PlacedFrame) -> V.ImageView
+frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False
+
 -- | What one page draws.
 data PageDrawn = PageDrawn
   { pdContent :: [P.Content],
     pdUses :: [GlyphUse],
     pdLines :: [(LineRec, [GlyphUse])],
-    pdImages :: [(Rect, PlacedFigure)],
+    pdImages :: [DrawnFigure],
     -- | each with what it is to the gutter (root ADR 0492)
     pdRules :: [(Text, Rect, Sp, V.RuleGutter)],
     pdBlank :: Bool,
@@ -517,8 +531,8 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
-writeDocumentView version variant inp0 geom fonts layout0 intent =
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
+writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
         PrintPdf -> (inp0, layout0, False)
@@ -602,7 +616,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       {- the BBox of the Figure of each figure where it is first drawn, in the
       space of its page, and its placement (docs/adr ADR 0183) -}
       origin = P.frameOrigin (piMarks inp) bleed (pw, ph)
-      figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit pf, r) | pd <- drawn, (r, pf) <- pdImages pd]
+      figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit (dfFigure f), dfClipped f) | pd <- drawn, f <- pdImages pd]
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
@@ -659,7 +673,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
                   -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
-                  V.pvImages = [V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) | (r, pf) <- pdImages pd] <> [V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False | (fi, f) <- pdFrameImages pd],
+                  V.pvImages = map (\f -> figureView (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
@@ -695,13 +709,26 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
         Nothing -> []
       -- the lines past their measure on each page they are drawn on (G07105 and G09013, docs/adr ADR 0210)
       overfull = [(overfullLine i amount sp, lrOverfullNoBreak rec) | (i, pd) <- zip [1 ..] drawn, (rec, _) <- pdLines pd, Just (amount, sp) <- [lrOverfull rec]]
+      imageNotices
+        | not printed = []
+        | otherwise =
+            mapMaybe
+              printImageNotice
+              ( [ figureView (dfPlaced f) pf
+                | pd <- drawn,
+                  f <- pdImages pd,
+                  let pf = dfFigure f,
+                  maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
+                ]
+                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+              )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
         orphanErrors
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)), finish)
+   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -728,7 +755,7 @@ destinations origin vertical drawn layout =
       | vertical = if rectX r + rectW r > rectX q + rectW q then new else old
       | otherwise = if rectY r + rectH r > rectY q + rectH q then new else old
     lineAt = Map.fromListWith firstOf [(lid, (i, r)) | (i, pd) <- placed, (rec, _) <- pdLines pd, Just lid <- [lrAnchor rec], Just r <- [lrRect rec]]
-    figureAt = Map.fromListWith firstOf [(pfUnit pf, (i, r)) | (i, pd) <- placed, (r, pf) <- pdImages pd]
+    figureAt = Map.fromListWith firstOf [(pfUnit (dfFigure f), (i, dfClipped f)) | (i, pd) <- placed, f <- pdImages pd]
     fromLayout =
       Map.mapMaybe
         ( \case
@@ -1654,7 +1681,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [(Rect, PlacedFigure)]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -1770,7 +1797,7 @@ drawColumn env p =
               imageR = imageRect geom paper area 0 pf
               captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
               onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
-           in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), (P.turnRect t pageTa imageR, pf), map onPage captions)
+           in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions)
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just t <- [pfTurn pf]
@@ -1797,7 +1824,7 @@ drawColumn env p =
               mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
               captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
            in -- the caption over the image: drawn after it (root ADR 0509)
-              (mark : concat [cs | (_, (cs, _)) <- captions], (r clipR, pf), [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
+              (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just pgf <- [pfPageFigure pf]
@@ -1865,7 +1892,7 @@ drawColumn env p =
                    sw = ruleSwatch env rule
              ]
    in ( lineParts <> noteParts <> concat [cs | (_, _, cs) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
-        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [(r, pf) | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
+        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])

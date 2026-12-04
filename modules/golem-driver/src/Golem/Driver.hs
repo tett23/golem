@@ -528,7 +528,7 @@ preflight po = do
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
         _ -> pure (brSources r, pageBleedInput)
       let (diagnostics, skipped) = case pdf of
-            Just (_, view) -> (filter ((/= DiagnosticCode "G08100") . diagCode) (brDiagnostics r) <> check rules view, [])
+            Just (_, view) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view, [])
             Nothing ->
               ( brDiagnostics r <> maybe [] (uncurry (checkBleed rules)) bleed,
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
