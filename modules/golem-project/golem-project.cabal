@@ -60,6 +60,7 @@ library
     , golem-parser
     , golem-regex
     , golem-syntax
+    , golem-unicode
     , text          >=2.0  && <2.2
     , time          >=1.12 && <1.15
     , toml-parser   >=2.0  && <2.1

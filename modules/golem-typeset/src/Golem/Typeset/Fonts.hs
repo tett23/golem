@@ -31,6 +31,7 @@ module Golem.Typeset.Fonts
     punctuationPre,
     shapingOf,
     shapingForFonts,
+    unicodeFontMatcher,
     normalTexts,
     syntheticSlant,
     syntheticStrokeJa,
@@ -109,6 +110,9 @@ data LoadedFonts = LoadedFonts
     -} lfPairKern :: Shaping -> Char -> Char -> Rational,
     -- | shaping: the glyphs of a text
     lfShape :: Shaping -> Text -> [Shaped],
+    {- | Whether a Unicode font rule matches a role and a whole grapheme.
+    Absent when no loaded role has rules (root ADR 0549).
+    -} lfUnicodeFont :: Maybe (Text -> Text -> Bool),
     -- | the character code of a glyph in the PDF (its CID in a CID-keyed font)
     lfCode :: Int -> Int -> Int,
     {- | the embedded (subset) font of a face number, for horizontal or
@@ -646,6 +650,12 @@ of its direction is on, unless its kerning is japanese-equal-width
 -}
 shapingForFonts :: LoadedFonts -> Bool -> Look -> Char -> Shaping
 shapingForFonts fonts = shapingWith (lfPunctuationProportional fonts) (lfRoleFeatures fonts)
+
+-- | Match Unicode font rules in the same role that will shape the cluster.
+unicodeFontMatcher :: LoadedFonts -> Maybe (Look -> Text -> Bool)
+unicodeFontMatcher fonts =
+  (\matches look t -> maybe False (\(c, _) -> matches (shRole (shapingForFonts fonts False look c)) t) (T.uncons t))
+    <$> lfUnicodeFont fonts
 
 -- | 'shapingOf' with whether a role lets palt and vpal on JLReq's punctuation (docs/adr ADR 0378).
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping

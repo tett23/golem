@@ -16,7 +16,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
-import Data.List (groupBy, nub, nubBy)
+import Data.List (groupBy, mapAccumL, nub, nubBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -35,7 +35,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, clusterGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside)
+import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside, unitGaps)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
 import Golem.Length
@@ -75,6 +75,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
+import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Text.Printf (printf)
 
@@ -893,7 +894,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       gs =
         concat
           [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, o, part) | (Shaped ix g a t tu _ o part, extra) <- zip shaped (trackingAfter r shaped)]
-          | (role, r, latin) <- runsOf look txt,
+          | (role, r, latin) <- runsOf fonts look txt,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
           ]
@@ -965,7 +966,7 @@ tcyAt env look (xc, y0) txt =
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
       -- the tracking inside, between two clusters, not after the last (root ADR 0507)
       gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
-      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
       fit = tcyFit (unSp s) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
@@ -1210,7 +1211,7 @@ decorationBands env (x0, y0) sl =
           -- a reading before the base, the reading on the other side of one after it included (root ADR 0511)
           roSide (lkRubyOptions (bcLook c)) /= RubyAfter || isJust (lkRubyOtherReading (bcLook c)) ->
             let look = bcLook c
-                looks = zipWith const (bcBaseLooks c <> repeat look) (clusters base)
+                looks = map snd (rubyBaseUnits look (bcBaseLooks c) base)
                 big = if null looks then lkSize look else maximum (map lkSize looks)
                 rsize = lkSize (readingLook look)
                 beforeMarks = if roSide (lkRubyOptions look) == RubyAfter then roOtherKenten (lkRubyOptions look) else roReadingKenten (lkRubyOptions look)
@@ -1261,6 +1262,26 @@ faceRect vertical size (x0, y0) s0 e0
 rubyPositions :: DrawEnv -> (Bool, Bool) -> Sp -> BoxContent -> (Text, Look, [Look], [Text], [Sp], RubyPlacement)
 rubyPositions env edges w c = rubyPositionsFor env edges w c Nothing
 
+rubyReadingUnits :: LoadedFonts -> Look -> Text -> [Text]
+rubyReadingUnits fonts look =
+  let split = map T.singleton . T.unpack
+   in maybe split (\matches -> unicodeFontUnits (matches look) split) (unicodeFontMatcher fonts)
+
+rubyUnitAdvance :: LoadedFonts -> Bool -> Look -> Text -> Sp
+rubyUnitAdvance fonts vertical look = toSp (lkSize look) . rubyUnitAdvanceEm fonts vertical look
+
+rubyUnitAdvanceEm :: LoadedFonts -> Bool -> Look -> Text -> Rational
+rubyUnitAdvanceEm fonts vertical look u = case T.uncons u of
+  Just (c, rest)
+    | T.null rest -> lfAdvance fonts (shaping c) c
+    | otherwise -> lfWordAdvance fonts (shaping c) u
+  Nothing -> 0
+  where
+    shaping c
+      | isEmojiCluster u, Just matches <- unicodeFontMatcher fonts, matches look u = (regular c) {shVertical = vertical}
+      | otherwise = regular c
+    regular = shapingForFonts fonts vertical look
+
 rubyPositionsFor :: DrawEnv -> (Bool, Bool) -> Sp -> BoxContent -> Maybe Text -> (Text, Look, [Look], [Text], [Sp], RubyPlacement)
 rubyPositionsFor env edges w c replacement =
   let look = bcLook c
@@ -1271,16 +1292,12 @@ rubyPositionsFor env edges w c replacement =
       (base, reading) = T.breakOn "|" (bcText c)
       rt = fromMaybe (T.drop 1 reading) replacement
       rlook = readingLook look
-      baseUnits = clusters base
-      baseLooks = zipWith const (bcBaseLooks c <> repeat look) baseUnits
-      advOf lk u = case T.uncons u of
-        Just (ch, rest) | T.null rest -> toSp (lkSize lk) (lfAdvance fonts (shapingForFonts fonts vertical lk ch) ch)
-        Just (ch, _) -> toSp (lkSize lk) (lfWordAdvance fonts (shapingForFonts fonts vertical lk ch) u)
-        Nothing -> 0
+      (baseUnits, baseLooks) = unzip (rubyBaseUnits look (bcBaseLooks c) base)
+      readingUnits = rubyReadingUnits fonts rlook rt
       rstyle = rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))
       -- the base-tracking between two base characters, the tracking of the reading between two reading characters (root ADR 0507)
-      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith advOf baseLooks baseUnits)
-      readAdv = trackInside (clusterGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt) (map (advOf rlook . T.singleton) (T.unpack rt))
+      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith (rubyUnitAdvance fonts vertical) baseLooks baseUnits)
+      readAdv = trackInside (unitGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt readingUnits) (map (rubyUnitAdvance fonts vertical rlook) readingUnits)
       {- the tracking after the box is outside the ruby (docs/adr/0370), and so
       is the base-tracking after a segment that another follows (root ADR 0507) -}
       outer = thousandths (lkTracking look) (lkSize look) + segmentGap rstyle (lkRubyFollowed look) (map lkSize baseLooks)
@@ -1437,15 +1454,19 @@ drawLineAt env (x0, y0) sl =
                           afterAcross = if vertical then negate across else negate (zwToSp (big + rsize) (1 - baselineRatio) + zwToSp rsize baselineRatio)
                           -- the reading on the other side, opposite the reading (root ADR 0511)
                           readingRuns = (primarySide, rt, rp) : [(if primarySide == RubyBefore then RubyAfter else RubyBefore, other, otherPlacement) | Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
-                          placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) (T.singleton ch)) | (side, text, placement) <- readingRuns, (ch, pos) <- zip (T.unpack text) (rpReading placement)]
+                          readingPlaces = [(side, rubyReadingUnits fonts rlook text, rpReading placement) | (side, text, placement) <- readingRuns]
+                          placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) u) | (side, units, positions) <- readingPlaces, (u, pos) <- zip units positions]
                           readingMarks side = if side == primarySide then roReadingKenten (lkRubyOptions look) else roOtherKenten (lkRubyOptions look)
+                          -- Kenten options are indexed by original characters.
+                          unitMarks side = snd . mapAccumL (\marks u -> (drop (T.length u) marks, join (listToMaybe marks))) (readingMarks side)
                           markSize = Sp (unSp rsize `div` 2)
                           marked =
                             [ inColour rlook (usesOf (whoOf V.PartKenten c) (rlook {lkSize = markSize}) (kentenMark env (lkFace rlook) shape markSize centre))
-                            | (side, text, placement) <- readingRuns,
-                              (ch, pos, Just shapeName) <- zip3 (T.unpack text) (rpReading placement) (readingMarks side <> repeat Nothing),
+                            | (side, units, positions) <- readingPlaces,
+                              (u, pos, Just shapeName) <- zip3 units positions (unitMarks side units),
+                              Just (ch, _) <- [T.uncons u],
                               takesKenten ch,
-                              let advance = lfAdvance fonts (shapingForFonts fonts vertical rlook ch) ch
+                              let advance = rubyUnitAdvanceEm fonts vertical rlook u
                                   along = rubyOff + pos + zwToSp rsize (advance / 2)
                                   distance = if side == RubyBefore then across + kentenAcross vertical rsize (if vertical then 0 else 38 / 100) markSize else afterAcross - (if vertical then Sp (unSp rsize `div` 2) + Sp (unSp markSize `div` 2) else zwToSp rsize (1 - baselineRatio) + Sp (unSp markSize `div` 2))
                                   centre = beside (origin along) distance,

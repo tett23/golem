@@ -17,6 +17,7 @@ module Golem.Layout.Ruby
     trackInside,
     baseGaps,
     clusterGaps,
+    unitGaps,
     segmentGap,
   )
 where
@@ -157,6 +158,15 @@ the last character of each grapheme cluster, 0 after the others.
 -}
 clusterGaps :: Sp -> Text -> [Sp]
 clusterGaps t = concatMap (\g -> replicate (T.length g - 1) 0 <> [t]) . graphemeClusters
+
+-- | The tracking after each positioned unit of the reading (root ADR 0549).
+unitGaps :: Sp -> Text -> [Text] -> [Sp]
+unitGaps gap text = go (clusterGaps gap text)
+  where
+    go _ [] = []
+    go gaps (unit : rest) =
+      let (inside, after) = splitAt (T.length unit) gaps
+       in sum inside : go after rest
 
 {- | The base-tracking after the last base character of a segment of a
 mono ruby, of the sizes of the looks of its base characters, when

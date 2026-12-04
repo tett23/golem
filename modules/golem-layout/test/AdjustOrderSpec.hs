@@ -60,7 +60,7 @@ itemKey = \case
   Glue {itemWidth = w, itemStretch = y, itemShrink = z} -> "G" <> show (unSp w, unSp y, unSp z)
   -- Omit later default fields absent from the original line-adjustment snapshots
   -- (docs/adr/0302, docs/adr/0369, root ADR 0379, root ADR 0380, the ruby base leaf and root ADR 0491).
-  it -> T.unpack (foldr (`T.replace` "") (T.pack (show it)) [", lkRubyReading = Nothing", ", lkRubyBaseLeaf = Nothing", ", lkFullWidthPunctuation = True", ", lkRubyOptions = " <> T.pack (show IR.defaultRubyOptions), ", lkRubyOtherReading = Nothing", ", lkRubyFollowed = False", ", bcWarichu = Nothing", ", bcInner = Nothing", ", decSideLeft = False"])
+  it -> T.unpack (foldr (`T.replace` "") (T.pack (show it)) [", lkRubyReading = Nothing", ", lkRubyBaseLeaf = Nothing", ", lkRubyBaseLength = Nothing", ", lkFullWidthPunctuation = True", ", lkRubyOptions = " <> T.pack (show IR.defaultRubyOptions), ", lkRubyOtherReading = Nothing", ", lkRubyFollowed = False", ", bcWarichu = Nothing", ", bcInner = Nothing", ", decSideLeft = False"])
 
 {- | A9 of docs/adr/0278: the items of every run up to two parts, in every
 setting of its normal form, at the start and not, at the end and not, in

@@ -21,8 +21,9 @@ void golem_font_extents(golem_font *f, int32_t *asc, int32_t *desc, int32_t *cap
    (HarfBuzz's ideoEmboxCentral baseline, horizontal, script hani); font
    units. Falls back to HarfBuzz's estimate without a BASE table. */
 int golem_font_embox_central(golem_font *f);
-/* advance (h, v), bbox (xmin, ymin, xmax, ymax); font units. 0 on success. */
-int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out6);
+/* advance (h, v), bbox (xmin, ymin, xmax, ymax) in font units, and a
+   nonempty outline flag. 0 on success. */
+int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out7);
 
 /* The vertical origin of a glyph (hb_font_get_glyph_v_origin): the point
    that vertical shaping subtracts from each glyph's offsets; font units. */

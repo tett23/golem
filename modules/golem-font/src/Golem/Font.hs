@@ -320,20 +320,36 @@ data GlyphMetrics = GlyphMetrics
   { gmAdvance :: !Int,
     gmVerticalAdvance :: !Int,
     -- | xMin, yMin, xMax, yMax
-    gmBBox :: !(Int, Int, Int, Int)
+    gmBBox :: !(Int, Int, Int, Int),
+    -- | Whether the glyph has a nonempty outline for monochrome drawing.
+    gmHasOutline :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq)
+
+{- | The numeric snapshot of the metrics is part of the reproducibility
+check of golem-font ADR 0390. The outline flag is tested independently.
+-}
+instance Show GlyphMetrics where
+  showsPrec d (GlyphMetrics advance vertical bbox _) =
+    showParen (d > 10) $
+      showString "GlyphMetrics {gmAdvance = "
+        . shows advance
+        . showString ", gmVerticalAdvance = "
+        . shows vertical
+        . showString ", gmBBox = "
+        . shows bbox
+        . showString "}"
 
 -- | Metrics from FreeType, in font units.
 glyphMetrics :: Font -> Int -> Maybe GlyphMetrics
 glyphMetrics f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
-  allocaArray 6 $ \arr -> do
+  allocaArray 7 $ \arr -> do
     r <- c_metrics p (fromIntegral gid) arr
     if r /= 0
       then pure Nothing
       else do
-        [h, v, x0, y0, x1, y1] <- map fromIntegral <$> peekArray 6 arr
-        pure (Just (GlyphMetrics h v (x0, y0, x1, y1)))
+        [h, v, x0, y0, x1, y1, outline] <- map fromIntegral <$> peekArray 7 arr
+        pure (Just (GlyphMetrics h v (x0, y0, x1, y1) (outline /= (0 :: Int))))
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the
 PDF with Identity encodings); the glyph id in any other font, and for a

@@ -193,6 +193,8 @@ data Look = Look
     -} lkFullWidthPunctuation :: !Bool,
     -- | The structure leaf of a reference or surrounding text inside a ruby base.
     lkRubyBaseLeaf :: !(Maybe Int),
+    -- | The length of a selected ruby base unit that spans legacy character boundaries.
+    lkRubyBaseLength :: !(Maybe Int),
     {- | the look of the reading in the character style of [composition.ruby]
     reading-style, set on the look of a composed ruby box alone; Nothing
     is 'readingLook' of the look (docs/adr/0369)
@@ -262,4 +264,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] PositionNormal size False Nothing Nothing False True Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False

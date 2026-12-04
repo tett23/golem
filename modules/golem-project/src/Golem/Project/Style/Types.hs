@@ -17,6 +17,7 @@ module Golem.Project.Style.Types
     PageSize (..),
     Page (..),
     FontRole (..),
+    UnicodeFontRule (..),
     GenericFamily (..),
     genericFamilyValues,
     genericFamilyName,
@@ -181,6 +182,7 @@ import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
 import Golem.Project.Style.Read
 import Golem.Syntax
+import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
 import Numeric.Natural (Natural)
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
@@ -336,7 +338,16 @@ data FontRole = FontRole
     -- | ja-license: the license document HTML and EPUB copy with the ja font they embed (root ADR 0433)
     frJaLicense :: !(Maybe FilePath),
     -- | latin-license: the license document of the latin font (root ADR 0433)
-    frLatinLicense :: !(Maybe FilePath)
+    frLatinLicense :: !(Maybe FilePath),
+    -- | Ordered PDF font overrides for Unicode characters and classes (root ADR 0549).
+    frUnicodeFonts :: ![UnicodeFontRule]
+  }
+  deriving stock (Eq, Show)
+
+-- | The predicates of a rule form a disjunction.
+data UnicodeFontRule = UnicodeFontRule
+  { ufMatches :: ![UnicodeFontMatch],
+    ufFont :: !FilePath
   }
   deriving stock (Eq, Show)
 
@@ -2325,7 +2336,27 @@ instance FromValue Page where
 instance FromValue FontRole where
   fromValue =
     parseTableFromValue $
-      (FontRole . fmap T.unpack <$> optKey "ja") <*> (fmap T.unpack <$> optKey "latin") <*> featuresKey <*> (fromMaybe False <$> optKey "punctuation-proportional") <*> instanceKey <*> axesKey <*> genericFamilyKey <*> (fmap T.unpack <$> optKey "ja-license") <*> (fmap T.unpack <$> optKey "latin-license")
+      (FontRole . fmap T.unpack <$> optKey "ja")
+        <*> (fmap T.unpack <$> optKey "latin")
+        <*> featuresKey
+        <*> (fromMaybe False <$> optKey "punctuation-proportional")
+        <*> instanceKey
+        <*> axesKey
+        <*> genericFamilyKey
+        <*> (fmap T.unpack <$> optKey "ja-license")
+        <*> (fmap T.unpack <$> optKey "latin-license")
+        <*> (fromMaybe [] <$> optKey "unicode-fonts")
+
+instance FromValue UnicodeFontRule where
+  fromValue = parseTableFromValue $ do
+    predicates <- reqKeyOf "match" $ withValue $ \location conditions -> case conditions of
+      [] -> failAt location "unicode-fonts の match には一つ以上の条件を書きます"
+      _ -> traverse (predicateAt location) conditions
+    path <- T.unpack <$> reqKey "font"
+    pure (UnicodeFontRule predicates path)
+    where
+      predicateAt location condition =
+        maybe (failAt location ("unicode-fonts の match の条件が正しくありません: " <> T.unpack condition)) pure (parseUnicodeFontMatch condition)
 
 -- | The named instance of a role (Golem ADR 0358): a string; anything else is G03260 (root ADR 0413).
 instanceKey :: ParseTable l (Maybe Text)
