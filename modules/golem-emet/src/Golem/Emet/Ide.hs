@@ -26,14 +26,15 @@ import Data.ByteString qualified as BS
 import Data.Char (isAlphaNum, isUpper)
 import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Emet.Path (normalizePath)
-import Golem.Emet.Rename (Ns (..), Ref (..), declaredTypeName, resolvedOccurrences)
+import Golem.Emet.Rename (Ns (..), Ref (..), declaredTypeName, localDefinition, resolvedOccurrences)
 import Golem.Emet.Syntax
+import Golem.Emet.Types (Scheme (..), Ty (..), pureRow)
 import Golem.Syntax
 
 -- | What a name completed is.
@@ -183,20 +184,20 @@ of a built-in module, as its signature writes it.
 emetHover :: Program -> FilePath -> Text -> Int -> Maybe Text
 emetHover p path text off = do
   (q, n, _, _) <- nameAt text off
-  fi <- case q of
-    Just mname -> Map.lookup mname (programBuiltins p) >>= \mi -> Map.lookup n (miFuns mi)
-    Nothing ->
-      listToMaybe
-        ( [fi | Just mi <- [infoOf p path], Just fi <- [Map.lookup n (miFuns mi)]]
-            <> [ fi
-               | Just md <- [parsedNear text off],
-                 target <- importsOf md,
-                 Just mi <- [infoOf p target],
-                 Just fi <- [Map.lookup n (miFuns mi)],
-                 fiPub fi
-               ]
-        )
-  pure (n <> " :: " <> showScheme (fiScheme fi))
+  let own = [(True, mi) | Just mi <- [infoOf p path]]
+      imported = [(False, mi) | Just md <- [parsedNear text off], target <- importsOf md, Just mi <- [infoOf p target]]
+      modules = case q of
+        Just mname -> [(True, mi) | Just mi <- [Map.lookup mname (programBuiltins p)]]
+        Nothing -> own <> imported
+      descriptions (local, mi) =
+        [showScheme (fiScheme fi) | Just fi <- [Map.lookup n (miFuns mi)], local || fiPub fi]
+          <> [constructorType ci | Just ci <- [Map.lookup n (miCons mi)], local || ciPub ci]
+          <> [if isJust (tdAlias def) then "型の別名" else "データ型" | Just def <- [Map.lookup n (miTypes mi)], local || tdPub def]
+      constructorType ci =
+        let parameters = take (ciParams ci) [T.singleton c | c <- ['a' .. 'z']]
+            result = TC (ciTypeKey ci) [TG i | i <- [0 .. ciParams ci - 1]]
+         in showScheme (Scheme parameters pureRow (foldr (\arg rest -> TF arg pureRow rest) result (ciArgs ci)))
+  ((n <> " :: ") <>) <$> listToMaybe (concatMap descriptions modules)
 
 {- | The type of the local name at an offset (docs/adr/0170): a variable
 of a pattern or a binding of where, where it is bound or named. Only when
@@ -218,7 +219,8 @@ emetDefinition p path text off = do
   (Nothing, n, _, _) <- nameAt text off
   md <- parsedNear text off
   listToMaybe
-    ( [(path, s, e) | Loc s e <- declarationOf md n]
+    ( [(path, s, e) | Right current <- [parseModule (FileId 0) text], Just (Loc s e) <- [localDefinition path text current off]]
+        <> [(path, s, e) | Loc s e <- declarationOf md n]
         <> [ (target, s, e)
            | target <- importsOf md,
              Just (_, _, tm) <- [Map.lookup target (programModules p)],

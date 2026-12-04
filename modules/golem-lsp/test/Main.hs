@@ -369,7 +369,7 @@ tests =
         let src = textOf ws "b.gm"
         definition ws "b.gm" (offsetIn src "letter\n本文" 1) @?= [Location "b.gm" (offsetIn src "letter\n@style-def" 0) (offsetIn src "letter\n@style-def" 6)]
         map (slice ws) (definition ws "b.gm" (offsetIn src "verse\n詩" 1)) @?= ["verse"]
-        definition ws "b.gm" (offsetIn src "quote\n引用" 1) @?= []
+        map locPath (definition ws "b.gm" (offsetIn src "quote\n引用" 1)) @?= ["style.toml"]
         ws' <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n@style verse\n詩。\n"
         definition ws' "b.gm" (offsetIn (textOf ws' "b.gm") "verse\n詩" 1) @?= [],
       testCase "editing the file settings evaluates that file alone (docs/adr ADR 0014)" $ do

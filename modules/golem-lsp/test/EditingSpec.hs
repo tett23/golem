@@ -8,6 +8,7 @@ module EditingSpec (editingTests) where
 
 import Control.Concurrent (forkIO)
 import Control.Monad (void)
+import Control.Monad.IO.Class (liftIO)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
@@ -24,7 +25,7 @@ import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
 import Support (renameAt)
-import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
+import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO (hClose)
 import System.IO.Temp (withSystemTempDirectory)
@@ -56,9 +57,57 @@ copyDir from to = do
   entries <- listDirectory from
   mapM_ (\e -> doesDirectoryExist (from </> e) >>= \d -> if d then copyDir (from </> e) (to </> e) else copyFile (from </> e) (to </> e)) entries
 
+renameProjectName :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
+renameProjectName ws p off new = resolveProjectTarget ws p off >>= (\target -> runRename target new)
+
 featureTests :: [TestTree]
 featureTests =
-  [ testCase "root ADR 0514 I1, I6: a syntax error in one file leaves static diagnostics in the other" $ do
+  [ testCase "root ADR 0556 I2, I4, A2: a local set name has a type and is completed after its declaration" $ do
+      ws0 <- openWorkspace root
+      ws <- updateFile ws0 "b.gm" "[= pri]\n\n@set price = 7\n\n[= price]\n"
+      let names pos = map cmpLabel (completions ws "b.gm" pos)
+      assertBool "before the declaration" ("price" `notElem` names (at ws "b.gm" "pri]" 3))
+      assertBool "after the declaration" ("price" `elem` names (at ws "b.gm" "price]" 3))
+      hover ws "b.gm" (at ws "b.gm" "price =" 2) @?= Just "price :: 自然数"
+      hover ws "b.gm" (at ws "b.gm" "price]" 2) @?= Just "price :: 自然数",
+    testCase "root ADR 0556 I1, I2, I3, A1: style roles resolve through quoted keys and unsaved values" $ do
+      ws0 <- openWorkspace root
+      let style = "[fonts.'body-copy']\nja = \"test.otf\"\ndisplay-name = \"本文\"\n[character-styles.sample]\nfont = \"body-copy\"\n"
+      ws <- updateFile ws0 "style.toml" style
+      let use = BS.length (TE.encodeUtf8 style) - 7
+      definition ws "style.toml" use @?= [Location "style.toml" 8 17]
+      hover ws "style.toml" use @?= Just "body-copy :: フォント役割（本文）",
+    testCase "root ADR 0556 I1, I3, A1: nested manifest key renames its declaration and manuscript use" $ do
+      ws0 <- openWorkspace root
+      let original = fromMaybe "" (settingsText ws0 "manifest.toml")
+          manifest = original <> "\n[vars.book]\nprice = 7\nother = 9\n"
+      ws1 <- updateFile ws0 "manifest.toml" manifest
+      ws <- updateFile ws1 "b.gm" "[= vars %% comment %% . book . price]\n"
+      let reference = at ws "b.gm" "price]" 0
+          declaration = BS.length (TE.encodeUtf8 (original <> "\n[vars.book]\n"))
+      definition ws "b.gm" reference @?= [Location "manifest.toml" declaration (declaration + 5)]
+      hover ws "b.gm" reference @?= Just "book.price :: 自然数"
+      fmap (sortOn fst) (renameProjectName ws "b.gm" reference "amount")
+        @?= Right [(Location "b.gm" reference (reference + 5), "amount"), (Location "manifest.toml" declaration (declaration + 5), "amount")]
+      renameProjectName ws "b.gm" reference "other" @?= Left (ProjectNameTaken "other")
+      renameProjectName ws "b.gm" reference "1amount" @?= Left (InvalidProjectName "1amount"),
+    testCase "root ADR 0556 I1, I3, A1: manuscript paragraph and line styles keep separate names" $ do
+      ws0 <- openWorkspace root
+      let style = "[paragraph-styles.sample]\n[line-styles.sample]\n"
+          chapter = "@style sample\n本文\n\n@style sample\n@path d=\"M 0 0 L 1 1\"\n"
+      ws1 <- updateFile ws0 "style.toml" style
+      ws <- updateFile ws1 "b.gm" chapter
+      let para = at ws "b.gm" "sample" 1
+          line = at ws "b.gm" "sample\n@path" 1
+          offset needle = BS.length (TE.encodeUtf8 (fst (T.breakOn needle style)))
+          start = offset "sample]"
+          lineStart = offset "line-styles.sample]" + BS.length "line-styles."
+          candidates = map cmpLabel (completions ws "b.gm" (para + 2))
+      assertBool "unsaved paragraph style" ("sample" `elem` candidates)
+      definition ws "b.gm" para @?= [Location "style.toml" start (start + 6)]
+      definition ws "b.gm" line @?= [Location "style.toml" lineStart (lineStart + 6)]
+      fmap (map (locStart . fst)) (renameProjectName ws "b.gm" line "rule") @?= Right [lineStart, line - 1],
+    testCase "root ADR 0514 I1, I6: a syntax error in one file leaves static diagnostics in the other" $ do
       ws0 <- openWorkspace root
       ws1 <- updateFile ws0 "a.gm" "[cite key: [unknown]]\n"
       ws2 <- updateFile ws1 "b.gm" "[strong: 閉じない\n"
@@ -128,7 +177,7 @@ inSession = inSessionWith (withUtf16 LT.fullLatestClientCaps)
 
 inSessionWith :: L.ClientCapabilities -> (FilePath -> LT.Session a) -> IO a
 inSessionWith caps act = do
-  absRoot <- makeAbsolute root
+  absRoot <- canonicalizePath root
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
   void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
@@ -169,7 +218,28 @@ range l1 c1 l2 c2 = L.Range (L.Position (fromIntegral l1) (fromIntegral c1)) (L.
 
 sessionTests :: [TestTree]
 sessionTests =
-  [ testCase "rename answers one workspace edit over both files" $ do
+  [ testCase "root ADR 0556 I1, I3, A1: prepare and rename use current project settings over LSP" $ do
+      (prepared, edits, wanted) <- inSession $ \absRoot -> do
+        manifestText <- TE.decodeUtf8 <$> liftIO (BS.readFile (absRoot </> "manifest.toml"))
+        settings <- LT.openDoc "manifest.toml" "toml"
+        chapter <- LT.openDoc "b.gm" "golem"
+        let nextManifest = manifestText <> "\n[vars.book]\nprice = 7\n"
+            line = length (T.lines nextManifest) - 1
+            requestPos = L.Position 0 17
+            change doc txt = LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument txt))]
+        change settings nextManifest
+        change chapter "[= vars.book.price]\n"
+        M.TResponseMessage _ _ pre <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams chapter requestPos Nothing)
+        M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing chapter requestPos "cost")
+        let expected = L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder (range 0 13 0 18) "price")))
+        pure
+          ( either (const False) (== L.InL expected) pre,
+            either (Left . show) (\case L.InL e -> Right (editsOf absRoot e); L.InR _ -> Right []) result,
+            [(Just "b.gm", range 0 13 0 18, "cost"), (Just "manifest.toml", range line 0 line 5, "cost")]
+          )
+      prepared @?= True
+      edits @?= Right wanted,
+    testCase "rename answers one workspace edit over both files" $ do
       r <- inSession $ \absRoot -> do
         M.TResponseMessage _ _ res <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing (docOf absRoot "a.gm") (L.Position 2 8) "opening")
         pure (either (const []) (\case L.InL e -> editsOf absRoot e; L.InR _ -> []) res)
