@@ -18,6 +18,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isPunctuation, isSpace, isSymbol)
+import Data.Either (lefts, rights)
 import Data.List (sortOn, stripPrefix)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -119,8 +120,8 @@ migrateTableStyles overridden source =
       protected = overridden <> importedNames blocks
       isBuiltin name = name `notElem` protected
       result = concatMap (editsOf isBuiltin) blocks
-      errors = [d | Left d <- result]
-      edits = sortOn spanStart [sp | Right sp <- result]
+      errors = lefts result
+      edits = sortOn spanStart (rights result)
       bytes = TE.encodeUtf8 source
       splice at [] = [BS.drop at bytes]
       splice at (sp : rest) =

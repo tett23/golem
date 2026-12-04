@@ -6,7 +6,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), PluginHook (..), noPlugins)
-import Golem.Project.Style.Types (Style (..), TableStyleDef (..))
+import Golem.Project.Style.Types (LineBreaks (JoinLines), Style (..), TableStyleDef (..))
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -17,6 +17,7 @@ ctx :: EvalContext
 ctx =
   baseCtx
     { ctxStyle = (ctxStyle baseCtx) {stTableStyles = Map.fromList [("grid", TableStyleDef Map.empty)]},
+      ctxParaStyles = Map.singleton "grid" JoinLines,
       ctxAssets = Map.fromList [("t.csv", AssetText (FileId 5) "a,b\n1,2\n")]
     }
 
@@ -37,6 +38,11 @@ tests =
     [ testCase "root ADR 0542 I1: style selects the table style for both table syntaxes" $
         forM_ (both "@style grid\n") $
           \src -> run ctx src @?= ([Just "grid"], []),
+      testCase "root ADR 0542 I1: the same name can refer to a paragraph style and a table style" $ do
+        let (diagnostics, result) = evalSource ctx "@style grid\n本文。\n\n@style grid\n| a |\n|---|\n| b |\n"
+        map diagCodeText diagnostics @?= []
+        [style | Paragraph style _ <- resultBodies result] @?= [Just "grid"]
+        [tableStyleName table | TableBlock table <- resultBodies result] @?= [Just "grid"],
       testCase "root ADR 0542 I1: a duplicate style reports each extra occurrence and uses the last" $
         forM_ (both "@style grid\n@style default\n@style grid\n") $ \src ->
           run ctx src @?= ([Just "grid"], ["G02012", "G02012"]),
