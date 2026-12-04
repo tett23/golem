@@ -259,6 +259,31 @@ roadmapTests =
       snippets <- items (withUtf16 LT.fullLatestClientCaps)
       rubyOptions plain @?= [(Nothing, Nothing)]
       rubyOptions snippets @?= [(Just "ruby ${1:よみ}: ${2:親文字}]", Just L.InsertTextFormat_Snippet)],
+    testCase "root ADR 0550 I1, I3, A1: unsaved style.toml completions insert the roles and carry the display names" $ do
+      let source name target value =
+            T.unlines
+              [ "[fonts.body]",
+                "ja = 'fonts/body.otf'",
+                "[fonts.caption]",
+                "display-name = '本文 明朝'",
+                "[fonts.heading]",
+                "display-name = " <> name,
+                target,
+                "font = " <> value
+              ]
+          names items = [(fromMaybe role insert, detail) | L.CompletionItem role _ _ _ detail _ _ _ _ _ insert _ _ _ _ _ _ _ _ <- items]
+      (before, afterChange, inHeading) <- inSession $ \_ -> do
+        doc <- LT.openDoc "style.toml" "toml"
+        let complete name target value column = do
+              LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument (source name target value)))]
+              names <$> LT.getCompletions doc (L.Position 7 column)
+        (,,)
+          <$> complete "'本文 明朝'" "[paragraph-styles.body]" "" 7
+          <*> complete "\"  見出し\\u660e朝  \"" "[character-styles.strong]" "\"he" 10
+          <*> complete "'''見出し明朝'''" "[headings.1]" "'he" 10
+      before @?= [("\"body\"", Just "body"), ("\"caption\"", Just "本文 明朝"), ("\"heading\"", Just "本文 明朝")]
+      afterChange @?= [("body", Just "body"), ("caption", Just "本文 明朝"), ("heading", Just "  見出し明朝  ")]
+      inHeading @?= [("body", Just "body"), ("caption", Just "本文 明朝"), ("heading", Just "見出し明朝")],
     testCase "root ADR 0347 I2: block command at the beginning of a line" $ do
       items <- inSession $ \r -> LT.getCompletions (docOf r "a.gm") (L.Position 2 1)
       assertBool "page-break among block commands" ("page-break" `elem` map label items)

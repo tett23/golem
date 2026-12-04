@@ -248,6 +248,9 @@ HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書�
 PDF を出力するには、`style.toml` の `[fonts.body]` に和文と欧文のフォントのファイルを書く。
 PDF では、任意の文字や文字種を別のフォントで組める。
 各フォントの役割の `unicode-fonts` に、対象の文字とフォントを `{ match = ["char=？"], font = "fonts/alternate.otf" }` のように書く（[root ADR 0549](docs/adr/0549-compose-pdf-fonts-by-unicode-class.md)）。
+役割に `display-name = "本文明朝と約物"` を加えると、`style.toml` の `font` の補完候補に表示名が添えられる。
+省略時の表示名と補完で挿入する値には、`body` などの役割名を使う（[root ADR 0550](docs/adr/0550-name-composite-fonts-in-style-settings.md)）。
+
 CFF の輪郭のフォントで、使う字の輪郭が CFF の表の外を参照していると、PDF を書かずに G08107 を出す（[Golem ADR 0357](docs/adr/0357-validate-embedded-cff.md)）。
 参照を確かめきれない字は G08108、FreeType が寸法を読めない字は G08109 とし、どちらも PDF を書かない（[Golem ADR 0390](docs/adr/0390-deterministic-and-exhaustive-cff-random.md)）。
 字を別の二つのグリフで合成する形（seac）の字は、部品のグリフの輪郭も確かめ、seac の誤りは G08114 から G08117 として PDF を書かない（[root ADR 0420](docs/adr/0420-validate-the-seac-components-of-embedded-cff.md)）。

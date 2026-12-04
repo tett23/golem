@@ -130,6 +130,10 @@ HTML と EPUB のレイアウトは変えません。
 コードブロックと [code: \[code: ...\]] は、役割 [code: code] の書体で組みます。
 [code: \[fonts.code\]] がなければ本文の書体で組み、お知らせ G08008 で知らせます（「[ref-title notices]」、[ref-page notices] ページ）。
 
+書体の組み合わせを補完で見分けるには、フォントの役割に [code: display-name = "本文明朝と約物"] のように表示名を付けます。
+[code: style.toml] で [code: font] の値を書くと、候補に表示名が添えられ、選んだ役割名が挿入されます。
+省略時の表示名は、[code: body] や [code: code] などの役割名と同じです。
+
 ### 特定の文字の書体を替える
 
 PDF で特定の文字を別の書体にするには、その文字を組むフォントをプロジェクトに置き、[code: unicode-fonts] に条件とファイルを指定します。

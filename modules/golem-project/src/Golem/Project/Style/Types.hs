@@ -17,6 +17,7 @@ module Golem.Project.Style.Types
     PageSize (..),
     Page (..),
     FontRole (..),
+    validFontDisplayName,
     UnicodeFontRule (..),
     GenericFamily (..),
     genericFamilyValues,
@@ -156,7 +157,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (join, unless, when)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
+import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
 import Data.Foldable (asum, toList)
 import Data.List (find, nub)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -340,7 +341,9 @@ data FontRole = FontRole
     -- | latin-license: the license document of the latin font (root ADR 0433)
     frLatinLicense :: !(Maybe FilePath),
     -- | Ordered PDF font overrides for Unicode characters and classes (root ADR 0549).
-    frUnicodeFonts :: ![UnicodeFontRule]
+    frUnicodeFonts :: ![UnicodeFontRule],
+    -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
+    frDisplayName :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -2346,6 +2349,17 @@ instance FromValue FontRole where
         <*> (fmap T.unpack <$> optKey "ja-license")
         <*> (fmap T.unpack <$> optKey "latin-license")
         <*> (fromMaybe [] <$> optKey "unicode-fonts")
+        <*> optKeyOf "display-name" displayName
+    where
+      displayName = \case
+        Text' _ name | validFontDisplayName name -> pure name
+        v -> failAt (valueAnn v) "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+
+-- | The same rule is used by the parser and by completion while editing (root ADR 0550).
+validFontDisplayName :: Text -> Bool
+validFontDisplayName name = not (T.all isSpace name) && not (T.any lineBreakOrControl name)
+  where
+    lineBreakOrControl c = isControl c || c == '\x2028' || c == '\x2029'
 
 instance FromValue UnicodeFontRule where
   fromValue = parseTableFromValue $ do

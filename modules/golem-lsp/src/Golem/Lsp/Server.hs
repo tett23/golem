@@ -651,7 +651,7 @@ supportsSnippets _ = False
 
 completionItem :: Bool -> F.Completion -> CompletionItem
 completionItem snippets item =
-  CompletionItem (F.cmpLabel item) Nothing (Just k) Nothing Nothing (InL <$> F.cmpDocumentation item) Nothing Nothing Nothing Nothing snippet (InsertTextFormat_Snippet <$ snippet) Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+  CompletionItem (F.cmpLabel item) Nothing (Just k) Nothing (F.cmpDetail item) (InL <$> F.cmpDocumentation item) Nothing Nothing Nothing Nothing snippet (InsertTextFormat_Snippet <$ snippet) Nothing Nothing Nothing Nothing Nothing Nothing Nothing
   where
     snippet = if snippets then F.cmpSnippet item else Nothing
     k = case F.cmpKind item of
