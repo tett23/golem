@@ -859,7 +859,8 @@ N は全角の数字も半角の数字も読む。
   `printAllThreads` は debug の RTS にだけあるので、フラグを有効にしたときは、見張りを使うスイートを `-debug` でリンクする（[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md)）。
   そのため、見張りを使うスイートを持つ四つのパッケージ（golem-cli、golem-driver、golem-emet、golem-test-support）は、どれも同じ名前のフラグ `debug-rts`（既定は無効）を持つ。
   フラグを有効にすると、そのパッケージの見張りを使う test-suite の節（`scripts/ci/debug-rts.sh suites` の 9 つ）にだけ `ghc-options: -debug` が付き、ライブラリと実行ファイルの節（golem-cli の golem など）には付かない。
-  9 つは、`watchTests` を呼ぶ 8 つのスイート（golem-cli-test、golem-driver-cli-test、golem-driver-output-test、golem-driver-page-test、golem-driver-parallel-test、golem-driver-pdf-test、golem-emet-test、golem-test-support-test）と、golem-test-support-debug-rts-test である。
+  9 つは、`watchTests` を呼ぶ 8 つのスイート（golem-cli-test、golem-driver-cli-test、golem-driver-output-test、golem-driver-page-test、golem-driver-parallel-test、golem-driver-pdf-test、golem-emet-test、golem-test-support-test）と、golem-test-support-debug-rts-test である（[root ADR 0529](adr/0529-add-a-ninth-suite-that-checks-the-thread-list.md)）。
+  `scripts/ci/test.sh` は、Cabal の各 `test-suite` の `main-is` を調べ、この 9 つが夜間の一覧と一致することを確かめる。
   golem-test-support-debug-rts-test（`-threaded`、`-N`）は、フラグを有効にしたときは、上限を 2 秒にして眠るテストで一覧が出ることと、`rts_pause` が戻らないときに一覧なしで止まることを確かめる（0520 の I1）。
   フラグを無効にしたときは、同じテストで一覧が出ないことを確かめる（0520 の I2）。
   ほかの test-suite は、フラグを有効にした golem-test-support をリンクできないので、フラグを有効にしたビルドでは組まない。
