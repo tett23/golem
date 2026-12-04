@@ -41,10 +41,12 @@ jobs:
         if: matrix.model == 'grammar'
         with:
           node-version: lts/*
-      - name: Cabal and GHC directories for proof comparisons (docs/adr/0201)
+      - name: cabal's directory (docs/adr/0201)
+        if: matrix.model != 'arguments/Arguments'
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - name: GHC directory for the comparison models
         if: matrix.model != 'arguments/Arguments'
         run: |
-          echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
           test -n "$ImageOS"
           echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
           echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/9.10.3" >> "$GITHUB_ENV"
