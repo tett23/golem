@@ -14,10 +14,10 @@ previousStripInside :: FillRule -> [[RPoint]] -> Rational -> Rational -> [(Ratio
 previousStripInside rule polys y0 y1
   | y0 >= y1 = []
   | otherwise =
-    let es = sortOn lowY [e | e@((_, ay), (_, by)) <- edgesOfT polys, ay /= by, max ay by > y0, min ay by < y1]
-        inStrip y = y0 < y && y < y1
-        cuts = dedupe (sort ([y0, y1] <> [y | ((_, ay), (_, by)) <- es, y <- [ay, by], inStrip y]))
-     in complementOf (sweep es [] (zip cuts (drop 1 cuts)))
+      let es = sortOn lowY [e | e@((_, ay), (_, by)) <- edgesOfT polys, ay /= by, max ay by > y0, min ay by < y1]
+          inStrip y = y0 < y && y < y1
+          cuts = dedupe (sort ([y0, y1] <> [y | ((_, ay), (_, by)) <- es, y <- [ay, by], inStrip y]))
+       in complementOf (sweep es [] (zip cuts (drop 1 cuts)))
   where
     lowY ((_, ay), (_, by)) = min ay by
     highY ((_, ay), (_, by)) = max ay by
@@ -34,10 +34,11 @@ previousStripInside rule polys y0 y1
        in concatMap (outsideIn rule active') pieces <> sweep later active' parts
     pairs xs = [(a, b) | (i, a) <- zip [0 :: Int ..] xs, b <- drop (i + 1) xs]
 
--- | The x ruled out in a part of the strip, given the edges that cross the
--- whole part and no other: open intervals, Nothing for no bound. The
--- winding number of a gap is that of the edges to its left, negated: left
--- of all the edges it is 0.
+{- | The x ruled out in a part of the strip, given the edges that cross the
+whole part and no other: open intervals, Nothing for no bound. The
+winding number of a gap is that of the edges to its left, negated: left
+of all the edges it is 0.
+-}
 outsideIn :: FillRule -> [(RPoint, RPoint)] -> (Rational, Rational) -> [(Maybe Rational, Maybe Rational)]
 outsideIn rule es (ya, yb) =
   let ym = (ya + yb) / 2
@@ -52,9 +53,9 @@ outsideIn rule es (ya, yb) =
         (Just a, Just b) -> xAt a ym /= xAt b ym
         _ -> True
    in [ (fmap (fst . ends) l, fmap (snd . ends) r)
-        | (l, r, w) <- zip3 lefts rights windings,
-          width l r,
-          not (covered rule w)
+      | (l, r, w) <- zip3 lefts rights windings,
+        width l r,
+        not (covered rule w)
       ]
 
 -- | The x of an edge at a y it reaches.
@@ -83,13 +84,13 @@ complementOf :: [(Maybe Rational, Maybe Rational)] -> [(Rational, Rational)]
 complementOf ruled
   | any (\(l, r) -> null l && null r) ruled = []
   | otherwise =
-    let -- every interval ruled out has a bound on at least one side
-        lowest = maximum' [r | (Nothing, Just r) <- ruled]
-        highest = minimum' [l | (Just l, Nothing) <- ruled]
-        inner = sort [(l, r) | (Just l, Just r) <- ruled, l < r]
-     in case (lowest, highest) of
-          (Just lo, Just hi) | lo <= hi -> sweep lo hi inner
-          _ -> []
+      let -- every interval ruled out has a bound on at least one side
+          lowest = maximum' [r | (Nothing, Just r) <- ruled]
+          highest = minimum' [l | (Just l, Nothing) <- ruled]
+          inner = sort [(l, r) | (Just l, Just r) <- ruled, l < r]
+       in case (lowest, highest) of
+            (Just lo, Just hi) | lo <= hi -> sweep lo hi inner
+            _ -> []
   where
     maximum' = \case
       [] -> Nothing

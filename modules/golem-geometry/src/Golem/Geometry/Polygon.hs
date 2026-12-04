@@ -145,20 +145,20 @@ stripInside :: FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rat
 stripInside rule polys y0 y1
   | y0 >= y1 = []
   | otherwise =
-    let es = sortOn lowY [e | e@((_, ay), (_, by)) <- edgesOf polys, ay /= by, max ay by > y0, min ay by < y1]
-        inStrip y = y0 < y && y < y1
-        cuts = dedupe (sort ([y0, y1] <> [y | ((_, ay), (_, by)) <- es, y <- [ay, by], inStrip y]))
-        crossings =
-          dedupe
-            ( sort
-                [ y
+      let es = sortOn lowY [e | e@((_, ay), (_, by)) <- edgesOf polys, ay /= by, max ay by > y0, min ay by < y1]
+          inStrip y = y0 < y && y < y1
+          cuts = dedupe (sort ([y0, y1] <> [y | ((_, ay), (_, by)) <- es, y <- [ay, by], inStrip y]))
+          crossings =
+            dedupe
+              ( sort
+                  [ y
                   | e : later <- tails es,
                     f <- takeWhile ((< highY e) . lowY) later,
                     Just y <- [crossingY e f],
                     inStrip y
-                ]
-            )
-     in complementOf (sweep es [] crossings (zip cuts (drop 1 cuts)))
+                  ]
+              )
+       in complementOf (sweep es [] crossings (zip cuts (drop 1 cuts)))
   where
     lowY ((_, ay), (_, by)) = min ay by
     highY ((_, ay), (_, by)) = max ay by

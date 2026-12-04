@@ -90,20 +90,21 @@ boundaryTests =
       [] -> ""
       i : rest -> show i <> concatMap ((", " <>) . show) rest
 
--- | I1 to I3 over polygons of 3 to 6 vertices on the integer grid of 0 to
--- 10 and the strips of integer ends in it, by both fill rules. All the
--- polygons of so many vertices are too many; those taken are the ones at
--- evenly spaced indices of the polygons in lexicographic order.
+{- | I1 to I3 over polygons of 3 to 6 vertices on the integer grid of 0 to
+10 and the strips of integer ends in it, by both fill rules. All the
+polygons of so many vertices are too many; those taken are the ones at
+evenly spaced indices of the polygons in lexicographic order.
+-}
 enumerationTests :: [TestTree]
 enumerationTests =
   [ testCase "root ADR 0535 I1, I2: all sampled strips agree with the previous algorithm and satisfy the independent predicates" $
       take
         1
         [ (rule, poly, y0, y1, got, failed)
-          | (poly, rule, y0, y1) <- cases,
-            let got = stripInside rule [poly] y0 y1,
-            let failed = failures rule [poly] y0 y1 got,
-            got /= previousStripInside rule [poly] y0 y1 || not (null failed)
+        | (poly, rule, y0, y1) <- cases,
+          let got = stripInside rule [poly] y0 y1,
+          let failed = failures rule [poly] y0 y1 got,
+          got /= previousStripInside rule [poly] y0 y1 || not (null failed)
         ]
         @?= [],
     testCase "root ADR 0535 I3: preserves the original Weyl prefix and checks every strip with both fill rules" $ do
@@ -118,10 +119,11 @@ enumerationTests =
   where
     cases = [(poly, rule, y0, y1) | poly <- gridPolygons, rule <- [NonZero, EvenOdd], y0 <- [0 .. 9], y1 <- [y0 + 1 .. 10]]
 
--- | The polygons of 3 to 6 vertices on the grid: the shapes of the table
--- that are on it, and so many of each count at the indices of a Weyl
--- sequence over the polygons in lexicographic order (each index the last
--- plus about 0.618 of their number), which spreads them over all of them.
+{- | The polygons of 3 to 6 vertices on the grid: the shapes of the table
+that are on it, and so many of each count at the indices of a Weyl
+sequence over the polygons in lexicographic order (each index the last
+plus about 0.618 of their number), which spreads them over all of them.
+-}
 sampleSize :: Int
 sampleSize = 80
 
@@ -140,13 +142,14 @@ polygonsOf count k =
 data Invariant = I1 | I2 | I3
   deriving stock (Eq, Show)
 
--- | Whether an invariant of root ADR 0447 holds of the intervals got for
--- the strip. Inside over the whole strip is decided exactly: on the
--- vertical line of x, whether a point is inside changes only at the y of a
--- vertex, where edges cross, or where an edge crosses the line, so the
--- points at those y and between them are enough. The x looked at are those
--- of the edges at the y that cut the strip, and those between them: the
--- ends of the intervals got and of those inside are among them.
+{- | Whether an invariant of root ADR 0447 holds of the intervals got for
+the strip. Inside over the whole strip is decided exactly: on the
+vertical line of x, whether a point is inside changes only at the y of a
+vertex, where edges cross, or where an edge crosses the line, so the
+points at those y and between them are enough. The x looked at are those
+of the edges at the y that cut the strip, and those between them: the
+ends of the intervals got and of those inside are among them.
+-}
 holds :: Invariant -> FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rational)] -> Bool
 holds inv rule polys y0 y1 got = case inv of
   I1 -> all over (inGot <> inRounded)
@@ -174,11 +177,11 @@ failures rule polys y0 y1 got =
     xs = withMidpoints (criticalXsAt es vertices cuts <> concat [[a, b] | (a, b) <- got])
     rounded =
       [ x
-        | (a, b) <- got,
-          let lo = fromInteger (ceiling a),
-          let hi = fromInteger (floor b),
-          lo <= hi,
-          x <- withMidpoints [lo, hi]
+      | (a, b) <- got,
+        let lo = fromInteger (ceiling a),
+        let hi = fromInteger (floor b),
+        lo <= hi,
+        x <- withMidpoints [lo, hi]
       ]
     outside = [minimum (0 : xs) - 1, maximum (0 : xs) + 1]
     samples = [(x, x `elem` xs, x `elem` rounded, within x, over x) | x <- sortedSet (xs <> rounded <> outside)]
@@ -223,10 +226,10 @@ criticalXs polys y0 y1 = criticalXsAt (edgesOfT polys) (concat polys) (cutYs pol
 criticalXsAt :: [(RPoint, RPoint)] -> [RPoint] -> [Rational] -> [Rational]
 criticalXsAt es vertices ys =
   [ if ay == by then ax else ax + (bx - ax) * (y - ay) / (by - ay)
-    | ((ax, ay), (bx, by)) <- es,
-      y <- ys,
-      min ay by <= y,
-      y <= max ay by
+  | ((ax, ay), (bx, by)) <- es,
+    y <- ys,
+    min ay by <= y,
+    y <= max ay by
   ]
     <> map fst vertices
 
