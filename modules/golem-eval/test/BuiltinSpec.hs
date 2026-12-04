@@ -5,6 +5,7 @@ import Control.Monad (forM_)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Golem.Eval.Builtin
 import Golem.Eval.File.Block (staticCommandDiagnostics)
@@ -84,8 +85,9 @@ tests =
         forM_ [(name, args, slots) | name <- map builtinName allBuiltins, args <- [0 .. 3], slots <- [0 .. 3]] $ \(name, args, slots) -> do
           let src = "[" <> name <> T.replicate args " x" <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
               (file, _, _) = parseAst (FileId 1) src
+              ctx = baseCtx {ctxSwatches = Set.singleton "x", ctxCharStyles = Set.singleton "x"}
               expected = ["G02038" | invalidSlots name args slots] <> argumentCodes name args
-          assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
+          assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
         forM_ [(name, args, body) | name <- builtinBlockCommands, args <- [0 .. 3], body <- [False, True]] $ \(name, args, body) -> do
           let loc = A.Located (mkSpan (FileId 1) 0 10)

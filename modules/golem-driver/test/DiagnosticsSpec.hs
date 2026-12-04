@@ -36,6 +36,20 @@ readingTests =
         (codes, out) <- checked tmp
         codes @?= [DiagnosticCode "G01003"]
         assertBool (T.unpack out) ("y.gm:1:2:" `T.isPrefixOf` out),
+    testCase "root ADR 0518 I1, I3: project names and profile are used in a chapter beside a syntax error"
+      $ withChapters
+        "\n[color.swatches]\nink = { cmyk = [0, 0, 0, 80] }\n\n[character-styles.project]\nunderline = true\n"
+        [ ("a.gm", "[=]\n"),
+          ("b.gm", "@style-def character local underline=true\n\n[color ink: 有][style project: 有][style local: 有]\n\n[color missing: 無][style missing: 無][kenten shape=star: 無][tcy: 12]%%= 確認 %%\n")
+        ]
+        []
+      $ \tmp -> do
+        let opts = (defaultOptions tmp) {optCheckOnly = True}
+            selected = sort . filter (`elem` ["G01020", "G02005", "G02017", "G02018", "G02039", "G02063"]) . codesOf . brDiagnostics
+        dev <- build opts {optProfile = Dev}
+        prod <- build opts {optProfile = Prod}
+        selected dev @?= ["G01020", "G02017", "G02018", "G02039", "G02063"]
+        selected prod @?= ["G01020", "G02005", "G02017", "G02018", "G02039", "G02063"],
     testCase "manifest.toml with CRLF is G01003 at manifest.toml" $
       withChapters "" [("a.gm", "一。\n")] [] $ \tmp -> do
         m <- BS.readFile (tmp </> "manifest.toml")
