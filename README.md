@@ -162,6 +162,8 @@ golem new mybook
 | `golem kinsoku [PATH]` | `PATH`（省くと今のフォルダ）から親へたどって最も近いプロジェクトの、`style.toml` から解決した禁則（`kinsoku`）とぶら下げ（`hangingPunctuation`）を、一行の JSON で標準出力に書く。プロジェクトが無ければ `project` を `null` とし、既定値を書く |
 | `golem --version` | バージョンを表示する（例：`golem 0.1.0`） |
 
+`golem check` は、原稿に書いた傍注や図版の回り込みが PDF の版面設定に合わない場合も報告する（[root ADR 0516](docs/adr/0516-static-checks-of-pdf-layout-settings.md)）。
+
 命令の引数列と原稿内の式には通常コメント `%%注%%` を書ける（[Golem ADR 0339](./docs/adr/0339-comments-in-arguments-and-manuscript-expressions.md)）。
 たとえば `[f %%理由%% x key=y]` と `[= 1+%%理由%%2]` のコメントは値に入らない。
 既存の原稿で `%%注%%` を引数の値にしていた場合は `"%%注%%"` と書く。

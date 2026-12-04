@@ -1,6 +1,7 @@
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
   ( renderPdfOutputs,
+    renderPdfOutputsWithDiagnostics,
     masterFlowText,
     fitCharacterDiagnostics,
     orphanErrors,
@@ -90,7 +91,11 @@ Producer and the instance ID (docs/adr/0192). The view is lazy: golem
 build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
 renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputs printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
+renderPdfOutputs printed screen = renderPdfOutputsWithDiagnostics printed screen []
+
+-- | Also takes the errors the caller found while reading output settings.
+renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -152,8 +157,8 @@ masterFlowText provider input = case checkedGeometry inp of
 {- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: PdfOutputs -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (nub (declarationErrors printed screen inp), checkedGeometry inp) of
+renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
   ([], Right geom) -> do
@@ -356,33 +361,19 @@ overfullWarnings os =
     let (code, msg) = if inRange then ("G07122", "改行しない範囲が行に収まりません。" <> olMessage o) else ("G07105", olMessage o)
   ]
 
-{- | What a book that declares PDF/A or PDF/UA must meet before its PDF is
-set (docs/adr ADR 0183), in dev and prod alike: an output intent for PDF/A
-(G03113, at the value of pdfa), and for PDF/UA headings that start at
-level 1 and never go two levels deeper (G07103, at the heading). The
-document itself is level 0 before the first heading.
+{- | The order of headings a PDF/UA output requires (root ADR 0183).
+The document itself is level 0 before the first heading.
 -}
 declarationErrors :: Bool -> Maybe (Maybe PdfUaPart) -> PdfInput -> [Diagnostic]
 declarationErrors printed screen inp =
-  [ diagnostic "G03113" Error (valueSpan ["targets", "pdf", "pdfa"]) "PDF/A には [color] の intent が要ります"
-  | printed,
-    isJust pdfA,
-    isNothing (stIntent (piStyle inp))
+  [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> tshow' before <> " から " <> tshow' l)
+  | (printed && isJust pdfUa) || isJust (join screen),
+    let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
+    (before, (l, sp)) <- zip (0 : map fst levels) levels,
+    l > before + 1
   ]
-    <> [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> tshow' before <> " から " <> tshow' l)
-       | -- the PDF/UA of [targets.pdf], or of [targets.pdf-screen] (root ADR 0431)
-         (printed && isJust pdfUa) || isJust (join screen),
-         let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
-         (before, (l, sp)) <- zip (0 : map fst levels) levels,
-         l > before + 1
-       ]
   where
-    project = piProject inp
-    manifest = projectManifest project
-    pdfA = tgPdfA (manifestTargets manifest)
-    pdfUa = tgPdfUa (manifestTargets manifest)
-    fid = projectManifestFile project
-    valueSpan keys = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) keys)
+    pdfUa = tgPdfUa (manifestTargets (projectManifest (piProject inp)))
     tshow' = T.pack . show
 
 -- | Every block in document order, with the blocks inside lists and figures.

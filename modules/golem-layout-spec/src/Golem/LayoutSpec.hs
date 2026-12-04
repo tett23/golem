@@ -34,7 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight
@@ -163,10 +163,10 @@ pageGeometry fid marks style = case stPage style of
         _ -> Left [err "文字の大きさは絶対的な寸法で書いてください"]
       let n = toInteger (gridCharacters grid)
           nLines = toInteger (gridLines grid)
-          cols = toInteger (gridColumns grid)
+          cols = toInteger (styleColumnCount style)
           pitch = dimToSp fs (gridLinePitch grid)
           gap = maybe 0 (dimToSp fs) (gridColumnGap grid)
-          vertical = pageVertical page
+          vertical = styleVertical style
           lineDepth = pitch * fromInteger (nLines - 1) + fs -- across the lines
           cellAdvance = maybe fs (dimToSp fs) (gridCharacterAdvance grid)
           columnLength = cellAdvance * fromInteger (n - 1) + fs -- the final cell ends at its unchanged glyph size (root ADR 0380)

@@ -9447,8 +9447,8 @@ dev と prod の両方でエラーである。
 位置は `pdfa` の値である。
 
 - メッセージ: `PDF/A には [color] の intent が要ります`
-- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset`）。PDF を書くときに、組む前に調べる
-- ADR: [docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md)
+- 段階とモジュール: プロジェクト（golem-evaluate の `Golem.Evaluate`）
+- ADR: [docs/adr/0183](adr/0183-tagged-pdf-and-pdf-a.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -13476,8 +13476,8 @@ LSP は出さない。
 段組みの版面での回り込みの形は決まっていないので、黙って一段組みの形で組まずに止める。
 
 - メッセージ: `段組みの版面では図版を回り込ませられません。wrap を外すか、columns を 1 にしてください`
-- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）
-- ADR: [docs/adr/0018](adr/0018-multi-column-layout.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-typeset の `Golem.Typeset`）
+- ADR: [docs/adr/0018](adr/0018-multi-column-layout.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -13618,8 +13618,8 @@ PDF を書かない。
 位置は傍注の位置である。
 
 - メッセージ: `縦組みの版面では傍注を使えません。脚注に替えてください`
-- 段階とモジュール: レイアウト（golem-layout の `Golem.Layout.Japanese`、golem-typeset の `Golem.Typeset`）
-- ADR: [golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)（[golem-layout ADR 0006](golem-layout/adr/0006-sidenotes.md) と [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md) が条件を定めた）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-layout の `Golem.Layout.Japanese`、golem-typeset の `Golem.Typeset`）
+- ADR: [golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)（[golem-layout ADR 0006](golem-layout/adr/0006-sidenotes.md) と [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md) が条件を定めた）、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -13666,8 +13666,8 @@ PDF を書かない。
 `[sidenotes]` のない横組みの版面で傍注を使った。
 
 - メッセージ: `傍注の領域（style.toml の [sidenotes]）のない版面では傍注を使えません`
-- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）
-- ADR: [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-typeset の `Golem.Typeset`）
+- ADR: [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -13690,8 +13690,8 @@ PDF を書かない。
 これらの行は本文の流れの外にあるので、傍注の高さを決められない。
 
 - メッセージ: `PDF では、脚注の本文と図版のキャプションの中に傍注を置けません`
-- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset`）
-- ADR: [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-typeset の `Golem.Typeset`）
+- ADR: [golem-driver ADR 0006](golem-driver/adr/0006-pdf-sidenotes.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -13928,8 +13928,8 @@ PDF は書く。
 お知らせなので、エラーにも警告にもならず、ビルドの成否に影響しない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
 
 - メッセージ: `ルビの親文字の圏点は PDF では描きません`
-- 段階とモジュール: 出力（golem-driver の `Golem.Driver`、golem-typeset の `Golem.Typeset`）
-- ADR: [golem-driver ADR 0019](golem-driver/adr/0019-pdf-kenten-shapes.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、出力（golem-driver の `Golem.Driver`、golem-typeset の `Golem.Typeset`）
+- ADR: [golem-driver ADR 0019](golem-driver/adr/0019-pdf-kenten-shapes.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -15257,11 +15257,11 @@ PDF をターゲットに含む `golem build` だけで出す。
 回り込むフレームは、マスターページが置くフレームだけである。
 ページを組み終えた後に置く `@frame` のフレームで本文を組み直すと、ページの割り付けが前後してしまうためである。
 位置は `@frame` である。
-PDF をターゲットに含む `golem build` だけで出す。
+PDF を対象とするビルド、`golem check`、PDF ターゲットがあるプロジェクトの LSP で出す。
 
 - メッセージ: `@frame のフレームには wrap = "around" を使えません: <名前>`
-- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset.Flow.Frames`）
-- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-typeset の `Golem.Typeset.Flow.Frames`）
+- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
@@ -15560,12 +15560,13 @@ fit-characters の段落には fill を置けません
 段落スタイルの `fit-characters` を持つ段落（字取りの段落）に `[fill]` を書いた。
 字取りの段落は書記素のあいだに均等に空きを配るので、`[fill]` は置けない。
 `[fill]` は幅 0 で置く。
-段落スタイルを組版の段で解くので、レイアウトの段階で出す。
-[G07144](#g07144) と同じく、PDF をターゲットに含む `golem build` と `golem check` で出し、位置は `[fill]` である。
+原稿に書いた箇所は、静的パスが段落スタイルを解いて検査する。
+PDF を対象とするビルド、`golem check`、PDF ターゲットがあるプロジェクトの LSP で出す。
+位置は `[fill]` である。
 
 - メッセージ: `fit-characters の段落には fill を置けません`
-- 段階とモジュール: レイアウト（golem-typeset の `Golem.Typeset.Flow.Units`）
-- ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.PdfStatic`）、レイアウト（golem-typeset の `Golem.Typeset.Flow.Units`）
+- ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)、[root ADR 0516](adr/0516-static-checks-of-pdf-layout-settings.md)
 
 ### 主な原因
 
