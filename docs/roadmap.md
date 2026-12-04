@@ -61,7 +61,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **diagnostics の判定の近似の監査**：数値による診断の境界と、追加の近似を調べる手順を定めた。 [Golem ADR 0322](adr/0322-check-numeric-diagnostic-boundaries.md)（採択）。
 - **`golem check` が G01012 を二度出す件**：check と HTML ビルドで見出しの各位置を照合する回帰テストを定めた。 [Golem ADR 0323](adr/0323-heading-level-diagnostic-occurrences.md)（採択）。
 - **PDF を書かないエラーのときの前のビルドの PDF**：PDF を書けなかった prod ビルドで、安全な旧 PDF とページ情報を片付ける。 [Golem ADR 0326](adr/0326-discard-stale-pdf-after-build-errors.md)（採択）。
-- **印刷用の PDF の画像の解像度の notice**：印刷用の PDF を組むときに、置いた大きさで求めた画像の実効の解像度が、カラーで 300ppi、グレースケールで 600ppi、二値で 1200ppi を下回れば、画像ごとに notice を出す。今は、golem preflight の G09006 だけが解像度を調べ、そのしきい値はカラーとグレースケールが 150ppi（エラー）と 300ppi（警告）、二値が 600ppi と 1200ppi である（`docs/specifications.md` の「golem preflight」の表）。ビルドで早く気づけるようにするためである。グレースケールのしきい値は preflight の 300ppi と違うので、preflight との関係（コードを分けるか、しきい値をそろえるか）と、PDF の図版の中の画像を数えるかを、着手するときに ADR で決める。
 
 ### フォント、PDF、EPUB の出力
 

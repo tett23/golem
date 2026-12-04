@@ -467,6 +467,8 @@ PDF/X-4 の適合は Golem 自身の検査で確かめているが、入稿す�
 原稿の異体字セレクタ（IVS）は PDF では字形の選択に使い、ToUnicode には基底の文字だけを書く（[golem-pdf ADR 0006](docs/golem-pdf/adr/0006-cid-system-info.md)）。
 
 PDF と同じ `build/pdf/` には、各ページの最初の行が原稿のどのファイルの何行何列から始まるかを LSP の位置で表す `pages.json` も書く。
+
+印刷用 PDF では、直接置いた PNG と JPEG の実効解像度がカラーで 300 ppi、グレースケールで 600 ppi、二値で 1200 ppi 未満なら G07151 で知らせる（[root ADR 0548](docs/adr/0548-report-low-image-resolution-in-print-pdf-builds.md)）。
 エディタが改ページの位置の印を出すためのものである（[docs/adr/0195](./docs/adr/0195-page-start-positions-of-pdf.md)）。
 
 ### diagnostics と終了コード

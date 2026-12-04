@@ -280,10 +280,10 @@ pdfFigureTests =
     testCase "HTML does not read the images: a broken PNG is not G08010" $ do
       (codes, _) <- buildIn Dev [TargetHtml] "@figure images/a.png alt=\"t\"\n" [("images/a.png", BS.take 20 (png False))]
       codes @?= [],
-    testCase "a palette PNG with tRNS is placed with a soft mask, without diagnostics (golem-pdf ADR 0014)" $ withSystemTempDirectory "golem-figure" $ \tmp -> do
+    testCase "a palette PNG with tRNS is placed with a soft mask and a resolution notice (golem-pdf ADR 0014)" $ withSystemTempDirectory "golem-figure" $ \tmp -> do
       writeProject tmp miniManifest (figStyle horizontalStyle) "@figure images/t.png alt=\"t\"\n" [("images/t.png", trnsPalettePng)]
       r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
-      map diagCode (brDiagnostics r) @?= []
+      [(diagCode d, diagSeverity d) | d <- brDiagnostics r] @?= [(DiagnosticCode "G07151", Notice)]
       pdf <- case filter (".pdf" `isSuffixOf`) (brWritten r) of
         [p] -> BS.readFile p
         _ -> assertFailure "no PDF"
@@ -860,7 +860,43 @@ fitFigureTests =
 
 figureWidthTests :: [TestTree]
 figureWidthTests =
-  [ testGroup
+  [ testCase "root ADR 0548 I1, I2, I3: print checks each placement without changing the PDF" $ do
+      let source = T.unlines ["@nonumber", "@figure images/gray.png width=72pt alt=\"low\"", "", "@nonumber", "@figure images/gray.png width=36pt alt=\"high\"", "", "本文。"]
+          files extra = [("manifest.toml", miniManifest <> extra), ("style.toml", withBodyFont horizontalStyle), ("a.gm", TE.encodeUtf8 source), ("images/gray.png", grayPng 599 599)] <> fakeFontFiles
+          imageNotices n = [d | d <- nDiagnostics n, diagCode d == DiagnosticCode "G07151"]
+          targets ts opts = opts {optTargets = Just ts}
+          printOnly = targets [TargetPdf]
+      loud <- buildNotified (files "") printOnly
+      [(diagSeverity d, lookup "ppi" (diagFacts d), lookup "limit" (diagFacts d)) | d <- imageNotices loud] @?= [(Notice, Just (FactInt 599), Just (FactInt 600))]
+      assertBool "print output" (any ((".pdf" `isSuffixOf`) . fst) (nOutputs loud))
+      quiet <- buildNotified (files "\n[diagnostics]\nsilence-notices = [\"G07151\"]\n") printOnly
+      imageNotices quiet @?= []
+      let streams n = mapM (inflateAll . snd) (filter ((".pdf" `isSuffixOf`) . fst) (nOutputs n))
+      streams loud >>= \expected -> streams quiet >>= (@?= expected)
+      hidden <- buildNotified (files "") (\opts -> (printOnly opts) {optNoNotices = True})
+      nOutputs hidden @?= nOutputs loud
+      screen <- buildNotified (files "") (targets [TargetPdfScreen])
+      imageNotices screen @?= []
+      assertBool "screen output" (any ((".pdf" `isSuffixOf`) . fst) (nOutputs screen))
+      both <- buildNotified (files "") (targets [TargetPdf, TargetPdfScreen])
+      imageNotices both @?= imageNotices loud,
+    testCase "root ADR 0548 I1: color, gray and bilevel images use their own boundary" $
+      forM_ [(8, 2, 300), (8, 0, 600), (1, 0, 1200)] $ \(bits, color, limit) ->
+        forM_ [limit - 1, limit, limit + 1] $ \pixels -> do
+          let src = "@nonumber\n@figure images/x.png width=72pt alt=\"x\"\n\n本文。\n"
+              bytes = solidPng bits color pixels pixels
+              files = [("manifest.toml", miniManifest), ("style.toml", withBodyFont horizontalStyle), ("a.gm", TE.encodeUtf8 src), ("images/x.png", bytes)] <> fakeFontFiles
+          result <- buildNotified files (\o -> o {optTargets = Just [TargetPdf]})
+          assertBool (show (map diagCode (nDiagnostics result))) (any ((".pdf" `isSuffixOf`) . fst) (nOutputs result))
+          let ppis = [lookup "ppi" (diagFacts d) | d <- nDiagnostics result, diagCode d == DiagnosticCode "G07151"]
+          ppis @?= [Just (FactInt (toInteger pixels)) | pixels < limit],
+    testCase "root ADR 0548 I1: a frame is checked at its fitted image size" $ do
+      let style = horizontalStyle <> "\n[frames.photo]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"72pt\"\nheight = \"72pt\"\nfit = \"fit-content\"\n"
+          src = "@frame photo\n  @figure images/frame.png alt=\"frame\"\n\n本文。\n"
+          files = [("manifest.toml", miniManifest), ("style.toml", withBodyFont style), ("a.gm", TE.encodeUtf8 src), ("images/frame.png", grayPng 599 599)] <> fakeFontFiles
+      result <- buildNotified files (\o -> o {optTargets = Just [TargetPdf]})
+      [lookup "ppi" (diagFacts d) | d <- nDiagnostics result, diagCode d == DiagnosticCode "G07151"] @?= [Just (FactInt 599)],
+    testGroup
       "the size"
       [ testCase "horizontal: width=10zw is 10 characters along the lines, its height in proportion, with no G07039" $ do
           (_, pl) <- layoutOk (horizontal20 "left" 20) (fig "wide" " width=10zw" "") boxes
@@ -1087,12 +1123,18 @@ turnedParts style source = do
 
 -- | A grey PNG of w by h pixels, 8 bits; readImage does not check the CRC.
 grayPng :: Int -> Int -> BS.ByteString
-grayPng w h =
+grayPng = solidPng 8 0
+
+-- | A zero-filled grayscale or RGB PNG, including one-bit grayscale.
+solidPng :: Word8 -> Word8 -> Int -> Int -> BS.ByteString
+solidPng bits color w h =
   BS.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-    <> chunk "IHDR" (be32 w <> be32 h <> BS.pack [8, 0, 0, 0, 0])
-    <> chunk "IDAT" (BL.toStrict (Z.compress (BL.fromStrict (BS.pack (concat (replicate h (0 : replicate w 0)))))))
+    <> chunk "IHDR" (be32 w <> be32 h <> BS.pack [bits, color, 0, 0, 0])
+    <> chunk "IDAT" (BL.toStrict (Z.compress (BL.fromStrict (BS.pack (concat (replicate h (replicate (1 + rowBytes) 0)))))))
     <> chunk "IEND" ""
   where
+    channels = if color == 2 then 3 else 1
+    rowBytes = (w * channels * fromIntegral bits + 7) `div` 8
     be32 :: Int -> BS.ByteString
     be32 n = BS.pack [fromIntegral (n `shiftR` s) | s <- [24, 16, 8, 0 :: Int]]
     chunk name d = be32 (BS.length d) <> name <> d <> be32 0

@@ -1,6 +1,6 @@
 # ADR 0548: 印刷用 PDF のビルドで画像の実効解像度を知らせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

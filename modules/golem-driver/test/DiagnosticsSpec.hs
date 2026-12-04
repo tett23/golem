@@ -1,5 +1,6 @@
 module DiagnosticsSpec (explainTests, noticeTests, projectDiagnosticTests, readingTests, evalDiagnosticTests, outputDiagnosticTests) where
 
+import Codec.Picture qualified as Image
 import Control.Monad (filterM, forM, forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -150,7 +151,10 @@ everyNoticeProjects =
         ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[composition]\nkeep-parts = \"page\"\n")),
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
-        <> fakeFontFiles
+        <> fakeFontFiles,
+    \extra ->
+      noticeProject extra "@nonumber\n@figure images/low.png width=72pt alt=\"low\"\n"
+        <> [("images/low.png", BS.toStrict (Image.encodePng (Image.generateImage (\_ _ -> 128 :: Image.Pixel8) 2 2)))]
   ]
   where
     -- five lines of 12 characters, a paragraph style with rules, and a zero indent of table (G03100)
