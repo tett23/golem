@@ -58,5 +58,16 @@ combiningTests =
       testCase "a ruby base of one base and its combining character is mono ruby" $ do
         let ruby segs = [boxKind c | Box _ c <- fst (composeInlines (defaultComposeEnv fs) [IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp b] r Nothing IR.defaultRubyOptions) | (b, r) <- segs])]
         ruby [("e\x301", "x")] @?= [KindRuby]
-        ruby [("e\x301", "x"), ("a", "y")] @?= [KindRuby, KindRuby]
+        ruby [("e\x301", "x"), ("a", "y")] @?= [KindRuby, KindRuby],
+      testCase "root ADR 0549 I4: a selected ZWJ emoji stays in one box" $ do
+        let emoji = "\x1f469\x200d\x1f469\x200d\x1f467\x200d\x1f466"
+            env =
+              (defaultComposeEnv fs)
+                { ceUnicodeFont = Just (\_ -> (== emoji)),
+                  ceWordAdvance = \_ text -> if text == emoji then 3 / 2 else 1
+                }
+            source = "あ" <> emoji <> "い"
+            boxes e = [(w, bcText c, boxKind c) | Box w c <- compose e source]
+        drop 1 (take 2 (boxes env)) @?= [(Sp (unSp fs * 3 `div` 2), emoji, KindText)]
+        drop 1 (take 2 (boxes env {ceVertical = True, ceCellRatio = 2})) @?= [(fs, emoji, KindUpright)]
     ]

@@ -99,7 +99,7 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -308,11 +308,18 @@ buildCore inMemory opts0 = do
       -- without code in the book, the role code is not used (golem-driver ADR 0017)
       let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
           locals = Map.elems (localStylesOf e)
+          present = (`Map.notMember` missing)
+          presentFonts fr =
+            fr
+              { frJa = mfilter present (frJa fr),
+                frLatin = mfilter present (frLatin fr),
+                frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
+              }
       -- G08019: CFF2 fonts, which the PDF cannot embed (golem-font ADR 0003), and G08110, G08111, G08112:
       -- instances that are not in their fonts (Golem ADR 0358); golem check reports them too
       cff2Diags <-
         if pdfAny
-          then pdfFontDiagnostics (optFiles opts) diagFid [(r, fr {frJa = mfilter (`Map.notMember` missing) (frJa fr), frLatin = mfilter (`Map.notMember` missing) (frLatin fr)}) | (r, fr) <- pdfFontRoles fileStyle locals]
+          then pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles fileStyle locals]
           else pure []
       -- G03284: files of the same name and other bytes under fonts/, for the targets that embed the fonts (root ADR 0433)
       let declared = manifestTargets (projectManifest project)
@@ -560,8 +567,9 @@ missingStyleFiles files style = do
 
 -- | The files style.toml names: the fonts of every role, their license documents (root ADR 0433), then the output intent.
 styleFilePaths :: Style -> [FilePath]
-styleFilePaths style = nub (map snd (fontFiles style) <> licenses <> maybe [] pure (stIntent style))
+styleFilePaths style = nub (map snd (fontFiles style) <> unicodeFonts <> licenses <> maybe [] pure (stIntent style))
   where
+    unicodeFonts = [ufFont rule | fr <- Map.elems (stFonts style), rule <- frUnicodeFonts fr]
     licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr]]
 
 {- | The files HTML and EPUB copy to fonts/ when they embed the fonts (root
@@ -646,7 +654,11 @@ pdfFontRoles style locals = [(r, fr) | r <- usedRoles style locals, Just fr <- [
 
 -- | The font files of the roles the PDF uses.
 pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
-pdfFontPaths style locals = [p | r <- usedRoles style locals, Just (FontRole {frJa = ja, frLatin = la}) <- [Map.lookup r (stFonts style)], Just p <- [ja, la]]
+pdfFontPaths style locals =
+  [ p
+  | (_, fr) <- pdfFontRoles style locals,
+    p <- catMaybes [frJa fr, frLatin fr] <> map ufFont (frUnicodeFonts fr)
+  ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
 trim line and the bleed line would be drawn on top of each other. Only when

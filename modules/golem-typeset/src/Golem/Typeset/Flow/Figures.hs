@@ -92,6 +92,8 @@ import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Unicode.FontMatch (isEmojiCluster)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import System.FilePath (takeBaseName)
 
 -- | O: the widths of the lists around a unit (golem-driver ADR 0013).
@@ -689,8 +691,27 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
          in [(T.take (e - c) (T.drop c r), sum [toSp (shAdvance x) | x <- gs, shCluster x == c]) | (c, e) <- zip starts ends]
       s = toSp (lfAdvance fonts (side True) ' ')
       pad = codePadding st size
+      -- Keep a selected grapheme in one code atom when the usual script
+      -- runs would divide it. Selected emoji are upright in vertical code.
+      atomsForTokens
+        | Just matches <- unicodeFontMatcher fonts =
+            let singleAtom t = case codeAtoms shape t of
+                  [AGlyph token _ _ _] -> token == t
+                  _ -> False
+                keepWhole t = matches lk t && (isEmojiCluster t || (T.length t > 1 && not (singleAtom t)))
+                atom color t
+                  | [_] <- graphemeClusters t,
+                    keepWhole t,
+                    Just (c, _) <- T.uncons t =
+                      let ordinary = shapingForFonts fonts vertical lk c
+                          emoji = isEmojiCluster t
+                          shaping = if emoji then ordinary {shVertical = vertical} else ordinary
+                       in [AGlyph t (toSp (lfWordAdvance fonts shaping t)) (not emoji && lookClass lk c == Western) color]
+                  | otherwise = codeAtomsColored shape [(color, t)]
+             in concatMap (\(color, t) -> concatMap (atom color) (unicodeFontUnits keepWhole (: []) t))
+        | otherwise = codeAtomsColored shape
       -- a text on one row, from 0, and its width
-      oneRow t = concatMap crPieces (take 1 (layoutCodeLine s (10 ^ (12 :: Int)) (codeAtoms shape t)))
+      oneRow t = concatMap crPieces (take 1 (layoutCodeLine s (10 ^ (12 :: Int)) (atomsForTokens [(Nothing, t)])))
       endOf ps = case reverse ps of
         (p : _) -> cpOffset p + cpWidth p
         [] -> 0
@@ -717,7 +738,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
             length tls == length ls ->
               [[(kind >>= (`Map.lookup` cdColors cs), t) | (kind, t) <- tl] | tl <- tls]
         _ -> [[(Nothing, clText l)] | l <- ls]
-      atomsOf = map (codeAtomsColored shape) tokens
+      atomsOf = map atomsForTokens tokens
       laid = map (layoutCodeLine s avail) atomsOf
       marksOf ns = oneRow (T.intercalate " " (map circled ns))
       -- the callouts: at one column when every line fits them, else after each line

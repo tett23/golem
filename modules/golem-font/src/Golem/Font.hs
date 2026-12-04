@@ -47,6 +47,7 @@ module Golem.Font
     glyphVerticalOrigin,
     GlyphMetrics (..),
     glyphMetrics,
+    glyphHasOutline,
     glyphCid,
     subsetFont,
     subsetTag,
@@ -326,14 +327,21 @@ data GlyphMetrics = GlyphMetrics
 
 -- | Metrics from FreeType, in font units.
 glyphMetrics :: Font -> Int -> Maybe GlyphMetrics
-glyphMetrics f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
-  allocaArray 6 $ \arr -> do
+glyphMetrics f gid = fst <$> glyphData f gid
+
+-- | Whether the glyph has a nonempty outline for monochrome drawing.
+glyphHasOutline :: Font -> Int -> Bool
+glyphHasOutline f gid = maybe False snd (glyphData f gid)
+
+glyphData :: Font -> Int -> Maybe (GlyphMetrics, Bool)
+glyphData f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+  allocaArray 7 $ \arr -> do
     r <- c_metrics p (fromIntegral gid) arr
     if r /= 0
       then pure Nothing
       else do
-        [h, v, x0, y0, x1, y1] <- map fromIntegral <$> peekArray 6 arr
-        pure (Just (GlyphMetrics h v (x0, y0, x1, y1)))
+        [h, v, x0, y0, x1, y1, outline] <- map fromIntegral <$> peekArray 7 arr
+        pure (Just (GlyphMetrics h v (x0, y0, x1, y1), outline /= (0 :: Int)))
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the
 PDF with Identity encodings); the glyph id in any other font, and for a

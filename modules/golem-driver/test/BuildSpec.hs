@@ -35,7 +35,7 @@ import Golem.TestSupport.Skipped (Skips, countSkipped)
 import Golem.Typeset (CodeInfo (..), PartLine (..), PdfLayout (..), instanceIdInputs, producer)
 import Golem.Typeset.Flow.Heads (numberedTitleWith, runningHeadLinesWith)
 import Support
-import System.Directory (copyFile, createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
+import System.Directory (copyFile, createDirectoryIfMissing, createFileLink, doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
@@ -314,7 +314,48 @@ styleFileTests =
         codeSeverities r @?= [(DiagnosticCode "G03010", Warning)]
   ]
     <> outsideFileTests
+    <> unicodeFontFileTests
     <> newTemplateTests
+
+unicodeFontFileTests :: [TestTree]
+unicodeFontFileTests =
+  [ testCase "root ADR 0549 A3: missing alternate fonts only stop PDF targets and their checks" $
+      withStyleProject (styleWith "fonts/missing.otf") files $ \tmp -> do
+        forM_ [(t, check) | t <- [TargetPdf, TargetPdfScreen], check <- [False, True]] $ \(t, check) -> do
+          r <- build (defaultOptions tmp) {optTargets = Just [t], optCheckOnly = check, optFonts = fakeProvider}
+          codeSeverities r @?= [(DiagnosticCode "G08002", Error)]
+          brWritten r @?= []
+        web <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub, TargetText], optFonts = fakeProvider}
+        codeSeverities web @?= []
+        writeFiles tmp [("fonts/missing.otf", "unused web font")]
+        present <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optFonts = fakeProvider}
+        codeSeverities present @?= []
+        doesFileExist (tmp </> "build/html/fonts/missing.otf") >>= assertBool "the alternate font is not copied" . not,
+    testCase "root ADR 0549 A3: alternate fonts outside the project are rejected for every target" $ do
+      withStyleProject (styleWith "../outside.otf") files $ \tmp -> do
+        forM_ (TargetPdfScreen : allTargets) $ \t ->
+          build (defaultOptions tmp) {optTargets = Just [t], optFonts = fakeProvider} >>= assertOutside "../outside.otf"
+        build (defaultOptions tmp) {optTargets = Just allTargets, optCheckOnly = True, optFonts = fakeProvider} >>= assertOutside "../outside.otf"
+      withSystemTempDirectory "golem-unicode-outside" $ \outside -> do
+        BS.writeFile (outside </> "outside.otf") "fake font"
+        withStyleProject (styleWith "fonts/link.otf") files $ \tmp -> do
+          createFileLink (outside </> "outside.otf") (tmp </> "fonts/link.otf")
+          forM_ (TargetPdfScreen : allTargets) $ \t ->
+            build (defaultOptions tmp) {optTargets = Just [t], optFonts = fakeProvider} >>= assertOutside "fonts/link.otf",
+    testCase "root ADR 0549 A3: the unused role's missing alternate is not required by PDF" $
+      withStyleProject (horizontalStyle <> fakeBody <> "\n[fonts.unused]\nunicode-fonts = [{match = ['emoji'], font = 'fonts/missing.otf'}]\n") fakeFontFiles $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        codeSeverities r @?= []
+  ]
+  where
+    styleWith path =
+      horizontalStyle
+        <> fakeBody
+        <> "ja-license = 'fonts/OFL.txt'\n"
+        <> "unicode-fonts = [{match = ['emoji'], font = '"
+        <> path
+        <> "'}]\n"
+    files = ("fonts/OFL.txt", "OFL") : fakeFontFiles
 
 {- | A path of style.toml outside the project is one G03279 error for that
 path, for every target and profile, with neither G03010 nor G08002 (root ADR 0421 I2).

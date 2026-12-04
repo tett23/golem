@@ -11,6 +11,8 @@ module Golem.Layout.Japanese
     isVariationSelector,
     isExtending,
     clusters,
+    unicodeFontUnits,
+    rubyBaseUnits,
     ComposeEnv (..),
     SidenoteMarker (..),
     defaultComposeEnv,
@@ -86,6 +88,7 @@ import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Types (Dim (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
 import Golem.Unicode.CharClass
+import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | The class of a character in a look: of the language of its span
@@ -143,6 +146,8 @@ data ComposeEnv = ComposeEnv
     ceCellRatio :: !Rational,
     -- | advance of a Latin word in a look, in em, as shaped (kerning, ligatures)
     ceWordAdvance :: Look -> Text -> Rational,
+    -- | Whether a Unicode font rule applies to a cluster in this look (root ADR 0549).
+    ceUnicodeFont :: Maybe (Look -> Text -> Bool),
     {- | advance of one character of a Latin word in the font the word is
     set in, alone (no tracking, no kerning), in em: the base of its
     protrusion (docs/adr/0222)
@@ -268,6 +273,7 @@ defaultComposeEnv fs =
       ceAdvance = const defaultAdvance,
       ceCellRatio = 1,
       ceWordAdvance = const (sum . map defaultAdvance . T.unpack),
+      ceUnicodeFont = Nothing,
       ceWordCharAdvance = \_ _ -> defaultAdvance,
       ceKern = \_ _ _ -> 0,
       ceVertical = False,
@@ -925,7 +931,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                   Just t <- ceCiteLink env sp key ->
                     let LeafState m c sn = s
                         (s', after) = freshLeaf (LeafState (m + 1) c sn)
-                        here = [(m, src, p) | (src, p) <- at sp (textPieces lk {lkLink = Just t} text)]
+                        here = [(m, src, p) | (src, p) <- at sp (textPiecesFor env lk {lkLink = Just t} text)]
                         (s'', ns, ps) = go s' rest
                      in (s'', NodeLink t [Text sp text] [NodeLeaf m] : after : ns, here <> ps)
               piece : rest ->
@@ -1130,7 +1136,7 @@ piecesOf :: ComposeEnv -> Inline -> [(Sourced, Piece)]
 piecesOf env inl = case inl of
   Text sp t ->
     let offs = ceSourceAt env sp t
-     in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at'), p) | (at', p) <- textPiecesWith (ceTextEdges env) lk t]
+     in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at'), p) | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t]
   Color _ _ xs -> restyled xs
   CharStyle _ _ xs -> restyled xs
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
@@ -1148,7 +1154,7 @@ piecesOf env inl = case inl of
   Kenten _ sh xs -> piecesAll env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   Ruby sp _ a -> rubyRunPieces env [(sp, a)]
   Tcy sp content -> at sp (tcyPieces env content)
-  Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPieces lk t)
+  Upright sp t -> at sp (if ceVertical env then [PBox lk u KindUpright (L.zwToSp (lkSize lk) (ceCellRatio env)) | u <- graphemeClusters t] else textPiecesFor env lk t)
   Warichu sp t ->
     let half = lk {lkSize = L.zwToSp (lkSize lk) (1 % 2)}
         measure text = sum [L.zwToSp (lkSize half) (ceWordAdvance env half u) + tracking half | u <- graphemeClusters text]
@@ -1162,10 +1168,10 @@ piecesOf env inl = case inl of
         digits = case pageLabelInlines sp label of
           [Number _ n _] -> case ceRefPageNumbers env of
             Just v | ceVertical env -> numberPieces env {ceVerticalNumbers = v} n Nothing
-            _ -> textPieces lk (renderIRNumber n)
-          is -> textPieces lk (T.concat [t | Text _ t <- is])
+            _ -> textPiecesFor env lk (renderIRNumber n)
+          is -> textPiecesFor env lk (T.concat [t | Text _ t <- is])
      in at sp (PAnchor (`AnchorPageRef` l) : digits)
-  Ref sp _ l -> at sp (textPieces lk l)
+  Ref sp _ l -> at sp (textPiecesFor env lk l)
   Deferred {} -> []
   -- a mark is set in the character style of [notes] mark-style (docs/adr/0177)
   Note sp n lbl body ->
@@ -1306,6 +1312,9 @@ joinedDashes = "\x2014\x2015"
 textPieces :: Look -> Text -> [Piece]
 textPieces lk = map snd . textPiecesAt lk
 
+textPiecesFor :: ComposeEnv -> Look -> Text -> [Piece]
+textPiecesFor env lk = map snd . textPiecesWith (Just env) (False, False) lk
+
 {- | The pieces of the pieces of the mark of a citation: the pieces of their
 text joined, as other text, the space between the label of each locator
 and its value held (docs/adr/0277): a line does not break at it.
@@ -1323,7 +1332,7 @@ citeTextPieces env lk pieces = case break special pieces of
     special CiteLocatorFormatted {} = True
     special (CiteNoteNumber target numberInBook _ _) = isJust (ceCiteNoteRefOf env target numberInBook)
     special _ = False
-    ordinary plain = [hold (at' 0) p | (at', p) <- textPiecesAt lk (citationText plain)]
+    ordinary plain = [hold (at' 0) p | (at', p) <- textPiecesWith (Just env) (False, False) lk (citationText plain)]
       where
         held = IntSet.fromList (concat (snd (mapAccumL place 0 plain)))
         place i piece = case piece of
@@ -1433,17 +1442,17 @@ and each soft hyphen that will not be a break leaves a piece of no items
 that says why ('PShy'), at the end.
 -}
 textPiecesAt :: Look -> Text -> [(Int -> Int, Piece)]
-textPiecesAt = textPiecesWith (False, False)
+textPiecesAt = textPiecesWith Nothing (False, False)
 
 {- | 'textPiecesAt' with the edges of the text (docs/adr ADR 0283): whether
 the nearest characters before it and after it in the paragraph are Latin.
 -}
-textPiecesWith :: (Bool, Bool) -> Look -> Text -> [(Int -> Int, Piece)]
-textPiecesWith edges lk t
-  | not (T.any (== softHyphen) t) = [((i +), p) | (i, p) <- strippedPieces lk edges [] t]
+textPiecesWith :: Maybe ComposeEnv -> (Bool, Bool) -> Look -> Text -> [(Int -> Int, Piece)]
+textPiecesWith env edges lk t
+  | not (T.any (== softHyphen) t) = [((i +), p) | (i, p) <- strippedPieces env lk edges [] t]
   | otherwise = place orphans pieces
   where
-    pieces = strippedPieces lk edges shys stripped
+    pieces = strippedPieces env lk edges shys stripped
     noteOf = IntMap.fromList notes
     -- the soft hyphens of a word: those from before its first character to after its last
     attachedTo i w = [j | (n, j) <- shys, n >= i, n <= i + T.length w]
@@ -1483,7 +1492,7 @@ softHyphenNotes lk edges shys stripped
         Just note <- [maybe (Just orphan) (\(start, w) -> roleNote (shyRole lk w (pos - start))) (wordAt pos)]
       ]
   where
-    words' = [(i, w) | (i, PWord _ w _ _) <- strippedPieces lk edges [] stripped]
+    words' = [(i, w) | (i, PWord _ w _ _) <- strippedPieces Nothing lk edges [] stripped]
     -- the word a soft hyphen is in, before its first character or after its last
     wordAt pos = listToMaybe [(i, w) | (i, w) <- words', pos >= i, pos <= i + T.length w]
     orphan = if unbreakable lk then ShyInUnbreakable else ShyNotBetweenLetters
@@ -1548,17 +1557,19 @@ softHyphenCuts lk word shys
 first character in it, the soft hyphens given in the words they are in,
 the edges of the text given (docs/adr ADR 0283).
 -}
-strippedPieces :: Look -> (Bool, Bool) -> [(Int, Int)] -> Text -> [(Int, Piece)]
-strippedPieces lk (edgeBefore, edgeAfter) shys t
+strippedPieces :: Maybe ComposeEnv -> Look -> (Bool, Bool) -> [(Int, Int)] -> Text -> [(Int, Piece)]
+strippedPieces env lk (edgeBefore, edgeAfter) shys t
   | breaksAsCode lk = codePieces lk t
   | otherwise = joinDashes (go (zip3 offsets units latinish))
   where
     {- the units of the text: a base character and the combining characters
     after it, variation selectors among them (golem-pdf ADR 0006,
     golem-driver ADR 0036); the classes come from the base characters -}
-    units = [(T.head u, T.tail u) | u <- clusters t]
-    offsets = scanl (\n (_, marks) -> n + 1 + T.length marks) 0 units
-    cs = map fst units
+    units = case env >>= ceUnicodeFont of
+      Nothing -> [(u, False) | u <- clusters t]
+      Just chosen -> [(u, chosen lk u) | u <- unicodeFontUnits (chosen lk) clusters t]
+    offsets = scanl (\n (u, _) -> n + T.length u) 0 units
+    cs = map (T.head . fst) units
     -- in a language span, the characters of both scripts are of its language (docs/adr ADR 0187)
     isLatinWordChar = latinWordChar lk
     -- outside a span, quotation marks, apostrophes, hyphens and dashes join a
@@ -1567,8 +1578,9 @@ strippedPieces lk (edgeBefore, edgeAfter) shys t
     -- ends of the text in the run of the characters of the paragraph (docs/adr ADR 0283)
     isJoiner c = isNothing (lkLang lk) && isJoinerCharacter c
     latinish =
-      [ isLatinWordChar c || (isJoiner c && (side edgeBefore (reverse before) || side edgeAfter after))
-      | (i, c) <- zip [0 :: Int ..] cs,
+      [ not (selected && (isEmojiCluster u || length (take 2 (clusters u)) > 1))
+          && (isLatinWordChar c || (isJoiner c && (side edgeBefore (reverse before) || side edgeAfter after)))
+      | (i, ((u, selected), c)) <- zip [0 :: Int ..] (zip units cs),
         let before = take i cs
             after = drop (i + 1) cs
       ]
@@ -1576,15 +1588,24 @@ strippedPieces lk (edgeBefore, edgeAfter) shys t
       (c : _) -> isLatinWordChar c
       [] -> edge
     go [] = []
-    go ((i, (c, marks), l) : rest)
-      | c == ' ' = (i, PSpace lk False) : go (dropWhile (\(_, (b, _), _) -> b == ' ') rest)
+    go ((i, (u, selected), l) : rest)
+      | selected,
+        isEmojiCluster u,
+        Just e <- env =
+          let (kind, w)
+                | ceVertical e = (KindUpright, lkSize lk)
+                | otherwise = (KindText, L.zwToSp (lkSize lk) (ceWordAdvance e lk u))
+           in (i, PBox lk u kind w) : go rest
+      | c == ' ' = (i, PSpace lk False) : go (dropWhile (\(_, (v, _), _) -> T.isPrefixOf " " v) rest)
       | l =
-          let (w, rest') = span (\(_, _, latin) -> latin) ((i, (c, marks), l) : rest)
-              word = T.concat [T.cons b m | (_, (b, m), _) <- w]
+          let (w, rest') = span (\(_, _, latin) -> latin) ((i, (u, selected), l) : rest)
+              word = T.concat [v | (_, (v, _), _) <- w]
               -- the soft hyphens before its first character to after its last (docs/adr ADR 0272)
               inWord = [p - i | (p, _) <- shys, p >= i, p <= i + T.length word]
            in (i, PWord lk word inWord Nothing) : go rest'
-      | otherwise = (i, PChar lk c marks) : go rest
+      | otherwise = (i, PChar lk c (T.tail u)) : go rest
+      where
+        c = T.head u
     -- two or more dashes in a row, without combining characters, are one piece (docs/adr ADR 0172)
     joinDashes = \case
       (i, p) : rest
@@ -1594,8 +1615,31 @@ strippedPieces lk (edgeBefore, edgeAfter) shys t
       x : rest -> x : joinDashes rest
       [] -> []
     dash = \case
-      PChar _ c marks | T.null marks, c `elem` joinedDashes -> Just c
+      PChar _ c marks
+        | T.null marks,
+          c `elem` joinedDashes,
+          not (usesUnicodeFont env lk (T.singleton c)) ->
+            Just c
       _ -> Nothing
+
+{- | Keep selected clusters whole, using the legacy splitter on each
+contiguous part of the text outside those clusters (root ADR 0549).
+-}
+unicodeFontUnits :: (Text -> Bool) -> (Text -> [Text]) -> Text -> [Text]
+unicodeFontUnits chosen split = go . graphemeClusters
+  where
+    go [] = []
+    go gs = case break chosen gs of
+      (before, []) -> split (T.concat before)
+      (before, g : rest) -> split (T.concat before) <> (g : go rest)
+
+usesUnicodeFont :: Maybe ComposeEnv -> Look -> Text -> Bool
+usesUnicodeFont env = fromMaybe (\_ _ -> False) (env >>= ceUnicodeFont)
+
+fontUnits :: ComposeEnv -> Look -> (Text -> [Text]) -> Text -> [Text]
+fontUnits env lk split = case ceUnicodeFont env of
+  Nothing -> split
+  Just chosen -> unicodeFontUnits (chosen lk) split
 
 {- | The text of code (golem-driver ADR 0017): spaces as breaks of a fixed
 width (golem-layout ADR 0017), a
@@ -1620,7 +1664,7 @@ tcyText (TcyNumber q) = renderIRNumber q
 -- The same visible text and look always use the same TCY box factory.
 tcyPieces :: ComposeEnv -> TcyContent -> [Piece]
 tcyPieces env content = case content of
-  TcyNumber _ | not (ceVertical env) -> textPieces look value
+  TcyNumber _ | not (ceVertical env) -> textPiecesFor env look value
   _ -> [PBox look value KindTcy (lkSize look)]
   where
     look = ceLook env
@@ -1631,11 +1675,11 @@ numberPieces env q style
   | denominator q /= 1 =
       if ceVertical env && (style == Just StyleTcy || (isNothing style && ceVerticalNumbers env == VerticalFixed StyleTcy))
         then tcyPieces env (TcyNumber q)
-        else textPieces lk (renderIRNumber q)
-  | not (ceVertical env) = textPieces lk (T.pack (show n))
+        else textPiecesFor env lk (renderIRNumber q)
+  | not (ceVertical env) = textPiecesFor env lk (T.pack (show n))
   | otherwise = case fromMaybe (verticalStyleOf (ceVerticalNumbers env) n) style of
-      StyleKanji -> textPieces lk (kanji n)
-      StyleKanjiDigits -> textPieces lk (kanjiDigits n)
+      StyleKanji -> textPiecesFor env lk (kanji n)
+      StyleKanjiDigits -> textPiecesFor env lk (kanjiDigits n)
       StyleTcy -> tcyPieces env (TcyNumber q)
   where
     n = numerator q
@@ -1719,7 +1763,10 @@ baseChars env lk inl = case inl of
   _ -> []
   where
     -- a base character with its combining characters is one base (golem-driver ADR 0036)
-    each t = [(u, lk) | u <- clusters t]
+    each t = [(u, positioned u) | u <- fontUnits env lk clusters t]
+    positioned u = case clusters u of
+      _ : _ : _ -> lk {lkRubyBaseLength = Just (T.length u)}
+      _ -> lk
     inner = concatMap (baseChars env (ceRestyle env lk (withRuby inl)))
 
 -- | An inline without ruby as an inline: the 'Ruby' constructor cannot occur.
@@ -1850,14 +1897,29 @@ ADR 0507).
 -}
 baseAdvances :: ComposeEnv -> Look -> [Look] -> Text -> [Sp]
 baseAdvances env lk looks base =
-  let units = clusters base
-      ls = zipWith const (looks <> repeat lk) units
-   in trackInside (baseGaps (ceRuby env) (map lkSize ls)) (zipWith unit ls units)
+  let units = rubyBaseUnits lk looks base
+   in trackInside (baseGaps (ceRuby env) (map (lkSize . snd) units)) [unit l u | (u, l) <- units]
   where
     -- a base character and its combining characters, shaped together (golem-driver ADR 0036)
-    unit l u = case T.unpack u of
-      [c] -> advance env l c
-      _ -> L.zwToSp (lkSize l) (ceWordAdvance env l u)
+    unit l u
+      | ceVertical env, isEmojiCluster u, usesUnicodeFont (Just env) l u = lkSize l
+      | otherwise = case T.unpack u of
+          [c] -> advance env l c
+          _ -> L.zwToSp (lkSize l) (ceWordAdvance env l u)
+
+-- | Recover the positioned base units and the look of each one.
+rubyBaseUnits :: Look -> [Look] -> Text -> [(Text, Look)]
+rubyBaseUnits lk looks base = go (looks <> repeat lk) base
+  where
+    go (look : rest) t
+      | Just (c, after) <- T.uncons t =
+          let (unit, remaining) = case lkRubyBaseLength look of
+                Just n -> T.splitAt n t
+                Nothing
+                  | isSpace c || isExtending c -> (T.singleton c, after)
+                  | otherwise -> let (marks, more) = T.span isExtending after in (T.cons c marks, more)
+           in (unit, look) : go rest remaining
+    go _ _ = []
 
 -- | Whether a look is of superscript or subscript (docs/adr/0269).
 isScript :: Look -> Bool
@@ -1950,9 +2012,17 @@ as drawn, with the tracking of that look between two of them (root ADR
 0507).
 -}
 readingAdvances :: ComposeEnv -> Look -> Maybe Text -> [Sp]
-readingAdvances env lk = maybe [] (\t -> trackInside (clusterGaps (tracking r) t) (map (advance env r) (T.unpack t)))
+readingAdvances env lk = maybe [] reading
   where
     r = readingLook lk
+    reading t =
+      let units = fontUnits env r (map T.singleton . T.unpack) t
+       in trackInside (unitGaps (tracking r) t units) (map width units)
+    width u
+      | ceVertical env, isEmojiCluster u, usesUnicodeFont (Just env) r u = lkSize r
+      | otherwise = case T.unpack u of
+          [c] -> advance env r c
+          _ -> L.zwToSp (lkSize r) (ceCellRatio env * ceWordAdvance env r u)
 
 {- | The items of a piece between its neighbours, given whether the boxes
 of a Latin word right before it have a character before a run of hyphens
@@ -2001,7 +2071,10 @@ itemsFor env lead prev p next = case p of
         [Penalty 0 infPenalty NoHyphen | held || (not (lkCode lk) && (isScript lk || maybe False (maybe False isScript . pieceLook) next))] <> [space]
   -- a tate-chu-yoko is one box from outside: the tracking after it, given back at the line end (docs/adr/0370)
   PBox lk t kind w ->
-    let extra = if kind `elem` [KindTcy, KindUpright] then tracking lk else 0
+    let extra =
+          if kind `elem` [KindTcy, KindUpright] || (kind == KindText && isEmojiCluster t && usesUnicodeFont (Just env) lk t)
+            then tracking lk
+            else 0
         end = if kind == KindUpright then lkSize lk - w else 0
      in [Box (w + extra) (BoxContent t False 0 0 (fromEnum kind) lk 0 (end - extra) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   PWarichu lk a b w ->
@@ -2034,8 +2107,8 @@ itemsFor env lead prev p next = case p of
                       | Just (punctWidth, offset) <- narrowPunctuation cls (lkSize lk') (advance env lk' c) = if before then punctWidth - offset - advance env lk' c else offset
                       | otherwise = L.zwToSp (lkSize lk') (if before then post else pre)
                  in min (rsOverhang style) room
-          Just (PRuby lk' _ b ls Nothing) -> case (if before then reverse else id) (zip (map T.head (clusters b)) (ls <> repeat lk')) of
-            (c, lc) : _ | isKanaClass (charClass c) -> min (rsOverhang style) (Sp (unSp (advance env lc c) `div` 2))
+          Just (PRuby lk' _ b ls Nothing) -> case (if before then reverse else id) (rubyBaseUnits lk' ls b) of
+            (u, lc) : _ | Just (c, _) <- T.uncons u, isKanaClass (charClass c) -> min (rsOverhang style) (Sp (unSp (advance env lc c) `div` 2))
             _ -> 0
           Just (PRuby lk' k b ls r@(Just _)) ->
             let style' = rubyStyleWith (lkRubyOptions lk') (ceRuby env)
@@ -2056,7 +2129,7 @@ itemsFor env lead prev p next = case p of
         -- one box from outside: the tracking after it, nothing of it inside the base or the reading,
         -- given back at the line end (docs/adr/0370); after a segment of a mono ruby that
         -- another follows, the base-tracking too, given back as well (root ADR 0507)
-        outer = tracking lk + segmentGap style (lkRubyFollowed lk) (map lkSize (zipWith const (looks <> repeat lk) (clusters base)))
+        outer = tracking lk + segmentGap style (lkRubyFollowed lk) (map (lkSize . snd) (rubyBaseUnits lk looks base))
      in [Box (rpWidth rp + outer) (BoxContent (base <> maybe "" ("|" <>) reading) False 0 0 (fromEnum tag) (withReading lk) startOverhang (endOverhang - outer) looks 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   PRubyBreak -> [Penalty 0 0 NoHyphen]
   -- normalize sees no box next to these items: the spacing is that of the line's edge
@@ -2250,18 +2323,28 @@ protrusion or expansion.
 -}
 codeItems :: ComposeEnv -> Look -> Text -> Sp -> Sp -> [Item]
 codeItems env lk run padStart padEnd =
-  [ Box (w + tr * fromIntegral (trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
-  | let segs = [unit | part <- slashParts run, seg <- T.groupBy sameSide part, unit <- if isCodeJapanese seg then clusters seg else [seg]]
-        lastIx = length segs - 1,
+  [ Box (w + tr * fromIntegral (if emoji then 1 else trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+  | let lastIx = length segs - 1,
     -- the index of the first character of each part in the run (docs/adr ADR 0195)
     (i, k, seg) <- zip3 [0 :: Int ..] (scanl (\n x -> n + T.length x) 0 segs) segs,
     let latin = maybe False ((== Western) . lookClass lk . fst) (T.uncons seg)
-        w = L.zwToSp (lkSize lk) (ceWordAdvance env lk seg)
-        tag = if ceVertical env && latin then KindRotated else KindText
+        emoji = isEmojiCluster seg && usesUnicodeFont (Just env) lk seg
+        (tag, w)
+          | emoji && ceVertical env = (KindUpright, lkSize lk)
+          | ceVertical env && latin = (KindRotated, measured)
+          | otherwise = (KindText, measured)
+        measured = L.zwToSp (lkSize lk) (ceWordAdvance env lk seg)
         ps = if i == 0 then padStart else 0
         pe = if i == lastIx then padEnd else 0
   ]
   where
+    segs = case ceUnicodeFont env of
+      Nothing -> legacy run
+      Just chosen -> unicodeFontUnits (\g -> chosen lk g && (isEmojiCluster g || splitCluster g)) legacy run
+    legacy t = [unit | part <- slashParts t, seg <- T.groupBy sameSide part, unit <- if isCodeJapanese seg then clusters seg else [seg]]
+    splitCluster g = case legacy g of
+      _ : _ : _ -> True
+      _ -> False
     tr = tracking lk
     {- the tracking after each character: a Japanese character of code
     is one box with its combining characters, of its advance and one

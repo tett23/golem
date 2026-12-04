@@ -73,6 +73,7 @@ import Golem.Syntax
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | The page of each heading (golem-driver ADR 0009): the page where the
 first line of its block is placed, keyed by the span of the block.
@@ -413,10 +414,18 @@ run; split into Latin and other runs where the two sides differ in
 role or in synthetic bold and slant (golem-driver ADR 0004, docs/adr ADR 0005);
 a combining character stays with the character before it, variation
 selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036) -}
-runsOf :: Look -> Text -> [(Text, Text, Bool)]
-runsOf look txt
+runsOf :: LoadedFonts -> Look -> Text -> [(Text, Text, Bool)]
+runsOf fonts look txt
   | lkFace look == lkLatinFace look && lkSynthetic look == lkLatinSynthetic look && not (synBold (lkSynthetic look) || synBold (lkLatinSynthetic look)) = [(lkFace look, txt, False)]
-  | otherwise = [(if latin then lkLatinFace look else lkFace look, r, latin) | r <- T.groupBy (\a b -> isExtending b || isLatin look a == isLatin look b) txt, not (T.null r), let latin = isLatin look (T.head r)]
+  | otherwise = map side parts
+  where
+    graphemes = graphemeClusters txt
+    parts
+      | Just matches <- unicodeFontMatcher fonts,
+        any (matches look) graphemes =
+          map T.concat (groupBy (\a b -> isLatin look (T.head a) == isLatin look (T.head b)) graphemes)
+      | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || isLatin look a == isLatin look b) txt)
+    side r = let latin = isLatin look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
 
 {- | The width of a horizontal text in a look, unjustified, as
 'Golem.Typeset.Draw' draws it: each run in the role of its side
@@ -425,11 +434,14 @@ the look after each character (docs/adr/0020, docs/adr/0364).
 -}
 lookWidth :: LoadedFonts -> Look -> Text -> Sp
 lookWidth fonts look txt =
-  sum [L.zwToSp size (shAdvance g) | (role, r, _) <- runsOf look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shapingOf (lfRoleFeatures fonts) False look c) {shRole = role, shVertical = False}) r]
+  sum [L.zwToSp size (shAdvance g) | (role, r, _) <- runsOf fonts look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shaping c) {shRole = role, shVertical = False}) r]
     + Sp (round (fromIntegral (T.length txt) * unSp tr % 1000))
   where
     size = lkSize look
     tr = fromIntegral (lkTracking look) * size
+    shaping
+      | Just matches <- unicodeFontMatcher fonts, any (matches look) (graphemeClusters txt) = shapingForFonts fonts False look
+      | otherwise = shapingOf (lfRoleFeatures fonts) False look
 
 {- | Whether a page gets its folio (golem-driver ADR 0021): not a blank
 page, and its master page has a folio. 'masterMarks' and 'hiddenFolios'
