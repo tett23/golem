@@ -751,7 +751,7 @@ cmpKind (WithSnippet _ k _) = k
 cmpDocumentation :: Completion -> Maybe Text
 cmpDocumentation (Completion _ _) = Nothing
 cmpDocumentation (Described _ _ doc) = Just doc
-cmpDocumentation (WithSnippet _ _ _) = Nothing
+cmpDocumentation WithSnippet {} = Nothing
 
 cmpSnippet :: Completion -> Maybe Text
 cmpSnippet (WithSnippet _ _ snippet) = Just snippet
