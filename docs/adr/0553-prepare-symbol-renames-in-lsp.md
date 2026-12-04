@@ -1,6 +1,6 @@
 # ADR 0553: LSP で名前を変更できる位置を事前に返す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

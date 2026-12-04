@@ -1,6 +1,6 @@
 # ADR 0552: 原稿の import 名前空間を改名する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
