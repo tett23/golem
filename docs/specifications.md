@@ -1112,6 +1112,10 @@ FreeType の `setjmp` と `longjmp` は、wasm の例外処理の標準化され
 cabal 3.14.2.0 は、`build-tool-depends` の `alex` と `happy` も wasm の GHC で組んで store に `alex.wasm` と `happy.wasm` を置くが、それは wasm のモジュールで、cabal は `alex` と `happy` として使わないので、ビルドの中で動くのは `PATH` のものだけである。
 `hsc2hs` は、`wasm32-wasi-cabal` が `--with-hsc2hs` で渡す wasm の GHC のものを使う。
 
+ページ分割のテストは、罫線付きの段落、コード、段の切り替え、改ページ、表、回り込む図版の境界を列挙する（[root ADR 0539](adr/0539-enumerate-pagination-controls-and-placed-items.md)）。
+プルリクエストでは 1,400 入力、夜間のページ分割のワークフローでは 33,270 入力を検査する。
+表を次の段に続けて見出しが再び現れた場合も、見出しの元の識別子を一度だけ数える。
+
 #### wasm32 で走らせるテストのスイート
 
 `golem.wasm` のパッケージのテストのスイートは、夜ごとの `.github/workflows/wasm-tests.yml` が wasm32 でも走らせる（[ADR 0293](adr/0293-run-the-test-suites-of-the-packages-of-golem-wasm-on-wasm32-every-night.md)）。
