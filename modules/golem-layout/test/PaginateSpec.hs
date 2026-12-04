@@ -24,7 +24,7 @@ import Golem.Layout.Paginate
 import Golem.Layout.Paginate.State qualified as S
 import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (KeepParts (..))
+import Golem.Project.Style.Types (HeadingBlockAlign (..), KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -76,6 +76,19 @@ paginateTests =
                 && (spanLines == minimumLines || area (spanLines - 1) < extent)
                 && remainder `elem` [0, 1]
             ),
+      testCase "root ADR 0538 I2, I3: the least heading span and its whitespace follow the grid for every alignment" $ do
+        length headingRoundingCases @?= 1296
+        forM_ headingRoundingCases $ \inputs@(fontSize, bodyPitch, headingSize, linesCount, minimumLines) ->
+          forM_ [(HeadingStart, const 0), (HeadingCenter, (`div` 2)), (HeadingEnd, id)] $ \(alignment, leading) -> do
+            let HeadingBlock (Sp pitch) spanLines (Sp top) = headingBlockAligned alignment (Sp fontSize) (Sp bodyPitch) (Sp headingSize) linesCount minimumLines
+                extent = toInteger (linesCount - 1) * pitch + headingSize
+                area n = toInteger (n - 1) * bodyPitch + fontSize
+                slack = area spanLines - extent
+                bottom = slack - top
+                previous = spanLines - 1
+            assertBool (show inputs) (spanLines >= minimumLines && slack >= 0 && (previous < minimumLines || area previous < extent))
+            assertBool (show inputs) (top >= 0 && bottom >= 0 && top + extent + bottom == area spanLines)
+            assertEqual (show inputs) (leading slack) top,
       testGroup "a heading kept with what follows" keepWithNextTests,
       testGroup "a heading with footnotes (golem-driver ADR 0003)" headingNoteTests,
       testGroup "keeping with what follows counts its footnotes (golem-layout ADR 0019)" keepNoteTests,

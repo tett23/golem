@@ -59,6 +59,17 @@ tests =
                   assertEqual (show (n, unit)) (Sp (nearestEven n)) (toSp unit (n % 2 / scale))
               )
               [(n, unit, scale) | n <- [-32 .. 32], (unit, scale) <- units],
+          testCase "root ADR 0538 I1: signed lengths on either side of half an sp round to the nearest integer" $ do
+            let units = [(Pt, 65536), (Mm, 23592960 % 127), (In, 4718592), (Q, 5898240 % 127), (H, 5898240 % 127)]
+                samples = [(n % 2 + delta % 8, unit, scale) | n <- [-32 .. 32], delta <- [-1, 0, 1], (unit, scale) <- units]
+            length samples @?= 975
+            mapM_
+              ( \(exact, unit, scale) -> do
+                  let Sp actual = toSp unit (exact / scale)
+                      distance = abs (fromInteger actual - exact)
+                  assertBool (show (exact, unit, actual)) (distance <= 1 % 2 && (distance /= 1 % 2 || even actual))
+              )
+              samples,
           testCase "1pt is 65536sp" $ toSp Pt 1 @?= 65536,
           testCase "1in is 72pt" $ toSp In 1 @?= 4718592,
           testCase "25.4mm is 1in" $ toSp Mm (254 % 10) @?= 4718592,

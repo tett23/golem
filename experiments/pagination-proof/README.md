@@ -2338,6 +2338,7 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 行送りは版面の行送りを文字の大きさの比で縮めた値を、Haskell の `round` と同じく半分は偶数の側へ丸めた値で、正確な値との差は版面の文字の大きさの半分以内である。
 行数は、行を収める最少の行数で、1 行以上かつ指定の最少行数以上である。
 どの揃えでも、行は行数の範囲に収まる。
+見出しの最少行数と前後の空きの合計を証明し、本体は 1,296 の入力を三つの揃えで検査する（[root ADR 0538](../../docs/adr/0538-verify-length-and-heading-rounding.md)）。
 `HeadingBlockFonts.hs` は、本体の `headingBlockAligned` を小さな値の全組と実寸の値で直接呼び、図版のキャプションの行送りと行数も本体と比べる。
 公理、境界と有限比較の範囲は [見出しとキャプションの行の区画](../../docs/research/0352-heading-block-dependencies.md) に記す。
 
@@ -2350,6 +2351,7 @@ free では、境目は先頭から除外にかかる行が続く限りの行数
 
 [UnitsFrame.lean](UnitsFrame.lean) は、書いた長さを sp にする `toSp` と、一ページに回した図版の枠 `figurePageFrame` を書き写す。
 長さは正確な値に最も近い sp に、半分は偶数の側へ丸め、整数の pt と in は丸めずに正確である。
+符号がある場合も、正の分母に対して半 sp 以下の差と、等距離の場合の偶奇を証明する（[root ADR 0538](../../docs/adr/0538-verify-length-and-heading-rounding.md)）。
 1Q と 1H は同じ長さで、`n` mm と `4n` Q は同じ sp になる。
 回した枠の行数は 1 以上で、版面が一行を収める限り、その行数は版面に収まり、一行増やすと収まらない。
 `UnitsFrameFonts.hs` は、本体の `toSp` を直接呼び、さまざまな版面で `figurePageFrame` も本体と比べる。

@@ -3151,6 +3151,8 @@ W に傍注の領域は含めない。
 `-` と数のあいだに空白を入れた `- 5mm` は、読めない寸法になる（[root ADR 0486](adr/0486-reject-a-space-after-the-minus-of-a-length.md)）。
 処理系の内部では、寸法を整数の sp（1pt = 65536sp）に変換する。
 変換では、数を正確な有理数で読み、sp に一度だけ、等距離なら偶数の側へ丸める。
+絶対長のテストは、正負の半 sp の近くを含む 5 単位の 975 入力を調べる。
+Lean のモデルは、正の分母で換算した値に対する符号付きの丸めの距離と、等距離のときの偶奇を証明する（[root ADR 0538](adr/0538-verify-length-and-heading-rounding.md)）。
 `zw` は、その位置の文字の大きさが決まってから、同じ規則で sp にする。
 単位の比と変換、長さの表記は、golem-length の `Golem.Length` に一つにまとめてある（[docs/adr/0103](adr/0103-single-place-for-unit-conversions.md)、[docs/adr/0114](adr/0114-sp-in-a-length-package.md)）。
 
