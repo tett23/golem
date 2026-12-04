@@ -62,6 +62,7 @@ data InlineKind
   | KProofComment
   | KLineBreak
   | KAki
+  | KKern
   | KFill
   | KDistribute
   | KChannelItem
@@ -110,6 +111,7 @@ inlineKind = \case
   ProofComment {} -> KProofComment
   LineBreak {} -> KLineBreak
   Aki {} -> KAki
+  Kern {} -> KKern
   Fill {} -> KFill
   Distribute {} -> KDistribute
   ChannelItem {} -> KChannelItem
@@ -171,6 +173,7 @@ kinds = foldMap block . docBlocks
       ProofComment {} -> mempty
       LineBreak {} -> mempty
       Aki {} -> mempty
+      Kern {} -> mempty
 
 main :: IO ()
 main = defaultMainReportingSkips (const tests)

@@ -126,6 +126,7 @@ withRuby = \case
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
+  Kern s q -> Kern s q
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
@@ -171,6 +172,7 @@ encodeInline = \case
   ProofComment sp t -> at sp "ProofComment" [str t]
   LineBreak sp -> at sp "LineBreak" []
   Aki sp a -> at sp "Aki" [aki a]
+  Kern sp q -> at sp "Kern" [RPrim (VRat q)]
   ChannelItem sp (ChannelItemData c k r body) -> encodeInlines body >>= \b -> at sp "ChannelItem" [str c, maybeR str k, maybeR str r, b]
   -- a link to an external URL (docs/adr ADR 0182)
   Link sp u xs -> encodeInlines xs >>= \b -> at sp "Link" [str u, b]
@@ -417,6 +419,7 @@ inlineD cx = \case
     "ProofComment" -> one1 $ \s t -> ProofComment s <$> strD t
     "LineBreak" -> one 0 $ \s _ -> pure (LineBreak s)
     "Aki" -> one1 $ \s a -> Aki s <$> akiD a
+    "Kern" -> one1 $ \s q -> Kern s <$> ratD q
     "ChannelItem" -> one 4 $ \s -> \case
       [ch, k, r, xs] -> (\a b d e -> ChannelItem s (ChannelItemData a b d e)) <$> strD ch <*> maybeD strD k <*> maybeD strD r <*> inlinesD cx xs
       _ -> arity

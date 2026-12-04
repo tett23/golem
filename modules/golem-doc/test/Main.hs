@@ -306,6 +306,9 @@ cbor =
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20)))) @?= ["ソース位置がファイルの範囲外です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1)))) @?= ["存在しないファイルの位置です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3)))) @?= [],
+      testCase "root ADR 0551: the signed kern amount round-trips in the IR" $ do
+        let is = [Kern sp (-(1 / 20)), Kern sp 0, Kern sp (1 / 10)]
+        decodeInlines (encodeInlines is) @?= Right is,
       testCase "aki survives the CBOR round trip as tag 18 (docs/adr ADR 0019)" $ do
         let is = [Aki sp (AkiZw (1 / 5)), Aki sp (AkiZw 0), Aki sp (AkiAbs 185795)]
         decodeInlines (encodeInlines is) @?= Right is

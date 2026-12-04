@@ -4,6 +4,7 @@ the evaluation of a file (root ADR 0497).
 module Golem.Eval.File.Text
   ( paragraphBlocks,
     unwritableText,
+    kernDiagnostics,
     joinSoftBreaks,
     isSoftBreak,
     isHardBreak,
@@ -15,12 +16,16 @@ module Golem.Eval.File.Text
   )
 where
 
+import Data.Char (isSpace)
+import Data.IntSet qualified as IntSet
+import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Syntax
+import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | G02089 at each string of the IR with a character that cannot be
 written to the output (docs/adr ADR 0042): the text of paragraphs,
@@ -76,12 +81,88 @@ unwritableText = concatMap blockDiags . docBlocks
       Cite sp items -> concat [at sp t | Just (Locator _ (LocText t)) <- map citLocator items] <> inlines (citeInlines items)
       LineBreak {} -> []
       Aki {} -> []
+      Kern {} -> []
       Fill {} -> []
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
+
+-- A text run crosses a change of character style, but never a composition
+-- object. Its Unicode boundaries are calculated with every command removed.
+data KernPart = KernText !Text | KernSite !SrcSpan | KernBarrier [Diagnostic]
+
+{- | Report invalid manual pair boundaries in the evaluated document
+(root ADR 0551). A filter can also supply a Kern.
+-}
+kernDiagnostics :: Document -> [Diagnostic]
+kernDiagnostics = concatMap blockChecks . docBlocks
+  where
+    blockChecks b = case blockBody b of
+      Paragraph _ xs -> inlines xs
+      Heading _ attrs xs -> maybe [] inlines (haTocTitle attrs) <> inlines xs
+      BulletList items -> concatMap (concatMap blockChecks . itemBlocks) items
+      OrderedList items -> concatMap (concatMap blockChecks . itemBlocks) items
+      DefList groups -> concat [concatMap inlines (dgTerms g) <> concatMap (concatMap blockChecks) (dgDefs g) | g <- groups]
+      TableBlock t -> concatMap inlines (maybe [] pure (tableCaption t) <> tableHeader t <> concat (tableRows t))
+      CodeBlock c -> maybe [] inlines (codeCaption c)
+      FigureBlock f -> concatMap blockChecks (figCaption f)
+      FrameBlock _ bs -> concatMap blockChecks bs
+      _ -> []
+
+    inlines :: [InlineF r] -> [Diagnostic]
+    inlines = runs . concatMap parts
+
+    parts :: InlineF r -> [KernPart]
+    parts = \case
+      Text _ t -> [KernText t]
+      Kern sp _ -> [KernSite sp]
+      Color _ _ xs -> concatMap parts xs
+      CharStyle _ "code" xs -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts xs]]
+      CharStyle _ _ xs -> concatMap parts xs
+      Kenten _ _ xs -> concatMap parts xs
+      Link _ _ xs -> concatMap parts xs
+      Lang _ _ xs -> concatMap parts xs
+      IndexMark {} -> []
+      ProofComment {} -> []
+      Ruby _ _ r -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts (raBase r)]]
+      Note _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
+      Endnote _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
+      Sidenote _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
+      Cite _ items -> [KernBarrier (concat [inlines (citPrefix item) <> inlines (citSuffix item) | item <- items])]
+      ChannelItem _ item -> [KernBarrier (inlines (ciBody item))]
+      Distribute _ _ xs -> [KernBarrier (inlines xs)]
+      _ -> [KernBarrier []]
+
+    runs [] = []
+    runs xs =
+      let (textRun, rest) = break isBarrier xs
+       in checkRun textRun <> case rest of
+            KernBarrier ds : ys -> ds <> runs ys
+            _ -> []
+    isBarrier (KernBarrier _) = True
+    isBarrier _ = False
+
+    checkRun xs
+      | null sites = []
+      | otherwise = concat (snd (mapAccumL check Nothing sites))
+      where
+        text = T.concat [t | KernText t <- xs]
+        sites = concat (snd (mapAccumL mark 0 xs))
+        mark offset (KernText t) = (offset + T.length t, [])
+        mark offset (KernSite sp) = (offset, [(offset, sp)])
+        mark offset (KernBarrier _) = (offset, [])
+        clusters = graphemeClusters text
+        offsets = scanl (\offset t -> offset + T.length t) 0 clusters
+        valid = IntSet.fromList [offset | (left, offset, right) <- zip3 clusters (drop 1 offsets) (drop 1 clusters), all textCluster [left, right]]
+        textCluster = T.all (\ch -> not (isSpace ch || ch == '\xAD'))
+        -- A duplicate follows the first command at its offset.
+        check previous (offset, sp)
+          | IntSet.notMember offset valid = (Just offset, [invalid sp])
+          | previous == Just offset = (Just offset, [diagnostic "G02341" Error sp "同じ文字の境界に kern が複数あります"])
+          | otherwise = (Just offset, [])
+    invalid sp = diagnostic "G02341" Error sp "kern は同じ段落で隣り合う二文字の境界に書きます"
 
 {- | 'A.SoftBreak' removed and the neighbouring 'A.Text' joined into one,
 whose span covers both (docs/adr ADR 0003). Inlines nested in commands

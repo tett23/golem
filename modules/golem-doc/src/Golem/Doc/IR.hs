@@ -549,6 +549,8 @@ data InlineF r
     LineBreak !SrcSpan
   | -- | a fixed space written with [aki] (docs/adr ADR 0019)
     Aki !SrcSpan !AkiAmount
+  | -- | Manual pair kerning at a grapheme boundary, in zw (root ADR 0551).
+    Kern !SrcSpan !Rational
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
@@ -868,6 +870,7 @@ noRuby = \case
   ProofComment s t -> Just (ProofComment s t)
   LineBreak s -> Just (LineBreak s)
   Aki s a -> Just (Aki s a)
+  Kern s q -> Just (Kern s q)
   Fill s -> Just (Fill s)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
