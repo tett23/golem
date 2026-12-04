@@ -8656,7 +8656,8 @@ LSP は、`@frame` の後でフレームの名前を、`style.toml` で `[frames
 
 ### 意味論 IR とプラグインの ABI
 
-`@frame` は、意味論 IR の `FrameBlock` になる。フレームの名前と、段落の列か図版一つを持つ。
+`@frame` は、意味論 IR の `FrameBlock` になる。
+フレームの名前と、段落の列か図版一つを持つ。
 CBOR では、タグ 16 の `[16, name, [* block]]` である（`golem-doc.cddl`）。
 Emet の `Block` は、`FrameBlock String (List Block)` の構成子を持つ。
 `Golem.Doc.Validate` は、フレームの名前がスタイルの名前の形であることと、中身が段落の列か図版一つであることを検査する。
