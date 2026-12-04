@@ -2602,8 +2602,8 @@ number-text の引数が不正です
 `@figure` に `alt` がない。
 
 - メッセージ: `図版には alt の代替テキストが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -2625,8 +2625,8 @@ PDF の図版には web の代替画像が必要です
 PDF の画像を `@figure` に使い、HTML と EPUB のための `web` の代替画像を書かなかった。
 
 - メッセージ: `PDF の図版には web の代替画像が必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -2648,8 +2648,8 @@ wrap は start か end です
 `@figure` の `wrap` の値が `start` でも `end` でもない。
 
 - メッセージ: `wrap は start か end です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -2671,8 +2671,8 @@ wrap は start か end です
 `wrap` を書いた図版に `width` がない。
 
 - メッセージ: `回り込む図版には width が必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -3829,8 +3829,8 @@ web の代替画像の形式が使えません
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `web の代替画像は PNG、JPEG、SVG です: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -3856,8 +3856,8 @@ web の代替画像の形式が使えません
 `style.toml` の `[frames.<名前>]` の `image` も同じ形式に限り、違えばその値の位置に、このコードを出す（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
 
 - メッセージ: `図版の形式は PDF、PNG、JPEG、SVG です: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -3884,8 +3884,8 @@ PDF の図版の `page` の負の数は [G02103](#g02103)、整数でない数�
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `page は PDF の図版のページを 1 から数えた整数で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -4238,8 +4238,8 @@ CSV の引用符が閉じていません
 `rotate=true` と `wrap` を両方書いたときは、このコードではなく G02312 になる。
 
 - メッセージ: `rotate は true か false です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)、[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)、[root ADR 0524](adr/0524-give-a-wrong-spread-value-its-own-code-and-split-g02087.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -5553,8 +5553,8 @@ lang には言語のタグを一つ書きます
 dev と prod の両方でエラーである。
 
 - メッセージ: `図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0190](adr/0190-non-wrapping-figure-width.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0190](adr/0190-non-wrapping-figure-width.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -6887,14 +6887,14 @@ S0 の評価の後に、どのターゲットのビルドと `golem check` で�
 
 ### 意味
 
-回り込ませる図版の `@figure` の `outline` に、`style.toml` の `[outlines]` にない名前を書いた。
+`@figure` の `outline` に、`style.toml` の `[outlines]` にない名前を書いた。
 書いた `@figure` の一つごとに、`outline` の引数の位置に出す。
 図版は、輪郭を使わず、画像とキャプションを含む矩形の除外領域で組む。
 `[outlines.<名前>]` があってもパスが読めないときは、このコードでなく `style.toml` の [G03300](#g03300) になる。
 
 - メッセージ: `輪郭 <名前> がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 
@@ -6917,11 +6917,11 @@ outline は wrap のある図版にだけ使います
 `wrap` の無い `@figure` に `outline` を書いた。
 輪郭は、本文を回り込ませる図版の除外領域にだけ使うので、この図版の `outline` は使わない。
 書いた `@figure` の一つごとに、`outline` の引数の位置に出す。
-名前が `[outlines]` にあるかは調べないので、[G02285](#g02285) は同時に出ない。
+輪郭が `[outlines]` にもなければ、[G02285](#g02285) も出す。
 
 - メッセージ: `outline は wrap のある図版にだけ使います`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
 
 ### 主な原因
 

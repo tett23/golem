@@ -252,7 +252,7 @@ evaluateProjectWith files overlay profile root = do
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
               let staticDiags =
                     concat
-                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook}) (sfAst source)
+                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook, ctxStyle = style}) (sfAst source)
                       | (fid, source) <- Map.toAscList (projectSources project),
                         not (hasErrors (sfSyntaxDiagnostics source))
                       ]

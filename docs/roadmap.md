@@ -53,7 +53,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### diagnostics とビルドの結果
 
-- **静的な検査の追加（未実装）**：原稿の字句と宣言だけで決まる検査を、評価から静的な検査の段へ移す（[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0519](adr/0519-static-checks-of-declarations-and-imports.md)）。0517、0518、0519 の順に扱う。
+- **静的な検査の追加（未実装）**：原稿の字句と宣言だけで決まる検査を、評価から静的な検査の段へ移す（[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0519](adr/0519-static-checks-of-declarations-and-imports.md)）。0518、0519 の順に扱う。
 - **ファイルをまたぐ静的な検査**：本の全体を見る検査（G03259、G04011、G07103、G08008）を、評価の前に行う段を設ける。静的な検査の段の後に扱う。着手するときに ADR を作る。
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 - **diagnostics の判定の近似の監査**：数値による診断の境界と、追加の近似を調べる手順を定めた。 [Golem ADR 0322](adr/0322-check-numeric-diagnostic-boundaries.md)（採択）。
