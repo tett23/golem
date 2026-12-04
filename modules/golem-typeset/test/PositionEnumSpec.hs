@@ -1,6 +1,7 @@
--- | U2 of the conversions of source positions (root ADR 0311), on
--- 'pagesJson' of golem-typeset: moved from the tests of golem-lsp, with its
--- name and its checks, by root ADR 0494.
+{- | U2 of the conversions of source positions (root ADR 0311), on
+'pagesJson' of golem-typeset: moved from the tests of golem-lsp, with its
+name and its checks, by root ADR 0494.
+-}
 module PositionEnumSpec (positionEnumTests) where
 
 import Control.Monad (replicateM)
