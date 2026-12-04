@@ -5,6 +5,7 @@ import Control.Applicative ((<|>))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
+import Golem.Eval.File.Block (isBreakCommand, receivesNextStyle)
 import Golem.Eval.File.Context (Overrides, Space (..), callsBuiltin)
 import Golem.Eval.File.Text (paragraphBlocks)
 import Golem.Eval.Settings (fileHeader, fileSettings, fileStyles, localValue)
@@ -38,8 +39,8 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
     source = fst (fileSettings sourceKeys defaults header)
     style = withLocalStyles global (fst (fileStyles global header))
     walkSequence _ [] = []
-    walkSequence next (b : bs) =
-      let inherited = paraStyle style next
+    walkSequence next (b@(A.Located sp _) : bs) =
+      let inherited = paraStyle style (if receivesNextStyle (builtin BlockSpace sp) b then next else Nothing)
           fits = isJust (inherited >>= fitCharacters)
           next' = maybe next (>>= psNextStyle) (lastParagraph inherited b)
        in walkBlock (BlockContext True True fits) b <> walkSequence next' bs
@@ -65,7 +66,9 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       _ -> Just Nothing
     lastOf inherited = foldr (\b later -> later <|> lastParagraph inherited b) Nothing
     lastInRow inherited [] = (>>= lastParagraph inherited)
-    lastInRow _ (A.Located sp (A.BlockCommand (A.Located _ name) args body) : rest)
+    lastInRow inherited (command@(A.Located sp (A.BlockCommand (A.Located _ name) args body)) : rest)
+      | isBreakCommand (builtin BlockSpace sp) command =
+          \target -> lastInRow inherited rest target <|> Just Nothing
       | name == "set",
         isJust (A.contentVariableName args) =
           const Nothing
@@ -74,7 +77,7 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
           let styled = writtenStyle args
            in \target -> lastInRow styled rest target <|> lastOf styled body
       | builtin BlockSpace sp name,
-        name `elem` ["figure", "frame", "blank-line", "page-break", "column-break", "odd-page", "even-page", "path", "listing"] =
+        name `elem` ["figure", "frame", "path", "listing"] =
           const (Just Nothing)
     lastInRow inherited (_ : rest) = lastInRow inherited rest
     vertical = styleVertical style

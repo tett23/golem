@@ -61,6 +61,11 @@ tests =
         let src = "@manifest paragraph-separator=line\n@style-def paragraph body next-style=title\n@style-def paragraph title fit-characters=4\n\n序文\n門[fill]扉\n"
             (file, _, _) = parseAst (FileId 1) src
         map diagCodeText (pdfSourceDiagnostics defaultStyle (ctxSource baseCtx) noOverrides file) @?= ["G07147"],
+      testCase "root ADR 0516 I1, I5: a break cancels an inherited style only at the break" $ do
+        let src = "@style-def paragraph body next-style=title\n@style-def paragraph title fit-characters=4\n\n序文\n\n@page-break\n門[fill]扉\n\n秋[fill]風\n"
+            (file, _, _) = parseAst (FileId 1) src
+            findings = pdfSourceDiagnostics defaultStyle (ctxSource baseCtx) noOverrides file
+        [(code, start, end) | (code, _, start, end) <- map diagSite findings] @?= [("G07147", 125, 131)],
       testCase "root ADR 0491: [fill] is a Fill between the texts" $ do
         shapes "本文[fill]署名\n" @?= [[SText "本文", SFill, SText "署名"]]
         shapes "[fill]中央[fill]\n" @?= [[SFill, SText "中央", SFill]]
