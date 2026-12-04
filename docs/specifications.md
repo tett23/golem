@@ -1112,6 +1112,10 @@ FreeType の `setjmp` と `longjmp` は、wasm の例外処理の標準化され
 cabal 3.14.2.0 は、`build-tool-depends` の `alex` と `happy` も wasm の GHC で組んで store に `alex.wasm` と `happy.wasm` を置くが、それは wasm のモジュールで、cabal は `alex` と `happy` として使わないので、ビルドの中で動くのは `PATH` のものだけである。
 `hsc2hs` は、`wasm32-wasi-cabal` が `--with-hsc2hs` で渡す wasm の GHC のものを使う。
 
+ページ分割のテストは、罫線付きの段落、コード、段の切り替え、改ページ、表、回り込む図版の境界を列挙する（[root ADR 0539](adr/0539-enumerate-pagination-controls-and-placed-items.md)）。
+プルリクエストでは 1,400 入力、夜間のページ分割のワークフローでは 33,270 入力を検査する。
+表を次の段に続けて見出しが再び現れた場合も、見出しの元の識別子を一度だけ数える。
+
 #### wasm32 で走らせるテストのスイート
 
 `golem.wasm` のパッケージのテストのスイートは、夜ごとの `.github/workflows/wasm-tests.yml` が wasm32 でも走らせる（[ADR 0293](adr/0293-run-the-test-suites-of-the-packages-of-golem-wasm-on-wasm32-every-night.md)）。
@@ -3151,6 +3155,8 @@ W に傍注の領域は含めない。
 `-` と数のあいだに空白を入れた `- 5mm` は、読めない寸法になる（[root ADR 0486](adr/0486-reject-a-space-after-the-minus-of-a-length.md)）。
 処理系の内部では、寸法を整数の sp（1pt = 65536sp）に変換する。
 変換では、数を正確な有理数で読み、sp に一度だけ、等距離なら偶数の側へ丸める。
+絶対長のテストは、正負の半 sp の近くを含む 5 単位の 975 入力を調べる。
+Lean のモデルは、正の分母で換算した値に対する符号付きの丸めの距離と、等距離のときの偶奇を証明する（[root ADR 0538](adr/0538-verify-length-and-heading-rounding.md)）。
 `zw` は、その位置の文字の大きさが決まってから、同じ規則で sp にする。
 単位の比と変換、長さの表記は、golem-length の `Golem.Length` に一つにまとめてある（[docs/adr/0103](adr/0103-single-place-for-unit-conversions.md)、[docs/adr/0114](adr/0114-sp-in-a-length-package.md)）。
 
@@ -9428,6 +9434,10 @@ UTF-32 は選ばない。
 範囲の外の位置は、LSP の仕様が定めている場合だけ丸める（[golem-lsp ADR 0003](golem-lsp/adr/0003-position-handling.md)）。
 要求の列が、交渉した単位で数えた行の長さ（改行を含まない）より大きい場合は、LSP 3.17 の定めのとおり行末に丸める。
 行の番号が文書の行の数を超える場合と、列が文字の途中に当たる場合は、仕様が定めていないので丸めず、結果を空にする。
+
+位置の変換は Unicode のスカラー値の境界を扱う。
+結合文字、異体字セレクタ、ゼロ幅接合子の前後も、それぞれ有効な境界である。
+テストは短い文字列と家族の絵文字を含む 403 原稿の 1570 境界を列挙し、LSP と `pages.json` を独立に符号化した値と照合する（[root ADR 0537](adr/0537-check-source-positions-around-graphemes-and-invalid-offsets.md)）。
 
 ### `@set` の変数の名前の変更
 
