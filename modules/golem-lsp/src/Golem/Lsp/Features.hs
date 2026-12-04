@@ -7,6 +7,7 @@ line past the document or a column inside a character has no offset
 module Golem.Lsp.Features
   ( Location (..),
     definition,
+    typeDefinition,
     references,
     RenameError (..),
     renameMessage,
@@ -54,7 +55,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet (Export (..), Kind (..), Program, formatEmet, programExports, programModules)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
-import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetHover, emetLocalHover)
+import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
 import Golem.Emet.Rename qualified as R
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
@@ -411,6 +412,29 @@ definition ws path off = case sourceOf ws path of
           (d, sp) <- usageDefined (erUsage tr),
           d == n
         ]
+
+{- | The declarations of a name's types in .emet or at its manuscript call
+(root ADR 0554). A call's argument text is not part of its name.
+-}
+typeDefinition :: Workspace -> FilePath -> Int -> [Location]
+typeDefinition ws path off = fromMaybe [] $ do
+  prog <- programOf ws
+  pure (nub (map (\(p, s, e) -> Location p s e) (locations prog)))
+  where
+    locations prog = case sourceOf ws path of
+      Nothing -> maybe [] (\text -> emetTypeDefinitions prog path text off) (emetText ws path)
+      Just src ->
+        concat
+          [ emetFunctionTypeDefinitions prog (exPath e) (exFunction e)
+          | (sp, occ) <- occurrencesOf src,
+            spanStart sp <= off,
+            Just end <- [callNameEnd sp occ],
+            off < end,
+            Just e <- [occurrenceExport ws src occ]
+          ]
+    callNameEnd sp (OccFunction q) = Just (spanStart sp + BS.length (TE.encodeUtf8 q))
+    callNameEnd sp (OccCommand _ _) = Just (spanEnd sp)
+    callNameEnd _ _ = Nothing
 
 styleDefs :: Source -> StyleKind -> Text -> [Location]
 styleDefs src k n = take 1 [loc src sp | (sp, OccStyleDef k' n') <- occurrencesOf src, k' == k, n' == n]

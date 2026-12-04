@@ -14,21 +14,25 @@ module Golem.Emet.Ide
     emetHover,
     emetLocalHover,
     emetDefinition,
+    emetTypeDefinitions,
+    emetFunctionTypeDefinitions,
     emetExportAt,
     nameAt,
   )
 where
 
+import Control.Monad (guard)
 import Data.ByteString qualified as BS
 import Data.Char (isAlphaNum, isUpper)
 import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Emet.Path (normalizePath)
+import Golem.Emet.Rename (Ns (..), Ref (..), declaredTypeName, resolvedOccurrences)
 import Golem.Emet.Syntax
 import Golem.Syntax
 
@@ -236,6 +240,106 @@ declarationOf (Module decls) n =
     conName' = \case
       ConPos _ c _ -> c
       ConRec _ c _ -> c
+
+-- | The type declarations of the name at an offset, in the checked text only.
+emetTypeDefinitions :: Program -> FilePath -> Text -> Int -> [(FilePath, Int, Int)]
+emetTypeDefinitions p path text off = fromMaybe [] $ do
+  (_, checked, md) <- Map.lookup path (programModules p)
+  guard (checked == text)
+  let occs = checkedOccurrences p path checked md
+  (_, _, ref) <- listToMaybe (sortOn (\(s, e, _) -> e - s) [o | o@(s, e, _) <- occs, s <= off, off < e])
+  pure $ case ref of
+    RTop owner NsType n -> typeLocations p [(owner, n)]
+    RTop owner NsValue n -> emetFunctionTypeDefinitions p owner n
+    RTop owner NsCon n -> constructorTypeDefinitions p owner n
+    RLocal binder ->
+      let inferred =
+            [ (T.unpack (T.dropEnd 1 prefix), n)
+            | (s, e, keys) <- localTypeKeys p path,
+              s <= off,
+              off < e,
+              key <- keys,
+              let (prefix, n) = T.breakOnEnd "#" key,
+              not (T.null prefix)
+            ]
+       in typeLocations p (maybe inferred (writtenTypes occs) (localWrittenType md occs binder))
+    RBuiltin -> []
+
+-- | The signature of a local function or the written type of a bare parameter.
+localWrittenType :: Module -> [(Int, Int, Ref)] -> Int -> Maybe TypeE
+localWrittenType (Module decls) occs binder =
+  listToMaybe
+    ( [sigType sig | BSig sig <- bindings, refAt (sigNameLoc sig) == Just (RLocal binder)]
+        <> [ ty
+           | (q, sig) <- signedEquations,
+             (PVar l _, ty) <- zip (eqPats q) (arguments (sigType sig)),
+             locStart l == binder
+           ]
+    )
+  where
+    refs = Map.fromList [(s, name) | (s, _, name) <- occs]
+    refAt l = Map.lookup (locStart l) refs
+    equations = [q | DEq q <- decls]
+    bindings = [b | q <- equations, Where _ bs <- eqWheres q <> guardWheres (eqRhs q), b <- bs]
+    signedEquations =
+      [(q, sig) | q <- equations, DSig sig <- decls, eqName q == sigName sig]
+        <> [(q, sig) | BEq q <- bindings, BSig sig <- bindings, refAt (eqNameLoc q) == refAt (sigNameLoc sig)]
+    guardWheres = \case
+      Guarded gs -> concatMap snd gs
+      Plain _ -> []
+    arguments = \case
+      TFun arg _ result -> arg : arguments result
+      _ -> []
+
+{- | The type declarations in a function's signature, using the module that
+wrote the signature. In particular, an alias stays an alias here even though
+the checker expands it for type equality (root ADR 0554).
+-}
+emetFunctionTypeDefinitions :: Program -> FilePath -> Name -> [(FilePath, Int, Int)]
+emetFunctionTypeDefinitions p path n = fromMaybe [] $ do
+  (_, text, md@(Module decls)) <- Map.lookup path (programModules p)
+  sig <- listToMaybe [s | DSig s <- decls, sigName s == n]
+  pure (typeLocations p (writtenTypes (checkedOccurrences p path text md) (sigType sig)))
+
+constructorTypeDefinitions :: Program -> FilePath -> Name -> [(FilePath, Int, Int)]
+constructorTypeDefinitions p path n = fromMaybe [] $ do
+  (_, text, md@(Module decls)) <- Map.lookup path (programModules p)
+  (t, args) <-
+    listToMaybe
+      [ (t, args)
+      | DData _ _ t _ constructors <- decls,
+        con <- constructors,
+        let (c, args) = case con of
+              ConPos _ name ts -> (name, ts)
+              ConRec _ name fields -> (name, map snd fields),
+        c == n
+      ]
+  let occs = checkedOccurrences p path text md
+  pure (typeLocations p (concatMap (writtenTypes occs) args <> [(path, t)]))
+
+checkedOccurrences :: Program -> FilePath -> Text -> Module -> [(Int, Int, Ref)]
+checkedOccurrences p = resolvedOccurrences (Map.map (\(_, _, md) -> md) (programModules p))
+
+writtenTypes :: [(Int, Int, Ref)] -> TypeE -> [(FilePath, Name)]
+writtenTypes occs = go
+  where
+    -- A type reference's head starts at the first byte of its application.
+    -- Using the resolved reference excludes built-ins and respects imports.
+    names = Map.fromList [(s, (path, n)) | (s, _, RTop path NsType n) <- occs]
+    go = \case
+      TCon l _ args -> maybe [] pure (Map.lookup (locStart l) names) <> concatMap go args
+      TFun arg _ result -> go arg <> go result
+      TTuple _ ts -> concatMap go ts
+      TNamed _ _ ty _ -> go ty
+      TVar {} -> []
+
+typeLocations :: Program -> [(FilePath, Name)] -> [(FilePath, Int, Int)]
+typeLocations p refs =
+  [ (path, s, e)
+  | (path, n) <- nub refs,
+    Just (_, text, md) <- [Map.lookup path (programModules p)],
+    Just (s, e) <- [declaredTypeName text md n]
+  ]
 
 {- | The function .gm uses whose name in the file is at an offset (in its
 signature or one of its equations), for the references of its calls.
