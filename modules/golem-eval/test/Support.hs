@@ -24,11 +24,12 @@ import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), VarImports (.
 import Golem.Eval.Functions (FunctionNamespace (..), Params (..), noFunctions)
 import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Local (noLocalStyles)
-import Golem.Project.Style.Types (defaultStyle)
+import Golem.Project.Style.Types (Style)
 import Golem.Syntax
 
--- | File 1 at ch/01.gm in dev, with nothing declared, no assets and no plugins.
+-- | File 1 at ch/01.gm in dev, with the named layout fixtures and no assets or plugins.
 baseCtx :: EvalContext
 baseCtx =
   EvalContext
@@ -47,10 +48,21 @@ baseCtx =
       ctxPlugins = noPlugins,
       -- the tests are written in the blank-line style, the default before docs/adr/0193
       ctxSource = SourceSettings BlankLineSeparated,
-      ctxStyle = defaultStyle,
+      ctxStyle = layoutFixtures,
       ctxLocalStyles = noLocalStyles,
       ctxFunctions = noFunctions
     }
+
+-- | The frame and separator names used by tests concerned with other behavior.
+layoutFixtures :: Style
+layoutFixtures =
+  either (error . show) id
+    $ parseStyle (FileId 9)
+    $ foldMap frame ["box", "f", "first", "photo", "second", "side", "x"]
+      <> foldMap separator ["s", "x"]
+  where
+    frame name = "[frames." <> name <> "]\nx = \"0pt\"\ny = \"0pt\"\nwidth = \"36pt\"\nheight = \"24pt\"\n"
+    separator name = "[separators." <> name <> "]\nkind = \"blank\"\nlines = 1\n"
 
 {- | Parses the source as file 1 and evaluates it in the context: the
 diagnostics of the parser followed by those of the evaluator, and the
