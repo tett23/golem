@@ -215,9 +215,6 @@ staticCommandChecks ctx file =
     visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
-        builtinKern <- callsBuiltinKern staticCtx name
-        when builtinKern $
-          mapM_ report [kernKeywordDiagnostic ksp key | A.Located _ (A.Keyword (A.Located ksp key) _) <- args]
         checkInlineCall inHeading sp (A.locValue name) args (length slots)
         visitArguments args
         mapM_ (visitInlines inHeading) slots
@@ -235,7 +232,11 @@ staticCommandChecks ctx file =
               checkFunctionArguments sp name (ifParams f) args
               mapM_ report (functionInlineSlots sp name f slots)
             Just _ -> pure ()
-            Nothing -> forM_ (parseBuiltin name) $ \b -> unless (inHeading && builtinBlockedInHeading b) (mapM_ report (builtinInlineCall sp b args slots))
+            Nothing -> forM_ (parseBuiltin name) $ \b -> do
+              let signature = builtinInlineKeywordSignature b
+              forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics name sig args)
+              unless (inHeading && builtinBlockedInHeading b) $
+                mapM_ report (builtinInlineCall sp b (maybe args (`knownBuiltinArguments` args) signature) slots)
     checkBlockCall held sp name args body
       | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = pure ()
       | Map.member name (phBlocks (ctxPlugins ctx)) = pure ()
@@ -246,9 +247,12 @@ staticCommandChecks ctx file =
               mapM_ report (functionBlockBody sp ("@" <> name) f body)
             Just _ -> pure ()
             Nothing -> do
-              mapM_ report (builtinBlockCall sp name args body)
+              let signature = builtinBlockKeywordSignature name
+                  checkedArgs = maybe args (`knownBuiltinArguments` args) signature
+              forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
+              mapM_ report (builtinBlockCall sp name checkedArgs body)
               when (name == "figure") $
-                staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) args else args)
+                staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) checkedArgs else checkedArgs)
     checkFunctionArguments sp name params args = do
       findings <- staticFunctionArguments staticCtx sp name params args
       let arityErrors = filter ((== DiagnosticCode "G02120") . diagCode) findings
@@ -421,7 +425,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
                 mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) srcDuplicates
                 pure []
           -- the paths a plugin or Emet declared take numbers of the table of the file (root ADR 0525)
-          _ -> prepareArgs args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
+          _ -> maybe prepareArgs prepareBlockArgs called' args >>= maybe (pure []) (\args' -> standalone ctx sp name args' body) >>= takePaths ctx
   A.Attributed cmds target -> attributed ctx Nothing sp cmds target
   A.Fenced _ bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
@@ -442,6 +446,55 @@ defineVariable (A.Located nsp n) value = do
 
 evalBlocks :: EvalContext -> [A.Located A.Block] -> M [Block]
 evalBlocks ctx bs = concat <$> mapM (evalBlock ctx) bs
+
+prepareBlockArgs :: Text -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+prepareBlockArgs name = maybe prepareArgs (prepareBuiltinArgs ("@" <> name)) (builtinBlockKeywordSignature name)
+
+-- | Validate the arguments of an attribute before applying it to the target.
+prepareAttribute :: A.Located A.Block -> M (Maybe (A.Located A.Block))
+prepareAttribute = \case
+  A.Located _ (A.BlockCommand (A.Located _ "style") args _) | ssps@(_ : _) <- spreadsOf args -> mapM_ (report . styleSpread) ssps >> pure Nothing
+  A.Located sp (A.BlockCommand n args body) ->
+    fmap (\args' -> A.Located sp (A.BlockCommand n args' body)) <$> prepareBlockArgs (A.locValue n) args
+  other -> pure (Just other)
+
+{- | Keep the existing checks of keywords and argument forms (root ADR 0567).
+The rest-of-line arguments of @caption and @toc-title are prose.
+-}
+builtinBlockKeywordSignature :: Text -> Maybe CommandSignature
+builtinBlockKeywordSignature = \case
+  "printings" -> Nothing -- G02096
+  "separator" -> Nothing -- G02158
+  "page-break" -> Nothing -- G02058
+  "column-break" -> Nothing -- G02096
+  "no-page-break" -> Nothing -- G02096
+  "need-lines" -> Nothing -- G02070
+  "page-lines" -> Nothing -- G02099
+  "blank-line" -> Nothing -- G02092
+  "frame" -> Nothing -- G02255
+  "master" -> Nothing -- G02333
+  "note" -> Nothing -- G02142
+  "endnote" -> Nothing -- G02142
+  "style" -> Nothing -- G02288 or G02328
+  "path" -> Nothing -- G02324
+  "lang" -> Nothing -- G02131
+  "table" -> keepRetiredSource <$> blockSignature "table"
+  "listing" -> Nothing -- G02069, G02250 and G02253
+  "manifest" -> Nothing -- G02050, G02077 and G02116 before evaluation
+  "style-def" -> Nothing -- the settings validation depends on the declared kind
+  "hyphenation-exceptions" -> Nothing -- G02153 before evaluation
+  "import" -> Nothing -- parsed before evaluation
+  "set" -> Nothing -- malformed declarations retain G02009
+  "label" -> Nothing -- G02026
+  "number" -> Nothing -- G02027
+  "column-widths" -> Nothing -- G02135
+  "table-style" -> Nothing -- G02319
+  "caption" -> Nothing
+  "toc-title" -> Nothing
+  name -> blockSignature name
+  where
+    -- Preserve src for the migration check (root ADR 0343).
+    keepRetiredSource sig = sig {signatureKeywords = "src" : signatureKeywords sig}
 
 alignment :: A.Alignment -> Alignment
 alignment = \case
@@ -1040,7 +1093,7 @@ G02134 for @nonumber on a code block or a table without a caption.
 -}
 attach :: EvalContext -> [A.Located A.Block] -> [Block] -> M [Block]
 attach ctx attrs0 bs = do
-  attrs <- catMaybes <$> mapM uniqueAttrKeys attrs0
+  attrs <- catMaybes <$> mapM prepareAttribute attrs0
   let named = [(n, asp) | A.Located asp (A.BlockCommand (A.Located _ n) _ _) <- attrs]
   case bs of
     (Block bsp label0 lang0 body : rest) -> do
@@ -1797,10 +1850,17 @@ figureInFrame ctx = \case
     case caption of
       A.Located csp _ : _ -> err "G02331" csp "フレームの中の図版には、キャプションを付けられません"
       [] -> pure ()
-    mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter framePlacementArgument fargs)
-    figure ctx fsp (filter (not . framePlacementArgument) fargs) []
+    prepareFigure fargs >>= \case
+      Nothing -> pure []
+      Just args -> do
+        mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter framePlacementArgument args)
+        figure ctx fsp (filter (not . framePlacementArgument) args) []
   _ -> pure []
   where
+    -- Keep all placement arguments for G02332, even repeated ones.
+    prepareFigure args = case blockSignature "figure" of
+      Nothing -> pure (Just args)
+      Just signature -> fmap (knownBuiltinArguments signature) <$> expandBuiltinArgs "@figure" signature args
     placementKey = \case
       A.Keyword (A.Located _ k) _ -> k
       _ -> ""

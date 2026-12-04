@@ -93,7 +93,16 @@ tests :: TestTree
 tests =
   testGroup
     "built-in commands overridden by listed imports and plugins (root ADR 0453)"
-    [ testCase "root ADR 0453 I1: a listed overridable inline command is the namespace's, with no G02270" $
+    [ testCase "root ADR 0567 I4: a listed Emet command accepts its own keyword" $ do
+        let f = InlineFunction (Params [] Nothing [KeywordParam "typo" ArgNat (VNat 0)]) 1 "" $ \vs _ sp ->
+              Right [Text sp (T.pack (show vs))]
+            ns = over {fnInline = Map.singleton "strong" f}
+            local = baseCtx {ctxFunctions = FunctionTable (Map.singleton "functions/over.emet" ns) False Set.empty}
+            src = listed "strong" "[strong typo=7: text]\n"
+        codes local src @?= []
+        texts local src @?= ["[VNat 7]"]
+        codes local (listed "strong" "[strong extra=7: text]\n") @?= ["G02119"],
+      testCase "root ADR 0453 I1: a listed overridable inline command is the namespace's, with no G02270" $
         mapM_
           ( \n -> do
               let (plain, ns) = inlineCall n

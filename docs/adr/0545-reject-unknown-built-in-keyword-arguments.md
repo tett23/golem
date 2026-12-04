@@ -1,6 +1,6 @@
 # ADR 0545: 組み込みのシグネチャに無いキーワード引数を報告する
 
-Status: superseded-pending [{"part":"実装すること の G02339 の適用範囲","by":["docs/adr/0567-preserve-dedicated-keyword-diagnostics.md"],"kind":"replace"},{"part":"不変条件 の I1 と I2 の G02339 の適用範囲","by":["docs/adr/0567-preserve-dedicated-keyword-diagnostics.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の G02339 の適用範囲","by":["docs/adr/0567-preserve-dedicated-keyword-diagnostics.md"],"kind":"replace"},{"part":"不変条件 の I1 と I2 の G02339 の適用範囲","by":["docs/adr/0567-preserve-dedicated-keyword-diagnostics.md"],"kind":"replace"}]
 
 ## 文脈
 

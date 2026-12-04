@@ -502,6 +502,8 @@ diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagn
 
 原稿から Emet のコマンドを呼ぶとき、位置引数が足りなければ、`golem check` と LSP は不足した引数が何番目かを宣言順に一つずつ表示する。
 引数の展開がなければ静的パスで、あれば展開後に検査する（[root ADR 0565](./docs/adr/0565-preserve-missing-positional-argument-diagnostics.md)）。
+組み込みコマンドのシグネチャにないキーワード引数には、書いたキーか、キーを作った展開の位置に G02339 を出す。
+すでに専用のコードで報告している引数には、そのコードを使う（[root ADR 0545](./docs/adr/0545-reject-unknown-built-in-keyword-arguments.md)、[root ADR 0567](./docs/adr/0567-preserve-dedicated-keyword-diagnostics.md)）。
 
 終了コードは、成功が 0、エラーの diagnostic があれば 1、使い方の誤りが 2 である。
 
