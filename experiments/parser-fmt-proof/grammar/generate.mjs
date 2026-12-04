@@ -700,25 +700,27 @@ if (!fragment && ast) {
         describeItems(rule.alts[0].items) === 'BlankLines? (&. Blocks(0) BlankLines?)?') continue;
     // BodyDispatchTotal keeps the old indented-body recognizer and ordered
     // fenced/implicit body dispatch, without assuming successful children.
-    if ((rule.name === 'CommandBody' || rule.name === 'GroupBody') &&
+    if ((rule.name === 'CommandBody' || rule.name === 'GroupBody') && rule.type === '()' &&
         rule.params.length === 1 && rule.params[0] === 'ind' && rule.templateParams.length === 0 &&
         rule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null)) {
       const expected = rule.name === 'CommandBody'
         ? ['&(Ind(col ind + 2) ![ \\t] !BlankLine .) Blocks(col ind + 2)']
-        : ['Div(ind)', '&(Ind(ind) !BlockCommandStart ![ \\t] !BlankLine) AttributedBlock(ind)'];
+        : ['Div(ind)', '&(Ind(ind) !BlockCommandStart !DivLine ![ \\t] !BlankLine) AttributedBlock(ind)'];
       if (rule.alts.length === expected.length &&
           rule.alts.every((alt, index) => describeItems(alt.items) === expected[index])) continue;
     }
     // BlockRemainderTotal checks the complete item/fence sequence, including
-    // the parameterized inline run and optional closing chunk.
-    if ((rule.name === 'ListItem' || rule.name === 'Div') && rule.templateParams.length === 0 &&
+    // the parameterized inline run and both legal fence endings.
+    const blockRemainderShapes = new Map([
+      ['ListItem', 'Ind(ind) ListMark(ordered) Ws Inline(col ind + 2)+ (Nl / !.) ItemTail(col ind + 2)'],
+      ['Div', 'Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.) / DivEnd(ind))'],
+      ['DivEnd', '&(BlankLines? (!. / !(Ind(ind) ![ \\t])))'],
+    ]);
+    if (blockRemainderShapes.has(rule.name) && rule.type === '()' && rule.templateParams.length === 0 &&
         rule.alts.length === 1 && rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null) {
       const params = rule.name === 'ListItem' ? ['ind', 'ordered'] : ['ind'];
-      const shape = rule.name === 'ListItem'
-        ? 'Ind(ind) ListMark(ordered) Ws Inline(col ind + 2)+ (Nl / !.) ItemTail(col ind + 2)'
-        : 'Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.))?';
       if (rule.params.length === params.length && rule.params.every((param, index) => param === params[index]) &&
-          describeItems(rule.alts[0].items) === shape) continue;
+          describeItems(rule.alts[0].items) === blockRemainderShapes.get(rule.name)) continue;
     }
     // The recovery modules prove ordered dispatch, the outer body scan and
     // the actual nested bracket alternative without assuming child results.
@@ -754,7 +756,7 @@ if (!fragment && ast) {
     if (rule.name === 'BlockGroup' && rule.type === '()' &&
         rule.params.length === 1 && rule.params[0] === 'ind' && rule.templateParams.length === 0 &&
         rule.alts.length === 1 && rule.alts[0].constructor === null && rule.alts[0].action?.trim() === '()' &&
-        describeItems(rule.alts[0].items) === 'cs:BlockCommand(ind)+ (&{ not (or (take 1 (reverse cs))) } GroupBody(ind))?') continue;
+        describeItems(rule.alts[0].items) === 'cs:BlockCommand(ind)+ (&{ or (take 1 (reverse cs)) } / GroupBody(ind) / !(Ind(ind) DivLine))') continue;
     if (rule.name === 'Ind' && indentFullyProved) continue;
     if (rule.name === 'StringLit' && stringSupported && alternatives[0] === escape &&
         rule.params.length === 0 && rule.templateParams.length === 0 && rule.alts.length === 1 &&

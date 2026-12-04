@@ -16,8 +16,40 @@ private def metadata (name : String) : Nat × Option String :=
 def lineEnd : Expr := .choice [[.ref "Nl" []], [.notPred .any]]
 
 def closing : Expr :=
-  .opt (.choice [[.opt (.ref "BlankLines" []), .ref "Ind" ["ind"], .ref "DivMark" [],
-    .ref "Sp" [], lineEnd]])
+  .choice [[.opt (.ref "BlankLines" []), .ref "Ind" ["ind"], .ref "DivMark" [],
+    .ref "Sp" [], lineEnd], [.ref "DivEnd" ["ind"]]]
+
+def divEndBody : Expr :=
+  .choice [[.opt (.ref "BlankLines" []),
+    .choice [[.notPred .any], [.notPred (.choice [[.ref "Ind" ["ind"],
+      .notPred (.charClass [(32,32),(9,9)] "[ \\t]")]])]]]]
+
+private def divEndRule (line : Nat) (action : Option String) : Rule :=
+  { name := "DivEnd", line := line, params := ["ind"], templateParams := [], resultType := "()",
+    alts := [{ line := line, items := [.andPred divEndBody], action := action, constructor := none }] }
+
+private theorem divEnd_ref (grammar : Grammar) (ind fuel : Nat) (input : List Char)
+    (line : Nat) (action : Option String)
+    (found : grammar.rules.find? (fun rule => rule.name == "DivEnd") = some (divEndRule line action)) :
+    recognizeEnv grammar [("ind", ind)] (fuel + 1) (.ref "DivEnd" ["ind"]) input =
+      recognizeEnv grammar [("ind", ind)] fuel (.choice [[.andPred divEndBody]]) input := by
+  conv => lhs; unfold recognizeEnv; dsimp only; rw [found]
+
+theorem generated_div_end (ind fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 3) (.ref "DivEnd" ["ind"]) input =
+      match recognizeEnv Generated.pegGrammar [("ind", ind)] fuel divEndBody input with
+      | .error reason => if isLabelFailure reason then .ok none else .error reason
+      | .ok (some _) => .ok (some input)
+      | .ok none => .ok none := by
+  rw [divEnd_ref _ _ _ _ (metadata "DivEnd").1 (metadata "DivEnd").2 (by rfl)]
+  change runChoices (fun xs => runSequence
+    (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
+    _ [("ind", ind)] xs input) [[.andPred divEndBody]] = _
+  unfold runChoices foldChoice runSequence
+  simp only [List.foldlM, bind_pure]
+  cases hit : recognizeEnv Generated.pegGrammar [("ind", ind)] fuel divEndBody input with
+  | error reason => cases failure : isLabelFailure reason <;> simp [recognizeEnv, hit, failure] <;> rfl
+  | ok result => cases result <;> simp [recognizeEnv, hit] <;> rfl
 
 private def list_itemRule (line : Nat) (action : Option String) : Rule :=
   { name := "ListItem", line := line, params := ["ind", "ordered"], templateParams := [], resultType := "()",
@@ -96,13 +128,13 @@ theorem generated_div (ind fuel : Nat) (input : List Char) :
           next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Sp" []) rest1) (fun rest2 =>
             next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.choice [[.ref "Nl" []], [.notPred .any]]) rest2) (fun rest3 =>
               next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "DivBlocks" ["fenced ind"]) rest3) (fun rest4 =>
-                recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.opt (.choice [[.opt (.ref "BlankLines" []), .ref "Ind" ["ind"], .ref "DivMark" [], .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]])) rest4))))) := by
+                recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) closing rest4))))) := by
   rw [div_ref _ _ _ _ (metadata "Div").1 (metadata "Div").2 (by rfl)]
   change runChoices (fun xs => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
     _ [("ind", ind)] xs input)
     [[.ref "Ind" ["ind"], .ref "DivMark" [], .ref "Sp" [], lineEnd, .ref "DivBlocks" ["fenced ind"], closing]] = _
-  unfold closing lineEnd
+  unfold lineEnd
   cases r0 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input with
   | error reason => simp [runChoices, foldChoice, runSequence, next, r0]; rfl
   | ok value => cases value with
@@ -128,7 +160,7 @@ theorem generated_div (ind fuel : Nat) (input : List Char) :
                   | ok value => cases value with
                     | none => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4]; rfl
                     | some rest4 =>
-                      cases r5 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.opt (.choice [[.opt (.ref "BlankLines" []), .ref "Ind" ["ind"], .ref "DivMark" [], .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]])) rest4 with
+                      cases r5 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) closing rest4 with
                       | error reason => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5]; rfl
                       | ok value => cases value with
                         | none => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5]; rfl
@@ -136,4 +168,5 @@ theorem generated_div (ind fuel : Nat) (input : List Char) :
 
 #print axioms generated_list_item
 #print axioms generated_div
+#print axioms generated_div_end
 end BlockRemainderTotal
