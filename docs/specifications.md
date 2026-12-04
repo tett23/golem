@@ -9429,6 +9429,10 @@ UTF-32 は選ばない。
 要求の列が、交渉した単位で数えた行の長さ（改行を含まない）より大きい場合は、LSP 3.17 の定めのとおり行末に丸める。
 行の番号が文書の行の数を超える場合と、列が文字の途中に当たる場合は、仕様が定めていないので丸めず、結果を空にする。
 
+位置の変換は Unicode のスカラー値の境界を扱う。
+結合文字、異体字セレクタ、ゼロ幅接合子の前後も、それぞれ有効な境界である。
+テストは短い文字列と家族の絵文字を含む 403 原稿の 1570 境界を列挙し、LSP と `pages.json` を独立に符号化した値と照合する（[root ADR 0537](adr/0537-check-source-positions-around-graphemes-and-invalid-offsets.md)）。
+
 ### `@set` の変数の名前の変更
 
 `.gm` の `@set` の変数は、`textDocument/rename` で名前を変えられる（[root ADR 0454](adr/0454-rename-set-variables-in-the-language-server.md)）。
