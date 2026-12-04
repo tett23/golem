@@ -376,6 +376,26 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         r <- atPosition doc pos $ \ws p off ->
           pure (map (toLocation ws) (F.definition ws p off))
         respond (Right (InR (InL (maybe [] (map (toLink enc)) r)))),
+      requestHandler SMethod_TextDocumentTypeDefinition $ \(TRequestMessage _ _ _ (TypeDefinitionParams (TextDocumentIdentifier uri) pos _ _)) respond -> do
+        st <- state
+        enc <- encoding
+        mws <- liftIO (readTVarIO wsVar)
+        locations <- case (mws, relPath st uri) of
+          (Just ws, Just p) -> do
+            -- The editor can be ahead of the debounced evaluator, including
+            -- in a type's declaring file. Do not use the old ranges then.
+            current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
+            pure $ fromMaybe [] $ do
+              guard current
+              text <- navigationText ws p
+              off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
+              pure
+                [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
+                | F.Location target start end <- F.typeDefinition ws p off,
+                  Just targetText <- [navigationText ws target]
+                ]
+          _ -> pure []
+        respond (Right (InL (Definition (InR locations)))),
       requestHandler SMethod_TextDocumentReferences $ \(TRequestMessage _ _ _ (ReferenceParams doc pos _ _ _)) respond -> do
         enc <- encoding
         r <- atPosition doc pos $ \ws p off -> pure (map (toLspLocation enc . toLocation ws) (F.references ws p off))
@@ -573,6 +593,10 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
             Just off -> Just <$> k ws p off
             Nothing -> pure Nothing
         _ -> pure Nothing
+    navigationText ws p = emetText ws p <|> (srcText <$> sourceOf ws p)
+    matchesWorkspaceText st ws p = do
+      mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
+      pure (maybe True (\vf -> navigationText ws p == Just (virtualFileText vf)) mvf)
     relPath st uri = makeRelative (stRoot st) <$> uriToFilePath uri
     renamePair st (FileRename old new) = do
       from <- maybe (Left "old URI is not a file") Right (uriToFilePath (Uri old))

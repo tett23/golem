@@ -24,6 +24,10 @@ module Golem.Emet.Rename
   ( RenameError (..),
     Renamed (..),
     resolveEmetRename,
+    Ns (..),
+    Ref (..),
+    resolvedOccurrences,
+    declaredTypeName,
   )
 where
 
@@ -252,6 +256,33 @@ data Env = Env
     envCons :: !(Map Name Ref)
   }
 
+-- | The checked syntax's names and their binding identities, for navigation.
+resolvedOccurrences :: Map FilePath Module -> FilePath -> Text -> Module -> [(Int, Int, Ref)]
+resolvedOccurrences mods path text md =
+  [(occStart o, occEnd o, occRef o) | o <- fst (resolve mods path text md)]
+
+-- | The range of a data type's or alias's name, excluding its declaration keywords.
+declaredTypeName :: Text -> Module -> Name -> Maybe (Int, Int)
+declaredTypeName text (Module decls) n =
+  listToMaybe
+    [ (start, start + byteLen n)
+    | (l, declared) <- [(l, x) | DData l _ x _ _ <- decls] <> [(l, x) | DType l _ x _ _ <- decls],
+      n == declared,
+      Just start <- [firstWord (TE.encodeUtf8 text) l n]
+    ]
+
+-- | The first whole word in a declaration range: the name after its keywords.
+firstWord :: BS.ByteString -> Loc -> Name -> Maybe Int
+firstWord bytes (Loc s e) n =
+  let piece = BS.take (e - s) (BS.drop s bytes)
+      wb = TE.encodeUtf8 n
+      isWordByte b = b == 95 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+      at i =
+        BS.take (BS.length wb) (BS.drop i piece) == wb
+          && (i == 0 || not (isWordByte (BS.index piece (i - 1))))
+          && (i + BS.length wb >= BS.length piece || not (isWordByte (BS.index piece (i + BS.length wb))))
+   in listToMaybe [s + i | i <- [0 .. BS.length piece - BS.length wb], at i]
+
 -- | The names of a file and the local names it binds.
 resolve :: Map FilePath Module -> FilePath -> Text -> Module -> ([Occ], [Binder])
 resolve mods path text md@(Module decls) = mconcat (map decl decls)
@@ -277,23 +308,13 @@ resolve mods path text md@(Module decls) = mconcat (map decl decls)
             function (eqsNamed (eqName q))
       DEq _ -> mempty
       DData l _ n _ cs ->
-        ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord l n]], [])
+        ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord bytes l n]], [])
           <> mconcat (map conDecl cs)
-      DType l _ n _ t -> ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord l n]], []) <> typeE t
+      DType l _ n _ t -> ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord bytes l n]], []) <> typeE t
     eqsNamed n = [q | DEq q <- decls, eqName q == n]
     conDecl = \case
       ConPos l n ts -> ([occAt (locStart l) n (RTop path NsCon n) Set.empty], []) <> mconcat (map typeE ts)
       ConRec l n fs -> ([occAt (locStart l) n (RTop path NsCon n) Set.empty], []) <> mconcat (map (typeE . snd) fs)
-    -- the first whole word in the range of a declaration: the name after its keywords
-    firstWord (Loc s e) n =
-      let piece = BS.take (e - s) (BS.drop s bytes)
-          wb = TE.encodeUtf8 n
-          isWordByte b = b == 95 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
-          at i =
-            BS.take (BS.length wb) (BS.drop i piece) == wb
-              && (i == 0 || not (isWordByte (BS.index piece (i - 1))))
-              && (i + BS.length wb >= BS.length piece || not (isWordByte (BS.index piece (i + BS.length wb))))
-       in listToMaybe [s + i | i <- [0 .. BS.length piece - BS.length wb], at i]
     typeE = \case
       TCon l q args -> (qualOcc l q (envTypes env) Set.empty, []) <> mconcat (map typeE args)
       TVar {} -> mempty

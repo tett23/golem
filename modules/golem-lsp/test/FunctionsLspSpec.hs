@@ -153,6 +153,7 @@ functionsLspTests =
           ws' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
           hover ws' "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Nothing,
       tokenTests,
+      typeDefinitionTests,
       sessionTests,
       prepareRenameTests
     ]
@@ -351,6 +352,90 @@ tokenTests =
     ]
   where
     genEmet = T.unlines <$> Gen.list (Range.linear 0 20) (Gen.element (T.lines bookEmet <> T.lines libEmet <> ["  where {", "    g y = case y of {", "      Just z -> z -- コメント😀", "    }", "  }", "data T a = A | B { b :: Nat }", "f x = (x", "\"閉じない"]))
+
+typeDefinitionTests :: TestTree
+typeDefinitionTests =
+  testGroup
+    "type definitions"
+    [ testCase "root ADR 0554 I1, I2, A1: Emet and the manuscript find the same written aliases in order" $
+        withTypes $ \_ ws -> do
+          let at path body target = typeDefinition ws path (offsetIn body target 1)
+              aliases = map costDecl [("Price", "pub type Price"), ("Count", "pub type Count")]
+              costDecl (name, declaration) = Location "fn/cost.emet" start (start + T.length name)
+                where
+                  start = offsetIn costTypes declaration 9
+          at "fn/prices.emet" priceFunctions "total ::" @?= aliases
+          at "fn/prices.emet" priceFunctions "total 1 2" @?= aliases
+          at "a.gm" typeChapter "book.total" @?= aliases
+          at "fn/prices.emet" priceFunctions "Price ->" @?= take 1 aliases
+          at "a.gm" typeChapter "other.total" @?= [Location "fn/other.emet" 5 10]
+          at "fn/prices.emet" priceFunctions "plain ::" @?= [],
+      testCase "root ADR 0554 I1: constructor field types and checked local values" $
+        withTypes $ \_ ws -> do
+          let at needle offset = typeDefinition ws "fn/prices.emet" (offsetIn priceFunctions needle offset)
+              box = offsetIn priceFunctions "data Box" 5
+              price = offsetIn costTypes "pub type Price" 9
+          at "Pack Price" 1 @?= [Location "fn/cost.emet" price (price + 5), Location "fn/prices.emet" box (box + 3)]
+          at "total n c" 6 @?= [Location "fn/cost.emet" price (price + 5)]
+          at "readBox item" 9 @?= [Location "fn/prices.emet" box (box + 3)],
+      testCase "root ADR 0554 I3: a broken edit cannot reuse the previous name's type" $
+        withTypes $ \_ ws -> do
+          let broken = T.replace "pub fn total" "pub fn bogus" priceFunctions
+          updated <- updateFile ws "fn/prices.emet" broken
+          typeDefinition updated "fn/prices.emet" (offsetIn broken "bogus" 1) @?= [],
+      testCase "root ADR 0554 A1: the server handles typeDefinition on manuscript calls" $
+        withTypes $ \dir _ -> do
+          (serverIn, clientOut) <- createPipe
+          (clientIn, serverOut) <- createPipe
+          void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+          (initialized, reply) <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
+            initialized <- LT.initializeResponse
+            doc <- LT.openDoc "a.gm" "golem"
+            reply <- LT.request M.SMethod_TextDocumentTypeDefinition (L.TypeDefinitionParams doc (L.Position 3 9) Nothing Nothing)
+            pure (initialized, reply)
+          hClose clientOut
+          case initialized of
+            M.TResponseMessage _ _ (Right (L.InitializeResult L.ServerCapabilities {L._typeDefinitionProvider = Just (L.InR _)} _)) -> pure ()
+            _ -> assertFailure (show initialized)
+          case reply of
+            M.TResponseMessage _ _ (Right (L.InL (L.Definition (L.InR locations)))) ->
+              locations @?= [L.Location (L.filePathToUri (dir </> "fn/cost.emet")) (L.Range (L.Position line 9) (L.Position line 14)) | line <- [0, 1]]
+            _ -> assertFailure (show reply)
+    ]
+
+costTypes, priceFunctions, typeChapter :: Text
+costTypes = "pub type Price = Nat\npub type Count = Nat\n"
+priceFunctions =
+  T.unlines
+    [ "import \"fn/cost.emet\"",
+      "data Box = Pack Price",
+      "pub fn total :: Price -> Count -> Price",
+      "total n c = n + c",
+      "pub readTotal :: Price",
+      "readTotal = total 1 2",
+      "pub plain :: Nat -> Nat",
+      "plain n = n",
+      "pub readBox :: Box -> Box",
+      "readBox item = item"
+    ]
+typeChapter = "@import fn/prices.emet * as book\n@import fn/other.emet * as other\n\n[= book.total(1, 2)] [= other.total(3)]\n"
+
+withTypes :: (FilePath -> Workspace -> IO a) -> IO a
+withTypes act = withSystemTempDirectory "golem-type-definition" $ \tmp -> do
+  dir <- canonicalizePath tmp
+  createDirectoryIfMissing True (dir </> "fn")
+  forM_
+    [ ("manifest.toml", manifestToml testManifest {tmChapters = ["a.gm"]}),
+      ("a.gm", typeChapter),
+      ("fn/cost.emet", costTypes),
+      ("fn/prices.emet", priceFunctions),
+      ("fn/other.emet", "type Price = Nat\npub fn total :: Price -> Price\ntotal n = n\n")
+    ]
+    $ \(p, txt) -> BS.writeFile (dir </> p) (TE.encodeUtf8 txt)
+  ws <- openWorkspace dir
+  codesOf ws "a.gm" @?= []
+  codesOf ws "fn/prices.emet" @?= []
+  act dir ws
 
 -- | A client session against the server over pipes, in the project of the functions.
 sessionTests :: TestTree

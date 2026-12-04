@@ -1,6 +1,6 @@
 # ADR 0554: LSP で型の宣言へ移動する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

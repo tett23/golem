@@ -173,6 +173,7 @@ golem new mybook
 `golem lsp` は原稿の命令と式、プロジェクト直下の `style.toml`、`preflight.toml`、`manifest.toml` に入力候補を返す。
 `@import … * as numbers` の `numbers` は、宣言と参照を LSP でまとめて改名できる（[root ADR 0552](docs/adr/0552-rename-manuscript-import-namespaces.md)）。
 説明のある候補では、その説明と Emet の公開関数の署名も表示する（[Golem ADR 0347](docs/adr/0347-revise-complete-manifest-values-and-manuscript-expressions.md)）。
+LSP の「型の定義へ移動」で、Emet の名前や原稿の関数呼び出しから、型の宣言を開ける（[root ADR 0554](docs/adr/0554-jump-to-lsp-type-definitions.md)）。
 
 `golem new` が作るプロジェクトは、版面の設定と、配布元から取得したフォントと、プリフライトの設定 `preflight.toml` を含む。
 `--no-fonts` で作ったプロジェクトも、フォントを置く前から HTML、EPUB、プレーンテキストを作れる（PDF はフォントを置くまで作れない）。
