@@ -12027,6 +12027,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem lsp` | LSP サーバーを起動する |
 | `golem plugin fetch` | `plugins.lock` のとおりにプラグインを取得し、キャッシュする |
 | `golem plugin lock` | `plugins.lock` を更新する |
+| `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
@@ -12177,6 +12178,18 @@ G07002 は、`[page]` の `bleed` に 0 より大きい長さを書くよう案�
 
 二つのオプションは、互いに独立である。
 両方を付けると、notice を出さず、info を出す。
+
+### golem import aozora
+
+`golem import aozora INPUT --output OUTPUT` は、青空文庫のテキストを UTF-8 の Golem 原稿に変換する。
+入力の文字コードは既定で UTF-8 とし、Shift_JIS の入力には `--encoding shift-jis` を指定する。
+既定の `--mode verse` は元の行の区切りを保つ。
+`--mode prose` は空行で区切った本文の行を一つの段落にする。
+
+二つの形のルビ、同じ行に親文字と注記を置く見出しと傍点、単独行の改ページを変換する。
+未対応または壊れた記法と文字コードの誤りでは入力ファイルと位置を報告する。
+変換を終えた原稿だけを出力先に置く。
+出力先が既にある場合はエラーにする。
 
 ### golem inspect
 
