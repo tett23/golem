@@ -62,7 +62,22 @@ renameProjectName ws p off new = resolveProjectTarget ws p off >>= (`runRename` 
 
 featureTests :: [TestTree]
 featureTests =
-  [ testCase "root ADR 0556 I2, I4, A2: a local set name has a type and is completed after its declaration" $ do
+  [ testCase "root ADR 0516 I1, I4: PDF-only sidenote diagnostics follow targets and unsaved edits" $
+      withSystemTempDirectory "golem-lsp-pdf-static" $ \tmp -> do
+        copyDir root tmp
+        ws0 <- openWorkspace tmp
+        let manifest = fromMaybe "" (settingsText ws0 "manifest.toml")
+            source = "文[sidenote: 注]。\n"
+            pdfCodes ws = filter (`elem` ["G07032", "G07034"]) (errorsIn ws "b.gm")
+        ws1 <- updateFile ws0 "b.gm" source
+        pdfCodes ws1 @?= []
+        ws2 <- updateFile ws1 "manifest.toml" (manifest <> "\n[targets.pdf]\n")
+        pdfCodes ws2 @?= ["G07034"]
+        ws3 <- updateFile ws2 "style.toml" "[page]\nsize = \"A5\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n"
+        pdfCodes ws3 @?= ["G07032"]
+        ws4 <- updateFile ws3 "b.gm" "文。\n"
+        pdfCodes ws4 @?= [],
+    testCase "root ADR 0556 I2, I4, A2: a local set name has a type and is completed after its declaration" $ do
       ws0 <- openWorkspace root
       ws <- updateFile ws0 "b.gm" "[= pri]\n\n@set price = 7\n\n[= price]\n"
       let names pos = map cmpLabel (completions ws "b.gm" pos)

@@ -728,7 +728,39 @@ pagesWith ls = [PageOut n 0 False [] [] l [] [] (ColumnSet 1 0 0 0) [] 10 [] [] 
 
 outputDiagnosticTests :: [TestTree]
 outputDiagnosticTests =
-  [ testCase "G07001 is at the top of style.toml, for the build and for golem check" $ do
+  [ testCase "root ADR 0516 I1, I4: source PDF settings are checked with a separate evaluation error" $ do
+      image <- tinyImage
+      let frameStyle = horizontalStyle <> "\n[frames.side]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"100pt\"\nheight = \"25pt\"\nwrap = \"around\"\n"
+          fitStyle = horizontalStyle <> "\n[paragraph-styles.title]\nfit-characters = 4\n"
+          cases =
+            [ ("G07026", figStyle horizontal2, wrapped "start" "4zw"),
+              ("G07032", pdfStyle, "文[sidenote: 注]。\n"),
+              ("G07034", horizontalStyle, "文[sidenote: 注]。\n"),
+              ("G07035", sidenoteStyle, "文[note: 本文[sidenote: 傍注]]。\n"),
+              ("G07137", frameStyle, "@frame side\n  一。\n"),
+              ("G07147", fitStyle, "@style title\n目[fill]次\n"),
+              ("G07045", horizontalStyle, "[ruby かん: [kenten: 漢]]\n")
+            ]
+      forM_ cases $ \(code, style, src) ->
+        withSystemTempDirectory "golem-pdf-static" $ \tmp -> do
+          writeProject tmp miniManifest style ("[= missing]\n\n" <> src) image
+          forM_ [False, True] $ \checkOnly -> do
+            let opts = (defaultOptions tmp) {optCheckOnly = checkOnly, optFonts = fakeProvider}
+            pdf <- build opts {optTargets = Just [TargetPdf]}
+            html <- build opts {optTargets = Just [TargetHtml]}
+            let codesFor want = filter (== DiagnosticCode want) . codesOf . brDiagnostics
+            codesFor "G02002" pdf @?= [DiagnosticCode "G02002"]
+            codesFor code pdf @?= [DiagnosticCode code]
+            codesFor code html @?= [],
+    testCase "root ADR 0516 I6: PDF/A without an intent is diagnosed even when evaluation fails" $
+      withSystemTempDirectory "golem-pdfa-static" $ \tmp -> do
+        let manifest = miniManifest <> "pdfa = \"2a\"\n"
+        writeProject tmp manifest horizontalStyle "[= missing]\n" []
+        forM_ [False, True] $ \checkOnly -> do
+          r <- build (defaultOptions tmp) {optCheckOnly = checkOnly, optFonts = fakeProvider}
+          let sites = [(spanFile sp, spanStart sp) | d <- brDiagnostics r, diagCode d == DiagnosticCode "G03113", let sp = diagSpan d]
+          sites @?= [(FileId 0, BS.length (fst (BC.breakSubstring "\"2a\"" manifest)))],
+    testCase "G07001 is at the top of style.toml, for the build and for golem check" $ do
       let noGrid = "[page]\nsize = \"A5\"\n" <> fakeBody
       b <- buildMarksFiles id (Just noGrid) fakeFontFiles
       map diagMessage (ofCode "G07001" b) @?= ["style.toml に [page.grid] がないため、版面を計算できません"]
