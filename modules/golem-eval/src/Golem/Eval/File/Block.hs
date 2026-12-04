@@ -15,18 +15,18 @@ module Golem.Eval.File.Block
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM, forM_, unless, void, when)
+import Control.Monad (foldM, forM, forM_, unless, void, when)
 import Control.Monad.State.Strict
 import Data.Bifunctor qualified as Bi
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
-import Data.Either (fromRight, isLeft, rights)
+import Data.Either (rights)
 import Data.List (partition, tails)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -55,6 +55,7 @@ import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stM
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
+import Numeric.Natural (Natural)
 
 {- | The overrides of a file (root ADR 0471), told from its @import lines
 of names and the plugins as the evaluation tells them ('listedImport'):
@@ -169,28 +170,28 @@ staticCommandDiagnostics ctx = fst . staticCommandChecks ctx
 
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
-  let checked = execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file)
+  let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
    in (filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked), stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255"]
-    visitBlock top (A.Located sp b) = case b of
+      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+    visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
-      A.BulletList items -> mapM_ (mapM_ (visitBlock False)) items
-      A.OrderedList items -> mapM_ (mapM_ (visitBlock False)) items
+      A.BulletList items -> mapM_ (mapM_ (visitBlock False held)) items
+      A.OrderedList items -> mapM_ (mapM_ (visitBlock False held)) items
       A.DefList groups -> forM_ groups $ \(A.DefGroup terms bodies) -> do
         mapM_ (visitInlines False) terms
-        mapM_ (mapM_ (visitBlock False)) bodies
+        mapM_ (mapM_ (visitBlock False held)) bodies
       A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
       A.CodeBlock _ args _ -> visitArguments args
       A.Attributed commands target -> do
-        mapM_ (visitBlock top) commands
+        bodyHeld <- foldM (visitCommand top) held commands
         checkAttachedLang commands target
         checkFencedBody sp commands target
-        mapM_ (visitBlock top) target
-      A.Fenced _ body -> mapM_ (visitBlock False) body
+        mapM_ (visitBlock top bodyHeld) target
+      A.Fenced _ body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
         case name of
           A.Located nsp "set" ->
@@ -200,10 +201,17 @@ staticCommandChecks ctx file =
           _ -> checkName BlockSpace name
         when (top && A.locValue name == "import") $
           void (builtinBlock staticCtx sp name args [])
-        checkBlockCall sp (A.locValue name) args body
+        checkBlockCall held sp (A.locValue name) args body
         visitArguments args
-        mapM_ (visitBlock False) body
+        mapM_ (visitBlock False (held || holdsFrameContent b)) body
       _ -> pure ()
+    visitCommand top held cmd@(A.Located _ command) = do
+      visitBlock top held cmd
+      pure (held || holdsFrameContent command)
+    holdsFrameContent = \case
+      A.BlockCommand (A.Located _ "frame") _ _ -> True
+      A.BlockCommand (A.Located _ "set") args _ -> isJust (A.contentVariableName args)
+      _ -> False
     visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
@@ -228,7 +236,7 @@ staticCommandChecks ctx file =
               mapM_ report (functionInlineSlots sp name f slots)
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> unless (inHeading && builtinBlockedInHeading b) (mapM_ report (builtinInlineCall sp b args slots))
-    checkBlockCall sp name args body
+    checkBlockCall held sp name args body
       | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = pure ()
       | Map.member name (phBlocks (ctxPlugins ctx)) = pure ()
       | otherwise =
@@ -237,7 +245,10 @@ staticCommandChecks ctx file =
               checkFunctionArguments sp name (bfParams f) args
               mapM_ report (functionBlockBody sp ("@" <> name) f body)
             Just _ -> pure ()
-            Nothing -> mapM_ report (builtinBlockCall sp name args body)
+            Nothing -> do
+              mapM_ report (builtinBlockCall sp name args body)
+              when (name == "figure") $
+                staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) args else args)
     checkFunctionArguments sp name params args = do
       findings <- staticFunctionArguments staticCtx sp name params args
       let arityErrors = filter ((== DiagnosticCode "G02120") . diagCode) findings
@@ -728,7 +739,7 @@ pluginBlock ctx sp pb args body = do
           if b `elem` body'
             then pure b
             else let (tds, b') = tableStylesKnown ctx b in mapM_ report tds >> pure b'
-        concat <$> mapM (memoryFigure sp body' imgs) out'
+        concat <$> mapM (memoryFigure ctx sp body' imgs) out'
 
 {- | A figure a block command made, whose image is in memory (docs/adr/0123,
 root ADR 0439), goes through the checks of @figure (checkFigure), its
@@ -737,19 +748,19 @@ block, as @figure, and its image is not kept. A paragraph style in its
 caption is G02013, and is dropped, as @figure does. A block of the body,
 and a block that is no figure, passes as it is.
 -}
-memoryFigure :: SrcSpan -> [Block] -> Map Text ByteString -> Block -> M [Block]
-memoryFigure sp body imgs b = case b of
+memoryFigure :: EvalContext -> SrcSpan -> [Block] -> Map Text ByteString -> Block -> M [Block]
+memoryFigure ctx sp body imgs b = case b of
   Block bsp lbl lang (FigureBlock f) | b `notElem` body -> do
     mapM_ (\_ -> err "G02013" sp "@style は図版のキャプションには付けられません") [() | Block _ _ _ (Paragraph (Just _) _) <- figCaption f]
     let unstyle = \case
           Block csp clbl clang (Paragraph (Just _) is) -> Block csp clbl clang (Paragraph Nothing is)
           c -> c
         f' = f {figCaption = map unstyle (figCaption f)}
-    ok <- checkFigure sp (pure . (`Map.member` imgs)) f'
+    ok <- checkFigure (ctxStyle ctx) sp (pure . (`Map.member` imgs)) f'
     if ok
       then do
         modify' (\s -> s {stImages = Map.union (stImages s) (Map.restrictKeys imgs (Set.fromList (figSource f' : maybe [] pure (figWeb f'))))})
-        pure [Block bsp lbl lang (FigureBlock f')]
+        pure [Block bsp lbl lang (FigureBlock f' {figOutline = knownFigureOutline (ctxStyle ctx) (figWrap f') (figOutline f')})]
       else pure []
   _ -> pure [b]
 
@@ -799,7 +810,7 @@ callBlock ctx sp shown f args body = do
               let out' = map (fillKentenBlock ctx) out
               ok <- outputChecked ctx sp [] out'
               if ok
-                then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure sp body' imgs) placed
+                then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure ctx sp body' imgs) placed
                 else pure []
 
 functionBlockBody :: SrcSpan -> Text -> BlockFunction -> [A.Located A.Block] -> Maybe Diagnostic
@@ -1786,16 +1797,18 @@ figureInFrame ctx = \case
     case caption of
       A.Located csp _ : _ -> err "G02331" csp "フレームの中の図版には、キャプションを付けられません"
       [] -> pure ()
-    let placing = \case
-          A.Located _ (A.Keyword (A.Located _ k) _) -> k `elem` framePlacementKeys
-          _ -> False
-    mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter placing fargs)
-    figure ctx fsp (filter (not . placing) fargs) []
+    mapM_ (\(A.Located asp a) -> err "G02332" asp ("フレームの中の図版には、配置の引数を書けません: " <> placementKey a)) (filter framePlacementArgument fargs)
+    figure ctx fsp (filter (not . framePlacementArgument) fargs) []
   _ -> pure []
   where
     placementKey = \case
       A.Keyword (A.Located _ k) _ -> k
       _ -> ""
+
+framePlacementArgument :: A.Located A.Argument -> Bool
+framePlacementArgument = \case
+  A.Located _ (A.Keyword (A.Located _ k) _) -> k `elem` framePlacementKeys
+  _ -> False
 
 -- | The arguments of a figure that place it and its caption, which a figure in a frame cannot have (root ADR 0527).
 framePlacementKeys :: [Text]
@@ -2158,43 +2171,36 @@ tableStylesKnown ctx = go
         rebuild f x = Block sp lbl lang (f x)
     item (ListItem n bs') = ListItem n <$> traverse go bs'
 
-{- | The checks of a figure over the IR (golem-pdf ADR 0008, 0009,
-golem-driver ADR 0034): the formats (G02074, G02073), the page (G02075),
-the image files (as the caller finds them), the web image of a PDF
-(G02029), then, when all those pass, wrap and rotate (G02087, G02031).
-The steps are those @figure takes, in the same order; @figure reads its
-arguments between them, so that a figure of the source reports what it
-always did.
+{- | The checks on a figure produced by a function or a plugin. An error
+in its page, images or format does not stop the checks of other arguments
+(root ADR 0517).
 -}
-checkFigure :: SrcSpan -> (Text -> M Bool) -> Figure -> M Bool
-checkFigure sp exists f = do
-  let fmts = figureFormatErrors sp (figSource f) (figWeb f)
-  mapM_ report fmts
-  pageOk <- case figPage f of
-    Just n | not (isPdfFigure (figSource f)) || not (figurePageInRange (toInteger n)) -> report (figurePageError sp (tshow n)) >> pure False
-    _ -> pure True
-  files <- and <$> sequence [exists (figSource f), maybe (pure True) exists (figWeb f)]
-  if figureNeedsWeb (figSource f) (figWeb f)
-    then report (figureNeedsWebError sp) >> pure False
-    else
-      if not (null fmts && pageOk && files)
-        then pure False
-        else
-          -- a figure turned and wrapped: the pair of rotate and wrap (root ADR 0524)
-          if figRotate f && isJust (figWrap f)
-            then report (diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません") >> pure False
-            else case figureLayoutError sp sp (figWrap f) (figWidth f) of
-              Just d -> report d >> pure False
-              Nothing -> pure True
+checkFigure :: Style -> SrcSpan -> (Text -> M Bool) -> Figure -> M Bool
+checkFigure style sp exists f = do
+  let path = figSource f
+      web = figWeb f
+      errors =
+        figureFormatErrors sp (Just path) web
+          <> [ figurePageError sp (tshow n)
+             | Just n <- [figPage f],
+               not (isPdfFigure path) || not (figurePageInRange (toInteger n))
+             ]
+          <> [figureNeedsWebError sp | figureNeedsWeb path web]
+          <> [diagnostic "G02312" Error sp "rotate と wrap は一緒に書けません" | figRotate f, isJust (figWrap f)]
+          <> maybeToList (figureLayoutError sp sp (figWrap f) (figWidth f))
+          <> figureOutlineErrors style sp (isNothing (figWrap f)) (figOutline f)
+  mapM_ report errors
+  files <- and <$> sequence [exists path, maybe (pure True) exists web]
+  pure (not (any fatalFigureDiagnostic errors) && files)
 
 -- | G02029: a PDF figure without a web image.
 figureNeedsWebError :: SrcSpan -> Diagnostic
 figureNeedsWebError sp = diagnostic "G02029" Error sp "PDF の図版には web の代替画像が必要です"
 
 -- | G02074 for an image that is not PDF, PNG, JPEG or SVG; G02073 for a web image that is not PNG, JPEG or SVG.
-figureFormatErrors :: SrcSpan -> Text -> Maybe Text -> [Diagnostic]
-figureFormatErrors sp path web =
-  [diagnostic "G02074" Error sp ("図版の形式は PDF、PNG、JPEG、SVG です: " <> path) | figureExtension path `notElem` [".pdf", ".png", ".jpg", ".jpeg", ".svg"]]
+figureFormatErrors :: SrcSpan -> Maybe Text -> Maybe Text -> [Diagnostic]
+figureFormatErrors sp source web =
+  [diagnostic "G02074" Error sp ("図版の形式は PDF、PNG、JPEG、SVG です: " <> path) | Just path <- [source], figureExtension path `notElem` [".pdf", ".png", ".jpg", ".jpeg", ".svg"]]
     <> [diagnostic "G02073" Error sp ("web の代替画像は PNG、JPEG、SVG です: " <> w) | Just w <- [web], figureExtension w `notElem` [".png", ".jpg", ".jpeg", ".svg"]]
 
 -- | G02075 with the page as written.
@@ -2221,6 +2227,83 @@ figureLayoutError sp wsp wr width
   | isJust wr && isNothing width = Just (diagnostic "G02031" Error sp "回り込む図版には width が必要です")
   | Just w <- width, isNothing (parseFigureWidth w) = Just (diagnostic "G02133" Error wsp ("図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w))
   | otherwise = Nothing
+
+{- | Checks whose inputs can be known even when other arguments are not
+available. For a spread, absence of a keyword is not known in the
+static pass. In evaluation, every argument has been prepared.
+-}
+figureIndependentErrors :: Style -> SrcSpan -> Maybe Text -> (Text -> Maybe (A.Located Text)) -> (Text -> Bool) -> [Diagnostic]
+figureIndependentErrors style sp path named missing =
+  figureFormatErrors sp path (value "web")
+    <> [diagnostic "G02028" Error sp "図版には alt の代替テキストが必要です" | missing "alt"]
+    <> [figureNeedsWebError sp | missing "web", Just p <- [path], figureNeedsWeb p Nothing]
+    <> widthErrors
+    <> outlineErrors
+  where
+    value k = A.locValue <$> named k
+    wrap = value "wrap" >>= figureWrap
+    widthErrors = case named "width" of
+      Just (A.Located wsp width) -> maybeToList (figureLayoutError sp wsp Nothing (Just width))
+      Nothing | missing "width" -> maybeToList (figureLayoutError sp sp wrap Nothing)
+      Nothing -> []
+    outlineErrors = case named "outline" of
+      Nothing -> []
+      Just (A.Located osp name) -> figureOutlineErrors style osp (missing "wrap") (Just name)
+
+figureOutlineErrors :: Style -> SrcSpan -> Bool -> Maybe Text -> [Diagnostic]
+figureOutlineErrors style sp wrapMissing outline =
+  [diagnostic "G02285" Error sp ("輪郭 " <> name <> " がありません") | Just name <- [outline], Map.notMember name (stOutlines style)]
+    <> [diagnostic "G02286" Warning sp "outline は wrap のある図版にだけ使います" | isJust outline, wrapMissing]
+
+knownFigureOutline :: Style -> Maybe Wrap -> Maybe Text -> Maybe Text
+knownFigureOutline style wrap outline = do
+  _ <- wrap
+  name <- outline
+  name <$ Map.lookup name (stOutlines style)
+
+-- G02285 keeps the figure, with the shape of a rectangle (root ADR 0464).
+fatalFigureDiagnostic :: Diagnostic -> Bool
+fatalFigureDiagnostic d = diagSeverity d == Error && diagCode d /= DiagnosticCode "G02285"
+
+figureWrap :: Text -> Maybe Wrap
+figureWrap "start" = Just WrapStart
+figureWrap "end" = Just WrapEnd
+figureWrap _ = Nothing
+
+figureWrapRotateErrors :: SrcSpan -> (Text -> Maybe Text) -> [Diagnostic]
+figureWrapRotateErrors sp value =
+  [diagnostic "G02030" Error sp ("wrap は start か end です: " <> w) | Just w <- [value "wrap"], isNothing (figureWrap w)]
+    <> [diagnostic "G02087" Error sp ("rotate は true か false です: " <> r) | Just r <- [value "rotate"], r `notElem` ["true", "false"]]
+
+-- | The written arguments of a built-in @figure (root ADR 0517).
+staticFigureArguments :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ()
+staticFigureArguments ctx sp args = do
+  let path = case traverse literalPositional args of
+        Just xs | [value] <- catMaybes xs -> nameArg value
+        _ -> Nothing
+      named k = do
+        A.Located at value <- keywordAt k args
+        A.Located at <$> nameArg value
+      missing k = null [() | A.Located _ A.SplatKeyword {} <- args] && isNothing (keywordAt k args)
+  mapM_ report (figureWrapRotateErrors sp (fmap A.locValue . named) <> figureIndependentErrors (ctxStyle ctx) sp path named missing)
+  forM_ ((,) <$> path <*> (keywordAt "page" args >>= \v -> v <$ nameArg (A.locValue v))) $ \(p, v) ->
+    void (figurePageArgument ctx sp p (Just v))
+  where
+    literalPositional (A.Located _ (A.Positional value)) = Just (Just value)
+    literalPositional (A.Located _ A.SplatPositional {}) = Nothing
+    literalPositional _ = Just Nothing
+
+figurePageArgument :: EvalContext -> SrcSpan -> Text -> Maybe (A.Located A.ArgValue) -> M (Either () (Maybe Natural))
+figurePageArgument _ _ _ Nothing = pure (Right Nothing)
+figurePageArgument ctx sp path (Just lp@(A.Located _ p))
+  | not (isPdfFigure path) = wrongPage
+  | otherwise =
+      naturalArg ctx "@figure の page" sp lp >>= \case
+        Right n | figurePageInRange (toInteger n) -> pure (Right (Just n))
+        Left NaturalReported -> pure (Left ())
+        _ -> wrongPage
+  where
+    wrongPage = report (figurePageError sp (argText p)) >> pure (Left ())
 
 {- | The arguments of root ADR 0509 that place a figure and its caption,
 each at its argument, with an error for each that cannot be read:
@@ -2262,8 +2345,7 @@ figurePlacementArgs sp args =
       -- the values of wrap, rotate and spread, each wrong one reported (root ADR 0524)
       value k = argText <$> listToMaybe [v | A.Located _ (A.Keyword (A.Located _ k') v) <- args, k' == k]
       valueErrs =
-        [diagnostic "G02030" Error sp ("wrap は start か end です: " <> w) | Just w <- [value "wrap"], w `notElem` ["start", "end"]]
-          <> [diagnostic "G02087" Error sp ("rotate は true か false です: " <> r) | Just r <- [value "rotate"], r `notElem` ["true", "false"]]
+        figureWrapRotateErrors sp value
           <> [diagnostic "G02314" Error sp ("spread は true か false です: " <> s) | Just s <- [value "spread"], s `notElem` ["true", "false"]]
       spread = value "spread" == Just "true"
       -- each pair of arguments that cannot be written together, at the later of the two (G02312, root ADR 0513);
@@ -2313,75 +2395,34 @@ figureExtension p = case T.breakOnEnd "." p of
   _ -> ""
 
 figure :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-figure ctx sp args body = do
-  kw <- keywords ctx args
-  let pos = [v | A.Located _ (A.Positional v) <- args]
-      look k = argText <$> lookup k kw
-  case pos of
-    [src] | blockAcceptsPositionals "figure" (length pos) -> do
-      -- the arguments of root ADR 0509, each error reported once at its argument
+figure ctx sp args body =
+  case [v | A.Located _ (A.Positional v) <- args] of
+    [src] -> do
       let (placementErrs, placement) = figurePlacementArgs sp args
-      mapM_ report placementErrs
-      let path = argText src
+          path = argText src
+          named k = fmap argText <$> keywordAt k args
+          look k = A.locValue <$> named k
           web = look "web"
-          ok = and <$> sequence [check path, maybe (pure True) check web]
-          isPdf = isPdfFigure path
-      -- the formats by the extension, the same for every output (golem-pdf ADR 0008, 0009)
-      let fmts = figureFormatErrors sp path web
-      mapM_ report fmts
-      let formats = null fmts
-          wrongPage p = report (figurePageError sp (argText p)) >> pure (Left ())
-      page <- case keywordAt "page" args of
-        Nothing -> pure (Right Nothing)
-        Just lp@(A.Located _ p)
-          | not isPdf -> wrongPage p
-          | otherwise ->
-              naturalArg ctx "@figure の page" sp lp >>= \case
-                Right n | figurePageInRange (toInteger n) -> pure (Right (Just (fromIntegral n)))
-                Left NaturalReported -> pure (Left ())
-                _ -> wrongPage p
-      fine <- (&& formats) <$> ok
+          independently = figureIndependentErrors (ctxStyle ctx) sp (Just path) named (isNothing . named)
+          wrap = look "wrap" >>= figureWrap
+          rotate = look "rotate" == Just "true"
+          outline = knownFigureOutline (ctxStyle ctx) wrap (look "outline")
+      mapM_ report (placementErrs <> independently)
+      page <- figurePageArgument ctx sp path (keywordAt "page" args)
+      files <- and <$> sequence [check path, maybe (pure True) check web]
       isBuiltin <- builtinBlockAt ctx
-      bodyValues body (captionParagraphs =<< evalCaption . concat =<< mapM (unstyled isBuiltin) body) $ \caption -> do
-        case look "alt" of
-          Nothing -> err "G02028" sp "図版には alt の代替テキストが必要です" >> pure []
-          Just alt
-            | figureNeedsWeb path web -> report (figureNeedsWebError sp) >> pure []
-            | not fine || isLeft page -> pure []
-            | otherwise -> do
-                wrap <- case look "wrap" of
-                  Nothing -> pure (Right Nothing)
-                  Just "start" -> pure (Right (Just WrapStart))
-                  Just "end" -> pure (Right (Just WrapEnd))
-                  Just w -> pure (Left w)
-                -- a figure turned onto a page of its own in the PDF (golem-driver ADR 0034)
-                let rotate = case look "rotate" of
-                      Nothing -> Right False
-                      Just "true" -> Right True
-                      Just "false" -> Right False
-                      Just r -> Left r
-                case (wrap, rotate) of
-                  -- reported with the arguments of root ADR 0509 (root ADR 0524)
-                  (Left _, _) -> pure []
-                  (_, Left _) -> pure []
-                  (Right wr, Right rot) -> case figureLayoutError sp (maybe sp (\(A.Located wsp _) -> wsp) (keywordAt "width" args)) wr (look "width") of
-                    Just d -> report d >> pure []
-                    Nothing -> do
-                      outline <- figureOutline wr
-                      -- a figure with an error of the arguments of root ADR 0509 is left out, after its other errors
-                      pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement)) | null placementErrs]
+      bodyValues body (captionParagraphs =<< evalCaption . concat =<< mapM (unstyled isBuiltin) body) $ \caption ->
+        pure
+          [ block sp (FigureBlock (Figure path web alt wrap (look "width") caption pages rotate False outline placement))
+          | null placementErrs,
+            not (any fatalFigureDiagnostic independently),
+            files,
+            Just alt <- [look "alt"],
+            Right pages <- [page]
+          ]
     _ -> report (figurePathDiagnostic sp) >> pure []
   where
     check p = isJust <$> asset ctx sp p
-    {- the outline of a wrapped figure, at the argument (root ADR 0464): on a
-    figure without wrap it is not used, G02286; a name style.toml does not
-    have is G02285, and the figure is set by its rectangle -}
-    figureOutline wr = case keywordAt "outline" args of
-      Nothing -> pure Nothing
-      Just (A.Located osp o)
-        | isNothing wr -> Nothing <$ report (diagnostic "G02286" Warning osp "outline は wrap のある図版にだけ使います")
-        | Map.notMember (argText o) (stOutlines (ctxStyle ctx)) -> Nothing <$ err "G02285" osp ("輪郭 " <> argText o <> " がありません")
-        | otherwise -> pure (Just (argText o))
     {- the paragraphs of a caption by the line-breaks of caption (docs/adr/0367):
     with keep, each line of the source is a line, as in a paragraph of a style
     that keeps its lines; the paragraphs have no style of their own -}
