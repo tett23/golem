@@ -222,7 +222,16 @@ fontLicenses =
 
 tests :: [TestTree]
 tests =
-  [ determinism,
+  [ testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
+      withSystemTempDirectory "golem-epub" $ \root -> do
+        let figure n path alt = Block (mkSpan fidA n (n + 1)) Nothing Nothing (FigureBlock (Figure path Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
+            book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}
+            site = renderXhtml htmlConfig ft book
+            out = root </> "book.epub"
+        writeEpub root out cfg0 ft book site
+        archive <- toArchive . BL.fromStrict <$> BS.readFile out
+        filter (\p -> p == "OEBPS/z.png" || p == "OEBPS/a.png") (map eRelativePath (zEntries archive)) @?= ["OEBPS/z.png"],
+    determinism,
     genericFonts,
     fontLicenses,
     testGroup

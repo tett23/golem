@@ -1,5 +1,6 @@
 module Golem.Eval.Value
   ( Value (..),
+    Content (..),
     PluginArg (..),
     pluginArgValue,
     NumType (..),
@@ -11,12 +12,14 @@ module Golem.Eval.Value
   )
 where
 
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Ratio (numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Parser.AST
+import Golem.Doc.IR (Block, Figure)
+import Golem.Parser.AST (Expr (..), Located (..))
 import Golem.Project.Manifest (ProjectVar (..))
 import Numeric.Natural (Natural)
 
@@ -37,6 +40,15 @@ data Value
   | VHash !(Map Text Value)
   | -- | the closed range of two integers, both included; the first is not after the last (docs/adr ADR 0113)
     VRange !Integer !Integer
+  | VContent !Content
+  deriving stock (Eq, Show)
+
+{- | Content ready to put in a frame (root ADR 0531). The paragraph
+blocks keep their source spans and language in the semantic IR.
+-}
+data Content
+  = ContentParagraphs !(NonEmpty Block)
+  | ContentFigure !Figure
   deriving stock (Eq, Show)
 
 {- | An argument of a call of a plugin's command, as golem-doc.cddl's
@@ -68,6 +80,7 @@ typeName = \case
   VArray _ -> "配列"
   VHash _ -> "連想配列"
   VRange _ _ -> "範囲"
+  VContent _ -> "content"
 
 -- | The type and the value of a number; Nothing for a value that is not one.
 numberOf :: Value -> Maybe (NumType, Rational)
@@ -99,6 +112,7 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)
   VHash m -> EHash [(k, valueToExpr at x) | (k, x) <- Map.toAscList m]
+  VContent _ -> locValue at
   VRange a b -> ERange (Located (locSpan at) (EInt a)) (Located (locSpan at) (EInt b))
 
 {- | The namespace vars: the values of [vars] of manifest.toml as values of

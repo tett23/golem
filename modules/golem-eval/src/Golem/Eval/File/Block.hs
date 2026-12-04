@@ -21,6 +21,7 @@ import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight, isLeft, rights)
 import Data.List (partition)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -167,7 +168,12 @@ staticCommandDiagnostics ctx file =
       A.Attributed commands target -> mapM_ (visitBlock top) commands >> mapM_ (visitBlock top) target
       A.Fenced _ body -> mapM_ (visitBlock False) body
       A.BlockCommand name args body -> do
-        checkName BlockSpace name
+        case name of
+          A.Located nsp "set" ->
+            -- Scalar declarations are SetVar; a command-form set needs one name.
+            when (isNothing (A.contentVariableName args)) $
+              unknownName staticCtx "@set" (diagnostic "G02009" Error nsp "未知のブロックコマンドです: @set")
+          _ -> checkName BlockSpace name
         when (top && A.locValue name == "import") $
           void (builtinBlock staticCtx sp name args [])
         visitArguments args
@@ -278,11 +284,13 @@ withStyle n (A.Located sp b) = A.Located sp $ case b of
   other -> other
 
 evalBlock :: EvalContext -> A.Located A.Block -> M [Block]
-evalBlock ctx lb@(A.Located sp (A.BlockCommand _ _ body)) | not (null body) = do
+evalBlock ctx lb@(A.Located sp (A.BlockCommand name args body)) | not (null body) = do
   existing <- gets (listToMaybe . stBodyScopes)
   if maybe False (\scope -> scopeCommand scope == sp && scopeInput scope == body) existing
     then evalBlockRaw ctx lb
-    else withBodyScope sp Nothing False body (evalBlockRaw ctx lb)
+    else
+      let delimited = if A.locValue name == "set" && isJust (A.contentVariableName args) then Just sp else Nothing
+       in withBodyScope sp delimited False body (evalBlockRaw ctx lb)
 evalBlock ctx lb = evalBlockRaw ctx lb
 
 evalBlockRaw :: EvalContext -> A.Located A.Block -> M [Block]
@@ -305,21 +313,16 @@ evalBlockRaw ctx (A.Located sp b) = case b of
         ca <- codeArgs ctx sp [] args
         c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
         pure [block sp (CodeBlock c)]
-  A.SetVar (A.Located nsp n) e -> do
-    defined <- gets (Map.member n . stVars)
-    if n `elem` reservedNames
-      then err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
-      else
-        if defined
-          then err "G02024" nsp ("変数を二度定義しています: " <> n)
-          else do
-            noteRefs e
-            en <- env
-            case evalAnalysed en e of
-              Left d -> report d
-              Right v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]})
-    pure []
+  A.SetVar name e -> defineVariable name $ do
+    noteRefs e
+    en <- env
+    case evalAnalysed en e of
+      Left d -> report d >> pure Nothing
+      Right value -> pure (Just value)
   A.BlockCommand name@(A.Located _ n) args body
+    | n == "set",
+      Just variable <- A.contentVariableName args ->
+        defineVariable variable (contentValue ctx sp body)
     -- @manifest and @style-def read their own arguments (docs/adr ADR 0132)
     | n `elem` settingCommands -> standalone ctx sp name args body
     -- @import is read as written, as the project reads it: a spread is G03009 (docs/adr ADR 0142)
@@ -342,6 +345,18 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.ErrorBlock -> pure []
   where
     one x = [block sp x]
+
+-- | Both forms of @set share the same file scope and definition checks.
+defineVariable :: A.Located A.Name -> M (Maybe Value) -> M [Block]
+defineVariable (A.Located nsp n) value = do
+  defined <- gets (Map.member n . stVars)
+  if n `elem` reservedNames
+    then err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
+    else
+      if defined
+        then err "G02024" nsp ("変数を二度定義しています: " <> n)
+        else value >>= mapM_ (\v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]}))
+  pure []
 
 evalBlocks :: EvalContext -> [A.Located A.Block] -> M [Block]
 evalBlocks ctx bs = concat <$> mapM (evalBlock ctx) bs
@@ -474,7 +489,8 @@ setNames (A.Located _ b) = case b of
   A.BulletList items -> concatMap (concatMap setNames) items
   A.OrderedList items -> concatMap (concatMap setNames) items
   A.DefList gs -> concatMap (concatMap (concatMap setNames) . A.dgDefs) gs
-  A.BlockCommand _ _ body -> concatMap setNames body
+  A.BlockCommand (A.Located _ name) args body ->
+    [A.locValue v | name == "set", Just v <- [A.contentVariableName args]] <> concatMap setNames body
   A.Attributed cmds t -> concatMap setNames cmds <> maybe [] setNames t
   A.Fenced _ bs -> concatMap setNames bs
   _ -> []
@@ -746,7 +762,8 @@ data Passed = Passed
 commandKind :: EvalContext -> A.Located A.Block -> M CommandKind
 commandKind ctx (A.Located _ b) =
   gets stListedFns >>= \listedFns -> case b of
-    A.BlockCommand (A.Located _ name) _ _
+    A.BlockCommand (A.Located _ name) args _
+      | name == "set", isJust (A.contentVariableName args) -> pure TakesBody
       -- the @style of a next-style is the built-in one (root ADR 0471)
       | name == nextStyleName -> pure TakesBody
       | Just o <- parseOverridableBlock name, Map.member o (phBlockOverrides (ctxPlugins ctx)) -> pure TakesBody
@@ -792,9 +809,10 @@ attributed ctx passed sp cmds0 target
 attributedWith :: (Text -> Bool) -> EvalContext -> Maybe Passed -> SrcSpan -> [A.Located A.Block] -> Maybe (A.Located A.Block) -> M [Block]
 attributedWith isBuiltin ctx passed sp cmds0 target
   -- the breaks that call the built-in commands (root ADR 0471)
-  | (breaks@(_ : _), rest) <- partition (isBreakCommand isBuiltin) cmds0 = do
+  | let (outside, inside) = break keepsBreaksInBody cmds0,
+    (breaks@(_ : _), rest) <- partition (isBreakCommand isBuiltin) outside = do
       bs <- concat <$> mapM (evalBlock ctx) breaks
-      (bs <>) <$> attributed ctx passed sp rest target
+      (bs <>) <$> attributed ctx passed sp (rest <> inside) target
   | null cmds0 = case target of
       Nothing -> pure []
       Just (A.Located _ (A.Fenced _ inner)) -> do
@@ -802,6 +820,14 @@ attributedWith isBuiltin ctx passed sp cmds0 target
         concat <$> mapM (evalWith ctx passed) inner
       Just t -> evalWith ctx passed t
   | otherwise = commandRow ctx passed sp cmds0 target
+
+{- | A content declaration keeps the commands that follow it in its body.
+A frame with a content argument discards all of those commands with the body.
+-}
+keepsBreaksInBody :: A.Located A.Block -> Bool
+keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "set") args _)) = isJust (A.contentVariableName args)
+keepsBreaksInBody (A.Located _ (A.BlockCommand (A.Located _ "frame") [_, arg] _)) = isJust (A.variableReference arg)
+keepsBreaksInBody _ = False
 
 -- | A block evaluated with the paragraph style of a @style around it, or as it is.
 evalWith :: EvalContext -> Maybe Passed -> A.Located A.Block -> M [Block]
@@ -1516,26 +1542,92 @@ after the first G02330 at each, and either leaves the frame out. Whether
 -}
 frameBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 frameBlock ctx sp args body = case args of
-  [A.Located _ (A.Positional v)]
-    | Just name <- nameArg v,
-      frameName name -> do
-        isBuiltin <- builtinBlockAt ctx
-        let isFigure lb = builtinCommand isBuiltin lb == Just "figure"
-            figures = filter isFigure body
-            one lb
-              | isFigure lb = figureInFrame ctx lb
-              | otherwise = paragraphsOnly ctx ("G02256", "フレームの中身には段落か図版一つだけを書けます") "@style はフレームの中の段落には付けられません" lb
-        bodyValues body (concat <$> mapM one body) $ \bs -> do
-          let paragraphs = [() | Block _ _ _ (Paragraph _ _) <- bs]
-              mixed = not (null figures) && not (null paragraphs)
-          when mixed $ err "G02329" sp "フレームの中身には、図版と段落を混ぜられません。文字か画像のどちらか一方を書きます"
-          mapM_ (\(A.Located fsp _) -> err "G02330" fsp "フレームの中身に書ける図版は一つだけです") (drop 1 figures)
-          pure [block sp (FrameBlock name bs) | not mixed, length figures < 2]
-  _ -> err "G02255" sp "@frame にはフレームの名前を一つ書きます" >> pure []
+  [nameArg']
+    | Just name <- frameArgument nameArg' ->
+        frameContent ctx sp pure body >>= \case
+          Nothing -> pure []
+          Just bs -> pure [block sp (FrameBlock name bs)]
+  [nameArg', contentArg]
+    | Just name <- frameArgument nameArg',
+      Just ref <- A.variableReference contentArg -> do
+        unless (null body) $ err "G02337" sp "内容の変数を渡した @frame に本体は付けられません"
+        noteRefs ref
+        en <- env
+        case evalExpr en ref of
+          Left d -> report d >> pure []
+          Right (VContent contents) ->
+            let bs = case contents of
+                  ContentParagraphs paragraphs -> NonEmpty.toList paragraphs
+                  ContentFigure figure' -> [block (A.locSpan ref) (FigureBlock figure')]
+             in pure [block sp (FrameBlock name bs)]
+          Right _ -> err "G02338" (A.locSpan ref) "@frame の二つ目の引数には内容の変数の名前を書きます" >> pure []
+  _ -> err "G02255" sp "@frame にはフレームの名前と、必要なら内容の変数の名前を書きます" >> pure []
   where
-    frameName name = case T.uncons name of
-      Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
-      Nothing -> False
+    frameArgument (A.Located _ (A.Positional v)) = do
+      name <- nameArg v
+      case T.uncons name of
+        Just (c, rest) | isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest -> Just name
+        _ -> Nothing
+    frameArgument _ = Nothing
+
+-- | The paragraph or figure body shared by the two built-in commands.
+frameContent :: EvalContext -> SrcSpan -> (Block -> M Block) -> [A.Located A.Block] -> M (Maybe [Block])
+frameContent ctx sp paragraph body = do
+  isBuiltin <- builtinBlockAt ctx
+  let isFigure lb = builtinCommand isBuiltin lb == Just "figure"
+      figures = filter isFigure body
+      one lb
+        | isFigure lb = figureInFrame ctx lb
+        | otherwise = paragraphsOnly ctx ("G02256", "中身には段落か図版一つだけを書けます") "@style は中身の段落には付けられません" lb >>= mapM paragraph
+  withBodyValues Nothing body (concat <$> mapM one body) $ \bs -> do
+    let paragraphs = [() | Block _ _ _ (Paragraph _ _) <- bs]
+        mixed = not (null figures) && not (null paragraphs)
+    when mixed $ err "G02329" sp "中身には、図版と段落を混ぜられません。文字か画像のどちらか一方を書きます"
+    mapM_ (\(A.Located fsp _) -> err "G02330" fsp "中身に書ける図版は一つだけです") (drop 1 figures)
+    pure (if mixed || length figures > 1 then Nothing else Just bs)
+
+-- | Evaluate reusable content at its declaration, without allocating note numbers.
+contentValue :: EvalContext -> SrcSpan -> [A.Located A.Block] -> M (Maybe Value)
+contentValue _ sp [] = err "G02336" sp "内容の変数を宣言する @set には本体を書きます" >> pure Nothing
+contentValue ctx sp body = do
+  before <- get
+  content <- frameContent ctx sp stripMarks body
+  modify' $ \s ->
+    s
+      { stNote = stNote before,
+        stSidenote = stSidenote before,
+        stEndnote = stEndnote before,
+        stNoteRefs = stNoteRefs before,
+        stEndnoteRefs = stEndnoteRefs before
+      }
+  case content of
+    Just [Block _ _ _ (FigureBlock f)] -> pure (Just (VContent (ContentFigure f)))
+    Just bs -> pure (VContent . ContentParagraphs <$> NonEmpty.nonEmpty bs)
+    Nothing -> pure Nothing
+  where
+    stripMarks b@Block {blockBody = Paragraph st is} = do
+      when (isJust (blockLabel b)) $ mark (blockSpan b)
+      is' <- clean is
+      pure b {blockLabel = Nothing, blockBody = Paragraph st is'}
+    stripMarks b = pure b
+    mark at = err "G02335" at "内容の変数の段落にはラベル、注の印、索引の印を付けられません"
+
+    clean =
+      fmap concat
+        . mapM
+          ( \case
+              Note at _ _ _ -> mark at >> pure []
+              Sidenote at _ _ _ -> mark at >> pure []
+              Endnote at _ _ _ -> mark at >> pure []
+              IndexMark at _ -> mark at >> pure []
+              Kenten at sh xs -> pure . Kenten at sh <$> clean xs
+              Color at c xs -> pure . Color at c <$> clean xs
+              CharStyle at c xs -> pure . CharStyle at c <$> clean xs
+              Link at u xs -> pure . Link at u <$> clean xs
+              Lang at l xs -> pure . Lang at l <$> clean xs
+              Distribute at w xs -> pure . Distribute at w <$> clean xs
+              other -> pure [other]
+          )
 
 {- | A figure in the body of a @frame (root ADR 0527): a figure as any
 other, its file, alt, web and page checked as those of a figure, but with
