@@ -29,7 +29,7 @@ module Golem.Eval.File.Inline
     keywordAt,
     keywords,
     nameArg,
-    staticNameArgumentDiagnostic,
+    staticInlineValueDiagnostics,
     argText,
     plainArgValue,
     evalAnalysed,
@@ -52,7 +52,7 @@ import Data.Char (isAscii, isAsciiLower, isDigit)
 import Data.Either (lefts)
 import Data.List (mapAccumL, partition)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -534,30 +534,43 @@ builtinInlineArgument sp b args
   where
     bad code = Just . diagnostic code Error sp
 
--- | Read the rule from the signature for both a source name and an expanded name.
+-- | Read the named value rule from the signature during evaluation.
 builtinNameValueDiagnostic :: EvalContext -> SrcSpan -> BuiltinInline -> Text -> Maybe Diagnostic
 builtinNameValueDiagnostic ctx sp command name = do
-  argument <- signatureNameArgument (inlineSignature command)
-  let rule = case argument of
-        FirstPositionalName r -> r
-        KeywordName _ r -> r
-      known = case rule of
-        KentenShapeName -> (`elem` kentenShapes)
-        SwatchName -> (`Set.member` ctxSwatches ctx)
-        CharacterStyleName -> (`Set.member` ctxCharStyles ctx)
-  literalNameDiagnostic rule known sp name
+  argument <- signatureInlineArgument (inlineSignature command)
+  rule <- case argument of
+    FirstPositionalName r -> Just r
+    KeywordName _ r -> Just r
+    PositionalUrl -> Nothing
+  inlineNameDiagnostic ctx sp rule name
 
--- | Check the value present in the source; never evaluate an expression here.
-staticNameArgumentDiagnostic :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Maybe Diagnostic
-staticNameArgumentDiagnostic ctx sp command args = do
-  argument <- signatureNameArgument (inlineSignature command)
-  written <- case argument of
-    FirstPositionalName _ -> case [v | A.Located _ (A.Positional v) <- args] of
-      [v] | not (any positionalSpread args) -> Just v
-      _ -> Nothing
-    KeywordName key _ -> A.locValue <$> keywordAt key args
-  nameArg written >>= builtinNameValueDiagnostic ctx sp command
+inlineNameDiagnostic :: EvalContext -> SrcSpan -> NameRule -> Text -> Maybe Diagnostic
+inlineNameDiagnostic ctx sp rule = literalNameDiagnostic rule known sp
   where
+    known = case rule of
+      KentenShapeName -> (`elem` kentenShapes)
+      SwatchName -> (`Set.member` ctxSwatches ctx)
+      CharacterStyleName -> (`Set.member` ctxCharStyles ctx)
+
+-- | Check written values from the signature without evaluating an expression.
+staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> [Diagnostic]
+staticInlineValueDiagnostics ctx sp command args slots =
+  case signatureInlineArgument signature of
+    Just (FirstPositionalName rule) -> case positionals of
+      [value] | not (any positionalSpread args) -> nameDiagnostic rule value
+      _ -> []
+    Just (KeywordName key rule) ->
+      maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args)
+    Just PositionalUrl ->
+      [d | null (spreadsOf args), Left d <- [linkArgument signature sp args slots]]
+        <> case positionals of
+          A.StringLit url : _ -> maybeToList (linkUrlDiagnostic sp url)
+          _ -> []
+    Nothing -> []
+  where
+    signature = inlineSignature command
+    positionals = [v | A.Located _ (A.Positional v) <- args]
+    nameDiagnostic rule value = maybeToList (nameArg value >>= inlineNameDiagnostic ctx sp rule)
     positionalSpread (A.Located _ (A.SplatPositional _)) = True
     positionalSpread _ = False
 
@@ -665,7 +678,7 @@ builtinWith ctx inHeading sp b args slots = do
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
     BKern -> kern sp args slots
-    BLink -> link ctx inHeading sp args slots
+    BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
     BShy -> marker (Text sp "\xAD")
@@ -768,42 +781,59 @@ or G02127, and an element inside that is a link itself G02128; then no
 link is made. Without a slot, the text is the URL in the character
 style url.
 -}
-link :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
-link ctx inHeading sp args slots = case (args, slots) of
-  (_, _ : _ : _) -> err "G02038" sp "link の散文スロットは一つまでです" >> pure []
-  ([A.Located _ (A.Positional v)], _) -> do
-    url <- case v of
-      A.StringLit t -> pure (Right t)
-      A.ExprArg _ ->
-        argValue ctx sp v >>= \case
-          Right (VString t) -> pure (Right t)
-          Right _ -> pure (Left Nothing)
-          Left d -> pure (Left (Just d))
-      _ -> pure (Left Nothing)
-    case url of
-      Left (Just d) -> report d >> pure []
-      Left Nothing -> wrong
-      Right u -> case checkUrl u of
-        Just p -> err (problemCode p) sp (urlProblemMessage p u) >> pure []
-        Nothing -> do
-          body <- case slots of
-            [s] -> evalInlines ctx inHeading s
-            _ -> pure [CharStyle sp "url" [Text sp u]]
-          case linkElements body of
-            [] -> pure [Link sp u body]
-            es -> mapM_ (\e -> err "G02128" sp ("リンクの中にリンクになる要素は置けません: " <> e)) es >> pure []
-  _ -> wrong
+link :: EvalContext -> Bool -> CommandSignature -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+link ctx inHeading signature sp args slots = case slots of
+  _ : _ : _ -> err "G02038" sp "link の散文スロットは一つまでです" >> pure []
+  _ -> case linkArgument signature sp args slots of
+    Left d -> report d >> pure []
+    Right (WrittenUrl u) -> build u
+    Right (ComputedUrl expression) ->
+      argValue ctx sp (A.ExprArg expression) >>= \case
+        Right (VString u) -> build u
+        Right _ -> report (linkArgumentDiagnostic sp args slots) >> pure []
+        Left d -> report d >> pure []
   where
-    wrong = err "G02124" sp ("link の引数が誤っています" <> hint) >> pure []
+    build u = case linkUrlDiagnostic sp u of
+      Just d -> report d >> pure []
+      Nothing -> do
+        body <- case slots of
+          [s] -> evalInlines ctx inHeading s
+          _ -> pure [CharStyle sp "url" [Text sp u]]
+        case linkElements body of
+          [] -> pure [Link sp u body]
+          es -> mapM_ (\e -> err "G02128" sp ("リンクの中にリンクになる要素は置けません: " <> e)) es >> pure []
+
+data LinkArgument = WrittenUrl !Text | ComputedUrl !(A.Located A.Expr)
+
+linkArgument :: CommandSignature -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> Either Diagnostic LinkArgument
+linkArgument signature sp args slots
+  | signatureInlineArgument signature == Just PositionalUrl,
+    acceptsPositionals (signaturePositionals signature) (length args),
+    [A.Located _ (A.Positional value)] <- args = case value of
+      A.StringLit u -> Right (WrittenUrl u)
+      A.ExprArg expression -> Right (ComputedUrl expression)
+      _ -> bad
+  | otherwise = bad
+  where
+    bad = Left (linkArgumentDiagnostic sp args slots)
+
+linkArgumentDiagnostic :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> Diagnostic
+linkArgumentDiagnostic sp args slots = diagnostic "G02124" Error sp ("link の引数が誤っています" <> hint)
+  where
     -- [link https://...: ...]: the : after the scheme opened the slot
     hint = case (args, slots) of
       ([A.Located _ (A.Positional (A.Word _))], [A.Located _ (A.Text t) : _])
         | "//" `T.isPrefixOf` t -> "。URL は \"https://...\" のように引用符で囲みます"
       _ -> ""
-    problemCode = \case
-      UrlMalformed -> "G02125"
-      UrlScheme -> "G02126"
-      UrlHost -> "G02127"
+
+linkUrlDiagnostic :: SrcSpan -> Text -> Maybe Diagnostic
+linkUrlDiagnostic sp u = do
+  problem <- checkUrl u
+  let code = case problem of
+        UrlMalformed -> "G02125"
+        UrlScheme -> "G02126"
+        UrlHost -> "G02127"
+  pure (diagnostic code Error sp (urlProblemMessage problem u))
 
 {- | @[distribute 幅: 語句]@ (root ADR 0491): one positional argument, a
 dimension greater than 0 whose zw is the size of the type there, and one
