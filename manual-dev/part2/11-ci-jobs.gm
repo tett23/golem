@@ -168,9 +168,11 @@ qpdf と epubcheck の導入には 20 秒ほどかかるが、使うのはテス
 そこで [code: scripts/ci/bg.sh] で裏で走らせ、キャッシュの復元とビルドのあいだに済ませる。
 導入が 5 分で終わらなければ、失敗にする。
 
-qpdf は apt で入れる。
+qpdf と Poppler は apt で一緒に入れる。
 apt は、止まったダウンロードを 30 秒で切り、3 回まで取り直す。
-ミラーが一時的に止まっても、5 分を使い切らずに済む。
+パッケージ一覧の更新とインストールの組は 80 秒で打ち切り、さらに 5 秒後には終了を強制する。
+失敗した場合は、次の試行の前に [code: sudo dpkg --configure -a] で中断した設定の復旧を試みる。
+試すのは最大 3 回で、二回目か三回目で成功したときは回数を標準エラーに書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0522-retry-the-apt-install-of-qpdf-in-ci.md]（root ADR 0522）]
 
 epubcheck は apt で入れない。
 apt の epubcheck は Java の実行環境を含めて 80 MB ほどを Ubuntu のミラーから取り、ミラーが途中で止まって 5 分の時間切れになることがたびたびあった。
