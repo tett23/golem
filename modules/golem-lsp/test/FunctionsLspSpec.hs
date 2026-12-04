@@ -171,7 +171,22 @@ renameTests :: TestTree
 renameTests =
   testGroup
     "renaming a name of a .emet (docs/adr/0170)"
-    [ testCase "a pub fn: its declaration and the calls of the expressions of .gm" $
+    [ testCase "root ADR 0552 I1, A1: the Emet namespace declaration, expression and both command forms" $
+        withFunctions $ \_ ws -> do
+          let expected = T.replace "@book." "@numbers." $ T.replace "[book." "[numbers." $ T.replace "[= book." "[= numbers." (T.replace " * as book" " * as numbers" chapter)
+          forM_ ["as book", "book.tax-included", "book.rule", "book.total"] $ \needle -> do
+            let off = offsetIn chapter needle (if needle == "as book" then 4 else 1)
+            edits <- either (assertFailure . show) pure (renameNamespace ws Nothing "a.gm" off "numbers")
+            applyAll edits [("a.gm", chapter)] @?= [("a.gm", expected)]
+            map (locPath . fst) edits @?= replicate 4 "a.gm",
+      testCase "root ADR 0552 I2: a reserved or invalid Emet namespace cannot be written" $
+        withFunctions $ \_ ws ->
+          forM_ ["doc", "numbers.total", "Numbers", "bad name"] $ \name ->
+            case renameNamespace ws Nothing "a.gm" (offsetIn chapter "as book" 4) name of
+              Left NotANamespace -> assertFailure "the namespace was not detected"
+              Left _ -> pure ()
+              Right es -> assertFailure (show es),
+      testCase "a pub fn: its declaration and the calls of the expressions of .gm" $
         withFunctions $ \_ ws -> do
           edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
           let rewritten = applyAll edits [("a.gm", chapter), ("fn/book.emet", bookEmet), ("manifest.toml", manifestText)]

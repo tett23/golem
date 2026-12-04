@@ -397,10 +397,12 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
               else
                 fmap
                   (toEditWith enc (layoutLines ws styleText))
-                  ( let -- an alias of a list, then a variable of @set, after the layout values and before the labels (root ADR 0454, root ADR 0458)
-                        variableOrLabel = case F.renameAlias ws styleText p off newName of
-                          Left F.NotAnAlias -> case F.renameVariable ws styleText p off newName of
-                            Left F.NotAVariable -> F.renameLabel ws p off newName
+                  ( let -- An import namespace precedes the alias, variable and label fallbacks (root ADR 0552).
+                        variableOrLabel = case F.renameNamespace ws styleText p off newName of
+                          Left F.NotANamespace -> case F.renameAlias ws styleText p off newName of
+                            Left F.NotAnAlias -> case F.renameVariable ws styleText p off newName of
+                              Left F.NotAVariable -> F.renameLabel ws p off newName
+                              result -> result
                             result -> result
                           result -> result
                      in case styleText of

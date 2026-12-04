@@ -15,6 +15,7 @@ module Golem.Lsp.Features
     renameEmet,
     renameVariable,
     renameAlias,
+    renameNamespace,
     emetTextOf,
     Completion (..),
     cmpLabel,
@@ -44,7 +45,7 @@ module Golem.Lsp.Features
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM_, guard, unless, when)
+import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight, rights)
@@ -82,10 +83,12 @@ import Golem.Project.Style.Local (LocalStyles (..), StyleKind (..), charStyleKey
 import Golem.Project.Style.Read (alignValues, lineBreaksValues)
 import Golem.Project.Style.Resolve (layoutValueSites)
 import Golem.Project.Style.Schema (styleSchema)
-import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, titleFormatSites, validFontDisplayName)
+import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
+import Toml.Syntax.Lexer qualified as TL
+import Toml.Syntax.Position qualified as TP
 
 -- ------------------------------------------------------------------ positions
 
@@ -498,6 +501,11 @@ data RenameError
     InvalidAlias Text
   | -- | a new alias that is a command of the language or of a plugin, or a name the file lists
     AliasTaken Text
+  | NotANamespace
+  | InvalidNamespace Text
+  | NamespaceTaken FilePath Text
+  | UnresolvedNamespace FilePath Text
+  | UnclearNamespaceFormat FilePath Text
   deriving stock (Eq, Show)
 
 -- | The message of an error of renaming, as the editor shows it.
@@ -532,6 +540,11 @@ renameMessage = \case
   NotAnAlias -> "別名の上で名前を変更してください"
   InvalidAlias n -> "別名の形が不正です: " <> n
   AliasTaken n -> "組み込みのコマンド、プラグインのコマンド、そのファイルが取り込んだ名前と重なります: " <> n
+  NotANamespace -> "@import の名前空間の上で名前を変更してください"
+  InvalidNamespace n -> "名前空間の形が不正です: " <> n
+  NamespaceTaken p n -> T.pack p <> " に同じ名前の名前空間があります: " <> n
+  UnresolvedNamespace p n -> T.pack p <> " で名前空間の参照先を確定できません: " <> n
+  UnclearNamespaceFormat p n -> T.pack p <> " の書式で名前空間の参照先か位置を確定できません: " <> n
 
 -- | Renames a label in its definition and every reference.
 renameLabel :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
@@ -1544,6 +1557,151 @@ setNamesOf = map fst . setSites . srcAst
 -- | The @import lines of a source.
 importSitesOf :: Source -> [ImportSite]
 importSitesOf = rights . importsOf . srcAst
+
+{- | A qualified occurrence with the span of the prefix, the member after it,
+and the space in which the evaluator looks up the import.
+-}
+namespaceUse :: SrcSpan -> Occurrence -> Maybe (Text, Text, Maybe Kind, SrcSpan)
+namespaceUse sp occ = do
+  (ns, member, kind) <- case occ of
+    OccVar (Just ns) member -> Just (ns, member, Nothing)
+    OccFunction q -> command KindFn q
+    OccCommand inline q -> command (if inline then KindInline else KindBlock) q
+    _ -> Nothing
+  let end = spanStart sp + BS.length (TE.encodeUtf8 ns)
+  pure (ns, member, kind, mkSpan (spanFile sp) (spanStart sp) end)
+  where
+    command kind q =
+      let (ns, rest) = T.breakOn "." q
+       in (ns,,Just kind) <$> T.stripPrefix "." rest
+
+isEmetImport :: ImportSite -> Bool
+isEmetImport = T.isSuffixOf ".emet" . isPath
+
+namespaceDeclaration :: ImportSite -> Maybe (Text, SrcSpan)
+namespaceDeclaration site = case isForm site of
+  ImportAll n sp -> Just (n, sp)
+  ImportNames _ -> Nothing
+
+{- | Variable and function namespaces have separate bindings in the
+evaluator. In each space the most recent import before a use wins.
+-}
+namespaceBinding :: Source -> Text -> Maybe Kind -> SrcSpan -> Maybe ImportSite
+namespaceBinding src name kind sp =
+  listToMaybe . reverse $
+    [ site
+    | site <- importSitesOf src,
+      spanEnd (isSpan site) <= spanStart sp,
+      importNamespace site == Just name,
+      isEmetImport site == isJust kind
+    ]
+
+namespaceAt :: Source -> Int -> Either RenameError ImportSite
+namespaceAt src off = case declaring <> referring of
+  [] -> Left NotANamespace
+  [site] -> maybe (Left (UnresolvedNamespace (srcPath src) "")) Right site
+  _ -> Left (UnresolvedNamespace (srcPath src) "")
+  where
+    inside sp = spanStart sp <= off && off < spanEnd sp
+    declaring = [Just site | site <- importSitesOf src, Just (_, sp) <- [namespaceDeclaration site], inside sp]
+    referring = [namespaceBinding src n k sp | (p, occ) <- occurrencesOf src, Just (n, _, k, sp) <- [namespaceUse p occ], inside sp]
+
+-- | Rename only the prefix of each use of the same import (root ADR 0552).
+renameNamespace :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
+renameNamespace ws style path off new = do
+  src <- maybe (Left NotANamespace) Right (sourceOf ws path)
+  site <- namespaceAt src off
+  (old, decl) <- maybe (Left NotANamespace) Right (namespaceDeclaration site)
+  let uses = mapMaybe (uncurry namespaceUse) (occurrencesOf src)
+      selected = [(member, k, sp) | (n, member, k, sp) <- uses, namespaceBinding src n k sp == Just site]
+      edits = [loc src sp | (_, _, sp) <- selected]
+      kinds = map (fromMaybe KindFn . (\(_, k, _) -> k)) selected
+      clash = new /= old
+      unresolved = Left (UnresolvedNamespace path old)
+  when (hasErrors (snd (parse (FileId 0) (srcText src))) || any isInvalid (importsOf (srcAst src))) (Left (VariableSyntax path))
+  unless (new `notElem` reservedVariableNames && all (fitsKind new) (if null kinds then [KindFn] else kinds)) (Left (InvalidNamespace new))
+  unless (loaded src site) unresolved
+  forM_ selected $ \(member, k, sp) -> unless (memberExists src site member k && exactPrefix src old sp) unresolved
+  when clash $ do
+    when (any ((== Just new) . importNamespace) (importSitesOf src)) (Left (NamespaceTaken path new))
+    when (any (\(n, _, k, sp) -> n == new && isEmetImport site == isJust k && spanEnd (isSpan site) <= spanStart sp) uses) (Left (NewNameReferenced path new))
+  formatEdits <- namespaceFormatEdits ws style src site old new
+  pure [(l, new) | l <- nub (loc src decl : edits <> formatEdits)]
+  where
+    isInvalid = either (const True) (const False)
+    loaded src site
+      | isEmetImport site = isJust (emetModule site)
+      | otherwise = isJust (importTarget ws src site >>= sourceOf ws >>= srcResult)
+    emetModule site = do
+      p <- either (const Nothing) Just (emetPath (isPath site))
+      prog <- programOf ws
+      guard (Map.member p (programModules prog))
+      pure (p, prog)
+    memberExists src site member = \case
+      Just kind -> maybe False (\(p, prog) -> any (\e -> exKind e == kind && exName e == member) (Map.findWithDefault [] p (programExports prog))) (emetModule site)
+      Nothing -> isJust (importTarget ws src site >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
+    exactPrefix src n sp = BS.take (spanEnd sp - spanStart sp + 1) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))) == TE.encodeUtf8 (n <> ".")
+
+{- | A format looks up a variable in the file being composed. A shared
+format can be edited only if the lookup has no other binding in any
+chapter. Compare parser slots with the literal ranges before writing:
+escaped strings can have a slot without a directly editable spelling.
+-}
+namespaceFormatEdits :: Workspace -> Maybe Text -> Source -> ImportSite -> Text -> Text -> Either RenameError [Location]
+namespaceFormatEdits ws style src site old new
+  | old == new || isEmetImport site = Right []
+  | otherwise = do
+      own <- fmap concat . traverse local $ styleDefTitleFormats (srcAst src)
+      shared <- maybe (Right []) global style
+      pure (own <> shared)
+  where
+    path = srcPath src
+    local (sp, _, t) =
+      let raw = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))))
+          refs = either (const []) (\parts -> [(r, q) | FormatRef r q <- parts]) (parseTitleFormat t)
+       in edits False path (spanStart sp) raw refs
+    global t = do
+      let locations = [(sp, refs) | (_, sp, refs) <- runningFormatSites (FileId 0) t] <> titleFormatSites (FileId 0) t
+      when (isNothing (readTomlTable t) && any (\n -> ("{set." <> n <> ".") `T.isInfixOf` t) [old, new]) (Left (UnclearNamespaceFormat "style.toml" old))
+      fmap concat . forM locations $ \(sp, refs) ->
+        if null (relevant refs)
+          then pure []
+          else do
+            let start = spanStart sp
+                tailText = TE.decodeUtf8Lenient (BS.drop start (TE.encodeUtf8 t))
+            raw <- case TL.scanToken TL.ValueContext (TP.Located TP.startPos tailText) of
+              Right (_, TP.Located _ rest) -> pure (T.take (T.length tailText - T.length rest) tailText)
+              Left _ -> Left (UnclearNamespaceFormat "style.toml" old)
+            edits True "style.toml" start raw refs
+    relevant refs = [((n, member), optional) | (RefVar [n, member], optional) <- refs, n == old || n == new]
+    edits shared p start raw refs = fmap concat . forM (nub (relevant refs)) $ \ref@((n, member), optional) -> do
+      let lookupIn sf = [i | i <- importSitesOf sf, importNamespace i == Just n, defines sf i member]
+          paths = if shared then nub (maybe [] (mapMaybe chapterPath . projectChapters . evProject) (wsEvaluated ws)) else [path]
+          chapterPath (fid, _) = srcPath <$> listToMaybe [s | s <- allSources ws, srcFile s == fid]
+          bound = [(f, i) | f <- paths, Just sf <- [sourceOf ws f], i <- take 1 (lookupIn sf)]
+          target = (path, site) `elem` bound
+          token = "set." <> n <> "." <> member <> (if optional then "?" else "")
+          positions = formatSlotPositions token raw
+          err = UnclearNamespaceFormat p n
+      when (n == new && path `elem` paths && defines src site member) (Left err)
+      if not target
+        then pure []
+        else do
+          unless (all (== (path, site)) bound && length positions == length (filter (== ref) (relevant refs))) (Left err)
+          pure [Location p (start + e) (start + e + BS.length (TE.encodeUtf8 n)) | e <- positions]
+    defines sf i member = isJust (importTarget ws sf i >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
+
+-- | Byte offsets of the namespace in matching, non-escaped format slots.
+formatSlotPositions :: Text -> Text -> [Int]
+formatSlotPositions token = go 0
+  where
+    go off t = case T.breakOn "{" t of
+      (_, "") -> []
+      (pre, rest) ->
+        let at = off + BS.length (TE.encodeUtf8 pre)
+         in case T.stripPrefix "{{" rest of
+              Just after -> go (at + 2) after
+              Nothing -> [at + 5 | ("{" <> token <> "}") `T.isPrefixOf` rest] <> go (at + 1) (T.drop 1 rest)
 
 {- | The file an @import line of a variable file points at: through the
 import graph of the project (root ADR 0455), by the path as the line
