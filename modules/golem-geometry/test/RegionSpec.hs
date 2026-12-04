@@ -125,7 +125,7 @@ sequence over the polygons in lexicographic order (each index the last
 plus about 0.618 of their number), which spreads them over all of them.
 -}
 sampleSize :: Int
-sampleSize = 80
+sampleSize = 160
 
 gridPolygons :: [[RPoint]]
 gridPolygons = [square 0 0 10 10, wedge, vNotch, bowTie, step, cup] <> concatMap (polygonsOf sampleSize) [3 .. 6]
