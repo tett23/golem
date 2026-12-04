@@ -48,7 +48,7 @@ import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Either (fromRight, rights)
-import Data.List (nub, sortOn)
+import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
@@ -407,7 +407,7 @@ data ProjectSite = ProjectSite
   deriving stock (Eq, Show)
 
 projectSettingSites :: Workspace -> [ProjectSite]
-projectSettingSites ws = styleNames <> manifestNames <> layoutNames
+projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap (fst . projectFormatSites "style.toml") (settingsFormats styleText)
   where
     styleText = fromMaybe "" (settingsText ws "style.toml")
     styleNames = concatMap styleSite (nameSites styleText)
@@ -440,7 +440,7 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames
 projectSourceSites :: Source -> [ProjectSite]
 projectSourceSites src
   | not (srcInProject src) = []
-  | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs
+  | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs <> concatMap (fst . projectFormatSites (srcPath src)) (sourceFormats src)
   where
     fromOccurrence (sp, occ) = case occ of
       OccStyleRef kind n | null (styleDefs src kind n) -> [styleRef sp (case kind of CharacterKind -> CharStyles; ParagraphKind -> ParaStyles) n]
@@ -461,10 +461,53 @@ projectSourceSites src
             (_, "vars") : names -> varParts [] names <> varRefs remaining
             _ -> varRefs remaining
     varRefs (_ : rest) = varRefs rest
-    varParts _ [] = []
-    varParts path ((sp, n) : rest) =
-      let key = path <> [n]
-       in ProjectSite (ManifestName key) (loc src sp) False Nothing : varParts key rest
+    varParts path parts = projectPathSites (srcPath src) path [(spanStart sp, n) | (sp, n) <- parts]
+
+projectPathSites :: FilePath -> [Text] -> [(Int, Text)] -> [ProjectSite]
+projectPathSites _ _ [] = []
+projectPathSites file path ((start, name) : rest) =
+  let key = path <> [name]
+      end = start + BS.length (TE.encodeUtf8 name)
+   in ProjectSite (ManifestName key) (Location file start end) False Nothing : projectPathSites file key rest
+
+type FormatSource = (Int, Text, [(RunningRef, Bool)])
+
+settingsFormats :: Text -> [FormatSource]
+settingsFormats text =
+  [ (start, raw, refs)
+  | (sp, refs) <- [(extent, rs) | (_, extent, rs) <- runningFormatSites (FileId 0) text] <> titleFormatSites (FileId 0) text,
+    let start = spanStart sp
+        tailText = TE.decodeUtf8Lenient (BS.drop start (TE.encodeUtf8 text))
+        raw = case TL.scanToken TL.ValueContext (TP.Located TP.startPos tailText) of
+          Right (_, TP.Located _ rest) -> T.take (T.length tailText - T.length rest) tailText
+          Left _ -> ""
+  ]
+
+sourceFormats :: Source -> [FormatSource]
+sourceFormats src =
+  [ (start, raw, [(r, q) | FormatRef r q <- parts])
+  | (sp, _, value) <- styleDefTitleFormats (srcAst src),
+    Right parts <- [parseTitleFormat value],
+    let start = spanStart sp
+        raw = TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop start (TE.encodeUtf8 (srcText src))))
+  ]
+
+{- | Use the parsed slots to restrict edits to actual references. If an
+escape hides a spelling, block renames of every segment of that slot.
+-}
+projectFormatSites :: FilePath -> FormatSource -> ([ProjectSite], [[Text]])
+projectFormatSites file (start, raw, refs) = foldMap sitesFor (nub projectRefs)
+  where
+    projectRefs = [(names, optional) | (RefProjectVar names, optional) <- refs]
+    sitesFor ref@(names, optional)
+      | length positions == length (filter (== ref) projectRefs) =
+          (concatMap (projectPathSites file [] . segments names . (start +)) positions, [])
+      | otherwise = ([], [names])
+      where
+        token = "vars." <> T.intercalate "." names <> if optional then "?" else ""
+        positions = map (+ 5) (formatSlotOffsets token raw)
+    segments [] _ = []
+    segments (n : ns) at' = (at', n) : segments ns (at' + BS.length (TE.encodeUtf8 n) + 1)
 
 projectSites :: Workspace -> [ProjectSite]
 projectSites ws = projectSettingSites ws <> concatMap projectSourceSites (allSources ws) <> layoutSourceSites ws
@@ -540,16 +583,25 @@ resolveProjectTarget ws path off = do
           target = filter ((== key) . psKey) sites
       validateSource key
       newKey <- renamed new key
+      forM_ [key, newKey] $ \case
+        ManifestName names -> forM_ uncertainFormats $ \(file, refs) ->
+          when (any (isPrefixOf names) refs) (Left (ProjectNameUnclear file))
+        _ -> pure ()
       if key == newKey
         then Right []
         else do
           when (any ((== newKey) . psKey) sites || shadowed target newKey) (Left (ProjectNameTaken new))
           nub <$> mapM (edit new) target
+    uncertainFormats =
+      ("style.toml", concatMap (snd . projectFormatSites "style.toml") (maybe [] settingsFormats (settingsText ws "style.toml")))
+        : [(srcPath src, concatMap (snd . projectFormatSites (srcPath src)) (sourceFormats src)) | src <- allSources ws, srcInProject src]
     renamed new (StyleName ns n)
       | elem n (reserved ns) || elem new (reserved ns) = Left (ProjectNameTaken new)
       | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles] && not (validStyleName new) = Left (InvalidProjectName new)
       | otherwise = Right (StyleName ns new)
-    renamed new (ManifestName ks) = Right (ManifestName (init ks <> [new]))
+    renamed new key@(ManifestName ks)
+      | validSource new key = Right (ManifestName (init ks <> [new]))
+      | otherwise = Left (InvalidProjectName new)
     renamed _ LayoutName {} = Left NotAProjectName
     reserved FontRoles = ["body"]
     reserved ns = builtinNames ns
@@ -1232,7 +1284,7 @@ completions ws path off = case sourceOf ws path of
                                                   Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
                                                   -- the keys of [vars] and of its tables (docs/adr/0185)
                                                   Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
-                                                  Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- visibleSetNames ws src off]
+                                                  Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- visibleSetNames src off]
                                                   Just [ns, _] -> [Completion n CkSettingKey | n <- namespacedSetNames ws src off ns]
                                                   Just _ -> []
                                                   _ -> case ws' of
@@ -1886,8 +1938,8 @@ setNamesOf :: Source -> [Text]
 setNamesOf = map fst . setSites . srcAst
 
 -- | Names visible at an operand, including earlier successful declarations.
-visibleSetNames :: Workspace -> Source -> Int -> [Text]
-visibleSetNames ws src off =
+visibleSetNames :: Source -> Int -> [Text]
+visibleSetNames src off =
   nub
     ( [n | (n, sp) <- setSites (srcAst src), spanEnd sp < off, hasSetValue src n]
         <> [ lnAlias listed
@@ -2048,7 +2100,7 @@ namespaceFormatEdits ws style src site old new
           bound = [(f, i) | f <- paths, Just sf <- [sourceOf ws f], i <- take 1 (lookupIn sf)]
           target = (path, site) `elem` bound
           token = "set." <> n <> "." <> member <> (if optional then "?" else "")
-          positions = formatSlotPositions token raw
+          positions = map (+ 4) (formatSlotOffsets token raw)
           err = UnclearNamespaceFormat p n
       when (n == new && path `elem` paths && defines src site member) (Left err)
       if not target
@@ -2058,9 +2110,9 @@ namespaceFormatEdits ws style src site old new
           pure [Location p (start + e) (start + e + BS.length (TE.encodeUtf8 n)) | e <- positions]
     defines sf i member = isJust (importTarget ws sf i >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
 
--- | Byte offsets of the namespace in matching, non-escaped format slots.
-formatSlotPositions :: Text -> Text -> [Int]
-formatSlotPositions token = go 0
+-- | Byte offsets of the text inside matching, non-escaped format slots.
+formatSlotOffsets :: Text -> Text -> [Int]
+formatSlotOffsets token = go 0
   where
     go off t = case T.breakOn "{" t of
       (_, "") -> []

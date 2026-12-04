@@ -91,6 +91,18 @@ featureTests =
         @?= Right [(Location "b.gm" reference (reference + 5), "amount"), (Location "manifest.toml" declaration (declaration + 5), "amount")]
       renameProjectName ws "b.gm" reference "other" @?= Left (ProjectNameTaken "other")
       renameProjectName ws "b.gm" reference "1amount" @?= Left (InvalidProjectName "1amount"),
+    testCase "root ADR 0556 I1, I3, A1: manifest rename rewrites the heading and running-head slots" $ do
+      ws0 <- openWorkspace root
+      let manifest = fromMaybe "" (settingsText ws0 "manifest.toml") <> "\n[vars.book]\nprice = 7\n"
+          chapter = "@style-def paragraph quote title-format=\"{title}・{vars.book.price}\"\n\n[= vars.book.price]\n"
+          style = "[headings.1]\ntitle-format = '{vars.book.price?}'\nunused = '{vars.book.price}'\n[masters.body.running-head]\ncontent = ['{vars.book.price}']\n"
+      ws1 <- updateFile ws0 "manifest.toml" manifest
+      ws2 <- updateFile ws1 "style.toml" style
+      ws <- updateFile ws2 "b.gm" chapter
+      let off = at ws "b.gm" "price]" 1
+          editFiles = map (locPath . fst)
+      fmap (sortOn id . editFiles) (renameProjectName ws "b.gm" off "cost")
+        @?= Right ["b.gm", "b.gm", "manifest.toml", "style.toml", "style.toml"],
     testCase "root ADR 0556 I1, I3, A1: manuscript paragraph and line styles keep separate names" $ do
       ws0 <- openWorkspace root
       let style = "[paragraph-styles.sample]\n[line-styles.sample]\n"
