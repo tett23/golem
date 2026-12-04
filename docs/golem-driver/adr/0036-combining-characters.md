@@ -1,6 +1,6 @@
 # ADR 0036: 結合文字を前の字と一つの箱に組む
 
-Status: superseded [{"by":["docs/adr/0081-missing-glyphs-warn-in-build.md"],"part":"グリフのない結合文字の報告"}]
+Status: superseded [{"by":["docs/adr/0081-missing-glyphs-warn-in-build.md"],"part":"グリフのない結合文字の報告"},{"part":"文字種別フォントを指定した箱と書体の選び方、および絵文字のテキスト層","by":["docs/adr/0549-compose-pdf-fonts-by-unicode-class.md"],"kind":"supplement"}]
 
 ## 文脈
 

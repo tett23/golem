@@ -1,6 +1,6 @@
 # ADR 0030: 合字のテキスト層
 
-Status: superseded [{"by":["docs/golem-driver/adr/0036-combining-characters.md"],"part":"結合文字を基底の字と一つのクラスタに組むこと"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0036-combining-characters.md"],"part":"結合文字を基底の字と一つのクラスタに組むこと"},{"part":"文字種別フォントで組む絵文字のテキスト層","by":["docs/adr/0549-compose-pdf-fonts-by-unicode-class.md"],"kind":"supplement"}]
 
 ## 文脈
 
