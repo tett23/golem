@@ -46,6 +46,16 @@ tests =
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
       testCase "root ADR 0515 I5: every named block command has a signature" $
         map (isJust . blockSignature) builtinBlockCommands @?= replicate (length builtinBlockCommands) True,
+      testCase "root ADR 0515 I1, I3: the frame signature accepts a content reference and rejects a quoted one once" $ do
+        let valid = "@set content\n  text\n\n@frame box content\n"
+            malformed = "@frame box \"content\"\n"
+            checked source =
+              let (file, _, _) = parseAst (FileId 1) source
+               in map diagCodeText (staticCommandDiagnostics baseCtx file)
+        checked valid @?= []
+        checked malformed @?= ["G02255"]
+        map diagCodeText (fst (evalSource baseCtx valid)) @?= []
+        map diagCodeText (fst (evalSource baseCtx malformed)) @?= ["G02255"],
       testCase "root ADR 0380 I1: warichu and upright are built-in prose commands" $
         assertBool "both commands are built in" (all (isJust . parseBuiltin) ["warichu", "upright"]),
       testCase "parseBuiltin is the inverse of builtinName" $
@@ -83,7 +93,8 @@ tests =
       ["G02096" | name `elem` ["column-break", "printings"], count > 0]
         <> ["G02096" | name == "no-page-break", count > 1]
         <> ["G02158" | name == "separator", count /= 1 || body]
-        <> ["G02255" | name == "frame", count /= 1]
+        <> ["G02009" | name == "set", count /= 1]
+        <> ["G02255" | name == "frame", count `notElem` [1, 2]]
         <> ["G02032" | name == "figure", count /= 1]
         <> ["G02034" | name == "table", count == 0]
         <> ["G02130" | name == "table", count > 1]
