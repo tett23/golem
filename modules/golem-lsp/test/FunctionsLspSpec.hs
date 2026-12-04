@@ -155,7 +155,8 @@ functionsLspTests =
       tokenTests,
       typeDefinitionTests,
       sessionTests,
-      prepareRenameTests
+      prepareRenameTests,
+      quickFixTests
     ]
 
 -- | The texts of the files after the edits of a renaming.
@@ -550,3 +551,46 @@ prepareRenameTests =
       M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc pos name)
       pure result
     prepared line start end name = Right (L.InL (L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder (L.Range (L.Position line start) (L.Position line end)) name)))))
+
+quickFixTests :: TestTree
+quickFixTests =
+  testCase "root ADR 0555 I1, I2, I3: quick fixes use the current checked binding, range, kind and document version" $
+    withFunctions $ \dir _ -> do
+      (serverIn, clientOut) <- createPipe
+      (clientIn, serverOut) <- createPipe
+      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      let uri = L.filePathToUri (dir </> "fn/lib.emet")
+          doc = L.TextDocumentIdentifier uri
+          unused = "pub twice :: Nat -> Nat -> Nat\ntwice n x = n * 2\n"
+          collision = "pub twice :: Nat -> Nat -> Nat\ntwice _x x = _x * 2\n"
+          capture = "pub twice :: Nat -> Nat -> Nat\ntwice n x = n * _x\n\n_x :: Nat\n_x = 2\n"
+          unusedRange = L.Range (L.Position 1 8) (L.Position 1 9)
+          caret = L.Range (L.Position 1 8) (L.Position 1 8)
+          outside = L.Range (L.Position 1 6) (L.Position 1 7)
+          diag = L.Diagnostic unusedRange (Just L.DiagnosticSeverity_Error) (Just (L.InR "E07102")) Nothing (Just "golem") "unused binding" Nothing Nothing Nothing
+          edit = L.WorkspaceEdit Nothing (Just [L.InL (L.TextDocumentEdit (L.OptionalVersionedTextDocumentIdentifier uri (L.InL 41)) [L.InL (L.TextEdit unusedRange "_x")])]) Nothing
+          fix ds = [(L.CodeActionKind_QuickFix, ds, edit)]
+      outcomes <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir $ do
+        LT.sendNotification M.SMethod_TextDocumentDidOpen (L.DidOpenTextDocumentParams (L.TextDocumentItem uri "emet" 41 unused))
+        let actions selection ds only = do
+              M.TResponseMessage _ _ response <- LT.request M.SMethod_TextDocumentCodeAction (L.CodeActionParams Nothing Nothing doc selection (L.CodeActionContext ds only Nothing))
+              pure $ case response of
+                Right (L.InL xs) -> [(kind, diagnostics, e) | L.InR (L.CodeAction _ (Just kind) diagnostics _ _ (Just e) _ _) <- xs]
+                _ -> []
+            change version source =
+              LT.sendNotification M.SMethod_TextDocumentDidChange (L.DidChangeTextDocumentParams (L.VersionedTextDocumentIdentifier uri version) [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument source))])
+        selected <- actions caret [] Nothing
+        diagnosed <- actions unusedRange [diag] (Just [L.CodeActionKind_QuickFix])
+        wrongKind <- actions caret [] (Just [L.CodeActionKind_Refactor])
+        outOfRange <- actions outside [diag] Nothing
+        change 42 (T.replace "n * 2" "n * x" unused)
+        stale <- actions caret [diag] Nothing
+        change 43 collision
+        overlaps <- actions (L.Range (L.Position 1 9) (L.Position 1 9)) [] Nothing
+        change 44 capture
+        captured <- actions caret [] Nothing
+        change 45 (T.replace "n * 2" "n *" unused)
+        malformed <- actions caret [diag] Nothing
+        pure [selected, diagnosed, wrongKind, outOfRange, stale, overlaps, captured, malformed]
+      hClose clientOut
+      outcomes @?= [fix Nothing, fix (Just [diag]), [], [], [], [], [], []]

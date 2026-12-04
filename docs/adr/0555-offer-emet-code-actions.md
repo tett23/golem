@@ -1,6 +1,6 @@
 # ADR 0555: Emet の diagnostics と選択範囲にコードアクションを返す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

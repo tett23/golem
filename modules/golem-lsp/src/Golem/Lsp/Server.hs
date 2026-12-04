@@ -34,6 +34,7 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.Char (toLower)
 import Data.Either (fromRight)
 import Data.Foldable (foldlM)
+import Data.IORef (atomicModifyIORef', newIORef)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Proxy (Proxy (..))
@@ -41,6 +42,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Emet (SourceProblem (..), loadProgram)
 import Golem.Emet.Outline (emetOutline)
 import Golem.Emet.Outline qualified as O
 import Golem.Evaluate.Explain (codeDescriptionUrl)
@@ -48,7 +50,7 @@ import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.Workspace
-import Golem.Project.Paths (findProjectRoot, normalizeRelative, resolveInRoot)
+import Golem.Project.Paths (PathError (..), findProjectRoot, normalizeRelative, resolveInRoot)
 import Golem.Syntax qualified as S
 import Language.LSP.Logging (defaultClientLogger)
 import Language.LSP.Protocol.Message
@@ -168,7 +170,7 @@ serverDefinition encVar initIdVar = do
           defaultOptions
             { optTextDocumentSync = Just (TextDocumentSyncOptions (Just True) (Just TextDocumentSyncKind_Full) Nothing Nothing Nothing),
               optCompletionTriggerCharacters = Just ['[', ' '],
-              optCodeActionKinds = Just [CodeActionKind_RefactorRewrite],
+              optCodeActionKinds = Just [CodeActionKind_RefactorRewrite, CodeActionKind_QuickFix],
               optWorkspaceWillRenameFileOperationRegistrationOptions = Just renameFilter,
               optWorkspaceDidRenameFileOperationRegistrationOptions = Just renameFilter
             }
@@ -424,7 +426,7 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
           _ -> atPosition doc pos $ \ws p off -> pure (F.completions ws p off)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
-      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext _ only _))) respond -> do
+      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
         st <- state
         enc <- encoding
         mvf <- getVirtualFile (toNormalizedUri uri)
@@ -438,17 +440,20 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
               src <- sourceOf ws path
               let text = maybe (srcText src) virtualFileText mvf
                   li = S.mkLineIndex text
-                  exact pos = do
-                    let lc = fromPosition pos
-                    off <- F.fromLineCol enc li lc
-                    guard (F.toLineCol enc li off == lc)
-                    pure off
-              start <- exact a
-              end <- exact b
+              start <- exactOffset enc li a
+              end <- exactOffset enc li b
               replacement <- F.rubyEdit src text start end
               let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
               pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
-        respond (Right (InL (maybe [] pure action))),
+        case (relPath st uri >>= either (const Nothing) Just . normalizeRelative, mvf) of
+          (Just path, Just vf)
+            | isEmet path,
+              maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_QuickFix])) only -> do
+                env <- getLspEnv
+                void . liftIO . forkIO . runLspT env $ do
+                  actions <- emetActions st enc uri path vf selection diagnostics
+                  respond (Right (InL (map InR actions)))
+          _ -> respond (Right (InL (maybe [] pure action))),
       requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
         r <- atPosition doc pos $ \ws p off -> pure (F.hover ws p off)
         respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
@@ -498,6 +503,43 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
       pure (State root)
     encoding = liftIO (readTVarIO encVar)
     withWs k = liftIO (readTVarIO wsVar) >>= maybe (pure ()) k
+    -- Check the .emet and its imports against the editor, not the delayed
+    -- project evaluation (root ADR 0555).
+    emetActions st enc uri path vf (Range a b) ds = do
+      let li = S.mkLineIndex (virtualFileText vf)
+      case (exactOffset enc li a, exactOffset enc li b) of
+        (Just start, Just end) | start <= end -> do
+          ids <- liftIO (newIORef 0)
+          let source p = do
+                bytes <-
+                  if p == path
+                    then pure (Right (TE.encodeUtf8 (virtualFileText vf)))
+                    else do
+                      other <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
+                      case other of
+                        Just v -> pure (Right (TE.encodeUtf8 (virtualFileText v)))
+                        Nothing -> liftIO $ do
+                          resolved <- try $ do
+                            safe <- resolveInRoot (stRoot st) p
+                            traverse (BS.readFile . (stRoot st </>)) safe
+                          pure $ case resolved :: Either IOException (Either PathError BS.ByteString) of
+                            Left _ -> Left MissingFile
+                            Right (Left Missing) -> Left MissingFile
+                            Right (Left _) -> Left OutsideRoot
+                            Right (Right bts) -> Right bts
+                fid <- liftIO (atomicModifyIORef' ids (\n -> (n + 1, S.FileId n)))
+                pure ((fid,) <$> bytes)
+          (_, prog) <- loadProgram source [path]
+          caps <- getClientCapabilities
+          let actions =
+                [ unusedPatternAction enc li uri (_lsp_version vf) (supportsVersionedEdits caps) ds l replacement
+                | Just checked <- [prog],
+                  (l, replacement) <- F.emetUnusedPatternEdits checked path start end
+                ]
+          _ <- liftIO (evaluate (length actions))
+          current <- getVirtualFile (toNormalizedUri uri)
+          pure [action | fmap (\v -> (_lsp_version v, virtualFileText v)) current == Just (_lsp_version vf, virtualFileText vf), action <- actions]
+        _ -> pure []
     -- full-text sync: the VFS holds the text; evaluate after a pause
     changed uri = do
       st <- state
@@ -650,6 +692,35 @@ fromPosition (Position l c) = S.LineCol (fromIntegral l) (fromIntegral c)
 byteLength :: Text -> Int
 byteLength = BS.length . TE.encodeUtf8
 
+-- | Edits must not silently clamp a position past the end of a line.
+exactOffset :: F.Encoding -> S.LineIndex -> Position -> Maybe Int
+exactOffset enc li pos = do
+  let lc = fromPosition pos
+  off <- F.fromLineCol enc li lc
+  guard (F.toLineCol enc li off == lc)
+  pure off
+
+unusedPatternAction :: F.Encoding -> S.LineIndex -> Uri -> Int32 -> Bool -> [Diagnostic] -> F.Location -> Text -> CodeAction
+unusedPatternAction enc li uri version versioned ds (F.Location _ s e) replacement =
+  let range = rangeWith enc li s e
+      edit = TextEdit range replacement
+      document = TextDocumentEdit (OptionalVersionedTextDocumentIdentifier uri (InL version)) [InL edit]
+      edits =
+        if versioned
+          then WorkspaceEdit Nothing (Just [InL document]) Nothing
+          else WorkspaceEdit (Just (Map.singleton uri [edit])) Nothing Nothing
+      matching = [d | d@(Diagnostic r _ (Just (InR "E07102")) _ _ _ _ _ _) <- ds, r == range]
+      linked = if null matching then Nothing else Just matching
+   in CodeAction
+        ("使っていない変数の名前を " <> replacement <> " に変える")
+        (Just CodeActionKind_QuickFix)
+        linked
+        Nothing
+        Nothing
+        (Just edits)
+        Nothing
+        Nothing
+
 {- | A notice is Information, not Hint: editors list Information among the
 problems, and a notice is meant to be read (golem-syntax ADR 0002). An info
 is Hint: the LSP has no --verbose, and editors show a Hint quietly, out of
@@ -681,6 +752,10 @@ toDiagnostic enc li d =
 supportsSnippets :: ClientCapabilities -> Bool
 supportsSnippets (ClientCapabilities _ (Just TextDocumentClientCapabilities {_completion = Just CompletionClientCapabilities {_completionItem = Just ClientCompletionItemOptions {_snippetSupport = Just True}}}) _ _ _ _) = True
 supportsSnippets _ = False
+
+supportsVersionedEdits :: ClientCapabilities -> Bool
+supportsVersionedEdits (ClientCapabilities (Just WorkspaceClientCapabilities {_workspaceEdit = Just WorkspaceEditClientCapabilities {_documentChanges = Just True}}) _ _ _ _ _) = True
+supportsVersionedEdits _ = False
 
 completionItem :: Bool -> F.Completion -> CompletionItem
 completionItem snippets item =

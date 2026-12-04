@@ -9737,6 +9737,11 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 対象があれば接続時に選んだ位置の単位で範囲と現在の表記を返し、対象が無ければ `null` を返す。
 実際に名前を変える要求では、その時点の文書と新しい名前を検査する。
 
+### Emet のコードアクション
+
+使っていない Emet のパターン変数は、E07102 か、その変数にかかる選択範囲から、名前を `_` で始める修正を選べる（[root ADR 0555](adr/0555-offer-emet-code-actions.md)）。
+対象を今のエディタのテキストで検査し、参照や束縛の意味が変わるときには候補を返さない。
+
 ### TOML の補完
 
 `style.toml` と `preflight.toml` の補完は、プロジェクトのルートからの相対パスがちょうど `style.toml` と `preflight.toml` のファイルだけで働く（[docs/adr/0169](adr/0169-lsp-completion-in-style-and-preflight-toml.md)）。
