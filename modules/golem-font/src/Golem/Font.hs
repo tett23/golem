@@ -324,7 +324,21 @@ data GlyphMetrics = GlyphMetrics
     -- | Whether the glyph has a nonempty outline for monochrome drawing.
     gmHasOutline :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq)
+
+{- | The numeric snapshot of the metrics is part of the reproducibility
+check of golem-font ADR 0390. The outline flag is tested independently.
+-}
+instance Show GlyphMetrics where
+  showsPrec d (GlyphMetrics advance vertical bbox _) =
+    showParen (d > 10) $
+      showString "GlyphMetrics {gmAdvance = "
+        . shows advance
+        . showString ", gmVerticalAdvance = "
+        . shows vertical
+        . showString ", gmBBox = "
+        . shows bbox
+        . showString "}"
 
 -- | Metrics from FreeType, in font units.
 glyphMetrics :: Font -> Int -> Maybe GlyphMetrics
