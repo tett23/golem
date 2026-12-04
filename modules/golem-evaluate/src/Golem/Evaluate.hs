@@ -114,7 +114,8 @@ data Evaluated = Evaluated
     evS1Diagnostics :: ![Diagnostic],
     {- | S1 again from the S0 results of every file, in the context of the
     last evaluation; without S1 when there is an error among the
-    diagnostics of the project stage and of S0 (golem-lsp ADR 0004).
+    diagnostics of the project stage and of S0 (golem-lsp ADR 0004),
+    except the source name checks repeated against the IR (root ADR 0518).
     -} evReassemble :: Map FileId EvalResult -> (Maybe Book, [Diagnostic]),
     {- | S0 of one file again, in the context of the last evaluation
     (the LSP re-evaluates the edited file alone when nothing that other
@@ -473,11 +474,11 @@ pluginDataFiles m = Set.fromList [rel | d <- Map.elems (manifestPlugins m), Righ
 
 {- | S1 from the S0 results of the files (golem-lsp ADR 0004): the book
 and the diagnostics of S1; nothing when the diagnostics of the project
-stage or of S0 have an error.
+stage or of S0 have an error that prevents assembly.
 -}
 assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
 assembleResults channels handlers program style styleFid styleText manifest project projectDiags results
-  | hasErrors (projectDiags <> concatMap erDiagnostics (Map.elems results) <> localFormatDiags) = (Nothing, localFormatDiags)
+  | hasErrors (projectDiags <> filter (not . repeatedNameCheck) sourceDiags <> localFormatDiags) = (Nothing, localFormatDiags)
   | otherwise =
       let -- the chapter of the manifest of each file: a top-level entry, a nested array as one (golem-driver ADR 0018)
           chapterOfFile = [i | (i, e) <- zip [0 :: Int ..] (manifestChapters manifest), _ <- chapterFiles [e]] <> [length (manifestChapters manifest) ..]
@@ -524,8 +525,16 @@ assembleResults channels handlers program style styleFid styleText manifest proj
               Block sp _ _ (FrameBlock name _) <- framesIn bs,
               Map.notMember name (stFrames style)
             ]
-       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> separatorDiags <> concat masterDiags <> frameDiags <> formatDiags <> s1Diags)
+       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
   where
+    -- These source errors used to be reported in S1. Still run the IR
+    -- checks so names produced by functions or plugins are checked too.
+    sourceDiags = concatMap erDiagnostics (Map.elems results)
+    repeatedNameCheck d = diagCode d `elem` map DiagnosticCode ["G03289", "G04105"]
+    key d = (diagCode d, diagSpan d)
+    sourceNameSites = Set.fromList [key d | d <- sourceDiags, repeatedNameCheck d]
+    newNameSite d = Set.notMember (key d) sourceNameSites
+
     -- G03297 to G03299 of the title formats of @style-def, at the definitions (root ADR 0463)
     localFormatDiags = localTitleFormatDiagnostics manifest project results
 
