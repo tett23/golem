@@ -2694,8 +2694,8 @@ wrap は start か end です
 `@figure` の位置引数が画像のパス一つでない。
 
 - メッセージ: `@figure には画像のパスを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -2746,8 +2746,8 @@ wrap は start か end です
 `src=` だけでパスを書いたときは、このコードでなく [G02252](#g02252) を出す（[ADR 0343](adr/0343-revise-retire-table-src.md)）。
 
 - メッセージ: `@table にはファイルのパスが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（定めた）。[docs/adr/0184](adr/0184-table-positional-path.md) がメッセージを改め、位置引数のパスを受け付けた
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（定めた）。[docs/adr/0184](adr/0184-table-positional-path.md) がメッセージを改め、位置引数のパスを受け付けた、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -2794,8 +2794,8 @@ CSV が空か、行ごとのセルの数が一致しません
 `@listing` にファイルのパスがない。
 
 - メッセージ: `@listing にはファイルのパスが必要です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -2853,8 +2853,8 @@ lines の範囲がファイルの行を外れています
 位置引数の数も誤っていれば、[G02304](#g02304) も出す。
 
 - メッセージ: `<名前> には散文スロットが一つ必要です`、`index には散文スロットが一つ必要です`、`ruby には散文スロットが一つ必要です`、`<名前> は散文スロットを取りません`、`link の散文スロットは一つまでです`、`note は名前を書くと散文スロットを取りません`、`cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パス。引数の展開で確定する場合と散文スロットの内容の検査は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -4514,8 +4514,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `@no-page-break` にキーワード引数か余分な位置引数を書いたときも、このコードを出す。
 
 - メッセージ: `<名前> は引数を取りません`。行数を取る場合は `@no-page-break の引数には行数を一つだけ指定できます`。`<名前>` は `@` を付けたコマンドの名前である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -4543,8 +4543,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 無視した `@manifest` のキーは上書きに使わないので、[G02050](#g02050) と [G02051](#g02051) は出さない。
 
 - メッセージ: `<名前> は本体を持てません`。`<名前>` は `@` を付けたコマンドの名前である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
+- 段階とモジュール: 静的パス。ファイル設定の本体は前読み（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5142,8 +5142,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、そのキーワード引数である。
 
 - メッセージ: `シグネチャにないキーワード引数です: <名前>（<コマンド> のキーワード引数: <名前の一覧>）`、`シグネチャにないキーワード引数です: <名前>（<コマンド> はキーワード引数を取りません）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5167,12 +5167,13 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 関数は呼ばない。
 原稿のコマンドで引数が不足すると、不足した位置引数ごとに一件ずつ、宣言順に報告する。
 メッセージの末尾に「<番号> 番目の位置引数がありません」と表示する。
+位置引数が多すぎる場合は、原稿のコマンドの呼び出しごとに一件出す。
 コマンドの引数の個数に関するエラーは、呼び出しの末尾を指す。
 式から `pub fn` を呼んだ場合は呼び出しを指す。
 
 - メッセージ: `位置引数の数が合いません: <関数> は <数> 個の位置引数を取りますが、<数> 個あります`。可変長引数を持つ関数では `位置引数の数が合いません: <関数> は <数> 個以上の位置引数を取りますが、<数> 個あります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[Golem ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)
+- 段階とモジュール: 原稿のコマンドに引数の展開がなければ静的パス。展開があれば展開後の評価。式からの呼び出しは評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[Golem ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0565](adr/0565-preserve-missing-positional-argument-diagnostics.md)
 
 ### 主な原因
 
@@ -5199,8 +5200,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、呼び出しである。
 
 - メッセージ: `引数の型が合いません: <関数> の <番号> 番目の値は <型> を求めますが、<値の型>です`。キーワード引数では `引数の型が合いません: <関数> のキーワード引数 <名前> は <型> を求めますが、<値の型>です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- 段階とモジュール: 静的パスでは位置と値が確定する語や文字列を検査。式と展開から決まる引数は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5225,8 +5226,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は、呼び出しである。
 
 - メッセージ: `散文スロットの数が合いません: <コマンド> は <数> 個の散文スロットを取りますが、<数> 個あります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5253,8 +5254,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 - 続けて書いたブロックコマンドの最後が出すだけのコマンド（本体を受け取らず、属性でもない `@toc` など）で、その次に `:::` で囲んだブロックを書いた。設定と改ページの仲間を抜いた後にコマンドが残らないまとまりも同じである。囲んだ中は、ふつうのブロックとして順に組む。位置は、まとまりである（[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)）。呼び出しを解いた先の分からない名前は、出すだけのコマンドとして数える（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `本体を受け取らない関数のブロックコマンドに本体があります: @<コマンド>`、`本体を受け取らないコマンドに ::: で囲んだ本体があります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0459](adr/0459-take-the-next-block-as-the-body-without-indentation.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5465,8 +5466,8 @@ URL のホストは ASCII で書きます
 位置はコマンドの行である。
 
 - メッセージ: `@table にはファイルのパスを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [docs/adr/0184](adr/0184-table-positional-path.md)（定めた）、[ADR 0343](adr/0343-revise-retire-table-src.md)（`src=` との併記をこのコードだけにした）
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [docs/adr/0184](adr/0184-table-positional-path.md)（定めた）、[ADR 0343](adr/0343-revise-retire-table-src.md)（`src=` との併記をこのコードだけにした）、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -5494,8 +5495,8 @@ lang には言語のタグを一つ書きます
 位置はコマンドである。
 
 - メッセージ: `lang には言語のタグを一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0187](adr/0187-inline-language-switch.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0187](adr/0187-inline-language-switch.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6058,8 +6059,8 @@ cite には書誌データのキーを書きます
 位置は `[shy]` のコマンドである。
 
 - メッセージ: `shy は引数を取りません。[shy] とだけ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6219,8 +6220,8 @@ TSV の途中の空の行は消す。
 位置はその命令である（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）。
 
 - メッセージ: `@separator には名前を一つ書き、本体は付けません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)
+- 段階とモジュール: 静的パス。展開して決まる名前は評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6270,8 +6271,8 @@ TSV の途中の空の行は消す。
 位置は `src=` の引数である。
 
 - メッセージ: `@listing の src= は使えません。パスを最初の引数に移します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6322,8 +6323,8 @@ TSV の途中の空の行は消す。
 位置は `src=` の引数である。
 
 - メッセージ: `@table の src= は使えません。パスを最初の引数に移します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [ADR 0343](adr/0343-revise-retire-table-src.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [ADR 0343](adr/0343-revise-retire-table-src.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6348,8 +6349,8 @@ TSV の途中の空の行は消す。
 位置は二つ目の位置引数か `src=` の引数である。
 
 - メッセージ: `@listing のパスを二つ書いています: <最初のパス>、<二つ目のパス>。採用する一方だけを位置引数に残します`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
-- ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Table`）
+- ADR: [ADR 0341](adr/0341-revise-retire-listing-src.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -6398,8 +6399,8 @@ TSV の途中の空の行は消す。
 その `@frame` は、意味論 IR に何も出さない。
 
 - メッセージ: `@frame にはフレームの名前と、必要なら内容の変数の名前を書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0531](adr/0531-content-variables-declared-by-set.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 
@@ -7188,8 +7189,8 @@ fill は引数を取りません
 散文スロットを書いたときは、ほかの組み込みの命令と同じく [G02038](#g02038) になる。
 
 - メッセージ: `fill は引数を取りません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)
+- 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`）
+- ADR: [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
 
 ### 主な原因
 

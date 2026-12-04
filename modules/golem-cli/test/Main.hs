@@ -204,6 +204,17 @@ tests =
       cffRandomTests,
       localeTests,
       rtsTests,
+      testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
+        let files =
+              [ ("manifest.toml", crManifest ["a.gm"]),
+                ("a.gm", "@import arity.emet * as arity\n\n[arity.combine]\n"),
+                ("arity.emet", "pub inline combine :: Nat -> Nat -> Inlines\ncombine a b = Inline.text (String.fromNat (a + b))\n")
+              ]
+        ([(status, _, err)], _) <- golemSteps files [["check"]]
+        assertEqual err (ExitFailure 1) status
+        let missing = filter ("error[G02120]" `isInfixOf`) (lines err)
+        length missing @?= 2
+        zipWith isSuffixOf ["1 番目の位置引数がありません", "2 番目の位置引数がありません"] missing @?= [True, True],
       testCase "golem lint reports G05001 after the spaces at the end of a line (golem-lint ADR 0002)" $ do
         (_, err) <- golemIn [(p, if p == "a.gm" then "word  \nword\n" else c) | (p, c) <- projectFiles] ["lint"]
         assertBool err ("error[G05001]" `isInfixOf` err),

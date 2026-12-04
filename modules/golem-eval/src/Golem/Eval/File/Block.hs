@@ -20,7 +20,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight, isLeft, rights)
-import Data.List (partition)
+import Data.List (partition, tails)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -102,8 +102,8 @@ evalFile ctx0 file@(A.File fid blocks0) =
       -- the styles of style.toml with those of the file over them
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
-      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags}
-      static = staticCommandDiagnostics ctx file
+      (static, staticArityErrors) = staticCommandChecks ctx file
+      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
       (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
       -- the notes written by name take their bodies (docs/adr/0263)
@@ -129,7 +129,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
         { erDocument = styled,
           erExports = stVars st,
           erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = static <> stDiags st <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
+          erDiagnostics = reconcileStatic static (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
@@ -140,32 +140,54 @@ evalFile ctx0 file@(A.File fid blocks0) =
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
+
+{- | Keep the order of diagnostics from checks the evaluation used to reach.
+Add the static findings that an intervening error kept it from reaching.
+-}
+reconcileStatic :: [Diagnostic] -> [Diagnostic] -> [Diagnostic]
+reconcileStatic static run = sourceOnly <> matched <> unvisited
+  where
+    key d = (diagCode d, diagSpan d, diagMessage d)
+    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) static
+    byKey = Map.fromList [(key d, d) | d <- calls]
+    reached = Set.fromList (map key run)
+    matched = [Map.findWithDefault d (key d) byKey | d <- run]
+    unvisited = [d | d <- calls, Set.notMember (key d) reached]
 
 {- | The names of command calls written in a file (root ADR 0514). Visit
 arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
 staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
-staticCommandDiagnostics ctx file =
-  filter (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) $
-    stDiags (execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file))
+staticCommandDiagnostics ctx = fst . staticCommandChecks ctx
+
+staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
+staticCommandChecks ctx file =
+  let checked = execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file)
+   in (filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked), stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
+    structuralCodes =
+      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255"]
     visitBlock top (A.Located sp b) = case b of
-      A.Paragraph inlines -> visitInlines inlines
-      A.Heading _ inlines -> visitInlines inlines
+      A.Paragraph inlines -> visitInlines False inlines
+      A.Heading _ inlines -> visitInlines True inlines
       A.BulletList items -> mapM_ (mapM_ (visitBlock False)) items
       A.OrderedList items -> mapM_ (mapM_ (visitBlock False)) items
       A.DefList groups -> forM_ groups $ \(A.DefGroup terms bodies) -> do
-        mapM_ visitInlines terms
+        mapM_ (visitInlines False) terms
         mapM_ (mapM_ (visitBlock False)) bodies
-      A.Table _ headers rows -> mapM_ visitInlines headers >> mapM_ (mapM_ visitInlines) rows
+      A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
       A.CodeBlock _ args _ -> visitArguments args
-      A.Attributed commands target -> mapM_ (visitBlock top) commands >> mapM_ (visitBlock top) target
+      A.Attributed commands target -> do
+        mapM_ (visitBlock top) commands
+        checkAttachedLang commands target
+        checkFencedBody sp commands target
+        mapM_ (visitBlock top) target
       A.Fenced _ body -> mapM_ (visitBlock False) body
       A.BlockCommand name args body -> do
         case name of
@@ -176,22 +198,66 @@ staticCommandDiagnostics ctx file =
           _ -> checkName BlockSpace name
         when (top && A.locValue name == "import") $
           void (builtinBlock staticCtx sp name args [])
+        checkBlockCall sp (A.locValue name) args body
         visitArguments args
         mapM_ (visitBlock False) body
       _ -> pure ()
-    visitInlines = mapM_ $ \(A.Located _ inline) -> case inline of
+    visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
         builtinKern <- callsBuiltinKern staticCtx name
         when builtinKern $
           mapM_ report [kernKeywordDiagnostic ksp key | A.Located _ (A.Keyword (A.Located ksp key) _) <- args]
+        checkInlineCall inHeading sp (A.locValue name) args (length slots)
         visitArguments args
-        mapM_ visitInlines slots
+        mapM_ (visitInlines inHeading) slots
       _ -> pure ()
     visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
-      A.Positional (A.CommandArg inline) -> visitInlines [inline]
-      A.Keyword _ (A.CommandArg inline) -> visitInlines [inline]
+      A.Positional (A.CommandArg inline) -> visitInlines False [inline]
+      A.Keyword _ (A.CommandArg inline) -> visitInlines False [inline]
       _ -> pure ()
+    checkInlineCall inHeading sp name args slots
+      | Just b <- parseBuiltin name, Map.member b (phOverrides (ctxPlugins ctx)) = pure ()
+      | Just p <- pluginCommandName name, Map.member p (phCommands (ctxPlugins ctx)) = pure ()
+      | otherwise =
+          sourceFunction InlineSpace name >>= \case
+            Just (Loaded fns, n) -> forM_ (Map.lookup n (fnInline fns)) $ \f -> do
+              checkFunctionArguments sp name (ifParams f) args
+              mapM_ report (functionInlineSlots sp name f slots)
+            Just _ -> pure ()
+            Nothing -> forM_ (parseBuiltin name) $ \b -> unless (inHeading && builtinBlockedInHeading b) (mapM_ report (builtinInlineCall sp b args slots))
+    checkBlockCall sp name args body
+      | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = pure ()
+      | Map.member name (phBlocks (ctxPlugins ctx)) = pure ()
+      | otherwise =
+          sourceFunction BlockSpace name >>= \case
+            Just (Loaded fns, n) -> forM_ (Map.lookup n (fnBlock fns)) $ \f -> do
+              checkFunctionArguments sp name (bfParams f) args
+              mapM_ report (functionBlockBody sp ("@" <> name) f body)
+            Just _ -> pure ()
+            Nothing -> mapM_ report (builtinBlockCall sp name args body)
+    checkFunctionArguments sp name params args = do
+      findings <- staticFunctionArguments staticCtx sp name params args
+      let arityErrors = filter ((== DiagnosticCode "G02120") . diagCode) findings
+      unless (null arityErrors) $
+        modify' (\s -> s {stStaticArityErrors = Map.insert sp arityErrors (stStaticArityErrors s)})
+      mapM_ report findings
+    sourceFunction space name = case splitNamespace name of
+      Just (namespace, member) -> gets (fmap (,member) . Map.lookup namespace . stFunctions)
+      Nothing -> gets (fmap (,name) . Map.lookup (space, name) . stListedFns)
+    checkFencedBody sp commands (Just (A.Located _ A.Fenced {})) = do
+      isBuiltin <- builtinBlockAt staticCtx
+      kinds <- traverse (commandKind staticCtx) (filter (\c -> not (isSettingCommand c || isBreakCommand isBuiltin c)) commands)
+      when (TakesBody `notElem` kinds && case reverse kinds of [] -> True; k : _ -> k `elem` [PutsOut, Unresolved]) $
+        err "G02123" sp "本体を受け取らないコマンドに ::: で囲んだ本体があります"
+    checkFencedBody _ _ _ = pure ()
+    checkAttachedLang commands target = do
+      isBuiltin <- builtinBlockAt staticCtx
+      forM_ (zip commands (drop 1 (tails commands))) $ \(A.Located sp command, later) -> case command of
+        A.BlockCommand (A.Located _ "lang") args []
+          | isBuiltin "lang" && (isJust target || not (null later)) ->
+              mapM_ report (builtinInlineCall sp BLang args 1)
+        _ -> pure ()
     checkName space (A.Located sp name)
       | known space name = pure ()
       | Just (namespace, member) <- splitNamespace name =
@@ -438,9 +504,9 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   "bibliography" -> pure [block sp (ChannelOutput BibliographyOutput)]
   "channel" -> channelBlock ctx sp args
   "printings" -> printingsBlock ctx sp args body
-  "separator" -> case (map A.locValue args, body) of
-    ([A.Positional v], []) | Just name' <- nameArg v, not (T.null name') -> pure [block sp (Separator name')]
-    _ -> err "G02158" sp "@separator には名前を一つ書き、本体は付けません" >> pure []
+  "separator" -> case separatorName args body of
+    Just name' -> pure [block sp (Separator name')]
+    Nothing -> report (separatorDiagnostic sp) >> pure []
   -- a text frame named in style.toml, holding paragraphs (root ADR 0438)
   "frame" -> frameBlock ctx sp args body
   -- a path of the manuscript without a @style before it (root ADR 0525)
@@ -720,7 +786,7 @@ callBlock ctx sp shown f args body = do
   case vals of
     Nothing -> pure []
     Just vs
-      | not (bfBody f) && not (null body) -> err "G02123" sp ("本体を受け取らない関数のブロックコマンドに本体があります: " <> shown) >> pure []
+      | Just d <- functionBlockBody sp shown f body -> report d >> pure []
       | otherwise -> do
           bodyValues body (evalBlocks ctx body) $ \body' -> case bfCall f vs body' sp of
             Left ds -> mapM_ report ds >> pure []
@@ -730,6 +796,11 @@ callBlock ctx sp shown f args body = do
               if ok
                 then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure sp body' imgs) placed
                 else pure []
+
+functionBlockBody :: SrcSpan -> Text -> BlockFunction -> [A.Located A.Block] -> Maybe Diagnostic
+functionBlockBody sp name f body
+  | not (bfBody f) && not (null body) = Just (diagnostic "G02123" Error sp ("本体を受け取らない関数のブロックコマンドに本体があります: " <> name))
+  | otherwise = Nothing
 
 {- | What a command written in a row with others does with what follows it
 (root ADR 0459), by what its name resolves to where it is written.
@@ -1083,7 +1154,7 @@ G02098 without printings (docs/adr ADR 0056).
 printingsBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta ctx)) of
   ([], Just (VArray ps)) -> pure (mapMaybe line ps)
-  _ -> mapM_ (\(c, s, m) -> err c s m) errors >> pure []
+  _ -> mapM_ report errors >> pure []
   where
     printings = case Map.lookup "printings" (ctxMeta ctx) of
       Just (VArray (_ : _)) -> True
@@ -1092,10 +1163,9 @@ printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta 
       Just (VString lang) -> T.toLower (T.takeWhile (/= '-') lang) == "ja"
       _ -> False
     errors =
-      [("G02096", sp, takesNoArguments "printings") | not (null args)]
-        <> [("G02097", bsp, takesNoBody "printings") | A.Located bsp _ : _ <- [body]]
-        <> [("G02076", sp, "@printings は日本語の本（language の主の副タグが ja）でだけ使えます") | not japaneseBook, isNothing format]
-        <> [("G02098", sp, "マニフェストに [[metadata.printings]] がありません") | not printings]
+      catMaybes [blockArgumentDiagnostic sp "printings" args, blockBodyDiagnostic "printings" body]
+        <> [diagnostic "G02076" Error sp "@printings は日本語の本（language の主の副タグが ja）でだけ使えます" | not japaneseBook, isNothing format]
+        <> [diagnostic "G02098" Error sp "マニフェストに [[metadata.printings]] がありません" | not printings]
     format = stPrintingsFormat (ctxStyle ctx)
     field h name = case Map.lookup name h of
       Just (VString t) -> t
@@ -1120,6 +1190,82 @@ takesNoArguments, takesNoBody :: Text -> Text
 takesNoArguments name = "@" <> name <> " は引数を取りません"
 takesNoBody name = "@" <> name <> " は本体を持てません"
 
+{- | The structural errors that require neither values of expressions nor
+the result of evaluating the body.
+-}
+builtinBlockCall :: SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> [Diagnostic]
+builtinBlockCall sp name args body = argument <> bodyError
+  where
+    plain = null (spreadsOf args)
+    argument
+      | name == "separator" && (not (null body) || plain && isNothing (separatorName args body)) = [separatorDiagnostic sp]
+      | not plain = []
+      | name == "table" = maybe [] pure (tableCallDiagnostic sp args)
+      | name == "listing" && "src" `notElem` map snd (repeatedKeys args) = either pure (const []) (listingPath sp args)
+      | name == "lang" && not (null body) = builtinInlineCall sp BLang args 1
+      | name == "figure" && not (blockAcceptsPositionals name positions) = [figurePathDiagnostic sp]
+      | name == "frame" && isNothing (frameArguments args) = [frameNameDiagnostic sp]
+      | otherwise = maybe [] pure (blockArgumentDiagnostic sp name args)
+    bodyError = maybe [] pure (blockBodyDiagnostic name body)
+    positions = length [() | A.Located _ (A.Positional _) <- args]
+
+blockAcceptsPositionals :: Text -> Int -> Bool
+blockAcceptsPositionals name count =
+  maybe False (\sig -> acceptsPositionals (signaturePositionals sig) count) (blockSignature name)
+
+blockArgumentDiagnostic :: SrcSpan -> Text -> [A.Located A.Argument] -> Maybe Diagnostic
+blockArgumentDiagnostic sp name args
+  | name `elem` ["column-break", "printings"],
+    not (blockAcceptsPositionals name (length args)) =
+      bad (takesNoArguments name)
+  | name == "no-page-break",
+    not (blockAcceptsPositionals name (length args) && all isPositional args) =
+      bad "@no-page-break の引数には行数を一つだけ指定できます"
+  | otherwise = Nothing
+  where
+    bad = Just . diagnostic "G02096" Error sp
+    isPositional (A.Located _ a) = case a of A.Positional _ -> True; _ -> False
+
+blockBodyDiagnostic :: Text -> [A.Located A.Block] -> Maybe Diagnostic
+blockBodyDiagnostic name (A.Located bsp _ : _)
+  | name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines"],
+    Just signature <- blockSignature name,
+    not (signatureBody signature) =
+      Just (diagnostic "G02097" Error bsp (takesNoBody name))
+blockBodyDiagnostic _ _ = Nothing
+
+separatorName :: [A.Located A.Argument] -> [A.Located A.Block] -> Maybe Text
+separatorName args body
+  | blockAcceptsPositionals "separator" (length args),
+    null body,
+    [A.Located _ (A.Positional v)] <- args,
+    Just name <- nameArg v,
+    not (T.null name) =
+      Just name
+  | otherwise = Nothing
+
+separatorDiagnostic :: SrcSpan -> Diagnostic
+separatorDiagnostic sp = diagnostic "G02158" Error sp "@separator には名前を一つ書き、本体は付けません"
+
+figurePathDiagnostic :: SrcSpan -> Diagnostic
+figurePathDiagnostic sp = diagnostic "G02032" Error sp "@figure には画像のパスを一つ書きます"
+
+frameNameDiagnostic :: SrcSpan -> Diagnostic
+frameNameDiagnostic sp = diagnostic "G02255" Error sp "@frame にはフレームの名前と、必要なら内容の変数の名前を書きます"
+
+frameArguments :: [A.Located A.Argument] -> Maybe (Text, Maybe (A.Located A.Expr))
+frameArguments args
+  | blockAcceptsPositionals "frame" (length args),
+    A.Located _ (A.Positional v) : rest <- args,
+    Just name <- nameArg v,
+    Just (c, suffix) <- T.uncons name,
+    isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
+      case rest of
+        [] -> Just (name, Nothing)
+        [content] -> (name,) . Just <$> A.variableReference content
+        _ -> Nothing
+  | otherwise = Nothing
+
 {- | A page-break command: the error of its arguments, if any, then G02097
 at the first block of its body, if any; the block only if neither
 (docs/adr ADR 0060).
@@ -1127,7 +1273,7 @@ at the first block of its body, if any; the block only if neither
 breakCommand :: SrcSpan -> Text -> [A.Located A.Block] -> Either (Text, Text) BlockBody -> M [Block]
 breakCommand sp name body parsed = do
   either (\(c, m) -> err c sp m) (const (pure ())) parsed
-  mapM_ (\(A.Located bsp _) -> err "G02097" bsp (takesNoBody name)) (take 1 body)
+  mapM_ report (blockBodyDiagnostic name body)
   pure [block sp b | null body, Right b <- [parsed]]
 
 {- | @page-break and @column-break (docs/adr ADR 0017): G02058 for an
@@ -1135,13 +1281,14 @@ argument of @page-break other than one recto or verso, G02096 for an
 argument of @column-break (docs/adr ADR 0060).
 -}
 forcedBreak :: SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-forcedBreak sp name args body = breakCommand sp name body $ case (name, map A.locValue args) of
-  ("page-break", []) -> Right (ForcedBreak BreakPage)
-  ("page-break", [A.Positional v]) | nameArg v == Just "recto" -> Right (ForcedBreak BreakRecto)
-  ("page-break", [A.Positional v]) | nameArg v == Just "verso" -> Right (ForcedBreak BreakVerso)
-  ("column-break", []) -> Right (ForcedBreak BreakColumn)
-  ("column-break", _) -> Left ("G02096", takesNoArguments name)
-  _ -> Left ("G02058", "@page-break の引数は recto か verso です")
+forcedBreak sp name args body
+  | Just d <- blockArgumentDiagnostic sp name args = report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+  | otherwise = breakCommand sp name body $ case (name, map A.locValue args) of
+      ("page-break", []) -> Right (ForcedBreak BreakPage)
+      ("page-break", [A.Positional v]) | nameArg v == Just "recto" -> Right (ForcedBreak BreakRecto)
+      ("page-break", [A.Positional v]) | nameArg v == Just "verso" -> Right (ForcedBreak BreakVerso)
+      ("column-break", _) -> Right (ForcedBreak BreakColumn)
+      _ -> Left ("G02058", "@page-break の引数は recto か verso です")
 
 -- | @page-lines takes a signed, nonzero integer (docs/adr ADR 0060).
 pageControl :: SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
@@ -1161,17 +1308,20 @@ pageControl sp name args body = breakCommand sp name body . fmap PageControl $ c
       | otherwise = Nothing
 
 noPageBreak :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-noPageBreak ctx sp args body = case args of
-  [] -> finish (Right (PageControl NoBreak))
-  [A.Located asp (A.Positional v)] ->
-    naturalArg ctx "@no-page-break の引数" sp (A.Located asp v) >>= \case
-      Right n | inInt64 (toInteger n) -> finish (Right (PageControl (NoBreakLines n)))
-      Right _ -> finish (Left ("G02091", outOfInt64Message))
-      Left NotANumber -> finish (Left ("G02156", "@no-page-break の行数には 0 以上の整数を書きます"))
-      Left NaturalReported -> mapM_ (\(A.Located bsp _) -> err "G02097" bsp (takesNoBody "no-page-break")) (take 1 body) >> pure []
-  _ -> finish (Left ("G02096", "@no-page-break の引数には行数を一つだけ指定できます"))
+noPageBreak ctx sp args body
+  | Just d <- blockArgumentDiagnostic sp "no-page-break" args = report d >> reportBody >> pure []
+  | otherwise = case args of
+      [] -> finish (Right (PageControl NoBreak))
+      [A.Located asp (A.Positional v)] ->
+        naturalArg ctx "@no-page-break の引数" sp (A.Located asp v) >>= \case
+          Right n | inInt64 (toInteger n) -> finish (Right (PageControl (NoBreakLines n)))
+          Right _ -> finish (Left ("G02091", outOfInt64Message))
+          Left NotANumber -> finish (Left ("G02156", "@no-page-break の行数には 0 以上の整数を書きます"))
+          Left NaturalReported -> reportBody >> pure []
+      _ -> pure []
   where
     finish = breakCommand sp "no-page-break" body
+    reportBody = mapM_ report (blockBodyDiagnostic "no-page-break" body)
 
 {- | @need-lines N (docs/adr ADR 0030): a natural number of 1 or more and
 of at most 9 digits, G02070 otherwise; a negative number or one that is
@@ -1182,7 +1332,7 @@ needLines ctx sp name args body = case args of
   [A.Located asp (A.Positional v)] ->
     naturalArg ctx "@need-lines の引数" sp (A.Located asp v) >>= \case
       Right n | n >= 1 && n < 10 ^ (9 :: Int) -> breakCommand sp name body (Right (PageControl (NeedLines (fromIntegral n))))
-      Left NaturalReported -> mapM_ (\(A.Located bsp _) -> err "G02097" bsp (takesNoBody name)) (take 1 body) >> pure []
+      Left NaturalReported -> mapM_ report (blockBodyDiagnostic name body) >> pure []
       _ -> usage
   _ -> usage
   where
@@ -1541,34 +1691,24 @@ after the first G02330 at each, and either leaves the frame out. Whether
 [frames] has the name is checked once the style is known (G03289).
 -}
 frameBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-frameBlock ctx sp args body = case args of
-  [nameArg']
-    | Just name <- frameArgument nameArg' ->
-        frameContent ctx sp pure body >>= \case
-          Nothing -> pure []
-          Just bs -> pure [block sp (FrameBlock name bs)]
-  [nameArg', contentArg]
-    | Just name <- frameArgument nameArg',
-      Just ref <- A.variableReference contentArg -> do
-        unless (null body) $ err "G02337" sp "内容の変数を渡した @frame に本体は付けられません"
-        noteRefs ref
-        en <- env
-        case evalExpr en ref of
-          Left d -> report d >> pure []
-          Right (VContent contents) ->
-            let bs = case contents of
-                  ContentParagraphs paragraphs -> NonEmpty.toList paragraphs
-                  ContentFigure figure' -> [block (A.locSpan ref) (FigureBlock figure')]
-             in pure [block sp (FrameBlock name bs)]
-          Right _ -> err "G02338" (A.locSpan ref) "@frame の二つ目の引数には内容の変数の名前を書きます" >> pure []
-  _ -> err "G02255" sp "@frame にはフレームの名前と、必要なら内容の変数の名前を書きます" >> pure []
-  where
-    frameArgument (A.Located _ (A.Positional v)) = do
-      name <- nameArg v
-      case T.uncons name of
-        Just (c, rest) | isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest -> Just name
-        _ -> Nothing
-    frameArgument _ = Nothing
+frameBlock ctx sp args body = case frameArguments args of
+  Just (name, Nothing) ->
+    frameContent ctx sp pure body >>= \case
+      Nothing -> pure []
+      Just bs -> pure [block sp (FrameBlock name bs)]
+  Just (name, Just ref) -> do
+    unless (null body) $ err "G02337" sp "内容の変数を渡した @frame に本体は付けられません"
+    noteRefs ref
+    en <- env
+    case evalExpr en ref of
+      Left d -> report d >> pure []
+      Right (VContent contents) ->
+        let bs = case contents of
+              ContentParagraphs paragraphs -> NonEmpty.toList paragraphs
+              ContentFigure figure' -> [block (A.locSpan ref) (FigureBlock figure')]
+         in pure [block sp (FrameBlock name bs)]
+      Right _ -> err "G02338" (A.locSpan ref) "@frame の二つ目の引数には内容の変数の名前を書きます" >> pure []
+  Nothing -> report (frameNameDiagnostic sp) >> pure []
 
 -- | The paragraph or figure body shared by the two built-in commands.
 frameContent :: EvalContext -> SrcSpan -> (Block -> M Block) -> [A.Located A.Block] -> M (Maybe [Block])
@@ -2173,7 +2313,7 @@ figure ctx sp args body = do
   let pos = [v | A.Located _ (A.Positional v) <- args]
       look k = argText <$> lookup k kw
   case pos of
-    [src] -> do
+    [src] | blockAcceptsPositionals "figure" (length pos) -> do
       -- the arguments of root ADR 0509, each error reported once at its argument
       let (placementErrs, placement) = figurePlacementArgs sp args
       mapM_ report placementErrs
@@ -2225,7 +2365,7 @@ figure ctx sp args body = do
                       outline <- figureOutline wr
                       -- a figure with an error of the arguments of root ADR 0509 is left out, after its other errors
                       pure [block sp (FigureBlock (Figure path web alt wr (look "width") caption (fromRight Nothing page) rot False outline placement)) | null placementErrs]
-    _ -> err "G02032" sp "@figure には画像のパスを一つ書きます" >> pure []
+    _ -> report (figurePathDiagnostic sp) >> pure []
   where
     check p = isJust <$> asset ctx sp p
     {- the outline of a wrapped figure, at the argument (root ADR 0464): on a

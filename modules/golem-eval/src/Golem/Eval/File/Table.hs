@@ -14,6 +14,8 @@ module Golem.Eval.File.Table
     tableMaxRows,
     tableMaxCells,
     csvTable,
+    tableCallDiagnostic,
+    listingPath,
     asset,
     listing,
   )
@@ -30,6 +32,7 @@ import Data.Text.Array qualified as TA
 import Data.Text.Internal qualified as TI
 import Data.Text.Unsafe (lengthWord8)
 import Golem.Doc.IR
+import Golem.Eval.Builtin (acceptsPositionals, blockSignature, signaturePositionals)
 import Golem.Eval.File.Code
 import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
@@ -47,15 +50,23 @@ checked against the header row.
 -}
 csvTable :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
 csvTable ctx sp args
+  | Just d <- tableCallDiagnostic sp args, diagCode d /= DiagnosticCode "G02034" = report d >> pure []
+  | otherwise = csvTableValid ctx sp args
+
+-- | The path structure, independently of the format and alignment.
+tableCallDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Maybe Diagnostic
+tableCallDiagnostic sp args
   | Just asp <- listToMaybe legacy,
     null positional =
-      err "G02252" asp "@table の src= は使えません。パスを最初の引数に移します" >> pure []
-  | not (null legacy) && not (null positional) || length positional > 1 =
-      err "G02130" sp "@table にはファイルのパスを一つ書きます" >> pure []
-  | otherwise = csvTableValid ctx sp args
+      bad "G02252" asp "@table の src= は使えません。パスを最初の引数に移します"
+  | null positional = bad "G02034" sp "@table にはファイルのパスが必要です"
+  | not (null legacy) || not validCount = bad "G02130" sp "@table にはファイルのパスを一つ書きます"
+  | otherwise = Nothing
   where
     positional = [() | A.Located _ (A.Positional _) <- args]
     legacy = [asp | A.Located asp (A.Keyword (A.Located _ "src") _) <- args]
+    validCount = maybe False (\sig -> acceptsPositionals (signaturePositionals sig) (length positional)) (blockSignature "table")
+    bad code site = Just . diagnostic code Error site
 
 csvTableValid :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
 csvTableValid ctx sp args = do
@@ -80,8 +91,8 @@ csvTableValid ctx sp args = do
       Right CellsMarkup -> err "G02084" asp "cells=markup はまだ実装していません" >> pure False
       Left bad -> err "G02084" asp ("cells は text です: " <> bad) >> pure False
   case paths of
-    [] -> err "G02034" sp "@table にはファイルのパスが必要です" >> pure []
-    _ : _ : _ -> err "G02130" sp "@table にはファイルのパスを一つ書きます" >> pure []
+    [] -> mapM_ report (tableCallDiagnostic sp args) >> pure []
+    _ : _ : _ -> mapM_ report (tableCallDiagnostic sp args) >> pure []
     [path] -> case (format, align) of
       (Just (Right fmt), Just al)
         | cells ->
@@ -343,24 +354,16 @@ missing sp p = err "G02033" sp ("ファイルがありません: " <> p)
 listing :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
 listing ctx sp args = do
   kw <- keywords ctx args
-  let paths = [(asp, argText v) | A.Located asp (A.Positional v) <- args]
-      legacy = [(asp, argText v) | A.Located asp (A.Keyword (A.Located _ "src") v) <- args]
-      duplicates = [(asp, k) | (asp, k) <- repeatedKeys args, k == "src"]
-  case (duplicates, paths, legacy) of
-    (_ : _, _, _) -> do
+  if not (null duplicates)
+    then do
       mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) duplicates
       pure []
-    ([], first : second : _, _) -> do
-      err "G02253" (fst second) ("@listing のパスを二つ書いています: " <> snd first <> "、" <> snd second <> "。採用する一方だけを位置引数に残します")
-      pure []
-    ([], first : _, old : _) -> do
-      err "G02253" (fst old) ("@listing のパスを二つ書いています: " <> snd first <> "、" <> snd old <> "。採用する一方だけを位置引数に残します")
-      pure []
-    ([], [], old : _) -> do
-      err "G02250" (fst old) "@listing の src= は使えません。パスを最初の引数に移します"
-      pure []
-    ([], [], []) -> err "G02036" sp "@listing にはファイルのパスが必要です" >> pure []
-    ([], [(_, p)], []) ->
+    else case listingPath sp args of
+      Left d -> report d >> pure []
+      Right p -> listingSource kw p
+  where
+    duplicates = [(asp, k) | (asp, k) <- repeatedKeys args, k == "src"]
+    listingSource kw p =
       asset ctx sp p >>= \case
         Just found | Just content <- assetContent found -> do
           let ls = T.lines content
@@ -385,3 +388,19 @@ listing ctx sp args = do
               _ -> err "G02037" lsp ("@listing の lines の範囲がファイルの行（1〜" <> tshow (length ls) <> "）を外れています: " <> r) >> pure []
         Just _ -> missing sp p >> pure []
         Nothing -> pure []
+
+{- | Structural checks for the path argument, shared by the static pass
+and evaluation of @listing after its spreads have been evaluated.
+-}
+listingPath :: SrcSpan -> [A.Located A.Argument] -> Either Diagnostic Text
+listingPath sp args = case (paths, legacy) of
+  (first : second : _, _) -> two first second
+  (first : _, old : _) -> two first old
+  ([], old : _) -> bad "G02250" (fst old) "@listing の src= は使えません。パスを最初の引数に移します"
+  ([], []) -> bad "G02036" sp "@listing にはファイルのパスが必要です"
+  ([(_, path)], []) -> Right path
+  where
+    paths = [(asp, argText v) | A.Located asp (A.Positional v) <- args]
+    legacy = [(asp, argText v) | A.Located asp (A.Keyword (A.Located _ "src") v) <- args]
+    bad code site = Left . diagnostic code Error site
+    two first second = bad "G02253" (fst second) ("@listing のパスを二つ書いています: " <> snd first <> "、" <> snd second <> "。採用する一方だけを位置引数に残します")

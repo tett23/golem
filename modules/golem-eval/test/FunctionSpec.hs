@@ -6,14 +6,17 @@ Haskell; golem-driver tests the ones of .emet.
 -}
 module FunctionSpec (tests) where
 
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified
 import Golem.Doc.IR
+import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), Usage (..))
 import Golem.Eval.Functions
 import Golem.Eval.Value
+import Golem.Parser (parseAst)
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -66,6 +69,62 @@ withImport body = "@import functions/book.emet * as book\n\n" <> body
 codesOf :: Text -> [Text]
 codesOf src = map diagCodeText (fst (evalSource functionCtx (withImport src)))
 
+argumentCounts :: EvalContext
+argumentCounts =
+  baseCtx
+    { ctxFunctions =
+        FunctionTable
+          ( Map.singleton
+              "functions/book.emet"
+              emptyNamespace
+                { fnInline =
+                    Map.fromList
+                      [ ("fixed", command [ArgNat, ArgNat] Nothing),
+                        ("variadic", command [ArgNat, ArgNat] (Just ArgNat)),
+                        ("one", command [ArgNat] Nothing)
+                      ]
+                }
+          )
+          False
+          Set.empty
+    }
+  where
+    command required rest = InlineFunction (Params required rest []) 0 "" (\_ _ _ -> Right [])
+
+argumentCountTests :: TestTree
+argumentCountTests =
+  testGroup
+    "positional arguments of Emet commands"
+    [ testCase "root ADR 0565 I1, I3: the second missing argument comes from the static pass at the call end" $
+        checkMissing "[book.fixed 1]\n" ["2"] True,
+      testCase "root ADR 0565 I1, I2, I3: two missing arguments do not hide the slot error" $ do
+        let command = "[book.fixed: unexpected slot]\n"
+        checkMissing command ["1", "2"] True
+        let slotCount input = length [d | d <- evaluated input, diagCodeText d == "G02122"]
+        slotCount command @?= slotCount "[book.fixed 1 2: unexpected slot]\n"
+        slotCount command @?= 1,
+      testCase "root ADR 0565 I1, I3: an empty spread leaves two required positions before the variadic argument" $
+        checkMissing "[book.variadic *[[]]]\n" ["1", "2"] False,
+      testCase "root ADR 0565 I4: several extra positional arguments give one diagnostic" $ do
+        let command = "[book.one 1 2 3]\n"
+        length (arity (checked command)) @?= 1
+        length (arity (evaluated command)) @?= 1
+    ]
+  where
+    checked command =
+      let (file, _, parsing) = parseAst (FileId 1) (withImport command)
+       in parsing <> staticCommandDiagnostics argumentCounts file
+    evaluated = sortDiagnostics . fst . evalSource argumentCounts . withImport
+    arity ds = [d | d <- ds, diagCodeText d == "G02120"]
+    checkMissing command positions checkStatic = do
+      let end = Data.Text.length (withImport command) - 1
+          expected = [(end, end, n <> " 番目の位置引数がありません") | n <- positions]
+          actual = arity (evaluated command)
+      length actual @?= length expected
+      map (\d -> (spanStart (diagSpan d), spanEnd (diagSpan d))) actual @?= [(s, e) | (s, e, _) <- expected]
+      zipWith Data.Text.isSuffixOf [m | (_, _, m) <- expected] (map diagMessage actual) @?= replicate (length expected) True
+      arity (checked command) @?= if checkStatic then actual else []
+
 texts :: Text -> [Text]
 texts src = [t | Block _ _ _ (Paragraph _ is) <- resultBlocks (evalResult functionCtx (withImport src)), Text _ t <- is]
 
@@ -73,7 +132,8 @@ tests :: TestTree
 tests =
   testGroup
     "the functions of .emet in .gm (docs/adr/0162)"
-    [ testCase "root ADR 0398 I6: two Emet separators share a span but keep distinct names" $ do
+    [ argumentCountTests,
+      testCase "root ADR 0398 I6: two Emet separators share a span but keep distinct names" $ do
         let bs = resultBlocks (evalResult functionCtx (withImport "@book.two-separators\n"))
         case bs of
           [Block a _ _ (Separator "scene"), Block b _ _ (Separator "rule")] -> a @?= b
@@ -87,6 +147,15 @@ tests =
       testCase "a name the namespace has not is G02022, a block one G02009" $ do
         codesOf "[book.nothing]\n" @?= ["G02022"]
         codesOf "@book.nothing\n" @?= ["G02009"],
+      testCase "root ADR 0515 I1, I3: unknown keys and static types are separate from slots" $ do
+        sort (codesOf "[book.price 1 bogus=true: slot]\n") @?= ["G02119", "G02122"]
+        sort (codesOf "[book.price text: slot]\n") @?= ["G02121", "G02122"],
+      testCase "root ADR 0515 I1, I3: extra positional values do not hide a slot error" $
+        sort (codesOf "[book.price 1 2: slot]\n") @?= ["G02120", "G02122"],
+      testCase "root ADR 0515 I2: a dynamic argument type is still checked by evaluation" $
+        codesOf "[book.price [= \"not a number\"]]\n" @?= ["G02121"],
+      testCase "root ADR 0515 I1, I3: a body and an invalid argument are reported independently" $
+        sort (codesOf "@book.rule extra\n  本体\n") @?= ["G02120", "G02123"],
       testCase "keyword arguments take their defaults, and the values given" $ do
         texts "[book.price 1000]\n" @?= ["N1000TS円;"]
         texts "[book.price 1000 tax=false unit=\" 円\"]\n" @?= ["N1000FS 円;"]

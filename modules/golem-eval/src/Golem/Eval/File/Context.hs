@@ -262,7 +262,9 @@ data St = St
     stUnresolvedNamespaces :: !(Set Text),
     stBodyScopes :: ![BodyScope],
     -- | the table of the shapes of the file so far: each path by its number, from 1 (root ADR 0525)
-    stPaths :: !(Map Int PathDef)
+    stPaths :: !(Map Int PathDef),
+    -- | Positional-count diagnostics already made by the static pass, by call.
+    stStaticArityErrors :: !(Map SrcSpan [Diagnostic])
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).
