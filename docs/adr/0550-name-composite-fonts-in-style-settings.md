@@ -1,6 +1,6 @@
 # ADR 0550: 合成フォントに変更できる表示名を付ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
