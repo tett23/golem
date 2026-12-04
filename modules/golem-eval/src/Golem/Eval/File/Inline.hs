@@ -17,13 +17,15 @@ module Golem.Eval.File.Inline
     blankEnd,
     noteRefs,
     evalInlines,
-    callsBuiltinKern,
-    kernKeywordDiagnostic,
+    builtinInlineKeywordSignature,
+    builtinKeywordDiagnostics,
+    knownBuiltinArguments,
+    prepareBuiltinArgs,
+    expandBuiltinArgs,
     repeatedKeys,
     prepareArgs,
     spreadsOf,
     styleSpread,
-    uniqueAttrKeys,
     keywordAt,
     keywords,
     nameArg,
@@ -390,8 +392,9 @@ evalInline ctx inHeading (A.Located sp i) = case i of
       Just d -> report d >> pure []
       Nothing -> exprInline en e
   A.Command n args slots -> do
-    builtinKern <- callsBuiltinKern ctx n
-    let prepare = if builtinKern then expandArgs else prepareArgs
+    builtinCommand <- resolvedBuiltinInline ctx (A.locValue n)
+    let signature = builtinCommand >>= builtinInlineKeywordSignature
+        prepare = maybe prepareArgs (prepareBuiltinArgs (A.locValue n)) signature
     prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
   where
     exprInline en e =
@@ -682,32 +685,44 @@ aki sp args slots = case (args, slots) of
       AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
       AkiAbs x -> inInt64 (unSp x)
 
--- | An import and a plugin can each override the built-in command.
-callsBuiltinKern :: EvalContext -> A.Located A.Name -> M Bool
-callsBuiltinKern ctx (A.Located _ name)
-  | name == "kern",
-    Map.notMember BKern (phOverrides (ctxPlugins ctx)) =
-      gets (Map.notMember (InlineSpace, name) . stListedFns)
-  | otherwise = pure False
+-- | An import and a plugin can each override a built-in inline command.
+resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)
+resolvedBuiltinInline ctx name = case parseBuiltin name of
+  Just b | Map.notMember b (phOverrides (ctxPlugins ctx)) -> do
+    listed <- gets (Map.member (InlineSpace, name) . stListedFns)
+    pure (if listed then Nothing else Just b)
+  _ -> pure Nothing
 
-kernKeywordDiagnostic :: SrcSpan -> Text -> Diagnostic
-kernKeywordDiagnostic ksp key = diagnostic "G02339" Error ksp ("kern に指定できないキーワード引数です: " <> key)
+{- | Commands whose existing argument validation reports illegal keywords
+keep their diagnostics (root ADR 0567). For other commands, the generic
+check reports keywords that their evaluators would otherwise ignore.
+-}
+builtinInlineKeywordSignature :: BuiltinInline -> Maybe CommandSignature
+builtinInlineKeywordSignature = \case
+  BRuby -> Nothing -- G02157
+  BCite -> Nothing -- G02297
+  BCites -> Nothing -- G02038
+  BNote -> Nothing -- G02038 or G02142
+  BEndnote -> Nothing -- G02038 or G02142
+  BAki -> Nothing -- G02055
+  BLink -> Nothing -- G02124
+  BLang -> Nothing -- G02131
+  BShy -> Nothing -- G02152
+  BFill -> Nothing -- G02301
+  BDistribute -> Nothing -- G02302
+  b -> Just (inlineSignature b)
 
 -- | One decimal in zw, or the literal 0 (root ADR 0551).
 kern :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
-kern sp args slots = do
-  -- The static pass reports explicit keys. A key coming from a spread
-  -- has the span of that argument (root ADR 0545).
-  mapM_ report [kernKeywordDiagnostic ksp key | (asp, ksp, key) <- unwanted, asp == ksp]
+kern sp args slots =
   case ([v | A.Located _ (A.Positional v) <- args], slots) of
     ([A.Word text], [])
       | Just q <- amount text,
         inInt64 (numerator q),
         inInt64 (denominator q) ->
-          pure [Kern sp q | null unwanted]
+          pure [Kern sp q | null [() | A.Located _ (A.Keyword _ _) <- args]]
     _ -> err "G02340" sp "kern には符号付きの zw の十進数か単位のない 0 を一つ書きます。散文スロットは使えません" >> pure []
   where
-    unwanted = [(asp, ksp, key) | A.Located asp (A.Keyword (A.Located ksp key) _) <- args]
     amount "0" = Just 0
     amount t = do
       decimal <- T.stripSuffix "zw" t
@@ -1036,11 +1051,46 @@ the wrong type is G02111 or G02112 at the spread; then, as for an error of
 its expression, Nothing: the command is not run.
 -}
 prepareArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
-prepareArgs args = expandArgs args >>= traverse uniqueKeys
+prepareArgs args = expandArgs (const (const (pure ()))) args >>= traverse uniqueKeys
 
-expandArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
-expandArgs args = fmap concat . sequence <$> mapM one args
+-- | The explicitly written keywords have a name span in the source.
+builtinKeywordDiagnostics :: Text -> CommandSignature -> [A.Located A.Argument] -> [Diagnostic]
+builtinKeywordDiagnostics name signature args =
+  [ diagnostic "G02339" Error ksp (name <> " に指定できないキーワード引数です: " <> key)
+  | A.Located _ (A.Keyword (A.Located ksp key) _) <- args,
+    key `notElem` signatureKeywords signature
+  ]
+
+knownBuiltinArguments :: CommandSignature -> [A.Located A.Argument] -> [A.Located A.Argument]
+knownBuiltinArguments signature = filter $ \case
+  A.Located _ (A.Keyword (A.Located _ key) _) -> key `elem` signatureKeywords signature
+  _ -> True
+
+-- | Remove unknown keys before checking duplicates and evaluating the known arguments.
+prepareBuiltinArgs :: Text -> CommandSignature -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+prepareBuiltinArgs name signature args =
+  expandBuiltinArgs name signature args >>= traverse finish
   where
+    -- [kern] suppresses the kern when any keyword was supplied.
+    finish expanded
+      | name == "kern" = pure expanded
+      | otherwise = uniqueKeys (knownBuiltinArguments signature expanded)
+
+-- | Only keywords from a spread need a diagnostic during evaluation.
+expandBuiltinArgs :: Text -> CommandSignature -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+expandBuiltinArgs name signature = expandArgs checkSpread
+  where
+    checkSpread original expanded = case A.locValue original of
+      A.SplatKeyword _ -> mapM_ report (builtinKeywordDiagnostics name signature expanded)
+      _ -> pure ()
+
+expandArgs :: (A.Located A.Argument -> [A.Located A.Argument] -> M ()) -> [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+expandArgs check args = fmap concat . sequence <$> mapM checked args
+  where
+    checked arg = do
+      expanded <- one arg
+      mapM_ (check arg) expanded
+      pure expanded
     one la@(A.Located asp a) = case a of
       A.SplatPositional e -> withValue e $ \case
         VArray xs -> Right [A.Located asp (A.Positional (literalArg e x)) | x <- xs]
@@ -1074,13 +1124,6 @@ the name before the evaluation, so the name is not spread (docs/adr ADR
 -}
 styleSpread :: SrcSpan -> Diagnostic
 styleSpread sp = diagnostic "G02114" Error sp "@style は評価の前に読むので、*[式] と **[式] を書けません"
-
--- | 'prepareArgs' on the arguments of an attribute; Nothing drops the attribute.
-uniqueAttrKeys :: A.Located A.Block -> M (Maybe (A.Located A.Block))
-uniqueAttrKeys = \case
-  A.Located _ (A.BlockCommand (A.Located _ "style") args _) | ssps@(_ : _) <- spreadsOf args -> mapM_ (report . styleSpread) ssps >> pure Nothing
-  A.Located sp (A.BlockCommand n args body) -> fmap (\args' -> A.Located sp (A.BlockCommand n args' body)) <$> prepareArgs args
-  other -> pure (Just other)
 
 {- | A citation (docs/adr/0266): every positional argument a key of the
 bibliography in the order written, and @page@ the page of the one key.

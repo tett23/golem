@@ -3,15 +3,16 @@ module BuiltinSpec (tests) where
 
 import Control.Monad (forM_)
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Golem.Eval.Builtin
 import Golem.Eval.File.Block (staticCommandDiagnostics)
-import Golem.Eval.File.Context (builtinInlineCommands)
+import Golem.Eval.File.Context (EvalContext (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), builtinInlineCommands, noPlugins)
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Syntax (FileId (..), mkSpan)
-import Support (baseCtx, diagCodeText, evalSource)
+import Support (baseCtx, diagCodeText, diagSite, evalSource)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -19,7 +20,56 @@ tests :: TestTree
 tests =
   testGroup
     "built-in inline commands (docs/adr ADR 0027)"
-    [ testCase "root ADR 0514 I1, I4: a rejected prose slot still reports its unknown command" $
+    [ testCase "root ADR 0545 I1, I2: explicit unknown keys retain their own sites and do not hide a known value error" $ do
+        let src = "[kenten wrong=1 other=2 shape=unknown: x]\n"
+        unknowns (sourceDiagnostics src) @?= [site src "wrong", site src "other"]
+        unknowns (diagnostics baseCtx src) @?= [site src "wrong", site src "other"]
+        sort (map diagCodeText (diagnostics baseCtx src)) @?= ["G02039", "G02339", "G02339"],
+      testCase "root ADR 0545 I1, I2: repeated unknowns and separate expansions each report once" $ do
+        let src = "[kenten wrong=1 wrong=2 **[{extra: 3, wrong: 4}]: x]\n"
+            spread = "**[{extra: 3, wrong: 4}]"
+            repeated = fst (site src "wrong=2")
+        unknowns (diagnostics baseCtx src) @?= [site src "wrong", (repeated, repeated + 5), site src spread, site src spread]
+        map diagCodeText (diagnostics baseCtx src) @?= replicate 4 "G02339"
+        map diagCodeText (diagnostics baseCtx "[kenten wrong=1 **[0]: x]\n") @?= ["G02339", "G02112"],
+      testCase "root ADR 0545 I1: standalone block commands and attached attributes check expanded names" $ do
+        let block = "@toc **[{wrong: 1}]\n"
+            attribute = "@notoc **[{wrong: 1}]\n# Heading\n"
+        unknowns (diagnostics baseCtx block) @?= [site block "**[{wrong: 1}]"]
+        unknowns (diagnostics baseCtx attribute) @?= [site attribute "**[{wrong: 1}]"],
+      testCase "root ADR 0545 I3: plugin overrides retain their own keyword contracts" $ do
+        let overrides =
+              noPlugins
+                { phOverrides = Map.singleton BKenten (PluginCommand (\_ _ _ -> Right ([], []))),
+                  phBlockOverrides = Map.singleton BlockToc (PluginBlockCommand (\_ _ _ -> Right ([], Map.empty, [])))
+                }
+        map diagCodeText (diagnostics (baseCtx {ctxPlugins = overrides}) "[kenten wrong=1 **[{extra: 2}]: x]\n\n@toc wrong=1\n") @?= [],
+      testCase "root ADR 0567 I1, I5: dedicated settings, citation and retired spelling diagnostics stay in place" $ do
+        forM_
+          [ ("@manifest paragraph-separater=line\n", ["G02050"]),
+            ("@manifest title=x title=x\n", ["G02077"]),
+            ("[cite key pages=1]\n", ["G02021", "G02297"]),
+            ("@table src=table.csv\n", ["G02252"]),
+            ("@listing code.hs src=another.hs\n", ["G02253"]),
+            ("@listing src=a.hs src=b.hs\n", ["G02077"])
+          ]
+          (\(src, codes) -> assertEqual (T.unpack src) codes (map diagCodeText (diagnostics baseCtx src))),
+      testCase "root ADR 0567 I2, I5: a retired source key does not hide an independent unknown key" $ do
+        let src = "@table src=table.csv typo=1\n"
+            ds = diagnostics baseCtx src
+        unknowns ds @?= [site src "typo"]
+        sort (map diagCodeText ds) @?= ["G02252", "G02339"],
+      testCase "root ADR 0567 I2, I3: a failed expansion does not hide the explicit key or a successful expansion" $ do
+        let src = "[strong typo=1 **[0] **[{extra: 2}]: text]\n"
+            ds = diagnostics baseCtx src
+        unknowns ds @?= [site src "typo", site src "**[{extra: 2}]"]
+        sort (map diagCodeText ds) @?= ["G02112", "G02339", "G02339"],
+      testCase "root ADR 0567 I2, I3: known values and unknown keys are checked separately" $ do
+        let src = "@toc typo=1 depth=7\n"
+            ds = diagnostics baseCtx src
+        unknowns ds @?= [site src "typo"]
+        sort (map diagCodeText ds) @?= ["G02025", "G02339"],
+      testCase "root ADR 0514 I1, I4: a rejected prose slot still reports its unknown command" $
         sort (map diagCodeText (fst (evalSource baseCtx "[cite key: [unknown]]\n"))) @?= ["G02022", "G02038"],
       testCase "root ADR 0514 I1, I2: every unknown name is reported once" $
         map diagCodeText (fst (evalSource baseCtx "@unknown\n\n[unknown] [unknown]\n")) @?= ["G02009", "G02022", "G02022"],
@@ -78,6 +128,10 @@ tests =
         assertBool "a non-built-in name" (isJust (pluginCommandName "nope"))
     ]
   where
+    diagnostics ctx src = fst (evalSource ctx src)
+    sourceDiagnostics src = let (file, _, _) = parseAst (FileId 1) src in staticCommandDiagnostics baseCtx file
+    unknowns ds = [(start, end) | ("G02339", _, start, end) <- map diagSite ds]
+    site src key = let start = T.length (fst (T.breakOn key src)) in (start, start + T.length key)
     invalidSlots name args slots
       | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"] = slots > 0
       | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0

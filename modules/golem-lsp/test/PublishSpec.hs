@@ -102,6 +102,24 @@ publishTests =
         let missing = [message | L.Diagnostic _ _ (Just (L.InR "G02120")) _ _ message _ _ _ <- diagnostics]
         length missing @?= 2
         zipWith T.isSuffixOf ["1 番目の位置引数がありません", "2 番目の位置引数がありません"] missing @?= [True, True],
+      testCase "root ADR 0567 I1, I2: LSP publishes the dedicated diagnostic and distinct source and spread ranges" $ withFixture $ \dir -> do
+        let spread = "**[{wrong: 2, extra: 3}]"
+            line = "[kenten wrong=1 " <> spread <> ": x]\n"
+            prefix = "@manifest title=x\n\n"
+        diagnostics <- session dir $ do
+          doc <- LT.openDoc "b.gm" "golem"
+          _ <- settle dir doc
+          change doc (prefix <> bOriginal <> "\n" <> line)
+          publishedFor doc
+        let lineNumber = fromIntegral (length (T.lines (prefix <> bOriginal)) + 1)
+            range a b = L.Range (L.Position lineNumber a) (L.Position lineNumber b)
+            spreadRange = range 16 (16 + fromIntegral (T.length spread))
+            unknowns = [location | L.Diagnostic location _ (Just (L.InR "G02339")) _ _ _ _ _ _ <- diagnostics]
+        sort unknowns @?= [range 8 13, spreadRange, spreadRange]
+        let setting = [location | L.Diagnostic location _ (Just (L.InR "G02050")) _ _ _ _ _ _ <- diagnostics]
+        setting @?= [L.Range (L.Position 0 10) (L.Position 0 17)]
+        let codes = [code | L.Diagnostic _ _ (Just (L.InR code)) _ _ _ _ _ _ <- diagnostics]
+        assertBool "G02077 is limited to known keys" ("G02077" `notElem` codes),
       testCase "an edit that changes no other file's diagnostics is published for that file alone" $ withFixture $ \dir -> do
         published <- session dir $ do
           a <- LT.openDoc "a.gm" "golem"

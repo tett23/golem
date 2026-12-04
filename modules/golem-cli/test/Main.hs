@@ -7,10 +7,11 @@ import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
 import Control.Monad (forM_)
 import Data.Aeson qualified as J
+import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isHexDigit)
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
@@ -215,6 +216,18 @@ tests =
         let missing = filter ("error[G02120]" `isInfixOf`) (lines err)
         length missing @?= 2
         zipWith isSuffixOf ["1 番目の位置引数がありません", "2 番目の位置引数がありません"] missing @?= [True, True],
+      testCase "root ADR 0567 I1, I2: golem check reports both the dedicated diagnostic and each new unknown key" $ do
+        let source = "@manifest title=x\n\n[kenten wrong=1 **[{wrong: 2, extra: 3}]: x]\n"
+            files = [(p, if p == "a.gm" then source else c) | (p, c) <- noticeFiles]
+            fromDiagnostic = J.withObject "diagnostic" $ \d -> do
+              code <- d J..: "code"
+              location <- d J..: "span"
+              (start, end) <- J.withObject "span" (\sp -> (,) <$> sp J..: "start" <*> sp J..: "end") location
+              pure (code :: String, start :: Int, end :: Int)
+        ([(status, _, err)], _) <- golemSteps files [["check", "--format", "json"]]
+        assertEqual err (ExitFailure 1) status
+        let parsed = J.eitherDecodeStrict' (TE.encodeUtf8 (T.pack err)) >>= parseEither (mapM fromDiagnostic)
+        sort <$> parsed @?= Right [("G02050", 10, 17), ("G02339", 27, 32), ("G02339", 35, 59), ("G02339", 35, 59)],
       testCase "golem lint reports G05001 after the spaces at the end of a line (golem-lint ADR 0002)" $ do
         (_, err) <- golemIn [(p, if p == "a.gm" then "word  \nword\n" else c) | (p, c) <- projectFiles] ["lint"]
         assertBool err ("error[G05001]" `isInfixOf` err),

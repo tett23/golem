@@ -7043,6 +7043,17 @@ Emet の引数の型は、引数の位置と値が語や文字列から決まる
 必須の位置引数が足りない場合は、呼び出しの末尾に不足した引数ごとに一件ずつ、宣言順に出す。
 位置引数が多すぎる場合は、呼び出しごとに一件出す（[root ADR 0565](adr/0565-preserve-missing-positional-argument-diagnostics.md)）。
 
+組み込みに解決したコマンドでは、シグネチャにないキーワードに対する専用の diagnostic がなければ、出現ごとに G02339 を出す。
+原稿に書いたキーは静的パスで検査し、キーの範囲を指す。
+展開で生まれたキーは評価で検査し、展開の範囲を指す。
+G02339 の対象になるキーは、G02077 の重複検査から外す。
+既知のキーの値や位置引数に独立した誤りがあれば、その diagnostic も出す。
+Emet やプラグインが受け取るキーワードは、解決先のコマンドのシグネチャに従う（[root ADR 0545](adr/0545-reject-unknown-built-in-keyword-arguments.md)、[root ADR 0567](adr/0567-preserve-dedicated-keyword-diagnostics.md)）。
+
+専用の diagnostic が同じ原因を扱う場合は、そのコードと範囲を使う。
+例えば、`@manifest` の上書きできないキーには G02050、`@path` の未知のキーには G02324 を出す。
+廃止した `@table` と `@listing` の `src=` には、位置引数に移す方法を案内する既存のコードを使う。
+
 読み込みの段階（BOM、UTF-8、CR の検査）は、原稿のほかに `manifest.toml` と `style.toml` にも行い、失敗したファイルの位置で表示する。
 `style.toml` の G01003 には、`golem fmt` で直す修正案を付けない（`golem fmt` は `style.toml` を整形しない）。
 
