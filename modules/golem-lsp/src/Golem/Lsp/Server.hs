@@ -429,7 +429,7 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
           _ -> atPosition doc pos $ \ws p off -> pure (F.completions ws p off)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
-      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) (selection@(Range a b)) (CodeActionContext _ only _))) respond -> do
+      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext _ only _))) respond -> do
         st <- state
         enc <- encoding
         mvf <- getVirtualFile (toNormalizedUri uri)
