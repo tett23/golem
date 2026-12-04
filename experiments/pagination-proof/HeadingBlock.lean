@@ -129,4 +129,27 @@ theorem root_adr0352_i5_offset_inside (align : Align) (fs p s m least : Nat) (hp
   generalize extent fs p s m = x at *
   cases align <;> simp only <;> omega
 
+/-- The least span fits the lines; either the lower bound prevents removal
+    of a grid line, or removing one would make the area too small. -/
+theorem root_adr0538_i2_minimal_span (fs p s m least : Nat) (hp : 0 < p) :
+    let n := span fs p s m least
+    max 1 least ≤ n ∧ extent fs p s m ≤ area fs p n ∧
+      (n - 1 < max 1 least ∨ area fs p (n - 1) < extent fs p s m) := by
+  dsimp only
+  have ⟨h1, h2⟩ := root_adr0352_i5_span_least fs p s m least
+  refine ⟨by omega, root_adr0352_i5_span_holds fs p s m least hp, ?_⟩
+  by_cases h : max 1 least < span fs p s m least
+  · exact Or.inr (root_adr0352_i5_span_fewest fs p s m least hp h)
+  · exact Or.inl (by omega)
+
+/-- Leading and trailing whitespace are natural numbers and account for
+    exactly the area left over by the heading. -/
+theorem root_adr0538_i3_whitespace (align : Align) (fs p s m least : Nat) (hp : 0 < p) :
+    let before := offset align fs p s m least
+    let block := extent fs p s m
+    let whole := area fs p (span fs p s m least)
+    before + block + (whole - (before + block)) = whole := by
+  have fits := root_adr0352_i5_offset_inside align fs p s m least hp
+  omega
+
 end HeadingBlock
