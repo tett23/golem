@@ -1,6 +1,6 @@
 # ADR 0531: `@set` で段落や画像を内容の変数として宣言し、フレームに渡す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

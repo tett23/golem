@@ -8,7 +8,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
-import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), VarImports (..))
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -42,7 +42,54 @@ tests :: TestTree
 tests =
   testGroup
     "a figure as the content of a frame (root ADR 0527)"
-    [ testCase "root ADR 0527 I9: @frame with one figure is a frame of the figure, without a diagnostic" $
+    [ testCase "root ADR 0531 I1, I2: a content declaration only contributes to the frame that uses it" $ do
+        let (ds, result) = evalSource fctx "@set title\n本文。\n\n@frame box title\n"
+        map diagCodeText ds @?= []
+        case resultBodies result of
+          [FrameBlock "box" [Block _ _ _ (Paragraph _ _)]] -> pure ()
+          other -> assertFailure (show other),
+      testCase "root ADR 0531 I2, I3: a declared figure can be used in two frames" $
+        run "@set photo\n@figure x.png alt=写真\n\n@frame first photo\n\n@frame second photo\n"
+          @?= (["first:figure x.png 写真", "second:figure x.png 写真"], []),
+      testCase "root ADR 0531 I2: a frame can use an imported figure by its qualified name" $ do
+        let (_, declared) = evalSource fctx "@set photo\n@figure x.png alt=写真\n"
+            context = fctx {ctxImports = ResolvedImports (Map.singleton "common/values.gm" (erExports declared))}
+            (ds, result) = evalSource context "@import common/values.gm * as ns\n\n@frame box ns.photo\n"
+        map diagCodeText ds @?= []
+        case resultBodies result of
+          [FrameBlock "box" [Block _ _ _ (FigureBlock f)]] -> (figSource f, figAlt f) @?= ("x.png", "写真")
+          other -> assertFailure (show other),
+      testCase "root ADR 0531 I2: a fenced content declaration keeps both paragraphs" $
+        run "@set title\n:::\n前。\n\n後。\n:::\n\n@frame box title\n" @?= (["box:p,p"], []),
+      testCase "root ADR 0531 I6: report missing content, missing names, and scalar arguments" $ do
+        snd (run "@set title\n") @?= ["G02336"]
+        snd (run "@frame box missing\n") @?= ["G02002"]
+        snd (run "@set n = 1\n\n@frame box n\n") @?= ["G02338"],
+      testCase "root ADR 0531 I6: a frame argument takes precedence over its body" $
+        run "@set title\n本文。\n\n@frame box title\n  別の本文。\n" @?= (["box:p"], ["G02337"]),
+      testCase "root ADR 0531 I6: a content declaration rejects a mix of paragraphs and figures" $
+        snd (run "@set photo\n:::\n@figure x.png alt=写真\n\n本文。\n:::\n") @?= ["G02329"],
+      testCase "root ADR 0531 I6: a content declaration rejects every extra figure" $
+        snd (run "@set photo\n:::\n@figure x.png alt=a\n\n@figure y.png alt=b\n\n@figure z.png alt=c\n\n:::\n") @?= ["G02330", "G02330"],
+      testCase "root ADR 0531 I2: a declaration can take two indented paragraphs" $
+        run "@set title\n  前。\n\n  後。\n\n@frame box title\n" @?= (["box:p,p"], []),
+      testCase "root ADR 0531 I6: drop each label, note and index mark in reusable content" $ do
+        let src = "@set title\n:::\n@label heading\n本文[note: 注][index reading=ほんぶん: 本文]。\n:::\n\n@frame box title\n"
+            (ds, result) = evalSource fctx src
+        map diagCodeText ds @?= ["G02335", "G02335", "G02335"]
+        case resultBodies result of
+          [FrameBlock "box" [Block _ Nothing _ (Paragraph _ xs)]] -> T.concat [t | Text _ t <- xs] @?= "本文。"
+          other -> assertFailure (show other),
+      testCase "root ADR 0531 I6: report each block that does not belong in content" $ do
+        run "@set title\n:::\n@page-break\n\n- 項目\n\n本文。\n:::\n\n@frame box title\n" @?= (["box:p"], ["G02256", "G02256"])
+        run "@set title\n@page-break\n本文。\n\n@frame box title\n" @?= (["box:p"], ["G02256"]),
+      testCase "root ADR 0531 I6: malformed declarations and extra frame arguments retain their diagnostics" $ do
+        snd (run "@set\n") @?= ["G02009"]
+        snd (run "@set a b\n") @?= ["G02009"]
+        snd (run "@frame box a b\n") @?= ["G02255"],
+      testCase "root ADR 0531 I6: a content value cannot be embedded in a paragraph" $
+        snd (run "@set title\n本文。\n\n[= title]\n") @?= ["G02008"],
+      testCase "root ADR 0527 I9: @frame with one figure is a frame of the figure, without a diagnostic" $
         run "@frame photo\n  @figure x.png alt=写真\n" @?= (["photo:figure x.png 写真"], []),
       testCase "root ADR 0527 I9: a figure and a paragraph in the body of @frame are G02329 once, and the frame is not put" $ do
         run "@frame photo\n:::\n@figure x.png alt=写真\n\n本文。\n:::\n" @?= ([], ["G02329"])

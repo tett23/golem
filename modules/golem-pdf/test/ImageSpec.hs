@@ -167,6 +167,17 @@ pngTests =
         let pdf = withImage img
         pdf `contains` "/ColorSpace [/Indexed [/ICCBased 6 0 R] 1 <ff00000000ff>]"
         pdf `contains` "6 0 obj\n<< /Filter /FlateDecode /Length",
+      testCase "root ADR 0531 I4: two image references share an XObject without sharing their rectangles" $ do
+        let bytes = grey3x2 [0, 1, 2, 3] [0, 4, 5, 6]
+        img <- either assertFailure pure (readImage bytes)
+        let first = ImageRef 1
+            second = ImageRef 2
+            doc = (document [Image first (Rect 0 0 65536 65536), Image second (Rect 65536 0 131072 65536)]) {docImages = Map.fromList [(first, img), (second, img)]}
+            pdf = writePdfWithImageDigests (Map.fromList [(first, sha256 bytes), (second, sha256 bytes)]) doc
+        length (filter (BS.isInfixOf "/Subtype /Image") (BC.lines pdf)) @?= 1
+        let stream = streamOf 4 pdf
+        assertBool "keeps the first rectangle" (BS.isInfixOf "1 0 0 1 0 0 cm /Im1 Do" stream)
+        assertBool "keeps the second rectangle" (BS.isInfixOf "2 0 0 1 1 0 cm /Im1 Do" stream),
       testCase "PDF: the samples of a palette PNG are the indices, Flate-compressed" $ do
         img <- readOk (png [ihdr 3 1 8 3 0, chunk "PLTE" (BS.pack [255, 0, 0, 0, 0, 255]), idat [0, 1, 0, 1]])
         streamOf 5 (withImage img) @?= BS.pack [1, 0, 1],

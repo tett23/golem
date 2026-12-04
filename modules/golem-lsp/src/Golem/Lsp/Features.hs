@@ -209,6 +209,8 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
     blockCommand importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("import", Located asp (Positional (StringLit p)) : _) -> (asp, OccImport p) : listedIn importSp p args
+      ("set", _) | Just (Located asp n) <- contentVariableName args -> [(asp, OccVar Nothing n)]
+      ("frame", [_, variable]) | builtinAt BlockSpace "frame" importSp, Just reference <- variableReference variable -> expr reference
       ("label", Located asp (Positional (Word l)) : _) -> [(asp, OccLabelDef l)]
       ("style", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "style" importSp -> [(asp, OccStyleRef ParagraphKind n)]
       -- a regex style names a paragraph style and a character style (docs/adr ADR 0015)
@@ -1464,7 +1466,8 @@ setSites (File _ bs) = concatMap go bs
       BulletList items -> concatMap (concatMap go) items
       OrderedList items -> concatMap (concatMap go) items
       DefList gs -> concatMap (concatMap (concatMap go) . dgDefs) gs
-      BlockCommand _ _ body -> concatMap go body
+      BlockCommand (Located _ name) args body ->
+        [(n, asp) | name == "set", Just (Located asp n) <- [contentVariableName args]] <> concatMap go body
       Attributed cs t -> concatMap go cs <> maybe [] go t
       Fenced _ fbs -> concatMap go fbs
       _ -> []

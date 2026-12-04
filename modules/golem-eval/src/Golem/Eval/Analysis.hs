@@ -29,6 +29,7 @@ data StaticType
   | SHash
   | -- | the closed range a...b (docs/adr ADR 0113)
     SRange
+  | SContent
   deriving stock (Eq, Show)
 
 -- | The types of the names of doc (docs/markup.md "予約された名前空間").
@@ -61,6 +62,7 @@ valueType = \case
   VArray _ -> SArray
   VHash _ -> SHash
   VRange _ _ -> SRange
+  VContent _ -> SContent
 
 {- | The type of an expression by the rules of docs/adr ADR 0101: the
 literals by their kind, an S0 name by the constructor of its value, a name

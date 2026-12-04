@@ -729,7 +729,12 @@ writeTargetsChecked inMemory opts e diagFid book missing targets = do
   let hcfgOf embed = htmlConfig (optProfile opts == Dev) embed e book missing bib
       originalSite = renderXhtml (hcfgOf True) ft book
       declared = manifestTargets (projectManifest (evProject e))
-  (webBook, webDiags) <- if any (`elem` targets) [TargetHtml, TargetEpub] then recolorWebFigures opts (evStyle e) book originalSite else pure (book, [])
+  (webBook, webDiags) <-
+    if any (`elem` targets) [TargetHtml, TargetEpub]
+      then do
+        (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
+        if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
+      else pure (book, [])
   {- the site with the fonts embedded or of generic families (docs/adr/0423),
   in the HTML syntax for HTML and in the XHTML syntax for EPUB (root ADR 0432) -}
   let web render fonts = let hcfg = hcfgOf (fonts == WebFontsEmbed) in (hcfg, render hcfg ft webBook)
@@ -892,6 +897,16 @@ htmlConfig dev embed e book missing bib =
       FrameBlock _ bs -> bs
       _ -> []
     ruby = compRuby (stComposition style)
+
+-- | Read files once so that HTML and EPUB can share assets by their bytes.
+readWebImages :: BuildOptions -> Book -> IO Book
+readWebImages opts book = do
+  let existing = bookImages book
+      sources = Set.fromList [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+  images <- forM (Set.toList (Set.difference sources (Map.keysSet existing))) $ \source -> do
+    loaded <- try (filesRead (optFiles opts) (T.unpack source)) :: IO (Either IOException BS.ByteString)
+    pure [(source, bytes) | Right bytes <- [loaded]]
+  pure book {bookImages = Map.union existing (Map.fromList (concat images))}
 
 -- | Writes the HTML site to build/html: its pages, its CSS, its index and its images, in the HTML syntax (root ADR 0432).
 writeHtmlTarget :: FilePath -> HtmlConfig -> FileTable -> Book -> XhtmlSite -> IO ([FilePath], [Diagnostic], Maybe (BS.ByteString, View))

@@ -77,6 +77,7 @@ module Golem.Typeset.Flow.Types
 where
 
 import Control.Applicative ((<|>))
+import Data.ByteString (ByteString)
 import Data.Int (Int64)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
@@ -426,7 +427,8 @@ data PdfLayout = PdfLayout
     -- | the page number of each entry of the table of contents as set, by its unit (docs/adr/0267)
     plTocNumbers :: !(Map Int Text),
     -- | the text frames by page number (root ADR 0438)
-    plFrames :: !(Map Int [PlacedFrame])
+    plFrames :: !(Map Int [PlacedFrame]),
+    plFigureDigests :: !(Map (Text, Int) ByteString)
   }
 
 {- | What a destination of a link inside the document is drawn as first
@@ -487,7 +489,8 @@ data Built = Built
     bRetainedFlow :: [FlowAt Sp],
     {- | the images the frames may hold, by file and page, each with its
     size at 100% in sp (root ADR 0527); set once the pages are settled
-    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational))
+    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
+    bFigureDigests :: Map (Text, Int) ByteString
   }
 
 -- | The leader and the page number of the last line of an entry.

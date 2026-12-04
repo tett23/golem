@@ -130,7 +130,14 @@ setRenameTests :: TestTree
 setRenameTests =
   testGroup
     "renaming the variables of @set (root ADR 0454)"
-    [ testCase "root ADR 0454 I1, I3: a variable F alone uses: its @set and its reference" $
+    [ testCase "root ADR 0531 I2: rename a content declaration and its qualified frame argument" $ do
+        let f = "@set title\n本文。\n"
+            g = "@import common/f.gm * as ns\n\n@frame quote ns.title\n"
+            start = offsetIn g "ns.title" 3
+        withProject [("common/f.gm", f), ("g.gm", g), ("h.gm", "一。\n"), ("h2.gm", "一。\n"), ("k.gm", "一。\n")] $ \_ ws -> do
+          es <- renamed ws Nothing "g.gm" start "heading"
+          places es @?= sort [("common/f.gm", 5, 10), ("g.gm", start, start + 5)],
+      testCase "root ADR 0454 I1, I3: a variable F alone uses: its @set and its reference" $
         withProject baseFiles $ \tmp ws -> do
           let off = offsetIn fText "tax = 2" 0
           es <- renamed ws Nothing "common/f.gm" off "fee"

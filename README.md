@@ -222,6 +222,7 @@ PDF では約物と罫線の区切りを後続の最初の行と同じ段に置�
 ページの任意の位置にフレームを置き、その中に文字を組むか、画像を一枚置ける（[root ADR 0438](docs/adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0527](docs/adr/0527-images-as-the-content-of-frames.md)）。
 画像は、`fit` で選ぶ InDesign と同じ合わせ方（既定は合わせない）で置き、フレームの形で切り抜いて描く。
 フレームの位置と形（矩形か閉じたパス）は `style.toml` の `[frames.名前]` に書き、マスターページの `frames` に挙げるか、原稿に `@frame 名前` と段落か図版一つを書いて置く。
+段落や図版を原稿の `@set` で内容の変数として宣言すると、複数の `@frame` に渡せる（[root ADR 0531](docs/adr/0531-content-variables-declared-by-set.md)）。
 マスターページが置くフレームは `wrap = "around"` で本文を避けられる。
 本文の行はフレームの分だけ短くなり、表、コードブロック、図版はフレームを越えた位置に送られる（[root ADR 0456](docs/adr/0456-keep-every-block-off-around-frames.md)）。
 HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書き、マスターページのフレームの文字と画像は書かない。

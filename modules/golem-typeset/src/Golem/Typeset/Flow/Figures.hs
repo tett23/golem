@@ -30,6 +30,7 @@ module Golem.Typeset.Flow.Figures
     pageFigureRects,
     pageFigureSize,
     loadFigures,
+    loadFiguresWithDigests,
     loadScreenFigures,
     loadResolutions,
     frameImageFiles,
@@ -921,16 +922,24 @@ checked it: a PDF page, an SVG drawing (golem-pdf ADR 0009), or a PNG or
 JPEG image.
 -}
 loadFigures :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent))
-loadFigures inp = do
+loadFigures inp = fst <$> loadFiguresWithDigests inp
+
+-- | Resource identities refer to the source bytes, before decoding or conversion.
+loadFiguresWithDigests :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent), Map (Text, Int) BS.ByteString)
+loadFiguresWithDigests inp = do
   let keys = figureKeys inp
   pairs <- mapM (\k -> (k,) <$> loadOne k) keys
-  pure (Map.fromList pairs)
+  pure (Map.fromList [(k, f) | (k, (_, f)) <- pairs], Map.fromList [(k, h) | (k, (h, Right _)) <- pairs])
   where
     loadOne (s, page) = do
       -- the image a plugin made, or the file (docs/adr/0123)
       -- the path as golem-eval resolved it, normalised (docs/adr/0199)
       let path = T.unpack s
       bytes <- maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup s (bookImages (piBook inp)))
+      image <- decode s page bytes
+      pure (P.sha256 bytes, image)
+
+    decode s page bytes =
       if
         | ".pdf" `T.isSuffixOf` T.toLower s -> case P.importPage page bytes of
             Left P.Encrypted -> pure (Left EncryptedPdf)
