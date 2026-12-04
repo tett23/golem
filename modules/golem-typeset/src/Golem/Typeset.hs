@@ -61,6 +61,7 @@ module Golem.Typeset
     layoutLabels,
     fitFigure,
     renderPdfOutputs,
+    renderPdfOutputsWithDiagnostics,
     masterFlowText,
     fitCharacterDiagnostics,
     LinkDest (..),

@@ -29,6 +29,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
 import Data.ByteString qualified as BS
+import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
@@ -40,7 +41,7 @@ import Golem.Emet (Program, programModules)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
@@ -197,12 +198,13 @@ assetSources = maybe Map.empty evAssetSources . wsEvaluated
 assetPaths :: Workspace -> Set.Set FilePath
 assetPaths = Set.fromList . map siPath . Map.elems . assetSources
 
-{- | The table files the last evaluation read, which the client is to watch
-(golem-eval ADR 0004), and manifest.toml, whose [vars] the sources read
-(docs/adr/0185), whether or not the project loaded.
+{- | The client watches the table files from the last evaluation (golem-eval
+ADR 0004) and the settings of the project even if loading failed. The sources
+read manifest variables (root ADR 0185) and PDF checks also depend on the style
+(root ADR 0516).
 -}
 tablesToWatch :: Workspace -> Set.Set FilePath
-tablesToWatch = Set.insert "manifest.toml" . maybe Set.empty evTableFiles . wsEvaluated
+tablesToWatch = Set.union (Set.fromList ["manifest.toml", "style.toml"]) . maybe Set.empty evTableFiles . wsEvaluated
 
 {- | The glob that watches one table file (docs/adr ADR 0042): each
 metacharacter of the glob of LSP ('*', '?', '[', ']', '{', '}') in the
@@ -219,11 +221,11 @@ watchGlob = T.pack . concatMap escape
 {- | Whether a notification of changed files asks for evaluating the project
 again: one of them is a watched table file that the editor does not have
 open, since the editor's text of an open file comes first (golem-eval ADR
-0004). The project reads manifest.toml from the disk, open or not: a
-change of it on the disk evaluates again (docs/adr/0185).
+0004). The project reads its settings from the disk even if they are open
+(root ADRs 0185 and 0516).
 -}
 tableFilesChanged :: Workspace -> [FilePath] -> Bool
-tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p == "manifest.toml" || not (Map.member p (wsOverlay ws))))
+tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p `elem` ["manifest.toml", "style.toml"] || Map.notMember p (wsOverlay ws)))
 
 -- | The line index of a file; an unknown file has the index of empty text.
 lineIndexOf :: Workspace -> FilePath -> LineIndex
@@ -318,6 +320,7 @@ replaceFile e fid sf res =
           evResults = results,
           evBook = book,
           evS1Diagnostics = s1,
+          evPdfStaticByFile = LazyMap.insert fid (evRecheckPdfSource e sf) (evPdfStaticByFile e),
           evDiagnostics = sortDiagnostics (kept <> sfSyntaxDiagnostics sf <> erDiagnostics res <> s1)
         }
 
@@ -376,7 +379,10 @@ diagnosticsFor ws =
             -- whether the manifest declares an HTML or EPUB that embeds the fonts (root ADR 0448)
             declared = manifestTargets m
             licenseDiags = if embedsFonts declared (tgHtml declared) (isJust (tgEpub declared)) then fontLicenseKeyDiagnostics (evStyleFile e) (evStyle e) (const True) else []
-            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags))
+            pdfDiags =
+              [d | isJust (tgPdf declared) || isJust (tgPdfScreen declared), d <- pdfStaticDiagnostics e]
+                <> [d | isJust (tgPdf declared), d <- evPdfaIntentDiagnostics e]
+            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags))
             -- a file read for @table or @listing is where its diagnostics point too (golem-eval ADR 0004)
             pathOf fid = lookupPath fid ft <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)
             byFile = Map.fromListWith (flip (<>)) [(fromMaybe "manifest.toml" (pathOf (spanFile (diagSpan d))), [d]) | d <- all']

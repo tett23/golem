@@ -14,6 +14,8 @@ module Golem.Project.Style.Types
     PageLayout (..),
     pageBindingRight,
     singlePage,
+    styleVertical,
+    styleColumnCount,
     PageSize (..),
     Page (..),
     FontRole (..),
@@ -303,6 +305,14 @@ pageBindingRight = (== FacingRight) . pageLayout
 
 singlePage :: Style -> Bool
 singlePage = maybe False ((== SinglePage) . pageLayout) . stPage
+
+-- | The writing direction known before page geometry is laid out.
+styleVertical :: Style -> Bool
+styleVertical = maybe False pageVertical . stPage
+
+-- | The number of columns the grid requests (root ADR 0516).
+styleColumnCount :: Style -> Natural
+styleColumnCount style = maybe 1 gridColumns (stPage style >>= pageGrid)
 
 -- | [page] の size。名前は読み込みで表と照合済みである（ADR 0005）。
 data PageSize

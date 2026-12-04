@@ -9,6 +9,8 @@ module Golem.Eval.File.Block
   ( evalFile,
     fileOverrides,
     staticCommandDiagnostics,
+    receivesNextStyle,
+    isBreakCommand,
   )
 where
 
@@ -321,15 +323,18 @@ nextStyledFrom ctx style = go
     lines' _ next [] = pure ([], next)
     lines' isBuiltin next (b : bs) = do
       let b' = case next of
-            Just n | implicit isBuiltin b -> withStyle n b
+            Just n | receivesNextStyle isBuiltin b -> withStyle n b
             _ -> b
       out <- evalBlock ctx (normalizeBlock isBuiltin b')
       let next' = followingStyle style next out
       Bi.first (out <>) <$> lines' isBuiltin next' bs
-    implicit isBuiltin = \case
-      A.Located _ (A.Paragraph _) -> True
-      A.Located _ (A.Attributed cmds (Just (A.Located _ (A.Paragraph _)))) -> not (any (\c -> isStyleCommand isBuiltin c || isBreakCommand isBuiltin c || isSettingCommand c) cmds)
-      _ -> False
+
+-- | Whether the paragraph can inherit the style from the preceding block.
+receivesNextStyle :: (Text -> Bool) -> A.Located A.Block -> Bool
+receivesNextStyle isBuiltin = \case
+  A.Located _ (A.Paragraph _) -> True
+  A.Located _ (A.Attributed cmds (Just (A.Located _ (A.Paragraph _)))) -> not (any (\c -> isStyleCommand isBuiltin c || isBreakCommand isBuiltin c || isSettingCommand c) cmds)
+  _ -> False
 
 -- | The last emitted paragraph or heading supplies the next paragraph style; empty output leaves it alone.
 followingStyle :: Style -> Maybe Text -> [Block] -> Maybe Text
