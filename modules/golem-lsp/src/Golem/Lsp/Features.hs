@@ -21,6 +21,7 @@ module Golem.Lsp.Features
     cmpDetail,
     cmpSnippet,
     rubyEdit,
+    emetUnusedPatternEdits,
     CompletionKind (..),
     completions,
     tomlFileCompletions,
@@ -56,7 +57,9 @@ import Data.Text.Encoding qualified as TE
 import Golem.Emet (Export (..), Kind (..), Program, formatEmet, programExports, programModules)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
 import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
+import Golem.Emet.Lint (unusedPatternVariables)
 import Golem.Emet.Rename qualified as R
+import Golem.Emet.Syntax (Loc (Loc))
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
@@ -725,6 +728,24 @@ emetEdits ws manifest prog rename new = do
 -- | The program of the last evaluation that checked the functions (docs/adr/0170).
 lastProgramOf :: Workspace -> Maybe Program
 lastProgramOf ws = programOf ws <|> wsLastFunctions ws
+
+{- | Quick fixes for E07102 in a checked snapshot (root ADR 0555). A rename
+must be safe and touch only the pattern binding, even if lint missed a use.
+-}
+emetUnusedPatternEdits :: Program -> FilePath -> Int -> Int -> [(Location, Text)]
+emetUnusedPatternEdits prog path start end =
+  [ (Location path s e, new)
+  | Just (_, _, modu) <- [Map.lookup path modules],
+    (name, Loc s e) <- unusedPatternVariables modu,
+    start < e,
+    (if start == end then s <= start else s < end),
+    let new = "_" <> name,
+    Right rename <- [R.emetRename files path s new],
+    R.rnEdits rename == [(path, s, e)]
+  ]
+  where
+    modules = programModules prog
+    files = Map.map (\(_, text, modu) -> (modu, text)) modules
 
 -- | The text of a .emet: the editor's, or the one the last check read.
 emetTextOf :: Workspace -> FilePath -> Maybe Text

@@ -13,6 +13,7 @@ notice E02109 of the checker, not a rule of lint.
 -}
 module Golem.Emet.Lint
   ( lintProgram,
+    unusedPatternVariables,
   )
 where
 
@@ -70,13 +71,21 @@ lintModule infos fid (Module decls) = unusedDecls <> unusedImports <> unusedVars
         let names = publicNames mi,
         not (any (`Set.member` allUsed) names)
       ]
-    unusedVars = concatMap equationVars [q | DEq q <- decls]
+    unusedVars =
+      [ err "E07102" l ("使われていないパターンの変数です: " <> v <> "（使わない変数は _ で始めます）")
+      | (v, l) <- unusedPatternVariables (Module decls)
+      ]
+
+-- | The pattern bindings reported by E07102, shared by lint and quick fixes.
+unusedPatternVariables :: Module -> [(Name, Loc)]
+unusedPatternVariables (Module decls) = concatMap equationVars [q | DEq q <- decls]
+  where
     equationVars q =
       unusedIn (eqPats q) (rhsNames (eqRhs q))
         <> rhsAlts (eqRhs q)
         <> concat [equationVars b | Where _ bs <- eqWheres q <> guardWheres (eqRhs q), BEq b <- bs]
     unusedIn pats used =
-      [ err "E07102" l ("使われていないパターンの変数です: " <> v <> "（使わない変数は _ で始めます）")
+      [ (v, l)
       | (v, l) <- concatMap patVars pats,
         not ("_" `T.isPrefixOf` v),
         not (Set.member v used)
