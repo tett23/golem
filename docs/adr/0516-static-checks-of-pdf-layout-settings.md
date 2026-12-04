@@ -1,6 +1,6 @@
 # ADR 0516: PDF の組版と出力の段で出す設定の検査を、静的パスでも行う
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
