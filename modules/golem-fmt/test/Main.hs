@@ -191,6 +191,16 @@ tests =
         let source = "前。\n\n\n@style   resume-rule\n@path   d=\"M 20 40 L 190 40\"   unit=mm\n"
         formatted source @?= "前。\n\n@style resume-rule\n@path d=\"M 20 40 L 190 40\" unit=mm\n"
         formatted (formatted source) @?= formatted source,
+      testCase "root ADR 0542 I2, I3: only a sole built-in table style is migrated" $ do
+        formatted "@table-style grid\n| a |\n|---|\n| b |\n" @?= "@style grid\n| a |\n|---|\n| b |\n"
+        formatted "@table-style grid\n@table t.csv\n" @?= "@style grid\n@table t.csv\n"
+        formatted "@table-style grid\n本文。\n" @?= "@table-style grid\n本文。\n"
+        case format "@style body\n@table-style grid\n| a |\n|---|\n| b |\n" of
+          Unformattable ds -> map diagCode ds @?= [DiagnosticCode "G02012"]
+          Formatted t -> assertFailure (T.unpack t)
+        case formatWith ["table-style"] "@table-style grid\n@table t.csv\n" of
+          Formatted t -> t @?= "@table-style grid\n@table t.csv\n"
+          Unformattable ds -> assertFailure (show ds),
       testCase "root ADR 0511 I9: the old notation of ruby is written as rubies of one reading" $ do
         formatted "[ruby: 東/京|とう/きょう]\n" @?= "[ruby とう: 東][ruby きょう: 京]\n"
         formatted "[ruby side=both: 東/京|とう/きょう|Tō/kyō]\n" @?= "[ruby とう other=Tō: 東][ruby きょう other=kyō: 京]\n"

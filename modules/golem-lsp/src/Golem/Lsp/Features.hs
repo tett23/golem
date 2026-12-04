@@ -64,7 +64,7 @@ import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Fmt (FormatResult (..), formatWith)
+import Golem.Fmt (FormatResult (..), formatWithOverrides)
 import Golem.Lsp.Toml (Context (..), Quote (..), contextAt, definedPaths)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
@@ -750,10 +750,13 @@ completions ws path off = case sourceOf ws path of
   Just src ->
     let before = TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 (srcText src)))
         lineBefore = T.takeWhileEnd (/= '\n') before
-        -- whether the next line is a @path, whose @style names a line style (root ADR 0525)
-        pathNext =
-          let nextLine = T.stripStart (T.takeWhile (/= '\n') (T.drop 1 (T.dropWhile (/= '\n') (T.drop (T.length before) (srcText src)))))
-           in nextLine == "@path" || "@path " `T.isPrefixOf` nextLine
+        -- @style names a style of the kind of its next block (root ADR 0542).
+        remainingLines = T.lines (T.drop 1 (T.dropWhile (/= '\n') (T.drop (T.length before) (srcText src))))
+        firstWord = listToMaybe . T.words
+        targetLines = dropWhile (\line -> firstWord line `elem` map Just ["@style", "@caption", "@column-widths", "@label", "@number", "@nonumber", "@notoc", "@toc-title"]) remainingLines
+        nextLine = maybe "" T.stripStart (listToMaybe targetLines)
+        pathNext = firstWord nextLine == Just "@path"
+        tableNext = "|" `T.isPrefixOf` nextLine || (firstWord nextLine == Just "@table" && builtinHere BlockSpace "table")
         open = activeBracket lineBefore
         lastOpen = fromMaybe "" open
         ws' = T.words lastOpen
@@ -801,7 +804,7 @@ completions ws path off = case sourceOf ws path of
                               -- the line styles of [line-styles] for the @style before a built-in @path (root ADR 0525)
                               if pathNext && builtinHere BlockSpace "path"
                                 then [Completion n CkSettingValue | n <- Map.keys (stLineStyles style)]
-                                else [Completion n CkParaStyle | n <- paraNames]
+                                else if tableNext then [Completion n CkSettingValue | n <- nub ("default" : Map.keys (stTableStyles style))] else [Completion n CkParaStyle | n <- paraNames]
                             else
                               if "@separator " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
                                 then [Completion n CkSettingValue | n <- separatorNames]
@@ -814,30 +817,26 @@ completions ws path off = case sourceOf ws path of
                                       if "@master " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
                                         then [Completion n CkSettingValue | n <- Map.keys (stMasters style)]
                                         else
-                                          -- the built-in default and the names of [table-styles] after @table-style (root ADR 0526)
-                                          if "@table-style " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
-                                            then [Completion n CkSettingValue | n <- nub ("default" : Map.keys (stTableStyles style))]
-                                            else
-                                              if isNothing open
-                                                then []
-                                                else case metaPath of
-                                                  -- the keys of meta and of meta.roles (docs/adr ADR 0033)
-                                                  Just ["meta", _] -> [Completion k CkSettingKey | k <- Map.keys meta]
-                                                  Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
-                                                  -- the keys of [vars] and of its tables (docs/adr/0185)
-                                                  Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
-                                                  Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- listedVarNames src]
-                                                  Just _ -> []
-                                                  _ -> case ws' of
-                                                    [] -> commandsAnd commandNames KindInline
-                                                    [_] | not (T.isSuffixOf " " lastOpen) -> commandsAnd commandNames KindInline
-                                                    (cmd : _)
-                                                      | cmd `elem` labelCommands -> [Completion l CkLabel | l <- labels]
-                                                      -- label= after the command of a note (root ADR 0422)
-                                                      | cmd `elem` noteCommands, not ("label=" `T.isInfixOf` lastOpen) -> [Completion "label=" CkSettingKey]
-                                                      | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
-                                                      | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
-                                                    _ -> []
+                                          if isNothing open
+                                            then []
+                                            else case metaPath of
+                                              -- the keys of meta and of meta.roles (docs/adr ADR 0033)
+                                              Just ["meta", _] -> [Completion k CkSettingKey | k <- Map.keys meta]
+                                              Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
+                                              -- the keys of [vars] and of its tables (docs/adr/0185)
+                                              Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
+                                              Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- listedVarNames src]
+                                              Just _ -> []
+                                              _ -> case ws' of
+                                                [] -> commandsAnd commandNames KindInline
+                                                [_] | not (T.isSuffixOf " " lastOpen) -> commandsAnd commandNames KindInline
+                                                (cmd : _)
+                                                  | cmd `elem` labelCommands -> [Completion l CkLabel | l <- labels]
+                                                  -- label= after the command of a note (root ADR 0422)
+                                                  | cmd `elem` noteCommands, not ("label=" `T.isInfixOf` lastOpen) -> [Completion "label=" CkSettingKey]
+                                                  | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
+                                                  | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
+                                                _ -> []
   where
     nameChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c == '_' || c == '-'
     inOperand expression =
@@ -1243,8 +1242,8 @@ formatting ws path
   | otherwise = do
       src <- sourceOf ws path
       -- the inline commands the plugins of the project override keep their old notation, as in golem fmt (root ADR 0511)
-      let overridden = maybe [] (concatMap pdOverrides . Map.elems . manifestPlugins . projectManifest . evProject) (wsEvaluated ws)
-      case formatWith overridden (srcText src) of
+      let plugins = maybe [] (Map.elems . manifestPlugins . projectManifest . evProject) (wsEvaluated ws)
+      case formatWithOverrides (concatMap pdOverrides plugins) (concatMap pdBlockOverrides plugins) (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 

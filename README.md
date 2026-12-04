@@ -386,7 +386,7 @@ PDF では空白とタブ（幅は空白 2 字分）を残し、長い行は折�
 CSV や TSV の表は `@table data/sizes.csv` のように書き、ファイルのパスを最初の位置引数に置く（[ADR 0343](docs/adr/0343-revise-retire-table-src.md)）。
 表には `@caption` でキャプションを付けて表番号（既定 `表{chapter}-{n}`）を振り、`@column-widths 8zw auto` で列の幅を、`@style` でセルの段落スタイル（既定は組み込みの `table`）を指定できる。
 キャプションを表の上と下のどちらに置くかは `[tables]` の `caption-position` で決める（[docs/adr/0262](./docs/adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
-表の罫は、`style.toml` の `[table-styles.名前]` に定義した表のスタイルで、表の上下と左右の縁、見出しの下、本体の行のあいだ、列のあいだ（縦の罫）ごとに選べ、`@table-style 名前` か `[tables]` の `table-style` で表に当てる（[root ADR 0526](./docs/adr/0526-table-styles-with-vertical-rules.md)）。
+表の罫は、`style.toml` の `[table-styles.名前]` に定義した表のスタイルで、表の上下と左右の縁、見出しの下、本体の行のあいだ、列のあいだ（縦の罫）ごとに選べ、`@style 名前` か `[tables]` の `table-style` で表に当てる（[root ADR 0526](./docs/adr/0526-table-styles-with-vertical-rules.md)）。
 
 ### 注、索引、リンク
 

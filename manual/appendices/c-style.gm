@@ -601,7 +601,7 @@ CalRGB は三つの成分が等しいとき、Lab は a* と b* がともに 0 �
 |:---|:---|
 | [code: number] | 表番号の書式です。[code: {n}] などの差し込みを必ず含めます。既定は [code: "表{chapter}-{n}"] で、「表2-1」のように組みます。 |
 | [code: caption-position] | 表のキャプションを置く側です。[code: "above"]（横組みでは上、縦組みでは右）か [code: "below"]（横組みでは下、縦組みでは左）を書きます。既定は [code: "above"] です。 |
-| [code: table-style] | [code: @table-style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
+| [code: table-style] | [code: @style] を書かない表の表のスタイルの名前です。既定は [code: "default"] です。 |
 
 キャプションの位置は本ごとに一つで、表ごとには変えられません。
 PDF では、上のキャプションは見出しの行と本体の最初の行と、下のキャプションは本体の最後の行と、同じページに置きます。

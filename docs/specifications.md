@@ -1665,7 +1665,7 @@ paragraph-separator = "line"
 | --- | --- |
 | 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない |
-| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@table-style`（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)） |
+| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths` |
 | 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（`@set`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
@@ -4155,7 +4155,7 @@ EPUB の読書環境が論理的な指定（`border-block-start` など）を読
 - PDF のキャプションと傍注の本文には、ほかに `aki-set`、`line-adjustment`、`stretch-limit`、`shrink-order`、`stretch-order`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` を、どの出力でも `regex-styles` を適用する。
 - キャプションと傍注の本文には、段落の組み方として、字下げ（`indent`、`first-line-indent`、`end-indent`）、`space-between`、`line-breaks` も適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。PDF の組み方はこの節の後の段落で、HTML と EPUB の CSS はこの節の終わりで定める。
 - 図版、コードブロック、表のキャプションには、どの出力でも `caption` の `number-title-separator` を適用する（「見出しの属性と番号」の節、[Golem ADR 0372](adr/0372-number-title-separator.md)）。`sidenote` と `table` の `number-title-separator` は、どこにも適用しない。`title-format` も同じく、`caption` のものだけを適用する（[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)）。
-- 表のセルには、セルの段落スタイル（`@style` を付けた表はその段落スタイル、ほかは `table`）の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
+- 表のセルには、セルの段落スタイル `table`の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
 
 ただし、`space-before`、`space-after`、`align` は、`@style caption` や `@style sidenote` を付けた原稿の段落には適用される。
 
@@ -4715,7 +4715,7 @@ HTML と EPUB では、静的な `<span class="cs-名前">`（組み込みの文
 - 表とコードブロックのキャプション、目次、索引、参考文献には当てない。
   目次の項目と `[ref-title]` の写しは、見出しに当てた文字スタイルを、手で当てた文字スタイルと同じく写す。
 - 傍注の本文には `sidenote` の、図版のキャプションには `caption` の並びを当てる。
-- 表のセルには、セルの段落スタイル（`@style` を付けた表はその段落スタイル、ほかは `table`）の並びを、セルごとに一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+- 表のセルには、セルの段落スタイル `table`の並びを、セルごとに一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 
 各組は、最左優先で重ならない一致を求め、空の一致は当てない。
 同じ文字に複数の組が一致した場合は、並びの最初の組の文字スタイルを最も外側に、後の組を内側に置くので、後の組が勝つ。
@@ -4731,7 +4731,7 @@ PDF も、親文字のうち一致した字だけを文字スタイルで組む�
 | --- | --- | --- | --- |
 | `number` | 書式 | `"表{chapter}-{n}"` | 表番号の表記 |
 | `caption-position` | `"above"`、`"below"` | `"above"` | 表のキャプションを置く側。`"above"` は表の前（横組みの上、縦組みの右）、`"below"` は表の後（横組みの下、縦組みの左） |
-| `table-style` | 表のスタイルの名前 | `"default"` | `@table-style` を書かない表の表のスタイル（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。キーの名前を `style` にしないのは、表の `@style` がセルの段落スタイルを指すためである |
+| `table-style` | 表のスタイルの名前 | `"default"` | `@style` を書かない表の表のスタイル（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)） |
 
 `caption-position` のほかの値と、文字列でない値は G03006 とする。
 `table-style` の名前が、組み込みの `default` でも `[table-styles]` のキーでもなければ、表の数によらずその値の位置に G03314 を一度だけ出し、既定の表のスタイルを `default` とする。
@@ -6663,7 +6663,7 @@ HTML と EPUB は表を `<table>` として出力し、罫線と、列の幅の�
 
 ### 表の属性
 
-表には、キャプション（`@caption`）、表番号を外す `@nonumber`、セルの段落スタイル（`@style`）、列の幅（`@column-widths`）（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）と、罫の表のスタイル（`@table-style`、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を付けられる。
+表には、キャプション（`@caption`）、表番号を外す `@nonumber`、列の幅（`@column-widths`）（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）と、罫の表のスタイル（`@style`、[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）を付けられる。
 これらの属性は、`|` の表と `@table` のどちらにも同じく付く。
 改行の様式でも、属性は直後の表の全体に付く。
 意味論 IR の表は、列の揃え、列の幅、キャプション、`nonumber`、セルの段落スタイル（null は組み込みの `table`）、見出しの行、本体の行と、表のスタイルの名前 `tableStyleName`（null は `[tables]` の `table-style`、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）を持つ。
@@ -6685,7 +6685,7 @@ HTML と EPUB は表を `<table>` として出力し、罫線と、列の幅の�
 ### 表のスタイル
 
 表のスタイルは、表の罫をまとめて決める（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
-`style.toml` の `[table-styles.名前]` で定義し、表の属性 `@table-style 名前` か `[tables]` の `table-style` で表に当てる。
+`style.toml` の `[table-styles.名前]` で定義し、表の前の `@style 名前` か `[tables]` の `table-style` で表に当てる。
 名前はスタイルの名前と同じ形とし、違えば G03006 である。
 
 表のスタイルは、次の七つの罫を持つ。
@@ -6726,14 +6726,15 @@ columns = { }
 - `header`、`rows`：罫線の指定のとおり（横組みの上、縦組みの右）。
 - `columns`：表の行の始まりの側（横組みの左、縦組みの上）。
 
-表の属性 `@table-style` は、引数に表のスタイルの名前を一つ書く。
+表に当てる `@style` は、表のスタイルの名前を一つ取る（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）。
+`|` の表と組み込みの `@table` に同じく当てられる。
 
-- `@table-style` は、`|` の表と `@table` のどちらにも付き、ほかの属性と同じく直後の表の全体に付く。
-- 名前が組み込みの `default` でも `[table-styles]` のキーでもなければ、その表ごとに G02318 とし、その表は `[tables]` の `table-style` の表のスタイルで組む。
-- 引数が名前一つでなければ（引数が無い、二つ以上ある、名前付き引数、式）G02319 とし、その `@table-style` を捨てる。
-- 同じ表に名前一つの `@table-style` を二つ以上書けば、二つ目からの一つごとに G02320 とし、最初のものを使う。G02319 で捨てたものは数えない。重複した属性の G02012 は、`@table-style` には出さない。
-- 表でないブロックへの `@table-style` は G02013 である。
-- `@table-style` は、ほかの属性と同じく、上書きできない組み込みのコマンドである（「プラグイン」の節の上書きできるコマンドの表）。
+- 名前が組み込みの `default` でも `[table-styles]` のキーでもなければ、その表ごとに G02318 を出し、`[tables]` の `table-style` で組む。
+- 引数が名前一つでなければ G02319 を出し、`[tables]` の `table-style` で組む。
+- 同じ表に組み込みの `@style` を複数書くと、二つ目からの一つごとに G02012 を出し、最後を使う。
+
+`golem fmt` は、組み込みの旧 `@table-style` が表一つに付く箇所を `@style` に書き換える。
+同じ表に `@style` もあれば、G02012 を出して整形を中止する。
 
 意味論 IR の表は、欄 `tableStyleName` に表のスタイルの名前を持つ（「意味論 IR」の節）。
 プラグインが返す表は欄を省いてよく、省いた表は `[tables]` の `table-style` で組む。
@@ -6748,9 +6749,9 @@ HTML と EPUB では、表のスタイルを次のように書く。
 - `[table-styles.default]` を書いた本では、同じ規則を `table` のセレクタで書く。
 - 線の種類は、`solid` を `solid`、`dashed` を `dashed`、`dotted` と `japanese-dots` を `dotted`、多重線と三重線を `double`、`wavy` を `solid` に写す。太さは `pt`、色はスウォッチの RGB で書き、色の無い罫は文字の色になる。多重線の比と波線は PDF と同じにならない。
 - 表のスタイルの class だけを持つ表のセルには、組み込みの `table` の書体と大きさを、`table[class^="table-style-"] th, table[class^="table-style-"] td` の CSS で当てる。
-- `[table-styles]` も `@table-style` も `[tables]` の `table-style` も書かない本の HTML と EPUB は、表のスタイルの前と同じである。
+- `[table-styles]` も `@style` も `[tables]` の `table-style` も書かない本の HTML と EPUB は、表のスタイルの前と同じである。
 
-LSP は、`@table-style` の引数と `[tables]` の `table-style` の値で、`default` と `[table-styles]` のキーを補完する。
+LSP は、表の前の `@style` の引数と `[tables]` の `table-style` の値で、`default` と `[table-styles]` のキーを補完する。
 
 ### 表のファイル
 
@@ -8744,9 +8745,9 @@ paths = ["resume-rule"]
 
 `@style` は直後のブロックに当たり、その名前の指す先は直後のブロックで決まる。
 直後のブロックが段落なら段落スタイルの名前、`@path` なら `[line-styles]` の名前である。
-表のスタイルは、別のコマンド `@table-style` で選ぶ（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+表に当てる `@style` は `[table-styles]` の名前を取る（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）。
 `@style` の本体を `:::` で囲んだときは、本体が `@path` 一つだけなら線のスタイルを当てる。
-本体に `@path` とほかのブロックがあるときは、`@path` に線のスタイルを当てず、`@style` の無い `@path` と同じに扱う。
+明示した本体で表やパスとほかのブロックを混ぜれば、G02013 を出し、`@style` を当てずに本体のブロックを処理する。
 
 `@path` の誤りは、原因ごとに次のコードとする。
 

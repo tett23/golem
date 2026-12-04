@@ -1,4 +1,4 @@
--- | @table-style, the table style of a table (root ADR 0526).
+-- | @style, the table style of a table (root ADR 0526).
 module TableStyleSpec (tests) where
 
 import Control.Monad (forM_)
@@ -33,35 +33,36 @@ both attrs = [attrs <> "| a | b |\n|---|---|\n| 1 | 2 |\n", attrs <> "@table t.c
 tests :: TestTree
 tests =
   testGroup
-    "@table-style (root ADR 0526)"
-    [ testCase "root ADR 0526: @table-style gives the name to a | table and to @table" $
-        forM_ (both "@table-style grid\n") $
+    "@style (root ADR 0526)"
+    [ testCase "root ADR 0542 I1: style selects the table style for both table syntaxes" $
+        forM_ (both "@style grid\n") $
+          \src -> run ctx src @?= ([Just "grid"], []),
+      testCase "root ADR 0542 I1: a duplicate style reports each extra occurrence and uses the last" $
+        forM_ (both "@style grid\n@style default\n@style grid\n") $ \src ->
+          run ctx src @?= ([Just "grid"], ["G02012", "G02012"]),
+      testCase "root ADR 0542 I1: explicitly mixing a table and a paragraph reports a body error" $
+        snd (run ctx "@style grid\n:::\n本文。\n\n| a |\n|---|\n| b |\n:::\n") @?= ["G02013"],
+      testCase "root ADR 0526: @style gives the name to a | table and to @table" $
+        forM_ (both "@style grid\n") $
           \src -> run ctx src @?= ([Just "grid"], []),
       testCase "root ADR 0526: the built-in default is a name too" $
-        forM_ (both "@table-style default\n") $
+        forM_ (both "@style default\n") $
           \src -> run ctx src @?= ([Just "default"], []),
-      testCase "root ADR 0526 I1: a table without @table-style has no name" $
+      testCase "root ADR 0526 I1: a table without @style has no name" $
         forM_ (both "") $
           \src -> run ctx src @?= ([Nothing], []),
-      testCase "root ADR 0526: @table-style goes with the other attributes, in any order" $
-        run ctx "@caption 表\n@table-style grid\n@nonumber\n| a |\n|---|\n| 1 |\n" @?= ([Just "grid"], []),
+      testCase "root ADR 0526: @style goes with the other attributes, in any order" $
+        forM_ (both "@caption 表\n@style grid\n@nonumber\n") $
+          \src -> run ctx src @?= ([Just "grid"], []),
       testCase "root ADR 0526 I7: a name that is not there is G02318 for each table, and the table has no name" $ do
-        forM_ (both "@table-style none-such\n") $ \src -> run ctx src @?= ([Nothing], ["G02318"])
-        let three = "@table-style a\n| a |\n|---|\n| 1 |\n\n@table-style grid\n| a |\n|---|\n| 1 |\n\n@table-style b\n| a |\n|---|\n| 1 |\n\n@table-style c\n@table t.csv\n"
+        forM_ (both "@style none-such\n") $ \src -> run ctx src @?= ([Nothing], ["G02318"])
+        let three = "@style a\n| a |\n|---|\n| 1 |\n\n@style grid\n| a |\n|---|\n| 1 |\n\n@style b\n| a |\n|---|\n| 1 |\n\n@style c\n@table t.csv\n"
         run ctx three @?= ([Nothing, Just "grid", Nothing, Nothing], ["G02318", "G02318", "G02318"]),
-      testCase "root ADR 0526: a second @table-style on a table is G02320 alone, not G02012, each one after the first, and the first is used" $ do
-        run ctx "@table-style grid\n@table-style default\n| a |\n|---|\n| 1 |\n" @?= ([Just "grid"], ["G02320"])
-        run ctx "@table-style grid\n@table-style default\n@table-style grid\n@table t.csv\n" @?= ([Just "grid"], ["G02320", "G02320"]),
-      testCase "root ADR 0526: a second @table-style is G02320 even when the first is G02318" $
-        run ctx "@table-style none-such\n@table-style grid\n| a |\n|---|\n| 1 |\n" @?= ([Nothing], ["G02318", "G02320"]),
-      testCase "root ADR 0526: @table-style whose argument is not one name is G02319, and it is dropped" $
-        forM_ ["@table-style\n", "@table-style grid default\n", "@table-style name=grid\n", "@table-style [= \"grid\"]\n"] $ \attr ->
+      testCase "root ADR 0526: @style whose argument is not one name is G02319, and it is dropped" $
+        forM_ ["@style\n", "@style grid default\n", "@style name=grid\n", "@style [= \"grid\"]\n"] $ \attr ->
           run ctx (attr <> "| a |\n|---|\n| 1 |\n") @?= ([Nothing], ["G02319"]),
-      testCase "root ADR 0526: a dropped @table-style leaves the next one as the first" $
-        run ctx "@table-style\n@table-style grid\n| a |\n|---|\n| 1 |\n" @?= ([Just "grid"], ["G02319"]),
-      testCase "root ADR 0526: @table-style on a block that is not a table is G02013" $ do
-        snd (run ctx "@table-style grid\n本文\n") @?= ["G02013"]
-        snd (run ctx "@table-style grid\n- 項目\n") @?= ["G02013"],
+      testCase "root ADR 0542 I1: the former keyword is unknown in a manuscript" $
+        snd (run ctx "@table-style grid\n| a |\n|---|\n| b |\n") @?= ["G02011", "G02009"],
       testCase "root ADR 0526 I7: a table a filter returns with a name that is not there is G02318 for each, and has no name" $ do
         let named n = Block (mkSpan (FileId 1) 0 1) Nothing Nothing (TableBlock ((plainTable [AlignDefault] [[Text (mkSpan (FileId 1) 0 1) "a"]] []) {tableStyleName = Just n}))
             hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [named "none-such", named "grid", named "other"]), [])}

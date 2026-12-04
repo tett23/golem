@@ -251,7 +251,6 @@ fixedBlockCommands =
     -- docs/adr/0262
     "column-widths",
     -- root ADR 0526
-    "table-style",
     -- root ADR 0438
     "frame"
   ]

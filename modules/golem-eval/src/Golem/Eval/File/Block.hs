@@ -731,8 +731,7 @@ after it with the body; an attribute goes to the first block of what
 follows; a command that puts out blocks is evaluated where it is written,
 its blocks before the rest. G02013 for an attribute, @style or @lang
 outside @note and @endnote, which are left out; G02012 for each one
-written again, all but the last left out (root ADR 0462), but
-@table-style, whose second is G02320 in 'attach' (root ADR 0526); G02011 once for the group when a command
+written again, all but the last left out (root ADR 0462); G02011 once for the group when a command
 that puts out blocks has an attribute outside it, or the next block after
 it; G02123 for the blocks between ::: lines after it. A name the
 evaluation cannot call counts as a command that puts out blocks for them,
@@ -794,13 +793,22 @@ commandRow ctx passed sp cmds0 target = do
     (_, A.Located asp (A.BlockCommand (A.Located _ n) _ _)) -> err "G02013" asp ("@" <> n <> " は @" <> noteName <> " には付けられません")
     _ -> pure ()
   let tagged1 = (if null fromNote then outside else filter (not . wrapper) outside) <> fromNote
-      -- a second @table-style is G02320 of its own, and the first is kept ('attach', root ADR 0526)
-      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c, n /= "table-style"]
+      once = [(n, i) | (i, (k, c@(A.Located _ (A.BlockCommand (A.Located _ n) _ _)))) <- zip [0 :: Int ..] tagged1, k == Attribute || isStyleCommand' c || isLangCommand' c]
       repeated = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (take j once)]
       -- of a command written twice, the one written last is kept (root ADR 0462)
       dropped = [i | (j, (n, i)) <- zip [0 :: Int ..] once, n `elem` map fst (drop (j + 1) once)]
   mapM_ (\(_, (_, A.Located asp _)) -> err "G02012" asp "同じ属性を二度書いています") [x | x@(i, _) <- zip [0 :: Int ..] tagged1, i `elem` repeated]
-  let tagged = [x | (i, x) <- zip [0 :: Int ..] tagged1, i `notElem` dropped]
+  let distinct = [x | (i, x) <- zip [0 :: Int ..] tagged1, i `notElem` dropped]
+      -- The table and all its attributes are evaluated together before applying the style.
+      (styles, others) = partition (isStyleCommand' . snd) distinct
+      isAttribute = (== Attribute) . fst
+      isTableRow = case target of
+        Just (A.Located _ A.Table {}) -> all isAttribute others
+        Nothing -> case reverse others of
+          ((_, lastCommand) : attrs) -> builtinCommand isBuiltin lastCommand == Just "table" && all isAttribute attrs
+          [] -> False
+        _ -> False
+      tagged = if isTableRow then styles <> others else distinct
       -- a name the evaluation cannot call is one that puts out blocks (root ADR 0461)
       kinds = [if k == Unresolved then PutsOut else k | (k, _) <- tagged]
       nextBlock = case target of
@@ -853,10 +861,7 @@ attach ctx attrs0 bs = do
       case [asp | ("number", asp) <- named] of
         (asp : _) -> modify' (\s -> s {stNumberSites = Map.insert bsp asp (stNumberSites s)})
         [] -> pure ()
-      -- the @table-style lines after the first that names one table style (root ADR 0526)
-      let tableStyles = [asp | A.Located asp (A.BlockCommand (A.Located _ "table-style") args _) <- attrs, isJust (oneTableStyle args)]
-          extraTableStyles = Set.fromList (drop 1 tableStyles)
-      (label, body') <- foldl (\acc x -> acc >>= \a -> applyAttr ctx extraTableStyles a x) (pure (label0, body)) attrs
+      (label, body') <- foldl (\acc x -> acc >>= \a -> applyAttr ctx a x) (pure (label0, body)) attrs
       -- G02134: @nonumber on a code block without a caption, whichever line comes first (docs/adr/0200)
       body'' <- case body' of
         CodeBlock c
@@ -1237,8 +1242,8 @@ belowTop = inner
     item (ListItem n bs') = ListItem n <$> nested bs'
     nested bs' = concat <$> traverse inner bs'
 
-applyAttr :: EvalContext -> Set.Set SrcSpan -> (Maybe Text, BlockBody) -> A.Located A.Block -> M (Maybe Text, BlockBody)
-applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
+applyAttr :: EvalContext -> (Maybe Text, BlockBody) -> A.Located A.Block -> M (Maybe Text, BlockBody)
+applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
   A.BlockCommand (A.Located _ name) args _ -> case (name, body) of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
@@ -1265,16 +1270,6 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
           | otherwise -> pure (label, TableBlock t {tableStyle = Just r})
         Nothing -> pure (label, body)
     ("column-widths", TableBlock t) -> (\ws -> (label, TableBlock t {tableWidths = ws})) <$> columnWidths sp (length (tableHeader t)) args
-    {- the table style of the rules of a table (root ADR 0526): one name, or
-    G02319 and dropped; a second one after the first is G02320; a name
-    that is neither default nor a key of [table-styles] is G02318, and
-    the table takes that of [tables] table-style -}
-    ("table-style", TableBlock t) -> case oneTableStyle args of
-      Nothing -> err "G02319" sp "@table-style には表のスタイルの名前を一つ書きます" >> pure (label, body)
-      Just n
-        | Set.member sp extraTableStyles -> err "G02320" sp "一つの表に @table-style を二つ以上書けません" >> pure (label, body)
-        | n /= "default" && Map.notMember n (stTableStyles (ctxStyle ctx)) -> err "G02318" sp ("定義されていない表のスタイルです: " <> n) >> pure (label, body)
-        | otherwise -> pure (label, TableBlock t {tableStyleName = Just n})
     -- the language goes to any block, after the other attributes (docs/adr ADR 0187)
     ("lang", _) -> pure (label, body)
     -- the caption of a code block: the rest of the line, inlines included (golem-driver ADR 0023)
@@ -1309,7 +1304,7 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
       A.Located _ (A.Keyword _ v) -> v
       A.Located _ _ -> A.Word ""
 
--- | The name of @table-style, when its arguments are one name (root ADR 0526).
+-- | The name of a table style when its arguments are one name (root ADR 0542).
 oneTableStyle :: [A.Located A.Argument] -> Maybe Text
 oneTableStyle = \case
   [A.Located _ (A.Positional v)] -> nameArg v
@@ -1693,13 +1688,43 @@ styleBody ctx sp headerEnd args body
   -- no body at all, or a body of comments only (the command spans more than its line)
   | null body && spanEnd sp <= headerEnd + 1 = err "G02010" sp "@style の後にブロックがありません" >> pure []
   | null body = err "G02046" sp "@style の本体に段落がありません" >> pure []
-  | [lb@(A.Located _ (A.BlockCommand _ pathArgs _))] <- body =
-      builtinBlockAt ctx >>= \isBuiltin ->
-        if builtinCommand isBuiltin lb == Just "path"
-          then prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan lb) sp st args')
-          else paragraphStyled
-  | otherwise = paragraphStyled
+  | otherwise = do
+      isBuiltin <- builtinBlockAt ctx
+      case body of
+        [target] | styleTarget isBuiltin target == Just "table" -> tableStyled target
+        [target@(A.Located _ (A.BlockCommand _ pathArgs _))]
+          | styleTarget isBuiltin target == Just "path" ->
+              prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args')
+        _ | any (isJust . styleTarget isBuiltin) body -> do
+          err "G02013" sp "@style の本体では表やパスをほかのブロックと混ぜられません"
+          fmap concat (mapM (evalBlock ctx) body)
+        _ -> paragraphStyled
   where
+    styleTarget isBuiltin target@(A.Located _ node) = case node of
+      A.Table {} -> Just "table"
+      A.Attributed cmds child ->
+        let attribute = maybe False (`elem` attributeCommands) . builtinCommand isBuiltin
+         in case child of
+              Just next | all attribute cmds -> styleTarget isBuiltin next
+              Nothing | end : attrs <- reverse cmds, all attribute attrs -> styleTarget isBuiltin end
+              _ -> Nothing
+      _ -> case builtinCommand isBuiltin target of
+        Just name | name `elem` ["table", "path"] -> Just name
+        _ -> Nothing
+    tableStyled target = do
+      let name = oneTableStyle args
+      case name of
+        Nothing -> err "G02319" sp "表に当てる @style には表のスタイルの名前を一つ書きます"
+        Just n
+          | n /= "default" && Map.notMember n (stTableStyles (ctxStyle ctx)) ->
+              err "G02318" sp ("定義されていない表のスタイルです: " <> n)
+        _ -> pure ()
+      map (applyTableStyle name) <$> evalBlock ctx target
+    applyTableStyle (Just name) block'
+      | name == "default" || Map.member name (stTableStyles (ctxStyle ctx)),
+        TableBlock t <- blockBody block' =
+          block' {blockBody = TableBlock t {tableStyleName = Just name}}
+    applyTableStyle _ block' = block'
     {- the @style of a @path names a line style of [line-styles] (root ADR
     0525): a named argument is G02328 for each, and left out -}
     lineStyleOf = do

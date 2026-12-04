@@ -8,6 +8,7 @@ module Golem.Fmt
   ( preprocess,
     formatTable,
     formatWith,
+    formatWithOverrides,
     FormatResult (..),
     astFingerprintWith,
     removableEscape,
@@ -22,7 +23,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Fmt.RubyNotation (rubyNotation)
+import Golem.Fmt.RubyNotation (importedNames, rubyNotation)
 import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
@@ -83,17 +84,22 @@ is (root ADR 0511). The AST of the preprocessed source is what every rule
 must keep.
 -}
 formatWith :: [Text] -> Text -> FormatResult
-formatWith overridden src0 =
+formatWith overridden = formatWithOverrides overridden overridden
+
+-- | The inline and block names overridden by the project, respectively.
+formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult
+formatWithOverrides inlineOverrides blockOverrides src0 =
   let src1 = preprocess src0
       (_, diags) = parse (FileId 0) src1
-      -- the forms of @import and the old notation of ruby and index are
-      -- written first; they change the AST (root ADR 0451, root ADR 0511)
-      rewritten = rubyNotation overridden (importForms src1)
-      src = if hasErrors (snd (parse (FileId 0) rewritten)) then src1 else rewritten
-      (root, _) = parse (FileId 0) src
    in if hasErrors diags
         then Unformattable diags
-        else Formatted (foldl' (apply src) (render root) rulesWith)
+        else case migrateTableStyles blockOverrides src1 of
+          Left ds -> Unformattable ds
+          Right migrated ->
+            let rewritten = rubyNotation inlineOverrides (importForms migrated)
+                src = if hasErrors (snd (parse (FileId 0) rewritten)) then migrated else rewritten
+                (root, _) = parse (FileId 0) src
+             in Formatted (foldl' (apply src) (render root) rulesWith)
   where
     -- the AST of the rule's result against the original's, compared with
     -- the escapes the rule may remove made text (golem-parser ADR 0010)
@@ -103,6 +109,57 @@ formatWith overridden src0 =
        in if next /= cur && astFingerprintWith removable next == astFingerprintWith removable orig && not (hasErrors (snd (parse (FileId 0) next)))
             then next
             else cur
+
+{- | Move a sole built-in @table-style to @style before its table.
+If both spellings are written, the user must resolve the conflict.
+-}
+migrateTableStyles :: [Text] -> Text -> Either [Diagnostic] Text
+migrateTableStyles overridden source =
+  let (A.File _ blocks, _, _) = parseAst (FileId 0) source
+      protected = overridden <> importedNames blocks
+      isBuiltin name = name `notElem` protected
+      result = concatMap (editsOf isBuiltin) blocks
+      errors = [d | Left d <- result]
+      edits = sortOn spanStart [sp | Right sp <- result]
+      bytes = TE.encodeUtf8 source
+      splice at [] = [BS.drop at bytes]
+      splice at (sp : rest) =
+        BS.take (spanStart sp - at) (BS.drop at bytes) : "style" : splice (spanEnd sp) rest
+   in if null errors then Right (TE.decodeUtf8 (BS.concat (splice 0 edits))) else Left errors
+  where
+    editsOf isBuiltin (A.Located _ block') = case block' of
+      A.Attributed commands body ->
+        let table = case body of
+              Just target -> isTable isBuiltin target && all tableAttribute commands
+              Nothing -> case reverse commands of
+                target : attrs -> isTable isBuiltin target && all tableAttribute attrs
+                [] -> False
+            legacy = [nsp | A.Located _ (A.BlockCommand (A.Located nsp "table-style") _ _) <- commands]
+            hasStyle = any (isCommand "style") commands
+            own
+              | table,
+                isBuiltin "table-style",
+                old : rest <- legacy =
+                  if hasStyle || not (null rest) || not (isBuiltin "style")
+                    then [Left (diagnostic "G02012" Error old "重なる表のスタイル指定を解消してから整形してください")]
+                    else [Right old]
+              | otherwise = []
+         in own <> concatMap (editsOf isBuiltin) commands <> maybe [] (editsOf isBuiltin) body
+      A.BlockCommand _ _ body -> concatMap (editsOf isBuiltin) body
+      A.Fenced _ body -> concatMap (editsOf isBuiltin) body
+      A.BulletList items -> concatMap (concatMap (editsOf isBuiltin)) items
+      A.OrderedList items -> concatMap (concatMap (editsOf isBuiltin)) items
+      A.DefList groups -> concat [concatMap (editsOf isBuiltin) body | A.DefGroup _ items <- groups, body <- items]
+      _ -> []
+    tableAttribute (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
+      name `elem` ["table-style", "style", "caption", "column-widths", "label", "number", "nonumber", "notoc", "toc-title"]
+    tableAttribute _ = False
+    isCommand name (A.Located _ (A.BlockCommand (A.Located _ n) _ _)) = n == name
+    isCommand _ _ = False
+    isTable isBuiltin = \case
+      A.Located _ A.Table {} -> True
+      A.Located _ (A.Fenced _ [target]) -> isTable isBuiltin target
+      target -> isBuiltin "table" && isCommand "table" target
 
 {- | The two forms of @import (root ADR 0451): the form without @*@,
 @path as ns@, is written @path * as ns@, and a list of names is written
