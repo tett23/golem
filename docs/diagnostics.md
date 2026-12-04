@@ -3365,8 +3365,8 @@ lines の範囲がファイルの行を外れています
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@page-break の引数は recto か verso です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0017](adr/0017-forced-page-breaks.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0017](adr/0017-forced-page-breaks.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -3747,8 +3747,8 @@ PDF をターゲットに含むビルドと `golem check`（四つのターゲ�
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@need-lines の引数は 1 以上の整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4406,8 +4406,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 2 の 63 乗以上の整数は [G02091](#g02091) である。
 
 - メッセージ: `@blank-line の引数は 0 以上の整数を一つだけ書きます`、`@blank-line は本体を持てません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0046](adr/0046-blank-line-command.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4597,8 +4597,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 本体も書いていれば、G02097 も出る。
 
 - メッセージ: `@page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0030](adr/0030-manual-page-break-control.md)、[docs/adr/0060](adr/0060-page-break-command-codes-by-cause.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -6164,8 +6164,8 @@ TSV の途中の空の行は消す。
 `@no-page-break` の位置引数が数ではない。
 
 - メッセージ: `@no-page-break の行数には 0 以上の整数を書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [Golem ADR 0376](adr/0376-no-page-break-lines.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [Golem ADR 0376](adr/0376-no-page-break-lines.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 

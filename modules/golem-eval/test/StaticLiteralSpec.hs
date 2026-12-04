@@ -66,6 +66,51 @@ tests =
               runtimeCodes baseCtx src @?= ["G02025"]
           )
           dynamic,
+      testCase "root ADR 0518 I1, I3: written page control values report their dedicated codes" $ do
+        let cases =
+              [ ("@page-break middle", "G02058"),
+                ("@need-lines 0", "G02070"),
+                ("@page-lines +0", "G02099"),
+                ("@no-page-break invalid", "G02156"),
+                ("@blank-line invalid", "G02092")
+              ]
+            quoted =
+              [ ("@page-break \"middle\"", "G02058"),
+                ("@need-lines \"0\"", "G02070"),
+                ("@page-lines \"+0\"", "G02099"),
+                ("@no-page-break \"invalid\"", "G02156"),
+                ("@blank-line \"invalid\"", "G02092")
+              ]
+        mapM_
+          ( \(written, code) -> do
+              staticCodes baseCtx (written <> "\n") @?= [code]
+              runtimeCodes baseCtx ("[= missing]\n\n" <> written <> "\n") @?= ["G02002", code]
+          )
+          (cases <> quoted),
+      testCase "root ADR 0518 I1: invalid layout bodies do not hide explicit page control values" $ do
+        let source = "@page-lines 0\n  本体\n\n@blank-line invalid\n  本体\n"
+        staticCodes baseCtx source @?= ["G02092", "G02097", "G02099"]
+        runtimeCodes baseCtx source @?= ["G02092", "G02097", "G02099"],
+      testCase "root ADR 0518 I1, I3: a bad spread cannot hide a written page control value" $ do
+        let source = "@need-lines invalid *[0]\n"
+        staticCodes baseCtx source @?= ["G02070"]
+        runtimeCodes baseCtx source @?= ["G02070", "G02111"],
+      testCase "root ADR 0518 I2, I3: dynamic page control values keep the evaluation codes" $ do
+        let cases =
+              [ ("@page-break *[[\"middle\"]]\n", "G02058"),
+                ("@need-lines [= 0]\n", "G02070"),
+                ("@page-lines *[[\"+0\"]]\n", "G02099"),
+                ("@no-page-break [= \"invalid\"]\n", "G02156"),
+                ("@blank-line [= \"invalid\"]\n", "G02092"),
+                ("@no-page-break [= 0 - 1]\n", "G02103"),
+                ("@need-lines [= 1 / 2]\n", "G02104")
+              ]
+        mapM_
+          ( \(src, code) -> do
+              staticCodes baseCtx src @?= []
+              runtimeCodes baseCtx src @?= [code]
+          )
+          cases,
       testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []
