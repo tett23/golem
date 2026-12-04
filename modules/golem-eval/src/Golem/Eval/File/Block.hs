@@ -2236,7 +2236,7 @@ figureIndependentErrors :: Style -> SrcSpan -> Maybe Text -> (Text -> Maybe (A.L
 figureIndependentErrors style sp path named missing =
   figureFormatErrors sp path (value "web")
     <> [diagnostic "G02028" Error sp "図版には alt の代替テキストが必要です" | missing "alt"]
-    <> [figureNeedsWebError sp | Just p <- [path], missing "web", figureNeedsWeb p Nothing]
+    <> [figureNeedsWebError sp | missing "web", Just p <- [path], figureNeedsWeb p Nothing]
     <> widthErrors
     <> outlineErrors
   where
