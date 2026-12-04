@@ -86,6 +86,9 @@ def predicate (env : Params) (source : String) : Option Bool :=
   match source.trim with
   | "True" => some true
   | "False" => some false
+  | "or (take 1 (reverse cs))" => do
+      let value ← plainAtom env "cs"
+      if value == 0 then some false else if value == 1 then some true else none
   | "not (or (take 1 (reverse cs)))" => do
       let value ← plainAtom env "cs"
       if value == 0 then some true else if value == 1 then some false else none
