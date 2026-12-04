@@ -7,6 +7,7 @@ module Golem.Evaluate
     evaluateProject,
     evaluateProjectWith,
     evaluateLoose,
+    pdfStaticDiagnostics,
     hostContext,
     functionPaths,
     loadBibliography,
@@ -38,9 +39,10 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromRight, lefts, rights)
 import Data.List (nub, nubBy, sort)
+import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -62,10 +64,11 @@ import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExport
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (evalFile, fileOverrides)
+import Golem.Eval.File.Block (evalFile, fileOverrides, staticCommandDiagnostics)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionTable (..), noFunctions)
+import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, loadPlugins)
@@ -123,7 +126,13 @@ data Evaluated = Evaluated
     {- | the functions of the .emet the project uses (docs/adr/0162): the
     program, Nothing after an error, and the .emet read
     -} evFunctions :: !(Maybe Program),
-    evFunctionSources :: !(Map FileId SourceInfo)
+    evFunctionSources :: !(Map FileId SourceInfo),
+    -- | Findings of the PDF source pass, evaluated only for PDF targets.
+    evPdfStaticByFile :: !(Map FileId [Diagnostic]),
+    -- | The error of a PDF/A declaration without an output intent, when selected.
+    evPdfaIntentDiagnostics :: [Diagnostic],
+    -- | Rechecks the edited file without repeating the walk of other files.
+    evRecheckPdfSource :: SourceFile -> [Diagnostic]
   }
 
 -- | The styles each file defines, of the files that define any (docs/adr ADR 0014).
@@ -227,6 +236,13 @@ evaluateProjectWith files overlay profile root = do
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
               -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
+              pdfCheck source
+                | hasErrors (sfSyntaxDiagnostics source) = []
+                | otherwise =
+                    let ast@(A.File fid _) = sfAst source
+                     in pdfSourceDiagnostics style (sourceSettingsOf project fid) (fileOverrides table hook ast) ast
+              pdfByFile = LazyMap.map pdfCheck (projectSources project)
+              intentDiags = pdfaIntentDiagnostics project style
           -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
           frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           if hasErrors synDiags
@@ -234,8 +250,14 @@ evaluateProjectWith files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags
-              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions)))
+              let staticDiags =
+                    concat
+                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook}) (sfAst source)
+                      | (fid, source) <- Map.toAscList (projectSources project),
+                        not (hasErrors (sfSyntaxDiagnostics source))
+                      ]
+                  projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
+              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -262,7 +284,23 @@ evaluateProjectWith files overlay profile root = do
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
                   (book, s1Diags) = reassemble results
                   again = reeval profile project style assets citeKeys hook table results
-              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions)))
+              pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck))
+
+{- | PDF-only findings of the source walk (root ADR 0516). Target selection
+remains with the caller, so these diagnostics never prevent web output.
+-}
+pdfStaticDiagnostics :: Evaluated -> [Diagnostic]
+pdfStaticDiagnostics = concat . Map.elems . evPdfStaticByFile
+
+-- | PDF/A requires an intent in style.toml, regardless of evaluation.
+pdfaIntentDiagnostics :: Project -> Style -> [Diagnostic]
+pdfaIntentDiagnostics project style =
+  [ diagnostic "G03113" Error sp "PDF/A には [color] の intent が要ります"
+  | isJust (tgPdfA (manifestTargets (projectManifest project))),
+    isNothing (stIntent style),
+    let fid = projectManifestFile project
+        sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) ["targets", "pdf", "pdfa"])
+  ]
 
 -- | Resolve list entries once, before any output (root ADR 0470).
 resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text CslRecord -> Book -> (Book, [Diagnostic])
@@ -666,10 +704,13 @@ evaluateLoose path text =
       (ast, _, synDiags) = parseAst fid text
       -- a file outside the project knows the built-in styles only (docs/adr ADR 0005)
       -- the imports of variable files are not resolved, as those of the .emet (root ADR 0455)
-      ctx = EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions
-      res = evalFile ctx ast
+      res = evalFile (looseContext path fid) ast
       syntax = checkText fid text <> synDiags
    in res {erDiagnostics = if hasErrors syntax then syntax else syntax <> erDiagnostics res}
+
+looseContext :: FilePath -> FileId -> EvalContext
+looseContext path fid =
+  EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings

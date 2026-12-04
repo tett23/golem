@@ -130,6 +130,30 @@ HTML と EPUB のレイアウトは変えません。
 コードブロックと [code: \[code: ...\]] は、役割 [code: code] の書体で組みます。
 [code: \[fonts.code\]] がなければ本文の書体で組み、お知らせ G08008 で知らせます（「[ref-title notices]」、[ref-page notices] ページ）。
 
+書体の組み合わせを補完で見分けるには、フォントの役割に [code: display-name = "本文明朝と約物"] のように表示名を付けます。
+[code: style.toml] で [code: font] の値を書くと、候補に表示名が添えられ、選んだ役割名が挿入されます。
+省略時の表示名は、[code: body] や [code: code] などの役割名と同じです。
+
+### 特定の文字の書体を替える
+
+PDF で特定の文字を別の書体にするには、その文字を組むフォントをプロジェクトに置き、[code: unicode-fonts] に条件とファイルを指定します。
+次の設定は、全角の疑問符 [code: ？] を [code: alternate.otf] で、アウトラインを持つ絵文字を [code: NotoEmoji.ttf] で組みます。
+
+```toml
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+unicode-fonts = [
+  { match = ["char=？"], font = "fonts/alternate.otf" },
+  { match = ["emoji"], font = "fonts/NotoEmoji.ttf" },
+]
+```
+
+[code: char=海] のように、条件には文字をそのまま書けます。
+句読点や括弧など、約物をまとめて指定するときは [code: gc=P] と書きます。
+条件は書いた順に調べ、最初に一致したフォントを使います。
+見出しなど本文以外の役割は、その役割の条件を先に調べ、一致するものがなければ本文の条件を調べます。
+当てはまる条件がないか、選んだフォントに必要な字形がなければ、[code: ja] と [code: latin] から通常のフォントを選びます。
+
 ### フォントをプロジェクトの中に置く理由
 
 フォントのファイルは、プロジェクトのフォルダの中に置き、[code: style.toml] にはプロジェクトのフォルダからのパスを書きます。

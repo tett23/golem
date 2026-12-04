@@ -47,6 +47,7 @@ module Golem.Pdf.Writer
     documentObjectsWith,
     writePdf,
     writePdfWith,
+    writePdfWithImageDigests,
     parPages,
     pageStream,
     markBuilder,
@@ -67,7 +68,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii)
-import Data.List (nub, sortOn)
+import Data.List (mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, isJust)
@@ -628,6 +629,12 @@ order, passed through a function: 'parPages' computes them in parallel,
 writePdfWith :: ([ByteString] -> [ByteString]) -> Document -> ByteString
 writePdfWith strategy = serializePdf . documentObjectsWith strategy
 
+-- | References with the same source SHA-256 use the first referenced image.
+writePdfWithImageDigests :: Map ImageRef ByteString -> Document -> ByteString
+writePdfWithImageDigests digests
+  | Map.null digests = writePdf
+  | otherwise = serializePdf . documentObjectsWithImages parPages digests
+
 {- | Every element of a list sparked to weak head normal form, then each
 waited for in order, and the list itself (parList rseq of the parallel
 package, docs/adr ADR 0252). The value is the list: a spark only computes
@@ -690,14 +697,25 @@ printLinksAsText doc
 
 -- | 'documentObjects' with the compressed content streams of the pages passed through a function (see 'writePdfWith').
 documentObjectsWith :: ([ByteString] -> [ByteString]) -> Document -> PdfObjects
-documentObjectsWith strategy input =
+documentObjectsWith strategy = documentObjectsWithImages strategy Map.empty
+
+documentObjectsWithImages :: ([ByteString] -> [ByteString]) -> Map ImageRef ByteString -> Document -> PdfObjects
+documentObjectsWithImages strategy imageDigests input =
   let doc = printLinksAsText input
       -- the swatches of the PDF for the screen in sRGB (root ADR 0431)
       pages = [if docScreen doc then p {pageContent = map screenContent (pageContent p)} else p | p <- docPages doc]
       fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
-      imageOrder = nub [i | p <- pages, m <- pageMarks p, i <- imagesOf m]
+      imageRefs = nub [i | p <- pages, m <- pageMarks p, i <- imagesOf m]
+      canonical seen i = case Map.lookup i imageDigests of
+        Nothing -> (seen, i)
+        Just digest
+          | Just first <- Map.lookup digest seen -> (seen, first)
+          | otherwise -> (Map.insert digest i seen, i)
+      imageAliases = snd (mapAccumL canonical Map.empty imageRefs)
+      imageOrder = nub imageAliases
       fontNames = Map.fromList (zip fontOrder [1 ..])
       imageNames = Map.fromList (zip imageOrder [1 ..])
+      imageNamesByRef = Map.fromList (zip imageRefs (map (imageNames Map.!) imageAliases))
       formOrder = filter (`Map.member` docForms doc) (nub [f | p <- pages, m <- pageMarks p, f <- formsOf m])
       formNames = Map.fromList (zip formOrder [1 ..])
       nPages = length pages
@@ -752,7 +770,7 @@ documentObjectsWith strategy input =
       -- the structure tree after the objects of the pages, before the information dictionary (docs/adr ADR 0183)
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
-      streams = [pageStream fontNames imageNames formNames tagOf (pageContent p) | p <- pages]
+      streams = [pageStream fontNames imageNamesByRef formNames tagOf (pageContent p) | p <- pages]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]

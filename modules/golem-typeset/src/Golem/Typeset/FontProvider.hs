@@ -15,8 +15,9 @@ where
 import Control.Applicative ((<|>))
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
+import Data.Function (on)
 import Data.Functor ((<&>))
-import Data.List (nub)
+import Data.List (find, groupBy, mapAccumL, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Ratio ((%))
@@ -32,12 +33,14 @@ import Golem.Pdf qualified as P
 import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
-import Golem.Project.Style.Types (FontRole (..), Style (..))
+import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..))
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (isDualCharacter)
+import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showFFloat)
 import Text.Printf (printf)
 
@@ -72,8 +75,10 @@ golemFontProvider = FontProvider $ \files fid style locals ->
         ds@(_ : _) -> pure (Left ds)
         [] -> do
           let roles = [(r, fr) | r <- usedRoles style locals, Just fr <- [Map.lookup r (stFonts style)]]
-              paths = nubOrd (concat [catMaybes [frJa fr, frLatin fr] | (_, fr) <- roles])
-              keys = nubOrd [(p, roleInstance fr) | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
+              basicKeys = [(p, roleInstance fr) | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
+              ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
+              keys = nubOrd (basicKeys <> ruleKeys)
+              paths = nubOrd (map fst keys)
           contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
           loadedKeys <-
             Map.fromList
@@ -85,8 +90,10 @@ golemFontProvider = FontProvider $ \files fid style locals ->
                       Nothing -> pure (Left (Right []))
                 )
                 keys
-          let side f fr = f fr >>= \p -> either (const Nothing) Just =<< Map.lookup (p, roleInstance fr) loadedKeys
+          let loadedFace inst p = either (const Nothing) Just =<< Map.lookup (p, inst) loadedKeys
+              side f fr = f fr >>= loadedFace (roleInstance fr)
               roleFiles = [(r, fr, side frJa fr, side frLatin fr) | (r, fr) <- roles]
+              ruleFiles fr = [(ufMatches rule, f) | rule <- frUnicodeFonts fr, Just f <- [loadedFace defaultInstance (ufFont rule)]]
               -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004, G08019)
               fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
               -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
@@ -95,11 +102,12 @@ golemFontProvider = FontProvider $ \files fid style locals ->
             ds@(_ : _) -> Left ds
             [] ->
               let -- faces in order: body Japanese, body Latin, then the other roles by name; the same bytes at the same coordinates are one face
-                  ordered = concat [catMaybes [ja, la] | (_, _, ja, la) <- roleFiles]
+                  ordered = concat [catMaybes [ja, la] | (_, _, ja, la) <- roleFiles] <> [f | (_, fr) <- roles, (_, f) <- ruleFiles fr]
                   faces = nubOrdOn faceKey ordered
                   faceKey (b, f, _) = (b, fontCoordinates f)
                   faceOf x = length (takeWhile (\y -> faceKey y /= faceKey x) faces)
                   roleFaces = Map.fromList [(r, (faceOf <$> ja, faceOf <$> la, normalFeatureTexts (frFeatures fr), frPunctuationProportional fr)) | (r, fr, ja, la) <- roleFiles]
+                  ruleFaces = Map.fromList [(r, [(predicates, faceOf f) | (predicates, f) <- ruleFiles fr]) | (r, fr) <- roles, not (null (frUnicodeFonts fr))]
                   clashes =
                     [ (n, p1, p2)
                     | ((_, f1, p1), i) <- zip faces [0 :: Int ..],
@@ -111,7 +119,7 @@ golemFontProvider = FontProvider $ \files fid style locals ->
                     ]
                in case clashes of
                     ((n, p1, p2) : _) -> Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")]
-                    [] -> Right (provide fid [(f, p) | (_, f, p) <- faces] body roleFaces)
+                    [] -> Right (provide fid [(f, p) | (_, f, p) <- faces] body roleFaces ruleFaces)
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.
@@ -129,7 +137,7 @@ provider (G08002, G08003, G08004).
 -}
 pdfFontDiagnostics :: Files -> FileId -> [(Text, FontRole)] -> IO [Diagnostic]
 pdfFontDiagnostics files fid roles = do
-  let paths = nubOrd [p | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
+  let paths = nubOrd ([p | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]] <> [ufFont rule | (_, fr) <- roles, rule <- frUnicodeFonts fr])
   loaded <- Map.fromList . catMaybes <$> mapM one paths
   pure $
     [cff2Diagnostic fid p | p <- paths, Just f <- [Map.lookup p loaded], fontIsCff2 f]
@@ -175,13 +183,20 @@ faceForm f
   | fontIsCff f = "cff"
   | otherwise = "truetype"
 
+data ClusterFace = ClusterFace
+  { clusterSource :: !Text,
+    clusterFace :: !Int,
+    clusterFallback :: !Int,
+    clusterEmoji :: !Bool
+  }
+
 {- | Fonts by face number; each role maps to its Japanese and Latin faces
 and its OpenType features. A role that is not loaded is the body role.
 The measures are kept by the shaping too: its features change them
 (docs/adr/0020).
 -}
-provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> LoadedFonts
-provide fid faces body roles =
+provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> LoadedFonts
+provide fid faces body roles ruleFaces =
   LoadedFonts
     { lfAdvance = advance,
       -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
@@ -189,6 +204,7 @@ provide fid faces body roles =
       -- the pair shaped together less the two shaped apart (docs/adr/0020)
       lfPairKern = \s a b -> pairKern (s, T.pack [a, b]),
       lfShape = shaped,
+      lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
       lfCode = glyphCid . fontAt,
       lfEmbed = embed,
       lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),
@@ -230,6 +246,10 @@ provide fid faces body roles =
     fontFor dual role c =
       let (ja, la, _, _) = roleOf role
        in fromMaybe 0 (if latinIn dual c then la <|> ja else ja <|> la)
+    roleRules role = Map.findWithDefault [] role ruleFaces <> [rule | role /= body, rule <- Map.findWithDefault [] body ruleFaces]
+    ruleFace role =
+      let active = roleRules role
+       in \cluster -> snd <$> find (any (`matchesUnicodeFont` cluster) . fst) active
     -- a combining character stays with the character before it, variation selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036)
     runs dual role t = [(fontFor dual role (T.head r), r) | r <- T.groupBy (\a b -> isExtending b || fontFor dual role a == fontFor dual role b) t, not (T.null r)]
     {- shaping a text in a role, with the features added after the role's
@@ -272,10 +292,82 @@ provide fid faces body roles =
               f = fontAt ix
               -- a run for which fontFor chose the Latin face
               latinRun = isJust la && maybe False (latinIn dual . fst) (T.uncons r)
-          -- the byte offsets of a run's clusters as character indices in t
-          offsets = scanl (+) 0 [T.length r | (_, r) <- runs dual role t]
+          -- A matched ordinary cluster can share a shaping run with its
+          -- neighbours. A missing HarfBuzz cluster moves any assigned
+          -- graphemes it covers back to their original faces; reshape
+          -- those runs so no old ligature or kerning crosses a new boundary.
+          ordinary ps =
+            let measured = map normalRun (groupBy ((==) `on` clusterFace) ps)
+                repaired = concatMap snd measured
+             in if map clusterFace ps == map clusterFace repaired
+                  then map fst measured
+                  else ordinary repaired
+          normalRun [] = ((T.empty, []), [])
+          normalRun ps@(p : _) =
+            let r = T.concat (map clusterSource ps)
+                shapedRun = run (clusterFace p, r)
+                locate off q = (off + BS.length (TE.encodeUtf8 (clusterSource q)), (off, q))
+                (end, located) = mapAccumL locate 0 ps
+                starts = Set.toAscList (Set.fromList (map shCluster shapedRun))
+                rightEdges = Map.fromList (zip starts (drop 1 starts <> [end]))
+                missing = Map.filterWithKey (\start _ -> Set.member start missingStarts) rightEdges
+                missingStarts = Set.fromList [shCluster g | g <- shapedRun, shGlyph g == 0]
+                repair (off, q)
+                  | clusterFace q /= clusterFallback q,
+                    Just (_, right) <- Map.lookupLT (off + BS.length (TE.encodeUtf8 (clusterSource q))) missing,
+                    off < right =
+                      q {clusterFace = clusterFallback q}
+                  | otherwise = q
+                repaired = map repair located
+             in ((r, shapedRun), repaired)
+          -- Shape emoji with their full cluster and the default OpenType
+          -- features. Identity-V adds its own origin (0.5, 0.88) em, so
+          -- compensate when centring the horizontal glyph in a vertical cell.
+          emoji p =
+            let r = clusterSource p
+                base = clusterFallback p
+                draw ix gid horizontalAdvance dx dy =
+                  let f = fontAt ix
+                      offset
+                        | vertical = (dx + 1 / 2 - horizontalAdvance / 2, dy + 38 / 100 - em f (fontEmBoxCentral f))
+                        | otherwise = (dx, dy)
+                   in Shaped ix gid (if vertical then 1 else horizontalAdvance) r False 0 offset ClusterWhole
+                one ix =
+                  let f = fontAt ix
+                   in case shapeUnits f (shapeRequest r) of
+                        [(g, _, (xa, _, xo, yo))]
+                          | g /= 0,
+                            Just metrics <- glyphMetrics f g,
+                            gmHasOutline metrics ->
+                              Just (draw ix g (em f xa) (em f xo) (em f yo))
+                        _ -> Nothing
+                missing = draw base 0 (maybe 1 (em (fontAt base) . gmAdvance) (glyphMetrics (fontAt base) 0)) 0 0
+                selected = clusterFace p
+             in (r, [fromMaybe missing (one selected <|> (if selected == base then Nothing else one base))])
+          selectFace = ruleFace role
+          plan r =
+            let base = maybe 0 (fontFor dual role . fst) (T.uncons r)
+                selected = selectFace r
+             in (selected, ClusterFace r (fromMaybe base selected) base (isJust selected && isEmojiCluster r))
+          selectedPlans = map plan (graphemeClusters t)
+          -- Unmatched text keeps its original face-selection boundaries,
+          -- even beside a grapheme that was assigned a different face.
+          planned = concatMap carryLegacy (groupBy (on (==) (isJust . fst)) selectedPlans)
+          carryLegacy ((Just _, p) : rest) = p : map snd rest
+          carryLegacy rs =
+            [ClusterFace r ix ix False | (ix, r) <- runs dual role (T.concat (map (clusterSource . snd) rs))]
+          fragments
+            | null (roleRules role) || not (any (isJust . fst) selectedPlans) =
+                [(r, run (ix, r)) | (ix, r) <- runs dual role t]
+            | otherwise = concatMap units (groupBy ((==) `on` clusterEmoji) planned)
+          units ps@(p : _)
+            | clusterEmoji p = map emoji ps
+            | otherwise = ordinary ps
+          units [] = []
+          offsets = scanl (+) 0 (map (T.length . fst) fragments)
+          -- Convert the byte offsets within a run to character indices in t.
           inText r start sh = sh {shCluster = start + T.length (TE.decodeUtf8Lenient (BS.take (shCluster sh) (TE.encodeUtf8 r)))}
-       in concat [map (inText r start) (run (ix, r)) | ((ix, r), start) <- zip (runs dual role t) offsets]
+       in concat [map (inText r start) gs | ((r, gs), start) <- zip fragments offsets]
     {- the text of a glyph for ToUnicode: its whole cluster, from its byte
     offset to the start of the next cluster of the run (golem-driver ADR
     0030), without variation selectors, so that a variant is found by its

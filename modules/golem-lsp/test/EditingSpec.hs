@@ -8,6 +8,7 @@ module EditingSpec (editingTests) where
 
 import Control.Concurrent (forkIO)
 import Control.Monad (void)
+import Control.Monad.IO.Class (liftIO)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
@@ -23,7 +24,8 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
+import Support (renameAt)
+import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO (hClose)
 import System.IO.Temp (withSystemTempDirectory)
@@ -55,9 +57,96 @@ copyDir from to = do
   entries <- listDirectory from
   mapM_ (\e -> doesDirectoryExist (from </> e) >>= \d -> if d then copyDir (from </> e) (to </> e) else copyFile (from </> e) (to </> e)) entries
 
+renameProjectName :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
+renameProjectName ws p off new = resolveProjectTarget ws p off >>= (`runRename` new)
+
 featureTests :: [TestTree]
 featureTests =
-  [ testCase "references of an imported variable from its definition include the namespaced uses" $ do
+  [ testCase "root ADR 0516 I1, I4: PDF-only sidenote diagnostics follow targets and unsaved edits" $
+      withSystemTempDirectory "golem-lsp-pdf-static" $ \tmp -> do
+        copyDir root tmp
+        ws0 <- openWorkspace tmp
+        let manifest = fromMaybe "" (settingsText ws0 "manifest.toml")
+            source = "文[sidenote: 注]。\n"
+            pdfCodes ws = filter (`elem` ["G07032", "G07034"]) (errorsIn ws "b.gm")
+        ws1 <- updateFile ws0 "b.gm" source
+        pdfCodes ws1 @?= []
+        BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifest <> "\n[targets.pdf]\n"))
+        ws2 <- reloadWorkspace ws1
+        pdfCodes ws2 @?= ["G07034"]
+        BS.writeFile (tmp </> "style.toml") "[page]\nsize = \"A5\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n"
+        ws3 <- reloadWorkspace ws2
+        pdfCodes ws3 @?= ["G07032"]
+        ws4 <- updateFile ws3 "b.gm" "文。\n"
+        pdfCodes ws4 @?= [],
+    testCase "root ADR 0556 I2, I4, A2: a local set name has a type and is completed after its declaration" $ do
+      ws0 <- openWorkspace root
+      ws <- updateFile ws0 "b.gm" "[= pri]\n\n@set price = 7\n\n[= price]\n"
+      let names pos = map cmpLabel (completions ws "b.gm" pos)
+      assertBool "before the declaration" ("price" `notElem` names (at ws "b.gm" "pri]" 3))
+      assertBool "after the declaration" ("price" `elem` names (at ws "b.gm" "price]" 3))
+      hover ws "b.gm" (at ws "b.gm" "price =" 2) @?= Just "price :: 自然数"
+      hover ws "b.gm" (at ws "b.gm" "price]" 2) @?= Just "price :: 自然数",
+    testCase "root ADR 0556 I1, I2, I3, A1: style roles resolve through quoted keys and unsaved values" $ do
+      ws0 <- openWorkspace root
+      let style = "[fonts.'body-copy']\nja = \"test.otf\"\ndisplay-name = \"本文\"\n[character-styles.sample]\nfont = \"body-copy\"\n"
+      ws <- updateFile ws0 "style.toml" style
+      let use = BS.length (TE.encodeUtf8 style) - 7
+      definition ws "style.toml" use @?= [Location "style.toml" 8 17]
+      hover ws "style.toml" use @?= Just "body-copy :: フォント役割（本文）",
+    testCase "root ADR 0556 I1, I3, A1: nested manifest key renames its declaration and manuscript use" $ do
+      ws0 <- openWorkspace root
+      let original = fromMaybe "" (settingsText ws0 "manifest.toml")
+          manifest = original <> "\n[vars.book]\nprice = 7\nother = 9\n"
+      ws1 <- updateFile ws0 "manifest.toml" manifest
+      ws <- updateFile ws1 "b.gm" "[= vars %% comment %% . book . price]\n"
+      let reference = at ws "b.gm" "price]" 0
+          declaration = BS.length (TE.encodeUtf8 (original <> "\n[vars.book]\n"))
+      definition ws "b.gm" reference @?= [Location "manifest.toml" declaration (declaration + 5)]
+      hover ws "b.gm" reference @?= Just "book.price :: 自然数"
+      fmap (sortOn fst) (renameProjectName ws "b.gm" reference "amount")
+        @?= Right [(Location "b.gm" reference (reference + 5), "amount"), (Location "manifest.toml" declaration (declaration + 5), "amount")]
+      renameProjectName ws "b.gm" reference "other" @?= Left (ProjectNameTaken "other")
+      renameProjectName ws "b.gm" reference "1amount" @?= Left (InvalidProjectName "1amount"),
+    testCase "root ADR 0556 I1, I3, A1: manifest rename rewrites the heading and running-head slots" $ do
+      ws0 <- openWorkspace root
+      let manifest = fromMaybe "" (settingsText ws0 "manifest.toml") <> "\n[vars.book]\nprice = 7\n"
+          chapter = "@style-def paragraph quote title-format=\"{title}・{vars.book.price}\"\n\n[= vars.book.price]\n"
+          style = "[headings.1]\ntitle-format = '{vars.book.price?}'\nunused = '{vars.book.price}'\n[masters.body.running-head]\ncontent = ['{vars.book.price}']\n"
+      ws1 <- updateFile ws0 "manifest.toml" manifest
+      ws2 <- updateFile ws1 "style.toml" style
+      ws <- updateFile ws2 "b.gm" chapter
+      let off = at ws "b.gm" "price]" 1
+          literal p = fromMaybe (textOf ws p) (settingsText ws p)
+          siteName (Location p a b, _) =
+            (p, TE.decodeUtf8 (BS.take (b - a) (BS.drop a (TE.encodeUtf8 (literal p)))))
+      fmap (sortOn id . map siteName) (renameProjectName ws "b.gm" off "cost")
+        @?= Right [("b.gm", "price"), ("b.gm", "price"), ("manifest.toml", "price"), ("style.toml", "price"), ("style.toml", "price")],
+    testCase "root ADR 0556 I1, I3, A1: manuscript paragraph and line styles keep separate names" $ do
+      ws0 <- openWorkspace root
+      let style = "[paragraph-styles.sample]\n[line-styles.sample]\n"
+          chapter = "@style sample\n本文\n\n@style sample\n@path d=\"M 0 0 L 1 1\"\n"
+      ws1 <- updateFile ws0 "style.toml" style
+      ws <- updateFile ws1 "b.gm" chapter
+      let para = at ws "b.gm" "sample" 1
+          line = at ws "b.gm" "sample\n@path" 1
+          offset needle = BS.length (TE.encodeUtf8 (fst (T.breakOn needle style)))
+          start = offset "sample]"
+          lineStart = offset "line-styles.sample]" + BS.length "line-styles."
+          candidates = map cmpLabel (completions ws "b.gm" (para + 2))
+      assertBool "unsaved paragraph style" ("sample" `elem` candidates)
+      definition ws "b.gm" para @?= [Location "style.toml" start (start + 6)]
+      definition ws "b.gm" line @?= [Location "style.toml" lineStart (lineStart + 6)]
+      fmap (map (locStart . fst)) (renameProjectName ws "b.gm" line "rule") @?= Right [lineStart, line - 1],
+    testCase "root ADR 0514 I1, I6: a syntax error in one file leaves static diagnostics in the other" $ do
+      ws0 <- openWorkspace root
+      ws1 <- updateFile ws0 "a.gm" "[cite key: [unknown]]\n"
+      ws2 <- updateFile ws1 "b.gm" "[strong: 閉じない\n"
+      filter (== "G02022") (errorsIn ws1 "a.gm") @?= ["G02022"]
+      filter (== "G02022") (errorsIn ws2 "a.gm") @?= ["G02022"]
+      ws3 <- updateFile ws2 "a.gm" "[unknown]\n\n[strong: 閉じない\n"
+      filter (== "G02022") (errorsIn ws3 "a.gm") @?= [],
+    testCase "references of an imported variable from its definition include the namespaced uses" $ do
       ws <- openWorkspace root
       map (slice ws) (references ws "common/values.gm" (at ws "common/values.gm" "version" 0))
         -- the name after the namespace, as the rename writes it (root ADR 0454 I1)
@@ -77,13 +166,13 @@ featureTests =
       map (slice ws) (references ws "b.gm" (at ws "b.gm" "count]" 1)) @?= [("b.gm", "count"), ("b.gm", "count"), ("b.gm", "count")],
     testCase "rename refuses a name with a space" $ do
       ws <- openWorkspace root
-      renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "two words" @?= Left (InvalidName "two words"),
+      renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "two words" @?= Left (InvalidName "two words"),
     testCase "rename refuses an empty name" $ do
       ws <- openWorkspace root
-      renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "" @?= Left (InvalidName ""),
+      renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "" @?= Left (InvalidName ""),
     testCase "rename from a reference rewrites the definition too" $ do
       ws <- openWorkspace root
-      fmap (map (first (slice ws))) (renameLabel ws "b.gm" (at ws "b.gm" "intro]" 0) "opening")
+      fmap (map (first (slice ws))) (renameAt ws Nothing Nothing "b.gm" (at ws "b.gm" "intro]" 0) "opening")
         @?= Right [(("a.gm", "intro"), "opening"), (("b.gm", "intro"), "opening"), (("b.gm", "intro"), "opening")],
     testCase "formatting a formatted file is no edit" $ do
       ws <- openWorkspace root
@@ -115,12 +204,15 @@ withUtf16 (L.ClientCapabilities w t n win gen ex) =
 message that does not come within 10 seconds fails the test.
 -}
 inSession :: (FilePath -> LT.Session a) -> IO a
-inSession act = do
-  absRoot <- makeAbsolute root
+inSession = inSessionWith (withUtf16 LT.fullLatestClientCaps)
+
+inSessionWith :: L.ClientCapabilities -> (FilePath -> LT.Session a) -> IO a
+inSessionWith caps act = do
+  absRoot <- canonicalizePath root
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
   void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
-  r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} (withUtf16 LT.fullLatestClientCaps) absRoot (act absRoot)
+  r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} caps absRoot (act absRoot)
   hClose clientOut
   pure r
 
@@ -157,7 +249,35 @@ range l1 c1 l2 c2 = L.Range (L.Position (fromIntegral l1) (fromIntegral c1)) (L.
 
 sessionTests :: [TestTree]
 sessionTests =
-  [ testCase "rename answers one workspace edit over both files" $ do
+  [ testCase "root ADR 0556 I1, I3, A1: prepare and rename use current project settings over LSP" $ do
+      (prepared, fromRef, fromDeclaration, wanted) <- inSession $ \absRoot -> do
+        manifestText <- TE.decodeUtf8 <$> liftIO (BS.readFile (absRoot </> "manifest.toml"))
+        settings <- LT.openDoc "manifest.toml" "toml"
+        chapter <- LT.openDoc "b.gm" "golem"
+        let nextManifest = manifestText <> "\n[vars.book]\nprice = 7\n"
+            line = length (T.lines nextManifest) - 1
+            requestPos = L.Position 0 17
+            change doc txt = LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument txt))]
+        change settings nextManifest
+        change chapter "[= vars.book.price]\n"
+        M.TResponseMessage _ _ pre <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams chapter requestPos Nothing)
+        let manifestPos = L.Position (fromIntegral line) 1
+        M.TResponseMessage _ _ preManifest <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams settings manifestPos Nothing)
+        M.TResponseMessage _ _ fromRef <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing chapter requestPos "cost")
+        M.TResponseMessage _ _ fromDeclaration <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing settings manifestPos "cost")
+        let expected r = L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder r "price")))
+            preparedAt r = either (const False) (== L.InL (expected r))
+            edits = either (Left . show) (\case L.InL e -> Right (editsOf absRoot e); L.InR _ -> Right [])
+        pure
+          ( preparedAt (range 0 13 0 18) pre && preparedAt (range line 0 line 5) preManifest,
+            edits fromRef,
+            edits fromDeclaration,
+            [(Just "b.gm", range 0 13 0 18, "cost"), (Just "manifest.toml", range line 0 line 5, "cost")]
+          )
+      prepared @?= True
+      fromRef @?= Right wanted
+      fromDeclaration @?= Right wanted,
+    testCase "rename answers one workspace edit over both files" $ do
       r <- inSession $ \absRoot -> do
         M.TResponseMessage _ _ res <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing (docOf absRoot "a.gm") (L.Position 2 8) "opening")
         pure (either (const []) (\case L.InL e -> editsOf absRoot e; L.InR _ -> []) res)
@@ -223,6 +343,56 @@ roadmapTests =
           <*> LT.getCompletions doc (L.Position 2 9)
           <*> LT.getCompletions doc (L.Position 4 11)
       (map label pdfa, map label pdfua, map label lang) @?= (["\"2a\""], ["1"], []),
+    testCase "root ADR 0543 I1, I2, I3: wrapping uses exact UTF-8 and UTF-16 positions and keeps selected characters" $ do
+      let src = "前😀a|b後[ruby よみ: 字]。\n次の行\n"
+          testIn caps good splitScalar acrossCommand = do
+            (wrapped, bad) <- inSessionWith caps $ \absRoot -> do
+              doc <- LT.openDoc "b.gm" "golem"
+              LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument src))]
+              let edits selection = do
+                    M.TResponseMessage _ _ response <- LT.request M.SMethod_TextDocumentCodeAction (L.CodeActionParams Nothing Nothing doc selection (L.CodeActionContext [] Nothing Nothing))
+                    pure $ case response of
+                      Right (L.InL actions) -> [edit | L.InR (L.CodeAction _ _ _ _ _ (Just e) _ _) <- actions, edit <- editsOf absRoot e]
+                      _ -> []
+              (,) <$> edits good <*> mapM edits [splitScalar, acrossCommand, range 0 0 0 0, range 0 0 1 1]
+            wrapped @?= [(Just "b.gm", good, "[ruby よみ: 😀a\\|b]")]
+            bad @?= replicate 4 []
+          utf8 = L.ClientCapabilities Nothing Nothing Nothing Nothing (Just (L.GeneralClientCapabilities Nothing Nothing Nothing (Just [L.PositionEncodingKind_UTF8]))) Nothing
+      testIn (withUtf16 LT.fullLatestClientCaps) (range 0 1 0 6) (range 0 2 0 3) (range 0 6 0 19)
+      testIn utf8 (range 0 3 0 10) (range 0 4 0 7) (range 0 10 0 29),
+    testCase "root ADR 0543 I3: only snippet clients receive ruby tab stops" $ do
+      let minimal = withUtf16 (L.ClientCapabilities Nothing Nothing Nothing Nothing Nothing Nothing)
+          items caps = inSessionWith caps $ \r -> LT.getCompletions (docOf r "a.gm") (L.Position 5 (fromIntegral (T.length ("版は[= values.version]、合計は[= 1 + 2]。全[= doc.chapters.count]章。" :: Text) + 3)))
+          rubyOptions cs = [(insert, form) | L.CompletionItem "ruby" _ _ _ _ _ _ _ _ _ insert form _ _ _ _ _ _ _ <- cs]
+      plain <- items minimal
+      snippets <- items (withUtf16 LT.fullLatestClientCaps)
+      rubyOptions plain @?= [(Nothing, Nothing)]
+      rubyOptions snippets @?= [(Just "ruby ${1:よみ}: ${2:親文字}]", Just L.InsertTextFormat_Snippet)],
+    testCase "root ADR 0550 I1, I3, A1: unsaved style.toml completions insert the roles and carry the display names" $ do
+      let source name target value =
+            T.unlines
+              [ "[fonts.body]",
+                "ja = 'fonts/body.otf'",
+                "[fonts.caption]",
+                "display-name = '本文 明朝'",
+                "[fonts.heading]",
+                "display-name = " <> name,
+                target,
+                "font = " <> value
+              ]
+          names items = [(fromMaybe role insert, detail) | L.CompletionItem role _ _ _ detail _ _ _ _ _ insert _ _ _ _ _ _ _ _ <- items]
+      (before, afterChange, inHeading) <- inSession $ \_ -> do
+        doc <- LT.openDoc "style.toml" "toml"
+        let complete name target value column = do
+              LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument (source name target value)))]
+              names <$> LT.getCompletions doc (L.Position 7 column)
+        (,,)
+          <$> complete "'本文 明朝'" "[paragraph-styles.body]" "" 7
+          <*> complete "\"  見出し\\u660e朝  \"" "[character-styles.strong]" "\"he" 10
+          <*> complete "'''見出し明朝'''" "[headings.1]" "'he" 10
+      before @?= [("\"body\"", Just "body"), ("\"caption\"", Just "本文 明朝"), ("\"heading\"", Just "本文 明朝")]
+      afterChange @?= [("body", Just "body"), ("caption", Just "本文 明朝"), ("heading", Just "  見出し明朝  ")]
+      inHeading @?= [("body", Just "body"), ("caption", Just "本文 明朝"), ("heading", Just "見出し明朝")],
     testCase "root ADR 0347 I2: block command at the beginning of a line" $ do
       items <- inSession $ \r -> LT.getCompletions (docOf r "a.gm") (L.Position 2 1)
       assertBool "page-break among block commands" ("page-break" `elem` map label items)

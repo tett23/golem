@@ -1,6 +1,6 @@
 # ADR 0522: CI の qpdf と Poppler の apt のインストールを、時間を区切って繰り返す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

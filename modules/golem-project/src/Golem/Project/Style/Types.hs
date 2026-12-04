@@ -14,9 +14,13 @@ module Golem.Project.Style.Types
     PageLayout (..),
     pageBindingRight,
     singlePage,
+    styleVertical,
+    styleColumnCount,
     PageSize (..),
     Page (..),
     FontRole (..),
+    validFontDisplayName,
+    UnicodeFontRule (..),
     GenericFamily (..),
     genericFamilyValues,
     genericFamilyName,
@@ -155,7 +159,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (join, unless, when)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
+import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
 import Data.Foldable (asum, toList)
 import Data.List (find, nub)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -181,6 +185,7 @@ import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
 import Golem.Project.Style.Read
 import Golem.Syntax
+import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
 import Numeric.Natural (Natural)
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
@@ -301,6 +306,14 @@ pageBindingRight = (== FacingRight) . pageLayout
 singlePage :: Style -> Bool
 singlePage = maybe False ((== SinglePage) . pageLayout) . stPage
 
+-- | The writing direction known before page geometry is laid out.
+styleVertical :: Style -> Bool
+styleVertical = maybe False pageVertical . stPage
+
+-- | The number of columns the grid requests (root ADR 0516).
+styleColumnCount :: Style -> Natural
+styleColumnCount style = maybe 1 gridColumns (stPage style >>= pageGrid)
+
 -- | [page] の size。名前は読み込みで表と照合済みである（ADR 0005）。
 data PageSize
   = -- | 判型の表の名前
@@ -336,7 +349,18 @@ data FontRole = FontRole
     -- | ja-license: the license document HTML and EPUB copy with the ja font they embed (root ADR 0433)
     frJaLicense :: !(Maybe FilePath),
     -- | latin-license: the license document of the latin font (root ADR 0433)
-    frLatinLicense :: !(Maybe FilePath)
+    frLatinLicense :: !(Maybe FilePath),
+    -- | Ordered PDF font overrides for Unicode characters and classes (root ADR 0549).
+    frUnicodeFonts :: ![UnicodeFontRule],
+    -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
+    frDisplayName :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | The predicates of a rule form a disjunction.
+data UnicodeFontRule = UnicodeFontRule
+  { ufMatches :: ![UnicodeFontMatch],
+    ufFont :: !FilePath
   }
   deriving stock (Eq, Show)
 
@@ -2325,7 +2349,38 @@ instance FromValue Page where
 instance FromValue FontRole where
   fromValue =
     parseTableFromValue $
-      (FontRole . fmap T.unpack <$> optKey "ja") <*> (fmap T.unpack <$> optKey "latin") <*> featuresKey <*> (fromMaybe False <$> optKey "punctuation-proportional") <*> instanceKey <*> axesKey <*> genericFamilyKey <*> (fmap T.unpack <$> optKey "ja-license") <*> (fmap T.unpack <$> optKey "latin-license")
+      (FontRole . fmap T.unpack <$> optKey "ja")
+        <*> (fmap T.unpack <$> optKey "latin")
+        <*> featuresKey
+        <*> (fromMaybe False <$> optKey "punctuation-proportional")
+        <*> instanceKey
+        <*> axesKey
+        <*> genericFamilyKey
+        <*> (fmap T.unpack <$> optKey "ja-license")
+        <*> (fmap T.unpack <$> optKey "latin-license")
+        <*> (fromMaybe [] <$> optKey "unicode-fonts")
+        <*> optKeyOf "display-name" displayName
+    where
+      displayName = \case
+        Text' _ name | validFontDisplayName name -> pure name
+        v -> failAt (valueAnn v) "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+
+-- | The same rule is used by the parser and by completion while editing (root ADR 0550).
+validFontDisplayName :: Text -> Bool
+validFontDisplayName name = not (T.all isSpace name) && not (T.any lineBreakOrControl name)
+  where
+    lineBreakOrControl c = isControl c || c == '\x2028' || c == '\x2029'
+
+instance FromValue UnicodeFontRule where
+  fromValue = parseTableFromValue $ do
+    predicates <- reqKeyOf "match" $ withValue $ \location conditions -> case conditions of
+      [] -> failAt location "unicode-fonts の match には一つ以上の条件を書きます"
+      _ -> traverse (predicateAt location) conditions
+    path <- T.unpack <$> reqKey "font"
+    pure (UnicodeFontRule predicates path)
+    where
+      predicateAt location condition =
+        maybe (failAt location ("unicode-fonts の match の条件が正しくありません: " <> T.unpack condition)) pure (parseUnicodeFontMatch condition)
 
 -- | The named instance of a role (Golem ADR 0358): a string; anything else is G03260 (root ADR 0413).
 instanceKey :: ParseTable l (Maybe Text)

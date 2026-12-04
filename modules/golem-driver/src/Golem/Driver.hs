@@ -99,7 +99,7 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -286,6 +286,12 @@ buildCore inMemory opts0 = do
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
           pdfAny = any isPdfTarget targets
+          staticPdf =
+            [d | pdfAny, d <- pdfStaticDiagnostics e]
+              <> [d | TargetPdf `elem` targets, d <- evPdfaIntentDiagnostics e]
+          staticKey d = (diagCode d, diagSpan d)
+          staticSites = Set.fromList (map staticKey staticPdf)
+          mergePdf ds = staticPdf <> filter (\d -> Set.notMember (staticKey d) staticSites) ds
       hasStyle <- isPresent (optFiles opts) "style.toml"
       let styleFid = evStyleFile e
           -- style.toml is a source of diagnostics (golem-project ADR 0004, G07002) when it exists
@@ -308,11 +314,18 @@ buildCore inMemory opts0 = do
       -- without code in the book, the role code is not used (golem-driver ADR 0017)
       let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
           locals = Map.elems (localStylesOf e)
+          present = (`Map.notMember` missing)
+          presentFonts fr =
+            fr
+              { frJa = mfilter present (frJa fr),
+                frLatin = mfilter present (frLatin fr),
+                frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
+              }
       -- G08019: CFF2 fonts, which the PDF cannot embed (golem-font ADR 0003), and G08110, G08111, G08112:
       -- instances that are not in their fonts (Golem ADR 0358); golem check reports them too
       cff2Diags <-
         if pdfAny
-          then pdfFontDiagnostics (optFiles opts) diagFid [(r, fr {frJa = mfilter (`Map.notMember` missing) (frJa fr), frLatin = mfilter (`Map.notMember` missing) (frLatin fr)}) | (r, fr) <- pdfFontRoles fileStyle locals]
+          then pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles fileStyle locals]
           else pure []
       -- G03284: files of the same name and other bytes under fonts/, for the targets that embed the fonts (root ADR 0433)
       let declared = manifestTargets (projectManifest project)
@@ -348,7 +361,7 @@ buildCore inMemory opts0 = do
                 if null listDiags || null webWritable
                   then writeTargets inMemory opts e diagFid book missing webWritable
                   else pure ([], listDiags, Nothing)
-              pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> outDiags)) infos written, pdf, bleed, Just targets)
+              pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
@@ -362,7 +375,7 @@ buildCore inMemory opts0 = do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
             _ -> pure []
-          pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> fitDiags)) infos [], Nothing, bleed, Just targets)
+          pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf fitDiags)) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -528,7 +541,7 @@ preflight po = do
         (Nothing, Nothing) -> independentBleed (optFiles opts) (brSources r)
         _ -> pure (brSources r, pageBleedInput)
       let (diagnostics, skipped) = case pdf of
-            Just (_, view) -> (filter ((/= DiagnosticCode "G08100") . diagCode) (brDiagnostics r) <> check rules view, [])
+            Just (_, view) -> (filter ((`notElem` [DiagnosticCode "G08100", DiagnosticCode "G07151"]) . diagCode) (brDiagnostics r) <> check rules view, [])
             Nothing ->
               ( brDiagnostics r <> maybe [] (uncurry (checkBleed rules)) bleed,
                 [(name, "ページ情報を作れませんでした") | name <- pageChecks rules]
@@ -560,8 +573,9 @@ missingStyleFiles files style = do
 
 -- | The files style.toml names: the fonts of every role, their license documents (root ADR 0433), then the output intent.
 styleFilePaths :: Style -> [FilePath]
-styleFilePaths style = nub (map snd (fontFiles style) <> licenses <> maybe [] pure (stIntent style))
+styleFilePaths style = nub (map snd (fontFiles style) <> unicodeFonts <> licenses <> maybe [] pure (stIntent style))
   where
+    unicodeFonts = [ufFont rule | fr <- Map.elems (stFonts style), rule <- frUnicodeFonts fr]
     licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr]]
 
 {- | The files HTML and EPUB copy to fonts/ when they embed the fonts (root
@@ -646,7 +660,11 @@ pdfFontRoles style locals = [(r, fr) | r <- usedRoles style locals, Just fr <- [
 
 -- | The font files of the roles the PDF uses.
 pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
-pdfFontPaths style locals = [p | r <- usedRoles style locals, Just (FontRole {frJa = ja, frLatin = la}) <- [Map.lookup r (stFonts style)], Just p <- [ja, la]]
+pdfFontPaths style locals =
+  [ p
+  | (_, fr) <- pdfFontRoles style locals,
+    p <- catMaybes [frJa fr, frLatin fr] <> map ufFont (frUnicodeFonts fr)
+  ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
 trim line and the bleed line would be drawn on top of each other. Only when
@@ -729,7 +747,12 @@ writeTargetsChecked inMemory opts e diagFid book missing targets = do
   let hcfgOf embed = htmlConfig (optProfile opts == Dev) embed e book missing bib
       originalSite = renderXhtml (hcfgOf True) ft book
       declared = manifestTargets (projectManifest (evProject e))
-  (webBook, webDiags) <- if any (`elem` targets) [TargetHtml, TargetEpub] then recolorWebFigures opts (evStyle e) book originalSite else pure (book, [])
+  (webBook, webDiags) <-
+    if any (`elem` targets) [TargetHtml, TargetEpub]
+      then do
+        (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
+        if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
+      else pure (book, [])
   {- the site with the fonts embedded or of generic families (docs/adr/0423),
   in the HTML syntax for HTML and in the XHTML syntax for EPUB (root ADR 0432) -}
   let web render fonts = let hcfg = hcfgOf (fonts == WebFontsEmbed) in (hcfg, render hcfg ft webBook)
@@ -893,6 +916,16 @@ htmlConfig dev embed e book missing bib =
       _ -> []
     ruby = compRuby (stComposition style)
 
+-- | Read files once so that HTML and EPUB can share assets by their bytes.
+readWebImages :: BuildOptions -> Book -> IO Book
+readWebImages opts book = do
+  let existing = bookImages book
+      sources = Set.fromList [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+  images <- forM (Set.toList (Set.difference sources (Map.keysSet existing))) $ \source -> do
+    loaded <- try (filesRead (optFiles opts) (T.unpack source)) :: IO (Either IOException BS.ByteString)
+    pure [(source, bytes) | Right bytes <- [loaded]]
+  pure book {bookImages = Map.union existing (Map.fromList (concat images))}
+
 -- | Writes the HTML site to build/html: its pages, its CSS, its index and its images, in the HTML syntax (root ADR 0432).
 writeHtmlTarget :: FilePath -> HtmlConfig -> FileTable -> Book -> XhtmlSite -> IO ([FilePath], [Diagnostic], Maybe (BS.ByteString, View))
 writeHtmlTarget root hcfg ft book site = do
@@ -1050,7 +1083,10 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
-  r <- renderPdfOutputs printed screenUa golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      render = case [d | printed, d <- evPdfaIntentDiagnostics e] of
+        [] -> renderPdfOutputs printed screenUa
+        declarationErrors -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+  r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book

@@ -1,10 +1,17 @@
 -- | The built-in inline commands as a sum type (docs/adr ADR 0027).
 module BuiltinSpec (tests) where
 
+import Control.Monad (forM_)
 import Data.List (sort)
 import Data.Maybe (isJust)
+import Data.Text qualified as T
 import Golem.Eval.Builtin
+import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (builtinInlineCommands)
+import Golem.Parser (parseAst)
+import Golem.Parser.AST qualified as A
+import Golem.Syntax (FileId (..), mkSpan)
+import Support (baseCtx, diagCodeText, evalSource)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -12,7 +19,44 @@ tests :: TestTree
 tests =
   testGroup
     "built-in inline commands (docs/adr ADR 0027)"
-    [ testCase "root ADR 0380 I1: warichu and upright are built-in prose commands" $
+    [ testCase "root ADR 0514 I1, I4: a rejected prose slot still reports its unknown command" $
+        sort (map diagCodeText (fst (evalSource baseCtx "[cite key: [unknown]]\n"))) @?= ["G02022", "G02038"],
+      testCase "root ADR 0514 I1, I2: every unknown name is reported once" $
+        map diagCodeText (fst (evalSource baseCtx "@unknown\n\n[unknown] [unknown]\n")) @?= ["G02009", "G02022", "G02022"],
+      testCase "root ADR 0515 I1, I3: errors in arguments and prose slots are independent" $
+        sort (map diagCodeText (fst (evalSource baseCtx "[shy extra: one|two]\n"))) @?= ["G02038", "G02152"],
+      testCase "root ADR 0515 I2: positional spreads keep their evaluation-time diagnostics" $ do
+        map diagCodeText (fst (evalSource baseCtx "[shy *[[\"a\", \"b\"]]]\n")) @?= ["G02152"]
+        map diagCodeText (fst (evalSource baseCtx "[shy *[[]]]\n")) @?= [],
+      testCase "root ADR 0515 I4: an invalid kenten slot count is reported once" $
+        map diagCodeText (fst (evalSource baseCtx "[kenten: one|two]\n")) @?= ["G02038"],
+      testCase "root ADR 0515 I1: all inline commands have source fixtures with zero to three arguments and slots" $
+        forM_ [(name, args, slots) | name <- map builtinName allBuiltins, args <- [0 .. 3], slots <- [0 .. 3]] $ \(name, args, slots) -> do
+          let src = "[" <> name <> T.replicate args " x" <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
+              (file, _, _) = parseAst (FileId 1) src
+              expected = ["G02038" | invalidSlots name args slots] <> argumentCodes name args
+          assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
+      testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
+        forM_ [(name, args, body) | name <- builtinBlockCommands, args <- [0 .. 3], body <- [False, True]] $ \(name, args, body) -> do
+          let loc = A.Located (mkSpan (FileId 1) 0 10)
+              argv = replicate args (loc (A.Positional (A.Word "x")))
+              blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
+              file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
+              expected = blockCodes name args body
+          assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
+      testCase "root ADR 0515 I5: every named block command has a signature" $
+        map (isJust . blockSignature) builtinBlockCommands @?= replicate (length builtinBlockCommands) True,
+      testCase "root ADR 0515 I1, I3: the frame signature accepts a content reference and rejects a quoted one once" $ do
+        let valid = "@set content\n  text\n\n@frame box content\n"
+            malformed = "@frame box \"content\"\n"
+            checked source =
+              let (file, _, _) = parseAst (FileId 1) source
+               in map diagCodeText (staticCommandDiagnostics baseCtx file)
+        checked valid @?= []
+        checked malformed @?= ["G02255"]
+        map diagCodeText (fst (evalSource baseCtx valid)) @?= []
+        map diagCodeText (fst (evalSource baseCtx malformed)) @?= ["G02255"],
+      testCase "root ADR 0380 I1: warichu and upright are built-in prose commands" $
         assertBool "both commands are built in" (all (isJust . parseBuiltin) ["warichu", "upright"]),
       testCase "parseBuiltin is the inverse of builtinName" $
         [(b, parseBuiltin (builtinName b)) | b <- allBuiltins] @?= [(b, Just b) | b <- allBuiltins],
@@ -22,7 +66,7 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "link", "lang", "shy", "fill", "distribute"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "shy", "fill", "distribute"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,
@@ -33,3 +77,28 @@ tests =
         fmap unPluginCommandName (pluginCommandName "greet") @?= Just "greet"
         assertBool "a non-built-in name" (isJust (pluginCommandName "nope"))
     ]
+  where
+    invalidSlots name args slots
+      | name `elem` ["number-text", "ref-number", "ref-title", "ref-page", "cite", "shy", "fill"] = slots > 0
+      | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0
+      | name == "cites" = slots == 0 || args > 0
+      | name == "link" = slots > 1
+      | name `elem` ["aki", "kern", "distribute"] = False
+      | otherwise = slots /= 1
+    argumentCodes name args =
+      ["G02131" | name == "lang", args /= 1]
+        <> ["G02152" | name == "shy", args /= 0]
+        <> ["G02301" | name == "fill", args /= 0]
+    blockCodes name count body =
+      ["G02096" | name `elem` ["column-break", "printings"], count > 0]
+        <> ["G02096" | name == "no-page-break", count > 1]
+        <> ["G02158" | name == "separator", count /= 1 || body]
+        <> ["G02009" | name == "set", count /= 1]
+        <> ["G02255" | name == "frame", count `notElem` [1, 2]]
+        <> ["G02032" | name == "figure", count /= 1]
+        <> ["G02034" | name == "table", count == 0]
+        <> ["G02130" | name == "table", count > 1]
+        <> ["G02036" | name == "listing", count == 0]
+        <> ["G02253" | name == "listing", count > 1]
+        <> ["G02131" | name == "lang", body, count /= 1]
+        <> ["G02097" | body, name `elem` ["printings", "page-break", "column-break", "no-page-break", "need-lines", "page-lines"]]

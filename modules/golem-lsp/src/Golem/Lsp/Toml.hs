@@ -11,14 +11,21 @@ module Golem.Lsp.Toml
     Quote (..),
     contextAt,
     definedPaths,
+    definedStrings,
+    nameSites,
+    NameSite (..),
   )
 where
 
 import Data.ByteString qualified as BS
+import Data.Char (ord)
 import Data.List (inits, nub)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Toml.Syntax.Lexer qualified as Toml
+import Toml.Syntax.Position qualified as P
 
 -- | Where the cursor is in a string.
 data Quote = Bare | Basic | Literal
@@ -63,55 +70,121 @@ table) and the tables on the way to them.
 definedPaths :: Text -> [[Text]]
 definedPaths text = nub (reverse (defs (foldl step start (fst (lexToml text)))))
 
+-- | Complete string values at their key paths, even in a file being edited.
+definedStrings :: Text -> [([Text], Text)]
+definedStrings = go start . fst . lexToml
+  where
+    go _ [] = []
+    go st (tok : rest) = case (mode st, tok) of
+      (MValue path, TStr _ (Just str)) | not (inArray st) -> (path, str) : remaining
+      _ -> remaining
+      where
+        remaining = go (step st tok) rest
+
 -- ------------------------------------------------------------------ tokens
 
-data Tok = TLBracket | TRBracket | TLBrace | TRBrace | TEq | TComma | TDot | TNewline | TWord Text | TStr Text
+-- A string keeps its spelling for paths, and its decoded value if complete.
+data Tok = TLBracket | TRBracket | TLBrace | TRBrace | TEq | TComma | TDot | TNewline | TWord Text | TStr Text (Maybe Text)
   deriving stock (Eq, Show)
 
 -- | How the text ends: in a word (perhaps empty), in an open string, or where nothing is completed.
 data End = EndWord Text | EndString Quote Text | EndNowhere
 
-lexToml :: Text -> ([Tok], End)
-lexToml = go [] . T.unpack
+-- | The half-open UTF-8 extent of a complete name, inside its quotes if any.
+data NameSite = NameSite
+  { namePath :: ![Text],
+    nameValue :: !(Maybe Text),
+    nameStart :: !Int,
+    nameEnd :: !Int,
+    nameQuote :: !Quote
+  }
+  deriving stock (Eq, Show)
+
+-- | Written key segments and complete string values at their schema paths.
+nameSites :: Text -> [NameSite]
+nameSites = go start . fst . lexLocated
   where
-    go acc = \case
+    go _ [] = []
+    go st ((a, b, q, tok) : rest) = sites <> go (step st tok) rest
+      where
+        sites = case (mode st, tok, q) of
+          (MValue ps, TStr _ (Just v), Basic) -> stringSite ps v
+          (MValue ps, TStr _ (Just v), Literal) -> stringSite ps v
+          (MHeader ps, TWord v, _) -> [site (ps <> [v]) Nothing]
+          (MHeader ps, TStr _ (Just v), _) | q /= Bare -> stringKey ps v
+          (MKey ps, TWord v, _) -> [site (base st <> ps <> [v]) Nothing]
+          (MKey ps, TStr _ (Just v), _) | q /= Bare -> stringKey (base st <> ps) v
+          _ -> []
+        site ps v = NameSite ps v a b q
+        stringSite ps v = [quotedSite ps (Just v)]
+        stringKey ps v = [quotedSite (ps <> [v]) Nothing]
+        quotedSite ps v = (site ps v) {nameStart = a + 1, nameEnd = b - 1}
+
+lexToml :: Text -> ([Tok], End)
+lexToml text = case lexLocated text of
+  (ts, end@(EndWord w)) | not (T.null w) -> (map token (init ts), end)
+  (ts, end) -> (map token ts, end)
+  where
+    token (_, _, _, t) = t
+
+lexLocated :: Text -> ([(Int, Int, Quote, Tok)], End)
+lexLocated = go 0 [] . T.unpack
+  where
+    emit a b q tok acc = go b ((a, b, q, tok) : acc)
+    one n acc tok = emit n (n + 1) Bare tok acc
+    go n acc = \case
       [] -> (reverse acc, EndWord "")
       '#' : r -> case break (== '\n') r of
         (_, []) -> (reverse acc, EndNowhere)
-        (_, rest) -> go acc rest
-      '\n' : r -> go (TNewline : acc) r
-      c : r | c `elem` [' ', '\t', '\r'] -> go acc r
-      '"' : '"' : '"' : r -> multi acc "\"\"\"" r
-      '\'' : '\'' : '\'' : r -> multi acc "'''" r
-      '"' : r -> basic acc "" r
-      '\'' : r -> literal acc "" r
-      '[' : r -> go (TLBracket : acc) r
-      ']' : r -> go (TRBracket : acc) r
-      '{' : r -> go (TLBrace : acc) r
-      '}' : r -> go (TRBrace : acc) r
-      '=' : r -> go (TEq : acc) r
-      ',' : r -> go (TComma : acc) r
-      '.' : r -> go (TDot : acc) r
+        (comment, rest) -> go (n + 1 + bytes comment) acc rest
+      '\n' : r -> one n acc TNewline r
+      c : r | c `elem` [' ', '\t', '\r'] -> go (n + 1) acc r
+      '"' : '"' : '"' : r -> multi n acc "\"\"\"" r
+      '\'' : '\'' : '\'' : r -> multi n acc "'''" r
+      '"' : r -> string n (n + 1) acc Basic '"' [] r
+      '\'' : r -> string n (n + 1) acc Literal '\'' [] r
+      '[' : r -> one n acc TLBracket r
+      ']' : r -> one n acc TRBracket r
+      '{' : r -> one n acc TLBrace r
+      '}' : r -> one n acc TRBrace r
+      '=' : r -> one n acc TEq r
+      ',' : r -> one n acc TComma r
+      '.' : r -> one n acc TDot r
       s -> case break special s of
-        (w, []) -> (reverse acc, EndWord (T.pack w))
-        (w, rest) -> go (TWord (T.pack w) : acc) rest
+        (w, []) -> (reverse ((n, n + bytes w, Bare, TWord (T.pack w)) : acc), EndWord (T.pack w))
+        (w, rest) -> emit n (n + bytes w) Bare (TWord (T.pack w)) acc rest
     special c = c `elem` (" \t\r\n#\"'[]{}=,." :: String)
-    -- a string is read to its end; one left open at a line end is closed there
-    basic acc s = \case
-      [] -> (reverse acc, EndString Basic (T.pack (reverse s)))
-      '\\' : c : r -> basic acc (c : '\\' : s) r
-      '"' : r -> go (TStr (T.pack (reverse s)) : acc) r
-      r@('\n' : _) -> go (TStr (T.pack (reverse s)) : acc) r
-      c : r -> basic acc (c : s) r
-    literal acc s = \case
-      [] -> (reverse acc, EndString Literal (T.pack (reverse s)))
-      '\'' : r -> go (TStr (T.pack (reverse s)) : acc) r
-      r@('\n' : _) -> go (TStr (T.pack (reverse s)) : acc) r
-      c : r -> literal acc (c : s) r
-    multi acc close s = case T.breakOn (T.pack close) (T.pack s) of
-      (_, rest)
-        | T.null rest -> (reverse acc, EndNowhere)
-        | otherwise -> go (TStr "" : acc) (T.unpack (T.drop (length close) rest))
+    bytes = sum . map utf8
+    utf8 c
+      | ord c < 0x80 = 1
+      | ord c < 0x800 = 2
+      | ord c < 0x10000 = 3
+      | otherwise = 4
+    string a n acc q delimiter rev = \case
+      [] -> (reverse acc, EndString q (T.pack (reverse rev)))
+      '\\' : c : r | q == Basic -> string a (n + 1 + utf8 c) acc q delimiter (c : '\\' : rev) r
+      c : r | c == delimiter -> emit a (n + 1) q (closed delimiter rev) acc r
+      r@('\n' : _) -> emit a n q (TStr (T.pack (reverse rev)) Nothing) acc r
+      c : r -> string a (n + utf8 c) acc q delimiter (c : rev) r
+    closed delimiter rev =
+      let raw = T.pack (reverse rev)
+          q = T.singleton delimiter
+       in TStr raw $ case stringToken (q <> raw <> q) of
+            Right (P.Located _ (Toml.TokString value), _) -> Just value
+            _ -> Nothing
+    multi a acc close s =
+      let allInput = T.pack (close <> s)
+          consumed rest = a + BS.length (TE.encodeUtf8 (T.take (T.length allInput - T.length rest) allInput))
+       in case stringToken allInput of
+            Right (P.Located _ (Toml.TokMlString value), P.Located _ rest) ->
+              emit a (consumed rest) Bare (TStr "" (Just value)) acc (T.unpack rest)
+            _ -> case T.breakOn (T.pack close) (T.pack s) of
+              (_, rest)
+                | T.null rest -> (reverse acc, EndNowhere)
+                | otherwise ->
+                    let remain = T.drop (length close) rest
+                     in emit a (consumed remain) Bare (TStr "" Nothing) acc (T.unpack remain)
+    stringToken = Toml.scanToken Toml.ValueContext . P.Located P.startPos
 
 -- ------------------------------------------------------------------ reading
 
@@ -162,7 +235,7 @@ step st tok = case (mode st, tok) of
   (MKey [], TLBracket) | null (frames st) -> st {mode = MHeader []}
   (MKey [], TRBrace) | FInline _ _ : rest <- frames st -> st {frames = rest, mode = MAfter}
   (MKey ks, TWord w) -> st {mode = MKey (ks <> [w])}
-  (MKey ks, TStr w) -> st {mode = MKey (ks <> [w])}
+  (MKey ks, TStr raw value) -> st {mode = MKey (ks <> [fromMaybe raw value])}
   (MKey ks, TDot) -> st {mode = MKey ks}
   (MKey ks@(k : _), TEq) ->
     let path = base st <> ks
@@ -172,7 +245,7 @@ step st tok = case (mode st, tok) of
      in st' {mode = MValue path, defs = addPaths (base st) ks (defs st)}
   (MKey _, _) -> st {mode = MKey []}
   (MHeader segs, TWord w) -> st {mode = MHeader (segs <> [w])}
-  (MHeader segs, TStr w) -> st {mode = MHeader (segs <> [w])}
+  (MHeader segs, TStr raw value) -> st {mode = MHeader (segs <> [fromMaybe raw value])}
   (MHeader segs, TDot) -> st {mode = MHeader segs}
   -- the second bracket of an array of tables
   (MHeader [], TLBracket) -> st

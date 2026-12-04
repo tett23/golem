@@ -6,6 +6,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Golem.Fixtures
+import Golem.Fixtures.Aozora (AozoraError (..), AozoraMode (..), importAozora)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -18,6 +19,12 @@ tests =
     "golem-fixtures (docs/adr/0023)"
     [ testGroup "gutenberg-play" (map (caseOf GutenbergPlay) playCases),
       testGroup "aozora" (map (caseOf Aozora) aozoraCases),
+      testCase "root ADR 0541 I1: headings, page breaks and kenten retain their text" $
+        importAozora Prose "題［＃「題」は大見出し］\n\n字［＃「字」に傍点］\n［＃改ページ］\n｜親文字《よみ》\n"
+          @?= Right "@nonumber\n# 題\n\n[kenten: 字]\n\n@page-break\n\n[ruby よみ: 親文字]\n",
+      testCase "root ADR 0541 I2: unsupported combinations and markup after 底本 report the original position" $ do
+        assertBool "kenten on a ruby" (isLeft (importAozora Prose "字《じ》［＃「字」に傍点］"))
+        importAozora Prose "底本：資料\n字［＃未対応］\n" @?= Left (AozoraError 2 2 "対応しない青空文庫の注記です"),
       testCase "the names of the converters" $ do
         converterNamed "gutenberg-play" @?= Just GutenbergPlay
         converterNamed "aozora" @?= Just Aozora

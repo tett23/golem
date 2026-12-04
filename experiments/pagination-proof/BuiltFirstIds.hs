@@ -36,7 +36,24 @@ main = withSystemTempDirectory "golem-built-firsts" $ \tmp -> do
     Right e -> case (evBook e, pageGeometry (FileId 0) False (evStyle e)) of
       (Just book, Right geom) -> do
         fonts <- loadFonts golemFontProvider (diskFiles tmp) (evStyleFile e) (evStyle e) [] >>= either (error . show) pure
-        let inp = PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) Map.empty (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e)
+        let inp =
+              PdfInput
+                { piFiles = diskFiles tmp,
+                  piProject = evProject e,
+                  piStyle = evStyle e,
+                  piBook = book,
+                  piParallel = False,
+                  piInputs = [],
+                  piBibliography = Map.empty,
+                  piMarks = Nothing,
+                  piLocalStyles = localStylesOf e,
+                  piMasters = Map.empty,
+                  piStyleFile = evStyleFile e,
+                  piRunningVars = Map.empty,
+                  piProjectVars = projectVarTexts (manifestVars (projectManifest (evProject e))),
+                  piStyleText = evStyleText e,
+                  piPaths = Map.empty
+                }
             assumed = F.Assumed Map.empty Map.empty Map.empty Map.empty
         images <- Map.mapMaybe (either (const Nothing) Just) <$> F.loadFigures inp
         built <- F.buildFlow inp geom fonts images Nothing assumed

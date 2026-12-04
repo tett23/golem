@@ -77,6 +77,7 @@ module Golem.Typeset.Flow.Types
 where
 
 import Control.Applicative ((<|>))
+import Data.ByteString (ByteString)
 import Data.Int (Int64)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
@@ -426,7 +427,8 @@ data PdfLayout = PdfLayout
     -- | the page number of each entry of the table of contents as set, by its unit (docs/adr/0267)
     plTocNumbers :: !(Map Int Text),
     -- | the text frames by page number (root ADR 0438)
-    plFrames :: !(Map Int [PlacedFrame])
+    plFrames :: !(Map Int [PlacedFrame]),
+    plFigureDigests :: !(Map Text ByteString)
   }
 
 {- | What a destination of a link inside the document is drawn as first
@@ -487,7 +489,8 @@ data Built = Built
     bRetainedFlow :: [FlowAt Sp],
     {- | the images the frames may hold, by file and page, each with its
     size at 100% in sp (root ADR 0527); set once the pages are settled
-    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational))
+    -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
+    bFigureDigests :: Map Text ByteString
   }
 
 -- | The leader and the page number of the last line of an entry.
@@ -537,6 +540,7 @@ composeEnv bookLang style geom fonts assumed look =
         { ceAdvance = \lk c -> lfAdvance fonts (shaping lk c) c,
           ceCellRatio = maybe 1 (\d -> toRational (unSp (dimToSp (pgFontSize geom) d)) / toRational (unSp (pgFontSize geom))) (stPage style >>= pageGrid >>= gridCharacterAdvance),
           ceWordAdvance = \lk t -> lfWordAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) t,
+          ceUnicodeFont = unicodeFontMatcher fonts,
           -- a character of a word alone, in the shaping of the word (docs/adr/0222)
           ceWordCharAdvance = \lk t c -> lfAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) c,
           ceKern = \lk a b -> lfPairKern fonts (shaping lk a) a b,

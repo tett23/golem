@@ -19,6 +19,7 @@ module Golem.Lsp.Workspace
     emetSourceFiles,
     isEmet,
     lineIndexOf,
+    settingsText,
     diagnosticsFor,
     publishable,
     Summary,
@@ -26,17 +27,21 @@ module Golem.Lsp.Workspace
 where
 
 import Control.Applicative ((<|>))
+import Control.Exception (IOException, try)
+import Data.ByteString qualified as BS
+import Data.Map.Lazy qualified as LazyMap
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Emet (Program, programModules)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
@@ -46,7 +51,7 @@ import Golem.Parser.CST (Node)
 import Golem.Parser.Read (checkText)
 import Golem.Parser.SourceSettings
 import Golem.Project
-import Golem.Project.Files (diskFiles)
+import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Style.Fonts (fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Local (withLocalStyles)
 import Golem.Project.Style.Types (defaultStyle)
@@ -68,6 +73,7 @@ data Source = Source
 data Workspace = Workspace
   { wsRoot :: !FilePath,
     wsOverlay :: !(Map FilePath Text),
+    wsSettings :: !(Map FilePath Text),
     wsEvaluated :: !(Maybe Evaluated),
     -- | errors that stop the project from loading (bad manifest, import cycle…)
     wsProjectErrors :: ![Diagnostic],
@@ -118,7 +124,7 @@ summaryOf ast res =
 openWorkspace :: FilePath -> IO Workspace
 openWorkspace root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Nothing [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -138,8 +144,17 @@ listSources root = map (makeRelative root) <$> go root
 
 fullEvaluate :: Workspace -> IO Workspace
 fullEvaluate ws = do
-  r <- evaluateProjectWith (diskFiles (wsRoot ws)) (wsOverlay ws) Dev (wsRoot ws)
-  let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1}
+  let disk = diskFiles (wsRoot ws)
+      readSetting path = do
+        resolved <- filesResolve disk path
+        case resolved of
+          Left _ -> pure Nothing
+          Right p -> do
+            readResult <- try (filesRead disk p) :: IO (Either IOException BS.ByteString)
+            pure (fmap (path,) (either (const Nothing) (either (const Nothing) Just . TE.decodeUtf8') readResult))
+  settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
+  r <- evaluateProjectWith disk (wsOverlay ws) Dev (wsRoot ws)
+  let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings}
   pure . rememberFunctions . rebuildLines $ case r of
     Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
     Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
@@ -174,7 +189,7 @@ rebuildLines ws =
         Just e -> Map.fromList [(sfPath sf, sfText sf) | sf <- Map.elems (projectSources (evProject e))]
         Nothing -> Map.empty
       assetLines = Map.fromList [(siPath si, siLines si) | si <- Map.elems (assetSources ws)]
-   in ws {wsLines = Map.union (Map.map mkLineIndex (Map.union (wsOverlay ws) projectTexts)) assetLines}
+   in ws {wsLines = Map.union (Map.map mkLineIndex (Map.unions [wsOverlay ws, projectTexts, wsSettings ws])) assetLines}
 
 -- | The files the last evaluation read for @table and @listing (golem-eval ADR 0004).
 assetSources :: Workspace -> Map FileId SourceInfo
@@ -183,12 +198,13 @@ assetSources = maybe Map.empty evAssetSources . wsEvaluated
 assetPaths :: Workspace -> Set.Set FilePath
 assetPaths = Set.fromList . map siPath . Map.elems . assetSources
 
-{- | The table files the last evaluation read, which the client is to watch
-(golem-eval ADR 0004), and manifest.toml, whose [vars] the sources read
-(docs/adr/0185), whether or not the project loaded.
+{- | The client watches the table files from the last evaluation (golem-eval
+ADR 0004) and the settings of the project even if loading failed. The sources
+read manifest variables (root ADR 0185) and PDF checks also depend on the style
+(root ADR 0516).
 -}
 tablesToWatch :: Workspace -> Set.Set FilePath
-tablesToWatch = Set.insert "manifest.toml" . maybe Set.empty evTableFiles . wsEvaluated
+tablesToWatch = Set.union (Set.fromList ["manifest.toml", "style.toml"]) . maybe Set.empty evTableFiles . wsEvaluated
 
 {- | The glob that watches one table file (docs/adr ADR 0042): each
 metacharacter of the glob of LSP ('*', '?', '[', ']', '{', '}') in the
@@ -205,15 +221,23 @@ watchGlob = T.pack . concatMap escape
 {- | Whether a notification of changed files asks for evaluating the project
 again: one of them is a watched table file that the editor does not have
 open, since the editor's text of an open file comes first (golem-eval ADR
-0004). The project reads manifest.toml from the disk, open or not: a
-change of it on the disk evaluates again (docs/adr/0185).
+0004). The project reads its settings from the disk even if they are open
+(root ADRs 0185 and 0516).
 -}
 tableFilesChanged :: Workspace -> [FilePath] -> Bool
-tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p == "manifest.toml" || not (Map.member p (wsOverlay ws))))
+tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p `elem` ["manifest.toml", "style.toml"] || Map.notMember p (wsOverlay ws)))
 
 -- | The line index of a file; an unknown file has the index of empty text.
 lineIndexOf :: Workspace -> FilePath -> LineIndex
-lineIndexOf ws path = Map.findWithDefault (mkLineIndex "") path (wsLines ws)
+lineIndexOf ws path
+  | path == "style.toml" || path == "manifest.toml",
+    Just text <- settingsText ws path =
+      mkLineIndex text
+  | otherwise = Map.findWithDefault (mkLineIndex "") path (wsLines ws)
+
+-- | The editor's text takes precedence over the file read from disk.
+settingsText :: Workspace -> FilePath -> Maybe Text
+settingsText ws path = Map.lookup path (wsOverlay ws) <|> Map.lookup path (wsSettings ws)
 
 projectPaths :: Workspace -> Set.Set FilePath
 projectPaths ws = case wsEvaluated ws of
@@ -253,9 +277,9 @@ updateFile ws0 path text = do
               res = evReevaluate e fid sf
               oldRes = Map.lookup fid (evResults e)
               unchanged =
-                summaryOf ast (Just res) == summaryOf (sfAst old) oldRes
-                  && not (hasErrors synDiags)
+                not (hasErrors synDiags)
                   && not (hasErrors (sfSyntaxDiagnostics old))
+                  && summaryOf ast (Just res) == summaryOf (sfAst old) oldRes
                   -- the files it reads are read again (golem-eval ADR 0004)
                   && assetRefs ast == assetRefs (sfAst old)
            in if unchanged
@@ -296,6 +320,7 @@ replaceFile e fid sf res =
           evResults = results,
           evBook = book,
           evS1Diagnostics = s1,
+          evPdfStaticByFile = LazyMap.insert fid (evRecheckPdfSource e sf) (evPdfStaticByFile e),
           evDiagnostics = sortDiagnostics (kept <> sfSyntaxDiagnostics sf <> erDiagnostics res <> s1)
         }
 
@@ -354,7 +379,10 @@ diagnosticsFor ws =
             -- whether the manifest declares an HTML or EPUB that embeds the fonts (root ADR 0448)
             declared = manifestTargets m
             licenseDiags = if embedsFonts declared (tgHtml declared) (isJust (tgEpub declared)) then fontLicenseKeyDiagnostics (evStyleFile e) (evStyle e) (const True) else []
-            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags))
+            pdfDiags =
+              [d | isJust (tgPdf declared) || isJust (tgPdfScreen declared), d <- pdfStaticDiagnostics e]
+                <> [d | isJust (tgPdf declared), d <- evPdfaIntentDiagnostics e]
+            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags))
             -- a file read for @table or @listing is where its diagnostics point too (golem-eval ADR 0004)
             pathOf fid = lookupPath fid ft <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)
             byFile = Map.fromListWith (flip (<>)) [(fromMaybe "manifest.toml" (pathOf (spanFile (diagSpan d))), [d]) | d <- all']

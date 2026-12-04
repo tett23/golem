@@ -23,6 +23,7 @@ module Golem.Eval.File.Context
     BodyScope (..),
     withBodyScope,
     bodyValues,
+    withBodyValues,
     M,
     report,
     err,
@@ -261,7 +262,9 @@ data St = St
     stUnresolvedNamespaces :: !(Set Text),
     stBodyScopes :: ![BodyScope],
     -- | the table of the shapes of the file so far: each path by its number, from 1 (root ADR 0525)
-    stPaths :: !(Map Int PathDef)
+    stPaths :: !(Map Int PathDef),
+    -- | Positional-count diagnostics already made by the static pass, by call.
+    stStaticArityErrors :: !(Map SrcSpan [Diagnostic])
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).
@@ -294,7 +297,11 @@ withBodyScope site fence canOmit input action = do
 
 -- | Evaluate a bound body once, check its cardinality, then call its consumer.
 bodyValues :: [A.Located A.Block] -> M [Block] -> ([Block] -> M [Block]) -> M [Block]
-bodyValues input evaluate consume =
+bodyValues = withBodyValues []
+
+-- | Read a body once, then interpret it if it meets the delimiter rules.
+withBodyValues :: a -> [A.Located A.Block] -> M [Block] -> ([Block] -> M a) -> M a
+withBodyValues rejected input evaluate consume =
   gets (listToMaybe . stBodyScopes) >>= \case
     Just scope | scopeInput scope == input -> do
       result <- case scopeResult scope of
@@ -309,7 +316,7 @@ bodyValues input evaluate consume =
           let cached = if tooMany then Nothing else Just bs
           modify' (\st -> st {stBodyScopes = case stBodyScopes st of current : rest -> current {scopeResult = Just cached} : rest; [] -> []})
           pure cached
-      maybe (pure []) consume result
+      maybe (pure rejected) consume result
     _ -> evaluate >>= consume
 
 -- | Where .gm uses a name: an inline command, a block command, or an expression (root ADR 0451).

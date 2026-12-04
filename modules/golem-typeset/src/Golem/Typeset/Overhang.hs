@@ -17,7 +17,7 @@ where
 import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Golem.Doc.IR (RubyOptions (..), RubySide (..))
-import Golem.Layout.Japanese (BoxKind (..), boxKind, clusters)
+import Golem.Layout.Japanese (BoxKind (..), boxKind, rubyBaseUnits)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Look (Look (..), readingLook)
 import Golem.LayoutSpec (baselineRatio)
@@ -72,7 +72,7 @@ lineOverhang vertical h central l = maximum (0 : concatMap boxOverhang (lineItem
             (base, reading) <- T.breakOn "|" (bcText c),
             T.length reading > 1 ->
               let look = bcLook c
-                  looks = zipWith const (bcBaseLooks c <> repeat look) (clusters base)
+                  looks = map snd (rubyBaseUnits look (bcBaseLooks c) base)
                   big = if null looks then lkSize look else maximum (map lkSize looks)
                   opts = lkRubyOptions look
                   rsize = lkSize (readingLook look)

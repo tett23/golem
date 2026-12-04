@@ -10,6 +10,7 @@ module Golem.Typeset.Flow.Geometry
     columnSetRects,
     checkedGeometry,
     kentenGlyphDiagnostics,
+    kernAdvanceDiagnostics,
     dashInkNotices,
     punctuationInkNotices,
   )
@@ -209,6 +210,46 @@ kentenGlyphDiagnostics fid vertical fonts layout =
     let gs = kentenShaped fonts vertical role shape,
     null gs || any ((== 0) . shGlyph) gs
   ]
+
+{- | Check the advance at a manual boundary in the placed line, including
+the ordinary spacing and expansion actually used there (root ADR 0551).
+-}
+kernAdvanceDiagnostics :: Bool -> LoadedFonts -> PdfLayout -> [Diagnostic]
+kernAdvanceDiagnostics vertical fonts layout =
+  [ diagnostic "G07152" Error sp "kern を適用すると次の文字への送りが負になります"
+  | sp <- Set.toAscList (Set.fromList (concatMap (badIn vertical) (layoutLines layout) <> frameSources))
+  ]
+  where
+    frameSources = concat [badIn (pfrVertical placedFrame) (slLine line) | frames <- Map.elems (plFrames layout), placedFrame <- frames, (_, line) <- pfrLines placedFrame]
+    badIn v l
+      | any marker (lineItems expanded) = walk (placeLine expanded)
+      | otherwise = []
+      where
+        expanded = flattenLine l
+        marker (Box _ c) = boxKind c == KindKern
+        marker _ = False
+        walk ((Box _ left, start) : (Box _ kern, _) : rest)
+          | not (T.null (bcText left)),
+            boxKind kern == KindKern,
+            next : _ <- [at | (Box _ right, at) <- rest, not (T.null (bcText right))] =
+              [snd (bcSource kern) | next < start + trailingClusterStart v left] <> walk rest
+        walk (_ : rest) = walk rest
+        walk [] = []
+    trailingClusterStart v c
+      | boxKind c == KindDashes = lkSize lk * fromIntegral (max 0 (T.length t - 1))
+      | bcExpandable c,
+        Just (first, _) <- T.uncons t =
+          let vv = v && boxKind c /= KindRotated
+              glyphs = lfShape fonts (shapingForFonts fonts vv lk first) t
+              starts = Set.toAscList (Set.fromList (0 : map shCluster glyphs))
+              lastStart = last starts
+              raw = sum [L.zwToSp (lkSize lk) (shAdvance g) | g <- glyphs, shCluster g < lastStart]
+              tracking = sum [L.zwToSp (lkSize lk) (toRational (lkTracking lk * n) / 1000) | n <- zipWith (-) (drop 1 starts) starts]
+           in raw + tracking
+      | otherwise = 0
+      where
+        lk = bcLook c
+        t = bcText c
 
 {- | G07101 (docs/adr ADR 0172): a run of dashes with a dash whose glyph has
 no ink, once for each run, at its first dash. Such a glyph is drawn

@@ -6,6 +6,10 @@ module Golem.Eval.File.Inline
   ( listedFunction,
     pluginArgs,
     functionArgs,
+    staticFunctionArguments,
+    functionInlineSlots,
+    builtinInlineCall,
+    builtinBlockedInHeading,
     langTag,
     noteNameMessage,
     validLabel,
@@ -13,6 +17,8 @@ module Golem.Eval.File.Inline
     blankEnd,
     noteRefs,
     evalInlines,
+    callsBuiltinKern,
+    kernKeywordDiagnostic,
     repeatedKeys,
     prepareArgs,
     spreadsOf,
@@ -41,7 +47,7 @@ import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
 import Data.Either (lefts)
-import Data.List (partition)
+import Data.List (mapAccumL, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio (denominator, numerator)
@@ -113,11 +119,54 @@ functionArgs ctx sp name ps args = do
     A.Positional _ -> fmap (Nothing,) <$> plainArgValue ctx sp (argOf la)
     A.Keyword (A.Located _ k) _ -> fmap (Just k,) <$> plainArgValue ctx sp (argOf la)
     _ -> pure (Right (Nothing, VNil))
+  -- Reuse the static reports at this call's place in the evaluation order.
+  staticArity <- gets (Map.lookup sp . stStaticArityErrors)
+  let errors = lefts vals <> functionArgumentDiagnostics True staticArity sp name ps args (map (either (const Nothing) (Just . snd)) vals)
+  mapM_ report errors
+  if not (null errors) || not (null (repeatedKeys args))
+    then pure Nothing
+    else case sequence vals of
+      Left _ -> pure Nothing
+      Right vs -> do
+        let given = [(k, v) | (Just k, v) <- vs]
+            keyword kp = maybe (kpDefault kp) (fromMaybe (kpDefault kp) . fitValue (kpType kp)) (lookup (kpName kp) given)
+        case positionalValues ps [v | (Nothing, v) <- vs] of
+          Left _ -> pure Nothing
+          Right pos -> pure (Just (pos <> map keyword (prKeywords ps)))
+  where
+    argOf (A.Located asp a) = case a of
+      A.Positional v -> A.Located asp v
+      A.Keyword _ v -> A.Located asp v
+      _ -> A.Located asp (A.Word "")
+
+{- | Evaluate only argument literals in the static pass. Expressions and
+embedded commands are not run, and spreads leave the argument order open.
+-}
+staticFunctionArguments :: EvalContext -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> M [Diagnostic]
+staticFunctionArguments ctx sp name ps args = do
+  let (_, knownArguments) = mapAccumL knownValue True args
+  values <- sequence knownArguments
+  pure (functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
+  where
+    knownValue fixedPosition (A.Located asp a) = case a of
+      A.Positional v | fixedPosition -> (fixedPosition, literal asp v)
+      A.Keyword _ v -> (fixedPosition, literal asp v)
+      A.SplatPositional _ -> (False, pure Nothing)
+      _ -> (fixedPosition, pure Nothing)
+    literal asp v = case v of
+      A.Word _ -> check
+      A.StringLit _ -> check
+      _ -> pure Nothing
+      where
+        check = either (const Nothing) Just <$> plainArgValue ctx sp (A.Located asp v)
+
+functionArgumentDiagnostics :: Bool -> Maybe [Diagnostic] -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> [Maybe Value] -> [Diagnostic]
+functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
   let known = map kpName (prKeywords ps)
       unknown = [(ksp, k) | A.Located _ (A.Keyword (A.Located ksp k) _) <- args, k `notElem` known]
       unknownDiagnostic (ksp, k) = diagnostic "G02119" Error ksp ("シグネチャにないキーワード引数です: " <> k <> "（" <> name <> (if null known then " はキーワード引数を取りません）" else " のキーワード引数: " <> T.intercalate "、" known <> "）"))
       positionalArguments = [(asp, result) | (A.Located asp (A.Positional _), result) <- zip args vals]
-      positional = [(i, asp, v) | (i, (asp, Right (_, v))) <- zip [1 ..] positionalArguments]
+      positional = [(i, asp, v) | (i, (asp, Just v)) <- zip [1 ..] positionalArguments]
       positionalCount = length positionalArguments
       requiredCount = length (prPositional ps)
       missingSite = mkSpan (spanFile sp) (spanEnd sp) (spanEnd sp)
@@ -137,7 +186,7 @@ functionArgs ctx sp name ps args = do
         ]
       keywordValues =
         [ (valueSpan asp ksp, k, v)
-        | (A.Located asp (A.Keyword (A.Located ksp k) _), Right (_, v)) <- zip args vals
+        | (A.Located asp (A.Keyword (A.Located ksp k) _), Just v) <- zip args vals
         ]
       keywordTypeErrors =
         [ diagnostic "G02121" Error vsp ("引数の型が合いません: " <> name <> " のキーワード引数 " <> k <> " は " <> argTypeText (kpType kp) <> " を求めますが、" <> typeName v <> "です")
@@ -145,36 +194,19 @@ functionArgs ctx sp name ps args = do
           Just kp <- [lookupKeyword k],
           isNothing (fitValue (kpType kp) v)
         ]
-      errors = lefts vals <> map unknownDiagnostic unknown <> countErrors <> positionalTypeErrors <> keywordTypeErrors
-  mapM_ report errors
-  if not (null errors) || not (null (repeatedKeys args))
-    then pure Nothing
-    else case sequence vals of
-      Left _ -> pure Nothing
-      Right vs -> do
-        let given = [(k, v) | (Just k, v) <- vs]
-            keyword kp = maybe (kpDefault kp) (fromMaybe (kpDefault kp) . fitValue (kpType kp)) (lookup (kpName kp) given)
-        case positionalValues ps [v | (Nothing, v) <- vs] of
-          Left _ -> pure Nothing
-          Right pos -> pure (Just (pos <> map keyword (prKeywords ps)))
+   in (if checkArity then map unknownDiagnostic unknown <> fromMaybe countErrors staticArity else []) <> positionalTypeErrors <> keywordTypeErrors
   where
     lookupKeyword k = listToMaybe [kp | kp <- prKeywords ps, kpName kp == k]
     valueSpan asp ksp = mkSpan (spanFile asp) (spanEnd ksp + 1) (spanEnd asp)
-    argOf (A.Located asp a) = case a of
-      A.Positional v -> A.Located asp v
-      A.Keyword _ v -> A.Located asp v
-      _ -> A.Located asp (A.Word "")
 
 -- | An inline command of a .emet (docs/adr/0162); after any error, the function is not called.
 functionInline :: EvalContext -> Bool -> SrcSpan -> SrcSpan -> Text -> Text -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 functionInline ctx inHeading sp nsp ns n args slots =
   functionNamespace "G02022" nsp ns qualified >>= \case
-    Left d -> unknownName ctx qualified d >> pure []
+    Left _ -> pure []
     Right (Unloaded why) -> unloadedCall why nsp qualified
     Right (Loaded fns) -> case Map.lookup n (fnInline fns) of
-      Nothing -> unknownName ctx qualified (diagnostic "G02022" Error nsp ("名前空間 " <> ns <> " にないインラインのコマンドです: " <> qualified <> blockHint)) >> pure []
-        where
-          blockHint = if Map.member n (fnBlock fns) then "（ブロックコマンドの @" <> qualified <> " はあります）" else ""
+      Nothing -> pure []
       Just f -> callInline ctx inHeading sp qualified f args slots
   where
     qualified = ns <> "." <> n
@@ -186,7 +218,7 @@ callInline ctx inHeading sp qualified f args slots = do
   case vals of
     Nothing -> pure []
     Just vs
-      | length slots /= ifSlots f -> err "G02122" sp ("散文スロットの数が合いません: " <> qualified <> " は " <> tshow (ifSlots f) <> " 個の散文スロットを取りますが、" <> tshow (length slots) <> " 個あります") >> pure []
+      | Just d <- functionInlineSlots sp qualified f (length slots) -> report d >> pure []
       | otherwise -> do
           slots' <- mapM (evalInlines ctx inHeading) slots
           case ifCall f vs slots' sp of
@@ -196,18 +228,28 @@ callInline ctx inHeading sp qualified f args slots = do
               ok <- outputChecked ctx sp out' []
               pure (if ok then out' else [])
 
+functionInlineSlots :: SrcSpan -> Text -> InlineFunction -> Int -> Maybe Diagnostic
+functionInlineSlots sp name f count
+  | count == ifSlots f = Nothing
+  | otherwise = Just (diagnostic "G02122" Error sp ("散文スロットの数が合いません: " <> name <> " は " <> tshow (ifSlots f) <> " 個の散文スロットを取りますが、" <> tshow count <> " 個あります"))
+
 {- | The tag of [lang] and @lang (docs/adr ADR 0187): one positional
 argument, a word or a string, and no keyword argument, else G02131; a
 tag of the form of BCP 47, else G02132. Nothing after an error.
 -}
 langTag :: SrcSpan -> [A.Located A.Argument] -> M (Maybe Text)
-langTag sp args = case args of
-  [A.Located _ (A.Positional v)]
-    | Just t <- nameArg v ->
-        if isLanguageTag t
-          then pure (Just t)
-          else err "G02132" sp (langTagMessage t) >> pure Nothing
-  _ -> err "G02131" sp "lang には言語のタグを一つ書きます" >> pure Nothing
+langTag sp args = case langArgument args of
+  Just t
+    | isLanguageTag t -> pure (Just t)
+    | otherwise -> err "G02132" sp (langTagMessage t) >> pure Nothing
+  Nothing -> err "G02131" sp "lang には言語のタグを一つ書きます" >> pure Nothing
+
+langArgument :: [A.Located A.Argument] -> Maybe Text
+langArgument args
+  | acceptsPositionals (signaturePositionals (inlineSignature BLang)) (length args),
+    [A.Located _ (A.Positional v)] <- args =
+      nameArg v
+  | otherwise = Nothing
 
 {- | @[lang タグ: 散文]@ (docs/adr ADR 0187): the prose in a language span;
 a slot that is not one is G02038. With a wrong tag the prose stays,
@@ -347,7 +389,10 @@ evalInline ctx inHeading (A.Located sp i) = case i of
     case analyse en e of
       Just d -> report d >> pure []
       Nothing -> exprInline en e
-  A.Command n args slots -> prepareArgs args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
+  A.Command n args slots -> do
+    builtinKern <- callsBuiltinKern ctx n
+    let prepare = if builtinKern then expandArgs else prepareArgs
+    prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
   where
     exprInline en e =
       -- a function of a .emet runs at S0 alone, and doc is no value there (docs/adr/0162)
@@ -418,7 +463,7 @@ evalCommand ctx inHeading sp (A.Located nsp name) args slots
   | Just (ns, n) <- splitNamespace name = functionInline ctx inHeading sp nsp ns n args slots
   | otherwise =
       -- an inline command listed by @import (root ADR 0451)
-      listedFunction InlineSpace name >>= maybe (unknownName ctx name (diagnostic "G02022" Error nsp ("未知のコマンドです: " <> name)) >> pure []) listed
+      listedFunction InlineSpace name >>= maybe (pure []) listed
   where
     parsed = parseBuiltin name
     listed = \case
@@ -442,9 +487,47 @@ after G02014 for a reference in a heading.
 -}
 builtin :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtin ctx inHeading sp b args slots
-  | inHeading && b `elem` [BRefNumber, BRefTitle, BRefPage] = err "G02014" sp "見出しの中では相互参照を使えません" >> pure []
-  | takesNoSlot b && not (null slots) = err "G02038" sp (builtinName b <> " は散文スロットを取りません") >> pure []
+  | inHeading && builtinBlockedInHeading b = err "G02014" sp "見出しの中では相互参照を使えません" >> pure []
+  | takesNoSlot b, Just d <- builtinSlotDiagnostic sp b args (length slots) = report d >> pure []
   | otherwise = builtinWith ctx inHeading sp b args slots
+
+builtinBlockedInHeading :: BuiltinInline -> Bool
+builtinBlockedInHeading b = b `elem` [BRefNumber, BRefTitle, BRefPage]
+
+-- | The independent structural checks for a source-level inline call.
+builtinInlineCall :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Int -> [Diagnostic]
+builtinInlineCall sp b args slots =
+  maybe [] pure (builtinSlotDiagnostic sp b args slots)
+    <> [d | null (spreadsOf args), Just d <- [builtinInlineArgument sp b args]]
+
+builtinSlotDiagnostic :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Int -> Maybe Diagnostic
+builtinSlotDiagnostic sp b args count = case signatureSlots (inlineSignature b) of
+  NoSlots | takesNoSlot b && count /= 0 -> bad (name <> " は散文スロットを取りません")
+  OneSlot | b /= BDistribute && count /= 1 -> bad (name <> " には散文スロットが一つ必要です")
+  OptionalSlot | count > 1 -> bad "link の散文スロットは一つまでです"
+  OneOrMoreSlots | count == 0 || not (null args) && null (spreadsOf args) -> bad "cites は引数を取らず、各スロットに単一キーの cite を一つずつ書きます"
+  NamedNoteSlot
+    | count > 0 && any ordinary args -> bad (name <> " は名前を書くと散文スロットを取りません")
+    | count > 1 -> bad (name <> " には散文スロットが一つ必要です")
+  _ -> Nothing
+  where
+    name = builtinName b
+    bad = Just . diagnostic "G02038" Error sp
+    ordinary (A.Located _ a) = case a of
+      A.Positional _ -> True
+      A.Keyword (A.Located _ key) _ -> key /= "label"
+      _ -> False
+
+builtinInlineArgument :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Maybe Diagnostic
+builtinInlineArgument sp b args
+  | b == BLang && isNothing (langArgument args) = bad "G02131" "lang には言語のタグを一つ書きます"
+  | not (acceptsPositionals (signaturePositionals (inlineSignature b)) (length args)) = case b of
+      BShy -> bad "G02152" "shy は引数を取りません。[shy] とだけ書きます"
+      BFill -> bad "G02301" "fill は引数を取りません"
+      _ -> Nothing
+  | otherwise = Nothing
+  where
+    bad code = Just . diagnostic code Error sp
 
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do
@@ -457,13 +540,13 @@ builtinWith ctx inHeading sp b args slots = do
           else err "G02040" sp (builtinName b <> " の中身は地の文に限ります") >> pure []
       isPlain Text {} = True
       isPlain _ = False
-      oneSlot k = case slots of
-        [s] -> evalInlines ctx inHeading s >>= k
-        _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
+      oneSlot = oneSlotIn ""
       -- the slot of a place that takes no [fill] nor [distribute] (root ADR 0491)
-      oneSlotIn place k = case slots of
-        [s] -> evalInlines ctx inHeading s >>= withoutFill place >>= k
-        _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
+      oneSlotIn place k = case builtinSlotDiagnostic sp b args (length slots) of
+        Just d -> report d >> pure []
+        Nothing -> case slots of
+          [s] -> evalInlines ctx inHeading s >>= (if T.null place then pure else withoutFill place) >>= k
+          _ -> pure []
   case b of
     -- the built-in character styles (docs/adr ADR 0005)
     BStrong -> oneSlot (pure . pure . CharStyle sp "strong")
@@ -551,18 +634,18 @@ builtinWith ctx inHeading sp b args slots = do
     BCites -> cites ctx inHeading sp args slots
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
+    BKern -> kern sp args slots
     BLink -> link ctx inHeading sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
-    BShy -> case args of
-      [] -> pure [Text sp "\xAD"]
-      _ -> err "G02152" sp "shy は引数を取りません。[shy] とだけ書きます" >> pure []
+    BShy -> marker (Text sp "\xAD")
     -- a space in the line that stretches without bound (root ADR 0491)
-    BFill -> case args of
-      [] -> pure [Fill sp]
-      _ -> err "G02301" sp "fill は引数を取りません" >> pure []
+    BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
   where
+    marker out = case builtinInlineArgument sp b args of
+      Just d -> report d >> pure []
+      Nothing -> pure [out]
     refTo k = \case
       [v] | validLabel (argText v) -> pure [Ref sp k (argText v)]
       _ -> err "G02026" sp "参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> pure []
@@ -598,6 +681,42 @@ aki sp args slots = case (args, slots) of
     akiInInt64 = \case
       AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
       AkiAbs x -> inInt64 (unSp x)
+
+-- | An import and a plugin can each override the built-in command.
+callsBuiltinKern :: EvalContext -> A.Located A.Name -> M Bool
+callsBuiltinKern ctx (A.Located _ name)
+  | name == "kern",
+    Map.notMember BKern (phOverrides (ctxPlugins ctx)) =
+      gets (Map.notMember (InlineSpace, name) . stListedFns)
+  | otherwise = pure False
+
+kernKeywordDiagnostic :: SrcSpan -> Text -> Diagnostic
+kernKeywordDiagnostic ksp key = diagnostic "G02339" Error ksp ("kern に指定できないキーワード引数です: " <> key)
+
+-- | One decimal in zw, or the literal 0 (root ADR 0551).
+kern :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+kern sp args slots = do
+  -- The static pass reports explicit keys. A key coming from a spread
+  -- has the span of that argument (root ADR 0545).
+  mapM_ report [kernKeywordDiagnostic ksp key | (asp, ksp, key) <- unwanted, asp == ksp]
+  case ([v | A.Located _ (A.Positional v) <- args], slots) of
+    ([A.Word text], [])
+      | Just q <- amount text,
+        inInt64 (numerator q),
+        inInt64 (denominator q) ->
+          pure [Kern sp q | null unwanted]
+    _ -> err "G02340" sp "kern には符号付きの zw の十進数か単位のない 0 を一つ書きます。散文スロットは使えません" >> pure []
+  where
+    unwanted = [(asp, ksp, key) | A.Located asp (A.Keyword (A.Located ksp key) _) <- args]
+    amount "0" = Just 0
+    amount t = do
+      decimal <- T.stripSuffix "zw" t
+      let numeric = T.all (\c -> isDigit c || c == '.')
+      case T.uncons decimal of
+        Just ('+', unsigned) | numeric unsigned -> A.numberWord unsigned
+        Just ('-', unsigned) | numeric unsigned -> A.numberWord decimal
+        _ | numeric decimal -> A.numberWord decimal
+        _ -> Nothing
 
 {- | @[link "URL": 文字]@ (docs/adr ADR 0182): one positional argument, a
 string literal or an expression of a string, and no keyword argument;
@@ -802,7 +921,7 @@ ruby ctx sp args slots = do
   -- no [fill] nor [distribute] in the base (root ADR 0491)
   base <- case slots of
     [s] ->
-      evalInlines ctx False s >>= withoutFill "ルビの親文字" >>= \xs -> case traverse noRuby xs of
+      evalInlines ctx False s >>= withoutFill "ルビの親文字" >>= withoutRubyKerns >>= \xs -> case traverse noRuby xs of
         Nothing -> err "G02016" sp "ルビの中にルビは入れられません" >> pure Nothing
         b -> pure b
     _ -> pure Nothing
@@ -812,9 +931,24 @@ ruby ctx sp args slots = do
   where
     -- a reading as prose: text and kenten, without [fill] nor [distribute]
     readingOf asp v =
-      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= \xs -> case rubyReading xs of
+      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= withoutRubyKerns >>= \xs -> case rubyReading xs of
         Nothing -> err "G02043" asp "ルビの読みは地の文に限ります" >> pure Nothing
         r -> pure r
+
+{- | A reading has no inline IR, so report the forbidden kern before
+turning it into text. Use the same rule for the base (root ADR 0551).
+-}
+withoutRubyKerns :: [Inline] -> M [Inline]
+withoutRubyKerns = fmap concat . mapM one
+  where
+    one = \case
+      Kern sp _ -> err "G02341" sp "kern は同じ段落で隣り合う二文字の境界に書きます" >> pure []
+      Kenten sp sh xs -> pure . Kenten sp sh <$> withoutRubyKerns xs
+      Color sp c xs -> pure . Color sp c <$> withoutRubyKerns xs
+      CharStyle sp n xs -> pure . CharStyle sp n <$> withoutRubyKerns xs
+      Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
+      Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
+      x -> pure [x]
 
 {- | The value of an argument as prose (root ADR 0511): a word and a string
 are text, a command and an expression themselves.
@@ -902,9 +1036,10 @@ the wrong type is G02111 or G02112 at the spread; then, as for an error of
 its expression, Nothing: the command is not run.
 -}
 prepareArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
-prepareArgs args = do
-  spread <- mapM one args
-  traverse (uniqueKeys . concat) (sequence spread)
+prepareArgs args = expandArgs args >>= traverse uniqueKeys
+
+expandArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+expandArgs args = fmap concat . sequence <$> mapM one args
   where
     one la@(A.Located asp a) = case a of
       A.SplatPositional e -> withValue e $ \case

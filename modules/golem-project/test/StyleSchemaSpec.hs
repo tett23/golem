@@ -76,6 +76,7 @@ required here k = case here of
   ["page", "grid", "position"] -> [("top", Text "10mm"), ("gutter", Text "10mm")]
   ["aki-sets", _, "rules", _] -> [("before", Text "opening"), ("after", Text "closing"), ("optimum", Text "四分")]
   ["paragraph-styles", _, "regex-styles", _] -> [("pattern", Text "x"), ("style", Text "bold")]
+  ["fonts", _, "unicode-fonts", "[]"] -> [("match", List [Text "gc=P"]), ("font", Text "punctuation.otf")]
   ["composition", "expansion"] -> [("limit", Integer 1), ("step", Integer 1)]
   ["sidenotes"] -> [("width", Text "10mm"), ("gap", Text "1mm")]
   ["masters", _, "running-head"] ->
@@ -120,6 +121,7 @@ sample here node = case (reverse here, node) of
   ("numbers" : "lists" : _, _) -> List [Text "{n}"]
   -- an OpenType feature (docs/adr/0268)
   ("features" : _, _) -> List [Text "smcp"]
+  ("match" : "[]" : "unicode-fonts" : _, _) -> List [Text "gc=P"]
   -- the path data of a text frame (root ADR 0438)
   ("path" : _ : "frames" : _, _) -> Text "M 0 0 L 1 0 L 1 1 Z"
   -- the path data of a path (root ADR 0525)

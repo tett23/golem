@@ -67,6 +67,7 @@ import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
+import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
 import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn)
@@ -445,7 +446,8 @@ data Ctx = Ctx
     cPageBreaks :: Map SrcSpan [(Int, Text, Text)],
     cDocumentIndex :: Int,
     -- | only top-level paragraphs receive drop caps (root ADR 0465)
-    cDropAllowed :: Bool
+    cDropAllowed :: Bool,
+    cImageAliases :: Map Text Text
   }
 
 {- | Where the notes of a page go (golem-driver ADR 0026): the file whose
@@ -491,30 +493,35 @@ renderHtml cfg ft book = renderSite HtmlSyntax cfg ft book Map.empty
 renderSite :: Syntax -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> XhtmlSite
 renderSite syntax cfg ft book pageBreaks =
   XhtmlSite
-    { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- pageTrees cfg ft book pageBreaks],
+    { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- trees],
       siteCss = css cfg book,
       siteAssets =
         sortOn fst
           $ Map.toList
           $ Map.fromList
-          $ [(T.unpack (webOutput f), T.unpack (webSource f)) | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+          $ images
             -- the fonts only when the site embeds them (docs/adr/0423)
             <> [(fontOut p, p) | hcEmbedFonts cfg, (ja, la) <- Map.elems (hcFonts cfg), Just p <- [ja, la]]
             -- and their license documents beside them (root ADR 0433)
             <> [(fontOut p, p) | hcEmbedFonts cfg, p <- hcFontLicenses cfg],
       siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg])
     }
+  where
+    (trees, images) = pageTrees cfg ft book pageBreaks
 
-{- | The tree of the page of each document, after its doctype: the same
+{- | The trees and figure assets of the page of each document, after its doctype: the same
 for HTML and EPUB, which write it in their syntaxes (root ADR 0432).
 -}
-pageTrees :: HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> [(FileId, [Node])]
+pageTrees :: HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> ([(FileId, [Node])], [(FilePath, FilePath)])
 pageTrees cfg ft book pageBreaks =
-  [ (fid, page cfg ft book pageBreaks notes endnotes docIndex d)
-  | chapter <- indexedChapters,
-    (((docIndex, d@(Document fid _)), notes), (_, endnotes)) <- zip (chapterNotes documentNotes chapter) (chapterNotes documentEndnotes chapter)
-  ]
+  ( [ (fid, page aliases cfg ft book pageBreaks notes endnotes docIndex d)
+    | chapter <- indexedChapters,
+      (((docIndex, d@(Document fid _)), notes), (_, endnotes)) <- zip (chapterNotes documentNotes chapter) (chapterNotes documentEndnotes chapter)
+    ],
+    [(T.unpack (webOutput source), T.unpack source) | source <- Map.elems aliases]
+  )
   where
+    aliases = imageAliases book
     indexedChapters = snd (mapAccumL (\k ds -> (k + length ds, zip [k ..] ds)) 0 (bookChapters book))
 
 -- | The file that HTML and EPUB copy for a figure: its @web@ image, or the figure itself.
@@ -524,8 +531,26 @@ webSource f = fromMaybe (figSource f) (figWeb f)
 {- | Where HTML and EPUB put that file: its own path, or for an image a
 plugin made, images/golem-plugin/<SHA-256>.<extension> (docs/adr/0123).
 -}
-webOutput :: Figure -> Text
-webOutput f = fromMaybe (webSource f) (pluginImageOutput (webSource f))
+webOutput :: Text -> Text
+webOutput source = fromMaybe source (pluginImageOutput source)
+
+-- | The first source in book order wins for files with the same SHA-256.
+imageAliases :: Book -> Map Text Text
+imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
+  where
+    sources = [webSource f | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs]
+    add maps@(hashes, aliases) source
+      | Map.member source aliases = maps
+      | Just bytes <- Map.lookup source (bookImages book) =
+          let digest = sha256 bytes
+              first = Map.findWithDefault source digest hashes
+           in (Map.insert digest first hashes, Map.insert source first aliases)
+      | otherwise = (hashes, Map.insert source source aliases)
+
+imagePath :: Ctx -> Figure -> FilePath
+imagePath c f = T.unpack (webOutput (Map.findWithDefault source source (cImageAliases c)))
+  where
+    source = webSource f
 
 fontOut :: FilePath -> FilePath
 fontOut p = "fonts" </> takeFileName p
@@ -575,13 +600,13 @@ mapFirstAttr name f = \case
 writesNothing :: [Node] -> Bool
 writesNothing = T.null . M.writeNodes XhtmlSyntax
 
-page :: HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> ChapterNotes -> ChapterNotes -> Int -> Document -> [Node]
-page cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
+page :: Map Text Text -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> ChapterNotes -> ChapterNotes -> Int -> Document -> [Node]
+page aliases cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
   let here = pageBase ft fid
       local = Map.lookup fid (hcLocalStyles cfg)
       anonymous = Map.union (Map.findWithDefault Map.empty fid (hcLocalAnonymousStyles cfg)) (hcAnonymousStyles cfg)
       numbered = Map.fromList [(r, (n, Map.lookup r anonymous)) | (r, n) <- Map.toList (anonymousStyleNumbers book)]
-      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True
+      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases
       -- a page with styles of its own has the class of its position (docs/adr ADR 0014)
       classes = ["vertical" | hcVertical cfg] <> ["file-" <> tshow n | Just _ <- [local], (n, Document fid' _) <- zip [1 :: Int ..] (bookDocs book), fid' == fid]
       body = topBlocks c bs <> notesSection c <> endnotesSection c
@@ -901,7 +926,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         -- no figcaption without a number and a caption (docs/adr/0200)
         (position, captionStyle) = figureCaptionStyle (cCfg c) (figPlacement f)
         figcaption = if writesNothing (concat [concat ls | CaptionPara _ ls <- paras]) then [] else [el "figcaption" captionStyle (captionNodes c paras), nl]
-        image = [el "img" ([("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
+        image = [el "img" ([("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] <> figureWidthStyle (hcVertical (cCfg c)) (figWidth f)) [], nl]
         -- the caption before the image, or beside it along the lines (root ADR 0509)
         (inner, figureStyle) = case position of
           FigCaptionAbove -> (figcaption <> image, [])
@@ -935,7 +960,7 @@ blockHtml c (Block sp lbl blang body) = case body of
     Nothing -> []
   {- a frame of a figure holds its image with its alt, without a figure, a
   caption or a fitting (root ADR 0527) -}
-  FrameBlock name [Block _ _ _ (FigureBlock f)] -> [el "aside" [("class", "frame frame-" <> name)] [nl, el "img" [("src", relLink (cHere c) (T.unpack (webOutput f))), ("alt", figAlt f)] [], nl], nl]
+  FrameBlock name [Block _ _ _ (FigureBlock f)] -> [el "aside" [("class", "frame frame-" <> name)] [nl, el "img" [("src", relLink (cHere c) (imagePath c f)), ("alt", figAlt f)] [], nl], nl]
   -- a text frame at the place of the command; its position and shape are for the PDF only (root ADR 0438)
   FrameBlock name bs -> [el "aside" [("class", "frame frame-" <> name)] (nl : concatMap (block c {cDropAllowed = False}) bs), nl]
   -- a path of the manuscript is for the PDF only (root ADR 0525)
@@ -1466,6 +1491,7 @@ inlineBody c = \case
   ProofComment _ t -> [el "span" [("class", "proof")] [textOf t] | hcDev (cCfg c)]
   LineBreak _ -> [el "br" [] []]
   -- an empty span with a margin; word joiners keep the line from breaking around it (docs/adr ADR 0019)
+  Kern {} -> []
   Aki _ a -> [CharRef 0x2060, el "span" [("class", "aki"), ("style", "margin-inline-start: " <> akiLength a)] [], CharRef 0x2060]
   -- the URL as written: an IRI is a valid href (docs/adr ADR 0182)
   Link _ u xs -> [el "a" [("href", u)] (inlines c {cInLink = True} xs)]

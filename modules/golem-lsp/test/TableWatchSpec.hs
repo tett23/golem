@@ -72,15 +72,17 @@ tableWatchTests =
         codesOf ws "data/x.csv" @?= ["G02154"],
       testCase "the table files to watch, and which notifications re-evaluate" $ withTableProject $ \dir -> do
         ws <- openWorkspace dir
-        tablesToWatch ws @?= Set.fromList ["data/x.csv", "data/x.tsv", "manifest.toml"]
+        tablesToWatch ws @?= Set.fromList ["data/x.csv", "data/x.tsv", "manifest.toml", "style.toml"]
         tableFilesChanged ws {wsWatchedTables = tablesToWatch ws} ["data/x.tsv"] @?= True
         tableFilesChanged ws {wsWatchedTables = tablesToWatch ws} ["data/y.tsv", "a.gm"] @?= False
         open <- updateFile ws "data/x.tsv" "a\tb\nc\n"
-        tableFilesChanged open {wsWatchedTables = tablesToWatch ws} ["data/x.tsv"] @?= False,
+        tableFilesChanged open {wsWatchedTables = tablesToWatch ws} ["data/x.tsv"] @?= False
+        styleOpen <- updateFile ws "style.toml" ""
+        tableFilesChanged styleOpen {wsWatchedTables = tablesToWatch ws} ["style.toml"] @?= True,
       testCase "ADR 0343: only a positional table path is watched" $
         withProject [("a.gm", "@table data/p.tsv\n\n@table src=data/s.tsv\n"), ("data/p.tsv", "a\tb\n1\t2\n"), ("data/s.tsv", "a\tb\n1\t2\n")] $ \dir -> do
           ws <- openWorkspace dir
-          tablesToWatch ws @?= Set.fromList ["data/p.tsv", "manifest.toml"]
+          tablesToWatch ws @?= Set.fromList ["data/p.tsv", "manifest.toml", "style.toml"]
           tableFilesChanged ws {wsWatchedTables = tablesToWatch ws} ["data/s.tsv"] @?= False
           tableFilesChanged ws {wsWatchedTables = tablesToWatch ws} ["data/p.tsv"] @?= True,
       testCase "a client with dynamic registration watches the table files; a fixed file clears G02154" $ withTableProject $ \dir -> do
@@ -96,9 +98,9 @@ tableWatchTests =
           LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "本文。\n\n@table data/y.tsv\n"))]
           unchanged <- registrationsUntilDiagnostics dir "a.gm"
           pure (regs, cleared, afterSwitch, unchanged)
-        regs @?= ["data/x.csv", "data/x.tsv", "manifest.toml"]
+        regs @?= ["data/x.csv", "data/x.tsv", "manifest.toml", "style.toml"]
         cleared @?= []
-        afterSwitch @?= ["data/y.tsv", "manifest.toml"]
+        afterSwitch @?= ["data/y.tsv", "manifest.toml", "style.toml"]
         unchanged @?= 0,
       -- security audit 2026-10-18, C14: the name of a table file is not a glob
       testCase "a table file named with * and ? is watched as that file, not as a glob" $
@@ -107,14 +109,14 @@ tableWatchTests =
             _ <- waitDiagnostics dir "data/x*y?.tsv" (not . null)
             watched
           -- the pattern itself: a watcher that registers nothing fails too (docs/adr/0066)
-          regs @?= ["data/x[*]y[?].tsv", "manifest.toml"],
+          regs @?= ["data/x[*]y[?].tsv", "manifest.toml", "style.toml"],
       -- docs/adr/0161
       testCase "the files of [functions.requires] are watched, and creating a missing one publishes the diagnostics again" $
         withProject [("a.gm", "一。\n"), ("manifest.toml", manifest <> "\n[functions.requires]\nfile = [\"data/words.tsv\"]\n")] $ \dir -> do
           ws <- openWorkspace dir
           -- with the notice of no style.toml
           codesOf ws "manifest.toml" @?= ["G03102", "G03023"]
-          tablesToWatch ws @?= Set.fromList ["data/words.tsv", "manifest.toml"]
+          tablesToWatch ws @?= Set.fromList ["data/words.tsv", "manifest.toml", "style.toml"]
           cleared <- lspSession True dir $ do
             _ <- waitDiagnostics dir "manifest.toml" (elem "G03102")
             liftIO (createDirectoryIfMissing True (dir </> "data") >> BS.writeFile (dir </> "data/words.tsv") "a\tb\n")

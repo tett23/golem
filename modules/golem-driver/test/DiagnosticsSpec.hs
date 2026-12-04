@@ -1,5 +1,6 @@
 module DiagnosticsSpec (explainTests, noticeTests, projectDiagnosticTests, readingTests, evalDiagnosticTests, outputDiagnosticTests) where
 
+import Codec.Picture qualified as Image
 import Control.Monad (filterM, forM, forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -150,7 +151,10 @@ everyNoticeProjects =
         ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[composition]\nkeep-parts = \"page\"\n")),
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
-        <> fakeFontFiles
+        <> fakeFontFiles,
+    \extra ->
+      noticeProject extra "@nonumber\n@figure images/low.png width=72pt alt=\"low\"\n"
+        <> [("images/low.png", BS.toStrict (Image.encodePng (Image.generateImage (\_ _ -> 128 :: Image.Pixel8) 2 2)))]
   ]
   where
     -- five lines of 12 characters, a paragraph style with rules, and a zero indent of table (G03100)
@@ -254,6 +258,9 @@ noticeTests =
         assertBool (show (codesOf (nDiagnostics loud))) (length (nDiagnostics loud) > 1)
         drop (length (nDiagnostics loud) - 1) (codesOf (nDiagnostics loud)) @?= ["G07047"]
         [diagSeverity d | d <- nDiagnostics loud, diagSeverity d /= Info] @?= replicate (length (nDiagnostics loud) - 1) Notice,
+      testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
+        n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
+        codesOf (nDiagnostics n) @?= ["G02022", "G02038"],
       testCase "--no-notices drops every notice and keeps the errors" $ do
         n <- buildNotified (noticeProject "" (noticeSource <> "\n[unknown: x]\n")) (\o -> o {optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022"]
@@ -721,7 +728,70 @@ pagesWith ls = [PageOut n 0 False [] [] l [] [] (ColumnSet 1 0 0 0) [] 10 [] [] 
 
 outputDiagnosticTests :: [TestTree]
 outputDiagnosticTests =
-  [ testCase "G07001 is at the top of style.toml, for the build and for golem check" $ do
+  [ testCase "root ADR 0516 I1, I4: source PDF settings are checked with a separate evaluation error" $ do
+      image <- tinyImage
+      let frameStyle = horizontalStyle <> "\n[frames.side]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"100pt\"\nheight = \"25pt\"\nwrap = \"around\"\n"
+          fitStyle = horizontalStyle <> "\n[paragraph-styles.title]\nfit-characters = 4\n"
+          nextFitStyle = fitStyle <> "\n[paragraph-styles.lead]\nnext-style = \"title\"\n"
+          cases =
+            [ ("G07026", figStyle horizontal2, wrapped "start" "4zw"),
+              ("G07032", pdfStyle, "文[sidenote: 注]。\n"),
+              ("G07034", horizontalStyle, "文[sidenote: 注]。\n"),
+              ("G07034", horizontalStyle, "@caption [sidenote: 注]\n```text\ncode\n```\n"),
+              ("G07035", sidenoteStyle, "文[note: 本文[sidenote: 傍注]]。\n"),
+              ("G07035", figStyle sidenoteStyle, "@figure images/tiny.jpg alt=図\n  説明[sidenote: 傍注]。\n"),
+              ("G07137", frameStyle, "@frame side\n  一。\n"),
+              ("G07147", fitStyle, "@style title\n目[fill]次\n"),
+              ("G07147", nextFitStyle, "@style lead\n序文\n\n目[fill]次\n"),
+              ("G07045", horizontalStyle, "[ruby かん: [kenten: 漢]]\n")
+            ]
+      forM_ cases $ \(code, style, src) ->
+        withSystemTempDirectory "golem-pdf-static" $ \tmp -> do
+          writeProject tmp miniManifest style ("[= missing]\n\n" <> src) image
+          forM_ [False, True] $ \checkOnly -> do
+            let opts = (defaultOptions tmp) {optCheckOnly = checkOnly, optFonts = fakeProvider}
+            pdf <- build opts {optTargets = Just [TargetPdf]}
+            html <- build opts {optTargets = Just [TargetHtml]}
+            let codesFor want = filter (== want) . codesOf . brDiagnostics
+            codesFor "G02002" pdf @?= ["G02002"]
+            codesFor code pdf @?= [code]
+            codesFor code html @?= [],
+    testCase "root ADR 0516 I2, I3, I5: PDF output checks source and generated notes once and still writes HTML and EPUB"
+      $ forM_
+        [ ("文[sidenote: 注]。\n", False),
+          ("@import f.emet * as f\n\n文[f.mark]。\n", True)
+        ]
+      $ \(source, generated) ->
+        withSystemTempDirectory "golem-pdf-static-web" $ \tmp -> do
+          let emet = [("f.emet", TE.encodeUtf8 "pub inline mark :: Inlines\nmark = [Inline.Sidenote [Block.Paragraph Nothing [Inline.Text \"注\"]]]\n") | generated]
+          writeProject tmp (miniManifest <> "\n[targets.html]\n\n[targets.epub]\n") pdfStyle source emet
+          let opts = (defaultOptions tmp) {optFonts = fakeProvider}
+              codes = map diagCode . filter (\d -> diagCode d == DiagnosticCode "G07032") . brDiagnostics
+          checked <- build opts {optCheckOnly = True}
+          codes checked @?= [DiagnosticCode "G07032" | not generated]
+          built <- build opts
+          map diagCode (filter isError (brDiagnostics built)) @?= [DiagnosticCode "G07032"]
+          forM_ [".html", ".epub"] $ \ext ->
+            assertBool (show (brWritten built)) (any (ext `isSuffixOf`) (brWritten built)),
+    testCase "root ADR 0516 I3, I5: a wrapped figure has the same single PDF diagnostic in build and check" $
+      withSystemTempDirectory "golem-pdf-static-figure" $ \tmp -> do
+        image <- tinyImage
+        writeProject tmp miniManifest (figStyle horizontal2) (wrapped "start" "4zw") image
+        let opts = (defaultOptions tmp) {optFonts = fakeProvider}
+            sites = map diagSpan . filter ((== DiagnosticCode "G07026") . diagCode) . brDiagnostics
+        checked <- build opts {optCheckOnly = True}
+        built <- build opts
+        length (sites checked) @?= 1
+        sites built @?= sites checked,
+    testCase "root ADR 0516 I6: PDF/A without an intent is diagnosed even when evaluation fails" $
+      withSystemTempDirectory "golem-pdfa-static" $ \tmp -> do
+        let manifest = miniManifest <> "pdfa = \"2a\"\n"
+        writeProject tmp manifest horizontalStyle "[= missing]\n" []
+        forM_ [False, True] $ \checkOnly -> do
+          r <- build (defaultOptions tmp) {optCheckOnly = checkOnly, optFonts = fakeProvider}
+          let sites = [(spanFile sp, spanStart sp) | d <- brDiagnostics r, diagCode d == DiagnosticCode "G03113", let sp = diagSpan d]
+          sites @?= [(FileId 0, BS.length (fst (BC.breakSubstring "\"2a\"" manifest)))],
+    testCase "G07001 is at the top of style.toml, for the build and for golem check" $ do
       let noGrid = "[page]\nsize = \"A5\"\n" <> fakeBody
       b <- buildMarksFiles id (Just noGrid) fakeFontFiles
       map diagMessage (ofCode "G07001" b) @?= ["style.toml に [page.grid] がないため、版面を計算できません"]

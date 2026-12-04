@@ -9,6 +9,12 @@ module Golem.Eval.Builtin
     builtinName,
     parseBuiltin,
     takesNoSlot,
+    CommandSignature (..),
+    Arguments (..),
+    ProseSlots (..),
+    acceptsPositionals,
+    inlineSignature,
+    blockSignature,
     PluginCommandName,
     pluginCommandName,
     unPluginCommandName,
@@ -21,9 +27,14 @@ module Golem.Eval.Builtin
   )
 where
 
+import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
+import Golem.Doc.IR (locatorLabelName)
+import Golem.Parser.SourceSettings (sourceKeys)
+import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
 
 {- | A built-in inline command. A plugin (overrides) or a name listed by
 @import may override each of them (root ADR 0471).
@@ -52,6 +63,7 @@ data BuiltinInline
   | BCite
   | BCites
   | BAki
+  | BKern
   | -- | a link to an external URL (docs/adr ADR 0182)
     BLink
   | -- | a language span (docs/adr ADR 0187)
@@ -92,6 +104,7 @@ builtinName = \case
   BCite -> "cite"
   BCites -> "cites"
   BAki -> "aki"
+  BKern -> "kern"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -105,42 +118,68 @@ parseBuiltin n = Map.lookup n byName
 byName :: Map Text BuiltinInline
 byName = Map.fromList [(builtinName b, b) | b <- allBuiltins]
 
--- | Commands that take no prose slot (golem-eval ADR 0003).
+-- | Roles of the positional arguments, in their written order.
+data Arguments = Arguments [Text] [Text] (Maybe Text)
+  deriving stock (Eq, Show)
+
+data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteSlot
+  deriving stock (Eq, Show)
+
+data CommandSignature = CommandSignature
+  { signaturePositionals :: !Arguments,
+    signatureKeywords :: ![Text],
+    signatureSlots :: !ProseSlots,
+    signatureBody :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+acceptsPositionals :: Arguments -> Int -> Bool
+acceptsPositionals (Arguments required optional rest) count =
+  count >= length required && (count <= length required + length optional || isJust rest)
+
+-- | Commands with a G02038 for a supplied slot before inspecting arguments.
 takesNoSlot :: BuiltinInline -> Bool
-takesNoSlot = \case
-  BStrong -> False
-  BBold -> False
-  BItalic -> False
-  BCode -> False
-  BRuby -> False
-  BKenten -> False
-  BColor -> False
-  BStyle -> False
-  BWarichu -> False
-  BUpright -> False
-  BTcy -> False
-  BNumberText -> True
-  BRefNumber -> True
-  BRefTitle -> True
-  BRefPage -> True
-  BNote -> False
-  BSidenote -> False
-  BEndnote -> False
-  BIndex -> False
-  BCite -> True
-  BCites -> False
-  -- [aki] reports a slot as G02055 itself (docs/adr ADR 0019)
-  BAki -> False
-  -- the prose slot of [link] may be left out (docs/adr ADR 0182)
-  BLink -> False
-  -- [lang] reports a slot that is not one as G02038 itself (docs/adr ADR 0187)
-  BLang -> False
-  -- docs/adr ADR 0272
-  BShy -> True
-  -- root ADR 0491
-  BFill -> True
-  -- [distribute] reports a slot that is not one phrase as G02302 itself (root ADR 0491)
-  BDistribute -> False
+takesNoSlot command = command `notElem` [BAki, BKern] && signatureSlots (inlineSignature command) == NoSlots
+
+-- | The signature of each built-in inline command (root ADR 0515).
+inlineSignature :: BuiltinInline -> CommandSignature
+inlineSignature = \case
+  BStrong -> plain
+  BBold -> plain
+  BItalic -> plain
+  BCode -> plain
+  BRuby -> signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot
+  BKenten -> signature none ["shape"] OneSlot
+  BColor -> signature (one "swatch") [] OneSlot
+  BStyle -> signature (one "style") [] OneSlot
+  BWarichu -> plain
+  BUpright -> plain
+  BTcy -> plain
+  BNumberText -> signature (one "number") ["style"] NoSlots
+  BRefNumber -> reference
+  BRefTitle -> reference
+  BRefPage -> reference
+  BNote -> note
+  BSidenote -> signature none ["label"] OneSlot
+  BEndnote -> note
+  BIndex -> signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot
+  BCite -> signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots
+  BCites -> signature none [] OneOrMoreSlots
+  BAki -> signature (one "amount") [] NoSlots
+  BKern -> signature (one "amount") [] NoSlots
+  BLink -> signature (one "url") [] OptionalSlot
+  BLang -> signature (one "tag") [] OneSlot
+  BShy -> signature none [] NoSlots
+  BFill -> signature none [] NoSlots
+  BDistribute -> signature (one "width") [] OneSlot
+  where
+    signature positionals keywords slots = CommandSignature positionals keywords slots False
+    none = Arguments [] [] Nothing
+    one role = Arguments [role] [] Nothing
+    plain = signature none [] OneSlot
+    reference = signature (one "label") [] NoSlots
+    note = signature (Arguments [] ["name"] Nothing) ["label"] NamedNoteSlot
+    citationKeywords = map locatorLabelName [minBound .. maxBound] <> ["prefix", "suffix", "form"]
 
 -- | The name of a plugin command that is not a built-in one.
 newtype PluginCommandName = PluginCommandName Text
@@ -255,3 +294,55 @@ fixedBlockCommands =
     -- root ADR 0438
     "frame"
   ]
+
+-- | The source-level signatures of block commands (root ADR 0515).
+blockSignature :: Text -> Maybe CommandSignature
+blockSignature name = Map.lookup name blockSignatures
+
+blockSignatures :: Map Text CommandSignature
+blockSignatures =
+  Map.fromList
+    [ ("toc", keywords ["depth"]),
+      ("index", noArguments),
+      ("bibliography", noArguments),
+      ("printings", noArguments),
+      ("separator", required "name"),
+      ("page-break", optional "side"),
+      ("column-break", noArguments),
+      ("no-page-break", optional "lines"),
+      ("need-lines", required "lines"),
+      ("page-lines", required "adjustment"),
+      ("blank-line", optional "lines"),
+      ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]),
+      ("table", withKeywords (required "path") ["format", "align", "cells"]),
+      ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts"]),
+      ("style", body (required "name") (filter (/= "based-on") paraStyleKeys)),
+      ("lang", body (required "tag") []),
+      ("note", body (required "name") []),
+      ("endnote", body (required "name") []),
+      ("path", keywords ["d", "unit", "x-from"]),
+      ("master", required "name"),
+      ("import", signature (Arguments ["path", "import"] [] (Just "import"))),
+      ("set", signature (Arguments ["name", "value"] [] Nothing)),
+      ("channel", withKeywords (required "name") ["style"]),
+      ("manifest", keywords (map fst sourceKeys)),
+      ("style-def", withKeywords (signature (Arguments ["kind", "name"] [] Nothing)) (nub (charStyleKeys <> paraStyleKeys <> regexStyleKeys))),
+      ("hyphenation-exceptions", signature (Arguments ["language", "word"] [] (Just "word"))),
+      ("label", required "name"),
+      ("toc-title", required "title"),
+      ("number", required "number"),
+      ("nonumber", noArguments),
+      ("notoc", noArguments),
+      ("caption", required "caption"),
+      ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
+      ("table-style", required "name"),
+      ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
+    ]
+  where
+    signature positionals = CommandSignature positionals [] NoSlots False
+    noArguments = signature (Arguments [] [] Nothing)
+    required role = signature (Arguments [role] [] Nothing)
+    optional role = signature (Arguments [] [role] Nothing)
+    withKeywords sig keys = sig {signatureKeywords = keys}
+    keywords = withKeywords noArguments
+    body sig keys = sig {signatureBody = True, signatureKeywords = keys}

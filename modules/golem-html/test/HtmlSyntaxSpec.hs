@@ -409,6 +409,10 @@ htmlSyntaxTests =
       testCase "root ADR 0432 I3: the word joiners around an aki as &#x2060; in both" $ do
         let s = sampleNamed "aki"
         forM_ [allHtml s, allEpub s] $ \page -> assertBool (T.unpack page) ("前&#x2060;<span class=\"aki\" style=\"margin-inline-start: 0.5em\"></span>&#x2060;後" `T.isInfixOf` page),
+      testCase "root ADR 0551 I4: HTML and EPUB omit manual adjustments" $ do
+        let s = sample "inline-kern" $ bookOf [para 0 [txt "A", Kern (at 1) (-(1 / 20)), txt "V"]]
+        assertBool "HTML" (maybe False ("<p>AV</p>" `T.isInfixOf`) (lookup "a.html" (htmlPages s)))
+        assertBool "EPUB" (maybe False ("<p>AV</p>" `T.isInfixOf`) (lookup "a.xhtml" (epubPages s))),
       testCase "root ADR 0432 I4: a reference across chapters links .html in HTML and .xhtml in EPUB" $ do
         let s = sampleNamed "cross-chapter"
         assertBool "HTML" (maybe False ("<a href=\"chapters/b.html#second\">" `T.isInfixOf`) (lookup "a.html" (htmlPages s)))
@@ -422,7 +426,7 @@ htmlSyntaxTests =
         toHtmlText (writeDocument XhtmlSyntax [tree]) === writeDocument HtmlSyntax [tree],
       testCase "root ADR 0432 I2: the EPUB pages are the trees written in XHTML, whatever writes HTML" $
         forM_ samples $ \s -> do
-          let trees = pageTrees cfg0 ft (sBook s) (sBreaks s)
+          let (trees, _) = pageTrees cfg0 ft (sBook s) (sBreaks s)
               -- another writer of HTML in the place of the HTML syntax
               otherHtml = [(pagePathIn HtmlSyntax ft fid, T.pack (show t)) | (fid, t) <- trees]
           epubPages s @?= [(pagePathIn XhtmlSyntax ft fid, writeDocument XhtmlSyntax t) | (fid, t) <- trees]

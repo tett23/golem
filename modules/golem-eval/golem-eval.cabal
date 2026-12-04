@@ -26,6 +26,7 @@ library
     Golem.Eval.File.Text
     Golem.Eval.Functions
     Golem.Eval.Number
+    Golem.Eval.PdfStatic
     Golem.Eval.RegexStyle
     Golem.Eval.Settings
     Golem.Eval.Value

@@ -109,8 +109,8 @@ tests =
           )
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
-      testCase "root ADR 0471 I2: the added cites command is overridable with the existing commands, and master (root ADR 0530) and path (root ADR 0525)" $
-        length overridableInline + length overridableBlockCommands @?= 47,
+      testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), and path (root ADR 0525)" $
+        length overridableInline + length overridableBlockCommands @?= 48,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do

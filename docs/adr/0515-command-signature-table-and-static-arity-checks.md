@@ -1,6 +1,6 @@
 # ADR 0515: 組み込みのコマンドのシグネチャの表を作り、引数とスロットと本体の数を静的パスで確かめる
 
-Status: accepted-pending
+Status: superseded [{"part":"数え方と I1 の G02120 の件数","by":["docs/adr/0565-preserve-missing-positional-argument-diagnostics.md"],"kind":"replace"}]
 
 ## 文脈
 

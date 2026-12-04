@@ -19,6 +19,11 @@ data Diagnostic = Diagnostic
   }
 ```
 
+組み込みや Emet に解決したコマンドは、評価前の静的パスで引数の数、散文スロットの数、本体の有無を確かめる。
+引数を誤って書いた箇所に散文スロットの誤りもあれば、両方を報告する。
+引数の展開で個数やキーワードが決まる場合は、評価で展開した後に確かめる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0515-command-signature-table-and-static-arity-checks.md]（root ADR 0515）]
+原稿から呼ぶ Emet コマンドでは、必須の位置引数が足りなければ、呼び出しの末尾に引数ごとの [code: G02120] を宣言順に出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0565-preserve-missing-positional-argument-diagnostics.md]（root ADR 0565）]
+
 ## 人が読む形式
 
 既定の形式は、一つの diagnostic につき、位置と重大度とコードとメッセージの行、原稿の該当の行の抜粋、関連する位置の行を書く。

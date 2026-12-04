@@ -428,6 +428,7 @@ valueTerm = \case
   VNil -> Right TNull
   VArray vs -> TList <$> mapM valueTerm vs
   VHash _ -> Left (BadOutput "ハッシュはプラグインに渡せません")
+  VContent _ -> Left (BadOutput "内容の変数はプラグインに渡せません")
   VRange a b -> Right (TMap [(TString "first", TInteger a), (TString "last", TInteger b)])
 
 {- | The CBOR of a command request (golem-doc.cddl @command-request@), with
@@ -754,6 +755,7 @@ inlineSpans = \case
   ProofComment s _ -> [s]
   LineBreak s -> [s]
   Aki s _ -> [s]
+  Kern s _ -> [s]
   Fill s -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)

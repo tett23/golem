@@ -7071,10 +7071,104 @@ package golem-emet
   flags: +debug-rts
 package golem-test-support
   flags: +debug-rts"
-# the packages of the suites are those whose tests call watchTests
-if [ "$(sh "$HERE/debug-rts.sh" suites | sed 's/:.*//' | sort -u)" = "$(cd "$HERE/../../modules" && grep -rlw --include='*.hs' watchTests ./*/test | cut -d/ -f2 | sort -u)" ]; then ok; else
-  ng "root ADR 0523: the suites of debug-rts.sh are in the packages whose tests call watchTests"
-fi
+# Each Cabal test-suite has its own entry point. Resolve its source dirs
+# from the suite and its common stanzas before checking that entry point.
+watchdog_targets() {
+  for cabal_file in "$1"/*/*.cabal; do
+    cabal_dir=${cabal_file%/*}
+    entries=$(awk '
+      function source_dirs(stanza,   fields, i, n, dirs) {
+        dirs = sources[stanza]
+        n = split(imports[stanza], fields, /[ ,\t]+/)
+        for (i = 1; i <= n; i++)
+          if (fields[i] != "") dirs = dirs " " source_dirs("common " fields[i])
+        return dirs
+      }
+      { sub(/[ \t]+--.*/, "") }
+      /^[ \t]*(--|$)/ { next }
+      /^[^ \t]/ {
+        stanza = tolower($1) " " $2
+        if (tolower($1) == "name:") package = $2
+        if (tolower($1) == "test-suite") suites[++count] = $2
+        next
+      }
+      {
+        line = $0
+        sub(/^[ \t]+/, "", line)
+        colon = index(line, ":")
+        if (!colon) next
+        field = tolower(substr(line, 1, colon - 1))
+        value = substr(line, colon + 1)
+        sub(/^[ \t]+/, "", value)
+        sub(/[ \t]+$/, "", value)
+        if (field == "main-is") {
+          gsub(/^"|"$/, "", value)
+          main[stanza] = value
+        }
+        if (field == "hs-source-dirs") sources[stanza] = sources[stanza] " " value
+        if (field == "import") imports[stanza] = imports[stanza] " " value
+      }
+      END {
+        for (i = 1; i <= count; i++) {
+          test = "test-suite " suites[i]
+          if (main[test] == "") continue
+          dirs = source_dirs(test)
+          gsub(/[,\t]/, " ", dirs)
+          print package ":test:" suites[i] "|" main[test] "|" dirs
+        }
+      }
+    ' "$cabal_file") || return 1
+    printf '%s\n' "$entries" | while IFS='|' read -r target entry dirs; do
+      [ -n "$entry" ] || continue
+      # Cabal defaults to the package directory without hs-source-dirs.
+      set -- $dirs
+      [ "$#" -gt 0 ] || set -- .
+      for dir do
+        source=$cabal_dir/$dir/$entry
+        [ -f "$source" ] || continue
+        # Consume the entire stream so that sed never writes to a closed pipe.
+        if grep -vE '^[[:space:]]*(--|import[[:space:]])' "$source" |
+          sed -E 's/"([^"\\]|\\.)*"//g; s/[[:space:]]+--.*$//' |
+          grep -E '(^|[^[:alnum:]_])watchTests([[:space:]($]|$)' >/dev/null; then
+          printf '%s\n' "$target"
+        fi
+        break
+      done
+    done
+  done
+}
+
+# The debug-RTS test suite runs the watchdog only in its child process.
+# Its inclusion is explicit, independently of how that child is built.
+nightly_targets() {
+  watched=$(watchdog_targets "$1") || return 1
+  printf '%s\n' "$watched" 'golem-test-support:test:golem-test-support-debug-rts-test' | LC_ALL=C sort -u
+}
+
+fixture "root ADR 0529 I1: find the nightly suites by their Cabal entry points" nightly_targets "$HERE/../../modules"
+run sh "$HERE/debug-rts.sh" suites
+expect "root ADR 0529 I1: the nightly list equals the watched suites and the thread-list suite" 0 "$(cat "$WORK/fixture.log")"
+
+mkdir -p "$D523/modules/p/tests"
+cat >"$D523/modules/p/p.cabal" <<'EOF'
+name: p
+common tests
+  hs-source-dirs: tests
+test-suite watched
+  import: tests
+  main-is: Main.hs
+test-suite import-only
+  import: tests
+  main-is: ImportOnly.hs
+test-suite new-watched
+  hs-source-dirs: tests
+  main-is: Main.hs
+EOF
+printf '%s\n' 'main = defaultMain (watchTests 300 tests)' >"$D523/modules/p/tests/Main.hs"
+printf '%s\n' 'import Golem.TestSupport.Watchdog (watchTests)' 'main = putStrLn "watchTests does not run"' >"$D523/modules/p/tests/ImportOnly.hs"
+run watchdog_targets "$D523/modules"
+expect "root ADR 0529 I1: an extra watched suite in the same package has its own target" 0 "p:test:watched
+p:test:new-watched"
 run sh "$HERE/debug-rts.sh" other
 expect "root ADR 0523: an unknown command" 2
 # stanzas: -debug of a component, of a common section that it imports, and
@@ -7147,6 +7241,8 @@ NIGHTLY=$HERE/../../.github/workflows/debug-rts-nightly.yml
 if [ -f "$NIGHTLY" ] && [ "$(awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on && /^  [a-z_]+:/ { sub(/^  /, ""); sub(/:.*/, ""); print }' "$NIGHTLY" | sort | tr '\n' ' ')" = "schedule workflow_dispatch " ]; then ok; else
   ng "root ADR 0523 I3: debug-rts-nightly.yml runs on schedule and workflow_dispatch alone"
 fi
+run grep -F 'cabal test --jobs=1 $(sh scripts/ci/debug-rts.sh suites)' "$NIGHTLY"
+expect "root ADR 0523: all debug RTS suites run one at a time" 0
 # the nightly workflow: the flag of debug-rts.sh, the check of the RTS
 # ways, no limit of the suites, both architectures, and the logs kept
 for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scripts/ci/debug-rts.sh check' 'SUITE_LIMITS: ""' 'runner: ubuntu-24.04' 'runner: ubuntu-24.04-arm' 'actions/upload-artifact@'; do
