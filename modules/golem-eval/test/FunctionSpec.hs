@@ -6,6 +6,7 @@ Haskell; golem-driver tests the ones of .emet.
 -}
 module FunctionSpec (tests) where
 
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -87,6 +88,15 @@ tests =
       testCase "a name the namespace has not is G02022, a block one G02009" $ do
         codesOf "[book.nothing]\n" @?= ["G02022"]
         codesOf "@book.nothing\n" @?= ["G02009"],
+      testCase "root ADR 0515 I1, I3: unknown keys and static types are separate from slots" $ do
+        sort (codesOf "[book.price 1 bogus=true: slot]\n") @?= ["G02119", "G02122"]
+        sort (codesOf "[book.price text: slot]\n") @?= ["G02121", "G02122"],
+      testCase "root ADR 0515 I1, I3: extra positional values do not hide a slot error" $
+        sort (codesOf "[book.price 1 2: slot]\n") @?= ["G02120", "G02122"],
+      testCase "root ADR 0515 I2: a dynamic argument type is still checked by evaluation" $
+        codesOf "[book.price [= \"not a number\"]]\n" @?= ["G02121"],
+      testCase "root ADR 0515 I1, I3: a body and an invalid argument are reported independently" $
+        sort (codesOf "@book.rule extra\n  本体\n") @?= ["G02120", "G02123"],
       testCase "keyword arguments take their defaults, and the values given" $ do
         texts "[book.price 1000]\n" @?= ["N1000TS円;"]
         texts "[book.price 1000 tax=false unit=\" 円\"]\n" @?= ["N1000FS 円;"]
