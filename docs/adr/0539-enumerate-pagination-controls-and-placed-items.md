@@ -1,6 +1,6 @@
 # ADR 0539: ページ分割の列挙に制御と配置の残りの要素を足す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

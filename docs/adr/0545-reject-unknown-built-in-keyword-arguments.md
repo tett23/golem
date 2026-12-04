@@ -1,6 +1,6 @@
 # ADR 0545: 組み込みのシグネチャに無いキーワード引数を報告する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0542: ブロックの種類でスタイルを解決する `@style` に統合する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

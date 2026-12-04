@@ -1,6 +1,6 @@
 # ADR 0541: 青空文庫のテキスト版を明示的に原稿へ変換する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

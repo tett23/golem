@@ -1,6 +1,6 @@
 # ADR 0535: 行の帯の区間の計算と列挙テストで重複する仕事を減らす
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

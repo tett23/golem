@@ -1,6 +1,6 @@
 # ADR 0536: tests-rest-b の重い処理を切り分けてプルリクエスト CI を短くする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

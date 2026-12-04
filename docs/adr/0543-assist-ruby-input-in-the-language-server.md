@@ -1,6 +1,6 @@
 # ADR 0543: LSP の補完とコードアクションでルビを入力する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

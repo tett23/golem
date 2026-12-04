@@ -1,6 +1,6 @@
 # ADR 0538: 絶対長の換算と見出しの丸めを整数の述語で検証する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

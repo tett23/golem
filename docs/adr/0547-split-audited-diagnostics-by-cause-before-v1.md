@@ -1,6 +1,6 @@
 # ADR 0547: 監査で見つかった diagnosticを原因別に v1.0.0 前に分ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

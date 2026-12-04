@@ -1,6 +1,6 @@
 # ADR 0546: 複数ファイルにまたがる静的な条件を評価前に確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

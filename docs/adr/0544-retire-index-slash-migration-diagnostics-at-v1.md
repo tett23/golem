@@ -1,6 +1,6 @@
 # ADR 0544: v1.0.0 で索引のスラッシュの移行用 diagnosticを外す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

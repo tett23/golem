@@ -1,6 +1,6 @@
 # ADR 0537: 書記素の内側と無効な位置でソース位置の変換を確かめる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
