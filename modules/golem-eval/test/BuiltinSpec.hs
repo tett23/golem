@@ -5,6 +5,7 @@ import Data.List (sort)
 import Data.Maybe (isJust)
 import Golem.Eval.Builtin
 import Golem.Eval.File.Context (builtinInlineCommands)
+import Support (baseCtx, diagCodeText, evalSource)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -12,7 +13,11 @@ tests :: TestTree
 tests =
   testGroup
     "built-in inline commands (docs/adr ADR 0027)"
-    [ testCase "root ADR 0380 I1: warichu and upright are built-in prose commands" $
+    [ testCase "root ADR 0514 I1, I4: a rejected prose slot still reports its unknown command" $
+        sort (map diagCodeText (fst (evalSource baseCtx "[cite key: [unknown]]\n"))) @?= ["G02022", "G02038"],
+      testCase "root ADR 0514 I1, I2: every unknown name is reported once" $
+        map diagCodeText (fst (evalSource baseCtx "@unknown\n\n[unknown] [unknown]\n")) @?= ["G02009", "G02022", "G02022"],
+      testCase "root ADR 0380 I1: warichu and upright are built-in prose commands" $
         assertBool "both commands are built in" (all (isJust . parseBuiltin) ["warichu", "upright"]),
       testCase "parseBuiltin is the inverse of builtinName" $
         [(b, parseBuiltin (builtinName b)) | b <- allBuiltins] @?= [(b, Just b) | b <- allBuiltins],

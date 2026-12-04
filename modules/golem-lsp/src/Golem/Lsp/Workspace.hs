@@ -253,9 +253,9 @@ updateFile ws0 path text = do
               res = evReevaluate e fid sf
               oldRes = Map.lookup fid (evResults e)
               unchanged =
-                summaryOf ast (Just res) == summaryOf (sfAst old) oldRes
-                  && not (hasErrors synDiags)
+                not (hasErrors synDiags)
                   && not (hasErrors (sfSyntaxDiagnostics old))
+                  && summaryOf ast (Just res) == summaryOf (sfAst old) oldRes
                   -- the files it reads are read again (golem-eval ADR 0004)
                   && assetRefs ast == assetRefs (sfAst old)
            in if unchanged

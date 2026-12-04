@@ -258,6 +258,9 @@ noticeTests =
         assertBool (show (codesOf (nDiagnostics loud))) (length (nDiagnostics loud) > 1)
         drop (length (nDiagnostics loud) - 1) (codesOf (nDiagnostics loud)) @?= ["G07047"]
         [diagSeverity d | d <- nDiagnostics loud, diagSeverity d /= Info] @?= replicate (length (nDiagnostics loud) - 1) Notice,
+      testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
+        n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
+        codesOf (nDiagnostics n) @?= ["G02022", "G02038"],
       testCase "--no-notices drops every notice and keeps the errors" $ do
         n <- buildNotified (noticeProject "" (noticeSource <> "\n[unknown: x]\n")) (\o -> o {optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022"]

@@ -169,12 +169,10 @@ functionArgs ctx sp name ps args = do
 functionInline :: EvalContext -> Bool -> SrcSpan -> SrcSpan -> Text -> Text -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 functionInline ctx inHeading sp nsp ns n args slots =
   functionNamespace "G02022" nsp ns qualified >>= \case
-    Left d -> unknownName ctx qualified d >> pure []
+    Left _ -> pure []
     Right (Unloaded why) -> unloadedCall why nsp qualified
     Right (Loaded fns) -> case Map.lookup n (fnInline fns) of
-      Nothing -> unknownName ctx qualified (diagnostic "G02022" Error nsp ("名前空間 " <> ns <> " にないインラインのコマンドです: " <> qualified <> blockHint)) >> pure []
-        where
-          blockHint = if Map.member n (fnBlock fns) then "（ブロックコマンドの @" <> qualified <> " はあります）" else ""
+      Nothing -> pure []
       Just f -> callInline ctx inHeading sp qualified f args slots
   where
     qualified = ns <> "." <> n
@@ -418,7 +416,7 @@ evalCommand ctx inHeading sp (A.Located nsp name) args slots
   | Just (ns, n) <- splitNamespace name = functionInline ctx inHeading sp nsp ns n args slots
   | otherwise =
       -- an inline command listed by @import (root ADR 0451)
-      listedFunction InlineSpace name >>= maybe (unknownName ctx name (diagnostic "G02022" Error nsp ("未知のコマンドです: " <> name)) >> pure []) listed
+      listedFunction InlineSpace name >>= maybe (pure []) listed
   where
     parsed = parseBuiltin name
     listed = \case

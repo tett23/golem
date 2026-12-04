@@ -2114,8 +2114,8 @@ dev では出力に残し、診断は出さない。
 プラグインの読み込みか検査に誤りがあるときは、プラグインがその名前のコマンドを持つかを決められないので、このコードでなく [G02282](#g02282) を出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `未知のブロックコマンドです: @<名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)、[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)
 
 ### 主な原因
 
@@ -2453,8 +2453,8 @@ number-text の引数が不正です
 プラグインの読み込みか検査に誤りがあるときは、プラグインがその名前のコマンドを持つかを決められないので、このコードでなく [G02282](#g02282) を出す（[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)）。
 
 - メッセージ: `未知のコマンドです: <名前>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[ADR 0027](adr/0027-exhaustive-command-dispatch-by-types.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[ADR 0027](adr/0027-exhaustive-command-dispatch-by-types.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)、[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)
 
 ### 主な原因
 

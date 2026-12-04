@@ -169,6 +169,6 @@ tests =
         unplaced "@import common/values.gm { price }\n@set price = 1\n" @?= unplaced "@set price = 1\n@import common/values.gm { price }\n",
       testCase "root ADR 0451 I8, root ADR 0461 I1: the names of a .emet that could not be loaded are not checked, and each call is G02279" $ do
         let unloaded = ctx {ctxFunctions = (ctxFunctions ctx) {ftUnloaded = True}}
-        codes unloaded "@import functions/book.emet { total, nothing, frame }\n\n[= total([1])][x 1]\n\n@word-table\n" @?= ["G02279", "G02022", "G02009"]
+        codes unloaded "@import functions/book.emet { total, nothing, frame }\n\n[= total([1])][x 1]\n\n@word-table\n" @?= ["G02022", "G02009", "G02279"]
         codes unloaded "@import functions/book.emet { total, x, word-table }\n\n[= total([1])][x 1]\n\n@word-table\n" @?= ["G02279", "G02279", "G02279"]
     ]

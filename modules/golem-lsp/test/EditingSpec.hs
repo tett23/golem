@@ -57,7 +57,15 @@ copyDir from to = do
 
 featureTests :: [TestTree]
 featureTests =
-  [ testCase "references of an imported variable from its definition include the namespaced uses" $ do
+  [ testCase "root ADR 0514 I1, I6: a syntax error in one file leaves static diagnostics in the other" $ do
+      ws0 <- openWorkspace root
+      ws1 <- updateFile ws0 "a.gm" "[cite key: [unknown]]\n"
+      ws2 <- updateFile ws1 "b.gm" "[strong: 閉じない\n"
+      filter (== "G02022") (errorsIn ws1 "a.gm") @?= ["G02022"]
+      filter (== "G02022") (errorsIn ws2 "a.gm") @?= ["G02022"]
+      ws3 <- updateFile ws2 "a.gm" "[unknown]\n\n[strong: 閉じない\n"
+      filter (== "G02022") (errorsIn ws3 "a.gm") @?= [],
+    testCase "references of an imported variable from its definition include the namespaced uses" $ do
       ws <- openWorkspace root
       map (slice ws) (references ws "common/values.gm" (at ws "common/values.gm" "version" 0))
         -- the name after the namespace, as the rename writes it (root ADR 0454 I1)
