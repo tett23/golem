@@ -866,7 +866,9 @@ resolveRename ws manifest style path off
   | Left NotAProjectName <- projectTarget = legacy
   | otherwise = projectTarget
   where
-    projectTarget = resolveProjectTarget ws path off
+    projectTarget = resolveProjectTarget active path off
+    active = ws {wsOverlay = foldr addSetting (wsOverlay ws) [("manifest.toml", manifest), ("style.toml", style)]}
+    addSetting (p, text) overlay = maybe overlay (\raw -> Map.insert p raw overlay) text
     legacy =
       case style of
         Just t -> case resolveLayoutTarget ws t path off >>= inside NotALayoutValue of
@@ -2121,7 +2123,7 @@ formatSlotOffsets token = go 0
         let at = off + BS.length (TE.encodeUtf8 pre)
          in case T.stripPrefix "{{" rest of
               Just after -> go (at + 2) after
-              Nothing -> [at + 5 | ("{" <> token <> "}") `T.isPrefixOf` rest] <> go (at + 1) (T.drop 1 rest)
+              Nothing -> [at + 1 | ("{" <> token <> "}") `T.isPrefixOf` rest] <> go (at + 1) (T.drop 1 rest)
 
 {- | The file an @import line of a variable file points at: through the
 import graph of the project (root ADR 0455), by the path as the line

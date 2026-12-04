@@ -100,9 +100,11 @@ featureTests =
       ws2 <- updateFile ws1 "style.toml" style
       ws <- updateFile ws2 "b.gm" chapter
       let off = at ws "b.gm" "price]" 1
-          editFiles = map (locPath . fst)
-      fmap (sortOn id . editFiles) (renameProjectName ws "b.gm" off "cost")
-        @?= Right ["b.gm", "b.gm", "manifest.toml", "style.toml", "style.toml"],
+          literal p = fromMaybe (textOf ws p) (settingsText ws p)
+          siteName (Location p a b, _) =
+            (p, TE.decodeUtf8 (BS.take (b - a) (BS.drop a (TE.encodeUtf8 (literal p)))))
+      fmap (sortOn id . map siteName) (renameProjectName ws "b.gm" off "cost")
+        @?= Right [("b.gm", "price"), ("b.gm", "price"), ("manifest.toml", "price"), ("style.toml", "price"), ("style.toml", "price")],
     testCase "root ADR 0556 I1, I3, A1: manuscript paragraph and line styles keep separate names" $ do
       ws0 <- openWorkspace root
       let style = "[paragraph-styles.sample]\n[line-styles.sample]\n"
@@ -231,7 +233,7 @@ range l1 c1 l2 c2 = L.Range (L.Position (fromIntegral l1) (fromIntegral c1)) (L.
 sessionTests :: [TestTree]
 sessionTests =
   [ testCase "root ADR 0556 I1, I3, A1: prepare and rename use current project settings over LSP" $ do
-      (prepared, edits, wanted) <- inSession $ \absRoot -> do
+      (prepared, fromRef, fromDeclaration, wanted) <- inSession $ \absRoot -> do
         manifestText <- TE.decodeUtf8 <$> liftIO (BS.readFile (absRoot </> "manifest.toml"))
         settings <- LT.openDoc "manifest.toml" "toml"
         chapter <- LT.openDoc "b.gm" "golem"
@@ -242,15 +244,22 @@ sessionTests =
         change settings nextManifest
         change chapter "[= vars.book.price]\n"
         M.TResponseMessage _ _ pre <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams chapter requestPos Nothing)
-        M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing chapter requestPos "cost")
-        let expected = L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder (range 0 13 0 18) "price")))
+        let manifestPos = L.Position (fromIntegral line) 1
+        M.TResponseMessage _ _ preManifest <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams settings manifestPos Nothing)
+        M.TResponseMessage _ _ fromRef <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing chapter requestPos "cost")
+        M.TResponseMessage _ _ fromDeclaration <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing settings manifestPos "cost")
+        let expected r = L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder r "price")))
+            preparedAt r = either (const False) (== L.InL (expected r))
+            edits = either (Left . show) (\case L.InL e -> Right (editsOf absRoot e); L.InR _ -> Right [])
         pure
-          ( either (const False) (== L.InL expected) pre,
-            either (Left . show) (\case L.InL e -> Right (editsOf absRoot e); L.InR _ -> Right []) result,
+          ( preparedAt (range 0 13 0 18) pre && preparedAt (range line 0 line 5) preManifest,
+            edits fromRef,
+            edits fromDeclaration,
             [(Just "b.gm", range 0 13 0 18, "cost"), (Just "manifest.toml", range line 0 line 5, "cost")]
           )
       prepared @?= True
-      edits @?= Right wanted,
+      fromRef @?= Right wanted
+      fromDeclaration @?= Right wanted,
     testCase "rename answers one workspace edit over both files" $ do
       r <- inSession $ \absRoot -> do
         M.TResponseMessage _ _ res <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing (docOf absRoot "a.gm") (L.Position 2 8) "opening")
