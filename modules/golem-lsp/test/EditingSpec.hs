@@ -58,7 +58,7 @@ copyDir from to = do
   mapM_ (\e -> doesDirectoryExist (from </> e) >>= \d -> if d then copyDir (from </> e) (to </> e) else copyFile (from </> e) (to </> e)) entries
 
 renameProjectName :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameProjectName ws p off new = resolveProjectTarget ws p off >>= (\target -> runRename target new)
+renameProjectName ws p off new = resolveProjectTarget ws p off >>= (`runRename` new)
 
 featureTests :: [TestTree]
 featureTests =

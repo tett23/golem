@@ -643,7 +643,7 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
     settingsFile p = p == "style.toml" || p == "manifest.toml"
     currentSetting st ws p = do
       vf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
-      pure (maybe ws (\t -> ws {wsOverlay = Map.insert p t (wsOverlay ws)}) (virtualFileText <$> vf))
+      pure (maybe ws (\file -> ws {wsOverlay = Map.insert p (virtualFileText file) (wsOverlay ws)}) vf)
     relPath st uri = makeRelative (stRoot st) <$> uriToFilePath uri
     renamePair st (FileRename old new) = do
       from <- maybe (Left "old URI is not a file") Right (uriToFilePath (Uri old))

@@ -428,7 +428,7 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
     manifestNames =
       [ atName "manifest.toml" site (ManifestName (n : rest)) True
       | site <- maybe [] nameSites (settingsText ws "manifest.toml"),
-        nameValue site == Nothing,
+        isNothing (nameValue site),
         "vars" : n : rest <- [namePath site]
       ]
     layoutNames =
@@ -487,9 +487,9 @@ sourceFormats :: Source -> [FormatSource]
 sourceFormats src =
   [ (start, raw, [(r, q) | FormatRef r q <- parts])
   | (sp, _, value) <- styleDefTitleFormats (srcAst src),
-    Right parts <- [parseTitleFormat value],
     let start = spanStart sp
-        raw = TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop start (TE.encodeUtf8 (srcText src))))
+        raw = TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop start (TE.encodeUtf8 (srcText src)))),
+    Right parts <- [parseTitleFormat value]
   ]
 
 {- | Use the parsed slots to restrict edits to actual references. If an
@@ -545,8 +545,7 @@ projectNameHover ws key = do
   where
     display FontRoles n = maybe "" (\v -> "（" <> v <> "）") $ do
       text <- settingsText ws "style.toml"
-      value <- listToMaybe [v | site <- nameSites text, namePath site == ["fonts", n, "display-name"], Just v <- [nameValue site], validFontDisplayName v]
-      pure value
+      listToMaybe [v | site <- nameSites text, namePath site == ["fonts", n, "display-name"], Just v <- [nameValue site], validFontDisplayName v]
     display _ _ = ""
     namespaceType = \case
       FontRoles -> "フォント役割"

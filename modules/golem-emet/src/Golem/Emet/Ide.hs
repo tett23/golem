@@ -196,7 +196,7 @@ emetHover p path text off = do
       constructorType ci =
         let parameters = take (ciParams ci) [T.singleton c | c <- ['a' .. 'z']]
             result = TC (ciTypeKey ci) [TG i | i <- [0 .. ciParams ci - 1]]
-         in showScheme (Scheme parameters pureRow (foldr (\arg rest -> TF arg pureRow rest) result (ciArgs ci)))
+         in showScheme (Scheme parameters pureRow (foldr (`TF` pureRow) result (ciArgs ci)))
   ((n <> " :: ") <>) <$> listToMaybe (concatMap descriptions modules)
 
 {- | The type of the local name at an offset (docs/adr/0170): a variable

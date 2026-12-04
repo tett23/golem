@@ -20,6 +20,7 @@ where
 import Data.ByteString qualified as BS
 import Data.Char (ord)
 import Data.List (inits, nub)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -137,7 +138,7 @@ lexLocated = go 0 [] . T.unpack
         (_, []) -> (reverse acc, EndNowhere)
         (comment, rest) -> go (n + 1 + bytes comment) acc rest
       '\n' : r -> one n acc TNewline r
-      c : r | elem c [' ', '\t', '\r'] -> go (n + 1) acc r
+      c : r | c `elem` [' ', '\t', '\r'] -> go (n + 1) acc r
       '"' : '"' : '"' : r -> multi n acc "\"\"\"" r
       '\'' : '\'' : '\'' : r -> multi n acc "'''" r
       '"' : r -> string n (n + 1) acc Basic '"' [] r
@@ -152,7 +153,7 @@ lexLocated = go 0 [] . T.unpack
       s -> case break special s of
         (w, []) -> (reverse ((n, n + bytes w, Bare, TWord (T.pack w)) : acc), EndWord (T.pack w))
         (w, rest) -> emit n (n + bytes w) Bare (TWord (T.pack w)) acc rest
-    special c = elem c (" \t\r\n#\"'[]{}=,." :: String)
+    special c = c `elem` (" \t\r\n#\"'[]{}=,." :: String)
     bytes = sum . map utf8
     utf8 c
       | ord c < 0x80 = 1
@@ -234,7 +235,7 @@ step st tok = case (mode st, tok) of
   (MKey [], TLBracket) | null (frames st) -> st {mode = MHeader []}
   (MKey [], TRBrace) | FInline _ _ : rest <- frames st -> st {frames = rest, mode = MAfter}
   (MKey ks, TWord w) -> st {mode = MKey (ks <> [w])}
-  (MKey ks, TStr raw value) -> st {mode = MKey (ks <> [maybe raw id value])}
+  (MKey ks, TStr raw value) -> st {mode = MKey (ks <> [fromMaybe raw value])}
   (MKey ks, TDot) -> st {mode = MKey ks}
   (MKey ks@(k : _), TEq) ->
     let path = base st <> ks
@@ -244,7 +245,7 @@ step st tok = case (mode st, tok) of
      in st' {mode = MValue path, defs = addPaths (base st) ks (defs st)}
   (MKey _, _) -> st {mode = MKey []}
   (MHeader segs, TWord w) -> st {mode = MHeader (segs <> [w])}
-  (MHeader segs, TStr raw value) -> st {mode = MHeader (segs <> [maybe raw id value])}
+  (MHeader segs, TStr raw value) -> st {mode = MHeader (segs <> [fromMaybe raw value])}
   (MHeader segs, TDot) -> st {mode = MHeader segs}
   -- the second bracket of an array of tables
   (MHeader [], TLBracket) -> st
