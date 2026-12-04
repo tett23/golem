@@ -1,6 +1,6 @@
 # ADR 0565: 不足した位置引数ごとに G02120 を出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
