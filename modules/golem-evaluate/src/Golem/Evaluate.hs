@@ -238,7 +238,9 @@ evaluateProjectWith files overlay profile root = do
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
               pdfCheck source
                 | hasErrors (sfSyntaxDiagnostics source) = []
-                | otherwise = let ast = sfAst source in pdfSourceDiagnostics style (fileOverrides table hook ast) ast
+                | otherwise =
+                    let ast@(A.File fid _) = sfAst source
+                     in pdfSourceDiagnostics style (sourceSettingsOf project fid) (fileOverrides table hook ast) ast
               pdfByFile = LazyMap.map pdfCheck (projectSources project)
               intentDiags = pdfaIntentDiagnostics project style
           -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)

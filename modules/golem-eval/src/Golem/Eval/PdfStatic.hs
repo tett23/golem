@@ -3,11 +3,13 @@ module Golem.Eval.PdfStatic (pdfSourceDiagnostics) where
 
 import Control.Applicative ((<|>))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe, mapMaybe)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import Golem.Eval.File.Context (Overrides, Space (..), callsBuiltin)
-import Golem.Eval.Settings (fileHeader, fileStyles, localValue)
+import Golem.Eval.File.Text (paragraphBlocks)
+import Golem.Eval.Settings (fileHeader, fileSettings, fileStyles, localValue)
 import Golem.Parser.AST qualified as A
+import Golem.Parser.SourceSettings (SourceSettings, sourceKeys)
 import Golem.Project.Style.Checks (fitCharacters)
 import Golem.Project.Style.Local (paraStyleWith, withLocalStyles)
 import Golem.Project.Style.Types
@@ -28,10 +30,12 @@ data InlineContext = InlineContext
 {- | Only the written, built-in calls have source-level diagnostics.
 The PDF pass still inspects IR produced by functions, plugins and spreads.
 -}
-pdfSourceDiagnostics :: Style -> Overrides -> A.File -> [Diagnostic]
-pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Nothing blocks
+pdfSourceDiagnostics :: Style -> SourceSettings -> Overrides -> A.File -> [Diagnostic]
+pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
+  walkSequence Nothing (paragraphBlocks source blocks)
   where
     (header, blocks) = fileHeader sourceBlocks
+    source = fst (fileSettings sourceKeys defaults header)
     style = withLocalStyles global (fst (fileStyles global header))
     walkSequence _ [] = []
     walkSequence next (b : bs) =
@@ -56,12 +60,15 @@ pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Not
           name == "lang" ->
             lastOf inherited body
         | builtin BlockSpace sp name,
-          name `elem` ["import", "note", "endnote"] ->
+          name `elem` ["import", "set", "note", "endnote"] ->
             Nothing
       _ -> Just Nothing
     lastOf inherited = foldr (\b later -> later <|> lastParagraph inherited b) Nothing
     lastInRow inherited [] = (>>= lastParagraph inherited)
     lastInRow _ (A.Located sp (A.BlockCommand (A.Located _ name) args body) : rest)
+      | name == "set",
+        isJust (A.contentVariableName args) =
+          const Nothing
       | builtin BlockSpace sp name,
         name == "style" =
           let styled = writtenStyle args
@@ -92,7 +99,8 @@ pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Not
       A.Attributed commands target -> walkRow context commands target
       A.Fenced _ body -> concatMap (walkBlock context) body
       A.BlockCommand (A.Located _ name) args body
-        | builtin BlockSpace sp name ->
+        | builtin BlockSpace sp name,
+          name /= "set" ->
             blockChecks sp name args <> concatMap (walkBlock (bodyContext context name args)) body
       _ -> []
       where
@@ -101,6 +109,11 @@ pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Not
     walkRow context (command@(A.Located sp b) : rest) target =
       walkBlock context command <> case b of
         A.BlockCommand (A.Located _ name) args _
+          -- The body defines a content variable. Only a resolved use
+          -- makes it an output block (root ADR 0531).
+          | name == "set",
+            isJust (A.contentVariableName args) ->
+              []
           | builtin BlockSpace sp name,
             name == "caption" ->
               captionFindings context target args <> walkRow context rest target
@@ -126,7 +139,7 @@ pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Not
       "frame" -> BlockContext False (bcFlow context) False
       _ -> context
     writtenStyle args = case positionalTexts args of
-      [name] ->
+      [Just name] ->
         let fields = [(k, v) | A.Located _ (A.Keyword (A.Located _ k) arg) <- args, Just v <- [localValue arg]]
          in paraStyleWith style (Just name) fields
       _ -> Nothing
@@ -139,7 +152,7 @@ pdfSourceDiagnostics global overrides (A.File _ sourceBlocks) = walkSequence Not
       ]
     blockChecks sp "frame" args =
       [ diagnostic "G07137" Error sp ("@frame のフレームには wrap = \"around\" を使えません: " <> name)
-      | Just name <- [listToMaybe (positionalTexts args)],
+      | Just name : _ <- [positionalTexts args],
         Just d <- [Map.lookup name (stFrames style)],
         frWrap d == FrameWrapAround
       ]
@@ -182,8 +195,11 @@ commandArgument (A.Located _ arg) = case arg of
   A.Keyword _ (A.CommandArg value) -> Just value
   _ -> Nothing
 
-positionalTexts :: [A.Located A.Argument] -> [Text]
-positionalTexts args = mapMaybe writtenText [v | A.Located _ (A.Positional v) <- args]
+positionalTexts :: [A.Located A.Argument] -> [Maybe Text]
+positionalTexts = concatMap $ \(A.Located _ arg) -> case arg of
+  A.Positional value -> [writtenText value]
+  A.SplatPositional _ -> [Nothing]
+  _ -> []
 
 writtenText :: A.ArgValue -> Maybe Text
 writtenText (A.Word name) = Just name

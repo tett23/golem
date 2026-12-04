@@ -771,7 +771,18 @@ outputDiagnosticTests =
           codes checked @?= [DiagnosticCode "G07032" | not generated]
           built <- build opts
           map diagCode (filter isError (brDiagnostics built)) @?= [DiagnosticCode "G07032"]
-          assertBool (show (brWritten built)) (any (".html" `isSuffixOf`) (brWritten built)),
+          forM_ [".html", ".epub"] $ \ext ->
+            assertBool (show (brWritten built)) (any (ext `isSuffixOf`) (brWritten built)),
+    testCase "root ADR 0516 I3, I5: a wrapped figure has the same single PDF diagnostic in build and check" $
+      withSystemTempDirectory "golem-pdf-static-figure" $ \tmp -> do
+        image <- tinyImage
+        writeProject tmp miniManifest (figStyle horizontal2) (wrapped "start" "4zw") image
+        let opts = (defaultOptions tmp) {optFonts = fakeProvider}
+            sites = map diagSpan . filter ((== DiagnosticCode "G07026") . diagCode) . brDiagnostics
+        checked <- build opts {optCheckOnly = True}
+        built <- build opts
+        length (sites checked) @?= 1
+        sites built @?= sites checked,
     testCase "root ADR 0516 I6: PDF/A without an intent is diagnosed even when evaluation fails" $
       withSystemTempDirectory "golem-pdfa-static" $ \tmp -> do
         let manifest = miniManifest <> "pdfa = \"2a\"\n"
