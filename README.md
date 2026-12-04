@@ -1163,9 +1163,11 @@ step を一つも走らせずに取り消されたジョブは、ジョブの一
 #### 定期に走るワークフロー
 
 `docs.yml` と `ci.yml` のほかのワークフローは、次のとおりである。
-夜間の `race.yml`、`enum.yml`、`browser.yml`、`wasm-tests.yml`、`models-nightly.yml` は、毎日一回 `main` で起動し、前回の成功した実行から `main` が変わっていれば走る（判定は `scripts/ci/race-needed.sh`）。
+夜間の `race.yml`、`enum.yml`、`browser.yml`、`wasm-tests.yml`、`models-nightly.yml`、`debug-rts-nightly.yml` は、毎日一回 `main` で起動し、前回の成功した実行から `main` が変わっていれば走る（判定は `scripts/ci/race-needed.sh`）。
 `workflow_dispatch` で手で起動すると、判定せずに走らせる。
 権限は `contents: read` と `actions: read` だけである。
+
+`debug-rts-nightly.yml` は、見張りを使う 8 つのスイートと Haskell のスレッド一覧を確かめるスイートを debug の RTS で走らせる（[root ADR 0529](./docs/adr/0529-add-a-ninth-suite-that-checks-the-thread-list.md)）。
 
 ##### `models.yml` と `models-nightly.yml`
 
