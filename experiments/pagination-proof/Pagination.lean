@@ -20732,6 +20732,52 @@ def captionPickEnd : List CaptionActiveNode → Option CaptionActiveNode
   | [] => none
   | first :: rest => some (rest.foldl captionChooseNode first)
 
+private theorem captionEndOf_chooseNode (a b : CaptionActiveNode) :
+    captionEndOf (captionChooseNode a b) = captionChooseEnd (captionEndOf a) (captionEndOf b) := by
+  unfold captionChooseNode
+  split
+  · rename_i first
+    exact first.symm
+  · rename_i notFirst
+    rcases captionChooseEnd_member (captionEndOf a) (captionEndOf b) with first | second
+    · exact (notFirst first).elim
+    · exact second.symm
+
+private theorem captionEndOf_foldChooseNode (first : CaptionActiveNode) (rest : List CaptionActiveNode) :
+    captionEndOf (rest.foldl captionChooseNode first) =
+      (rest.map captionEndOf).foldl captionChooseEnd (captionEndOf first) := by
+  induction rest generalizing first with
+  | nil => rfl
+  | cons next tail ih =>
+    simp only [List.foldl, List.map_cons]
+    rw [ih, captionEndOf_chooseNode]
+
+/-- The projection used by the actual scan preserves the final selection,
+even when distinct active nodes have equal end keys. -/
+theorem captionPickEnd_projects (nodes : List CaptionActiveNode) :
+    (captionPickEnd nodes).map captionEndOf = captionBestEnd (nodes.map captionEndOf) := by
+  cases nodes with
+  | nil => rfl
+  | cons first rest =>
+    exact congrArg some (captionEndOf_foldChooseNode first rest)
+
+/-- For a common list of final nodes and its minimum cost, the scan's
+projected result agrees with the two-stage selection of KnuthPlass. -/
+theorem I1_caption_pick_end_two_stage (threshold : Int) (first : CaptionActiveNode)
+    (rest : List CaptionActiveNode)
+    (lower : ∀ node ∈ first :: rest, threshold ≤ node.demerits)
+    (attained : ∃ node ∈ first :: rest, node.demerits = threshold) :
+    (captionPickEnd (first :: rest)).map captionEndOf =
+      captionTwoStage threshold ((first :: rest).map captionEndOf) := by
+  rw [captionPickEnd_projects]
+  apply I1_caption_two_stage
+  · intro e member
+    have inMapped : e ∈ (first :: rest).map captionEndOf := member
+    obtain ⟨node, inNodes, rfl⟩ := List.mem_map.mp inMapped
+    exact lower node inNodes
+  · obtain ⟨node, inNodes, equal⟩ := attained
+    exact ⟨captionEndOf node, List.mem_map.mpr ⟨node, inNodes, rfl⟩, equal⟩
+
 theorem captionPickEnd_member (nodes : List CaptionActiveNode) (node : CaptionActiveNode)
     (picked : captionPickEnd nodes = some node) : node ∈ nodes := by
   cases nodes with
