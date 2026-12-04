@@ -336,7 +336,7 @@ blockSignatures =
       ("caption", required "caption"),
       ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
       ("table-style", required "name"),
-      ("frame", body (required "name") [])
+      ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
     signature positionals = CommandSignature positionals [] NoSlots False

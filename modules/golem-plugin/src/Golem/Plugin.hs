@@ -428,6 +428,7 @@ valueTerm = \case
   VNil -> Right TNull
   VArray vs -> TList <$> mapM valueTerm vs
   VHash _ -> Left (BadOutput "ハッシュはプラグインに渡せません")
+  VContent _ -> Left (BadOutput "内容の変数はプラグインに渡せません")
   VRange a b -> Right (TMap [(TString "first", TInteger a), (TString "last", TInteger b)])
 
 {- | The CBOR of a command request (golem-doc.cddl @command-request@), with

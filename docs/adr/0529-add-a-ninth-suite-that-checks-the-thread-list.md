@@ -1,6 +1,6 @@
 # ADR 0529: 毎晩の debug の RTS のスイートに、スレッドの一覧を確かめるスイートを足して 9 つにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0566: 内容の変数の本体にある表を G02256 とする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

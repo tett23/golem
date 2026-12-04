@@ -96,7 +96,13 @@ frameImagesTests :: TestTree
 frameImagesTests =
   testGroup
     "images as the content of frames (root ADR 0527)"
-    [ testCase "root ADR 0527 I1: none puts the image at 100%, its top left at that of the bounds, whatever the anchor" $
+    [ testCase "root ADR 0531 I4: a figure and a frame using identical PNG files share one image" $ do
+        let png = greyPng 20 20 Nothing
+        (codes, pdf) <- buildMini fakeProvider False (horizontalStyle <> photoFrame "") "@nonumber\n@figure first.png alt=一枚目\n\n@frame photo\n  @figure second.png alt=二枚目\n\n本文。\n" [("first.png", png), ("second.png", png)]
+        codes @?= []
+        bytes <- maybe (assertFailure "no PDF") pure pdf
+        length (filter (BS.isInfixOf "/Subtype /Image") (BC.lines bytes)) @?= 1,
+      testCase "root ADR 0527 I1: none puts the image at 100%, its top left at that of the bounds, whatever the anchor" $
         forM_ (cases FitNone) $ \(b@(Rect bx by _ bh), s, a, r@(Rect x y _ h)) ->
           assertBool (show (b, s, a, r)) (ofSize r s && near1 x bx && near1 (y + h) (by + bh)),
       testCase "root ADR 0527 I2: fill-proportionally keeps the proportions, holds the bounds and meets them on one side" $
@@ -163,6 +169,16 @@ frameImagesTests =
         codes @?= []
         contents <- maybe (assertFailure "no PDF") pageContents pdf
         assertBool "no clip of a path" (not (any (elem "h W n" . BC.lines) contents)),
+      testCase "root ADR 0531 I4: HTML copies identical image files once and preserves both alt texts" $
+        withSystemTempDirectory "golem-html" $ \tmp -> do
+          let png = greyPng 20 20 Nothing
+          writeProject tmp (miniManifest <> "[targets.html]\n") horizontalStyle "@nonumber\n@figure z.png alt=一枚目\n\n@nonumber\n@figure a.png alt=二枚目\n" [("z.png", png), ("a.png", png)]
+          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optFonts = fakeProvider}
+          [diagCode d | d <- brDiagnostics result, isError d] @?= []
+          filter (\p -> p == tmp </> "build/html/z.png" || p == tmp </> "build/html/a.png") (brWritten result) @?= [tmp </> "build/html/z.png"]
+          page <- TIO.readFile (tmp </> "build/html/a.html")
+          T.count "src=\"z.png\"" page @?= 2
+          assertBool "keeps alt from the second figure" (T.isInfixOf "alt=\"二枚目\"" page),
       testCase "root ADR 0527: HTML writes the image of @frame as an img with its alt in the aside of the frame" $ do
         page <- withSystemTempDirectory "golem-html" $ \tmp -> do
           writeProject tmp (miniManifest <> "[targets.html]\n") (horizontalStyle <> photoFrame "") "@frame photo\n  @figure photo.png alt=写真\n\n本文。\n" [("photo.png", greyPng 20 20 Nothing)]

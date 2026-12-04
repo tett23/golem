@@ -578,8 +578,10 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
-      -- one Form XObject per file and page of the PDF figures (golem-pdf ADR 0008)
-      formKeys = nubOrdOn fst ([((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]])
+      -- one Form XObject per source digest and page (root ADR 0531)
+      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
+      formIdentity k@(source, page) = maybe (Left k) (Right . (,page)) (Map.lookup source (plFigureDigests layout))
+      formKeys = nubOrdOn (formIdentity . fst) formSources
       -- the images of the frames in the order of the pages (root ADR 0527)
       frameImages = [i | fs <- Map.elems (plFrames layout), f <- fs, Just i <- [pfrImage f]]
       {- one image XObject per file and page of the PNG and JPEG images of the
@@ -591,7 +593,12 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
         P.VectorFigure ip -> Just (P.ImportedForm ip)
         P.SvgFigure d -> Just (P.DrawnForm d)
         P.RasterFigure _ -> Nothing
-      formRefs = Map.fromList [(k, P.FormRef n) | ((k, _), n) <- zip formKeys [1 ..]]
+      formIds = Map.fromList [(formIdentity k, P.FormRef n) | ((k, _), n) <- zip formKeys [1 ..]]
+      formRefs = Map.fromList [(k, formRef) | (k, _) <- formSources, Just formRef <- [Map.lookup (formIdentity k) formIds]]
+      rasterFigures =
+        [(P.ImageRef i, (pfSource pf, pfPage pf), img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)]
+          <> [(imageRef, k, img) | ((k, img), (_, imageRef)) <- zip frameRasterImages frameRasters]
+      imageDigests = Map.fromList [(imageRef, digest) | (imageRef, k, _) <- rasterFigures, Just digest <- [Map.lookup (fst k) (plFigureDigests layout)]]
       -- the bleed and the crop marks around each page (golem-pdf ADR 0004)
       -- the PDF for the screen is the trimmed page alone (root ADR 0431)
       bleed = if screen then 0 else maybe 0 pageBleed (stPage style)
@@ -634,7 +641,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
               P.Document
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
-                  P.docImages = Map.fromList ([(P.ImageRef i, img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)] <> [(P.ImageRef n, img) | ((_, img), n) <- zip frameRasterImages [frameImageBase ..]]),
+                  P.docImages = Map.fromList [(imageRef, img) | (imageRef, _, img) <- rasterFigures],
                   P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
@@ -652,7 +659,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   P.docOutline = outline,
                   P.docScreen = screen
                 }
-            bytes = P.writePdf doc
+            bytes = P.writePdfWithImageDigests imageDigests doc
             -- the view of golem preflight (golem-cli ADR 0006)
             swatchOfName name = (\(Swatch c) -> (name, c)) <$> Map.lookup name (stSwatches style)
             faceFile = fst . lfFaceFile fonts
