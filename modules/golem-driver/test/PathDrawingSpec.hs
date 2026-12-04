@@ -163,7 +163,7 @@ pathDrawingTests =
             manuscript = "@import f.emet * as f\n\n@f.fig\n"
         withArt manuscript [("f.emet", emet)] "" $ \tmp -> do
           e <- evaluated tmp
-          sort [(code, spanStart (diagSpan diagnostic)) | diagnostic <- evDiagnostics e, let DiagnosticCode code = diagCode diagnostic, code `elem` ["G02031", "G02075"]]
+          sort [(code, spanStart (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G02031", "G02075"]]
             @?= [("G02031", 23), ("G02075", 23)]
           figuresOf e "a.gm" @?= [],
       testCase "root ADR 0439 I4: two figures of the same SVG point at one image" $

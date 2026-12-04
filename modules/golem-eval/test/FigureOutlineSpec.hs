@@ -6,7 +6,9 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
+import Golem.Parser (parseAst)
 import Golem.Project.PathData (Path (..))
 import Golem.Project.Style.Types (OutlineDef (..), Style (..))
 import Golem.Syntax
@@ -65,7 +67,7 @@ failedChecks src = sort [code | (code, _, _) <- snd (run src)]
 
 figureArgumentTests :: [TestTree]
 figureArgumentTests =
-  [ testCase ("root ADR 0517 I1: " <> T.unpack a <> " and " <> T.unpack b <> " once each") $
+  [ testCase ("root ADR 0517 I1, root ADR 0568 I1: " <> T.unpack a <> " and " <> T.unpack b <> " once each") $
       failedChecks (figureWithErrors [a, b]) @?= [a, b]
   | a : rest <- tails figureCodes,
     b <- rest,
@@ -82,7 +84,16 @@ figureArgumentTests =
            failedChecks (figureWithErrors [code]) @?= [code]
        | code <- figureCodes
        ]
-    <> [ testCase "root ADR 0517 I3: invalid wrap with no width leaves out G02031" $
+    <> [ testCase "root ADR 0517 I1: written figure errors are available without loading the image" $ do
+           let (file, _, _) = parseAst (FileId 1) "@figure images/a.gif rotate=45\n"
+           sort (map diagCodeText (staticCommandDiagnostics octx {ctxAssets = Map.empty} file))
+             @?= ["G02028", "G02074", "G02087"],
+         testCase "root ADR 0517 I1: figure spreads defer only the checks that need the spread" $ do
+           let src = "@figure images/a.png wrap=left **[{alt: \"x\", width: \"wrong\"}]\n"
+               (file, _, _) = parseAst (FileId 1) src
+           map diagCodeText (staticCommandDiagnostics octx file) @?= ["G02030"]
+           failedChecks src @?= ["G02030", "G02133"],
+         testCase "root ADR 0517 I3: invalid wrap with no width leaves out G02031" $
            failedChecks "@figure images/a.png alt=x wrap=left\n" @?= ["G02030"],
          testCase "root ADR 0517 I3: rotate and wrap conflict only when both values are known" $ do
            failedChecks "@figure images/a.png alt=x wrap=start width=4zw rotate=45\n" @?= ["G02087"]

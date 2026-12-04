@@ -163,6 +163,7 @@ golem new mybook
 | `golem --version` | バージョンを表示する（例：`golem 0.1.0`） |
 
 `golem check` は、原稿に書いた傍注や図版の回り込みが PDF の版面設定に合わない場合も報告する（[root ADR 0516](docs/adr/0516-static-checks-of-pdf-layout-settings.md)）。
+一つの図版に独立した引数の誤りがいくつかあれば、まとめて報告する（[root ADR 0517](docs/adr/0517-check-every-figure-argument-independently.md)）。
 
 命令の引数列と原稿内の式には通常コメント `%%注%%` を書ける（[Golem ADR 0339](./docs/adr/0339-comments-in-arguments-and-manuscript-expressions.md)）。
 たとえば `[f %%理由%% x key=y]` と `[= 1+%%理由%%2]` のコメントは値に入らない。
