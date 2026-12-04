@@ -24,7 +24,7 @@ import Hedgehog.Range qualified as Range
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import Support (codesOf)
+import Support (codesOf, renameAt)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -153,7 +153,8 @@ functionsLspTests =
           ws' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
           hover ws' "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Nothing,
       tokenTests,
-      sessionTests
+      sessionTests,
+      prepareRenameTests
     ]
 
 -- | The texts of the files after the edits of a renaming.
@@ -176,48 +177,46 @@ renameTests =
           let expected = T.replace "@book." "@numbers." $ T.replace "[book." "[numbers." $ T.replace "[= book." "[= numbers." (T.replace " * as book" " * as numbers" chapter)
           forM_ ["as book", "book.tax-included", "book.rule", "book.total"] $ \needle -> do
             let off = offsetIn chapter needle (if needle == "as book" then 4 else 1)
-            edits <- either (assertFailure . show) pure (renameNamespace ws Nothing "a.gm" off "numbers")
+            edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "a.gm" off "numbers")
             applyAll edits [("a.gm", chapter)] @?= [("a.gm", expected)]
             map (locPath . fst) edits @?= replicate 4 "a.gm",
       testCase "root ADR 0552 I2: a reserved or invalid Emet namespace cannot be written" $
         withFunctions $ \_ ws ->
           forM_ ["doc", "numbers.total", "Numbers", "bad name"] $ \name ->
-            case renameNamespace ws Nothing "a.gm" (offsetIn chapter "as book" 4) name of
-              Left NotANamespace -> assertFailure "the namespace was not detected"
-              Left _ -> pure ()
-              Right es -> assertFailure (show es),
+            renameAt ws Nothing Nothing "a.gm" (offsetIn chapter "as book" 4) name
+              @?= Left (InvalidNamespace name),
       testCase "a pub fn: its declaration and the calls of the expressions of .gm" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
           let rewritten = applyAll edits [("a.gm", chapter), ("fn/book.emet", bookEmet), ("manifest.toml", manifestText)]
           lookup "a.gm" rewritten @?= Just (T.replace "book.total(" "book.amount(" chapter)
           lookup "fn/book.emet" rewritten @?= Just (T.replace "total" "amount" bookEmet)
           lookup "manifest.toml" rewritten @?= Just manifestText,
       testCase "a pub inline with a string name: .gm keeps its name" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
           map (locPath . fst) edits @?= ["fn/book.emet", "fn/book.emet"],
       testCase "a pub block without a string name: the commands of .gm" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
           lookup "a.gm" (applyAll edits [("a.gm", chapter)]) @?= Just (T.replace "@book.rule" "@book.line" chapter),
       testCase "a pub filter without a string name: the filter of [[filters]]" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "tidy ::" 0) "clean")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "tidy ::" 0) "clean")
           lookup "manifest.toml" (applyAll edits [("manifest.toml", manifestText)]) @?= Just (T.replace "filter = \"tidy\"" "filter = \"clean\"" manifestText),
       testCase "a function imported: the file that declares it and the file that imports it" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double")
           applyAll edits [("fn/book.emet", bookEmet), ("fn/lib.emet", libEmet)] @?= [("fn/book.emet", T.replace "twice" "double" bookEmet), ("fn/lib.emet", T.replace "twice" "double" libEmet)],
       testCase "a name not of the rules of .gm for a command, a reserved word: an error" $
         withFunctions $ \_ ws -> do
-          either renameMessage (const "") (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "ruleTwo") @?= ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: ruleTwo"
-          either renameMessage (const "") (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "xs =" 0) "case") @?= "予約語です: case",
+          either renameMessage (const "") (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "ruleTwo") @?= ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: ruleTwo"
+          either renameMessage (const "") (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "xs =" 0) "case") @?= "予約語です: case",
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"
           ws' <- updateFile ws "fn/book.emet" broken
-          edits <- either (assertFailure . show) pure (renameEmet ws' (Just manifestText) "fn/book.emet" (offsetIn broken "total ::" 0) "amount")
+          edits <- either (assertFailure . show) pure (renameAt ws' (Just manifestText) Nothing "fn/book.emet" (offsetIn broken "total ::" 0) "amount")
           lookup "a.gm" (applyAll edits [("a.gm", chapter)]) @?= Just (T.replace "book.total(" "book.amount(" chapter)
     ]
 
@@ -260,7 +259,7 @@ overrideTests =
       testCase "root ADR 0471 I2: renaming a label leaves the argument of [ref-number] after { ref-number }" $ do
         let text = "@label sec\n# 見出し\n\n[ref-number sec]\n\n@import fn/all.emet { ref-number }\n\n[ref-number sec]\n"
         withFunctionsOf text $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameLabel ws "a.gm" (offsetIn text "sec" 0) "part")
+          edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "a.gm" (offsetIn text "sec" 0) "part")
           lookup "a.gm" (applyAll edits [("a.gm", text)]) @?= Just "@label part\n# 見出し\n\n[ref-number part]\n\n@import fn/all.emet { ref-number }\n\n[ref-number sec]\n",
       testCase "root ADR 0471 I2, I3: definition from @note goes to the function after { note }, and to nothing before it" $ do
         let text = "@note\n本文\n\n@import fn/all.emet { note }\n\n@note\n本文\n"
@@ -319,15 +318,15 @@ listedTests =
           map locStart (references ws "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 1)) @?= [offsetIn listedChapter "tax-included" 0, offsetIn listedChapter "tax-included 1000" 0],
       testCase "root ADR 0451 I2: renaming a pub fn rewrites the list and the calls" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
           lookup "a.gm" (applyAll edits [("a.gm", listedChapter)]) @?= Just (T.replace "total" "amount" listedChapter),
       testCase "root ADR 0451 I2: renaming a pub block without a string name rewrites the list and @name" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
           lookup "a.gm" (applyAll edits [("a.gm", listedChapter)]) @?= Just (T.replace "rule" "line" listedChapter),
       testCase "root ADR 0451 I2: renaming a pub inline with a string name keeps .gm" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws (Just manifestText) "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
           map (locPath . fst) edits @?= ["fn/book.emet", "fn/book.emet"]
     ]
 
@@ -390,3 +389,79 @@ sessionTests =
       details @?= [("total", Just (L.InL "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"))]
       hovered @?= Just "n :: Nat"
       renamedFiles @?= ["a.gm", "fn/book.emet"]
+
+prepareRenameTests :: TestTree
+prepareRenameTests =
+  testGroup
+    "root ADR 0553"
+    [ testCase "I1, I2, I3, A1: UTF-16 ranges, unresolved names, collisions and unsaved changes" $
+        withFunctionsOf manuscript $ \dir _ ->
+          inSession dir LT.fullLatestClientCaps $ do
+            provider <- prepareProvider
+            gm <- LT.openDoc "a.gm" "golem"
+            vars <- LT.openDoc "v.gm" "golem"
+            emet <- LT.openDoc "fn/book.emet" "emet"
+            targets <-
+              traverse
+                (uncurry prepare)
+                [ (gm, L.Position 0 19),
+                  (gm, L.Position 3 6),
+                  (gm, L.Position 3 11),
+                  (vars, L.Position 0 6),
+                  (gm, L.Position 3 4),
+                  (gm, L.Position 3 32),
+                  (emet, L.Position 3 51),
+                  (emet, L.Position 3 4),
+                  (emet, L.Position 9 18)
+                ]
+            collision <- rename gm (L.Position 0 19) "other"
+            LT.changeDoc gm [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "# 章\n"))]
+            changed <- rename gm (L.Position 0 19) "costs"
+            liftIO $ do
+              provider @?= Just True
+              targets
+                @?= [ prepared 0 18 20 "ns",
+                      prepared 3 5 7 "ns",
+                      prepared 3 8 13 "price",
+                      prepared 0 5 10 "price",
+                      pure (L.InR L.Null),
+                      pure (L.InR L.Null),
+                      prepared 3 51 52 "n",
+                      prepared 3 0 11 "taxIncluded",
+                      pure (L.InR L.Null)
+                    ]
+              assertBool "the other namespace remains occupied" (either (const True) (const False) collision)
+              assertBool "the removed namespace no longer resolves" (either (const True) (const False) changed),
+      testCase "a client without prepareSupport keeps regular rename" $
+        withFunctionsOf manuscript $ \dir _ ->
+          inSession dir (L.ClientCapabilities Nothing Nothing Nothing Nothing Nothing Nothing) $ do
+            provider <- prepareProvider
+            gm <- LT.openDoc "a.gm" "golem"
+            renamed <- rename gm (L.Position 0 19) "costs"
+            liftIO $ do
+              provider @?= Just False
+              case renamed of
+                Right (L.InL (L.WorkspaceEdit (Just changes) _ _)) -> sum (map length (Map.elems changes)) @?= 2
+                _ -> assertFailure (show renamed)
+    ]
+  where
+    manuscript = "@import v.gm * as ns\n@import v.gm * as other\n\n😀[= ns.price + other.price + missing]\n"
+    inSession :: FilePath -> L.ClientCapabilities -> LT.Session () -> IO ()
+    inSession dir caps act = do
+      (serverIn, clientOut) <- createPipe
+      (clientIn, serverOut) <- createPipe
+      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      LT.runSessionWithHandles clientOut clientIn LT.defaultConfig caps dir act
+      hClose clientOut
+    prepareProvider = do
+      M.TResponseMessage _ _ result <- LT.initializeResponse
+      pure $ case result of
+        Right (L.InitializeResult L.ServerCapabilities {L._renameProvider = Just (L.InR (L.RenameOptions _ supported))} _) -> supported
+        _ -> Nothing
+    prepare doc pos = do
+      M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams doc pos Nothing)
+      pure result
+    rename doc pos name = do
+      M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc pos name)
+      pure result
+    prepared line start end name = Right (L.InL (L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder (L.Range (L.Position line start) (L.Position line end)) name)))))

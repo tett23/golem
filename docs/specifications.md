@@ -9730,6 +9730,12 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 編集は選択範囲を読みが「よみ」のルビに置き換え、選択した字を親文字にする。
 既存のルビなどのコマンドにかかる選択、コード、無効な位置ではこのアクションを返さない。
 
+### 名前を変更できる位置の事前確認
+
+原稿と Emet を改名する前に、エディタは `textDocument/prepareRename` で、同じ位置に対する改名の対象を問い合わせられる（[root ADR 0553](adr/0553-prepare-symbol-renames-in-lsp.md)）。
+対象があれば接続時に選んだ位置の単位で範囲と現在の表記を返し、対象が無ければ `null` を返す。
+実際に名前を変える要求では、その時点の文書と新しい名前を検査する。
+
 ### TOML の補完
 
 `style.toml` と `preflight.toml` の補完は、プロジェクトのルートからの相対パスがちょうど `style.toml` と `preflight.toml` のファイルだけで働く（[docs/adr/0169](adr/0169-lsp-completion-in-style-and-preflight-toml.md)）。

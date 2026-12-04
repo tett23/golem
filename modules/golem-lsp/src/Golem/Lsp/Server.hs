@@ -162,7 +162,7 @@ serverDefinition encVar initIdVar = do
             writeTVar encVar (F.chooseEncoding (offeredEncodings params))
             writeTVar initIdVar (Just lid)
           pure (Right env),
-        staticHandlers = \_ -> handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar,
+        staticHandlers = \caps -> handlers (supportsPrepareRename caps) encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -243,11 +243,15 @@ offeredEncodings :: InitializeParams -> Maybe [PositionEncodingKind]
 offeredEncodings (InitializeParams _ _ _ _ _ _ (ClientCapabilities _ _ _ _ general _) _ _ _) =
   general >>= \(GeneralClientCapabilities _ _ _ encs) -> encs
 
+supportsPrepareRename :: ClientCapabilities -> Bool
+supportsPrepareRename (ClientCapabilities _ (Just TextDocumentClientCapabilities {_rename = Just RenameClientCapabilities {_prepareSupport = Just True}}) _ _ _ _) = True
+supportsPrepareRename _ = False
+
 -- | The registration of the watched table files (golem-eval ADR 0004).
 type WatchToken = RegistrationToken Method_WorkspaceDidChangeWatchedFiles
 
-handlers :: TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
-handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
+handlers :: Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
+handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
         root <- liftIO (readTVarIO rootVar)
@@ -376,41 +380,10 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
         enc <- encoding
         r <- atPosition doc pos $ \ws p off -> pure (map (toLspLocation enc . toLocation ws) (F.references ws p off))
         respond (Right (InL (fromMaybe [] r))),
+      if prepareSupported then prepareRenameHandler else mempty,
       requestHandler SMethod_TextDocumentRename $ \(TRequestMessage _ _ _ (RenameParams _ doc pos newName)) respond -> do
-        enc <- encoding
-        st <- state
-        -- the manifest the editor has, or the one on the disk, for [[filters]] (docs/adr/0170)
-        let manifestPath = stRoot st </> "manifest.toml"
-        mvf <- getVirtualFile (toNormalizedUri (filePathToUri manifestPath))
-        manifest <- case virtualFileText <$> mvf of
-          Just t -> pure (Just t)
-          Nothing -> liftIO (either (const Nothing) Just . TE.decodeUtf8' <$> BS.readFile manifestPath) `orIfMissing` manifestPath
-        let stylePath = stRoot st </> "style.toml"
-        svf <- getVirtualFile (toNormalizedUri (filePathToUri stylePath))
-        styleText <- case virtualFileText <$> svf of
-          Just t -> pure (Just t)
-          Nothing -> liftIO (either (const Nothing) Just . TE.decodeUtf8' <$> BS.readFile stylePath) `orIfMissing` stylePath
-        r <- atPosition doc pos $ \ws p off ->
-          pure $
-            if isEmet p
-              then fmap (toEditWith enc (emetLines ws manifest)) (F.renameEmet ws manifest p off newName)
-              else
-                fmap
-                  (toEditWith enc (layoutLines ws styleText))
-                  ( let -- An import namespace precedes the alias, variable and label fallbacks (root ADR 0552).
-                        variableOrLabel = case F.renameNamespace ws styleText p off newName of
-                          Left F.NotANamespace -> case F.renameAlias ws styleText p off newName of
-                            Left F.NotAnAlias -> case F.renameVariable ws styleText p off newName of
-                              Left F.NotAVariable -> F.renameLabel ws p off newName
-                              result -> result
-                            result -> result
-                          result -> result
-                     in case styleText of
-                          Just t -> case F.renameLayoutValue ws t p off newName of
-                            Left F.NotALayoutValue | p /= "style.toml" -> variableOrLabel
-                            result -> result
-                          Nothing -> variableOrLabel
-                  )
+        r <- withRenameTarget doc pos $ \enc wsAt target ->
+          fmap (toEditWith enc wsAt) (target >>= \t -> F.runRename t newName)
         case r of
           Just (Right edit) -> respond (Right (InL edit))
           Just (Left e) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (F.renameMessage e) Nothing))
@@ -514,13 +487,13 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
         void . liftIO . forkIO $ do
           threadDelay debounceMicros
           current <- readTVarIO gen
-          when (current == g) $ runLspT env $ serially $ withWs $ \ws0 -> do
-            dirty <- liftIO (atomically (readTVar dirtyVar <* writeTVar dirtyVar Set.empty))
-            let step ws q = do
-                  mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> q)))
-                  maybe (pure ws) (liftIO . updateFile ws q . virtualFileText) mvf
-            ws' <- foldlM step ws0 (Set.toList dirty)
-            unless (Set.null dirty) (commit dirty ws')
+          when (current == g) $ runLspT env $ serially (flushChanges st)
+    flushChanges st = withWs $ \ws0 -> do
+      dirty <- liftIO (atomically (readTVar dirtyVar <* writeTVar dirtyVar Set.empty))
+      let step ws q = do
+            mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> q)))
+            maybe (pure ws) (liftIO . updateFile ws q . virtualFileText) mvf
+      unless (Set.null dirty) (foldlM step ws0 (Set.toList dirty) >>= commit dirty)
     {- one evaluation at a time (golem-lsp ADR 0005): a later evaluation
     starts from the result of an earlier one, and every changed file not
     yet evaluated is evaluated, whichever change ended the wait -}
@@ -557,6 +530,37 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
           serially $ withWs $ \ws1 -> do
             ws' <- liftIO (reloadWorkspace ws1)
             commit Set.empty ws'
+    prepareRenameHandler =
+      requestHandler SMethod_TextDocumentPrepareRename $ \(TRequestMessage _ _ _ (PrepareRenameParams doc pos _)) respond -> do
+        prepared <- withRenameTarget doc pos $ \enc (_, lineIndex) resolved -> do
+          target <- resolved
+          let name = F.renamePlaceholder target
+              F.Location p start end = F.renameLocation target
+          _ <- F.runRename target name
+          pure (PrepareRenameResult (InR (InL (PrepareRenamePlaceholder (rangeWith enc (lineIndex p) start end) name))))
+        respond (Right (maybe (InR Null) InL (prepared >>= either (const Nothing) Just)))
+    -- A change can arrive between the prepare and rename requests, inside
+    -- the diagnostics debounce interval. Both requests use the latest VFS.
+    withRenameTarget doc pos answer = serially $ do
+      st <- state
+      flushChanges st
+      enc <- encoding
+      mws <- liftIO (readTVarIO wsVar)
+      let TextDocumentIdentifier uri = doc
+      case (mws, relPath st uri) of
+        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || p == "style.toml" -> do
+          manifest <- editorText (stRoot st </> "manifest.toml")
+          styleText <- editorText (stRoot st </> "style.toml")
+          let wsAt@(_, lineIndex) = renameLines ws manifest styleText
+          pure $ do
+            off <- F.fromLineCol enc (lineIndex p) (fromPosition pos)
+            pure (answer enc wsAt (F.resolveRename ws manifest styleText p off))
+        _ -> pure Nothing
+    editorText path = do
+      mvf <- getVirtualFile (toNormalizedUri (filePathToUri path))
+      case virtualFileText <$> mvf of
+        Just t -> pure (Just t)
+        Nothing -> liftIO (either (const Nothing) Just . TE.decodeUtf8' <$> BS.readFile path) `orIfMissing` path
     atPosition doc pos k = do
       st <- state
       enc <- encoding
@@ -585,9 +589,12 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
         (Just (Map.fromListWith (<>) [(fileUri ws p, [TextEdit (rangeWith enc (li p) s e) t]) | (F.Location p s e, t) <- pairs]))
         Nothing
         Nothing
-    -- the lines of the files a renaming in a .emet rewrites
-    emetLines ws manifest = (ws, \p -> if p == "manifest.toml" then S.mkLineIndex (fromMaybe "" manifest) else maybe (lineIndexOf ws p) S.mkLineIndex (F.emetTextOf ws p))
-    layoutLines ws styleText = (ws, \p -> if p == "style.toml" then S.mkLineIndex (fromMaybe "" styleText) else lineIndexOf ws p)
+    renameLines ws manifest styleText = (ws, lineIndex)
+      where
+        lineIndex "manifest.toml" = S.mkLineIndex (fromMaybe "" manifest)
+        lineIndex "style.toml" = S.mkLineIndex (fromMaybe "" styleText)
+        lineIndex p = maybe (lineIndexOf ws p) S.mkLineIndex (F.emetTextOf ws p)
+
     orIfMissing act path = do
       exists <- liftIO (doesFileExist path)
       if exists then act else pure Nothing

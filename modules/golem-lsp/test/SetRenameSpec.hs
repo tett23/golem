@@ -14,6 +14,7 @@ import Golem.Lsp.Features
 import Golem.Lsp.Workspace
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import Support (renameAt)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -92,12 +93,13 @@ outcome ws = case wsEvaluated ws of
 
 -- | The rename of a position, which must succeed.
 renamed :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> IO [(Location, Text)]
-renamed ws style p off new = either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameVariable ws style p off new)
+renamed ws style p off new = either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameAt ws Nothing style p off new)
 
 -- | The message of a rename that must fail.
 refused :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Assertion
-refused ws style p off new = case renameVariable ws style p off new of
+refused ws style p off new = case renameAt ws Nothing style p off new of
   Left NotAVariable -> assertFailure "not a variable"
+  Left NotALabel -> assertFailure "the variable was not found"
   Left _ -> pure ()
   Right es -> assertFailure ("renamed: " <> show (places es))
 
@@ -134,34 +136,32 @@ setRenameTests =
         withProject (("h.gm", gText) : filter ((/= "h.gm") . fst) baseFiles) $ \_ ws -> do
           let wanted = "@import common/f.gm * as other\n\n[= other.price]\n"
           forM_ [offsetIn gText "as ns" 4, offsetIn gText "ns.price" 1] $ \off -> do
-            edits <- either (assertFailure . show) pure (renameNamespace ws Nothing "g.gm" off "other")
+            edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "g.gm" off "other")
             applied [("g.gm", gText), ("h.gm", gText)] edits @?= [("g.gm", wanted), ("h.gm", gText)],
       testCase "root ADR 0552 I1: running heads and title formats keep their members and escaped text" $
         withProject baseFiles $ \_ ws -> do
           let style = "[paragraph-styles.test]\ntitle-format = \"{set.ns.price?}\"\n\n[masters.main.running-head]\ncontent = ['{{set.ns.price}} {set.ns.price}']\n"
-          edits <- either (assertFailure . show) pure (renameNamespace ws (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other")
+          edits <- either (assertFailure . show) pure (renameAt ws Nothing (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other")
           lookup "style.toml" (applied [("style.toml", style)] edits)
             @?= Just "[paragraph-styles.test]\ntitle-format = \"{set.other.price?}\"\n\n[masters.main.running-head]\ncontent = ['{{set.ns.price}} {set.other.price}']\n",
       testCase "root ADR 0552 I2: a shared format cannot rename an independent namespace of another chapter" $
         withProject (("h.gm", gText) : filter ((/= "h.gm") . fst) baseFiles) $ \_ ws -> do
           let style = "[paragraph-styles.test]\ntitle-format = \"{set.ns.price}\"\n"
-          case renameNamespace ws (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other" of
-            Left NotANamespace -> assertFailure "the namespace was not detected"
-            Left _ -> pure ()
-            Right es -> assertFailure (show es),
+          case renameAt ws Nothing (Just style) "g.gm" (offsetIn gText "ns.price" 1) "other" of
+            Left (UnclearNamespaceFormat "style.toml" "ns") -> pure ()
+            r -> assertFailure (show r),
       testCase "root ADR 0552 I2: a collision or capture of a new-name reference yields no edits" $
         forM_ ["@import common/f.gm * as other\n", "\n[= other.price]\n"] $ \addition ->
           withProject (("g.gm", gText <> addition) : filter ((/= "g.gm") . fst) baseFiles) $ \_ ws ->
-            case renameNamespace ws Nothing "g.gm" (offsetIn gText "ns.price" 1) "other" of
-              Left NotANamespace -> assertFailure "the namespace was not detected"
-              Left _ -> pure ()
-              Right es -> assertFailure (show es),
+            case renameAt ws Nothing Nothing "g.gm" (offsetIn gText "ns.price" 1) "other" of
+              Left (NamespaceTaken "g.gm" "other") -> pure ()
+              Left (NewNameReferenced "g.gm" "other") -> pure ()
+              r -> assertFailure (show r),
       testCase "root ADR 0552 I2: a use before any declaration cannot be renamed" $
         withProject (("g.gm", "[= ns.price]\n\n" <> gText) : filter ((/= "g.gm") . fst) baseFiles) $ \_ ws ->
-          case renameNamespace ws Nothing "g.gm" 4 "other" of
-            Left NotANamespace -> assertFailure "the namespace was not detected"
-            Left _ -> pure ()
-            Right es -> assertFailure (show es),
+          case renameAt ws Nothing Nothing "g.gm" 4 "other" of
+            Left (UnresolvedNamespace "g.gm" _) -> pure ()
+            r -> assertFailure (show r),
       testCase "root ADR 0454 I1, I3: a variable F alone uses: its @set and its reference" $
         withProject baseFiles $ \tmp ws -> do
           let off = offsetIn fText "tax = 2" 0
@@ -218,7 +218,7 @@ setRenameTests =
       testCase "root ADR 0463: {set.price} or {set.worth} in title-format of @style-def: refused" $
         forM_ ["{set.price}", "{set.worth}", "{set.ns.price}"] $ \fmt ->
           withProject (("k.gm", "@style-def paragraph caption title-format=\"" <> fmt <> "\"\n\n" <> kText) : filter ((/= "k.gm") . fst) baseFiles) $ \_ ws ->
-            case renameVariable ws Nothing "common/f.gm" (offsetIn fText "price = 1" 0) "worth" of
+            case renameAt ws Nothing Nothing "common/f.gm" (offsetIn fText "price = 1" 0) "worth" of
               Left (TitleFormatVariable "k.gm" _) -> pure ()
               r -> assertFailure (show (fmap places r)),
       testCase "root ADR 0463: title-format without {set.*} does not refuse the rename" $
@@ -231,13 +231,13 @@ setRenameTests =
           refused ws Nothing "common/f.gm" (offsetIn fText "price = 1" 0) "worth",
       testCase "root ADR 0454 I4: [= pi] is no variable of @set" $
         withProject [("common/f.gm", "@set x = 1\n"), ("g.gm", "[= pi]\n"), ("h.gm", "一。\n"), ("h2.gm", "一。\n"), ("k.gm", "一。\n")] $ \_ ws ->
-          case renameVariable ws Nothing "g.gm" 3 "tau" of
+          case renameAt ws Nothing Nothing "g.gm" 3 "tau" of
             Left (NotASetVariable _) -> pure ()
             r -> assertFailure (show (fmap places r)),
-      testCase "root ADR 0454 I4: a label is not a variable" $
+      testCase "root ADR 0454 I4: an import directive is not a rename target" $
         withProject baseFiles $ \_ ws ->
-          case renameVariable ws Nothing "g.gm" 0 "x" of
-            Left NotAVariable -> pure ()
+          case renameAt ws Nothing Nothing "g.gm" 0 "x" of
+            Left NotALabel -> pure ()
             r -> assertFailure (show (fmap places r))
     ]
   where
