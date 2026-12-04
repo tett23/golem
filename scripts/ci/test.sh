@@ -7241,6 +7241,8 @@ NIGHTLY=$HERE/../../.github/workflows/debug-rts-nightly.yml
 if [ -f "$NIGHTLY" ] && [ "$(awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on && /^  [a-z_]+:/ { sub(/^  /, ""); sub(/:.*/, ""); print }' "$NIGHTLY" | sort | tr '\n' ' ')" = "schedule workflow_dispatch " ]; then ok; else
   ng "root ADR 0523 I3: debug-rts-nightly.yml runs on schedule and workflow_dispatch alone"
 fi
+run grep -F 'cabal test --jobs=1 $(sh scripts/ci/debug-rts.sh suites)' "$NIGHTLY"
+expect "root ADR 0523: all debug RTS suites run one at a time" 0
 # the nightly workflow: the flag of debug-rts.sh, the check of the RTS
 # ways, no limit of the suites, both architectures, and the logs kept
 for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scripts/ci/debug-rts.sh check' 'SUITE_LIMITS: ""' 'runner: ubuntu-24.04' 'runner: ubuntu-24.04-arm' 'actions/upload-artifact@'; do

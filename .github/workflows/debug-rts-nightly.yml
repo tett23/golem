@@ -181,7 +181,9 @@ jobs:
         timeout-minutes: 5
         run: sh scripts/ci/bg.sh wait wabt
       # the environment of the tests of ci.yml, without the limits of
-      # suite-limits.tsv (root ADR 0523); the output goes to the artifact
+      # suite-limits.tsv (root ADR 0523); the output goes to the artifact.
+      # The debug suites share the runner CPU and memory, so execute them
+      # one at a time while keeping the build above parallel.
       - name: The suites with the debug RTS (root ADR 0520, root ADR 0523)
         timeout-minutes: 60
         env:
@@ -194,7 +196,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/debug-rts"
           # each target is one word
           # shellcheck disable=SC2046
-          cabal test $(sh scripts/ci/debug-rts.sh suites) 2>&1 | tee "$RUNNER_TEMP/debug-rts/cabal-test.log"
+          cabal test --jobs=1 $(sh scripts/ci/debug-rts.sh suites) 2>&1 | tee "$RUNNER_TEMP/debug-rts/cabal-test.log"
       - name: The logs of the suites
         if: ${{ !cancelled() }}
         run: |
