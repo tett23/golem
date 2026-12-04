@@ -102,7 +102,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 | コード | 種類 | 段階 |
 | --- | --- | --- |
 | [G02062](#g02062) | 上書き | 評価 |
-| [G02063](#g02063) | 一般的でない書き方 | 評価 |
+| [G02063](#g02063) | 一般的でない書き方 | 静的パス、評価 |
 | [G02064](#g02064) | 効果のない書き方 | 評価 |
 | [G02079](#g02079) | 効果のない書き方 | 評価 |
 | [G02094](#g02094) | 一般的でない書き方 | 評価 |
@@ -2011,8 +2011,8 @@ prod では、このコメントを出力から落とす。
 dev では出力に残し、診断は出さない。
 
 - メッセージ: `校正用のコメントが残っています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md) が触れる）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md) が触れる）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -2323,8 +2323,8 @@ style.toml にないスウォッチです
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
 - メッセージ: `style.toml にないスウォッチです: <名前>`、`color にはスウォッチの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -2349,8 +2349,8 @@ style.toml にないスウォッチです
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
 - メッセージ: `定義されていない文字スタイルです: <名前>`、`style には文字スタイルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -2880,8 +2880,8 @@ lines の範囲がファイルの行を外れています
 `[kenten ...]` の `shape` が定義された形でない。
 
 - メッセージ: `未知の圏点の形です: <形>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -3514,8 +3514,8 @@ lines の範囲がファイルの行を外れています
 位置は `[tcy ...]` の全体である。
 
 - メッセージ: `数の縦中横は [number-text <数> style=tcy] でも書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 

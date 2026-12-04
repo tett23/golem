@@ -42,6 +42,7 @@ import Golem.Eval.File.Inline
 import Golem.Eval.File.Table
 import Golem.Eval.File.Text
 import Golem.Eval.Functions
+import Golem.Eval.LiteralChecks (proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Paths (PathSites (..), PathStyle (..), checkPath, takeDeclared)
 import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles, dropCapDiagnostics, regexRules)
 import Golem.Eval.Settings
@@ -166,7 +167,10 @@ arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
 staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
-staticCommandDiagnostics ctx = fst . staticCommandChecks ctx
+staticCommandDiagnostics ctx file =
+  let (header, _) = fileHeader (A.fileBlocks file)
+      (local, _) = fileStyles (ctxStyle ctx) header
+   in fst (staticCommandChecks (withFileStyles local ctx) file)
 
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
@@ -175,7 +179,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02005", "G02017", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -215,9 +219,10 @@ staticCommandChecks ctx file =
     visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
-        checkInlineCall inHeading sp (A.locValue name) args (length slots)
+        checkInlineCall inHeading sp (A.locValue name) args slots
         visitArguments args
         mapM_ (visitInlines inHeading) slots
+      A.ProofComment _ -> mapM_ report (proofCommentDiagnostic (ctxProfile ctx) sp)
       _ -> pure ()
     visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
       A.Positional (A.CommandArg inline) -> visitInlines False [inline]
@@ -230,13 +235,24 @@ staticCommandChecks ctx file =
           sourceFunction InlineSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnInline fns)) $ \f -> do
               checkFunctionArguments sp name (ifParams f) args
-              mapM_ report (functionInlineSlots sp name f slots)
+              mapM_ report (functionInlineSlots sp name f (length slots))
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> do
               let signature = builtinInlineKeywordSignature b
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics name sig args)
-              unless (inHeading && builtinBlockedInHeading b) $
-                mapM_ report (builtinInlineCall sp b (maybe args (`knownBuiltinArguments` args) signature) slots)
+              unless (inHeading && builtinBlockedInHeading b) $ do
+                let knownArgs = maybe args (`knownBuiltinArguments` args) signature
+                mapM_ report (builtinInlineCall sp b knownArgs (length slots))
+                mapM_ report (staticNameArgumentDiagnostic staticCtx sp b knownArgs)
+                case (b, slots) of
+                  (BTcy, [written]) -> case traverse plainTcyPart (A.plainEscapes written) of
+                    Just text -> mapM_ report (tcyNumberNotice sp (T.concat text))
+                    Nothing -> pure ()
+                  _ -> pure ()
+    plainTcyPart (A.Located _ part) = case part of
+      A.Text t -> Just t
+      A.SoftBreak -> Just ""
+      _ -> Nothing
     checkBlockCall held sp name args body
       | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = pure ()
       | Map.member name (phBlocks (ctxPlugins ctx)) = pure ()

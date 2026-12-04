@@ -10,6 +10,7 @@ module Golem.Eval.Builtin
     parseBuiltin,
     takesNoSlot,
     CommandSignature (..),
+    NameArgument (..),
     Arguments (..),
     ProseSlots (..),
     acceptsPositionals,
@@ -33,6 +34,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Doc.IR (locatorLabelName)
+import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
 
@@ -125,11 +127,15 @@ data Arguments = Arguments [Text] [Text] (Maybe Text)
 data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteSlot
   deriving stock (Eq, Show)
 
+data NameArgument = FirstPositionalName !NameRule | KeywordName !Text !NameRule
+  deriving stock (Eq, Show)
+
 data CommandSignature = CommandSignature
   { signaturePositionals :: !Arguments,
     signatureKeywords :: ![Text],
     signatureSlots :: !ProseSlots,
-    signatureBody :: !Bool
+    signatureBody :: !Bool,
+    signatureNameArgument :: !(Maybe NameArgument)
   }
   deriving stock (Eq, Show)
 
@@ -149,9 +155,9 @@ inlineSignature = \case
   BItalic -> plain
   BCode -> plain
   BRuby -> signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot
-  BKenten -> signature none ["shape"] OneSlot
-  BColor -> signature (one "swatch") [] OneSlot
-  BStyle -> signature (one "style") [] OneSlot
+  BKenten -> (signature none ["shape"] OneSlot) {signatureNameArgument = Just (KeywordName "shape" KentenShapeName)}
+  BColor -> (signature (one "swatch") [] OneSlot) {signatureNameArgument = Just (FirstPositionalName SwatchName)}
+  BStyle -> (signature (one "style") [] OneSlot) {signatureNameArgument = Just (FirstPositionalName CharacterStyleName)}
   BWarichu -> plain
   BUpright -> plain
   BTcy -> plain
@@ -173,7 +179,7 @@ inlineSignature = \case
   BFill -> signature none [] NoSlots
   BDistribute -> signature (one "width") [] OneSlot
   where
-    signature positionals keywords slots = CommandSignature positionals keywords slots False
+    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
@@ -339,7 +345,7 @@ blockSignatures =
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
-    signature positionals = CommandSignature positionals [] NoSlots False
+    signature positionals = CommandSignature positionals [] NoSlots False Nothing
     noArguments = signature (Arguments [] [] Nothing)
     required role = signature (Arguments [role] [] Nothing)
     optional role = signature (Arguments [] [role] Nothing)

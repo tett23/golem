@@ -1,0 +1,75 @@
+-- | A first group of source-level argument and profile checks (root ADR 0518).
+module StaticLiteralSpec (tests) where
+
+import Data.List (sort)
+import Data.Text (Text)
+import Golem.Eval.File.Block (staticCommandDiagnostics)
+import Golem.Eval.File.Context (EvalContext (..))
+import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofCommentDiagnostic, tcyNumberNotice)
+import Golem.Parser (parseAst)
+import Golem.Syntax (FileId (..), Profile (..), Severity (..), diagSeverity, diagSpan, mkSpan)
+import Support
+import Test.Tasty
+import Test.Tasty.HUnit
+
+staticCodes :: EvalContext -> Text -> [Text]
+staticCodes ctx src =
+  let (file, _, _) = parseAst (FileId 1) src
+   in sort (map diagCodeText (staticCommandDiagnostics ctx file))
+
+runtimeCodes :: EvalContext -> Text -> [Text]
+runtimeCodes ctx = sort . map diagCodeText . fst . evalSource ctx
+
+tests :: TestTree
+tests =
+  testGroup
+    "source-level literal values and profiles (root ADR 0518)"
+    [ testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
+        let sp = mkSpan (FileId 1) 7 15
+            knownName = (== "known")
+            nameResult rule name = (\d -> (diagCodeText d, diagSeverity d, diagSpan d)) <$> literalNameDiagnostic rule knownName sp name
+        nameResult KentenShapeName "known" @?= Nothing
+        nameResult KentenShapeName "missing" @?= Just ("G02039", Error, sp)
+        nameResult SwatchName "missing" @?= Just ("G02017", Error, sp)
+        nameResult CharacterStyleName "missing" @?= Just ("G02018", Error, sp)
+        proofCommentDiagnostic Dev sp @?= Nothing
+        ((\d -> (diagCodeText d, diagSeverity d, diagSpan d)) <$> proofCommentDiagnostic Prod sp)
+          @?= Just ("G02005", Warning, sp)
+        ((\d -> (diagCodeText d, diagSeverity d, diagSpan d)) <$> tcyNumberNotice sp "12")
+          @?= Just ("G02063", Notice, sp)
+        tcyNumberNotice sp "１２" @?= Nothing,
+      testCase "root ADR 0518 I1, I3: an unknown kenten shape and the slot error both have one diagnostic" $ do
+        let src = "[= missing]\n\n[kenten shape=star: 本文|別]\n"
+        staticCodes baseCtx src @?= ["G02038", "G02039"]
+        runtimeCodes baseCtx src @?= ["G02002", "G02038", "G02039"],
+      testCase "root ADR 0518 I1: both a word and a quoted string name an unknown kenten shape" $ do
+        staticCodes baseCtx "[kenten shape=star: 文]\n" @?= ["G02039"]
+        staticCodes baseCtx "[kenten shape=\"star\": 文]\n" @?= ["G02039"]
+        staticCodes baseCtx "[kenten shape=dot: 文]\n" @?= [],
+      testCase "root ADR 0518 I1, I3: unknown swatches and character styles are found before S0" $ do
+        let src = "[= missing]\n\n[color mauve: 文][style \"missing\": 文]\n"
+        staticCodes baseCtx src @?= ["G02017", "G02018"]
+        runtimeCodes baseCtx src @?= ["G02002", "G02017", "G02018"],
+      testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
+        let src = "[color *[[\"mauve\"]]: 文]\n"
+        staticCodes baseCtx src @?= []
+        runtimeCodes baseCtx src @?= ["G02017"],
+      testCase "root ADR 0518 I3: an invalid number of swatches has just the arity diagnostic" $ do
+        let src = "[color mauve extra: 文]\n"
+        staticCodes baseCtx src @?= []
+        runtimeCodes baseCtx src @?= ["G02017"],
+      testCase "root ADR 0518 I2, I3: a kenten shape from a spread is checked once by evaluation" $ do
+        let src = "[kenten **[{shape: \"star\"}]: 文]\n"
+        staticCodes baseCtx src @?= []
+        runtimeCodes baseCtx src @?= ["G02039"],
+      testCase "root ADR 0518 I1, I3: written ASCII digits in tcy produce a single notice" $ do
+        staticCodes baseCtx "[tcy: 12]\n" @?= ["G02063"]
+        staticCodes baseCtx "[tcy: １２]\n" @?= []
+        runtimeCodes baseCtx "[tcy: 12]\n" @?= ["G02063"],
+      testCase "root ADR 0518 I1, I3: the static pass reports proof comments in prod" $ do
+        let src = "[= missing]\n\n本文%%= 確認 %%.\n"
+            prod = baseCtx {ctxProfile = Prod}
+        staticCodes baseCtx src @?= []
+        staticCodes prod src @?= ["G02005"]
+        runtimeCodes prod src @?= ["G02002", "G02005"]
+    ]

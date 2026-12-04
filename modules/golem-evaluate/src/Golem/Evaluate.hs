@@ -250,12 +250,19 @@ evaluateProjectWith files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let staticDiags =
-                    concat
-                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook, ctxStyle = style}) (sfAst source)
-                      | (fid, source) <- Map.toAscList (projectSources project),
-                        not (hasErrors (sfSyntaxDiagnostics source))
-                      ]
+              let sourceChecks fid source =
+                    let ctx =
+                          (looseContext (sfPath source) fid)
+                            { ctxProfile = profile,
+                              ctxSwatches = Map.keysSet (stSwatches style),
+                              ctxCharStyles = Map.keysSet (stCharStyles style),
+                              ctxFunctions = table,
+                              ctxPlugins = hook,
+                              ctxStyle = style
+                            }
+                     in staticCommandDiagnostics ctx (sfAst source)
+                  staticDiags =
+                    concat [sourceChecks fid source | (fid, source) <- Map.toAscList (projectSources project), not (hasErrors (sfSyntaxDiagnostics source))]
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
               pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck))
             else do

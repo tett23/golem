@@ -29,6 +29,7 @@ module Golem.Eval.File.Inline
     keywordAt,
     keywords,
     nameArg,
+    staticNameArgumentDiagnostic,
     argText,
     plainArgValue,
     evalAnalysed,
@@ -67,6 +68,7 @@ import Golem.Eval.Expr
 import Golem.Eval.File.Context
 import Golem.Eval.File.Functions
 import Golem.Eval.Functions
+import Golem.Eval.LiteralChecks
 import Golem.Eval.Number (exactText)
 import Golem.Eval.Value
 import Golem.Length (Sp (..))
@@ -380,9 +382,9 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   -- the hard breaks of a paragraph are split off before; this one is in a prose slot
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []
   A.ErrorInline -> pure []
-  A.ProofComment t
-    | ctxProfile ctx == Prod -> report (diagnostic "G02005" Warning sp "校正用のコメントが残っています") >> pure []
-    | otherwise -> pure [ProofComment sp t]
+  A.ProofComment t -> case proofCommentDiagnostic (ctxProfile ctx) sp of
+    Just d -> report d >> pure []
+    Nothing -> pure [ProofComment sp t]
   A.Expr e -> do
     noteRefs e
     en <- env
@@ -532,6 +534,33 @@ builtinInlineArgument sp b args
   where
     bad code = Just . diagnostic code Error sp
 
+-- | Read the rule from the signature for both a source name and an expanded name.
+builtinNameValueDiagnostic :: EvalContext -> SrcSpan -> BuiltinInline -> Text -> Maybe Diagnostic
+builtinNameValueDiagnostic ctx sp command name = do
+  argument <- signatureNameArgument (inlineSignature command)
+  let rule = case argument of
+        FirstPositionalName r -> r
+        KeywordName _ r -> r
+      known = case rule of
+        KentenShapeName -> (`elem` kentenShapes)
+        SwatchName -> (`Set.member` ctxSwatches ctx)
+        CharacterStyleName -> (`Set.member` ctxCharStyles ctx)
+  literalNameDiagnostic rule known sp name
+
+-- | Check the value present in the source; never evaluate an expression here.
+staticNameArgumentDiagnostic :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Maybe Diagnostic
+staticNameArgumentDiagnostic ctx sp command args = do
+  argument <- signatureNameArgument (inlineSignature command)
+  written <- case argument of
+    FirstPositionalName _ -> case [v | A.Located _ (A.Positional v) <- args] of
+      [v] | not (any positionalSpread args) -> Just v
+      _ -> Nothing
+    KeywordName key _ -> A.locValue <$> keywordAt key args
+  nameArg written >>= builtinNameValueDiagnostic ctx sp command
+  where
+    positionalSpread (A.Located _ (A.SplatPositional _)) = True
+    positionalSpread _ = False
+
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do
   kw <- keywords ctx args
@@ -544,6 +573,9 @@ builtinWith ctx inHeading sp b args slots = do
       isPlain Text {} = True
       isPlain _ = False
       oneSlot = oneSlotIn ""
+      withKnownName name out = case builtinNameValueDiagnostic ctx sp b name of
+        Just d -> report d >> pure []
+        Nothing -> oneSlot (pure . pure . out)
       -- the slot of a place that takes no [fill] nor [distribute] (root ADR 0491)
       oneSlotIn place k = case builtinSlotDiagnostic sp b args (length slots) of
         Just d -> report d >> pure []
@@ -559,25 +591,20 @@ builtinWith ctx inHeading sp b args slots = do
     BCode -> oneSlot (pure . pure . CharStyle sp "code")
     BKenten -> do
       let shape = argText <$> lookup "shape" kw
-      case shape of
-        Just s | s `notElem` kentenShapes -> err "G02039" sp ("未知の圏点の形です: " <> s) >> pure []
+      case shape >>= builtinNameValueDiagnostic ctx sp b of
+        Just d -> report d >> pure []
         -- without a shape, the default of style.toml (golem-driver ADR 0019)
         _ -> oneSlot (pure . pure . Kenten sp (Just (fromMaybe (ctxDefaultKenten ctx) shape)))
     BColor -> case pos of
-      [v] | Just n <- nameArg v, n `Set.member` ctxSwatches ctx -> oneSlot (pure . pure . Color sp n)
-      [v] | Just n <- nameArg v -> err "G02017" sp ("style.toml にないスウォッチです: " <> n) >> pure []
+      [v] | Just n <- nameArg v -> withKnownName n (Color sp n)
       _ -> err "G02017" sp "color にはスウォッチの名前を一つ書きます" >> pure []
     BStyle -> case pos of
-      [v] | Just n <- nameArg v, n `Set.member` ctxCharStyles ctx -> oneSlot (pure . pure . CharStyle sp n)
-      [v] | Just n <- nameArg v -> err "G02018" sp ("定義されていない文字スタイルです: " <> n) >> pure []
+      [v] | Just n <- nameArg v -> withKnownName n (CharStyle sp n)
       _ -> err "G02018" sp "style には文字スタイルの名前を一つ書きます" >> pure []
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
     BTcy -> oneSlotIn "縦中横" $ \case
-      [Text _ t]
-        -- G02063: a number reads better as a number (golem-syntax ADR 0002)
-        | not (T.null t) && T.all isDigit t && T.all isAscii t -> report (notice "G02063" sp ("数の縦中横は [number-text " <> t <> " style=tcy] でも書けます")) >> pure [Tcy sp (TcyLiteral t)]
-        | otherwise -> pure [Tcy sp (TcyLiteral t)]
+      [Text _ t] -> mapM_ report (tcyNumberNotice sp t) >> pure [Tcy sp (TcyLiteral t)]
       [] -> pure []
       _ -> err "G02040" sp "縦中横の中身は地の文に限ります" >> pure []
     BNumberText -> case [A.Located asp v | A.Located asp (A.Positional v) <- args] of
