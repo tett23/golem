@@ -30,6 +30,7 @@ import RuleShapeSpec (ruleShapeTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
 import Test.Tasty
+import UnicodeFontsSpec (unicodeFontTests)
 import WrapMarkSpec (wrapMarkTests)
 
 main :: IO ()
@@ -68,5 +69,6 @@ tests =
       positionEnumTests,
       openingIndentTests,
       fitCharactersTests,
-      dropCapsTests
+      dropCapsTests,
+      unicodeFontTests
     ]

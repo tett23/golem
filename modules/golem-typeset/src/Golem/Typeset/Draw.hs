@@ -16,7 +16,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
-import Data.List (groupBy, nub, nubBy)
+import Data.List (groupBy, mapAccumL, nub, nubBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -35,7 +35,7 @@ import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
-import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, clusterGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside)
+import Golem.Layout.Ruby (RubyKind (..), RubyPlacement (..), baseGaps, placeRubyAtEdges, rubyStyleWith, segmentGap, thousandths, trackInside, unitGaps)
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageAnchor (..), PageGeometry (..), Rect (..), Side (..), baselineRatio, columnsFor, runningHeadBaselines, sidenoteAreaFor, typeAreaFor)
 import Golem.LayoutSpec qualified as LS
 import Golem.Length
@@ -45,7 +45,7 @@ import Golem.Length
 import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
-import Golem.Preflight (OverfullLine (..), overfullLine)
+import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice)
 import Golem.Preflight.View qualified as V
 import Golem.Project
 import Golem.Project.Feature
@@ -62,7 +62,7 @@ import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
 import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
-import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, pageColumnSet, punctuationInkNotices)
+import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
@@ -75,6 +75,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
+import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Text.Printf (printf)
 
@@ -173,12 +174,12 @@ renderPdfOutputsUsing (PdfOutputs printed screen) version provider inp0 = case (
               -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
               -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
               Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
-              Right layout -> case kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout of
+              Right layout -> case kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout of
                 [] -> do
                   -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                   screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView version PrintPdf inp geom fonts layout intent
-                      screenView = [writeDocumentView version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
+                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version PrintPdf inp geom fonts layout intent
+                      screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
                       stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
                   {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                   G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
@@ -457,12 +458,26 @@ data LineRec = LineRec
     -} lrGutter :: !V.RuleGutter
   }
 
+-- | The clipped bounds and actual image rectangle of a drawn figure.
+data DrawnFigure = DrawnFigure
+  { dfClipped :: !Rect,
+    dfPlaced :: !Rect,
+    dfFigure :: !PlacedFigure
+  }
+
+-- | The source and displayed bounds of the original figure placement.
+figureView :: Rect -> PlacedFigure -> V.ImageView
+figureView r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf))
+
+frameImageView :: (FrameImage, PlacedFrame) -> V.ImageView
+frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False
+
 -- | What one page draws.
 data PageDrawn = PageDrawn
   { pdContent :: [P.Content],
     pdUses :: [GlyphUse],
     pdLines :: [(LineRec, [GlyphUse])],
-    pdImages :: [(Rect, PlacedFigure)],
+    pdImages :: [DrawnFigure],
     -- | each with what it is to the gutter (root ADR 0492)
     pdRules :: [(Text, Rect, Sp, V.RuleGutter)],
     pdBlank :: Bool,
@@ -517,8 +532,8 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
-writeDocumentView version variant inp0 geom fonts layout0 intent =
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
+writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
         PrintPdf -> (inp0, layout0, False)
@@ -602,7 +617,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       {- the BBox of the Figure of each figure where it is first drawn, in the
       space of its page, and its placement (docs/adr ADR 0183) -}
       origin = P.frameOrigin (piMarks inp) bleed (pw, ph)
-      figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit pf, r) | pd <- drawn, (r, pf) <- pdImages pd]
+      figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit (dfFigure f), dfClipped f) | pd <- drawn, f <- pdImages pd]
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
@@ -659,7 +674,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
                   -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
-                  V.pvImages = [V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) | (r, pf) <- pdImages pd] <> [V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False | (fi, f) <- pdFrameImages pd],
+                  V.pvImages = map (\f -> figureView (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
@@ -695,13 +710,26 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
         Nothing -> []
       -- the lines past their measure on each page they are drawn on (G07105 and G09013, docs/adr ADR 0210)
       overfull = [(overfullLine i amount sp, lrOverfullNoBreak rec) | (i, pd) <- zip [1 ..] drawn, (rec, _) <- pdLines pd, Just (amount, sp) <- [lrOverfull rec]]
+      imageNotices
+        | not printed = []
+        | otherwise =
+            mapMaybe
+              printImageNotice
+              ( [ figureView (dfPlaced f) pf
+                | pd <- drawn,
+                  f <- pdImages pd,
+                  let pf = dfFigure f,
+                  maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
+                ]
+                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+              )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
         orphanErrors
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)), finish)
+   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -728,7 +756,7 @@ destinations origin vertical drawn layout =
       | vertical = if rectX r + rectW r > rectX q + rectW q then new else old
       | otherwise = if rectY r + rectH r > rectY q + rectH q then new else old
     lineAt = Map.fromListWith firstOf [(lid, (i, r)) | (i, pd) <- placed, (rec, _) <- pdLines pd, Just lid <- [lrAnchor rec], Just r <- [lrRect rec]]
-    figureAt = Map.fromListWith firstOf [(pfUnit pf, (i, r)) | (i, pd) <- placed, (r, pf) <- pdImages pd]
+    figureAt = Map.fromListWith firstOf [(pfUnit (dfFigure f), (i, dfClipped f)) | (i, pd) <- placed, f <- pdImages pd]
     fromLayout =
       Map.mapMaybe
         ( \case
@@ -866,7 +894,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       gs =
         concat
           [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, o, part) | (Shaped ix g a t tu _ o part, extra) <- zip shaped (trackingAfter r shaped)]
-          | (role, r, latin) <- runsOf look txt,
+          | (role, r, latin) <- runsOf fonts look txt,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
           ]
@@ -938,7 +966,7 @@ tcyAt env look (xc, y0) txt =
       shapingFor role r = (shapingForFonts fonts False flat (maybe ' ' fst (T.uncons r))) {shRole = role, shVertical = False}
       -- the tracking inside, between two clusters, not after the last (root ADR 0507)
       gap = thousandths (compTcyTracking (stComposition (piStyle (deInput env)))) s
-      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
+      advances = trackedAdvances (unSp gap) [(unSp (toSp s (shAdvance g)), ends) | (role, r, _) <- runsOf fonts flat txt, let shaped = lfShape fonts (shapingFor role r) r, (g, ends) <- zip shaped (clusterEnds r shaped)]
       fit = tcyFit (unSp s) advances
       left = xc + lkBaselineShift look - Sp (tfWidth fit `div` 2)
       base = y0 - Sp (unSp s `div` 2) - toSp s (lfEmBoxCentral fonts (japaneseFace env look))
@@ -1152,7 +1180,7 @@ decorationBands env (x0, y0) sl =
         band = bandOf under d run (slIndent sl + s0) (slIndent sl + e0)
   ]
   where
-    boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl)]
+    boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
     vertical = pgVertical (deGeom env)
     half x = Sp (unSp x `div` 2)
     bandOf under d run s0 e0 =
@@ -1183,7 +1211,7 @@ decorationBands env (x0, y0) sl =
           -- a reading before the base, the reading on the other side of one after it included (root ADR 0511)
           roSide (lkRubyOptions (bcLook c)) /= RubyAfter || isJust (lkRubyOtherReading (bcLook c)) ->
             let look = bcLook c
-                looks = zipWith const (bcBaseLooks c <> repeat look) (clusters base)
+                looks = map snd (rubyBaseUnits look (bcBaseLooks c) base)
                 big = if null looks then lkSize look else maximum (map lkSize looks)
                 rsize = lkSize (readingLook look)
                 beforeMarks = if roSide (lkRubyOptions look) == RubyAfter then roOtherKenten (lkRubyOptions look) else roReadingKenten (lkRubyOptions look)
@@ -1207,7 +1235,7 @@ the next one -}
 codeBackgrounds :: DrawEnv -> (Sp, Sp) -> SetLine -> [(P.Swatch, Rect)]
 codeBackgrounds env (x0, y0) sl =
   let size = slSize sl
-      boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl)]
+      boxes = [(off, w, c) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
       breaksBefore (_, _, p) (_, _, c) = bcPadEnd p > 0 || bcPadStart c > 0 || lkBackground (bcLook p) /= lkBackground (bcLook c)
       runs = groupWhen (\a b -> not (breaksBefore a b)) boxes
       rectOf = faceRect vertical size (x0, y0)
@@ -1234,6 +1262,26 @@ faceRect vertical size (x0, y0) s0 e0
 rubyPositions :: DrawEnv -> (Bool, Bool) -> Sp -> BoxContent -> (Text, Look, [Look], [Text], [Sp], RubyPlacement)
 rubyPositions env edges w c = rubyPositionsFor env edges w c Nothing
 
+rubyReadingUnits :: LoadedFonts -> Look -> Text -> [Text]
+rubyReadingUnits fonts look =
+  let split = map T.singleton . T.unpack
+   in maybe split (\matches -> unicodeFontUnits (matches look) split) (unicodeFontMatcher fonts)
+
+rubyUnitAdvance :: LoadedFonts -> Bool -> Look -> Text -> Sp
+rubyUnitAdvance fonts vertical look = toSp (lkSize look) . rubyUnitAdvanceEm fonts vertical look
+
+rubyUnitAdvanceEm :: LoadedFonts -> Bool -> Look -> Text -> Rational
+rubyUnitAdvanceEm fonts vertical look u = case T.uncons u of
+  Just (c, rest)
+    | T.null rest -> lfAdvance fonts (shaping c) c
+    | otherwise -> lfWordAdvance fonts (shaping c) u
+  Nothing -> 0
+  where
+    shaping c
+      | isEmojiCluster u, Just matches <- unicodeFontMatcher fonts, matches look u = (regular c) {shVertical = vertical}
+      | otherwise = regular c
+    regular = shapingForFonts fonts vertical look
+
 rubyPositionsFor :: DrawEnv -> (Bool, Bool) -> Sp -> BoxContent -> Maybe Text -> (Text, Look, [Look], [Text], [Sp], RubyPlacement)
 rubyPositionsFor env edges w c replacement =
   let look = bcLook c
@@ -1244,16 +1292,12 @@ rubyPositionsFor env edges w c replacement =
       (base, reading) = T.breakOn "|" (bcText c)
       rt = fromMaybe (T.drop 1 reading) replacement
       rlook = readingLook look
-      baseUnits = clusters base
-      baseLooks = zipWith const (bcBaseLooks c <> repeat look) baseUnits
-      advOf lk u = case T.uncons u of
-        Just (ch, rest) | T.null rest -> toSp (lkSize lk) (lfAdvance fonts (shapingForFonts fonts vertical lk ch) ch)
-        Just (ch, _) -> toSp (lkSize lk) (lfWordAdvance fonts (shapingForFonts fonts vertical lk ch) u)
-        Nothing -> 0
+      (baseUnits, baseLooks) = unzip (rubyBaseUnits look (bcBaseLooks c) base)
+      readingUnits = rubyReadingUnits fonts rlook rt
       rstyle = rubyStyleWith (lkRubyOptions look) (rubyStyleOf style (lkSize look))
       -- the base-tracking between two base characters, the tracking of the reading between two reading characters (root ADR 0507)
-      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith advOf baseLooks baseUnits)
-      readAdv = trackInside (clusterGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt) (map (advOf rlook . T.singleton) (T.unpack rt))
+      baseAdv = trackInside (baseGaps rstyle (map lkSize baseLooks)) (zipWith (rubyUnitAdvance fonts vertical) baseLooks baseUnits)
+      readAdv = trackInside (unitGaps (thousandths (lkTracking rlook) (lkSize rlook)) rt readingUnits) (map (rubyUnitAdvance fonts vertical rlook) readingUnits)
       {- the tracking after the box is outside the ruby (docs/adr/0370), and so
       is the base-tracking after a segment that another follows (root ADR 0507) -}
       outer = thousandths (lkTracking look) (lkSize look) + segmentGap rstyle (lkRubyFollowed look) (map lkSize baseLooks)
@@ -1287,7 +1331,7 @@ linkRects env start sl =
     let e0 = maximum [o + w | (o, w, _, _, _, _) <- run]
   ]
   where
-    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placeLine (slLine sl))]
+    boxes = concat [let (shift, width, edges) = rubyEdgeGeometry (slLine sl) i w c in parts edges (off + shift) width c | (i, (Box w c, off)) <- zip [0 :: Int ..] (placeLine (slLine sl)), boxKind c /= KindKern]
     sameLink (_, _, x, _, _, a) (_, _, y, _, _, b) = x == y && a == b
     parts edges off w c
       | boxKind c `elem` [KindRuby, KindGroupRuby],
@@ -1300,7 +1344,7 @@ linkRects env start sl =
 -- the face of a line: from its first box to the end of its last, the height of its size
 lineFace :: DrawEnv -> (Sp, Sp) -> SetLine -> Maybe Rect
 lineFace env (x0, y0) sl =
-  let boxes = [(off, w) | (Box w _, off) <- placeLine (slLine sl)]
+  let boxes = [(off, w) | (Box w c, off) <- placeLine (slLine sl), boxKind c /= KindKern]
       size = slSize sl
       s0 = slIndent sl + minimum (map fst boxes)
       e0 = slIndent sl + maximum [o + w | (o, w) <- boxes]
@@ -1410,15 +1454,19 @@ drawLineAt env (x0, y0) sl =
                           afterAcross = if vertical then negate across else negate (zwToSp (big + rsize) (1 - baselineRatio) + zwToSp rsize baselineRatio)
                           -- the reading on the other side, opposite the reading (root ADR 0511)
                           readingRuns = (primarySide, rt, rp) : [(if primarySide == RubyBefore then RubyAfter else RubyBefore, other, otherPlacement) | Just other <- [lkRubyOtherReading look], let (_, _, _, _, _, otherPlacement) = rubyPositionsFor env edges rubyWidth c (Just other)]
-                          placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) (T.singleton ch)) | (side, text, placement) <- readingRuns, (ch, pos) <- zip (T.unpack text) (rpReading placement)]
+                          readingPlaces = [(side, rubyReadingUnits fonts rlook text, rpReading placement) | (side, text, placement) <- readingRuns]
+                          placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) u) | (side, units, positions) <- readingPlaces, (u, pos) <- zip units positions]
                           readingMarks side = if side == primarySide then roReadingKenten (lkRubyOptions look) else roOtherKenten (lkRubyOptions look)
+                          -- Kenten options are indexed by original characters.
+                          unitMarks side = snd . mapAccumL (\marks u -> (drop (T.length u) marks, join (listToMaybe marks))) (readingMarks side)
                           markSize = Sp (unSp rsize `div` 2)
                           marked =
                             [ inColour rlook (usesOf (whoOf V.PartKenten c) (rlook {lkSize = markSize}) (kentenMark env (lkFace rlook) shape markSize centre))
-                            | (side, text, placement) <- readingRuns,
-                              (ch, pos, Just shapeName) <- zip3 (T.unpack text) (rpReading placement) (readingMarks side <> repeat Nothing),
+                            | (side, units, positions) <- readingPlaces,
+                              (u, pos, Just shapeName) <- zip3 units positions (unitMarks side units),
+                              Just (ch, _) <- [T.uncons u],
                               takesKenten ch,
-                              let advance = lfAdvance fonts (shapingForFonts fonts vertical rlook ch) ch
+                              let advance = rubyUnitAdvanceEm fonts vertical rlook u
                                   along = rubyOff + pos + zwToSp rsize (advance / 2)
                                   distance = if side == RubyBefore then across + kentenAcross vertical rsize (if vertical then 0 else 38 / 100) markSize else afterAcross - (if vertical then Sp (unSp rsize `div` 2) + Sp (unSp markSize `div` 2) else zwToSp rsize (1 - baselineRatio) + Sp (unSp markSize `div` 2))
                                   centre = beside (origin along) distance,
@@ -1502,6 +1550,7 @@ drawLineAt env (x0, y0) sl =
                 KindTcy | vertical -> whole (usesOf (whoOf V.PartBase c) look (tcyAt env look (origin (off + bcPadStart c)) (bcText c)))
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
+                KindKern -> ([], [])
                 -- a run of full-width dashes: one line from end to end of its box (docs/adr ADR 0172)
                 KindDashes -> whole (usesOf (whoOf V.PartBase c) look (dashesAt env look vertical (origin off) (bcText c)))
                 _ ->
@@ -1654,7 +1703,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [(Rect, PlacedFigure)]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -1770,7 +1819,7 @@ drawColumn env p =
               imageR = imageRect geom paper area 0 pf
               captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
               onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
-           in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), (P.turnRect t pageTa imageR, pf), map onPage captions)
+           in (P.Moved (P.MoveTurn t pageTa) (figureMark env fid imageR pf : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions)
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just t <- [pfTurn pf]
@@ -1797,7 +1846,7 @@ drawColumn env p =
               mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
               captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
            in -- the caption over the image: drawn after it (root ADR 0509)
-              (mark : concat [cs | (_, (cs, _)) <- captions], (r clipR, pf), [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
+              (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just pgf <- [pfPageFigure pf]
@@ -1865,7 +1914,7 @@ drawColumn env p =
                    sw = ruleSwatch env rule
              ]
    in ( lineParts <> noteParts <> concat [cs | (_, _, cs) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
-        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [(r, pf) | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
+        (figMarks <> [m | (m, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _) <- turnedOut] <> [i | (_, i, _) <- pageOut]),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])

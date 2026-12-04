@@ -14,7 +14,7 @@ import Golem.Lsp.Features
 import Golem.Lsp.Workspace
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Support (codesOf)
+import Support (codesOf, renameAt)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -95,11 +95,12 @@ outcome ws = case wsEvaluated ws of
   Nothing -> ([], [])
 
 renamedAlias :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> IO [(Location, Text)]
-renamedAlias ws style p off new = either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameAlias ws style p off new)
+renamedAlias ws style p off new = either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameAt ws Nothing style p off new)
 
 refusedAlias :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Assertion
-refusedAlias ws style p off new = case renameAlias ws style p off new of
-  Left NotAnAlias -> assertFailure "not an alias"
+refusedAlias ws style p off new = case renameAt ws Nothing style p off new of
+  Left NotALabel -> assertFailure "the alias was not found"
+  Left (NotASetVariable _) -> assertFailure "the alias was not found"
   Left _ -> pure ()
   Right es -> assertFailure ("renamed: " <> show (places es))
 
@@ -166,10 +167,10 @@ aliasLspTests =
           locs (references ws "a.gm" (offsetIn aText "cost]" 1)) @?= sort [("v.gm", 5, 10), place "a.gm" aText "cost }" 0 4, place "a.gm" aText "cost]" 0 4],
       testCase "root ADR 0458 I7: renaming the definition rewrites the original names of the lists, not the aliases" $
         withProject baseFiles $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameEmet ws Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
           lookup "a.gm" (applied [("a.gm", aText)] edits)
             @?= Just (T.replace "total as sum, total }" "amount as sum, amount }" (T.replace "total([2])" "amount([2])" aText))
-          es <- either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameVariable ws Nothing "v.gm" 5 "worth")
+          es <- either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameAt ws Nothing Nothing "v.gm" 5 "worth")
           lookup "a.gm" (applied [("a.gm", aText)] es) @?= Just (T.replace "price as cost" "worth as cost" aText)
           lookup "b.gm" (applied [("b.gm", bText)] es) @?= Just (T.replace "price" "worth" bText),
       testCase "root ADR 0458 I7: renaming an alias writes only the alias and its references in the file" $
@@ -213,12 +214,11 @@ aliasLspTests =
         let a = aText <> "\n[= (\n"
         withProject (("a.gm", a) : filter ((/= "a.gm") . fst) baseFiles) $ \_ ws ->
           refusedAlias ws Nothing "a.gm" (offsetIn a "sum," 1) "amount",
-      testCase "root ADR 0458: a name that is no alias is left to the other renames" $
+      testCase "root ADR 0458: an unaliased reference is left to the other renames" $
         withProject baseFiles $ \_ ws -> do
-          case renameAlias ws Nothing "a.gm" (offsetIn aText "total([2])" 1) "x" of
-            Left NotAnAlias -> pure ()
-            r -> assertFailure (show (fmap places r))
-          case renameAlias ws Nothing "b.gm" (offsetIn bText "price]" 1) "x" of
-            Left NotAnAlias -> pure ()
-            r -> assertFailure (show (fmap places r))
+          renameAt ws Nothing Nothing "a.gm" (offsetIn aText "total([2])" 1) "x" @?= Left NotALabel
+          edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "b.gm" (offsetIn bText "price]" 1) "x")
+          lookup "a.gm" (applied baseFiles edits) @?= Just (T.replace "price as cost" "x as cost" aText)
+          lookup "b.gm" (applied baseFiles edits) @?= Just (T.replace "price" "x" bText)
+          lookup "v.gm" (applied baseFiles edits) @?= Just (T.replace "price" "x" vText)
     ]

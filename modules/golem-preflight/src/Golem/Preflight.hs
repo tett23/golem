@@ -6,6 +6,7 @@ reports a cause once, at its first place, with every page in the fact
 module Golem.Preflight
   ( check,
     checkBleed,
+    printImageNotice,
     pageChecks,
     MissingGlyph (..),
     missingGlyphs,
@@ -253,6 +254,21 @@ partName = \case
   PartRuby -> "ruby"
   PartWarichu -> "warichu"
   PartKenten -> "kenten"
+
+-- | A print build checks each original placement before the page is clipped.
+printImageNotice :: ImageView -> Maybe Diagnostic
+printImageNotice iv = do
+  img <- raster iv
+  let ppi = ppiOf iv img
+      (kind, limit) = case kindOf img of
+        KColor -> ("カラー", 300)
+        KGray -> ("グレースケール", 600)
+        KBitmap -> ("二値", 1200)
+      msg = "印刷用の画像の実効解像度が足りません: " <> ivPath iv <> "（" <> kind <> "、" <> tshow ppi <> "ppi、" <> tshow limit <> "ppi 未満）"
+      facts = [("kind", FactText kind), ("ppi", FactInt ppi), ("limit", FactInt limit)]
+  if ppi < limit
+    then Just ((notice "G07151" (ivSpan iv) msg) {diagFacts = facts})
+    else Nothing
 
 -- | G09006: the effective resolution below a threshold of the kind of the image.
 imageResolution :: Rules -> View -> [Diagnostic]

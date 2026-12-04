@@ -278,6 +278,8 @@ tests =
         (\a -> only (horizontal (bookOf [para 0 [txt "a", Aki (at 1) a, txt "b"]])))
         [AkiZw 2, AkiZw 1.5, AkiZw 2.99, AkiZw 0.5, AkiZw 0, AkiZw (-1), AkiAbs (10 * 65536)]
         @?= ["a\x3000\x3000\&b\n", "a\x3000\&b\n", "a\x3000\x3000\&b\n", "ab\n", "ab\n", "ab\n", "ab\n"],
+    testCase "root ADR 0551 I4: text output joins the neighbours of a manual kern" $
+      only (horizontal (bookOf [para 0 [txt "A", Kern (at 1) (-(1 / 20)), txt "V"]])) @?= "AV\n",
     testCase "root ADR 0491 I9: a fill is one U+0020, a distribute its phrase alone" $ do
       only (horizontal (bookOf [para 0 [txt "本文", Fill (at 1), txt "署名"]])) @?= "本文 署名\n"
       only (horizontal (bookOf [para 0 [Distribute (at 1) (AkiZw 5) [txt "東京都"]]])) @?= "東京都\n"

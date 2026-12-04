@@ -754,6 +754,7 @@ inlineSpans = \case
   ProofComment s _ -> [s]
   LineBreak s -> [s]
   Aki s _ -> [s]
+  Kern s _ -> [s]
   Fill s -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)

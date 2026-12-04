@@ -252,6 +252,7 @@ inlineErrors fileSize allowed i =
           _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> ["アキの量が負です" | negativeAki a]
+    Kern _ q -> rationalErrors q
     -- a width greater than 0 (root ADR 0491)
     Distribute _ w xs -> ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
     -- the body sends nothing to another channel (golem-doc ADR 0007)
@@ -397,6 +398,7 @@ inlineSpan = \case
   ProofComment s _ -> s
   LineBreak s -> s
   Aki s _ -> s
+  Kern s _ -> s
   Fill s -> s
   Distribute s _ _ -> s
   ChannelItem s _ -> s

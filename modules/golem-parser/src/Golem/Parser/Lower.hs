@@ -196,7 +196,10 @@ A hard break stays even at the edges; the evaluation reports it there
 (docs/adr ADR 0016).
 -}
 inlines :: [P] -> [Located Inline]
-inlines = joinText . dropEdgeBreaks . concatMap inline . trimEnds
+inlines = inlinesWithin False
+
+inlinesWithin :: Bool -> [P] -> [Located Inline]
+inlinesWithin inCode = joinText . dropEdgeBreaks . concatMap (inline inCode) . trimEnds
   where
     dropEdgeBreaks = reverse . dropWhile isBreak . reverse . dropWhile isBreak
     isBreak (Located _ SoftBreak) = True
@@ -241,8 +244,8 @@ trimStart = \case
 utf8Len :: Text -> Int
 utf8Len = BS.length . TE.encodeUtf8
 
-inline :: P -> [Located Inline]
-inline = \case
+inline :: Bool -> P -> [Located Inline]
+inline inCode = \case
   PT KText sp t -> [Located sp (Text t)]
   -- the escaped character stays apart from the text (golem-parser ADR 0010)
   PT KEscape sp t -> case T.uncons (T.drop 1 t) of
@@ -254,7 +257,9 @@ inline = \case
   PT {} -> []
   PN NBlankLines _ _ -> []
   PN NExpr sp cs -> [Located sp (Expr (exprOf sp (filter isExprNode cs)))]
-  p@(PN NInlineCommand _ _) -> [command p]
+  p@(PN NInlineCommand sp cs)
+    | inCode, "kern" : _ <- [t | PT KIdent _ t <- cs] -> [Located sp (Text (written p))]
+    | otherwise -> [commandWithin inCode p]
   -- from the backslash to the end of the newline; the newline is no SoftBreak
   PN NHardBreak sp cs ->
     let end = case [spanEnd s | PT KNewline s _ <- cs] of
@@ -264,7 +269,7 @@ inline = \case
   PN NErrorNode sp _ -> [Located sp ErrorInline]
   -- the source text, read by the evaluation (golem-parser ADR 0011)
   PN NNumberShorthand sp cs -> [Located sp (NumberShorthand (T.concat [t | PT _ _ t <- cs]))]
-  PN _ _ cs -> concatMap inline cs
+  PN _ _ cs -> concatMap (inline inCode) cs
 
 proofText :: Text -> Text
 proofText = T.strip . dropEnd . T.drop 3
@@ -272,14 +277,28 @@ proofText = T.strip . dropEnd . T.drop 3
     dropEnd t = fromMaybe t (T.stripSuffix "%%" t)
 
 command :: P -> Located Inline
-command (PN _ sp cs) =
+command = commandWithin False
+
+commandWithin :: Bool -> P -> Located Inline
+commandWithin inCode (PN _ sp cs) =
   let sig = significant cs
       name = case [Located s t | PT KIdent s t <- sig] of
         (n : _) -> n
         [] -> Located sp ""
-      slots = [inlines scs | PN NProseSlot _ scs <- cs]
-   in Located sp (Command name (arguments sig) slots)
-command p = Located (pspan p) ErrorInline
+      args = arguments sig
+      code = inCode || locValue name == "code" || (locValue name == "style" && codeArg args)
+      slots = [inlinesWithin code scs | PN NProseSlot _ scs <- cs]
+   in Located sp (Command name args slots)
+  where
+    codeArg (Located _ (Positional (Word "code")) : _) = True
+    codeArg (Located _ (Positional (StringLit "code")) : _) = True
+    codeArg _ = False
+commandWithin _ p = Located (pspan p) ErrorInline
+
+-- | Code keeps the exact spelling of a [kern] command (root ADR 0551).
+written :: P -> Text
+written (PT _ _ t) = t
+written (PN _ _ cs) = foldMap written cs
 
 arguments :: [P] -> [Located Argument]
 arguments = mapMaybe arg

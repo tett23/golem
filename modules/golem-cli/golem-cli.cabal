@@ -20,9 +20,9 @@ flag debug-rts
 
 executable golem
   hs-source-dirs:   app shared
-  other-modules:    Golem.Cli.BuildCommand
   main-is:          Main.hs
   other-modules:    AozoraImport
+                    Golem.Cli.BuildCommand
                     Repl
                     Stats
   -- -N: every processor, so that paragraphs are composed on several OS

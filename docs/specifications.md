@@ -1112,6 +1112,10 @@ FreeType の `setjmp` と `longjmp` は、wasm の例外処理の標準化され
 cabal 3.14.2.0 は、`build-tool-depends` の `alex` と `happy` も wasm の GHC で組んで store に `alex.wasm` と `happy.wasm` を置くが、それは wasm のモジュールで、cabal は `alex` と `happy` として使わないので、ビルドの中で動くのは `PATH` のものだけである。
 `hsc2hs` は、`wasm32-wasi-cabal` が `--with-hsc2hs` で渡す wasm の GHC のものを使う。
 
+ページ分割のテストは、罫線付きの段落、コード、段の切り替え、改ページ、表、回り込む図版の境界を列挙する（[root ADR 0539](adr/0539-enumerate-pagination-controls-and-placed-items.md)）。
+プルリクエストでは 1,400 入力、夜間のページ分割のワークフローでは 33,270 入力を検査する。
+表を次の段に続けて見出しが再び現れた場合も、見出しの元の識別子を一度だけ数える。
+
 #### wasm32 で走らせるテストのスイート
 
 `golem.wasm` のパッケージのテストのスイートは、夜ごとの `.github/workflows/wasm-tests.yml` が wasm32 でも走らせる（[ADR 0293](adr/0293-run-the-test-suites-of-the-packages-of-golem-wasm-on-wasm32-every-night.md)）。
@@ -2212,7 +2216,9 @@ CI は、そのマニュアルの `fonts/` の OpenType のファイルの名前
 `pdf-text.sh` は、`--has` に与えた文字列を含む行がないときと、`--lacks` に与えた文字列を含む行があるときに失敗する。
 CI は、`\|` と書いた四つの箇所の前後の文字列を `--has` に、`\|` を `--lacks` に与える。
 
-テストのランナーは、qpdf と同じ一回の apt-get で Ubuntu の `poppler-utils` を入れ、golem-driver のテストが Poppler で Golem の PDF を読む（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
+テストのランナーは qpdf と Ubuntu の `poppler-utils` を一緒に入れ、golem-driver のテストが Poppler で Golem の PDF を読む（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
+`apt-get update` と `apt-get install` の組には `timeout -k 5 80` をかけ、失敗すれば二回目と三回目の前に `sudo dpkg --configure -a` を走らせて再試行する。
+全体の上限は 300 秒で、二回目か三回目で成功すると何回目かを標準エラーに一行書く。 [root ADR 0522](adr/0522-retry-the-apt-install-of-qpdf-in-ci.md)
 `pdftoppm` で figures の fixture を 72 dpi の画像にし、tRNS を持つ PNG の透明の画素が白になり、半透明の画素が色と白をアルファで混ぜた値から 2 以内になることを確かめる。
 `pdfinfo -url` で、横組みと縦組みの PDF のリンクの注釈の URL とページが原稿のとおりであることを確かめる。
 Poppler は CI で走らせるだけで、Golem にはリンクせず、`golem` から呼ばない。
@@ -3151,6 +3157,8 @@ W に傍注の領域は含めない。
 `-` と数のあいだに空白を入れた `- 5mm` は、読めない寸法になる（[root ADR 0486](adr/0486-reject-a-space-after-the-minus-of-a-length.md)）。
 処理系の内部では、寸法を整数の sp（1pt = 65536sp）に変換する。
 変換では、数を正確な有理数で読み、sp に一度だけ、等距離なら偶数の側へ丸める。
+絶対長のテストは、正負の半 sp の近くを含む 5 単位の 975 入力を調べる。
+Lean のモデルは、正の分母で換算した値に対する符号付きの丸めの距離と、等距離のときの偶奇を証明する（[root ADR 0538](adr/0538-verify-length-and-heading-rounding.md)）。
 `zw` は、その位置の文字の大きさが決まってから、同じ規則で sp にする。
 単位の比と変換、長さの表記は、golem-length の `Golem.Length` に一つにまとめてある（[docs/adr/0103](adr/0103-single-place-for-unit-conversions.md)、[docs/adr/0114](adr/0114-sp-in-a-length-package.md)）。
 
@@ -3529,6 +3537,32 @@ HTML と EPUB の組み方は、CSS で書けないところで PDF と違う。
 - `base-tracking` が 0 のときは親文字を `span` に包まないので、親文字の字の間には外側の `letter-spacing` が入る。この差も PDF との差として受け入れる。
 
 プレーンテキストは、どのキーも使わない。
+
+#### 二文字の間の手動カーニング
+
+原稿の `[kern 量]` は、指定した位置のペアカーニングを手動の量に置き換える（[root ADR 0551](adr/0551-set-inline-pair-kerning.md)）。
+量は正負を指定できる `zw` の十進数か単位のない `0` である。
+命令の位置の文字サイズを 1 zw として、組版の寸法へ一度だけ丸める。
+位置引数を一つ取り、散文スロットを取らない（G02340）。
+キーワード引数ごとに G02339 を出す。
+
+対象は同じ段落で隣り合う二つの拡張書記素クラスタ（Unicode 17.0.0）である。
+命令を除いた文字列で境界を判定する。
+前後の文字の書体、サイズ、色、文字スタイルは異なってもよい。
+段落や明示の改行の前後、空白や `[aki]`、ルビ、縦中横、注の印などに接する位置、ルビの内部、拡張書記素クラスタの途中は G02341 になる。
+一つの境界への二つ目以降の指定も G02341 になり、最初の指定を使う。
+命令の形が不正なときは境界のエラーを重ねない。
+コード中の `[kern 量]` はそのまま文字列として出力する。
+
+印刷用と画面用の PDF では、指定した境界で欧文のシェイピングを分け、和文のペアカーニングを止める。
+トラッキング、約物の処理、和欧間のアキは既存の規則に従って別に計測する。
+調整量を含む送りを行分割と描画に使い、対象の二文字を同じ行に置く。
+両端揃えで調整量は伸縮させない。
+正の量は行の進行方向に字間を広げ、負の量は詰める。
+調整後の次のクラスタへの送りが 0 未満になるときは、命令の位置に G07152 を出し、調整を使わない。
+
+PDF のテキスト層と HTML、EPUB、プレーンテキストには、命令を除いた文字列を残す。
+HTML、EPUB、プレーンテキストでは、命令による送りを表さない。
 
 #### 約物の字形
 
@@ -5680,6 +5714,69 @@ dev では PDF を書く。
 prod では PDF を書かず（前のビルドの PDF も消す）、ほかのターゲットは書く。
 HTML、EPUB、プレーンテキストのターゲットと、`golem check`、LSP は報告しない。
 
+### 文字や文字種ごとのフォント
+
+印刷用 PDF と画面で読む PDF は、`[fonts.<役割>]` の `unicode-fonts` で文字や文字種ごとにフォントを指定できる（[root ADR 0549](adr/0549-compose-pdf-fonts-by-unicode-class.md)）。
+配列の各要素には、一つ以上の文字の条件を `match` に、フォントのプロジェクト相対パスを `font` に書く。
+
+```toml
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+unicode-fonts = [
+  { match = ["char=？"], font = "fonts/alternate.otf" },
+  { match = ["emoji"], font = "fonts/NotoEmoji.ttf" },
+  { match = ["gc=P"], font = "fonts/punctuation.otf" },
+]
+```
+
+フォントは、Unicode 17.0.0 の拡張書記素クラスタごとに選ぶ。
+配列を先頭から調べ、`match` の条件が一つでも一致する最初の指定を使う。
+現在の役割に一致する指定がなければ、本文の役割でも同じ順に探す。
+どちらの役割にも一致する指定がなければ、現在の役割の `ja` と `latin` から通常どおり選ぶ。
+
+| 条件 | 一致する文字 |
+| --- | --- |
+| `char=？` | 全角の疑問符。一つの拡張書記素クラスタ全体を照合し、結合文字と異体字セレクタも比べる |
+| `gc=P`、`gc=Nd` | クラスタ先頭の一般カテゴリが約物、十進数字。下位カテゴリと、`P` や `S` などのグループの略称を使える |
+| `sc=Latn`、`sc=Hani` | クラスタ先頭の文字体系がラテン文字、漢字。文字体系の四文字の略称を使える |
+| `U+3001`、`U+3001..U+3002` | クラスタ先頭の符号位置。範囲は両端を含む |
+| `emoji` | Unicode Emoji 17.0 の `RGI_Emoji` に含まれるクラスタ。文字としての表示を選ぶ U+FE0E（VS15）を含まない |
+
+`char=` の後には一つの拡張書記素クラスタを書く。
+一般カテゴリと文字体系の略称は大文字と小文字を区別する。
+符号位置は `U+` に十六進数の四桁から六桁を続ける。
+合わない条件の書き方や空の `match` は `style.toml` のエラーになる。
+
+指定で選んだフォントの既定の軸座標で組む。
+絵文字以外には既存のスタイルの OpenType の機能を使い、同じフォントとシェイピング条件が続く文字は一つのランにする。
+文字の大きさ、色、アキ、禁則、縦組みでの向きも既存の規則で決める。
+指定したフォントに必要な字形がなければ、現在の役割の `ja` と `latin` から選んだフォントでクラスタ全体を組み直す。
+このとき後続の指定は試さない。
+どちらのフォントでも組めなければ、PDF は既存の欠字の規則に従う（「フォントにない字」の節）。
+
+いずれかの指定に一致した絵文字は、フォントの既定の軸座標と既定の OpenType の機能で横組みの字形に組む。
+一つのアウトライン付きのグリフに組めれば、一つの正立した箱に置く。
+縦組みでは文字の大きさと同じだけ送り、横組みではシェイピングで得た量を使う。
+PDF のテキスト層には絵文字の元の文字列を入れ、表示セレクタや ZWJ も保持する。
+従来のフォントでも一つのアウトライン付きのグリフに組めなければ、一つの .notdef を描き、クラスタ先頭の符号位置を欠字として報告する。
+
+印刷用 PDF と画面で読む PDF、およびそれらを対象とする `golem check` は、使用する役割と本文の役割に指定したフォントのファイルを検査する。
+ファイルがなければ G08002 を出す。
+プロジェクトの外を指すパスは、すべての出力と `golem check` で G03279 を出す。
+HTML と EPUB は `unicode-fonts` のフォントを選択したり同梱したりしない。
+
+### 合成フォントの表示名
+
+`[fonts.<役割>]` の `display-name` には、`display-name = "本文明朝と約物"` のように合成フォントの表示名を指定できる（[root ADR 0550](adr/0550-name-composite-fonts-in-style-settings.md)）。
+表示名は空白以外の文字を一つ以上含む一行の文字列とする。
+改行、行や段落の区切り、制御文字を含む文字列と、文字列以外の値は設定のエラーになる。
+省略した場合は役割名を使う。
+フォントの指定を本文から受け継ぐ役割も独自の表示名を持つ。
+
+見出し、段落スタイル、文字スタイルの `font` は役割名で参照する。
+LSP は役割名を `font` の補完候補と挿入値に使い、表示名を候補の `CompletionItem.detail` に添える。
+同じ表示名を複数の役割に付けても、候補は役割名で区別できる。
+
 ### 可変フォントのインスタンス
 
 役割は、可変フォントを組むインスタンスを、名前付きインスタンスの名前と軸ごとの座標で指定できる（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
@@ -6916,6 +7013,13 @@ G02035（`@table` のコマンドを指した CSV の誤り）は、G02085 に�
 LSP は、プロジェクトの段階の diagnostics を位置の指すファイルに載せ、どのファイルも指さない diagnostic を `manifest.toml` に載せる。
 
 構文の段階のコード（G01001 から G01003、G01010 から G01022、G01029）は、出す条件、メッセージ、位置を [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md) が定める。
+
+静的パスは、原稿の AST と評価前に揃う宣言を照合する（[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)）。
+未知のコマンド名は、ブロックでは G02009、インラインでは G02022 を名前の位置に出す。
+プラグインの読み込みに失敗した場合は、同じ位置に G02282 を出す。
+呼び出しの中の名前も、外側の引数や本体に誤りがあるかによらず検査する。
+構文エラーのある原稿は静的パスから外す。
+同じ本のほかの原稿の静的な検査は続ける。
 
 読み込みの段階（BOM、UTF-8、CR の検査）は、原稿のほかに `manifest.toml` と `style.toml` にも行い、失敗したファイルの位置で表示する。
 `style.toml` の G01003 には、`golem fmt` で直す修正案を付けない（`golem fmt` は `style.toml` を整形しない）。
@@ -8466,6 +8570,13 @@ PNG と JPEG の画像は、同じファイルのものを一つの画像の XOb
 画面で読む PDF は、本文の図版と同じく、画像の色を HTML と同じに変える（「画面で読む PDF」の節）。
 golem preflight は、フレームの画像を本文の図版と同じく検査し、解像度の検査（G09006、G09007）には、置いた矩形で求めた実際の解像度を使う。
 
+印刷用 PDF のビルドは、本文の図版とフレームに置く PNG と JPEG の実効解像度を検査する（[root ADR 0548](adr/0548-report-low-image-resolution-in-print-pdf-builds.md)）。
+画像の幅と高さの画素数を配置した幅と高さで割り、小さいほうを整数に切り下げて ppi を求める。
+カラーで 300 ppi、グレースケールで 600 ppi、二値で 1200 ppi を下回った配置に G07151（notice）を一つ出す。
+見開きに分けて描く画像では、切り抜く前の配置の寸法を使う。
+`silence-notices` に `G07151` を書くと表示を抑える。
+入稿用のしきい値は `golem preflight` の設定で指定する。
+
 HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">` の中の `<img>`（`alt` を持つ）として書き、合わせ方は使わない。
 マスターページが置くフレームの画像は、文字と同じく書かない。
 プレーンテキストは、`@frame` の画像の `alt` を、本文の図版と同じく書く。
@@ -9406,6 +9517,7 @@ LSP は次の機能を持つ。
 - 補完（組み込みとプラグインのコマンドの名前、ラベル（注のラベルを含む）、注のコマンドの後の `label=`（[root ADR 0422](adr/0422-references-to-notes.md)）、import のパス、`[color ...]` のスウォッチ、`[style ...]` の文字スタイル、行頭の `@style` の段落スタイル、`@frame` のフレームの名前（[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)）、`@page-break` と `@page-lines` の値、`@manifest` と `@style-def` のキーと値、式の中の組み込みの定数と関数、`meta` と `meta.roles` のキー、式の中の `vars` と `[vars]` の表の中のキー、`style.toml` と `preflight.toml` のキーと値、`manifest.toml` の列挙できる値、[Golem ADR 0347](adr/0347-revise-complete-manifest-values-and-manuscript-expressions.md)）。`@import` の名前の並びの中では取り込む先の公開された名前を、名前を並べて取り込んだファイルの中では、その名前を使う場所ごとに名前空間なしで補完する（[docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)）。組み込みのコマンドと同じ名前を並べたときは、二つを一つの候補にまとめる（[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)）
 - ラベルの名前変更（章をまたいで一括で書き換える）、`.emet` の名前の変更（[docs/adr/0170](adr/0170-emet-editor-support.md)）、`@set` の変数の名前の変更（下の「`@set` の変数の名前の変更」、[root ADR 0454](adr/0454-rename-set-variables-in-the-language-server.md)）、名前の並びの別名の名前の変更（下の「別名の名前の変更と参照の検索」、[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)）
 - ホバーによる `[= ...]` の評価結果の表示
+- 型の宣言への移動（`textDocument/typeDefinition`）。Emet の型名からは型の宣言へ、名前や原稿の関数呼び出しからは、解決した型に含まれる利用者定義型の宣言へ移動する（[root ADR 0554](adr/0554-jump-to-lsp-type-definitions.md)）。型の別名は別名の宣言を指す。同じ宣言は型の出現順で一度だけ返す。
 - 整形（fmt を呼び出す）
 - 見出しによる文書のアウトラインと、`.emet` の宣言のアウトライン（[docs/adr/0170](adr/0170-emet-editor-support.md)）
 - semantic tokens による `.gm` と `.emet` の色付け（[golem-lsp ADR 0006](golem-lsp/adr/0006-semantic-tokens-highlighting.md)、[docs/adr/0170](adr/0170-emet-editor-support.md)）
@@ -9428,6 +9540,10 @@ UTF-32 は選ばない。
 範囲の外の位置は、LSP の仕様が定めている場合だけ丸める（[golem-lsp ADR 0003](golem-lsp/adr/0003-position-handling.md)）。
 要求の列が、交渉した単位で数えた行の長さ（改行を含まない）より大きい場合は、LSP 3.17 の定めのとおり行末に丸める。
 行の番号が文書の行の数を超える場合と、列が文字の途中に当たる場合は、仕様が定めていないので丸めず、結果を空にする。
+
+位置の変換は Unicode のスカラー値の境界を扱う。
+結合文字、異体字セレクタ、ゼロ幅接合子の前後も、それぞれ有効な境界である。
+テストは短い文字列と家族の絵文字を含む 403 原稿の 1570 境界を列挙し、LSP と `pages.json` を独立に符号化した値と照合する（[root ADR 0537](adr/0537-check-source-positions-around-graphemes-and-invalid-offsets.md)）。
 
 ### `@set` の変数の名前の変更
 
@@ -9466,6 +9582,12 @@ UTF-32 は選ばない。
 H が `n` を別名を付けて並べたとき（`{ price as cost }`）は、F の `n` の名前の変更は、H の名前の並びの元の名前だけを書き換え、別名と別名での参照は書き換えない（[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)）。
 その項目では H が元の名前 `n` を参照しないので、H の重なりの検査（G02272、G02274、G02277 のエラーと、H での新しい名前の重なり）は、別名を付けた項目には当てず、同じファイルの別名の無い項目に当てる。
 参照の検索は、別名と別名での参照も返すので、名前の変更で書き換える箇所と、別名での参照の分だけ違う。
+
+### import 名前空間の名前の変更
+
+`@import … * as numbers` の宣言か、参照の `numbers` の位置から名前空間を改名できる（[root ADR 0552](adr/0552-rename-manuscript-import-namespaces.md)）。
+その宣言を指す原稿と設定の参照を、一つの `WorkspaceEdit` で書き換える。
+名前の形が原稿の規則に合わない場合、既存の名前と重なる場合、参照の解決先が変わる場合は、理由を返し編集を送らない。
 
 ### 別名の名前の変更と参照の検索
 
@@ -9602,6 +9724,24 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 動的な登録を申し出ないクライアントでは監視せず、原稿を編集したときに評価し直す。
 図版と `@listing` のファイルは監視しない。
 
+### ルビの入力
+
+組み込みの `ruby` を補完するとき、スニペットに対応するクライアントには読みと親文字に移動できる候補を返す（[root ADR 0543](adr/0543-assist-ruby-input-in-the-language-server.md)）。
+同じ行の一つの段落で本文を選ぶと、「仮の読みでルビを付ける」コードアクションを返す。
+編集は選択範囲を読みが「よみ」のルビに置き換え、選択した字を親文字にする。
+既存のルビなどのコマンドにかかる選択、コード、無効な位置ではこのアクションを返さない。
+
+### 名前を変更できる位置の事前確認
+
+原稿と Emet を改名する前に、エディタは `textDocument/prepareRename` で、同じ位置に対する改名の対象を問い合わせられる（[root ADR 0553](adr/0553-prepare-symbol-renames-in-lsp.md)）。
+対象があれば接続時に選んだ位置の単位で範囲と現在の表記を返し、対象が無ければ `null` を返す。
+実際に名前を変える要求では、その時点の文書と新しい名前を検査する。
+
+### Emet のコードアクション
+
+使っていない Emet のパターン変数は、E07102 か、その変数にかかる選択範囲から、名前を `_` で始める修正を選べる（[root ADR 0555](adr/0555-offer-emet-code-actions.md)）。
+対象を今のエディタのテキストで検査し、参照や束縛の意味が変わるときには候補を返さない。
+
 ### TOML の補完
 
 `style.toml` と `preflight.toml` の補完は、プロジェクトのルートからの相対パスがちょうど `style.toml` と `preflight.toml` のファイルだけで働く（[docs/adr/0169](adr/0169-lsp-completion-in-style-and-preflight-toml.md)）。
@@ -9632,7 +9772,22 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 候補は、エディタが今持っているテキストのカーソルより前だけを、先頭から読んで決める。
 コメントと複数行の文字列の中、値の後では候補を返さない。
 
-補完のほかは、この三つのファイルを編集中の内容で扱わない。
+名前を解決する操作は、編集中の `style.toml` と `manifest.toml` を参照する。
+ビルドと診断に使う設定は、保存した内容から読む。
+
+#### プロジェクトで付けた名前
+
+[`root ADR 0556`](adr/0556-complete-and-navigate-project-names-in-lsp.md) に従い、`style.toml` のスキーマが定義する名前と `manifest.toml` の `[vars]` のキーを、それぞれの参照から引ける。
+補完に出す名前、定義への移動先、改名する参照は同じ名前空間から解決する。
+
+`[vars]` のキーを改名すると、原稿の式、柱と題の書式、設定で対応する階層のキーをまとめて書き換える。
+
+合成フォントの表示名はフォント役割の補完とホバーに添える。
+設定の名前のホバーには設定の種類を、変数の名前のホバーには値の型を表示する。
+
+式では、その位置から参照できる `@set` の変数を補完する。
+`@set` の宣言名と参照では名前と値の型を表示し、式全体のホバーでは評価結果を表示する。
+Emet の局所参照は最も内側の束縛へ移動し、型と型の別名のホバーには宣言の種類、コンストラクタには型を表示する。
 これらのファイルの diagnostics は、ディスクの内容による。
 拡張子が `.gm` でない編集中のファイル（`style.toml`、`manifest.toml` など）は、原稿として構文解析も評価もしない。
 
@@ -12255,6 +12410,8 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
+実効解像度 1 ppi の PNG または JPEG の配置に対し、しきい値を 0 または 1 ppi にすれば G09006 は出ず、2 ppi にすれば一つ出る。
+この境界のコード、重大度、ソース範囲と事実は、ネイティブと wasm32 の共通のテストで照合する（[root ADR 0540](adr/0540-check-image-resolution-boundaries-in-wasm.md)）。
 
 #### diagnostics の書き方
 

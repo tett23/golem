@@ -44,7 +44,7 @@ import PublishSpec (publishTests)
 import SemanticTokensSpec (semanticTokensTests)
 import SetRenameSpec (setRenameTests)
 import StaleS1Spec (staleS1Tests)
-import Support (codesOf)
+import Support (codesOf, renameAt)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, (</>))
@@ -151,11 +151,11 @@ tests =
         map (slice ws) refs @?= ["intro", "intro", "intro"],
       testCase "rename rewrites every reference and refuses an existing name" $ do
         ws <- openWorkspace root
-        case renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "opening" of
+        case renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "opening" of
           Right edits -> map (\(l, t) -> (locPath l, slice ws l, t)) edits @?= [("a.gm", "intro", "opening"), ("b.gm", "intro", "opening"), ("b.gm", "intro", "opening")]
           Left e -> assertFailure (show e)
-        renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "second" @?= Left (LabelExists "second")
-        renameLabel ws "a.gm" (at ws "a.gm" "はじめに" 0) "x" @?= Left NotALabel,
+        renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "second" @?= Left (LabelExists "second")
+        renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "はじめに" 0) "x" @?= Left NotALabel,
       testCase "ADR 0346 I2: rename binds style and source references only" $ do
         let styleText = "[values.length]\nindent = \"1zw\"\n[values.count]\nrows = 2\n[paragraph-styles.quote]\nindent = \"indent\"\n"
             gmText = "@style-def paragraph letter indent=indent\n# indent\n"
@@ -166,15 +166,15 @@ tests =
         assertBool (show (wsProjectErrors ws)) (isJust (wsEvaluated ws))
         assertBool "b.gm is in workspace" (isJust (sourceOf ws "b.gm"))
         let sliceAt (Location p s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 (if p == "style.toml" then styleText else gmText))))
-        case renameLayoutValue ws styleText "style.toml" (offsetIn styleText "indent =" 1) "margin" of
+        case renameAt ws Nothing (Just styleText) "style.toml" (offsetIn styleText "indent =" 1) "margin" of
           Left err -> assertFailure (show err)
           Right edits -> map (\(loc', _) -> (locPath loc', sliceAt loc')) edits @?= [("style.toml", "indent"), ("style.toml", "indent"), ("b.gm", "indent")]
-        renameLayoutValue ws styleText "style.toml" (offsetIn styleText "indent =" 1) "rows" @?= Left (LayoutValueExists "rows")
-        renameLayoutValue ws styleText "style.toml" (offsetIn styleText "indent =" 1) "pt" @?= Left (InvalidLayoutValue "pt"),
+        renameAt ws Nothing (Just styleText) "style.toml" (offsetIn styleText "indent =" 1) "rows" @?= Left (LayoutValueExists "rows")
+        renameAt ws Nothing (Just styleText) "style.toml" (offsetIn styleText "indent =" 1) "pt" @?= Left (InvalidLayoutValue "pt"),
       testCase "ADR 0346 I2: ambiguous declarations cannot be renamed" $ do
         let styleText = "[values.length]\nindent = \"1zw\"\n[values.count]\nindent = 2\n"
         ws <- openWorkspace root
-        renameLayoutValue ws styleText "style.toml" (offsetIn styleText "indent =" 1) "margin" @?= Left NotALayoutValue,
+        renameAt ws Nothing (Just styleText) "style.toml" (offsetIn styleText "indent =" 1) "margin" @?= Left NotALayoutValue,
       testCase "ADR 0346 I2: rename includes each count operand in loaded source" $ do
         let styleText = "[values.count]\nrows = 2\n[paragraph-styles.quote]\nkeep-with-next = \"rows\"\n"
             gmText = "@style-def paragraph quote keep-with-next=\"rows + rows\"\n"
@@ -182,7 +182,7 @@ tests =
         ws1 <- updateFile ws0 "style.toml" styleText
         ws <- updateFile ws1 "b.gm" gmText
         let sliceAt (Location p s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 (if p == "style.toml" then styleText else gmText))))
-        case renameLayoutValue ws styleText "style.toml" (offsetIn styleText "rows =" 1) "lines" of
+        case renameAt ws Nothing (Just styleText) "style.toml" (offsetIn styleText "rows =" 1) "lines" of
           Left err -> assertFailure (show err)
           Right edits -> map (\(loc', _) -> (locPath loc', sliceAt loc')) edits @?= [("style.toml", "rows"), ("style.toml", "rows"), ("b.gm", "rows"), ("b.gm", "rows")],
       testCase "completion: commands, labels, import paths, swatches" $ do
@@ -204,7 +204,7 @@ tests =
         assertBool "the labels of notes" (all (`elem` names (offsetIn src "[ref-number \n" 12)) ["n-one", "n-two", "intro"])
         map (slice ws) (definition ws "b.gm" (offsetIn src "n-one]" 1)) @?= ["n-one"]
         map locPath (definition ws "b.gm" (offsetIn src "n-one]" 1)) @?= ["b.gm"]
-        fmap (map snd) (renameLabel ws "b.gm" (offsetIn src "n-one]" 1) "n-first") @?= Right ["n-first", "n-first"],
+        fmap (map snd) (renameAt ws Nothing Nothing "b.gm" (offsetIn src "n-one]" 1) "n-first") @?= Right ["n-first", "n-first"],
       testCase "root ADR 0459: completion and definition in a body between ::: lines, and its folding range" $ do
         ws0 <- openWorkspace root
         let src = "@label sec\n:::\n# 見出し\n\n本文 [ref-title sec]。\n:::\n\n@stage\n:::\n一\n\n@note n\n:::\n二\n\n三\n:::\n\n:::\n\n[ref-page sec]\n"
@@ -217,7 +217,8 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 27
+        length builtinInlineCommands @?= 28
+        assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)
         assertBool "cites" ("cites" `elem` builtinInlineCommands)
         -- [endnote] is built in, and @endnote is a block command (root ADR 0412)
         assertBool "endnote" ("endnote" `elem` builtinInlineCommands)
@@ -368,7 +369,7 @@ tests =
         let src = textOf ws "b.gm"
         definition ws "b.gm" (offsetIn src "letter\n本文" 1) @?= [Location "b.gm" (offsetIn src "letter\n@style-def" 0) (offsetIn src "letter\n@style-def" 6)]
         map (slice ws) (definition ws "b.gm" (offsetIn src "verse\n詩" 1)) @?= ["verse"]
-        definition ws "b.gm" (offsetIn src "quote\n引用" 1) @?= []
+        map locPath (definition ws "b.gm" (offsetIn src "quote\n引用" 1)) @?= ["style.toml"]
         ws' <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n@style verse\n詩。\n"
         definition ws' "b.gm" (offsetIn (textOf ws' "b.gm") "verse\n詩" 1) @?= [],
       testCase "editing the file settings evaluates that file alone (docs/adr ADR 0014)" $ do
