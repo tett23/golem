@@ -197,6 +197,7 @@ Golem のコードは大文字に直して同じになるものを、プラグ�
 
 プラグインは、`golem plugin lock` と `golem plugin fetch` で前もってキャッシュに置く。
 ビルドはプラグインをキャッシュからだけ読み、ネットワークに接続しない。
+エディタは、改名する前に名前の範囲と表記を問い合わせられる（[root ADR 0553](docs/adr/0553-prepare-symbol-renames-in-lsp.md)）。
 
 ### 原稿の段落
 
