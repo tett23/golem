@@ -62,7 +62,7 @@ import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExport
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (evalFile, fileOverrides)
+import Golem.Eval.File.Block (evalFile, fileOverrides, staticCommandDiagnostics)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionTable (..), noFunctions)
@@ -234,7 +234,13 @@ evaluateProjectWith files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               (bibDiags, citeKeys, _) <- loadBibliography files manifest0
-              let projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags
+              let staticDiags =
+                    concat
+                      [ staticCommandDiagnostics ((looseContext (sfPath source) fid) {ctxFunctions = table, ctxPlugins = hook}) (sfAst source)
+                      | (fid, source) <- Map.toAscList (projectSources project),
+                        not (hasErrors (sfSyntaxDiagnostics source))
+                      ]
+                  projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
               pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions)))
             else do
               let manifest = manifest0
@@ -666,10 +672,13 @@ evaluateLoose path text =
       (ast, _, synDiags) = parseAst fid text
       -- a file outside the project knows the built-in styles only (docs/adr ADR 0005)
       -- the imports of variable files are not resolved, as those of the .emet (root ADR 0455)
-      ctx = EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions
-      res = evalFile ctx ast
+      res = evalFile (looseContext path fid) ast
       syntax = checkText fid text <> synDiags
    in res {erDiagnostics = if hasErrors syntax then syntax else syntax <> erDiagnostics res}
+
+looseContext :: FilePath -> FileId -> EvalContext
+looseContext path fid =
+  EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings

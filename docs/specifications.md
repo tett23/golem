@@ -6923,6 +6923,12 @@ LSP は、プロジェクトの段階の diagnostics を位置の指すファイ
 
 構文の段階のコード（G01001 から G01003、G01010 から G01022、G01029）は、出す条件、メッセージ、位置を [golem-parser ADR 0009](golem-parser/adr/0009-syntax-diagnostic-codes.md) が定める。
 
+静的パスは、原稿の AST と評価前に揃う宣言を照合する（[root ADR 0514](adr/0514-static-pass-and-unknown-command-names.md)）。
+未知のコマンド名は、ブロックでは G02009、インラインでは G02022 を名前の位置に出す。
+プラグインの読み込みに失敗した場合は、同じ位置に G02282 を出す。
+呼び出しの中の名前も、外側の引数や本体に誤りがあるかによらず検査する。
+構文エラーのある原稿は静的パスから外す。同じ本のほかの原稿の静的な検査は続ける。
+
 読み込みの段階（BOM、UTF-8、CR の検査）は、原稿のほかに `manifest.toml` と `style.toml` にも行い、失敗したファイルの位置で表示する。
 `style.toml` の G01003 には、`golem fmt` で直す修正案を付けない（`golem fmt` は `style.toml` を整形しない）。
 

@@ -21,7 +21,7 @@ ADR はコミットした後に変えられないので、下の層から順に�
 | golem-unicode | 書記素クラスタと語の分割（UAX #29、Unicode 17.0.0）、文字か数字かの判定、JLReq の文字クラス（[code: Golem.Unicode.CharClass]）。base、containers、text だけに依存する最下層 |
 | golem-parser | PEG のパーサー。CST、AST |
 | golem-project | マニフェスト、[code: style.toml]、import の解決 |
-| golem-eval | 式の評価とプラグインの展開（S0） |
+| golem-eval | 静的な検査、式の評価とプラグインの展開（S0） |
 | golem-emet | 関数を書く言語 Emet（[code: .emet]）の読み込み、型の検査、評価、整形 |
 | golem-doc | 意味論 IR とプラグインの ABI（CDDL のスキーマ、CBOR、検証） |
 | golem-numerals | 漢数字、丸数字、番号の書式。golem のどのパッケージにも依存しない最下層 |
@@ -160,6 +160,7 @@ hyph-utf8 は欧文の八つの言語（英語の米国と英国、フランス�
 
 + golem-project でマニフェスト、[code: style.toml]、import のグラフを読む。プラグインはキャッシュから読み込む。
 + マニフェストから到達するすべての原稿を構文解析する。ファイルごとに並列に実行する。
++ 各ファイルの評価の前に、AST と読み込んだ関数とプラグインの宣言を照合し、未知のコマンド名を報告する。構文エラーのあるファイルでは、この静的パスを省く。
 + import のグラフのトポロジカル順序に従って、各ファイルを S0 で評価する。依存のないファイルは並列に評価する。
 + すべての S0 の結果をマニフェストの順に並べて、S1 を実行する。
 + ターゲットごとに出力を作る。ターゲットごとに並列に実行する。
