@@ -740,7 +740,8 @@ emetUnusedPatternEdits prog path start end =
     start < e,
     (if start == end then s <= start else s < end),
     let new = "_" <> name,
-    Right rename <- [R.emetRename files path s new],
+    Right (_, _, _, renameAtBinding) <- [R.resolveEmetRename files path s],
+    Right rename <- [renameAtBinding new],
     R.rnEdits rename == [(path, s, e)]
   ]
   where
