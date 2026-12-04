@@ -1083,7 +1083,10 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
-  r <- renderPdfOutputsWithDiagnostics printed screenUa [d | printed, d <- evPdfaIntentDiagnostics e] golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      render = case [d | printed, d <- evPdfaIntentDiagnostics e] of
+        [] -> renderPdfOutputs printed screenUa
+        declarationErrors -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+  r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
