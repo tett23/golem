@@ -43,7 +43,15 @@ unicodeFontTests =
         let cluster = "👩\x200d\&👩\x200d\&👧\x200d\&👦"
             glyphs = lfShape fonts (shaping "body") {shVertical = True} cluster
         map (faceFile fonts) glyphs @?= ["body.otf"]
-        map (\g -> (shGlyph g, shText g, shAdvance g, shTurned g)) glyphs @?= [(0, cluster, 1, False)]
+        map (\g -> (shGlyph g, shText g, shAdvance g, shTurned g)) glyphs @?= [(0, cluster, 1, False)],
+      testCase "root ADR 0549 I5: changing an unreferenced font cannot supply a missing emoji" $ do
+        let rules = "unicode-fonts = [{match = ['emoji'], font = 'sans.otf'}]"
+            available path = fontsWith [("unreferenced.ttf", path)] rules
+            shaped fonts = [(faceFile fonts g, shGlyph g, shText g) | g <- lfShape fonts (shaping "body") "A😀"]
+        withoutEmoji <- available "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf"
+        withEmoji <- available "../golem-driver/test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
+        shaped withEmoji @?= shaped withoutEmoji
+        filter (\(_, _, t) -> t == "😀") (shaped withEmoji) @?= [("body.otf", 0, "😀")]
     ]
 
 shaping :: Text -> Shaping
@@ -53,7 +61,10 @@ faceFile :: LoadedFonts -> Shaped -> FilePath
 faceFile fonts = fst . lfFaceFile fonts . shFace
 
 fontsOf :: Text -> IO LoadedFonts
-fontsOf rules = do
+fontsOf = fontsWith []
+
+fontsWith :: [(FilePath, FilePath)] -> Text -> IO LoadedFonts
+fontsWith otherFiles rules = do
   let fid = FileId 0
   style <- either (assertFailure . show) pure (parseStyle fid ("[fonts.body]\nja = 'body.otf'\n" <> rules <> "\n"))
   let fixtures =
@@ -61,5 +72,5 @@ fontsOf rules = do
           ("sans.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf"),
           ("serif.ttf", "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf")
         ]
-  files <- Map.fromList <$> traverse (\(name, path) -> (name,) <$> BS.readFile path) fixtures
+  files <- Map.fromList <$> traverse (\(name, path) -> (name,) <$> BS.readFile path) (fixtures <> otherFiles)
   loadFonts golemFontProvider (memoryFiles files) fid style [] >>= either (assertFailure . show) pure

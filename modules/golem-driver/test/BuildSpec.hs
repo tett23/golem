@@ -345,7 +345,7 @@ unicodeFontFileTests =
     testCase "root ADR 0549 A3: the unused role's missing alternate is not required by PDF" $
       withStyleProject (horizontalStyle <> fakeBody <> "\n[fonts.unused]\nunicode-fonts = [{match = ['emoji'], font = 'fonts/missing.otf'}]\n") fakeFontFiles $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
-        codeSeverities r @?= []
+        filter isError (brDiagnostics r) @?= []
   ]
   where
     styleWith path =

@@ -141,14 +141,14 @@ pdfPipelineTests =
         content <- BS.concat <$> inflateAll pdf
         resources <- fontResources pdf
         let byResource = Map.fromList [(name, (dict, toUnicodeEntries [cmap])) | (name, dict, cmap) <- resources]
-            rendered :: [(BS.ByteString, T.Text)]
-            rendered =
+            fontAndText :: [(BS.ByteString, T.Text)]
+            fontAndText =
               [ (if "NotoSansJP" `BS.isInfixOf` dict then "alternate" else "body", cluster)
               | g <- drawnGlyphs content,
                 Just (dict, cmap) <- [Map.lookup (dFont g) byResource],
                 Just cluster <- [Map.lookup (dGlyph g) cmap]
               ]
-        rendered @?= [("body", "海"), ("alternate", "？"), ("body", "浜"), ("body", "?"), ("body", "海"), ("alternate", "？")],
+        fontAndText @?= [("body", "海"), ("alternate", "？"), ("body", "浜"), ("body", "?"), ("body", "海"), ("alternate", "？")],
       testCase "root ADR 0549 I3, A2: fallback draws covered text and reports one missing emoji cluster" $ do
         noto <- notoBytes
         (latin, _) <- realLatinFonts

@@ -1,6 +1,6 @@
 # ADR 0549: 任意の文字や文字種ごとに PDF のフォントを組み合わせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

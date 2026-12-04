@@ -335,7 +335,11 @@ provide fid faces body roles ruleFaces =
                 one ix =
                   let f = fontAt ix
                    in case shapeUnits f (shapeRequest r) of
-                        [(g, _, (xa, _, xo, yo))] | g /= 0 && glyphHasOutline f g -> Just (draw ix g (em f xa) (em f xo) (em f yo))
+                        [(g, _, (xa, _, xo, yo))]
+                          | g /= 0,
+                            Just metrics <- glyphMetrics f g,
+                            gmHasOutline metrics ->
+                              Just (draw ix g (em f xa) (em f xo) (em f yo))
                         _ -> Nothing
                 missing = draw base 0 (maybe 1 (em (fontAt base) . gmAdvance) (glyphMetrics (fontAt base) 0)) 0 0
                 selected = clusterFace p
