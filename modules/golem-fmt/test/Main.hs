@@ -198,7 +198,7 @@ tests =
         case format "@style body\n@table-style grid\n| a |\n|---|\n| b |\n" of
           Unformattable ds -> map diagCode ds @?= [DiagnosticCode "G02012"]
           Formatted t -> assertFailure (T.unpack t)
-        case formatWith ["table-style"] "@table-style grid\n@table t.csv\n" of
+        case formatWithOverrides [] ["table-style"] "@table-style grid\n@table t.csv\n" of
           Formatted t -> t @?= "@table-style grid\n@table t.csv\n"
           Unformattable ds -> assertFailure (show ds),
       testCase "root ADR 0511 I9: the old notation of ruby is written as rubies of one reading" $ do

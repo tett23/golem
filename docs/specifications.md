@@ -4155,7 +4155,7 @@ EPUB の読書環境が論理的な指定（`border-block-start` など）を読
 - PDF のキャプションと傍注の本文には、ほかに `aki-set`、`line-adjustment`、`stretch-limit`、`shrink-order`、`stretch-order`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` を、どの出力でも `regex-styles` を適用する。
 - キャプションと傍注の本文には、段落の組み方として、字下げ（`indent`、`first-line-indent`、`end-indent`）、`space-between`、`line-breaks` も適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。PDF の組み方はこの節の後の段落で、HTML と EPUB の CSS はこの節の終わりで定める。
 - 図版、コードブロック、表のキャプションには、どの出力でも `caption` の `number-title-separator` を適用する（「見出しの属性と番号」の節、[Golem ADR 0372](adr/0372-number-title-separator.md)）。`sidenote` と `table` の `number-title-separator` は、どこにも適用しない。`title-format` も同じく、`caption` のものだけを適用する（[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)）。
-- 表のセルには、セルの段落スタイル `table`の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
+- 表のセルには、セルの段落スタイル `table` の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
 
 ただし、`space-before`、`space-after`、`align` は、`@style caption` や `@style sidenote` を付けた原稿の段落には適用される。
 
@@ -4715,7 +4715,7 @@ HTML と EPUB では、静的な `<span class="cs-名前">`（組み込みの文
 - 表とコードブロックのキャプション、目次、索引、参考文献には当てない。
   目次の項目と `[ref-title]` の写しは、見出しに当てた文字スタイルを、手で当てた文字スタイルと同じく写す。
 - 傍注の本文には `sidenote` の、図版のキャプションには `caption` の並びを当てる。
-- 表のセルには、セルの段落スタイル `table`の並びを、セルごとに一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+- 表のセルには、セルの段落スタイル `table` の並びを、セルごとに一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 
 各組は、最左優先で重ならない一致を求め、空の一致は当てない。
 同じ文字に複数の組が一致した場合は、並びの最初の組の文字スタイルを最も外側に、後の組を内側に置くので、後の組が勝つ。

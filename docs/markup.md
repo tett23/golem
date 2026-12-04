@@ -699,7 +699,8 @@ main = do
 `code` はコードブロックを組む段落スタイルで、原稿の `@style` には書けない（「コードブロック」の節を参照）。
 段落スタイルを付けない段落は `body` で組む。
 `caption` と `sidenote` は、図版のキャプションと傍注の本文の書体と大きさを決める段落スタイルでもある。
-`table` は表のセルの段落スタイルである。表の直前に書く `@style` は表の罫を決める。
+`table` は表のセルの段落スタイルである。
+表の直前に書く `@style` は表の罫を決める。
 既定では本文と同じ書体と大きさで組む。
 表のセルには、段落スタイルの `font`、`size`、`aki-set`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width`、`regex-styles` を当て、ほかの欄（`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景）は当てない。
 `caption`、`sidenote`、`table` は `body` の字下げを引き継がず、`@style caption` や `@style sidenote` を付けた段落も字下げなしで組む（[golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)）。
@@ -768,7 +769,7 @@ InDesign の `~` で始まるメタ文字（`~m` など）も使えない。
 
 - 一致は段落ごとに求め、段落をまたがない。
 - 段落にはその段落スタイル（付けなければ `body`）の並びを、図版のキャプションには `caption` の並びを、傍注の本文には `sidenote` の並びを当てる。リストの項目と定義リストの説明の段落にも当てる。
-- 表のセルには、セルの段落スタイル `table`の並びを、セルを一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+- 表のセルには、セルの段落スタイル `table` の並びを、セルを一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 - 脚注の本文、見出し、定義リストの用語、表とコードブロックのキャプション、目次、索引、参考文献には当てない。
 - ルビは親文字だけに一致し、読みには一致しない。
 - 縦中横、数の表記（`[number-text ...]`）、相互参照、`[= ...]` で `doc` を参照した値、文献の引用、脚注と傍注の位置は、それぞれ一字として扱い、中の文字には一致しない。たとえば `[0-9]+` は縦中横の数字に一致しない。

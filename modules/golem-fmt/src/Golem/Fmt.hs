@@ -85,7 +85,7 @@ is (root ADR 0511). The AST of the preprocessed source is what every rule
 must keep.
 -}
 formatWith :: [Text] -> Text -> FormatResult
-formatWith overridden = formatWithOverrides overridden overridden
+formatWith overridden = formatWithOverrides overridden []
 
 -- | The inline and block names overridden by the project, respectively.
 formatWithOverrides :: [Text] -> [Text] -> Text -> FormatResult

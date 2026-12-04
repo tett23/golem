@@ -25,7 +25,7 @@ import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
-import Golem.Fmt (FormatResult (..), formatTable, formatWithOverrides, preprocess)
+import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -606,11 +606,15 @@ formatFiles check files0 = do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case formatWithOverrides inlines blocks src of
+      | otherwise = case formatter src of
           Unformattable ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Formatted out -> written path bytes out
+      where
+        formatter
+          | null blocks = formatWith inlines
+          | otherwise = formatWithOverrides inlines blocks
     written path bytes out
       | TE.encodeUtf8 out == bytes = pure True
       | check = putStrLn path >> pure False
