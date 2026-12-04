@@ -1,6 +1,6 @@
 # ADR 0484: 文法の証明を夜間だけで動かす
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
