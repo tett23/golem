@@ -147,8 +147,8 @@ awk '
       if (I[s] != "" && !eval_if(I[s])) continue
       print "step\t" M[row, "runner"] "\t" S[s]
       if (T[s] && R[s]) die("a step mixes direct and serial tests")
-      if (R[s] && M[row, "suites"] != "rest-a" && M[row, "suites"] != "rest-b")
-        die("run-rest-suites.sh on a row outside rest-a and rest-b")
+      if (R[s] && M[row, "suites"] != "rest-a" && M[row, "suites"] != "rest-b" && M[row, "suites"] != "rest-c")
+        die("run-rest-suites.sh on a row outside the rest parts")
       if (T[s] || R[s]) print "suites-of\t" M[row, "runner"] "\t" M[row, "suites"]
     }
     if (failed) exit 1
