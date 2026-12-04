@@ -16,6 +16,8 @@ module Golem.Parser.AST
     Inline (..),
     Argument (..),
     ArgValue (..),
+    contentVariableName,
+    variableReference,
     Expr (..),
     UnaryOp (..),
     BinaryOp (..),
@@ -26,6 +28,7 @@ module Golem.Parser.AST
   )
 where
 
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Syntax.Span
@@ -99,6 +102,28 @@ data ArgValue
   | ExprArg (Located Expr)
   | CommandArg (Located Inline)
   deriving stock (Eq, Show)
+
+-- | The single, unquoted name of a content declaration (root ADR 0531).
+contentVariableName :: [Located Argument] -> Maybe (Located Name)
+contentVariableName [Located sp (Positional (Word name))]
+  | validVariableName name = Just (Located sp name)
+contentVariableName _ = Nothing
+
+-- | A variable name as written in the second argument of @frame.
+variableReference :: Located Argument -> Maybe (Located Expr)
+variableReference (Located sp (Positional (Word name)))
+  | let parts = T.splitOn "." name,
+    all validVariableName parts =
+      Just (Located sp (EVar parts))
+variableReference _ = Nothing
+
+-- | The spelling of SetName and ExprIdent in Golem.hpeg.
+validVariableName :: Name -> Bool
+validVariableName name = case T.uncons name of
+  Just (c, rest) -> start c && T.all (\x -> start x || isDigit x) rest
+  Nothing -> False
+  where
+    start c = isAsciiLower c || isAsciiUpper c || c == '_'
 
 {- | An expression. The three number literals are the three number types
 (docs/adr ADR 0101): the parser makes 'ENat' of an integer literal and

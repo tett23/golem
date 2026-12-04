@@ -92,13 +92,16 @@ framesTests =
     testCase "root ADR 0438 I10: @frame of a name [frames] does not have is G03289 alone" $ do
       (codes, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame missing\n  引用。\n" []
       codes @?= [DiagnosticCode "G03289"],
-    testCase "root ADR 0438: @frame without one name is G02255 alone, and a block of its body that is no paragraph G02256 alone" $ do
+    testCase "root ADR 0438: @frame with an invalid argument count is G02255 alone, and a list in its body is G02256 alone" $ do
       (noName, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame\n  引用。\n" []
       noName @?= [DiagnosticCode "G02255"]
-      (twoNames, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame quote note\n  引用。\n" []
-      twoNames @?= [DiagnosticCode "G02255"]
+      (threeNames, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame quote note extra\n  引用。\n" []
+      threeNames @?= [DiagnosticCode "G02255"]
       (list, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame quote\n  - 項目\n" []
       list @?= [DiagnosticCode "G02256"],
+    testCase "root ADR 0531 I6: an undefined content argument and a supplied body each give a diagnostic" $ do
+      (codes, _) <- buildMini fakeProvider False (framesStyle twoFrames []) "前。\n\n@frame quote note\n  引用。\n" []
+      codes @?= [DiagnosticCode "G02002", DiagnosticCode "G02337"],
     testCase "root ADR 0438 I1: a frame of a master page is at the same place on every page" $ do
       (geom, pl) <- layoutOk (framesStyle [frameDef "title" (rectKeys 20 20 100 25 <> "text = \"扉の飾りの文\"\n")] ["title"]) (longPara 80) []
       let pages = pageNumbers pl

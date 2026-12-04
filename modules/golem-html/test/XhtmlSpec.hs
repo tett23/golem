@@ -1044,6 +1044,14 @@ tests =
           cfg = cfg0 {hcBibliography = Map.fromList [("a", [EntryText "A. ", EntryUrl "HTTPS://example.com/?a=1&b=2"]), ("b", [EntryText "B. ", EntryUrl "javascript:alert(1)"])]}
        in bodyA cfg book
             @?= "<p><span class=\"cite\">[<a href=\"#cite-a\">1</a>]</span><span class=\"cite\">[<a href=\"#cite-b\">2</a>]</span></p>\n<ol class=\"bibliography\">\n<li id=\"cite-a\">A. <a class=\"cs-url\" href=\"HTTPS://example.com/?a=1&amp;b=2\">HTTPS://example.com/?a=1&amp;b=2</a></li>\n<li id=\"cite-b\">B. <span class=\"cs-url\">javascript:alert(1)</span></li>\n</ol>\n",
+    testCase "root ADR 0531 I4: identical figures use the first image path and retain their alt text" $ do
+      let figure n path alt = Block (at n) Nothing Nothing (FigureBlock (Figure path Nothing alt Nothing Nothing [] Nothing False False Nothing noPlacement))
+          book = (bookOf [figure 0 "images/z.png" "一枚目", figure 1 "images/a.png" "二枚目"]) {bookImages = Map.fromList [("images/a.png", "same"), ("images/z.png", "same")]}
+          site = renderHtml cfg0 ft book
+          page = lookup "a.html" (sitePages site)
+      siteAssets site @?= [("images/z.png", "images/z.png")]
+      fmap (T.count "src=\"images/z.png\"") page @?= Just 2
+      fmap (T.isInfixOf "alt=\"二枚目\"") page @?= Just True,
     testCase "a figure uses its web image and copies it as an asset" $
       let fig = Figure "images/a.pdf" (Just "images/a.png") "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
           site = renderXhtml cfg0 ft (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)])

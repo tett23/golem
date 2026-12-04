@@ -132,7 +132,14 @@ setRenameTests :: TestTree
 setRenameTests =
   testGroup
     "renaming the variables of @set (root ADR 0454)"
-    [ testCase "root ADR 0552 I1, A1: a variable namespace and an independent namespace in another chapter" $
+    [ testCase "root ADR 0531 I2: rename a content declaration and its qualified frame argument" $ do
+        let f = "@set title\n本文。\n"
+            g = "@import common/f.gm * as ns\n\n@frame quote ns.title\n"
+            start = offsetIn g "ns.title" 3
+        withProject [("common/f.gm", f), ("g.gm", g), ("h.gm", "一。\n"), ("h2.gm", "一。\n"), ("k.gm", "一。\n")] $ \_ ws -> do
+          es <- renamed ws Nothing "g.gm" start "heading"
+          places es @?= sort [("common/f.gm", 5, 10), ("g.gm", start, start + 5)],
+      testCase "root ADR 0552 I1, A1: a variable namespace and an independent namespace in another chapter" $
         withProject (("h.gm", gText) : filter ((/= "h.gm") . fst) baseFiles) $ \_ ws -> do
           let wanted = "@import common/f.gm * as other\n\n[= other.price]\n"
           forM_ [offsetIn gText "as ns" 4, offsetIn gText "ns.price" 1] $ \off -> do

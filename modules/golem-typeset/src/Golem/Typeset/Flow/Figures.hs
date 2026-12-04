@@ -30,6 +30,7 @@ module Golem.Typeset.Flow.Figures
     pageFigureRects,
     pageFigureSize,
     loadFigures,
+    loadFigureSources,
     loadScreenFigures,
     loadResolutions,
     frameImageFiles,
@@ -943,15 +944,14 @@ JPEG image.
 -}
 loadFigures :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent))
 loadFigures inp = do
-  let keys = figureKeys inp
-  pairs <- mapM (\k -> (k,) <$> loadOne k) keys
+  pairs <- mapM loadOne (figureKeys inp)
   pure (Map.fromList pairs)
   where
-    loadOne (s, page) = do
-      -- the image a plugin made, or the file (docs/adr/0123)
-      -- the path as golem-eval resolved it, normalised (docs/adr/0199)
-      let path = T.unpack s
-      bytes <- maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup s (bookImages (piBook inp)))
+    loadOne k@(s, page) = do
+      bytes <- figureBytes inp s
+      (k,) <$> decode s page bytes
+
+    decode s page bytes =
       if
         | ".pdf" `T.isSuffixOf` T.toLower s -> case P.importPage page bytes of
             Left P.Encrypted -> pure (Left EncryptedPdf)
@@ -989,6 +989,15 @@ loadFigures inp = do
         pure $ case changed of
           Left why -> Left (ColorConversion why)
           Right result -> Right (maybe original P.VectorFigure result)
+
+-- | Read each original file once, even when more than one of its pages is used.
+loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)
+loadFigureSources inp = Map.fromList <$> mapM (\source -> (source,) <$> figureBytes inp source) (nub (map fst (figureKeys inp)))
+
+figureBytes :: PdfInput -> Text -> IO BS.ByteString
+figureBytes inp source =
+  let path = T.unpack source
+   in maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup source (bookImages (piBook inp)))
 
 {- | The figures of the PDF for the screen whose colours [figures] color
 changes as HTML changes them (root ADR 0445), by file and page: an SVG

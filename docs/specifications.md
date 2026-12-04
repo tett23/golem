@@ -859,7 +859,8 @@ N は全角の数字も半角の数字も読む。
   `printAllThreads` は debug の RTS にだけあるので、フラグを有効にしたときは、見張りを使うスイートを `-debug` でリンクする（[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md)）。
   そのため、見張りを使うスイートを持つ四つのパッケージ（golem-cli、golem-driver、golem-emet、golem-test-support）は、どれも同じ名前のフラグ `debug-rts`（既定は無効）を持つ。
   フラグを有効にすると、そのパッケージの見張りを使う test-suite の節（`scripts/ci/debug-rts.sh suites` の 9 つ）にだけ `ghc-options: -debug` が付き、ライブラリと実行ファイルの節（golem-cli の golem など）には付かない。
-  9 つは、`watchTests` を呼ぶ 8 つのスイート（golem-cli-test、golem-driver-cli-test、golem-driver-output-test、golem-driver-page-test、golem-driver-parallel-test、golem-driver-pdf-test、golem-emet-test、golem-test-support-test）と、golem-test-support-debug-rts-test である。
+  9 つは、`watchTests` を呼ぶ 8 つのスイート（golem-cli-test、golem-driver-cli-test、golem-driver-output-test、golem-driver-page-test、golem-driver-parallel-test、golem-driver-pdf-test、golem-emet-test、golem-test-support-test）と、golem-test-support-debug-rts-test である（[root ADR 0529](adr/0529-add-a-ninth-suite-that-checks-the-thread-list.md)）。
+  `scripts/ci/test.sh` は、Cabal の各 `test-suite` の `main-is` を調べ、この 9 つが夜間の一覧と一致することを確かめる。
   golem-test-support-debug-rts-test（`-threaded`、`-N`）は、フラグを有効にしたときは、上限を 2 秒にして眠るテストで一覧が出ることと、`rts_pause` が戻らないときに一覧なしで止まることを確かめる（0520 の I1）。
   フラグを無効にしたときは、同じテストで一覧が出ないことを確かめる（0520 の I2）。
   ほかの test-suite は、フラグを有効にした golem-test-support をリンクできないので、フラグを有効にしたビルドでは組まない。
@@ -1667,16 +1668,16 @@ paragraph-separator = "line"
 
 | 種類 | コマンド |
 | --- | --- |
-| 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang` |
+| 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない |
 | 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@table-style`（[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)） |
-| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（`@set`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
+| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
 まとまりは、次の順に読む。
 
 1. ファイルの設定（`@manifest` など）をまとまりから抜き、G02049 とする。
-2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。
+2. 改ページの仲間（`@page-break`、`@column-break`、`@no-page-break`、`@need-lines`、`@page-lines`、`@blank-line`、`@separator`）をまとまりから抜き、まとまりの前に置く。内容の変数を宣言する `@set` と、内容の変数を渡す `@frame` より後に書いたものは本体に入る。
 3. `@note` か `@endnote` があれば、その外側（前）の属性、`@style`、`@lang` を G02013 として除く。
 4. 同じ属性か、同じ `@style` か `@lang` を二度以上書けば、先に同じものがある二つ目以降の行のそれぞれに G02012 を出す。エラーの後の評価では、`@style` も含めて、最後に書いたものを残す（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
 5. 残ったコマンドを書いた順に c1、…、cn とし、後のコマンドほど内側にある一つのコマンドとして評価する。
@@ -1705,7 +1706,7 @@ G02011 と G02123 では、解いた先が分からない名前を出すだけ�
 | 種類 | コマンド | 本体の中の改ページの仲間 |
 | --- | --- | --- |
 | 結果をその場に置く本体 | `@style`、`@lang`、`.emet` のブロック関数、プラグインのブロックコマンド | 誤りにせず、結果の同じ順の位置に残す |
-| 入れ物を作る本体 | `@frame`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines` が G02071、`@blank-line` が G02093、区切りが G02159 である |
+| 入れ物を作る本体 | `@frame`、`@set 名前`、`@note`、`@endnote`、図版のキャプション | 一つごとに報告して捨てる。コードは、`@frame` と `@set 名前` では G02256、`@note` と `@endnote` では G02141 である。キャプションでは、`@page-break` と `@column-break` が G02059、`@no-page-break`、`@need-lines`、`@page-lines` が G02071、`@blank-line` が G02093、区切りが G02159 である |
 
 結果をその場に置く本体の改ページの仲間は、置かれた位置が最上位でなければ（箇条書きの項目の中など）、ファイルの評価の最後の検査が G02059、G02071、G02093、G02159 にする。
 入れ物を作る本体では、改ページの仲間を単独のブロックとして書いても、段落の前に置いて同じまとまりにしても、同じく報告する。
@@ -1942,6 +1943,17 @@ Git のコミットやビルドの環境は含めない。
 原稿のファイル内変数は、コードブロックの外の行頭の `@set 名前 = 式` で宣言し、`[= 名前]` で参照する（[ADR 0391](adr/0391-keep-the-at-sign-on-variable-declarations.md)）。
 `@` の無い行頭の `set 名前 = 式` は宣言にならず、ほかの段落の行と同じく本文として読む。
 参照には `@` を付けず、`[= @名前]` は G01020 になる。
+
+行頭の `@set 名前` に本体を付けると、段落の列か図版一つを **内容の変数** として宣言する（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）。
+宣言の位置では出力に何も書かず、`@frame フレーム名 名前` の二つ目の引数で値を使う。
+本体が複数の段落なら、字下げするか `:::` で囲む。
+式の変数と同じく宣言の位置で評価（S0）し、名前の規則、有効範囲、取り込み、名前の重複の扱いも共通とする。
+本文に `[= 名前]` で埋め込むと G02008 になる。
+
+内容の変数の本体には、フレームの本体と同じ段落と図版の規則を当てる（「フレームを置く」の節）。
+本体が無ければ G02336 になる。
+段落にラベル、注の印、索引の印があれば、印ごとに G02335 を出してその印を除く。
+図版と段落を混ぜるか、図版を二つ以上書いたときは、宣言から値を作らない。
 
 メタデータは、式文脈[^contexts]から読み取り専用の名前空間 `meta` で参照できる（例：`[= meta.title]`）。
 奥付のように、メタデータを本文に並べるページをマニフェストと二重に書かずに済ませるためである。
@@ -6180,7 +6192,7 @@ PDF を読む処理は golem-pdf の `Golem.Pdf.Import` に Haskell で書き、
 - 相互参照の表と相互参照のストリーム、オブジェクトのストリーム、`/Prev` と `/XRefStm` を読む。後の改訂の項目が前の改訂に勝つ。壊れた相互参照は直さない。
 - ページの `Resources`、`MediaBox`、`CropBox`、`Rotate` はページの木の親から引き継ぐ。切り抜きの枠は、CropBox（なければ MediaBox）を MediaBox との共通部分にしたものとする。`Rotate` は Form XObject の `Matrix` で表す。
 - 図版の大きさは、PNG と JPEG では画素の縦横の比、PDF では回転した後の切り抜きの枠の縦横の比で決める。
-- 資源から参照をたどって届くオブジェクトだけを、ファイルの中の順にたどって一度ずつ写す。ページの注釈、`Metadata`、しおり、出力インテントは写さない。同じファイルの同じページは Form XObject を一つだけ書き、同じファイルの別のページは共通のオブジェクトを一度だけ写す。
+- 資源から参照をたどって届くオブジェクトだけを、ファイルの中の順にたどって一度ずつ写す。ページの注釈、`Metadata`、しおり、出力インテントは写さない。ファイルのバイト列とページが同じ図版には Form XObject を一つだけ書く。バイト列が同じファイルの別のページは共通のオブジェクトを一度だけ写す。
 - 取り込みの資源には上限がある（[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)）。値と数え方は [golem-pdf の仕様書](golem-pdf/specifications.md) に書く。
   - 一つの図版の取り込みで展開するバイト数は、フィルタの各段の出力を合わせて 256 MiB までとする。同じストリームは一度だけ展開する。画像のストリームは展開せずに写すので、数えない。
   - ページの木で一つのノードを二度指す PDF、相互参照の項目がすべての改訂を合わせて 8,388,607 を超える PDF、予測子の値が範囲の外にある PDF は、G08010 で拒む。
@@ -8428,7 +8440,7 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 フレームは、「パスとボックスモデル」の節の閉じたパスのボックスであり、その内側に中身を置く。
 フレームの中身は、文字（段落の列）か画像のどちらか一方である。
 この節では、文字を中身にするフレームをテキストフレームと呼ぶ。
-フレームの形と位置は `style.toml` にだけ書き、原稿にはフレームの名前だけを書く（「幾何の隔離」）。
+フレームの形と位置は `style.toml` にだけ書き、原稿にはフレームの名前と、その中身か内容の変数を書く（「幾何の隔離」）。
 
 ### フレームの定義
 
@@ -8485,7 +8497,14 @@ unit = "mm"
 - 原稿：ブロックコマンド `@frame <名前>` と、その本体の段落か図版を書くと、フレームを一つのページに置き、本体をそのフレームの中身にする。本体が図版（`@figure`）一つなら画像の中身、段落の列なら文字の中身である。
 
 `@frame` と `frames` の名前が `[frames]` にないときは G03289 とする。
-`@frame` の引数がフレームの名前一つでないときは G02255、本体に段落でも図版でもないブロックがあるときはブロックごとに G02256 としてそのブロックを捨て、本体の段落の `@style` は G02013 とする。
+`@frame フレーム名 変数名` の形で、内容の変数を中身にできる（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）。
+二つ目の引数は同じファイルの名前、名前を並べて取り込んだ名前、名前空間つきの名前のいずれかである。
+二つ目の引数と本体の両方を書けば G02337 を出して本体を捨てる。
+変数名が未定義なら G02002、値が内容の変数の型でなければ G02338 を出し、フレームを置かない。
+LSP は二つ目の引数を変数の参照として検索し、変数の名前を変えるときに書き換える。
+
+引数の形が `@frame フレーム名` か `@frame フレーム名 変数名` でなければ G02255 とする。
+本体に段落でも図版でもないブロックがあるときはブロックごとに G02256 として捨て、本体の段落の `@style` は G02013 とする。
 本体の改ページの仲間も、段落の前の行に続けて書いて同じまとまりにしたもの（「続けて書いたブロックコマンドと本体」の節）を含め、一つごとに G02256 とする（[root ADR 0462](adr/0462-breaks-in-command-bodies-and-repeated-commands.md)）。
 
 本体に図版と段落を混ぜれば、そのフレームに一つ G02329 を `@frame` の位置に出す。
@@ -8576,7 +8595,10 @@ G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位�
 フレームを内容に合わせること、内容に応じた調整、画像を回すこととずらすことは無い。
 
 画像のフレームは、テキストフレームの文字と同じく、PDF のタグ付けの対象外の内容（アーティファクト）として、画像、枠の線の順に描く。
-PNG と JPEG の画像は、同じファイルのものを一つの画像の XObject にまとめ、PDF と SVG の画像は、本文の図版と同じく、ファイルと `page` の組ごとに一つのフォームにまとめる。
+フレームと本文で使う PNG と JPEG の画像は、ファイルの SHA-256 が同じなら一つの画像 XObject にまとめる。
+PDF と SVG の画像は、ファイルの SHA-256 と `page` の組ごとに一つの Form XObject にまとめる。
+HTML と EPUB では、バイト列が同じ画像を一つにまとめ、出力には本の順で最初に使う画像のファイル名を使う。
+配置と代替テキストは、画像を使う箇所ごとに保つ（[root ADR 0531](adr/0531-content-variables-declared-by-set.md)）。
 画面で読む PDF は、本文の図版と同じく、画像の色を HTML と同じに変える（「画面で読む PDF」の節）。
 golem preflight は、フレームの画像を本文の図版と同じく検査し、解像度の検査（G09006、G09007）には、置いた矩形で求めた実際の解像度を使う。
 
@@ -8756,10 +8778,11 @@ LSP は、`@frame` の後でフレームの名前を、`style.toml` で `[frames
 
 ### 意味論 IR とプラグインの ABI
 
-`@frame` は、意味論 IR の `FrameBlock`（フレームの名前と、中の段落）になる。
+`@frame` は、意味論 IR の `FrameBlock` になる。
+フレームの名前と、段落の列か図版一つを持つ。
 CBOR では、タグ 16 の `[16, name, [* block]]` である（`golem-doc.cddl`）。
 Emet の `Block` は、`FrameBlock String (List Block)` の構成子を持つ。
-`Golem.Doc.Validate` は、フレームの名前がスタイルの名前の形であることと、中身が段落だけであることを検査する。
+`Golem.Doc.Validate` は、フレームの名前がスタイルの名前の形であることと、中身が段落の列か図版一つであることを検査する。
 プラグインのブロックコマンドと Emet の関数とフィルタは、`FrameBlock` を返せる。
 ABI のバージョンは、v0.1.0-rc4 の後に上げた 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
