@@ -540,6 +540,7 @@ composeEnv bookLang style geom fonts assumed look =
         { ceAdvance = \lk c -> lfAdvance fonts (shaping lk c) c,
           ceCellRatio = maybe 1 (\d -> toRational (unSp (dimToSp (pgFontSize geom) d)) / toRational (unSp (pgFontSize geom))) (stPage style >>= pageGrid >>= gridCharacterAdvance),
           ceWordAdvance = \lk t -> lfWordAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) t,
+          ceUnicodeFont = unicodeFontMatcher fonts,
           -- a character of a word alone, in the shaping of the word (docs/adr/0222)
           ceWordCharAdvance = \lk t c -> lfAdvance fonts (maybe (Shaping (lkLatinFace lk) False [] False) (shaping lk . fst) (T.uncons t)) c,
           ceKern = \lk a b -> lfPairKern fonts (shaping lk a) a b,

@@ -125,7 +125,7 @@ figuresOutput :: Target -> IO BS.ByteString
 figuresOutput target = withSystemTempDirectory "golem-golden" $ \tmp -> do
   copyTree "test/fixtures/figures" tmp
   copyFonts tmp
-  buildOne tmp target ["G07039" | target == TargetPdf]
+  buildOne tmp target (if target == TargetPdf then "G07039" : replicate 9 "G07151" else [])
 
 {- | The pages a book that combines the features may have: 16 to 32
 (docs/adr/0220, N1). Left holds the message of a count out of the range.
@@ -151,8 +151,8 @@ complexMaxPages = 32
 complex-vertical (B6, vertical, one column) and complex-horizontal (A5,
 horizontal, two columns), with the fonts of 'copyFonts'. With the notices
 G07030 and G07046 silenced by their manifests (docs/adr/0198), neither
-gives a diagnostic on any target: a change that makes one give any other
-diagnostic fails here. The PDF must have a count of pages in
+gives a diagnostic except for a low-resolution image on PDF. A change that
+makes either book give any other diagnostic fails here. The PDF must have a count of pages in
 'complexPageRange' (N2): the check comes before the comparison with the
 golden, so accepting a new golden (--accept) does not let a book out of
 the range pass.
@@ -161,7 +161,7 @@ complexOutput :: FilePath -> Target -> IO BS.ByteString
 complexOutput name target = withSystemTempDirectory "golem-golden" $ \tmp -> do
   copyTree ("test/fixtures" </> name) tmp
   copyFonts tmp
-  out <- buildOne tmp target []
+  out <- buildOne tmp target ["G07151" | target == TargetPdf]
   when (target == TargetPdf) $
     either (assertFailure . ((name <> ": ") <>)) pure (complexPageRange (length (occurrences "/Type /Page " out)))
   pure out

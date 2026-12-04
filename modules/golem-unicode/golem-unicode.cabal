@@ -25,11 +25,13 @@ library
   exposed-modules:
     Golem.Unicode.Category
     Golem.Unicode.CharClass
+    Golem.Unicode.FontMatch
     Golem.Unicode.Latin
     Golem.Unicode.Script
     Golem.Unicode.Grapheme
     Golem.Unicode.Word
   other-modules:
+    Golem.Unicode.FontMatchTable
     Golem.Unicode.LatinTable
     Golem.Unicode.Ranges
     Golem.Unicode.ScriptTable
@@ -46,6 +48,7 @@ test-suite golem-unicode-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    ScriptSpec
+                    FontMatchSpec
                     LatinSpec
                     ConformanceSpec
                     CountsSpec

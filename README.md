@@ -154,7 +154,7 @@ golem new mybook
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の文字数、ワード数、組版後の行数を数え、ページ数に換算する（[Golem ADR 0355](docs/adr/0355-manuscript-statistics.md)） |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose]` | lint の規則を適用する |
 | `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける |
-| `golem lsp` | 標準入出力で LSP を話す。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す |
+| `golem lsp` | 標準入出力で LSP を話す。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
 | `golem inspect FILE --as cst\|ast\|ir\|cbor` | 構文木と IR を表示する |
 | `golem repl emet` | Emet の式を標準入力から一つずつ読み、値を表示する（[Golem ADR 0348](docs/adr/0348-revise-emet-expression-repl.md)） |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（下に詳しく書く） |
@@ -171,7 +171,13 @@ golem new mybook
 設定のエラーを検出した実行は PDF を組まず、終了コード 1 で終わる。
 
 `golem lsp` は原稿の命令と式、プロジェクト直下の `style.toml`、`preflight.toml`、`manifest.toml` に入力候補を返す。
+`@import … * as numbers` の `numbers` は、宣言と参照を LSP でまとめて改名できる（[root ADR 0552](docs/adr/0552-rename-manuscript-import-namespaces.md)）。
+エディタは、改名する前に名前の範囲と表記を問い合わせられる（[root ADR 0553](docs/adr/0553-prepare-symbol-renames-in-lsp.md)）。
+プロジェクトで付けた設定や変数の名前を参照し、定義への移動、改名、型や種類の表示ができる。
 説明のある候補では、その説明と Emet の公開関数の署名も表示する（[Golem ADR 0347](docs/adr/0347-revise-complete-manifest-values-and-manuscript-expressions.md)）。
+LSP の「型の定義へ移動」で、Emet の名前や原稿の関数呼び出しから、型の宣言を開ける（[root ADR 0554](docs/adr/0554-jump-to-lsp-type-definitions.md)）。
+
+Emet では、使っていないパターン変数の名前を `_` で始める修正を LSP のコードアクションで選べる（[root ADR 0555](docs/adr/0555-offer-emet-code-actions.md)）。
 
 `golem new` が作るプロジェクトは、版面の設定と、配布元から取得したフォントと、プリフライトの設定 `preflight.toml` を含む。
 `--no-fonts` で作ったプロジェクトも、フォントを置く前から HTML、EPUB、プレーンテキストを作れる（PDF はフォントを置くまで作れない）。
@@ -247,6 +253,11 @@ HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書�
 ### 書体とスタイル
 
 PDF を出力するには、`style.toml` の `[fonts.body]` に和文と欧文のフォントのファイルを書く。
+PDF では、任意の文字や文字種を別のフォントで組める。
+各フォントの役割の `unicode-fonts` に、対象の文字とフォントを `{ match = ["char=？"], font = "fonts/alternate.otf" }` のように書く（[root ADR 0549](docs/adr/0549-compose-pdf-fonts-by-unicode-class.md)）。
+役割に `display-name = "本文明朝と約物"` を加えると、`style.toml` の `font` の補完候補に表示名が添えられる。
+省略時の表示名と補完で挿入する値には、`body` などの役割名を使う（[root ADR 0550](docs/adr/0550-name-composite-fonts-in-style-settings.md)）。
+
 CFF の輪郭のフォントで、使う字の輪郭が CFF の表の外を参照していると、PDF を書かずに G08107 を出す（[Golem ADR 0357](docs/adr/0357-validate-embedded-cff.md)）。
 参照を確かめきれない字は G08108、FreeType が寸法を読めない字は G08109 とし、どちらも PDF を書かない（[Golem ADR 0390](docs/adr/0390-deterministic-and-exhaustive-cff-random.md)）。
 字を別の二つのグリフで合成する形（seac）の字は、部品のグリフの輪郭も確かめ、seac の誤りは G08114 から G08117 として PDF を書かない（[root ADR 0420](docs/adr/0420-validate-the-seac-components-of-embedded-cff.md)）。
@@ -318,6 +329,7 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 文字の詰めと送りも、スタイルで指定する。
 文字スタイルと段落スタイルの `kerning`（`metrics`、`japanese-equal-width`、`none`）、`tracking`、`proportional-metrics`、`baseline-shift` で、カーニングの方式、トラッキング、プロポーショナルメトリクス、ベースラインシフトを指定する。
 既定はフォントのペアカーニングを和文にも欧文にもかける `metrics` である（[docs/adr/0020](docs/adr/0020-indesign-character-features.md)）。
+PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。
@@ -468,6 +480,8 @@ PDF/X-4 の適合は Golem 自身の検査で確かめているが、入稿す�
 原稿の異体字セレクタ（IVS）は PDF では字形の選択に使い、ToUnicode には基底の文字だけを書く（[golem-pdf ADR 0006](docs/golem-pdf/adr/0006-cid-system-info.md)）。
 
 PDF と同じ `build/pdf/` には、各ページの最初の行が原稿のどのファイルの何行何列から始まるかを LSP の位置で表す `pages.json` も書く。
+
+印刷用 PDF では、直接置いた PNG と JPEG の実効解像度がカラーで 300 ppi、グレースケールで 600 ppi、二値で 1200 ppi 未満なら G07151 で知らせる（[root ADR 0548](docs/adr/0548-report-low-image-resolution-in-print-pdf-builds.md)）。
 エディタが改ページの位置の印を出すためのものである（[docs/adr/0195](./docs/adr/0195-page-start-positions-of-pdf.md)）。
 
 ### diagnostics と終了コード
@@ -476,6 +490,8 @@ diagnostics は `--format json` で JSON にできる。
 diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics.md](docs/diagnostics.md) にまとめてある。
 コードは `G` と、段階の 2 桁と番号の 3 桁からなる 5 桁の数字である（[docs/adr/0061](./docs/adr/0061-five-digit-diagnostic-codes.md)）。
 関数を書く言語 Emet のコードは `E` で始まる（[docs/adr/0160](./docs/adr/0160-emet-function-language-core.md)）。
+
+組み込み、Emet、プラグインのコマンド名は、評価の前に検査する。外側のコマンドに誤りがある場合も、中に書いたコマンドの名前を確認する。
 
 原稿から Emet のコマンドを呼ぶとき、位置引数が足りなければ、`golem check` は不足した引数が何番目かを一つずつ表示する（[Golem ADR 0351](./docs/adr/0351-prove-parser-formatter-round-trips.md)）。
 

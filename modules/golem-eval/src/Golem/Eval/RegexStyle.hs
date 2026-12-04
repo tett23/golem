@@ -180,6 +180,7 @@ targetOf = \case
   IndexMark _ _ -> ""
   ChannelItem _ _ -> ""
   ProofComment _ _ -> ""
+  Kern _ _ -> ""
   _ -> "\xFFFC"
 
 width :: InlineF r -> Int
@@ -297,6 +298,7 @@ spanOf = \case
   ProofComment s _ -> s
   LineBreak s -> s
   Aki s _ -> s
+  Kern s _ -> s
   Fill s -> s
   Distribute s _ _ -> s
   ChannelItem s _ -> s

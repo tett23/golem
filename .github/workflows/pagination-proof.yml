@@ -42,3 +42,7 @@ jobs:
         run: cabal build all
       - name: Check the pagination proof
         run: sh experiments/pagination-proof/check.sh
+      - name: Enumerate the remaining pagination elements in depth (root ADR 0539)
+        env:
+          GOLEM_PAGINATION_DEEP: "1"
+        run: cabal test golem-layout-test --test-options='-p 0539'

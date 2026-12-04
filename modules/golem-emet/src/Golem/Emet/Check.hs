@@ -25,6 +25,7 @@ module Golem.Emet.Check
     checkModule,
     checkExpression,
     checkModuleLocals,
+    checkModuleLocalTypeKeys,
     builtinCons,
     builtinModuleNames,
     Export (..),
@@ -312,8 +313,26 @@ and golem check.
 -}
 checkModuleLocals :: Scope -> FileId -> FilePath -> Text -> Module -> [(Loc, Text)]
 checkModuleLocals scope fid path src m =
+  [(l, n <> " :: " <> localText t) | (l, n, t) <- checkedLocals scope fid path src m]
+
+-- | The resolved type keys of each local binding and reference (root ADR 0554).
+checkModuleLocalTypeKeys :: Scope -> FileId -> FilePath -> Text -> Module -> [(Loc, [Text])]
+checkModuleLocalTypeKeys scope fid path src m =
+  [(l, keys (localType t)) | (l, _, t) <- checkedLocals scope fid path src m]
+  where
+    localType = \case
+      LTMono _ ty -> ty
+      LTScheme (Scheme _ _ ty) -> ty
+      LTGen (Scheme _ _ ty) -> ty
+    keys = \case
+      TC key args -> key : concatMap keys args
+      TF arg _ result -> keys arg <> keys result
+      _ -> []
+
+checkedLocals :: Scope -> FileId -> FilePath -> Text -> Module -> [(Loc, Name, LocalTy)]
+checkedLocals scope fid path src m =
   let (_, _, _, locals) = checkModuleWith True False scope fid path src m
-   in [(l, n <> " :: " <> localText t) | (l, n, t) <- locals]
+   in locals
 
 checkModuleWith :: Bool -> Bool -> Scope -> FileId -> FilePath -> Text -> Module -> ([Diagnostic], ModInfo, [(GKey, Global)], [(Loc, Name, LocalTy)])
 checkModuleWith record prims scope fid path src (Module decls) =

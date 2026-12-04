@@ -8,11 +8,12 @@ styles, and the figures, tables and listings (root ADR 0497).
 module Golem.Eval.File.Block
   ( evalFile,
     fileOverrides,
+    staticCommandDiagnostics,
   )
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, void, when)
 import Control.Monad.State.Strict
 import Data.Bifunctor qualified as Bi
 import Data.ByteString (ByteString)
@@ -88,7 +89,7 @@ fileOverrides table hook file =
       ExprSpace -> False
 
 evalFile :: EvalContext -> A.File -> EvalResult
-evalFile ctx0 (A.File fid blocks0) =
+evalFile ctx0 file@(A.File fid blocks0) =
   let -- the file settings (docs/adr ADR 0014): @manifest over the [source] of the context, and @style-def
       (header, rest) = fileHeader blocks0
       (source, settingDiags) = fileSettings sourceKeys (ctxSource ctx0) header
@@ -101,12 +102,9 @@ evalFile ctx0 (A.File fid blocks0) =
       -- the styles of style.toml with those of the file over them
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
-      st0 =
-        (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 (settingDiags <> styleDiags <> exceptionDiags) Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
-          { stFileImports = rights (importsOf (A.File fid blocks0)),
-            stSetNames = Set.fromList (concatMap setNames blocks0)
-          }
-      (bsEval, st) = runState (nextStyled ctx fileStyle blocks) st0
+      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags}
+      static = staticCommandDiagnostics ctx file
+      (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
       -- the notes written by name take their bodies (docs/adr/0263)
       (bsNotes, footDiags) = namedNotes FootKind (stNoteRefs st) (stNoteDefs st) bsCollapsed
@@ -131,13 +129,100 @@ evalFile ctx0 (A.File fid blocks0) =
         { erDocument = styled,
           erExports = stVars st,
           erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = stDiags st <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled,
+          erDiagnostics = static <> stDiags st <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
           erImages = stImages st,
           erPaths = Map.union (stPaths st) filterPaths
         }
+
+-- | Start the two passes with the source-level declarations.
+fileState :: EvalContext -> A.File -> St
+fileState ctx file =
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
+    { stFileImports = rights (importsOf file),
+      stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
+    }
+
+{- | The names of command calls written in a file (root ADR 0514). Visit
+arguments and bodies independently of whether the enclosing call runs.
+Only import declarations change the state of this pass.
+-}
+staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
+staticCommandDiagnostics ctx file =
+  filter (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) $
+    stDiags (execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file))
+  where
+    staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
+    visitBlock top (A.Located sp b) = case b of
+      A.Paragraph inlines -> visitInlines inlines
+      A.Heading _ inlines -> visitInlines inlines
+      A.BulletList items -> mapM_ (mapM_ (visitBlock False)) items
+      A.OrderedList items -> mapM_ (mapM_ (visitBlock False)) items
+      A.DefList groups -> forM_ groups $ \(A.DefGroup terms bodies) -> do
+        mapM_ visitInlines terms
+        mapM_ (mapM_ (visitBlock False)) bodies
+      A.Table _ headers rows -> mapM_ visitInlines headers >> mapM_ (mapM_ visitInlines) rows
+      A.CodeBlock _ args _ -> visitArguments args
+      A.Attributed commands target -> mapM_ (visitBlock top) commands >> mapM_ (visitBlock top) target
+      A.Fenced _ body -> mapM_ (visitBlock False) body
+      A.BlockCommand name args body -> do
+        unless (A.locValue name == "set" && isJust (A.contentVariableName args)) $
+          checkName BlockSpace name
+        when (top && A.locValue name == "import") $
+          void (builtinBlock staticCtx sp name args [])
+        visitArguments args
+        mapM_ (visitBlock False) body
+      _ -> pure ()
+    visitInlines = mapM_ $ \(A.Located _ inline) -> case inline of
+      A.Command name args slots -> do
+        checkName InlineSpace name
+        builtinKern <- callsBuiltinKern staticCtx name
+        when builtinKern $
+          mapM_ report [kernKeywordDiagnostic ksp key | A.Located _ (A.Keyword (A.Located ksp key) _) <- args]
+        visitArguments args
+        mapM_ visitInlines slots
+      _ -> pure ()
+    visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
+      A.Positional (A.CommandArg inline) -> visitInlines [inline]
+      A.Keyword _ (A.CommandArg inline) -> visitInlines [inline]
+      _ -> pure ()
+    checkName space (A.Located sp name)
+      | known space name = pure ()
+      | Just (namespace, member) <- splitNamespace name =
+          functionNamespace code sp namespace shown >>= \case
+            Left d -> unknownName staticCtx shown d
+            Right (Unloaded _) -> pure ()
+            Right (Loaded functions)
+              | hasMember space member functions -> pure ()
+              | otherwise -> unknownName staticCtx shown (diagnostic code Error sp (namespaceMessage space namespace member functions))
+      | otherwise = do
+          exists <- gets (Map.member (space, name) . stListedFns)
+          unless exists (unknownName staticCtx shown (diagnostic code Error sp (bareMessage <> shown)))
+      where
+        (code, shown, bareMessage) = case space of
+          BlockSpace -> ("G02009", "@" <> name, "未知のブロックコマンドです: ")
+          _ -> ("G02022", name, "未知のコマンドです: ")
+    known BlockSpace name = name `elem` builtinBlockCommands || Map.member name (phBlocks (ctxPlugins ctx))
+    known _ name = isJust (parseBuiltin name) || maybe False (`Map.member` phCommands (ctxPlugins ctx)) (pluginCommandName name)
+    hasMember BlockSpace name = Map.member name . fnBlock
+    hasMember _ name = Map.member name . fnInline
+    namespaceMessage space namespace member functions =
+      let call = namespace <> "." <> member
+       in case space of
+            BlockSpace ->
+              "名前空間 "
+                <> namespace
+                <> " にないブロックコマンドです: @"
+                <> call
+                <> if hasMember InlineSpace member functions then "（インラインのコマンドの [" <> call <> "] はあります）" else ""
+            _ ->
+              "名前空間 "
+                <> namespace
+                <> " にないインラインのコマンドです: "
+                <> call
+                <> if hasMember BlockSpace member functions then "（ブロックコマンドの @" <> call <> " はあります）" else ""
 
 {- | The blocks at the top of a file evaluated in order (docs/adr/0374):
 a paragraph without a paragraph style written takes the next-style of the
@@ -386,7 +471,7 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
     | otherwise ->
         -- a block command listed by @import (root ADR 0451)
         listedFunction BlockSpace name >>= \case
-          Nothing -> unknownName ctx ("@" <> name) (diagnostic "G02009" Error nsp ("未知のブロックコマンドです: @" <> name)) >> pure []
+          Nothing -> pure []
           Just (Loaded fns) | Just f <- Map.lookup name (fnBlock fns) -> callBlock ctx sp ("@" <> name) f args body
           Just (Unloaded why) -> unloadedCall why nsp ("@" <> name)
           Just (Loaded _) -> pure []
@@ -616,12 +701,10 @@ dataImages body = foldr place ([], Map.empty)
 functionBlock :: EvalContext -> SrcSpan -> SrcSpan -> Text -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 functionBlock ctx sp nsp ns n args body =
   functionNamespace "G02009" nsp ns ("@" <> qualified) >>= \case
-    Left d -> unknownName ctx ("@" <> qualified) d >> pure []
+    Left _ -> pure []
     Right (Unloaded why) -> unloadedCall why nsp ("@" <> qualified)
     Right (Loaded fns) -> case Map.lookup n (fnBlock fns) of
-      Nothing -> unknownName ctx ("@" <> qualified) (diagnostic "G02009" Error nsp ("名前空間 " <> ns <> " にないブロックコマンドです: @" <> qualified <> inlineHint)) >> pure []
-        where
-          inlineHint = if Map.member n (fnInline fns) then "（インラインのコマンドの [" <> qualified <> "] はあります）" else ""
+      Nothing -> pure []
       Just f -> callBlock ctx sp ("@" <> qualified) f args body
   where
     qualified = ns <> "." <> n

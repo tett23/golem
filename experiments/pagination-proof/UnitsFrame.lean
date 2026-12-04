@@ -30,6 +30,51 @@ theorem root_adr0352_i5_round_nearest (a b : Nat) (hb : 0 < b) :
   simp only [pitchOf, Nat.mul_one] at h
   exact h
 
+/-- Signed rounding, with Euclidean division by the positive denominator. -/
+def roundSigned (a b : Int) : Int :=
+  if 2 * (a % b) < b then a / b
+  else if b < 2 * (a % b) then a / b + 1
+  else if (a / b) % 2 = 0 then a / b else a / b + 1
+
+/-- The signed rounding error is within half of the divisor. -/
+theorem root_adr0538_i1_signed_distance (a b : Int) (hb : 0 < b) :
+    2 * (roundSigned a b * b - a) ≤ b ∧
+    2 * (a - roundSigned a b * b) ≤ b := by
+  unfold roundSigned
+  have hq := Int.emod_add_ediv' a b
+  have h0 := Int.emod_nonneg a (by omega : b ≠ 0)
+  have hlt := Int.emod_lt_of_pos a hb
+  split
+  · omega
+  · split
+    · rw [Int.add_mul, Int.one_mul]
+      omega
+    · split
+      · omega
+      · rw [Int.add_mul, Int.one_mul]
+        omega
+
+/-- At a half, signed rounding chooses the even neighbour. -/
+theorem root_adr0538_i1_signed_tie (a b : Int) (tie : 2 * (a % b) = b) :
+    roundSigned a b % 2 = 0 := by
+  unfold roundSigned
+  have lower : ¬ 2 * (a % b) < b := by omega
+  have upper : ¬ b < 2 * (a % b) := by omega
+  simp only [lower, upper, if_false]
+  split <;> omega
+
+/-- The conversion multiplies the numerator and denominator by the positive
+    unit scale before applying signed rounding. -/
+def toSignedSp (u : Unit) (n d : Int) : Int :=
+  roundSigned (n * (spPer u).1) (d * (spPer u).2)
+
+theorem root_adr0538_i1_signed_unit_distance (u : Unit) (n d : Int) (hd : 0 < d) :
+    let a : Int := n * (spPer u).1
+    let b : Int := d * (spPer u).2
+    2 * (toSignedSp u n d * b - a) ≤ b ∧ 2 * (a - toSignedSp u n d * b) ≤ b := by
+  apply root_adr0538_i1_signed_distance
+  cases u <;> simp [spPer] <;> omega
+
 /-- A written length is the nearest sp to its exact value. -/
 theorem root_adr0352_i5_to_sp_nearest (u : Unit) (n d : Nat) (hd : 0 < d) :
     toSp u n d * (d * (spPer u).2) ≤ n * (spPer u).1 + (d * (spPer u).2) / 2 + (d * (spPer u).2) % 2 ∧

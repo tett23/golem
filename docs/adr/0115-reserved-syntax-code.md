@@ -1,6 +1,6 @@
 # ADR 0115: 予約された記法に一つのコードを設け、`[!` と `@!` を拒む
 
-Status: superseded [{"by":["docs/adr/0116-narrow-reserved-syntax-recovery.md"],"part":"予約された記法の回復の範囲"}]
+Status: superseded [{"by":["docs/adr/0116-narrow-reserved-syntax-recovery.md"],"part":"予約された記法の回復の範囲"},{"part":"予約された記法のコードのうち範囲の近くの `..` に使うコード","by":["docs/adr/0547-split-audited-diagnostics-by-cause-before-v1.md"],"kind":"replace"}]
 
 ## 文脈
 

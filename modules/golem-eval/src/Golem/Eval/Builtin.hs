@@ -52,6 +52,7 @@ data BuiltinInline
   | BCite
   | BCites
   | BAki
+  | BKern
   | -- | a link to an external URL (docs/adr ADR 0182)
     BLink
   | -- | a language span (docs/adr ADR 0187)
@@ -92,6 +93,7 @@ builtinName = \case
   BCite -> "cite"
   BCites -> "cites"
   BAki -> "aki"
+  BKern -> "kern"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -131,6 +133,8 @@ takesNoSlot = \case
   BCites -> False
   -- [aki] reports a slot as G02055 itself (docs/adr ADR 0019)
   BAki -> False
+  -- [kern] reports its own invalid arguments (root ADR 0551).
+  BKern -> False
   -- the prose slot of [link] may be left out (docs/adr ADR 0182)
   BLink -> False
   -- [lang] reports a slot that is not one as G02038 itself (docs/adr ADR 0187)

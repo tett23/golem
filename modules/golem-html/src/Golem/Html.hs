@@ -1491,6 +1491,7 @@ inlineBody c = \case
   ProofComment _ t -> [el "span" [("class", "proof")] [textOf t] | hcDev (cCfg c)]
   LineBreak _ -> [el "br" [] []]
   -- an empty span with a margin; word joiners keep the line from breaking around it (docs/adr ADR 0019)
+  Kern {} -> []
   Aki _ a -> [CharRef 0x2060, el "span" [("class", "aki"), ("style", "margin-inline-start: " <> akiLength a)] [], CharRef 0x2060]
   -- the URL as written: an IRI is a valid href (docs/adr ADR 0182)
   Link _ u xs -> [el "a" [("href", u)] (inlines c {cInLink = True} xs)]

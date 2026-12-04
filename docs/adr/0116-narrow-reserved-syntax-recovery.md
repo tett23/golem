@@ -1,6 +1,6 @@
 # ADR 0116: 予約された記法の回復を記法の分だけに狭める
 
-Status: accepted
+Status: superseded [{"part":"範囲の近くの `..` に使うコード","by":["docs/adr/0547-split-audited-diagnostics-by-cause-before-v1.md"],"kind":"replace"}]
 
 ## 文脈
 

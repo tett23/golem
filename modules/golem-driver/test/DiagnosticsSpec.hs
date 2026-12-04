@@ -1,5 +1,6 @@
 module DiagnosticsSpec (explainTests, noticeTests, projectDiagnosticTests, readingTests, evalDiagnosticTests, outputDiagnosticTests) where
 
+import Codec.Picture qualified as Image
 import Control.Monad (filterM, forM, forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -150,7 +151,10 @@ everyNoticeProjects =
         ("style.toml", withBodyFont (replaceIn "lines = 30" "lines = 5" horizontalStyle <> "\n[composition]\nkeep-parts = \"page\"\n")),
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
-        <> fakeFontFiles
+        <> fakeFontFiles,
+    \extra ->
+      noticeProject extra "@nonumber\n@figure images/low.png width=72pt alt=\"low\"\n"
+        <> [("images/low.png", BS.toStrict (Image.encodePng (Image.generateImage (\_ _ -> 128 :: Image.Pixel8) 2 2)))]
   ]
   where
     -- five lines of 12 characters, a paragraph style with rules, and a zero indent of table (G03100)
@@ -254,6 +258,9 @@ noticeTests =
         assertBool (show (codesOf (nDiagnostics loud))) (length (nDiagnostics loud) > 1)
         drop (length (nDiagnostics loud) - 1) (codesOf (nDiagnostics loud)) @?= ["G07047"]
         [diagSeverity d | d <- nDiagnostics loud, diagSeverity d /= Info] @?= replicate (length (nDiagnostics loud) - 1) Notice,
+      testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
+        n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
+        codesOf (nDiagnostics n) @?= ["G02022", "G02038"],
       testCase "--no-notices drops every notice and keeps the errors" $ do
         n <- buildNotified (noticeProject "" (noticeSource <> "\n[unknown: x]\n")) (\o -> o {optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022"]
