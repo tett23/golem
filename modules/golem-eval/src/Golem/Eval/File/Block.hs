@@ -168,8 +168,12 @@ staticCommandDiagnostics ctx file =
       A.Attributed commands target -> mapM_ (visitBlock top) commands >> mapM_ (visitBlock top) target
       A.Fenced _ body -> mapM_ (visitBlock False) body
       A.BlockCommand name args body -> do
-        unless (A.locValue name == "set" && isJust (A.contentVariableName args)) $
-          checkName BlockSpace name
+        case name of
+          A.Located nsp "set" ->
+            -- Scalar declarations are SetVar; a command-form set needs one name.
+            when (isNothing (A.contentVariableName args)) $
+              unknownName staticCtx "@set" (diagnostic "G02009" Error nsp "未知のブロックコマンドです: @set")
+          _ -> checkName BlockSpace name
         when (top && A.locValue name == "import") $
           void (builtinBlock staticCtx sp name args [])
         visitArguments args
