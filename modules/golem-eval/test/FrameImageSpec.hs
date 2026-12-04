@@ -83,6 +83,11 @@ tests =
       testCase "root ADR 0531 I6: report each block that does not belong in content" $ do
         run "@set title\n:::\n@page-break\n\n- 項目\n\n本文。\n:::\n\n@frame box title\n" @?= (["box:p"], ["G02256", "G02256"])
         run "@set title\n@page-break\n本文。\n\n@frame box title\n" @?= (["box:p"], ["G02256"]),
+      testCase "root ADR 0566 I1: a table is diagnosed at its location and discarded from the content value" $ do
+        let prefix = "@set title\n:::\n"
+            src = prefix <> "| a |\n|---|\n| 1 |\n\n本文。\n:::\n\n@frame box title\n"
+        run src @?= (["box:p"], ["G02256"])
+        starts src @?= [bytes prefix],
       testCase "root ADR 0531 I6: malformed declarations and extra frame arguments retain their diagnostics" $ do
         snd (run "@set\n") @?= ["G02009"]
         snd (run "@set a b\n") @?= ["G02009"]
