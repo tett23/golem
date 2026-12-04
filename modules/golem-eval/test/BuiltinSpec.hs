@@ -91,11 +91,18 @@ tests =
       testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
         forM_ [(name, args, body) | name <- builtinBlockCommands, args <- [0 .. 3], body <- [False, True]] $ \(name, args, body) -> do
           let loc = A.Located (mkSpan (FileId 1) 0 10)
-              positional = if name == "figure" then "x.png" else "x"
+              positional = case name of
+                "figure" -> "x.png"
+                "page-break" -> "recto"
+                "need-lines" -> "1"
+                "no-page-break" -> "1"
+                "blank-line" -> "1"
+                "page-lines" -> "+1"
+                _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
               file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
-              expected = blockCodes name args body
+              expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
       testCase "root ADR 0515 I5: every named block command has a signature" $
         map (isJust . blockSignature) builtinBlockCommands @?= replicate (length builtinBlockCommands) True,

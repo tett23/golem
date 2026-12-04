@@ -179,7 +179,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02005", "G02017", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -267,6 +267,18 @@ staticCommandChecks ctx file =
                   checkedArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
+              when (name == "toc") $
+                forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
+                  forM_ (keywordAt key checkedArgs) $ \written ->
+                    when (isJust (nameArg (A.locValue written))) $
+                      void (checkTocDepth staticCtx sp rule written)
+              forM_ (blockSignature name >>= signaturePaginationArgument) $ \rule ->
+                case [written | written@(A.Located _ (A.Positional _)) <- checkedArgs] of
+                  written@(A.Located _ (A.Positional value)) : _
+                    | isJust (nameArg value) -> case rule of
+                        BlankLineCount -> void (blankLineCount staticCtx sp [written] body)
+                        _ -> void (paginationCommand staticCtx sp name rule [written] [])
+                  _ -> pure ()
               when (name == "figure") $
                 staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) checkedArgs else checkedArgs)
     checkFunctionArguments sp name params args = do
@@ -550,6 +562,20 @@ builtinBlockAt ctx = do
   let overridden n = isJust (parseOverridableBlock n >>= (`Map.lookup` phBlockOverrides (ctxPlugins ctx))) || Map.member (BlockSpace, n) listedFns
   pure (\n -> n == nextStyleName || not (overridden n))
 
+-- | A written or evaluated TOC depth, checked against the signature's range.
+checkTocDepth :: EvalContext -> SrcSpan -> (Text, Natural, Natural) -> A.Located A.ArgValue -> M (Maybe Natural)
+checkTocDepth ctx sp (key, least, greatest) value = do
+  depth <- naturalArg ctx ("@toc の " <> key) sp value
+  case depth of
+    Right d | least <= d && d <= greatest -> pure (Just d)
+    Left NaturalReported -> pure Nothing
+    _ -> do
+      err
+        "G02025"
+        sp
+        ("@toc の " <> key <> " は " <> tshow least <> " から " <> tshow greatest <> " の整数です")
+      pure Nothing
+
 -- | A block command of the language, a plugin or a function, after the overrides.
 builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 builtinBlock ctx sp (A.Located nsp name) args body = case name of
@@ -576,11 +602,10 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
       Left d -> report d
     pure []
   "toc" -> do
-    depth <- maybe (pure (Right 2)) (naturalArg ctx "@toc の depth" sp) (keywordAt "depth" args)
-    case depth of
-      Right d | d >= 1 && d <= 6 -> pure [block sp (ChannelOutput (TocOutput (fromIntegral d)))]
-      Left NaturalReported -> pure []
-      _ -> err "G02025" sp "@toc の depth は 1 から 6 の整数です" >> pure []
+    depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
+      Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
+      Nothing -> pure (Just 2)
+    pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
   -- the body of a note of more than one paragraph (docs/adr/0263)
   "note" -> noteDefinition ctx FootKind sp args body
   -- the body of an endnote of more than one paragraph (root ADR 0412)
@@ -606,12 +631,10 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
             then pure [block sp (MasterBlock name')]
             else err "G02334" sp ("[masters] にないマスターページです: " <> name') >> pure []
     _ -> err "G02333" sp "@master にはマスターページの名前を一つ書き、本体は付けません" >> pure []
-  "page-break" -> forcedBreak sp name args body
-  "column-break" -> forcedBreak sp name args body
-  "no-page-break" -> noPageBreak ctx sp args body
-  "need-lines" -> needLines ctx sp name args body
-  "page-lines" -> pageControl sp name args body
-  "blank-line" -> blankLine ctx sp args body
+  "column-break"
+    | Just d <- blockArgumentDiagnostic sp name args -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+    | otherwise -> breakCommand sp name body (Right (ForcedBreak BreakColumn))
+  _ | Just rule <- blockSignature name >>= signaturePaginationArgument -> paginationCommand ctx sp name rule args body
   "figure" -> figure ctx sp args body
   "table" -> csvTable ctx sp args
   "listing" -> listing ctx sp args
@@ -1361,24 +1384,22 @@ breakCommand sp name body parsed = do
   mapM_ report (blockBodyDiagnostic name body)
   pure [block sp b | null body, Right b <- [parsed]]
 
-{- | @page-break and @column-break (docs/adr ADR 0017): G02058 for an
-argument of @page-break other than one recto or verso, G02096 for an
-argument of @column-break (docs/adr ADR 0060).
--}
-forcedBreak :: SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-forcedBreak sp name args body
-  | Just d <- blockArgumentDiagnostic sp name args = report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
-  | otherwise = breakCommand sp name body $ case (name, map A.locValue args) of
-      ("page-break", []) -> Right (ForcedBreak BreakPage)
-      ("page-break", [A.Positional v]) | nameArg v == Just "recto" -> Right (ForcedBreak BreakRecto)
-      ("page-break", [A.Positional v]) | nameArg v == Just "verso" -> Right (ForcedBreak BreakVerso)
-      ("column-break", _) -> Right (ForcedBreak BreakColumn)
-      _ -> Left ("G02058", "@page-break の引数は recto か verso です")
+-- | Both the source and evaluation read pagination value rules from the signatures.
+paginationCommand :: EvalContext -> SrcSpan -> Text -> PaginationArgument -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+paginationCommand ctx sp name rule args body = case rule of
+  PageBreakSide sides -> breakCommand sp name body $ case map A.locValue args of
+    [] -> Right (ForcedBreak BreakPage)
+    [A.Positional value] | Just side <- nameArg value >>= (`lookup` sides) -> Right (ForcedBreak side)
+    _ -> Left ("G02058", "@page-break の引数は recto か verso です")
+  NoBreakLineCount -> noPageBreak ctx sp args body
+  RequiredLineCount lo hi -> needLines ctx sp name lo hi args body
+  SignedLineAdjustment maxDigits -> pageControl sp name maxDigits args body
+  BlankLineCount -> blankLine ctx sp args body
 
 -- | @page-lines takes a signed, nonzero integer (docs/adr ADR 0060).
-pageControl :: SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-pageControl sp name args body = breakCommand sp name body . fmap PageControl $ case (name, map A.locValue args) of
-  ("page-lines", [A.Positional v])
+pageControl :: SrcSpan -> Text -> Int -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+pageControl sp name maxDigits args body = breakCommand sp name body . fmap PageControl $ case map A.locValue args of
+  [A.Positional v]
     | Just w <- nameArg v,
       Just (s, digits) <- T.uncons w,
       s `elem` ['+', '-'],
@@ -1389,7 +1410,7 @@ pageControl sp name args body = breakCommand sp name body . fmap PageControl $ c
   where
     -- ASCII digits that fit in an Int
     count w
-      | not (T.null w) && T.all isDigit w && T.length w <= 9 = Just (read (T.unpack w))
+      | not (T.null w) && T.all isDigit w && T.length w <= maxDigits = Just (read (T.unpack w))
       | otherwise = Nothing
 
 noPageBreak :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
@@ -1412,11 +1433,11 @@ noPageBreak ctx sp args body
 of at most 9 digits, G02070 otherwise; a negative number or one that is
 not an integer is G02103 or G02104 (docs/adr ADR 0102).
 -}
-needLines :: EvalContext -> SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-needLines ctx sp name args body = case args of
+needLines :: EvalContext -> SrcSpan -> Text -> Natural -> Natural -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+needLines ctx sp name lo hi args body = case args of
   [A.Located asp (A.Positional v)] ->
     naturalArg ctx "@need-lines の引数" sp (A.Located asp v) >>= \case
-      Right n | n >= 1 && n < 10 ^ (9 :: Int) -> breakCommand sp name body (Right (PageControl (NeedLines (fromIntegral n))))
+      Right n | lo <= n && n <= hi -> breakCommand sp name body (Right (PageControl (NeedLines (fromIntegral n))))
       Left NaturalReported -> mapM_ report (blockBodyDiagnostic name body) >> pure []
       _ -> usage
   _ -> usage
@@ -1429,22 +1450,27 @@ negative number or one that is not an integer is G02103 or G02104
 (docs/adr ADR 0102).
 -}
 blankLine :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-blankLine ctx sp args body
+blankLine ctx sp args body =
+  blankLineCount ctx sp args body >>= \case
+    Just (asp, n) -> do
+      modify' (\st -> st {stBlankCounts = Map.insert sp (asp, n) (stBlankCounts st)})
+      pure [block sp (BlankLines (if n < 2 ^ (63 :: Int) then fromInteger n else 0))]
+    Nothing -> pure []
+
+blankLineCount :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M (Maybe (SrcSpan, Integer))
+blankLineCount ctx sp args body
   | not (null body) = bad "@blank-line は本体を持てません"
   | otherwise = case args of
-      [] -> ok sp 1
+      [] -> pure (Just (sp, 1))
       [A.Located asp (A.Positional v)] ->
         naturalArg ctx "@blank-line の引数" sp (A.Located asp v) >>= \case
-          Right n -> ok asp (toInteger n)
-          Left NaturalReported -> pure []
+          Right n -> pure (Just (asp, toInteger n))
+          Left NaturalReported -> pure Nothing
           Left NotANumber -> bad usage
       _ -> bad usage
   where
     usage = "@blank-line の引数は 0 以上の整数を一つだけ書きます"
-    ok asp n = do
-      modify' (\s -> s {stBlankCounts = Map.insert sp (asp, n) (stBlankCounts s)})
-      pure [block sp (BlankLines (if n < 2 ^ (63 :: Int) then fromInteger n else 0))]
-    bad m = err "G02092" sp m >> pure []
+    bad m = err "G02092" sp m >> pure Nothing
 
 {- | A run of @blank-line commands becomes one IR block (Golem ADR 0345).
 Page controls keep their order without dividing the run.

@@ -13,6 +13,7 @@ module Golem.Eval.Builtin
     NameArgument (..),
     Arguments (..),
     ProseSlots (..),
+    PaginationArgument (..),
     acceptsPositionals,
     inlineSignature,
     blockSignature,
@@ -33,10 +34,11 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import Golem.Doc.IR (locatorLabelName)
+import Golem.Doc.IR (BreakKind (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
+import Numeric.Natural (Natural)
 
 {- | A built-in inline command. A plugin (overrides) or a name listed by
 @import may override each of them (root ADR 0471).
@@ -130,12 +132,23 @@ data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteS
 data NameArgument = FirstPositionalName !NameRule | KeywordName !Text !NameRule
   deriving stock (Eq, Show)
 
+-- | The kinds of values accepted by the built-in pagination controls.
+data PaginationArgument
+  = PageBreakSide ![(Text, BreakKind)]
+  | NoBreakLineCount
+  | RequiredLineCount !Natural !Natural
+  | SignedLineAdjustment !Int
+  | BlankLineCount
+  deriving stock (Eq, Show)
+
 data CommandSignature = CommandSignature
   { signaturePositionals :: !Arguments,
     signatureKeywords :: ![Text],
     signatureSlots :: !ProseSlots,
     signatureBody :: !Bool,
-    signatureNameArgument :: !(Maybe NameArgument)
+    signatureNameArgument :: !(Maybe NameArgument),
+    signatureNaturalKeyword :: !(Maybe (Text, Natural, Natural)),
+    signaturePaginationArgument :: !(Maybe PaginationArgument)
   }
   deriving stock (Eq, Show)
 
@@ -179,7 +192,7 @@ inlineSignature = \case
   BFill -> signature none [] NoSlots
   BDistribute -> signature (one "width") [] OneSlot
   where
-    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing
+    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
@@ -308,17 +321,17 @@ blockSignature name = Map.lookup name blockSignatures
 blockSignatures :: Map Text CommandSignature
 blockSignatures =
   Map.fromList
-    [ ("toc", keywords ["depth"]),
+    [ ("toc", (keywords ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
       ("index", noArguments),
       ("bibliography", noArguments),
       ("printings", noArguments),
       ("separator", required "name"),
-      ("page-break", optional "side"),
+      ("page-break", pagination (optional "side") (PageBreakSide [("recto", BreakRecto), ("verso", BreakVerso)])),
       ("column-break", noArguments),
-      ("no-page-break", optional "lines"),
-      ("need-lines", required "lines"),
-      ("page-lines", required "adjustment"),
-      ("blank-line", optional "lines"),
+      ("no-page-break", pagination (optional "lines") NoBreakLineCount),
+      ("need-lines", pagination (required "lines") (RequiredLineCount 1 999999999)),
+      ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
+      ("blank-line", pagination (optional "lines") BlankLineCount),
       ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]),
       ("table", withKeywords (required "path") ["format", "align", "cells"]),
       ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts"]),
@@ -345,7 +358,8 @@ blockSignatures =
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
-    signature positionals = CommandSignature positionals [] NoSlots False Nothing
+    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing Nothing
+    pagination sig rule = sig {signaturePaginationArgument = Just rule}
     noArguments = signature (Arguments [] [] Nothing)
     required role = signature (Arguments [role] [] Nothing)
     optional role = signature (Arguments [] [role] Nothing)
