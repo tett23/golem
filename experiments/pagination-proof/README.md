@@ -1694,7 +1694,10 @@ golem-layout は区切りを 1 行以上にする（`Paginate.hs:155`）。
 各項目には、完了の判定に欠けている根拠を書く。
 
 1. `captionCompared` と golem-layout の `breakParagraph` の一致の証明。
-   今は 34586 個の入力で照合しただけで、どの入力でも一致するという定理はない。
+   今は 34586 個の入力で照合している。
+   `I1_caption_pick_end_two_stage` は、共通の終端候補と最小の総デメリットから、二つの選択手順が同じ結果を得ることを示す。
+   一致する結果は、総デメリット、最終行の fitness、最後の改行より前の履歴である。
+   Lean の走査と golem-layout の `breakParagraph` とが、同じ pass で同じ終端候補を残し、履歴から同じ改行位置を返すことの証明は残っている。
    総デメリットの等しい経路から最後の行の fitness と前の改行の列で選ぶ規則は、照合の入力でも区別されていない。
 2. `causalFreeFlow` のループの、任意の入力についての行の過不足と順序。
    `I5_itemJobs_lines` と `I5_jobsFrom_lines` は前提 `JobsLines` を置き、前提なしの `I5_causal_jobsFrom_lines` は `CausalBoundary.lean` の 4864 個の原稿についての定理である。
