@@ -23,6 +23,7 @@ import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
+import Support (renameAt)
 import System.Directory (copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
 import System.FilePath ((</>))
 import System.IO (hClose)
@@ -85,13 +86,13 @@ featureTests =
       map (slice ws) (references ws "b.gm" (at ws "b.gm" "count]" 1)) @?= [("b.gm", "count"), ("b.gm", "count"), ("b.gm", "count")],
     testCase "rename refuses a name with a space" $ do
       ws <- openWorkspace root
-      renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "two words" @?= Left (InvalidName "two words"),
+      renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "two words" @?= Left (InvalidName "two words"),
     testCase "rename refuses an empty name" $ do
       ws <- openWorkspace root
-      renameLabel ws "a.gm" (at ws "a.gm" "intro" 0) "" @?= Left (InvalidName ""),
+      renameAt ws Nothing Nothing "a.gm" (at ws "a.gm" "intro" 0) "" @?= Left (InvalidName ""),
     testCase "rename from a reference rewrites the definition too" $ do
       ws <- openWorkspace root
-      fmap (map (first (slice ws))) (renameLabel ws "b.gm" (at ws "b.gm" "intro]" 0) "opening")
+      fmap (map (first (slice ws))) (renameAt ws Nothing Nothing "b.gm" (at ws "b.gm" "intro]" 0) "opening")
         @?= Right [(("a.gm", "intro"), "opening"), (("b.gm", "intro"), "opening"), (("b.gm", "intro"), "opening")],
     testCase "formatting a formatted file is no edit" $ do
       ws <- openWorkspace root

@@ -23,7 +23,6 @@ files that import a file are those of the program as last checked.
 module Golem.Emet.Rename
   ( RenameError (..),
     Renamed (..),
-    emetRename,
     resolveEmetRename,
   )
 where
@@ -143,14 +142,6 @@ isConName t = case T.uncons t of
 
 byteLen :: Text -> Int
 byteLen = BS.length . TE.encodeUtf8
-
-{- | Renames the name at an offset of a file. The files are those of the
-program: the module as last checked and the text the editor has now.
--}
-emetRename :: Map FilePath (Module, Text) -> FilePath -> Int -> Text -> Either RenameError Renamed
-emetRename files path off new = do
-  (_, _, _, rename) <- resolveEmetRename files path off
-  rename new
 
 -- | The written name's byte range and the operation for its resolved symbol.
 resolveEmetRename :: Map FilePath (Module, Text) -> FilePath -> Int -> Either RenameError (Int, Int, Text, Text -> Either RenameError Renamed)

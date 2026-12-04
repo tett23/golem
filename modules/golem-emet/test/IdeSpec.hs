@@ -259,6 +259,11 @@ programFiles' = [("main.emet", mainEmet), ("lib.emet", libEmet)]
 filesOf :: [(FilePath, Text)] -> Map.Map FilePath (Module, Text)
 filesOf fs = Map.fromList [(p, (fromRight (Module []) (parseModule (FileId 0) t), t)) | (p, t) <- fs]
 
+emetRename :: Map.Map FilePath (Module, Text) -> FilePath -> Int -> Text -> Either RenameError Renamed
+emetRename files path off new = do
+  (_, _, _, rename) <- resolveEmetRename files path off
+  rename new
+
 -- | The texts after a renaming at a needle of a file.
 renamed :: FilePath -> Text -> Int -> Text -> Either RenameError [(FilePath, Text)]
 renamed path needle k new = do

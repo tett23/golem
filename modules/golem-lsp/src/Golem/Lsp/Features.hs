@@ -12,12 +12,6 @@ module Golem.Lsp.Features
     renameMessage,
     RenameTarget (..),
     resolveRename,
-    renameLabel,
-    renameLayoutValue,
-    renameEmet,
-    renameVariable,
-    renameAlias,
-    renameNamespace,
     emetTextOf,
     Completion (..),
     cmpLabel,
@@ -586,11 +580,6 @@ resolveRename ws manifest style path off
         Left err -> Left err
 
 -- | Renames a label in its definition and every reference.
-renameLabel :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLabel ws path off new = do
-  target <- resolveLabelTarget ws path off
-  runRename target new
-
 resolveLabelTarget :: Workspace -> FilePath -> Int -> Either RenameError RenameTarget
 resolveLabelTarget ws path off = do
   src <- maybe (Left NotALabel) Right (sourceOf ws path)
@@ -607,11 +596,6 @@ resolveLabelTarget ws path off = do
       | otherwise = Right [(x, new) | x <- nub (labelDefs ws l <> labelRefs ws l)]
 
 -- | Rename one typed layout value in style.toml and loaded source files.
-renameLayoutValue :: Workspace -> Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLayoutValue ws styleText path off new = do
-  target <- resolveLayoutTarget ws styleText path off
-  runRename target new
-
 resolveLayoutTarget :: Workspace -> Text -> FilePath -> Int -> Either RenameError RenameTarget
 resolveLayoutTarget ws styleText path off = case [(kind, name, l) | (kind, name, l, _) <- sites, path == locPath l, locStart l <= off, off <= locEnd l] of
   (kind, name, l) : _
@@ -671,11 +655,6 @@ program, and for a function .gm calls by its name, the calls of .gm and
 the filters of [[filters]] in the text of manifest.toml given. The
 program is the one last checked; the texts are the editor's.
 -}
-renameEmet :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameEmet ws manifest path off new = do
-  target <- resolveEmetTarget ws manifest path off
-  runRename target new
-
 resolveEmetTarget :: Workspace -> Maybe Text -> FilePath -> Int -> Either RenameError RenameTarget
 resolveEmetTarget ws manifest path off = do
   prog <- maybe (Left (EmetRename R.RenameNotAName)) Right (lastProgramOf ws)
@@ -1672,12 +1651,6 @@ namespaceAt src off = case declaring <> referring of
     referring = [(namespaceBinding src n k sp, n, sp) | (p, occ) <- occurrencesOf src, Just (n, _, k, sp) <- [namespaceUse p occ], inside sp]
 
 -- | Rename only the prefix of each use of the same import (root ADR 0552).
-renameNamespace :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameNamespace ws style path off new = do
-  src <- maybe (Left NotANamespace) Right (sourceOf ws path)
-  (site, old, _) <- namespaceAt src off
-  renameNamespaceSite ws style src site old new
-
 renameNamespaceSite :: Workspace -> Maybe Text -> Source -> ImportSite -> Text -> Text -> Either RenameError [(Location, Text)]
 renameNamespaceSite ws style src site old new = do
   (_, decl) <- maybe (Left NotANamespace) Right (namespaceDeclaration site)
@@ -1936,11 +1909,6 @@ import it with a namespace, and the name in the list and the references in
 the files that list it. NotAVariable when the position is no name of the
 expressions or of a list, for the rename of a label.
 -}
-renameVariable :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameVariable ws style path off new = do
-  var <- variableAtOffset ws path off
-  renameSetVariable ws style var new
-
 renameSetVariable :: Workspace -> Maybe Text -> SetVariable -> Text -> Either RenameError [(Location, Text)]
 renameSetVariable ws style var@(f, old) new = do
   -- the aliases and the references by them stay (root ADR 0458)
@@ -2102,12 +2070,6 @@ the language, which the alias would override or not reach, and of the
 plugins), the running heads (on the old alias too) and a syntax error.
 NotAnAlias when the position is neither, for the other renames.
 -}
-renameAlias :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameAlias ws style path off new = do
-  src <- maybe (Left NotAnAlias) Right (sourceOf ws path)
-  target <- resolveAliasTarget ws style src off
-  runRename target new
-
 resolveAliasTarget :: Workspace -> Maybe Text -> Source -> Int -> Either RenameError RenameTarget
 resolveAliasTarget ws style src off = do
   (sp, _) <- maybe (Left NotAnAlias) Right (occurrenceAt src off)
