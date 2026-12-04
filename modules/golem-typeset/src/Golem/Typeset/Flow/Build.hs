@@ -92,17 +92,19 @@ settlePages inp0 geom fonts =
    in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
-          (loaded, digests) <- loadFiguresWithDigests inp
+          sources <- loadFigureSources inp
+          let loadedInput = inp {piBook = (piBook inp) {bookImages = sources}}
+          loaded <- loadFigures loadedInput
           -- a figure that cannot be placed stops the PDF (G08010, golem-pdf ADR 0008)
           case figureDiagnostics inp loaded of
             ds@(_ : _) -> pure (Left ds)
             [] -> do
               -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
-              resolutions <- loadResolutions inp
-              layoutFigures inp geom fonts resolutions digests (Map.mapMaybe (either (const Nothing) Just) loaded)
+              resolutions <- loadResolutions loadedInput
+              layoutFigures inp geom fonts resolutions (Map.map P.sha256 sources) (Map.mapMaybe (either (const Nothing) Just) loaded)
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map (Text, Int) ByteString -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures :: PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
 layoutFigures inp geom fonts resolutions digests figures = do
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)

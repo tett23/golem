@@ -565,7 +565,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
       formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
-      formIdentity k@(_, page) = maybe (Left k) (Right . (,page)) (Map.lookup k (plFigureDigests layout))
+      formIdentity k@(source, page) = maybe (Left k) (Right . (,page)) (Map.lookup source (plFigureDigests layout))
       formKeys = nubOrdOn (formIdentity . fst) formSources
       -- the images of the frames in the order of the pages (root ADR 0527)
       frameImages = [i | fs <- Map.elems (plFrames layout), f <- fs, Just i <- [pfrImage f]]
@@ -583,7 +583,7 @@ writeDocumentView version variant inp0 geom fonts layout0 intent =
       rasterFigures =
         [(P.ImageRef i, (pfSource pf, pfPage pf), img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)]
           <> [(imageRef, k, img) | ((k, img), (_, imageRef)) <- zip frameRasterImages frameRasters]
-      imageDigests = Map.fromList [(imageRef, digest) | (imageRef, k, _) <- rasterFigures, Just digest <- [Map.lookup k (plFigureDigests layout)]]
+      imageDigests = Map.fromList [(imageRef, digest) | (imageRef, k, _) <- rasterFigures, Just digest <- [Map.lookup (fst k) (plFigureDigests layout)]]
       -- the bleed and the crop marks around each page (golem-pdf ADR 0004)
       -- the PDF for the screen is the trimmed page alone (root ADR 0431)
       bleed = if screen then 0 else maybe 0 pageBleed (stPage style)

@@ -422,7 +422,7 @@ htmlSyntaxTests =
         toHtmlText (writeDocument XhtmlSyntax [tree]) === writeDocument HtmlSyntax [tree],
       testCase "root ADR 0432 I2: the EPUB pages are the trees written in XHTML, whatever writes HTML" $
         forM_ samples $ \s -> do
-          let trees = pageTrees cfg0 ft (sBook s) (sBreaks s)
+          let (trees, _) = pageTrees cfg0 ft (sBook s) (sBreaks s)
               -- another writer of HTML in the place of the HTML syntax
               otherHtml = [(pagePathIn HtmlSyntax ft fid, T.pack (show t)) | (fid, t) <- trees]
           epubPages s @?= [(pagePathIn XhtmlSyntax ft fid, writeDocument XhtmlSyntax t) | (fid, t) <- trees]

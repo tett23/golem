@@ -30,7 +30,7 @@ module Golem.Typeset.Flow.Figures
     pageFigureRects,
     pageFigureSize,
     loadFigures,
-    loadFiguresWithDigests,
+    loadFigureSources,
     loadScreenFigures,
     loadResolutions,
     frameImageFiles,
@@ -922,22 +922,13 @@ checked it: a PDF page, an SVG drawing (golem-pdf ADR 0009), or a PNG or
 JPEG image.
 -}
 loadFigures :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent))
-loadFigures inp = fst <$> loadFiguresWithDigests inp
-
--- | Resource identities refer to the source bytes, before decoding or conversion.
-loadFiguresWithDigests :: PdfInput -> IO (Map (Text, Int) (Either Unplaced P.FigureContent), Map (Text, Int) BS.ByteString)
-loadFiguresWithDigests inp = do
-  let keys = figureKeys inp
-  pairs <- mapM (\k -> (k,) <$> loadOne k) keys
-  pure (Map.fromList [(k, f) | (k, (_, f)) <- pairs], Map.fromList [(k, h) | (k, (h, Right _)) <- pairs])
+loadFigures inp = do
+  pairs <- mapM loadOne (figureKeys inp)
+  pure (Map.fromList pairs)
   where
-    loadOne (s, page) = do
-      -- the image a plugin made, or the file (docs/adr/0123)
-      -- the path as golem-eval resolved it, normalised (docs/adr/0199)
-      let path = T.unpack s
-      bytes <- maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup s (bookImages (piBook inp)))
-      image <- decode s page bytes
-      pure (P.sha256 bytes, image)
+    loadOne k@(s, page) = do
+      bytes <- figureBytes inp s
+      (k,) <$> decode s page bytes
 
     decode s page bytes =
       if
@@ -977,6 +968,15 @@ loadFiguresWithDigests inp = do
         pure $ case changed of
           Left why -> Left (ColorConversion why)
           Right result -> Right (maybe original P.VectorFigure result)
+
+-- | Read each original file once, even when more than one of its pages is used.
+loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)
+loadFigureSources inp = Map.fromList <$> mapM (\source -> (source,) <$> figureBytes inp source) (nub (map fst (figureKeys inp)))
+
+figureBytes :: PdfInput -> Text -> IO BS.ByteString
+figureBytes inp source =
+  let path = T.unpack source
+   in maybe (filesRead (piFiles inp) (fromRight path (normalizeRelative path))) pure (Map.lookup source (bookImages (piBook inp)))
 
 {- | The figures of the PDF for the screen whose colours [figures] color
 changes as HTML changes them (root ADR 0445), by file and page: an SVG

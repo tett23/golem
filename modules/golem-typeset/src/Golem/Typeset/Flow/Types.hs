@@ -428,7 +428,7 @@ data PdfLayout = PdfLayout
     plTocNumbers :: !(Map Int Text),
     -- | the text frames by page number (root ADR 0438)
     plFrames :: !(Map Int [PlacedFrame]),
-    plFigureDigests :: !(Map (Text, Int) ByteString)
+    plFigureDigests :: !(Map Text ByteString)
   }
 
 {- | What a destination of a link inside the document is drawn as first
@@ -490,7 +490,7 @@ data Built = Built
     {- | the images the frames may hold, by file and page, each with its
     size at 100% in sp (root ADR 0527); set once the pages are settled
     -} bFrameImages :: Map (Text, Int) (P.FigureContent, (Rational, Rational)),
-    bFigureDigests :: Map (Text, Int) ByteString
+    bFigureDigests :: Map Text ByteString
   }
 
 -- | The leader and the page number of the last line of an entry.

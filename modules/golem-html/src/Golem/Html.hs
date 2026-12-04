@@ -493,13 +493,13 @@ renderHtml cfg ft book = renderSite HtmlSyntax cfg ft book Map.empty
 renderSite :: Syntax -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> XhtmlSite
 renderSite syntax cfg ft book pageBreaks =
   XhtmlSite
-    { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- pageTreesWith aliases cfg ft book pageBreaks],
+    { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- trees],
       siteCss = css cfg book,
       siteAssets =
         sortOn fst
           $ Map.toList
           $ Map.fromList
-          $ [(T.unpack (webOutput source), T.unpack source) | source <- Map.elems aliases]
+          $ images
             -- the fonts only when the site embeds them (docs/adr/0423)
             <> [(fontOut p, p) | hcEmbedFonts cfg, (ja, la) <- Map.elems (hcFonts cfg), Just p <- [ja, la]]
             -- and their license documents beside them (root ADR 0433)
@@ -507,21 +507,21 @@ renderSite syntax cfg ft book pageBreaks =
       siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg])
     }
   where
-    aliases = imageAliases book
+    (trees, images) = pageTrees cfg ft book pageBreaks
 
-{- | The tree of the page of each document, after its doctype: the same
+{- | The trees and figure assets of the page of each document, after its doctype: the same
 for HTML and EPUB, which write it in their syntaxes (root ADR 0432).
 -}
-pageTrees :: HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> [(FileId, [Node])]
-pageTrees cfg ft book = pageTreesWith (imageAliases book) cfg ft book
-
-pageTreesWith :: Map Text Text -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> [(FileId, [Node])]
-pageTreesWith aliases cfg ft book pageBreaks =
-  [ (fid, page aliases cfg ft book pageBreaks notes endnotes docIndex d)
-  | chapter <- indexedChapters,
-    (((docIndex, d@(Document fid _)), notes), (_, endnotes)) <- zip (chapterNotes documentNotes chapter) (chapterNotes documentEndnotes chapter)
-  ]
+pageTrees :: HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Text, Text)] -> ([(FileId, [Node])], [(FilePath, FilePath)])
+pageTrees cfg ft book pageBreaks =
+  ( [ (fid, page aliases cfg ft book pageBreaks notes endnotes docIndex d)
+    | chapter <- indexedChapters,
+      (((docIndex, d@(Document fid _)), notes), (_, endnotes)) <- zip (chapterNotes documentNotes chapter) (chapterNotes documentEndnotes chapter)
+    ],
+    [(T.unpack (webOutput source), T.unpack source) | source <- Map.elems aliases]
+  )
   where
+    aliases = imageAliases book
     indexedChapters = snd (mapAccumL (\k ds -> (k + length ds, zip [k ..] ds)) 0 (bookChapters book))
 
 -- | The file that HTML and EPUB copy for a figure: its @web@ image, or the figure itself.

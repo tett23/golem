@@ -631,7 +631,9 @@ writePdfWith strategy = serializePdf . documentObjectsWith strategy
 
 -- | References with the same source SHA-256 use the first referenced image.
 writePdfWithImageDigests :: Map ImageRef ByteString -> Document -> ByteString
-writePdfWithImageDigests digests = serializePdf . documentObjectsWithImages parPages digests
+writePdfWithImageDigests digests
+  | Map.null digests = writePdf
+  | otherwise = serializePdf . documentObjectsWithImages parPages digests
 
 {- | Every element of a list sparked to weak head normal form, then each
 waited for in order, and the list itself (parList rseq of the parallel
