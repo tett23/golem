@@ -13,7 +13,7 @@ import Golem.Fixtures.Aozora (AozoraError (..), AozoraMode, importAozora)
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory)
-import System.IO (TextEncoding, hClose, hPutStrLn, mkTextEncoding, openBinaryTempFile, stderr)
+import System.IO (TextEncoding, hClose, hPrint, hPutStrLn, mkTextEncoding, openBinaryTempFile, stderr)
 import System.IO.Error (tryIOError)
 import System.Posix.Files (createLink)
 
@@ -32,7 +32,7 @@ run encoding mode input output = do
         writeNew output (TE.encodeUtf8 out)
         pure ExitSuccess
   case result of
-    Left problem -> hPutStrLn stderr (show problem) >> pure (ExitFailure 1)
+    Left problem -> hPrint stderr problem >> pure (ExitFailure 1)
     Right code -> pure code
 
 {- | Link only the fully written file into place. An occupied path makes
