@@ -1,6 +1,6 @@
 # ADR 0531: `@set` で段落や画像を内容の変数として宣言し、フレームに渡す
 
-Status: accepted
+Status: superseded [{"part":"I6 の境界の表の @set x の本体に表を置く行","by":["docs/adr/0566-use-the-body-diagnostic-for-tables-in-content-variables.md"],"kind":"replace"}]
 
 ## 文脈
 
