@@ -249,7 +249,7 @@ provide fid faces body roles ruleFaces =
     roleRules role = Map.findWithDefault [] role ruleFaces <> [rule | role /= body, rule <- Map.findWithDefault [] body ruleFaces]
     ruleFace role =
       let active = roleRules role
-       in \cluster -> snd <$> find (any (\matcher -> matchesUnicodeFont matcher cluster) . fst) active
+       in \cluster -> snd <$> find (any (`matchesUnicodeFont` cluster) . fst) active
     -- a combining character stays with the character before it, variation selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036)
     runs dual role t = [(fontFor dual role (T.head r), r) | r <- T.groupBy (\a b -> isExtending b || fontFor dual role a == fontFor dual role b) t, not (T.null r)]
     {- shaping a text in a role, with the features added after the role's

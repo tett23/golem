@@ -63,7 +63,7 @@ combiningTests =
         let emoji = "\x1f469\x200d\x1f469\x200d\x1f467\x200d\x1f466"
             env =
               (defaultComposeEnv fs)
-                { ceUnicodeFont = Just (\_ -> (== emoji)),
+                { ceUnicodeFont = Just (const (== emoji)),
                   ceWordAdvance = \_ text -> if text == emoji then 3 / 2 else 1
                 }
             source = "あ" <> emoji <> "い"

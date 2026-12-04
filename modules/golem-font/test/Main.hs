@@ -147,7 +147,7 @@ tests race han sans serif noto =
           testCase "root ADR 0549 A1: a drawable outline is distinguished from a glyph for a space" $ do
             glyf <- loadFont serif >>= either (assertFailure . show) pure
             let outlines f t = [gmHasOutline <$> glyphMetrics f g | (g, _, _) <- shapeUnits f (shapeRequest t)]
-            map (\f -> outlines f "A ") [sans, glyf] @?= replicate 2 [Just True, Just False]
+            map (`outlines` "A ") [sans, glyf] @?= replicate 2 [Just True, Just False]
         ],
       testGroup
         "subsetting (ADR 0002)"

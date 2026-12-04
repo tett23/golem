@@ -1458,7 +1458,7 @@ drawLineAt env (x0, y0) sl =
                           placed2 = [inColour rlook (runAtU env (whoOf V.PartRuby c) rlook vertical False 0 (beside (origin (rubyOff + pos)) (if side == RubyBefore then across else afterAcross)) u) | (side, units, positions) <- readingPlaces, (u, pos) <- zip units positions]
                           readingMarks side = if side == primarySide then roReadingKenten (lkRubyOptions look) else roOtherKenten (lkRubyOptions look)
                           -- Kenten options are indexed by original characters.
-                          unitMarks side = snd . mapAccumL (\marks u -> (drop (T.length u) marks, listToMaybe marks >>= id)) (readingMarks side)
+                          unitMarks side = snd . mapAccumL (\marks u -> (drop (T.length u) marks, join (listToMaybe marks))) (readingMarks side)
                           markSize = Sp (unSp rsize `div` 2)
                           marked =
                             [ inColour rlook (usesOf (whoOf V.PartKenten c) (rlook {lkSize = markSize}) (kentenMark env (lkFace rlook) shape markSize centre))

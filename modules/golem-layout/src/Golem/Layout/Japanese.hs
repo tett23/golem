@@ -1909,7 +1909,7 @@ baseAdvances env lk looks base =
 
 -- | Recover the positioned base units and the look of each one.
 rubyBaseUnits :: Look -> [Look] -> Text -> [(Text, Look)]
-rubyBaseUnits lk looks base = go (looks <> repeat lk) base
+rubyBaseUnits lk looks = go (looks <> repeat lk)
   where
     go (look : rest) t
       | Just (c, after) <- T.uncons t =
