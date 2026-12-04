@@ -2,7 +2,7 @@
 the same points (I1), and the intervals of a strip that lie inside a
 polygon over the whole strip (root ADR 0447).
 -}
-module RegionSpec (tests) where
+module RegionSpec (tests, StripStage (..), stripStagePasses) where
 
 import Data.List (sort)
 import Golem.Geometry
@@ -117,7 +117,36 @@ enumerationTests =
            assertBool "the method of root ADR 0437 keeps the notch" (not (holds I1 NonZero [slantedNotch] 0 10 (linesMethod NonZero [slantedNotch] 0 10)))
        ]
   where
-    cases = [(poly, rule, y0, y1) | poly <- gridPolygons, rule <- [NonZero, EvenOdd], y0 <- [0 .. 9], y1 <- [y0 + 1 .. 10]]
+    cases = gridStripCases
+
+gridStripCases :: [([RPoint], FillRule, Rational, Rational)]
+gridStripCases =
+  [ (poly, rule, y0, y1)
+  | poly <- gridPolygons,
+    rule <- [NonZero, EvenOdd],
+    y0 <- [0 .. 9],
+    y1 <- [y0 + 1 .. 10]
+  ]
+
+{- | The three comparisons for the separate root ADR 0535 CI benchmark.
+Every stage checks the same invariants over the normal enumeration.
+-}
+data StripStage = OldSeparate | OldShared | CurrentShared
+
+stripStagePasses :: StripStage -> Bool
+stripStagePasses OldSeparate = all checkInvariant [I1, I2, I3]
+  where
+    checkInvariant invariant = all (checkCase invariant) gridStripCases
+    checkCase invariant (poly, rule, y0, y1) =
+      holds invariant rule [poly] y0 y1 (previousStripInside rule [poly] y0 y1)
+stripStagePasses OldShared = sharedChecks previousStripInside
+stripStagePasses CurrentShared = sharedChecks stripInside
+
+sharedChecks :: (FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rational)]) -> Bool
+sharedChecks inside = all checkCase gridStripCases
+  where
+    checkCase (poly, rule, y0, y1) =
+      null (failures rule [poly] y0 y1 (inside rule [poly] y0 y1))
 
 {- | The polygons of 3 to 6 vertices on the grid: the shapes of the table
 that are on it, and so many of each count at the indices of a Weyl

@@ -1,0 +1,76 @@
+name: Strip stage benchmark
+
+on:
+  push:
+    branches: [codex/measure-root-0535-stages]
+
+permissions:
+  contents: read
+
+env:
+  GHC_VERSION: "9.10.3"
+  CABAL_VERSION: "3.18.2.0"
+  LC_ALL: C
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+      - name: Build the benchmark once
+        run: cabal build golem-geometry:bench:golem-geometry-strip-stages
+      - name: Measure the three stages (root ADR 0535)
+        shell: bash
+        run: |
+          target=golem-geometry:bench:golem-geometry-strip-stages
+          binary=$(cabal list-bin "$target")
+          output="$RUNNER_TEMP/strip-stages"
+          mkdir -- "$output"
+          {
+            printf 'commit=%s\n' "$(git rev-parse HEAD)"
+            printf 'architecture=%s\ncloud=%s\n' "$(uname -m)" "$(sh scripts/ci/runner-cloud.sh)"
+            printf 'ghc=%s\ncabal=%s\n' "$(ghc --numeric-version)" "$(cabal --numeric-version)"
+            "$binary" +RTS --info -RTS
+            sha256sum -- "$binary"
+          } > "$output/environment.txt"
+          results="$output/results.tsv"
+          printf 'round\tstage\twall_seconds\tallocated_bytes\n' > "$results"
+
+          # Each stage runs once at each position, in a fresh process of
+          # the same executable. Keep the raw wall-time and RTS output.
+          measure() {
+            local round=$1 stage=$2
+            local raw="$output/$round-$stage"
+            timeout -k 10 600 /usr/bin/time -f '%e' -o "$raw.wall" \
+              "$binary" "$stage" +RTS -s -RTS > "$raw.stdout" 2> "$raw.rts"
+            grep -Fxq PASS "$raw.stdout"
+            local allocated wall
+            allocated=$(awk '/bytes allocated in the heap/ { gsub(/,/, "", $1); print $1 }' "$raw.rts")
+            wall=$(cat "$raw.wall")
+            [[ "$allocated" =~ ^[0-9]+$ && "$wall" =~ ^[0-9]+\.[0-9]+$ ]]
+            printf '%s\t%s\t%s\t%s\n' "$round" "$stage" "$wall" "$allocated" >> "$results"
+          }
+          for stage in old-separate old-shared current-shared; do
+            measure 1 "$stage"
+          done
+          for stage in old-shared current-shared old-separate; do
+            measure 2 "$stage"
+          done
+          for stage in current-shared old-separate old-shared; do
+            measure 3 "$stage"
+          done
+          cat "$output/environment.txt" "$results"
+      - name: Upload the raw results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strip-stages
+          path: ${{ runner.temp }}/strip-stages/
+          if-no-files-found: error

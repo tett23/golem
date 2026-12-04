@@ -48,3 +48,19 @@ test-suite golem-geometry-test
     , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021
+
+benchmark golem-geometry-strip-stages
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          StripStages.hs
+  other-modules:    Inside
+                    PreviousStrip
+                    RegionSpec
+  build-depends:
+    , base
+    , golem-geometry
+    , golem-length
+    , tasty          >=1.4 && <1.6
+    , tasty-hunit    >=0.10 && <0.11
+  default-language: GHC2021
