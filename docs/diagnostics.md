@@ -5167,12 +5167,13 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 関数は呼ばない。
 原稿のコマンドで引数が不足すると、不足した位置引数ごとに一件ずつ、宣言順に報告する。
 メッセージの末尾に「<番号> 番目の位置引数がありません」と表示する。
+位置引数が多すぎる場合は、原稿のコマンドの呼び出しごとに一件出す。
 コマンドの引数の個数に関するエラーは、呼び出しの末尾を指す。
 式から `pub fn` を呼んだ場合は呼び出しを指す。
 
 - メッセージ: `位置引数の数が合いません: <関数> は <数> 個の位置引数を取りますが、<数> 個あります`。可変長引数を持つ関数では `位置引数の数が合いません: <関数> は <数> 個以上の位置引数を取りますが、<数> 個あります`
-- 段階とモジュール: 静的パス。引数の展開と式からの呼び出しは評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[Golem ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
+- 段階とモジュール: 原稿のコマンドに引数の展開がなければ静的パス。展開があれば展開後の評価。式からの呼び出しは評価（golem-eval の `Golem.Eval.File.Block`、`Golem.Eval.File.Inline`、`Golem.Eval.Expr`）
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[Golem ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0565](adr/0565-preserve-missing-positional-argument-diagnostics.md)
 
 ### 主な原因
 

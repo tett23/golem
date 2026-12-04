@@ -76,10 +76,11 @@ change :: L.TextDocumentIdentifier -> Text -> LT.Session ()
 change doc t = LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument t))]
 
 publishedFor :: L.TextDocumentIdentifier -> LT.Session [L.Diagnostic]
-publishedFor doc@(L.TextDocumentIdentifier expected) = LT.anyMessage >>= \case
-  M.FromServerMess M.SMethod_TextDocumentPublishDiagnostics (M.TNotificationMessage _ _ (L.PublishDiagnosticsParams uri _ ds))
-    | uri == expected -> pure ds
-  _ -> publishedFor doc
+publishedFor doc@(L.TextDocumentIdentifier expected) =
+  LT.anyMessage >>= \case
+    M.FromServerMess M.SMethod_TextDocumentPublishDiagnostics (M.TNotificationMessage _ _ (L.PublishDiagnosticsParams uri _ ds))
+      | uri == expected -> pure ds
+    _ -> publishedFor doc
 
 -- | The codes last published for a file.
 lastFor :: FilePath -> [(FilePath, [Text])] -> Maybe [Text]
@@ -98,7 +99,7 @@ publishTests =
           _ <- settle dir doc
           change doc "@import arity.emet * as arity\n\n[arity.combine]\n"
           publishedFor doc
-        let missing = [message | L.Diagnostic _ _ (Just (L.InR "G02120")) _ message _ _ _ _ <- diagnostics]
+        let missing = [message | L.Diagnostic _ _ (Just (L.InR "G02120")) _ _ message _ _ _ <- diagnostics]
         length missing @?= 2
         zipWith T.isSuffixOf ["1 番目の位置引数がありません", "2 番目の位置引数がありません"] missing @?= [True, True],
       testCase "an edit that changes no other file's diagnostics is published for that file alone" $ withFixture $ \dir -> do

@@ -101,8 +101,8 @@ evalFile ctx0 file@(A.File fid blocks0) =
       -- the styles of style.toml with those of the file over them
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
-      static = staticCommandDiagnostics ctx file
-      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags}
+      (static, staticArityErrors) = staticCommandChecks ctx file
+      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
       (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
       -- the notes written by name take their bodies (docs/adr/0263)
@@ -139,7 +139,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -162,9 +162,12 @@ arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
 staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
-staticCommandDiagnostics ctx file =
-  filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) $
-    stDiags (execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file))
+staticCommandDiagnostics ctx = fst . staticCommandChecks ctx
+
+staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
+staticCommandChecks ctx file =
+  let checked = execState (mapM_ (visitBlock True) (A.fileBlocks file)) (fileState staticCtx file)
+   in (filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked), stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
@@ -213,7 +216,7 @@ staticCommandDiagnostics ctx file =
       | otherwise =
           sourceFunction InlineSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnInline fns)) $ \f -> do
-              mapM_ report =<< staticFunctionArguments staticCtx sp name (ifParams f) args
+              checkFunctionArguments sp name (ifParams f) args
               mapM_ report (functionInlineSlots sp name f slots)
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> unless (inHeading && builtinBlockedInHeading b) (mapM_ report (builtinInlineCall sp b args slots))
@@ -223,10 +226,16 @@ staticCommandDiagnostics ctx file =
       | otherwise =
           sourceFunction BlockSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnBlock fns)) $ \f -> do
-              mapM_ report =<< staticFunctionArguments staticCtx sp name (bfParams f) args
+              checkFunctionArguments sp name (bfParams f) args
               mapM_ report (functionBlockBody sp ("@" <> name) f body)
             Just _ -> pure ()
             Nothing -> mapM_ report (builtinBlockCall sp name args body)
+    checkFunctionArguments sp name params args = do
+      findings <- staticFunctionArguments staticCtx sp name params args
+      let arityErrors = filter ((== DiagnosticCode "G02120") . diagCode) findings
+      unless (null arityErrors) $
+        modify' (\s -> s {stStaticArityErrors = Map.insert sp arityErrors (stStaticArityErrors s)})
+      mapM_ report findings
     sourceFunction space name = case splitNamespace name of
       Just (namespace, member) -> gets (fmap (,member) . Map.lookup namespace . stFunctions)
       Nothing -> gets (fmap (,name) . Map.lookup (space, name) . stListedFns)

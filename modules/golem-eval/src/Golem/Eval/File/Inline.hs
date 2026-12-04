@@ -119,7 +119,9 @@ functionArgs ctx sp name ps args = do
     A.Positional _ -> fmap (Nothing,) <$> plainArgValue ctx sp (argOf la)
     A.Keyword (A.Located _ k) _ -> fmap (Just k,) <$> plainArgValue ctx sp (argOf la)
     _ -> pure (Right (Nothing, VNil))
-  let errors = lefts vals <> functionArgumentDiagnostics True sp name ps args (map (either (const Nothing) (Just . snd)) vals)
+  -- Reuse the static reports at this call's place in the evaluation order.
+  staticArity <- gets (Map.lookup sp . stStaticArityErrors)
+  let errors = lefts vals <> functionArgumentDiagnostics True staticArity sp name ps args (map (either (const Nothing) (Just . snd)) vals)
   mapM_ report errors
   if not (null errors) || not (null (repeatedKeys args))
     then pure Nothing
@@ -144,7 +146,7 @@ staticFunctionArguments :: EvalContext -> SrcSpan -> Text -> Params -> [A.Locate
 staticFunctionArguments ctx sp name ps args = do
   let (_, knownArguments) = mapAccumL knownValue True args
   values <- sequence knownArguments
-  pure (functionArgumentDiagnostics (null (spreadsOf args)) sp name ps args values)
+  pure (functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
   where
     knownValue fixedPosition (A.Located asp a) = case a of
       A.Positional v | fixedPosition -> (fixedPosition, literal asp v)
@@ -158,8 +160,8 @@ staticFunctionArguments ctx sp name ps args = do
       where
         check = either (const Nothing) Just <$> plainArgValue ctx sp (A.Located asp v)
 
-functionArgumentDiagnostics :: Bool -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> [Maybe Value] -> [Diagnostic]
-functionArgumentDiagnostics checkArity sp name ps args vals =
+functionArgumentDiagnostics :: Bool -> Maybe [Diagnostic] -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> [Maybe Value] -> [Diagnostic]
+functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
   let known = map kpName (prKeywords ps)
       unknown = [(ksp, k) | A.Located _ (A.Keyword (A.Located ksp k) _) <- args, k `notElem` known]
       unknownDiagnostic (ksp, k) = diagnostic "G02119" Error ksp ("シグネチャにないキーワード引数です: " <> k <> "（" <> name <> (if null known then " はキーワード引数を取りません）" else " のキーワード引数: " <> T.intercalate "、" known <> "）"))
@@ -192,7 +194,7 @@ functionArgumentDiagnostics checkArity sp name ps args vals =
           Just kp <- [lookupKeyword k],
           isNothing (fitValue (kpType kp) v)
         ]
-   in (if checkArity then map unknownDiagnostic unknown <> countErrors else []) <> positionalTypeErrors <> keywordTypeErrors
+   in (if checkArity then map unknownDiagnostic unknown <> fromMaybe countErrors staticArity else []) <> positionalTypeErrors <> keywordTypeErrors
   where
     lookupKeyword k = listToMaybe [kp | kp <- prKeywords ps, kpName kp == k]
     valueSpan asp ksp = mkSpan (spanFile asp) (spanEnd ksp + 1) (spanEnd asp)
