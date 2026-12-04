@@ -20,6 +20,8 @@ module Golem.Lsp.Features
     cmpLabel,
     cmpKind,
     cmpDocumentation,
+    cmpSnippet,
+    rubyEdit,
     CompletionKind (..),
     completions,
     tomlFileCompletions,
@@ -41,7 +43,7 @@ module Golem.Lsp.Features
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM_, unless, when)
+import Control.Monad (forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight, rights)
@@ -685,25 +687,75 @@ filterNames manifest path old = maybe [] scan manifest
               start = o + BS.length (TE.encodeUtf8 (k <> "=" <> lead)) + 1
           pure (T.strip k, (content, start, start + BS.length (TE.encodeUtf8 content)))
 
+-- | Wrap a contiguous stretch of paragraph text, preserving escaped characters.
+rubyEdit :: Source -> Text -> Int -> Int -> Maybe Text
+rubyEdit src text start end = do
+  guard (start < end && callsBuiltin (sourceOverrides src) InlineSpace "ruby" start)
+  let bytes = TE.encodeUtf8 text
+      slice a b = TE.decodeUtf8' (BS.take (b - a) (BS.drop a bytes))
+      (File _ blocks, _, _) = parseAst (srcFile src) text
+      touched = listToMaybe [pieces | inlines <- concatMap paragraphs blocks, Just pieces <- [plainSelection slice inlines]]
+  plain <- T.concat <$> touched
+  guard (not (T.null (T.strip plain)))
+  pure ("[ruby よみ: " <> T.concatMap escape plain <> "]")
+  where
+    escape c
+      | c `elem` ("[]|\\%# \t" :: String) = T.pack ['\\', c]
+      | otherwise = T.singleton c
+    paragraphs (Located _ b) = case b of
+      Paragraph xs -> [xs]
+      BulletList items -> concatMap (concatMap paragraphs) items
+      OrderedList items -> concatMap (concatMap paragraphs) items
+      DefList groups -> [p | DefGroup _ items <- groups, bs <- items, b' <- bs, p <- paragraphs b']
+      BlockCommand _ _ body -> concatMap paragraphs body
+      Fenced _ body -> concatMap paragraphs body
+      Attributed _ body -> maybe [] paragraphs body
+      _ -> []
+
+    plainSelection slice = go start . dropWhile ((<= start) . spanEnd . locSpan)
+      where
+        go a _ | a == end = Just []
+        go a (Located sp inline : rest)
+          | spanStart sp <= a,
+            a < spanEnd sp = do
+              let b = min (spanEnd sp) end
+              part <- case inline of
+                Text _ -> either (const Nothing) Just (slice a b)
+                Escaped c | a == spanStart sp && b == spanEnd sp -> Just (T.singleton c)
+                _ -> Nothing
+              guard (not (T.any (== '\n') part))
+              (part :) <$> go b rest
+        go _ _ = Nothing
+
 -- ------------------------------------------------------------------ completion
 
 data CompletionKind = CkCommand | CkConstant | CkLabel | CkPath | CkSwatch | CkCharStyle | CkParaStyle | CkSettingKey | CkSettingValue | CkStyleKind | CkTable
   deriving stock (Eq, Show)
 
-data Completion = Completion !Text !CompletionKind | Described !Text !CompletionKind !Text
+data Completion
+  = Completion !Text !CompletionKind
+  | Described !Text !CompletionKind !Text
+  | WithSnippet !Text !CompletionKind !Text
   deriving stock (Eq, Show)
 
 cmpLabel :: Completion -> Text
 cmpLabel (Completion n _) = n
 cmpLabel (Described n _ _) = n
+cmpLabel (WithSnippet n _ _) = n
 
 cmpKind :: Completion -> CompletionKind
 cmpKind (Completion _ k) = k
 cmpKind (Described _ k _) = k
+cmpKind (WithSnippet _ k _) = k
 
 cmpDocumentation :: Completion -> Maybe Text
 cmpDocumentation (Completion _ _) = Nothing
 cmpDocumentation (Described _ _ doc) = Just doc
+cmpDocumentation (WithSnippet _ _ _) = Nothing
+
+cmpSnippet :: Completion -> Maybe Text
+cmpSnippet (WithSnippet _ _ snippet) = Just snippet
+cmpSnippet _ = Nothing
 
 {- | Text since the innermost command opener on this line. Nested array
 brackets in an expression keep the expression as their context.
@@ -776,7 +828,13 @@ completions ws path off = case sourceOf ws path of
         -- the names the file lists by @import, without a namespace (root ADR 0451)
         listedOf k = [Completion n CkCommand | n <- listedNamesOf ws src k]
         -- a listed name over a built-in command is one candidate (root ADR 0453)
-        commandsAnd builtins k = [Completion n CkCommand | n <- nub (builtins <> listedNamesOf ws src k)]
+        commandsAnd builtins k = [candidate n | n <- nub (builtins <> listedNamesOf ws src k)]
+          where
+            candidate "ruby"
+              | k == KindInline && builtinHere InlineSpace "ruby" =
+                  WithSnippet "ruby" CkCommand ("ruby ${1:よみ}: ${2:親文字}" <> close)
+            candidate n = Completion n CkCommand
+            close = if "]" `T.isPrefixOf` T.drop (T.length before) (srcText src) then "" else "]"
         -- whether a command of a name at the cursor calls the built-in one (root ADR 0471)
         builtinHere space n = callsBuiltin (sourceOverrides src) space n off
      in if maybe False (T.all nameChar) (T.stripPrefix "@" (T.stripStart lineBefore))

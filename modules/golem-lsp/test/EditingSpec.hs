@@ -115,12 +115,15 @@ withUtf16 (L.ClientCapabilities w t n win gen ex) =
 message that does not come within 10 seconds fails the test.
 -}
 inSession :: (FilePath -> LT.Session a) -> IO a
-inSession act = do
+inSession = inSessionWith (withUtf16 LT.fullLatestClientCaps)
+
+inSessionWith :: L.ClientCapabilities -> (FilePath -> LT.Session a) -> IO a
+inSessionWith caps act = do
   absRoot <- makeAbsolute root
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
   void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
-  r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} (withUtf16 LT.fullLatestClientCaps) absRoot (act absRoot)
+  r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.messageTimeout = 10} caps absRoot (act absRoot)
   hClose clientOut
   pure r
 
@@ -223,6 +226,31 @@ roadmapTests =
           <*> LT.getCompletions doc (L.Position 2 9)
           <*> LT.getCompletions doc (L.Position 4 11)
       (map label pdfa, map label pdfua, map label lang) @?= (["\"2a\""], ["1"], []),
+    testCase "root ADR 0543 I1, I2, I3: wrapping uses exact UTF-8 and UTF-16 positions and keeps selected characters" $ do
+      let src = "前😀a|b後[ruby よみ: 字]。\n次の行\n"
+          testIn caps good splitScalar acrossCommand = do
+            (wrapped, bad) <- inSessionWith caps $ \absRoot -> do
+              doc <- LT.openDoc "b.gm" "golem"
+              LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument src))]
+              let edits selection = do
+                    M.TResponseMessage _ _ response <- LT.request M.SMethod_TextDocumentCodeAction (L.CodeActionParams Nothing Nothing doc selection (L.CodeActionContext [] Nothing Nothing))
+                    pure $ case response of
+                      Right (L.InL actions) -> [edit | L.InR (L.CodeAction _ _ _ _ _ (Just e) _ _) <- actions, edit <- editsOf absRoot e]
+                      _ -> []
+              (,) <$> edits good <*> mapM edits [splitScalar, acrossCommand, range 0 0 0 0, range 0 0 1 1]
+            wrapped @?= [(Just "b.gm", good, "[ruby よみ: 😀a\\|b]")]
+            bad @?= replicate 4 []
+          utf8 = L.ClientCapabilities Nothing Nothing Nothing Nothing (Just (L.GeneralClientCapabilities Nothing Nothing Nothing (Just [L.PositionEncodingKind_UTF8]))) Nothing
+      testIn (withUtf16 LT.fullLatestClientCaps) (range 0 1 0 6) (range 0 2 0 3) (range 0 6 0 19)
+      testIn utf8 (range 0 3 0 10) (range 0 4 0 7) (range 0 10 0 29),
+    testCase "root ADR 0543 I3: only snippet clients receive ruby tab stops" $ do
+      let minimal = withUtf16 (L.ClientCapabilities Nothing Nothing Nothing Nothing Nothing Nothing)
+          items caps = inSessionWith caps $ \r -> LT.getCompletions (docOf r "a.gm") (L.Position 5 (fromIntegral (T.length ("版は[= values.version]、合計は[= 1 + 2]。全[= doc.chapters.count]章。" :: Text) + 3)))
+          rubyOptions cs = [(insert, form) | L.CompletionItem "ruby" _ _ _ _ _ _ _ _ _ insert form _ _ _ _ _ _ _ <- cs]
+      plain <- items minimal
+      snippets <- items (withUtf16 LT.fullLatestClientCaps)
+      rubyOptions plain @?= [(Nothing, Nothing)]
+      rubyOptions snippets @?= [(Just "ruby ${1:よみ}: ${2:親文字}]", Just L.InsertTextFormat_Snippet)],
     testCase "root ADR 0347 I2: block command at the beginning of a line" $ do
       items <- inSession $ \r -> LT.getCompletions (docOf r "a.gm") (L.Position 2 1)
       assertBool "page-break among block commands" ("page-break" `elem` map label items)
