@@ -23,7 +23,7 @@
 #                                        (under a condition, as golem-wasm
 #                                        off wasm32) is left out, as all
 #                                        leaves it out. rest is what
-#                                        rest-a and rest-b build together
+#                                        the rest parts build together
 #   build-targets.sh rest-a [MODULES]    the suites of tests-rest-a
 #                                        (test-suites.sh rest-a) and peg-hs
 #   build-targets.sh rest-b [MODULES]    the suites of tests-rest-b
@@ -31,6 +31,8 @@
 #                                        executables of rest, so that a new
 #                                        executable is built on
 #                                        tests-rest-b (root ADR 0457)
+#   build-targets.sh rest-c [MODULES]    the suites of tests-rest-c
+#                                        (root ADR 0536)
 #   build-targets.sh golem [MODULES]    the executable golem alone: the
 #                                        outputs and the environment check
 #                                        use nothing else
@@ -39,7 +41,7 @@
 # repository unless given.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-usage() { echo "usage: build-targets.sh all|driver-a|driver-b|rest|rest-a|rest-b|golem [MODULES]" >&2; exit 2; }
+usage() { echo "usage: build-targets.sh all|driver-a|driver-b|rest|rest-a|rest-b|rest-c|golem [MODULES]" >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 # every executable of the modules $1 but golem and those not buildable
 executables() {
@@ -71,6 +73,7 @@ case "$1" in
     if [ -n "$SUITES" ]; then printf '%s\n' "$SUITES"; fi
     executables "$MODULES"
     ;;
+  rest-c) sh "$HERE/test-suites.sh" rest-c "$MODULES" ;;
   golem) echo golem-cli:exe:golem ;;
   *) usage ;;
 esac

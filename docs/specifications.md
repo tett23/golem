@@ -504,18 +504,18 @@ golem-driver のテストのスイートは、どちらのアーキテクチャ�
 | `tests-driver-a` | golem-driver-pdf-test、golem-driver-cli-test、golem-driver-global-test |
 | `tests-driver-b` | golem-driver-page-test、golem-driver-output-test、golem-driver-parallel-test |
 
-golem-driver に属さないテストのスイートも、どちらのアーキテクチャでも `tests-rest-a` と `tests-rest-b` の二つのランナーに分け、どのスイートもちょうど一つのランナーで走る（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の I1）。
-振り分けは `scripts/ci/test-suites.sh` の `rest-a` と `rest-b` が決め、`REST_A` に挙げないスイートは `tests-rest-b` で走る。
-最も長い golem-emet-test と、最後に終わる golem-pdf-test を別のランナーに置き、golem-pdf-test が始まるまでの待ちを減らす。
+golem-driver に属さないテストのスイートは、どちらのアーキテクチャでも三つのランナーで、各スイートを一度ずつ走らせる（[root ADR 0536](adr/0536-shorten-the-rest-b-ci-critical-path.md)）。
+振り分けは `scripts/ci/test-suites.sh` が決め、`REST_A` と `REST_C` に挙げないスイートは `tests-rest-b` で走る。
 golem-typeset-test は、golem-pdf-test と golem-layout-test と同じランナーで走らせると上限の 10 秒を超えたので、`tests-rest-a` に置く（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の割り当ての入れ替え）。
 生成したパーサーと文法の照合（`scripts/gen-parser.sh`）と、埋め込んだモジュールの照合（`scripts/gen-embedded.sh`）は、`peg-hs` を組む `tests-rest-a` でだけ走る（[ADR 0457](adr/0457-split-the-tests-rest-runner-in-two.md) の I6）。
 
 | ランナー | スイート |
 | --- | --- |
 | `tests-rest-a` | golem-emet-test、golem-parser-test、golem-typeset-test |
-| `tests-rest-b` | golem-driver に属さないスイートのうち、`tests-rest-a` のほかのすべて |
+| `tests-rest-b` | golem-driver に属さないスイートのうち、`tests-rest-a` と `tests-rest-c` のほかのすべて |
+| `tests-rest-c` | golem-layout-test、golem-pdf-test、golem-test-support-test |
 
-rest の両脚では、`scripts/ci/run-rest-suites.sh` が `test-suites.sh` の一覧と終了コードを受け取ってから、一覧の順に各対象を `cabal test --jobs=1 TARGET` で一つずつ実行する（[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md)）。
+rest の各脚では、`scripts/ci/run-rest-suites.sh` が `test-suites.sh` の一覧と終了コードを受け取ってから、一覧の順に各対象を `cabal test --jobs=1 TARGET` で一つずつ実行する（[root ADR 0481](adr/0481-run-rest-test-suites-one-at-a-time.md)）。
 一覧の取得が失敗したら、スイートを実行せず失敗する。
 空の一覧なら成功し、一つ以上のスイートが失敗しても残りを実行して終了コード 1 を返す。
 未知の脚と引数の過不足は、実行前に終了コード 2 で拒む。

@@ -12,6 +12,7 @@
 #                                    the runner tests-rest-a
 #   test-suites.sh rest-b [MODULES]  the other suites of rest, for the
 #                                    runner tests-rest-b
+#   test-suites.sh rest-c [MODULES]  the measured long suites in REST_C
 #   test-suites.sh all [MODULES]     all, for cabal test all
 #   test-suites.sh wasm [MODULES]    the suites of the golem packages of
 #                                    cabal.project.wasm, the packages of
@@ -38,19 +39,18 @@
 # new suite of golem-driver runs on tests-driver-b without being listed
 # here (root ADR 0416)
 #
-# rest-a and rest-b split the suites of rest in the same way: rest-a has
-# the suites of REST_A, rest-b every other suite of rest, so that a new
-# suite runs on tests-rest-b without being listed here. A suite of
-# golem-driver in REST_A is in neither, as it is not in rest (root ADR
-# 0457)
+# rest-a and rest-c take the suites of REST_A and REST_C, respectively.
+# Rest-b runs the other suites, including new suites, on both architectures
+# (root ADR 0457 and root ADR 0536).
 set -eu
 DRIVER_A="golem-driver-pdf-test golem-driver-cli-test golem-driver-global-test"
 REST_A="golem-emet-test golem-parser-test golem-typeset-test"
-usage() { echo "usage: test-suites.sh driver|driver-a|driver-b|rest|rest-a|rest-b|all|wasm [MODULES]" >&2; exit 2; }
+REST_C="golem-layout-test golem-pdf-test golem-test-support-test"
+usage() { echo "usage: test-suites.sh driver|driver-a|driver-b|rest|rest-a|rest-b|rest-c|all|wasm [MODULES]" >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 PART=$1
 case "$PART" in
-  driver | driver-a | driver-b | rest | rest-a | rest-b | all | wasm) ;;
+  driver | driver-a | driver-b | rest | rest-a | rest-b | rest-c | all | wasm) ;;
   *) usage ;;
 esac
 if [ "$PART" = all ]; then echo all; exit 0; fi
@@ -67,7 +67,7 @@ else
 fi
 printf '%s\n' "$CABALS" | while IFS= read -r cabal; do
   [ -f "$cabal" ] || continue
-  awk -v part="$PART" -v driver_a=" $DRIVER_A " -v rest_a=" $REST_A " '
+  awk -v part="$PART" -v driver_a=" $DRIVER_A " -v rest_a=" $REST_A " -v rest_c=" $REST_C " '
     tolower($1) == "name:" && pkg == "" { pkg = $2 }
     tolower($1) == "test-suite" { suites[++n] = $2 }
     END {
@@ -77,7 +77,8 @@ printf '%s\n' "$CABALS" | while IFS= read -r cabal; do
         a = index(driver_a, " " suites[i] " ") > 0
         if ((part == "driver-a" && !a) || (part == "driver-b" && a)) continue
         r = index(rest_a, " " suites[i] " ") > 0
-        if ((part == "rest-a" && !r) || (part == "rest-b" && r)) continue
+        c = index(rest_c, " " suites[i] " ") > 0
+        if ((part == "rest-a" && !r) || (part == "rest-b" && (r || c)) || (part == "rest-c" && !c)) continue
         print pkg ":test:" suites[i]
       }
     }' "$cabal"

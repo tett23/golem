@@ -141,15 +141,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 30
-    # On x86-64 seven runners build the same commit: four run the tests
+    # On x86-64 eight runners build the same commit: five run the tests
     # (the suites of golem-driver in two, tests-driver-a and
-    # tests-driver-b, and the rest in two, tests-rest-a and tests-rest-b,
+    # tests-driver-b, and the rest in three, tests-rest-a, tests-rest-b and tests-rest-c,
     # by scripts/ci/test-suites.sh), outputs makes the artifacts that
     # visual, verapdf, wasm and editors-lsp wait for (golem, the PDFs of
     # the visual regression test, the native list of the comparison with
     # golem.wasm and the PDFs of veraPDF), outputs-checks the other outputs
     # (epubcheck, the determinism check, the two manuals), and env runs the
-    # environment check. On aarch64 four runners run the tests, split in
+    # environment check. On aarch64 five runners run the tests, split in
     # the same way, and one makes the outputs. The work is bound by the
     # four cores of a runner, and the runners end at about the same time.
     # None of them saves dist-newstyle: cache-dist does, outside the needs
@@ -197,6 +197,14 @@ jobs:
             env: false
             suites: rest-b
             build: rest-b
+          - runner: ubuntu-24.04
+            part: tests-rest-c
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: rest-c
+            build: rest-c
           - runner: ubuntu-24.04
             part: outputs
             tests: false
@@ -253,6 +261,14 @@ jobs:
             env: false
             suites: rest-b
             build: rest-b
+          - runner: ubuntu-24.04-arm
+            part: tests-rest-c
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: rest-c
+            build: rest-c
           - runner: ubuntu-24.04-arm
             part: outputs
             tests: false
@@ -530,7 +546,7 @@ jobs:
           # shellcheck disable=SC2046
           cabal test $(sh scripts/ci/test-suites.sh "$SUITES")
       - name: The rest test suites of the runner (root ADR 0481)
-        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b')
+        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c')
         timeout-minutes: 20
         env:
           SUITES: ${{ matrix.suites }}
@@ -547,7 +563,7 @@ jobs:
         run: |
           sh scripts/ci/run-rest-suites.sh "$SUITES"
       - name: Rest tests keep the build plan (root ADR 0481 A3)
-        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b') && !cancelled()
+        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c') && !cancelled()
         run: sh scripts/ci/same-plan.sh "$RUNNER_TEMP/plan.json" dist-newstyle/cache/plan.json
       # tests-rest-a builds peg-hs and runs golem-parser-test (root ADR 0457)
       - name: Generated parser matches the grammar
