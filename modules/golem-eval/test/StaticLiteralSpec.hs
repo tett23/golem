@@ -50,6 +50,22 @@ tests =
         let src = "[= missing]\n\n[color mauve: 文][style \"missing\": 文]\n"
         staticCodes baseCtx src @?= ["G02017", "G02018"]
         runtimeCodes baseCtx src @?= ["G02002", "G02017", "G02018"],
+      testCase "root ADR 0518 I1, I3: an invalid toc depth and an unrelated failure both appear once" $ do
+        let written = ["@toc depth=0\n", "@toc depth=7\n", "@toc depth=x\n", "@toc depth=\"7\"\n"]
+        mapM_
+          ( \src -> do
+              staticCodes baseCtx src @?= ["G02025"]
+              runtimeCodes baseCtx ("[= missing]\n\n" <> src) @?= ["G02002", "G02025"]
+          )
+          written,
+      testCase "root ADR 0518 I2, I3: toc depth from an expression or spread is checked once by evaluation" $ do
+        let dynamic = ["@toc depth=[= 7]\n", "@toc **[{depth: 7}]\n"]
+        mapM_
+          ( \src -> do
+              staticCodes baseCtx src @?= []
+              runtimeCodes baseCtx src @?= ["G02025"]
+          )
+          dynamic,
       testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []

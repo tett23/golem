@@ -37,6 +37,7 @@ import Golem.Doc.IR (locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
+import Numeric.Natural (Natural)
 
 {- | A built-in inline command. A plugin (overrides) or a name listed by
 @import may override each of them (root ADR 0471).
@@ -135,7 +136,8 @@ data CommandSignature = CommandSignature
     signatureKeywords :: ![Text],
     signatureSlots :: !ProseSlots,
     signatureBody :: !Bool,
-    signatureNameArgument :: !(Maybe NameArgument)
+    signatureNameArgument :: !(Maybe NameArgument),
+    signatureNaturalKeyword :: !(Maybe (Text, Natural, Natural))
   }
   deriving stock (Eq, Show)
 
@@ -179,7 +181,7 @@ inlineSignature = \case
   BFill -> signature none [] NoSlots
   BDistribute -> signature (one "width") [] OneSlot
   where
-    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing
+    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
@@ -308,7 +310,7 @@ blockSignature name = Map.lookup name blockSignatures
 blockSignatures :: Map Text CommandSignature
 blockSignatures =
   Map.fromList
-    [ ("toc", keywords ["depth"]),
+    [ ("toc", (keywords ["depth"]) {signatureNaturalKeyword = Just ("depth", 1, 6)}),
       ("index", noArguments),
       ("bibliography", noArguments),
       ("printings", noArguments),
@@ -345,7 +347,7 @@ blockSignatures =
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
-    signature positionals = CommandSignature positionals [] NoSlots False Nothing
+    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing
     noArguments = signature (Arguments [] [] Nothing)
     required role = signature (Arguments [role] [] Nothing)
     optional role = signature (Arguments [] [role] Nothing)

@@ -179,7 +179,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02005", "G02017", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02005", "G02017", "G02025", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -267,6 +267,11 @@ staticCommandChecks ctx file =
                   checkedArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
+              when (name == "toc") $
+                forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
+                  forM_ (keywordAt key checkedArgs) $ \written ->
+                    when (isJust (nameArg (A.locValue written))) $
+                      void (checkTocDepth staticCtx sp rule written)
               when (name == "figure") $
                 staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) checkedArgs else checkedArgs)
     checkFunctionArguments sp name params args = do
@@ -550,6 +555,20 @@ builtinBlockAt ctx = do
   let overridden n = isJust (parseOverridableBlock n >>= (`Map.lookup` phBlockOverrides (ctxPlugins ctx))) || Map.member (BlockSpace, n) listedFns
   pure (\n -> n == nextStyleName || not (overridden n))
 
+-- | A written or evaluated TOC depth, checked against the signature's range.
+checkTocDepth :: EvalContext -> SrcSpan -> (Text, Natural, Natural) -> A.Located A.ArgValue -> M (Maybe Natural)
+checkTocDepth ctx sp (key, least, greatest) value = do
+  depth <- naturalArg ctx ("@toc の " <> key) sp value
+  case depth of
+    Right d | least <= d && d <= greatest -> pure (Just d)
+    Left NaturalReported -> pure Nothing
+    _ -> do
+      err
+        "G02025"
+        sp
+        ("@toc の " <> key <> " は " <> tshow least <> " から " <> tshow greatest <> " の整数です")
+      pure Nothing
+
 -- | A block command of the language, a plugin or a function, after the overrides.
 builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 builtinBlock ctx sp (A.Located nsp name) args body = case name of
@@ -576,11 +595,10 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
       Left d -> report d
     pure []
   "toc" -> do
-    depth <- maybe (pure (Right 2)) (naturalArg ctx "@toc の depth" sp) (keywordAt "depth" args)
-    case depth of
-      Right d | d >= 1 && d <= 6 -> pure [block sp (ChannelOutput (TocOutput (fromIntegral d)))]
-      Left NaturalReported -> pure []
-      _ -> err "G02025" sp "@toc の depth は 1 から 6 の整数です" >> pure []
+    depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
+      Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
+      Nothing -> pure (Just 2)
+    pure [block sp (ChannelOutput (TocOutput (fromIntegral d))) | d <- maybeToList depth]
   -- the body of a note of more than one paragraph (docs/adr/0263)
   "note" -> noteDefinition ctx FootKind sp args body
   -- the body of an endnote of more than one paragraph (root ADR 0412)

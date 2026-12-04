@@ -506,6 +506,7 @@ diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagn
 すでに専用のコードで報告している引数には、そのコードを使う（[root ADR 0545](./docs/adr/0545-reject-unknown-built-in-keyword-arguments.md)、[root ADR 0567](./docs/adr/0567-preserve-dedicated-keyword-diagnostics.md)）。
 
 原稿に直接書いたスウォッチ、文字スタイル、圏点の形と、prod の校正用のコメントは、評価の前に検査する。 [root ADR 0518](./docs/adr/0518-static-checks-of-literal-values-and-names.md)
+目次の深さを原稿に書いた場合も、評価の前に検査する。
 
 終了コードは、成功が 0、エラーの diagnostic があれば 1、使い方の誤りが 2 である。
 

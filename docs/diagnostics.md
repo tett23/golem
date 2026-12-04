@@ -2529,8 +2529,8 @@ number-text の引数が不正です
 負の数は [G02103](#g02103)、整数でない数は [G02104](#g02104) である（[docs/adr/0102](adr/0102-natural-number-type.md)）。
 
 - メッセージ: `@toc の depth は 1 から 6 の整数です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)。上限を 6 にしたのは [ADR 0188](adr/0188-headings-beyond-level-3.md) である
+- 段階とモジュール: 静的パス、評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)。上限を 6 にしたのは [ADR 0188](adr/0188-headings-beyond-level-3.md) である。静的パスは [root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md) が定める
 
 ### 主な原因
 
