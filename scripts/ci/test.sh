@@ -7126,9 +7126,10 @@ watchdog_targets() {
       for dir do
         source=$cabal_dir/$dir/$entry
         [ -f "$source" ] || continue
+        # Consume the entire stream so that sed never writes to a closed pipe.
         if grep -vE '^[[:space:]]*(--|import[[:space:]])' "$source" |
           sed -E 's/"([^"\\]|\\.)*"//g; s/[[:space:]]+--.*$//' |
-          grep -Eq '(^|[^[:alnum:]_])watchTests([[:space:]($]|$)'; then
+          grep -E '(^|[^[:alnum:]_])watchTests([[:space:]($]|$)' >/dev/null; then
           printf '%s\n' "$target"
         fi
         break
