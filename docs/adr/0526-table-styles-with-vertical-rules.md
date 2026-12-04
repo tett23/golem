@@ -1,6 +1,6 @@
 # ADR 0526: 表のスタイルで、表の罫を縦の罫まで選べるようにする
 
-Status: accepted
+Status: superseded [{"part":"表にスタイルを当てる構文と、旧構文の formatter・LSP の扱い","by":["docs/adr/0542-unify-block-styles-by-target-kind.md"],"kind":"replace"}]
 
 ## 文脈
 

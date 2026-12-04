@@ -1,6 +1,6 @@
 # ADR 0511: ルビは親文字一つと読み一つにし、索引の段を名前で書く
 
-Status: superseded [{"part":"実装すること の 旧記法の [ruby: 東/京|とう/きょう] の diagnostic と、不変条件 の境界の表のその行","by":["docs/adr/0534-report-both-codes-for-the-old-ruby-notation.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の 旧記法の [ruby: 東/京|とう/きょう] の diagnostic と、不変条件 の境界の表のその行","by":["docs/adr/0534-report-both-codes-for-the-old-ruby-notation.md"],"kind":"replace"},{"part":"索引の旧記法の検査 G02315・G02316 と、それに伴う golem fmt の移行規則","by":["docs/adr/0544-retire-index-slash-migration-diagnostics-at-v1.md"],"kind":"replace"}]
 
 ## 文脈
 
