@@ -168,6 +168,7 @@ serverDefinition encVar initIdVar = do
           defaultOptions
             { optTextDocumentSync = Just (TextDocumentSyncOptions (Just True) (Just TextDocumentSyncKind_Full) Nothing Nothing Nothing),
               optCompletionTriggerCharacters = Just ['[', ' '],
+              optCodeActionKinds = Just [CodeActionKind_RefactorRewrite],
               optWorkspaceWillRenameFileOperationRegistrationOptions = Just renameFilter,
               optWorkspaceDidRenameFileOperationRegistrationOptions = Just renameFilter
             }
@@ -426,7 +427,33 @@ handlers encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock di
               off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
               pure (F.tomlFileCompletions p text off)
           _ -> atPosition doc pos $ \ws p off -> pure (F.completions ws p off)
-        respond (Right (InL (maybe [] (map completionItem) r))),
+        caps <- getClientCapabilities
+        respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
+      requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext _ only _))) respond -> do
+        st <- state
+        enc <- encoding
+        mvf <- getVirtualFile (toNormalizedUri uri)
+        mws <- liftIO (readTVarIO wsVar)
+        let kind = CodeActionKind_RefactorRewrite
+            action = do
+              guard (maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_Refactor, kind])) only)
+              guard (S.lcLine (fromPosition a) == S.lcLine (fromPosition b))
+              ws <- mws
+              path <- relPath st uri
+              src <- sourceOf ws path
+              let text = maybe (srcText src) virtualFileText mvf
+                  li = S.mkLineIndex text
+                  exact pos = do
+                    let lc = fromPosition pos
+                    off <- F.fromLineCol enc li lc
+                    guard (F.toLineCol enc li off == lc)
+                    pure off
+              start <- exact a
+              end <- exact b
+              replacement <- F.rubyEdit src text start end
+              let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
+              pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
+        respond (Right (InL (maybe [] pure action))),
       requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
         r <- atPosition doc pos $ \ws p off -> pure (F.hover ws p off)
         respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
@@ -618,10 +645,15 @@ toDiagnostic enc li d =
         Nothing
         Nothing
 
-completionItem :: F.Completion -> CompletionItem
-completionItem item =
-  CompletionItem (F.cmpLabel item) Nothing (Just k) Nothing Nothing (InL <$> F.cmpDocumentation item) Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+supportsSnippets :: ClientCapabilities -> Bool
+supportsSnippets (ClientCapabilities _ (Just TextDocumentClientCapabilities {_completion = Just CompletionClientCapabilities {_completionItem = Just ClientCompletionItemOptions {_snippetSupport = Just True}}}) _ _ _ _) = True
+supportsSnippets _ = False
+
+completionItem :: Bool -> F.Completion -> CompletionItem
+completionItem snippets item =
+  CompletionItem (F.cmpLabel item) Nothing (Just k) Nothing Nothing (InL <$> F.cmpDocumentation item) Nothing Nothing Nothing Nothing snippet (InsertTextFormat_Snippet <$ snippet) Nothing Nothing Nothing Nothing Nothing Nothing Nothing
   where
+    snippet = if snippets then F.cmpSnippet item else Nothing
     k = case F.cmpKind item of
       F.CkConstant -> CompletionItemKind_Constant
       F.CkCommand -> CompletionItemKind_Function

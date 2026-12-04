@@ -217,11 +217,6 @@ allEmet :: Text
 allEmet =
   "pub block note :: Blocks -> Blocks\nnote bs = bs\n\npub inline \"ref-number\" refNumber :: String -> Inlines\nrefNumber _ = Inline.text \"R\"\n\npub block style :: String -> Blocks -> Blocks\nstyle _ bs = bs\n\npub inline \"style\" charStyle :: String -> Inlines -> Inlines\ncharStyle _ xs = xs\n"
 
--- | The kind of a completion.
-kindOf :: Completion -> CompletionKind
-kindOf (Completion _ k) = k
-kindOf (Described _ k _) = k
-
 -- | The chapter that overrides @toc and [strong] by the names it lists.
 overChapter :: Text
 overChapter = "@import fn/over.emet { toc, strong }\n\n@toc\n\n[strong: a]\n"
@@ -261,7 +256,7 @@ overrideTests =
         let chapterAfter = "@import fn/all.emet { style }\n\n本文\n"
             at base text = withFunctionsOf base $ \_ ws -> do
               ws' <- updateFile ws "a.gm" text
-              pure (map kindOf (completions ws' "a.gm" (BS.length (TE.encodeUtf8 text))))
+              pure (map cmpKind (completions ws' "a.gm" (BS.length (TE.encodeUtf8 text))))
         builtinPara <- at "本文\n" "本文\n\n@style "
         overriddenPara <- at chapterAfter (chapterAfter <> "\n@style ")
         assertBool "paragraph styles after the built-in @style" (CkParaStyle `elem` builtinPara)
