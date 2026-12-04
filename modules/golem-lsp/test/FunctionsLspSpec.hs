@@ -153,7 +153,8 @@ functionsLspTests =
           ws' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
           hover ws' "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Nothing,
       tokenTests,
-      sessionTests
+      sessionTests,
+      prepareRenameTests
     ]
 
 -- | The texts of the files after the edits of a renaming.
@@ -390,3 +391,79 @@ sessionTests =
       details @?= [("total", Just (L.InL "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"))]
       hovered @?= Just "n :: Nat"
       renamedFiles @?= ["a.gm", "fn/book.emet"]
+
+prepareRenameTests :: TestTree
+prepareRenameTests =
+  testGroup
+    "root ADR 0553"
+    [ testCase "I1, I2, I3, A1: UTF-16 ranges, unresolved names, collisions and unsaved changes" $
+        withFunctionsOf manuscript $ \dir _ ->
+          inSession dir LT.fullLatestClientCaps $ do
+            provider <- prepareProvider
+            gm <- LT.openDoc "a.gm" "golem"
+            vars <- LT.openDoc "v.gm" "golem"
+            emet <- LT.openDoc "fn/book.emet" "emet"
+            targets <-
+              traverse
+                (uncurry prepare)
+                [ (gm, L.Position 0 19),
+                  (gm, L.Position 3 6),
+                  (gm, L.Position 3 11),
+                  (vars, L.Position 0 6),
+                  (gm, L.Position 3 4),
+                  (gm, L.Position 3 32),
+                  (emet, L.Position 3 51),
+                  (emet, L.Position 3 4),
+                  (emet, L.Position 9 18)
+                ]
+            collision <- rename gm (L.Position 0 19) "other"
+            LT.changeDoc gm [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "# 章\n"))]
+            changed <- rename gm (L.Position 0 19) "costs"
+            liftIO $ do
+              provider @?= Just True
+              targets
+                @?= [ prepared 0 18 20 "ns",
+                      prepared 3 5 7 "ns",
+                      prepared 3 8 13 "price",
+                      prepared 0 5 10 "price",
+                      pure (L.InR L.Null),
+                      pure (L.InR L.Null),
+                      prepared 3 51 52 "n",
+                      prepared 3 0 11 "taxIncluded",
+                      pure (L.InR L.Null)
+                    ]
+              assertBool "the other namespace remains occupied" (either (const True) (const False) collision)
+              assertBool "the removed namespace no longer resolves" (either (const True) (const False) changed),
+      testCase "a client without prepareSupport keeps regular rename" $
+        withFunctionsOf manuscript $ \dir _ ->
+          inSession dir (L.ClientCapabilities Nothing Nothing Nothing Nothing Nothing Nothing) $ do
+            provider <- prepareProvider
+            gm <- LT.openDoc "a.gm" "golem"
+            renamed <- rename gm (L.Position 0 19) "costs"
+            liftIO $ do
+              provider @?= Just False
+              case renamed of
+                Right (L.InL (L.WorkspaceEdit (Just changes) _ _)) -> sum (map length (Map.elems changes)) @?= 2
+                _ -> assertFailure (show renamed)
+    ]
+  where
+    manuscript = "@import v.gm * as ns\n@import v.gm * as other\n\n😀[= ns.price + other.price + missing]\n"
+    inSession :: FilePath -> L.ClientCapabilities -> LT.Session () -> IO ()
+    inSession dir caps act = do
+      (serverIn, clientOut) <- createPipe
+      (clientIn, serverOut) <- createPipe
+      void (forkIO (void (runGolemLspWithHandles serverIn serverOut)))
+      LT.runSessionWithHandles clientOut clientIn LT.defaultConfig caps dir act
+      hClose clientOut
+    prepareProvider = do
+      M.TResponseMessage _ _ result <- LT.initializeResponse
+      pure $ case result of
+        Right (L.InitializeResult L.ServerCapabilities {L._renameProvider = Just (L.InR (L.RenameOptions _ supported))} _) -> supported
+        _ -> Nothing
+    prepare doc pos = do
+      M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentPrepareRename (L.PrepareRenameParams doc pos Nothing)
+      pure result
+    rename doc pos name = do
+      M.TResponseMessage _ _ result <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc pos name)
+      pure result
+    prepared line start end name = Right (L.InL (L.PrepareRenameResult (L.InR (L.InL (L.PrepareRenamePlaceholder (L.Range (L.Position line start) (L.Position line end)) name)))))

@@ -10,6 +10,8 @@ module Golem.Lsp.Features
     references,
     RenameError (..),
     renameMessage,
+    RenameTarget (..),
+    resolveRename,
     renameLabel,
     renameLayoutValue,
     renameEmet,
@@ -546,31 +548,84 @@ renameMessage = \case
   UnresolvedNamespace p n -> T.pack p <> " で名前空間の参照先を確定できません: " <> n
   UnclearNamespaceFormat p n -> T.pack p <> " の書式で名前空間の参照先か位置を確定できません: " <> n
 
+-- | The exact written name and the edits for its resolved symbol.
+data RenameTarget = RenameTarget
+  { renameLocation :: !Location,
+    renamePlaceholder :: !Text,
+    runRename :: Text -> Either RenameError [(Location, Text)]
+  }
+
+-- | Locate a single rename target for both LSP requests (root ADR 0553).
+resolveRename :: Workspace -> Maybe Text -> Maybe Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveRename ws manifest style path off
+  | isEmet path = do
+      target <- resolveEmetTarget ws manifest path off
+      inside (EmetRename R.RenameNotAName) target
+  | otherwise =
+      case style of
+        Just t -> case resolveLayoutTarget ws t path off >>= inside NotALayoutValue of
+          Left NotALayoutValue | path /= "style.toml" -> manuscript
+          result -> result
+        Nothing -> manuscript
+  where
+    inside err target
+      | locStart name <= off && off < locEnd name = Right target
+      | otherwise = Left err
+      where
+        name = renameLocation target
+    manuscript = do
+      src <- maybe (Left NotALabel) Right (sourceOf ws path)
+      case namespaceAt src off of
+        Right (site, old, sp) -> pure (RenameTarget (loc src sp) old (renameNamespaceSite ws style src site old))
+        Left NotANamespace -> case resolveAliasTarget ws style src off >>= inside NotAnAlias of
+          Left NotAnAlias -> case variableTarget ws path off of
+            Left NotAVariable -> resolveLabelTarget ws path off >>= inside NotALabel
+            Left err -> Left err
+            Right (var, name, written) -> inside NotAVariable (RenameTarget name written (renameSetVariable ws style var))
+          result -> result
+        Left err -> Left err
+
 -- | Renames a label in its definition and every reference.
 renameLabel :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLabel ws path off new = case sourceOf ws path >>= \s -> snd <$> occurrenceAt s off of
-  Just (OccLabelRef l) -> go l
-  Just (OccLabelDef l) -> go l
-  _ -> Left NotALabel
+renameLabel ws path off new = do
+  target <- resolveLabelTarget ws path off
+  runRename target new
+
+resolveLabelTarget :: Workspace -> FilePath -> Int -> Either RenameError RenameTarget
+resolveLabelTarget ws path off = do
+  src <- maybe (Left NotALabel) Right (sourceOf ws path)
+  (sp, occ) <- maybe (Left NotALabel) Right (occurrenceAt src off)
+  name <- case occ of
+    OccLabelDef l -> Right l
+    OccLabelRef l | not (null (labelDefs ws l)) -> Right l
+    _ -> Left NotALabel
+  pure (RenameTarget (loc src sp) name (rename name))
   where
-    go l
+    rename l new
       | T.null new || T.any (\c -> c == ' ' || c == ']' || c == '[' || c == '\n') new = Left (InvalidName new)
       | new /= l && not (null (labelDefs ws new)) = Left (LabelExists new)
       | otherwise = Right [(x, new) | x <- nub (labelDefs ws l <> labelRefs ws l)]
 
 -- | Rename one typed layout value in style.toml and loaded source files.
 renameLayoutValue :: Workspace -> Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLayoutValue ws styleText path off new = case [(kind, name) | (kind, name, loc', _) <- sites, path == locPath loc', locStart loc' <= off, off <= locEnd loc'] of
-  [] -> Left NotALayoutValue
-  (kind, old) : _
-    | length [() | (_, name, _, True) <- sites, name == old] /= 1 -> Left NotALayoutValue
-    | not (valid new) -> Left (InvalidLayoutValue new)
-    | old /= new, new `elem` [name | (_, name, _, True) <- sites] -> Left (LayoutValueExists new)
-    | otherwise -> Right [(loc', new) | (kind', name, loc', _) <- sites, kind' == kind, name == old]
+renameLayoutValue ws styleText path off new = do
+  target <- resolveLayoutTarget ws styleText path off
+  runRename target new
+
+resolveLayoutTarget :: Workspace -> Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveLayoutTarget ws styleText path off = case [(kind, name, l) | (kind, name, l, _) <- sites, path == locPath l, locStart l <= off, off <= locEnd l] of
+  (kind, name, l) : _
+    | length [() | (_, n, _, True) <- sites, n == name] == 1 ->
+        Right (RenameTarget l name (rename kind name))
+  _ -> Left NotALayoutValue
   where
     style = fromRight defaultStyle (parseStyle (FileId 0) styleText)
     styleSites = [(kind, name, Location "style.toml" start end, def) | (kind, name, start, end, def) <- layoutValueSites styleText]
     sites = styleSites <> concatMap sourceSites [src | src <- allSources ws, srcInProject src]
+    rename kind old new
+      | not (valid new) = Left (InvalidLayoutValue new)
+      | old /= new, new `elem` [name | (_, name, _, True) <- sites] = Left (LayoutValueExists new)
+      | otherwise = Right [(l, new) | (kind', name, l, _) <- sites, kind' == kind, name == old]
     valid name = case T.uncons name of
       Just (first, rest) -> name `notElem` ["pt", "in", "mm", "Q", "H", "zw", "ベタ", "全角", "二分", "三分", "四分", "五分", "六分", "八分", "二分四分"] && isAsciiLower first && T.all (\c -> isAsciiLower c || isDigit c || c == '-') rest
       Nothing -> False
@@ -618,9 +673,19 @@ program is the one last checked; the texts are the editor's.
 -}
 renameEmet :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
 renameEmet ws manifest path off new = do
+  target <- resolveEmetTarget ws manifest path off
+  runRename target new
+
+resolveEmetTarget :: Workspace -> Maybe Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveEmetTarget ws manifest path off = do
   prog <- maybe (Left (EmetRename R.RenameNotAName)) Right (lastProgramOf ws)
   let files = Map.fromList [(p, (m, fromMaybe t (emetText ws p))) | (p, (_, t, m)) <- Map.toList (programModules prog)]
-  r <- either (Left . EmetRename) Right (R.emetRename files path off new)
+  (start, end, name, rename) <- either (Left . EmetRename) Right (R.resolveEmetRename files path off)
+  pure (RenameTarget (Location path start end) name (emetEdits ws manifest prog rename))
+
+emetEdits :: Workspace -> Maybe Text -> Program -> (Text -> Either R.RenameError R.Renamed) -> Text -> Either RenameError [(Location, Text)]
+emetEdits ws manifest prog rename new = do
+  r <- either (Left . EmetRename) Right (rename new)
   let gmEdits = case R.rnExported r of
         Just (p, old, kind, hasString)
           | new /= old,
@@ -1596,22 +1661,27 @@ namespaceBinding src name kind sp =
       isEmetImport site == isJust kind
     ]
 
-namespaceAt :: Source -> Int -> Either RenameError ImportSite
+namespaceAt :: Source -> Int -> Either RenameError (ImportSite, Text, SrcSpan)
 namespaceAt src off = case declaring <> referring of
   [] -> Left NotANamespace
-  [site] -> maybe (Left (UnresolvedNamespace (srcPath src) "")) Right site
+  [(Just site, old, sp)] -> Right (site, old, sp)
   _ -> Left (UnresolvedNamespace (srcPath src) "")
   where
     inside sp = spanStart sp <= off && off < spanEnd sp
-    declaring = [Just site | site <- importSitesOf src, Just (_, sp) <- [namespaceDeclaration site], inside sp]
-    referring = [namespaceBinding src n k sp | (p, occ) <- occurrencesOf src, Just (n, _, k, sp) <- [namespaceUse p occ], inside sp]
+    declaring = [(Just site, name, sp) | site <- importSitesOf src, Just (name, sp) <- [namespaceDeclaration site], inside sp]
+    referring = [(namespaceBinding src n k sp, n, sp) | (p, occ) <- occurrencesOf src, Just (n, _, k, sp) <- [namespaceUse p occ], inside sp]
 
 -- | Rename only the prefix of each use of the same import (root ADR 0552).
 renameNamespace :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
 renameNamespace ws style path off new = do
   src <- maybe (Left NotANamespace) Right (sourceOf ws path)
-  site <- namespaceAt src off
-  (old, decl) <- maybe (Left NotANamespace) Right (namespaceDeclaration site)
+  (site, old, _) <- namespaceAt src off
+  renameNamespaceSite ws style src site old new
+
+renameNamespaceSite :: Workspace -> Maybe Text -> Source -> ImportSite -> Text -> Text -> Either RenameError [(Location, Text)]
+renameNamespaceSite ws style src site old new = do
+  (_, decl) <- maybe (Left NotANamespace) Right (namespaceDeclaration site)
+  let path = srcPath src
   let uses = mapMaybe (uncurry namespaceUse) (occurrencesOf src)
       selected = [(member, k, sp) | (n, member, k, sp) <- uses, namespaceBinding src n k sp == Just site]
       edits = [loc src sp | (_, _, sp) <- selected]
@@ -1620,8 +1690,8 @@ renameNamespace ws style path off new = do
       unresolved = Left (UnresolvedNamespace path old)
   when (hasErrors (snd (parse (FileId 0) (srcText src))) || any isInvalid (importsOf (srcAst src))) (Left (VariableSyntax path))
   unless (new `notElem` reservedVariableNames && all (fitsKind new) (if null kinds then [KindFn] else kinds)) (Left (InvalidNamespace new))
-  unless (loaded src site) unresolved
-  forM_ selected $ \(member, k, sp) -> unless (memberExists src site member k && exactPrefix src old sp) unresolved
+  unless loaded unresolved
+  forM_ selected $ \(member, k, sp) -> unless (memberExists member k && exactPrefix old sp) unresolved
   when clash $ do
     when (any ((== Just new) . importNamespace) (importSitesOf src)) (Left (NamespaceTaken path new))
     when (any (\(n, _, k, sp) -> n == new && isEmetImport site == isJust k && spanEnd (isSpan site) <= spanStart sp) uses) (Left (NewNameReferenced path new))
@@ -1629,18 +1699,18 @@ renameNamespace ws style path off new = do
   pure [(l, new) | l <- nub (loc src decl : edits <> formatEdits)]
   where
     isInvalid = either (const True) (const False)
-    loaded src site
-      | isEmetImport site = isJust (emetModule site)
+    loaded
+      | isEmetImport site = isJust emetModule
       | otherwise = isJust (importTarget ws src site >>= sourceOf ws >>= srcResult)
-    emetModule site = do
+    emetModule = do
       p <- either (const Nothing) Just (emetPath (isPath site))
       prog <- programOf ws
       guard (Map.member p (programModules prog))
       pure (p, prog)
-    memberExists src site member = \case
-      Just kind -> maybe False (\(p, prog) -> any (\e -> exKind e == kind && exName e == member) (Map.findWithDefault [] p (programExports prog))) (emetModule site)
+    memberExists member = \case
+      Just kind -> maybe False (\(p, prog) -> any (\e -> exKind e == kind && exName e == member) (Map.findWithDefault [] p (programExports prog))) emetModule
       Nothing -> isJust (importTarget ws src site >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
-    exactPrefix src n sp = BS.take (spanEnd sp - spanStart sp + 1) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))) == TE.encodeUtf8 (n <> ".")
+    exactPrefix n sp = BS.take (spanEnd sp - spanStart sp + 1) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))) == TE.encodeUtf8 (n <> ".")
 
 {- | A format looks up a variable in the file being composed. A shared
 format can be edited only if the lookup has no other binding in any
@@ -1790,17 +1860,25 @@ variableOccurrencesNamed ws extra var@(f, _) =
       let nsp = nameSpan sp occ,
       Just written <- [occurrenceName occ]
     ]
-  where
-    -- the name of ns.name, after the namespace
-    nameSpan sp = \case
-      OccVar (Just ns) v -> let start = spanStart sp + BS.length (TE.encodeUtf8 ns) + 1 in SrcSpan (spanFile sp) start (start + BS.length (TE.encodeUtf8 v))
-      _ -> sp
+
+-- | The name after the namespace in @ns.name@, or the entire span.
+nameSpan :: SrcSpan -> Occurrence -> SrcSpan
+nameSpan sp = \case
+  OccVar (Just ns) v -> let start = spanStart sp + BS.length (TE.encodeUtf8 ns) + 1 in SrcSpan (spanFile sp) start (start + BS.length (TE.encodeUtf8 v))
+  _ -> sp
 
 -- | The variable of @set at an offset of a file; Left when there is none.
 variableAtOffset :: Workspace -> FilePath -> Int -> Either RenameError SetVariable
-variableAtOffset ws path off = case sourceOf ws path >>= \s -> (s,) <$> occurrenceAt s off of
+variableAtOffset ws path off = do
+  (var, _, _) <- variableTarget ws path off
+  pure var
+
+variableTarget :: Workspace -> FilePath -> Int -> Either RenameError (SetVariable, Location, Text)
+variableTarget ws path off = case sourceOf ws path >>= \s -> (s,) <$> occurrenceAt s off of
   Just (s, (sp, occ))
-    | isVariableOccurrence occ -> maybe (Left (NotASetVariable (fromMaybe "" (occurrenceName occ)))) Right (variableAt ws Nothing s sp occ)
+    | Just written <- occurrenceName occ -> do
+        var <- maybe (Left (NotASetVariable written)) Right (variableAt ws Nothing s sp occ)
+        pure (var, loc s (nameSpan sp occ), written)
   _ -> Left NotAVariable
 
 -- | The reserved names, which no variable of @set takes (G02275).
@@ -1860,7 +1938,11 @@ expressions or of a list, for the rename of a label.
 -}
 renameVariable :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
 renameVariable ws style path off new = do
-  var@(f, old) <- variableAtOffset ws path off
+  var <- variableAtOffset ws path off
+  renameSetVariable ws style var new
+
+renameSetVariable :: Workspace -> Maybe Text -> SetVariable -> Text -> Either RenameError [(Location, Text)]
+renameSetVariable ws style var@(f, old) new = do
   -- the aliases and the references by them stay (root ADR 0458)
   let edits = [l | (l, written) <- variableOccurrencesNamed ws Nothing var, written == old]
       files = nub (f : map locPath edits)
@@ -2023,7 +2105,19 @@ NotAnAlias when the position is neither, for the other renames.
 renameAlias :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
 renameAlias ws style path off new = do
   src <- maybe (Left NotAnAlias) Right (sourceOf ws path)
+  target <- resolveAliasTarget ws style src off
+  runRename target new
+
+resolveAliasTarget :: Workspace -> Maybe Text -> Source -> Int -> Either RenameError RenameTarget
+resolveAliasTarget ws style src off = do
+  (sp, _) <- maybe (Left NotAnAlias) Right (occurrenceAt src off)
   al <- maybe (Left NotAnAlias) Right (aliasAt ws src off)
+  let name = alAlias al
+  pure (RenameTarget (nameLoc src sp name) name (renameAliasSite ws style src al))
+
+renameAliasSite :: Workspace -> Maybe Text -> Source -> AliasSite -> Text -> Either RenameError [(Location, Text)]
+renameAliasSite ws style src al new = do
+  let path = srcPath src
   let old = alAlias al
       kinds = alKinds al
       clash = new /= old
