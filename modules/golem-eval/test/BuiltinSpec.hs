@@ -121,6 +121,12 @@ tests =
         length irSites @?= 2
         layoutFindings (staticCommandDiagnostics baseCtx file) @?= wanted
         layoutFindings ds @?= wanted,
+      testCase "root ADR 0518 I1: trailing argument errors do not hide missing layout names" $ do
+        let src = "@frame absent-frame \"not-a-variable\"\n\n@separator absent-separator extra\n"
+            (file, _, _) = parseAst (FileId 1) src
+            expected = ["G02158", "G02255", "G03289", "G04105"]
+        sort (map diagCodeText (staticCommandDiagnostics baseCtx file)) @?= expected
+        sort (map diagCodeText (diagnostics baseCtx src)) @?= expected,
       testCase "root ADR 0518 I2: the default separator and a plugin override do not use explicit style lookup" $ do
         let override = noPlugins {phBlockOverrides = Map.singleton BlockSeparator (PluginBlockCommand (\_ _ _ -> Right ([], Map.empty, [])))}
             check context src = let (file, _, _) = parseAst (FileId 1) src in map diagCodeText (staticCommandDiagnostics context file)

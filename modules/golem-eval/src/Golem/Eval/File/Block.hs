@@ -267,7 +267,7 @@ staticCommandChecks ctx file =
                   checkedArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
-              mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs body)
+              mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs)
               when (name == "toc") $
                 forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
                   forM_ (keywordAt key checkedArgs) $ \written ->
@@ -1318,19 +1318,21 @@ builtinBlockCall sp name args body = argument <> bodyError
     bodyError = maybe [] pure (blockBodyDiagnostic name body)
     positions = length [() | A.Located _ (A.Positional _) <- args]
 
--- | Report the source name at the same command span as the IR check.
-blockStyleNameDiagnostic :: Style -> SrcSpan -> Text -> [A.Located A.Argument] -> [A.Located A.Block] -> Maybe Diagnostic
-blockStyleNameDiagnostic style sp command args body = case command of
+-- | Check the written name independently of the remaining arguments and body.
+blockStyleNameDiagnostic :: Style -> SrcSpan -> Text -> [A.Located A.Argument] -> Maybe Diagnostic
+blockStyleNameDiagnostic style sp command args = case command of
   "frame"
-    | Just (name, _) <- frameArguments args,
+    | Just name <- firstPositional >>= frameNameArgument,
       Map.notMember name (stFrames style) ->
         Just (diagnostic "G03289" Error sp ("[frames] にないフレームの名前です: " <> name))
   "separator"
-    | Just name <- separatorName args body,
+    | Just name <- firstPositional >>= separatorNameArgument,
       name /= "default",
       Map.notMember name (stSeparators style) ->
         Just (diagnostic "G04105" Error sp ("区切りスタイルがありません: " <> name))
   _ -> Nothing
+  where
+    firstPositional = listToMaybe [value | A.Located _ (A.Positional value) <- args]
 
 blockAcceptsPositionals :: Text -> Int -> Bool
 blockAcceptsPositionals name count =
@@ -1361,10 +1363,13 @@ separatorName :: [A.Located A.Argument] -> [A.Located A.Block] -> Maybe Text
 separatorName args body
   | blockAcceptsPositionals "separator" (length args),
     null body,
-    [A.Located _ (A.Positional v)] <- args,
-    Just name <- nameArg v,
-    not (T.null name) =
-      Just name
+    [A.Located _ (A.Positional v)] <- args =
+      separatorNameArgument v
+  | otherwise = Nothing
+
+separatorNameArgument :: A.ArgValue -> Maybe Text
+separatorNameArgument value
+  | Just name <- nameArg value, not (T.null name) = Just name
   | otherwise = Nothing
 
 separatorDiagnostic :: SrcSpan -> Diagnostic
@@ -1380,13 +1385,19 @@ frameArguments :: [A.Located A.Argument] -> Maybe (Text, Maybe (A.Located A.Expr
 frameArguments args
   | blockAcceptsPositionals "frame" (length args),
     A.Located _ (A.Positional v) : rest <- args,
-    Just name <- nameArg v,
-    Just (c, suffix) <- T.uncons name,
-    isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
+    Just name <- frameNameArgument v =
       case rest of
         [] -> Just (name, Nothing)
         [content] -> (name,) . Just <$> A.variableReference content
         _ -> Nothing
+  | otherwise = Nothing
+
+frameNameArgument :: A.ArgValue -> Maybe Text
+frameNameArgument v
+  | Just name <- nameArg v,
+    Just (c, suffix) <- T.uncons name,
+    isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
+      Just name
   | otherwise = Nothing
 
 {- | A page-break command: the error of its arguments, if any, then G02097
