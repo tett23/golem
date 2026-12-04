@@ -1,6 +1,6 @@
 # ADR 0568: 図版の引数の独立した検査を、既存の型で作れる入力で確かめる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

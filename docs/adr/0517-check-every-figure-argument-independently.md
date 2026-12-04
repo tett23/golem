@@ -1,6 +1,6 @@
 # ADR 0517: 図版の引数の誤りを、互いに独立に確かめて、すべて報告する
 
-Status: superseded-pending [{"part":"「独立した検査」の同時に出られる誤りの組、「不変条件」の境界の表の Emet の行、および「テスト設計」の I1 と I2 の入力","by":["docs/adr/0568-clarify-reachable-figure-error-combinations.md"],"kind":"replace"}]
+Status: superseded [{"part":"「独立した検査」の同時に出られる誤りの組、「不変条件」の境界の表の Emet の行、および「テスト設計」の I1 と I2 の入力","by":["docs/adr/0568-clarify-reachable-figure-error-combinations.md"],"kind":"replace"}]
 
 ## 文脈
 
