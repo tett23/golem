@@ -128,7 +128,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
         { erDocument = styled,
           erExports = stVars st,
           erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = reconcileStatic static (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled,
+          erDiagnostics = reconcileStatic static (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
@@ -148,10 +148,10 @@ fileState ctx file =
 Add the static findings that an intervening error kept it from reaching.
 -}
 reconcileStatic :: [Diagnostic] -> [Diagnostic] -> [Diagnostic]
-reconcileStatic static run = unknowns <> matched <> unvisited
+reconcileStatic static run = sourceOnly <> matched <> unvisited
   where
     key d = (diagCode d, diagSpan d, diagMessage d)
-    (unknowns, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282"]) static
+    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) static
     byKey = Map.fromList [(key d, d) | d <- calls]
     reached = Set.fromList (map key run)
     matched = [Map.findWithDefault d (key d) byKey | d <- run]
@@ -168,7 +168,7 @@ staticCommandDiagnostics ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255"]
+      ["G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255"]
     visitBlock top (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -196,6 +196,9 @@ staticCommandDiagnostics ctx file =
     visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
+        builtinKern <- callsBuiltinKern staticCtx name
+        when builtinKern $
+          mapM_ report [kernKeywordDiagnostic ksp key | A.Located _ (A.Keyword (A.Located ksp key) _) <- args]
         checkInlineCall inHeading sp (A.locValue name) args (length slots)
         visitArguments args
         mapM_ (visitInlines inHeading) slots

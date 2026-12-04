@@ -1,6 +1,6 @@
 # ADR 0512: パスの形のフレームのドロップキャップを、いちばん内側の行の始まりにそろえる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

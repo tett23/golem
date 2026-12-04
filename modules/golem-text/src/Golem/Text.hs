@@ -279,6 +279,7 @@ inline c = \case
   ProofComment _ t -> if cProfileDev c then "【校正：" <> t <> "】" else ""
   LineBreak _ -> "\n"
   -- the whole part of an amount in zw as ideographic spaces; less than one, and absolute amounts, are nothing (docs/adr ADR 0019)
+  Kern {} -> ""
   Aki _ (AkiZw r) -> T.replicate (fromInteger (max 0 (floor r))) "\x3000"
   Aki _ (AkiAbs _) -> ""
   -- one space (root ADR 0491)

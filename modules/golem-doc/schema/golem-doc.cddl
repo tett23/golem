@@ -90,6 +90,7 @@ inline-no-ruby =
   / [26, span, uint64, [+ block], ? label: tstr]   ; endnote (root ADR 0412), its label (root ADR 0422)
   / [29, span]                                     ; fill (root ADR 0491)
   / [30, span, zw: [uint64, 1..9223372036854775807] / null, sp: uint64 / null, inlines] ; distribute: the width, zw or sp, exactly one, greater than 0, and the phrase (root ADR 0491)
+  / [31, span, rational]                             ; manual pair kern in zw (root ADR 0551)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)

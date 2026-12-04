@@ -2052,6 +2052,41 @@ diagnosticTests =
         g02055 "a[aki -1zw]\n"
         g02055 "a[aki x=四分]\n"
         g02055 "a[aki [= 1]]\n",
+      testCase "root ADR 0551 I5, A2: invalid amounts, keywords and slots report at their source" $ do
+        let sites src = [(code, start, end) | (code, _, start, end) <- diags src]
+        forM_ ["[kern]", "[kern 1]", "[kern -1mm]", "[kern 1e-1zw]", "[kern 0 0]", "[kern 0: V]"] $ \command ->
+          sites ("A" <> command <> "V\n") @?= [("G02340", 1, 1 + T.length command)]
+        sites "A[kern 0 size=1 color=red]V\n" @?= [("G02339", 9, 13), ("G02339", 16, 21)]
+        sites "A[kern 0 wrong=1 wrong=2]V\n" @?= [("G02339", 9, 14), ("G02339", 17, 22)]
+        errs "A[kern 0 wrong=1 **[0]]V\n" @?= ["G02339", "G02112"],
+      testCase "root ADR 0551 I2, I5, A2: grapheme boundaries and composition objects" $ do
+        let bad before suffix =
+              let start = BS.length (TE.encodeUtf8 before)
+                  diagnostics = fst (evalSource ctx (before <> "[kern 0]" <> suffix <> "\n"))
+               in [(code, a, b) | d <- diagnostics, diagSeverity d == Error, let { (code, _, a, b) = diagSite d }] @?= [("G02341", start, start + 8)]
+        mapM_
+          (uncurry bad)
+          [ ("", "字"),
+            ("字", ""),
+            ("字 ", "字"),
+            ("字", " 字"),
+            ("か", "\x3099"),
+            ("葛", "\xE0100"),
+            ("👩", "\x200D\&💻"),
+            ("字[aki 1zw]", "字"),
+            ("字", "[ruby じ: 字]"),
+            ("字[tcy: 42]", "字"),
+            ("字", "[note: 注]"),
+            ("字\\\n", "字"),
+            ("[ruby よみ: 字", "字]")
+          ]
+        errs "A[kern 0][kern 0]V\n" @?= ["G02341"]
+        errs "[strong: A[kern 0]]V\n" @?= []
+        errs "[color accent: A][kern 0][strong: V]\n" @?= [],
+      testCase "root ADR 0551 I4: inline code keeps the written command literal" $
+        case body "[code: A[kern  -0.05zw]V]\n" of
+          [Paragraph Nothing [CharStyle _ "code" [Text _ t]]] -> t @?= "A[kern  -0.05zw]V"
+          other -> assertFailure (show other),
       testCase "G02038: commands that take no prose slot" $ do
         msgs "[number-text 1: x]\n" @?= [("G02038", "number-text は散文スロットを取りません")]
         msgs "[ref-number intro: x]\n" @?= [("G02038", "ref-number は散文スロットを取りません")]

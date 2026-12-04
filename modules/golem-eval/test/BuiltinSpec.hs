@@ -56,7 +56,7 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "link", "lang", "shy", "fill", "distribute"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "shy", "fill", "distribute"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,
@@ -73,7 +73,7 @@ tests =
       | name `elem` ["note", "endnote"] = slots > 1 || slots > 0 && args > 0
       | name == "cites" = slots == 0 || args > 0
       | name == "link" = slots > 1
-      | name `elem` ["aki", "distribute"] = False
+      | name `elem` ["aki", "kern", "distribute"] = False
       | otherwise = slots /= 1
     argumentCodes name args =
       ["G02131" | name == "lang", args /= 1]

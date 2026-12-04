@@ -63,6 +63,7 @@ data BuiltinInline
   | BCite
   | BCites
   | BAki
+  | BKern
   | -- | a link to an external URL (docs/adr ADR 0182)
     BLink
   | -- | a language span (docs/adr ADR 0187)
@@ -103,6 +104,7 @@ builtinName = \case
   BCite -> "cite"
   BCites -> "cites"
   BAki -> "aki"
+  BKern -> "kern"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -137,7 +139,7 @@ acceptsPositionals (Arguments required optional rest) count =
 
 -- | Commands with a G02038 for a supplied slot before inspecting arguments.
 takesNoSlot :: BuiltinInline -> Bool
-takesNoSlot command = command /= BAki && signatureSlots (inlineSignature command) == NoSlots
+takesNoSlot command = command `notElem` [BAki, BKern] && signatureSlots (inlineSignature command) == NoSlots
 
 -- | The signature of each built-in inline command (root ADR 0515).
 inlineSignature :: BuiltinInline -> CommandSignature
@@ -164,6 +166,7 @@ inlineSignature = \case
   BCite -> signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots
   BCites -> signature none [] OneOrMoreSlots
   BAki -> signature (one "amount") [] NoSlots
+  BKern -> signature (one "amount") [] NoSlots
   BLink -> signature (one "url") [] OptionalSlot
   BLang -> signature (one "tag") [] OneSlot
   BShy -> signature none [] NoSlots

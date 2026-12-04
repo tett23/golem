@@ -105,7 +105,7 @@ golem_font *golem_font_open(const uint8_t *data, size_t len) {
   f->num_glyphs = f->face->num_glyphs > 0 ? (int)f->face->num_glyphs : 0;
   if (format && strcmp(format, "CFF") == 0 && f->num_glyphs > 0) {
     f->read = calloc((size_t)f->num_glyphs, 1);
-    f->metrics = malloc(sizeof(int32_t) * 6 * (size_t)f->num_glyphs);
+    f->metrics = malloc(sizeof(int32_t) * 7 * (size_t)f->num_glyphs);
     if (!f->read || !f->metrics) {
       free(f->read); free(f->metrics);
       FT_Done_Face(f->face); close_library(f); free(f->bytes); free(f); return NULL;
@@ -204,6 +204,7 @@ static int load_metrics(FT_Face face, uint32_t gid, int32_t *out) {
   out[3] = (int32_t)(m->horiBearingY - m->height);
   out[4] = (int32_t)(m->horiBearingX + m->width);
   out[5] = (int32_t)m->horiBearingY;
+  out[6] = face->glyph->format == FT_GLYPH_FORMAT_OUTLINE && face->glyph->outline.n_contours > 0;
   return 0;
 }
 
@@ -226,12 +227,12 @@ int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out) {
       int ok = FT_New_Memory_Face(f->lib, f->bytes, (FT_Long)f->len, 0, &face) == 0;
       /* at the coordinates of the font, as its own face (Golem ADR 0358) */
       if (ok && f->ncoords > 0) ok = set_face_coords(f, face) == 0;
-      if (ok) ok = load_metrics(face, gid, f->metrics + 6 * (size_t)gid) == 0;
+      if (ok) ok = load_metrics(face, gid, f->metrics + 7 * (size_t)gid) == 0;
       if (face) FT_Done_Face(face);
       f->read[gid] = ok ? 1 : -1;
     }
     r = f->read[gid] == 1 ? 0 : -1;
-    if (r == 0) memcpy(out, f->metrics + 6 * (size_t)gid, sizeof(int32_t) * 6);
+    if (r == 0) memcpy(out, f->metrics + 7 * (size_t)gid, sizeof(int32_t) * 7);
   }
   UNLOCK_FT(f);
   return r;

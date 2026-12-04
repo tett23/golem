@@ -8,7 +8,7 @@ module PunctuationWidthSpec (punctuationWidthTests) where
 import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing, mapMaybe)
+import Data.Maybe (isJust, isNothing, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -108,7 +108,45 @@ punctuationWidthTests :: TestTree
 punctuationWidthTests =
   testGroup
     "full-width punctuation and narrow punctuation (docs/adr/0302)"
-    [ testCase "ADR 0378 I1: inv1_punctuation_proportional_features_case_1: permission alone adds no feature, and fwid stays" $ do
+    [ testCase "root ADR 0551 I1, I3, I4, A1: the PDF draws both runs with the fixed amount" $
+        forM_ [(False, horizontalStyle), (True, verticalPage)] $ \(vertical, page) -> do
+          files <- fontFiles
+          let style = page <> notoRole <> "latin = \"fonts/serif.ttf\"\n"
+          fonts <- fontsOf style
+          let glyphOf ch = [lfCode fonts (shFace g) (shGlyph g) | g <- lfShape fonts (Shaping "body" False [] False) (T.singleton ch)]
+              ids = concatMap glyphOf ("TAVW" :: String)
+              axis = if vertical then negate . ptToRational . dY else ptToRational . dX
+              gaps text = do
+                drawn <- drawnGlyphs . BS.concat <$> (miniPdf realProvider False style (text <> "\n") files >>= inflateAll)
+                let run = filter (\d -> dGlyph d `elem` ids) drawn
+                map dGlyph run @?= ids
+                case run of
+                  [t, a, v, w] -> pure ((axis a - axis t, axis v - axis a, axis w - axis v), ptToRational (dSize t))
+                  _ -> assertFailure (show run)
+              near a b = assertBool (show (a, b)) (abs (a - b) <= 1 / 1000)
+          ((ta, av, vw), _) <- gaps "TAVW"
+          ((_, avZero, _), sz) <- gaps "TA[kern 0]VW"
+          assertBool (show (av, avZero)) (abs (av - avZero) > 1 / 1000)
+          forM_ [("0.1zw", sz / 10), ("-0.1zw", negate sz / 10), ("0", 0)] $ \(written, amount) -> do
+            ((actualTa, actualAv, actualVw), _) <- gaps ("TA[kern " <> written <> "]VW")
+            near ta actualTa
+            near (avZero + amount) actualAv
+            near vw actualVw,
+      testCase "root ADR 0551 I3, I5, A2: zero advance is allowed and negative advance reports the boundary" $
+        forM_ [horizontalStyle, verticalPage] $ \style -> do
+          zeroStreams <- miniPdf fakeProvider False style "A[kern -0.5zw]V\n" fakeFontFiles >>= inflateAll
+          let cmaps = filter (BS.isInfixOf "beginbfchar") zeroStreams
+              letters = map dGlyph (filter (\d -> dGlyph d `elem` map fromEnum ("AV" :: String)) (drawnGlyphs (BS.concat zeroStreams)))
+          letters @?= map fromEnum ("AV" :: String)
+          assertBool "both glyphs retain their text" (all (\entry -> any (BS.isInfixOf entry) cmaps) ["<0041> <0041>", "<0056> <0056>"])
+          (ds, pdf) <- buildMiniErrors fakeProvider False style "A[kern -0.51zw]V\n" fakeFontFiles
+          [(diagCode d, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07152", 1, 15)]
+          assertBool "invalid kern stops the PDF" (isNothing pdf),
+      testCase "root ADR 0551 I3: the actual Japanese–Latin spacing can bring the advance to zero" $ do
+        (ds, pdf) <- buildMiniErrors fakeProvider False horizontalStyle "漢[kern -1.25zw]A\n" fakeFontFiles
+        map diagCode ds @?= []
+        assertBool "zero advance produces the PDF" (isJust pdf),
+      testCase "ADR 0378 I1: inv1_punctuation_proportional_features_case_1: permission alone adds no feature, and fwid stays" $ do
         fonts <- fontsOf (notoRole <> "punctuation-proportional = true\n")
         let extra = shExtra (shapingForFonts fonts False (lookWith [] True) '「')
         lastValue "palt" extra @?= Nothing

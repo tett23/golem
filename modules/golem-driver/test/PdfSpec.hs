@@ -101,6 +101,96 @@ pdfPipelineTests =
         withMissingGlyphs "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" $ \tmp -> do
           r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}
           g08100 r @?= [],
+      testCase "root ADR 0549 A1: both PDF targets retain the chosen face and text in prose and code" $ do
+        noto <- notoBytes
+        (latin, _) <- realLatinFonts
+        punctuation <- BS.readFile "test/fixtures/unicode-fonts/NotoSansJP-subset.otf"
+        emoji <- BS.readFile "test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
+        let fontStyle =
+              "\n[fonts.body]\nja = 'fonts/body.otf'\n"
+                <> "unicode-fonts = [{match = ['emoji'], font = 'fonts/emoji.ttf'},"
+                <> " {match = ['gc=P'], font = 'fonts/punctuation.otf'},"
+                <> " {match = ['gc=Nd', 'char=A'], font = 'fonts/latin.otf'}]\n"
+            files = [("fonts/body.otf", noto), ("fonts/punctuation.otf", punctuation), ("fonts/latin.otf", latin), ("fonts/emoji.ttf", emoji)]
+            cases =
+              [("NotoSerifJP", "海"), ("NotoSansJP", "、"), ("SourceSansPro", "A"), ("SourceSansPro", "1")]
+                <> [("NotoEmoji", t) | t <- ["😀", "1️⃣", "❤️", "🇯🇵", "👩\x200d\&👩\x200d\&👧\x200d\&👦", "👍🏽"]]
+        forM_ [horizontalStyle, pdfStyle] $ \style ->
+          withSystemTempDirectory "golem-font-composition" $ \tmp -> do
+            let source = "海、A1😀1️⃣❤️🇯🇵👩\x200d\&👩\x200d\&👧\x200d\&👦\n\n```\n👍🏽\n```\n"
+            writeProject tmp (miniManifest <> "\n[targets.pdf-screen]\n") (style <> fontStyle) source files
+            r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetPdfScreen], optProfile = Prod}
+            assertEqual "no errors" [] (filter isError (brDiagnostics r))
+            let paths = filter (".pdf" `isSuffixOf`) (brWritten r)
+            length paths @?= 2
+            forM_ paths $ \path -> do
+              pdf <- BS.readFile path
+              resources <- fontResources pdf
+              forM_ cases $ \(name, cluster) ->
+                assertBool
+                  (show (path, name, cluster))
+                  (any (\(_, dict, cmap) -> name `BS.isInfixOf` dict && cluster `elem` Map.elems (toUnicodeEntries [cmap])) resources),
+      testCase "root ADR 0550 I2: changing the display name leaves the selected PDF fonts and glyphs identical" $ do
+        noto <- notoBytes
+        punctuation <- BS.readFile "test/fixtures/unicode-fonts/NotoSansJP-subset.otf"
+        let style name =
+              horizontalStyle
+                <> "\n[fonts.body]\nja = 'fonts/body.otf'\n"
+                <> "\n[fonts.inherited]\n"
+                <> TE.encodeUtf8 ("display-name = '" <> name <> "'\n")
+                <> TE.encodeUtf8 "unicode-fonts = [{match = ['char=？'], font = 'fonts/punctuation.otf'}]\n"
+                <> "\n[paragraph-styles.body]\nfont = 'inherited'\n"
+            draw name = do
+              pdf <- miniPdf golemFontProvider False (style name) "海？\n" [("fonts/body.otf", noto), ("fonts/punctuation.otf", punctuation)]
+              fonts <- fontResources pdf
+              glyphs <- drawnGlyphs . BS.concat <$> inflateAll pdf
+              pure (fonts, map (\g -> (dFont g, dGlyph g)) glyphs)
+        before <- draw "本文"
+        afterRename <- draw "本文明朝と約物"
+        assertBool "draws two glyphs using two fonts" (length (snd before) == 2 && length (fst before) == 2)
+        afterRename @?= before,
+      testCase "root ADR 0549 I1, I2: a literal fullwidth question mark does not affect its ASCII counterpart" $ do
+        noto <- notoBytes
+        punctuation <- BS.readFile "test/fixtures/unicode-fonts/NotoSansJP-subset.otf"
+        let style =
+              horizontalStyle
+                <> "\n[fonts.body]\nja = 'fonts/body.otf'\n"
+                <> TE.encodeUtf8 "unicode-fonts = [{match = ['char=？'], font = 'fonts/punctuation.otf'}]\n"
+        pdf <- miniPdf golemFontProvider False style "海？浜?海？\n" [("fonts/body.otf", noto), ("fonts/punctuation.otf", punctuation)]
+        content <- BS.concat <$> inflateAll pdf
+        resources <- fontResources pdf
+        let byResource = Map.fromList [(name, (dict, toUnicodeEntries [cmap])) | (name, dict, cmap) <- resources]
+            fontAndText :: [(BS.ByteString, T.Text)]
+            fontAndText =
+              [ (if "NotoSansJP" `BS.isInfixOf` dict then "alternate" else "body", cluster)
+              | g <- drawnGlyphs content,
+                Just (dict, cmap) <- [Map.lookup (dFont g) byResource],
+                Just cluster <- [Map.lookup (dGlyph g) cmap]
+              ]
+        fontAndText @?= [("body", "海"), ("alternate", "？"), ("body", "浜"), ("body", "?"), ("body", "海"), ("alternate", "？")],
+      testCase "root ADR 0549 I3, A2: fallback draws covered text and reports one missing emoji cluster" $ do
+        noto <- notoBytes
+        (latin, _) <- realLatinFonts
+        let style =
+              horizontalStyle
+                <> "\n[fonts.body]\nja = 'fonts/body.otf'\n"
+                <> TE.encodeUtf8 "unicode-fonts = [{match = ['char=海', 'emoji'], font = 'fonts/latin.otf'}]\n"
+        withSystemTempDirectory "golem-font-fallback" $ \tmp -> do
+          writeProject tmp miniManifest style "海👩\x200d\&👩\x200d\&👧\x200d\&👦\n" [("fonts/body.otf", noto), ("fonts/latin.otf", latin)]
+          let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+              missing r = [(sev, cp, n) | (sev, cp, n, _) <- g08100 r]
+          dev <- build opts
+          missing dev @?= [(Warning, "U+1F469", 1)]
+          assertBool "dev writes the PDF" (any (".pdf" `isSuffixOf`) (brWritten dev))
+          prod <- build opts {optProfile = Prod}
+          missing prod @?= [(Error, "U+1F469", 1)]
+          brWritten prod @?= []
+          checked <- preflight (defaultPreflightOptions tmp)
+          [ (lookup "code-point" (diagFacts d), lookup "count" (diagFacts d))
+            | d <- prDiagnostics checked,
+              diagCode d == DiagnosticCode "G09002"
+            ]
+            @?= [(Just (FactText "U+1F469"), Just (FactInt 1))],
       testCase "with real fonts: subset OpenType fonts, ToUnicode, deterministic and parallel-safe" $ do
         a <- buildRealPdf True
         b <- buildRealPdf False

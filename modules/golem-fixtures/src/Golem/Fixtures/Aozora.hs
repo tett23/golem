@@ -19,7 +19,7 @@ foot of the line (地付き) as [fill] where it is, and a line raised N
 characters from the foot (地からN字上げ) as [fill] there and [aki Nzw] at
 the end of the line, on a line and over lines (root ADR 0491).
 -}
-module Golem.Fixtures.Aozora (AozoraMode (..), convertAozora, convertAozoraWith) where
+module Golem.Fixtures.Aozora (AozoraMode (..), convertAozora, convertAozoraWith, AozoraError (..), importAozora) where
 
 import Control.Applicative ((<|>))
 import Data.Char (chr, isAlphaNum, isAscii, isHexDigit)
@@ -497,3 +497,107 @@ takeTarget n = go [] ""
     go taken got out
       | length got < n, (t@(_, p) : out') <- out = go (t : taken) (p ++ got) out'
       | otherwise = (taken, got, out)
+
+-- | A rejected source construct, with its one-based line and column.
+data AozoraError = AozoraError !Int !Int !Text
+  deriving stock (Eq, Show)
+
+data ImportLine = ImportText !Text | ImportBlock !Text | ImportBlank
+
+data ImportAtom = ImportChar !Char | ImportInline !Text
+
+-- | Import a manuscript without discarding unsupported annotations.
+importAozora :: AozoraMode -> Text -> Either AozoraError Text
+importAozora mode source = do
+  let numbered = zip [1 ..] (T.lines (T.replace "\r" "\n" (T.replace "\r\n" "\n" source)))
+      manuscript = skipNotationKey numbered
+  parsed <- traverse (uncurry importLine) manuscript
+  let blocks = importBlocks mode parsed
+  pure (if null blocks then "" else T.intercalate "\n\n" blocks <> "\n")
+  where
+    -- The optional Aozora notation key is metadata, between dashed lines.
+    skipNotationKey lines' = case break (isDash . snd) lines' of
+      (title, _ : (_, key) : rest)
+        | "【テキスト中に現れる記号について】" `T.isPrefixOf` T.strip key,
+          (_, _ : body) <- break (isDash . snd) rest ->
+            title <> body
+      _ -> lines'
+    isDash t = T.length t >= 7 && T.all (== '-') t
+
+importBlocks :: AozoraMode -> [ImportLine] -> [Text]
+importBlocks mode = go
+  where
+    go (ImportText first : rest) =
+      let (body, remaining) = span isText rest
+          lines' = first : [t | ImportText t <- body]
+          paragraph = case mode of
+            Prose -> T.intercalate " " lines'
+            Verse -> "@style verse\n" <> T.intercalate "\\\n" (map ("  " <>) lines')
+       in paragraph : go remaining
+    go (ImportBlock b : rest) = b : go rest
+    go (ImportBlank : rest) = go rest
+    go [] = []
+    isText (ImportText _) = True
+    isText _ = False
+
+importLine :: Int -> Text -> Either AozoraError ImportLine
+importLine line source
+  | T.null (T.strip source) = Right ImportBlank
+  | T.strip source == "［＃改ページ］" = Right (ImportBlock "@page-break")
+  | (target, note) <- break ('［' ==) input,
+    Just (text, level) <- heading note,
+    Just (inside, "") <- upToBracket "［＃" note,
+    "見出し" `T.isSuffixOf` T.pack inside,
+    target == text =
+      Right (ImportBlock ("@nonumber\n" <> T.replicate level "#" <> " " <> escapeImportLine (T.pack text)))
+  | otherwise = ImportText <$> scan 1 [] input
+  where
+    input = T.unpack source
+    rejected column = Left . AozoraError line column
+    scan _ out [] = Right (T.concat (map render (reverse out)))
+    scan n out chars@(c : rest)
+      | c == '｜' =
+          case break (== '《') rest of
+            (base@(_ : _), '《' : after) | all ordinary base -> ruby n out base (length base + 2) after
+            _ -> rejected n "ルビの親文字の終わりに《がありません"
+      | c == '《' =
+          case out of
+            ImportChar baseStart : _
+              | charClass baseStart /= Other ->
+                  let (base, kept) = span (sameClass (charClass baseStart)) out
+                   in ruby n kept (reverse [x | ImportChar x <- base]) 1 rest
+            _ -> rejected n "ルビの親文字がありません"
+      | '※' : '［' : '＃' : _ <- chars = rejected n "外字の注記には対応していません"
+      | "［＃" `isPrefixOf` chars =
+          case extendedMark chars of
+            Just ((Kenten shape, target), remaining)
+              | not (null target),
+                let (base, kept) = splitAt (length target) out,
+                baseChars base == Just (reverse target) ->
+                  let label = maybe "[kenten: " (\name -> "[kenten shape=" <> T.pack name <> ": ") shape
+                      mark = label <> escapeImportLine (T.pack target) <> "]"
+                   in scan (n + length chars - length remaining) (ImportInline mark : kept) remaining
+            _ -> rejected n "対応しない青空文庫の注記です"
+      | c == '》' = rejected n "対応する《がありません"
+      | c < ' ' && c /= '\t' = rejected n "原稿に制御文字があります"
+      | otherwise = scan (n + 1) (ImportChar c : out) rest
+    ruby n out base prefix after =
+      case break (== '》') after of
+        (reading@(_ : _), '》' : rest)
+          | all ordinary reading ->
+              let markup = "[ruby " <> T.pack (readingArg reading) <> ": " <> escapeImportLine (T.pack base) <> "]"
+               in scan (n + prefix + length reading + 1) (ImportInline markup : out) rest
+        _ -> rejected n "ルビの読みが空か、》で閉じていません"
+    sameClass k (ImportChar c) = k == charClass c
+    sameClass _ (ImportInline _) = False
+    baseChars = traverse (\case ImportChar c -> Just c; ImportInline _ -> Nothing)
+    render (ImportChar c) = escapeImportLine (T.singleton c)
+    render (ImportInline t) = t
+    ordinary c = c `notElem` ("｜《》［］\0\1" :: String)
+
+-- | Escape prose and slot punctuation before assembly into the output.
+escapeImportLine :: Text -> Text
+escapeImportLine = T.concatMap $ \c ->
+  if c `elem` ("\\[]|#%@-+=*!<>. \t" :: String)
+    then T.pack ['\\', c]
+    else T.singleton c

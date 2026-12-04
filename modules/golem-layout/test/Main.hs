@@ -1460,6 +1460,29 @@ characterFeatureTests =
       [(bcText c, bcEdgeEnd c) | Box _ c <- compose anyPair "あ」"] @?= [("あ", 0), ("」", 0)]
       [(bcText c, bcEdgeEnd c) | Box _ c <- compose anyPair "「あ"] @?= [("「", 0), ("あ", 0)]
       [(bcText c, bcEdgeEnd c) | Box _ c <- compose anyPair "あ、い"] @?= [("あ", 0), ("、", 0), ("い", 0)],
+    testCase "root ADR 0551 I1, I3, A1: the written signed amount replaces just one pair" $ do
+      let pairs = kernEnv {ceKern = \_ _ _ -> -(1 / 10)}
+          measure e xs =
+            [ (bcText c, off)
+            | l <- brLines (breakParagraph defaultParams (const (6 * fs)) (fst (composeInlines e xs))),
+              (Box _ c, off) <- placeLine l,
+              not (T.null (bcText c))
+            ]
+      forM_ [False, True] $ \vertical -> do
+        let env = pairs {ceVertical = vertical}
+        measure env [sp0 "あいうえ"] @?= zip ["あ", "い", "う", "え"] [0, fs - tenth, 2 * (fs - tenth), 3 * (fs - tenth)]
+        forM_ [-tenth, 0, tenth] $ \delta -> do
+          let q = toRational (unSp delta) / toRational (unSp fs)
+          measure env [sp0 "あい", Kern sp q, sp0 "うえ"] @?= zip ["あ", "い", "う", "え"] [0, fs - tenth, 2 * fs - tenth + delta, 3 * fs - 2 * tenth + delta],
+    testCase "root ADR 0551 I2, I3: styled neighbours stay on one line" $ do
+      let env = (defaultComposeEnv fs) {ceRestyle = \lk _ -> lk {lkSize = fs * 2}}
+          itemList = fst (composeInlines env [sp0 "あい", CharStyle sp "large" [Kern sp (1 / 2), sp0 "う"], sp0 "え"])
+          texts width =
+            [ T.concat [bcText c | Box _ c <- lineItems l]
+            | l <- brLines (breakParagraph defaultParams (const width) itemList)
+            ]
+      texts (6 * fs) @?= ["あいうえ"]
+      assertBool "the manual boundary cannot be broken" ("いう" `T.isInfixOf` T.unwords (texts (4 * fs))),
     testCase "a pair of different looks is not kerned" $ do
       let env = kernEnv {ceRestyle = \lk _ -> lk {lkColor = Just "red"}}
       [(w, bcEdgeEnd c) | Box w c <- fst (composeInlines env [sp0 "あ", Color sp "red" [sp0 "い"]])] @?= [(fs, 0), (fs, 0)],

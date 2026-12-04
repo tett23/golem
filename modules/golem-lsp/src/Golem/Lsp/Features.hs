@@ -7,21 +7,22 @@ line past the document or a column inside a character has no offset
 module Golem.Lsp.Features
   ( Location (..),
     definition,
+    typeDefinition,
     references,
     RenameError (..),
     renameMessage,
-    renameLabel,
-    renameLayoutValue,
-    renameEmet,
-    renameVariable,
-    renameAlias,
+    RenameTarget (..),
+    resolveRename,
+    resolveProjectTarget,
     emetTextOf,
     Completion (..),
     cmpLabel,
     cmpKind,
     cmpDocumentation,
+    cmpDetail,
     cmpSnippet,
     rubyEdit,
+    emetUnusedPatternEdits,
     CompletionKind (..),
     completions,
     tomlFileCompletions,
@@ -43,11 +44,11 @@ module Golem.Lsp.Features
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM_, guard, unless, when)
+import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Either (fromRight, rights)
-import Data.List (nub, sortOn)
+import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
@@ -56,8 +57,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet (Export (..), Kind (..), Program, formatEmet, programExports, programModules)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
-import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetHover, emetLocalHover)
+import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
+import Golem.Emet.Lint (unusedPatternVariables)
 import Golem.Emet.Rename qualified as R
+import Golem.Emet.Syntax (Loc (Loc))
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
@@ -67,7 +70,7 @@ import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
 import Golem.Fmt (FormatResult (..), formatWith)
-import Golem.Lsp.Toml (Context (..), Quote (..), contextAt, definedPaths)
+import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST
@@ -79,12 +82,18 @@ import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Local (LocalStyles (..), StyleKind (..), charStyleKeys, layoutValueNames, noLocalStyles, paraStyleKeys, regexStyleKeys)
 import Golem.Project.Style.Read (alignValues, lineBreaksValues)
-import Golem.Project.Style.Resolve (layoutValueSites)
+import Golem.Project.Style.Resolve
+  ( layoutValueSites,
+    validStyleName,
+  )
 import Golem.Project.Style.Schema (styleSchema)
-import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, titleFormatSites)
+import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
+import Toml qualified
+import Toml.Syntax.Lexer qualified as TL
+import Toml.Syntax.Position qualified as TP
 
 -- ------------------------------------------------------------------ positions
 
@@ -130,6 +139,7 @@ data Location = Location {locPath :: !FilePath, locStart :: !Int, locEnd :: !Int
 data Occurrence
   = OccImport Text -- the path of @import
   | OccVar (Maybe Text) Text -- namespace, variable
+  | OccSettingRef Namespace Text
   | OccLabelDef Text
   | OccLabelRef Text
   | OccExpr (Located Expr)
@@ -196,7 +206,8 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
         | Right site <- [importSite bsp args],
           ListedName n nsp a asp <- importNames site
         ]
-    block (Located sp b) = case b of
+    block (Located sp b) = blockWithStyle False (Located sp b)
+    blockWithStyle lineStyle (Located sp b) = case b of
       Paragraph is -> concatMap inline is
       Heading _ is -> concatMap inline is
       BulletList items -> concatMap (concatMap block) items
@@ -204,15 +215,25 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       DefList gs -> concatMap (\g -> concatMap (concatMap inline) (dgTerms g) <> concatMap (concatMap block) (dgDefs g)) gs
       Table _ h rows -> concatMap (concatMap inline) h <> concatMap (concatMap (concatMap inline)) rows
       SetVar (Located vsp v) e -> (vsp, OccVar Nothing v) : expr e
-      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand sp name args <> concatMap block body
-      Attributed cs t -> concatMap block cs <> maybe [] block t
+      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> concatMap block body
+      Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
       _ -> []
-    blockCommand importSp name args = case (name, args) of
+    tailsAfter [] _ = []
+    tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
+    styleFor (rest, target) = isSinglePath (rest <> maybe [] pure target)
+    isSinglePath [Located _ (BlockCommand (Located nsp "path") _ _)] = builtinAt BlockSpace "path" nsp
+    isSinglePath _ = False
+    blockCommand lineStyle importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("import", Located asp (Positional (StringLit p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("label", Located asp (Positional (Word l)) : _) -> [(asp, OccLabelDef l)]
-      ("style", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "style" importSp -> [(asp, OccStyleRef ParagraphKind n)]
+      ("style", [Located asp (Positional (Word n))])
+        | builtinAt BlockSpace "style" importSp ->
+            [(asp, if lineStyle then OccSettingRef LineStyles n else OccStyleRef ParagraphKind n)]
+      ("frame", Located asp (Positional (Word n)) : _) | builtinAt BlockSpace "frame" importSp -> [(asp, OccSettingRef Frames n)]
+      ("master", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "master" importSp -> [(asp, OccSettingRef Masters n)]
+      ("table-style", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "table-style" importSp -> [(asp, OccSettingRef TableStyles n)]
       -- a regex style names a paragraph style and a character style (docs/adr ADR 0015)
       ("style-def", Located _ (Positional (Word "regex")) : Located nsp (Positional (Word n)) : rest) ->
         (nsp, OccStyleRef ParagraphKind n) : [(vsp, OccStyleRef CharacterKind v) | Located vsp (Keyword (Located _ "style") (Word v)) <- rest]
@@ -229,6 +250,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                  (n, Located asp (Positional (Word l)) : _)
                    | n `elem` labelCommands -> [(asp, OccLabelRef l)] <> [(sp, OccPageRef l) | n == "ref-page"]
                  ("style", [Located asp (Positional (Word n))]) -> [(asp, OccStyleRef CharacterKind n)]
+                 ("color", [Located asp (Positional (Word n))]) -> [(asp, OccSettingRef Swatches n)]
                  -- the label of a note, its value at the end of the argument (root ADR 0422)
                  (n, _)
                    | n `elem` noteCommands ->
@@ -252,6 +274,7 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       _ -> []
     expr (Located sp e) = case e of
       EVar [v] -> [(sp, OccVar Nothing v)]
+      EVar ("vars" : _ : _) -> []
       EVar (ns : v : _) -> [(sp, OccVar (Just ns) v)]
       EArray es -> concatMap expr es
       EHash kvs -> concatMap (expr . snd) kvs
@@ -367,10 +390,263 @@ allSources ws =
 loc :: Source -> SrcSpan -> Location
 loc s sp = Location (srcPath s) (spanStart sp) (spanEnd sp)
 
+-- ------------------------------------------------------------------ project names
+
+data ProjectName
+  = StyleName !Namespace !Text
+  | ManifestName ![Text]
+  | LayoutName !Text !Text
+  deriving stock (Eq, Show)
+
+data ProjectSite = ProjectSite
+  { psKey :: !ProjectName,
+    psLocation :: !Location,
+    psDeclaration :: !Bool,
+    psQuote :: !(Maybe Quote)
+  }
+  deriving stock (Eq, Show)
+
+projectSettingSites :: Workspace -> [ProjectSite]
+projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap (fst . projectFormatSites "style.toml") (settingsFormats styleText)
+  where
+    styleText = fromMaybe "" (settingsText ws "style.toml")
+    styleNames = concatMap styleSite (nameSites styleText)
+    styleSite site = case (reverse ps, nameValue site) of
+      (n : parents, Nothing)
+        | Just (NNamed (Just ns) _) <- nodeAt styleSchema (reverse parents) >>= tableOf ->
+            [atName "style.toml" site (StyleName ns n) True]
+      (_, Just n)
+        | Just ns <- nodeAt styleSchema ps >>= referenceKind ->
+            [atName "style.toml" site (StyleName ns n) False]
+      _ -> []
+      where
+        ps = namePath site
+    referenceKind (NValue (LRef ns)) = Just ns
+    referenceKind (NArray node) = referenceKind node
+    referenceKind (NEither nodes) = listToMaybe (mapMaybe referenceKind nodes)
+    referenceKind _ = Nothing
+    manifestNames =
+      [ atName "manifest.toml" site (ManifestName (n : rest)) True
+      | site <- maybe [] nameSites (settingsText ws "manifest.toml"),
+        isNothing (nameValue site),
+        "vars" : n : rest <- [namePath site]
+      ]
+    layoutNames =
+      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing
+      | (k, n, start, end, def) <- layoutValueSites styleText
+      ]
+    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site))
+
+projectSourceSites :: Source -> [ProjectSite]
+projectSourceSites src
+  | not (srcInProject src) = []
+  | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs <> concatMap (fst . projectFormatSites (srcPath src)) (sourceFormats src)
+  where
+    fromOccurrence (sp, occ) = case occ of
+      OccStyleRef kind n | null (styleDefs src kind n) -> [styleRef sp (case kind of CharacterKind -> CharStyles; ParagraphKind -> ParaStyles) n]
+      OccSettingRef ns n -> [styleRef sp ns n]
+      _ -> []
+    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing
+      where
+        end = spanEnd sp
+        nameLocation = Location (srcPath src) (end - BS.length (TE.encodeUtf8 n)) end
+    manifestRefs
+      | "vars" `T.isInfixOf` srcText src = varRefs (C.withPositions (srcFile src) (srcCst src))
+      | otherwise = []
+    varRefs [] = []
+    varRefs (C.Positioned _ C.NVarExpr depth _ : rest) =
+      let (children, remaining) = span ((> depth) . C.posDepth) rest
+          identifiers = [(sp, n) | C.Positioned sp C.KIdent depth' (Just n) <- children, depth' == depth + 1]
+       in case identifiers of
+            (_, "vars") : names -> varParts [] names <> varRefs remaining
+            _ -> varRefs remaining
+    varRefs (_ : rest) = varRefs rest
+    varParts path parts = projectPathSites (srcPath src) path [(spanStart sp, n) | (sp, n) <- parts]
+
+projectPathSites :: FilePath -> [Text] -> [(Int, Text)] -> [ProjectSite]
+projectPathSites _ _ [] = []
+projectPathSites file path ((start, name) : rest) =
+  let key = path <> [name]
+      end = start + BS.length (TE.encodeUtf8 name)
+   in ProjectSite (ManifestName key) (Location file start end) False Nothing : projectPathSites file key rest
+
+type FormatSource = (Int, Text, [(RunningRef, Bool)])
+
+settingsFormats :: Text -> [FormatSource]
+settingsFormats text =
+  [ (start, raw, refs)
+  | (sp, refs) <- [(extent, rs) | (_, extent, rs) <- runningFormatSites (FileId 0) text] <> titleFormatSites (FileId 0) text,
+    let start = spanStart sp
+        tailText = TE.decodeUtf8Lenient (BS.drop start (TE.encodeUtf8 text))
+        raw = case TL.scanToken TL.ValueContext (TP.Located TP.startPos tailText) of
+          Right (_, TP.Located _ rest) -> T.take (T.length tailText - T.length rest) tailText
+          Left _ -> ""
+  ]
+
+sourceFormats :: Source -> [FormatSource]
+sourceFormats src =
+  [ (start, raw, [(r, q) | FormatRef r q <- parts])
+  | (sp, _, value) <- styleDefTitleFormats (srcAst src),
+    let start = spanStart sp
+        raw = TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop start (TE.encodeUtf8 (srcText src)))),
+    Right parts <- [parseTitleFormat value]
+  ]
+
+{- | Use the parsed slots to restrict edits to actual references. If an
+escape hides a spelling, block renames of every segment of that slot.
+-}
+projectFormatSites :: FilePath -> FormatSource -> ([ProjectSite], [[Text]])
+projectFormatSites file (start, raw, refs) = foldMap sitesFor (nub projectRefs)
+  where
+    projectRefs = [(names, optional) | (RefProjectVar names, optional) <- refs]
+    sitesFor ref@(names, optional)
+      | length positions == length (filter (== ref) projectRefs) =
+          (concatMap (projectPathSites file [] . segments names . (start +)) positions, [])
+      | otherwise = ([], [names])
+      where
+        token = "vars." <> T.intercalate "." names <> if optional then "?" else ""
+        positions = map (+ 5) (formatSlotOffsets token raw)
+    segments [] _ = []
+    segments (n : ns) at' = (at', n) : segments ns (at' + BS.length (TE.encodeUtf8 n) + 1)
+
+projectSites :: Workspace -> [ProjectSite]
+projectSites ws = projectSettingSites ws <> concatMap projectSourceSites (allSources ws) <> layoutSourceSites ws
+
+layoutSourceSites :: Workspace -> [ProjectSite]
+layoutSourceSites ws =
+  [ ProjectSite (LayoutName k n) at' def Nothing
+  | text <- maybe [] pure (settingsText ws "style.toml"),
+    not (null (layoutValueSites text)),
+    (k, n, at', def) <- layoutSites ws text,
+    locPath at' /= "style.toml"
+  ]
+
+projectSiteAt :: Workspace -> FilePath -> Int -> Maybe ProjectSite
+projectSiteAt ws path off =
+  listToMaybe [s | s <- relevant, let l = psLocation s, locPath l == path, locStart l <= off, off < locEnd l]
+  where
+    relevant
+      | path == "manifest.toml" || path == "style.toml" = projectSettingSites ws
+      | otherwise = maybe [] projectSourceSites (sourceOf ws path) <> layoutSourceSites ws
+
+projectDefinitions :: Workspace -> ProjectName -> [Location]
+projectDefinitions ws key =
+  take 1 [psLocation s | s <- projectSettingSites ws, psDeclaration s, psKey s == key]
+
+projectNameHover :: Workspace -> ProjectName -> Maybe Text
+projectNameHover ws key = do
+  guard (not (null (projectDefinitions ws key)))
+  case key of
+    StyleName ns n -> Just (n <> " :: " <> namespaceType ns <> display ns n)
+    ManifestName path -> do
+      value <- valueAt path (projectVarsOf ws)
+      Just (T.intercalate "." path <> " :: " <> typeName value)
+    LayoutName kind n -> Just (n <> " :: " <> case kind of "length" -> "長さ"; "aki" -> "アキ量"; _ -> "個数")
+  where
+    display FontRoles n = maybe "" (\v -> "（" <> v <> "）") $ do
+      text <- settingsText ws "style.toml"
+      listToMaybe [v | site <- nameSites text, namePath site == ["fonts", n, "display-name"], Just v <- [nameValue site], validFontDisplayName v]
+    display _ _ = ""
+    namespaceType = \case
+      FontRoles -> "フォント役割"
+      Swatches -> "色見本"
+      CharStyles -> "文字スタイル"
+      ParaStyles -> "段落スタイル"
+      AkiSets -> "アキ量のセット"
+      Masters -> "マスター"
+      Frames -> "フレーム"
+      LineStyles -> "線のスタイル"
+      Paths -> "パス"
+      TableStyles -> "表のスタイル"
+    valueAt [n] table = Map.lookup n table
+    valueAt (n : rest) table = case Map.lookup n table of
+      Just (VHash nested) -> valueAt rest nested
+      _ -> Nothing
+    valueAt [] _ = Nothing
+
+-- | Rename only sites bound to the selected declaration, preserving their spelling form.
+resolveProjectTarget :: Workspace -> FilePath -> Int -> Either RenameError RenameTarget
+resolveProjectTarget ws path off = do
+  site <- maybe (Left NotAProjectName) Right (projectSiteAt ws path off)
+  case psKey site of
+    LayoutName {} -> maybe (Left NotAProjectName) (\t -> resolveLayoutTarget ws t path off) (settingsText ws "style.toml")
+    key -> do
+      when (null (projectDefinitions ws key)) (Left NotAProjectName)
+      pure (RenameTarget (psLocation site) (nameOf key) (rename key))
+  where
+    nameOf (StyleName _ n) = n
+    nameOf (ManifestName keys) = last keys
+    nameOf (LayoutName _ n) = n
+    rename key new = do
+      let sites = projectSites ws
+          target = filter ((== key) . psKey) sites
+      validateSource key
+      newKey <- renamed new key
+      forM_ [key, newKey] $ \case
+        ManifestName names -> forM_ uncertainFormats $ \(file, refs) ->
+          when (any (isPrefixOf names) refs) (Left (ProjectNameUnclear file))
+        _ -> pure ()
+      if key == newKey
+        then Right []
+        else do
+          when (any ((== newKey) . psKey) sites || shadowed target newKey) (Left (ProjectNameTaken new))
+          nub <$> mapM (edit new) target
+    uncertainFormats =
+      ("style.toml", concatMap (snd . projectFormatSites "style.toml") (maybe [] settingsFormats (settingsText ws "style.toml")))
+        : [(srcPath src, concatMap (snd . projectFormatSites (srcPath src)) (sourceFormats src)) | src <- allSources ws, srcInProject src]
+    renamed new (StyleName ns n)
+      | elem n (reserved ns) || elem new (reserved ns) = Left (ProjectNameTaken new)
+      | ns `elem` [CharStyles, ParaStyles, Frames, LineStyles, Paths, TableStyles] && not (validStyleName new) = Left (InvalidProjectName new)
+      | otherwise = Right (StyleName ns new)
+    renamed new key@(ManifestName ks)
+      | validSource new key = Right (ManifestName (init ks <> [new]))
+      | otherwise = Left (InvalidProjectName new)
+    renamed _ LayoutName {} = Left NotAProjectName
+    reserved FontRoles = ["body"]
+    reserved ns = builtinNames ns
+    validateSource key = do
+      let settings = case key of ManifestName {} -> "manifest.toml"; _ -> "style.toml"
+      case settingsText ws settings >>= either (const Nothing) Just . Toml.parse of
+        Nothing -> Left (ProjectNameUnclear settings)
+        Just _ -> pure ()
+      forM_ [s | s <- allSources ws, srcInProject s] $ \s -> do
+        let (_, _, ds) = parseAst (srcFile s) (srcText s)
+        when (hasErrors ds) (Left (ProjectNameUnclear (srcPath s)))
+    shadowed target (StyleName ns n)
+      | Just kind <- kindOf ns =
+          any (\s -> elem (srcPath s) paths && not (null (styleDefs s kind n))) (allSources ws)
+      where
+        paths = map (locPath . psLocation) target
+    shadowed _ _ = False
+    kindOf CharStyles = Just CharacterKind
+    kindOf ParaStyles = Just ParagraphKind
+    kindOf _ = Nothing
+    edit new s = case psQuote s of
+      _ | T.null new || T.any isControl new -> Left (InvalidProjectName new)
+      Nothing | validSource new (psKey s) -> Right (psLocation s, new)
+      Nothing -> Left (InvalidProjectName new)
+      Just Basic -> Right (psLocation s, escaped new)
+      Just Literal | not (T.any (== '\'') new) -> Right (psLocation s, new)
+      Just Literal -> Left (InvalidProjectName new)
+      Just Bare | T.all bare new -> Right (psLocation s, new)
+      Just Bare -> Right (psLocation s, "\"" <> escaped new <> "\"")
+    validSource new (ManifestName _) = case T.uncons new of
+      Just (first, rest) -> exprNameStart first && T.all (\c -> exprNameStart c || isDigit c) rest
+      Nothing -> False
+    validSource new _ = T.all bare new
+    exprNameStart c = isAsciiLower c || isAsciiUpper c || c == '_'
+    bare c = isAsciiLower c || isAsciiUpper c || isDigit c || c == '_' || c == '-'
+    escaped = T.concatMap (\case '"' -> "\\\""; '\\' -> "\\\\"; c -> T.singleton c)
+
 -- ------------------------------------------------------------------ definition
 
 definition :: Workspace -> FilePath -> Int -> [Location]
-definition ws path off = case sourceOf ws path of
+definition ws path off
+  | Just site <- projectSiteAt ws path off = projectDefinitions ws (psKey site)
+  | otherwise = ordinaryDefinition ws path off
+
+ordinaryDefinition :: Workspace -> FilePath -> Int -> [Location]
+ordinaryDefinition ws path off = case sourceOf ws path of
   -- a name in a .emet: its declaration in the file or an import (docs/adr/0162)
   Nothing -> [Location p s e | Just text <- [emetText ws path], Just prog <- [programOf ws], Just (p, s, e) <- [emetDefinition prog path text off]]
   Just src | Just e <- occurrenceAt src off >>= occurrenceExport ws src . snd -> [exportLocation e]
@@ -411,6 +687,29 @@ definition ws path off = case sourceOf ws path of
           (d, sp) <- usageDefined (erUsage tr),
           d == n
         ]
+
+{- | The declarations of a name's types in .emet or at its manuscript call
+(root ADR 0554). A call's argument text is not part of its name.
+-}
+typeDefinition :: Workspace -> FilePath -> Int -> [Location]
+typeDefinition ws path off = fromMaybe [] $ do
+  prog <- programOf ws
+  pure (nub (map (\(p, s, e) -> Location p s e) (locations prog)))
+  where
+    locations prog = case sourceOf ws path of
+      Nothing -> maybe [] (\text -> emetTypeDefinitions prog path text off) (emetText ws path)
+      Just src ->
+        concat
+          [ emetFunctionTypeDefinitions prog (exPath e) (exFunction e)
+          | (sp, occ) <- occurrencesOf src,
+            spanStart sp <= off,
+            Just end <- [callNameEnd sp occ],
+            off < end,
+            Just e <- [occurrenceExport ws src occ]
+          ]
+    callNameEnd sp (OccFunction q) = Just (spanStart sp + BS.length (TE.encodeUtf8 q))
+    callNameEnd sp (OccCommand _ _) = Just (spanEnd sp)
+    callNameEnd _ _ = Nothing
 
 styleDefs :: Source -> StyleKind -> Text -> [Location]
 styleDefs src k n = take 1 [loc src sp | (sp, OccStyleDef k' n') <- occurrencesOf src, k' == k, n' == n]
@@ -470,6 +769,10 @@ data RenameError
   = NotALabel
   | LabelExists Text
   | InvalidName Text
+  | NotAProjectName
+  | ProjectNameTaken Text
+  | ProjectNameUnclear FilePath
+  | InvalidProjectName Text
   | NotALayoutValue
   | LayoutValueExists Text
   | InvalidLayoutValue Text
@@ -497,6 +800,11 @@ data RenameError
     InvalidAlias Text
   | -- | a new alias that is a command of the language or of a plugin, or a name the file lists
     AliasTaken Text
+  | NotANamespace
+  | InvalidNamespace Text
+  | NamespaceTaken FilePath Text
+  | UnresolvedNamespace FilePath Text
+  | UnclearNamespaceFormat FilePath Text
   deriving stock (Eq, Show)
 
 -- | The message of an error of renaming, as the editor shows it.
@@ -505,6 +813,10 @@ renameMessage = \case
   NotALabel -> "ラベルの上で名前を変更してください"
   LabelExists l -> "すでにあるラベルの名前です: " <> l
   InvalidName l -> "ラベルに使えない名前です: " <> l
+  NotAProjectName -> "プロジェクトが定義する名前の上で名前を変更してください"
+  ProjectNameTaken n -> "同じ名前空間で使われている名前です: " <> n
+  ProjectNameUnclear p -> T.pack p <> " の編集中の名前を検証できないため、名前を変えられません"
+  InvalidProjectName n -> "この位置に書けない名前です: " <> n
   NotALayoutValue -> "組版用の値の名前の上で名前を変更してください"
   LayoutValueExists l -> "すでにある組版用の値の名前です: " <> l
   InvalidLayoutValue l -> "組版用の値に使えない名前です: " <> l
@@ -531,35 +843,92 @@ renameMessage = \case
   NotAnAlias -> "別名の上で名前を変更してください"
   InvalidAlias n -> "別名の形が不正です: " <> n
   AliasTaken n -> "組み込みのコマンド、プラグインのコマンド、そのファイルが取り込んだ名前と重なります: " <> n
+  NotANamespace -> "@import の名前空間の上で名前を変更してください"
+  InvalidNamespace n -> "名前空間の形が不正です: " <> n
+  NamespaceTaken p n -> T.pack p <> " に同じ名前の名前空間があります: " <> n
+  UnresolvedNamespace p n -> T.pack p <> " で名前空間の参照先を確定できません: " <> n
+  UnclearNamespaceFormat p n -> T.pack p <> " の書式で名前空間の参照先か位置を確定できません: " <> n
+
+-- | The exact written name and the edits for its resolved symbol.
+data RenameTarget = RenameTarget
+  { renameLocation :: !Location,
+    renamePlaceholder :: !Text,
+    runRename :: Text -> Either RenameError [(Location, Text)]
+  }
+
+-- | Locate a single rename target for both LSP requests (root ADR 0553).
+resolveRename :: Workspace -> Maybe Text -> Maybe Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveRename ws manifest style path off
+  | isEmet path = do
+      target <- resolveEmetTarget ws manifest path off
+      inside (EmetRename R.RenameNotAName) target
+  | Left NotAProjectName <- projectTarget = legacy
+  | otherwise = projectTarget
+  where
+    projectTarget = resolveProjectTarget active path off
+    active = ws {wsOverlay = foldr addSetting (wsOverlay ws) [("manifest.toml", manifest), ("style.toml", style)]}
+    addSetting (p, text) overlay = maybe overlay (\raw -> Map.insert p raw overlay) text
+    legacy =
+      case style of
+        Just t -> case resolveLayoutTarget ws t path off >>= inside NotALayoutValue of
+          Left NotALayoutValue | path /= "style.toml" -> manuscript
+          result -> result
+        Nothing -> manuscript
+    inside err target
+      | locStart name <= off && off < locEnd name = Right target
+      | otherwise = Left err
+      where
+        name = renameLocation target
+    manuscript = do
+      src <- maybe (Left NotALabel) Right (sourceOf ws path)
+      case namespaceAt src off of
+        Right (site, old, sp) -> pure (RenameTarget (loc src sp) old (renameNamespaceSite ws style src site old))
+        Left NotANamespace -> case resolveAliasTarget ws style src off >>= inside NotAnAlias of
+          Left NotAnAlias -> case variableTarget ws path off of
+            Left NotAVariable -> resolveLabelTarget ws path off >>= inside NotALabel
+            Left err -> Left err
+            Right (var, name, written) -> inside NotAVariable (RenameTarget name written (renameSetVariable ws style var))
+          result -> result
+        Left err -> Left err
 
 -- | Renames a label in its definition and every reference.
-renameLabel :: Workspace -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLabel ws path off new = case sourceOf ws path >>= \s -> snd <$> occurrenceAt s off of
-  Just (OccLabelRef l) -> go l
-  Just (OccLabelDef l) -> go l
-  _ -> Left NotALabel
+resolveLabelTarget :: Workspace -> FilePath -> Int -> Either RenameError RenameTarget
+resolveLabelTarget ws path off = do
+  src <- maybe (Left NotALabel) Right (sourceOf ws path)
+  (sp, occ) <- maybe (Left NotALabel) Right (occurrenceAt src off)
+  name <- case occ of
+    OccLabelDef l -> Right l
+    OccLabelRef l | not (null (labelDefs ws l)) -> Right l
+    _ -> Left NotALabel
+  pure (RenameTarget (loc src sp) name (rename name))
   where
-    go l
+    rename l new
       | T.null new || T.any (\c -> c == ' ' || c == ']' || c == '[' || c == '\n') new = Left (InvalidName new)
       | new /= l && not (null (labelDefs ws new)) = Left (LabelExists new)
       | otherwise = Right [(x, new) | x <- nub (labelDefs ws l <> labelRefs ws l)]
 
 -- | Rename one typed layout value in style.toml and loaded source files.
-renameLayoutValue :: Workspace -> Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameLayoutValue ws styleText path off new = case [(kind, name) | (kind, name, loc', _) <- sites, path == locPath loc', locStart loc' <= off, off <= locEnd loc'] of
-  [] -> Left NotALayoutValue
-  (kind, old) : _
-    | length [() | (_, name, _, True) <- sites, name == old] /= 1 -> Left NotALayoutValue
-    | not (valid new) -> Left (InvalidLayoutValue new)
-    | old /= new, new `elem` [name | (_, name, _, True) <- sites] -> Left (LayoutValueExists new)
-    | otherwise -> Right [(loc', new) | (kind', name, loc', _) <- sites, kind' == kind, name == old]
+resolveLayoutTarget :: Workspace -> Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveLayoutTarget ws styleText path off = case [(kind, name, l) | (kind, name, l, _) <- sites, path == locPath l, locStart l <= off, off <= locEnd l] of
+  (kind, name, l) : _
+    | length [() | (_, n, _, True) <- sites, n == name] == 1 ->
+        Right (RenameTarget l name (rename kind name))
+  _ -> Left NotALayoutValue
   where
-    style = fromRight defaultStyle (parseStyle (FileId 0) styleText)
-    styleSites = [(kind, name, Location "style.toml" start end, def) | (kind, name, start, end, def) <- layoutValueSites styleText]
-    sites = styleSites <> concatMap sourceSites [src | src <- allSources ws, srcInProject src]
+    sites = layoutSites ws styleText
+    rename kind old new
+      | not (valid new) = Left (InvalidLayoutValue new)
+      | old /= new, new `elem` [name | (_, name, _, True) <- sites] = Left (LayoutValueExists new)
+      | otherwise = Right [(l, new) | (kind', name, l, _) <- sites, kind' == kind, name == old]
     valid name = case T.uncons name of
       Just (first, rest) -> name `notElem` ["pt", "in", "mm", "Q", "H", "zw", "ベタ", "全角", "二分", "三分", "四分", "五分", "六分", "八分", "二分四分"] && isAsciiLower first && T.all (\c -> isAsciiLower c || isDigit c || c == '-') rest
       Nothing -> False
+
+layoutSites :: Workspace -> Text -> [(Text, Text, Location, Bool)]
+layoutSites ws styleText = styleSites <> concatMap sourceSites [src | src <- allSources ws, srcInProject src]
+  where
+    style = fromRight defaultStyle (parseStyle (FileId 0) styleText)
+    styleSites = [(kind, name, Location "style.toml" start end, def) | (kind, name, start, end, def) <- layoutValueSites styleText]
     sourceSites src = case srcAst src of
       File _ blocks -> concatMap (blockSites src) blocks
     blockSites src (Located _ block) = case block of
@@ -602,11 +971,16 @@ program, and for a function .gm calls by its name, the calls of .gm and
 the filters of [[filters]] in the text of manifest.toml given. The
 program is the one last checked; the texts are the editor's.
 -}
-renameEmet :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameEmet ws manifest path off new = do
+resolveEmetTarget :: Workspace -> Maybe Text -> FilePath -> Int -> Either RenameError RenameTarget
+resolveEmetTarget ws manifest path off = do
   prog <- maybe (Left (EmetRename R.RenameNotAName)) Right (lastProgramOf ws)
   let files = Map.fromList [(p, (m, fromMaybe t (emetText ws p))) | (p, (_, t, m)) <- Map.toList (programModules prog)]
-  r <- either (Left . EmetRename) Right (R.emetRename files path off new)
+  (start, end, name, rename) <- either (Left . EmetRename) Right (R.resolveEmetRename files path off)
+  pure (RenameTarget (Location path start end) name (emetEdits ws manifest prog rename))
+
+emetEdits :: Workspace -> Maybe Text -> Program -> (Text -> Either R.RenameError R.Renamed) -> Text -> Either RenameError [(Location, Text)]
+emetEdits ws manifest prog rename new = do
+  r <- either (Left . EmetRename) Right (rename new)
   let gmEdits = case R.rnExported r of
         Just (p, old, kind, hasString)
           | new /= old,
@@ -643,6 +1017,25 @@ renameEmet ws manifest path off new = do
 -- | The program of the last evaluation that checked the functions (docs/adr/0170).
 lastProgramOf :: Workspace -> Maybe Program
 lastProgramOf ws = programOf ws <|> wsLastFunctions ws
+
+{- | Quick fixes for E07102 in a checked snapshot (root ADR 0555). A rename
+must be safe and touch only the pattern binding, even if lint missed a use.
+-}
+emetUnusedPatternEdits :: Program -> FilePath -> Int -> Int -> [(Location, Text)]
+emetUnusedPatternEdits prog path start end =
+  [ (Location path s e, new)
+  | Just (_, _, modu) <- [Map.lookup path modules],
+    (name, Loc s e) <- unusedPatternVariables modu,
+    start < e,
+    (if start == end then s <= start else s < end),
+    let new = "_" <> name,
+    Right (_, _, _, renameAtBinding) <- [R.resolveEmetRename files path s],
+    Right rename <- [renameAtBinding new],
+    R.rnEdits rename == [(path, s, e)]
+  ]
+  where
+    modules = programModules prog
+    files = Map.map (\(_, text, modu) -> (modu, text)) modules
 
 -- | The text of a .emet: the editor's, or the one the last check read.
 emetTextOf :: Workspace -> FilePath -> Maybe Text
@@ -735,23 +1128,29 @@ data CompletionKind = CkCommand | CkConstant | CkLabel | CkPath | CkSwatch | CkC
 data Completion
   = Completion !Text !CompletionKind
   | Described !Text !CompletionKind !Text
+  | Detailed !Text !CompletionKind !Text
   | WithSnippet !Text !CompletionKind !Text
   deriving stock (Eq, Show)
 
 cmpLabel :: Completion -> Text
 cmpLabel (Completion n _) = n
 cmpLabel (Described n _ _) = n
+cmpLabel (Detailed n _ _) = n
 cmpLabel (WithSnippet n _ _) = n
 
 cmpKind :: Completion -> CompletionKind
 cmpKind (Completion _ k) = k
 cmpKind (Described _ k _) = k
+cmpKind (Detailed _ k _) = k
 cmpKind (WithSnippet _ k _) = k
 
 cmpDocumentation :: Completion -> Maybe Text
-cmpDocumentation (Completion _ _) = Nothing
 cmpDocumentation (Described _ _ doc) = Just doc
-cmpDocumentation WithSnippet {} = Nothing
+cmpDocumentation _ = Nothing
+
+cmpDetail :: Completion -> Maybe Text
+cmpDetail (Detailed _ _ detail) = Just detail
+cmpDetail _ = Nothing
 
 cmpSnippet :: Completion -> Maybe Text
 cmpSnippet (WithSnippet _ _ snippet) = Just snippet
@@ -809,7 +1208,10 @@ completions ws path off = case sourceOf ws path of
         open = activeBracket lineBefore
         lastOpen = fromMaybe "" open
         ws' = T.words lastOpen
-        style = maybe defaultStyle evStyle (wsEvaluated ws)
+        style =
+          fromMaybe (maybe defaultStyle evStyle (wsEvaluated ws)) $ do
+            edited <- Map.lookup "style.toml" (wsOverlay ws)
+            either (const Nothing) Just (parseStyle (FileId 0) edited)
         {- the styles of the file (docs/adr ADR 0014): of its evaluation, and
         of its @style-def lines while it does not evaluate -}
         local = maybe noLocalStyles erStyles (srcResult src)
@@ -884,7 +1286,8 @@ completions ws path off = case sourceOf ws path of
                                                   Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
                                                   -- the keys of [vars] and of its tables (docs/adr/0185)
                                                   Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
-                                                  Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- listedVarNames src]
+                                                  Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- visibleSetNames src off]
+                                                  Just [ns, _] -> [Completion n CkSettingKey | n <- namespacedSetNames ws src off ns]
                                                   Just _ -> []
                                                   _ -> case ws' of
                                                     [] -> commandsAnd commandNames KindInline
@@ -920,10 +1323,6 @@ listedNamesOf ws src kind =
     (n, (path, o)) <- Map.toList (emetListed src),
     any (\e -> exKind e == kind && exName e == o) (Map.findWithDefault [] path (programExports p))
   ]
-
--- | The variables a source lists by @import of a .gm, by their aliases (root ADR 0451, root ADR 0458).
-listedVarNames :: Source -> [Text]
-listedVarNames src = nub [n | Right site <- importsOf (srcAst src), not (".emet" `T.isSuffixOf` isPath site), n <- map lnAlias (importNames site)]
 
 {- | Completion in the list of names of an @import (root ADR 0451): the
 names a .emet gives .gm, or the variables a .gm sets. Nothing when the
@@ -968,7 +1367,9 @@ importListCompletions ws src off = do
 
 -- | The namespace vars of the project (docs/adr/0185); empty without a project.
 projectVarsOf :: Workspace -> Map.Map Text Value
-projectVarsOf = maybe Map.empty (projectVarValues . manifestVars . projectManifest . evProject) . wsEvaluated
+projectVarsOf ws = case settingsText ws "manifest.toml" of
+  Just text -> either (const Map.empty) (projectVarValues . manifestVars) (parseManifest (FileId 0) text)
+  Nothing -> maybe Map.empty (projectVarValues . manifestVars . projectManifest . evProject) (wsEvaluated ws)
 
 -- | The keys of the table of [vars] at a path; Nothing where there is no table.
 varKeys :: Map.Map Text Value -> [Text] -> Maybe [Text]
@@ -1125,12 +1526,16 @@ tomlCompletions schema text off = case contextAt text off of
         LEnum vs -> [Completion (quoted v) CkSettingValue | v <- vs]
         LBoolean | q == Bare -> [Completion b CkSettingValue | b <- ["true", "false"]]
         LFalse | q == Bare -> [Completion "false" CkSettingValue]
+        LRef FontRoles ->
+          [Detailed (quoted role) (nameKind FontRoles) (Map.findWithDefault role role fontDisplayNames) | role <- refNames FontRoles path]
         LRef ns -> [Completion (quoted n) (nameKind ns) | n <- refNames ns path]
         _ -> []
       quoted v = if q == Bare then "\"" <> v <> "\"" else v
   Nowhere -> []
   where
     defined = definedPaths text
+    fontDisplayNames =
+      Map.fromList [(role, name) | (["fonts", role, "display-name"], name) <- definedStrings text, validFontDisplayName name]
     layoutNames path q
       | schema /= styleSchema = []
       | otherwise =
@@ -1228,6 +1633,7 @@ the S1 result; page numbers are decided by layout (S2).
 -}
 hover :: Workspace -> FilePath -> Int -> Maybe Text
 hover ws path off
+  | Just site <- projectSiteAt ws path off = projectNameHover ws (psKey site)
   -- the type of a function in a .emet (docs/adr/0162)
   | isEmet path = do
       text <- emetText ws path
@@ -1248,7 +1654,10 @@ hover ws path off
 
 -- | The hover of a .gm.
 gmHover :: Workspace -> Source -> Int -> Maybe Text
-gmHover ws src off = do
+gmHover ws src off = setHover ws src off <|> expressionHover ws src off
+
+expressionHover :: Workspace -> Source -> Int -> Maybe Text
+expressionHover ws src off = do
   (_, occ) <- listToMaybe (sortOn (negate . spanLength . fst) [o | o@(sp, OccExpr _) <- occurrencesOf src, spanStart sp <= off, off <= spanEnd sp]) `orElse` occurrenceAt src off
   case occ of
     OccExpr e -> Just (evaluate src e)
@@ -1530,9 +1939,190 @@ setSites (File _ bs) = concatMap go bs
 setNamesOf :: Source -> [Text]
 setNamesOf = map fst . setSites . srcAst
 
+-- | Names visible at an operand, including earlier successful declarations.
+visibleSetNames :: Source -> Int -> [Text]
+visibleSetNames src off =
+  nub
+    ( [n | (n, sp) <- setSites (srcAst src), spanEnd sp < off, hasSetValue src n]
+        <> [ lnAlias listed
+           | site <- importSitesOf src,
+             spanEnd (isSpan site) <= off,
+             not (isEmetImport site),
+             listed <- importNames site
+           ]
+    )
+
+namespacedSetNames :: Workspace -> Source -> Int -> Text -> [Text]
+namespacedSetNames ws src off ns =
+  [ n
+  | site <- take 1 (reverse [i | i <- importSitesOf src, spanEnd (isSpan i) <= off, importNamespace i == Just ns]),
+    Just source <- [importTarget ws src site >>= sourceOf ws],
+    n <- setNamesOf source,
+    hasSetValue source n
+  ]
+
+hasSetValue :: Source -> Text -> Bool
+hasSetValue src n = maybe False (Map.member n . erExports) (srcResult src)
+
+setHover :: Workspace -> Source -> Int -> Maybe Text
+setHover ws src off = do
+  (sp, occ) <- occurrenceAt src off
+  let writtenSpan = nameSpan sp occ
+  guard (spanStart writtenSpan <= off && off < spanEnd writtenSpan)
+  (file, name) <- variableAt ws Nothing src sp occ
+  def <- sourceOf ws file
+  guard (file /= srcPath src || any (\(n, at') -> n == name && spanStart at' <= spanStart sp) (setSites (srcAst src)))
+  value <- srcResult def >>= Map.lookup name . erExports
+  written <- occurrenceName occ
+  pure (written <> " :: " <> typeName value)
+
 -- | The @import lines of a source.
 importSitesOf :: Source -> [ImportSite]
 importSitesOf = rights . importsOf . srcAst
+
+{- | A qualified occurrence with the span of the prefix, the member after it,
+and the space in which the evaluator looks up the import.
+-}
+namespaceUse :: SrcSpan -> Occurrence -> Maybe (Text, Text, Maybe Kind, SrcSpan)
+namespaceUse sp occ = do
+  (ns, member, kind) <- case occ of
+    OccVar (Just ns) member -> Just (ns, member, Nothing)
+    OccFunction q -> command KindFn q
+    OccCommand inline q -> command (if inline then KindInline else KindBlock) q
+    _ -> Nothing
+  let end = spanStart sp + BS.length (TE.encodeUtf8 ns)
+  pure (ns, member, kind, mkSpan (spanFile sp) (spanStart sp) end)
+  where
+    command kind q =
+      let (ns, rest) = T.breakOn "." q
+       in (ns,,Just kind) <$> T.stripPrefix "." rest
+
+isEmetImport :: ImportSite -> Bool
+isEmetImport = T.isSuffixOf ".emet" . isPath
+
+namespaceDeclaration :: ImportSite -> Maybe (Text, SrcSpan)
+namespaceDeclaration site = case isForm site of
+  ImportAll n sp -> Just (n, sp)
+  ImportNames _ -> Nothing
+
+{- | Variable and function namespaces have separate bindings in the
+evaluator. In each space the most recent import before a use wins.
+-}
+namespaceBinding :: Source -> Text -> Maybe Kind -> SrcSpan -> Maybe ImportSite
+namespaceBinding src name kind sp =
+  listToMaybe . reverse $
+    [ site
+    | site <- importSitesOf src,
+      spanEnd (isSpan site) <= spanStart sp,
+      importNamespace site == Just name,
+      isEmetImport site == isJust kind
+    ]
+
+namespaceAt :: Source -> Int -> Either RenameError (ImportSite, Text, SrcSpan)
+namespaceAt src off = case declaring <> referring of
+  [] -> Left NotANamespace
+  [(Just site, old, sp)] -> Right (site, old, sp)
+  _ -> Left (UnresolvedNamespace (srcPath src) "")
+  where
+    inside sp = spanStart sp <= off && off < spanEnd sp
+    declaring = [(Just site, name, sp) | site <- importSitesOf src, Just (name, sp) <- [namespaceDeclaration site], inside sp]
+    referring = [(namespaceBinding src n k sp, n, sp) | (p, occ) <- occurrencesOf src, Just (n, _, k, sp) <- [namespaceUse p occ], inside sp]
+
+-- | Rename only the prefix of each use of the same import (root ADR 0552).
+renameNamespaceSite :: Workspace -> Maybe Text -> Source -> ImportSite -> Text -> Text -> Either RenameError [(Location, Text)]
+renameNamespaceSite ws style src site old new = do
+  (_, decl) <- maybe (Left NotANamespace) Right (namespaceDeclaration site)
+  let path = srcPath src
+  let uses = mapMaybe (uncurry namespaceUse) (occurrencesOf src)
+      selected = [(member, k, sp) | (n, member, k, sp) <- uses, namespaceBinding src n k sp == Just site]
+      edits = [loc src sp | (_, _, sp) <- selected]
+      kinds = map (fromMaybe KindFn . (\(_, k, _) -> k)) selected
+      clash = new /= old
+      unresolved = Left (UnresolvedNamespace path old)
+  when (hasErrors (snd (parse (FileId 0) (srcText src))) || any isInvalid (importsOf (srcAst src))) (Left (VariableSyntax path))
+  unless (new `notElem` reservedVariableNames && all (fitsKind new) (if null kinds then [KindFn] else kinds)) (Left (InvalidNamespace new))
+  unless loaded unresolved
+  forM_ selected $ \(member, k, sp) -> unless (memberExists member k && exactPrefix old sp) unresolved
+  when clash $ do
+    when (any ((== Just new) . importNamespace) (importSitesOf src)) (Left (NamespaceTaken path new))
+    when (any (\(n, _, k, sp) -> n == new && isEmetImport site == isJust k && spanEnd (isSpan site) <= spanStart sp) uses) (Left (NewNameReferenced path new))
+  formatEdits <- namespaceFormatEdits ws style src site old new
+  pure [(l, new) | l <- nub (loc src decl : edits <> formatEdits)]
+  where
+    isInvalid = either (const True) (const False)
+    loaded
+      | isEmetImport site = isJust emetModule
+      | otherwise = isJust (importTarget ws src site >>= sourceOf ws >>= srcResult)
+    emetModule = do
+      p <- either (const Nothing) Just (emetPath (isPath site))
+      prog <- programOf ws
+      guard (Map.member p (programModules prog))
+      pure (p, prog)
+    memberExists member = \case
+      Just kind -> maybe False (\(p, prog) -> any (\e -> exKind e == kind && exName e == member) (Map.findWithDefault [] p (programExports prog))) emetModule
+      Nothing -> isJust (importTarget ws src site >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
+    exactPrefix n sp = BS.take (spanEnd sp - spanStart sp + 1) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))) == TE.encodeUtf8 (n <> ".")
+
+{- | A format looks up a variable in the file being composed. A shared
+format can be edited only if the lookup has no other binding in any
+chapter. Compare parser slots with the literal ranges before writing:
+escaped strings can have a slot without a directly editable spelling.
+-}
+namespaceFormatEdits :: Workspace -> Maybe Text -> Source -> ImportSite -> Text -> Text -> Either RenameError [Location]
+namespaceFormatEdits ws style src site old new
+  | old == new || isEmetImport site = Right []
+  | otherwise = do
+      own <- fmap concat . traverse local $ styleDefTitleFormats (srcAst src)
+      shared <- maybe (Right []) global style
+      pure (own <> shared)
+  where
+    path = srcPath src
+    local (sp, _, t) =
+      let raw = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) (TE.encodeUtf8 (srcText src))))
+          refs = either (const []) (\parts -> [(r, q) | FormatRef r q <- parts]) (parseTitleFormat t)
+       in edits False path (spanStart sp) raw refs
+    global t = do
+      let locations = [(sp, refs) | (_, sp, refs) <- runningFormatSites (FileId 0) t] <> titleFormatSites (FileId 0) t
+      when (isNothing (readTomlTable t) && any (\n -> ("{set." <> n <> ".") `T.isInfixOf` t) [old, new]) (Left (UnclearNamespaceFormat "style.toml" old))
+      fmap concat . forM locations $ \(sp, refs) ->
+        if null (relevant refs)
+          then pure []
+          else do
+            let start = spanStart sp
+                tailText = TE.decodeUtf8Lenient (BS.drop start (TE.encodeUtf8 t))
+            raw <- case TL.scanToken TL.ValueContext (TP.Located TP.startPos tailText) of
+              Right (_, TP.Located _ rest) -> pure (T.take (T.length tailText - T.length rest) tailText)
+              Left _ -> Left (UnclearNamespaceFormat "style.toml" old)
+            edits True "style.toml" start raw refs
+    relevant refs = [((n, member), optional) | (RefVar [n, member], optional) <- refs, n == old || n == new]
+    edits shared p start raw refs = fmap concat . forM (nub (relevant refs)) $ \ref@((n, member), optional) -> do
+      let lookupIn sf = [i | i <- importSitesOf sf, importNamespace i == Just n, defines sf i member]
+          paths = if shared then nub (maybe [] (mapMaybe chapterPath . projectChapters . evProject) (wsEvaluated ws)) else [path]
+          chapterPath (fid, _) = srcPath <$> listToMaybe [s | s <- allSources ws, srcFile s == fid]
+          bound = [(f, i) | f <- paths, Just sf <- [sourceOf ws f], i <- take 1 (lookupIn sf)]
+          target = (path, site) `elem` bound
+          token = "set." <> n <> "." <> member <> (if optional then "?" else "")
+          positions = map (+ 4) (formatSlotOffsets token raw)
+          err = UnclearNamespaceFormat p n
+      when (n == new && path `elem` paths && defines src site member) (Left err)
+      if not target
+        then pure []
+        else do
+          unless (all (== (path, site)) bound && length positions == length (filter (== ref) (relevant refs))) (Left err)
+          pure [Location p (start + e) (start + e + BS.length (TE.encodeUtf8 n)) | e <- positions]
+    defines sf i member = isJust (importTarget ws sf i >>= sourceOf ws >>= srcResult >>= Map.lookup member . erExports)
+
+-- | Byte offsets of the text inside matching, non-escaped format slots.
+formatSlotOffsets :: Text -> Text -> [Int]
+formatSlotOffsets token = go 0
+  where
+    go off t = case T.breakOn "{" t of
+      (_, "") -> []
+      (pre, rest) ->
+        let at = off + BS.length (TE.encodeUtf8 pre)
+         in case T.stripPrefix "{{" rest of
+              Just after -> go (at + 2) after
+              Nothing -> [at + 1 | ("{" <> token <> "}") `T.isPrefixOf` rest] <> go (at + 1) (T.drop 1 rest)
 
 {- | The file an @import line of a variable file points at: through the
 import graph of the project (root ADR 0455), by the path as the line
@@ -1621,17 +2211,25 @@ variableOccurrencesNamed ws extra var@(f, _) =
       let nsp = nameSpan sp occ,
       Just written <- [occurrenceName occ]
     ]
-  where
-    -- the name of ns.name, after the namespace
-    nameSpan sp = \case
-      OccVar (Just ns) v -> let start = spanStart sp + BS.length (TE.encodeUtf8 ns) + 1 in SrcSpan (spanFile sp) start (start + BS.length (TE.encodeUtf8 v))
-      _ -> sp
+
+-- | The name after the namespace in @ns.name@, or the entire span.
+nameSpan :: SrcSpan -> Occurrence -> SrcSpan
+nameSpan sp = \case
+  OccVar (Just ns) v -> let start = spanStart sp + BS.length (TE.encodeUtf8 ns) + 1 in SrcSpan (spanFile sp) start (start + BS.length (TE.encodeUtf8 v))
+  _ -> sp
 
 -- | The variable of @set at an offset of a file; Left when there is none.
 variableAtOffset :: Workspace -> FilePath -> Int -> Either RenameError SetVariable
-variableAtOffset ws path off = case sourceOf ws path >>= \s -> (s,) <$> occurrenceAt s off of
+variableAtOffset ws path off = do
+  (var, _, _) <- variableTarget ws path off
+  pure var
+
+variableTarget :: Workspace -> FilePath -> Int -> Either RenameError (SetVariable, Location, Text)
+variableTarget ws path off = case sourceOf ws path >>= \s -> (s,) <$> occurrenceAt s off of
   Just (s, (sp, occ))
-    | isVariableOccurrence occ -> maybe (Left (NotASetVariable (fromMaybe "" (occurrenceName occ)))) Right (variableAt ws Nothing s sp occ)
+    | Just written <- occurrenceName occ -> do
+        var <- maybe (Left (NotASetVariable written)) Right (variableAt ws Nothing s sp occ)
+        pure (var, loc s (nameSpan sp occ), written)
   _ -> Left NotAVariable
 
 -- | The reserved names, which no variable of @set takes (G02275).
@@ -1689,9 +2287,8 @@ import it with a namespace, and the name in the list and the references in
 the files that list it. NotAVariable when the position is no name of the
 expressions or of a list, for the rename of a label.
 -}
-renameVariable :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameVariable ws style path off new = do
-  var@(f, old) <- variableAtOffset ws path off
+renameSetVariable :: Workspace -> Maybe Text -> SetVariable -> Text -> Either RenameError [(Location, Text)]
+renameSetVariable ws style var@(f, old) new = do
   -- the aliases and the references by them stay (root ADR 0458)
   let edits = [l | (l, written) <- variableOccurrencesNamed ws Nothing var, written == old]
       files = nub (f : map locPath edits)
@@ -1851,10 +2448,16 @@ the language, which the alias would override or not reach, and of the
 plugins), the running heads (on the old alias too) and a syntax error.
 NotAnAlias when the position is neither, for the other renames.
 -}
-renameAlias :: Workspace -> Maybe Text -> FilePath -> Int -> Text -> Either RenameError [(Location, Text)]
-renameAlias ws style path off new = do
-  src <- maybe (Left NotAnAlias) Right (sourceOf ws path)
+resolveAliasTarget :: Workspace -> Maybe Text -> Source -> Int -> Either RenameError RenameTarget
+resolveAliasTarget ws style src off = do
+  (sp, _) <- maybe (Left NotAnAlias) Right (occurrenceAt src off)
   al <- maybe (Left NotAnAlias) Right (aliasAt ws src off)
+  let name = alAlias al
+  pure (RenameTarget (nameLoc src sp name) name (renameAliasSite ws style src al))
+
+renameAliasSite :: Workspace -> Maybe Text -> Source -> AliasSite -> Text -> Either RenameError [(Location, Text)]
+renameAliasSite ws style src al new = do
+  let path = srcPath src
   let old = alAlias al
       kinds = alKinds al
       clash = new /= old

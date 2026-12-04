@@ -23,7 +23,12 @@ files that import a file are those of the program as last checked.
 module Golem.Emet.Rename
   ( RenameError (..),
     Renamed (..),
-    emetRename,
+    resolveEmetRename,
+    Ns (..),
+    Ref (..),
+    resolvedOccurrences,
+    declaredTypeName,
+    localDefinition,
   )
 where
 
@@ -143,69 +148,81 @@ isConName t = case T.uncons t of
 byteLen :: Text -> Int
 byteLen = BS.length . TE.encodeUtf8
 
-{- | Renames the name at an offset of a file. The files are those of the
-program: the module as last checked and the text the editor has now.
--}
-emetRename :: Map FilePath (Module, Text) -> FilePath -> Int -> Text -> Either RenameError Renamed
-emetRename files path off new = do
+-- | The binding of the local name at a byte offset of the current module.
+localDefinition :: FilePath -> Text -> Module -> Int -> Maybe Loc
+localDefinition path text md off = do
+  let (occs, _) = resolve (Map.singleton path md) path text md
+  target <- listToMaybe (sortOn (\x -> occEnd x - occStart x) [x | x <- occs, occStart x <= off, off <= occEnd x])
+  case occRef target of
+    RLocal start -> Just (Loc start (start + byteLen (occName target)))
+    _ -> Nothing
+
+-- | The written name's byte range and the operation for its resolved symbol.
+resolveEmetRename :: Map FilePath (Module, Text) -> FilePath -> Int -> Either RenameError (Int, Int, Text, Text -> Either RenameError Renamed)
+resolveEmetRename files path off = do
   m <- maybe (Left (RenameSyntax path)) Right (current path)
   let (occs, binders) = resolve mods path (textOf path) m
   o <- maybe (Left RenameNotAName) Right (listToMaybe (sortOn (\x -> occEnd x - occStart x) [x | x <- occs, occStart x <= off, off <= occEnd x]))
   case occRef o of
     RBuiltin -> Left (RenameBuiltin (occName o))
-    RLocal i -> do
-      validVar
-      b <- maybe (Left RenameNotAName) Right (listToMaybe [x | x <- binders, bdId x == i])
-      let mine = [x | x <- occs, occRef x == RLocal i]
-          inScope x = any (\(Loc s e) -> s <= occStart x && occEnd x <= e) (bdScope b)
-      if
-        | new == bdName b -> pure (Renamed [] Nothing)
-        | new `elem` bdSiblings b || any (Set.member new . occBound) mine -> Left (RenameTaken new)
-        | any (\x -> occName x == new && occRef x /= RLocal i && inScope x) occs -> Left (RenameTaken new)
-        | otherwise -> pure (Renamed [(path, occStart x, occEnd x) | x <- mine] Nothing)
-    target@(RTop p ns n) -> do
-      case ns of
-        NsValue -> validVar
-        _ -> validCon ns
-      decl <- maybe (Left (RenameSyntax p)) Right (Map.lookup p mods)
-      let public = isPublic decl ns n
-          importers = [f | public, (f, md) <- Map.toList mods, f /= p, p `elem` importsOf md]
-          affected = p : importers
-      mapM_ (\f -> maybe (Left (RenameSyntax f)) (const (Right ())) (current f)) affected
-      let occsOf f = maybe [] (fst . resolve mods f (textOf f)) (current f)
-          mine = [(f, x) | f <- affected, x <- occsOf f, occRef x == target]
-          exported = (\(_, a, b, c) -> (p, a, b, c)) <$> exportedOf decl n
-          others f = ownNames (fromMaybe (Module []) (Map.lookup f mods)) ns
-          importedBy f skip = concat [publicNames md ns | Just fm <- [Map.lookup f mods], q <- importsOf fm, q /= skip, Just md <- [Map.lookup q mods]]
-          taken =
-            new `elem` filter (/= n) (others p)
-              || new `elem` importedBy p ""
-              || any (\f -> new `elem` others f || new `elem` importedBy f p) importers
-              || any (Set.member new . occBound . snd) mine
-              || builtinClash ns
-      if
-        | new == n -> pure (Renamed [] exported)
-        | taken -> Left (RenameTaken new)
-        | Just (_, _, k, False) <- exported, k /= KindFn, not (gmName new) -> Left (RenameNotCommand new)
-        | Just (_, _, k, False) <- exported, new `elem` exportNames decl k -> Left (RenameTaken new)
-        | Just (_, _, KindFn, _) <- exported, new `elem` exportNames decl KindFn -> Left (RenameTaken new)
-        | otherwise -> pure (Renamed [(f, occStart x, occEnd x) | (f, x) <- mine] exported)
+    _ -> pure (occStart o, occEnd o, occName o, rename occs binders o)
   where
     textOf f = maybe "" snd (Map.lookup f files)
     current f = Map.lookup f files >>= \(_, t) -> either (const Nothing) Just (parseModule (FileId 0) t)
     -- the modules as the editor has them, those that do not parse as last checked
     mods = Map.mapWithKey (\f (old, _) -> fromMaybe old (current f)) files
-    validVar
-      | new `elem` reservedWords = Left (RenameReserved new)
-      | isVarName new = Right ()
-      | otherwise = Left (RenameInvalid new)
-    validCon _
-      | isConName new = Right ()
-      | otherwise = Left (RenameInvalid new)
-    builtinClash = \case
-      NsValue -> new == "div"
-      NsType -> Map.member new builtinTypes || new `elem` ["Inlines", "Blocks", "Varargs"] || new `elem` builtinModuleNames
-      NsCon -> Map.member new builtinCons || new `elem` builtinModuleNames
+    rename occs binders o new =
+      case occRef o of
+        RBuiltin -> Left (RenameBuiltin (occName o))
+        RLocal i -> do
+          validVar
+          b <- maybe (Left RenameNotAName) Right (listToMaybe [x | x <- binders, bdId x == i])
+          let mine = [x | x <- occs, occRef x == RLocal i]
+              inScope x = any (\(Loc s e) -> s <= occStart x && occEnd x <= e) (bdScope b)
+          if
+            | new == bdName b -> pure (Renamed [] Nothing)
+            | new `elem` bdSiblings b || any (Set.member new . occBound) mine -> Left (RenameTaken new)
+            | any (\x -> occName x == new && occRef x /= RLocal i && inScope x) occs -> Left (RenameTaken new)
+            | otherwise -> pure (Renamed [(path, occStart x, occEnd x) | x <- mine] Nothing)
+        target@(RTop p ns n) -> do
+          case ns of
+            NsValue -> validVar
+            _ -> validCon ns
+          decl <- maybe (Left (RenameSyntax p)) Right (Map.lookup p mods)
+          let public = isPublic decl ns n
+              importers = [f | public, (f, md) <- Map.toList mods, f /= p, p `elem` importsOf md]
+              affected = p : importers
+          mapM_ (\f -> maybe (Left (RenameSyntax f)) (const (Right ())) (current f)) affected
+          let occsOf f = maybe [] (fst . resolve mods f (textOf f)) (current f)
+              mine = [(f, x) | f <- affected, x <- occsOf f, occRef x == target]
+              exported = (\(_, a, b, c) -> (p, a, b, c)) <$> exportedOf decl n
+              others f = ownNames (fromMaybe (Module []) (Map.lookup f mods)) ns
+              importedBy f skip = concat [publicNames md ns | Just fm <- [Map.lookup f mods], q <- importsOf fm, q /= skip, Just md <- [Map.lookup q mods]]
+              taken =
+                new `elem` filter (/= n) (others p)
+                  || new `elem` importedBy p ""
+                  || any (\f -> new `elem` others f || new `elem` importedBy f p) importers
+                  || any (Set.member new . occBound . snd) mine
+                  || builtinClash ns
+          if
+            | new == n -> pure (Renamed [] exported)
+            | taken -> Left (RenameTaken new)
+            | Just (_, _, k, False) <- exported, k /= KindFn, not (gmName new) -> Left (RenameNotCommand new)
+            | Just (_, _, k, False) <- exported, new `elem` exportNames decl k -> Left (RenameTaken new)
+            | Just (_, _, KindFn, _) <- exported, new `elem` exportNames decl KindFn -> Left (RenameTaken new)
+            | otherwise -> pure (Renamed [(f, occStart x, occEnd x) | (f, x) <- mine] exported)
+      where
+        validVar
+          | new `elem` reservedWords = Left (RenameReserved new)
+          | isVarName new = Right ()
+          | otherwise = Left (RenameInvalid new)
+        validCon _
+          | isConName new = Right ()
+          | otherwise = Left (RenameInvalid new)
+        builtinClash = \case
+          NsValue -> new == "div"
+          NsType -> Map.member new builtinTypes || new `elem` ["Inlines", "Blocks", "Varargs"] || new `elem` builtinModuleNames
+          NsCon -> Map.member new builtinCons || new `elem` builtinModuleNames
 
 -- | The paths a module imports.
 importsOf :: Module -> [FilePath]
@@ -249,6 +266,33 @@ data Env = Env
     envCons :: !(Map Name Ref)
   }
 
+-- | The checked syntax's names and their binding identities, for navigation.
+resolvedOccurrences :: Map FilePath Module -> FilePath -> Text -> Module -> [(Int, Int, Ref)]
+resolvedOccurrences mods path text md =
+  [(occStart o, occEnd o, occRef o) | o <- fst (resolve mods path text md)]
+
+-- | The range of a data type's or alias's name, excluding its declaration keywords.
+declaredTypeName :: Text -> Module -> Name -> Maybe (Int, Int)
+declaredTypeName text (Module decls) n =
+  listToMaybe
+    [ (start, start + byteLen n)
+    | (l, declared) <- [(l, x) | DData l _ x _ _ <- decls] <> [(l, x) | DType l _ x _ _ <- decls],
+      n == declared,
+      Just start <- [firstWord (TE.encodeUtf8 text) l n]
+    ]
+
+-- | The first whole word in a declaration range: the name after its keywords.
+firstWord :: BS.ByteString -> Loc -> Name -> Maybe Int
+firstWord bytes (Loc s e) n =
+  let piece = BS.take (e - s) (BS.drop s bytes)
+      wb = TE.encodeUtf8 n
+      isWordByte b = b == 95 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+      at i =
+        BS.take (BS.length wb) (BS.drop i piece) == wb
+          && (i == 0 || not (isWordByte (BS.index piece (i - 1))))
+          && (i + BS.length wb >= BS.length piece || not (isWordByte (BS.index piece (i + BS.length wb))))
+   in listToMaybe [s + i | i <- [0 .. BS.length piece - BS.length wb], at i]
+
 -- | The names of a file and the local names it binds.
 resolve :: Map FilePath Module -> FilePath -> Text -> Module -> ([Occ], [Binder])
 resolve mods path text md@(Module decls) = mconcat (map decl decls)
@@ -274,23 +318,13 @@ resolve mods path text md@(Module decls) = mconcat (map decl decls)
             function (eqsNamed (eqName q))
       DEq _ -> mempty
       DData l _ n _ cs ->
-        ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord l n]], [])
+        ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord bytes l n]], [])
           <> mconcat (map conDecl cs)
-      DType l _ n _ t -> ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord l n]], []) <> typeE t
+      DType l _ n _ t -> ([occAt s n (RTop path NsType n) Set.empty | Just s <- [firstWord bytes l n]], []) <> typeE t
     eqsNamed n = [q | DEq q <- decls, eqName q == n]
     conDecl = \case
       ConPos l n ts -> ([occAt (locStart l) n (RTop path NsCon n) Set.empty], []) <> mconcat (map typeE ts)
       ConRec l n fs -> ([occAt (locStart l) n (RTop path NsCon n) Set.empty], []) <> mconcat (map (typeE . snd) fs)
-    -- the first whole word in the range of a declaration: the name after its keywords
-    firstWord (Loc s e) n =
-      let piece = BS.take (e - s) (BS.drop s bytes)
-          wb = TE.encodeUtf8 n
-          isWordByte b = b == 95 || (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
-          at i =
-            BS.take (BS.length wb) (BS.drop i piece) == wb
-              && (i == 0 || not (isWordByte (BS.index piece (i - 1))))
-              && (i + BS.length wb >= BS.length piece || not (isWordByte (BS.index piece (i + BS.length wb))))
-       in listToMaybe [s + i | i <- [0 .. BS.length piece - BS.length wb], at i]
     typeE = \case
       TCon l q args -> (qualOcc l q (envTypes env) Set.empty, []) <> mconcat (map typeE args)
       TVar {} -> mempty

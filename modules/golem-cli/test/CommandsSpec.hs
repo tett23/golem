@@ -25,7 +25,7 @@ import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
@@ -38,7 +38,48 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests]
+
+aozoraTests :: TestTree
+aozoraTests =
+  testGroup
+    "import aozora"
+    [ testCase "root ADR 0541 I1, I3: import preserves both ruby forms and literal Golem punctuation" $
+        withSystemTempDirectory "golem-aozora" $ \root -> do
+          BS.writeFile (root </> "aozora.txt") (TE.encodeUtf8 "｜東京《とうきょう》と大阪《おおさか》[字]。\n次の行\n")
+          (code, _, errors) <- golemAt root ["import", "aozora", "aozora.txt", "--output", "book.gm"]
+          assertEqual errors ExitSuccess code
+          got <- TE.decodeUtf8 <$> BS.readFile (root </> "book.gm")
+          assertBool (T.unpack got) ("[ruby とうきょう: 東京]と[ruby おおさか: 大阪]\\[字\\]。" `T.isInfixOf` got)
+          assertBool (T.unpack got) ("\\\n" `T.isInfixOf` got)
+          (parsed, tree, diagnostics) <- golemAt root ["inspect", "book.gm", "--as", "ast"]
+          assertEqual diagnostics ExitSuccess parsed
+          forM_ ["ruby", "とうきょう", "東京", "おおさか", "大阪", "Escaped '['", "Text \"字\"", "Escaped ']'"] $ \part ->
+            assertBool tree (part `isInfixOf` tree),
+      testCase "root ADR 0541 I2: malformed input and an occupied output leave that path intact" $
+        withSystemTempDirectory "golem-aozora" $ \root -> do
+          BS.writeFile (root </> "aozora.txt") (TE.encodeUtf8 "一\n字［＃未対応］\n")
+          (bad, _, message) <- golemAt root ["import", "aozora", "aozora.txt", "--output", "book.gm"]
+          bad @?= ExitFailure 1
+          assertBool message ("aozora.txt:2:2" `isInfixOf` message)
+          doesFileExist (root </> "book.gm") >>= (@?= False)
+          BS.writeFile (root </> "aozora.txt") (TE.encodeUtf8 "字。\n")
+          BS.writeFile (root </> "book.gm") "existing"
+          (occupied, _, _) <- golemAt root ["import", "aozora", "aozora.txt", "--output", "book.gm"]
+          occupied @?= ExitFailure 1
+          BS.readFile (root </> "book.gm") >>= (@?= "existing"),
+      testCase "root ADR 0541 I1, I2: explicitly decode Shift_JIS and diagnose an invalid byte" $
+        withSystemTempDirectory "golem-aozora" $ \root -> do
+          BS.writeFile (root </> "aozora.txt") (BS.pack [0x82, 0xa0, 10])
+          let args = ["import", "aozora", "aozora.txt", "--encoding", "shift-jis", "--output", "book.gm", "--mode", "prose"]
+          (code, _, errors) <- golemAt root args
+          assertEqual errors ExitSuccess code
+          BS.readFile (root </> "book.gm") >>= (@?= TE.encodeUtf8 "あ\n")
+          BS.writeFile (root </> "aozora.txt") (BS.pack [97, 0x82, 10])
+          (bad, _, message) <- golemAt root args
+          bad @?= ExitFailure 1
+          assertBool message ("aozora.txt:1:2" `isInfixOf` message)
+    ]
 
 statsTests :: TestTree
 statsTests =

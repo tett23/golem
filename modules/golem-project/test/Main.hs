@@ -43,7 +43,7 @@ import Golem.Project.Style.Fonts (fontFiles, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -1008,6 +1008,27 @@ tests =
       FeaturesSpec.tests,
       GenericFontsSpec.tests,
       FontLicensesSpec.tests,
+      testCase "root ADR 0550 I1, A2: a font's display name is an optional nonblank single-line string" $ do
+        let readName value = parseStyle (FileId 0) ("[fonts.body]\nja = 'body.otf'\n" <> value)
+        forM_ ["", "display-name = '本文明朝と約物'", "display-name = '  本文 明朝  '"] $ \value ->
+          codes (readName value) @?= []
+        forM_ ["''", "'　 '", "7", "[]", "\"改\\n行\"", "\"制\\u0085御\"", "\"制\\t御\"", "\"行\\u2028区切り\""] $ \value ->
+          assertBool (T.unpack value) (not (null (codes (readName ("display-name = " <> value))))),
+      testCase "root ADR 0549 I1, I2: style accepts ordered Unicode font rules" $ do
+        let src =
+              T.unlines
+                [ "[fonts.body]",
+                  "ja = 'body.otf'",
+                  "unicode-fonts = [{match = ['char=海', 'char=é'], font = 'alternate.otf'}, {match = ['gc=P', 'sc=Latn', 'U+3001..U+3002', 'emoji'], font = 'another.otf'}]",
+                  "[fonts.heading]",
+                  "unicode-fonts = []"
+                ]
+            rulesOf role st = maybe [] (map ufFont . frUnicodeFonts) (Map.lookup role (stFonts st))
+        fmap (\st -> (rulesOf "body" st, rulesOf "heading" st)) (parseStyle (FileId 0) src) @?= Right (["alternate.otf", "another.otf"], []),
+      testCase "root ADR 0549 A3: style rejects invalid Unicode font selectors" $ do
+        let styleWith matcher = "[fonts.body]\nja = 'body.otf'\nunicode-fonts = [{match = " <> matcher <> ", font = 'other.otf'}]"
+        forM_ ["[]", "['char=']", "['char=海？']", "['gc=Zz']", "['sc=XXXX']", "['U+3002..U+3001']", "['U+D7FF..U+E000']", "['U+110000']"] $ \matcher ->
+          assertBool (T.unpack matcher) (not (null (codes (parseStyle (FileId 0) (styleWith matcher))))),
       KeepPartsSpec.tests,
       PositionSpec.tests,
       UnderlineSpec.tests,

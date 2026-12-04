@@ -14,7 +14,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Emet.Highlight
-import Golem.Emet.Ide (emetLocalHover)
+import Golem.Emet.Ide (emetDefinition, emetHover, emetLocalHover)
 import Golem.Emet.Outline
 import Golem.Emet.Rename
 import Golem.Emet.Syntax (Module (..))
@@ -27,7 +27,7 @@ ideTests :: TestTree
 ideTests =
   testGroup
     "the editor support of .emet (docs/adr/0170)"
-    [highlightTests, outlineTests, renameTests, localTypeTests]
+    [highlightTests, outlineTests, renameTests, localTypeTests, declarationTests]
 
 -- | The byte offset of a needle in a text, and a number of bytes further.
 offsetIn :: Text -> Text -> Int -> Int
@@ -259,6 +259,11 @@ programFiles' = [("main.emet", mainEmet), ("lib.emet", libEmet)]
 filesOf :: [(FilePath, Text)] -> Map.Map FilePath (Module, Text)
 filesOf fs = Map.fromList [(p, (fromRight (Module []) (parseModule (FileId 0) t), t)) | (p, t) <- fs]
 
+emetRename :: Map.Map FilePath (Module, Text) -> FilePath -> Int -> Text -> Either RenameError Renamed
+emetRename files path off new = do
+  (_, _, _, rename) <- resolveEmetRename files path off
+  rename new
+
 -- | The texts after a renaming at a needle of a file.
 renamed :: FilePath -> Text -> Int -> Text -> Either RenameError [(FilePath, Text)]
 renamed path needle k new = do
@@ -392,3 +397,25 @@ localTypeTests =
     program = case loadMany [("main.emet", typedEmet)] of
       (ds, Just p) | not (any isError ds) -> pure p
       (ds, _) -> assertFailure ("the source did not load: " <> show ds) >> fail "unreachable"
+
+declarationTests :: TestTree
+declarationTests = testCase "root ADR 0556 I1, I2, A2: local shadowing, aliases and constructors" $ do
+  let source =
+        T.unlines
+          [ "pub data Box = Wrapped Nat",
+            "pub type Alias = Box",
+            "pub outer :: Nat",
+            "outer = 1",
+            "pub wrap :: Nat -> Alias",
+            "wrap outer = Wrapped outer"
+          ]
+      path = "main.emet"
+      at needle = offsetIn source needle 0
+  case loadMany [(path, source)] of
+    (ds, Just p) | not (any isError ds) -> do
+      let binder = at "outer = Wrapped"
+      emetDefinition p path source (offsetIn source "Wrapped outer" 8) @?= Just (path, binder, binder + 5)
+      emetHover p path source (at "Alias =") @?= Just "Alias :: 型の別名"
+      emetHover p path source (at "Box =") @?= Just "Box :: データ型"
+      emetHover p path source (at "Wrapped outer") @?= Just "Wrapped :: Nat -> Box"
+    (ds, _) -> assertFailure ("the source did not load: " <> show ds)

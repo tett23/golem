@@ -72,6 +72,7 @@ inlineSource =
       "  | ProofComment String",
       "  | LineBreak",
       "  | Aki AkiAmount",
+      "  | Kern Rat",
       "  | ChannelItem String (Maybe String) (Maybe String) (List Inline)",
       "  | Link String (List Inline)",
       "  | Lang String (List Inline)",

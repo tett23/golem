@@ -15,6 +15,7 @@ module Golem.Emet
     programModInfos,
     programBuiltins,
     localTypes,
+    localTypeKeys,
     ModInfo (..),
     FunInfo (..),
     TypeDef (..),
@@ -113,12 +114,19 @@ the modules it imports as the program has them: the check of the program
 keeps none, so golem build and golem check pay nothing for them.
 -}
 localTypes :: Program -> FilePath -> [(Int, Int, Text)]
-localTypes p path = case Map.lookup path (prModules p) of
+localTypes = moduleLocals checkModuleLocals
+
+-- | The nominal type keys at local names after solving their types (root ADR 0554).
+localTypeKeys :: Program -> FilePath -> [(Int, Int, [Text])]
+localTypeKeys = moduleLocals checkModuleLocalTypeKeys
+
+moduleLocals :: (Scope -> FileId -> FilePath -> Text -> Module -> [(Loc, a)]) -> Program -> FilePath -> [(Int, Int, a)]
+moduleLocals check p path = case Map.lookup path (prModules p) of
   Nothing -> []
   Just (fid, src, m@(Module decls)) ->
     let imports = [(l, mi) | DImport _ raw l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
         scope = Scope imports (prBuiltinMods p) (Map.fromList [("div", fst divInfo)])
-     in [(locStart l, locEnd l, t) | (l, t) <- checkModuleLocals scope fid path src m]
+     in [(locStart l, locEnd l, t) | (l, t) <- check scope fid path src m]
 
 {- | The functions of each module that the expression context of .gm
 cannot call, with why: those that are not @pub fn@ (docs/adr/0162).

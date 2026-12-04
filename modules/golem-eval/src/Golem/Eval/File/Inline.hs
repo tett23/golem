@@ -17,6 +17,8 @@ module Golem.Eval.File.Inline
     blankEnd,
     noteRefs,
     evalInlines,
+    callsBuiltinKern,
+    kernKeywordDiagnostic,
     repeatedKeys,
     prepareArgs,
     spreadsOf,
@@ -385,7 +387,10 @@ evalInline ctx inHeading (A.Located sp i) = case i of
     case analyse en e of
       Just d -> report d >> pure []
       Nothing -> exprInline en e
-  A.Command n args slots -> prepareArgs args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
+  A.Command n args slots -> do
+    builtinKern <- callsBuiltinKern ctx n
+    let prepare = if builtinKern then expandArgs else prepareArgs
+    prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
   where
     exprInline en e =
       -- a function of a .emet runs at S0 alone, and doc is no value there (docs/adr/0162)
@@ -627,6 +632,7 @@ builtinWith ctx inHeading sp b args slots = do
     BCites -> cites ctx inHeading sp args slots
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
+    BKern -> kern sp args slots
     BLink -> link ctx inHeading sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -673,6 +679,42 @@ aki sp args slots = case (args, slots) of
     akiInInt64 = \case
       AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
       AkiAbs x -> inInt64 (unSp x)
+
+-- | An import and a plugin can each override the built-in command.
+callsBuiltinKern :: EvalContext -> A.Located A.Name -> M Bool
+callsBuiltinKern ctx (A.Located _ name)
+  | name == "kern",
+    Map.notMember BKern (phOverrides (ctxPlugins ctx)) =
+      gets (Map.notMember (InlineSpace, name) . stListedFns)
+  | otherwise = pure False
+
+kernKeywordDiagnostic :: SrcSpan -> Text -> Diagnostic
+kernKeywordDiagnostic ksp key = diagnostic "G02339" Error ksp ("kern に指定できないキーワード引数です: " <> key)
+
+-- | One decimal in zw, or the literal 0 (root ADR 0551).
+kern :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
+kern sp args slots = do
+  -- The static pass reports explicit keys. A key coming from a spread
+  -- has the span of that argument (root ADR 0545).
+  mapM_ report [kernKeywordDiagnostic ksp key | (asp, ksp, key) <- unwanted, asp == ksp]
+  case ([v | A.Located _ (A.Positional v) <- args], slots) of
+    ([A.Word text], [])
+      | Just q <- amount text,
+        inInt64 (numerator q),
+        inInt64 (denominator q) ->
+          pure [Kern sp q | null unwanted]
+    _ -> err "G02340" sp "kern には符号付きの zw の十進数か単位のない 0 を一つ書きます。散文スロットは使えません" >> pure []
+  where
+    unwanted = [(asp, ksp, key) | A.Located asp (A.Keyword (A.Located ksp key) _) <- args]
+    amount "0" = Just 0
+    amount t = do
+      decimal <- T.stripSuffix "zw" t
+      let numeric = T.all (\c -> isDigit c || c == '.')
+      case T.uncons decimal of
+        Just ('+', unsigned) | numeric unsigned -> A.numberWord unsigned
+        Just ('-', unsigned) | numeric unsigned -> A.numberWord decimal
+        _ | numeric decimal -> A.numberWord decimal
+        _ -> Nothing
 
 {- | @[link "URL": 文字]@ (docs/adr ADR 0182): one positional argument, a
 string literal or an expression of a string, and no keyword argument;
@@ -877,7 +919,7 @@ ruby ctx sp args slots = do
   -- no [fill] nor [distribute] in the base (root ADR 0491)
   base <- case slots of
     [s] ->
-      evalInlines ctx False s >>= withoutFill "ルビの親文字" >>= \xs -> case traverse noRuby xs of
+      evalInlines ctx False s >>= withoutFill "ルビの親文字" >>= withoutRubyKerns >>= \xs -> case traverse noRuby xs of
         Nothing -> err "G02016" sp "ルビの中にルビは入れられません" >> pure Nothing
         b -> pure b
     _ -> pure Nothing
@@ -887,9 +929,24 @@ ruby ctx sp args slots = do
   where
     -- a reading as prose: text and kenten, without [fill] nor [distribute]
     readingOf asp v =
-      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= \xs -> case rubyReading xs of
+      evalInlines ctx False (argInlines asp v) >>= withoutFill "ルビの読み" >>= withoutRubyKerns >>= \xs -> case rubyReading xs of
         Nothing -> err "G02043" asp "ルビの読みは地の文に限ります" >> pure Nothing
         r -> pure r
+
+{- | A reading has no inline IR, so report the forbidden kern before
+turning it into text. Use the same rule for the base (root ADR 0551).
+-}
+withoutRubyKerns :: [Inline] -> M [Inline]
+withoutRubyKerns = fmap concat . mapM one
+  where
+    one = \case
+      Kern sp _ -> err "G02341" sp "kern は同じ段落で隣り合う二文字の境界に書きます" >> pure []
+      Kenten sp sh xs -> pure . Kenten sp sh <$> withoutRubyKerns xs
+      Color sp c xs -> pure . Color sp c <$> withoutRubyKerns xs
+      CharStyle sp n xs -> pure . CharStyle sp n <$> withoutRubyKerns xs
+      Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
+      Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
+      x -> pure [x]
 
 {- | The value of an argument as prose (root ADR 0511): a word and a string
 are text, a command and an expression themselves.
@@ -977,9 +1034,10 @@ the wrong type is G02111 or G02112 at the spread; then, as for an error of
 its expression, Nothing: the command is not run.
 -}
 prepareArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
-prepareArgs args = do
-  spread <- mapM one args
-  traverse (uniqueKeys . concat) (sequence spread)
+prepareArgs args = expandArgs args >>= traverse uniqueKeys
+
+expandArgs :: [A.Located A.Argument] -> M (Maybe [A.Located A.Argument])
+expandArgs args = fmap concat . sequence <$> mapM one args
   where
     one la@(A.Located asp a) = case a of
       A.SplatPositional e -> withValue e $ \case
