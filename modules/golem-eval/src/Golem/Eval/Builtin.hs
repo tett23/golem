@@ -129,7 +129,7 @@ data Arguments = Arguments [Text] [Text] (Maybe Text)
 data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteSlot
   deriving stock (Eq, Show)
 
-data InlineArgumentRule = FirstPositionalName !NameRule | KeywordName !Text !NameRule | PositionalUrl
+data InlineArgumentRule = FirstPositionalName !NameRule | KeywordName !Text !NameRule | PositionalUrl | CitationKeywordValues !Text
   deriving stock (Eq, Show)
 
 -- | The kinds of values accepted by the built-in pagination controls.
@@ -182,7 +182,7 @@ inlineSignature = \case
   BSidenote -> signature none ["label"] OneSlot
   BEndnote -> note
   BIndex -> signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot
-  BCite -> signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots
+  BCite -> (signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots) {signatureInlineArgument = Just (CitationKeywordValues "year")}
   BCites -> signature none [] OneOrMoreSlots
   BAki -> signature (one "amount") [] NoSlots
   BKern -> signature (one "amount") [] NoSlots
