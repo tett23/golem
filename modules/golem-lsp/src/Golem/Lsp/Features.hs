@@ -20,6 +20,7 @@ module Golem.Lsp.Features
     cmpLabel,
     cmpKind,
     cmpDocumentation,
+    cmpDetail,
     cmpSnippet,
     rubyEdit,
     CompletionKind (..),
@@ -67,7 +68,7 @@ import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
 import Golem.Fmt (FormatResult (..), formatWith)
-import Golem.Lsp.Toml (Context (..), Quote (..), contextAt, definedPaths)
+import Golem.Lsp.Toml (Context (..), Quote (..), contextAt, definedPaths, definedStrings)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST
@@ -81,7 +82,7 @@ import Golem.Project.Style.Local (LocalStyles (..), StyleKind (..), charStyleKey
 import Golem.Project.Style.Read (alignValues, lineBreaksValues)
 import Golem.Project.Style.Resolve (layoutValueSites)
 import Golem.Project.Style.Schema (styleSchema)
-import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, titleFormatSites)
+import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
@@ -735,23 +736,29 @@ data CompletionKind = CkCommand | CkConstant | CkLabel | CkPath | CkSwatch | CkC
 data Completion
   = Completion !Text !CompletionKind
   | Described !Text !CompletionKind !Text
+  | Detailed !Text !CompletionKind !Text
   | WithSnippet !Text !CompletionKind !Text
   deriving stock (Eq, Show)
 
 cmpLabel :: Completion -> Text
 cmpLabel (Completion n _) = n
 cmpLabel (Described n _ _) = n
+cmpLabel (Detailed n _ _) = n
 cmpLabel (WithSnippet n _ _) = n
 
 cmpKind :: Completion -> CompletionKind
 cmpKind (Completion _ k) = k
 cmpKind (Described _ k _) = k
+cmpKind (Detailed _ k _) = k
 cmpKind (WithSnippet _ k _) = k
 
 cmpDocumentation :: Completion -> Maybe Text
-cmpDocumentation (Completion _ _) = Nothing
 cmpDocumentation (Described _ _ doc) = Just doc
-cmpDocumentation WithSnippet {} = Nothing
+cmpDocumentation _ = Nothing
+
+cmpDetail :: Completion -> Maybe Text
+cmpDetail (Detailed _ _ detail) = Just detail
+cmpDetail _ = Nothing
 
 cmpSnippet :: Completion -> Maybe Text
 cmpSnippet (WithSnippet _ _ snippet) = Just snippet
@@ -1125,12 +1132,16 @@ tomlCompletions schema text off = case contextAt text off of
         LEnum vs -> [Completion (quoted v) CkSettingValue | v <- vs]
         LBoolean | q == Bare -> [Completion b CkSettingValue | b <- ["true", "false"]]
         LFalse | q == Bare -> [Completion "false" CkSettingValue]
+        LRef FontRoles ->
+          [Detailed (quoted role) (nameKind FontRoles) (Map.findWithDefault role role fontDisplayNames) | role <- refNames FontRoles path]
         LRef ns -> [Completion (quoted n) (nameKind ns) | n <- refNames ns path]
         _ -> []
       quoted v = if q == Bare then "\"" <> v <> "\"" else v
   Nowhere -> []
   where
     defined = definedPaths text
+    fontDisplayNames =
+      Map.fromList [(role, name) | (["fonts", role, "display-name"], name) <- definedStrings text, validFontDisplayName name]
     layoutNames path q
       | schema /= styleSchema = []
       | otherwise =

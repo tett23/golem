@@ -130,6 +130,25 @@ pdfPipelineTests =
                 assertBool
                   (show (path, name, cluster))
                   (any (\(_, dict, cmap) -> name `BS.isInfixOf` dict && cluster `elem` Map.elems (toUnicodeEntries [cmap])) resources),
+      testCase "root ADR 0550 I2: changing the display name leaves the selected PDF fonts and glyphs identical" $ do
+        noto <- notoBytes
+        punctuation <- BS.readFile "test/fixtures/unicode-fonts/NotoSansJP-subset.otf"
+        let style name =
+              horizontalStyle
+                <> "\n[fonts.body]\nja = 'fonts/body.otf'\n"
+                <> "\n[fonts.inherited]\n"
+                <> TE.encodeUtf8 ("display-name = '" <> name <> "'\n")
+                <> TE.encodeUtf8 "unicode-fonts = [{match = ['char=？'], font = 'fonts/punctuation.otf'}]\n"
+                <> "\n[paragraph-styles.body]\nfont = 'inherited'\n"
+            draw name = do
+              pdf <- miniPdf golemFontProvider False (style name) "海？\n" [("fonts/body.otf", noto), ("fonts/punctuation.otf", punctuation)]
+              fonts <- fontResources pdf
+              glyphs <- drawnGlyphs . BS.concat <$> inflateAll pdf
+              pure (fonts, map (\g -> (dFont g, dGlyph g)) glyphs)
+        before <- draw "本文"
+        afterRename <- draw "本文明朝と約物"
+        assertBool "draws two glyphs using two fonts" (length (snd before) == 2 && length (fst before) == 2)
+        afterRename @?= before,
       testCase "root ADR 0549 I1, I2: a literal fullwidth question mark does not affect its ASCII counterpart" $ do
         noto <- notoBytes
         punctuation <- BS.readFile "test/fixtures/unicode-fonts/NotoSansJP-subset.otf"

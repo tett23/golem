@@ -1008,6 +1008,12 @@ tests =
       FeaturesSpec.tests,
       GenericFontsSpec.tests,
       FontLicensesSpec.tests,
+      testCase "root ADR 0550 I1, A2: a font's display name is an optional nonblank single-line string" $ do
+        let readName value = parseStyle (FileId 0) ("[fonts.body]\nja = 'body.otf'\n" <> value)
+        forM_ ["", "display-name = '本文明朝と約物'", "display-name = '  本文 明朝  '"] $ \value ->
+          codes (readName value) @?= []
+        forM_ ["''", "'　 '", "7", "[]", "\"改\\n行\"", "\"制\\u0085御\"", "\"制\\t御\"", "\"行\\u2028区切り\""] $ \value ->
+          assertBool (T.unpack value) (not (null (codes (readName ("display-name = " <> value))))),
       testCase "root ADR 0549 I1, I2: style accepts ordered Unicode font rules" $ do
         let src =
               T.unlines

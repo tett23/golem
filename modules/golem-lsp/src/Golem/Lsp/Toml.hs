@@ -11,6 +11,7 @@ module Golem.Lsp.Toml
     Quote (..),
     contextAt,
     definedPaths,
+    definedStrings,
   )
 where
 
@@ -19,6 +20,8 @@ import Data.List (inits, nub)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Toml.Syntax.Lexer qualified as Toml
+import Toml.Syntax.Position qualified as P
 
 -- | Where the cursor is in a string.
 data Quote = Bare | Basic | Literal
@@ -63,9 +66,21 @@ table) and the tables on the way to them.
 definedPaths :: Text -> [[Text]]
 definedPaths text = nub (reverse (defs (foldl step start (fst (lexToml text)))))
 
+-- | Complete string values at their key paths, even in a file being edited.
+definedStrings :: Text -> [([Text], Text)]
+definedStrings = go start . fst . lexToml
+  where
+    go _ [] = []
+    go st (tok : rest) = case (mode st, tok) of
+      (MValue path, TStr _ (Just str)) | not (inArray st) -> (path, str) : remaining
+      _ -> remaining
+      where
+        remaining = go (step st tok) rest
+
 -- ------------------------------------------------------------------ tokens
 
-data Tok = TLBracket | TRBracket | TLBrace | TRBrace | TEq | TComma | TDot | TNewline | TWord Text | TStr Text
+-- A string keeps its spelling for paths, and its decoded value if complete.
+data Tok = TLBracket | TRBracket | TLBrace | TRBrace | TEq | TComma | TDot | TNewline | TWord Text | TStr Text (Maybe Text)
   deriving stock (Eq, Show)
 
 -- | How the text ends: in a word (perhaps empty), in an open string, or where nothing is completed.
@@ -100,18 +115,27 @@ lexToml = go [] . T.unpack
     basic acc s = \case
       [] -> (reverse acc, EndString Basic (T.pack (reverse s)))
       '\\' : c : r -> basic acc (c : '\\' : s) r
-      '"' : r -> go (TStr (T.pack (reverse s)) : acc) r
-      r@('\n' : _) -> go (TStr (T.pack (reverse s)) : acc) r
+      '"' : r -> go (closed "\"" s : acc) r
+      r@('\n' : _) -> go (TStr (T.pack (reverse s)) Nothing : acc) r
       c : r -> basic acc (c : s) r
     literal acc s = \case
       [] -> (reverse acc, EndString Literal (T.pack (reverse s)))
-      '\'' : r -> go (TStr (T.pack (reverse s)) : acc) r
-      r@('\n' : _) -> go (TStr (T.pack (reverse s)) : acc) r
+      '\'' : r -> go (closed "'" s : acc) r
+      r@('\n' : _) -> go (TStr (T.pack (reverse s)) Nothing : acc) r
       c : r -> literal acc (c : s) r
-    multi acc close s = case T.breakOn (T.pack close) (T.pack s) of
-      (_, rest)
-        | T.null rest -> (reverse acc, EndNowhere)
-        | otherwise -> go (TStr "" : acc) (T.unpack (T.drop (length close) rest))
+    closed quote rev =
+      let raw = T.pack (reverse rev)
+       in TStr raw $ case stringToken (quote <> raw <> quote) of
+            Right (P.Located _ (Toml.TokString value), _) -> Just value
+            _ -> Nothing
+    multi acc close s = case stringToken (T.pack (close <> s)) of
+      Right (P.Located _ (Toml.TokMlString value), P.Located _ rest) ->
+        go (TStr "" (Just value) : acc) (T.unpack rest)
+      _ -> case T.breakOn (T.pack close) (T.pack s) of
+        (_, rest)
+          | T.null rest -> (reverse acc, EndNowhere)
+          | otherwise -> go (TStr "" Nothing : acc) (T.unpack (T.drop (length close) rest))
+    stringToken = Toml.scanToken Toml.ValueContext . P.Located P.startPos
 
 -- ------------------------------------------------------------------ reading
 
@@ -162,7 +186,7 @@ step st tok = case (mode st, tok) of
   (MKey [], TLBracket) | null (frames st) -> st {mode = MHeader []}
   (MKey [], TRBrace) | FInline _ _ : rest <- frames st -> st {frames = rest, mode = MAfter}
   (MKey ks, TWord w) -> st {mode = MKey (ks <> [w])}
-  (MKey ks, TStr w) -> st {mode = MKey (ks <> [w])}
+  (MKey ks, TStr raw _) -> st {mode = MKey (ks <> [raw])}
   (MKey ks, TDot) -> st {mode = MKey ks}
   (MKey ks@(k : _), TEq) ->
     let path = base st <> ks
@@ -172,7 +196,7 @@ step st tok = case (mode st, tok) of
      in st' {mode = MValue path, defs = addPaths (base st) ks (defs st)}
   (MKey _, _) -> st {mode = MKey []}
   (MHeader segs, TWord w) -> st {mode = MHeader (segs <> [w])}
-  (MHeader segs, TStr w) -> st {mode = MHeader (segs <> [w])}
+  (MHeader segs, TStr raw _) -> st {mode = MHeader (segs <> [raw])}
   (MHeader segs, TDot) -> st {mode = MHeader segs}
   -- the second bracket of an array of tables
   (MHeader [], TLBracket) -> st
