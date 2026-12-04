@@ -26,7 +26,7 @@ module Golem.Geometry.Polygon
 where
 
 import Data.Function (on)
-import Data.List (groupBy, sort, sortOn)
+import Data.List (groupBy, sort, sortOn, tails)
 import Golem.Geometry (FillRule (..), Path (..), Point, Segment (..), SubPath (..))
 import Golem.Length (Sp (..))
 
@@ -148,22 +148,31 @@ stripInside rule polys y0 y1
       let es = sortOn lowY [e | e@((_, ay), (_, by)) <- edgesOf polys, ay /= by, max ay by > y0, min ay by < y1]
           inStrip y = y0 < y && y < y1
           cuts = dedupe (sort ([y0, y1] <> [y | ((_, ay), (_, by)) <- es, y <- [ay, by], inStrip y]))
-       in complementOf (sweep es [] (zip cuts (drop 1 cuts)))
+          crossings =
+            dedupe
+              ( sort
+                  [ y
+                  | e : later <- tails es,
+                    f <- takeWhile ((< highY e) . lowY) later,
+                    Just y <- [crossingY e f],
+                    inStrip y
+                  ]
+              )
+       in complementOf (sweep es [] crossings (zip cuts (drop 1 cuts)))
   where
     lowY ((_, ay), (_, by)) = min ay by
     highY ((_, ay), (_, by)) = max ay by
     -- the parts in order, with the edges that cross each: those that start
     -- at or below it and end above its bottom (no vertex is inside a part)
-    sweep _ _ [] = []
-    sweep pending active ((ya, yb) : parts) =
+    sweep _ _ _ [] = []
+    sweep pending active crossings ((ya, yb) : parts) =
       let (starting, later) = span ((<= ya) . lowY) pending
           active' = [e | e <- active <> starting, highY e > ya]
           -- the edges of a part cross where they change their order: the
           -- part is cut there too
-          inner = dedupe (sort [y | (e, f) <- pairs active', Just y <- [crossingY e f], ya < y, y < yb])
+          (inner, remaining) = span (< yb) (dropWhile (<= ya) crossings)
           pieces = let ys = ya : inner <> [yb] in zip ys (drop 1 ys)
-       in concatMap (outsideIn rule active') pieces <> sweep later active' parts
-    pairs xs = [(a, b) | (i, a) <- zip [0 :: Int ..] xs, b <- drop (i + 1) xs]
+       in concatMap (outsideIn rule active') pieces <> sweep later active' remaining parts
 
 {- | The x ruled out in a part of the strip, given the edges that cross the
 whole part and no other: open intervals, Nothing for no bound. The

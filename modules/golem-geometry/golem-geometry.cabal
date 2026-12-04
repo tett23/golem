@@ -35,6 +35,7 @@ test-suite golem-geometry-test
                     FlattenSpec
                     Inside
                     PathDataSpec
+                    PreviousStrip
                     ReachSpec
                     RegionSpec
   build-depends:
