@@ -5,6 +5,11 @@ import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.Builtin (BuiltinInline (..), parseBuiltin, pluginCommandName)
+import Golem.Eval.File.Context (Overrides (..), Space (..), noOverrides)
+import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
+import Golem.Parser (parseAst)
+import Golem.Project.Style.Types (defaultStyle)
+import Golem.Syntax (FileId (..))
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -46,7 +51,13 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0491: [fill] and [distribute]"
-    [ testCase "root ADR 0491: [fill] is a Fill between the texts" $ do
+    [ testCase "root ADR 0516 I1, I2: only the built-in fill in the local paragraph style is diagnosed" $ do
+        let src = "@style-def paragraph title fit-characters=4\n\n@style title\n門[fill]扉\n"
+            (file, _, _) = parseAst (FileId 1) src
+            findings overrides = map diagCodeText (pdfSourceDiagnostics defaultStyle overrides file)
+        findings noOverrides @?= ["G07147"]
+        findings (noOverrides {ovListed = [(InlineSpace, "fill", 0)]}) @?= [],
+      testCase "root ADR 0491: [fill] is a Fill between the texts" $ do
         shapes "本文[fill]署名\n" @?= [[SText "本文", SFill, SText "署名"]]
         shapes "[fill]中央[fill]\n" @?= [[SFill, SText "中央", SFill]]
         shapes "[fill]\n" @?= [[SFill]]

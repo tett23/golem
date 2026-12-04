@@ -71,9 +71,11 @@ featureTests =
             pdfCodes ws = filter (`elem` ["G07032", "G07034"]) (errorsIn ws "b.gm")
         ws1 <- updateFile ws0 "b.gm" source
         pdfCodes ws1 @?= []
-        ws2 <- updateFile ws1 "manifest.toml" (manifest <> "\n[targets.pdf]\n")
+        BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifest <> "\n[targets.pdf]\n"))
+        ws2 <- reloadWorkspace ws1
         pdfCodes ws2 @?= ["G07034"]
-        ws3 <- updateFile ws2 "style.toml" "[page]\nsize = \"A5\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n"
+        BS.writeFile (tmp </> "style.toml") "[page]\nsize = \"A5\"\nbinding = \"right\"\nwriting-mode = \"vertical\"\n"
+        ws3 <- reloadWorkspace ws2
         pdfCodes ws3 @?= ["G07032"]
         ws4 <- updateFile ws3 "b.gm" "文。\n"
         pdfCodes ws4 @?= [],

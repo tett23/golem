@@ -732,13 +732,17 @@ outputDiagnosticTests =
       image <- tinyImage
       let frameStyle = horizontalStyle <> "\n[frames.side]\nx = \"20pt\"\ny = \"20pt\"\nwidth = \"100pt\"\nheight = \"25pt\"\nwrap = \"around\"\n"
           fitStyle = horizontalStyle <> "\n[paragraph-styles.title]\nfit-characters = 4\n"
+          nextFitStyle = fitStyle <> "\n[paragraph-styles.lead]\nnext-style = \"title\"\n"
           cases =
             [ ("G07026", figStyle horizontal2, wrapped "start" "4zw"),
               ("G07032", pdfStyle, "文[sidenote: 注]。\n"),
               ("G07034", horizontalStyle, "文[sidenote: 注]。\n"),
+              ("G07034", horizontalStyle, "@caption [sidenote: 注]\n```text\ncode\n```\n"),
               ("G07035", sidenoteStyle, "文[note: 本文[sidenote: 傍注]]。\n"),
+              ("G07035", figStyle sidenoteStyle, "@figure images/tiny.jpg alt=図\n  説明[sidenote: 傍注]。\n"),
               ("G07137", frameStyle, "@frame side\n  一。\n"),
               ("G07147", fitStyle, "@style title\n目[fill]次\n"),
+              ("G07147", nextFitStyle, "@style lead\n序文\n\n目[fill]次\n"),
               ("G07045", horizontalStyle, "[ruby かん: [kenten: 漢]]\n")
             ]
       forM_ cases $ \(code, style, src) ->
@@ -748,10 +752,26 @@ outputDiagnosticTests =
             let opts = (defaultOptions tmp) {optCheckOnly = checkOnly, optFonts = fakeProvider}
             pdf <- build opts {optTargets = Just [TargetPdf]}
             html <- build opts {optTargets = Just [TargetHtml]}
-            let codesFor want = filter (== DiagnosticCode want) . codesOf . brDiagnostics
-            codesFor "G02002" pdf @?= [DiagnosticCode "G02002"]
-            codesFor code pdf @?= [DiagnosticCode code]
+            let codesFor want = filter (== want) . codesOf . brDiagnostics
+            codesFor "G02002" pdf @?= ["G02002"]
+            codesFor code pdf @?= [code]
             codesFor code html @?= [],
+    testCase "root ADR 0516 I2, I3, I5: PDF output checks source and generated notes once and still writes HTML and EPUB"
+      $ forM_
+        [ ("文[sidenote: 注]。\n", False),
+          ("@import f.emet * as f\n\n文[f.mark]。\n", True)
+        ]
+      $ \(source, generated) ->
+        withSystemTempDirectory "golem-pdf-static-web" $ \tmp -> do
+          let emet = [("f.emet", TE.encodeUtf8 "pub inline mark :: Inlines\nmark = [Inline.Sidenote [Block.Paragraph Nothing [Inline.Text \"注\"]]]\n") | generated]
+          writeProject tmp (miniManifest <> "\n[targets.html]\n\n[targets.epub]\n") pdfStyle source emet
+          let opts = (defaultOptions tmp) {optFonts = fakeProvider}
+              codes = map diagCode . filter (\d -> diagCode d == DiagnosticCode "G07032") . brDiagnostics
+          checked <- build opts {optCheckOnly = True}
+          codes checked @?= [DiagnosticCode "G07032" | not generated]
+          built <- build opts
+          map diagCode (filter isError (brDiagnostics built)) @?= [DiagnosticCode "G07032"]
+          assertBool (show (brWritten built)) (any (".html" `isSuffixOf`) (brWritten built)),
     testCase "root ADR 0516 I6: PDF/A without an intent is diagnosed even when evaluation fails" $
       withSystemTempDirectory "golem-pdfa-static" $ \tmp -> do
         let manifest = miniManifest <> "pdfa = \"2a\"\n"

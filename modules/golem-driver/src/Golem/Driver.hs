@@ -286,6 +286,12 @@ buildCore inMemory opts0 = do
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
           pdfAny = any isPdfTarget targets
+          staticPdf =
+            [d | pdfAny, d <- pdfStaticDiagnostics e]
+              <> [d | TargetPdf `elem` targets, d <- evPdfaIntentDiagnostics e]
+          staticKey d = (diagCode d, diagSpan d)
+          staticSites = Set.fromList (map staticKey staticPdf)
+          mergePdf ds = staticPdf <> filter (\d -> Set.notMember (staticKey d) staticSites) ds
       hasStyle <- isPresent (optFiles opts) "style.toml"
       let styleFid = evStyleFile e
           -- style.toml is a source of diagnostics (golem-project ADR 0004, G07002) when it exists
@@ -355,7 +361,7 @@ buildCore inMemory opts0 = do
                 if null listDiags || null webWritable
                   then writeTargets inMemory opts e diagFid book missing webWritable
                   else pure ([], listDiags, Nothing)
-              pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> outDiags)) infos written, pdf, bleed, Just targets)
+              pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
@@ -369,7 +375,7 @@ buildCore inMemory opts0 = do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
             _ -> pure []
-          pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> fitDiags)) infos [], Nothing, bleed, Just targets)
+          pure (BuildResult (finish (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf fitDiags)) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -1062,7 +1068,7 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
-  r <- renderPdfOutputs printed screenUa golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  r <- renderPdfOutputsWithDiagnostics printed screenUa [d | printed, d <- evPdfaIntentDiagnostics e] golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
