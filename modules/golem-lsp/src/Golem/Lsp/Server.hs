@@ -24,7 +24,7 @@ import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Control.Concurrent.STM
 import Control.Exception (IOException, evaluate, try)
-import Control.Monad (forM, forM_, guard, join, unless, void, when)
+import Control.Monad (foldM, forM, forM_, guard, join, unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
@@ -610,13 +610,13 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
       mws <- liftIO (readTVarIO wsVar)
       let TextDocumentIdentifier uri = doc
       case (mws, relPath st uri) of
-        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || p == "style.toml" -> do
+        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
           manifest <- editorText (stRoot st </> "manifest.toml")
           styleText <- editorText (stRoot st </> "style.toml")
-          let wsAt@(_, lineIndex) = renameLines ws manifest styleText
+          let wsAt@(current, lineIndex) = renameLines ws manifest styleText
           pure $ do
             off <- F.fromLineCol enc (lineIndex p) (fromPosition pos)
-            pure (answer enc wsAt (F.resolveRename ws manifest styleText p off))
+            pure (answer enc wsAt (F.resolveRename current manifest styleText p off))
         _ -> pure Nothing
     editorText path = do
       mvf <- getVirtualFile (toNormalizedUri (filePathToUri path))
@@ -630,15 +630,20 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
       let TextDocumentIdentifier docUri = doc
       case (mws, relPath st docUri) of
         -- a .gm, or a .emet the project uses (docs/adr/0162)
-        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || p == "style.toml" -> do
-          case F.fromLineCol enc (lineIndexOf ws p) (fromPosition pos) of
-            Just off -> Just <$> k ws p off
+        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
+          current <- foldM (currentSetting st) ws ["style.toml", "manifest.toml"]
+          case F.fromLineCol enc (lineIndexOf current p) (fromPosition pos) of
+            Just off -> Just <$> k current p off
             Nothing -> pure Nothing
         _ -> pure Nothing
     navigationText ws p = emetText ws p <|> (srcText <$> sourceOf ws p)
     matchesWorkspaceText st ws p = do
       mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
       pure (maybe True (\vf -> navigationText ws p == Just (virtualFileText vf)) mvf)
+    settingsFile p = p == "style.toml" || p == "manifest.toml"
+    currentSetting st ws p = do
+      vf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
+      pure (maybe ws (\file -> ws {wsOverlay = Map.insert p (virtualFileText file) (wsOverlay ws)}) vf)
     relPath st uri = makeRelative (stRoot st) <$> uriToFilePath uri
     renamePair st (FileRename old new) = do
       from <- maybe (Left "old URI is not a file") Right (uriToFilePath (Uri old))
@@ -655,8 +660,10 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         (Just (Map.fromListWith (<>) [(fileUri ws p, [TextEdit (rangeWith enc (li p) s e) t]) | (F.Location p s e, t) <- pairs]))
         Nothing
         Nothing
-    renameLines ws manifest styleText = (ws, lineIndex)
+    renameLines ws manifest styleText = (current, lineIndex)
       where
+        current = ws {wsOverlay = foldr overlay (wsOverlay ws) [("manifest.toml", manifest), ("style.toml", styleText)]}
+        overlay (p, mt) = maybe (Map.delete p) (Map.insert p) mt
         lineIndex "manifest.toml" = S.mkLineIndex (fromMaybe "" manifest)
         lineIndex "style.toml" = S.mkLineIndex (fromMaybe "" styleText)
         lineIndex p = maybe (lineIndexOf ws p) S.mkLineIndex (F.emetTextOf ws p)

@@ -1,6 +1,6 @@
 # ADR 0556: プロジェクトで定義した名前を LSP で引く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

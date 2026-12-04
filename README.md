@@ -172,6 +172,8 @@ golem new mybook
 
 `golem lsp` は原稿の命令と式、プロジェクト直下の `style.toml`、`preflight.toml`、`manifest.toml` に入力候補を返す。
 `@import … * as numbers` の `numbers` は、宣言と参照を LSP でまとめて改名できる（[root ADR 0552](docs/adr/0552-rename-manuscript-import-namespaces.md)）。
+エディタは、改名する前に名前の範囲と表記を問い合わせられる（[root ADR 0553](docs/adr/0553-prepare-symbol-renames-in-lsp.md)）。
+プロジェクトで付けた設定や変数の名前を参照し、定義への移動、改名、型や種類の表示ができる。
 説明のある候補では、その説明と Emet の公開関数の署名も表示する（[Golem ADR 0347](docs/adr/0347-revise-complete-manifest-values-and-manuscript-expressions.md)）。
 LSP の「型の定義へ移動」で、Emet の名前や原稿の関数呼び出しから、型の宣言を開ける（[root ADR 0554](docs/adr/0554-jump-to-lsp-type-definitions.md)）。
 
@@ -200,7 +202,6 @@ Golem のコードは大文字に直して同じになるものを、プラグ�
 
 プラグインは、`golem plugin lock` と `golem plugin fetch` で前もってキャッシュに置く。
 ビルドはプラグインをキャッシュからだけ読み、ネットワークに接続しない。
-エディタは、改名する前に名前の範囲と表記を問い合わせられる（[root ADR 0553](docs/adr/0553-prepare-symbol-renames-in-lsp.md)）。
 
 ### 原稿の段落
 

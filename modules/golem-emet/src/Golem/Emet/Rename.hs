@@ -28,6 +28,7 @@ module Golem.Emet.Rename
     Ref (..),
     resolvedOccurrences,
     declaredTypeName,
+    localDefinition,
   )
 where
 
@@ -146,6 +147,15 @@ isConName t = case T.uncons t of
 
 byteLen :: Text -> Int
 byteLen = BS.length . TE.encodeUtf8
+
+-- | The binding of the local name at a byte offset of the current module.
+localDefinition :: FilePath -> Text -> Module -> Int -> Maybe Loc
+localDefinition path text md off = do
+  let (occs, _) = resolve (Map.singleton path md) path text md
+  target <- listToMaybe (sortOn (\x -> occEnd x - occStart x) [x | x <- occs, occStart x <= off, off <= occEnd x])
+  case occRef target of
+    RLocal start -> Just (Loc start (start + byteLen (occName target)))
+    _ -> Nothing
 
 -- | The written name's byte range and the operation for its resolved symbol.
 resolveEmetRename :: Map FilePath (Module, Text) -> FilePath -> Int -> Either RenameError (Int, Int, Text, Text -> Either RenameError Renamed)
