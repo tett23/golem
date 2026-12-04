@@ -204,11 +204,11 @@ tests =
         formatted "[ruby: a\\/b|えー]\n" @?= "[ruby えー: a\\/b]\n"
         formatted "[ruby: [bold: 東]/京|とう/きょう]\n" @?= "[ruby とう: [bold: 東]][ruby きょう: 京]\n"
         formatted "前[strong: [ruby: 東/京|とう/きょう]]後\n" @?= "前[strong: [ruby とう: 東][ruby きょう: 京]]後\n",
-      testCase "root ADR 0511 I9: the old notation of index is written with sub, sub-reading and see-sub" $ do
-        formatted "[index reading=くみはん/わぶん: 組版/和文]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n"
-        formatted "[index reading=わぶんくみはん see=組版/和文組版: 和文組版]\n" @?= "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]\n"
-        formatted "[index reading=くみはん/わぶん range=begin: 組版/和文]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん range=begin: 組版]\n"
-        formatted "[index reading=くみはん: 組版]\n" @?= "[index reading=くみはん: 組版]\n",
+      testCase "root ADR 0544 I2: the formatter preserves literal and already migrated index terms" $ do
+        formatted "[index reading=くみはん/わぶん: 組版/和文]\n" @?= "[index reading=くみはん/わぶん: 組版/和文]\n"
+        formatted "[index reading=えー: a\\/b]\n" @?= "[index reading=えー: a/b]\n"
+        formatted "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n" @?= "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n"
+        formatted "@import f.emet { index }\n\n[index reading=えー: a\\/b]\n" @?= "@import f.emet { index }\n\n[index reading=えー: a\\/b]\n",
       testCase "root ADR 0511 I9: what the old evaluation rejected, a comment, or an overridden name is left alone" $ do
         mapM_
           (\src -> formatted src @?= src)

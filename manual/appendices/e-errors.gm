@@ -185,14 +185,6 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
 = [strong: G02042 [code: 索引の sub と sub-reading は両方を書くか、両方を書きません]] など
   副項目の [code: sub] と [code: sub-reading] の片方だけを書いているか、語か読みが空です。
   副項目は [code: \[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版\]] のように、二つを両方書いてください。
-= [strong: G02315 [code: 索引の語は「/」で段に分けません。…]]
-  索引の語に、[code: \\/] と書いていない [code: /] があります。
-  副項目は [code: sub] と [code: sub-reading] に書き、語の中の [code: /] は [code: \\/] と書いてください。
-  以前の版の書き方は、[code: golem fmt] で書き換えられます。
-= [strong: G02316 [code: 索引の読みと参照先は「/」で段に分けません。…]]
-  [code: reading]、[code: sub-reading]、[code: see]、[code: see-sub] の値に [code: /] があります。
-  副項目の読みは [code: sub-reading] に、送り先の副項目は [code: see-sub] に書いてください。
-  以前の版の書き方は、[code: golem fmt] で書き換えられます。
 = [strong: G02144 [code: range は begin か end です: …]]
   [code: \[index\]] の [code: range] に、[code: begin] と [code: end] のほかの値を書いています。
   範囲の始めには [code: range=begin]、終わりには [code: range=end] を書いてください。

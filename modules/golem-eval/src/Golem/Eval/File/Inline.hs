@@ -38,7 +38,6 @@ where
 
 import Control.Monad (forM, when)
 import Control.Monad.State.Strict
-import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
 import Data.Either (lefts)
 import Data.List (partition)
@@ -48,7 +47,6 @@ import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
@@ -828,24 +826,17 @@ argInlines asp = \case
 
 {- | [index] (root ADR 0511): the term of the main entry in the slot, its
 reading in reading, the subentry in sub and sub-reading, and the target of
-a reference in see and see-sub. A / splits nothing; while the old notation
-is caught, an unescaped / of the term outside its commands is G02315
-each, and a value of reading, sub-reading, see or see-sub with a / is
-G02316 each, and the mark is not made.
+a reference in see and see-sub. A slash is literal (root ADR 0544).
 -}
 indexMark :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 indexMark ctx inHeading sp args slots = case slots of
   [s] -> do
     kw <- keywords ctx args
-    let slashes = [at | A.Located tsp (A.Text t) <- s, at <- slashSpans tsp t]
-        values = [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args]
-    mapM_ (\at -> err "G02315" at "索引の語は「/」で段に分けません。副項目は sub= と sub-reading= に書き、「/」は「\\/」と書きます。旧記法は golem fmt で書き換えられます") slashes
+    let values = [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args]
     term <- evalInlines ctx inHeading s
     texts <- forM values $ \(k, asp, v) -> do
       t <- plainText <$> evalInlines ctx inHeading (argInlines asp v)
       pure (k, (asp, t))
-    let slashed = [asp | (k, (asp, Just t)) <- texts, k `elem` ["reading", "sub-reading", "see", "see-sub"], T.any (== '/') t]
-    mapM_ (\asp -> err "G02316" asp "索引の読みと参照先は「/」で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます") slashed
     let given k = snd <$> lookup k texts
         word k = fromMaybe Nothing (given k)
         present k = isJust (lookup k kw)
@@ -862,18 +853,8 @@ indexMark ctx inHeading sp args slots = case slots of
             case indexKindOf (argText <$> lookup "range" kw) (given "see") (given "see-sub") of
               Right k -> pure (Just (IndexEntry levels readings k))
               Left (code, m) -> err code sp m >> pure Nothing
-    pure [IndexMark sp e | null slashes, null slashed, Just e <- [result]]
+    pure [IndexMark sp e | Just e <- [result]]
   _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
-
-{- | The spans of the / of a text in its span, each its own character when
-the span is the text as written, else the whole span.
--}
-slashSpans :: SrcSpan -> Text -> [SrcSpan]
-slashSpans tsp t
-  | utf8Length t == spanEnd tsp - spanStart tsp = [mkSpan (spanFile tsp) (spanStart tsp + utf8Length before) (spanStart tsp + utf8Length before + 1) | (before, _) <- T.breakOnAll "/" t]
-  | otherwise = [tsp | _ <- T.breakOnAll "/" t]
-  where
-    utf8Length = BS.length . TE.encodeUtf8
 
 {- | G02077 for each keyword argument whose key a keyword argument before it
 already has (golem-parser ADR 0013). A keyword splat is not expanded yet,

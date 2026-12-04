@@ -470,6 +470,8 @@ explainTests =
           testCase "the preflight codes of the catalog are preflightCodes (golem-cli ADR 0006)" $ do
             let isPreflight e = any ("- 重大度: プリフライトの設定による" `T.isPrefixOf`) (T.lines (exBody e))
             sort [c | (c, e) <- Map.toList catalog, exStatus e == InUse, isPreflight e] @?= sort [c | DiagnosticCode c <- preflightCodes],
+          testCase "root ADR 0544 I3: the embedded catalog retains both retired index codes" $
+            map (fmap exStatus . lookupExplanation) ["G02315", "G02316"] @?= replicate 2 (Just Retired),
           testCase "the catalog has G02044 retired" $
             fmap exStatus (lookupExplanation "G02044") @?= Just Retired,
           testCase "golem explain G03029 explains it (golem-driver ADR 0041)" $
