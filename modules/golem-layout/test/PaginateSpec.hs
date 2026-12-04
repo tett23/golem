@@ -13,7 +13,7 @@ import AdjacentRules (Adjacent (..), adjacentCases, adjacentGrid, gridShared, ru
 import Control.Applicative ((<|>))
 import Control.Exception (evaluate)
 import Control.Monad (forM_, guard, replicateM, when)
-import Data.List (sortOn)
+import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
@@ -32,6 +32,7 @@ import Hedgehog.Range qualified as Range
 import PaginateEnum (Element (..), Input (..), controlSpan, enumFlows, noteOf, paginateInput, sectionFlow)
 import PaginateFixtures (keptLookAhead, lookAhead, noAvoid, paginate, paginateIn, paginateWithin)
 import PaginateInvariants (Breach (..), Invariant (..), breaches, p11WaitingBeforeSpace, p9SpaceMoved, w3WaitingAlike, waitingFigures)
+import System.Environment (lookupEnv)
 import System.Timeout (timeout)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -93,6 +94,7 @@ paginateTests =
       testGroup "a heading with footnotes (golem-driver ADR 0003)" headingNoteTests,
       testGroup "keeping with what follows counts its footnotes (golem-layout ADR 0019)" keepNoteTests,
       testGroup "the boundary inputs of Golem ADR 0352" boundaryTableTests,
+      testGroup "remaining pagination elements" remainingPaginationTests,
       testGroup "widows, orphans and the page end" widowOrphanTests,
       testGroup "stanzas of verse (docs/adr/0180)" stanzaTests,
       testGroup "the look-ahead counts the first part that can be split (golem-layout ADR 0021)" splitPartTests,
@@ -2087,6 +2089,115 @@ spaceBeforeWaitingTests =
         <> (show k <> " column" <> (if k > 1 then "s, " else ", "))
         <> (show w <> " figures of " <> show h <> " lines waiting between " <> show s <> " spaces and need-lines 2, ")
         <> (show r <> " grid lines left before the spaces")
+
+-- | Boundaries and order of kinds whose placement depends on the remaining room.
+data ExtraFlow
+  = ExtraRule Int
+  | ExtraCode Int
+  | ExtraColumns Int
+  | ExtraBreak BreakKind
+  | ExtraTable Int
+  | ExtraWrapped Int
+  deriving stock (Eq, Show)
+
+remainingPaginationTests :: [TestTree]
+remainingPaginationTests =
+  [ testCase "root ADR 0539 I1, I2: each extra kind and each ordered pair preserve placements" $ do
+      deep <- (== Just "1") <$> lookupEnv "GOLEM_PAGINATION_DEEP"
+      let cases = extraPaginationInputs deep
+      length cases @?= if deep then 33270 else 1400
+      forM_ cases $ \(capacity, used, kinds) -> do
+        let (flows, expectedLines, expectedFigures, headers) = extraPaginationFlow used kinds
+            pages = paginate 1 capacity flows
+            slots = concatMap (map snd . poSlots) pages
+            figures = [n | SWrapped n <- slots]
+            textIds = concatMap slotLines slots
+            originalIds = dropRepeatedHeaders headers textIds
+            message = show (capacity, used, kinds, contents pages, unmets pages)
+        assertEqual message expectedLines originalIds
+        assertEqual message expectedFigures figures
+        case nub (map poNumber pages) of
+          [] -> assertFailure ("no pages: " <> message)
+          ns -> assertEqual message [1 .. last ns] ns,
+    testCase "root ADR 0539 I1, I2: repeat a table header and keep a waiting wrapped figure on its actual page" $ do
+      let pages =
+            paginate
+              1
+              4
+              [ FParagraph defaultKeep (lines' 0 2),
+                FWrapped 100 3 [] [] [],
+                FTable 200 0 (lines' 200 1) [lines' 201 1, lines' 202 1] [] False,
+                FBreak BreakVerso,
+                FParagraph defaultKeep (lines' 300 1)
+              ]
+          slots = concatMap (map snd . poSlots) pages
+      [n | SWrapped n <- slots] @?= [100]
+      dropRepeatedHeaders (Set.singleton 200) (concatMap slotLines slots) @?= [0, 1, 200, 201, 202, 300]
+      nub (map poNumber pages) @?= [1 .. maximum (map poNumber pages)],
+    testCase "root ADR 0539 I1, I2: a wrapped figure waiting for a note crosses pages without text slots" $ do
+      let flows = [FParagraph defaultKeep [LineBox 0 [NoteBody (nid 900) 5] [] [] 0], FWrapped 100 3 [] [] []]
+          pages = paginate 1 4 flows
+      [(poNumber p, map snd (poSlots p)) | p <- pages] @?= [(1, [SLine 0]), (2, []), (3, []), (4, [SWrapped 100])],
+    testCase "root ADR 0539 I3: an oversized indivisible wrapped figure still has one placement" $ do
+      let pages = paginate 1 3 [FWrapped 100 4 [] [] [], FParagraph defaultKeep (lines' 200 1)]
+      [n | p <- pages, (_, SWrapped n) <- poSlots p] @?= [100]
+      concatMap (concatMap (slotLines . snd) . poSlots) pages @?= [200]
+  ]
+  where
+    slotLines = \case
+      SLine i -> [i]
+      SCode i k _ -> [i .. i + k - 1]
+      _ -> []
+    dropRepeatedHeaders headers = go Set.empty
+      where
+        go _ [] = []
+        go seen (i : is)
+          | i `Set.member` headers && i `Set.member` seen = go seen is
+          | i `Set.member` headers = i : go (Set.insert i seen) is
+          | otherwise = i : go seen is
+
+extraPaginationInputs :: Bool -> [(Int, Int, [ExtraFlow])]
+extraPaginationInputs deep =
+  [ (capacity, used, sequence')
+  | capacity <- if deep then [2 .. 7] else [3, 4],
+    used <- if deep then [0 .. capacity - 1] else [0, capacity - 1],
+    let room = capacity - used,
+    let sizes = nub [1, room, room + 1, capacity + 1],
+    let groups =
+          [ map ExtraRule sizes,
+            map ExtraCode (0 : sizes),
+            map ExtraColumns [1, 2],
+            map ExtraBreak [BreakPage, BreakColumn, BreakRecto, BreakVerso],
+            map ExtraTable (0 : sizes),
+            map ExtraWrapped sizes
+          ],
+    sequence' <-
+      [[x] | x <- concat groups]
+        <> [[x, y] | (i, as) <- zip [0 :: Int ..] groups, (j, bs) <- zip [0 :: Int ..] groups, i /= j, x <- as, y <- bs]
+        <> [[x, y, z] | deep, x : _ <- groups, y : _ <- groups, z <- concat groups]
+  ]
+
+extraPaginationFlow :: Int -> [ExtraFlow] -> ([Flow], [Int], [Int], Set.Set Int)
+extraPaginationFlow used kinds =
+  ( [FParagraph defaultKeep (lines' 0 used) | used > 0] <> concat [f | (f, _, _, _) <- parts] <> [FParagraph defaultKeep (lines' 900 1)],
+    [0 .. used - 1] <> concat [ns | (_, ns, _, _) <- parts] <> [900],
+    concat [fs | (_, _, fs, _) <- parts],
+    Set.fromList (concat [hs | (_, _, _, hs) <- parts])
+  )
+  where
+    parts = zipWith element [100, 200 ..] kinds
+    element base = \case
+      ExtraRule n ->
+        let side = RuleSide 0 0 1 False Nothing
+         in ([FRuled base (Just side) Nothing False (RuleGrid 10 8) 0 (RuledLines defaultKeep (lines' base n))], [base .. base + n - 1], [], [])
+      ExtraCode n ->
+        ([FCode (CodeGeometry 1 1 1 1 0) 0 1 True (lines' base n) | n > 0], [base .. base + n - 1], [], [])
+      ExtraColumns n ->
+        ([FSwitchColumns (ColumnSet n 0 0 0), FParagraph defaultKeep (lines' base 1), FRestoreColumns], [base], [], [])
+      ExtraBreak kind -> ([FBreak kind], [], [], [])
+      ExtraTable n ->
+        ([FTable base 0 (lines' base 1) [lines' i 1 | i <- [base + 1 .. base + n]] [] False | n > 0], if n > 0 then [base .. base + n] else [], [], [base | n > 0])
+      ExtraWrapped n -> ([FWrapped base n [] [] []], [], [base], [])
 
 {- | The rows of the boundary table of Golem ADR 0352 that the paginator
 decides alone. The caption rows are judged in golem-driver, where the
