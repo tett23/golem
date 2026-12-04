@@ -1,6 +1,6 @@
 # ADR 0567: 組み込みのキーワード引数に対する既存の diagnostic のコードを維持する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
