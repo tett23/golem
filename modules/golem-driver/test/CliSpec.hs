@@ -8,8 +8,8 @@ import Control.Exception (try)
 #endif
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-#ifdef GOLEM_PLUGINS
 import Data.ByteString.Lazy qualified as BL
+#ifdef GOLEM_PLUGINS
 import Data.Either (isRight)
 #endif
 import Data.List (isSuffixOf, sort)
@@ -331,16 +331,17 @@ preflightTests =
       withPreflightProject (ruled ", start-indent = \"-19mm\"") source [] $ \tmp -> do
         p <- preflightIn tmp
         assertBool (show (prDiagnostics p)) (DiagnosticCode "G09012" `elem` map diagCode (prDiagnostics p)),
-    testCase "a character the font has not is glyph 0 in the view (with real fonts)" $ withSystemTempDirectory "golem-preflight" $ \tmp -> do
-      copyTree fixture tmp
-      createDirectoryIfMissing True (tmp </> "fonts")
-      copyFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf" (tmp </> "fonts/ja.otf")
-      BS.writeFile (tmp </> "style.toml") (pdfStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n")
-      BS.appendFile (tmp </> "chapters/02.gm") (TE.encodeUtf8 "\n私用\xE000。\n")
-      p <- preflight (defaultPreflightOptions tmp)
-      v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
-      assertBool "glyph 0 of U+E000" (any (any (\g -> gvGlyph g == 0 && gvText g == "\xE000") . pvGlyphs) (vwPages v))
-      assertBool "G09002" (DiagnosticCode "G09002" `elem` errorCodes (prDiagnostics p)),
+    testCase "a character the font has not is glyph 0 in the view (with real fonts)" $
+      withSystemTempDirectory "golem-preflight" $ \tmp -> do
+        copyTree fixture tmp
+        createDirectoryIfMissing True (tmp </> "fonts")
+        copyFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf" (tmp </> "fonts/ja.otf")
+        BS.writeFile (tmp </> "style.toml") (pdfStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\n")
+        BS.appendFile (tmp </> "chapters/02.gm") (TE.encodeUtf8 "\n私用\xE000。\n")
+        p <- preflight (defaultPreflightOptions tmp)
+        v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+        assertBool "glyph 0 of U+E000" (any (any (\g -> gvGlyph g == 0 && gvText g == "\xE000") . pvGlyphs) (vwPages v))
+        assertBool "G09002" (DiagnosticCode "G09002" `elem` errorCodes (prDiagnostics p)),
     testCase "P1/P2: preflight reports missing glyphs only at the configured severity (Golem ADR 0325)" $ do
       let privateUse rules = withSystemTempDirectory "golem-preflight" $ \tmp -> do
             copyTree fixture tmp
@@ -441,6 +442,31 @@ preflightTests =
   ]
     <> templatePreflightTests
     <> g0904Tests
+    <> nativeResolutionTests
+
+-- | The placed-image check uses the native driver's test watchdog.
+nativeResolutionTests :: [TestTree]
+#ifdef wasm32_HOST_ARCH
+nativeResolutionTests = []
+#else
+nativeResolutionTests =
+  [ testCase "root ADR 0540 I1, I2: preflight checks an image placed at one ppi" $ do
+      let png = BL.toStrict (J.encodePng (J.generateImage (\_ _ -> J.PixelRGB8 100 80 70) 1 1))
+          source = "@nonumber\n@figure images/one.png width=72pt alt=\"one pixel\"\n\n本文。\n"
+          run limit =
+            let rules = "[image-resolution]\ncolor = { error-below = " <> TE.encodeUtf8 (T.pack (show (limit :: Int))) <> ", warning-below = 0 }\n"
+             in withPreflightProject horizontalStyle source [("images/one.png", png), ("preflight.toml", rules)] $ \tmp -> do
+                  p <- preflightIn tmp
+                  v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+                  case concatMap pvImages (vwPages v) of
+                    [iv] -> do
+                      ivPath iv @?= "images/one.png"
+                      (rectW (ivRect iv), rectH (ivRect iv)) @?= (72 * 65536, 72 * 65536)
+                      pure [(diagSeverity d, diagSpan d == ivSpan iv, lookup "ppi" (diagFacts d), lookup "limit" (diagFacts d)) | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09006"]
+                    other -> assertFailure (show (length other))
+      mapM run [0, 1, 2] >>= (@?= [[], [], [(Error, True, Just (FactInt 1), Just (FactInt 2))]])
+  ]
+#endif
 
 -- | The preflight of the template of golem new, only with the plugins, as the library (docs/adr ADR 0300).
 templatePreflightTests :: [TestTree]

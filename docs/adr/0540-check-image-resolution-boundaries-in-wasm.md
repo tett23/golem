@@ -1,6 +1,6 @@
 # ADR 0540: 画像の実効解像度の diagnosticを native と wasm32 で照合する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
