@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (ConInfo (..), ModInfo (..), conKey, gmAdtTypes, gmFieldType, gmType, tDrawing)
+import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, gmType, tDrawing)
 import Golem.Emet.IR
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
