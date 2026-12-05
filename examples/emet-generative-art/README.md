@@ -3,7 +3,7 @@
 Emet のブロック関数が返すレイアウト IR の図版 20 点を、Golem で A4 の冊子に組む。
 後半の 10 点は、閉じたパスを線形または放射状のグラデーションで塗る。
 Aleph では、このディレクトリの `manifest.toml` をプロジェクトとして開く。
-原稿の `gallery.gm` は 1 ページに 1 点を置く。
+原稿の `gallery.gm` は作品名のブロック命令を呼び、1 ページに 1 点を置く。
 図版は原稿を組むときに生成し、同梱のフォントで題とキャプションを組む。
 
 - [冊子の PDF](editions/generative-studies.pdf)
@@ -40,7 +40,9 @@ Aleph では、このディレクトリの `manifest.toml` をプロジェクト
 ```
 
 `build.sh` は `golem build --target pdf` を実行し、PDF を `build/pdf/` に書く。
-原稿から呼ばれる `functions/gallery.emet` が、図版の寸法と代替テキスト、描画項目を `Layout.Drawing` として返す。
+前半の作品の命令は `functions/gallery.emet`、後半は `functions/gradients.emet` にある。
+各命令は引数を取らず、図版の寸法と代替テキスト、描画項目を `Layout.Drawing` として返す。
+たとえば、Meridian は `@gallery.meridian`、Fold Survey は `@gradients.fold-survey` で描く。
 グラデーションと色は `style.toml` で定義する。
 別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
 `functions/tide.emet` の `edition` を変更すると、シード値を読む作品の図柄と Tidal Archive のモデル番号が変わる。
