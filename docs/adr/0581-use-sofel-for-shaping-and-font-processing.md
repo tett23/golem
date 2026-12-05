@@ -1,6 +1,6 @@
 # ADR 0581: シェイピングとフォント処理に sofel を使う
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

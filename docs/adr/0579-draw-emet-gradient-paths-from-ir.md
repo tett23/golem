@@ -1,6 +1,6 @@
 # ADR 0579: Emet のパスとレイアウト IR の図版からグラデーションを描く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
