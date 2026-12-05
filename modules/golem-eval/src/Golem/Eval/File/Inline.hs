@@ -413,7 +413,7 @@ noteRefs e = do
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
       -- a function of a .emet uses its namespace (docs/adr/0162)
-      A.ECall f xs | f == "FontTag.Tag" || f `elem` featureConstructorNames -> Map.unionsWith Set.union (map nsRefsOf xs)
+      A.ECall f xs | f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames) -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.ECall f xs | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf xs)
       A.ECall _ xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EUnary _ a -> nsRefsOf a

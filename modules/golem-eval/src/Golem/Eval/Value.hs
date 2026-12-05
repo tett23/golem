@@ -93,6 +93,7 @@ data BuiltinChoice
   = KentenChoice !KentenShape
   | FontTagChoice !FontTag
   | FeatureChoice !OpenTypeFeature
+  | GradientFillChoice !Text
   deriving stock (Eq, Show)
 
 newtype FontTag = FontTag Text
@@ -199,6 +200,7 @@ typeName = \case
   VChoice (KentenChoice _) -> "Kenten"
   VChoice (FontTagChoice _) -> "FontTag"
   VChoice (FeatureChoice _) -> "Feature"
+  VChoice (GradientFillChoice _) -> "PathFill"
   VPublicAdt typeKey typeArgs _ _ -> argTypeText (ArgAdt typeKey typeArgs)
   VBool _ -> "真偽値"
   VNil -> "nil"
@@ -242,6 +244,7 @@ valueToExpr at v = Located (locSpan at) $ case v of
           FeatureEnable tag -> ECall "Feature.Enable" [tagArg tag]
           FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag]
           FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))]
+  VChoice (GradientFillChoice name) -> ECall "PathFill.Gradient" [Located (locSpan at) (ESymbol name)]
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)
