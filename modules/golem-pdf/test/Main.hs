@@ -9,7 +9,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (toUpper)
-import Data.List (find, sort)
+import Data.List (find, nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Ratio ((%))
@@ -46,6 +46,7 @@ import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog (testProperty)
 import UuidSpec qualified
+import X4ConformanceSpec qualified
 
 main :: IO ()
 main = do
@@ -130,10 +131,11 @@ in a PDF/X-4 document (root ADR 0495 I3).
 -}
 boxProblems :: ByteString -> [(Rect, Rect, Rect)] -> [Int]
 boxProblems tinyJpeg boxes =
-  concat
-    [ map (read . T.unpack) (T.splitOn "、" (T.takeWhile (/= ' ') (x4Detail p)))
+  nub $
+    [ n
     | p <- verify (documentObjects (documentWith tinyJpeg [Page media trim bleed [] [] | (media, trim, bleed) <- boxes]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}),
-      x4Requirement p == "ページのボックス"
+      x4Rule p == "page-box-containment",
+      Just n <- [x4Page p]
     ]
 
 -- | Boxes whose numbers are read as points, so that the PDF numbers keep each edge of them apart.
@@ -207,103 +209,217 @@ boxesOf s = (shMedia s, shTrim s, shBleed s)
 registrationResource :: ByteString
 registrationResource = "/ColorSpace << /Reg [/Separation /All /DeviceCMYK << /C0 [0 0 0 0] /C1 [1 1 1 1] /Domain [0 1] /FunctionType 2 /N 1 >>] >>"
 
-{- | Golem.Pdf.X4.verify on the objects before they are written (golem-cli
-ADR 0006): each requirement of the PDF/X-4 test, broken alone, is one
-problem.
--}
-verifyTests :: ByteString -> [TestTree]
-verifyTests tinyJpeg =
-  [ testCase "what Golem writes with an output intent has no problem (golem-cli ADR 0006, root ADR 0495 I3)" $ do
-      verify (documentObjects x4Sample) @?= []
-      verify (documentObjects (documentWith tinyJpeg [framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] [], framePageWith (Just Japanese) (3 * 65536) (100 * 65536, 100 * 65536) [] []]) {docPdfX = Just x4px}) @?= [],
-    testCase "without an output intent the intent, the XMP and Trapped are missing" $ do
-      let ps = verify (documentObjects (sample tinyJpeg))
-      assertBool (show ps) (not (null ps)),
-    one "no output intent" "出力インテント" (mapObjs (onDict isCatalog (dropKey "OutputIntents"))),
-    one "no DestOutputProfile" "DestOutputProfile" (mapObjs (onDict isCatalog (mapKey "OutputIntents" (\case OArr [ODict kvs] -> OArr [ODict (filter ((/= "DestOutputProfile") . fst) kvs)]; o -> o)))),
-    one "no GTS_PDFXVersion" "GTS_PDFXVersion" (mapObjs (onStream isMetadata (cut "   <pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>\n"))),
-    one "no Trapped" "Trapped" (mapObjs (onStream isMetadata (cut "   <pdf:Trapped>False</pdf:Trapped>\n"))),
-    one "no TrimBox" "TrimBox" (mapFirst isPage (onDict (const True) (dropKey "TrimBox"))),
-    one "a BleedBox outside the MediaBox" "ページのボックス" (mapFirst isPage (onDict (const True) (mapKey "BleedBox" (const (OArr (map OInt [-1, 0, 595, 842])))))),
-    one "a font not embedded" "フォントの埋め込み" (mapObjs (onDict (hasType "FontDescriptor") (dropKey "FontFile2"))),
-    one "RGB without an ICC profile" "ICC プロファイルのない RGB" (mapObjs (onStream isImage (mapStreamKey "ColorSpace" (const (OName "DeviceRGB"))))),
-    one "encryption" "暗号化" (\o -> o {pdfTrailer = case pdfTrailer o of ODict kvs -> ODict (kvs <> [("Encrypt", ORef 1)]); t -> t}),
-    one "JavaScript" "JavaScript と外部への参照" (mapObjs (onDict isCatalog (<> [("Names", ODict [("JavaScript", ORef 1)])]))),
-    one "a version after 1.6" "PDF のバージョン" (\o -> o {pdfVersion = "1.7"}),
-    testCase "the version problems say バージョン, not 版" $ do
-      verify ((documentObjects x4Sample) {pdfVersion = "1.7"}) @?= [X4Problem "PDF のバージョン" "1.7（1.6 以下にします）"]
-      map x4Detail (verify (mapObjs (onStream isMetadata (cut "   <pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>\n")) (documentObjects x4Sample)))
-        @?= ["XMP に PDF/X-4 のバージョンがありません"],
-    testCase "versions up to 1.6 pass; 1.10, 2.0 and malformed ones do not" $
-      [(v, map x4Requirement (verify ((documentObjects x4Sample) {pdfVersion = v}))) | v <- ["1.4", "1.6", "1.10", "2.0", "1", "1.6.0", "a.b", ""]]
-        @?= [("1.4", []), ("1.6", []), ("1.10", ["PDF のバージョン"]), ("2.0", ["PDF のバージョン"]), ("1", ["PDF のバージョン"]), ("1.6.0", ["PDF のバージョン"]), ("a.b", ["PDF のバージョン"]), ("", ["PDF のバージョン"])],
-    testCase "the details name the pages, the fonts and the names found (golem-cli ADR 0006, root ADR 0495 I3)" $ do
-      let pages = verify (mapObjs (onDict isPage (dropKey "TrimBox")) (documentObjects x4Twopage))
-      map x4Detail pages @?= ["1、2 ページ目に TrimBox がありません"]
-      let names = verify (mapObjs (onDict isCatalog (<> [("Names", ODict [("JavaScript", ORef 1)]), ("AA", ODict [("URI", OName "Launch")])])) (documentObjects x4Sample))
-      -- each name once; the order is not pinned here
-      map (sort . T.splitOn "、" . T.dropEnd (T.length " があります") . x4Detail) names @?= [["JavaScript", "Launch", "URI"]]
-      let unembedded = verify (mapObjs (onDict (hasType "FontDescriptor") (dropKey "FontFile2")) (documentObjects x4Sample))
-      assertBool (show unembedded) (all ((== "フォントの埋め込み") . x4Requirement) unembedded && all ((" を埋め込んでいません" `T.isSuffixOf`) . x4Detail) unembedded),
-    -- golem-pdf ADR 0012
-    testCase "the forbidden names are in the order found" $
-      map x4Detail (verify (mapObjs (onDict isCatalog (<> [("Names", ODict [("JavaScript", ORef 1)]), ("AA", ODict [("URI", OName "Launch")])])) (documentObjects x4Sample)))
-        @?= ["JavaScript、URI、Launch があります"],
-    testCase "a forbidden name found twice is named once, where it is first found" $
-      map x4Detail (verify (mapObjs (onDict isCatalog (<> [("AA", ODict [("URI", ORef 1)]), ("Names", ODict [("JavaScript", ORef 1)]), ("OpenAction", ODict [("URI", ORef 1)])])) (documentObjects x4Sample)))
-        @?= ["URI、JavaScript があります"],
-    testCase "the names in the trailer come before the names in the objects" $
-      let inTrailer o = o {pdfTrailer = case pdfTrailer o of ODict kvs -> ODict (kvs <> [("JS", ORef 1)]); t -> t}
-       in map x4Detail (verify (inTrailer (mapObjs (onDict isCatalog (<> [("Names", ODict [("JavaScript", ORef 1)])])) (documentObjects x4Sample))))
-            @?= ["JS、JavaScript があります"],
-    testCase "an empty output profile is no profile" $
-      let objs = documentObjects x4Sample
-          empty = length (pdfObjects objs) + 1
-          toEmpty = mapKey "OutputIntents" (\case OArr [ODict kvs] -> OArr [ODict (mapKey "DestOutputProfile" (const (ORef empty)) kvs)]; o -> o)
-       in map x4Requirement (verify objs {pdfObjects = map (onDict isCatalog toEmpty) (pdfObjects objs) <> [OStream [] ""]})
-            @?= ["DestOutputProfile"],
-    testCase "Trapped may be True in the XMP and in the document information" $ do
-      let trapped = OName "True"
-          toTrue (kvs, b) = let (pre, post) = BS.breakSubstring "<pdf:Trapped>False" b in (kvs, pre <> "<pdf:Trapped>True" <> BS.drop (BS.length "<pdf:Trapped>False") post)
-          infoTrue = map (\case ODict kvs | lookup "Trapped" kvs == Just (OName "False") -> ODict (mapKey "Trapped" (const trapped) kvs); o -> o)
-          objs = mapObjs (onStream isMetadata toTrue) (documentObjects x4Sample)
-      verify objs {pdfObjects = infoTrue (pdfObjects objs)} @?= []
-      map x4Requirement (verify (mapObjs (onStream isMetadata (cut "   <pdf:Trapped>False</pdf:Trapped>\n")) (documentObjects x4Sample))) @?= ["Trapped"],
-    testCase "a problem names its requirement" $ do
-      let ps = verify (mapFirst isPage (onDict (const True) (dropKey "TrimBox")) (documentObjects x4Sample))
-      map x4Requirement ps @?= ["TrimBox"]
+-- | A sound document skeleton and single-rule mutations (golem-pdf ADR 0016).
+verifyTests :: [TestTree]
+verifyTests =
+  [ testCase "golem-pdf ADR 0016 I1: zero and two PDF/X intents fail, and an indirect intent works" $ do
+      icc <- testProfile
+      let doc = ordinary icc
+          intent = outputIntentDict (ORef 5)
+      verify doc @?= []
+      matching "output-intents" (doc {pdfObjects = ODict (replace "OutputIntents" (OArr []) catalog) : drop 1 (pdfObjects doc)}) @?= [(False, Just 1, Nothing)]
+      matching "output-intents" (doc {pdfObjects = ODict (replace "OutputIntents" (OArr [intent, intent]) catalog) : drop 1 (pdfObjects doc)}) @?= [(False, Just 1, Nothing)]
+      verify (modify 1 (update "OutputIntents" (OArr [ORef 8])) (append [intent] doc)) @?= [],
+    testCase "golem-pdf ADR 0016 I1: an indirect XMP and Trapped agree with the Info dictionary" $ do
+      icc <- testProfile
+      let doc = ordinary icc
+          settings x = modify 7 (update "Trapped" x) doc
+      verify doc @?= []
+      verify (settings (OName "False")) @?= []
+      verify (modify 7 (update "Trapped" (ORef 8)) (append [OName "False"] doc)) @?= []
+      matching "info-xmp-match" (settings (OName "True")) @?= [(False, Just 6, Nothing)],
+    testCase "golem-pdf ADR 0016 I1: the XMP reader retains decoded text, namespaces and packet instructions" $ do
+      icc <- testProfile
+      let uid = BS.replicate 16 1
+          packet = xmpPacket (Just (PdfX icc "Custom print" [] [] Nothing)) Nothing "Test & print" "Golem" (2026, 1, 2) uid uid
+          replacePacket bytes = modify 6 (const (OStream [("Type", OName "Metadata")] bytes)) (modify 7 (update "Title" (OStr "Test & print")) (ordinary icc))
+          alternatePrefix = replaceBytes "pdfxid:" "id:" (replaceBytes "xmlns:pdfxid=" "xmlns:id=" packet)
+          headerWithBytes = replaceBytes " id=" " bytes='1024' id=" packet
+          footerWithBytes = replaceBytes "end=\"w\"" "end='w' bytes='1024'" packet
+          declaration = "<?xml version='1.0' encoding='UTF-16'?>"
+          badXml = replaceBytes "</rdf:RDF>" "</rdf:Broken>" packet
+          unboundPrefix = replaceBytes "pdfxid:GTS_PDFXVersion" "unknown:GTS_PDFXVersion" packet
+      verify (replacePacket packet) @?= []
+      verify (replacePacket ("\xef\xbb\xbf" <> packet)) @?= []
+      verify (replacePacket ("\xfe\xff" <> TE.encodeUtf16BE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe" <> TE.encodeUtf16LE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\x00\x00\xfe\xff" <> TE.encodeUtf32BE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe\x00\x00" <> TE.encodeUtf32LE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe" <> TE.encodeUtf16LE (TE.decodeUtf8 (declaration <> packet)))) @?= []
+      matching "xmp-xml" (replacePacket (declaration <> packet)) @?= [(False, Just 6, Nothing)]
+      matching "xmp-prefix" (replacePacket alternatePrefix) @?= [(False, Just 6, Nothing)]
+      matching "xmp-version" (replacePacket alternatePrefix) @?= []
+      matching "xmp-packet-header" (replacePacket headerWithBytes) @?= [(False, Just 6, Nothing)]
+      verify (replacePacket footerWithBytes) @?= []
+      matching "xmp-xml" (replacePacket badXml) @?= [(False, Just 6, Nothing)]
+      matching "xmp-xml" (replacePacket unboundPrefix) @?= [(False, Just 6, Nothing)],
+    testCase "golem-pdf ADR 0016 I1: ArtBox alone works; adding TrimBox fails the exclusive choice" $ do
+      icc <- testProfile
+      let doc = modify 3 (update "ArtBox" (ORef 8)) (append [box] (ordinary icc))
+      matching "page-trim-art-box" doc @?= [(False, Just 3, Just 1)]
+      verify (modify 3 (edit (filter ((/= "TrimBox") . fst))) doc) @?= [],
+    testCase "golem-pdf ADR 0016 I2: a touching Link rectangle is allowed, even while its action fails" $ do
+      icc <- testProfile
+      let orig = modify 3 (update "Annots" (OArr [ORef 8])) (ordinary icc)
+          link x action = ODict ([("Type", OName "Annot"), ("Subtype", OName "Link"), ("Rect", OArr (map OInt [x, 40, 102, 50]))] <> action)
+          uri = [("A", ODict [("S", OName "URI"), ("URI", OStr "https://example.com/")])]
+          pair x a = [(x4Rule p, x4Object p, x4Page p) | p <- verify (append [link x a] orig)]
+      pair 100 [] @?= []
+      pair 99 [] @?= [("annotation-rect", Just 8, Just 1)]
+      pair 100 uri @?= [("action", Just 8, Just 1)]
+      pair 99 uri @?= [("annotation-rect", Just 8, Just 1), ("action", Just 8, Just 1)],
+    testCase "golem-pdf ADR 0016 I2: an outline Dest is allowed and an action dictionary fails" $ do
+      icc <- testProfile
+      let doc = modify 1 (update "Outlines" (ORef 8)) (ordinary icc)
+          outline key value = append [ODict [("First", ORef 9)], ODict [(key, value)]] doc
+      verify (outline "Dest" (OArr [ORef 3, OName "Fit"])) @?= []
+      matching "action" (outline "A" (ODict [("S", OName "GoTo"), ("D", OArr [ORef 3, OName "Fit"])])) @?= [(False, Just 9, Nothing)],
+    testCase "golem-pdf ADR 0016 I2: only the resources exclusive to a non-print appearance are exempt" $ do
+      icc <- testProfile
+      let annotation = ODict [("Subtype", OName "Link"), ("Rect", OArr (map OInt [100, 40, 102, 50])), ("AP", ODict [("N", ORef 9)])]
+          appearance = OStream [("Subtype", OName "Form"), ("Filter", OName "LZWDecode")] "invalid"
+          pageWithAppearance = modify 3 (update "Annots" (OArr [ORef 8]))
+          exclusivelyNonPrint = append [annotation, appearance] (pageWithAppearance (ordinary icc))
+          alsoPrinted =
+            modify
+              3
+              (update "Resources" (ODict [("XObject", ODict [("Fm", ORef 9)])]))
+              (modify 4 (const (OStream [] "/Fm Do")) exclusivelyNonPrint)
+      verify exclusivelyNonPrint @?= []
+      assertBool "the shared stream's forbidden filter still matters" (not (null (matching "stream-filter" alsoPrinted))),
+    testCase "golem-pdf ADR 0016 I3: unknown operators are reported in a page and its nested Form" $ do
+      icc <- testProfile
+      let doc = article icc "BX OuterPrivate EX /Form Do\n"
+          resources = ODict [("XObject", ODict [("Form", ORef 8)])]
+          form = OStream [("Subtype", OName "Form")] "% comment-with-fake-operator\nBX InnerPrivate EX BT (LiteralPrivate) Tj ET"
+          attached = append [form] (modify 3 (update "Resources" resources) doc)
+      matching "undefined-operator" attached @?= [(False, Just 4, Just 1), (False, Just 8, Just 1)],
+    testCase "golem-pdf ADR 0016 I4, A1: shared and duplicated CMYK ICC profiles fail, a different profile passes" $ do
+      icc <- testProfile
+      let duplicate = OStream [("N", OInt 4)] icc
+          different = OStream [("N", OInt 4)] (BS.take 84 icc <> BS.replicate 16 2 <> BS.drop 100 icc)
+          result profile = append [duplicate, different] (iccDrawing icc profile)
+          exposed = map (\p -> (x4Clause p, x4Rule p, x4Object p, x4Page p)) . verify
+      exposed (result 5) @?= [("6.4.3.3", "same-cmyk-profile", Just 5, Just 1)]
+      exposed (result 8) @?= [("6.4.3.3", "same-cmyk-profile", Just 8, Just 1)]
+      verify (result 9) @?= [],
+    testCase "golem-pdf ADR 0016 I5: a missing reference, a cycle and an unknown filter remain uninspected" $ do
+      icc <- testProfile
+      let doc = ordinary icc
+          forContent value = modify 3 (update "Contents" value) doc
+      matching "content-stream" (forContent (ORef 42)) @?= [(True, Just 42, Just 1)]
+      matching "content-stream" (modify 4 (const (ORef 4)) doc) @?= [(True, Just 4, Just 1)]
+      matching "content-stream" (modify 4 (const (OStream [("Filter", OName "UnknownFilter")] "stuff")) doc) @?= [(True, Just 4, Just 1)],
+    testCase "golem-pdf ADR 0016 I6: page-tree order then object number order is stable" $ do
+      icc <- testProfile
+      let prepared = modify 2 (update "Kids" (OArr [ORef 8, ORef 3])) (article icc "FirstPrivate")
+          extraPage = ODict [("Type", OName "Page"), ("MediaBox", box), ("ArtBox", box), ("Contents", ORef 9)]
+          extraContent = OStream [] "SecondPrivate"
+      matching "undefined-operator" (append [extraPage, extraContent] prepared) @?= [(False, Just 9, Just 1), (False, Just 4, Just 2)],
+    testCase "golem-pdf ADR 0016 A1: unregistered condition needs Info, of the PDF text-string type" $ do
+      icc <- testProfile
+      let doc = ordinary icc
+          alter f = modify 1 (update "OutputIntents" (OArr [edit f (outputIntentDict (ORef 5))])) doc
+      matching "output-condition-info" (alter (filter ((/= "Info") . fst))) @?= [(False, Just 1, Nothing)]
+      verify doc @?= [],
+    testCase "golem-pdf ADR 0016 A1: malformed ICC and PDF text-string encoding are detected independently" $ do
+      icc <- testProfile
+      let doc = ordinary icc
+          corrupt = modify 5 (const (OStream [("N", OInt 4)] "not an ICC profile\n")) doc
+          raw = OHex "\xe7\x9c\x9f"
+          encoded = OHex "\xfe\xff\x77\x1f"
+          identifier value = modify 1 (update "OutputIntents" (OArr [update "OutputConditionIdentifier" value (outputIntentDict (ORef 5))])) doc
+      matching "output-profile-icc" corrupt @?= [(False, Just 5, Nothing)]
+      matching "output-condition-identifier" (identifier raw) @?= [(False, Just 1, Nothing)]
+      verify (identifier encoded) @?= [],
+    testCase "golem-pdf ADR 0016 A1: ICC 4.2 is supported but 4.3 and 4.4 are outside the referenced editions" $ do
+      icc <- testProfile
+      let profile minor = BS.take 8 icc <> BS.pack [4, minor, 0, 0] <> BS.drop 12 icc
+          revise minor = modify 5 (const (OStream [("N", OInt 4)] (profile minor))) (ordinary icc)
+      verify (revise 0x20) @?= []
+      matching "output-profile-icc" (revise 0x30) @?= [(False, Just 5, Nothing)]
+      matching "output-profile-icc" (revise 0x40) @?= [(False, Just 5, Nothing)],
+    testCase "golem-pdf ADR 0016 A1: TR2 Identity and private Form operator fail while Default and BX/EX pass" $ do
+      icc <- testProfile
+      let resources = ODict [("XObject", ODict [("Fm", ORef 8)])]
+          gs = ODict [("ExtGState", ODict [("GS", ORef 9)])]
+          demo op transfer =
+            append
+              [OStream [("Subtype", OName "Form"), ("Resources", gs)] ("/GS gs BX " <> op <> " EX"), ODict [("TR2", OName transfer)]]
+              (modify 3 (update "Resources" resources) (article icc "/Fm Do"))
+      matching "graphics-transfer" (demo "" "Identity") @?= [(False, Just 9, Just 1)]
+      matching "undefined-operator" (demo "PrivateOp" "Default") @?= [(False, Just 8, Just 1)]
+      verify (demo "" "Default") @?= [],
+    testCase "golem-pdf ADR 0016 A1: CID zero is .notdef and mode 3 alone permits an unembedded font" $ do
+      icc <- testProfile
+      let glyphs cs embedded =
+            append
+              [type0, cidFont embedded, OStream [] "embedded-program"]
+              (modify 3 (update "Resources" fontResources) (article icc cs))
+          type0 = ODict [("Type", OName "Font"), ("Subtype", OName "Type0"), ("Encoding", OName "Identity-H"), ("BaseFont", OName "Test"), ("DescendantFonts", OArr [ORef 9])]
+          cidFont embedded = ODict [("Type", OName "Font"), ("Subtype", OName "CIDFontType2"), ("CIDToGIDMap", OName "Identity"), ("FontDescriptor", ODict [("FontFile2", ORef 10) | embedded])]
+          fontResources = ODict [("Font", ODict [("F1", ORef 8)])]
+      matching "glyph-notdef" (glyphs "BT /F1 10 Tf <0000> Tj ET" True) @?= [(False, Just 8, Just 1)]
+      verify (glyphs "BT /F1 10 Tf <0001> Tj ET" True) @?= []
+      verify (glyphs "BT /F1 10 Tf 3 Tr <0001> Tj ET" False) @?= []
+      matching "font-not-embedded" (glyphs "BT /F1 10 Tf 3 Tr <0001> Tj 0 Tr <0001> Tj ET" False) @?= [(False, Just 8, Just 1)],
+    testCase "golem-pdf ADR 0016 I5: unresolved font fields and short CID maps remain uninspected" $ do
+      icc <- testProfile
+      let doc =
+            append
+              [ ODict [("Type", OName "Font"), ("Subtype", OName "Type0"), ("Encoding", OName "Identity-H"), ("DescendantFonts", OArr [ORef 9])],
+                ODict [("Type", OName "Font"), ("Subtype", OName "CIDFontType2"), ("FontDescriptor", ORef 10)],
+                ODict [("FontFile2", ORef 11)],
+                OStream [] "embedded-program"
+              ]
+              (modify 3 (update "Resources" (ODict [("Font", ODict [("F1", ORef 8)])])) (article icc "BT /F1 10 Tf <0001> Tj ET"))
+          missing key n = modify n (update key (ORef 42)) doc
+          unavailableFont mutated = do
+            matching "font-embedding-input" mutated @?= [(True, Just 8, Just 1)]
+            matching "font-not-embedded" mutated @?= []
+      verify doc @?= []
+      mapM_ unavailableFont [missing "DescendantFonts" 8, missing "FontDescriptor" 9, missing "FontFile2" 10]
+      matching "glyph-resolution" (missing "CIDToGIDMap" 9) @?= [(True, Just 8, Just 1)]
+      let short = modify 9 (update "CIDToGIDMap" (ORef 12)) (append [OStream [] "\0\0"] doc)
+      matching "glyph-resolution" short @?= [(True, Just 8, Just 1)]
+      matching "glyph-notdef" short @?= []
   ]
   where
-    x4px = PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing
-    x4Sample = (sample tinyJpeg) {docPdfX = Just x4px}
-    x4Twopage = (documentWith tinyJpeg [framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] [], framePageWith Nothing 0 (100 * 65536, 100 * 65536) [] []]) {docPdfX = Just x4px}
-    one name requirement f =
-      testCase name $
-        map x4Requirement (verify (f (documentObjects x4Sample))) @?= [requirement]
-    mapObjs f o = o {pdfObjects = map f (pdfObjects o)}
-    mapFirst p f o =
-      let (before, rest) = break p (pdfObjects o)
-       in o {pdfObjects = before <> take 1 (map f rest) <> drop 1 rest}
-    hasType t = \case
-      ODict kvs -> lookup "Type" kvs == Just (OName t)
-      OStream kvs _ -> lookup "Type" kvs == Just (OName t)
-      _ -> False
-    isCatalog = hasType "Catalog"
-    isPage = hasType "Page"
-    isMetadata = hasType "Metadata"
-    isImage = \case
-      OStream kvs _ -> lookup "Subtype" kvs == Just (OName "Image")
-      _ -> False
-    onDict p f = \case
-      d@(ODict kvs) | p d -> ODict (f kvs)
-      o -> o
-    onStream p f = \case
-      s@(OStream kvs b) | p s -> uncurry OStream (f (kvs, b))
-      o -> o
-    dropKey k = filter ((/= k) . fst)
-    mapKey k f = map (\(k', v) -> if k' == k then (k', f v) else (k', v))
-    mapStreamKey k f (kvs, b) = (mapKey k f kvs, b)
-    cut piece (kvs, b) = let (pre, post) = BS.breakSubstring piece b in (kvs, pre <> BS.drop (BS.length piece) post)
+    testProfile = BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
+    matching rule doc = [(x4Unchecked p, x4Object p, x4Page p) | p <- verify doc, x4Rule p == rule]
+    ordinary icc = article icc ""
+    article icc content =
+      let uid = BS.replicate 16 1
+          xmp = xmpPacket (Just (PdfX icc "Custom print" [] [] Nothing)) Nothing "Test" "Golem" (2026, 1, 2) uid uid
+       in PdfObjects
+            "1.6"
+            [ ODict catalog,
+              ODict [("Type", OName "Pages"), ("Kids", OArr [ORef 3])],
+              ODict [("Type", OName "Page"), ("MediaBox", box), ("TrimBox", box), ("BleedBox", box), ("Contents", ORef 4)],
+              OStream [] content,
+              OStream [("N", OInt 4)] icc,
+              OStream [("Type", OName "Metadata"), ("Subtype", OName "XML")] xmp,
+              ODict []
+            ]
+            (ODict [("Root", ORef 1), ("Info", ORef 7), ("ID", OArr [OHex uid, OHex uid])])
+    iccDrawing icc profile =
+      modify
+        3
+        (update "Resources" (ODict [("ColorSpace", ODict [("P", OArr [OName "ICCBased", ORef profile])])]))
+        (article icc "/P cs 0 0 0 1 scn 0 0 10 10 re f")
+    outputIntentDict profile =
+      ODict [("S", OName "GTS_PDFX"), ("OutputConditionIdentifier", OStr "Custom print"), ("Info", OStr "Custom print"), ("DestOutputProfile", profile)]
+    catalog = [("Type", OName "Catalog"), ("Pages", ORef 2), ("Metadata", ORef 6), ("OutputIntents", OArr [outputIntentDict (ORef 5)])]
+    box = OArr (map OInt [0, 0, 100, 100])
+    modify n f doc = doc {pdfObjects = zipWith (\i obj -> if i == n then f obj else obj) [1 :: Int ..] (pdfObjects doc)}
+    append extra doc = doc {pdfObjects = pdfObjects doc <> extra}
+    replaceBytes needle replacement rest =
+      let (before, suffix) = BS.breakSubstring needle rest
+       in if BS.null suffix then before else before <> replacement <> replaceBytes needle replacement (BS.drop (BS.length needle) suffix)
+    update key value = edit (replace key value)
+    replace key value fields = (key, value) : filter ((/= key) . fst) fields
+    edit f (ODict entries) = ODict (f entries)
+    edit _ obj = obj
 
 {- | The PDF for the screen (root ADR 0431): version 1.7, the trimmed page
 alone, and the swatches in the sRGB of golem-html's cmykToRgb.
@@ -430,7 +546,7 @@ marksTests tinyJpeg =
           assertBool (show cs) ("/SPAN << /ACTUALTEXT <FEFF00E9> >> BDC\n" `BS.isPrefixOf` BC.map toUpper cs),
         testCase "a page with ActualText passes the PDF/X-4 checks, its font a resource" $ do
           let doc = (documentWith tinyJpeg [page [ActualText "ffi" [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}
-          verify (documentObjects doc) @?= []
+          filter ((== "6.5.1") . x4Clause) (verify (documentObjects doc)) @?= []
           assertBool "the font is a resource" ("/Font <<" `BS.isInfixOf` writePdf doc),
         testCase "a translated mark moves the origin inside q and Q" $
           contentStream Map.empty Map.empty [Translated 65536 131072 [Rule (Rect 0 0 65536 65536)]] @?= "q 1 0 0 1 1 2 cm\n0 0 1 1 re f\nQ\n",
@@ -584,24 +700,7 @@ linkTests tinyJpeg =
       let pages = [n | (n, ODict kvs) <- zip [1 ..] objects, lookup "Type" kvs == Just (OName "Page")]
           outlineTargets = [n | ODict kvs <- objects, Just (OArr (ORef n : _)) <- [lookup "Dest" kvs]]
       outlineTargets @?= pages
-      verify (documentObjects printDoc) @?= [],
-    testCase "X4.verify: the URI of the action of a link annotation is not a forbidden name" $ do
-      let base = documentObjects (documentWith tinyJpeg [page []]) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)}
-          objects = pdfObjects base
-          annotation = ODict [("Type", OName "Annot"), ("Subtype", OName "Link"), ("A", ODict [("S", OName "URI"), ("URI", OStr "https://example.com/")])]
-          attach (ODict kvs) | lookup "Type" kvs == Just (OName "Page") = ODict (("Annots", OArr [ORef (length objects + 1)]) : kvs)
-          attach o = o
-          objs = base {pdfObjects = map attach objects <> [annotation]}
-      verify objs @?= []
-      -- a /URI elsewhere (the base URI of the catalog) is reported as before
-      let catalogUri = objs {pdfObjects = map (\case ODict kvs | lookup "Type" kvs == Just (OName "Catalog") -> ODict (kvs <> [("URI", ODict [("Base", OStr "https://example.com/")])]); o -> o) (pdfObjects objs)}
-      map x4Detail (verify catalogUri) @?= ["URI があります"]
-      -- an annotation that the pages do not refer to is not excused
-      let loose = objs {pdfObjects = map (\case ODict kvs | lookup "Type" kvs == Just (OName "Page") -> ODict (filter ((/= "Annots") . fst) kvs); o -> o) (pdfObjects objs)}
-      map x4Detail (verify loose) @?= ["URI があります"]
-      -- JavaScript in the action of a link annotation is reported
-      let js = objs {pdfObjects = map (\case ODict kvs | lookup "Subtype" kvs == Just (OName "Link") -> ODict [(k, if k == "A" then ODict [("S", OName "JavaScript"), ("JS", OStr "x")] else v) | (k, v) <- kvs]; o -> o) (pdfObjects objs)}
-      map x4Detail (verify js) @?= ["JS、JavaScript があります"],
+      filter ((== "6.18") . x4Clause) (verify (documentObjects printDoc)) @?= [],
     needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
       testCase "qpdf --check accepts a PDF with link annotations" $ do
         exe <- qpdf
@@ -829,7 +928,7 @@ conformanceTests tinyJpeg =
         [Just (ORef a), Just (ORef b)] -> a @?= b
         other -> assertFailure (show other)
       -- the PDF/X-4 checks still pass (golem-cli ADR 0006)
-      verify objs @?= [],
+      filter ((== "output-intents") . x4Rule) (verify objs) @?= [],
     testCase "PDF/X-4 alone has one output intent" $ do
       let objs = documentObjects (sample tinyJpeg) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)}
       case lookup "OutputIntents" (catalogOf objs) of
@@ -1088,7 +1187,9 @@ tests tinyJpeg =
         assertBool "no forbidden entries" (not (any (`BS.isInfixOf` pdf) ["/Encrypt", "/JavaScript", "/JS ", "/URI", "/Launch", "/GoToR"]))
         assertBool "xref" (xrefConsistent pdf)
         -- the same checks as golem preflight (golem-cli ADR 0006)
-        verify (documentObjects (sample tinyJpeg) {docPdfX = Just px}) @?= []
+        let findings = verify (documentObjects (sample tinyJpeg) {docPdfX = Just px})
+        map x4Rule findings @?= ["output-condition-info", "output-profile-icc", "print-icc-profile"]
+        verifyPdf pdf @?= findings
         boxProblems tinyJpeg [inPoints (Rect 0 0 10 10, Rect 0 0 10 10, Rect (-1) 0 10 10)] @?= [1],
       testCase "the page box check: each edge of the TrimBox and the BleedBox, and boxes that meet (ADR 0002, root ADR 0495 I3)" $ do
         let media = Rect 0 0 100 100
@@ -1113,7 +1214,8 @@ tests tinyJpeg =
           @?= [2 .. 9],
       testCase "uuidText writes every byte as two hex digits in the 8-4-4-4-12 form" $
         uuidText (BS.pack [0 .. 15]) @?= "00010203-0405-0607-0809-0a0b0c0d0e0f",
-      testGroup "X4.verify (golem-cli ADR 0006)" (verifyTests tinyJpeg),
+      testGroup "X4.verify (golem-pdf ADR 0016)" verifyTests,
+      X4ConformanceSpec.conformanceTests,
       testGroup "crop marks and bleed (ADR 0004)" (marksTests tinyJpeg),
       testGroup "Producer (ADR 0005)" (producerTests tinyJpeg),
       testGroup "link annotations (docs/adr ADR 0182)" (linkTests tinyJpeg),

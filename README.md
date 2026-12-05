@@ -483,7 +483,7 @@ prod の PDF ビルドがエラーで書けなければ、前の `build/pdf/` �
 通常の `golem build` は、プロジェクトのルートと今回選んだ出力フォルダーにある通常の `.DS_Store` を片付ける（[ADR 0329](./docs/adr/0329-output-path-file-diagnostic.md)）。
 出力フォルダーと同じパスがリンクなら G08013、通常のファイルなら G08104 を出し、上書きしない。
 `golem preflight` の要約の SHA-256 は、この PDF と一致する。
-PDF/X-4 の適合は Golem 自身の検査で確かめているが、入稿する前には `golem preflight --marks japanese` を通し、その後に商用のプリフライト（Acrobat や pdfToolbox など）で確認する（[docs/golem-cli/adr/0006](docs/golem-cli/adr/0006-preflight.md)）。
+入稿前には `golem preflight --marks japanese` で PDF/X-4 の要件を調べる。違反や検査できない箇所には、ISO 15930-7:2010 の条項と PDF 内の位置が示される。入稿の最終確認には商用のプリフライト（Acrobat や pdfToolbox など）を使う（[golem-pdf ADR 0016](docs/golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
 
 トンボは、PDF の用途に合わせて選ぶ。
 

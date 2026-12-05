@@ -31,16 +31,24 @@ library
                     Golem.Pdf.Structure
                     Golem.Pdf.Writer
                     Golem.Pdf.X4
+  other-modules:    Golem.Pdf.X4.Check
+                    Golem.Pdf.X4.Color
+                    Golem.Pdf.X4.Draw
+                    Golem.Pdf.X4.Metadata
+                    Golem.Pdf.X4.Structure
+                    Golem.Pdf.X4.Xml
   build-depends:
     , array             >=0.5  && <0.6
     , base              >=4.20 && <4.21
     , bytestring        >=0.11 && <0.13
     , containers        >=0.6  && <0.8
+    , cryptohash-md5     >=0.11 && <0.12
     , golem-color
     , golem-geometry
     , golem-length
     , golem-syntax
     , text              >=2.0  && <2.2
+    , time              >=1.12 && <1.16
     , zlib              >=0.7  && <0.8
   default-language: GHC2021
 
@@ -59,6 +67,7 @@ test-suite golem-pdf-test
                     SecuritySpec
                     StructureReader
                     UuidSpec
+                    X4ConformanceSpec
   -- GHC.Stats measures what reading a hostile image allocates (docs/adr ADR 0035)
   ghc-options:      -rtsopts -with-rtsopts=-T
   build-depends:

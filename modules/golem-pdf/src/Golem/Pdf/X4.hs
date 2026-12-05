@@ -8,19 +8,29 @@ module Golem.Pdf.X4
     xmpPacket,
     uuidText,
     X4Problem (..),
+    x4Rule,
+    x4Clause,
+    x4Unchecked,
+    x4Object,
+    x4Page,
     verify,
+    verifyPdf,
   )
 where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isDigit)
-import Data.Maybe (fromMaybe, isJust)
+import Data.IntMap.Strict qualified as IntMap
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Pdf.Import (importErrorText, readInspectionObjects)
 import Golem.Pdf.Object
-import Golem.Pdf.Paint (unembeddedFonts)
+import Golem.Pdf.X4.Check hiding (name)
+import Golem.Pdf.X4.Color (outputIntent)
+import Golem.Pdf.X4.Draw (drawings)
+import Golem.Pdf.X4.Metadata (metadata)
+import Golem.Pdf.X4.Structure (documentRestrictions, pageRestrictions, pages)
 import Golem.Syntax.Text (escapeXml)
 import Text.Printf (printf)
 
@@ -141,123 +151,36 @@ xmpPacket mpx ua title producer (y, m, d) docId inst =
                "<?xpacket end=\"w\"?>"
              ]
 
--- ------------------------------------------------------------------ verify
-
--- | A PDF/X-4 requirement a PDF does not meet (golem-cli ADR 0006).
-data X4Problem = X4Problem
-  { x4Requirement :: !Text,
-    x4Detail :: !Text
-  }
-  deriving stock (Eq, Ord, Show)
-
-{- | The requirements of golem-pdf ADR 0002 that Golem checks itself, on
-the objects before they are written (golem-cli ADR 0006): the version,
-the output intent and its profile, GTS_PDFXVersion and Trapped in XMP,
-the page boxes, embedded fonts, no RGB without an ICC profile, and no
-encryption, JavaScript or external references. Not a judgement of
-conformance (golem-pdf ADR 0003).
--}
+-- | Verify the PDF objects before serialization.
 verify :: PdfObjects -> [X4Problem]
-verify (PdfObjects version objects trailer) =
-  concat
-    [ [X4Problem "PDF のバージョン" (version <> "（1.6 以下にします）") | not (versionOk version)],
-      intentProblems,
-      [X4Problem "GTS_PDFXVersion" "XMP に PDF/X-4 のバージョンがありません" | not ("<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>" `BS.isInfixOf` xmp)],
-      [X4Problem "Trapped" "XMP と文書情報の両方に Trapped が要ります" | not (trappedInXmp && trappedInInfo)],
-      [X4Problem "TrimBox" (pagesText noTrim <> " ページ目に TrimBox がありません") | not (null noTrim)],
-      [X4Problem "ページのボックス" (pagesText badBoxes <> " ページ目の TrimBox が BleedBox の、BleedBox が MediaBox の外にはみ出しています") | not (null badBoxes)],
-      [X4Problem "フォントの埋め込み" (T.intercalate "、" unembedded <> " を埋め込んでいません") | not (null unembedded)],
-      [X4Problem "ICC プロファイルのない RGB" "DeviceRGB の色空間があります" | any usesDeviceRgb objects],
-      [X4Problem "暗号化" "Encrypt があります" | hasKey "Encrypt" trailer],
-      [X4Problem "JavaScript と外部への参照" (T.intercalate "、" forbidden <> " があります") | not (null forbidden)]
-    ]
-  where
-    deref = \case
-      ORef n | n >= 1, (o : _) <- drop (n - 1) objects -> o
-      o -> o
-    dictOf = \case
-      ODict kvs -> kvs
-      OStream kvs _ -> kvs
-      _ -> []
-    look k o = lookup k (dictOf o)
-    hasKey k o = isJust (look k o)
-    catalog = maybe (ODict []) deref (look "Root" trailer)
-    info = maybe (ODict []) deref (look "Info" trailer)
-    intents = case deref <$> look "OutputIntents" catalog of
-      Just (OArr xs) -> [d | x <- xs, let d = deref x, look "S" d == Just (OName "GTS_PDFX")]
-      _ -> []
-    intentProblems = case intents of
-      [] -> [X4Problem "出力インテント" "カタログに GTS_PDFX の出力インテントがありません"]
-      (i : _) -> case deref <$> look "DestOutputProfile" i of
-        Just (OStream _ b) | not (BS.null b) -> []
-        _ -> [X4Problem "DestOutputProfile" "出力インテントに ICC プロファイルがありません"]
-    xmp = case deref <$> look "Metadata" catalog of
-      Just (OStream _ b) -> b
-      _ -> ""
-    trappedInXmp = any (`BS.isInfixOf` xmp) ["<pdf:Trapped>True</pdf:Trapped>", "<pdf:Trapped>False</pdf:Trapped>"]
-    trappedInInfo = look "Trapped" info `elem` [Just (OName "True"), Just (OName "False")]
-    pages = [o | o <- objects, look "Type" o == Just (OName "Page")]
-    numbered = zip [1 :: Int ..] pages
-    noTrim = [i | (i, p) <- numbered, not (hasKey "TrimBox" p)]
-    badBoxes =
-      [ i
-      | (i, p) <- numbered,
-        Just media <- [boxOf =<< look "MediaBox" p],
-        let bleed = fromMaybe media (boxOf =<< look "BleedBox" p),
-        Just trim <- [boxOf =<< look "TrimBox" p],
-        not (inside bleed media && inside trim bleed)
-      ]
-    boxOf = \case
-      OArr [a, b, c, d] -> (,,,) <$> numberOf a <*> numberOf b <*> numberOf c <*> numberOf d
-      _ -> Nothing
-    inside (x0, y0, x1, y1) (ox0, oy0, ox1, oy1) = x0 >= ox0 && y0 >= oy0 && x1 <= ox1 && y1 <= oy1
-    pagesText = T.intercalate "、" . map (T.pack . show)
-    unembedded = unembeddedFonts (PdfObjects version objects trailer)
-    usesDeviceRgb = \case
-      OName "DeviceRGB" -> True
-      ODict kvs -> any (usesDeviceRgb . snd) kvs
-      OArr xs -> any usesDeviceRgb xs
-      OStream kvs _ -> any (usesDeviceRgb . snd) kvs
-      _ -> False
-    forbiddenNames = ["JavaScript", "JS", "URI", "Launch", "GoToR"]
-    forbidden = nubOrd' (concatMap namesIn (trailer : zipWith excused [1 ..] objects))
-    {- the URI of the action of a link annotation in the /Annots of a page
-    is not counted (docs/adr ADR 0182); a URI elsewhere, and the other
-    names inside the annotation, are -}
-    annotNums = [n | p <- pages, Just (OArr xs) <- [deref <$> look "Annots" p], ORef n <- xs]
-    excused n o
-      | n `elem` annotNums, look "Subtype" o == Just (OName "Link"), ODict kvs <- o = ODict [(k, if k == "A" then uriless v else v) | (k, v) <- kvs]
-      | otherwise = o
-    uriless = \case
-      ODict kvs | lookup "S" kvs == Just (OName "URI") -> ODict [(k, v) | (k, v) <- kvs, k /= "S", k /= "URI"]
-      o -> o
-    namesIn = \case
-      ODict kvs -> [k | (k, _) <- kvs, k `elem` forbiddenNames] <> concatMap (namesIn . snd) kvs
-      OStream kvs _ -> [k | (k, _) <- kvs, k `elem` forbiddenNames] <> concatMap (namesIn . snd) kvs
-      OArr xs -> concatMap namesIn xs
-      OName n | n `elem` forbiddenNames -> [n]
-      _ -> []
-    -- each name once, in the order first found (golem-pdf ADR 0012)
-    nubOrd' = reverse . foldl' (\acc x -> if x `elem` acc then acc else x : acc) []
+verify (PdfObjects _ objects trailer) = verifyObjects (IntMap.fromDistinctAscList (zip [1 ..] objects)) trailer
 
--- | Whether a version is at most 1.6, as PDF/X-4 is based on PDF 1.6.
-versionOk :: Text -> Bool
-versionOk v = case T.splitOn "." v of
-  [a, b] | Just x <- readInt a, Just y <- readInt b -> (x, y) <= (1 :: Int, 6 :: Int)
-  _ -> False
-  where
-    readInt t = if not (T.null t) && T.all isDigit t then Just (read (T.unpack t)) else Nothing
+{- | Verify a serialized Golem PDF using the unnormalized document objects.
+A file which cannot be read is reported as uninspected.
+-}
+verifyPdf :: ByteString -> [X4Problem]
+verifyPdf bytes =
+  case readInspectionObjects bytes of
+    Left err -> [unchecked "5" "pdf-structure" "PDF の構造" (Location Nothing Nothing) (importErrorText err)]
+    Right (objects, trailer) -> verifyObjects objects trailer
 
--- | A number of a PDF as written: an integer or a decimal.
-numberOf :: Obj -> Maybe Rational
-numberOf = \case
-  OInt i -> Just (fromInteger i)
-  OReal t ->
-    let (sign, digits) = maybe (1, t) (-1,) (T.stripPrefix "-" t)
-     in case T.splitOn "." digits of
-          [i] | ok i -> Just (sign * fromInteger (read (T.unpack i)))
-          [i, f] | ok i, ok f -> Just (sign * (fromInteger (read (T.unpack (i <> f))) / 10 ^ T.length f))
-          _ -> Nothing
-  _ -> Nothing
-  where
-    ok x = not (T.null x) && T.all isDigit x
+verifyObjects :: Objects -> Obj -> [X4Problem]
+verifyObjects objects trailer =
+  case field "Root" trailer of
+    Nothing -> [unchecked "5" "pdf-structure" "PDF の構造" (Location Nothing Nothing) "トレーラーに Root がありません"]
+    Just raw ->
+      let loc = Location (objectNumber raw) Nothing
+       in case resolve objects raw of
+            Right catalog@ODict {} ->
+              let get = resolve objects
+                  (intent, intentIssues) = outputIntent get loc catalog
+                  (documentPages, treeIssues) = pages get loc catalog
+               in order $
+                    intentIssues
+                      <> metadata get loc catalog trailer
+                      <> treeIssues
+                      <> concatMap (pageRestrictions get) documentPages
+                      <> documentRestrictions objects get loc catalog trailer documentPages
+                      <> drawings objects get intent documentPages
+            Left err -> [unchecked "5" "pdf-structure" "PDF の構造" loc err]
+            _ -> [unchecked "5" "pdf-structure" "PDF の構造" loc "Root が文書カタログではありません"]

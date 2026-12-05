@@ -2077,8 +2077,8 @@ if step_has "$TEST_STEP" 'TASTY_NO_CREATE: "true"'; then ok; else ng "ci.yml: ca
 # apt installs qpdf on the runners of the tests and the x86-64 runner of
 # the outputs (docs/adr/0232); epubcheck comes from its release, cached by
 # its version and SHA-256, on the x86-64 runner of the outputs (docs/adr/0062)
-QPDF_IF="if: matrix.tests || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)"
-if step_if "name: qpdf in the background" "$QPDF_IF" && step_has "name: qpdf in the background" "apt-install.sh qpdf poppler-utils"; then ok; else ng "ci.yml: apt installs qpdf and Poppler on the runners of the tests and the x86-64 runner of the outputs in one apt-get"; fi
+QPDF_IF="if: matrix.tests || matrix.artifacts || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)"
+if step_if "name: qpdf in the background" "$QPDF_IF" && step_has "name: qpdf in the background" "apt-install.sh qpdf poppler-utils"; then ok; else ng "ci.yml: apt installs qpdf and Poppler on the tests and on the x86-64 runners that write or check the outputs in one apt-get"; fi
 if grep -n 'apt-install\.sh' "$CI_YML" | grep -q epubcheck || grep -q "'epubcheck'" "$CI_YML"; then ng "ci.yml: apt does not install epubcheck"; else ok; fi
 if grep -Eq '^  EPUBCHECK_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"$' "$CI_YML" && grep -Eq '^  EPUBCHECK_SHA256: "[0-9a-f]{64}"$' "$CI_YML"; then ok; else ng "ci.yml: the version and the SHA-256 of epubcheck are pinned"; fi
 EPUBCHECK_IF="if: matrix.runner == 'ubuntu-24.04' && matrix.outputs"
@@ -2098,7 +2098,12 @@ if step_if "name: The EPUB of epub-forms passes epubcheck" "$EPUBCHECK_IF" && st
 # the EPUB whose fonts carry their license documents, built in prod, passes
 # epubcheck (docs/adr/0433)
 if step_if "name: The EPUB with the license documents of its fonts passes epubcheck" "$EPUBCHECK_IF" && step_has "name: The EPUB with the license documents of its fonts passes epubcheck" "build --profile prod --target epub" && step_has "name: The EPUB with the license documents of its fonts passes epubcheck" "epubcheck build/epub/book.epub"; then ok; else ng "ci.yml: the EPUB with the license documents of its fonts passes epubcheck on the x86-64 runner of the outputs"; fi
-if step_if "name: qpdf is installed" "$QPDF_IF" && step_has "name: qpdf is installed" "bg.sh wait apt"; then ok; else ng "ci.yml: the runners of the tests and the x86-64 runner of the outputs wait for qpdf"; fi
+if step_if "name: qpdf is installed" "$QPDF_IF" && step_has "name: qpdf is installed" "bg.sh wait apt"; then ok; else ng "ci.yml: the tests and the x86-64 runners that write or check the outputs wait for qpdf"; fi
+if step_if "name: Check the written print PDFs" "if: matrix.artifacts" &&
+  step_has "name: Check the written print PDFs" "GOLEM_X4_CI_DIR=" &&
+  step_has "name: Check the written print PDFs" "GOLEM_REQUIRE_EXTERNAL_TOOLS: \"1\""; then ok; else
+  ng "golem-pdf ADR 0016 A2: CI reads the written conformance PDFs with qpdf required"
+fi
 # wat2wasm of WABT, pinned by its version and the SHA-256 of the tarball of
 # each architecture, on the runners of the tests (root ADR 0495)
 if grep -Eq '^  WABT_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"$' "$CI_YML" && grep -Eq '^  WABT_SHA256_X64: "[0-9a-f]{64}"$' "$CI_YML" && grep -Eq '^  WABT_SHA256_ARM64: "[0-9a-f]{64}"$' "$CI_YML"; then ok; else ng "root ADR 0495: ci.yml pins the version and the SHA-256 of WABT"; fi
@@ -5827,7 +5832,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0500 adds the check of the watchdog of the threaded suites of
 # golem-driver. Root ADR 0523 adds golem-test-support-debug-rts-test, which
 # checks root ADR 0520 I2 on the pull requests.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' "$WORK/out" |
+# Golem-pdf ADR 0016 adds the checks of the written print PDFs.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'Check the written print PDFs' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
