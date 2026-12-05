@@ -466,6 +466,7 @@ inlineText = \case
   Number _ n _ -> renderIRNumber n
   -- a fill is a space (root ADR 0491)
   Fill _ -> " "
+  HideInline _ _ -> "黒塗り"
   _ -> ""
 
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).

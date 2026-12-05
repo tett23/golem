@@ -903,6 +903,7 @@ data UnitKind
   | -- | a term of a definition list; indented in a list item (golem-driver ADR 0013)
     UTerm !Indent
   | UFigure Figure
+  | UHide !(Maybe AkiAmount) !AkiAmount
   | UTable Table
   | -- | grid lines between paragraphs of a style (docs/adr ADR 0005)
     UGap Sp

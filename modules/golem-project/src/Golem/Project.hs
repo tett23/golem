@@ -10,6 +10,7 @@ module Golem.Project
     loadProjectWithImportDeclaration,
     loadProjectSources,
     styleFileId,
+    sourceInfoOf,
     projectBodyFrames,
     projectChapterSites,
     module Golem.Project.Manifest,
@@ -32,7 +33,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Parser (parse)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
-import Golem.Parser.Lower (lower)
+import Golem.Parser.Lower (concealedSource, lower)
 import Golem.Parser.Read (ReadFailure (..), checkText, readSourceFile)
 import Golem.Parser.SourceSettings (SourceSettings)
 import Golem.Project.Files
@@ -159,7 +160,7 @@ loadProjectSources declareImport files overlay root ft0 rootFid settingsText man
         cycles -> Left (ProjectFailure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources))
 
 sourceInfoOf :: SourceFile -> SourceInfo
-sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (sfText sf))
+sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (concealedSource (FileId 0) (sfCst sf) (sfText sf)))
 
 cycleDiagnostic :: FileTable -> NonEmpty (FileId, ImportSite) -> Diagnostic
 cycleDiagnostic ft path@((_, s0) :| _) =
@@ -262,7 +263,7 @@ loadSources declareImport files overlay mfid ft0 manifest = do
           case content of
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
-              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex txt)) known))
+              let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
                   (cst, synDiags) = fmap (readDiags <>) (parse fid txt)
                   ast = lower fid cst
                   sites = map (>>= declareImport) (importsOf ast)

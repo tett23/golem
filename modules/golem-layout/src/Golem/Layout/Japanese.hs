@@ -366,7 +366,7 @@ the number of a note mark set flat, a part of the box of the mark only
 0491), and 'KindDistributeStart' and 'KindDistributeEnd' the empty boxes
 around the items of its phrase until they are laid in it.
 -}
-data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern
+data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindHide
   deriving stock (Eq, Show, Enum, Bounded)
 
 boxKind :: BoxContent -> BoxKind
@@ -390,6 +390,7 @@ data Piece
   | PForcedBreak -- a hard line break: the line ends as a paragraph does (docs/adr ADR 0016)
   | PAki !Look !AkiAmount -- [aki]: a fixed space, no break around it (docs/adr ADR 0019)
   | PKern !Look !Rational -- fixed signed adjustment at a text boundary (root ADR 0551)
+  | PHide !Look !AkiAmount
   | PFill !Look -- [fill]: a space that stretches without bound, no break around it (root ADR 0491)
   | PDistributeStart !Look !AkiAmount -- the start of the phrase of a [distribute] and its width (root ADR 0491)
   | PDistributeEnd -- the end of the phrase of a [distribute]
@@ -451,6 +452,7 @@ displayedInlines env = foldMap (display . snd) . piecesAll env
       PForcedBreak -> "\n"
       PAki {} -> ""
       PKern {} -> ""
+      PHide {} -> ""
       PFill {} -> ""
       PDistributeStart {} -> ""
       PDistributeEnd -> ""
@@ -758,7 +760,7 @@ data InlineNode
   deriving stock (Eq, Show)
 
 -- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and reading, a reference, code and a language span (docs/adr ADR 0187).
-data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough
+data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide
   deriving stock (Eq, Show)
 
 -- the state of 'structured': the next leaf, the leaf of the content, the notes seen by their span
@@ -984,6 +986,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                  in (s', ns, [(leafOf s, src, p) | (src, p) <- at sp (citeTextPieces env lk [piece])] <> ps)
          in element RoleReference (`go` pieces)
   Cite {} -> element RoleReference (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf env inl]))
+  HideInline {} -> element RoleHide (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
   -- the phrase of a [distribute] between the pieces of its start and its end (root ADR 0491)
   Distribute sp w xs ->
     let (st1, ns, ps) = walkAll env st xs
@@ -1263,6 +1266,7 @@ piecesOf env inl = case inl of
   Kern sp q -> at sp [PKern lk q]
   -- root ADR 0491
   Fill sp -> at sp [PFill lk]
+  HideInline sp w -> at sp [PHide lk w]
   Distribute sp w xs -> at sp [PDistributeStart lk w] <> piecesAll env xs <> at sp [PDistributeEnd]
   where
     lk = ceLook env
@@ -1867,6 +1871,7 @@ withRuby = \case
   Aki s a -> Aki s a
   Kern s q -> Kern s q
   Fill s -> Fill s
+  HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
@@ -2014,6 +2019,7 @@ pieceLook = \case
   PRuby lk _ _ _ _ -> Just lk
   PAki lk _ -> Just lk
   PKern lk _ -> Just lk
+  PHide lk _ -> Just lk
   PFill lk -> Just lk
   PDistributeStart lk _ -> Just lk
   PCode lk _ _ _ -> Just lk
@@ -2226,6 +2232,11 @@ itemsFor env lead prev p next = case p of
     [Box (L.zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing)]
   -- root ADR 0491
   PFill _ -> [fillGlue]
+  PHide lk amount ->
+    let w = case amount of
+          AkiZw r -> L.zwToSp (lkSize lk) r
+          AkiAbs x -> x
+     in [Box w (BoxContent "" False 0 0 (fromEnum KindHide) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   {- the start of the phrase of a [distribute], an empty box that keeps its
   width, zw the size of the type there; 'layDistributes' lays the phrase -}
   PDistributeStart lk a ->

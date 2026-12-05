@@ -615,6 +615,8 @@ blockKind (Block _ lbl _ body)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
       MasterBlock _ -> Right ()
+      HideBlock {} -> Right ()
+      HidePage {} -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 

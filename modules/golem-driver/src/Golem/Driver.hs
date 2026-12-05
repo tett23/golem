@@ -166,6 +166,7 @@ standaloneSvg file width height entry styleFile = do
                   size = (w, h)
                   block (Block span' _ _ body) = case body of
                     BlankLines _ -> Right []
+                    HidePage {} -> Left (failure infos span' "ページ座標の黒塗りは PDF にだけ指定できます。SVG は更新されません")
                     PathBlock (PathNumber index)
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
@@ -241,6 +242,7 @@ withProjectDrawings manifest consume
             diagnostics = evDiagnostics e
             failed = failure (projectManifestFile project) sources
         case evBook e of
+          Just book | not (null (pageHides book)) -> Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources)
           Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
           _ -> Left (ProjectFailure diagnostics sources)
   where
@@ -490,9 +492,16 @@ buildCore inMemory opts0 = do
           _ -> pure []
         let outside = outsideStyleFileDiagnostics diagFid (evStyle e) missing
             files = outside <> if null denied then targetFileDiagnostics diagFid declared selected locals missing fontDiags t else denied
-            ds = files <> [d | isPdfTarget t, d <- fontDiags]
+            hideErrors =
+              [ unsupportedHide (T.pack (show t)) sp
+              | not (isPdfTarget t),
+                book <- maybe [] pure (evBook e),
+                (sp, _) <- pageHides book
+              ]
+            ds = files <> [d | isPdfTarget t, d <- fontDiags] <> hideErrors
         pure (t, map (adjustForProfile (optProfile opts)) ds)
       let fileDiags = nub (concatMap snd perTarget)
+          checkHide = optCheckOnly opts && pdfAny && maybe False (not . null . pageHides) (evBook e)
           -- G07001, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
           writable = [t | (t, ds) <- perTarget, not (hasErrors ds), t /= TargetPdf || null marksDiags, t /= TargetPdfScreen || null screenStops]
           -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
@@ -536,12 +545,20 @@ buildCore inMemory opts0 = do
                 null marksDiags,
                 let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
                     checkFonts = bookHasInline isInlineFontControl book,
-                checkFit || checkFonts -> do
+                checkHide || checkFit || checkFonts -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book bib
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
                   inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
-                  pure (fitDiags <> inlineDiags)
+                  hideDiags <-
+                    if checkHide
+                      then do
+                        let printPdf = TargetPdf `elem` targets
+                            screenUa = if TargetPdfScreen `elem` targets then Just (join (tgPdfScreen declared)) else Nothing
+                        result <- renderPdfOutputsWithDiagnostics printPdf screenUa [] golemVersion (optFonts opts) input
+                        pure (either id (const []) result)
+                      else pure []
+                  pure (fitDiags <> inlineDiags <> hideDiags)
             _ -> pure []
           checkWebDiags <- case evBook e of
             Just book
@@ -1664,3 +1681,10 @@ textIndents style st = case paraStyle style st of
     let firstLine = max 0 (truncate (a + b))
      in (firstLine, if lb == Just KeepLines then firstLine else max 0 (truncate a))
   _ -> (0, 0)
+
+pageHides :: Book -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
+pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs
+
+unsupportedHide :: Text -> SrcSpan -> Diagnostic
+unsupportedHide target at =
+  diagnostic "G08130" Error at ("ページ座標の黒塗りは PDF にだけ指定できます。" <> target <> " の成果物は更新されません")

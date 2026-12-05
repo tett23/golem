@@ -175,6 +175,7 @@ withRuby = \case
   FontFallback s roles xs -> FontFallback s roles (map withRuby xs)
   Outlined s xs -> Outlined s (map withRuby xs)
   Fill s -> Fill s
+  HideInline s w -> HideInline s w
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
@@ -257,6 +258,7 @@ encodeInline = \case
   Lang sp l xs -> encodeInlines xs >>= \b -> at sp "Lang" [str l, b]
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill sp -> at sp "Fill" []
+  HideInline sp w -> at sp "HideInline" [aki w]
   Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
   {- the functions run in S0, before the assembly resolves the references
   (docs/adr/0215): a resolved one would be the reference as written -}
@@ -280,9 +282,6 @@ encodeInline = \case
       RefNumber -> "RefNumber"
       RefTitle -> "RefTitle"
       RefPage -> "RefPage"
-    aki = \case
-      AkiZw q -> con "Zw" [RPrim (VRat q)]
-      a@(AkiAbs _) -> con "Sp" [nat (fromMaybe 0 (akiAbsoluteSp a))]
     indexKind = \case
       IndexPoint -> con "IndexPoint" []
       IndexRangeBegin -> con "IndexRangeBegin" []
@@ -383,6 +382,8 @@ encodeBlock (Block sp lbl blang body) = do
     PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR symbol st]])
     PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR symbol st, con "GradientFill" [symbol g]]])
     MasterBlock name -> pure ("MasterBlock", [symbol name])
+    HideBlock w h -> pure ("HideBlock", [maybeR aki w, aki h])
+    HidePage page x y w h -> pure ("HidePage", nat page : map (aki . AkiAbs) [x, y, w, h])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
@@ -571,6 +572,7 @@ inlineD cx = \case
     "Link" -> one2 $ \s u xs -> Link s <$> strD u <*> inlinesD cx xs
     "Lang" -> one2 $ \s l xs -> Lang s <$> strD l <*> inlinesD cx xs
     "Fill" -> one 0 $ \s _ -> pure (Fill s)
+    "HideInline" -> one1 $ \s w -> HideInline s <$> akiD w
     "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
     _ -> bad ("インラインではない値です: " <> c)
     where
@@ -662,10 +664,16 @@ inlineD cx = \case
       RCon "LocRange" [a, b] -> (\x y -> LocRange (toInteger x) (toInteger y)) <$> natD a <*> natD b
       RCon "LocText" [t] -> LocText <$> strD t
       r -> bad ("引用の位置の値ではない値です: " <> shown r)
-    akiD = \case
-      RCon "Zw" [q] -> AkiZw <$> ratD q
-      RCon "Sp" [n] -> akiAbsolute . toInteger <$> natD n
-      r -> bad ("アキの量ではない値です: " <> shown r)
+akiD :: Result -> Dec AkiAmount
+akiD = \case
+  RCon "Zw" [q] -> AkiZw <$> ratD q
+  RCon "Sp" [n] -> akiAbsolute . toInteger <$> natD n
+  r -> bad ("アキの量ではない値です: " <> shown r)
+
+aki :: AkiAmount -> Result
+aki = \case
+  AkiZw q -> con "Zw" [RPrim (VRat q)]
+  a@(AkiAbs _) -> con "Sp" [nat (fromMaybe 0 (akiAbsoluteSp a))]
 
 -- | The blocks of a value of @Blocks@, as 'decodeInlines'.
 decodeBlocks :: Carried -> SrcSpan -> Result -> Dec [Block]
@@ -721,8 +729,21 @@ blockD cx = \case
       RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st) <*> symbolD g)
       r -> bad ("パスではない値です: " <> shown r)
     "MasterBlock" -> one1 (fmap MasterBlock . symbolD)
+    "HideBlock" -> one 2 $ \case
+      [w, h] -> HideBlock <$> maybeD akiD w <*> akiD h
+      _ -> arity
+    "HidePage" -> one 5 $ \case
+      [p, x, y, w, h] -> do
+        page <- natD p
+        if page <= fromIntegral (maxBound :: Int)
+          then HidePage (fromIntegral page) <$> absolute x <*> absolute y <*> absolute w <*> absolute h
+          else bad "黒塗りのページ番号が範囲外です"
+      _ -> arity
     _ -> bad ("ブロックではない値です: " <> c)
     where
+      absolute v = akiD v >>= \case
+        AkiAbs n -> pure n
+        _ -> bad "黒塗りの位置は絶対寸法で指定します"
       arity = bad ("欄の数が合いません: " <> c)
       one n k =
         let (xs, Hidden s lbl blang _ outline) = fieldsOf cx n fs

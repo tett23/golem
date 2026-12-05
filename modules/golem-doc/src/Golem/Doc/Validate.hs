@@ -138,6 +138,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       PathBlock (PathDeclared _) -> []
       PathBlock (PathPainted _ _) -> []
       -- a master page is named as a style is (root ADR 0530)
+      HideBlock w h -> hideSizeErrors h <> foldMap hideSizeErrors w
+      HidePage page x y w h -> ["黒塗りのページ位置が範囲外です" | page < 1 || x < 0 || y < 0 || w <= 0 || h <= 0]
       MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
@@ -284,6 +286,7 @@ inlineErrors fileSize allowed i =
           _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> ["アキの量が負です" | negativeAki a]
+    HideInline _ w -> hideSizeErrors w
     Kern _ q -> rationalErrors q
     -- a width greater than 0 (root ADR 0491)
     Distribute _ w xs -> ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
@@ -455,11 +458,16 @@ inlineSpan = \case
   Aki s _ -> s
   Kern s _ -> s
   Fill s -> s
+  HideInline s _ -> s
   Distribute s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
+
+hideSizeErrors :: AkiAmount -> [Text]
+hideSizeErrors (AkiZw n) = rationalErrors n <> ["黒塗りの寸法は正の値です" | n <= 0]
+hideSizeErrors (AkiAbs n) = ["黒塗りの寸法は正の値です" | n <= 0]
 
 -- | The keys of a paragraph style (root ADR 0467): based-on is the name, never a key.
 styleRefErrors :: Maybe StyleRef -> [Text]

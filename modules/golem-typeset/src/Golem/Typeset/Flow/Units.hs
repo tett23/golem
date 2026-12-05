@@ -468,6 +468,7 @@ fillDistributeWarnings fe units =
   where
     fillsIn = \case
       Fill sp -> [sp]
+      HideInline sp _ -> [sp]
       Kenten _ _ xs -> concatMap fillsIn xs
       Color _ _ xs -> concatMap fillsIn xs
       CharStyle _ _ xs -> concatMap fillsIn xs

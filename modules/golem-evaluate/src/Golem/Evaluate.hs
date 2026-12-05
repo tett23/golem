@@ -172,7 +172,7 @@ withEvaluatedSources e =
 sourceInfos :: Project -> Map FileId SourceInfo
 sourceInfos p =
   Map.insert (projectManifestFile p) (SourceInfo "manifest.toml" (mkLineIndex (projectManifestText p))) $
-    Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources p)
+    Map.map sourceInfoOf (projectSources p)
 
 {- | The context of the book a plugin may ask for (docs/adr/0121): the
 values the layout uses, horizontal writing without [page] and kanji
@@ -776,7 +776,7 @@ evaluateDrawingManuscript root path style = do
       functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
       let table = functionTableOf drawingHandlers project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
-          infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
+          infos = Map.map sourceInfoOf (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
       pure $ case projectChapters project of
         [(fid, _)] | not (hasErrors ds), Just result <- Map.lookup fid results -> Right (infos, result)

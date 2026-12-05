@@ -548,6 +548,7 @@ codeSlots (A.Located _ name) args slots
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
 evalCommand :: EvalContext -> Bool -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 evalCommand ctx inHeading sp (A.Located nsp name) args slots
+  | parsed == Just BHide = builtin ctx inHeading sp BHide args slots
   | Just o <- parsed, Just pc <- Map.lookup o (phOverrides (ctxPlugins ctx)) = plugin pc
   -- a built-in command a name listed by @import overrides (root ADR 0453, root ADR 0471)
   | Just b <- parsed = listedFunction InlineSpace name >>= maybe (builtin ctx inHeading sp b args slots) listed
@@ -863,6 +864,12 @@ builtinWith ctx inHeading sp b args slots = do
     -- a space in the line that stretches without bound (root ADR 0491)
     BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
+    BHide
+      | [_ : _] <- slots,
+        all (\(A.Located _ a) -> case a of A.Keyword {} -> True; _ -> False) args,
+        Just width <- maybe (Just (AkiZw 4)) (either (const Nothing) Just . distributeAmount . argText . A.locValue) (keywordAt "width" args),
+        akiAmountInInt64 width -> pure [HideInline sp width]
+      | otherwise -> err "G02346" sp "hide には空でないスロットと、必要に応じて正の width を書きます" >> pure []
   where
     namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
       [argument] -> case nameArg (A.locValue argument) of
@@ -965,6 +972,7 @@ akiDiagnostic sp why = diagnostic "G02055" Error sp (why <> "。" <> akiAmounts)
 -- | An import and a plugin can each override a built-in inline command.
 resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)
 resolvedBuiltinInline ctx name = case parseBuiltin name of
+  Just BHide -> pure (Just BHide)
   Just b | Map.notMember b (phOverrides (ctxPlugins ctx)) -> do
     listed <- gets (Map.member (InlineSpace, name) . stListedFns)
     pure (if listed then Nothing else Just b)
