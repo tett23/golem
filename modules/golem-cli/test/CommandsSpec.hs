@@ -152,13 +152,13 @@ ktavFontTests =
           calls <- lines <$> readFile (project </> "calls")
           root <- canonicalizePath project
           let args = words <$> calls
-              after name call = [v | (k, v) <- zip call (drop 1 call), k == name]
-          sort (nub (concatMap (after "--format") args)) @?= ["epub", "html", "pdf"]
+              argumentValue name call = [v | (k, v) <- zip call (drop 1 call), k == name]
+          sort (nub (concatMap (argumentValue "--format") args)) @?= ["epub", "html", "pdf"]
           forM_ args $ \call -> do
-            let use = if after "--format" call == ["pdf"] then "embedded" else "bundled"
+            let use = if argumentValue "--format" call == ["pdf"] then "embedded" else "bundled"
             assertBool (show call) (["--font-path", fontPath, "--face", "0", "--sha256", fontHash] `isInfixOf` call)
-            after "--font-use" call @?= [use]
-            after "--project" call @?= [root]
+            argumentValue "--font-use" call @?= [use]
+            argumentValue "--project" call @?= [root]
           doesFileExist (project </> "build/html/index.html") >>= (@?= True)
           doesFileExist (project </> "build/epub/book.epub") >>= (@?= True)
           pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
