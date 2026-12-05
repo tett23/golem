@@ -5,6 +5,7 @@ module Golem.Eval.Value
     KentenShape (..),
     FontTag,
     makeFontTag,
+    fontTagText,
     OpenTypeFeature (..),
     featureSetting,
     legacyFeature,
@@ -64,7 +65,10 @@ data BuiltinChoice
   deriving stock (Eq, Show)
 
 newtype FontTag = FontTag Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
+
+fontTagText :: FontTag -> Text
+fontTagText (FontTag text) = text
 
 makeFontTag :: Text -> Maybe FontTag
 makeFontTag tag

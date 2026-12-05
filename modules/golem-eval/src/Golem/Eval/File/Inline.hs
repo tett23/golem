@@ -85,7 +85,7 @@ import Golem.Parser.Lower qualified as A (numberWord)
 import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
-import Golem.Syntax.OpenType (featureText, isFeatureTag)
+import Golem.Syntax.OpenType (featureText)
 import Golem.Syntax.Text (isSpaceTab, tshow)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readHex)
@@ -883,10 +883,17 @@ builtinWith ctx inHeading sp b args slots = do
               VArray xs@(_ : _)
                 | b == BOtFeatures ->
                     Just . FontControlFeatures <$> traverse (asFeature asp) xs
+                | b == BFontAxes,
+                  key == Just "axes" ->
+                    Just . FontControlAxes <$> traverse asAxisCoordinate (zip (arrayArgumentSpans v) xs)
               _ -> Left (fontControlDiagnostic asp "引数の型が不正です")
     asFeature asp = \case
       VChoice (FeatureChoice feature) -> Right feature
       other -> Left (fontControlDiagnostic asp ("ot-features の配列には Feature を並べます。渡された型は " <> typeName other <> " です"))
+    asAxisCoordinate (at, val) = case val of
+      VArray [VChoice (FontTagChoice tag), number]
+        | Just (_, q) <- numberOf number, axisRatioFits q -> Right (at, AxisCoordinate tag q)
+      _ -> Left (fontControlDiagnostic at "axes には FontTag と有限な十進数の組を並べます")
     marker out = case builtinInlineArgument sp b args of
       Just d -> report d >> pure []
       Nothing -> pure [out]
@@ -1011,6 +1018,22 @@ utf8Size = BS.length . TE.encodeUtf8
 data FontControlValue
   = FontControlText !Text
   | FontControlFeatures ![OpenTypeFeature]
+  | FontControlAxes ![(SrcSpan, AxisCoordinate)]
+
+data AxisCoordinate = AxisCoordinate !FontTag !Rational
+
+axisRatioFits :: Rational -> Bool
+axisRatioFits q =
+  all inInt64 [numerator q, denominator q] && stripFactor 5 (stripFactor 2 (denominator q)) == 1
+  where
+    stripFactor factor value = case quotRem value factor of
+      (quotient, 0) -> stripFactor factor quotient
+      _ -> value
+
+arrayArgumentSpans :: A.Located A.ArgValue -> [SrcSpan]
+arrayArgumentSpans (A.Located at (A.ExprArg (A.Located _ (A.EArray items)))) =
+  map A.locSpan items <> repeat at
+arrayArgumentSpans arg = repeat (A.locSpan arg)
 
 -- Read the known part of a call. During static checking an expression has
 -- no value yet, while the count, slots and other arguments are already known.
@@ -1054,7 +1077,7 @@ fontControl ctx command sp args slots getValue = do
       pure (OpenTypeFeatures sp <$> features)
     (BFontAxes, []) | any (isJust . key) ["instance", "axes"] -> do
       name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
-      axes <- traverse (\arg -> textArgument arg >>= traverse (readAxes arg)) (key "axes")
+      axes <- traverse (\arg -> getValue arg >>= traverse (readAxes arg)) (key "axes")
       pure (FontAxes sp <$> sequence name <*> fmap (fromMaybe []) (sequence axes))
     _ -> Left (bad sp "引数の数が不正です")
   where
@@ -1070,7 +1093,7 @@ fontControl ctx command sp args slots getValue = do
         >>= traverse
           ( \case
               FontControlText text -> Right text
-              FontControlFeatures _ -> Left (bad (A.locSpan arg) "文字列の引数が必要です")
+              _ -> Left (bad (A.locSpan arg) "文字列の引数が必要です")
           )
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
@@ -1105,30 +1128,36 @@ fontControl ctx command sp args slots getValue = do
         _ -> Nothing
     readFeatures arg value = do
       features <- case value of
-        FontControlFeatures typed -> Right (zip (featureSpans arg) typed)
+        FontControlFeatures typed -> Right (zip (arrayArgumentSpans arg) typed)
         FontControlText text -> traverse readFeature (locatedCommaValues arg text)
+        _ -> Left (bad (A.locSpan arg) "Feature の配列が必要です")
       pure (map (fmap (featureText . featureSetting)) features)
-    featureSpans (A.Located atSpan (A.ExprArg (A.Located _ (A.EArray items)))) =
-      map A.locSpan items <> repeat atSpan
-    featureSpans arg = repeat (A.locSpan arg)
     readFeature (at, text) = case legacyFeature text of
       Just feature -> Right (at, feature)
       Nothing -> Left (bad at "OpenType の機能はタグと値をコンマで区切って指定します")
-    readAxes arg text = do
-      axes <- traverse (\(at, value) -> maybe (Left (bad at "軸は四文字のタグと有限な十進数で指定します")) Right (readAxis at value)) (locatedCommaValues arg text)
-      let duplicates = [(at, tag) | (previous, (at, tag, _)) <- zip (scanl (flip Set.insert) Set.empty [t | (_, t, _) <- axes]) axes, Set.member tag previous]
+    readAxes arg value = do
+      axes <- case value of
+        FontControlAxes typed -> Right typed
+        FontControlText text -> traverse readAxisEntry (locatedCommaValues arg text)
+        _ -> Left (bad (A.locSpan arg) "軸の座標の配列が必要です")
+      let tags = [tag | (_, AxisCoordinate tag _) <- axes]
+          duplicates = [(at, tag) | (previous, (at, AxisCoordinate tag _)) <- zip (scanl (flip Set.insert) Set.empty tags) axes, Set.member tag previous]
       case duplicates of
-        (at, tag) : _ -> Left (bad at ("軸のタグが重複しています: " <> tag))
-        [] -> Right axes
-    readAxis at input = do
-      let (tag, rest) = T.breakOn "=" input
+        (at, tag) : _ -> Left (bad at ("軸のタグが重複しています: " <> fontTagText tag))
+        [] -> Right [(at, fontTagText tag, q) | (at, AxisCoordinate tag q) <- axes]
+    readAxisEntry (at, value) = case readAxis value of
+      Just axes -> Right (at, axes)
+      Nothing -> Left (bad at "軸は四文字のタグと有限な十進数で指定します")
+    readAxis input = do
+      let (tagText, rest) = T.breakOn "=" input
+      tag <- makeFontTag tagText
       t <- T.stripPrefix "=" rest
       let decimal = fromMaybe t (T.stripPrefix "+" t)
           unsigned = fromMaybe decimal (T.stripPrefix "-" decimal)
-      if isFeatureTag tag && T.all (\c -> isDigit c || c == '.') unsigned
+      if T.all (\c -> isDigit c || c == '.') unsigned
         then do
           q <- A.numberWord decimal
-          if all inInt64 [numerator q, denominator q] then Just (at, tag, q) else Nothing
+          if axisRatioFits q then Just (AxisCoordinate tag q) else Nothing
         else Nothing
 
 -- Spans of the elements of a plain quoted list. For an expression or an

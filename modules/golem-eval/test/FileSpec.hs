@@ -2174,6 +2174,19 @@ diagnosticTests =
         errs (feature "[]") @?= ["G02342"]
         errs (feature "[Feature.Enable(Kenten.OpenSesame)]") @?= ["G02001"]
         errs (feature "[Feature.Select(FontTag.Tag(\"salt\"), 65536)]") @?= ["G02001"],
+      testCase "root ADR 0583 I1, I3: typed axis coordinates match the legacy IR" $ do
+        let axes expr = "[font-axes instance=\"Semibold\" axes=[= " <> expr <> "]: text]\n"
+            coordinates source = [(fmap snd name, [(tag, n) | (_, tag, n) <- values]) | Paragraph _ xs <- body source, FontAxes _ name values _ <- xs]
+            legacy = "[font-axes instance=\"Semibold\" axes=\"wght=650,opsz=12.5\": text]\n"
+            typed = "[[FontTag.Tag(\"wght\"), 650], [FontTag.Tag(\"opsz\"), 12.5]]"
+        coordinates legacy @?= [(Just "Semibold", [("wght", 650), ("opsz", 25 / 2)])]
+        coordinates (axes typed) @?= coordinates legacy
+        coordinates ("@set sizes = " <> typed <> "\n\n" <> axes "sizes") @?= coordinates legacy
+        errs (axes "[[\"wght\", 650]]") @?= ["G02342"]
+        errs (axes "[[Feature.Enable(FontTag.Tag(\"wght\")), 650]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), \"650\"]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), 1 / 3]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), 650], [FontTag.Tag(\"wght\"), 700]]") @?= ["G02342"],
       testCase "G02039, G02040, G02041, G02043" $ do
         msgs "[kenten shape=star: a]\n" @?= [("G02039", "未知の圏点の形です: star")]
         msgs "[tcy: [strong: 12]]\n" @?= [("G02040", "縦中横の中身は地の文に限ります")]
