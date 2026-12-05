@@ -66,7 +66,8 @@ tests =
       testCase "root ADR 0589 I5: invalid hide dimensions and empty slots fail" $ do
         codes "[hide width=0zw: PRIVATE]\n" @?= ["G02346"]
         codes "[hide: ]\n" @?= ["G02346"]
-        codes "@hide height=12pt\n" @?= ["G02347"],
+        codes "@hide height=12pt\n" @?= ["G02347"]
+        codes "@hide page=1 x=3pt y=5pt width=10pt height=8pt\n:::\n@figure \"PRIVATE.svg\"\n\n:::\n" @?= ["G02347"],
       testCase "root ADR 0589 I5: consecutive page directives do not acquire the next paragraph" $ do
         let source = "@hide page=1 x=0pt y=30pt width=20pt height=8pt\n@hide page=2 x=3pt y=7pt width=9pt height=3pt\nVisible.\n"
         codes source @?= []

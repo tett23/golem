@@ -9,7 +9,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, ord)
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.List (find, sortOn, tails)
 import Data.Text (Text)
@@ -151,8 +151,14 @@ commandName cs = fromMaybe "" (listToMaybe [t | PT KIdent _ t <- cs])
 
 hiddenTarget :: [P] -> Bool
 hiddenTarget cs = case reverse (commandGroups [c | c@(PN NBlockCommand _ _) <- cs]) of
-  lastGroup : _ -> any takesHiddenBody lastGroup
+  lastGroup : _ ->
+    any takesHiddenBody lastGroup
+      || (any ((== NDiv) . pkind) cs && maybe False coordinateHide (listToMaybe (reverse lastGroup)))
   [] -> False
+
+coordinateHide :: P -> Bool
+coordinateHide (PN NBlockCommand _ cs) = commandName cs == "hide" && pageCoordinates cs
+coordinateHide _ = False
 
 takesHiddenBody :: P -> Bool
 takesHiddenBody (PN NBlockCommand _ cs) =
@@ -287,13 +293,20 @@ attributed (PN _ sp cs) =
       groups = commandGroups cmds
       lastIndex = length groups - 1
       one i g =
-        let t = if i == lastIndex then target else Nothing
-            coordinates (PN _ _ ccs) = commandName ccs == "hide" && pageCoordinates ccs
-            coordinates PT {} = False
-            hidden = concealedCommands g
+        let hidden = concealedCommands g
             visible = take (length g - length hidden) g
-            rects = map blockCommand (filter coordinates visible)
-            lcs = map (lowerCommand hidden) (filter (not . coordinates) visible)
+            fence =
+              case (i == lastIndex, target, reverse visible) of
+                (True, Just (Located at Fenced {}), lastCommand : _)
+                  | coordinateHide lastCommand -> Just (pspan lastCommand, at)
+                _ -> Nothing
+            t = if i == lastIndex && isNothing fence then target else Nothing
+            rects = map lowerCoordinates (filter coordinateHide visible)
+            lowerCoordinates commandNode = case (fence, blockCommand commandNode) of
+              (Just (commandAt, bodyAt), Located at (BlockCommand n args bs)) | at == commandAt ->
+                Located at (BlockCommand n args (bs <> [Located bodyAt ErrorBlock]))
+              (_, ordinary) -> ordinary
+            lcs = map (lowerCommand hidden) (filter (not . coordinateHide) visible)
             lowerCommand payload commandNode = case blockCommand commandNode of
               Located at (BlockCommand n args bs) | takesHiddenBody commandNode ->
                 Located at (BlockCommand n args (bs <> mutedBlocks payload))
