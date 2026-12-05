@@ -42,6 +42,7 @@ numberVerseDocument style doc = doc {docBlocks = map block (docBlocks doc)}
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map inline xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map inline xs)
       FontFallback sp roles xs -> FontFallback sp roles (map inline xs)
+      Outlined sp xs -> Outlined sp (map inline xs)
       Color sp n xs -> Color sp n (map inline xs)
       Kenten sp n xs -> Kenten sp n (map inline xs)
       Link sp n xs -> Link sp n (map inline xs)
@@ -81,6 +82,7 @@ hasContent = \case
   OpenTypeFeatures _ _ _ xs -> any hasContent xs
   FontAxes _ _ _ xs -> any hasContent xs
   FontFallback _ _ xs -> any hasContent xs
+  Outlined _ xs -> any hasContent xs
   Color _ _ xs -> any hasContent xs
   Kenten _ _ xs -> any hasContent xs
   Link _ _ xs -> any hasContent xs

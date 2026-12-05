@@ -101,6 +101,7 @@ applyRegexStyles rules d
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map sidenotes xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map sidenotes xs)
       FontFallback sp roles xs -> FontFallback sp roles (map sidenotes xs)
+      Outlined sp xs -> Outlined sp (map sidenotes xs)
       Link sp u xs -> Link sp u (map sidenotes xs)
       Lang sp l xs -> Lang sp l (map sidenotes xs)
       Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
@@ -174,6 +175,7 @@ targetOf = \case
   OpenTypeFeatures _ _ _ xs -> T.concat (map targetOf xs)
   FontAxes _ _ _ xs -> T.concat (map targetOf xs)
   FontFallback _ _ xs -> T.concat (map targetOf xs)
+  Outlined _ xs -> T.concat (map targetOf xs)
   VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ fallback -> fallback
   -- the text of a link, as that of a character style (docs/adr ADR 0182)
@@ -305,6 +307,7 @@ spanOf = \case
   OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
   FontFallback s _ _ -> s
+  Outlined s _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
@@ -356,6 +359,7 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
       OpenTypeFeatures _ _ _ xs -> any draws xs
       FontAxes _ _ _ xs -> any draws xs
       FontFallback _ _ xs -> any draws xs
+      Outlined _ xs -> any draws xs
       Color _ _ xs -> any draws xs
       Lang _ _ xs -> any draws xs
       Link _ _ xs -> any draws xs

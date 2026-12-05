@@ -534,6 +534,7 @@ hasKern = \case
   OpenTypeFeatures _ _ _ xs -> any hasKern xs
   FontAxes _ _ _ xs -> any hasKern xs
   FontFallback _ _ xs -> any hasKern xs
+  Outlined _ xs -> any hasKern xs
   Kenten _ _ xs -> any hasKern xs
   Lang _ _ xs -> any hasKern xs
   Link _ _ xs -> any hasKern xs
@@ -818,6 +819,7 @@ textEdges env xs =
       OpenTypeFeatures {} -> True
       FontAxes {} -> True
       FontFallback {} -> True
+      Outlined {} -> True
       VariationGlyph {} -> True
       DirectCid {} -> True
       Link {} -> True
@@ -846,6 +848,7 @@ edgeOf fromEnd env inl = case inl of
   OpenTypeFeatures _ _ _ xs -> inner restyled xs
   FontAxes _ _ _ xs -> inner restyled xs
   FontFallback _ _ xs -> inner restyled xs
+  Outlined _ xs -> inner restyled xs
   VariationGlyph _ base _ _ -> textEdge (T.singleton base)
   DirectCid _ _ _ _ t -> textEdge t
   Link _ _ xs -> inner restyled xs
@@ -889,6 +892,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
   OpenTypeFeatures _ _ _ xs -> walkAll restyledEnv st xs
   FontAxes _ _ _ xs -> walkAll restyledEnv st xs
   FontFallback _ _ xs -> walkAll restyledEnv st xs
+  Outlined _ xs -> walkAll restyledEnv st xs
   CharStyle _ _ xs
     -- code inside text that is not code is an element (docs/adr ADR 0183)
     | lkCode (ceLook restyledEnv) && not (lkCode lk) -> element RoleCode (\st' -> walkAll restyledEnv st' xs)
@@ -1052,6 +1056,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                 OpenTypeFeatures _ _ _ xs -> continue xs
                 FontAxes _ _ _ xs -> continue xs
                 FontFallback _ _ xs -> continue xs
+                Outlined _ xs -> continue xs
                 Color _ _ xs -> continue xs
                 Kenten _ _ xs -> continue xs
                 Link _ _ xs -> continue xs
@@ -1186,6 +1191,7 @@ piecesOf env inl = case inl of
   OpenTypeFeatures _ _ _ xs -> restyled xs
   FontAxes _ _ _ xs -> restyled xs
   FontFallback _ _ xs -> restyled xs
+  Outlined _ xs -> restyled xs
   VariationGlyph sp base selector _ -> at sp (oneGlyph lk (VariationRequest sp base selector) (T.pack [base, selector]))
   DirectCid sp cid role collection t -> at sp (oneGlyph lk (CidRequest cid role collection) t)
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
@@ -1808,6 +1814,7 @@ baseChars env lk inl = case inl of
   OpenTypeFeatures _ _ _ xs -> inner xs
   FontAxes _ _ _ xs -> inner xs
   FontFallback _ _ xs -> inner xs
+  Outlined _ xs -> inner xs
   VariationGlyph sp base selector _ -> explicit (VariationRequest sp base selector) (T.pack [base, selector])
   DirectCid _ cid role collection t -> explicit (CidRequest cid role collection) t
   Link _ _ xs -> inner xs
@@ -1841,6 +1848,7 @@ withRuby = \case
   OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map withRuby xs)
   FontAxes s n axes xs -> FontAxes s n axes (map withRuby xs)
   FontFallback s roles xs -> FontFallback s roles (map withRuby xs)
+  Outlined s xs -> Outlined s (map withRuby xs)
   VariationGlyph s c v fallback -> VariationGlyph s c v fallback
   DirectCid s cid role collection t -> DirectCid s cid role collection t
   Tcy s t -> Tcy s t
@@ -3182,6 +3190,7 @@ verticalSidenotes env inls
       OpenTypeFeatures _ _ _ xs -> concatMap go xs
       FontAxes _ _ _ xs -> concatMap go xs
       FontFallback _ _ xs -> concatMap go xs
+      Outlined _ xs -> concatMap go xs
       Lang _ _ xs -> concatMap go xs
       Resolved _ _ _ xs -> concatMap go xs
       Distribute _ _ xs -> concatMap go xs

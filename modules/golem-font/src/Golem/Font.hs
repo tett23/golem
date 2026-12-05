@@ -50,6 +50,9 @@ module Golem.Font
     glyphVerticalOrigin,
     GlyphMetrics (..),
     glyphMetrics,
+    GlyphOutline (..),
+    OutlineSegment (..),
+    glyphOutline,
     glyphCid,
     glyphForCid,
     variationGlyph,
@@ -67,6 +70,7 @@ import Data.Either (fromLeft, fromRight)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -99,6 +103,9 @@ foreign import capi unsafe "golem_font.h golem_font_extents" c_extents :: Ptr CF
 foreign import capi unsafe "golem_font.h golem_font_embox_central" c_emboxCentral :: Ptr CFont -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_glyph_metrics" c_metrics :: Ptr CFont -> Word32 -> Ptr Int32 -> IO CInt
+
+foreign import capi safe "golem_font.h golem_font_glyph_outline"
+  c_outline :: Ptr CFont -> Word32 -> Ptr (Ptr Int32) -> Ptr CSize -> Ptr Word32 -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_variation_glyph" c_variationGlyph :: Ptr CFont -> Word32 -> Word32 -> Ptr Word32 -> IO CInt
 
@@ -394,6 +401,46 @@ glyphMetrics f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
       else do
         [h, v, x0, y0, x1, y1, outline] <- map fromIntegral <$> peekArray 7 arr
         pure (Just (GlyphMetrics h v (x0, y0, x1, y1) (outline /= (0 :: Int))))
+
+-- | Segments in em coordinates, with the baseline as the origin.
+data OutlineSegment
+  = OutlineMove !(Rational, Rational)
+  | OutlineLine !(Rational, Rational)
+  | OutlineQuad !(Rational, Rational) !(Rational, Rational)
+  | OutlineCubic !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
+  | OutlineClose
+  deriving stock (Eq, Show)
+
+data GlyphOutline
+  = OutlinePath ![OutlineSegment]
+  | OutlineUnconvertible
+  | OutlineReadFailure
+  deriving stock (Eq, Show)
+
+-- | The contours of this glyph at the loaded face's current coordinates.
+glyphOutline :: Font -> Int -> GlyphOutline
+glyphOutline f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+  alloca $ \out -> alloca $ \count -> alloca $ \units -> do
+    result <- c_outline p (fromIntegral gid) out count units
+    case result of
+      0 -> bracket (peek out) free $ \buf -> do
+        n <- fromIntegral <$> peek count
+        u <- toInteger <$> peek units
+        let point x y = (toInteger x % u, toInteger y % u)
+            readSegments [] = Just []
+            readSegments (tag : x : y : a : b : c : d : rest) = do
+              s <- case tag of
+                0 -> Just (OutlineMove (point x y))
+                1 -> Just (OutlineLine (point x y))
+                2 -> Just (OutlineQuad (point x y) (point a b))
+                3 -> Just (OutlineCubic (point x y) (point a b) (point c d))
+                4 -> Just OutlineClose
+                _ -> Nothing
+              (s :) <$> readSegments rest
+            readSegments _ = Nothing
+        maybe OutlineReadFailure OutlinePath . readSegments <$> peekArray (7 * n) buf
+      1 -> pure OutlineUnconvertible
+      _ -> pure OutlineReadFailure
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the
 PDF with Identity encodings); the glyph id in any other font, and for a

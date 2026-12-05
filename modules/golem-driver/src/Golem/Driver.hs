@@ -624,6 +624,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
         OpenTypeFeatures _ _ _ xs -> any inline xs
         FontAxes _ _ _ xs -> any inline xs
         FontFallback _ _ xs -> any inline xs
+        Outlined _ xs -> any inline xs
         Ruby _ _ a -> any inline (raBase a)
         Kenten _ _ xs -> any inline xs
         Color _ _ xs -> any inline xs

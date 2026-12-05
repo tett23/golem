@@ -855,6 +855,7 @@ builtinWith ctx inHeading sp b args slots = do
     BOtFeatures -> font
     BFontAxes -> font
     BFontFallback -> font
+    BOutline -> oneSlot (\xs -> pure [Outlined sp xs | not (null xs)])
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -1369,6 +1370,7 @@ withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
       OpenTypeFeatures s features fallback xs -> pure . OpenTypeFeatures s features fallback <$> go xs
       FontAxes s instanceName axes xs -> pure . FontAxes s instanceName axes <$> go xs
       FontFallback s roles xs -> pure . FontFallback s roles <$> go xs
+      Outlined s xs -> pure . Outlined s <$> go xs
       Link s u xs -> pure . Link s u <$> go xs
       Lang s l xs -> pure . Lang s l <$> go xs
       Resolved s k l xs -> pure . Resolved s k l <$> go xs
@@ -1488,6 +1490,7 @@ withoutRubyKerns = fmap concat . mapM one
       OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> withoutRubyKerns xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> withoutRubyKerns xs
       FontFallback sp roles xs -> pure . FontFallback sp roles <$> withoutRubyKerns xs
+      Outlined sp xs -> pure . Outlined sp <$> withoutRubyKerns xs
       Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
       Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
       x -> pure [x]

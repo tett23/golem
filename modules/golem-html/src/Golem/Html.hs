@@ -713,6 +713,7 @@ titleNodes = concatMap one
       OpenTypeFeatures _ _ _ xs -> titleNodes xs
       FontAxes _ _ _ xs -> titleNodes xs
       FontFallback _ _ xs -> titleNodes xs
+      Outlined _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
@@ -862,6 +863,7 @@ firstCharOf lang = \case
           OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
           FontFallback _ _ ys -> inner lang ys
+          Outlined _ ys -> inner lang ys
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -1472,6 +1474,7 @@ inlineBody c = \case
         unknown = any (all isNothing) failed
      in if null failed then original else useGlyphFallback c sp "ot-features" unknown fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
+  Outlined _ xs -> inlines c xs
   FontFallback _ roles xs ->
     let candidate = do
           (target, _) <- hcFontFallbacks (cCfg c)
@@ -1492,6 +1495,7 @@ inlineBody c = \case
         OpenTypeFeatures _ _ _ ys -> any containsRuby ys
         FontAxes _ _ _ ys -> any containsRuby ys
         FontFallback _ _ ys -> any containsRuby ys
+        Outlined _ ys -> any containsRuby ys
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
@@ -1506,6 +1510,7 @@ inlineBody c = \case
       emphasized context (OpenTypeFeatures sp features fallback ys) = inline context (OpenTypeFeatures sp features fallback [Kenten sp sh ys])
       emphasized context (FontAxes sp name axes ys) = inline context (FontAxes sp name axes [Kenten sp sh ys])
       emphasized context (FontFallback sp roles ys) = inline context (FontFallback sp roles [Kenten sp sh ys])
+      emphasized context (Outlined sp ys) = inline context (Outlined sp [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
@@ -2087,6 +2092,7 @@ extendedInlineCss book
       OpenTypeFeatures _ _ _ xs -> any hasInline xs
       FontAxes _ _ _ xs -> any hasInline xs
       FontFallback _ _ xs -> any hasInline xs
+      Outlined _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
       Link _ _ xs -> any hasInline xs

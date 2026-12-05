@@ -173,6 +173,7 @@ withRuby = \case
   OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map withRuby xs)
   FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
   FontFallback s roles xs -> FontFallback s roles (map withRuby xs)
+  Outlined s xs -> Outlined s (map withRuby xs)
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
@@ -242,6 +243,9 @@ encodeInline = \case
     let spans = maybe sp fst name : [atSpan | (atSpan, _, _) <- axes]
         axis (_, tag, value) = con "FontAxis" [str tag, RPrim (VRat value)]
     fontAt sp spans "FontAxes" [maybeR (str . snd) name, RList (map axis axes), body]
+  Outlined sp xs -> do
+    body <- encodeInlines xs
+    at sp "Outlined" [body]
   FontFallback sp roles xs -> do
     body <- encodeInlines xs
     let pair (target, _, role) = con "FontFallbackRole" [str target, symbol role]
@@ -553,6 +557,7 @@ inlineD cx = \case
         let at i = fromMaybe s (numberedSpan 3 i)
         pure (FontAxes s ((at 0,) <$> name) (zipWith (\i (tag, q) -> (at i, tag, q)) [1 ..] axes) body)
       _ -> arity
+    "Outlined" -> one1 $ \s body -> Outlined s <$> inlinesD cx body
     "FontFallback" -> one2 $ \s rawRoles rawBody -> do
       let pair = \case
             RCon "FontFallbackRole" [target, role] -> (,) <$> strD target <*> symbolD role

@@ -54,7 +54,7 @@ A ruby box whose reading has a character style carries its look in
 'lkRubyReading' (docs/adr/0369).
 -}
 readingLook :: Look -> Look
-readingLook lk | Just reading <- lkRubyReading lk = reading
+readingLook lk | Just reading <- lkRubyReading lk = reading {lkOutline = lkOutline lk}
 readingLook lk =
   lk
     { lkSize = half,
@@ -183,6 +183,8 @@ data Look = Look
     lkEmbeddingScope :: !(Maybe (Map.Map (Text, Bool) Text)),
     -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
     lkInlineGlyph :: !(Maybe InlineGlyph),
+    -- | Source of the PDF outline scope (root ADR 0588).
+    lkOutline :: !(Maybe SrcSpan),
     -- | normal, superscript or subscript (docs/adr/0269)
     lkPosition :: !Position,
     {- | the size the character styles give, position aside (docs/adr/0269):
@@ -283,4 +285,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
