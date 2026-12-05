@@ -1,6 +1,6 @@
 # ADR 0585: シェイピングの言語をプロセスのロケールから補わない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
