@@ -8294,6 +8294,10 @@ kern の位置が正しくないか、同じ境界への指定が重複してい
 - 段階とモジュール: 評価（golem-eval）
 - ADR: [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
 
+### 主な原因
+
+- `font-axes` の軸に `wght` とだけ書き、値を省いた。
+
 ### 直し方
 
 散文スロットは一つ書く。
@@ -8313,6 +8317,10 @@ kern の位置が正しくないか、同じ境界への指定が重複してい
 - メッセージ: `字形やフォントの指定の境界が書記素クラスタを分断しています`
 - 段階とモジュール: 評価（golem-eval）
 - ADR: [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
+
+### 主な原因
+
+- 一つの字を表す基底文字と結合文字の間に、命令の範囲の境界を置いた。
 
 ### 直し方
 
@@ -17137,6 +17145,10 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 - 段階とモジュール: PDF のフォント検査（golem-typeset）
 - ADR: [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
 
+### 主な原因
+
+- 書体にない異体字セレクタを `ivs` で指定した。
+
 ### 直し方
 
 収録されている組を使うか、その組を収録する書体を選ぶ。
@@ -17156,6 +17168,10 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 - 段階とモジュール: PDF のフォント検査（golem-typeset）
 - ADR: [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
 
+### 主な原因
+
+- 別の文字集合を持つ書体に、ほかの集合の CID を指定した。
+
 ### 直し方
 
 書体が持つ集合とその書体の役割を指定する。
@@ -17174,6 +17190,10 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 - メッセージ: `指定した CID がフォントにありません: <番号>`
 - 段階とモジュール: PDF のフォント検査（golem-typeset）
 - ADR: [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
+
+### 主な原因
+
+- 収録されていない番号を `cid` に指定した。
 
 ### 直し方
 
