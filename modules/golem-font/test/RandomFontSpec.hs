@@ -79,6 +79,33 @@ repositoryFonts =
     "test/fonts/SourceSerifVariable-Roman.ttf"
   ]
 
+-- | A two-glyph standalone CFF with FontMatrix [0.002 0 0 yy 0 0].
+-- Its glyph 1 is a 200 by 200 rectangle with a CharString width of 500.
+matrixCff :: Word8 -> ByteString
+matrixCff yy = BS.concat
+  [ BS.pack [1, 0, 4, 4, 0, 1, 1, 1, 12],
+    "MatrixProbe",
+    BS.pack
+      [ 0, 1, 1, 1, 30, -- Top DICT INDEX
+        139, 139, 28, 0, 200, 28, 1, 44, 5, -- FontBBox
+        30, 10, 0, 47, 139, 139, 30, 10, 0, yy, 139, 139, 12, 7, -- FontMatrix
+        29, 0, 0, 0, 58, 17, -- CharStrings offset
+        0, 0, 0, 0, -- String and Global Subrs INDEXes
+        0, 2, 1, 1, 2, 22, -- CharStrings INDEX
+        14, 28, 1, 244, 139, 139, 21,
+        239, 139, 139, 28, 0, 200, 39, 139, 139, 28, 255, 56, 5, 14
+      ]
+  ]
+
+-- | An OTTO envelope containing only the CFF table.
+matrixCef :: ByteString
+matrixCef =
+  let bare = matrixCff 0x3f
+      directory =
+        "OTTO" <> BS.pack [0, 1, 0, 16, 0, 0, 0, 0]
+          <> "CFF " <> BS.pack [0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, fromIntegral (BS.length bare)]
+   in directory <> bare
+
 -- | The glyph whose box comes from random.
 randomGlyph :: Int
 randomGlyph = 44
@@ -226,14 +253,31 @@ randomFontTests =
         _ <- pure $! glyphMetrics sans randomGlyph
         later <- load bytes
         glyphMetrics later randomGlyph @?= m,
-      testCase "ADR 0390 I1: a bare CFF file is read alike every time" $ do
+      testCase "root ADR 0581 A1, ADR 0390 I1: a bare CFF file keeps its metadata and metrics" $ do
         bare <- maybe (assertFailure "no CFF table") pure . sfntCffTable =<< BS.readFile randomFontPath
         a <- load bare
         let m = glyphMetrics a randomGlyph
-        assertBool "FreeType reads the glyph of the bare CFF" (isJust m)
+        fontPostScriptName a @?= "RandomSansPro-Regular"
+        fontExtents a @?= (968, -293, 968)
+        gmBBox <$> m @?= Just (408, 351, 908, 851)
         glyphMetrics a randomGlyph @?= m
         b <- load bare
         glyphMetrics b randomGlyph @?= m,
+      testCase "root ADR 0581 A1: standalone CFF FontMatrix selects the scale for the glyph metrics" $ do
+        isotropic <- load (matrixCff 0x2f)
+        anisotropic <- load (matrixCff 0x3f)
+        map fontUnitsPerEm [isotropic, anisotropic] @?= [1000, 1000]
+        let metrics f = (\m -> (gmAdvance m, gmBBox m)) <$> glyphMetrics f 1
+        metrics isotropic @?= Just (500, (0, 0, 100, 200))
+        metrics anisotropic @?= Just (333, (0, 0, 67, 200)),
+      testCase "root ADR 0581 A1: a CEF face keeps its metrics and missing glyphs" $ do
+        f <- load matrixCef
+        fontIsCff f @?= True
+        fontExtents f @?= (300, 0, 300)
+        fontPostScriptName f @?= ""
+        let metrics = (\m -> (gmAdvance m, gmBBox m)) <$> glyphMetrics f 1
+        metrics @?= Just (333, (0, 0, 67, 200))
+        shapeUnits f (shapeRequest "Ab") @?= [(0, 0, (500, 0, 0, 0)), (0, 1, (500, 0, 0, 0))],
       testCase "ADR 0390 I1: FREETYPE_PROPERTIES=cff:random-seed=777 does not change the glyph" $ do
         m <- (`glyphMetrics` randomGlyph) <$> (BS.readFile randomFontPath >>= load)
         out <-

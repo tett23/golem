@@ -23,6 +23,8 @@ module Golem.Font.Cff
     CffResult (..),
     SeacError (..),
     sfntCffTable,
+    BareCffMetadata (..),
+    bareCffMetadata,
     checkCffTable,
     checkCffReferences,
   )
@@ -34,6 +36,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Word (Word16)
+import Text.Read (readMaybe)
 import Data.Set qualified as Set
 
 -- | Whether the used references of a CFF table stay inside it.
@@ -64,15 +68,19 @@ when there is none.
 -}
 sfntCffTable :: ByteString -> Maybe ByteString
 sfntCffTable file = do
-  start <- if BS.take 4 file == "ttcf" then u32 file 12 else Just 0
-  numTables <- u16 file (start + 4)
-  let records = [start + 12 + 16 * k | k <- [0 .. numTables - 1]]
-  r <- case [r | r <- records, BS.take 4 (BS.drop r file) == "CFF "] of
-    r : _ -> Just r
-    [] -> Nothing
+  r <- sfntTableRecord "CFF " file
   off <- u32 file (r + 8)
   len <- u32 file (r + 12)
   Just (BS.take len (BS.drop off file))
+
+sfntTableRecord :: ByteString -> ByteString -> Maybe Int
+sfntTableRecord tag file = do
+  start <- if BS.take 4 file == "ttcf" then u32 file 12 else Just 0
+  numTables <- u16 file (start + 4)
+  let records = [start + 12 + 16 * k | k <- [0 .. numTables - 1]]
+  case [r | r <- records, BS.take 4 (BS.drop r file) == tag] of
+    r : _ -> Just r
+    [] -> Nothing
 
 {- | 'checkCffTable' on the CFF table of the font file; a font without one
 is left to the checks that report it (G08003, G08018).
@@ -213,7 +221,10 @@ entry t ix i = do
 
 -- | A DICT as its operators (12 x as 1200 + x) and their integer operands; a real is Nothing.
 dict :: ByteString -> Check (Map.Map Int [Maybe Int])
-dict = go [] Map.empty
+dict = dictWith Just (const Nothing)
+
+dictWith :: (Int -> a) -> (ByteString -> a) -> ByteString -> Check (Map.Map Int [a])
+dictWith integer real = go [] Map.empty
   where
     go acc m b = case BS.uncons b of
       Nothing -> pure m
@@ -225,18 +236,20 @@ dict = go [] Map.empty
         | b0 == 28 -> num 2 rest (\v -> if v >= 0x8000 then v - 0x10000 else v)
         | b0 == 29 -> do
             v <- inPart (uI 4 rest 0)
-            go (Just (clamp (signed32 v)) : acc) m (BS.drop 4 rest)
-        | b0 == 30 -> go (Nothing : acc) m (BS.drop 1 (BS.dropWhile (not . realEnd) rest))
-        | b0 >= 32 && b0 <= 246 -> go (Just (fromIntegral b0 - 139) : acc) m rest
+            go (integer (clamp (signed32 v)) : acc) m (BS.drop 4 rest)
+        | b0 == 30 ->
+            let (digits, end) = BS.break realEnd rest
+             in go (real (digits <> BS.take 1 end) : acc) m (BS.drop 1 end)
+        | b0 >= 32 && b0 <= 246 -> go (integer (fromIntegral b0 - 139) : acc) m rest
         | b0 >= 247 && b0 <= 254 -> do
             b1 <- inPart (fromIntegral <$> BS.indexMaybe rest 0)
             let v = if b0 <= 250 then (fromIntegral b0 - 247) * 256 + b1 + 108 else negate ((fromIntegral b0 - 251) * 256 + b1 + 108)
-            go (Just v : acc) m (BS.drop 1 rest)
+            go (integer v : acc) m (BS.drop 1 rest)
         | otherwise -> Left Malformed
       where
         num n rest f = do
           v <- inPart (uN n rest 0)
-          go (Just (f v) : acc) m (BS.drop n rest)
+          go (integer (f v) : acc) m (BS.drop n rest)
     -- the byte whose nibbles hold the end (0xf) of a real
     realEnd w = w .&. 0x0f == 0x0f || w .&. 0xf0 == 0xf0
 
@@ -245,6 +258,71 @@ ints :: Map.Map Int [Maybe Int] -> Int -> Maybe [Int]
 ints d op = Map.lookup op d >>= sequence
 
 -- ------------------------------------------------------------------ the font
+
+data BareCffMetadata = BareCffMetadata
+  { bareCffName :: !(Maybe ByteString),
+    bareCffExtents :: !(Int, Int, Int),
+    bareCffPpem :: !Word16
+  }
+
+-- | Standalone CFF keeps its PostScript name in the Name INDEX and
+-- extents in the Top DICT's FontBBox. Drawing it at its internal em-size
+-- converts sofel's unhinted 26.6 geometry back to font units.
+bareCffMetadata :: ByteString -> Maybe BareCffMetadata
+bareCffMetadata file = either (const Nothing) Just $ do
+  let cef = BS.take 4 file == "OTTO"
+  t <-
+    if cef
+      then case (sfntTableRecord "head" file, sfntTableRecord "CFF2" file) of
+        (Nothing, Nothing) -> inPart (sfntCffTable file)
+        _ -> Left Malformed
+      else pure file
+  major <- inTable (uN 1 t 0)
+  hdrSize <- inTable (uN 1 t 2)
+  unless (major == 1 && hdrSize >= 4) (Left Malformed)
+  names <- indexAt t hdrSize
+  tops <- indexAt t (ixEnd names)
+  top <- entry t tops 0 >>= dictWith (Just . fromIntegral) dictReal
+  name <- if cef then pure Nothing else Just <$> entry t names 0
+  let extents = case Map.lookup 5 top >>= sequence of
+        Just [_, bottom, _, topEdge] -> (ceiling topEdge, floor bottom, ceiling topEdge)
+        _ -> (0, 0, 0)
+      ppem = fromMaybe 1000 (Map.lookup 1207 top >>= sequence >>= matrixPpem)
+  pure (BareCffMetadata name extents ppem)
+
+-- | CFF normalizes the matrix by its vertical component. A matrix with
+-- a zero yy uses yx. A degenerate matrix falls back to the default.
+matrixPpem :: [Double] -> Maybe Word16
+matrixPpem [xx, yx, xy, yy, _, _]
+  | abs determinant <= normSquared / 32 = Nothing
+  | em < 0.5 || em >= 65535.5 = Nothing
+  | otherwise = Just (floor (em + 0.5))
+  where
+    determinant = xx * yy - xy * yx
+    normSquared = sum [xx * xx, yx * yx, xy * xy, yy * yy]
+    em = 1 / abs (if yy == 0 then yx else yy)
+matrixPpem _ = Nothing
+
+dictReal :: ByteString -> Maybe Double
+dictReal raw = do
+  let nibbles = takeWhile (/= 15) (concatMap (\b -> [b `div` 16, b .&. 15]) (BS.unpack raw))
+  unless (BS.length raw <= 12) Nothing
+  number <- concat <$> traverse (`lookup` digits) nibbles
+  let (coefficient, scale) = break (== 'e') number
+      leadingZero ('.' : rest) = '0' : '.' : rest
+      leadingZero ('-' : '.' : rest) = '-' : '0' : '.' : rest
+      leadingZero xs = xs
+  decimal <- readMaybe (leadingZero coefficient)
+  power <- case scale of
+    [] -> Just (0 :: Int)
+    _ : rest -> readMaybe rest
+  unless (power >= -32 && power <= 32) Nothing
+  let value = decimal * (10 ^^ power)
+  if abs value <= 1073741824
+    then Just value
+    else Nothing
+  where
+    digits = zip [0 .. 9] (map pure ['0' .. '9']) <> [(10, "."), (11, "e"), (12, "e-"), (14, "-")]
 
 -- | What the CharStrings of the used glyphs need: the INDEXes and the local subroutines of each glyph.
 data Font = Font
