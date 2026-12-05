@@ -1693,7 +1693,7 @@ writtenBlankLineDiagnostics ctx file =
        in findings <> [outOfInt64Diagnostic asp | Just asp <- [overflow]] <> case rest of
             [] -> []
             boundary : more -> checkRuns (known boundary) more
-    isWrittenBlank (WrittenBlank _ _ _) = True
+    isWrittenBlank WrittenBlank {} = True
     isWrittenBlank _ = False
     known WrittenBoundary = True
     known _ = False
