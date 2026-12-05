@@ -1,6 +1,6 @@
 # ADR 0542: ブロックの種類でスタイルを解決する `@style` に統合する
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の @table-style を外す時期","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"}]
 
 ## 文脈
 

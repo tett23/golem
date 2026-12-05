@@ -1,6 +1,6 @@
 # ADR 0262: 表の番号とキャプション、列の幅、文字の大きさ
 
-Status: superseded [{"part":"表の属性","by":["docs/adr/0526-table-styles-with-vertical-rules.md"],"kind":"supplement"}]
+Status: superseded [{"part":"表の属性","by":["docs/adr/0526-table-styles-with-vertical-rules.md"],"kind":"supplement"},{"part":"表の属性 の @style 段落スタイル","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"}]
 
 ## 文脈
 
