@@ -97,8 +97,38 @@ jobs:
               cmp "$before"/*.pdf "$GOLEM_ENV_RETAIN/$change/build/pdf"/*.pdf
             done
           done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: golem-linux-x86_64
+          path: ${{ runner.temp }}/old-bin
+          run-id: 47547272328
+          github-token: ${{ github.token }}
+      - name: Save the old baseline for the complete corpus
+        env:
+          GOLEM_REQUIRE_LOCALES: "1"
+          GOLEM_REQUIRE_FONTS: "1"
+        run: |
+          export GOLEM="$RUNNER_TEMP/old-bin/golem"
+          chmod +x "$GOLEM"
+          printf '%s  %s\n' e74dfb6194e1e14a3c90976cf80d6fbc27d3054a483cbcfc84960094cc80cf0f "$GOLEM" | sha256sum -c -
+          export GOLEM_ENV_BASE_LISTS="$RUNNER_TEMP/old-lists"
+          mkdir -p "$GOLEM_ENV_BASE_LISTS"
+          rc=0
+          sh scripts/env-determinism/check.sh --only combined >"$RUNNER_TEMP/old-results" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/old-results"
+          test "$rc" = 1
+          ! grep -q '^SKIP' "$RUNNER_TEMP/old-results"
+          expected="$(printf '%s\n' 'FAIL combined haru-to-shura' 'FAIL combined ushiyama-hotel')"
+          test "$(grep '^FAIL' "$RUNNER_TEMP/old-results")" = "$expected"
       - name: Run the complete environment check
         env:
           GOLEM_REQUIRE_LOCALES: "1"
           GOLEM_REQUIRE_FONTS: "1"
-        run: GOLEM="$(cabal list-bin -v0 exe:golem)" sh scripts/env-determinism/check.sh
+        run: |
+          export GOLEM="$(cabal list-bin -v0 exe:golem)"
+          export GOLEM_ENV_BASE_LISTS="$RUNNER_TEMP/new-lists"
+          mkdir -p "$GOLEM_ENV_BASE_LISTS"
+          sh scripts/env-determinism/check.sh
+          test "$(find "$GOLEM_ENV_BASE_LISTS" -type f | wc -l)" -eq 20
+          diff -r "$RUNNER_TEMP/old-lists" "$GOLEM_ENV_BASE_LISTS"
+          printf '%s\n' 'Reference output manifests match for all 20 inputs.'
