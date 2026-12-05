@@ -6,5 +6,5 @@ A.
 
 The paragraph after the short initial starts below all three reserved lines.
 
-@frame opening
+@frame :opening
   Frames take drop caps as well. The opening letter of this paragraph stands beside its first three lines inside the frame, and the lines after the third return to the full width of the frame.
