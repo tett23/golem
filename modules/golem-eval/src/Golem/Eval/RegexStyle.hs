@@ -281,12 +281,12 @@ piecesOfOne labels p = \case
   x -> [(Just (labelAt labels p), x)]
   where
     -- A regex change inside a font scope cannot introduce a font boundary.
-    fontContainer original wrap xs =
+    fontContainer original rebuild xs =
       case [labelAt labels i | i <- [p .. p + width original - 1]] of
         [] -> [(Just [], original)]
         l : rest
           | all (== l) rest -> [(Just l, original)]
-          | otherwise -> [(Nothing, wrap (wrapRuns labels p xs))]
+          | otherwise -> [(Nothing, rebuild (wrapRuns labels p xs))]
     -- a style written by hand is split at the boundaries and copied, inside the regex styles
     container mk xs = case groupBy (\a b -> fst a == fst b) (piecesOf labels p xs) of
       [] -> [(Just [], mk [])]
