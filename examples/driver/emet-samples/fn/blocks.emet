@@ -8,10 +8,10 @@ import "fn/numbers.emet"
 -- `box-title` and the paragraphs of the body in the style `box`.
 -- `@b.box` (title 注意) or `@b.box title=コラム`, with the body indented
 pub block box :: (title :: String = "注意") -> Blocks -> Blocks
-box title body = Block.styled "box-title" (Inline.text ("【" ++ title ++ "】")) ++ List.map inBox body
+box title body = Block.styled (:box-title) (Inline.text ("【" ++ title ++ "】")) ++ List.map inBox body
 
 inBox :: Block.Block -> Block.Block
-inBox (Block.Paragraph _ xs) = Block.Paragraph (Just "box") xs
+inBox (Block.Paragraph _ xs) = Block.Paragraph (Just (:box)) xs
 inBox b = b
 
 -- 13. The glossary of data/glossary.tsv (word, reading, description) as a

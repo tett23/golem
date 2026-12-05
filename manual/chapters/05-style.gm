@@ -426,7 +426,7 @@ Golem は、出力はそのままにして、その段落スタイルについ�
 line-number-interval = 5
 ```
 
-[code: @style verse] の段落で、空でない原稿行を1から数え、5の倍数の行の先頭に番号と空白を付けます。
+[code: @style :verse] の段落で、空でない原稿行を1から数え、5の倍数の行の先頭に番号と空白を付けます。
 長い原稿行が組版で折り返しても、続きの行には番号を重ねて付けません。
 空白だけの行は数えず、次の段落では1から数え直します。
 PDF、HTML、EPUB、プレーンテキストに同じ番号が付きます。
@@ -458,7 +458,7 @@ keep-with-next = "more"
 単位やアキ量の組み込み名は、名前に使えません。
 宣言の順番は自由で、行数の式には足し算を使えます。
 行数は 0 から 2147483647 までです。
-原稿の [code: @style-def paragraph letter indent=indent] でも、同じ宣言を参照できます。
+原稿の [code: @style-def paragraph :letter indent=indent] でも、同じ宣言を参照できます。
 長さの [code: zw] は、値を使う欄の文字の大きさで決まります。
 
 ## 行揃えと段落の前後のアキ
@@ -845,8 +845,8 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 ファイルの中で定義したスタイルは、そのファイルにだけ適用されます。
 
 ```
-@style-def paragraph letter indent=2zw first-line-indent=0zw
-@style-def character sender font=heading
+@style-def paragraph :letter indent=2zw first-line-indent=0zw
+@style-def character :sender font=:heading
 
 @style :letter
 拝啓[style :sender: 浅川]殿
@@ -859,7 +859,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 一つのスタイルは一行で定義します。
 
 [code: style.toml] にある名前を書くと、そのファイルの中でだけ、書いたキーが置き換わります。
-たとえば [code: @style-def paragraph body indent=1zw] は、その章の本文の字下げだけを変えます。
+たとえば [code: @style-def paragraph :body indent=1zw] は、その章の本文の字下げだけを変えます。
 [code: body] を引き継ぐ段落スタイルの字下げも、その章の中では一緒に変わります。
 置き換えたときは、お知らせ G02062 で知らせます。
 
@@ -939,7 +939,7 @@ regex-styles = [
 一つの章でだけ使う正規表現スタイルは、[code: @style-def regex] で書けます。
 
 ```
-@style-def regex body pattern="\\d+" style=bold
+@style-def regex :body pattern="\\d+" style=:bold
 ```
 
 二つ目の語が組を足す段落スタイルの名前で、一行が一つの組です。
@@ -1276,7 +1276,7 @@ HTML と EPUB では、[code: @frame] の段落をその位置の囲みとして
 ただし、フレームの中の図版は、図番号もキャプションも持たず、[code: width] や [code: wrap] などの配置の引数も使えません。
 
 ```
-@frame photo
+@frame :photo
   @figure images/photo.jpg alt="証明写真"
 ```
 
@@ -1371,7 +1371,7 @@ line-style = "rule"
 [code: unit] と [code: x-from] も、[code: \[paths.名前\]] と同じく書けます。
 
 ```gm
-@style rule
+@style :rule
 @path d="M 20 40 L 190 40" unit=mm
 ```
 
@@ -1385,7 +1385,8 @@ line-style = "rule"
 見開きの本では、のどを越える枠も、のどを越えた行と同じく反対のページに続けて描きます。
 
 パスの線と塗りは PDF にだけ描きます。
-閉じたパスをグラデーションで塗るには、[code: style.toml] の [code: \[gradients.名前\]] か原稿の先頭の [code: @style-def gradient] で定義し、パスに [code: fill="gradient:名前"] を書きます。
+閉じたパスに使うグラデーションは、[code: style.toml] の [code: \[gradients.名前\]] か原稿の先頭の [code: @style-def gradient] で定義します。
+パスでは [code: fill=\[= PathFill.Gradient(:sunset)\]] のように、グラデーション名を Symbol で指定します。
 線と塗りの指定がどちらもないと、マスターページのパスは G03313、原稿のパスは G02322 で知らせます。
 
 @label notes-style
