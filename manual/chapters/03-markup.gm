@@ -766,7 +766,7 @@ columns = { }
 
 組むと、次のようになります。
 
-@style grid
+@style :grid
 | 形式 | 用途 |
 |:---|:---|
 | PDF | 印刷 |
