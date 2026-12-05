@@ -80,6 +80,16 @@ standaloneSvgTests =
           case readSvg (TE.encodeUtf8 (T.pack svg)) of
             Left problem -> assertFailure (show problem)
             Right _ -> pure (),
+      testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
+        withSystemTempDirectory "golem-svg-source-import" $ \root -> do
+          writeFile (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
+          writeFile (root </> "art.emet") "pub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
+          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          (code, svg, errors) <- golemAt root ["svg", "art.gm", "--width", "100pt", "--height", "60pt", "--style", "paint.toml"]
+          assertEqual errors ExitSuccess code
+          assertBool svg ("viewBox=\"0 0 100 60\"" `isInfixOf` svg)
+          let (_, afterFirstPath) = T.breakOn "M 1 2" (T.pack svg)
+          assertBool svg ("<desc>Imported figure</desc>" `T.isInfixOf` afterFirstPath && "M 5 6 L 8 9" `T.isInfixOf` afterFirstPath),
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeFile (root </> "art.gm") "Body text.\n"

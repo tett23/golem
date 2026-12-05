@@ -767,7 +767,7 @@ evaluateDrawingManuscript root path style = do
       (sourceId, ft) = registerFile path emptyFileTable
       manifest = drawingManifest [ChapterFile path Nothing [] Nothing Nothing]
       source = SourceInfo path (mkLineIndex "")
-  loaded <- loadProjectSources Right files Map.empty root ft sourceId "" manifest
+  loaded <- loadProjectSources declareBundledImport files Map.empty root ft sourceId "" manifest
   case loaded of
     Left failure -> pure (Left failure {pfSources = Map.union (pfSources failure) (Map.singleton sourceId source)})
     Right project -> do
@@ -778,8 +778,9 @@ evaluateDrawingManuscript root path style = do
           infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
       pure $ case projectChapters project of
-        [(fid, _)] | Just result <- Map.lookup fid results, not (hasErrors ds) -> Right (infos, result)
-        _ -> Left (ProjectFailure ds infos)
+        [(fid, _)] | not (hasErrors ds), Just result <- Map.lookup fid results -> Right (infos, result)
+        _ | hasErrors ds -> Left (ProjectFailure ds infos)
+        _ -> Left (ProjectFailure [diagnostic "G08122" Error (mkSpan sourceId 0 0) "SVG の原稿を評価できません"] infos)
   where
     evaluateOne project table results fid =
       case Map.lookup fid (projectSources project) of
@@ -800,7 +801,7 @@ evaluateDrawingEntry root path style entry = do
       | not (null (lfDiagnostics loaded)) -> Left (ProjectFailure (lfDiagnostics loaded) (infos <> fallback))
       | otherwise -> bad ".emet を読み込めません"
     Just program ->
-      case [sig | sig <- concat (Map.elems (Map.filterWithKey (\key _ -> key == path) (programExports program))), exKind sig == KindBlock, exName sig == entry] of
+      case [sig | sig <- Map.findWithDefault [] path (programExports program), exKind sig == KindBlock, exName sig == entry] of
         [] -> bad ("公開ブロック関数がありません: " <> entry)
         (sig : _)
           | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
