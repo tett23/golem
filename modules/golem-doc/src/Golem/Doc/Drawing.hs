@@ -1,6 +1,5 @@
-{- | A drawing returned to the layout by Emet (root ADR 0579). Coordinates
-are in points, with the origin at the top left.
--}
+-- | A drawing returned to the layout by Emet (root ADR 0579). Coordinates
+-- are in points, with the origin at the top left.
 module Golem.Doc.Drawing
   ( Drawing (..),
     Item (..),
@@ -12,10 +11,13 @@ module Golem.Doc.Drawing
     ResolvedDrawing,
     ProcessColor,
     Shading (..),
+    figureDrawingSource,
+    isFigureDrawingSource,
   )
 where
 
 import Data.Text (Text)
+import Data.Text qualified as T
 
 type DeclaredDrawing = Drawing Text Text
 
@@ -54,3 +56,14 @@ data Shading
   = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, ProcessColor)]
   | Concentric !(Rational, Rational) !Rational ![(Rational, ProcessColor)]
   deriving stock (Eq, Show)
+
+-- | The reference to a native drawing placed by an explicit @figure.
+-- The drawing table also holds drawings produced by standalone block calls.
+figureDrawingSource :: Text -> Text
+figureDrawingSource = (figureDrawingPrefix <>)
+
+isFigureDrawingSource :: Text -> Bool
+isFigureDrawingSource = T.isPrefixOf figureDrawingPrefix
+
+figureDrawingPrefix :: Text
+figureDrawingPrefix = "golem-figure:"

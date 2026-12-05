@@ -276,8 +276,16 @@ staticCommandChecks ctx file =
               A.Located at (A.Paragraph inlines) -> mapM_ report (keptWhitespaceDiagnostics (keptParagraphLines at inlines))
               _ -> pure ()
     visitCommand top target held (cmd@(A.Located csp command), later) = do
-      visitBlock top held cmd
       isBuiltin <- builtinBlockAt staticCtx
+      case command of
+        A.BlockCommand name args []
+          | builtinCommand isBuiltin cmd == Just "figure",
+            null later,
+            Just (A.Located _ (A.Fenced _ body)) <- target -> do
+              checkName BlockSpace name
+              checkBlockCall held csp "figure" args body
+              visitArguments args
+        _ -> visitBlock top held cmd
       case command of
         A.BlockCommand _ args []
           | not held,
@@ -1510,7 +1518,11 @@ builtinBlockCall sp name args body = argument <> bodyError
       | name == "table" = maybe [] pure (tableCallDiagnostic sp args)
       | name == "listing" && "src" `notElem` map snd (repeatedKeys args) = either pure (const []) (listingPath sp args)
       | name == "lang" && not (null body) = builtinInlineCall sp BLang args 1
-      | name == "figure" && not (blockAcceptsPositionals name positions) = [figurePathDiagnostic sp]
+      | name == "figure", not (blockAcceptsPositionals name positions) = [figurePathDiagnostic sp]
+      | name == "figure", positions == 0 = case body of
+          [] -> [figurePathDiagnostic sp]
+          A.Located _ A.BlockCommand {} : _ -> []
+          firstBlock : _ -> [figureDrawingDiagnostic (A.locSpan firstBlock)]
       | name == "frame" && isNothing (frameArguments args) = [frameNameDiagnostic sp]
       | otherwise = maybe [] pure (blockArgumentDiagnostic sp name args)
     bodyError = maybe [] pure (blockBodyDiagnostic name body)
@@ -1588,6 +1600,9 @@ separatorDiagnostic sp = diagnostic "G02158" Error sp "@separator には名前�
 
 figurePathDiagnostic :: SrcSpan -> Diagnostic
 figurePathDiagnostic sp = diagnostic "G02032" Error sp "@figure には画像のパスを一つ書きます"
+
+figureDrawingDiagnostic :: SrcSpan -> Diagnostic
+figureDrawingDiagnostic sp = diagnostic "G02032" Error sp "図版の本体の先頭には Layout.Drawing を返す Emet のブロックコマンドを書きます"
 
 frameNameDiagnostic :: SrcSpan -> Diagnostic
 frameNameDiagnostic sp = diagnostic "G02255" Error sp "@frame にはフレームの名前と、必要なら内容の変数の名前を書きます"
@@ -2798,8 +2813,12 @@ staticFigureArguments ctx sp args = do
       named k = do
         A.Located at value <- keywordAt k args
         A.Located at <$> nameArg value
-      missing k = null [() | A.Located _ A.SplatKeyword {} <- args] && isNothing (keywordAt k args)
-  mapM_ report (figureWrapRotateErrors sp (fmap A.locValue . named) <> figureIndependentErrors (ctxStyle ctx) sp path named missing)
+      hasPath = any (\case A.Located _ (A.Positional _) -> True; _ -> False) args
+      missing k = (k /= "alt" || hasPath) && null [() | A.Located _ A.SplatKeyword {} <- args] && isNothing (keywordAt k args)
+      fileNamed k
+        | k == "web" && not hasPath = Nothing
+        | otherwise = named k
+  mapM_ report (figureWrapRotateErrors sp (fmap A.locValue . named) <> figureIndependentErrors (ctxStyle ctx) sp path fileNamed missing)
   forM_ ((,) <$> path <*> (keywordAt "page" args >>= \v -> v <$ nameArg (A.locValue v))) $ \(p, v) ->
     void (figurePageArgument ctx sp p (Just v))
   where
@@ -2920,32 +2939,78 @@ figureExtension p = case T.breakOnEnd "." p of
 figure :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 figure ctx sp args body =
   case [v | A.Located _ (A.Positional v) <- args] of
-    [src] -> do
+    [src] -> fileFigure (argText src)
+    [] -> nativeFigure
+    _ -> report (figurePathDiagnostic sp) >> pure []
+  where
+    named k = fmap argText <$> keywordAt k args
+    look k = A.locValue <$> named k
+    wrap = look "wrap" >>= figureWrap
+    rotate = look "rotate" == Just "true"
+    outline = knownFigureOutline (ctxStyle ctx) wrap (look "outline")
+    independent path namedArgument missing =
+      figureIndependentErrors (ctxStyle ctx) sp path namedArgument missing
+    makeFigure path web alt caption pages placement =
+      block sp (FigureBlock (Figure path web alt wrap (look "width") caption pages rotate False outline placement))
+    fileFigure path = do
       (placementErrs, placement) <- figurePlacementArgs ctx sp args
-      let path = argText src
-          named k = fmap argText <$> keywordAt k args
-          look k = A.locValue <$> named k
-          web = look "web"
-          independently = figureIndependentErrors (ctxStyle ctx) sp (Just path) named (isNothing . named)
-          wrap = look "wrap" >>= figureWrap
-          rotate = look "rotate" == Just "true"
-          outline = knownFigureOutline (ctxStyle ctx) wrap (look "outline")
-      mapM_ report (placementErrs <> independently)
+      let web = look "web"
+          errors = independent (Just path) named (isNothing . named)
+      mapM_ report (placementErrs <> errors)
       page <- figurePageArgument ctx sp path (keywordAt "page" args)
       files <- and <$> sequence [check path, maybe (pure True) check web]
-      isBuiltin <- builtinBlockAt ctx
-      bodyValues body (captionParagraphs =<< evalCaption . concat =<< mapM (unstyled isBuiltin) body) $ \caption ->
+      bodyValues body (readCaption body) $ \caption ->
         pure
-          [ block sp (FigureBlock (Figure path web alt wrap (look "width") caption pages rotate False outline placement))
+          [ makeFigure path web alt caption pages placement
           | null placementErrs,
-            not (any fatalFigureDiagnostic independently),
+            not (any fatalFigureDiagnostic errors),
             files,
             Just alt <- [look "alt"],
             Right pages <- [page]
           ]
-    _ -> report (figurePathDiagnostic sp) >> pure []
-  where
+    nativeFigure = do
+      (placementErrs, placement) <- figurePlacementArgs ctx sp args
+      let nativeNamed k
+            | k == "web" = Nothing
+            | otherwise = named k
+          errors = independent Nothing nativeNamed (\k -> k /= "alt" && isNothing (nativeNamed k))
+          fileOnly =
+            [ diagnostic code Error (A.locSpan value) ("レイアウト図版には " <> key <> " を指定できません")
+            | (key, code) <- [("page", "G02075"), ("web", "G02073")],
+              Just value <- [keywordAt key args]
+            ]
+      mapM_ report (placementErrs <> errors <> fileOnly)
+      bodyValues body nativeBody $ \case
+        Block _ _ _ (FigureBlock inner) : caption
+          | null placementErrs,
+            null fileOnly,
+            not (any fatalFigureDiagnostic errors) -> do
+              let oldSource = figSource inner
+                  source = D.figureDrawingSource oldSource
+              modify' (\st -> st {stDrawings = renameDrawing source (Map.updateLookupWithKey (\_ _ -> Nothing) oldSource (stDrawings st))})
+              pure [makeFigure source Nothing (fromMaybe (figAlt inner) (look "alt")) caption Nothing placement]
+        _ -> pure []
+    renameDrawing source (found, drawings) = maybe drawings (\drawing -> Map.insert source drawing drawings) found
+    nativeBody = case body of
+      [] -> report (figurePathDiagnostic sp) >> pure []
+      firstBlock : rest -> do
+        previous <- gets (length . stDiags)
+        found <- case firstBlock of
+          A.Located _ A.BlockCommand {} -> evalBlock ctx firstBlock
+          _ -> pure []
+        drawings <- gets stDrawings
+        case found of
+          [chosen@(Block _ _ _ (FigureBlock f))]
+            | not (D.isFigureDrawingSource (figSource f)),
+              Map.member (figSource f) drawings -> (chosen :) <$> readCaption rest
+          _ -> do
+            errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
+            unless errors $ report (figureDrawingDiagnostic (A.locSpan firstBlock))
+            pure []
     check p = isJust <$> asset ctx sp p
+    readCaption input = do
+      isBuiltin <- builtinBlockAt ctx
+      captionParagraphs =<< evalCaption . concat =<< mapM (unstyled isBuiltin) input
     {- the paragraphs of a caption by the line-breaks of caption (docs/adr/0367):
     with keep, each line of the source is a line, as in a paragraph of a style
     that keeps its lines; the paragraphs have no style of their own -}

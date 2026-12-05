@@ -482,6 +482,30 @@ golem svg art.emet --entry tide --style paint.toml -o tide.svg
 Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数を指定する。
 `-o` を省くと SVG を標準出力に書く。
 
+### Emet の図を図版として置く
+
+`@figure` の本体の先頭で `Layout.Drawing` を返す Emet のブロックコマンドを呼ぶと、PDF の図版にキャプションと図番号を付けられる。
+ラベルを付けた図版は相互参照できる。 [root ADR 0586](docs/adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+
+```golem
+@import functions/gallery.emet * as gallery
+
+@label meridian
+@figure width=80mm
+:::
+@gallery.meridian "白地に細い黒線が重なる。"
+
+子午線の習作。
+:::
+```
+
+同じ原稿から一図版を選ぶか、プロジェクトのすべての Emet 図版を図版ごとの SVG に書き出せる。
+
+```sh
+golem svg manifest.toml --figure meridian -o meridian.svg
+golem svg manifest.toml --figures --out-dir build/svg
+```
+
 ### PDF の出力と入稿
 
 どの PDF もタグ付き PDF で、`manifest.toml` の `[targets.pdf]` に `pdfa = "2a"` と `pdfua = "1"` を書けば PDF/A-2a と PDF/UA-1 に準拠させる。

@@ -515,6 +515,20 @@ golem svg art.emet --entry tide \
 
 [code: -o] を省くと SVG は標準出力に出ます。
 
+## 原稿の図版を個別の SVG にする
+
+[code: @figure] の本体で呼び出した Emet の図を取り出すには、[code: manifest.toml] を渡します。
+一枚だけを書き出すときは、[code: --figure] に [code: @label] で付けたラベルを書きます。
+すべてを書き出すときは、[code: --figures] と [code: --out-dir] を使います。
+
+```sh
+golem svg manifest.toml --figure meridian -o meridian.svg
+golem svg manifest.toml --figures --out-dir build/svg
+```
+
+一括出力のファイル名にはラベルを使います。
+ラベルがない図版は、対象の図版のうち何番目かに応じて [code: figure-0001.svg] のような名前になります。
+
 @label same-output
 ## 同じ原稿から同じ出力
 
