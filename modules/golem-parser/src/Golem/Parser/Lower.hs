@@ -119,8 +119,15 @@ concealedSpans fid = walk . annotate fid
       | commandName cs == "hide" = map pspan [slot | slot@(PN NProseSlot _ _) <- cs]
     walk (PN NBlockCommand _ cs)
       | commandName cs == "hide" = map pspan [body | body@(PN NCommandBody _ _) <- cs]
-    walk (PN NAttributed _ cs)
-      | hiddenTarget cs = concatMap hiddenOrWalk cs
+    walk (PN NAttributed _ cs) =
+      let commandNodes = [c | c@(PN NBlockCommand _ _) <- cs]
+          muted = [pspan c | group <- commandGroups commandNodes, c <- concealedCommands group]
+          privateTarget = hiddenTarget cs
+          seen p
+            | pspan p `elem` muted = [pspan p]
+            | privateTarget = hiddenOrWalk p
+            | otherwise = walk p
+       in concatMap seen cs
     walk (PN _ _ cs) = concatMap walk cs
     walk PT {} = []
     hiddenOrWalk (PN NDiv _ cs) =
@@ -136,19 +143,32 @@ commandName :: [P] -> Text
 commandName cs = fromMaybe "" (listToMaybe [t | PT KIdent _ t <- cs])
 
 hiddenTarget :: [P] -> Bool
-hiddenTarget cs = case reverse [ccs | PN NBlockCommand _ ccs <- cs] of
-  ccs : _ ->
-    commandName ccs == "hide"
-      && not (any ((== NCommandBody) . pkind) ccs)
-      && not (pageCoordinates ccs)
+hiddenTarget cs = case reverse (commandGroups [c | c@(PN NBlockCommand _ _) <- cs]) of
+  lastGroup : _ -> any takesHiddenBody lastGroup
   [] -> False
+
+takesHiddenBody :: P -> Bool
+takesHiddenBody (PN NBlockCommand _ cs) =
+  commandName cs == "hide" && not (any ((== NCommandBody) . pkind) cs) && not (pageCoordinates cs)
+takesHiddenBody _ = False
+
+concealedCommands :: [P] -> [P]
+concealedCommands = drop 1 . dropWhile (not . takesHiddenBody)
+
+commandGroups :: [P] -> [[P]]
+commandGroups xs = case break hasBody xs of
+  (before, commandNode : rest) -> (before <> [commandNode]) : (if null rest then [] else commandGroups rest)
+  (before, []) -> [before | not (null before)]
+  where
+    hasBody (PN _ _ cs) = any ((== NCommandBody) . pkind) cs
+    hasBody PT {} = False
 
 pageCoordinates :: [P] -> Bool
 pageCoordinates cs = not (null [() | PN NKeywordArgument _ ks <- cs, PT KWord _ "page" : _ <- [significant ks]])
 
 mutedBlocks :: [P] -> [Located Block]
 mutedBlocks cs =
-  [Located (coverSpan (map pspan cs)) ErrorBlock | any (not . isTriviaP) cs]
+  [Located (coverSpan (map pspan cs)) ErrorBlock | any (\p -> not (isTriviaP p) && pkind p /= NBlankLines) cs]
 
 -- ------------------------------------------------------------------ blocks
 
@@ -257,14 +277,20 @@ attributed (PN _ sp cs) =
         (b : _) | hiddenTarget cs -> Just (Located (pspan b) ErrorBlock)
         (b : _) -> block b
         [] -> Nothing
-      groups = segments cmds
+      groups = commandGroups cmds
       lastIndex = length groups - 1
       one i g =
         let t = if i == lastIndex then target else Nothing
             coordinates (PN _ _ ccs) = commandName ccs == "hide" && pageCoordinates ccs
             coordinates PT {} = False
-            rects = map blockCommand (filter coordinates g)
-            lcs = map blockCommand (filter (not . coordinates) g)
+            hidden = concealedCommands g
+            visible = take (length g - length hidden) g
+            rects = map blockCommand (filter coordinates visible)
+            lcs = map (lowerCommand hidden) (filter (not . coordinates) visible)
+            lowerCommand payload commandNode = case blockCommand commandNode of
+              Located at (BlockCommand n args bs) | takesHiddenBody commandNode ->
+                Located at (BlockCommand n args (bs <> mutedBlocks payload))
+              ordinary -> ordinary
          in case (lcs, t) of
               ([], _) -> rects <> maybe [] pure t
               ([single], Nothing) -> rects <> [single]
@@ -272,13 +298,6 @@ attributed (PN _ sp cs) =
    in case groups of
         [] -> [Located sp ErrorBlock]
         _ -> concat (zipWith one [0 :: Int ..] groups)
-  where
-    hasBody = \case
-      PN _ _ ccs -> any ((== NCommandBody) . pkind) ccs
-      PT {} -> False
-    segments xs = case break hasBody xs of
-      (before, c : rest) -> (before <> [c]) : (if null rest then [] else segments rest)
-      (before, []) -> [before]
 attributed p = [Located (pspan p) ErrorBlock]
 
 blockCommand :: P -> Located Block

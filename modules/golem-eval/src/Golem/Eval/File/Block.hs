@@ -1135,7 +1135,7 @@ commandKind ctx (A.Located _ b) =
       | Just o <- parseOverridableBlock name, Map.member o (phBlockOverrides (ctxPlugins ctx)) -> pure TakesBody
       -- an overridden built-in command is the function listed (root ADR 0471)
       | isJust (parseOverridableBlock name), Just ref <- Map.lookup (BlockSpace, name) listedFns -> pure (listedKind name ref)
-      | name `elem` ["note", "endnote", "frame", "style", "lang"] -> pure TakesBody
+      | name `elem` ["note", "endnote", "frame", "style", "lang", "hide"] -> pure TakesBody
       | name == "figure" -> pure ExplicitBody
       | name `elem` attributeCommands -> pure Attribute
       | name `elem` builtinBlockCommands || name `elem` settingCommands -> pure PutsOut
