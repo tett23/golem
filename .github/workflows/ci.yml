@@ -729,6 +729,12 @@ jobs:
       - name: Japanese locales for the environment check
         if: matrix.env
         run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP
+      - name: Test shaping with Japanese locales (root ADR 0585)
+        if: matrix.env
+        env:
+          GOLEM_REQUIRE_LOCALES: "1"
+          TASTY_PATTERN: "root ADR 0585"
+        run: cabal test golem-font-test
       # the manuals are inputs of every input (not --quick); the runner of
       # the outputs fetches their fonts in scripts/manual/build.sh
       - name: The fonts of the manuals for the environment check
