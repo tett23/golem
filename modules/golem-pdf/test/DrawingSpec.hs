@@ -148,8 +148,9 @@ tests =
         -- redSquare is 20 by 10: the Matrix scales by 1/20 and 1/10
         assertBool (show pdf) ("/BBox [0 0 20 10]" `BS.isInfixOf` pdf)
         assertBool (show pdf) ("/Matrix [0.05 0 0 0.1 0 0]" `BS.isInfixOf` pdf),
-      testCase "X4.verify finds nothing in a drawing" $
-        verify (documentObjects (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty) {docPdfX = Just (PdfX "fake-cmyk-profile" "JC200103" [] [] Nothing)}) @?= [],
+      testCase "golem-pdf ADR 0016 A1: a drawing has only the known output intent and ICC violations" $
+        map x4Rule (verify (documentObjects (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty) {docPdfX = Just (PdfX "fake-cmyk-profile" "JC200103" [] [] Nothing)}))
+          @?= ["output-condition-info", "output-profile-icc", "print-icc-profile"],
       testCase "the sRGB profile is written once for images, PDF figures and drawings" $ do
         img <- either (assertFailure . show) pure (readImage rgbPng)
         page <- either (assertFailure . show) pure (importPage 1 rgbFigure)

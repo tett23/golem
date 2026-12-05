@@ -275,7 +275,7 @@ jobs:
       # check of the typefaces of the manuals on the x86-64 runner of the
       # outputs needs qpdf (docs/adr/0232); one apt-get for both
       - name: qpdf in the background (golem-pdf ADR 0001)
-        if: matrix.tests || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
+        if: matrix.tests || matrix.artifacts || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
         run: sh scripts/ci/bg.sh start apt timeout -k 10 300 sh scripts/ci/apt-install.sh qpdf poppler-utils
       # the suites of golem-plugin, golem-driver and golem-lsp convert their
       # test plugins written in wat with wat2wasm of WABT, from the tarball
@@ -485,7 +485,7 @@ jobs:
         if: matrix.artifacts
         run: cabal sdist all --output-directory="$RUNNER_TEMP/sdist"
       - name: qpdf is installed
-        if: matrix.tests || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
+        if: matrix.tests || matrix.artifacts || (matrix.runner == 'ubuntu-24.04' && matrix.outputs)
         timeout-minutes: 5
         run: sh scripts/ci/bg.sh wait apt
       - name: wat2wasm is installed (root ADR 0495)
@@ -602,6 +602,11 @@ jobs:
       - name: The PDFs that declare PDF/A-2a and PDF/UA-1 (docs/adr/0183)
         if: matrix.artifacts
         run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/ci/conformance-pdfs.sh conformance-pdfs
+      - name: Check the written print PDFs (golem-pdf ADR 0016)
+        if: matrix.artifacts
+        env:
+          GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
+        run: GOLEM_X4_CI_DIR="$PWD/conformance-pdfs" cabal test golem-pdf-test --test-options='-p "ADR 0016 A2"'
       - name: Upload the PDFs that declare PDF/A-2a and PDF/UA-1
         if: matrix.artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -472,7 +472,7 @@ nativeResolutionTests =
 templatePreflightTests :: [TestTree]
 #ifdef GOLEM_PLUGINS
 templatePreflightTests =
-  [ testCase ("the template fails print with G09014 only, and passes with intent; it has a bleed (golem-pdf ADR 0010, root ADR 0495 I3) (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
+  [ testCase ("the template reports a missing intent or an invalid profile and has a bleed (golem-pdf ADR 0010, root ADR 0495 I3) (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
            let dir = tmp </> "book"
            createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            writeFiles dir [(fsPath f, "fake") | f <- templateFonts lang]
@@ -484,7 +484,8 @@ templatePreflightTests =
            createDirectoryIfMissing True (dir </> "profiles")
            BS.writeFile (dir </> "profiles/test.icc") "fake profile"
            q <- preflightIn dir
-           errorCodes (prDiagnostics q) @?= []
+           assertBool (show (prDiagnostics q)) $
+             any (\d -> diagCode d == DiagnosticCode "G09014" && lookup "iso-clause" (diagFacts d) == Just (FactText "6.4.2.1")) (prDiagnostics q)
        | (lang, tag) <- [(Japanese, "ja"), (English, "en")]
        ]
 #else

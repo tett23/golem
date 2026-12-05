@@ -29,7 +29,7 @@ viewWith paints fonts spots =
       vwFonts = [],
       vwSwatchesUsed = Map.empty,
       vwBleed = Sp 1000000,
-      vwIntentProfile = Just "intent",
+      vwIntentProfile = Nothing,
       vwX4 = [],
       vwPdf = "%PDF-1.6",
       vwStyleSpan = styleSpan,
@@ -97,11 +97,13 @@ g09019Tests =
       testCase "I3: one per name, in their order" $
         map diagFacts (only "G09019" (check allOn (viewWith [] ["B", "A", "B"] []))) @?= [[("font", FactText "B")], [("font", FactText "A")]],
       testCase "I3: with an output intent, G09019 alone; G09014 does not report the embedding" $ do
-        let v = (viewWith [] ["ABCDEF+Body"] []) {vwX4 = [X4Problem "フォントの埋め込み" "ABCDEF+Body を埋め込んでいません"]}
-        length (only "G09019" (check printRules v)) @?= 1
+        let p = X4Finding "フォントの埋め込み" "ABCDEF+Body" "font-not-embedded" "6.5.1" False (Just 2) (Just 1)
+            v = (viewWith [] [] []) {vwIntentProfile = Just "intent", vwX4 = [p]}
+        map (lookup "iso-clause" . diagFacts) (only "G09019" (check printRules v)) @?= [Just (FactText "6.5.1")]
         only "G09014" (check printRules v) @?= [],
       testCase "I3: G09014 still reports the other requirements" $ do
-        let v = (viewWith [] ["X"] []) {vwX4 = [X4Problem "フォントの埋め込み" "X を埋め込んでいません", X4Problem "Trapped" "t"]}
+        let embedding = X4Finding "フォントの埋め込み" "X" "font-not-embedded" "6.5.1" False Nothing Nothing
+            v = (viewWith [] ["X"] []) {vwIntentProfile = Just "intent", vwX4 = [embedding, X4Problem "Trapped" "t"]}
         map diagFacts (only "G09014" (check printRules v)) @?= [[("requirement", FactText "Trapped")]],
       testCase "I3: without an output intent, G09019 too" $
         length (only "G09019" (check printRules (viewWith [] ["X"] []) {vwIntentProfile = Nothing, vwX4 = [X4Problem "出力インテント" "x"]})) @?= 1,
