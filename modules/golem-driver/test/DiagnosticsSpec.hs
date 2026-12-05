@@ -334,6 +334,17 @@ noticeTests =
         let spaces = [(diagSeverity d, diagSpan d) | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
         map fst spaces @?= [Notice, Notice]
         length (nub (map (spanFile . snd) spaces)) @?= 2,
+      testCase "root ADR 0546 I1: grouped page controls keep one reported blank-line run" $ do
+        let before = "First.\n\n"
+            files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", before <> "@blank-line 15\n@need-lines 1\n@blank-line 15\n\nLast.\n"),
+                ("b.gm", "[=]\n")
+              ]
+        n <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let findings = filter ((== DiagnosticCode "G04011") . diagCode) (nDiagnostics n)
+        map (spanStart . diagSpan) findings @?= [BS.length before],
       testCase "root ADR 0546 I1: a blank separator at the end does not delimit a long run" $ do
         let files =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
