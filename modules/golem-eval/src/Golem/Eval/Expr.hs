@@ -7,6 +7,7 @@ module Golem.Eval.Expr
   ( Env (..),
     plainEnv,
     builtinExpressionNames,
+    featureConstructorNames,
     splitNamespace,
     callsFunction,
     evalExpr,
@@ -40,7 +41,7 @@ import Golem.Eval.Number
 import Golem.Eval.Value
 import Golem.Parser.AST
 import Golem.Syntax
-import Golem.Syntax.OpenType (isFeatureTag)
+import Golem.Syntax.OpenType (maxFeatureValue)
 
 data Env = Env
   { envVars :: !(Map Name Value),
@@ -68,7 +69,7 @@ splitNamespace f = case T.breakOn "." f of
 -- | Whether an expression calls a function of a .emet.
 callsFunction :: Located Expr -> Bool
 callsFunction (Located _ e) = case e of
-  ECall "FontTag.Tag" xs -> any callsFunction xs
+  ECall f xs | f == "FontTag.Tag" || f `elem` featureConstructorNames -> any callsFunction xs
   ECall f xs -> isJust (splitNamespace f) || any callsFunction xs
   EArray xs -> any callsFunction xs
   EHash kvs -> any (callsFunction . snd) kvs
@@ -116,6 +117,9 @@ integral v = case numberOf v of
 
 builtinExpressionNames :: [Name]
 builtinExpressionNames = ["pi", "e", "sqrt", "floor", "ceil", "round", "fixed", "abs", "min", "max", "len", "div", "join"]
+
+featureConstructorNames :: [Name]
+featureConstructorNames = ["Feature.Enable", "Feature.Disable", "Feature.Select"]
 
 -- | Names referenced by an expression (first segment of each variable).
 freeNames :: Located Expr -> [Name]
@@ -165,8 +169,20 @@ evalExpr env le@(Located _ e) = case e of
   ECall "FontTag.Tag" args -> do
     vs <- traverse (evalExpr env) args
     case vs of
-      [VString tag] | isFeatureTag tag -> pure (VChoice (FontTagChoice tag))
+      [VString text] | Just tag <- makeFontTag text -> pure (VChoice (FontTagChoice tag))
       _ -> typeErr le "FontTag.Tag には英数字 4 文字のタグを一つ渡します"
+  ECall f args | f `elem` featureConstructorNames -> do
+    values <- traverse (evalExpr env) args
+    VChoice . FeatureChoice <$> case (f, values) of
+      ("Feature.Enable", [VChoice (FontTagChoice tag)]) -> pure (FeatureEnable tag)
+      ("Feature.Disable", [VChoice (FontTagChoice tag)]) -> pure (FeatureDisable tag)
+      ("Feature.Select", [VChoice (FontTagChoice tag), n])
+        | Just (_, number) <- integral n,
+          number >= 0,
+          number <= toInteger maxFeatureValue ->
+            pure (FeatureSelect tag (fromIntegral number))
+      ("Feature.Select", _) -> typeErr le "Feature.Select には FontTag と 0 から 65535 の整数を渡します"
+      _ -> typeErr le (f <> " には FontTag を一つ渡します")
   ECall f args | Just (ns, name) <- splitNamespace f -> do
     vs <- traverse (evalExpr env) args
     callFunction env le ns name vs

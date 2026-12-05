@@ -85,7 +85,7 @@ import Golem.Parser.Lower qualified as A (numberWord)
 import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
-import Golem.Syntax.OpenType (featureText, isFeatureTag, parseFeature)
+import Golem.Syntax.OpenType (featureText, isFeatureTag)
 import Golem.Syntax.Text (isSpaceTab, tshow)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readHex)
@@ -407,7 +407,7 @@ noteRefs e = do
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
       -- a function of a .emet uses its namespace (docs/adr/0162)
-      A.ECall "FontTag.Tag" xs -> Map.unionsWith Set.union (map nsRefsOf xs)
+      A.ECall f xs | f == "FontTag.Tag" || f `elem` featureConstructorNames -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.ECall f xs | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf xs)
       A.ECall _ xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EUnary _ a -> nsRefsOf a
@@ -649,9 +649,9 @@ staticInlineValueDiagnostics ctx sp command args slots
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       A.ExprArg (A.Located _ (A.ESymbol name))
-        | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just name)
+        | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
         | otherwise -> Left (fontControlDiagnostic (A.locSpan v) "この引数には Symbol を渡せません")
-      _ -> Right (nameArg value)
+      _ -> Right (FontControlText <$> nameArg value)
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
     Just (FirstPositionalName rule) ->
@@ -868,18 +868,25 @@ builtinWith ctx inHeading sp b args slots = do
           Right Nothing -> pure []
     readArgument (key, v@(A.Located asp value)) =
       (v,) <$> case nameArg value of
-        Just text -> pure (Right (Just text))
+        Just text -> pure (Right (Just (FontControlText text)))
         Nothing -> do
           result <- plainArgValue ctx sp v
           pure $ do
             val <- result
             let number = b == BCid && isNothing key
+                asTextResult = Right . Just . FontControlText
             case val of
-              VString text | not number -> Right (Just text)
-              VSymbol name | b == BCid && key == Just "font" -> Right (Just name)
-              VNat n | number -> Right (Just (tshow n))
-              VInt n | number -> Right (Just (tshow n))
+              VString text | not number -> asTextResult text
+              VSymbol name | b == BCid && key == Just "font" -> asTextResult name
+              VNat n | number -> asTextResult (tshow n)
+              VInt n | number -> asTextResult (tshow n)
+              VArray xs@(_ : _)
+                | b == BOtFeatures ->
+                    Just . FontControlFeatures <$> traverse (asFeature asp) xs
               _ -> Left (fontControlDiagnostic asp "引数の型が不正です")
+    asFeature asp = \case
+      VChoice (FeatureChoice feature) -> Right feature
+      other -> Left (fontControlDiagnostic asp ("ot-features の配列には Feature を並べます。渡された型は " <> typeName other <> " です"))
     marker out = case builtinInlineArgument sp b args of
       Just d -> report d >> pure []
       Nothing -> pure [out]
@@ -1001,6 +1008,10 @@ fontControlArguments args =
 utf8Size :: Text -> Int
 utf8Size = BS.length . TE.encodeUtf8
 
+data FontControlValue
+  = FontControlText !Text
+  | FontControlFeatures ![OpenTypeFeature]
+
 -- Read the known part of a call. During static checking an expression has
 -- no value yet, while the count, slots and other arguments are already known.
 fontControl ::
@@ -1009,7 +1020,7 @@ fontControl ::
   SrcSpan ->
   [A.Located A.Argument] ->
   [[A.Located A.Inline]] ->
-  (A.Located A.ArgValue -> Either Diagnostic (Maybe Text)) ->
+  (A.Located A.ArgValue -> Either Diagnostic (Maybe FontControlValue)) ->
   Either Diagnostic (Maybe ([Inline] -> Inline))
 fontControl ctx command sp args slots getValue = do
   slot <- case slots of
@@ -1038,12 +1049,12 @@ fontControl ctx command sp args slots getValue = do
       collection <- required "collection" "CID の集合を Registry-Ordering の形式で書きます" readCollection
       pure (makeCid text <$> ((A.locSpan arg,) <$> cid) <*> role <*> collection)
     (BOtFeatures, [arg]) -> do
-      text <- getValue arg
-      features <- traverse (traverse readFeature . locatedCommaValues arg) text
+      value <- getValue arg
+      features <- traverse (readFeatures arg) value
       pure (OpenTypeFeatures sp <$> features)
     (BFontAxes, []) | any (isJust . key) ["instance", "axes"] -> do
       name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
-      axes <- traverse (\arg -> getValue arg >>= traverse (readAxes arg)) (key "axes")
+      axes <- traverse (\arg -> textArgument arg >>= traverse (readAxes arg)) (key "axes")
       pure (FontAxes sp <$> sequence name <*> fmap (fromMaybe []) (sequence axes))
     _ -> Left (bad sp "引数の数が不正です")
   where
@@ -1052,8 +1063,15 @@ fontControl ctx command sp args slots getValue = do
     pos = [value | (Nothing, value) <- named]
     key k = lookup (Just k) named
     argument arg message parse = do
-      written <- getValue arg
+      written <- textArgument arg
       traverse (maybe (Left (bad (A.locSpan arg) message)) Right . parse) written
+    textArgument arg =
+      getValue arg
+        >>= traverse
+          ( \case
+              FontControlText text -> Right text
+              FontControlFeatures _ -> Left (bad (A.locSpan arg) "文字列の引数が必要です")
+          )
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
       Nothing -> Left (bad sp (k <> " は必須です"))
@@ -1085,8 +1103,16 @@ fontControl ctx command sp args slots getValue = do
       case readHex (T.unpack hex) of
         [(n, "")] | T.length hex `elem` [4, 5], T.all isHexDigit hex, let v = chr n, selector v -> Just v
         _ -> Nothing
-    readFeature (at, text) = case parseFeature text of
-      Just feature -> Right (at, featureText feature)
+    readFeatures arg value = do
+      features <- case value of
+        FontControlFeatures typed -> Right (zip (featureSpans arg) typed)
+        FontControlText text -> traverse readFeature (locatedCommaValues arg text)
+      pure (map (fmap (featureText . featureSetting)) features)
+    featureSpans (A.Located atSpan (A.ExprArg (A.Located _ (A.EArray items)))) =
+      map A.locSpan items <> repeat atSpan
+    featureSpans arg = repeat (A.locSpan arg)
+    readFeature (at, text) = case legacyFeature text of
+      Just feature -> Right (at, feature)
       Nothing -> Left (bad at "OpenType の機能はタグと値をコンマで区切って指定します")
     readAxes arg text = do
       axes <- traverse (\(at, value) -> maybe (Left (bad at "軸は四文字のタグと有限な十進数で指定します")) Right (readAxis at value)) (locatedCommaValues arg text)

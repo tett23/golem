@@ -2161,6 +2161,19 @@ diagnosticTests =
         shapes "[kenten shape=[= \"open-sesame\"]: text]\n" @?= asLegacy "open-sesame"
         errs "[kenten shape=[= FontTag.Tag(\"salt\")]: text]\n" @?= ["G02039"]
         errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
+      testCase "root ADR 0583 I1, I3: Feature values and legacy lists produce the same OpenType controls" $ do
+        let feature expr = "[ot-features [= " <> expr <> "]: text]\n"
+            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ <- xs]
+            legacy = "[ot-features \"smcp,-liga,salt=2\": text]\n"
+            typed = "[Feature.Enable(FontTag.Tag(\"smcp\")), Feature.Disable(FontTag.Tag(\"liga\")), Feature.Select(FontTag.Tag(\"salt\"), 2)]"
+        inlines legacy @?= [["smcp", "-liga", "salt=2"]]
+        inlines (feature typed) @?= inlines legacy
+        inlines ("@set chosen = " <> typed <> "\n\n" <> feature "chosen") @?= inlines legacy
+        errs (feature "[Kenten.OpenSesame]") @?= ["G02342"]
+        errs (feature "Feature.Enable(FontTag.Tag(\"smcp\"))") @?= ["G02342"]
+        errs (feature "[]") @?= ["G02342"]
+        errs (feature "[Feature.Enable(Kenten.OpenSesame)]") @?= ["G02001"]
+        errs (feature "[Feature.Select(FontTag.Tag(\"salt\"), 65536)]") @?= ["G02001"],
       testCase "G02039, G02040, G02041, G02043" $ do
         msgs "[kenten shape=star: a]\n" @?= [("G02039", "未知の圏点の形です: star")]
         msgs "[tcy: [strong: 12]]\n" @?= [("G02040", "縦中横の中身は地の文に限ります")]

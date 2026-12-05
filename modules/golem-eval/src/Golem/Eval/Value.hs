@@ -3,6 +3,11 @@ module Golem.Eval.Value
     Content (..),
     BuiltinChoice (..),
     KentenShape (..),
+    FontTag,
+    makeFontTag,
+    OpenTypeFeature (..),
+    featureSetting,
+    legacyFeature,
     kentenConstructor,
     legacyKentenShape,
     kentenShapeWire,
@@ -26,6 +31,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR (Block, Figure)
 import Golem.Parser.AST (Expr (..), Located (..))
 import Golem.Project.Manifest (ProjectVar (..))
+import Golem.Syntax.OpenType (isFeatureTag, parseFeature)
 import Numeric.Natural (Natural)
 
 {- | Values of the expression language. The three number types are
@@ -53,8 +59,38 @@ data Value
 -- | Built-in values retain the expected type and constructor (root ADR 0583).
 data BuiltinChoice
   = KentenChoice !KentenShape
-  | FontTagChoice !Text
+  | FontTagChoice !FontTag
+  | FeatureChoice !OpenTypeFeature
   deriving stock (Eq, Show)
+
+newtype FontTag = FontTag Text
+  deriving stock (Eq, Show)
+
+makeFontTag :: Text -> Maybe FontTag
+makeFontTag tag
+  | isFeatureTag tag = Just (FontTag tag)
+  | otherwise = Nothing
+
+data OpenTypeFeature
+  = FeatureEnable !FontTag
+  | FeatureDisable !FontTag
+  | FeatureSelect !FontTag !Int
+  deriving stock (Eq, Show)
+
+legacyFeature :: Text -> Maybe OpenTypeFeature
+legacyFeature spelling = do
+  (tag, setting) <- parseFeature spelling
+  pure $ case setting of
+    0 -> FeatureDisable (FontTag tag)
+    1 -> FeatureEnable (FontTag tag)
+    _ -> FeatureSelect (FontTag tag) setting
+
+-- | The tag and setting used by the semantic IR and shapers.
+featureSetting :: OpenTypeFeature -> (Text, Int)
+featureSetting = \case
+  FeatureEnable (FontTag tag) -> (tag, 1)
+  FeatureDisable (FontTag tag) -> (tag, 0)
+  FeatureSelect (FontTag tag) n -> (tag, n)
 
 data KentenShape
   = Sesame
@@ -127,6 +163,7 @@ typeName = \case
   VSymbol _ -> "Symbol"
   VChoice (KentenChoice _) -> "Kenten"
   VChoice (FontTagChoice _) -> "FontTag"
+  VChoice (FeatureChoice _) -> "Feature"
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"
@@ -162,7 +199,13 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VString s -> EString s
   VSymbol s -> ESymbol s
   VChoice (KentenChoice shape) -> EVar ["Kenten", T.pack (show shape)]
-  VChoice (FontTagChoice tag) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
+  VChoice (FontTagChoice (FontTag tag)) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
+  VChoice (FeatureChoice feature) ->
+    let tagArg tag = valueToExpr at (VChoice (FontTagChoice tag))
+     in case feature of
+          FeatureEnable tag -> ECall "Feature.Enable" [tagArg tag]
+          FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag]
+          FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))]
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)
