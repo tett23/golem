@@ -326,7 +326,7 @@ svgRun input width height entry style output fmt = do
     Right (Right svg) -> do
       written <- (try (maybe (BS.hPut stdout (TE.encodeUtf8 svg)) (\path -> writeSvg path (TE.encodeUtf8 svg)) output) :: IO (Either IOException ()))
       case written of
-        Right () -> pure ExitSuccess
+        Right () -> report fmt (BuildResult [] Map.empty [])
         Left problem -> fileFailure (fromMaybe input output) (show problem)
   where
     fileFailure path problem =

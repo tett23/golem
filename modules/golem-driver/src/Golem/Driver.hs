@@ -53,7 +53,7 @@ import Control.Exception (IOException, SomeException, try)
 #if !defined(wasm32_HOST_ARCH)
 import Control.Exception qualified as Exception
 #endif
-import Control.Monad (forM, forM_, join, mfilter, unless, when)
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
@@ -140,9 +140,12 @@ standaloneSvg file width height entry styleFile = do
     initial = Map.singleton (FileId 0) (SourceInfo file (mkLineIndex ""))
     failure infos span' why = ProjectFailure [diagnostic "G08122" Error span' why] infos
     bad = pure . Left . failure initial at
-    dim x = case x >>= parseDim of
-      Just (Abs n) | n > 0 -> Just n
-      _ -> Nothing
+    dim value = do
+      text <- T.strip <$> value
+      guard (any (`T.isSuffixOf` text) ["pt", "mm", "in"])
+      Abs n <- parseDim text
+      guard (n > 0)
+      pure n
     dispatch style = case (takeExtension file, entry, width, height) of
       (".gm", Nothing, _, _) | Just w <- dim width, Just h <- dim height -> do
         evaluated <- evaluateDrawingManuscript root name style
