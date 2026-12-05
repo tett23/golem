@@ -68,6 +68,11 @@ standaloneSvgTests =
           assertBool svg ("Shapes &lt; &amp; &gt;" `isInfixOf` svg)
           assertBool svg ("stroke-width=\"0.00002\"" `isInfixOf` svg)
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
+          readFile (root </> "out.svg") >>= (@?= svg)
+          writeFile (root </> "manifest.toml") "broken = ["
+          writeFile (root </> "style.toml") "ignored = ["
+          golemAt root args >>= (@?= (ExitSuccess, svg, ""))
+          golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg),
       testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
         withSystemTempDirectory "golem-svg-gradient" $ \root -> do
