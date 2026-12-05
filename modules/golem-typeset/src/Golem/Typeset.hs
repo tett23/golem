@@ -64,6 +64,8 @@ module Golem.Typeset
     fitFigure,
     renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
+    PreparedPdf (..),
+    preparePdfOutputs,
     masterFlowText,
     fitCharacterDiagnostics,
     inlineFontDiagnostics,

@@ -1551,10 +1551,8 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       dirs = [dir | printed] <> [screenDir | screen]
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
-      render = case [d | printed, d <- evPdfaIntentDiagnostics e] of
-        [] -> renderPdfOutputs printed screenUa
-        declarationErrors -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
-  r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
+  r <- preparePdfOutputs printed screenUa declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
@@ -1562,9 +1560,9 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
     Left ds -> do
       when (not inMemory && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
       pure ([], ds <> fontNotice, Nothing)
-    Right (bytes, notices, view, starts, screenBytes)
+    Right (output, notices, view, starts, screenOutput)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)
-      | inMemory -> pure ([], notices <> fontNotice <> glyphs, Just (bytes, view))
+      | inMemory -> pure ([], notices <> fontNotice <> glyphs, Just (pdfBytes output, view))
       -- G08100, G08103, G07127 and G07128 are errors in prod and stop the PDF; the PDF of an earlier build goes too (docs/adr 0081, docs/adr/0268, docs/adr/0389)
       -- G07128 is reported by buildCore, and only stops the PDF here
       | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> pdfSidenoteIndents opts e diagFid)) -> do
@@ -1576,17 +1574,17 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
               then do
                 cleanDir dir
                 createDirectoryIfMissing True dir
-                BS.writeFile out bytes
+                writePdfToFile output out
                 -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
                 writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts)
                 pure [out, pagesOut]
               else pure []
           -- the PDF for the screen alone, without pages.json (root ADR 0431)
-          screenFiles <- case screenBytes of
-            Just sb | screen -> do
+          screenFiles <- case screenOutput of
+            Just prepared | screen -> do
               cleanDir screenDir
               createDirectoryIfMissing True screenDir
-              BS.writeFile screenOut sb
+              writePdfToFile prepared screenOut
               pure [screenOut]
             _ -> pure []
           pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs, Nothing)
