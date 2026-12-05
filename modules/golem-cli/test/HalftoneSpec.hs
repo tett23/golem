@@ -10,6 +10,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.List (isSuffixOf, sort)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -201,7 +202,7 @@ buildPdf root x = do
     [(dict, bytes)] -> do
       map (`lookup` dict) ["BitsPerComponent", "Width", "Height"] @?= map (Just . OInt) [8, 1080, 360]
       assertBool "image interpolation is off" (lookup "Interpolate" dict /= Just (OBool True))
-      assertBool "no Adobe reversal is left in the image dictionary" (lookup "Decode" dict == Nothing)
+      assertBool "no Adobe reversal is left in the image dictionary" (isNothing (lookup "Decode" dict))
       decodeSamples dict bytes
     _ -> assertFailure "expected one DeviceCMYK image"
   pure (samples, reports)

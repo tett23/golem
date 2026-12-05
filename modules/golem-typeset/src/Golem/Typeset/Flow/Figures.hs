@@ -50,7 +50,7 @@ import Control.Monad (join)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
-import Data.Either (fromRight)
+import Data.Either (fromRight, lefts)
 import Data.List (nub, sortOn)
 import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
@@ -1110,7 +1110,7 @@ pixels still belong to the layout and feed the resolution checks.
 halftonePlacements :: PageGeometry -> Style -> Maybe P.PdfX -> PdfLayout -> IO (Either [Diagnostic] (Map Int P.ImageData, [Diagnostic]))
 halftonePlacements geom style intent layout = do
   results <- traverse convert requested
-  case [d | Left d <- results] of
+  case lefts results of
     [] -> pure (Right (Map.fromList [(i, img) | Right (i, img, _) <- results], concat [ds | Right (_, _, ds) <- results]))
     errors -> pure (Left (nub errors))
   where
