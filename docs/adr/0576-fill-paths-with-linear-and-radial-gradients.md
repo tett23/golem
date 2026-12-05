@@ -1,6 +1,6 @@
 # ADR 0576: 閉じたパスを線形または放射状のグラデーションで塗る
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
