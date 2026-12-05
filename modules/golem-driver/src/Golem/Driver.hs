@@ -1623,7 +1623,14 @@ pdfInputOf opts e diagFid book bib =
       sources = projectSources project
       concealCoordinates = not (null (pageHides book))
       -- Document IDs must not depend on the private content or its length.
-      publicSources = [sfText sf | (fid, sf) <- Map.toList sources, not concealCoordinates, null (concealedSpans fid (sfCst sf))]
+      publicSources =
+        [ source
+        | (fid, sf) <- Map.toList sources,
+          not concealCoordinates,
+          let source = sfText sf
+              hideCandidate = "[hide" `T.isInfixOf` source || "@hide" `T.isInfixOf` source,
+          not hideCandidate || null (concealedSpans fid (sfCst sf))
+        ]
       inputs = projectManifestText project : evStyleText e : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 

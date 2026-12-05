@@ -92,12 +92,15 @@ concealedSource fid root source
                   | separator `elem` [9, 32, 58],
                     let body = commandStart + 6 + at,
                     not (any (\span' -> spanStart span' <= body && body <= spanEnd span') known) ->
-                    [mkSpan fid body (BS.length bytes)]
+                      let sameLine = BS.takeWhile (/= 10) (BS.drop (at + 1) after)
+                       in case BS.elemIndex 93 sameLine of
+                            Nothing -> [mkSpan fid body (BS.length bytes)]
+                            Just close -> mkSpan fid body (body + close) : slots (body + close + 1) (BS.drop (at + close + 2) after)
                 _ -> continued
     fencedBodies =
       [ mkSpan fid body end
-        | ((_, command), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
-          let trimmed = BS.dropWhile blank command,
+        | ((_, commandLine), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
+          let trimmed = BS.dropWhile blank commandLine,
           isHideCommand trimmed,
           BS.dropWhileEnd blank (BS.dropWhile blank fence) == ":::",
           let body = open + BS.length fence + 1
