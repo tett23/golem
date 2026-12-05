@@ -466,8 +466,10 @@ jobs:
       - name: The color calculation library depends only on base (root ADR 0474)
         run: sh scripts/ci/color-deps.sh dist-newstyle/cache/plan.json
       # cabal does not see a new libwasmtime.a under extra-lib-dirs, so a
-      # golem of a restored dist-newstyle may keep an old one (docs/adr/0156)
+      # golem of a restored dist-newstyle may keep an old one (docs/adr/0156).
+      # Test-only runners do not build or run this executable (docs/adr/0395).
       - name: golem is linked with the wasmtime of fetch-wasmtime.sh (docs/adr/0156)
+        if: matrix.build == 'golem'
         run: sh scripts/check-wasmtime-linked.sh "$(cabal list-bin -v0 golem)"
       # golem for the job editors-lsp, which waits for it as visual waits
       # for visual-pdfs (docs/adr/0099, docs/adr/0231). It comes first of

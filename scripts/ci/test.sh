@@ -5676,6 +5676,9 @@ if ci_step "name: cabal build (docs/adr/0395)" | grep -qF 'cabal build $(sh scri
   ci_step "name: cabal build (docs/adr/0395)" | grep -qxF '          TARGETS: ${{ matrix.build }}'; then ok; else
   ng "ci.yml: cabal build builds the targets of build-targets.sh for the runner (docs/adr/0395)"
 fi
+if step_if 'name: golem is linked with the wasmtime of fetch-wasmtime.sh' "if: matrix.build == 'golem'"; then ok; else
+  ng "ci.yml: the runners building golem check its linked wasmtime even when the cache is cold (root ADR 0581)"
+fi
 
 # same-plan.sh: the plan that the checks read is the plan of cabal build all
 SP=$WORK/same-plan
