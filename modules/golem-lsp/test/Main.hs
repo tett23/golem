@@ -194,6 +194,30 @@ tests =
         assertBool "commands" ("color" `elem` names (offsetIn src "[co" 3))
         names (offsetIn src "[color " 7) @?= ["accent"]
         assertBool "paths" ("common/values.gm" `elem` names (offsetIn src "@import " 8)),
+      testCase "root ADR 0583 I2, I3, A2: Symbol navigation and rename keep the name and its namespace" $ do
+        let styleText = "[character-styles.shared]\nsize = \"1zw\"\n[paragraph-styles.shared]\nindent = \"0zw\"\n[color.swatches]\nshared = { cmyk = [0,0,0,100] }\n\"潮 影\" = { cmyk = [0,0,0,50] }\n[fonts.shared]\nja = \"font.otf\"\n"
+            src = "@style :shared\nParagraph [style :shared: character] [color :shared: swatch] [color :\"潮 影\": quoted] [cid 1234 font=:shared collection=\"Adobe-Japan1\": 葛].\n"
+            sourceCases = [("@style :shared", 9, "paragraph-styles.shared", 18, "段落スタイル"), ("[style :shared", 9, "character-styles.shared", 18, "文字スタイル"), ("[color :shared", 9, "shared = {", 1, "色見本"), ("font=:shared", 7, "fonts.shared", 7, "フォント役割")]
+            bytes p = TE.encodeUtf8 (if p == "style.toml" then styleText else src)
+            selected (Location p a b) = TE.decodeUtf8 (BS.take (b - a) (BS.drop a (bytes p)))
+        withFrameProject styleText src $ \ws -> do
+          forM_ sourceCases $ \(needle, inner, declaration, atDeclaration, kind) -> do
+            let off = offsetIn src needle inner
+                named = offsetIn styleText declaration atDeclaration
+            map (\l -> (locPath l, selected l, locStart l <= named && named < locEnd l)) (definition ws "a.gm" off) @?= [("style.toml", "shared", True)]
+            hover ws "a.gm" off @?= Just ("shared :: " <> kind)
+          let colourAt = offsetIn src "[color :shared" 9
+              quotedAt = offsetIn src "潮 影" 1
+              escapedName = "夜 " <> T.pack [toEnum 92, '"', '潮', toEnum 92, '"']
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" colourAt "shade")
+            @?= Right [("style.toml", "shared", "shade"), ("a.gm", "shared", "shade")]
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" colourAt "123")
+            @?= Right [("style.toml", "shared", "123"), ("a.gm", "shared", "\"123\"")]
+          fmap (map (\(l, name) -> (locPath l, selected l, name))) (renameAt ws Nothing Nothing "a.gm" quotedAt "夜 \"潮\"")
+            @?= Right [("style.toml", "潮 影", escapedName), ("a.gm", "潮 影", escapedName)]
+          let labels needle n = map cmpLabel (completions ws "a.gm" (offsetIn src needle n))
+          assertBool "Symbol completions stay in their namespace" (all (elem "shared") [labels "@style :shared" 8, labels "[style :shared" 8, labels "font=:shared" 6])
+          assertBool "quoted Symbol completion uses the existing quotes" ("潮 影" `elem` labels "[color :\"" 9),
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"

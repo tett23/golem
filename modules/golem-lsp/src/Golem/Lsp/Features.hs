@@ -71,8 +71,8 @@ import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Fmt (FormatResult (..), formatWithOverrides)
+import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
@@ -93,8 +93,8 @@ import Golem.Project.Style.Schema (styleSchema)
 import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, charStyle, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
-import Numeric (showFFloat)
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
+import Numeric (showFFloat)
 import System.FilePath ((</>))
 import Toml qualified
 import Toml.Syntax.Lexer qualified as TL
@@ -145,6 +145,7 @@ data Occurrence
   = OccImport Text -- the path of @import
   | OccVar (Maybe Text) Text -- namespace, variable
   | OccSettingRef Namespace Text
+  | OccSymbolRef Namespace Text
   | OccFontRole Text Bool
   | OccFontControl Text (Maybe Text)
   | OccLabelDef Text
@@ -237,6 +238,9 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       ("set", _) | Just (Located asp n) <- contentVariableName args -> [(asp, OccVar Nothing n)]
       ("frame", [_, variable]) | builtinAt BlockSpace "frame" importSp, Just reference <- variableReference variable -> expr reference
       ("label", Located asp (Positional (Word l)) : _) -> [(asp, OccLabelDef l)]
+      ("style", Located _ (Positional (ExprArg e)) : _)
+        | builtinAt BlockSpace "style" importSp ->
+            symbolReference (if lineStyle then LineStyles else ParaStyles) e
       ("style", [Located asp (Positional (Word n))])
         | builtinAt BlockSpace "style" importSp ->
             [(asp, if lineStyle then OccSettingRef LineStyles n else OccStyleRef ParagraphKind n)]
@@ -258,13 +262,17 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                  _ | not (builtinAt InlineSpace name sp) -> concatMap argument args
                  (n, Located asp (Positional (Word l)) : _)
                    | n `elem` labelCommands -> [(asp, OccLabelRef l)] <> [(sp, OccPageRef l) | n == "ref-page"]
+                 ("style", [Located _ (Positional (ExprArg e))]) -> symbolReference CharStyles e <> expr e
+                 ("color", [Located _ (Positional (ExprArg e))]) -> symbolReference Swatches e <> expr e
                  ("style", [Located asp (Positional (Word n))]) -> [(asp, OccStyleRef CharacterKind n)]
                  ("color", [Located asp (Positional (Word n))]) -> [(asp, OccSettingRef Swatches n)]
-                 (n, _) | Just _ <- fontCommandDetail n ->
-                   (nsp, OccFontControl n Nothing)
-                     : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
-                     <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
-                     <> concatMap argument args
+                 (n, _)
+                   | Just _ <- fontCommandDetail n ->
+                       (nsp, OccFontControl n Nothing)
+                         : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
+                           <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
+                           <> concat [symbolReference FontRoles e | n == "cid", Located _ (Keyword (Located _ "font") (ExprArg e)) <- args]
+                           <> concatMap argument args
                  -- the label of a note, its value at the end of the argument (root ADR 0422)
                  (n, _)
                    | n `elem` noteCommands ->
@@ -286,6 +294,11 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       ExprArg e -> expr e
       CommandArg i -> inline i
       _ -> []
+    symbolReference ns (Located sp (ESymbol name))
+      | ":" `T.isPrefixOf` TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop (spanStart sp) symbolSourceBytes)) =
+          [(sp, OccSymbolRef ns name)]
+    symbolReference _ _ = []
+    symbolSourceBytes = TE.encodeUtf8 (srcText src)
     expr (Located sp e) = case e of
       EVar [v] -> [(sp, OccVar Nothing v)]
       EVar ("vars" : _ : _) -> []
@@ -416,7 +429,8 @@ data ProjectSite = ProjectSite
   { psKey :: !ProjectName,
     psLocation :: !Location,
     psDeclaration :: !Bool,
-    psQuote :: !(Maybe Quote)
+    psQuote :: !(Maybe Quote),
+    psSymbol :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -446,10 +460,10 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
         "vars" : n : rest <- [namePath site]
       ]
     layoutNames =
-      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing
+      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing False
       | (k, n, start, end, def) <- layoutValueSites styleText
       ]
-    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site))
+    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site)) False
 
 projectSourceSites :: Source -> [ProjectSite]
 projectSourceSites src
@@ -460,16 +474,25 @@ projectSourceSites src
       OccFontRole role quoted -> [fontRoleSite sp role quoted]
       OccStyleRef kind n | null (styleDefs src kind n) -> [styleRef sp (case kind of CharacterKind -> CharStyles; ParagraphKind -> ParaStyles) n]
       OccSettingRef ns n -> [styleRef sp ns n]
+      OccSymbolRef ns n
+        | maybe True (null . (\kind -> styleDefs src kind n)) (symbolStyleKind ns) ->
+            [symbolSite sp ns n]
       _ -> []
     fontRoleSite sp role False = (styleRef sp FontRoles role) {psQuote = Just Bare}
-    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic)
+    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic) False
       where
         encoded = TE.encodeUtf8 (srcText src)
         start = spanStart sp
         value = BS.take (spanLength sp) (BS.drop start encoded)
         content = maybe start (start + 1 +) (BS.elemIndex 34 value)
         location = Location (srcPath src) content (spanEnd sp - 1)
-    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing
+    symbolBytes = TE.encodeUtf8 (srcText src)
+    symbolSite sp ns n =
+      let start = spanStart sp + 1
+          quoted = BS.take 1 (BS.drop start symbolBytes) == "\""
+          location = Location (srcPath src) (start + fromEnum quoted) (spanEnd sp - fromEnum quoted)
+       in ProjectSite (StyleName ns n) location False (Just (if quoted then Basic else Bare)) True
+    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing False
       where
         end = spanEnd sp
         nameLocation = Location (srcPath src) (end - BS.length (TE.encodeUtf8 n)) end
@@ -486,12 +509,17 @@ projectSourceSites src
     varRefs (_ : rest) = varRefs rest
     varParts path parts = projectPathSites (srcPath src) path [(spanStart sp, n) | (sp, n) <- parts]
 
+symbolStyleKind :: Namespace -> Maybe StyleKind
+symbolStyleKind CharStyles = Just CharacterKind
+symbolStyleKind ParaStyles = Just ParagraphKind
+symbolStyleKind _ = Nothing
+
 projectPathSites :: FilePath -> [Text] -> [(Int, Text)] -> [ProjectSite]
 projectPathSites _ _ [] = []
 projectPathSites file path ((start, name) : rest) =
   let key = path <> [name]
       end = start + BS.length (TE.encodeUtf8 name)
-   in ProjectSite (ManifestName key) (Location file start end) False Nothing : projectPathSites file key rest
+   in ProjectSite (ManifestName key) (Location file start end) False Nothing False : projectPathSites file key rest
 
 type FormatSource = (Int, Text, [(RunningRef, Bool)])
 
@@ -537,7 +565,7 @@ projectSites ws = projectSettingSites ws <> concatMap projectSourceSites (allSou
 
 layoutSourceSites :: Workspace -> [ProjectSite]
 layoutSourceSites ws =
-  [ ProjectSite (LayoutName k n) at' def Nothing
+  [ ProjectSite (LayoutName k n) at' def Nothing False
   | text <- maybe [] pure (settingsText ws "style.toml"),
     not (null (layoutValueSites text)),
     (k, n, at', def) <- layoutSites ws text,
@@ -651,7 +679,8 @@ resolveProjectTarget ws path off = do
       Just Basic -> Right (psLocation s, escaped new)
       Just Literal | not (T.any (== '\'') new) -> Right (psLocation s, new)
       Just Literal -> Left (InvalidProjectName new)
-      Just Bare | T.all bare new -> Right (psLocation s, new)
+      Just Bare | psSymbol s && isBareSymbolName new -> Right (psLocation s, new)
+      Just Bare | not (psSymbol s) && T.all bare new -> Right (psLocation s, new)
       Just Bare -> Right (psLocation s, "\"" <> escaped new <> "\"")
     validSource new (ManifestName _) = case T.uncons new of
       Just (first, rest) -> exprNameStart first && T.all (\c -> exprNameStart c || isDigit c) rest
@@ -705,6 +734,7 @@ ordinaryDefinition ws path off = case sourceOf ws path of
     Just (OccLabelDef l) -> labelDefs ws l
     -- a style defined (or overridden) in the file; style.toml keeps no positions (docs/adr ADR 0014)
     Just (OccStyleRef k n) -> styleDefs src k n
+    Just (OccSymbolRef ns n) -> maybe [] (\k -> styleDefs src k n) (symbolStyleKind ns)
     Just (OccStyleDef k n) -> styleDefs src k n
     _ -> []
   where
@@ -1255,6 +1285,11 @@ completions ws path off = case sourceOf ws path of
         -- code is the style of code blocks, not of @style, based-on or regex styles (golem-driver ADR 0017)
         paraNames = filter (/= "code") (nub (Map.keys (stParaStyles style) <> Map.keys (lsParaStyles local) <> defined ParagraphKind))
         charNames = nub (Map.keys (stCharStyles style) <> Map.keys (lsCharStyles local) <> defined CharacterKind)
+        blockStylePrefix = T.stripPrefix "@style " (T.stripStart lineBefore)
+        blockStyleNames
+          | pathNext && builtinHere BlockSpace "path" = (CkSettingValue, Map.keys (stLineStyles style))
+          | tableNext = (CkSettingValue, nub ("default" : Map.keys (stTableStyles style)))
+          | otherwise = (CkParaStyle, paraNames)
         separatorNames = nub ("default" : Map.keys (stSeparators style))
         labels = nub [l | s <- allSources ws, (_, OccLabelDef l) <- occurrencesOf s]
         -- the dotted name before the cursor in an expression
@@ -1294,12 +1329,10 @@ completions ws path off = case sourceOf ws path of
                         then [Completion k CkSettingValue | k <- ["+1", "-1"]]
                         else
                           -- paragraph styles after the built-in @style at the start of a line (docs/adr ADR 0005, root ADR 0471)
-                          if "@style " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore) && builtinHere BlockSpace "style"
-                            then
-                              -- the line styles of [line-styles] for the @style before a built-in @path (root ADR 0525)
-                              if pathNext && builtinHere BlockSpace "path"
-                                then [Completion n CkSettingValue | n <- Map.keys (stLineStyles style)]
-                                else if tableNext then [Completion n CkSettingValue | n <- nub ("default" : Map.keys (stTableStyles style))] else [Completion n CkParaStyle | n <- paraNames]
+                          if isJust blockStylePrefix
+                            && builtinHere BlockSpace "style"
+                            && (isJust (blockStylePrefix >>= symbolPrefix . T.stripStart) || (length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)))
+                            then let (kind, names) = blockStyleNames in settingNameCompletions kind (fromMaybe "" blockStylePrefix) names
                             else
                               if "@separator " `T.isPrefixOf` T.stripStart lineBefore && length (T.words lineBefore) <= 2 && not ("[" `T.isInfixOf` lineBefore)
                                 then [Completion n CkSettingValue | n <- separatorNames]
@@ -1330,10 +1363,11 @@ completions ws path off = case sourceOf ws path of
                                                   | cmd `elem` labelCommands -> [Completion l CkLabel | l <- labels]
                                                   -- label= after the command of a note (root ADR 0422)
                                                   | cmd `elem` noteCommands, not ("label=" `T.isInfixOf` lastOpen) -> [Completion "label=" CkSettingKey]
-                                                  | Just _ <- fontCommandDetail cmd, builtinHere InlineSpace cmd ->
+                                                  | Just _ <- fontCommandDetail cmd,
+                                                    builtinHere InlineSpace cmd ->
                                                       fontControlCompletions style cmd lastOpen
-                                                  | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
-                                                  | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
+                                                  | cmd == "color", builtinHere InlineSpace cmd -> settingNameCompletions CkSwatch (T.drop (T.length cmd) lastOpen) (Map.keys (stSwatches style))
+                                                  | cmd == "style", builtinHere InlineSpace "style" -> settingNameCompletions CkCharStyle (T.drop (T.length cmd) lastOpen) charNames
                                                 _ -> []
   where
     nameChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c == '_' || c == '-'
@@ -1350,7 +1384,6 @@ completions ws path off = case sourceOf ws path of
       ]
     -- the built-in commands, then those of the plugins (docs/adr ADR 0031)
     commandNames = builtinInlineCommands <> maybe [] evPluginCommands (wsEvaluated ws)
-
 
 fontArgumentKey :: Argument -> [Maybe Text]
 fontArgumentKey = \case
@@ -1390,6 +1423,10 @@ fontControlCompletions style command text
   | otherwise = case command of
       "ivs" -> [Completion (if inQuotes then selector else "\"" <> selector <> "\"") CkSettingValue | selector <- ["U+FE0E", "U+FE0F", "U+E0100"]]
       "cid"
+        | (before, value) <- T.breakOnEnd " font=" text,
+          not (T.null before),
+          Just prefix <- symbolPrefix value ->
+            [Detailed candidate CkSettingValue (fromMaybe name (frDisplayName font)) | (name, font) <- Map.toList (stFonts style), Just candidate <- [symbolCandidate prefix name]]
         | Just role <- argumentPrefix "font" text ->
             [ Detailed
                 (fontCompletionValue (T.isPrefixOf "\"" role) name)
@@ -1415,10 +1452,49 @@ fontControlCompletions style command text
       ]
 
 isFontCommandHeader :: Text -> Bool
-isFontCommandHeader = not . any (T.isInfixOf ":") . outsideQuotes
+isFontCommandHeader = not . any (T.isInfixOf ":" . T.replace "=:" "=") . outsideQuotes
 
 outsideQuotes :: Text -> [Text]
 outsideQuotes text = [part | (idx, part) <- zip [0 :: Int ..] (T.splitOn "\"" text), even idx]
+
+symbolNameStart :: Char -> Bool
+symbolNameStart c = isAsciiLower c || isAsciiUpper c || c == '_'
+
+symbolNameChar :: Char -> Bool
+symbolNameChar c = symbolNameStart c || isDigit c || c == '-'
+
+isBareSymbolName :: Text -> Bool
+isBareSymbolName name = case T.uncons name of
+  Just (c, rest) -> symbolNameStart c && T.all symbolNameChar rest
+  Nothing -> False
+
+-- The opening colon belongs to the manuscript. Return the part of the
+-- spelling that completion can replace, even inside an unfinished quote.
+symbolPrefix :: Text -> Maybe (Bool, Text)
+symbolPrefix text = do
+  rest <- T.stripPrefix ":" text
+  case T.stripPrefix "\"" rest of
+    Just quoted | openQuote (T.unpack quoted) -> Just (True, quoted)
+    _ | T.all symbolNameChar rest -> Just (False, rest)
+    _ -> Nothing
+  where
+    openQuote ('\\' : _ : xs) = openQuote xs
+    openQuote ('"' : _) = False
+    openQuote (_ : xs) = openQuote xs
+    openQuote [] = True
+
+symbolCandidate :: (Bool, Text) -> Text -> Maybe Text
+symbolCandidate (quoted, prefix) name
+  | quoted, prefix `T.isPrefixOf` escaped = Just escaped
+  | not quoted, prefix `T.isPrefixOf` name = Just (if isBareSymbolName name then name else fontCompletionValue False name)
+  | otherwise = Nothing
+  where
+    escaped = fontCompletionValue True name
+
+settingNameCompletions :: CompletionKind -> Text -> [Text] -> [Completion]
+settingNameCompletions kind argument names = case symbolPrefix (T.stripStart argument) of
+  Just prefix -> [Completion candidate kind | name <- names, Just candidate <- [symbolCandidate prefix name]]
+  Nothing -> [Completion name kind | name <- names]
 
 fontCompletionValue :: Bool -> Text -> Text
 fontCompletionValue quoted value =
@@ -1429,7 +1505,6 @@ argumentPrefix :: Text -> Text -> Maybe Text
 argumentPrefix key text = case T.breakOnEnd (" " <> key <> "=") text of
   (after, value) | not (T.null after), let quoted = T.isPrefixOf "\"" value, if quoted then T.count "\"" value == 1 else not (T.any (== ' ') value) -> Just value
   _ -> Nothing
-
 
 -- | Query a project-local face only when the role and the file are known.
 fontMetadataCompletions :: Workspace -> FilePath -> Int -> IO [Completion]
@@ -1473,9 +1548,11 @@ fontMetadataCompletions ws path off = case context of
         _ -> Nothing
 
     enclosingStyle outer = case T.breakOnEnd "[style " outer of
-      (prefix, scoped) | not (T.null prefix), not ("]" `T.isInfixOf` scoped) ->
-        let (name, rest) = T.breakOn ":" scoped
-         in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
+      (prefix, scoped)
+        | not (T.null prefix),
+          not ("]" `T.isInfixOf` scoped) ->
+            let (name, rest) = T.breakOn ":" scoped
+             in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
       _ -> Nothing
 
     candidates key prefix font =
@@ -1828,7 +1905,15 @@ hover ws path off
 -- | The hover of a .gm.
 gmHover :: Workspace -> Source -> Int -> Maybe Text
 gmHover ws src off =
-  listToMaybe [doc | (sp, OccFontControl name key) <- occurrencesOf src, spanStart sp <= off, off < spanEnd sp, Just doc <- [fontArgumentDetail name key]]
+  listToMaybe
+    [ name <> " :: " <> case kind of CharacterKind -> "文字スタイル"; ParagraphKind -> "段落スタイル"
+    | (sp, OccSymbolRef ns name) <- occurrencesOf src,
+      spanStart sp <= off,
+      off < spanEnd sp,
+      Just kind <- [symbolStyleKind ns],
+      not (null (styleDefs src kind name))
+    ]
+    <|> listToMaybe [doc | (sp, OccFontControl name key) <- occurrencesOf src, spanStart sp <= off, off < spanEnd sp, Just doc <- [fontArgumentDetail name key]]
     <|> setHover ws src off
     <|> expressionHover ws src off
 
