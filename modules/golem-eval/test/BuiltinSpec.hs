@@ -117,7 +117,7 @@ tests =
             layoutFindings findings =
               [(diagCodeText d, diagMessage d, diagSpan d) | d <- findings, diagCodeText d `elem` map fst expected]
             irSites = [blockSpan b | b <- resultBlocks result, case blockBody b of FrameBlock {} -> True; Separator {} -> True; _ -> False]
-            wanted = [(code, message, site) | ((code, message), site) <- zip expected irSites]
+            wanted = [(code, message, irSite) | ((code, message), irSite) <- zip expected irSites]
         length irSites @?= 2
         layoutFindings (staticCommandDiagnostics baseCtx file) @?= wanted
         layoutFindings ds @?= wanted,
