@@ -318,7 +318,7 @@ drawingSvgWith unit number (width, height) initial parts =
     point (x, y) = number x <> " " <> number y
     attribute key value = " " <> key <> "=\"" <> value <> "\""
     rgb c = let (r, g, b) = Color.rgb8Components c in "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"
-    children prefix xs = T.concat [item (prefix <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
+    children parentId xs = T.concat [item (parentId <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
     item ident = \case
       P.DrawProcessPath {} -> ""
       P.DrawProcessGradient {} -> ""
