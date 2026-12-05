@@ -227,6 +227,12 @@ build() {
     printf 'stdout %s\n' "$(sha "$base/stdout")"
     printf 'stderr %s\n' "$(sha "$base/stderr")"
   } >"$b_list"
+  if [ -n "${GOLEM_ENV_RETAIN-}" ]; then
+    retained=$GOLEM_ENV_RETAIN/$b_change
+    mkdir -p "$retained"
+    cp "$b_list" "$base/stdout" "$base/stderr" "$retained/"
+    if [ -d "$dir/build" ]; then cp -R "$dir/build" "$retained/"; fi
+  fi
   chmod -R u+rwX "$base" 2>/dev/null
   rm -rf "$base"
 }
