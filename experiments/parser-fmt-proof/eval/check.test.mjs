@@ -9,7 +9,7 @@ import { saveProjectFailure } from '../save-project-failure.mjs';
 import { withoutPositions } from '../manuscripts/corpus.mjs';
 
 test('Golem ADR 0351 I5: an imported Emet function evaluates identically after fmt', () => {
-  const fixture = fileURLToPath(new URL('../../../modules/golem-driver/test/fixtures/functions/', import.meta.url));
+  const fixture = fileURLToPath(new URL('../../../examples/driver/functions/', import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), 'golem-fmt-evaluation-'));
   const file = join(dir, 'a.gm');
   const run = (...args) => execFileSync(process.env.GOLEM || 'golem', args, { cwd: dir, encoding: 'utf8' });
@@ -49,7 +49,7 @@ test('Golem ADR 0351 I5: an imported Emet function evaluates identically after f
 
 test('Golem ADR 0351 I5: division failure points to the same expression after manuscript and Emet formatting', () => {
   const root = fileURLToPath(new URL('../../../', import.meta.url));
-  const fixtures = join(root, 'modules/golem-driver/test/fixtures');
+  const fixtures = join(root, 'examples/driver');
   const dir = mkdtempSync(join(tmpdir(), 'golem-fmt-division-'));
   const original = '@import fn/book.emet * as book\n\n[= book.quotient(3,%%注%%0)]\n';
   const file = join(dir, 'a.gm');

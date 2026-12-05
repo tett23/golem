@@ -65,7 +65,7 @@ tests =
         r' <- layoutMini (horizontal24 <> outlines) (wide <> " outline=sliver\n\n" <> longPara 30) img
         either (map diagCode) (const []) r' @?= [],
       testCase "root ADR 0464 A1: the sample of a circle and a star (specimens/outlines) builds, its lines beside each outline of more than one length" $ do
-        let dir = "test/fixtures/specimens/outlines/"
+        let dir = "../../examples/driver/specimens/outlines/"
         style <- BS.readFile (dir <> "style.toml")
         source <- TE.decodeUtf8 <$> BS.readFile (dir <> "chapters/01-outlines.gm")
         images <- mapM (\f -> ("images/" <> f,) <$> BS.readFile (dir <> "images/" <> f)) ["circle.svg", "star.svg"]

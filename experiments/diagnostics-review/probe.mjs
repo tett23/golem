@@ -35,7 +35,7 @@ function cli(args, json = true) {
 const manifest =
 	fs
 		.readFileSync(
-			"modules/golem-driver/test/fixtures/sample/manifest.toml",
+			"examples/driver/sample/manifest.toml",
 			"utf8",
 		)
 		.replace(/^chapters = .*/, 'chapters = ["a.gm"]') + "\n[targets.pdf]\n";

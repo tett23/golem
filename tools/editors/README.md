@@ -247,7 +247,7 @@ C コンパイラー（`cc`）も要る。
 2. `tree-sitter test` で、構文木のテスト（`test/corpus/`）と、行の下に捕捉の名前を書いた色付けのテスト（`test/highlight/`）が通る。
 3. `vscode-tmgrammar-test` で、見本の `test/sample.gm` と `test/sample.emet` の行の下に書いたスコープが付く。
 4. 同じ見本の同じ要素について、TextMate の文法の最も内側のスコープと、tree-sitter の問い合わせの最も内側の捕捉が、上の表で同じ分類になる。
-5. `modules/golem-driver/test/fixtures/`、`manual/`、`manual-dev/` のすべての `.gm` と `.emet` を、tree-sitter が `ERROR` と `MISSING` のノードなしに読める。
+5. `examples/driver/`、`manual/`、`manual-dev/` のすべての `.gm` と `.emet` を、tree-sitter が `ERROR` と `MISSING` のノードなしに読める。
 
 文法を変えたら、そのディレクトリで `../node_modules/.bin/tree-sitter generate` を実行し、生成した `src/` もコミットする。
 `.gm` か `.emet` の構文を変えるときは、Golem の文法、semantic tokens、ここの二つの形式を合わせて変える。

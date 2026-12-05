@@ -25,7 +25,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-FIX=$ROOT/modules/golem-driver/test/fixtures
+FIX=$ROOT/examples/driver
 PROFILE=$HERE/testdata/conformance/golem-test-cmyk.icc
 list() {
   printf '%s\n' kanikosen tempest figures conformance-horizontal conformance-vertical languages

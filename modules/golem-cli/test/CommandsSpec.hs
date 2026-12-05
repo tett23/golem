@@ -490,7 +490,7 @@ templateBuildTests =
         forM_ ["html", "epub", "text", "pdf"] $ \t ->
           listDirectory (tmp </> "book/build" </> t) >>= assertBool ("no " <> t <> " output") . not . null
     | (tag, language, templateFont, testFont) <-
-        [ ("ja", [], "NotoSerifJP-Regular.otf", "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
           ("en", ["--language", "en"], "SourceSerif4-Regular.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")
         ]
     ]
@@ -631,7 +631,7 @@ inspectTests =
         let docs = [encodeDocument (erDocument r) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "b.gm", Just r <- [Map.lookup fid (evResults e)]]
         docs @?= [out],
       testCase "the AST and the IR of a fixture are read as trees, with every leaf in them (golem-cli ADR 0007)" $ do
-        e <- evaluateProject Dev "../golem-driver/test/fixtures/sample" >>= either (assertFailure . show . map diagMessage . pfDiagnostics) pure
+        e <- evaluateProject Dev "../../examples/driver/sample" >>= either (assertFailure . show . map diagMessage . pfDiagnostics) pure
         let shown =
               [show (sfAst sf) | sf <- Map.elems (projectSources (evProject e))]
                 <> [show (erDocument r) | r <- Map.elems (evResults e)]

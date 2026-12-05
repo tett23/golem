@@ -175,7 +175,7 @@ callsTests =
         decodeInlines ci sp ri === Right is,
       testCase "the fixture of the functions builds the same bytes and diagnostics, twice, in parallel and in sequence" $ do
         runs <- forM [True, True, False] $ \par -> withSystemTempDirectory "golem-functions" $ \tmp -> do
-          copyTree "test/fixtures/functions" tmp
+          copyTree "../../examples/driver/functions" tmp
           r <- build (defaultOptions tmp) {optParallel = par}
           outs <- filesUnder (tmp </> "build")
           pure ([(diagCode d, diagSpan d, diagMessage d) | d <- brDiagnostics r], outs)

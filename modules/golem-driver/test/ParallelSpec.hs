@@ -174,7 +174,7 @@ bookTest n name = testCase (name <> ": parallel builds on every capability give 
 -- | Builds a copy of a book fixture to PDF; no errors allowed.
 buildBookWith :: Bool -> FilePath -> IO BS.ByteString
 buildBookWith parallel name = withSystemTempDirectory "golem-book" $ \tmp -> do
-  copyTree ("test/fixtures" </> name) tmp
+  copyTree ("../../examples/driver" </> name) tmp
   r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optParallel = parallel}
   assertEqual "no errors" [] [(diagCode d, diagMessage d) | d <- brDiagnostics r, isError d]
   case filter (".pdf" `isSuffixOf`) (brWritten r) of

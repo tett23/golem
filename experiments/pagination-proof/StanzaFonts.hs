@@ -74,7 +74,7 @@ main =
     -- space between them; a paragraph; and a wrapped figure with a stanza
     -- of eight verse lines from beside it.
     TIO.writeFile (tmp </> "a.gm") ("前文です。\n\n@style verse\n  あいう\n  かきく\n  " <> T.replicate 18 "さ" <> "\n\n@style tight\n  たちつ\n\n@style tight\n  なにぬ\n  はひふ\n\n後文です。\n\n@nonumber\n@figure tiny.jpg alt=\"wrapped\" wrap=start width=3zw\n\n@style tight\n  まみむ\n  めもや\n  ゆよら\n  りるれ\n  ろわを\n  " <> T.replicate 20 "ん" <> "\n  あかさ\n  たなは\n")
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))

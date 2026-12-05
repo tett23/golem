@@ -102,6 +102,7 @@ paths "a cited bibliography research note" false docs/research/bibliography-styl
 paths "docs and a module" true docs/specifications.md modules/golem-font/src/Golem/Font.hs
 paths "a workflow" true .github/workflows/ci.yml
 paths "a script" true scripts/determinism.sh
+paths "root ADR 0578 I2: an example manuscript" true examples/driver/kanikosen/kanikosen.gm
 paths "Markdown under modules/" true modules/golem-layout/test/data/knuth-plass/README.md
 paths "VERSION" true VERSION
 paths "a directory that starts with docs" true docsx/a.md
@@ -2821,15 +2822,15 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/modules/golem-driver/test/fixtures/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver/kanikosen/fonts" "$DR/modules/golem-font/test/fonts"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
 for f in sample functions emet-samples complex-vertical complex-horizontal; do
-  cp -R "$HERE/../../modules/golem-driver/test/fixtures/$f" "$DR/modules/golem-driver/test/fixtures/"
-  rm -rf "${DR:?}/modules/golem-driver/test/fixtures/$f/build"
+  cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
+  rm -rf "${DR:?}/examples/driver/$f/build"
 done
-: >"$DR/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
+: >"$DR/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {
   GOLEM=$DET/bin/golem GOLEM_MANUAL_ROOT=$DET/root GOLEM_MANUAL_SKIP_FONTS=1 \
@@ -4563,6 +4564,7 @@ mkdir -p "$CW/root/scripts/wasm"
 cp "$HERE/../wasm/compare.sh" "$CW/root/scripts/wasm/compare.sh"
 cp -R "$HERE/../determinism" "$CW/root/scripts/determinism"
 ln -s "$HERE/../../modules" "$CW/root/modules"
+ln -s "$HERE/../../examples" "$CW/root/examples"
 cat >"$CW/root/scripts/wasm/run-wasmtime.sh" <<FAKE
 #!/bin/sh
 case "\$1" in
@@ -4587,9 +4589,9 @@ expect "compare.sh --wasmtime: without WASM is a usage error" 2
 run sh "$HERE/../wasm/compare.sh" --wasmtime a.wasm b.wasm
 expect "compare.sh --wasmtime: two modules are a usage error" 2
 CS=$WORK/compare-sha
-mkdir -p "$CS/scripts/wasm" "$CS/modules/golem-driver/test/fixtures/kanikosen/fonts"
+mkdir -p "$CS/scripts/wasm" "$CS/examples/driver/kanikosen/fonts"
 cp "$HERE/../wasm/compare.sh" "$CS/scripts/wasm/compare.sh"
-printf 'not the font\n' >"$CS/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
+printf 'not the font\n' >"$CS/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
 run sh "$CS/scripts/wasm/compare.sh" --native /nonexistent/golem
 expect "compare.sh: another Noto Serif JP than the one broken-cmap breaks fails" 1
 if grep -qF 'SHA-256' "$WORK/err"; then ok; else ng "compare.sh: says that the SHA-256 of the font differs"; fi
@@ -5804,6 +5806,9 @@ CC=$HERE/testdata/ci-checks
     # the generated module of docs/diagnostics.md is that of golem-evaluate
     # (root ADR 0434)
     sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|' |
+    # Root ADR 0578 moves the EPUB inputs and their font source paths.
+    sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
+        -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|'

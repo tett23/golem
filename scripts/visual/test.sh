@@ -712,7 +712,7 @@ expect "report: no directory of PDFs" 2
 # uses; the fake golem records where it runs, its arguments, whether the
 # style has the bleed, and the build-info.gm of a manual, and writes one PDF
 BR=$WORK/vb
-FX=$BR/modules/golem-driver/test/fixtures
+FX=$BR/examples/driver
 mkdir -p "$BR/scripts/visual" "$BR/scripts/manual" "$BR/scripts/fixtures" "$BR/scripts/determinism" "$BR/modules/golem-font/test/fonts"
 cp "$HERE/build.sh" "$BR/scripts/visual/build.sh"
 for s in build.sh build-info.sh fetch-fonts.sh; do cp "$HERE/../manual/$s" "$BR/scripts/manual/$s"; done
@@ -784,7 +784,7 @@ for m in manual manual-dev; do
     grep -qx "$m info @set edition = \"v0.0.0-visual\"" "$BR/golem.log"; then ok; else ng "build: $m is built with the fixed commit and tag"; fi
 done
 if [ "$(find "$BR" -type d -name build | LC_ALL=C sort)" = "$(cat "$BR/builds-before")" ] &&
-  [ -z "$(find "$BR/modules" "$BR/manual" "$BR/manual-dev" -path '*/build/*' -type f)" ]; then ok; else ng "build: nothing is written to a build/ of the repository"; fi
+  [ -z "$(find "$BR/examples" "$BR/modules" "$BR/manual" "$BR/manual-dev" -path '*/build/*' -type f)" ]; then ok; else ng "build: nothing is written to a build/ of the repository"; fi
 if [ ! -e "$BR/manual/common/build-info.gm" ]; then ok; else ng "build: the build-info.gm of the repository is not written"; fi
 if [ -f "$FX/pd/frogs/fonts/SourceSerifVariable-Roman.ttf" ]; then ok; else ng "build: the fonts of the ten books are copied with copy-fonts.sh"; fi
 FAKE_GOLEM_FAIL=tempest run visual_build "$BR/out2"

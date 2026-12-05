@@ -74,7 +74,7 @@ main = do
         paraKeys level = maybe "" (\pt -> "[paragraph-styles.h" <> T.pack (show level) <> "]\nline-pitch = \"" <> pt <> "\"\n") pitch'
     TIO.appendFile (tmp </> "style.toml") (T.concat [headingKeys level <> paraKeys level | level <- [1, 2, 3 :: Int]])
     TIO.writeFile (tmp </> "a.gm") ("# " <> T.replicate chars "見" <> "\n\n本文です。\n\n## " <> T.replicate chars "出" <> "\n\n本文です。\n\n### " <> T.replicate chars "し" <> "\n\n本文です。\n")
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))
       Right e -> case (evBook e, pageGeometry (FileId 0) False (evStyle e)) of

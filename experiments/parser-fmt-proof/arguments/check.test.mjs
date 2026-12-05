@@ -9,7 +9,7 @@ import { saveProjectFailure } from '../save-project-failure.mjs';
 
 function checkRoundTrip(original, check, caseName, reference = original) {
   const root = fileURLToPath(new URL('../../../', import.meta.url));
-  const fixtures = join(root, 'modules/golem-driver/test/fixtures');
+  const fixtures = join(root, 'examples/driver');
   const dir = mkdtempSync(join(tmpdir(), 'golem-argument-sites-'));
   const source = join(dir, 'a.gm');
   function run(args, expected) {

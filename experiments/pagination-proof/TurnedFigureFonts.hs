@@ -64,14 +64,14 @@ main :: IO ()
 main = do
   writing <- maybe "horizontal" T.pack <$> lookupEnv "TURNED_FIGURE_WRITING"
   alignment <- maybe "free" T.pack <$> lookupEnv "TURNED_FIGURE_ALIGNMENT"
-  let images = [("tiny.jpg", "modules/golem-pdf/test/fixtures/tiny.jpg"), ("photo.jpg", "modules/golem-driver/test/fixtures/figures/images/photo.jpg"), ("type-case.png", "modules/golem-driver/test/fixtures/complex-vertical/images/type-case.png")]
+  let images = [("tiny.jpg", "modules/golem-pdf/test/fixtures/tiny.jpg"), ("photo.jpg", "examples/driver/figures/images/photo.jpg"), ("type-case.png", "examples/driver/complex-vertical/images/type-case.png")]
       cases = [(name, source, width, caption) | (name, source) <- images, width <- ["", "20%", "50%", "20mm", "80mm", "200mm"], caption <- [0, 30 :: Int]]
   results <- forM cases $ \(name, source, width, caption) -> withSystemTempDirectory "golem-turned-figure" $ \tmp -> do
     TIO.writeFile (tmp </> "manifest.toml") "chapters = [\"a.gm\"]\n[metadata]\nid = \"urn:uuid:03520000-0000-4000-8000-000000000001\"\ntitle = \"0352 numbering fixture\"\nlanguage = \"ja\"\ndate = 2026-12-01\n[[metadata.creators]]\nname = \"Fixture\"\nrole = \"author\"\n[source]\nparagraph-separator = \"blank-line\"\n[targets.pdf]\n"
     TIO.writeFile (tmp </> "style.toml") $ T.replace "characters = 20" (if writing == "vertical" then "characters = 8" else "characters = 20") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 12\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
     TIO.appendFile (tmp </> "style.toml") "[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\nsize = \"8pt\"\n"
     TIO.writeFile (tmp </> "a.gm") (manuscript (name, width, caption))
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     copyFile source (tmp </> name)
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))

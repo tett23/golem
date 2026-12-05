@@ -71,14 +71,14 @@ main = do
       real = [(a, fs * pt, p * pt `div` 2, sz * pt `div` 4, m, least) | a <- [HeadingStart, HeadingCenter, HeadingEnd], fs <- [8, 10, 13], p <- [24, 30, 31], sz <- [24 .. 80], m <- [1, 2, 5], least <- [1, 3]]
       mismatches = [x | x@(a, fs, p, sz, m, least) <- small <> real, model a fs p sz m least /= engine a fs p sz m least]
   unless (null mismatches) (error ("headingBlockAligned differs: " <> show (take 3 (map (\(a, fs, p, sz, m, least) -> (fs, p, sz, m, least, show a)) mismatches))))
-  let images = [("tiny.jpg", "modules/golem-pdf/test/fixtures/tiny.jpg"), ("photo.jpg", "modules/golem-driver/test/fixtures/figures/images/photo.jpg"), ("type-case.png", "modules/golem-driver/test/fixtures/complex-vertical/images/type-case.png")]
+  let images = [("tiny.jpg", "modules/golem-pdf/test/fixtures/tiny.jpg"), ("photo.jpg", "examples/driver/figures/images/photo.jpg"), ("type-case.png", "examples/driver/complex-vertical/images/type-case.png")]
       cases = [(name, source, width, caption, gap) | (name, source) <- images, width <- [3, 5, 8 :: Int], caption <- [0, 4, 30 :: Int], gap <- ["1zw", "3mm" :: T.Text]]
   results <- forM cases $ \(name, source, width, caption, gap) -> withSystemTempDirectory "golem-heading-block" $ \tmp -> do
     TIO.writeFile (tmp </> "manifest.toml") "chapters = [\"a.gm\"]\n[metadata]\nid = \"urn:uuid:03520000-0000-4000-8000-000000000001\"\ntitle = \"0352 numbering fixture\"\nlanguage = \"ja\"\ndate = 2026-12-01\n[[metadata.creators]]\nname = \"Fixture\"\nrole = \"author\"\n[source]\nparagraph-separator = \"blank-line\"\n[targets.pdf]\n"
     TIO.writeFile (tmp </> "style.toml") $ T.replace "lines = 30" (if writing == "vertical" then "lines = 20" else "lines = 30") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 30\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
     TIO.appendFile (tmp </> "style.toml") ("[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\nsize = \"8pt\"\n[figures]\nwrap-gap = \"" <> gap <> "\"\n")
     TIO.writeFile (tmp </> "a.gm") (manuscript (name, width, caption))
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     copyFile source (tmp </> name)
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))

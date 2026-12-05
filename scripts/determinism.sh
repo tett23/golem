@@ -60,15 +60,15 @@ build() {
   printf 'exit %s  %s\n' "$code" "$name"
 }
 
-for project in "$ROOT/scripts/determinism" "$ROOT/modules/golem-driver/test/fixtures/sample" "$ROOT/modules/golem-driver/test/fixtures/functions" "$ROOT/modules/golem-driver/test/fixtures/emet-samples"; do
+for project in "$ROOT/scripts/determinism" "$ROOT/examples/driver/sample" "$ROOT/examples/driver/functions" "$ROOT/examples/driver/emet-samples"; do
   build "$(basename "$project")" "$project" --target html --target epub --target text
   rm -rf "$project/build"
 done
 # the PDF path: Noto Serif JP of the kanikosen fixture, which has every
 # character of the sample (docs/adr/0081), and Source Sans Pro of golem-font
-cp -R "$ROOT/modules/golem-driver/test/fixtures/sample" "$WORK/pdf"
+cp -R "$ROOT/examples/driver/sample" "$WORK/pdf"
 mkdir -p "$WORK/pdf/fonts"
-cp "$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
+cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/pdf/fonts/ja.otf"
 cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/pdf/fonts/latin.otf"
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/pdf/style.toml"
 # with the PDF for the screen of the same layout (root ADR 0431)
@@ -76,10 +76,10 @@ build pdf "$WORK/pdf" --target pdf --target pdf-screen
 # the two books that combine the features (docs/adr/0175), to every target,
 # with the same fonts
 for book in complex-vertical complex-horizontal; do
-  cp -R "$ROOT/modules/golem-driver/test/fixtures/$book" "$WORK/$book"
+  cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"
-  cp "$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
+  cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done

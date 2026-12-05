@@ -15,7 +15,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GOLEM=${GOLEM:-golem}
 OUT=$1
-JA=$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf
+JA=$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf
 LATIN=$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
@@ -35,4 +35,4 @@ build() {
 }
 build horizontal "$ROOT/scripts/browser/fixtures/horizontal"
 build vertical "$ROOT/scripts/browser/fixtures/vertical"
-build figures "$ROOT/modules/golem-driver/test/fixtures/figures"
+build figures "$ROOT/examples/driver/figures"

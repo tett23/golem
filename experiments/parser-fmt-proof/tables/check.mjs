@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { competingDiagnostics, inspectedCells, tableCases } from './cases.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const fixture = join(root, 'modules/golem-driver/test/fixtures/int-width');
+const fixture = join(root, 'examples/driver/int-width');
 const read = file => readFileSync(file, 'utf8');
 const filter = process.argv[2];
 let tested = 0;

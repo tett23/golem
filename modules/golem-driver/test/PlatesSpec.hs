@@ -104,7 +104,7 @@ platesTests =
       assertBool "paints" (not (null (vwPaints v)))
       assertBool (show (pagePaints v)) (all processOnly (pagePaints v))
       noFontsNorSpots (prDiagnostics p),
-    -- the books of test/fixtures (TaggedPdfSpec builds the same), with the
+    -- the books of ../../examples/driver (TaggedPdfSpec builds the same), with the
     -- two checks as the manuals have them in CI (scripts/ci/manual-preflight.toml)
     testCase "I9: no fixture book gives G09019 nor G09020" $ do
       books <- fixtureBooks

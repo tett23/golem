@@ -99,7 +99,7 @@ main = withSystemTempDirectory "golem-number-other-events" $ \tmp -> do
   TIO.writeFile (tmp </> "style.toml") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
   TIO.appendFile (tmp </> "style.toml") "[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\n[color.swatches]\npale = { cmyk = [0,0,0,6] }\n[paragraph-styles.boxed]\nbackground = \"pale\"\npadding = \"2pt\"\n"
   TIO.writeFile (tmp </> "a.gm") ("前文です。" <> T.replicate 30 "あ" <> "\n\n@style boxed\n別の段落です。\n\n```\nあ\nい\nう\n```\n\n@nonumber\n@figure tiny.jpg alt=\"fixture\"\n")
-  copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+  copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
   copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
   evaluateProject Dev tmp >>= \case
     Left e -> error (show (pfDiagnostics e))

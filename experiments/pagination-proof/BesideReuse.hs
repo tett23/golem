@@ -31,7 +31,7 @@ main = withSystemTempDirectory "golem-built-firsts" $ \tmp -> do
       suffix = "\n\n" <> T.replicate 13 "い" <> "\n\n@nonumber\n@figure tiny.jpg alt=\"second\" wrap=start width=3zw\n\n" <> T.replicate 5 "う" <> "\n"
       original = prefix <> para <> suffix
   TIO.writeFile (tmp </> "a.gm") original
-  copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+  copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
   copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
   let prepare text = do
         TIO.writeFile (tmp </> "a.gm") text
