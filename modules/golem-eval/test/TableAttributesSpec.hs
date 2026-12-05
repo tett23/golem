@@ -1,4 +1,4 @@
--- | The attributes of a table: @caption, @nonumber, @style and @column-widths (docs/adr/0262).
+-- | The attributes of a table: @caption, @nonumber and @column-widths (docs/adr/0262).
 module TableAttributesSpec (tests) where
 
 import Data.Bifunctor (first)
@@ -43,14 +43,14 @@ tests :: TestTree
 tests =
   testGroup
     "the attributes of tables (docs/adr/0262)"
-    [ testCase "@caption, @nonumber, @style and @column-widths become fields of a | table and of @table" $
+    [ testCase "@caption, @nonumber and @column-widths become fields of a | table and of @table" $
         mapM_
-          (\src -> first (map fields) (run ctx src) @?= ([([ColumnZw 8, ColumnAuto], Just ["出力の形式"], True, Just "small")], []))
-          (both "@caption 出力の形式\n@nonumber\n@style small\n@column-widths 8zw auto\n"),
+          (\src -> first (map fields) (run ctx src) @?= ([([ColumnZw 8, ColumnAuto], Just ["出力の形式"], True, Nothing)], []))
+          (both "@caption 出力の形式\n@nonumber\n@column-widths 8zw auto\n"),
       testCase "a table without attributes has no widths, caption or style" $
         mapM_ (\src -> first (map fields) (run ctx src) @?= ([([], Nothing, False, Nothing)], [])) (both ""),
-      testCase "@style table is the built-in table, Nothing" $
-        first (map fields) (run ctx "@style table\n| a |\n|---|\n| 1 |\n") @?= ([([], Nothing, False, Nothing)], []),
+      testCase "table cells use the built-in paragraph style" $
+        first (map fields) (run ctx "| a |\n|---|\n| 1 |\n") @?= ([([], Nothing, False, Nothing)], []),
       testCase "one value of @column-widths is every column's; the values in mm, pt, Q, H, in, zw and %" $ do
         (map tableWidths . fst . run ctx) "@column-widths 30%\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [[ColumnPercent 30, ColumnPercent 30]]
         (map tableWidths . fst . run ctx) "@column-widths 2.5zw auto\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [[ColumnZw 2.5, ColumnAuto]]
@@ -68,16 +68,16 @@ tests =
         mapM_ (\src -> first (map tableNoNumber) (run ctx src) @?= ([False], ["G02134"])) (both "@nonumber\n"),
       testCase "@caption without text is G02069" $
         snd (run ctx "@caption\n| a |\n|---|\n| 1 |\n") @?= ["G02069"],
-      testCase "an undefined paragraph style is G02047, and the table has the built-in table" $
-        first (map tableStyle) (run ctx "@style nothing\n| a |\n|---|\n| 1 |\n") @?= ([Nothing], ["G02047"]),
+      testCase "an undefined table style is G02318, and the cells have the built-in paragraph style" $
+        first (map tableStyle) (run ctx "@style nothing\n| a |\n|---|\n| 1 |\n") @?= ([Nothing], ["G02318"]),
       testCase "in the line style the attributes go to the whole table" $ do
         let lineCtx = ctx {ctxSource = SourceSettings LineSeparated}
-        first (map fields) (run lineCtx "@caption 表\n@style small\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n") @?= ([([], Just ["表"], False, Just "small")], [])
+        first (map fields) (run lineCtx "@caption 表\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n") @?= ([([], Just ["表"], False, Nothing)], [])
         (map (length . tableRows) . fst . run lineCtx) "@caption 表\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n" @?= [2],
       testCase "I10: the diagnostics of the attributes keep the order of the lines" $ do
         let src = "@nonumber\n@style nothing\n@column-widths x auto auto\n| a | b |\n|---|---|\n| 1 | 2 |\n"
         snd (run ctx src) @?= snd (run ctx src)
-        snd (run ctx src) @?= ["G02047", "G02135", "G02134"]
+        snd (run ctx src) @?= ["G02318", "G02135", "G02134"]
     ]
   where
     isAbs = \case

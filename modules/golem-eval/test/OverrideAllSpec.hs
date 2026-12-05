@@ -29,7 +29,7 @@ of Golem, then @frame. Written out here, apart from the implementation.
 -}
 fixedBlock :: [Text]
 fixedBlock =
-  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "table-style", "frame"]
+  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "frame"]
 
 {- | functions/all.emet: an inline command and a block command of each
 built-in name, and extra. Each takes any strings; the inline one puts

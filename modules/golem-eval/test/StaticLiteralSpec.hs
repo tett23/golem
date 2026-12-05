@@ -187,15 +187,23 @@ tests =
         let src = "[= missing]\n\n[color mauve: 文][style \"missing\": 文]\n"
         staticCodes baseCtx src @?= ["G02017", "G02018"]
         runtimeCodes baseCtx src @?= ["G02002", "G02017", "G02018"],
-      testCase "root ADR 0518 I1, I3: written paragraph style names retain the paragraph and table sites" $ do
+      testCase "root ADR 0518 I1, I3: a written paragraph style name retains its paragraph site" $ do
         let paragraph = "@style missing\nText [= missing].\n"
-            table = "@style \"missing\"\n| a |\n| --- |\n| b |\n"
         staticCodes baseCtx paragraph @?= ["G02047"]
         runtimeCodes baseCtx paragraph @?= ["G02002", "G02047"]
-        map (spanStart . diagSpan) (staticFor baseCtx paragraph) @?= [15]
-        staticCodes baseCtx table @?= ["G02047"]
-        runtimeCodes baseCtx table @?= ["G02047"]
-        map (spanStart . diagSpan) (staticFor baseCtx table) @?= [0],
+        map (spanStart . diagSpan) (staticFor baseCtx paragraph) @?= [15],
+      testCase "root ADR 0573 I2: the written and evaluated checks of a table style use the table namespace" $ do
+        let table styleName = "@style " <> styleName <> "\n| a |\n|---|\n| b |\n"
+            bad = table "\"body\""
+        staticCodes baseCtx bad @?= ["G02318"]
+        runtimeCodes baseCtx bad @?= ["G02318"]
+        map (spanStart . diagSpan) (staticFor baseCtx bad) @?= [0]
+        staticCodes baseCtx (table "default") @?= []
+        runtimeCodes baseCtx (table "default") @?= []
+        staticCodes baseCtx ("@style body\n" <> table "default") @?= []
+        runtimeCodes baseCtx ("@style body\n" <> table "default") @?= ["G02012"]
+        staticCodes baseCtx ("@style default\n" <> bad) @?= ["G02318"]
+        runtimeCodes baseCtx ("@style default\n" <> bad) @?= ["G02012", "G02318"],
       testCase "root ADR 0518 I2: a local paragraph style and a line style use different tables" $ do
         let local = "@style-def paragraph local\n\n@style local\nText.\n"
             path = "@style rule\n@path d=\"M 0 0 L 10 10\"\n"
