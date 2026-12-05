@@ -82,6 +82,7 @@ required here k = case here of
   ["aki-sets", _, "rules", _] -> [("before", Text "opening"), ("after", Text "closing"), ("optimum", Text "四分")]
   ["paragraph-styles", _, "regex-styles", _] -> [("pattern", Text "x"), ("style", Text "bold")]
   ["fonts", _, "unicode-fonts", "[]"] -> [("match", List [Text "gc=P"]), ("font", Text "punctuation.otf")]
+  ["fonts", _, side] | side `elem` ["ja-embedding", "latin-embedding"] -> [("allow", List [Text "pdf"])]
   ["composition", "expansion"] -> [("limit", Integer 1), ("step", Integer 1)]
   ["sidenotes"] -> [("width", Text "10mm"), ("gap", Text "1mm")]
   ["masters", _, "running-head"] ->

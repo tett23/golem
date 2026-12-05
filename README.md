@@ -275,7 +275,9 @@ CFF の輪郭のフォントで、使う字の輪郭が CFF の表の外を参�
 HTML と EPUB は、既定ではフォントのファイルを同梱せず、役割の `generic-family`（`serif`、`sans-serif`、`monospace`）から決まる総称の書体だけを CSS に書く（[Golem ADR 0423](docs/adr/0423-generic-font-families-for-html-and-epub.md)）。
 フォントを同梱するには、`manifest.toml` の `[targets.html]` か `[targets.epub]` に `fonts = "embed"` を書く。
 同梱するフォントには、役割の `ja-license` と `latin-license` に書いたライセンスの文書を `fonts/` に添える（[root ADR 0433](docs/adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
-ライセンスの文書を書いていないか、書いたファイルがなければ、dev では警告（G03282、G03283）を出して文書なしで書き、prod ではそのターゲットを書かない。
+ライセンスの文書を同梱できなければ、dev と prod のどちらでも該当する出力をエラーにする。
+フォントの役割の `ja-embedding` と `latin-embedding` に `allow` を置くと、埋め込みを許可する出力先を `pdf`、`html`、`epub` から指定できる。
+許可していない出力先には、体裁ファイルの `fallback` または原稿の `[font-fallback html=:web-body: 本文]` で許可済みの役割を指定する。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
 `fonts/` に写すファイルの名前が同じで中身が違えば、G03284 としてそのターゲットを書かない。
 
 見出しは `[headings.<階層>]` の `font` の役割の書体と `size` の大きさで組み、行の格子にそろえて置く。
@@ -345,6 +347,8 @@ PDF で特定の二文字の間だけカーニングを指定するときは、�
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font=:body collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
 HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる。
 名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
+HTML と EPUB で異体字の表示を確認できない場合は、`[ivs "U+E0100" fallback="葛": 葛]` のように指定した代替文字を使う。
+OpenType で代替字形を選ぶ `ot-features` にも `fallback` を指定できる。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。
@@ -481,6 +485,32 @@ golem svg art.emet --entry tide --style paint.toml -o tide.svg
 
 Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数を指定する。
 `-o` を省くと SVG を標準出力に書く。
+
+### Emet の図を図版として置く
+
+`@figure` の本体の先頭で `Layout.Drawing` を返す Emet のブロックコマンドを呼ぶと、PDF の図版にキャプションと図番号を付けられる。
+ラベルを付けた図版は相互参照できる。 [root ADR 0586](docs/adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+
+```golem
+@import functions/gallery.emet * as gallery
+
+# 作品
+
+@label meridian
+@figure width=80mm
+:::
+@gallery.meridian "白地に細い黒線が重なる。"
+
+子午線の習作。
+:::
+```
+
+同じ原稿から一図版を選ぶか、プロジェクトのすべての Emet 図版を図版ごとの SVG に書き出せる。
+
+```sh
+golem svg manifest.toml --figure meridian -o meridian.svg
+golem svg manifest.toml --figures --out-dir build/svg
+```
 
 ### PDF の出力と入稿
 

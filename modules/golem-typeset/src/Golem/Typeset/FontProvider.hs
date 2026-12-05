@@ -8,7 +8,9 @@ module Golem.Typeset.FontProvider
     cffFontProgram,
     pdfFontDiagnostics,
     scopedCoordinates,
+    webGlyphSupported,
     webInlineFontAxes,
+    webInlineGlyphs,
     toUnicodeOf,
     actualTextOf,
   )
@@ -30,7 +32,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Font
 import Golem.Font.Cff (CffCheck (..), CffResult (..), SeacError (..), checkCffReferences)
-import Golem.Html (HtmlAxisResolver, htmlFontFamily)
+import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), HtmlGlyphResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.Orientation (turnsInVertical)
@@ -39,7 +41,7 @@ import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Project.Style.Local (LocalStyles)
-import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..))
+import Golem.Project.Style.Types (FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.Fonts (InlineFontCheck, bookFontControls)
@@ -85,14 +87,15 @@ loadWithControls files fid style locals scopes directRoles =
             | fontIsCff2 f -> Left (Left (cff2Diagnostic fid path))
             | otherwise -> Right (bytes, f, path)
           Left Unreadable -> Left (Left (err "G08003" ("フォントを読み込めません: " <> T.pack path)))
-          Left (EmbeddingRestricted t) -> Left (Left (err "G08004" ("ライセンスが埋め込みを禁じているフォントです（fsType " <> T.pack (printf "0x%04X" t) <> "）: " <> T.pack path)))
+          Left (EmbeddingRestricted t) -> Left (Left (restrictedFontDiagnostic fid path t))
           Left (InstanceErrors es) -> Left (Right es)
    in case bodyFontDiagnostics fid style of
         -- reported by the driver before the fonts are loaded; kept for a provider used alone
         ds@(_ : _) -> pure (Left ds)
         [] -> do
-          let roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles), Just fr <- [Map.lookup r (stFonts style)]]
-              basicKeys = [(p, roleInstance fr) | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
+          let scopedRoles = maybe [] (Map.elems . fesScopeRoles) (stFontEmbeddingSelection style)
+              roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles <> scopedRoles), Just fr <- [Map.lookup r (stFonts style)]]
+              basicKeys = [key | (_, fr) <- roles, (_, key) <- roleFaceKeys fr]
               ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
               keys = nubOrd (basicKeys <> ruleKeys)
               paths = nubOrd (map fst keys)
@@ -108,13 +111,15 @@ loadWithControls files fid style locals scopes directRoles =
                 )
                 keys
           let loadedFace inst p = either (const Nothing) Just =<< Map.lookup (p, inst) loadedKeys
-              side f fr = f fr >>= loadedFace (roleInstance fr)
-              roleFiles = [(r, fr, side frJa fr, side frLatin fr) | (r, fr) <- roles]
+              side latin fr = case lookup latin (roleFaceKeys fr) of
+                Just (path, inst) -> loadedFace inst path
+                Nothing -> Nothing
+              roleFiles = [(r, fr, side False fr, side True fr) | (r, fr) <- roles]
               ruleFiles fr = [(ufMatches rule, f) | rule <- frUnicodeFonts fr, Just f <- [loadedFace defaultInstance (ufFont rule)]]
               -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004, G08019)
               fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
               -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
-              roleErrors = [d | (r, fr) <- roles, p <- nubOrd (catMaybes [frJa fr, frLatin fr]), Just (Left (Right es)) <- [Map.lookup (p, roleInstance fr) loadedKeys], d <- instanceDiagnostics fid r p es]
+              roleErrors = [d | (r, fr) <- roles, key@(p, _) <- nubOrd (map snd (roleFaceKeys fr)), Just (Left (Right es)) <- [Map.lookup key loadedKeys], d <- instanceDiagnostics fid r p es]
           case fileErrors <> roleErrors of
             ds@(_ : _) -> pure (Left ds)
             [] ->
@@ -149,7 +154,10 @@ type Variants = Map.Map (Int, [AxisSetting]) (Either [Diagnostic] Int)
 selected for text reports its errors. Equal locations share one face.
 -}
 loadVariants :: FileId -> [Face] -> [[AxisSetting]] -> IO ([Face], Variants)
-loadVariants fid faces scopes = do
+loadVariants = loadVariantsWith loadFontAt
+
+loadVariantsWith :: (FontInstance -> BS.ByteString -> IO (Either FontError Font)) -> FileId -> [Face] -> [[AxisSetting]] -> IO ([Face], Variants)
+loadVariantsWith loadAt fid faces scopes = do
   ((_, _, additions), variants) <- foldM load ((index, length faces, []), Map.empty) requests
   pure (faces <> reverse additions, variants)
   where
@@ -164,7 +172,7 @@ loadVariants fid faces scopes = do
                in case Map.lookup key known of
                     Just j -> save state (Right j)
                     Nothing -> do
-                      loaded <- loadFontAt (FontInstance Nothing coords) bytes
+                      loaded <- loadAt (FontInstance Nothing coords) bytes
                       case loaded of
                         Right varied -> save (Map.insert key next known, next + 1, (bytes, varied, path) : acc) (Right next)
                         Left _ -> save state (Left [diagnostic "G08003" Error (mkSpan fid 0 0) ("フォントを読み込めません: " <> T.pack path)])
@@ -195,17 +203,45 @@ be used on the web, and diagnoses only attach to faces selected by text.
 -}
 webInlineFontAxes :: Files -> FileId -> [(Text, FontRole)] -> IO HtmlAxisResolver
 webInlineFontAxes files fid roles = do
-  let entries = [(role, side, p, roleInstance fr) | (role, fr) <- roles, (side, Just p) <- [(False, frJa fr), (True, frLatin fr)]]
+  faces <- webFaces files fid roles
+  pure $ \role latin scope -> do
+    (actualRole, actualSide, face) <- selectWebFace faces role latin
+    let family = htmlFontFamily actualRole actualSide
+    pure (family, face >>= \(_, font, path) -> scopedCoordinates fid path font [AxisSetting name axes | (name, axes) <- scope])
+
+-- | Inspect the embedded face and its resolved instance, including the
+-- inline axis scope. A failed face or scope is unknown for glyph checking.
+webInlineGlyphs :: Files -> FileId -> [(Text, FontRole)] -> [[AxisSetting]] -> IO HtmlGlyphResolver
+webInlineGlyphs files fid roles scopes = do
+  faces <- webFaces files fid roles
+  let available = [(key, face) | (key, Right face) <- Map.toList faces]
+      faceIndices = Map.fromList (zip (map fst available) [0 ..])
+  (loaded, variants) <- loadVariantsWith loadWebFontAt fid (map snd available) (nubOrd scopes)
+  let fonts = Map.fromList [(i, font) | (i, (_, font, _)) <- zip [0 ..] loaded]
+  pure $ \role latin scope request -> do
+    (actualRole, actualSide, _) <- selectWebFace faces role latin
+    index <- Map.lookup (actualRole, actualSide) faceIndices
+    resolved <-
+      if null scope
+        then Just index
+        else do
+          validation <- Map.lookup (index, [AxisSetting name axes | (name, axes) <- scope]) variants
+          either (const Nothing) Just validation
+    font <- Map.lookup resolved fonts
+    pure (webGlyphSupported font request)
+
+selectWebFace :: Map.Map (Text, Bool) a -> Text -> Bool -> Maybe (Text, Bool, a)
+selectWebFace faces role latin =
+  lookupFace role latin <|> lookupFace role (not latin) <|> lookupFace "body" latin <|> lookupFace "body" (not latin)
+  where
+    lookupFace name side = (name, side,) <$> Map.lookup (name, side) faces
+
+webFaces :: Files -> FileId -> [(Text, FontRole)] -> IO (Map.Map (Text, Bool) (Either [Diagnostic] Face))
+webFaces files fid roles = do
+  let entries = [(role, side, p, inst) | (role, fr) <- roles, (side, (p, inst)) <- roleFaceKeys fr]
       paths = nubOrd [p | (_, _, p, _) <- entries]
   contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
-  faces <- Map.fromList <$> mapM (load contents) entries
-  pure $ \role latin scope -> do
-    (family, path, font) <-
-      Map.lookup (role, latin) faces
-        <|> Map.lookup (role, not latin) faces
-        <|> Map.lookup ("body", latin) faces
-        <|> Map.lookup ("body", not latin) faces
-    pure (family, font >>= \f -> scopedCoordinates fid path f [AxisSetting name axes | (name, axes) <- scope])
+  Map.fromList <$> mapM (load contents) entries
   where
     read' path =
       filesResolve files path >>= \case
@@ -216,14 +252,36 @@ webInlineFontAxes files fid roles = do
           unreadable = errorAtStart "G08003" ("フォントを読み込めません: " <> T.pack path)
       face <- case Map.lookup path contents of
         Just (Right bytes) ->
-          loadFontAt instance' bytes >>= \case
-            Right font -> pure (Right font)
+          loadWebFontAt instance' bytes >>= \case
+            Right font -> pure (Right (bytes, font, path))
             Left Unreadable -> pure (Left [unreadable])
             Left (InstanceErrors es) -> pure (Left (instanceDiagnostics fid role path es))
             Left (EmbeddingRestricted _) -> pure (Left [errorAtStart "G08004" ("ライセンスが埋め込みを禁じているフォントです: " <> T.pack path)])
         Just (Left ds) -> pure (Left ds)
         Nothing -> pure (Left [unreadable])
-      pure ((role, latin), (htmlFontFamily role latin, path, face))
+      pure ((role, latin), face)
+
+-- | Check the face already selected for the Web output. A registered
+-- feature alone is insufficient: it must substitute a glyph in this run
+-- with the requested value and the other active features.
+webGlyphSupported :: Font -> HtmlGlyphRequest -> Bool
+webGlyphSupported font = \case
+  HtmlVariation base selector -> isJust (variationGlyph font base selector)
+  HtmlAlternate lang vertical settings tag input ->
+    fontHasFeature font tag && not (null selected) && not (elem 0 selected) && selected /= without
+    where
+      selected = shape settings
+      without = shape [(key, if key == tag then 0 else value) | (key, value) <- settings]
+      shape features =
+        [ glyph
+          | (glyph, _, _) <-
+              shapeUnits font
+                (shapeRequest input)
+                  { srLanguage = lang,
+                    srDirection = if vertical then Vertical else Horizontal,
+                    srFeatures = [key <> "=" <> T.pack (show value) | (key, value) <- features]
+                  }
+        ]
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.
@@ -234,22 +292,23 @@ cff2Diagnostic fid path =
 
 {- | The diagnostics of the font files of the PDF, before it is laid out,
 so that golem check reports them too: G08019 for each CFF2 font (golem-font
-ADR 0003), then G08110, G08111 and G08112 for each role and face whose
+ADR 0003), G08004 for every restricted font, then G08110, G08111 and G08112 for each role and face whose
 instance is not in its font (Golem ADR 0358). The roles come with their
 files that exist; a file that cannot be read or loaded is left to the font
-provider (G08002, G08003, G08004).
+provider (G08002, G08003).
 -}
 pdfFontDiagnostics :: Files -> FileId -> [(Text, FontRole)] -> IO [Diagnostic]
 pdfFontDiagnostics files fid roles = do
   let paths = nubOrd ([p | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]] <> [ufFont rule | (_, fr) <- roles, rule <- frUnicodeFonts fr])
   loaded <- Map.fromList . catMaybes <$> mapM one paths
   pure $
-    [cff2Diagnostic fid p | p <- paths, Just f <- [Map.lookup p loaded], fontIsCff2 f]
+    [restrictedFontDiagnostic fid p t | p <- paths, Just (Left (EmbeddingRestricted t)) <- [Map.lookup p loaded]]
+      <> [cff2Diagnostic fid p | p <- paths, Just (Right f) <- [Map.lookup p loaded], fontIsCff2 f]
       <> [ d
          | (r, fr) <- roles,
-           p <- nubOrd (catMaybes [frJa fr, frLatin fr]),
-           Just f <- [Map.lookup p loaded],
-           d <- instanceDiagnostics fid r p (fontInstanceErrors f (roleInstance fr))
+           (p, inst) <- nubOrd (map snd (roleFaceKeys fr)),
+           Just (Right f) <- [Map.lookup p loaded],
+           d <- instanceDiagnostics fid r p (fontInstanceErrors f inst)
          ]
   where
     one path = do
@@ -258,11 +317,19 @@ pdfFontDiagnostics files fid roles = do
         Left _ -> pure Nothing
         Right rel -> do
           loaded <- filesRead files rel >>= loadFont
-          pure (either (const Nothing) (Just . (path,)) loaded)
+          pure (Just (path, loaded))
 
--- | The instance a role names (Golem ADR 0358).
-roleInstance :: FontRole -> FontInstance
-roleInstance fr = FontInstance (frInstance fr) (frAxes fr)
+restrictedFontDiagnostic :: FileId -> FilePath -> Int -> Diagnostic
+restrictedFontDiagnostic fid path fsType =
+  diagnostic "G08004" Error (mkSpan fid 0 0)
+    ("ライセンスが埋め込みを禁じているフォントです（fsType " <> T.pack (printf "0x%04X" fsType) <> "）: " <> T.pack path)
+
+-- | The physical file and instance associated with each side of a role.
+roleFaceKeys :: FontRole -> [(Bool, (FilePath, FontInstance))]
+roleFaceKeys fr =
+  [ (latin, (path, uncurry FontInstance (fontSideInstance latin fr)))
+  | (latin, Just path) <- [(False, frJa fr), (True, frLatin fr)]
+  ]
 
 {- | G08110, G08111 and G08112 for a face of a role, at the top of @fid@ as
 the other font diagnostics (Golem ADR 0358).
@@ -507,7 +574,7 @@ provide fid faces body roles ruleFaces variants =
         CidRequest (cidAt, cid) (roleAt, role) (collectionAt, collection)
           | Map.notMember role roles -> Left [diagnostic "G08120" Error roleAt ("指定したフォントの役割がありません: " <> role)]
           | otherwise ->
-              let base = maybe 0 (fontFor (shLatinDual s) role . fst) (T.uncons t)
+              let base = maybe 0 (fontFor (shLatinDual s) (shRole s) . fst) (T.uncons t)
                   ix = variedIndex s base
                   f = fontAt ix
                   system = (\ros -> csiRegistry ros <> "-" <> csiOrdering ros) <$> fontCidSystemInfo f

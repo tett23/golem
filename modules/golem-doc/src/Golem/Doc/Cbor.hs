@@ -218,11 +218,12 @@ inlineT rt = \case
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill s -> tagged 29 [spanT s]
   Kern s q -> tagged 31 [spanT s, rationalTerm q]
-  VariationGlyph s b v -> tagged 32 [spanT s, text (T.singleton b), text (T.singleton v)]
+  VariationGlyph s b v fallback -> tagged 32 ([spanT s, text (T.singleton b), text (T.singleton v)] <> foldMap (pure . text) fallback)
   DirectCid s (nsp, n) role collection fallback ->
     tagged 33 [spanT s, TList [spanT nsp, int n], locatedText role, locatedText collection, text fallback]
-  OpenTypeFeatures s fs xs -> tagged 34 [spanT s, list locatedText fs, sub xs]
+  OpenTypeFeatures s fs fallback xs -> tagged 34 ([spanT s, list locatedText fs, sub xs] <> foldMap (pure . text) fallback)
   FontAxes s name axes xs -> tagged 35 [spanT s, opt locatedText name, list axis axes, sub xs]
+  FontFallback s roles xs -> tagged 38 [spanT s, list (\(target, at, role) -> TList [text target, locatedText (at, role)]) roles, sub xs]
   Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
   Distribute s (AkiAbs x) xs -> tagged 30 [spanT s, TNull, int (unSp x), sub xs]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
@@ -640,12 +641,15 @@ termInline rd t =
         -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
         (29, []) -> Right (Fill s)
         (31, [q]) -> Kern s <$> asRational q
-        (32, [b, v]) -> VariationGlyph s <$> asScalar b <*> asScalar v
+        (32, [b, v]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> pure Nothing
+        (32, [b, v, alt]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> (Just <$> asText alt)
         (33, [n, role, collection, fallback]) ->
           DirectCid s <$> termLocated asIntI n <*> termLocated asText role <*> termLocated asText collection <*> asText fallback
-        (34, [features, xs]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> sub xs
+        (34, [features, xs]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> pure Nothing <*> sub xs
+        (34, [features, xs, alt]) -> OpenTypeFeatures s <$> (asList features >>= traverse (termLocated asText)) <*> (Just <$> asText alt) <*> sub xs
         (35, [name, axes, xs]) ->
           FontAxes s <$> asOpt (termLocated asText) name <*> (asList axes >>= traverse termFontAxis) <*> sub xs
+        (38, [roles, xs]) -> FontFallback s <$> (asList roles >>= traverse termFontFallback) <*> sub xs
         (30, [TList [n, d], TNull, x]) -> do
           n' <- toInteger <$> asNatural n
           d' <- asInt d
@@ -749,6 +753,14 @@ termLocated readValue t =
   asList t >>= \case
     [sp, value] -> (,) <$> termSpan sp <*> readValue value
     _ -> Left (SchemaError "引数の位置と値が必要です")
+
+termFontFallback :: Term -> D (Text, SrcSpan, Text)
+termFontFallback = \case
+  TList [target, loc] -> do
+    t <- asText target
+    (at, name) <- termLocated asText loc
+    pure (t, at, name)
+  _ -> bad "代替先フォント"
 
 termFontAxis :: Term -> D (SrcSpan, Text, Rational)
 termFontAxis t =

@@ -1801,7 +1801,7 @@ codeTests =
       (_, pl) <- layoutOk style "[code: abc]\n" fakeFontFiles
       [(lkLatinFace (bcLook c), lkColor (bcLook c)) | sl <- Map.elems (plLines pl), Box _ c <- lineItems (slLine sl), bcText c == "abc"] @?= [("code", Just "x")],
     testCase "HTML: pre and code in the code role and monospace; pre wraps with tabs of 2" $
-      withCode (horizontalStyle <> "\n[fonts.code]\nlatin = \"fonts/w.otf\"\n" <> fakeBody) "```\nx\n```\n\n[code: y]\n" $ \css page -> do
+      withCode (horizontalStyle <> "\n[fonts.code]\nlatin = \"fonts/SourceSansPro-Regular.otf\"\nlatin-license = \"fonts/OFL.txt\"\n") "```\nx\n```\n\n[code: y]\n" $ \css page -> do
         rulesOf "pre, code" css @?= ["pre, code { font-family: \"golem-code-latin\", monospace; }"]
         case rulesOf "pre" css of
           [r] -> do
@@ -1991,10 +1991,15 @@ codeTests =
       assertBool (show texts) (T.concat texts == "あいうえおmodules/golem-driver/src/Golem/Driver/Pdf.hs")
       assertBool "no hyphen" (null [() | l <- ls, Penalty w _ (PatternHyphen _) <- take 1 (reverse l), w > 0])
     withCode style src k = withSystemTempDirectory "golem-code-html" $ \tmp -> do
-      -- the fonts embedded, so that the families of the roles are written (docs/adr/0423)
+      -- The stylesheet uses embedded font families in these tests (root ADR 0423).
+      let body = "\n[fonts.body]\nja = \"fonts/NotoSerifJP-Regular.otf\"\nja-license = \"fonts/LICENSE-NotoSerifJP.txt\"\n"
+          fonts = tmp </> "fonts"
+          copyFont sourceDir name = copyFile (sourceDir </> name) (fonts </> name)
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "\n[targets.html]\nfonts = \"embed\"\n")
-      BS.writeFile (tmp </> "style.toml") (withBodyFont style)
-      writeFiles tmp fakeFontFiles
+      BS.writeFile (tmp </> "style.toml") (style <> body)
+      createDirectoryIfMissing True fonts
+      mapM_ (copyFont "../../examples/driver/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
+      mapM_ (copyFont "../golem-font/test/fonts") ["SourceSansPro-Regular.otf", "OFL.txt"]
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 src)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
       assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
@@ -2418,11 +2423,11 @@ ligatureTests =
     testCase "actualTextOf: the occurrences of one-glyph and two-glyph clusters" $
       actualTextOf (Map.fromList [(1, "a"), (3, "e")]) [(1, "a", ClusterWhole), (3, "é", ClusterLead), (4, "é", ClusterRest), (1, "a", ClusterWhole)]
         @?= [([1], Nothing), ([3, 4], Just "é"), ([1], Nothing)],
-    testCase "root ADR 0582 I1, I2, I4, A1: vertical and horizontal explicit glyphs keep the original text" $ do
+    testCase "root ADR 0582 I1, I2, I4, A1, root ADR 0587 I5: PDF explicit glyphs keep the original text" $ do
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
       let font = "\n[fonts.body]\nja = \"fonts/noto.otf\"\n"
           cidText = "[cid 1403 font=\"body\" collection=\"Adobe-Identity\": 日][cid 1403 font=\"body\" collection=\"Adobe-Identity\": 月]"
-          ivsText = "[ivs \"U+E0100\": 㐂][ivs \"U+E0101\": 㐂]"
+          ivsText = "[ivs \"U+E0100\" fallback=\"代替\": 㐂][ivs \"U+E0101\": 㐂]"
           layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
       mapM_
         ( \layout -> do

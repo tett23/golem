@@ -65,13 +65,13 @@ tests =
         result <- S.call src "make" [S.str "accent"] >>= S.ok
         result @?= RTuple [RCon "SolidFill" [RPrim (VSymbol "accent")], RCon "GradientFill" [RPrim (VSymbol "accent")], RCon "Stroke" [RPrim (VSymbol "線"), S.nat 1]]
         assertBool "Symbol is not ordinary text" (not (null (S.codes "bad :: String\nbad = :accent\n"))),
-      testCase "root ADR 0582 I1, I2, I3: Emet identity preserves the controls and their source spans" $ do
+      testCase "root ADR 0582 I1, I2, I3, root ADR 0587 I5: Emet identity preserves font controls and their source spans" $ do
         let sp = S.callSpan
             at n = mkSpan (FileId 1) n (n + 1)
-            glyph = D.VariationGlyph sp '葛' '\xE0100'
+            glyph = D.VariationGlyph sp '葛' '\xE0100' (Just "木")
             cid = D.DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"
             axes = D.FontAxes sp (Just (at 4, "Semibold")) [(at 5, "wght", 652)] [glyph, cid]
-            input = [D.OpenTypeFeatures sp [(at 6, "smcp"), (at 7, "-liga")] [axes]]
+            input = [D.OpenTypeFeatures sp [(at 6, "salt=2"), (at 7, "-liga")] (Just "A") [axes]]
             (encoded, carried) = IR.runEnc (IR.encodeInlines input)
         result <- S.call "identity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [encoded] >>= S.ok
         IR.decodeInlines carried sp result @?= Right input,

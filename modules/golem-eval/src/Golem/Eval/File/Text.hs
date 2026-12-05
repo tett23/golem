@@ -66,9 +66,10 @@ unwritableText = concatMap blockDiags . docBlocks
       Kenten _ _ xs -> inlines xs
       Color _ _ xs -> inlines xs
       CharStyle _ _ xs -> inlines xs
-      OpenTypeFeatures _ _ xs -> inlines xs
+      OpenTypeFeatures _ _ _ xs -> inlines xs
       FontAxes _ _ _ xs -> inlines xs
-      VariationGlyph sp b v -> at sp (T.pack [b, v])
+      FontFallback _ _ xs -> inlines xs
+      VariationGlyph sp b v _ -> at sp (T.pack [b, v])
       DirectCid sp _ _ _ fallback -> at sp fallback
       Tcy sp (TcyLiteral t) -> at sp t
       Tcy _ (TcyNumber _) -> []
@@ -126,9 +127,10 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Color _ _ xs -> concatMap parts xs
       CharStyle _ "code" xs -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts xs]]
       CharStyle _ _ xs -> concatMap parts xs
-      OpenTypeFeatures sp _ xs -> bounded sp (concatMap parts xs)
+      OpenTypeFeatures sp _ _ xs -> bounded sp (concatMap parts xs)
       FontAxes sp _ _ xs -> bounded sp (concatMap parts xs)
-      VariationGlyph sp base _ -> bounded sp [KernText (T.singleton base)]
+      FontFallback sp _ xs -> bounded sp (concatMap parts xs)
+      VariationGlyph sp base _ _ -> bounded sp [KernText (T.singleton base)]
       DirectCid sp _ _ _ fallback -> bounded sp [KernText fallback]
       Kenten _ _ xs -> concatMap parts xs
       Link _ _ xs -> concatMap parts xs

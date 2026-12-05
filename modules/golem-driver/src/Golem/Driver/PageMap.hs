@@ -146,10 +146,11 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       Kenten _ _ xs -> concatMap inlineTexts xs
       Color _ _ xs -> concatMap inlineTexts xs
       CharStyle _ _ xs -> concatMap inlineTexts xs
-      VariationGlyph sp base _ -> [(sp, T.singleton base)]
+      VariationGlyph sp base _ _ -> [(sp, T.singleton base)]
       DirectCid sp _ _ _ text -> [(sp, text)]
-      OpenTypeFeatures _ _ xs -> concatMap inlineTexts xs
+      OpenTypeFeatures _ _ _ xs -> concatMap inlineTexts xs
       FontAxes _ _ _ xs -> concatMap inlineTexts xs
+      FontFallback _ _ xs -> concatMap inlineTexts xs
       Lang _ _ xs -> concatMap inlineTexts xs
       Link _ _ xs -> concatMap inlineTexts xs
       Resolved _ _ _ xs -> concatMap inlineTexts xs

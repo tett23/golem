@@ -20,7 +20,7 @@ import Golem.Html
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Notation (arabic, kanjiNotation)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
-import Golem.Syntax.Diagnostic (Severity (Error), diagnostic)
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Error, Warning), diagnostic)
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
 import Hedgehog (forAll, property, (===))
@@ -90,6 +90,9 @@ cfg0 =
       hcLocalHeadingStyles = Map.empty,
       hcFontRoleFeatures = Map.empty,
       hcInlineFontAxes = Nothing,
+      hcInlineGlyphSupport = Nothing,
+      hcApplyFontDefaults = False,
+      hcFontFallbacks = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,
       hcEmbedFonts = True,
@@ -1615,19 +1618,53 @@ inlineFontTests =
   testGroup
     "inline font controls"
     [ testCase "root ADR 0582 I1, I2: both web syntaxes keep variation sequences and CID slot text" $
-        checkBoth cfg0 [VariationGlyph (at 1) '葛' '\xE0100', DirectCid (at 2) (at 2, 83) (at 2, "body") (at 2, "Adobe-Japan1") "永"] "<p>葛\xE0100\&永</p>\n",
+        checkBoth cfg0 [VariationGlyph (at 1) '葛' '\xE0100' Nothing, DirectCid (at 2) (at 2, 83) (at 2, "body") (at 2, "Adobe-Japan1") "永"] "<p>葛\xE0100\&永</p>\n",
       testCase "root ADR 0582 I3: inline features keep role, paragraph and character features in both syntaxes" $
         let role = Map.singleton "body" [("liga", 1), ("onum", 1)]
             ps = plainPara {hpsFeatures = noFeatures {hfOpenType = [("kern", 0)]}}
             cs = HtmlCharStyle Nothing False False Nothing noFeatures {hfOpenType = [("ss07", 1)]} False Nothing Nothing Nothing [] False Nothing
             cfg = cfg0 {hcFontRoleFeatures = role, hcParaStyles = Map.singleton "body" ps, hcCharStyles = Map.singleton "custom" cs}
-            phrase = OpenTypeFeatures (at 1) [(at 1, "smcp"), (at 1, "-liga")] [CharStyle (at 2) "custom" [OpenTypeFeatures (at 3) [(at 3, "salt=2")] [txt "abc"]]]
+            phrase = OpenTypeFeatures (at 1) [(at 1, "smcp"), (at 1, "-liga")] Nothing [CharStyle (at 2) "custom" [OpenTypeFeatures (at 3) [(at 3, "salt=2")] Nothing [txt "abc"]]]
          in checkBoth cfg [txt "before", phrase, txt "after"] "<p>before<span class=\"cs-custom\"><span style=\"font-feature-settings: &quot;kern&quot; 0, &quot;liga&quot; 0, &quot;onum&quot; 1, &quot;salt&quot; 2, &quot;smcp&quot; 1, &quot;ss07&quot; 1\">abc</span></span>after</p>\n",
       testCase "root ADR 0582 I3, A2: variation CSS splits Japanese and Latin runs and keeps graphemes together" $
         let resolve _ isLatin _ = Just (if isLatin then "latin" else "ja", Right [("wght", if isLatin then 700 else 500)])
             cfg = cfg0 {hcEmbedFonts = False, hcInlineFontAxes = Just resolve}
             phrase = FontAxes (at 1) Nothing [(at 2, "wght", 650)] [txt "A\x0301\&B葛"]
          in checkBoth cfg [txt "(", phrase, txt ")"] "<p>(<span style=\"font-variation-settings: &quot;wght&quot; 700\">A\x0301\&B</span><span style=\"font-variation-settings: &quot;wght&quot; 500\">葛</span>)</p>\n",
+      testCase "root ADR 0587 I5, A4: embedded IVS support, missing glyphs and generic families in both syntaxes" $ do
+        let ivs = VariationGlyph (at 1) '葛' '\xE0100' (Just "木")
+            unbacked = VariationGlyph (at 2) '葛' '\xE0101' Nothing
+            resolve role latin axes request =
+              Just (role == "body" && not latin && null axes && request == HtmlVariation '葛' '\xE0100')
+            embedded = cfg0 {hcEmbedFonts = True, hcInlineGlyphSupport = Just resolve}
+            generic = embedded {hcEmbedFonts = False}
+            book = bookOf [para 0 [ivs, unbacked]]
+        checkBoth embedded [ivs, unbacked] "<p>葛\xE0100\&葛\xE0101</p>\n"
+        checkBoth generic [ivs, unbacked] "<p>木葛\xE0101</p>\n"
+        checkBoth embedded {hcInlineGlyphSupport = Just (\_ _ _ _ -> Just False)} [ivs] "<p>木</p>\n"
+        forM_ [(renderHtml, "HTML"), (renderXhtml, "EPUB")] $ \(render, target) ->
+          forM_ [embedded, generic] $ \cfg -> do
+            let ds = siteDiagnostics (render cfg ft book)
+            map (\d -> (diagCode d, diagSeverity d, diagSpan d)) ds @?= [(DiagnosticCode "G08125", Warning, at 2)]
+            assertBool "output target in warning" (all (T.isPrefixOf target . diagMessage) ds),
+      testCase "root ADR 0587 I5, A4: explicit alternates probe the active language and features and can replace the slot" $ do
+        let resolve role latin _ request =
+              Just (role == "body" && latin && request == HtmlAlternate "en" False [("liga", 0), ("salt", 2)] "salt" "a")
+            cfg = cfg0 {hcEmbedFonts = True, hcInlineGlyphSupport = Just resolve}
+            atFeatures word fallback =
+              Lang (at 1) "en" [OpenTypeFeatures (at 2) [(at 2, "salt=2"), (at 2, "-liga")] fallback [txt word]]
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          let siteOf value = render cfg ft (bookOf [para 0 [value]])
+              bodyOfSite = T.concat . map (bodyOf . snd) . sitePages
+              supported = siteOf (atFeatures "a" (Just "A"))
+              replaced = siteOf (atFeatures "b" (Just "B"))
+              site = siteOf (atFeatures "b" Nothing)
+          siteDiagnostics supported @?= []
+          assertBool "original glyph request kept on supported face" (T.isInfixOf "&quot;salt&quot; 2\">a</span>" (bodyOfSite supported))
+          siteDiagnostics replaced @?= []
+          assertBool "alternative kept" (T.isInfixOf ">B</span>" (bodyOfSite replaced))
+          map diagSpan (siteDiagnostics site) @?= [at 2]
+          assertBool "original slot kept" (any (T.isInfixOf ">b</span>" . snd) (sitePages site)),
       testCase "root ADR 0582 I5: web diagnostics keep the axis argument's source span" $ do
         let finding = diagnostic "G08111" Error (at 2) "bad axis"
             cfg = cfg0 {hcInlineFontAxes = Just (\_ _ _ -> Just ("body", Left [finding]))}

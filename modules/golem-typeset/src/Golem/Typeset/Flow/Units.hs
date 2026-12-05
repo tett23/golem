@@ -344,8 +344,9 @@ fitBroken u = any (\(Frame _ k _) -> k == FPara) (uFrames u) || any hasLineBreak
       Kenten _ _ ys -> any hasLineBreak ys
       Color _ _ ys -> any hasLineBreak ys
       CharStyle _ _ ys -> any hasLineBreak ys
-      OpenTypeFeatures _ _ ys -> any hasLineBreak ys
+      OpenTypeFeatures _ _ _ ys -> any hasLineBreak ys
       FontAxes _ _ _ ys -> any hasLineBreak ys
+      FontFallback _ _ ys -> any hasLineBreak ys
       Link _ _ ys -> any hasLineBreak ys
       Lang _ _ ys -> any hasLineBreak ys
       Resolved _ _ _ ys -> any hasLineBreak ys
@@ -469,8 +470,9 @@ fillDistributeWarnings fe units =
       Kenten _ _ xs -> concatMap fillsIn xs
       Color _ _ xs -> concatMap fillsIn xs
       CharStyle _ _ xs -> concatMap fillsIn xs
-      OpenTypeFeatures _ _ xs -> concatMap fillsIn xs
+      OpenTypeFeatures _ _ _ xs -> concatMap fillsIn xs
       FontAxes _ _ _ xs -> concatMap fillsIn xs
+      FontFallback _ _ xs -> concatMap fillsIn xs
       Link _ _ xs -> concatMap fillsIn xs
       Lang _ _ xs -> concatMap fillsIn xs
       Resolved _ _ _ xs -> concatMap fillsIn xs
@@ -481,8 +483,9 @@ fillDistributeWarnings fe units =
       Kenten _ _ xs -> concatMap distributesIn xs
       Color _ _ xs -> concatMap distributesIn xs
       CharStyle _ _ xs -> concatMap distributesIn xs
-      OpenTypeFeatures _ _ xs -> concatMap distributesIn xs
+      OpenTypeFeatures _ _ _ xs -> concatMap distributesIn xs
       FontAxes _ _ _ xs -> concatMap distributesIn xs
+      FontFallback _ _ xs -> concatMap distributesIn xs
       Link _ _ xs -> concatMap distributesIn xs
       Lang _ _ xs -> concatMap distributesIn xs
       Resolved _ _ _ xs -> concatMap distributesIn xs
