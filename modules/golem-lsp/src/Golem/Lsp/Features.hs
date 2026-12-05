@@ -68,7 +68,7 @@ import Golem.Emet.Syntax qualified as Emet
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
-import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
+import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), attributeCommands, builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
 import Golem.Eval.Functions (ExprFunction (ExprConstructor), FunctionNamespace (fnExpr), FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
@@ -212,8 +212,8 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
         | Right site <- [importSite bsp args],
           ListedName n nsp a asp <- importNames site
         ]
-    block (Located sp b) = blockWithStyle False (Located sp b)
-    blockWithStyle lineStyle (Located sp b) = case b of
+    block = blockWithStyle Nothing
+    blockWithStyle attachedStyle (Located sp b) = case b of
       Paragraph is -> concatMap inline is
       Heading _ is -> concatMap inline is
       BulletList items -> concatMap (concatMap block) items
@@ -221,16 +221,22 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       DefList gs -> concatMap (\g -> concatMap (concatMap inline) (dgTerms g) <> concatMap (concatMap block) (dgDefs g)) gs
       Table _ h rows -> concatMap (concatMap inline) h <> concatMap (concatMap (concatMap inline)) rows
       SetVar (Located vsp v) e -> (vsp, OccVar Nothing v) : expr e
-      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (lineStyle || isSinglePath body) sp name args <> concatMap block body
+      BlockCommand (Located nsp name) args body -> [(nsp, OccCommand False name) | called BlockSpace name nsp] <> blockCommand (attachedStyle <|> styleTarget body) sp name args <> concatMap block body
       Attributed cs t -> concatMap (uncurry blockWithStyle) (zip (map styleFor (tailsAfter cs t)) cs) <> maybe [] block t
       Fenced _ fbs -> concatMap block fbs
       _ -> []
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
-    styleFor (rest, target) = isSinglePath (rest <> maybe [] pure target)
-    isSinglePath [Located _ (BlockCommand (Located nsp "path") _ _)] = builtinAt BlockSpace "path" nsp
-    isSinglePath _ = False
-    blockCommand lineStyle importSp name args = case (name, args) of
+    styleFor (rest, target) = styleTarget (rest <> maybe [] pure target)
+    styleTarget blocks = case dropWhile isAttribute blocks of
+      [Located _ Table {}] -> Just TableStyles
+      [Located _ (BlockCommand (Located nsp "table") _ _)] | builtinAt BlockSpace "table" nsp -> Just TableStyles
+      [Located _ (BlockCommand (Located nsp "path") _ _)] | builtinAt BlockSpace "path" nsp -> Just LineStyles
+      [Located _ (Attributed attrs target)] -> styleFor (attrs, target)
+      _ -> Nothing
+    isAttribute (Located _ (BlockCommand (Located nsp name) _ _)) = name `elem` attributeCommands && builtinAt BlockSpace name nsp
+    isAttribute _ = False
+    blockCommand targetStyle importSp name args = case (name, args) of
       ("import", Located asp (Positional (Word p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("import", Located asp (Positional (StringLit p)) : _) -> (asp, OccImport p) : listedIn importSp p args
       ("set", _) | Just (Located asp n) <- contentVariableName args -> [(asp, OccVar Nothing n)]
@@ -238,10 +244,10 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       ("label", Located asp (Positional (Word l)) : _) -> [(asp, OccLabelDef l)]
       ("style", Located _ (Positional (ExprArg e)) : _)
         | builtinAt BlockSpace "style" importSp ->
-            symbolReference (if lineStyle then LineStyles else ParaStyles) e
+            symbolReference (fromMaybe ParaStyles targetStyle) e
       ("style", [Located asp (Positional (Word n))])
         | builtinAt BlockSpace "style" importSp ->
-            [(asp, if lineStyle then OccSettingRef LineStyles n else OccStyleRef ParagraphKind n)]
+            [(asp, maybe (OccStyleRef ParagraphKind n) (`OccSettingRef` n) targetStyle)]
       ("frame", Located asp (Positional (Word n)) : _) | builtinAt BlockSpace "frame" importSp -> [(asp, OccSettingRef Frames n)]
       ("master", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "master" importSp -> [(asp, OccSettingRef Masters n)]
       ("table-style", [Located asp (Positional (Word n))]) | builtinAt BlockSpace "table-style" importSp -> [(asp, OccSettingRef TableStyles n)]

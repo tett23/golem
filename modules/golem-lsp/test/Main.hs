@@ -218,6 +218,17 @@ tests =
           let labels needle n = map cmpLabel (completions ws "a.gm" (offsetIn src needle n))
           assertBool "Symbol completions stay in their namespace" (all (elem "shared") [labels "@style :shared" 8, labels "[style :shared" 8, labels "font=:shared" 6])
           assertBool "quoted Symbol completion uses the existing quotes" ("潮 影" `elem` labels "[color :\"" 9),
+      testCase "root ADR 0583 I2, A2: block style Symbols select the table or line declaration" $ do
+        let styleText = "[paragraph-styles.shared]\nindent = \"0zw\"\n[table-styles.shared]\n[line-styles.shared]\nweight = \"1pt\"\n"
+            src = "@style :shared\n| a |\n|---|\n| b |\n\n@style :shared\n@path d=\"M 0 0 L 1 1\"\n"
+            tableAt = offsetIn src ":shared\n|" 2
+            lineAt = offsetIn src ":shared\n@path" 2
+        withFrameProject styleText src $ \ws -> do
+          hover ws "a.gm" tableAt @?= Just "shared :: 表のスタイル"
+          hover ws "a.gm" lineAt @?= Just "shared :: 線のスタイル"
+          forM_ [(tableAt, "table-styles.shared", 14), (lineAt, "line-styles.shared", 13)] $ \(at, key, inner) -> do
+            let named = offsetIn styleText key inner
+            map (\l -> locPath l == "style.toml" && locStart l <= named && named < locEnd l) (definition ws "a.gm" at) @?= [True],
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"
