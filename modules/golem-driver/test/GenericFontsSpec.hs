@@ -27,7 +27,83 @@ import Test.Tasty.HUnit
 
 genericFontsTests :: [TestTree]
 genericFontsTests =
-  [ testCase "root ADR 0423 I1: fonts = \"generic\" embeds no font file and writes no @font-face in HTML and EPUB" $
+  [ testCase "root ADR 0589 I1, A1: suppressed manuscript bytes and nested commands never reach Web outputs" $
+      withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n") horizontalStyle [] $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "Visible [hide width=2zw: SECRET_INLINE [never-call: x]] remains.\n\n@hide height=12pt\n:::\n@figure \"SECRET_FILE.svg\"\n\nSECRET_BLOCK\n:::\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        filter isError (brDiagnostics r) @?= []
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        page <- epubText tmp "OEBPS/a.xhtml"
+        forM_ [html, page] $ \output -> do
+          assertBool "only fixed accessible labels" ("aria-label=\"黒塗り\"" `T.isInfixOf` output)
+          assertBool "no original markers" (not ("SECRET_" `T.isInfixOf` output))
+          assertBool "visible surroundings" ("Visible " `T.isInfixOf` output && " remains." `T.isInfixOf` output),
+    testCase "root ADR 0589 I1, I5: malformed boundaries and errors outside private slots do not echo private bytes" $
+      withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n") horizontalStyle [] $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        forM_
+          [ "Before [hide: PRIVATE_UNCLOSED_INLINE",
+            "@hide height=12pt\n:::\nPRIVATE_UNCLOSED_FENCE\n",
+            "Before [hide: PRIVATE_VALID_INLINE] [never-command: visible]\n"
+          ]
+          $ \source -> do
+            BS.writeFile (tmp </> "a.gm") source
+            r <- build opts
+            assertBool "the source has an error" (any isError (brDiagnostics r))
+            assertBool "no private diagnostic excerpt" (not ("PRIVATE_" `T.isInfixOf` renderHuman (brSources r) (brDiagnostics r)))
+            brWritten r @?= [],
+    testCase "root ADR 0589 I3, I5, A2: intersecting clusters disappear and a rejected rebuild preserves the PDF" $
+      withProjectOf miniManifest (horizontal30 "") [] $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+            source = "Public above.\n\nGEOMETRICSECRET\n\nPublic below.\n\n"
+        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=1 x=18mm y=24mm width=60mm height=1mm\n")
+        ok <- build opts
+        filter isError (brDiagnostics ok) @?= []
+        pdfPath <- case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten ok) of
+          [path] -> pure path
+          paths -> assertFailure (show paths) >> fail "PDF required"
+        previous <- BS.readFile pdfPath
+        let extracted = T.concat (pdfLeafRuns previous)
+        assertBool "the intersecting clusters and their extraction are gone" (not ("GEOMETRICSECRET" `T.isInfixOf` extracted))
+        assertBool "the other lines retain their text" ("Public above." `T.isInfixOf` extracted && "Public below." `T.isInfixOf` extracted)
+        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=999 x=18mm y=24mm width=60mm height=1mm\n")
+        forM_ [True, False] $ \checkOnly -> do
+          stopped <- build opts {optCheckOnly = checkOnly}
+          map diagCode (filter isError (brDiagnostics stopped)) @?= [DiagnosticCode "G07166"]
+          brWritten stopped @?= []
+        BS.readFile pdfPath >>= (@?= previous),
+    testCase "root ADR 0589 I4, I5, A3: changing the filename does not hide a shared imported asset" $ do
+      picture <- BS.readFile "../../examples/driver/figures/images/chart.pdf"
+      let style = horizontal30 ""
+          source = "@figure \"first.pdf\" width=18pt alt=CONCEALED_ALT\n\n@page-break\n\n"
+          rect = "\n\n@hide page=1 x=18mm y=18mm width=20mm height=20mm\n"
+      withProjectOf miniManifest style [("first.pdf", picture), ("copy.pdf", picture)] $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
+        BS.writeFile (tmp </> "a.gm") (source <> "Public." <> rect)
+        ok <- build opts
+        filter isError (brDiagnostics ok) @?= []
+        forM_ (filter (T.isSuffixOf ".pdf" . T.pack) (brWritten ok)) $ \path -> do
+          pdf <- BS.readFile path
+          assertBool "the removed Form is not allocated" (not ("/Subtype /Form" `BS.isInfixOf` pdf))
+          assertBool "the removed alt is gone" (not ("CONCEALED_ALT" `BS.isInfixOf` pdf))
+        BS.writeFile (tmp </> "a.gm") (source <> "@figure \"copy.pdf\" width=18pt alt=PUBLIC_ALT" <> rect)
+        forM_ [True, False] $ \checkOnly -> do
+          stopped <- build opts {optCheckOnly = checkOnly}
+          map diagCode (filter isError (brDiagnostics stopped)) @?= [DiagnosticCode "G07166"]
+          brWritten stopped @?= [],
+    testCase "root ADR 0589 I5: switching to page coordinates cannot update a Web output" $
+      withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n") horizontalStyle [] $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+            path = tmp </> "build/html/a.html"
+        BS.writeFile (tmp </> "a.gm") "Visible.\n"
+        good <- build opts
+        filter isError (brDiagnostics good) @?= []
+        previous <- BS.readFile path
+        BS.writeFile (tmp </> "a.gm") "@hide page=1 x=5pt y=5pt width=5pt height=5pt\n\nReplacement.\n"
+        denied <- build opts
+        map diagCode (filter isError (brDiagnostics denied)) @?= [DiagnosticCode "G08130"]
+        BS.readFile path >>= (@?= previous),
+    testCase "root ADR 0423 I1: fonts = \"generic\" embeds no font file and writes no @font-face in HTML and EPUB" $
       withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
         map diagCode (brDiagnostics r) @?= []

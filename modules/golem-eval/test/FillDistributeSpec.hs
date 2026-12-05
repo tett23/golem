@@ -51,7 +51,29 @@ tests :: TestTree
 tests =
   testGroup
     "root ADR 0491: [fill] and [distribute]"
-    [ testCase "root ADR 0516 I1, I2: only the built-in fill in the local paragraph style is diagnosed" $ do
+    [ testCase "root ADR 0589 I1, I2: a private slot has no evaluated content or diagnostics" $ do
+        let source = "Before [hide: PRIVATE [unknown-private: nested]] after.\n"
+        codes source @?= []
+        case paragraphsOf source of
+          [[Text _ "Before ", HideInline _ (AkiZw w), Text _ " after."]] -> w @?= 4
+          paragraphs -> assertFailure (show paragraphs),
+      testCase "root ADR 0589 I1, I2: a private body does not read its figure" $ do
+        let source = "@hide height=12pt\n:::\n@figure \"PRIVATE.svg\"\n\nPrivate body.\n:::\n"
+        codes source @?= []
+        case resultBlocks (evalResult baseCtx source) of
+          [Block _ Nothing _ (HideBlock Nothing (AkiAbs h))] -> h @?= 786432
+          bs -> assertFailure (show bs),
+      testCase "root ADR 0589 I5: invalid hide dimensions and empty slots fail" $ do
+        codes "[hide width=0zw: PRIVATE]\n" @?= ["G02346"]
+        codes "[hide: ]\n" @?= ["G02346"]
+        codes "@hide height=12pt\n" @?= ["G02347"],
+      testCase "root ADR 0589 I5: consecutive page directives do not acquire the next paragraph" $ do
+        let source = "@hide page=1 x=0pt y=30pt width=20pt height=8pt\n@hide page=2 x=3pt y=7pt width=9pt height=3pt\nVisible.\n"
+        codes source @?= []
+        case map blockBody (resultBlocks (evalResult baseCtx source)) of
+          [HidePage 1 _ _ _ _, HidePage 2 _ _ _ _, Paragraph _ [Text _ "Visible."]] -> pure ()
+          bs -> assertFailure (show bs),
+      testCase "root ADR 0516 I1, I2: only the built-in fill in the local paragraph style is diagnosed" $ do
         let src = "@style-def paragraph title fit-characters=4\n\n@style title\n門[fill]扉\n"
             (file, _, _) = parseAst (FileId 1) src
             findings overrides = map diagCodeText (pdfSourceDiagnostics defaultStyle (ctxSource baseCtx) overrides file)

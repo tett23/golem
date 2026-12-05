@@ -301,7 +301,6 @@ inlineErrors fileSize allowed i =
     Resolved {} -> ["解決した参照は文書の組み立てだけが作ります"]
     _ -> []
   where
-    rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
     validCollection collection = case T.splitOn "-" collection of
       [registry, ordering] -> not (T.null registry || T.null ordering || T.any isSpace collection)
@@ -458,6 +457,9 @@ inlineSpan = \case
   Link s _ _ -> s
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
+
+rationalErrors :: Rational -> [Text]
+rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]
 
 hideSizeErrors :: AkiAmount -> [Text]
 hideSizeErrors (AkiZw n) = rationalErrors n <> ["黒塗りの寸法は正の値です" | n <= 0]

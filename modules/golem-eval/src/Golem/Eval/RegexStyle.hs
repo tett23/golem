@@ -323,6 +323,7 @@ spanOf = \case
   Aki s _ -> s
   Kern s _ -> s
   Fill s -> s
+  HideInline s _ -> s
   Distribute s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s

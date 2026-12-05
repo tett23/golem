@@ -342,6 +342,9 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 文字スタイルと段落スタイルの `kerning`（`metrics`、`japanese-equal-width`、`none`）、`tracking`、`proportional-metrics`、`baseline-shift` で、カーニングの方式、トラッキング、プロポーショナルメトリクス、ベースラインシフトを指定する。
 既定はフォントのペアカーニングを和文にも欧文にもかける `metrics` である（[docs/adr/0020](docs/adr/0020-indesign-character-features.md)）。
 PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
+
+原稿の語句は `[hide: 非公開の語句]` で、段落や図版は `@hide height=18mm` の本体に入れて伏せられる。伏せた範囲の命令を評価せず、黒い矩形を出力する。PDF のページ上の矩形は `@hide page=3 x=20mm y=30mm width=36mm height=8mm` で指定する。 [root ADR 0589](docs/adr/0589-hide-manuscript-and-pdf-content.md)
+
 語句ごとの OpenType 機能は `[ot-features [= [Feature.Disable(FontTag.Tag("liga"))]]: office]` のように指定する。
 可変フォントの座標は `[font-axes axes=[= [[FontTag.Tag("wght"), 650]]]: Example]` のように指定する。
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font=:body collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)

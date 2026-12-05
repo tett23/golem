@@ -856,7 +856,7 @@ space of use (G02270, root ADR 0453).
 -}
 builtinNamesIn :: Space -> [Text]
 builtinNamesIn = \case
-  InlineSpace -> []
+  InlineSpace -> ["hide"]
   BlockSpace -> fixedBlockCommands
   ExprSpace -> []
 
@@ -3080,6 +3080,8 @@ figure ctx sp args body =
       FrameBlock _ _ -> Just "フレーム"
       PathBlock _ -> Just "パス"
       MasterBlock _ -> Just "マスターページの指定"
+      HideBlock {} -> Just "黒塗りブロック"
+      HidePage {} -> Just "ページ座標の黒塗り"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

@@ -11,7 +11,7 @@ import Data.ByteString qualified as BS
 import Data.Char (isDigit)
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
-import Data.List (sortOn)
+import Data.List (find, sortOn, tails)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -59,16 +59,55 @@ lower fid root = case annotate fid root of
 -- | Preserve offsets and newlines while removing the bytes of hidden content
 -- from diagnostic excerpts (root ADR 0589). The editing CST remains lossless.
 concealedSource :: FileId -> Node -> Text -> Text
-concealedSource fid root source =
-  case sortOn spanStart (concealedSpans fid root) of
-    [] -> source
-    spans -> TE.decodeUtf8 (BS.concat (mask 0 (TE.encodeUtf8 source) spans))
+concealedSource fid root source
+  | not (T.isInfixOf "[hide" source || T.isInfixOf "@hide" source) = source
+  | otherwise =
+    case sortOn spanStart (known <> missingSlots <> fencedBodies) of
+      [] -> source
+      spans -> TE.decodeUtf8 (BS.concat (mask 0 bytes spans))
   where
+    bytes = TE.encodeUtf8 source
+    known = concealedSpans fid root
     mask _ rest [] = [rest]
-    mask off rest (s : ss) =
-      let (before, after) = BS.splitAt (spanStart s - off) rest
-          (hidden, remaining) = BS.splitAt (spanEnd s - spanStart s) after
-       in before : BS.map (\b -> if b == 10 then b else 32) hidden : mask (spanEnd s) remaining ss
+    mask off rest (s : ss)
+      | spanEnd s <= off = mask off rest ss
+      | otherwise =
+        let start = max off (spanStart s)
+            (before, after) = BS.splitAt (start - off) rest
+            (hidden, remaining) = BS.splitAt (spanEnd s - start) after
+         in before : BS.map (\b -> if b == 10 then b else 32) hidden : mask (spanEnd s) remaining ss
+    rows = BS.split 10 bytes
+    locatedLines = zip (scanl (\n line -> n + BS.length line + 1) 0 rows) rows
+    missingSlots = slots 0 bytes
+    slots off rest =
+      case BS.breakSubstring "[hide" rest of
+        (_, tailBytes) | BS.null tailBytes -> []
+        (before, tailBytes) ->
+          let commandStart = off + BS.length before
+              after = BS.drop 5 tailBytes
+              continued = slots (commandStart + 5) after
+              argument = BS.takeWhile (`notElem` [10, 93]) after
+           in case (BS.uncons after, BS.elemIndex 58 argument) of
+                (Just (separator, _), Just at)
+                  | separator `elem` [9, 32, 58],
+                    let body = commandStart + 6 + at,
+                    not (any (\span' -> spanStart span' <= body && body <= spanEnd span') known) ->
+                    [mkSpan fid body (BS.length bytes)]
+                _ -> continued
+    fencedBodies =
+      [ mkSpan fid body end
+        | ((_, command), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
+          let trimmed = BS.dropWhile blank command,
+          isHideCommand trimmed,
+          BS.dropWhileEnd blank (BS.dropWhile blank fence) == ":::",
+          let body = open + BS.length fence + 1
+              end = maybe (BS.length bytes) fst (find (\(_, row) -> BS.dropWhileEnd blank (BS.dropWhile blank row) == ":::") following)
+      ]
+    isHideCommand line =
+      case BS.stripPrefix "@hide" line of
+        Just rest -> maybe True (blank . fst) (BS.uncons rest)
+        Nothing -> False
+    blank b = b == 9 || b == 32
 
 concealedSpans :: FileId -> Node -> [SrcSpan]
 concealedSpans fid = walk . annotate fid
