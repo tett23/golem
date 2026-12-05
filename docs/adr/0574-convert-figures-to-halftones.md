@@ -1,6 +1,6 @@
 # ADR 0574: 図版を色版ごとの網点に変換し、モアレの可能性を報告する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
