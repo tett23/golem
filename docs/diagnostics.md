@@ -2553,7 +2553,7 @@ number-text の引数が不正です
 注の `label` の誤りでは、注はラベルのないまま残る。
 
 - メッセージ: `@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0422](adr/0422-references-to-notes.md)（注の `label`）
 
 ### 主な原因
@@ -3425,7 +3425,7 @@ lines の範囲がファイルの行を外れています
 `style.toml` の `[frames.<名前>]` の `image` のパスも同じに調べ、その値の位置に、このコードを出す（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
 
 - メッセージ: `絶対パスは使えません: <パス>`、`URL は使えません: <パス>`、`プロジェクトルートの外を指しています: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`。パスは golem-driver が `resolveInRoot` で調べる。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`。語か文字列で書いたパスの形は `normalizeRelative` で調べる。シンボリックリンクはファイルの読み込み時に調べる。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)
 
 ### 主な原因
@@ -5800,7 +5800,7 @@ dev と prod の両方でエラーである。
 名前の欠けと未定義（[G02137](#g02137)）は直し方が違うので、コードを分ける。
 
 - メッセージ: `注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5854,7 +5854,7 @@ range は begin か end です
 印は出力に何も置かない。
 
 - メッセージ: `range は begin か end です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
 
 ### 主な原因

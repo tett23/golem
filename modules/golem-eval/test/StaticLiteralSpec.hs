@@ -27,7 +27,29 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: written language tags are checked with other argument and slot errors" $ do
+    [ testCase "root ADR 0518 I1, I3: invalid written labels and note names survive slot and evaluation errors" $ do
+        let source = "[ref-title Bad: text][note Bad label=\"Bad\": text][sidenote label=Bad: text]\n\n@label \"Bad\"\nText.\n\n@endnote \"Bad\"\n  Text.\n"
+        staticCodes baseCtx source @?= ["G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
+        staticCodes baseCtx "[ref-title valid][note valid label=tag]\n\n@label valid\nText.\n" @?= [],
+      testCase "root ADR 0518 I2: invalid names from a spread stay in evaluation" $ do
+        let source = "[ref-title *[[\"Bad\"]]][note *[[\"Bad\"]]]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02026", "G02142"],
+      testCase "root ADR 0518 I1, I3: an invalid written index range survives another index error" $ do
+        let source = "[index range=start: entry][index range=\"middle\" reading=word: entry]\n"
+        staticCodes baseCtx source @?= ["G02144", "G02144"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02020", "G02144", "G02144"]
+        staticCodes baseCtx "[index reading=word range=begin: entry]\n" @?= [],
+      testCase "root ADR 0518 I2: an index range from a spread stays in evaluation" $ do
+        let source = "[index **[{range: \"middle\", reading: \"word\"}]: entry]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02144"],
+      testCase "root ADR 0518 I1, I3: written absolute paths, URLs and paths past the root are diagnosed without reading assets" $ do
+        let source = "@figure /photo.svg alt=photo web=\"https://example.com/photo.svg\"\n\n@table \"../table.csv\" extra.csv\n\n@listing \"https://example.com/file.txt\"\n"
+        staticCodes baseCtx source @?= ["G02060", "G02060", "G02060", "G02060", "G02130"]
+        staticCodes baseCtx "@figure photo.svg alt=photo\n\n@listing sub/../source.txt\n" @?= [],
+      testCase "root ADR 0518 I1, I3: written language tags are checked with other argument and slot errors" $ do
         let source = "[= missing]\n\n[lang e_n extra: text|alt]\n\n@lang \"e_n\"\n  Text.\n"
         staticCodes baseCtx source @?= ["G02038", "G02131", "G02132", "G02132"]
         runtimeCodes baseCtx source @?= ["G02002", "G02038", "G02131", "G02132", "G02132"]

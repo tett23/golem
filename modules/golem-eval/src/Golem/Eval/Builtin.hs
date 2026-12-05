@@ -14,6 +14,7 @@ module Golem.Eval.Builtin
     Arguments (..),
     ProseSlots (..),
     PaginationArgument (..),
+    indexRangeValues,
     TableKeywords (..),
     tableReadingKeywords,
     TableFormat (..),
@@ -38,7 +39,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import Golem.Doc.IR (BreakKind (..), NumberStyle (..), locatorLabelName)
+import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
@@ -139,9 +140,15 @@ data InlineArgumentRule
   | PositionalUrl
   | PositionalLanguageTag
   | PositionalAkiAmount
+  | PositionalLabel
+  | NoteLabels !Bool
+  | IndexRangeKeyword ![(Text, IndexKind)]
   | CitationKeywordValues !Text
   | NumberTextStyleKeyword !Text ![(Text, NumberStyle)]
   deriving stock (Eq, Show)
+
+indexRangeValues :: [(Text, IndexKind)]
+indexRangeValues = [("begin", IndexRangeBegin), ("end", IndexRangeEnd)]
 
 -- | The kinds of values accepted by the built-in pagination controls.
 data PaginationArgument
@@ -215,9 +222,12 @@ inlineSignature = \case
   BRefTitle -> reference
   BRefPage -> reference
   BNote -> note
-  BSidenote -> signature none ["label"] OneSlot
+  BSidenote -> (signature none ["label"] OneSlot) {signatureInlineArgument = Just (NoteLabels False)}
   BEndnote -> note
-  BIndex -> signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot
+  BIndex ->
+    (signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot)
+      { signatureInlineArgument = Just (IndexRangeKeyword indexRangeValues)
+      }
   BCite -> (signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots) {signatureInlineArgument = Just (CitationKeywordValues "year")}
   BCites -> signature none [] OneOrMoreSlots
   BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
@@ -232,8 +242,8 @@ inlineSignature = \case
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
-    reference = signature (one "label") [] NoSlots
-    note = signature (Arguments [] ["name"] Nothing) ["label"] NamedNoteSlot
+    reference = (signature (one "label") [] NoSlots) {signatureInlineArgument = Just PositionalLabel}
+    note = (signature (Arguments [] ["name"] Nothing) ["label"] NamedNoteSlot) {signatureInlineArgument = Just (NoteLabels True)}
     citationKeywords = map locatorLabelName [minBound .. maxBound] <> ["prefix", "suffix", "form"]
 
 -- | The name of a plugin command that is not a built-in one.

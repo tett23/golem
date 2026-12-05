@@ -19,6 +19,7 @@ module Golem.Eval.File.Table
     listingPath,
     listingLineRanges,
     asset,
+    writtenAssetPathDiagnostic,
     listing,
   )
 where
@@ -40,7 +41,7 @@ import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (checkTableText)
-import Golem.Project.Paths (PathError (..), pathErrorMessage)
+import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Syntax
 import Golem.Syntax.Text (tshow)
 
@@ -346,8 +347,17 @@ asset ctx sp p = case Map.lookup (T.unpack p) (ctxAssets ctx) of
   Nothing -> missing sp p >> pure Nothing
   Just (AssetInvalid Missing) -> missing sp p >> pure Nothing
   -- G02060: a path that cannot be used, worded as G03003 (golem-eval ADR 0003)
-  Just (AssetInvalid e) -> err "G02060" sp (T.pack (pathErrorMessage e) <> ": " <> p) >> pure Nothing
+  Just (AssetInvalid e) -> report (assetPathDiagnostic sp p e) >> pure Nothing
   Just a -> pure (Just a)
+
+assetPathDiagnostic :: SrcSpan -> Text -> PathError -> Diagnostic
+assetPathDiagnostic sp p cause = diagnostic "G02060" Error sp (T.pack (pathErrorMessage cause) <> ": " <> p)
+
+-- | The project-relative path rules that can be checked without opening the file.
+writtenAssetPathDiagnostic :: SrcSpan -> Text -> Maybe Diagnostic
+writtenAssetPathDiagnostic sp p = case normalizeRelative (T.unpack p) of
+  Left cause -> Just (assetPathDiagnostic sp p cause)
+  Right _ -> Nothing
 
 -- | G02033: a file that is not there.
 missing :: SrcSpan -> Text -> M ()

@@ -13,7 +13,9 @@ module Golem.Eval.File.Inline
     builtinBlockedInHeading,
     langTag,
     writtenLanguageTagDiagnostic,
-    noteNameMessage,
+    noteNameDiagnostic,
+    labelDefinitionDiagnostic,
+    writtenBlockLabelDiagnostic,
     validLabel,
     trimLine,
     blankEnd,
@@ -304,9 +306,31 @@ langSpan ctx inHeading sp args slots = do
       pure (maybe is (\t -> [Lang sp t is]) tag)
     _ -> err "G02038" sp "lang には散文スロットが一つ必要です" >> pure []
 
--- | The message of G02142 (docs/adr/0263).
-noteNameMessage :: Text
-noteNameMessage = "注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます"
+-- | The label and note-name diagnostics of written arguments.
+labelDefinitionDiagnostic :: SrcSpan -> Diagnostic
+labelDefinitionDiagnostic sp =
+  diagnostic "G02026" Error sp "@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+referenceLabelDiagnostic :: SrcSpan -> Diagnostic
+referenceLabelDiagnostic sp =
+  diagnostic "G02026" Error sp "参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+noteLabelDiagnostic :: SrcSpan -> Diagnostic
+noteLabelDiagnostic sp =
+  diagnostic "G02026" Error sp "注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+noteNameDiagnostic :: SrcSpan -> Diagnostic
+noteNameDiagnostic sp =
+  diagnostic "G02142" Error sp "注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます"
+
+writtenBlockLabelDiagnostic :: Text -> SrcSpan -> [A.Located A.Argument] -> [Diagnostic]
+writtenBlockLabelDiagnostic command sp args = case command of
+  "label" -> bad labelDefinitionDiagnostic
+  "note" -> bad noteNameDiagnostic
+  "endnote" -> bad noteNameDiagnostic
+  _ -> []
+  where
+    bad finding = [finding sp | Just t <- [firstWrittenPositional args], not (validLabel t)]
 
 validLabel :: Text -> Bool
 validLabel l = not (T.null l) && T.all (\c -> c `elem` ("-_" :: String) || isAsciiLower c || isDigit c) l
@@ -581,6 +605,9 @@ builtinNameValueDiagnostic ctx sp command name = do
     PositionalUrl -> Nothing
     PositionalLanguageTag -> Nothing
     PositionalAkiAmount -> Nothing
+    PositionalLabel -> Nothing
+    NoteLabels _ -> Nothing
+    IndexRangeKeyword _ -> Nothing
     CitationKeywordValues _ -> Nothing
     NumberTextStyleKeyword _ _ -> Nothing
   inlineNameDiagnostic ctx sp rule name
@@ -612,6 +639,18 @@ staticInlineValueDiagnostics ctx sp command args slots =
       pure (maybeToList (writtenLanguageTagDiagnostic sp args))
     Just PositionalAkiAmount ->
       pure [d | Just t <- [firstWrittenPositional args], Left d <- [akiAmountArgument sp t]]
+    Just PositionalLabel ->
+      pure [referenceLabelDiagnostic sp | invalidPosition]
+    Just (NoteLabels acceptsName) ->
+      pure $
+        [noteNameDiagnostic sp | acceptsName, invalidPosition]
+          <> [noteLabelDiagnostic sp | Just value <- [keywordAt "label" args >>= nameArg . A.locValue], not (validLabel value)]
+    Just (IndexRangeKeyword choices) ->
+      pure
+        [ diagnostic "G02144" Error sp (indexRangeMessage value)
+        | Just value <- [keywordAt "range" args >>= nameArg . A.locValue],
+          isNothing (lookup value choices)
+        ]
     Just (CitationKeywordValues _) -> do
       keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
       pure
@@ -639,6 +678,7 @@ staticInlineValueDiagnostics ctx sp command args slots =
     signature = inlineSignature command
     writtenPositionals = [A.Located asp v | A.Located asp (A.Positional v) <- args]
     positionals = map A.locValue writtenPositionals
+    invalidPosition = maybe False (not . validLabel) (firstWrittenPositional args)
     nameDiagnostic rule value = maybeToList (nameArg value >>= inlineNameDiagnostic ctx sp rule)
     positionalSpread (A.Located _ (A.SplatPositional _)) = True
     positionalSpread _ = False
@@ -714,7 +754,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stNote)
             modify' (\s -> s {stNote = n, stNoteRefs = stNoteRefs s <> [(sp, name)]})
             pure [Note sp n lbl []]
-      (_, []) -> err "G02142" sp noteNameMessage >> pure []
+      (_, []) -> report (noteNameDiagnostic sp) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     -- [endnote: body], or [endnote name] of the body of @endnote name (root ADR 0412), a label as a note (root ADR 0422)
     BEndnote -> noteLabel $ \lbl rest -> case (rest, slots) of
@@ -729,7 +769,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stEndnote)
             modify' (\s -> s {stEndnote = n, stEndnoteRefs = stEndnoteRefs s <> [(sp, name)]})
             pure [Endnote sp n lbl []]
-      (_, []) -> err "G02142" sp noteNameMessage >> pure []
+      (_, []) -> report (noteNameDiagnostic sp) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     BSidenote -> noteLabel $ \lbl _ -> oneSlot $ \body -> do
       n <- gets ((+ 1) . stSidenote)
@@ -754,13 +794,13 @@ builtinWith ctx inHeading sp b args slots = do
       Nothing -> pure [out]
     refTo k = \case
       [v] | validLabel (argText v) -> pure [Ref sp k (argText v)]
-      _ -> err "G02026" sp "参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> pure []
+      _ -> report (referenceLabelDiagnostic sp) >> pure []
     -- the label of a note, written label=, by the rule of the characters of @label (root ADR 0422); the other arguments
     noteLabel k = case partition isLabel args of
       ([], rest) -> k Nothing rest
       ([A.Located _ (A.Keyword _ v)], rest) | Just l <- nameArg v, validLabel l -> k (Just l) rest
       -- the note stays, without a label, so that the build reports what comes after it
-      (_, rest) -> err "G02026" sp "注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> k Nothing rest
+      (_, rest) -> report (noteLabelDiagnostic sp) >> k Nothing rest
     isLabel = \case
       A.Located _ (A.Keyword (A.Located _ "label") _) -> True
       _ -> False
@@ -1415,9 +1455,7 @@ indexKindOf :: Maybe Text -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either 
 indexKindOf range see seeSub = case (range, see, seeSub) of
   (_, Nothing, Just _) -> Left ("G02146", "see-sub は see と一緒に書きます")
   (Just _, Just _, _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
-  (Just "begin", Nothing, _) -> Right IndexRangeBegin
-  (Just "end", Nothing, _) -> Right IndexRangeEnd
-  (Just r, Nothing, _) -> Left ("G02144", "range は begin か end です: " <> r)
+  (Just r, Nothing, _) -> maybe (Left ("G02144", indexRangeMessage r)) Right (lookup r indexRangeValues)
   (Nothing, Just target, sub)
     | Just t <- target,
       not (T.null t),
@@ -1429,6 +1467,9 @@ indexKindOf range see seeSub = case (range, see, seeSub) of
     nonEmptyText = \case
       Just u | not (T.null u) -> Just u
       _ -> Nothing
+
+indexRangeMessage :: Text -> Text
+indexRangeMessage r = "range は begin か end です: " <> r
 
 argText :: A.ArgValue -> Text
 argText = \case

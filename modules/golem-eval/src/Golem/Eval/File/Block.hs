@@ -192,7 +192,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02055", "G02132", "G02080", "G02084", "G02135", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -264,16 +264,16 @@ staticCommandChecks ctx file =
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> do
               let signature = builtinInlineKeywordSignature b
+                  knownArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics name sig args)
               unless (inHeading && builtinBlockedInHeading b) $ do
-                let knownArgs = maybe args (`knownBuiltinArguments` args) signature
                 mapM_ report (builtinInlineCall sp b knownArgs (length slots))
-                staticInlineValueDiagnostics staticCtx sp b knownArgs slots >>= mapM_ report
                 case (b, slots) of
                   (BTcy, [written]) -> case traverse plainTcyPart (A.plainEscapes written) of
                     Just text -> mapM_ report (tcyNumberNotice sp (T.concat text))
                     Nothing -> pure ()
                   _ -> pure ()
+              staticInlineValueDiagnostics staticCtx sp b knownArgs slots >>= mapM_ report
     plainTcyPart (A.Located _ part) = case part of
       A.Text t -> Just t
       A.SoftBreak -> Just ""
@@ -293,6 +293,11 @@ staticCommandChecks ctx file =
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
               mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs)
+              mapM_ report (writtenBlockLabelDiagnostic name sp checkedArgs)
+              when (name `elem` ["figure", "table", "listing"]) $
+                let positional = listToMaybe [p | A.Located _ (A.Positional p) <- checkedArgs] >>= nameArg
+                    web = if name == "figure" then keywordAt "web" checkedArgs >>= nameArg . A.locValue else Nothing
+                 in mapM_ report (mapMaybe (writtenAssetPathDiagnostic sp) (catMaybes [positional, web]))
               when (name == "toc") $
                 forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
                   forM_ (keywordAt key checkedArgs) $ \written ->
@@ -1700,7 +1705,7 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
   A.BlockCommand (A.Located _ name) args _ -> case (name, body) of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
-      _ -> err "G02026" sp "@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> pure (label, body)
+      _ -> report (labelDefinitionDiagnostic sp) >> pure (label, body)
     ("toc-title", Heading l a is) -> do
       t <- evalInlines ctx True [A.Located sp (A.Text (T.unwords (map (argText . positional) args)))]
       pure (label, Heading l a {haTocTitle = Just t} is)
@@ -1838,7 +1843,7 @@ noteDefinition ctx kind sp args body = case args of
             FootKind -> s {stNoteDefs = stNoteDefs s <> [(name, sp, bs)]}
             EndKind -> s {stEndnoteDefs = stEndnoteDefs s <> [(name, sp, bs)]}
           pure []
-  _ -> err "G02142" sp noteNameMessage >> pure []
+  _ -> report (noteNameDiagnostic sp) >> pure []
 
 {- | The body of a block that holds paragraphs only (@note, @endnote,
 @frame): the code given at each block of the body that is not a
