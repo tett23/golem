@@ -56,6 +56,7 @@ import Control.Monad (forM, forM_, join, mfilter, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.List (groupBy, isPrefixOf, nub, sort)
 import Data.Map.Strict (Map)
@@ -631,7 +632,7 @@ staticBookDiagnostics selected project style styleSource overrides
       | otherwise = Nothing
     blankCount [] = Just 1
     blankCount [A.Located _ (A.Positional (A.Word value))]
-      | T.all (\c -> '0' <= c && c <= '9') value,
+      | T.all isDigit value,
         Just count <- readMaybe (T.unpack value),
         count <= toInteger (maxBound :: Int) =
           Just (fromInteger count)

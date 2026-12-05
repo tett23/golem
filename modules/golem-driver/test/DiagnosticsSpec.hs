@@ -385,6 +385,29 @@ noticeTests =
         built <- buildNotified files id
         jumps checked @?= []
         jumps built @?= ["G07103"],
+      testCase "root ADR 0546 I2, I3: a generated separator can extend a written blank-line run" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[separators.default]\nfunction = \"f.emet\"\ncommand = \"gap\"\n"),
+                ("a.gm", "First.\n\n@blank-line 15\n\n---\n\nLast.\n"),
+                ("f.emet", "pub block gap :: Blocks\ngap = [Block.BlankLines 15]\n")
+              ]
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let spaces = [diagSpan d | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
+        map spanStart spaces @?= [BS.length "First.\n\n", BS.length "First.\n\n@blank-line 15\n\n"],
+      testCase "root ADR 0546 I2, I3: generated code uses the PDF diagnostic and direct code reaches preflight" $ do
+        let generated =
+              noticeProject "" "@import f.emet * as f\n\nCode: [f.snippet]\n"
+                <> [("f.emet", "pub inline snippet :: Inlines\nsnippet = Inline.style \"code\" (Inline.text \"text\")\n")]
+            codes = filter (== "G08008") . codesOf
+        checked <- buildNotified generated (\opts -> opts {optCheckOnly = True})
+        built <- buildNotified generated id
+        codes (nDiagnostics checked) @?= []
+        codes (nDiagnostics built) @?= ["G08008"]
+        withSystemTempDirectory "golem-book-code-font" $ \tmp -> do
+          forM_ (noticeProject "" "```\ntext\n```\n") $ \(path, bytes) -> BS.writeFile (tmp </> path) bytes
+          preflightResult <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
+          codes (prDiagnostics preflightResult) @?= ["G08008"],
       testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
         n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022", "G02038"],
