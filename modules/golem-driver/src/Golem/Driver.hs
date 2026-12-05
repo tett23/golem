@@ -376,13 +376,14 @@ build opts = withOutputLock (optRoot opts) $ do
   -- the PDF for print and the PDF for the screen of an earlier build (docs/adr/0326, root ADR 0431)
   let staleCandidates = fromMaybe allTargets selectedTargets
       staleEmbedding = any embeddingFailure (brDiagnostics result)
+      keepPrevious = hasErrors (brDiagnostics result) && any isConcealedSource (Map.elems (brSources result))
   forM_ staleCandidates $ \t -> do
     let dir = optRoot opts </> targetOutputDir t
         wasWritten = any ((== dir) . takeDirectory) (brWritten result)
         selectedPdf = isPdfTarget t && t `elem` fromMaybe [TargetPdf] selectedTargets
         cleanPdf = selectedPdf && optProfile opts == Prod && hasErrors (brDiagnostics result)
         cleanEmbedding = t /= TargetText && staleEmbedding
-    when (not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
+    when (not keepPrevious && not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) (cleanDir dir)
   pure result
@@ -511,9 +512,10 @@ buildCore inMemory opts0 = do
               <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
               <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
       unless (optCheckOnly opts || inMemory) $
-        forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t -> do
-          unsafe <- unsafeOutputDirs (optRoot opts) [t]
-          when (null unsafe) (cleanDir (optRoot opts </> targetOutputDir t))
+        forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t ->
+          unless (any isConcealedSource (Map.elems infos)) $ do
+            unsafe <- unsafeOutputDirs (optRoot opts) [t]
+            when (null unsafe) (cleanDir (optRoot opts </> targetOutputDir t))
       case evBook e of
         Just book
           | not (hasErrors (finish evDiags)) && not (optCheckOnly opts) -> do
@@ -1572,13 +1574,15 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       render = case [d | printed, d <- evPdfaIntentDiagnostics e] of
         [] -> renderPdfOutputs printed screenUa
         declarationErrors -> renderPdfOutputsWithDiagnostics printed screenUa declarationErrors
+  let keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
+      hiddenSource = hasConcealmentSyntax . sfText
   r <- render golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
   case r of
     Left ds -> do
-      when (not inMemory && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
+      when (not inMemory && not keepPrevious && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
       pure ([], ds <> fontNotice, Nothing)
     Right (bytes, notices, view, starts, screenBytes)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)
@@ -1586,7 +1590,7 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
       -- G08100, G08103, G07127 and G07128 are errors in prod and stop the PDF; the PDF of an earlier build goes too (docs/adr 0081, docs/adr/0268, docs/adr/0389)
       -- G07128 is reported by buildCore, and only stops the PDF here
       | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> pdfSidenoteIndents opts e diagFid)) -> do
-          mapM_ cleanDir dirs
+          unless keepPrevious (mapM_ cleanDir dirs)
           pure ([], notices <> fontNotice <> glyphs, Nothing)
       | otherwise -> do
           printedFiles <-
@@ -1596,7 +1600,8 @@ writePdfTarget inMemory printed screen opts e diagFid book bib = do
                 createDirectoryIfMissing True dir
                 BS.writeFile out bytes
                 -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
-                writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts)
+                let sourceStarts = if keepPrevious then map (const Nothing) starts else starts
+                writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                 pure [out, pagesOut]
               else pure []
           -- the PDF for the screen alone, without pages.json (root ADR 0431)
@@ -1628,9 +1633,8 @@ pdfInputOf opts e diagFid book bib =
         [ source
         | (fid, sf) <- Map.toList sources,
           not concealCoordinates,
-          let source = sfText sf
-              hideCandidate = "[hide" `T.isInfixOf` source || "@hide" `T.isInfixOf` source,
-          not hideCandidate || null (concealedSpans fid (sfCst sf))
+          let source = sfText sf,
+          not (hasConcealmentSyntax source) || null (concealedSpans fid (sfCst sf))
         ]
       inputs = projectManifestText project : evStyleText e : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
@@ -1699,3 +1703,11 @@ pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs
 unsupportedHide :: Text -> SrcSpan -> Diagnostic
 unsupportedHide target at =
   diagnostic "G08130" Error at ("ページ座標の黒塗りは PDF にだけ指定できます。" <> target <> " の成果物は更新されません")
+
+hasConcealmentSyntax :: Text -> Bool
+hasConcealmentSyntax text = "[hide" `T.isInfixOf` text || "@hide" `T.isInfixOf` text
+
+isConcealedSource :: SourceInfo -> Bool
+isConcealedSource (SourceInfo path lines')
+  | takeExtension path == ".gm" = any (hasConcealmentSyntax . lineText lines') [0 .. lineCount lines' - 1]
+  | otherwise = False
