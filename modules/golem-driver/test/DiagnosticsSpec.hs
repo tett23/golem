@@ -1,6 +1,7 @@
 module DiagnosticsSpec (explainTests, noticeTests, projectDiagnosticTests, readingTests, evalDiagnosticTests, outputDiagnosticTests) where
 
 import Codec.Picture qualified as Image
+import Codec.Picture.Jpg qualified as Jpeg
 import Control.Monad (filterM, forM, forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -177,11 +178,26 @@ everyNoticeProjects =
         ("a.gm", TE.encodeUtf8 ("- " <> T.intercalate "\\\n  " (replicate 7 "x") <> "\n"))
       ]
         <> fakeFontFiles,
+    -- G07151 on the original pixels and G07153 on the C and M screens.
     \extra ->
-      noticeProject extra "@nonumber\n@figure images/low.png width=72pt alt=\"low\"\n"
-        <> [("images/low.png", BS.toStrict (Image.encodePng (Image.generateImage (\_ _ -> 128 :: Image.Pixel8) 2 2)))]
+      [ ("manifest.toml", noticeManifest extra),
+        ("style.toml", withBodyFont (horizontalStyle <> halftoneStyle)),
+        ("a.gm", "@nonumber\n@figure images/low.jpg width=18pt alt=\"low\" halftone=press\n"),
+        ("images/low.jpg", BS.toStrict (Jpeg.encodeDirectJpegAtQualityWithMetadata 100 mempty (Image.generateImage (\_ _ -> Image.PixelCMYK8 128 128 0 0) 8 8)))
+      ]
+        <> fakeFontFiles
   ]
   where
+    halftoneStyle =
+      BC.unlines
+        [ "",
+          "[halftones.press]",
+          "dpi = 864",
+          "c = { lpi = 100, angle = 0 }",
+          "m = { lpi = 108, angle = 0 }",
+          "y = { lpi = 100, angle = 0 }",
+          "k = { lpi = 100, angle = 0 }"
+        ]
     -- five lines of 12 characters, a paragraph style with rules, and a zero indent of table (G03100)
     -- the role inkless of the fake fonts draws dashes without ink (G07101)
     style =
