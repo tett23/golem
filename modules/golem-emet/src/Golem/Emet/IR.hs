@@ -31,6 +31,7 @@ module Golem.Emet.IR
   )
 where
 
+import Control.Monad (when)
 import Control.Monad.State.Strict
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
