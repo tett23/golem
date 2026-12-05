@@ -34,7 +34,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import Golem.Doc.IR (BreakKind (..), locatorLabelName)
+import Golem.Doc.IR (BreakKind (..), NumberStyle (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
@@ -129,7 +129,12 @@ data Arguments = Arguments [Text] [Text] (Maybe Text)
 data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteSlot
   deriving stock (Eq, Show)
 
-data InlineArgumentRule = FirstPositionalName !NameRule | KeywordName !Text !NameRule | PositionalUrl | CitationKeywordValues !Text
+data InlineArgumentRule
+  = FirstPositionalName !NameRule
+  | KeywordName !Text !NameRule
+  | PositionalUrl
+  | CitationKeywordValues !Text
+  | NumberTextStyleKeyword !Text ![(Text, NumberStyle)]
   deriving stock (Eq, Show)
 
 -- | The kinds of values accepted by the built-in pagination controls.
@@ -174,7 +179,11 @@ inlineSignature = \case
   BWarichu -> plain
   BUpright -> plain
   BTcy -> plain
-  BNumberText -> signature (one "number") ["style"] NoSlots
+  BNumberText ->
+    (signature (one "number") ["style"] NoSlots)
+      { signatureInlineArgument =
+          Just (NumberTextStyleKeyword "style" [("kanji", StyleKanji), ("kanji-digits", StyleKanjiDigits), ("tcy", StyleTcy)])
+      }
   BRefNumber -> reference
   BRefTitle -> reference
   BRefPage -> reference

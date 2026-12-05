@@ -160,7 +160,14 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
     byKey = Map.fromList [(key d, d) | d <- calls]
     reached = Set.fromList (map key run)
     matched = [Map.findWithDefault d (key d) byKey | d <- run]
-    unvisited = [d | d <- calls, Set.notMember (key d) reached]
+    numberSites = Set.fromList [diagSpan d | d <- run, diagCode d == DiagnosticCode "G02019"]
+    -- An invalid number and style can share the call's diagnostic code and span.
+    unvisited =
+      [ d
+      | d <- calls,
+        Set.notMember (key d) reached,
+        diagCode d /= DiagnosticCode "G02019" || Set.notMember (diagSpan d) numberSites
+      ]
 
 {- | The names of command calls written in a file (root ADR 0514). Visit
 arguments and bodies independently of whether the enclosing call runs.
@@ -179,7 +186,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -221,9 +228,21 @@ staticCommandChecks ctx file =
         checkName InlineSpace name
         checkInlineCall inHeading sp (A.locValue name) args slots
         visitArguments args
-        mapM_ (visitInlines inHeading) slots
+        let plainSlots
+              | A.locValue name == "style",
+                A.Located _ (A.SplatPositional _) : _ <- filter positionalOrSpread args =
+                  map A.shorthandsAsText slots
+              | otherwise = codeSlots name args slots
+        mapM_ (visitInlines inHeading) plainSlots
+      A.NumberShorthand text -> case numberShorthandArguments sp text of
+        Left d -> report d
+        Right args -> checkInlineCall inHeading sp "number-text" args []
       A.ProofComment _ -> mapM_ report (proofCommentDiagnostic (ctxProfile ctx) sp)
       _ -> pure ()
+    positionalOrSpread (A.Located _ arg) = case arg of
+      A.Positional _ -> True
+      A.SplatPositional _ -> True
+      _ -> False
     visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
       A.Positional (A.CommandArg inline) -> visitInlines False [inline]
       A.Keyword _ (A.CommandArg inline) -> visitInlines False [inline]
@@ -278,6 +297,12 @@ staticCommandChecks ctx file =
                     | isJust (nameArg value) -> case rule of
                         BlankLineCount -> void (blankLineCount staticCtx sp [written] body)
                         _ -> void (paginationCommand staticCtx sp name rule [written] [])
+                  _ -> pure ()
+              when (name == "number") $
+                case [A.Located asp value | A.Located asp (A.Positional value) <- checkedArgs] of
+                  written@(A.Located _ value) : _
+                    | isJust (nameArg value) ->
+                        void (headingNumber staticCtx sp [A.Located (A.locSpan written) (A.Positional value)])
                   _ -> pure ()
               when (name == "figure") $
                 staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) checkedArgs else checkedArgs)
@@ -1317,6 +1342,19 @@ builtinBlockCall sp name args body = argument <> bodyError
     bodyError = maybe [] pure (blockBodyDiagnostic name body)
     positions = length [() | A.Located _ (A.Positional _) <- args]
 
+headingNumber :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe Natural)
+headingNumber ctx sp args
+  | blockAcceptsPositionals "number" (length args),
+    [A.Located asp (A.Positional value)] <- args =
+      naturalArg ctx "@number の引数" sp (A.Located asp value) >>= \case
+        Right n | inInt64 (toInteger n) -> pure (Just n)
+        Right _ -> outOfInt64 sp >> pure Nothing
+        Left NaturalReported -> pure Nothing
+        Left NotANumber -> wrong
+  | otherwise = wrong
+  where
+    wrong = err "G02027" sp "@number には整数を一つ書きます" >> pure Nothing
+
 blockAcceptsPositionals :: Text -> Int -> Bool
 blockAcceptsPositionals name count =
   maybe False (\sig -> acceptsPositionals (signaturePositionals sig) count) (blockSignature name)
@@ -1660,17 +1698,9 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
           pure (label, TableBlock t {tableCaption = Just is})
     _ -> err "G02013" sp ("@" <> name <> " はこのブロックには付けられません") >> pure (label, body)
     where
-      withNumber f = case args of
-        [A.Located asp (A.Positional v)] ->
-          naturalArg ctx "@number の引数" sp (A.Located asp v) >>= \case
-            Right n
-              | inInt64 (toInteger n) -> pure (label, f n)
-              -- G02091: as if there were no @number (golem-doc ADR 0006)
-              | otherwise -> outOfInt64 sp >> pure (label, body)
-            Left NaturalReported -> pure (label, body)
-            Left NotANumber -> wrongNumber
-        _ -> wrongNumber
-      wrongNumber = err "G02027" sp "@number には整数を一つ書きます" >> pure (label, body)
+      withNumber f = do
+        n <- headingNumber ctx sp args
+        pure (label, maybe body f n)
   _ -> pure (label, body)
   where
     positional = \case

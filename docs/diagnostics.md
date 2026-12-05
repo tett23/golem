@@ -2376,8 +2376,8 @@ number-text の引数が不正です
 範囲（`[number-text 1...3]`、`[number-text [= 1...3]]`）は、このコードではなく [G02113](#g02113) である。
 
 - メッセージ: `style は kanji、kanji-digits、tcy のいずれかです: <値>`、`number-text に渡せるのは数値だけです`、`number-text には数値を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -2579,8 +2579,8 @@ number-text の引数が不正です
 負の数は [G02103](#g02103)、整数でない数は [G02104](#g02104) である（[docs/adr/0102](adr/0102-natural-number-type.md)）。
 
 - メッセージ: `@number には整数を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -3972,8 +3972,8 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は糖衣構文の全体（開きの `##` から、閉じの `##` か中身の終わりまで）である。
 
 - メッセージ: `## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \## と書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
