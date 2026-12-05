@@ -73,8 +73,7 @@ tableCallDiagnostic sp args
 
 -- | Check each written table option independently of the path and the other options.
 tableLiteralDiagnostics :: TableKeywords -> [A.Located A.Argument] -> [Diagnostic]
-tableLiteralDiagnostics reading args =
-  concatMap writtenDiagnostic args
+tableLiteralDiagnostics reading = concatMap writtenDiagnostic
   where
     writtenDiagnostic (A.Located sp (A.Keyword (A.Located _ key) value))
       | Just t <- nameArg value,
