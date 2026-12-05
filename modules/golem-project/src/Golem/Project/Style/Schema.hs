@@ -30,7 +30,7 @@ styleSchema =
       ("character-styles", NNamed (Just CharStyles) charStyleNode),
       ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
       ("bibliography", BibParser.bibliographySchema),
-      ("separators", NNamed Nothing separatorNode),
+      ("separators", NNamed (Just Separators) separatorNode),
       ("headings", NNamed Nothing headingNode),
       ("composition", compositionNode),
       ("numbers", NTable [("vertical", enum verticalValues), ("ref-page", enum refPageValues)]),
@@ -59,7 +59,7 @@ styleSchema =
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
-      ("gradients", NNamed Nothing (NTable gradientFields)),
+      ("gradients", NNamed (Just Gradients) (NTable gradientFields)),
       -- the table styles (root ADR 0526)
       ("table-styles", NNamed (Just TableStyles) (NTable [(k, tableRuleNode) | k <- tableRuleKeys])),
       -- the outlines of figures (root ADR 0464)
