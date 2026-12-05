@@ -265,7 +265,7 @@ styleTests =
                   tables = [Block sp Nothing Nothing (TableBlock table {tableStyle = cellStyle}) | cellStyle <- [Nothing, Just "t"]]
                in Right (tables <> body, Map.empty, [])
             styleCtx = ctx {ctxPlugins = noPlugins {phBlocks = Map.singleton "box" hook}}
-            source = "@style quote\n  @box\n    本文\n"
+            source = "@style quote\n:::\n@box\n  本文\n:::\n"
         codes styleCtx source @?= []
         paragraphs styleCtx source @?= [(Just "quote", "本文")]
         [tableStyle t | TableBlock t <- resultBodies (evalResult styleCtx (src source))] @?= [Nothing, Just "t"],

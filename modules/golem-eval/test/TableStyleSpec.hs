@@ -68,7 +68,7 @@ tests =
         forM_ ["@style\n", "@style grid default\n", "@style name=grid\n", "@style [= \"grid\"]\n"] $ \attr ->
           run ctx (attr <> "| a |\n|---|\n| 1 |\n") @?= ([Nothing], ["G02319"]),
       testCase "root ADR 0542 I1: the former keyword is unknown in a manuscript" $
-        snd (run ctx "@table-style grid\n| a |\n|---|\n| b |\n") @?= ["G02011", "G02009"],
+        snd (run ctx "@table-style grid\n| a |\n|---|\n| b |\n") @?= ["G02009", "G02011"],
       testCase "root ADR 0526 I7: a table a filter returns with a name that is not there is G02318 for each, and has no name" $ do
         let named n = Block (mkSpan (FileId 1) 0 1) Nothing Nothing (TableBlock ((plainTable [AlignDefault] [[Text (mkSpan (FileId 1) 0 1) "a"]] []) {tableStyleName = Just n}))
             hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [named "none-such", named "grid", named "other"]), [])}

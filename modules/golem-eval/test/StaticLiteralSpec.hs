@@ -173,7 +173,7 @@ tests =
         runtimeCodes baseCtx paragraph @?= ["G02002", "G02047"]
         map (spanStart . diagSpan) (staticFor baseCtx paragraph) @?= [15],
       testCase "root ADR 0573 I2: the written and evaluated checks of a table style use the table namespace" $ do
-        let table styleName = "@style " <> styleName <> "\n| a |\n| --- |\n| b |\n"
+        let table styleName = "@style " <> styleName <> "\n| a |\n|---|\n| b |\n"
             bad = table "\"body\""
         staticCodes baseCtx bad @?= ["G02318"]
         runtimeCodes baseCtx bad @?= ["G02318"]
