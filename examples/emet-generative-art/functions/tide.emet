@@ -2,12 +2,6 @@
 -- All variation is keyed by the edition seed, layer number, and channel.
 import "functions/shape.emet"
 
-pub fn edition :: Int
-edition = 571
-
-pub block poster :: Layout.Drawing
-poster = plate "Layered green and ochre contours of an ocean current beneath a vermilion sun." (tidal edition)
-
 pub tidal :: Int -> List Layout.Item
 tidal seed =
   [background "ink-11292d"] ++ surveyGrid

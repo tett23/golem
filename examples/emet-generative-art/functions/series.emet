@@ -1,0 +1,317 @@
+import "functions/shape.emet"
+
+pub block "silver-thread-01" silverThread01 :: String -> Layout.Drawing
+silverThread01 alt = silverThread 1 alt
+
+pub block "silver-thread-02" silverThread02 :: String -> Layout.Drawing
+silverThread02 alt = silverThread 2 alt
+
+pub block "silver-thread-03" silverThread03 :: String -> Layout.Drawing
+silverThread03 alt = silverThread 3 alt
+
+pub block "silver-thread-04" silverThread04 :: String -> Layout.Drawing
+silverThread04 alt = silverThread 4 alt
+
+pub block "silver-thread-05" silverThread05 :: String -> Layout.Drawing
+silverThread05 alt = silverThread 5 alt
+
+pub block "silver-thread-06" silverThread06 :: String -> Layout.Drawing
+silverThread06 alt = silverThread 6 alt
+
+pub block "silver-thread-07" silverThread07 :: String -> Layout.Drawing
+silverThread07 alt = silverThread 7 alt
+
+pub block "silver-thread-08" silverThread08 :: String -> Layout.Drawing
+silverThread08 alt = silverThread 8 alt
+
+pub block "silver-thread-09" silverThread09 :: String -> Layout.Drawing
+silverThread09 alt = silverThread 9 alt
+
+pub block "silver-thread-10" silverThread10 :: String -> Layout.Drawing
+silverThread10 alt = silverThread 10 alt
+
+silverThread :: Int -> String -> Layout.Drawing
+silverThread variant alt = plate alt ([background "ink-ffffff", frame] ++ List.map (thread variant) (List.range 0 72))
+
+-- Compensate for plateScale so the placed stroke is variant / 1000 pt.
+thread :: Int -> Int -> Layout.Item
+thread variant n =
+  line "ink-000000" (variant * 635 / 516000) [m 49 (128 + 6 * n),
+    c (100 + 2 * n) (119 + (31 * n + 29 * variant) % 155) 246 (535 - 5 * n) 300 (210 + 4 * n),
+    c 367 (348 + 3 * n) (508 - n) (142 + (19 * n + 31 * variant) % 152) 551 (558 - 6 * n)]
+
+frame :: Layout.Item
+frame = line "ink-000000" 0.45 [m 36 112, l 564 112, l 564 578, l 36 578, Layout.ClosePath,
+  m 36 93, l 126 93, m 474 597, l 564 597]
+
+pub block "tidal-echo-01" tidalEcho01 :: String -> Layout.Drawing
+tidalEcho01 alt = tidalEcho 1 alt
+
+pub block "tidal-echo-02" tidalEcho02 :: String -> Layout.Drawing
+tidalEcho02 alt = tidalEcho 2 alt
+
+pub block "tidal-echo-03" tidalEcho03 :: String -> Layout.Drawing
+tidalEcho03 alt = tidalEcho 3 alt
+
+pub block "tidal-echo-04" tidalEcho04 :: String -> Layout.Drawing
+tidalEcho04 alt = tidalEcho 4 alt
+
+pub block "tidal-echo-05" tidalEcho05 :: String -> Layout.Drawing
+tidalEcho05 alt = tidalEcho 5 alt
+
+pub block "tidal-echo-06" tidalEcho06 :: String -> Layout.Drawing
+tidalEcho06 alt = tidalEcho 6 alt
+
+pub block "tidal-echo-07" tidalEcho07 :: String -> Layout.Drawing
+tidalEcho07 alt = tidalEcho 7 alt
+
+pub block "tidal-echo-08" tidalEcho08 :: String -> Layout.Drawing
+tidalEcho08 alt = tidalEcho 8 alt
+
+pub block "tidal-echo-09" tidalEcho09 :: String -> Layout.Drawing
+tidalEcho09 alt = tidalEcho 9 alt
+
+pub block "tidal-echo-10" tidalEcho10 :: String -> Layout.Drawing
+tidalEcho10 alt = tidalEcho 10 alt
+
+tidalEcho :: Int -> String -> Layout.Drawing
+tidalEcho variant alt = plate alt (background "ink-11292d" : List.map (echo variant) (List.range 0 57))
+
+echo :: Int -> Int -> Layout.Item
+echo variant n =
+  line (n % 9 == 0 ? "ink-e6be83" : "ink-6ea690") (n % 9 == 0 ? 1.8 : 0.55) [m 40 (124 + 8 * n),
+    c 167 (40 + 8 * n + drift variant n 105) 228 (230 + 7 * n) 299 (119 + 8 * n),
+    c 368 (30 + 8 * n) 476 (212 + 7 * n - drift n variant 107) 560 (140 + 7 * n)]
+
+pub block "orbital-drift-01" orbitalDrift01 :: String -> Layout.Drawing
+orbitalDrift01 alt = orbitalDrift 1 alt
+
+pub block "orbital-drift-02" orbitalDrift02 :: String -> Layout.Drawing
+orbitalDrift02 alt = orbitalDrift 2 alt
+
+pub block "orbital-drift-03" orbitalDrift03 :: String -> Layout.Drawing
+orbitalDrift03 alt = orbitalDrift 3 alt
+
+pub block "orbital-drift-04" orbitalDrift04 :: String -> Layout.Drawing
+orbitalDrift04 alt = orbitalDrift 4 alt
+
+pub block "orbital-drift-05" orbitalDrift05 :: String -> Layout.Drawing
+orbitalDrift05 alt = orbitalDrift 5 alt
+
+pub block "orbital-drift-06" orbitalDrift06 :: String -> Layout.Drawing
+orbitalDrift06 alt = orbitalDrift 6 alt
+
+pub block "orbital-drift-07" orbitalDrift07 :: String -> Layout.Drawing
+orbitalDrift07 alt = orbitalDrift 7 alt
+
+pub block "orbital-drift-08" orbitalDrift08 :: String -> Layout.Drawing
+orbitalDrift08 alt = orbitalDrift 8 alt
+
+pub block "orbital-drift-09" orbitalDrift09 :: String -> Layout.Drawing
+orbitalDrift09 alt = orbitalDrift 9 alt
+
+pub block "orbital-drift-10" orbitalDrift10 :: String -> Layout.Drawing
+orbitalDrift10 alt = orbitalDrift 10 alt
+
+orbitalDrift :: Int -> String -> Layout.Drawing
+orbitalDrift variant alt = plate alt ([background "ink-171326", disc "ink-e6be83" 300 345 6] ++ List.map (orbit variant) (List.range 0 42))
+
+orbit :: Int -> Int -> Layout.Item
+orbit variant n =
+  turn (variant * 11 + n * (4 + variant % 6)) 300 345 [line (n % 6 == 0 ? "ink-eba775" : "ink-9d799d") 0.9
+    [m (77 + n) (345 - 2 * n), c 182 (91 + 3 * n) 447 (247 + n) (523 - n) (345 + 2 * n),
+     c 430 (600 - 4 * n) 169 (442 - n) (77 + n) (345 - 2 * n), Layout.ClosePath]]
+
+pub block "folded-light-01" foldedLight01 :: String -> Layout.Drawing
+foldedLight01 alt = foldedLight 1 alt
+
+pub block "folded-light-02" foldedLight02 :: String -> Layout.Drawing
+foldedLight02 alt = foldedLight 2 alt
+
+pub block "folded-light-03" foldedLight03 :: String -> Layout.Drawing
+foldedLight03 alt = foldedLight 3 alt
+
+pub block "folded-light-04" foldedLight04 :: String -> Layout.Drawing
+foldedLight04 alt = foldedLight 4 alt
+
+pub block "folded-light-05" foldedLight05 :: String -> Layout.Drawing
+foldedLight05 alt = foldedLight 5 alt
+
+pub block "folded-light-06" foldedLight06 :: String -> Layout.Drawing
+foldedLight06 alt = foldedLight 6 alt
+
+pub block "folded-light-07" foldedLight07 :: String -> Layout.Drawing
+foldedLight07 alt = foldedLight 7 alt
+
+pub block "folded-light-08" foldedLight08 :: String -> Layout.Drawing
+foldedLight08 alt = foldedLight 8 alt
+
+pub block "folded-light-09" foldedLight09 :: String -> Layout.Drawing
+foldedLight09 alt = foldedLight 9 alt
+
+pub block "folded-light-10" foldedLight10 :: String -> Layout.Drawing
+foldedLight10 alt = foldedLight 10 alt
+
+foldedLight :: Int -> String -> Layout.Drawing
+foldedLight variant alt = plate alt (background "ink-efeee8" : List.map (foldBand variant) (List.range 0 31))
+
+foldBand :: Int -> Int -> Layout.Item
+foldBand variant n =
+  filled (n % 4 == 0 ? "ink-8b624b" : n % 3 == 0 ? "ink-d8a786" : "ink-3d595c") [m (52 + 4 * n) (109 + 13 * n), c 225 (80 + 13 * n) (373 - n) (206 + 7 * n - variant * 7) 547 (199 + 11 * n),
+     l 547 (203 + 11 * n), c (373 - n) (254 + 7 * n - variant * 7) 225 (86 + 13 * n) (52 + 4 * n) (116 + 13 * n), Layout.ClosePath]
+
+pub block "woven-crossing-01" wovenCrossing01 :: String -> Layout.Drawing
+wovenCrossing01 alt = wovenCrossing 1 alt
+
+pub block "woven-crossing-02" wovenCrossing02 :: String -> Layout.Drawing
+wovenCrossing02 alt = wovenCrossing 2 alt
+
+pub block "woven-crossing-03" wovenCrossing03 :: String -> Layout.Drawing
+wovenCrossing03 alt = wovenCrossing 3 alt
+
+pub block "woven-crossing-04" wovenCrossing04 :: String -> Layout.Drawing
+wovenCrossing04 alt = wovenCrossing 4 alt
+
+pub block "woven-crossing-05" wovenCrossing05 :: String -> Layout.Drawing
+wovenCrossing05 alt = wovenCrossing 5 alt
+
+pub block "woven-crossing-06" wovenCrossing06 :: String -> Layout.Drawing
+wovenCrossing06 alt = wovenCrossing 6 alt
+
+pub block "woven-crossing-07" wovenCrossing07 :: String -> Layout.Drawing
+wovenCrossing07 alt = wovenCrossing 7 alt
+
+pub block "woven-crossing-08" wovenCrossing08 :: String -> Layout.Drawing
+wovenCrossing08 alt = wovenCrossing 8 alt
+
+pub block "woven-crossing-09" wovenCrossing09 :: String -> Layout.Drawing
+wovenCrossing09 alt = wovenCrossing 9 alt
+
+pub block "woven-crossing-10" wovenCrossing10 :: String -> Layout.Drawing
+wovenCrossing10 alt = wovenCrossing 10 alt
+
+wovenCrossing :: Int -> String -> Layout.Drawing
+wovenCrossing variant alt = plate alt (background "ink-f5eadc" : List.map (crossing variant) (List.range 0 71))
+
+crossing :: Int -> Int -> Layout.Item
+crossing variant n =
+  turn (n % 2 == 0 ? 0 : 90) 300 345 [line (n % 2 == 0 ? "ink-4d3a86" : "ink-cf6240") 0.9
+    [m 71 (127 + 6 * n), c 216 (83 + 6 * n + drift variant n 95) 396 (260 + 4 * n) 529 (558 - 6 * n)]]
+
+pub block "seed-rain-01" seedRain01 :: String -> Layout.Drawing
+seedRain01 alt = seedRain 1 alt
+
+pub block "seed-rain-02" seedRain02 :: String -> Layout.Drawing
+seedRain02 alt = seedRain 2 alt
+
+pub block "seed-rain-03" seedRain03 :: String -> Layout.Drawing
+seedRain03 alt = seedRain 3 alt
+
+pub block "seed-rain-04" seedRain04 :: String -> Layout.Drawing
+seedRain04 alt = seedRain 4 alt
+
+pub block "seed-rain-05" seedRain05 :: String -> Layout.Drawing
+seedRain05 alt = seedRain 5 alt
+
+pub block "seed-rain-06" seedRain06 :: String -> Layout.Drawing
+seedRain06 alt = seedRain 6 alt
+
+pub block "seed-rain-07" seedRain07 :: String -> Layout.Drawing
+seedRain07 alt = seedRain 7 alt
+
+pub block "seed-rain-08" seedRain08 :: String -> Layout.Drawing
+seedRain08 alt = seedRain 8 alt
+
+pub block "seed-rain-09" seedRain09 :: String -> Layout.Drawing
+seedRain09 alt = seedRain 9 alt
+
+pub block "seed-rain-10" seedRain10 :: String -> Layout.Drawing
+seedRain10 alt = seedRain 10 alt
+
+seedRain :: Int -> String -> Layout.Drawing
+seedRain variant alt = plate alt (background "ink-e1e9da" : List.map (seedMark variant) (List.range 0 211))
+
+seedMark :: Int -> Int -> Layout.Item
+seedMark variant n =
+  disc (n % 11 == 0 ? "ink-cf6240" : "ink-397062") (64 + drift (variant * 7 + 1) n 472) (96 + drift n (variant * 13 + 5) 498) ((3 + drift variant n 22) / 5)
+
+pub block "hinged-tiles-01" hingedTiles01 :: String -> Layout.Drawing
+hingedTiles01 alt = hingedTiles 1 alt
+
+pub block "hinged-tiles-02" hingedTiles02 :: String -> Layout.Drawing
+hingedTiles02 alt = hingedTiles 2 alt
+
+pub block "hinged-tiles-03" hingedTiles03 :: String -> Layout.Drawing
+hingedTiles03 alt = hingedTiles 3 alt
+
+pub block "hinged-tiles-04" hingedTiles04 :: String -> Layout.Drawing
+hingedTiles04 alt = hingedTiles 4 alt
+
+pub block "hinged-tiles-05" hingedTiles05 :: String -> Layout.Drawing
+hingedTiles05 alt = hingedTiles 5 alt
+
+pub block "hinged-tiles-06" hingedTiles06 :: String -> Layout.Drawing
+hingedTiles06 alt = hingedTiles 6 alt
+
+pub block "hinged-tiles-07" hingedTiles07 :: String -> Layout.Drawing
+hingedTiles07 alt = hingedTiles 7 alt
+
+pub block "hinged-tiles-08" hingedTiles08 :: String -> Layout.Drawing
+hingedTiles08 alt = hingedTiles 8 alt
+
+pub block "hinged-tiles-09" hingedTiles09 :: String -> Layout.Drawing
+hingedTiles09 alt = hingedTiles 9 alt
+
+pub block "hinged-tiles-10" hingedTiles10 :: String -> Layout.Drawing
+hingedTiles10 alt = hingedTiles 10 alt
+
+hingedTiles :: Int -> String -> Layout.Drawing
+hingedTiles variant alt = plate alt (background "ink-212e45" : List.map (hinge variant) (List.range 0 47))
+
+hinge :: Int -> Int -> Layout.Item
+hinge variant n =
+  move (48 + n % 6 * 85) (61 + div n 6 * 72) [turn (drift variant n 92 - 46) 38 30
+    [box (n % 3 == 0 ? "ink-e6be83" : "ink-76bbcc") 9 9 58 42,
+     line "ink-24365e" 1.3 [m 9 51, l 67 9], disc "ink-24365e" 38 30 3]]
+
+pub block "petal-compass-01" petalCompass01 :: String -> Layout.Drawing
+petalCompass01 alt = petalCompass 1 alt
+
+pub block "petal-compass-02" petalCompass02 :: String -> Layout.Drawing
+petalCompass02 alt = petalCompass 2 alt
+
+pub block "petal-compass-03" petalCompass03 :: String -> Layout.Drawing
+petalCompass03 alt = petalCompass 3 alt
+
+pub block "petal-compass-04" petalCompass04 :: String -> Layout.Drawing
+petalCompass04 alt = petalCompass 4 alt
+
+pub block "petal-compass-05" petalCompass05 :: String -> Layout.Drawing
+petalCompass05 alt = petalCompass 5 alt
+
+pub block "petal-compass-06" petalCompass06 :: String -> Layout.Drawing
+petalCompass06 alt = petalCompass 6 alt
+
+pub block "petal-compass-07" petalCompass07 :: String -> Layout.Drawing
+petalCompass07 alt = petalCompass 7 alt
+
+pub block "petal-compass-08" petalCompass08 :: String -> Layout.Drawing
+petalCompass08 alt = petalCompass 8 alt
+
+pub block "petal-compass-09" petalCompass09 :: String -> Layout.Drawing
+petalCompass09 alt = petalCompass 9 alt
+
+pub block "petal-compass-10" petalCompass10 :: String -> Layout.Drawing
+petalCompass10 alt = petalCompass 10 alt
+
+petalCompass :: Int -> String -> Layout.Drawing
+petalCompass variant alt = plate alt ([background "ink-0b253a", ring "ink-789687" 0.7 300 345 251] ++ List.map (compassPetal variant) (List.range 0 35) ++ [disc "ink-eba775" 300 345 9])
+
+compassPetal :: Int -> Int -> Layout.Item
+compassPetal variant n =
+  turn (10 * n) 300 345 [line (n % 5 == 0 ? "ink-f2c674" : "ink-7db8e0") 0.93
+    [m 300 345, c 201 (222 - drift variant n 72) 328 (123 + variant * 4) 300 (99 + drift n variant 104),
+     c 383 (148 + drift variant n 96) 396 299 300 345, Layout.ClosePath]]
+
+drift :: Int -> Int -> Int -> Int
+drift a b modulus = (((a + 13) * (b + 31) * 29 + 31 * a + 71 * b) % 997) % modulus
