@@ -48,6 +48,7 @@ module Golem.Pdf.Writer
     writePdf,
     writePdfWith,
     writePdfWithImageDigests,
+    writePdfFileWithImageDigests,
     parPages,
     pageStream,
     markBuilder,
@@ -61,6 +62,7 @@ module Golem.Pdf.Writer
   )
 where
 
+import Control.Monad (foldM)
 import Data.Bits ((.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -93,6 +95,7 @@ import Golem.Pdf.Srgb (srgbProfile)
 import Golem.Pdf.Structure
 import Golem.Pdf.X4
 import Golem.Syntax.Text (tshow)
+import System.IO (IOMode (WriteMode), hTell, withBinaryFile)
 import Text.Printf (printf)
 
 type GlyphId = Int
@@ -636,9 +639,25 @@ writePdfWith strategy = serializePdf . documentObjectsWith strategy
 
 -- | References with the same source SHA-256 use the first referenced image.
 writePdfWithImageDigests :: Map ImageRef ByteString -> Document -> ByteString
-writePdfWithImageDigests digests
-  | Map.null digests = writePdf
-  | otherwise = serializePdf . documentObjectsWithImages parPages digests
+writePdfWithImageDigests digests = serializePdf . documentObjectsWithImages parPages digests
+
+-- | Write each object directly to disk and use its file position in the cross-reference table.
+writePdfFileWithImageDigests :: Map ImageRef ByteString -> Document -> FilePath -> IO ()
+writePdfFileWithImageDigests digests doc path =
+  let PdfObjects version objects trailerDict = documentObjectsWithImages parPages digests doc
+   in withBinaryFile path WriteMode $ \handle -> do
+        B.hPutBuilder handle (pdfHeader (TE.encodeUtf8 version))
+        reversedOffsets <-
+          foldM
+            ( \offsets (n, obj) -> do
+                offset <- fromIntegral <$> hTell handle
+                B.hPutBuilder handle (pdfObject n obj)
+                pure (offset : offsets)
+            )
+            []
+            (zip [1 ..] objects)
+        xrefAt <- fromIntegral <$> hTell handle
+        B.hPutBuilder handle (pdfEnd (reverse reversedOffsets) xrefAt trailerDict)
 
 {- | Every element of a list sparked to weak head normal form, then each
 waited for in order, and the list itself (parList rseq of the parallel
@@ -652,24 +671,30 @@ parPages xs = foldr par () xs `pseq` foldr pseq () xs `pseq` xs
 -- | The header, the objects, a classic xref table and the trailer.
 serializePdf :: PdfObjects -> ByteString
 serializePdf (PdfObjects version objects trailerDict) =
-  let header = "%PDF-" <> B.byteString (TE.encodeUtf8 version) <> "\n%" <> B.word8 0xE2 <> B.word8 0xE3 <> B.word8 0xCF <> B.word8 0xD3 <> "\n"
-      headerLen = 12 + BS.length (TE.encodeUtf8 version)
-      bodies = [BL.toStrict (B.toLazyByteString (B.intDec n <> " 0 obj\n" <> serialize o <> "\nendobj\n")) | (n, o) <- zip [1 :: Int ..] objects]
+  let versionBytes = TE.encodeUtf8 version
+      headerLen = 12 + BS.length versionBytes
+      bodies = [BL.toStrict (B.toLazyByteString (pdfObject n obj)) | (n, obj) <- zip [1 ..] objects]
       offsets = scanl (+) headerLen (map BS.length bodies)
-      xrefAt = last offsets
-      size = length objects + 1
-      xref =
-        "xref\n0 "
-          <> B.intDec size
-          <> "\n0000000000 65535 f \n"
-          <> mconcat [decimal10 o <> " 00000 n \n" | o <- init offsets]
-      trailer =
-        "trailer\n"
-          <> serialize trailerDict
-          <> "\nstartxref\n"
-          <> B.intDec xrefAt
-          <> "\n%%EOF\n"
-   in BL.toStrict (B.toLazyByteString (header <> mconcat (map B.byteString bodies) <> xref <> trailer))
+   in BL.toStrict (B.toLazyByteString (pdfHeader versionBytes <> mconcat (map B.byteString bodies) <> pdfEnd (init offsets) (last offsets) trailerDict))
+
+pdfHeader :: ByteString -> B.Builder
+pdfHeader version =
+  "%PDF-" <> B.byteString version <> "\n%" <> B.word8 0xE2 <> B.word8 0xE3 <> B.word8 0xCF <> B.word8 0xD3 <> "\n"
+
+pdfObject :: Int -> Obj -> B.Builder
+pdfObject n obj = B.intDec n <> " 0 obj\n" <> serialize obj <> "\nendobj\n"
+
+pdfEnd :: [Int] -> Int -> Obj -> B.Builder
+pdfEnd offsets xrefAt trailerDict =
+  "xref\n0 "
+    <> B.intDec (length offsets + 1)
+    <> "\n0000000000 65535 f \n"
+    <> mconcat [decimal10 offset <> " 00000 n \n" | offset <- offsets]
+    <> "trailer\n"
+    <> serialize trailerDict
+    <> "\nstartxref\n"
+    <> B.intDec xrefAt
+    <> "\n%%EOF\n"
 
 {- | The objects of the document. Objects are numbered: catalog, page tree,
 each page (with its content), fonts and images in order of first
