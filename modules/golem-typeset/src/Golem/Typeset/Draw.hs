@@ -627,11 +627,12 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
             deFrameImageRefs = Map.fromList frameRasters
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
+      hideSites = concatMap (pageHideCommands . docBlocks) (bookDocs (piBook inp))
       drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
-      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
+      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), not (T.null (pfSource pf)), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
       formIdentity k@(source, page) = maybe (Left k) (Right . (,page)) (Map.lookup source (plFigureDigests layout))
       formKeys = nubOrdOn (formIdentity . fst) formSources
       -- the images of the frames in the order of the pages (root ADR 0527)
@@ -791,7 +792,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
+   in (used, [diagnostic "G07166" Error sp "黒塗りの描画位置を確認できません。PDF は更新されません" | (sp, _) <- hideSites] <> privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -1622,6 +1623,13 @@ drawLineAt env (x0, y0) sl =
                 -- the empty box of an [aki] draws nothing (golem-layout ADR 0012)
                 KindAki -> ([], [])
                 KindKern -> ([], [])
+                KindHide ->
+                  let (x, y) = origin off
+                      centre = Sp (unSp size `div` 2)
+                      rect
+                        | vertical = Rect (x - centre) (y - w) size w
+                        | otherwise = Rect x (y - zwToSp size (1 - baselineRatio)) w size
+                   in whole ([hideRule rect], [])
                 -- a run of full-width dashes: one line from end to end of its box (docs/adr ADR 0172)
                 KindDashes -> whole (usesOf (whoOf V.PartBase c) look (dashesAt env look vertical (origin off) (bcText c)))
                 _ ->
@@ -2486,6 +2494,7 @@ image of its first part; a part after the first is an artifact (root ADR
 0509).
 -}
 figureMark :: DrawEnv -> Int -> Rect -> PlacedFigure -> P.Content
+figureMark _ _ r pf | T.null (pfSource pf) = P.Tagged (P.LeafId (figureSite (pfUnit pf) <> [0])) [hideRule r]
 figureMark env fid r pf = case pfPart pf of
   Nothing -> P.Tagged leaf [image fid r]
   Just fp ->
@@ -2531,3 +2540,6 @@ groupWhen same = foldr step []
     step x = \case
       (g@(y : _) : gs) | same x y -> (x : g) : gs
       gs -> [x] : gs
+
+hideRule :: Rect -> P.Mark
+hideRule rect = P.Saved [P.SetColor (P.Swatch 0 0 0 100), P.Rule rect]

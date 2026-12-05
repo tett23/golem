@@ -667,6 +667,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       (_, ForcedBreak _) -> 0
       (_, PageControl _) -> 0
       (_, MasterBlock _) -> 0
+      (_, HidePage {}) -> 0
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
       _ -> max (spaceOf psSpaceAfter psSpaceAfterDim a) (spaceOf psSpaceBefore psSpaceBeforeDim b)
@@ -678,6 +679,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     before prev b = case blockBody b of
       PageControl _ -> prev
       MasterBlock _ -> prev
+      HidePage {} -> prev
       _ -> Just b
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
@@ -723,6 +725,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             -- always in the paragraph style code (golem-driver ADR 0017)
             CodeBlock code -> (n, [unit (UCode 0 code) lbl [] (codeLook style geom) (paraSizeSource style (Just "code"))])
             FigureBlock fig -> (n, [plainUnit (UFigure fig) lbl []])
+            HideBlock w h -> (n, [plainUnit (UHide w h) Nothing []])
+            HidePage {} -> (n, [])
             -- S1 has dropped the index marks and channel items of the title (docs/adr/0145)
             -- each entry a paragraph of the style toc-<l> of its level (docs/adr/0264); its reserve is filled by flowUnits
             ChannelOutput (TocOutput depth) ->
@@ -1169,6 +1173,7 @@ numberOther fe cu nb (i, u)
     Map.member (i + 1) (cuBesides cu) =
       nb -- included in the figure's side job
   | otherwise = case uKind u of
+      UHide width height -> numberHide fe u width height nb
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
       UGap n -> nb {nuFlow = nuFlow nb <> [FSpace n]}
       UCode {} -> maybe nb (\cb -> numberCode (pgLinePitch (feGeom fe)) u cb nb) (Map.lookup i (cuCodeBlocks cu))
@@ -1188,6 +1193,27 @@ numberOther fe cu nb (i, u)
       UHeldNeedLines {} -> nb
       UMaster k -> nb {nuFlow = nuFlow nb <> [FMaster k]}
       _ -> numberText fe (partsAround cu i u) u (cuSingles cu Map.! i) nb
+
+numberHide :: FlowEnv -> Unit -> Maybe AkiAmount -> AkiAmount -> Numbered -> Numbered
+numberHide fe u width height nb =
+  let geom = feGeom fe
+      measure = feMeasure fe
+      amount (AkiZw r) = L.zwToSp (lkSize (uLook u)) r
+      amount (AkiAbs x) = x
+      w = maybe measure amount width
+      h = amount height
+      ident = nuNext nb
+      pitch = pgLinePitch geom
+      rows = fromInteger ((unSp h + unSp pitch - 1) `div` unSp pitch)
+      -- The rectangle is painted directly. The empty content carries no image resource.
+      content = P.SvgFigure (P.Drawing (1, 1) [] [])
+      placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing
+   in nb
+        { nuNext = ident + 1,
+          nuFlow = nuFlow nb <> [FFigure ident h [] []],
+          nuFigures = Map.insert ident placed (nuFigures nb),
+          nuErrors = nuErrors nb <> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
+        }
 
 {- | Numbers a figure; a wrapped figure with the lines beside it, and the
 rest of a paragraph cut short continues after it.
@@ -1521,6 +1547,7 @@ buildFlow inp geom fonts images prev assumed = do
         _ -> False
       isFigure u = case uKind u of
         UFigure _ -> True
+        UHide {} -> True
         _ -> False
       isTable u = case uKind u of
         UTable {} -> True

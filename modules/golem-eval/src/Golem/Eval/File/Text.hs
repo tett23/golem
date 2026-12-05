@@ -57,6 +57,8 @@ unwritableText = concatMap blockDiags . docBlocks
       FrameBlock _ bs -> concatMap blockDiags bs
       PathBlock _ -> []
       MasterBlock _ -> []
+      HideBlock {} -> []
+      HidePage {} -> []
     inlines :: [InlineF r] -> [Diagnostic]
     inlines = concatMap inline
     inline :: InlineF r -> [Diagnostic]

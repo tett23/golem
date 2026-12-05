@@ -244,6 +244,8 @@ blockKind (Block _ _ _ body) = case body of
   PathBlock _ -> []
   -- a master page takes no room in the flow (root ADR 0530)
   MasterBlock _ -> []
+  HideBlock {} -> []
+  HidePage {} -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 

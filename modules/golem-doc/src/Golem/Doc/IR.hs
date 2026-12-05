@@ -56,6 +56,7 @@ module Golem.Doc.IR
     InlineF (..),
     splitInitialText,
     AkiAmount (..),
+    pageHideCommands,
     akiAbsolute,
     akiAbsoluteSp,
     Inline,
@@ -181,6 +182,10 @@ data BlockBody
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
     MasterBlock !Text
+  | -- | A black rectangle in the flow, with no retained source content.
+    HideBlock !(Maybe AkiAmount) !AkiAmount
+  | -- | A rectangle on a physical PDF page, from the top-left of the trim.
+    HidePage !Int !Sp !Sp !Sp !Sp
   deriving stock (Eq, Show)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
@@ -563,6 +568,8 @@ data InlineF r
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
     Distribute !SrcSpan !AkiAmount [InlineF r]
+  | -- | A fixed black rectangle in place of concealed source text.
+    HideInline !SrcSpan !AkiAmount
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -885,6 +892,7 @@ noRuby = \case
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   FontFallback s roles xs -> FontFallback s roles <$> traverse noRuby xs
   Fill s -> Just (Fill s)
+  HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
@@ -1007,3 +1015,16 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       let (left, first, rest) = cut n ys
           (left', more, after) = cut left xs
        in (left', [wrap first | not (null first)] <> more, [wrap rest | not (null rest)] <> after)
+
+-- | Page-coordinate directives of a document, including directives in nested blocks.
+pageHideCommands :: [Block] -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
+pageHideCommands = concatMap gather
+  where
+    gather (Block sp _ _ body) = case body of
+      HidePage p x y w h -> [(sp, (p, x, y, w, h))]
+      BulletList items -> concatMap (pageHideCommands . itemBlocks) items
+      OrderedList items -> concatMap (pageHideCommands . itemBlocks) items
+      DefList groups -> concat [pageHideCommands bs | DefGroup _ parts <- groups, bs <- parts]
+      FrameBlock _ bs -> pageHideCommands bs
+      FigureBlock fig -> pageHideCommands (figCaption fig)
+      _ -> []

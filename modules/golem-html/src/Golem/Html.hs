@@ -1036,6 +1036,9 @@ blockHtml c (Block sp lbl blang body) = case body of
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
+  HidePage {} -> []
+  HideBlock w h ->
+    [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1613,6 +1616,8 @@ inlineBody c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- one space: the line is not aligned inside (root ADR 0491)
   Fill _ -> [textOf " "]
+  HideInline _ w ->
+    [el "span" [("role", "img"), ("aria-label", "黒塗り"), ("style", "display:inline-block;background:black;inline-size:" <> akiLength w <> ";block-size:1em")] []]
   {- a block in the line as wide as written, the phrase spread over it,
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]

@@ -118,6 +118,19 @@ bodyT = \case
   PathBlock (PathDeclared (PathDecl d u x st)) -> tagged 17 [text d, text u, text x, opt text st]
   PathBlock (PathPainted (PathDecl d u x st) g) -> tagged 17 [text d, text u, text x, opt text st, text g]
   MasterBlock name -> tagged 18 [text name]
+  HideBlock w h -> tagged 22 [opt hideSizeT w, hideSizeT h]
+  HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
+
+hideSizeT :: AkiAmount -> Term
+hideSizeT (AkiZw r) = tagged 0 [rationalTerm r]
+hideSizeT (AkiAbs x) = tagged 1 [int (unSp x)]
+
+termHideSize :: Term -> D AkiAmount
+termHideSize t =
+  asList t >>= \case
+    [tag, value] | Right 0 <- asIntI tag -> AkiZw <$> asRational value
+    [tag, value] | Right 1 <- asIntI tag -> AkiAbs . Sp <$> asInt value
+    _ -> bad "黒塗りの寸法"
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
 before the ADR; with keys, the name and the keys in the order of their
@@ -217,6 +230,7 @@ inlineT rt = \case
   Aki s (AkiAbs x) -> tagged 18 [spanT s, TNull, int (unSp x)]
   -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
   Fill s -> tagged 29 [spanT s]
+  HideInline s w -> tagged 48 [spanT s, hideSizeT w]
   Kern s q -> tagged 31 [spanT s, rationalTerm q]
   VariationGlyph s b v fallback -> tagged 32 ([spanT s, text (T.singleton b), text (T.singleton v)] <> foldMap (pure . text) fallback)
   DirectCid s (nsp, n) role collection fallback ->
@@ -468,6 +482,9 @@ termBody t =
         17 | [d, u, x, st] <- fs -> PathBlock . PathDeclared <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st)
         17 | [d, u, x, st, g] <- fs -> PathBlock <$> (PathPainted <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st) <*> asText g)
         18 | [name] <- fs -> MasterBlock <$> asText name
+        22 | [w, h] <- fs -> HideBlock <$> asOpt termHideSize w <*> termHideSize h
+        23 | [page, x, y, w, h] <- fs -> HidePage <$> asIntI page <*> spValue x <*> spValue y <*> spValue w <*> spValue h
+          where spValue = fmap Sp . asInt
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"
@@ -640,6 +657,7 @@ termInline rd t =
         (18, [TNull, x]) -> Aki s . AkiAbs . Sp . toInteger <$> asNatural x
         -- [fill] and [distribute] (root ADR 0491): the width of a distribute as the amount of an aki
         (29, []) -> Right (Fill s)
+        (48, [w]) -> HideInline s <$> termHideSize w
         (31, [q]) -> Kern s <$> asRational q
         (32, [b, v]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> pure Nothing
         (32, [b, v, alt]) -> VariationGlyph s <$> asScalar b <*> asScalar v <*> (Just <$> asText alt)

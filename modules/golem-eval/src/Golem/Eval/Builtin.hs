@@ -83,6 +83,7 @@ data BuiltinInline
     BFill
   | -- | a phrase spread evenly over a width (root ADR 0491)
     BDistribute
+  | BHide
   | BIvs
   | BCid
   | BOtFeatures
@@ -129,6 +130,7 @@ builtinName = \case
   BShy -> "shy"
   BFill -> "fill"
   BDistribute -> "distribute"
+  BHide -> "hide"
 
 -- | The command of a name, the inverse of 'builtinName'.
 parseBuiltin :: Text -> Maybe BuiltinInline
@@ -253,6 +255,7 @@ inlineSignature = \case
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
+  BHide -> signature none ["width"] OneSlot
   BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
     signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
@@ -373,7 +376,8 @@ fixedBlockCommands =
     "column-widths",
     -- root ADR 0526
     -- root ADR 0438
-    "frame"
+    "frame",
+    "hide"
   ]
 
 -- | The source-level signatures of block commands (root ADR 0515).
@@ -421,6 +425,7 @@ blockSignatures =
       ("caption", required "caption"),
       ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
       ("table-style", required "name"),
+      ("hide", body noArguments ["page", "x", "y", "width", "height"]),
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
