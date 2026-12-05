@@ -229,6 +229,20 @@ tests =
           forM_ [(tableAt, "table-styles.shared", 14), (lineAt, "line-styles.shared", 13)] $ \(cursor, key, inner) -> do
             let named = offsetIn styleText key inner
             map (\l -> locPath l == "style.toml" && locStart l <= named && named < locEnd l) (definition ws "a.gm" cursor) @?= [True],
+      testCase "root ADR 0583 I2, A2: a local gradient Symbol has file-scoped navigation and rename" $ do
+        let styleText = "[color.swatches.red]\ncmyk = [0,100,100,0]\n[color.swatches.blue]\ncmyk = [100,100,0,0]\n"
+            src =
+              "@style-def gradient :dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\"\n"
+                <> "@set paint = PathFill.Gradient(:dusk)\n"
+                <> "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=[= paint]\n"
+            declaration = offsetIn src "gradient :dusk" 10
+            reference = offsetIn src "(:dusk)" 2
+            location start = Location "a.gm" start (start + 4)
+        withFrameProject styleText src $ \ws -> do
+          definition ws "a.gm" reference @?= [location declaration]
+          hover ws "a.gm" reference @?= Just "dusk :: グラデーション"
+          references ws "a.gm" reference @?= [location declaration, location reference]
+          renameAt ws Nothing Nothing "a.gm" reference "dawn" @?= Right [(location declaration, "dawn"), (location reference, "dawn")],
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"

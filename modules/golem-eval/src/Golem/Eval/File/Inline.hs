@@ -39,6 +39,8 @@ module Golem.Eval.File.Inline
     codeSlots,
     argText,
     plainArgValue,
+    choiceArgument,
+    writtenChoice,
     evalAnalysed,
     NaturalError (..),
     naturalArg,
@@ -408,7 +410,7 @@ noteRefs e = do
       A.ERange a b -> callsOf a <> callsOf b
       _ -> []
     nsRefsOf (A.Located _ x) = case x of
-      A.EVar ["Kenten", name] | Just _ <- kentenConstructor name -> Map.empty
+      A.EVar name | isJust (nullaryChoice name) -> Map.empty
       A.EVar (ns : n : _) -> Map.singleton ns (Set.singleton n)
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
@@ -709,7 +711,9 @@ staticInlineValueDiagnostics ctx sp command args slots =
     Just (IndexRangeKeyword choices) ->
       pure
         [ diagnostic "G02144" Error sp (indexRangeMessage value)
-        | Just value <- [keywordAt "range" args >>= nameArg . A.locValue],
+        | Just argument <- [keywordAt "range" args],
+          isNothing (writtenChoice (A.locValue argument)),
+          Just value <- [nameArg (A.locValue argument)],
           isNothing (lookup value choices)
         ]
     Just (CitationKeywordValues _) -> do
@@ -727,7 +731,7 @@ staticInlineValueDiagnostics ctx sp command args slots =
           pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019" || isWrittenNumericError d]
         _ -> pure []
       let style = case keywordAt key args of
-            Just (A.Located _ value) | Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
+            Just (A.Located _ value) | isNothing (writtenChoice value), Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
             _ -> []
       let countWrong = null (spreadsOf args) && not (acceptsPositionals (signaturePositionals signature) (length positionals))
       pure $
@@ -793,7 +797,12 @@ builtinWith ctx inHeading sp b args slots = do
       [lv]
         | Just (NumberTextStyleKeyword key choices) <- signatureInlineArgument (inlineSignature b) -> do
             val <- numberTextNumber ctx sp lv
-            case (,) <$> val <*> numberTextStyle sp choices (argText <$> lookup key kw) of
+            style <- case keywordAt key args of
+              Nothing -> pure (Right Nothing)
+              Just argument -> choiceArgument ctx sp argument (numberTextStyle sp choices . Just) $ \case
+                NumberStyleChoice numberStyle -> Just (Just numberStyle)
+                _ -> Nothing
+            case (,) <$> val <*> style of
               Left d -> report d >> pure []
               Right (n, Just StyleTcy) -> pure [Tcy sp (TcyNumber n)]
               Right (n, st) -> pure [Number sp n st]
@@ -1504,11 +1513,16 @@ indexMark ctx inHeading sp args slots = case slots of
         | otherwise -> do
             let levels = t : maybe [] pure (word "sub")
                 readings = fromMaybe "" reading : maybe [] pure (word "sub-reading")
-            case indexKindOf (argText <$> lookup "range" kw) (given "see") (given "see-sub") of
+            range <- traverse (\argument -> choiceArgument ctx sp argument readRange indexRange) (keywordAt "range" args)
+            case indexKindOf sp range (given "see") (given "see-sub") of
               Right k -> pure (Just (IndexEntry levels readings k))
-              Left (code, m) -> err code sp m >> pure Nothing
+              Left d -> report d >> pure Nothing
     pure [IndexMark sp e | Just e <- [result]]
   _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
+  where
+    readRange name = maybe (Left (diagnostic "G02144" Error sp (indexRangeMessage name))) Right (lookup name indexRangeValues)
+    indexRange (IndexRangeChoice kind) = Just kind
+    indexRange _ = Nothing
 
 {- | G02077 for each keyword argument whose key a keyword argument before it
 already has (golem-parser ADR 0013). A keyword splat is not expanded yet,
@@ -1762,19 +1776,20 @@ and see both, another range, or a see-sub without see, an empty target or
 one that is not text are the codes of their causes. Nothing of see and
 see-sub is not written, Just Nothing not text.
 -}
-indexKindOf :: Maybe Text -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either (Text, Text) IndexKind
-indexKindOf range see seeSub = case (range, see, seeSub) of
-  (_, Nothing, Just _) -> Left ("G02146", "see-sub は see と一緒に書きます")
-  (Just _, Just _, _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
-  (Just r, Nothing, _) -> maybe (Left ("G02144", indexRangeMessage r)) Right (lookup r indexRangeValues)
+indexKindOf :: SrcSpan -> Maybe (Either Diagnostic IndexKind) -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either Diagnostic IndexKind
+indexKindOf sp range see seeSub = case (range, see, seeSub) of
+  (_, Nothing, Just _) -> bad "G02146" "see-sub は see と一緒に書きます"
+  (Just _, Just _, _) -> bad "G02145" "一つの索引の印に see と range は書けません"
+  (Just r, Nothing, _) -> r
   (Nothing, Just target, sub)
     | Just t <- target,
       not (T.null t),
       Just levels <- maybe (Just []) (fmap pure . nonEmptyText) sub ->
         Right (IndexSee SeeAuto (t : levels))
-    | otherwise -> Left ("G02146", "see と see-sub の参照先の語は、空でない地の文です")
+    | otherwise -> bad "G02146" "see と see-sub の参照先の語は、空でない地の文です"
   (Nothing, Nothing, _) -> Right IndexPoint
   where
+    bad code = Left . diagnostic code Error sp
     nonEmptyText = \case
       Just u | not (T.null u) -> Just u
       _ -> Nothing
@@ -1787,6 +1802,27 @@ argText = \case
   A.Word t -> t
   A.StringLit t -> t
   _ -> ""
+
+-- | A typed constructor written directly as an argument or expression.
+writtenChoice :: A.ArgValue -> Maybe BuiltinChoice
+writtenChoice = \case
+  A.Word name -> nullaryChoice (T.splitOn "." name)
+  A.ExprArg (A.Located _ (A.EVar parts)) -> nullaryChoice parts
+  _ -> Nothing
+
+-- | Project a built-in choice and decode old words at the input boundary.
+choiceArgument :: EvalContext -> SrcSpan -> A.Located A.ArgValue -> (Text -> Either Diagnostic a) -> (BuiltinChoice -> Maybe a) -> M (Either Diagnostic a)
+choiceArgument ctx sp argument legacy project =
+  case writtenChoice value of
+    Just choice -> pure (typed choice)
+    Nothing -> case value of
+      A.ExprArg _ -> plainArgValue ctx sp argument >>= pure . (>>= fromValue)
+      _ -> pure (legacy (argText value))
+  where
+    value = A.locValue argument
+    typed choice = maybe (legacy (builtinChoiceName choice)) Right (project choice)
+    fromValue (VChoice choice) = typed choice
+    fromValue _ = legacy (argText value)
 
 argValueRaw :: A.ArgValue -> Value
 argValueRaw = \case

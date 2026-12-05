@@ -452,6 +452,23 @@ tests =
         paraOf "[number-text 10 style=tcy]\n" @?= ["<tcy number 10>"]
         errs "[number-text 1.5]\n" @?= []
         errs "[number-text 1 style=roman]\n" @?= ["G02019"],
+      testCase "root ADR 0583 I1, I3: built-in number choices are typed and preserve legacy output" $ do
+        paraOf "[number-text 10 style=NumberStyle.TateChuYoko]\n" @?= paraOf "[number-text 10 style=tcy]\n"
+        paraOf "@set digits = NumberStyle.TateChuYoko\n[number-text 10 style=[= digits]]\n" @?= ["<tcy number 10>"]
+        errs "[number-text 10 style=BreakKind.BreakRecto]\n" @?= ["G02019"],
+      testCase "root ADR 0583 I1, I3: pagination, table and caption choices preserve typed semantics" $ do
+        run ctx "@page-break BreakKind.BreakRecto\n" @?= ([ForcedBreak BreakRecto], [])
+        run ctx "@set side = BreakKind.BreakVerso\n@page-break [= side]\n" @?= ([ForcedBreak BreakVerso], [])
+        errs "@page-break TableFormat.Csv\n" @?= ["G02058"]
+        let placement r = [figPlacement f | FigureBlock f <- r]
+            fixture = "@figure images/a.png alt=x "
+            (typed, typedDiagnostics) = run ctx (fixture <> "caption-position=FigureCaptionPosition.Below caption-align=FigureCaptionAlign.End\n")
+            (legacy, legacyDiagnostics) = run ctx (fixture <> "caption-position=below caption-align=end\n")
+        (typedDiagnostics, legacyDiagnostics) @?= ([], [])
+        placement typed @?= placement legacy
+        assertBool "a figure was produced" (not (null (placement typed)))
+        errs "@table ctl.csv format=TableFormat.Csv\n" @?= errs "@table ctl.csv format=csv\n"
+        errs "[index reading=ご range=IndexRange.Begin: 語]\n" @?= [],
       testCase "references and citations" $ do
         paraOf "[ref-number intro][cite knuth1981]\n" @?= ["<ref RefNumber intro>", "Cite (SrcSpan {spanFile = FileId 1, spanStart = 18, spanEnd = 34}) [CiteItem {citKey = \"knuth1981\", citLocator = Nothing, citPrefix = [], citSuffix = []}]"]
         errs "[cite nope]\n" @?= ["G02021"],

@@ -110,7 +110,18 @@ polymorphicExportTest =
               "pub fn empty :: Box (List a)",
               "empty = Box []",
               "pub fn useEmpty :: Box (List Int) -> Nat",
-              "useEmpty _ = 7"
+              "useEmpty _ = 7",
+              "pub data Pair a = Pair a a",
+              "pub fn first :: a -> a -> a",
+              "first value _ = value",
+              "pub fn firstBox :: Box a -> Box a -> Box a",
+              "firstBox value _ = value",
+              "pub fn collect :: Varargs a -> List a",
+              "collect values = values",
+              "pub fn independent :: a -> b -> Nat",
+              "independent _ _ = 9",
+              "pub fn natBox :: Box Nat",
+              "natBox = Box 2"
             ]
     program <- case load lib of
       (ds, Just p) | not (any isError ds) -> pure p
@@ -129,6 +140,25 @@ polymorphicExportTest =
     run "lib.useEmpty(lib.empty())" @?= Right (VNat 7)
     code (run "lib.empty()") @?= Just (DiagnosticCode "G02121")
     code (run "lib.readInt(lib.wrap(\"text\"))") @?= Just (DiagnosticCode "G02121")
+    let emptyNat = boxed (ArgList ArgNat) (VArray [])
+        fullNat = boxed (ArgList ArgNat) (VArray [VNat 2])
+    run "lib.first(lib.empty(), lib.Box([2]))" @?= Right emptyNat
+    run "lib.first(lib.Box([2]), lib.empty())" @?= Right fullNat
+    run "lib.firstBox(lib.id(lib.empty()), lib.wrap([2]))" @?= Right emptyNat
+    run "lib.firstBox(lib.wrap([2]), lib.id(lib.empty()))" @?= Right fullNat
+    run "lib.first(lib.first(lib.empty(), lib.empty()), lib.Box([2]))" @?= Right emptyNat
+    run "lib.Pair(lib.empty(), lib.Box([2]))"
+      @?= Right (VPublicAdt "main.emet#Pair" [ArgAdt "main.emet#Box" [ArgList ArgNat]] "main.emet#Pair\tPair" [emptyNat, fullNat])
+    run "lib.collect(lib.empty(), lib.wrap([2]))" @?= Right (VArray [emptyNat, fullNat])
+    run "lib.collect(lib.wrap([2]), lib.empty())" @?= Right (VArray [fullNat, emptyNat])
+    run "lib.first([lib.empty(), lib.Box([2])], [])" @?= Right (VArray [emptyNat, fullNat])
+    run "lib.firstBox(lib.Box(2), lib.Box(-1))" @?= Right (boxed ArgInt (VInt 2))
+    run "lib.independent(lib.id(2), lib.id(\"text\"))" @?= Right (VNat 9)
+    code (run "lib.firstBox(lib.natBox(), lib.Box(-1))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.Box(2), lib.Box(\"text\"))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.Box(\"text\"), lib.Box(2))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.id(lib.empty()), lib.empty())") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.empty())") @?= Just (DiagnosticCode "G02120")
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]

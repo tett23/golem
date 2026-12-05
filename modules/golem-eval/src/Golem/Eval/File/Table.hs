@@ -39,6 +39,7 @@ import Golem.Eval.Builtin (CellReading (..), TableFormat (..), TableKeywords (..
 import Golem.Eval.File.Code
 import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
+import Golem.Eval.Value (BuiltinChoice (TableFormatChoice))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (checkTableText)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
@@ -78,6 +79,7 @@ tableLiteralDiagnostics reading = concatMap writtenDiagnostic
     writtenDiagnostic (A.Located sp (A.Keyword (A.Located _ key) value))
       | Just t <- nameArg value,
         key == tableFormatKey reading,
+        isNothing (writtenChoice value),
         Left d <- tableFormatArg reading sp t =
           [d]
       | Just t <- nameArg value,
@@ -91,9 +93,13 @@ csvTableValid ctx reading sp args = do
   let arg k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
       paths = [argText v | A.Located _ (A.Positional v) <- args] <> maybe [] (pure . argText) (lookup "src" kw)
       src = listToMaybe paths
+      typedFormat (TableFormatChoice value) = Just value
+      typedFormat _ = Nothing
   format <- case arg (tableFormatKey reading) of
     Nothing -> pure (Just (tableFormatOfPath (fromMaybe "" src)))
-    Just (asp, v) -> either (\d -> report d >> pure Nothing) (pure . Just) (tableFormatArg reading asp (argText v))
+    Just (asp, v) ->
+      choiceArgument ctx sp (A.Located asp v) (tableFormatArg reading asp) typedFormat
+        >>= either (\d -> report d >> pure Nothing) (pure . Just)
   align <- case arg "align" of
     Nothing -> pure (Just Nothing)
     Just (asp, v) -> case maybe (Left (AlignBadValue "[= ...]")) tableAlign (nameArg v) of

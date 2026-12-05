@@ -186,7 +186,17 @@ publicConstructorTests =
           let incomplete = constructorChapter <> "\n[= two."
           edited <- updateFile ws "a.gm" incomplete
           let offered = completions edited "a.gm" (BS.length (TE.encodeUtf8 incomplete))
-          sortOn id (map cmpLabel offered) @?= ["Shared", "TwoOnly", "read"]
+          sortOn id (map cmpLabel offered) @?= ["Shared", "TwoOnly", "read"],
+      testCase "root ADR 0583 A2: constructor completion follows a command's expected ADT" $
+        withConstructors $ \ws -> do
+          let command = "\n[two.present [= two.Poly(7)]: caption]\n"
+              complete = constructorChapter <> command
+              incomplete = constructorChapter <> "\n[two.present [= two."
+              polyAt = offsetIn complete "two.Poly" 5
+          edited <- updateFile ws "a.gm" complete
+          map locPath (definition edited "a.gm" polyAt) @?= ["two.emet"]
+          partial <- updateFile edited "a.gm" incomplete
+          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Poly"]
     ]
   where
     declarationName path needle source =
@@ -208,7 +218,9 @@ publicConstructorTests =
           "pub data Generic a = Poly a",
           "data Hidden = Secret",
           "pub fn read :: Wrapper -> String",
-          "read _ = \"read\""
+          "read _ = \"read\"",
+          "pub inline present :: Generic Nat -> Inlines -> Inlines",
+          "present _ body = body"
         ]
     ordinarySource = "pub fn same :: String -> String\nsame value = value\n"
     constructorChapter =
