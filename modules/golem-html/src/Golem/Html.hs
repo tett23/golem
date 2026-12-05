@@ -83,8 +83,9 @@ import System.FilePath (dropExtension, makeRelative, splitDirectories, takeDirec
 
 type HtmlAxisSetting = (Maybe (SrcSpan, Text), [(SrcSpan, Text, Rational)])
 
--- | Resolve the coordinates and the selected embedded family for an inline.
--- The Bool selects the Latin face. A role with no project font returns Nothing.
+{- | Resolve the coordinates and the selected embedded family for an inline.
+The Bool selects the Latin face. A role with no project font returns Nothing.
+-}
 type HtmlAxisResolver = Text -> Bool -> [HtmlAxisSetting] -> Maybe (Text, Either [Diagnostic] [(Text, Double)])
 
 htmlFontFamily :: Text -> Bool -> Text
@@ -1591,15 +1592,21 @@ withFontRole role = mapInlineFont (\font -> font {ifRole = fromMaybe (ifRole fon
 
 withFontStyle :: Maybe Text -> HtmlFeatures -> Ctx -> Ctx
 withFontStyle role features =
-  withFontRole role . mapInlineFont
-    (\font -> font {ifStyleFeatures = Map.union (Map.fromList (hfOpenType features)) (ifStyleFeatures font),
-                    ifProportional = fromMaybe (ifProportional font) (hfProportional features)})
+  withFontRole role
+    . mapInlineFont
+      ( \font ->
+          font
+            { ifStyleFeatures = Map.union (Map.fromList (hfOpenType features)) (ifStyleFeatures font),
+              ifProportional = fromMaybe (ifProportional font) (hfProportional features)
+            }
+      )
 
 withParaFont :: Ctx -> Maybe HtmlParaStyle -> Ctx
 withParaFont c = maybe c (\ps -> withFontStyle (hpsFont ps) (hpsFeatures ps) c)
 
--- | CSS declarations are a complete list. Resolve axis locations by face, and
--- keep adjacent graphemes with the same face and coordinates in one element.
+{- | CSS declarations are a complete list. Resolve axis locations by face, and
+keep adjacent graphemes with the same face and coordinates in one element.
+-}
 fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
 fontText c emit input
   | T.null input || (isNothing (ifOverrides f) && null (ifAxes f)) = emit input

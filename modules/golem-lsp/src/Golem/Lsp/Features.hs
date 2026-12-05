@@ -71,8 +71,8 @@ import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Fmt (FormatResult (..), formatWithOverrides)
+import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
 import Golem.Parser (parse, parseAst)
@@ -93,8 +93,8 @@ import Golem.Project.Style.Schema (styleSchema)
 import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, charStyle, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
-import Numeric (showFFloat)
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
+import Numeric (showFFloat)
 import System.FilePath ((</>))
 import Toml qualified
 import Toml.Syntax.Lexer qualified as TL
@@ -260,11 +260,12 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                    | n `elem` labelCommands -> [(asp, OccLabelRef l)] <> [(sp, OccPageRef l) | n == "ref-page"]
                  ("style", [Located asp (Positional (Word n))]) -> [(asp, OccStyleRef CharacterKind n)]
                  ("color", [Located asp (Positional (Word n))]) -> [(asp, OccSettingRef Swatches n)]
-                 (n, _) | Just _ <- fontCommandDetail n ->
-                   (nsp, OccFontControl n Nothing)
-                     : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
-                     <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
-                     <> concatMap argument args
+                 (n, _)
+                   | Just _ <- fontCommandDetail n ->
+                       (nsp, OccFontControl n Nothing)
+                         : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
+                           <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
+                           <> concatMap argument args
                  -- the label of a note, its value at the end of the argument (root ADR 0422)
                  (n, _)
                    | n `elem` noteCommands ->
@@ -1330,7 +1331,8 @@ completions ws path off = case sourceOf ws path of
                                                   | cmd `elem` labelCommands -> [Completion l CkLabel | l <- labels]
                                                   -- label= after the command of a note (root ADR 0422)
                                                   | cmd `elem` noteCommands, not ("label=" `T.isInfixOf` lastOpen) -> [Completion "label=" CkSettingKey]
-                                                  | Just _ <- fontCommandDetail cmd, builtinHere InlineSpace cmd ->
+                                                  | Just _ <- fontCommandDetail cmd,
+                                                    builtinHere InlineSpace cmd ->
                                                       fontControlCompletions style cmd lastOpen
                                                   | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
                                                   | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
@@ -1350,7 +1352,6 @@ completions ws path off = case sourceOf ws path of
       ]
     -- the built-in commands, then those of the plugins (docs/adr ADR 0031)
     commandNames = builtinInlineCommands <> maybe [] evPluginCommands (wsEvaluated ws)
-
 
 fontArgumentKey :: Argument -> [Maybe Text]
 fontArgumentKey = \case
@@ -1430,7 +1431,6 @@ argumentPrefix key text = case T.breakOnEnd (" " <> key <> "=") text of
   (after, value) | not (T.null after), let quoted = T.isPrefixOf "\"" value, if quoted then T.count "\"" value == 1 else not (T.any (== ' ') value) -> Just value
   _ -> Nothing
 
-
 -- | Query a project-local face only when the role and the file are known.
 fontMetadataCompletions :: Workspace -> FilePath -> Int -> IO [Completion]
 fontMetadataCompletions ws path off = case context of
@@ -1473,9 +1473,11 @@ fontMetadataCompletions ws path off = case context of
         _ -> Nothing
 
     enclosingStyle outer = case T.breakOnEnd "[style " outer of
-      (prefix, scoped) | not (T.null prefix), not ("]" `T.isInfixOf` scoped) ->
-        let (name, rest) = T.breakOn ":" scoped
-         in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
+      (prefix, scoped)
+        | not (T.null prefix),
+          not ("]" `T.isInfixOf` scoped) ->
+            let (name, rest) = T.breakOn ":" scoped
+             in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
       _ -> Nothing
 
     candidates key prefix font =
