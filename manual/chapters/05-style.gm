@@ -768,7 +768,7 @@ CSS では内側の要素の値が外側の値を置き換えるので、文字�
 上付きと下付きの文字[index reading=うわつき: 上付き][index reading=したつき: 下付き]は、はじめから定義されている文字スタイル [code: superscript] と [code: subscript] で組みます。
 
 ```
-1m[style superscript: 2]、H[style subscript: 2]O
+1m[style :superscript: 2]、H[style :subscript: 2]O
 ```
 
 これは「1m[style :superscript: 2]、H[style :subscript: 2]O」のように組まれます。
@@ -848,8 +848,8 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 @style-def paragraph letter indent=2zw first-line-indent=0zw
 @style-def character sender font=heading
 
-@style letter
-拝啓[style sender: 浅川]殿
+@style :letter
+拝啓[style :sender: 浅川]殿
 ```
 
 最初の語は種類で、[code: paragraph]（段落スタイル）か [code: character]（文字スタイル）です。
@@ -879,7 +879,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 一つの段落だけ段落スタイルのキーを変えるときは、[code: @style] の名前の後に [code: キー=値] を並べます。
 
 ```
-@style quote indent=4zw space-before=1
+@style :quote indent=4zw space-before=1
 この段落だけ、字下げを四字にし、前を一行空けます。
 ```
 
@@ -891,7 +891,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 その段落は、[code: @style-def paragraph 名前 based-on=quote indent=4zw space-before=1] と定義した名前の無い段落スタイルで組みます。
 [code: @style] の本体に複数の段落や表を置いたときは、そのすべてに同じキーが当たります。
 名前と、キーと値がすべて等しい段落は同じ段落スタイルとして扱うので、続けば [code: space-between] で空きます。
-[code: @style quote] の段落と [code: @style quote indent=4zw] の段落は、別の段落スタイルです。
+[code: @style :quote] の段落と [code: @style :quote indent=4zw] の段落は、別の段落スタイルです。
 
 次の段落の段落スタイルは、名前の段落スタイルの [code: next-style] で決まります。
 [code: next-style=…] を書くと、次の段落はその段落スタイルになります。
