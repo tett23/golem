@@ -68,7 +68,7 @@ genericFontsTests =
         assertBool "the other lines retain their text" ("Public above." `T.isInfixOf` extracted && "Public below." `T.isInfixOf` extracted)
         BS.writeFile (tmp </> "a.gm") (source <> "@hide page=999 x=18mm y=24mm width=60mm height=1mm\n")
         forM_ [True, False] $ \checkOnly -> do
-          stopped <- build opts {optCheckOnly = checkOnly}
+          stopped <- build opts {optCheckOnly = checkOnly, optProfile = Prod}
           map diagCode (filter isError (brDiagnostics stopped)) @?= [DiagnosticCode "G07166"]
           brWritten stopped @?= []
         BS.readFile pdfPath >>= (@?= previous),
