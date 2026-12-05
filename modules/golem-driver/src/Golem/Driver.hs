@@ -282,7 +282,7 @@ its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Bool -> BuildOptions -> IO (BuildResult, Maybe (BS.ByteString, View), Maybe (SrcSpan, Sp), Maybe [Target])
 buildCore inMemory opts0 = do
-  ev <- evaluateProjectWithBookChecks (staticBookDiagnostics (optTargets opts0)) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+  ev <- evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> pure (BuildResult (finishWith Set.empty Set.empty (pfDiagnostics f)) (pfSources f) [], Nothing, Nothing, optTargets opts0)
     Right (e, static) -> do

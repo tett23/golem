@@ -185,13 +185,13 @@ replaces file contents (unsaved edits in the LSP).
 -}
 evaluateProjectWith :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProjectWith files overlay profile root =
-  fmap (fmap fst) (evaluateProjectWithBookChecks (\_ _ _ _ -> []) files overlay profile root)
+  fmap (fmap fst) (evaluateProjectWithBookChecks Nothing files overlay profile root)
 
 {- | Run target-specific book checks before evaluating any of its manuscripts.
 The caller owns the disposition of each target and combines the diagnostics.
 -}
 evaluateProjectWithBookChecks ::
-  (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
+  Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
   Files ->
   Map FilePath Text ->
   Profile ->
@@ -270,7 +270,9 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
                         else Just (prepareFileEvaluation (projectEvalContext profile project style assets citeKeys hook table fid sf) (sfAst sf))
                   )
                   (projectSources project)
-              bookDiagnostics checks = length (concatMap fst (Map.elems checks)) `seq` bookChecks project style styleSource overrides
+              bookDiagnostics checks = case bookChecks of
+                Nothing -> []
+                Just verifyBook -> length (concatMap fst (Map.elems checks)) `seq` verifyBook project style styleSource overrides
           if hasErrors synDiags
             then do
               loaded <- loadAssets files overlay table hook project
