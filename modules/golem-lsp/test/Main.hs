@@ -194,6 +194,27 @@ tests =
         assertBool "commands" ("color" `elem` names (offsetIn src "[co" 3))
         names (offsetIn src "[color " 7) @?= ["accent"]
         assertBool "paths" ("common/values.gm" `elem` names (offsetIn src "@import " 8)),
+      testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
+        let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
+            src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"
+            whereRole = offsetIn src "\"headline\"" 2
+        withFrameProject styleText src $ \ws -> do
+          map locPath (definition ws "a.gm" whereRole) @?= ["style.toml"]
+          hover ws "a.gm" whereRole @?= Just "headline :: フォント役割（見出し書体）"
+          hover ws "a.gm" (offsetIn src "collection=" 2) @?= Just "CFF の文字集合を `Registry-Ordering` の形式で指定します。"
+          fmap (map (\(at, replacement) -> (locPath at, replacement))) (renameAt ws Nothing Nothing "a.gm" whereRole "display")
+            @?= Right [("style.toml", "display"), ("a.gm", "display")]
+          let label = cmpLabel <$> completions ws "a.gm" (offsetIn src "font=\"" 6)
+          assertBool "quoted font candidate" ("headline" `elem` label),
+      testCase "root ADR 0582 A3: axis and instance candidates come from the resolved face" $ do
+        let styleText = "[fonts.body]\nlatin = \"serif.ttf\"\n"
+            src = "[font-axes instance=\"Bold\" axes=\"wght=650\": text]\n"
+        withFrameProject styleText src $ \ws -> do
+          copyFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf" (wsRoot ws </> "serif.ttf")
+          instances <- fontMetadataCompletions ws "a.gm" (offsetIn src "instance=\"B" 11)
+          axes <- fontMetadataCompletions ws "a.gm" (offsetIn src "axes=\"wg" 8)
+          assertBool "font instance by prefix" ("Bold" `elem` map cmpLabel instances)
+          assertBool "axis default by prefix" ("wght=400.0" `elem` map cmpLabel axes),
       testCase "root ADR 0422: completion of label= after a note command, of the labels of notes after a reference, definition and rename" $ do
         ws0 <- openWorkspace root
         let src = "本文[note label=n-one: 注。]と[endnote label=n-two: 後。]。\n\n[note \n\n[sidenote \n\n[ref-number \n\n[ref-page n-one]\n"
@@ -217,7 +238,7 @@ tests =
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 28
+        length builtinInlineCommands @?= 32
         assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)
         assertBool "cites" ("cites" `elem` builtinInlineCommands)
         -- [endnote] is built in, and @endnote is a block command (root ADR 0412)

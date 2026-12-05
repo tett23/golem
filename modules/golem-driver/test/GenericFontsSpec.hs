@@ -76,6 +76,25 @@ genericFontsTests =
       with' <- withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       without <- withFontProject (Just "generic") Nothing Nothing [] $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       with' @?= without,
+    testCase "root ADR 0582 I3, I5: generic axis CSS does not require a local face and names report their source" $
+      forM_ [[], fakeFontFiles] $ \files ->
+        withFontProject (Just "generic") Nothing Nothing files $ \tmp -> do
+          let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          BS.writeFile (tmp </> "a.gm") "[font-axes axes=\"wght=610\": first [font-axes axes=\"wght=700,wdth=80\": second] third]\n"
+          report <- build opts
+          map diagCode (brDiagnostics report) @?= []
+          let range = "font-variation-settings: &quot;wdth&quot; 80, &quot;wght&quot; 700"
+          html <- TIO.readFile (tmp </> "build/html/a.html")
+          xhtml <- epubText tmp "OEBPS/a.xhtml"
+          forM_ [html, xhtml] $ \page -> assertBool "both properties in the inner scope" (range `T.isInfixOf` page)
+          BS.writeFile (tmp </> "a.gm") "[font-axes instance=\"Bold\": second]\n"
+          checked <- build opts {optCheckOnly = True}
+          written <- build opts
+          let errors = filter isError . brDiagnostics
+          map diagCode (errors checked) @?= [DiagnosticCode "G08110"]
+          errors written @?= errors checked
+          doesFileExist (tmp </> "build/html/a.html") >>= assertBool "stale HTML removed" . not
+          doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "stale EPUB removed" . not,
     testCase "root ADR 0423 I4: with fonts = \"generic\", a font outside the project is still G03279" $
       withProjectOf (manifestOf "[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n") (horizontalStyle <> "\n[fonts.body]\nja = \"../fonts/a.otf\"\n") [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}

@@ -94,7 +94,10 @@ tests =
               src = "[" <> name <> T.replicate args positional <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
               (file, _, _) = parseAst (FileId 1) src
               ctx = baseCtx {ctxSwatches = Set.singleton "x", ctxCharStyles = Set.singleton "x"}
-              expected = ["G02038" | invalidSlots name args slots] <> argumentCodes name args
+              expected =
+                ["G02038" | invalidSlots name args slots]
+                  <> argumentCodes name args
+                  <> ["G02342" | slots == 1, name `elem` ["ivs", "cid", "ot-features", "font-axes"]]
           assertEqual (T.unpack src) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0515 I1: all block commands have fixtures with zero to three arguments and optional bodies" $
         forM_ [(name, args, body) | name <- builtinBlockCommands, args <- [0 .. 3], body <- [False, True]] $ \(name, args, body) -> do
@@ -166,7 +169,7 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "shy", "fill", "distribute"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "shy", "fill", "distribute", "ivs", "cid", "ot-features", "font-axes"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,

@@ -4,6 +4,9 @@ EPUB (root ADR 0432).
 -}
 module Golem.Html
   ( HtmlConfig (..),
+    HtmlAxisSetting,
+    HtmlAxisResolver,
+    htmlFontFamily,
     HtmlLists (..),
     HtmlCharStyle (..),
     HtmlParaStyle (..),
@@ -39,12 +42,12 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper)
-import Data.List (find, intercalate, mapAccumL, nub, sortOn, zip4)
+import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Ratio (denominator, numerator)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -67,6 +70,8 @@ import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
+import Golem.Syntax.Diagnostic (Diagnostic)
+import Golem.Syntax.OpenType (parseFeature)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
@@ -75,6 +80,15 @@ import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showHex)
 import Skylighting qualified as S
 import System.FilePath (dropExtension, makeRelative, splitDirectories, takeDirectory, takeFileName, (<.>), (</>))
+
+type HtmlAxisSetting = (Maybe (SrcSpan, Text), [(SrcSpan, Text, Rational)])
+
+-- | Resolve the coordinates and the selected embedded family for an inline.
+-- The Bool selects the Latin face. A role with no project font returns Nothing.
+type HtmlAxisResolver = Text -> Bool -> [HtmlAxisSetting] -> Maybe (Text, Either [Diagnostic] [(Text, Double)])
+
+htmlFontFamily :: Text -> Bool -> Text
+htmlFontFamily role latin = "golem-" <> role <> (if latin then "-latin" else "-ja")
 
 data HtmlConfig = HtmlConfig
   { hcTitle :: !Text,
@@ -160,7 +174,9 @@ data HtmlConfig = HtmlConfig
     hcAnonymousTableFaces :: !(Map StyleRef Face),
     -- | Allowed heading paragraph keys (root ADR 0468), global and per file.
     hcHeadingStyles :: !(Map Int HtmlHeadingStyle),
-    hcLocalHeadingStyles :: !(Map FileId (Map Int HtmlHeadingStyle))
+    hcLocalHeadingStyles :: !(Map FileId (Map Int HtmlHeadingStyle)),
+    hcFontRoleFeatures :: !(Map Text [(Text, Int)]),
+    hcInlineFontAxes :: !(Maybe HtmlAxisResolver)
   }
 
 {- | A rule before or after a paragraph or a heading as CSS (golem-driver
@@ -388,7 +404,8 @@ data XhtmlSite = XhtmlSite
     siteAssets :: ![(FilePath, FilePath)], -- output path, source path
 
     -- | the output paths of siteAssets that are license documents of fonts, in order (root ADR 0433)
-    siteLicenses :: ![FilePath]
+    siteLicenses :: ![FilePath],
+    siteDiagnostics :: [Diagnostic]
   }
 
 -- | The path of the page of a file without its extension (root ADR 0432).
@@ -447,8 +464,21 @@ data Ctx = Ctx
     cDocumentIndex :: Int,
     -- | only top-level paragraphs receive drop caps (root ADR 0465)
     cDropAllowed :: Bool,
-    cImageAliases :: Map Text Text
+    cImageAliases :: Map Text Text,
+    cInlineFont :: InlineFont
   }
+
+data InlineFont = InlineFont
+  { ifRole :: !Text,
+    ifStyleFeatures :: !(Map Text Int),
+    ifProportional :: !Bool,
+    ifOverrides :: !(Maybe (Map Text Int)),
+    ifAxes :: [HtmlAxisSetting],
+    ifLanguage :: !(Maybe Text)
+  }
+
+defaultInlineFont :: InlineFont
+defaultInlineFont = InlineFont "body" Map.empty False Nothing [] Nothing
 
 {- | Where the notes of a page go (golem-driver ADR 0026): the file whose
 page ends the chapter, the id of a note of the page by its number, and
@@ -504,7 +534,8 @@ renderSite syntax cfg ft book pageBreaks =
             <> [(fontOut p, p) | hcEmbedFonts cfg, (ja, la) <- Map.elems (hcFonts cfg), Just p <- [ja, la]]
             -- and their license documents beside them (root ADR 0433)
             <> [(fontOut p, p) | hcEmbedFonts cfg, p <- hcFontLicenses cfg],
-      siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg])
+      siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg]),
+      siteDiagnostics = if isJust (hcInlineFontAxes cfg) then nub [d | (_, tree) <- trees, node <- tree, d <- M.nodeDiagnostics node] else []
     }
   where
     (trees, images) = pageTrees cfg ft book pageBreaks
@@ -606,7 +637,7 @@ page aliases cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
       local = Map.lookup fid (hcLocalStyles cfg)
       anonymous = Map.union (Map.findWithDefault Map.empty fid (hcLocalAnonymousStyles cfg)) (hcAnonymousStyles cfg)
       numbered = Map.fromList [(r, (n, Map.lookup r anonymous)) | (r, n) <- Map.toList (anonymousStyleNumbers book)]
-      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases
+      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)})
       -- a page with styles of its own has the class of its position (docs/adr ADR 0014)
       classes = ["vertical" | hcVertical cfg] <> ["file-" <> tshow n | Just _ <- [local], (n, Document fid' _) <- zip [1 :: Int ..] (bookDocs book), fid' == fid]
       body = topBlocks c bs <> notesSection c <> endnotesSection c
@@ -653,6 +684,8 @@ titleNodes = concatMap one
       Kenten _ _ xs -> titleNodes xs
       Color _ _ xs -> titleNodes xs
       CharStyle _ _ xs -> titleNodes xs
+      OpenTypeFeatures _ _ xs -> titleNodes xs
+      FontAxes _ _ _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
@@ -771,7 +804,10 @@ bibliographyHangingStyle = \case
 (docs/adr ADR 0187).
 -}
 block :: Ctx -> Block -> [Node]
-block c b@(Block _ _ lang _) = maybe id (addAttrs . langPairs) lang (blockHtml c b)
+block c b@(Block _ _ lang _) = maybe id (addAttrs . langPairs) lang (blockHtml (withFontLanguage lang c) b)
+
+withFontLanguage :: Maybe Text -> Ctx -> Ctx
+withFontLanguage lang = mapInlineFont (\font -> font {ifLanguage = lang <|> ifLanguage font})
 
 {- | The first character of a paragraph is an opening bracket (root ADR
 0469), in the language of its span or of the block, as the PDF judges it
@@ -796,6 +832,8 @@ firstCharOf lang = \case
           Kenten _ _ ys -> inner lang ys
           Color _ _ ys -> inner lang ys
           CharStyle _ _ ys -> inner lang ys
+          OpenTypeFeatures _ _ ys -> inner lang ys
+          FontAxes _ _ _ ys -> inner lang ys
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -828,11 +866,12 @@ blockHtml :: Ctx -> Block -> [Node]
 blockHtml c (Block sp lbl blang body) = case body of
   Paragraph st is ->
     let cls = maybe [] (\r -> [("class", styleClasses c r)]) st
+        paragraph = withParaFont c (paraStyleOf c st)
         -- the lines of a paragraph that keeps them, each a span; br is for readers without CSS (docs/adr ADR 0005).
         -- A hard break elsewhere is a br, so that text-indent stays on the first line (docs/adr ADR 0016)
         content
-          | keepsLines c st = intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines c l)] | l <- splitAtLineBreaks is]
-          | otherwise = inlines c is
+          | keepsLines c st = intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines paragraph l)] | l <- splitAtLineBreaks is]
+          | otherwise = inlines paragraph is
         -- a paragraph of a style with opening-indent = "half" that starts with an opening bracket, outside lists, which have no indent (root ADR 0469)
         opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= hpsOpeningHalf), opensWithBracket blang is]
         dropStyle = paraStyleOf c st >>= hpsDropCap
@@ -846,7 +885,8 @@ blockHtml c (Block sp lbl blang body) = case body of
         anchor = maybe (headingAnchor lbl sp) hiAnchor info
         headingStyle = Map.lookup l (Map.findWithDefault (hcHeadingStyles (cCfg c)) (spanFile sp) (hcLocalHeadingStyles (cCfg c)))
         cls = [("class", "ps-" <> hhsName h) | Just h <- [headingStyle]]
-     in [el tag ([("id", anchor)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines c is)), nl]
+        heading = maybe c (\h -> withFontStyle Nothing (hhsFeatures h) c) headingStyle
+     in [el tag ([("id", anchor)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines heading is)), nl]
   BulletList items -> [el "ul" (idAttr lbl <> listClass (NE.length . hlBullets)) (nl : concatMap (item inList Nothing) items), nl]
   OrderedList items ->
     let start = case items of
@@ -872,7 +912,8 @@ blockHtml c (Block sp lbl blang body) = case body of
           AlignCenter -> [("class", "align-center")]
           AlignRight -> [("class", "align-right")]
           AlignDefault -> []
-        row tag cells = [el "tr" [] (zipWith (\a x -> el tag (cls a) (inlines c x)) (al <> repeat AlignDefault) cells), nl]
+        cell = withParaFont c (paraStyleOf c (Just (fromMaybe (StyleRef "table" Map.empty) (tableStyle t))))
+        row tag cells = [el "tr" [] (zipWith (\a x -> el tag (cls a) (inlines cell x)) (al <> repeat AlignDefault) cells), nl]
         -- the paragraph style of the cells, the built-in table without a class (docs/adr/0262); a table style but default after it (root ADR 0526)
         styleClass = case maybe [] (pure . styleClasses c) (tableStyle t) <> maybe [] (\n -> ["table-style-" <> n]) (tableStyleClass (cCfg c) t) of
           [] -> []
@@ -1075,7 +1116,9 @@ joinCaptionParas (CaptionPara la ls) (CaptionPara lb ms) = case (la, lb) of
 
 -- | A paragraph of a caption: its lines when the style caption keeps them (root ADR 0506).
 captionPara :: Ctx -> Maybe Text -> [Inline] -> CaptionPara
-captionPara c lang is = CaptionPara lang (if captionKeepsLines c then map (inlines c) (splitAtLineBreaks is) else [inlines c is])
+captionPara c lang is =
+  let context = withFontLanguage lang (withFontRole (faFont (hcCaptionFace (cCfg c))) (withParaFont c (Map.lookup "caption" (cParaStyles c))))
+   in CaptionPara lang (if captionKeepsLines c then map (inlines context) (splitAtLineBreaks is) else [inlines context is])
 
 -- | Whether the paragraph style caption of the page keeps the lines (root ADR 0506).
 captionKeepsLines :: Ctx -> Bool
@@ -1144,7 +1187,7 @@ item :: Ctx -> Maybe Integer -> ListItem -> [Node]
 item c value (ListItem _ bs) =
   [ el "li" (maybe [] (\n -> [("value", T.pack (show n))]) value) $ case bs of
       -- a paragraph of a language of its own keeps its element (docs/adr ADR 0187)
-      [Block _ _ Nothing (Paragraph Nothing is)] | not (keepsLines c Nothing) -> inlines c is
+      [Block _ _ Nothing (Paragraph Nothing is)] | not (keepsLines c Nothing) -> inlines (withParaFont c (paraStyleOf c Nothing)) is
       _ -> nl : concatMap (block c) bs,
     nl
   ]
@@ -1369,6 +1412,8 @@ inline c value = anchor <> inlineBody c value
   where
     anchor = maybe [] (\sp -> pageText (Map.findWithDefault [] sp (cPageBreaks c)) "") atom
     atom = case value of
+      VariationGlyph sp _ _ -> Just sp
+      DirectCid sp _ _ _ _ -> Just sp
       Tcy sp _ -> Just sp
       Number sp _ _ -> Just sp
       Ref sp _ _ -> Just sp
@@ -1379,6 +1424,11 @@ inline c value = anchor <> inlineBody c value
 inlineBody :: Ctx -> InlineF r -> [Node]
 inlineBody c = \case
   Text sp t -> pageTextWith (textHtml c) (Map.findWithDefault [] sp (cPageBreaks c)) t
+  VariationGlyph _ base selector -> textHtml c (T.pack [base, selector])
+  DirectCid _ _ _ _ slot -> textHtml c slot
+  OpenTypeFeatures _ features xs ->
+    inlines (mapInlineFont (\font -> font {ifOverrides = Just (Map.union (Map.fromList (mapMaybe (parseFeature . snd) features)) (fromMaybe Map.empty (ifOverrides font)))}) c) xs
+  FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
   Ruby _ _ a -> rubyRun [(c, a)]
   -- the shape of the IR; none (from a plugin) is sesame (golem-driver ADR 0019)
   Kenten _ sh xs ->
@@ -1390,6 +1440,8 @@ inlineBody c = \case
         Ruby {} -> True
         Color _ _ ys -> any containsRuby ys
         CharStyle _ _ ys -> any containsRuby ys
+        OpenTypeFeatures _ _ ys -> any containsRuby ys
+        FontAxes _ _ _ ys -> any containsRuby ys
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
@@ -1401,6 +1453,8 @@ inlineBody c = \case
         Right run -> rubyRun [(context, marked a) | ((context, _), _, a) <- run]
       emphasized context (Color sp name ys) = inline context (Color sp name [Kenten sp sh ys])
       emphasized context (CharStyle sp name ys) = inline context (CharStyle sp name [Kenten sp sh ys])
+      emphasized context (OpenTypeFeatures sp features ys) = inline context (OpenTypeFeatures sp features [Kenten sp sh ys])
+      emphasized context (FontAxes sp name axes ys) = inline context (FontAxes sp name axes [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
@@ -1414,31 +1468,33 @@ inlineBody c = \case
   CharStyle _ "strong" xs -> [el "strong" [] (inlines (styled "strong") xs)]
   CharStyle _ "bold" xs -> [el "b" [] (inlines (styled "bold") xs)]
   CharStyle _ "italic" xs -> [el "i" [] (inlines (styled "italic") xs)]
-  CharStyle _ "code" xs -> [el "code" [] (inlines c {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} xs)]
+  CharStyle _ "code" xs ->
+    let code = withFontRole (hcoFont (hcCode (cCfg c))) (styled "code")
+     in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} xs)]
   -- superscript and subscript are sup and sub; the built-in ones without a class (docs/adr/0269)
   CharStyle _ s xs
     | Just e <- Map.lookup s (cCharStyles c) >>= hcsElement ->
         [el e [("class", "cs-" <> s) | s `notElem` ["superscript", "subscript"]] (inlines (styled s) xs)]
   CharStyle _ s xs -> [el "span" [("class", "cs-" <> s)] (inlines (styled s) xs)]
-  Tcy _ content -> tcyNodes (hcVertical (cCfg c)) content
-  Upright _ t -> [el "span" [("class", "upright")] [textOf t]]
+  Tcy _ content -> tcyNodes c content
+  Upright _ t -> [el "span" [("class", "upright")] (fontText c (pure . textOf) t)]
   Warichu _ "" -> []
   Warichu _ t ->
     let units = graphemeClusters t
         (first, second) = splitAt (length units `div` 2) units
-        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] [textOf u] | u <- xs]
+        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] (fontText c (pure . textOf) u) | u <- xs]
      in [el "span" [("class", "warichu")] [row first, row second]]
   Number _ q st
     | denominator q /= 1 ->
         let value = renderIRNumber q
          in if hcVertical (cCfg c) && (st == Just StyleTcy || (isNothing st && hcNumberDefault (cCfg c) == "tcy"))
-              then tcyNodes True (TcyNumber q)
-              else [textOf value]
-    | not (hcVertical (cCfg c)) -> [textOf (renderIRNumber q)]
+              then tcyNodes c (TcyNumber q)
+              else fontText c (pure . textOf) value
+    | not (hcVertical (cCfg c)) -> fontText c (pure . textOf) (renderIRNumber q)
     | otherwise -> case fromMaybe (verticalStyleOf (verticalNumbersNamed (hcNumberDefault (cCfg c))) (numerator q)) st of
-        StyleKanji -> [textOf (kanji (numerator q))]
-        StyleKanjiDigits -> [textOf (kanjiDigits (numerator q))]
-        StyleTcy -> tcyNodes True (TcyNumber q)
+        StyleKanji -> fontText c (pure . textOf) (kanji (numerator q))
+        StyleKanjiDigits -> fontText c (pure . textOf) (kanjiDigits (numerator q))
+        StyleTcy -> tcyNodes c (TcyNumber q)
   Ref _ _ l -> case Map.lookup l (bookLabels (cBook c)) of
     -- a note has no title: its number, as [ref-number] gives it (root ADR 0422)
     Just t@LabelTarget {ltNote = Just _} -> [Element "a" [("href", linkTo c (ltFile t) (ltAnchor t))] (inlines c {cPageBreaks = Map.empty} (maybe [] pure (ltNumber t)))]
@@ -1496,7 +1552,7 @@ inlineBody c = \case
   -- the URL as written: an IRI is a valid href (docs/adr ADR 0182)
   Link _ u xs -> [el "a" [("href", u)] (inlines c {cInLink = True} xs)]
   -- the tag as written, even the language of the book (docs/adr ADR 0187)
-  Lang _ l xs -> [el "span" (langPairs l) (inlines c xs)]
+  Lang _ l xs -> [el "span" (langPairs l) (inlines (withFontLanguage (Just l) c) xs)]
   {- the text the reference resolved to (docs/adr/0215), a link to the place
   of its label as [ref-page] has; inside a link its text alone (docs/adr/0267) -}
   Resolved _ _ l xs
@@ -1510,18 +1566,75 @@ inlineBody c = \case
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
   where
-    styled name
-      | maybe False hcsCode (Map.lookup name (cCharStyles c)) = c {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}}
-      | otherwise = c
+    styled name = case Map.lookup name (cCharStyles c) of
+      Nothing -> c
+      Just cs ->
+        let next = withFontStyle (hcsFont cs) (hcsFeatures cs) c
+         in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} else next
 
 {- | The nodes of a run of text: with a character advance, each grapheme
 cluster that is not Western is wrapped so that it takes the advance (root ADR
 0380).
 -}
 textHtml :: Ctx -> Text -> [Node]
-textHtml c t = case hcCharacterAdvance (cCfg c) of
-  Just _ -> [if maybe False (\(ch, _) -> charClass ch /= Western && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons u) then el "span" [("class", "character-advance")] [textOf u] else textOf u | u <- graphemeClusters t]
-  Nothing -> [textOf t]
+textHtml c = fontText c emit
+  where
+    emit t = case hcCharacterAdvance (cCfg c) of
+      Just _ -> [if maybe False (\(ch, _) -> charClass ch /= Western && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons u) then el "span" [("class", "character-advance")] [textOf u] else textOf u | u <- graphemeClusters t]
+      Nothing -> [textOf t]
+
+mapInlineFont :: (InlineFont -> InlineFont) -> Ctx -> Ctx
+mapInlineFont f c = c {cInlineFont = f (cInlineFont c)}
+
+withFontRole :: Maybe Text -> Ctx -> Ctx
+withFontRole role = mapInlineFont (\font -> font {ifRole = fromMaybe (ifRole font) role})
+
+withFontStyle :: Maybe Text -> HtmlFeatures -> Ctx -> Ctx
+withFontStyle role features =
+  withFontRole role . mapInlineFont
+    (\font -> font {ifStyleFeatures = Map.union (Map.fromList (hfOpenType features)) (ifStyleFeatures font),
+                    ifProportional = fromMaybe (ifProportional font) (hfProportional features)})
+
+withParaFont :: Ctx -> Maybe HtmlParaStyle -> Ctx
+withParaFont c = maybe c (\ps -> withFontStyle (hpsFont ps) (hpsFeatures ps) c)
+
+-- | CSS declarations are a complete list. Resolve axis locations by face, and
+-- keep adjacent graphemes with the same face and coordinates in one element.
+fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
+fontText c emit input
+  | T.null input || (isNothing (ifOverrides f) && null (ifAxes f)) = emit input
+  | otherwise = case (ifAxes f, hcInlineFontAxes cfg) of
+      (scope@(_ : _), Just resolve) ->
+        let face side = resolve role side scope
+            latin = face True
+            japanese = face False
+            choose g = if charClassIn (ifLanguage f) (T.head g) == Western then latin else japanese
+            runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
+         in concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
+      _ -> render Nothing input
+  where
+    cfg = cCfg c
+    f = cInlineFont c
+    role = ifRole f
+    initial = Map.fromList (Map.findWithDefault [] role (hcFontRoleFeatures cfg))
+    proportional = Map.fromList [((if hcVertical cfg then "vpal" else "palt"), 1) | ifProportional f]
+    settings = Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
+    feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
+    render :: Maybe (Text, Either [Diagnostic] [(Text, Double)]) -> Text -> [Node]
+    render selected t =
+      let (diagnostics, axes) = case selected of
+            Just (_, Left ds) -> (map DiagnosticNode ds, [])
+            Just (family, Right coords) ->
+              ( [],
+                ["font-family: \"" <> cssString family <> "\", " <> Map.findWithDefault "serif" role (hcGenericFamilies cfg) | hcEmbedFonts cfg, not (T.null family)]
+                  <> ["font-variation-settings: " <> cssSettings [(tag, showRationalDigits 16 (toRational value)) | (tag, value) <- sortOn fst coords] | not (null coords)]
+              )
+            Nothing -> ([], [])
+          properties = feature <> axes
+       in diagnostics <> case properties of
+            [] -> emit t
+            _ -> [el "span" [("style", T.intercalate "; " properties)] (emit t)]
+    cssSettings = T.intercalate ", " . map (\(tag, val) -> "\"" <> cssString tag <> "\" " <> val)
 
 -- | Insert page-break spans without changing the surrounding text or its styles.
 pageText :: [(Int, Text, Text)] -> Text -> [Node]
@@ -1823,6 +1936,8 @@ extendedInlineCss book
       Upright {} -> True
       Ruby _ _ a -> any hasInline (raBase a)
       CharStyle _ _ xs -> any hasInline xs
+      OpenTypeFeatures _ _ xs -> any hasInline xs
+      FontAxes _ _ _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
       Link _ _ xs -> any hasInline xs
@@ -1842,7 +1957,7 @@ css :: HtmlConfig -> Book -> Text
 css cfg book =
   T.unlines $
     [ "@font-face { font-family: \""
-        <> cssString (family role kind)
+        <> cssString (htmlFontFamily role (kind == "latin"))
         <> "\"; src: url(\""
         <> cssString (T.pack (fontOut p))
         <> "\");"
@@ -2255,9 +2370,8 @@ css cfg book =
     allStyles = [(n, ps) | (n, ps) <- Map.toAscList (hcParaStyles cfg), n /= "code"]
     -- the families of the fonts of a role, none when the site names generic families only (docs/adr/0423)
     families role = case Map.lookup role (hcFonts cfg) of
-      Just (ja, la) | hcEmbedFonts cfg -> ["\"" <> cssString (family role "latin") <> "\"" | Just _ <- [la]] <> ["\"" <> cssString (family role "ja") <> "\"" | Just _ <- [ja]]
+      Just (ja, la) | hcEmbedFonts cfg -> ["\"" <> cssString (htmlFontFamily role True) <> "\"" | Just _ <- [la]] <> ["\"" <> cssString (htmlFontFamily role False) <> "\"" | Just _ <- [ja]]
       _ -> []
-    family role kind = "golem-" <> role <> "-" <> kind
     {- the generic family that ends font-family (docs/adr/0423): that of the
     role; for a paragraph, serif without one; for a character style of code,
     monospace; for another character style, that of body, then serif -}
@@ -2524,11 +2638,12 @@ rubyBase c nodes
   | otherwise = nodes
 
 -- The literal and numeric payload share the same output element.
-tcyNodes :: Bool -> TcyContent -> [Node]
-tcyNodes vertical content = case content of
-  TcyNumber _ | not vertical -> [textOf value]
-  _ -> [el "span" [("class", "tcy")] [textOf value]]
+tcyNodes :: Ctx -> TcyContent -> [Node]
+tcyNodes c content = case content of
+  TcyNumber _ | not (hcVertical (cCfg c)) -> nodes
+  _ -> [el "span" [("class", "tcy")] nodes]
   where
+    nodes = fontText c (pure . textOf) value
     value = case content of TcyLiteral t -> t; TcyNumber q -> renderIRNumber q
 
 -- These offsets are structural and pure: retries never consume a counter.

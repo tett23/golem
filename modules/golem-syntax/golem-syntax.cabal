@@ -22,6 +22,7 @@ library
     Golem.Syntax.Position
     Golem.Syntax.Diagnostic
     Golem.Syntax.LanguageTag
+    Golem.Syntax.OpenType
     Golem.Syntax.Read
     Golem.Syntax.Render
     Golem.Syntax.Sha256

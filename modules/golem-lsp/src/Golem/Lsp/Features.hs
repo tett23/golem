@@ -25,6 +25,7 @@ module Golem.Lsp.Features
     emetUnusedPatternEdits,
     CompletionKind (..),
     completions,
+    fontMetadataCompletions,
     tomlFileCompletions,
     isSettingsFile,
     hover,
@@ -44,6 +45,7 @@ module Golem.Lsp.Features
 where
 
 import Control.Applicative ((<|>))
+import Control.Exception (IOException, try)
 import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
@@ -69,6 +71,7 @@ import Golem.Eval.Functions (FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
+import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Fmt (FormatResult (..), formatWithOverrides)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
@@ -78,19 +81,21 @@ import Golem.Parser.CST qualified as C
 import Golem.Parser.SourceSettings (paragraphSeparators, sourceKeys)
 import Golem.Preflight.Rules (rulesSchema)
 import Golem.Project
-import Golem.Project.Paths (normalizeRelative)
+import Golem.Project.Paths (normalizeRelative, resolveInRoot)
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Local (LocalStyles (..), StyleKind (..), charStyleKeys, layoutValueNames, noLocalStyles, paraStyleKeys, regexStyleKeys)
+import Golem.Project.Style.Local (LocalStyles (..), StyleKind (..), charStyleKeys, layoutValueNames, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, lineBreaksValues)
 import Golem.Project.Style.Resolve
   ( layoutValueSites,
     validStyleName,
   )
 import Golem.Project.Style.Schema (styleSchema)
-import Golem.Project.Style.Types (FontRole, RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
+import Golem.Project.Style.Types (CharStyleDef (..), FontRole (..), RunningRef (..), Style (..), TitleFormatPart (..), builtinAkiSetNames, builtinCharStyles, builtinParaStyles, charStyle, defaultStyle, parseTitleFormat, runningFormatSites, titleFormatSites, validFontDisplayName)
 import Golem.Project.TomlSchema (Leaf (..), Namespace (..), Node (..), nodeAt)
 import Golem.Syntax
+import Numeric (showFFloat)
 import Language.LSP.Protocol.Types (PositionEncodingKind (..), SemanticTokenAbsolute (..), SemanticTokenModifiers (..), SemanticTokenTypes (..))
+import System.FilePath ((</>))
 import Toml qualified
 import Toml.Syntax.Lexer qualified as TL
 import Toml.Syntax.Position qualified as TP
@@ -140,6 +145,8 @@ data Occurrence
   = OccImport Text -- the path of @import
   | OccVar (Maybe Text) Text -- namespace, variable
   | OccSettingRef Namespace Text
+  | OccFontRole Text Bool
+  | OccFontControl Text (Maybe Text)
   | OccLabelDef Text
   | OccLabelRef Text
   | OccExpr (Located Expr)
@@ -253,6 +260,11 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
                    | n `elem` labelCommands -> [(asp, OccLabelRef l)] <> [(sp, OccPageRef l) | n == "ref-page"]
                  ("style", [Located asp (Positional (Word n))]) -> [(asp, OccStyleRef CharacterKind n)]
                  ("color", [Located asp (Positional (Word n))]) -> [(asp, OccSettingRef Swatches n)]
+                 (n, _) | Just _ <- fontCommandDetail n ->
+                   (nsp, OccFontControl n Nothing)
+                     : [(argSpan, OccFontControl n key) | Located argSpan arg <- args, key <- fontArgumentKey arg]
+                     <> [(argSpan, OccFontRole role quoted) | n == "cid", Located argSpan (Keyword (Located _ "font") v) <- args, (role, quoted) <- roleNames v]
+                     <> concatMap argument args
                  -- the label of a note, its value at the end of the argument (root ADR 0422)
                  (n, _)
                    | n `elem` noteCommands ->
@@ -445,9 +457,18 @@ projectSourceSites src
   | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs <> concatMap (fst . projectFormatSites (srcPath src)) (sourceFormats src)
   where
     fromOccurrence (sp, occ) = case occ of
+      OccFontRole role quoted -> [fontRoleSite sp role quoted]
       OccStyleRef kind n | null (styleDefs src kind n) -> [styleRef sp (case kind of CharacterKind -> CharStyles; ParagraphKind -> ParaStyles) n]
       OccSettingRef ns n -> [styleRef sp ns n]
       _ -> []
+    fontRoleSite sp role False = (styleRef sp FontRoles role) {psQuote = Just Bare}
+    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic)
+      where
+        encoded = TE.encodeUtf8 (srcText src)
+        start = spanStart sp
+        value = BS.take (spanLength sp) (BS.drop start encoded)
+        content = maybe start (start + 1 +) (BS.elemIndex 34 value)
+        location = Location (srcPath src) content (spanEnd sp - 1)
     styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing
       where
         end = spanEnd sp
@@ -1250,6 +1271,8 @@ completions ws path off = case sourceOf ws path of
             candidate "ruby"
               | k == KindInline && builtinHere InlineSpace "ruby" =
                   WithSnippet "ruby" CkCommand ("ruby ${1:よみ}: ${2:親文字}" <> close)
+            candidate n
+              | k == KindInline, builtinHere InlineSpace n, Just doc <- fontCommandDetail n = Described n CkCommand doc
             candidate n = Completion n CkCommand
             close = if "]" `T.isPrefixOf` T.drop (T.length before) (srcText src) then "" else "]"
         -- whether a command of a name at the cursor calls the built-in one (root ADR 0471)
@@ -1307,6 +1330,8 @@ completions ws path off = case sourceOf ws path of
                                                   | cmd `elem` labelCommands -> [Completion l CkLabel | l <- labels]
                                                   -- label= after the command of a note (root ADR 0422)
                                                   | cmd `elem` noteCommands, not ("label=" `T.isInfixOf` lastOpen) -> [Completion "label=" CkSettingKey]
+                                                  | Just _ <- fontCommandDetail cmd, builtinHere InlineSpace cmd ->
+                                                      fontControlCompletions style cmd lastOpen
                                                   | cmd == "color" -> [Completion n CkSwatch | n <- Map.keys (stSwatches style)]
                                                   | cmd == "style", builtinHere InlineSpace "style" -> [Completion n CkCharStyle | n <- charNames]
                                                 _ -> []
@@ -1325,6 +1350,143 @@ completions ws path off = case sourceOf ws path of
       ]
     -- the built-in commands, then those of the plugins (docs/adr ADR 0031)
     commandNames = builtinInlineCommands <> maybe [] evPluginCommands (wsEvaluated ws)
+
+
+fontArgumentKey :: Argument -> [Maybe Text]
+fontArgumentKey = \case
+  Positional _ -> [Just ""]
+  Keyword (Located _ key) _ -> [Just key]
+  _ -> []
+
+roleNames :: ArgValue -> [(Text, Bool)]
+roleNames = \case
+  StringLit n -> [(n, True)]
+  Word n -> [(n, False)]
+  _ -> []
+
+fontCommandDetail :: Text -> Maybe Text
+fontCommandDetail = \case
+  "ivs" -> Just "`[ivs \"U+E0100\": 葛]` — 基底文字に Unicode の異体字セレクタを付けます。"
+  "cid" -> Just "`[cid 1234 font=\"body\" collection=\"Adobe-Japan1\": 葛]` — 指定した役割と文字集合の CID を描きます。"
+  "ot-features" -> Just "`[ot-features \"smcp,-liga\": office]` — スロットに OpenType の機能を適用します。"
+  "font-axes" -> Just "`[font-axes instance=\"Semibold\" axes=\"wght=650\": Example]` — 可変フォントのインスタンスや軸を指定します。"
+  _ -> Nothing
+
+fontArgumentDetail :: Text -> Maybe Text -> Maybe Text
+fontArgumentDetail command key = case (command, key) of
+  ("ivs", Just "") -> Just "`U+FE00`〜`U+FE0F` または `U+E0100`〜`U+E01EF` の符号位置。"
+  ("cid", Just "") -> Just "CID を 1 から 65535 の十進整数で指定します。"
+  ("cid", Just "font") -> Just "`style.toml` のフォントの役割名。"
+  ("cid", Just "collection") -> Just "CFF の文字集合を `Registry-Ordering` の形式で指定します。"
+  ("ot-features", Just "") -> Just "4 文字の `tag`、`+tag`、`-tag`、`tag=番号` をコンマで区切ります。番号は 0〜65535。"
+  ("font-axes", Just "instance") -> Just "フォントに収録された英語のインスタンス名。"
+  ("font-axes", Just "axes") -> Just "`wght=650,opsz=12` のように、軸のタグと有限な十進数を指定します。"
+  _ -> fontCommandDetail command
+
+-- | The font controls' argument completions, before their prose delimiter.
+fontControlCompletions :: Style -> Text -> Text -> [Completion]
+fontControlCompletions style command text
+  | not (isFontCommandHeader text) = []
+  | otherwise = case command of
+      "ivs" -> [Completion (if inQuotes then selector else "\"" <> selector <> "\"") CkSettingValue | selector <- ["U+FE0E", "U+FE0F", "U+E0100"]]
+      "cid"
+        | Just role <- argumentPrefix "font" text ->
+            [ Detailed
+                (fontCompletionValue (T.isPrefixOf "\"" role) name)
+                CkSettingValue
+                (fromMaybe name (frDisplayName font))
+            | (name, font) <- Map.toList (stFonts style),
+              T.dropWhile (== '"') role `T.isPrefixOf` name
+            ]
+        | otherwise -> keys ["font", "collection"]
+      "ot-features" ->
+        [ Completion (if inQuotes then feature else "\"" <> feature <> "\"") CkSettingValue
+        | feature <- ["liga", "-liga", "dlig", "smcp", "c2sc", "salt=2", "cv01=2", "ss01", "swsh=2", "cswh", "calt", "titl"]
+        ]
+      "font-axes" -> keys ["instance", "axes"]
+      _ -> []
+  where
+    quoteParts = T.splitOn "\"" text
+    inQuotes = even (length quoteParts)
+    keys names =
+      [ Described (name <> "=") CkSettingKey (fromMaybe "" (fontArgumentDetail command (Just name)))
+      | name <- names,
+        not (any (T.isInfixOf (name <> "=")) (outsideQuotes text))
+      ]
+
+isFontCommandHeader :: Text -> Bool
+isFontCommandHeader = not . any (T.isInfixOf ":") . outsideQuotes
+
+outsideQuotes :: Text -> [Text]
+outsideQuotes text = [part | (idx, part) <- zip [0 :: Int ..] (T.splitOn "\"" text), even idx]
+
+fontCompletionValue :: Bool -> Text -> Text
+fontCompletionValue quoted value =
+  let escaped = T.concatMap (\case '"' -> "\\\""; '\\' -> "\\\\"; c -> T.singleton c) value
+   in if quoted then escaped else "\"" <> escaped <> "\""
+
+argumentPrefix :: Text -> Text -> Maybe Text
+argumentPrefix key text = case T.breakOnEnd (" " <> key <> "=") text of
+  (after, value) | not (T.null after), let quoted = T.isPrefixOf "\"" value, if quoted then T.count "\"" value == 1 else not (T.any (== ' ') value) -> Just value
+  _ -> Nothing
+
+
+-- | Query a project-local face only when the role and the file are known.
+fontMetadataCompletions :: Workspace -> FilePath -> Int -> IO [Completion]
+fontMetadataCompletions ws path off = case context of
+  Nothing -> pure []
+  Just (key, prefix, file) -> do
+    let root = wsRoot ws
+        query = do
+          resolved <- resolveInRoot root file
+          case resolved of
+            Left _ -> pure []
+            Right rel -> do
+              bytes <- BS.readFile (root </> rel)
+              result <- loadFont bytes
+              pure (either (const []) (candidates key prefix) result)
+    checked <- try @IOException query
+    pure (either (const []) id checked)
+  where
+    context = do
+      src <- sourceOf ws path
+      guard (not (codeBlockAt off (srcAst src)))
+      guard (callsBuiltin (sourceOverrides src) InlineSpace "font-axes" off)
+      let before = TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 (srcText src)))
+          line = T.takeWhileEnd (/= '\n') before
+      command <- activeBracket line
+      guard ("font-axes " `T.isPrefixOf` command && isFontCommandHeader command)
+      let style0 = fromMaybe (maybe defaultStyle evStyle (wsEvaluated ws)) $ do
+            edited <- Map.lookup "style.toml" (wsOverlay ws)
+            either (const Nothing) Just (parseStyle (FileId 0) edited)
+          style = withLocalStyles style0 (maybe noLocalStyles erStyles (srcResult src))
+          (outer, _) = T.breakOnEnd "[font-axes " line
+          bodyRole = if Map.member "body" (stFonts style) then Just "body" else fst <$> Map.lookupMin (stFonts style)
+      role <- case enclosingStyle outer of
+        Just name -> (charStyle style name >>= csFont) <|> bodyRole
+        Nothing -> bodyRole
+      (key, prefix) <- listToMaybe [(key, p) | key <- ["instance", "axes"], Just p <- [argumentPrefix key command]]
+      font <- Map.lookup role (stFonts style)
+      guard (null (frUnicodeFonts font))
+      case nub (mapMaybe id [frJa font, frLatin font]) of
+        [file] -> Just (key, prefix, file)
+        _ -> Nothing
+
+    enclosingStyle outer = case T.breakOnEnd "[style " outer of
+      (prefix, scoped) | not (T.null prefix), not ("]" `T.isInfixOf` scoped) ->
+        let (name, rest) = T.breakOn ":" scoped
+         in if T.null rest then Nothing else Just (T.dropAround (== '"') (T.strip name))
+      _ -> Nothing
+
+    candidates key prefix font =
+      let quoted = T.isPrefixOf "\"" prefix
+          part = T.stripStart (T.takeWhileEnd (/= ',') (T.dropWhile (== '"') prefix))
+          label = fontCompletionValue quoted
+       in case key of
+            "instance" ->
+              [Completion (label name) CkSettingValue | name <- fontInstanceNames font, T.toCaseFold part `T.isPrefixOf` T.toCaseFold name]
+            _ ->
+              [Completion (label (axisTag axis <> "=" <> T.pack (showFFloat Nothing (axisDefault axis) ""))) CkSettingValue | axis <- fontAxes font, part `T.isPrefixOf` axisTag axis]
 
 -- | The names a source lists by @import of a .emet that are functions of a kind, by their aliases (root ADR 0451, root ADR 0458).
 listedNamesOf :: Workspace -> Source -> Kind -> [Text]
@@ -1665,7 +1827,10 @@ hover ws path off
 
 -- | The hover of a .gm.
 gmHover :: Workspace -> Source -> Int -> Maybe Text
-gmHover ws src off = setHover ws src off <|> expressionHover ws src off
+gmHover ws src off =
+  listToMaybe [doc | (sp, OccFontControl name key) <- occurrencesOf src, spanStart sp <= off, off < spanEnd sp, Just doc <- [fontArgumentDetail name key]]
+    <|> setHover ws src off
+    <|> expressionHover ws src off
 
 expressionHover :: Workspace -> Source -> Int -> Maybe Text
 expressionHover ws src off = do

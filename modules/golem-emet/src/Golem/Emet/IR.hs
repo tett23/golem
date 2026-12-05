@@ -68,12 +68,13 @@ data Carried = Carried
     cRubyFormatting :: !(Seq RubyOptions),
     cPendingNotes :: !(Map.Map Natural PendingNote),
     cTables :: !(Seq Table),
+    cFontArgumentSpans :: !(Map.Map Natural [SrcSpan]),
     cBundled :: !Bool,
     cCheckingBundled :: !Bool
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty False False
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty False False
 
 emptyBundledCarried :: Carried
 emptyBundledCarried = emptyCarried {cBundled = True}
@@ -159,6 +160,10 @@ withRuby = \case
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
   Kern s q -> Kern s q
+  VariationGlyph s b v -> VariationGlyph s b v
+  DirectCid s n role collection fallback -> DirectCid s n role collection fallback
+  OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map withRuby xs)
+  FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
@@ -216,6 +221,17 @@ encodeInline = \case
   LineBreak sp -> at sp "LineBreak" []
   Aki sp a -> at sp "Aki" [aki a]
   Kern sp q -> at sp "Kern" [RPrim (VRat q)]
+  VariationGlyph sp base selector -> at sp "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
+  DirectCid sp (nsp, n) (rsp, role) (csp, collection) fallback ->
+    fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, str role, str collection, str fallback]
+  OpenTypeFeatures sp features xs -> do
+    body <- encodeInlines xs
+    fontAt sp (map fst features) "OpenTypeFeatures" [RList (map (str . snd) features), body]
+  FontAxes sp name axes xs -> do
+    body <- encodeInlines xs
+    let spans = maybe sp fst name : [atSpan | (atSpan, _, _) <- axes]
+        axis (_, tag, value) = con "FontAxis" [str tag, RPrim (VRat value)]
+    fontAt sp spans "FontAxes" [maybeR (str . snd) name, RList (map axis axes), body]
   ChannelItem sp (ChannelItemData c k r body) -> encodeInlines body >>= \b -> at sp "ChannelItem" [str c, maybeR str k, maybeR str r, b]
   -- a link to an external URL (docs/adr ADR 0182)
   Link sp u xs -> encodeInlines xs >>= \b -> at sp "Link" [str u, b]
@@ -229,6 +245,10 @@ encodeInline = \case
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
   where
     at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+    fontAt sp spans c fs = do
+      index <- gets (fromIntegral . Seq.length . cHidden)
+      modify' (\carried -> carried {cFontArgumentSpans = Map.insert index spans (cFontArgumentSpans carried)})
+      at sp c fs
     numberStyle = \case
       StyleKanji -> con "Kanji" []
       StyleKanjiDigits -> con "KanjiDigits" []
@@ -483,6 +503,29 @@ inlineD cx = \case
     "LineBreak" -> one 0 $ \s _ -> pure (LineBreak s)
     "Aki" -> one1 $ \s a -> Aki s <$> akiD a
     "Kern" -> one1 $ \s q -> Kern s <$> ratD q
+    "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector
+    "DirectCid" -> one 4 $ \s -> \case
+      [rawNumber, rawRole, rawCollection, rawFallback] -> do
+        number <- natD rawNumber
+        when (number < 1 || number > 65535) (bad "CID は 1 から 65535 の範囲です")
+        role <- strD rawRole
+        collection <- strD rawCollection
+        fallback <- strD rawFallback
+        let at i = fromMaybe s (numberedSpan 4 i)
+        pure (DirectCid s (at 0, fromIntegral number) (at 1, role) (at 2, collection) fallback)
+      _ -> arity
+    "OpenTypeFeatures" -> one2 $ \s rawFeatures rawBody -> do
+      features <- listD strD rawFeatures
+      body <- inlinesD cx rawBody
+      pure (OpenTypeFeatures s (zipWith (\i feature -> (fromMaybe s (numberedSpan 2 i), feature)) [0 ..] features) body)
+    "FontAxes" -> one 3 $ \s -> \case
+      [rawName, rawAxes, rawBody] -> do
+        name <- maybeD strD rawName
+        axes <- listD fontAxisD rawAxes
+        body <- inlinesD cx rawBody
+        let at i = fromMaybe s (numberedSpan 3 i)
+        pure (FontAxes s ((at 0,) <$> name) (zipWith (\i (tag, q) -> (at i, tag, q)) [1 ..] axes) body)
+      _ -> arity
     "ChannelItem" -> one 4 $ \s -> \case
       [ch, k, r, xs] -> (\a b d e -> ChannelItem s (ChannelItemData a b d e)) <$> strD ch <*> maybeD strD k <*> maybeD strD r <*> inlinesD cx xs
       _ -> arity
@@ -493,6 +536,12 @@ inlineD cx = \case
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
+      numberedSpan arityCount i = do
+        [RPrim (VNat index)] <- Just (drop arityCount fs)
+        spans <- Map.lookup index (cFontArgumentSpans carried)
+        case drop i spans of
+          at : _ -> Just at
+          [] -> Nothing
       one n k =
         let (xs, Hidden s _ _ _ _) = fieldsOf cx n fs
          in if length xs == n then k s xs else arity
@@ -517,6 +566,13 @@ inlineD cx = \case
   r -> bad ("インラインではない値です: " <> shown r)
   where
     Ctx carried _ = cx
+    scalarD value =
+      strD value >>= \t -> case T.uncons t of
+        Just (ch, rest) | T.null rest -> pure ch
+        _ -> bad "Unicode スカラー値が一つ必要です"
+    fontAxisD = \case
+      RCon "FontAxis" [tag, val] -> (,) <$> strD tag <*> ratD val
+      other -> bad ("フォントの軸ではない値です: " <> shown other)
     annotation = \case
       RCon "RubyAnnotation" (base : reading : other : rest) | length rest <= 1 -> do
         bs <- inlinesD cx base

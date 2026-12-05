@@ -17,6 +17,7 @@ module Golem.Html.Markup
     writeNodes,
     writeDocument,
     attrValue,
+    nodeDiagnostics,
   )
 where
 
@@ -27,6 +28,7 @@ import Data.Text qualified as T
 import Data.Text.Lazy qualified as TL
 import Data.Text.Lazy.Builder (Builder)
 import Data.Text.Lazy.Builder qualified as B
+import Golem.Syntax.Diagnostic (Diagnostic)
 import Golem.Syntax.Text (escapeXml)
 import Numeric (showHex)
 
@@ -36,6 +38,8 @@ data Node
   | TextNode !Text
   | -- | a numeric character reference, written as @&#x...;@
     CharRef !Int
+  | -- | A diagnostic from rendering an inline, never written into a page.
+    DiagnosticNode !Diagnostic
   deriving stock (Eq, Show)
 
 -- | An attribute: its name and its value.
@@ -95,6 +99,7 @@ writeNodes syntax = TL.toStrict . B.toLazyText . foldMap (node syntax False)
 
 node :: Syntax -> Bool -> Node -> Builder
 node syntax inSvg = \case
+  DiagnosticNode _ -> mempty
   TextNode t -> B.fromText (escapeXml t)
   CharRef n -> "&#x" <> B.fromString (showHex n "") <> ";"
   Element name attrs children
@@ -121,3 +126,9 @@ attributes HtmlSyntax attrs = concatMap one attrs
       | k == "xmlns" || "xmlns:" `T.isPrefixOf` k || k == "xml:lang" = []
       | k == "epub:type" = [("role", Plain (T.unwords (map ("doc-" <>) (T.words (attrValue HtmlSyntax v))))) | not hasRole]
       | otherwise = [(k, v)]
+
+nodeDiagnostics :: Node -> [Diagnostic]
+nodeDiagnostics = \case
+  DiagnosticNode d -> [d]
+  Element _ _ ns -> concatMap nodeDiagnostics ns
+  _ -> []

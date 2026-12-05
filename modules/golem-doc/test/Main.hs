@@ -306,6 +306,16 @@ cbor =
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20)))) @?= ["ソース位置がファイルの範囲外です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1)))) @?= ["存在しないファイルの位置です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3)))) @?= [],
+      testCase "root ADR 0582 I1, I2, I3: nested font controls keep their argument spans on the wire" $ do
+        let at i = mkSpan (FileId 0) i (i + 1)
+            pick = DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"
+            option = FontAxes sp (Just (at 4, "Semibold")) [(at 5, "wght", 650), (at 6, "opsz", 25 / 2)] [pick]
+            is = [VariationGlyph sp '葛' '\xE0100', OpenTypeFeatures sp [(at 7, "smcp"), (at 8, "-liga")] [option]]
+            fileSize (FileId 0) = Just 20
+            fileSize _ = Nothing
+        validateInlines fileSize [] is @?= []
+        decodeInlines (encodeInlines is) @?= Right is
+        splitInitialText [pick, Text sp "body"] @?= Just ([pick], [Text sp "body"]),
       testCase "root ADR 0551: the signed kern amount round-trips in the IR" $ do
         let is = [Kern sp (-(1 / 20)), Kern sp 0, Kern sp (1 / 10)]
         decodeInlines (encodeInlines is) @?= Right is,

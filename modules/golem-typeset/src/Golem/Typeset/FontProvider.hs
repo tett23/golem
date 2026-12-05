@@ -8,6 +8,7 @@ module Golem.Typeset.FontProvider
     cffFontProgram,
     pdfFontDiagnostics,
     scopedCoordinates,
+    webInlineFontAxes,
     toUnicodeOf,
     actualTextOf,
   )
@@ -29,6 +30,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Font
 import Golem.Font.Cff (CffCheck (..), CffResult (..), SeacError (..), checkCffReferences)
+import Golem.Html (HtmlAxisResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.Orientation (turnsInVertical)
@@ -57,10 +59,10 @@ golemFontProvider :: FontProvider
 golemFontProvider =
   BookFontProvider
     (\files fid style locals -> fmap (fmap fst) (loadWithControls files fid style locals [] []))
-    (\files fid style locals book ->
-       let (scopes, directRoles, glyphs) = bookFontControls book
-           keep (fonts, validate) = (fonts, if glyphs || not (null scopes) then Just validate else Nothing)
-        in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
+    ( \files fid style locals book ->
+        let (scopes, directRoles, glyphs) = bookFontControls book
+            keep (fonts, validate) = (fonts, if glyphs || not (null scopes) then Just validate else Nothing)
+         in fmap (fmap keep) (loadWithControls files fid style locals (nubOrd scopes) directRoles)
     )
 
 loadWithControls :: Files -> FileId -> Style -> [LocalStyles] -> [[AxisSetting]] -> [Text] -> IO (Either [Diagnostic] (LoadedFonts, InlineFontCheck))
@@ -143,8 +145,9 @@ type Face = (BS.ByteString, Font, FilePath)
 
 type Variants = Map.Map (Int, [AxisSetting]) (Either [Diagnostic] Int)
 
--- | Resolve the scope for each possible base face. Only a face actually
--- selected for text reports its errors. Equal locations share one face.
+{- | Resolve the scope for each possible base face. Only a face actually
+selected for text reports its errors. Equal locations share one face.
+-}
 loadVariants :: FileId -> [Face] -> [[AxisSetting]] -> IO ([Face], Variants)
 loadVariants fid faces scopes = do
   ((_, _, additions), variants) <- foldM load ((index, length faces, []), Map.empty) requests
@@ -186,6 +189,41 @@ scopedCoordinates fid path font = foldM apply (fontCoordinates font)
             ([], Right coords, Just _) -> Right coords
             ([], Right coords, Nothing) -> Right [(tag, if any (\(_, t, _) -> t == tag) axes then fromMaybe v (lookup tag coords) else v) | (tag, v) <- outer]
             (_, _, _) -> Left failures
+
+{- | Only the web builds with inline axes load these faces. CFF2 fonts can
+be used on the web, and diagnoses only attach to faces selected by text.
+-}
+webInlineFontAxes :: Files -> FileId -> [(Text, FontRole)] -> IO HtmlAxisResolver
+webInlineFontAxes files fid roles = do
+  let entries = [(role, side, p, roleInstance fr) | (role, fr) <- roles, (side, Just p) <- [(False, frJa fr), (True, frLatin fr)]]
+      paths = nubOrd [p | (_, _, p, _) <- entries]
+  contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
+  faces <- Map.fromList <$> mapM (load contents) entries
+  pure $ \role latin scope -> do
+    (family, path, font) <-
+      Map.lookup (role, latin) faces
+        <|> Map.lookup (role, not latin) faces
+        <|> Map.lookup ("body", latin) faces
+        <|> Map.lookup ("body", not latin) faces
+    pure (family, font >>= \f -> scopedCoordinates fid path f [AxisSetting name axes | (name, axes) <- scope])
+  where
+    read' path =
+      filesResolve files path >>= \case
+        Right rel -> Right <$> filesRead files rel
+        Left e -> pure (Left [diagnostic "G03279" Error (mkSpan fid 0 0) (T.pack (pathErrorMessage e <> ": " <> path))])
+    load contents (role, latin, path, instance') = do
+      let errorAtStart code = diagnostic code Error (mkSpan fid 0 0)
+          unreadable = errorAtStart "G08003" ("フォントを読み込めません: " <> T.pack path)
+      face <- case Map.lookup path contents of
+        Just (Right bytes) ->
+          loadFontAt instance' bytes >>= \case
+            Right font -> pure (Right font)
+            Left Unreadable -> pure (Left [unreadable])
+            Left (InstanceErrors es) -> pure (Left (instanceDiagnostics fid role path es))
+            Left (EmbeddingRestricted _) -> pure (Left [errorAtStart "G08004" ("ライセンスが埋め込みを禁じているフォントです: " <> T.pack path)])
+        Just (Left ds) -> pure (Left ds)
+        Nothing -> pure (Left [unreadable])
+      pure ((role, latin), (htmlFontFamily role latin, path, face))
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.
@@ -267,29 +305,29 @@ provide fid faces body roles ruleFaces variants =
   where
     fonts =
       LoadedFonts
-      { lfAdvance = advance,
-        -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
-        lfWordAdvance = \s t -> sum (map shAdvance (shaped s t)),
-        -- the pair shaped together less the two shaped apart (docs/adr/0020)
-        lfPairKern = kern,
-        lfShape = shaped,
-        lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
-        lfCode = glyphCid . fontAt,
-        lfEmbed = embed,
-        lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),
-        lfCapHeight = \ix -> let f = fontAt ix; (_, _, cap) = fontExtents f in toInteger cap % toInteger (fontUnitsPerEm f),
-        -- the path in style.toml and the form of a face (golem-cli ADR 0006)
-        lfFaceFile = \ix -> let (f, p) = faceAt ix in (p, faceForm f),
-        -- the ink box of a glyph from FreeType, in em (golem-driver ADR 0019)
-        lfInkBox = \ix g ->
-          let f = fontAt ix
-              em v = toInteger v % toInteger (fontUnitsPerEm f)
-           in (\m -> let (x0, y0, x1, y1) = gmBBox m in (em x0, em y0, em x1, em y1)) <$> glyphMetrics f g,
-        lfRoleFeatures = \role -> let (_, _, fs, _) = roleOf role in fs,
-        lfPunctuationProportional = \role -> let (_, _, _, allowed) = roleOf role in allowed,
-        -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
-        lfHasFeature = fontHasFeature . fontAt
-      }
+        { lfAdvance = advance,
+          -- the advances of the shaping of the word, from the same memo (docs/adr/0253)
+          lfWordAdvance = \s t -> sum (map shAdvance (shaped s t)),
+          -- the pair shaped together less the two shaped apart (docs/adr/0020)
+          lfPairKern = kern,
+          lfShape = shaped,
+          lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
+          lfCode = glyphCid . fontAt,
+          lfEmbed = embed,
+          lfEmBoxCentral = \ix -> let f = fontAt ix in toInteger (fontEmBoxCentral f) % toInteger (fontUnitsPerEm f),
+          lfCapHeight = \ix -> let f = fontAt ix; (_, _, cap) = fontExtents f in toInteger cap % toInteger (fontUnitsPerEm f),
+          -- the path in style.toml and the form of a face (golem-cli ADR 0006)
+          lfFaceFile = \ix -> let (f, p) = faceAt ix in (p, faceForm f),
+          -- the ink box of a glyph from FreeType, in em (golem-driver ADR 0019)
+          lfInkBox = \ix g ->
+            let f = fontAt ix
+                em v = toInteger v % toInteger (fontUnitsPerEm f)
+             in (\m -> let (x0, y0, x1, y1) = gmBBox m in (em x0, em y0, em x1, em y1)) <$> glyphMetrics f g,
+          lfRoleFeatures = \role -> let (_, _, fs, _) = roleOf role in fs,
+          lfPunctuationProportional = \role -> let (_, _, _, allowed) = roleOf role in allowed,
+          -- the feature list of GSUB and GPOS, of any script and language (docs/adr/0268)
+          lfHasFeature = fontHasFeature . fontAt
+        }
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
     advanceOf = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)))
