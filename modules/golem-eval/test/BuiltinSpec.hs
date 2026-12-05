@@ -83,7 +83,8 @@ tests =
         map diagCodeText (fst (evalSource baseCtx "[kenten: one|two]\n")) @?= ["G02038"],
       testCase "root ADR 0515 I1: all inline commands have source fixtures with zero to three arguments and slots" $
         forM_ [(name, args, slots) | name <- map builtinName allBuiltins, args <- [0 .. 3], slots <- [0 .. 3]] $ \(name, args, slots) -> do
-          let src = "[" <> name <> T.replicate args " x" <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
+          let positional = if name == "link" then " \"https://example.com/\"" else " x"
+              src = "[" <> name <> T.replicate args positional <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
               (file, _, _) = parseAst (FileId 1) src
               ctx = baseCtx {ctxSwatches = Set.singleton "x", ctxCharStyles = Set.singleton "x"}
               expected = ["G02038" | invalidSlots name args slots] <> argumentCodes name args
@@ -151,6 +152,7 @@ tests =
       | otherwise = slots /= 1
     argumentCodes name args =
       ["G02131" | name == "lang", args /= 1]
+        <> ["G02124" | name == "link", args /= 1]
         <> ["G02152" | name == "shy", args /= 0]
         <> ["G02301" | name == "fill", args /= 0]
     blockCodes name count body =

@@ -111,6 +111,39 @@ tests =
               runtimeCodes baseCtx src @?= [code]
           )
           cases,
+      testCase "root ADR 0518 I1, I3: written URLs keep the four dedicated diagnostics" $ do
+        let cases =
+              [ ("[link https://example.com/: 例]\n", "G02124"),
+                ("[link \"https://example.com/%zz\": 例]\n", "G02125"),
+                ("[link \"mailto:a@example.com\": 例]\n", "G02126"),
+                ("[link \"https://例え.jp/\": 例]\n", "G02127")
+              ]
+        mapM_
+          ( \(src, code) -> do
+              staticCodes baseCtx src @?= [code]
+              runtimeCodes baseCtx ("[= missing]\n\n" <> src) @?= ["G02002", code]
+          )
+          cases,
+      testCase "root ADR 0518 I1, I3: invalid slots and an invalid URL report independently" $ do
+        let badBody = "[link \"https://example.com/%zz\": a|b]\n"
+            badSpread = "[link \"https://example.com/%zz\" *[0]]\n"
+        staticCodes baseCtx badBody @?= ["G02038", "G02125"]
+        runtimeCodes baseCtx badBody @?= ["G02038", "G02125"]
+        staticCodes baseCtx badSpread @?= ["G02125"]
+        runtimeCodes baseCtx badSpread @?= ["G02111", "G02125"],
+      testCase "root ADR 0518 I2, I3: URLs supplied by evaluation retain their diagnostics" $ do
+        let cases =
+              [ ("[link [= 3]: 例]\n", "G02124"),
+                ("[link [= \"https://example.com/%zz\"]: 例]\n", "G02125"),
+                ("[link *[[\"mailto:a@example.com\"]]: 例]\n", "G02126"),
+                ("[link [= \"https://例え.jp/\"]: 例]\n", "G02127")
+              ]
+        mapM_
+          ( \(src, code) -> do
+              staticCodes baseCtx src @?= []
+              runtimeCodes baseCtx src @?= [code]
+          )
+          cases,
       testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []

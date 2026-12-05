@@ -10,7 +10,7 @@ module Golem.Eval.Builtin
     parseBuiltin,
     takesNoSlot,
     CommandSignature (..),
-    NameArgument (..),
+    InlineArgumentRule (..),
     Arguments (..),
     ProseSlots (..),
     PaginationArgument (..),
@@ -129,7 +129,7 @@ data Arguments = Arguments [Text] [Text] (Maybe Text)
 data ProseSlots = NoSlots | OneSlot | OptionalSlot | OneOrMoreSlots | NamedNoteSlot
   deriving stock (Eq, Show)
 
-data NameArgument = FirstPositionalName !NameRule | KeywordName !Text !NameRule
+data InlineArgumentRule = FirstPositionalName !NameRule | KeywordName !Text !NameRule | PositionalUrl
   deriving stock (Eq, Show)
 
 -- | The kinds of values accepted by the built-in pagination controls.
@@ -146,7 +146,7 @@ data CommandSignature = CommandSignature
     signatureKeywords :: ![Text],
     signatureSlots :: !ProseSlots,
     signatureBody :: !Bool,
-    signatureNameArgument :: !(Maybe NameArgument),
+    signatureInlineArgument :: !(Maybe InlineArgumentRule),
     signatureNaturalKeyword :: !(Maybe (Text, Natural, Natural)),
     signaturePaginationArgument :: !(Maybe PaginationArgument)
   }
@@ -168,9 +168,9 @@ inlineSignature = \case
   BItalic -> plain
   BCode -> plain
   BRuby -> signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot
-  BKenten -> (signature none ["shape"] OneSlot) {signatureNameArgument = Just (KeywordName "shape" KentenShapeName)}
-  BColor -> (signature (one "swatch") [] OneSlot) {signatureNameArgument = Just (FirstPositionalName SwatchName)}
-  BStyle -> (signature (one "style") [] OneSlot) {signatureNameArgument = Just (FirstPositionalName CharacterStyleName)}
+  BKenten -> (signature none ["shape"] OneSlot) {signatureInlineArgument = Just (KeywordName "shape" KentenShapeName)}
+  BColor -> (signature (one "swatch") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName SwatchName)}
+  BStyle -> (signature (one "style") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName CharacterStyleName)}
   BWarichu -> plain
   BUpright -> plain
   BTcy -> plain
@@ -186,7 +186,7 @@ inlineSignature = \case
   BCites -> signature none [] OneOrMoreSlots
   BAki -> signature (one "amount") [] NoSlots
   BKern -> signature (one "amount") [] NoSlots
-  BLink -> signature (one "url") [] OptionalSlot
+  BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> signature (one "tag") [] OneSlot
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots

@@ -5284,8 +5284,8 @@ URL は、文字列リテラル（`"..."`）か、文字列を値に持つ式文
 位置は、コマンドである。
 
 - メッセージ: `link の引数が誤っています`。URL の位置引数が語で、散文スロットが `//` で始まるときは `link の引数が誤っています。URL は "https://..." のように引用符で囲みます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0182](adr/0182-external-links.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0182](adr/0182-external-links.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -5315,8 +5315,8 @@ URL の形が誤っています
 プラグインと `.emet` の関数が返したリンクの URL の誤りは、プラグインでは [G06009](#g06009)、関数では [E06104](#e06104) になる。
 
 - メッセージ: `URL の形が誤っています: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
-- ADR: [docs/adr/0182](adr/0182-external-links.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
+- ADR: [docs/adr/0182](adr/0182-external-links.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -5346,8 +5346,8 @@ scheme のない URL（`example.com` など）も、これに当たる。
 位置は、コマンドである。
 
 - メッセージ: `リンクにできる URL は http と https だけです: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
-- ADR: [docs/adr/0182](adr/0182-external-links.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
+- ADR: [docs/adr/0182](adr/0182-external-links.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -5375,8 +5375,8 @@ URL のホストは ASCII で書きます
 位置は、コマンドである。
 
 - メッセージ: `URL のホストは ASCII で書きます: <URL>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
-- ADR: [docs/adr/0182](adr/0182-external-links.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、golem-doc の `Golem.Doc.Url`）
+- ADR: [docs/adr/0182](adr/0182-external-links.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
