@@ -7,6 +7,8 @@ module Golem.Typeset.Svg
     recolorFigure,
     drawingImportedPage,
     drawingSvg,
+    standaloneDrawingSvg,
+    layoutDrawing,
     figureColor,
     unsupportedMessage,
     markerMessage,
@@ -16,16 +18,19 @@ where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
+import Golem.Doc.Drawing qualified as D
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object qualified as O
 import Golem.Project.Style.Types (Style (..), Swatch (..))
 import Golem.Svg qualified as S
+import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Typeset.FigureColor (Cmyk, rgbTone)
 
 -- | The drawing of an SVG in the terms of golem-pdf.
@@ -156,12 +161,76 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     replace _ x@P.DrawProcessGradient {} = x
 recolorFigure _ figure = figure
 
+-- | The resolved layout IR becomes a vector form without a file parser.
+layoutDrawing :: D.ResolvedDrawing -> P.Drawing
+layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
+  where
+    item = \case
+      D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
+      D.Path fill stroke segments ->
+        let segs = map segment segments
+            line = (\(D.Stroke c width) -> (c, width)) <$> stroke
+         in case fill of
+              Nothing -> [P.DrawProcessPath Nothing line segs]
+              Just (D.SolidFill c) -> [P.DrawProcessPath (Just c) line segs]
+              Just (D.GradientFill g) ->
+                let shade = case g of
+                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) stops segs
+                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) stops segs
+                 in shade : [P.DrawProcessPath Nothing line segs | isJust line]
+    segment = \case
+      D.MoveTo p -> P.SegMove p
+      D.LineTo p -> P.SegLine p
+      D.CurveTo a b c -> P.SegCurve a b c
+      D.ClosePath -> P.SegClose
+    matrix = \case
+      D.Matrix a b c d e f -> [a, b, c, d, e, f]
+      D.Translate x y -> [1, 0, 0, 1, x, y]
+      D.Rotate angle x y ->
+        let c = cosDeg angle
+            s = sinDeg angle
+         in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
+
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
 drawingSvg :: P.Drawing -> Text
-drawingSvg (P.Drawing (width, height) items _) =
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" <> number width <> "\" height=\"" <> number height <> "\" viewBox=\"0 0 " <> number width <> " " <> number height <> "\">" <> children "g" items <> "</svg>"
+drawingSvg (P.Drawing size items _) =
+  drawingSvgWith "" (showRationalDigits 12) size items []
+
+-- | The SVG canvas and its ordered drawings (root ADR 0584).
+standaloneDrawingSvg :: (Rational, Rational) -> [(Maybe Text, P.Drawing)] -> Text
+standaloneDrawingSvg size drawings =
+  drawingSvgWith "pt" standaloneNumber size [] [(alt, P.drItems (P.screenDrawing drawing)) | (alt, drawing) <- drawings]
+
+-- Use ordinary decimals for page-sized coordinates. For nonzero values
+-- that would round to zero, move the decimal point before rounding.
+standaloneNumber :: Rational -> Text
+standaloneNumber x
+  | x < 0 = "-" <> standaloneNumber (negate x)
+  | rounded /= "0" || x == 0 = rounded
+  | otherwise = let (value, places) = shift x (0 :: Int)
+                 in if places <= 32 then showRationalDigits (places + 12) x else showRationalDigits 12 value <> "e-" <> T.pack (show places)
   where
-    number = showRationalDigits 12
+    rounded = showRationalDigits 12 x
+    shift y n | y >= 1 = (y, n)
+    shift y n = shift (10 * y) (n + 1)
+
+drawingSvgWith :: Text -> (Rational -> Text) -> (Rational, Rational) -> [P.DrawItem] -> [(Maybe Text, [P.DrawItem])] -> Text
+drawingSvgWith unit number (width, height) initial parts =
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" <> number width <> unit <> "\" height=\"" <> number height <> unit <> "\" viewBox=\"0 0 " <> number width <> " " <> number height <> "\">"
+    <> children "g" initial
+    <> T.concat [part i alt items | (i, (alt, items)) <- zip [0 :: Int ..] parts]
+    <> "</svg>"
+  where
+    part i alt items = case alt of
+      Nothing -> children (prefix i) items
+      Just description -> "<g><desc>" <> T.concatMap escape description <> "</desc>" <> children (prefix i) items <> "</g>"
+    prefix i = "g-" <> T.pack (show i)
+    escape '<' = "&lt;"
+    escape '>' = "&gt;"
+    escape '&' = "&amp;"
+    escape x
+      | x == '\t' || x == '\n' || x == '\r' || x >= '\x20' && x <= '\xfffd' && (x < '\xd800' || x > '\xdfff') || x >= '\x10000' = T.singleton x
+      | otherwise = "\xfffd"
     point (x, y) = number x <> " " <> number y
     attribute key value = " " <> key <> "=\"" <> value <> "\""
     rgb c = let (r, g, b) = Color.rgb8Components c in "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"

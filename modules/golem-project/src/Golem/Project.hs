@@ -8,6 +8,7 @@ module Golem.Project
     loadProject,
     loadProjectWith,
     loadProjectWithImportDeclaration,
+    loadProjectSources,
     styleFileId,
     projectBodyFrames,
     projectChapterSites,
@@ -127,27 +128,35 @@ loadProjectWithImportDeclaration declareImport files overlay root = do
           failure ds infos = Left (ProjectFailure ds (Map.union manifestInfo infos))
       case first readFailure (readSourceFile mfid "manifest.toml" mbytes) >>= first (`ProjectFailure` Map.empty) . parseManifest mfid of
         Left f -> pure (failure (pfDiagnostics f) (pfSources f))
-        Right manifest -> do
-          r <- loadSources declareImport files overlay mfid ft0 manifest
-          pure $ case r of
-            Left (ds, infos) -> failure ds infos
-            Right (ft, chapters, sources, graph, settings) ->
-              case findCycles graph of
-                [] ->
-                  Right
-                    Project
-                      { projectRoot = root,
-                        projectFiles = ft,
-                        projectManifestFile = mfid,
-                        projectManifestText = mtext,
-                        projectManifest = manifest,
-                        projectChapters = chapters,
-                        projectSources = sources,
-                        projectImports = graph,
-                        projectOrder = topoOrder graph,
-                        projectSourceSettings = settings
-                      }
-                cycles -> failure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources)
+        Right manifest ->
+          first (\f -> ProjectFailure (pfDiagnostics f) (Map.union manifestInfo (pfSources f)))
+            <$> loadProjectSources declareImport files overlay root ft0 mfid mtext manifest
+
+-- | Load a prepared set of source roots with the ordinary import checks.
+-- The caller owns the root settings and need not read any manifest.
+loadProjectSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
+loadProjectSources declareImport files overlay root ft0 rootFid settingsText manifest = do
+  loaded <- loadSources declareImport files overlay rootFid ft0 manifest
+  pure $ case loaded of
+    Left (ds, infos) -> Left (ProjectFailure ds infos)
+    Right (ft, chapters, sources, graph, settings) ->
+      case findCycles graph of
+        [] ->
+          Right
+            Project
+              { projectRoot = root,
+                projectFiles = ft,
+                projectManifestFile = rootFid,
+                projectManifestText = settingsText,
+                projectManifest = manifest,
+                projectChapters = chapters,
+                projectSources = sources,
+                projectImports = graph,
+                projectOrder = topoOrder graph,
+                projectSourceSettings = settings
+              }
+        cycles -> Left (ProjectFailure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources))
+
 
 sourceInfoOf :: SourceFile -> SourceInfo
 sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (sfText sf))
