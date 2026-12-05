@@ -10,7 +10,10 @@ Golem をソースからビルドする手順は、README の Development の節
 Haskell の処理系は GHC 9.10.3、ビルドの道具は cabal-install 3.18.2.0 であり、どちらも ghcup で入れる。[index reading=cabal: cabal]
 バージョンは [code: cabal.project] の [code: with-compiler: ghc-9.10.3] と [code: mise.toml] に書いてある。
 [code: mise.toml] は ghcup の [code: bin] を [code: PATH] に加え、二つのバージョンを環境変数に記録する。
-HarfBuzz、FreeType、wasmtime の C の部分をビルドするので、C と C++ のコンパイラも要る。
+C と C++ のコンパイラも要る。
+sofel の静的ライブラリをソースから組むターゲットでは Rust のビルド環境も要る。
+ネイティブ版では、wasmtime と sofel の Rust の例外処理シンボルを分ける道具も要る。
+macOS は [code: llvm-objcopy]、Linux は [code: objcopy] または [code: llvm-objcopy] を使う。
 GHC のバージョンを上げるときは ADR を書く。
 
 依存のライブラリのバージョンは、[code: cabal.project.freeze] で固定してコミットしてある。
@@ -44,15 +47,17 @@ $ git config core.hooksPath .githooks
 
 ## ビルドする
 
-最初に wasmtime の C API を取得する。
+最初に wasmtime の C API と sofel を用意する。
 
 ```sh
 $ scripts/fetch-wasmtime.sh
+$ scripts/fetch-sofel.sh
 ```
 
-このスクリプトは、プラットフォームに合う wasmtime 50.0.1 の C API の配布物を取得し、SHA-256 を検証して [code: third_party/wasmtime] に置く。[index reading="fetch-wasmtime.sh": fetch-wasmtime.sh]
+[code: scripts/fetch-wasmtime.sh] は、プラットフォームに合う wasmtime 50.0.1 の C API の配布物を取得し、SHA-256 を検証して [code: third_party/wasmtime] に置く。[index reading="fetch-wasmtime.sh": fetch-wasmtime.sh]
 [code: third_party/wasmtime/VERSION] には配布物の名前と SHA-256 を書き、どちらもスクリプトのものと一致するときだけ、取得済みのものを使う。
-ライブラリの絶対パスを [code: cabal.project.local] に書き込むので、以後の [code: cabal] はそれを使ってリンクする。
+[code: scripts/fetch-sofel.sh] は、sofel v1.0.0-rc1 のヘッダーと静的ライブラリを用意する。
+どちらも絶対パスを [code: cabal.project.local] に書き込むので、以後の [code: cabal] はそれを使ってリンクする。
 [code: third_party/] と [code: cabal.project.local] は [code: .gitignore] に入っている。
 
 固定した wasmtime の版は、上流のアドバイザリと毎日照合する。
@@ -85,7 +90,7 @@ $ cabal install exe:golem --installdir="$HOME/.local/bin" \
 $ cabal list-bin golem    # インストールせずにパスを調べる
 ```
 
-HarfBuzz、FreeType、wasmtime、zlib は静的にリンクする。
+sofel、wasmtime、zlib は静的にリンクする。
 macOS でビルドした実行ファイルは OS の標準のライブラリだけに依存する。
 
 ## テストの道具と書き方
