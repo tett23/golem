@@ -83,13 +83,13 @@ data BuiltinInline
     BFill
   | -- | a phrase spread evenly over a width (root ADR 0491)
     BDistribute
-  | BHide
   | BIvs
   | BCid
   | BOtFeatures
   | BFontAxes
   | BFontFallback
   | BOutline
+  | BHide
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.

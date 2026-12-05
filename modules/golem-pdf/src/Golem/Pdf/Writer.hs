@@ -200,6 +200,8 @@ data Mark
     text, outside BT and ET; not nested (golem-driver ADR 0030)
     -}
     ActualText !Text ![Mark]
+  | -- | A shaped cluster and its ink bounds, before PDF serialization.
+    ConcealableGlyphs !(Maybe Rect) ![(FontRef, Int, Text)] [Mark]
   | {- | marks drawn in a frame whose origin is its lower left corner,
     turned and placed in the rectangle, inside q and Q (golem-driver ADR
     0034); the frame is as wide as the rectangle is high
@@ -567,6 +569,7 @@ markBuilder fontNames imageNames formNames shadingNames = mark
       Clipped (Rect x y w h) ms -> "q " <> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re W n" <> nl <> mconcat (map mark ms) <> "Q" <> nl
       ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark ms) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
+      ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
       ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark ms) <> "EMC" <> nl
       Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark ms) <> "Q" <> nl
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
@@ -887,6 +890,7 @@ documentObjectsWithImages strategy imageDigests input =
       Saved ms -> concatMap fontsOf ms
       Clipped _ ms -> concatMap fontsOf ms
       ClippedPath _ ms -> concatMap fontsOf ms
+      ConcealableGlyphs _ _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
@@ -896,6 +900,7 @@ documentObjectsWithImages strategy imageDigests input =
       Saved ms -> concatMap imagesOf ms
       Clipped _ ms -> concatMap imagesOf ms
       ClippedPath _ ms -> concatMap imagesOf ms
+      ConcealableGlyphs _ _ ms -> concatMap imagesOf ms
       ActualText _ ms -> concatMap imagesOf ms
       Translated _ _ ms -> concatMap imagesOf ms
       Turned _ _ ms -> concatMap imagesOf ms
@@ -905,6 +910,7 @@ documentObjectsWithImages strategy imageDigests input =
       Saved ms -> concatMap formsOf ms
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
+      ConcealableGlyphs _ _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
       Turned _ _ ms -> concatMap formsOf ms
@@ -1189,6 +1195,7 @@ usesRgb = \case
   Saved ms -> any usesRgb ms
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
+  ConcealableGlyphs _ _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
@@ -1200,6 +1207,7 @@ markGradients = \case
   Saved ms -> concatMap markGradients ms
   Clipped _ ms -> concatMap markGradients ms
   ClippedPath _ ms -> concatMap markGradients ms
+  ConcealableGlyphs _ _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
   Translated _ _ ms -> concatMap markGradients ms
   Turned _ _ ms -> concatMap markGradients ms
@@ -1220,6 +1228,7 @@ screenContent = \case
       Saved ms -> Saved (map screenMark ms)
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)
+      ConcealableGlyphs r uses ms -> ConcealableGlyphs r uses (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
@@ -1231,6 +1240,7 @@ usesRegistration = \case
   Saved ms -> any usesRegistration ms
   Clipped _ ms -> any usesRegistration ms
   ClippedPath _ ms -> any usesRegistration ms
+  ConcealableGlyphs _ _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
   Turned _ _ ms -> any usesRegistration ms

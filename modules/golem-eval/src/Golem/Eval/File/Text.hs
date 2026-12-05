@@ -92,6 +92,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Aki {} -> []
       Kern {} -> []
       Fill {} -> []
+      HideInline {} -> []
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs

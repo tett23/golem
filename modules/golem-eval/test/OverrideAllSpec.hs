@@ -29,7 +29,7 @@ of Golem, then @frame. Written out here, apart from the implementation.
 -}
 fixedBlock :: [Text]
 fixedBlock =
-  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "frame"]
+  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "frame", "hide"]
 
 {- | functions/all.emet: an inline command and a block command of each
 built-in name, and extra. Each takes any strings; the inline one puts
@@ -116,7 +116,7 @@ tests =
       testCase "root ADR 0471 I2: each overridable block name listed is the function's, with no G02270 and no diagnostics of the built-in one" $
         mapM_ (\n -> (n, texts blockOnly (listed n ("@" <> n <> "\n")), codes blockOnly (listed n ("@" <> n <> "\n"))) @?= (n, ["F:" <> n], [])) overridableBlock,
       testCase "root ADR 0471 I2: each inline name listed is the function's, with no G02270 and no diagnostics of the built-in one" $
-        mapM_ (\n -> (n, texts inlineOnly (listed n ("[" <> n <> ": a]\n")), codes inlineOnly (listed n ("[" <> n <> ": a]\n"))) @?= (n, ["F:" <> n <> "a"], [])) builtinInlineCommands,
+        mapM_ (\n -> (n, texts inlineOnly (listed n ("[" <> n <> ": a]\n")), codes inlineOnly (listed n ("[" <> n <> ": a]\n"))) @?= (n, ["F:" <> n <> "a"], [])) (filter (/= "hide") builtinInlineCommands),
       testCase "root ADR 0471 I2: the overridable block names are the page breaks, blank-line, figure, table, listing, style, lang, note, endnote, the five of root ADR 0453, master (root ADR 0530) and path (root ADR 0525)" $
         sort overridableBlock
           @?= sort ["toc", "index", "bibliography", "printings", "separator", "page-break", "column-break", "no-page-break", "need-lines", "page-lines", "blank-line", "figure", "table", "listing", "style", "lang", "note", "endnote", "master", "path"],
@@ -164,7 +164,7 @@ tests =
           fixedBlock,
       testCase "root ADR 0471 I4: G02270 is for the fixed names alone, of every built-in block and inline name" $ do
         [n | n <- builtinBlockCommands, "G02270" `elem` codes blockOnly (listed n "")] @?= filter (`elem` fixedBlock) builtinBlockCommands
-        [n | n <- builtinInlineCommands, "G02270" `elem` codes inlineOnly (listed n "")] @?= [],
+        [n | n <- builtinInlineCommands, "G02270" `elem` codes inlineOnly (listed n "")] @?= ["hide"],
       testCase "root ADR 0471 I4: { import }, { set }, { frame } and { label } are G02270 each" $
         mapM_ (\n -> sites blockOnly (listed n "") @?= [g02270 n]) ["import", "set", "frame", "label"],
       testCase "root ADR 0471 I5: a plugin's override of cite and of the block note is called" $ do
@@ -184,7 +184,7 @@ tests =
               (n, callsBuiltin ov BlockSpace n (at n src), callsBuiltin ov BlockSpace n later) @?= (n, True, n `elem` fixedBlock)
           )
           builtinBlockCommands
-        mapM_ (\n -> (n, callsBuiltin (overridesOf inlineOnly (listed n "")) InlineSpace n 1000) @?= (n, False)) builtinInlineCommands
+        mapM_ (\n -> (n, callsBuiltin (overridesOf inlineOnly (listed n "")) InlineSpace n 1000) @?= (n, n == "hide")) builtinInlineCommands
         -- a .emet that could not be loaded overrides every space; a plugin every file
         callsBuiltin (overridesOf ctxAll {ctxFunctions = (ctxFunctions ctxAll) {ftUnloaded = True}} (listed "note" "")) InlineSpace "note" 1000 @?= False
         callsBuiltin (overridesOf baseCtx {ctxPlugins = overriding} "") BlockSpace "note" 0 @?= False

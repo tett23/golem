@@ -257,7 +257,14 @@ loadSources declareImport files overlay mfid ft0 manifest = do
           -- an unsaved buffer is checked but not stopped (golem-parser ADR 0009)
           content <- case Map.lookup path overlay of
             Just t -> pure (Right (t, checkText fid t))
-            Nothing -> fmap (,[]) . readSourceFile fid path <$> filesRead files path
+            Nothing -> do
+              bytes <- filesRead files path
+              let safeReadSources failure =
+                    let text = TE.decodeUtf8Lenient bytes
+                        (cst, _) = parse fid text
+                        info = SourceInfo path (mkLineIndex (concealedSource fid cst text))
+                     in failure {rfSources = Map.insert fid info (rfSources failure)}
+              pure (fmap (,[]) (first safeReadSources (readSourceFile fid path bytes)))
           -- the sources read so far and this one, where the errors point (ADR 0006)
           let known = Map.map sourceInfoOf sources
           case content of

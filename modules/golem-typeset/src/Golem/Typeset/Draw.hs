@@ -17,6 +17,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (forM, join)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
+import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
@@ -32,6 +33,7 @@ import Data.Time.Calendar (toGregorian)
 import GHC.Conc (pseq)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), inlineText, tocWithinDepth)
 import Golem.Doc.IR
+import Golem.Geometry qualified as G
 import Golem.Layout.Code
 import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Japanese
@@ -69,7 +71,7 @@ import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, m
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
-import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv)
+import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
@@ -575,7 +577,8 @@ data DrawEnv = DrawEnv
     -- | the paths of the manuscript on each page, in the order of the book (root ADR 0525)
     deManuscriptPaths :: Map Int [(LS.Shape, Maybe GradientDef)],
     -- | the image XObject of each PNG and JPEG image of the frames, by file and page (root ADR 0527)
-    deFrameImageRefs :: Map (Text, Int) P.ImageRef
+    deFrameImageRefs :: Map (Text, Int) P.ImageRef,
+    deConcealment :: !Bool
   }
 
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
@@ -615,7 +618,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
             deLayout = layout,
             deHeads = runningHeads inp geom layout,
             deBaseSet = fmap (\n -> fromIntegral n * pgLinePitch geom) (pageColumnSet (piStyle inp) geom),
-            deTextEntries = textEntries,
+            deTextEntries = if null hideSites then textEntries else Map.empty,
             deNoteBodies = Map.fromList [note | sl <- Map.elems (plLines layout), note <- slNotes sl],
             deTableInks = Map.mapWithKey (tableInk env) (plTables layout),
             deHidden = hiddenFolios inp geom layout,
@@ -624,11 +627,19 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
             deLabels = layoutLabels inp layout,
             dePageCount = length (pagesOf (plPages layout)),
             deManuscriptPaths = layoutPaths inp layout,
-            deFrameImageRefs = Map.fromList frameRasters
+            deFrameImageRefs = Map.fromList frameRasters,
+            deConcealment = not (null hideSites)
           }
       -- the columns of a page come together from 'paginate' (docs/adr ADR 0018)
       hideSites = concatMap (pageHideCommands . docBlocks) (bookDocs (piBook inp))
-      drawn = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
+      beforeHide = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
+      (hideErrors, drawn, affectedLeaves) = case concealPages (pw, ph) resourceIdentity hideSites beforeHide of
+        Left d -> ([d], [], Set.empty)
+        Right (pages, leaves) -> ([], pages, leaves)
+      resourceIdentity =
+        Map.fromList $
+          [(Left imageRef, digest) | (imageRef, (source, _), _) <- rasterFigures, Just digest <- [Map.lookup source (plFigureDigests layout)]]
+            <> [(Right formRef, digest) | (key, formRef) <- Map.toList formRefs, Just digest <- [Map.lookup (fst key) (plFigureDigests layout)]]
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
@@ -662,21 +673,41 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       the first box of its line (docs/adr ADR 0183): to a URL, or to the
       destination of its target (docs/adr/0267) -}
       pdfPages =
-        [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), Just action <- [actionOf t]]
-        | pd <- drawn
+        [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
+          | pd <- drawn
         ]
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
         LinkTo d -> P.GoTo <$> Map.lookup d dests
-      (structure, linkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
+      (originalStructure, originalLinkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
+      linkOfLeaf = linksOfLeaves originalStructure
+      affectedAnnotations = Set.fromList [aid | leaf <- Set.toList affectedLeaves, Just aid <- [Map.lookup leaf linkOfLeaf]]
+      safeAnnotation aid = Set.notMember aid affectedAnnotations
+      linkContents = Map.filterWithKey (\aid _ -> safeAnnotation aid) originalLinkContents
+      structure
+        | null hideSites = originalStructure
+        | otherwise = concealStructure survivingLeaves survivingAnnots originalStructure
+      survivingLeaves = Set.fromList [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page)]
+      survivingAnnots = Set.fromList [aid | page <- pdfPages, ann <- P.pageAnnots page, Just aid <- [P.annotLink ann]]
       dests = destinations origin vertical' drawn layout
       vertical' = pgVertical geom
       -- the outline: the entries of the table of contents, nested by their levels (docs/adr/0267)
-      tocEntries = tocWithinDepth (piBook inp)
+      touchedUnit i = any (\(P.LeafId leaf) -> take 2 leaf == unitSite i) (Set.toList affectedLeaves)
+      touchedHeadings = Set.fromList [uSpan u | (i, u) <- plUnits layout, UHeading {} <- [uKind u], touchedUnit i]
+      tocEntries = filter (\e -> Set.notMember (teSpan e) touchedHeadings) (tocWithinDepth (piBook inp))
+      -- A title may already have been copied into other layout units.
+      derivedTitles =
+        any (not . null) (Map.elems (deHeads env))
+          || any (\(_, u) -> case uKind u of UTocEntry {} -> True; _ -> any derivedInline (uInlines u)) (plUnits layout)
+      derivedInline = \case
+        Resolved _ RefTitle _ _ -> True
+        Resolved _ RefNumber _ _ -> True
+        _ -> False
+      titleStops =
+        [concealmentError sp "黒塗りの対象の見出しから派生した柱、目次、相互参照の内容を確定できません" | not (Set.null touchedHeadings), derivedTitles, (sp, _) <- take 1 hideSites]
       outline = P.outlineFromLevels [(teLevel e, outlineTitle inp e, d) | e <- tocEntries, Just d <- [Map.lookup (DestHeading (teSpan e)) dests]]
       -- G07120: the sources of links and the entries whose destinations are not drawn (docs/adr/0267)
       destErrors = linkDestinationErrors [(t, sp) | pd <- drawn, (t, _, sp, _) <- pdLinks pd] tocEntries dests
-      linkOfLeaf = linksOfLeaves structure
       {- the BBox of the Figure of each figure where it is first drawn, in the
       space of its page, and its placement (docs/adr ADR 0183) -}
       origin = P.frameOrigin (piMarks inp) bleed (pw, ph)
@@ -776,28 +807,27 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       imageNotices
         | not printed = []
         | otherwise =
-            mapMaybe
-              printImageNotice
-              ( [ figureView (dfPlaced f) pf
+          mapMaybe
+            printImageNotice
+            ( [ figureView (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
                   maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
-                ]
-                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
-              )
+              ]
+                <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+            )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
         orphanErrors
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, [diagnostic "G07166" Error sp "黒塗りの描画位置を確認できません。PDF は更新されません" | (sp, _) <- hideSites] <> privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
+   in (used, hideErrors <> titleStops <> privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
 
-{- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
-PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
-of 'loadScreenFigures' (root ADR 0445).
--}
+-- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
+-- PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
+-- of 'loadScreenFigures' (root ADR 0445).
 data PdfVariant = PrintPdf !(Map Int P.ImageData) | ScreenPdf !(Maybe PdfUaPart) !(Map (Text, Int) P.FigureContent)
 
 {- | The destination of each target of a link inside the document drawn
@@ -992,10 +1022,15 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       segments = \case
         [] -> []
         occ : rest
+          | deConcealment env ->
+            let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
+                keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _) <- occ]
+                bounds = foldl1 unionRect <$> traverse glyphBounds occ
+             in P.ConcealableGlyphs bounds keys visible : segments rest
           | Just t <- replacement occ -> [P.ActualText t (marksOf occ)] <> segments rest
           | otherwise ->
-              let (plain, rest') = break (isJust . replacement) rest
-               in marksOf (concat (occ : plain)) <> segments rest'
+            let (plain, rest') = break (isJust . replacement) rest
+             in marksOf (concat (occ : plain)) <> segments rest'
       -- each glyph moved by its GPOS offset, by how it is drawn (golem-driver ADR 0020)
       frameOf turned
         | v && (rotated || turned) = FrameTurned
@@ -1015,6 +1050,28 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | v = P.GlyphRun (ref ix True) size [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0, y0 - off)]
         | scale /= 0 = P.ScaledGlyphRun (ref ix False) size (1000 + scale) [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
         | otherwise = P.GlyphRun (ref ix False) size [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
+      glyphBounds (ix, g, t, sb, turned, off, o, _) =
+        let p = mark (ix, sb, turned) [(g, t, off, o)]
+            point = case p of
+              P.GlyphRun _ _ [(_, x, y)] -> Just (x, y)
+              P.ScaledGlyphRun _ _ _ [(_, x, y)] -> Just (x, y)
+              P.RotatedGlyphRun _ _ [(_, x, y)] -> Just (x, y)
+              P.StyledGlyphRun _ _ _ [(_, x, y)] -> Just (x, y)
+              _ -> Nothing
+            nominalSpace = (0, negate (1 - baselineRatio), 1 / 3, baselineRatio)
+            ink = lfInkBox fonts ix g <|> if T.all isSpace t then Just nominalSpace else Nothing
+            horizontal = not (v && not rotated && not turned)
+            acrossScale = if v then 1 else fromIntegral (1000 + scale) / 1000
+            slant = if fst sb then syntheticSlant else 0
+            motion a b
+              | v && (rotated || turned) = (b, negate (a + slant * b))
+              | horizontal = (acrossScale * a + slant * b, b)
+              | otherwise = (a - 1 / 2 + slant * (b - 88 / 100), b - 88 / 100)
+         in do
+              (x, y) <- point
+              (l, b, r, top) <- ink
+              let corners = [let (u, z) = motion a d in (x + toSp size u, y + toSp size z) | a <- [l, r], d <- [b, top]]
+              pure (padConcealRect (snd sb * 5) (boxAtPoints corners))
       code = lfCode fonts
    in (segments (occurrences placed), [(refOf ix tu, g, t, part) | (ix, g, t, _, tu, _, _, part) <- placed])
   where
@@ -2543,3 +2600,178 @@ groupWhen same = foldr step []
 
 hideRule :: Rect -> P.Mark
 hideRule rect = P.Saved [P.SetColor (P.Swatch 0 0 0 100), P.Rule rect]
+
+type ConcealResource = Either P.ImageRef P.FormRef
+
+type ConcealGlyph = (P.FontRef, Int, Text)
+
+type Concealment = (Set.Set ConcealResource, Set.Set ConcealGlyph, Set.Set P.LeafId)
+
+-- | Apply the rectangles in trimmed coordinates before framing pages or collecting PDF resources.
+concealPages :: (Sp, Sp) -> Map ConcealResource ByteString -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))] -> [PageDrawn] -> Either Diagnostic ([PageDrawn], Set.Set P.LeafId)
+concealPages _ _ [] pages = Right (pages, Set.empty)
+concealPages (pw, ph) identities requests pages = do
+  rects <- Map.fromListWith (<>) <$> traverse rectangle requests
+  results <- traverse (concealPage rects) (zip [1 ..] pages)
+  let used = Set.unions [concealResources (pdContent p) | (p, _, _) <- results]
+      identity k = maybe (Left k) Right (Map.lookup k identities)
+      usedIdentities = Set.map identity used
+  case [sp | (_, removed, _) <- results, (sp, resources) <- removed, any ((`Set.member` usedIdentities) . identity) resources] of
+    sp : _ -> Left (concealmentError sp "黒塗りの対象と同じ図版データがほかの配置に残ります")
+    [] -> Right ([p | (p, _, _) <- results], Set.unions [ls | (_, _, ls) <- results])
+  where
+    rectangle (sp, (p, x, y, w, h))
+      | p <= 0 || p > length pages = Left (concealmentError sp "黒塗りに指定した物理ページがありません")
+      | x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > pw || y + h > ph =
+        Left (concealmentError sp "黒塗りの矩形が仕上がりページの範囲外です")
+      | otherwise = Right (p, [(sp, Rect x (ph - y - h) w h)])
+    concealPage rects (n, page) = case Map.lookup n rects of
+      Nothing -> Right (page, [], Set.empty)
+      Just rs@((at, _) : _) -> do
+        (content, (removedResources, removedGlyphs, changedLeaves)) <- concealContent rs id (pdContent page)
+        let unchangedKeys = Set.unions (map (snd . markProvenance) (concatMap P.contentMarks content))
+            removedOnly = removedGlyphs Set.\\ unchangedKeys
+            safeUse u = Set.notMember (guRef u, guGlyph u, guText u) removedOnly
+            links = [l | l@(_, lf, _, r) <- pdLinks page, not (any (overlapsConcealment r . snd) rs), maybe True (`Set.notMember` changedLeaves) (lf >>= leafOf)]
+            visible r = not (any (overlapsConcealment r . snd) rs)
+            drawn =
+              page
+                { pdContent = content <> [P.Artifact P.Layout [hideRule r] | (_, r) <- rs],
+                  pdUses = filter safeUse (pdUses page),
+                  pdLines = [(rec, filter safeUse uses) | (rec, uses) <- pdLines page],
+                  pdLinks = links,
+                  pdImages = filter (visible . dfClipped) (pdImages page),
+                  pdFrameImages = filter (visible . fiRect . fst) (pdFrameImages page)
+                }
+        pure (drawn, [(at, removedResources)], changedLeaves)
+      Just [] -> Right (page, [], Set.empty)
+
+concealmentError :: SrcSpan -> Text -> Diagnostic
+concealmentError sp cause = diagnostic "G07166" Error sp (cause <> "。PDF は更新されません")
+
+concealContent :: [(SrcSpan, Rect)] -> (Rect -> Rect) -> [P.Content] -> Either Diagnostic ([P.Content], Concealment)
+concealContent rs position contents = do
+  (kept, removed) <- unzip <$> traverse one contents
+  pure (concat kept, mconcat removed)
+  where
+    one (P.Tagged leaf marks) = do
+      (kept, removed, changed) <- concealMarks rs position marks
+      pure ([P.Tagged leaf kept | any paintsConcealment kept], addLeaf leaf changed removed)
+    one (P.Artifact kind marks) = do
+      (kept, removed, _) <- concealMarks rs position marks
+      pure ([P.Artifact kind kept | any paintsConcealment kept], removed)
+    one (P.Moved move cs) = do
+      let moved = case move of
+            P.MoveBy x y -> shiftConcealRect x y
+            P.MoveTurn turn rect -> P.turnRect turn rect
+      (kept, removed) <- concealContent rs (position . moved) cs
+      pure ([P.Moved move kept | not (null kept)], removed)
+    addLeaf leaf True (resources, glyphs, leaves) = (resources, glyphs, Set.insert leaf leaves)
+    addLeaf _ False removed = removed
+
+concealMarks :: [(SrcSpan, Rect)] -> (Rect -> Rect) -> [P.Mark] -> Either Diagnostic ([P.Mark], Concealment, Bool)
+concealMarks rs position marks = do
+  results <- traverse one marks
+  pure (concat [ks | (ks, _, _) <- results], mconcat [r | (_, r, _) <- results], or [changed | (_, _, changed) <- results])
+  where
+    firstRequest = fst (head rs)
+    hit r = any (overlapsConcealment (position r) . snd) rs
+    keep m = Right ([m], mempty, False)
+    discard m = let (resources, glyphs) = markProvenance m in Right ([], (resources, glyphs, Set.empty), True)
+    bounded r m = if hit r then discard m else keep m
+    unknown = Left (concealmentError firstRequest "交差判定に必要な描画の範囲を確定できません")
+    group transform build ms = do
+      (kept, removed, changed) <- concealMarks rs (position . transform) ms
+      pure ([build kept | any paintsConcealment kept], removed, changed)
+    pathRegion pad path m = maybe (keep m) (\r -> bounded (padConcealRect pad r) m) (pathConcealBounds path)
+    one m = case m of
+      P.ConcealableGlyphs (Just r) _ _ -> bounded r m
+      P.ConcealableGlyphs Nothing _ _ -> unknown
+      P.Rule r -> bounded r m
+      P.Disc x y d -> bounded (Rect (x - d) (y - d) (2 * d) (2 * d)) m
+      P.Image _ r -> bounded r m
+      P.Form _ r -> bounded r m
+      P.FilledPath _ p -> pathRegion 0 p m
+      P.GradientPath _ p _ -> pathRegion 0 p m
+      P.StrokedPath stroke p -> pathRegion (5 * G.strokeWidth (P.lsStroke stroke)) p m
+      P.Saved ms -> group id P.Saved ms
+      P.Translated x y ms -> group (shiftConcealRect x y) (P.Translated x y) ms
+      P.Turned turn r ms -> group (P.turnRect turn r) (P.Turned turn r) ms
+      P.Clipped r _ | not (hit r) -> keep m
+      P.Clipped r ms -> group id (P.Clipped r) ms
+      P.ClippedPath p _ | maybe True (not . hit) (pathConcealBounds p) -> keep m
+      P.ClippedPath p ms -> group id (P.ClippedPath p) ms
+      P.ActualText _ ms -> do
+        (_, _, changed) <- concealMarks rs position ms
+        if changed then discard m else keep m
+      P.SetColor {} -> keep m
+      P.SetRgbColor {} -> keep m
+      _ -> unknown
+
+paintsConcealment :: P.Mark -> Bool
+paintsConcealment = \case
+  P.SetColor {} -> False
+  P.SetRgbColor {} -> False
+  _ -> True
+
+concealResources :: [P.Content] -> Set.Set ConcealResource
+concealResources = Set.unions . map (fst . markProvenance) . concatMap P.contentMarks
+
+markProvenance :: P.Mark -> (Set.Set ConcealResource, Set.Set ConcealGlyph)
+markProvenance = \case
+  P.ConcealableGlyphs _ uses _ -> (Set.empty, Set.fromList uses)
+  P.Image ref' _ -> (Set.singleton (Left ref'), Set.empty)
+  P.Form ref' _ -> (Set.singleton (Right ref'), Set.empty)
+  P.Saved ms -> nested ms
+  P.Clipped _ ms -> nested ms
+  P.ClippedPath _ ms -> nested ms
+  P.ActualText _ ms -> nested ms
+  P.Translated _ _ ms -> nested ms
+  P.Turned _ _ ms -> nested ms
+  _ -> mempty
+  where
+    nested = mconcat . map markProvenance
+
+overlapsConcealment :: Rect -> Rect -> Bool
+overlapsConcealment (Rect x y w h) (Rect u v a b) =
+  max x u < min (x + w) (u + a) && max y v < min (y + h) (v + b)
+
+shiftConcealRect :: Sp -> Sp -> Rect -> Rect
+shiftConcealRect x y r = r {rectX = rectX r + x, rectY = rectY r + y}
+
+padConcealRect :: Sp -> Rect -> Rect
+padConcealRect n (Rect x y w h) = Rect (x - n) (y - n) (w + 2 * n) (h + 2 * n)
+
+pathConcealBounds :: G.Path -> Maybe Rect
+pathConcealBounds (G.Path ps) = case concatMap points ps of
+  [] -> Nothing
+  qs -> Just (boxAtPoints qs)
+  where
+    points sub = G.subStart sub : concatMap segment (G.subSegments sub)
+    segment (G.LineTo p) = [p]
+    segment (G.CurveTo a b c) = [a, b, c]
+
+boxAtPoints :: [(Sp, Sp)] -> Rect
+boxAtPoints points =
+  let (xs, ys) = unzip points
+      x = minimum xs
+      y = minimum ys
+   in Rect x y (maximum xs - x) (maximum ys - y)
+
+-- | The PDF writer does not allocate empty elements left by a removed placement.
+concealStructure :: Set.Set P.LeafId -> Set.Set P.AnnotId -> P.StructElem -> P.StructElem
+concealStructure leaves annots = prune
+  where
+    prune e =
+      let kids = concatMap kid (P.seKids e)
+          hasAnnotation = any (\case P.KidAnnot {} -> True; _ -> False) kids
+          attributes
+            | P.seType e == P.SLink && not hasAnnotation = filter ((/= "Golem") . P.atOwner) (P.seAttrs e)
+            | otherwise = P.seAttrs e
+          tag
+            | P.seType e == P.SLink && not hasAnnotation = P.SSpan
+            | otherwise = P.seType e
+       in e {P.seKids = kids, P.seAttrs = attributes, P.seType = tag}
+    kid (P.KidElem e) = [P.KidElem found | let found = prune e, not (null (P.seKids found))]
+    kid (P.KidLeaf l) = [P.KidLeaf l | Set.member l leaves]
+    kid (P.KidAnnot a) = [P.KidAnnot a | Set.member a annots]
