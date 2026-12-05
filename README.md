@@ -164,6 +164,9 @@ golem new mybook
 | `golem kinsoku [PATH]` | `PATH`（省くと今のフォルダ）から親へたどって最も近いプロジェクトの、`style.toml` から解決した禁則（`kinsoku`）とぶら下げ（`hangingPunctuation`）を、一行の JSON で標準出力に書く。プロジェクトが無ければ `project` を `null` とし、既定値を書く |
 | `golem --version` | バージョンを表示する（例：`golem 0.1.0`） |
 
+ネイティブ版の `golem check`、`golem lsp`、`golem --version` は、既定で GHC の実行枠を最大 2 個使う。
+`GHCRTS` か `+RTS … -RTS` に実行枠の数を指定できる。 [root ADR 0590](docs/adr/0590-select-rts-capabilities-before-cli-startup.md)
+
 `golem check` は、原稿に書いた傍注や図版の回り込みが PDF の版面設定に合わない場合も報告する（[root ADR 0516](docs/adr/0516-static-checks-of-pdf-layout-settings.md)）。
 一つの図版に独立した引数の誤りがいくつかあれば、まとめて報告する（[root ADR 0517](docs/adr/0517-check-every-figure-argument-independently.md)）。
 

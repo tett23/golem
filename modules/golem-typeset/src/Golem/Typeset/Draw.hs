@@ -2,6 +2,8 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
+    PreparedPdf (..),
+    preparePdfOutputs,
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
@@ -102,7 +104,21 @@ renderPdfOutputs printed screen = renderPdfOutputsWithDiagnostics printed screen
 
 -- | Also takes the errors the caller found while reading output settings.
 renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
+renderPdfOutputsWithDiagnostics printed screen diagnostics version provider input =
+  fmap (fmap inMemory) (preparePdfOutputs printed screen diagnostics version provider input)
+  where
+    inMemory (output, notices, view, starts, screenOutput) =
+      (pdfBytes output, notices, view, starts, pdfBytes <$> screenOutput)
+
+-- | One PDF, ready to serialize either into memory or directly to a file.
+data PreparedPdf = PreparedPdf
+  { pdfBytes :: ByteString,
+    writePdfToFile :: FilePath -> IO ()
+  }
+
+-- | Prepare the PDFs without serializing them before the caller has checked the diagnostics.
+preparePdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf))
+preparePdfOutputs printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -212,7 +228,7 @@ masterFlowText provider input = case checkedGeometry inp of
 {- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf))
 renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
@@ -261,12 +277,12 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                         case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded)))) of
                           [] -> do
                             let fontsOf = Map.mapMaybe (either (const Nothing) Just)
-                                (bytes, view) = finish (fontsOf embedded)
-                                screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
+                                (output, view) = finish (fontsOf embedded)
+                                screenOutput = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
                             -- G07101: dashes without ink (docs/adr ADR 0172)
                             -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                             -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                            pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes))
+                            pure (Right (output, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenOutput))
                           ds -> pure (Left ds)
   where
     inp = codeInput inp0
@@ -599,7 +615,7 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (PreparedPdf, V.View))
 writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -758,7 +774,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   P.docOutline = outline,
                   P.docScreen = screen
                 }
-            bytes = P.writePdfWithImageDigests imageDigests doc
+            output = PreparedPdf (P.writePdfWithImageDigests imageDigests doc) (P.writePdfFileWithImageDigests imageDigests doc)
             -- the view of golem preflight (golem-cli ADR 0006)
             swatchOfName name = (\(Swatch c) -> (name, c)) <$> Map.lookup name (stSwatches style)
             faceFile = fst . lfFaceFile fonts
@@ -809,7 +825,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                 }
             -- the objects the PDF is written from, for the checks of golem preflight (golem-cli ADR 0006)
             objects = P.documentObjects doc
-         in (bytes, view)
+         in (output, view)
       -- the characters of the private use area in a PDF/A-2a (G07104, docs/adr ADR 0183)
       privateUse = case P.pxPdfA =<< intent of
         Just _ -> privateUseErrors [(guText u, guSpan u) | pd <- drawn, u <- pdUses pd]
