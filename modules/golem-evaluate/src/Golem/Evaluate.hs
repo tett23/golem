@@ -255,8 +255,11 @@ evaluateProjectWith files overlay profile root = do
                     let ctx =
                           (looseContext (sfPath source) fid)
                             { ctxProfile = profile,
+                              ctxMeta = metadataValues (manifestMetadata manifest0),
                               ctxSwatches = Map.keysSet (stSwatches style),
                               ctxCharStyles = Map.keysSet (stCharStyles style),
+                              ctxParaStyles = paraLineBreaks style,
+                              ctxSource = sourceSettingsOf project fid,
                               ctxFunctions = table,
                               ctxPlugins = hook,
                               ctxStyle = style

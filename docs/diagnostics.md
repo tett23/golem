@@ -3073,8 +3073,8 @@ lines の範囲がファイルの行を外れています
 そのパスは置くが、線を描かない（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 
 - メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`、`@path に当てる @style には線のスタイルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
-- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
+- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -3912,8 +3912,8 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 `@printings` のほかの誤り（引数の G02096、本体の G02097、`[[metadata.printings]]` の欠けの G02098）も当たれば、それらと一緒に出る。
 
 - メッセージ: `@printings は日本語の本（language の主の副タグが ja）でだけ使えます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)、[ADR 0375](adr/0375-printings-format.md)（書式を書いた本には出さない）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)、[ADR 0375](adr/0375-printings-format.md)（書式を書いた本には出さない）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4334,8 +4334,8 @@ dev と prod の両方でエラーであり、LSP も同じく出す。
 チャネルの名前を一つだけ書いていないときは、プラグインによらないので、このコードのままである。
 
 - メッセージ: `宣言されていないチャネルです: <チャネル>`、`@channel にはチャネルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
+- 段階とモジュール: 静的パス、評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4569,8 +4569,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は `@printings` の行である。
 
 - メッセージ: `マニフェストに [[metadata.printings]] がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 

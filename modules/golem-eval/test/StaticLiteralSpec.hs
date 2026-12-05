@@ -2,20 +2,27 @@
 module StaticLiteralSpec (tests) where
 
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Golem.Doc.IR (ChannelDecl (..), ChannelOrder (..))
 import Golem.Eval.File.Block (staticCommandDiagnostics)
-import Golem.Eval.File.Context (EvalContext (..))
+import Golem.Eval.File.Context (EvalContext (..), PluginHook (..), noPlugins)
 import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofCommentDiagnostic, tcyNumberNotice)
+import Golem.Eval.Value (Value (..))
 import Golem.Parser (parseAst)
-import Golem.Syntax (FileId (..), Profile (..), Severity (..), diagSeverity, diagSpan, mkSpan)
+import Golem.Project.Style.Checks (parseStyle)
+import Golem.Syntax (Diagnostic, FileId (..), Profile (..), Severity (..), diagSeverity, diagSpan, mkSpan, spanStart)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
 
 staticCodes :: EvalContext -> Text -> [Text]
-staticCodes ctx src =
+staticCodes ctx = sort . map diagCodeText . staticFor ctx
+
+staticFor :: EvalContext -> Text -> [Diagnostic]
+staticFor ctx src =
   let (file, _, _) = parseAst (FileId 1) src
-   in sort (map diagCodeText (staticCommandDiagnostics ctx file))
+   in staticCommandDiagnostics ctx file
 
 runtimeCodes :: EvalContext -> Text -> [Text]
 runtimeCodes ctx = sort . map diagCodeText . fst . evalSource ctx
@@ -50,6 +57,45 @@ tests =
         let src = "[= missing]\n\n[color mauve: 文][style \"missing\": 文]\n"
         staticCodes baseCtx src @?= ["G02017", "G02018"]
         runtimeCodes baseCtx src @?= ["G02002", "G02017", "G02018"],
+      testCase "root ADR 0518 I1, I3: written paragraph style names retain the paragraph and table sites" $ do
+        let paragraph = "@style missing\nText [= missing].\n"
+            table = "@style \"missing\"\n| a |\n| --- |\n| b |\n"
+        staticCodes baseCtx paragraph @?= ["G02047"]
+        runtimeCodes baseCtx paragraph @?= ["G02002", "G02047"]
+        map (spanStart . diagSpan) (staticFor baseCtx paragraph) @?= [15]
+        staticCodes baseCtx table @?= ["G02047"]
+        runtimeCodes baseCtx table @?= ["G02047"]
+        map (spanStart . diagSpan) (staticFor baseCtx table) @?= [0],
+      testCase "root ADR 0518 I2: a local paragraph style and a line style use different tables" $ do
+        let local = "@style-def paragraph local\n\n@style local\nText.\n"
+            path = "@style rule\n@path d=\"M 0 0 L 10 10\"\n"
+        staticCodes baseCtx local @?= []
+        staticCodes baseCtx path @?= [],
+      testCase "root ADR 0518 I1, I3: printings checks source metadata despite a failing argument" $ do
+        let metadata = Map.singleton "language" (VString "en-US")
+            ctx = baseCtx {ctxMeta = metadata}
+            written = "@printings *[missing]\n"
+        staticCodes ctx written @?= ["G02076", "G02098"]
+        runtimeCodes ctx written @?= ["G02002", "G02076", "G02098"]
+        map (spanStart . diagSpan) (staticFor ctx written) @?= [0, 0]
+        style <- either (assertFailure . show) pure (parseStyle (FileId 9) "[printings]\nformat = \"{year}\"\n")
+        staticCodes ctx {ctxStyle = style} "@printings\n" @?= ["G02098"]
+        staticCodes ctx {ctxMeta = Map.fromList [("language", VString "JA-JP"), ("printings", VArray [VHash Map.empty])]} "@printings\n" @?= [],
+      testCase "root ADR 0518 I1, I2, I3: channel declarations are checked at the command and a spread is checked during evaluation" $ do
+        let failed = baseCtx {ctxPlugins = noPlugins {phFailed = True}}
+            known = baseCtx {ctxPlugins = noPlugins {phChannels = Map.singleton "glossary" (ChannelDecl "glossary" OrderReading False)}}
+            literal = "@channel \"unknown\"\n"
+            dynamic = "@channel *[[\"unknown\"]]\n"
+        staticCodes baseCtx literal @?= ["G02090"]
+        staticCodes failed literal @?= ["G02282"]
+        runtimeCodes failed literal @?= ["G02282"]
+        map (spanStart . diagSpan) (staticFor failed literal) @?= [0]
+        staticCodes failed dynamic @?= []
+        runtimeCodes failed dynamic @?= ["G02282"]
+        staticCodes failed "@channel\n" @?= ["G02090"]
+        staticCodes known "@channel glossary style=body\n" @?= []
+        staticCodes known "@channel glossary style=missing **[unknown]\n" @?= ["G02047"]
+        runtimeCodes known "@channel glossary style=missing **[unknown]\n" @?= ["G02002", "G02047"],
       testCase "root ADR 0518 I1, I3: an invalid toc depth and an unrelated failure both appear once" $ do
         let written = ["@toc depth=0\n", "@toc depth=7\n", "@toc depth=x\n", "@toc depth=\"7\"\n"]
         mapM_

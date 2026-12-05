@@ -50,6 +50,17 @@ readingTests =
         prod <- build opts {optProfile = Prod}
         selected dev @?= ["G01020", "G02017", "G02018", "G02039", "G02063"]
         selected prod @?= ["G01020", "G02005", "G02017", "G02018", "G02039", "G02063"],
+    testCase "root ADR 0518 I1, I3: paragraph styles and printings use project declarations beside a syntax error"
+      $ withChapters
+        (horizontalStyle <> "\n[paragraph-styles.project]\nline-breaks = \"join\"\n")
+        [ ("a.gm", "[=]\n"),
+          ("b.gm", "@style-def paragraph local based-on=body\n\n@style project\nKnown project style.\n\n@style local\nKnown file style.\n\n@style missing\nMissing style.\n\n@printings *[unknown]\n")
+        ]
+        []
+      $ \tmp -> do
+        result <- build (defaultOptions tmp) {optCheckOnly = True}
+        sort (filter (`elem` ["G01020", "G02047", "G02076", "G02098"]) (codesOf (brDiagnostics result)))
+          @?= ["G01020", "G02047", "G02098"],
     testCase "manifest.toml with CRLF is G01003 at manifest.toml" $
       withChapters "" [("a.gm", "一。\n")] [] $ \tmp -> do
         m <- BS.readFile (tmp </> "manifest.toml")
