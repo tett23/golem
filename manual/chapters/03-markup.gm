@@ -747,10 +747,10 @@ columns = { }
 表のスタイルに書かなかった罫は、組み込みの表のスタイル [code: default] の罫になります。
 [code: \[table-styles.default\]] を書けば、すべての表の既定の罫を変えられます。
 
-表のスタイルは、表の直前の行の [code: @table-style] で表ごとに当てるか、[code: \[tables\]] の [code: table-style] ですべての表に当てます。
+表のスタイルは、表の直前の行に書いた [code: @style] で表ごとに当てるか、[code: \[tables\]] の [code: table-style] ですべての表に当てます。
 
 ```
-@table-style grid
+@style grid
 | 形式 | 用途 |
 |:---|:---|
 | PDF | 印刷 |
@@ -759,7 +759,7 @@ columns = { }
 
 組むと、次のようになります。
 
-@table-style grid
+@style grid
 | 形式 | 用途 |
 |:---|:---|
 | PDF | 印刷 |

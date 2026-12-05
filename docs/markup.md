@@ -468,7 +468,7 @@ v1 で定めるブロックコマンドは次のとおりである。
 セルの中身はインラインの要素に限る。
 セルの結合と、セルの中のブロックは扱わない。
 
-表には、直前の行に五つの属性を付けられる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
+表には、直前の行に属性と `@style` を書ける（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)、[root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)）。
 `|` の表にも `@table` にも同じく付く。
 改行の様式でも、属性は直後の表の全体に付く。
 
@@ -485,9 +485,8 @@ v1 で定めるブロックコマンドは次のとおりである。
 
 - `@caption 本文`：表のキャプションである。書き方はコードブロックの `@caption` と同じで、本文は行の残りであり、インラインの要素を書ける。本文のない `@caption` はエラー（G02069）になる。キャプションのある表は表番号（既定 `表{chapter}-{n}`）を持つ。
 - `@nonumber`：キャプションのある表に、表番号を振らない。番号を消費しない。キャプションのない表への `@nonumber` はエラー（G02134）になる。
-- `@style 段落スタイル`：表のセルに当てる段落スタイルである。書かなければ組み込みの `table` を当てる。定義されていない名前はエラー（G02047）になる。
 - `@column-widths 幅...`：列の幅を左の列から順に並べる。値は `auto`、寸法（`mm`、`pt`、`Q`、`H`、`in`、`zw`）、割合（`%`）で、数の書き方は図版の `width` と同じである。値を一つだけ書けば、すべての列に当てる。二つ以上書くときは、列の数と同じ数を書く。
-- `@table-style 表のスタイル`：表の罫を決める表のスタイルである。名前は組み込みの `default` か `style.toml` の `[table-styles]` のキーであり、書かなければ `[tables]` の `table-style`（既定は `default`）を当てる。定義されていない名前はエラー（G02318）、名前一つでない引数はエラー（G02319）、一つの表に二つ以上書けばエラー（G02320）になる。
+- `@style 表のスタイル`：表の罫を決める（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）。名前は組み込みの `default` か `style.toml` の `[table-styles]` のキーであり、書かなければ `[tables]` の `table-style` を当てる。未定義の名前は G02318、名前一つでない引数は G02319 になる。二つ以上書くと二つ目以降ごとに G02012 を出し、最後の指定を使う。
 
 `@column-widths` の `zw` は、セルに当てる段落スタイルの文字の大きさを一字とする。
 `%` は、行長から列の間隔の和を引いた幅（列が分け合う幅）に対する割合であり、`50% 50%` の二列の表は列の間隔を除いた行長をちょうど分ける。
@@ -675,7 +674,7 @@ main = do
 
 どれも本体であり、三つの書き方は「ブロックコマンドの本体」の項による。
 
-どちらの形でも、`@style` は本体のブロックを書いた順に組み、次のように段落スタイルを当てる（[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)）。
+段落スタイルを選んだ `@style` は本体のブロックを書いた順に組み、次のように当てる（[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)）。
 
 - 本体の段落と、本体の箇条書き、番号付きの箇条書き、定義リストの中の段落は、段落スタイルで組む。`@lang` や属性の内側の段落も同じである。段落スタイルの行の扱い（`line-breaks = "keep"` など）も当たる。
 - 本体の表は、表のセルの段落スタイルにする。`@table` の表も同じである。
@@ -701,7 +700,8 @@ main = do
 `code` はコードブロックを組む段落スタイルで、原稿の `@style` には書けない（「コードブロック」の節を参照）。
 段落スタイルを付けない段落は `body` で組む。
 `caption` と `sidenote` は、図版のキャプションと傍注の本文の書体と大きさを決める段落スタイルでもある。
-`table` は表のセルの段落スタイルの既定であり、`@style` で表ごとに替えられる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+`table` は表のセルの段落スタイルである。
+表の直前に書く `@style` は表の罫を決める。
 既定では本文と同じ書体と大きさで組む。
 表のセルには、段落スタイルの `font`、`size`、`aki-set`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width`、`regex-styles` を当て、ほかの欄（`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景）は当てない。
 `caption`、`sidenote`、`table` は `body` の字下げを引き継がず、`@style caption` や `@style sidenote` を付けた段落も字下げなしで組む（[golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)）。
@@ -770,7 +770,7 @@ InDesign の `~` で始まるメタ文字（`~m` など）も使えない。
 
 - 一致は段落ごとに求め、段落をまたがない。
 - 段落にはその段落スタイル（付けなければ `body`）の並びを、図版のキャプションには `caption` の並びを、傍注の本文には `sidenote` の並びを当てる。リストの項目と定義リストの説明の段落にも当てる。
-- 表のセルには、セルの段落スタイル（`@style` を付けた表はその段落スタイル、ほかは `table`）の並びを、セルを一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+- 表のセルには、セルの段落スタイル `table` の並びを、セルを一つの段落として当てる（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 - 脚注の本文、見出し、定義リストの用語、表とコードブロックのキャプション、目次、索引、参考文献には当てない。
 - ルビは親文字だけに一致し、読みには一致しない。
 - 縦中横、数の表記（`[number-text ...]`）、相互参照、`[= ...]` で `doc` を参照した値、文献の引用、脚注と傍注の位置は、それぞれ一字として扱い、中の文字には一致しない。たとえば `[0-9]+` は縦中横の数字に一致しない。
@@ -829,7 +829,7 @@ PDF では、版面の行長を超えた行を折り返し、折り返した部�
 
 `@style` と `@lang` は属性ではなく、本体を受け取るコマンドである（「段落スタイル」と「言語」の節を参照）。
 同じ属性、`@style`、`@lang` を一つのまとまりに二度書けば、エラー（G02012）になる。
-`@label` と `@lang` は後に書いたものが勝ち、`@style` は先に書いたものが勝つ。
+同じ対象への `@label`、`@lang`、`@style` は最後の指定を使う。
 
 見出しに付けられる属性は次の四つである。
 

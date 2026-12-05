@@ -27,7 +27,7 @@ import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHi
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
-import Golem.Fmt (FormatResult (..), formatTable, formatWith, preprocess)
+import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverrides, preprocess)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
@@ -591,8 +591,10 @@ formatFiles check files0 = do
       -- the inline commands the plugins of the project override keep their old notation (root ADR 0511)
       overridden <-
         loadProjectWith (diskFiles ".") Map.empty "." >>= \case
-          Right p -> pure (concatMap pdOverrides (Map.elems (manifestPlugins (projectManifest p))))
-          Left _ -> pure []
+          Right p ->
+            let plugins = Map.elems (manifestPlugins (projectManifest p))
+             in pure (concatMap pdOverrides plugins, concatMap pdBlockOverrides plugins)
+          Left _ -> pure ([], [])
       unless check $ cleanFinderInfo "." ("." : map (takeDirectory . fst) fs)
       results <- mapM (uncurry (one overridden)) fs
       pure (if and results then ExitSuccess else ExitFailure 1)
@@ -610,18 +612,22 @@ formatFiles check files0 = do
           Right src -> case kind of
             FmtTable -> written path bytes (formatTable src)
             FmtSource -> formatOne overridden path bytes src
-    formatOne overridden path bytes src
+    formatOne (inlines, blocks) path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Right out -> written path bytes out
-      | otherwise = case formatWith overridden src of
+      | otherwise = case formatter src of
           Unformattable ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False
           Formatted out -> written path bytes out
+      where
+        formatter
+          | null blocks = formatWith inlines
+          | otherwise = formatWithOverrides inlines blocks
     written path bytes out
       | TE.encodeUtf8 out == bytes = pure True
       | check = putStrLn path >> pure False

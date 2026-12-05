@@ -151,9 +151,9 @@ tableRulesTests =
       c <- content style (columnsTable 2)
       length (down (rects c)) @?= 1
       assertBool "the swatch" ("0 1 1 0 k" `BS.isInfixOf` c || "1 1 0 k" `BS.isInfixOf` c),
-    testCase "root ADR 0526: a table with @table-style takes its style, another [tables] table-style" $ do
+    testCase "root ADR 0526: a table with @style takes its style, another [tables] table-style" $ do
       let style = styled horizontalStyle "columns = { }\n" <> "\n[table-styles.plain]\n"
-      c <- content style ("@table-style plain\n" <> columnsTable 2 <> "\n本文。\n\n" <> columnsTable 2)
+      c <- content style ("@style plain\n" <> columnsTable 2 <> "\n本文。\n\n" <> columnsTable 2)
       length (down (rects c)) @?= 1,
     testCase "root ADR 0526: HTML puts the class of a table style that is not default, and its rules in the style sheet" $ do
       let style = styled horizontalStyle "columns = { }\nframe-before = false\n"

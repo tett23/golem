@@ -80,8 +80,11 @@ tests =
         styles "@style quote indent=3zw\n本文\n" @?= [Just (StyleRef "quote" (Map.fromList [("indent", StyleWord "3zw")]))],
       testCase "root ADR 0467 I2: the body form with space-before=1 (one line) gives the key to both paragraphs" $
         styles "@style body space-before=1\n:::\n一\n\n二\n:::\n" @?= replicate 2 (Just (StyleRef "body" (Map.fromList [("space-before", StyleWord "1")]))),
-      testCase "root ADR 0467 I2: a table in the body of @style s line-pitch=\"16pt\" has the keys for its cells" $
-        tableStyles "@style quote line-pitch=\"16pt\"\n| a | b |\n|---|---|\n| 1 | 2 |\n" @?= [Just (keyed "quote" [("line-pitch", "16pt")])],
+      testCase "root ADR 0542 I1: a table does not take paragraph style keys" $
+        do
+          let source = "@style quote line-pitch=\"16pt\"\n| a | b |\n|---|---|\n| 1 | 2 |\n"
+          tableStyles source @?= [Nothing]
+          codes source @?= ["G02319"],
       testCase "root ADR 0467 I2: the style without a name resolves as @style-def paragraph t based-on=s with the keys" $
         forM_ keyCases $ \kvs -> do
           let src = "@style quote" <> written kvs <> "\n本文\n"
