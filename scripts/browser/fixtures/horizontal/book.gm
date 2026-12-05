@@ -22,15 +22,15 @@ only one line
 
 圏点の十の形。
 
-[kenten shape=sesame: 胡麻]、[kenten shape=open-sesame: 白胡麻]、[kenten shape=dot: 黒丸]、[kenten shape=open-dot: 白丸]、[kenten shape=circle: 二重]、[kenten shape=open-circle: 白二重]、[kenten shape=double-circle: 蛇の目]、[kenten shape=open-double-circle: 白蛇の目]、[kenten shape=triangle: 三角]、[kenten shape=open-triangle: 白三角]。
+[kenten shape=Kenten.Sesame: 胡麻]、[kenten shape=Kenten.OpenSesame: 白胡麻]、[kenten shape=Kenten.Dot: 黒丸]、[kenten shape=Kenten.OpenDot: 白丸]、[kenten shape=Kenten.Circle: 二重]、[kenten shape=Kenten.OpenCircle: 白二重]、[kenten shape=Kenten.DoubleCircle: 蛇の目]、[kenten shape=Kenten.OpenDoubleCircle: 白蛇の目]、[kenten shape=Kenten.Triangle: 三角]、[kenten shape=Kenten.OpenTriangle: 白三角]。
 
-@style box
+@style :box
 罫線のある段落。
 
-@style column
+@style :column
 囲みの一つめの段落。
 
-@style column
+@style :column
 囲みの二つめの段落。
 
 囲みの後の段落。

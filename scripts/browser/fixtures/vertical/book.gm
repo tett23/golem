@@ -1,15 +1,15 @@
 # 縦組みのダッシュ
 
-@style dash
+@style :dash
 ――
 
-@style box
+@style :box
 罫線のある段落。
 
-@style column
+@style :column
 囲みの一つめの段落。
 
-@style column
+@style :column
 囲みの二つめの段落。
 
 囲みの後の段落。
