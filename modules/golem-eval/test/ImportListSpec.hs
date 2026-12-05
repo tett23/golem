@@ -13,9 +13,11 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Builtin (pluginCommandName)
-import Golem.Eval.File.Context (EvalContext (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), VarImports (..), noPlugins)
+import Golem.Eval.File.Block (staticCommandDiagnostics)
+import Golem.Eval.File.Context (EvalContext (..), ImportExports (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), VarImports (..), noPlugins, report)
 import Golem.Eval.Functions
 import Golem.Eval.Value
+import Golem.Parser (parseAst)
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -99,6 +101,32 @@ tests =
         texts ctx (emetAll "[= book.total([1, 2])]\n") @?= ["3"]
         texts ctx "@import common/values.gm * as v\n\n[= v.price]\n" @?= ["100"]
         codes ctx (emetAll "[book.tax-included 1000]\n\n[= book.total([1, 2])]\n") @?= [],
+      testCase "root ADR 0570 I1, I2: the bundled import binds the exports returned by its handler" $ do
+        let collect _ getExports bind = do
+              exports <- getExports
+              case exports of
+                FromVars vars -> bind (FromVars (Map.insert "price" (VInt 42) vars))
+                _ -> bind exports
+            bundled = ctx {ctxBuiltinImport = Just collect}
+            rejected = ctx {ctxBuiltinImport = Just (\sp _ _ -> report (diagnostic "E05109" Error sp "importBinding"))}
+        texts bundled "@import common/values.gm * as v\n\n[= v.price]\n" @?= ["42"]
+        texts bundled "@import common/values.gm { price as number }\n\n[= number]\n" @?= ["42"]
+        let source = "@import common/values.gm { price as number }\n\n[= number]\n"
+        assertBool "a rejected binding cannot supply its alias" ("100" `notElem` texts rejected source)
+        map diagSpan (filter ((== "E05109") . diagCodeText) (fst (evalSource rejected source))) @?= [mkSpan (FileId 1) 0 45],
+      testCase "root ADR 0570 I4, I5: the bundled import keeps valid aliases and unloaded bindings" $ do
+        let bound = ctx {ctxBuiltinImport = Just (\_ getExports bind -> getExports >>= bind)}
+            partial = "@import functions/book.emet { total as number, missing }\n\n[= number([2, 3])]\n"
+            unloaded = bound {ctxFunctions = (ctxFunctions bound) {ftUnloaded = True}}
+            source = "@import functions/book.emet { total as number }\n\n[= number([2, 3])]\n"
+        texts bound partial @?= ["5"]
+        fst (evalSource bound partial) @?= fst (evalSource ctx partial)
+        codes bound partial @?= ["G02276"]
+        codes unloaded source @?= ["G02279"],
+      testCase "root ADR 0570 I7: static checks do not invoke the manuscript import handler" $ do
+        let (file, _, _) = parseAst (FileId 1) "@import functions/book.emet { word-table }\n\n@word-table\n"
+            forbidden = ctx {ctxBuiltinImport = Just (\_ _ _ -> error "static checks invoked the manuscript import handler")}
+        staticCommandDiagnostics forbidden file @?= staticCommandDiagnostics ctx file,
       testCase "root ADR 0451 I2: a listed name of each kind is the namespace's" $ do
         let pairs =
               [ ("[tax-included 5]\n", "[book.tax-included 5]\n"),

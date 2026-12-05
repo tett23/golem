@@ -5,7 +5,9 @@ other modules of the evaluation share.
 module Golem.Eval.File.Context
   ( EvalContext (..),
     VarImports (..),
+    ImportExports (..),
     Asset (..),
+    TableAsset (..),
     PluginHook (..),
     PluginCommand (..),
     PluginBlockCommand (..),
@@ -41,6 +43,7 @@ where
 import Control.Monad (unless, when)
 import Control.Monad.State.Strict
 import Data.ByteString (ByteString)
+import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing, listToMaybe)
@@ -128,7 +131,16 @@ data EvalContext = EvalContext
     -- | the styles of the @style-def of the file, for the keys of @style (root ADR 0467)
     ctxLocalStyles :: !LocalStyles,
     -- | the functions of the .emet of the project (docs/adr/0162)
-    ctxFunctions :: !FunctionTable
+    ctxFunctions :: !FunctionTable,
+    -- | Bundled command entry points (root ADR 0570).
+    ctxBuiltinImport :: !(Maybe (SrcSpan -> M ImportExports -> (ImportExports -> M ()) -> M ())),
+    ctxBuiltinTable :: !(Maybe (SrcSpan -> M TableAsset -> M [Block])),
+    ctxBuiltinSet :: !(Maybe (SrcSpan -> M () -> M ())),
+    ctxBuiltinBody :: !(Maybe (SrcSpan -> Maybe Text -> (Maybe Text -> M [Block]) -> M [Block])),
+    ctxBuiltinFrameValue :: !(Maybe (SrcSpan -> Text -> M (Maybe [Block]) -> M [Block])),
+    ctxBuiltinPrintings :: !(Maybe (SrcSpan -> [[Inline]] -> Maybe [[Inline]] -> M [Block])),
+    ctxBuiltinNote :: !(Maybe (SrcSpan -> M () -> M ())),
+    ctxBuiltinNoteRef :: !(Maybe (SrcSpan -> M [Inline] -> M [Inline]))
   }
 
 {- | The variables the @import lines of variable files give (root ADR
@@ -139,6 +151,13 @@ resolve them, and an @import of a variable file is then as one of a .emet
 that could not be loaded.
 -}
 data VarImports = ResolvedImports !(Map Text (Map Text Value)) | UnresolvedImports
+
+-- | The effective exports of an import, including the state needed for recovery.
+data ImportExports
+  = FromEmet !FunctionNamespace
+  | FromVars !(Map Text Value)
+  | Unchecked !Unloaded
+  | UnresolvedVars
 
 -- | The variables an @import of a path gives; Nothing when the evaluation does not resolve the imports.
 importedVars :: EvalContext -> Text -> Maybe (Map Text Value)
@@ -164,6 +183,10 @@ data Asset
     AssetPresent
   | -- | a path that cannot be used: absolute, a URL, outside the root, or missing
     AssetInvalid !PathError
+  deriving stock (Eq, Show)
+
+-- | A table read by a bundled command (root ADR 0570).
+data TableAsset = TableParsed !Table | TableAbsent | TableRejectedAsset
   deriving stock (Eq, Show)
 
 data Usage = Usage
@@ -264,7 +287,9 @@ data St = St
     -- | the table of the shapes of the file so far: each path by its number, from 1 (root ADR 0525)
     stPaths :: !(Map Int PathDef),
     -- | Positional-count diagnostics already made by the static pass, by call.
-    stStaticArityErrors :: !(Map SrcSpan [Diagnostic])
+    stStaticArityErrors :: !(Map SrcSpan [Diagnostic]),
+    -- | The budget of the bundled call currently evaluating an Emet body.
+    stBuiltinFuel :: !(Maybe Int64)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).

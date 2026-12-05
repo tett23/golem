@@ -255,7 +255,14 @@ callInline ctx inHeading sp qualified f args slots = do
       | Just d <- functionInlineSlots sp qualified f (length slots) -> report d >> pure []
       | otherwise -> do
           slots' <- mapM (evalInlines ctx inHeading) slots
-          case ifCall f vs slots' sp of
+          result <-
+            gets stBuiltinFuel >>= \case
+              Nothing -> pure (ifCall f vs slots' sp)
+              Just remaining -> do
+                let (out, spent) = runInlineWithBudget remaining f vs slots' sp
+                modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
+                pure out
+          case result of
             Left ds -> mapM_ report ds >> pure []
             Right out -> do
               let out' = map (fillKenten ctx) out
@@ -774,7 +781,7 @@ builtinWith ctx inHeading sp b args slots = do
       (_ : _, _ : _) -> err "G02038" sp "note は名前を書くと散文スロットを取りません" >> pure []
       ([A.Located _ (A.Positional v)], [])
         | Just name <- nameArg v,
-          validLabel name -> do
+          validLabel name -> namedNoteRef $ do
             n <- gets ((+ 1) . stNote)
             modify' (\s -> s {stNote = n, stNoteRefs = stNoteRefs s <> [(sp, name)]})
             pure [Note sp n lbl []]
@@ -789,7 +796,7 @@ builtinWith ctx inHeading sp b args slots = do
       (_ : _, _ : _) -> err "G02038" sp "endnote は名前を書くと散文スロットを取りません" >> pure []
       ([A.Located _ (A.Positional v)], [])
         | Just name <- nameArg v,
-          validLabel name -> do
+          validLabel name -> namedNoteRef $ do
             n <- gets ((+ 1) . stEndnote)
             modify' (\s -> s {stEndnote = n, stEndnoteRefs = stEndnoteRefs s <> [(sp, name)]})
             pure [Endnote sp n lbl []]
@@ -819,6 +826,7 @@ builtinWith ctx inHeading sp b args slots = do
     refTo k = \case
       [v] | validLabel (argText v) -> pure [Ref sp k (argText v)]
       _ -> report (referenceLabelDiagnostic sp) >> pure []
+    namedNoteRef action = maybe action (\runNote -> runNote sp action) (ctxBuiltinNoteRef ctx)
     -- the label of a note, written label=, by the rule of the characters of @label (root ADR 0422); the other arguments
     noteLabel k = case partition isLabel args of
       ([], rest) -> k Nothing rest

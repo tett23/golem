@@ -32,6 +32,8 @@ Golem は 1.0.0 から、原稿の記法、設定、CLI、出力、プラグイ�
 本を作る人が自分の本のために書く関数（Emet の `.emet`）の見本は [`functions/`](./functions/) に、プログラムを書く技術者が作って配るプラグインの見本は [`plugins/`](./plugins/) にある。
 関数の見本の使い方は [functions/README.md](./functions/README.md) にある。
 
+Golem が同梱する `@table` と `@import` の Emet 実装は、素材の読み込みや取り込みの登録を driver に要求する（[root ADR 0570](docs/adr/0570-use-typed-driver-effects-for-emet-commands.md)）。
+
 ## Installation
 
 [GitHub Releases](https://github.com/tett23/golem/releases) から、プラットフォームに合うアーカイブを取得する。

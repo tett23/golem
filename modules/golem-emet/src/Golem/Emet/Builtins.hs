@@ -14,6 +14,8 @@ driver for it.
 -}
 module Golem.Emet.Builtins
   ( builtinSources,
+    bundledHostSource,
+    bundledCommandsSource,
     divInfo,
     hiddenConstructors,
   )
@@ -41,6 +43,91 @@ expression of the IR (docs/adr/0162).
 -}
 hiddenConstructors :: [(Text, Text)]
 hiddenConstructors = [("Inline", "Opaque")]
+
+{- | Private signatures for the driver operations of root ADR 0570.
+Only the bundled compiler loads this module.
+-}
+bundledHostSource :: Text
+bundledHostSource =
+  T.unlines
+    [ "pub data ImportSite = ImportSite",
+      "pub data ImportExports = ImportExports",
+      "pub data ImportLookup = Found ImportExports | Missing ImportExports | Unreadable ImportExports",
+      "pub data TableSource = TableSource",
+      "pub data Diagnostic = Diagnostic",
+      "pub data TableMaterial = TableMaterial",
+      "pub data TableRead = TableReady (List TableMaterial) (List Diagnostic) | TableNotFound (List Diagnostic) | TableRejected (List Diagnostic)",
+      "pub data VariableSource = VariableSource",
+      "pub data BodySource = BodySource",
+      "pub data FrameSource = FrameSource",
+      "pub data PrintingSource = PrintingSource",
+      "pub data NoteSource = NoteSource",
+      "pub declareImport :: ImportSite -> <importDeclaration> Blocks",
+      "pub lookupImportExports :: ImportSite -> <importBinding> ImportLookup",
+      "pub bindImport :: ImportExports -> <importBinding> Blocks",
+      "pub readTable :: TableSource -> <asset> TableRead",
+      "pub tableBlock :: TableMaterial -> Blocks",
+      "pub reportDiagnostic :: Diagnostic -> <diagnostics> Blocks",
+      "pub bindVariable :: VariableSource -> <bindings> Blocks",
+      "pub evaluateBody :: BodySource -> Maybe String -> <body> Blocks",
+      "pub lookupFrameValue :: FrameSource -> <bindings> Maybe (String, Blocks)",
+      "pub readPrintingContext :: PrintingSource -> <context> List Inlines",
+      "pub lookupPrintingStyle :: PrintingSource -> <context> Maybe (List Inlines)",
+      "pub registerNamedNote :: NoteSource -> <notes> Blocks",
+      "pub referenceNamedNote :: NoteSource -> <notes> Inlines"
+    ]
+
+-- | The implementations of the registered bundled entry points.
+bundledCommandsSource :: Text
+bundledCommandsSource =
+  T.unlines
+    [ "collectImport :: Host.ImportSite -> <importDeclaration> Blocks",
+      "collectImport site = Host.declareImport site",
+      "",
+      "bindImport :: Host.ImportSite -> <importBinding> Blocks",
+      "bindImport site = case Host.lookupImportExports site of {",
+      "  Host.Found exports -> Host.bindImport exports",
+      "  Host.Missing exports -> Host.bindImport exports",
+      "  Host.Unreadable exports -> Host.bindImport exports",
+      "}",
+      "",
+      "table :: Host.TableSource -> <asset, diagnostics> Blocks",
+      "table source = case Host.readTable source of {",
+      "  Host.TableReady tables reports -> emitReports reports ++ List.concatMap Host.tableBlock tables",
+      "  Host.TableNotFound reports -> emitReports reports",
+      "  Host.TableRejected reports -> emitReports reports",
+      "}",
+      "",
+      "emitReports :: List Host.Diagnostic -> <diagnostics> Blocks",
+      "emitReports reports = List.concatMap Host.reportDiagnostic reports",
+      "",
+      "contents :: Blocks",
+      "contents = [Block.ChannelOutput (Block.TocOutput 2)]",
+      "",
+      "setVariable :: Host.VariableSource -> <bindings> Blocks",
+      "setVariable source = Host.bindVariable source",
+      "",
+      "body :: Host.BodySource -> Maybe String -> <body> Blocks",
+      "body source language = Host.evaluateBody source language",
+      "",
+      "frame :: Host.FrameSource -> <bindings> Blocks",
+      "frame source = case Host.lookupFrameValue source of {",
+      "  Just (name, contents) -> [Block.FrameBlock name contents]",
+      "  Nothing -> []",
+      "}",
+      "",
+      "printings :: Host.PrintingSource -> <context> Blocks",
+      "printings source = case Host.lookupPrintingStyle source of {",
+      "  Just rows -> List.concatMap Block.paragraph rows",
+      "  Nothing -> List.concatMap Block.paragraph (Host.readPrintingContext source)",
+      "}",
+      "",
+      "defineNote :: Host.NoteSource -> <notes> Blocks",
+      "defineNote source = Host.registerNamedNote source",
+      "",
+      "referenceNote :: Host.NoteSource -> <notes> Inlines",
+      "referenceNote source = Host.referenceNamedNote source"
+    ]
 
 {- | The inlines of the semantic IR (docs/adr/0162), as the ABI with the
 plugins serialises them (the section シリアライズ形式 of the specification). The

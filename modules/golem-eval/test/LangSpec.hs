@@ -70,7 +70,20 @@ tests :: TestTree
 tests =
   testGroup
     "[lang] and @lang (docs/adr ADR 0187)"
-    [ testCase "[lang en: text] is a language span" $ do
+    [ testCase "root ADR 0570 I3, I5: the language body is deferred in both block scopes" $ do
+        let body = "@lang en\n  Text.\n"
+            styled = "@style note\n:::\n" <> body <> ":::\n"
+            passThrough = ctx {ctxBuiltinBody = Just (\_ tag action -> action tag)}
+            switchLanguage = ctx {ctxBuiltinBody = Just (\_ _ action -> action (Just "de"))}
+            skipBody = ctx {ctxBuiltinBody = Just (\_ _ _ -> pure [])}
+        mapM_
+          ( \source -> do
+              resultBlocks (evalResult passThrough source) @?= blocksOf source
+              map blockLang (resultBlocks (evalResult switchLanguage source)) @?= [Just "de"]
+              resultBlocks (evalResult skipBody source) @?= []
+          )
+          [body, styled],
+      testCase "[lang en: text] is a language span" $ do
         inlinesOf "[lang en: text]\n" @?= [[Lang z "en" [Text z "text"]]]
         msgs "[lang en: text]\n" @?= [],
       testCase "the tag as written, its case kept" $ do

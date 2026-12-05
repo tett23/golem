@@ -6,15 +6,19 @@ import Control.Exception (evaluate)
 import Control.Monad (forM)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import Golem.Doc.IR
 import Golem.Driver
 import Golem.Emet (Result (..), callFunction)
+import Golem.Eval.File.Context (EvalResult (erDocument))
 import Golem.Eval.Value (Value (..))
 import Golem.Evaluate.Functions
 import Golem.Project (Project (..), ProjectFailure (..), loadProjectWith)
 import Golem.Project.Files (diskFiles)
+import Golem.Project.Imports (ImportGraph (..), ImportSite (isPath))
 import Golem.Syntax
 import Support
 import System.Directory (createDirectoryIfMissing)
@@ -125,9 +129,57 @@ functionsTests =
         withFunctions "[functions.requires]\nfile = [\"data/./a.tsv\"]\n" [("data/a.tsv", "a\n")] $ \tmp ->
           evaluateProject Dev tmp >>= \case
             Left f -> assertFailure (show (pfDiagnostics f))
-            Right e -> assertBool (show (evTableFiles e)) ("data/a.tsv" `elem` evTableFiles e)
+            Right e -> assertBool (show (evTableFiles e)) ("data/a.tsv" `elem` evTableFiles e),
+      testCase "root ADR 0570 A1: a table and imports preserve semantic output and discovered dependencies" $
+        let chapter = "@import values.gm { amount as price }\n@import math.emet * as math\n\n[= price] / [= math.next(8)]\n\n@table rows.tsv align=left,right\n"
+            inputs = [("values.gm", "@set amount = 12\n"), ("math.emet", "pub fn next :: Nat -> Nat\nnext n = n + 1\n"), ("rows.tsv", "key\tvalue\n\t2\n")]
+         in withChapters "" [("a.gm", chapter)] inputs $ \tmp ->
+              evaluateProject Dev tmp >>= \case
+                Left f -> assertFailure (show (pfDiagnostics f))
+                Right e -> do
+                  filter (/= "G03120") (codesOf (evDiagnostics e)) @?= []
+                  let project = evProject e
+                      ImportGraph graph = projectImports project
+                  case projectChapters project of
+                    [(fid, _)] -> do
+                      map (isPath . snd) (Map.findWithDefault [] fid graph) @?= ["values.gm"]
+                      case map blockBody . docBlocks . erDocument <$> Map.lookup fid (evResults e) of
+                        Just [Paragraph _ [Text _ "12 / 9"], TableBlock tbl] -> do
+                          tableAligns tbl @?= [AlignLeft, AlignRight]
+                          case tableRows tbl of
+                            [[[], [Text _ "2"]]] -> pure ()
+                            other -> assertFailure (show other)
+                        other -> assertFailure (show other)
+                    other -> assertFailure (show other)
+                  assertBool "the table and Emet are watched" (all (`Set.member` evTableFiles e) ["rows.tsv", "math.emet"]),
+      testCase "root ADR 0570 A2: File.read uses the public requirements after a bundled import" $
+        let chapter = "@import fn.emet * as reader\n\n[= reader.readWord(0)]\n"
+            source = "pub fn readWord :: Nat -> <file \"words.txt\"> String\nreadWord _ = File.read \"words.txt\"\n"
+         in withChapters "" [("a.gm", chapter)] [("fn.emet", source), ("words.txt", "lark")] $ \tmp -> do
+              projectCodes tmp >>= assertBool "the unlisted path is rejected" . elem "E05104"
+              TIO.appendFile (tmp </> "manifest.toml") "\n[functions.requires]\nfile = [\"words.txt\"]\n"
+              evaluateProject Dev tmp >>= \case
+                Left f -> assertFailure (show (pfDiagnostics f))
+                Right e -> do
+                  filter ((== Error) . diagSeverity) (evDiagnostics e) @?= []
+                  let blocks = concatMap (docBlocks . erDocument) (Map.elems (evResults e))
+                  case map blockBody blocks of
+                    [Paragraph _ [Text _ "lark"]] -> pure ()
+                    other -> assertFailure (show other),
+      testCase "root ADR 0570 I5: the bundled body and note commands preserve forward references" $
+        let chapter = "@lang en\n  First[note one].\n\nSecond[endnote two].\n\n@note one\n  Foot text.\n\n@endnote two\n  End text.\n"
+         in withChapters "" [("a.gm", chapter)] [] $ \tmp ->
+              evaluateProject Dev tmp >>= \case
+                Left f -> assertFailure (show (pfDiagnostics f))
+                Right e -> do
+                  filter ((== Error) . diagSeverity) (evDiagnostics e) @?= []
+                  let blocks = concatMap (docBlocks . erDocument) (Map.elems (evResults e))
+                      paras = [inlines | Block _ _ _ (Paragraph _ inlines) <- blocks]
+                  [blocksText body | inlines <- paras, Note _ _ _ body <- inlines] @?= ["Foot text."]
+                  [blocksText body | inlines <- paras, Endnote _ _ _ body <- inlines] @?= ["End text."]
     ]
   where
+    blocksText blocks = T.concat [t | Block _ _ _ (Paragraph _ inlines) <- blocks, Text _ t <- inlines]
     callA tmp rf = do
       lf <- functionsOf tmp ["fn.emet"]
       case lfProgram lf of

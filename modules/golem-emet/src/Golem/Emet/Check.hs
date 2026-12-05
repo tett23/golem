@@ -54,6 +54,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet.Core
 import Golem.Emet.Exhaust
+import Golem.Emet.Host (effectName)
 import Golem.Emet.Parse (lineOf)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Solve
@@ -136,7 +137,8 @@ unqualified built-in functions (@div@).
 data Scope = Scope
   { scImports :: ![(Loc, ModInfo)],
     scBuiltins :: !(Map Name ModInfo),
-    scGlobals :: !(Map Name FunInfo)
+    scGlobals :: !(Map Name FunInfo),
+    scBundled :: !Bool
   }
 
 -- | @True@, @False@, @Nothing@ and @Just@.
@@ -504,18 +506,22 @@ requirementKinds = ["file"]
 rowOf :: Ctx -> Map Name Ty -> Maybe RowE -> Either Diagnostic Row
 rowOf cx vars = \case
   Nothing -> Right pureRow
-  Just (RowE _ reqs v) -> Row (Set.fromList [r | (_, Right r) <- map reqOf reqs]) <$> traverse var v
+  Just (RowE _ reqs v) -> Row (Set.fromList [r | (_, Right r) <- map (reqOf cx) reqs]) <$> traverse var v
   where
     var (n, l) = maybe (Left (diagnostic "E02100" Error (spanOf cx l) ("未定義の要求の変数 " <> n <> " です"))) Right (Map.lookup n vars)
 
 -- | A written requirement: the requirement, or what is wrong with it.
-reqOf :: ReqE -> (ReqE, Either ReqProblem Req)
-reqOf q = (q,) $ case (reqKind q, reqArgs q) of
+reqOf :: Ctx -> ReqE -> (ReqE, Either ReqProblem Req)
+reqOf cx q = (q,) $ case (reqKind q, reqArgs q) of
   ("file", [p]) -> either (Left . BadPath p) (Right . ReqFile . T.pack) (normalizePath (T.unpack p))
   ("file", _) -> Left FileArity
-  (k, _) -> Left (UnknownKind k)
+  (k, args)
+    | scBundled (cxScope cx),
+      Just effect <- find ((== k) . effectName) [minBound .. maxBound] ->
+        if null args then Right (ReqHost effect) else Left (HostArity k)
+    | otherwise -> Left (UnknownKind k)
 
-data ReqProblem = UnknownKind !Name | FileArity | BadPath !Text !Text
+data ReqProblem = UnknownKind !Name | FileArity | HostArity !Name | BadPath !Text !Text
 
 -- | The rows of a type, the one after @::@ first, in the order they are written.
 rowsOf :: Maybe RowE -> TypeE -> [RowE]
@@ -536,15 +542,16 @@ G03004 for two paths of a row that differ only in case.
 rowDiagnostics :: Ctx -> Maybe RowE -> TypeE -> [Diagnostic]
 rowDiagnostics cx lead t =
   let rows = rowsOf lead t
-      checked = [map reqOf (rowReqs r) | r <- rows]
+      checked = [map (reqOf cx) (rowReqs r) | r <- rows]
       unknown = [(q, k) | qs <- checked, (q, Left (UnknownKind k)) <- qs]
       kindDiag = case unknown of
-        (q, _) : _ -> [diagnostic "E05100" Error (spanOf cx (reqLoc q)) ("知らない要求の種類です: " <> T.intercalate "、" (nub (map snd unknown)) <> "（使える種類: " <> T.intercalate "、" requirementKinds <> "）")]
+        (q, _) : _ -> [diagnostic "E05100" Error (spanOf cx (reqLoc q)) ("知らない要求の種類です: " <> T.intercalate "、" (nub (map snd unknown)) <> "（使える種類: " <> T.intercalate "、" (requirementKinds <> [effectName e | scBundled (cxScope cx), e <- [minBound .. maxBound]]) <> "）")]
         [] -> []
       problems =
         concat
           [ case e of
               FileArity -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) "file には読むファイルのパスを一つだけ書きます"]
+              HostArity kind -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) (kind <> " に引数はありません")]
               BadPath raw why -> [diagnostic "G03003" Error (spanOf cx (reqLoc q)) (why <> ": " <> raw)]
               UnknownKind _ -> []
           | qs <- checked,
@@ -552,10 +559,14 @@ rowDiagnostics cx lead t =
           ]
       repeats = concatMap (inRow Map.empty Map.empty) [[(q, r) | (q, Right r) <- qs] | qs <- checked]
       inRow _ _ [] = []
-      inRow seen lower ((q, r@(ReqFile p)) : rest)
+      inRow seen lower ((q, r) : rest)
         | Map.member r seen = diagnostic "E05102" Error (spanOf cx (reqLoc q)) ("同じ要求を二度書いています: " <> showReq r) : inRow seen lower rest
-        | Just other <- Map.lookup (T.toLower p) lower = diagnostic "G03004" Error (spanOf cx (reqLoc q)) ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other) : inRow seen lower rest
-        | otherwise = inRow (Map.insert r () seen) (Map.insert (T.toLower p) p lower) rest
+        | ReqFile p <- r,
+          Just other <- Map.lookup (T.toLower p) lower =
+            diagnostic "G03004" Error (spanOf cx (reqLoc q)) ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other) : inRow seen lower rest
+        | otherwise = inRow (Map.insert r () seen) (rememberPath r lower) rest
+      rememberPath (ReqFile p) = Map.insert (T.toLower p) p
+      rememberPath (ReqHost _) = id
    in kindDiag <> problems <> repeats
 
 -- | A variable of a type or of a row, where it is written.
@@ -816,7 +827,7 @@ unusedRequirements cx n sig (Row declared tl) = case tl of
     st <- gets tsSolve
     calls <- gets tsCalls
     let used = Set.unions [rs | ("", r) <- calls, let Row rs _ = zonkRow st r]
-        written = [(r, reqLoc q) | rowE <- bodyRowE, (q, Right r) <- map reqOf (rowReqs rowE)]
+        written = [(r, reqLoc q) | rowE <- bodyRowE, (q, Right r) <- map (reqOf cx) (rowReqs rowE)]
         at r = fromMaybe (sigLoc sig) (lookup r written)
     pure
       [ diagnostic "E05108" Info (spanOf cx (at r)) ("関数 " <> sigName sig <> " の本体が使わない要求です: " <> showReq r)

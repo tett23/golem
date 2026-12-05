@@ -10,6 +10,7 @@ import Golem.Emet.IR qualified as IR
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
+import HostSpec (hostTests)
 import IdeSpec (ideTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
@@ -74,6 +75,7 @@ tests =
           Right nodes -> assertFailure (show nodes),
       languageTests,
       requirementTests,
+      hostTests,
       exportTests,
       lintTests,
       fmtTests,

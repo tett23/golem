@@ -50,7 +50,15 @@ baseCtx =
       ctxSource = SourceSettings BlankLineSeparated,
       ctxStyle = layoutFixtures,
       ctxLocalStyles = noLocalStyles,
-      ctxFunctions = noFunctions
+      ctxFunctions = noFunctions,
+      ctxBuiltinImport = Nothing,
+      ctxBuiltinTable = Nothing,
+      ctxBuiltinSet = Nothing,
+      ctxBuiltinBody = Nothing,
+      ctxBuiltinFrameValue = Nothing,
+      ctxBuiltinPrintings = Nothing,
+      ctxBuiltinNote = Nothing,
+      ctxBuiltinNoteRef = Nothing
     }
 
 -- | The frame and separator names used by tests concerned with other behavior.

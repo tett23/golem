@@ -70,6 +70,7 @@ import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionTable (..), noFunctions)
 import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
+import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
@@ -184,7 +185,7 @@ replaces file contents (unsaved edits in the LSP).
 -}
 evaluateProjectWith :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProjectWith files overlay profile root = do
-  lp <- loadProjectWith files overlay root
+  lp <- loadProjectWithImportDeclaration declareBundledImport files overlay root
   case lp of
     Left f -> pure (Left f)
     Right project -> do
@@ -706,9 +707,17 @@ reeval profile project style assets citeKeys hook table acc fid sf =
             ctxSource = sourceSettingsOf project fid,
             ctxStyle = style,
             ctxLocalStyles = noLocalStyles,
-            ctxFunctions = table
+            ctxFunctions = table,
+            ctxBuiltinImport = Nothing,
+            ctxBuiltinTable = Nothing,
+            ctxBuiltinSet = Nothing,
+            ctxBuiltinBody = Nothing,
+            ctxBuiltinFrameValue = Nothing,
+            ctxBuiltinPrintings = Nothing,
+            ctxBuiltinNote = Nothing,
+            ctxBuiltinNoteRef = Nothing
           }
-   in evalFile ctx (sfAst sf)
+   in evalFile (withBundledCommands ctx) (sfAst sf)
 
 {- | S0 of a file outside any project, FileId 0, with the built-in styles
 and no plugins (golem-cli ADR 0007): what the LSP shows of an open file
@@ -729,7 +738,7 @@ evaluateLoose path text =
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =
-  EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions
+  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings

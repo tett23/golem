@@ -84,8 +84,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である。
 
-- **Emet の組み込み命令に渡す型付きエフェクト（未実装）**：Emet が意味論 IR を返し、入力の取得と評価状態への操作は driver のハンドラで扱う。表と取り込みで移行前後の IR、diagnostics、依存関係を照合する（[root ADR 0570](adr/0570-use-typed-driver-effects-for-emet-commands.md)）。
-- **基礎の IR と、組み込みの命令の Emet への移行**：基礎の IR を定め、組み込みの命令のほとんどを Emet に移す（間に合えば v1.0.0）。`@import` を、driver のエフェクトのインターフェースで Emet に実装できるかを調べる。 [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)。
+- **基礎の IR と、組み込みの命令の Emet への移行**：基礎の IR を定め、組み込みの命令のほとんどを Emet に移す（間に合えば v1.0.0）。 [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)。
 - **青空文庫の原稿の作り直し**：コミットした青空文庫の `.gm` を、地付きと字上げを `[fill]` と `[aki]` に写す今の `aozora-prose` と `aozora-verse` で作り直す。原文はコミットしていないので、原文を取得して変換する（[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
 - **天地の向きの中央寄せ**：扉のように、段落をページやフレームの天地の中央に置く指定を足す。行の中の寄せと均等割り付けは [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md) で扱った。着手するときに ADR を作る。
 - **青空文庫の字詰めと罫囲み**：`aozora-prose` と `aozora-verse` で、字詰めと罫囲みの注記を捨てずに写す。着手するときに ADR を作る。

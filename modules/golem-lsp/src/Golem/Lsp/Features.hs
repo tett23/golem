@@ -652,6 +652,16 @@ ordinaryDefinition ws path off = case sourceOf ws path of
   -- a name in a .emet: its declaration in the file or an import (docs/adr/0162)
   Nothing -> [Location p s e | Just text <- [emetText ws path], Just prog <- [programOf ws], Just (p, s, e) <- [emetDefinition prog path text off]]
   Just src | Just e <- occurrenceAt src off >>= occurrenceExport ws src . snd -> [exportLocation e]
+  -- A syntax error in any chapter can skip evaluation while leaving the
+  -- import graph and the declarations of its variable files available.
+  Just src
+    | srcInProject src,
+      Nothing <- srcResult src,
+      Just (sp, occ) <- occurrenceAt src off,
+      Just (target, name) <- variableAt ws Nothing src sp occ,
+      Just declaration <- sourceOf ws target,
+      [nameSite] <- [site | (n, site) <- setSites (srcAst declaration), n == name] ->
+        [loc declaration nameSite]
   Just src -> case snd <$> occurrenceAt src off of
     Just (OccImport p) -> [Location (T.unpack p) 0 0 | T.unpack p `elem` wsSourceFiles ws || any ((== T.unpack p) . srcPath) (allSources ws)]
     Just (OccVar Nothing v) -> case [loc src sp | Just r <- [srcResult src], (d, sp) <- usageDefined (erUsage r), d == v] of

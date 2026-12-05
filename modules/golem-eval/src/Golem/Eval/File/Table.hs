@@ -107,28 +107,40 @@ csvTableValid ctx reading sp args = do
     [path] -> case (format, align) of
       (Just fmt, Just al)
         | isNothing cellProblem ->
-            asset ctx sp path >>= \case
-              Just (AssetText fid content) ->
-                let (rows, cell) = case fmt of
-                      TableCsv -> (parseCsv fid content, \t -> [Text sp t])
-                      -- an empty cell of a TSV has no inlines, as in a | table
-                      TableTsv -> (parseTsv fid content, \t -> [Text sp t | not (T.null t)])
-                 in case rows of
-                      Left e -> report (tableDiagnostic sp path e) >> pure []
-                      Right [] -> pure []
-                      Right (h : body) -> case al of
-                        Nothing -> pure [table (map (const AlignDefault) h) cell h body]
-                        Just (_, [a]) -> pure [table (map (const a) h) cell h body]
-                        Just (asp, as)
-                          | length as == length h -> pure [table as cell h body]
-                          | otherwise -> err "G02081" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure []
-              Just (AssetTableUnreadable _ _) -> pure []
-              Just (AssetTableTooLarge n _) -> report (tableDiagnostic sp path (TableOverLimit (OverBytes n))) >> pure []
-              Just _ -> missing sp path >> pure []
-              Nothing -> pure []
+            let readTable =
+                  asset ctx sp path >>= \case
+                    Just (AssetText fid content) ->
+                      let (rows, cell) = case fmt of
+                            TableCsv -> (parseCsv fid content, \t -> [Text sp t])
+                            -- an empty cell of a TSV has no inlines, as in a | table
+                            TableTsv -> (parseTsv fid content, \t -> [Text sp t | not (T.null t)])
+                       in case rows of
+                            Left e -> report (tableDiagnostic sp path e) >> pure TableRejectedAsset
+                            Right [] -> pure TableRejectedAsset
+                            Right (h : body) -> case al of
+                              Nothing -> pure (TableParsed (table (map (const AlignDefault) h) cell h body))
+                              Just (_, [a]) -> pure (TableParsed (table (map (const a) h) cell h body))
+                              Just (asp, as)
+                                | length as == length h -> pure (TableParsed (table as cell h body))
+                                | otherwise -> err "G02081" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure TableRejectedAsset
+                    Just (AssetTableUnreadable _ _) -> pure TableRejectedAsset
+                    Just (AssetTableTooLarge n _) -> report (tableDiagnostic sp path (TableOverLimit (OverBytes n))) >> pure TableRejectedAsset
+                    Just AssetPresent -> missing sp path >> pure TableRejectedAsset
+                    Just (AssetInvalid _) -> pure TableRejectedAsset
+                    Nothing -> case Map.lookup (T.unpack path) (ctxAssets ctx) of
+                      Nothing -> pure TableAbsent
+                      Just (AssetInvalid Missing) -> pure TableAbsent
+                      Just _ -> pure TableRejectedAsset
+             in case ctxBuiltinTable ctx of
+                  Just bundled -> bundled sp readTable
+                  Nothing ->
+                    readTable >>= \case
+                      TableParsed t -> pure [block sp (TableBlock t)]
+                      TableAbsent -> pure []
+                      TableRejectedAsset -> pure []
       _ -> pure []
   where
-    table as cell h body = block sp (TableBlock (plainTable as (map cell h) (map (map cell) body)))
+    table as cell h body = plainTable as (map cell h) (map (map cell) body)
 
 -- | Why a table file gives no table.
 data TableError

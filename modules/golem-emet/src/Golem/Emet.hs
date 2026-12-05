@@ -10,6 +10,7 @@ module Golem.Emet
     loadProgram,
     callFunction,
     callFunctionLimited,
+    callFunctionCountedWithLimit,
     programOthers,
     programModules,
     programModInfos,
@@ -22,6 +23,10 @@ module Golem.Emet
     ConInfo (..),
     showScheme,
     Handlers (..),
+    runBundled,
+    runBundledWithLimit,
+    runBundledInlinesWithLimit,
+    runBundledBodyWithLimit,
     noHandlers,
     fileHandlers,
     Req (..),
@@ -44,23 +49,30 @@ module Golem.Emet
   )
 where
 
-import Control.Monad (foldM)
+import Control.Monad (foldM, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Int (Int64)
 import Data.List (intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Emet.Builtins (builtinSources, divInfo, hiddenConstructors)
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline)
+import Golem.Doc.Validate (validateDocument, validateInlines)
+import Golem.Emet.Builtins (builtinSources, bundledCommandsSource, bundledHostSource, divInfo, hiddenConstructors)
 import Golem.Emet.Check
 import Golem.Emet.Eval
 import Golem.Emet.Fmt (formatEmet)
+import Golem.Emet.Host
+import Golem.Emet.IR qualified as IR
 import Golem.Emet.Parse (parseModule, readEmet)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
-import Golem.Emet.Types (Req (..), showReq, showScheme, showTy)
+import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..), showReq, showScheme, showTy)
+import Golem.Eval.Value (Value (VString))
 import Golem.Syntax
 
 -- | Why a file could not be read: it is missing, or it resolves outside the root.
@@ -125,7 +137,7 @@ moduleLocals check p path = case Map.lookup path (prModules p) of
   Nothing -> []
   Just (fid, src, m@(Module decls)) ->
     let imports = [(l, mi) | DImport _ raw l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
-        scope = Scope imports (prBuiltinMods p) (Map.fromList [("div", fst divInfo)])
+        scope = Scope imports (prBuiltinMods p) (Map.fromList [("div", fst divInfo)]) False
      in [(locStart l, locEnd l, t) | (l, t) <- check scope fid path src m]
 
 {- | The functions of each module that the expression context of .gm
@@ -141,12 +153,240 @@ builtins = foldl' step ([], Map.empty, Map.fromList [snd divInfo]) builtinSource
     step (ds, mods, globals) (name, path, src) = case parseModule builtinFile src of
       Left es -> (ds <> es, mods, globals)
       Right m ->
-        let scope = Scope [] mods (Map.fromList [("div", fst divInfo)])
+        let scope = Scope [] mods (Map.fromList [("div", fst divInfo)]) False
             (es, mi, defs) = checkModule True scope builtinFile path src m
             hidden = [c | (mn, c) <- hiddenConstructors, mn == name]
             mi' = mi {miCons = Map.mapWithKey (\c ci -> if c `elem` hidden then ci {ciPub = False} else ci) (miCons mi)}
          in (ds <> es, Map.insert name mi' mods, Map.union globals (Map.fromList defs))
     builtinFile = FileId (-1)
+
+{- | The source and the globals of bundled commands are separate from a
+project's Emet modules. Neither scope can resolve the other's names
+or acquire its handlers by invoking a value from that scope.
+-}
+bundledProgram :: Either [Diagnostic] (ModInfo, Globals)
+bundledProgram = do
+  let (preludeDiags, prelude, globals) = builtins
+      fid = FileId (-1)
+      compile prims mods path src = do
+        m <- parseModule fid src
+        let scope = Scope [] mods (Map.singleton "div" (fst divInfo)) True
+            (diags, info, defs) = checkModule prims scope fid path src m
+        if any isError diags then Left diags else Right (info, Map.fromList defs)
+  when (any isError preludeDiags) (Left preludeDiags)
+  (host, hostDefs) <- compile True prelude "<bundled>/Host.emet" bundledHostSource
+  (commands, commandDefs) <- compile False (Map.insert "Host" host prelude) "<bundled>/Commands.emet" bundledCommandsSource
+  pure (commands, Map.unions [globals, hostDefs, commandDefs])
+
+bundledEntry :: BundledAction -> Maybe Text -> (Name, [HostValue])
+bundledEntry action language =
+  case action of
+    CollectImport -> withRef "collectImport" ImportSiteReference
+    BindImport -> withRef "bindImport" ImportSiteReference
+    BuildTable -> withRef "table" TableSourceReference
+    BuildContents -> ("contents", [])
+    SetVariable -> withRef "setVariable" VariableReference
+    BuildBody -> ("body", [HostOpaque BodyReference, HostData (taggedMaybe (RPrim . VString) language)])
+    BuildFrameValue -> withRef "frame" FrameReference
+    BuildPrintings -> withRef "printings" PrintingReference
+    DefineNote -> withRef "defineNote" NoteReference
+    ReferenceNote -> withRef "referenceNote" NoteReference
+  where
+    withRef name ref = (name, [HostOpaque ref])
+
+taggedMaybe :: (a -> Result) -> Maybe a -> Result
+taggedMaybe encode = maybe (RCon "Nothing" []) (\value -> RCon "Just" [encode value])
+
+entryRequirements :: Scheme -> Set Req
+entryRequirements (Scheme _ (Row lead _) ty) = Set.union lead (arrows ty)
+  where
+    arrows (TF _ (Row reqs _) next) = Set.union reqs (arrows next)
+    arrows _ = Set.empty
+
+{- | Every entry has its own handler, so availability depends on both the
+stage and the operations exposed by that entry.
+-}
+permits :: BundledAction -> BundledPhase -> Req -> Bool
+permits _ _ ReqFile {} = False
+permits action phase (ReqHost effect) =
+  case action of
+    CollectImport -> phase == CollectDependencies && effect == ImportDeclarationEffect
+    BindImport -> duringEvaluation [ImportBindingEffect]
+    BuildTable -> duringEvaluation [AssetEffect, DiagnosticsEffect]
+    BuildContents -> False
+    SetVariable -> duringEvaluation [BindingsEffect]
+    BuildBody -> duringEvaluation [BodyEffect]
+    BuildFrameValue -> duringEvaluation [BindingsEffect]
+    BuildPrintings -> duringEvaluation [ContextEffect]
+    DefineNote -> duringEvaluation [NotesEffect]
+    ReferenceNote -> duringEvaluation [NotesEffect]
+  where
+    duringEvaluation effects = phase == EvaluateManuscript && effect `elem` effects
+
+type BundledResult state a = (Either Diagnostic a, state, [Diagnostic], Int64)
+
+runBundled :: BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> (Either Diagnostic [Block], state, [Diagnostic])
+runBundled action phase handler at initial =
+  withoutCost (runBundledWithLimit stepLimit action phase handler at initial)
+
+runBundledWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Block]
+runBundledWithLimit limit action phase handler at initial
+  | action == ReferenceNote = (Left (invalidBundled at "インラインの命令です"), initial, [], 0)
+  | otherwise = runBundledEntry (checkedBlocks action at) limit action Nothing phase handler at initial
+
+runBundledBodyWithLimit :: Int64 -> BundledHandler state -> SrcSpan -> Maybe Text -> state -> BundledResult state [Block]
+runBundledBodyWithLimit limit handler at language =
+  runBundledEntry (checkedBlocks BuildBody at) limit BuildBody language EvaluateManuscript handler at
+
+runBundledInlinesWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Inline]
+runBundledInlinesWithLimit limit action phase handler at initial
+  | action /= ReferenceNote = (Left (invalidBundled at "ブロックの命令です"), initial, [], 0)
+  | otherwise = runBundledEntry checked limit action Nothing phase handler at initial
+  where
+    checked carried =
+      checkedIR at IR.decodeInlines (validateInlines (const (Just maxBound)) (IR.carriedDeferred carried)) carried
+
+withoutCost :: BundledResult state a -> (Either Diagnostic a, state, [Diagnostic])
+withoutCost (result, final, reports, _) = (result, final, reports)
+
+{- | The caller state commits after successful IR validation. A handler
+may return a recovered state with an empty IR, as an import does for
+an unreadable module. A failing call keeps the reported diagnostics.
+-}
+runBundledEntry ::
+  (IR.Carried -> Result -> Either Diagnostic a) ->
+  Int64 ->
+  BundledAction ->
+  Maybe Text ->
+  BundledPhase ->
+  BundledHandler state ->
+  SrcSpan ->
+  state ->
+  BundledResult state a
+runBundledEntry checked limit action language phase handler at initial =
+  case bundledProgram of
+    Left diags -> (Left (invalidBundled at (T.intercalate "、" (map diagMessage diags))), initial, [], 0)
+    Right (info, globals) -> case Map.lookup name (miFuns info) of
+      Nothing -> (Left (invalidBundled at ("同梱の命令がありません: " <> name)), initial, [], 0)
+      Just entry
+        | missing@(_ : _) <- Set.toList (Set.filter (not . permits action phase) (entryRequirements (fiScheme entry))) ->
+            (Left (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> T.intercalate "、" (map showReq missing))), initial, [], 0)
+        | otherwise ->
+            let (value, (world, carried, reports), used) =
+                  evalCallBundled limit globals at (miPath info, name) args (dispatchBundled handler) (initial, IR.emptyBundledCarried, [])
+                result = value >>= checked carried
+             in (result, either (const initial) (const world) result, concat (reverse reports), used)
+  where
+    (name, args) = bundledEntry action language
+
+invalidBundled :: SrcSpan -> Text -> Diagnostic
+invalidBundled at detail = diagnostic "E06104" Error at ("同梱の命令の出力が不正です: " <> detail)
+
+checkedNodes :: SrcSpan -> [Text] -> a -> Either Diagnostic a
+checkedNodes _ [] nodes = Right nodes
+checkedNodes at errors _ = Left (invalidBundled at (T.intercalate "、" errors))
+
+checkedIR :: SrcSpan -> (IR.Carried -> SrcSpan -> Result -> Either Text a) -> (a -> [Text]) -> IR.Carried -> Result -> Either Diagnostic a
+checkedIR at decode errors carried value = do
+  nodes <- decoded carried
+  toValidate <- maybe (Right nodes) decoded (IR.validationCarried carried)
+  checkedNodes at (errors toValidate) nodes
+  where
+    decoded contents = either (Left . invalidBundled at) Right (decode contents at value)
+
+checkedBlocks :: BundledAction -> SrcSpan -> IR.Carried -> Result -> Either Diagnostic [Block]
+checkedBlocks action at carried = checkedIR at IR.decodeBlocks errors carried
+  where
+    errors blocks =
+      validateDocument (const (Just maxBound)) (IR.carriedDeferred carried) (Document (spanFile at) blocks)
+        <> ["命令の署名で許されないブロックです" | not (all permitted blocks)]
+    permitted b = case (action, blockBody b) of
+      (BuildTable, TableBlock _) -> True
+      (BuildContents, ChannelOutput _) -> True
+      (BuildFrameValue, FrameBlock _ _) -> True
+      (BuildPrintings, Paragraph _ _) -> True
+      (BuildBody, _) -> True
+      _ -> False
+
+dispatchBundled ::
+  forall state.
+  BundledHandler state ->
+  Int64 ->
+  Text ->
+  [HostValue] ->
+  (state, IR.Carried, [[Diagnostic]]) ->
+  Maybe (Either Diagnostic HostValue, Int64, (state, IR.Carried, [[Diagnostic]]))
+dispatchBundled handler remaining name args (world, carried, diags) = case (name, args) of
+  ("Host.declareImport", [HostOpaque ImportSiteReference]) ->
+    perform DeclareImport noValue
+  ("Host.lookupImportExports", [HostOpaque ImportSiteReference]) ->
+    perform LookupImportExports (pure . lookupValue)
+  ("Host.bindImport", [HostOpaque (ImportExportsReference found)]) ->
+    perform (BindImportExports found) noValue
+  ("Host.readTable", [HostOpaque TableSourceReference]) ->
+    let (response, world', reported) = runHostRequest handler ReadTable world
+     in case response of
+          Left d -> Just (Left d, 0, (world', carried, reported : diags))
+          Right tables ->
+            let reports = HostList (map (HostOpaque . DiagnosticReference) reported)
+                (value, carried') = IR.runEncWith carried (tableValue tables reports)
+             in Just (Right value, 0, (world', carried', diags))
+  ("Host.tableBlock", [HostOpaque (TableMaterialReference material)]) ->
+    Just (Right (HostData (RList [RCon "TableBlock" [IR.tableMaterialValue material]])), 0, (world, carried, diags))
+  ("Host.reportDiagnostic", [HostOpaque (DiagnosticReference d)]) ->
+    perform (ReportDiagnostic d) noValue
+  ("Host.bindVariable", [HostOpaque VariableReference]) ->
+    performCounted (BindVariableValue remaining) countedNoValue
+  ("Host.evaluateBody", [HostOpaque BodyReference, HostData setting])
+    | Just language <- decodeLanguage setting ->
+        performCounted (EvaluateBodyContents remaining language) (\(blocks, cost) -> (cost, HostData <$> IR.encodeBlocks blocks))
+  ("Host.lookupFrameValue", [HostOpaque FrameReference]) ->
+    perform LookupFrameValue (fmap HostData . encodeMaybe frameValue)
+  ("Host.readPrintingContext", [HostOpaque PrintingReference]) ->
+    perform ReadPrintingContext (fmap HostData . printingRows)
+  ("Host.lookupPrintingStyle", [HostOpaque PrintingReference]) ->
+    perform LookupPrintingStyle (fmap HostData . encodeMaybe printingRows)
+  ("Host.registerNamedNote", [HostOpaque NoteReference]) ->
+    performCounted (RegisterNamedNote remaining) countedNoValue
+  ("Host.referenceNamedNote", [HostOpaque NoteReference]) ->
+    perform ReferenceNamedNote (fmap HostData . IR.encodeInlines)
+  _ -> Nothing
+  where
+    noValue () = pure (HostData (RList []))
+    countedNoValue cost = (cost, noValue ())
+    lookupValue found =
+      let constructor = case found of
+            ImportFound -> "Found"
+            ImportMissing -> "Missing"
+            ImportUnreadable -> "Unreadable"
+       in HostConstructor constructor [HostOpaque (ImportExportsReference found)]
+    tableValue readResult reports = case readResult of
+      TableReady tables -> do
+        materials <- traverse IR.carryTable tables
+        pure (HostConstructor "TableReady" [HostList (map (HostOpaque . TableMaterialReference) materials), reports])
+      TableNotFound -> pure (HostConstructor "TableNotFound" [reports])
+      TableRejected -> pure (HostConstructor "TableRejected" [reports])
+    decodeLanguage (RCon "Nothing" []) = Just Nothing
+    decodeLanguage (RCon "Just" [RPrim (VString t)]) = Just (Just t)
+    decodeLanguage _ = Nothing
+    encodeMaybe encode =
+      maybe (pure (RCon "Nothing" [])) (fmap (\r -> RCon "Just" [r]) . encode)
+    frameValue (frameName, blocks) = (\encoded -> RTuple [RPrim (VString frameName), encoded]) <$> IR.encodeBlocks blocks
+    printingRows rows = RList <$> traverse IR.encodeInlines rows
+    perform :: HostRequest a -> (a -> IR.Enc HostValue) -> Maybe (Either Diagnostic HostValue, Int64, (state, IR.Carried, [[Diagnostic]]))
+    perform request encode = performCounted request (\value -> (0, encode value))
+    performCounted ::
+      HostRequest a ->
+      (a -> (Int64, IR.Enc HostValue)) ->
+      Maybe (Either Diagnostic HostValue, Int64, (state, IR.Carried, [[Diagnostic]]))
+    performCounted request encode =
+      let (response, world', reported) = runHostRequest handler request world
+       in case response of
+            Left d -> Just (Left d, 0, (world', carried, reported : diags))
+            Right responseValue ->
+              let (cost, encoded) = encode responseValue
+                  (value, carried') = IR.runEncWith carried encoded
+               in Just (Right value, cost, (world', carried', reported : diags))
 
 sessionPath :: FilePath
 sessionPath = "<repl>"
@@ -165,7 +405,7 @@ evaluateExpression session limit bytes = do
       let (ds, mods, globals) = builtins
           imports = [(l, mi) | Just p <- [session], Just (_, _, Module decls) <- [Map.lookup path (prModules p)], DImport _ raw l <- decls, Right target <- [normalizePath (T.unpack raw)], Just mi <- [Map.lookup target (prModInfos p)]]
           own = session >>= Map.lookup path . prModInfos
-          scope = Scope imports mods (Map.singleton "div" (fst divInfo))
+          scope = Scope imports mods (Map.singleton "div" (fst divInfo)) False
       case ds of
         [] -> pure ()
         _ -> Left ds
@@ -210,7 +450,7 @@ loadProgram source roots = do
            in if not (null broken)
                 then (mods, ds, done, path : failed)
                 else
-                  let scope = Scope [(l, imported) | (l, p) <- imports, Just imported <- [Map.lookup p mods]] builtinMods (Map.fromList [("div", fst divInfo)])
+                  let scope = Scope [(l, imported) | (l, p) <- imports, Just imported <- [Map.lookup p mods]] builtinMods (Map.fromList [("div", fst divInfo)]) False
                       (es, mi, fdefs) = checkModule False scope fid path src m
                    in (Map.insert path mi mods, ds <> es, done <> fdefs, if any isError es then path : failed else failed)
       (checkedMods, checkDiags, defs, _) = foldl' check (Map.empty, [], [], ldFailed loaded) (ldOrder loaded)
@@ -309,4 +549,10 @@ callFunction hs p at path name = evalCall hs (prGlobals p) (prFiles p) at (path,
 
 -- | 'callFunction' with another limit of steps (docs/adr/0162: a filter's grows with the document).
 callFunctionLimited :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> Either Diagnostic Result
-callFunctionLimited limit hs p at path name = fst . evalCallLimited limit hs (prGlobals p) (prFiles p) at (path, name)
+callFunctionLimited limit hs p at path name = fst . callFunctionCountedWithLimit limit hs p at path name
+
+{- | A nested Emet function uses the caller's remaining budget and gives
+back its step count (root ADR 0570).
+-}
+callFunctionCountedWithLimit :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> (Either Diagnostic Result, Int64)
+callFunctionCountedWithLimit limit hs p at path name = evalCallLimited limit hs (prGlobals p) (prFiles p) at (path, name)

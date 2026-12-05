@@ -37,6 +37,7 @@ import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings
 import Golem.Project hiding (loadProject)
 import Golem.Project qualified as P
+import Golem.Project.Files (diskFiles)
 import Golem.Project.Paths
 import Golem.Project.Style.Checks (parseStyle, styleNotices)
 import Golem.Project.Style.Fonts (fontFiles, loadStyle)
@@ -856,6 +857,26 @@ diagnosticCodeTests =
       testCase "root ADR 0451 I6: both forms load in a project" $
         withProject [("manifest.toml", manifest ["\"a.gm\""]), ("a.gm", "@import x.gm * as x\n@import x.gm { y }\n"), ("x.gm", "@set y = 1\n")] $ \root ->
           loadProject root >>= (@?= []) . codes,
+      testCase "root ADR 0570 I1: a rejected declaration is reported before its source is resolved" $
+        withProject [("manifest.toml", manifest ["\"a.gm\""]), ("a.gm", "@import missing.gm { total as number }\n")] $ \root -> do
+          let reject site = Left (diagnostic "E05109" Error (isSpan site) "importDeclaration")
+          result <- loadProjectWithImportDeclaration reject (diskFiles root) Map.empty root
+          case result of
+            Left failure -> map (\d -> (diagCode d, diagSeverity d, diagSpan d)) (pfDiagnostics failure) @?= [(DiagnosticCode "E05109", Error, mkSpan (FileId 1) 0 39)]
+            Right _ -> assertFailure "the rejected declaration reached the import graph",
+      testCase "root ADR 0570 A1: accepting a declaration keeps its positioned alias on the graph edge" $
+        withProject [("manifest.toml", manifest ["\"a.gm\""]), ("a.gm", "@import x.gm { y as z }\n"), ("x.gm", "@set y = 1\n")] $ \root -> do
+          let expected = ImportSite "x.gm" (ImportNames [ListedName "y" (mkSpan (FileId 1) 15 16) "z" (mkSpan (FileId 1) 20 21)]) (mkSpan (FileId 1) 0 24)
+              accept site
+                | site == expected = Right site
+                | otherwise = Left (diagnostic "E05109" Error (isSpan site) "incorrect import site")
+          result <- loadProjectWithImportDeclaration accept (diskFiles root) Map.empty root
+          case result of
+            Left failure -> assertFailure (show (pfDiagnostics failure))
+            Right project -> do
+              let ImportGraph graph = projectImports project
+              Map.lookup (FileId 1) graph @?= Just [(FileId 2, expected)]
+              fmap sfImports (Map.lookup (FileId 1) (projectSources project)) @?= Just [expected],
       testCase "a TOML syntax error in style.toml is G03006" $ do
         let r = parseStyle (FileId 0) "[page\n"
         codes r @?= ["G03006"]
