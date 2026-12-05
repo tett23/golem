@@ -37,7 +37,9 @@ jobs:
       - name: Update the Cabal index
         run: cabal update
       - name: Fetch Wasmtime
-        run: scripts/fetch-wasmtime.sh
+        run: |
+          scripts/fetch-wasmtime.sh
+          sh scripts/fetch-sofel.sh
       - name: Build every package for plan.json and cabal exec
         run: cabal build all
       - name: Check the pagination proof

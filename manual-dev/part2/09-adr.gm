@@ -201,5 +201,5 @@ ADR や仕様書が日本語でも、コミットのメッセージ、リリー�
 必要な機能が限られているなら、その機能だけを実装してよい。
 正規表現スタイルの照合器 golem-regex は、この方針で作ったモジュールである。
 
-固定したネイティブライブラリ（HarfBuzz、FreeType、wasmtime、zlib、hyph-utf8）のバージョンを上げるときは ADR を書く。
+固定したネイティブライブラリ（sofel、wasmtime、zlib、hyph-utf8）のバージョンを上げるときは ADR を書く。
 wasmtime のバージョンを上げるときは、ライセンスの文書も作り直す（第[ref-number fixtures]章）。

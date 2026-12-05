@@ -2296,7 +2296,7 @@ if [ -n "$SAVES" ] && ! printf '%s\n' "$SAVES" | grep -vF "github.ref == 'refs/h
 fi
 # each job that fetches restores the archives of its own key, without
 # restore-keys, and saves them on main
-for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh') }}" \
+for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}" \
   "ci.yml format downloads-format-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/ci/fetch-hlint.sh') }}" \
   "ci.yml visual downloads-visual-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/visual/fetch-shem.sh') }}" \
   "ci.yml editors downloads-editors-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('tools/editors/helix/test.sh') }}" \
@@ -5586,7 +5586,7 @@ expect "pr-caches: a number of a pull request that is not a number" 2
 # never starts with pr-
 # (the first such step: build and cache-dist share the steps before cabal build)
 ci_step() { awk -v s="$1" '!done && index($0, s) { on = 1; print; next } on && /^      - / { on = 0; done = 1 } on' "$CI_YML"; }
-I4_FAMILY="dist-\${{ runner.os }}-\${{ runner.arch }}-ghc-\${{ env.GHC_VERSION }}-\${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-\${{ hashFiles('scripts/fetch-wasmtime.sh') }}-"
+I4_FAMILY="dist-\${{ runner.os }}-\${{ runner.arch }}-ghc-\${{ env.GHC_VERSION }}-\${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-"
 I4_PR="\${{ github.event_name == 'pull_request' && format('pr-{0}-', github.event.pull_request.number) || '' }}"
 I4_SAVE=$(ci_step "name: Save dist-newstyle (docs/adr/0009" | sed -n 's/^          key: //p')
 if [ "$I4_SAVE" = "$I4_FAMILY$I4_PR\${{ github.sha }}" ]; then ok; else
@@ -5675,6 +5675,9 @@ ubuntu-24.04-arm outputs golem" ]; then ok; else ng "ci.yml: the runners build t
 if ci_step "name: cabal build (docs/adr/0395)" | grep -qF 'cabal build $(sh scripts/ci/build-targets.sh "$TARGETS")' &&
   ci_step "name: cabal build (docs/adr/0395)" | grep -qxF '          TARGETS: ${{ matrix.build }}'; then ok; else
   ng "ci.yml: cabal build builds the targets of build-targets.sh for the runner (docs/adr/0395)"
+fi
+if step_if 'name: golem is linked with the wasmtime of fetch-wasmtime.sh' "if: matrix.build == 'golem'"; then ok; else
+  ng "ci.yml: the runners building golem check its linked wasmtime even when the cache is cold (root ADR 0581)"
 fi
 
 # same-plan.sh: the plan that the checks read is the plan of cabal build all

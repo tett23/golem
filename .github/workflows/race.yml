@@ -108,13 +108,15 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-${{ github.sha }}
-          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
       - name: wasmtime C API (golem-plugin ADR 0001)
         if: steps.needed.outputs.run == 'true'
-        run: scripts/fetch-wasmtime.sh
+        run: |
+          scripts/fetch-wasmtime.sh
+          sh scripts/fetch-sofel.sh
       # the three suites that look for races, and nothing else: the
-      # parallel builds of golem-driver, FreeType from many threads, and
+      # parallel builds of golem-driver, outline metrics from many threads, and
       # the shaping from many threads of golem-font-test (docs/adr/0075)
       - name: The race tests, 40 times (docs/adr/0075)
         if: steps.needed.outputs.run == 'true'

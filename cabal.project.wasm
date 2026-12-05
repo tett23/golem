@@ -46,10 +46,25 @@ packages:
 
 tests: False
 
+-- The pinned sofel archive is static and contains non-PIC Wasm objects
+-- (root ADR 0581). Cabal builds shared libraries for the dependencies of
+-- every shared package, so turn them off for golem-font and its callers.
+-- The rest of the project still uses the toolchain's shared libraries for
+-- Template Haskell, including the golem-layout hyphenation modules.
+package golem-font
+  shared: False
+
+package golem-typeset
+  shared: False
+
+package golem-wasm
+  shared: False
+
 -- the plugins (golem-plugin, wasmtime) and golem new are left out
 -- (docs/adr/0199 section 3): golem new of golem-driver, and the plugins of
 -- golem-evaluate (root ADR 0434)
 package golem-driver
+  shared: False
   flags: -plugins
 
 package golem-evaluate

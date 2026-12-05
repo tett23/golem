@@ -1,7 +1,6 @@
 {-# LANGUAGE CApiFFI #-}
 
-{- | Fonts through HarfBuzz 15.1.0 and FreeType 2.15.0 (golem-font ADR 0001
-and 0002): loading from bytes, the embedding licence check, shaping,
+{- | Fonts through sofel (root ADR 0581): loading from bytes, the embedding licence check, shaping,
 metrics, subsetting with retained glyph ids, subset name tags and
 ToUnicode mappings. The FFI is confined here. Loading and subsetting are
 IO, called at the edges; what is fixed once a font is open is read while
@@ -9,8 +8,8 @@ loading. Only the queries that the pure layout makes as it goes
 ('shapeUnits', 'glyphVerticalOrigin', 'glyphMetrics') are wrapped as pure
 functions with unsafePerformIO (docs/adr ADR 0034). Pure functions may be
 evaluated on any capability at once, so the C layer holds a lock per font
-around FreeType, whose face one thread may use at a time; HarfBuzz's
-objects are only read and need none.
+around the outline work area and CFF metrics cache. Shaping and
+subsetting use separate work areas and share read-only font data.
 
 Positions and dimensions are returned in font units, the dimensionless
 numbers of an em divided into upem; this package holds no length. The
@@ -69,11 +68,12 @@ import Foreign
 import Foreign.C.ConstPtr (ConstPtr (..))
 import Foreign.C.String (CString, peekCString, withCString)
 import Foreign.C.Types
+import Golem.Font.Cff (BareCffMetadata (..), bareCffMetadata)
 import System.IO.Unsafe (unsafePerformIO)
 
 data CFont
 
-foreign import capi safe "golem_font.h golem_font_open" c_open :: Ptr Word8 -> CSize -> IO (Ptr CFont)
+foreign import capi safe "golem_font.h golem_font_open" c_open :: Ptr Word8 -> CSize -> Word16 -> IO (Ptr CFont)
 
 foreign import capi unsafe "golem_font.h &golem_font_close" c_close :: FunPtr (Ptr CFont -> IO ())
 
@@ -136,8 +136,8 @@ data Font = Font
     fontCidSystemInfo :: !(Maybe CidSystemInfo),
     {- | The height of the centre of the ideographic em box above the
     baseline, in font units (golem-driver ADR 0015): the ideoEmboxCentral
-    baseline of HarfBuzz for horizontal Han text, from the BASE table or
-    HarfBuzz's fallback when the font has none.
+    baseline for horizontal Han text, from the BASE table or the
+    backend's fallback when the font has none.
     -} fontEmBoxCentral :: !Int,
     -- | the CID of every glyph of a CID-keyed font, read while loading (docs/adr ADR 0034)
     fontCids :: !(Maybe (UArray Int Int)),
@@ -178,7 +178,15 @@ A font that is not variable takes the default instance alone.
 -}
 loadFontAt :: FontInstance -> ByteString -> IO (Either FontError Font)
 loadFontAt inst bytes = do
-  p <- BU.unsafeUseAsCStringLen bytes $ \(ptr, len) -> c_open (castPtr ptr) (fromIntegral len)
+  let bare = bareCffMetadata bytes
+      applyBare f = case bare of
+        Nothing -> f
+        Just metadata ->
+          f
+            { fontPostScriptName = maybe (fontPostScriptName f) TE.decodeUtf8Lenient (bareCffName metadata),
+              fontExtents = bareCffExtents metadata
+            }
+  p <- BU.unsafeUseAsCStringLen bytes $ \(ptr, len) -> c_open (castPtr ptr) (fromIntegral len) (maybe 1000 bareCffPpem bare)
   if p == nullPtr
     then pure (Left Unreadable)
     else do
@@ -190,7 +198,7 @@ loadFontAt inst bytes = do
         Left errs -> pure (Left (InstanceErrors errs))
         Right coords -> do
           set <- if null coords then pure 0 else withArrayLen coords (\n arr -> c_setCoords p arr (fromIntegral n))
-          if set /= 0 then pure (Left Unreadable) else loadRest fp p bytes fsType axes named coords
+          if set /= 0 then pure (Left Unreadable) else fmap applyBare <$> loadRest fp p bytes fsType axes named coords
 
 loadRest :: ForeignPtr CFont -> Ptr CFont -> ByteString -> Int -> [(Text, Int32, Int32, Int32)] -> [(Text, [Int32])] -> [Int32] -> IO (Either FontError Font)
 loadRest fp p bytes fsType axes named coords = do
@@ -260,7 +268,7 @@ data ShapeRequest = ShapeRequest
     srScript :: !Text,
     srLanguage :: !Text,
     srDirection :: !Direction,
-    -- | HarfBuzz feature strings such as @"palt"@ or @"-liga"@
+    -- | OpenType feature strings such as @"palt"@ or @"-liga"@
     srFeatures :: ![Text]
   }
   deriving stock (Eq, Show)
@@ -271,7 +279,7 @@ shapeRequest t = ShapeRequest t "" "" Horizontal []
 {- | Glyph ids, clusters (byte offsets in the UTF-8 text) and (x advance,
 y advance, x offset, y offset) in font units. Shaping needs no size: the
 caller multiplies the units by the size of type (docs/adr ADR 0114). The
-vertical direction enables @vert@ (HarfBuzz does so for top-to-bottom
+vertical direction enables @vert@ (the shaper does so for top-to-bottom
 text).
 -}
 shapeUnits :: Font -> ShapeRequest -> [(Int, Int, (Int, Int, Int, Int))]
@@ -304,7 +312,7 @@ fontHasFeature :: Font -> Text -> Bool
 fontHasFeature f tag = Set.member tag (fontFeatureTags f)
 
 {- | The vertical origin (x, y) of a glyph in font units, as
-@hb_font_get_glyph_v_origin@ gives it (golem-driver ADR 0020): vertical
+the shaping backend gives it (golem-driver ADR 0020): vertical
 shaping subtracts it from the offsets of each glyph, so adding it back
 gives the GPOS placement alone.
 -}
@@ -340,7 +348,7 @@ instance Show GlyphMetrics where
         . shows bbox
         . showString "}"
 
--- | Metrics from FreeType, in font units.
+-- | Glyph metrics in font units.
 glyphMetrics :: Font -> Int -> Maybe GlyphMetrics
 glyphMetrics f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
   allocaArray 7 $ \arr -> do
@@ -353,7 +361,7 @@ glyphMetrics f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the
 PDF with Identity encodings); the glyph id in any other font, and for a
-glyph id outside the font, as a 32-bit glyph id (FreeType's answer).
+glyph id outside the font, as a 32-bit glyph id.
 -}
 glyphCid :: Font -> Int -> Int
 glyphCid f gid = case fontCids f of
@@ -420,9 +428,9 @@ data Axis = Axis
 
 -- | The holders of the coordinates (Golem ADR 0358, I1).
 data CoordinatesUse
-  = -- | the font of HarfBuzz that shapes
+  = -- | the location used for shaping
     CoordinatesShaping
-  | -- | the face of FreeType that gives the metrics
+  | -- | the location used for metrics
     CoordinatesMetrics
   | -- | the input of the subset that the PDF embeds
     CoordinatesSubset
@@ -481,8 +489,8 @@ readVariations p = do
         TE.decodeUtf8Lenient <$> BS.packCStringLen (buf, fromIntegral len)
 
 {- | The coordinates as one of shaping, the metrics and the subset holds
-them, as floats (Golem ADR 0358, I1): HarfBuzz reads the 16.16 values of
-fvar so. IO: the subset's are read from an input made for it.
+them, as floats converted from the 16.16 values of fvar (Golem ADR
+0358, I1). The subsetting coordinates are read from its input.
 
 The tests use it to check invariant 1 of root ADR 0358; the product does
 not use it (root ADR 0504).

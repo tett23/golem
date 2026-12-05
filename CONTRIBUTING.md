@@ -285,7 +285,7 @@ CI の `scripts-macos` ジョブが、`PATH` をシステムの道具だけに�
 その場合は、本家のテストを参考にして、テストを十分に厚く書く。
 必要な機能が限られているなら、その機能だけを実装してよい。
 
-[README.md](./README.md) にある固定したネイティブライブラリ（HarfBuzz、FreeType、wasmtime、zlib、hyph-utf8）のバージョンを上げるときは、ADR を書く。
+[README.md](./README.md) にある固定したネイティブライブラリ（sofel、wasmtime、zlib、hyph-utf8）のバージョンを上げるときは、ADR を書く。
 wasmtime のバージョンを上げるときは、`scripts/wasmtime-licenses.sh` で `licenses/wasmtime-v<バージョン>/`（`libwasmtime.a` に入った Rust のクレートなどのライセンスの文書）を作り直し、生成物もコミットする（[docs/adr/0007](./docs/adr/0007-third-party-licenses.md)）。
 `scripts/fetch-wasmtime.sh` を変えたプルリクエストでは、手元で `sh scripts/wasmtime-advisories.sh` を実行し、出力と終了コードをプルリクエストの説明に貼る。
 新しい版が既知のアドバイザリの範囲に入っていないことを確かめるためである（[docs/adr/0157](./docs/adr/0157-check-wasmtime-pin-against-advisories.md)）。

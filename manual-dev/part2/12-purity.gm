@@ -41,10 +41,10 @@ GHC のランタイムは、メモリの確保とガベージコレクション�
 [code: mapConcurrently] のスレッドが終わる順はランタイムと OS が決めるが、結果を入力の順に並べ直すので、値には入らない（後の「並列の組版」の節）。
 
 FFI で呼ぶ C のライブラリは、Haskell の型の検査の外にあり、システムコールを直接出せる。
-HarfBuzz と FreeType は、Golem が渡したメモリの上のフォントのバイト列を読み、計算して結果を返す（golem-font の [code: golem_font_open] は、フォントを [code: FT_New_Memory_Face] と [code: hb_blob_create] でメモリから開く）。
-ファイルも時刻も読まない。
-同梱した HarfBuzz のソースで環境変数を読むのは [code: HB_FACE_LOADER] の一か所だけで、それを使う関数（[code: hb_face_create_or_fail_using] など）を Golem は呼ばない。
-C の側の OS への依頼は作業用のメモリの確保と解放だけで、これは結果の値に影響しない。
+sofel は、Golem が渡したメモリ上のフォントのバイト列を読んで結果を返す。
+golem-font の [code: golem_font_open] は、バイト列を [code: sofel_font_create] に渡す。
+フォントを閉じるまで、sofel が借りるバイト列を Golem が保持する。
+シェイピングで使うスクリプト、言語、方向、可変フォントの軸の値も入力から決める。
 wasmtime は事情が違う。
 wasm のコードを機械語にコンパイルし、実行用のメモリを OS から割り当てて動かすので、OS を盛んに呼ぶ。
 それでも、プラグインに import を一つも渡さないので、プラグインのコードの側にはシステムコールに届く手段がない。
@@ -102,7 +102,7 @@ Golem の構成は、IO を処理の両端に寄せ、そのあいだを純粋�
 この章では、純粋な関数だけからなる中央の部分を[strong: カーネル]、IO を行う両端を[strong: エッジ]と呼ぶ。
 
 @label fig-purity
-@figure images/purity.svg alt="左に読む側の IO のエッジ（原稿と manifest.toml、プラグインの配布物、図版と書誌と CSV と TSV、フォント）、中央に純粋なカーネル（構文解析、S0 の evalFile、S1 の assemble、S2 の行分割と改ページ、直列化）、右に書く側の IO のエッジ（build/ の下の出力）を置いた図。中央には、wasmtime と HarfBuzz と FreeType を純粋な関数として包んだ箱が点線で描かれ、下の帯に、時計、乱数、環境変数、ロケール、タイムゾーン、ディレクトリの列挙、ネットワーク、システムのフォントを出力に影響させないことが書かれている"
+@figure images/purity.svg alt="左に読む側の IO のエッジ（原稿と manifest.toml、プラグインの配布物、図版と書誌と CSV と TSV、フォント）、中央に純粋なカーネル（構文解析、S0 の evalFile、S1 の assemble、S2 の行分割と改ページ、直列化）、右に書く側の IO のエッジ（build/ の下の出力）を置いた図。中央には、wasmtime と sofel を純粋な関数として包んだ箱が点線で描かれ、下の帯に、時計、乱数、環境変数、ロケール、タイムゾーン、ディレクトリの列挙、ネットワーク、システムのフォントを出力に影響させないことが書かれている"
   純粋なカーネルと、読む側と書く側の IO のエッジ。
 
 IO を持つのは、golem-evaluate の [code: evaluateProjectWith]、golem-driver の [code: buildCore]、golem-typeset の PDF を組む [code: renderPdfOutputs]、golem-project の [code: loadProjectWith] と [code: resolveInRoot]、golem-font のフォントを開く [code: loadFont] とサブセットを作る [code: subsetFont]、golem-plugin のプラグインを読み込む [code: loadPlugin] と [code: Golem.Plugin.Lock] のキャッシュの読み書き、golem-epub の [code: writeEpub]、それに golem-cli と golem-lsp である。
@@ -202,19 +202,15 @@ golem-font ADR 0001 は、FFI の呼び出しを純粋な関数として見え�
 + 複数のスレッドから同時に呼んでも、一つずつ呼んだときと同じ結果になる。純粋な関数は、どの OS のスレッドで、いくつ同時に評価されてもよいからである。
 
 三つめは決定性のための条件でもある。
-HarfBuzz と FreeType は同梱したソースからビルドし、[code: golem-font.cabal] の [code: cc-options] と [code: cxx-options] に [code: -ffp-contract=off] を付けて、積和演算の融合を止めている。
-融合した積和演算は丸めを一回省くので、使う計算機と使わない計算機で結果の最後の桁がずれうる。
+sofel の版と、それを組むツールチェーンは固定する。
 
 四つめは、型からも単体のテストからも見えにくい。
-FreeType のフェイス（[code: FT_Face]）は、一度に一つのスレッドしか使えない。
-[code: glyphMetrics] が呼ぶ [code: FT_Load_Glyph] は、フェイスに一つしかないグリフのスロットに字形を読み込み、Golem はそこからメトリクスを読む。
-二つのスレッドが同じフォントで同時にこれを行うと、互いの字形を読むか、プロセスが落ちる。
-実際に、8 個のスレッドから同じフォントの [code: glyphMetrics] を呼ぶと、毎回セグメンテーション違反で落ちた。
-そこで [code: cbits/golem/golem_font.c] は、フォントごとに一つのミューテックス（一度に一つのスレッドだけが取れるロック、[code: ft_lock]）を持ち、フェイスに触れる関数はすべて、そのあいだロックを取る。
-HarfBuzz のオブジェクト（blob、face、font）は開いた後は読むだけで、HarfBuzz は複数のスレッドからの同時の利用を許しているので、シェイピングはロックを取らずに並列に進む。
+sofel のフォントのバイト列は読み取り専用である。
 シェイピングのバッファは呼び出しごとに作る。
-この性質は、別の実行ファイルのテスト [code: golem-font-race-test] が確かめる。
-落ちるかもしれないテストを独立したプロセスで動かすのは、落ちたときにほかのテストを道連れにせず、そのテストの失敗として報告させるためである。
+一方で、輪郭の作業領域と CFF のメトリクスのキャッシュはフォントごとに共有する。
+[code: cbits/golem/golem_font.c] は、その作業領域とキャッシュへのアクセスをフォントごとのロックで守る。
+複数のスレッドが同じフォントを使っても結果が変わらないことは、別の実行ファイルのテスト [code: golem-font-race-test] が確かめる。
+別のプロセスで動かすので、テストが落ちても、その失敗をほかのテストから分けて報告できる。
 
 プラグインの呼び出しを包めるのは、wasmtime の設定による。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-plugin/adr/0001-wasm-host-and-abi.md]（golem-plugin ADR 0001「wasm のホストと ABI」）]
 
@@ -333,7 +329,7 @@ golem-driver の [code: templateFilesFor] は、その UUID を引数の文字�
 = [strong: 浮動小数点数]
   同じソースの浮動小数点数の計算でも、演算の列が変われば結果のビット列が変わる。Golem がどこでどの数の型を使い、浮動小数点数をどう避けているかは、後の「数の表し方」の節で述べる。
 = [strong: C のライブラリ]
-  HarfBuzz、FreeType、zlib、wasmtime の結果は、バージョンとコンパイルの設定で変わりうる。バージョンを固定して同梱し、バージョンを上げるときは ADR を書く（第[ref-number modules]章）。
+  sofel、zlib、wasmtime の結果は、バージョンとコンパイルの設定で変わりうる。バージョンを固定して同梱し、バージョンを上げるときは ADR を書く（第[ref-number modules]章）。
 = [strong: コンパイラと Haskell のライブラリ]
   GHC のバージョンは CI の [code: GHC_VERSION]（9.10.3）で固定し、依存のライブラリのバージョンとフラグは [code: cabal.project.freeze] で固定している。
 
@@ -399,12 +395,11 @@ diagnostic に書く mm は小数点以下 2 桁、PDF と CSS に書く pt と 
 sp どうしの足し算と引き算、整数の倍はそのまま書けるが、割り算と有理数への変換は [code: unSp] で整数を取り出して書く。
 換算が散らばっていると、同じ長さを直した値が箇所ごとに少しずつ食い違うからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0103-single-place-for-unit-conversions.md]（docs/adr ADR 0103「長さの単位の変換を一か所にまとめ、表示の桁と丸めをそろえる」）]
 
-HarfBuzz と FreeType についても、Golem が受け取る値は整数である。
-golem-font の C の側（[code: cbits/golem/golem_font.c]）は、HarfBuzz のフォントの拡大率をフォントの 1em の単位数（upem）に設定し、グリフの位置をフォントの単位の整数で受け取る。
-FreeType のグリフは [code: FT_LOAD_NO_SCALE] で読み、拡大しない整数のメトリクスを得る。
+sofel から Golem が受け取る値も整数である。
+golem-font の C 側（[code: cbits/golem/golem_font.c]）は sofel にフォントの単位で位置と寸法を求める。
 字の大きさへの拡大は、Haskell の側で golem-typeset が行う。
 フォントの単位を upem に対する比（em の有理数）にし、それに文字の大きさを掛けて [code: zwToSp] で sp にする。
-ライブラリの内部の計算は Golem からは見えないので、C のソースを [code: -ffp-contract=off] でコンパイルし、バージョンを固定して同梱している。
+sofel の内部の計算も同じ版の実装に任せる。
 
 式の言語も、浮動小数点数を使わない。
 書き手は [code: \[= 1.5 * 2\]] のように小数を書くが、ADR 0101 は、式の言語の数を自然数、整数、有理数の三つの型にし、小数のリテラルを正確な十進数の有理数として読むと決めた。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）、[style url: https://github.com/tett23/golem/blob/main/docs/markup.md#数の規則]（記法の仕様の「数の規則」の節）]

@@ -2,6 +2,8 @@ dist-newstyle/
 build/
 /third_party/
 cabal.project.local
+cabal.project.wasm.local
+cabal.project.wasm-tests.local
 .claude/settings.local.json
 /dist/
 /manual/fonts/
