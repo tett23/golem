@@ -12336,7 +12336,25 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
+
+### golem svg
+
+`golem svg` は、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
+入力ファイルのディレクトリを import の根とし、`manifest.toml` は探索しない。
+体裁ファイルを読むときは `--style` で指定する。
+
+`.gm` を渡すときは `--width` と `--height` に正の絶対長さを書く。
+キャンバスの左上を原点とし、原稿に出てくる順にパスと図版を描く。
+本文の組版を必要とするブロックはエラーになる。
+`.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
+キャンバスには図版の寸法を使う。
+
+SVG は標準出力に書く。
+`-o` を指定すると、完成した SVG でファイルを置き換える。
+診断は標準エラー出力に書き、失敗時は既存の出力ファイルを保つ。
+色は画面用 PDF と同じ sRGB にそろえ、グラデーションは同じ SVG の中から参照する。
 
 ### golem new
 

@@ -463,6 +463,18 @@ PDF/X-4 ではリンクの文字としおりを保ち、本文のクリック領
 PDF は、目次の項目の並びから閉じたしおりを作り、相互参照、注の印と注の側の印、目次の項目、索引のページ番号、参考文献を指す引用の番号を、文書の中の行先へのリンクにする。
 HTML と EPUB では、`[ref-number]` と `[ref-title]` もラベルの行先へのリンクになる（[ADR 0267](./docs/adr/0267-pdf-bookmarks-and-links-inside-the-document.md)）。
 
+### 図形を単体の SVG に書き出す
+
+`golem svg` では、マニフェストを用意せずに原稿のパスや Emet の図形を書き出せる。 [root ADR 0584](docs/adr/0584-export-standalone-svg-drawings.md)
+
+```sh
+golem svg diagram.gm --width 120mm --height 80mm -o diagram.svg
+golem svg art.emet --entry tide --style paint.toml -o tide.svg
+```
+
+Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数を指定する。
+`-o` を省くと SVG を標準出力に書く。
+
 ### PDF の出力と入稿
 
 どの PDF もタグ付き PDF で、`manifest.toml` の `[targets.pdf]` に `pdfa = "2a"` と `pdfua = "1"` を書けば PDF/A-2a と PDF/UA-1 に準拠させる。

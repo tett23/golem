@@ -21,6 +21,7 @@ import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
+import Golem.Svg (readSvg)
 import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
@@ -52,6 +53,9 @@ standaloneSvgTests =
           assertEqual errors ExitSuccess before
           assertBool svg ("width=\"100pt\"" `isInfixOf` svg && "viewBox=\"0 0 100 60\"" `isInfixOf` svg)
           assertBool svg ("M 1 2" `isInfixOf` svg && "C 12 13 14 15 16 17" `isInfixOf` svg)
+          case readSvg (TE.encodeUtf8 (T.pack svg)) of
+            Left problem -> assertFailure (show problem)
+            Right _ -> pure ()
           writeFile (root </> "manifest.toml") "this file cannot be read as TOML"
           golemAt root args >>= (@?= (ExitSuccess, svg, "")),
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
@@ -65,6 +69,17 @@ standaloneSvgTests =
           assertBool svg ("stroke-width=\"0.0000000000001\"" `isInfixOf` svg)
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg),
+      testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
+        withSystemTempDirectory "golem-svg-gradient" $ \root -> do
+          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
+          writeFile (root </> "paint.toml") (unlines ["[swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
+          (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
+          assertEqual errors ExitSuccess code
+          forM_ ["matrix(1 0 0 1 4 8)", "<radialGradient", "gradientUnits=\"userSpaceOnUse\"", "cx=\"10\" cy=\"11\" r=\"12\"", "fill=\"url(#g-0-0-0)\""] $ \part ->
+            assertBool svg (part `isInfixOf` svg)
+          case readSvg (TE.encodeUtf8 (T.pack svg)) of
+            Left problem -> assertFailure (show problem)
+            Right _ -> pure (),
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeFile (root </> "art.gm") "Body text.\n"
