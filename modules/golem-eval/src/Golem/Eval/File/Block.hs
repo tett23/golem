@@ -2840,7 +2840,7 @@ figurePlacementArgs ctx sp args = do
            in either (\d -> ([d], Nothing)) (\value -> ([], Just value)) <$> choiceArgument ctx sp argument legacy project
       captionPosition (FigureCaptionPositionChoice position) = Just position
       captionPosition _ = Nothing
-      captionAlign (FigureCaptionAlignChoice alignment) = Just alignment
+      captionAlign (FigureCaptionAlignChoice setting) = Just setting
       captionAlign _ = Nothing
   (posErrs, cpos) <- checked "caption-position" figureCaptionPositionNames captionPosition $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
   (alignErrs, calign) <- checked "caption-align" figureCaptionAlignNames captionAlign $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
