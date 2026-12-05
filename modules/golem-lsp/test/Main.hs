@@ -226,10 +226,10 @@ tests =
           map locPath (definition ws "a.gm" whereRole) @?= ["style.toml"]
           hover ws "a.gm" whereRole @?= Just "headline :: フォント役割（見出し書体）"
           hover ws "a.gm" (offsetIn src "collection=" 2) @?= Just "CFF の文字集合を `Registry-Ordering` の形式で指定します。"
-          fmap (map (\(at, replacement) -> (locPath at, replacement))) (renameAt ws Nothing Nothing "a.gm" whereRole "display")
+          fmap (map (\(location, replacement) -> (locPath location, replacement))) (renameAt ws Nothing Nothing "a.gm" whereRole "display")
             @?= Right [("style.toml", "display"), ("a.gm", "display")]
-          let label = cmpLabel <$> completions ws "a.gm" (offsetIn src "font=\"" 6)
-          assertBool "quoted font candidate" ("headline" `elem` label),
+          let candidates = cmpLabel <$> completions ws "a.gm" (offsetIn src "font=\"" 6)
+          assertBool "quoted font candidate" ("headline" `elem` candidates),
       testCase "root ADR 0582 A3: axis and instance candidates come from the resolved face" $ do
         let styleText = "[fonts.body]\nlatin = \"serif.ttf\"\n"
             src = "[font-axes instance=\"Bold\" axes=\"wght=650\": text]\n"
