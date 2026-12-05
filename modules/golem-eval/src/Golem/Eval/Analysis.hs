@@ -13,6 +13,7 @@ where
 
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Text (Text)
 import Golem.Eval.Expr
 import Golem.Eval.Functions
 import Golem.Eval.Value
