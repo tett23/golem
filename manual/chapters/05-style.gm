@@ -771,7 +771,7 @@ CSS では内側の要素の値が外側の値を置き換えるので、文字�
 1m[style superscript: 2]、H[style subscript: 2]O
 ```
 
-これは「1m[style superscript: 2]、H[style subscript: 2]O」のように組まれます。
+これは「1m[style :superscript: 2]、H[style :subscript: 2]O」のように組まれます。
 
 文字スタイルの [code: position] に [code: "superscript"] か [code: "subscript"] を書けば、ほかの名前の文字スタイルでも同じになります。
 InDesign の文字パネルの「位置」の上付き文字と下付き文字に当たります。
@@ -814,7 +814,7 @@ weight = "0.08zw"
 offset = "0.05zw"
 ```
 
-この設定で、[style emphasis-line: 下線を引いた字]、[style deleted: 打ち消した字]、[style wavy: 波線の下線] のように組まれます。
+この設定で、[style :emphasis-line: 下線を引いた字]、[style :deleted: 打ち消した字]、[style :wavy: 波線の下線] のように組まれます。
 
 表のキーは、罫線の表と同じ [code: weight]、[code: style]、[code: dash]、[code: gap]、[code: color] と、線の位置をずらす [code: offset] です。
 [code: weight] の既定は [code: "0.05zw"] で、[code: zw] は線を引く文字の大きさを一字とします。
@@ -867,7 +867,7 @@ CSS では内側の要素で外側の線を消せないので、HTML と EPUB �
 前に置けるのは、コメントと空行だけです。
 [code: @import] で取り込んだファイルの [code: @style-def] は、取り込んだ側では使えません。
 
-@style example
+@style :example
 :::
 この段落には、この章のファイルの先頭で定義した段落スタイル [code: example] を付けています。
 
@@ -945,7 +945,7 @@ regex-styles = [
 二つ目の語が組を足す段落スタイルの名前で、一行が一つの組です。
 文字列の中では [code: \\] を [code: \\\\] と書きます。
 
-@style regex-example
+@style :regex-example
 :::
 この段落には、数字だけを太字にする正規表現スタイルを、この章のファイルの先頭で付けています。
 

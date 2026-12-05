@@ -558,7 +558,7 @@
 
 PDF と HTML では、この例の一行めのうち、ルビと圏点を次の段落で実際に組んでいます。
 
-[ruby とうきょう: 東京]の[kenten shape=dot: 下町]。
+[ruby とうきょう: 東京]の[kenten shape=Kenten.Dot: 下町]。
 
 @nonumber
 ## 式

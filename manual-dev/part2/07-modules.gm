@@ -3,7 +3,7 @@
 
 Golem のソースは、リポジトリの [code: modules/] の下に、モジュールごとの cabal のパッケージとして置いてある。[index reading=もじゅーる: モジュール]
 パッケージの名前はモジュールの名前と同じ（[code: golem-syntax] など）で、実行ファイルを持つのは golem-cli だけである。
-ほかのモジュールはすべてライブラリである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0001-haskell-workspace-and-ci.md]（docs/adr の ADR 0001「Haskell のワークスペースと CI」）]
+ほかのモジュールはすべてライブラリである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0001-haskell-workspace-and-ci.md]（docs/adr の ADR 0001「Haskell のワークスペースと CI」）]
 
 モジュールを細かく分けたのは、モジュールのあいだのインターフェースを先に ADR で定め、各モジュールを並行して実装するためである。
 ADR はコミットした後に変えられないので、下の層から順に作った。
@@ -53,10 +53,10 @@ ADR はコミットした後に変えられないので、下の層から順に�
 ほかの依存を通して届く依存の矢印は省いた。
 golem-syntax と golem-length への矢印も省いた。
 どちらも使うパッケージが多いからである。
-golem-length を使うのは、golem-doc、golem-driver、golem-geometry、golem-html、golem-layout、golem-pdf、golem-preflight、golem-project、golem-typeset である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0114-sp-in-a-length-package.md]（docs/adr ADR 0114「長さの型と変換を golem-length に移し、golem-font から使われない sp の API を消す」）]
-golem-unicode は golem-layout だけが直接使う最下層で、golem-length と同じく図に含めなかった。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0411-segment-graphemes-and-words-in-haskell.md]（docs/adr ADR 0411「書記素と語の分割を Haskell で実装し、依存のないパッケージに置く」）]
+golem-length を使うのは、golem-doc、golem-driver、golem-geometry、golem-html、golem-layout、golem-pdf、golem-preflight、golem-project、golem-typeset である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0114-sp-in-a-length-package.md]（docs/adr ADR 0114「長さの型と変換を golem-length に移し、golem-font から使われない sp の API を消す」）]
+golem-unicode は golem-layout だけが直接使う最下層で、golem-length と同じく図に含めなかった。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0411-segment-graphemes-and-words-in-haskell.md]（docs/adr ADR 0411「書記素と語の分割を Haskell で実装し、依存のないパッケージに置く」）]
 golem-geometry はパスと矩形の型を持つ下の層で、golem-pdf、golem-project、golem-layout、golem-layout-spec、golem-typeset が直接使う。
-図[ref-number fig-modules]には描いていない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）]
+図[ref-number fig-modules]には描いていない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）]
 たとえば golem-cli は golem-evaluate にも直接依存しているが、golem-lsp を通して届くので、golem-evaluate への矢印は描かない。
 
 @label fig-modules
@@ -64,16 +64,16 @@ golem-geometry はパスと矩形の型を持つ下の層で、golem-pdf、golem
   パッケージの依存（golem- の接頭辞を省いた）。
 
 上から読むと、golem-cli が golem-lsp と golem-driver を使う。
-golem-evaluate はプロジェクトを評価し、golem-lint、golem-plugin、golem-emet を束ねる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）]
+golem-evaluate はプロジェクトを評価し、golem-lint、golem-plugin、golem-emet を束ねる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0434-split-evaluation-from-golem-driver.md]（docs/adr の ADR 0434「プロジェクトの評価を golem-driver から新しいパッケージ golem-evaluate に分ける」）]
 golem-driver は golem-evaluate が評価した本から、出力の各パッケージで書き出す。
 golem-lsp は golem-evaluate を使い、golem-typeset などの組版のパッケージに依存しない。
-PDF の組版（行とページを組み、PDF を書くこと）は、golem-typeset が受け持つ。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0192-split-pdf-typesetting-from-golem-driver.md]（docs/adr の ADR 0192「PDF の組版を golem-driver から新しいパッケージに分ける」）]
-golem-emet は関数を書く言語 Emet を持ち、数の演算を golem-eval と共有する（第[ref-number emet]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md]（docs/adr の ADR 0160「関数を書く言語 Emet の核」）]
+PDF の組版（行とページを組み、PDF を書くこと）は、golem-typeset が受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0192-split-pdf-typesetting-from-golem-driver.md]（docs/adr の ADR 0192「PDF の組版を golem-driver から新しいパッケージに分ける」）]
+golem-emet は関数を書く言語 Emet を持ち、数の演算を golem-eval と共有する（第[ref-number emet]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md]（docs/adr の ADR 0160「関数を書く言語 Emet の核」）]
 golem-preflight は、golem-typeset が PDF を書きながら作る組んだ結果の写し（[code: Golem.Preflight.View]）を、プリフライトの設定に従って検査する。
-PDF/X-4 の要件の検査は、golem-pdf の [code: Golem.Pdf.X4.verify] が書く前の PDF のオブジェクトに対して行う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0006-preflight.md]（golem-cli ADR 0006「golem preflight」）]
+PDF/X-4 の要件の検査は、golem-pdf の [code: Golem.Pdf.X4.verify] が書く前の PDF のオブジェクトに対して行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0006-preflight.md]（golem-cli ADR 0006「golem preflight」）]
 下の層は、golem-project、golem-assemble、golem-doc、golem-parser、golem-syntax の順に積み重なる。
 golem-project が golem-assemble に依存するのは、[code: style.toml] の [code: \[lists\]] の番号の書式を golem-assemble の型で読むからである。
-golem-doc は意味論 IR とプラグインの ABI だけを持ち、文書構造の集約（golem-assemble）、参考文献（golem-bibliography）、数の表記（golem-numerals）には依存しない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0173-rc4-refactoring.md]（docs/adr の ADR 0173「rc4 の前に、出力を変えずにコードを整理する」）]
+golem-doc は意味論 IR とプラグインの ABI だけを持ち、文書構造の集約（golem-assemble）、参考文献（golem-bibliography）、数の表記（golem-numerals）には依存しない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0173-rc4-refactoring.md]（docs/adr の ADR 0173「rc4 の前に、出力を変えずにコードを整理する」）]
 golem-eval が golem-project に依存するのは、ファイルの中の [code: @style-def] と正規表現スタイルを [code: style.toml] の型で扱い、import の先を golem-project の関数で解決するからである。
 PDF の経路のパッケージ（golem-typeset、golem-layout-spec、golem-layout、golem-font、golem-pdf）だけが、レイアウト IR、シェイピング、フォントのサブセット化を扱う。
 golem-layout は、段落を Knuth-Plass の方式で行に分け [cite knuth-plass]、和文は日本語組版処理の要件 [cite jlreq] に従って組む。
@@ -82,19 +82,19 @@ golem-font のライブラリは Golem のほかのパッケージに依存し�
 sofel の C API を使ってシェイピング、グリフの寸法の取得、フォントのサブセット化を行う。
 golem-pdf は PDF を書くだけでなく、PDF の図版を読む処理（[code: Golem.Pdf.Import]）も持つ。
 相互参照、オブジェクト、三つの復号（Flate、ASCIIHex、ASCII85）、ページの木だけを Haskell で書き、ほかのライブラリには依存しない。
-図版のページを Form XObject として取り込み、DeviceRGB を sRGB の ICCBased に置き換え、特色、レイヤー、埋め込んでいないフォントを持つ PDF を拒む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0008-pdf-figures.md]（golem-pdf ADR 0008「PDF の図版と置けない図版の診断」）]
+図版のページを Form XObject として取り込み、DeviceRGB を sRGB の ICCBased に置き換え、特色、レイヤー、埋め込んでいないフォントを持つ PDF を拒む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0008-pdf-figures.md]（golem-pdf ADR 0008「PDF の図版と置けない図版の診断」）]
 golem-pdf が依存する Golem のパッケージは golem-syntax、golem-length、golem-geometry だけである。
-ページの幾何の矩形（[code: Rect]）は golem-geometry の型であり、golem-pdf（[code: Golem.Pdf.Rect]）と golem-layout-spec が export し直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）][note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0088-rect-type-in-golem-pdf.md]（docs/adr ADR 0088「矩形の型 Rect を golem-pdf に移し、golem-pdf を golem-layout-spec から切り離す」）]
+ページの幾何の矩形（[code: Rect]）は golem-geometry の型であり、golem-pdf（[code: Golem.Pdf.Rect]）と golem-layout-spec が export し直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0088-rect-type-in-golem-pdf.md]（docs/adr ADR 0088「矩形の型 Rect を golem-pdf に移し、golem-pdf を golem-layout-spec から切り離す」）]
 golem-svg は、SVG の図版を XML と CSS から読み、パス、塗りと線、行列と切り抜きの列に直す。
 数は有理数で計算し、三角関数と平方根も有理数の級数で求めるので、マシンによらず同じ値になる。
 有理数は桁に上限がないので、読む数を、0 か、絶対値が 10 の -9 乗以上 10 の 9 乗以下に限り、範囲の外の数は丸めずに G08011 にする。
-小さな数で割る計算（円弧の半径の補正や [code: viewBox] の倍率）で、桁が際限なく増えないためである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0083-svg-number-lower-limit.md]（docs/adr ADR 0083「SVG の図版の 0 でない数の絶対値に下限を設ける」）]
-golem-pdf は golem-svg に依存せず、golem-typeset が golem-svg の描画を golem-pdf の描画（[code: Golem.Pdf.Drawing]）に直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0009-svg-figures.md]（golem-pdf ADR 0009「SVG の図版」）]
+小さな数で割る計算（円弧の半径の補正や [code: viewBox] の倍率）で、桁が際限なく増えないためである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0083-svg-number-lower-limit.md]（docs/adr ADR 0083「SVG の図版の 0 でない数の絶対値に下限を設ける」）]
+golem-pdf は golem-svg に依存せず、golem-typeset が golem-svg の描画を golem-pdf の描画（[code: Golem.Pdf.Drawing]）に直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0009-svg-figures.md]（golem-pdf ADR 0009「SVG の図版」）]
 [code: marker] の中身の描画は [code: marker] ごとに一度だけ作って置く場所で共有するが、PDF には置く場所ごとに書き出す。
 そのため、[code: marker] が描くパスの区間を置く回数の分だけ数え、延べ数が 100 万を超える図版を G08101 にする。
-数は描画を展開せず、[code: marker] の参照のグラフの上で [code: marker] ごとに一度だけ計算するので、手間は文書の大きさに比例する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0084-svg-marker-drawn-segment-limit.md]（docs/adr ADR 0084「SVG の図版の marker が描くパスの区間の延べ数に上限を設ける」）]
+数は描画を展開せず、[code: marker] の参照のグラフの上で [code: marker] ごとに一度だけ計算するので、手間は文書の大きさに比例する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0084-svg-marker-drawn-segment-limit.md]（docs/adr ADR 0084「SVG の図版の marker が描くパスの区間の延べ数に上限を設ける」）]
 HTML と EPUB は SVG をそのまま写すが、golem-driver の [code: buildCore] が、写す前に golem-svg の [code: Golem.Svg.Active] で動的なコンテンツを探す。
-同じ XML の読み手で読み、処理命令、要素、属性を文書の順にたどって、次の表のものを G08014 にする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0039-svg-active-content-in-html-and-epub.md]（docs/adr ADR 0039「HTML と EPUB に写す SVG の図版の、動的なコンテンツを拒む」）]
+同じ XML の読み手で読み、処理命令、要素、属性を文書の順にたどって、次の表のものを G08014 にする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0039-svg-active-content-in-html-and-epub.md]（docs/adr ADR 0039「HTML と EPUB に写す SVG の図版の、動的なコンテンツを拒む」）]
 G08014 があれば HTML と EPUB を書かず、PDF とプレーンテキストは書く。
 
 | 種類 | 拒むもの |
@@ -111,9 +111,9 @@ G08014 があれば HTML と EPUB を書かず、PDF とプレーンテキスト
 属性の値の CSS は、[code: fill] などの表現の属性も、[code: set] の [code: to] も同じく探す。
 [code: xml-stylesheet] のほかの処理命令と、Inkscape の [code: sodipodi:namedview] のような XHTML 以外の名前空間の要素は通す。
 処理命令を拾うため、XML の読み手は処理命令の対象の名前と位置を残す（[code: NInstruction] と [code: parseXmlDocument]）。
-PDF の側はそれを読み飛ばすので、PDF の出力は変わらない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0158-svg-external-references-beyond-href.md]（docs/adr ADR 0158「G08014 の検査を、属性の値の CSS、処理命令、XHTML の要素、接頭辞つきの attributeName に広げる」）]
+PDF の側はそれを読み飛ばすので、PDF の出力は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0158-svg-external-references-beyond-href.md]（docs/adr ADR 0158「G08014 の検査を、属性の値の CSS、処理命令、XHTML の要素、接頭辞つきの attributeName に広げる」）]
 
-HTML と EPUB は並列ではなく親子であり、golem-epub は golem-html の出力に EPUB 3.3 [cite epub33] のパッケージングを加える薄い層である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#モジュール構成]（仕様書の「モジュール構成」の節）]
+HTML と EPUB は並列ではなく親子であり、golem-epub は golem-html の出力に EPUB 3.3 [cite epub33] のパッケージングを加える薄い層である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#モジュール構成]（仕様書の「モジュール構成」の節）]
 golem-html は golem-project に依存せず、[code: style.toml] の値を golem-html の設定の型に直すのは golem-driver である。
 
 golem-fixtures は、テストのフィクスチャの原文を Golem の原稿に変換する開発用の実行ファイルを持つ。
@@ -149,13 +149,13 @@ C のライブラリは、それぞれを担当するモジュールの中に閉
 sofel は [code: scripts/fetch-sofel.sh] で C API のヘッダーと静的ライブラリを用意し、golem-font にリンクする。
 wasmtime は、プラットフォームごとの C API の配布物を [code: scripts/fetch-wasmtime.sh] で取得する。
 zlib は、Hackage の [code: zlib-clib] の 1.3.2 を同梱するバージョンとして使う。
-hyph-utf8 は欧文の八つの言語（英語の米国と英国、フランス語、ドイツ語、スペイン語、イタリア語、ポルトガル語、オランダ語）のハイフネーションのパターンで、バージョンはコミットで固定している。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0276-hyphenate-words-by-the-patterns-of-their-language.md]（docs/adr の ADR 0276「欧文の語を、その語の言語の分綴のパターンで分綴する」）]
+hyph-utf8 は欧文の八つの言語（英語の米国と英国、フランス語、ドイツ語、スペイン語、イタリア語、ポルトガル語、オランダ語）のハイフネーションのパターンで、バージョンはコミットで固定している。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0276-hyphenate-words-by-the-patterns-of-their-language.md]（docs/adr の ADR 0276「欧文の語を、その語の言語の分綴のパターンで分綴する」）]
 
 どれも出力の決定性のためにバージョンを固定しており、バージョンを上げるときは ADR を書く（第[ref-number determinism]章）。
 
 ## 処理の流れ
 
-[code: golem build] の処理は、golem-driver が次の段階に分けて進める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0001-build-pipeline.md]（golem-driver ADR 0001「ビルドのパイプライン」）]
+[code: golem build] の処理は、golem-driver が次の段階に分けて進める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0001-build-pipeline.md]（golem-driver ADR 0001「ビルドのパイプライン」）]
 
 + golem-project でマニフェスト、[code: style.toml]、import のグラフを読む。プラグインはキャッシュから読み込む。
 + マニフェストから到達するすべての原稿を構文解析する。ファイルごとに並列に実行する。
@@ -179,7 +179,7 @@ golem-lsp は golem-evaluate に依存し、ファイルの変更ごとに S0 �
 ファイルをまたぐ操作には、性質の違う二つがある。
 章を並べて一冊にする内容の合成と、共通の変数を使えるようにする定義の取り込みである。
 内容の合成はマニフェストの章の配列で表し、原稿がほかの原稿の内容を取り込む記法は持たない。
-定義の取り込みは [code: @import path * as ns] か [code: @import path { a, b }] で書き、取り込めるのは [code: @set] の変数と、[code: .emet] の関数だけである（第[ref-number emet]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#プロジェクトの構成と-import]（仕様書の「プロジェクトの構成と import」の節）]
+定義の取り込みは [code: @import path * as ns] か [code: @import path { a, b }] で書き、取り込めるのは [code: @set] の変数と、[code: .emet] の関数だけである（第[ref-number emet]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#プロジェクトの構成と-import]（仕様書の「プロジェクトの構成と import」の節）]
 
 この分け方のおかげで、内容の循環は構造の上で起こりえず、各ファイルは単独で検査できる単位になる。
 この単位が、並列のビルドと LSP の再評価の土台である。

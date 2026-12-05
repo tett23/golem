@@ -137,7 +137,7 @@ check :: Rules -> View -> [Diagnostic]
 
 S0 で全ファイルを評価する [code: evalAll] も、import の順（[code: projectOrder]）に [code: evalFile] を [code: foldl'] で畳み込む純粋な関数である。
 S1 の [code: assemble] は、S0 の結果をマニフェストの章の順に並べたリストを受け取る。
-評価が純粋なので、同じファイルを複数のファイルが import しても、一度評価した結果をそのまま共有できる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#プロジェクトの構成と-import]（仕様書の「プロジェクトの構成と import」の節）]
+評価が純粋なので、同じファイルを複数のファイルが import しても、一度評価した結果をそのまま共有できる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#プロジェクトの構成と-import]（仕様書の「プロジェクトの構成と import」の節）]
 LSP が編集されたファイルだけを評価し直せるのも同じ理由で、[code: Evaluated] の [code: evReevaluate] は、前回の評価の文脈を閉じ込めた純粋な関数である。
 S0 の結果から S1 を組み直す [code: evReassemble] も、同じ形の純粋な関数である。
 
@@ -178,7 +178,7 @@ C のライブラリを呼ぶ関数のうち、エッジで呼べるものは IO
 golem-font の [code: loadFont :: ByteString -> IO (Either FontError Font)] は、golem-typeset の [code: Golem.Typeset.FontProvider] がフォントのファイルを読んだ直後に、IO の中で呼ぶ。
 フォントを開いた時点で決まる値（upem、範囲、PostScript 名、ROS、[code: fontEmBoxCentral]、CID-keyed のフォントの各グリフの CID）は、このときに読んで [code: Font] の値に持たせる。
 PDF に埋め込むサブセットを作る [code: subsetFont] も IO で、[code: renderPdfOutputs] が組版を終えた後に、使ったグリフの表から呼ぶ。
-golem-plugin の [code: loadPlugin] も IO である。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
+golem-plugin の [code: loadPlugin] も IO である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0034-fewer-unsafe-perform-io.md]（docs/adr の ADR 0034「unsafePerformIO を減らし、残すものを検査で固定する」）]
 
 エッジに出せないのは、組版と評価の内側から、進み具合に応じて呼ぶものである。
 何を問い合わせるかは組版が進むまで決まらないので、先に読んでおくことができない。
@@ -187,11 +187,11 @@ golem-plugin の [code: loadPlugin] も IO である。[note: [style url: https:
 - golem-font の [code: shapeUnits]（シェイピング）、[code: glyphVerticalOrigin]（縦組みの原点）、[code: glyphMetrics]（グリフの送りと外接矩形）。
 - golem-plugin の [code: invokeRawFuel]（プラグインの呼び出し。[code: invokeRaw]、[code: callCommand]、[code: applyFilter] はこれを使う）。
 
-golem-font ADR 0001 は、FFI の呼び出しを純粋な関数として見えるように包むと決めている。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-font/adr/0001-shaping-and-metrics.md]（golem-font ADR 0001「シェイピングとメトリクス」）]
+golem-font ADR 0001 は、FFI の呼び出しを純粋な関数として見えるように包むと決めている。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-font/adr/0001-shaping-and-metrics.md]（golem-font ADR 0001「シェイピングとメトリクス」）]
 この四つのほかに [code: unsafePerformIO] とその仲間はない。
 [code: scripts/ci/unsafe-io.sh] が、使っている定義を [code: scripts/ci/unsafe-io-allowed.txt] の一覧と照らし合わせ、増えても減っても CI を失敗させる。
 インスタンスやクラスの中の使用は、[code: instance Show T] のように宣言の頭で一覧に書く。
-文字列と文字の中の名前は使用に数えず、Template Haskell の名前の引用（[code: 'unsafePerformIO]）は使用に数える。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md]（docs/adr の ADR 0069「CI の検査のスクリプトを、素朴な書き換えで迂回できないようにする」）]
+文字列と文字の中の名前は使用に数えず、Template Haskell の名前の引用（[code: 'unsafePerformIO]）は使用に数える。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0069-lint-scripts-bypassed-by-plain-rewrites.md]（docs/adr の ADR 0069「CI の検査のスクリプトを、素朴な書き換えで迂回できないようにする」）]
 
 [code: unsafePerformIO] は、型の検査を黙らせるだけで、純粋性を作りはしない。
 包んだ関数を純粋と呼んでよいのは、次の四つが成り立つときに限る。
@@ -212,7 +212,7 @@ sofel のフォントのバイト列は読み取り専用である。
 複数のスレッドが同じフォントを使っても結果が変わらないことは、別の実行ファイルのテスト [code: golem-font-race-test] が確かめる。
 別のプロセスで動かすので、テストが落ちても、その失敗をほかのテストから分けて報告できる。
 
-プラグインの呼び出しを包めるのは、wasmtime の設定による。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-plugin/adr/0001-wasm-host-and-abi.md]（golem-plugin ADR 0001「wasm のホストと ABI」）]
+プラグインの呼び出しを包めるのは、wasmtime の設定による。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-plugin/adr/0001-wasm-host-and-abi.md]（golem-plugin ADR 0001「wasm のホストと ABI」）]
 
 - import を一つも渡さない。import を要求するモジュールは、読み込みの時点で [code: HasImports] のエラーにする。プラグインは時計、乱数、ファイル、環境変数に触れられない。
 - 呼び出しごとに新しいストアとインスタンスを作る（[code: cbits/golem_plugin.c] の [code: golem_plugin_call]）。前の呼び出しの状態が次の呼び出しに残らない。
@@ -225,7 +225,7 @@ sofel のフォントのバイト列は読み取り専用である。
 呼び出しごとにインスタンスを作り直すのも同じ考えによる。
 状態を持ち越すと、呼び出しの順で結果が変わり、[code: callCommand] は関数ではなくなる。
 
-C の関数を呼ぶ [code: foreign import] は、[code: safe] か [code: unsafe] のどちらかを必ず書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0435-call-long-ffi-functions-safely.md]（docs/adr の ADR 0435「長くかかりうる FFI の呼び出しを safe で呼び、unsafe の呼び出しを一覧で管理する」）]
+C の関数を呼ぶ [code: foreign import] は、[code: safe] か [code: unsafe] のどちらかを必ず書く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0435-call-long-ffi-functions-safely.md]（docs/adr の ADR 0435「長くかかりうる FFI の呼び出しを safe で呼び、unsafe の呼び出しを一覧で管理する」）]
 二つの違いは、呼び出しのあいだ capability を手放すかどうかにある。
 [code: unsafe] の呼び出しは費用が小さいが、終わるまで capability を手放さない。
 そのあいだに GC の同期が起きると、ほかのすべての capability が、その呼び出しが終わるまで待たされる。
@@ -251,7 +251,7 @@ GHC は安全さの指定を省いた呼び出しを [code: safe] とするが�
 ### メモ化
 
 golem-typeset の [code: Golem.Typeset.FontProvider] は、字の送りと二字のカーニングの計算、単語とランのシェイピングを、[code: Golem.Typeset.Memo] の [code: memoWith] でメモ化している。
-組版で単語の幅を測るためにシェイピングしたテキストは、描画で同じテキストのグリフを求めるときにメモに当たる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0253-memoise-run-shaping-and-shorten-the-memo-key.md]（docs/adr の ADR 0253「ランのシェイピングもメモ化し、メモのキーを短くする」）]
+組版で単語の幅を測るためにシェイピングしたテキストは、描画で同じテキストのグリフを求めるときにメモに当たる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0253-memoise-run-shaping-and-shorten-the-memo-key.md]（docs/adr の ADR 0253「ランのシェイピングもメモ化し、メモのキーを短くする」）]
 [code: memoWith] は状態を持たない。
 キー（シェイピングの設定と文字列）を小さな整数の列に符号化し、ありうるすべての列の結果を、遅延評価の木の葉に評価していない式として置く。
 キーの最初の整数は、フォントの役割の番号と、縦書きかどうかと、両用の文字を欧文として組むかどうかをまとめたもので、特徴はタグ一つを二つの整数にする。
@@ -269,24 +269,24 @@ PDF の経路の [code: buildFlow]（[code: Golem.Driver.Pdf]）は IO の関数
 段落は [code: forceComposed] が、表は [code: forceTable] が、各行を WHNF まで評価する。
 行のフィールドは正格なので、行分割はスレッドの中で済む。
 表は [code: show] で文字列にしない。
-文字列にすると、捨てるだけの文字列が表の割り当ての半分を占める。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0299-force-a-composed-table-without-turning-it-into-a-string.md]（docs/adr の ADR 0299「組んだ表を、文字列にせずに評価しきる」）]
+文字列にすると、捨てるだけの文字列が表の割り当ての半分を占める。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0299-force-a-composed-table-without-turning-it-into-a-string.md]（docs/adr の ADR 0299「組んだ表を、文字列にせずに評価しきる」）]
 [code: mapConcurrently] は、結果を完了の順ではなく入力のリストの順に並べて返す。
 このため、どのスレッドが先に終わっても、組版の結果のリストは同じになる。
 golem-driver のテストは、並列と逐次で組んだ PDF のバイト列が一致することを、機能ごとに確かめている（[code: PdfSpec] の「the features in parallel and in sequence give the same bytes」など）。
 
 golem-driver のテストのスイートのうち、プロセスの状態を変えないテストを置く四つ（golem-driver-pdf-test、golem-driver-page-test、golem-driver-output-test、golem-driver-cli-test）は [code: -threaded] と [code: -with-rtsopts=-N] でビルドし、マシンのすべてのプロセッサを capability（GHC のランタイムが Haskell のコードを実行する OS のスレッドの枠）にする。
 [code: mapConcurrently] のスレッドは別々のプロセッサで同時に動き、C の関数の呼び出しも重なりうる。
-tasty もこれらのスイートのテストを同時に走らせるので、環境変数やロケールの符号化のようなプロセスの状態を変えるテストは、[code: -threaded] でない別のスイート [code: golem-driver-global-test] に置く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0146-threaded-golem-driver-test.md]（docs/adr の ADR 0146「golem-driver-test を threaded の RTS で並べて走らせ、プロセスの状態を変えるテストを別のスイートに分ける」）]
+tasty もこれらのスイートのテストを同時に走らせるので、環境変数やロケールの符号化のようなプロセスの状態を変えるテストは、[code: -threaded] でない別のスイート [code: golem-driver-global-test] に置く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0146-threaded-golem-driver-test.md]（docs/adr の ADR 0146「golem-driver-test を threaded の RTS で並べて走らせ、プロセスの状態を変えるテストを別のスイートに分ける」）]
 並列に組む回数を増やして競合を探すのは、同じく [code: -threaded] でビルドするテストのスイート [code: golem-driver-parallel-test] である。
 生成した原稿と [code: tempest]、[code: kanikosen] の見本を並列と逐次で組み、バイト列と diagnostics が一致することを確かめる。
 [code: golem] の実行ファイルも [code: -with-rtsopts=-N] でリンクし、マシンのすべてのプロセッサを capability にする。
-同じ [code: -with-rtsopts] に [code: -A64m] を足して capability ごとの割り当て領域を 64 MB にし、GC の回数を減らしているが、[code: -rtsopts] は付けないので利用者は GC の設定を変えられない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0249-link-golem-with-a-64-mb-allocation-area.md]（docs/adr の ADR 0249「golem を -with-rtsopts=-N -A64m でリンクし、GC の回数を減らす」）]
+同じ [code: -with-rtsopts] に [code: -A64m] を足して capability ごとの割り当て領域を 64 MB にし、GC の回数を減らしているが、[code: -rtsopts] は付けないので利用者は GC の設定を変えられない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0249-link-golem-with-a-64-mb-allocation-area.md]（docs/adr の ADR 0249「golem を -with-rtsopts=-N -A64m でリンクし、GC の回数を減らす」）]
 環境を変える検査（[code: scripts/env-determinism/check.sh]）は、[code: GHCRTS] で [code: golem] の capability の数を一つと二つに変えて、出力が変わらないことを確かめる（第[ref-number determinism]章）。
 
 S2 の繰り返しは IO の中で回るが、繰り返すかどうかは純粋に決まる。
 golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組んだページから求めたページ番号が仮の値と同じになるまで組み直す。
 IO の中で回すのは一回の組版が [code: mapConcurrently] を使うからで、繰り返すかどうかは仮の値と組んだ結果だけで決まる。
-上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
+上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 
 ### コンパイルの時点の IO
 
@@ -295,7 +295,7 @@ golem-layout の [code: Golem.Layout.Hyphenation.EnUs] は、この方法で hyp
 [code: addDependentFile] によって、ファイルが変わればモジュールがコンパイルし直される。
 
 golem-driver の [code: Golem.Driver.Version] はリポジトリの [code: VERSION] を、golem-evaluate の [code: Golem.Evaluate.Explain] は diagnostic のコードの説明を埋め込んでいる。
-この二つは Template Haskell を使わず、[code: scripts/gen-embedded.sh] がファイルから生成してコミットしたモジュールを読む（第[ref-number build-test]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+この二つは Template Haskell を使わず、[code: scripts/gen-embedded.sh] がファイルから生成してコミットしたモジュールを読む（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
 ファイルが変わったのに生成し直していなければ、golem-driver のテストと CI が止める。
 
 どちらの方法でも、実行の時点では、これらは定数である。
@@ -308,7 +308,7 @@ Golem はこれらを入力から純粋に計算する。
 
 - PDF の [code: CreationDate] と [code: ModDate] は、マニフェストの [code: metadata.date] の日付から [code: pdfDate] が [code: D:YYYYMMDD000000Z] の形で作る。時刻は常に 0 時で、タイムゾーンは常に UTC なので、実行したマシンのタイムゾーンは入らない。
 - PDF の文書 ID は、本の識別子から名前に基づく UUID（バージョン 5）を [code: documentId] で作る。
-- インスタンス ID は、[code: instanceId] が入力の各要素の長さとバイト列を連結した SHA-256 の先頭 16 バイトから作る。要素は、マニフェスト、[code: style.toml]、原稿、出力を変える CLI のオプション、埋め込むフォントのプログラム、Golem のバージョンである（[code: instanceIdInputs]）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0001-deterministic-pdf-writer.md]（golem-pdf ADR 0001「決定的な PDF の直列化」）]
+- インスタンス ID は、[code: instanceId] が入力の各要素の長さとバイト列を連結した SHA-256 の先頭 16 バイトから作る。要素は、マニフェスト、[code: style.toml]、原稿、出力を変える CLI のオプション、埋め込むフォントのプログラム、Golem のバージョンである（[code: instanceIdInputs]）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0001-deterministic-pdf-writer.md]（golem-pdf ADR 0001「決定的な PDF の直列化」）]
 - EPUB の zip のエントリには、時刻として 0 を渡している（[code: writeEpub]）。
 
 乱数を使うのは [code: golem new] だけで、その乱数も golem-cli の [code: app/Main.hs] が [code: UUID.nextRandom] で作る。
@@ -393,7 +393,7 @@ Haskell の [code: Integer] は桁数に上限のない整数で、桁あふれ�
 diagnostic に書く mm は小数点以下 2 桁、PDF と CSS に書く pt と em は小数点以下 4 桁で、どれも最近接偶数丸めで丸める。
 [code: Sp] は [code: Integer] を包む [code: newtype] なので、sp の値をページの番号や字数のようなほかの整数と取り違えると、型の検査で見つかる。
 sp どうしの足し算と引き算、整数の倍はそのまま書けるが、割り算と有理数への変換は [code: unSp] で整数を取り出して書く。
-換算が散らばっていると、同じ長さを直した値が箇所ごとに少しずつ食い違うからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0103-single-place-for-unit-conversions.md]（docs/adr ADR 0103「長さの単位の変換を一か所にまとめ、表示の桁と丸めをそろえる」）]
+換算が散らばっていると、同じ長さを直した値が箇所ごとに少しずつ食い違うからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0103-single-place-for-unit-conversions.md]（docs/adr ADR 0103「長さの単位の変換を一か所にまとめ、表示の桁と丸めをそろえる」）]
 
 sofel から Golem が受け取る値も整数である。
 golem-font の C 側（[code: cbits/golem/golem_font.c]）は sofel にフォントの単位で位置と寸法を求める。
@@ -402,7 +402,7 @@ golem-font の C 側（[code: cbits/golem/golem_font.c]）は sofel にフォン
 sofel の内部の計算も同じ版の実装に任せる。
 
 式の言語も、浮動小数点数を使わない。
-書き手は [code: \[= 1.5 * 2\]] のように小数を書くが、ADR 0101 は、式の言語の数を自然数、整数、有理数の三つの型にし、小数のリテラルを正確な十進数の有理数として読むと決めた。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）、[style url: https://github.com/tett23/golem/blob/main/docs/markup.md#数の規則]（記法の仕様の「数の規則」の節）]
+書き手は [code: \[= 1.5 * 2\]] のように小数を書くが、ADR 0101 は、式の言語の数を自然数、整数、有理数の三つの型にし、小数のリテラルを正確な十進数の有理数として読むと決めた。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）、[style :url: https://github.com/tett23/golem/blob/main/docs/markup.md#数の規則]（記法の仕様の「数の規則」の節）]
 
 - 演算はすべて [code: Natural]、[code: Integer]、[code: Rational] の上で正確に行い、丸めない。結果の型は引数の型だけで決まる。
 - 有理数で表せない値（[code: sqrt]、[code: pi]、[code: e]）は、整数の平方根と整数の比較だけで、有効数字 17 桁の十進数に丸める。
@@ -412,7 +412,7 @@ sofel の内部の計算も同じ版の実装に任せる。
 浮動小数点数を持たないので、演算の列や十進との変換の方法で結果が変わることはない。
 
 型は値からではなく式から決まるので、評価の前に式の型がわかる。
-golem-eval の [code: Golem.Eval.Analysis] は、評価の前に式の型を推論し（[code: inferExpr]）、0 以上の整数（自然数）を求める箇所の式を調べる（[code: analyse]）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0102-natural-number-type.md]（ADR 0102「負になりえない量を自然数で受け取り、負になりうる値を評価の前に調べる」）]
+golem-eval の [code: Golem.Eval.Analysis] は、評価の前に式の型を推論し（[code: inferExpr]）、0 以上の整数（自然数）を求める箇所の式を調べる（[code: analyse]）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0102-natural-number-type.md]（ADR 0102「負になりえない量を自然数で受け取り、負になりうる値を評価の前に調べる」）]
 型が自然数の式は負にならないので調べない。
 [code: doc] を参照しない式は、S0 で値を求め、負なら G02103、整数でなければ G02104 にして、その式を評価しない。
 [code: doc] を参照する式だけが S1 の評価まで残り、同じコードとメッセージで報告される。

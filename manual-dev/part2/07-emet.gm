@@ -3,13 +3,13 @@
 
 Emet は、[code: .emet] のファイルに関数を書く言語である。[index reading=えめと: Emet]
 [code: .gm] は、[code: .emet] の関数を、インラインのコマンド、ブロックコマンド、式の関数、フィルタとして使う。
-golem-emet が言語の全体（読み込み、型の検査、評価、整形）を持ち、golem-driver が要求のハンドラと [code: .gm] から使う関数の表を作る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#関数の言語-emet]（仕様書の「関数の言語 Emet」の節）]
+golem-emet が言語の全体（読み込み、型の検査、評価、整形）を持ち、golem-driver が要求のハンドラと [code: .gm] から使う関数の表を作る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#関数の言語-emet]（仕様書の「関数の言語 Emet」の節）]
 この章は、Emet の設計の理由と、それを実装するモジュールの分け方を説明する。
-文法、型の規則、組み込みの関数の一覧は、golem-emet の仕様書にある。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-emet/specifications.md]（golem-emet の仕様書）]
+文法、型の規則、組み込みの関数の一覧は、golem-emet の仕様書にある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-emet/specifications.md]（golem-emet の仕様書）]
 使い手から見た書き方は、使い手のマニュアルの付録J「関数を書く言語 Emet」にある。
 
 Emet は 1.x のあいだ実験的な機能であり、互換の約束に含めない。
-[code: E] で始まる diagnostic のコードも約束しない（第[ref-number diagnostics]章）。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
+[code: E] で始まる diagnostic のコードも約束しない（第[ref-number diagnostics]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0174-compatibility-promises-for-1-0.md]（docs/adr の ADR 0174「1.0.0 から互換を守る範囲と、廃止の手順」）]
 
 ## 関数とプラグインの立ち位置
 
@@ -22,7 +22,7 @@ Golem に機能を足す仕組みは、関数とプラグイン（第[ref-number
 [code: plugins.lock] もレジストリもなく、関数のファイルはプロジェクトのルートの中のパスでだけ指す。
 ほかのプロジェクトで使うには、ファイルをコピーする。
 Golem は関数の出どころを記録しない。
-配る必要が出た機能は、プラグインとして作るべきものである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0162-calling-emet-functions-from-gm.md]（docs/adr の ADR 0162「.gm から Emet の関数を使う」）]
+配る必要が出た機能は、プラグインとして作るべきものである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0162-calling-emet-functions-from-gm.md]（docs/adr の ADR 0162「.gm から Emet の関数を使う」）]
 
 プラグインは wasm で隔離するが、関数は Golem の中で評価する。
 関数を Golem の言語として持つので、隔離をランタイムに頼らず、言語の設計で同じ性質を保つ必要がある。
@@ -34,7 +34,7 @@ Golem は関数の出どころを記録しない。
 
 ## 言語の形
 
-Emet は Haskell の方言であり、[code: .gm] の [code: \[...\]] と [code: @] の記法を使わない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md]（docs/adr の ADR 0160「関数を書く言語 Emet の核」）]
+Emet は Haskell の方言であり、[code: .gm] の [code: \[...\]] と [code: @] の記法を使わない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md]（docs/adr の ADR 0160「関数を書く言語 Emet の核」）]
 メンテナーの案は、Haskell の構文の多くを残したまま、次の点を変えた。
 
 - 正格評価にする。ただし [code: where] の束縛は、使ったときに一度だけ評価する。
@@ -83,7 +83,7 @@ golem-emet はファイルシステムに触れない。
 ## 文法と構文解析
 
 文法は [code: modules/golem-emet/grammar/Emet.hpeg] に peg-hs の記法で書き、[code: scripts/gen-parser.sh] が [code: Golem.Emet.Generated] を生成する。[index reading="Emet.hpeg": Emet.hpeg]
-文法の規則の全体と読み方は、golem-emet の文法の参照にある。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-emet/grammar.md]（golem-emet の文法の参照）]
+文法の規則の全体と読み方は、golem-emet の文法の参照にある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-emet/grammar.md]（golem-emet の文法の参照）]
 CI の [code: changes] ジョブが、参照の定義する規則が [code: Emet.hpeg] の規則と同じであることを確かめる。
 Golem の [code: .gm] の文法と同じく生成物をコミットし、CI が生成し直して差分がないことを確かめる（第[ref-number build-test]章「[ref-title build-test]」）。
 生成したパーサーは、AST を返す入口と、[code: golem fmt] のためのロスレスな構文木を返す入口を持つ。
@@ -125,7 +125,7 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 述語の三つは閉じた組み込みの制約で、満たす型は [code: Golem.Emet.Types] の表で引く。
 型クラスを足すときは、この三つを組み込みの型クラスとして開き、述語を解く規則にインスタンスを足せば済む。
 単一化の中で述語をその場で決める形にしていたら、型の検査を書き直すことになる。
-同じ理由で、[code: class]、[code: instance]、[code: deriving]、[code: default] を予約語にし（使えば E01102）、データ型のコンストラクタの宣言の順を AST に残している。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md#型クラスの余地]（docs/adr の ADR 0160 の「型クラスの余地」）]
+同じ理由で、[code: class]、[code: instance]、[code: deriving]、[code: default] を予約語にし（使えば E01102）、データ型のコンストラクタの宣言の順を AST に残している。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0160-emet-function-language-core.md#型クラスの余地]（docs/adr の ADR 0160 の「型クラスの余地」）]
 
 パターンマッチの網羅性は、[code: Golem.Emet.Exhaust] がパターンの行列に対するベクトルの有用性で検査する（Maranget の方法）。
 網羅していなければ E03100 とし、どれにも当たらない値の形の例をメッセージに添える。
@@ -136,7 +136,7 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 @label emet-requirements
 ## 要求とハンドラ
 
-関数が処理系に求めるもの（要求）は、Koka にならい、シグネチャの矢印の後ろ、結果の型の前に列で書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0161-emet-requirements-and-driver-handlers.md]（docs/adr の ADR 0161「Emet の関数の要求と driver のハンドラ」）]
+関数が処理系に求めるもの（要求）は、Koka にならい、シグネチャの矢印の後ろ、結果の型の前に列で書く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0161-emet-requirements-and-driver-handlers.md]（docs/adr の ADR 0161「Emet の関数の要求と driver のハンドラ」）]
 代数的エフェクトを部分的に実装したものであり、ハンドラは golem-driver だけが持ち、利用者は書けない。
 
 ```haskell
@@ -228,7 +228,7 @@ golem-emet の [code: Golem.Emet.Gm] がこの型の値を作り、golem-driver 
 ブロックコマンドは、出力の最上位に、[code: web] を持たず [code: source] が [code: data:image/svg+xml,] で始まる図版を返せる。
 評価は、その後ろの SVG の文字列を UTF-8 のバイト列にしてプラグインの画像と同じ表に入れ、IR の [code: src] をバイト列の SHA-256 の名前（[code: golem-plugin-image://<16 進>.svg]）に置き換える。
 その後の検査と出力は、プラグインが作った画像の図版と同じである。
-ほかの図版は E06104 にする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0439-benchmark-path-drawing.md]（docs/adr の ADR 0439「SVG の図版のパスの描画の速さを、Emet が乱数で作る図形で測る」）]
+ほかの図版は E06104 にする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0439-benchmark-path-drawing.md]（docs/adr の ADR 0439「SVG の図版のパスの描画の速さを、Emet が乱数で作る図形で測る」）]
 
 フィルタは、[code: manifest.toml] の [code: \[\[filters\]\]] に [code: plugin] の代わりに [code: function] を書いて宣言する。
 プラグインのフィルタと関数のフィルタは、宣言の順に一つの並びとして当てる。
@@ -255,7 +255,7 @@ LSP は、プロジェクトの使う [code: .emet] と [code: \[functions.requi
 ## diagnostics のコード
 
 Emet の diagnostic のコードは、[code: E] と 5 桁の数字である。[index reading="Eのこーど": E のコード]
-形は [code: G] のコードと同じで、上 2 桁が段階、下 3 桁が段階の中の番号であり、番号は 100 から使う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/diagnostics.md]（docs/diagnostics.md）]
+形は [code: G] のコードと同じで、上 2 桁が段階、下 3 桁が段階の中の番号であり、番号は 100 から使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/diagnostics.md]（docs/diagnostics.md）]
 
 | 上 2 桁 | 段階 | 主なモジュール |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ Emet の diagnostic のコードは、[code: E] と 5 桁の数字である。[i
 E04100、E04101、E04102 の位置は、評価を始めた [code: .gm] の呼び出しである。
 同じ関数でも、止まるかどうかは呼び出しの引数で決まるからである。
 [code: .emet] の中を指すと、一つの誤りが呼び出しの数だけ LSP に並ぶ。
-[code: .emet] のどれか一つに読み込みか型の検査の誤りがあれば、[code: .emet] の関数の呼び出しは何も出力せず、式、インラインのコマンド、ブロックコマンドの一つごとに G02279 とする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md]（root ADR 0461「ほかの誤りから続いて起きるdiagnosticも、箇所ごとに出す」）]
+[code: .emet] のどれか一つに読み込みか型の検査の誤りがあれば、[code: .emet] の関数の呼び出しは何も出力せず、式、インラインのコマンド、ブロックコマンドの一つごとに G02279 とする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0461-report-the-diagnostics-that-follow-from-another-error.md]（root ADR 0461「ほかの誤りから続いて起きるdiagnosticも、箇所ごとに出す」）]
 未知のコマンド（G02022、G02009）や未定義の名前（G02002）とは原因が別なので、別のコードにする。
 
 ## テスト
