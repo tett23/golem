@@ -70,7 +70,7 @@ function nativeRows(dir, original, tokens, caseName, formatted = false) {
 test('Golem ADR 0351 I6-I8: Lean findings equal native check codes, order and spans', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'golem-argument-model-native-'));
   try {
-    const fixtures = join(root, 'modules/golem-driver/test/fixtures');
+    const fixtures = join(root, 'examples/driver');
     cpSync(join(fixtures, 'functions'), dir, { recursive: true });
     cpSync(join(fixtures, 'int-width/style.toml'), join(dir, 'style.toml'));
     mkdirSync(join(dir, 'fonts'));

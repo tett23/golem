@@ -44,7 +44,7 @@ sourceSans, sourceSerif, sourceHanSans, notoSerif :: FilePath
 sourceSans = "../golem-font/test/fonts/SourceSansPro-Regular.otf"
 sourceSerif = "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf"
 sourceHanSans = "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
-notoSerif = "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
+notoSerif = "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 -- | The files of the disk at the paths as written, from the directory of the package.
 relativeFiles :: Files

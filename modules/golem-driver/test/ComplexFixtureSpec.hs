@@ -1,5 +1,5 @@
 {- | The two books that combine the features of Golem
-(test/fixtures/complex-vertical and test/fixtures/complex-horizontal,
+(../../examples/driver/complex-vertical and ../../examples/driver/complex-horizontal,
 docs/adr/0175). Their outputs are fixed by the goldens of
 'OutputGoldenSpec'; this module reads their sources (the @.gm@, the
 @.emet@, @style.toml@ and @manifest.toml@) and checks that each feature the
@@ -47,7 +47,7 @@ book name features =
   testGroup
     name
     ( [ testCase feature $ do
-          s <- readSources ("test/fixtures" </> name)
+          s <- readSources ("../../examples/driver" </> name)
           assertBool ("the book does not use: " <> feature) (check s)
       | (feature, check) <- features
       ]
@@ -62,7 +62,7 @@ without @[diagnostics]@ fails here.
 -}
 silencedNotices :: FilePath -> TestTree
 silencedNotices name = testCase "the manifest silences G07030 and G07046 and nothing else (docs/adr/0198)" $ do
-  manifest <- TIO.readFile ("test/fixtures" </> name </> "manifest.toml")
+  manifest <- TIO.readFile ("../../examples/driver" </> name </> "manifest.toml")
   assertEqual
     "[diagnostics] of manifest.toml"
     [["silence-notices = [\"G07030\", \"G07046\"]"]]

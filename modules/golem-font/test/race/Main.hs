@@ -20,7 +20,7 @@ import Test.Tasty.HUnit
 main :: IO ()
 main = do
   enterPackageDirectory
-  noto <- BS.readFile "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" >>= loadFont >>= either (fail . show) pure
+  noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" >>= loadFont >>= either (fail . show) pure
   defaultMain (raceTests noto)
 
 -- | The number of threads.

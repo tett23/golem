@@ -124,7 +124,7 @@ step "golem new --no-fonts"
 no_fonts book-ja
 no_fonts book-en --language en
 step "golem build (HTML, EPUB, text) without fonts"
-cp -R "$ROOT/modules/golem-driver/test/fixtures/sample" sample
+cp -R "$ROOT/examples/driver/sample" sample
 rm -rf sample/build
 build_clean sample --target html --target epub --target text
 for t in html epub text; do

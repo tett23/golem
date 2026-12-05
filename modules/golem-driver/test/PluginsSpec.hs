@@ -1233,11 +1233,11 @@ epubFormsTests :: [TestTree]
 epubFormsTests =
   [ testCase "I12: plugins.lock of epub-forms has the SHA-256 of plugins/wasm/glossary.wasm" $ do
       wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
-      lock <- TIO.readFile "test/fixtures/epub-forms/plugins.lock"
+      lock <- TIO.readFile "../../examples/driver/epub-forms/plugins.lock"
       assertBool (T.unpack lock) (("sha256 = \"" <> sha256Hex wasm <> "\"") `T.isInfixOf` lock),
     testCase "I12: the EPUB of epub-forms has a citation linking into another file, a navigation of depth 1 and the list of a channel" $
       withSystemTempDirectory "golem-epub-forms" $ \tmp -> do
-        copyTree "test/fixtures/epub-forms" tmp
+        copyTree "../../examples/driver/epub-forms" tmp
         wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
         createDirectoryIfMissing True (tmp </> "cache/golem/plugins")
         BS.writeFile (tmp </> "cache/golem/plugins" </> T.unpack (sha256Hex wasm) <> ".wasm") wasm

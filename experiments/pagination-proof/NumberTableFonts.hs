@@ -80,7 +80,7 @@ main = do
     TIO.writeFile (tmp </> "style.toml") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
     TIO.appendFile (tmp </> "style.toml") ("[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\n[tables]\ncaption-position = \"" <> side <> "\"\n")
     TIO.writeFile (tmp </> "a.gm") ("# 見出し\n\n前文です。\n\n@caption 短い表\n| a | b |\n|---|---|\n| x | y |\n\n@caption " <> T.replicate 30 "長" <> "\n| a | b |\n|---|---|\n| " <> T.replicate 40 "い" <> " | y |\n| x | y |\n| x | " <> T.replicate 25 "う" <> " |\n\n| a |\n|---|\n| x |\n| y |\n")
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))
       Right e -> case (evBook e, pageGeometry (FileId 0) False (evStyle e)) of

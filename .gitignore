@@ -10,15 +10,18 @@ cabal.project.local
 /manual-dev/build/
 /manual/common/build-info.gm
 /manual-dev/common/build-info.gm
-/modules/golem-driver/test/fixtures/pd/*/fonts/
-/modules/golem-driver/test/fixtures/single-page/fonts/
+/examples/driver/pd/*/fonts/
+/examples/driver/single-page/fonts/
 # the fonts CI copies into the book of the license documents of fonts (docs/adr/0433)
-/modules/golem-driver/test/fixtures/font-licenses/fonts/
-# the fonts copied into the two books of docs/adr/0175 to build them by hand
-/modules/golem-driver/test/fixtures/complex-vertical/fonts/
-/modules/golem-driver/test/fixtures/complex-horizontal/fonts/
-# the fonts copied into the specimens of docs/adr/0233 to build them by hand
-/modules/golem-driver/test/fixtures/specimens/*/fonts/
+/examples/driver/font-licenses/fonts/
+# Fonts copied from the bundled examples to build the other examples by hand.
+/examples/driver/complex-vertical/fonts/
+/examples/driver/complex-horizontal/fonts/
+/examples/driver/conformance/fonts/
+/examples/driver/figures/fonts/
+/examples/driver/int-width/fonts/
+/examples/driver/languages/fonts/
+/examples/driver/specimens/**/fonts/
 /tools/textlint/node_modules/
 /tools/textlint/.cache/
 /tools/editors/node_modules/

@@ -204,7 +204,7 @@ jobs:
           mkdir -p "$F"
           printf '\017\000\000\000./manifest.toml\000\000\000\000' > "$F/not-normalised"
           : > "$F/empty"
-          node --no-warnings scripts/wasm/run.mjs frame modules/golem-driver/test/fixtures/kanikosen > "$F/kanikosen"
+          node --no-warnings scripts/wasm/run.mjs frame examples/driver/kanikosen > "$F/kanikosen"
           for f in not-normalised empty kanikosen; do
             "$H/run-wasmtime" call "$H/golem.cwasm" < "$F/$f" > "$F/$f.wasmtime"
             node --no-warnings scripts/wasm/run.mjs call browser-inputs/golem.wasm < "$F/$f" > "$F/$f.node"

@@ -35,7 +35,7 @@ main = withSystemTempDirectory "golem-number-text-order" $ \tmp -> do
   TIO.appendFile (tmp </> "style.toml") "[fonts.caption]\nja = \"NotoSerifJP-Regular.otf\"\n[paragraph-styles.caption]\nfont = \"caption\"\n"
   TIO.appendFile (tmp </> "style.toml") "[color.swatches]\npale = { cmyk = [0,0,0,6] }\n[paragraph-styles.body]\npage-break = \"page\"\nkeep-with-next = 2\n[paragraph-styles.boxed]\nbackground = \"pale\"\npadding = \"2pt\"\n[paragraph-styles.ruled]\nrule-before = { weight = \"1pt\", space-after = \"2pt\" }\n"
   TIO.writeFile (tmp </> "a.gm") "検証用の段落です。\n\n@style boxed\n別の段落です。\n\n@style ruled\n罫線の段落です。\n"
-  copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+  copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
   copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
   evaluateProject Dev tmp >>= \case
     Left e -> error (show (pfDiagnostics e))

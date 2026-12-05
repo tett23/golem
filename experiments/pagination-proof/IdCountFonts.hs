@@ -86,7 +86,7 @@ main = do
     -- figure with two paragraphs beside it, a paragraph, a heading of two
     -- lines and a last paragraph.
     TIO.writeFile (tmp </> "a.gm") ("前文です。\n\n@nonumber\n@figure tiny.jpg alt=\"plain\"\n\n" <> T.replicate 15 "か" <> "\n\n@nonumber\n@figure tiny.jpg alt=\"wrapped\" wrap=start width=3zw\n\n" <> T.replicate 20 "あ" <> "\n\n" <> T.replicate 13 "い" <> "\n\n" <> T.replicate 5 "う" <> "\n\n@nonumber\n# " <> T.replicate 16 "見" <> "\n\n" <> T.replicate 5 "え" <> "\n")
-    copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+    copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
     copyFile "modules/golem-pdf/test/fixtures/tiny.jpg" (tmp </> "tiny.jpg")
     evaluateProject Dev tmp >>= \case
       Left e -> error (show (pfDiagnostics e))

@@ -193,7 +193,7 @@ describe('serve.mjs and the real paths of the files', () => {
 });
 
 describe('png.mjs', () => {
-  const read = async (n) => decode(await readFile(`${ROOT}modules/golem-driver/test/fixtures/figures/images/${n}.png`));
+  const read = async (n) => decode(await readFile(`${ROOT}examples/driver/figures/images/${n}.png`));
   const alpha = (img) => [...Array(img.width * img.height).keys()].map((i) => img.rgba[i * 4 + 3]);
   test('tRNS of a palette of 2 bits', async () => {
     const img = await read('trns-palette');

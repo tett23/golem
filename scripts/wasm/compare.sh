@@ -75,7 +75,7 @@ esac
 sha() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
-JA=$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf
+JA=$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf
 # broken-cmap breaks the two bytes at 30205 of this font, the entryCount of
 # its format 6 cmap subtable; another font would be broken elsewhere
 JA_SHA=2c9a12dbd4f2408c4610c7ee84a108b62d7236c3775baed618c64d9cb44b2f04
@@ -93,27 +93,27 @@ copy() { # FIXTURE NAME: a copy of a folder, without build/
   rm -rf "$WORK/in/$2/build"
 }
 mkdir -p "$WORK/in"
-copy "$ROOT/modules/golem-driver/test/fixtures/kanikosen" kanikosen
+copy "$ROOT/examples/driver/kanikosen" kanikosen
 copy "$ROOT/scripts/determinism" determinism
 rm -f "$WORK/in/determinism/hashes.txt" "$WORK/in/determinism/pdf-style.toml"
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/in/determinism/style.toml"
 fonts "$WORK/in/determinism"
-copy "$ROOT/modules/golem-driver/test/fixtures/sample" pdf
+copy "$ROOT/examples/driver/sample" pdf
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/in/pdf/style.toml"
 fonts "$WORK/in/pdf"
 for book in complex-vertical complex-horizontal; do
-  copy "$ROOT/modules/golem-driver/test/fixtures/$book" "$book"
+  copy "$ROOT/examples/driver/$book" "$book"
   fonts "$WORK/in/$book"
 done
-copy "$ROOT/modules/golem-driver/test/fixtures/kanikosen" broken-style
+copy "$ROOT/examples/driver/kanikosen" broken-style
 printf '\n[page\nsize = \n' >>"$WORK/in/broken-style/style.toml"
-copy "$ROOT/modules/golem-driver/test/fixtures/kanikosen" missing-font
+copy "$ROOT/examples/driver/kanikosen" missing-font
 rm "$WORK/in/missing-font/fonts/NotoSerifJP-Regular.otf"
-copy "$ROOT/modules/golem-driver/test/fixtures/kanikosen" broken-cmap
+copy "$ROOT/examples/driver/kanikosen" broken-cmap
 printf '\377\377' | dd of="$WORK/in/broken-cmap/fonts/NotoSerifJP-Regular.otf" bs=1 seek=30205 conv=notrunc 2>/dev/null
 # the inputs of the int-width fixture (docs/adr/0247 section 7): the book
 # as it is, and five with one figure or one printing in its place
-IW=$ROOT/modules/golem-driver/test/fixtures/int-width
+IW=$ROOT/examples/driver/int-width
 copy "$IW" int-width
 fonts "$WORK/in/int-width"
 figure_book() { # NAME IMAGE: the fixture with only one figure, IMAGE (with the SVG for the web)

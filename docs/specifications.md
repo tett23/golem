@@ -2150,6 +2150,12 @@ EPUB は zip のファイル全体のバイト列を比べる（[Golem ADR 0361]
 意図して出力を変えるプルリクエストは、同じプルリクエストで `hashes.txt` を書き直す。
 `VERSION` を上げると PDF の Producer とインスタンス ID が変わるので、リリースのプルリクエストも書き直す。
 
+### 組版の見本
+
+golem-driver のテストに使う Golem プロジェクトは、`examples/driver/` に置く。
+各ディレクトリを `manifest.toml` から開くための準備は、[見本の案内](../examples/driver/README.md) に書く。
+単体の図版やフォントなど、プロジェクトを構成しない資材は、`modules/golem-driver/test/fixtures/` に置く（[root ADR 0578](adr/0578-publish-driver-workspaces-under-examples.md)）。
+
 ### 見た目の回帰テスト
 
 一覧はハッシュなので、出力が変わったことは分かるが、どう変わったかは分からない。
@@ -5954,7 +5960,7 @@ HTML のターゲットは、ライセンスの文書を、元のファイルの
 EPUB は、ライセンスの文書を、元のファイルの名前のままコンテナの `OEBPS/fonts/` に入れ、`package.opf` の manifest に挙げる。
 manifest の型は、拡張子が `.md`（大文字と小文字を区別しない）なら `text/markdown`、それ以外（拡張子がないものを含む）は `text/plain` とする。
 ライセンスの文書の型は、ほかのファイルの型を決める拡張子の表ではなく、この規則で決める。
-どの文書からも参照しないが、manifest に挙げた EPUB が epubcheck 5.4.0 を通ることを、CI で確かめる（`modules/golem-driver/test/fixtures/font-licenses`）。
+どの文書からも参照しないが、manifest に挙げた EPUB が epubcheck 5.4.0 を通ることを、CI で確かめる（`examples/driver/font-licenses`）。
 
 フォントとライセンスの文書は、どちらも `fonts/<ファイル名>` に写すので、二つのファイルが同じ出力の名前になりうる。
 同じ出力の名前になるファイルの中身のバイト列が同じなら、一つだけ写す（二つの役割が同じ文書を指すときや、二つのフォルダの同じ中身の `OFL.txt` など）。
@@ -10134,7 +10140,7 @@ tree-sitter の文法は Golem の構文解析が受け付ける原稿を受け�
 - `tree-sitter test` の構文木と色付けのテストが通る。
 - vscode-tmgrammar-test の形式で書いた見本 `tools/editors/test/sample.gm` と `sample.emet` のスコープが期待どおりである。
 - 同じ見本の同じ要素が、二つの形式で同じ分類になる。
-- `modules/golem-driver/test/fixtures/`、`manual/`、`manual-dev/` のすべての `.gm` と `.emet` を、tree-sitter が誤りなく読める。
+- `examples/driver/`、`manual/`、`manual-dev/` のすべての `.gm` と `.emet` を、tree-sitter が誤りなく読める。
 
 テストの道具（tree-sitter-cli 0.27.2 と vscode-tmgrammar-test 0.1.3）は `tools/editors/package.json` と `package-lock.json` で固定し、tree-sitter-cli が取る実行ファイルの SHA-256 を `tools/editors/tree-sitter-cli.sha256` で照合する。
 
@@ -13158,7 +13164,7 @@ CI の `build` ジョブは、テストの後に `scripts/manual/build.sh` で�
 そのため、二つのアーキテクチャの diagnostics と終了コードも比べることになる。
 マニュアルは、diagnostic を一つでも出せば `scripts/manual/build.sh` が失敗にするので、diagnostics の比較の対象にしない（[ADR 0071](adr/0071-determinism-check-compares-diagnostics.md)）。
 
-決定性の検査の入力には、機能を組み合わせた二冊（`modules/golem-driver/test/fixtures/complex-vertical` と `complex-horizontal`）を四つのターゲットで組んだものも含む（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）。
+決定性の検査の入力には、機能を組み合わせた二冊（`examples/driver/complex-vertical` と `complex-horizontal`）を四つのターゲットで組んだものも含む（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）。
 二冊は、縦組みの一段の本と横組みの二段の本である。
 どちらも、ルビ、圏点、注、図版、表、コードブロック、罫線を持つ段落と見出し、目次、索引、参考文献、Emet の関数とフィルタを組み合わせる。
 二冊の PDF と EPUB は、golem-driver の出力のゴールデン（`OutputGoldenSpec`）も固定し、どのターゲットでも diagnostic を出さないことを確かめる。

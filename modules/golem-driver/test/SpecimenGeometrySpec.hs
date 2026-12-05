@@ -120,18 +120,18 @@ data Input = Input {inputName :: String, inputDir :: FilePath, inputFonts :: [(F
 
 -- | The fonts of the specimens and the complex books, as fonts/ja.otf and fonts/latin.otf.
 jaLatin :: [(FilePath, FilePath)]
-jaLatin = [("ja.otf", "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"), ("latin.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")]
+jaLatin = [("ja.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"), ("latin.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")]
 
 specimensHorizontal, specimensVertical, complexVertical, elementsOfStyle :: Input
 specimensHorizontal = Input "specimens-horizontal" "specimens/horizontal" jaLatin
 specimensVertical = Input "specimens-vertical" "specimens/vertical" jaLatin
 complexVertical = Input "complex-vertical" "complex-vertical" jaLatin
-elementsOfStyle = Input "pd-elements-of-style" "pd/elements-of-style" [("SourceSerifVariable-Roman.ttf", "test/fixtures/tempest/fonts/SourceSerifVariable-Roman.ttf")]
+elementsOfStyle = Input "pd-elements-of-style" "pd/elements-of-style" [("SourceSerifVariable-Roman.ttf", "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf")]
 
 -- | A copy of an input in a temporary directory, with its fonts.
 withInput :: Input -> (FilePath -> IO a) -> IO a
 withInput input act = withSystemTempDirectory "golem-specimen" $ \tmp -> do
-  copyTree ("test/fixtures" </> inputDir input) tmp
+  copyTree ("../../examples/driver" </> inputDir input) tmp
   createDirectoryIfMissing True (tmp </> "fonts")
   forM_ (inputFonts input) $ \(to, from) -> copyFile from (tmp </> "fonts" </> to)
   act tmp

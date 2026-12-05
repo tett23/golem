@@ -1,4 +1,4 @@
-{- | The sample library of .emet functions (test/fixtures/emet-samples):
+{- | The sample library of .emet functions (../../examples/driver/emet-samples):
 twenty functions an editor or an operator of a Japanese book would write,
 of every kind. The book builds without diagnostics, its plain text shows
 what each function gives, and the IR has what the text does not show.
@@ -78,7 +78,7 @@ emetSamplesTests =
 
 withSamples :: (FilePath -> IO a) -> IO a
 withSamples k = withSystemTempDirectory "golem-emet-samples" $ \tmp -> do
-  copyTree "test/fixtures/emet-samples" tmp
+  copyTree "../../examples/driver/emet-samples" tmp
   k tmp
 
 -- | The lines of the plain text of each chapter, set horizontally.

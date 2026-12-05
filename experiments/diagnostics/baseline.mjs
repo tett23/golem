@@ -18,7 +18,7 @@ const bin = process.env.GOLEM_BIN;
 assert.ok(bin && path.isAbsolute(bin), "absolute GOLEM_BIN required");
 const root = mkdtempSync(path.join(tmpdir(), "golem-diagnostic-probe-"));
 const write = (file, s) => writeFileSync(path.join(root, file), s);
-const fixture = "modules/golem-driver/test/fixtures/sample";
+const fixture = "examples/driver/sample";
 const manifest =
 	readFileSync(fixture + "/manifest.toml", "utf8").replace(
 		/^chapters = .*/,
@@ -260,13 +260,13 @@ try {
 	}
 	write("manifest.toml", manifest);
 	const chart = readFileSync(
-		"modules/golem-driver/test/fixtures/figures/images/chart.pdf",
+		"examples/driver/figures/images/chart.pdf",
 	);
 	const trailer = Buffer.from("trailer\n<<");
 	const offset = chart.indexOf(trailer);
 	assert.ok(offset >= 0);
 	cpSync(
-		"modules/golem-driver/test/fixtures/figures/images/gray.png",
+		"examples/driver/figures/images/gray.png",
 		root + "/fallback.png",
 	);
 	for (const [kind, bytes, page] of [

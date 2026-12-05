@@ -73,7 +73,7 @@ main = withSystemTempDirectory "golem-number-text-dispatch" $ \tmp -> do
   TIO.writeFile (tmp </> "style.toml") $ T.replace "binding = \"left\"" (if writing == "vertical" then "binding = \"right\"" else "binding = \"left\"") $ T.replace "writing-mode = \"horizontal\"" ("writing-mode = \"" <> writing <> "\"") $ T.replace "alignment = \"free\"" ("alignment = \"" <> alignment <> "\"") "[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = 20\nline-pitch = \"15pt\"\ncolumns = 1\nalignment = \"free\"\nposition = { top = \"18mm\", gutter = \"20mm\" }\n[fonts.body]\nja = \"NotoSerifJP-Regular.otf\"\n"
   TIO.appendFile (tmp </> "style.toml") "[color.swatches]\npale = { cmyk = [0,0,0,6] }\n[paragraph-styles.body]\npage-break = \"page\"\nkeep-with-next = 2\n[paragraph-styles.boxed]\nbackground = \"pale\"\npadding = \"2pt\"\n"
   TIO.writeFile (tmp </> "a.gm") "検証用の段落です。\n\n@style boxed\n別の段落です。\n"
-  copyFile "modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
+  copyFile "examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "NotoSerifJP-Regular.otf")
   evaluateProject Dev tmp >>= \case
     Left e -> error (show (pfDiagnostics e))
     Right e -> case (evBook e, pageGeometry (FileId 0) False (evStyle e)) of

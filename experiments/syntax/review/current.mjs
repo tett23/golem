@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {declaration} from './review.mjs';
 import assert from 'node:assert/strict';
 const binary=fs.realpathSync(process.argv[2]);
-const sample='modules/golem-driver/test/fixtures/sample';
+const sample='examples/driver/sample';
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'golem-road-syntax-'));
 function check(style,source,command='check',rules='') {
   const page='[page]\nsize="A5"\n';
@@ -24,7 +24,7 @@ function check(style,source,command='check',rules='') {
 }
 try {
   fs.cpSync(sample,folder,{recursive:true});
-  fs.copyFileSync('modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf',path.join(folder,'body.otf'));
+  fs.copyFileSync('examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf',path.join(folder,'body.otf'));
   const manifest=fs.readFileSync(path.join(folder,'manifest.toml'),'utf8').replace(/^chapters = .*/m,'chapters = ["front.gm"]');
   fs.writeFileSync(path.join(folder,'manifest.toml'),manifest);
   fs.writeFileSync(path.join(folder,'a.txt'),'one\ntwo\nthree\n');

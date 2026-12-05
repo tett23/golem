@@ -38,7 +38,7 @@ try {
 		path.join(project, "manifest.toml"),
 		fs
 			.readFileSync(
-				"modules/golem-driver/test/fixtures/sample/manifest.toml",
+				"examples/driver/sample/manifest.toml",
 				"utf8",
 			)
 			.replace(/^chapters = .*/, 'chapters = ["chapters/a.gm"]'),

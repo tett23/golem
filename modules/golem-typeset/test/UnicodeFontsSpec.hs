@@ -68,7 +68,7 @@ fontsWith otherFiles rules = do
   let fid = FileId 0
   style <- either (assertFailure . show) pure (parseStyle fid ("[fonts.body]\nja = 'body.otf'\n" <> rules <> "\n"))
   let fixtures =
-        [ ("body.otf", "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+        [ ("body.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
           ("sans.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf"),
           ("serif.ttf", "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf")
         ]

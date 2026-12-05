@@ -42,7 +42,7 @@ upToThree :: [Text]
 upToThree = [""] <> pieces <> [a <> b | a <- pieces, b <- pieces] <> [a <> b <> c | a <- pieces, b <- pieces, c <- pieces]
 
 fixtures :: FilePath
-fixtures = "../golem-driver/test/fixtures"
+fixtures = "../../examples/driver"
 
 -- | The Golem sources of the sample project and of the two books.
 sources :: IO [FilePath]

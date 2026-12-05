@@ -36,7 +36,7 @@ function build(bin, styleTail, rules = "", flags = [], target = "text") {
   const cwd = mkdtempSync(join(tmpdir(), "style-format-release-"));
   try {
     writeFileSync(join(cwd, "manifest.toml"), manifest + rules);
-    const fixture = new URL("../../modules/golem-driver/test/fixtures/tempest/", import.meta.url);
+    const fixture = new URL("../../examples/driver/tempest/", import.meta.url);
     copyFileSync(new URL("style.toml", fixture), join(cwd, "style.toml"));
     const style = readFileSync(join(cwd, "style.toml"), "utf8") + styleTail;
     writeFileSync(join(cwd, "style.toml"), style);

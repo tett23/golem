@@ -67,9 +67,9 @@ none, and its style and manifest replaced by the files given.
 -}
 fixtureStructure :: FilePath -> Maybe FilePath -> Maybe FilePath -> IO T.Text
 fixtureStructure name style manifest = withSystemTempDirectory "golem-structure" $ \tmp -> do
-  copyTree ("test/fixtures/" <> name) tmp
+  copyTree ("../../examples/driver/" <> name) tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   -- a style of the fixture, or the page of the PDF of the sample (OutputGoldenSpec) with the fonts for code
   case style of
@@ -110,9 +110,9 @@ golden checked and written by hand.
 -}
 fixtureLeafTexts :: FilePath -> IO ([T.Text], [T.Text])
 fixtureLeafTexts name = withSystemTempDirectory "golem-structure" $ \tmp -> do
-  copyTree ("test/fixtures/" <> name) tmp
+  copyTree ("../../examples/driver/" <> name) tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   pdf <- builtPdf (defaultOptions tmp) >>= either (\ds -> assertFailure (show (map diagCode ds)) >> pure "") pure
   expected <- T.lines . TE.decodeUtf8 <$> BS.readFile ("test/golden/leaf-texts-" <> name <> ".txt")
@@ -355,15 +355,15 @@ withoutNotes e = e {seKids = [k' | k <- seKids e, Just k' <- [keep k]]}
 orphanMessage :: Int -> T.Text
 orphanMessage n = "構造の木にない内容を描きました（" <> T.pack (show n) <> " か所）。Golem の誤りです。この入力を添えて報告してください"
 
-{- | The fixtures of test/fixtures that are books, but the public-domain
+{- | The fixtures of ../../examples/driver that are books, but the public-domain
 books (BuildSpec builds them) and epub-forms, whose sample plugin is
 loaded from a cache that only golem-driver-global-test can point
 XDG_CACHE_HOME at (docs/adr ADR 0232); that suite builds it.
 -}
 fixtureBooks :: IO [FilePath]
 fixtureBooks = do
-  names <- listDirectory "test/fixtures"
-  filterM (\n -> doesFileExist ("test/fixtures" </> n </> "manifest.toml")) (filter (`notElem` ["pd", "epub-forms"]) names)
+  names <- listDirectory "../../examples/driver"
+  filterM (\n -> doesFileExist ("../../examples/driver" </> n </> "manifest.toml")) (filter (`notElem` ["pd", "epub-forms"]) names)
 
 orphanTests :: [TestTree]
 orphanTests =
@@ -420,9 +420,9 @@ books (docs/adr ADR 0232, I9).
 -}
 prepareFixtureBook :: FilePath -> FilePath -> IO ()
 prepareFixtureBook name tmp = do
-  copyTree ("test/fixtures" </> name) tmp
+  copyTree ("../../examples/driver" </> name) tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   if name == "sample"
     then do

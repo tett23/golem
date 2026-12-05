@@ -20,7 +20,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 kanikosenFixture :: FilePath
-kanikosenFixture = "test/fixtures/kanikosen"
+kanikosenFixture = "../../examples/driver/kanikosen"
 
 {- | Every file under a folder, by its path from the folder with @/@, as
 the table of 'buildPdfInMemory' takes them; build/ is left out.
@@ -43,7 +43,7 @@ filesOf root = Map.fromList <$> go ""
 copyFonts :: FilePath -> IO ()
 copyFonts tmp = do
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
 
 -- | The PDF build/pdf has after a build, if any.
@@ -87,9 +87,9 @@ CSL-JSON file: figures, a table and a bibliography read from the table.
 -}
 assetsProject :: FilePath -> IO ()
 assetsProject tmp = do
-  copyTree "test/fixtures/figures" tmp
+  copyTree "../../examples/driver/figures" tmp
   copyFonts tmp
-  BS.readFile "test/fixtures/bibliographies/refs.json" >>= BS.writeFile (tmp </> "refs.json")
+  BS.readFile "../../examples/driver/bibliographies/refs.json" >>= BS.writeFile (tmp </> "refs.json")
   BS.writeFile (tmp </> "data.csv") (TE.encodeUtf8 "名前,数\n蟹,1\n工船,2\n")
   m <- BS.readFile (tmp </> "manifest.toml")
   BS.writeFile (tmp </> "manifest.toml") ("bibliography = [\"refs.json\"]\n" <> m)

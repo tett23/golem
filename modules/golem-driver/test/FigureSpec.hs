@@ -273,7 +273,7 @@ pdfFigureTests =
       codes @?= [DiagnosticCode "G08106"]
       written @?= False,
     testCase "Golem ADR 0331 I1: qpdf-encrypted PDF is G08105" $ do
-      encrypted <- BS.readFile "test/fixtures/figures/images/chart-encrypted.pdf"
+      encrypted <- BS.readFile "../../examples/driver/figures/images/chart-encrypted.pdf"
       (codes, written) <- buildIn Dev [TargetPdf] "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", encrypted), ("images/f.png", png False)]
       codes @?= [DiagnosticCode "G08105"]
       written @?= False,
