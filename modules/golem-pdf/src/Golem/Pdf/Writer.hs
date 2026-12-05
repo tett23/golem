@@ -468,8 +468,12 @@ ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
 marks writes nothing. The tag of each leaf is the type of its element.
 -}
-pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
-pageStream fontNames imageNames formNames tagOf shadingNames carrier contents =
+pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
+pageStream fontNames imageNames formNames tagOf shadingNames =
+  pageStreamWithCarrier fontNames imageNames formNames tagOf shadingNames Map.empty
+
+pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
+pageStreamWithCarrier fontNames imageNames formNames tagOf shadingNames carrier contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
@@ -600,11 +604,14 @@ markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
         case Map.lookup t carrier of
           Nothing -> mconcat (map mark (outlineSpans ms))
           Just (f, code) ->
-            let drawText = "q BT /Outline" <> B.intDec f <> " 1 Tf 3 Tr" <> nl
-                  <> num (2 * w) <> " 0 0 " <> num h <> sp <> num x <> sp <> num y
-                  <> " Tm <" <> hex4 (fromIntegral code) <> "> Tj" <> nl <> "ET Q" <> nl
-             in "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl
-                  <> drawText <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
+            let size = max 1 h
+                scale = 200 * unSp w % unSp size
+                drawText =
+                  "BT /Outline" <> B.intDec f <> sp <> num size <> " Tf " <> ratio scale <> " Tz 3 Tr" <> nl
+                    <> "1 0 0 1 " <> num x <> sp <> num y
+                    <> " Tm <" <> hex4 (fromIntegral code) <> "> Tj" <> nl <> "ET" <> nl
+             in "q" <> nl <> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl
+                  <> drawText <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl <> "Q" <> nl
       ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
       Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
@@ -844,7 +851,7 @@ documentObjectsWithImages strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStream fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades) <- pagesWithShadings]
+      streams = [pageStreamWithCarrier fontNames imageNamesByRef formNames tagOf shades carrier (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
