@@ -405,7 +405,7 @@ noticeTests =
         codes (nDiagnostics checked) @?= []
         codes (nDiagnostics built) @?= ["G08008"]
         withSystemTempDirectory "golem-book-code-font" $ \tmp -> do
-          forM_ (noticeProject "" "```\ntext\n```\n") $ \(path, bytes) -> BS.writeFile (tmp </> path) bytes
+          writeFiles tmp (noticeProject "" "```\ntext\n```\n")
           preflightResult <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
           codes (prDiagnostics preflightResult) @?= ["G08008"],
       testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
