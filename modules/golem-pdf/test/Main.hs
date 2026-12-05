@@ -55,7 +55,7 @@ main = do
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 contentStream :: Map.Map FontRef Int -> Map.Map ImageRef Int -> [Mark] -> ByteString
-contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markBuilder fontNames imageNames Map.empty)
+contentStream fontNames imageNames = BL.toStrict . B.toLazyByteString . foldMap (markBuilder fontNames imageNames Map.empty Map.empty)
 
 page :: [Mark] -> Page
 page m = Page a4 a4 a4 [Tagged (LeafId [0]) m] []
@@ -857,7 +857,7 @@ conformanceTests tinyJpeg =
       assertBool "xref" (xrefConsistent (writePdf (sample tinyJpeg) {docPdfUa = Just PdfUa1})),
     testCase "tagged content is /<type> << /MCID n >> BDC ... EMC, from 0 on each page in the order of the stream; artifacts carry their type" $ do
       let glyph = GlyphRun (FontRef 7) 65536 [(1, 0, 0)]
-          (stream, leaves) = pageStream (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
+          (stream, leaves) = pageStream (Map.fromList [(FontRef 7, 1)]) Map.empty Map.empty (\(LeafId l) -> if l == [1] then "H1" else "P") Map.empty [Tagged (LeafId [1]) [glyph], Artifact Pagination [Rule (Rect 0 0 65536 65536)], Moved (MoveBy 65536 0) [Tagged (LeafId [2]) [glyph], Artifact Layout [glyph]], Tagged (LeafId [3]) []]
       leaves @?= [LeafId [1], LeafId [2]]
       stream
         @?= BS.concat

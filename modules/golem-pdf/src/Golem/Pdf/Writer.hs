@@ -460,16 +460,12 @@ ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
 marks writes nothing. The tag of each leaf is the type of its element.
 -}
-pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> [Content] -> (ByteString, [LeafId])
-pageStream fontNames imageNames formNames tagOf contents =
-  pageStreamWithShadings fontNames imageNames formNames tagOf (gradientNames (concatMap markGradients (concatMap contentMarks contents))) contents
-
-pageStreamWithShadings :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStreamWithShadings fontNames imageNames formNames tagOf shadingNames contents =
+pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
+pageStream fontNames imageNames formNames tagOf shadingNames contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markBuilderWithShadings fontNames imageNames formNames shadingNames)
+    marks = mconcat . map (markBuilder fontNames imageNames formNames shadingNames)
     nl = B.char7 '\n'
     go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
     one ls = \case
@@ -487,12 +483,8 @@ pageStreamWithShadings fontNames imageNames formNames tagOf shadingNames content
          in (ls', open <> inner <> "Q" <> nl)
 
 -- | The operators of a mark.
-markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Mark -> B.Builder
-markBuilder fontNames imageNames formNames m =
-  markBuilderWithShadings fontNames imageNames formNames (gradientNames (markGradients m)) m
-
-markBuilderWithShadings :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
-markBuilderWithShadings fontNames imageNames formNames shadingNames = mark
+markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
+markBuilder fontNames imageNames formNames shadingNames = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -784,7 +776,7 @@ documentObjectsWithImages strategy imageDigests input =
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
       pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
-      streams = [pageStreamWithShadings fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
+      streams = [pageStream fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
