@@ -2,13 +2,13 @@
 
 @set tidalModel = 571
 
-@style series
+@style :series
 BENTHIC SURVEY / 01
 
-@style display
+@style :display
 Tidal Archive
 
 @gallery.tidal-archive [= tidalModel] "Layered green and ochre contours of an ocean current beneath a vermilion sun."
 
-@style legend
+@style :legend
 MODEL [= tidalModel] / 36 CONTOURS / SOLID INKS

@@ -7,39 +7,39 @@ tidalArchive seed alt =
 
 pub block meridian :: String -> Layout.Drawing
 meridian alt =
-  plate alt (background "ink-ffffff" : List.map meridianLine (List.range 0 72))
+  plate alt (background (:ink-ffffff) : List.map meridianLine (List.range 0 72))
 
 pub block equinox :: String -> Layout.Drawing
 equinox alt =
-  plate alt ([background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
+  plate alt ([background (:ink-2d192e)] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
 
 pub block "dune-memory" duneMemory :: String -> Layout.Drawing
 duneMemory alt =
-  plate alt ([background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
+  plate alt ([background (:ink-f2dec0)] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
 
 pub block "intertidal-cells" intertidalCells :: String -> Layout.Drawing
 intertidalCells alt =
-  plate alt (background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47))
+  plate alt (background (:ink-e7a5a4) : List.map (cell edition) (List.range 0 47))
 
 pub block "red-shift" redShift :: String -> Layout.Drawing
 redShift alt =
-  plate alt ([background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
+  plate alt ([background (:ink-a52435)] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
 
 pub block "petal-relay" petalRelay :: String -> Layout.Drawing
 petalRelay alt =
-  plate alt ([background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay)
+  plate alt ([background (:ink-0b253a)] ++ List.map petal (List.range 0 23) ++ relay)
 
 pub block "night-transit" nightTransit :: String -> Layout.Drawing
 nightTransit alt =
-  plate alt ([background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
+  plate alt ([background (:ink-14243e)] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
 
 pub block "ledger-of-rain" ledgerOfRain :: String -> Layout.Drawing
 ledgerOfRain alt =
-  plate alt (background "ink-e1e9da" : List.map (rain edition) (List.range 0 150))
+  plate alt (background (:ink-e1e9da) : List.map (rain edition) (List.range 0 150))
 
 pub block "offset-quarry" offsetQuarry :: String -> Layout.Drawing
 offsetQuarry alt =
-  plate alt (background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47))
+  plate alt (background (:ink-e4d2ab) : List.map (quarry edition) (List.range 0 47))
 
 edition :: Int
 edition = 571
@@ -47,51 +47,51 @@ edition = 571
 noise :: Int -> Int -> Int -> Int
 noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997
 
-choose :: Int -> List String -> String
+choose :: Int -> List Symbol -> Symbol
 choose index colors = case String.toNat (String.fromInt index) of {
   Just n -> colorAt (n % List.length colors) colors
-  Nothing -> "ink-000000"
+  Nothing -> (:ink-000000)
 }
 
-colorAt :: Nat -> List String -> String
+colorAt :: Nat -> List Symbol -> Symbol
 colorAt n colors = case List.at n colors of {
   Just color -> color
-  Nothing -> "ink-000000"
+  Nothing -> (:ink-000000)
 }
 
 -- 02: a fine-line, black-only survey of a bent surface on white paper.
 meridianLine :: Int -> Layout.Item
 meridianLine n =
-  line "ink-000000" 0.64 [m 59 (116 + 6 * n),
+  line (:ink-000000) 0.64 [m 59 (116 + 6 * n),
      c (130 + n) (54 + 3 * n) (224 - n) (109 + 2 * n) (303 + div n 4) (215 + 3 * n),
      c (382 + n) (315 + 4 * n) (434 - div n 2) (527 - 3 * n) 541 (561 - 6 * n)]
 
 -- 03: rays of uneven length leave a ring around a solid eclipsed core.
 orbits :: List Layout.Item
 orbits =
-  [ring "ink-b86a78" 1 300 345 258, ring "ink-84506d" 0.8 300 345 243,
-   ring "ink-6d4762" 0.8 300 345 186]
+  [ring (:ink-b86a78) 1 300 345 258, ring (:ink-84506d) 0.8 300 345 243,
+   ring (:ink-6d4762) 0.8 300 345 186]
 
 needle :: Int -> Int -> Layout.Item
 needle seed n =
   turn (div (n * 360) 96) 300 345 [
-    line (choose n ["ink-f2c674", "ink-e4898b", "ink-9d799d", "ink-d56770"]) 2.1 [m 300 (155 + noise seed n 2 % 56), l 300 (95 + noise seed n 3 % 50)]]
+    line (choose n [(:ink-f2c674), (:ink-e4898b), (:ink-9d799d), (:ink-d56770)]) 2.1 [m 300 (155 + noise seed n 2 % 56), l 300 (95 + noise seed n 3 % 50)]]
 
 eclipse :: List Layout.Item
 eclipse =
-  [disc "ink-e9a871" 300 345 90, disc "ink-562e44" 279 327 73,
-   ring "ink-f2c674" 1 300 345 113, ring "ink-ba687b" 1 300 345 126]
+  [disc (:ink-e9a871) 300 345 90, disc (:ink-562e44) 279 327 73,
+   ring (:ink-f2c674) 1 300 345 113, ring (:ink-ba687b) 1 300 345 126]
 
 -- 04: irregular horizons in flat, opaque bands.
 duneSun :: List Layout.Item
 duneSun =
-  [disc "ink-dd6947" 351 205 93, disc "ink-e9ad74" 351 205 78,
-   line "ink-f2dec0" 1.7 [m 261 195, l 441 195, m 258 210, l 443 210,
+  [disc (:ink-dd6947) 351 205 93, disc (:ink-e9ad74) 351 205 78,
+   line (:ink-f2dec0) 1.7 [m 261 195, l 441 195, m 258 210, l 443 210,
      m 261 226, l 441 226, m 266 242, l 436 242, m 275 258, l 427 258]]
 
 dune :: Int -> Int -> Layout.Item
 dune seed n =
-  filled (choose n ["ink-7b4c53", "ink-ad6163", "ink-d57f64", "ink-e39b72", "ink-f0ba82", "ink-d8a786"]) [m 0 (282 + n * 29),
+  filled (choose n [(:ink-7b4c53), (:ink-ad6163), (:ink-d57f64), (:ink-e39b72), (:ink-f0ba82), (:ink-d8a786)]) [m 0 (282 + n * 29),
      c 130 (223 + n * 27 + noise seed n 2 % 41) 188 (393 + n * 19 + noise seed n 3 % 30) 300 (332 + n * 25),
      c 423 (276 + n * 29) 513 (228 + n * 29 + noise seed n 4 % 48) 600 (327 + n * 26),
      l 600 690, l 0 690, Layout.ClosePath]
@@ -103,58 +103,58 @@ cell seed n =
 
 tile :: Int -> List Layout.Item
 tile sample =
-  [box (sample % 3 == 0 ? "ink-c87177" : "ink-efb8af") 1 1 80 80,
-   line "ink-45315c" 10 [m 0 41, c 23 41 41 23 41 0, m 82 41, c 59 41 41 59 41 82],
-   disc "ink-f6d17c" 64 17 5]
+  [box (sample % 3 == 0 ? (:ink-c87177) : (:ink-efb8af)) 1 1 80 80,
+   line (:ink-45315c) 10 [m 0 41, c 23 41 41 23 41 0, m 82 41, c 59 41 41 59 41 82],
+   disc (:ink-f6d17c) 64 17 5]
 
 -- 06: three tints stream through a narrow waist at different offsets.
 shift :: Int -> Int -> Layout.Item
 shift seed n =
-  line (choose n ["ink-f2a178", "ink-e57e63", "ink-f8d19b", "ink-cd5661"]) (n % 8 == 0 ? 2.3 : 1) [m (15 + n * 12) 78,
+  line (choose n [(:ink-f2a178), (:ink-e57e63), (:ink-f8d19b), (:ink-cd5661)]) (n % 8 == 0 ? 2.3 : 1) [m (15 + n * 12) 78,
      c (44 + n * 11) (220 + noise seed n 2 % 31) (556 - n * 10) (265 + n % 19) (489 - n * 8) 345,
      c (426 - n * 6) (437 - n % 21) (87 + n * 11) (381 + noise seed n 4 % 44) (34 + n * 11) 612]
 
 shiftCore :: List Layout.Item
 shiftCore =
-  [ring "ink-f2b58a" 1 304 346 50, ring "ink-f2b58a" 0.75 304 346 58,
-   disc "ink-a52435" 304 346 45, disc "ink-eba775" 304 346 7]
+  [ring (:ink-f2b58a) 1 304 346 50, ring (:ink-f2b58a) 0.75 304 346 58,
+   disc (:ink-a52435) 304 346 45, disc (:ink-eba775) 304 346 7]
 
 -- 07: narrow lobes meet at an off-center hub.
 petal :: Int -> Layout.Item
 petal n =
   turn (n * 15) 299 345 [
-    line (choose n ["ink-76bbcc", "ink-a6d9bb", "ink-30759c", "ink-4d9eab"]) 1.25 [
+    line (choose n [(:ink-76bbcc), (:ink-a6d9bb), (:ink-30759c), (:ink-4d9eab)]) 1.25 [
       m 299 345, c 239 273 218 (91 + n % 6 * 8) 321 86, c 372 116 363 273 299 345, Layout.ClosePath]]
 
 relay :: List Layout.Item
 relay =
-  [ring "ink-669abf" 1 299 345 262, ring "ink-4f7d9e" 0.7 299 345 276,
-   disc "ink-0b253a" 299 345 34, ring "ink-a6d9bb" 1.5 299 345 27, disc "ink-a6d9bb" 299 345 4]
+  [ring (:ink-669abf) 1 299 345 262, ring (:ink-4f7d9e) 0.7 299 345 276,
+   disc (:ink-0b253a) 299 345 34, ring (:ink-a6d9bb) 1.5 299 345 27, disc (:ink-a6d9bb) 299 345 4]
 
 -- 08: city blocks give way to thick transit routes and hollow transfer markers.
 cityBlock :: Int -> Int -> Layout.Item
 cityBlock seed n =
-  (box (choose (noise seed n 1) ["ink-293c59", "ink-304861", "ink-263752", "ink-3c5369"])
+  (box (choose (noise seed n 1) [(:ink-293c59), (:ink-304861), (:ink-263752), (:ink-3c5369)])
     (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + noise seed n 2 % 17) (18 + noise seed n 3 % 14))
 
 trainRoutes :: List Layout.Item
 trainRoutes =
-  [line "ink-f29a7b" 5 [m 66 584, l 144 584, l 213 515, l 213 434, l 280 367, l 425 367, l 501 291, l 501 96],
-   line "ink-b9dcc7" 5 [m 93 91, l 93 209, l 198 314, l 347 314, l 413 248, l 552 248],
-   line "ink-7db8e0" 5 [m 73 415, l 213 415, l 314 314, l 314 167, l 357 124, l 486 124],
-   line "ink-ead28d" 5 [m 96 537, l 211 537, l 280 468, l 280 367, l 347 300, l 347 208, l 470 85]]
+  [line (:ink-f29a7b) 5 [m 66 584, l 144 584, l 213 515, l 213 434, l 280 367, l 425 367, l 501 291, l 501 96],
+   line (:ink-b9dcc7) 5 [m 93 91, l 93 209, l 198 314, l 347 314, l 413 248, l 552 248],
+   line (:ink-7db8e0) 5 [m 73 415, l 213 415, l 314 314, l 314 167, l 357 124, l 486 124],
+   line (:ink-ead28d) 5 [m 96 537, l 211 537, l 280 468, l 280 367, l 347 300, l 347 208, l 470 85]]
     ++ stop 213 415 ++ stop 280 367 ++ stop 314 314 ++ stop 347 314 ++ stop 501 248 ++ stop 211 537
 
 stop :: Int -> Int -> List Layout.Item
-stop x y = [disc "ink-eff2d7" x y 8, disc "ink-14243e" x y 4]
+stop x y = [disc (:ink-eff2d7) x y 8, disc (:ink-14243e) x y 4]
 
 -- 09: the atmosphere counts the fall of each drop as a long measure or a dot.
 rain :: Int -> Int -> Layout.Item
 rain seed n =
   move (30 + noise seed n 2 % 540) (39 + noise seed n 3 % 580) [
     turn 22 0 0 [
-      line (choose n ["ink-3b6d69", "ink-71977f", "ink-a2a881", "ink-b59a72"]) 1.1 [m 0 0, l 0 (6 + noise seed n 4 % 52)],
-       disc "ink-6a8980" 0 0 1]]
+      line (choose n [(:ink-3b6d69), (:ink-71977f), (:ink-a2a881), (:ink-b59a72)]) 1.1 [m 0 0, l 0 (6 + noise seed n 4 % 52)],
+       disc (:ink-6a8980) 0 0 1]]
 
 -- 10: a gridded quarry field drawn in three planes, with height from the seed.
 quarry :: Int -> Int -> Layout.Item
@@ -163,8 +163,8 @@ quarry seed n =
 
 stone :: Int -> Int -> List Layout.Item
 stone h paint =
-  [filled (choose paint ["ink-cab186", "ink-9d594a", "ink-5c7675", "ink-b38759", "ink-907c76"]) [
+  [filled (choose paint [(:ink-cab186), (:ink-9d594a), (:ink-5c7675), (:ink-b38759), (:ink-907c76)]) [
      m 0 (0 - h), l 34 (0 - h - 15), l 70 (0 - h), l 36 (15 - h), Layout.ClosePath],
-   filled "ink-443e45" [m 0 (0 - h), l 36 (15 - h), l 36 15, l 0 0, Layout.ClosePath],
-   filled (choose paint ["ink-817460", "ink-833d3a", "ink-3d595c", "ink-8b624b", "ink-70616c"]) [
+   filled (:ink-443e45) [m 0 (0 - h), l 36 (15 - h), l 36 15, l 0 0, Layout.ClosePath],
+   filled (choose paint [(:ink-817460), (:ink-833d3a), (:ink-3d595c), (:ink-8b624b), (:ink-70616c)]) [
      m 36 (15 - h), l 70 (0 - h), l 70 0, l 36 15, Layout.ClosePath]]

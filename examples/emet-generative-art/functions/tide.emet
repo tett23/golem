@@ -4,7 +4,7 @@ import "functions/shape.emet"
 
 pub tidal :: Int -> List Layout.Item
 tidal seed =
-  [background "ink-11292d"] ++ surveyGrid
+  [background (:ink-11292d)] ++ surveyGrid
     ++ List.map (grain seed) (List.range 0 129)
     ++ surveySun ++ [currentBody]
     ++ List.map (contour seed) (List.range 0 35)
@@ -16,32 +16,32 @@ sample seed index channel =
 
 surveyGrid :: List Layout.Item
 surveyGrid =
-  [line "ink-345255" 1 [m 24 24, l 576 24, l 576 666, l 24 666, Layout.ClosePath, m 24 206, l 576 206,
+  [line (:ink-345255) 1 [m 24 24, l 576 24, l 576 666, l 24 666, Layout.ClosePath, m 24 206, l 576 206,
      m 24 486, l 576 486, m 197 24, l 197 666, m 422 24, l 422 666],
-   line "ink-789687" 1 [m 24 70, l 37 70, m 24 115, l 31 115, m 24 160, l 37 160,
+   line (:ink-789687) 1 [m 24 70, l 37 70, m 24 115, l 31 115, m 24 160, l 37 160,
      m 24 250, l 31 250, m 24 295, l 37 295, m 24 340, l 31 340,
      m 24 385, l 37 385, m 24 430, l 31 430, m 24 520, l 37 520,
      m 24 565, l 31 565, m 24 610, l 37 610, m 60 24, l 60 35,
      m 106 24, l 106 30, m 152 24, l 152 35, m 244 24, l 244 30,
      m 290 24, l 290 35, m 336 24, l 336 30, m 382 24, l 382 35,
      m 474 24, l 474 30, m 520 24, l 520 35],
-   line "ink-b1aa86" 1 [m 46 50, l 64 50, m 55 41, l 55 59, m 550 630, l 568 630, m 559 621, l 559 639]]
+   line (:ink-b1aa86) 1 [m 46 50, l 64 50, m 55 41, l 55 59, m 550 630, l 568 630, m 559 621, l 559 639]]
 
 grain :: Int -> Int -> Layout.Item
 grain seed index =
-  disc (index % 9 == 0 ? "ink-adab86" : "ink-53726c") (30 + sample seed index 1 % 540) (33 + sample seed index 2 % 624) (index % 9 == 0 ? 1.4 : 0.65)
+  disc (index % 9 == 0 ? (:ink-adab86) : (:ink-53726c)) (30 + sample seed index 1 % 540) (33 + sample seed index 2 % 624) (index % 9 == 0 ? 1.4 : 0.65)
 
 surveySun :: List Layout.Item
 surveySun =
-  [disc "ink-cf6240" 437 191 76,
-   ring "ink-cf6240" 1 437 191 87,
-   ring "ink-81775d" 0.75 437 191 96,
-   line "ink-e6a177" 1.2 [m 401 118, l 507 213, m 397 135, l 508 231, m 391 151, l 495 240,
+  [disc (:ink-cf6240) 437 191 76,
+   ring (:ink-cf6240) 1 437 191 87,
+   ring (:ink-81775d) 0.75 437 191 96,
+   line (:ink-e6a177) 1.2 [m 401 118, l 507 213, m 397 135, l 508 231, m 391 151, l 495 240,
      m 388 172, l 481 252, m 386 192, l 466 260]]
 
 currentBody :: Layout.Item
 currentBody =
-  filled "ink-183b3a" [m 49 482, c 18 404 85 275 202 271, c 286 269 342 303 457 247,
+  filled (:ink-183b3a) [m 49 482, c 18 404 85 275 202 271, c 286 269 342 303 457 247,
      c 535 209 573 240 565 305, c 548 449 461 532 357 563,
      c 276 587 213 633 154 626, c 99 619 70 552 49 482, Layout.ClosePath]
 
@@ -72,20 +72,20 @@ scale layer = 100 - 2 * layer
 jitter :: Int -> Int -> Int -> Int
 jitter seed layer channel = sample seed layer channel % 5
 
-waterColor :: Int -> String
+waterColor :: Int -> Symbol
 waterColor n
-  | n % 11 == 0 = "ink-ebd39b"
-  | n % 11 == 1 = "ink-b1bc91"
-  | n % 11 == 2 = "ink-6ea690"
-  | n % 11 == 3 = "ink-4d877a"
-  | n % 11 == 4 = "ink-397062"
-  | n % 11 == 5 = "ink-639482"
-  | n % 11 == 6 = "ink-bcd19f"
-  | n % 11 == 7 = "ink-e6be83"
-  | n % 11 == 8 = "ink-ad916c"
-  | n % 11 == 9 = "ink-477d6b"
-  | otherwise = "ink-629381"
+  | n % 11 == 0 = (:ink-ebd39b)
+  | n % 11 == 1 = (:ink-b1bc91)
+  | n % 11 == 2 = (:ink-6ea690)
+  | n % 11 == 3 = (:ink-4d877a)
+  | n % 11 == 4 = (:ink-397062)
+  | n % 11 == 5 = (:ink-639482)
+  | n % 11 == 6 = (:ink-bcd19f)
+  | n % 11 == 7 = (:ink-e6be83)
+  | n % 11 == 8 = (:ink-ad916c)
+  | n % 11 == 9 = (:ink-477d6b)
+  | otherwise = (:ink-629381)
 
 signal :: Int -> Int -> Layout.Item
 signal seed n =
-  disc (n % 5 == 0 ? "ink-dd7c5a" : "ink-c4bc90") (55 + 27 * n) (642 - sample seed n 6 % 23) (n % 5 == 0 ? 2.1 : 1)
+  disc (n % 5 == 0 ? (:ink-dd7c5a) : (:ink-c4bc90)) (55 + 27 * n) (642 - sample seed n 6 % 23) (n % 5 == 0 ? 2.1 : 1)
