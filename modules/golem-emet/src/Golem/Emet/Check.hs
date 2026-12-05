@@ -1269,7 +1269,7 @@ conKey :: ConInfo -> Text
 conKey ci = ciTypeKey ci <> "\t" <> ciName ci
 
 {- | The runtime carries nominal identity for user-defined public
-constructors. Built-in IR constructors retain their tags.
+constructors. Built-in IR and bundled host constructors use their wire tags.
 -}
 runtimeConKey :: ConInfo -> Text
 runtimeConKey c
@@ -1278,7 +1278,9 @@ runtimeConKey c
 
 publicDataConstructor :: ConInfo -> Bool
 publicDataConstructor c =
-  ciPub c && "#" `T.isInfixOf` ciTypeKey c && not ("<builtin>/" `T.isPrefixOf` ciTypeKey c)
+  ciPub c
+    && "#" `T.isInfixOf` ciTypeKey c
+    && not (any (`T.isPrefixOf` ciTypeKey c) ["<builtin>/", "<bundled>/"])
 
 -- * Equations and the rules of patterns
 
