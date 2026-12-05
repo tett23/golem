@@ -1,6 +1,6 @@
 # ADR 0580: Emet から型付きの PDF 描画命令を返す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
