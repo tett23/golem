@@ -340,6 +340,7 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
 語句ごとの合字やスモールキャップは `[ot-features "smcp,-liga": office]`、可変フォントの座標は `[font-axes axes="wght=650": Example]` のように指定する。
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font="body" collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
+HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる。名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。
