@@ -339,7 +339,7 @@ noticeTests =
             files =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle),
-                ("a.gm", before <> "@blank-line 15\n@need-lines 1\n@blank-line 15\n\nLast.\n"),
+                ("a.gm", before <> "@blank-line 15.0\n@need-lines 1\n@blank-line 15\n\nLast.\n"),
                 ("b.gm", "[=]\n")
               ]
         n <- buildNotified files (\opts -> opts {optCheckOnly = True})

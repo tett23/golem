@@ -56,12 +56,12 @@ import Control.Monad (forM, forM_, join, mfilter, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.Char (isDigit)
 import Data.Either (fromRight)
 import Data.List (groupBy, isPrefixOf, nub, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -92,6 +92,7 @@ import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser.AST qualified as A
+import Golem.Parser.Lower (numberWord)
 import Golem.Parser.Read (readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
@@ -116,7 +117,6 @@ import Golem.Typeset.Svg (drawingSvg, figureColor, recolorFigure, svgDrawing)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeFileName, (</>))
-import Text.Read (readMaybe)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
@@ -640,17 +640,25 @@ staticBookDiagnostics selected project style styleSource overrides
             "page-break" | null args -> Just [Block sp Nothing Nothing (ForcedBreak BreakPage)]
             "import" -> Just []
             _ -> Nothing
+    blankBlock (A.Located _ (A.Attributed commands target))
+      | all writtenPageCommand commands =
+          (<>) <$> (concat <$> traverse blankBlock commands) <*> maybe (Just []) blankBlock target
     blankBlock b@(A.Located sp node)
       | A.Separator name <- node, isFixedSeparator name = Just [Block sp Nothing Nothing (Separator name)]
       | A.SetVar {} <- node, builtin BlockSpace "set" sp = Just []
       | A.BlockCommand (A.Located _ "import") _ [] <- node = Just []
       | knownContent b || isPlainParagraph b = Just [Block sp Nothing Nothing (Paragraph Nothing [])]
       | otherwise = Nothing
+    writtenPageCommand (A.Located _ (A.BlockCommand (A.Located _ name) _ [])) =
+      name `elem` ["blank-line", "no-page-break", "need-lines", "page-lines", "column-break", "page-break"]
+    writtenPageCommand _ = False
     blankCount [] = Just 1
     blankCount [A.Located _ (A.Positional (A.Word value))]
-      | T.all isDigit value,
-        Just count <- readMaybe (T.unpack value),
-        count <= toInteger (maxBound :: Int) =
+      | Just q <- numberWord value,
+        denominator q == 1,
+        let count = numerator q,
+        count >= 0,
+        inInt64 count =
           Just (fromInteger count)
     blankCount _ = Nothing
 
