@@ -7,12 +7,14 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Golem.Doc.IR (BlockBody (FrameBlock, Separator), blockBody, blockSpan)
+import Golem.Doc.IR (BlockBody (FrameBlock, Separator), ChannelDecl (ChannelDecl), ChannelOrder (OrderReading), blockBody, blockSpan)
 import Golem.Eval.Builtin
 import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), builtinInlineCommands, noPlugins)
+import Golem.Eval.Value (Value (VArray, VHash, VString))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
+import Golem.Project.Style.Types (LineBreaks (JoinLines))
 import Golem.Syntax (FileId (..), diagMessage, diagSpan, mkSpan)
 import Support (baseCtx, diagCodeText, diagSite, evalSource, resultBlocks)
 import Test.Tasty
@@ -104,12 +106,14 @@ tests =
                 "blank-line" -> "1"
                 "page-lines" -> "+1"
                 "number" -> "1"
+                "style" -> "body"
                 _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
               file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
+              ctx = baseCtx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash Map.empty])], ctxParaStyles = Map.singleton "body" JoinLines, ctxPlugins = noPlugins {phChannels = Map.singleton "x" (ChannelDecl "x" OrderReading False)}}
               expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
-          assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
+          assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0518 I1, I3: source layout names use the spans of the unmodified IR" $ do
         let src = "[= missing]\n\n@frame absent-frame\n  本文。\n\n@separator absent-separator\n"
             (file, _, _) = parseAst (FileId 1) src
@@ -194,6 +198,7 @@ tests =
         <> ["G02158" | name == "separator", count /= 1 || body]
         <> ["G02009" | name == "set", count /= 1]
         <> ["G02255" | name == "frame", count `notElem` [1, 2]]
+        <> ["G02090" | name == "channel", count /= 1]
         <> ["G02032" | name == "figure", count /= 1]
         <> ["G02034" | name == "table", count == 0]
         <> ["G02130" | name == "table", count > 1]

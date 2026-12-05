@@ -22,7 +22,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (rights)
-import Data.List (partition, tails)
+import Data.List (nub, partition, tails)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -159,7 +159,14 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
     (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) static
     byKey = Map.fromList [(key d, d) | d <- calls]
     reached = Set.fromList (map key run)
-    matched = [Map.findWithDefault d (key d) byKey | d <- run]
+    sourceOnlyKeys = Set.fromList (map key sourceOnly)
+    matched = keep Set.empty run
+    keep _ [] = []
+    keep seen (d : ds)
+      | Set.member (key d) sourceOnlyKeys || Set.member (key d) seen = keep seen ds
+      | otherwise =
+          let seen' = if diagCode d == DiagnosticCode "G02047" && Map.member (key d) byKey then Set.insert (key d) seen else seen
+           in Map.findWithDefault d (key d) byKey : keep seen' ds
     numberSites = Set.fromList [diagSpan d | d <- run, diagCode d == DiagnosticCode "G02019"]
     -- An invalid number and style can share the call's diagnostic code and span.
     unvisited =
@@ -177,7 +184,8 @@ staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
 staticCommandDiagnostics ctx file =
   let (header, _) = fileHeader (A.fileBlocks file)
       (local, _) = fileStyles (ctxStyle ctx) header
-   in fst (staticCommandChecks (withFileStyles local ctx) file)
+      (source, _) = fileSettings sourceKeys (ctxSource ctx) header
+   in fst (staticCommandChecks ((withFileStyles local ctx) {ctxSource = source}) file)
 
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
@@ -186,7 +194,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -198,7 +206,7 @@ staticCommandChecks ctx file =
       A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
       A.CodeBlock _ args _ -> checkWrittenCodeNumbers staticCtx sp args >> visitArguments args
       A.Attributed commands target -> do
-        bodyHeld <- foldM (visitCommand top) held commands
+        bodyHeld <- foldM (visitCommand top target) held (zip commands (drop 1 (tails commands)))
         checkAttachedLang commands target
         checkFencedBody sp commands target
         mapM_ (visitBlock top bodyHeld) target
@@ -216,9 +224,20 @@ staticCommandChecks ctx file =
         visitArguments args
         mapM_ (visitBlock False (held || holdsFrameContent b)) body
       _ -> pure ()
-    visitCommand top held cmd@(A.Located _ command) = do
+    visitCommand top target held (cmd@(A.Located csp command), later) = do
       visitBlock top held cmd
+      isBuiltin <- builtinBlockAt staticCtx
+      case command of
+        A.BlockCommand _ args []
+          | not held,
+            isStyleCommand isBuiltin cmd ->
+              checkWrittenParagraphStyle staticCtx csp args (followingBody csp later target)
+        _ -> pure ()
       pure (held || holdsFrameContent command)
+    followingBody _ [] (Just (A.Located _ (A.Fenced _ body))) = body
+    followingBody _ [] target = maybeToList target
+    followingBody _ [command] Nothing = [command]
+    followingBody sp commands target = [A.Located sp (A.Attributed commands target)]
     holdsFrameContent = \case
       A.BlockCommand (A.Located _ "frame") _ _ -> True
       A.BlockCommand (A.Located _ "set") args _ -> isJust (A.contentVariableName args)
@@ -287,6 +306,11 @@ staticCommandChecks ctx file =
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
               mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs)
+              case name of
+                "style" | not held -> checkWrittenParagraphStyle staticCtx sp checkedArgs body
+                "channel" -> checkWrittenChannel staticCtx sp checkedArgs
+                "printings" -> mapM_ report (printingsNameDiagnostics ctx sp)
+                _ -> pure ()
               when (name == "toc") $
                 forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
                   forM_ (keywordAt key checkedArgs) $ \written ->
@@ -1231,7 +1255,7 @@ styledOutput :: EvalContext -> Passed -> Block -> M Block
 styledOutput ctx ps b = case blockBody b of
   Paragraph Nothing is -> case psRef ps of
     Just r
-      | Map.notMember (styleRefName r) (ctxParaStyles ctx) -> err "G02047" (blockSpan b) ("定義されていない段落スタイルです: " <> styleRefName r) >> pure b
+      | Just d <- paragraphStyleDiagnostic ctx (blockSpan b) (styleRefName r) -> report d >> pure b
       | otherwise -> pure b {blockBody = Paragraph (paragraphRef r) is}
     Nothing -> pure b
   BulletList items -> (\xs -> b {blockBody = BulletList xs}) <$> mapM item items
@@ -1240,8 +1264,8 @@ styledOutput ctx ps b = case blockBody b of
   TableBlock t
     | Nothing <- tableStyle t,
       Just r <- psRef ps,
-      Map.notMember (styleRefName r) (ctxParaStyles ctx) ->
-        err "G02047" (psCommand ps) ("定義されていない段落スタイルです: " <> styleRefName r) >> pure b
+      Just d <- paragraphStyleDiagnostic ctx (psCommand ps) (styleRefName r) ->
+        report d >> pure b
     | Nothing <- tableStyle t,
       Just r <- psRef ps,
       r /= "table" ->
@@ -1267,17 +1291,37 @@ entries, body by default, G02047 when it is not defined.
 channelBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
 channelBlock ctx sp args = do
   kw <- keywords ctx args
-  case [v | A.Located _ (A.Positional v) <- args] of
-    [v]
-      | Just n <- nameArg v,
-        Map.member n (phChannels (ctxPlugins ctx)) -> case argText <$> lookup "style" kw of
-          Nothing -> pure [block sp (ChannelOutput (CustomOutput n Nothing))]
-          Just "body" -> pure [block sp (ChannelOutput (CustomOutput n Nothing))]
-          Just st
-            | Map.member st (ctxParaStyles ctx) -> pure [block sp (ChannelOutput (CustomOutput n (Just st)))]
-            | otherwise -> err "G02047" sp ("定義されていない段落スタイルです: " <> st) >> pure []
-      | otherwise -> unknownName ctx (argText v) (diagnostic "G02090" Error sp ("宣言されていないチャネルです: " <> argText v)) >> pure []
-    _ -> err "G02090" sp "@channel にはチャネルの名前を一つ書きます" >> pure []
+  resolveChannelName ctx sp args >>= \case
+    Nothing -> pure []
+    Just n -> case argText <$> lookup "style" kw of
+      Nothing -> pure [block sp (ChannelOutput (CustomOutput n Nothing))]
+      Just "body" -> pure [block sp (ChannelOutput (CustomOutput n Nothing))]
+      Just st -> case paragraphStyleDiagnostic ctx sp st of
+        Nothing -> pure [block sp (ChannelOutput (CustomOutput n (Just st)))]
+        Just d -> report d >> pure []
+
+resolveChannelName :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe Text)
+resolveChannelName ctx sp args = case positionalArgs args of
+  [v] | Just n <- nameArg v, Map.member n (phChannels (ctxPlugins ctx)) -> pure (Just n)
+  [v] -> unknownName ctx (argText v) (diagnostic "G02090" Error sp ("宣言されていないチャネルです: " <> argText v)) >> pure Nothing
+  _ -> err "G02090" sp "@channel にはチャネルの名前を一つ書きます" >> pure Nothing
+
+positionalArgs :: [A.Located A.Argument] -> [A.ArgValue]
+positionalArgs args = [value | A.Located _ (A.Positional value) <- args]
+
+{- | Keyword spreads do not supply the channel name, and a literal style
+can still be checked when an unrelated argument cannot be evaluated.
+-}
+checkWrittenChannel :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ()
+checkWrittenChannel ctx sp args = do
+  let positionalSpread (A.Located _ A.SplatPositional {}) = True
+      positionalSpread _ = False
+      nameIsWritten = case positionalArgs args of
+        [value] -> isJust (nameArg value)
+        _ -> True
+  when (not (any positionalSpread args) && nameIsWritten) (void (resolveChannelName ctx sp args))
+  forM_ (keywordAt "style" args >>= nameArg . A.locValue) $ \style ->
+    when (style /= "body") (mapM_ report (paragraphStyleDiagnostic ctx sp style))
 
 -- | G02049: @manifest or @style-def after the file settings (docs/adr ADR 0014).
 misplacedSetting :: SrcSpan -> M ()
@@ -1299,16 +1343,9 @@ printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta 
   ([], Just (VArray ps)) -> pure (mapMaybe line ps)
   _ -> mapM_ report errors >> pure []
   where
-    printings = case Map.lookup "printings" (ctxMeta ctx) of
-      Just (VArray (_ : _)) -> True
-      _ -> False
-    japaneseBook = case Map.lookup "language" (ctxMeta ctx) of
-      Just (VString lang) -> T.toLower (T.takeWhile (/= '-') lang) == "ja"
-      _ -> False
     errors =
       catMaybes [blockArgumentDiagnostic sp "printings" args, blockBodyDiagnostic "printings" body]
-        <> [diagnostic "G02076" Error sp "@printings は日本語の本（language の主の副タグが ja）でだけ使えます" | not japaneseBook, isNothing format]
-        <> [diagnostic "G02098" Error sp "マニフェストに [[metadata.printings]] がありません" | not printings]
+        <> printingsNameDiagnostics ctx sp
     format = stPrintingsFormat (ctxStyle ctx)
     field h name = case Map.lookup name h of
       Just (VString t) -> t
@@ -1325,6 +1362,19 @@ printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta 
       _ -> Nothing
     num n = Number sp (fromInteger n)
     txt = Text sp
+
+-- | The manifest and style conditions are independent of the call arguments.
+printingsNameDiagnostics :: EvalContext -> SrcSpan -> [Diagnostic]
+printingsNameDiagnostics ctx sp =
+  [diagnostic "G02076" Error sp "@printings は日本語の本（language の主の副タグが ja）でだけ使えます" | not japaneseBook, isNothing (stPrintingsFormat (ctxStyle ctx))]
+    <> [diagnostic "G02098" Error sp "マニフェストに [[metadata.printings]] がありません" | not printings]
+  where
+    printings = case Map.lookup "printings" (ctxMeta ctx) of
+      Just (VArray (_ : _)) -> True
+      _ -> False
+    japaneseBook = case Map.lookup "language" (ctxMeta ctx) of
+      Just (VString lang) -> T.toLower (T.takeWhile (/= '-') lang) == "ja"
+      _ -> False
 
 {- | The message of G02096, an argument to a command that takes none, and of
 G02097, a body under a command that cannot have one (docs/adr ADR 0056).
@@ -1702,7 +1752,7 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
     ("style", TableBlock t) ->
       styleName ctx sp args >>= \case
         Just r
-          | Map.notMember (styleRefName r) (ctxParaStyles ctx) -> err "G02047" sp ("定義されていない段落スタイルです: " <> styleRefName r) >> pure (label, body)
+          | Just d <- paragraphStyleDiagnostic ctx sp (styleRefName r) -> report d >> pure (label, body)
           | r == "table" -> pure (label, body)
           | otherwise -> pure (label, TableBlock t {tableStyle = Just r})
         Nothing -> pure (label, body)
@@ -2118,14 +2168,45 @@ has not one name. code is the style of code blocks: G02066 and body
 (golem-driver ADR 0017).
 -}
 styleName :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe StyleRef)
-styleName ctx sp args = case [a | a@(A.Located _ arg) <- args, not (isKeywordArg arg)] of
-  [A.Located _ (A.Positional v)] | nameArg v == Just "code" -> err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
-  [A.Located _ (A.Positional v)] | Just n <- nameArg v -> Just . StyleRef n <$> styleKeys ctx sp n args
-  _ -> err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+styleName ctx sp args = case paragraphStyleArgument args of
+  Just "code" -> err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
+  Just n -> Just . StyleRef n <$> styleKeys ctx sp n args
+  Nothing -> err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+
+paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
+paragraphStyleArgument args
+  | [v] <- positionalArgs args, blockAcceptsPositionals "style" 1, null (spreadsOf args) = nameArg v
+  | otherwise = Nothing
+
+paragraphStyleDiagnostic :: EvalContext -> SrcSpan -> Text -> Maybe Diagnostic
+paragraphStyleDiagnostic ctx sp name
+  | Map.member name (ctxParaStyles ctx) = Nothing
+  | otherwise = Just (diagnostic "G02047" Error sp ("定義されていない段落スタイルです: " <> name))
+
+{- | The source paragraphs and tables that the form of @style visibly
+reaches. Bodies produced by a command still use the evaluated checks.
+-}
+checkWrittenParagraphStyle :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M ()
+checkWrittenParagraphStyle ctx commandSpan args body =
+  forM_ finding $ \d -> do
+    isBuiltin <- builtinBlockAt ctx
+    let sites lb@(A.Located sp b) = case b of
+          A.Paragraph _ -> [sp]
+          A.Table {} -> [commandSpan]
+          A.BulletList items -> concatMap (concatMap sites) items
+          A.OrderedList items -> concatMap (concatMap sites) items
+          A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
+          A.Fenced _ bs -> concatMap sites bs
+          A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
+          A.Attributed commands target
+            | not (any startsNewScope commands) -> maybe [] sites target
+          _ -> []
+        startsNewScope c = builtinCommand isBuiltin c `elem` map Just ["style", "frame", "note", "endnote"]
+    mapM_ (\sp -> report d {diagSpan = sp}) (nub (concatMap sites (paragraphBlocks (ctxSource ctx) body)))
   where
-    isKeywordArg = \case
-      A.Keyword {} -> True
-      _ -> False
+    finding = do
+      name <- paragraphStyleArgument args
+      if name == "code" then Nothing else paragraphStyleDiagnostic ctx commandSpan name
 
 {- | The keys of the named arguments of @style (root ADR 0467): the keys
 of a paragraph style that @style-def takes but based-on, each value
@@ -2222,7 +2303,7 @@ styledParagraph :: EvalContext -> SrcSpan -> Maybe StyleRef -> [A.Located A.Inli
 styledParagraph ctx sp mref is = case mref of
   Nothing -> joined Nothing
   Just ref -> case keysLineBreaks ref <$> Map.lookup (styleRefName ref) (ctxParaStyles ctx) of
-    Nothing -> err "G02047" sp ("定義されていない段落スタイルです: " <> styleRefName ref) >> joined Nothing
+    Nothing -> mapM_ report (paragraphStyleDiagnostic ctx sp (styleRefName ref)) >> joined Nothing
     Just JoinLines -> joined (paragraphRef ref)
     Just KeepLines -> do
       mapM_ escapedIndent (linesOf Nothing is)
