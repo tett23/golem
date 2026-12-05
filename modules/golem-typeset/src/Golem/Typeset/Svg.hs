@@ -9,6 +9,7 @@ module Golem.Typeset.Svg
     drawingSvg,
     standaloneDrawingSvg,
     layoutDrawing,
+    standalonePath,
     figureColor,
     unsupportedMessage,
     markerMessage,
@@ -17,6 +18,7 @@ module Golem.Typeset.Svg
 where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -25,13 +27,17 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
 import Golem.Doc.Drawing qualified as D
+import Golem.Geometry qualified as G
+import Golem.LayoutSpec (Rect (..), pathShape)
+import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object qualified as O
-import Golem.Project.Style.Types (Style (..), Swatch (..))
+import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PathDef (..), RuleStyle (..), Style (..), Swatch (..))
 import Golem.Svg qualified as S
 import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Typeset.FigureColor (Cmyk, rgbTone)
+import Golem.Typeset.RuleShape (ShapeDrawn (..), shapeMarks)
 
 -- | The drawing of an SVG in the terms of golem-pdf.
 svgDrawing :: S.Svg -> P.Drawing
@@ -195,6 +201,70 @@ layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) 
 drawingSvg :: P.Drawing -> Text
 drawingSvg (P.Drawing size items _) =
   drawingSvgWith "" (showRationalDigits 12) size items []
+
+-- | Draw a manuscript path in canvas coordinates. Rule geometry comes from
+-- the same line-style implementation as the PDF.
+standalonePath :: Style -> (L.Sp, L.Sp) -> PathDef -> Either Text P.Drawing
+standalonePath styles size@(_, height) def = do
+  if pdXFrom def == FromLeft then pure () else Left "単体のパスの x-from は left を使います"
+  path <- maybe (Left "パスの座標がありません") Right (pdPath def)
+  let name = pdLineStyle def
+  line <- traverse (\n -> maybe (Left ("線スタイルがありません: " <> n)) Right (Map.lookup n (stLineStyles styles))) name
+  color <- case line >>= lsdColor of
+    Nothing -> pure (0, 0, 0, 100)
+    Just swatch -> swatchColor swatch
+  let effective = case (line, pdGradient def) of
+        (Nothing, Nothing) -> Just (LineStyleDef (L.toSp L.Pt 1) Nothing RuleSolid)
+        _ -> line
+      key = "_standalone"
+      custom = styles {stLineStyles = maybe Map.empty (Map.singleton key) effective}
+      shape = pathShape custom (def {pdLineStyle = Just key})
+      (r, g, b) = Color.cmykPercentToRgb8 color
+      rgb = Color.rgb8Clamped r g b
+      outline = maybe [] (concatMap (mark rgb) . sdMarks) (shape >>= shapeMarks size False Nothing)
+  fill <- maybe (Right []) (gradient path) (pdGradient def)
+  pure (P.Drawing (point size) (fill <> outline) [1, 0, 0, 1, 0, 0])
+  where
+    pt = L.fromSp L.Pt
+    point (x, y) = (pt x, pt y)
+    down (x, y) = point (x, height - y)
+    swatchColor name = case Map.lookup name (stSwatches styles) of
+      Just (Swatch cmyk) -> Right cmyk
+      Nothing -> Left ("スウォッチがありません: " <> name)
+    gradient path = \case
+      LinearGradient (a, b) stops -> go path (P.Axial (point a) (point b)) stops
+      RadialGradient center radius stops -> go path (P.Concentric (point center) (pt radius)) stops
+    go path geometry stops = do
+      colors <- traverse (\(at, name) -> (at,) <$> swatchColor name) (toList stops)
+      pure [P.DrawProcessGradient geometry colors (segments point path)]
+    segments convert (G.Path subs) = concatMap sub subs
+      where
+        sub (G.SubPath start rest closed) =
+          P.SegMove (convert start) : map segment rest <> [P.SegClose | closed]
+        segment = \case
+          G.LineTo end -> P.SegLine (convert end)
+          G.CurveTo a b end -> P.SegCurve (convert a) (convert b) (convert end)
+    mark rgb = \case
+      P.StrokedPath (P.LineStroke (G.Stroke width cap join) dash phase) path ->
+        [P.DrawPath (P.PathPaint Nothing P.NonZero (Just (P.PathStroke rgb (pt width) cap join 4 (map pt dash) (pt phase)))) (segments down path)]
+      P.Rule (Rect x y w h) ->
+        filled rgb P.NonZero [P.SegMove (down (x, y)), P.SegLine (down (x + w, y)), P.SegLine (down (x + w, y + h)), P.SegLine (down (x, y + h)), P.SegClose]
+      P.Disc x y radius ->
+        let (cx, cy) = down (x, y)
+            rad = pt radius
+            k = rad * (5522847498 / 10000000000)
+         in filled rgb P.NonZero
+              [ P.SegMove (cx + rad, cy),
+                P.SegCurve (cx + rad, cy + k) (cx + k, cy + rad) (cx, cy + rad),
+                P.SegCurve (cx - k, cy + rad) (cx - rad, cy + k) (cx - rad, cy),
+                P.SegCurve (cx - rad, cy - k) (cx - k, cy - rad) (cx, cy - rad),
+                P.SegCurve (cx + k, cy - rad) (cx + rad, cy - k) (cx + rad, cy),
+                P.SegClose
+              ]
+      P.FilledPath rule path -> filled rgb rule (segments down path)
+      P.Saved marks -> concatMap (mark rgb) marks
+      _ -> []
+    filled rgb rule path = [P.DrawPath (P.PathPaint (Just rgb) rule Nothing) path]
 
 -- | The SVG canvas and its ordered drawings (root ADR 0584).
 standaloneDrawingSvg :: (Rational, Rational) -> [(Maybe Text, P.Drawing)] -> Text

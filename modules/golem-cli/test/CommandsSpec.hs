@@ -57,7 +57,8 @@ standaloneSvgTests =
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.0000000000001)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
-          let args = ["svg", "art.emet", "--entry", "art"]
+          writeFile (root </> "paint.toml") "[swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           (code, svg, errors) <- golemAt root args
           assertEqual errors ExitSuccess code
           assertBool svg ("Shapes &lt; &amp; &gt;" `isInfixOf` svg)

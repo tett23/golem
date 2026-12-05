@@ -12,6 +12,7 @@ module Golem.Driver
     defaultOptions,
     BuildResult (..),
     build,
+    standaloneSvg,
     cleanFinderInfo,
     PreflightOptions (..),
     defaultPreflightOptions,
@@ -74,6 +75,7 @@ import Foreign.C.Types (CInt (..))
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart)
+import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Driver.Html
@@ -82,7 +84,7 @@ import Golem.Driver.Svg (activeMessage)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Eval.File.Block (collapseBlankLines)
-import Golem.Eval.File.Context (Overrides, Space (..), callsBuiltin, noOverrides)
+import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
 import Golem.Html
@@ -93,7 +95,7 @@ import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Lower (numberWord)
-import Golem.Parser.Read (readInfo, readSourceFile)
+import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
@@ -102,10 +104,10 @@ import Golem.Project
 import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
+import Golem.Project.Style.Fonts (loadStyle, FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, parseDim, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -113,15 +115,71 @@ import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics)
-import Golem.Typeset.Svg (drawingSvg, figureColor, recolorFigure, svgDrawing)
+import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
-import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 #endif
+
+-- | Write a canvas from a manuscript's paths or a single Emet drawing,
+-- without loading the project's manifest, fonts or other outputs.
+standaloneSvg :: FilePath -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe FilePath -> IO (Either ProjectFailure Text)
+standaloneSvg file width height entry styleFile = do
+  loaded <- styles
+  case loaded of
+    Left failure -> pure (Left failure)
+    Right style -> dispatch style
+  where
+    root = takeDirectory file
+    name = takeFileName file
+    at = mkSpan (FileId 0) 0 0
+    initial = Map.singleton (FileId 0) (SourceInfo file (mkLineIndex ""))
+    failure infos span' why = ProjectFailure [diagnostic "G08122" Error span' why] infos
+    bad = pure . Left . failure initial at
+    dim x = case x >>= parseDim of
+      Just (Abs n) | n > 0 -> Just n
+      _ -> Nothing
+    dispatch style = case (takeExtension file, entry, width, height) of
+      (".gm", Nothing, _, _) | Just w <- dim width, Just h <- dim height -> do
+        evaluated <- evaluateDrawingManuscript root name style
+        pure $ do
+          (infos, result) <- evaluated
+          let local = style {stGradients = Map.union (lsGradients (erStyles result)) (stGradients style)}
+              size = (w, h)
+              block (Block span' _ _ body) = case body of
+                BlankLines _ -> Right []
+                PathBlock (PathNumber index)
+                  | Just def <- Map.lookup index (erPaths result) ->
+                      first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
+                FigureBlock fig
+                  | Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup (figSource fig) (erDrawings result) ->
+                      Right [(Just alt, layoutDrawing native)]
+                _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
+          drawings <- concat <$> traverse block (docBlocks (erDocument result))
+          pure (standaloneDrawingSvg (GL.fromSp GL.Pt w, GL.fromSp GL.Pt h) drawings)
+      (".gm", Nothing, _, _) -> bad ".gm の SVG に正の絶対長さの --width と --height が必要です"
+      (".gm", Just _, _, _) -> bad "--entry は .emet の SVG で使います"
+      (".emet", Just public, Nothing, Nothing) ->
+        fmap (\native@(Drawing.Drawing w h alt _) -> standaloneDrawingSvg (w, h) [(Just alt, layoutDrawing native)])
+          <$> evaluateDrawingEntry root name style public
+      (".emet", _, _, _) -> bad ".emet の SVG には --entry だけを指定します。幅と高さは描画の値で決まります"
+      _ -> bad "入力ファイルには .gm または .emet を指定します"
+    styles = case styleFile of
+      Nothing -> pure (first (\ds -> ProjectFailure ds initial) (loadStyle (FileId 0) Nothing))
+      Just path -> do
+        input <- (try (BS.readFile path) :: IO (Either IOException BS.ByteString))
+        let fid = FileId (-1)
+            loc = mkSpan fid 0 0
+            infos bytes = Map.singleton fid (readInfo path bytes)
+        pure $ case input of
+          Left _ -> Left (failure (infos BS.empty) loc "指定した体裁ファイルを読み込めません")
+          Right bytes ->
+            first (\ds -> ProjectFailure ds (infos bytes))
+              (first rfDiagnostics (readSourceFile fid path bytes) >>= loadStyle fid . Just)
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
 0431), which is built only when it is chosen.
