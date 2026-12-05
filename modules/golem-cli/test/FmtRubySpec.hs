@@ -1,8 +1,7 @@
 {- | golem fmt rewrites the old notation of ruby and index (root ADR 0511
-I9): the manuscript it writes, evaluated, has the bases, readings, kenten,
-levels and overrides the old manuscript had under the rules before root
-ADR 0511, but the segments without a reading. The golden was written by
-the commit before root ADR 0511 from the old manuscripts.
+I9) as exercised by the golden from the version before root ADR 0511.
+For index entries with old separators, use the output of the old formatter
+as input to the current formatter (root ADR 0544).
 -}
 module FmtRubySpec (fmtRubyTests) where
 
@@ -57,15 +56,27 @@ described :: Text -> IO Text
 described src = withSystemTempDirectory "golem-0511" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"]}))
   BS.writeFile (tmp </> "style.toml") ""
-  -- the manuscript golem fmt writes from the old one (root ADR 0511)
-  let written = case formatWith [] (src <> "\n") of
+  -- Keep the golden's original inputs while evaluating the migrated ones.
+  let migrated = migratedIndex src <> "\n"
+      written = case formatWith [] migrated of
         Formatted out -> out
-        Unformattable _ -> src <> "\n"
+        Unformattable _ -> migrated
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 written)
   evaluateProject Dev tmp >>= \case
     Left f -> assertFailure (show (map diagMessage (pfDiagnostics f)))
     Right e ->
       pure (T.unlines (src : filter (not . T.null) [describe x | r <- Map.elems (evResults e), Block _ _ _ (Paragraph _ xs) <- docBlocks (erDocument r), x <- xs]))
+
+-- | Output of the pre-v1 formatter for the old two-level examples.
+migratedIndex :: Text -> Text
+migratedIndex = \case
+  "[index reading=くみはん/わぶん: 組版/和文]" ->
+    "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]"
+  "[index reading=わぶんくみはん see=組版/和文組版: 和文組版]" ->
+    "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]"
+  "[index reading=くみはん/わぶん range=begin: 組版/和文]" ->
+    "[index reading=くみはん sub=和文 sub-reading=わぶん range=begin: 組版]"
+  src -> src
 
 -- | A ruby segment that has a reading, or an index mark; nothing for the rest.
 describe :: Inline -> Text
@@ -99,6 +110,6 @@ shown = T.pack . show
 fmtRubyTests :: TestTree
 fmtRubyTests =
   goldenVsString
-    "root ADR 0511 I9: the old notation golem fmt rewrites evaluates to the bases, readings, kenten, levels and overrides it had"
+    "root ADR 0544 I2: migrated index terms and legacy rubies keep the recorded evaluation"
     "test/golden/adr-0511-i9.txt"
     (BL.fromStrict . TE.encodeUtf8 . T.concat <$> mapM described oldManuscripts)

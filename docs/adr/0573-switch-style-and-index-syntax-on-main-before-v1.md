@@ -1,6 +1,6 @@
 # ADR 0573: 表のスタイルと索引の記法を実装のマージ時に切り替える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

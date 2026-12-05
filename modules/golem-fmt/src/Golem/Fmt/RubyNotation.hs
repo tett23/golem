@@ -1,16 +1,8 @@
-{- | The rewriting of the old notation of ruby and index (root ADR 0511):
-the segments of a ruby written with / become rubies of one reading each,
-next to each other, and the levels of an index written with / become sub,
-sub-reading and see-sub. The old notation is read by the rules of the
-evaluation before root ADR 0511: a slot is split at the unescaped / of its
-text outside the commands in it. Like the forms of @import (root ADR
-0451), this rewriting changes the AST, so it comes before the rules.
-
-A ruby or an index is left as it is when a comment is inside it, when the
-file or the project overrides its name, or when its characters alone show
-that the old evaluation rejected it: a number of segments that does not
-match, a reading of another inline than text and kenten, a ruby or [fill]
-or [distribute] in it.
+{- | Rewrite old rubies as rubies of one reading each (root ADR 0511),
+and normalize literal slashes in index slots (root ADR 0544).
+Like the forms of @import (root ADR 0451), these rewrites change the AST
+and come before the rules. The original spelling is kept inside comments
+and where the file or project overrides the command.
 -}
 module Golem.Fmt.RubyNotation (importedNames, rubyNotation) where
 
@@ -25,7 +17,7 @@ import Golem.Parser.AST qualified as A
 import Golem.Parser.CST (Positioned (..), SyntaxKind (..), withPositions)
 import Golem.Syntax
 
-{- | The source with the old notation of ruby and index rewritten, the
+{- | The source with ruby migration and index slash normalization, the
 names a plugin of the project overrides given. A command rewritten keeps
 what is inside it as written, so an old command inside one is rewritten by
 the next round.
@@ -98,7 +90,7 @@ data Atom = AChar !Char !Int !Int | AItem !(A.Located A.Inline)
 rewrite :: ByteString -> SrcSpan -> Command -> Maybe (Int, Int, Text)
 rewrite bytes sp (Command name args slots) = case name of
   "ruby" -> (spanStart sp,spanEnd sp,) <$> ruby bytes args slots
-  "index" -> (spanStart sp,spanEnd sp,) <$> index bytes args slots
+  "index" -> (spanStart sp,spanEnd sp,) <$> indexSlashes bytes sp slots
   _ -> Nothing
 
 {- | A ruby of the old notation as rubies of one reading (root ADR 0511):
@@ -183,45 +175,20 @@ reading bytes = \case
       AItem (A.Located _ (A.Escaped c)) -> Just c
       _ -> Nothing
 
-{- | An index of the old notation with its levels by name (root ADR 0511):
-the second level of the term and of reading in sub and sub-reading, that
-of see in see-sub.
+{- | Remove escapes at the top level of the built-in index term.
+A slash escaped inside a nested command follows that command's rules.
 -}
-index :: ByteString -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> Maybe Text
-index bytes args slots = do
-  [slot] <- Just slots
-  levels <- segments bytes slot
-  let value k = [(asp, t) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k, Just t <- [plainValue v]]
-      split k = [(asp, T.splitOn "/" t) | (asp, t) <- value k]
-      readingLevels = concatMap snd (take 1 (split "reading"))
-      seeLevels = concatMap snd (take 1 (split "see"))
-  -- something written with /
-  True <- Just (length levels > 1 || length readingLevels > 1 || length seeLevels > 1)
-  True <- Just (length levels <= 2 && length levels == length readingLevels && not (any T.null readingLevels) && not (any null levels))
-  True <- Just (null seeLevels || (length seeLevels <= 2 && not (any T.null seeLevels)))
-  second <- case drop 1 levels of
-    [] -> Just Nothing
-    [atoms] -> Just <$> (reading bytes atoms >>= \case ArgText t | not (T.null t) -> Just t; _ -> Nothing)
-    _ -> Nothing
-  let one = \case
-        A.Located _ (A.Keyword (A.Located _ "reading") _) -> case readingLevels of
-          [r] -> "reading=" <> argText (ArgText r)
-          r : sr : _ -> "reading=" <> argText (ArgText r) <> maybe "" (\s -> " sub=" <> argText (ArgText s)) second <> " sub-reading=" <> argText (ArgText sr)
-          [] -> ""
-        A.Located _ (A.Keyword (A.Located _ "see") _) -> case seeLevels of
-          [t] -> "see=" <> argText (ArgText t)
-          t : s : _ -> "see=" <> argText (ArgText t) <> " see-sub=" <> argText (ArgText s)
-          [] -> ""
-        A.Located asp _ -> slice bytes (spanStart asp) (spanEnd asp)
-  first <- case levels of
-    f : _ -> Just f
-    [] -> Nothing
-  pure ("[index " <> T.unwords (map one args) <> ": " <> source bytes first <> "]")
-  where
-    plainValue = \case
-      A.Word t -> Just t
-      A.StringLit t -> Just t
-      _ -> Nothing
+indexSlashes :: ByteString -> SrcSpan -> [[A.Located A.Inline]] -> Maybe Text
+indexSlashes bytes sp [slot] =
+  let start = spanStart sp
+      command = BS.take (spanEnd sp - start) (BS.drop start bytes)
+      edits =
+        [ (spanStart at - start, spanEnd at - start, "/")
+        | A.Located at (A.Escaped '/') <- slot,
+          slice bytes (spanStart at) (spanEnd at) == "\\/"
+        ]
+   in if null edits then Nothing else Just (splice command edits)
+indexSlashes _ _ _ = Nothing
 
 {- | The segments of a slot split at the / of its text outside the commands
 in it, an escaped / not split (golem-parser ADR 0010); Nothing when the

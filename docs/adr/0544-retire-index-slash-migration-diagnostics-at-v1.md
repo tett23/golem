@@ -1,6 +1,6 @@
 # ADR 0544: v1.0.0 で索引のスラッシュの移行用 diagnosticを外す
 
-Status: superseded-pending [{"part":"実装すること の G02315 と G02316 を外す時期","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の G02315 と G02316 を外す時期","by":["docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md"],"kind":"replace"}]
 
 ## 文脈
 
