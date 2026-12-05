@@ -352,6 +352,10 @@ HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる�
 名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
 HTML と EPUB で異体字の表示を確認できない場合は、`[ivs "U+E0100" fallback="葛": 葛]` のように指定した代替文字を使う。
 OpenType で代替字形を選ぶ `ot-features` にも `fallback` を指定できる。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
+
+`[outline: 本文]` で、PDF の文字を輪郭のパスで描く。
+アウトライン化した文字も PDF で検索とコピーができる。 [root ADR 0588](docs/adr/0588-outline-inline-text-in-pdf.md)
+
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。

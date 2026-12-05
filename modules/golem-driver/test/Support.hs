@@ -19,6 +19,7 @@ import Golem.Assemble (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.IR (Inline)
 import Golem.Driver
+import Golem.Font (GlyphOutline (OutlineUnconvertible), NonOutlineGlyph (ColorGlyph))
 import Golem.Layout.Japanese (punctSpace)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
 import Golem.Layout.Paginate (BoxSegmentAt (..), Flow, FlowAt, PageOut, PageOutAt (..), Slotted (..))
@@ -659,6 +660,7 @@ fakeFonts =
       lfWordAdvance = \s -> sum . map (advOf (shRole s)) . T.unpack,
       lfPairKern = \_ _ _ -> 0,
       lfCode = \_ g -> g,
+      lfGlyphOutline = \_ _ -> OutlineUnconvertible ColorGlyph,
       lfShape = \s t -> [Shaped (faceOf (shRole s)) (fromEnum c `mod` 65536) (advOf (shRole s) c) (T.singleton c) False i (0, 0) ClusterWhole | (i, c) <- zip [0 ..] (T.unpack t)],
       lfUnicodeFont = Nothing,
       lfEmBoxCentral = const (38 / 100),

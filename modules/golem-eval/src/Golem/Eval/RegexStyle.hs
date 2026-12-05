@@ -244,6 +244,7 @@ piecesOfOne labels p = \case
   x@(OpenTypeFeatures sp features fallback xs) -> fontContainer x (OpenTypeFeatures sp features fallback) xs
   x@(FontAxes sp instanceName axes xs) -> fontContainer x (FontAxes sp instanceName axes) xs
   x@(FontFallback sp roles xs) -> fontContainer x (FontFallback sp roles) xs
+  x@(Outlined sp xs) -> fontContainer x (Outlined sp) xs
   x@(Ruby sp r a) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
     [] -> [(Just [], x)]
     l : rest

@@ -710,7 +710,7 @@ adjustedParams style st ps =
 
 -- | The kind of glue of a name of shrink-order and stretch-order (docs/adr/0278).
 kindNamed :: Text -> Maybe GlueKind
-kindNamed n = lookup n [(name, k) | k <- [minBound .. maxBound], Just name <- [glueKindName k]]
+kindNamed n = lookup n [(name, k) | k <- adjustableGlueKinds, Just name <- [glueKindName k]]
 
 kpParams :: Style -> PageGeometry -> Params
 kpParams style geom =

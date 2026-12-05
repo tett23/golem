@@ -382,7 +382,7 @@ data Piece
   = PChar !Look !Char !Text -- the character and its variation selectors; kenten is in the look
   | PWord !Look !Text ![Int] !(Maybe WordShys) -- a Latin word (no spaces), where the soft hyphens taken out of it were (docs/adr ADR 0272), and what they make of it in the joined word (docs/adr ADR 0285)
   | PLocator !Look !Text !Text !Text !Bool ![(Int -> Int, Piece)] -- structured literal locator, with only its joining boundary held
-  | PSpace !Look !Bool -- an inter-word space, and whether no line breaks at it (docs/adr/0277)
+  | PSpace !Look !Bool !Int -- inter-word space, whether held, and how many source spaces it represents
   | PBox !Look !Text !BoxKind !Sp -- ruby, tcy, …: an unbreakable box of a given width
   | PWarichu !Look !Text !Text !Sp
   | PRuby !Look !RubyKind !Text ![Look] !(Maybe Text) -- ruby: the base, the look of each base character (golem-layout ADR 0011) and the reading (none for a segment without one)
@@ -486,7 +486,7 @@ composeInlinesTree env inls =
         let new = itemsFor env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv p nx
             -- the glue of a space of inline code, by its index (golem-layout ADR 0037)
             cs' = case p of
-              PSpace lk _ | lkCode lk -> IntSet.union cs (IntSet.fromList [length acc + k | (k, Glue {}) <- zip [0 ..] new])
+              PSpace lk _ _ | lkCode lk -> IntSet.union cs (IntSet.fromList [length acc + k | (k, Glue {}) <- zip [0 ..] new])
               _ -> cs
          in (acc <> new, as, cs', bounds)
       -- the neighbours of each piece, anchors and breaks between mono ruby bases skipped
@@ -636,7 +636,7 @@ fitItemsWith ends env w items0
         Nothing -> [Left [(Just i, Box bw (still c))]]
       Glue {itemWidth = gw, itemKind = k}
         | gw <= 0 -> []
-        | k `elem` [WordSpaceGlue, OtherGlue] -> [Left [(Just i, spacer gw)]]
+        | k `elem` [WordSpaceGlue, OtherGlue] || isJust (outlinedSpaceCount k) -> [Left [(Just i, spacer gw)]]
         | otherwise -> [Right (Just i, spacer gw)]
       -- the hyphen that ends a set line (root ADR 0491)
       Penalty {itemWidth = pw} | fitHyphen ends, i == length body - 1, pw > 0 -> [Left [(Just i, it)]]
@@ -704,7 +704,7 @@ mergeSpaces = go False
   where
     go _ [] = []
     go afterSpace (x@(_, _, p) : rest) = case p of
-      PSpace lk _ | not (lkCode lk) -> if afterSpace then go True rest else x : go True rest
+      PSpace lk _ _ | not (lkCode lk) -> if afterSpace then go True rest else x : go True rest
       PAnchor _ -> x : go afterSpace rest
       PShy {} -> x : go afterSpace rest
       _ -> x : go False rest
@@ -775,7 +775,7 @@ structured env inls =
   let (labelled, rest) = splitAt (ceLabelInlines env) inls
       st0 = LeafState 1 0 Map.empty
    in if null labelled
-        then let (_, ns, ps) = walkAll env st0 rest in (NodeLeaf 0 : ns, joinShys ps)
+        then let (_, ns, ps) = walkAll env st0 rest in (NodeLeaf 0 : ns, joinShys (joinOutlineWords ps))
         else
           let -- the label a link of its own, unless the text is in one (docs/adr/0267)
               link = if isJust (lkLink (ceLook env)) then Nothing else ceLabelLink env
@@ -784,7 +784,7 @@ structured env inls =
               (st2, after) = freshLeaf st1
               (_, ns2, ps2) = walkAll (case ceCitePiecesAt env of Nothing -> env; Just _ -> env {ceCiteOrdinal = ceCiteOrdinal env + citationCount labelled}) st2 rest
               inner = NodeLeaf 0 : ns1
-           in (NodeElem RoleLabel (maybe inner (\t -> [NodeLink t labelled inner]) link) : after : ns2, joinShys (ps1 <> ps2))
+           in (NodeElem RoleLabel (maybe inner (\t -> [NodeLink t labelled inner]) link) : after : ns2, joinShys (joinOutlineWords (ps1 <> ps2)))
 
 walkAll :: ComposeEnv -> LeafState -> [Inline] -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
 walkAll env st0 xs = foldl' step (st0, [], []) (rubyRuns (ceRubyAdjacent env) (snd . fst) (zip (citationEnvironments env xs) (textEdges env xs)))
@@ -1404,7 +1404,7 @@ citeTextPieces env lk pieces = case break special pieces of
           CiteLocator l v -> (i + T.length l + 1 + T.length v, [i + T.length l])
           _ -> (i + T.length (citationText [piece]), [])
         hold i = \case
-          PSpace l _ | IntSet.member i held -> PSpace l True
+          PSpace l _ n | IntSet.member i held -> PSpace l True n
           p -> p
 
 {- | Expand one locator without splitting a shaped word at a field boundary.
@@ -1421,7 +1421,7 @@ locatorItems env lead previous following lk label delimiter value after inner =
     relook = \case
       PChar _ c marks -> PChar lk c marks
       PWord _ w shys joined -> PWord lk w shys joined
-      PSpace _ held -> PSpace lk held
+      PSpace _ held n -> PSpace lk held n
       PCode _ t a b -> PCode lk t a b
       PDashes _ t -> PDashes lk t
       PShy _ inWord note -> PShy lk inWord note
@@ -1662,7 +1662,9 @@ strippedPieces env lk (edgeBefore, edgeAfter) shys t
                 | ceVertical e = (KindUpright, lkSize lk)
                 | otherwise = (KindText, L.zwToSp (lkSize lk) (ceWordAdvance e lk u))
            in (i, PBox lk u kind w) : go rest
-      | c == ' ' = (i, PSpace lk False) : go (dropWhile (\(_, (v, _), _) -> T.isPrefixOf " " v) rest)
+      | c == ' ' =
+          let (spaces, remaining) = span (\(_, (v, _), _) -> T.isPrefixOf " " v) rest
+           in (i, PSpace lk False (1 + length spaces)) : go remaining
       | l =
           let (w, rest') = span (\(_, _, latin) -> latin) ((i, (u, selected), l) : rest)
               word = T.concat [v | (_, (v, _), _) <- w]
@@ -1717,7 +1719,7 @@ codePieces lk = go 0
     -- each piece with the index of its first character in the text
     go i t = case T.uncons t of
       Nothing -> []
-      Just (' ', _) -> let (sps, rest) = T.span (== ' ') t in (i, PSpace lk False) : go (i + T.length sps) rest
+      Just (' ', _) -> let (sps, rest) = T.span (== ' ') t in (i, PSpace lk False (T.length sps)) : go (i + T.length sps) rest
       Just ('\t', rest) -> (i, PChar lk '\t' "") : go (i + 1) rest
       Just _ ->
         let (run, rest) = T.break (\c -> c == ' ' || c == '\t') t
@@ -2013,7 +2015,7 @@ pieceLook = \case
   PChar lk _ _ -> Just lk
   PWord lk _ _ _ -> Just lk
   PLocator lk _ _ _ _ _ -> Just lk
-  PSpace lk _ -> Just lk
+  PSpace lk _ _ -> Just lk
   PBox lk _ _ _ -> Just lk
   PWarichu lk _ _ _ -> Just lk
   PRuby lk _ _ _ _ -> Just lk
@@ -2060,7 +2062,7 @@ scriptRanges env = go
       PWord lk t _ _ -> [(lk, c) | c <- T.unpack t]
       PMark _ lk parts _ _ (Just CiteNoteMarkNumber {}) -> [(lk, c) | c <- T.unpack (markPartsText parts)]
       PLocator lk label delimiter value after _ -> [(lk, c) | c <- T.unpack (citationText [CiteLocatorFormatted label delimiter value after])]
-      PSpace lk _ -> [(lk, ' ')]
+      PSpace lk _ _ -> [(lk, ' ')]
       PBox lk t _ _ -> [(lk, c) | c <- T.unpack t]
       PWarichu lk a b _ -> [(lk, c) | c <- T.unpack (a <> b)]
       PRuby lk _ base looks _ -> zip (looks <> repeat lk) (T.unpack base)
@@ -2072,7 +2074,7 @@ scriptRanges env = go
       PWord lk t shys ws -> PWord (set lk) t shys ws
       PMark place lk parts ps pe number@(Just CiteNoteMarkNumber {}) -> PMark (set place) (set lk) parts ps pe number
       PLocator lk label delimiter value after inner -> PLocator (set lk) label delimiter value after inner
-      PSpace lk held -> PSpace (set lk) held
+      PSpace lk held n -> PSpace (set lk) held n
       PBox lk t kind w -> PBox (set lk) t kind (if w == lkSize lk then lkSize (set lk) else w)
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
       PWarichu lk a b w -> PWarichu (set lk) a b (L.zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))
@@ -2147,12 +2149,15 @@ itemsFor env lead prev p next = case p of
   PWord lk word shys ws
     | isScript lk -> [x | x@Box {} <- wordItems env lk False word shys Nothing]
     | otherwise -> wordItems env lk lead word shys ws
-  PSpace lk held ->
+  PSpace lk held count ->
     let sw = advance env lk ' '
+        outlined = isJust (lkOutline lk)
+        wordKind = if outlined then OutlinedWordSpaceGlue count else WordSpaceGlue
+        otherKind = if outlined then OutlinedOtherSpaceGlue count else OtherGlue
         space
-          | lkCode lk || isScript lk = glue (sw + tracking lk) 0 0 -- a space of inline code neither stretches nor shrinks (golem-layout ADR 0017)
+          | lkCode lk || isScript lk = Glue (sw + tracking lk) 0 0 otherKind 0 -- a space of inline code neither stretches nor shrinks (golem-layout ADR 0017)
           -- a space between words, in the size of its characters (docs/adr/0278)
-          | otherwise = Glue (sw + tracking lk) (Sp (unSp sw `div` 2)) (Sp (unSp sw `div` 3)) WordSpaceGlue (lkSize lk)
+          | otherwise = Glue (sw + tracking lk) (Sp (unSp sw `div` 2)) (Sp (unSp sw `div` 3)) wordKind (lkSize lk)
      in {- a space inside a range of superscript or subscript neither breaks nor
         stretches, and no line breaks before a range (docs/adr/0269); nor at a
         space held, between the label of a page and its value (docs/adr/0277) -}
@@ -2513,7 +2518,7 @@ padCode = \case
   where
     codeKey = \case
       PCode l _ _ _ -> key l
-      PSpace l _ -> key l
+      PSpace l _ _ -> key l
       PChar l _ _ -> key l
       PMark _ l _ _ _ _ -> key l
       PRuby l _ _ _ _ -> key l
@@ -2527,7 +2532,7 @@ padCode = \case
       _ -> False
     -- the padding goes on the first and the last piece that is not a space when they are code (golem-layout ADR 0048)
     isSpace' = \case
-      PSpace _ _ -> True
+      PSpace _ _ _ -> True
       _ -> False
     padded run = case [i | (i, q) <- zip [0 :: Int ..] run, not (transparent q), not (isSpace' q)] of
       [] -> run
@@ -2619,7 +2624,9 @@ wordItems env lk lead word shys joinedShys =
         let w = L.zwToSp (lkSize lk) (ceWordAdvance env lk t)
             ps = maybe 0 (min w . protIn t fst . fst) (T.uncons t)
             pe = maybe 0 (min w . protIn t snd . snd) (T.unsnoc t)
-         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag lk 0 (negate tr) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+            end = k + T.length t
+            boxLook = lk {lkOutlineRanges = [(max k lo - k, min end hi - k, sp) | (lo, hi, sp) <- lkOutlineRanges lk, lo < end, k < hi]}
+         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag boxLook 0 (negate tr) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
       -- the advance of the character at the line end, without tracking, by its ratio (golem-layout ADR 0014)
       protAt pick c = if ceProtrusion env then Sp (unSp (advance env lk c) * pick (protrusionRatio c) `div` 1000) else 0
       -- that of a character at an end of a box, in the font of the box (docs/adr/0222)
@@ -2634,6 +2641,30 @@ wordElements :: Text -> [(Int, Text)]
 wordElements word = zip (scanl (+) 0 (map T.length ps)) ps
   where
     ps = if T.any isHyphenCharacter word then explicitParts word else [word]
+
+-- | The outline scope is invisible to the word shaper. Join two word
+-- pieces split solely by this scope before finding hyphenation points.
+joinOutlineWords :: [(Int, Sourced, Piece)] -> [(Int, Sourced, Piece)]
+joinOutlineWords ((leaf, ((a, sa), srcA), PWord l x as _) : (leafB, ((b, sb), srcB), PWord r y bs _) : rest)
+  | leaf == leafB,
+    a == b,
+    spanFile sa == spanFile sb,
+    l /= r,
+    withoutOutline l == withoutOutline r =
+      let n = T.length x
+          selection offset look t =
+            case lkOutline look of
+              Just sp -> [(offset, offset + T.length t, sp)]
+              Nothing -> [(offset + lo, offset + hi, sp) | (lo, hi, sp) <- lkOutlineRanges look]
+          look = (withoutOutline l) {lkOutlineRanges = selection 0 l x <> selection n r y}
+          spanBoth = mkSpan (spanFile sa) (min (spanStart sa) (spanStart sb)) (max (spanEnd sa) (spanEnd sb))
+          source i | i < n = srcA i
+                   | otherwise = srcB (i - n)
+       in joinOutlineWords ((leaf, ((a, spanBoth), source), PWord look (x <> y) (as <> map (+ n) bs) Nothing) : rest)
+  where
+    withoutOutline look = look {lkOutline = Nothing, lkOutlineRanges = []}
+joinOutlineWords (x : xs) = x : joinOutlineWords xs
+joinOutlineWords [] = []
 
 {- | The soft hyphens read in the joined word (docs/adr ADR 0285): each run
 of word pieces (not of superscript or subscript) and soft hyphens, with
