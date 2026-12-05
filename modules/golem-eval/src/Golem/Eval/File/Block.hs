@@ -2798,7 +2798,7 @@ figurePlacementArgs sp args =
           spread || isJust extent,
           A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
         ]
-   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent)
+   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
 
 {- | The pairs of arguments of a figure that cannot be written together
 (root ADR 0509), whatever their values (root ADR 0513): split with wrap,

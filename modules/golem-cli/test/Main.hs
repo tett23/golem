@@ -24,6 +24,7 @@ import Golem.Evaluate.Explain (catalog)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.TestSupport.Watchdog (watchTests)
+import HalftoneSpec (halftoneTests)
 import KinsokuSpec (kinsokuTests)
 import LocaleSpec (localeTests)
 import PathAnchorSpec (pathAnchorTests)
@@ -203,6 +204,7 @@ tests =
       noticeTests,
       commandsTests,
       pathAnchorTests,
+      halftoneTests,
       kinsokuTests,
       cffRandomTests,
       localeTests,

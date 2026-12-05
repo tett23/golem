@@ -486,13 +486,15 @@ data FigurePlacement = FigurePlacement
     -- | whether the figure is set across the two pages of a spread
     fpSpread :: !Bool,
     -- | the page area the figure covers on a page of its own
-    fpExtent :: !(Maybe FigureExtent)
+    fpExtent :: !(Maybe FigureExtent),
+    -- | The halftone preset to apply to the placed image in PDF for print.
+    fpHalftone :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
 -- | A figure without the arguments of root ADR 0509.
 noPlacement :: FigurePlacement
-noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing
+noPlacement = FigurePlacement Nothing Nothing Nothing Nothing False Nothing Nothing
 
 -- | What a figure of a page of its own covers (root ADR 0509): the trimmed page, or the page with its bleed.
 data FigureExtent = ExtentTrim | ExtentBleed

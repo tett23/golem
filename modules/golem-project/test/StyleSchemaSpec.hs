@@ -53,13 +53,15 @@ docWith steps leaf = go [] steps
       SName : rest ->
         let n = if here == ["headings"] then "1" else "x"
          in Table (table [(n, go (here <> [n]) rest)])
-      SIndex : rest -> List (go (here <> ["[]"]) rest : replicate (fromMaybe 1 (bibliographyArrayLength here) - 1) (Text "x"))
+      SIndex : rest -> List (go (here <> ["[]"]) rest : arraySiblings here)
     -- Physical anchors are meaningful only without a gutter in single mode.
     physical = keysOf steps `elem` [["page", "grid", "position", "left"], ["page", "grid", "position", "right"]]
     requiredFor here k
       | physical && here == ["page"] = ("layout", Text "single") : required here k
       | physical && here == ["page", "grid", "position"] = [("top", Text "10mm")]
       | otherwise = required here k
+    arraySiblings ["halftones", _, _, "origin"] = [Text "0pt"]
+    arraySiblings here = replicate (fromMaybe 1 (bibliographyArrayLength here) - 1) (Text "x")
 
 -- | The keys a table at a path needs besides the key written there.
 required :: [Text] -> Text -> [(Text, Value)]
@@ -89,6 +91,8 @@ required here k = case here of
   ["frames", _, "position-anchor"] -> [("path", Text "guide"), ("point", Text "start")]
   ["paths", _, "anchors", _] -> [("at", List [Integer 1, Integer 1])]
   ["color", "swatches", _] -> [("cmyk", cmyk)]
+  ["halftones", _] -> [("dpi", Integer 300)]
+  ["halftones", _, _] -> [("lpi", Integer 30), ("angle", Integer 0)]
   ["separators", _] -> case k of
     "kind" -> [("lines", Integer 1)]
     "lines" -> [("kind", Text "blank")]
@@ -117,6 +121,9 @@ sample here node = case (reverse here, node) of
   (_, NArray _) | Just count <- bibliographyArrayLength here -> List (replicate count (Text "x"))
   (k : _, _) | k `elem` ["content", "even", "odd"], "running-head" `elem` here -> Text "title"
   ("cmyk" : _, _) -> cmyk
+  (["dpi", _, "halftones"], _) -> Integer 300
+  (["origin", _, _, "halftones"], _) -> List [Text "0pt", Text "0pt"]
+  (["[]", "origin", _, _, "halftones"], _) -> Text "0pt"
   (k : "[]" : "rules" : _, _) | k `elem` ["optimum", "minimum", "maximum"] -> Text "四分"
   ("function" : _ : "separators" : _, _) -> Text "separator.emet"
   ("mark-format" : _, _) -> Text "{n}"

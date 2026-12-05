@@ -137,6 +137,7 @@ noticeCodes =
       "G07126", -- the ink of JLReq's punctuation reaches the character next to it (docs/adr/0302)
       "G07133", -- a book part falls back after an empty retention unit fails (root ADR 0401)
       "G07151", -- low effective resolution in a print PDF (root ADR 0548)
+      "G07153", -- possible moiré in a halftoned figure (root ADR 0574)
       "G08008", -- code in the body role without [fonts.code] (golem-driver ADR 0017)
       "E02109" -- a binding of where of .emet that nothing uses (docs/adr/0160)
     ]

@@ -35,6 +35,8 @@ module Golem.Typeset.Flow.Figures
     loadResolutions,
     frameImageFiles,
     figureDiagnostics,
+    halftoneSourceDiagnostics,
+    halftonePlacements,
     figureRectAt,
     imageRect,
     turnedFrame,
@@ -48,7 +50,7 @@ import Control.Monad (join)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
-import Data.Either (fromRight)
+import Data.Either (fromRight, lefts)
 import Data.List (nub, sortOn)
 import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
@@ -91,6 +93,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
+import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -1068,15 +1071,70 @@ loadResolutions inp = do
 
 -- | The @figure blocks of a book, and those of its frames (root ADR 0527), with their spans.
 figureBlocks :: Book -> [(SrcSpan, Figure)]
-figureBlocks book = concat [concatMap collect bs | Document _ bs <- bookDocs book]
+figureBlocks = map (\(_, sp, f) -> (sp, f)) . figuresWithContext
+
+figuresWithContext :: Book -> [(Bool, SrcSpan, Figure)]
+figuresWithContext book = concat [concatMap (collect False) bs | Document _ bs <- bookDocs book]
   where
-    collect (Block sp _ _ body) = case body of
-      FigureBlock figure -> [(sp, figure)]
-      FrameBlock _ bs -> concatMap collect bs
-      BulletList items -> concatMap (concatMap collect . itemBlocks) items
-      OrderedList items -> concatMap (concatMap collect . itemBlocks) items
-      DefList groups -> concatMap (concatMap (concatMap collect) . dgDefs) groups
+    collect underFigureFrame (Block sp _ _ body) = case body of
+      FigureBlock figure -> [(underFigureFrame, sp, figure)]
+      FrameBlock _ bs -> concatMap (collect True) bs
+      BulletList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
+      OrderedList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
+      DefList groups -> concatMap (concatMap (concatMap (collect underFigureFrame)) . dgDefs) groups
       _ -> []
+
+-- | Check the source bound from its header, before loadFigures inflates PNG samples.
+halftoneSourceDiagnostics :: PdfInput -> Map Text BS.ByteString -> [Diagnostic]
+halftoneSourceDiagnostics inp sources =
+  [ halftoneError sp reason
+  | (framed, sp, figure) <- figuresWithContext (piBook inp),
+    isJust (fpHalftone (figPlacement figure)),
+    let source = figSource figure,
+    Left reason <- [check framed source]
+  ]
+  where
+    check framed source
+      | framed = Left "フレームで切り抜く図版は網点に変換できません"
+      | isJust (stFigureColor (piStyle inp)) = Left "スウォッチによる図版の色の置き換えとハーフトーンは一緒に指定できません"
+      | otherwise = do
+          bytes <- maybe (Left "元画像を読み込めません") Right (Map.lookup source sources)
+          (w, h) <- first T.pack (P.imageDimensions bytes)
+          if w > 0 && h > 0 && toInteger w * toInteger h <= halftonePixelLimit
+            then Right ()
+            else Left "元画像は 2^24 画素以下の正の寸法で指定します"
+
+{- | Each print image is screened at its settled physical size. The original
+pixels still belong to the layout and feed the resolution checks.
+-}
+halftonePlacements :: PageGeometry -> Style -> Maybe P.PdfX -> PdfLayout -> IO (Either [Diagnostic] (Map Int P.ImageData, [Diagnostic]))
+halftonePlacements geom style intent layout = do
+  results <- traverse convert requested
+  case lefts results of
+    [] -> pure (Right (Map.fromList [(i, img) | Right (i, img, _) <- results], concat [ds | Right (_, _, ds) <- results]))
+    errors -> pure (Left (nub errors))
+  where
+    presets = Map.fromList [(i, (sp, name)) | (i, Unit {uKind = UFigure f, uSpan = sp}) <- plUnits layout, Just name <- [fpHalftone (figPlacement f)]]
+    requested = [(i, pf, sp, n) | (i, pf) <- Map.toAscList (plFigures layout), Just (sp, n) <- [Map.lookup (pfUnit pf) presets]]
+    convert (i, pf, sp, name) = case (dimensions pf, Map.lookup name (stHalftones style), pfContent pf) of
+      (Left why, _, _) -> pure (Left (halftoneError sp why))
+      (_, Nothing, _) -> pure (Left (halftoneError sp ("設定がありません: " <> name)))
+      (Right size, Just preset, P.RasterFigure image) -> do
+        result <- halftoneImage (P.pxProfile <$> intent) preset size image
+        pure (first (halftoneError sp) ((\(img, moire) -> (i, img, [moireNotice sp name m | Just m <- [moire]])) <$> result))
+      _ -> pure (Left (halftoneError sp "灰色の PNG、灰色の JPEG、CMYK の JPEG が使えます"))
+    dimensions pf
+      | isJust (pfTurn pf) || pfSplit pf /= 1 = Left unsupported
+      | Just p <- pfPageFigure pf =
+          let (pw, ph) = pgPageSize geom
+              bleed = maybe 0 pageBleed (stPage style)
+              (image, clip) = pageFigureRects (q pw, q ph) (q bleed) (pgfExtent p) (pgfSpread p) True (pageFigureSize (pfContent pf))
+              (_, _, w, h) = image
+           in if not (pgfSpread p) && image == clip then Right (Sp (ceiling w), Sp (ceiling h)) else Left unsupported
+      | pgVertical geom = Right (pfAcross pf, pfAlong pf)
+      | otherwise = Right (pfAlong pf, pfAcross pf)
+    q = fromInteger . unSp
+    unsupported = "回転せず切り抜かない一ページ内の図版だけを網点に変換できます"
 
 {- | G08010: a figure that cannot be placed in the PDF; G08011: an SVG figure
 with things outside the subset, G08016: with markers in a cycle, G08017: with

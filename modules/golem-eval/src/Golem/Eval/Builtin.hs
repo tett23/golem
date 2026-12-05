@@ -379,7 +379,7 @@ blockSignatures =
       ("need-lines", pagination (required "lines") (RequiredLineCount 1 999999999)),
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
-      ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]),
+      ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone"]),
       ( "table",
         (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
           { signatureTableKeywords = Just tableReadingKeywords

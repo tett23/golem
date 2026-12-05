@@ -9,6 +9,7 @@ module Golem.Pdf.Image
     Alpha (..),
     ColorSpace (..),
     readImage,
+    imageDimensions,
     imageResolution,
     unfilterPng,
     inflateUpTo,
@@ -61,6 +62,14 @@ readImage :: ByteString -> Either String ImageData
 readImage b
   | BS.take 2 b == BS.pack [0xFF, 0xD8] = readJpeg b
   | BS.take 8 b == BS.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] = readPng b
+  | otherwise = Left "JPEG と PNG 以外の画像は使えません"
+
+-- | Width and height without inflating PNG samples or decoding JPEG coefficients.
+imageDimensions :: ByteString -> Either String (Int, Int)
+imageDimensions b
+  | BS.take 2 b == BS.pack [0xFF, 0xD8] = (\i -> (imgWidth i, imgHeight i)) <$> readJpeg b
+  | BS.take 8 b == BS.pack [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] =
+      pngChunks (BS.drop 8 b) >>= pngHeader >>= pngDimensions
   | otherwise = Left "JPEG と PNG 以外の画像は使えません"
 
 {- | The resolution of a PNG or JPEG image in pixels per inch, across and
@@ -154,14 +163,9 @@ maxIccBytes = 32 * 1024 * 1024
 readPng :: ByteString -> Either String ImageData
 readPng b = do
   chunks <- pngChunks (BS.drop 8 b)
-  ihdr <- maybe (Left "PNG の IHDR がありません") Right (lookup "IHDR" chunks)
-  -- the width and the height from 1 to 2^31 - 1, checked as Int64 before they are Int (docs/adr ADR 0247)
-  if BS.length ihdr < 13 || be32 ihdr 0 == 0 || be32 ihdr 4 == 0 || be32 ihdr 0 > 0x7FFFFFFF || be32 ihdr 4 > 0x7FFFFFFF
-    then Left "PNG の IHDR が壊れています"
-    else Right ()
-  let w = fromIntegral (be32 ihdr 0) :: Int
-      h = fromIntegral (be32 ihdr 4) :: Int
-      depth = fromIntegral (BS.index ihdr 8) :: Int
+  ihdr <- pngHeader chunks
+  (w, h) <- pngDimensions ihdr
+  let depth = fromIntegral (BS.index ihdr 8) :: Int
       ctype = BS.index ihdr 9
       interlace = BS.index ihdr 12
       idat = BS.concat [d | (n, d) <- chunks, n == "IDAT"]
@@ -214,6 +218,19 @@ readPng b = do
                  in (BS.concat (map fst parts), Just (Alpha depth (BS.concat (map snd parts))))
             | otherwise = (pixels, trnsAlpha w h depth channels rowBytes pixels <$> trns)
       Right (ImageData w h depth cs icc color False False alpha)
+
+pngHeader :: [(ByteString, ByteString)] -> Either String ByteString
+pngHeader chunks = maybe (Left "PNG の IHDR がありません") Right (lookup "IHDR" chunks)
+
+-- | Inspect the width and height as Int64 before converting to Int (docs/adr ADR 0247).
+pngDimensions :: ByteString -> Either String (Int, Int)
+pngDimensions ihdr
+  | BS.length ihdr < 13 || invalid w || invalid h = Left "PNG の IHDR が壊れています"
+  | otherwise = Right (fromIntegral w, fromIntegral h)
+  where
+    w = be32 ihdr 0
+    h = be32 ihdr 4
+    invalid size = size <= 0 || size > 0x7FFFFFFF
 
 -- | The most pixels a PNG with tRNS may have: 2^29 (golem-pdf ADR 0014).
 maxTrnsPixels :: Integer

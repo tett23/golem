@@ -27,6 +27,7 @@ library
                     Golem.Typeset.Ccitt
                     Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
+                    Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures
                     Golem.Typeset.Flow.Geometry
@@ -91,6 +92,7 @@ test-suite golem-typeset-test
     CcittEncode
     CcittSpec
     FigureColorSpec
+    HalftoneSpec
     FigureCaptionSpec
     FitFigureSpec
     GlyphRunsSpec

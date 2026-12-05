@@ -1,6 +1,7 @@
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
+    layoutPrintPdf,
     Settled (..),
     settlePages,
     numberPages,
@@ -75,6 +76,10 @@ per page on them and the layout finished ('numberPages').
 layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
 layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
+-- | The print layout guards the original screen input before decoding PNG.
+layoutPrintPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPrintPdf inp geom fonts = (>>= numberPages) <$> settlePagesWith True inp geom fonts
+
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
 ('codeInput'), its page geometry, the composition, whose marks keep the
@@ -87,21 +92,27 @@ out until the page references settle (S2), the compositions of the units
 that did not change reused between the rounds (docs/adr ADR 0251).
 -}
 settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePages inp0 geom fonts =
+settlePages = settlePagesWith False
+
+settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesWith printed inp0 geom fonts =
   let inp = codeInput inp0
    in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do
           sources <- loadFigureSources inp
-          let loadedInput = inp {piBook = (piBook inp) {bookImages = sources}}
-          loaded <- loadFigures loadedInput
-          -- a figure that cannot be placed stops the PDF (G08010, golem-pdf ADR 0008)
-          case figureDiagnostics inp loaded of
+          case [d | printed, d <- halftoneSourceDiagnostics inp sources] of
             ds@(_ : _) -> pure (Left ds)
             [] -> do
-              -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
-              resolutions <- loadResolutions loadedInput
-              layoutFigures inp geom fonts resolutions (Map.map P.sha256 sources) (Map.mapMaybe (either (const Nothing) Just) loaded)
+              let loadedInput = inp {piBook = (piBook inp) {bookImages = sources}}
+              loaded <- loadFigures loadedInput
+              -- a figure that cannot be placed stops the PDF (G08010, golem-pdf ADR 0008)
+              case figureDiagnostics inp loaded of
+                ds@(_ : _) -> pure (Left ds)
+                [] -> do
+                  -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
+                  resolutions <- loadResolutions loadedInput
+                  layoutFigures inp geom fonts resolutions (Map.map P.sha256 sources) (Map.mapMaybe (either (const Nothing) Just) loaded)
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
