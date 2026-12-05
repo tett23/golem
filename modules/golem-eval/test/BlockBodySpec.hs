@@ -182,8 +182,6 @@ bodyTests =
         let cs = codes ctx "@stage-direction\n:::\n一\n\n@figure x.png\n:::\n"
         (length (filter (== "G01030") cs), length (filter (== "G02123") cs)) @?= (2, 0),
       testCase "root ADR 0459 I5: the outputs of the attribute form stay" $ do
-        -- a table takes the paragraph style for its cells
-        [tableStyle t | TableBlock t <- resultBodies (evalResult ctx (src "@style quote\n| a | b |\n| - | - |\n| 1 | 2 |\n"))] @?= [Just "quote"]
         -- @toc and a heading take the language
         [blockLang b | b <- resultBlocks (evalResult ctx (src "@lang en\n@toc\n"))] @?= [Just "en"]
         [blockLang b | b <- resultBlocks (evalResult ctx (src "@lang en\n# 見出し\n"))] @?= [Just "en"]
@@ -257,13 +255,20 @@ styleTests =
         paragraphs ctx "@style quote\n:::\n@style t\n  一\n\n二\n:::\n" @?= [(Just "t", "一"), (Just "quote", "二")]
         codes ctx "@style quote\n  @style t\n    一\n" @?= []
         paragraphs ctx "@style quote\n  @style t\n    一\n" @?= [(Just "t", "一")],
-      testCase "root ADR 0460 I7: a table, @table and @printings as with the attribute" $ do
-        [tableStyle t | TableBlock t <- resultBodies (evalResult ctx (src "@style quote\n  | a |\n  | - |\n  | 1 |\n"))] @?= [Just "quote"]
-        [tableStyle t | TableBlock t <- resultBodies (evalResult ctx (src "@style quote\n  @table data.csv\n"))] @?= [Just "quote"]
-        [tableStyle t | TableBlock t <- resultBodies (evalResult ctx (src "@style quote\n@table data.csv\n"))] @?= [Just "quote"]
+      testCase "root ADR 0460 I7: @printings takes the paragraph style" $ do
         let pc = ctx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash (Map.fromList [("edition", VInt 1), ("number", VInt 1), ("year", VInt 2026), ("month", VInt 10), ("day", VInt 16), ("date", VString "2026-10-16")])])]}
         map fst (paragraphs pc "@style quote\n  @printings\n") @?= [Just "quote"]
         codes pc "@style quote\n  @printings\n" @?= [],
+      testCase "root ADR 0573 I2: the paragraph style of a body does not replace cell styles of generated tables" $ do
+        let hook = PluginBlockCommand $ \_ body sp ->
+              let table = plainTable [AlignDefault] [[Text sp "a"]] []
+                  tables = [Block sp Nothing Nothing (TableBlock table {tableStyle = cellStyle}) | cellStyle <- [Nothing, Just "t"]]
+               in Right (tables <> body, Map.empty, [])
+            styleCtx = ctx {ctxPlugins = noPlugins {phBlocks = Map.singleton "box" hook}}
+            source = "@style quote\n:::\n@box\n  本文\n:::\n"
+        codes styleCtx source @?= []
+        paragraphs styleCtx source @?= [(Just "quote", "本文")]
+        [tableStyle t | TableBlock t <- resultBodies (evalResult styleCtx (src source))] @?= [Nothing, Just "t"],
       testCase "root ADR 0460 I8: a style that keeps its lines keeps those of a bullet list and of @lang" $ do
         assertBool "a bullet list" (keepsLines ctx "@style v\n  - 一\n    二\n")
         assertBool "@lang" (keepsLines ctx "@style v\n  @lang en\n  一\n  二\n"),

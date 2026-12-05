@@ -436,14 +436,11 @@ G03010、G03282、G03283、G05004、G07127、G07128、G08100、G08103 は、[cod
   幅を一つだけ書くか、列の数と同じ数を書いてください。
   幅を決めない列には [code: auto] と書きます。
 = [strong: G02318 [code: 定義されていない表のスタイルです: …]]
-  [code: @table-style] に書いた名前の表のスタイルがありません。
+  [code: @style] に書いた名前の表のスタイルがありません。
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
   その表は [code: \[tables\]] の [code: table-style] の表のスタイルで組みます。
-= [strong: G02319 [code: @table-style には表のスタイルの名前を一つ書きます]]
-  [code: @table-style] の後に、名前を一つだけ書いてください。
-= [strong: G02320 [code: 一つの表に @table-style を二つ以上書けません]]
-  一つの表に [code: @table-style] の行が二つ以上あります。
-  使う行を一つだけ残してください。
+= [strong: G02319 [code: 表に当てる @style には表のスタイルの名前を一つ書きます]]
+  [code: @style] の後に、名前を一つだけ書いてください。
 = [strong: G02137 [code: 定義されていない注の名前です: …]]
   [code: \[note 名前\]] の名前の [code: @note] が、同じファイルにありません。
   同じファイルに [code: @note 名前] を書くか、名前の綴りを合わせてください。

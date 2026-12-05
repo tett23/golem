@@ -12,7 +12,7 @@ that the old evaluation rejected it: a number of segments that does not
 match, a reading of another inline than text and kenten, a ruby or [fill]
 or [distribute] in it.
 -}
-module Golem.Fmt.RubyNotation (rubyNotation) where
+module Golem.Fmt.RubyNotation (importedNames, rubyNotation) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS

@@ -252,10 +252,14 @@ tests =
         withFrameProject (frameStyle <> "\n[masters.body]\n\n[masters.second]\n") "前。\n\n@master \n" $ \ws -> do
           let src = textOf ws "a.gm"
           map cmpLabel (completions ws "a.gm" (offsetIn src "@master " 8)) @?= ["body", "second"],
-      testCase "root ADR 0526: default and every name of [table-styles] are completed after @table-style" $
-        withFrameProject (frameStyle <> "\n[table-styles.grid]\n[table-styles.default]\n") "@table-style \n| a |\n|---|\n| 1 |\n" $ \ws -> do
+      testCase "root ADR 0542 I1: table styles are completed before a table" $
+        withFrameProject (frameStyle <> "\n[table-styles.grid]\n[table-styles.default]\n") "@style \n| a |\n|---|\n| 1 |\n" $ \ws -> do
           let src = textOf ws "a.gm"
-          map cmpLabel (completions ws "a.gm" (offsetIn src "@table-style " 13)) @?= ["default", "grid"],
+          map cmpLabel (completions ws "a.gm" (offsetIn src "@style " 7)) @?= ["default", "grid"],
+      testCase "root ADR 0542 I1: table style completion follows intervening table attributes" $
+        withFrameProject (frameStyle <> "\n[table-styles.grid]\n") "@style \n@caption 表\n@table data.csv\n" $ \ws -> do
+          let src = maybe "" srcText (sourceOf ws "a.gm")
+          map cmpLabel (completions ws "a.gm" (offsetIn src "@style " 7)) @?= ["default", "grid"],
       testCase "root ADR 0438: a name of @frame [frames] does not have is a diagnostic of the LSP" $
         withFrameProject frameStyle "前。\n\n@frame missing\n  引用。\n" $ \ws ->
           [c | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws)), let { DiagnosticCode c = diagCode d }] @?= ["G03289"],
