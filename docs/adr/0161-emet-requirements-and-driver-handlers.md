@@ -1,6 +1,6 @@
 # ADR 0161: Emet の関数の要求と driver のハンドラ
 
-Status: accepted
+Status: superseded [{"part":"要求の一覧","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"},{"part":"実装しないこと","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"}]
 
 ## 文脈
 

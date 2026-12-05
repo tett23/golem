@@ -1,6 +1,6 @@
 # ADR 0570: Emet の組み込み命令は意味論 IR を返し、driver の操作を型付きエフェクトで求める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
