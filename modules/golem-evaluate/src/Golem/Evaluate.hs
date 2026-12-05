@@ -759,8 +759,9 @@ evaluateLoose path text =
       syntax = checkText fid text <> synDiags
    in res {erDiagnostics = if hasErrors syntax then syntax else syntax <> erDiagnostics res}
 
--- | Evaluate the source and its local imports without any project inputs that
--- are read by golem build (root ADR 0584).
+{- | Evaluate the source and its local imports without any project inputs that
+are read by golem build (root ADR 0584).
+-}
 evaluateDrawingManuscript :: FilePath -> FilePath -> Style -> IO (Either ProjectFailure (Map FileId SourceInfo, EvalResult))
 evaluateDrawingManuscript root path style = do
   let files = diskFiles root
@@ -816,9 +817,19 @@ drawingHandlers = Handlers (const Nothing)
 
 drawingManifest :: [ChapterEntry] -> Manifest
 drawingManifest chapters =
-  Manifest (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
-    chapters (Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric)
-    Map.empty [] [] defaultSourceSettings True Set.empty Set.empty Nothing Map.empty
+  Manifest
+    (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
+    chapters
+    (Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric)
+    Map.empty
+    []
+    []
+    defaultSourceSettings
+    True
+    Set.empty
+    Set.empty
+    Nothing
+    Map.empty
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =

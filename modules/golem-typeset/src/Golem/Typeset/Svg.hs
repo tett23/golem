@@ -202,8 +202,9 @@ drawingSvg :: P.Drawing -> Text
 drawingSvg (P.Drawing size items _) =
   drawingSvgWith "" (showRationalDigits 12) size items []
 
--- | Draw a manuscript path in canvas coordinates. Rule geometry comes from
--- the same line-style implementation as the PDF.
+{- | Draw a manuscript path in canvas coordinates. Rule geometry comes from
+the same line-style implementation as the PDF.
+-}
 standalonePath :: Style -> (L.Sp, L.Sp) -> PathDef -> Either Text P.Drawing
 standalonePath styles size@(_, height) def = do
   if pdXFrom def == FromLeft then pure () else Left "単体のパスの x-from は left を使います"
@@ -253,7 +254,9 @@ standalonePath styles size@(_, height) def = do
         let (cx, cy) = down (x, y)
             rad = pt radius
             k = rad * (5522847498 / 10000000000)
-         in filled rgb P.NonZero
+         in filled
+              rgb
+              P.NonZero
               [ P.SegMove (cx + rad, cy),
                 P.SegCurve (cx + rad, cy + k) (cx + k, cy + rad) (cx, cy + rad),
                 P.SegCurve (cx - k, cy + rad) (cx - rad, cy + k) (cx - rad, cy),
@@ -277,16 +280,27 @@ standaloneNumber :: Rational -> Text
 standaloneNumber x
   | x < 0 = "-" <> standaloneNumber (negate x)
   | rounded /= "0" || x == 0 = rounded
-  | otherwise = let (value, places) = shift x (0 :: Int)
-                 in if places <= 32 then showRationalDigits (places + 12) x else showRationalDigits 12 value <> "e-" <> T.pack (show places)
+  | otherwise =
+      let (value, places) = shift x (0 :: Int)
+       in if places <= 32 then showRationalDigits (places + 18) x else showRationalDigits 18 value <> "e-" <> T.pack (show places)
   where
-    rounded = showRationalDigits 12 x
+    rounded = showRationalDigits 18 x
     shift y n | y >= 1 = (y, n)
     shift y n = shift (10 * y) (n + 1)
 
 drawingSvgWith :: Text -> (Rational -> Text) -> (Rational, Rational) -> [P.DrawItem] -> [(Maybe Text, [P.DrawItem])] -> Text
 drawingSvgWith unit number (width, height) initial parts =
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" <> number width <> unit <> "\" height=\"" <> number height <> unit <> "\" viewBox=\"0 0 " <> number width <> " " <> number height <> "\">"
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
+    <> number width
+    <> unit
+    <> "\" height=\""
+    <> number height
+    <> unit
+    <> "\" viewBox=\"0 0 "
+    <> number width
+    <> " "
+    <> number height
+    <> "\">"
     <> children "g" initial
     <> T.concat [part i alt items | (i, (alt, items)) <- zip [0 :: Int ..] parts]
     <> "</svg>"

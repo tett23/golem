@@ -125,8 +125,9 @@ import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Types (Fd (..))
 #endif
 
--- | Write a canvas from a manuscript's paths or a single Emet drawing,
--- without loading the project's manifest, fonts or other outputs.
+{- | Write a canvas from a manuscript's paths or a single Emet drawing,
+without loading the project's manifest, fonts or other outputs.
+-}
 standaloneSvg :: FilePath -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe FilePath -> IO (Either ProjectFailure Text)
 standaloneSvg file width height entry styleFile = do
   loaded <- styles
@@ -147,23 +148,25 @@ standaloneSvg file width height entry styleFile = do
       guard (n > 0)
       pure n
     dispatch style = case (takeExtension file, entry, width, height) of
-      (".gm", Nothing, _, _) | Just w <- dim width, Just h <- dim height -> do
-        evaluated <- evaluateDrawingManuscript root name style
-        pure $ do
-          (infos, result) <- evaluated
-          let local = style {stGradients = Map.union (lsGradients (erStyles result)) (stGradients style)}
-              size = (w, h)
-              block (Block span' _ _ body) = case body of
-                BlankLines _ -> Right []
-                PathBlock (PathNumber index)
-                  | Just def <- Map.lookup index (erPaths result) ->
-                      first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
-                FigureBlock fig
-                  | Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup (figSource fig) (erDrawings result) ->
-                      Right [(Just alt, layoutDrawing native)]
-                _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
-          drawings <- concat <$> traverse block (docBlocks (erDocument result))
-          pure (standaloneDrawingSvg (GL.fromSp GL.Pt w, GL.fromSp GL.Pt h) drawings)
+      (".gm", Nothing, _, _)
+        | Just w <- dim width,
+          Just h <- dim height -> do
+            evaluated <- evaluateDrawingManuscript root name style
+            pure $ do
+              (infos, result) <- evaluated
+              let local = style {stGradients = Map.union (lsGradients (erStyles result)) (stGradients style)}
+                  size = (w, h)
+                  block (Block span' _ _ body) = case body of
+                    BlankLines _ -> Right []
+                    PathBlock (PathNumber index)
+                      | Just def <- Map.lookup index (erPaths result) ->
+                          first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
+                    FigureBlock fig
+                      | Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup (figSource fig) (erDrawings result) ->
+                          Right [(Just alt, layoutDrawing native)]
+                    _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
+              drawings <- concat <$> traverse block (docBlocks (erDocument result))
+              pure (standaloneDrawingSvg (GL.fromSp GL.Pt w, GL.fromSp GL.Pt h) drawings)
       (".gm", Nothing, _, _) -> bad ".gm の SVG に正の絶対長さの --width と --height が必要です"
       (".gm", Just _, _, _) -> bad "--entry は .emet の SVG で使います"
       (".emet", Just public, Nothing, Nothing) ->
@@ -181,7 +184,8 @@ standaloneSvg file width height entry styleFile = do
         pure $ case input of
           Left _ -> Left (failure (infos BS.empty) loc "指定した体裁ファイルを読み込めません")
           Right bytes ->
-            first (\ds -> ProjectFailure ds (infos bytes))
+            first
+              (\ds -> ProjectFailure ds (infos bytes))
               (first rfDiagnostics (readSourceFile fid path bytes) >>= loadStyle fid . Just)
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR

@@ -53,7 +53,7 @@ import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory,
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
-import System.IO (hClose, hFlush, openBinaryTempFile, hPutStrLn, hSetEncoding, stderr, stdout, utf8)
+import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdout, utf8)
 import Text.Printf (printf)
 
 data Format = Human | Json

@@ -132,8 +132,9 @@ loadProjectWithImportDeclaration declareImport files overlay root = do
           first (\f -> ProjectFailure (pfDiagnostics f) (Map.union manifestInfo (pfSources f)))
             <$> loadProjectSources declareImport files overlay root ft0 mfid mtext manifest
 
--- | Load a prepared set of source roots with the ordinary import checks.
--- The caller owns the root settings and need not read any manifest.
+{- | Load a prepared set of source roots with the ordinary import checks.
+The caller owns the root settings and need not read any manifest.
+-}
 loadProjectSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
 loadProjectSources declareImport files overlay root ft0 rootFid settingsText manifest = do
   loaded <- loadSources declareImport files overlay rootFid ft0 manifest

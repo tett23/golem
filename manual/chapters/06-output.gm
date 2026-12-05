@@ -492,7 +492,6 @@ $ golem build --target text
 ルビは「組版（くみはん）」のように親文字の後に括弧で書き、注は章の終わりにまとめます。
 索引は出力しません。
 
-@label same-output
 ## 図形だけを SVG にする
 
 原稿に書いたパスや Emet の図版は、[code: golem svg] で一枚の SVG に書き出せます。
@@ -501,7 +500,8 @@ $ golem build --target text
 [code: diagram.gm] に [code: @path] を書いたら、キャンバスの幅と高さを指定して書き出します。
 
 ```sh
-golem svg diagram.gm --width 120mm --height 80mm -o diagram.svg
+golem svg diagram.gm --width 120mm \
+  --height 80mm -o diagram.svg
 ```
 
 Emet では、引数なしで [code: Layout.Drawing] を返す公開ブロック関数の名前を [code: --entry] で選びます。
@@ -509,11 +509,13 @@ SVG の寸法は、関数が返した図版の幅と高さです。
 スウォッチやグラデーションを体裁ファイルから読むときは、[code: --style paint.toml] のようにファイルを指定します。
 
 ```sh
-golem svg art.emet --entry tide --style paint.toml -o tide.svg
+golem svg art.emet --entry tide \
+  --style paint.toml -o tide.svg
 ```
 
 [code: -o] を省くと SVG は標準出力に出ます。
 
+@label same-output
 ## 同じ原稿から同じ出力
 
 Golem は、同じ入力から、いつでも、どのコンピューターでも、中身が一バイトも違わない同じファイルを出力します。[index reading=おなじげんこうからおなじしゅつりょく: 同じ原稿から同じ出力]
