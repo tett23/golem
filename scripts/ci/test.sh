@@ -4564,6 +4564,7 @@ mkdir -p "$CW/root/scripts/wasm"
 cp "$HERE/../wasm/compare.sh" "$CW/root/scripts/wasm/compare.sh"
 cp -R "$HERE/../determinism" "$CW/root/scripts/determinism"
 ln -s "$HERE/../../modules" "$CW/root/modules"
+ln -s "$HERE/../../examples" "$CW/root/examples"
 cat >"$CW/root/scripts/wasm/run-wasmtime.sh" <<FAKE
 #!/bin/sh
 case "\$1" in
@@ -5805,6 +5806,9 @@ CC=$HERE/testdata/ci-checks
     # the generated module of docs/diagnostics.md is that of golem-evaluate
     # (root ADR 0434)
     sed 's|modules/golem-driver/src/Golem/Driver/Explain/Embedded.hs|modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs|' |
+    # Root ADR 0578 moves the EPUB inputs and their font source paths.
+    sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
+        -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|'
