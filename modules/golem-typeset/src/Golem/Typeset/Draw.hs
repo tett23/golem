@@ -1750,7 +1750,7 @@ drawLineAt env (x0, y0) sl =
                         | otherwise = (ox, oy) -- Identity-V: the origin is the top centre of the em box
                    in whole (runAtU env (whoOf V.PartBase c) look vertical rotated (if bcExpandable c then lineExpansion l else 0) pt (bcText c))
         Glue w _ _ kind _
-          | kind `elem` [OutlinedWordSpaceGlue, OutlinedOtherSpaceGlue] ->
+          | Just count <- outlinedSpaceCount kind ->
               let (ox, oy) = origin off
                   size = lkSize (lookBefore i)
                   width = case drop (i + 1) placed of
@@ -1758,7 +1758,7 @@ drawLineAt env (x0, y0) sl =
                     [] -> w
                   r = if vertical then Rect (ox - Sp (unSp size `div` 2)) (oy - width) size (max 1 width) else Rect ox oy (max 1 width) size
                   lf = listToMaybe [leaf | (Box _ c, _) <- reverse (take i placed) <> drop (i + 1) placed, Just leaf <- [leafOf (bcLeaf c)]]
-               in (lkColor (lookBefore i), ([(lf, [P.OutlineCluster r " " []])], []))
+               in (lkColor (lookBefore i), ([(lf, [P.OutlineCluster r (T.replicate count " ") []])], []))
         -- a word broken at the line end by the patterns or at a soft hyphen gets its hyphen (docs/adr ADR 0272)
         Penalty hw _ h
           | endsWithHyphen h && i == lastIx && hw > 0 ->
@@ -1806,7 +1806,7 @@ drawLineAt env (x0, y0) sl =
       default wrap mark uses none, and is drawn (golem-layout ADR 0042) -}
       parts = [r | (j, r) <- zip [0 :: Int ..] (zipWith (curry boxRun) [0 ..] placed), not (null (snd (snd r))) || shapedMark j || outlinedSpace j]
       outlinedSpace j = case drop j placed of
-        (Glue {itemKind = kind}, _) : _ -> kind `elem` [OutlinedWordSpaceGlue, OutlinedOtherSpaceGlue]
+        (Glue {itemKind = kind}, _) : _ -> isJust (outlinedSpaceCount kind)
         _ -> False
       -- each piece of a box with its leaf and swatch, in order
       pieces = [(lf, col, ms) | (col, (ps, _)) <- parts, (lf, ms) <- ps, not (null ms)]

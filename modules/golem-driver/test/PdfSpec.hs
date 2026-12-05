@@ -2479,11 +2479,11 @@ ligatureTests =
     testCase "root ADR 0588 I4 and A2: outlined logical text keeps written spaces and drops kern spacing" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"
-      pdf <- miniPdf realProvider False style "[outline: A[kern +0.5zw]B C]\n" [("fonts/serif.ttf", serif)]
+      pdf <- miniPdf realProvider False style "[outline: A[kern +0.5zw]B  C]\n" [("fonts/serif.ttf", serif)]
       streams <- inflateAll pdf
       let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
       assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
-      extractedText (toUnicodeEntries streams) content @?= "AB C",
+      extractedText (toUnicodeEntries streams) content @?= "AB  C",
     testCase "Source Serif: the text drawn comes back without spaces, a ligature as two or more characters, no ActualText" $ do
       (_, serif) <- realLatinFonts
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"

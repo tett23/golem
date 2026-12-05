@@ -242,7 +242,7 @@ staged =
     AdjustStaged [named] [named]
   ]
   where
-    named = [k | k <- [minBound .. maxBound], k /= OtherGlue]
+    named = adjustableGlueKinds <> [FillGlue]
 
 -- | The stage of a kind in an order, the kinds of no stage after every stage.
 stageIn :: [[GlueKind]] -> GlueKind -> Int
