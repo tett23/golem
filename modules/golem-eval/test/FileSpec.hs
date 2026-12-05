@@ -458,7 +458,7 @@ tests =
         errs "[number-text 10 style=BreakKind.BreakRecto]\n" @?= ["G02019"],
       testCase "root ADR 0583 I1, I3: pagination, table and caption choices preserve typed semantics" $ do
         run ctx "@page-break BreakKind.BreakRecto\n" @?= ([ForcedBreak BreakRecto], [])
-        run ctx "@set side = BreakKind.BreakVerso\n@page-break [= side]\n" @?= ([ForcedBreak BreakVerso], [])
+        run ctx "@set side = BreakKind.BreakVerso\n\n@page-break [= side]\n" @?= ([ForcedBreak BreakVerso], [])
         errs "@page-break TableFormat.Csv\n" @?= ["G02058"]
         let placement r = [figPlacement f | FigureBlock f <- r]
             fixture = "@figure images/a.png alt=x "
