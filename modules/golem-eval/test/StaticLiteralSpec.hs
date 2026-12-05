@@ -13,6 +13,7 @@ import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofComm
 import Golem.Eval.Value (Value (..))
 import Golem.Parser (parseAst)
 import Golem.Project.Style.Checks (parseStyle)
+import Golem.Project.Style.Types (LineBreaks (..))
 import Golem.Syntax (Diagnostic, FileId (..), Profile (..), Severity (..), diagSeverity, diagSpan, mkSpan, spanStart)
 import Support
 import Test.Tasty
@@ -33,7 +34,15 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: invalid written labels and note names survive slot and evaluation errors" $ do
+    [ testCase "root ADR 0518 I1, I3: a known KeepLines paragraph reports escaped edge blanks before evaluation" $ do
+        let ctx = baseCtx {ctxParaStyles = Map.fromList [("verse", KeepLines), ("body", JoinLines)]}
+            paragraph = "\\ text\\ \n"
+            source = "@style verse\n" <> paragraph
+        staticCodes ctx source @?= ["G02064", "G02079"]
+        runtimeCodes ctx ("[= missing]\n\n" <> source) @?= ["G02002", "G02064", "G02079"]
+        staticCodes ctx ("@style body\n" <> paragraph) @?= []
+        staticCodes ctx ("@style verse line-breaks=join\n" <> paragraph) @?= [],
+      testCase "root ADR 0518 I1, I3: invalid written labels and note names survive slot and evaluation errors" $ do
         let source = "[ref-title Bad: text][note Bad label=\"Bad\": text][sidenote label=Bad: text]\n\n@label \"Bad\"\nText.\n\n@endnote \"Bad\"\n  Text.\n"
         staticCodes baseCtx source @?= ["G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
         runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]

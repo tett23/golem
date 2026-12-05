@@ -3553,7 +3553,7 @@ lines の範囲がファイルの行を外れています
 位置はエスケープの `\` である。
 
 - メッセージ: `行頭のエスケープした空白は無視されます。字下げには全角の空白を使います`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)
 
 ### 主な原因
@@ -4007,7 +4007,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 行の途中のエスケープした空白（`a\ b`）は空白として残り、このお知らせは出ない。
 
 - メッセージ: `行末のエスケープした空白は無視されます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-parser ADR 0012](golem-parser/adr/0012-keep-trailing-escaped-space.md)
 
 ### 主な原因

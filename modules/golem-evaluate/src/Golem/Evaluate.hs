@@ -262,7 +262,9 @@ evaluateProjectWith files overlay profile root = do
                               ctxSource = sourceSettingsOf project fid,
                               ctxFunctions = table,
                               ctxPlugins = hook,
-                              ctxStyle = style
+                              ctxStyle = style,
+                              ctxParaStyles = paraLineBreaks style,
+                              ctxSource = sourceSettingsOf project fid
                             }
                      in staticCommandDiagnostics ctx (sfAst source)
                   staticDiags =
