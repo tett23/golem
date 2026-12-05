@@ -1,6 +1,6 @@
 # ADR 0584: Golem と Emet の図形を単体の SVG に書き出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
