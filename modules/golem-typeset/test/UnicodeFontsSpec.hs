@@ -85,7 +85,6 @@ unicodeFontTests =
           Left [d] -> (diagCode d, diagSpan d) @?= (DiagnosticCode "G08112", at)
           other -> assertFailure (show other)
     ]
-
   where
     serifFont = BS.readFile "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf" >>= loadFont >>= either (assertFailure . show) pure
 

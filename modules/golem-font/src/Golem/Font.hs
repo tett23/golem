@@ -537,7 +537,6 @@ the precision of fvar (16.16) (Golem ADR 0358).
 fontCoordinates :: Font -> [(Text, Double)]
 fontCoordinates f = zip [t | (t, _, _, _) <- fontAxisRecords f] (map fromFixed (fontCoordinateValues f))
 
--- | Why the font cannot be set at the instance; none when it can (Golem ADR 0358).
 -- | English names of the font's named variable instances.
 fontInstanceNames :: Font -> [Text]
 fontInstanceNames = map fst . fontNamedInstances

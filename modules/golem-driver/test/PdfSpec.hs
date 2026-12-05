@@ -2424,18 +2424,20 @@ ligatureTests =
           cidText = "[cid 1403 font=\"body\" collection=\"Adobe-Identity\": 日][cid 1403 font=\"body\" collection=\"Adobe-Identity\": 月]"
           ivsText = "[ivs \"U+E0100\": 㐂][ivs \"U+E0101\": 㐂]"
           layouts = [horizontalStyle, replaceIn "horizontal" "vertical" horizontalStyle]
-      mapM_ (\layout -> do
-        pdf <- miniPdf realProvider False (layout <> font) (cidText <> ivsText <> "\n") [("fonts/noto.otf", noto)]
-        streams <- inflateAll pdf
-        let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
-        case map dGlyph (drawnGlyphs content) of
-          [cidA, cidB, nominal, variant] -> do
-            (cidA, cidB) @?= (1403, 1403)
-            assertBool "the two variation sequences select different glyphs" (nominal /= variant)
-          other -> assertFailure ("expected four drawn glyphs, got " <> show other)
-        assertBool "the repeated CID records its second original text" ("/ActualText" `BS.isInfixOf` content)
-        extractedText (toUnicodeEntries streams) content @?= "日月㐂㐂"
-        ) layouts,
+      mapM_
+        ( \layout -> do
+            pdf <- miniPdf realProvider False (layout <> font) (cidText <> ivsText <> "\n") [("fonts/noto.otf", noto)]
+            streams <- inflateAll pdf
+            let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+            case map dGlyph (drawnGlyphs content) of
+              [cidA, cidB, nominal, variant] -> do
+                (cidA, cidB) @?= (1403, 1403)
+                assertBool "the two variation sequences select different glyphs" (nominal /= variant)
+              other -> assertFailure ("expected four drawn glyphs, got " <> show other)
+            assertBool "the repeated CID records its second original text" ("/ActualText" `BS.isInfixOf` content)
+            extractedText (toUnicodeEntries streams) content @?= "日月㐂㐂"
+        )
+        layouts,
     testCase "Source Serif: the text drawn comes back without spaces, a ligature as two or more characters, no ActualText" $ do
       (_, serif) <- realLatinFonts
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"

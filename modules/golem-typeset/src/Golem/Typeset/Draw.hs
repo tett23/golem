@@ -116,8 +116,9 @@ fitCharacterDiagnostics provider input = case checkedGeometry inp of
   where
     inp = codeInput input
 
--- | Check the font which composition selects, including Unicode font rules
--- and local styles. Books without font requests need no extra layout.
+{- | Check the font which composition selects, including Unicode font rules
+and local styles. Books without font requests need no extra layout.
+-}
 inlineFontDiagnostics :: FontProvider -> PdfInput -> IO [Diagnostic]
 inlineFontDiagnostics provider input
   | ([], _, False) <- bookFontControls (piBook inp) = pure []
@@ -143,12 +144,13 @@ inlineErrors vertical fonts validate layout =
         <> [ptLine l | caption <- Map.elems (plTableCaptions layout), l <- ccLines caption]
         <> [ptLine l | code <- Map.elems (plCodes layout), l <- ciCaption code]
     frames = concat [inLine (pfrVertical frame) (slLine line) | fs <- Map.elems (plFrames layout), frame <- fs, (_, line) <- pfrLines frame]
-    inLine v line = concat
-      [ if boxKind c `elem` [KindRuby, KindGroupRuby]
-          then concat [at v look t | (t, look) <- rubyBaseUnits (bcLook c) (bcBaseLooks c) (T.takeWhile (/= '|') (bcText c))]
-          else at (v && boxKind c /= KindRotated) (bcLook c) (bcText c)
-      | Box _ c <- lineItems (flattenLine line)
-      ]
+    inLine v line =
+      concat
+        [ if boxKind c `elem` [KindRuby, KindGroupRuby]
+            then concat [at v look t | (t, look) <- rubyBaseUnits (bcLook c) (bcBaseLooks c) (T.takeWhile (/= '|') (bcText c))]
+            else at (v && boxKind c /= KindRotated) (bcLook c) (bcText c)
+        | Box _ c <- lineItems (flattenLine line)
+        ]
     at v look t
       | null (lkAxisSettings look), Nothing <- lkInlineGlyph look = []
       | otherwise =

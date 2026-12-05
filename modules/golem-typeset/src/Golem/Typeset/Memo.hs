@@ -94,12 +94,11 @@ shapingTextKey roles = \(shaping, t) ->
       vertical = shVertical shaping
       extra = shExtra shaping
       dual = shLatinDual shaping
-   in
-  let bits = 2 * fromEnum vertical + fromEnum dual
-      named = case Map.lookup role numbers of
-        Just n -> [4 * n + bits]
-        Nothing -> 4 * other + bits : textDigits role
-   in named <> (length extra : concatMap featureDigits extra) <> textDigits t
+   in let bits = 2 * fromEnum vertical + fromEnum dual
+          named = case Map.lookup role numbers of
+            Just n -> [4 * n + bits]
+            Nothing -> 4 * other + bits : textDigits role
+       in named <> (length extra : concatMap featureDigits extra) <> textDigits t
   where
     numbers = Map.fromList (zip roles [0 ..])
     other = length roles

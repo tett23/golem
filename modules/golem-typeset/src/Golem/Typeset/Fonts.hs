@@ -93,14 +93,15 @@ import Golem.Unicode.CharClass (spanIsJapanese)
 the features added after the role's features (HarfBuzz lets a later
 feature override an earlier one of the same tag).
 -}
-data Shaping = Shaping
-  { shRole :: !Text,
-    shVertical :: !Bool,
-    -- | the features added after the role's features
-    shExtra :: ![Text],
-    -- | whether the characters of both scripts are Latin, in a Latin span: in the Latin font of the role (docs/adr ADR 0187)
-    shLatinDual :: !Bool
-  }
+data Shaping
+  = Shaping
+      { shRole :: !Text,
+        shVertical :: !Bool,
+        -- | the features added after the role's features
+        shExtra :: ![Text],
+        -- | whether the characters of both scripts are Latin, in a Latin span: in the Latin font of the role (docs/adr ADR 0187)
+        shLatinDual :: !Bool
+      }
   | ScopedShaping
       { shRole :: !Text,
         shVertical :: !Bool,
@@ -211,7 +212,7 @@ loadPdfFonts provider = fmap (fmap fst) . loadPdfFontsWithChecks provider
 loadPdfFontsWithChecks :: FontProvider -> PdfInput -> IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck))
 loadPdfFontsWithChecks provider inp =
   case provider of
-    FontProvider load -> fmap (fmap (, Nothing)) (load files fid style locals)
+    FontProvider load -> fmap (fmap (,Nothing)) (load files fid style locals)
     BookFontProvider _ load -> load files fid style locals (piBook inp)
   where
     files = piFiles inp
