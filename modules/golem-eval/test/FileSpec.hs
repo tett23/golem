@@ -2058,7 +2058,12 @@ diagnosticTests =
             source = "@set chosen = :\"body\"\n\n[style :body: Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
             (result, diagnostics) = run (ctx {ctxStyle = style, ctxSwatches = Set.singleton "body", ctxCharStyles = Set.singleton "body"}) source
         diagnostics @?= []
-        assertBool (show result) ("CharStyle" `T.isInfixOf` T.pack (show result) && "DirectCid" `T.isInfixOf` T.pack (show result) && "Color" `T.isInfixOf` T.pack (show result)),
+        case result of
+          [Paragraph Nothing xs] -> do
+            [name | CharStyle _ name [Text _ "Main"] <- xs] @?= ["body"]
+            [name | Color _ name [Text _ "Tint"] <- xs] @?= ["body"]
+            [(cid, role, collection, slot) | DirectCid _ (_, cid) (_, role) (_, collection) slot <- xs] @?= [(1234, "body", "Adobe-Japan1", "葛")]
+          _ -> assertFailure (show result),
       testCase "root ADR 0583 I3: attached prose and hash separators retain their existing parse" $ do
         errs "[strong:word] [strong : word]\n" @?= []
         errs "@set value = { key: 2 }\n\nBody.\n" @?= [],

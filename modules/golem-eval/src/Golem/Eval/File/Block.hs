@@ -2353,9 +2353,19 @@ has not one name. code is the style of code blocks: G02066 and body
 -}
 styleName :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe StyleRef)
 styleName ctx sp args = case paragraphStyleArgument args of
-  Just "code" -> err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
-  Just n -> Just . StyleRef n <$> styleKeys ctx sp n args
-  Nothing -> err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+  Just name -> use name
+  Nothing -> case [A.Located at value | A.Located at (A.Positional value@A.ExprArg {}) <- args] of
+    [argument] | length (positionalArgs args) == 1, null (spreadsOf args) ->
+      plainArgValue ctx sp argument >>= \case
+        Right (VSymbol name) -> use name
+        Left d -> report d >> pure Nothing
+        _ -> invalid
+    _ -> invalid
+  where
+    use "code" = err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
+    use name = Just . StyleRef name <$> styleKeys ctx sp name args
+    invalid = err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+
 
 paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
 paragraphStyleArgument args
