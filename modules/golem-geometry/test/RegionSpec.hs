@@ -9,6 +9,7 @@ import Golem.Geometry
 import Golem.Geometry.Polygon
 import Golem.Length (Sp (..))
 import Inside (edgesOfT, insideEdges, insidePolygons, insideRect)
+import PreviousStrip (previousStripInside)
 import Test.Tasty
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
 
@@ -82,6 +83,8 @@ boundaryTests =
       testCase ("root ADR 0447 " <> invNames invs <> ": " <> name) $ do
         let got = stripInside rule polys y0 y1
         maybe (assertBool (name <> " has an interval") (not (null got))) (got @?=) expected
+        got @?= previousStripInside rule polys y0 y1
+        failures rule polys y0 y1 got @?= filter (\i -> not (holds i rule polys y0 y1 got)) [I1, I2, I3]
         mapM_ (\i -> assertBool (show i <> " " <> show got) (holds i rule polys y0 y1 got)) invs
     invNames = \case
       [] -> ""
@@ -94,9 +97,19 @@ evenly spaced indices of the polygons in lexicographic order.
 -}
 enumerationTests :: [TestTree]
 enumerationTests =
-  [ testCase ("root ADR 0447 " <> show i <> ": every polygon on the grid and every strip") $
-      take 1 [(rule, poly, y0, y1, got) | (poly, rule, y0, y1) <- cases, let got = stripInside rule [poly] y0 y1, not (holds i rule [poly] y0 y1 got)] @?= []
-  | i <- [I1, I2, I3]
+  [ testCase "root ADR 0535 I1, I2: all sampled strips agree with the previous algorithm and satisfy the independent predicates" $
+      take
+        1
+        [ (rule, poly, y0, y1, got, failed)
+        | (poly, rule, y0, y1) <- cases,
+          let got = stripInside rule [poly] y0 y1,
+          let failed = failures rule [poly] y0 y1 got,
+          got /= previousStripInside rule [poly] y0 y1 || not (null failed)
+        ]
+        @?= [],
+    testCase "root ADR 0535 I3: preserves the original Weyl prefix and checks every strip with both fill rules" $ do
+      length cases @?= (6 + 4 * sampleSize) * 2 * 55
+      map (take 40 . polygonsOf sampleSize) [3 .. 6] @?= map (polygonsOf 40) [3 .. 6]
   ]
     <> [ testCase "root ADR 0447 I1: the method of root ADR 0437, the lines of the strip and of its vertices, fails it on the grid" $
            assertBool "no polygon on the grid breaks I1 by the method of root ADR 0437" (any (\(poly, rule, y0, y1) -> not (holds I1 rule [poly] y0 y1 (linesMethod rule [poly] y0 y1))) cases),
@@ -111,16 +124,20 @@ that are on it, and so many of each count at the indices of a Weyl
 sequence over the polygons in lexicographic order (each index the last
 plus about 0.618 of their number), which spreads them over all of them.
 -}
+sampleSize :: Int
+sampleSize = 80
+
 gridPolygons :: [[RPoint]]
-gridPolygons = [square 0 0 10 10, wedge, vNotch, bowTie, step, cup] <> concatMap polygonsOf [3 .. 6]
+gridPolygons = [square 0 0 10 10, wedge, vNotch, bowTie, step, cup] <> concatMap (polygonsOf sampleSize) [3 .. 6]
+
+polygonsOf :: Int -> Int -> [[RPoint]]
+polygonsOf count k =
+  let total = 121 ^ k :: Integer
+      stride = until ((/= 0) . (`mod` 11)) (+ 1) (total * 6180339887 `div` 10000000000)
+   in [decode ((n * stride) `mod` total) | n <- [1 .. toInteger count]]
   where
-    perCount = 40 :: Integer
-    polygonsOf k =
-      let total = 121 ^ k :: Integer
-          stride = until ((/= 0) . (`mod` 11)) (+ 1) (total * 6180339887 `div` 10000000000)
-       in [decode k ((n * stride) `mod` total) | n <- [1 .. perCount]]
-    decode :: Int -> Integer -> [RPoint]
-    decode k n = take k [(fromInteger (d `mod` 11), fromInteger (d `div` 11)) | d <- map (`mod` 121) (iterate (`div` 121) n)]
+    decode :: Integer -> [RPoint]
+    decode n = take k [(fromInteger (d `mod` 11), fromInteger (d `div` 11)) | d <- map (`mod` 121) (iterate (`div` 121) n)]
 
 data Invariant = I1 | I2 | I3
   deriving stock (Eq, Show)
@@ -147,16 +164,43 @@ holds inv rule polys y0 y1 got = case inv of
     rounded = [(a, b) | (a', b') <- got, let a = fromInteger (ceiling a'), let b = fromInteger (floor b'), a <= b]
     inRounded = concat [withMidpoints [a, b] | (a, b) <- rounded]
 
--- | Whether x is inside at every y of the strip (partially applied to the strip, it finds the y that cut it once).
+-- | Check the three predicates while sharing the exact oracle at each x.
+failures :: FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rational)] -> [Invariant]
+failures rule polys y0 y1 got =
+  [I1 | any wrongInside samples]
+    <> [I2 | any wrongOutside samples]
+    <> [I3 | any wrongAtVertex samples]
+  where
+    es = edgesOfT polys
+    vertices = concat polys
+    cuts = cutYs polys y0 y1
+    xs = withMidpoints (criticalXsAt es vertices cuts <> concat [[a, b] | (a, b) <- got])
+    rounded =
+      [ x
+      | (a, b) <- got,
+        let lo = fromInteger (ceiling a),
+        let hi = fromInteger (floor b),
+        lo <= hi,
+        x <- withMidpoints [lo, hi]
+      ]
+    outside = [minimum (0 : xs) - 1, maximum (0 : xs) + 1]
+    samples = [(x, x `elem` xs, x `elem` rounded, within x, over x) | x <- sortedSet (xs <> rounded <> outside)]
+    within x = any (\(a, b) -> a <= x && x <= b) got
+    over = insideWithCuts rule vertices es y0 y1 cuts
+    wrongInside (_, onGrid, onRounded, inInterval, inside) = (onRounded || (onGrid && inInterval)) && not inside
+    wrongOutside (x, onGrid, _, inInterval, inside) = (onGrid || x `elem` outside) && not inInterval && inside
+    wrongAtVertex (x, onGrid, _, inInterval, inside) =
+      onGrid && inInterval && not inside && not (all (\y -> insideEdges rule vertices es (x, y)) (y0 : y1 : vertexYs polys y0 y1))
+
+-- | Whether x is inside at every y of the strip.
 insideOverStrip :: FillRule -> [[RPoint]] -> Rational -> Rational -> Rational -> Bool
-insideOverStrip rule polys y0 y1 =
-  let es = edgesOfT polys
-      cuts = cutYs polys y0 y1
-      vertices = concat polys
-   in \x ->
-        let atX = [ay + (by - ay) * (x - ax) / (bx - ax) | ((ax, ay), (bx, by)) <- es, ax /= bx, min ax bx < x, x < max ax bx]
-            ys = withMidpoints (cuts <> filter (\y -> y0 < y && y < y1) atX)
-         in all (\y -> insideEdges rule vertices es (x, y)) ys
+insideOverStrip rule polys y0 y1 = insideWithCuts rule (concat polys) (edgesOfT polys) y0 y1 (cutYs polys y0 y1)
+
+insideWithCuts :: FillRule -> [RPoint] -> [(RPoint, RPoint)] -> Rational -> Rational -> [Rational] -> Rational -> Bool
+insideWithCuts rule vertices es y0 y1 cuts x =
+  let atX = [ay + (by - ay) * (x - ax) / (bx - ax) | ((ax, ay), (bx, by)) <- es, ax /= bx, min ax bx < x, x < max ax bx]
+      ys = withMidpoints (cuts <> filter (\y -> y0 < y && y < y1) atX)
+   in all (\y -> insideEdges rule vertices es (x, y)) ys
 
 -- | The method of root ADR 0437: the x inside at both lines of the strip and at the lines of the vertices in it.
 linesMethod :: FillRule -> [[RPoint]] -> Rational -> Rational -> [(Rational, Rational)]
@@ -177,15 +221,17 @@ vertexYs polys y0 y1 = [y | (_, y) <- concat polys, y0 < y, y < y1]
 
 -- | The x of the edges and the vertices at the y that cut the strip.
 criticalXs :: [[RPoint]] -> Rational -> Rational -> [Rational]
-criticalXs polys y0 y1 =
-  let ys = cutYs polys y0 y1
-   in [ if ay == by then ax else ax + (bx - ax) * (y - ay) / (by - ay)
-      | ((ax, ay), (bx, by)) <- edgesOfT polys,
-        y <- ys,
-        min ay by <= y,
-        y <= max ay by
-      ]
-        <> map fst (concat polys)
+criticalXs polys y0 y1 = criticalXsAt (edgesOfT polys) (concat polys) (cutYs polys y0 y1)
+
+criticalXsAt :: [(RPoint, RPoint)] -> [RPoint] -> [Rational] -> [Rational]
+criticalXsAt es vertices ys =
+  [ if ay == by then ax else ax + (bx - ax) * (y - ay) / (by - ay)
+  | ((ax, ay), (bx, by)) <- es,
+    y <- ys,
+    min ay by <= y,
+    y <= max ay by
+  ]
+    <> map fst vertices
 
 -- | The points given, sorted without repeats, with those halfway between each two next to each other.
 withMidpoints :: [Rational] -> [Rational]

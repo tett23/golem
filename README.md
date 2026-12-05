@@ -1000,6 +1000,9 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 終わったスイートは、かかった秒を標準エラーに一行で書き、その秒が `scripts/ci/suite-limits.tsv` のアーキテクチャと実行機のクラウド（`scripts/ci/runner-cloud.sh`）の組ごとの上限を超えれば失敗にする。
 上限は、直近の `main` への push の 20 回の中央値 m から `max(10, ceil(2 × m))` で決める（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 
+行の帯の区間を調べる `golem-geometry-test` は、頂点数ごとに 80 個の多角形を両方の塗り規則と 55 通りの帯で検査する。
+80 個を選んだ CI の結果は、[行の帯の区間の列挙テストの計測記録](docs/benchmarks/2026-12-05-strip-interval-test-samples.md) にある。
+
 ビルドの後に、生成物と出力を確かめる。
 生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics.md` と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
 `scripts/determinism.sh` の出力を作り、その中で `manual/` と `manual-dev/` を notice も含めて diagnostic を一つも出さずに組む。
