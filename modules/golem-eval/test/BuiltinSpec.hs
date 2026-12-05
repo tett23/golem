@@ -7,13 +7,14 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
+import Golem.Doc.IR (BlockBody (FrameBlock, Separator), blockBody, blockSpan)
 import Golem.Eval.Builtin
 import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), builtinInlineCommands, noPlugins)
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
-import Golem.Syntax (FileId (..), mkSpan)
-import Support (baseCtx, diagCodeText, diagSite, evalSource)
+import Golem.Syntax (FileId (..), diagMessage, diagSpan, mkSpan)
+import Support (baseCtx, diagCodeText, diagSite, evalSource, resultBlocks)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -109,6 +110,33 @@ tests =
               file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
               expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics baseCtx file)),
+      testCase "root ADR 0518 I1, I3: source layout names use the spans of the unmodified IR" $ do
+        let src = "[= missing]\n\n@frame absent-frame\n  本文。\n\n@separator absent-separator\n"
+            (file, _, _) = parseAst (FileId 1) src
+            (ds, result) = evalSource baseCtx src
+            expected =
+              [ ("G03289", "[frames] にないフレームの名前です: absent-frame"),
+                ("G04105", "区切りスタイルがありません: absent-separator")
+              ]
+            layoutFindings findings =
+              [(diagCodeText d, diagMessage d, diagSpan d) | d <- findings, diagCodeText d `elem` map fst expected]
+            irSites = [blockSpan b | b <- resultBlocks result, case blockBody b of FrameBlock {} -> True; Separator {} -> True; _ -> False]
+            wanted = [(code, message, irSite) | ((code, message), irSite) <- zip expected irSites]
+        length irSites @?= 2
+        layoutFindings (staticCommandDiagnostics baseCtx file) @?= wanted
+        layoutFindings ds @?= wanted,
+      testCase "root ADR 0518 I1: trailing argument errors do not hide missing layout names" $ do
+        let src = "@frame absent-frame \"not-a-variable\"\n\n@separator absent-separator extra\n"
+            (file, _, _) = parseAst (FileId 1) src
+            expected = ["G02158", "G02255", "G03289", "G04105"]
+        sort (map diagCodeText (staticCommandDiagnostics baseCtx file)) @?= expected
+        sort (map diagCodeText (diagnostics baseCtx src)) @?= expected,
+      testCase "root ADR 0518 I2: the default separator and a plugin override do not use explicit style lookup" $ do
+        let override = noPlugins {phBlockOverrides = Map.singleton BlockSeparator (PluginBlockCommand (\_ _ _ -> Right ([], Map.empty, [])))}
+            check context src = let (file, _, _) = parseAst (FileId 1) src in map diagCodeText (staticCommandDiagnostics context file)
+        check baseCtx "@separator default\n" @?= []
+        check (baseCtx {ctxPlugins = override}) "@separator absent-separator\n" @?= []
+        check baseCtx "@separator *[[\"absent-separator\"]]\n" @?= [],
       testCase "root ADR 0515 I5: every named block command has a signature" $
         map (isJust . blockSignature) builtinBlockCommands @?= replicate (length builtinBlockCommands) True,
       testCase "root ADR 0515 I1, I3: the frame signature accepts a content reference and rejects a quoted one once" $ do

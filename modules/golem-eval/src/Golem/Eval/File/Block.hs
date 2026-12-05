@@ -52,7 +52,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stMasters, stOutlines, stPrintingsFormat, stTableStyles), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -186,7 +186,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -286,6 +286,7 @@ staticCommandChecks ctx file =
                   checkedArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics ("@" <> name) sig args)
               mapM_ report (builtinBlockCall sp name checkedArgs body)
+              mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs)
               when (name == "toc") $
                 forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
                   forM_ (keywordAt key checkedArgs) $ \written ->
@@ -1355,6 +1356,22 @@ headingNumber ctx sp args
   where
     wrong = err "G02027" sp "@number には整数を一つ書きます" >> pure Nothing
 
+-- | Check the written name independently of the remaining arguments and body.
+blockStyleNameDiagnostic :: Style -> SrcSpan -> Text -> [A.Located A.Argument] -> Maybe Diagnostic
+blockStyleNameDiagnostic style sp command args = case command of
+  "frame"
+    | Just name <- firstPositional >>= frameNameArgument,
+      Map.notMember name (stFrames style) ->
+        Just (diagnostic "G03289" Error sp ("[frames] にないフレームの名前です: " <> name))
+  "separator"
+    | Just name <- firstPositional >>= separatorNameArgument,
+      name /= "default",
+      Map.notMember name (stSeparators style) ->
+        Just (diagnostic "G04105" Error sp ("区切りスタイルがありません: " <> name))
+  _ -> Nothing
+  where
+    firstPositional = listToMaybe [value | A.Located _ (A.Positional value) <- args]
+
 blockAcceptsPositionals :: Text -> Int -> Bool
 blockAcceptsPositionals name count =
   maybe False (\sig -> acceptsPositionals (signaturePositionals sig) count) (blockSignature name)
@@ -1384,10 +1401,13 @@ separatorName :: [A.Located A.Argument] -> [A.Located A.Block] -> Maybe Text
 separatorName args body
   | blockAcceptsPositionals "separator" (length args),
     null body,
-    [A.Located _ (A.Positional v)] <- args,
-    Just name <- nameArg v,
-    not (T.null name) =
-      Just name
+    [A.Located _ (A.Positional v)] <- args =
+      separatorNameArgument v
+  | otherwise = Nothing
+
+separatorNameArgument :: A.ArgValue -> Maybe Text
+separatorNameArgument value
+  | Just name <- nameArg value, not (T.null name) = Just name
   | otherwise = Nothing
 
 separatorDiagnostic :: SrcSpan -> Diagnostic
@@ -1403,13 +1423,19 @@ frameArguments :: [A.Located A.Argument] -> Maybe (Text, Maybe (A.Located A.Expr
 frameArguments args
   | blockAcceptsPositionals "frame" (length args),
     A.Located _ (A.Positional v) : rest <- args,
-    Just name <- nameArg v,
-    Just (c, suffix) <- T.uncons name,
-    isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
+    Just name <- frameNameArgument v =
       case rest of
         [] -> Just (name, Nothing)
         [content] -> (name,) . Just <$> A.variableReference content
         _ -> Nothing
+  | otherwise = Nothing
+
+frameNameArgument :: A.ArgValue -> Maybe Text
+frameNameArgument v
+  | Just name <- nameArg v,
+    Just (c, suffix) <- T.uncons name,
+    isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
+      Just name
   | otherwise = Nothing
 
 {- | A page-break command: the error of its arguments, if any, then G02097

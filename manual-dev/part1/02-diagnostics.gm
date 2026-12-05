@@ -25,6 +25,10 @@ data Diagnostic = Diagnostic
 原稿から呼ぶ Emet コマンドでは、必須の位置引数が足りなければ、呼び出しの末尾に引数ごとの [code: G02120] を宣言順に出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0565-preserve-missing-positional-argument-diagnostics.md]（root ADR 0565）]
 組み込みコマンドのシグネチャにないキーワードのうち、専用のコードがないものには [code: G02339] を出し、原稿に書いたキーか、キーを作った展開を指す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0567-preserve-dedicated-keyword-diagnostics.md]（root ADR 0567）]
 
+組み込みの [code: @frame] と [code: @separator] の名前を原稿に直接書いた場合も、静的パスで [code: style.toml] と照合する。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0518-static-checks-of-literal-values-and-names.md]（root ADR 0518）]
+関数やプラグインが生成した名前は文書の組み立てで検査する。
+静的パスと文書の組み立てで同じ位置に同じコードが出れば、一件として報告する。
+
 ## 人が読む形式
 
 既定の形式は、一つの diagnostic につき、位置と重大度とコードとメッセージの行、原稿の該当の行の抜粋、関連する位置の行を書く。
