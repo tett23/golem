@@ -36,6 +36,7 @@ module Golem.Emet.Check
     tBlocks,
     tDrawing,
     gmName,
+    gmType,
   )
 where
 
@@ -1584,6 +1585,7 @@ gmType = \case
   TC "Int" [] -> Just ArgInt
   TC "Rat" [] -> Just ArgRat
   TC "String" [] -> Just ArgString
+  TC "Symbol" [] -> Just ArgSymbol
   TC "Bool" [] -> Just ArgBool
   TC "List" [t] -> ArgList <$> gmType t
   _ -> Nothing
@@ -1637,7 +1639,7 @@ exportOf cx sig = case sigKind sig of
           ([SBlocks _], True) -> Right [ArgBody]
           _ -> err "E06101" (typeLoc (sigType sig)) ("pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: " <> fname)
         KindFn -> case gmType tRes of
-          Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
+          Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
           Just _ -> ordered kind shapes
       pure (Export kind name fname (cxPath cx) args tRes (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
     exportName kind = case (kind, sigExport sig) of
@@ -1705,7 +1707,7 @@ exportOf cx sig = case sigKind sig of
             | kind /= KindBlock -> err "E06102" l ("Blocks を受け取れるのはブロックコマンドの本体だけです: " <> fname)
             | not (null rest) -> err "E06102" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
             | otherwise -> pure [ArgBody]
-    notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Bool とそれらの List）: " <> fname <> " の " <> showTy t
+    notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Symbol、Bool とそれらの List）: " <> fname <> " の " <> showTy t
     sourceText (Loc a b) = TE.decodeUtf8Lenient (BS.take (b - a) (BS.drop a (TE.encodeUtf8 (cxSource cx))))
 
 {- | The value of a default of a keyword argument (docs/adr/0162): a
@@ -1715,6 +1717,7 @@ literalValue :: ArgType -> Expr -> Maybe Value
 literalValue t e = case (t, e) of
   (_, EParen _ x) -> literalValue t x
   (ArgString, EStr _ s) -> Just (VString s)
+  (ArgSymbol, ESymbol _ s) -> Just (VSymbol s)
   (ArgBool, ECon _ (QName Nothing "True")) -> Just (VBool True)
   (ArgBool, ECon _ (QName Nothing "False")) -> Just (VBool False)
   (ArgList a, EList _ xs) -> VArray <$> traverse (literalValue a) xs

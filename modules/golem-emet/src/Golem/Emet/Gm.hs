@@ -25,9 +25,8 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (tDrawing)
+import Golem.Emet.Check (gmType, tDrawing)
 import Golem.Emet.IR
-import Golem.Emet.Types (Ty (..))
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
@@ -161,24 +160,13 @@ separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_
       _ -> False
 
 exprFunction :: Handlers -> Program -> Export -> Maybe ExprFunction
-exprFunction hs p e = case gmResult (exResult e) of
+exprFunction hs p e = case gmType (exResult e) of
   Nothing -> Nothing
   Just t -> Just $ ExprFunction (paramsOf e) t (exSignature e) $ \vals sp ->
     let (args, _) = runEnc (arguments e vals [])
      in case callFunction hs p sp (exPath e) (exFunction e) args of
           Left d -> Left d
           Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult r)
-
--- | The type of the result of a pub fn as .gm sees it.
-gmResult :: Ty -> Maybe ArgType
-gmResult = \case
-  TC "Nat" [] -> Just ArgNat
-  TC "Int" [] -> Just ArgInt
-  TC "Rat" [] -> Just ArgRat
-  TC "String" [] -> Just ArgString
-  TC "Bool" [] -> Just ArgBool
-  TC "List" [t] -> ArgList <$> gmResult t
-  _ -> Nothing
 
 {- | A block a block command makes, at the top of its output: a figure
 whose image is an SVG in its source (root ADR 0439), or a block of the

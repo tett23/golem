@@ -107,7 +107,11 @@ keywordTests :: TestTree
 keywordTests =
   testGroup
     "keyword arguments"
-    [ testCase "keyword arguments with defaults; .emet passes them by place" $ do
+    [ testCase "root ADR 0583 I2, I3: a Symbol keyword default stays typed" $ do
+        codes "pub inline f :: (name :: Symbol = :accent) -> Inlines\nf _ = []\n" @?= []
+        codes "pub inline f :: (name :: String = :accent) -> Inlines\nf _ = []\n" @?= ["E06103"]
+        codes "pub inline f :: (name :: Symbol = \"accent\") -> Inlines\nf _ = []\n" @?= ["E06103"],
+      testCase "keyword arguments with defaults; .emet passes them by place" $ do
         codes priceSrc @?= []
         r <- call priceSrc "fromInside" [] >>= ok
         case r of

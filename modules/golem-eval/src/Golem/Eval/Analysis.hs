@@ -50,6 +50,7 @@ argStatic = \case
   ArgInt -> SNum TInt
   ArgRat -> SNum TRat
   ArgString -> SString
+  ArgSymbol -> SSymbol
   ArgBool -> SBool
   ArgList _ -> SArray
 

@@ -127,7 +127,30 @@ callsTests :: TestTree
 callsTests =
   testGroup
     "the functions of .emet in a book (docs/adr/0162)"
-    [ testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
+    [ testCase "root ADR 0583 I2, I3: Symbol survives public Emet signatures and remains distinct from String" $ do
+        let library =
+              T.unlines
+                [ "pub fn echo :: Symbol -> Symbol",
+                  "echo name = name",
+                  "pub fn echoMany :: List Symbol -> List Symbol",
+                  "echoMany names = names",
+                  "pub fn textId :: String -> String",
+                  "textId text = text",
+                  "pub inline stamp :: (ink :: Symbol = :accent) -> Inlines",
+                  "stamp ink = Inline.text \"stamp\"",
+                  "pub block mark :: List Symbol -> Blocks",
+                  "mark names = Block.paragraph (Inline.text \"mark\")"
+                ]
+            source = imported "@set name = book.echo(:accent)\n\n[book.stamp] [book.stamp ink=[= name]] [book.stamp ink=:accent] [= book.textId(\"text\")]\n\n@book.mark [= book.echoMany([name, :\"別名\"])]\n"
+            bad = imported "[book.stamp ink=\"accent\"] [= book.textId(:accent)]\n\n@book.mark [= [\"accent\"]]\n"
+        withBook [("a.gm", source)] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= []
+          map T.concat (texts e "a.gm") @?= ["stamp stamp stamp text", "mark"]
+        withBook [("a.gm", bad)] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          sort (codesIn e) @?= ["G02121", "G02121", "G02121"],
+      testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
         withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "pub block two :: Blocks\ntwo = Block.separator \"scene\" ++ Block.separator \"rule\"\n")] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= []

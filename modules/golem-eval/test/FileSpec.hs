@@ -2156,6 +2156,8 @@ diagnosticTests =
             asLegacy shape = shapes ("[kenten shape=" <> shape <> ": text]\n")
         shapes "[kenten shape=Kenten.OpenSesame: text]\n" @?= asLegacy "open-sesame"
         shapes "@set shape = Kenten.OpenSesame\n\n[kenten shape=[= shape]: text]\n" @?= asLegacy "open-sesame"
+        let (_, exported) = evalSource ctx "@set shape = Kenten.OpenSesame\n"
+        Map.lookup "shape" (erExports exported) @?= Just (VChoice (KentenChoice OpenSesame))
         shapes "[kenten shape=[= \"open-sesame\"]: text]\n" @?= asLegacy "open-sesame"
         errs "[kenten shape=[= FontTag.Tag(\"salt\")]: text]\n" @?= ["G02039"]
         errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
