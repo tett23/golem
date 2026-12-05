@@ -1,5 +1,6 @@
 -- Each plate uses one named gradient in its design coordinate space.
 import "functions/shape.emet"
+import "functions/experiments.emet"
 
 pub block "fold-survey" foldSurvey :: String -> Layout.Drawing
 foldSurvey alt =
@@ -23,7 +24,7 @@ shutterField alt =
 
 pub block heliotrope :: String -> Layout.Drawing
 heliotrope alt =
-  plate alt (background "ink-f7e4ca" : List.map flowerPetal (List.range 0 25))
+  plate alt (background "ink-f7e4ca" : heliotropeFold)
 
 pub block "prism-register" prismRegister :: String -> Layout.Drawing
 prismRegister alt =
@@ -31,7 +32,7 @@ prismRegister alt =
 
 pub block glissade :: String -> Layout.Drawing
 glissade alt =
-  plate alt (background "ink-f2eae8" : List.map glissadeRibbon (List.range 0 51))
+  plate alt (background "ink-f2eae8" : acceleratingArcs)
 
 pub block "seed-atlas" seedAtlas :: String -> Layout.Drawing
 seedAtlas alt =
@@ -93,15 +94,6 @@ shutter n =
     base n = 551 - div ((n - 19) * (n - 19)) 4
   }
 
-flowerPetal :: Int -> Layout.Item
-flowerPetal n =
-  turn (n * 67) 300 345 [shade "heliotrope" [m 300 330, q (300, 330) (300 - width n, 263) (300, tip n),
-       q (300, tip n) (300 + width n, 265) (300, 330), Layout.ClosePath]]
-  where {
-    tip n = 75 + (n * 41) % 125
-    width n = 45 + (n * 31) % 64
-  }
-
 prism :: Int -> Layout.Item
 prism n =
   shade "prism-register" [m (x n) (y n + tilt n), l (x n + 37) (y n), l (x n + 83) (y n + 15), l (x n + 46) (y n + tilt n + 15),
@@ -111,16 +103,6 @@ prism n =
     x n = 57 + 96 * (n % 5)
     y n = 107 + 101 * div n 5
     tilt n = 12 + (n * 37) % 44
-  }
-
-glissadeRibbon :: Int -> Layout.Item
-glissadeRibbon n =
-  shade "glissade" [m (x n) (top n), q (x n, top n) (x n - 113, 354) (x n, bottom n), l (x n + 2) (bottom n),
-     q (x n + 2, bottom n) (x n - 109, 351) (x n + 2, top n), Layout.ClosePath]
-  where {
-    x n = 71 + 9 * n
-    top n = 182 - div ((n - 25) * (n - 25)) 8
-    bottom n = 607 - (n * 47) % 105
   }
 
 seeds :: Int -> Layout.Item

@@ -203,12 +203,12 @@ APERTURE SERIES / 34 SHUTTERS
 GENERATIVE STUDIES / 16
 
 @style display
-Heliotrope
+Heliotrope Folds
 
-@gradients.heliotrope "Orange and scarlet petal silhouettes turn around the same point."
+@gradients.heliotrope "A field of folded gradient facets with distinct creases inside each outline."
 
 @style legend
-BOTANICAL ROTATION / 26 PETALS
+FOLDED PETAL FACETS
 
 @page-break
 
@@ -229,12 +229,12 @@ OPTICAL REGISTER / 25 PRISMS
 GENERATIVE STUDIES / 18
 
 @style display
-Glissade
+Glissade Arcs
 
-@gradients.glissade "Fine blue and violet curves sweep down in parallel."
+@gradients.glissade "Narrow curved ribbons in a horizontal sequence with their bend and tip height changing across the plate."
 
 @style legend
-MOTION NOTATION / 52 ARCS
+ACCELERATING GRADIENT ARCS
 
 @page-break
 
@@ -333,12 +333,12 @@ RADIAL SPOKES / PLACED STROKE 0.005 PT
 GENERATIVE STUDIES / 26
 
 @style display
-Silver Thread 06
+Moiré Fences
 
-@series.silver-thread-06 "Thin black threads bend around an off-center crossing between alignment marks."
+@series.silver-thread-06 "Two sets of fine lines sit nearly on top of one another at one edge and drift apart along the opposite edge."
 
 @style legend
-OFFSET LOOM / PLACED STROKE 0.006 PT
+DRIFTING FENCES / PLACED STROKE 0.006 PT
 
 @page-break
 
@@ -346,12 +346,12 @@ OFFSET LOOM / PLACED STROKE 0.006 PT
 GENERATIVE STUDIES / 27
 
 @style display
-Silver Thread 07
+Caustic
 
-@series.silver-thread-07 "Thin black rings drift down and right as their diameters increase."
+@series.silver-thread-07 "Thin diameters and angled chords rotate about a common center, collecting along an inner envelope."
 
 @style legend
-DRIFTING RINGS / PLACED STROKE 0.007 PT
+CAUSTIC CHORDS / PLACED STROKE 0.007 PT
 
 @page-break
 
@@ -359,12 +359,12 @@ DRIFTING RINGS / PLACED STROKE 0.007 PT
 GENERATIVE STUDIES / 28
 
 @style display
-Silver Thread 08
+Switchbacks
 
-@series.silver-thread-08 "Thin black rules cross in two fans with reversed endpoints."
+@series.silver-thread-08 "Parallel paths make two staggered right-angle turns and rise in terraces."
 
 @style legend
-REVERSED GRID / PLACED STROKE 0.008 PT
+ORTHOGONAL TERRACES / PLACED STROKE 0.008 PT
 
 @page-break
 
@@ -372,12 +372,12 @@ REVERSED GRID / PLACED STROKE 0.008 PT
 GENERATIVE STUDIES / 29
 
 @style display
-Silver Thread 09
+Parabola Net
 
-@series.silver-thread-09 "Two groups of thin black lines open at right angles."
+@series.silver-thread-09 "Straight chords join two edges so their changes in slope trace a curved envelope."
 
 @style legend
-QUARTER-TURN FANS / PLACED STROKE 0.009 PT
+PARABOLIC ENVELOPE / PLACED STROKE 0.009 PT
 
 @page-break
 
@@ -385,12 +385,12 @@ QUARTER-TURN FANS / PLACED STROKE 0.009 PT
 GENERATIVE STUDIES / 30
 
 @style display
-Silver Thread 10
+Split Shell
 
-@series.silver-thread-10 "Thin black curves sweep around a large opening like a corona."
+@series.silver-thread-10 "Two facing bundles of cubic arcs curl toward a narrow opening between them."
 
 @style legend
-SWEPT CORONA / PLACED STROKE 0.010 PT
+MIRRORED CUBIC SHELLS / PLACED STROKE 0.010 PT
 
 @page-break
 
@@ -463,12 +463,12 @@ STANDING SHOAL
 GENERATIVE STUDIES / 36
 
 @style display
-Tidal Echo 06
+River Branches
 
-@series.tidal-echo-06 "Rust and dark green wave crests rise and fall on a pale plate."
+@series.tidal-echo-06 "Wide tributaries from across the top converge into a common stream near the bottom."
 
 @style legend
-RIVER PROFILE
+CONFLUENT STREAMS
 
 @page-break
 
@@ -476,12 +476,12 @@ RIVER PROFILE
 GENERATIVE STUDIES / 37
 
 @style display
-Tidal Echo 07
+Rain Shadows
 
-@series.tidal-echo-07 "Green and rust ripples drift diagonally across a pale plate."
+@series.tidal-echo-07 "Diamond-shaped drops have broken shadows that extend down and to the right across a pale sheet."
 
 @style legend
-MOVING SOURCE
+DROPS AND BROKEN SHADOWS
 
 @page-break
 
@@ -489,12 +489,12 @@ MOVING SOURCE
 GENERATIVE STUDIES / 38
 
 @style display
-Tidal Echo 08
+Ice Fractures
 
-@series.tidal-echo-08 "Green and rust currents funnel into a central passage."
+@series.tidal-echo-08 "Angular fissures split into smaller branches at each joint."
 
 @style legend
-NARROW ESTUARY
+BRANCHING FRACTURES
 
 @page-break
 
@@ -502,12 +502,12 @@ NARROW ESTUARY
 GENERATIVE STUDIES / 39
 
 @style display
-Tidal Echo 09
+Delta Banks
 
-@series.tidal-echo-09 "Green and rust currents bend tightly around a pale center."
+@series.tidal-echo-09 "Narrow filled banks converge and cross toward the bottom of a widening fan."
 
 @style legend
-TIGHT EDDY
+SOLID BANKS IN A DELTA
 
 @page-break
 
@@ -515,12 +515,12 @@ TIGHT EDDY
 GENERATIVE STUDIES / 40
 
 @style display
-Tidal Echo 10
+Tidal Windows
 
-@series.tidal-echo-10 "A shoal of green and rust curves tilts across a pale plate."
+@series.tidal-echo-10 "Separated rectangular regions hold five short waves apiece, with visible gaps between the regions."
 
 @style legend
-OBLIQUE SHOAL
+WAVE PANELS
 
 @page-break
 
@@ -554,12 +554,12 @@ BINARY SYSTEM
 GENERATIVE STUDIES / 43
 
 @style display
-Orbital Drift 03
+Orbital Crossfeed
 
-@series.orbital-drift-03 "Four small orbital clusters occupy the corners of a violet field."
+@series.orbital-drift-03 "Two crossing bundles of colored cables join four sensor discs near the corners."
 
 @style legend
-FOUR SYSTEMS
+CROSS-CONNECTED SENSOR CABLES
 
 @page-break
 
@@ -593,12 +593,12 @@ SATELLITE CHAIN
 GENERATIVE STUDIES / 46
 
 @style display
-Orbital Drift 06
+Transit Chords
 
-@series.orbital-drift-06 "Ellipses rotate sharply around a brass center on a slate blue field."
+@series.orbital-drift-06 "Straight gold and blue chords circle an empty center without drawing its circumference."
 
 @style legend
-STEEP PRECESSION
+ROTATING TRANSIT CHORDS
 
 @page-break
 
@@ -606,12 +606,12 @@ STEEP PRECESSION
 GENERATIVE STUDIES / 47
 
 @style display
-Orbital Drift 07
+Eclipse Steps
 
-@series.orbital-drift-07 "A pair of tilted orbit clusters sits against a slate blue field."
+@series.orbital-drift-07 "Twelve discs in a matrix show successive stages of occultation as another disc moves across them."
 
 @style legend
-BINARY PRECESSION
+TWELVE OCCULTATION STAGES
 
 @page-break
 
@@ -619,12 +619,12 @@ BINARY PRECESSION
 GENERATIVE STUDIES / 48
 
 @style display
-Orbital Drift 08
+Lunar Dial
 
-@series.orbital-drift-08 "Four clusters of steeply turning orbits surround an open center."
+@series.orbital-drift-08 "An outlined dial surrounds alternating radial ticks and inner markers."
 
 @style legend
-CROSSED SYSTEMS
+RADIAL DIAL AND MARKERS
 
 @page-break
 
@@ -632,12 +632,12 @@ CROSSED SYSTEMS
 GENERATIVE STUDIES / 49
 
 @style display
-Orbital Drift 09
+Drift Lattice
 
-@series.orbital-drift-09 "Rings expand downward and to the left across the blue field."
+@series.orbital-drift-09 "An expanding grid of discs carries differently tilted short tails on each row."
 
 @style legend
-REVERSE SHELLS
+EXPANDING GRID WITH TAILS
 
 @page-break
 
@@ -645,12 +645,12 @@ REVERSE SHELLS
 GENERATIVE STUDIES / 50
 
 @style display
-Orbital Drift 10
+Broken Orbit
 
-@series.orbital-drift-10 "Offset small ring satellites form an uneven chain on a slate blue field."
+@series.orbital-drift-10 "Five families of arcs end before they meet, with rotating gaps between them."
 
 @style legend
-WOBBLING CHAIN
+INTERRUPTED ARC FAMILIES
 
 @page-break
 
@@ -736,12 +736,12 @@ COMPRESSED LAMINAE / GRADIENT STOP GAPS 0.20 AND 0.0002
 GENERATIVE STUDIES / 57
 
 @style display
-Folded Light 07
+Crease Map
 
-@series.folded-light-07 "Angular panels in rust and clay form a mosaic on a warm ground."
+@series.folded-light-07 "Two facing columns of angular paper facets have visibly irregular crease positions."
 
 @style legend
-FACETED PANELS IN CLAY
+FACING PAPER CREASES
 
 @page-break
 
@@ -749,12 +749,12 @@ FACETED PANELS IN CLAY
 GENERATIVE STUDIES / 58
 
 @style display
-Folded Light 08
+Overprint Order
 
-@series.folded-light-08 "Nested discs leave uneven rims. Below, two pairs of overlapping discs reverse which color is drawn on top."
+@series.folded-light-08 "Oblique solid strips cross above two pairs of discs. The top color at the overlap is reversed between the two pairs."
 
 @style legend
-OFFSET DISCS / OPAQUE OVERLAPS IN REVERSE PAINT ORDER
+CROSSED STRIPS / REVERSED PAINT ORDER
 
 @page-break
 
@@ -762,12 +762,12 @@ OFFSET DISCS / OPAQUE OVERLAPS IN REVERSE PAINT ORDER
 GENERATIVE STUDIES / 59
 
 @style display
-Folded Light 09
+Fan Hinges
 
-@series.folded-light-09 "Rust zigzag ridges form long valleys with inward bends."
+@series.folded-light-09 "Small fans of flat blades turn about local hinges in a grid of groups."
 
 @style legend
-INWARD RIDGES
+LOCAL FAN HINGES
 
 @page-break
 
@@ -775,12 +775,12 @@ INWARD RIDGES
 GENERATIVE STUDIES / 60
 
 @style display
-Folded Light 10
+Paper Stair
 
-@series.folded-light-10 "Rust colored triangles turn counterclockwise around a central opening."
+@series.folded-light-10 "A long diagonal stair is built from overlapping panels, with a different solid face at the side of each step."
 
 @style legend
-COUNTERCLOCKWISE BLADES
+THREE FACES PER STEP
 
 @page-break
 
@@ -853,12 +853,12 @@ DOUBLE KNOT
 GENERATIVE STUDIES / 66
 
 @style display
-Woven Crossing 06
+Linked Ribbons
 
-@series.woven-crossing-06 "Pale blue and orange strands weave across a dark field."
+@series.woven-crossing-06 "Two open angular ribbons share each cell and wrap past their neighbors."
 
 @style legend
-NIGHT CROSSING
+INTERLEAVED RIBBON LINKS
 
 @page-break
 
@@ -879,12 +879,12 @@ DIAGONAL WARP / 360 STROKES AT APPROX. 0.40 PT PITCH
 GENERATIVE STUDIES / 68
 
 @style display
-Woven Crossing 08
+Bias Ladder
 
-@series.woven-crossing-08 "A band of blue and orange strands leans diagonally."
+@series.woven-crossing-08 "Offset crosspieces are pinned to the slanted side of a narrowing ladder."
 
 @style legend
-OBLIQUE BRAID
+SKEWED LADDER
 
 @page-break
 
@@ -892,12 +892,12 @@ OBLIQUE BRAID
 GENERATIVE STUDIES / 69
 
 @style display
-Woven Crossing 09
+Knot Ledger
 
-@series.woven-crossing-09 "A triangular mesh turns thirty degrees against a dark plate."
+@series.woven-crossing-09 "Self-crossing closed curves repeat in alternating rows, like entries in a ledger."
 
 @style legend
-ROTATED MESH
+CLOSED CROSSING CURVES
 
 @page-break
 
@@ -905,12 +905,12 @@ ROTATED MESH
 GENERATIVE STUDIES / 70
 
 @style display
-Woven Crossing 10
+Spaced Pickets
 
-@series.woven-crossing-10 "Circular threads shift between two offset centers."
+@series.woven-crossing-10 "Vertical painted bars leave gaps and end at varying heights within rectangular rows."
 
 @style legend
-OFFSET KNOT
+SLATTED PANE
 
 @page-break
 
@@ -944,12 +944,12 @@ FOUR COLONIES
 GENERATIVE STUDIES / 73
 
 @style display
-Seed Rain 03
+Particle Front
 
-@series.seed-rain-03 "Green circles are spaced at nearly regular intervals in rows."
+@series.seed-rain-03 "The plate crosses a diagonal boundary from hollow circles into solid tilted squares."
 
 @style legend
-REGULAR ROWS
+PHASE LINE BETWEEN RINGS AND SQUARES
 
 @page-break
 
@@ -983,12 +983,12 @@ SEED FAN
 GENERATIVE STUDIES / 76
 
 @style display
-Seed Rain 06
+Seed Spiral
 
-@series.seed-rain-06 "Gold and rust diamonds of varying sizes scatter across a dark field."
+@series.seed-rain-06 "Increasing angular and radial offsets turn gold points into a coiled track."
 
 @style legend
-DISPERSED DIAMONDS
+GOLD COIL
 
 @page-break
 
@@ -996,12 +996,12 @@ DISPERSED DIAMONDS
 GENERATIVE STUDIES / 77
 
 @style display
-Seed Rain 07
+Paired Spores
 
-@series.seed-rain-07 "Four clouds of tiny gold diamonds surround a dark crossing."
+@series.seed-rain-07 "Two differently colored dots are connected by a short segment at each station."
 
 @style legend
-FOUR DIAMOND COLONIES
+CONNECTED SPORE PAIRS
 
 @page-break
 
@@ -1009,12 +1009,12 @@ FOUR DIAMOND COLONIES
 GENERATIVE STUDIES / 78
 
 @style display
-Seed Rain 08
+Seed Comb
 
-@series.seed-rain-08 "Gold diamonds sit on alternating offset rows."
+@series.seed-rain-08 "Rows of small gold points lean across the plate in staggered diagonal bands."
 
 @style legend
-STAGGERED ROWS
+RAKED DOT ROWS
 
 @page-break
 
@@ -1022,12 +1022,12 @@ STAGGERED ROWS
 GENERATIVE STUDIES / 79
 
 @style display
-Seed Rain 09
+Seed Rings
 
-@series.seed-rain-09 "Gold diamonds follow rows bent around the center."
+@series.seed-rain-09 "Discrete dots mark nested orbits whose phases shift as they move away from the center."
 
 @style legend
-CURVED DIAMONDS
+PHASED DOT ORBITS
 
 @page-break
 
@@ -1035,12 +1035,12 @@ CURVED DIAMONDS
 GENERATIVE STUDIES / 80
 
 @style display
-Seed Rain 10
+Seed Dust
 
-@series.seed-rain-10 "Gold diamonds broaden outward into an irregular fan over dark green."
+@series.seed-rain-10 "Small marks follow a parabolic band with visibly varying thickness."
 
 @style legend
-DIAMOND FAN
+CURVED DUST BAND
 
 @page-break
 
@@ -1061,12 +1061,12 @@ HINGED GRID
 GENERATIVE STUDIES / 82
 
 @style display
-Hinged Tiles 02
+Hinge Cascade
 
-@series.hinged-tiles-02 "Alternating rows of pinned tiles are offset."
+@series.hinged-tiles-02 "Two-part tiles follow an accelerating descending arc, rotating about their pins."
 
 @style legend
-STAGGERED GRID
+ROTATING JOINTS ON A PARABOLA
 
 @page-break
 
@@ -1100,12 +1100,12 @@ ALTERNATING SCALE
 GENERATIVE STUDIES / 85
 
 @style display
-Hinged Tiles 05
+Hinged Aperture
 
-@series.hinged-tiles-05 "Pinned rectangles change size across each row."
+@series.hinged-tiles-05 "Wide plates lean in opposite directions on both sides of an opening."
 
 @style legend
-GRADED ARRAY
+OPPOSED FACETS AND A CENTRAL OPENING
 
 @page-break
 
@@ -1113,12 +1113,12 @@ GRADED ARRAY
 GENERATIVE STUDIES / 86
 
 @style display
-Hinged Tiles 06
+Domino Walls
 
-@series.hinged-tiles-06 "Pinned diamonds tilt in a six-column grid on a cream field."
+@series.hinged-tiles-06 "Offset rectangles with inlaid bars fit into courses like a domino wall."
 
 @style legend
-DIAMOND GRID
+INLAID RECTANGULAR COURSES
 
 @page-break
 
@@ -1126,12 +1126,12 @@ DIAMOND GRID
 GENERATIVE STUDIES / 87
 
 @style display
-Hinged Tiles 07
+Isometric Pavers
 
-@series.hinged-tiles-07 "Rows of tilted diamonds alternate between left and right offsets."
+@series.hinged-tiles-07 "Two-tone diamonds lock together on an offset lattice, each carrying a diagonal plane of color."
 
 @style legend
-STAGGERED DIAMONDS
+TWO-PLANE PAVING
 
 @page-break
 
@@ -1139,12 +1139,12 @@ STAGGERED DIAMONDS
 GENERATIVE STUDIES / 88
 
 @style display
-Hinged Tiles 08
+Radial Keystones
 
-@series.hinged-tiles-08 "Indigo and rust diamonds form a tight ring around an open center."
+@series.hinged-tiles-08 "Four concentric courses of trapezoids carry staggered joints inside a circular field."
 
 @style legend
-DIAMOND WHEEL
+STAGGERED RADIAL JOINTS
 
 @page-break
 
@@ -1152,12 +1152,12 @@ DIAMOND WHEEL
 GENERATIVE STUDIES / 89
 
 @style display
-Hinged Tiles 09
+Stacks
 
-@series.hinged-tiles-09 "Small and large diamonds alternate on a cream plate."
+@series.hinged-tiles-09 "Unequal upright stacks turn columns of rectangular blocks into a stepped silhouette."
 
 @style legend
-ALTERNATING DIAMOND SCALE
+STEPPED COLUMN HEIGHTS
 
 @page-break
 
@@ -1165,12 +1165,12 @@ ALTERNATING DIAMOND SCALE
 GENERATIVE STUDIES / 90
 
 @style display
-Hinged Tiles 10
+Tiled Mirror
 
-@series.hinged-tiles-10 "Indigo diamonds grow toward the edge of each row."
+@series.hinged-tiles-10 "Alternating triangular facets point left and right, leaving small open wedges between rows."
 
 @style legend
-GRADED DIAMONDS
+MIRRORED TRIANGULAR FACETS
 
 @page-break
 
@@ -1178,12 +1178,12 @@ GRADED DIAMONDS
 GENERATIVE STUDIES / 91
 
 @style display
-Petal Compass 01
+Germination
 
-@series.petal-compass-01 "Blue and gold outlined petals turn around one center."
+@series.petal-compass-01 "A split gold seed connects upward shoots and a separate comb of roots."
 
 @style legend
-SINGLE BLOSSOM
+SHOOTS AND ROOTS ACROSS A SEAM
 
 @page-break
 
@@ -1191,12 +1191,12 @@ SINGLE BLOSSOM
 GENERATIVE STUDIES / 92
 
 @style display
-Petal Compass 02
+Flower Cross Section
 
-@series.petal-compass-02 "Two small outlined flowers are placed side by side."
+@series.petal-compass-02 "Blue fibers rise and fall from two parallel cuts, with different bends on each side."
 
 @style legend
-DOUBLE BLOSSOM
+PAIRED CUTS AND FIBERS
 
 @page-break
 
@@ -1204,12 +1204,12 @@ DOUBLE BLOSSOM
 GENERATIVE STUDIES / 93
 
 @style display
-Petal Compass 03
+Leaf Veins
 
-@series.petal-compass-03 "Three outlined flowers form a triangular arrangement."
+@series.petal-compass-03 "A gold midrib is crossed by rows of curved and straight side veins."
 
 @style legend
-THREE BLOSSOMS
+MIDRIB AND ASYMMETRIC VEINS
 
 @page-break
 
@@ -1230,12 +1230,12 @@ OPEN SPRAY
 GENERATIVE STUDIES / 95
 
 @style display
-Petal Compass 05
+Floating Sepals
 
-@series.petal-compass-05 "One large flower is surrounded by four small outlined flowers."
+@series.petal-compass-05 "Closed hooked shapes float apart across the page, each with a pointed tip and an inward edge."
 
 @style legend
-FIVE BLOSSOMS
+DISJOINT HOOKED SILHOUETTES
 
 @page-break
 
@@ -1243,12 +1243,12 @@ FIVE BLOSSOMS
 GENERATIVE STUDIES / 96
 
 @style display
-Petal Compass 06
+Wild Iris
 
-@series.petal-compass-06 "Blue and gold filled petals form a single dense blossom on a dark field."
+@series.petal-compass-06 "Two families of curved flags overlap at staggered lengths around a shared center."
 
 @style legend
-SOLID BLOSSOM
+OVERLAID CURVED FLAGS
 
 @page-break
 
@@ -1256,12 +1256,12 @@ SOLID BLOSSOM
 GENERATIVE STUDIES / 97
 
 @style display
-Petal Compass 07
+Stem Fork
 
-@series.petal-compass-07 "Two flowers in bright solid colors stand side by side."
+@series.petal-compass-07 "A stem rises into a branching structure that alternates between the left and the right."
 
 @style legend
-TWO SOLID BLOSSOMS
+ALTERNATING STEM BRANCHES
 
 @page-break
 
@@ -1269,12 +1269,12 @@ TWO SOLID BLOSSOMS
 GENERATIVE STUDIES / 98
 
 @style display
-Petal Compass 08
+Rosette Chain
 
-@series.petal-compass-08 "Three flowers with solid petals form a triangular arrangement."
+@series.petal-compass-08 "Open rosette contours overlap along a chain that alternates between two heights."
 
 @style legend
-THREE SOLID BLOSSOMS
+STAGGERED ROSETTE CHAIN
 
 @page-break
 
@@ -1282,12 +1282,12 @@ THREE SOLID BLOSSOMS
 GENERATIVE STUDIES / 99
 
 @style display
-Petal Compass 09
+Plume
 
-@series.petal-compass-09 "Gold and blue lines sweep through a rotated fan."
+@series.petal-compass-09 "Curved barbs diverge to opposite sides of a diagonal spine."
 
 @style legend
-TURNED SPRAY
+DIAGONAL FEATHER BARBS
 
 @page-break
 
@@ -1295,9 +1295,9 @@ TURNED SPRAY
 GENERATIVE STUDIES / 100
 
 @style display
-Petal Compass 10
+Canopy
 
-@series.petal-compass-10 "A large solid flower is surrounded by four smaller flowers."
+@series.petal-compass-10 "Small branches repeat in a canopy with gold leaf silhouettes among the blue lines."
 
 @style legend
-FIVE SOLID BLOSSOMS
+BRANCHED SILHOUETTE CANOPY

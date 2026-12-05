@@ -231,8 +231,8 @@ stops = [
 
 [gradients.heliotrope]
 kind = "radial"
-center = ["290pt", "300pt"]
-radius = "320pt"
+center = ["22pt", "18pt"]
+radius = "58pt"
 stops = [
   { at = 0, color = "ink-fff3a0" },
   { at = 0.5, color = "ink-d7633d" },

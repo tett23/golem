@@ -131,7 +131,7 @@ foldedLight variant alt = plate alt (background (paired variant ? "ink-f7e4ca" :
 folds :: Int -> List Layout.Item
 folds variant
   | variant == 6 = List.map (foldBand variant) (List.range 0 29) ++ stopGauge
-  | variant == 8 = List.map (foldDisc variant) (List.range 0 24) ++ overlapGauge
+  | variant == 8 = List.map (overprintStrip variant) (List.range 0 13) ++ overlapGauge
   | mode variant == 0 = List.map (foldBand variant) (List.range 0 31)
   | mode variant == 1 = List.map (foldTile variant) (List.range 0 47)
   | mode variant == 2 = List.map (foldDisc variant) (List.range 0 24)
@@ -171,6 +171,9 @@ overlapGauge :: List Layout.Item
 overlapGauge =
   [disc "ink-cf6240" 105 608 44, disc "ink-3d595c" 155 608 44,
    disc "ink-3d595c" 445 608 44, disc "ink-cf6240" 495 608 44]
+
+overprintStrip :: Int -> Int -> Layout.Item
+overprintStrip variant n = turn (n % 2 == 0 ? 24 : 0 - 24) 300 321 [box (foldInk variant n) (90 + n * 15) (153 + n * 7) 209 (12 + n % 3 * 4)]
 
 -- The threads change their crossing angles and the shape of the open spaces.
 pub wovenCrossing :: Int -> String -> Layout.Drawing
