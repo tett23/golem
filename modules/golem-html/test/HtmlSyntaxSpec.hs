@@ -85,6 +85,7 @@ cfg0 =
       hcLocalHeadingStyles = Map.empty,
       hcFontRoleFeatures = Map.empty,
       hcInlineFontAxes = Nothing,
+      hcInlineGlyphSupport = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,
       hcEmbedFonts = True,

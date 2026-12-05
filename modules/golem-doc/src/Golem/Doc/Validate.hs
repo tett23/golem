@@ -201,7 +201,7 @@ breakErrors top is =
       Kenten _ _ xs -> deep xs
       Color _ _ xs -> deep xs
       CharStyle _ _ xs -> deep xs
-      OpenTypeFeatures _ _ xs -> deep xs
+      OpenTypeFeatures _ _ _ xs -> deep xs
       FontAxes _ _ _ xs -> deep xs
       Note _ _ _ bs -> deep (concat (noteParagraphs bs))
       Sidenote _ _ _ bs -> deep (concat (noteParagraphs bs))
@@ -243,7 +243,7 @@ inlineErrors fileSize allowed i =
     Kenten _ _ xs -> sub xs
     Color _ _ xs -> sub xs
     CharStyle _ _ xs -> sub xs
-    VariationGlyph _ base selector ->
+    VariationGlyph _ base selector _ ->
       ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
     DirectCid _ (numberSpan, number) (roleSpan, role) (collectionSpan, collection) fallback ->
       concatMap (spanErrors fileSize) [numberSpan, roleSpan, collectionSpan]
@@ -251,7 +251,7 @@ inlineErrors fileSize allowed i =
         <> ["CID のフォントの役割名が空です" | T.null (T.strip role)]
         <> ["CID の文字集合が不正です" | not (validCollection collection)]
         <> ["CID の本文は書記素クラスタ一つです" | length (graphemeClusters fallback) /= 1 || T.all isSpace fallback]
-    OpenTypeFeatures _ features xs ->
+    OpenTypeFeatures _ features _ xs ->
       sub xs
         <> concat [spanErrors fileSize at <> ["OpenType の機能が不正です" | isNothing (parseFeature feature)] | (at, feature) <- features]
         <> ["OpenType の機能と本文が必要です" | null features || null xs]
@@ -336,7 +336,7 @@ inlineErrors fileSize allowed i =
       Kenten _ _ xs -> any sends xs
       Color _ _ xs -> any sends xs
       CharStyle _ _ xs -> any sends xs
-      OpenTypeFeatures _ _ xs -> any sends xs
+      OpenTypeFeatures _ _ _ xs -> any sends xs
       FontAxes _ _ _ xs -> any sends xs
       Link _ _ xs -> any sends xs
       Lang _ _ xs -> any sends xs
@@ -366,7 +366,7 @@ linkErrors = concatMap $ \case
   Kenten _ _ xs -> linkErrors xs
   Color _ _ xs -> linkErrors xs
   CharStyle _ _ xs -> linkErrors xs
-  OpenTypeFeatures _ _ xs -> linkErrors xs
+  OpenTypeFeatures _ _ _ xs -> linkErrors xs
   FontAxes _ _ _ xs -> linkErrors xs
   Note _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
@@ -399,7 +399,7 @@ langErrors = concatMap $ \case
   Kenten _ _ xs -> langErrors xs
   Color _ _ xs -> langErrors xs
   CharStyle _ _ xs -> langErrors xs
-  OpenTypeFeatures _ _ xs -> langErrors xs
+  OpenTypeFeatures _ _ _ xs -> langErrors xs
   FontAxes _ _ _ xs -> langErrors xs
   Note _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
@@ -417,9 +417,9 @@ inlineSpan = \case
   Kenten s _ _ -> s
   Color s _ _ -> s
   CharStyle s _ _ -> s
-  OpenTypeFeatures s _ _ -> s
+  OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
-  VariationGlyph s _ _ -> s
+  VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
   Warichu s _ -> s

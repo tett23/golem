@@ -8,6 +8,7 @@ module Golem.Typeset.FontProvider
     cffFontProgram,
     pdfFontDiagnostics,
     scopedCoordinates,
+    webGlyphSupported,
     webInlineFontAxes,
     toUnicodeOf,
     actualTextOf,
@@ -30,7 +31,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Font
 import Golem.Font.Cff (CffCheck (..), CffResult (..), SeacError (..), checkCffReferences)
-import Golem.Html (HtmlAxisResolver, htmlFontFamily)
+import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.Orientation (turnsInVertical)
@@ -224,6 +225,28 @@ webInlineFontAxes files fid roles = do
         Just (Left ds) -> pure (Left ds)
         Nothing -> pure (Left [unreadable])
       pure ((role, latin), (htmlFontFamily role latin, path, face))
+
+-- | Check the face already selected for the Web output. A registered
+-- feature alone is insufficient: it must substitute a glyph in this run
+-- with the requested value and the other active features.
+webGlyphSupported :: Font -> HtmlGlyphRequest -> Bool
+webGlyphSupported font = \case
+  HtmlVariation base selector -> isJust (variationGlyph font base selector)
+  HtmlAlternate lang vertical settings tag input ->
+    fontHasFeature font tag && not (null selected) && not (elem 0 selected) && selected /= without
+    where
+      selected = shape settings
+      without = shape [(key, if key == tag then 0 else value) | (key, value) <- settings]
+      shape features =
+        [ glyph
+          | (glyph, _, _) <-
+              shapeUnits font
+                (shapeRequest input)
+                  { srLanguage = lang,
+                    srDirection = if vertical then Vertical else Horizontal,
+                    srFeatures = [key <> "=" <> T.pack (show value) | (key, value) <- features]
+                  }
+        ]
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
 embedded in the PDF. At the top of @fid@, as the other font diagnostics.

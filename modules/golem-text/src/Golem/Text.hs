@@ -255,9 +255,9 @@ inline c = \case
   Kenten _ _ xs -> inlines c xs
   Color _ _ xs -> inlines c xs
   CharStyle _ _ xs -> inlines c xs
-  VariationGlyph _ base selector -> T.pack [base, selector]
+  VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ text -> text
-  OpenTypeFeatures _ _ xs -> inlines c xs
+  OpenTypeFeatures _ _ _ xs -> inlines c xs
   FontAxes _ _ _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> t
   Tcy _ (TcyNumber q) -> renderNumber (cVariant c) (cNumberDefault c) q (Just StyleTcy)

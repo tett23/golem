@@ -1070,7 +1070,8 @@ fontControl ctx command sp args slots getValue = do
         Just (c, rest) | T.null rest && not (isSpace c || selector c) -> Right c
         _ -> Left (bad sp "基底文字にはセレクタの付いていない空白以外の一文字を使います")
       vs <- argument arg "異体字セレクタの符号位置が不正です" readSelector
-      pure (const . VariationGlyph sp base <$> vs)
+      alt <- fallback
+      pure (const <$> (VariationGlyph sp base <$> vs <*> alt))
     (BCid, [arg]) -> do
       text <- cluster slot
       case A.locValue arg of
@@ -1088,7 +1089,8 @@ fontControl ctx command sp args slots getValue = do
     (BOtFeatures, [arg]) -> do
       value <- getValue arg
       features <- traverse (readFeatures arg) value
-      pure (OpenTypeFeatures sp <$> features)
+      alt <- fallback
+      pure (OpenTypeFeatures sp <$> features <*> alt)
     (BFontAxes, []) | any (isJust . key) ["instance", "axes"] -> do
       name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
       axes <- traverse (\arg -> getValue arg >>= traverse (readAxes arg)) (key "axes")
@@ -1109,6 +1111,9 @@ fontControl ctx command sp args slots getValue = do
               FontControlText text -> Right text
               _ -> Left (bad (A.locSpan arg) "文字列の引数が必要です")
           )
+    fallback = case key "fallback" of
+      Nothing -> Right (Just Nothing)
+      Just arg -> fmap Just <$> argument arg "代替文字は空でない文字列で書きます" nonEmpty
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
       Nothing -> Left (bad sp (k <> " は必須です"))
@@ -1352,7 +1357,7 @@ withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
       Kenten s sh xs -> pure . Kenten s sh <$> go xs
       Color s c xs -> pure . Color s c <$> go xs
       CharStyle s c xs -> pure . CharStyle s c <$> go xs
-      OpenTypeFeatures s features xs -> pure . OpenTypeFeatures s features <$> go xs
+      OpenTypeFeatures s features fallback xs -> pure . OpenTypeFeatures s features fallback <$> go xs
       FontAxes s instanceName axes xs -> pure . FontAxes s instanceName axes <$> go xs
       Link s u xs -> pure . Link s u <$> go xs
       Lang s l xs -> pure . Lang s l <$> go xs
@@ -1470,7 +1475,7 @@ withoutRubyKerns = fmap concat . mapM one
       Kenten sp sh xs -> pure . Kenten sp sh <$> withoutRubyKerns xs
       Color sp c xs -> pure . Color sp c <$> withoutRubyKerns xs
       CharStyle sp n xs -> pure . CharStyle sp n <$> withoutRubyKerns xs
-      OpenTypeFeatures sp features xs -> pure . OpenTypeFeatures sp features <$> withoutRubyKerns xs
+      OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> withoutRubyKerns xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> withoutRubyKerns xs
       Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
       Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs

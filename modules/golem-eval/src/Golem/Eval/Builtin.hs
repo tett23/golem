@@ -242,9 +242,9 @@ inlineSignature = \case
   BCites -> signature none [] OneOrMoreSlots
   BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
-  BIvs -> signature (one "selector") [] OneSlot
+  BIvs -> signature (one "selector") ["fallback"] OneSlot
   BCid -> signature (one "cid") ["font", "collection"] OneSlot
-  BOtFeatures -> signature (one "features") [] OneSlot
+  BOtFeatures -> signature (one "features") ["fallback"] OneSlot
   BFontAxes -> signature none ["instance", "axes"] OneSlot
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}

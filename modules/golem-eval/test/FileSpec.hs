@@ -2101,6 +2101,10 @@ diagnosticTests =
             "[ot-features \"smcp,\": office]\n",
             "[font-axes axes=\"wght=650,wght=700\": Example]\n"
           ],
+      testCase "root ADR 0587 I5: both explicit glyph controls accept a literal or evaluated fallback" $ do
+        errs "[ivs \"U+E0100\" fallback=\"木\": 葛]\n" @?= []
+        errs "[ot-features \"salt=2\" fallback=[= \"A\"]: a]\n" @?= []
+        errs "[ivs \"U+E0100\" fallback=[= 123]: 葛]\n" @?= ["G02342"],
       testCase "root ADR 0582 A3, I5: scopes reject split graphemes and stay literal in code" $ do
         errs "e[ot-features \"smcp\": \x0301]\n" @?= ["G02343"]
         errs "[font-axes axes=\"wght=600\": e]\x0301\n" @?= ["G02343"]
@@ -2180,7 +2184,7 @@ diagnosticTests =
         errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
       testCase "root ADR 0583 I1, I3: Feature values and legacy lists produce the same OpenType controls" $ do
         let feature expr = "[ot-features [= " <> expr <> "]: text]\n"
-            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ <- xs]
+            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ _ <- xs]
             legacy = "[ot-features \"smcp,-liga,salt=2\": text]\n"
             typed = "[Feature.Enable(FontTag.Tag(\"smcp\")), Feature.Disable(FontTag.Tag(\"liga\")), Feature.Select(FontTag.Tag(\"salt\"), 2)]"
         inlines legacy @?= [["smcp", "-liga", "salt=2"]]

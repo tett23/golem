@@ -234,7 +234,7 @@ bookFontControls book =
          in (stack : nested, roles, glyphs)
       DirectCid _ _ (_, role) _ _ -> ([], [role], True)
       VariationGlyph {} -> ([], [], True)
-      OpenTypeFeatures _ _ xs -> children outer xs
+      OpenTypeFeatures _ _ _ xs -> children outer xs
       Color _ _ xs -> children outer xs
       CharStyle _ _ xs -> children outer xs
       Lang _ _ xs -> children outer xs
@@ -367,7 +367,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
     inlineHas :: Style -> InlineF r -> Bool
     inlineHas st = \case
       CharStyle _ n xs -> isCodeCharStyle st n || any (inlineHas st) xs
-      OpenTypeFeatures _ _ xs -> any (inlineHas st) xs
+      OpenTypeFeatures _ _ _ xs -> any (inlineHas st) xs
       FontAxes _ _ _ xs -> any (inlineHas st) xs
       Color _ _ xs -> any (inlineHas st) xs
       Kenten _ _ xs -> any (inlineHas st) xs
@@ -510,7 +510,7 @@ kentenRubyNotices book =
       Ruby _ _ a -> concatMap kentenIn (raBase a)
       Color _ _ xs -> concatMap (sites inKenten) xs
       CharStyle _ _ xs -> concatMap (sites inKenten) xs
-      OpenTypeFeatures _ _ xs -> concatMap (sites inKenten) xs
+      OpenTypeFeatures _ _ _ xs -> concatMap (sites inKenten) xs
       FontAxes _ _ _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
@@ -525,7 +525,7 @@ kentenRubyNotices book =
       Kenten sp _ _ -> [sp]
       Color _ _ xs -> concatMap kentenIn xs
       CharStyle _ _ xs -> concatMap kentenIn xs
-      OpenTypeFeatures _ _ xs -> concatMap kentenIn xs
+      OpenTypeFeatures _ _ _ xs -> concatMap kentenIn xs
       FontAxes _ _ _ xs -> concatMap kentenIn xs
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
@@ -563,7 +563,7 @@ inherited.
 -}
 restyle :: Style -> Look -> Inline -> Look
 restyle style lk = \case
-  OpenTypeFeatures _ features _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
+  OpenTypeFeatures _ features _ _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
   FontAxes _ name axes _ -> lk {lkAxisSettings = lkAxisSettings lk <> [AxisSetting name axes]}
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
