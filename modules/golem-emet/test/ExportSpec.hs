@@ -13,7 +13,7 @@ import Golem.Emet
 import Golem.Emet.Gm (functionNamespaces)
 import Golem.Eval.Expr (Env (..), evalExpr, plainEnv)
 import Golem.Eval.Functions (FunctionRef (..))
-import Golem.Eval.Value (Value (..))
+import Golem.Eval.Value (ArgType (..), Value (..))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Syntax
@@ -64,6 +64,7 @@ expectedConstructorTest =
     let lib =
           T.unlines
             [ "pub data Box a = Box a",
+              "pub data Phantom a = Phantom",
               "pub fn readInt :: Box Int -> Int",
               "readInt (Box value) = value",
               "pub fn readText :: Box String -> String",
@@ -84,7 +85,13 @@ expectedConstructorTest =
     run "lib.readText(lib.Box(\"seven\"))" @?= Right (VString "seven")
     code (run "lib.readInt(lib.Box(\"seven\"))") @?= Just (DiagnosticCode "G02121")
     code (run "lib.readInt(lib.makeText(\"seven\"))") @?= Just (DiagnosticCode "G02121")
-    code (run "lib.Box(7)") @?= Just (DiagnosticCode "G02121")
+    run "lib.Box(7)" @?= Right (boxed ArgNat (VNat 7))
+    run "lib.Box(\"seven\")" @?= Right (boxed ArgString (VString "seven"))
+    run "lib.Box([1, 2])" @?= Right (boxed (ArgList ArgNat) (VArray [VNat 1, VNat 2]))
+    code (run "lib.Box([])") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.Phantom()") @?= Just (DiagnosticCode "G02121")
+  where
+    boxed t v = VPublicAdt "main.emet#Box" [t] "main.emet#Box\tBox" [v]
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]

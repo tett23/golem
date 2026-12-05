@@ -31,9 +31,11 @@ module Golem.Eval.Functions
     positionalValues,
     fitValue,
     instantiateArgType,
+    inferArgTypes,
   )
 where
 
+import Control.Monad (foldM)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -258,3 +260,57 @@ instantiateArgType args = go
     go (ArgList ty) = ArgList <$> go ty
     go (ArgAdt key ts) = ArgAdt key <$> traverse go ts
     go other = Just other
+
+{- | Bind variables from the observed fields of a constructor. An empty
+list contributes no element type. Repeated primitive numeric evidence
+uses the same widening order as 'fitValue'.
+-}
+inferArgTypes :: [ArgType] -> [(ArgType, Value)] -> Maybe [ArgType]
+inferArgTypes formals fields = do
+  bindings <- foldM fromField Map.empty fields
+  traverse (resolve bindings) formals
+  where
+    resolve bindings (ArgTypeVar n) = Map.lookup n bindings
+    resolve _ other = Just other
+
+    fromField bindings (formal, val) = case (formal, val) of
+      (ArgList element, VArray values) -> foldM fromField bindings [(element, v) | v <- values]
+      (ArgTypeVar n, _) | Just observed <- valueKind val -> bind n observed bindings
+      _ | Just observed <- valueKind val -> fromType False bindings (formal, observed)
+      _ -> Just bindings
+
+    fromType rigid bindings (formal, observed) = case (formal, observed) of
+      (ArgTypeVar n, ty)
+        | rigid, Just previous <- Map.lookup n bindings, previous /= ty -> Nothing
+        | otherwise -> bind n ty bindings
+      (ArgList element, ArgList actual) -> fromType rigid bindings (element, actual)
+      (ArgAdt want ts, ArgAdt actual us)
+        | want == actual,
+          length ts == length us ->
+            foldM (fromType True) bindings (zip ts us)
+      _ -> Just bindings
+
+    bind n observed bindings = case Map.lookup n bindings of
+      Nothing -> Just (Map.insert n observed bindings)
+      Just previous -> (\ty -> Map.insert n ty bindings) <$> commonKind previous observed
+
+    valueKind = \case
+      VNat _ -> Just ArgNat
+      VInt _ -> Just ArgInt
+      VRat _ -> Just ArgRat
+      VString _ -> Just ArgString
+      VSymbol _ -> Just ArgSymbol
+      VBool _ -> Just ArgBool
+      VPublicAdt key args _ _ -> Just (ArgAdt key args)
+      VArray values ->
+        ArgList <$> case [t | Just t <- map valueKind values] of
+          t : ts -> foldM commonKind t ts
+          [] -> Nothing
+      _ -> Nothing
+
+    commonKind a b
+      | a == b = Just a
+      | a `elem` numbers, b `elem` numbers = Just (last [t | t <- numbers, t == a || t == b])
+      | ArgList x <- a, ArgList y <- b = ArgList <$> commonKind x y
+      | otherwise = Nothing
+    numbers = [ArgNat, ArgInt, ArgRat]

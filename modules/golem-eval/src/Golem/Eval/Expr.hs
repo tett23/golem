@@ -376,12 +376,20 @@ callRef env expected le qualified ref name args = case ref of
       fitted <- callArgs params
       callEmet fitted (locSpan le)
     Just (ExprConstructor params (ArgAdt typeKey formals) _ key) -> do
-      typeArgs <- case (formals, expected) of
-        ([], _) -> pure []
-        (_, Just (ArgAdt want ts)) | typeKey == want, length ts == length formals -> pure ts
-        _ -> unresolvedType
-      fields <- maybe unresolvedType pure (traverse (instantiateArgType typeArgs) (prPositional params))
-      VPublicAdt typeKey typeArgs key <$> callArgs (params {prPositional = fields})
+      let fieldTypes = prPositional params
+          instantiate ts = maybe unresolvedType pure (traverse (instantiateArgType ts) fieldTypes)
+      case (formals, expected) of
+        ([], _) -> VPublicAdt typeKey [] key <$> callArgs params
+        (_, Just (ArgAdt want ts))
+          | typeKey == want,
+            length ts == length formals -> do
+              fields <- instantiate ts
+              VPublicAdt typeKey ts key <$> callArgs (params {prPositional = fields})
+        _ -> do
+          values <- evaluateArgs (map (instantiateArgType []) fieldTypes <> repeat Nothing)
+          ts <- maybe unresolvedType pure (inferArgTypes formals (zip fieldTypes values))
+          fields <- instantiate ts
+          VPublicAdt typeKey ts key <$> fitArguments (params {prPositional = fields}) values
     Just ExprConstructor {} -> unresolvedType
     Nothing -> do
       traverse_ (evalExpr env) args
@@ -390,11 +398,11 @@ callRef env expected le qualified ref name args = case ref of
         Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
   where
     unresolvedType :: Eval a
-    unresolvedType = err "G02121" le (qualified <> " の型引数を決める具体的な期待型がありません")
-    callArgs params = do
-      let argumentTypes = map Just (prPositional params) <> repeat (prVarargs params)
-      values <- sequence (zipWith (evalExpected env) argumentTypes args)
-      either (Left . argErrorDiagnostic (locSpan le) qualified) Right (positionalValues params values)
+    unresolvedType = err "G02121" le (qualified <> " の型引数を期待型と引数から決められません")
+    evaluateArgs types = sequence (zipWith (evalExpected env) types args)
+    fitArguments params = either (Left . argErrorDiagnostic (locSpan le) qualified) Right . positionalValues params
+    callArgs params =
+      evaluateArgs (map Just (prPositional params) <> repeat (prVarargs params)) >>= fitArguments params
 
 {- | A reference to a variable of an @import the evaluation does not
 resolve, outside a project (root ADR 0455): G02281 (root ADR 0461).
