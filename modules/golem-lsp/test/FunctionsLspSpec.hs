@@ -143,6 +143,7 @@ functionsLspTests =
         withFunctions $ \_ ws -> do
           ws' <- updateFile ws "fn/lib.emet" (libEmet <> "\n\n\n")
           formatting ws' "fn/lib.emet" @?= Just libEmet,
+      publicConstructorTests,
       renameTests,
       listedTests,
       overrideTests,
@@ -158,6 +159,73 @@ functionsLspTests =
       prepareRenameTests,
       quickFixTests
     ]
+
+publicConstructorTests :: TestTree
+publicConstructorTests =
+  testGroup
+    "public Emet constructors in a manuscript (root ADR 0583)"
+    [ testCase "definition follows the exact Emet module and distinguishes a function with the same alias" $
+        withConstructors $ \ws -> do
+          codesOf ws "a.gm" @?= []
+          let target path = declarationName path "Shared String" adtSource
+              at needle start = definition ws "a.gm" (offsetIn constructorChapter needle start)
+          at "one.Shared(\"binding\")" 4 @?= [target "one.emet"]
+          at "one.Shared(\"binding\")" 12 @?= []
+          at "one.Shared(\"one\")" 4 @?= [target "one.emet"]
+          at "two.Shared(" 4 @?= [target "two.emet"]
+          at "Shared as build" 1 @?= [target "two.emet"]
+          at "build(" 1 @?= [target "two.emet"]
+          at "[= Shared(" 4 @?= [declarationName "function.emet" "same ::" ordinarySource],
+      testCase "completion is specific to the import and hides private or polymorphic constructors" $
+        withConstructors $ \ws -> do
+          let names needle n = sortOn id (map cmpLabel (completions ws "a.gm" (offsetIn constructorChapter needle n)))
+          names "one.Shared(\"one\")" 4 @?= ["Shared", "read"]
+          names "two.Shared(" 4 @?= ["Shared", "TwoOnly", "read"]
+          names "{ Shared as build" 2 @?= ["Shared", "TwoOnly", "read"]
+          assertBool "the listed constructor is available by its alias" ("build" `elem` names "two.read(build(" 9)
+          let incomplete = constructorChapter <> "\n[= two."
+          edited <- updateFile ws "a.gm" incomplete
+          let offered = completions edited "a.gm" (BS.length (TE.encodeUtf8 incomplete))
+          sortOn id (map cmpLabel offered) @?= ["Shared", "TwoOnly", "read"]
+    ]
+  where
+    declarationName path needle source =
+      Location path (offsetIn source needle 0) (offsetIn source needle (T.length (T.takeWhile (/= ' ') needle)))
+    withConstructors act = withSystemTempDirectory "golem-lsp-constructors" $ \tmp0 -> do
+      tmp <- canonicalizePath tmp0
+      let files =
+            [ ("manifest.toml", manifestToml testManifest {tmChapters = ["a.gm"]}),
+              ("a.gm", constructorChapter),
+              ("one.emet", adtSource),
+              ("two.emet", adtSource <> "pub data Extra = TwoOnly\n"),
+              ("function.emet", ordinarySource)
+            ]
+      forM_ files $ \(path, source) -> BS.writeFile (tmp </> path) (TE.encodeUtf8 source)
+      openWorkspace tmp >>= act
+    adtSource =
+      T.unlines
+        [ "pub data Wrapper = Shared String",
+          "pub data Generic a = Poly a",
+          "data Hidden = Secret",
+          "pub fn read :: Wrapper -> String",
+          "read _ = \"read\""
+        ]
+    ordinarySource = "pub fn same :: String -> String\nsame value = value\n"
+    constructorChapter =
+      T.unlines
+        [ "@import one.emet * as one",
+          "@import two.emet * as two",
+          "@import two.emet { Shared as build }",
+          "@import function.emet { same as Shared }",
+          "",
+          "@set chosen = one.Shared(\"binding\")",
+          "",
+          "[= one.read(chosen)]",
+          "[= one.read(one.Shared(\"one\"))]",
+          "[= two.read(two.Shared(\"two\"))]",
+          "[= Shared(\"function\")]",
+          "[= two.read(build(\"listed\"))]"
+        ]
 
 -- | The texts of the files after the edits of a renaming.
 applyAll :: [(Location, Text)] -> [(FilePath, Text)] -> [(FilePath, Text)]

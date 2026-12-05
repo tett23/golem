@@ -57,17 +57,19 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet (Export (..), Kind (..), Program, formatEmet, programExports, programModules)
+import Golem.Emet (Export (..), Kind (..), Program, formatEmet, noHandlers, programExports, programModules)
+import Golem.Emet.Gm (functionNamespaces)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
 import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
 import Golem.Emet.Lint (unusedPatternVariables)
 import Golem.Emet.Rename qualified as R
 import Golem.Emet.Syntax (Loc (Loc))
+import Golem.Emet.Syntax qualified as Emet
 import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
-import Golem.Eval.Functions (FunctionTable (..))
+import Golem.Eval.Functions (ExprFunction (ExprConstructor), FunctionNamespace (fnExpr), FunctionTable (..))
 import Golem.Eval.Value (Value (..), projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
@@ -173,13 +175,9 @@ labelCommands = ["ref-number", "ref-title", "ref-page"]
 noteCommands :: [Text]
 noteCommands = ["note", "sidenote", "endnote"]
 
--- | Every occurrence in a file with its span, as a file that overrides no built-in command.
-occurrences :: File -> [(SrcSpan, Occurrence)]
-occurrences = occurrencesWith noOverrides
-
 -- | Every occurrence in a source, told by where it overrides the built-in commands (root ADR 0471).
 occurrencesOf :: Source -> [(SrcSpan, Occurrence)]
-occurrencesOf s = occurrencesWith (sourceOverrides s) (srcAst s)
+occurrencesOf s = occurrencesWith (sourceOverrides s) (TE.encodeUtf8 (srcText s)) (srcAst s)
 
 {- | Where a source overrides the built-in commands, by its evaluation
 (root ADR 0471). A source not evaluated (one being typed with a syntax
@@ -195,8 +193,8 @@ the built-in commands name are occurrences only where the command calls
 the built-in one (root ADR 0471); a call of an overridden name is the
 function listed.
 -}
-occurrencesWith :: Overrides -> File -> [(SrcSpan, Occurrence)]
-occurrencesWith overrides file@(File _ bs) = concatMap block bs
+occurrencesWith :: Overrides -> BS.ByteString -> File -> [(SrcSpan, Occurrence)]
+occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
   where
     -- the names the @import lines of the file list, which .gm calls without a namespace: the aliases (root ADR 0451, root ADR 0458)
     listed = [a | Right site <- importsOf file, a <- map lnAlias (importNames site)]
@@ -295,10 +293,9 @@ occurrencesWith overrides file@(File _ bs) = concatMap block bs
       CommandArg i -> inline i
       _ -> []
     symbolReference ns (Located sp (ESymbol name))
-      | ":" `T.isPrefixOf` TE.decodeUtf8Lenient (BS.take (spanLength sp) (BS.drop (spanStart sp) symbolSourceBytes)) =
+      | BS.take 1 (BS.drop (spanStart sp) sourceBytes) == ":" =
           [(sp, OccSymbolRef ns name)]
     symbolReference _ _ = []
-    symbolSourceBytes = TE.encodeUtf8 (srcText src)
     expr (Located sp e) = case e of
       EVar [v] -> [(sp, OccVar Nothing v)]
       EVar ("vars" : _ : _) -> []
@@ -356,11 +353,45 @@ exportOf ws src kind q = programOf ws >>= \p -> exportIn p src kind q
 -- | The same, in a program.
 exportIn :: Program -> Source -> Kind -> Text -> Maybe Export
 exportIn p src kind q = do
-  let (ns, rest) = T.breakOn "." q
-  (path, n) <- case T.stripPrefix "." rest of
-    Just n -> (,n) <$> Map.lookup ns (emetImports src)
-    Nothing -> Map.lookup q (emetListed src)
+  (path, n) <- emetTarget src q
   listToMaybe [e | e <- Map.findWithDefault [] path (programExports p), exKind e == kind, exName e == n]
+
+-- | The path and original name of an explicit Emet import reference.
+emetTarget :: Source -> Text -> Maybe (FilePath, Text)
+emetTarget src q =
+  let (ns, rest) = T.breakOn "." q
+   in case T.stripPrefix "." rest of
+        Just n -> (,n) <$> Map.lookup ns (emetImports src)
+        Nothing -> Map.lookup q (emetListed src)
+
+{- | The constructor name ranges of the public monomorphic types callable
+from .gm. The expression namespace supplies the same eligibility checks
+as evaluation, including ADTs with fields that cannot cross the boundary.
+-}
+constructorSites :: Program -> FilePath -> [(Text, Location)]
+constructorSites prog path =
+  [ (name, Location path start (start + BS.length (TE.encodeUtf8 name)))
+  | Just namespace <- [Map.lookup path (functionNamespaces noHandlers prog)],
+    Just (_, _, Emet.Module decls) <- [Map.lookup path (programModules prog)],
+    Emet.DData _ True _ [] constructors <- decls,
+    constructor <- constructors,
+    let (Loc start _, name) = case constructor of
+          Emet.ConPos at n _ -> (at, n)
+          Emet.ConRec at n _ -> (at, n),
+    Just ExprConstructor {} <- [Map.lookup name (fnExpr namespace)]
+  ]
+
+-- | Resolve a constructor call or the constructor named in an import list.
+constructorDefinition :: Workspace -> Source -> Int -> Maybe Location
+constructorDefinition ws src off = do
+  prog <- programOf ws
+  (sp, occ) <- occurrenceAt src off
+  (path, name) <- case occ of
+    OccFunction q | off < spanStart sp + BS.length (TE.encodeUtf8 q) -> emetTarget src q
+    OccListed path n -> (,n) <$> either (const Nothing) Just (emetPath path)
+    OccAlias path n _ -> (,n) <$> either (const Nothing) Just (emetPath path)
+    _ -> Nothing
+  lookup name (constructorSites prog path)
 
 -- | The function a name in the list of an @import names (root ADR 0451): the first kind the .emet gives it.
 listedExport :: Program -> Text -> Text -> Maybe Export
@@ -702,6 +733,7 @@ ordinaryDefinition ws path off = case sourceOf ws path of
   -- a name in a .emet: its declaration in the file or an import (docs/adr/0162)
   Nothing -> [Location p s e | Just text <- [emetText ws path], Just prog <- [programOf ws], Just (p, s, e) <- [emetDefinition prog path text off]]
   Just src | Just e <- occurrenceAt src off >>= occurrenceExport ws src . snd -> [exportLocation e]
+  Just src | Just l <- constructorDefinition ws src off -> [l]
   -- A syntax error in any chapter can skip evaluation while leaving the
   -- import graph and the declarations of its variable files available.
   Just src
@@ -1353,7 +1385,7 @@ completions ws path off = case sourceOf ws path of
                                               Just ["meta", "roles", _] | Just (VHash rs) <- Map.lookup "roles" meta -> [Completion k CkSettingKey | k <- Map.keys rs]
                                               -- the keys of [vars] and of its tables (docs/adr/0185)
                                               Just ("vars" : keyPath@(_ : _)) | Just keys <- varKeys projectVars (init keyPath) -> [Completion k CkSettingKey | k <- keys]
-                                              Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> [Completion n CkSettingKey | n <- visibleSetNames src off]
+                                              Just [_] | inOperand lastOpen -> expressionNames <> listedOf KindFn <> listedConstructorCompletions ws src <> [Completion n CkSettingKey | n <- visibleSetNames src off]
                                               Just [ns, _] -> [Completion n CkSettingKey | n <- namespacedSetNames ws src off ns]
                                               Just _ -> []
                                               _ -> case ws' of
@@ -1574,6 +1606,19 @@ listedNamesOf ws src kind =
     any (\e -> exKind e == kind && exName e == o) (Map.findWithDefault [] path (programExports p))
   ]
 
+-- | A constructor listed in an @import is completed by its local alias.
+listedConstructorCompletions :: Workspace -> Source -> [Completion]
+listedConstructorCompletions ws src =
+  [ Completion alias CkSettingValue
+  | Just prog <- [lastProgramOf ws],
+    (alias, (path, name)) <- Map.toList (emetListed src),
+    isJust (lookup name (constructorSites prog path))
+  ]
+
+constructorCompletions :: Program -> FilePath -> [Completion]
+constructorCompletions prog path =
+  [Completion name CkSettingValue | (name, _) <- constructorSites prog path]
+
 {- | Completion in the list of names of an @import (root ADR 0451): the
 names a .emet gives .gm, or the variables a .gm sets. Nothing when the
 cursor is not in the braces of an @import.
@@ -1600,13 +1645,16 @@ importListCompletions ws src off = do
           else
             if ".emet" `T.isSuffixOf` path
               then
-                nub
-                  [ Described (exName e) CkCommand (exSignature e)
-                  | Just p <- [lastProgramOf ws],
-                    Right file <- [emetPath path],
-                    e <- Map.findWithDefault [] file (programExports p),
-                    exKind e `elem` [KindInline, KindBlock, KindFn]
-                  ]
+                nub $
+                  concat
+                    [ [ Described (exName e) CkCommand (exSignature e)
+                      | e <- Map.findWithDefault [] file (programExports p),
+                        exKind e `elem` [KindInline, KindBlock, KindFn]
+                      ]
+                        <> constructorCompletions p file
+                    | Just p <- [lastProgramOf ws],
+                      Right file <- [emetPath path]
+                    ]
               else
                 [ Completion v CkSettingKey
                 | Right file <- [normalizeRelative (T.unpack path)],
@@ -1656,12 +1704,12 @@ namespaceCompletions ws src off = do
   path <- Map.lookup ns (emetImports src)
   let exports = Map.findWithDefault [] path (programExports p)
       rest = T.dropEnd (T.length typed) lineBefore
-      names kind = Just [Described (exName e) CkCommand (exSignature e) | e <- exports, exKind e == kind]
+      names kind = [Described (exName e) CkCommand (exSignature e) | e <- exports, exKind e == kind]
   case () of
     _
-      | T.strip rest == "@" -> names KindBlock
-      | Just expr <- activeBracket lineBefore, "=" `T.isPrefixOf` expr -> names KindFn
-      | Just inner <- activeBracket lineBefore, inner == typed -> names KindInline
+      | T.strip rest == "@" -> Just (names KindBlock)
+      | Just expr <- activeBracket lineBefore, "=" `T.isPrefixOf` expr -> Just (names KindFn <> constructorCompletions p path)
+      | Just inner <- activeBracket lineBefore, inner == typed -> Just (names KindInline)
       | otherwise -> Nothing
   where
     isAsciiAlphaNum c = isAsciiLower c || isAsciiUpper c || isDigit c
@@ -2504,8 +2552,9 @@ validVariableName :: Text -> Bool
 validVariableName n =
   not (T.null n)
     && not (T.any (`elem` ['.', ',', '{', '}']) n)
-    && let (file, _, ds) = parseAst (FileId 0) ("@set " <> n <> " = 1\n\n[= " <> n <> "]\n")
-        in not (hasErrors ds) && map fst (setSites file) == [n] && [v | (_, OccVar Nothing v) <- occurrences file] == [n, n]
+    && let sample = "@set " <> n <> " = 1\n\n[= " <> n <> "]\n"
+           (file, _, ds) = parseAst (FileId 0) sample
+        in not (hasErrors ds) && map fst (setSites file) == [n] && [v | (_, OccVar Nothing v) <- occurrencesWith noOverrides (TE.encodeUtf8 sample) file] == [n, n]
 
 {- | The places of style.toml that write a variable in the format of a
 running head: @{set.name}@ and @{set.ns.name}@, with the name and its line
