@@ -311,7 +311,7 @@ cbor =
             pick :: Inline
             pick = DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"
             option = FontAxes sp (Just (at 4, "Semibold")) [(at 5, "wght", 650), (at 6, "opsz", 25 / 2)] [pick]
-            is = [VariationGlyph sp '葛' '\xE0100', OpenTypeFeatures sp [(at 7, "smcp"), (at 8, "-liga")] [option]]
+            is = [VariationGlyph sp '葛' '\xE0100' (Just "木"), OpenTypeFeatures sp [(at 7, "salt=2"), (at 8, "-liga")] (Just "A") [option]]
             fileSize (FileId 0) = Just 20
             fileSize _ = Nothing
         validateInlines fileSize [] is @?= []

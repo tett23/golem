@@ -41,7 +41,7 @@ prepareBibliographyNotes style
       Kenten sp shape xs -> Kenten sp shape (map inline xs)
       Color sp color xs -> Color sp color (map inline xs)
       CharStyle sp name xs -> CharStyle sp name (map inline xs)
-      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features (map inline xs)
+      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map inline xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map inline xs)
       Lang sp language xs -> Lang sp language (map inline xs)
       Resolved sp kind target xs -> Resolved sp kind target (map inline xs)

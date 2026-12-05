@@ -406,7 +406,7 @@ noteInlines outer = concatMap $ \case
   Kenten _ _ xs -> noteInlines outer xs
   Color _ _ xs -> noteInlines outer xs
   CharStyle _ _ xs -> noteInlines outer xs
-  OpenTypeFeatures _ _ xs -> noteInlines outer xs
+  OpenTypeFeatures _ _ _ xs -> noteInlines outer xs
   FontAxes _ _ _ xs -> noteInlines outer xs
   Lang _ language xs -> noteInlines (Just language) xs
   Resolved _ _ _ xs -> noteInlines outer xs
@@ -448,9 +448,9 @@ inlineText = \case
   Kenten _ _ xs -> foldMap inlineText xs
   Color _ _ xs -> foldMap inlineText xs
   CharStyle _ _ xs -> foldMap inlineText xs
-  OpenTypeFeatures _ _ xs -> foldMap inlineText xs
+  OpenTypeFeatures _ _ _ xs -> foldMap inlineText xs
   FontAxes _ _ _ xs -> foldMap inlineText xs
-  VariationGlyph _ base selector -> T.pack [base, selector]
+  VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ fallback -> fallback
   Link _ _ xs -> foldMap inlineText xs
   Lang _ _ xs -> foldMap inlineText xs
@@ -867,7 +867,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Kenten sp style xs -> pure . Kenten sp style <$> baseList xs
       Color sp color xs -> pure . Color sp color <$> baseList xs
       CharStyle sp style xs -> pure . CharStyle sp style <$> baseList xs
-      OpenTypeFeatures sp features xs -> pure . OpenTypeFeatures sp features <$> baseList xs
+      OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> baseList xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> baseList xs
       Lang sp lang xs -> pure . Lang sp lang <$> baseList xs
       Link sp target xs -> pure . Link sp target <$> baseList xs
@@ -879,7 +879,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Kenten sp style xs -> [Kenten sp style (concatMap baseOnly xs)]
       Color sp color xs -> [Color sp color (concatMap baseOnly xs)]
       CharStyle sp style xs -> [CharStyle sp style (concatMap baseOnly xs)]
-      OpenTypeFeatures sp features xs -> [OpenTypeFeatures sp features (concatMap baseOnly xs)]
+      OpenTypeFeatures sp features fallback xs -> [OpenTypeFeatures sp features fallback (concatMap baseOnly xs)]
       FontAxes sp instanceName axes xs -> [FontAxes sp instanceName axes (concatMap baseOnly xs)]
       Lang sp lang xs -> [Lang sp lang (concatMap baseOnly xs)]
       Link sp target xs -> [Link sp target (concatMap baseOnly xs)]
@@ -915,7 +915,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Kenten sp s xs -> pure . Kenten sp s <$> inls xs
       Color sp c xs -> pure . Color sp c <$> inls xs
       CharStyle sp c xs -> pure . CharStyle sp c <$> inls xs
-      OpenTypeFeatures sp features xs -> pure . OpenTypeFeatures sp features <$> inls xs
+      OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> inls xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> inls xs
       Lang sp t xs -> pure . Lang sp t <$> inls xs
       Resolved sp k l xs -> pure . Resolved sp k l <$> inls xs
@@ -981,7 +981,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       Kenten sp s xs -> Kenten sp s <$> inls xs
       Color sp c xs -> Color sp c <$> inls xs
       CharStyle sp c xs -> CharStyle sp c <$> inls xs
-      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features <$> inls xs
+      OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback <$> inls xs
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes <$> inls xs
       Lang sp t xs -> Lang sp t <$> inls xs
       Resolved sp k l xs -> Resolved sp k l <$> inls xs
@@ -1197,7 +1197,7 @@ bodyInlines body = concatMap flatten (bodyInlineRoots body)
         Kenten _ _ xs -> concatMap flatten xs
         Color _ _ xs -> concatMap flatten xs
         CharStyle _ _ xs -> concatMap flatten xs
-        OpenTypeFeatures _ _ xs -> concatMap flatten xs
+        OpenTypeFeatures _ _ _ xs -> concatMap flatten xs
         FontAxes _ _ _ xs -> concatMap flatten xs
         Link _ _ xs -> concatMap flatten xs
         Lang _ _ xs -> concatMap flatten xs
@@ -1239,7 +1239,7 @@ bodyCitationItems body =
       Kenten _ _ xs -> concatMap (collect inRuby inNote) xs
       Color _ _ xs -> concatMap (collect inRuby inNote) xs
       CharStyle _ _ xs -> concatMap (collect inRuby inNote) xs
-      OpenTypeFeatures _ _ xs -> concatMap (collect inRuby inNote) xs
+      OpenTypeFeatures _ _ _ xs -> concatMap (collect inRuby inNote) xs
       FontAxes _ _ _ xs -> concatMap (collect inRuby inNote) xs
       Link _ _ xs -> concatMap (collect inRuby inNote) xs
       Lang _ _ xs -> concatMap (collect inRuby inNote) xs

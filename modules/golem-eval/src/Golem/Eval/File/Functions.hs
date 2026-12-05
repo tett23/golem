@@ -88,7 +88,7 @@ nameErrors ctx is bs =
       Kenten _ _ xs -> xs
       Color _ _ xs -> xs
       CharStyle _ _ xs -> xs
-      OpenTypeFeatures _ _ xs -> xs
+      OpenTypeFeatures _ _ _ xs -> xs
       FontAxes _ _ _ xs -> xs
       Note _ _ _ nb -> concat (noteParagraphs nb)
       Sidenote _ _ _ nb -> concat (noteParagraphs nb)
@@ -129,7 +129,7 @@ fillKenten ctx = \case
   Kenten s sh xs -> Kenten s sh (map (fillKenten ctx) xs)
   Color s c xs -> Color s c (map (fillKenten ctx) xs)
   CharStyle s c xs -> CharStyle s c (map (fillKenten ctx) xs)
-  OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map (fillKenten ctx) xs)
+  OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map (fillKenten ctx) xs)
   FontAxes s instanceName axes xs -> FontAxes s instanceName axes (map (fillKenten ctx) xs)
   Note s n lbl bs -> Note s n lbl (mapNoteBody (map (fillKenten ctx)) bs)
   Sidenote s n lbl bs -> Sidenote s n lbl (mapNoteBody (map (fillKenten ctx)) bs)

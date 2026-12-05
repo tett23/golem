@@ -70,12 +70,13 @@ data Carried = Carried
     cPendingNotes :: !(Map.Map Natural PendingNote),
     cTables :: !(Seq Table),
     cFontArgumentSpans :: !(Map.Map Natural [SrcSpan]),
+    cGlyphFallbacks :: !(Map.Map Natural Text),
     cBundled :: !Bool,
     cCheckingBundled :: !Bool
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty False False
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty False False
 
 emptyBundledCarried :: Carried
 emptyBundledCarried = emptyCarried {cBundled = True}
@@ -167,9 +168,9 @@ withRuby = \case
   LineBreak s -> LineBreak s
   Aki s a -> Aki s a
   Kern s q -> Kern s q
-  VariationGlyph s b v -> VariationGlyph s b v
+  VariationGlyph s b v fallback -> VariationGlyph s b v fallback
   DirectCid s n role collection fallback -> DirectCid s n role collection fallback
-  OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map withRuby xs)
+  OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map withRuby xs)
   FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
@@ -228,11 +229,12 @@ encodeInline = \case
   LineBreak sp -> at sp "LineBreak" []
   Aki sp a -> at sp "Aki" [aki a]
   Kern sp q -> at sp "Kern" [RPrim (VRat q)]
-  VariationGlyph sp base selector -> at sp "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
+  VariationGlyph sp base selector fallback -> glyphAt sp fallback "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
   DirectCid sp (nsp, n) (rsp, role) (csp, collection) fallback ->
     fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, symbol role, str collection, str fallback]
-  OpenTypeFeatures sp features xs -> do
+  OpenTypeFeatures sp features fallback xs -> do
     body <- encodeInlines xs
+    carryFallback fallback
     fontAt sp (map fst features) "OpenTypeFeatures" [RList (map (str . snd) features), body]
   FontAxes sp name axes xs -> do
     body <- encodeInlines xs
@@ -252,6 +254,11 @@ encodeInline = \case
   Resolved sp k l _ -> at sp "Ref" [con (refKind k) [], str l]
   where
     at sp c fs = node c fs (Hidden sp Nothing Nothing 0 (Nothing, noPlacement, Nothing))
+    carryFallback :: Maybe Text -> Enc ()
+    carryFallback = mapM_ $ \alt -> do
+      index <- gets (fromIntegral . Seq.length . cHidden)
+      modify' (\carried -> carried {cGlyphFallbacks = Map.insert index alt (cGlyphFallbacks carried)})
+    glyphAt sp fallback c fs = carryFallback fallback >> at sp c fs
     fontAt sp spans c fs = do
       index <- gets (fromIntegral . Seq.length . cHidden)
       modify' (\carried -> carried {cFontArgumentSpans = Map.insert index spans (cFontArgumentSpans carried)})
@@ -518,7 +525,7 @@ inlineD cx = \case
     "LineBreak" -> one 0 $ \s _ -> pure (LineBreak s)
     "Aki" -> one1 $ \s a -> Aki s <$> akiD a
     "Kern" -> one1 $ \s q -> Kern s <$> ratD q
-    "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector
+    "VariationGlyph" -> one2 $ \s base selector -> VariationGlyph s <$> scalarD base <*> scalarD selector <*> pure (glyphFallback 2)
     "DirectCid" -> one 4 $ \s -> \case
       [rawNumber, rawRole, rawCollection, rawFallback] -> do
         number <- natD rawNumber
@@ -532,7 +539,7 @@ inlineD cx = \case
     "OpenTypeFeatures" -> one2 $ \s rawFeatures rawBody -> do
       features <- listD strD rawFeatures
       body <- inlinesD cx rawBody
-      pure (OpenTypeFeatures s (zipWith (\i feature -> (fromMaybe s (numberedSpan 2 i), feature)) [0 ..] features) body)
+      pure (OpenTypeFeatures s (zipWith (\i feature -> (fromMaybe s (numberedSpan 2 i), feature)) [0 ..] features) (glyphFallback 2) body)
     "FontAxes" -> one 3 $ \s -> \case
       [rawName, rawAxes, rawBody] -> do
         name <- maybeD strD rawName
@@ -551,6 +558,9 @@ inlineD cx = \case
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
+      glyphFallback arityCount = do
+        [RPrim (VNat index)] <- Just (drop arityCount fs)
+        Map.lookup index (cGlyphFallbacks carried)
       numberedSpan arityCount i = do
         [RPrim (VNat index)] <- Just (drop arityCount fs)
         spans <- Map.lookup index (cFontArgumentSpans carried)

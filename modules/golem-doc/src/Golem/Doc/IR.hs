@@ -554,9 +554,9 @@ data InlineF r
     Aki !SrcSpan !AkiAmount
   | -- | Manual pair kerning at a grapheme boundary, in zw (root ADR 0551).
     Kern !SrcSpan !Rational
-  | VariationGlyph !SrcSpan !Char !Char
+  | VariationGlyph !SrcSpan !Char !Char !(Maybe Text)
   | DirectCid !SrcSpan !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text) !Text
-  | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] [InlineF r]
+  | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] !(Maybe Text) [InlineF r]
   | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
@@ -878,9 +878,9 @@ noRuby = \case
   LineBreak s -> Just (LineBreak s)
   Aki s a -> Just (Aki s a)
   Kern s q -> Just (Kern s q)
-  VariationGlyph s b v -> Just (VariationGlyph s b v)
+  VariationGlyph s b v fallback -> Just (VariationGlyph s b v fallback)
   DirectCid s n role collection fallback -> Just (DirectCid s n role collection fallback)
-  OpenTypeFeatures s fs xs -> OpenTypeFeatures s fs <$> traverse noRuby xs
+  OpenTypeFeatures s fs fallback xs -> OpenTypeFeatures s fs fallback <$> traverse noRuby xs
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   Fill s -> Just (Fill s)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
@@ -928,7 +928,7 @@ withoutAnchors = concatMap $ \case
   Kenten sp s xs -> [Kenten sp s (withoutAnchors xs)]
   Color sp c xs -> [Color sp c (withoutAnchors xs)]
   CharStyle sp c xs -> [CharStyle sp c (withoutAnchors xs)]
-  OpenTypeFeatures sp fs xs -> [OpenTypeFeatures sp fs (withoutAnchors xs)]
+  OpenTypeFeatures sp fs fallback xs -> [OpenTypeFeatures sp fs fallback (withoutAnchors xs)]
   FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
@@ -960,10 +960,10 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
   where
     segments = \case
       Text _ t -> [Just t]
-      VariationGlyph _ base selector -> [Just (T.pack [base, selector])]
+      VariationGlyph _ base selector _ -> [Just (T.pack [base, selector])]
       DirectCid _ _ _ _ fallback -> [Just fallback]
       CharStyle _ _ xs -> concatMap segments xs
-      OpenTypeFeatures _ _ xs -> concatMap segments xs
+      OpenTypeFeatures _ _ _ xs -> concatMap segments xs
       FontAxes _ _ _ xs -> concatMap segments xs
       Color _ _ xs -> concatMap segments xs
       Lang _ _ xs -> concatMap segments xs
@@ -987,7 +987,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       VariationGlyph {} -> atomic x 2 n xs
       DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs
-      OpenTypeFeatures sp fs ys -> wrapped (OpenTypeFeatures sp fs) n ys xs
+      OpenTypeFeatures sp fs fallback ys -> wrapped (OpenTypeFeatures sp fs fallback) n ys xs
       FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs
       Color sp name ys -> wrapped (Color sp name) n ys xs
       Lang sp name ys -> wrapped (Lang sp name) n ys xs

@@ -125,7 +125,7 @@ countInline = \case
   Kenten _ _ xs -> citationCount xs
   Color _ _ xs -> citationCount xs
   CharStyle _ _ xs -> citationCount xs
-  OpenTypeFeatures _ _ xs -> citationCount xs
+  OpenTypeFeatures _ _ _ xs -> citationCount xs
   FontAxes _ _ _ xs -> citationCount xs
   Link _ _ xs -> citationCount xs
   Lang _ _ xs -> citationCount xs
