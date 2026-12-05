@@ -56,16 +56,23 @@ pdfPipelineTests =
     [ testCase "a missing body font is reported before the fonts are loaded (root ADR 0503 I4)" $ withSystemTempDirectory "golem-driver" $ \tmp -> do
         copyTree fixture tmp
         BS.writeFile (tmp </> "style.toml") pdfStyle
-        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}
-        map diagCode (brDiagnostics r) @?= [DiagnosticCode "G08007"]
-        map diagMessage (brDiagnostics r) @?= ["style.toml に本文のフォントがありません。[fonts.body] を書いてください"]
-        -- reported before the fonts are loaded (golem-driver ADR 0016): a
-        -- provider that marks the IORef when it is called is never called
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+            bodyError = (DiagnosticCode "G08007", Error, "style.toml に本文のフォントがありません。[fonts.body] を書いてください")
+            codeNotice = (DiagnosticCode "G08008", Notice, "コードの書体の役割 code がないので、本文の書体で組みます")
+            findings = map (\d -> (diagCode d, diagSeverity d, diagMessage d)) . brDiagnostics
+        r <- build opts
+        findings r @?= [bodyError, codeNotice]
+        -- The body error prevents loading fonts. The code notice is independent
+        -- and already known from the sample's written code (root ADR 0546 I1).
         called <- newIORef False
         let marking = FontProvider $ \_ _ _ _ -> writeIORef called True >> pure (Left [])
-        r' <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = marking}
-        map diagCode (brDiagnostics r') @?= [DiagnosticCode "G08007"]
-        readIORef called >>= assertBool "the FontProvider is not called" . not,
+        r' <- build opts {optFonts = marking}
+        findings r' @?= [bodyError, codeNotice]
+        readIORef called >>= assertBool "the FontProvider is not called" . not
+        writeFiles tmp [("manifest.toml", miniManifest), ("a.gm", "Plain text.\n")]
+        plain <- build opts {optFonts = marking}
+        findings plain @?= [bodyError]
+        readIORef called >>= assertBool "the FontProvider is not called without code either" . not,
       testCase "G08100: the characters the font has not, warnings in dev, and the PDF is written (docs/adr 0081)" $
         withMissingGlyphs subsetJa $ \tmp -> do
           r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf]}

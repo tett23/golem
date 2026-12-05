@@ -7,8 +7,9 @@ styles, and the figures, tables and listings (root ADR 0497).
 -}
 module Golem.Eval.File.Block
   ( evalFile,
+    prepareFileEvaluation,
+    collapseBlankLines,
     fileOverrides,
-    staticCommandDiagnostics,
     receivesNextStyle,
     isBreakCommand,
   )
@@ -93,7 +94,13 @@ fileOverrides table hook file =
       ExprSpace -> False
 
 evalFile :: EvalContext -> A.File -> EvalResult
-evalFile ctx0 file@(A.File fid blocks0) =
+evalFile ctx file = snd (prepareFileEvaluation ctx file) (ctxImports ctx)
+
+{- | Compute source diagnostics before imports have exported their variables.
+The continuation uses the same resolved file settings and static arities.
+-}
+prepareFileEvaluation :: EvalContext -> A.File -> ([Diagnostic], VarImports -> EvalResult)
+prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
   let -- the file settings (docs/adr ADR 0014): @manifest over the [source] of the context, and @style-def
       (header, rest) = fileHeader blocks0
       (source, settingDiags) = fileSettings sourceKeys (ctxSource ctx0) header
@@ -101,46 +108,49 @@ evalFile ctx0 file@(A.File fid blocks0) =
       -- @hyphenation-exceptions (docs/adr ADR 0272)
       (exceptions, exceptionDiags) = fileHyphenationExceptions header
       local = local0 {lsHyphenationExceptions = exceptions}
-      ctx = (withFileStyles local ctx0) {ctxSource = source}
+      sourceContext = (withFileStyles local ctx0) {ctxSource = source}
       blocks = paragraphBlocks source rest
       -- the styles of style.toml with those of the file over them
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
-      (staticCommands, staticArityErrors) = staticCommandChecks ctx file
-      staticBlankDiags = writtenBlankLineDiagnostics ctx file
-      st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
-      (bsEval, st) = length staticCommands `seq` runState (nextStyled ctx fileStyle blocks) st0
-      (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
-      -- the notes written by name take their bodies (docs/adr/0263)
-      (bsNotes, footDiags) = namedNotes FootKind (stNoteRefs st) (stNoteDefs st) bsCollapsed
-      -- the endnotes written by name, apart from the notes (root ADR 0412)
-      (bs0, endDiags) = namedNotes EndKind (stEndnoteRefs st) (stEndnoteDefs st) bsNotes
-      noteDiags = footDiags <> endDiags
-      (bs, nestedDiags) = nestedBreaks bs0
-      breakDiags = reconcileStatic staticBlankDiags blankDiags <> nestedDiags <> conflictingBreaks bs
-      doc0 = Document fid bs
-      (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
-        Left ds -> (doc0, ds)
-        Right (d, ws) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
-      -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
-      (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
-      doc = filtered {docBlocks = filteredBlocks}
-      filterDiags = filterDiags0 <> filterPathDiags
-      -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
-      rules = regexRules fileStyle
-      -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
-      styled = applyInitialStyles fileStyle (applyRegexStyles rules doc)
-   in EvalResult
-        { erDocument = styled,
-          erExports = stVars st,
-          erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = reconcileStatic staticCommands (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
-          erSource = ctxSource ctx,
-          erStyles = local,
-          erNumberSites = stNumberSites st,
-          erImages = stImages st,
-          erPaths = Map.union (stPaths st) filterPaths
-        }
+      (staticCommands, staticArityErrors) = staticCommandChecks sourceContext file
+      staticBlankDiags = writtenBlankLineDiagnostics sourceContext file
+      evaluate imports =
+        let ctx = sourceContext {ctxImports = imports}
+            st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
+            (bsEval, st) = length staticCommands `seq` runState (nextStyled ctx fileStyle blocks) st0
+            (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
+            -- the notes written by name take their bodies (docs/adr/0263)
+            (bsNotes, footDiags) = namedNotes FootKind (stNoteRefs st) (stNoteDefs st) bsCollapsed
+            -- the endnotes written by name, apart from the notes (root ADR 0412)
+            (bs0, endDiags) = namedNotes EndKind (stEndnoteRefs st) (stEndnoteDefs st) bsNotes
+            noteDiags = footDiags <> endDiags
+            (bs, nestedDiags) = nestedBreaks bs0
+            breakDiags = reconcileStatic staticBlankDiags blankDiags <> nestedDiags <> conflictingBreaks bs
+            doc0 = Document fid bs
+            (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
+              Left ds -> (doc0, ds)
+              Right (d, ws) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
+            -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
+            (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
+            doc = filtered {docBlocks = filteredBlocks}
+            filterDiags = filterDiags0 <> filterPathDiags
+            -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
+            rules = regexRules fileStyle
+            -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
+            styled = applyInitialStyles fileStyle (applyRegexStyles rules doc)
+         in EvalResult
+              { erDocument = styled,
+                erExports = stVars st,
+                erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
+                erDiagnostics = reconcileStatic staticCommands (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
+                erSource = ctxSource ctx,
+                erStyles = local,
+                erNumberSites = stNumberSites st,
+                erImages = stImages st,
+                erPaths = Map.union (stPaths st) filterPaths
+              }
+   in (staticCommands <> staticBlankDiags, evaluate)
 
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
@@ -186,14 +196,6 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
 arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
-staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
-staticCommandDiagnostics ctx file =
-  let (header, _) = fileHeader (A.fileBlocks file)
-      (local, _) = fileStyles (ctxStyle ctx) header
-      (source, _) = fileSettings sourceKeys (ctxSource ctx) header
-      resolved = (withFileStyles local ctx) {ctxSource = source}
-   in fst (staticCommandChecks resolved file) <> writtenBlankLineDiagnostics resolved file
-
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
   let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)

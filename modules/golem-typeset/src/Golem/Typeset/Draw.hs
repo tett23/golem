@@ -2,6 +2,7 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
+    headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
     orphanErrors,
@@ -366,15 +367,21 @@ The document itself is level 0 before the first heading.
 -}
 declarationErrors :: Bool -> Maybe (Maybe PdfUaPart) -> PdfInput -> [Diagnostic]
 declarationErrors printed screen inp =
-  [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> tshow' before <> " から " <> tshow' l)
-  | (printed && isJust pdfUa) || isJust (join screen),
-    let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
-    (before, (l, sp)) <- zip (0 : map fst levels) levels,
-    l > before + 1
-  ]
+  concat
+    [ headingLevelJump before l sp
+    | (printed && isJust pdfUa) || isJust (join screen),
+      let levels = [(l, sp) | Document _ bs <- bookDocs (piBook inp), Block sp _ _ (Heading l _ _) <- blocksWithin bs],
+      (before, (l, sp)) <- zip (0 : map fst levels) levels
+    ]
   where
     pdfUa = tgPdfUa (manifestTargets (projectManifest (piProject inp)))
-    tshow' = T.pack . show
+
+-- | One known pair of adjacent heading levels in PDF/UA.
+headingLevelJump :: Int -> Int -> SrcSpan -> [Diagnostic]
+headingLevelJump before level sp =
+  [ diagnostic "G07103" Error sp ("PDF/UA では見出しの段を飛ばせません: " <> T.pack (show before) <> " から " <> T.pack (show level))
+  | level > before + 1
+  ]
 
 -- | Every block in document order, with the blocks inside lists and figures.
 blocksWithin :: [Block] -> [Block]
