@@ -24,6 +24,8 @@ cabal.project.wasm-tests.local
 /examples/driver/int-width/fonts/
 /examples/driver/languages/fonts/
 /examples/driver/specimens/**/fonts/
+/examples/emet-generative-art/editions/
+/examples/emet-generative-art/previews/
 /tools/textlint/node_modules/
 /tools/textlint/.cache/
 /tools/editors/node_modules/

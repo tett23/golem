@@ -1,4 +1,6 @@
-@import functions/tide.emet * as tide
+@import functions/gallery.emet * as gallery
+
+@set tidalModel = 571
 
 @style series
 BENTHIC SURVEY / 01
@@ -6,7 +8,7 @@ BENTHIC SURVEY / 01
 @style display
 Tidal Archive
 
-@tide.poster
+@gallery.tidal-archive [= tidalModel] "Layered green and ochre contours of an ocean current beneath a vermilion sun."
 
 @style legend
-MODEL [= tide.edition()] / 36 CONTOURS / SOLID INKS
+MODEL [= tidalModel] / 36 CONTOURS / SOLID INKS

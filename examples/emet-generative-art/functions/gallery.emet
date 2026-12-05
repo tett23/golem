@@ -1,45 +1,48 @@
 import "functions/shape.emet"
 import "functions/tide.emet"
 
-pub block "tidal-archive" tidalArchive :: Layout.Drawing
-tidalArchive =
-  plate "Green and ochre contours of an ocean current beneath a vermilion sun." (tidal edition)
+pub block "tidal-archive" tidalArchive :: Int -> String -> Layout.Drawing
+tidalArchive seed alt =
+  plate alt (tidal seed)
 
-pub block meridian :: Layout.Drawing
-meridian =
-  plate "Thin black curves bend and converge on an otherwise white field." (background "ink-ffffff" : List.map meridianLine (List.range 0 72))
+pub block meridian :: String -> Layout.Drawing
+meridian alt =
+  plate alt (background "ink-ffffff" : List.map meridianLine (List.range 0 72))
 
-pub block equinox :: Layout.Drawing
-equinox =
-  plate "Gold and magenta rays encircle an eclipse against a dark violet ground." ([background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
+pub block equinox :: String -> Layout.Drawing
+equinox alt =
+  plate alt ([background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
 
-pub block "dune-memory" duneMemory :: Layout.Drawing
-duneMemory =
-  plate "Overlapping bands of sand and clay rise beneath a striped sun." ([background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
+pub block "dune-memory" duneMemory :: String -> Layout.Drawing
+duneMemory alt =
+  plate alt ([background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
 
-pub block "intertidal-cells" intertidalCells :: Layout.Drawing
-intertidalCells =
-  plate "Purple quarter turns and yellow dots meet across a grid of pink tiles." (background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47))
+pub block "intertidal-cells" intertidalCells :: String -> Layout.Drawing
+intertidalCells alt =
+  plate alt (background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47))
 
-pub block "red-shift" redShift :: Layout.Drawing
-redShift =
-  plate "Fine gold and orange trails pass a ringed point on a scarlet field." ([background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
+pub block "red-shift" redShift :: String -> Layout.Drawing
+redShift alt =
+  plate alt ([background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
 
-pub block "petal-relay" petalRelay :: Layout.Drawing
-petalRelay =
-  plate "Blue and green lobes rotate from a common hub on a deep blue field." ([background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay)
+pub block "petal-relay" petalRelay :: String -> Layout.Drawing
+petalRelay alt =
+  plate alt ([background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay)
 
-pub block "night-transit" nightTransit :: Layout.Drawing
-nightTransit =
-  plate "Four colored transit routes cross a blue grid of city blocks." ([background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
+pub block "night-transit" nightTransit :: String -> Layout.Drawing
+nightTransit alt =
+  plate alt ([background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
 
-pub block "ledger-of-rain" ledgerOfRain :: Layout.Drawing
-ledgerOfRain =
-  plate "Slanting jade and straw marks record drops across a pale green field." (background "ink-e1e9da" : List.map (rain edition) (List.range 0 150))
+pub block "ledger-of-rain" ledgerOfRain :: String -> Layout.Drawing
+ledgerOfRain alt =
+  plate alt (background "ink-e1e9da" : List.map (rain edition) (List.range 0 150))
 
-pub block "offset-quarry" offsetQuarry :: Layout.Drawing
-offsetQuarry =
-  plate "Stone columns of differing heights form an isometric grid on warm paper." (background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47))
+pub block "offset-quarry" offsetQuarry :: String -> Layout.Drawing
+offsetQuarry alt =
+  plate alt (background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47))
+
+edition :: Int
+edition = 571
 
 noise :: Int -> Int -> Int -> Int
 noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997

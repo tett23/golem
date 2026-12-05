@@ -1,0 +1,332 @@
+import "functions/shape.emet"
+
+-- A finished line width is measured after plate's 516 / 635 scale.
+fine :: Int -> List Layout.Segment -> Layout.Item
+fine n = line "ink-000000" (n * 635 / 516000)
+
+pub moireFences :: List Layout.Item
+moireFences = List.map fence (List.range 0 109)
+
+fence :: Int -> Layout.Item
+fence n = fine 6 [m (70 + 4 * n) 109, l (n % 2 == 0 ? 70 + 4 * n : 105 + 3 * n) 574]
+
+pub caustic :: List Layout.Item
+caustic = List.map causticRay (List.range 0 90)
+
+causticRay :: Int -> Layout.Item
+causticRay n = turn (4 * n) 300 345 [fine 7 [m 300 122, l 300 568, m 300 122, l 470 460]]
+
+pub switchbacks :: List Layout.Item
+switchbacks = List.map terrace (List.range 0 42)
+
+terrace :: Int -> Layout.Item
+terrace n = fine 8 [m 62 (119 + 10 * n), l (112 + 3 * n) (119 + 10 * n),
+  l (112 + 3 * n) (94 + 10 * n), l (300 + 3 * n) (94 + 10 * n),
+  l (300 + 3 * n) (160 + 10 * n), l 538 (160 + 10 * n)]
+
+pub parabolaNet :: List Layout.Item
+parabolaNet = List.map tangent (List.range 0 89)
+
+tangent :: Int -> Layout.Item
+tangent n = fine 9 [m 64 (551 - 5 * n), l 536 (112 + 5 * n - div (n * n) 16)]
+
+pub splitShell :: List Layout.Item
+splitShell = List.map shellArc (List.range 0 73)
+
+shellArc :: Int -> Layout.Item
+shellArc n = fine 10 [m (78 + 3 * n) 116, c (88 + 5 * n) 496 (88 + 4 * n) 565 (289 + div n 4) 433,
+  m (522 - 3 * n) 116, c (512 - 5 * n) 496 (512 - 4 * n) 565 (309 - div n 4) 433]
+
+pub riverBranches :: List Layout.Item
+riverBranches = List.map tributary (List.range 0 14)
+
+tributary :: Int -> Layout.Item
+tributary n = line (n % 2 == 0 ? "ink-397062" : "ink-28869a") (2 + n / 4) [m (95 + 30 * n) 100, c (62 + 29 * n) 254 (275 - 3 * n) 220 (271 + 4 * n) 393,
+   c (278 + n) 478 (344 - 2 * n) 504 (288 + 3 * n) 593]
+
+pub rainShadows :: List Layout.Item
+rainShadows = List.map shadowDrop (List.range 0 67)
+
+shadowDrop :: Int -> Layout.Item
+shadowDrop n = move (86 + n % 10 * 47) (105 + div n 10 * 71) [filled "ink-397062" [m 1 0, l 11 24, l 1 37, l (0 - 9) 24, Layout.ClosePath],
+   line "ink-146075" 1.5 [m 2 36, l (19 + n % 10) 45, l (27 + n % 8) 54]]
+
+pub iceFractures :: List Layout.Item
+iceFractures = List.map fracture (List.range 0 49)
+
+fracture :: Int -> Layout.Item
+fracture n = move (64 + n % 7 * 66) (83 + div n 7 * 74) [line "ink-397062" 1.5 [m 0 6, l 25 28, l (47 + n % 9) 0, m 25 28, l 32 59, l 65 68,
+    m 32 59, l 1 66]]
+
+pub deltaBanks :: List Layout.Item
+deltaBanks = List.map bank (List.range 0 39)
+
+bank :: Int -> Layout.Item
+bank n = filled (n % 2 == 0 ? "ink-397062" : "ink-76bbcc") [m 54 (151 + 9 * n), l (142 + 6 * n) (130 + 9 * n),
+   l (554 - 11 * n) (539 - 8 * n), l (540 - 11 * n) (541 - 8 * n), Layout.ClosePath]
+
+pub tidalWindows :: List Layout.Item
+tidalWindows = List.map windowWave (List.range 0 79)
+
+windowWave :: Int -> Layout.Item
+windowWave n = move (78 + n % 4 * 115) (106 + div (n % 16) 4 * 126) [line "ink-397062" 1.5 [m 0 (19 + div n 16 * 12), q (0, 19 + div n 16 * 12)
+    (35, 7 + n % 7 * 6) (89, 19 + div n 16 * 12)]]
+
+pub transitChord :: List Layout.Item
+transitChord = List.map orbitChord (List.range 0 99)
+
+orbitChord :: Int -> Layout.Item
+orbitChord n = turn (div (n * 360) 100) 300 345 [line (n % 5 == 0 ? "ink-e6be83" : "ink-76bbcc") 0.8 [m 300 112, l (440 + n % 17 * 2) (505 - n % 19 * 5)]]
+
+pub eclipseSteps :: List Layout.Item
+eclipseSteps = List.map eclipseStep (List.range 0 11)
+
+eclipseStep :: Int -> Layout.Item
+eclipseStep n = move (122 + n % 3 * 164) (126 + div n 3 * 145) [disc "ink-e6be83" 0 0 52, disc "ink-212e45" (6 + 4 * n) (0 - 3 * n) 52]
+
+pub lunarDial :: List Layout.Item
+lunarDial = ring "ink-e6be83" 1.3 300 345 244 : List.map dialTick (List.range 0 59)
+
+dialTick :: Int -> Layout.Item
+dialTick n = turn (6 * n) 300 345 [box (n % 5 == 0 ? "ink-e6be83" : "ink-76bbcc") 298 120 4 (n % 5 == 0 ? 64 : 32),
+   disc "ink-9d799d" 300 (221 + n % 7 * 12) ((2 + n % 5) / 1)]
+
+pub driftLattice :: List Layout.Item
+driftLattice = List.map bentCell (List.range 0 74)
+
+bentCell :: Int -> Layout.Item
+bentCell n = move (65 + n % 9 * (49 + div n 9)) (89 + div n 9 * 62) [disc "ink-9d799d" 0 0 ((5 + n % 7) / 1), line "ink-e6be83" 2 [m 0 0, l (n % 8 * 3) 40]]
+
+pub brokenOrbit :: List Layout.Item
+brokenOrbit = List.map orbitArc (List.range 0 49)
+
+orbitArc :: Int -> Layout.Item
+orbitArc n = turn (n % 5 * 72 + div n 5 * 3) 300 345 [line "ink-9d799d" (1 + n % 5 / 2) [m 300 (133 + div n 5 * 13),
+   q (300, 133 + div n 5 * 13) (416 - div n 5 * 9, 137 + div n 5 * 14)
+     (476 - div n 5 * 13, 251 + div n 5 * 5)]]
+
+pub paperStair :: List Layout.Item
+paperStair = List.map paperStep (List.range 0 15)
+
+paperStep :: Int -> Layout.Item
+paperStep n = move (47 + n * 25) (548 - n * 28) [box "ink-8b624b" 0 39 136 22, box "ink-d8a786" 0 0 136 39,
+   filled "ink-cf6240" [m 136 0, l 157 15, l 157 63, l 136 61, Layout.ClosePath]]
+
+pub creaseMap :: List Layout.Item
+creaseMap = List.map ridgeFan (List.range 0 23)
+
+ridgeFan :: Int -> Layout.Item
+ridgeFan n = move (n % 2 * 244) (div n 2 * 42) [filled (n % 3 == 0 ? "ink-cf6240" : "ink-d8a786") [m 68 108, l (149 + n % 7 * 12) 141, l 268 94, l 190 137, Layout.ClosePath]]
+
+pub fanHinges :: List Layout.Item
+fanHinges = List.map leafFan (List.range 0 47)
+
+leafFan :: Int -> Layout.Item
+leafFan n = move (112 + n % 4 * 126) (126 + div n 16 * 180) [turn (10 + div (n % 16) 4 * 56) 0 0 [filled (n % 2 == 0 ? "ink-cf6240" : "ink-d8a786") [m 0 0, l 54 7, l 67 31, l 26 22, Layout.ClosePath]]]
+
+pub linkedRibbons :: List Layout.Item
+linkedRibbons = List.map ribbonLink (List.range 0 20)
+
+ribbonLink :: Int -> Layout.Item
+ribbonLink n = move (115 + n % 4 * 114) (92 + div n 4 * 91) [line (n % 2 == 0 ? "ink-76bbcc" : "ink-cf6240") 10 [m 0 0, l 35 0, l 35 60, l 75 60, m 15 17, l 58 17, l 58 78, l 87 78]]
+
+pub biasLadder :: List Layout.Item
+biasLadder = List.map ladderStep (List.range 0 28)
+
+ladderStep :: Int -> Layout.Item
+ladderStep n = line (n % 2 == 0 ? "ink-76bbcc" : "ink-cf6240") 3 [m (135 + div n 5 * 11) (106 + n * 16), l (467 - div n 4 * 13) (157 + n * 16),
+   m (135 + div n 5 * 11) (106 + n * 16), l (133 + div n 4 * 11) (122 + n * 16)]
+
+pub knotLedger :: List Layout.Item
+knotLedger = List.map ledgerKnot (List.range 0 47)
+
+ledgerKnot :: Int -> Layout.Item
+ledgerKnot n = move (76 + n % 6 * 82) (107 + div n 6 * 69) [line (n % 2 == 0 ? "ink-cf6240" : "ink-76bbcc") 3 [m 0 19, c 16 (0 - 26) 51 65 63 19, c 51 (0 - 26) 16 65 0 19, Layout.ClosePath]]
+
+pub spacedPickets :: List Layout.Item
+spacedPickets = List.map picket (List.range 0 109)
+
+picket :: Int -> Layout.Item
+picket n = move (89 + n % 13 * 34) (86 + div n 13 * 64) [box (n % 4 == 0 ? "ink-cf6240" : "ink-76bbcc") 0 0 (3 + n % 5) (40 - n % 8 * 4)]
+
+pub seedSpiral :: List Layout.Item
+seedSpiral = List.map spiralSeed (List.range 0 127)
+
+spiralSeed :: Int -> Layout.Item
+spiralSeed n = turn (n * 19) 300 345 [disc "ink-e6be83" 300 (332 - div (n * 15) 10) ((2 + div n 23) / 1)]
+
+pub pairedSpores :: List Layout.Item
+pairedSpores = List.map sporePair (List.range 0 65)
+
+sporePair :: Int -> Layout.Item
+sporePair n = move (77 + n % 8 * 63 + n % 4 * 3) (89 + div n 8 * 64) [line "ink-e6be83" 1.5 [m 0 0, l (17 + n % 7 * 3) (20 + n % 19)],
+   disc "ink-cf6240" 0 0 5, disc "ink-e6be83" (17 + n % 7 * 3) (20 + n % 19) 4]
+
+pub seedComb :: List Layout.Item
+seedComb = List.map combDot (List.range 0 125)
+
+combDot :: Int -> Layout.Item
+combDot n = disc "ink-e6be83" (70 + n % 14 * 35) (104 + div n 14 * 60 + n % 14 * 3) ((2 + (n % 14 + div n 14) % 5) / 1)
+
+pub seedRings :: List Layout.Item
+seedRings = List.map ringSeed (List.range 0 143)
+
+ringSeed :: Int -> Layout.Item
+ringSeed n = turn (n % 18 * 20 + div n 18 * 6) 300 345 [disc (n % 3 == 0 ? "ink-cf6240" : "ink-e6be83") 300 (310 - div n 18 * 23) ((3 + n % 5) / 1)]
+
+pub seedDust :: List Layout.Item
+seedDust = List.map dustDot (List.range 0 159)
+
+dustDot :: Int -> Layout.Item
+dustDot n = disc "ink-e6be83" (65 + n % 20 * 26 + n % 3 * 4) (314 + (n % 20 - 10) * (n % 20 - 10) * 2 + (div n 20 - 4) * (n % 9 + 5)) ((1 + n % 4) / 1)
+
+pub dominoWalls :: List Layout.Item
+dominoWalls = List.map domino (List.range 0 51)
+
+domino :: Int -> Layout.Item
+domino n = move (90 + n % 6 * 72 + div n 6 % 2 * 23) (94 + div n 6 * 61) [box "ink-4d3a86" 0 0 62 34, box "ink-cf6240" (9 + n % 4 * 3) 6 5 22]
+
+pub isometricPavers :: List Layout.Item
+isometricPavers = List.map paver (List.range 0 88)
+
+paver :: Int -> Layout.Item
+paver n = move (75 + n % 9 * 54 + div n 9 % 2 * 26) (96 + div n 9 * 49) [filled "ink-4d3a86" [m 0 23, l 25 0, l 50 23, l 25 48, Layout.ClosePath],
+   filled "ink-cf6240" [m 0 23, l 25 22, l 25 48, Layout.ClosePath]]
+
+pub radialKeystones :: List Layout.Item
+radialKeystones = List.map keystone (List.range 0 51)
+
+keystone :: Int -> Layout.Item
+keystone n = turn (n % 13 * 27 + div n 13 * 13) 300 345 [move 300 (126 + div n 13 * 44) [filled (n % 2 == 0 ? "ink-cf6240" : "ink-4d3a86") [m (0 - 22) 0, l 22 0, l 11 39, l (0 - 11) 39, Layout.ClosePath]]]
+
+pub stacks :: List Layout.Item
+stacks = List.map stackTile (List.range 0 90)
+
+stackTile :: Int -> Layout.Item
+stackTile n = box (n % 2 == 0 ? "ink-cf6240" : "ink-4d3a86") (65 + n % 7 * 68) (90 + div n 7 * 42 + (n % 7 - 3) * (n % 7 - 3) * 6) (20 + n % 7 * 5) 33
+
+pub tiledMirror :: List Layout.Item
+tiledMirror = List.map mirrorTile (List.range 0 97)
+
+mirrorTile :: Int -> Layout.Item
+mirrorTile n = move (66 + n % 7 * 67) (88 + div n 7 * 38) [filled (n % 2 == 0 ? "ink-cf6240" : "ink-4d3a86") [m 0 0, l 48 0, l (n % 2 == 0 ? 48 : 0) 31, Layout.ClosePath]]
+
+pub wildIris :: List Layout.Item
+wildIris = List.map irisFlag (List.range 0 11)
+
+irisFlag :: Int -> Layout.Item
+irisFlag n = turn (n % 6 * 60) 300 345 [filled (n < 6 ? "ink-7db8e0" : "ink-f2c674") [m 300 345, c 252 (188 + n * 8) 239 (161 + n * 6) 283 (118 + n * 7),
+   l 323 (161 + n * 6), c 307 (196 + n * 9) 340 325 300 345, Layout.ClosePath]]
+
+pub stemFork :: List Layout.Item
+stemFork = List.map fork (List.range 0 27)
+
+fork :: Int -> Layout.Item
+fork n = line (n % 2 == 0 ? "ink-f2c674" : "ink-7db8e0") 2.5 [m 290 594, q (290, 594) (288, 500) (290, 553 - n * 12),
+   q (290, 553 - n * 12) (275, 556 - n * 14) (n % 2 == 0 ? 99 + n * 4 : 507 - n * 4, 435 - n * 10)]
+
+pub rosetteChain :: List Layout.Item
+rosetteChain = List.map linkPetal (List.range 0 56)
+
+linkPetal :: Int -> Layout.Item
+linkPetal n = move (78 + (div n 8) * 62) (n % 16 < 8 ? 252 : 411) [turn (n % 8 * 45) 0 0 [line "ink-7db8e0" 2 [m 0 0, q (0, 0) (34, 0 - 31) (0, 0 - 48), q (0, 0 - 48) (0 - 34, 0 - 31) (0, 0)]]]
+
+pub plume :: List Layout.Item
+plume = List.map plumeBarb (List.range 0 60)
+
+plumeBarb :: Int -> Layout.Item
+plumeBarb n = line (n % 3 == 0 ? "ink-f2c674" : "ink-7db8e0") 2.2 [m (243 + n) (565 - n * 6), c (273 + 2 * n) (521 - n * 6) (306 + 3 * n) (565 - n * 7)
+    (n % 2 == 0 ? 145 + n : 447 - n) (504 - n * 6)]
+
+pub canopy :: List Layout.Item
+canopy = List.map canopyTwig (List.range 0 31)
+
+canopyTwig :: Int -> Layout.Item
+canopyTwig n = move ((n % 4) * 116) ((div n 8) * 83) [line "ink-7db8e0" 2 [m 64 218, l 110 80, m 105 95, l 148 63],
+   filled "ink-f2c674" [m 105 95, q (105, 95) (55, 67) (53, 41), q (53, 41) (92, 42) (105, 95), Layout.ClosePath]]
+
+pub flowerCrossSection :: List Layout.Item
+flowerCrossSection = List.map crossSection (List.range 0 33)
+
+crossSection :: Int -> Layout.Item
+crossSection n = line "ink-7db8e0" 1.8 [m (95 + n * 12) 287,
+  q (95 + n * 12, 287) (103 + n * 12, 150 + n % 5 * 10) (151 + n * 9, 112 + n % 7 * 9),
+  m (95 + n * 12) 313, c (103 + n * 12) 490 (262 + n * 4) 576 (270 + n * 2) 592]
+
+pub leafVeins :: List Layout.Item
+leafVeins = line "ink-f2c674" 2 [m 91 545, q (91, 545) (283, 226) (508, 132)] :
+  List.map leafVein (List.range 0 39)
+
+leafVein :: Int -> Layout.Item
+leafVein n = line "ink-7db8e0" 1.7 [m (106 + n * 9) (524 - n * 9),
+  q (106 + n * 9, 524 - n * 9) (157 + n * 8, 389 - n * 6) (129 + n * 9, 341 - n * 6),
+  m (106 + n * 9) (524 - n * 9), l (196 + n * 9) (559 - n * 8)]
+
+pub floatingSepals :: List Layout.Item
+floatingSepals = List.map sepal (List.range 0 40)
+
+sepal :: Int -> Layout.Item
+sepal n = move (76 + n % 7 * 66) (94 + div n 7 * 86) [filled (n % 3 == 0 ? "ink-f2c674" : "ink-7db8e0") [m 0 34, q (0, 34) (26 + n % 15, 0) (62, 14), l 44 38,
+     q (44, 38) (20, 19 + n % 16) (0, 34), Layout.ClosePath]]
+
+pub heliotropeFold :: List Layout.Item
+heliotropeFold = List.map petalFacet (List.range 0 42)
+
+petalFacet :: Int -> Layout.Item
+petalFacet n = move (89 + n % 7 * 57) (123 + div n 7 * 78) [turn (div n 7 * 31 + n % 7 * 15) 23 23 [shade "heliotrope" [m 0 40, c 5 7 18 (0 - 18) 47 0, l 52 38, l 34 58, Layout.ClosePath],
+   line "ink-fff3a0" 0.65 [m 0 40, l 29 27, l 47 0, m 29 27, l 34 58]]]
+
+pub acceleratingArcs :: List Layout.Item
+acceleratingArcs = List.map momentumArc (List.range 0 42)
+
+momentumArc :: Int -> Layout.Item
+momentumArc n = shade "glissade" [m (68 + n * 9) (151 + n % 7 * 8),
+  q (68 + n * 9, 151 + n % 7 * 8) (126 + n * 9, 355 - n * 2) (133 + n * 9, 487 - n * 3),
+  l (131 + n * 9) (516 - n * 3),
+  q (131 + n * 9, 516 - n * 3) (113 + n * 9, 355 - n * 2) (68 + n * 9, 151 + n % 7 * 8), Layout.ClosePath]
+
+-- Crossfeed joins four sensors across the plate with two families of cables.
+pub orbitalCrossfeed :: List Layout.Item
+orbitalCrossfeed = List.map crossfeed (List.range 0 35) ++
+  [disc "ink-e6be83" 110 145 16, disc "ink-e6be83" 490 145 16,
+   disc "ink-9d799d" 110 545 16, disc "ink-9d799d" 490 545 16]
+
+crossfeed :: Int -> Layout.Item
+crossfeed n = Layout.Group (Layout.Matrix (n % 2 == 0 ? 1 : 0 - 1) 0 0 1 (n % 2 == 0 ? 0 : 600) 0) [
+   line (n % 2 == 0 ? "ink-9d799d" : "ink-76bbcc") 1.4 [m (107 + n % 5 * 2) (145 + n % 4 * 2),
+     c (126 + 4 * n) (474 - 8 * n) (403 + n * 2) (138 + n * 8) 490 545]]
+
+-- The seed's seam separates upward shoots from a comb of roots.
+pub germination :: List Layout.Item
+germination = [disc "ink-f2c674" 300 375 64, box "ink-0b253a" 234 371 132 6] ++ List.map germinate (List.range 0 27)
+
+germinate :: Int -> Layout.Item
+germinate n = line (n < 14 ? "ink-f2c674" : "ink-7db8e0") 2 [m (250 + n % 14 * 7) (n < 14 ? 397 : 352),
+   c (230 + n % 14 * 11) (n < 14 ? 458 : 246) (186 + n % 14 * 18) (n < 14 ? 511 : 164)
+     (151 + n % 14 * 23) (n < 14 ? 550 + n % 5 * 5 : 117 + n % 5 * 8)]
+
+pub hingeCascade :: List Layout.Item
+hingeCascade = List.map cascadeTile (List.range 0 34)
+
+cascadeTile :: Int -> Layout.Item
+cascadeTile n = move (65 + n * 12) (84 + div (n * n) 3) [turn (n * 9) 0 0 [
+  box "ink-76bbcc" (0 - 32) (0 - 13) 32 26,
+  box "ink-e6be83" 0 (0 - 13) 29 26,
+  ring "ink-212e45" 1.2 0 0 5]]
+
+pub hingedAperture :: List Layout.Item
+hingedAperture = List.map apertureSlab (List.range 0 95)
+
+apertureSlab :: Int -> Layout.Item
+apertureSlab n = move (79 + n % 12 * 39) (98 + div n 12 * 65) [
+  turn (n % 12 < 6 ? 25 + div n 12 * 6 : 0 - 25 - div n 12 * 6) 0 0 [
+    filled (n % 12 < 6 ? "ink-e6be83" : "ink-76bbcc") [m (0 - 12) (0 - 20), l 12 (0 - 20), l 21 23, l (0 - 21) 23, Layout.ClosePath]]]
+
+pub particleFront :: List Layout.Item
+particleFront = List.map frontPoint (List.range 0 155)
+
+frontPoint :: Int -> Layout.Item
+frontPoint n = move (76 + n % 13 * 37) (101 + div n 13 * 42) [
+  turn (17 * n) 0 0 [n % 13 + div n 13 < 13
+    ? ring "ink-397062" 1.2 0 0 ((3 + n % 7) / 1)
+    : box (n % 3 == 0 ? "ink-cf6240" : "ink-397062") (0 - 3) (0 - 3) (5 + n % 6) (5 + n % 6)]]
