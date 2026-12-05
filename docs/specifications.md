@@ -58,8 +58,9 @@ Golem はこの性質をプレーンテキストの上で実現する。
 
 ### PDF/X-4 と出力インテント
 
-PDF/X-4 への準拠は、Golem が生成しうる要素についての自前の検査と、qpdf による構造の検査で確かめる。
-PDF/X-4 の適合を判定できる自由な検証ツールがないためであり、入稿前の最終確認は利用者が商用のプリフライトで行う（[golem-pdf ADR 0003](golem-pdf/adr/0003-pdf-x-4-validator.md)）。
+Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検査する。
+プリフライトは書き出す前の PDF のオブジェクトを検査し、CI は書き出した PDF の構造を qpdf で確かめ、同じ規則で検査する（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
+入稿前の最終確認は商用のプリフライトで行う。
 
 PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` の `[color]` に `intent`（ICC プロファイルのパス）があるときだけである（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 `intent` があるときは、次の三つを書く。
@@ -12736,18 +12737,16 @@ G09004 はこの定義、字の種類、色でまとめ、G09002 は行のブロ
 
 #### PDF/X-4 の要件とフォントの埋め込み
 
-G09014 の検査は、PDF/X-4 の適合の判定ではない（[golem-pdf ADR 0003](golem-pdf/adr/0003-pdf-x-4-validator.md)）。
-golem-pdf の `Golem.Pdf.X4.verify` が、書く前の PDF のオブジェクトに対して行う、Golem が生成しうる要素に限った自前の検査である。
-そのため、入稿の前には、商用のプリフライトでも確かめる。
+G09014 は、`Golem.Pdf.X4.verify` が組版後の PDF オブジェクトで見つけた違反と、検査できなかった箇所を報告する。
+検査の範囲は [golem-pdf の仕様](golem-pdf/specifications.md#pdfx-4-の検査) に記す（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
+出力インテントを指定していない本では、設定の不足を G09014 で一つ出す。
 
-要件「JavaScript と外部への参照」の詳細は、見つけた禁止の名前を並べた `<名前>、<名前> があります` の形である（[golem-pdf ADR 0012](golem-pdf/adr/0012-x4-forbidden-names-in-found-order.md)）。
-禁止の名前は `JavaScript`、`JS`、`URI`、`Launch`、`GoToR` で、トレーラー、オブジェクトの順に走査して見つけた順に、一度ずつ「、」でつなぐ。
-ただし、ページの `/Annots` が指すリンクの注釈（`/Subtype /Link`）の `/A` が `/S /URI` のアクションであれば、その `/S` と `/URI` は数えない（[docs/adr/0182](adr/0182-external-links.md)）。
-ほかの位置の `URI`（カタログの `/URI` など）と、注釈の中のほかの禁止の名前は、今のとおり数える。
+違反と未検査には、対応する条項と、判定に使った PDF のオブジェクト番号やページ番号を示す。
+JSON は要件の名前を `requirement`、検査の識別子を `rule`、条項を `iso-clause`、判定を `verification`（`violation` または `unchecked`）に出す。
+位置があれば `pdf-object` と `pdf-pages` に出す。
 
-`Golem.Pdf.X4.verify` はフォントの埋め込みも要件として返すが、G09014 はそれを出さず、G09019 が受け持つ（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-一つの原因に一つのコードを出すためである。
-そのため、`pdf-x` を `error`、`font-embedding` を `off` にした設定では、埋め込んでいないフォントは報告されない。
+フォントの埋め込み違反は G09019 が報告する。
+そのため、`font-embedding` を `off` にすると、`pdf-x` を有効にしていても埋め込み違反を報告しない（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 
 #### フォント、特色、C、M、Y の版の検査
 
@@ -12756,7 +12755,7 @@ G09019 から G09021 は、写しの三つの欄を読む（[docs/adr/0232](adr/
 
 | 欄 | 作る関数 | 中身 | 検査 |
 | --- | --- | --- | --- |
-| `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | G09019 は、出力インテントの有無によらず、その名前ごとに一つ出す |
+| `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | 出力インテントの指定がなければ、この欄の名前ごとに一つ出す。指定があれば `vwX4` の埋め込み違反を使う |
 | `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、その名前ごとに一つ出す |
 | `vwPaints` | `paintsOf` | ページの内容のストリームの塗りと線を、そのときの色空間と色の成分（ストリームに書かれた文字列のまま）とともに、描く順に並べる | G09021 |
 

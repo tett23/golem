@@ -546,6 +546,18 @@ checkTests =
       only "G09014" (check printRules {ruPdfX = LevelOff} v) @?= []
       let noIntent = emptyView {vwIntentProfile = Nothing, vwX4 = [X4Problem "出力インテント" "x", X4Problem "GTS_PDFXVersion" "y", X4Problem "Trapped" "z"]}
       map diagMessage (only "G09014" (check printRules noIntent)) @?= ["PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）"],
+    testCase "golem-pdf ADR 0016 A3: violation and unchecked status carry clauses and PDF locations" $ do
+      let finding = X4Finding "色空間" "詳細" "color-space" "6.4.3" False (Just 21) (Just 3)
+          unread = X4Finding "描画命令" "解釈できません" "content-read" "6.19" True (Just 23) (Just 4)
+          inspect r = only "G09014" (check r emptyView {vwX4 = [finding, unread]})
+          results = inspect printRules {ruPdfX = LevelWarning}
+      map diagSeverity results @?= [Warning, Warning]
+      map (lookup "iso-clause" . diagFacts) results @?= map (Just . FactText) ["6.4.3", "6.19"]
+      map (lookup "verification" . diagFacts) results @?= map (Just . FactText) ["violation", "unchecked"]
+      map (lookup "pdf-object" . diagFacts) results @?= map (Just . FactInt) [21, 23]
+      map (lookup "pdf-pages" . diagFacts) results @?= map (Just . FactInts) [[3], [4]]
+      map (T.isInfixOf "検査できませんでした" . diagMessage) results @?= [False, True]
+      inspect printRules {ruPdfX = LevelOff} @?= [],
     testCase "G09015: 400% is too much, and only colours used count" $ do
       length (only "G09015" (check printRules emptyView {vwSwatchesUsed = Map.fromList [("rich", (100, 100, 100, 100))]})) @?= 1
       only "G09015" (check printRules emptyView {vwSwatchesUsed = Map.fromList [("plain", (0, 0, 0, 100))]}) @?= [],

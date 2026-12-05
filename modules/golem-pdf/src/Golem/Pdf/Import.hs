@@ -22,9 +22,12 @@ module Golem.Pdf.Import
     FigureContent (..),
     FormContent (..),
     importPage,
+    readInspectionObjects,
+    contentOperand,
     importErrorText,
     joinContent,
     contentOperations,
+    inspectionOperations,
     inlineImageParts,
     unescapeName,
     decodeImportedStream,
@@ -46,6 +49,7 @@ import Data.ByteString.Unsafe qualified as BU
 import Data.Either (fromRight)
 import Data.Foldable (asum)
 import Data.Int (Int64)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (find, nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -412,12 +416,21 @@ inline image is the operator @BI@ with one operand: the bytes from after
 stream is broken.
 -}
 contentOperations :: ByteString -> Maybe [(ByteString, [ByteString])]
-contentOperations = go [] []
+contentOperations = lexOperations False
+
+{- | Content operations for inspection. A trailing operand does not
+constitute an operation and prevents inspecting the complete stream.
+-}
+inspectionOperations :: ByteString -> Maybe [(ByteString, [ByteString])]
+inspectionOperations = lexOperations True
+
+lexOperations :: Bool -> ByteString -> Maybe [(ByteString, [ByteString])]
+lexOperations strict = go [] []
   where
     go acc ops s0 =
       let s = skipWs s0
        in case BS.uncons s of
-            Nothing -> Just (reverse acc)
+            Nothing -> if strict && not (null ops) then Nothing else Just (reverse acc)
             Just (w, r)
               | w == 47 -> let (n, rest) = BS.span isRegular r in go acc (BS.take (1 + BS.length n) s : ops) rest
               | w == 40 || w == 60 || w == 91 -> case parseObj 0 s of
@@ -830,6 +843,52 @@ lastOccurrence needle hay = go 0 Nothing
        in if BS.null at
             then maybe (hay, "") (`BS.splitAt` hay) found
             else let i = BS.length hay - BS.length at in go (i + 1) (Just i)
+
+{- | Read the objects without running figure-import normalization.
+Keep stream filters, content, external references, and the original
+object numbers for inspection (golem-pdf ADR 0016).
+-}
+readInspectionObjects :: ByteString -> Either ImportError (IntMap.IntMap Obj, Obj)
+readInspectionObjects bytes =
+  fst <$> runM readObjects (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
+  where
+    readObjects = do
+      liftR (checkHeader bytes)
+      (xref, trailer) <- readXref bytes
+      let doc = Doc bytes xref
+          numbers = Set.toAscList (Set.fromList (concatMap sectionNumbers xref))
+          present k = case asum (map (sectionEntry k) xref) of
+            Just InFile {} -> True
+            Just InStream {} -> True
+            _ -> False
+      let active = filter present numbers
+      when (any (\k -> k <= 0 || toInteger k > toInteger (maxBound :: Int)) active) (badM "PDF オブジェクト番号")
+      numbered <- traverse (\k -> (fromIntegral k,) . inspectionObject <$> fetch doc k) active
+      pure (IntMap.fromDistinctAscList numbered, inspectionObject (VDict trailer))
+    sectionNumbers (TableSection entries) = Map.keys entries
+    sectionNumbers (StreamSection _ subs _) =
+      [start + fromIntegral offset | (start, (count, _)) <- Map.toAscList subs, offset <- [0 .. count - 1]]
+
+-- | Interpret an operand without applying figure-import substitutions.
+contentOperand :: ByteString -> Maybe Obj
+contentOperand raw = case parseObj 0 raw of
+  Right (v, rest) | BS.null (skipWs rest) -> Just (inspectionObject v)
+  _ -> Nothing
+
+inspectionObject :: V -> Obj
+inspectionObject = \case
+  VNull -> ONull
+  VBool b -> OBool b
+  VInt n -> OInt n
+  VReal n -> OReal (TE.decodeLatin1 n)
+  VStr b -> OStr b
+  VName n -> OName (nameText n)
+  VArr xs -> OArr (map inspectionObject xs)
+  VDict kv -> ODict (values kv)
+  VRef k -> ORef (if k > 0 && toInteger k <= toInteger (maxBound :: Int) then fromIntegral k else 0)
+  VStream kv bytes -> OStream (values kv) bytes
+  where
+    values = map (\(k, v) -> (nameText k, inspectionObject v))
 
 -- ------------------------------------------------------------------ decoding
 

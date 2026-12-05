@@ -322,11 +322,13 @@ taggedPdfTests =
              hasPdf d @?= False
              e <- buildDeclared Dev (declaredManifest "ja" "pdfua = \"1\"\n") horizontalStyle source []
              errorsOf e @?= [],
-           testCase "pdfa and an output intent: golem preflight finds nothing against PDF/X-4" $
+           testCase "golem-pdf ADR 0016 A3: preflight reports the clause and object for an invalid output intent" $
              withSystemTempDirectory "golem-tagged" $ \tmp -> do
                writeProject tmp (TE.encodeUtf8 (declaredManifest "ja" "pdfa = \"2a\"\npdfua = \"1\"\n")) intentStyle "# 一\n\n本文。\n" intentFiles
                p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
-               [c | c <- codesOf (prDiagnostics p), c == "G09014"] @?= []
+               let problems = [diagFacts d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"]
+               assertBool (show problems) $
+                 any (\facts -> lookup "iso-clause" facts == Just (FactText "6.4.2.1") && lookup "pdf-object" facts /= Nothing) problems
          ]
 
 {- | The G07107 of a structure tree broken by a function and the leaves

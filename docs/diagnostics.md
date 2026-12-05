@@ -17442,24 +17442,17 @@ PDF/X-4 の要件を満たしていません
 
 ### 意味
 
-組んだ PDF が、[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md) の PDF/X-4 の要件のどれかを満たさない。
-`Golem.Pdf.X4.verify` が、書く前の PDF のオブジェクトを検査する。
-項目は、PDF のバージョン、出力インテントとその ICC プロファイル、XMP の `GTS_PDFXVersion` と `Trapped`、各ページのボックス、ICC プロファイルのない RGB、暗号化と JavaScript と外部への参照である。
-フォントの埋め込みは、この検査でなく [G09019](#g09019) が出す（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-`Golem.Pdf.X4.verify` はフォントの埋め込みも要件として返すが、golem-preflight の `pdf-x` の検査がそれを除く。
-したがって、`pdf-x` を `error`、`font-embedding` を `off` にした設定では、埋め込んでいないフォントは報告されない。
-JavaScript と外部への参照の禁止の名前は、`JavaScript`、`JS`、`URI`、`Launch`、`GoToR` である。
-ただし、ページの `/Annots` にあるリンクの注釈の `/A` が `/S /URI` のアクションであれば、その中の `URI` は数えない（[docs/adr/0182](adr/0182-external-links.md)）。
-ほかの位置の `URI` と、注釈の中のほかの禁止の名前は数える。
-要件ごとに一つ出す。
-JavaScript と外部への参照の詳細は、見つけた禁止の名前を、トレーラー、オブジェクトの順に見つけた順に一度ずつ並べる（[golem-pdf ADR 0012](golem-pdf/adr/0012-x4-forbidden-names-in-found-order.md)）。
-`style.toml` に `[color] intent` がないときは、続く要件の不足を並べず、一つにまとめる。
-位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
-この検査は PDF/X-4 の適合の判定ではない（[golem-pdf ADR 0003](golem-pdf/adr/0003-pdf-x-4-validator.md)）。
+組んだ PDF に ISO 15930-7:2010 の要件に対する違反があるか、特定の要件を検査できない箇所がある。
+対応する条項と、分かる範囲で PDF のオブジェクト番号とページ番号を示す。
+フォントの埋め込み違反は [G09019](#g09019) が出す（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 
-- メッセージ: `PDF/X-4 の要件を満たしていません: <要件>（<詳細>）`。出力インテントがなければ `PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）`
+`style.toml` に `[color] intent` がないときは、設定の不足を一つだけ出す。
+位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
+検査の範囲は [golem-pdf の仕様](golem-pdf/specifications.md#pdfx-4-の検査) に記す。
+
+- メッセージ: `PDF/X-4 の要件を満たしていません: <要件>（<詳細>）` または `PDF/X-4 の要件を検査できませんでした: <要件>（<詳細>）`。条項や PDF 内の位置が分かれば末尾に示す
 - 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.X4`、golem-preflight の `Golem.Preflight`）
-- ADR: [golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)
+- ADR: [golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)、[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)
 
 ### 主な原因
 
@@ -17587,18 +17580,19 @@ v1 の表の罫線（0.6pt と 0.3pt）は、既定の 0.1mm より太い。
 
 ### 意味
 
-組んだ PDF のフォントの記述子が、`FontFile`、`FontFile2`、`FontFile3` のどれも持たない。
-出力インテントの有無によらず出す。
-golem-pdf の `Golem.Pdf.unembeddedFonts` が、書く前の PDF のオブジェクトを検査する。
-記述子の `FontName` ごとに一つ、オブジェクトの順に出す。
-位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
-事実は `font`（記述子の `FontName`）である。
-Golem はすべてのフォントを埋め込み、取り込む PDF の図版の埋め込まないフォントも [G08010](#g08010) で拒むので、今の Golem の出力ではこの diagnostic は出ない。
-Golem の誤りでこの性質が崩れたときに、入稿の前に気づくための検査である。
+フォントを埋め込まずに使用した。
+出力インテントの指定があるときは、ISO 15930-7:2010 の 6.5.1 に従い、印刷要素で使うフォントを調べる。
+テキスト描画モード 3 だけで使うフォントには埋め込み違反を出さない。
+出力インテントの指定がなければ、フォントの記述子が `FontFile`、`FontFile2`、`FontFile3` のどれも持たない場合に出す。
+フォント名ごとに一つ出す。
 
-- メッセージ: `フォントを埋め込んでいません: <FontName>`
-- 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）
-- ADR: [docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)
+位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
+JSON はフォント名を `font` に出す。
+PDF/X-4 の埋め込み違反なら、G09014 と同じく条項と分かる範囲の PDF 内の位置も出す。
+
+- メッセージ: `フォントを埋め込んでいません: <フォント名>`。条項や PDF 内の位置が分かれば末尾に示す
+- 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint` と `Golem.Pdf.X4`、golem-preflight の `Golem.Preflight`）
+- ADR: [root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)、[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)
 
 ### 主な原因
 
