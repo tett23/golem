@@ -72,7 +72,7 @@ import Golem.Emet.Parse (parseModule, readEmet)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
 import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..), showReq, showScheme, showTy)
-import Golem.Eval.Value (Value (VString))
+import Golem.Eval.Value (Value (VString, VSymbol))
 import Golem.Syntax
 
 -- | Why a file could not be read: it is missing, or it resolves outside the root.
