@@ -30,7 +30,7 @@ import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, setOwnerExecutable, setPermissions)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
@@ -44,7 +44,7 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests]
 
 data ApprovalReply = Approve | Reject | WrongPlan | Malformed | EndOfInput
   deriving stock (Eq)
@@ -53,7 +53,7 @@ fontApprovalTests :: TestTree
 fontApprovalTests =
   testGroup
     "font approval"
-    [ approvalCase "root ADR 0591 I1, I2, I3, I4, A1: PDF, HTML and EPUB wait for approval" Approve Nothing,
+    [ approvalCase "root ADR 0591 I1, I2, I3, I4, A1, root ADR 0592 I4: PDF, HTML and EPUB wait for external approval" Approve Nothing,
       approvalCase "root ADR 0591 I2, I4, A2: rejection leaves output untouched" Reject Nothing,
       approvalCase "root ADR 0591 I2: approval for another plan leaves output untouched" WrongPlan Nothing,
       approvalCase "root ADR 0591 I2: malformed approval leaves output untouched" Malformed Nothing,
@@ -81,6 +81,8 @@ fontApprovalTests =
         writeFile priorPdf "previous"
         writeFile (project </> "manifest.toml") $
           T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []}) <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+        -- External approval owns its check even when the manifest opts into ktav.
+        appendFile (project </> "manifest.toml") "\n[font-licenses]\ncheck = \"ktav\"\n"
         let command = (proc "golem" ["build", "--font-approval", "--staging-dir", stage, "--format", "json", "--target", "pdf", "--target", "html", "--target", "epub"]) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
         withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
           (Just stdin, Just stdout, Just stderr) -> do
@@ -138,6 +140,114 @@ fontApprovalTests =
       (,,,,,) <$> o J..: "target" <*> o J..: "path" <*> o J..: "face" <*> o J..: "sha256" <*> o J..: "use" <*> (o J..: "documents" >>= mapM parseDocument)
     parseDocument = J.withObject "planned document" $ \o ->
       (,) <$> o J..: "path" <*> o J..: "sha256"
+
+ktavFontTests :: TestTree
+ktavFontTests =
+  testGroup
+    "ktav font approval"
+    [ testCase "root ADR 0592 I1, I2, A1: manifest enables checks of PDF and web uses" $
+        checkedFixture True $ \project ktav -> do
+          (code, _, errs) <- checkedBuild project ktav []
+          assertEqual errs ExitSuccess code
+          calls <- lines <$> readFile (project </> "calls")
+          root <- canonicalizePath project
+          let args = words <$> calls
+              after name call = [v | (k, v) <- zip call (drop 1 call), k == name]
+          sort (nub (concatMap (after "--format") args)) @?= ["epub", "html", "pdf"]
+          forM_ args $ \call -> do
+            let use = if after "--format" call == ["pdf"] then "embedded" else "bundled"
+            assertBool (show call) (["--font-path", fontPath, "--face", "0", "--sha256", fontHash] `isInfixOf` call)
+            after "--font-use" call @?= [use]
+            after "--project" call @?= [root]
+          doesFileExist (project </> "build/html/index.html") >>= (@?= True)
+          doesFileExist (project </> "build/epub/book.epub") >>= (@?= True)
+          pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
+          length pdfs @?= 1,
+      testCase "root ADR 0592 I3: publishing preserves output for an unselected target" $
+        checkedFixture True $ \project ktav -> do
+          createDirectoryIfMissing True (project </> "build/html")
+          writeFile (project </> "build/html/index.html") "previous HTML"
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf"]
+          assertEqual errs ExitSuccess code
+          readFile (project </> "build/html/index.html") >>= (@?= "previous HTML")
+          pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
+          length pdfs @?= 1,
+      testCase "root ADR 0592 I1, I3: CLI flag rejects an invalid ktav answer" $
+        checkedFixture False $ \project ktav -> do
+          writeFile (project </> "mode") "invalid"
+          assertRejected project ktav ["--check-font-licenses"],
+      testCase "root ADR 0592 I1: generic HTML does not consult ktav" $
+        checkedFixture True $ \project ktav -> do
+          manifest <- readFile (project </> "manifest.toml")
+          length manifest `seq` writeFile (project </> "manifest.toml") (unlines (map (\line -> if line == "fonts = \"embed\"" then "fonts = \"generic\"" else line) (lines manifest)))
+          let args = ["build", "--target", "html", "--ktav", ktav <> "-missing"]
+          (code, _, errs) <- golemAt project args
+          assertEqual errs ExitSuccess code
+          doesFileExist (project </> "calls") >>= (@?= False),
+      testGroup "preserves previous output" (map failureCase ["denied", "changed", "revoked", "bad-document", "process-failed", "wrong-face"])
+    ]
+  where
+    fontPath = "fonts/SourceSerif4-Regular.otf"
+    fontHash = "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d"
+    checkedBuild project ktav extra =
+      golemAt project (["build", "--ktav", ktav, "--format", "json", "--target", "pdf", "--target", "html", "--target", "epub"] <> extra)
+    checkedFixture enable action =
+      withSystemTempDirectory "golem-ktav-font-approval" $ \root -> do
+        (code, _, errs) <- golemAt root ["new", "book", "--language", "en", "--no-fonts"]
+        assertEqual errs ExitSuccess code
+        let project = root </> "book"
+            ktav = root </> "ktav"
+        createDirectoryIfMissing True (project </> "fonts")
+        BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (project </> fontPath)
+        writeFile (project </> "fonts/LICENSE-SourceSerif4.md") "Fixture license\n"
+        writeFile (project </> "manifest.toml") $
+          T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []})
+            <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+            <> (if enable then "\n[font-licenses]\ncheck = \"ktav\"\n" else "")
+        writeFile (project </> "mode") "allow"
+        writeFile ktav fakeKtav
+        getPermissions ktav >>= setPermissions ktav . setOwnerExecutable True
+        action project ktav
+    fakeKtav =
+      unlines
+        [ "#!/bin/sh",
+          "printf '%s\\n' \"$*\" >> calls",
+          "format= use= digest= face=",
+          "while [ \"$#\" -gt 0 ]; do",
+          "  case \"$1\" in",
+          "    --format) format=$2; shift;;",
+          "    --font-use) use=$2; shift;;",
+          "    --face) face=$2; shift;;",
+          "    --sha256) digest=$2; shift;;",
+          "  esac",
+          "  shift",
+          "done",
+          "selection=enabled reason=none docs='[]'",
+          "mode=$(cat mode)",
+          "case $mode in",
+          "  invalid) echo invalid; exit 0;;",
+          "  process-failed) exit 1;;",
+          "  denied) [ \"$format\" != html ] || { selection=disabled; reason=embedded_license_unverified; };;",
+          "  revoked) for stage in .golem-font-check-*/build; do if [ -d \"$stage\" ]; then selection=disabled; reason=permission_revoked; fi; done;;",
+          "  changed) printf replaced > " <> fontPath <> ";;",
+          "  bad-document) docs='[{\"path\":\"missing-license.txt\",\"sha256\":\"f570e537a1e682351461f2f7019f91a321328bebac9648381b514c628785bdd0\",\"required\":true}]';;",
+          "  wrong-face) face=5;;",
+          "esac",
+          "printf '{\"format\":\"%s\",\"usage\":\"%s\",\"status\":\"none\",\"documents\":%s,\"fonts\":[{\"sha256\":\"%s\",\"face\":%s,\"status\":\"none\",\"documents\":%s,\"manual_permission_id\":\"permit\",\"body_credit_required\":false,\"selection\":{\"status\":\"%s\",\"reason\":\"%s\"}}]}\\n' \"$format\" \"$use\" \"$docs\" \"$digest\" \"$face\" \"$docs\" \"$selection\" \"$reason\""
+        ]
+    failureCase mode =
+      testCase ("root ADR 0592 I2, I3, A2: " <> mode) $ checkedFixture True $ \project ktav -> do
+        writeFile (project </> "mode") mode
+        assertRejected project ktav []
+    assertRejected project ktav extra = do
+      let paths = ["build/pdf/previous.pdf", "build/html/index.html", "build/epub/book.epub"]
+      forM_ paths $ \path -> do
+        createDirectoryIfMissing True (project </> takeDirectory path)
+        writeFile (project </> path) "previous"
+      (code, out, errs) <- checkedBuild project ktav extra
+      assertBool (show (code, out, errs)) (code /= ExitSuccess && "G08126" `isInfixOf` errs)
+      filesUnder (project </> "build") >>= (@?= sort (map (drop 6) paths))
+      forM_ paths $ \path -> readFile (project </> path) >>= (@?= "previous")
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =

@@ -14,6 +14,7 @@ module Golem.Driver
     BuildResult (..),
     build,
     buildWithFontApproval,
+    buildWithFontApprovalAndPublish,
     PlannedFont (..),
     PlannedDocument (..),
     targetName,
@@ -402,7 +403,13 @@ data FontApproval = FontApproval
 ordinary output directories (root ADR 0591).
 -}
 buildWithFontApproval :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> BuildOptions -> IO BuildResult
-buildWithFontApproval stage reply opts = do
+buildWithFontApproval stage reply = buildWithFontApprovalAndPublish stage reply (const (pure (Right (pure ()))))
+
+{- | Prepare publication while output is staged. The driver checks frozen inputs
+after preparation, then calls the prepared publication action.
+-}
+buildWithFontApprovalAndPublish :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
+buildWithFontApprovalAndPublish stage reply preparePublish opts = do
   let at = mkSpan (FileId 0) 0 0
       failed why = BuildResult [fontApprovalError at why] Map.empty []
   prepared <- try $ do
@@ -432,13 +439,18 @@ buildWithFontApproval stage reply opts = do
           approval = FontApproval canonical reply stale prepare
           run = do
             (result, _, _, _) <- buildCore (Just approval) False opts {optFiles = files}
-            let buildFailed = hasErrors (brDiagnostics result)
-            ds <- if buildFailed then pure [] else changeDiagnostics at <$> stale
-            if buildFailed || not (null ds)
-              then do
-                discard
-                pure result {brDiagnostics = nub (brDiagnostics result <> ds), brWritten = []}
-              else pure result {brWritten = map (makeRelative canonical) (brWritten result)}
+            let staged = result {brWritten = map (makeRelative canonical) (brWritten result)}
+                stop ds = do
+                  discard
+                  pure result {brDiagnostics = nub (brDiagnostics result <> ds), brWritten = []}
+            if hasErrors (brDiagnostics result)
+              then stop []
+              else
+                preparePublish staged >>= \case
+                  Left why -> stop [fontApprovalError at why]
+                  Right publish -> do
+                    ds <- changeDiagnostics at <$> stale
+                    if null ds then publish >> pure staged else stop ds
       run `Exception.catch` \(e :: IOException) -> do
         discard
         pure (failed ("作業先に出力できません: " <> T.pack (show e)))

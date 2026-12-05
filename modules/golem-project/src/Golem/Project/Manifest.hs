@@ -84,6 +84,8 @@ data Manifest = Manifest
   { manifestMetadata :: !Metadata,
     manifestChapters :: ![ChapterEntry],
     manifestTargets :: !Targets,
+    -- | Whether standalone builds check their output fonts with ktav (root ADR 0592).
+    manifestCheckFontLicenses :: !Bool,
     manifestPlugins :: !(Map Text PluginDecl),
     manifestFilters :: ![FilterDecl],
     manifestBibliography :: ![FilePath],
@@ -371,6 +373,7 @@ instance FromValue Manifest where
     md <- reqKey "metadata"
     chs <- reqKey "chapters"
     tg <- optKey "targets"
+    fontLicenses <- optKeyOf "font-licenses" fontLicenseTable
     pl <- optKey "plugins"
     fl <- optKey "filters"
     bib <- optKey "bibliography"
@@ -383,6 +386,7 @@ instance FromValue Manifest where
         { manifestMetadata = md,
           manifestChapters = chs,
           manifestTargets = fromMaybe defaultTargets tg,
+          manifestCheckFontLicenses = fromMaybe False fontLicenses,
           manifestPlugins = fromMaybe Map.empty pl,
           manifestFilters = fromMaybe [] fl,
           manifestBibliography = maybe [] (map T.unpack) bib,
@@ -393,6 +397,14 @@ instance FromValue Manifest where
           manifestRequiredFiles = fns >>= \(FunctionsTable fs) -> fs,
           manifestVars = fromMaybe Map.empty vs
         }
+
+fontLicenseTable :: Value' l -> Matcher l Bool
+fontLicenseTable = parseTableFromValue (reqKeyOf "check" check)
+  where
+    check = \case
+      Text' _ "ktav" -> pure True
+      Text' l _ -> failAt l "font-licenses.check には \"ktav\" を指定します"
+      v -> typeError "string" v
 
 {- | [vars] (docs/adr/0185): a table of the values of 'ProjectVar'. The
 values and keys it does not take are reported before the schema
@@ -740,6 +752,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", "pdf-screen", "pdfua"], False) -> map fst pdfUaValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
   (["targets", "text", "variants"], True) -> map fst textVariantNames
+  (["font-licenses", "check"], False) -> ["ktav"]
   (["diagnostics", "silence-notices"], True) -> [n | DiagnosticCode n <- noticeCodes]
   (["diagnostics", "silence-info"], True) -> [n | DiagnosticCode n <- infoCodes]
   _ -> []

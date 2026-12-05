@@ -14,7 +14,7 @@ import Data.Char (isDigit, isSpace, toLower)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
+import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing)
 import Data.Ord (Down (..))
@@ -24,6 +24,7 @@ import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
+import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.New
@@ -67,7 +68,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath)
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
   | Preflight (Maybe FilePath) CropMarks Format
@@ -135,6 +136,13 @@ formatOpt =
   option
     (choice "出力形式" [("human", Human), ("json", Json)])
     (long "format" <> value Human <> metavar "human|json" <> help "診断の出力形式（既定は human）")
+
+ktavBuildOptions :: Parser FontLicenseOptions
+ktavBuildOptions =
+  FontLicenseOptions
+    <$> switch (long "check-font-licenses" <> help "出力するフォントの許諾を ktav で確認する")
+    <*> strOption (long "ktav" <> metavar "PATH" <> value "ktav" <> help "許諾確認に使う ktav の実行ファイル")
+    <*> optional (strOption (long "ktav-state-dir" <> metavar "DIR" <> help "ktav のカタログと取り込み済みフォントの状態ディレクトリ"))
 
 -- | --no-notices: no notice for this run (golem-syntax ADR 0002).
 noNoticesOpt :: Parser Bool
@@ -224,7 +232,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先"))) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions) "出力を build/ に書く"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
@@ -300,7 +308,7 @@ localize = intercalate "\n" . go . lines
         | Just rest <- stripPrefix "Usage: " l ->
             -- 使い方 is one column wider than Usage, so continued lines move by one
             let (cont, after) = span (" " `isPrefixOf`) ls
-             in ("使い方: " <> rest) : map (' ' :) cont <> go after
+             in dropWhileEnd (== ' ') ("使い方: " <> rest) : map (dropWhileEnd (== ' ') . (' ' :)) cont <> go after
         | otherwise -> line l : go ls
     line l
       | l == "Available options:" = "オプション:"
@@ -317,8 +325,12 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage -> case (approved, stage) of
-    (False, Nothing) -> report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
+  Build tgs profile marks quiet verbose fmt approved stage ktav -> case (approved, stage) of
+    (False, Nothing) -> do
+      enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
+      if enabled
+        then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose})
+        else report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
     (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
     _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
