@@ -270,7 +270,7 @@ evaluateWith dispatch limit hs globals files at key entry = do
 
     evalE env e k steps depth = case e of
       CLit (LValue v) -> loop (Ret (VP v)) k steps depth
-      CLayoutName e -> loop (Eval env e) (KLayoutName : k) steps depth
+      CLayoutName nameExpr -> loop (Eval env nameExpr) (KLayoutName : k) steps depth
       CLit (LChar c) -> loop (Ret (VCh c)) k steps depth
       CLocal n -> case Map.lookup n env of
         Just (SV v) -> loop (Ret v) k steps depth
