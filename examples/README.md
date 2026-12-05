@@ -5,4 +5,5 @@
 リポジトリのルートで `sh examples/prepare.sh` を実行すると、見本に必要なフォントとプラグインがそろう。
 見本の案内に、各プロジェクトで指定する出力形式を記す。
 
-[Emet のジェネラティブアート](emet-generative-art/README.md) は、Emet が SVG を生成し、Golem が20点の作品を A4 の冊子に組む見本である。グラデーションを使った作品も、同梱の PDF で確認できる。
+[Emet のジェネラティブアート](emet-generative-art/README.md) は、Emet が返すレイアウト IR の図版を、Golem が20点の作品として A4 の冊子に組む見本である。
+線形と放射状のグラデーションは、同梱の PDF で確認できる。

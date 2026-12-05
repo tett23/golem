@@ -1,170 +1,168 @@
+import "functions/shape.emet"
 import "functions/tide.emet"
+import "functions/gradients.emet"
 
-pub fn piece :: Int -> String
-piece index
-  | index == 1 = poster edition
-  | index == 2 = plate "#FFFFFF" (draw meridian (List.range 0 72))
-  | index == 3 = plate "#2D192E" (orbits ++ draw (needle edition) (List.range 0 95) ++ eclipse)
-  | index == 4 = plate "#F2DEC0" (duneSun ++ draw (dune edition) (List.range 0 12))
-  | index == 5 = plate "#E7A5A4" (draw (cell edition) (List.range 0 47))
-  | index == 6 = plate "#A52435" (draw (shift edition) (List.range 0 47) ++ shiftCore)
-  | index == 7 = plate "#0B253A" (draw petal (List.range 0 23) ++ relay)
-  | index == 8 = plate "#14243E" (draw (cityBlock edition) (List.range 0 139) ++ trainRoutes)
-  | index == 9 = plate "#E1E9DA" (draw (rain edition) (List.range 0 150))
-  | otherwise = plate "#E4D2AB" (draw (quarry edition) (List.range 0 47))
+pub block art :: Int -> Layout.Drawing
+art index = plate (alt index) (items index)
 
-plate :: String -> String -> String
-plate background content =
-  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 690'>"
-    ++ box background 0 0 600 690 ++ content ++ "</svg>"
+alt :: Int -> String
+alt 1 = "Green and ochre contours of an ocean current beneath a vermilion sun."
+alt 2 = "Thin black curves bend and converge on an otherwise white field."
+alt 3 = "Gold and magenta rays encircle an eclipse against a dark violet ground."
+alt 4 = "Overlapping bands of sand and clay rise beneath a striped sun."
+alt 5 = "Purple quarter turns and yellow dots meet across a grid of pink tiles."
+alt 6 = "Fine gold and orange trails pass a ringed point on a scarlet field."
+alt 7 = "Blue and green lobes rotate from a common hub on a deep blue field."
+alt 8 = "Four colored transit routes cross a blue grid of city blocks."
+alt 9 = "Slanting jade and straw marks record drops across a pale green field."
+alt 10 = "Stone columns of differing heights form an isometric grid on warm paper."
+alt 11 = "Hairline gray Bézier ribbons cross over warm white paper."
+alt 12 = "Thin concentric crescents shift from pale copper to wine red on blue-black paper."
+alt 13 = "Fourteen curved rock strata shift from ochre through red to violet."
+alt 14 = "Small teal lights of differing lengths circle a dark center."
+alt 15 = "Narrow curved ranks of green and yellow shutters span an open field."
+alt 16 = "Orange and scarlet petal silhouettes turn around the same point."
+alt 17 = "Violet and peach prisms change tilt across a square grid."
+alt 18 = "Fine blue and violet curves sweep down in parallel."
+alt 19 = "A spiral of green seeds catches a yellow-green light off center."
+alt 20 = "Slotted ribbons overlap diagonally in ochre and indigo."
+alt _ = "Generative study"
 
-draw :: (Int -> String) -> List Int -> String
-draw f indexes = String.join "" (List.map f indexes)
-
-number :: Int -> String
-number = String.fromInt
-
-xy :: Int -> Int -> String
-xy x y = number x ++ " " ++ number y ++ " "
-
-path :: String -> String -> String
-path paint commands = "<path fill='" ++ paint ++ "' d='" ++ commands ++ "'/>"
-
-line :: String -> String -> String -> String
-line paint width commands = "<path fill='none' stroke='" ++ paint ++ "' stroke-width='" ++ width ++ "' d='" ++ commands ++ "'/>"
-
-disc :: String -> Int -> Int -> Int -> String
-disc paint x y radius =
-  "<circle cx='" ++ number x ++ "' cy='" ++ number y ++ "' r='" ++ number radius ++ "' fill='" ++ paint ++ "'/>"
-
-ring :: String -> String -> Int -> Int -> Int -> String
-ring paint width x y radius =
-  "<circle cx='" ++ number x ++ "' cy='" ++ number y ++ "' r='" ++ number radius ++ "' fill='none' stroke='" ++ paint ++ "' stroke-width='" ++ width ++ "'/>"
-
-box :: String -> Int -> Int -> Int -> Int -> String
-box paint x y w h =
-  "<rect x='" ++ number x ++ "' y='" ++ number y ++ "' width='" ++ number w ++ "' height='" ++ number h ++ "' fill='" ++ paint ++ "'/>"
-
-turn :: Int -> Int -> Int -> String -> String
-turn angle x y content = "<g transform='rotate(" ++ xy angle x ++ number y ++ ")'>" ++ content ++ "</g>"
-
-move :: Int -> Int -> String -> String
-move x y content = "<g transform='translate(" ++ xy x y ++ ")'>" ++ content ++ "</g>"
+items :: Int -> List Layout.Item
+items index
+  | index == 1 = tidal edition
+  | index == 2 = background "ink-ffffff" : List.map meridian (List.range 0 72)
+  | index == 3 = [background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse
+  | index == 4 = [background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12)
+  | index == 5 = background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47)
+  | index == 6 = [background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore
+  | index == 7 = [background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay
+  | index == 8 = [background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes
+  | index == 9 = background "ink-e1e9da" : List.map (rain edition) (List.range 0 150)
+  | index == 10 = background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47)
+  | otherwise = gradientItems (index - 10)
 
 noise :: Int -> Int -> Int -> Int
 noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997
 
 choose :: Int -> List String -> String
-choose index colors = case String.toNat (number index) of {
+choose index colors = case String.toNat (String.fromInt index) of {
   Just n -> colorAt (n % List.length colors) colors
-  Nothing -> "#000000"
+  Nothing -> "ink-000000"
 }
 
 colorAt :: Nat -> List String -> String
 colorAt n colors = case List.at n colors of {
   Just color -> color
-  Nothing -> "#000000"
+  Nothing -> "ink-000000"
 }
 
 -- 02: a fine-line, black-only survey of a bent surface on white paper.
-meridian :: Int -> String
+meridian :: Int -> Layout.Item
 meridian n =
-  line "#000000" "0.64" ("M " ++ xy 59 (116 + 6 * n)
-    ++ "C " ++ xy (130 + n) (54 + 3 * n) ++ xy (224 - n) (109 + 2 * n) ++ xy (303 + div n 4) (215 + 3 * n)
-    ++ "C " ++ xy (382 + n) (315 + 4 * n) ++ xy (434 - div n 2) (527 - 3 * n) ++ xy 541 (561 - 6 * n))
+  line "ink-000000" 0.64 [m 59 (116 + 6 * n),
+     c (130 + n) (54 + 3 * n) (224 - n) (109 + 2 * n) (303 + div n 4) (215 + 3 * n),
+     c (382 + n) (315 + 4 * n) (434 - div n 2) (527 - 3 * n) 541 (561 - 6 * n)]
 
 -- 03: rays of uneven length leave a ring around a solid eclipsed core.
-orbits :: String
+orbits :: List Layout.Item
 orbits =
-  ring "#B86A78" "1" 300 345 258 ++ ring "#84506D" "0.8" 300 345 243
-    ++ ring "#6D4762" "0.8" 300 345 186
+  [ring "ink-b86a78" 1 300 345 258, ring "ink-84506d" 0.8 300 345 243,
+   ring "ink-6d4762" 0.8 300 345 186]
 
-needle :: Int -> Int -> String
+needle :: Int -> Int -> Layout.Item
 needle seed n =
-  turn (div (n * 360) 96) 300 345 (line (choose n ["#F2C674", "#E4898B", "#9D799D", "#D56770"]) "2.1" ("M " ++ xy 300 (155 + noise seed n 2 % 56) ++ "V " ++ number (95 + noise seed n 3 % 50)))
+  turn (div (n * 360) 96) 300 345 [
+    line (choose n ["ink-f2c674", "ink-e4898b", "ink-9d799d", "ink-d56770"]) 2.1 [m 300 (155 + noise seed n 2 % 56), l 300 (95 + noise seed n 3 % 50)]]
 
-eclipse :: String
+eclipse :: List Layout.Item
 eclipse =
-  disc "#E9A871" 300 345 90 ++ disc "#562E44" 279 327 73
-    ++ ring "#F2C674" "1" 300 345 113 ++ ring "#BA687B" "1" 300 345 126
+  [disc "ink-e9a871" 300 345 90, disc "ink-562e44" 279 327 73,
+   ring "ink-f2c674" 1 300 345 113, ring "ink-ba687b" 1 300 345 126]
 
 -- 04: irregular horizons in flat, opaque bands.
-duneSun :: String
+duneSun :: List Layout.Item
 duneSun =
-  disc "#DD6947" 351 205 93 ++ disc "#E9AD74" 351 205 78
-    ++ line "#F2DEC0" "1.7" "M 261 195 h 180 M 258 210 h 185 M 261 226 h 180 M 266 242 h 170 M 275 258 h 152"
+  [disc "ink-dd6947" 351 205 93, disc "ink-e9ad74" 351 205 78,
+   line "ink-f2dec0" 1.7 [m 261 195, l 441 195, m 258 210, l 443 210,
+     m 261 226, l 441 226, m 266 242, l 436 242, m 275 258, l 427 258]]
 
-dune :: Int -> Int -> String
+dune :: Int -> Int -> Layout.Item
 dune seed n =
-  path (choose n ["#7B4C53", "#AD6163", "#D57F64", "#E39B72", "#F0BA82", "#D8A786"]) ("M 0 " ++ number (282 + n * 29)
-    ++ " C " ++ xy 130 (223 + n * 27 + noise seed n 2 % 41)
-    ++ xy 188 (393 + n * 19 + noise seed n 3 % 30) ++ xy 300 (332 + n * 25)
-    ++ "C " ++ xy 423 (276 + n * 29) ++ xy 513 (228 + n * 29 + noise seed n 4 % 48)
-    ++ xy 600 (327 + n * 26) ++ "L 600 690 H 0 Z")
+  filled (choose n ["ink-7b4c53", "ink-ad6163", "ink-d57f64", "ink-e39b72", "ink-f0ba82", "ink-d8a786"]) [m 0 (282 + n * 29),
+     c 130 (223 + n * 27 + noise seed n 2 % 41) 188 (393 + n * 19 + noise seed n 3 % 30) 300 (332 + n * 25),
+     c 423 (276 + n * 29) 513 (228 + n * 29 + noise seed n 4 % 48) 600 (327 + n * 26),
+     l 600 690, l 0 690, Layout.ClosePath]
 
 -- 05: seeded quarter-turn tiles form different connections edge to edge.
-cell :: Int -> Int -> String
+cell :: Int -> Int -> Layout.Item
 cell seed n =
-  move (54 + 82 * (n % 6)) (17 + 82 * div n 6) (turn (90 * (noise seed n 2 % 4)) 41 41 (tile (noise seed n 3)))
+  move (54 + 82 * (n % 6)) (17 + 82 * div n 6) [turn (90 * (noise seed n 2 % 4)) 41 41 (tile (noise seed n 3))]
 
-tile :: Int -> String
+tile :: Int -> List Layout.Item
 tile sample =
-  box ((sample % 3 == 0) ? "#C87177" : "#EFB8AF") 1 1 80 80
-    ++ line "#45315C" "10" "M 0 41 C 23 41 41 23 41 0 M 82 41 C 59 41 41 59 41 82"
-    ++ disc "#F6D17C" 64 17 5
+  [box (sample % 3 == 0 ? "ink-c87177" : "ink-efb8af") 1 1 80 80,
+   line "ink-45315c" 10 [m 0 41, c 23 41 41 23 41 0, m 82 41, c 59 41 41 59 41 82],
+   disc "ink-f6d17c" 64 17 5]
 
 -- 06: three tints stream through a narrow waist at different offsets.
-shift :: Int -> Int -> String
+shift :: Int -> Int -> Layout.Item
 shift seed n =
-  line (choose n ["#F2A178", "#E57E63", "#F8D19B", "#CD5661"]) (n % 8 == 0 ? "2.3" : "1") ("M " ++ xy (15 + n * 12) 78
-    ++ "C " ++ xy (44 + n * 11) (220 + noise seed n 2 % 31)
-    ++ xy (556 - n * 10) (265 + n % 19) ++ xy (489 - n * 8) 345
-    ++ "C " ++ xy (426 - n * 6) (437 - n % 21)
-    ++ xy (87 + n * 11) (381 + noise seed n 4 % 44) ++ xy (34 + n * 11) 612)
+  line (choose n ["ink-f2a178", "ink-e57e63", "ink-f8d19b", "ink-cd5661"]) (n % 8 == 0 ? 2.3 : 1) [m (15 + n * 12) 78,
+     c (44 + n * 11) (220 + noise seed n 2 % 31) (556 - n * 10) (265 + n % 19) (489 - n * 8) 345,
+     c (426 - n * 6) (437 - n % 21) (87 + n * 11) (381 + noise seed n 4 % 44) (34 + n * 11) 612]
 
-shiftCore :: String
+shiftCore :: List Layout.Item
 shiftCore =
-  ring "#F2B58A" "1" 304 346 50 ++ ring "#F2B58A" "0.75" 304 346 58
-    ++ disc "#A52435" 304 346 45 ++ disc "#EBA775" 304 346 7
+  [ring "ink-f2b58a" 1 304 346 50, ring "ink-f2b58a" 0.75 304 346 58,
+   disc "ink-a52435" 304 346 45, disc "ink-eba775" 304 346 7]
 
 -- 07: narrow lobes meet at an off-center hub.
-petal :: Int -> String
+petal :: Int -> Layout.Item
 petal n =
-  turn (n * 15) 299 345 (line (choose n ["#76BBCC", "#A6D9BB", "#30759C", "#4D9EAB"]) "1.25" ("M 299 345 C 239 273 218 " ++ number (91 + n % 6 * 8) ++ " 321 86 C 372 116 363 273 299 345 Z"))
+  turn (n * 15) 299 345 [
+    line (choose n ["ink-76bbcc", "ink-a6d9bb", "ink-30759c", "ink-4d9eab"]) 1.25 [
+      m 299 345, c 239 273 218 (91 + n % 6 * 8) 321 86, c 372 116 363 273 299 345, Layout.ClosePath]]
 
-relay :: String
+relay :: List Layout.Item
 relay =
-  ring "#669ABF" "1" 299 345 262 ++ ring "#4F7D9E" "0.7" 299 345 276
-    ++ disc "#0B253A" 299 345 34 ++ ring "#A6D9BB" "1.5" 299 345 27 ++ disc "#A6D9BB" 299 345 4
+  [ring "ink-669abf" 1 299 345 262, ring "ink-4f7d9e" 0.7 299 345 276,
+   disc "ink-0b253a" 299 345 34, ring "ink-a6d9bb" 1.5 299 345 27, disc "ink-a6d9bb" 299 345 4]
 
 -- 08: city blocks give way to thick transit routes and hollow transfer markers.
-cityBlock :: Int -> Int -> String
+cityBlock :: Int -> Int -> Layout.Item
 cityBlock seed n =
-  box (choose (noise seed n 1) ["#293C59", "#304861", "#263752", "#3C5369"]) (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + noise seed n 2 % 17) (18 + noise seed n 3 % 14)
+  (box (choose (noise seed n 1) ["ink-293c59", "ink-304861", "ink-263752", "ink-3c5369"])
+    (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + noise seed n 2 % 17) (18 + noise seed n 3 % 14))
 
-trainRoutes :: String
+trainRoutes :: List Layout.Item
 trainRoutes =
-  line "#F29A7B" "5" "M 66 584 H 144 L 213 515 V 434 L 280 367 H 425 L 501 291 V 96"
-    ++ line "#B9DCC7" "5" "M 93 91 V 209 L 198 314 H 347 L 413 248 H 552"
-    ++ line "#7DB8E0" "5" "M 73 415 H 213 L 314 314 V 167 L 357 124 H 486"
-    ++ line "#EAD28D" "5" "M 96 537 H 211 L 280 468 V 367 L 347 300 V 208 L 470 85"
+  [line "ink-f29a7b" 5 [m 66 584, l 144 584, l 213 515, l 213 434, l 280 367, l 425 367, l 501 291, l 501 96],
+   line "ink-b9dcc7" 5 [m 93 91, l 93 209, l 198 314, l 347 314, l 413 248, l 552 248],
+   line "ink-7db8e0" 5 [m 73 415, l 213 415, l 314 314, l 314 167, l 357 124, l 486 124],
+   line "ink-ead28d" 5 [m 96 537, l 211 537, l 280 468, l 280 367, l 347 300, l 347 208, l 470 85]]
     ++ stop 213 415 ++ stop 280 367 ++ stop 314 314 ++ stop 347 314 ++ stop 501 248 ++ stop 211 537
 
-stop :: Int -> Int -> String
-stop x y = disc "#EFF2D7" x y 8 ++ disc "#14243E" x y 4
+stop :: Int -> Int -> List Layout.Item
+stop x y = [disc "ink-eff2d7" x y 8, disc "ink-14243e" x y 4]
 
 -- 09: the atmosphere counts the fall of each drop as a long measure or a dot.
-rain :: Int -> Int -> String
+rain :: Int -> Int -> Layout.Item
 rain seed n =
-  move (30 + noise seed n 2 % 540) (39 + noise seed n 3 % 580) (turn 22 0 0 (line (choose n ["#3B6D69", "#71977F", "#A2A881", "#B59A72"]) "1.1" ("M 0 0 V " ++ number (6 + noise seed n 4 % 52)) ++ disc "#6A8980" 0 0 1))
+  move (30 + noise seed n 2 % 540) (39 + noise seed n 3 % 580) [
+    turn 22 0 0 [
+      line (choose n ["ink-3b6d69", "ink-71977f", "ink-a2a881", "ink-b59a72"]) 1.1 [m 0 0, l 0 (6 + noise seed n 4 % 52)],
+       disc "ink-6a8980" 0 0 1]]
 
 -- 10: a gridded quarry field drawn in three planes, with height from the seed.
-quarry :: Int -> Int -> String
+quarry :: Int -> Int -> Layout.Item
 quarry seed n =
   move (67 + n % 6 * 89) (110 + div n 6 * 72) (stone (13 + noise seed n 3 % 46) (noise seed n 1))
 
-stone :: Int -> Int -> String
+stone :: Int -> Int -> List Layout.Item
 stone h paint =
-  path (choose paint ["#CAB186", "#9D594A", "#5C7675", "#B38759", "#907C76"]) ("M " ++ xy 0 (0 - h) ++ "L " ++ xy 34 (0 - h - 15) ++ xy 70 (0 - h) ++ xy 36 (15 - h) ++ "Z")
-    ++ path "#443E45" ("M " ++ xy 0 (0 - h) ++ "L " ++ xy 36 (15 - h) ++ xy 36 15 ++ "L 0 0 Z")
-    ++ path (choose paint ["#817460", "#833D3A", "#3D595C", "#8B624B", "#70616C"]) ("M " ++ xy 36 (15 - h) ++ "L " ++ xy 70 (0 - h) ++ "L 70 0 L 36 15 Z")
+  [filled (choose paint ["ink-cab186", "ink-9d594a", "ink-5c7675", "ink-b38759", "ink-907c76"]) [
+     m 0 (0 - h), l 34 (0 - h - 15), l 70 (0 - h), l 36 (15 - h), Layout.ClosePath],
+   filled "ink-443e45" [m 0 (0 - h), l 36 (15 - h), l 36 15, l 0 0, Layout.ClosePath],
+   filled (choose paint ["ink-817460", "ink-833d3a", "ink-3d595c", "ink-8b624b", "ink-70616c"]) [
+     m 36 (15 - h), l 70 (0 - h), l 70 0, l 36 15, Layout.ClosePath]]
