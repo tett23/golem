@@ -55,7 +55,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -754,7 +754,7 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   name and no body (G02333), of [masters] (G02334); else dropped -}
   "master" -> case (map A.locValue args, body) of
     ([A.Positional v], [])
-      | Just name' <- nameArg v,
+      | Just name' <- writtenSymbolReference v,
         not (T.null name') ->
           if Map.member name' (stMasters (ctxStyle ctx))
             then pure [block sp (MasterBlock name')]
@@ -1580,7 +1580,7 @@ separatorName args body
 
 separatorNameArgument :: A.ArgValue -> Maybe Text
 separatorNameArgument value
-  | Just name <- nameArg value, not (T.null name) = Just name
+  | Just name <- writtenSymbolReference value, not (T.null name) = Just name
   | otherwise = Nothing
 
 separatorDiagnostic :: SrcSpan -> Diagnostic
@@ -1605,7 +1605,7 @@ frameArguments args
 
 frameNameArgument :: A.ArgValue -> Maybe Text
 frameNameArgument v
-  | Just name <- nameArg v,
+  | Just name <- writtenSymbolReference v,
     Just (c, suffix) <- T.uncons name,
     isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
       Just name
@@ -2232,7 +2232,8 @@ pathCommand ctx sp styleSp lineStyle args = do
   case value "d" of
     Nothing -> err "G02323" sp "@path には d でパスのデータを書きます" >> pure []
     Just _ -> do
-      let (ds, row) = checkPath scoped sites (text "d") (text "unit") (text "x-from") (text "fill") lineStyle
+      fill <- traverse (uncurry pathFill) (value "fill")
+      let (ds, row) = checkPath scoped sites (text "d") (text "unit") (text "x-from") fill lineStyle
       mapM_ report ds
       case row of
         Nothing -> pure []
@@ -2240,6 +2241,15 @@ pathCommand ctx sp styleSp lineStyle args = do
           n <- gets ((+ 1) . Map.size . stPaths)
           modify' (\s -> s {stPaths = Map.insert n r (stPaths s)})
           pure [block sp (PathBlock (PathNumber n))]
+  where
+    pathFill asp arg
+      | Just syntax <- nameArg arg =
+          pure (maybe (Left (diagnostic "G02326" Error asp "@path の fill は gradient:<名前> と書きます")) Right (gradientRef syntax))
+      | otherwise =
+          fmap (>>= gradientName) (plainArgValue ctx sp (A.Located asp arg))
+      where
+        gradientName (VChoice (GradientFillChoice name)) = Right name
+        gradientName _ = Left (diagnostic "G02326" Error asp "@path の fill には PathFill.Gradient を指定します")
 
 {- | The paths a plugin or Emet declared in what a command put out (root
 ADR 0525): checked as @path at the span of their block, the call or the
@@ -2427,7 +2437,7 @@ styleKeys ctx sp name args = do
   read' <- fmap catMaybes . forM kws $ \(k, ksp, v) ->
     if k == "based-on" || k `notElem` paraStyleKeys
       then err "G02288" ksp ("@style の名前付き引数に書けない名前です: " <> k) >> pure Nothing
-      else case localValue v of
+      else case styleDefValue k v of
         Nothing -> report (notWordDiagnostic ksp) >> pure Nothing
         Just lv
           | twice k -> pure Nothing

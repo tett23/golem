@@ -12,6 +12,7 @@ module Golem.Eval.Settings
     fileHyphenationExceptions,
     keywordArgs,
     localValue,
+    styleDefValue,
     notWordDiagnostic,
     styleDefValueDiagnostic,
   )
@@ -80,15 +81,18 @@ G02077 for each argument of a key after its first. A key written twice
 is left out as a whole.
 -}
 keywordArgs :: [A.Located A.Argument] -> ([(Text, SrcSpan, LocalValue)], [Diagnostic])
-keywordArgs args =
+keywordArgs = keywordArgsWith (const localValue)
+
+keywordArgsWith :: (Text -> A.ArgValue -> Maybe LocalValue) -> [A.Located A.Argument] -> ([(Text, SrcSpan, LocalValue)], [Diagnostic])
+keywordArgsWith valueOf args =
   let kws = [(k, sp, v) | A.Located sp (A.Keyword (A.Located _ k) v) <- args]
       keys = [k | (k, _, _) <- kws]
       repeated i k = k `elem` take i keys
       dup = nub [k | (i, k) <- zip [0 :: Int ..] keys, repeated i k]
-      values = [(k, sp, lv) | (k, sp, v) <- kws, k `notElem` dup, Just lv <- [localValue v]]
+      values = [(k, sp, lv) | (k, sp, v) <- kws, k `notElem` dup, Just lv <- [valueOf k v]]
       diags =
         concat
-          [ [notWordDiagnostic sp | isNothing (localValue v)] <> [err "G02077" sp ("同じキーを二度書いています: " <> k) | repeated i k]
+          [ [notWordDiagnostic sp | isNothing (valueOf k v)] <> [err "G02077" sp ("同じキーを二度書いています: " <> k) | repeated i k]
           | (i, (k, sp, v)) <- zip [0 :: Int ..] kws
           ]
    in (values, diags)
@@ -106,6 +110,12 @@ localValue = \case
   A.Word w -> Just (LocalWord w)
   A.StringLit s -> Just (LocalString s)
   _ -> Nothing
+
+-- | The style keys whose value names a declaration rather than text.
+styleDefValue :: Text -> A.ArgValue -> Maybe LocalValue
+styleDefValue key (A.ExprArg (A.Located _ (A.ESymbol name)))
+  | key `elem` ["based-on", "style", "font", "color"] = Just (LocalString name)
+styleDefValue _ value = localValue value
 
 -- | G02116: a value or a positional argument that is no word nor string (docs/adr ADR 0132).
 notWordDiagnostic :: SrcSpan -> Diagnostic
@@ -283,7 +293,7 @@ fileStyles style header =
           k' == k
         ]
       -- each definition with the keys written on its line
-      defKeys = [(def, fst (keywordArgs args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _) <- header, sp' == sp]
+      defKeys = [(def, fst (keywordArgsWith styleDefValue args)) | def@(Def sp _ _ _) <- defs, A.Located sp' (A.BlockCommand (A.Located _ "style-def") args _) <- header, sp' == sp]
       written = \case
         LocalWord w -> w
         LocalString t -> "\"" <> t <> "\""
@@ -297,7 +307,7 @@ fileStyles style header =
     readDef (defs, ds) (sp, args, body) =
       let positionals = [(asp, v) | A.Located asp (A.Positional v) <- args]
           spreads = [spreadBeforeEvaluation "@style-def" asp | A.Located asp a <- args, isSplat a]
-          (kvs, kwDiags) = keywordArgs args
+          (kvs, kwDiags) = keywordArgsWith styleDefValue args
           -- G02052: the number of the positional arguments, at each one past the two or at the line
           countDiags = case positionals of
             [_, _] -> []
@@ -310,13 +320,13 @@ fileStyles style header =
               Just w | isNothing (kindOf w) -> [err "G02117" asp ("未知のスタイルの種類です: " <> w <> "。character、paragraph、regex、gradient のどれかを書きます")]
               Just _ -> []
             [] -> []
-          nameDiags = [notWordDiagnostic asp | _ : (asp, v) : _ <- [positionals], isNothing (textOf v)]
+          nameDiags = [notWordDiagnostic asp | _ : (asp, v) : _ <- [positionals], isNothing (styleNameOf v)]
           errs = inOrder (spreads <> countDiags <> kindDiags <> nameDiags <> kwDiags) <> bodyDiagnostics "@style-def" body
        in case positionals of
             [(_, kv), (nameSp, nv)]
               | null errs,
                 Just kindW <- textOf kv,
-                Just name <- textOf nv,
+                Just name <- styleNameOf nv,
                 Just kind <- kindOf kindW ->
                   case kind of
                     -- a word is read as a string: the pattern and the style are strings (docs/adr ADR 0015)
@@ -340,11 +350,13 @@ fileStyles style header =
                           Left ms -> (defs, ds <> [styleDefValueDiagnostic "@style-def" code (valueSite sp code m kvs) m | (code, m) <- ms])
                           Right d -> (defs <> [Def sp k name (sited sp d)], ds)
             _ -> (defs, ds <> errs)
-    -- the kind and the name, as a word or a string literal (docs/adr ADR 0132)
+    -- The kind is a word or a string literal (docs/adr ADR 0132).
     textOf v = case localValue v of
       Just (LocalWord w) -> Just w
       Just (LocalString t) -> Just t
       Nothing -> Nothing
+    styleNameOf (A.ExprArg (A.Located _ (A.ESymbol name))) = Just name
+    styleNameOf v = textOf v
     asString = \case
       LocalWord w -> LocalString w
       v -> v

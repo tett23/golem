@@ -70,7 +70,7 @@ splitNamespace f = case T.breakOn "." f of
 -- | Whether an expression calls a function of a .emet.
 callsFunction :: Located Expr -> Bool
 callsFunction (Located _ e) = case e of
-  ECall f xs | f == "FontTag.Tag" || f `elem` featureConstructorNames -> any callsFunction xs
+  ECall f xs | f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames) -> any callsFunction xs
   ECall f xs -> isJust (splitNamespace f) || any callsFunction xs
   EArray xs -> any callsFunction xs
   EHash kvs -> any (callsFunction . snd) kvs
@@ -174,6 +174,11 @@ evalExpected env expected le@(Located _ e) = case e of
     x <- evalExpr env a
     y <- evalExpr env b
     binary le op x y
+  ECall "PathFill.Gradient" args -> do
+    values <- traverse (evalExpr env) args
+    case values of
+      [VSymbol name] -> pure (VChoice (GradientFillChoice name))
+      _ -> typeErr le "PathFill.Gradient にはグラデーションの名前を Symbol で一つ渡します"
   ECall "FontTag.Tag" args -> do
     vs <- traverse (evalExpr env) args
     case vs of

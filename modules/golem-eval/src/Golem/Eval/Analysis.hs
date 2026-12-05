@@ -27,6 +27,7 @@ data StaticType
   | SKenten
   | SFontTag
   | SFeature
+  | SPathFill
   | SAdt !Name
   | SBool
   | SNil
@@ -69,6 +70,7 @@ valueType = \case
   VChoice (KentenChoice _) -> SKenten
   VChoice (FontTagChoice _) -> SFontTag
   VChoice (FeatureChoice _) -> SFeature
+  VChoice (GradientFillChoice _) -> SPathFill
   VPublicAdt key _ _ _ -> SAdt key
   VBool _ -> SBool
   VNil -> SNil
@@ -118,6 +120,7 @@ inferExpr env (Located _ e) = case e of
         num (f s t)
   -- a pub fn of a .emet returns the type of its signature (docs/adr/0162)
   ECall "FontTag.Tag" _ -> Just SFontTag
+  ECall "PathFill.Gradient" _ -> Just SPathFill
   ECall f _ | f `elem` featureConstructorNames -> Just SFeature
   ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
     Just (Loaded fns) -> Map.lookup name (fnExpr fns) >>= argStatic . efResult
