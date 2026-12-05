@@ -11220,13 +11220,13 @@ Golem は、名前を付け替えてぶつかりを避けることはしない�
 
 ### 意味
 
-`@frame` の名前か、`[masters.<名前>]` の `frames` の名前が、`style.toml` の `[frames]` にない。
-`@frame` のものは `@frame` の位置に、マスターページのものは `frames` の値の位置に、名前ごとに出す。
+原稿の `@frame` や生成されたフレームの名前、または `[masters.<名前>]` の `frames` の名前が、`style.toml` の `[frames]` にない。
+原稿ではコマンド全体、関数やプラグインの出力ではフレーム、マスターページでは `frames` の値の位置を指す。
 `golem check` と LSP でも出る。
 
 - メッセージ: `[frames] にないフレームの名前です: <名前>`（`@frame`）、`マスター <マスター> の frames に、[frames] にないフレームの名前があります: <名前>`（マスターページ）
-- 段階とモジュール: プロジェクト（`@frame` は golem-evaluate の `Golem.Evaluate`、マスターページは golem-project の `Golem.Project.Style.Checks`）
-- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、文書の組み立て（golem-evaluate の `Golem.Evaluate`）、マスターページの検査はプロジェクト（golem-project の `Golem.Project.Style.Checks`）
+- ADR: [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -12585,13 +12585,13 @@ HTML、EPUB、プレーンテキストに残ると、媒体のあいだで結果
 
 ### 意味
 
-`@separator 名前` が、`style.toml` の `[separators.名前]` に定義されていない名前を参照した。
+区切りスタイル名が、`style.toml` の `[separators.名前]` に定義されていない。
 `default` だけは定義を省ける。
-位置は原稿または Emet が生成した区切りの位置である（[root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)）。
+位置は原稿のコマンド全体か、関数やプラグインが生成した区切りの位置である。
 
 - メッセージ: `区切りスタイルがありません: <名前>`
-- 段階とモジュール: 文書の組み立て（golem-evaluate の `Golem.Evaluate`）
-- ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、文書の組み立て（golem-evaluate の `Golem.Evaluate`）
+- ADR: [root ADR 0398](adr/0398-styled-separators-in-manuscripts.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
