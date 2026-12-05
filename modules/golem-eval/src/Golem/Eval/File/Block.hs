@@ -158,7 +158,7 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
     key d = (diagCode d, diagSpan d, diagMessage d)
     (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) static
     byKey = Map.fromList [(key d, d) | d <- calls]
-    reached = Set.fromList (map key run)
+    reached = Set.fromList (map key matched)
     sourceOnlyKeys = Set.fromList (map key sourceOnly)
     matched = keep Set.empty run
     keep _ [] = []
@@ -166,7 +166,13 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
       | Set.member (key d) sourceOnlyKeys || Set.member (key d) seen = keep seen ds
       | otherwise =
           let seen' = if diagCode d == DiagnosticCode "G02047" && Map.member (key d) byKey then Set.insert (key d) seen else seen
-           in Map.findWithDefault d (key d) byKey : keep seen' ds
+           in matchingSource d : keep seen' ds
+    -- An invalid written amount matters even when evaluation stopped at
+    -- a different G02055 for the shape of the same call.
+    writtenAki = Map.fromList [(diagSpan d, d) | d <- calls, diagCode d == DiagnosticCode "G02055"]
+    matchingSource d
+      | diagCode d == DiagnosticCode "G02055" = Map.findWithDefault d (diagSpan d) writtenAki
+      | otherwise = Map.findWithDefault d (key d) byKey
     numberSites = Set.fromList [diagSpan d | d <- run, diagCode d == DiagnosticCode "G02019"]
     -- An invalid number and style can share the call's diagnostic code and span.
     unvisited =
@@ -194,7 +200,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090"]
+      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -277,16 +283,16 @@ staticCommandChecks ctx file =
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> do
               let signature = builtinInlineKeywordSignature b
+                  knownArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics name sig args)
               unless (inHeading && builtinBlockedInHeading b) $ do
-                let knownArgs = maybe args (`knownBuiltinArguments` args) signature
                 mapM_ report (builtinInlineCall sp b knownArgs (length slots))
-                staticInlineValueDiagnostics staticCtx sp b knownArgs slots >>= mapM_ report
                 case (b, slots) of
                   (BTcy, [written]) -> case traverse plainTcyPart (A.plainEscapes written) of
                     Just text -> mapM_ report (tcyNumberNotice sp (T.concat text))
                     Nothing -> pure ()
                   _ -> pure ()
+              staticInlineValueDiagnostics staticCtx sp b knownArgs slots >>= mapM_ report
     plainTcyPart (A.Located _ part) = case part of
       A.Text t -> Just t
       A.SoftBreak -> Just ""
@@ -311,6 +317,11 @@ staticCommandChecks ctx file =
                 "channel" -> checkWrittenChannel staticCtx sp checkedArgs
                 "printings" -> mapM_ report (printingsNameDiagnostics ctx sp)
                 _ -> pure ()
+              mapM_ report (writtenBlockLabelDiagnostic name sp checkedArgs)
+              when (name `elem` ["figure", "table", "listing"]) $
+                let positional = listToMaybe [p | A.Located _ (A.Positional p) <- checkedArgs] >>= nameArg
+                    web = if name == "figure" then keywordAt "web" checkedArgs >>= nameArg . A.locValue else Nothing
+                 in mapM_ report (mapMaybe (writtenAssetPathDiagnostic sp) (catMaybes [positional, web]))
               when (name == "toc") $
                 forM_ (signature >>= signatureNaturalKeyword) $ \rule@(key, _, _) ->
                   forM_ (keywordAt key checkedArgs) $ \written ->
@@ -331,6 +342,16 @@ staticCommandChecks ctx file =
                   written@(A.Located _ value) : _
                     | isJust (nameArg value) ->
                         void (headingNumber staticCtx sp [A.Located (A.locSpan written) (A.Positional value)])
+                  _ -> pure ()
+              when (name == "lang") $
+                mapM_ report (writtenLanguageTagDiagnostic sp checkedArgs)
+              forM_ (signature >>= signatureTableKeywords) $ \reading ->
+                mapM_ report (tableLiteralDiagnostics reading checkedArgs)
+              when (name == "column-widths") $
+                forM_ checkedArgs $ \case
+                  A.Located asp (A.Positional value)
+                    | Just t <- nameArg value ->
+                        mapM_ report (either Just (const Nothing) (columnWidthArg asp t))
                   _ -> pure ()
               when (name == "listing") $ do
                 forM_ (keywordAt "lines" checkedArgs) $ \written ->
@@ -1734,7 +1755,7 @@ applyAttr ctx extraTableStyles (label, body) (A.Located sp cmd) = case cmd of
   A.BlockCommand (A.Located _ name) args _ -> case (name, body) of
     ("label", _) -> case map A.locValue args of
       [A.Positional v] | Just l <- nameArg v, validLabel l -> pure (Just l, body)
-      _ -> err "G02026" sp "@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> pure (label, body)
+      _ -> report (labelDefinitionDiagnostic sp) >> pure (label, body)
     ("toc-title", Heading l a is) -> do
       t <- evalInlines ctx True [A.Located sp (A.Text (T.unwords (map (argText . positional) args)))]
       pure (label, Heading l a {haTocTitle = Just t} is)
@@ -1814,14 +1835,15 @@ columnWidths sp n args = do
       | length ws == n, n > 0 -> pure ws
       | otherwise -> err "G02136" sp ("@column-widths の値の数が表の列の数と違います。値を一つか列の数（" <> tshow n <> "）だけ書きます") >> pure []
   where
-    one (A.Located asp a) = case a of
-      A.Positional (A.Word t) | Just w <- columnWidthOf t -> pure (Just w)
-      A.Positional (A.StringLit t) | Just w <- columnWidthOf t -> pure (Just w)
-      _ -> err "G02135" asp ("@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: " <> argSource a) >> pure Nothing
-    argSource = \case
-      A.Positional (A.Word t) -> t
-      A.Positional (A.StringLit t) -> t
-      _ -> "[= ...]"
+    one (A.Located asp a) =
+      either (\d -> report d >> pure Nothing) (pure . Just) $
+        columnWidthArg asp $ case a of
+          A.Positional value -> fromMaybe "[= ...]" (nameArg value)
+          _ -> "[= ...]"
+
+columnWidthArg :: SrcSpan -> Text -> Either Diagnostic ColumnWidth
+columnWidthArg sp t =
+  maybe (Left (diagnostic "G02135" Error sp ("@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: " <> t))) Right (columnWidthOf t)
 
 -- | A width of a column as written: auto, or a width as that of a figure (docs/adr/0190, docs/adr/0262).
 columnWidthOf :: Text -> Maybe ColumnWidth
@@ -1871,7 +1893,7 @@ noteDefinition ctx kind sp args body = case args of
             FootKind -> s {stNoteDefs = stNoteDefs s <> [(name, sp, bs)]}
             EndKind -> s {stEndnoteDefs = stEndnoteDefs s <> [(name, sp, bs)]}
           pure []
-  _ -> err "G02142" sp noteNameMessage >> pure []
+  _ -> report (noteNameDiagnostic sp) >> pure []
 
 {- | The body of a block that holds paragraphs only (@note, @endnote,
 @frame): the code given at each block of the body that is not a

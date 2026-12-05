@@ -33,7 +33,63 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
+    [ testCase "root ADR 0518 I1, I3: invalid written labels and note names survive slot and evaluation errors" $ do
+        let source = "[ref-title Bad: text][note Bad label=\"Bad\": text][sidenote label=Bad: text]\n\n@label \"Bad\"\nText.\n\n@endnote \"Bad\"\n  Text.\n"
+        staticCodes baseCtx source @?= ["G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02026", "G02026", "G02026", "G02026", "G02038", "G02038", "G02142", "G02142"]
+        staticCodes baseCtx "[ref-title valid][note valid label=tag]\n\n@label valid\nText.\n" @?= [],
+      testCase "root ADR 0518 I2: invalid names from a spread stay in evaluation" $ do
+        let source = "[ref-title *[[\"Bad\"]]][note *[[\"Bad\"]]]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02026", "G02142"],
+      testCase "root ADR 0518 I1, I3: an invalid written index range survives another index error" $ do
+        let source = "[index range=start: entry][index range=\"middle\" reading=word: entry]\n"
+        staticCodes baseCtx source @?= ["G02144", "G02144"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02020", "G02144", "G02144"]
+        staticCodes baseCtx "[index reading=word range=begin: entry]\n" @?= [],
+      testCase "root ADR 0518 I2: an index range from a spread stays in evaluation" $ do
+        let source = "[index **[{range: \"middle\", reading: \"word\"}]: entry]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02144"],
+      testCase "root ADR 0518 I1, I3: written absolute paths, URLs and paths past the root are diagnosed without reading assets" $ do
+        let source = "@figure /photo.svg alt=photo web=\"https://example.com/photo.svg\"\n\n@table \"../table.csv\" extra.csv\n\n@listing \"https://example.com/file.txt\"\n"
+        staticCodes baseCtx source @?= ["G02060", "G02060", "G02060", "G02060", "G02130"]
+        staticCodes baseCtx "@figure photo.svg alt=photo\n\n@listing sub/../source.txt\n" @?= [],
+      testCase "root ADR 0518 I1, I3: written language tags are checked with other argument and slot errors" $ do
+        let source = "[= missing]\n\n[lang e_n extra: text|alt]\n\n@lang \"e_n\"\n  Text.\n"
+        staticCodes baseCtx source @?= ["G02038", "G02131", "G02132", "G02132"]
+        runtimeCodes baseCtx source @?= ["G02002", "G02038", "G02131", "G02132", "G02132"]
+        staticCodes baseCtx "[lang en-US: text]\n\n@lang ja\n  Text.\n" @?= [],
+      testCase "root ADR 0518 I2: a language tag from a spread is checked by evaluation" $ do
+        let source = "[lang *[[\"e_n\"]]: text]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02132"],
+      testCase "root ADR 0518 I1, I3: a written aki amount is checked with an invalid prose slot" $ do
+        let source = "[aki nope: text][aki \"bogus\"]\n"
+        staticCodes baseCtx source @?= ["G02055", "G02055"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02055", "G02055"]
+        staticCodes baseCtx "[aki 0.2zw][aki \"25%\"]\n" @?= [],
+      testCase "root ADR 0518 I2: a spread aki amount keeps its evaluation error" $ do
+        let source = "[aki *[[\"bogus\"]]]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02055"],
+      testCase "root ADR 0518 I1, I3: written table format and cell mode are checked despite invalid paths" $ do
+        let source = "@table x.csv extra.csv format=xml cells=\"markup\"\n"
+        staticCodes baseCtx source @?= ["G02080", "G02084", "G02130"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02080", "G02084", "G02130"]
+        staticCodes baseCtx "@table x.csv format=csv cells=text\n" @?= []
+        staticCodes baseCtx "@table x.csv format=csv format=xml cells=html cells=markup\n" @?= ["G02080", "G02084", "G02084"],
+      testCase "root ADR 0518 I2: table arguments from a spread keep the evaluation codes" $ do
+        let source = "@table x.csv **[{format: \"xml\", cells: \"html\"}]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02080", "G02084"],
+      testCase "root ADR 0518 I1, I2, I3: written widths are diagnosed without a table, expressions stay in evaluation" $ do
+        let widths = "@column-widths wide \"0zw\" [= 3]\n"
+            table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+        staticCodes baseCtx (widths <> "@table missing.csv\n") @?= ["G02135", "G02135"]
+        staticCodes baseCtx (widths <> table) @?= ["G02135", "G02135"]
+        runtimeCodes baseCtx (widths <> table) @?= ["G02135", "G02135", "G02135"],
+      testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
         let sp = mkSpan (FileId 1) 7 15
             knownName = (== "known")
             nameResult rule name = (\d -> (diagCodeText d, diagSeverity d, diagSpan d)) <$> literalNameDiagnostic rule knownName sp name
