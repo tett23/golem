@@ -4,6 +4,9 @@ module Golem.Eval.Value
     argTypeText,
     Content (..),
     BuiltinChoice (..),
+    builtinChoiceName,
+    nullaryChoice,
+    nullaryChoiceNames,
     KentenShape (..),
     FontTag,
     makeFontTag,
@@ -31,7 +34,8 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio (numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR (Block, Figure)
+import Golem.Doc.IR (Block, BreakKind (..), Figure, FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), NumberStyle (..))
+import Golem.Eval.Builtin (TableFormat (..))
 import Golem.Parser.AST (Expr (..), Located (..))
 import Golem.Project.Manifest (ProjectVar (..))
 import Golem.Syntax.OpenType (isFeatureTag, parseFeature)
@@ -94,7 +98,57 @@ data BuiltinChoice
   | FontTagChoice !FontTag
   | FeatureChoice !OpenTypeFeature
   | GradientFillChoice !Text
+  | BreakKindChoice !BreakKind
+  | NumberStyleChoice !NumberStyle
+  | IndexRangeChoice !IndexKind
+  | TableFormatChoice !TableFormat
+  | FigureCaptionPositionChoice !FigureCaptionPosition
+  | FigureCaptionAlignChoice !FigureCaptionAlign
   deriving stock (Eq, Show)
+
+builtinChoiceName :: BuiltinChoice -> Text
+builtinChoiceName = \case
+  KentenChoice _ -> "Kenten"
+  FontTagChoice _ -> "FontTag"
+  FeatureChoice _ -> "Feature"
+  GradientFillChoice _ -> "PathFill"
+  BreakKindChoice _ -> "BreakKind"
+  NumberStyleChoice _ -> "NumberStyle"
+  IndexRangeChoice _ -> "IndexRange"
+  TableFormatChoice _ -> "TableFormat"
+  FigureCaptionPositionChoice _ -> "FigureCaptionPosition"
+  FigureCaptionAlignChoice _ -> "FigureCaptionAlign"
+
+nullaryChoice :: [Text] -> Maybe BuiltinChoice
+nullaryChoice name = lookup name nullaryChoices
+
+nullaryChoiceNames :: Text -> [Text]
+nullaryChoiceNames kind = [name | ([namespace, name], _) <- nullaryChoices, namespace == kind]
+
+nullaryChoices :: [([Text], BuiltinChoice)]
+nullaryChoices =
+  [ ([builtinChoiceName choice, name], choice)
+  | (name, choice) <-
+      [(T.pack (show shape), KentenChoice shape) | shape <- kentenChoices]
+        <> [ ("BreakPage", BreakKindChoice BreakPage),
+             ("BreakRecto", BreakKindChoice BreakRecto),
+             ("BreakVerso", BreakKindChoice BreakVerso),
+             ("BreakColumn", BreakKindChoice BreakColumn),
+             ("Kanji", NumberStyleChoice StyleKanji),
+             ("KanjiDigits", NumberStyleChoice StyleKanjiDigits),
+             ("TateChuYoko", NumberStyleChoice StyleTcy),
+             ("Begin", IndexRangeChoice IndexRangeBegin),
+             ("End", IndexRangeChoice IndexRangeEnd),
+             ("Csv", TableFormatChoice TableCsv),
+             ("Tsv", TableFormatChoice TableTsv),
+             ("Above", FigureCaptionPositionChoice FigCaptionAbove),
+             ("Below", FigureCaptionPositionChoice FigCaptionBelow),
+             ("Side", FigureCaptionPositionChoice FigCaptionSide),
+             ("Start", FigureCaptionAlignChoice FigCaptionStart),
+             ("Center", FigureCaptionAlignChoice FigCaptionCenter),
+             ("End", FigureCaptionAlignChoice FigCaptionEnd)
+           ]
+  ]
 
 newtype FontTag = FontTag Text
   deriving stock (Eq, Ord, Show)
@@ -197,10 +251,7 @@ typeName = \case
   VRat _ -> "有理数"
   VString _ -> "文字列"
   VSymbol _ -> "Symbol"
-  VChoice (KentenChoice _) -> "Kenten"
-  VChoice (FontTagChoice _) -> "FontTag"
-  VChoice (FeatureChoice _) -> "Feature"
-  VChoice (GradientFillChoice _) -> "PathFill"
+  VChoice choice -> builtinChoiceName choice
   VPublicAdt typeKey typeArgs _ _ -> argTypeText (ArgAdt typeKey typeArgs)
   VBool _ -> "真偽値"
   VNil -> "nil"
@@ -236,7 +287,6 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VRat q -> ERat q
   VString s -> EString s
   VSymbol s -> ESymbol s
-  VChoice (KentenChoice shape) -> EVar ["Kenten", T.pack (show shape)]
   VChoice (FontTagChoice (FontTag tag)) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
   VChoice (FeatureChoice feature) ->
     let tagArg tag = valueToExpr at (VChoice (FontTagChoice tag))
@@ -245,6 +295,7 @@ valueToExpr at v = Located (locSpan at) $ case v of
           FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag]
           FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))]
   VChoice (GradientFillChoice name) -> ECall "PathFill.Gradient" [Located (locSpan at) (ESymbol name)]
+  VChoice choice -> maybe (locValue at) EVar (lookup choice [(c, name) | (name, c) <- nullaryChoices])
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)

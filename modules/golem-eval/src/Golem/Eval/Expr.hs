@@ -129,7 +129,7 @@ builtinConstructor f = f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureCo
 -- | Names referenced by an expression (first segment of each variable).
 freeNames :: Located Expr -> [Name]
 freeNames (Located _ e) = case e of
-  EVar ["Kenten", name] | Just _ <- kentenConstructor name -> []
+  EVar name | Just _ <- nullaryChoice name -> []
   EVar (n : _) -> [n]
   EArray xs -> concatMap freeNames xs
   EHash kvs -> concatMap (freeNames . snd) kvs
@@ -164,7 +164,7 @@ evalExpected env expected le@(Located _ e) = case e of
       | n == "pi" -> pure (VRat piValue)
       | n == "e" -> pure (VRat eValue)
       | otherwise -> err "G02002" le ("未定義の名前 " <> n <> " です")
-  EVar ["Kenten", name] | Just shape <- kentenConstructor name -> pure (VChoice (KentenChoice shape))
+  EVar name | Just choice <- nullaryChoice name -> pure (VChoice choice)
   EVar (ns : rest) | Set.member ns (envUnresolvedNamespaces env) -> unresolved le (T.intercalate "." (ns : rest))
   EVar (ns : rest) -> case Map.lookup ns (envNamespaces env) of
     Nothing -> err "G02002" le ("未定義の名前空間 " <> ns <> " です")

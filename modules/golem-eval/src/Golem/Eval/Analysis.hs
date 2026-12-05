@@ -24,10 +24,7 @@ data StaticType
   = SNum NumType
   | SString
   | SSymbol
-  | SKenten
-  | SFontTag
-  | SFeature
-  | SPathFill
+  | SChoice !Text
   | SAdt !Name
   | SBool
   | SNil
@@ -67,10 +64,7 @@ valueType = \case
   VRat _ -> SNum TRat
   VString _ -> SString
   VSymbol _ -> SSymbol
-  VChoice (KentenChoice _) -> SKenten
-  VChoice (FontTagChoice _) -> SFontTag
-  VChoice (FeatureChoice _) -> SFeature
-  VChoice (GradientFillChoice _) -> SPathFill
+  VChoice choice -> SChoice (builtinChoiceName choice)
   VPublicAdt key _ _ _ -> SAdt key
   VBool _ -> SBool
   VNil -> SNil
@@ -101,7 +95,7 @@ inferExpr env (Located _ e) = case e of
     Nothing
       | n `elem` ["pi", "e"] -> num TRat
       | otherwise -> Nothing
-  EVar ["Kenten", name] | Just _ <- kentenConstructor name -> Just SKenten
+  EVar name | Just choice <- nullaryChoice name -> Just (SChoice (builtinChoiceName choice))
   EVar (ns : rest) -> Map.lookup ns (envNamespaces env) >>= \m -> member (VHash m) rest
   EVar [] -> Nothing
   EUnary Negate x -> numOf x >>= \t -> num (max TInt t)
@@ -119,9 +113,9 @@ inferExpr env (Located _ e) = case e of
         t <- numOf b
         num (f s t)
   -- a pub fn of a .emet returns the type of its signature (docs/adr/0162)
-  ECall "FontTag.Tag" _ -> Just SFontTag
-  ECall "PathFill.Gradient" _ -> Just SPathFill
-  ECall f _ | f `elem` featureConstructorNames -> Just SFeature
+  ECall "FontTag.Tag" _ -> Just (SChoice "FontTag")
+  ECall "PathFill.Gradient" _ -> Just (SChoice "PathFill")
+  ECall f _ | f `elem` featureConstructorNames -> Just (SChoice "Feature")
   ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
     Just (Loaded fns) -> Map.lookup name (fnExpr fns) >>= argStatic . efResult
     _ -> Nothing

@@ -1624,10 +1624,19 @@ breakCommand sp name body parsed = do
 -- | Both the source and evaluation read pagination value rules from the signatures.
 paginationCommand :: EvalContext -> SrcSpan -> Text -> PaginationArgument -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 paginationCommand ctx sp name rule args body = case rule of
-  PageBreakSide sides -> breakCommand sp name body $ case map A.locValue args of
-    [] -> Right (ForcedBreak BreakPage)
-    [A.Positional value] | Just side <- nameArg value >>= (`lookup` sides) -> Right (ForcedBreak side)
-    _ -> Left ("G02058", "@page-break の引数は recto か verso です")
+  PageBreakSide sides -> do
+    let bad = diagnostic "G02058" Error sp "@page-break の引数は recto か verso です"
+        written side = maybe (Left bad) Right (lookup side sides)
+        typed (BreakKindChoice side)
+          | side == BreakPage || side `elem` map snd sides = Just side
+        typed _ = Nothing
+    parsed <- case args of
+      [] -> pure (Right BreakPage)
+      [A.Located asp (A.Positional value)] -> choiceArgument ctx sp (A.Located asp value) written typed
+      _ -> pure (Left bad)
+    case parsed of
+      Left d -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+      Right side -> breakCommand sp name body (Right (ForcedBreak side))
   NoBreakLineCount -> noPageBreak ctx sp args body
   RequiredLineCount lo hi -> needLines ctx sp name lo hi args body
   SignedLineAdjustment maxDigits -> pageControl sp name maxDigits args body
@@ -2817,16 +2826,25 @@ dimension (G02307) or is negative (G02308), split that is no integer
 (G02309) or is less than 2 (G02310), and each pair of arguments written
 together that cannot be (G02312).
 -}
-figurePlacementArgs :: SrcSpan -> [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
-figurePlacementArgs sp args =
+figurePlacementArgs :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ([Diagnostic], FigurePlacement)
+figurePlacementArgs ctx sp args = do
   let named k names what = case keywordAt k args of
         Nothing -> ([], Nothing)
         Just (A.Located asp v) -> case lookup (argText v) names of
           Just x -> ([], Just x)
           Nothing -> ([what asp (argText v)], Nothing)
-      (posErrs, cpos) = named "caption-position" figureCaptionPositionNames $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
-      (alignErrs, calign) = named "caption-align" figureCaptionAlignNames $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
-      (gapErrs, cgap) = case keywordAt "caption-gap" args of
+      checked k names project what = case keywordAt k args of
+        Nothing -> pure ([], Nothing)
+        Just argument ->
+          let legacy value = maybe (Left (what (A.locSpan argument) value)) Right (lookup value names)
+           in either (\d -> ([d], Nothing)) (\value -> ([], Just value)) <$> choiceArgument ctx sp argument legacy project
+      captionPosition (FigureCaptionPositionChoice position) = Just position
+      captionPosition _ = Nothing
+      captionAlign (FigureCaptionAlignChoice alignment) = Just alignment
+      captionAlign _ = Nothing
+  (posErrs, cpos) <- checked "caption-position" figureCaptionPositionNames captionPosition $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
+  (alignErrs, calign) <- checked "caption-align" figureCaptionAlignNames captionAlign $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
+  let (gapErrs, cgap) = case keywordAt "caption-gap" args of
         Nothing -> ([], Nothing)
         Just (A.Located asp v)
           | isJust (parseCaptionGap g) -> ([], Just g)
@@ -2871,7 +2889,7 @@ figurePlacementArgs sp args =
           spread || isJust extent,
           A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
         ]
-   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
+  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
 
 {- | The pairs of arguments of a figure that cannot be written together
 (root ADR 0509), whatever their values (root ADR 0513): split with wrap,
@@ -2903,8 +2921,8 @@ figure :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block
 figure ctx sp args body =
   case [v | A.Located _ (A.Positional v) <- args] of
     [src] -> do
-      let (placementErrs, placement) = figurePlacementArgs sp args
-          path = argText src
+      (placementErrs, placement) <- figurePlacementArgs ctx sp args
+      let path = argText src
           named k = fmap argText <$> keywordAt k args
           look k = A.locValue <$> named k
           web = look "web"
