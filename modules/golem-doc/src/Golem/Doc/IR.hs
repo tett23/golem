@@ -554,6 +554,10 @@ data InlineF r
     Aki !SrcSpan !AkiAmount
   | -- | Manual pair kerning at a grapheme boundary, in zw (root ADR 0551).
     Kern !SrcSpan !Rational
+  | VariationGlyph !SrcSpan !Char !Char
+  | DirectCid !SrcSpan !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text) !Text
+  | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] [InlineF r]
+  | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
@@ -874,6 +878,10 @@ noRuby = \case
   LineBreak s -> Just (LineBreak s)
   Aki s a -> Just (Aki s a)
   Kern s q -> Just (Kern s q)
+  VariationGlyph s b v -> Just (VariationGlyph s b v)
+  DirectCid s n role collection fallback -> Just (DirectCid s n role collection fallback)
+  OpenTypeFeatures s fs xs -> OpenTypeFeatures s fs <$> traverse noRuby xs
+  FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   Fill s -> Just (Fill s)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
@@ -920,6 +928,8 @@ withoutAnchors = concatMap $ \case
   Kenten sp s xs -> [Kenten sp s (withoutAnchors xs)]
   Color sp c xs -> [Color sp c (withoutAnchors xs)]
   CharStyle sp c xs -> [CharStyle sp c (withoutAnchors xs)]
+  OpenTypeFeatures sp fs xs -> [OpenTypeFeatures sp fs (withoutAnchors xs)]
+  FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
   -- a resolved reference stays a reference, as a language span (docs/adr/0215)
@@ -950,7 +960,11 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
   where
     segments = \case
       Text _ t -> [Just t]
+      VariationGlyph _ base selector -> [Just (T.pack [base, selector])]
+      DirectCid _ _ _ _ fallback -> [Just fallback]
       CharStyle _ _ xs -> concatMap segments xs
+      OpenTypeFeatures _ _ xs -> concatMap segments xs
+      FontAxes _ _ _ xs -> concatMap segments xs
       Color _ _ xs -> concatMap segments xs
       Lang _ _ xs -> concatMap segments xs
       Link _ _ xs -> concatMap segments xs
@@ -970,13 +984,20 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
          in if used < n
               then let (left, more, rest) = cut (n - used) xs in (left, [Text sp a | not (T.null a)] <> more, rest)
               else (0, [Text sp a | not (T.null a)], remaining <> xs)
+      VariationGlyph {} -> atomic x 2 n xs
+      DirectCid _ _ _ _ fallback -> atomic x (T.length fallback) n xs
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs
+      OpenTypeFeatures sp fs ys -> wrapped (OpenTypeFeatures sp fs) n ys xs
+      FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs
       Color sp name ys -> wrapped (Color sp name) n ys xs
       Lang sp name ys -> wrapped (Lang sp name) n ys xs
       Link sp target ys -> wrapped (Link sp target) n ys xs
       Resolved sp k label ys -> wrapped (Resolved sp k label) n ys xs
       Kenten sp shape ys -> wrapped (Kenten sp shape) n ys xs
       _ -> let (left, first, rest) = cut n xs in (left, first, x : rest)
+    atomic x used n xs
+      | used <= n = let (left, first, rest) = cut (n - used) xs in (left, x : first, rest)
+      | otherwise = (n, [], x : xs)
     wrapped wrap n ys xs =
       let (left, first, rest) = cut n ys
           (left', more, after) = cut left xs

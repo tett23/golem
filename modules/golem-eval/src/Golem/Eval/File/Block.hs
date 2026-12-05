@@ -16,7 +16,7 @@ module Golem.Eval.File.Block
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM, forM, forM_, unless, void, when)
+import Control.Monad (filterM, foldM, forM, forM_, unless, void, when)
 import Control.Monad.State.Strict
 import Data.Bifunctor qualified as Bi
 import Data.ByteString (ByteString)
@@ -145,7 +145,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
               { erDocument = styled,
                 erExports = stVars st,
                 erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-                erDiagnostics = reconcileStatic staticCommands (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
+                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled,
                 erSource = ctxSource ctx,
                 erStyles = local,
                 erNumberSites = stNumberSites st,
@@ -208,7 +208,7 @@ staticCommandChecks ctx file =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -294,7 +294,21 @@ staticCommandChecks ctx file =
       A.BlockCommand (A.Located _ "frame") _ _ -> True
       A.BlockCommand (A.Located _ "set") args _ -> isJust (A.contentVariableName args)
       _ -> False
-    visitInlines inHeading = mapM_ $ \(A.Located sp inline) -> case inline of
+    visitInlines inHeading inlines = do
+      when (any (inlineCallsFontControl . A.locValue) inlines) $ do
+        names <- filterM isBuiltinInline (fontControlNames <> ["color", "style", "strong", "bold", "italic", "kenten", "link", "lang"])
+        forM_ (writtenFontBoundaries (`elem` names) inlines) $ \d -> do
+          reported <- gets (any (\other -> diagCode other == diagCode d && diagSpan other == diagSpan d) . stDiags)
+          unless reported (report d)
+      mapM_ (visitInline inHeading) inlines
+    inlineCallsFontControl = \case
+      A.Command (A.Located _ name) _ slots -> name `elem` fontControlNames || any (any (inlineCallsFontControl . A.locValue)) slots
+      _ -> False
+    fontControlNames = ["ivs", "cid", "ot-features", "font-axes"]
+    isBuiltinInline name = do
+      fromSource <- sourceFunction InlineSpace name
+      pure (isNothing fromSource && maybe True (`Map.notMember` phOverrides (ctxPlugins ctx)) (parseBuiltin name))
+    visitInline inHeading (A.Located sp inline) = case inline of
       A.Command name args slots -> do
         checkName InlineSpace name
         checkInlineCall inHeading sp (A.locValue name) args slots
@@ -2151,6 +2165,8 @@ contentValue ctx sp body = do
               Kenten at sh xs -> pure . Kenten at sh <$> clean xs
               Color at c xs -> pure . Color at c <$> clean xs
               CharStyle at c xs -> pure . CharStyle at c <$> clean xs
+              OpenTypeFeatures at features xs -> pure . OpenTypeFeatures at features <$> clean xs
+              FontAxes at instanceName axes xs -> pure . FontAxes at instanceName axes <$> clean xs
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
@@ -2304,6 +2320,8 @@ mapBlockInlines f = map blk
       Kenten sp sh xs -> Kenten sp sh (inls xs)
       Color sp c xs -> Color sp c (inls xs)
       CharStyle sp c xs -> CharStyle sp c (inls xs)
+      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features (inls xs)
+      FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (inls xs)
       Link sp u xs -> Link sp u (inls xs)
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)

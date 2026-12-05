@@ -5,6 +5,7 @@ module Golem.Eval.File.Text
   ( paragraphBlocks,
     unwritableText,
     kernDiagnostics,
+    writtenFontBoundaries,
     joinSoftBreaks,
     isSoftBreak,
     isHardBreak,
@@ -18,7 +19,7 @@ where
 
 import Data.Char (isSpace)
 import Data.IntSet qualified as IntSet
-import Data.List (mapAccumL)
+import Data.List (mapAccumL, nub)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
@@ -65,6 +66,10 @@ unwritableText = concatMap blockDiags . docBlocks
       Kenten _ _ xs -> inlines xs
       Color _ _ xs -> inlines xs
       CharStyle _ _ xs -> inlines xs
+      OpenTypeFeatures _ _ xs -> inlines xs
+      FontAxes _ _ _ xs -> inlines xs
+      VariationGlyph sp b v -> at sp (T.pack [b, v])
+      DirectCid sp _ _ _ fallback -> at sp fallback
       Tcy sp (TcyLiteral t) -> at sp t
       Tcy _ (TcyNumber _) -> []
       Warichu sp t -> at sp t
@@ -91,7 +96,7 @@ unwritableText = concatMap blockDiags . docBlocks
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
-data KernPart = KernText !Text | KernSite !SrcSpan | KernBarrier [Diagnostic]
+data KernPart = KernText !Text | KernSite !SrcSpan | FontBoundary !SrcSpan | KernBarrier [Diagnostic]
 
 {- | Report invalid manual pair boundaries in the evaluated document
 (root ADR 0551). A filter can also supply a Kern.
@@ -121,12 +126,18 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Color _ _ xs -> concatMap parts xs
       CharStyle _ "code" xs -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts xs]]
       CharStyle _ _ xs -> concatMap parts xs
+      OpenTypeFeatures sp _ xs -> bounded sp (concatMap parts xs)
+      FontAxes sp _ _ xs -> bounded sp (concatMap parts xs)
+      VariationGlyph sp base _ -> bounded sp [KernText (T.singleton base)]
+      DirectCid sp _ _ _ fallback -> bounded sp [KernText fallback]
       Kenten _ _ xs -> concatMap parts xs
       Link _ _ xs -> concatMap parts xs
       Lang _ _ xs -> concatMap parts xs
       IndexMark {} -> []
       ProofComment {} -> []
-      Ruby _ _ r -> [KernBarrier [invalid sp | KernSite sp <- concatMap parts (raBase r)]]
+      Ruby _ _ r ->
+        let children = concatMap parts (raBase r)
+         in [KernBarrier ([invalid sp | KernSite sp <- children] <> runs (filter notKern children))]
       Note _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
       Endnote _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
       Sidenote _ _ _ bs -> [KernBarrier (concatMap blockChecks bs)]
@@ -135,24 +146,20 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Distribute _ _ xs -> [KernBarrier (inlines xs)]
       _ -> [KernBarrier []]
 
-    runs [] = []
-    runs xs =
-      let (textRun, rest) = break isBarrier xs
-       in checkRun textRun <> case rest of
-            KernBarrier ds : ys -> ds <> runs ys
-            _ -> []
-    isBarrier (KernBarrier _) = True
-    isBarrier _ = False
+    runs = checkTextRuns checkRun
+    notKern (KernSite _) = False
+    notKern _ = True
 
     checkRun xs
-      | null sites = []
-      | otherwise = concat (snd (mapAccumL check Nothing sites))
+      | null sites = fontBoundaryErrors xs
+      | otherwise = concat (snd (mapAccumL check Nothing sites)) <> fontBoundaryErrors xs
       where
         text = T.concat [t | KernText t <- xs]
         sites = concat (snd (mapAccumL mark 0 xs))
         mark offset (KernText t) = (offset + T.length t, [])
         mark offset (KernSite sp) = (offset, [(offset, sp)])
         mark offset (KernBarrier _) = (offset, [])
+        mark offset (FontBoundary _) = (offset, [])
         clusters = graphemeClusters text
         offsets = scanl (\offset t -> offset + T.length t) 0 clusters
         valid = IntSet.fromList [offset | (left, offset, right) <- zip3 clusters (drop 1 offsets) (drop 1 clusters), all textCluster [left, right]]
@@ -163,6 +170,62 @@ kernDiagnostics = concatMap blockChecks . docBlocks
           | previous == Just offset = (Just offset, [diagnostic "G02341" Error sp "同じ文字の境界に kern が複数あります"])
           | otherwise = (Just offset, [])
     invalid sp = diagnostic "G02341" Error sp "kern は同じ段落で隣り合う二文字の境界に書きます"
+
+bounded :: SrcSpan -> [KernPart] -> [KernPart]
+bounded sp parts = [FontBoundary sp] <> parts <> [FontBoundary sp]
+
+checkTextRuns :: ([KernPart] -> [Diagnostic]) -> [KernPart] -> [Diagnostic]
+checkTextRuns checkRun = go
+  where
+    go [] = []
+    go xs =
+      let (textRun, rest) = break isBarrier xs
+       in checkRun textRun <> case rest of
+            KernBarrier ds : ys -> ds <> go ys
+            _ -> []
+    isBarrier (KernBarrier _) = True
+    isBarrier _ = False
+
+fontBoundaryErrors :: [KernPart] -> [Diagnostic]
+fontBoundaryErrors parts
+  | not (any isBoundary parts) = []
+  | otherwise =
+      [ diagnostic "G02343" Error sp "字形やフォントの指定の境界が書記素クラスタを分断しています"
+      | sp <- nub [at | (off, at) <- sites, IntSet.notMember off boundaries]
+      ]
+  where
+    isBoundary (FontBoundary _) = True
+    isBoundary _ = False
+    text = T.concat [t | KernText t <- parts]
+    boundaries = IntSet.fromList (scanl (\off t -> off + T.length t) 0 (graphemeClusters text))
+    sites = concat (snd (mapAccumL mark 0 parts))
+    mark offset (KernText t) = (offset + T.length t, [])
+    mark offset (FontBoundary sp) = (offset, [(offset, sp)])
+    mark offset _ = (offset, [])
+
+-- | Project written text into the same boundary check without running expressions.
+writtenFontBoundaries :: (Text -> Bool) -> [A.Located A.Inline] -> [Diagnostic]
+writtenFontBoundaries builtin = checkTextRuns fontBoundaryErrors . concatMap parts
+  where
+    parts (A.Located sp inline) = case inline of
+      A.Text t -> [KernText t]
+      A.Escaped c -> [KernText (T.singleton c)]
+      A.SoftBreak -> []
+      A.ProofComment _ -> []
+      A.Command (A.Located _ name) args [xs]
+        | builtin name,
+          name `elem` ["ivs", "cid", "ot-features", "font-axes"] ->
+            bounded sp (concatMap parts xs)
+        | builtin name,
+          name `elem` ["color", "style", "strong", "bold", "italic", "kenten", "link", "lang"],
+          not (name == "style" && hasCode args) ->
+            concatMap parts xs
+      _ -> [KernBarrier []]
+    hasCode (A.Located _ (A.Positional v) : _) = case v of
+      A.Word "code" -> True
+      A.StringLit "code" -> True
+      _ -> False
+    hasCode _ = False
 
 {- | 'A.SoftBreak' removed and the neighbouring 'A.Text' joined into one,
 whose span covers both (docs/adr ADR 0003). Inlines nested in commands

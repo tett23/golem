@@ -3572,6 +3572,35 @@ HTML と EPUB の組み方は、CSS で書けないところで PDF と違う。
 PDF のテキスト層と HTML、EPUB、プレーンテキストには、命令を除いた文字列を残す。
 HTML、EPUB、プレーンテキストでは、命令による送りを表さない。
 
+#### 原稿中の字形とフォント機能
+
+四つの命令はコロンに続く散文スロットを一つ取り、指定はその範囲にかかる。
+範囲の境界は拡張書記素クラスタの途中には置けない。 [root ADR 0582](adr/0582-inline-glyph-and-font-controls.md)
+
+| 記法 | 指定 |
+| --- | --- |
+| `[ivs "U+E0100": 葛]` | 一つの基底文字に指定の Unicode 異体字セレクタを付ける |
+| `[cid 1234 font="body" collection="Adobe-Japan1": 葛]` | 指定書体の CID 1234 を描き、抽出や Web ではスロットの文字を使う |
+| `[ot-features "smcp,-liga": office]` | スモールキャップを有効にし、標準の合字を止める |
+| `[font-axes instance="Semibold" axes="wght=650,opsz=12": Example]` | 可変フォントのインスタンスを選び、二つの軸の値を重ねる |
+
+`ivs` のセレクタは `U+FE00`–`U+FE0F` または `U+E0100`–`U+E01EF` である。
+PDF は選ばれた書体の `cmap` format 14 で組を確認し、抽出には基底文字を残す。
+HTML、EPUB とプレーンテキストは、基底文字とセレクタを出す。
+
+`cid` は 1 から 65535 の番号、明示したフォントの役割、その書体の CID 集合を取る。
+PDF では明示した役割からフェイスを選び、CID キーの CFF にある指定の字形を使う。
+字形を選ぶときは前後のシェイピングを分け、縦組みでも字形を置換しない。
+PDF の抽出、HTML、EPUB とプレーンテキストは、原稿に書いたスロットの文字を使う。
+
+`ot-features` はコンマで区切った機能指定を取る。
+`salt=2` や `cv01=2` は代替字形、`ss03,ss07` は二つのスタイルセット、`swsh=2` はスウォッシュを選ぶ。
+フォントの役割とスタイルの指定を引き継ぎ、内側では同じタグだけを上書きする。
+`font-axes` は `instance` または `axes` を取る。
+軸は四文字のタグと十進数を等号で結び、コンマで区切る。
+`instance` は全座標を置き換え、`axes` は指定した軸だけを置き換える。
+HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決した座標を `font-variation-settings` に書く。
+
 #### 約物の字形
 
 文字スタイルと段落スタイルは、和文の約物の字形を選ぶキー `punctuation-width` も持つ（[ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)）。

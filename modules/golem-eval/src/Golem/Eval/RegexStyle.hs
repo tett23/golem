@@ -98,6 +98,8 @@ applyRegexStyles rules d
       Kenten sp k xs -> Kenten sp k (map sidenotes xs)
       Color sp c xs -> Color sp c (map sidenotes xs)
       CharStyle sp c xs -> CharStyle sp c (map sidenotes xs)
+      OpenTypeFeatures sp features xs -> OpenTypeFeatures sp features (map sidenotes xs)
+      FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map sidenotes xs)
       Link sp u xs -> Link sp u (map sidenotes xs)
       Lang sp l xs -> Lang sp l (map sidenotes xs)
       Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
@@ -168,6 +170,10 @@ targetOf = \case
   Kenten _ _ xs -> T.concat (map targetOf xs)
   Color _ _ xs -> T.concat (map targetOf xs)
   CharStyle _ _ xs -> T.concat (map targetOf xs)
+  OpenTypeFeatures _ _ xs -> T.concat (map targetOf xs)
+  FontAxes _ _ _ xs -> T.concat (map targetOf xs)
+  VariationGlyph _ base selector -> T.pack [base, selector]
+  DirectCid _ _ _ _ fallback -> fallback
   -- the text of a link, as that of a character style (docs/adr ADR 0182)
   Link _ _ xs -> T.concat (map targetOf xs)
   -- the text of a language span, likewise (docs/adr ADR 0187)
@@ -231,6 +237,8 @@ piecesOfOne labels p = \case
   Kenten sp k xs -> container (Kenten sp k) xs
   Color sp c xs -> container (Color sp c) xs
   CharStyle sp c xs -> container (CharStyle sp c) xs
+  x@(OpenTypeFeatures sp features xs) -> fontContainer x (OpenTypeFeatures sp features) xs
+  x@(FontAxes sp instanceName axes xs) -> fontContainer x (FontAxes sp instanceName axes) xs
   x@(Ruby sp r a) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
     [] -> [(Just [], x)]
     l : rest
@@ -272,6 +280,13 @@ piecesOfOne labels p = \case
   x@(ProofComment {}) -> [(Nothing, x)]
   x -> [(Just (labelAt labels p), x)]
   where
+    -- A regex change inside a font scope cannot introduce a font boundary.
+    fontContainer original rebuild xs =
+      case [labelAt labels i | i <- [p .. p + width original - 1]] of
+        [] -> [(Just [], original)]
+        l : rest
+          | all (== l) rest -> [(Just l, original)]
+          | otherwise -> [(Nothing, rebuild (wrapRuns labels p xs))]
     -- a style written by hand is split at the boundaries and copied, inside the regex styles
     container mk xs = case groupBy (\a b -> fst a == fst b) (piecesOf labels p xs) of
       [] -> [(Just [], mk [])]
@@ -284,6 +299,10 @@ spanOf = \case
   Kenten s _ _ -> s
   Color s _ _ -> s
   CharStyle s _ _ -> s
+  OpenTypeFeatures s _ _ -> s
+  FontAxes s _ _ _ -> s
+  VariationGlyph s _ _ -> s
+  DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
   Warichu s _ -> s
   Upright s _ -> s
@@ -330,6 +349,8 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
     draws = \case
       Text _ t -> not (T.null t)
       CharStyle _ _ xs -> any draws xs
+      OpenTypeFeatures _ _ xs -> any draws xs
+      FontAxes _ _ _ xs -> any draws xs
       Color _ _ xs -> any draws xs
       Lang _ _ xs -> any draws xs
       Link _ _ xs -> any draws xs

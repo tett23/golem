@@ -97,7 +97,7 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 
 htmlConfig :: HtmlConfig
 htmlConfig =
-  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty
+  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing
 
 -- | A face that sets neither a font nor a size.
 noFace :: Face
@@ -364,6 +364,23 @@ tests =
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry -> assertBool "dash and gap in EPUB XHTML" ("stroke-dasharray=\"2pt 1pt\"" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
+              Nothing -> assertFailure "a.xhtml is missing",
+        testCase "root ADR 0582 A2: EPUB packages inline OpenType and variation declarations" $
+          withSystemTempDirectory "golem-epub-inline-fonts" $ \root -> do
+            let sp = mkSpan fidA 1 2
+                axes = FontAxes sp Nothing [(sp, "wght", 650)] [Text sp "office"]
+                inline = OpenTypeFeatures sp [(sp, "-liga"), (sp, "smcp")] [axes]
+                book = emptyBook {bookDocs = [Document fidA [Block sp Nothing Nothing (Paragraph Nothing [inline])]]}
+                resolve _ _ _ = Just ("", Right [("wght", 650)])
+                site = renderXhtml htmlConfig {hcInlineFontAxes = Just resolve} ft book
+                out = root </> "book.epub"
+            writeEpub root out cfg0 ft book site
+            archive <- toArchive . BL.fromStrict <$> BS.readFile out
+            case findEntryByPath "OEBPS/a.xhtml" archive of
+              Just archiveEntry ->
+                assertBool
+                  "local feature and axis declarations in EPUB XHTML"
+                  ("<span style=\"font-feature-settings: &quot;liga&quot; 0, &quot;smcp&quot; 1; font-variation-settings: &quot;wght&quot; 650\">office</span>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
               Nothing -> assertFailure "a.xhtml is missing",
         testCase "the first entry is mimetype, stored without compression" $ do
           archive <- written

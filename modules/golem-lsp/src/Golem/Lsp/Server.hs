@@ -423,7 +423,9 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
               text <- virtualFileText <$> mvf
               off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
               pure (F.tomlFileCompletions p text off)
-          _ -> atPosition doc pos $ \ws p off -> pure (F.completions ws p off)
+          _ -> atPosition doc pos $ \ws p off -> do
+            fontCandidates <- liftIO (F.fontMetadataCompletions ws p off)
+            pure (F.completions ws p off <> fontCandidates)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
       requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
