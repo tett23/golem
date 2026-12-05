@@ -283,6 +283,71 @@ noticeTests =
         assertBool (show (codesOf (nDiagnostics loud))) (length (nDiagnostics loud) > 1)
         drop (length (nDiagnostics loud) - 1) (codesOf (nDiagnostics loud)) @?= ["G07047"]
         [diagSeverity d | d <- nDiagnostics loud, diagSeverity d /= Info] @?= replicate (length (nDiagnostics loud) - 1) Notice,
+      testCase "root ADR 0546 I1, I3: check reports a definite heading jump once and only for PDF/UA" $ do
+        let files =
+              [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
+                ("style.toml", withBodyFont horizontalStyle),
+                ("a.gm", "# One\n\n### Three\n")
+              ]
+                <> fakeFontFiles
+            result target = buildNotified files (\opts -> opts {optCheckOnly = True, optTargets = Just [target]})
+        pdf <- result TargetPdf
+        html <- result TargetHtml
+        filter (== "G07103") (codesOf (nDiagnostics pdf)) @?= ["G07103"]
+        filter (== "G07103") (codesOf (nDiagnostics html)) @?= [],
+      testCase "root ADR 0546 I1, I3: check reports the missing code font only for PDF" $ do
+        let files = noticeProject "" "```\ntext\n```\n"
+            result target = buildNotified files (\opts -> opts {optCheckOnly = True, optTargets = Just [target]})
+        pdf <- result TargetPdf
+        html <- result TargetHtml
+        filter (== "G08008") (codesOf (nDiagnostics pdf)) @?= ["G08008"]
+        filter (== "G08008") (codesOf (nDiagnostics html)) @?= [],
+      testCase "root ADR 0546 I1, I3: adjacent blank-line runs span manuscript boundaries" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", "First.\n\n@blank-line 15\n"),
+                ("b.gm", "@blank-line 15\n\nSecond.\n")
+              ]
+        built <- buildNotified files id
+        let spaces = [diagSpan d | d <- nDiagnostics built, diagCode d == DiagnosticCode "G04011"]
+        length spaces @?= 2
+        length (nub (map spanFile spaces)) @?= 2,
+      testCase "root ADR 0546 I1: a syntax error in a later chapter leaves a delimited blank-line run known" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm", "c.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", "First.\n\n@blank-line 15\n"),
+                ("b.gm", "@blank-line 15\n\nSecond.\n"),
+                ("c.gm", "[=]\n")
+              ]
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let spaces = [(diagSeverity d, diagSpan d) | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
+        map fst spaces @?= [Notice, Notice]
+        length (nub (map (spanFile . snd) spaces)) @?= 2,
+      testCase "root ADR 0546 I1, I3: the first directly written note identifies the warning" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
+                ("a.gm", "First.\n"),
+                ("b.gm", "Second[note: first] and[note: second].\n")
+              ]
+        built <- buildNotified files id
+        let sites = [diagSpan d | d <- nDiagnostics built, diagCode d == DiagnosticCode "G03259"]
+        map spanStart sites @?= [6],
+      testCase "root ADR 0546 I2, I3: a generated block defers the heading check to PDF layout" $ do
+        let files =
+              [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
+                ("style.toml", withBodyFont horizontalStyle),
+                ("a.gm", "@import f.emet * as f\n\n# One\n\n@f.middle\n\n### Three\n"),
+                ("f.emet", "pub block middle :: Blocks\nmiddle = Block.paragraph (Inline.text \"second\")\n")
+              ]
+                <> fakeFontFiles
+            jumps = filter (== "G07103") . codesOf . nDiagnostics
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        built <- buildNotified files id
+        jumps checked @?= []
+        jumps built @?= ["G07103"],
       testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
         n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022", "G02038"],
