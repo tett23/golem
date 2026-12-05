@@ -45,6 +45,8 @@ module Golem.Eval.File.Inline
     lineRanges,
     numbersArg,
     outOfInt64,
+    outOfInt64Diagnostic,
+    pluginArgumentsFitInt64,
     outOfInt64Message,
     valueInts,
     intOf,
@@ -55,7 +57,7 @@ import Control.Monad (forM, when)
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
-import Data.Either (lefts)
+import Data.Either (lefts, rights)
 import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
@@ -107,17 +109,21 @@ pluginArgs ctx sp args = forM (firstKeywords args) $ \(A.Located _ a) -> case a 
 as during evaluation. Do not inspect expressions or expand arguments here.
 -}
 staticPluginNumericArguments :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Diagnostic]
-staticPluginNumericArguments ctx sp args =
-  nub . filter isWrittenNumericError . lefts <$> pluginArgs ctx sp (filter written (firstKeywords args))
+staticPluginNumericArguments ctx sp args = do
+  values <- pluginArgs ctx sp (filter written (firstKeywords args))
+  pure (nub (filter isWrittenNumericError (lefts values)) <> [outOfInt64Diagnostic sp | not (pluginArgumentsFitInt64 (rights values))])
   where
     written (A.Located _ argument) = case argument of
       A.Positional (A.Word _) -> True
       A.Keyword _ (A.Word _) -> True
       _ -> False
 
+pluginArgumentsFitInt64 :: [PluginArg] -> Bool
+pluginArgumentsFitInt64 = all (all inInt64 . valueInts . pluginArgValue)
+
 isWrittenNumericError :: Diagnostic -> Bool
 isWrittenNumericError d =
-  diagCode d `elem` map DiagnosticCode ["G02086", "G02106", "G02113"]
+  diagCode d `elem` map DiagnosticCode ["G02086", "G02091", "G02106", "G02113"]
 
 {- | A plugin receives the first value of a repeated key, as before ADR 0351;
 diagnostics are collected from the complete list before this call.
@@ -542,7 +548,7 @@ evalCommand ctx inHeading sp (A.Located nsp name) args slots
       case sequence vals of
         Left d -> report d >> pure []
         -- G02091: the plugin is not called (golem-doc ADR 0006)
-        Right vs | not (all (all inInt64 . valueInts . pluginArgValue) vs) -> outOfInt64 sp >> pure []
+        Right vs | not (pluginArgumentsFitInt64 vs) -> outOfInt64 sp >> pure []
         Right vs -> case pcCall pc vs slots' sp of
           Left ds -> mapM_ report ds >> pure []
           Right (out, ds) -> mapM_ report ds >> pure out
@@ -605,6 +611,8 @@ builtinNameValueDiagnostic ctx sp command name = do
     PositionalUrl -> Nothing
     PositionalLanguageTag -> Nothing
     PositionalAkiAmount -> Nothing
+    PositionalDistributeWidth -> Nothing
+    RubySizeKeyword _ -> Nothing
     PositionalLabel -> Nothing
     NoteLabels _ -> Nothing
     IndexRangeKeyword _ -> Nothing
@@ -638,7 +646,26 @@ staticInlineValueDiagnostics ctx sp command args slots =
     Just PositionalLanguageTag ->
       pure (maybeToList (writtenLanguageTagDiagnostic sp args))
     Just PositionalAkiAmount ->
-      pure [d | Just t <- [firstWrittenPositional args], Left d <- [akiAmountArgument sp t]]
+      pure $ case akiAmountArgument sp <$> firstWrittenPositional args of
+        Just (Left d) -> [d]
+        Just (Right amount) | not (akiAmountInInt64 amount) -> [outOfInt64Diagnostic sp]
+        _ -> []
+    Just PositionalDistributeWidth ->
+      pure
+        [ outOfInt64Diagnostic sp
+        | Just t <- [firstWrittenPositional args],
+          Right amount <- [distributeAmount t],
+          not (akiAmountInInt64 amount)
+        ]
+    Just (RubySizeKeyword key) ->
+      pure
+        [ outOfInt64Diagnostic sp
+        | Just v <- [A.locValue <$> keywordAt key args],
+          isJust (nameArg v),
+          Right opts <- [rubyOptions [(key, v)]],
+          Just size <- [roSize opts],
+          not (rubySizeInInt64 size)
+        ]
     Just PositionalLabel ->
       pure [referenceLabelDiagnostic sp | invalidPosition]
     Just (NoteLabels acceptsName) ->
@@ -813,17 +840,21 @@ aki sp args slots = case (args, slots) of
   (_, _ : _) -> wrong "aki は散文スロットを取りません"
   ([A.Located _ (A.Positional v)], []) -> case nameArg v of
     Just t -> case akiAmountArgument sp t of
-      Right a | akiInInt64 a -> pure [Aki sp a]
+      Right a | akiAmountInInt64 a -> pure [Aki sp a]
       Right _ -> outOfInt64 sp >> pure []
       Left d -> report d >> pure []
     Nothing -> wrong "aki には量を一つ書きます"
   _ -> wrong "aki には量を一つ書きます"
   where
     wrong why = report (akiDiagnostic sp why) >> pure []
-    -- the numerator and the denominator of zw, or sp (golem-doc ADR 0006)
-    akiInInt64 = \case
-      AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
-      AkiAbs x -> inInt64 (unSp x)
+
+{- | Both the components of a relative amount and the sp of an absolute
+amount are integer fields of the IR (golem-doc ADR 0006).
+-}
+akiAmountInInt64 :: AkiAmount -> Bool
+akiAmountInInt64 = \case
+  AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
+  AkiAbs x -> inInt64 (unSp x)
 
 akiAmountArgument :: SrcSpan -> Text -> Either Diagnostic AkiAmount
 akiAmountArgument sp t = case (parseAki t, parseDim t) of
@@ -892,7 +923,7 @@ numberTextNumber ctx sp arg = do
     value <- parsed
     case numberOf value of
       Just (_, n) | inInt64 (numerator n) && inInt64 (denominator n) -> Right n
-      Just _ -> Left (diagnostic "G02091" Error sp outOfInt64Message)
+      Just _ -> Left (outOfInt64Diagnostic sp)
       _ -> Left (diagnostic "G02019" Error sp "number-text に渡せるのは数値だけです")
 
 numberTextStyle :: SrcSpan -> [(Text, NumberStyle)] -> Maybe Text -> Either Diagnostic (Maybe NumberStyle)
@@ -978,7 +1009,7 @@ distribute ctx inHeading sp args slots = case slots of
       then wrong "distribute には語句を書きます" []
       else case width of
         Right w
-          | akiInInt64 w -> pure [Distribute sp w phrase]
+          | akiAmountInInt64 w -> pure [Distribute sp w phrase]
           | otherwise -> outOfInt64 sp >> pure phrase
         Left why -> wrong why phrase
   _ -> case width of
@@ -986,29 +1017,23 @@ distribute ctx inHeading sp args slots = case slots of
     Right _ -> wrong "distribute には語句を書きます" []
   where
     width = case args of
-      [A.Located _ (A.Positional v)] -> case nameArg v of
-        Just t -> case parseDim t of
-          Just d | positive d -> Right (amountOf d)
-          Just _ -> Left ("幅は 0 より大きくします: " <> t)
-          -- a negative dimension, which parseDim does not read
-          Nothing
-            | Just rest <- T.stripPrefix "-" t, isJust (parseDim rest) -> Left ("幅は 0 より大きくします: " <> t)
-            | otherwise -> Left ("幅を読めません: " <> t)
-        Nothing -> Left "distribute には幅を一つ書きます"
+      [A.Located _ (A.Positional v)] | Just t <- nameArg v -> distributeAmount t
       _ -> Left "distribute には幅を一つ書きます"
-    positive = \case
-      Zw r -> r > 0
-      Abs x -> x > 0
-    amountOf = \case
-      Zw r -> AkiZw r
-      Abs x -> AkiAbs x
     blank = \case
       Text _ t -> T.all isSpaceTab t
       _ -> False
     wrong why phrase = err "G02302" sp (why <> "。[distribute 5zw: 語句] のように、幅を一つと語句を書きます") >> pure phrase
-    akiInInt64 = \case
-      AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
-      AkiAbs x -> inInt64 (unSp x)
+
+distributeAmount :: Text -> Either Text AkiAmount
+distributeAmount t = case parseDim t of
+  Just (Zw r) | r > 0 -> Right (AkiZw r)
+  Just (Abs x) | x > 0 -> Right (AkiAbs x)
+  Just _ -> nonPositive
+  Nothing
+    | Just rest <- T.stripPrefix "-" t, isJust (parseDim rest) -> nonPositive
+    | otherwise -> Left ("幅を読めません: " <> t)
+  where
+    nonPositive = Left ("幅は 0 より大きくします: " <> t)
 
 {- | The inlines of a place that takes no [fill] nor [distribute] (root ADR
 0491), at any depth: G02303 for each, a fill left out and a distribute
@@ -1792,7 +1817,10 @@ rangeEnds t = case end t of
 0006).
 -}
 outOfInt64 :: SrcSpan -> M ()
-outOfInt64 sp = err "G02091" sp outOfInt64Message
+outOfInt64 = report . outOfInt64Diagnostic
+
+outOfInt64Diagnostic :: SrcSpan -> Diagnostic
+outOfInt64Diagnostic sp = diagnostic "G02091" Error sp outOfInt64Message
 
 outOfInt64Message :: Text
 outOfInt64Message = "数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）"

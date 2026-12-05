@@ -34,7 +34,35 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: written blank-line runs are checked across transparent page controls" $ do
+    [ testCase "root ADR 0518 I1, I3: written int64 overflow is checked in each receiving command" $ do
+        let n = "9223372036854775808"
+            commands =
+              [ "[number-text " <> n <> "]\n",
+                "##" <> n <> "##\n",
+                "@number " <> n <> "\n# Heading\n",
+                "@no-page-break " <> n <> "\n",
+                "@blank-line " <> n <> "\n",
+                "[aki " <> n <> "zw]\n",
+                "[distribute \"" <> n <> "zw\": text]\n",
+                "[ruby reading size=\"" <> n <> "zw\": text]\n",
+                "``` numbers=" <> n <> "\nx\n```\n",
+                "@listing x.txt numbers=" <> n <> "\n"
+              ]
+            plugin = PluginCommand (\_ _ _ -> Right ([], []))
+            pluginCtx = baseCtx {ctxPlugins = noPlugins {phOverrides = Map.singleton BCite plugin}}
+        mapM_ (\source -> staticCodes baseCtx source @?= ["G02091"]) commands
+        runtimeCodes baseCtx ("[= missing]\n\n[aki " <> n <> "zw]\n") @?= ["G02002", "G02091"]
+        staticCodes pluginCtx ("[cite " <> n <> "]\n") @?= ["G02091"]
+        runtimeCodes pluginCtx ("[cite " <> n <> "]\n") @?= ["G02091"],
+      testCase "root ADR 0518 I2, I3: deferred values and computed code numbers keep the existing IR check" $ do
+        let computed = ["[number-text [= 2 ** 63]]\n", "@blank-line [= 2 ** 63]\n", "``` numbers=9223372036854775807\na\nb\n```\n"]
+        mapM_
+          ( \source -> do
+              staticCodes baseCtx source @?= []
+              runtimeCodes baseCtx source @?= ["G02091"]
+          )
+          computed,
+      testCase "root ADR 0518 I1, I3: written blank-line runs are checked across transparent page controls" $ do
         let source = "@blank-line 0\n\nText.\n\n@blank-line 1\n@need-lines [= 3]\n@blank-line 2\n"
         staticCodes baseCtx source @?= ["G02094", "G02254"]
         runtimeCodes baseCtx (source <> "\n[= missing]\n") @?= ["G02002", "G02094", "G02254"],

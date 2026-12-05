@@ -106,10 +106,10 @@ evalFile ctx0 file@(A.File fid blocks0) =
       -- the styles of style.toml with those of the file over them
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
-      (static, staticArityErrors) = staticCommandChecks ctx file
-      (staticBlankDiags, staticCommands) = partition ((`elem` map DiagnosticCode ["G02094", "G02254"]) . diagCode) static
+      (staticCommands, staticArityErrors) = staticCommandChecks ctx file
+      staticBlankDiags = writtenBlankLineDiagnostics ctx file
       st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
-      (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
+      (bsEval, st) = length staticCommands `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
       -- the notes written by name take their bodies (docs/adr/0263)
       (bsNotes, footDiags) = namedNotes FootKind (stNoteRefs st) (stNoteDefs st) bsCollapsed
@@ -192,17 +192,18 @@ staticCommandDiagnostics ctx file =
   let (header, _) = fileHeader (A.fileBlocks file)
       (local, _) = fileStyles (ctxStyle ctx) header
       (source, _) = fileSettings sourceKeys (ctxSource ctx) header
-   in fst (staticCommandChecks ((withFileStyles local ctx) {ctxSource = source}) file)
+      resolved = (withFileStyles local ctx) {ctxSource = source}
+   in fst (staticCommandChecks resolved file) <> writtenBlankLineDiagnostics resolved file
 
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
   let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
       commands = filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked)
-   in (commands <> writtenBlankLineDiagnostics staticCtx file, stStaticArityErrors checked)
+   in (commands, stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
+      ["G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -922,7 +923,7 @@ pluginBlock ctx sp pb args body = do
   vals <- pluginArgs ctx sp args
   bodyValues body (evalBlocks ctx body) $ \body' -> case sequence vals of
     Left d -> report d >> pure []
-    Right vs | not (all (all inInt64 . valueInts . pluginArgValue) vs) -> outOfInt64 sp >> pure []
+    Right vs | not (pluginArgumentsFitInt64 vs) -> outOfInt64 sp >> pure []
     Right vs -> case pbCall pb vs body' sp of
       Left ds -> mapM_ report ds >> pure []
       Right (out, imgs, ds) -> do
@@ -1638,7 +1639,7 @@ blankLineCount ctx sp args body
     bad m = err "G02092" sp m >> pure Nothing
 
 data WrittenBlankUnit
-  = WrittenBlank !SrcSpan !Integer
+  = WrittenBlank !SrcSpan !SrcSpan !Integer
   | WrittenBoundary
   | UnknownBoundary
 
@@ -1675,21 +1676,25 @@ writtenBlankLineDiagnostics ctx file =
     literal (A.Located _ (A.Positional v)) = isJust (nameArg v)
     literal _ = False
     writtenCount sp args = case evalState (blankLineCount ctx sp args []) initialState of
-      Just (_, n) -> WrittenBlank sp n
+      Just (asp, n) -> WrittenBlank sp asp n
       Nothing -> UnknownBoundary
     checkRuns leftKnown units =
       let (run, rest) = span isWrittenBlank units
-          positives = [sp | WrittenBlank sp n <- run, n > 0]
+          positives = [sp | WrittenBlank sp _ n <- run, n > 0]
+          counts = [(asp, n) | WrittenBlank _ asp n <- run]
+          overflow
+            | leftKnown = blankLineOverflow counts
+            | otherwise = listToMaybe [asp | (asp, n) <- counts, not (inInt64 n)]
           rightKnown = case rest of
             UnknownBoundary : _ -> False
             _ -> True
           findings = case run of
-            WrittenBlank sp _ : _ | leftKnown, rightKnown, null positives -> [zeroBlankLineInfo sp]
+            WrittenBlank sp _ _ : _ | leftKnown, rightKnown, null positives -> [zeroBlankLineInfo sp]
             _ -> map blankLineNotice (drop 1 positives)
-       in findings <> case rest of
+       in findings <> [outOfInt64Diagnostic asp | Just asp <- [overflow]] <> case rest of
             [] -> []
             boundary : more -> checkRuns (known boundary) more
-    isWrittenBlank (WrittenBlank _ _) = True
+    isWrittenBlank (WrittenBlank _ _ _) = True
     isWrittenBlank _ = False
     known WrittenBoundary = True
     known _ = False
@@ -1724,14 +1729,14 @@ collapseBlankLines counts = go
           values = [(b, maybe (toInteger n) snd (Map.lookup (blockSpan b) counts)) | (b, n) <- blanks]
           positives = [b | (b, n) <- values, n > 0]
           total = sum [n | (_, n) <- values]
-          over = firstOverflow 0 values
+          over = blankLineOverflow values
           notices =
             map (blankLineNotice . blockSpan) (drop 1 positives)
           infoDiags = case (blanks, positives) of
             ((b, _) : _, []) -> [zeroBlankLineInfo (blockSpan b)]
             _ -> []
           errorDiags = case over of
-            Just b -> [diagnostic "G02091" Error (maybe (blockSpan b) fst (Map.lookup (blockSpan b) counts)) outOfInt64Message]
+            Just b -> [outOfInt64Diagnostic (maybe (blockSpan b) fst (Map.lookup (blockSpan b) counts))]
             Nothing -> []
           output = case (over, positives) of
             (Just _, _) -> filter (not . isBlank) run
@@ -1747,10 +1752,15 @@ collapseBlankLines counts = go
         | blockSpan b == blockSpan first -> Just b {blockBody = BlankLines total}
         | otherwise -> Nothing
       _ -> Just b
-    firstOverflow _ [] = Nothing
-    firstOverflow n ((b, count) : rest)
-      | n + toInteger count >= 2 ^ (63 :: Int) = Just b
-      | otherwise = firstOverflow (n + toInteger count) rest
+
+-- | The first line that makes a run too large for the IR.
+blankLineOverflow :: [(a, Integer)] -> Maybe a
+blankLineOverflow = go 0
+  where
+    go _ [] = Nothing
+    go n ((value, count) : rest)
+      | not (inInt64 (n + count)) = Just value
+      | otherwise = go (n + count) rest
 
 {- | G02072: a no-break next to a page or column break, with only need-lines
 and page-lines between them (docs/adr ADR 0030).
