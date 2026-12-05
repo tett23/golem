@@ -414,8 +414,8 @@ verifyTests =
     modify n f doc = doc {pdfObjects = zipWith (\i obj -> if i == n then f obj else obj) [1 :: Int ..] (pdfObjects doc)}
     append extra doc = doc {pdfObjects = pdfObjects doc <> extra}
     replaceBytes needle replacement rest =
-      let (before, after) = BS.breakSubstring needle rest
-       in if BS.null after then before else before <> replacement <> replaceBytes needle replacement (BS.drop (BS.length needle) after)
+      let (before, suffix) = BS.breakSubstring needle rest
+       in if BS.null suffix then before else before <> replacement <> replaceBytes needle replacement (BS.drop (BS.length needle) suffix)
     update key value = edit (replace key value)
     replace key value fields = (key, value) : filter ((/= key) . fst) fields
     edit f (ODict entries) = ODict (f entries)
