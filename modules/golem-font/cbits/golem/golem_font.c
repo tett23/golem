@@ -48,6 +48,24 @@ static int has_table(const sofel_font_t *font, uint32_t tag) {
   return sofel_font_table(font, tag, &data, &len) == SOFEL_OK && len > 0;
 }
 
+static int has_sfnt_glyph_data(const golem_font *f) {
+  if (f->cff || f->cff2) {
+    const uint8_t *data;
+    size_t len;
+    uint32_t tag = f->cff2 ? SOFEL_TAG('C', 'F', 'F', '2') : SOFEL_TAG('C', 'F', 'F', ' ');
+    int major = f->cff2 ? 2 : 1;
+    /* Distinguish an invalid table record from a bounded CFF table
+       whose contents the PDF embedding check will validate. */
+    return sofel_font_table(f->font, tag, &data, &len) == SOFEL_OK &&
+           len > 0 && data[0] == major;
+  }
+  uint8_t bitmaps = 0;
+  return has_table(f->font, SOFEL_TAG('g', 'l', 'y', 'f')) ||
+         has_table(f->font, SOFEL_TAG('G', 'L', 'Y', 'F')) ||
+         has_table(f->font, SOFEL_TAG('l', 'o', 'c', 'a')) ||
+         (sofel_font_has_bitmaps(f->font, &bitmaps) == SOFEL_OK && bitmaps);
+}
+
 static char *read_postscript_name(const golem_font *f, const sofel_location_t *location) {
   size_t len = 0;
   int32_t result = sofel_font_postscript_name(f->font, location, NULL, 0, &len);
@@ -181,6 +199,9 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
     f->font = sofel_font_create_for_shaping(f->bytes, f->len, 0, &error);
     if (!f->font) goto failed;
   }
+  f->cff = !plain_cff && has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' '));
+  f->cff2 = has_table(f->font, SOFEL_TAG('C', 'F', 'F', '2'));
+  if (!f->bare_cff && !has_sfnt_glyph_data(f)) goto failed;
   if (keep_cmap_error_behavior(f) != 0) goto failed;
   f->outline = sofel_outline_scratch_create();
   if (!f->outline) goto failed;
@@ -188,8 +209,6 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
                                       : sofel_font_num_glyphs(f->font, &f->num_glyphs);
   if (count_status != SOFEL_OK || f->num_glyphs > (uint32_t)INT_MAX)
     goto failed;
-  f->cff = !plain_cff && has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' '));
-  f->cff2 = has_table(f->font, SOFEL_TAG('C', 'F', 'F', '2'));
   if (f->num_glyphs && (f->bare_cff || f->cff || f->cff2)) {
     f->metrics = calloc((size_t)f->num_glyphs, sizeof *f->metrics);
     if (!f->metrics) goto failed;
