@@ -288,8 +288,8 @@ buildCore inMemory opts0 = do
     Right (e, static) -> do
       let project = evProject e
           finish = finishWith (manifestSilencedNotices (projectManifest project)) (manifestSilencedInfo (projectManifest project))
-          reportWithStatic diagnostics = finish (nub static <> filter (\d -> staticKey d `Set.notMember` early) diagnostics)
-          early = Set.fromList (map staticKey static)
+          reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
+          early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
           targets = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
@@ -389,6 +389,22 @@ buildCore inMemory opts0 = do
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
     finishWith silenced silencedInfo =
       finishDiagnostics (optProfile opts0) (if optNoNotices opts0 then Nothing else Just silenced) silencedInfo (optVerbose opts0)
+
+{- | The same condition may recur at the same source site when a chapter is
+reused. Remove only as many later reports as the source pass supplied.
+-}
+withoutBookDuplicates :: Map (DiagnosticCode, SrcSpan, Text) Int -> [Diagnostic] -> [Diagnostic]
+withoutBookDuplicates early ds | Map.null early = ds
+withoutBookDuplicates _ [] = []
+withoutBookDuplicates early (d : ds) =
+  let key = bookFindingKey d
+   in case Map.lookup key early of
+        Just 1 -> withoutBookDuplicates (Map.delete key early) ds
+        Just n -> withoutBookDuplicates (Map.insert key (n - 1) early) ds
+        Nothing -> d : withoutBookDuplicates early ds
+
+bookFindingKey :: Diagnostic -> (DiagnosticCode, SrcSpan, Text)
+bookFindingKey d = (diagCode d, diagSpan d, diagMessage d)
 
 -- | Whether a book holds a [distribute], at any depth of its blocks and inlines (root ADR 0491).
 holdsDistribute :: Book -> Bool
