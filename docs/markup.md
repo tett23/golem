@@ -373,7 +373,7 @@ v1 で定めるブロックコマンドは次のとおりである。
   構成図のキャプション。
 ```
 
-`@figure` の最初の引数が画像のパスである。
+画像ファイルを置くときは、`@figure` の位置引数に画像のパスを書く。
 `@figure` に続くインデントした行がキャプションになる。
 キャプションには段落だけを書ける。
 図版、リスト、表、コードブロックなど、段落でないブロックを書くと、そのブロックごとにエラー（G02118）とし、そのブロックをキャプションから除く。
@@ -394,6 +394,23 @@ v1 で定めるブロックコマンドは次のとおりである。
 入力形式と色版の設定は [図版のハーフトーン変換](specifications.md#図版のハーフトーン変換) を参照する。
 
 図番号は章ごとに自動で振られ、表記は `style.toml` のスタイルで決まる。
+
+Emet が返す `Layout.Drawing` を置くときは、`@figure` の位置引数を省き、`:::` で囲った本体の先頭で Emet の公開ブロックコマンドを呼ぶ。
+呼び出しの後の段落はキャプションになる。
+図の代替テキストは Emet が返す値を使い、`alt` に別のテキストを指定できる。
+ラベル、図番号と幅は、画像ファイルの図版と同じように指定する。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+
+```golem
+@import functions/gallery.emet * as gallery
+
+@label meridian
+@figure width=80mm
+:::
+@gallery.meridian "白地に細い黒線が重なる。"
+
+子午線の習作。
+:::
+```
 
 `@figure` の前の行に `@nonumber` を書くと、その図版には図番号を振らない（[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md)）。
 

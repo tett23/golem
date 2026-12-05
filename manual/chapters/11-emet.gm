@@ -497,6 +497,20 @@ Emet では、改行が等式の区切りになるからです。
 [code: Layout.GradientFill] に名前を渡すと、原稿や [code: style.toml] に定義したグラデーションで閉じたパスを塗れます。
 この図版は PDF と [code: pdf-screen] に出力できます。
 
+キャプションや図番号を付けるには、[code: @figure] の本体の先頭で図を返すコマンドを呼び、その後にキャプションの段落を書きます。
+[code: @label] を付けると相互参照できます。
+
+```golem
+@label meridian
+@figure width=80mm
+:::
+@gallery.meridian "白地に細い黒線が重なる。"
+
+子午線の習作。
+:::
+```
+
+
 ルビや表を返す関数、キーワード引数、ファイルを読む関数の書き方は、[ref-title app-emet]（[ref-page app-emet] ページ）にあります。
 作った関数をほかの本でも使うときは、ファイルをそのプロジェクトにコピーします。
 関数には、プラグインのように配る仕組みがありません（第[ref-number plugins]章「[ref-title plugins]」）。

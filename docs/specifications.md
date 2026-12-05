@@ -6166,8 +6166,9 @@ OpenType の `cmap` の format 6 または 10 で、グリフ番号の配列が 
 
 図版はブロックコマンド（`@figure`）で置き、キャプションを付けられる。
 記法は言語仕様に定める。
-代替テキストは必須とし、欠けていればエラーとする。
-EPUB のアクセシビリティの要件を満たすためである。
+代替テキストを図版に持たせる。
+画像ファイルを指定した場合は `alt` を必須とする。
+レイアウト IR の図版では、`alt` を省くと Emet が返した代替テキストを使う。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 図版の引数の誤りは、引数ごとに独立して確かめ、見つかったものを一度に報告する（[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)）。
 原稿に書いた値は静的パスで調べる。
@@ -12032,6 +12033,13 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
 
+`@figure` の位置引数を省き、本体の先頭で Emet の公開ブロックコマンドを呼ぶと、一つの `Layout.Drawing` を図版本体として置く。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+残りの段落はキャプションになり、外側の `@figure` に図番号と相互参照が付く。
+図の寸法と描画項目は Emet の返り値、PDF の配置幅は `@figure` の `width` の指定で決める。
+本体が空か先頭で一つの図を得られない場合は、`@figure` または本体の先頭に G02032 を出す。
+本体に続けて図を書いた場合は二つ目の図に G02118 を出す。
+`page` や `web` を指定した場合は引数の位置にエラーを出す。
+
 図版の位置、改ページ、構造タグは Golem が決める。
 PDF と `pdf-screen` は図版をベクターのまま描く。
 テキスト出力は図版の代替テキストを使う。
@@ -12400,11 +12408,13 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
+| `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
+| `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
 
 ### golem svg
 
-`golem svg` は、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
+`.gm` や `.emet` を渡すと、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
 入力ファイルのディレクトリを import の根とし、`manifest.toml` は探索しない。
 体裁ファイルを読むときは `--style` で指定する。
 
@@ -12419,6 +12429,16 @@ SVG は標準出力に書く。
 `-o` を指定すると、完成した SVG でファイルを置き換える。
 診断は標準エラー出力に書き、失敗時は既存の出力ファイルを保つ。
 色は画面用 PDF と同じ sRGB にそろえ、グラデーションは同じ SVG の中から参照する。
+
+プロジェクトの `manifest.toml` を渡すと、`@figure` の本体で呼び出した Emet の図を、評価済みの描画項目と固有寸法で書き出す。
+各 SVG には図の代替テキストが入る。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+
+`--figure LABEL` でラベルを一つ選ぶ。
+`--figures --out-dir DIR` では、対象の図版を章と原稿の出現順に書く。
+ファイル名は `ラベル.svg` とし、ラベルのない図版には対象の図版のうち何番目かを用いて `figure-0001.svg` のように名付ける。
+一括出力は、評価、SVG への変換とファイル名の検査を済ませてから書き込みを始める。
+出力名が重なる場合は、衝突するすべての図版の位置を報告する。
+書き込みに失敗した場合は、失敗したパスを報告し、そのファイルを保持する。
 
 ### golem new
 

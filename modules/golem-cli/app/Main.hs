@@ -2,7 +2,7 @@
 module Main (main) where
 
 import AozoraImport qualified
-import Control.Exception (IOException, bracketOnError, finally, try)
+import Control.Exception (IOException, bracketOnError, evaluate, finally, try)
 import Control.Monad (forM_, unless, when)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
@@ -49,7 +49,7 @@ import Options.Applicative
 import Options.Applicative.Extra (helperWith)
 import Repl qualified
 import Stats (printStats)
-import System.Directory (doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getCurrentDirectory, makeAbsolute, removeFile, renameFile)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
@@ -76,7 +76,7 @@ data Command
   | Lsp
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath)
-  | Svg FilePath (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath) Format
+  | Svg FilePath SvgMode Format
 
 main :: IO ()
 main = do
@@ -246,16 +246,26 @@ commands =
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
 
+data SvgMode
+  = SvgStandalone (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath)
+  | SvgFigure T.Text (Maybe FilePath)
+  | SvgFigures FilePath
+
 svgOptions :: Parser Command
 svgOptions =
-  Svg
-    <$> strArgument (metavar "FILE")
-    <*> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
-    <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
-    <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
-    <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
-    <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
-    <*> formatOpt
+  Svg <$> strArgument (metavar "FILE") <*> modes <*> formatOpt
+  where
+    modes =
+      (SvgFigure <$> strOption (long "figure" <> metavar "LABEL" <> help "指定したラベルの図版を書き出す") <*> output)
+        <|> (SvgFigures <$ flag' () (long "figures" <> help "プロジェクトのレイアウト図版をまとめて書き出す") <*> strOption (long "out-dir" <> metavar "DIR" <> help "図版の SVG の出力先ディレクトリ"))
+        <|> ( SvgStandalone
+                <$> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
+                <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
+                <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
+                <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
+                <*> output
+            )
+    output = optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -315,24 +325,44 @@ run = \case
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
-  Svg file width height entry stylePath output format -> svgRun file width height entry stylePath output format
+  Svg file mode format -> svgRun file mode format
 
-svgRun :: FilePath -> Maybe T.Text -> Maybe T.Text -> Maybe T.Text -> Maybe FilePath -> Maybe FilePath -> Format -> IO ExitCode
-svgRun input width height entry stylePath output fmt = do
-  result <- (try (standaloneSvg input width height entry stylePath) :: IO (Either IOException (Either ProjectFailure T.Text)))
-  case result of
-    Left problem -> fileFailure input (show problem)
-    Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
-    Right (Right svg) -> do
-      written <- (try (maybe (BS.hPut stdout (TE.encodeUtf8 svg)) (\path -> writeSvg path (TE.encodeUtf8 svg)) output) :: IO (Either IOException ()))
-      case written of
-        Right () -> report fmt (BuildResult [] Map.empty [])
-        Left problem -> fileFailure (fromMaybe input output) (show problem)
+svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
+svgRun input mode fmt = case mode of
+  SvgStandalone width height entry stylePath output ->
+    run (standaloneSvg input width height entry stylePath) (writeOne output)
+  SvgFigure label output -> run (projectFigureSvg input label) (writeOne output)
+  SvgFigures directory -> run (projectFigureSvgs input) (writeAll directory)
   where
+    run load emit =
+      try @IOException load >>= \case
+        Left problem -> fileFailure input problem
+        Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
+        Right (Right output) -> emit output
+    success = report fmt (BuildResult [] Map.empty [])
+    writeAt path action =
+      try @IOException action >>= \case
+        Left problem -> fileFailure path problem
+        Right () -> success
+    writeOne output svg =
+      writeAt (fromMaybe input output) $
+        maybe (BS.hPut stdout) writeSvg output (TE.encodeUtf8 svg)
+    writeAll directory outputs = do
+      forM_ outputs $ \(_, svg) -> evaluate (T.length svg)
+      try @IOException (createDirectoryIfMissing True directory) >>= \case
+        Left problem -> fileFailure directory problem
+        Right () -> files outputs
+      where
+        files [] = success
+        files ((name, svg) : rest) =
+          let path = directory </> name
+           in try @IOException (writeSvg path (TE.encodeUtf8 svg)) >>= \case
+                Left problem -> fileFailure path problem
+                Right () -> files rest
     fileFailure path problem =
       let fid = FileId 0
           infos = Map.singleton fid (SourceInfo path (mkLineIndex ""))
-       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) (T.pack problem)] infos [])
+       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) (T.pack (show problem))] infos [])
 
 writeSvg :: FilePath -> BS.ByteString -> IO ()
 writeSvg output bytes =

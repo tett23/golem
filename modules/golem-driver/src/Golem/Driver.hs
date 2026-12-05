@@ -14,6 +14,8 @@ module Golem.Driver
     BuildResult (..),
     build,
     standaloneSvg,
+    projectFigureSvg,
+    projectFigureSvgs,
     cleanFinderInfo,
     PreflightOptions (..),
     defaultPreflightOptions,
@@ -124,6 +126,7 @@ import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure,
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
 import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
+import Text.Printf (printf)
 #if !defined(wasm32_HOST_ARCH)
 import System.FilePath qualified as FilePath
 import System.Posix.IO (OpenMode (ReadOnly), closeFd, defaultFileFlags, openFd)
@@ -167,8 +170,8 @@ standaloneSvg file width height entry styleFile = do
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
                     FigureBlock fig
-                      | Just native@(Drawing.Drawing _ _ alt _) <- Map.lookup (figSource fig) (erDrawings result) ->
-                          Right [(Just alt, layoutDrawing native)]
+                      | Just native <- Map.lookup (figSource fig) (erDrawings result) ->
+                          Right [(Just (figAlt fig), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
               drawings <- concat <$> traverse block (docBlocks (erDocument result))
               pure (standaloneDrawingSvg (GL.fromSp GL.Pt w, GL.fromSp GL.Pt h) drawings)
@@ -192,6 +195,67 @@ standaloneSvg file width height entry styleFile = do
             first
               (\ds -> ProjectFailure ds (infos bytes))
               (first rfDiagnostics (readSourceFile fid path bytes) >>= loadStyle fid . Just)
+
+-- | Write the drawing of one labeled @figure with its intrinsic canvas (root ADR 0586).
+projectFigureSvg :: FilePath -> Text -> IO (Either ProjectFailure Text)
+projectFigureSvg manifest label =
+  withProjectDrawings manifest $ \failure figures ->
+    case [svg | (_, Just name, svg) <- figures, name == label] of
+      [svg] -> Right svg
+      _ -> Left (failure [] ("ラベルの付いたレイアウト図版がありません: " <> label))
+
+-- | Determine all filenames and report every collision before returning any output.
+projectFigureSvgs :: FilePath -> IO (Either ProjectFailure [(FilePath, Text)])
+projectFigureSvgs manifest =
+  withProjectDrawings manifest $ \failure figures ->
+    let exports = zipWith named [1 :: Int ..] figures
+        counts = Map.fromListWith (+) [(name, 1 :: Int) | (_, name, _) <- exports]
+        conflicts =
+          [ (sp, "図版の SVG の出力名が重なります: " <> T.pack name)
+          | (sp, name, _) <- exports,
+            Map.findWithDefault 0 name counts > 1
+          ]
+     in if null conflicts
+          then Right [(name, svg) | (_, name, svg) <- exports]
+          else Left (failure conflicts "")
+  where
+    named n (sp, label, svg) =
+      (sp, maybe (printf "figure-%04d.svg" n) ((<> ".svg") . T.unpack) label, svg)
+
+withProjectDrawings ::
+  FilePath ->
+  ( ([(SrcSpan, Text)] -> Text -> ProjectFailure) ->
+    [(SrcSpan, Maybe Text, Text)] ->
+    Either ProjectFailure a
+  ) ->
+  IO (Either ProjectFailure a)
+withProjectDrawings manifest consume
+  | takeFileName manifest /= "manifest.toml" =
+      pure (Left (failure (FileId 0) (Map.singleton (FileId 0) (SourceInfo manifest (mkLineIndex ""))) [] "図版の SVG を出力するには manifest.toml を指定します"))
+  | otherwise = do
+      evaluated <- evaluateProject Dev (takeDirectory manifest)
+      pure $ do
+        e <- evaluated
+        let project = evProject e
+            sources = withEvaluatedSources e (sourceInfos project)
+            diagnostics = evDiagnostics e
+            failed = failure (projectManifestFile project) sources
+        case evBook e of
+          Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
+          _ -> Left (ProjectFailure diagnostics sources)
+  where
+    failure fid sources sites message =
+      let causes = if null sites then [(mkSpan fid 0 0, message)] else sites
+       in ProjectFailure [diagnostic "G08122" Error sp why | (sp, why) <- causes] sources
+
+projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
+projectDrawings book =
+  [ (sp, label, standaloneDrawingSvg (w, h) [(Just (figAlt fig), layoutDrawing native)])
+  | Document _ blocks <- bookDocs book,
+    Block sp label _ (FigureBlock fig) <- allFigures blocks,
+    Drawing.isFigureDrawingSource (figSource fig),
+    Just native@(Drawing.Drawing w h _ _) <- [Map.lookup (figSource fig) (bookDrawings book)]
+  ]
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
 0431), which is built only when it is chosen.

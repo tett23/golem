@@ -16,8 +16,10 @@ import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Assemble (Book (..), LabelTarget (..))
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild)
 import Golem.Doc.Cbor (encodeDocument)
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..))
 import Golem.Driver (CropMarks (NoMarks), Evaluated (..), Target (TargetHtml), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
@@ -39,7 +41,7 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests]
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =
@@ -113,6 +115,117 @@ standaloneSvgTests =
               assertBool errors (source `isInfixOf` errors)
               readFile (root </> "out.svg") >>= (@?= "previous")
     ]
+
+projectFigureSvgTests :: TestTree
+projectFigureSvgTests =
+  testGroup
+    "project figure SVG"
+    [ testCase "root ADR 0586 I1, I2, I3, A1, A2: figure references, intrinsic SVG and project order" $
+        withSystemTempDirectory "golem-figure-svg" $ \root -> do
+          writeFigureProject root
+          writeFile (root </> "a.gm") (drawingImport <> "@set first = 7\n\n" <> drawingFigure (Just "first") "" "[= first]" <> "See [ref-number first].\n")
+          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "11" <> drawingFigure (Just "last") "alt=\"Override < & >\"" "19" <> "See [ref-number last].\n")
+          evaluated <- evaluateProject Dev root
+          case evaluated of
+            Left failure -> assertFailure (show (pfDiagnostics failure))
+            Right result -> case evBook result of
+              Nothing -> assertFailure (show (evDiagnostics result))
+              Just book -> do
+                let blocks = concatMap docBlocks (bookDocs book)
+                    figures = [(label, fig) | Block _ label _ (FigureBlock fig) <- blocks]
+                    references = [ref | Block _ _ _ (Paragraph _ inlines) <- blocks, Resolved _ _ ref _ <- inlines]
+                map fst figures @?= [Just "first", Nothing, Just "last"]
+                map (length . figCaption . snd) figures @?= [1, 1, 1]
+                references @?= ["first", "last"]
+                forM_ references $ \ref ->
+                  assertBool (T.unpack ref) (maybe False (maybe False (const True) . ltNumber) (Map.lookup ref (bookLabels book)))
+          (code, svg, errors) <- golemAt root ["svg", "manifest.toml", "--figure", "last"]
+          assertEqual errors ExitSuccess code
+          forM_ ["viewBox=\"0 0 100 60\"", "<linearGradient", "<desc>Override &lt; &amp; &gt;</desc>", "M 19 2 C 2 8 16 20 24 12 Z"] $ \part ->
+            assertBool svg (part `isInfixOf` svg)
+          let (_, afterFirstPath) = T.breakOn "M 19 2" (T.pack svg)
+          assertBool svg ("M 1 2 L 10 20" `T.isInfixOf` afterFirstPath)
+          assertBool svg (not ("Caption" `isInfixOf` svg))
+          case readSvg (TE.encodeUtf8 (T.pack svg)) of
+            Left problem -> assertFailure (show problem)
+            Right _ -> pure ()
+          golemAt root ["svg", "manifest.toml", "--figures", "--out-dir", "svg"] >>= (@?= (ExitSuccess, "", ""))
+          files <- listDirectory (root </> "svg")
+          sort files @?= ["figure-0002.svg", "first.svg", "last.svg"]
+          readFile (root </> "svg" </> "last.svg") >>= (@?= svg)
+          first <- readFile (root </> "svg" </> "first.svg")
+          assertBool first ("<desc>Native alt</desc>" `isInfixOf` first && "M 7 2" `isInfixOf` first),
+      testCase "root ADR 0586 I1, I4: malformed bodies and file arguments report their origins" $
+        withSystemTempDirectory "golem-figure-svg" $ \root -> do
+          writeFigureProject root
+          let misplaced =
+                [ ("@figure\n", "a.gm:3:"),
+                  ("@figure\n:::\n@gallery.empty\n:::\n", "a.gm:5:"),
+                  ("@figure\n:::\n@gallery.draw 7\n\n@gallery.draw 8\n:::\n", "a.gm:7:"),
+                  (drawingFigure Nothing "page=1" "7", "a.gm:3:"),
+                  (drawingFigure Nothing "web=\"fallback.svg\"" "7", "a.gm:3:")
+                ]
+          forM_ misplaced $ \(body, location) -> do
+            writeFile (root </> "a.gm") (drawingImport <> body)
+            (code, _, errors) <- golemAt root ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
+            assertEqual errors (ExitFailure 1) code
+            assertBool errors (location `isInfixOf` errors)
+            doesDirectoryExist (root </> "svg") >>= (@?= False),
+      testCase "root ADR 0586 I2, I3, I4: unknown labels, both collision sites and unresolved colors preserve files" $
+        withSystemTempDirectory "golem-figure-svg" $ \root -> do
+          writeFigureProject root
+          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure-0002") "" "7")
+          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "8")
+          createDirectoryIfMissing True (root </> "svg")
+          writeFile (root </> "svg" </> "figure-0002.svg") "previous"
+          let bulk = ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
+              failed args sites = do
+                (code, out, errors) <- golemAt root args
+                assertEqual errors (ExitFailure 1) code
+                out @?= ""
+                forM_ sites $ \site -> assertBool errors (site `isInfixOf` errors)
+                readFile (root </> "svg" </> "figure-0002.svg") >>= (@?= "previous")
+          failed ["svg", "manifest.toml", "--figure", "unknown", "-o", "svg/figure-0002.svg"] ["manifest.toml", "unknown"]
+          failed bulk ["a.gm:4:", "b.gm:3:", "figure-0002.svg"]
+          writeFile (root </> "style.toml") "[color.swatches]\nblack = { rgb = [0, 0, 0] }\n"
+          failed bulk ["a.gm:6:"]
+    ]
+
+writeFigureProject :: FilePath -> IO ()
+writeFigureProject root = do
+  writeFile (root </> "manifest.toml") (manifestWith ["a.gm", "b.gm"])
+  writeFile (root </> "a.gm") "One.\n"
+  writeFile (root </> "b.gm") "Two.\n"
+  writeFile (root </> "gallery.emet") $
+    unlines
+      [ "pub block draw :: Rat -> Layout.Drawing",
+        "draw x = Layout.Drawing 100 60 \"Native alt\" [Layout.Path (Just (Layout.GradientFill (:ink))) Nothing [Layout.MoveTo x 2, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath], Layout.Path Nothing (Just (Layout.Stroke (:black) 0.125)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]",
+        "pub block empty :: Blocks",
+        "empty = []"
+      ]
+  writeFile (root </> "style.toml") $
+    unlines
+      [ "[color.swatches]",
+        "black = { cmyk = [0, 0, 0, 100] }",
+        "white = { cmyk = [0, 0, 0, 0] }",
+        "[gradients.ink]",
+        "kind = \"linear\"",
+        "from = [\"0pt\", \"0pt\"]",
+        "to = [\"100pt\", \"60pt\"]",
+        "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"
+      ]
+
+drawingImport :: String
+drawingImport = "@import gallery.emet * as gallery\n\n"
+
+drawingFigure :: Maybe String -> String -> String -> String
+drawingFigure label args input =
+  maybe "" (\name -> "@label " <> name <> "\n") label
+    <> "@figure width=80mm "
+    <> args
+    <> "\n:::\n@gallery.draw "
+    <> input
+    <> "\n\nCaption.\n:::\n\n"
 
 aozoraTests :: TestTree
 aozoraTests =
