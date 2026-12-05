@@ -315,11 +315,11 @@ run = \case
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
-  Svg file width height entry style output format -> svgRun file width height entry style output format
+  Svg file width height entry stylePath output format -> svgRun file width height entry stylePath output format
 
 svgRun :: FilePath -> Maybe T.Text -> Maybe T.Text -> Maybe T.Text -> Maybe FilePath -> Maybe FilePath -> Format -> IO ExitCode
-svgRun input width height entry style output fmt = do
-  result <- (try (standaloneSvg input width height entry style) :: IO (Either IOException (Either ProjectFailure T.Text)))
+svgRun input width height entry stylePath output fmt = do
+  result <- (try (standaloneSvg input width height entry stylePath) :: IO (Either IOException (Either ProjectFailure T.Text)))
   case result of
     Left problem -> fileFailure input (show problem)
     Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
