@@ -102,7 +102,7 @@ tests =
               ctx
                 { ctxStyle =
                     either (error . show) id $
-                      parseStyle (FileId 9) "[frames.quote]\nx = \"5mm\"\ny = \"8mm\"\nwidth = \"15mm\"\nheight = \"17mm\"\n[masters.first]\n[separators.rule]\n"
+                      parseStyle (FileId 9) "[frames.quote]\nx = \"5mm\"\ny = \"8mm\"\nwidth = \"15mm\"\nheight = \"17mm\"\n[masters.first]\n[separators.rule]\nkind = \"blank\"\nlines = 1\n"
                 }
             sample prefix =
               "@style-def paragraph "
