@@ -21,8 +21,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Length (Unit (Mm))
-import Golem.Project.PathData (Path (..), PathDataError (..), pathUnit, readStylePath, zeroLength)
-import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..), Style (..))
+import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readStylePath, zeroLength)
+import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..), Style (..), gradientRef)
 import Golem.Syntax
 
 {- | Where the diagnostics of a path point: its command, its d, its unit,
@@ -34,12 +34,13 @@ data PathSites = PathSites
     siteData :: !SrcSpan,
     siteUnit :: !SrcSpan,
     siteXFrom :: !SrcSpan,
-    siteStyle :: !SrcSpan
+    siteStyle :: !SrcSpan,
+    siteFill :: !SrcSpan
   }
 
 -- | Every diagnostic of a declared path at one place: the call of the plugin or of Emet.
 declaredSites :: SrcSpan -> PathSites
-declaredSites sp = PathSites sp sp sp sp sp
+declaredSites sp = PathSites sp sp sp sp sp sp
 
 {- | The line style of a path: no @style before it (G02322), the name of
 a @style, or a @style whose name could not be read, whose error is
@@ -55,8 +56,8 @@ subpath of length 0 G02327 for each subpath; any of them leaves the path
 out. A line style [line-styles] does not have is G02321, and the path
 draws no line; no @style is G02322, a warning, as the path draws nothing.
 -}
-checkPath :: Style -> PathSites -> Maybe Text -> Maybe Text -> Maybe Text -> PathStyle -> ([Diagnostic], Maybe PathDef)
-checkPath style sites d unit xFrom lineStyle =
+checkPath :: Style -> PathSites -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe Text -> PathStyle -> ([Diagnostic], Maybe PathDef)
+checkPath style sites d unit xFrom fill lineStyle =
   let unitR = case pathUnit unit of
         Right u -> Right u
         Left _ -> Left (diagnostic "G02326" Error (siteUnit sites) ("@path の unit は mm、pt、Q のどれかです: " <> fromMaybe "" unit))
@@ -76,15 +77,28 @@ checkPath style sites d unit xFrom lineStyle =
             case [i | (i, sub) <- zip [1 :: Int ..] (pathSubPaths p), zeroLength sub] of
               [] -> Right p
               zs -> Left [diagnostic "G02327" Error (siteData sites) ("@path のパスに長さが 0 の部分パスがあります（" <> T.pack (show i) <> " 番目の部分パス）") | i <- zs]
+      fillR = case fill of
+        Nothing -> Right Nothing
+        Just syntax -> case gradientRef syntax of
+          Nothing -> Left (fillError "@path の fill は gradient:<名前> と書きます")
+          Just name -> case Map.lookup name (stGradients style) of
+            Nothing -> Left (fillError ("グラデーションの名前がありません: " <> name))
+            Just _
+              | Right (Path subs) <- pathR,
+                not (all subClosed subs) ->
+                  Left (fillError "グラデーションで塗るパスはすべての部分パスを Z で閉じます")
+            Just gradient -> Right (Just gradient)
+      fillError = diagnostic "G02326" Error (siteFill sites)
       (styleDiags, styleName) = case lineStyle of
+        NoPathStyle | Just _ <- fill -> ([], Nothing)
         NoPathStyle -> ([diagnostic "G02322" Warning (siteCommand sites) "@path に @style が無いので、パスは何も描きません"], Nothing)
         PathStyleUnread -> ([], Nothing)
         PathStyleNamed n
           | Map.member n (stLineStyles style) -> ([], Just n)
           | otherwise -> ([diagnostic "G02321" Error (siteStyle sites) ("[line-styles] にない線のスタイルの名前です: " <> n)], Nothing)
-      diags = either pure (const []) unitR <> either pure (const []) xFromR <> fromLeft [] pathR <> styleDiags
-      row = case (unitR, xFromR, pathR) of
-        (Right _, Right x, Right p) -> Just (PathDef (Just p) x styleName Map.empty [])
+      diags = either pure (const []) unitR <> either pure (const []) xFromR <> fromLeft [] pathR <> either pure (const []) fillR <> styleDiags
+      row = case (unitR, xFromR, pathR, fillR) of
+        (Right _, Right x, Right p, Right gradient) -> Just (PathDef (Just p) x styleName (fill >>= gradientRef) gradient Map.empty [])
         _ -> Nothing
    in (diags, row)
 
@@ -103,7 +117,7 @@ takeDeclared style used0 bs0 =
     blocks acc bs = let (acc', xss) = mapAccumL block acc bs in (acc', concat xss)
     block acc@(used, ds, rows) b@(Block sp lbl lang body) = case body of
       PathBlock (PathDeclared (PathDecl d u x st)) ->
-        let (ds', row) = checkPath style (declaredSites sp) (Just d) (Just u) (Just x) (maybe NoPathStyle PathStyleNamed st)
+        let (ds', row) = checkPath style (declaredSites sp) (Just d) (Just u) (Just x) Nothing (maybe NoPathStyle PathStyleNamed st)
          in case row of
               Just r -> ((used + 1, ds <> ds', Map.insert (used + 1) r rows), [Block sp lbl lang (PathBlock (PathNumber (used + 1)))])
               Nothing -> ((used, ds <> ds', rows), [])

@@ -37,7 +37,7 @@ wrapsBefore = "9f1ab1de6aa0fde04db6145bf9c92b156db5d8a89d359d8e9ecccba631ce52bc"
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 stream :: [P.Mark] -> BS.ByteString
-stream = BL.toStrict . B.toLazyByteString . foldMap (P.markBuilder mempty mempty mempty)
+stream = BL.toStrict . B.toLazyByteString . foldMap (P.markBuilder mempty mempty mempty mempty)
 
 hex :: BS.ByteString -> String
 hex = map (toEnum . fromEnum) . BL.unpack . B.toLazyByteString . B.byteStringHex . sha256

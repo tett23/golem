@@ -3232,7 +3232,7 @@ lines の範囲がファイルの行を外れています
 ほかの誤りは、原因ごとのコードになる。
 未知の種類は [G02117](#g02117)、展開する引数は [G02114](#g02114)、本体は [G02097](#g02097)、引数のない `@manifest` は [G02115](#g02115)、同じキーは [G02077](#g02077)、語と文字列のほかで書いた値か位置引数は [G02116](#g02116) である。
 
-- メッセージ: `@manifest には key=value だけを書きます`、`@style-def には種類（character、paragraph、regex）と名前を書きます`、`@hyphenation-exceptions には言語のタグと一つ以上の語を書きます`
+- メッセージ: `@manifest には key=value だけを書きます`、`@style-def には種類（character、paragraph、regex、gradient）と名前を書きます`、`@hyphenation-exceptions には言語のタグと一つ以上の語を書きます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`）
 - ADR: [docs/adr/0014](adr/0014-in-file-settings.md)、[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)
 
@@ -3255,13 +3255,13 @@ lines の範囲がファイルの行を外れています
 
 ### 意味
 
-同じファイルの中で、同じ種類の同じ名前のスタイルを `@style-def` で二度定義した。
+同じファイルの中で、同じ種類の同じ名前のスタイルまたはグラデーションを `@style-def` で二度定義した。
 二つ目以降の定義は捨てる。
 `style.toml` と組み込みのスタイルと同じ名前は、上書きとして受け付けるので、このコードにならない。
 
-- メッセージ: `同じ名前のスタイルを二度定義しています: <名前>`
+- メッセージ: `同じ名前のスタイルを二度定義しています: <名前>`、`同じ名前のグラデーションを二度定義しています: <名前>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`）
-- ADR: [docs/adr/0014](adr/0014-in-file-settings.md)
+- ADR: [docs/adr/0014](adr/0014-in-file-settings.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
@@ -5109,13 +5109,13 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 
 ### 意味
 
-`@style-def` の種類が `character`、`paragraph`、`regex` のどれでもない（[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)）。
+`@style-def` の種類が `character`、`paragraph`、`regex`、`gradient` のどれでもない（[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)）。
 その定義の全体を捨てる。
 位置は種類の引数である。
 
-- メッセージ: `未知のスタイルの種類です: <種類>。character、paragraph、regex のどれかを書きます`
+- メッセージ: `未知のスタイルの種類です: <種類>。character、paragraph、regex、gradient のどれかを書きます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`）
-- ADR: [docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)
+- ADR: [docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
@@ -5124,7 +5124,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 
 ### 直し方
 
-種類に `character`、`paragraph`、`regex` のどれかを書く。
+種類に `character`、`paragraph`、`regex`、`gradient` のどれかを書く。
 
 ## G02118
 
@@ -7777,15 +7777,15 @@ ruby の other には空でない読みを書きます
 
 ### 意味
 
-`@path` の前に `@style` が無い。
-線のスタイルの無いパスは何も描かないので、書いた入力が出力に表れないことを知らせる。
+`@path` の前に `@style` がなく、`@path` に `fill` が無い。
+線のスタイルも塗りも無いパスは何も描かないので、書いた入力が出力に表れないことを知らせる。
 パスは置き、出力は変えない。
 プラグインと Emet が宣言の形で返したパスが線のスタイルの名前を持たない場合も出る。
 その場合も、メッセージの `@path` と `@style` は、宣言したパスとその線のスタイルの名前を指す。
 
 - メッセージ: `@path に @style が無いので、パスは何も描きません`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
-- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
@@ -7793,7 +7793,7 @@ ruby の other には空でない読みを書きます
 
 ### 直し方
 
-`@path` の直前の行に `@style <線のスタイル>` を書く。
+`@path` の直前の行に `@style <線のスタイル>` を書くか、パスを閉じて `@path` に `fill="gradient:<名前>"` を書く。
 
 ## G02323
 
@@ -7822,20 +7822,20 @@ ruby の other には空でない読みを書きます
 
 ## G02324
 
-@path に書ける引数は d、unit、x-from です
+@path に書ける引数は d、unit、x-from、fill です
 
 - 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
-`@path` に、名前付き引数の `d`、`unit`、`x-from` のほかの引数がある。
+`@path` に、名前付き引数の `d`、`unit`、`x-from`、`fill` のほかの引数がある。
 引数ごとに一つ出し、その引数を捨てる。
 ほかの引数に誤りが無ければ、パスは置く。
 
-- メッセージ: `@path に書ける引数は d、unit、x-from です`
+- メッセージ: `@path に書ける引数は d、unit、x-from、fill です`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
@@ -7844,7 +7844,7 @@ ruby の other には空でない読みを書きます
 
 ### 直し方
 
-その引数を消すか、`d`、`unit`、`x-from` のどれかに直す。
+その引数を消すか、`d`、`unit`、`x-from`、`fill` のどれかに直す。
 
 ## G02325
 
@@ -7875,7 +7875,7 @@ ruby の other には空でない読みを書きます
 
 ## G02326
 
-@path の unit か x-from の値が誤っています
+@path の unit、x-from、fill のいずれかの値が誤っています
 
 - 重大度: エラー
 - 状態: 使用中
@@ -7883,12 +7883,13 @@ ruby の other には空でない読みを書きます
 ### 意味
 
 `@path` の `unit` が `mm`、`pt`、`Q` のどれでもないか、`x-from` が `left`、`inside`、`outside` のどれでもない。
+`fill` が `gradient:<名前>` の形でない場合、名前のグラデーションが見つからない場合、塗るパスに開いた部分パスがある場合も出る。
 プラグインと Emet が宣言の形で返したパスの値が誤っている場合も出る。
 値ごとに一つ出し、そのパスを置かない。
 
-- メッセージ: `@path の unit は mm、pt、Q のどれかです: <値>`、`@path の x-from は left、inside、outside のどれかです: <値>`
+- メッセージ: `@path の unit は mm、pt、Q のどれかです: <値>`、`@path の x-from は left、inside、outside のどれかです: <値>`、`@path の fill は gradient:<名前> と書きます`、`グラデーションの名前がありません: <名前>`、`グラデーションで塗るパスはすべての部分パスを Z で閉じます`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Paths`）
-- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
@@ -7897,7 +7898,8 @@ ruby の other には空でない読みを書きます
 
 ### 直し方
 
-値を、使えるもののどれかに直す。
+使える値を指定する。
+グラデーションで塗るときは、定義された名前を指定し、すべての部分パスを `Z` で閉じる。
 
 ## G02327
 
@@ -8447,12 +8449,15 @@ style.toml の誤りです
 位置は明示した禁止値の位置であり、必須キーが足りなければ親テーブルの位置である。
 `@style-def` の名前と欄の誤りにも出る。
 誤りのある定義は捨てる。
+グラデーションの宣言の値と `[paths]` の `fill` の誤りにも出る。
+`@style-def gradient` では、誤った引数の位置を報告する。
+必須の引数がない場合は行の位置を報告する。 [root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 参考文献のページ別脚注の引用でも、確定した最初の注番号が指定した数の表記の範囲外なら、このコードで PDF の生成を中止する。
 この範囲の誤りは、ほかの参考文献の書式の値の誤りと同じく `style.toml` の先頭で報告する。
 この検査は、PDF の組版（golem-typeset の `Golem.Typeset.Flow.Notes`）で行う。
 
 - メッセージ: `TOML の誤りです: <詳細>`、TOML のスキーマの誤りの文言、または値の検査の文言（`スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: <名前>`、`番号の書式が不正です: <書式>`、`塗り足しには zw を使えません`、`<キー> に使えない値です: <値>（<許す値> のどれか）`、`columns が 2 以上のときは column-gap が要ります`、`space-between は 0 以上です`、`長さの書き方が不正です: <値>（13Q や 20mm のように書きます）`、`長さは文字列で書きます`、`cmyk は 0 から 100 までの整数四つです`、`見出しの段は 1 から 6 のどれかです: <段>`、`見出しの番号の書式の {<k>} は上の階層の番号です。階層 <段> の見出しには書けません: <書式>`、`罫線の <キー> を寸法として読めません: <値>`、`罫線の length は 0 より大きい寸法です`、`罫線の weight には zw を使えません`、`罫線の weight は 0 より大きい寸法です`、`罫線の <キー> は 0 以上の寸法です`、`罫線の style に使えない値です: <値>（<許す値> のどれか）`、`罫線の <キー> には zw を使えません`、`罫線の <キー> は 0 より大きい寸法です`、`罫線の <キー> は style が <線の種類> のときには書けません`、`[notes.rule] には length が要ります`、`[notes] の mark-format が正しくありません（<理由>）: <書式>`、`lines は 1 以上の整数です: <値>`、`罫線の length と end-indent は一緒に書けません`、`罫線には表か false を書きます。true は書けません`、`[notes.rule] には <キー> を書けません。段落スタイルと見出しの罫線だけのキーです`、`段落スタイル <名前> には rule-before と rule-after を書けません`、`段落スタイル table には 0 でない indent、first-line-indent、end-indent を書けません。表のセルは字下げをしません: <キー>`、`[tables] の number には {n} などの差し込みを書きます: <書式>`、`段落スタイル <名前> の罫線の長さが 0 以下です。start-indent と end-indent を狭めてください`、`文字スタイルの wrap-mark は code と based-on で code に行き着く文字スタイルにだけ書けます: <名前>` など）。廃止した欄（`[emphasis]`、`[verse]`、`[sidenotes]` の `font` と `size`）は、書き換え先を示す文言になる。TOML のスキーマの誤りの文言は、`知らないキーです: page.bindng`、`必須のキーがありません: <経路>.<キー>`、`page.binding には文字列を書きます（整数が書かれています）` のように、文言の中に経路を書く。Golem の検査の文言には、`(page.grid.font-size)` のように経路を後ろに添え、経路が空のときは添えない。TOML の誤りの詳細も、`文字列が閉じていません`、`閉じた表にキーを足しています: page` などの日本語の文言である。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤りでは誤った値の位置、TOML の構文の誤りではその誤りの位置である。二つのキーの組み合わせの誤りは、文言が直すよう求めているキーの値の位置（`columns` と `column-gap` では `columns`）に出す。読み込んだ後の検査では、直すべき値の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置、それもなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置はその `@style-def` の行になる
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks`、`Golem.Project.Style.Local`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤りでは誤った値の位置、TOML の構文の誤りではその誤りの位置である。二つのキーの組み合わせの誤りは、文言が直すよう求めているキーの値の位置（`columns` と `column-gap` では `columns`）に出す。読み込んだ後の検査では、直すべき値の位置であり、その値が書かれていなければそのスタイルなどの表の見出しの位置、それもなければ `style.toml` の先頭である。ファイルの中の定義（`@style-def`）は評価（golem-eval の `Golem.Eval.Settings`）が同じ検査をし、位置は原則としてその `@style-def` の行になる
 - ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）。条件を加えた ADR は [golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)、[docs/adr/0006](adr/0006-paragraph-indent.md)、[golem-pdf ADR 0004](golem-pdf/adr/0004-crop-marks-and-bleed.md)、[golem-layout ADR 0008](golem-layout/adr/0008-explicit-hyphens.md)、[golem-layout ADR 0009](golem-layout/adr/0009-ruby-placement.md)、[golem-driver ADR 0009](golem-driver/adr/0009-pdf-toc-page-numbers.md)、[golem-driver ADR 0010](golem-driver/adr/0010-caption-style.md)、[golem-driver ADR 0011](golem-driver/adr/0011-sidenote-font.md)、[docs/adr/0014](adr/0014-in-file-settings.md)、[golem-driver ADR 0021](golem-driver/adr/0021-hidden-folios.md)、[golem-driver ADR 0024](golem-driver/adr/0024-rule-spec-and-footnote-separator.md)、[golem-driver ADR 0028](golem-driver/adr/0028-rule-colour-and-style.md)、[golem-driver ADR 0025](golem-driver/adr/0025-note-mark-size-and-format.md)、[golem-driver ADR 0032](golem-driver/adr/0032-default-heading-styles.md)、[golem-driver ADR 0043](golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md)、[docs/adr/0118](adr/0118-ref-page-numerals-in-vertical-text.md)（`[numbers]` の `ref-page`）、[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)（`caption` と `sidenote` の字下げを外した）、[ADR 0188](adr/0188-headings-beyond-level-3.md)（`[headings.N]` の階層と見出しの番号の書式の `{k}`）、[ADR 0375](adr/0375-printings-format.md)（`[printings]` の `format`）、[ADR 0373](adr/0373-heading-block-alignment.md)（`[headings.N]` の `block-align`）である。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が TOML の誤りの文言を日本語にした。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
 
 ### 主な原因
@@ -11768,23 +11773,25 @@ title-format を書式として読めません
 
 ### 意味
 
-`[masters.<名前>]` の `paths` に挙げたパスが `line-style` を持たない。
-線のスタイルの無いパスは何も描かないので、書いた設定が出力に表れないことを知らせる。
+`[masters.<名前>]` の `paths` に挙げたパスが `line-style` も `fill` も持たない。
+線のスタイルも塗りも無いパスは何も描かないので、書いた設定が出力に表れないことを知らせる。
 マスターページと名前ごとに一つ出す。
 出力は変えない。
 位置は `paths` の値である。
 
 - メッセージ: `マスター <マスター> の paths のパスに line-style がなく、何も描きません: <名前>`
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Style.Checks.pathStyleWarnings`、golem-evaluate の `Golem.Evaluate` が出す）
-- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)
+- ADR: [root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)、[root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
 
 ### 主な原因
 
-- `[paths.<名前>]` に `line-style` を書き忘れた。
+- `[paths.<名前>]` に描画の指定を書き忘れた。
 
 ### 直し方
 
-`[paths.<名前>]` に `line-style = "<線のスタイル>"` を書くか、マスターページの `paths` から名前を消す。
+`[paths.<名前>]` に `line-style = "<線のスタイル>"` を書く。
+閉じたパスは `fill = "gradient:<名前>"` で塗ることもできる。
+パスを描かない場合は、マスターページの `paths` から名前を消す。
 
 ## G03314
 

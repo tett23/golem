@@ -18,6 +18,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
+import Data.Foldable (toList)
 import Data.List (groupBy, mapAccumL, nub, nubBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -58,7 +59,7 @@ import Golem.Project.Feature
   )
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
@@ -72,7 +73,7 @@ import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
-import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
+import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
@@ -522,7 +523,7 @@ data DrawEnv = DrawEnv
     -- | the number of the pages of the book (root ADR 0492)
     dePageCount :: Int,
     -- | the paths of the manuscript on each page, in the order of the book (root ADR 0525)
-    deManuscriptPaths :: Map Int [LS.Shape],
+    deManuscriptPaths :: Map Int [(LS.Shape, Maybe GradientDef)],
     -- | the image XObject of each PNG and JPEG image of the frames, by file and page (root ADR 0527)
     deFrameImageRefs :: Map (Text, Int) P.ImageRef
   }
@@ -1969,19 +1970,29 @@ drawPage env clip ps named bodyFrame = case ps of
         {- the paths of the master page, in the order of its paths (root ADR
         0525), first on the page -}
         style = piStyle inp
+        masterPaths =
+          [ (shape, pdGradient pd)
+          | Just (m, _) <- [named],
+            Just md <- [Map.lookup m (stMasters style)],
+            name <- mdPaths md,
+            Just pd <- [Map.lookup name (stPaths style)],
+            Just shape <- [LS.pathShape style pd]
+          ]
+        -- then those of @path, in the order of the book (root ADR 0525)
+        paths = if coveredPage then [] else masterPaths <> Map.findWithDefault [] n (deManuscriptPaths env)
         pathsDrawn =
-          drawnOn
-            n
-            [ ("パス", shape)
-            | not coveredPage,
-              Just (m, _) <- [named],
-              Just md <- [Map.lookup m (stMasters style)],
-              name <- mdPaths md,
-              Just pd <- [Map.lookup name (stPaths style)],
-              Just shape <- [LS.pathShape style pd]
-            ]
-            -- then those of @path, in the order of the book (root ADR 0525)
-            <> drawnOn n [("パス", shape) | not coveredPage, shape <- Map.findWithDefault [] n (deManuscriptPaths env)]
+          [ (shape, fill, outline)
+          | (shape, gradient) <- paths,
+            let mirror = mirroredOn n (LS.shXFrom shape)
+                fill = maybe [] (pathFillMarks (pgPageSize geom) mirror (stSwatches style) shape) gradient
+                outline = shapeMarks (pgPageSize geom) mirror (shapeSwatch shape) shape
+          ]
+        -- paths are artifacts of layout, as rules are (docs/adr ADR 0183)
+        pathMarks = concat [fill <> maybe [] sdMarks outline | (_, fill, outline) <- pathsDrawn]
+        pathContent = [P.Artifact P.Layout pathMarks | not (null pathMarks)]
+        pathSwatches =
+          [P.Swatch c m y k | (_, Just gradient) <- paths, (_, name) <- toList (gradientStops gradient), Just (Swatch (c, m, y, k)) <- [Map.lookup name (stSwatches style)]]
+            <> [sw | (sh, _, Just _) <- pathsDrawn, Just sw <- [shapeSwatch sh]]
         -- the border of a text frame placed on page k, as drawn on k (root ADR 0525)
         borderOf k f =
           listToMaybe
@@ -2057,8 +2068,6 @@ drawPage env clip ps named bodyFrame = case ps of
         frameImageMark i = case fiContent i of
           P.RasterFigure _ -> (`P.Image` fiRect i) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
           _ -> (`P.Form` fiRect i) <$> Map.lookup (fiKey i) (deFormRefs env)
-        -- paths are artifacts of layout, as rules are (docs/adr ADR 0183)
-        artifactOf ds = [P.Artifact P.Layout (concat [sdMarks d | (_, _, d) <- ds]) | not (null ds)]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
@@ -2080,7 +2089,7 @@ drawPage env clip ps named bodyFrame = case ps of
      in PageDrawn
           { -- the paths, the frames, the body, the figures and the rules, the hidden folio (root ADR 0533)
             pdContent =
-              artifactOf pathsDrawn
+              pathContent
                 <> concatMap frameContent frames
                 <> backs
                 <> concatMap (fst . snd) afterFrames
@@ -2091,11 +2100,11 @@ drawPage env clip ps named bodyFrame = case ps of
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
-            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [(k, sdBounds d, sdThinnest d, V.RuleInPage) | (k, _, d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
+            pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [("パス", sdBounds d, sdThinnest d, V.RuleInPage) | (_, _, Just d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> [sw | (_, sh, _) <- pathsDrawn, Just sw <- [shapeSwatch sh]] <> [sw | b <- borders, Just sw <- [bdSwatch b]],
+            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> pathSwatches <> [sw | b <- borders, Just sw <- [bdSwatch b]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts],
             pdFrameImages = frameImagesOn
           }

@@ -7,6 +7,8 @@ module Golem.Project.Style.Local
     charStyleKeys,
     paraStyleKeys,
     regexStyleKeys,
+    gradientStyleKeys,
+    localGradientDef,
     localStyleDef,
     localStyleDefWithValues,
     anonymousParaDef,
@@ -35,6 +37,7 @@ import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
 import Golem.Project.TomlMessage (schemaMessage)
 import Golem.Project.TomlSchema
+import Numeric (readFloat, readSigned)
 import Toml.Schema
 import Prelude hiding (fail)
 
@@ -48,12 +51,14 @@ data LocalStyles = LocalStyles
     -- | the regex styles of @style-def regex by paragraph style, in the order written (docs/adr ADR 0015)
     lsRegexStyles :: !(Map Text [RegexStyleDef]),
     -- | the hyphenation exceptions of @hyphenation-exceptions by language tag (docs/adr ADR 0272)
-    lsHyphenationExceptions :: !(Map Text [Text])
+    lsHyphenationExceptions :: !(Map Text [Text]),
+    -- | Complete local declarations that can shadow a project gradient (root ADR 0576).
+    lsGradients :: !(Map Text GradientDef)
   }
   deriving stock (Eq, Show)
 
 noLocalStyles :: LocalStyles
-noLocalStyles = LocalStyles Map.empty Map.empty Map.empty Map.empty
+noLocalStyles = LocalStyles Map.empty Map.empty Map.empty Map.empty Map.empty
 
 -- | The kind of a style @style-def defines.
 data StyleKind = CharacterKind | ParagraphKind
@@ -70,6 +75,39 @@ charStyleKeys = scalarKeys charStyleNode <> ["features", "underline", "strikethr
 -- border-sides, an array too, is one string of sides separated by commas (docs/adr/0271), and so are shrink-order and stretch-order, a stage of a name each (docs/adr/0278)
 paraStyleKeys = scalarKeys paraStyleNode <> ["features", "border-sides", "shrink-order", "stretch-order"]
 regexStyleKeys = scalarKeys regexStyleNode
+
+gradientStyleKeys :: [Text]
+gradientStyleKeys = map fst gradientFields
+
+{- | Expand the comma-separated arguments into the same shape as style.toml.
+Each error carries the written key, if it can be identified.
+-}
+localGradientDef :: [(Text, LocalValue)] -> Either [(Text, Text)] GradientDef
+localGradientDef kvs = do
+  fields <- traverse field kvs
+  case runMatcher (fromValue (Table (table fields))) of
+    Failure es -> Left (map message es)
+    Success [] gradient -> Right gradient
+    Success ws _ -> Left (map message ws)
+  where
+    field (key, value)
+      | key `elem` ["from", "to", "center"] = Right (key, List (map Text (parts value)))
+      | key == "stops" = do
+          stops <- traverse stop (parts value)
+          pure (key, List stops)
+      | otherwise = Right (key, Text (raw value))
+    stop t = case T.splitOn ":" t of
+      [position, color]
+        | [(value, "")] <- readSigned readFloat (T.unpack (T.strip position)),
+          not (T.null (T.strip color)) ->
+            Right (Table (table [("at", Double value), ("color", Text (T.strip color))]))
+      _ -> Left [("stops", "停止点は 0:色名,1:色名 のように書きます")]
+    parts = map T.strip . T.splitOn "," . raw
+    raw = \case
+      LocalString t -> t
+      LocalWord t -> t
+    message (MatchMessage _ path msg) =
+      (case path of ScopeKey k : _ -> k; _ -> "", schemaMessage path msg)
 
 {- | The keys of one @style-def as a TOML table, read with the 'FromValue'
 of style.toml: a string is a string, the words true and false are

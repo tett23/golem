@@ -11,10 +11,12 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
+import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginBlockCommand (..), PluginHook (..), noPlugins)
+import Golem.Parser (parseAst)
 import Golem.Project.PathData (Path, pathUnit, readStylePath)
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Types (FrameXFrom (..), PathDef (..))
+import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), PathDef (..), Style (..))
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -46,10 +48,39 @@ tests :: TestTree
 tests =
   testGroup
     "paths of the manuscript (root ADR 0525)"
-    [ testCase "root ADR 0525 I8: @path leaves its number in the semantic IR and its coordinates in the table of the file" $ do
+    [ testCase "root ADR 0576 I5: a local name wins for two references and stays in its file" $ do
+        let styleSource =
+              "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
+                <> "[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"
+                <> "stops = [{ at = 0, color = \"red\" }, { at = 1, color = \"blue\" }]\n"
+                <> "[paths.banner]\npath = \"M 0 0 L 20 0 L 20 20 Z\"\nfill = \"gradient:dusk\"\n"
+            style = either (error . show) id (parseStyle (FileId 9) styleSource)
+            context = ctx {ctxStyle = style}
+            definition = "@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\"\n"
+            filled = "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:dusk\"\n"
+            resolved = map pdGradient . Map.elems . erPaths
+            pathGradient = pdGradient =<< Map.lookup "banner" (stPaths style)
+            (ds, a) = evalSource context (definition <> "\n" <> filled <> filled)
+            (fileB, _, parseB) = parseAst (FileId 2) filled
+            b = evalFile context fileB
+        ds @?= []
+        (parseB <> erDiagnostics b) @?= []
+        resultBodies a @?= [PathBlock (PathNumber 1), PathBlock (PathNumber 2)]
+        case resolved a of
+          [Just first@RadialGradient {}, Just second] -> first @?= second
+          other -> assertFailure ("file-local radial gradient was not used twice: " <> show other)
+        case resolved b of
+          [Just global@LinearGradient {}] -> pathGradient @?= Just global
+          other -> assertFailure ("project linear gradient was not used: " <> show other)
+        let invalid = "@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=0pt stops=\"0:red, 1:blue\"\n"
+        codes context (definition <> definition <> "\n" <> filled) @?= ["G02053"]
+        codes context (invalid <> definition <> "\n" <> filled) @?= ["G03006", "G02053"]
+        codes context "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:missing\"\n" @?= ["G02326"]
+        codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"],
+      testCase "root ADR 0525 I8: @path leaves its number in the semantic IR and its coordinates in the table of the file" $ do
         let r = evalResult ctx "@style rule\n@path d=\"M 20 40 L 190 40\"\n"
         resultBodies r @?= [PathBlock (PathNumber 1)]
-        erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule") Map.empty [])]
+        erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule") Nothing Nothing Map.empty [])]
         (pdPath <$> Map.lookup 1 (erPaths r)) /= Just Nothing @? "the table holds the coordinates",
       testCase "root ADR 0525 I8: the CBOR of the semantic IR of a chapter with @path has no coordinates of it" $ do
         let r = evalResult ctx "本文。\n\n@style rule\n@path d=\"M 123.25 456.5 L 190 40\"\n"

@@ -125,7 +125,18 @@ pdfScreenTests :: TestTree
 pdfScreenTests =
   testGroup
     "the PDF for the screen (root ADR 0431, root ADR 0445)"
-    [ testCase "root ADR 0431 I1, I5: a book with an intent: the PDF for print is PDF/X-4, the PDF for the screen 1.7 without an output intent, with the same pages and characters" $ do
+    [ testCase "root ADR 0576 I2: native gradients use CMYK in print and ICCBased sRGB on screen" $ do
+        let st = accentStyle horizontalStyle <> "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n"
+            source =
+              "@style-def gradient shade kind=linear from=\"20mm,20mm\" to=\"80mm,20mm\" stops=\"0:paper,0.5:accent,1:paper\"\n\nBody.\n\n"
+                <> "@path d=\"M 20 20 L 80 20 L 80 50 L 20 50 Z\" fill=\"gradient:shade\"\n"
+        o <- buildTargets both "" st source []
+        pdf <- printOf o
+        screen <- screenOf o
+        assertBool "the print shading uses process components" (all (has pdf) ["/ColorSpace /DeviceCMYK", "/Bounds [0.5]", "/C1 [0.15 0.3 0.45 0.6]"])
+        assertBool "the screen shading uses an embedded RGB profile" (all (has screen) ["/ColorSpace [/ICCBased", "/Bounds [0.5]", "/FunctionType 3"])
+        assertBool "the CMYK components do not reach the screen shading" (not (has screen "/ColorSpace /DeviceCMYK")),
+      testCase "root ADR 0431 I1, I5: a book with an intent: the PDF for print is PDF/X-4, the PDF for the screen 1.7 without an output intent, with the same pages and characters" $ do
         o <- buildTargets both "" intentStyle "# 章\n\n本文の文字。\n\n二つめの段落。\n" [("x.icc", "fake profile")]
         pdf <- printOf o
         screen <- screenOf o
@@ -381,7 +392,19 @@ grayPng8 rows = BS.toStrict (J.encodePng (J.generateImage (\x y -> rows !! y !! 
 
 figureTests :: [TestTree]
 figureTests =
-  [ testCase "root ADR 0445 I1: a PDF figure in the colour of the swatch is the same DeviceCMYK in the PDF for print and the PDF for the screen" $ do
+  [ testCase "root ADR 0576 I2: figure recoloring keeps the shading in PDF and HTML" $ do
+      let svg =
+            "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><defs>"
+              <> "<linearGradient id='wash' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='10' y2='0'>"
+              <> "<stop offset='0' stop-color='#000000'/><stop offset='0.5' stop-color='#808080'/><stop offset='1' stop-color='#ffffff'/>"
+              <> "</linearGradient></defs><path d='M 1 1 L 9 9 L 1 9 Z' fill='url(#wash)'/></svg>"
+      (pdf, screen, html) <- figureBuild "@figure images/f.svg alt=Gradient\n" [("images/f.svg", svg)]
+      assertBool "the print gradient uses process colour" (all (has pdf) ["/ShadingType 2", "/ColorSpace /DeviceCMYK", "/Bounds [0.5]"])
+      assertBool "the screen gradient uses the ICCBased colour space" (all (has screen) ["/ShadingType 2", "/ColorSpace [/ICCBased"])
+      htmlSvg <- maybe (assertFailure "no HTML SVG") pure (Map.lookup "build/html/images/f.svg" html)
+      assertBool "the HTML gradient keeps a fill reference" (all (has htmlSvg) ["<linearGradient", "fill=\"url(#"])
+      svgColors htmlSvg @?= [(255, 0, 0), (255, 128, 128), (255, 255, 255)],
+    testCase "root ADR 0445 I1: a PDF figure in the colour of the swatch is the same DeviceCMYK in the PDF for print and the PDF for the screen" $ do
       (pdf, screen, _) <- figureBuild "@figure images/f.pdf web=images/f.png alt=\"t\"\n" [("images/f.pdf", grayPdf), ("images/f.png", grayPng8 [[0, 255]])]
       let printed = formObjects pdf
       assertBool "a Form" (not (null printed))

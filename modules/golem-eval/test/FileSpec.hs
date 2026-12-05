@@ -1311,9 +1311,9 @@ settingsTests =
         codesS "@manifest title=x\n  a\n" @?= ["G02097"],
       testCase "the positions and messages of the codes of @style-def and @manifest (docs/adr ADR 0132)" $ do
         let at src = let (_, ds, _) = runS sctx src in [(diagCodeText d, spanStart (diagSpan d), diagMessage d) | d <- ds]
-        at "@style-def table a\n" @?= [("G02117", 11, "未知のスタイルの種類です: table。character、paragraph、regex のどれかを書きます")]
-        at "@style-def paragraph a b\n" @?= [("G02052", 23, "@style-def には種類（character、paragraph、regex）と名前を書きます")]
-        at "@style-def paragraph\n" @?= [("G02052", 0, "@style-def には種類（character、paragraph、regex）と名前を書きます")]
+        at "@style-def table a\n" @?= [("G02117", 11, "未知のスタイルの種類です: table。character、paragraph、regex、gradient のどれかを書きます")]
+        at "@style-def paragraph a b\n" @?= [("G02052", 23, "@style-def には種類（character、paragraph、regex、gradient）と名前を書きます")]
+        at "@style-def paragraph\n" @?= [("G02052", 0, "@style-def には種類（character、paragraph、regex、gradient）と名前を書きます")]
         at "@manifest\n" @?= [("G02115", 0, "@manifest には key=value を一つ以上書きます")]
         at "@manifest title=[= \"x\"]\n" @?= [("G02116", 10, "値は語か文字列で書きます")]
         at "@manifest title=x title=x\n" @?= [("G02077", 18, "同じキーを二度書いています: title")]

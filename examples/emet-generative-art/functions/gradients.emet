@@ -1,0 +1,155 @@
+-- Each plate uses document-space paint, so marks from the same field share a gradient.
+pub fn gradientPiece :: Int -> String
+gradientPiece index
+  | index == 1 = plate "#F8F7F3" (linear "ink" 50 80 550 610 "#0E0F10" "#8A8C8F" "#1E2022") (draw contour (List.range 0 53))
+  | index == 2 = plate "#101A29" (radial "ink" 250 250 360 "#FFF0AA" "#E16A4C" "#6C255B") (draw crescent (List.range 0 14))
+  | index == 3 = plate "#F5EADC" (linear "ink" 130 155 520 555 "#E9AD59" "#BC3F51" "#39244F") (draw stratum (List.range 0 13))
+  | index == 4 = plate "#0D1520" (radial "ink" 210 225 420 "#A8FFE8" "#28869A" "#24365E") (draw lantern (List.range 0 32))
+  | index == 5 = plate "#E5EBDD" (linear "ink" 55 620 540 70 "#212E45" "#4D8078" "#E4C880") (draw shutter (List.range 0 33))
+  | index == 6 = plate "#F7E4CA" (radial "ink" 290 300 320 "#FFF3A0" "#D7633D" "#842E47") (draw petal (List.range 0 25))
+  | index == 7 = plate "#171326" (linear "ink" 60 500 565 200 "#4D3A86" "#B774A6" "#F5C499") (draw prism (List.range 0 24))
+  | index == 8 = plate "#F2EAE8" (linear "ink" 270 95 440 625 "#1A2134" "#527787" "#BBA7C3") (draw glissade (List.range 0 51))
+  | index == 9 = plate "#0D2326" (radial "ink" 225 225 460 "#DDEDA4" "#6DA97D" "#146075") (draw seeds (List.range 0 175))
+  | otherwise = plate "#EFEEE8" (linear "ink" 115 145 510 545 "#E8B973" "#54769B" "#263A62") (draw weave (List.range 0 24))
+
+num :: Int -> String
+num = String.fromInt
+
+xy :: Int -> Int -> String
+xy x y = num x ++ " " ++ num y ++ " "
+
+attrInt :: String -> Int -> String
+attrInt name n = " " ++ name ++ "='" ++ num n ++ "'"
+
+draw :: (Int -> String) -> List Int -> String
+draw f indexes = String.join "" (List.map f indexes)
+
+stops :: String -> String -> String -> String
+stops light middle dark =
+  "<stop offset='0' stop-color='" ++ light ++ "'/><stop offset='0.5' stop-color='" ++ middle
+    ++ "'/><stop offset='1' stop-color='" ++ dark ++ "'/>"
+
+linear :: String -> Int -> Int -> Int -> Int -> String -> String -> String -> String
+linear name x1 y1 x2 y2 light middle dark =
+  "<linearGradient id='" ++ name ++ "' gradientUnits='userSpaceOnUse'" ++ attrInt "x1" x1
+    ++ attrInt "y1" y1 ++ attrInt "x2" x2 ++ attrInt "y2" y2 ++ ">"
+    ++ stops light middle dark ++ "</linearGradient>"
+
+radial :: String -> Int -> Int -> Int -> String -> String -> String -> String
+radial name x y radius light middle dark =
+  "<radialGradient id='" ++ name ++ "' gradientUnits='userSpaceOnUse'" ++ attrInt "cx" x
+    ++ attrInt "cy" y ++ attrInt "r" radius ++ ">" ++ stops light middle dark ++ "</radialGradient>"
+
+plate :: String -> String -> String -> String
+plate background definition content =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 690'><defs>" ++ definition
+    ++ "</defs><path fill='" ++ background ++ "' d='M0 0H600V690H0Z'/>" ++ content ++ "</svg>"
+
+ink :: String -> String
+ink path = "<path fill='url(#ink)' d='" ++ path ++ " Z'/>"
+
+turn :: Int -> String -> String
+turn angle content = "<g transform='rotate(" ++ xy angle 300 ++ "345)'>" ++ content ++ "</g>"
+
+-- Thin, closed Bézier ribbons print as continuous lines in grayscale.
+contour :: Int -> String
+contour n =
+  ink ("M " ++ xy 56 (a n) ++ "C " ++ xy 227 ((a n) - 152) ++ xy (385 - (k n)) ((b n) + 140)
+    ++ xy 544 (b n) ++ "v 1 C " ++ xy (385 - (k n)) ((b n) + 141) ++ xy 227 ((a n) - 151) ++ xy 56 ((a n) + 1))
+  where {
+    a n = 133 + 8 * n
+    b n = 528 - 7 * n
+    k n = div n 3
+  }
+
+-- Open crescents from concentric pairs of cubic edges.
+crescent :: Int -> String
+crescent n =
+  turn (n * 11) (ink ("M " ++ xy (x n) 345 ++ "C " ++ xy (x n) (y n) ++ xy ((x n) + (w n)) (y n)
+    ++ xy ((x n) + (w n)) 345 ++ "C " ++ xy ((x n) + (w n) - (z n)) ((y n) + 10)
+    ++ xy ((x n) + (z n)) ((y n) + 10) ++ xy (x n) 345))
+  where {
+    r n = 50 + 13 * n
+    x n = 300 - (r n)
+    y n = 345 - (r n)
+    w n = 2 * (r n)
+    z n = 8 + n % 4
+  }
+
+stratum :: Int -> String
+stratum n =
+  ink ("M " ++ xy 64 (y n) ++ "C " ++ xy 206 ((y n) - (bend n)) ++ xy 355 ((y n) + (bend n))
+    ++ xy 536 ((y n) - 34) ++ "v 13 C " ++ xy 355 ((y n) + (bend n) + 13) ++ xy 206 ((y n) - (bend n) + 13) ++ xy 64 ((y n) + 13))
+  where {
+    y n = 145 + 28 * n
+    bend n = 22 + (n * 71) % 62
+  }
+
+lantern :: Int -> String
+lantern n =
+  turn (n * 23) (ink ("M " ++ xy 300 (y n) ++ "Q " ++ xy (300 + div (r n) 5) ((y n) + 35)
+    ++ xy 300 ((y n) + 69) ++ "Q " ++ xy (300 - div (r n) 5) ((y n) + 35) ++ xy 300 (y n)))
+  where {
+    r n = 93 + (n * 63) % 175
+    y n = 345 - (r n)
+  }
+
+shutter :: Int -> String
+shutter n =
+  ink ("M " ++ xy (x n) (crest n) ++ "l 8 -12 v " ++ num ((base n) - (crest n)) ++ " l -8 12")
+  where {
+    x n = 55 + 15 * n
+    crest n = 146 + div ((n - 14) * (n - 14)) 4
+    base n = 551 - div ((n - 19) * (n - 19)) 4
+  }
+
+petal :: Int -> String
+petal n =
+  turn (n * 67) (ink ("M 300 330 Q " ++ xy (300 - (width n)) 263 ++ xy 300 (tip n)
+    ++ "Q " ++ xy (300 + (width n)) 265 ++ "300 330"))
+  where {
+    tip n = 75 + (n * 41) % 125
+    width n = 45 + (n * 31) % 64
+  }
+
+prism :: Int -> String
+prism n =
+  ink ("M " ++ xy (x n) ((y n) + (tilt n)) ++ "l 37 -" ++ num (tilt n) ++ " 46 15 -37 " ++ num (tilt n) ++ "Z M "
+    ++ xy (x n) ((y n) + (tilt n) + 5) ++ "l 42 15 v 28 l -42 -15")
+  where {
+    x n = 57 + 96 * (n % 5)
+    y n = 107 + 101 * div n 5
+    tilt n = 12 + (n * 37) % 44
+  }
+
+glissade :: Int -> String
+glissade n =
+  ink ("M " ++ xy (x n) (top n) ++ "Q " ++ xy ((x n) - 113) 354 ++ xy (x n) (bottom n) ++ "h 2 Q "
+    ++ xy ((x n) - 109) 351 ++ xy ((x n) + 2) (top n))
+  where {
+    x n = 71 + 9 * n
+    top n = 182 - div ((n - 25) * (n - 25)) 8
+    bottom n = 607 - (n * 47) % 105
+  }
+
+seeds :: Int -> String
+seeds n =
+  turn (n * 137) (ink ("M " ++ xy (x n) ((y n) - (d n)) ++ "q " ++ xy (3 * (d n)) (d n) ++ xy 0 (4 * (d n))
+    ++ "q " ++ xy (-3 * (d n)) (-3 * (d n)) ++ xy 0 (-4 * (d n))))
+  where {
+    r n = 36 + div (5 * n) 4
+    x n = 299 + ((n * 71) % 17) - 8
+    y n = 345 - (r n)
+    d n = 2 + div n 43
+  }
+
+weave :: Int -> String
+weave n =
+  ink ("M " ++ xy (x n) (y n) ++ "l " ++ xy (fold n) 102 ++ "v 249 l " ++ xy (-(fold n)) (-102)
+    ++ "V " ++ num (y n) ++ " Z M " ++ xy ((x n) + 5) ((y n) + 32) ++ "v 202 l " ++ xy ((fold n) - 10) 88
+    ++ "v -202")
+  where {
+    x n = 66 + 19 * n
+    y n = 112 + (n * 67) % 111
+    fold n = 24 + (n * 31) % 61
+  }

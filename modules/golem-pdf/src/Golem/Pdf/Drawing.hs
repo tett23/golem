@@ -1,7 +1,7 @@
 {- | Drawings of SVG figures in PDF operators (golem-pdf ADR 0009): paths
 with their fill and stroke, and groups with a matrix and a clip. Colours
-are sRGB, written in the ICCBased colour space GolemSRGB; there is no
-text, transparency, pattern or shading. Coordinates and matrices are
+are sRGB, written in the ICCBased colour space GolemSRGB. Gradients use
+clipped shadings. There is no text or transparency. Coordinates and matrices are
 rounded to 1/65536 when they are written.
 -}
 module Golem.Pdf.Drawing
@@ -12,17 +12,21 @@ module Golem.Pdf.Drawing
     PathSeg (..),
     drawingContent,
     drawingContentForRecoloring,
+    drawingGradients,
   )
 where
 
 import Data.ByteString (ByteString)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text.Encoding qualified as TE
 import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
+import Golem.Pdf.Gradient
 import Golem.Pdf.Number (showRationalDigits)
 
 -- | A drawing: its width and height, and what it draws, y downwards from the top left.
@@ -36,6 +40,7 @@ data Drawing = Drawing
 
 data DrawItem
   = DrawPath !PathPaint ![PathSeg]
+  | DrawGradient !FillRule !GradientGeometry ![(Rational, Rgb8)] ![PathSeg]
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
   deriving stock (Eq, Show)
@@ -90,12 +95,21 @@ The ordinary writer retains its historical precision and byte output.
 drawingContentForRecoloring :: Drawing -> ByteString
 drawingContentForRecoloring = drawingContentWithPrecision 12
 
+drawingGradients :: Drawing -> Map Gradient Int
+drawingGradients = gradientNames . concatMap gradients . drItems
+  where
+    gradients = \case
+      DrawGradient _ geometry stops _ -> [Gradient geometry (RgbGradient stops)]
+      DrawPath {} -> []
+      DrawGroup _ _ inner -> concatMap gradients inner
+
 drawingContentWithPrecision :: Int -> Drawing -> ByteString
-drawingContentWithPrecision digits (Drawing (_, h) items _) =
+drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
   BL.toStrict (B.toLazyByteString ("1 0 0 -1 0 " <> fixed h <> " cm\n/GolemSRGB cs /GolemSRGB CS\n" <> mconcat (map item items)))
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
+    names = drawingGradients drawing
     point (x, y) = fixed x <> sp <> fixed y
     item = \case
       DrawGroup m clip inner ->
@@ -107,6 +121,8 @@ drawingContentWithPrecision digits (Drawing (_, h) items _) =
           <> mconcat (map item inner)
           <> "Q"
           <> nl
+      DrawGradient rule geometry stops segs ->
+        shadeClipped rule (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (RgbGradient stops))
       DrawPath p segs ->
         let rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
             fill = maybe mempty (\c -> rgb c <> " sc" <> nl) (ppFill p)

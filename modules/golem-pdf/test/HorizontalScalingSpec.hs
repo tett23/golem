@@ -74,7 +74,7 @@ size = 10 * 65536
 
 -- | The operators of the marks, as the product writes them in a page stream (root ADR 0495 I3).
 stream :: [Mark] -> ByteString
-stream = BL.toStrict . B.toLazyByteString . foldMap (markBuilder (Map.fromList [(font, 1)]) Map.empty Map.empty)
+stream = BL.toStrict . B.toLazyByteString . foldMap (markBuilder (Map.fromList [(font, 1)]) Map.empty Map.empty Map.empty)
 
 -- | Each glyph a mark draws, with the scaling it is drawn with, in order.
 expected :: Mark -> [(GlyphId, Rational)]
@@ -232,7 +232,7 @@ tests =
       testCase "I2: a form after a scaled run of 985 is drawn with the scaling of the page" $
         [d | d@(DrawnForm _) <- rDrawn (readStream 1000 (stream [scaled 985, Form (FormRef 1) (Rect 0 0 65536 65536)]))] @?= [DrawnForm 1000],
       testCase "I1: a scaled run of 985 and a glyph run in separate tagged pieces" $ do
-        let (cs, _) = pageStream (Map.fromList [(font, 1)]) Map.empty Map.empty (const "P") [Tagged (LeafId [0]) [scaled 985], Tagged (LeafId [1]) [GlyphRun font size [(1, 0, 0)]]]
+        let (cs, _) = pageStream (Map.fromList [(font, 1)]) Map.empty Map.empty (const "P") Map.empty [Tagged (LeafId [0]) [scaled 985], Tagged (LeafId [1]) [GlyphRun font size [(1, 0, 0)]]]
         [tz | DrawnGlyph _ tz <- rDrawn (readStream 1000 cs)] @?= [985, 1000],
       testCase "I1, I2: a scaled run of 1000 is drawn and left at 100" $ do
         scalings [scaled 1000, plainRun] @?= [1000, 1000]

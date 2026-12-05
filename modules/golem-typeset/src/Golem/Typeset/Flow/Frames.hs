@@ -48,7 +48,7 @@ import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -164,14 +164,15 @@ placedPage inp layout fid sp =
 
 {- | The paths of the manuscript by page (root ADR 0525): the shape of
 each path block in the order of the book, from the row of the table of
-the shapes of its file, its line style looked up in [line-styles]; put
-on its page as a @frame is ('placedPage').
+the shapes of its file, its line style looked up in [line-styles], and
+its resolved fill (root ADR 0576); put on its page as a @frame is
+('placedPage').
 -}
-layoutPaths :: PdfInput -> PdfLayout -> Map Int [Shape]
+layoutPaths :: PdfInput -> PdfLayout -> Map Int [(Shape, Maybe GradientDef)]
 layoutPaths inp layout =
   Map.fromListWith
     (flip (<>))
-    [ (n, [shape])
+    [ (n, [(shape, pdGradient pd)])
     | Document fid docBlocks <- bookDocs (piBook inp),
       Block sp _ _ (PathBlock (PathNumber k)) <- frameBlocksIn docBlocks,
       Just pd <- [Map.lookup fid (piPaths inp) >>= Map.lookup k],

@@ -12,7 +12,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
+import Golem.Project.Style.Local (charStyleKeys, gradientStyleKeys, paraStyleKeys, regexStyleKeys)
 import Golem.Project.Style.Read (lineBreaksValues)
 import Golem.Project.Style.Schema (styleSchema)
 import Golem.Project.Style.Types (Style (..))
@@ -48,6 +48,7 @@ docWith steps leaf = go [] steps
               (["separators", _], "kind", Text' _ "blank") -> [("lines", Integer 1)]
               (["separators", _], "kind", Text' _ "text") -> [("text", Text "x")]
               (["separators", _], "kind", Text' _ "rule") -> []
+              (["gradients", _], "kind", Text' _ "radial") -> required here "center"
               _ -> requiredFor here k
          in Table (table ((k, go (here <> [k]) rest) : [kv | kv@(k', _) <- extras, k' /= k]))
       SName : rest ->
@@ -61,6 +62,8 @@ docWith steps leaf = go [] steps
       | physical && here == ["page", "grid", "position"] = [("top", Text "10mm")]
       | otherwise = required here k
     arraySiblings ["halftones", _, _, "origin"] = [Text "0pt"]
+    arraySiblings ["gradients", _, key] | key `elem` ["from", "to", "center"] = [Text "0pt"]
+    arraySiblings ["gradients", _, "stops"] = [stop 1]
     arraySiblings here = replicate (fromMaybe 1 (bibliographyArrayLength here) - 1) (Text "x")
 
 -- | The keys a table at a path needs besides the key written there.
@@ -93,6 +96,12 @@ required here k = case here of
   ["color", "swatches", _] -> [("cmyk", cmyk)]
   ["halftones", _] -> [("dpi", Integer 300)]
   ["halftones", _, _] -> [("lpi", Integer 30), ("angle", Integer 0)]
+  ["gradients", _] ->
+    [("stops", List [stop 0, stop 1])]
+      <> if k `elem` ["center", "radius"]
+        then [("kind", Text "radial"), ("center", point "0pt"), ("radius", Text "1pt")]
+        else [("kind", Text "linear"), ("from", point "0pt"), ("to", point "1pt")]
+  ["gradients", _, "stops", "[]"] -> [("at", Integer 0), ("color", Text "x")]
   ["separators", _] -> case k of
     "kind" -> [("lines", Integer 1)]
     "lines" -> [("kind", Text "blank")]
@@ -112,6 +121,12 @@ required here k = case here of
     -- a dash or a gap is for the styles of dashes and dots (golem-driver ADR 0028)
     dashed = [("style", Text "dashed") | k `elem` ["dash", "gap"]]
 
+point :: Text -> Value
+point x = List [Text x, Text "0pt"]
+
+stop :: Integer -> Value
+stop offset = Table (table [("at", Integer offset), ("color", Text "x")])
+
 cmyk :: Value
 cmyk = List [Integer 0, Integer 0, Integer 0, Integer 0]
 
@@ -124,6 +139,14 @@ sample here node = case (reverse here, node) of
   (["dpi", _, "halftones"], _) -> Integer 300
   (["origin", _, _, "halftones"], _) -> List [Text "0pt", Text "0pt"]
   (["[]", "origin", _, _, "halftones"], _) -> Text "0pt"
+  (["fill", _, "paths"], _) -> Text "gradient:x"
+  (["stops", _, "gradients"], _) -> List [stop 0, stop 1]
+  (["radius", _, "gradients"], _) -> Text "1pt"
+  (["to", _, "gradients"], _) -> point "1pt"
+  (["[]", "to", _, "gradients"], _) -> Text "1pt"
+  ([k, _, "gradients"], _) | k `elem` ["from", "center"] -> point "0pt"
+  (["[]", k, _, "gradients"], _) | k `elem` ["from", "center"] -> Text "0pt"
+  (["at", "[]", "stops", _, "gradients"], _) -> Integer 0
   (k : "[]" : "rules" : _, _) | k `elem` ["optimum", "minimum", "maximum"] -> Text "四分"
   ("function" : _ : "separators" : _, _) -> Text "separator.emet"
   ("mark-format" : _, _) -> Text "{n}"
@@ -261,7 +284,8 @@ tests =
       testCase "the keys of @style-def are those of the schema, in its order" $ do
         charStyleKeys @?= ["based-on", "font", "size", "color", "synthetic-bold", "synthetic-italic", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "wrap-mark", "no-break", "position", "features", "underline", "strikethrough"]
         paraStyleKeys @?= ["based-on", "font", "size", "line-breaks", "line-number-interval", "line-pitch", "space-between", "number-title-separator", "title-format", "space-before", "space-after", "align", "indent", "first-line-indent", "end-indent", "aki-set", "keep-with-next", "keep-all-lines", "keep-first-lines", "keep-last-lines", "page-break", "line-adjustment", "stretch-limit", "next-style", "initial-style", "opening-indent", "drop-lines", "drop-gap", "fit-characters", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "border", "border-width", "border-style", "border-radius", "features", "border-sides", "shrink-order", "stretch-order"]
-        regexStyleKeys @?= ["pattern", "style"],
+        regexStyleKeys @?= ["pattern", "style"]
+        gradientStyleKeys @?= ["kind", "from", "to", "center", "radius", "stops"],
       testCase "the values of line-breaks are those the decoder reads" $
         lineBreaksValues @?= ["join", "keep"],
       testCase "the byte offsets of the positions are in UTF-8" $

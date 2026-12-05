@@ -109,6 +109,9 @@ module Golem.Project.Style.Types
     TableStyleDef (..),
     tableRuleKeys,
     PathDef (..),
+    GradientDef (..),
+    gradientRef,
+    gradientStops,
     AnchorIssue (..),
     OutlineDef (..),
     outlinePath,
@@ -1576,10 +1579,28 @@ data PathDef = PathDef
   { pdPath :: !(Maybe Path),
     pdXFrom :: !FrameXFrom,
     pdLineStyle :: !(Maybe Text),
+    pdFillName :: !(Maybe Text),
+    pdGradient :: !(Maybe GradientDef),
     pdAnchors :: !(Map Text Point),
     pdAnchorIssues :: ![AnchorIssue]
   }
   deriving stock (Eq, Show)
+
+-- | Named fill geometry and ordered stops, whose colours name swatches (root ADR 0576).
+data GradientDef
+  = LinearGradient !(Point, Point) !(NonEmpty (Rational, Text))
+  | RadialGradient !Point !Sp !(NonEmpty (Rational, Text))
+  deriving stock (Eq, Show)
+
+gradientStops :: GradientDef -> NonEmpty (Rational, Text)
+gradientStops = \case
+  LinearGradient _ stops -> stops
+  RadialGradient _ _ stops -> stops
+
+gradientRef :: Text -> Maybe Text
+gradientRef text = do
+  name <- T.stripPrefix "gradient:" text
+  if validStyleName name then Just name else Nothing
 
 {- | An outline of @[outlines.<name>]@ (root ADR 0464): its path in the
 coordinates of the image of a figure, of no unit, or why it cannot be
@@ -2142,6 +2163,7 @@ data Style = Style
     -- | the line styles and the paths by their names (root ADR 0525)
     stLineStyles :: !(Map Text LineStyleDef),
     stPaths :: !(Map Text PathDef),
+    stGradients :: !(Map Text GradientDef),
     -- | the table styles by their names, default when it is written, and [tables] table-style as written (root ADR 0526)
     stTableStyles :: !(Map Text TableStyleDef),
     stTableStyle :: !(Maybe Text),
@@ -2214,6 +2236,7 @@ defaultStyle =
       stFrames = Map.empty,
       stLineStyles = Map.empty,
       stPaths = Map.empty,
+      stGradients = Map.empty,
       stTableStyles = Map.empty,
       stTableStyle = Nothing,
       stOutlines = Map.empty,
@@ -3053,8 +3076,56 @@ instance FromValue PathDef where
       Text' _ "outside" -> pure FromOutside
       v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
     lineStyle' <- optKey "line-style"
+    fill <- optKeyOf "fill" $ withValue $ \l t ->
+      maybe (failAt l "パスの fill は gradient:<名前> と書きます") pure (gradientRef t)
     let (path, anchors, issues) = maybe (Nothing, Map.empty, []) (\(p, a, i) -> (Just p, a, i)) parsed
-    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle' anchors issues)
+    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle' fill Nothing anchors issues)
+
+newtype GradientStop = GradientStop (Rational, Text)
+
+instance FromValue GradientStop where
+  fromValue = parseTableFromValue $ do
+    at <- reqKeyOf "at" $ \v -> case v of
+      Integer' _ i | i == 0 || i == 1 -> pure (fromInteger i)
+      Double' _ d | d >= 0 && d <= 1, [(r, "")] <- readSigned readFloat (show d) -> pure r
+      _ -> failAt (valueAnn v) "グラデーションの停止点の位置は 0 から 1 までの数で書きます"
+    GradientStop . (at,) <$> reqKey "color"
+
+instance FromValue GradientDef where
+  fromValue = parseTableFromValue $ do
+    kind <- reqKeyOf "kind" $ withValue $ \l t ->
+      if t == "linear" || t == "radial"
+        then pure t
+        else failAt l "グラデーションの kind は linear または radial です"
+    stops <- reqKeyOf "stops" $ withValue $ \l raw ->
+      case [stop | GradientStop stop <- raw] of
+        a : rest@(_ : _)
+          | let offsets = map fst (a : rest),
+            fst a == 0 && last offsets == 1 && and (zipWith (<) offsets (drop 1 offsets)) ->
+              pure (a :| rest)
+        _ -> failAt l "グラデーションの停止点は 0 から 1 まで昇順に二つ以上書きます"
+    if (kind :: Text) == "linear"
+      then do
+        from <- reqKeyOf "from" point
+        to <- reqKeyOf "to" $ \v -> do
+          target <- point v
+          if from == target
+            then failAt (valueAnn v) "グラデーションの from と to は異なる点を指定します"
+            else pure target
+        pure (LinearGradient (from, to) stops)
+      else do
+        center <- reqKeyOf "center" point
+        radius <- reqKeyOf "radius" $ withValue $ \l t -> case absolute t of
+          Just r | r > 0 -> pure r
+          _ -> failAt l "放射状のグラデーションの radius は正の絶対長さで書きます"
+        pure (RadialGradient center radius stops)
+    where
+      point = withValue $ \l -> \case
+        [x, y] | Just a <- absolute x, Just b <- absolute y -> pure (a, b)
+        _ -> failAt l "グラデーションの点には絶対長さを二つ書きます"
+      absolute t = case parseSignedDim (T.strip t) of
+        Just (Abs sp) -> Just sp
+        _ -> Nothing
 
 instance FromValue Swatch where
   fromValue = parseTableFromValue $ do
@@ -3449,6 +3520,7 @@ instance FromValue Style where
     -- the line styles and the paths (root ADR 0525)
     lineStyles <- fromMaybe Map.empty <$> optKey "line-styles"
     paths <- fromMaybe Map.empty <$> optKey "paths"
+    gradients <- fromMaybe Map.empty <$> optKey "gradients"
     -- the table styles (root ADR 0526)
     tableStyles <- fromMaybe Map.empty <$> optKey "table-styles"
     -- the outlines of figures (root ADR 0464)
@@ -3519,7 +3591,8 @@ instance FromValue Style where
           stMasterDefs = masters,
           stFrames = frames,
           stLineStyles = lineStyles,
-          stPaths = paths,
+          stPaths = Map.map (\p -> p {pdGradient = pdFillName p >>= (`Map.lookup` gradients)}) paths,
+          stGradients = gradients,
           stTableStyles = tableStyles,
           stTableStyle = tstyle,
           stOutlines = outlines,

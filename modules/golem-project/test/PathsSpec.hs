@@ -136,11 +136,54 @@ anchorTests =
         check "M -1 0 L 10 10" "[140737488355328, 0]"
     ]
 
+gradientSwatches :: Text
+gradientSwatches =
+  "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
+
+gradientDeclaration :: Text -> Text -> Text
+gradientDeclaration coordinates stops =
+  "[gradients.dusk]\n" <> coordinates <> "stops = " <> stops <> "\n"
+
+linearGradientCoordinates :: Text
+linearGradientCoordinates = "kind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"
+
+validGradientStops :: Text
+validGradientStops = "[{ at = 0, color = \"red\" }, { at = 0.55, color = \"red\" }, { at = 1, color = \"blue\" }]"
+
 tests :: TestTree
 tests =
   testGroup
     "the line styles and the paths of style.toml (root ADR 0525)"
-    [ anchorTests,
+    [ testCase "root ADR 0576 I5: a project path can name a gradient without a line style" $ do
+        let src =
+              facing $
+                gradientSwatches
+                  <> gradientDeclaration linearGradientCoordinates validGradientStops
+                  <> guide "M 0 0 L 20 0 L 20 20 Z"
+                  <> "fill = \"gradient:dusk\"\n[masters.front]\npaths = [\"guide\"]\n"
+        codes src @?= []
+        warnings src @?= [],
+      testCase "root ADR 0576 I5: missing names, open paths and unknown swatches point to the value" $ do
+        let settings = gradientSwatches <> gradientDeclaration linearGradientCoordinates validGradientStops
+            missing = facing (settings <> guide "M 0 0 L 20 0 L 20 20 Z" <> "fill = \"gradient:missing\"\n")
+            open = facing (settings <> guide "M 0 0 L 20 0 L 20 20" <> "fill = \"gradient:dusk\"\n")
+            unknown = facing (gradientSwatches <> gradientDeclaration linearGradientCoordinates "[{ at = 0, color = \"unknown\" }, { at = 1, color = \"blue\" }]")
+            check source value = errors source @?= [(DiagnosticCode "G03006", offsetOf source value)]
+        check missing "\"gradient:missing\""
+        check open "\"gradient:dusk\""
+        check unknown "\"unknown\"",
+      testCase "root ADR 0576 I2: degenerate coordinates, missing endpoints and repeated stops are errors" $ do
+        let check coordinates stops =
+              codes (facing (gradientSwatches <> gradientDeclaration coordinates stops)) @?= [DiagnosticCode "G03006"]
+        check "kind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"0pt\", \"0pt\"]\n" validGradientStops
+        check "kind = \"radial\"\ncenter = [\"0pt\", \"0pt\"]\nradius = \"0pt\"\n" validGradientStops
+        forM_
+          [ "[{ at = 0, color = \"red\" }]",
+            "[{ at = 0, color = \"red\" }, { at = 0.5, color = \"red\" }]",
+            "[{ at = 0, color = \"red\" }, { at = 0, color = \"red\" }, { at = 1, color = \"blue\" }]"
+          ]
+          (check linearGradientCoordinates),
+      anchorTests,
       testCase "root ADR 0525: a line style has the weight, the swatch and the style of a rule spec, 0.3pt solid by default" $ do
         let s = styleOf (facing "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[line-styles.a]\n[line-styles.b]\nweight = \"1pt\"\ncolor = \"red\"\nstyle = \"dashed\"\n")
         Map.lookup "a" (stLineStyles s) @?= Just (LineStyleDef (Sp 19661) Nothing RuleSolid)
@@ -167,6 +210,8 @@ tests =
                 (Just (Path [SubPath (0, 0) [LineTo (65536, 0)] False, SubPath (0, 65536) [LineTo (65536, 65536), LineTo (65536, 131072)] True]))
                 FromOutside
                 (Just "l")
+                Nothing
+                Nothing
                 Map.empty
                 []
             ),

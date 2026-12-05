@@ -19,6 +19,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Pdf qualified as P
@@ -29,11 +30,19 @@ import Golem.Typeset.FigureColor (Cmyk, rgbTone)
 
 -- | The drawing of an SVG in the terms of golem-pdf.
 svgDrawing :: S.Svg -> P.Drawing
-svgDrawing s = P.Drawing (S.svgSize s) (map item (S.svgDrawing s)) (let S.Matrix a b c d e f = S.svgViewBox s in [a, b, c, d, e, f])
+svgDrawing s = P.Drawing (S.svgSize s) (concatMap items (S.svgDrawing s)) (let S.Matrix a b c d e f = S.svgViewBox s in [a, b, c, d, e, f])
   where
-    item = \case
-      S.DPath p segs -> P.DrawPath (paint p) (map seg segs)
-      S.DGroup (S.Matrix a b c d e f) clip ops -> P.DrawGroup [a, b, c, d, e, f] ((\(S.ClipRect x y w h) -> (x, y, w, h)) <$> clip) (map item ops)
+    items = \case
+      S.DPath p segs ->
+        let segments = map seg segs
+            painted = paint p
+            outline = [P.DrawPath painted segments]
+            gradient geometry stops = P.DrawGradient (S.paFillRule p) geometry stops segments : [P.DrawPath painted {P.ppFill = Nothing} segments | Just _ <- [S.paStroke p]]
+         in case S.paGradient p of
+              Nothing -> outline
+              Just (S.LinearGradient a b stops) -> gradient (P.Axial a b) stops
+              Just (S.RadialGradient center radius stops) -> gradient (P.Concentric center radius) stops
+      S.DGroup (S.Matrix a b c d e f) clip ops -> [P.DrawGroup [a, b, c, d, e, f] ((\(S.ClipRect x y w h) -> (x, y, w, h)) <$> clip) (concatMap items ops)]
     paint p =
       P.PathPaint
         { P.ppFill = S.paFill p,
@@ -107,13 +116,16 @@ drawingImportedPage :: P.Drawing -> P.ImportedPage
 drawingImportedPage drawing =
   let (width, height) = P.drSize drawing
       content = P.drawingContentForRecoloring drawing
+      srgb = O.OArr [O.OName "ICCBased", O.ORef 0]
+      shadings = P.gradientResources srgb (P.drawingGradients drawing)
+      resourceIdentity = if null shadings then "" else "\n" <> TE.encodeUtf8 (T.pack (show shadings))
    in P.ImportedPage
-        (P.sha256 ("Golem SVG figure\n" <> content))
+        (P.sha256 ("Golem SVG figure\n" <> content <> resourceIdentity))
         1
         (0, 0, width, height)
         0
         (width, height)
-        (O.ODict [("ColorSpace", O.ODict [("GolemSRGB", O.OArr [O.OName "ICCBased", O.ORef 0])])])
+        (O.ODict (("ColorSpace", O.ODict [("GolemSRGB", srgb)]) : shadings))
         Nothing
         content
         [(0, O.OStream [("N", O.OInt 3)] P.srgbProfile)]
@@ -132,9 +144,11 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     gray c = let (r, g, b) = Color.rgb8Components c in r == g && g == b
     toRgb8 (r, g, b) = Color.rgb8Clamped r g b
     colors (P.DrawPath p _) = maybe [] pure (P.ppFill p) <> maybe [] (pure . P.psColor) (P.ppStroke p)
+    colors (P.DrawGradient _ _ stops _) = map snd stops
     colors (P.DrawGroup _ _ items) = concatMap colors items
     paint convert = P.SvgFigure drawing {P.drItems = map (replace convert) (P.drItems drawing)}
     replace convert (P.DrawPath p segments) = P.DrawPath p {P.ppFill = convert <$> P.ppFill p, P.ppStroke = (\stroke -> stroke {P.psColor = convert (P.psColor stroke)}) <$> P.ppStroke p} segments
+    replace convert (P.DrawGradient rule geometry stops segments) = P.DrawGradient rule geometry [(at, convert c) | (at, c) <- stops] segments
     replace convert (P.DrawGroup matrix clip items) = P.DrawGroup matrix clip (map (replace convert) items)
 recolorFigure _ figure = figure
 
@@ -164,6 +178,24 @@ drawingSvg (P.Drawing (width, height) items _) =
           <> attribute "fill-rule" (case P.ppFillRule paint of P.NonZero -> "nonzero"; P.EvenOdd -> "evenodd")
           <> maybe (attribute "stroke" "none") stroke (P.ppStroke paint)
           <> "/>"
+      P.DrawGradient rule geometry stops segments ->
+        let (tag, coordinates) = case geometry of
+              P.Axial (x1, y1) (x2, y2) -> ("linearGradient", [("x1", x1), ("y1", y1), ("x2", x2), ("y2", y2)])
+              P.Concentric (x, y) r -> ("radialGradient", [("cx", x), ("cy", y), ("r", r)])
+         in "<defs><"
+              <> tag
+              <> attribute "id" ident
+              <> attribute "gradientUnits" "userSpaceOnUse"
+              <> T.concat [attribute key (number value) | (key, value) <- coordinates]
+              <> ">"
+              <> T.concat ["<stop" <> attribute "offset" (number at) <> attribute "stop-color" (rgb c) <> "/>" | (at, c) <- stops]
+              <> "</"
+              <> tag
+              <> "></defs><path"
+              <> attribute "d" (T.intercalate " " (map segment segments))
+              <> attribute "fill" ("url(#" <> ident <> ")")
+              <> attribute "fill-rule" (case rule of P.NonZero -> "nonzero"; P.EvenOdd -> "evenodd")
+              <> "/>"
     segment = \case
       P.SegMove p -> "M " <> point p
       P.SegLine p -> "L " <> point p

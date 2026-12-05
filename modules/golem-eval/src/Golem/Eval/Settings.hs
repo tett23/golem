@@ -19,6 +19,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.ByteString qualified as BS
+import Data.Foldable (toList)
 import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing, listToMaybe)
@@ -28,8 +29,9 @@ import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST qualified as A
 import Golem.Project.Feature (Feature (..), FeatureSite (..))
 import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
-import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDefWithValues, withLocalStyles)
-import Golem.Project.Style.Types (CharStyleDef (..), ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), captionZeroIndentKeys, singlePage)
+import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localGradientDef, localRegexStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
+import Golem.Project.Style.Read (validStyleName)
+import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), captionZeroIndentKeys, gradientStops, singlePage)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 
@@ -167,6 +169,9 @@ fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located
 data Def
   = Def SrcSpan StyleKind Text (Either CharStyleDef ParaStyleDef)
   | RegexDef SrcSpan Text RegexStyleDef
+  | GradientDeclaration Text (Maybe GradientDef)
+
+data DefKind = OrdinaryKind StyleKind | RegexKind | GradientKind
 
 {- | The styles of the @style-def lines, checked against style.toml, and the
 diagnostics. A wrong definition is dropped as a whole. The regex styles
@@ -177,7 +182,12 @@ line; a wrong one is dropped and the others take effect (docs/adr ADR
 fileStyles :: Style -> [A.Located A.Block] -> (LocalStyles, [Diagnostic])
 fileStyles style header =
   let (defs, ds1) = foldl readDef ([], []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "style-def") args body) <- header]
-      local0 = LocalStyles (Map.fromList [(n, d) | Def _ _ n (Left d) <- defs]) (Map.fromList [(n, d) | Def _ _ n (Right d) <- defs]) Map.empty Map.empty
+      local0 =
+        noLocalStyles
+          { lsCharStyles = Map.fromList [(n, d) | Def _ _ n (Left d) <- defs],
+            lsParaStyles = Map.fromList [(n, d) | Def _ _ n (Right d) <- defs],
+            lsGradients = Map.fromList [(n, d) | GradientDeclaration n (Just d) <- defs]
+          }
       spanOf kind n = listToMaybe [sp | Def sp k n' _ <- defs, k == kind, n' == n]
       (local, ds2) = checked local0 []
       -- the checks again until no definition is dropped
@@ -279,7 +289,7 @@ fileStyles style header =
         LocalString t -> "\"" <> t <> "\""
    in (final, ds1 <> ds2 <> ds3 <> overrides <> zeroIndents)
   where
-    shape = "@style-def には種類（character、paragraph、regex）と名前を書きます"
+    shape = "@style-def には種類（character、paragraph、regex、gradient）と名前を書きます"
     -- the features of a definition are at its line, for G08103 (docs/adr/0268)
     sited sp = \case
       Left c -> Left c {csFeatures = [f {ftSite = SiteSource sp} | f <- csFeatures c]}
@@ -297,23 +307,33 @@ fileStyles style header =
           kindDiags = case positionals of
             (asp, v) : _ -> case textOf v of
               Nothing -> [notWordDiagnostic asp]
-              Just w | isNothing (kindOf w) -> [err "G02117" asp ("未知のスタイルの種類です: " <> w <> "。character、paragraph、regex のどれかを書きます")]
+              Just w | isNothing (kindOf w) -> [err "G02117" asp ("未知のスタイルの種類です: " <> w <> "。character、paragraph、regex、gradient のどれかを書きます")]
               Just _ -> []
             [] -> []
           nameDiags = [notWordDiagnostic asp | _ : (asp, v) : _ <- [positionals], isNothing (textOf v)]
           errs = inOrder (spreads <> countDiags <> kindDiags <> nameDiags <> kwDiags) <> bodyDiagnostics "@style-def" body
        in case positionals of
-            [(_, kv), (_, nv)]
+            [(_, kv), (nameSp, nv)]
               | null errs,
                 Just kindW <- textOf kv,
                 Just name <- textOf nv,
                 Just kind <- kindOf kindW ->
                   case kind of
                     -- a word is read as a string: the pattern and the style are strings (docs/adr ADR 0015)
-                    Nothing -> case localRegexStyleDef [(key, asString v) | (key, _, v) <- kvs] of
+                    RegexKind -> case localRegexStyleDef [(key, asString v) | (key, _, v) <- kvs] of
                       Left ms -> (defs, ds <> [err "G03006" sp ("@style-def の値が不正です: " <> m) | m <- ms])
                       Right d -> (defs <> [RegexDef sp name d], ds)
-                    Just k
+                    GradientKind
+                      | not (validStyleName name) -> (defs, ds <> [err "G03006" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
+                      | name `elem` [n | GradientDeclaration n _ <- defs] -> (defs, ds <> [err "G02053" nameSp ("同じ名前のグラデーションを二度定義しています: " <> name)])
+                      | otherwise -> case localGradientDef [(key, v) | (key, _, v) <- kvs] of
+                          Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" "G03006" (keySpan key sp kvs) m | (key, m) <- ms])
+                          Right d ->
+                            let missing = [n | (_, n) <- toList (gradientStops d), Map.notMember n (stSwatches style)]
+                             in if null missing
+                                  then (defs <> [GradientDeclaration name (Just d)], ds)
+                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03006" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
+                    OrdinaryKind k
                       | not (null [() | Def _ k' n _ <- defs, k' == k, n == name]) -> (defs, ds <> [err "G02053" sp ("同じ名前のスタイルを二度定義しています: " <> name)])
                       | otherwise -> case localStyleDefWithValues style k [(key, v) | (key, _, v) <- kvs] of
                           -- an aki amount in a dimension is G03020 (docs/adr ADR 0019); kerning, tracking and baseline shift G03021 (docs/adr/0020)
@@ -328,6 +348,7 @@ fileStyles style header =
     asString = \case
       LocalWord w -> LocalString w
       v -> v
+    keySpan key sp = fromMaybe sp . listToMaybe . map (\(_, asp, _) -> asp) . filter (\(k, _, _) -> k == key)
     valueSite sp code message kvs
       | code `notElem` ["G03257", "G03258"] = sp
       | otherwise =
@@ -349,11 +370,11 @@ fileStyles style header =
       A.SplatPositional _ -> True
       A.SplatKeyword _ -> True
       _ -> False
-    -- Just Nothing is regex
     kindOf = \case
-      "character" -> Just (Just CharacterKind)
-      "paragraph" -> Just (Just ParagraphKind)
-      "regex" -> Just Nothing
+      "character" -> Just (OrdinaryKind CharacterKind)
+      "paragraph" -> Just (OrdinaryKind ParagraphKind)
+      "regex" -> Just RegexKind
+      "gradient" -> Just GradientKind
       _ -> Nothing
 
 {- | The hyphenation exceptions of the @hyphenation-exceptions lines (docs/adr

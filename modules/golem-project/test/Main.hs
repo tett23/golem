@@ -2700,8 +2700,8 @@ akiTests =
       testCase "a paragraph style of a file may name an aki set" $ do
         base <- either (\ds -> assertFailure (show ds) >> error "unreachable") pure (parseStyle (FileId 0) wideWaou)
         localStyleDef ParagraphKind [("aki-set", LocalWord "wide-waou")] @?= Right (Right noParaDef {psAkiSet = Just "wide-waou"})
-        [(c, n) | (c, n, _) <- checkLocalStyles base (LocalStyles Map.empty (Map.fromList [("q", noParaDef {psAkiSet = Just "nope"})]) Map.empty Map.empty)] @?= [("G03013", "q")]
-        [(c, n) | (c, n, _) <- checkLocalStyles base (LocalStyles Map.empty (Map.fromList [("q", noParaDef {psAkiSet = Just "wide-waou"})]) Map.empty Map.empty)] @?= []
+        [(c, n) | (c, n, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.singleton "q" noParaDef {psAkiSet = Just "nope"}}] @?= [("G03013", "q")]
+        [(c, n) | (c, n, _) <- checkLocalStyles base noLocalStyles {lsParaStyles = Map.singleton "q" noParaDef {psAkiSet = Just "wide-waou"}}] @?= []
     ]
   where
     wideWaou =

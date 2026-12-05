@@ -53,7 +53,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -2166,28 +2166,30 @@ framePlacementArgument = \case
 framePlacementKeys :: [Text]
 framePlacementKeys = ["width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]
 
-{- | @path d=... unit=... x-from=... (root ADR 0525): a path of the
+{- | @path d=... unit=... x-from=... fill=... (root ADR 0525 and 0576): a path of the
 manuscript, which takes no room in the flow. Its coordinates go to the
 table of the shapes of the file under the next number, and the semantic
-IR keeps that number alone. No d is G02323 and an argument but d, unit
-and x-from G02324 for each, which is left out; the checks of the values
+IR keeps that number alone. No d is G02323 and an argument but d, unit, x-from
+and fill G02324 for each, which is left out; the checks of the values
 and of the line style are those of 'checkPath'. A path that is not put
 gives no block.
 -}
 pathCommand :: EvalContext -> SrcSpan -> SrcSpan -> PathStyle -> [A.Located A.Argument] -> M [Block]
 pathCommand ctx sp styleSp lineStyle args = do
-  let known = ["d", "unit", "x-from"]
+  let known = ["d", "unit", "x-from", "fill"]
       value k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
   forM_ args $ \case
     A.Located _ (A.Keyword (A.Located _ k) _) | k `elem` known -> pure ()
-    A.Located asp _ -> err "G02324" asp "@path に書ける引数は d、unit、x-from です"
+    A.Located asp _ -> err "G02324" asp "@path に書ける引数は d、unit、x-from、fill です"
   let site k = maybe sp fst (value k)
       text k = fmap (\(_, v) -> fromMaybe "" (nameArg v)) (value k)
-      sites = PathSites sp (site "d") (site "unit") (site "x-from") styleSp
+      sites = PathSites sp (site "d") (site "unit") (site "x-from") styleSp (site "fill")
+      style = ctxStyle ctx
+      scoped = style {stGradients = Map.union (lsGradients (ctxLocalStyles ctx)) (stGradients style)}
   case value "d" of
     Nothing -> err "G02323" sp "@path には d でパスのデータを書きます" >> pure []
     Just _ -> do
-      let (ds, row) = checkPath (ctxStyle ctx) sites (text "d") (text "unit") (text "x-from") lineStyle
+      let (ds, row) = checkPath scoped sites (text "d") (text "unit") (text "x-from") (text "fill") lineStyle
       mapM_ report ds
       case row of
         Nothing -> pure []

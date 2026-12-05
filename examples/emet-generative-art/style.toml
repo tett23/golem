@@ -1,0 +1,43 @@
+[page]
+size = "A4"
+layout = "single"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "31pt"
+characters = 16
+lines = 19
+line-pitch = "38pt"
+columns = 1
+alignment = "free"
+position = { top = "23mm", left = "18mm" }
+
+[fonts.body]
+latin = "fonts/SourceSansPro-Regular.otf"
+latin-license = "fonts/OFL.txt"
+
+[fonts.display]
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[paragraph-styles.body]
+size = "10pt"
+
+[paragraph-styles.series]
+size = "9pt"
+line-pitch = "12pt"
+space-after = "3mm"
+indent = "3mm"
+
+[paragraph-styles.display]
+font = "display"
+size = "31pt"
+line-pitch = "38pt"
+space-after = "4mm"
+indent = "3mm"
+
+[paragraph-styles.legend]
+size = "9pt"
+line-pitch = "12pt"
+space-before = "3mm"
+indent = "3mm"

@@ -42,7 +42,7 @@ import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
-import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
+import Golem.Project.Style.Local (charStyleKeys, gradientStyleKeys, paraStyleKeys, regexStyleKeys)
 import Numeric.Natural (Natural)
 
 {- | A built-in inline command. A plugin (overrides) or a name listed by
@@ -390,13 +390,13 @@ blockSignatures =
       ("lang", body (required "tag") []),
       ("note", body (required "name") []),
       ("endnote", body (required "name") []),
-      ("path", keywords ["d", "unit", "x-from"]),
+      ("path", keywords ["d", "unit", "x-from", "fill"]),
       ("master", required "name"),
       ("import", signature (Arguments ["path", "import"] [] (Just "import"))),
       ("set", signature (Arguments ["name", "value"] [] Nothing)),
       ("channel", withKeywords (required "name") ["style"]),
       ("manifest", keywords (map fst sourceKeys)),
-      ("style-def", withKeywords (signature (Arguments ["kind", "name"] [] Nothing)) (nub (charStyleKeys <> paraStyleKeys <> regexStyleKeys))),
+      ("style-def", withKeywords (signature (Arguments ["kind", "name"] [] Nothing)) (nub (charStyleKeys <> paraStyleKeys <> regexStyleKeys <> gradientStyleKeys))),
       ("hyphenation-exceptions", signature (Arguments ["language", "word"] [] (Just "word"))),
       ("label", required "name"),
       ("toc-title", required "title"),

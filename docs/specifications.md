@@ -6233,8 +6233,8 @@ PDF を読む処理は golem-pdf の `Golem.Pdf.Import` に Haskell で書き、
 SVG の図版は、golem-svg が Haskell で読み、PDF の描画の演算子で Form XObject に描く（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
 外部の変換器もほかのライブラリも使わない。
 
-- 扱うのは、SVG 1.1 と SVG 2 の静的な部分のうち、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md) の表にあるものだけである。表にあるのは、構造の要素（`svg`、`g`、`defs`、`style`、`marker`）、図形の要素（`rect`、`circle`、`ellipse`、`line`、`polyline`、`polygon`、`path`）、パスのすべての命令、`transform`、塗りと線、マーカー、CSS の色、`<style>` と `style` の属性の単純なセレクターである。
-- 表にない要素、属性、値は無視せず、文書の順にすべて集めて G08011 のエラーにする。たとえば、グラデーション、`use`、クリップ、フィルター、1 でない不透明度は扱わない。
+- 扱うのは、SVG 1.1 と SVG 2 の静的な部分のうち、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md) の表と「パスのグラデーション塗り」の節にあるものである。表にあるのは、構造の要素（`svg`、`g`、`defs`、`style`、`marker`）、図形の要素（`rect`、`circle`、`ellipse`、`line`、`polyline`、`polygon`、`path`）、パスのすべての命令、`transform`、塗りと線、マーカー、CSS の色、`<style>` と `style` の属性の単純なセレクターである。
+- 対応範囲の外にある要素、属性、値は無視せず、文書の順にすべて集めて G08011 のエラーにする。たとえば、`use`、クリップ、フィルター、1 でない不透明度は扱わない。
 - 輪郭にしていない文字（`text`、`tspan`、`textPath` と `@font-face`）は G08011 である。文字は図の作成ツールで輪郭にして書き出す。文字だけに意味を持つプロパティ（`font-family` など）と、`aria-` で始まる属性は読み飛ばす。
 - XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE`、大きさのない SVG は G08010 である。
 - SVG の数は、0 か、絶対値が 10^-9 以上 10^9 以下でなければならない（[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)、[docs/adr/0083](adr/0083-svg-number-lower-limit.md)）。値を丸めて読むことはしない。
@@ -9019,6 +9019,7 @@ style = "dotted"
 | `unit` | 座標の単位。`mm`（既定）、`pt`、`Q` |
 | `x-from` | 横の基準。`left`（既定）、`inside`、`outside`。意味はテキストフレームと同じ |
 | `line-style` | 線のスタイルの名前 |
+| `fill` | 塗り。グラデーションは `"gradient:<名前>"` |
 | `anchors` | アンカーポイントの名前、節点番号とハンドルのテーブル |
 
 パスは、開いた部分パスも閉じた部分パスも持てる。
@@ -9081,7 +9082,7 @@ height = "10mm"
 - マスターページの `paths` の名前が `[paths]` に無い：名前ごとに G03310。
 - `[frames]` か `[paths]` の `line-style` の名前が `[line-styles]` に無い：値の位置ごとに G03311。
 - `[paths]` か `[frames]` のパスに、長さが 0 の部分パス（すべての点が同じ位置にあるもの）がある：部分パスごとに G03312。
-- マスターページの `paths` に挙げたパスに `line-style` が無く、何も描かない：マスターページと名前ごとに G03313（警告）。
+- マスターページの `paths` に挙げたパスに線と塗りの指定が無い：マスターページと名前ごとに G03313（警告）。
 - 左右固定モードで `x-from` が `inside` か `outside`：フレームと同じく G03288。
 - アンカーポイントの部分パス番号か節点番号が範囲外：該当する番号の位置に [G03324](diagnostics.md#g03324)。
 - `position-anchor` の `path` が `[paths]` に無い：`path` の位置に [G03325](diagnostics.md#g03325)。
@@ -9090,7 +9091,7 @@ height = "10mm"
 ### 原稿のパス
 
 原稿には、ブロックコマンド `@path` でパスを書く。
-引数は名前付き引数の `d`（パスのデータ、必須）、`unit`（座標の単位。既定は `mm`）、`x-from`（横の基準。既定は `left`）であり、値と意味は `[paths.<名前>]` の `path`、`unit`、`x-from` と同じである。
+名前付き引数の `d`（必須）、`unit`、`x-from`、`fill` の値と意味は、`[paths.<名前>]` の `path`、`unit`、`x-from`、`fill` と同じである。
 `@path` の前に `@style <名前>` を書くと、その名前の線のスタイルをパスに当てる。
 
 ```text
@@ -9107,9 +9108,9 @@ height = "10mm"
 `@path` の誤りは、原因ごとに次のコードとする。
 
 - `@path` に当てた `@style` の名前が `[line-styles]` に無い：G02321。パスは置くが、線を描かない。G02322 は重ねない。
-- `@path` に `@style` が無い：G02322（警告）。パスは何も描かないので、書いた入力が出力に表れないことを知らせる。
+- `@path` に `@style` と塗りの指定のどちらも無い：G02322（警告）。パスは何も描かないので、書いた入力が出力に表れないことを知らせる。
 - `@path` に `d` が無い：G02323。パスを置かない。
-- `@path` に `d`、`unit`、`x-from` のほかの引数がある：引数ごとに G02324。その引数を捨てる（ほかに誤りが無ければパスは置く）。
+- `@path` に `d`、`unit`、`x-from`、`fill` のほかの引数がある：引数ごとに G02324。その引数を捨てる（ほかに誤りが無ければパスは置く）。
 - `d` がパスの記法として読めないか、パスを一つも持たない：G02325。パスを置かない。
 - `unit` か `x-from` の値が誤っている：値ごとに G02326。パスを置かない。
 - パスに長さが 0 の部分パスがある：部分パスごとに G02327。パスを置かない。
@@ -9151,6 +9152,36 @@ ABI のバージョンは 9 のままである（[docs/adr/0052](adr/0052-plugin
 HTML、EPUB、プレーンテキストは、`@path` に何も書かず、前後の行アキも `@path` が無いときと同じにする。
 LSP は、`@path` の前の `@style` で `[line-styles]` のキーを補完する。
 `golem fmt` は、`@path` をほかのブロックコマンドと同じく整形する。
+
+### パスのグラデーション塗り
+
+`@path` と `[paths.<名前>]` の `fill = "gradient:<名前>"` は、名前の付いたグラデーションで閉じたパスを塗る。
+`style.toml` の `[gradients.<名前>]` では、`kind = "linear"` に異なる二点 `from` と `to` を、`kind = "radial"` に `center` と正の `radius` を書く。
+座標と半径は絶対長さで指定する。
+`stops` に位置 `at` とスウォッチの名前 `color` を書く。
+二つ以上の停止点を、最初の 0 から最後の 1 まで厳密な昇順で並べる。 [root ADR 0576](adr/0576-fill-paths-with-linear-and-radial-gradients.md)
+
+ファイル先頭の `@style-def gradient 名前` でも同じ定義を書ける。
+点は `"x,y"`、停止点は `"位置:色名,位置:色名,..."` と書く。
+原稿のパスは、パスを書いたファイルの定義を先に引き、次に `style.toml` を引く。
+同名のファイル内定義はプロジェクトの定義全体を置き換え、他のファイルからは見えない。
+同じファイルで同名の定義を二度書けばエラーになる。
+
+```text
+@style-def gradient dawn kind=radial center="60mm,47mm" radius=45mm stops="0:peach,1:indigo"
+
+@path d="M 20 30 L 100 30 L 100 64 L 20 64 Z" fill="gradient:dawn"
+```
+
+塗りはパスと同じ配置変換を使い、非ゼロ巻き数で定めた領域に描く。
+その後に線を描く。
+印刷用 PDF はスウォッチの CMYK、画面用 PDF はスウォッチから変換した sRGB で補間する。
+停止点の間は色空間の成分ごとに線形補間し、外側には近い端の色を延ばす。
+
+SVG 図版は、`defs` の `linearGradient` と `radialGradient` を、閉じたパスの `fill="url(#名前)"` から参照できる。
+`gradientUnits="userSpaceOnUse"` とし、放射状の焦点は中心と同じにする。
+`spreadMethod` は省略するか `pad` とし、停止点に不透明な sRGB の色を書く。
+PDF では SVG の巻き数規則と座標変換を使い、線形と放射状をそれぞれ ShadingType 2 と 3 で書く。
 
 ### 描く順
 
