@@ -531,6 +531,8 @@ hasKern = \case
   Kern {} -> True
   Color _ _ xs -> any hasKern xs
   CharStyle _ _ xs -> any hasKern xs
+  OpenTypeFeatures _ _ xs -> any hasKern xs
+  FontAxes _ _ _ xs -> any hasKern xs
   Kenten _ _ xs -> any hasKern xs
   Lang _ _ xs -> any hasKern xs
   Link _ _ xs -> any hasKern xs
@@ -812,6 +814,10 @@ textEdges env xs =
       Text {} -> True
       Color {} -> True
       CharStyle {} -> True
+      OpenTypeFeatures {} -> True
+      FontAxes {} -> True
+      VariationGlyph {} -> True
+      DirectCid {} -> True
       Link {} -> True
       Lang {} -> True
       Resolved {} -> True
@@ -835,6 +841,10 @@ edgeOf fromEnd env inl = case inl of
     | otherwise -> textEdge t
   Color _ _ xs -> inner restyled xs
   CharStyle _ _ xs -> inner restyled xs
+  OpenTypeFeatures _ _ xs -> inner restyled xs
+  FontAxes _ _ _ xs -> inner restyled xs
+  VariationGlyph _ base _ -> textEdge (T.singleton base)
+  DirectCid _ _ _ _ t -> textEdge t
   Link _ _ xs -> inner restyled xs
   Lang _ l xs -> inner env {ceLook = lk {lkLang = Just l}} xs
   Resolved _ _ _ xs -> inner env xs
@@ -873,6 +883,8 @@ freshLeaf (LeafState next _ seen) = (LeafState (next + 1) next seen, NodeLeaf ne
 walk :: ComposeEnv -> LeafState -> [(SrcSpan, RubyAnnotation)] -> Inline -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
 walk env st@(LeafState next cur seen) run inl = case inl of
   Color _ _ xs -> walkAll restyledEnv st xs
+  OpenTypeFeatures _ _ xs -> walkAll restyledEnv st xs
+  FontAxes _ _ _ xs -> walkAll restyledEnv st xs
   CharStyle _ _ xs
     -- code inside text that is not code is an element (docs/adr ADR 0183)
     | lkCode (ceLook restyledEnv) && not (lkCode lk) -> element RoleCode (\st' -> walkAll restyledEnv st' xs)
@@ -1033,6 +1045,8 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                           content = NodeElem RoleReference (linkedNodes link (map withRuby xs) [NodeLeaf unused])
                        in (unused + 2, unused + 1, nodes <> [content, NodeLeaf (unused + 1)], owners <> replicate (length chars) (unused, link))
                 CharStyle _ _ xs -> continue xs
+                OpenTypeFeatures _ _ xs -> continue xs
+                FontAxes _ _ _ xs -> continue xs
                 Color _ _ xs -> continue xs
                 Kenten _ _ xs -> continue xs
                 Link _ _ xs -> continue xs
@@ -1164,6 +1178,10 @@ piecesOf env inl = case inl of
      in [(((ceSizeSource env, pieceSpan sp t (at' 0) p), offs . at'), p) | (at', p) <- textPiecesWith (Just env) (ceTextEdges env) lk t]
   Color _ _ xs -> restyled xs
   CharStyle _ _ xs -> restyled xs
+  OpenTypeFeatures _ _ xs -> restyled xs
+  FontAxes _ _ _ xs -> restyled xs
+  VariationGlyph sp base selector -> at sp (oneGlyph lk (VariationRequest sp base selector) (T.pack [base, selector]))
+  DirectCid sp cid role collection t -> at sp (oneGlyph lk (CidRequest cid role collection) t)
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
   Link _ _ xs -> restyled xs
   -- the language likewise; the inner span wins (docs/adr ADR 0187)
@@ -1247,6 +1265,11 @@ piecesOf env inl = case inl of
     -- the number of a mark when notes are numbered per page (docs/adr/0383)
     numbered ch n = MarkNumber ch n True False <$ ceMarkReserve env
     markSource = ceNoteMarkSource env (ceSizeSource env)
+
+-- | One explicit glyph participates in spacing as the first character of its text.
+oneGlyph :: Look -> InlineGlyph -> Text -> [Piece]
+oneGlyph lk request t =
+  [PChar lk {lkInlineGlyph = Just request} base rest | Just (base, rest) <- [T.uncons t]]
 
 {- | The paragraphs of the body of a note, each in the language of its
 block, or else of the place of the mark (docs/adr/0263, docs/adr ADR 0187).
@@ -1776,6 +1799,10 @@ baseChars env lk inl = case inl of
   Text _ t -> each t
   Color _ _ xs -> inner xs
   CharStyle _ _ xs -> inner xs
+  OpenTypeFeatures _ _ xs -> inner xs
+  FontAxes _ _ _ xs -> inner xs
+  VariationGlyph sp base selector -> explicit (VariationRequest sp base selector) (T.pack [base, selector])
+  DirectCid _ cid role collection t -> explicit (CidRequest cid role collection) t
   Link _ _ xs -> inner xs
   -- a language span in a base: the look of its characters is of its language (docs/adr ADR 0187)
   Lang _ l xs -> concatMap (baseChars env lk {lkLang = Just l}) xs
@@ -1795,6 +1822,7 @@ baseChars env lk inl = case inl of
       _ : _ : _ -> lk {lkRubyBaseLength = Just (T.length u)}
       _ -> lk
     inner = concatMap (baseChars env (ceRestyle env lk (withRuby inl)))
+    explicit request t = [(t, (positioned t) {lkInlineGlyph = Just request, lkRubyBaseLength = Just (T.length t)})]
 
 -- | An inline without ruby as an inline: the 'Ruby' constructor cannot occur.
 withRuby :: InlineNoRuby -> Inline
@@ -1803,6 +1831,10 @@ withRuby = \case
   Kenten s sh xs -> Kenten s sh (map withRuby xs)
   Color s c xs -> Color s c (map withRuby xs)
   CharStyle s c xs -> CharStyle s c (map withRuby xs)
+  OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map withRuby xs)
+  FontAxes s n axes xs -> FontAxes s n axes (map withRuby xs)
+  VariationGlyph s c v -> VariationGlyph s c v
+  DirectCid s cid role collection t -> DirectCid s cid role collection t
   Tcy s t -> Tcy s t
   Warichu s t -> Warichu s t
   Upright s t -> Upright s t
@@ -1930,6 +1962,7 @@ baseAdvances env lk looks base =
   where
     -- a base character and its combining characters, shaped together (golem-driver ADR 0036)
     unit l u
+      | Just CidRequest {} <- lkInlineGlyph l = L.zwToSp (lkSize l) (ceWordAdvance env l u)
       | ceVertical env, isEmojiCluster u, usesUnicodeFont (Just env) l u = lkSize l
       | otherwise = case T.unpack u of
           [c] -> advance env l c
@@ -2067,6 +2100,7 @@ itemsFor env lead prev p next = case p of
         (pre, post) = punctSpace cls
         -- with variation selectors: shaped together with them
         full
+          | Just CidRequest {} <- lkInlineGlyph lk = L.zwToSp fs (ceWordAdvance env lk (T.cons c vs))
           | T.null vs = advance env lk c
           | otherwise = L.zwToSp fs (ceCellRatio env * ceWordAdvance env lk (T.cons c vs))
         -- a glyph narrower than full width takes a box of max a (1zw - aki) (docs/adr/0302)
@@ -2074,15 +2108,17 @@ itemsFor env lead prev p next = case p of
         -- tracking after the character, given back at the line end (docs/adr/0020)
         t = tracking lk
         originalFull
+          | Just CidRequest {} <- lkInlineGlyph lk = full
           | T.null vs = L.zwToSp fs (ceAdvance env lk c)
           | otherwise = L.zwToSp fs (ceWordAdvance env lk (T.cons c vs))
         cellEnd = originalFull - full
         -- kenten on characters other than punctuation and separators (golem-driver ADR 0019)
         tag
           | isJust (lkKenten lk) && takesKenten c = KindKenten
-          | ceVertical env && cls == Western = KindRotated
+          | ceVertical env && cls == Western, not explicitCid = KindRotated
           | pre + post > 0 = KindPunctuation
           | otherwise = KindText
+        explicitCid = case lkInlineGlyph lk of Just CidRequest {} -> True; _ -> False
         hang = if ceHanging env && cls `elem` [FullStop, Comma] then w else 0
      in [Box (w + t) (BoxContent (T.cons c vs) False 0 hang (fromEnum tag) lk 0 (cellEnd - t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   -- a word of superscript or subscript is not broken (docs/adr/0269)
@@ -3135,6 +3171,8 @@ verticalSidenotes env inls
       Kenten _ _ xs -> concatMap go xs
       Color _ _ xs -> concatMap go xs
       CharStyle _ _ xs -> concatMap go xs
+      OpenTypeFeatures _ _ xs -> concatMap go xs
+      FontAxes _ _ _ xs -> concatMap go xs
       Lang _ _ xs -> concatMap go xs
       Resolved _ _ _ xs -> concatMap go xs
       Distribute _ _ xs -> concatMap go xs

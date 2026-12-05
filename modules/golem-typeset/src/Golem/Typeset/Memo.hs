@@ -85,9 +85,16 @@ scripts are Latin. A role that is not among them has the number after
 the last one and its name follows as a text. Then come the number of
 extra features, each feature ('featureDigits'), and the text. In the
 role body without features, the key of one character is four digits.
+The font provider uses these keys only for unscoped shaping. Explicit
+glyphs and variable-styled ranges select their fonts before shaping.
 -}
 shapingTextKey :: [Text] -> (Shaping, Text) -> [Int]
-shapingTextKey roles = \(Shaping role vertical extra dual, t) ->
+shapingTextKey roles = \(shaping, t) ->
+  let role = shRole shaping
+      vertical = shVertical shaping
+      extra = shExtra shaping
+      dual = shLatinDual shaping
+   in
   let bits = 2 * fromEnum vertical + fromEnum dual
       named = case Map.lookup role numbers of
         Just n -> [4 * n + bits]

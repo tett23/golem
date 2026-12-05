@@ -270,6 +270,8 @@ sidenoteDiagnostics geom book
       Kenten _ _ xs -> concatMap (inlineSites flow) xs
       Color _ _ xs -> concatMap (inlineSites flow) xs
       CharStyle _ _ xs -> concatMap (inlineSites flow) xs
+      OpenTypeFeatures _ _ xs -> concatMap (inlineSites flow) xs
+      FontAxes _ _ _ xs -> concatMap (inlineSites flow) xs
       Resolved _ _ _ xs -> concatMap (inlineSites flow) xs
       Distribute _ _ xs -> concatMap (inlineSites flow) xs
       _ -> []

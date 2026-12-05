@@ -11,6 +11,7 @@ import Golem.Doc.IR qualified as IR
 import Golem.Layout.Hyphenation.EnUs (englishUS)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
+import Golem.Layout.Look (InlineGlyph (..), Look (..))
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -59,6 +60,24 @@ combiningTests =
         let ruby segs = [boxKind c | Box _ c <- fst (composeInlines (defaultComposeEnv fs) [IR.Ruby sp () (IR.RubyAnnotation [IR.Text sp b] r Nothing IR.defaultRubyOptions) | (b, r) <- segs])]
         ruby [("e\x301", "x")] @?= [KindRuby]
         ruby [("e\x301", "x"), ("a", "y")] @?= [KindRuby, KindRuby],
+      testCase "root ADR 0582 I1: an explicit IVS is one cluster measured as a sequence" $ do
+        let text = "葛\xE0100"
+            env = (defaultComposeEnv fs) {ceWordAdvance = \_ t -> if t == text then 3 / 2 else 1}
+            (items, _) = composeInlines env [IR.VariationGlyph sp '葛' '\xE0100']
+        [(w, bcText c, lkInlineGlyph (bcLook c)) | Box w c <- items]
+          @?= [(Sp (unSp fs * 3 `div` 2), text, Just (VariationRequest sp '葛' '\xE0100'))],
+      testCase "root ADR 0582 I2: CID uses its advance in vertical Latin text and retains the grapheme" $ do
+        let text = "a\x0301"
+            request = CidRequest (sp, 321) (sp, "drawn") (sp, "Adobe-Japan1")
+            env =
+              (defaultComposeEnv fs)
+                { ceVertical = True,
+                  ceCellRatio = 2,
+                  ceWordAdvance = \lk t -> if lkInlineGlyph lk == Just request && t == text then 3 / 2 else 1
+                }
+            (items, _) = composeInlines env [IR.DirectCid sp (sp, 321) (sp, "drawn") (sp, "Adobe-Japan1") text]
+        [(w, bcText c, boxKind c, lkInlineGlyph (bcLook c)) | Box w c <- items]
+          @?= [(Sp (unSp fs * 3 `div` 2), text, KindText, Just request)],
       testCase "root ADR 0549 I4: a selected ZWJ emoji stays in one box" $ do
         let emoji = "\x1f469\x200d\x1f469\x200d\x1f467\x200d\x1f466"
             env =

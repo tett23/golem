@@ -1,5 +1,6 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE ForeignFunctionInterface #-}
+{-# LANGUAGE RankNTypes #-}
 
 {- | The build pipeline (golem-driver ADR 0001): project → parse → S0 → S1
 → outputs. PDF (S2 and later) is added by golem-driver ADR 0002.
@@ -373,17 +374,22 @@ buildCore inMemory opts0 = do
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
-          fitDiags <- case evBook e of
+          checkPdfDiags <- case evBook e of
             Just book
               | optCheckOnly opts,
                 pdfAny,
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
-                any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || holdsDistribute book -> do
+                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
+                    checkFonts = bookHasInline isInlineFontControl book,
+                checkFit || checkFonts -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
-                  fitCharacterDiagnostics (optFonts opts) (pdfInputOf opts e diagFid book bib)
+                  let input = pdfInputOf opts e diagFid book bib
+                  fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
+                  inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
+                  pure (fitDiags <> inlineDiags)
             _ -> pure []
-          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf fitDiags)) infos [], Nothing, bleed, Just targets)
+          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf checkPdfDiags)) infos [], Nothing, bleed, Just targets)
   where
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
@@ -406,9 +412,19 @@ withoutBookDuplicates early (d : ds) =
 bookFindingKey :: Diagnostic -> (DiagnosticCode, SrcSpan, Text)
 bookFindingKey d = (diagCode d, diagSpan d, diagMessage d)
 
--- | Whether a book holds a [distribute], at any depth of its blocks and inlines (root ADR 0491).
-holdsDistribute :: Book -> Bool
-holdsDistribute book = any (any block . docBlocks) (bookDocs book)
+isDistribute :: InlineF r -> Bool
+isDistribute Distribute {} = True
+isDistribute _ = False
+
+isInlineFontControl :: InlineF r -> Bool
+isInlineFontControl VariationGlyph {} = True
+isInlineFontControl DirectCid {} = True
+isInlineFontControl FontAxes {} = True
+isInlineFontControl _ = False
+
+-- | Find inline commands before running the PDF checks that need layout.
+bookHasInline :: (forall r. InlineF r -> Bool) -> Book -> Bool
+bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
   where
     block :: Block -> Bool
     block (Block _ _ _ b) = case b of
@@ -423,8 +439,10 @@ holdsDistribute book = any (any block . docBlocks) (bookDocs book)
       FrameBlock _ bs -> any block bs
       _ -> False
     inline :: InlineF r -> Bool
-    inline = \case
-      Distribute {} -> True
+    inline x = matches x || case x of
+      Distribute _ _ xs -> any inline xs
+      OpenTypeFeatures _ _ xs -> any inline xs
+      FontAxes _ _ _ xs -> any inline xs
       Ruby _ _ a -> any inline (raBase a)
       Kenten _ _ xs -> any inline xs
       Color _ _ xs -> any inline xs

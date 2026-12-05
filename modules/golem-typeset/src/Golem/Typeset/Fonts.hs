@@ -6,6 +6,11 @@ module Golem.Typeset.Fonts
     GlyphFrame (..),
     offsetOrigin,
     FontProvider (..),
+    loadPdfFonts,
+    loadPdfFontsWithChecks,
+    bookFontControls,
+    InlineFontCheck,
+    lookFeatures,
     instanceIdInputs,
     producer,
     PdfInput (..),
@@ -96,6 +101,14 @@ data Shaping = Shaping
     -- | whether the characters of both scripts are Latin, in a Latin span: in the Latin font of the role (docs/adr ADR 0187)
     shLatinDual :: !Bool
   }
+  | ScopedShaping
+      { shRole :: !Text,
+        shVertical :: !Bool,
+        shExtra :: ![Text],
+        shLatinDual :: !Bool,
+        shAxes :: ![AxisSetting],
+        shInlineGlyph :: !(Maybe InlineGlyph)
+      }
   deriving stock (Eq, Ord, Show)
 
 {- | Fonts ready for layout and output. Advances are in em. The first
@@ -181,12 +194,61 @@ offsetOrigin size frame (dx, dy) (gx, gy) = case frame of
   where
     sp = zwToSp size
 
-newtype FontProvider = FontProvider
-  { {- | the files of the project (docs/adr/0199), style.toml and the styles
-    of the files (docs/adr ADR 0014) and the file of the diagnostics about
-    style.toml (golem-driver ADR 0016)
-    -} loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts)
-  }
+type InlineFontCheck = Shaping -> Text -> [Diagnostic]
+
+data FontProvider
+  = FontProvider
+      { loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts)
+      }
+  | BookFontProvider
+      { loadFonts :: Files -> FileId -> Style -> [LocalStyles] -> IO (Either [Diagnostic] LoadedFonts),
+        loadBookFonts :: Files -> FileId -> Style -> [LocalStyles] -> Book -> IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck))
+      }
+
+loadPdfFonts :: FontProvider -> PdfInput -> IO (Either [Diagnostic] LoadedFonts)
+loadPdfFonts provider = fmap (fmap fst) . loadPdfFontsWithChecks provider
+
+loadPdfFontsWithChecks :: FontProvider -> PdfInput -> IO (Either [Diagnostic] (LoadedFonts, Maybe InlineFontCheck))
+loadPdfFontsWithChecks provider inp =
+  case provider of
+    FontProvider load -> fmap (fmap (, Nothing)) (load files fid style locals)
+    BookFontProvider _ load -> load files fid style locals (piBook inp)
+  where
+    files = piFiles inp
+    fid = piStyleFile inp
+    style = piStyle inp
+    locals = Map.elems (piLocalStyles inp)
+
+-- | Font requests that require loading a face or validating a glyph.
+bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
+bookFontControls book =
+  children [] [i | Document _ bs <- bookDocs book, i <- concat (concatMap blockInlineLists bs)]
+  where
+    controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
+    controls outer i = case i of
+      FontAxes _ name axes xs ->
+        let stack = outer <> [AxisSetting name axes]
+            (nested, roles, glyphs) = children stack xs
+         in (stack : nested, roles, glyphs)
+      DirectCid _ _ (_, role) _ _ -> ([], [role], True)
+      VariationGlyph {} -> ([], [], True)
+      OpenTypeFeatures _ _ xs -> children outer xs
+      Color _ _ xs -> children outer xs
+      CharStyle _ _ xs -> children outer xs
+      Lang _ _ xs -> children outer xs
+      Link _ _ xs -> children outer xs
+      Resolved _ _ _ xs -> children outer xs
+      Distribute _ _ xs -> children outer xs
+      Kenten _ _ xs -> children outer xs
+      Ruby _ _ ruby -> children outer (raBase ruby)
+      Note _ _ _ bs -> blocks bs
+      Sidenote _ _ _ bs -> blocks bs
+      Endnote _ _ _ bs -> blocks bs
+      _ -> ([], [], False)
+    children :: [AxisSetting] -> [InlineF r] -> ([[AxisSetting]], [Text], Bool)
+    children outer = foldr (append . controls outer) ([], [], False)
+    blocks = children [] . concat . concatMap blockInlineLists
+    append (as, rs, gs) (as', rs', gs') = (as <> as', rs <> rs', gs || gs')
 
 {- | What the instance ID is computed from: the bytes of every input, the
 embedded font programs and, last, @golem-@ and the version of Golem
@@ -303,6 +365,8 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
     inlineHas :: Style -> InlineF r -> Bool
     inlineHas st = \case
       CharStyle _ n xs -> isCodeCharStyle st n || any (inlineHas st) xs
+      OpenTypeFeatures _ _ xs -> any (inlineHas st) xs
+      FontAxes _ _ _ xs -> any (inlineHas st) xs
       Color _ _ xs -> any (inlineHas st) xs
       Kenten _ _ xs -> any (inlineHas st) xs
       Note _ _ _ nb -> any (any (inlineHas st)) (noteParagraphs nb)
@@ -444,6 +508,8 @@ kentenRubyNotices book =
       Ruby _ _ a -> concatMap kentenIn (raBase a)
       Color _ _ xs -> concatMap (sites inKenten) xs
       CharStyle _ _ xs -> concatMap (sites inKenten) xs
+      OpenTypeFeatures _ _ xs -> concatMap (sites inKenten) xs
+      FontAxes _ _ _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
@@ -457,6 +523,8 @@ kentenRubyNotices book =
       Kenten sp _ _ -> [sp]
       Color _ _ xs -> concatMap kentenIn xs
       CharStyle _ _ xs -> concatMap kentenIn xs
+      OpenTypeFeatures _ _ xs -> concatMap kentenIn xs
+      FontAxes _ _ _ xs -> concatMap kentenIn xs
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
       Distribute _ _ xs -> concatMap kentenIn xs
@@ -472,6 +540,7 @@ blockInlineLists (Block _ _ _ body) = case body of
   DefList gs -> concat [dgTerms g <> concatMap (concatMap blockInlineLists) (dgDefs g) | g <- gs]
   TableBlock t -> maybe [] pure (tableCaption t) <> tableHeader t <> concat (tableRows t)
   FigureBlock fig -> concatMap blockInlineLists (figCaption fig)
+  CodeBlock code -> maybe [] pure (codeCaption code)
   -- the paragraphs of a text frame (root ADR 0438)
   FrameBlock _ held -> concatMap blockInlineLists held
   _ -> []
@@ -484,6 +553,8 @@ inherited.
 -}
 restyle :: Style -> Look -> Inline -> Look
 restyle style lk = \case
+  OpenTypeFeatures _ features _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
+  FontAxes _ name axes _ -> lk {lkAxisSettings = lkAxisSettings lk <> [AxisSetting name axes]}
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
       let fr = csFont cs >>= (`Map.lookup` stFonts style)
@@ -662,12 +733,20 @@ unicodeFontMatcher fonts =
   (\matches look t -> maybe False (\(c, _) -> matches (shRole (shapingForFonts fonts False look c)) t) (T.uncons t))
     <$> lfUnicodeFont fonts
 
+-- | Features of the styles followed by the outer-to-inner inline overrides.
+lookFeatures :: Look -> [Text]
+lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
+
 -- | 'shapingOf' with whether a role lets palt and vpal on JLReq's punctuation (docs/adr ADR 0378).
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingWith allowed roleFeatures vertical lk c
-  | lookClass lk c == Western = Shaping (lkLatinFace lk) False (normalTexts (lkFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
-  | otherwise = Shaping (lkFace lk) vertical (normalTexts (lkFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
+  | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped role vertical [] latinSpan
+  | lookClass lk c == Western = scoped (lkLatinFace lk) False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
+  | otherwise = scoped (lkFace lk) vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
+    scoped role dir features dual
+      | null (lkAxisSettings lk), Nothing <- lkInlineGlyph lk = Shaping role dir features dual
+      | otherwise = ScopedShaping role dir features dual (lkAxisSettings lk) (lkInlineGlyph lk)
     -- a range of superscript or subscript in the glyphs of the font (docs/adr/0269)
     script
       | lkScriptGlyphs lk = case lkPosition lk of
@@ -679,7 +758,7 @@ shapingWith allowed roleFeatures vertical lk c
     narrowed
       | spaced = ["-" <> t | t <- ["halt", "vhal", "chws", "vchw"], on t]
       | otherwise = []
-    written = mapMaybe parseFeature (roleFeatures (lkFace lk) <> lkFeatures lk)
+    written = mapMaybe parseFeature (roleFeatures (lkFace lk) <> lookFeatures lk)
     on t = maybe False (/= 0) (lookup t (reverse written))
     -- the full-width glyph, unless a width feature is written (docs/adr/0302)
     widened

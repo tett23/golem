@@ -29,6 +29,8 @@ module Golem.Font
     CoordinatesUse (..),
     fontCoordinatesFor,
     fontInstanceErrors,
+    fontInstanceNames,
+    fontInstanceCoordinates,
     fontUnitsPerEm,
     fontIsCff,
     fontIsCff2,
@@ -47,17 +49,20 @@ module Golem.Font
     GlyphMetrics (..),
     glyphMetrics,
     glyphCid,
+    glyphForCid,
+    variationGlyph,
     subsetFont,
     subsetTag,
   )
 where
 
 import Control.Exception (bracket)
-import Data.Array.Unboxed (UArray, bounds, inRange, listArray, (!))
+import Data.Array.Unboxed (UArray, assocs, bounds, inRange, listArray, (!))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Unsafe qualified as BU
 import Data.Either (fromLeft, fromRight)
+import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
@@ -92,6 +97,8 @@ foreign import capi unsafe "golem_font.h golem_font_extents" c_extents :: Ptr CF
 foreign import capi unsafe "golem_font.h golem_font_embox_central" c_emboxCentral :: Ptr CFont -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_glyph_metrics" c_metrics :: Ptr CFont -> Word32 -> Ptr Int32 -> IO CInt
+
+foreign import capi unsafe "golem_font.h golem_font_variation_glyph" c_variationGlyph :: Ptr CFont -> Word32 -> Word32 -> Ptr Word32 -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_v_origin" c_vOrigin :: Ptr CFont -> Word32 -> Ptr Int32 -> Ptr Int32 -> IO ()
 
@@ -141,6 +148,8 @@ data Font = Font
     -} fontEmBoxCentral :: !Int,
     -- | the CID of every glyph of a CID-keyed font, read while loading (docs/adr ADR 0034)
     fontCids :: !(Maybe (UArray Int Int)),
+    -- | The reverse charset, built only when a CID is written explicitly.
+    fontCidGlyphs :: IntMap.IntMap (Maybe Int),
     -- | the tags of the FeatureList of GSUB and GPOS, read while loading (docs/adr/0268)
     fontFeatureTags :: !(Set.Set Text),
     -- | the axes of fvar: tag, minimum, default, maximum in 16.16 (Golem ADR 0358)
@@ -235,7 +244,10 @@ loadRest fp p bytes fsType axes named coords = do
   pure $
     if embeddingRestricted fsType
       then Left (EmbeddingRestricted fsType)
-      else Right (Font fp bytes upem cff cff2 ext ps ros central cids tags axes named coords)
+      else Right (Font fp bytes upem cff cff2 ext ps ros central cids (cidGlyphs ros cids) tags axes named coords)
+  where
+    cidGlyphs (Just _) (Just cids) = IntMap.fromListWith (\_ _ -> Nothing) [(cid, Just gid) | (gid, cid) <- assocs cids, cid >= 0, cid <= 65535]
+    cidGlyphs _ _ = IntMap.empty
 
 {- | Whether fsType forbids Golem to embed the font (golem-driver ADR 0016),
 as the OpenType specification reads it: bits 0 to 3 are usage permissions
@@ -365,8 +377,19 @@ glyph id outside the font, as a 32-bit glyph id.
 -}
 glyphCid :: Font -> Int -> Int
 glyphCid f gid = case fontCids f of
-  Just cids | inRange (bounds cids) gid -> cids ! gid
+  Just cids | inRange (bounds cids) gid, let cid = cids ! gid, cid >= 0, cid <= 65535 -> cid
   _ -> fromIntegral (fromIntegral gid :: Word32)
+
+-- | The glyph of a CID that occurs exactly once in a CID-keyed charset.
+glyphForCid :: Font -> Int -> Maybe Int
+glyphForCid f cid = fromMaybe Nothing (IntMap.lookup cid (fontCidGlyphs f))
+
+-- | The glyph of an explicit format 14 mapping, including a default mapping.
+variationGlyph :: Font -> Char -> Char -> Maybe Int
+variationGlyph f base selector = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+  alloca $ \out -> do
+    result <- c_variationGlyph p (fromIntegral (fromEnum base)) (fromIntegral (fromEnum selector)) out
+    if result == 0 then Just . fromIntegral <$> peek out else pure Nothing
 
 {- | A subset with only the glyphs (and .notdef), glyph ids kept (ADR 0002).
 IO, called when the PDF is written (docs/adr ADR 0034).
@@ -513,6 +536,16 @@ the precision of fvar (16.16) (Golem ADR 0358).
 -}
 fontCoordinates :: Font -> [(Text, Double)]
 fontCoordinates f = zip [t | (t, _, _, _) <- fontAxisRecords f] (map fromFixed (fontCoordinateValues f))
+
+-- | Why the font cannot be set at the instance; none when it can (Golem ADR 0358).
+-- | English names of the font's named variable instances.
+fontInstanceNames :: Font -> [Text]
+fontInstanceNames = map fst . fontNamedInstances
+
+-- | Resolve a named instance and its overrides in the same coordinates used when loading it.
+fontInstanceCoordinates :: Font -> FontInstance -> Either [InstanceError] [(Text, Double)]
+fontInstanceCoordinates f inst =
+  zip [t | (t, _, _, _) <- fontAxisRecords f] . map fromFixed <$> resolveInstance (fontAxisRecords f) (fontNamedInstances f) inst
 
 -- | Why the font cannot be set at the instance; none when it can (Golem ADR 0358).
 fontInstanceErrors :: Font -> FontInstance -> [InstanceError]

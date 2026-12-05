@@ -3,11 +3,14 @@ module UnicodeFontsSpec (unicodeFontTests) where
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Golem.Font (loadFont)
+import Golem.Layout.Look (AxisSetting (..), Look (..), plainLook)
+import Golem.Length (Sp (..))
 import Golem.Project.Files (memoryFiles)
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Syntax (FileId (..))
-import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..))
-import Golem.Typeset.FontProvider (golemFontProvider)
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), mkSpan)
+import Golem.Typeset (ClusterPart (..), FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), shapingOf)
+import Golem.Typeset.FontProvider (actualTextOf, golemFontProvider, scopedCoordinates, toUnicodeOf)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -51,8 +54,40 @@ unicodeFontTests =
         withoutEmoji <- available "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf"
         withEmoji <- available "../golem-driver/test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
         shaped withEmoji @?= shaped withoutEmoji
-        filter (\(_, _, t) -> t == "😀") (shaped withEmoji) @?= [("body.otf", 0, "😀")]
+        filter (\(_, _, t) -> t == "😀") (shaped withEmoji) @?= [("body.otf", 0, "😀")],
+      testCase "root ADR 0582 I2: one glyph extracts its text at each occurrence" $ do
+        let drawn = [(503, "日", ClusterWhole), (503, "本", ClusterWhole)]
+            entries = Map.fromList (toUnicodeOf drawn)
+        Map.lookup 503 entries @?= Just "日"
+        actualTextOf entries drawn @?= [([503], Nothing), ([503], Just "本")],
+      testCase "root ADR 0582 I3: nested feature overrides keep other tags and changes stay in scope" $ do
+        let sp = mkSpan (FileId 1) 10 20
+            outer = (plainLook "body" (Sp 1000)) {lkInlineFeatures = [(sp, "onum"), (sp, "liga")]}
+            inner = outer {lkInlineFeatures = lkInlineFeatures outer <> [(sp, "smcp"), (sp, "-liga"), (sp, "salt=2")]}
+            extras look = shExtra (shapingOf (const []) False look 'f')
+        extras outer @?= ["onum", "liga"]
+        extras inner @?= ["onum", "smcp", "-liga", "salt=2"],
+      testCase "root ADR 0582 I3, I4: named instances reset the outer axis and equal coordinates resolve equally" $ do
+        f <- serifFont
+        let at = mkSpan (FileId 1) 10 20
+            axes v = AxisSetting Nothing [(at, "wght", v)]
+            bold = AxisSetting (Just (at, "Bold")) []
+            resolve = scopedCoordinates (FileId 0) "serif.ttf" f
+        resolve [axes 900, bold] @?= resolve [axes 700]
+        resolve [axes 900, AxisSetting (Just (at, "Bold")) [(at, "wght", 650)]] @?= Right [("wght", 650)]
+        resolve [axes 200] @?= Right [("wght", 200)]
+        resolve [axes 900] @?= Right [("wght", 900)],
+      testCase "root ADR 0582 I5: bounds are checked before rounding at the original argument" $ do
+        f <- serifFont
+        let at = mkSpan (FileId 1) 10 20
+            outside = AxisSetting Nothing [(at, "wght", 900 + 1 / 10 ^ (30 :: Int))]
+        case scopedCoordinates (FileId 0) "serif.ttf" f [outside] of
+          Left [d] -> (diagCode d, diagSpan d) @?= (DiagnosticCode "G08112", at)
+          other -> assertFailure (show other)
     ]
+
+  where
+    serifFont = BS.readFile "../golem-font/test/fonts/SourceSerifVariable-Roman.ttf" >>= loadFont >>= either (assertFailure . show) pure
 
 shaping :: Text -> Shaping
 shaping role = Shaping role False [] False

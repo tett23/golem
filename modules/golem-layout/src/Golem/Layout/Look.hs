@@ -5,6 +5,8 @@ measuring functions and keeps them on the boxes for later stages.
 -}
 module Golem.Layout.Look
   ( Look (..),
+    InlineGlyph (..),
+    AxisSetting (..),
     Decoration (..),
     LinkTarget (..),
     LinkDest (..),
@@ -172,6 +174,12 @@ data Look = Look
     styles, in the normal form, the last value of each tag (docs/adr/0268);
     the role's are not here
     -} lkFeatures :: ![Text],
+    -- | Inline OpenType overrides, in application order, with their source positions.
+    lkInlineFeatures :: ![(SrcSpan, Text)],
+    -- | Outer to inner variable-font coordinates (root ADR 0582).
+    lkAxisSettings :: ![AxisSetting],
+    -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
+    lkInlineGlyph :: !(Maybe InlineGlyph),
     -- | normal, superscript or subscript (docs/adr/0269)
     lkPosition :: !Position,
     {- | the size the character styles give, position aside (docs/adr/0269):
@@ -206,6 +214,14 @@ data Look = Look
     0507); set on the look of a composed ruby box alone
     -} lkRubyFollowed :: !Bool
   }
+  deriving stock (Eq, Ord, Show)
+
+data InlineGlyph
+  = VariationRequest !SrcSpan !Char !Char
+  | CidRequest !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text)
+  deriving stock (Eq, Ord, Show)
+
+data AxisSetting = AxisSetting !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)]
   deriving stock (Eq, Ord, Show)
 
 {- | An underline or a strikethrough resolved at the character style that
@@ -264,4 +280,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
