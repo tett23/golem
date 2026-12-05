@@ -15,6 +15,7 @@ module Golem.Pdf.Writer
     Turn (..),
     turnRect,
     Mark (..),
+    OutlineDirection (..),
     Segment (..),
     SubPath (..),
     Path (..),
@@ -137,6 +138,9 @@ phase of the dash array (root ADR 0525).
 data LineStroke = LineStroke {lsStroke :: !Stroke, lsDash :: ![Sp], lsPhase :: !Sp}
   deriving stock (Eq, Show)
 
+data OutlineDirection = OutlineHorizontal | OutlineVertical
+  deriving stock (Eq, Show)
+
 data Mark
   = -- | font, size, glyphs with their origins
     GlyphRun !FontRef !Sp ![(GlyphId, Sp, Sp)]
@@ -199,7 +203,7 @@ data Mark
     -}
     ActualText !Text ![Mark]
   | -- | Outlined cluster, with selection bounds and logical text (root ADR 0588).
-    OutlineCluster !Rect !Text ![Mark]
+    OutlineCluster !OutlineDirection !Rect !Text ![Mark]
   | {- | marks drawn in a frame whose origin is its lower left corner,
     turned and placed in the rectangle, inside q and Q (golem-driver ADR
     0034); the frame is as wide as the rectangle is high
@@ -497,12 +501,12 @@ outlineSpans :: [Mark] -> [Mark]
 outlineSpans = go
   where
     go [] = []
-    go (OutlineCluster r t ms : rest) = collect r t [ms] rest
+    go (OutlineCluster dir r t ms : rest) = collect dir r t [ms] rest
     go (m : rest) = m : go rest
-    collect rect txt paths (OutlineCluster r t ms : rest)
-      | T.length txt + T.length t <= 120 =
-          collect (cover rect r) (txt <> t) (ms : paths) rest
-    collect rect txt paths rest = OutlineCluster rect txt (concat (reverse paths)) : go rest
+    collect dir rect txt paths (OutlineCluster d r t ms : rest)
+      | dir == d, T.length txt + T.length t <= 120 =
+          collect dir (cover rect r) (txt <> t) (ms : paths) rest
+    collect dir rect txt paths rest = OutlineCluster dir rect txt (concat (reverse paths)) : go rest
     cover (Rect x y w h) (Rect x' y' w' h') =
       let l = min x x'
           b = min y y'
@@ -594,15 +598,19 @@ markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
       Clipped (Rect x y w h) ms -> "q " <> num x <> sp <> num y <> sp <> num w <> sp <> num h <> " re W n" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       ClippedPath p ms -> "q" <> nl <> path p "W n" <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
-      OutlineCluster (Rect x y w h) t ms ->
+      OutlineCluster dir (Rect x y w h) t ms ->
         case Map.lookup t carrier of
           Nothing -> mconcat (map mark (outlineSpans ms))
           Just (f, code) ->
-            let size = max 1 h
-                scale = 200 * unSp w % unSp size
+            -- Readers use the active text state at EMC to locate ActualText.
+            let (matrix, originY, along, across) = case dir of
+                  OutlineHorizontal -> ("1 0 0 1 ", y, w, h)
+                  OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
+                size = max 1 across
+                scale = 200 * unSp along % unSp size
                 drawText =
                   "BT /Outline" <> B.intDec f <> sp <> num size <> " Tf " <> ratio scale <> " Tz 3 Tr" <> nl
-                    <> "1 0 0 1 " <> num x <> sp <> num y
+                    <> matrix <> num x <> sp <> num originY
                     <> " Tm <" <> hex4 (fromIntegral code) <> "> Tj" <> nl <> "ET" <> nl
              in "q" <> nl <> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl
                   <> drawText <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl <> "Q" <> nl
@@ -911,7 +919,7 @@ documentObjectsWithImages strategy imageDigests input =
       Moved _ cs -> concatMap contentOutlineTexts cs
     markOutlineTexts = concatMap outlineTexts . outlineSpans
     outlineTexts = \case
-      OutlineCluster _ t _ -> [t | not (T.null t)]
+      OutlineCluster _ _ t _ -> [t | not (T.null t)]
       Saved ms -> markOutlineTexts ms
       Clipped _ ms -> markOutlineTexts ms
       ClippedPath _ ms -> markOutlineTexts ms
@@ -929,7 +937,7 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> concatMap fontsOf ms
       ClippedPath _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
-      OutlineCluster _ _ ms -> concatMap fontsOf ms
+      OutlineCluster _ _ _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
       _ -> []
@@ -939,7 +947,7 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> concatMap imagesOf ms
       ClippedPath _ ms -> concatMap imagesOf ms
       ActualText _ ms -> concatMap imagesOf ms
-      OutlineCluster _ _ ms -> concatMap imagesOf ms
+      OutlineCluster _ _ _ ms -> concatMap imagesOf ms
       Translated _ _ ms -> concatMap imagesOf ms
       Turned _ _ ms -> concatMap imagesOf ms
       _ -> []
@@ -949,7 +957,7 @@ documentObjectsWithImages strategy imageDigests input =
       Clipped _ ms -> concatMap formsOf ms
       ClippedPath _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
-      OutlineCluster _ _ ms -> concatMap formsOf ms
+      OutlineCluster _ _ _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
       Turned _ _ ms -> concatMap formsOf ms
       _ -> []
@@ -1234,7 +1242,7 @@ usesRgb = \case
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
-  OutlineCluster _ _ ms -> any usesRgb ms
+  OutlineCluster _ _ _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
   _ -> False
@@ -1246,7 +1254,7 @@ markGradients = \case
   Clipped _ ms -> concatMap markGradients ms
   ClippedPath _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
-  OutlineCluster _ _ ms -> concatMap markGradients ms
+  OutlineCluster _ _ _ ms -> concatMap markGradients ms
   Translated _ _ ms -> concatMap markGradients ms
   Turned _ _ ms -> concatMap markGradients ms
   _ -> []
@@ -1267,7 +1275,7 @@ screenContent = \case
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
-      OutlineCluster r t ms -> OutlineCluster r t (map screenMark ms)
+      OutlineCluster d r t ms -> OutlineCluster d r t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
       other -> other
@@ -1279,7 +1287,7 @@ usesRegistration = \case
   Clipped _ ms -> any usesRegistration ms
   ClippedPath _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
-  OutlineCluster _ _ ms -> any usesRegistration ms
+  OutlineCluster _ _ _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
   Turned _ _ ms -> any usesRegistration ms
   _ -> False
