@@ -144,7 +144,7 @@ SCENE—[italic: Windsor, and the neighbourhood.]
 
 [strong: Shal.] Tut, a pin! this shall be answered.
 
-@style verse
+@style :verse
   [strong: Fal.] I will answer it straight; I have done all this.
   That is now answered.
 
@@ -190,7 +190,7 @@ SCENE—[italic: Windsor, and the neighbourhood.]
 
 [strong: Evans.] No; it is false, if it is a pick-purse.
 
-@style verse
+@style :verse
   [strong: Pist.] Ha, thou mountain-foreigner! Sir John and master mine,
   I combat challenge of this latten bilbo.
   Word of denial in thy labras here!
@@ -236,14 +236,14 @@ SCENE—[italic: Windsor, and the neighbourhood.]
 
 How now, Simple! where have you been? I must wait on myself, must I? You have not the Book of Riddles about you, have you?
 
-@style verse
+@style :verse
   [strong: Sim.] Book of Riddles! why, did you not lend it to
   Alice Shortcake upon All-hallowmas last, a fortnight afore
   Michaelmas?
 
 [strong: Shal.] Come, coz; come, coz; we stay for you. A word with you, coz; marry, this, coz: there is, as ’twere, a tender, a kind of tender, made afar off by Sir Hugh here. Do you understand me?
 
-@style verse
+@style :verse
   [strong: Slen.] Ay, sir, you shall find me reasonable; if it be so,
   I shall do that that is reason.
 
@@ -259,7 +259,7 @@ How now, Simple! where have you been? I must wait on myself, must I? You have no
 
 [strong: Shal.] Ay, there’s the point, sir.
 
-@style verse
+@style :verse
   [strong: Evans.] Marry, is it; the very point of it; to Mistress
   Anne Page.
 
@@ -277,7 +277,7 @@ How now, Simple! where have you been? I must wait on myself, must I? You have no
 
 [strong: Slen.] I will do a greater thing than that, upon your request, cousin, in any reason.
 
-@style verse
+@style :verse
   [strong: Shal.] Nay, conceive me, conceive me, sweet coz: what
   I do is to pleasure you, coz. Can you love the maid?
 
@@ -345,7 +345,7 @@ Would I were young for your sake, Mistress Anne!
 
 [strong: Anne.] I pray you, sir.
 
-@style verse
+@style :verse
   [strong: Slen.] I’ll rather be unmannerly than troublesome.
   You do yourself wrong, indeed, la! \[[italic: Exeunt.]
 
@@ -385,7 +385,7 @@ SCENE II.] SCENE VI. Pope. The same.] Capell. An outer room in Page’s house. D
 
 [strong: Fal.] I sit at ten pounds a week.
 
-@style verse
+@style :verse
   [strong: Host.] Thou’rt an emperor, Cæsar, Keisar, and Pheezar.
   I will entertain Bardolph; he shall draw, he shall tap: said
   I well, bully Hector?
@@ -446,13 +446,13 @@ SCENE II.] SCENE VI. Pope. The same.] Capell. An outer room in Page’s house. D
 
 [strong: Fal.] O, she did so course o’er my exteriors with such a greedy intention, that the appetite of her eye did seem to scorch me up like a burning-glass! Here’s another letter to her: she bears the purse too; she is a region in Guiana, all gold and bounty. I will be cheaters to them both, and they shall be exchequers to me; they shall be my East and West Indies, and I will trade to them both. Go bear thou this letter to Mistress Page; and thou this to Mistress Ford: we will thrive, lads, we will thrive.
 
-@style verse
+@style :verse
   [strong: Pist.] Shall I Sir Pandarus of Troy become,
   And by my side wear steel? then, Lucifer take all!
 
 [strong: Nym.] I will run no base humour: here, take the humour-letter: I will keep the haviour of reputation.
 
-@style verse
+@style :verse
   [strong: Fal.] \[[italic: To Robin]] Hold, sirrah, bear you these letters tightly;
   Sail like my pinnace to these golden shores.
   Rogues, hence, avaunt! vanish like hailstones, go;
@@ -462,7 +462,7 @@ SCENE II.] SCENE VI. Pope. The same.] Capell. An outer room in Page’s house. D
 
 \[[italic: Exeunt Falstaff and Robin.]
 
-@style verse
+@style :verse
   [strong: Pist.] Let vultures gripe thy guts! for gourd and fullam holds,
   And high and low beguiles the rich and poor:
   Tester I’ll have in pouch when thou shalt lack,
@@ -476,11 +476,11 @@ SCENE II.] SCENE VI. Pope. The same.] Capell. An outer room in Page’s house. D
 
 [strong: Pist.] With wit or steel?
 
-@style verse
+@style :verse
   [strong: Nym.] With both the humours, I:
   I will discuss the humour of this love to Page.
 
-@style verse
+@style :verse
   [strong: Pist.] And I to Ford shall eke unfold
   How Falstaff, varlet vile,
   His dove will prove, his gold will hold,
@@ -545,7 +545,7 @@ SCENE III.] SCENE VII. Pope. 2: [italic: bully-rook]] [italic: Bully Rock] Rowe,
 
 [strong: Quick.] Is it this, sir?
 
-@style verse
+@style :verse
   [strong: Caius.] Oui; mette le au mon pocket: dépêche, quickly.
   Vere is dat knave Rugby?
 
@@ -599,7 +599,7 @@ SCENE III.] SCENE VII. Pope. 2: [italic: bully-rook]] [italic: Bully Rock] Rowe,
 
 [strong: Caius.] It is no matter-a ver dat:—do not you tell-a me dat I shall have Anne Page for myself?—By gar, I vill kill de Jack priest; and I have appointed mine host of de Jarteer to measure our weapon:—By gar, I will myself have Anne Page.
 
-@style verse
+@style :verse
   [strong: Quick.] Sir, the maid loves you, and all shall be well.
   We must give folks leave to prate: what, the good-jer!
 
@@ -657,7 +657,7 @@ SCENE IV.] SCENE IX. Pope. 4: [italic: an]] om. Pope. 19: [italic: wee]] [italic
 
 ‘Ask me no reason why I love you; for though Love use Reason for his physician, he admits him not for his counsellor. You are not young, no more am I; go to, then, there’s sympathy: you are merry, so am I; ha, ha! then there’s more sympathy: you love sack, and so do I; would you desire better sympathy? Let it suffice thee, Mistress Page,—at the least, if the love of soldier can suffice,—that I love thee. I will not say, pity me,—’tis not a soldier-like phrase; but I say, love me. By me,
 
-@style verse
+@style :verse
   Thine own true knight,
   By day or night,
   Or any kind of light,
@@ -680,11 +680,11 @@ What a Herod of Jewry is this! O wicked, wicked world! One that is well-nigh wor
 
 [strong: Mrs Page.] What’s the matter, woman?
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] O woman, if it were not for one trifling respect,
   I could come to such honour!
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Hang the trifle, woman! take the honour.
   What is it?—dispense with trifles;—what is it?
 
@@ -716,27 +716,27 @@ What a Herod of Jewry is this! O wicked, wicked world! One that is well-nigh wor
 
 [strong: Ford.] Well, I hope it be not so.
 
-@style verse
+@style :verse
   [strong: Pist.] Hope is a curtal dog in some affairs:
   Sir John affects thy wife.
 
 [strong: Ford.] Why, sir, my wife is not young.
 
-@style verse
+@style :verse
   [strong: Pist.] He wooes both high and low, both rich and poor,
   Both young and old, one with another, Ford;
   He loves the gallimaufry: Ford, perpend.
 
 [strong: Ford.] Love my wife!
 
-@style verse
+@style :verse
   [strong: Pist.] With liver burning hot. Prevent, or go thou,
   Like Sir Actæon he, with Ringwood at thy heels:
   O, odious is the name!
 
 [strong: Ford.] What name, sir?
 
-@style verse
+@style :verse
   [strong: Pist.] The horn, I say. Farewell.
   Take heed; have open eye; for thieves do foot by night:
   Take heed, ere summer comes, or cuckoo-birds do sing.
@@ -779,7 +779,7 @@ What a Herod of Jewry is this! O wicked, wicked world! One that is well-nigh wor
 
 [strong: Mrs Page.] You are come to see my daughter Anne?
 
-@style verse
+@style :verse
   [strong: Quick.] Ay, forsooth; and, I pray, how does good Mistress
   Anne?
 
@@ -813,7 +813,7 @@ What a Herod of Jewry is this! O wicked, wicked world! One that is well-nigh wor
 
 How now, mine host!
 
-@style verse
+@style :verse
   [strong: Host.] How now, bully-rook! thou’rt a gentleman.
   Cavaleiro-justice, I say!
 
@@ -823,11 +823,11 @@ How now, mine host!
 
 [strong: Host.] Tell him, cavaleiro-justice; tell him, bully-rook.
 
-@style verse
+@style :verse
   [strong: Shal.] Sir, there is a fray to be fought between Sir
   Hugh the Welsh priest and Caius the French doctor.
 
-@style verse
+@style :verse
   [strong: Ford.] Good mine host o’ the Garter, a word with you.
   \[[italic: Drawing him aside.]
 
@@ -864,7 +864,7 @@ NOTES: II, 1
 
 [strong: Fal.] I will not lend thee a penny.
 
-@style verse
+@style :verse
   [strong: Pist.] Why, then the world’s mine oyster,
   Which I with sword will open.
 
@@ -892,7 +892,7 @@ NOTES: II, 1
 
 [strong: Fal.] Good maid, then.
 
-@style verse
+@style :verse
   [strong: Quick.] I’ll be sworn;
   As my mother was, the first hour I was born.
 
@@ -928,7 +928,7 @@ NOTES: II, 1
 
 [strong: Quick.] Ay, forsooth; and then you may come and see the picture, she says, that you wot of: Master Ford, her husband, will be from home. Alas, the sweet woman leads an ill life with him! he’s a very jealousy man: she leads a very frampold life with him, good heart.
 
-@style verse
+@style :verse
   [strong: Fal.] Ten and eleven. Woman, commend me to her;
   I will not fail her.
 
@@ -948,7 +948,7 @@ NOTES: II, 1
 
 [strong: Fal.] Fare thee well: commend me to them both: there’s my purse; I am yet thy debtor. Boy, go along with this woman. \[[italic: Exeunt Mistress Quickly and Robin.]] This news distracts me!
 
-@style verse
+@style :verse
   [strong: Pist.] This punk is one of Cupid’s carriers:
   Clap on more sails; pursue; up with your fights:
   Give fire: she is my prize, or ocean whelm them all! \[[italic: Exit.]
@@ -1035,7 +1035,7 @@ NOTES: II, 1
 
 [strong: Fal.] Want no Mistress Ford, Master Brook; you shall want none. I shall be with her, I may tell you, by her own appointment; even as you came in to me, her assistant, or go-between, parted from me: I say I shall be with her between ten and eleven; for at that time the jealous rascally knave her husband will be forth. Come you to me at night; you shall know how I speed.
 
-@style verse
+@style :verse
   [strong: Ford.] . I am blest in your acquaintance. Do you know
   Ford, sir?
 
@@ -1094,7 +1094,7 @@ SCENE II.] SCENE VII. Pope. 3: [italic: open]] [italic: open. —I will retort t
 
 [strong: Caius.] By gar, he is de coward Jack priest of de vorld; he is not show his face.
 
-@style verse
+@style :verse
   [strong: Host.] Thou art a Castalion-King-Urinal. Hector of
   Greece, my boy!
 
@@ -1148,7 +1148,7 @@ SCENE II.] SCENE VII. Pope. 3: [italic: open]] [italic: open. —I will retort t
 
 [strong: Caius.] By gar, me dank you for dat: by gar, I love you; and I shall procure-a you de good guest, de earl, de knight, de lords, de gentlemen, my patients.
 
-@style verse
+@style :verse
   [strong: Host.] For the which I will be thy adversary toward
   Anne Page. Said I well?
 
@@ -1262,7 +1262,7 @@ Heaven prosper the right!—What weapons is he?
 
 [strong: Evans.] As I am a Christians soul, now, look you, this is the place appointed: I’ll be judgement by mine host of the Garter.
 
-@style verse
+@style :verse
   [strong: Host.] Peace, I say, Gallia and Gaul, French and
   Welsh, soul-curer and body-curer!
 
@@ -1357,7 +1357,7 @@ NOTES: III, 1
 
 \[[italic: Exit Rugby.]
 
-@style verse
+@style :verse
   [strong: Host.] Farewell, my hearts: I will to my honest knight
   Falstaff, and drink canary with him. \[[italic: Exit.]
 
@@ -1404,7 +1404,7 @@ SCENE II.] SCENE IV. Pope. 11: [italic: company]] [italic: your company] Collier
 
 [strong: Mrs Ford.] How now, my eyas-musket! what news with you?
 
-@style verse
+@style :verse
   [strong: Rob.] My master, Sir John, is come in at your back-door,
   Mistress Ford, and requests your company.
 
@@ -1414,11 +1414,11 @@ SCENE II.] SCENE IV. Pope. 11: [italic: company]] [italic: your company] Collier
 
 [strong: Mrs Page.] Thou’rt a good boy: this secrecy of thine shall be a tailor to thee, and shall make thee a new doublet and hose. I ’ll go hide me.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] Do so. Go tell thy master I am alone.
   \[[italic: Exit Robin.]] Mistress Page, remember you your cue.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] I warrant thee; if I do not act it, hiss me.
   \[[italic: Exit.]
 
@@ -1444,7 +1444,7 @@ SCENE II.] SCENE IV. Pope. 11: [italic: company]] [italic: your company] Collier
 
 [strong: Fal.] What made me love thee? let that persuade thee there’s something extraordinary in thee. Come, I cannot cog, and say thou art this and that, like a many of these lisping hawthorn-buds, that come like women in men’s apparel, and smell like Bucklersbury in simple time; I cannot: but I love thee; none but thee; and thou deservest it.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] Do not betray me, sir. I fear you love
   Mistress Page.
 
@@ -1466,7 +1466,7 @@ SCENE II.] SCENE IV. Pope. 11: [italic: company]] [italic: your company] Collier
 
 What’s the matter? how now!
 
-@style verse
+@style :verse
   [strong: Mrs Page.] O Mistress Ford, what have you done?
   You’re shamed, you’re overthrown, you’re undone for ever!
 
@@ -1490,7 +1490,7 @@ What’s the matter? how now!
 
 [strong: Mrs Page.] For shame! never stand ‘you had rather’ and ‘you had rather:’ your husband’s here at hand; bethink you of some conveyance: in the house you cannot hide him. O, how have you deceived me! Look, here is a basket: if he be of any reasonable stature, he may creep in here; and throw foul linen upon him, as if it were going to bucking: or,—it is whiting-time,—send him by your two men to Datchet-mead.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] He’s too big to go in there. What shall
   I do?
 
@@ -1611,13 +1611,13 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [italic: Enter FENTON and ANNE PAGE.]
 
-@style verse
+@style :verse
   [strong: Fent.] I see I cannot get thy father’s love;
   Therefore no more turn me to him, sweet Nan.
 
 [strong: Anne.] Alas, how then?
 
-@style verse
+@style :verse
   [strong: Fent.] Why, thou must be thyself.
   He doth object I am too great of birth;
   And that, my state being gall’d with my expense,
@@ -1629,7 +1629,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Anne.] May be he tells you true.
 
-@style verse
+@style :verse
   [strong: Fent.] No, heaven so speed me in my time to come!
   Albeit I will confess thy father’s wealth
   Was the first motive that I woo’d thee, Anne:
@@ -1638,7 +1638,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
   And ’tis the very riches of thyself
   That now I aim at.
 
-@style verse
+@style :verse
   [strong: Anne.] Gentle Master Fenton,
   Yet seek my father’s love; still seek it, sir:
   If opportunity and humblest suit
@@ -1657,7 +1657,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Quick.] Hark ye; Master Slender would speak a word with you.
 
-@style verse
+@style :verse
   [strong: Anne.] I come to him. \[[italic: Aside]] This is my father’s choice.
   O, what a world of vile ill-favour’d faults
   Looks handsome in three hundred pounds a-year!
@@ -1670,7 +1670,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Shal.] Mistress Anne, my cousin loves you.
 
-@style verse
+@style :verse
   [strong: Slen.] Ay, that I do; as well as I love any woman in
   Gloucestershire.
 
@@ -1698,7 +1698,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [italic: Enter PAGE and MISTRESS PAGE.]
 
-@style verse
+@style :verse
   [strong: Page.] Now, Master Slender: love him, daughter Anne.—
   Why, how now! what does Master Fenton here?
   You wrong me, sir, thus still to haunt my house:
@@ -1712,7 +1712,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Fent.] Sir, will you hear me?
 
-@style verse
+@style :verse
   [strong: Page.] No, good Master Fenton.
   Come, Master Shallow; come, son Slender, in.
   Knowing my mind, you wrong me, Master Fenton.
@@ -1721,7 +1721,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Quick.] Speak to Mistress Page.
 
-@style verse
+@style :verse
   [strong: Fent.] Good Mistress Page, for that I love your daughter
   In such a righteous fashion as I do,
   Perforce, against all checks, rebukes and manners,
@@ -1734,11 +1734,11 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Quick.] That’s my master, master doctor.
 
-@style verse
+@style :verse
   [strong: Anne.] Alas, I had rather be set quick i’ the earth,
   And bowl’d to death with turnips!
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Come, trouble not yourself. Good Master Fenton,
   I will not be your friend nor enemy:
   My daughter will I question how she loves you,
@@ -1752,7 +1752,7 @@ SCENE III.] SCENE VII. Pope. 7, 8: Mrs Ford. [italic: Marry ... Robert]] omitted
 
 [strong: Quick.] This is my doing now: ‘Nay,’ said I, ‘will you cast away your child on a fool, and a physician? Look on Master Fenton:’ this is my doing.
 
-@style verse
+@style :verse
   [strong: Fent.] I thank thee; and I pray thee, once to-night
   Give my sweet Nan this ring: there’s for thy pains.
 
@@ -1791,11 +1791,11 @@ SCENE IV.] SCENE XII. Pope. 7: [italic: Besides these, other]] Ff Q3. [italic: B
 
 [strong: Bard.] With eggs, sir?
 
-@style verse
+@style :verse
   [strong: Fal.] Simple of itself; I’ll no pullet-sperm in my brewage.
   \[[italic: Exit Bardolph.]] How now!
 
-@style verse
+@style :verse
   [strong: Quick.] Marry, sir, I come to your worship from Mistress
   Ford.
 
@@ -1973,11 +1973,11 @@ How now, Sir Hugh! no school to-day?
 
 [strong: Mrs Page.] He is a better scholar than I thought he was.
 
-@style verse
+@style :verse
   [strong: Evans.] He is a good sprag memory. Farewell, Mistress
   Page.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Adieu, good Sir Hugh. \[[italic: Exit Sir Hugh.]]
   Get you home, boy. Come, we stay too long. \[[italic: Exeunt.]
 
@@ -2060,7 +2060,7 @@ NOTES: IV, 1
 
 [strong: Mrs Page.] On my word, it will serve him; she’s as big as he is: and there’s her thrummed hat, and her muffler too. Run up, Sir John.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] Go, go, sweet Sir John: Mistress Page and
   I will look some linen for your head.
 
@@ -2184,7 +2184,7 @@ Come hither, Mistress Ford; Mistress Ford, the honest woman, the modest wife, th
 
 [strong: Mrs Ford.] I’ll warrant they’ll have him publicly shamed: and methinks there would be no period to the jest, should he not be publicly shamed.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Come, to the forge with it, then; shape it:
   I would not have things cool. \[[italic: Exeunt.]
 
@@ -2222,14 +2222,14 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
 
 [strong: Mrs Page.] Within a quarter of an hour.
 
-@style verse
+@style :verse
   [strong: Ford.] Pardon me, wife. Henceforth do what thou wilt;
   I rather will suspect the sun with cold
   Than thee with wantonness: now doth thy honour stand,
   In him that was of late an heretic,
   As firm as faith.
 
-@style verse
+@style :verse
   [strong: Page.] ’Tis well, ’tis well; no more:
   Be not as extreme in submission
   As in offence.
@@ -2240,7 +2240,7 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
 
 [strong: Ford.] There is no better way than that they spoke of.
 
-@style verse
+@style :verse
   [strong: Page.] How? to send him word they’ll meet him in the
   Park at midnight? Fie, fie! he’ll never come.
 
@@ -2248,11 +2248,11 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
 
 [strong: Page.] So think I too.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] Devise but how you’ll use him when he comes,
   And let us two devise to bring him thither.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] There is an old tale goes that Herne the hunter,
   Sometime a keeper here in Windsor forest,
   Doth all the winter-time, at still midnight,
@@ -2265,21 +2265,21 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
   Receiv’d, and did deliver to our age,
   This tale of Herne the hunter for a truth.
 
-@style verse
+@style :verse
   [strong: Page.] Why, yet there want not many that do fear
   In deep of night to walk by this Herne’s oak:
   But what of this?
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] Marry, this is our device;
   That Falstaff at that oak shall meet with us.
 
-@style verse
+@style :verse
   [strong: Page.] Well, let it not be doubted but he’ll come:
   And in this shape when you have brought him thither,
   What shall be done with him? what is your plot?
 
-@style verse
+@style :verse
   [strong: Mrs Page.] That likewise have we thought upon, and thus:
   Nan Page my daughter and my little son
   And three or four more of their growth we’ll dress
@@ -2296,17 +2296,17 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
   In their so sacred paths he dares to tread
   In shape profane.
 
-@style verse
+@style :verse
   [strong: Mrs Ford.] And till he tell the truth,
   Let the supposed fairies pinch him sound,
   And burn him with their tapers.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] The truth being known,
   We’ll all present ourselves, dis-horn the spirit,
   And mock him home to Windsor.
 
-@style verse
+@style :verse
   [strong: Ford.] The children must
   Be practised well to this, or they’ll ne’er do’t.
 
@@ -2314,32 +2314,32 @@ SCENE III.] SCENE VI. Pope. 1: [italic: Germans desire]] Capell. [italic: German
 
 [strong: Ford.] That will be excellent. I’ll go and buy them vizards.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] My Nan shall be the queen of all the fairies,
   Finely attired in a robe of white.
 
-@style verse
+@style :verse
   [strong: Page.] That silk will I go buy. \[[italic: Aside]] And in that time
   Shall Master Slender steal my Nan away,
   And marry her at Eton. Go send to Falstaff straight.
 
-@style verse
+@style :verse
   [strong: Ford.] Nay, I’ll to him again in name of Brook:
   He’ll tell me all his purpose: sure, he’ll come.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Fear not you that. Go get us properties
   And tricking for our fairies.
 
 [strong: Evans.] Let us about it: it is admirable pleasures and fery honest knaveries. \[[italic: Exeunt Page, Ford, and Evans.]
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Go, Mistress Ford,
   Send quickly to Sir John, to know his mind.
 
 \[[italic: Exit Mrs Ford.]
 
-@style verse
+@style :verse
   I’ll to the doctor: he hath my good will,
   And none but he, to marry with Nan Page.
   That Slender, though well landed, is an idiot;
@@ -2377,7 +2377,7 @@ SCENE IV.] SCENE VII. Pope. 1: [italic: ’oman]] [italic: o’mans] Q3. 7: [ita
 
 [strong: Fal.] There was, mine host, an old fat woman even now with me; but she’s gone.
 
-@style verse
+@style :verse
   [strong: Sim.] Pray you, sir, was’t not the wise woman of
   Brentford?
 
@@ -2389,7 +2389,7 @@ SCENE IV.] SCENE VII. Pope. 1: [italic: ’oman]] [italic: o’mans] Q3. 7: [ita
 
 [strong: Sim.] And what says she, I pray, sir?
 
-@style verse
+@style :verse
   [strong: Fal.] Marry, she says that the very same man that beguiled
   Master Slender of his chain cozened him of it.
 
@@ -2417,7 +2417,7 @@ SCENE IV.] SCENE VII. Pope. 1: [italic: ’oman]] [italic: o’mans] Q3. 7: [ita
 
 [strong: Sim.] I thank your worship: I shall make my master glad with these tidings. \[[italic: Exit.]
 
-@style verse
+@style :verse
   [strong: Host.] Thou art clerkly, thou art clerkly, Sir John.
   Was there a wise woman with thee?
 
@@ -2484,14 +2484,14 @@ SCENE V.] SCENE VIII. Pope. 2: [italic: snap]] [italic: nap] Q3. 17: \[Above] Th
 
 [strong: Host.] Master Fenton, talk not to me; my mind is heavy: I will give over all.
 
-@style verse
+@style :verse
   [strong: Fent.] Yet hear me speak. Assist me in my purpose,
   And, as I am a gentleman, I’ll give thee
   A hundred pound in gold more than your loss.
 
 [strong: Host.] I will hear you, Master Fenton; and I will at the least keep your counsel.
 
-@style verse
+@style :verse
   [strong: Fent.] From time to time I have acquainted you
   With the dear love I bear to fair Anne Page;
   Who mutually hath answer’d my affection,
@@ -2533,18 +2533,18 @@ SCENE V.] SCENE VIII. Pope. 2: [italic: snap]] [italic: nap] Q3. 17: \[Above] Th
 
 [strong: Host.] Which means she to deceive, father or mother?
 
-@style verse
+@style :verse
   [strong: Fent.] Both, my good host, to go along with me:
   And here it rests,—that you’ll procure the vicar
   To stay for me at church ’twixt twelve and one,
   And, in the lawful name of marrying,
   To give our hearts united ceremony.
 
-@style verse
+@style :verse
   [strong: Host.] Well, husband your device; I’ll to the vicar:
   Bring you the maid, you shall not lack a priest.
 
-@style verse
+@style :verse
   [strong: Fent.] So shall I evermore be bound to thee;
   Besides, I’ll make a present recompense. \[[italic: Exeunt.]
 
@@ -2622,7 +2622,7 @@ SCENE II.] ACT V. SCENE I. Pope. Windsor Park] Pope. \[A street. Capell. 3: [ita
 
 [strong: Mrs Ford.] We’ll betray him finely.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Against such lewdsters and their lechery
   Those that betray them do no treachery.
 
@@ -2676,26 +2676,26 @@ SCENE IV.] SCENE II. continued in Pope. 3: [italic: pid]] F1 Q3. [italic: bid] F
 
 [italic: Enter SIR HUGH EVANS, disguised as before; PISTOL, as Hobgoblin; MISTRESS QUICKLY, ANNE PAGE, and others, as Fairies, with tapers.]
 
-@style verse
+@style :verse
   [strong: Quick.] Fairies, black, grey, green, and white,
   You moonshine revellers, and shades of night,
   You orphan heirs of fixed destiny,
   Attend your office and your quality.
   Crier Hobgoblin, make the fairy oyes.
 
-@style verse
+@style :verse
   [strong: Pist.] Elves, list your names; silence, you airy toys.
   Cricket, to Windsor chimneys shalt thou leap:
   Where fires thou find’st unraked and hearths unswept,
   There pinch the maids as blue as bilberry:
   Our radiant queen hates sluts and sluttery.
 
-@style verse
+@style :verse
   [strong: Fal.] They are fairies; he that speaks to them shall die:
   I’ll wink and couch: no man their works must eye.
   \[[italic: Lies down upon his face.]
 
-@style verse
+@style :verse
   [strong: Evans.] Where’s Bede? Go you, and where you find a maid
   That, ere she sleep, has thrice her prayers said,
   Raise up the organs of her fantasy;
@@ -2703,7 +2703,7 @@ SCENE IV.] SCENE II. continued in Pope. 3: [italic: pid]] F1 Q3. [italic: bid] F
   But those as sleep and think not on their sins,
   Pinch them, arms, legs, backs, shoulders, sides, and shins.
 
-@style verse
+@style :verse
   [strong: Quick.] About, about;
   Search Windsor Castle, elves, within and out:
   Strew good luck, ouphes, on every sacred room;
@@ -2727,7 +2727,7 @@ SCENE IV.] SCENE II. continued in Pope. 3: [italic: pid]] F1 Q3. [italic: bid] F
   Our dance of custom round about the oak
   Of Herne the hunter, let us not forget.
 
-@style verse
+@style :verse
   [strong: Evans.] Pray you, lock hand in hand; yourselves in order set;
   And twenty glow-worms shall our lanterns be,
   To guide our measure round about the tree.—
@@ -2737,7 +2737,7 @@ SCENE IV.] SCENE II. continued in Pope. 3: [italic: pid]] F1 Q3. [italic: bid] F
 
 [strong: Pist.] Vile worm, thou wast o’erlook’d even in thy birth.
 
-@style verse
+@style :verse
   [strong: Quick.] With trial-fire touch me his finger-end:
   If he be chaste, the flame will back descend,
   And turn him to no pain; but if he start,
@@ -2751,7 +2751,7 @@ SCENE IV.] SCENE II. continued in Pope. 3: [italic: pid]] F1 Q3. [italic: bid] F
 
 [strong: Fal.] Oh, Oh, Oh!
 
-@style verse
+@style :verse
   [strong: Quick.] Corrupt, corrupt, and tainted in desire!
   About him, fairies; sing a scornful rhyme;
   And, as you trip, still pinch him to your time.
@@ -2764,11 +2764,11 @@ Fie on sinful fantasy! Fie on lust and luxury! Lust is but a bloody fire, Kindle
 
 [italic: Enter PAGE, FORD, MISTRESS PAGE and MISTRESS FORD.]
 
-@style verse
+@style :verse
   [strong: Page.] Nay, do not fly; I think we have watch’d you now:
   Will none but Herne the hunter serve your turn?
 
-@style verse
+@style :verse
   [strong: Mrs Page.] I pray you, come, hold up the jest no higher.
   Now, good Sir John, how like you Windsor wives?
   See you these, husband? do not these fair yokes
@@ -2850,13 +2850,13 @@ Fie on sinful fantasy! Fie on lust and luxury! Lust is but a bloody fire, Kindle
 
 [strong: Mrs Page.] Why, did you take her in green?
 
-@style verse
+@style :verse
   [strong: Caius.] Ay, by gar, and ’tis a boy: by gar, I’ll raise all
   Windsor. \[[italic: Exit.]
 
 [strong: Ford.] This is strange. Who hath got the right Anne?
 
-@style verse
+@style :verse
   [strong: Page.] My heart misgives me:—here comes Master
   Fenton.
 
@@ -2866,13 +2866,13 @@ How now, Master Fenton!
 
 [strong: Anne.] Pardon, good father! good my mother, pardon!
 
-@style verse
+@style :verse
   [strong: Page.] Now, mistress, how chance you went not with
   Master Slender?
 
 [strong: Mrs Page.] Why went you not with master doctor, maid?
 
-@style verse
+@style :verse
   [strong: Fent.] You do amaze her: hear the truth of it.
   You would have married her most shamefully,
   Where there was no proportion held in love.
@@ -2885,27 +2885,27 @@ How now, Master Fenton!
   A thousand irreligious cursed hours,
   Which forced marriage would have brought upon her.
 
-@style verse
+@style :verse
   [strong: Ford.] Stand not amazed; here is no remedy:
   In love the heavens themselves do guide the state;
   Money buys lands, and wives are sold by fate.
 
 [strong: Fal.] I am glad, though you have ta’en a special stand to strike at me, that your arrow hath glanced.
 
-@style verse
+@style :verse
   [strong: Page.] Well, what remedy? Fenton, heaven give thee joy!
   What cannot be eschew’d must be embraced.
 
 [strong: Fal.] When night-dogs run, all sorts of deer are chased.
 
-@style verse
+@style :verse
   [strong: Mrs Page.] Well, I will muse no further. Master Fenton,
   Heaven give you many, many merry days!
   Good husband, let us every one go home,
   And laugh this sport o’er by a country fire;
   Sir John and all.
 
-@style verse
+@style :verse
   [strong: Ford.] Let it be so. Sir John,
   To Master Brook you yet shall hold your word;
   For he to-night shall lie with Mistress Ford. \[[italic: Exeunt.]
