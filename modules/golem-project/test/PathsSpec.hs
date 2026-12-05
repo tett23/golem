@@ -2,6 +2,7 @@
 module PathsSpec (tests) where
 
 import Control.Monad (forM_)
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -38,11 +39,109 @@ warnings src = [(diagCode d, diagSeverity d) | d <- pathStyleWarnings (FileId 0)
 rect :: Text
 rect = "x = \"0mm\"\ny = \"0mm\"\nwidth = \"10mm\"\nheight = \"10mm\"\n"
 
+guide :: Text -> Text
+guide d = "[paths.guide]\nunit = \"pt\"\npath = \"" <> d <> "\"\n"
+
+guidePath :: Text -> Maybe Path
+guidePath src = pdPath =<< Map.lookup "guide" (stPaths (styleOf (facing src)))
+
+anchoredFrame :: Text -> Text -> Text
+anchoredFrame p a =
+  "[frames.box]\n" <> rect <> "position-anchor = { path = \"" <> p <> "\", point = \"" <> a <> "\" }\n"
+
+pt :: (Integer, Integer) -> (Sp, Sp)
+pt (x, y) = (Sp (65536 * x), Sp (65536 * y))
+
+anchorTests :: TestTree
+anchorTests =
+  testGroup
+    "path anchors (root ADR 0571)"
+    [ testCase "root ADR 0571 I1, I2: names resolve in the original subpaths without changing the path" $ do
+        let base = guide "M 0 0 L 5 0 Z M 1 2 C 2 3 3 4 4 5 L 1 2 Z"
+            src = base <> "anchors = { start = [2, 1], end = [2, 2], explicit = [2, 3], other-name = [2, 3] }\n"
+        guidePath src @?= guidePath base
+        fmap pdAnchors (Map.lookup "guide" (stPaths (styleOf (facing src))))
+          @?= Just (Map.fromList [("start", pt (1, 2)), ("end", pt (4, 5)), ("explicit", pt (1, 2)), ("other-name", pt (1, 2))])
+        codes (facing (src <> anchoredFrame "guide" "end")) @?= [],
+      testCase "root ADR 0571 I1, I4: range errors point at the subpath or node integer" $ do
+        let bad body = facing (guide "M 0 0 L 10 10 Z" <> body)
+            check src needle = errors src @?= [(DiagnosticCode "G03324", offsetOf src needle)]
+        check (bad "anchors = { edge = [0, 1] }\n") "0, 1]"
+        check (bad "anchors = { edge = [2, 1] }\n") "2, 1]"
+        check (bad "anchors = { edge = { at = [1, 3] } }\n") "3]",
+      testCase "root ADR 0571 I4: references to an absent path and anchor point at the corresponding field" $ do
+        let named = guide "M 0 0 L 10 10" <> "anchors = { edge = [1, 2] }\n"
+            absentPath = facing (named <> anchoredFrame "missing" "edge")
+            absentPoint = facing (named <> anchoredFrame "guide" "missing")
+        errors absentPath @?= [(DiagnosticCode "G03325", offsetOf absentPath "\"missing\"")]
+        errors absentPoint @?= [(DiagnosticCode "G03326", offsetOf absentPoint "\"missing\"")],
+      testCase "root ADR 0571 I4: invalid referenced paths and anchors do not add a reference error" $ do
+        let src d a = facing (guide d <> a <> anchoredFrame "guide" "edge")
+        codes (src "M 0 0 invalid" "anchors = { edge = [1, 1] }\n") @?= [DiagnosticCode "G03006"]
+        codes (src "M 0 0 L 10 10" "anchors = { edge = [1, 3] }\n") @?= [DiagnosticCode "G03324"]
+        codes (facing ("[paths.guide]\n" <> anchoredFrame "guide" "edge")) @?= [DiagnosticCode "G03309"],
+      testCase "root ADR 0571 I4: malformed anchor tables, fields and incompatible frame keys are rejected" $ do
+        forM_
+          [ "anchors = []\n",
+            "anchors = { Bad = [1, 1] }\n",
+            "anchors = { ok = [1, true] }\n",
+            "anchors = { ok = { outgoing = [1, 2] } }\n",
+            "anchors = { ok = { at = [1, 1], outgoing = [1, nan] } }\n",
+            "anchors = { ok = { at = [1, 1], extra = 1 } }\n"
+          ]
+          (\body -> codes (facing (guide "M 0 0 L 10 10" <> body)) @?= [DiagnosticCode "G03006"])
+        let p = guide "M 0 0 L 10 10" <> "anchors = { edge = [1, 1] }\n"
+        forM_
+          [ anchoredFrame "guide" "edge" <> "x-from = \"left\"\n",
+            anchoredFrame "guide" "edge" <> "path = \"M 0 0 L 10 10 Z\"\n",
+            "[frames.box]\n" <> rect <> "position-anchor = { path = \"guide\" }\n",
+            "[frames.box]\n" <> rect <> "position-anchor = { path = \"guide\", point = \"edge\", extra = true }\n"
+          ]
+          (\body -> codes (facing (p <> body)) @?= [DiagnosticCode "G03006"]),
+      testCase "root ADR 0571 I5: a frame without an anchor keeps its original keys and dimension validation" $ do
+        let plain = "[frames.box]\n" <> rect
+            getFrame body = Map.lookup "box" (stFrames (styleOf (facing body)))
+        getFrame plain @?= getFrame (guide "M 0 0 L 10 10" <> plain)
+        codes (facing (plain <> "\n[frames.negative]\nx = \"-1pt\"\ny = 0\nwidth = \"10pt\"\nheight = \"10pt\"\n")) @?= [DiagnosticCode "G03006"],
+      testCase "root ADR 0571 I6: one incoming handle turns a line into a cubic" $
+        guidePath (guide "M 0 0 L 10 10" <> "anchors = { end = { at = [1, 2], incoming = [-3, 2] } }\n")
+          @?= Just (Path [SubPath (0, 0) [CurveTo (0, 0) (pt (7, 12)) (pt (10, 10))] False]),
+      testCase "root ADR 0571 I6: an outgoing handle replaces only its own cubic control" $
+        guidePath (guide "M 0 0 C 1 2 8 9 10 10" <> "anchors = { start = { at = [1, 1], outgoing = [4, -3] } }\n")
+          @?= Just (Path [SubPath (0, 0) [CurveTo (pt (4, -3)) (pt (8, 9)) (pt (10, 10))] False]),
+      testCase "root ADR 0571 I6: both handles of the same section can be named independently" $
+        guidePath (guide "M 0 0 L 10 10" <> "anchors = { start = { at = [1, 1], outgoing = [4, -3] }, end = { at = [1, 2], incoming = [-3, 2] } }\n")
+          @?= Just (Path [SubPath (0, 0) [CurveTo (pt (4, -3)) (pt (7, 12)) (pt (10, 10))] False]),
+      testCase "root ADR 0571 I6: a control in millimeters rounds once after adding its offset" $ do
+        let pathInMm d = "[paths.guide]\npath = \"" <> d <> "\"\n"
+        guidePath (pathInMm "M 1 0 L 4 5" <> "anchors = { first = { at = [1, 1], outgoing = [1, 0.5] } }\n")
+          @?= guidePath (pathInMm "M 1 0 C 2 0.5 4 5 4 5"),
+      testCase "root ADR 0571 I7: the implicit return can bend and does not acquire an anchor number" $ do
+        let src = guide "M 0 0 L 10 10 Z" <> "anchors = { start = { at = [1, 1], incoming = [3, 0] }, end = [1, 2] }\n"
+        guidePath src @?= Just (Path [SubPath (0, 0) [LineTo (pt (10, 10)), CurveTo (pt (10, 10)) (pt (3, 0)) (0, 0)] True])
+        fmap pdAnchors (Map.lookup "guide" (stPaths (styleOf (facing src)))) @?= Just (Map.fromList [("start", (0, 0)), ("end", pt (10, 10))])
+        codes (facing (src <> anchoredFrame "guide" "end")) @?= [],
+      testCase "root ADR 0571 I6, I7: an explicitly closed path bends the written return segment" $
+        guidePath (guide "M 0 0 L 10 10 L 0 0 Z" <> "anchors = { end = { at = [1, 3], incoming = [3, 0] } }\n")
+          @?= Just (Path [SubPath (0, 0) [LineTo (pt (10, 10)), CurveTo (pt (10, 10)) (pt (3, 0)) (0, 0)] True]),
+      testCase "root ADR 0571 I8: missing adjacency and duplicate handles report the handle fields" $ do
+        let src = facing (guide "M 0 0 L 10 10" <> "anchors = { a = { at = [1, 1], incoming = [1, 2], outgoing = [3, 4] }, b = { at = [1, 1], outgoing = [5, 6] } }\n")
+        sort (map snd (errors src)) @?= map (offsetOf src) ["[1, 2]", "[3, 4]", "[5, 6]"]
+        codes src @?= replicate 3 (DiagnosticCode "G03006"),
+      testCase "root ADR 0571 I8: a handle outside the coordinate range is rejected at that handle" $ do
+        let check d value =
+              let src = facing (guide d <> "anchors = { start = { at = [1, 1], outgoing = " <> value <> " } }\n")
+               in errors src @?= [(DiagnosticCode "G03006", offsetOf src value)]
+        check "M 140737488355327 0 L 10 10" "[1, 0]"
+        check "M -1 0 L 10 10" "[140737488355328, 0]"
+    ]
+
 tests :: TestTree
 tests =
   testGroup
     "the line styles and the paths of style.toml (root ADR 0525)"
-    [ testCase "root ADR 0525: a line style has the weight, the swatch and the style of a rule spec, 0.3pt solid by default" $ do
+    [ anchorTests,
+      testCase "root ADR 0525: a line style has the weight, the swatch and the style of a rule spec, 0.3pt solid by default" $ do
         let s = styleOf (facing "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[line-styles.a]\n[line-styles.b]\nweight = \"1pt\"\ncolor = \"red\"\nstyle = \"dashed\"\n")
         Map.lookup "a" (stLineStyles s) @?= Just (LineStyleDef (Sp 19661) Nothing RuleSolid)
         Map.lookup "b" (stLineStyles s) @?= Just (LineStyleDef (Sp 65536) (Just "red") (RuleDashed (Sp 196608) (Sp 131072))),
@@ -68,6 +167,8 @@ tests =
                 (Just (Path [SubPath (0, 0) [LineTo (65536, 0)] False, SubPath (0, 65536) [LineTo (65536, 65536), LineTo (65536, 131072)] True]))
                 FromOutside
                 (Just "l")
+                Map.empty
+                []
             ),
       testCase "root ADR 0525: a master page keeps the names of its paths in order, a frame its line style" $ do
         let s = styleOf (facing ("[line-styles.l]\n[frames.f]\n" <> rect <> "line-style = \"l\"\n[paths.a]\npath = \"M 0 0 L 1 0\"\n[paths.b]\npath = \"M 0 0 L 1 0\"\n[masters.body]\npaths = [\"b\", \"a\"]\n"))

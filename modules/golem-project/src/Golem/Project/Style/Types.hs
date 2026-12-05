@@ -103,11 +103,13 @@ module Golem.Project.Style.Types
     frameFitNames,
     fitAnchorNames,
     FrameDef (..),
+    FramePositionAnchor (..),
     LineStyleDef (..),
     TableRuleDef (..),
     TableStyleDef (..),
     tableRuleKeys,
     PathDef (..),
+    AnchorIssue (..),
     OutlineDef (..),
     outlinePath,
     outlineProblem,
@@ -171,6 +173,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Bibliography.Style qualified as Bib
+import Golem.Geometry (Point, parsePathDataAndNodes)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), Piece (..), Slot (..), defaultMarkFormat, parseFormat, parseMarkFormat, unknownSlot)
@@ -183,6 +186,7 @@ import Golem.Project.Manifest (failAtCode, maxNaturalInt, naturalIntOf, naturalO
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
+import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnchors)
 import Golem.Project.Style.Read
 import Golem.Syntax
 import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
@@ -1457,6 +1461,7 @@ data FrameDef = FrameDef
     -- | the path in sp, its y going down from the top of the trimmed page
     frPath :: !(Maybe Path),
     frXFrom :: !FrameXFrom,
+    frPositionAnchor :: !(Maybe FramePositionAnchor),
     frParagraphStyle :: !(Maybe Text),
     -- | horizontal or vertical; Nothing is that of [page]
     frWritingMode :: !(Maybe Text),
@@ -1471,6 +1476,13 @@ data FrameDef = FrameDef
     -- | how its image is fitted to it, and the reference point (root ADR 0527)
     frFit :: !FrameFit,
     frFitAnchor :: !FitAnchor
+  }
+  deriving stock (Eq, Show)
+
+-- | The named path and the named node a rectangular frame starts from (root ADR 0571).
+data FramePositionAnchor = FramePositionAnchor
+  { fpaPath :: !Text,
+    fpaPoint :: !Text
   }
   deriving stock (Eq, Show)
 
@@ -1501,7 +1513,13 @@ down from the top of the trimmed page (none when the key path is not
 written, G03309), where its x is measured from, and the name of its line
 style.
 -}
-data PathDef = PathDef {pdPath :: !(Maybe Path), pdXFrom :: !FrameXFrom, pdLineStyle :: !(Maybe Text)}
+data PathDef = PathDef
+  { pdPath :: !(Maybe Path),
+    pdXFrom :: !FrameXFrom,
+    pdLineStyle :: !(Maybe Text),
+    pdAnchors :: !(Map Text Point),
+    pdAnchorIssues :: ![AnchorIssue]
+  }
   deriving stock (Eq, Show)
 
 {- | An outline of @[outlines.<name>]@ (root ADR 0464): its path in the
@@ -2886,9 +2904,17 @@ value; the path is read in its unit. Which keys of the shape are written
 is checked with the style ('frameShapeChecks').
 -}
 instance FromValue FrameDef where
-  fromValue = parseTableFromValue $ do
-    x <- fmap (\(DimV d) -> d) <$> optKey "x"
-    y <- fmap (\(DimV d) -> d) <$> optKey "y"
+  fromValue tableValue = flip parseTableFromValue tableValue $ do
+    position <- optKeyOf "position-anchor" (parseTableFromValue (FramePositionAnchor <$> reqKey "path" <*> reqKey "point"))
+    let dimension key = case position of
+          Nothing -> dimKey key
+          Just _ -> signedDimKey key "（2mm や -1zw のように書きます）"
+    when (isJust position && written "path") $
+      liftMatcher (inKey "position-anchor" (failAt (keyPosition tableValue "position-anchor") "position-anchor は矩形のフレームにだけ指定します"))
+    when (isJust position && written "x-from") $
+      liftMatcher (inKey "x-from" (failAt (keyPosition tableValue "x-from") "position-anchor を指定したフレームには x-from を書けません"))
+    x <- dimension "x"
+    y <- dimension "y"
     w <- optKeyOf "width" positive
     h <- optKeyOf "height" positive
     unitText <- optKeyOf "unit" $ \case
@@ -2921,8 +2947,11 @@ instance FromValue FrameDef where
     anchor <- optKeyOf "fit-anchor" $ \case
       Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
       v -> failAt (valueAnn v) "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
-    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
+    pure (FrameDef x y w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor))
     where
+      written k = case tableValue of
+        Table' _ (MkTable entries) -> Map.member k entries
+        _ -> False
       positive v = do
         DimV d <- fromValue v
         case d of
@@ -2949,9 +2978,13 @@ instance FromValue PathDef where
     unitText <- optKeyOf "unit" $ \case
       Text' l t -> either (\_ -> failAt l ("パスの unit は mm、pt、Q のどれかです: " <> T.unpack t)) pure (pathUnit (Just t))
       v -> failAt (valueAnn v) "パスの unit は文字列で書きます"
+    specs <- fromMaybe Map.empty <$> optKeyOf "anchors" readAnchors
     let unit = fromMaybe L.Mm unitText
-    path <- optKeyOf "path" $ \case
-      Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readStylePath unit t)
+        readPath t
+          | Map.null specs = (,Map.empty,[]) <$> readStylePath unit t
+          | otherwise = (\(p, nodes) -> applyAnchors unit p nodes specs) <$> parsePathDataAndNodes (L.toSp unit) t
+    parsed <- optKeyOf "path" $ \case
+      Text' l t -> either (\e -> failAt l ("パスのデータが読めません: " <> show e)) pure (readPath t)
       v -> failAt (valueAnn v) "パスは文字列で書きます"
     xFrom <- optKeyOf "x-from" $ \case
       Text' _ "left" -> pure FromLeft
@@ -2959,7 +2992,8 @@ instance FromValue PathDef where
       Text' _ "outside" -> pure FromOutside
       v -> failAt (valueAnn v) "x-from は left、inside、outside のどれかです"
     lineStyle' <- optKey "line-style"
-    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle')
+    let (path, anchors, issues) = maybe (Nothing, Map.empty, []) (\(p, a, i) -> (Just p, a, i)) parsed
+    pure (PathDef path (fromMaybe FromLeft xFrom) lineStyle' anchors issues)
 
 instance FromValue Swatch where
   fromValue = parseTableFromValue $ do

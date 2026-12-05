@@ -79,6 +79,29 @@ root ADR 0437 は、帯の両端の線と頂点を通る線のそれぞれで内
 
 フレームの形は、[code: frameOutline] が仕上がりの寸法の座標から PDF の座標（左下が原点）に直す。
 [code: x-from] の [code: inside] と [code: outside] は、[code: gutterSideFor] でノドの側を見て、鏡に映す。
+
+名前の付いたパスでは、[code: anchors] が節点に名前を付ける。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0571-name-path-anchor-points.md]（root ADR 0571）]
+[code: at] の二つの番号は、部分パスと節点をそれぞれ 1 から数える。
+節点の列は部分パスの始点と各区間の終点であり、制御点や [code: Z] による暗黙の終点は加えない。
+[code: incoming] と [code: outgoing] は節点から制御点までの変位であり、ハンドルを指定した区間を三次ベジェ曲線にする。
+矩形フレームの [code: position-anchor] は、パスの名前と節点の名前を受け取る。
+フレームの [code: x] と [code: y] を節点からの距離として加え、パスの横の基準をフレームの矩形に当てる。
+
+```toml
+[paths.guide]
+path = "M 20 50 L 60 30 L 100 50"
+
+[paths.guide.anchors]
+crest = { at = [1, 2], incoming = [-15, 0], outgoing = [15, 0] }
+
+[frames.note-box]
+position-anchor = { path = "guide", point = "crest" }
+x = "2mm"
+y = "3mm"
+width = "25mm"
+height = "10mm"
+```
+
 中身は、フレームの段落スタイルの [code: ComposeEnv] で組み、[code: flowInBox] で行の区間に流す。
 段落スタイルが [code: drop-lines] を持てば、本文と同じ [code: initialItems] でドロップキャップの字を組み、1 行目から [code: drop-lines] 行目までを [code: indent] と字の送り幅と [code: drop-gap] の和だけ、後の行を [code: indent] だけ短くする（root ADR 0510）。
 1 行目から [code: drop-lines] 行目までは、[code: BoxParagraph] の [code: bpAligned] で、始まりを最も内側の行の始まりにそろえる（[code: alignedOffsets]、root ADR 0512）。

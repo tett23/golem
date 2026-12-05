@@ -193,11 +193,18 @@ parseStyle fid src = do
       (,values) <$> either (Left . map akiCode) Right (decodeStrictTableWith styleSchema codeAt fid src resolved)
   let s = sited s0 {stIndex = (\ix -> ix {ixColumnsAt = columnsAt}) <$> stIndex s0, stLayoutValues = names}
   -- the same code and message once, at the path that comes first (golem-project ADR 0008);
-  -- missing heading references are per value instead (root ADR 0468 I5)
-  case nubBy (\(c, path, m) (c', path', m') -> (c, m) == (c', m') && (c /= "G03302" || path == path')) [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
+  -- missing heading references and anchor problems are per value instead (root ADR 0468 I5, root ADR 0571)
+  case nubBy sameProblem [(code, path, m) | (code, _, path, m) <- styleChecks "style.toml の" s] of
     [] -> Right s
     ds -> Left [(diagnostic code Error (at path) m) {diagFacts = factsOf s code} | (code, path, m) <- ds]
   where
+    sameProblem (code, path, message) (otherCode, otherPath, otherMessage) =
+      (code, message) == (otherCode, otherMessage)
+        && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)
+    perValue code path =
+      code `elem` ["G03302", "G03324", "G03325", "G03326"] || case path of
+        ScopeKey "paths" : _ : ScopeKey "anchors" : _ -> True
+        _ -> False
     -- the facts of G03029 (golem-driver ADR 0041); the other checks have none
     factsOf st = \case
       "G03029" -> concat [fs | (_, _, fs) <- hiddenFolioChecks (effectiveHiddenFolio st)]
@@ -270,6 +277,7 @@ styleChecks owner s =
     <> frameChecks s
     <> masterChecks s
     <> pathChecks s
+    <> pathAnchorChecks s
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
     <> fontRoleChecks s
@@ -989,6 +997,30 @@ pathChecks s =
          (i, sub) <- zip [1 :: Int ..] subs,
          zeroLength sub
        ]
+
+-- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
+pathAnchorChecks :: Style -> [(Text, Text, [Scope], Text)]
+pathAnchorChecks s =
+  [ (code, "", styleKeys ["paths", path, "anchors", name] <> scope, message)
+  | (path, p) <- Map.toList (stPaths s),
+    AnchorIssue name scope code message <- pdAnchorIssues p
+  ]
+    <> concat
+      [ let at key = styleKeys ["frames", name, "position-anchor", key]
+         in case Map.lookup p (stPaths s) of
+              Nothing -> [("G03325", "", at "path", "フレームの position-anchor が参照するパスがありません: " <> p)]
+              Just pd
+                | isJust (pdPath pd),
+                  Map.notMember a (pdAnchors pd),
+                  not (any (hasAnchorName a) (pdAnchorIssues pd)) ->
+                    [("G03326", "", at "point", "フレームの position-anchor が参照するアンカーポイントがありません: " <> a)]
+              _ -> []
+      | (name, f) <- Map.toList (stFrames s),
+        Just (FramePositionAnchor p a) <- [frPositionAnchor f],
+        Just FrameRect {} <- [frameShape f]
+      ]
+  where
+    hasAnchorName name (AnchorIssue issueName _ _ _) = name == issueName
 
 {- | G03313 (root ADR 0525): a warning for each name in the paths of a
 master page whose path has no line-style, which draws nothing; once for

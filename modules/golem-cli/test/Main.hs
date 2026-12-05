@@ -26,6 +26,7 @@ import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest
 import Golem.TestSupport.Watchdog (watchTests)
 import KinsokuSpec (kinsokuTests)
 import LocaleSpec (localeTests)
+import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
 import System.Exit (ExitCode (..))
@@ -201,6 +202,7 @@ tests =
       tomlMessageTests,
       noticeTests,
       commandsTests,
+      pathAnchorTests,
       kinsokuTests,
       cffRandomTests,
       localeTests,

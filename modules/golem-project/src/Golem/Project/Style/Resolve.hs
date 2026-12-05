@@ -33,6 +33,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Length qualified as L
 import Golem.Project.Manifest (maxNaturalInt, positionSpan)
+import Golem.Project.Style.Read (validStyleName)
 import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
 import Golem.Project.TomlSchema
@@ -131,12 +132,6 @@ paraRules style name = case paraStyle style name of
 paraLineBreaks :: Style -> Map Text LineBreaks
 paraLineBreaks style =
   Map.fromList [(n, fromMaybe JoinLines (psLineBreaks d)) | n <- Map.keys (stParaStyles style), Just d <- [paraStyle style (Just n)]]
-
--- | Style names are used as HTML classes: [a-z][a-z0-9-]*.
-validStyleName :: Text -> Bool
-validStyleName n = case T.uncons n of
-  Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
-  Nothing -> False
 
 {- | Resolve typed layout values in the TOML tree while retaining each use's
 original position (ADR 0346). The declaration table is removed only after
