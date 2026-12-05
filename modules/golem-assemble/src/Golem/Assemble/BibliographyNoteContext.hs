@@ -78,6 +78,7 @@ bibliographyNoteCitations documents =
       CharStyle _ _ xs -> notesInlines xs
       OpenTypeFeatures _ _ xs -> notesInlines xs
       FontAxes _ _ _ xs -> notesInlines xs
+      FontFallback _ _ xs -> notesInlines xs
       Link _ _ xs -> notesInlines xs
       Lang _ _ xs -> notesInlines xs
       Resolved _ _ _ xs -> notesInlines xs
@@ -116,6 +117,7 @@ citationsInlines = concatMap citation
       CharStyle _ _ xs -> citationsInlines xs
       OpenTypeFeatures _ _ xs -> citationsInlines xs
       FontAxes _ _ _ xs -> citationsInlines xs
+      FontFallback _ _ xs -> citationsInlines xs
       Link _ _ xs -> citationsInlines xs
       Lang _ _ xs -> citationsInlines xs
       Resolved _ _ _ xs -> citationsInlines xs

@@ -171,6 +171,7 @@ withRuby = \case
   DirectCid s n role collection fallback -> DirectCid s n role collection fallback
   OpenTypeFeatures s features xs -> OpenTypeFeatures s features (map withRuby xs)
   FontAxes s name axes xs -> FontAxes s name axes (map withRuby xs)
+  FontFallback s roles xs -> FontFallback s roles (map withRuby xs)
   Fill s -> Fill s
   Distribute s w xs -> Distribute s w (map withRuby xs)
   ChannelItem s c -> ChannelItem s c
@@ -239,6 +240,10 @@ encodeInline = \case
     let spans = maybe sp fst name : [atSpan | (atSpan, _, _) <- axes]
         axis (_, tag, value) = con "FontAxis" [str tag, RPrim (VRat value)]
     fontAt sp spans "FontAxes" [maybeR (str . snd) name, RList (map axis axes), body]
+  FontFallback sp roles xs -> do
+    body <- encodeInlines xs
+    let pair (target, _, role) = con "FontFallbackRole" [str target, symbol role]
+    fontAt sp [a | (_, a, _) <- roles] "FontFallback" [RList (map pair roles), body]
   ChannelItem sp (ChannelItemData c k r body) -> encodeInlines body >>= \b -> at sp "ChannelItem" [str c, maybeR str k, maybeR str r, b]
   -- a link to an external URL (docs/adr ADR 0182)
   Link sp u xs -> encodeInlines xs >>= \b -> at sp "Link" [str u, b]
@@ -541,6 +546,13 @@ inlineD cx = \case
         let at i = fromMaybe s (numberedSpan 3 i)
         pure (FontAxes s ((at 0,) <$> name) (zipWith (\i (tag, q) -> (at i, tag, q)) [1 ..] axes) body)
       _ -> arity
+    "FontFallback" -> one2 $ \s rawRoles rawBody -> do
+      let pair = \case
+            RCon "FontFallbackRole" [target, role] -> (,) <$> strD target <*> symbolD role
+            _ -> Left "FontFallbackRole の値が不正です"
+      roles <- listD pair rawRoles
+      body <- inlinesD cx rawBody
+      pure (FontFallback s (zipWith (\i (target, role) -> (target, fromMaybe s (numberedSpan 2 i), role)) [0 ..] roles) body)
     "ChannelItem" -> one 4 $ \s -> \case
       [ch, k, r, xs] -> (\a b d e -> ChannelItem s (ChannelItemData a b d e)) <$> strD ch <*> maybeD strD k <*> maybeD strD r <*> inlinesD cx xs
       _ -> arity

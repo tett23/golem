@@ -178,6 +178,8 @@ data Look = Look
     lkInlineFeatures :: ![(SrcSpan, Text)],
     -- | Outer to inner variable-font coordinates (root ADR 0582).
     lkAxisSettings :: ![AxisSetting],
+    -- | Scoped embedding fallback and the chosen Japanese and Latin roles.
+    lkEmbeddingScope :: !(Maybe (Text, Maybe Text, Maybe Text)),
     -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
     lkInlineGlyph :: !(Maybe InlineGlyph),
     -- | normal, superscript or subscript (docs/adr/0269)
@@ -280,4 +282,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False

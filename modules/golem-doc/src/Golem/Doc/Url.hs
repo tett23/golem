@@ -146,6 +146,7 @@ linkElements = concatMap $ \case
   CharStyle _ _ xs -> linkElements xs
   OpenTypeFeatures _ _ xs -> linkElements xs
   FontAxes _ _ _ xs -> linkElements xs
+  FontFallback _ _ xs -> linkElements xs
   Lang _ _ xs -> linkElements xs
   Distribute _ _ xs -> linkElements xs
   Resolved _ k _ _ -> [case k of RefNumber -> "ref-number"; RefTitle -> "ref-title"; RefPage -> "ref-page"]

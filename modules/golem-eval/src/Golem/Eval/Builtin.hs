@@ -87,6 +87,7 @@ data BuiltinInline
   | BCid
   | BOtFeatures
   | BFontAxes
+  | BFontFallback
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -122,6 +123,7 @@ builtinName = \case
   BCid -> "cid"
   BOtFeatures -> "ot-features"
   BFontAxes -> "font-axes"
+  BFontFallback -> "font-fallback"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -246,6 +248,7 @@ inlineSignature = \case
   BCid -> signature (one "cid") ["font", "collection"] OneSlot
   BOtFeatures -> signature (one "features") [] OneSlot
   BFontAxes -> signature none ["instance", "axes"] OneSlot
+  BFontFallback -> signature none ["pdf", "html", "epub"] OneSlot
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots

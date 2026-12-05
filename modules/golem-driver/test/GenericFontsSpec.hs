@@ -145,6 +145,64 @@ genericFontsTests =
         assertBool (show f) (a == b)
   ]
     <> familyTests
+    <> embeddingTests
+
+embeddingTests :: [TestTree]
+embeddingTests =
+  [ testCase "root ADR 0587 I1, I3, A1: PDF retains its face and each Web target embeds the permitted face" $
+      withEmbeddingProject rules $ \tmp -> do
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
+        map diagCode (filter isError (brDiagnostics r)) @?= []
+        assertBool "PDF produced" (any (T.isSuffixOf ".pdf" . T.pack) (brWritten r))
+        css <- TIO.readFile (tmp </> "build/html/style.css")
+        assertBool "HTML selects the Web face" ("fonts/web.ttf" `T.isInfixOf` css)
+        assertBool "HTML does not reference the print face" (not ("fonts/print.ttf" `T.isInfixOf` css))
+        doesFileExist (tmp </> "build/html/fonts/web.ttf") >>= assertBool "HTML contains its face"
+        doesFileExist (tmp </> "build/html/fonts/print.ttf") >>= assertBool "HTML excludes the print face" . not
+        entries <- epubEntries tmp
+        assertBool (show entries) ("OEBPS/fonts/ebook.ttf" `elem` entries && "OEBPS/fonts/print.ttf" `notElem` entries && "OEBPS/fonts/web.ttf" `notElem` entries),
+    testCase "root ADR 0587 I2, A2: the innermost HTML fallback does not change the EPUB face" $
+      withEmbeddingProject rules $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "before [font-fallback html=:alternate: outer [font-fallback html=:web: inner] outer] after\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        map diagCode (filter isError (brDiagnostics r)) @?= []
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        assertBool ("expected alternate face in outer scope: " <> T.unpack html) ("golem-alternate-latin" `T.isInfixOf` html)
+        entries <- epubEntries tmp
+        assertBool (show entries) ("OEBPS/fonts/ebook.ttf" `elem` entries && "OEBPS/fonts/alternate.ttf" `notElem` entries),
+    testCase "root ADR 0587 I1, I4, A3: denial and missing license also fail check in dev and prod" $
+      forM_ [Dev, Prod] $ \profile ->
+        forM_ [noFallback, noLicense] $ \style ->
+          withEmbeddingProject style $ \tmp -> do
+            let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml], optProfile = profile}
+            check <- build opts {optCheckOnly = True}
+            r <- build opts
+            let errors = filter isError . brDiagnostics
+            assertBool "HTML error has target and original file" (any (\d -> all (`T.isInfixOf` diagMessage d) ["html", "print.ttf"]) (errors r))
+            errors check @?= errors r
+            assertBool "valid PDF produced" (any (T.isSuffixOf ".pdf" . T.pack) (brWritten r))
+            doesFileExist (tmp </> "build/html/fonts/print.ttf") >>= assertBool "denied font absent" . not,
+    testCase "root ADR 0587 I1: aliases cannot declare different permissions and fallbacks cannot cycle" $
+      forM_ [rules <> "\n[fonts.alias]\nlatin = \"fonts/print.ttf\"\n[fonts.alias.latin-embedding]\nallow = [\"html\"]\n", rules <> "\n[fonts.web.latin-embedding.fallback]\nhtml = [\"body\"]\n"] $ \style ->
+        withEmbeddingProject style $ \tmp -> do
+          r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optCheckOnly = True}
+          assertBool "configuration error" (any isError (brDiagnostics r))
+  ]
+  where
+    noFallback = T.replace "html = [\"web\"]\n" "" rules
+    noLicense = T.replace "latin-license = \"fonts/OFL.txt\"\n[fonts.web.latin-embedding]" "[fonts.web.latin-embedding]" rules
+    rules =
+      "\n[fonts.body]\nlatin = \"fonts/print.ttf\"\n[fonts.body.latin-embedding]\nallow = [\"pdf\"]\n[fonts.body.latin-embedding.fallback]\nhtml = [\"web\"]\nepub = [\"ebook\"]\n"
+        <> T.concat
+          [ "\n[fonts." <> name <> "]\nlatin = \"fonts/" <> name <> ".ttf\"\nlatin-license = \"fonts/OFL.txt\"\n[fonts." <> name <> ".latin-embedding]\nallow = [\"" <> target <> "\"]\n"
+          | (name, target) <- [("web", "html"), ("alternate", "html"), ("ebook", "epub")]
+          ]
+    withEmbeddingProject style action = do
+      font <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      let manifest = manifestOf ("[targets.pdf]\n\n" <> targetsWith (Just "embed"))
+      withProjectOf manifest (horizontalStyle <> TE.encodeUtf8 style) [("fonts" </> name <> ".ttf", font) | name <- ["print", "web", "alternate", "ebook"]] $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "Hello fonts.\n"
+        action tmp
 
 {- | The generic family that ends each font-family of the CSS (root ADR
 0423 I2, I3): every place of the table, with each value of generic-family

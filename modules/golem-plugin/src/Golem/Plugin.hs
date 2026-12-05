@@ -726,6 +726,7 @@ inlineItems = \case
   CharStyle _ _ xs -> concatMap inlineItems xs
   OpenTypeFeatures _ _ xs -> concatMap inlineItems xs
   FontAxes _ _ _ xs -> concatMap inlineItems xs
+  FontFallback _ _ xs -> concatMap inlineItems xs
   Link _ _ xs -> concatMap inlineItems xs
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
@@ -750,6 +751,7 @@ inlineSpans = \case
   DirectCid s (cid, _) (role, _) (collection, _) _ -> [s, cid, role, collection]
   OpenTypeFeatures s features xs -> s : map fst features <> concatMap inlineSpans xs
   FontAxes s instanceName axes xs -> s : maybe [] (pure . fst) instanceName <> [at | (at, _, _) <- axes] <> concatMap inlineSpans xs
+  FontFallback s roles xs -> s : [at | (_, at, _) <- roles] <> concatMap inlineSpans xs
   Tcy s _ -> [s]
   Warichu s _ -> [s]
   Upright s _ -> [s]

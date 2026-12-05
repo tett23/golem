@@ -19,6 +19,10 @@ module Golem.Project.Style.Types
     PageSize (..),
     Page (..),
     FontRole (..),
+    FontEmbedding (..),
+    fontEmbeddingTargets,
+    fontEmbeddingSides,
+    FontEmbeddingSelection (..),
     validFontDisplayName,
     UnicodeFontRule (..),
     GenericFamily (..),
@@ -419,9 +423,35 @@ data FontRole = FontRole
     -- | Ordered PDF font overrides for Unicode characters and classes (root ADR 0549).
     frUnicodeFonts :: ![UnicodeFontRule],
     -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
-    frDisplayName :: !(Maybe Text)
+    frDisplayName :: !(Maybe Text),
+    frJaEmbedding :: !(Maybe FontEmbedding),
+    frLatinEmbedding :: !(Maybe FontEmbedding)
   }
   deriving stock (Eq, Show)
+
+-- | Per-file permission and ordered candidates for each embedding target (root ADR 0587).
+data FontEmbedding = FontEmbedding
+  { feAllow :: !(Set.Set Text),
+    feFallback :: !(Map Text [Text]),
+    feAllowSite :: !(Maybe SrcSpan),
+    feFallbackSites :: !(Map Text SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
+-- | Resolved against the project files only when building an embedded target.
+data FontEmbeddingSelection = FontEmbeddingSelection
+  { fesTarget :: !Text,
+    -- | (normal role, scoped fallback role, Latin) to the selected role.
+    fesScopeRoles :: !(Map (Text, Text, Bool) Text)
+  }
+  deriving stock (Eq, Show)
+
+fontEmbeddingTargets :: [Text]
+fontEmbeddingTargets = ["pdf", "html", "epub"]
+
+fontEmbeddingSides :: FontRole -> [(Text, Maybe FilePath, Maybe FontEmbedding)]
+fontEmbeddingSides role =
+  [("ja", frJa role, frJaEmbedding role), ("latin", frLatin role, frLatinEmbedding role)]
 
 -- | The predicates of a rule form a disjunction.
 data UnicodeFontRule = UnicodeFontRule
@@ -2096,6 +2126,7 @@ data Style = Style
   { stPage :: !(Maybe Page),
     stLayoutValues :: !(Map Text (QuantityKind, QuantityValue)),
     stFonts :: !(Map Text FontRole),
+    stFontEmbeddingSelection :: !(Maybe FontEmbeddingSelection),
     -- | the built-in character styles with the user's definitions over them
     stCharStyles :: !(Map Text CharStyleDef),
     -- | the built-in paragraph styles with the user's definitions over them
@@ -2196,6 +2227,7 @@ defaultStyle =
     { stPage = Nothing,
       stLayoutValues = Map.empty,
       stFonts = Map.empty,
+      stFontEmbeddingSelection = Nothing,
       stCharStyles = builtinCharStyles,
       stParaStyles = builtinParaStyles,
       stSeparators = Map.empty,
@@ -2462,10 +2494,21 @@ instance FromValue FontRole where
         <*> (fmap T.unpack <$> optKey "latin-license")
         <*> (fromMaybe [] <$> optKey "unicode-fonts")
         <*> optKeyOf "display-name" displayName
+        <*> optKey "ja-embedding"
+        <*> optKey "latin-embedding"
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name
         v -> failAt (valueAnn v) "display-name には空白以外の文字を含む一行の文字列を書きます。制御文字は使えません"
+
+instance FromValue FontEmbedding where
+  fromValue = parseTableFromValue $ do
+    allow <- reqKeyOf "allow" $ withValue $ \site targets ->
+      if all (`elem` fontEmbeddingTargets) targets
+        then pure (Set.fromList targets)
+        else failAt site "allow には pdf、html、epub を指定できます"
+    fallback <- fromMaybe Map.empty <$> optKey "fallback"
+    pure (FontEmbedding allow fallback Nothing Map.empty)
 
 -- | The same rule is used by the parser and by completion while editing (root ADR 0550).
 validFontDisplayName :: Text -> Bool
@@ -3552,6 +3595,7 @@ instance FromValue Style where
         { stPage = page,
           stLayoutValues = Map.empty,
           stFonts = fonts,
+          stFontEmbeddingSelection = Nothing,
           stCharStyles = markSizeOver nms nmst (Map.unionWith overChar cstyles builtinCharStyles),
           stParaStyles = Map.unionWith overPara pstyles builtinParaStyles,
           stSeparators = separators,

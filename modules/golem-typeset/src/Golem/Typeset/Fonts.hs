@@ -9,6 +9,8 @@ module Golem.Typeset.Fonts
     loadPdfFonts,
     loadPdfFontsWithChecks,
     bookFontControls,
+    bookFontFallbacks,
+    bookHasUnscopedFontText,
     InlineFontCheck,
     lookFeatures,
     instanceIdInputs,
@@ -56,7 +58,8 @@ where
 
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
-import Data.Char (isAlphaNum, isAscii)
+import Data.Char (isAlphaNum, isAscii, isSpace)
+import Data.List (find)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -84,7 +87,7 @@ import Golem.Project.Files (Files)
 import Golem.Project.Position (Position (..))
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), anonymousParaDef, noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
-import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
+import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (spanIsJapanese)
@@ -221,6 +224,57 @@ loadPdfFontsWithChecks provider inp =
     style = piStyle inp
     locals = Map.elems (piLocalStyles inp)
 
+-- | Collect the fallback arguments independently of the target.
+bookFontFallbacks :: Book -> [(Text, SrcSpan, Text)]
+bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
+  where
+    blocks = concatMap (concatMap (concatMap inline) . blockInlineListsWithCodeCaptions)
+    inline :: InlineF r -> [(Text, SrcSpan, Text)]
+    inline = \case
+      FontFallback _ roles xs -> roles <> concatMap inline xs
+      FontAxes _ _ _ xs -> concatMap inline xs
+      OpenTypeFeatures _ _ xs -> concatMap inline xs
+      Color _ _ xs -> concatMap inline xs
+      CharStyle _ _ xs -> concatMap inline xs
+      Lang _ _ xs -> concatMap inline xs
+      Link _ _ xs -> concatMap inline xs
+      Resolved _ _ _ xs -> concatMap inline xs
+      Distribute _ _ xs -> concatMap inline xs
+      Kenten _ _ xs -> concatMap inline xs
+      Ruby _ _ ruby -> concatMap inline (raBase ruby)
+      Note _ _ _ bs -> blocks bs
+      Sidenote _ _ _ bs -> blocks bs
+      Endnote _ _ _ bs -> blocks bs
+      _ -> []
+
+-- | A file-wide base choice is required if any written text has no scoped
+-- candidate for this target.
+bookHasUnscopedFontText :: Text -> Book -> Bool
+bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDocs book))
+  where
+    blocks covered = any (any (any (inline covered)) . blockInlineListsWithCodeCaptions)
+    inline :: Bool -> InlineF r -> Bool
+    inline covered = \case
+      FontFallback _ roles xs -> any (inline (covered || any (\(t, _, _) -> t == target) roles)) xs
+      FontAxes _ _ _ xs -> any (inline covered) xs
+      OpenTypeFeatures _ _ xs -> any (inline covered) xs
+      Color _ _ xs -> any (inline covered) xs
+      CharStyle _ _ xs -> any (inline covered) xs
+      Lang _ _ xs -> any (inline covered) xs
+      Link _ _ xs -> any (inline covered) xs
+      Resolved _ _ _ xs -> any (inline covered) xs
+      Distribute _ _ xs -> any (inline covered) xs
+      Kenten _ _ xs -> any (inline covered) xs
+      Ruby _ _ ruby -> any (inline covered) (raBase ruby)
+      Note _ _ _ bs -> blocks covered bs
+      Sidenote _ _ _ bs -> blocks covered bs
+      Endnote _ _ _ bs -> blocks covered bs
+      Text _ t -> not covered && not (T.all isSpace t)
+      VariationGlyph {} -> not covered
+      DirectCid {} -> not covered
+      Tcy {} -> not covered
+      _ -> False
+
 -- | Font requests that require loading a face or validating a glyph.
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
@@ -228,6 +282,7 @@ bookFontControls book =
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
+      FontFallback _ _ xs -> children outer xs
       FontAxes _ name axes xs ->
         let stack = outer <> [AxisSetting name axes]
             (nested, roles, glyphs) = children stack xs
@@ -369,6 +424,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       CharStyle _ n xs -> isCodeCharStyle st n || any (inlineHas st) xs
       OpenTypeFeatures _ _ xs -> any (inlineHas st) xs
       FontAxes _ _ _ xs -> any (inlineHas st) xs
+      FontFallback _ _ xs -> any (inlineHas st) xs
       Color _ _ xs -> any (inlineHas st) xs
       Kenten _ _ xs -> any (inlineHas st) xs
       Note _ _ _ nb -> any (any (inlineHas st)) (noteParagraphs nb)
@@ -512,6 +568,7 @@ kentenRubyNotices book =
       CharStyle _ _ xs -> concatMap (sites inKenten) xs
       OpenTypeFeatures _ _ xs -> concatMap (sites inKenten) xs
       FontAxes _ _ _ xs -> concatMap (sites inKenten) xs
+      FontFallback _ _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
@@ -527,6 +584,7 @@ kentenRubyNotices book =
       CharStyle _ _ xs -> concatMap kentenIn xs
       OpenTypeFeatures _ _ xs -> concatMap kentenIn xs
       FontAxes _ _ _ xs -> concatMap kentenIn xs
+      FontFallback _ _ xs -> concatMap kentenIn xs
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
       Distribute _ _ xs -> concatMap kentenIn xs
@@ -565,6 +623,11 @@ restyle :: Style -> Look -> Inline -> Look
 restyle style lk = \case
   OpenTypeFeatures _ features _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
   FontAxes _ name axes _ -> lk {lkAxisSettings = lkAxisSettings lk <> [AxisSetting name axes]}
+  FontFallback _ roles _ ->
+    fromMaybe lk $ do
+      embedding <- stFontEmbeddingSelection style
+      (_, _, candidate) <- find (\(target, _, _) -> target == fesTarget embedding) roles
+      pure (scopeFontFaces style candidate lk)
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
       let fr = csFont cs >>= (`Map.lookup` stFonts style)
@@ -584,7 +647,7 @@ restyle style lk = \case
               { synBold = side covered (csSyntheticBold cs) (synBold s),
                 synSlant = side covered (csSyntheticItalic cs) (synSlant s)
               }
-       in lk
+       in refreshScope $ lk
             { lkFace = if hasJa then role else lkFace lk,
               lkLatinFace = if hasLatin then role else lkLatinFace lk,
               lkSize = size,
@@ -621,6 +684,7 @@ restyle style lk = \case
               lkFullWidthPunctuation = maybe (lkFullWidthPunctuation lk) (== PunctuationFullWidth) (csPunctuationWidth cs)
             }
       where
+        refreshScope look = maybe look (\(candidate, _, _) -> scopeFontFaces style candidate look) (lkEmbeddingScope look)
         code = isCodeCharStyle style name
         {- an underline or a strikethrough written: its weight, offset and
         lengths at the size of the style, its colour or that of the
@@ -724,6 +788,11 @@ fwid is added to it unless punctuation-width is font or the role or the
 look writes a width feature (docs/adr/0302).
 The first argument gives the features of a role.
 -}
+scopeFontFaces :: Style -> Text -> Look -> Look
+scopeFontFaces style candidate look =
+  let selected role side = stFontEmbeddingSelection style >>= Map.lookup (role, candidate, side) . fesScopeRoles
+   in look {lkEmbeddingScope = Just (candidate, selected (lkFace look) False, selected (lkLatinFace look) True)}
+
 shapingOf :: (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingOf = shapingWith (const False)
 
@@ -751,9 +820,12 @@ lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingWith allowed roleFeatures vertical lk c
   | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped role vertical [] latinSpan
-  | lookClass lk c == Western = scoped (lkLatinFace lk) False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
-  | otherwise = scoped (lkFace lk) vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
+  | lookClass lk c == Western = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
+  | otherwise = scoped jaFace vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
+    (_, scopedJa, scopedLatin) = fromMaybe ("", Nothing, Nothing) (lkEmbeddingScope lk)
+    jaFace = fromMaybe (lkFace lk) (if latinSpan then scopedLatin else scopedJa)
+    latinFace = fromMaybe (lkLatinFace lk) scopedLatin
     scoped role dir features dual
       | null (lkAxisSettings lk), Nothing <- lkInlineGlyph lk = Shaping role dir features dual
       | otherwise = ScopedShaping role dir features dual (lkAxisSettings lk) (lkInlineGlyph lk)
@@ -768,7 +840,7 @@ shapingWith allowed roleFeatures vertical lk c
     narrowed
       | spaced = ["-" <> t | t <- ["halt", "vhal", "chws", "vchw"], on t]
       | otherwise = []
-    written = mapMaybe parseFeature (roleFeatures (lkFace lk) <> lookFeatures lk)
+    written = mapMaybe parseFeature (roleFeatures jaFace <> lookFeatures lk)
     on t = maybe False (/= 0) (lookup t (reverse written))
     -- the full-width glyph, unless a width feature is written (docs/adr/0302)
     widened
@@ -778,7 +850,7 @@ shapingWith allowed roleFeatures vertical lk c
     latinSpan = maybe False (not . spanIsJapanese) (lkLang lk)
     spaced = punctSpace (lookClass lk c) /= (0, 0)
     directionTag = if vertical then "vpal" else "palt"
-    permitted = allowed (lkFace lk) && lkKerning lk /= L.KernJapaneseEqualWidth
+    permitted = allowed jaFace && lkKerning lk /= L.KernJapaneseEqualWidth
     proportional
       | spaced && not permitted = ["-palt", "-vpal"]
       | otherwise = [if vertical then "vpal" else "palt" | lkProportional lk]

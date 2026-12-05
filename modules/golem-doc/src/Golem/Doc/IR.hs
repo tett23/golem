@@ -558,6 +558,7 @@ data InlineF r
   | DirectCid !SrcSpan !(SrcSpan, Int) !(SrcSpan, Text) !(SrcSpan, Text) !Text
   | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] [InlineF r]
   | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
+  | FontFallback !SrcSpan ![(Text, SrcSpan, Text)] [InlineF r]
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
@@ -882,6 +883,7 @@ noRuby = \case
   DirectCid s n role collection fallback -> Just (DirectCid s n role collection fallback)
   OpenTypeFeatures s fs xs -> OpenTypeFeatures s fs <$> traverse noRuby xs
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
+  FontFallback s roles xs -> FontFallback s roles <$> traverse noRuby xs
   Fill s -> Just (Fill s)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
@@ -930,6 +932,7 @@ withoutAnchors = concatMap $ \case
   CharStyle sp c xs -> [CharStyle sp c (withoutAnchors xs)]
   OpenTypeFeatures sp fs xs -> [OpenTypeFeatures sp fs (withoutAnchors xs)]
   FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
+  FontFallback sp roles xs -> [FontFallback sp roles (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
   -- a resolved reference stays a reference, as a language span (docs/adr/0215)
@@ -965,6 +968,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       CharStyle _ _ xs -> concatMap segments xs
       OpenTypeFeatures _ _ xs -> concatMap segments xs
       FontAxes _ _ _ xs -> concatMap segments xs
+      FontFallback _ _ xs -> concatMap segments xs
       Color _ _ xs -> concatMap segments xs
       Lang _ _ xs -> concatMap segments xs
       Link _ _ xs -> concatMap segments xs
@@ -989,6 +993,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       CharStyle sp name ys -> wrapped (CharStyle sp name) n ys xs
       OpenTypeFeatures sp fs ys -> wrapped (OpenTypeFeatures sp fs) n ys xs
       FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs
+      FontFallback sp roles ys -> wrapped (FontFallback sp roles) n ys xs
       Color sp name ys -> wrapped (Color sp name) n ys xs
       Lang sp name ys -> wrapped (Lang sp name) n ys xs
       Link sp target ys -> wrapped (Link sp target) n ys xs
