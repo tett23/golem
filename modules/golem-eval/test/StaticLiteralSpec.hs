@@ -2,9 +2,12 @@
 module StaticLiteralSpec (tests) where
 
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
+import Golem.Eval.Builtin (BuiltinInline (BCite))
 import Golem.Eval.File.Block (staticCommandDiagnostics)
-import Golem.Eval.File.Context (EvalContext (..))
+import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Parser (parseAst)
 import Golem.Syntax (FileId (..), Profile (..), Severity (..), diagSeverity, diagSpan, mkSpan)
@@ -173,6 +176,61 @@ tests =
         map (runtimeCodes baseCtx) computed @?= [["G02019"], ["G02019"], ["G02027"]]
         staticCodes baseCtx "[code: ##1.2.3## ##3:roman##]\n" @?= []
         staticCodes baseCtx "[style *[[\"code\"]]: ##1.2.3##]\n" @?= [],
+      testCase "root ADR 0518 I1, I3: written numeric and range errors use their original codes" $
+        mapM_
+          ( \(src, code) -> do
+              staticCodes baseCtx src @?= [code]
+              runtimeCodes baseCtx ("[= missing]\n\n" <> src) @?= ["G02002", code]
+          )
+          [ ("[number-text 1e1301]\n", "G02086"),
+            ("@toc depth=1e1301\n", "G02086"),
+            ("[number-text 3...1]\n", "G02106"),
+            ("[number-text 1...3]\n", "G02113"),
+            ("@need-lines 1...3\n", "G02113"),
+            ("```text highlight=invalid\nx\n```\n", "G02105"),
+            ("```text highlight=3...1\nx\n```\n", "G02106"),
+            ("```text highlight=1-3\nx\n```\n", "G02251")
+          ],
+      testCase "root ADR 0518 I1: an argument count or body error cannot hide a written numeric limit" $
+        mapM_
+          ( \(src, expected) -> do
+              staticCodes baseCtx src @?= expected
+              runtimeCodes baseCtx src @?= expected
+          )
+          [ ("[number-text 1e1301 extra]\n", ["G02019", "G02086"]),
+            ("@blank-line 1e1301\n  body\n", ["G02086", "G02092"])
+          ],
+      testCase "root ADR 0518 I1: listing checks written ranges even when the file cannot be read" $
+        mapM_
+          ( \(arg, code) -> do
+              let src = "@listing missing.hs " <> arg <> "\n"
+              staticCodes baseCtx src @?= [code]
+              runtimeCodes baseCtx src @?= ["G02033", code]
+          )
+          [("lines=invalid", "G02105"), ("lines=3...1", "G02106"), ("lines=1-3", "G02251"), ("highlight=3...1", "G02106")],
+      testCase "root ADR 0518 I2, I3: a written cite range is checked and computed ranges stay in evaluation" $ do
+        let citeCtx = baseCtx {ctxCiteKeys = Set.singleton "a"}
+            literal = "[cite a page=3...1]\n"
+            computed = [("[cite a page=[= 3...1]]\n", "G02106"), ("[number-text [= 1...3]]\n", "G02113"), ("[number-text [= 2 ** 4096]]\n", "G02086")]
+        staticCodes citeCtx literal @?= ["G02106"]
+        runtimeCodes citeCtx literal @?= ["G02106"]
+        mapM_
+          ( \(src, code) -> do
+              staticCodes citeCtx src @?= []
+              runtimeCodes citeCtx src @?= [code]
+          )
+          computed,
+      testCase "root ADR 0518 I1, I2: plugin overrides keep their numeric argument reader" $ do
+        let plugin = PluginCommand (\_ _ _ -> Right ([], []))
+            pluginCtx = baseCtx {ctxPlugins = noPlugins {phOverrides = Map.singleton BCite plugin}}
+            literal = "[cite 3...1]\n"
+            computed = "[cite [= 3...1]]\n"
+        staticCodes pluginCtx literal @?= ["G02106"]
+        runtimeCodes pluginCtx literal @?= ["G02106"]
+        staticCodes pluginCtx computed @?= []
+        runtimeCodes pluginCtx computed @?= ["G02106"]
+        staticCodes pluginCtx "[cite 1...3]\n" @?= []
+        runtimeCodes pluginCtx "[cite 1...3]\n" @?= [],
       testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []

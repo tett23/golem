@@ -5,6 +5,7 @@ inline, which evaluate inlines in turn.
 module Golem.Eval.File.Inline
   ( listedFunction,
     pluginArgs,
+    staticPluginNumericArguments,
     functionArgs,
     staticFunctionArguments,
     functionInlineSlots,
@@ -52,7 +53,7 @@ import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
 import Data.Either (lefts)
-import Data.List (mapAccumL, partition)
+import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Ratio (denominator, numerator)
@@ -98,6 +99,22 @@ pluginArgs ctx sp args = forM (firstKeywords args) $ \(A.Located _ a) -> case a 
   A.Positional v -> fmap PluginPositional <$> argValue ctx sp v
   A.Keyword (A.Located _ k) v -> fmap (PluginKeyword k) <$> argValue ctx sp v
   _ -> pure (Right (PluginPositional VNil))
+
+{- | A resolved plugin receives literal numbers and ranges in the same form
+as during evaluation. Do not inspect expressions or expand arguments here.
+-}
+staticPluginNumericArguments :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Diagnostic]
+staticPluginNumericArguments ctx sp args =
+  nub . filter isWrittenNumericError . lefts <$> pluginArgs ctx sp (filter written (firstKeywords args))
+  where
+    written (A.Located _ argument) = case argument of
+      A.Positional (A.Word _) -> True
+      A.Keyword _ (A.Word _) -> True
+      _ -> False
+
+isWrittenNumericError :: Diagnostic -> Bool
+isWrittenNumericError d =
+  diagCode d `elem` map DiagnosticCode ["G02086", "G02106", "G02113"]
 
 {- | A plugin receives the first value of a repeated key, as before ADR 0351;
 diagnostics are collected from the complete list before this call.
@@ -151,20 +168,22 @@ embedded commands are not run, and spreads leave the argument order open.
 staticFunctionArguments :: EvalContext -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> M [Diagnostic]
 staticFunctionArguments ctx sp name ps args = do
   let (_, knownArguments) = mapAccumL knownValue True args
-  values <- sequence knownArguments
-  pure (functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
+  readArguments <- sequence knownArguments
+  let values = map fst readArguments
+      numericErrors = nub (concatMap snd readArguments)
+  pure (numericErrors <> functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
   where
     knownValue fixedPosition (A.Located asp a) = case a of
-      A.Positional v | fixedPosition -> (fixedPosition, literal asp v)
-      A.Keyword _ v -> (fixedPosition, literal asp v)
-      A.SplatPositional _ -> (False, pure Nothing)
-      _ -> (fixedPosition, pure Nothing)
-    literal asp v = case v of
-      A.Word _ -> check
-      A.StringLit _ -> check
-      _ -> pure Nothing
-      where
-        check = either (const Nothing) Just <$> plainArgValue ctx sp (A.Located asp v)
+      A.Positional v -> (fixedPosition, literal fixedPosition asp v)
+      A.Keyword _ v -> (fixedPosition, literal True asp v)
+      A.SplatPositional _ -> (False, pure (Nothing, []))
+      _ -> (fixedPosition, pure (Nothing, []))
+    literal knownPosition asp v
+      | isJust (nameArg v) =
+          plainArgValue ctx sp (A.Located asp v) >>= \case
+            Left d -> pure (Nothing, [d | isWrittenNumericError d])
+            Right value -> pure (if knownPosition then Just value else Nothing, [])
+      | otherwise = pure (Nothing, [])
 
 functionArgumentDiagnostics :: Bool -> Maybe [Diagnostic] -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> [Maybe Value] -> [Diagnostic]
 functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
@@ -574,21 +593,26 @@ staticInlineValueDiagnostics ctx sp command args slots =
             _ -> []
     Just (CitationKeywordValues _) -> do
       keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
-      pure (concat [citationValueProblems signature value | Just (Right value) <- keywords'])
-    Just (NumberTextStyleKeyword _ _)
-      | null (spreadsOf args),
-        not (acceptsPositionals (signaturePositionals signature) (length positionals)) ->
-          pure [numberTextCountDiagnostic sp]
+      pure
+        ( concat
+            [ either (\d -> [d | isWrittenNumericError d]) (citationValueProblems signature) result
+            | Just result <- keywords'
+            ]
+        )
     Just (NumberTextStyleKeyword key choices) -> do
       number <- case writtenPositionals of
         written@(A.Located _ value) : _ | isJust (nameArg value) -> do
           parsed <- numberTextNumber ctx sp written
-          pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019"]
+          pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019" || isWrittenNumericError d]
         _ -> pure []
       let style = case keywordAt key args of
             Just (A.Located _ value) | Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
             _ -> []
-      pure (if null number then style else number)
+      let countWrong = null (spreadsOf args) && not (acceptsPositionals (signaturePositionals signature) (length positionals))
+      pure $
+        if countWrong
+          then numberTextCountDiagnostic sp : filter isWrittenNumericError number
+          else number <> [d | not (any ((== DiagnosticCode "G02019") . diagCode) number), d <- style]
     Nothing -> pure []
   where
     signature = inlineSignature command
