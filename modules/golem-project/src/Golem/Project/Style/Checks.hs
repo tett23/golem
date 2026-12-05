@@ -25,6 +25,7 @@ import Data.Foldable (toList)
 import Data.List (nub, nubBy)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Set qualified as Set
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -39,6 +40,7 @@ import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
 import Golem.Project.Manifest (decodeStrictTableWith, decodeStrictWith)
 import Golem.Project.PathData (Path (..), SubPath (..))
+import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
@@ -203,7 +205,7 @@ parseStyle fid src = do
       (code, message) == (otherCode, otherMessage)
         && (not (perValue code path || perValue otherCode otherPath) || path == otherPath)
     perValue code path =
-      code `elem` ["G03302", "G03324", "G03325", "G03326"] || case path of
+      code `elem` ["G03302", "G03324", "G03325", "G03326", "G08124"] || case path of
         ScopeKey "paths" : _ : ScopeKey "anchors" : _ -> True
         _ -> False
     -- the facts of G03029 (golem-driver ADR 0041); the other checks have none
@@ -218,10 +220,22 @@ parseStyle fid src = do
     its table, in order -}
     sited st =
       st
-        { stFonts = Map.mapWithKey (\r fr -> fr {frFeatures = siteAll ["fonts", r] (frFeatures fr)}) (stFonts st),
+        { stFonts = Map.mapWithKey siteFont (stFonts st),
           stCharStyles = Map.mapWithKey (\n d -> d {csFeatures = siteAll ["character-styles", n] (csFeatures d)}) (stCharStyles st),
           stParaStyles = Map.mapWithKey (\n d -> d {psFeatures = siteAll ["paragraph-styles", n] (psFeatures d)}) (stParaStyles st)
         }
+    siteFont role fr =
+      fr
+        { frFeatures = siteAll ["fonts", role] (frFeatures fr),
+          frJaEmbedding = siteEmbedding role "ja" <$> frJaEmbedding fr,
+          frLatinEmbedding = siteEmbedding role "latin" <$> frLatinEmbedding fr
+        }
+    siteEmbedding role side embedding =
+      let prefix = ["fonts", role, side <> "-embedding"]
+       in embedding
+            { feAllowSite = Just (at (styleKeys (prefix <> ["allow"]))),
+              feFallbackSites = Map.mapWithKey (\target _ -> at (styleKeys (prefix <> ["fallback", target]))) (feFallback embedding)
+            }
     siteAll prefix fs =
       [ f {ftSite = maybe SiteNone (\(Position _ l c) -> SiteToml l c) (tree >>= \t -> checkPosition t (map ScopeKey (prefix <> ["features"]) <> [ScopeIndex i]))}
       | (i, f) <- zip [0 ..] fs
@@ -283,6 +297,7 @@ styleChecks owner s =
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
     <> fontRoleChecks s
+    <> fontEmbeddingChecks s
     <> styleReferenceChecks owner s
     <> regexStyleChecks owner s
     <> paraSizeChecks s
@@ -645,6 +660,50 @@ fontRoleChecks s =
 {- | G03013: based-on names an existing style without a cycle; body has
 none; colours exist (docs/adr ADR 0005). @owner@ starts the message.
 -}
+-- | Validate declared paths and the graph for each target. The driver
+-- also checks file identities after resolving them against the project.
+fontEmbeddingChecks :: Style -> [(Text, Text, [Scope], Text)]
+fontEmbeddingChecks style =
+  [ problem (role, side) ["allow"] "埋め込みの設定に対応するフォントファイルがありません"
+  | (role, side, Nothing, _) <- entries
+  ]
+    <> [ problem (role, side) ["allow"] ("同じフォントファイルに異なる埋め込み許可があります: " <> T.pack file)
+       | (role, side, Just file, policy) <- entries,
+         Just policies <- [Map.lookup (identity file) byFile],
+         any ((/= feAllow policy) . feAllow) policies
+       ]
+    <> [ problem (role, side) ["fallback", target] ("代替フォントの役割がありません: " <> next)
+       | (role, side, _, policy) <- entries,
+         (target, candidates) <- Map.toList (feFallback policy),
+         next <- candidates,
+         Map.notMember next roles
+       ]
+    <> [ problem (role, side) ["fallback", target] ("代替フォントの参照が循環しています: " <> role)
+       | (role, side, _, policy) <- entries,
+         (target, candidates) <- Map.toList (feFallback policy),
+         any (reaches role side target Set.empty) candidates
+       ]
+  where
+    roles = stFonts style
+    entries =
+      [ (role, side, file, policy)
+      | (role, fr) <- Map.toAscList roles,
+        (side, file, Just policy) <- fontEmbeddingSides fr
+      ]
+    identity file = either (const file) id (normalizeRelative file)
+    byFile = Map.fromListWith (<>) [(identity file, [policy]) | (_, _, Just file, policy) <- entries]
+    reaches goal side target seen role
+      | role == goal = True
+      | role `Set.member` seen = False
+      | Just fr <- Map.lookup role roles =
+          let sameSide = [policy | (key, Just _, Just policy) <- fontEmbeddingSides fr, key == side]
+              otherSide = [policy | (_, Just _, Just policy) <- fontEmbeddingSides fr]
+              next = concatMap (Map.findWithDefault [] target . feFallback) (if null sameSide then otherSide else sameSide)
+           in any (reaches goal side target (Set.insert role seen)) next
+      | otherwise = False
+    problem (role, side) keys message =
+      ("G08124", role, styleKeys (["fonts", role, side <> "-embedding"] <> keys), message)
+
 styleReferenceChecks :: Text -> Style -> [(Text, Text, [Scope], Text)]
 styleReferenceChecks owner s =
   [("G03013", n, path, owner <> "スタイルの参照が不正です: " <> m) | (n, path, m) <- referenceChecks]

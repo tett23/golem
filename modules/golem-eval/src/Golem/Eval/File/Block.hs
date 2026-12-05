@@ -2176,6 +2176,7 @@ contentValue ctx sp body = do
               CharStyle at c xs -> pure . CharStyle at c <$> clean xs
               OpenTypeFeatures at features fallback xs -> pure . OpenTypeFeatures at features fallback <$> clean xs
               FontAxes at instanceName axes xs -> pure . FontAxes at instanceName axes <$> clean xs
+              FontFallback at roles xs -> pure . FontFallback at roles <$> clean xs
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
@@ -2341,6 +2342,7 @@ mapBlockInlines f = map blk
       CharStyle sp c xs -> CharStyle sp c (inls xs)
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (inls xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (inls xs)
+      FontFallback sp roles xs -> FontFallback sp roles (inls xs)
       Link sp u xs -> Link sp u (inls xs)
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)

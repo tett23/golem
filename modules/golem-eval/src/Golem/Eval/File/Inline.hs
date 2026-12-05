@@ -63,7 +63,7 @@ import Data.Char (chr, isAscii, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
 import Data.Either (lefts, rights)
 import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Ratio (denominator, numerator)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -853,6 +853,7 @@ builtinWith ctx inHeading sp b args slots = do
     BCid -> font
     BOtFeatures -> font
     BFontAxes -> font
+    BFontFallback -> font
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -882,15 +883,16 @@ builtinWith ctx inHeading sp b args slots = do
           Right Nothing -> pure []
     readArgument (key, v@(A.Located asp value)) =
       (v,) <$> case nameArg value of
-        Just text -> pure (Right (Just (FontControlText text)))
-        Nothing -> do
+        Just text | b /= BFontFallback -> pure (Right (Just (FontControlText text)))
+        _ -> do
           result <- plainArgValue ctx sp v
           pure $ do
             val <- result
             let number = b == BCid && isNothing key
                 asTextResult = Right . Just . FontControlText
             case val of
-              VString text | not number -> asTextResult text
+              VString text | not number && b /= BFontFallback -> asTextResult text
+              VSymbol name | b == BFontFallback -> asTextResult name
               VSymbol name | b == BCid && key == Just "font" -> asTextResult name
               VNat n | number -> asTextResult (tshow n)
               VInt n | number -> asTextResult (tshow n)
@@ -1008,7 +1010,7 @@ kentenFromValue sp argument = \case
   other -> Left (diagnostic "G02039" Error argument ("shape には Kenten の構築子を渡します。渡された型は " <> typeName other <> " です"))
 
 isFontControl :: BuiltinInline -> Bool
-isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes]
+isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes, BFontFallback]
 
 fontControlDiagnostic :: SrcSpan -> Text -> Diagnostic
 fontControlDiagnostic sp = diagnostic "G02342" Error sp
@@ -1095,6 +1097,9 @@ fontControl ctx command sp args slots getValue = do
       name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
       axes <- traverse (\arg -> getValue arg >>= traverse (readAxes arg)) (key "axes")
       pure (FontAxes sp <$> sequence name <*> fmap (fromMaybe []) (sequence axes))
+    (BFontFallback, []) | not (null named) -> do
+      roles <- traverse fallbackRole named
+      pure (Just (FontFallback sp (catMaybes roles)))
     _ -> Left (bad sp "引数の数が不正です")
   where
     bad at detail = fontControlDiagnostic at (builtinName command <> " の指定が不正です。 " <> detail)
@@ -1114,6 +1119,9 @@ fontControl ctx command sp args slots getValue = do
     fallback = case key "fallback" of
       Nothing -> Right (Just Nothing)
       Just arg -> fmap Just <$> argument arg "代替文字は空でない文字列で書きます" nonEmpty
+    fallbackRole (Just target, arg) =
+      fmap (target, A.locSpan arg,) <$> argument arg "フォントの役割名が空です" nonEmpty
+    fallbackRole _ = Left (bad sp "出力先をキーワードで指定します")
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
       Nothing -> Left (bad sp (k <> " は必須です"))
@@ -1359,6 +1367,7 @@ withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
       CharStyle s c xs -> pure . CharStyle s c <$> go xs
       OpenTypeFeatures s features fallback xs -> pure . OpenTypeFeatures s features fallback <$> go xs
       FontAxes s instanceName axes xs -> pure . FontAxes s instanceName axes <$> go xs
+      FontFallback s roles xs -> pure . FontFallback s roles <$> go xs
       Link s u xs -> pure . Link s u <$> go xs
       Lang s l xs -> pure . Lang s l <$> go xs
       Resolved s k l xs -> pure . Resolved s k l <$> go xs
@@ -1477,6 +1486,7 @@ withoutRubyKerns = fmap concat . mapM one
       CharStyle sp n xs -> pure . CharStyle sp n <$> withoutRubyKerns xs
       OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> withoutRubyKerns xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> withoutRubyKerns xs
+      FontFallback sp roles xs -> pure . FontFallback sp roles <$> withoutRubyKerns xs
       Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
       Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
       x -> pure [x]

@@ -259,6 +259,7 @@ inline c = \case
   DirectCid _ _ _ _ text -> text
   OpenTypeFeatures _ _ _ xs -> inlines c xs
   FontAxes _ _ _ xs -> inlines c xs
+  FontFallback _ _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> t
   Tcy _ (TcyNumber q) -> renderNumber (cVariant c) (cNumberDefault c) q (Just StyleTcy)
   Warichu _ t -> t

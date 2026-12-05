@@ -203,6 +203,7 @@ breakErrors top is =
       CharStyle _ _ xs -> deep xs
       OpenTypeFeatures _ _ _ xs -> deep xs
       FontAxes _ _ _ xs -> deep xs
+      FontFallback _ _ xs -> deep xs
       Note _ _ _ bs -> deep (concat (noteParagraphs bs))
       Sidenote _ _ _ bs -> deep (concat (noteParagraphs bs))
       Endnote _ _ _ bs -> deep (concat (noteParagraphs bs))
@@ -261,6 +262,10 @@ inlineErrors fileSize allowed i =
         <> concat [spanErrors fileSize at <> rationalErrors val <> ["軸のタグが不正です" | not (isFeatureTag tag)] | (at, tag, val) <- axes]
         <> ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
         <> ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
+    FontFallback _ roles xs ->
+      sub xs
+        <> concat [spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role] | (t, at, role) <- roles]
+        <> ["代替先と本文が必要です" | null roles || null xs]
     Deferred _ e -> ["プラグインが新しい遅延式を作っています" | e `notElem` allowed]
     Note _ _ _ bs -> noteErrors ["脚注の本文は一つ以上の段落です" | null bs] bs
     Sidenote _ _ _ bs -> noteErrors ["傍注の本文は段落をちょうど一つ持ちます" | length bs /= 1] bs
@@ -338,6 +343,7 @@ inlineErrors fileSize allowed i =
       CharStyle _ _ xs -> any sends xs
       OpenTypeFeatures _ _ _ xs -> any sends xs
       FontAxes _ _ _ xs -> any sends xs
+      FontFallback _ _ xs -> any sends xs
       Link _ _ xs -> any sends xs
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
@@ -368,6 +374,7 @@ linkErrors = concatMap $ \case
   CharStyle _ _ xs -> linkErrors xs
   OpenTypeFeatures _ _ _ xs -> linkErrors xs
   FontAxes _ _ _ xs -> linkErrors xs
+  FontFallback _ _ xs -> linkErrors xs
   Note _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
@@ -401,6 +408,7 @@ langErrors = concatMap $ \case
   CharStyle _ _ xs -> langErrors xs
   OpenTypeFeatures _ _ _ xs -> langErrors xs
   FontAxes _ _ _ xs -> langErrors xs
+  FontFallback _ _ xs -> langErrors xs
   Note _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
@@ -419,6 +427,7 @@ inlineSpan = \case
   CharStyle s _ _ -> s
   OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
+  FontFallback s _ _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s

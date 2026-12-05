@@ -192,7 +192,8 @@ data HtmlConfig = HtmlConfig
     hcLocalHeadingStyles :: !(Map FileId (Map Int HtmlHeadingStyle)),
     hcFontRoleFeatures :: !(Map Text [(Text, Int)]),
     hcInlineFontAxes :: !(Maybe HtmlAxisResolver),
-    hcInlineGlyphSupport :: !(Maybe HtmlGlyphResolver)
+    hcInlineGlyphSupport :: !(Maybe HtmlGlyphResolver),
+    hcFontFallbacks :: !(Maybe (Text, Map (Text, Text, Bool) Text))
   }
 
 {- | A rule before or after a paragraph or a heading as CSS (golem-driver
@@ -491,11 +492,12 @@ data InlineFont = InlineFont
     ifOverrides :: !(Maybe (Map Text Int)),
     ifAxes :: [HtmlAxisSetting],
     ifLanguage :: !(Maybe Text),
-    ifAlternateScopes :: !(Map Text SrcSpan)
+    ifAlternateScopes :: !(Map Text SrcSpan),
+    ifFallbackRole :: !(Maybe Text)
   }
 
 defaultInlineFont :: InlineFont
-defaultInlineFont = InlineFont "body" Map.empty False Nothing [] Nothing Map.empty
+defaultInlineFont = InlineFont "body" Map.empty False Nothing [] Nothing Map.empty Nothing
 
 {- | Where the notes of a page go (golem-driver ADR 0026): the file whose
 page ends the chapter, the id of a note of the page by its number, and
@@ -709,6 +711,7 @@ titleNodes = concatMap one
       CharStyle _ _ xs -> titleNodes xs
       OpenTypeFeatures _ _ _ xs -> titleNodes xs
       FontAxes _ _ _ xs -> titleNodes xs
+      FontFallback _ _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
@@ -857,6 +860,7 @@ firstCharOf lang = \case
           CharStyle _ _ ys -> inner lang ys
           OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
+          FontFallback _ _ ys -> inner lang ys
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -1467,6 +1471,12 @@ inlineBody c = \case
           then original
           else useGlyphFallback c sp "ot-features" (not (hcEmbedFonts (cCfg c)) || isNothing (hcInlineGlyphSupport (cCfg c))) fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
+  FontFallback _ roles xs ->
+    let candidate = do
+          (target, _) <- hcFontFallbacks (cCfg c)
+          (_, _, role) <- find (\(name, _, _) -> name == target) roles
+          pure role
+     in inlines (mapInlineFont (\font -> font {ifFallbackRole = candidate <|> ifFallbackRole font}) c) xs
   Ruby _ _ a -> rubyRun [(c, a)]
   -- the shape of the IR; none (from a plugin) is sesame (golem-driver ADR 0019)
   Kenten _ sh xs ->
@@ -1480,6 +1490,7 @@ inlineBody c = \case
         CharStyle _ _ ys -> any containsRuby ys
         OpenTypeFeatures _ _ _ ys -> any containsRuby ys
         FontAxes _ _ _ ys -> any containsRuby ys
+        FontFallback _ _ ys -> any containsRuby ys
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
@@ -1493,6 +1504,7 @@ inlineBody c = \case
       emphasized context (CharStyle sp name ys) = inline context (CharStyle sp name [Kenten sp sh ys])
       emphasized context (OpenTypeFeatures sp features fallback ys) = inline context (OpenTypeFeatures sp features fallback [Kenten sp sh ys])
       emphasized context (FontAxes sp name axes ys) = inline context (FontAxes sp name axes [Kenten sp sh ys])
+      emphasized context (FontFallback sp roles ys) = inline context (FontFallback sp roles [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
@@ -1659,11 +1671,12 @@ selectsAlternate tag value =
 glyphSupport :: Ctx -> Char -> HtmlGlyphRequest -> Maybe Bool
 glyphSupport c ch request
   | hcEmbedFonts cfg =
-      hcInlineGlyphSupport cfg >>= \resolve -> resolve (ifRole f) (isLatin f ch) (ifAxes f) request
+      hcInlineGlyphSupport cfg >>= \resolve -> resolve (selectedInlineFontRole c side) side (ifAxes f) request
   | otherwise = Nothing
   where
     cfg = cCfg c
     f = cInlineFont c
+    side = isLatin f ch
 
 isLatin :: InlineFont -> Char -> Bool
 isLatin f ch = charClassIn (ifLanguage f) ch == Western
@@ -1682,11 +1695,11 @@ useGlyphFallback c sp command unknown fallback original =
            )
         <> "。fallback に代替文字を指定できます"
 
-fontSettings :: HtmlConfig -> InlineFont -> Map Text Int
-fontSettings cfg f =
+fontSettings :: HtmlConfig -> InlineFont -> Text -> Map Text Int
+fontSettings cfg f role =
   Map.unions [fromMaybe Map.empty (ifOverrides f), proportional, ifStyleFeatures f, initial]
   where
-    initial = Map.fromList (Map.findWithDefault [] (ifRole f) (hcFontRoleFeatures cfg))
+    initial = Map.fromList (Map.findWithDefault [] role (hcFontRoleFeatures cfg))
     proportional = Map.fromList [((if hcVertical cfg then "vpal" else "palt"), 1) | ifProportional f]
 
 glyphMatches :: Ctx -> Text -> [Node]
@@ -1697,48 +1710,65 @@ glyphMatches c input
         | run <- groupBy (\a b -> isLatin f (T.head a) == isLatin f (T.head b)) (graphemeClusters input),
           first : _ <- [run],
           (tag, scope) <- Map.toList active,
-          let request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run),
+          let role = selectedInlineFontRole c (isLatin f (T.head first))
+              settings = Map.toAscList (fontSettings cfg f role)
+              request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run),
           glyphSupport c (T.head first) request == Just True
       ]
   where
     cfg = cCfg c
     f = cInlineFont c
     active = ifAlternateScopes f
-    settings = Map.toAscList (fontSettings cfg f)
     language = fromMaybe (hcLanguage cfg) (ifLanguage f)
 
-{- | CSS declarations are a complete list. Resolve axis locations by face, and
-keep adjacent graphemes with the same face and coordinates in one element.
+-- | Select the same role for CSS, axes and glyph checks in an inline scope.
+selectedInlineFontRole :: Ctx -> Bool -> Text
+selectedInlineFontRole c latin = fromMaybe role $ do
+  (_, selections) <- hcFontFallbacks (cCfg c)
+  candidate <- ifFallbackRole font
+  Map.lookup (role, candidate, latin) selections
+  where
+    font = cInlineFont c
+    role = ifRole font
+
+{- | CSS declarations are a complete list. Resolve axes and scoped
+embedding choices by face, grouping adjacent clusters with the same face.
 -}
 fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
 fontText c emit input = glyphMatches c input <> rendered
   where
     rendered
-      | T.null input || (isNothing (ifOverrides f) && null (ifAxes f)) = emit input
-      | otherwise = case (ifAxes f, hcInlineFontAxes cfg) of
-          (scope@(_ : _), Just resolve) ->
-            let face side = resolve role side scope
-                latin = face True
-                japanese = face False
-                choose g = if charClassIn (ifLanguage f) (T.head g) == Western then latin else japanese
-                runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
-             in concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
-          _ -> render Nothing input
+      | T.null input || (isNothing (ifOverrides f) && null (ifAxes f) && isNothing (ifFallbackRole f)) = emit input
+      | null (ifAxes f) && isNothing (ifFallbackRole f) = render (False, ifRole f, Nothing) input
+      | otherwise =
+          concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
     cfg = cCfg c
     f = cInlineFont c
-    role = ifRole f
-    settings = fontSettings cfg f
-    feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
-    render :: Maybe (Text, Either [Diagnostic] [(Text, Double)]) -> Text -> [Node]
-    render selected t =
-      let (diagnostics, axes) = case selected of
-            Just (_, Left ds) -> (map DiagnosticNode ds, [])
+    select side =
+      let role = selectedInlineFontRole c side
+          axis = if null (ifAxes f) then Nothing else hcInlineFontAxes cfg >>= (\resolve -> resolve role side (ifAxes f))
+       in (side, role, axis)
+    choose g = if charClassIn (ifLanguage f) (T.head g) == Western then select True else select False
+    runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
+    render (latin, role, selected) t =
+      let settings = fontSettings cfg f role
+          feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]
+          useFamily family =
+            ["font-family: \"" <> cssString family <> "\", " <> Map.findWithDefault "serif" role (hcGenericFamilies cfg) | hcEmbedFonts cfg, not (T.null family)]
+          scopedFamily =
+            [ property
+            | role /= ifRole f,
+              let sameSide = Map.lookup role (hcFonts cfg) >>= if latin then snd else fst,
+              property <- useFamily (htmlFontFamily role (if isJust sameSide then latin else not latin))
+            ]
+          (diagnostics, axes) = case selected of
+            Just (_, Left ds) -> (map DiagnosticNode ds, scopedFamily)
             Just (family, Right coords) ->
               ( [],
-                ["font-family: \"" <> cssString family <> "\", " <> Map.findWithDefault "serif" role (hcGenericFamilies cfg) | hcEmbedFonts cfg, not (T.null family)]
+                useFamily family
                   <> ["font-variation-settings: " <> cssSettings [(tag, showRationalDigits 16 (toRational value)) | (tag, value) <- sortOn fst coords] | not (null coords)]
               )
-            Nothing -> ([], [])
+            Nothing -> ([], scopedFamily)
           properties = feature <> axes
        in diagnostics <> case properties of
             [] -> emit t
@@ -2047,6 +2077,7 @@ extendedInlineCss book
       CharStyle _ _ xs -> any hasInline xs
       OpenTypeFeatures _ _ _ xs -> any hasInline xs
       FontAxes _ _ _ xs -> any hasInline xs
+      FontFallback _ _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
       Link _ _ xs -> any hasInline xs

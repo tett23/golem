@@ -40,7 +40,7 @@ import Golem.Project.Feature (normalFeatureTexts)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Project.Style.Local (LocalStyles)
-import Golem.Project.Style.Types (FontRole (..), Style (..), UnicodeFontRule (..))
+import Golem.Project.Style.Types (FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..))
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.Fonts (InlineFontCheck, bookFontControls)
@@ -92,7 +92,8 @@ loadWithControls files fid style locals scopes directRoles =
         -- reported by the driver before the fonts are loaded; kept for a provider used alone
         ds@(_ : _) -> pure (Left ds)
         [] -> do
-          let roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles), Just fr <- [Map.lookup r (stFonts style)]]
+          let scopedRoles = maybe [] (Map.elems . fesScopeRoles) (stFontEmbeddingSelection style)
+              roles = [(r, fr) | r <- nubOrd (usedRoles style locals <> directRoles <> scopedRoles), Just fr <- [Map.lookup r (stFonts style)]]
               basicKeys = [(p, roleInstance fr) | (_, fr) <- roles, Just p <- [frJa fr, frLatin fr]]
               ruleKeys = [(ufFont rule, defaultInstance) | (_, fr) <- roles, rule <- frUnicodeFonts fr]
               keys = nubOrd (basicKeys <> ruleKeys)

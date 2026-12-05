@@ -100,6 +100,7 @@ applyRegexStyles rules d
       CharStyle sp c xs -> CharStyle sp c (map sidenotes xs)
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (map sidenotes xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (map sidenotes xs)
+      FontFallback sp roles xs -> FontFallback sp roles (map sidenotes xs)
       Link sp u xs -> Link sp u (map sidenotes xs)
       Lang sp l xs -> Lang sp l (map sidenotes xs)
       Resolved sp k l xs -> Resolved sp k l (map sidenotes xs)
@@ -172,6 +173,7 @@ targetOf = \case
   CharStyle _ _ xs -> T.concat (map targetOf xs)
   OpenTypeFeatures _ _ _ xs -> T.concat (map targetOf xs)
   FontAxes _ _ _ xs -> T.concat (map targetOf xs)
+  FontFallback _ _ xs -> T.concat (map targetOf xs)
   VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ fallback -> fallback
   -- the text of a link, as that of a character style (docs/adr ADR 0182)
@@ -239,6 +241,7 @@ piecesOfOne labels p = \case
   CharStyle sp c xs -> container (CharStyle sp c) xs
   x@(OpenTypeFeatures sp features fallback xs) -> fontContainer x (OpenTypeFeatures sp features fallback) xs
   x@(FontAxes sp instanceName axes xs) -> fontContainer x (FontAxes sp instanceName axes) xs
+  x@(FontFallback sp roles xs) -> fontContainer x (FontFallback sp roles) xs
   x@(Ruby sp r a) -> case [labelAt labels i | i <- [p .. p + width x - 1]] of
     [] -> [(Just [], x)]
     l : rest
@@ -301,6 +304,7 @@ spanOf = \case
   CharStyle s _ _ -> s
   OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
+  FontFallback s _ _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
@@ -351,6 +355,7 @@ dropCapDiagnostics style doc = concatMap top (docBlocks doc)
       CharStyle _ _ xs -> any draws xs
       OpenTypeFeatures _ _ _ xs -> any draws xs
       FontAxes _ _ _ xs -> any draws xs
+      FontFallback _ _ xs -> any draws xs
       Color _ _ xs -> any draws xs
       Lang _ _ xs -> any draws xs
       Link _ _ xs -> any draws xs
