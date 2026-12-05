@@ -641,8 +641,10 @@ staticBookDiagnostics selected project style styleSource overrides
             "import" -> Just []
             _ -> Nothing
     blankBlock (A.Located _ (A.Attributed commands target))
-      | all writtenPageCommand commands =
-          (<>) <$> (concat <$> traverse blankBlock commands) <*> maybe (Just []) blankBlock target
+      | all writtenPageCommand commands = do
+          projected <- concat <$> traverse blankBlock commands
+          following <- maybe (Just []) blankBlock target
+          pure (projected <> following)
     blankBlock b@(A.Located sp node)
       | A.Separator name <- node, isFixedSeparator name = Just [Block sp Nothing Nothing (Separator name)]
       | A.SetVar {} <- node, builtin BlockSpace "set" sp = Just []
