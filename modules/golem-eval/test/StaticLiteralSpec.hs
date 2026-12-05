@@ -388,10 +388,11 @@ tests =
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []
         runtimeCodes baseCtx src @?= ["G02017"],
-      testCase "root ADR 0518 I3: an invalid number of swatches has just the arity diagnostic" $ do
+      testCase "root ADR 0518 I3: a known written swatch and an extra argument retain the arity diagnostic" $ do
         let src = "[color mauve extra: 文]\n"
-        staticCodes baseCtx src @?= []
-        runtimeCodes baseCtx src @?= ["G02017"],
+            ctx = baseCtx {ctxSwatches = Set.singleton "mauve"}
+        staticCodes ctx src @?= []
+        runtimeCodes ctx src @?= ["G02017"],
       testCase "root ADR 0518 I2, I3: a kenten shape from a spread is checked once by evaluation" $ do
         let src = "[kenten **[{shape: \"star\"}]: 文]\n"
         staticCodes baseCtx src @?= []
