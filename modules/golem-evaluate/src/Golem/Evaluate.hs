@@ -8,6 +8,8 @@ module Golem.Evaluate
     evaluateProjectWith,
     evaluateProjectWithBookChecks,
     evaluateLoose,
+    evaluateDrawingManuscript,
+    evaluateDrawingEntry,
     pdfStaticDiagnostics,
     hostContext,
     functionPaths,
@@ -49,7 +51,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Unsafe (lengthWord8)
-import Data.Time.Calendar (showGregorian, toGregorian)
+import Data.Time.Calendar (fromGregorian, showGregorian, toGregorian)
 import Golem.Assemble
 import Golem.Assemble.BibliographyCitations (BibliographyCitationRecord (..), BibliographyCitationUse (..), bibliographyCitationMarkDoubledPeriods, formatBibliographyCitationMark)
 import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations, formatBibliographyNoteCitations)
@@ -60,6 +62,7 @@ import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart,
 import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslRecords, recordDate, recordEntry, recordNames, recordText)
 import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
+import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Emet (Export (..), Handlers (..), Kind (..), Program, programExports)
 import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
@@ -67,8 +70,9 @@ import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (evalFile, fileOverrides, prepareFileEvaluation)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
+import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Table (tableMaxBytes)
-import Golem.Eval.Functions (BlockFunction (..), FunctionTable (..), noFunctions)
+import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), noFunctions)
 import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
@@ -754,6 +758,78 @@ evaluateLoose path text =
       res = evalFile (looseContext path fid) ast
       syntax = checkText fid text <> synDiags
    in res {erDiagnostics = if hasErrors syntax then syntax else syntax <> erDiagnostics res}
+
+{- | Evaluate the source and its local imports without any project inputs that
+are read by golem build (root ADR 0584).
+-}
+evaluateDrawingManuscript :: FilePath -> FilePath -> Style -> IO (Either ProjectFailure (Map FileId SourceInfo, EvalResult))
+evaluateDrawingManuscript root path style = do
+  let files = diskFiles root
+      (sourceId, ft) = registerFile path emptyFileTable
+      manifest = drawingManifest [ChapterFile path Nothing [] Nothing Nothing]
+      source = SourceInfo path (mkLineIndex "")
+  loaded <- loadProjectSources declareBundledImport files Map.empty root ft sourceId "" manifest
+  case loaded of
+    Left failure -> pure (Left failure {pfSources = Map.union (pfSources failure) (Map.singleton sourceId source)})
+    Right project -> do
+      let roots = nub [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
+      functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
+      let table = functionTableOf drawingHandlers project roots functions
+          results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
+          infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
+          ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
+      pure $ case projectChapters project of
+        [(fid, _)] | not (hasErrors ds), Just result <- Map.lookup fid results -> Right (infos, result)
+        _ | hasErrors ds -> Left (ProjectFailure ds infos)
+        _ -> Left (ProjectFailure [diagnostic "G08122" Error (mkSpan sourceId 0 0) "SVG の原稿を評価できません"] infos)
+  where
+    evaluateOne project table results fid =
+      case Map.lookup fid (projectSources project) of
+        Nothing -> results
+        Just sf -> Map.insert fid (reeval Dev project style Map.empty Set.empty noPlugins table results fid sf) results
+
+-- | Invoke one nullary public block returning Layout.Drawing.
+evaluateDrawingEntry :: FilePath -> FilePath -> Style -> Text -> IO (Either ProjectFailure ResolvedDrawing)
+evaluateDrawingEntry root path style entry = do
+  loaded <- loadFunctions (diskFiles root) Map.empty (FileId 0) (drawingManifest []) [path]
+  let infos = lfSources loaded
+      fid = maybe (FileId 0) fst (Map.lookupMin infos)
+      at = mkSpan fid 0 0
+      fallback = Map.singleton fid (SourceInfo path (mkLineIndex ""))
+      bad reason = Left (ProjectFailure [diagnostic "G08122" Error at reason] (infos <> fallback))
+  pure $ case lfProgram loaded of
+    Nothing
+      | not (null (lfDiagnostics loaded)) -> Left (ProjectFailure (lfDiagnostics loaded) (infos <> fallback))
+      | otherwise -> bad ".emet を読み込めません"
+    Just program ->
+      case [sig | sig <- Map.findWithDefault [] path (programExports program), exKind sig == KindBlock, exName sig == entry] of
+        [] -> bad ("公開ブロック関数がありません: " <> entry)
+        (sig : _)
+          | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
+          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces drawingHandlers program) >>= Map.lookup entry . fnBlock ->
+              case fst (call Nothing [] [] at) of
+                Left ds -> Left (ProjectFailure ds infos)
+                Right declared -> either bad Right (resolveDrawing style declared)
+          | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
+
+drawingHandlers :: Handlers
+drawingHandlers = Handlers (const Nothing)
+
+drawingManifest :: [ChapterEntry] -> Manifest
+drawingManifest chapters =
+  Manifest
+    (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
+    chapters
+    (Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric)
+    Map.empty
+    []
+    []
+    defaultSourceSettings
+    True
+    Set.empty
+    Set.empty
+    Nothing
+    Map.empty
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =

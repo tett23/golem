@@ -94,6 +94,7 @@ test-suite golem-cli-test
     , golem-fmt
     , golem-pdf
     , golem-project
+    , golem-svg
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6
