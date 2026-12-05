@@ -118,6 +118,14 @@ tests =
   testGroup
     "CST to AST (ADR 0005)"
     [ whitespaceTests,
+      testCase "root ADR 0583 I2: block style and declaration names lower as Symbols" $ do
+        let source = "@style-def paragraph :letter based-on=:body\n\n@frame :chapter-quote quote\n\n@master :letter\n\n@separator :rule\n"
+            declarations =
+              [ (locValue command, [name | Located _ (Positional (ExprArg (Located _ (ESymbol name)))) <- args])
+              | BlockCommand command args _ <- ast source
+              ]
+        codes source @?= []
+        declarations @?= [("style-def", ["letter"]), ("frame", ["chapter-quote"]), ("master", ["letter"]), ("separator", ["rule"])],
       testCase "golem-parser ADR 0014 I2: styled shorthand keeps its source spelling and complete UTF-8 span" $
         case ast "前##47:kanji##後\n" of
           [Paragraph [Located _ (Text "前"), Located sp (NumberShorthand t), Located _ (Text "後")]] ->

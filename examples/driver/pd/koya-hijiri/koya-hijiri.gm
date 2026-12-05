@@ -507,9 +507,9 @@
 # 二十二
 
 「[ruby とこう: 左右]して、[ruby おんな: 婦人]が、[ruby はげ: 励]ますように、[ruby すか: 賺]すようにして勧めると、[ruby ばか: 白痴]は首を曲げてかの[ruby へそ: 臍]を[ruby もてあそ: 弄]びながら唄った。
-@style indent-2-2
+@style :indent-2-2
 [ruby きそ: 木曽]の[ruby おんたけさん: 御嶽山]は夏でも寒い、
-@style indent-2-2
+@style :indent-2-2
 　　　[ruby あわせ: 袷][ruby や: 遣]りたや[ruby たび: 足袋][ruby そ: 添]えて。
 
 （よく知っておりましょう、）と[ruby おんな: 婦人]は聞き澄して[ruby にっこり: 莞爾]する。
@@ -560,15 +560,15 @@
 （お客様があるよ。）といって寝返る音がした、[ruby さら: 更]に寝返る音がした。
 　戸の外のものの[ruby けはい: 気勢]は[ruby どよめき: 動揺]を造るがごとく、ぐらぐらと家が[ruby ゆらめ: 揺]いた。
 　[ruby わし: 私]は[ruby だらに: 陀羅尼]を[ruby じゅ: 呪]した。
-@style indent-2-2
+@style :indent-2-2
 [ruby にゃくふじゅんがしゅ: 若不順我呪]　[ruby のうらんせっぽうじゃ: 悩乱説法者]
-@style indent-2-2
+@style :indent-2-2
 [ruby ずはさしちぶん: 頭破作七分]　[ruby にょありじゅし: 如阿梨樹枝]
-@style indent-2-2
+@style :indent-2-2
 [ruby にょしぶもざい: 如殺父母罪]　[ruby やくにょおうゆおう: 亦如厭油殃]
-@style indent-2-2
+@style :indent-2-2
 [ruby としょうごおうにん: 斗秤欺誑人]　[ruby じょうだつはそうざい: 調達破僧罪]
-@style indent-2-2
+@style :indent-2-2
 [ruby ほんしほっししゃ: 犯此法師者]　[ruby とうぎゃくにょぜおう: 当獲如是殃]
 
 　と一心不乱、さっと木の葉を[ruby ま: 捲]いて風が[ruby みんなみ: 南]へ吹いたが、たちまち[ruby しずま: 静]り返った、夫婦が[ruby ねや: 閨]もひッそりした。」

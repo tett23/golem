@@ -45,7 +45,7 @@ import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Emet.Eval (Result (..))
 import Golem.Emet.Host (TableMaterial (..))
-import Golem.Eval.Value (Value (..), numberOf)
+import Golem.Eval.Value (Value (..), kentenConstructor, kentenShapeWire, legacyKentenShape, numberOf)
 import Golem.Syntax
 import Numeric.Natural (Natural)
 
@@ -118,6 +118,12 @@ int = RPrim . VInt . toInteger
 
 str :: Text -> Result
 str = RPrim . VString
+
+symbol :: Text -> Result
+symbol = RPrim . VSymbol
+
+kentenResult :: Text -> Result
+kentenResult name = maybe (str name) (\shape -> con (T.pack (show shape)) []) (legacyKentenShape name)
 
 bool :: Bool -> Result
 bool = RPrim . VBool
@@ -198,9 +204,9 @@ encodeInline = \case
           modify' (\cx -> cx {cRubyFormatting = cRubyFormatting cx Seq.|> raOptions a})
           pure (con "RubyAnnotation" (fields <> [nat i]))
     at sp "Ruby" [annotation]
-  Kenten sp sh xs -> encodeInlines xs >>= \b -> at sp "Kenten" [maybeR str sh, b]
-  Color sp c xs -> encodeInlines xs >>= \b -> at sp "Color" [str c, b]
-  CharStyle sp c xs -> encodeInlines xs >>= \b -> at sp "CharStyle" [str c, b]
+  Kenten sp sh xs -> encodeInlines xs >>= \b -> at sp "Kenten" [maybeR kentenResult sh, b]
+  Color sp c xs -> encodeInlines xs >>= \b -> at sp "Color" [symbol c, b]
+  CharStyle sp c xs -> encodeInlines xs >>= \b -> at sp "CharStyle" [symbol c, b]
   Tcy sp t -> at sp "Tcy" [case t of TcyLiteral literal -> con "TcyLiteral" [str literal]; TcyNumber q -> con "TcyNumber" [RPrim (VRat q)]]
   Warichu sp t -> at sp "Warichu" [str t]
   Upright sp t -> at sp "Upright" [str t]
@@ -224,7 +230,7 @@ encodeInline = \case
   Kern sp q -> at sp "Kern" [RPrim (VRat q)]
   VariationGlyph sp base selector -> at sp "VariationGlyph" [str (T.singleton base), str (T.singleton selector)]
   DirectCid sp (nsp, n) (rsp, role) (csp, collection) fallback ->
-    fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, str role, str collection, str fallback]
+    fontAt sp [nsp, rsp, csp] "DirectCid" [nat n, symbol role, str collection, str fallback]
   OpenTypeFeatures sp features xs -> do
     body <- encodeInlines xs
     fontAt sp (map fst features) "OpenTypeFeatures" [RList (map (str . snd) features), body]
@@ -304,7 +310,7 @@ encodeTable (Table al ws cap nonum st h rows _) = do
   c <- maybeE encodeInlines cap
   hs <- listE encodeInlines h
   rs <- listE (listE encodeInlines) rows
-  pure (con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (str . styleRefName) st, hs, rs])
+  pure (con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (symbol . styleRefName) st, hs, rs])
   where
     columnWidth = \case
       ColumnAuto -> con "ColumnAuto" []
@@ -324,8 +330,8 @@ encodeBlock :: Block -> Enc Result
 encodeBlock (Block sp lbl blang body) = do
   (c, fs) <- case body of
     -- a style with keys (root ADR 0467) is a KeyedParagraph; one without keys is as before
-    Paragraph (Just r) xs | hasKeys r -> encodeInlines xs >>= \b -> pure ("KeyedParagraph", [str (styleRefName r), styleKeysR r, b])
-    Paragraph st xs -> encodeInlines xs >>= \b -> pure ("Paragraph", [maybeR (str . styleRefName) st, b])
+    Paragraph (Just r) xs | hasKeys r -> encodeInlines xs >>= \b -> pure ("KeyedParagraph", [symbol (styleRefName r), styleKeysR r, b])
+    Paragraph st xs -> encodeInlines xs >>= \b -> pure ("Paragraph", [maybeR (symbol . styleRefName) st, b])
     Heading lv (HeadingAttrs toc n nonum notoc) xs -> do
       t <- maybeE encodeInlines toc
       b <- encodeInlines xs
@@ -354,13 +360,13 @@ encodeBlock (Block sp lbl blang body) = do
     ForcedBreak k -> pure ("ForcedBreak", [con (breakKind k) []])
     PageControl pc -> pure ("PageControl", [pageControl pc])
     BlankLines n -> pure ("BlankLines", [nat n])
-    Separator name -> pure ("Separator", [str name])
-    FrameBlock name bs -> (\b -> ("FrameBlock", [str name, b])) <$> encodeBlocks bs
+    Separator name -> pure ("Separator", [symbol name])
+    FrameBlock name bs -> (\b -> ("FrameBlock", [symbol name, b])) <$> encodeBlocks bs
     -- a path of the manuscript, by its number or declared (root ADR 0525)
     PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
-    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR str st]])
-    PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR str st, con "GradientFill" [str g]]])
-    MasterBlock name -> pure ("MasterBlock", [str name])
+    PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR symbol st]])
+    PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR symbol st, con "GradientFill" [symbol g]]])
+    MasterBlock name -> pure ("MasterBlock", [symbol name])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
@@ -426,6 +432,14 @@ strD = \case
   RPrim (VString t) -> pure t
   r -> bad ("文字列ではない値です: " <> shown r)
 
+symbolD :: Result -> Dec Text
+symbolD (RPrim (VSymbol name)) = pure name
+symbolD legacy = strD legacy
+
+kentenD :: Result -> Dec Text
+kentenD (RCon tag []) | Just shape <- kentenConstructor tag = pure (kentenShapeWire shape)
+kentenD legacy = strD legacy
+
 boolD :: Result -> Dec Bool
 boolD = \case
   RPrim (VBool b) -> pure b
@@ -475,9 +489,9 @@ inlineD cx = \case
   RCon c fs -> case c of
     "Text" -> one1 $ \s t -> Text s <$> strD t
     "Ruby" -> one1 $ \s a -> Ruby s () <$> annotation a
-    "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD strD sh <*> inlinesD cx xs
-    "Color" -> one2 $ \s n xs -> Color s <$> strD n <*> inlinesD cx xs
-    "CharStyle" -> one2 $ \s n xs -> CharStyle s <$> strD n <*> inlinesD cx xs
+    "Kenten" -> one2 $ \s sh xs -> Kenten s <$> maybeD kentenD sh <*> inlinesD cx xs
+    "Color" -> one2 $ \s n xs -> Color s <$> symbolD n <*> inlinesD cx xs
+    "CharStyle" -> one2 $ \s n xs -> CharStyle s <$> symbolD n <*> inlinesD cx xs
     "Tcy" -> one1 $ \s t ->
       Tcy s
         <$> ( case t of
@@ -509,7 +523,7 @@ inlineD cx = \case
       [rawNumber, rawRole, rawCollection, rawFallback] -> do
         number <- natD rawNumber
         when (number < 1 || number > 65535) (bad "CID は 1 から 65535 の範囲です")
-        role <- strD rawRole
+        role <- symbolD rawRole
         collection <- strD rawCollection
         fallback <- strD rawFallback
         let at i = fromMaybe s (numberedSpan 4 i)
@@ -634,7 +648,7 @@ blockD :: Ctx -> Result -> Dec Block
 blockD cx = \case
   RCon c fs -> case c of
     "Paragraph" -> one 2 $ \case
-      [st, xs] -> Paragraph <$> maybeD (fmap styleNamed . strD) st <*> inls xs
+      [st, xs] -> Paragraph <$> maybeD (fmap styleNamed . symbolD) st <*> inls xs
       _ -> arity
     "KeyedParagraph" -> one 3 $ \case
       [n, ks, xs] -> Paragraph . Just <$> keyedD n ks <*> inls xs
@@ -670,16 +684,16 @@ blockD cx = \case
     "ForcedBreak" -> one1 (fmap ForcedBreak . breakKind)
     "PageControl" -> one1 (fmap PageControl . pageControl)
     "BlankLines" -> one1 $ \n -> BlankLines . fromInteger <$> (intD n >>= \m -> if m < 0 then bad "負の数です" else pure m)
-    "Separator" -> one1 (fmap Separator . strD)
+    "Separator" -> one1 (fmap Separator . symbolD)
     "FrameBlock" -> one 2 $ \case
-      [name, bs] -> FrameBlock <$> strD name <*> blocks bs
+      [name, bs] -> FrameBlock <$> symbolD name <*> blocks bs
       _ -> arity
     "PathBlock" -> one1 $ \case
       RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
-      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st)
-      RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st) <*> strD g)
+      RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st)
+      RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st) <*> symbolD g)
       r -> bad ("パスではない値です: " <> shown r)
-    "MasterBlock" -> one1 (fmap MasterBlock . strD)
+    "MasterBlock" -> one1 (fmap MasterBlock . symbolD)
     _ -> bad ("ブロックではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
@@ -700,7 +714,7 @@ blockD cx = \case
     blocks = listD (blockD cx)
     -- a paragraph style and its keys, each key once (root ADR 0467)
     keyedD n ks = do
-      name <- strD n
+      name <- symbolD n
       pairs <- listD keyD ks
       let names = map fst pairs
       if length names /= Map.size (Map.fromList pairs)
@@ -729,7 +743,7 @@ blockD cx = \case
       RCon "AlignRight" [] -> pure AlignRight
       r -> bad ("揃えではない値です: " <> shown r)
     tableD = \case
-      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . strD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing
+      RCon "Table" [al, ws, cap, nonum, st, h, rows] -> Table <$> listD alignment al <*> listD columnWidthD ws <*> maybeD inls cap <*> boolD nonum <*> maybeD (fmap styleNamed . symbolD) st <*> listD inls h <*> listD (listD inls) rows <*> pure Nothing
       r -> bad ("表ではない値です: " <> shown r)
     columnWidthD = \case
       RCon "ColumnAuto" [] -> pure ColumnAuto
@@ -791,11 +805,11 @@ decodeDrawing = \case
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
       _ -> bad "図版の描画項目が不正です"
     fill = \case
-      RCon "SolidFill" [n] -> D.SolidFill <$> strD n
-      RCon "GradientFill" [n] -> D.GradientFill <$> strD n
+      RCon "SolidFill" [n] -> D.SolidFill <$> symbolD n
+      RCon "GradientFill" [n] -> D.GradientFill <$> symbolD n
       _ -> bad "図版の塗りが不正です"
     stroke = \case
-      RCon "Stroke" [n, w] -> D.Stroke <$> strD n <*> ratD w
+      RCon "Stroke" [n, w] -> D.Stroke <$> symbolD n <*> ratD w
       _ -> bad "図版の線が不正です"
     segment = \case
       RCon "MoveTo" [x, y] -> D.MoveTo <$> point x y

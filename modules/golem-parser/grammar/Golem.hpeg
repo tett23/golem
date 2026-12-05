@@ -44,6 +44,7 @@ inFence n = n >= fenceBit
 %token Word
 %token Number
 %token StringLit
+%token SymbolLit
 %token Fence
 %token DivMark
 %token CodeLine
@@ -96,6 +97,9 @@ inFence n = n >= fenceBit
 %inline ArgComment
 %inline ExprComment
 %inline ArgValue
+%inline SymbolCommand
+%inline BlockSymbolCommand
+%inline SymbolBlockName
 %inline Primary
 %inline ParaEnd
 %inline BlockStart
@@ -352,7 +356,7 @@ ProofComment <- '%%=' (!'%%' !ParaEnd .)* ('%%')^comment_close { () }
 # ------------------------------------------------------------ commands
 
 InlineCommand(ind :: Int) :: ()
-InlineCommand <- LBr Ident Arguments ProseSlots(ind)? (Sp RBr)^close { () }
+InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)? (Sp RBr)^close { () }
 
 LBr :: ()
 LBr <- '[' { () }
@@ -368,28 +372,42 @@ RBr <- ']' { () }
 Ident :: ()
 Ident <- [a-z] [a-z0-9\-]* ('.' [a-z] [a-z0-9\-]*)? !('.' [a-z]) { () }
 
-Arguments :: ()
-Arguments <- (Sp ArgComment)* (Sp PosArg (Sp ArgComment)*)*
-             (Sp KwArg (Sp ArgComment)*)* (!(Sp PosArg))^arg_order { () }
+# Direct positional symbols initially belong to style and color. In other
+# commands the same colon can start ordinary prose without a space.
+SymbolCommand :: Bool
+SymbolCommand <- &('style' / 'color') !(('style' / 'color') [a-z0-9.\-]) { True }
+               / { False }
+
+# Only commands whose positional values name style declarations.
+BlockSymbolCommand :: Bool
+BlockSymbolCommand <- &(SymbolBlockName ![a-z0-9.\-]) { True } / { False }
+
+SymbolBlockName :: ()
+SymbolBlockName <- ('style-def' / 'style' / 'master' / 'frame' / 'separator') { () }
+
+Arguments(allowSymbol :: Bool) :: ()
+Arguments <- (Sp ArgComment)* (PosArg(allowSymbol) (Sp ArgComment)*)*
+             (Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order { () }
 
 ArgComment :: ()
 ArgComment <- ProofComment { () } / Comment { () }
 
 # Positional arguments and *[...] come first, then keyword arguments and
 # **[...] (golem-parser ADR 0013).
-PosArg :: ()
-PosArg <- !'%%' !(Word Eq) !'**[' SplatArgument { () }
-        / !'%%' !(Word Eq) !Splat Argument { () }
+PosArg(allowSymbol :: Bool) :: ()
+PosArg <- &{ allowSymbol } Ws &SymbolLit Argument(True) { () }
+        / Sp !'%%' !(Word Eq) !'**[' SplatArgument { () }
+        / Sp !'%%' !(Word Eq) !Splat Argument(False) { () }
 
 KwArg :: ()
 KwArg <- KeywordArgument { () }
        / &'**[' SplatArgument { () }
 
-Argument :: ()
-Argument <- ArgValue { () }
+Argument(allowSymbol :: Bool) :: ()
+Argument <- ArgValue(allowSymbol) { () }
 
 KeywordArgument :: ()
-KeywordArgument <- Word Eq ArgValue { () }
+KeywordArgument <- Word Eq ArgValue(True) { () }
 
 SplatArgument :: ()
 SplatArgument <- Splat ExprBody (RBr)^close { () }
@@ -397,8 +415,9 @@ SplatArgument <- Splat ExprBody (RBr)^close { () }
 Splat :: ()
 Splat <- '**[' { () } / '*[' { () }
 
-ArgValue :: ()
-ArgValue <- StringLit { () }
+ArgValue(allowSymbol :: Bool) :: ()
+ArgValue <- &{ allowSymbol } SymbolLit { () }
+          / StringLit { () }
           / ExprCtx { () }
           / ReservedBracket { () }
           / InlineCommand(0) { () }
@@ -412,6 +431,9 @@ Word <- '%%=' (![ \t\n\]:|\["\\] .)* { () }
 
 Eq :: ()
 Eq <- '=' { () }
+
+SymbolLit :: ()
+SymbolLit <- ':' (StringLit / [a-zA-Z_] [a-zA-Z0-9_\-]*) { () }
 
 StringLit :: ()
 StringLit <- '"' ('\\' . / !["\n] .)* '"' { () }
@@ -535,6 +557,7 @@ CallExpr <- ExprIdent (ES Dot ES ExprIdent)? ES LParen ES (Expr ES (Comma ES Exp
 Primary :: ()
 Primary <- NumberLiteral { () }
          / StringLiteral { () }
+         / SymbolLiteral { () }
          / KeywordLiteral { () }
          / ArrayExpr { () }
          / HashExpr { () }
@@ -546,6 +569,9 @@ NumberLiteral <- Number { () }
 
 Number :: ()
 Number <- [0-9]+ ('.' [0-9]+)? ('e' [+\-]? [0-9]+)? { () }
+
+SymbolLiteral :: ()
+SymbolLiteral <- SymbolLit { () }
 
 StringLiteral :: ()
 StringLiteral <- StringLit { () }
@@ -643,7 +669,7 @@ AttributedBlock <- ( Heading(ind)
 
 BlockCommand(ind :: Int) :: Bool
 BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }
-              / Ind(ind) At Ident Arguments Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
 
 At :: ()
 At <- '@' { () }
@@ -751,7 +777,7 @@ Delim <- Sp ':'? '-'+ ':'? Sp { () }
 # ------------------------------------------------------------ code blocks
 
 CodeBlock(ind :: Int) :: ()
-CodeBlock <- Ind(ind) Fence Lang? Arguments Sp Nl
+CodeBlock <- Ind(ind) Fence Lang? Arguments(False) Sp Nl
              (!CodeClose(ind) CodeLine)*
              (CodeClose(ind))^code_close { () }
 
@@ -788,7 +814,7 @@ SkipArgs :: ()
 SkipArgs <- SkippedArgs { () }
 
 SkippedArgs :: ()
-SkippedArgs <- (Sp PosArg)+ { () }
+SkippedArgs <- (PosArg(False))+ { () }
 
 SkipExpr :: ()
 SkipExpr <- SkippedExpr { () }

@@ -33,11 +33,14 @@ module Golem.Eval.File.Inline
     keywordAt,
     keywords,
     nameArg,
+    writtenSymbolReference,
     staticInlineValueDiagnostics,
     numberShorthandArguments,
     codeSlots,
     argText,
     plainArgValue,
+    choiceArgument,
+    writtenChoice,
     evalAnalysed,
     NaturalError (..),
     naturalArg,
@@ -85,7 +88,7 @@ import Golem.Parser.Lower qualified as A (numberWord)
 import Golem.Project.Style.Types (Dim (..), Style (stFonts), parseAki, parseDim)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
-import Golem.Syntax.OpenType (featureText, isFeatureTag, parseFeature)
+import Golem.Syntax.OpenType (featureText)
 import Golem.Syntax.Text (isSpaceTab, tshow)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (readHex)
@@ -149,11 +152,9 @@ G02120 for the number of the positional ones, G02121 for a value of
 another type. Nothing after an error, which is reported.
 -}
 functionArgs :: EvalContext -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> M (Maybe [Value])
-functionArgs ctx sp name ps args = do
-  vals <- forM args $ \la@(A.Located _ a) -> case a of
-    A.Positional _ -> fmap (Nothing,) <$> plainArgValue ctx sp (argOf la)
-    A.Keyword (A.Located _ k) _ -> fmap (Just k,) <$> plainArgValue ctx sp (argOf la)
-    _ -> pure (Right (Nothing, VNil))
+functionArgs _ sp name ps args = do
+  let positionalTypes = map Just (prPositional ps) <> repeat (prVarargs ps)
+  vals <- sequence (snd (mapAccumL readArgument positionalTypes args))
   -- Reuse the static reports at this call's place in the evaluation order.
   staticArity <- gets (Map.lookup sp . stStaticArityErrors)
   let errors = lefts vals <> functionArgumentDiagnostics True staticArity sp name ps args (map (either (const Nothing) (Just . snd)) vals)
@@ -169,10 +170,17 @@ functionArgs ctx sp name ps args = do
           Left _ -> pure Nothing
           Right pos -> pure (Just (pos <> map keyword (prKeywords ps)))
   where
-    argOf (A.Located asp a) = case a of
-      A.Positional v -> A.Located asp v
-      A.Keyword _ v -> A.Located asp v
-      _ -> A.Located asp (A.Word "")
+    keywordTypes = Map.fromList [(kpName p, kpType p) | p <- prKeywords ps]
+    readArgument expected (A.Located at argument) = case argument of
+      A.Positional v ->
+        let (wanted, rest) = case expected of
+              t : ts -> (t, ts)
+              [] -> (Nothing, [])
+         in (rest, readTyped Nothing wanted v)
+      A.Keyword (A.Located _ key) v -> (expected, readTyped (Just key) (Map.lookup key keywordTypes) v)
+      _ -> (expected, pure (Right (Nothing, VNil)))
+      where
+        readTyped key wanted v = fmap (key,) <$> plainArgValueAtType sp wanted (A.Located at v)
 
 {- | Evaluate only argument literals in the static pass. Expressions and
 embedded commands are not run, and spreads leave the argument order open.
@@ -402,10 +410,12 @@ noteRefs e = do
       A.ERange a b -> callsOf a <> callsOf b
       _ -> []
     nsRefsOf (A.Located _ x) = case x of
+      A.EVar name | isJust (nullaryChoice name) -> Map.empty
       A.EVar (ns : n : _) -> Map.singleton ns (Set.singleton n)
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
       -- a function of a .emet uses its namespace (docs/adr/0162)
+      A.ECall f xs | f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames) -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.ECall f xs | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf xs)
       A.ECall _ xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EUnary _ a -> nsRefsOf a
@@ -646,11 +656,21 @@ staticInlineValueDiagnostics ctx sp command args slots
   where
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
-      _ -> Right (nameArg value)
+      A.ExprArg (A.Located _ (A.ESymbol name))
+        | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
+        | otherwise -> Left (fontControlDiagnostic (A.locSpan v) "この引数には Symbol を渡せません")
+      _ -> Right (FontControlText <$> nameArg value)
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
     Just (FirstPositionalName rule) ->
-      pure (maybeToList (firstWrittenPositional args >>= inlineNameDiagnostic ctx sp rule))
+      let written = listToMaybe [v | A.Located _ (A.Positional v) <- args]
+          reference = case rule of
+            SwatchName -> written >>= writtenSymbolReference
+            CharacterStyleName -> written >>= writtenSymbolReference
+            _ -> written >>= nameArg
+       in pure (maybeToList (reference >>= inlineNameDiagnostic ctx sp rule))
+    Just (KeywordName key KentenShapeName) ->
+      pure [d | Just argument <- [keywordAt key args], Just result <- [writtenKenten sp (A.locValue argument)], Left d <- [result]]
     Just (KeywordName key rule) ->
       pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
@@ -691,7 +711,9 @@ staticInlineValueDiagnostics ctx sp command args slots =
     Just (IndexRangeKeyword choices) ->
       pure
         [ diagnostic "G02144" Error sp (indexRangeMessage value)
-        | Just value <- [keywordAt "range" args >>= nameArg . A.locValue],
+        | Just argument <- [keywordAt "range" args],
+          isNothing (writtenChoice (A.locValue argument)),
+          Just value <- [nameArg (A.locValue argument)],
           isNothing (lookup value choices)
         ]
     Just (CitationKeywordValues _) -> do
@@ -709,7 +731,7 @@ staticInlineValueDiagnostics ctx sp command args slots =
           pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019" || isWrittenNumericError d]
         _ -> pure []
       let style = case keywordAt key args of
-            Just (A.Located _ value) | Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
+            Just (A.Located _ value) | isNothing (writtenChoice value), Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
             _ -> []
       let countWrong = null (spreadsOf args) && not (acceptsPositionals (signaturePositionals signature) (length positionals))
       pure $
@@ -726,7 +748,6 @@ staticInlineValueDiagnostics ctx sp command args slots =
 
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do
-  kw <- keywords ctx args
   let pos = [v | A.Located _ (A.Positional v) <- args]
       plainComposition = plainCompositionWith oneSlot
       plainCompositionWith slot constructor = slot $ \xs ->
@@ -752,18 +773,19 @@ builtinWith ctx inHeading sp b args slots = do
     BItalic -> oneSlot (pure . pure . CharStyle sp "italic")
     -- [code: ...] is [style code: ...] (golem-driver ADR 0017)
     BCode -> oneSlot (pure . pure . CharStyle sp "code")
-    BKenten -> do
-      let shape = argText <$> lookup "shape" kw
-      case shape >>= builtinNameValueDiagnostic ctx sp b of
-        Just d -> report d >> pure []
-        -- without a shape, the default of style.toml (golem-driver ADR 0019)
-        _ -> oneSlot (pure . pure . Kenten sp (Just (fromMaybe (ctxDefaultKenten ctx) shape)))
-    BColor -> case pos of
-      [v] | Just n <- nameArg v -> withKnownName n (Color sp n)
-      _ -> err "G02017" sp "color にはスウォッチの名前を一つ書きます" >> pure []
-    BStyle -> case pos of
-      [v] | Just n <- nameArg v -> withKnownName n (CharStyle sp n)
-      _ -> err "G02018" sp "style には文字スタイルの名前を一つ書きます" >> pure []
+    BKenten -> case keywordAt "shape" args of
+      Nothing -> oneSlot (pure . pure . Kenten sp (Just (ctxDefaultKenten ctx)))
+      Just argument -> do
+        shape <- case writtenKenten sp (A.locValue argument) of
+          Just result -> pure result
+          Nothing -> do
+            value <- plainArgValue ctx sp argument
+            pure (value >>= kentenFromValue sp (A.locSpan argument))
+        case shape of
+          Left d -> report d >> pure []
+          Right constructor -> oneSlot (pure . pure . Kenten sp (Just (kentenShapeWire constructor)))
+    BColor -> namedStyle withKnownName Color "G02017" "color にはスウォッチの名前を一つ書きます"
+    BStyle -> namedStyle withKnownName CharStyle "G02018" "style には文字スタイルの名前を一つ書きます"
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
     BTcy -> oneSlotIn "縦中横" $ \case
@@ -774,7 +796,12 @@ builtinWith ctx inHeading sp b args slots = do
       [lv]
         | Just (NumberTextStyleKeyword key choices) <- signatureInlineArgument (inlineSignature b) -> do
             val <- numberTextNumber ctx sp lv
-            case (,) <$> val <*> numberTextStyle sp choices (argText <$> lookup key kw) of
+            style <- case keywordAt key args of
+              Nothing -> pure (Right Nothing)
+              Just argument -> choiceArgument ctx sp argument (numberTextStyle sp choices . Just) $ \case
+                NumberStyleChoice numberStyle -> Just (Just numberStyle)
+                _ -> Nothing
+            case (,) <$> val <*> style of
               Left d -> report d >> pure []
               Right (n, Just StyleTcy) -> pure [Tcy sp (TcyNumber n)]
               Right (n, st) -> pure [Number sp n st]
@@ -834,6 +861,17 @@ builtinWith ctx inHeading sp b args slots = do
     BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
   where
+    namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
+      [argument] -> case nameArg (A.locValue argument) of
+        Just name -> withKnownName name (constructor sp name)
+        Nothing ->
+          plainArgValue ctx sp argument >>= \case
+            Right (VSymbol name) -> withKnownName name (constructor sp name)
+            Left d -> report d >> pure []
+            _ -> invalidName
+      _ -> invalidName
+      where
+        invalidName = err code sp message >> pure []
     font = case builtinSlotDiagnostic sp b args (length slots) of
       Just d -> report d >> pure []
       Nothing -> do
@@ -844,17 +882,32 @@ builtinWith ctx inHeading sp b args slots = do
           Right Nothing -> pure []
     readArgument (key, v@(A.Located asp value)) =
       (v,) <$> case nameArg value of
-        Just text -> pure (Right (Just text))
+        Just text -> pure (Right (Just (FontControlText text)))
         Nothing -> do
           result <- plainArgValue ctx sp v
           pure $ do
             val <- result
             let number = b == BCid && isNothing key
+                asTextResult = Right . Just . FontControlText
             case val of
-              VString text | not number -> Right (Just text)
-              VNat n | number -> Right (Just (tshow n))
-              VInt n | number -> Right (Just (tshow n))
+              VString text | not number -> asTextResult text
+              VSymbol name | b == BCid && key == Just "font" -> asTextResult name
+              VNat n | number -> asTextResult (tshow n)
+              VInt n | number -> asTextResult (tshow n)
+              VArray xs@(_ : _)
+                | b == BOtFeatures ->
+                    Just . FontControlFeatures <$> traverse (asFeature asp) xs
+                | b == BFontAxes,
+                  key == Just "axes" ->
+                    Just . FontControlAxes <$> traverse asAxisCoordinate (zip (arrayArgumentSpans v) xs)
               _ -> Left (fontControlDiagnostic asp "引数の型が不正です")
+    asFeature asp = \case
+      VChoice (FeatureChoice feature) -> Right feature
+      other -> Left (fontControlDiagnostic asp ("ot-features の配列には Feature を並べます。渡された型は " <> typeName other <> " です"))
+    asAxisCoordinate (at, val) = case val of
+      VArray [VChoice (FontTagChoice tag), number]
+        | Just (_, q) <- numberOf number, axisRatioFits q -> Right (at, AxisCoordinate tag q)
+      _ -> Left (fontControlDiagnostic at "axes には FontTag と有限な十進数の組を並べます")
     marker out = case builtinInlineArgument sp b args of
       Just d -> report d >> pure []
       Nothing -> pure [out]
@@ -932,6 +985,28 @@ builtinInlineKeywordSignature = \case
   BDistribute -> Nothing -- G02302
   b -> Just (inlineSignature b)
 
+-- The argument position expects a Kenten value. A quoted spelling is
+-- always a legacy name, even when it contains the built-in namespace.
+writtenKenten :: SrcSpan -> A.ArgValue -> Maybe (Either Diagnostic KentenShape)
+writtenKenten sp = \case
+  A.Word name
+    | Just constructor <- T.stripPrefix "Kenten." name ->
+        Just (maybe (Left (unknownKenten sp name)) Right (kentenConstructor constructor))
+  A.Word name -> Just (legacy name)
+  A.StringLit name -> Just (legacy name)
+  _ -> Nothing
+  where
+    legacy name = maybe (Left (unknownKenten sp name)) Right (legacyKentenShape name)
+
+unknownKenten :: SrcSpan -> Text -> Diagnostic
+unknownKenten sp name = diagnostic "G02039" Error sp ("未知の圏点の形です: " <> name)
+
+kentenFromValue :: SrcSpan -> SrcSpan -> Value -> Either Diagnostic KentenShape
+kentenFromValue sp argument = \case
+  VChoice (KentenChoice shape) -> Right shape
+  VString name -> maybe (Left (unknownKenten sp name)) Right (legacyKentenShape name)
+  other -> Left (diagnostic "G02039" Error argument ("shape には Kenten の構築子を渡します。渡された型は " <> typeName other <> " です"))
+
 isFontControl :: BuiltinInline -> Bool
 isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes]
 
@@ -954,6 +1029,26 @@ fontControlArguments args =
 utf8Size :: Text -> Int
 utf8Size = BS.length . TE.encodeUtf8
 
+data FontControlValue
+  = FontControlText !Text
+  | FontControlFeatures ![OpenTypeFeature]
+  | FontControlAxes ![(SrcSpan, AxisCoordinate)]
+
+data AxisCoordinate = AxisCoordinate !FontTag !Rational
+
+axisRatioFits :: Rational -> Bool
+axisRatioFits q =
+  all inInt64 [numerator q, denominator q] && stripFactor 5 (stripFactor 2 (denominator q)) == 1
+  where
+    stripFactor factor value = case quotRem value factor of
+      (quotient, 0) -> stripFactor factor quotient
+      _ -> value
+
+arrayArgumentSpans :: A.Located A.ArgValue -> [SrcSpan]
+arrayArgumentSpans (A.Located at (A.ExprArg (A.Located _ (A.EArray items)))) =
+  map A.locSpan items <> repeat at
+arrayArgumentSpans arg = repeat (A.locSpan arg)
+
 -- Read the known part of a call. During static checking an expression has
 -- no value yet, while the count, slots and other arguments are already known.
 fontControl ::
@@ -962,7 +1057,7 @@ fontControl ::
   SrcSpan ->
   [A.Located A.Argument] ->
   [[A.Located A.Inline]] ->
-  (A.Located A.ArgValue -> Either Diagnostic (Maybe Text)) ->
+  (A.Located A.ArgValue -> Either Diagnostic (Maybe FontControlValue)) ->
   Either Diagnostic (Maybe ([Inline] -> Inline))
 fontControl ctx command sp args slots getValue = do
   slot <- case slots of
@@ -991,8 +1086,8 @@ fontControl ctx command sp args slots getValue = do
       collection <- required "collection" "CID の集合を Registry-Ordering の形式で書きます" readCollection
       pure (makeCid text <$> ((A.locSpan arg,) <$> cid) <*> role <*> collection)
     (BOtFeatures, [arg]) -> do
-      text <- getValue arg
-      features <- traverse (traverse readFeature . locatedCommaValues arg) text
+      value <- getValue arg
+      features <- traverse (readFeatures arg) value
       pure (OpenTypeFeatures sp <$> features)
     (BFontAxes, []) | any (isJust . key) ["instance", "axes"] -> do
       name <- traverse (\arg -> fmap (A.locSpan arg,) <$> argument arg "インスタンス名が空です" nonEmpty) (key "instance")
@@ -1005,8 +1100,15 @@ fontControl ctx command sp args slots getValue = do
     pos = [value | (Nothing, value) <- named]
     key k = lookup (Just k) named
     argument arg message parse = do
-      written <- getValue arg
+      written <- textArgument arg
       traverse (maybe (Left (bad (A.locSpan arg) message)) Right . parse) written
+    textArgument arg =
+      getValue arg
+        >>= traverse
+          ( \case
+              FontControlText text -> Right text
+              _ -> Left (bad (A.locSpan arg) "文字列の引数が必要です")
+          )
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse
       Nothing -> Left (bad sp (k <> " は必須です"))
@@ -1038,24 +1140,38 @@ fontControl ctx command sp args slots getValue = do
       case readHex (T.unpack hex) of
         [(n, "")] | T.length hex `elem` [4, 5], T.all isHexDigit hex, let v = chr n, selector v -> Just v
         _ -> Nothing
-    readFeature (at, text) = case parseFeature text of
-      Just feature -> Right (at, featureText feature)
+    readFeatures arg value = do
+      features <- case value of
+        FontControlFeatures typed -> Right (zip (arrayArgumentSpans arg) typed)
+        FontControlText text -> traverse readFeature (locatedCommaValues arg text)
+        _ -> Left (bad (A.locSpan arg) "Feature の配列が必要です")
+      pure (map (fmap (featureText . featureSetting)) features)
+    readFeature (at, text) = case legacyFeature text of
+      Just feature -> Right (at, feature)
       Nothing -> Left (bad at "OpenType の機能はタグと値をコンマで区切って指定します")
-    readAxes arg text = do
-      axes <- traverse (\(at, value) -> maybe (Left (bad at "軸は四文字のタグと有限な十進数で指定します")) Right (readAxis at value)) (locatedCommaValues arg text)
-      let duplicates = [(at, tag) | (previous, (at, tag, _)) <- zip (scanl (flip Set.insert) Set.empty [t | (_, t, _) <- axes]) axes, Set.member tag previous]
+    readAxes arg value = do
+      axes <- case value of
+        FontControlAxes typed -> Right typed
+        FontControlText text -> traverse readAxisEntry (locatedCommaValues arg text)
+        _ -> Left (bad (A.locSpan arg) "軸の座標の配列が必要です")
+      let tags = [tag | (_, AxisCoordinate tag _) <- axes]
+          duplicates = [(at, tag) | (previous, (at, AxisCoordinate tag _)) <- zip (scanl (flip Set.insert) Set.empty tags) axes, Set.member tag previous]
       case duplicates of
-        (at, tag) : _ -> Left (bad at ("軸のタグが重複しています: " <> tag))
-        [] -> Right axes
-    readAxis at input = do
-      let (tag, rest) = T.breakOn "=" input
+        (at, tag) : _ -> Left (bad at ("軸のタグが重複しています: " <> fontTagText tag))
+        [] -> Right [(at, fontTagText tag, q) | (at, AxisCoordinate tag q) <- axes]
+    readAxisEntry (at, value) = case readAxis value of
+      Just axes -> Right (at, axes)
+      Nothing -> Left (bad at "軸は四文字のタグと有限な十進数で指定します")
+    readAxis input = do
+      let (tagText, rest) = T.breakOn "=" input
+      tag <- makeFontTag tagText
       t <- T.stripPrefix "=" rest
       let decimal = fromMaybe t (T.stripPrefix "+" t)
           unsigned = fromMaybe decimal (T.stripPrefix "-" decimal)
-      if isFeatureTag tag && T.all (\c -> isDigit c || c == '.') unsigned
+      if T.all (\c -> isDigit c || c == '.') unsigned
         then do
           q <- A.numberWord decimal
-          if all inInt64 [numerator q, denominator q] then Just (at, tag, q) else Nothing
+          if axisRatioFits q then Just (AxisCoordinate tag q) else Nothing
         else Nothing
 
 -- Spans of the elements of a plain quoted list. For an expression or an
@@ -1396,11 +1512,16 @@ indexMark ctx inHeading sp args slots = case slots of
         | otherwise -> do
             let levels = t : maybe [] pure (word "sub")
                 readings = fromMaybe "" reading : maybe [] pure (word "sub-reading")
-            case indexKindOf (argText <$> lookup "range" kw) (given "see") (given "see-sub") of
+            range <- traverse (\argument -> choiceArgument ctx sp argument readRange indexRange) (keywordAt "range" args)
+            case indexKindOf sp range (given "see") (given "see-sub") of
               Right k -> pure (Just (IndexEntry levels readings k))
-              Left (code, m) -> err code sp m >> pure Nothing
+              Left d -> report d >> pure Nothing
     pure [IndexMark sp e | Just e <- [result]]
   _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
+  where
+    readRange name = maybe (Left (diagnostic "G02144" Error sp (indexRangeMessage name))) Right (lookup name indexRangeValues)
+    indexRange (IndexRangeChoice kind) = Just kind
+    indexRange _ = Nothing
 
 {- | G02077 for each keyword argument whose key a keyword argument before it
 already has (golem-parser ADR 0013). A keyword splat is not expanded yet,
@@ -1491,6 +1612,7 @@ expandArgs check args = fmap concat . sequence <$> mapM checked args
         Right xs -> pure (Just xs)
     literalArg e = \case
       VString s -> A.StringLit s
+      VSymbol s -> A.ExprArg (A.Located (A.locSpan e) (A.ESymbol s))
       v -> A.ExprArg (valueToExpr e v)
 
 -- | The spans of the arguments *[式] and **[式].
@@ -1642,6 +1764,10 @@ nameArg = \case
   A.StringLit t -> Just t
   _ -> Nothing
 
+writtenSymbolReference :: A.ArgValue -> Maybe Text
+writtenSymbolReference (A.ExprArg (A.Located _ (A.ESymbol name))) = Just name
+writtenSymbolReference value = nameArg value
+
 {- | The kind of an index mark by its range, see and see-sub (docs/adr/0265,
 root ADR 0511): a point without them, an end of a range by range, a
 reference to the main entry of see, and to its subentry of see-sub; range
@@ -1649,19 +1775,20 @@ and see both, another range, or a see-sub without see, an empty target or
 one that is not text are the codes of their causes. Nothing of see and
 see-sub is not written, Just Nothing not text.
 -}
-indexKindOf :: Maybe Text -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either (Text, Text) IndexKind
-indexKindOf range see seeSub = case (range, see, seeSub) of
-  (_, Nothing, Just _) -> Left ("G02146", "see-sub は see と一緒に書きます")
-  (Just _, Just _, _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
-  (Just r, Nothing, _) -> maybe (Left ("G02144", indexRangeMessage r)) Right (lookup r indexRangeValues)
+indexKindOf :: SrcSpan -> Maybe (Either Diagnostic IndexKind) -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either Diagnostic IndexKind
+indexKindOf sp range see seeSub = case (range, see, seeSub) of
+  (_, Nothing, Just _) -> bad "G02146" "see-sub は see と一緒に書きます"
+  (Just _, Just _, _) -> bad "G02145" "一つの索引の印に see と range は書けません"
+  (Just r, Nothing, _) -> r
   (Nothing, Just target, sub)
     | Just t <- target,
       not (T.null t),
       Just levels <- maybe (Just []) (fmap pure . nonEmptyText) sub ->
         Right (IndexSee SeeAuto (t : levels))
-    | otherwise -> Left ("G02146", "see と see-sub の参照先の語は、空でない地の文です")
+    | otherwise -> bad "G02146" "see と see-sub の参照先の語は、空でない地の文です"
   (Nothing, Nothing, _) -> Right IndexPoint
   where
+    bad code = Left . diagnostic code Error sp
     nonEmptyText = \case
       Just u | not (T.null u) -> Just u
       _ -> Nothing
@@ -1674,6 +1801,27 @@ argText = \case
   A.Word t -> t
   A.StringLit t -> t
   _ -> ""
+
+-- | A typed constructor written directly as an argument or expression.
+writtenChoice :: A.ArgValue -> Maybe BuiltinChoice
+writtenChoice = \case
+  A.Word name -> nullaryChoice (T.splitOn "." name)
+  A.ExprArg (A.Located _ (A.EVar parts)) -> nullaryChoice parts
+  _ -> Nothing
+
+-- | Project a built-in choice and decode old words at the input boundary.
+choiceArgument :: EvalContext -> SrcSpan -> A.Located A.ArgValue -> (Text -> Either Diagnostic a) -> (BuiltinChoice -> Maybe a) -> M (Either Diagnostic a)
+choiceArgument ctx sp argument legacy project =
+  case writtenChoice value of
+    Just choice -> pure (typed choice)
+    Nothing -> case value of
+      A.ExprArg _ -> plainArgValue ctx sp argument >>= pure . (>>= fromValue)
+      _ -> pure (legacy (argText value))
+  where
+    value = A.locValue argument
+    typed choice = maybe (legacy (builtinChoiceName choice)) Right (project choice)
+    fromValue (VChoice choice) = typed choice
+    fromValue _ = legacy (argText value)
 
 argValueRaw :: A.ArgValue -> Value
 argValueRaw = \case
@@ -1709,11 +1857,14 @@ same text in an expression (docs/adr ADR 0113, ADR 0111): a place that
 takes no range reads its arguments with 'plainArgValue'.
 -}
 argValue :: EvalContext -> SrcSpan -> A.ArgValue -> M (Either Diagnostic Value)
-argValue _ sp = \case
+argValue _ sp = argValueAtType sp Nothing
+
+argValueAtType :: SrcSpan -> Maybe ArgType -> A.ArgValue -> M (Either Diagnostic Value)
+argValueAtType sp expected = \case
   A.ExprArg e -> do
     noteRefs e
     en <- env
-    pure (evalAnalysed en e)
+    pure (maybe (evalExpected en expected e) Left (analyse en e))
   A.Word w | Just (a, b) <- rangeWord w -> case [q | Just (_, q) <- map numberOf [a, b], overLimit q] of
     _ : _ -> pure (Left (tooBigDiagnostic sp))
     [] -> do
@@ -1735,8 +1886,11 @@ the same text in an expression, so one that is no range has the code of
 that expression: G02104, G02106 or G02086 (docs/adr ADR 0135).
 -}
 plainArgValue :: EvalContext -> SrcSpan -> A.Located A.ArgValue -> M (Either Diagnostic Value)
-plainArgValue ctx sp (A.Located asp v) =
-  argValue ctx sp v >>= \case
+plainArgValue _ sp = plainArgValueAtType sp Nothing
+
+plainArgValueAtType :: SrcSpan -> Maybe ArgType -> A.Located A.ArgValue -> M (Either Diagnostic Value)
+plainArgValueAtType sp expected (A.Located asp v) =
+  argValueAtType sp expected v >>= \case
     Right r@(VRange _ _) -> pure (Left (rangeDiagnostic asp (written r)))
     other -> pure other
   where

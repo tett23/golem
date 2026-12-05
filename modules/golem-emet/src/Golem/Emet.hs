@@ -72,7 +72,7 @@ import Golem.Emet.Parse (parseModule, readEmet)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
 import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..), showReq, showScheme, showTy)
-import Golem.Eval.Value (Value (VString))
+import Golem.Eval.Value (Value (VString, VSymbol))
 import Golem.Syntax
 
 -- | Why a file could not be read: it is missing, or it resolves outside the root.
@@ -371,7 +371,7 @@ dispatchBundled handler remaining name args (world, carried, diags) = case (name
     decodeLanguage _ = Nothing
     encodeMaybe encode =
       maybe (pure (RCon "Nothing" [])) (fmap (\r -> RCon "Just" [r]) . encode)
-    frameValue (frameName, blocks) = (\encoded -> RTuple [RPrim (VString frameName), encoded]) <$> IR.encodeBlocks blocks
+    frameValue (frameName, blocks) = (\encoded -> RTuple [RPrim (VSymbol frameName), encoded]) <$> IR.encodeBlocks blocks
     printingRows rows = RList <$> traverse IR.encodeInlines rows
     perform :: HostRequest a -> (a -> IR.Enc HostValue) -> Maybe (Either Diagnostic HostValue, Int64, (state, IR.Carried, [[Diagnostic]]))
     perform request encode = performCounted request (\value -> (0, encode value))

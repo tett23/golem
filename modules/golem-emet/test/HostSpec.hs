@@ -2,6 +2,7 @@
 
 module HostSpec (hostTests) where
 
+import Control.Monad (forM_)
 import Data.Int (Int64)
 import Data.Text (Text)
 import Golem.Doc.IR qualified as IR
@@ -26,6 +27,17 @@ hostTests =
         let (result, events, _) = runBundled BindImport EvaluateManuscript handler S.callSpan []
         result @?= Right []
         events @?= ["lookup", "bind unreadable"],
+      testCase "root ADR 0583 I1: host-owned import tags match all bundled import outcomes" $
+        forM_ [ImportFound, ImportMissing, ImportUnreadable] $ \lookupResult -> do
+          let importHandler :: BundledHandler (Maybe ImportLookup)
+              importHandler = BundledHandler $ \request current -> case request of
+                LookupImportExports -> (Right lookupResult, current, [])
+                BindImportExports bound -> (Right (), Just bound, [])
+                _ -> (Left fatal, current, [])
+              (result, boundResult, ds) = runBundled BindImport EvaluateManuscript importHandler S.callSpan Nothing
+          result @?= Right []
+          boundResult @?= Just lookupResult
+          ds @?= [],
       testCase "root ADR 0570 I4: discard state on failure and retain reported diagnostics" $ do
         let (result, events, reports) = runBundled BindImport EvaluateManuscript failingHandler S.callSpan []
         result @?= Left fatal

@@ -1,6 +1,6 @@
 # ルビの親文字の一部の太字
 
-@style adr
+@style :adr
 golem-layout ADR 0011
 
 親文字の一部だけを太字にしたルビ：[ruby とうきょうえき: 東京[bold: 駅]]、[ruby かっぱん: [bold: 活]版]。

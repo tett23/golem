@@ -49,9 +49,10 @@ import Golem.Emet.Core
 import Golem.Emet.Host (HostReference)
 import Golem.Emet.Prim (PrimStop (..), PrimValue (..), runPrim)
 import Golem.Emet.Syntax (BinOp (..), Loc (..), Name, binOpText)
+import Golem.Emet.Types (CompatibleName (..))
 import Golem.Eval.Expr (binaryAt)
 import Golem.Eval.Expr qualified as E
-import Golem.Eval.Value (NumType (..), Value (..), mkNumber, numberOf)
+import Golem.Eval.Value (NumType (..), Value (..), kentenConstructor, legacyKentenShape, mkNumber, numberOf)
 import Golem.Syntax
 
 {- | A value that a call returns or takes: a value of the expression
@@ -103,6 +104,20 @@ data Fn s
   | FnPrim !Text !Int
   | FnCon !Text !Int
 
+compatibleName :: CompatibleName -> V s -> Maybe (V s, Int64)
+compatibleName name value = case (name, value) of
+  (StyleSymbol, VP (VSymbol _)) -> Just (value, 0)
+  (StyleSymbol, VP (VString text)) -> Just (VP (VSymbol text), 1)
+  (KentenShape, VC tag []) -> (value, 0) <$ kentenConstructor tag
+  (KentenShape, VP (VString text)) -> do
+    shape <- legacyKentenShape text
+    pure (VC (T.pack (show shape)) [], 1)
+  (OptionalName _, VC "Nothing" []) -> Just (value, 0)
+  (OptionalName inner, VC "Just" [item]) -> do
+    (new, cost) <- compatibleName inner item
+    pure (VC "Just" [new], cost)
+  _ -> Nothing
+
 -- | A function: its name, the path of its module and the line of its declaration.
 data FunMeta = FunMeta !Name !FilePath !Int
 
@@ -133,6 +148,7 @@ data Frame s
   | KBinR !Loc !BinOp !(V s)
   | KAndOr !BinOp !(Env s) !CExpr
   | KNeg !Loc
+  | KCompatibleName !CompatibleName
   | KCase !(Env s) ![CAlt]
   | KTern !(Env s) !CExpr !CExpr
   | KList !(Env s) ![V s] ![CExpr]
@@ -269,6 +285,7 @@ evaluateWith dispatch limit hs globals files at key entry = do
 
     evalE env e k steps depth = case e of
       CLit (LValue v) -> loop (Ret (VP v)) k steps depth
+      CCompatibleName name nameExpr -> loop (Eval env nameExpr) (KCompatibleName name : k) steps depth
       CLit (LChar c) -> loop (Ret (VCh c)) k steps depth
       CLocal n -> case Map.lookup n env of
         Just (SV v) -> loop (Ret v) k steps depth
@@ -323,6 +340,9 @@ evaluateWith dispatch limit hs globals files at key entry = do
       [] -> pure (Right v, steps)
       fr : rest -> case fr of
         KCall _ -> loop (Ret v) rest steps (depth - 1)
+        KCompatibleName name -> case compatibleName name v of
+          Just (converted, cost) -> loop (Ret converted) rest (steps + cost) depth
+          Nothing -> loop (Fail (diagnostic "G02001" Error at "スタイルの名前か圏点の形が正しくありません")) rest steps depth
         KUpdate _ _ ref -> writeSTRef ref (Done v) >> loop (Ret v) rest steps depth
         KArgs l _ done [] -> case reverse (v : done) of
           f : as -> do

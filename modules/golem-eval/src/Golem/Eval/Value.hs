@@ -1,6 +1,22 @@
 module Golem.Eval.Value
   ( Value (..),
+    ArgType (..),
+    argTypeText,
     Content (..),
+    BuiltinChoice (..),
+    builtinChoiceName,
+    nullaryChoice,
+    nullaryChoiceNames,
+    KentenShape (..),
+    FontTag,
+    makeFontTag,
+    fontTagText,
+    OpenTypeFeature (..),
+    featureSetting,
+    legacyFeature,
+    kentenConstructor,
+    legacyKentenShape,
+    kentenShapeWire,
     PluginArg (..),
     pluginArgValue,
     NumType (..),
@@ -18,10 +34,40 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio (numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Doc.IR (Block, Figure)
+import Golem.Doc.IR (Block, BreakKind (..), Figure, FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), NumberStyle (..))
+import Golem.Eval.Builtin (TableFormat (..))
 import Golem.Parser.AST (Expr (..), Located (..))
 import Golem.Project.Manifest (ProjectVar (..))
+import Golem.Syntax.OpenType (isFeatureTag, parseFeature)
 import Numeric.Natural (Natural)
+
+-- | The types shared across the .gm and Emet expression boundary.
+data ArgType
+  = ArgNat
+  | ArgInt
+  | ArgRat
+  | ArgString
+  | ArgSymbol
+  | ArgBool
+  | ArgList !ArgType
+  | ArgAdt !Text ![ArgType]
+  | ArgTypeVar !Int
+  deriving stock (Eq, Show)
+
+-- | A type as .emet writes it, for the messages.
+argTypeText :: ArgType -> Text
+argTypeText = \case
+  ArgNat -> "Nat"
+  ArgInt -> "Int"
+  ArgRat -> "Rat"
+  ArgString -> "String"
+  ArgSymbol -> "Symbol"
+  ArgBool -> "Bool"
+  ArgAdt key ts -> T.unwords (key : map (paren . argTypeText) ts)
+  ArgTypeVar n -> T.pack (show n)
+  ArgList t -> "List " <> paren (argTypeText t)
+  where
+    paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
 
 {- | Values of the expression language. The three number types are
 natural numbers, integers and rationals (docs/adr ADR 0101); the type of
@@ -34,6 +80,9 @@ data Value
   | VInt !Integer
   | VRat !Rational
   | VString !Text
+  | VSymbol !Text
+  | VChoice !BuiltinChoice
+  | VPublicAdt !Text ![ArgType] !Text ![Value]
   | VBool !Bool
   | VNil
   | VArray ![Value]
@@ -42,6 +91,132 @@ data Value
     VRange !Integer !Integer
   | VContent !Content
   deriving stock (Eq, Show)
+
+-- | Built-in values retain the expected type and constructor (root ADR 0583).
+data BuiltinChoice
+  = KentenChoice !KentenShape
+  | FontTagChoice !FontTag
+  | FeatureChoice !OpenTypeFeature
+  | GradientFillChoice !Text
+  | BreakKindChoice !BreakKind
+  | NumberStyleChoice !NumberStyle
+  | IndexRangeChoice !IndexKind
+  | TableFormatChoice !TableFormat
+  | FigureCaptionPositionChoice !FigureCaptionPosition
+  | FigureCaptionAlignChoice !FigureCaptionAlign
+  deriving stock (Eq, Show)
+
+builtinChoiceName :: BuiltinChoice -> Text
+builtinChoiceName = \case
+  KentenChoice _ -> "Kenten"
+  FontTagChoice _ -> "FontTag"
+  FeatureChoice _ -> "Feature"
+  GradientFillChoice _ -> "PathFill"
+  BreakKindChoice _ -> "BreakKind"
+  NumberStyleChoice _ -> "NumberStyle"
+  IndexRangeChoice _ -> "IndexRange"
+  TableFormatChoice _ -> "TableFormat"
+  FigureCaptionPositionChoice _ -> "FigureCaptionPosition"
+  FigureCaptionAlignChoice _ -> "FigureCaptionAlign"
+
+nullaryChoice :: [Text] -> Maybe BuiltinChoice
+nullaryChoice name = lookup name nullaryChoices
+
+nullaryChoiceNames :: Text -> [Text]
+nullaryChoiceNames kind = [name | ([namespace, name], _) <- nullaryChoices, namespace == kind]
+
+nullaryChoices :: [([Text], BuiltinChoice)]
+nullaryChoices =
+  [ ([builtinChoiceName choice, name], choice)
+  | (name, choice) <-
+      [(T.pack (show shape), KentenChoice shape) | shape <- kentenChoices]
+        <> [ ("BreakPage", BreakKindChoice BreakPage),
+             ("BreakRecto", BreakKindChoice BreakRecto),
+             ("BreakVerso", BreakKindChoice BreakVerso),
+             ("BreakColumn", BreakKindChoice BreakColumn),
+             ("Kanji", NumberStyleChoice StyleKanji),
+             ("KanjiDigits", NumberStyleChoice StyleKanjiDigits),
+             ("TateChuYoko", NumberStyleChoice StyleTcy),
+             ("Begin", IndexRangeChoice IndexRangeBegin),
+             ("End", IndexRangeChoice IndexRangeEnd),
+             ("Csv", TableFormatChoice TableCsv),
+             ("Tsv", TableFormatChoice TableTsv),
+             ("Above", FigureCaptionPositionChoice FigCaptionAbove),
+             ("Below", FigureCaptionPositionChoice FigCaptionBelow),
+             ("Side", FigureCaptionPositionChoice FigCaptionSide),
+             ("Start", FigureCaptionAlignChoice FigCaptionStart),
+             ("Center", FigureCaptionAlignChoice FigCaptionCenter),
+             ("End", FigureCaptionAlignChoice FigCaptionEnd)
+           ]
+  ]
+
+newtype FontTag = FontTag Text
+  deriving stock (Eq, Ord, Show)
+
+fontTagText :: FontTag -> Text
+fontTagText (FontTag text) = text
+
+makeFontTag :: Text -> Maybe FontTag
+makeFontTag tag
+  | isFeatureTag tag = Just (FontTag tag)
+  | otherwise = Nothing
+
+data OpenTypeFeature
+  = FeatureEnable !FontTag
+  | FeatureDisable !FontTag
+  | FeatureSelect !FontTag !Int
+  deriving stock (Eq, Show)
+
+legacyFeature :: Text -> Maybe OpenTypeFeature
+legacyFeature spelling = do
+  (tag, setting) <- parseFeature spelling
+  pure $ case setting of
+    0 -> FeatureDisable (FontTag tag)
+    1 -> FeatureEnable (FontTag tag)
+    _ -> FeatureSelect (FontTag tag) setting
+
+-- | The tag and setting used by the semantic IR and shapers.
+featureSetting :: OpenTypeFeature -> (Text, Int)
+featureSetting = \case
+  FeatureEnable (FontTag tag) -> (tag, 1)
+  FeatureDisable (FontTag tag) -> (tag, 0)
+  FeatureSelect (FontTag tag) n -> (tag, n)
+
+data KentenShape
+  = Sesame
+  | OpenSesame
+  | Dot
+  | OpenDot
+  | Circle
+  | OpenCircle
+  | DoubleCircle
+  | OpenDoubleCircle
+  | Triangle
+  | OpenTriangle
+  deriving stock (Bounded, Enum, Eq, Show)
+
+kentenChoices :: [KentenShape]
+kentenChoices = [minBound .. maxBound]
+
+kentenConstructor :: Text -> Maybe KentenShape
+kentenConstructor name = lookup name [(T.pack (show constructor), constructor) | constructor <- kentenChoices]
+
+legacyKentenShape :: Text -> Maybe KentenShape
+legacyKentenShape name = lookup name [(kentenShapeWire constructor, constructor) | constructor <- kentenChoices]
+
+-- | The semantic IR retains its existing vocabulary and CBOR representation.
+kentenShapeWire :: KentenShape -> Text
+kentenShapeWire = \case
+  Sesame -> "sesame"
+  OpenSesame -> "open-sesame"
+  Dot -> "dot"
+  OpenDot -> "open-dot"
+  Circle -> "circle"
+  OpenCircle -> "open-circle"
+  DoubleCircle -> "double-circle"
+  OpenDoubleCircle -> "open-double-circle"
+  Triangle -> "triangle"
+  OpenTriangle -> "open-triangle"
 
 {- | Content ready to put in a frame (root ADR 0531). The paragraph
 blocks keep their source spans and language in the semantic IR.
@@ -75,6 +250,9 @@ typeName = \case
   VInt _ -> "整数"
   VRat _ -> "有理数"
   VString _ -> "文字列"
+  VSymbol _ -> "Symbol"
+  VChoice choice -> builtinChoiceName choice
+  VPublicAdt typeKey typeArgs _ _ -> argTypeText (ArgAdt typeKey typeArgs)
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"
@@ -108,10 +286,21 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VInt i -> EInt i
   VRat q -> ERat q
   VString s -> EString s
+  VSymbol s -> ESymbol s
+  VChoice (FontTagChoice (FontTag tag)) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
+  VChoice (FeatureChoice feature) ->
+    let tagArg tag = valueToExpr at (VChoice (FontTagChoice tag))
+     in case feature of
+          FeatureEnable tag -> ECall "Feature.Enable" [tagArg tag]
+          FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag]
+          FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))]
+  VChoice (GradientFillChoice name) -> ECall "PathFill.Gradient" [Located (locSpan at) (ESymbol name)]
+  VChoice choice -> maybe (locValue at) EVar (lookup choice [(c, name) | (name, c) <- nullaryChoices])
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)
   VHash m -> EHash [(k, valueToExpr at x) | (k, x) <- Map.toAscList m]
+  VPublicAdt {} -> locValue at
   VContent _ -> locValue at
   VRange a b -> ERange (Located (locSpan at) (EInt a)) (Located (locSpan at) (EInt b))
 

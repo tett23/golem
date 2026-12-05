@@ -65,6 +65,12 @@ numberLiterals =
         wireExpr (AST.Located sp (AST.ERat (1 % 3))) @?= TList [TInt 13, spanTerm, TTagged 30 (TList [TInt 1, TInt 3])],
       testCase "an integral rational keeps tag 30 with the denominator 1" $
         wireExpr (AST.Located sp (AST.ERat 5)) @?= TList [TInt 13, spanTerm, TTagged 30 (TList [TInt 5, TInt 1])],
+      testCase "root ADR 0583 I2: a symbol on the wire is distinct from text" $ do
+        let symbol = AST.Located sp (AST.ESymbol "accent")
+            string = AST.Located sp (AST.EString "accent")
+        wireExpr symbol @?= TList [TInt 15, spanTerm, TString "accent"]
+        wireExpr string @?= TList [TInt 2, spanTerm, TString "accent"]
+        decodeInlines (encodeInlines (deferred symbol)) @?= Right (deferred symbol),
       testCase "a natural number is expression 12" $
         wireExpr (AST.Located sp (AST.ENat 5)) @?= TList [TInt 12, spanTerm, TInt 5],
       testCase "the three read back as they were" $ do

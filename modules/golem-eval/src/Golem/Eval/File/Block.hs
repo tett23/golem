@@ -55,7 +55,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -754,7 +754,7 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   name and no body (G02333), of [masters] (G02334); else dropped -}
   "master" -> case (map A.locValue args, body) of
     ([A.Positional v], [])
-      | Just name' <- nameArg v,
+      | Just name' <- writtenSymbolReference v,
         not (T.null name') ->
           if Map.member name' (stMasters (ctxStyle ctx))
             then pure [block sp (MasterBlock name')]
@@ -1580,7 +1580,7 @@ separatorName args body
 
 separatorNameArgument :: A.ArgValue -> Maybe Text
 separatorNameArgument value
-  | Just name <- nameArg value, not (T.null name) = Just name
+  | Just name <- writtenSymbolReference value, not (T.null name) = Just name
   | otherwise = Nothing
 
 separatorDiagnostic :: SrcSpan -> Diagnostic
@@ -1605,7 +1605,7 @@ frameArguments args
 
 frameNameArgument :: A.ArgValue -> Maybe Text
 frameNameArgument v
-  | Just name <- nameArg v,
+  | Just name <- writtenSymbolReference v,
     Just (c, suffix) <- T.uncons name,
     isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') suffix =
       Just name
@@ -1624,10 +1624,19 @@ breakCommand sp name body parsed = do
 -- | Both the source and evaluation read pagination value rules from the signatures.
 paginationCommand :: EvalContext -> SrcSpan -> Text -> PaginationArgument -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 paginationCommand ctx sp name rule args body = case rule of
-  PageBreakSide sides -> breakCommand sp name body $ case map A.locValue args of
-    [] -> Right (ForcedBreak BreakPage)
-    [A.Positional value] | Just side <- nameArg value >>= (`lookup` sides) -> Right (ForcedBreak side)
-    _ -> Left ("G02058", "@page-break の引数は recto か verso です")
+  PageBreakSide sides -> do
+    let bad = diagnostic "G02058" Error sp "@page-break の引数は recto か verso です"
+        written side = maybe (Left bad) Right (lookup side sides)
+        typed (BreakKindChoice side)
+          | side == BreakPage || side `elem` map snd sides = Just side
+        typed _ = Nothing
+    parsed <- case args of
+      [] -> pure (Right BreakPage)
+      [A.Located asp (A.Positional value)] -> choiceArgument ctx sp (A.Located asp value) written typed
+      _ -> pure (Left bad)
+    case parsed of
+      Left d -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
+      Right side -> breakCommand sp name body (Right (ForcedBreak side))
   NoBreakLineCount -> noPageBreak ctx sp args body
   RequiredLineCount lo hi -> needLines ctx sp name lo hi args body
   SignedLineAdjustment maxDigits -> pageControl sp name maxDigits args body
@@ -1963,7 +1972,7 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
 -- | The name of a table style when its arguments are one name (root ADR 0542).
 oneTableStyle :: [A.Located A.Argument] -> Maybe Text
 oneTableStyle = \case
-  [A.Located _ (A.Positional v)] -> nameArg v
+  [A.Located _ (A.Positional v)] -> writtenSymbolReference v
   _ -> Nothing
 
 {- | The widths of @column-widths for a table of @n@ columns (docs/adr/0262):
@@ -2232,7 +2241,8 @@ pathCommand ctx sp styleSp lineStyle args = do
   case value "d" of
     Nothing -> err "G02323" sp "@path には d でパスのデータを書きます" >> pure []
     Just _ -> do
-      let (ds, row) = checkPath scoped sites (text "d") (text "unit") (text "x-from") (text "fill") lineStyle
+      fill <- traverse (uncurry pathFill) (value "fill")
+      let (ds, row) = checkPath scoped sites (text "d") (text "unit") (text "x-from") fill lineStyle
       mapM_ report ds
       case row of
         Nothing -> pure []
@@ -2240,6 +2250,15 @@ pathCommand ctx sp styleSp lineStyle args = do
           n <- gets ((+ 1) . Map.size . stPaths)
           modify' (\s -> s {stPaths = Map.insert n r (stPaths s)})
           pure [block sp (PathBlock (PathNumber n))]
+  where
+    pathFill asp arg
+      | Just syntax <- nameArg arg =
+          pure (maybe (Left (diagnostic "G02326" Error asp "@path の fill は gradient:<名前> と書きます")) Right (gradientRef syntax))
+      | otherwise =
+          fmap (>>= gradientName) (plainArgValue ctx sp (A.Located asp arg))
+      where
+        gradientName (VChoice (GradientFillChoice name)) = Right name
+        gradientName _ = Left (diagnostic "G02326" Error asp "@path の fill には PathFill.Gradient を指定します")
 
 {- | The paths a plugin or Emet declared in what a command put out (root
 ADR 0525): checked as @path at the span of their block, the call or the
@@ -2353,13 +2372,27 @@ has not one name. code is the style of code blocks: G02066 and body
 -}
 styleName :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe StyleRef)
 styleName ctx sp args = case paragraphStyleArgument args of
-  Just "code" -> err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
-  Just n -> Just . StyleRef n <$> styleKeys ctx sp n args
-  Nothing -> err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+  Just name -> use name
+  Nothing -> case [A.Located at value | A.Located at (A.Positional value@A.ExprArg {}) <- args] of
+    [argument]
+      | length (positionalArgs args) == 1,
+        null (spreadsOf args) ->
+          plainArgValue ctx sp argument >>= \case
+            Right (VSymbol name) -> use name
+            Left d -> report d >> pure Nothing
+            _ -> invalid
+    _ -> invalid
+  where
+    use "code" = err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
+    use name = Just . StyleRef name <$> styleKeys ctx sp name args
+    invalid = err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
 
 paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
 paragraphStyleArgument args
-  | [v] <- positionalArgs args, blockAcceptsPositionals "style" 1, null (spreadsOf args) = nameArg v
+  | [v] <- positionalArgs args,
+    blockAcceptsPositionals "style" 1,
+    null (spreadsOf args) =
+      writtenSymbolReference v
   | otherwise = Nothing
 
 paragraphStyleDiagnostic :: EvalContext -> SrcSpan -> Text -> Maybe Diagnostic
@@ -2413,7 +2446,7 @@ styleKeys ctx sp name args = do
   read' <- fmap catMaybes . forM kws $ \(k, ksp, v) ->
     if k == "based-on" || k `notElem` paraStyleKeys
       then err "G02288" ksp ("@style の名前付き引数に書けない名前です: " <> k) >> pure Nothing
-      else case localValue v of
+      else case styleDefValue k v of
         Nothing -> report (notWordDiagnostic ksp) >> pure Nothing
         Just lv
           | twice k -> pure Nothing
@@ -2510,7 +2543,7 @@ styleBody ctx sp headerEnd args body
     lineStyleOf = do
       forM_ [asp | A.Located asp (A.Keyword _ _) <- args] $ \asp -> err "G02328" asp "@path に当てる @style には名前付き引数を書けません"
       case [v | A.Located _ (A.Positional v) <- args] of
-        [v] | Just n <- nameArg v -> pure (PathStyleNamed n)
+        [v] | Just n <- writtenSymbolReference v -> pure (PathStyleNamed n)
         _ -> err "G02047" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
     paragraphStyled = do
       ref <- styleName ctx sp args
@@ -2793,16 +2826,25 @@ dimension (G02307) or is negative (G02308), split that is no integer
 (G02309) or is less than 2 (G02310), and each pair of arguments written
 together that cannot be (G02312).
 -}
-figurePlacementArgs :: SrcSpan -> [A.Located A.Argument] -> ([Diagnostic], FigurePlacement)
-figurePlacementArgs sp args =
+figurePlacementArgs :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ([Diagnostic], FigurePlacement)
+figurePlacementArgs ctx sp args = do
   let named k names what = case keywordAt k args of
         Nothing -> ([], Nothing)
         Just (A.Located asp v) -> case lookup (argText v) names of
           Just x -> ([], Just x)
           Nothing -> ([what asp (argText v)], Nothing)
-      (posErrs, cpos) = named "caption-position" figureCaptionPositionNames $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
-      (alignErrs, calign) = named "caption-align" figureCaptionAlignNames $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
-      (gapErrs, cgap) = case keywordAt "caption-gap" args of
+      checked k names project what = case keywordAt k args of
+        Nothing -> pure ([], Nothing)
+        Just argument ->
+          let legacy value = maybe (Left (what (A.locSpan argument) value)) Right (lookup value names)
+           in either (\d -> ([d], Nothing)) (\value -> ([], Just value)) <$> choiceArgument ctx sp argument legacy project
+      captionPosition (FigureCaptionPositionChoice position) = Just position
+      captionPosition _ = Nothing
+      captionAlign (FigureCaptionAlignChoice setting) = Just setting
+      captionAlign _ = Nothing
+  (posErrs, cpos) <- checked "caption-position" figureCaptionPositionNames captionPosition $ \asp v -> diagnostic "G02305" Error asp ("caption-position は above、below、side のどれかです: " <> v)
+  (alignErrs, calign) <- checked "caption-align" figureCaptionAlignNames captionAlign $ \asp v -> diagnostic "G02306" Error asp ("caption-align は start、center、end のどれかです: " <> v)
+  let (gapErrs, cgap) = case keywordAt "caption-gap" args of
         Nothing -> ([], Nothing)
         Just (A.Located asp v)
           | isJust (parseCaptionGap g) -> ([], Just g)
@@ -2847,7 +2889,7 @@ figurePlacementArgs sp args =
           spread || isJust extent,
           A.Located asp _ <- take 1 [l | l@(A.Located _ (A.Keyword (A.Located _ "caption-position") _)) <- args]
         ]
-   in (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
+  pure (posErrs <> alignErrs <> gapErrs <> splitErrs <> extentErrs <> sideErrs <> valueErrs <> pairErrs, FigurePlacement cpos calign cgap split spread extent (value "halftone"))
 
 {- | The pairs of arguments of a figure that cannot be written together
 (root ADR 0509), whatever their values (root ADR 0513): split with wrap,
@@ -2879,8 +2921,8 @@ figure :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block
 figure ctx sp args body =
   case [v | A.Located _ (A.Positional v) <- args] of
     [src] -> do
-      let (placementErrs, placement) = figurePlacementArgs sp args
-          path = argText src
+      (placementErrs, placement) <- figurePlacementArgs ctx sp args
+      let path = argText src
           named k = fmap argText <$> keywordAt k args
           look k = A.locValue <$> named k
           web = look "web"

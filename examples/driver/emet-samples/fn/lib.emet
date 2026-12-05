@@ -92,7 +92,7 @@ walkBlock f _ st (Block.TableBlock (Block.Table aligns widths caption nonumber s
 walkBlock _ _ st _ = (Nothing, st)
 
 -- A table of the same fields but the header row and the body rows.
-retable :: List Block.Alignment -> List Block.ColumnWidth -> Maybe Inlines -> Bool -> Maybe String -> List Inlines -> List (List Inlines) -> Block.Block
+retable :: List Block.Alignment -> List Block.ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> Block.Block
 retable aligns widths caption nonumber style header rows = Block.TableBlock (Block.Table aligns widths caption nonumber style header rows)
 
 walkTable :: (s -> String -> (Maybe Inlines, s)) -> s -> (List Inlines -> List (List Inlines) -> Block.Block) -> List Inlines -> List (List Inlines) -> (Maybe Block.Block, s)

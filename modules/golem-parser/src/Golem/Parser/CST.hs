@@ -49,6 +49,7 @@ data SyntaxKind
   | KIdent
   | KNumber
   | KString
+  | KSymbol
   | KOperator
   | KComma
   | KLBrace

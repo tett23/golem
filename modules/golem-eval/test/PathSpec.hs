@@ -78,6 +78,60 @@ tests =
         codes context (invalid <> definition <> "\n" <> filled) @?= ["G03006", "G02053"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:missing\"\n" @?= ["G02326"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"],
+      testCase "root ADR 0583 I1, I3, A1: a typed path fill has the legacy gradient's path table and IR" $ do
+        let styleSource =
+              "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
+                <> "[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"
+                <> "stops = [{ at = 0, color = \"red\" }, { at = 1, color = \"blue\" }]\n"
+            c = ctx {ctxStyle = either (error . show) id (parseStyle (FileId 9) styleSource)}
+            path = "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill="
+            bound = "@set paint = PathFill.Gradient(:dusk)\n"
+            (legacyDs, legacy) = evalSource c (path <> "\"gradient:dusk\"\n")
+            (inlineDs, inline) = evalSource c (path <> "[= PathFill.Gradient(:dusk)]\n")
+            (boundDs, fromVariable) = evalSource c (bound <> path <> "[= paint]\n")
+        (legacyDs, inlineDs, boundDs) @?= ([], [], [])
+        assertBool "the recorded gradient is resolved" (any (maybe False (const True) . pdGradient) (erPaths legacy))
+        erPaths inline @?= erPaths legacy
+        erPaths fromVariable @?= erPaths legacy
+        resultBodies inline @?= resultBodies legacy
+        resultBodies fromVariable @?= resultBodies legacy
+        codes c (path <> "[= Kenten.Dot]\n") @?= ["G02326"]
+        codes c (path <> "[= PathFill.Gradient(\"dusk\")]\n") @?= ["G02001"],
+      testCase "root ADR 0583 I2, I3: Symbol names select frames, masters, separators, and local styles" $ do
+        let c =
+              ctx
+                { ctxStyle =
+                    either (error . show) id $
+                      parseStyle (FileId 9) "[frames.quote]\nx = \"5mm\"\ny = \"8mm\"\nwidth = \"15mm\"\nheight = \"17mm\"\n[masters.first]\n[separators.rule]\nkind = \"blank\"\nlines = 1\n"
+                }
+            sample prefix =
+              "@style-def paragraph "
+                <> prefix
+                <> "notice indent=0zw\n\n"
+                <> "@master "
+                <> prefix
+                <> "first\n\n"
+                <> "@frame "
+                <> prefix
+                <> "quote\n  本文\n\n"
+                <> "@separator "
+                <> prefix
+                <> "rule\n\n"
+                <> "@style "
+                <> prefix
+                <> "notice\n本文\n"
+            (legacyDs, legacy) = evalSource c (sample "")
+            (typedDs, typed) = evalSource c (sample ":")
+            names r =
+              ( [n | MasterBlock n <- resultBodies r],
+                [n | FrameBlock n _ <- resultBodies r],
+                [n | Separator n <- resultBodies r],
+                [styleRefName n | Paragraph (Just n) _ <- resultBodies r]
+              )
+        legacyDs @?= []
+        typedDs @?= []
+        names typed @?= (["first"], ["quote"], ["rule"], ["notice"])
+        names typed @?= names legacy,
       testCase "root ADR 0579 I2, I3, I4: a declared fill obeys the visible definition and order" $ do
         let styleSource =
               "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
@@ -101,6 +155,10 @@ tests =
         resultBodies r @?= [PathBlock (PathNumber 1)]
         erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule") Nothing Nothing Map.empty [])]
         (pdPath <$> Map.lookup 1 (erPaths r)) /= Just Nothing @? "the table holds the coordinates",
+      testCase "root ADR 0583 I2: a Symbol selects a path's line style" $ do
+        let source = "@style :rule\n@path d=\"M 0 0 L 1 1\"\n"
+        codes ctx source @?= []
+        fmap pdLineStyle (erPaths (evalResult ctx source)) @?= Map.singleton 1 (Just "rule"),
       testCase "root ADR 0525 I8: the CBOR of the semantic IR of a chapter with @path has no coordinates of it" $ do
         let r = evalResult ctx "本文。\n\n@style rule\n@path d=\"M 123.25 456.5 L 190 40\"\n"
             bytes = encodeDocument (erDocument r)

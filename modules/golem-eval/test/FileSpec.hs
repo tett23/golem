@@ -452,6 +452,23 @@ tests =
         paraOf "[number-text 10 style=tcy]\n" @?= ["<tcy number 10>"]
         errs "[number-text 1.5]\n" @?= []
         errs "[number-text 1 style=roman]\n" @?= ["G02019"],
+      testCase "root ADR 0583 I1, I3: built-in number choices are typed and preserve legacy output" $ do
+        paraOf "[number-text 10 style=NumberStyle.TateChuYoko]\n" @?= paraOf "[number-text 10 style=tcy]\n"
+        paraOf "@set digits = NumberStyle.TateChuYoko\n[number-text 10 style=[= digits]]\n" @?= ["<tcy number 10>"]
+        errs "[number-text 10 style=BreakKind.BreakRecto]\n" @?= ["G02019"],
+      testCase "root ADR 0583 I1, I3: pagination, table and caption choices preserve typed semantics" $ do
+        run ctx "@page-break BreakKind.BreakRecto\n" @?= ([ForcedBreak BreakRecto], [])
+        run ctx "@set side = BreakKind.BreakVerso\n\n@page-break [= side]\n" @?= ([ForcedBreak BreakVerso], [])
+        errs "@page-break TableFormat.Csv\n" @?= ["G02058"]
+        let placement r = [figPlacement f | FigureBlock f <- r]
+            fixture = "@figure images/a.png alt=x "
+            (typed, typedDiagnostics) = run ctx (fixture <> "caption-position=FigureCaptionPosition.Below caption-align=FigureCaptionAlign.End\n")
+            (legacy, legacyDiagnostics) = run ctx (fixture <> "caption-position=below caption-align=end\n")
+        (typedDiagnostics, legacyDiagnostics) @?= ([], [])
+        placement typed @?= placement legacy
+        assertBool "a figure was produced" (not (null (placement typed)))
+        errs "@table ctl.csv format=TableFormat.Csv\n" @?= errs "@table ctl.csv format=csv\n"
+        errs "[index reading=ご range=IndexRange.Begin: 語]\n" @?= [],
       testCase "references and citations" $ do
         paraOf "[ref-number intro][cite knuth1981]\n" @?= ["<ref RefNumber intro>", "Cite (SrcSpan {spanFile = FileId 1, spanStart = 18, spanEnd = 34}) [CiteItem {citKey = \"knuth1981\", citLocator = Nothing, citPrefix = [], citSuffix = []}]"]
         errs "[cite nope]\n" @?= ["G02021"],
@@ -2053,6 +2070,20 @@ diagnosticTests =
         g02055 "a[aki -1zw]\n"
         g02055 "a[aki x=四分]\n"
         g02055 "a[aki [= 1]]\n",
+      testCase "root ADR 0583 I2, I3: Symbol keeps the style, swatch and font-role namespaces" $ do
+        let style = either (error . show) id (parseStyle (FileId 9) "[character-styles.body]\n[color.swatches]\nbody = { cmyk = [0,0,0,100] }\n[fonts.body]\nja = \"font.otf\"\n")
+            source = "@set chosen = :\"body\"\n\n[style :body: Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
+            (result, diagnostics) = run (ctx {ctxStyle = style, ctxSwatches = Set.singleton "body", ctxCharStyles = Set.singleton "body"}) source
+        diagnostics @?= []
+        case result of
+          [Paragraph Nothing xs] -> do
+            [name | CharStyle _ name [Text _ "Main"] <- xs] @?= ["body"]
+            [name | Color _ name [Text _ "Tint"] <- xs] @?= ["body"]
+            [(cid, role, collection, slot) | DirectCid _ (_, cid) (_, role) (_, collection) slot <- xs] @?= [(1234, "body", "Adobe-Japan1", "葛")]
+          _ -> assertFailure (show result),
+      testCase "root ADR 0583 I3: attached prose and hash separators retain their existing parse" $ do
+        errs "[strong:word] [strong : word]\n" @?= []
+        errs "@set value = { key: 2 }\n\nBody.\n" @?= [],
       testCase "root ADR 0582 A3, I5: written glyph and font options share the inline argument checks" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[fonts.body]\nja = \"font.otf\"\n")
             errors = snd . run (ctx {ctxStyle = style})
@@ -2137,6 +2168,42 @@ diagnosticTests =
       testCase "the four added kenten shapes (golem-driver ADR 0019)" $ do
         mapM_ (\sh -> errs ("[kenten shape=" <> sh <> ": a]\n") @?= []) ["double-circle", "open-double-circle", "triangle", "open-triangle"]
         kentenShapes @?= ["sesame", "open-sesame", "dot", "open-dot", "circle", "open-circle", "double-circle", "open-double-circle", "triangle", "open-triangle"],
+      testCase "root ADR 0583 I1, I3: Kenten constructors cross expressions and share the legacy IR" $ do
+        let kentenOf source = [shape | Paragraph _ xs <- body source, Kenten _ shape _ <- xs]
+            asLegacy shape = kentenOf ("[kenten shape=" <> shape <> ": text]\n")
+        kentenOf "[kenten shape=Kenten.OpenSesame: text]\n" @?= asLegacy "open-sesame"
+        kentenOf "@set shape = Kenten.OpenSesame\n\n[kenten shape=[= shape]: text]\n" @?= asLegacy "open-sesame"
+        let (_, exported) = evalSource ctx "@set shape = Kenten.OpenSesame\n"
+        Map.lookup "shape" (erExports exported) @?= Just (VChoice (KentenChoice OpenSesame))
+        kentenOf "[kenten shape=[= \"open-sesame\"]: text]\n" @?= asLegacy "open-sesame"
+        errs "[kenten shape=[= FontTag.Tag(\"salt\")]: text]\n" @?= ["G02039"]
+        errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
+      testCase "root ADR 0583 I1, I3: Feature values and legacy lists produce the same OpenType controls" $ do
+        let feature expr = "[ot-features [= " <> expr <> "]: text]\n"
+            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ <- xs]
+            legacy = "[ot-features \"smcp,-liga,salt=2\": text]\n"
+            typed = "[Feature.Enable(FontTag.Tag(\"smcp\")), Feature.Disable(FontTag.Tag(\"liga\")), Feature.Select(FontTag.Tag(\"salt\"), 2)]"
+        inlines legacy @?= [["smcp", "-liga", "salt=2"]]
+        inlines (feature typed) @?= inlines legacy
+        inlines ("@set chosen = " <> typed <> "\n\n" <> feature "chosen") @?= inlines legacy
+        errs (feature "[Kenten.OpenSesame]") @?= ["G02342"]
+        errs (feature "Feature.Enable(FontTag.Tag(\"smcp\"))") @?= ["G02342"]
+        errs (feature "[]") @?= ["G02342"]
+        errs (feature "[Feature.Enable(Kenten.OpenSesame)]") @?= ["G02001"]
+        errs (feature "[Feature.Select(FontTag.Tag(\"salt\"), 65536)]") @?= ["G02001"],
+      testCase "root ADR 0583 I1, I3: typed axis coordinates match the legacy IR" $ do
+        let axes expr = "[font-axes instance=\"Semibold\" axes=[= " <> expr <> "]: text]\n"
+            coordinates source = [(fmap snd name, [(tag, n) | (_, tag, n) <- values]) | Paragraph _ xs <- body source, FontAxes _ name values _ <- xs]
+            legacy = "[font-axes instance=\"Semibold\" axes=\"wght=650,opsz=12.5\": text]\n"
+            typed = "[[FontTag.Tag(\"wght\"), 650], [FontTag.Tag(\"opsz\"), 12.5]]"
+        coordinates legacy @?= [(Just "Semibold", [("wght", 650), ("opsz", 25 / 2)])]
+        coordinates (axes typed) @?= coordinates legacy
+        coordinates ("@set sizes = " <> typed <> "\n\n" <> axes "sizes") @?= coordinates legacy
+        errs (axes "[[\"wght\", 650]]") @?= ["G02342"]
+        errs (axes "[[Feature.Enable(FontTag.Tag(\"wght\")), 650]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), \"650\"]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), 1 / 3]]") @?= ["G02342"]
+        errs (axes "[[FontTag.Tag(\"wght\"), 650], [FontTag.Tag(\"wght\"), 700]]") @?= ["G02342"],
       testCase "G02039, G02040, G02041, G02043" $ do
         msgs "[kenten shape=star: a]\n" @?= [("G02039", "未知の圏点の形です: star")]
         msgs "[tcy: [strong: 12]]\n" @?= [("G02040", "縦中横の中身は地の文に限ります")]

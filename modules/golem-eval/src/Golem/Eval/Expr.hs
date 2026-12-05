@@ -7,9 +7,11 @@ module Golem.Eval.Expr
   ( Env (..),
     plainEnv,
     builtinExpressionNames,
+    featureConstructorNames,
     splitNamespace,
     callsFunction,
     evalExpr,
+    evalExpected,
     embedValue,
     freeNames,
     overLimit,
@@ -24,6 +26,7 @@ module Golem.Eval.Expr
   )
 where
 
+import Control.Monad.State.Strict (StateT, get, lift, modify', runStateT)
 import Data.Char (isAlphaNum, isAscii)
 import Data.Foldable (traverse_)
 import Data.Map.Strict (Map)
@@ -40,6 +43,7 @@ import Golem.Eval.Number
 import Golem.Eval.Value
 import Golem.Parser.AST
 import Golem.Syntax
+import Golem.Syntax.OpenType (maxFeatureValue)
 
 data Env = Env
   { envVars :: !(Map Name Value),
@@ -67,6 +71,7 @@ splitNamespace f = case T.breakOn "." f of
 -- | Whether an expression calls a function of a .emet.
 callsFunction :: Located Expr -> Bool
 callsFunction (Located _ e) = case e of
+  ECall f xs | builtinConstructor f -> any callsFunction xs
   ECall f xs -> isJust (splitNamespace f) || any callsFunction xs
   EArray xs -> any callsFunction xs
   EHash kvs -> any (callsFunction . snd) kvs
@@ -115,9 +120,16 @@ integral v = case numberOf v of
 builtinExpressionNames :: [Name]
 builtinExpressionNames = ["pi", "e", "sqrt", "floor", "ceil", "round", "fixed", "abs", "min", "max", "len", "div", "join"]
 
+featureConstructorNames :: [Name]
+featureConstructorNames = ["Feature.Enable", "Feature.Disable", "Feature.Select"]
+
+builtinConstructor :: Name -> Bool
+builtinConstructor f = f `elem` ("FontTag.Tag" : "PathFill.Gradient" : featureConstructorNames)
+
 -- | Names referenced by an expression (first segment of each variable).
 freeNames :: Located Expr -> [Name]
 freeNames (Located _ e) = case e of
+  EVar name | Just _ <- nullaryChoice name -> []
   EVar (n : _) -> [n]
   EArray xs -> concatMap freeNames xs
   EHash kvs -> concatMap (freeNames . snd) kvs
@@ -128,14 +140,22 @@ freeNames (Located _ e) = case e of
   _ -> []
 
 evalExpr :: Env -> Located Expr -> Eval Value
-evalExpr env le@(Located _ e) = case e of
+evalExpr env = evalExpected env Nothing
+
+evalExpected :: Env -> Maybe ArgType -> Located Expr -> Eval Value
+evalExpected env expected le@(Located _ e) = case e of
   ENat n -> checked le TNat (toRational n)
   EInt i -> checked le TInt (fromInteger i)
   ERat q -> checked le TRat q
   EString s -> pure (VString s)
+  ESymbol s -> pure (VSymbol s)
   EBool b -> pure (VBool b)
   ENil -> pure VNil
-  EArray xs -> VArray <$> traverse (evalExpr env) xs
+  EArray xs -> VArray <$> traverse (evalExpected env element) xs
+    where
+      element = case expected of
+        Just (ArgList ty) -> Just ty
+        _ -> Nothing
   EHash kvs -> VHash . Map.fromList <$> traverse (\(k, x) -> (k,) <$> evalExpr env x) kvs
   EVar [n] -> case Map.lookup n (envVars env) of
     Just v -> pure v
@@ -144,6 +164,7 @@ evalExpr env le@(Located _ e) = case e of
       | n == "pi" -> pure (VRat piValue)
       | n == "e" -> pure (VRat eValue)
       | otherwise -> err "G02002" le ("未定義の名前 " <> n <> " です")
+  EVar name | Just choice <- nullaryChoice name -> pure (VChoice choice)
   EVar (ns : rest) | Set.member ns (envUnresolvedNamespaces env) -> unresolved le (T.intercalate "." (ns : rest))
   EVar (ns : rest) -> case Map.lookup ns (envNamespaces env) of
     Nothing -> err "G02002" le ("未定義の名前空間 " <> ns <> " です")
@@ -157,13 +178,35 @@ evalExpr env le@(Located _ e) = case e of
     x <- evalExpr env a
     y <- evalExpr env b
     binary le op x y
-  ECall f args | Just (ns, name) <- splitNamespace f -> do
+  ECall "PathFill.Gradient" args -> do
+    values <- traverse (evalExpr env) args
+    case values of
+      [VSymbol name] -> pure (VChoice (GradientFillChoice name))
+      _ -> typeErr le "PathFill.Gradient にはグラデーションの名前を Symbol で一つ渡します"
+  ECall "FontTag.Tag" args -> do
     vs <- traverse (evalExpr env) args
-    callFunction env le ns name vs
+    case vs of
+      [VString text] | Just tag <- makeFontTag text -> pure (VChoice (FontTagChoice tag))
+      _ -> typeErr le "FontTag.Tag には英数字 4 文字のタグを一つ渡します"
+  ECall f args | f `elem` featureConstructorNames -> do
+    values <- traverse (evalExpr env) args
+    VChoice . FeatureChoice <$> case (f, values) of
+      ("Feature.Enable", [VChoice (FontTagChoice tag)]) -> pure (FeatureEnable tag)
+      ("Feature.Disable", [VChoice (FontTagChoice tag)]) -> pure (FeatureDisable tag)
+      ("Feature.Select", [VChoice (FontTagChoice tag), n])
+        | Just (_, number) <- integral n,
+          number >= 0,
+          number <= toInteger maxFeatureValue ->
+            pure (FeatureSelect tag (fromIntegral number))
+      ("Feature.Select", _) -> typeErr le "Feature.Select には FontTag と 0 から 65535 の整数を渡します"
+      _ -> typeErr le (f <> " には FontTag を一つ渡します")
+  ECall f args
+    | Just (ns, name) <- splitNamespace f ->
+        callFunction env expected le ns name args
   ECall f args | Set.member f (envUnresolvedVars env) -> traverse_ (evalExpr env) args >> unresolved le f
-  ECall f args | Just ref <- Map.lookup f (envListed env) -> do
-    vs <- traverse (evalExpr env) args
-    callRef le f ref f vs
+  ECall f args
+    | Just ref <- Map.lookup f (envListed env) ->
+        callRef env expected le f ref f args
   ECall f args -> do
     vs <- traverse (evalExpr env) args
     case (args, vs) of
@@ -321,28 +364,159 @@ equal a b = case (numberOf a, numberOf b) of
 @pub fn@ is G02002 with why; a call through a namespace whose .emet could
 not be loaded is G02279 (root ADR 0461).
 -}
-callFunction :: Env -> Located Expr -> Name -> Name -> [Value] -> Eval Value
-callFunction env le ns name vs = case Map.lookup ns (envFunctions env) of
-  Nothing
-    | Map.member ns (envNamespaces env) -> err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
-    | otherwise -> err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
-  Just ref -> callRef le qualified ref name vs
+callFunction :: Env -> Maybe ArgType -> Located Expr -> Name -> Name -> [Located Expr] -> Eval Value
+callFunction env expected le ns name args = case Map.lookup ns (envFunctions env) of
+  Nothing -> do
+    traverse_ (evalExpr env) args
+    if Map.member ns (envNamespaces env)
+      then err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
+      else err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
+  Just ref -> callRef env expected le qualified ref name args
   where
     qualified = ns <> "." <> name
 
-{- | A call of a pub fn of a .emet, by the name it is written with: one the
-evaluation cannot call is G02279, G02280 or G02281 by why (root ADR 0461).
+{- | A call of an exported .emet function or constructor. The concrete
+expected type of a parameter is available when evaluating the argument.
 -}
-callRef :: Located Expr -> Name -> FunctionRef -> Name -> [Value] -> Eval Value
-callRef le qualified ref name vs = case ref of
-  Unloaded why -> Left (unloadedDiagnostic why (locSpan le) qualified)
+callRef :: Env -> Maybe ArgType -> Located Expr -> Name -> FunctionRef -> Name -> [Located Expr] -> Eval Value
+callRef env expected le qualified ref name args = case ref of
+  Unloaded why -> traverse_ (evalExpr env) args >> Left (unloadedDiagnostic why (locSpan le) qualified)
   Loaded fns -> case Map.lookup name (fnExpr fns) of
-    Just ef -> case positionalValues (efParams ef) vs of
-      Left e -> Left (argErrorDiagnostic (locSpan le) qualified e)
-      Right args -> efCall ef args (locSpan le)
-    Nothing -> case Map.lookup name (fnOthers fns) of
-      Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
-      Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
+    Just (ExprFunction params _ _ callEmet) -> do
+      fitted <- callArgs params
+      callEmet fitted (locSpan le)
+    Just (ExprConstructor params (ArgAdt typeKey []) _ key) ->
+      VPublicAdt typeKey [] key <$> callArgs params
+    Just fun -> evalTypedCall env expected le qualified fun args
+    Nothing -> do
+      traverse_ (evalExpr env) args
+      case Map.lookup name (fnOthers fns) of
+        Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
+        Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
+  where
+    evaluateArgs types = sequence (zipWith (evalExpected env) types args)
+    fitArguments params = either (Left . argErrorDiagnostic (locSpan le) qualified) Right . positionalValues params
+    callArgs params =
+      evaluateArgs (map Just (prPositional params) <> repeat (prVarargs params)) >>= fitArguments params
+
+-- A value that has already crossed the nominal boundary fixes its type
+-- arguments. A constructor expression can still specialize its fields from
+-- evidence in a sibling argument.
+data CallConstraints = CallConstraints
+  { nextTypeVariable :: !Int,
+    exactTypes :: ![(ArgType, ArgType)],
+    observedTypes :: ![(ArgType, ArgType)]
+  }
+
+type Plan = StateT CallConstraints Eval
+
+type PlannedValue = Map Int ArgType -> Eval Value
+
+evalTypedCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> Eval Value
+evalTypedCall env expected at name fn args = do
+  (finish, constraints) <- runStateT (planCall env expected at name fn args) (CallConstraints 0 [] [])
+  bindings <- maybe (typeArgumentsError at name) pure (solveArgConstraints (exactTypes constraints) (observedTypes constraints))
+  finish bindings
+
+planCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> Plan PlannedValue
+planCall env expected at name fn args = do
+  let params = efParams fn
+      applyErr :: Either ArgError a -> Eval a
+      applyErr = either (Left . argErrorDiagnostic (locSpan at) name) Right
+  lift (applyErr (checkPositionalCount params (length args)))
+  first <- nextTypeVariable <$> get
+  let rename = renameVariables first
+  positional <- traverse rename (prPositional params)
+  varargs <- traverse rename (prVarargs params)
+  result <- rename (efResult fn)
+  traverse_ (\want -> observeType want result) expected
+  values <- sequence (zipWith (planArgument env) (positional <> maybe [] repeat varargs) args)
+  pure $ \bindings -> do
+    let resolve ty = maybe (typeArgumentsError at name) pure (instantiateBoundType bindings ty)
+    resultType <- resolve result
+    fixed <- traverse resolve positional
+    variable <- traverse resolve varargs
+    actual <- traverse (\finish -> finish bindings) values
+    fitted <- applyErr (positionalValues (params {prPositional = fixed, prVarargs = variable}) actual)
+    case (fn, resultType) of
+      (ExprConstructor {efConstructorKey = key}, ArgAdt typeKey ts) -> pure (VPublicAdt typeKey ts key fitted)
+      (ExprPolymorphic {efCallAtType = apply}, _) -> apply resultType fitted (locSpan at)
+      (ExprFunction {efCall = apply}, _) -> apply fitted (locSpan at)
+      _ -> typeArgumentsError at name
+
+renameVariables :: Int -> ArgType -> Plan ArgType
+renameVariables first = \case
+  ArgTypeVar n -> do
+    let fresh = first + n
+    modify' (\st -> st {nextTypeVariable = max (nextTypeVariable st) (fresh + 1)})
+    pure (ArgTypeVar fresh)
+  ArgList t -> ArgList <$> renameVariables first t
+  ArgAdt key ts -> ArgAdt key <$> traverse (renameVariables first) ts
+  t -> pure t
+
+planArgument :: Env -> ArgType -> Located Expr -> Plan PlannedValue
+planArgument env want at@(Located _ expr) = case expr of
+  EArray xs -> do
+    element <- listElement want
+    values <- traverse (planArgument env element) xs
+    pure (\bindings -> VArray <$> traverse (\finish -> finish bindings) values)
+  ECall name args
+    | not (builtinConstructor name),
+      Just fun <- importedExpression env name ->
+        planCall env (Just want) at name fun args
+  _
+    | Just concrete <- instantiateBoundType Map.empty want ->
+        pure (const (evalExpected env (Just concrete) at))
+  _ -> do
+    value <- lift (evalExpr env at)
+    observeValue want value
+    pure (const (pure value))
+
+importedExpression :: Env -> Name -> Maybe ExprFunction
+importedExpression env name = do
+  (ref, local) <- case splitNamespace name of
+    Just (ns, member) -> (,member) <$> Map.lookup ns (envFunctions env)
+    Nothing
+      | Set.member name (envUnresolvedVars env) -> Nothing
+      | otherwise -> (,name) <$> Map.lookup name (envListed env)
+  case ref of
+    Loaded fn -> Map.lookup local (fnExpr fn)
+    Unloaded _ -> Nothing
+
+typeArgumentsError :: Located Expr -> Name -> Eval a
+typeArgumentsError at name = err "G02121" at (name <> " の型引数を期待型と引数から確定できません")
+
+constrainType :: ArgType -> ArgType -> Plan ()
+constrainType want actual = modify' (\st -> st {exactTypes = (want, actual) : exactTypes st})
+
+listElement :: ArgType -> Plan ArgType
+listElement ty = case ty of
+  ArgList element -> pure element
+  _ -> do
+    n <- nextTypeVariable <$> get
+    modify' (\st -> st {nextTypeVariable = n + 1})
+    let element = ArgTypeVar n
+    constrainType ty (ArgList element)
+    pure element
+
+observeType :: ArgType -> ArgType -> Plan ()
+observeType want actual = case actual of
+  ArgList ty -> listElement want >>= \element -> observeType element ty
+  ArgTypeVar _ -> constrainType want actual
+  ArgAdt {} -> constrainType want actual
+  _ -> modify' (\st -> st {observedTypes = (want, actual) : observedTypes st})
+
+observeValue :: ArgType -> Value -> Plan ()
+observeValue want = \case
+  VArray xs -> listElement want >>= \element -> traverse_ (observeValue element) xs
+  VPublicAdt key ts _ _ -> constrainType want (ArgAdt key ts)
+  VNat _ -> observeType want ArgNat
+  VInt _ -> observeType want ArgInt
+  VRat _ -> observeType want ArgRat
+  VString _ -> observeType want ArgString
+  VSymbol _ -> observeType want ArgSymbol
+  VBool _ -> observeType want ArgBool
+  _ -> pure ()
 
 {- | A reference to a variable of an @import the evaluation does not
 resolve, outside a project (root ADR 0455): G02281 (root ADR 0461).

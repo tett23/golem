@@ -140,6 +140,7 @@ expr =
   / [12, span, uint64]
   / [13, span, rational]
   / [14, span, expr, expr]
+  / [15, span, tstr] ; Symbol
 
 ; plugin requests and responses (golem-plugin ADR 0001)
 ; the data the project passes to the plugin ends every request, in the order

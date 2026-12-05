@@ -135,6 +135,7 @@ data Expr
   | EInt Integer
   | ERat Rational
   | EString Text
+  | ESymbol Text
   | EBool Bool
   | ENil
   | EArray [Located Expr]

@@ -322,6 +322,7 @@ printAtom = \case
   ECon _ q -> [T (qnameText q)]
   ENum _ v -> printNum v
   EStr _ s -> [T (quote s)]
+  ESymbol _ s -> [T "(", T (":" <> quote s), T ")"]
   EChar _ c -> [T (quoteChar c)]
   EList _ es -> [T "[", Free] <> sepBy [Free, T ",", Free] (map (printExpr True) es) <> [Free, T "]"]
   ETuple _ es -> [T "(", Free] <> sepBy [Free, T ",", Free] (map (printExpr True) es) <> [Free, T ")"]
@@ -483,6 +484,7 @@ genExpr =
       ECon l0 <$> genQCon,
       ENum l0 . VNat <$> Gen.integral (Range.linear 0 1000),
       EStr l0 <$> genStr,
+      ESymbol l0 <$> genStr,
       EChar l0 <$> genChar
     ]
     [ EList l0 <$> Gen.list (Range.linear 0 3) genExpr,

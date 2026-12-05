@@ -1,6 +1,6 @@
 # 図版を段に収めて回す
 
-@style adr
+@style :adr
 golem-driver ADR 0034
 
 縦に長い図版は、縦横の比を保って段に収まるよう縮める。

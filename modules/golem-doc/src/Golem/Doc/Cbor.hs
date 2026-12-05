@@ -260,6 +260,7 @@ exprT (AST.Located s e) = case e of
   AST.ENat n -> tagged 12 [spanT s, int n]
   AST.ERat q -> tagged 13 [spanT s, rationalTerm q]
   AST.EString t -> tagged 2 [spanT s, text t]
+  AST.ESymbol t -> tagged 15 [spanT s, text t]
   AST.EBool b -> tagged 3 [spanT s, TBool b]
   AST.ENil -> tagged 4 [spanT s]
   AST.EArray xs -> tagged 5 [spanT s, list exprT xs]
@@ -698,6 +699,7 @@ termExpr t =
         (12, [x]) -> AST.ENat <$> asNatural x
         (13, [x]) -> AST.ERat <$> asRational x
         (2, [x]) -> AST.EString <$> asText x
+        (15, [x]) -> AST.ESymbol <$> asText x
         (3, [x]) -> AST.EBool <$> asBool x
         (4, []) -> Right AST.ENil
         (5, [xs]) -> AST.EArray <$> (asList xs >>= traverse termExpr)

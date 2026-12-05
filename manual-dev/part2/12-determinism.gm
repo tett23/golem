@@ -8,7 +8,7 @@
 決定性は、一箇所の注意では保てない。
 時計、乱数、環境変数、ファイルの列挙の順、ハッシュ表の走査の順、並列の処理の完了の順、浮動小数点数、ネイティブライブラリのバージョンのどれか一つが入力の外から入り込めば、出力は揺れる。
 そこで、すべてのモジュールが従う規則を docs/adr の ADR 0002 が定めている。
-この章は、その規則を、コードを書くときの注意として並べ直す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0002-determinism.md]（docs/adr の ADR 0002「決定性の規則」）]
+この章は、その規則を、コードを書くときの注意として並べ直す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0002-determinism.md]（docs/adr の ADR 0002「決定性の規則」）]
 
 ## 入力の外から値を持ち込まない
 
@@ -41,7 +41,7 @@ diagnostics の出力の順も、notice かどうか、コードの順、ファ�
 レイアウトの寸法は整数の sp（1pt = 65536sp）で表し、浮動小数点数を使わない。[index reading=sp: sp]
 [code: style.toml] の寸法は、読み込みの時点で sp に変換する。
 
-式の言語の数も浮動小数点数を使わず、記法の仕様の「数の規則」に従う。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）]
+式の言語の数も浮動小数点数を使わず、記法の仕様の「数の規則」に従う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0101-rational-numbers-in-expressions.md]（ADR 0101「式の言語の数を自然数、整数、有理数の三つの型にし、浮動小数点数をなくす」）]
 
 - 数は自然数、整数、有理数の三つの型で、演算はすべて正確に行い、丸めない。
 - 超越関数（三角関数、指数関数、対数関数）は v1 では持たない。
@@ -66,7 +66,7 @@ import を渡さず、NaN を正規化し、relaxed SIMD を止め、命令の�
 Golem のバージョンは入力の一部である。
 バージョンが変われば、出力が変わってよい。
 PDF の Producer とインスタンス ID には Golem のバージョンが入るので、原稿を変えなくても、バージョンを上げれば PDF のバイト列は変わる。
-異なるバージョンの Golem のあいだで出力が一致することは求めない。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0005-producer.md]（golem-pdf ADR 0005「PDF の Producer に Golem の版を書く」）]
+異なるバージョンの Golem のあいだで出力が一致することは求めない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0005-producer.md]（golem-pdf ADR 0005「PDF の Producer に Golem の版を書く」）]
 
 二つのマニュアルの奥付には、組んだコミットのハッシュが入る。
 このため、マニュアルの PDF と HTML は、内容を変えていないコミットでも奥付の分だけバイト列が変わる。
@@ -90,7 +90,7 @@ zip のエントリには時刻 0 を書き、圧縮の条件も入力から決�
 - CI の [code: determinism] ジョブで、x86-64 と aarch64 の出力のハッシュを比べる（第[ref-number ci-jobs]章）。
 - リリースのワークフローで、三つの配布物と CI のビルドの出力のハッシュを比べる（第[ref-number release]章）。
 
-[code: scripts/env-determinism/check.sh] は、決まった入力を基準の環境で組み、環境を変えて組み直し、[code: build/] の下のファイルの SHA-256、終了コード、標準出力と標準エラー出力（[code: --format json] の diagnostics）を比べる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0029-environment-variation-determinism-test.md]（docs/adr の ADR 0029「実行環境を変えて出力の一致を確かめる検査」）]
+[code: scripts/env-determinism/check.sh] は、決まった入力を基準の環境で組み、環境を変えて組み直し、[code: build/] の下のファイルの SHA-256、終了コード、標準出力と標準エラー出力（[code: --format json] の diagnostics）を比べる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0029-environment-variation-determinism-test.md]（docs/adr の ADR 0029「実行環境を変えて出力の一致を確かめる検査」）]
 基準の環境は、環境変数を空にして [code: PATH=/usr/bin:/bin]、作業用の [code: HOME]、[code: LANG=C.UTF-8]、[code: TZ=UTC]、umask 022 だけを与えたものである。
 一つずつ変える変化は次のとおりである。
 
@@ -101,7 +101,7 @@ zip のエントリには時刻 0 を書き、圧縮の条件も入力から決�
 - [code: root-path]：プロジェクトを空白と日本語を含む深い階層に置く。
 - [code: mtime-past]、[code: mtime-future]：入力のファイルの時刻を変える。
 - [code: decoys]：どこからも参照しないファイルを置き、写す順を逆にする。ディレクトリを列挙して入力を決めていれば、結果が変わる。
-- [code: caps-one]、[code: caps-two]：[code: GHCRTS=-N1] と [code: GHCRTS=-N2] で、[code: golem] の capability の数を一つと二つにする。基準の環境は [code: GHCRTS] を与えないので、[code: golem] はすべてのプロセッサの上で動く。一つは並列のない場合、二つは並列のある最小の数で、基準と仕事の分かれ方が変わる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0050-run-golem-on-every-processor.md]（docs/adr の ADR 0050「golem をすべてのプロセッサの上で動かし、環境を変える検査で capability の数を変える」）]
+- [code: caps-one]、[code: caps-two]：[code: GHCRTS=-N1] と [code: GHCRTS=-N2] で、[code: golem] の capability の数を一つと二つにする。基準の環境は [code: GHCRTS] を与えないので、[code: golem] はすべてのプロセッサの上で動く。一つは並列のない場合、二つは並列のある最小の数で、基準と仕事の分かれ方が変わる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0050-run-golem-on-every-processor.md]（docs/adr の ADR 0050「golem をすべてのプロセッサの上で動かし、環境を変える検査で capability の数を変える」）]
 
 一つずつの変化は小さな入力（[code: scripts/determinism/]、テストのサンプル、その PDF の版、diagnostics を出す小さなプロジェクト、機能を組み合わせた二冊の fixture）にだけ当てる。
 すべての変化を同時に当てる [code: combined] は、小さな入力に加えて、『テンペスト』、『蟹工船』、十冊のパブリックドメインの本、二つのマニュアルにも当てる。
@@ -149,7 +149,7 @@ HTML と EPUB の見た目は、まだ比べない。
 
 逆に、画像の比較で見えないものもある。
 PDF のテキスト層（ToUnicode）、メタデータ、PDF/X-4 の要件、しおり、文書の構造は、画像には現れない。
-Golem はかつて、合字のグリフを一字めだけに対応させる ToUnicode を書いていた。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0030-ligature-text-layer.md]（golem-driver ADR 0030「合字のテキスト層」で直した）]
+Golem はかつて、合字のグリフを一字めだけに対応させる ToUnicode を書いていた。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-driver/adr/0030-ligature-text-layer.md]（golem-driver ADR 0030「合字のテキスト層」で直した）]
 この誤りは、画面では正しく見えた。
 見た目を変えない変更でバイト列が変わることもあるので、バイト列の比較は見た目の変化の判定には使えない。
 二つの検査は、互いの代わりにならない。
@@ -177,7 +177,7 @@ PDF を画像にする道具（ラスタライザ）には、次のものがあ�
 
 HTML と EPUB は、ブラウザで開いて画面を撮って比べる。
 Playwright（Apache-2.0）の [code: toHaveScreenshot] は、撮った画像を参照の画像と pixelmatch で比べ、画素ごとの色の差の閾値と、違ってよい画素の数を指定できる。
-ただし、ブラウザの描画は OS、ブラウザのバージョン、設定で変わるので、参照の画像はブラウザと OS の組ごとに持つ必要がある。[note: [style url: https://playwright.dev/docs/test-snapshots]（Playwright の Visual comparisons）]
+ただし、ブラウザの描画は OS、ブラウザのバージョン、設定で変わるので、参照の画像はブラウザと OS の組ごとに持つ必要がある。[note: [style :url: https://playwright.dev/docs/test-snapshots]（Playwright の Visual comparisons）]
 Puppeteer（Apache-2.0）は画面を撮るだけで、比べる部分は自分で書く。
 BackstopJS（MIT）と reg-suit（MIT）は、画面の撮影か画像の比較とその報告をまとめた道具である。
 Percy のような外部のサービスは、参照の画像をリポジトリの外に置くことになり、手元と CI で同じ検査を再現できないので、候補から外す。
@@ -191,13 +191,13 @@ golem-test-support の [code: needsTool] と [code: optionalTool] で書けば�
 LaTeX のパッケージの検査に使う l3build は、画像を比べない。
 テストの文書が箱の中身をログに書き、そのログを保存したログと比べる。
 カーネルや依存の変更でログの中身が変わると、PDF の見た目が同じでもテストが失敗する。
-この弱点を補うために、PDF を [code: pdftoppm] で PNG にし、そのハッシュを保存したハッシュと比べる ppmcheckpdf（LPPL 1.3c）が作られている。[note: [style url: https://ctan.org/pkg/ppmcheckpdf]（CTAN の ppmcheckpdf）]
+この弱点を補うために、PDF を [code: pdftoppm] で PNG にし、そのハッシュを保存したハッシュと比べる ppmcheckpdf（LPPL 1.3c）が作られている。[note: [style :url: https://ctan.org/pkg/ppmcheckpdf]（CTAN の ppmcheckpdf）]
 
 Typst は、ページの組版のテストを自前の描画系で PNG にし、リポジトリに置いた参照の画像と比べる。
 参照の画像は小さく保つ上限があり、一部のテストは画像の代わりにハッシュだけをコミットする。
-参照を更新するコマンドがあり、失敗すると差を示す HTML の報告を書く。[note: [style url: https://github.com/typst/typst/blob/main/tests/README.md]（Typst の tests/README.md）]
+参照を更新するコマンドがあり、失敗すると差を示す HTML の報告を書く。[note: [style :url: https://github.com/typst/typst/blob/main/tests/README.md]（Typst の tests/README.md）]
 
-Golem は、上の道具を使わず、PDF を画像にするラスタライザ shem を別のリポジトリに Rust で作った。[index reading=しぇむ: shem][note: [style url: https://github.com/tett23/shem]（tett23/shem）]
+Golem は、上の道具を使わず、PDF を画像にするラスタライザ shem を別のリポジトリに Rust で作った。[index reading=しぇむ: shem][note: [style :url: https://github.com/tett23/shem]（tett23/shem）]
 shem が読むのは、Golem の Writer が書く PDF の部分集合だけである。
 読めない入力は、読み飛ばさずにエラーにする。
 画素までの計算に浮動小数点数を使わないので、同じ版なら x86-64 と aarch64、Linux と macOS で同じ画素を出す。
@@ -221,18 +221,18 @@ Golem は三つめの、ページの画像の SHA-256 の一覧をコミット�
 
 - [code: sample]：[code: scripts/determinism.sh] と同じ B6 の縦組み。
 - [code: figures]：画像と図版の fixture。
-- [code: complex-vertical] と [code: complex-horizontal]：機能を組み合わせた二冊の fixture。縦組みの一段の本と、横組みの二段の本で、ルビ、圏点、注、図版、表、コードブロック、罫線を持つ段落と見出し、目次、索引、参考文献、Emet の関数とフィルタを一冊の中で組み合わせる。二冊の参照を書き直すプルリクエストは、説明に、変わったページと変わった理由を書く。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0175-complex-typesetting-fixture.md]（docs/adr の ADR 0175「機能を組み合わせた二冊の fixture で、機能のあいだの相互作用を固定する」）]
+- [code: complex-vertical] と [code: complex-horizontal]：機能を組み合わせた二冊の fixture。縦組みの一段の本と、横組みの二段の本で、ルビ、圏点、注、図版、表、コードブロック、罫線を持つ段落と見出し、目次、索引、参考文献、Emet の関数とフィルタを一冊の中で組み合わせる。二冊の参照を書き直すプルリクエストは、説明に、変わったページと変わった理由を書く。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0175-complex-typesetting-fixture.md]（docs/adr の ADR 0175「機能を組み合わせた二冊の fixture で、機能のあいだの相互作用を固定する」）]
 - 『蟹工船』と、その [code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] で組んだもの。トンボの Separation の色と、塗り足しの付いた [code: MediaBox] は、ほかの入力にない。
 - 『テンペスト』と、パブリックドメインの十冊。
-- [code: languages]：和文と欧文の両方で使う引用符、ダッシュ、三点リーダー、ギュメを、言語を切り替える範囲の内と外に置いた fixture。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0187-inline-language-switch.md]（docs/adr の ADR 0187「原稿の一部の言語を [code: \[lang\]] と [code: @lang] で指定する」）]
-- [code: specimens-horizontal] と [code: specimens-vertical]：目で見て確かめる見た目の見本だけを集めた、横組みと縦組みの二段の本。縦組みのダッシュ、リストの字下げ、段組みの脚注、圏点の十の形、[code: palt] と [code: vpal]、ルビの親文字の一部の太字、縦組みの注の印、参考文献の一件の中の空き、段落と見出しの罫線、12 の線の種類と色、段に収めて回す図版を組む。見本は ADR ごとに見出しを立て、見出しの下にその ADR の番号を書く。縦組みの本は、[code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] でも組み（[code: specimens-vertical-marks-japanese]）、すべてのページに隠しノンブルを入れる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md]（仕様書の見た目の回帰テストの段落。見本は docs/adr の ADR 0233「目で見る項目の見本を見た目の回帰のテストに加え、幾何の性質をテストにする」で加えた）]
+- [code: languages]：和文と欧文の両方で使う引用符、ダッシュ、三点リーダー、ギュメを、言語を切り替える範囲の内と外に置いた fixture。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0187-inline-language-switch.md]（docs/adr の ADR 0187「原稿の一部の言語を [code: \[lang\]] と [code: @lang] で指定する」）]
+- [code: specimens-horizontal] と [code: specimens-vertical]：目で見て確かめる見た目の見本だけを集めた、横組みと縦組みの二段の本。縦組みのダッシュ、リストの字下げ、段組みの脚注、圏点の十の形、[code: palt] と [code: vpal]、ルビの親文字の一部の太字、縦組みの注の印、参考文献の一件の中の空き、段落と見出しの罫線、12 の線の種類と色、段に収めて回す図版を組む。見本は ADR ごとに見出しを立て、見出しの下にその ADR の番号を書く。縦組みの本は、[code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] でも組み（[code: specimens-vertical-marks-japanese]）、すべてのページに隠しノンブルを入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md]（仕様書の見た目の回帰テストの段落。見本は docs/adr の ADR 0233「目で見る項目の見本を見た目の回帰のテストに加え、幾何の性質をテストにする」で加えた）]
 - [code: specimens-frames]：テキストフレームの見本。マスターページが置く飾りの文と回り込むフレーム、[code: @frame] の引用、円と星形の閉じたパスのフレームを組む（root ADR 0437 と root ADR 0438 の受けいれ条件 A1）。
 - 二つのマニュアル。奥付がコミットごとに変わらないように、[code: GOLEM_MANUAL_COMMIT] を 0 が 40 個の文字列に、[code: GOLEM_MANUAL_TAG] を [code: v0.0.0-visual] にして組む。
 
 [code: scripts/visual/build.sh] は、各プロジェクトを一時的なディレクトリに写して組み、リポジトリの [code: build/] には書かない。
 [code: scripts/visual/check.sh] は、PDF を [code: shem render --dpi 72 --format ppm --jobs 1] で描き、ページごとの PPM の SHA-256 を [code: scripts/visual/pages/<入力>.txt] と比べる。
 PDF は、プロセッサの数（[code: getconf _NPROCESSORS_ONLN]）を上限に同時に描き、大きい PDF から描き始める。
-一つの PDF のページを shem のスレッドで並べて描くより、PDF を並べて描くほうが速かったからである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0168-render-visual-pdfs-side-by-side-with-shem-jobs-1.md]（docs/adr の ADR 0168「見た目の回帰テストで、PDF を並べて描き、shem に --jobs 1 を渡す」）]
+一つの PDF のページを shem のスレッドで並べて描くより、PDF を並べて描くほうが速かったからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0168-render-visual-pdfs-side-by-side-with-shem-jobs-1.md]（docs/adr の ADR 0168「見た目の回帰テストで、PDF を並べて描き、shem に --jobs 1 を渡す」）]
 出力のバイト列は [code: --jobs] にも描く順にもよらないので、参照はコアの数によらない。
 違いの行は、描き終えた順ではなく、入力の一覧の順に書く。
 
@@ -268,7 +268,7 @@ $ GOLEM=$(cabal list-bin -v0 golem) scripts/visual/run.sh
 意図して見た目を変えたときは、[code: --accept] を付けて参照を書き直し、同じプルリクエストに入れる。
 参照の差分が、どのページの見た目が変わったかの記録になる。
 [code: --accept] は、PDF がない入力、ページが一つもない入力、[code: unreadable] の入力があれば、どの参照も書かずに失敗する。
-空の参照が黙ってできることを避けるためである。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md]（docs/adr の ADR 0094「見た目の回帰テストで、PDF のページを 72 dpi の PPM に描き、ページごとの SHA-256 をコミットした一覧と比べる」）]
+空の参照が黙ってできることを避けるためである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md]（docs/adr の ADR 0094「見た目の回帰テストで、PDF のページを 72 dpi の PPM に描き、ページごとの SHA-256 をコミットした一覧と比べる」）]
 
 ### 変わったページの見方
 
@@ -281,7 +281,7 @@ CI の [code: visual] ジョブは、比べる手順が失敗すると、変わ�
 字の縁のアンチエイリアスの画素がまとめて変わるからである。
 数は、どのページから見るかの手がかりにとどめ、見えるかどうかは、差分の画像の色の付き方と、前と後の画像を並べて見て決める。
 受け入れるなら、手元で [code: scripts/visual/run.sh --accept] を実行するか、成果物の [code: pages/] を [code: scripts/visual/pages/] に写す。
-どちらでも同じ参照になる。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「見た目の回帰テストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
+どちらでも同じ参照になる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「見た目の回帰テストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
 
 ### 見本の参照を受け入れるときに見ること
 

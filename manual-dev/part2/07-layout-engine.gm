@@ -4,7 +4,7 @@
 レイアウトエンジンは、意味論 IR の段落と図版を、ページの上の位置と大きさに置く部分である。[index reading=れいあうとえんじん: レイアウトエンジン]
 行分け、禁則、改ページは golem-layout が、ページの幾何（版面、段、傍注の領域）は golem-layout-spec が、PDF の描画は golem-typeset が受け持つ（第[ref-number modules]章）。
 この章は、回り込み段落の強制配置、領域の形を表すパス、文字を置く領域と避ける領域を表すボックスモデルを説明する。
-規則の全体は、仕様書にある。[note: [style url: https://github.com/tett23/golem/blob/main/docs/specifications.md#パスとボックスモデル]（仕様書の「パスとボックスモデル」の節）]
+規則の全体は、仕様書にある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md#パスとボックスモデル]（仕様書の「パスとボックスモデル」の節）]
 
 ## 回り込み段落の強制配置
 
@@ -15,7 +15,7 @@
 
 ## パス
 
-領域の形は、golem-geometry のパス（[code: Golem.Geometry]）で表す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）]
+領域の形は、golem-geometry のパス（[code: Golem.Geometry]）で表す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0437-paths-and-the-box-model.md]（root ADR 0437「パスとボックスモデルをレイアウトエンジンに入れる」）]
 パスは部分パスの並びであり、部分パスは始点と、線分（[code: LineTo]）と三次のベジェ曲線（[code: CurveTo]）の並びと、閉じているかの印を持つ。
 座標は整数の sp で、PDF と同じく左下を原点とする。
 塗りの規則は非ゼロの回転数を既定とし、偶奇も選べる。
@@ -80,7 +80,7 @@ root ADR 0437 は、帯の両端の線と頂点を通る線のそれぞれで内
 フレームの形は、[code: frameOutline] が仕上がりの寸法の座標から PDF の座標（左下が原点）に直す。
 [code: x-from] の [code: inside] と [code: outside] は、[code: gutterSideFor] でノドの側を見て、鏡に映す。
 
-名前の付いたパスでは、[code: anchors] が節点に名前を付ける。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0571-name-path-anchor-points.md]（root ADR 0571）]
+名前の付いたパスでは、[code: anchors] が節点に名前を付ける。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0571-name-path-anchor-points.md]（root ADR 0571）]
 [code: at] の二つの番号は、部分パスと節点をそれぞれ 1 から数える。
 節点の列は部分パスの始点と各区間の終点であり、制御点や [code: Z] による暗黙の終点は加えない。
 [code: incoming] と [code: outgoing] は節点から制御点までの変位であり、ハンドルを指定した区間を三次ベジェ曲線にする。

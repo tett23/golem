@@ -36,10 +36,15 @@ module Golem.Emet.Check
     tBlocks,
     tDrawing,
     gmName,
+    gmType,
+    gmFieldType,
+    gmAdtTypes,
+    conKey,
   )
 where
 
-import Control.Monad (forM, forM_, unless, when, zipWithM)
+import Control.Monad (forM, forM_, unless, when, zipWithM, (>=>))
+import Control.Monad qualified as Monad
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
@@ -47,7 +52,7 @@ import Data.Either (fromRight, lefts)
 import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -62,7 +67,7 @@ import Golem.Emet.Solve
 import Golem.Emet.Syntax
 import Golem.Emet.Types
 import Golem.Eval.Expr (overLimit, tooBigDiagnostic)
-import Golem.Eval.Functions (ArgType (..))
+import Golem.Eval.Functions (ArgType (..), instantiateArgType)
 import Golem.Eval.Value (NumType (..), Value (..), mkNumber, numberOf)
 import Golem.Syntax
 
@@ -115,6 +120,7 @@ data Export = Export
     exPath :: !FilePath,
     exArgs :: ![ExportArg],
     exResult :: !Ty,
+    exTypeArity :: !Int,
     exSpan :: !SrcSpan,
     exSignature :: !Text
   }
@@ -1004,6 +1010,7 @@ infer cx locals = \case
     checkNumber cx l v
     pure (numTyOf v, CLit (LValue v))
   EStr _ s -> pure (tString, CLit (LValue (VString s)))
+  ESymbol _ s -> pure (tSymbol, CLit (LValue (VSymbol s)))
   EChar _ c -> pure (tChar, CLit (LChar c))
   EVar l q -> resolveVar cx locals l q
   ECon l q -> do
@@ -1011,7 +1018,7 @@ infer cx locals = \case
     (args, res) <- conType ci
     pure $ case (ciTypeKey ci, ciName ci) of
       ("Bool", b) -> (tBool, CLit (LValue (VBool (b == "True"))))
-      _ -> (foldr (`TF` pureRow) res args, CConV (ciName ci) (length args))
+      _ -> (foldr (`TF` pureRow) res args, CConV (runtimeConKey ci) (length args))
   EList _ es -> do
     el <- fresh
     cs <- mapM (\e -> check cx locals e el) es
@@ -1038,6 +1045,16 @@ infer cx locals = \case
           (tb, cb) <- infer cx locals b
           r <- arithmetic (exprLoc e) "div" ADivInt ta tb
           pure (r, CApp (exprLoc e) cf [ca, cb])
+        (CConV name _, _)
+          | ECon loc nameRef <- unparen f -> do
+              constructor <- resolveCon cx loc nameRef
+              let argCheck = if hasCompatibleFields constructor then checkCompatible cx locals name else check cx locals
+              (out, checked) <- applyArgsWith cx argCheck (exprLoc e) ft args
+              pure (out, CApp (exprLoc e) cf checked)
+        (CGlobal _ (path, name), _)
+          | (path, name) `elem` compatibleStyleFunctions -> do
+              (out, checked) <- applyArgsWith cx (checkCompatible cx locals name) (exprLoc e) ft args
+              pure (out, CApp (exprLoc e) cf checked)
         _ -> do
           (rt, cargs) <- applyArgs cx locals (exprLoc e) ft args
           pure (rt, CApp (exprLoc e) cf cargs)
@@ -1094,8 +1111,10 @@ infer cx locals = \case
     forM_ fs $ \(f, fl, _) -> unless (f `elem` names) (failAt cx "E02100" fl ("欄 " <> f <> " は " <> qnameText q <> " にありません"))
     cs <- forM (zip names args) $ \(f, t) -> case find (\(g, _, _) -> g == f) fs of
       Nothing -> failAt cx "E02101" l ("欄 " <> f <> " がありません")
-      Just (_, _, e) -> check cx locals e t
-    pure (res, if null cs then CConV (ciName ci) 0 else CApp l (CConV (ciName ci) (length cs)) cs)
+      Just (_, _, e)
+        | hasCompatibleFields ci -> checkCompatible cx locals f e t
+        | otherwise -> check cx locals e t
+    pure (res, if null cs then CConV (runtimeConKey ci) 0 else CApp l (CConV (runtimeConKey ci) (length cs)) cs)
   where
     arithmetic l what op ta tb = do
       emit (KPred l what IsNum ta)
@@ -1128,8 +1147,11 @@ spine = go []
 call of its row (docs/adr/0161).
 -}
 applyArgs :: Ctx -> Locals -> Loc -> Ty -> [Expr] -> Tc (Ty, [CExpr])
-applyArgs _ _ _ ft [] = pure (ft, [])
-applyArgs cx locals at ft (a : as) = do
+applyArgs cx locals = applyArgsWith cx (check cx locals)
+
+applyArgsWith :: Ctx -> (Expr -> Ty -> Tc CExpr) -> Loc -> Ty -> [Expr] -> Tc (Ty, [CExpr])
+applyArgsWith _ _ _ ft [] = pure (ft, [])
+applyArgsWith cx checkArgument at ft (a : as) = do
   (p, row, r) <- case ft of
     TF p row r -> pure (p, row, r)
     _ -> do
@@ -1138,9 +1160,9 @@ applyArgs cx locals at ft (a : as) = do
       r <- fresh
       emit (KEq (exprLoc a) (TF p row r) ft)
       pure (p, row, r)
-  c <- check cx locals a p
+  c <- checkArgument a p
   emitCall cx at row
-  (t, cs) <- applyArgs cx locals at r as
+  (t, cs) <- applyArgsWith cx checkArgument at r as
   pure (t, c : cs)
 
 -- | An expression where a type is expected: a narrower number is accepted.
@@ -1149,6 +1171,27 @@ check cx locals e expected = do
   (t, c) <- infer cx locals e
   emit (KSub (exprLoc e) t expected)
   pure c
+
+-- | Accept the legacy argument types only at the built-in style and IR entry points.
+hasCompatibleFields :: ConInfo -> Bool
+hasCompatibleFields ci = any (`T.isPrefixOf` ciTypeKey ci) ["<builtin>/Inline.emet#", "<builtin>/Block.emet#", "<builtin>/Layout.emet#"]
+
+compatibleStyleFunctions :: [GKey]
+compatibleStyleFunctions =
+  [ ("<builtin>/Inline.emet", "style"),
+    ("<builtin>/Inline.emet", "color"),
+    ("<builtin>/Block.emet", "styled"),
+    ("<builtin>/Block.emet", "separator")
+  ]
+
+checkCompatible :: Ctx -> Locals -> Text -> Expr -> Ty -> Tc CExpr
+checkCompatible cx locals owner e expected =
+  case find ((== expected) . nameType) [StyleSymbol, OptionalName StyleSymbol, OptionalName KentenShape] of
+    Nothing -> check cx locals e expected
+    Just name -> do
+      (actual, expr) <- infer cx locals e
+      emit (KPred (exprLoc e) owner (IsCompatibleName name) actual)
+      pure (CCompatibleName name expr)
 
 -- | An alternative of case, against the type of the scrutinee and that of the result.
 checkAlt :: Ctx -> Locals -> Ty -> Ty -> Alt -> Tc (CAlt, XPat)
@@ -1198,7 +1241,7 @@ checkPat cx expected = \case
       else do
         subs <- zipWithM (checkPat cx) args ps
         binds <- mergeBinds cx l [b | (b, _, _) <- subs]
-        pure (binds, CPCon (ciName ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
+        pure (binds, CPCon (runtimeConKey ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
   PList l ps -> do
     el <- fresh
     emit (KEq l (tList el) expected)
@@ -1229,7 +1272,7 @@ checkPat cx expected = \case
       Nothing -> pure (Map.empty, CPWild, XWild)
       Just p -> checkPat cx t p
     binds <- mergeBinds cx l [b | (b, _, _) <- subs]
-    pure (binds, CPCon (ciName ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
+    pure (binds, CPCon (runtimeConKey ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
 
 mergeBinds :: Ctx -> Loc -> [Map Name Ty] -> Tc (Map Name Ty)
 mergeBinds cx l = foldM' Map.empty
@@ -1246,6 +1289,20 @@ tupleCon n = "(,)" <> T.replicate (n - 2) ","
 
 conKey :: ConInfo -> Text
 conKey ci = ciTypeKey ci <> "\t" <> ciName ci
+
+{- | The runtime carries nominal identity for user-defined public
+constructors. Built-in IR and bundled host constructors use their wire tags.
+-}
+runtimeConKey :: ConInfo -> Text
+runtimeConKey c
+  | publicDataConstructor c = conKey c
+  | otherwise = ciName c
+
+publicDataConstructor :: ConInfo -> Bool
+publicDataConstructor c =
+  ciPub c
+    && "#" `T.isInfixOf` ciTypeKey c
+    && not (any (`T.isPrefixOf` ciTypeKey c) ["<builtin>/", "<bundled>/"])
 
 -- * Equations and the rules of patterns
 
@@ -1562,15 +1619,32 @@ tyArrows = \case
   t -> ([], t)
 
 -- | A type .gm passes and a pub fn returns (docs/adr/0162).
-gmType :: Ty -> Maybe ArgType
-gmType = \case
+gmType :: Set Text -> Ty -> Maybe ArgType
+gmType adts = gmFieldType adts 0
+
+gmFieldType :: Set Text -> Int -> Ty -> Maybe ArgType
+gmFieldType adts arity = \case
   TC "Nat" [] -> Just ArgNat
   TC "Int" [] -> Just ArgInt
   TC "Rat" [] -> Just ArgRat
   TC "String" [] -> Just ArgString
+  TC "Symbol" [] -> Just ArgSymbol
   TC "Bool" [] -> Just ArgBool
-  TC "List" [t] -> ArgList <$> gmType t
+  TC "List" [t] -> ArgList <$> gmFieldType adts arity t
+  TC key args | Set.member key adts -> ArgAdt key <$> traverse (gmFieldType adts arity) args
+  TG n | n >= 0 && n < arity -> Just (ArgTypeVar n)
   _ -> Nothing
+
+{- | Keep public ADTs whose fields can all cross the .gm
+boundary. Iterating to a fixed point also handles recursive declarations.
+-}
+gmAdtTypes :: [ConInfo] -> Set Text
+gmAdtTypes constructors = narrow (Map.keysSet candidates)
+  where
+    candidates = Map.fromListWith (<>) [(ciTypeKey c, [(ciParams c, ciArgs c)]) | c <- constructors, publicDataConstructor c]
+    narrow types =
+      let next = Map.keysSet (Map.filter (all (\(arity, fields) -> all (isJust . gmFieldType types arity) fields)) candidates)
+       in if next == types then types else narrow next
 
 -- | An argument as written, with its type.
 data Shape
@@ -1592,15 +1666,17 @@ exportOf cx sig = case sigKind sig of
   Just (kind, _) -> case schemeOf cx sig of
     -- the errors of the signature are reported by the check of its function
     Left _ -> Right Nothing
-    Right (Scheme _ _ ty) -> Just <$> exportWith kind ty
+    Right (Scheme vars _ ty) -> Just <$> exportWith kind (length vars) ty
   where
     err code l m = Left (diagnostic code Error (spanOf cx l) m)
     fname = sigName sig
-    exportWith kind ty = do
+    adts = gmAdtTypes (map snd (Map.elems (vCons (cxVis cx))) <> concatMap (Map.elems . miCons . snd) (scImports (cxScope cx)))
+    exportWith kind arity ty = do
       name <- exportName kind
       let (sArgs, sRes) = syntaxArrows (sigType sig)
           (tArgs, tRes) = tyArrows ty
           -- an alias may hide arrows: then the written arguments are not known
+          typeArity = if kind == KindFn then arity else 0
           aligned = length sArgs == length tArgs
           resLoc = if aligned then typeLoc sRes else typeLoc (sigType sig)
           shapes = zipWith shapeOf (if aligned then map Just sArgs else map (const Nothing) tArgs) tArgs
@@ -1613,17 +1689,17 @@ exportOf cx sig = case sigKind sig of
       args <- case kind of
         KindInline -> do
           resultIs kind resLoc tRes tInlines "Inlines"
-          ordered kind shapes
+          ordered kind typeArity shapes
         KindBlock -> do
           when (tRes /= tDrawing) (resultIs kind resLoc tRes tBlocks "Blocks または Layout.Drawing")
-          ordered kind shapes
+          ordered kind typeArity shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
           _ -> err "E06101" (typeLoc (sigType sig)) ("pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: " <> fname)
-        KindFn -> case gmType tRes of
-          Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
-          Just _ -> ordered kind shapes
-      pure (Export kind name fname (cxPath cx) args tRes (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
+        KindFn -> case gmFieldType adts typeArity tRes of
+          Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
+          Just _ -> ordered kind typeArity shapes
+      pure (Export kind name fname (cxPath cx) args tRes typeArity (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
     exportName kind = case (kind, sigExport sig) of
       (KindFn, Just (_, l)) -> err "E06100" l ("pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: " <> fname)
       (KindFn, Nothing) -> Right fname
@@ -1654,7 +1730,7 @@ exportOf cx sig = case sigKind sig of
       TCon _ (QName Nothing "Varargs") as -> concatMap varargsLocs as
       t -> varargsLocs t
     -- the stages of the arguments: positional 0, variable 1, keyword 2, prose or body 3
-    ordered kind = go (0 :: Int) False
+    ordered kind arity = go (0 :: Int) False
       where
         isCommand = kind `elem` [KindInline, KindBlock]
         go _ _ [] = Right []
@@ -1663,23 +1739,23 @@ exportOf cx sig = case sigKind sig of
             | stage == 1 -> err "E06105" l ("可変長引数の後ろに位置引数は置けません: " <> fname)
             | stage == 2 -> err "E06103" l ("キーワード引数は位置引数と可変長引数の後ろに置きます: " <> fname)
             | stage == 3 -> err "E06102" l ("Inlines と Blocks の引数は、ほかの型の引数の後ろに置きます: " <> fname)
-            | otherwise -> case gmType t of
+            | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgPositional a :) <$> go 0 seenVar rest
           SVarargs l t
             | seenVar -> err "E06105" l ("可変長引数は一つの関数に一つだけです: " <> fname)
             | stage >= 2 -> err "E06105" l ("可変長引数は位置引数の最後に置きます: " <> fname)
-            | otherwise -> case gmType t of
+            | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgVarargs a :) <$> go 1 True rest
           SKeyword l n t d
             | not isCommand -> err "E06103" l ("キーワード引数は、インラインのコマンドとブロックコマンドだけが持てます: " <> fname)
             | stage == 3 -> err "E06103" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
             | not (gmName (argNameText n)) -> err "E06100" (argNameLoc n) ("キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: " <> argNameText n)
-            | otherwise -> case (gmType t, d) of
+            | otherwise -> case (gmFieldType adts arity t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)
                 (_, Nothing) -> err "E06103" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
-                (Just a, Just e) -> case literalValue a e of
+                (Just a, Just e) -> case literalValue cx adts a e of
                   Nothing -> err "E06103" (exprLoc e) ("キーワード引数の既定の値は " <> showTy t <> " のリテラルに限ります: " <> argNameText n)
                   Just v -> (ArgKeyword (argNameText n) a v :) <$> go 2 seenVar rest
           SProse l
@@ -1689,19 +1765,27 @@ exportOf cx sig = case sigKind sig of
             | kind /= KindBlock -> err "E06102" l ("Blocks を受け取れるのはブロックコマンドの本体だけです: " <> fname)
             | not (null rest) -> err "E06102" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
             | otherwise -> pure [ArgBody]
-    notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Bool とそれらの List）: " <> fname <> " の " <> showTy t
+    notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Symbol、Bool とそれらの List）: " <> fname <> " の " <> showTy t
     sourceText (Loc a b) = TE.decodeUtf8Lenient (BS.take (b - a) (BS.drop a (TE.encodeUtf8 (cxSource cx))))
 
 {- | The value of a default of a keyword argument (docs/adr/0162): a
 literal of its type, a number widened to it.
 -}
-literalValue :: ArgType -> Expr -> Maybe Value
-literalValue t e = case (t, e) of
-  (_, EParen _ x) -> literalValue t x
+literalValue :: Ctx -> Set Text -> ArgType -> Expr -> Maybe Value
+literalValue cx adts t e = case (t, e) of
+  (_, EParen _ x) -> literalValue cx adts t x
   (ArgString, EStr _ s) -> Just (VString s)
+  (ArgSymbol, ESymbol _ s) -> Just (VSymbol s)
   (ArgBool, ECon _ (QName Nothing "True")) -> Just (VBool True)
   (ArgBool, ECon _ (QName Nothing "False")) -> Just (VBool False)
-  (ArgList a, EList _ xs) -> VArray <$> traverse (literalValue a) xs
+  (ArgList a, EList _ xs) -> VArray <$> traverse (literalValue cx adts a) xs
+  (ArgAdt typeKey types, expr)
+    | (callee, values) <- spine expr,
+      ECon _ (QName Nothing name) <- unparen callee,
+      Just (_, ctor) <- Map.lookup name (vCons (cxVis cx)) -> do
+        Monad.guard (publicDataConstructor ctor && typeKey == ciTypeKey ctor && length types == ciParams ctor && length values == length (ciArgs ctor))
+        fieldTypes <- traverse (gmFieldType adts (ciParams ctor) >=> instantiateArgType types) (ciArgs ctor)
+        VPublicAdt typeKey types (conKey ctor) <$> zipWithM (literalValue cx adts) fieldTypes values
   (_, ENum _ v) -> number v
   (_, ENeg _ (ENum _ v)) -> numberOf v >>= \(_, q) -> number (mkNumber TRat (negate q))
   _ -> Nothing

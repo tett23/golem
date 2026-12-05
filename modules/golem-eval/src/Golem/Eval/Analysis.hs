@@ -13,6 +13,7 @@ where
 
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Text (Text)
 import Golem.Eval.Expr
 import Golem.Eval.Functions
 import Golem.Eval.Value
@@ -23,6 +24,9 @@ import Golem.Syntax
 data StaticType
   = SNum NumType
   | SString
+  | SSymbol
+  | SChoice !Text
+  | SAdt !Name
   | SBool
   | SNil
   | SArray
@@ -41,14 +45,17 @@ docType = \case
   _ -> Nothing
 
 -- | The type of a value a function of a .emet returns.
-argStatic :: ArgType -> StaticType
+argStatic :: ArgType -> Maybe StaticType
 argStatic = \case
-  ArgNat -> SNum TNat
-  ArgInt -> SNum TInt
-  ArgRat -> SNum TRat
-  ArgString -> SString
-  ArgBool -> SBool
-  ArgList _ -> SArray
+  ArgNat -> Just (SNum TNat)
+  ArgInt -> Just (SNum TInt)
+  ArgRat -> Just (SNum TRat)
+  ArgString -> Just SString
+  ArgSymbol -> Just SSymbol
+  ArgBool -> Just SBool
+  ArgAdt key _ -> Just (SAdt key)
+  ArgTypeVar _ -> Nothing
+  ArgList _ -> Just SArray
 
 -- | The type of a value: the constructor of a number.
 valueType :: Value -> StaticType
@@ -57,6 +64,9 @@ valueType = \case
   VInt _ -> SNum TInt
   VRat _ -> SNum TRat
   VString _ -> SString
+  VSymbol _ -> SSymbol
+  VChoice choice -> SChoice (builtinChoiceName choice)
+  VPublicAdt key _ _ _ -> SAdt key
   VBool _ -> SBool
   VNil -> SNil
   VArray _ -> SArray
@@ -75,6 +85,7 @@ inferExpr env (Located _ e) = case e of
   EInt _ -> num TInt
   ERat _ -> num TRat
   EString _ -> Just SString
+  ESymbol _ -> Just SSymbol
   EBool _ -> Just SBool
   ENil -> Just SNil
   EArray _ -> Just SArray
@@ -85,6 +96,7 @@ inferExpr env (Located _ e) = case e of
     Nothing
       | n `elem` ["pi", "e"] -> num TRat
       | otherwise -> Nothing
+  EVar name | Just choice <- nullaryChoice name -> Just (SChoice (builtinChoiceName choice))
   EVar (ns : rest) -> Map.lookup ns (envNamespaces env) >>= \m -> member (VHash m) rest
   EVar [] -> Nothing
   EUnary Negate x -> numOf x >>= \t -> num (max TInt t)
@@ -102,12 +114,15 @@ inferExpr env (Located _ e) = case e of
         t <- numOf b
         num (f s t)
   -- a pub fn of a .emet returns the type of its signature (docs/adr/0162)
+  ECall "FontTag.Tag" _ -> Just (SChoice "FontTag")
+  ECall "PathFill.Gradient" _ -> Just (SChoice "PathFill")
+  ECall f _ | f `elem` featureConstructorNames -> Just (SChoice "Feature")
   ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
-    Just (Loaded fns) -> argStatic . efResult <$> Map.lookup name (fnExpr fns)
+    Just (Loaded fns) -> Map.lookup name (fnExpr fns) >>= argStatic . efResult
     _ -> Nothing
   -- a pub fn listed by @import (root ADR 0451)
   ECall f _ | Just ref <- Map.lookup f (envListed env) -> case ref of
-    Loaded fns -> argStatic . efResult <$> Map.lookup f (fnExpr fns)
+    Loaded fns -> Map.lookup f (fnExpr fns) >>= argStatic . efResult
     Unloaded _ -> Nothing
   ECall f args -> case (f, args) of
     ("sqrt", [_]) -> num TRat

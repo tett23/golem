@@ -228,7 +228,7 @@ TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] 
 [code: rule.length] の [code: zw] は版面の文字の大きさを一字とし、長さを省くと段の行長いっぱいに引きます。
 関数は原稿の見た目を自由に生成でき、空の結果や複数のブロックも返せます。
 
-次の設定では、[code: ---] を三行のアキにし、[code: @separator scene] を約物と前後一行のアキにします。
+次の設定では、[code: ---] を三行のアキにし、[code: @separator :scene] を約物と前後一行のアキにします。
 
 ```toml
 [separators.default]
@@ -374,7 +374,7 @@ PDF では、表の行がセルの全体を収める最も少ない行を占め�
 
 コードブロックは、行と上下の余白を収める行数を占め、その中の中央に組みます。
 後の本文は、行の格子からずれません。
-ファイルの先頭の [code: @style-def paragraph code] にも、同じキーだけを書けます。
+ファイルの先頭の [code: @style-def paragraph :code] にも、同じキーだけを書けます。
 
 @nonumber
 ## [code: \[headings.階層\]]

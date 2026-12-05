@@ -4,10 +4,19 @@ errors of their declarations (E06100 to E06106).
 -}
 module ExportSpec (exportTests) where
 
+import Data.Functor.Identity (runIdentity)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Emet
+import Golem.Emet.Gm (functionNamespaces)
+import Golem.Eval.Analysis (analyse)
+import Golem.Eval.Expr (Env (..), evalExpr, plainEnv)
+import Golem.Eval.Functions (FunctionRef (..))
+import Golem.Eval.Value (ArgType (..), Value (..))
+import Golem.Parser (parseAst)
+import Golem.Parser.AST qualified as A
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -23,8 +32,133 @@ exportTests =
       keywordTests,
       varargsTests,
       fnTests,
+      monomorphicConstructorTest,
+      expectedConstructorTest,
+      polymorphicExportTest,
       kindTests
     ]
+
+monomorphicConstructorTest :: TestTree
+monomorphicConstructorTest =
+  testCase "root ADR 0583 I1, A1: .gm distinguishes public constructors with the same spelling" $ do
+    let lib = "pub data Wrapped = Wrap String\npub fn unwrap :: Wrapped -> String\nunwrap (Wrap text) = text\npub fn duplicate :: Wrapped -> Wrapped\nduplicate value = value\npub fn make :: String -> Wrapped\nmake value = Wrap value\n"
+        paths = Map.fromList [("a.emet", FileId 1), ("b.emet", FileId 2)]
+        loadSource path = pure (maybe (Left MissingFile) (\fid -> Right (fid, TE.encodeUtf8 lib)) (Map.lookup path paths))
+    program <- case runIdentity (loadProgram loadSource (Map.keys paths)) of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let namespaces = functionNamespaces noHandlers program
+        empty = plainEnv Map.empty Map.empty
+        imported = empty {envFunctions = Map.fromList [("a", Loaded (namespaces Map.! "a.emet")), ("b", Loaded (namespaces Map.! "b.emet"))]}
+        run env source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> evalExpr env expr
+          other -> error (show other)
+    run imported "a.unwrap(a.Wrap(\"one\"))" @?= Right (VString "one")
+    run imported "a.unwrap(a.duplicate(a.Wrap(\"round trip\")))" @?= Right (VString "round trip")
+    run imported "a.make(\"made in Emet\")" @?= Right (VPublicAdt "a.emet#Wrapped" [] "a.emet#Wrapped\tWrap" [VString "made in Emet"])
+    run imported "a.Wrap(\"one\") == b.Wrap(\"one\")" @?= Right (VBool False)
+    either (Just . diagCode) (const Nothing) (run imported "a.unwrap(b.Wrap(\"one\"))") @?= Just (DiagnosticCode "G02121")
+    either (Just . diagCode) (const Nothing) (run empty "a.Wrap(\"one\")") @?= Just (DiagnosticCode "G02002")
+
+expectedConstructorTest :: TestTree
+expectedConstructorTest =
+  testCase "root ADR 0583 I1, A1: a public constructor takes concrete type arguments from the caller" $ do
+    let lib =
+          T.unlines
+            [ "pub data Box a = Box a",
+              "pub data Phantom a = Phantom",
+              "pub fn readInt :: Box Int -> Int",
+              "readInt (Box value) = value",
+              "pub fn readText :: Box String -> String",
+              "readText (Box value) = value",
+              "pub fn makeText :: String -> Box String",
+              "makeText value = Box value"
+            ]
+    program <- case load lib of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let empty = plainEnv Map.empty Map.empty
+        imported = empty {envFunctions = Map.singleton "lib" (Loaded (functionNamespaces noHandlers program Map.! "main.emet"))}
+        run source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> evalExpr imported expr
+          other -> error (show other)
+        code = either (Just . diagCode) (const Nothing)
+    run "lib.readInt(lib.Box(7))" @?= Right (VInt 7)
+    run "lib.readText(lib.Box(\"seven\"))" @?= Right (VString "seven")
+    code (run "lib.readInt(lib.Box(\"seven\"))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.readInt(lib.makeText(\"seven\"))") @?= Just (DiagnosticCode "G02121")
+    run "lib.Box(7)" @?= Right (boxed ArgNat (VNat 7))
+    run "lib.Box(\"seven\")" @?= Right (boxed ArgString (VString "seven"))
+    run "lib.Box([1, 2])" @?= Right (boxed (ArgList ArgNat) (VArray [VNat 1, VNat 2]))
+    code (run "lib.Box([])") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.Phantom()") @?= Just (DiagnosticCode "G02121")
+  where
+    boxed t v = VPublicAdt "main.emet#Box" [t] "main.emet#Box\tBox" [v]
+
+polymorphicExportTest :: TestTree
+polymorphicExportTest =
+  testCase "root ADR 0583 I1, A1: a rank-1 public function keeps its inferred result type" $ do
+    let lib =
+          T.unlines
+            [ "pub data Box a = Box a",
+              "pub fn id :: a -> a",
+              "id value = value",
+              "pub fn wrap :: a -> Box a",
+              "wrap value = Box value",
+              "pub fn readInt :: Box Int -> Int",
+              "readInt (Box value) = value",
+              "pub fn empty :: Box (List a)",
+              "empty = Box []",
+              "pub fn useEmpty :: Box (List Int) -> Nat",
+              "useEmpty _ = 7",
+              "pub data Pair a = Pair a a",
+              "pub fn first :: a -> a -> a",
+              "first value _ = value",
+              "pub fn firstBox :: Box a -> Box a -> Box a",
+              "firstBox value _ = value",
+              "pub fn collect :: Varargs a -> List a",
+              "collect values = values",
+              "pub fn independent :: a -> b -> Nat",
+              "independent _ _ = 9",
+              "pub fn natBox :: Box Nat",
+              "natBox = Box 2"
+            ]
+    program <- case load lib of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let imported = (plainEnv Map.empty Map.empty) {envFunctions = Map.singleton "lib" (Loaded (functionNamespaces noHandlers program Map.! "main.emet"))}
+        run source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> maybe (evalExpr imported expr) Left (analyse imported expr)
+          other -> error (show other)
+        boxed t v = VPublicAdt "main.emet#Box" [t] "main.emet#Box\tBox" [v]
+        code = either (Just . diagCode) (const Nothing)
+    run "lib.id(\"text\")" @?= Right (VString "text")
+    run "lib.id(2)...3" @?= Right (VRange 2 3)
+    run "lib.id(lib.Box(2))" @?= Right (boxed ArgNat (VNat 2))
+    run "lib.wrap(2)" @?= Right (boxed ArgNat (VNat 2))
+    run "lib.readInt(lib.wrap(2))" @?= Right (VInt 2)
+    run "lib.useEmpty(lib.empty())" @?= Right (VNat 7)
+    code (run "lib.empty()") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.readInt(lib.wrap(\"text\"))") @?= Just (DiagnosticCode "G02121")
+    let emptyNat = boxed (ArgList ArgNat) (VArray [])
+        fullNat = boxed (ArgList ArgNat) (VArray [VNat 2])
+    run "lib.first(lib.empty(), lib.Box([2]))" @?= Right emptyNat
+    run "lib.first(lib.Box([2]), lib.empty())" @?= Right fullNat
+    run "lib.firstBox(lib.id(lib.empty()), lib.wrap([2]))" @?= Right emptyNat
+    run "lib.firstBox(lib.wrap([2]), lib.id(lib.empty()))" @?= Right fullNat
+    run "lib.first(lib.first(lib.empty(), lib.empty()), lib.Box([2]))" @?= Right emptyNat
+    run "lib.Pair(lib.empty(), lib.Box([2]))"
+      @?= Right (VPublicAdt "main.emet#Pair" [ArgAdt "main.emet#Box" [ArgList ArgNat]] "main.emet#Pair\tPair" [emptyNat, fullNat])
+    run "lib.collect(lib.empty(), lib.wrap([2]))" @?= Right (VArray [emptyNat, fullNat])
+    run "lib.collect(lib.wrap([2]), lib.empty())" @?= Right (VArray [fullNat, emptyNat])
+    run "lib.first([lib.empty(), lib.Box([2])], [])" @?= Right (VArray [emptyNat, fullNat])
+    run "lib.firstBox(lib.Box(2), lib.Box(-1))" @?= Right (boxed ArgInt (VInt 2))
+    run "lib.independent(lib.id(2), lib.id(\"text\"))" @?= Right (VNat 9)
+    code (run "lib.firstBox(lib.natBox(), lib.Box(-1))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.Box(2), lib.Box(\"text\"))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.Box(\"text\"), lib.Box(2))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.id(lib.empty()), lib.empty())") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.firstBox(lib.empty())") @?= Just (DiagnosticCode "G02120")
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]
@@ -75,7 +209,19 @@ resultTests =
         codes "pub block f :: Inlines\nf = []\n" @?= ["E06101"],
       testCase "root ADR 0398 I6: Block.separator constructs a named block" $ do
         call "pub block f :: Blocks\nf = Block.separator \"scene\"\n" "f" []
-          >>= (@?= Right (RList [RCon "Separator" [str "scene"]]))
+          >>= (@?= Right (RList [RCon "Separator" [RPrim (VSymbol "scene")]])),
+      testCase "root ADR 0583 I2, I3: style-bearing Emet blocks use Symbols at the typed boundary" $ do
+        let literal = "pub block f :: Blocks\nf = Block.styled (:memo) (Inline.color (:ink) (Inline.style (:em) (Inline.text \"Text\")))\n"
+            legacy = "pub block f :: Blocks\nf = [Block.Paragraph (Just \"memo\") (Inline.color \"ink\" (Inline.style \"em\" (Inline.text \"Text\")))]\n"
+            expected = RList [RCon "Paragraph" [RCon "Just" [RPrim (VSymbol "memo")], RList [RCon "Color" [RPrim (VSymbol "ink"), RList [RCon "CharStyle" [RPrim (VSymbol "em"), RList [RCon "Text" [str "Text"]]]]]]]]
+        call literal "f" [] >>= (@?= Right expected)
+        call legacy "f" [] >>= (@?= Right expected),
+      testCase "root ADR 0583 I1, I3: Emet kenten has a closed shape type" $ do
+        let typed = "pub inline f :: Inlines\nf = [Inline.Kenten (Just Inline.OpenSesame) (Inline.text \"Text\")]\n"
+            legacy = "pub inline f :: Inlines\nf = [Inline.Kenten (Just \"open-sesame\") (Inline.text \"Text\")]\n"
+            expected = RList [RCon "Kenten" [RCon "Just" [RCon "OpenSesame" []], RList [RCon "Text" [str "Text"]]]]
+        call typed "f" [] >>= (@?= Right expected)
+        call legacy "f" [] >>= (@?= Right expected)
     ]
 
 argumentTests :: TestTree
@@ -107,7 +253,22 @@ keywordTests :: TestTree
 keywordTests =
   testGroup
     "keyword arguments"
-    [ testCase "keyword arguments with defaults; .emet passes them by place" $ do
+    [ testCase "root ADR 0583 I2, I3: a Symbol keyword default stays typed" $ do
+        codes "pub inline f :: (name :: Symbol = :accent) -> Inlines\nf _ = []\n" @?= []
+        codes "pub inline f :: (name :: String = :accent) -> Inlines\nf _ = []\n" @?= ["E06103"]
+        codes "pub inline f :: (name :: Symbol = \"accent\") -> Inlines\nf _ = []\n" @?= ["E06103"],
+      testCase "root ADR 0583 I1: a concrete ADT keyword default retains its fields and type arguments" $ do
+        let def value = "pub data Box a = Box a\npub inline stamp :: (box :: Box Int = " <> value <> ") -> Inlines\nstamp _ = []\n"
+        case load (def "Box 3") of
+          ([], Just p) -> do
+            let args = concatMap exArgs (Map.findWithDefault [] "main.emet" (programExports p))
+            case args of
+              [ArgKeyword "box" (ArgAdt "main.emet#Box" [ArgInt]) v] ->
+                v @?= VPublicAdt "main.emet#Box" [ArgInt] "main.emet#Box\tBox" [VInt 3]
+              _ -> assertFailure "the ADT keyword default was not exported"
+          (ds, _) -> assertFailure (show ds)
+        codes (def "Box \"three\"") @?= ["E06103"],
+      testCase "keyword arguments with defaults; .emet passes them by place" $ do
         codes priceSrc @?= []
         r <- call priceSrc "fromInside" [] >>= ok
         case r of

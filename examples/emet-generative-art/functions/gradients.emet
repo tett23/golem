@@ -4,48 +4,48 @@ import "functions/experiments.emet"
 
 pub block "fold-survey" foldSurvey :: String -> Layout.Drawing
 foldSurvey alt =
-  plate alt (background "ink-f8f7f3" : List.map contour (List.range 0 53))
+  plate alt (background (:ink-f8f7f3) : List.map contour (List.range 0 53))
 
 pub block "copper-halo" copperHalo :: String -> Layout.Drawing
 copperHalo alt =
-  plate alt (background "ink-101a29" : List.map crescent (List.range 0 14))
+  plate alt (background (:ink-101a29) : List.map crescent (List.range 0 14))
 
 pub block "fault-lines" faultLines :: String -> Layout.Drawing
 faultLines alt =
-  plate alt (background "ink-f5eadc" : List.map stratum (List.range 0 13))
+  plate alt (background (:ink-f5eadc) : List.map stratum (List.range 0 13))
 
 pub block "deep-lantern" deepLantern :: String -> Layout.Drawing
 deepLantern alt =
-  plate alt (background "ink-0d1520" : List.map lantern (List.range 0 32))
+  plate alt (background (:ink-0d1520) : List.map lantern (List.range 0 32))
 
 pub block "shutter-field" shutterField :: String -> Layout.Drawing
 shutterField alt =
-  plate alt (background "ink-e5ebdd" : List.map shutter (List.range 0 33))
+  plate alt (background (:ink-e5ebdd) : List.map shutter (List.range 0 33))
 
 pub block heliotrope :: String -> Layout.Drawing
 heliotrope alt =
-  plate alt (background "ink-f7e4ca" : heliotropeFold)
+  plate alt (background (:ink-f7e4ca) : heliotropeFold)
 
 pub block "prism-register" prismRegister :: String -> Layout.Drawing
 prismRegister alt =
-  plate alt (background "ink-171326" : List.map prism (List.range 0 24))
+  plate alt (background (:ink-171326) : List.map prism (List.range 0 24))
 
 pub block glissade :: String -> Layout.Drawing
 glissade alt =
-  plate alt (background "ink-f2eae8" : acceleratingArcs)
+  plate alt (background (:ink-f2eae8) : acceleratingArcs)
 
 pub block "seed-atlas" seedAtlas :: String -> Layout.Drawing
 seedAtlas alt =
-  plate alt (background "ink-0d2326" : List.map seeds (List.range 0 175))
+  plate alt (background (:ink-0d2326) : List.map seeds (List.range 0 175))
 
 pub block "loom-index" loomIndex :: String -> Layout.Drawing
 loomIndex alt =
-  plate alt (background "ink-efeee8" : List.map weave (List.range 0 24))
+  plate alt (background (:ink-efeee8) : List.map weave (List.range 0 24))
 
 -- Thin, closed Bézier ribbons print as continuous lines in grayscale.
 contour :: Int -> Layout.Item
 contour n =
-  shade "fold-survey" [m 56 (a n), c 227 (a n - 152) (385 - k n) (b n + 140) 544 (b n),
+  shade (:fold-survey) [m 56 (a n), c 227 (a n - 152) (385 - k n) (b n + 140) 544 (b n),
      l 544 (b n + 1), c (385 - k n) (b n + 141) 227 (a n - 151) 56 (a n + 1), Layout.ClosePath]
   where {
     a n = 133 + 8 * n
@@ -56,7 +56,7 @@ contour n =
 -- Open crescents from concentric pairs of cubic edges.
 crescent :: Int -> Layout.Item
 crescent n =
-  turn (n * 11) 300 345 [shade "copper-halo" [m (x n) 345, c (x n) (y n) (x n + w n) (y n) (x n + w n) 345,
+  turn (n * 11) 300 345 [shade (:copper-halo) [m (x n) 345, c (x n) (y n) (x n + w n) (y n) (x n + w n) 345,
        c (x n + w n - z n) (y n + 10) (x n + z n) (y n + 10) (x n) 345, Layout.ClosePath]]
   where {
     r n = 50 + 13 * n
@@ -68,7 +68,7 @@ crescent n =
 
 stratum :: Int -> Layout.Item
 stratum n =
-  shade "fault-lines" [m 64 (y n), c 206 (y n - bend n) 355 (y n + bend n) 536 (y n - 34), l 536 (y n - 21),
+  shade (:fault-lines) [m 64 (y n), c 206 (y n - bend n) 355 (y n + bend n) 536 (y n - 34), l 536 (y n - 21),
      c 355 (y n + bend n + 13) 206 (y n - bend n + 13) 64 (y n + 13), Layout.ClosePath]
   where {
     y n = 145 + 28 * n
@@ -77,7 +77,7 @@ stratum n =
 
 lantern :: Int -> Layout.Item
 lantern n =
-  turn (n * 23) 300 345 [shade "deep-lantern" [m 300 (y n), q (300, y n) (300 + div (r n) 5, y n + 35) (300, y n + 69),
+  turn (n * 23) 300 345 [shade (:deep-lantern) [m 300 (y n), q (300, y n) (300 + div (r n) 5, y n + 35) (300, y n + 69),
        q (300, y n + 69) (300 - div (r n) 5, y n + 35) (300, y n), Layout.ClosePath]]
   where {
     r n = 93 + (n * 63) % 175
@@ -86,7 +86,7 @@ lantern n =
 
 shutter :: Int -> Layout.Item
 shutter n =
-  shade "shutter-field" [m (x n) (crest n), l (x n + 8) (crest n - 12), l (x n + 8) (base n - 12), l (x n) (base n),
+  shade (:shutter-field) [m (x n) (crest n), l (x n + 8) (crest n - 12), l (x n + 8) (base n - 12), l (x n) (base n),
      Layout.ClosePath]
   where {
     x n = 55 + 15 * n
@@ -96,7 +96,7 @@ shutter n =
 
 prism :: Int -> Layout.Item
 prism n =
-  shade "prism-register" [m (x n) (y n + tilt n), l (x n + 37) (y n), l (x n + 83) (y n + 15), l (x n + 46) (y n + tilt n + 15),
+  shade (:prism-register) [m (x n) (y n + tilt n), l (x n + 37) (y n), l (x n + 83) (y n + 15), l (x n + 46) (y n + tilt n + 15),
      Layout.ClosePath, m (x n) (y n + tilt n + 5), l (x n + 42) (y n + tilt n + 20),
      l (x n + 42) (y n + tilt n + 48), l (x n) (y n + tilt n + 33), Layout.ClosePath]
   where {
@@ -107,7 +107,7 @@ prism n =
 
 seeds :: Int -> Layout.Item
 seeds n =
-  turn (n * 137) 300 345 [shade "seed-atlas" [m (x n) (y n - d n), q (x n, y n - d n) (x n + 3 * d n, y n) (x n, y n + 3 * d n),
+  turn (n * 137) 300 345 [shade (:seed-atlas) [m (x n) (y n - d n), q (x n, y n - d n) (x n + 3 * d n, y n) (x n, y n + 3 * d n),
        q (x n, y n + 3 * d n) (x n - 3 * d n, y n) (x n, y n - d n), Layout.ClosePath]]
   where {
     r n = 36 + div (5 * n) 4
@@ -118,7 +118,7 @@ seeds n =
 
 weave :: Int -> Layout.Item
 weave n =
-  shade "loom-index" [m (x n) (y n), l (x n + fold n) (y n + 102), l (x n + fold n) (y n + 351),
+  shade (:loom-index) [m (x n) (y n), l (x n + fold n) (y n + 102), l (x n + fold n) (y n + 351),
      l (x n) (y n + 249), l (x n) (y n), Layout.ClosePath,
      m (x n + 5) (y n + 32), l (x n + 5) (y n + 234),
      l (x n + fold n - 5) (y n + 322), l (x n + fold n - 5) (y n + 120), Layout.ClosePath]
