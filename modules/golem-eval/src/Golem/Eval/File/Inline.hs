@@ -33,6 +33,7 @@ module Golem.Eval.File.Inline
     keywordAt,
     keywords,
     nameArg,
+    writtenSymbolReference,
     staticInlineValueDiagnostics,
     numberShorthandArguments,
     codeSlots,

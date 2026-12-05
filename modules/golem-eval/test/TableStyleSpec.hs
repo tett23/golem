@@ -38,6 +38,10 @@ tests =
     [ testCase "root ADR 0542 I1: style selects the table style for both table syntaxes" $
         forM_ (both "@style grid\n") $
           \src -> run ctx src @?= ([Just "grid"], []),
+      testCase "root ADR 0583 I2: a Symbol selects the table style in both table syntaxes" $
+        forM_ [":grid", ":\"grid\""] $ \name ->
+          forM_ (both ("@style " <> name <> "\n")) $ \src ->
+            run ctx src @?= ([Just "grid"], []),
       testCase "root ADR 0542 I1: the same name can refer to a paragraph style and a table style" $ do
         let (diagnostics, result) = evalSource ctx "@style grid\n本文。\n\n@style grid\n| a |\n|---|\n| b |\n"
         map diagCodeText diagnostics @?= []

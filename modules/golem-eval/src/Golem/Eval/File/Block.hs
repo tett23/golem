@@ -1963,7 +1963,7 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
 -- | The name of a table style when its arguments are one name (root ADR 0542).
 oneTableStyle :: [A.Located A.Argument] -> Maybe Text
 oneTableStyle = \case
-  [A.Located _ (A.Positional v)] -> nameArg v
+  [A.Located _ (A.Positional v)] -> writtenSymbolReference v
   _ -> Nothing
 
 {- | The widths of @column-widths for a table of @n@ columns (docs/adr/0262):
@@ -2372,9 +2372,8 @@ paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
 paragraphStyleArgument args
   | [v] <- positionalArgs args,
     blockAcceptsPositionals "style" 1,
-    null (spreadsOf args) = case v of
-      A.ExprArg (A.Located _ (A.ESymbol name)) -> Just name
-      _ -> nameArg v
+    null (spreadsOf args) =
+      writtenSymbolReference v
   | otherwise = Nothing
 
 paragraphStyleDiagnostic :: EvalContext -> SrcSpan -> Text -> Maybe Diagnostic
@@ -2525,7 +2524,7 @@ styleBody ctx sp headerEnd args body
     lineStyleOf = do
       forM_ [asp | A.Located asp (A.Keyword _ _) <- args] $ \asp -> err "G02328" asp "@path に当てる @style には名前付き引数を書けません"
       case [v | A.Located _ (A.Positional v) <- args] of
-        [v] | Just n <- nameArg v -> pure (PathStyleNamed n)
+        [v] | Just n <- writtenSymbolReference v -> pure (PathStyleNamed n)
         _ -> err "G02047" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
     paragraphStyled = do
       ref <- styleName ctx sp args
