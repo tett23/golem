@@ -748,7 +748,6 @@ staticInlineValueDiagnostics ctx sp command args slots =
 
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do
-  kw <- keywords ctx args
   let pos = [v | A.Located _ (A.Positional v) <- args]
       plainComposition = plainCompositionWith oneSlot
       plainCompositionWith slot constructor = slot $ \xs ->
