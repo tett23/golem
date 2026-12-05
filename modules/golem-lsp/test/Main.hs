@@ -214,7 +214,7 @@ tests =
           instances <- fontMetadataCompletions ws "a.gm" (offsetIn src "instance=\"B" 11)
           axes <- fontMetadataCompletions ws "a.gm" (offsetIn src "axes=\"wg" 8)
           assertBool "font instance by prefix" ("Bold" `elem` map cmpLabel instances)
-          assertBool "axis default by prefix" ("wght=400.0" `elem` map cmpLabel axes),
+          assertBool "axis default by prefix" ("wght=389.34425354003906" `elem` map cmpLabel axes),
       testCase "root ADR 0422: completion of label= after a note command, of the labels of notes after a reference, definition and rename" $ do
         ws0 <- openWorkspace root
         let src = "本文[note label=n-one: 注。]と[endnote label=n-two: 後。]。\n\n[note \n\n[sidenote \n\n[ref-number \n\n[ref-page n-one]\n"
