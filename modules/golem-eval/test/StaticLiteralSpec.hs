@@ -34,7 +34,18 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: a known KeepLines paragraph reports escaped edge blanks before evaluation" $ do
+    [ testCase "root ADR 0518 I1, I3: written blank-line runs are checked across transparent page controls" $ do
+        let source = "@blank-line 0\n\nText.\n\n@blank-line 1\n@need-lines [= 3]\n@blank-line 2\n"
+        staticCodes baseCtx source @?= ["G02094", "G02254"]
+        runtimeCodes baseCtx (source <> "\n[= missing]\n") @?= ["G02002", "G02094", "G02254"],
+      testCase "root ADR 0518 I2: a mixed or dynamic blank-line run keeps its evaluated result" $ do
+        let mixed = "@blank-line 0\n@blank-line [= 2]\n"
+            dynamic = "@blank-line [= 1]\n@blank-line [= 2]\n"
+        staticCodes baseCtx mixed @?= []
+        runtimeCodes baseCtx mixed @?= []
+        staticCodes baseCtx dynamic @?= []
+        runtimeCodes baseCtx dynamic @?= ["G02094"],
+      testCase "root ADR 0518 I1, I3: a known KeepLines paragraph reports escaped edge blanks before evaluation" $ do
         let ctx = baseCtx {ctxParaStyles = Map.fromList [("verse", KeepLines), ("body", JoinLines)]}
             paragraph = "\\ text\\ \n"
             source = "@style verse\n" <> paragraph

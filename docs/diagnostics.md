@@ -4464,7 +4464,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 お知らせなので、エラーにも警告にもならず、ビルドの成否に影響しない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
 
 - メッセージ: `続けて書いた @blank-line は @blank-line <N> にまとめて書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
 
 ### 主な原因
@@ -6373,7 +6373,7 @@ TSV の途中の空の行は消す。
 まとまりの最初の `@blank-line` に一件出す。
 
 - メッセージ: `行アキは 0 行です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [Golem ADR 0345](adr/0345-revise-unitless-zero-in-length-fields.md)
 
 ### 主な原因
