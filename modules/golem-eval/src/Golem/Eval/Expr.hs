@@ -135,7 +135,10 @@ freeNames (Located _ e) = case e of
   _ -> []
 
 evalExpr :: Env -> Located Expr -> Eval Value
-evalExpr env le@(Located _ e) = case e of
+evalExpr env = evalExpected env Nothing
+
+evalExpected :: Env -> Maybe ArgType -> Located Expr -> Eval Value
+evalExpected env expected le@(Located _ e) = case e of
   ENat n -> checked le TNat (toRational n)
   EInt i -> checked le TInt (fromInteger i)
   ERat q -> checked le TRat q
@@ -143,7 +146,11 @@ evalExpr env le@(Located _ e) = case e of
   ESymbol s -> pure (VSymbol s)
   EBool b -> pure (VBool b)
   ENil -> pure VNil
-  EArray xs -> VArray <$> traverse (evalExpr env) xs
+  EArray xs -> VArray <$> traverse (evalExpected env element) xs
+    where
+      element = case expected of
+        Just (ArgList ty) -> Just ty
+        _ -> Nothing
   EHash kvs -> VHash . Map.fromList <$> traverse (\(k, x) -> (k,) <$> evalExpr env x) kvs
   EVar [n] -> case Map.lookup n (envVars env) of
     Just v -> pure v
@@ -183,13 +190,13 @@ evalExpr env le@(Located _ e) = case e of
             pure (FeatureSelect tag (fromIntegral number))
       ("Feature.Select", _) -> typeErr le "Feature.Select には FontTag と 0 から 65535 の整数を渡します"
       _ -> typeErr le (f <> " には FontTag を一つ渡します")
-  ECall f args | Just (ns, name) <- splitNamespace f -> do
-    vs <- traverse (evalExpr env) args
-    callFunction env le ns name vs
+  ECall f args
+    | Just (ns, name) <- splitNamespace f ->
+        callFunction env expected le ns name args
   ECall f args | Set.member f (envUnresolvedVars env) -> traverse_ (evalExpr env) args >> unresolved le f
-  ECall f args | Just ref <- Map.lookup f (envListed env) -> do
-    vs <- traverse (evalExpr env) args
-    callRef le f ref f vs
+  ECall f args
+    | Just ref <- Map.lookup f (envListed env) ->
+        callRef env expected le f ref f args
   ECall f args -> do
     vs <- traverse (evalExpr env) args
     case (args, vs) of
@@ -347,28 +354,47 @@ equal a b = case (numberOf a, numberOf b) of
 @pub fn@ is G02002 with why; a call through a namespace whose .emet could
 not be loaded is G02279 (root ADR 0461).
 -}
-callFunction :: Env -> Located Expr -> Name -> Name -> [Value] -> Eval Value
-callFunction env le ns name vs = case Map.lookup ns (envFunctions env) of
-  Nothing
-    | Map.member ns (envNamespaces env) -> err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
-    | otherwise -> err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
-  Just ref -> callRef le qualified ref name vs
+callFunction :: Env -> Maybe ArgType -> Located Expr -> Name -> Name -> [Located Expr] -> Eval Value
+callFunction env expected le ns name args = case Map.lookup ns (envFunctions env) of
+  Nothing -> do
+    traverse_ (evalExpr env) args
+    if Map.member ns (envNamespaces env)
+      then err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
+      else err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
+  Just ref -> callRef env expected le qualified ref name args
   where
     qualified = ns <> "." <> name
 
-{- | A call of a pub fn of a .emet, by the name it is written with: one the
-evaluation cannot call is G02279, G02280 or G02281 by why (root ADR 0461).
+{- | A call of an exported .emet function or constructor. The concrete
+expected type of a parameter is available when evaluating the argument.
 -}
-callRef :: Located Expr -> Name -> FunctionRef -> Name -> [Value] -> Eval Value
-callRef le qualified ref name vs = case ref of
-  Unloaded why -> Left (unloadedDiagnostic why (locSpan le) qualified)
+callRef :: Env -> Maybe ArgType -> Located Expr -> Name -> FunctionRef -> Name -> [Located Expr] -> Eval Value
+callRef env expected le qualified ref name args = case ref of
+  Unloaded why -> traverse_ (evalExpr env) args >> Left (unloadedDiagnostic why (locSpan le) qualified)
   Loaded fns -> case Map.lookup name (fnExpr fns) of
-    Just ef -> case positionalValues (efParams ef) vs of
-      Left e -> Left (argErrorDiagnostic (locSpan le) qualified e)
-      Right args -> efCall ef args (locSpan le)
-    Nothing -> case Map.lookup name (fnOthers fns) of
-      Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
-      Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
+    Just (ExprFunction params _ _ callEmet) -> do
+      fitted <- callArgs params
+      callEmet fitted (locSpan le)
+    Just (ExprConstructor params (ArgAdt typeKey formals) _ key) -> do
+      typeArgs <- case (formals, expected) of
+        ([], _) -> pure []
+        (_, Just (ArgAdt want ts)) | typeKey == want, length ts == length formals -> pure ts
+        _ -> unresolvedType
+      fields <- maybe unresolvedType pure (traverse (instantiateArgType typeArgs) (prPositional params))
+      VPublicAdt typeKey typeArgs key <$> callArgs (params {prPositional = fields})
+    Just ExprConstructor {} -> unresolvedType
+    Nothing -> do
+      traverse_ (evalExpr env) args
+      case Map.lookup name (fnOthers fns) of
+        Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
+        Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
+  where
+    unresolvedType :: Eval a
+    unresolvedType = err "G02121" le (qualified <> " の型引数を決める具体的な期待型がありません")
+    callArgs params = do
+      let argumentTypes = map Just (prPositional params) <> repeat (prVarargs params)
+      values <- sequence (zipWith (evalExpected env) argumentTypes args)
+      either (Left . argErrorDiagnostic (locSpan le) qualified) Right (positionalValues params values)
 
 {- | A reference to a variable of an @import the evaluation does not
 resolve, outside a project (root ADR 0455): G02281 (root ADR 0461).

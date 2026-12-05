@@ -1,5 +1,7 @@
 module Golem.Eval.Value
   ( Value (..),
+    ArgType (..),
+    argTypeText,
     Content (..),
     BuiltinChoice (..),
     KentenShape (..),
@@ -35,6 +37,34 @@ import Golem.Project.Manifest (ProjectVar (..))
 import Golem.Syntax.OpenType (isFeatureTag, parseFeature)
 import Numeric.Natural (Natural)
 
+-- | The types shared across the .gm and Emet expression boundary.
+data ArgType
+  = ArgNat
+  | ArgInt
+  | ArgRat
+  | ArgString
+  | ArgSymbol
+  | ArgBool
+  | ArgList !ArgType
+  | ArgAdt !Text ![ArgType]
+  | ArgTypeVar !Int
+  deriving stock (Eq, Show)
+
+-- | A type as .emet writes it, for the messages.
+argTypeText :: ArgType -> Text
+argTypeText = \case
+  ArgNat -> "Nat"
+  ArgInt -> "Int"
+  ArgRat -> "Rat"
+  ArgString -> "String"
+  ArgSymbol -> "Symbol"
+  ArgBool -> "Bool"
+  ArgAdt key ts -> T.unwords (key : map (paren . argTypeText) ts)
+  ArgTypeVar n -> T.pack (show n)
+  ArgList t -> "List " <> paren (argTypeText t)
+  where
+    paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
+
 {- | Values of the expression language. The three number types are
 natural numbers, integers and rationals (docs/adr ADR 0101); the type of
 a value is decided by the expression, not by the value, so 'VInt' and
@@ -48,7 +78,7 @@ data Value
   | VString !Text
   | VSymbol !Text
   | VChoice !BuiltinChoice
-  | VPublicAdt !Text !Text ![Value]
+  | VPublicAdt !Text ![ArgType] !Text ![Value]
   | VBool !Bool
   | VNil
   | VArray ![Value]
@@ -169,7 +199,7 @@ typeName = \case
   VChoice (KentenChoice _) -> "Kenten"
   VChoice (FontTagChoice _) -> "FontTag"
   VChoice (FeatureChoice _) -> "Feature"
-  VPublicAdt typeKey _ _ -> typeKey
+  VPublicAdt typeKey typeArgs _ _ -> argTypeText (ArgAdt typeKey typeArgs)
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"

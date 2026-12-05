@@ -32,6 +32,7 @@ exportTests =
       varargsTests,
       fnTests,
       monomorphicConstructorTest,
+      expectedConstructorTest,
       kindTests
     ]
 
@@ -52,10 +53,38 @@ monomorphicConstructorTest =
           other -> error (show other)
     run imported "a.unwrap(a.Wrap(\"one\"))" @?= Right (VString "one")
     run imported "a.unwrap(a.duplicate(a.Wrap(\"round trip\")))" @?= Right (VString "round trip")
-    run imported "a.make(\"made in Emet\")" @?= Right (VPublicAdt "a.emet#Wrapped" "a.emet#Wrapped\tWrap" [VString "made in Emet"])
+    run imported "a.make(\"made in Emet\")" @?= Right (VPublicAdt "a.emet#Wrapped" [] "a.emet#Wrapped\tWrap" [VString "made in Emet"])
     run imported "a.Wrap(\"one\") == b.Wrap(\"one\")" @?= Right (VBool False)
     either (Just . diagCode) (const Nothing) (run imported "a.unwrap(b.Wrap(\"one\"))") @?= Just (DiagnosticCode "G02121")
     either (Just . diagCode) (const Nothing) (run empty "a.Wrap(\"one\")") @?= Just (DiagnosticCode "G02002")
+
+expectedConstructorTest :: TestTree
+expectedConstructorTest =
+  testCase "root ADR 0583 I1, A1: a public constructor takes concrete type arguments from the caller" $ do
+    let lib =
+          T.unlines
+            [ "pub data Box a = Box a",
+              "pub fn readInt :: Box Int -> Int",
+              "readInt (Box value) = value",
+              "pub fn readText :: Box String -> String",
+              "readText (Box value) = value",
+              "pub fn makeText :: String -> Box String",
+              "makeText value = Box value"
+            ]
+    program <- case load lib of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let empty = plainEnv Map.empty Map.empty
+        imported = empty {envFunctions = Map.singleton "lib" (Loaded (functionNamespaces noHandlers program Map.! "main.emet"))}
+        run source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> evalExpr imported expr
+          other -> error (show other)
+        code = either (Just . diagCode) (const Nothing)
+    run "lib.readInt(lib.Box(7))" @?= Right (VInt 7)
+    run "lib.readText(lib.Box(\"seven\"))" @?= Right (VString "seven")
+    code (run "lib.readInt(lib.Box(\"seven\"))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.readInt(lib.makeText(\"seven\"))") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.Box(7)") @?= Just (DiagnosticCode "G02121")
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]

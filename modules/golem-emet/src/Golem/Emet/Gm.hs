@@ -16,7 +16,7 @@ module Golem.Emet.Gm
   )
 where
 
-import Control.Monad (guard)
+import Control.Monad (guard, (>=>))
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (ConInfo (..), ModInfo (..), conKey, gmAdtTypes, gmType, tDrawing)
+import Golem.Emet.Check (ConInfo (..), ModInfo (..), conKey, gmAdtTypes, gmFieldType, gmType, tDrawing)
 import Golem.Emet.IR
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
@@ -55,8 +55,9 @@ functionNamespaces hs p =
     constructorFunction c = do
       let typeKey = ciTypeKey c
           key = conKey c
-      fields <- traverse (gmType adts) (ciArgs c)
-      pure (ExprFunction (Params fields Nothing []) (ArgAdt typeKey) (ciName c) (\values _ -> Right (VPublicAdt typeKey key values)))
+      fields <- traverse (gmFieldType adts (ciParams c)) (ciArgs c)
+      let typeParams = map ArgTypeVar [0 .. ciParams c - 1]
+      pure (ExprConstructor (Params fields Nothing []) (ArgAdt typeKey typeParams) (ciName c) key)
 
 -- | What a function takes from .gm.
 paramsOf :: Export -> Params
@@ -70,7 +71,7 @@ paramsOf e =
 toResult :: Value -> Result
 toResult = \case
   VArray xs -> RList (map toResult xs)
-  VPublicAdt _ key fields -> RCon key (map toResult fields)
+  VPublicAdt _ _ key fields -> RCon key (map toResult fields)
   v -> RPrim v
 
 -- | A value of .emet a pub fn returns as one of .gm.
@@ -79,11 +80,11 @@ fromResult constructors = readValue
   where
     adts = Set.fromList (map ciTypeKey (Map.elems constructors))
     readValue (ArgList t) (RList xs) = VArray <$> traverse (readValue t) xs
-    readValue (ArgAdt typeKey) (RCon key fields) = do
+    readValue (ArgAdt typeKey typeArgs) (RCon key fields) = do
       c <- Map.lookup key constructors
-      guard (ciTypeKey c == typeKey && length (ciArgs c) == length fields)
-      types <- traverse (gmType adts) (ciArgs c)
-      VPublicAdt typeKey key <$> sequence (zipWith readValue types fields)
+      guard (ciTypeKey c == typeKey && ciParams c == length typeArgs && length (ciArgs c) == length fields)
+      types <- traverse (gmFieldType adts (ciParams c) >=> instantiateArgType typeArgs) (ciArgs c)
+      VPublicAdt typeKey typeArgs key <$> sequence (zipWith readValue types fields)
     readValue t (RPrim v) = fitValue t v
     readValue _ _ = Nothing
 

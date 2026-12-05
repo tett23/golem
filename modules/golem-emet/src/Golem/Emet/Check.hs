@@ -37,6 +37,7 @@ module Golem.Emet.Check
     tDrawing,
     gmName,
     gmType,
+    gmFieldType,
     gmAdtTypes,
     conKey,
   )
@@ -1268,16 +1269,16 @@ conKey :: ConInfo -> Text
 conKey ci = ciTypeKey ci <> "\t" <> ciName ci
 
 {- | The runtime carries nominal identity for user-defined public
-monomorphic constructors. Built-in IR constructors retain their tags.
+constructors. Built-in IR constructors retain their tags.
 -}
 runtimeConKey :: ConInfo -> Text
 runtimeConKey c
-  | publicMonomorphic c = conKey c
+  | publicDataConstructor c = conKey c
   | otherwise = ciName c
 
-publicMonomorphic :: ConInfo -> Bool
-publicMonomorphic c =
-  ciPub c && ciParams c == 0 && "#" `T.isInfixOf` ciTypeKey c && not ("<builtin>/" `T.isPrefixOf` ciTypeKey c)
+publicDataConstructor :: ConInfo -> Bool
+publicDataConstructor c =
+  ciPub c && "#" `T.isInfixOf` ciTypeKey c && not ("<builtin>/" `T.isPrefixOf` ciTypeKey c)
 
 -- * Equations and the rules of patterns
 
@@ -1595,26 +1596,30 @@ tyArrows = \case
 
 -- | A type .gm passes and a pub fn returns (docs/adr/0162).
 gmType :: Set Text -> Ty -> Maybe ArgType
-gmType adts = \case
+gmType adts = gmFieldType adts 0
+
+gmFieldType :: Set Text -> Int -> Ty -> Maybe ArgType
+gmFieldType adts arity = \case
   TC "Nat" [] -> Just ArgNat
   TC "Int" [] -> Just ArgInt
   TC "Rat" [] -> Just ArgRat
   TC "String" [] -> Just ArgString
   TC "Symbol" [] -> Just ArgSymbol
   TC "Bool" [] -> Just ArgBool
-  TC "List" [t] -> ArgList <$> gmType adts t
-  TC key [] | Set.member key adts -> Just (ArgAdt key)
+  TC "List" [t] -> ArgList <$> gmFieldType adts arity t
+  TC key args | Set.member key adts -> ArgAdt key <$> traverse (gmFieldType adts arity) args
+  TG n | n >= 0 && n < arity -> Just (ArgTypeVar n)
   _ -> Nothing
 
-{- | Keep public monomorphic ADTs whose fields can all cross the .gm
+{- | Keep public ADTs whose fields can all cross the .gm
 boundary. Iterating to a fixed point also handles recursive declarations.
 -}
 gmAdtTypes :: [ConInfo] -> Set Text
 gmAdtTypes constructors = narrow (Map.keysSet candidates)
   where
-    candidates = Map.fromListWith (<>) [(ciTypeKey c, ciArgs c) | c <- constructors, publicMonomorphic c]
+    candidates = Map.fromListWith (<>) [(ciTypeKey c, [(ciParams c, ciArgs c)]) | c <- constructors, publicDataConstructor c]
     narrow types =
-      let next = Map.keysSet (Map.filter (all (isJust . gmType types)) candidates)
+      let next = Map.keysSet (Map.filter (all (\(arity, fields) -> all (isJust . gmFieldType types arity) fields)) candidates)
        in if next == types then types else narrow next
 
 -- | An argument as written, with its type.

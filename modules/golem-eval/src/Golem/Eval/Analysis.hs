@@ -28,6 +28,7 @@ data StaticType
   | SFontTag
   | SFeature
   | SAdt !Name
+  | SUnknown
   | SBool
   | SNil
   | SArray
@@ -54,7 +55,8 @@ argStatic = \case
   ArgString -> SString
   ArgSymbol -> SSymbol
   ArgBool -> SBool
-  ArgAdt key -> SAdt key
+  ArgAdt key _ -> SAdt key
+  ArgTypeVar _ -> SUnknown
   ArgList _ -> SArray
 
 -- | The type of a value: the constructor of a number.
@@ -68,7 +70,7 @@ valueType = \case
   VChoice (KentenChoice _) -> SKenten
   VChoice (FontTagChoice _) -> SFontTag
   VChoice (FeatureChoice _) -> SFeature
-  VPublicAdt key _ _ -> SAdt key
+  VPublicAdt key _ _ _ -> SAdt key
   VBool _ -> SBool
   VNil -> SNil
   VArray _ -> SArray

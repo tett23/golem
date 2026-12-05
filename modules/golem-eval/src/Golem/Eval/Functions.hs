@@ -30,6 +30,7 @@ module Golem.Eval.Functions
     argErrorDiagnostic,
     positionalValues,
     fitValue,
+    instantiateArgType,
   )
 where
 
@@ -44,24 +45,6 @@ import Golem.Doc.Drawing (DeclaredDrawing)
 import Golem.Doc.IR (Block, Inline)
 import Golem.Eval.Value
 import Golem.Syntax
-
--- | The type of a value .gm passes to a function, and of a value a @pub fn@ returns.
-data ArgType = ArgNat | ArgInt | ArgRat | ArgString | ArgSymbol | ArgBool | ArgList !ArgType | ArgAdt !Text
-  deriving stock (Eq, Show)
-
--- | A type as .emet writes it, for the messages.
-argTypeText :: ArgType -> Text
-argTypeText = \case
-  ArgNat -> "Nat"
-  ArgInt -> "Int"
-  ArgRat -> "Rat"
-  ArgString -> "String"
-  ArgSymbol -> "Symbol"
-  ArgBool -> "Bool"
-  ArgAdt key -> key
-  ArgList t -> "List " <> paren (argTypeText t)
-  where
-    paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
 
 -- | A keyword argument of a command: its name in .gm, its type and the value when it is left out.
 data KeywordParam = KeywordParam
@@ -143,12 +126,19 @@ runBlockWithBudget budget fun values blocks at = case fun of
   DrawingBlockFunction {} -> (Left [diagnostic "E06104" Error at "レイアウト図版はこの位置で使えません"], 0)
 
 -- | A function of the expression context (@pub fn@) and the type of what it returns.
-data ExprFunction = ExprFunction
-  { efParams :: !Params,
-    efResult :: !ArgType,
-    efSignature :: !Text,
-    efCall :: [Value] -> SrcSpan -> Either Diagnostic Value
-  }
+data ExprFunction
+  = ExprFunction
+      { efParams :: !Params,
+        efResult :: !ArgType,
+        efSignature :: !Text,
+        efCall :: [Value] -> SrcSpan -> Either Diagnostic Value
+      }
+  | ExprConstructor
+      { efParams :: !Params,
+        efResult :: !ArgType,
+        efSignature :: !Text,
+        efConstructorKey :: !Text
+      }
 
 {- | What one .emet gives .gm. @fnOthers@ are the names of the functions
 that the expression context cannot call, with why, for G02002.
@@ -255,5 +245,16 @@ fitValue t v = case (t, v) of
   (ArgBool, VString "true") -> Just (VBool True)
   (ArgBool, VString "false") -> Just (VBool False)
   (ArgList e, VArray xs) -> VArray <$> traverse (fitValue e) xs
-  (ArgAdt expected, VPublicAdt actual _ _) | expected == actual -> Just v
+  (ArgAdt expected args, VPublicAdt actual actualArgs _ _) | expected == actual && args == actualArgs -> Just v
   _ -> Nothing
+
+-- | Substitute the type arguments chosen at a constructor call.
+instantiateArgType :: [ArgType] -> ArgType -> Maybe ArgType
+instantiateArgType args = go
+  where
+    go (ArgTypeVar n) = case drop n args of
+      chosen : _ | n >= 0 -> Just chosen
+      _ -> Nothing
+    go (ArgList ty) = ArgList <$> go ty
+    go (ArgAdt key ts) = ArgAdt key <$> traverse go ts
+    go other = Just other
