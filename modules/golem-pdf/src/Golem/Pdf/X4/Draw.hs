@@ -4,8 +4,9 @@ module Golem.Pdf.X4.Draw (drawings) where
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Either (lefts)
 import Data.IntMap.Lazy qualified as IntMap
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
@@ -231,7 +232,7 @@ drawings objects get intent = concatMap visitPage
 
     paint path loc context = checkSpace path Set.empty 0 loc (fromMaybe (ODict []) (resolved context))
     checkSpace path seen depth loc resources raw overprinting
-      | depth >= (128 :: Int) || Set.member (Left (objectNumber raw)) seen && objectNumber raw /= Nothing =
+      | depth >= (128 :: Int) || Set.member (Left (objectNumber raw)) seen && isJust (objectNumber raw) =
           [cannotColor loc "色空間の参照が循環しているか、深すぎます"]
       | otherwise =
           case get raw of
@@ -320,7 +321,7 @@ drawings objects get intent = concatMap visitPage
             let programs = [get program | desc <- maybe [] pure descriptor, key <- ["FontFile", "FontFile2", "FontFile3"], Just program <- [field key desc]]
              in if any presentProgram programs
                   then []
-                  else case [reason | Left reason <- programs] of
+                  else case lefts programs of
                     [] -> [issue "6.5.1" "font-not-embedded" "フォントの埋め込み" at fontName]
                     failures -> map skip failures
           where
@@ -357,7 +358,7 @@ drawings objects get intent = concatMap visitPage
                       enumerate (_, acc) (OInt n) = (n, acc)
                       enumerate (n, acc) (OName glyph) = (n + 1, (n, glyph) : acc)
                       enumerate state _ = state
-                   in [bad | any (\code -> lookup (toInteger code) defs == Just ".notdef") (concatMap BS.unpack pieces)]
+                   in [bad | any (BS.any (\code -> lookup (toInteger code) defs == Just ".notdef")) pieces]
             _ -> [skip "単純フォントのグリフ名を検査できません"]
 
 validName :: Obj -> Bool

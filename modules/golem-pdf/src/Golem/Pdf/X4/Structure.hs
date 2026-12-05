@@ -12,6 +12,7 @@ module Golem.Pdf.X4.Structure
 where
 
 import Control.Applicative ((<|>))
+import Control.Monad (guard)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Maybe (fromMaybe, isNothing, mapMaybe)
 import Data.Set qualified as Set
@@ -121,7 +122,7 @@ annotationAppearances get p = do
   raw <- annotations
   Right annot <- [get raw]
   Just subtype <- [nameAt get "Subtype" annot]
-  if subtype `elem` ["PrinterMark", "TrapNet"] then pure () else []
+  guard (subtype `elem` ["PrinterMark", "TrapNet"])
   Right appearance <- [get =<< maybe (Left "") Right (field "AP" annot)]
   Just normal <- [field "N" appearance]
   case get normal of
@@ -268,8 +269,8 @@ graphicsRestrictions get loc obj =
         Left reason -> [unchecked "6.13" "halftone-type" "ハーフトーン" loc reason]
     blend =
       [ issue "6.20" "blend-mode" "ブレンドモード" loc "PDF Reference で定義されていないブレンドモードです"
-      | Just raw <- [field "BM" obj],
-        let acceptable r = either (const False) (maybe False (`elem` blendModes) . name) (get r),
+      | let acceptable r = either (const False) (maybe False (`elem` blendModes) . name) (get r),
+        Just raw <- [field "BM" obj],
         not (case get raw of Right (OArr modes) -> not (null modes) && all acceptable modes; _ -> acceptable raw)
       ]
     blendModes = ["Normal", "Compatible", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight", "Difference", "Exclusion", "Hue", "Saturation", "Color", "Luminosity"]

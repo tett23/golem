@@ -10,7 +10,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isSpace)
 import Data.List (isInfixOf, isSuffixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (mapMaybe)
+import Data.Maybe (isJust, mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
@@ -328,7 +328,7 @@ taggedPdfTests =
                p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
                let problems = [diagFacts d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"]
                assertBool (show problems) $
-                 any (\facts -> lookup "iso-clause" facts == Just (FactText "6.4.2.1") && lookup "pdf-object" facts /= Nothing) problems
+                 any (\facts -> lookup "iso-clause" facts == Just (FactText "6.4.2.1") && isJust (lookup "pdf-object" facts)) problems
          ]
 
 {- | The G07107 of a structure tree broken by a function and the leaves

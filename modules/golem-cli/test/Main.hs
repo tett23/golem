@@ -766,7 +766,7 @@ noticeTests =
 
 -- ------------------------------------------------------------------ golem preflight (golem-cli ADR 0006)
 
--- | A Latin book with a real font, 3mm of bleed and an output intent, so that print passes.
+-- | A Latin book with a real font, 3mm of bleed and a synthetic output intent.
 preflightProject :: String -> [(FilePath, String)]
 preflightProject body =
   [ ("manifest.toml", T.unpack (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]})),
@@ -801,7 +801,7 @@ preflightTests =
   testGroup
     "golem preflight (golem-cli ADR 0006)"
     [ testCase "no error: 0, and the summary names the PDF built with --profile prod" $ do
-        (code, _, err, built) <- golemPreflight (preflightProject "Body text.\n") ["preflight"]
+        (code, _, err, built) <- golemPreflight (withPdfXOff "" "Body text.\n") ["preflight"]
         assertEqual err ExitSuccess code
         let summary = last (lines err)
         assertBool summary ("プリフライト（" `isPrefixOf` summary)
@@ -810,15 +810,49 @@ preflightTests =
         pdf <- built ""
         digest @?= sha256Hex (BL.toStrict pdf),
       testCase "warnings only: 0" $ do
-        (code, _, err, _) <- golemPreflight (("preflight.toml", "[bleed-size]\nseverity = \"warning\"\nmin = \"5mm\"\n") : preflightProject "Body text.\n") ["preflight"]
+        (code, _, err, _) <- golemPreflight (withPdfXOff "[bleed-size]\nseverity = \"warning\"\nmin = \"5mm\"\n" "Body text.\n") ["preflight"]
         assertEqual err ExitSuccess code
         assertBool err ("warning[G09010]" `isInfixOf` err),
       testCase "ADR 0325: preflight reports one error for a missing glyph" $ do
-        (code, _, err, _) <- golemPreflight (preflightProject "Body \xE000 text.\n") ["preflight"]
+        (code, _, err, _) <- golemPreflight (withPdfXOff "" "Body \xE000 text.\n") ["preflight"]
         assertEqual err (ExitFailure 1) code
         assertBool err ("error[G09002]" `isInfixOf` err)
         assertBool err (not ("G08100" `isInfixOf` err))
         assertBool err ("エラー 1、警告 0" `isInfixOf` err),
+      testCase "golem-pdf ADR 0016 A3: PDF/X-4 diagnostics through golem preflight" $ do
+        let body = "Body text.\n"
+            args = ["preflight", "--format", "json"]
+            fromDiagnostic = J.withObject "diagnostic" $ \d -> do
+              code <- d J..: "code"
+              severity <- d J..: "severity"
+              facts <- d J..:? "facts" J..!= J.object []
+              J.withObject
+                "facts"
+                ( \f -> do
+                    clause <- f J..:? "iso-clause"
+                    rule <- f J..:? "rule"
+                    verification <- f J..:? "verification"
+                    object <- f J..:? "pdf-object"
+                    pages <- f J..:? "pdf-pages"
+                    pure (code :: T.Text, severity :: T.Text, clause :: Maybe T.Text, rule :: Maybe T.Text, verification :: Maybe T.Text, object :: Maybe Int, pages :: Maybe [Int])
+                )
+                facts
+        (failure, _, violations, _) <- golemPreflight (preflightProject "Body \xE000 text.\n") args
+        assertEqual violations (ExitFailure 1) failure
+        let parsed = J.eitherDecodeStrict' (TE.encodeUtf8 (T.pack violations)) >>= parseEither (mapM fromDiagnostic)
+        case parsed of
+          Left problem -> assertFailure (problem <> "\n" <> violations)
+          Right findings -> do
+            let matching = [(clause, rule, page) | ("G09014", "error", Just clause, Just rule, Just "violation", Just object, page) <- findings, object > 0]
+            assertBool violations (("6.4.2.1", "output-condition-info", Nothing) `elem` matching)
+            assertBool violations (("6.5.2", "glyph-notdef", Just [1]) `elem` matching)
+        let warnings = ("preflight.toml", "[pdf-x]\nseverity = \"warning\"\n") : preflightProject body
+        (success, _, warning, _) <- golemPreflight warnings ["preflight"]
+        assertEqual warning ExitSuccess success
+        assertBool warning ("warning[G09014]" `isInfixOf` warning)
+        (off, _, disabled, _) <- golemPreflight (withPdfXOff "" body) args
+        assertEqual disabled ExitSuccess off
+        assertBool disabled (not ("G09014" `isInfixOf` disabled)),
       testCase "golem build: G08100 is a warning in dev and an error without the PDF in prod (docs/adr 0081)" $ do
         (code, _, err, prodPdf) <- golemPreflight (preflightProject "Body \xE000 text.\n") ["build", "--target", "pdf", "--format", "json"]
         assertEqual err ExitSuccess code
@@ -857,6 +891,11 @@ preflightTests =
         assertEqual err'' (ExitFailure 1) code''
         assertBool err'' ("error[G09101]" `isInfixOf` err'')
     ]
+
+-- | Isolate the unrelated checks from the synthetic output intent.
+withPdfXOff :: String -> String -> [(FilePath, String)]
+withPdfXOff config body =
+  ("preflight.toml", "[pdf-x]\nseverity = \"off\"\n" <> config) : preflightProject body
 
 -- | Lower-case hexadecimal SHA-256.
 sha256Hex :: BS.ByteString -> String

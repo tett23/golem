@@ -38,7 +38,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Monad (ap, foldM, guard, unless, when)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap, first)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -888,7 +888,7 @@ inspectionObject = \case
   VRef k -> ORef (if k > 0 && toInteger k <= toInteger (maxBound :: Int) then fromIntegral k else 0)
   VStream kv bytes -> OStream (values kv) bytes
   where
-    values = map (\(k, v) -> (nameText k, inspectionObject v))
+    values = map (bimap nameText inspectionObject)
 
 -- ------------------------------------------------------------------ decoding
 

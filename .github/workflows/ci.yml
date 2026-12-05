@@ -606,7 +606,8 @@ jobs:
         if: matrix.artifacts
         env:
           GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
-        run: GOLEM_X4_CI_DIR="$PWD/conformance-pdfs" cabal test golem-pdf-test --test-options='-p "ADR 0016 A2"'
+          TASTY_PATTERN: "ADR 0016 A2"
+        run: GOLEM_X4_CI_DIR="$PWD/conformance-pdfs" cabal test golem-pdf-test
       - name: Upload the PDFs that declare PDF/A-2a and PDF/UA-1
         if: matrix.artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

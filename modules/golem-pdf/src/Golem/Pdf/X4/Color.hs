@@ -13,7 +13,7 @@ import Crypto.Hash.MD5 qualified as MD5
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Either (isRight)
-import Data.Maybe (isNothing)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Pdf.Import (decodeImportedStream, importErrorText, maxDecodedBytes, maxNesting)
 import Golem.Pdf.Object
@@ -162,4 +162,4 @@ profileMatches :: Profile -> Profile -> Bool
 profileMatches a b =
   profileSpace a == "DeviceCMYK"
     && profileSpace b == "DeviceCMYK"
-    && ((not (isNothing (profileRef a)) && profileRef a == profileRef b) || profileId a == profileId b)
+    && ((isJust (profileRef a) && profileRef a == profileRef b) || profileId a == profileId b)
