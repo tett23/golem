@@ -402,10 +402,12 @@ noteRefs e = do
       A.ERange a b -> callsOf a <> callsOf b
       _ -> []
     nsRefsOf (A.Located _ x) = case x of
+      A.EVar ["Kenten", name] | Just _ <- kentenConstructor name -> Map.empty
       A.EVar (ns : n : _) -> Map.singleton ns (Set.singleton n)
       A.EArray xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EHash kvs -> Map.unionsWith Set.union (map (nsRefsOf . snd) kvs)
       -- a function of a .emet uses its namespace (docs/adr/0162)
+      A.ECall "FontTag.Tag" xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.ECall f xs | Just (ns, n) <- splitNamespace f -> Map.unionsWith Set.union (Map.singleton ns (Set.singleton n) : map nsRefsOf xs)
       A.ECall _ xs -> Map.unionsWith Set.union (map nsRefsOf xs)
       A.EUnary _ a -> nsRefsOf a
@@ -659,6 +661,8 @@ staticInlineValueDiagnostics ctx sp command args slots =
             CharacterStyleName -> written >>= writtenSymbolReference
             _ -> written >>= nameArg
        in pure (maybeToList (reference >>= inlineNameDiagnostic ctx sp rule))
+    Just (KeywordName key KentenShapeName) ->
+      pure [d | Just argument <- [keywordAt key args], Just result <- [writtenKenten sp (A.locValue argument)], Left d <- [result]]
     Just (KeywordName key rule) ->
       pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
@@ -760,12 +764,17 @@ builtinWith ctx inHeading sp b args slots = do
     BItalic -> oneSlot (pure . pure . CharStyle sp "italic")
     -- [code: ...] is [style code: ...] (golem-driver ADR 0017)
     BCode -> oneSlot (pure . pure . CharStyle sp "code")
-    BKenten -> do
-      let shape = argText <$> lookup "shape" kw
-      case shape >>= builtinNameValueDiagnostic ctx sp b of
-        Just d -> report d >> pure []
-        -- without a shape, the default of style.toml (golem-driver ADR 0019)
-        _ -> oneSlot (pure . pure . Kenten sp (Just (fromMaybe (ctxDefaultKenten ctx) shape)))
+    BKenten -> case keywordAt "shape" args of
+      Nothing -> oneSlot (pure . pure . Kenten sp (Just (ctxDefaultKenten ctx)))
+      Just argument -> do
+        shape <- case writtenKenten sp (A.locValue argument) of
+          Just result -> pure result
+          Nothing -> do
+            value <- plainArgValue ctx sp argument
+            pure (value >>= kentenFromValue sp (A.locSpan argument))
+        case shape of
+          Left d -> report d >> pure []
+          Right constructor -> oneSlot (pure . pure . Kenten sp (Just (kentenShapeWire constructor)))
     BColor -> namedStyle withKnownName Color "G02017" "color にはスウォッチの名前を一つ書きます"
     BStyle -> namedStyle withKnownName CharStyle "G02018" "style には文字スタイルの名前を一つ書きます"
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
@@ -841,12 +850,14 @@ builtinWith ctx inHeading sp b args slots = do
     namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
       [argument] -> case nameArg (A.locValue argument) of
         Just name -> withKnownName name (constructor sp name)
-        Nothing -> plainArgValue ctx sp argument >>= \case
-          Right (VSymbol name) -> withKnownName name (constructor sp name)
-          Left d -> report d >> pure []
-          _ -> invalidName
+        Nothing ->
+          plainArgValue ctx sp argument >>= \case
+            Right (VSymbol name) -> withKnownName name (constructor sp name)
+            Left d -> report d >> pure []
+            _ -> invalidName
       _ -> invalidName
-      where invalidName = err code sp message >> pure []
+      where
+        invalidName = err code sp message >> pure []
     font = case builtinSlotDiagnostic sp b args (length slots) of
       Just d -> report d >> pure []
       Nothing -> do
@@ -945,6 +956,28 @@ builtinInlineKeywordSignature = \case
   BFill -> Nothing -- G02301
   BDistribute -> Nothing -- G02302
   b -> Just (inlineSignature b)
+
+-- The argument position expects a Kenten value. A quoted spelling is
+-- always a legacy name, even when it contains the built-in namespace.
+writtenKenten :: SrcSpan -> A.ArgValue -> Maybe (Either Diagnostic KentenShape)
+writtenKenten sp = \case
+  A.Word name
+    | Just constructor <- T.stripPrefix "Kenten." name ->
+        Just (maybe (Left (unknownKenten sp name)) Right (kentenConstructor constructor))
+  A.Word name -> Just (legacy name)
+  A.StringLit name -> Just (legacy name)
+  _ -> Nothing
+  where
+    legacy name = maybe (Left (unknownKenten sp name)) Right (legacyKentenShape name)
+
+unknownKenten :: SrcSpan -> Text -> Diagnostic
+unknownKenten sp name = diagnostic "G02039" Error sp ("未知の圏点の形です: " <> name)
+
+kentenFromValue :: SrcSpan -> SrcSpan -> Value -> Either Diagnostic KentenShape
+kentenFromValue sp argument = \case
+  VChoice (KentenChoice shape) -> Right shape
+  VString name -> maybe (Left (unknownKenten sp name)) Right (legacyKentenShape name)
+  other -> Left (diagnostic "G02039" Error argument ("shape には Kenten の構築子を渡します。渡された型は " <> typeName other <> " です"))
 
 isFontControl :: BuiltinInline -> Bool
 isFontControl b = b `elem` [BIvs, BCid, BOtFeatures, BFontAxes]

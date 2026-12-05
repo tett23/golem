@@ -40,6 +40,7 @@ import Golem.Eval.Number
 import Golem.Eval.Value
 import Golem.Parser.AST
 import Golem.Syntax
+import Golem.Syntax.OpenType (isFeatureTag)
 
 data Env = Env
   { envVars :: !(Map Name Value),
@@ -67,6 +68,7 @@ splitNamespace f = case T.breakOn "." f of
 -- | Whether an expression calls a function of a .emet.
 callsFunction :: Located Expr -> Bool
 callsFunction (Located _ e) = case e of
+  ECall "FontTag.Tag" xs -> any callsFunction xs
   ECall f xs -> isJust (splitNamespace f) || any callsFunction xs
   EArray xs -> any callsFunction xs
   EHash kvs -> any (callsFunction . snd) kvs
@@ -118,6 +120,7 @@ builtinExpressionNames = ["pi", "e", "sqrt", "floor", "ceil", "round", "fixed", 
 -- | Names referenced by an expression (first segment of each variable).
 freeNames :: Located Expr -> [Name]
 freeNames (Located _ e) = case e of
+  EVar ["Kenten", name] | Just _ <- kentenConstructor name -> []
   EVar (n : _) -> [n]
   EArray xs -> concatMap freeNames xs
   EHash kvs -> concatMap (freeNames . snd) kvs
@@ -145,6 +148,7 @@ evalExpr env le@(Located _ e) = case e of
       | n == "pi" -> pure (VRat piValue)
       | n == "e" -> pure (VRat eValue)
       | otherwise -> err "G02002" le ("未定義の名前 " <> n <> " です")
+  EVar ["Kenten", name] | Just shape <- kentenConstructor name -> pure (VChoice (KentenChoice shape))
   EVar (ns : rest) | Set.member ns (envUnresolvedNamespaces env) -> unresolved le (T.intercalate "." (ns : rest))
   EVar (ns : rest) -> case Map.lookup ns (envNamespaces env) of
     Nothing -> err "G02002" le ("未定義の名前空間 " <> ns <> " です")
@@ -158,6 +162,11 @@ evalExpr env le@(Located _ e) = case e of
     x <- evalExpr env a
     y <- evalExpr env b
     binary le op x y
+  ECall "FontTag.Tag" args -> do
+    vs <- traverse (evalExpr env) args
+    case vs of
+      [VString tag] | isFeatureTag tag -> pure (VChoice (FontTagChoice tag))
+      _ -> typeErr le "FontTag.Tag には英数字 4 文字のタグを一つ渡します"
   ECall f args | Just (ns, name) <- splitNamespace f -> do
     vs <- traverse (evalExpr env) args
     callFunction env le ns name vs

@@ -1,6 +1,11 @@
 module Golem.Eval.Value
   ( Value (..),
     Content (..),
+    BuiltinChoice (..),
+    KentenShape (..),
+    kentenConstructor,
+    legacyKentenShape,
+    kentenShapeWire,
     PluginArg (..),
     pluginArgValue,
     NumType (..),
@@ -35,6 +40,7 @@ data Value
   | VRat !Rational
   | VString !Text
   | VSymbol !Text
+  | VChoice !BuiltinChoice
   | VBool !Bool
   | VNil
   | VArray ![Value]
@@ -43,6 +49,48 @@ data Value
     VRange !Integer !Integer
   | VContent !Content
   deriving stock (Eq, Show)
+
+-- | Built-in values retain the expected type and constructor (root ADR 0583).
+data BuiltinChoice
+  = KentenChoice !KentenShape
+  | FontTagChoice !Text
+  deriving stock (Eq, Show)
+
+data KentenShape
+  = Sesame
+  | OpenSesame
+  | Dot
+  | OpenDot
+  | Circle
+  | OpenCircle
+  | DoubleCircle
+  | OpenDoubleCircle
+  | Triangle
+  | OpenTriangle
+  deriving stock (Bounded, Enum, Eq, Show)
+
+kentenChoices :: [KentenShape]
+kentenChoices = [minBound .. maxBound]
+
+kentenConstructor :: Text -> Maybe KentenShape
+kentenConstructor name = lookup name [(T.pack (show constructor), constructor) | constructor <- kentenChoices]
+
+legacyKentenShape :: Text -> Maybe KentenShape
+legacyKentenShape name = lookup name [(kentenShapeWire constructor, constructor) | constructor <- kentenChoices]
+
+-- | The semantic IR retains its existing vocabulary and CBOR representation.
+kentenShapeWire :: KentenShape -> Text
+kentenShapeWire = \case
+  Sesame -> "sesame"
+  OpenSesame -> "open-sesame"
+  Dot -> "dot"
+  OpenDot -> "open-dot"
+  Circle -> "circle"
+  OpenCircle -> "open-circle"
+  DoubleCircle -> "double-circle"
+  OpenDoubleCircle -> "open-double-circle"
+  Triangle -> "triangle"
+  OpenTriangle -> "open-triangle"
 
 {- | Content ready to put in a frame (root ADR 0531). The paragraph
 blocks keep their source spans and language in the semantic IR.
@@ -77,6 +125,8 @@ typeName = \case
   VRat _ -> "有理数"
   VString _ -> "文字列"
   VSymbol _ -> "Symbol"
+  VChoice (KentenChoice _) -> "Kenten"
+  VChoice (FontTagChoice _) -> "FontTag"
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"
@@ -111,6 +161,8 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VRat q -> ERat q
   VString s -> EString s
   VSymbol s -> ESymbol s
+  VChoice (KentenChoice shape) -> EVar ["Kenten", T.pack (show shape)]
+  VChoice (FontTagChoice tag) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)

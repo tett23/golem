@@ -2151,6 +2151,14 @@ diagnosticTests =
       testCase "the four added kenten shapes (golem-driver ADR 0019)" $ do
         mapM_ (\sh -> errs ("[kenten shape=" <> sh <> ": a]\n") @?= []) ["double-circle", "open-double-circle", "triangle", "open-triangle"]
         kentenShapes @?= ["sesame", "open-sesame", "dot", "open-dot", "circle", "open-circle", "double-circle", "open-double-circle", "triangle", "open-triangle"],
+      testCase "root ADR 0583 I1, I3: Kenten constructors cross expressions and share the legacy IR" $ do
+        let shapes source = [shape | Paragraph _ xs <- body source, Kenten _ shape _ <- xs]
+            asLegacy shape = shapes ("[kenten shape=" <> shape <> ": text]\n")
+        shapes "[kenten shape=Kenten.OpenSesame: text]\n" @?= asLegacy "open-sesame"
+        shapes "@set shape = Kenten.OpenSesame\n\n[kenten shape=[= shape]: text]\n" @?= asLegacy "open-sesame"
+        shapes "[kenten shape=[= \"open-sesame\"]: text]\n" @?= asLegacy "open-sesame"
+        errs "[kenten shape=[= FontTag.Tag(\"salt\")]: text]\n" @?= ["G02039"]
+        errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
       testCase "G02039, G02040, G02041, G02043" $ do
         msgs "[kenten shape=star: a]\n" @?= [("G02039", "未知の圏点の形です: star")]
         msgs "[tcy: [strong: 12]]\n" @?= [("G02040", "縦中横の中身は地の文に限ります")]

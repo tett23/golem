@@ -24,6 +24,8 @@ data StaticType
   = SNum NumType
   | SString
   | SSymbol
+  | SKenten
+  | SFontTag
   | SBool
   | SNil
   | SArray
@@ -59,6 +61,8 @@ valueType = \case
   VRat _ -> SNum TRat
   VString _ -> SString
   VSymbol _ -> SSymbol
+  VChoice (KentenChoice _) -> SKenten
+  VChoice (FontTagChoice _) -> SFontTag
   VBool _ -> SBool
   VNil -> SNil
   VArray _ -> SArray
@@ -88,6 +92,7 @@ inferExpr env (Located _ e) = case e of
     Nothing
       | n `elem` ["pi", "e"] -> num TRat
       | otherwise -> Nothing
+  EVar ["Kenten", name] | Just _ <- kentenConstructor name -> Just SKenten
   EVar (ns : rest) -> Map.lookup ns (envNamespaces env) >>= \m -> member (VHash m) rest
   EVar [] -> Nothing
   EUnary Negate x -> numOf x >>= \t -> num (max TInt t)
@@ -105,6 +110,7 @@ inferExpr env (Located _ e) = case e of
         t <- numOf b
         num (f s t)
   -- a pub fn of a .emet returns the type of its signature (docs/adr/0162)
+  ECall "FontTag.Tag" _ -> Just SFontTag
   ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
     Just (Loaded fns) -> argStatic . efResult <$> Map.lookup name (fnExpr fns)
     _ -> Nothing
