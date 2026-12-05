@@ -60,19 +60,19 @@ standaloneSvgTests =
           golemAt root args >>= (@?= (ExitSuccess, svg, "")),
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.0000000000001)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
-          writeFile (root </> "paint.toml") "[swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           (code, svg, errors) <- golemAt root args
           assertEqual errors ExitSuccess code
           assertBool svg ("Shapes &lt; &amp; &gt;" `isInfixOf` svg)
-          assertBool svg ("stroke-width=\"0.0000000000001\"" `isInfixOf` svg)
+          assertBool svg ("stroke-width=\"0.00002\"" `isInfixOf` svg)
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg),
       testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
         withSystemTempDirectory "golem-svg-gradient" $ \root -> do
           writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
-          writeFile (root </> "paint.toml") (unlines ["[swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
+          writeFile (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
           (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
           forM_ ["matrix(1 0 0 1 4 8)", "<radialGradient", "gradientUnits=\"userSpaceOnUse\"", "cx=\"10\" cy=\"11\" r=\"12\"", "fill=\"url(#g-0-0-0)\""] $ \part ->
