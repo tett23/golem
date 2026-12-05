@@ -342,11 +342,20 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       EArray es -> concatMap expr es
       EHash kvs -> concatMap (expr . snd) kvs
       ECall "PathFill.Gradient" [name] -> symbolReference Gradients name <> expr name
-      ECall f es -> [(sp, OccFunction f) | called ExprSpace f sp] <> concatMap expr es
+      ECall f es -> [(callNameSpan sourceBytes sp f, OccFunction f) | called ExprSpace f sp] <> concatMap expr es
       EUnary _ a -> expr a
       EBinary _ a b -> expr a <> expr b
       ERange a b -> expr a <> expr b
       _ -> []
+
+-- | Top-level argument expressions may start at the opening @[=@.
+callNameSpan :: BS.ByteString -> SrcSpan -> Text -> SrcSpan
+callNameSpan bytes sp name =
+  let needle = TE.encodeUtf8 name
+      written = BS.take (spanLength sp) (BS.drop (spanStart sp) bytes)
+      (prefix, rest) = BS.breakSubstring needle written
+      start = spanStart sp + BS.length prefix
+   in if BS.null rest then sp else sp {spanStart = start, spanEnd = start + BS.length needle}
 
 -- ------------------------------------------------------------------ functions of .emet
 
@@ -1752,13 +1761,14 @@ constructorNamesAt prog path expected =
 expectedConstructors :: Workspace -> Source -> Int -> Maybe [Completion]
 expectedConstructors ws src off = do
   program <- programOf ws
-  let bytes = BS.take off (TE.encodeUtf8 (srcText src))
+  let source = TE.encodeUtf8 (srcText src)
+      bytes = BS.take off source
       line = T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient bytes)
       open = snd (T.breakOnEnd "[=" line)
       typed = T.takeWhileEnd nameChar open
       (qualified, prefix) = T.breakOnEnd "." typed
       namespaces = functionNamespaces noHandlers program
-      argument = argumentAt off (srcAst src) <|> recoverArgument line
+      argument = argumentAt source off (srcAst src) <|> recoverArgument line
   (isInline, command, selection) <- argument
   (modulePath, commandName) <- emetTarget src command
   functions <- Map.lookup modulePath namespaces
@@ -1781,11 +1791,12 @@ expectedConstructors ws src off = do
       guard ("[=" `T.isInfixOf` line)
       -- Close an unfinished expression and, in a paragraph, its outer command.
       let ending = if "@" `T.isPrefixOf` T.stripStart line then "]" else "]]"
-          (ast, _, _) = parseAst (FileId 0) (line <> "Completion" <> ending <> "\n")
-      argumentAt (BS.length (TE.encodeUtf8 line)) ast
+          manuscript = line <> "Completion" <> ending <> "\n"
+          (ast, _, _) = parseAst (FileId 0) manuscript
+      argumentAt (TE.encodeUtf8 manuscript) (BS.length (TE.encodeUtf8 line)) ast
 
-argumentAt :: Int -> File -> Maybe (Bool, Text, Either Int Text)
-argumentAt off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
+argumentAt :: BS.ByteString -> Int -> File -> Maybe (Bool, Text, Either Int Text)
+argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
   where
     blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     blockArgs (Located _ block) = case block of
@@ -1813,7 +1824,7 @@ argumentAt off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
       spanStart sp <= off
         && case expression of
           EVar _ -> off <= spanEnd sp
-          ECall name _ -> off <= spanStart sp + BS.length (TE.encodeUtf8 name)
+          ECall name _ -> let exact = callNameSpan source sp name in spanStart exact <= off && off <= spanEnd exact
           _ -> False
 
 {- | Completion in the list of names of an @import (root ADR 0451): the
