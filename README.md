@@ -438,6 +438,7 @@ PDF の章末注一覧で番号が重なる場合も警告し、PDF のページ
 PDF の索引は、`[index]` の `columns` と `column-gap` で、一段組みの本でも二段のように版面と異なる段数で組める（[docs/adr/0025](docs/adr/0025-index-columns.md)）。
 索引の項目には、`[index reading=くみはん range=begin: 組版]` と `range=end` でページの範囲を、`see=組版` で「（組版を見よ）」「（組版をも見よ）」の参照を書ける。
 副項目は `sub` と `sub-reading` に、参照先の副項目は `see-sub` に書く（[root ADR 0511](docs/adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
+索引に `/` を書くと、そのまま一字になる。旧記法で段を区切った原稿は、v1.0.0 に上げる前にそれまでの `golem fmt` を使って変換する（[root ADR 0544](docs/adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
 続くページは「5–6」のように範囲にまとめ、項目は「あ」「か」のような行の見出しの下に並べる（見出しは `[index]` の `section-headings = false` で外せる。[docs/adr/0265](./docs/adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 
 PDF/X-4 ではリンクの文字としおりを保ち、本文のクリック領域を省く。

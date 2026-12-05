@@ -85,14 +85,13 @@ tests =
         codes "[index reading=くみはん sub-reading=わぶんくみはん: 組版]\n" @?= ["G02042"]
         codes "[index reading=くみはん see-sub=和文組版: 組版]\n" @?= ["G02146"]
         indexOf "[index reading=くみはん sub=和文組版: 組版]\n" @?= [],
-      testCase "root ADR 0511 I8: G02315 for each / of the term, G02316 for each value of /" $ do
-        codes "[index reading=くみはん: 組版/和文組版]\n" @?= ["G02315"]
-        codes "[index reading=くみはん: a/b/c]\n" @?= ["G02315", "G02315"]
-        indexOf "[index reading=くみはん: 組版/和文組版]\n" @?= []
-        codes "[index reading=くみはん/わぶん: 組版]\n" @?= ["G02316"]
-        codes "[index reading=くみはん/わぶん sub=和文/組版 sub-reading=わ/ぶん: 組版]\n" @?= ["G02316", "G02316"]
-        codes "[index reading=a see=組版/和文組版: x]\n" @?= ["G02316"]
-        codes "[index reading=a see=組版 see-sub=和文/組版: x]\n" @?= ["G02316"]
-        codes "[index reading=a/b: x/y]\n" @?= ["G02315", "G02316"]
+      testCase "root ADR 0544 I1, I3: index slashes are literal in terms, readings and references" $ do
+        let bare = "[index reading=a/b sub=sub sub-reading=c/d see=e/f see-sub=g/h: x/y]\n"
+            escaped = "[index reading=\"a\\/b\" sub=sub sub-reading=\"c\\/d\" see=\"e\\/f\" see-sub=\"g\\/h\": x\\/y]\n"
+            expected = [IndexEntry ["x/y", "sub"] ["a/b", "c/d"] (IndexSee SeeAuto ["e/f", "g/h"])]
+        indexOf bare @?= expected
+        indexOf escaped @?= expected
+        codes bare @?= []
+        codes escaped @?= []
         codes "[index reading=a: [bold: x/y]]\n" @?= ["G02041"]
     ]
