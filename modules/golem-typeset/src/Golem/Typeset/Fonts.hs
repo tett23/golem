@@ -29,6 +29,7 @@ module Golem.Typeset.Fonts
     dashShaped,
     dashInk,
     blockInlineLists,
+    blockInlineListsWithCodeCaptions,
     restyle,
     restyleSource,
     withBoxSource,
@@ -223,7 +224,7 @@ loadPdfFontsWithChecks provider inp =
 -- | Font requests that require loading a face or validating a glyph.
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
-  children [] [i | Document _ bs <- bookDocs book, i <- concat (concatMap blockInlineLists bs)]
+  blocks [b | Document _ bs <- bookDocs book, b <- bs]
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
@@ -248,7 +249,7 @@ bookFontControls book =
       _ -> ([], [], False)
     children :: [AxisSetting] -> [InlineF r] -> ([[AxisSetting]], [Text], Bool)
     children outer = foldr (append . controls outer) ([], [], False)
-    blocks = children [] . concat . concatMap blockInlineLists
+    blocks = children [] . concat . concatMap blockInlineListsWithCodeCaptions
     append (as, rs, gs) (as', rs', gs') = (as <> as', rs <> rs', gs || gs')
 
 {- | What the instance ID is computed from: the bytes of every input, the
@@ -531,20 +532,28 @@ kentenRubyNotices book =
       Distribute _ _ xs -> concatMap kentenIn xs
       _ -> []
 
--- | Every list of inlines of a block, captions and nested blocks included.
+-- | Inline lists used by ordinary layout checks, including figure and table captions.
 blockInlineLists :: Block -> [[Inline]]
-blockInlineLists (Block _ _ _ body) = case body of
-  Paragraph _ is -> [is]
-  Heading _ _ is -> [is]
-  BulletList items -> concatMap (concatMap blockInlineLists . itemBlocks) items
-  OrderedList items -> concatMap (concatMap blockInlineLists . itemBlocks) items
-  DefList gs -> concat [dgTerms g <> concatMap (concatMap blockInlineLists) (dgDefs g) | g <- gs]
-  TableBlock t -> maybe [] pure (tableCaption t) <> tableHeader t <> concat (tableRows t)
-  FigureBlock fig -> concatMap blockInlineLists (figCaption fig)
-  CodeBlock code -> maybe [] pure (codeCaption code)
-  -- the paragraphs of a text frame (root ADR 0438)
-  FrameBlock _ held -> concatMap blockInlineLists held
-  _ -> []
+blockInlineLists = blockInlineListsWith (const [])
+
+-- | Include code captions when collecting font requests or note sites.
+blockInlineListsWithCodeCaptions :: Block -> [[Inline]]
+blockInlineListsWithCodeCaptions = blockInlineListsWith (maybe [] pure . codeCaption)
+
+blockInlineListsWith :: (Code -> [[Inline]]) -> Block -> [[Inline]]
+blockInlineListsWith codeInlines = go
+  where
+    go (Block _ _ _ body) = case body of
+      Paragraph _ is -> [is]
+      Heading _ _ is -> [is]
+      BulletList items -> concatMap (concatMap go . itemBlocks) items
+      OrderedList items -> concatMap (concatMap go . itemBlocks) items
+      DefList gs -> concat [dgTerms g <> concatMap (concatMap go) (dgDefs g) | g <- gs]
+      TableBlock t -> maybe [] pure (tableCaption t) <> tableHeader t <> concat (tableRows t)
+      FigureBlock fig -> concatMap go (figCaption fig)
+      CodeBlock code -> codeInlines code
+      FrameBlock _ held -> concatMap go held
+      _ -> []
 
 {- | The look inside an inline element (golem-driver ADR 0004, docs/adr ADR
 0005): a character style's role on the sides the role has, synthetic bold
