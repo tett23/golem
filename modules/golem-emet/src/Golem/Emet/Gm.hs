@@ -16,16 +16,18 @@ module Golem.Emet.Gm
   )
 where
 
+import Control.Monad (guard)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (gmType, tDrawing)
+import Golem.Emet.Check (ConInfo (..), ModInfo (..), conKey, gmAdtTypes, gmType, tDrawing)
 import Golem.Emet.IR
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
@@ -39,11 +41,22 @@ functionNamespaces hs p =
         FunctionNamespace
           { fnInline = Map.fromList [(exName e, inlineFunction hs p e) | e <- exports, exKind e == KindInline],
             fnBlock = Map.fromList [(exName e, blockFunction hs p e) | e <- exports, exKind e == KindBlock],
-            fnExpr = Map.fromList [(exName e, f) | e <- exports, exKind e == KindFn, Just f <- [exprFunction hs p e]],
+            fnExpr =
+              Map.fromList [(exName e, f) | e <- exports, exKind e == KindFn, Just f <- [exprFunction hs p publicConstructors e]]
+                <> Map.fromList [(ciName c, f) | c <- maybe [] (Map.elems . miCons) (Map.lookup path (programModInfos p)), Map.member (conKey c) publicConstructors, Just f <- [constructorFunction c]],
             fnOthers = Map.findWithDefault Map.empty path (programOthers p)
           }
     )
     (programExports p)
+  where
+    constructors = concatMap (Map.elems . miCons) (Map.elems (programModInfos p))
+    adts = gmAdtTypes constructors
+    publicConstructors = Map.fromList [(conKey c, c) | c <- constructors, ciPub c, Set.member (ciTypeKey c) adts]
+    constructorFunction c = do
+      let typeKey = ciTypeKey c
+          key = conKey c
+      fields <- traverse (gmType adts) (ciArgs c)
+      pure (ExprFunction (Params fields Nothing []) (ArgAdt typeKey) (ciName c) (\values _ -> Right (VPublicAdt typeKey key values)))
 
 -- | What a function takes from .gm.
 paramsOf :: Export -> Params
@@ -57,14 +70,22 @@ paramsOf e =
 toResult :: Value -> Result
 toResult = \case
   VArray xs -> RList (map toResult xs)
+  VPublicAdt _ key fields -> RCon key (map toResult fields)
   v -> RPrim v
 
 -- | A value of .emet a pub fn returns as one of .gm.
-fromResult :: Result -> Maybe Value
-fromResult = \case
-  RPrim v -> Just v
-  RList xs -> VArray <$> traverse fromResult xs
-  _ -> Nothing
+fromResult :: Map Text ConInfo -> ArgType -> Result -> Maybe Value
+fromResult constructors = readValue
+  where
+    adts = Set.fromList (map ciTypeKey (Map.elems constructors))
+    readValue (ArgList t) (RList xs) = VArray <$> traverse (readValue t) xs
+    readValue (ArgAdt typeKey) (RCon key fields) = do
+      c <- Map.lookup key constructors
+      guard (ciTypeKey c == typeKey && length (ciArgs c) == length fields)
+      types <- traverse (gmType adts) (ciArgs c)
+      VPublicAdt typeKey key <$> sequence (zipWith readValue types fields)
+    readValue t (RPrim v) = fitValue t v
+    readValue _ _ = Nothing
 
 {- | The arguments of a call in the order of the signature: the values of
 .gm (the positional ones, the variable ones as one array, the keyword
@@ -159,14 +180,14 @@ separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_
       FrameBlock _ bs -> any hasSeparator bs
       _ -> False
 
-exprFunction :: Handlers -> Program -> Export -> Maybe ExprFunction
-exprFunction hs p e = case gmType (exResult e) of
+exprFunction :: Handlers -> Program -> Map Text ConInfo -> Export -> Maybe ExprFunction
+exprFunction hs p constructors e = case gmType (Set.fromList (map ciTypeKey (Map.elems constructors))) (exResult e) of
   Nothing -> Nothing
   Just t -> Just $ ExprFunction (paramsOf e) t (exSignature e) $ \vals sp ->
     let (args, _) = runEnc (arguments e vals [])
      in case callFunction hs p sp (exPath e) (exFunction e) args of
           Left d -> Left d
-          Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult r)
+          Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult constructors t r)
 
 {- | A block a block command makes, at the top of its output: a figure
 whose image is an SVG in its source (root ADR 0439), or a block of the

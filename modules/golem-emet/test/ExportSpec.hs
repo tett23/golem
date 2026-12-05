@@ -4,10 +4,18 @@ errors of their declarations (E06100 to E06106).
 -}
 module ExportSpec (exportTests) where
 
+import Data.Functor.Identity (runIdentity)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Emet
+import Golem.Emet.Gm (functionNamespaces)
+import Golem.Eval.Expr (Env (..), evalExpr, plainEnv)
+import Golem.Eval.Functions (FunctionRef (..))
+import Golem.Eval.Value (Value (..))
+import Golem.Parser (parseAst)
+import Golem.Parser.AST qualified as A
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -23,8 +31,31 @@ exportTests =
       keywordTests,
       varargsTests,
       fnTests,
+      monomorphicConstructorTest,
       kindTests
     ]
+
+monomorphicConstructorTest :: TestTree
+monomorphicConstructorTest =
+  testCase "root ADR 0583 I1, A1: .gm distinguishes public constructors with the same spelling" $ do
+    let lib = "pub data Wrapped = Wrap String\npub fn unwrap :: Wrapped -> String\nunwrap (Wrap text) = text\npub fn duplicate :: Wrapped -> Wrapped\nduplicate value = value\npub fn make :: String -> Wrapped\nmake value = Wrap value\n"
+        paths = Map.fromList [("a.emet", FileId 1), ("b.emet", FileId 2)]
+        loadSource path = pure (maybe (Left MissingFile) (\fid -> Right (fid, TE.encodeUtf8 lib)) (Map.lookup path paths))
+    program <- case runIdentity (loadProgram loadSource (Map.keys paths)) of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let namespaces = functionNamespaces noHandlers program
+        empty = plainEnv Map.empty Map.empty
+        imported = empty {envFunctions = Map.fromList [("a", Loaded (namespaces Map.! "a.emet")), ("b", Loaded (namespaces Map.! "b.emet"))]}
+        run env source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> evalExpr env expr
+          other -> error (show other)
+    run imported "a.unwrap(a.Wrap(\"one\"))" @?= Right (VString "one")
+    run imported "a.unwrap(a.duplicate(a.Wrap(\"round trip\")))" @?= Right (VString "round trip")
+    run imported "a.make(\"made in Emet\")" @?= Right (VPublicAdt "a.emet#Wrapped" "a.emet#Wrapped\tWrap" [VString "made in Emet"])
+    run imported "a.Wrap(\"one\") == b.Wrap(\"one\")" @?= Right (VBool False)
+    either (Just . diagCode) (const Nothing) (run imported "a.unwrap(b.Wrap(\"one\"))") @?= Just (DiagnosticCode "G02121")
+    either (Just . diagCode) (const Nothing) (run empty "a.Wrap(\"one\")") @?= Just (DiagnosticCode "G02002")
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]

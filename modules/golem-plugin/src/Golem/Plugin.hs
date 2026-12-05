@@ -426,6 +426,7 @@ valueTerm = \case
   VString s -> Right (TString s)
   VSymbol _ -> Left (BadOutput "Symbol はこのプラグイン ABI に渡せません")
   VChoice _ -> Left (BadOutput "代数的データ型の値はこのプラグイン ABI に渡せません")
+  VPublicAdt {} -> Left (BadOutput "代数的データ型の値はこのプラグイン ABI に渡せません")
   VBool b -> Right (TBool b)
   VNil -> Right TNull
   VArray vs -> TList <$> mapM valueTerm vs

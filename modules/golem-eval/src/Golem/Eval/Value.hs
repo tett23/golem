@@ -48,6 +48,7 @@ data Value
   | VString !Text
   | VSymbol !Text
   | VChoice !BuiltinChoice
+  | VPublicAdt !Text !Text ![Value]
   | VBool !Bool
   | VNil
   | VArray ![Value]
@@ -168,6 +169,7 @@ typeName = \case
   VChoice (KentenChoice _) -> "Kenten"
   VChoice (FontTagChoice _) -> "FontTag"
   VChoice (FeatureChoice _) -> "Feature"
+  VPublicAdt typeKey _ _ -> typeKey
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"
@@ -214,6 +216,7 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)
   VHash m -> EHash [(k, valueToExpr at x) | (k, x) <- Map.toAscList m]
+  VPublicAdt {} -> locValue at
   VContent _ -> locValue at
   VRange a b -> ERange (Located (locSpan at) (EInt a)) (Located (locSpan at) (EInt b))
 

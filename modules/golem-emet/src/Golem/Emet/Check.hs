@@ -37,6 +37,8 @@ module Golem.Emet.Check
     tDrawing,
     gmName,
     gmType,
+    gmAdtTypes,
+    conKey,
   )
 where
 
@@ -48,7 +50,7 @@ import Data.Either (fromRight, lefts)
 import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -1013,7 +1015,7 @@ infer cx locals = \case
     (args, res) <- conType ci
     pure $ case (ciTypeKey ci, ciName ci) of
       ("Bool", b) -> (tBool, CLit (LValue (VBool (b == "True"))))
-      _ -> (foldr (`TF` pureRow) res args, CConV (ciName ci) (length args))
+      _ -> (foldr (`TF` pureRow) res args, CConV (runtimeConKey ci) (length args))
   EList _ es -> do
     el <- fresh
     cs <- mapM (\e -> check cx locals e el) es
@@ -1043,7 +1045,8 @@ infer cx locals = \case
         (CConV name _, a : more)
           | name `elem` ["SolidFill", "GradientFill", "Stroke"],
             ECon loc nameRef <- unparen f,
-            TF p row res <- ft, p == tSymbol -> do
+            TF p row res <- ft,
+            p == tSymbol -> do
               constructor <- resolveCon cx loc nameRef
               if ciTypeKey constructor `elem` ["<builtin>/Layout.emet#Fill", "<builtin>/Layout.emet#Stroke"]
                 then do
@@ -1112,7 +1115,7 @@ infer cx locals = \case
     cs <- forM (zip names args) $ \(f, t) -> case find (\(g, _, _) -> g == f) fs of
       Nothing -> failAt cx "E02101" l ("欄 " <> f <> " がありません")
       Just (_, _, e) -> check cx locals e t
-    pure (res, if null cs then CConV (ciName ci) 0 else CApp l (CConV (ciName ci) (length cs)) cs)
+    pure (res, if null cs then CConV (runtimeConKey ci) 0 else CApp l (CConV (runtimeConKey ci) (length cs)) cs)
   where
     arithmetic l what op ta tb = do
       emit (KPred l what IsNum ta)
@@ -1215,7 +1218,7 @@ checkPat cx expected = \case
       else do
         subs <- zipWithM (checkPat cx) args ps
         binds <- mergeBinds cx l [b | (b, _, _) <- subs]
-        pure (binds, CPCon (ciName ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
+        pure (binds, CPCon (runtimeConKey ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
   PList l ps -> do
     el <- fresh
     emit (KEq l (tList el) expected)
@@ -1246,7 +1249,7 @@ checkPat cx expected = \case
       Nothing -> pure (Map.empty, CPWild, XWild)
       Just p -> checkPat cx t p
     binds <- mergeBinds cx l [b | (b, _, _) <- subs]
-    pure (binds, CPCon (ciName ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
+    pure (binds, CPCon (runtimeConKey ci) [c | (_, c, _) <- subs], XCon (conKey ci) [x | (_, _, x) <- subs])
 
 mergeBinds :: Ctx -> Loc -> [Map Name Ty] -> Tc (Map Name Ty)
 mergeBinds cx l = foldM' Map.empty
@@ -1263,6 +1266,18 @@ tupleCon n = "(,)" <> T.replicate (n - 2) ","
 
 conKey :: ConInfo -> Text
 conKey ci = ciTypeKey ci <> "\t" <> ciName ci
+
+{- | The runtime carries nominal identity for user-defined public
+monomorphic constructors. Built-in IR constructors retain their tags.
+-}
+runtimeConKey :: ConInfo -> Text
+runtimeConKey c
+  | publicMonomorphic c = conKey c
+  | otherwise = ciName c
+
+publicMonomorphic :: ConInfo -> Bool
+publicMonomorphic c =
+  ciPub c && ciParams c == 0 && "#" `T.isInfixOf` ciTypeKey c && not ("<builtin>/" `T.isPrefixOf` ciTypeKey c)
 
 -- * Equations and the rules of patterns
 
@@ -1579,16 +1594,28 @@ tyArrows = \case
   t -> ([], t)
 
 -- | A type .gm passes and a pub fn returns (docs/adr/0162).
-gmType :: Ty -> Maybe ArgType
-gmType = \case
+gmType :: Set Text -> Ty -> Maybe ArgType
+gmType adts = \case
   TC "Nat" [] -> Just ArgNat
   TC "Int" [] -> Just ArgInt
   TC "Rat" [] -> Just ArgRat
   TC "String" [] -> Just ArgString
   TC "Symbol" [] -> Just ArgSymbol
   TC "Bool" [] -> Just ArgBool
-  TC "List" [t] -> ArgList <$> gmType t
+  TC "List" [t] -> ArgList <$> gmType adts t
+  TC key [] | Set.member key adts -> Just (ArgAdt key)
   _ -> Nothing
+
+{- | Keep public monomorphic ADTs whose fields can all cross the .gm
+boundary. Iterating to a fixed point also handles recursive declarations.
+-}
+gmAdtTypes :: [ConInfo] -> Set Text
+gmAdtTypes constructors = narrow (Map.keysSet candidates)
+  where
+    candidates = Map.fromListWith (<>) [(ciTypeKey c, ciArgs c) | c <- constructors, publicMonomorphic c]
+    narrow types =
+      let next = Map.keysSet (Map.filter (all (isJust . gmType types)) candidates)
+       in if next == types then types else narrow next
 
 -- | An argument as written, with its type.
 data Shape
@@ -1614,6 +1641,7 @@ exportOf cx sig = case sigKind sig of
   where
     err code l m = Left (diagnostic code Error (spanOf cx l) m)
     fname = sigName sig
+    adts = gmAdtTypes (map snd (Map.elems (vCons (cxVis cx))) <> concatMap (Map.elems . miCons . snd) (scImports (cxScope cx)))
     exportWith kind ty = do
       name <- exportName kind
       let (sArgs, sRes) = syntaxArrows (sigType sig)
@@ -1638,7 +1666,7 @@ exportOf cx sig = case sigKind sig of
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
           _ -> err "E06101" (typeLoc (sigType sig)) ("pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: " <> fname)
-        KindFn -> case gmType tRes of
+        KindFn -> case gmType adts tRes of
           Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
           Just _ -> ordered kind shapes
       pure (Export kind name fname (cxPath cx) args tRes (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
@@ -1681,20 +1709,20 @@ exportOf cx sig = case sigKind sig of
             | stage == 1 -> err "E06105" l ("可変長引数の後ろに位置引数は置けません: " <> fname)
             | stage == 2 -> err "E06103" l ("キーワード引数は位置引数と可変長引数の後ろに置きます: " <> fname)
             | stage == 3 -> err "E06102" l ("Inlines と Blocks の引数は、ほかの型の引数の後ろに置きます: " <> fname)
-            | otherwise -> case gmType t of
+            | otherwise -> case gmType adts t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgPositional a :) <$> go 0 seenVar rest
           SVarargs l t
             | seenVar -> err "E06105" l ("可変長引数は一つの関数に一つだけです: " <> fname)
             | stage >= 2 -> err "E06105" l ("可変長引数は位置引数の最後に置きます: " <> fname)
-            | otherwise -> case gmType t of
+            | otherwise -> case gmType adts t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgVarargs a :) <$> go 1 True rest
           SKeyword l n t d
             | not isCommand -> err "E06103" l ("キーワード引数は、インラインのコマンドとブロックコマンドだけが持てます: " <> fname)
             | stage == 3 -> err "E06103" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
             | not (gmName (argNameText n)) -> err "E06100" (argNameLoc n) ("キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: " <> argNameText n)
-            | otherwise -> case (gmType t, d) of
+            | otherwise -> case (gmType adts t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)
                 (_, Nothing) -> err "E06103" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
                 (Just a, Just e) -> case literalValue a e of

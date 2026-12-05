@@ -46,7 +46,7 @@ import Golem.Eval.Value
 import Golem.Syntax
 
 -- | The type of a value .gm passes to a function, and of a value a @pub fn@ returns.
-data ArgType = ArgNat | ArgInt | ArgRat | ArgString | ArgSymbol | ArgBool | ArgList !ArgType
+data ArgType = ArgNat | ArgInt | ArgRat | ArgString | ArgSymbol | ArgBool | ArgList !ArgType | ArgAdt !Text
   deriving stock (Eq, Show)
 
 -- | A type as .emet writes it, for the messages.
@@ -58,6 +58,7 @@ argTypeText = \case
   ArgString -> "String"
   ArgSymbol -> "Symbol"
   ArgBool -> "Bool"
+  ArgAdt key -> key
   ArgList t -> "List " <> paren (argTypeText t)
   where
     paren t = if " " `T.isInfixOf` t then "(" <> t <> ")" else t
@@ -254,4 +255,5 @@ fitValue t v = case (t, v) of
   (ArgBool, VString "true") -> Just (VBool True)
   (ArgBool, VString "false") -> Just (VBool False)
   (ArgList e, VArray xs) -> VArray <$> traverse (fitValue e) xs
+  (ArgAdt expected, VPublicAdt actual _ _) | expected == actual -> Just v
   _ -> Nothing

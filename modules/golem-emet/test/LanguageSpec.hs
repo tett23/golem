@@ -411,7 +411,7 @@ importTests =
       testCase "pub data types, constructors and aliases come too" $ do
         let files = [("main.emet", "import \"lib/a.emet\"\nf :: Name -> Shape\nf _ = Circle 1\n"), ("lib/a.emet", "pub data Shape = Circle Nat | Square Nat\npub type Name = String\n")]
         r <- callAt files "f" [str "x"] >>= ok
-        r @?= RCon "Circle" [nat 1],
+        r @?= RCon "lib/a.emet#Shape\tCircle" [nat 1],
       testCase "a name that is not pub is E02105" $
         codesOf (loadMany [("main.emet", "import \"lib/a.emet\"\nf :: Nat\nf = g\n"), ("lib/a.emet", "g :: Nat\ng = 1\n")]) @?= ["E02105"],
       testCase "two imports of the same name are E02108, unused too" $ do
