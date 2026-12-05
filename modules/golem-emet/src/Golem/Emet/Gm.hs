@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, gmType, tDrawing)
+import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing)
 import Golem.Emet.IR
 import Golem.Eval.Functions
 import Golem.Eval.Value (Value (..))
@@ -182,13 +182,22 @@ separatorFunction hs p e = BlockFunction (paramsOf e) False (exSignature e) $ \_
       _ -> False
 
 exprFunction :: Handlers -> Program -> Map Text ConInfo -> Export -> Maybe ExprFunction
-exprFunction hs p constructors e = case gmType (Set.fromList (map ciTypeKey (Map.elems constructors))) (exResult e) of
-  Nothing -> Nothing
-  Just t -> Just $ ExprFunction (paramsOf e) t (exSignature e) $ \vals sp ->
-    let (args, _) = runEnc (arguments e vals [])
-     in case callFunction hs p sp (exPath e) (exFunction e) args of
-          Left d -> Left d
-          Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult constructors t r)
+exprFunction hs p constructors e = do
+  let adts = Set.fromList (map ciTypeKey (Map.elems constructors))
+      arity = exTypeArity e
+      params = paramsOf e
+      signature = exSignature e
+  result <- gmFieldType adts arity (exResult e)
+  pure $
+    if arity == 0
+      then ExprFunction params result signature (invoke result)
+      else ExprPolymorphic params result signature invoke
+  where
+    invoke result values sp =
+      let (args, _) = runEnc (arguments e values [])
+       in case callFunction hs p sp (exPath e) (exFunction e) args of
+            Left d -> Left d
+            Right r -> maybe (Left (diagnostic "E06101" Error sp ("pub fn が .gm の値に写せない値を返しました: " <> exFunction e))) Right (fromResult constructors result r)
 
 {- | A block a block command makes, at the top of its output: a figure
 whose image is an SVG in its source (root ADR 0439), or a block of the

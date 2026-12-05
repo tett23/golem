@@ -119,6 +119,7 @@ data Export = Export
     exPath :: !FilePath,
     exArgs :: ![ExportArg],
     exResult :: !Ty,
+    exTypeArity :: !Int,
     exSpan :: !SrcSpan,
     exSignature :: !Text
   }
@@ -1644,16 +1645,17 @@ exportOf cx sig = case sigKind sig of
   Just (kind, _) -> case schemeOf cx sig of
     -- the errors of the signature are reported by the check of its function
     Left _ -> Right Nothing
-    Right (Scheme _ _ ty) -> Just <$> exportWith kind ty
+    Right (Scheme vars _ ty) -> Just <$> exportWith kind (length vars) ty
   where
     err code l m = Left (diagnostic code Error (spanOf cx l) m)
     fname = sigName sig
     adts = gmAdtTypes (map snd (Map.elems (vCons (cxVis cx))) <> concatMap (Map.elems . miCons . snd) (scImports (cxScope cx)))
-    exportWith kind ty = do
+    exportWith kind arity ty = do
       name <- exportName kind
       let (sArgs, sRes) = syntaxArrows (sigType sig)
           (tArgs, tRes) = tyArrows ty
           -- an alias may hide arrows: then the written arguments are not known
+          typeArity = if kind == KindFn then arity else 0
           aligned = length sArgs == length tArgs
           resLoc = if aligned then typeLoc sRes else typeLoc (sigType sig)
           shapes = zipWith shapeOf (if aligned then map Just sArgs else map (const Nothing) tArgs) tArgs
@@ -1666,17 +1668,17 @@ exportOf cx sig = case sigKind sig of
       args <- case kind of
         KindInline -> do
           resultIs kind resLoc tRes tInlines "Inlines"
-          ordered kind shapes
+          ordered kind typeArity shapes
         KindBlock -> do
           when (tRes /= tDrawing) (resultIs kind resLoc tRes tBlocks "Blocks または Layout.Drawing")
-          ordered kind shapes
+          ordered kind typeArity shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
           _ -> err "E06101" (typeLoc (sigType sig)) ("pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: " <> fname)
-        KindFn -> case gmType adts tRes of
+        KindFn -> case gmFieldType adts typeArity tRes of
           Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
-          Just _ -> ordered kind shapes
-      pure (Export kind name fname (cxPath cx) args tRes (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
+          Just _ -> ordered kind typeArity shapes
+      pure (Export kind name fname (cxPath cx) args tRes typeArity (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
     exportName kind = case (kind, sigExport sig) of
       (KindFn, Just (_, l)) -> err "E06100" l ("pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: " <> fname)
       (KindFn, Nothing) -> Right fname
@@ -1707,7 +1709,7 @@ exportOf cx sig = case sigKind sig of
       TCon _ (QName Nothing "Varargs") as -> concatMap varargsLocs as
       t -> varargsLocs t
     -- the stages of the arguments: positional 0, variable 1, keyword 2, prose or body 3
-    ordered kind = go (0 :: Int) False
+    ordered kind arity = go (0 :: Int) False
       where
         isCommand = kind `elem` [KindInline, KindBlock]
         go _ _ [] = Right []
@@ -1716,20 +1718,20 @@ exportOf cx sig = case sigKind sig of
             | stage == 1 -> err "E06105" l ("可変長引数の後ろに位置引数は置けません: " <> fname)
             | stage == 2 -> err "E06103" l ("キーワード引数は位置引数と可変長引数の後ろに置きます: " <> fname)
             | stage == 3 -> err "E06102" l ("Inlines と Blocks の引数は、ほかの型の引数の後ろに置きます: " <> fname)
-            | otherwise -> case gmType adts t of
+            | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgPositional a :) <$> go 0 seenVar rest
           SVarargs l t
             | seenVar -> err "E06105" l ("可変長引数は一つの関数に一つだけです: " <> fname)
             | stage >= 2 -> err "E06105" l ("可変長引数は位置引数の最後に置きます: " <> fname)
-            | otherwise -> case gmType adts t of
+            | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgVarargs a :) <$> go 1 True rest
           SKeyword l n t d
             | not isCommand -> err "E06103" l ("キーワード引数は、インラインのコマンドとブロックコマンドだけが持てます: " <> fname)
             | stage == 3 -> err "E06103" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
             | not (gmName (argNameText n)) -> err "E06100" (argNameLoc n) ("キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: " <> argNameText n)
-            | otherwise -> case (gmType adts t, d) of
+            | otherwise -> case (gmFieldType adts arity t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)
                 (_, Nothing) -> err "E06103" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
                 (Just a, Just e) -> case literalValue a e of

@@ -28,7 +28,6 @@ data StaticType
   | SFontTag
   | SFeature
   | SAdt !Name
-  | SUnknown
   | SBool
   | SNil
   | SArray
@@ -47,17 +46,17 @@ docType = \case
   _ -> Nothing
 
 -- | The type of a value a function of a .emet returns.
-argStatic :: ArgType -> StaticType
+argStatic :: ArgType -> Maybe StaticType
 argStatic = \case
-  ArgNat -> SNum TNat
-  ArgInt -> SNum TInt
-  ArgRat -> SNum TRat
-  ArgString -> SString
-  ArgSymbol -> SSymbol
-  ArgBool -> SBool
-  ArgAdt key _ -> SAdt key
-  ArgTypeVar _ -> SUnknown
-  ArgList _ -> SArray
+  ArgNat -> Just (SNum TNat)
+  ArgInt -> Just (SNum TInt)
+  ArgRat -> Just (SNum TRat)
+  ArgString -> Just SString
+  ArgSymbol -> Just SSymbol
+  ArgBool -> Just SBool
+  ArgAdt key _ -> Just (SAdt key)
+  ArgTypeVar _ -> Nothing
+  ArgList _ -> Just SArray
 
 -- | The type of a value: the constructor of a number.
 valueType :: Value -> StaticType
@@ -121,11 +120,11 @@ inferExpr env (Located _ e) = case e of
   ECall "FontTag.Tag" _ -> Just SFontTag
   ECall f _ | f `elem` featureConstructorNames -> Just SFeature
   ECall f _ | Just (ns, name) <- splitNamespace f -> case Map.lookup ns (envFunctions env) of
-    Just (Loaded fns) -> argStatic . efResult <$> Map.lookup name (fnExpr fns)
+    Just (Loaded fns) -> Map.lookup name (fnExpr fns) >>= argStatic . efResult
     _ -> Nothing
   -- a pub fn listed by @import (root ADR 0451)
   ECall f _ | Just ref <- Map.lookup f (envListed env) -> case ref of
-    Loaded fns -> argStatic . efResult <$> Map.lookup f (fnExpr fns)
+    Loaded fns -> Map.lookup f (fnExpr fns) >>= argStatic . efResult
     Unloaded _ -> Nothing
   ECall f args -> case (f, args) of
     ("sqrt", [_]) -> num TRat

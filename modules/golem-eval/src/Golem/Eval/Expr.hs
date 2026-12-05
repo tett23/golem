@@ -391,6 +391,17 @@ callRef env expected le qualified ref name args = case ref of
           fields <- instantiate ts
           VPublicAdt typeKey ts key <$> fitArguments (params {prPositional = fields}) values
     Just ExprConstructor {} -> unresolvedType
+    Just (ExprPolymorphic params result _ callEmet) -> do
+      let expectedResult = [(result, ty) | Just ty <- [expected]]
+          formals = map Just (prPositional params) <> repeat (prVarargs params)
+      hints <- maybe unresolvedType pure (inferArgBindings expectedResult [])
+      values <- evaluateArgs (map (>>= instantiateBoundType hints) formals)
+      bindings <- maybe unresolvedType pure (inferArgBindings expectedResult [(formal, value) | (Just formal, value) <- zip formals values])
+      positional <- maybe unresolvedType pure (traverse (instantiateBoundType bindings) (prPositional params))
+      varargs <- maybe unresolvedType pure (traverse (instantiateBoundType bindings) (prVarargs params))
+      resultType <- maybe unresolvedType pure (instantiateBoundType bindings result)
+      fitted <- fitArguments (params {prPositional = positional, prVarargs = varargs}) values
+      callEmet resultType fitted (locSpan le)
     Nothing -> do
       traverse_ (evalExpr env) args
       case Map.lookup name (fnOthers fns) of

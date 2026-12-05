@@ -11,6 +11,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Emet.Gm (functionNamespaces)
+import Golem.Eval.Analysis (analyse)
 import Golem.Eval.Expr (Env (..), evalExpr, plainEnv)
 import Golem.Eval.Functions (FunctionRef (..))
 import Golem.Eval.Value (ArgType (..), Value (..))
@@ -33,6 +34,7 @@ exportTests =
       fnTests,
       monomorphicConstructorTest,
       expectedConstructorTest,
+      polymorphicExportTest,
       kindTests
     ]
 
@@ -92,6 +94,41 @@ expectedConstructorTest =
     code (run "lib.Phantom()") @?= Just (DiagnosticCode "G02121")
   where
     boxed t v = VPublicAdt "main.emet#Box" [t] "main.emet#Box\tBox" [v]
+
+polymorphicExportTest :: TestTree
+polymorphicExportTest =
+  testCase "root ADR 0583 I1, A1: a rank-1 public function keeps its inferred result type" $ do
+    let lib =
+          T.unlines
+            [ "pub data Box a = Box a",
+              "pub fn id :: a -> a",
+              "id value = value",
+              "pub fn wrap :: a -> Box a",
+              "wrap value = Box value",
+              "pub fn readInt :: Box Int -> Int",
+              "readInt (Box value) = value",
+              "pub fn empty :: Box (List a)",
+              "empty = Box []",
+              "pub fn useEmpty :: Box (List Int) -> Nat",
+              "useEmpty _ = 7"
+            ]
+    program <- case load lib of
+      (ds, Just p) | not (any isError ds) -> pure p
+      (ds, _) -> assertFailure (show ds) >> fail "the source did not load"
+    let imported = (plainEnv Map.empty Map.empty) {envFunctions = Map.singleton "lib" (Loaded (functionNamespaces noHandlers program Map.! "main.emet"))}
+        run source = case parseAst (FileId 3) ("[= " <> source <> "]\n") of
+          (A.File _ [A.Located _ (A.Paragraph [A.Located _ (A.Expr expr)])], _, []) -> maybe (evalExpr imported expr) Left (analyse imported expr)
+          other -> error (show other)
+        boxed t v = VPublicAdt "main.emet#Box" [t] "main.emet#Box\tBox" [v]
+        code = either (Just . diagCode) (const Nothing)
+    run "lib.id(\"text\")" @?= Right (VString "text")
+    run "lib.id(2)...3" @?= Right (VRange 2 3)
+    run "lib.id(lib.Box(2))" @?= Right (boxed ArgNat (VNat 2))
+    run "lib.wrap(2)" @?= Right (boxed ArgNat (VNat 2))
+    run "lib.readInt(lib.wrap(2))" @?= Right (VInt 2)
+    run "lib.useEmpty(lib.empty())" @?= Right (VNat 7)
+    code (run "lib.empty()") @?= Just (DiagnosticCode "G02121")
+    code (run "lib.readInt(lib.wrap(\"text\"))") @?= Just (DiagnosticCode "G02121")
 
 -- | The kinds and the names of commands main.emet exports.
 exported :: Text -> IO [(Kind, Text, Text)]

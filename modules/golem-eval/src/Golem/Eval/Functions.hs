@@ -32,6 +32,8 @@ module Golem.Eval.Functions
     fitValue,
     instantiateArgType,
     inferArgTypes,
+    inferArgBindings,
+    instantiateBoundType,
   )
 where
 
@@ -140,6 +142,12 @@ data ExprFunction
         efResult :: !ArgType,
         efSignature :: !Text,
         efConstructorKey :: !Text
+      }
+  | ExprPolymorphic
+      { efParams :: !Params,
+        efResult :: !ArgType,
+        efSignature :: !Text,
+        efCallAtType :: ArgType -> [Value] -> SrcSpan -> Either Diagnostic Value
       }
 
 {- | What one .emet gives .gm. @fnOthers@ are the names of the functions
@@ -252,11 +260,12 @@ fitValue t v = case (t, v) of
 
 -- | Substitute the type arguments chosen at a constructor call.
 instantiateArgType :: [ArgType] -> ArgType -> Maybe ArgType
-instantiateArgType args = go
+instantiateArgType args = instantiateBoundType (Map.fromAscList (zip [0 ..] args))
+
+instantiateBoundType :: Map Int ArgType -> ArgType -> Maybe ArgType
+instantiateBoundType bindings = go
   where
-    go (ArgTypeVar n) = case drop n args of
-      chosen : _ | n >= 0 -> Just chosen
-      _ -> Nothing
+    go (ArgTypeVar n) = Map.lookup n bindings
     go (ArgList ty) = ArgList <$> go ty
     go (ArgAdt key ts) = ArgAdt key <$> traverse go ts
     go other = Just other
@@ -267,12 +276,15 @@ uses the same widening order as 'fitValue'.
 -}
 inferArgTypes :: [ArgType] -> [(ArgType, Value)] -> Maybe [ArgType]
 inferArgTypes formals fields = do
-  bindings <- foldM fromField Map.empty fields
-  traverse (resolve bindings) formals
-  where
-    resolve bindings (ArgTypeVar n) = Map.lookup n bindings
-    resolve _ other = Just other
+  bindings <- inferArgBindings [] fields
+  traverse (instantiateBoundType bindings) formals
 
+-- | Type constraints from the expected result and the evaluated arguments.
+inferArgBindings :: [(ArgType, ArgType)] -> [(ArgType, Value)] -> Maybe (Map Int ArgType)
+inferArgBindings expected fields = do
+  initial <- foldM (fromType False) Map.empty expected
+  foldM fromField initial fields
+  where
     fromField bindings (formal, val) = case (formal, val) of
       (ArgList element, VArray values) -> foldM fromField bindings [(element, v) | v <- values]
       (ArgTypeVar n, _) | Just observed <- valueKind val -> bind n observed bindings
@@ -310,7 +322,7 @@ inferArgTypes formals fields = do
 
     commonKind a b
       | a == b = Just a
-      | a `elem` numbers, b `elem` numbers = Just (last [t | t <- numbers, t == a || t == b])
+      | a `elem` numbers, b `elem` numbers = Just (if ArgRat `elem` [a, b] then ArgRat else ArgInt)
       | ArgList x <- a, ArgList y <- b = ArgList <$> commonKind x y
       | otherwise = Nothing
     numbers = [ArgNat, ArgInt, ArgRat]
