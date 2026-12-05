@@ -102,6 +102,58 @@ static int wrap_bare_cff(golem_font *f) {
   return 0;
 }
 
+static uint32_t read_big_endian(const uint8_t *bytes, size_t size) {
+  uint32_t value = 0;
+  for (size_t i = 0; i < size; ++i)
+    value = (value << 8) | bytes[i];
+  return value;
+}
+
+/* HarfBuzz rejects the whole cmap when an encoding record is truncated
+   or a format 6 or 10 glyph array overflows the table. sofel can still
+   shape from another record. Keep Golem's missing-glyph result here. */
+static int cmap_arrays_fit(const uint8_t *cmap, size_t length) {
+  size_t records = read_big_endian(cmap + 2, 2);
+  if (read_big_endian(cmap, 2) != 0 || records > (length - 4) / 8) return 0;
+  for (size_t i = 0; i < records; ++i) {
+    size_t offset = read_big_endian(cmap + 8 + 8 * i, 4);
+    if (offset == 0) continue;
+    if (offset > length || length - offset < 2) return 0;
+    const uint8_t *subtable = cmap + offset;
+    size_t available = length - offset;
+    switch (read_big_endian(subtable, 2)) {
+      case 6:
+        if (available < 10 || read_big_endian(subtable + 8, 2) > (available - 10) / 2)
+          return 0;
+        break;
+      case 10:
+        if (available < 20 || read_big_endian(subtable + 16, 4) > (available - 20) / 2)
+          return 0;
+        break;
+    }
+  }
+  return 1;
+}
+
+static int keep_cmap_error_behavior(golem_font *f) {
+  const uint8_t *cmap;
+  size_t length;
+  if (sofel_font_table(f->font, SOFEL_TAG('c','m','a','p'), &cmap, &length) != SOFEL_OK ||
+      length < 4 || cmap_arrays_fit(cmap, length))
+    return 0;
+  /* The table points inside our private copy. Release the read-only
+     handle before emptying its encoding records and creating it again. */
+  uint8_t *copy = f->bytes + (cmap - f->bytes);
+  sofel_font_destroy(f->font);
+  copy[2] = 0;
+  copy[3] = 0;
+  int32_t error;
+  f->font = f->bare_cff
+    ? sofel_font_create_for_shaping(f->bytes, f->len, 0, &error)
+    : sofel_font_create(f->bytes, f->len, 0, &error);
+  return f->font ? 0 : -1;
+}
+
 golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_ppem) {
   golem_font *f = calloc(1, sizeof *f);
   if (!f) return NULL;
@@ -129,6 +181,7 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
     f->font = sofel_font_create_for_shaping(f->bytes, f->len, 0, &error);
     if (!f->font) goto failed;
   }
+  if (keep_cmap_error_behavior(f) != 0) goto failed;
   f->outline = sofel_outline_scratch_create();
   if (!f->outline) goto failed;
   int32_t count_status = f->bare_cff ? sofel_face_num_glyphs(f->bare_cff, &f->num_glyphs)

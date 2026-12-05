@@ -1,12 +1,11 @@
-{- | The cmap subtables that FreeType refuses (docs/adr/0238, I3).
+{- | The cmap records kept by the FreeType-style interface (root ADR
+0238) and Golem's missing-glyph behavior when a trimmed array extends
+past the whole cmap table (root ADR 0581).
 
-FreeType validates each cmap subtable in tt_face_build_cmaps; one that it
-finds broken it leaves by longjmp, and it keeps the others. The input
-broken-cmap of scripts/wasm/compare.sh is kanikosen with the entryCount of
-the format 6 subtable of Noto Serif JP (the two bytes at 30205) set to FF
-FF, so that golem.wasm goes through the exception handling of wasm there.
-These tests make the broken fonts from the bytes of the font, and count the
-charmaps of FreeType with a C function of the test suite.
+The format 6 case uses the same corrupted Noto Serif JP font as
+broken-cmap in scripts/wasm/compare.sh. In the format 10 case, a format
+12 record supplies the nominal glyph while the other record tests the
+bounds of the trimmed array.
 -}
 module CmapSpec (cmapTests) where
 
@@ -17,12 +16,13 @@ import Data.ByteString.Unsafe (unsafeUseAsCStringLen)
 import Data.Word (Word8)
 import Foreign.C.Types (CInt (..), CSize (..))
 import Foreign.Ptr (Ptr, castPtr)
+import Golem.Font (Font, fontBytes, glyphMetrics, loadFont, shapeRequest, shapeUnits)
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
 foreign import ccall safe "golem_test_num_charmaps" c_numCharmaps :: Ptr Word8 -> CSize -> IO CInt
 
--- | The num_charmaps of FreeType for the font, -1 when it cannot open it.
+-- | The FreeType-compatible charmap count, or -1 for an unreadable font.
 numCharmaps :: ByteString -> IO Int
 numCharmaps b = unsafeUseAsCStringLen b $ \(p, n) -> fromIntegral <$> c_numCharmaps (castPtr p) (fromIntegral n)
 
@@ -30,18 +30,47 @@ numCharmaps b = unsafeUseAsCStringLen b $ \(p, n) -> fromIntegral <$> c_numCharm
 subtables :: ByteString -> [(Int, Int)]
 subtables font =
   [ (be16 o, o)
-  | Just cmap <- [lookup "cmap" records],
+  | Just cmap <- [cmapOffset font],
     k <- [0 .. be16 (cmap + 2) - 1],
     let o = cmap + be32 (cmap + 4 + 8 * k + 4)
   ]
   where
-    be16 i = fromIntegral (BS.index font i) `shiftL` 8 .|. fromIntegral (BS.index font (i + 1)) :: Int
-    be32 i = be16 i `shiftL` 16 .|. be16 (i + 2)
-    records = [(BS.take 4 (BS.drop r font), be32 (r + 8)) | k <- [0 .. be16 4 - 1], let r = 12 + 16 * k]
+    be16 = decode16 font
+    be32 = decode32 font
+
+decode16 :: ByteString -> Int -> Int
+decode16 font i = fromIntegral (BS.index font i) `shiftL` 8 .|. fromIntegral (BS.index font (i + 1))
+
+decode32 :: ByteString -> Int -> Int
+decode32 font i = decode16 font i `shiftL` 16 .|. decode16 font (i + 2)
+
+cmapOffset :: ByteString -> Maybe Int
+cmapOffset font =
+  lookup
+    "cmap"
+    [(BS.take 4 (BS.drop r font), decode32 font (r + 8)) | k <- [0 .. decode16 font 4 - 1], let r = 12 + 16 * k]
+
+{- | A preferred format 12 with glyph 1 at U+0041, and a second encoding
+with one glyph in format 10. Its count occupies bytes 64 through 67.
+-}
+format10Cmap :: ByteString
+format10Cmap =
+  BS.concat
+    [ BS.pack [0, 0, 0, 2, 0, 1, 0, 1, 0, 0, 0, 48, 0, 3, 0, 10, 0, 0, 0, 20],
+      BS.pack [0, 12, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 65, 0, 0, 0, 65, 0, 0, 0, 1],
+      BS.pack [0, 10, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0, 0, 0, 65, 0, 0, 0, 1, 0, 1]
+    ]
+
+writeBytes :: Int -> ByteString -> ByteString -> ByteString
+writeBytes off replacement font =
+  BS.take off font <> replacement <> BS.drop (off + BS.length replacement) font
+
+load :: ByteString -> IO Font
+load bytes = loadFont bytes >>= either (assertFailure . show) pure
 
 -- | The font with the two bytes at an offset replaced.
 poke2 :: Int -> (Word8, Word8) -> ByteString -> ByteString
-poke2 at (a, b) font = BS.take at font <> BS.pack [a, b] <> BS.drop (at + 2) font
+poke2 at (a, b) = writeBytes at (BS.pack [a, b])
 
 -- | The offset of a field of the first subtable of the format.
 field :: Int -> Int -> ByteString -> Maybe Int
@@ -67,5 +96,29 @@ cmapTests notoPath =
         at <- maybe (assertFailure "no format 4 subtable") pure (field 4 6 noto)
         before <- numCharmaps noto
         after <- numCharmaps (poke2 at (0xFF, 0xFE) noto)
-        (before, after) @?= (6, 4)
+        (before, after) @?= (6, 4),
+      testCase "root ADR 0581 A1: a format 6 array outside cmap disables shaping through cmap" $ do
+        noto <- BS.readFile notoPath
+        at <- maybe (assertFailure "no format 6 subtable") pure (field 6 8 noto)
+        let invalid = poke2 at (0xFF, 0xFF) noto
+        healthy <- load noto
+        broken <- load invalid
+        let request = shapeRequest "\xFE45"
+            shaped font = [gid | (gid, _, _) <- shapeUnits font request]
+        case shaped healthy of
+          [gid] | gid > 0 -> glyphMetrics broken gid @?= glyphMetrics healthy gid
+          actual -> assertFailure ("sesame is missing from the healthy font: " <> show actual)
+        shaped broken @?= [0]
+        fontBytes broken @?= invalid,
+      testCase "root ADR 0581 A1: a format 10 array outside cmap disables shaping through cmap" $ do
+        noto <- BS.readFile notoPath
+        off <- maybe (assertFailure "no cmap table") pure (cmapOffset noto)
+        let valid = writeBytes off format10Cmap noto
+            invalid = writeBytes (off + 64) (BS.replicate 4 0xFF) valid
+            shaped font = [gid | (gid, _, _) <- shapeUnits font (shapeRequest "AA")]
+        healthy <- load valid
+        broken <- load invalid
+        shaped healthy @?= [1, 1]
+        shaped broken @?= [0, 0]
+        fontBytes broken @?= invalid
     ]
