@@ -16,6 +16,7 @@ module Golem.Eval.File.Table
     csvTable,
     tableCallDiagnostic,
     listingPath,
+    listingLineRanges,
     asset,
     listing,
   )
@@ -352,18 +353,17 @@ missing :: SrcSpan -> Text -> M ()
 missing sp p = err "G02033" sp ("ファイルがありません: " <> p)
 
 listing :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
-listing ctx sp args = do
-  kw <- keywords ctx args
+listing ctx sp args =
   if not (null duplicates)
     then do
       mapM_ (\(asp, k) -> err "G02077" asp ("同じキーを二度書いています: " <> k)) duplicates
       pure []
     else case listingPath sp args of
       Left d -> report d >> pure []
-      Right p -> listingSource kw p
+      Right p -> listingSource p
   where
     duplicates = [(asp, k) | (asp, k) <- repeatedKeys args, k == "src"]
-    listingSource kw p =
+    listingSource p =
       asset ctx sp p >>= \case
         Just found | Just content <- assetContent found -> do
           let ls = T.lines content
@@ -376,8 +376,9 @@ listing ctx sp args = do
                 c <- codeOf sp ca (Just (map (toInteger . fst) selected)) (caLang ca) False [(sp, x) | (_, x) <- selected]
                 pure [block sp (CodeBlock c)]
           -- the diagnostics of lines= are at the argument (docs/adr ADR 0113)
-          let lsp = fromMaybe sp (listToMaybe [asp | A.Located asp (A.Keyword (A.Located _ "lines") _) <- args])
-          linesArg <- traverse (lineRanges ctx "@listing の lines" lsp) (lookup "lines" kw)
+          let linesValue = keywordAt "lines" args
+              lsp = maybe sp A.locSpan linesValue
+          linesArg <- traverse (listingLineRanges ctx) linesValue
           case linesArg of
             Nothing -> code numberedLines
             Just Nothing -> pure []
@@ -388,6 +389,10 @@ listing ctx sp args = do
               _ -> err "G02037" lsp ("@listing の lines の範囲がファイルの行（1〜" <> tshow (length ls) <> "）を外れています: " <> r) >> pure []
         Just _ -> missing sp p >> pure []
         Nothing -> pure []
+
+-- | Validate the line range in a listing, independently of the source file.
+listingLineRanges :: EvalContext -> A.Located A.ArgValue -> M (Maybe (Text, [LineRange]))
+listingLineRanges ctx (A.Located at v) = lineRanges ctx "@listing の lines" at v
 
 {- | Structural checks for the path argument, shared by the static pass
 and evaluation of @listing after its spreads have been evaluated.

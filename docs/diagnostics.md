@@ -4207,8 +4207,8 @@ CSV の引用符が閉じていません
 指数の絶対値が 1300 を超える数のリテラル（`1e1301`）は、仮数によらずこのエラーになる。
 
 - メッセージ: `数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）`、`小数の桁数が多すぎます（1000 桁までです）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0035](adr/0035-security-hardening.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0035](adr/0035-security-hardening.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4756,8 +4756,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は引数である。
 
 - メッセージ: `<何> には行の番号か範囲を書きます: <値>`。`<何>` は `@listing の lines` か `コードブロックの highlight` である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4790,8 +4790,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 ライブラリ API `validateCitationLocatorValue` へ逆順の範囲の値を直接渡した場合も、その値の位置で報告する。
 
 - メッセージ: `範囲の始め <a> が終わり <b> より大きくなっています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File.Inline`、`Golem.Eval.CitationArgument`）
-- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File.Inline`、`Golem.Eval.CitationArgument`）
+- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4974,8 +4974,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `[number-text ...]` と自然数を求めるブロックコマンドでも、コマンドではなく引数を指す。
 
 - メッセージ: `範囲を受け取らない引数に範囲を書いています: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0111](adr/0111-argument-words-as-number-literals.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0111](adr/0111-argument-words-as-number-literals.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -6298,8 +6298,8 @@ TSV の途中の空の行は消す。
 位置は引数である。
 
 - メッセージ: `- で区切った範囲は使えません。<始め>...<終わり> のように両端を残して ... で区切ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 

@@ -147,6 +147,13 @@ tests =
       testCase "a name the namespace has not is G02022, a block one G02009" $ do
         codesOf "[book.nothing]\n" @?= ["G02022"]
         codesOf "@book.nothing\n" @?= ["G02009"],
+      testCase "root ADR 0518 I1, I2: ranges are rejected on written Emet arguments before evaluation" $ do
+        let (literal, _, _) = parseAst (FileId 1) (withImport "[book.tax-included 1...3]\n")
+            (computed, _, _) = parseAst (FileId 1) (withImport "[book.tax-included [= 1...3]]\n")
+        map diagCodeText (staticCommandDiagnostics functionCtx literal) @?= ["G02113"]
+        codesOf "[book.tax-included 1...3]\n" @?= ["G02113"]
+        map diagCodeText (staticCommandDiagnostics functionCtx computed) @?= []
+        codesOf "[book.tax-included [= 1...3]]\n" @?= ["G02113"],
       testCase "root ADR 0515 I1, I3: unknown keys and static types are separate from slots" $ do
         sort (codesOf "[book.price 1 bogus=true: slot]\n") @?= ["G02119", "G02122"]
         sort (codesOf "[book.price text: slot]\n") @?= ["G02121", "G02122"],

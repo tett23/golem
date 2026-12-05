@@ -4,10 +4,12 @@ root ADR 0497).
 module Golem.Eval.File.Code
   ( CodeArgs (..),
     codeArgs,
+    checkWrittenCodeNumbers,
     codeOf,
   )
 where
 
+import Control.Monad (void)
 import Data.Char (isDigit)
 import Data.Either (fromLeft)
 import Data.List (mapAccumL)
@@ -35,6 +37,11 @@ data CodeArgs = CodeArgs
     -- | lang=, of @listing only
     caLang :: !(Maybe Text)
   }
+
+-- | The numeric options can be checked before the lines of the code are known.
+checkWrittenCodeNumbers :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ()
+checkWrittenCodeNumbers ctx sp args =
+  void (codeArgs ctx sp [] [a | a@(A.Located _ (A.Keyword (A.Located _ key) v)) <- args, key `elem` ["numbers", "highlight"], Just _ <- [nameArg v]])
 
 -- | The keys a code block takes; @listing takes lang too.
 codeKeys :: [Text]

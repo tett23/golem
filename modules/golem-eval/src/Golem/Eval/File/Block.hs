@@ -186,7 +186,7 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+      ["G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
     visitBlock top held (A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -196,7 +196,7 @@ staticCommandChecks ctx file =
         mapM_ (visitInlines False) terms
         mapM_ (mapM_ (visitBlock False held)) bodies
       A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
-      A.CodeBlock _ args _ -> visitArguments args
+      A.CodeBlock _ args _ -> checkWrittenCodeNumbers staticCtx sp args >> visitArguments args
       A.Attributed commands target -> do
         bodyHeld <- foldM (visitCommand top) held commands
         checkAttachedLang commands target
@@ -248,8 +248,8 @@ staticCommandChecks ctx file =
       A.Keyword _ (A.CommandArg inline) -> visitInlines False [inline]
       _ -> pure ()
     checkInlineCall inHeading sp name args slots
-      | Just b <- parseBuiltin name, Map.member b (phOverrides (ctxPlugins ctx)) = pure ()
-      | Just p <- pluginCommandName name, Map.member p (phCommands (ctxPlugins ctx)) = pure ()
+      | Just b <- parseBuiltin name, Map.member b (phOverrides (ctxPlugins ctx)) = checkPluginNumbers sp args
+      | Just p <- pluginCommandName name, Map.member p (phCommands (ctxPlugins ctx)) = checkPluginNumbers sp args
       | otherwise =
           sourceFunction InlineSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnInline fns)) $ \f -> do
@@ -273,8 +273,8 @@ staticCommandChecks ctx file =
       A.SoftBreak -> Just ""
       _ -> Nothing
     checkBlockCall held sp name args body
-      | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = pure ()
-      | Map.member name (phBlocks (ctxPlugins ctx)) = pure ()
+      | Just b <- parseOverridableBlock name, Map.member b (phBlockOverrides (ctxPlugins ctx)) = checkPluginNumbers sp args
+      | Map.member name (phBlocks (ctxPlugins ctx)) = checkPluginNumbers sp args
       | otherwise =
           sourceFunction BlockSpace name >>= \case
             Just (Loaded fns, n) -> forM_ (Map.lookup n (fnBlock fns)) $ \f -> do
@@ -294,9 +294,12 @@ staticCommandChecks ctx file =
                       void (checkTocDepth staticCtx sp rule written)
               forM_ (blockSignature name >>= signaturePaginationArgument) $ \rule ->
                 case [written | written@(A.Located _ (A.Positional _)) <- checkedArgs] of
-                  written@(A.Located _ (A.Positional value)) : _
+                  written@(A.Located at (A.Positional value)) : _
                     | isJust (nameArg value) -> case rule of
-                        BlankLineCount -> void (blankLineCount staticCtx sp [written] body)
+                        BlankLineCount -> do
+                          void (blankLineCount staticCtx sp [written] body)
+                          unless (null body) $
+                            void (naturalArg staticCtx "@blank-line の引数" sp (A.Located at value))
                         _ -> void (paginationCommand staticCtx sp name rule [written] [])
                   _ -> pure ()
               when (name == "number") $
@@ -305,8 +308,14 @@ staticCommandChecks ctx file =
                     | isJust (nameArg value) ->
                         void (headingNumber staticCtx sp [A.Located (A.locSpan written) (A.Positional value)])
                   _ -> pure ()
+              when (name == "listing") $ do
+                forM_ (keywordAt "lines" checkedArgs) $ \written ->
+                  when (isJust (nameArg (A.locValue written))) $
+                    void (listingLineRanges staticCtx written)
+                checkWrittenCodeNumbers staticCtx sp checkedArgs
               when (name == "figure") $
                 staticFigureArguments staticCtx sp (if held then filter (not . framePlacementArgument) checkedArgs else checkedArgs)
+    checkPluginNumbers sp args = staticPluginNumericArguments staticCtx sp args >>= mapM_ report
     checkFunctionArguments sp name params args = do
       findings <- staticFunctionArguments staticCtx sp name params args
       let arityErrors = filter ((== DiagnosticCode "G02120") . diagCode) findings
