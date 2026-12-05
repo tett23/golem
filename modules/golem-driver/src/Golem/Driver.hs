@@ -132,7 +132,7 @@ standaloneSvg :: FilePath -> Maybe Text -> Maybe Text -> Maybe Text -> Maybe Fil
 standaloneSvg file width height entry styleFile = do
   loaded <- styles
   case loaded of
-    Left failure -> pure (Left failure)
+    Left styleFailure -> pure (Left styleFailure)
     Right style -> dispatch style
   where
     root = takeDirectory file
