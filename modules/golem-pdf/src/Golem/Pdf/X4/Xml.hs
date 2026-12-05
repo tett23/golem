@@ -16,7 +16,7 @@ where
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (chr, isHexDigit)
+import Data.Char (chr, isDigit, isHexDigit)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -225,7 +225,7 @@ xmlNameStart c =
 
 xmlNameContinuation :: Char -> Bool
 xmlNameContinuation c =
-  c `elem` ['-', '.', '\xb7'] || c >= '0' && c <= '9' || c >= '\x300' && c <= '\x36f' || c >= '\x203f' && c <= '\x2040'
+  c `elem` ['-', '.', '\xb7'] || isDigit c || c >= '\x300' && c <= '\x36f' || c >= '\x203f' && c <= '\x2040'
 
 isNameChar :: Char -> Bool
 isNameChar c = c == ':' || xmlNameStart c || xmlNameContinuation c
@@ -334,7 +334,7 @@ references t
       "apos" -> Right "'"
       _
         | Just h <- T.stripPrefix "#x" ref, not (T.null h), T.all isHexDigit h -> hexCode (T.dropWhile (== '0') h)
-        | Just d <- T.stripPrefix "#" ref, not (T.null d), T.all (`elem` ['0' .. '9']) d -> decimalCode (T.dropWhile (== '0') d)
+        | Just d <- T.stripPrefix "#" ref, not (T.null d), T.all isDigit d -> decimalCode (T.dropWhile (== '0') d)
         | otherwise -> Left ("知らない実体参照です: &" <> ref <> ";")
     hexCode h
       | T.length h <= 6, [(n, "")] <- readHex (T.unpack h) = codePoint n
