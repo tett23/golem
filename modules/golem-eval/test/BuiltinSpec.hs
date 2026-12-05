@@ -104,6 +104,7 @@ tests =
                 "blank-line" -> "1"
                 "page-lines" -> "+1"
                 "number" -> "1"
+                "column-widths" -> "auto"
                 _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]

@@ -4033,7 +4033,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は `format` の引数の全体である。
 
 - メッセージ: `format は csv か tsv です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4148,7 +4148,7 @@ CSV の引用符が閉じていません
 位置は `cells` の引数の全体である。
 
 - メッセージ: `cells=markup はまだ実装していません`、`cells は text です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -5608,10 +5608,10 @@ dev と prod の両方でエラーである。
 0 の幅と、式で書いた値もこの誤りである。
 数の書き方は図版の `width` と同じである。
 読めない値ごとに一つ報告し、その `@column-widths` を捨てて、すべての列を `auto` として組む。
-位置は `@column-widths` の行である。
+位置は読めない引数の全体である。
 
 - メッセージ: `@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)
 
 ### 主な原因

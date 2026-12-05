@@ -27,7 +27,23 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
+    [ testCase "root ADR 0518 I1, I3: written table format and cell mode are checked despite invalid paths" $ do
+        let source = "@table x.csv extra.csv format=xml cells=\"markup\"\n"
+        staticCodes baseCtx source @?= ["G02080", "G02084", "G02130"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02080", "G02084", "G02130"]
+        staticCodes baseCtx "@table x.csv format=csv cells=text\n" @?= []
+        staticCodes baseCtx "@table x.csv format=csv format=xml cells=html cells=markup\n" @?= ["G02080", "G02084", "G02084"],
+      testCase "root ADR 0518 I2: table arguments from a spread keep the evaluation codes" $ do
+        let source = "@table x.csv **[{format: \"xml\", cells: \"html\"}]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02080", "G02084"],
+      testCase "root ADR 0518 I1, I2, I3: written widths are diagnosed without a table, expressions stay in evaluation" $ do
+        let widths = "@column-widths wide \"0zw\" [= 3]\n"
+            table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+        staticCodes baseCtx (widths <> "@table missing.csv\n") @?= ["G02135", "G02135"]
+        staticCodes baseCtx (widths <> table) @?= ["G02135", "G02135"]
+        runtimeCodes baseCtx (widths <> table) @?= ["G02135", "G02135", "G02135"],
+      testCase "root ADR 0518 I4: reusable name and profile checks retain the diagnostic sites" $ do
         let sp = mkSpan (FileId 1) 7 15
             knownName = (== "known")
             nameResult rule name = (\d -> (diagCodeText d, diagSeverity d, diagSpan d)) <$> literalNameDiagnostic rule knownName sp name

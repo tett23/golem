@@ -15,6 +15,7 @@ module Golem.Eval.File.Table
     tableMaxCells,
     csvTable,
     tableCallDiagnostic,
+    tableLiteralDiagnostics,
     listingPath,
     listingLineRanges,
     asset,
@@ -26,14 +27,14 @@ import Control.Applicative ((<|>))
 import Control.Monad (unless)
 import Data.Bifunctor qualified as Bi
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Array qualified as TA
 import Data.Text.Internal qualified as TI
 import Data.Text.Unsafe (lengthWord8)
 import Golem.Doc.IR
-import Golem.Eval.Builtin (acceptsPositionals, blockSignature, signaturePositionals)
+import Golem.Eval.Builtin (CellReading (..), TableFormat (..), TableKeywords (..), acceptsPositionals, blockSignature, signaturePositionals, tableReadingKeywords)
 import Golem.Eval.File.Code
 import Golem.Eval.File.Context
 import Golem.Eval.File.Inline
@@ -52,7 +53,7 @@ checked against the header row.
 csvTable :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
 csvTable ctx sp args
   | Just d <- tableCallDiagnostic sp args, diagCode d /= DiagnosticCode "G02034" = report d >> pure []
-  | otherwise = csvTableValid ctx sp args
+  | otherwise = csvTableValid ctx tableReadingKeywords sp args
 
 -- | The path structure, independently of the format and alignment.
 tableCallDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Maybe Diagnostic
@@ -69,34 +70,43 @@ tableCallDiagnostic sp args
     validCount = maybe False (\sig -> acceptsPositionals (signaturePositionals sig) (length positional)) (blockSignature "table")
     bad code site = Just . diagnostic code Error site
 
-csvTableValid :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
-csvTableValid ctx sp args = do
+-- | Check each written table option independently of the path and the other options.
+tableLiteralDiagnostics :: TableKeywords -> [A.Located A.Argument] -> [Diagnostic]
+tableLiteralDiagnostics reading args =
+  concatMap writtenDiagnostic args
+  where
+    writtenDiagnostic (A.Located sp (A.Keyword (A.Located _ key) value))
+      | Just t <- nameArg value,
+        key == tableFormatKey reading,
+        Left d <- tableFormatArg reading sp t =
+          [d]
+      | Just t <- nameArg value,
+        key == tableCellsKey reading =
+          maybe [] pure (tableCellsDiagnostic reading sp t)
+    writtenDiagnostic _ = []
+
+csvTableValid :: EvalContext -> TableKeywords -> SrcSpan -> [A.Located A.Argument] -> M [Block]
+csvTableValid ctx reading sp args = do
   kw <- keywords ctx args
   let arg k = listToMaybe [(asp, v) | A.Located asp (A.Keyword (A.Located _ k') v) <- args, k' == k]
       paths = [argText v | A.Located _ (A.Positional v) <- args] <> maybe [] (pure . argText) (lookup "src" kw)
       src = listToMaybe paths
-  format <- case arg "format" of
-    Nothing -> pure (Just (tableFormat Nothing (fromMaybe "" src)))
-    Just (asp, v) -> case tableFormat (Just (argText v)) (fromMaybe "" src) of
-      Left bad -> err "G02080" asp ("format は csv か tsv です: " <> bad) >> pure Nothing
-      Right f -> pure (Just (Right f))
+  format <- case arg (tableFormatKey reading) of
+    Nothing -> pure (Just (tableFormatOfPath (fromMaybe "" src)))
+    Just (asp, v) -> either (\d -> report d >> pure Nothing) (pure . Just) (tableFormatArg reading asp (argText v))
   align <- case arg "align" of
     Nothing -> pure (Just Nothing)
     Just (asp, v) -> case maybe (Left (AlignBadValue "[= ...]")) tableAlign (nameArg v) of
       Left (AlignBadValue bad) -> err "G02081" asp ("align の値は left、center、right、default のどれかです: " <> bad) >> pure Nothing
       Right al -> pure (Just (Just (asp, al)))
-  cells <- case arg "cells" of
-    Nothing -> pure True
-    Just (asp, v) -> case cellReading (argText v) of
-      Right CellsText -> pure True
-      Right CellsMarkup -> err "G02084" asp "cells=markup はまだ実装していません" >> pure False
-      Left bad -> err "G02084" asp ("cells は text です: " <> bad) >> pure False
+  let cellProblem = arg (tableCellsKey reading) >>= \(asp, v) -> tableCellsDiagnostic reading asp (argText v)
+  mapM_ report cellProblem
   case paths of
     [] -> mapM_ report (tableCallDiagnostic sp args) >> pure []
     _ : _ : _ -> mapM_ report (tableCallDiagnostic sp args) >> pure []
     [path] -> case (format, align) of
-      (Just (Right fmt), Just al)
-        | cells ->
+      (Just fmt, Just al)
+        | isNothing cellProblem ->
             asset ctx sp path >>= \case
               Just (AssetText fid content) ->
                 let (rows, cell) = case fmt of
@@ -167,29 +177,27 @@ tableDiagnostic sp path = \case
       OverRows r -> tshow r <> " 行目、上限は " <> tshow tableMaxRows <> " 行"
       OverCells r -> tshow r <> " 行目、上限は 1 行に " <> tshow tableMaxCells <> " 個"
 
--- | The format of a table file (golem-eval ADR 0004).
-data TableFormat = TableCsv | TableTsv
-  deriving stock (Eq, Show)
-
--- | the reserved cells= values; only CellsText is implemented (golem-eval ADR 0004)
-data CellReading = CellsText | CellsMarkup
-  deriving stock (Eq, Show)
-
--- | A value of align= that is not an alignment, as written (G02081).
+{- | The format of a table file (golem-eval ADR 0004).
+| A value of align= that is not an alignment, as written (G02081).
+-}
 newtype AlignError = AlignBadValue Text
   deriving stock (Eq, Show)
 
-{- | The format of a table: format= when written (Left, the value, when it
-is neither csv nor tsv), otherwise TSV for a path ending in .tsv in any
-case, otherwise CSV.
--}
-tableFormat :: Maybe Text -> Text -> Either Text TableFormat
-tableFormat (Just "csv") _ = Right TableCsv
-tableFormat (Just "tsv") _ = Right TableTsv
-tableFormat (Just other) _ = Left other
-tableFormat Nothing path
-  | ".tsv" `T.isSuffixOf` T.toLower path = Right TableTsv
-  | otherwise = Right TableCsv
+-- | A file ending in .tsv defaults to TSV, and any other file to CSV.
+tableFormatOfPath :: Text -> TableFormat
+tableFormatOfPath path
+  | ".tsv" `T.isSuffixOf` T.toLower path = TableTsv
+  | otherwise = TableCsv
+
+tableFormatArg :: TableKeywords -> SrcSpan -> Text -> Either Diagnostic TableFormat
+tableFormatArg reading sp t =
+  maybe (Left (diagnostic "G02080" Error sp ("format は csv か tsv です: " <> t))) Right (lookup t (tableFormats reading))
+
+tableCellsDiagnostic :: TableKeywords -> SrcSpan -> Text -> Maybe Diagnostic
+tableCellsDiagnostic reading sp t = case lookup t (tableCellReadings reading) of
+  Just CellsText -> Nothing
+  Just CellsMarkup -> Just (diagnostic "G02084" Error sp "cells=markup はまだ実装していません")
+  Nothing -> Just (diagnostic "G02084" Error sp ("cells は text です: " <> t))
 
 {- | The alignments of align=, by column, separated by commas, with the
 spaces around each value removed. One value is for every column; the
@@ -204,13 +212,6 @@ tableAlign t = maybe (Left (AlignBadValue t)) Right (mapM (one . T.strip) (T.spl
       "right" -> Just AlignRight
       "default" -> Just AlignDefault
       _ -> Nothing
-
--- | The value of cells=; Left is a value that is not reserved.
-cellReading :: Text -> Either Text CellReading
-cellReading = \case
-  "text" -> Right CellsText
-  "markup" -> Right CellsMarkup
-  other -> Left other
 
 {- | A TSV file as rows of cells (IANA text/tab-separated-values): LF or
 CRLF ends a line, one line end at the end of the file is dropped, tabs

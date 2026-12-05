@@ -14,6 +14,10 @@ module Golem.Eval.Builtin
     Arguments (..),
     ProseSlots (..),
     PaginationArgument (..),
+    TableKeywords (..),
+    tableReadingKeywords,
+    TableFormat (..),
+    CellReading (..),
     acceptsPositionals,
     inlineSignature,
     blockSignature,
@@ -146,6 +150,26 @@ data PaginationArgument
   | BlankLineCount
   deriving stock (Eq, Show)
 
+-- | File formats and modes of reading the cells of a table.
+data TableFormat = TableCsv | TableTsv
+  deriving stock (Eq, Show)
+
+data CellReading = CellsText | CellsMarkup
+  deriving stock (Eq, Show)
+
+data TableKeywords = TableKeywords
+  { tableFormatKey :: !Text,
+    tableFormats :: ![(Text, TableFormat)],
+    tableCellsKey :: !Text,
+    tableCellReadings :: ![(Text, CellReading)]
+  }
+  deriving stock (Eq, Show)
+
+-- | The lexical options of @table, shared with the evaluator.
+tableReadingKeywords :: TableKeywords
+tableReadingKeywords =
+  TableKeywords "format" [("csv", TableCsv), ("tsv", TableTsv)] "cells" [("text", CellsText), ("markup", CellsMarkup)]
+
 data CommandSignature = CommandSignature
   { signaturePositionals :: !Arguments,
     signatureKeywords :: ![Text],
@@ -153,7 +177,8 @@ data CommandSignature = CommandSignature
     signatureBody :: !Bool,
     signatureInlineArgument :: !(Maybe InlineArgumentRule),
     signatureNaturalKeyword :: !(Maybe (Text, Natural, Natural)),
-    signaturePaginationArgument :: !(Maybe PaginationArgument)
+    signaturePaginationArgument :: !(Maybe PaginationArgument),
+    signatureTableKeywords :: !(Maybe TableKeywords)
   }
   deriving stock (Eq, Show)
 
@@ -201,7 +226,7 @@ inlineSignature = \case
   BFill -> signature none [] NoSlots
   BDistribute -> signature (one "width") [] OneSlot
   where
-    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing
+    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
@@ -342,7 +367,11 @@ blockSignatures =
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
       ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]),
-      ("table", withKeywords (required "path") ["format", "align", "cells"]),
+      ( "table",
+        (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
+          { signatureTableKeywords = Just tableReadingKeywords
+          }
+      ),
       ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts"]),
       ("style", body (required "name") (filter (/= "based-on") paraStyleKeys)),
       ("lang", body (required "tag") []),
@@ -367,7 +396,7 @@ blockSignatures =
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
-    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing Nothing
+    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing Nothing Nothing
     pagination sig rule = sig {signaturePaginationArgument = Just rule}
     noArguments = signature (Arguments [] [] Nothing)
     required role = signature (Arguments [role] [] Nothing)
