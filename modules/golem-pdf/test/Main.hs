@@ -957,7 +957,20 @@ tests :: ByteString -> TestTree
 tests tinyJpeg =
   testGroup
     "golem-pdf (ADR 0001)"
-    [ testGroup
+    [ testCase "root ADR 0590 I5: disk output matches in-memory PDF and every cross-reference" $ do
+        withSystemTempDirectory "golem-pdf" $ \dir -> do
+          let path = dir </> "streamed.pdf"
+              original = ImageRef 1
+              duplicate = ImageRef 2
+              figure i = Image i (Rect 0 0 65536 65536)
+              sampleDoc = documentWith tinyJpeg [page [figure original], page [figure duplicate]]
+              doc = sampleDoc {docImages = Map.insert duplicate (docImages sampleDoc Map.! original) (docImages sampleDoc)}
+              digests = Map.fromList [(i, "same source") | i <- [original, duplicate]]
+          writePdfFileWithImageDigests digests doc path
+          disk <- BS.readFile path
+          disk @?= writePdfWithImageDigests digests doc
+          assertBool "all cross-references point at the start of their objects" (xrefConsistent disk),
+      testGroup
         "showRationalDigits, the numbers of figure matrices (golem-pdf ADR 0008)"
         [ testCase (show n <> " digits of " <> show r <> " is " <> T.unpack t) $ showRationalDigits n r @?= t
         | (n, r, t) <-
