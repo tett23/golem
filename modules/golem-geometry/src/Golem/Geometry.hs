@@ -24,10 +24,14 @@ module Golem.Geometry
     rectPath,
     PathDataError (..),
     parsePathData,
+    parsePathDataAndNodes,
   )
 where
 
+import Data.Bifunctor (bimap, first)
 import Data.Char (isDigit)
+import Data.Functor qualified as Functor
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length (Sp (..))
@@ -97,19 +101,44 @@ are exact decimals, each turned into sp by the function (of the unit of
 the coordinates). Empty data is the empty path.
 -}
 parsePathData :: (Rational -> Sp) -> Text -> Either PathDataError Path
-parsePathData toUnit src = go Nothing [] (tokens 0 (T.unpack src))
+parsePathData toUnit =
+  fmap Path . parsePathDataWith (bimap toUnit toUnit) LineTo CurveTo SubPath
+
+{- | Also keeps the original coordinates of each subpath's start and
+each segment's end. The controls of cubic curves and the implicit
+return to the start have no node of their own.
+-}
+parsePathDataAndNodes :: (Rational -> Sp) -> Text -> Either PathDataError (Path, [NonEmpty (Rational, Rational)])
+parsePathDataAndNodes toUnit =
+  fmap (first Path . Functor.unzip) . parsePathDataWith point line curve subpath
+  where
+    point p@(x, y) = ((toUnit x, toUnit y), p)
+    line (p, original) = (LineTo p, original)
+    curve (a, _) (b, _) (p, original) = (CurveTo a b p, original)
+    subpath (p, original) segments closed =
+      let (path, nodes) = Functor.unzip segments
+       in (SubPath p path closed, original :| nodes)
+
+parsePathDataWith ::
+  ((Rational, Rational) -> point) ->
+  (point -> segment) ->
+  (point -> point -> point -> segment) ->
+  (point -> [segment] -> Bool -> subpath) ->
+  Text ->
+  Either PathDataError [subpath]
+parsePathDataWith point line curve subpath src = go Nothing [] (tokens 0 (T.unpack src))
   where
     -- the subpath being read (its start, its segments reversed), and the subpaths done (reversed)
     go cur done = \case
       Left e -> Left e
-      Right [] -> Right (Path (reverse (finish cur done)))
+      Right [] -> Right (reverse (finish cur done))
       Right ((at, TCmd c) : rest) -> case c of
         'M' ->
           pairs at 1 rest >>= \(ps, rest') -> case ps of
-            [p] : more -> go (Just (p, reverse [LineTo q | [q] <- more], False)) (finish cur done) (Right rest')
+            [p] : more -> go (Just (p, reverse [line q | [q] <- more], False)) (finish cur done) (Right rest')
             _ -> Left (PathDataError at "M には座標が要る")
-        'L' -> draw at cur done rest 1 (\ps -> [LineTo q | [q] <- ps])
-        'C' -> draw at cur done rest 3 (\ps -> [CurveTo a b e | [a, b, e] <- ps])
+        'L' -> draw at cur done rest 1 (\ps -> [line q | [q] <- ps])
+        'C' -> draw at cur done rest 3 (\ps -> [curve a b e | [a, b, e] <- ps])
         'Z' -> withCurrent at cur $ \(s, segs, _) -> go (Just (s, segs, True)) done (Right rest)
         _ -> Left (PathDataError at ("知らないコマンド " <> T.singleton c))
       Right ((at, TNum _) : _) -> Left (PathDataError at "数の前にコマンドが要る")
@@ -122,7 +151,7 @@ parsePathData toUnit src = go Nothing [] (tokens 0 (T.unpack src))
       Just c -> k c
       Nothing -> Left (PathDataError at "パスは M で始める")
     finish cur done = case cur of
-      Just (s, segs, closed) -> SubPath s (reverse segs) closed : done
+      Just (s, segs, closed) -> subpath s (reverse segs) closed : done
       Nothing -> done
     -- the numbers after a command in groups of n points, at least one group
     pairs at n ts =
@@ -136,7 +165,7 @@ parsePathData toUnit src = go Nothing [] (tokens 0 (T.unpack src))
       (_, TNum _) -> True
       _ -> False
     points = \case
-      x : y : more -> (toUnit x, toUnit y) : points more
+      x : y : more -> point (x, y) : points more
       _ -> []
     groups n xs = case splitAt n xs of
       ([], _) -> []

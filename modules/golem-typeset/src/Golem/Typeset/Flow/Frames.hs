@@ -48,7 +48,7 @@ import Golem.Length qualified as L
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
-import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
+import Golem.Project.Style.Types (FrameDef (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
@@ -495,20 +495,30 @@ right and on the left.
 -}
 frameOutline :: PageGeometry -> Style -> Int -> FrameDef -> FrameShape -> Path
 frameOutline geom st n f =
-  frameOutlineMirrored geom st f $ case (frXFrom f, gutterSideFor (pgLayout geom) n) of
+  frameOutlineMirrored geom st f origin $ case (xFrom, gutterSideFor (pgLayout geom) n) of
     (FromInside, Just SideRight) -> True
     (FromOutside, Just SideLeft) -> True
     _ -> False
+  where
+    (origin, xFrom) = frameOrigin st f
+
+-- | The local origin and its horizontal reference, before the page mirrors it (root ADR 0571).
+frameOrigin :: Style -> FrameDef -> ((Sp, Sp), FrameXFrom)
+frameOrigin st f = fromMaybe ((0, 0), frXFrom f) $ do
+  FramePositionAnchor path point <- frPositionAnchor f
+  def <- Map.lookup path (stPaths st)
+  origin <- Map.lookup point (pdAnchors def)
+  pure (origin, pdXFrom def)
 
 -- | 'frameOutline', mirrored or not.
-frameOutlineMirrored :: PageGeometry -> Style -> FrameDef -> Bool -> FrameShape -> Path
-frameOutlineMirrored geom st f mirrored shape =
+frameOutlineMirrored :: PageGeometry -> Style -> FrameDef -> (Sp, Sp) -> Bool -> FrameShape -> Path
+frameOutlineMirrored geom st f (originX, originY) mirrored shape =
   let size = snd (paraFace st geom (fromMaybe "body" (frParagraphStyle f)))
       (pw, ph) = pgPageSize geom
       resolve = dimToSp size
    in case shape of
         FrameRect x y w h ->
-          let (x', y', w', h') = (resolve x, resolve y, resolve w, resolve h)
+          let (x', y', w', h') = (originX + resolve x, originY + resolve y, resolve w, resolve h)
            in rectPath (Rect (if mirrored then pw - x' - w' else x') (ph - y' - h') w' h')
         FramePath p -> mapPathPoints (\(px, py) -> (if mirrored then pw - px else px, ph - py)) p
 
@@ -521,7 +531,8 @@ frameShapeOf :: PageGeometry -> Style -> FrameDef -> Maybe Shape
 frameShapeOf geom st f = do
   shape <- frameShape f
   let ph = snd (pgPageSize geom)
-  pure (Shape (mapPathPoints (second (ph -)) (frameOutlineMirrored geom st f False shape)) (frXFrom f) (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
+      (origin, xFrom) = frameOrigin st f
+  pure (Shape (mapPathPoints (second (ph -)) (frameOutlineMirrored geom st f origin False shape)) xFrom (frLineStyle f >>= (`Map.lookup` stLineStyles st)) TextContent)
 
 {- | The rectangle of a master frame on page n (root ADR 0530), as a frame
 is placed there; none for a frame that is not a rectangle (G03320).

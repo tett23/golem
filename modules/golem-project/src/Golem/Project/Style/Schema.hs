@@ -169,7 +169,8 @@ styleSchema =
     -- a text frame (root ADR 0438)
     frameNode =
       NTable
-        [ ("x", dim),
+        [ ("position-anchor", NTable [("path", ref Paths), ("point", str)]),
+          ("x", dim),
           ("y", dim),
           ("width", dim),
           ("height", dim),
@@ -204,8 +205,10 @@ styleSchema =
         [ ("path", str),
           ("unit", enum ["mm", "pt", "Q"]),
           ("x-from", enum ["left", "inside", "outside"]),
-          ("line-style", ref LineStyles)
+          ("line-style", ref LineStyles),
+          ("anchors", NNamed Nothing (NEither [NArray int, anchorNode]))
         ]
+    anchorNode = NTable [("at", NArray int), ("incoming", NArray numberNode), ("outgoing", NArray numberNode)]
     runningContent = NEither [str, NArray str]
     akiSetNode =
       NTable

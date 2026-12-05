@@ -84,7 +84,7 @@ checkPath style sites d unit xFrom lineStyle =
           | otherwise -> ([diagnostic "G02321" Error (siteStyle sites) ("[line-styles] にない線のスタイルの名前です: " <> n)], Nothing)
       diags = either pure (const []) unitR <> either pure (const []) xFromR <> fromLeft [] pathR <> styleDiags
       row = case (unitR, xFromR, pathR) of
-        (Right _, Right x, Right p) -> Just (PathDef (Just p) x styleName)
+        (Right _, Right x, Right p) -> Just (PathDef (Just p) x styleName Map.empty [])
         _ -> Nothing
    in (diags, row)
 

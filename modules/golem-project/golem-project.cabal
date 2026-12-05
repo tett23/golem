@@ -47,6 +47,7 @@ library
                  Golem.Project.Bibliography.Builtin.Vancouver
                  Golem.Project.Bibliography.Builtin.Sist02
                  Golem.Project.Bibliography.Builtin.UnifiedLinguistics
+                 Golem.Project.Style.PathAnchors
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13

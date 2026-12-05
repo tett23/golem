@@ -5,6 +5,7 @@ module Golem.Project.Style.Read
     reqKeyAt,
     textAt,
     keyPosition,
+    validStyleName,
     kentenShapeNames,
     enumKey,
     baseSpacingValues,
@@ -33,6 +34,7 @@ module Golem.Project.Style.Read
   )
 where
 
+import Data.Char (isAsciiLower, isDigit)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -63,6 +65,12 @@ keyPosition :: Value' l -> Text -> l
 keyPosition v k = case v of
   Table' l (MkTable t) -> maybe l (valueAnn . snd) (Map.lookup k t)
   _ -> valueAnn v
+
+-- | Style names are used as HTML classes: [a-z][a-z0-9-]*.
+validStyleName :: Text -> Bool
+validStyleName n = case T.uncons n of
+  Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
+  Nothing -> False
 
 {- | The names of the shapes of kenten, in [kenten shape=...] and in
 [composition] kenten (golem-driver ADR 0019): those of CSS

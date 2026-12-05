@@ -68,6 +68,7 @@ test-suite golem-cli-test
                     FmtTableSpec
                     KinsokuSpec
                     LocaleSpec
+                    PathAnchorSpec
                     RtsSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
@@ -89,6 +90,7 @@ test-suite golem-cli-test
     , golem-evaluate
     , golem-eval
     , golem-fmt
+    , golem-pdf
     , golem-project
     , golem-syntax
     , golem-test-support

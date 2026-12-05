@@ -1,6 +1,6 @@
 # ADR 0571: パスのアンカーポイントで曲線とフレームの位置を決める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

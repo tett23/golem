@@ -86,6 +86,8 @@ required here k = case here of
       "content" -> []
       _ -> [("content", Text "title")]
   ["masters", _, "folio"] -> [("position", Text "bottom-center")]
+  ["frames", _, "position-anchor"] -> [("path", Text "guide"), ("point", Text "start")]
+  ["paths", _, "anchors", _] -> [("at", List [Integer 1, Integer 1])]
   ["color", "swatches", _] -> [("cmyk", cmyk)]
   ["separators", _] -> case k of
     "kind" -> [("lines", Integer 1)]
@@ -126,6 +128,7 @@ sample here node = case (reverse here, node) of
   ("path" : _ : "frames" : _, _) -> Text "M 0 0 L 1 0 L 1 1 Z"
   -- the path data of a path (root ADR 0525)
   ("path" : _ : "paths" : _, _) -> Text "M 0 0 L 1 0"
+  (k : _ : "anchors" : _ : "paths" : _, NArray _) | k `elem` ["at", "incoming", "outgoing"] -> List [Integer 1, Integer 1]
   _ -> case node of
     NValue l -> leafSample l
     NTable _ -> Table (table (required here ""))

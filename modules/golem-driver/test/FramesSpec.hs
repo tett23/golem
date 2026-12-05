@@ -124,6 +124,23 @@ framesTests =
           foreEdgeDistance n r = if odd n then pw - rectX r - rectW r else rectX r
       assertBool "two pages or more" (length (framesOn pl) > 1)
       forM_ (framesOn pl) $ \(n, f) -> forM_ (pfrLines f) $ \(r, _) -> (n, foreEdgeDistance n r) @?= (n, ptSp 20),
+    testCase "root ADR 0571 I3: frame lines use the signed offset and the named path's horizontal reference" $ do
+      let body = longPara 80
+          content = "text = \"扉の飾りの文\"\n"
+          placedText pl = [(n, frameText f, map fst (pfrLines f)) | (n, f) <- framesOn pl]
+          frameFrom ref =
+            framesStyle
+              [ frameDef "title" (rectKeys (-2) (-3) 100 25 <> content <> "position-anchor = { path = \"guide\", point = \"edge\" }\n"),
+                TE.encodeUtf8 ("\n[paths.guide]\nunit = \"pt\"\nx-from = \"" <> ref <> "\"\npath = \"M 20 30 L 80 35\"\nanchors = { edge = [1, 2] }\n"),
+                "\n[paths.other]\nunit = \"pt\"\npath = \"M 20 30 L 100 35\"\nanchors = { edge = [1, 2] }\n"
+              ]
+              ["title"]
+      forM_ ["inside", "outside"] $ \ref -> do
+        (_, anchored) <- layoutOk (frameFrom ref) body []
+        let absolute = framesStyle [frameDef "title" (rectKeys 78 32 100 25 <> content <> "x-from = \"" <> ref <> "\"\n")] ["title"]
+        (_, baseline) <- layoutOk absolute body []
+        assertBool "both page sides" (any (odd . fst) (framesOn anchored) && any (even . fst) (framesOn anchored))
+        placedText anchored @?= placedText baseline,
     testCase "root ADR 0438 I2: the characters of a frame of a circle are inside the circle" $ do
       -- a circle of radius 50pt centred at (100pt, 100pt), four cubic curves
       let circle = "M 150 100 C 150 127.6142 127.6142 150 100 150 C 72.3858 150 50 127.6142 50 100 C 50 72.3858 72.3858 50 100 50 C 127.6142 50 150 72.3858 150 100 Z"

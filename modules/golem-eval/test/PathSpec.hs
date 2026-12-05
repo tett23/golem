@@ -49,7 +49,7 @@ tests =
     [ testCase "root ADR 0525 I8: @path leaves its number in the semantic IR and its coordinates in the table of the file" $ do
         let r = evalResult ctx "@style rule\n@path d=\"M 20 40 L 190 40\"\n"
         resultBodies r @?= [PathBlock (PathNumber 1)]
-        erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule"))]
+        erPaths r @?= Map.fromList [(1, PathDef (inMm "M 20 40 L 190 40") FromLeft (Just "rule") Map.empty [])]
         (pdPath <$> Map.lookup 1 (erPaths r)) /= Just Nothing @? "the table holds the coordinates",
       testCase "root ADR 0525 I8: the CBOR of the semantic IR of a chapter with @path has no coordinates of it" $ do
         let r = evalResult ctx "本文。\n\n@style rule\n@path d=\"M 123.25 456.5 L 190 40\"\n"
