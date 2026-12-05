@@ -19,6 +19,7 @@ library
   exposed-modules:
     Golem.Doc.Cbor
     Golem.Doc.Citation
+    Golem.Doc.Drawing
     Golem.Doc.FigureWidth
     Golem.Doc.IR
     Golem.Doc.Url

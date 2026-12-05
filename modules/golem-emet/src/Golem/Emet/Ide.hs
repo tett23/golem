@@ -85,7 +85,7 @@ infoOf :: Program -> FilePath -> Maybe ModInfo
 infoOf p path = Map.lookup path (programModInfos p)
 
 builtinModuleNames' :: [Text]
-builtinModuleNames' = ["List", "String", "File", "Inline", "Block"]
+builtinModuleNames' = ["List", "String", "File", "Inline", "Block", "Layout"]
 
 {- | Completion at an offset: the requirements in a row; the names of a
 built-in module after its name and a dot; otherwise the names the place

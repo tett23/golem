@@ -64,6 +64,7 @@ renderBlocks bib cites listings bodies =
             bookTitleSeparators = Map.empty,
             bookTitleFormats = Map.empty,
             bookImages = Map.empty,
+            bookDrawings = Map.empty,
             bookSeparators = Map.empty
           }
    in renderText "ja" "kanji" False (const (const (0, 0))) lists False bib RubyAdjacentJukugo Horizontal ft book

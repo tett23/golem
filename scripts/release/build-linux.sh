@@ -63,6 +63,7 @@ ghcup install ghc 9.10.3 --set
 ghcup install cabal 3.18.2.0 --set
 
 sh scripts/fetch-wasmtime.sh
+sh scripts/fetch-sofel.sh
 # the link map of golem (docs/adr/0007), in cabal.project.local as
 # fetch-wasmtime.sh writes
 mkdir -p dist

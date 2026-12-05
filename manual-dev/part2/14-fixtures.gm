@@ -99,7 +99,7 @@ CFF2 の輪郭の試料（[code: SourceSerif4Variable-Roman.otf]）は、Source 
 ## 配布物のライセンス
 
 配布する [code: golem] の実行ファイルは、多くのものを静的にリンクしている。
-Haskell のパッケージ、GHC のランタイム、GMP、HarfBuzz、FreeType、wasmtime（とその中の Rust のクレート）、Linux では musl と Alpine のパッケージである。
+Haskell のパッケージ、GHC のランタイム、GMP、sofel、wasmtime（とその中の Rust のクレート）、Linux では musl と Alpine のパッケージである。
 それぞれのライセンスは、配布物の [code: THIRD_PARTY_LICENSES/] に入れる。
 
 入れるものは、固定の一覧ではなく、実行ファイルのリンクマップから決める。[index reading=らいせんす: ライセンス][index reading="THIRD_PARTY_LICENSES": THIRD_PARTY_LICENSES]

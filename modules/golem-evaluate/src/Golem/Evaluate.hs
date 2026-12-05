@@ -545,7 +545,7 @@ assembleResults channels handlers program style styleFid styleText manifest proj
               Block sp _ _ (FrameBlock name _) <- framesIn bs,
               Map.notMember name (stFrames style)
             ]
-       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
+       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookDrawings = Map.unions (map erDrawings (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
   where
     -- These source errors used to be reported in S1. Still run the IR
     -- checks so names produced by functions or plugins are checked too.

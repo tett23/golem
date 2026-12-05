@@ -1,7 +1,7 @@
 cabal-version:      3.0
 name:               golem-font
 version:            0.1.0
-synopsis:           font loading, shaping and subsetting for Golem (HarfBuzz and FreeType)
+synopsis:           font loading, shaping and subsetting for Golem (sofel)
 license:            MIT
 author:             tett23
 maintainer:         tett23@gmail.com
@@ -9,18 +9,7 @@ category:           Text
 build-type:         Simple
 extra-source-files:
   cbits/golem/*.h
-  cbits/harfbuzz/src/*.hh
-  cbits/harfbuzz/src/*.h
-  cbits/harfbuzz/src/*.cc
-  cbits/harfbuzz/src/**/*.hh
-  cbits/harfbuzz/src/**/*.cc
-  cbits/freetype/include/**/*.h
-  cbits/freetype/src/**/*.c
-  cbits/freetype/src/**/*.h
 extra-doc-files:
-  cbits/harfbuzz/COPYING
-  cbits/freetype/LICENSE.TXT
-  cbits/freetype/docs/FTL.TXT
   test/fonts/OFL.txt
   test/fonts/SourceSerif4-OFL.txt
 
@@ -39,49 +28,13 @@ library
     , containers    >=0.6  && <0.8
     , text          >=2.0  && <2.2
   default-language: GHC2021
-  include-dirs:     cbits/golem cbits/freetype/include cbits/harfbuzz/src
-  -- HarfBuzz 15.1.0 and FreeType 2.15.0, statically linked; no fused
-  -- multiply-add, so results match across architectures (ADR 0001)
-  c-sources:
-    cbits/golem/golem_font.c
-    cbits/freetype/src/base/ftbase.c
-    cbits/freetype/src/base/ftinit.c
-    cbits/freetype/src/base/ftsystem.c
-    cbits/freetype/src/base/ftdebug.c
-    cbits/freetype/src/base/ftbbox.c
-    cbits/freetype/src/base/ftglyph.c
-    cbits/freetype/src/base/ftmm.c
-    cbits/freetype/src/base/ftfstype.c
-    cbits/freetype/src/base/ftbitmap.c
-    cbits/freetype/src/base/ftcid.c
-    cbits/freetype/src/truetype/truetype.c
-    cbits/freetype/src/cff/cff.c
-    cbits/freetype/src/sfnt/sfnt.c
-    cbits/freetype/src/psaux/psaux.c
-    cbits/freetype/src/psnames/psnames.c
-    cbits/freetype/src/pshinter/pshinter.c
-    cbits/freetype/src/smooth/smooth.c
-    cbits/freetype/src/gzip/ftgzip.c
-  cc-options:       -ffp-contract=off -DFT2_BUILD_LIBRARY -DFT_CONFIG_MODULES_H=<golem_ftmodule.h> -O2
-  cxx-sources:
-    cbits/harfbuzz/src/harfbuzz-world.cc
-  cxx-options:      -DHB_HAS_SUBSET -ffp-contract=off -std=c++11 -fno-exceptions -fno-rtti -fno-threadsafe-statics -O2
-  -- wasm32-wasi (docs/adr/0199, docs/adr/0202): FreeType reads setjmp.h,
-  -- which wasi-sdk takes only with the exception handling of wasm
-  -- (-mllvm -wasm-enable-sjlj and the library setjmp); the C++ library of
-  -- wasi-sdk is libc++ with libc++abi. -mllvm -wasm-use-legacy-eh=false:
-  -- the standard exception handling (try_table, throw_ref), which wasmtime
-  -- and the browsers of today read, not the legacy one (try, catch,
-  -- delegate), the default of LLVM 21 (docs/adr/0238). The native builds
-  -- do not change
-  if os(wasi)
-    cc-options:      -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false
-  if os(darwin)
-    extra-libraries: c++
-  elif os(wasi)
-    extra-libraries: c++ c++abi setjmp
-  else
-    extra-libraries: stdc++
+  include-dirs:     cbits/golem
+  c-sources:        cbits/golem/golem_font.c
+  cc-options:       -ffp-contract=off -O2
+  -- scripts/fetch-sofel.sh supplies the matched header and static archive.
+  extra-libraries:  sofel_capi
+  if os(linux)
+    extra-libraries: dl m
 
 test-suite golem-font-test
   import:           warnings
@@ -89,14 +42,8 @@ test-suite golem-font-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    CffSpec CmapSpec ConcurrencySpec InstanceSpec NumGlyphs RandomFontSpec
-  -- the number of the charmaps of FreeType, for CmapSpec only: not in the
-  -- library (docs/adr/0238); the number of the glyphs of FreeType, for the
-  -- tests that go through every glyph (root ADR 0495)
-  include-dirs:     cbits/freetype/include
+  -- Test-only queries of the pinned backend (root ADR 0495 I3).
   c-sources:        test/cbits/golem_test_cmap.c test/cbits/golem_test_num_glyphs.c
-  -- the setjmp.h of FreeType on wasm32, as in the library (docs/adr/0293)
-  if arch(wasm32)
-    cc-options:     -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false
   -- ConcurrencySpec shapes one font from several capabilities at once;
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
@@ -121,7 +68,7 @@ test-suite golem-font-test
     , text
   default-language: GHC2021
 
--- FreeType from many OS threads, in an executable of its own: a race
+-- sofel from many OS threads, in an executable of its own: a race
 -- there crashes the process, which then fails this suite alone.
 test-suite golem-font-race-test
   import:           warnings

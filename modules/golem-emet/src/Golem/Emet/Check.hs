@@ -34,6 +34,7 @@ module Golem.Emet.Check
     blockTypeKey,
     tInlines,
     tBlocks,
+    tDrawing,
     gmName,
   )
 where
@@ -156,7 +157,7 @@ builtinCons =
 
 -- | The names of the built-in modules, which no type or constructor of a user may take.
 builtinModuleNames :: [Name]
-builtinModuleNames = ["List", "String", "File", "Inline", "Block"]
+builtinModuleNames = ["List", "String", "File", "Inline", "Block", "Layout"]
 
 -- | The keys of the data types of the semantic IR (docs/adr/0162).
 inlineTypeKey, blockTypeKey :: Text
@@ -167,6 +168,9 @@ blockTypeKey = "<builtin>/Block.emet#Block"
 tInlines, tBlocks :: Ty
 tInlines = tList (TC inlineTypeKey [])
 tBlocks = tList (TC blockTypeKey [])
+
+tDrawing :: Ty
+tDrawing = TC "<builtin>/Layout.emet#Drawing" []
 
 {- | The names of the types every module sees besides 'builtinTypes', each
 the name of another type: @Inlines@, @Blocks@ and @Varargs a@, which is
@@ -1611,7 +1615,7 @@ exportOf cx sig = case sigKind sig of
           resultIs kind resLoc tRes tInlines "Inlines"
           ordered kind shapes
         KindBlock -> do
-          resultIs kind resLoc tRes tBlocks "Blocks"
+          when (tRes /= tDrawing) (resultIs kind resLoc tRes tBlocks "Blocks または Layout.Drawing")
           ordered kind shapes
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]

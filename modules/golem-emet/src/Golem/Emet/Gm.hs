@@ -19,11 +19,13 @@ where
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
+import Golem.Emet.Check (tDrawing)
 import Golem.Emet.IR
 import Golem.Emet.Types (Ty (..))
 import Golem.Eval.Functions
@@ -106,8 +108,20 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
        in (checked, spent)
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
-blockFunction hs p e = MeteredBlockFunction (paramsOf e) (not (null [() | ArgBody <- exArgs e])) (exSignature e) call callMetered
+blockFunction hs p e
+  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) callDrawing
+  | otherwise = MeteredBlockFunction (paramsOf e) hasBody (exSignature e) call callMetered
   where
+    hasBody = not (null [() | ArgBody <- exArgs e])
+    callDrawing limit vals body sp =
+      let (args, _) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+          (result, spent) = callFunctionCountedWithLimit (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
+          checked = case result of
+            Left d -> Left [d]
+            Right r -> case decodeDrawing r of
+              Left why -> Left [invalid sp e why]
+              Right drawing -> Right drawing
+       in (checked, spent)
     call vals body sp = fst (callMetered stepLimit vals body sp)
     callMetered limit vals body sp =
       let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])

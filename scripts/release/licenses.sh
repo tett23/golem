@@ -8,8 +8,8 @@
 #
 # --wasm writes them for the archive of golem.wasm (docs/adr/0199,
 # docs/adr/0202): the packages that exe:golem-wasm of golem-wasm depends on
-# in the plan of cabal.project.wasm, the wasm GHC and its RTS, HarfBuzz,
-# FreeType, hyph-utf8, GMP, and licenses/wasi-sdk/ of the repository (the
+# in the plan of cabal.project.wasm, the wasm GHC and its RTS, sofel,
+# hyph-utf8, GMP, and licenses/wasi-sdk/ of the repository (the
 # wasi-libc, libc++, libc++abi, compiler-rt and libffi-wasm of the
 # toolchain of scripts/fetch-ghc-wasm.sh, whose wasi-sdk must be the one
 # of licenses/wasi-sdk/VERSION). A package of a source-repository-package
@@ -42,8 +42,8 @@
 #   apk:<origin> the license files of the Alpine package from APK_LICENSES,
 #                or from licenses/alpine/<origin>/ of the repository
 #   compiler-rt  the license of LLVM (Apache-2.0 WITH LLVM-exception)
-# The C libraries and data bundled in the repository (HarfBuzz, FreeType,
-# hyph-utf8; zlib comes with the haskell packages), the notices of
+# The sofel distribution and the Rust runtime it links, hyph-utf8,
+# the notices of
 # golem-unicode (the ISC license of libgrapheme, whose implementation it
 # follows, and the Unicode License of the Unicode data of its tables;
 # docs/adr/0411) and GMP (from the GMP source archive, GMP_SOURCE) are
@@ -52,6 +52,7 @@
 #
 # Environment:
 #   GOLEM_ROOT        the repository (default: two directories up)
+#   SOFEL_ROOT        the prepared archive for this target (default: fetch-sofel.sh --path)
 #   LINK_MAP          the link map of golem (required)
 #   CABAL_PACKAGES    the Hackage package cache (default: from cabal path)
 #   GHC_VERSION       default 9.10.3 (with --wasm, the version of the wasm GHC)
@@ -294,9 +295,19 @@ if has ghc-libffi; then
 fi
 copy "$ROOT/modules/golem-unicode/LICENSE-libgrapheme" golem-unicode
 copy "$ROOT/modules/golem-unicode/UNICODE-LICENSE" golem-unicode
-copy "$ROOT/modules/golem-font/cbits/harfbuzz/COPYING" harfbuzz
-copy "$ROOT/modules/golem-font/cbits/freetype/LICENSE.TXT" freetype
-copy "$ROOT/modules/golem-font/cbits/freetype/docs/FTL.TXT" freetype
+if [ -z "${SOFEL_ROOT:-}" ]; then
+  if [ "$WASM" = true ]; then
+    SOFEL_ROOT=$(sh "$HERE/../fetch-sofel.sh" --path --wasm)
+  else
+    SOFEL_ROOT=$(sh "$HERE/../fetch-sofel.sh" --path)
+  fi
+fi
+copy "$SOFEL_ROOT/LICENSE" sofel
+copy "$SOFEL_ROOT/THIRD_PARTY_NOTICES.md" sofel
+copy "$SOFEL_ROOT/rust/COPYRIGHT-library.html" sofel/rust
+[ -n "$(find "$SOFEL_ROOT/rust/licenses" -type f 2>/dev/null | head -n 1)" ] ||
+  fail "no license files in $SOFEL_ROOT/rust/licenses"
+cp -R "$SOFEL_ROOT/rust/licenses" "$OUT/sofel/rust/"
 # the hyphenation patterns of hyph-utf8, one directory a language (docs/adr/0276)
 for l in $HYPH_LANGUAGES; do
   copy "$ROOT/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt" "hyph-$l"
@@ -424,9 +435,6 @@ for f in COPYINGv3 COPYING.LESSERv3; do
   cp "$TMP/gmp/gmp-$GMP_VERSION/$f" "$OUT/gmp/"
 done
 
-FREETYPE_YEAR=$(sed -n 's/.*Copyright (C) 1996-\([0-9]\{4\}\).*/\1/p' "$ROOT/modules/golem-font/cbits/freetype/include/freetype/freetype.h" | head -1)
-[ -n "$FREETYPE_YEAR" ] || fail "the copyright year of FreeType is not found"
-
 # the list of the components, from the directories written above
 {
   line() { printf '  %-30s%s\n' "$1" "$2"; }
@@ -439,8 +447,8 @@ FREETYPE_YEAR=$(sed -n 's/.*Copyright (C) 1996-\([0-9]\{4\}\).*/\1/p' "$ROOT/mod
   line golem-unicode/ "libgrapheme 3.0.0 (LICENSE-libgrapheme), whose"
   line '' "implementation golem-unicode follows, and the Unicode"
   line '' "17.0.0 data of its tables (UNICODE-LICENSE)"
-  line harfbuzz/ HarfBuzz
-  line freetype/ 'FreeType, used under the FreeType License (FTL.TXT)'
+  line sofel/ 'sofel, its third-party notices, and the Rust runtime'
+  line '' 'used by its static library'
   if [ -d "$OUT/wasmtime" ]; then
     line wasmtime/ 'the wasmtime C API (LICENSE), and the Rust crates'
     line '' 'and the Rust standard library in it (MANIFEST.tsv,'
@@ -501,7 +509,7 @@ $(cat "$TMP/list")$(cat "$TMP/gcc")
 FreeType
 --------
 
-Portions of this software are copyright © $FREETYPE_YEAR The FreeType Project (https://freetype.org).
+Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org).
 All rights reserved.
 
 GNU MP

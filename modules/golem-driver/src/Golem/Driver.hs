@@ -360,7 +360,7 @@ buildCore inMemory opts0 = do
                 if any (`elem` writable) [TargetHtml, TargetEpub]
                   then do
                     svgDiags <- if isJust (figureColor (evStyle e)) then pure [] else activeContentDiagnostics (optFiles opts) book
-                    pure (pluginImagePathDiagnostics book <> svgDiags)
+                    pure (pluginImagePathDiagnostics book <> drawingWebDiagnostics book <> svgDiags)
                   else pure []
               let webWritable = [t | t <- writable, null activeDiags || t `notElem` [TargetHtml, TargetEpub]]
                   -- a list number its format cannot write stops every target (golem-driver ADR 0013)
@@ -452,6 +452,15 @@ pluginImagePathDiagnostics book =
     let path = fromMaybe (figSource f) (figWeb f),
     Right rel <- [normalizeRelative (T.unpack path)],
     "images/golem-plugin/" `isPrefixOf` rel
+  ]
+
+-- | Layout drawings are native PDF figures, not files for the web targets.
+drawingWebDiagnostics :: Book -> [Diagnostic]
+drawingWebDiagnostics book =
+  [ diagnostic "G08118" Error sp "レイアウト IR の図版は HTML と EPUB に出力できません"
+  | Document _ bs <- bookDocs book,
+    Block sp _ _ (FigureBlock f) <- allFigures bs,
+    Map.member (figSource f) (bookDrawings book)
   ]
 
 {- | G08014 (docs/adr ADR 0039): the SVG files that HTML and EPUB copy (a

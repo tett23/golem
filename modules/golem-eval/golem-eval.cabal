@@ -33,6 +33,7 @@ library
     Golem.Eval.Value
   other-modules:
     Golem.Eval.File.Code
+    Golem.Eval.File.Drawing
     Golem.Eval.File.Functions
     Golem.Eval.File.Inline
     Golem.Eval.Paths

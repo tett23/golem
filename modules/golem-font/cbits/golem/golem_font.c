@@ -1,495 +1,602 @@
-/* A thin C layer over HarfBuzz and FreeType for golem-font
-   (ADR 0001, 0002). All values are integers in font units.
-
-   Threads: Golem calls these functions from several OS threads at once
-   (the Haskell side looks pure). The HarfBuzz objects (blob, face, font)
-   are only read after golem_font_open, and HarfBuzz allows that from
-   any number of threads; each shaping has its own buffer. An FT_Face may
-   be used by one thread at a time (FT_Load_Glyph writes its one glyph
-   slot), so every function that touches the face holds the font's
-   ft_lock. */
+/* The C bridge preserves golem-font's integer font units and ownership
+   rules while using the pinned sofel C ABI (root ADR 0581). A font and
+   its location are immutable after opening and choosing an instance.
+   Shaping and subsetting allocate their own work areas. The outline
+   work area and cached CFF metrics belong to the font and are locked. */
 #include "golem_font.h"
+
+#include <limits.h>
+#include <locale.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include <pthread.h>
-#include <hb.h>
-#include <hb-ot.h>
-#include <hb-subset.h>
-#include <ft2build.h>
-#include FT_FREETYPE_H
-#include FT_TRUETYPE_TABLES_H
-#include FT_CID_H
-#include FT_DRIVER_H
-#include FT_FONT_FORMATS_H
-#include FT_MODULE_H
-#include FT_MULTIPLE_MASTERS_H
+#include <sofel.h>
+
+enum { MAX_AXES = 64, BARE_CFF_EM = 1000 };
+
+struct cached_metrics {
+  signed char state;
+  int32_t values[7];
+};
 
 struct golem_font {
   uint8_t *bytes;
   size_t len;
-  /* the library of the font, with its own memory (Golem ADR 0390) */
-  FT_Library lib;
-  struct FT_MemoryRec_ *memory;
-  FT_Face face;
-  /* the metrics of the glyphs of a font of the CFF driver, each read once
-     from a face opened for the glyph (Golem ADR 0390): NULL for another
-     font; 0 not read yet, 1 read, -1 not readable */
-  signed char *read;
-  int32_t *metrics;
-  int num_glyphs;
-  /* held while the face is used; the HarfBuzz objects need no lock */
-  pthread_mutex_t ft_lock;
-  hb_blob_t *blob;
-  hb_face_t *hbface;
-  hb_font_t *hbfont;
-  /* the coordinates of the axes, 16.16 in the order of fvar, that shaping,
-     the metrics and the subset are given (Golem ADR 0358); none for a font
-     that is not variable */
-  int ncoords;
-  uint32_t *tags;
-  int32_t *coords;
+  sofel_font_t *font;
+  sofel_face_t *bare_cff;
+  uint16_t bare_cff_ppem;
+  sofel_location_t *location;
+  sofel_outline_scratch_t *outline;
+  pthread_mutex_t outline_lock;
+  struct cached_metrics *metrics;
+  uint32_t num_glyphs;
+  uint8_t cff;
+  uint8_t cff2;
+  int32_t cid_keyed;
+  char *postscript_name;
+  char *registry;
+  char *ordering;
+  int32_t supplement;
+  size_t ncoords;
+  uint32_t axis_tags[MAX_AXES];
+  float coords[MAX_AXES];
 };
 
-static void *ft_alloc(FT_Memory memory, long size) { (void)memory; return malloc((size_t)size); }
-static void ft_free(FT_Memory memory, void *block) { (void)memory; free(block); }
-static void *ft_realloc(FT_Memory memory, long cur_size, long new_size, void *block) {
-  (void)memory;
-  (void)cur_size;
-  return realloc(block, (size_t)new_size);
+static int has_table(const sofel_font_t *font, uint32_t tag) {
+  const uint8_t *data = NULL;
+  size_t len = 0;
+  return sofel_font_table(font, tag, &data, &len) == SOFEL_OK && len > 0;
 }
 
-/* The library of a font, made without reading the environment (Golem ADR
-   0390): FT_New_Library with a memory of malloc, realloc and free, and the
-   drivers of golem_ftmodule.h. The FREETYPE_PROPERTIES of the environment
-   is read only by the default initialisation, which Golem does not call. The
-   random seed of the cff driver is 0 before any face is opened, so that a
-   subfont starts its random state from initialRandomSeed of its Private
-   DICT (987654321 when that is 0) and the driver seed never moves: every
-   face opened in the library starts from the same state. */
-static int open_library(golem_font *f) {
-  f->memory = malloc(sizeof *f->memory);
-  if (!f->memory) return -1;
-  f->memory->user = NULL;
-  f->memory->alloc = ft_alloc;
-  f->memory->free = ft_free;
-  f->memory->realloc = ft_realloc;
-  if (FT_New_Library(f->memory, &f->lib)) { free(f->memory); return -1; }
-  FT_Add_Default_Modules(f->lib);
-  FT_Int32 seed = 0;
-  if (FT_Property_Set(f->lib, "cff", "random-seed", &seed)) {
-    FT_Done_Library(f->lib);
-    free(f->memory);
-    return -1;
+static int has_sfnt_glyph_data(const golem_font *f) {
+  if (f->cff || f->cff2) {
+    const uint8_t *data;
+    size_t len;
+    uint32_t tag = f->cff2 ? SOFEL_TAG('C', 'F', 'F', '2') : SOFEL_TAG('C', 'F', 'F', ' ');
+    int major = f->cff2 ? 2 : 1;
+    /* Distinguish an invalid table record from a bounded CFF table
+       whose contents the PDF embedding check will validate. */
+    return sofel_font_table(f->font, tag, &data, &len) == SOFEL_OK &&
+           len > 0 && data[0] == major;
   }
+  uint8_t bitmaps = 0;
+  return has_table(f->font, SOFEL_TAG('g', 'l', 'y', 'f')) ||
+         has_table(f->font, SOFEL_TAG('G', 'L', 'Y', 'F')) ||
+         has_table(f->font, SOFEL_TAG('l', 'o', 'c', 'a')) ||
+         (sofel_font_has_bitmaps(f->font, &bitmaps) == SOFEL_OK && bitmaps);
+}
+
+static char *read_postscript_name(const golem_font *f, const sofel_location_t *location) {
+  size_t len = 0;
+  int32_t result = sofel_font_postscript_name(f->font, location, NULL, 0, &len);
+  if ((result != SOFEL_OK && result != SOFEL_ERROR_BUFFER_TOO_SMALL) || len == SIZE_MAX)
+    return NULL;
+  char *name = malloc(len + 1);
+  if (!name) return NULL;
+  if (sofel_font_postscript_name(f->font, location, name, len, &len) != SOFEL_OK) {
+    free(name);
+    return NULL;
+  }
+  name[len] = '\0';
+  return name;
+}
+
+static void read_ros(golem_font *f) {
+  for (size_t capacity = 64; ; capacity *= 2) {
+    char *registry = malloc(capacity);
+    char *ordering = malloc(capacity);
+    uint32_t present = 0;
+    int32_t result = SOFEL_ERROR_INVALID_ARGUMENT;
+    if (registry && ordering)
+      result = sofel_font_ros(f->font, registry, capacity, ordering, capacity, &f->supplement, &present);
+    if (result == SOFEL_OK && present == 3) {
+      f->registry = registry;
+      f->ordering = ordering;
+      return;
+    }
+    free(registry);
+    free(ordering);
+    if (result != SOFEL_ERROR_BUFFER_TOO_SMALL || capacity > f->len || capacity > SIZE_MAX / 2)
+      return;
+  }
+}
+
+/* Give the shaping and metadata API an sfnt directory around bare CFF.
+   The common face owns its own copy and still reads native CFF metrics. */
+static int wrap_bare_cff(golem_font *f) {
+  static const uint8_t directory[28] = {
+    'O', 'T', 'T', 'O', 0, 1, 0, 16, 0, 0, 0, 0,
+    'C', 'F', 'F', ' ', 0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0
+  };
+  if (f->len > UINT32_MAX - sizeof directory) return -1;
+  uint8_t *bytes = realloc(f->bytes, sizeof directory + f->len);
+  if (!bytes) return -1;
+  f->bytes = bytes;
+  memmove(bytes + sizeof directory, bytes, f->len);
+  memcpy(bytes, directory, sizeof directory);
+  for (size_t i = 0; i < 4; ++i)
+    bytes[24 + i] = (uint8_t)(f->len >> (24 - 8 * i));
+  f->len += sizeof directory;
   return 0;
 }
 
-static void close_library(golem_font *f) {
-  FT_Done_Library(f->lib);
-  free(f->memory);
+static uint32_t read_big_endian(const uint8_t *bytes, size_t size) {
+  uint32_t value = 0;
+  for (size_t i = 0; i < size; ++i)
+    value = (value << 8) | bytes[i];
+  return value;
 }
 
-golem_font *golem_font_open(const uint8_t *data, size_t len) {
-  golem_font *f = calloc(1, sizeof *f);
-  if (!f) return NULL;
-  f->bytes = malloc(len ? len : 1);
-  if (!f->bytes) { free(f); return NULL; }
-  memcpy(f->bytes, data, len);
-  f->len = len;
-  if (open_library(f)) { free(f->bytes); free(f); return NULL; }
-  if (FT_New_Memory_Face(f->lib, f->bytes, (FT_Long)len, 0, &f->face)) {
-    close_library(f); free(f->bytes); free(f); return NULL;
-  }
-  /* the fonts of the CFF driver: CFF in sfnt, CFF2 and bare CFF (Golem ADR 0390) */
-  const char *format = FT_Get_Font_Format(f->face);
-  f->num_glyphs = f->face->num_glyphs > 0 ? (int)f->face->num_glyphs : 0;
-  if (format && strcmp(format, "CFF") == 0 && f->num_glyphs > 0) {
-    f->read = calloc((size_t)f->num_glyphs, 1);
-    f->metrics = malloc(sizeof(int32_t) * 7 * (size_t)f->num_glyphs);
-    if (!f->read || !f->metrics) {
-      free(f->read); free(f->metrics);
-      FT_Done_Face(f->face); close_library(f); free(f->bytes); free(f); return NULL;
+/* HarfBuzz rejects the whole cmap when an encoding record is truncated
+   or a format 6 or 10 glyph array overflows the table. sofel can still
+   shape from another record. Keep Golem's missing-glyph result here. */
+static int cmap_arrays_fit(const uint8_t *cmap, size_t length) {
+  size_t records = read_big_endian(cmap + 2, 2);
+  if (read_big_endian(cmap, 2) != 0 || records > (length - 4) / 8) return 0;
+  for (size_t i = 0; i < records; ++i) {
+    size_t offset = read_big_endian(cmap + 8 + 8 * i, 4);
+    if (offset == 0) continue;
+    if (offset > length || length - offset < 2) return 0;
+    const uint8_t *subtable = cmap + offset;
+    size_t available = length - offset;
+    switch (read_big_endian(subtable, 2)) {
+      case 6:
+        if (available < 10 || read_big_endian(subtable + 8, 2) > (available - 10) / 2)
+          return 0;
+        break;
+      case 10:
+        if (available < 20 || read_big_endian(subtable + 16, 4) > (available - 20) / 2)
+          return 0;
+        break;
     }
   }
-  pthread_mutex_init(&f->ft_lock, NULL);
-  f->blob = hb_blob_create((const char *)f->bytes, (unsigned)len, HB_MEMORY_MODE_READONLY, NULL, NULL);
-  f->hbface = hb_face_create(f->blob, 0);
-  f->hbfont = hb_font_create(f->hbface);
-  int upem = (int)hb_face_get_upem(f->hbface);
-  hb_font_set_scale(f->hbfont, upem, upem);
+  return 1;
+}
+
+static int keep_cmap_error_behavior(golem_font *f) {
+  const uint8_t *cmap;
+  size_t length;
+  if (sofel_font_table(f->font, SOFEL_TAG('c','m','a','p'), &cmap, &length) != SOFEL_OK ||
+      length < 4 || cmap_arrays_fit(cmap, length))
+    return 0;
+  /* The table points inside our private copy. Release the read-only
+     handle before emptying its encoding records and creating it again. */
+  uint8_t *copy = f->bytes + (cmap - f->bytes);
+  sofel_font_destroy(f->font);
+  copy[2] = 0;
+  copy[3] = 0;
+  int32_t error;
+  f->font = f->bare_cff
+    ? sofel_font_create_for_shaping(f->bytes, f->len, 0, &error)
+    : sofel_font_create(f->bytes, f->len, 0, &error);
+  return f->font ? 0 : -1;
+}
+
+golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_ppem) {
+  golem_font *f = calloc(1, sizeof *f);
+  if (!f) return NULL;
+  if (pthread_mutex_init(&f->outline_lock, NULL) != 0) {
+    free(f);
+    return NULL;
+  }
+  f->bytes = malloc(len ? len : 1);
+  if (!f->bytes) goto failed;
+  if (len) memcpy(f->bytes, data, len);
+  f->len = len;
+  int32_t error;
+  f->font = sofel_font_create(f->bytes, len, 0, &error);
+  int plain_cff = 0;
+  if (!f->font) {
+    /* The common face API also opens non-OpenType formats which Golem
+       has never accepted. Only try CFF or a CEF sfnt envelope. */
+    if (len < 4) goto failed;
+    plain_cff = data[0] == 1 && data[2] >= 4;
+    if (!plain_cff && memcmp(data, "OTTO", 4) != 0) goto failed;
+    f->bare_cff = sofel_face_create(f->bytes, len, 0, &error);
+    if (!f->bare_cff) goto failed;
+    f->bare_cff_ppem = bare_cff_ppem ? bare_cff_ppem : BARE_CFF_EM;
+    if (plain_cff && wrap_bare_cff(f) != 0) goto failed;
+    f->font = sofel_font_create_for_shaping(f->bytes, f->len, 0, &error);
+    if (!f->font) goto failed;
+  }
+  f->cff = !plain_cff && has_table(f->font, SOFEL_TAG('C', 'F', 'F', ' '));
+  f->cff2 = has_table(f->font, SOFEL_TAG('C', 'F', 'F', '2'));
+  if (!f->bare_cff && !has_sfnt_glyph_data(f)) goto failed;
+  if (keep_cmap_error_behavior(f) != 0) goto failed;
+  f->outline = sofel_outline_scratch_create();
+  if (!f->outline) goto failed;
+  int32_t count_status = f->bare_cff ? sofel_face_num_glyphs(f->bare_cff, &f->num_glyphs)
+                                      : sofel_font_num_glyphs(f->font, &f->num_glyphs);
+  if (count_status != SOFEL_OK || f->num_glyphs > (uint32_t)INT_MAX)
+    goto failed;
+  if (f->num_glyphs && (f->bare_cff || f->cff || f->cff2)) {
+    f->metrics = calloc((size_t)f->num_glyphs, sizeof *f->metrics);
+    if (!f->metrics) goto failed;
+  }
+  f->postscript_name = read_postscript_name(f, NULL);
+  if (sofel_font_is_cid_keyed(f->font, &f->cid_keyed) == SOFEL_OK && f->cid_keyed)
+    read_ros(f);
   return f;
+
+failed:
+  golem_font_close(f);
+  return NULL;
 }
 
 void golem_font_close(golem_font *f) {
   if (!f) return;
-  hb_font_destroy(f->hbfont);
-  hb_face_destroy(f->hbface);
-  hb_blob_destroy(f->blob);
-  FT_Done_Face(f->face);
-  close_library(f);
-  pthread_mutex_destroy(&f->ft_lock);
-  free(f->read);
+  sofel_outline_scratch_destroy(f->outline);
+  sofel_location_destroy(f->location);
+  sofel_font_destroy(f->font);
+  sofel_face_destroy(f->bare_cff);
+  pthread_mutex_destroy(&f->outline_lock);
   free(f->metrics);
-  free(f->tags);
-  free(f->coords);
+  free(f->postscript_name);
+  free(f->registry);
+  free(f->ordering);
   free(f->bytes);
   free(f);
 }
 
-
-int golem_font_upem(golem_font *f) { return (int)hb_face_get_upem(f->hbface); }
-#define LOCK_FT(f) pthread_mutex_lock(&(f)->ft_lock)
-#define UNLOCK_FT(f) pthread_mutex_unlock(&(f)->ft_lock)
-
-/* Sets the coordinates of the font on a face of FreeType (Golem ADR 0358). */
-static int set_face_coords(golem_font *f, FT_Face face) {
-  FT_Fixed fixed[64];
-  if (f->ncoords > 64) return -1;
-  for (int i = 0; i < f->ncoords; i++) fixed[i] = (FT_Fixed)f->coords[i];
-  return FT_Set_Var_Design_Coordinates(face, (FT_UInt)f->ncoords, fixed) == 0 ? 0 : -1;
+int golem_font_upem(golem_font *f) {
+  if (f->bare_cff) return BARE_CFF_EM;
+  uint16_t upem = 0;
+  sofel_font_units_per_em(f->font, &upem);
+  return upem;
 }
 
 int golem_font_fstype(golem_font *f) {
-  LOCK_FT(f);
-  int r = (int)FT_Get_FSType_Flags(f->face);
-  UNLOCK_FT(f);
-  return r;
+  uint16_t fs_type = 0;
+  if (sofel_font_ps_fs_type(f->font, &fs_type) == SOFEL_OK && fs_type)
+    return fs_type;
+  sofel_font_fs_type(f->font, &fs_type);
+  return fs_type;
 }
 
-int golem_font_num_glyphs(golem_font *f) {
-  LOCK_FT(f);
-  int r = (int)f->face->num_glyphs;
-  UNLOCK_FT(f);
-  return r;
-}
-
-int golem_font_is_cff(golem_font *f) {
-  hb_blob_t *b = hb_face_reference_table(f->hbface, HB_TAG('C','F','F',' '));
-  int r = hb_blob_get_length(b) > 0;
-  hb_blob_destroy(b);
-  return r;
-}
-
-int golem_font_is_cff2(golem_font *f) {
-  hb_blob_t *b = hb_face_reference_table(f->hbface, HB_TAG('C','F','F','2'));
-  int r = hb_blob_get_length(b) > 0;
-  hb_blob_destroy(b);
-  return r;
-}
+int golem_font_num_glyphs(golem_font *f) { return (int)f->num_glyphs; }
+int golem_font_is_cff(golem_font *f) { return f->cff; }
+int golem_font_is_cff2(golem_font *f) { return f->cff2; }
 
 void golem_font_extents(golem_font *f, int32_t *asc, int32_t *desc, int32_t *cap) {
-  LOCK_FT(f);
-  *asc = f->face->ascender;
-  *desc = f->face->descender;
-  TT_OS2 *os2 = (TT_OS2 *)FT_Get_Sfnt_Table(f->face, FT_SFNT_OS2);
-  *cap = (os2 && os2->version >= 2) ? os2->sCapHeight : f->face->ascender;
-  UNLOCK_FT(f);
+  int32_t metrics[11] = {0};
+  int64_t height = 0;
+  sofel_font_ft_face_metrics(f->font, f->location, metrics);
+  *asc = metrics[0];
+  *desc = metrics[1];
+  *cap = sofel_font_os2_field(f->font, SOFEL_OS2_S_CAP_HEIGHT, &height) == SOFEL_OK
+    ? (int32_t)height : *asc;
 }
 
 int golem_font_embox_central(golem_font *f) {
-  hb_position_t coord = 0;
-  hb_ot_layout_get_baseline_with_fallback(f->hbfont, HB_OT_LAYOUT_BASELINE_TAG_IDEO_EMBOX_CENTRAL,
-                                          HB_DIRECTION_LTR, HB_TAG('h','a','n','i'),
-                                          HB_TAG_NONE, &coord);
-  return (int)coord;
+  if (f->bare_cff) return 300;
+  int32_t coord = 0;
+  sofel_font_baseline_with_fallback(f->font, f->location, SOFEL_BASELINE_IDEO_EMBOX_CENTRAL,
+                                    SOFEL_DIRECTION_HORIZONTAL, SOFEL_TAG('h','a','n','i'), &coord);
+  return coord;
 }
 
-/* The metrics of the glyph in a face: 0 on success. */
-static int load_metrics(FT_Face face, uint32_t gid, int32_t *out) {
-  if (FT_Load_Glyph(face, gid, FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING)) return -1;
-  FT_Glyph_Metrics *m = &face->glyph->metrics;
-  out[0] = (int32_t)m->horiAdvance;
-  out[1] = (int32_t)m->vertAdvance;
-  out[2] = (int32_t)m->horiBearingX;
-  out[3] = (int32_t)(m->horiBearingY - m->height);
-  out[4] = (int32_t)(m->horiBearingX + m->width);
-  out[5] = (int32_t)m->horiBearingY;
-  out[6] = face->glyph->format == FT_GLYPH_FORMAT_OUTLINE && face->glyph->outline.n_contours > 0;
+static void mark_outline(void *user, int32_t x, int32_t y) {
+  (void)x;
+  (void)y;
+  *(int32_t *)user = 1;
+}
+
+static void ignore_point(void *user, int32_t x, int32_t y) {
+  (void)user;
+  (void)x;
+  (void)y;
+}
+
+static void ignore_quadratic(void *user, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+  ignore_point(user, x1, y1);
+  ignore_point(user, x2, y2);
+}
+
+static void ignore_cubic(void *user, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+                         int32_t x3, int32_t y3) {
+  ignore_quadratic(user, x1, y1, x2, y2);
+  ignore_point(user, x3, y3);
+}
+
+static void ignore_close(void *user) { (void)user; }
+
+static int read_bare_cff_metrics(golem_font *f, uint32_t gid, int32_t *out) {
+  int32_t advance, box[4], has_outline = 0;
+  uint32_t overlap;
+  if (sofel_face_h_advance(f->bare_cff, gid, f->bare_cff_ppem, UINT32_MAX, &advance) != SOFEL_OK ||
+      sofel_face_outline_draw(f->bare_cff, gid, f->bare_cff_ppem, f->outline, mark_outline,
+                               ignore_point, ignore_quadratic, ignore_cubic, ignore_close,
+                               &has_outline, box, &overlap) != SOFEL_OK)
+    return -1;
+  out[0] = advance / 64;
+  out[1] = 0; /* No vertical metric tables in standalone CFF. */
+  for (int i = 0; i < 4; ++i) out[2 + i] = box[i] / 64;
+  out[6] = has_outline;
   return 0;
 }
 
-/* FT_Load_Glyph loads into the face's one glyph slot: the lock is held
-   until the metrics are read from it. The random state of the cff driver
-   moves with each random a CharString runs and is never set back, so a
-   glyph of a font of the CFF driver is read from a face opened for it,
-   whose state is that of a face just opened, and once (Golem ADR 0390):
-   its metrics depend on the bytes of the font and the glyph only. */
-int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out) {
-  LOCK_FT(f);
-  int r;
-  if (!f->read) {
-    r = load_metrics(f->face, gid, out);
-  } else if (gid >= (uint32_t)f->num_glyphs) {
-    r = -1;
-  } else {
-    if (f->read[gid] == 0) {
-      FT_Face face = NULL;
-      int ok = FT_New_Memory_Face(f->lib, f->bytes, (FT_Long)f->len, 0, &face) == 0;
-      /* at the coordinates of the font, as its own face (Golem ADR 0358) */
-      if (ok && f->ncoords > 0) ok = set_face_coords(f, face) == 0;
-      if (ok) ok = load_metrics(face, gid, f->metrics + 7 * (size_t)gid) == 0;
-      if (face) FT_Done_Face(face);
-      f->read[gid] = ok ? 1 : -1;
-    }
-    r = f->read[gid] == 1 ? 0 : -1;
-    if (r == 0) memcpy(out, f->metrics + 7 * (size_t)gid, sizeof(int32_t) * 7);
+static int read_metrics(golem_font *f, uint32_t gid, int32_t *out) {
+  if (f->bare_cff) return read_bare_cff_metrics(f, gid, out);
+  int32_t metrics[8];
+  if (sofel_font_ft_glyph_metrics(f->font, f->location, gid, metrics) != SOFEL_OK)
+    return -1;
+  out[0] = metrics[4];
+  out[1] = metrics[7];
+  out[2] = metrics[2];
+  out[3] = metrics[3] - metrics[1];
+  out[4] = metrics[2] + metrics[0];
+  out[5] = metrics[3];
+  out[6] = 0;
+  int32_t cbox[4];
+  uint32_t overlap = 0;
+  if (sofel_outline_load(f->font, f->location, gid, SOFEL_SCALE_NONE, 0, 0,
+                         f->outline, cbox, &overlap) == SOFEL_OK) {
+    const uint8_t *tags;
+    const size_t *ends;
+    size_t points, contours;
+    if (sofel_outline_tags_and_contours(f->outline, &tags, &points, &ends, &contours) == SOFEL_OK)
+      out[6] = contours > 0;
   }
-  UNLOCK_FT(f);
-  return r;
+  return 0;
+}
+
+int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out) {
+  if (gid >= f->num_glyphs) return -1;
+  pthread_mutex_lock(&f->outline_lock);
+  int result;
+  if (!f->metrics) {
+    result = read_metrics(f, gid, out);
+  } else {
+    struct cached_metrics *entry = &f->metrics[gid];
+    if (!entry->state)
+      entry->state = read_metrics(f, gid, entry->values) == 0 ? 1 : -1;
+    result = entry->state == 1 ? 0 : -1;
+    if (!result) memcpy(out, entry->values, sizeof entry->values);
+  }
+  pthread_mutex_unlock(&f->outline_lock);
+  return result;
 }
 
 void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y) {
-  hb_position_t ox = 0, oy = 0;
-  hb_font_get_glyph_v_origin(f->hbfont, gid, &ox, &oy);
-  *x = (int32_t)ox;
-  *y = (int32_t)oy;
+  int32_t origin[2] = {0, 0};
+  sofel_font_v_origin(f->font, f->location, gid, origin);
+  *x = origin[0];
+  *y = origin[1];
 }
 
-/* Every feature given goes to HarfBuzz, however many (docs/adr/0268):
-   room for nfeatures of them is taken. */
+/* HarfBuzz's default language was the first LC_CTYPE of the process.
+   Keep the same 63-byte tag limit and snapshot it once before shaping. */
+static pthread_once_t shaping_locale_once = PTHREAD_ONCE_INIT;
+static char shaping_locale[64];
+
+static void read_shaping_locale(void) {
+  const char *locale = setlocale(LC_CTYPE, NULL);
+  if (locale) {
+    size_t len = strlen(locale);
+    if (len >= sizeof shaping_locale) len = sizeof shaping_locale - 1;
+    memcpy(shaping_locale, locale, len);
+  }
+}
+
 int golem_font_shape(golem_font *f, const char *utf8, int len, const char *script,
                      const char *lang, int vertical, const char *features, int nfeatures,
                      uint32_t *out_gids, uint32_t *out_clusters, int32_t *out_pos,
                      int max_glyphs) {
-  hb_feature_t *feats = NULL;
-  unsigned nfeat = 0;
+  if (len < 0 || max_glyphs < 0) return -1;
+  sofel_feature_t *parsed = NULL;
+  size_t nparsed = 0;
   if (features && *features && nfeatures > 0) {
-    feats = malloc(sizeof(hb_feature_t) * (size_t)nfeatures);
-    if (!feats) return -1;
-    const char *p = features;
-    while (*p && nfeat < (unsigned)nfeatures) {
-      const char *e = strchr(p, ',');
-      int n = e ? (int)(e - p) : (int)strlen(p);
-      if (hb_feature_from_string(p, n, &feats[nfeat])) nfeat++;
-      if (!e) break;
-      p = e + 1;
+    parsed = calloc((size_t)nfeatures, sizeof *parsed);
+    if (!parsed) return -1;
+    const char *start = features;
+    while (*start && nparsed < (size_t)nfeatures) {
+      const char *end = strchr(start, ',');
+      size_t length = end ? (size_t)(end - start) : strlen(start);
+      if (sofel_feature_parse(start, length, &parsed[nparsed]) == SOFEL_OK) nparsed++;
+      if (!end) break;
+      start = end + 1;
     }
   }
-  hb_buffer_t *buf = hb_buffer_create();
-  hb_buffer_add_utf8(buf, utf8, len, 0, len);
-  hb_buffer_set_direction(buf, vertical ? HB_DIRECTION_TTB : HB_DIRECTION_LTR);
-  if (script && *script) hb_buffer_set_script(buf, hb_script_from_string(script, -1));
-  if (lang && *lang) hb_buffer_set_language(buf, hb_language_from_string(lang, -1));
-  hb_buffer_guess_segment_properties(buf);
-  hb_shape(f->hbfont, buf, feats, nfeat);
-  free(feats);
-  unsigned count = 0;
-  hb_glyph_info_t *info = hb_buffer_get_glyph_infos(buf, &count);
-  hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(buf, &count);
-  if ((int)count > max_glyphs) { hb_buffer_destroy(buf); return -(int)count - 1; }
-  for (unsigned i = 0; i < count; i++) {
-    out_gids[i] = info[i].codepoint;
-    out_clusters[i] = info[i].cluster;
-    out_pos[4 * i] = pos[i].x_advance;
-    out_pos[4 * i + 1] = pos[i].y_advance;
-    out_pos[4 * i + 2] = pos[i].x_offset;
-    out_pos[4 * i + 3] = pos[i].y_offset;
+
+  sofel_language_t *language = NULL;
+  sofel_buffer_t *buffer = NULL;
+  sofel_shape_plan_t *plan = NULL;
+  int result = -1;
+  int32_t error;
+  if (!lang || !*lang) {
+    pthread_once(&shaping_locale_once, read_shaping_locale);
+    lang = shaping_locale;
   }
-  hb_buffer_destroy(buf);
+  if (*lang) language = sofel_language_create(lang, strlen(lang), &error);
+  sofel_segment_t request = {vertical ? SOFEL_DIRECTION_TTB : SOFEL_DIRECTION_LTR, 0, language};
+  sofel_segment_t segment;
+  if (script && *script)
+    sofel_script_from_iso15924((const uint8_t *)script, strlen(script), &request.script);
+  if (sofel_segment_guess(utf8, (size_t)len, &request, NULL, &segment) != SOFEL_OK)
+    goto done;
+  plan = sofel_shape_plan_create(f->font, f->location, &segment, parsed, nparsed, &error);
+  buffer = sofel_buffer_create();
+  if (!plan || !buffer) goto done;
+  if (sofel_buffer_add_utf8(buffer, utf8, (size_t)len, 0, (size_t)len) != SOFEL_OK ||
+      sofel_shape(f->font, f->location, NULL, plan, buffer) != SOFEL_OK)
+    goto done;
+  int64_t count = sofel_buffer_glyphs(buffer, out_gids, out_clusters, NULL, out_pos, (size_t)max_glyphs);
+  if (0 <= count && count < INT_MAX)
+    result = count > max_glyphs ? -(int)count - 1 : (int)count;
+
+done:
+  sofel_buffer_destroy(buffer);
+  sofel_shape_plan_destroy(plan);
+  sofel_language_destroy(language);
+  free(parsed);
+  return result;
+}
+
+int golem_font_feature_tags(golem_font *f, uint32_t *out, int max) {
+  uint32_t gsub = 0, gpos = 0, written = 0, gpos_written = 0;
+  uint32_t capacity = max > 0 ? (uint32_t)max : 0;
+  if (sofel_font_feature_tags(f->font, SOFEL_TAG('G','S','U','B'), 0,
+                              out, capacity, &written, &gsub) != SOFEL_OK)
+    written = gsub = 0;
+  if (written > capacity) return -1;
+  if (sofel_font_feature_tags(f->font, SOFEL_TAG('G','P','O','S'), 0,
+                              out ? out + written : NULL, capacity - written, &gpos_written, &gpos) != SOFEL_OK)
+    gpos = 0;
+  uint64_t total = (uint64_t)gsub + gpos;
+  return total <= INT_MAX ? (int)total : -1;
+}
+
+int golem_font_axes(golem_font *f, int32_t *out, int max) {
+  size_t count = 0;
+  if (sofel_font_ft_mm_var_axis_count(f->font, &count) != SOFEL_OK) return 0;
+  if (count > INT_MAX) return -1;
+  for (size_t i = 0; i < count && max > 0 && i < (size_t)max; ++i) {
+    sofel_ft_axis_info_t axis;
+    if (sofel_font_ft_mm_var_axis(f->font, i, &axis) != SOFEL_OK) return -1;
+    out[4 * i] = (int32_t)axis.tag;
+    out[4 * i + 1] = axis.min;
+    out[4 * i + 2] = axis.default_value;
+    out[4 * i + 3] = axis.max;
+  }
   return (int)count;
 }
 
-/* The tags of the FeatureList of GSUB and then of GPOS, of every script
-   and language system, with repeats (docs/adr/0268): the first max of them
-   are written to out; the number of all of them is returned. */
-int golem_font_feature_tags(golem_font *f, uint32_t *out, int max) {
-  hb_tag_t tables[2] = {HB_OT_TAG_GSUB, HB_OT_TAG_GPOS};
-  int total = 0;
-  for (int i = 0; i < 2; i++) {
-    unsigned n = hb_ot_layout_table_get_feature_tags(f->hbface, tables[i], 0, NULL, NULL);
-    for (unsigned k = 0; k < n; k++, total++) {
-      hb_tag_t got = HB_TAG_NONE;
-      unsigned one = 1;
-      hb_ot_layout_table_get_feature_tags(f->hbface, tables[i], k, &one, &got);
-      if (total < max) out[total] = (uint32_t)got;
-    }
-  }
-  return total;
-}
-
-/* A coordinate of 16.16 as a float, as HarfBuzz reads the values of fvar:
-   the integer as a float, divided by 65536 (Golem ADR 0358). */
-static float coord_float(int32_t c) { return (float)c / 65536.f; }
-
-/* Every axis of the subset is fixed at the coordinates of the font, so that
-   the subset keeps no variation data (Golem ADR 0358). */
-static void pin_axes(golem_font *f, hb_subset_input_t *input) {
-  for (int i = 0; i < f->ncoords; i++)
-    hb_subset_input_pin_axis_location(input, f->hbface, f->tags[i], coord_float(f->coords[i]));
-}
-
-/* The axes of fvar, 4 values for each (the tag, the minimum, the default
-   and the maximum in 16.16): the first max of them to out; returns the
-   number of axes, 0 for a font that is not variable (Golem ADR 0358). */
-int golem_font_axes(golem_font *f, int32_t *out, int max) {
-  FT_MM_Var *mm = NULL;
-  LOCK_FT(f);
-  int n = 0;
-  if (FT_HAS_MULTIPLE_MASTERS(f->face) && FT_Get_MM_Var(f->face, &mm) == 0) {
-    n = (int)mm->num_axis;
-    for (int i = 0; i < n && i < max; i++) {
-      out[4 * i] = (int32_t)(uint32_t)mm->axis[i].tag;
-      out[4 * i + 1] = (int32_t)mm->axis[i].minimum;
-      out[4 * i + 2] = (int32_t)mm->axis[i].def;
-      out[4 * i + 3] = (int32_t)mm->axis[i].maximum;
-    }
-    FT_Done_MM_Var(f->lib, mm);
-  }
-  UNLOCK_FT(f);
-  return n;
-}
-
-/* The named instances of fvar, 1 + the number of axes values for each (the
-   name ID of the subfamily name, then the coordinates in 16.16): the first
-   max values to out; returns the number of instances (Golem ADR 0358). */
 int golem_font_instances(golem_font *f, int32_t *out, int max) {
-  FT_MM_Var *mm = NULL;
-  LOCK_FT(f);
-  int n = 0;
-  if (FT_HAS_MULTIPLE_MASTERS(f->face) && FT_Get_MM_Var(f->face, &mm) == 0) {
-    n = (int)mm->num_namedstyles;
-    int per = 1 + (int)mm->num_axis, k = 0;
-    for (int i = 0; i < n; i++)
-      for (int j = 0; j < per; j++, k++)
-        if (k < max) out[k] = j == 0 ? (int32_t)mm->namedstyle[i].strid : (int32_t)mm->namedstyle[i].coords[j - 1];
-    FT_Done_MM_Var(f->lib, mm);
+  size_t count = 0, axes = 0;
+  if (sofel_font_ft_mm_var_axis_count(f->font, &axes) != SOFEL_OK ||
+      sofel_font_ft_mm_var_named_style_count(f->font, &count) != SOFEL_OK)
+    return 0;
+  if (count > INT_MAX || (max > 0 && axes > MAX_AXES)) return -1;
+  for (size_t i = 0, k = 0; i < count && max > 0 && k < (size_t)max; ++i) {
+    sofel_ft_named_style_info_t style;
+    int32_t coords[MAX_AXES];
+    size_t written = 0;
+    if (sofel_font_ft_mm_var_named_style(f->font, i, &style) != SOFEL_OK ||
+        sofel_font_ft_mm_var_named_style_coords(f->font, i, coords, MAX_AXES, &written) != SOFEL_OK ||
+        written != axes)
+      return -1;
+    out[k++] = (int32_t)style.strid;
+    for (size_t j = 0; j < axes && k < (size_t)max; ++j)
+      out[k++] = coords[j];
   }
-  UNLOCK_FT(f);
-  return n;
+  return (int)count;
 }
 
-/* The English name of a name ID in UTF-8, as HarfBuzz chooses it: the first
-   cap - 1 bytes and a NUL to buf; returns the length of the whole name. */
 int golem_font_name(golem_font *f, unsigned id, char *buf, int cap) {
-  unsigned size = (unsigned)cap;
-  return (int)hb_ot_name_get_utf8(f->hbface, id, hb_language_from_string("en", -1), &size, buf);
+  size_t written = 0, total = 0;
+  if (id > UINT16_MAX || cap < 0 ||
+      sofel_font_name_utf8(f->font, (uint16_t)id, "en", 2, buf, (size_t)cap, &written, &total) != SOFEL_OK ||
+      total > INT_MAX)
+    return 0;
+  return (int)total;
 }
 
-/* Sets the coordinates of every axis, in the order of fvar (Golem ADR
-   0358): HarfBuzz shapes with them, FreeType measures with them, and the
-   subset is fixed at them. Called once, before the font is used. */
 int golem_font_set_coords(golem_font *f, const int32_t *coords, int n) {
   if (n <= 0) return 0;
-  int32_t axes[4 * 64];
-  int naxes = golem_font_axes(f, axes, 64);
-  if (naxes != n || n > 64) return -1;
-  f->tags = malloc(sizeof(uint32_t) * (size_t)n);
-  f->coords = malloc(sizeof(int32_t) * (size_t)n);
-  hb_variation_t *vars = malloc(sizeof(hb_variation_t) * (size_t)n);
-  if (!f->tags || !f->coords || !vars) { free(vars); return -1; }
-  for (int i = 0; i < n; i++) {
-    f->tags[i] = (uint32_t)axes[4 * i];
-    f->coords[i] = coords[i];
-    vars[i].tag = f->tags[i];
-    vars[i].value = coord_float(coords[i]);
+  int32_t axes[4 * MAX_AXES];
+  float design[MAX_AXES];
+  if (n > MAX_AXES || golem_font_axes(f, axes, MAX_AXES) != n) return -1;
+  for (int i = 0; i < n; ++i) design[i] = (float)coords[i] / 65536.f;
+  sofel_location_t *location = NULL;
+  int32_t error;
+  if (sofel_location_create_design(f->font, design, (size_t)n, &location) != SOFEL_OK ||
+      sofel_location_ft_error(location, &error) != SOFEL_OK || error != SOFEL_OK) {
+    sofel_location_destroy(location);
+    return -1;
   }
-  f->ncoords = n;
-  LOCK_FT(f);
-  int r = set_face_coords(f, f->face);
-  UNLOCK_FT(f);
-  hb_font_set_variations(f->hbfont, vars, (unsigned)n);
-  free(vars);
-  return r;
+  sofel_location_destroy(f->location);
+  f->location = location;
+  f->ncoords = (size_t)n;
+  for (int i = 0; i < n; ++i) {
+    f->axis_tags[i] = (uint32_t)axes[4 * i];
+    f->coords[i] = design[i];
+  }
+  free(f->postscript_name);
+  f->postscript_name = read_postscript_name(f, location);
+  return 0;
 }
 
-/* The coordinates as each user holds them, as floats in the order of fvar
-   (Golem ADR 0358, I1): use 0 is the HarfBuzz font that shapes, 1 the
-   FreeType face that measures, 2 the input of the subset. The first max to
-   out; returns how many the user holds. */
+static int pin_axes(const golem_font *f, sofel_subset_input_t *input) {
+  for (size_t i = 0; i < f->ncoords; ++i)
+    if (sofel_subset_input_pin_axis_location(input, f->font, f->axis_tags[i], f->coords[i]) != SOFEL_OK)
+      return -1;
+  return 0;
+}
+
 int golem_font_coords_for(golem_font *f, int use, float *out, int max) {
-  int n = 0;
+  if (!f->location) return 0;
+  float values[MAX_AXES];
+  size_t count = 0;
   if (use == 0) {
-    unsigned len = 0;
-    const float *c = hb_font_get_var_coords_design(f->hbfont, &len);
-    n = (int)len;
-    for (int i = 0; i < n && i < max; i++) out[i] = c[i];
+    if (sofel_location_coords_design(f->location, values, MAX_AXES, &count) != SOFEL_OK)
+      return -1;
   } else if (use == 1) {
-    if (f->ncoords == 0) return 0;
-    FT_Fixed fixed[64];
-    LOCK_FT(f);
-    int ok = f->ncoords <= 64 && FT_Get_Var_Design_Coordinates(f->face, (FT_UInt)f->ncoords, fixed) == 0;
-    UNLOCK_FT(f);
-    if (!ok) return -1;
-    n = f->ncoords;
-    for (int i = 0; i < n && i < max; i++) out[i] = coord_float((int32_t)fixed[i]);
+    int32_t fixed[MAX_AXES];
+    if (sofel_location_ft_design_coords(f->location, fixed, MAX_AXES, &count) != SOFEL_OK ||
+        count > MAX_AXES)
+      return -1;
+    for (size_t i = 0; i < count; ++i) values[i] = (float)fixed[i] / 65536.f;
   } else {
-    hb_subset_input_t *input = hb_subset_input_create_or_fail();
-    if (!input) return -1;
-    pin_axes(f, input);
-    for (int i = 0; i < f->ncoords; i++) {
-      float lo = 0, hi = 0, def = 0;
-      if (!hb_subset_input_get_axis_range(input, f->tags[i], &lo, &hi, &def)) { hb_subset_input_destroy(input); return -1; }
-      if (i < max) out[i] = def;
+    sofel_subset_input_t *input = NULL;
+    if (sofel_subset_input_create(&input) != SOFEL_OK) return -1;
+    int error = pin_axes(f, input);
+    count = f->ncoords;
+    for (size_t i = 0; !error && i < count; ++i) {
+      float lo, hi;
+      if (sofel_subset_input_get_axis_range(input, f->axis_tags[i], &lo, &hi, &values[i]) != SOFEL_OK)
+        error = -1;
     }
-    n = f->ncoords;
-    hb_subset_input_destroy(input);
+    sofel_subset_input_destroy(input);
+    if (error) return -1;
   }
-  return n;
+  if (count > MAX_AXES) return -1;
+  for (size_t i = 0; i < count && max > 0 && i < (size_t)max; ++i) out[i] = values[i];
+  return (int)count;
 }
 
 uint8_t *golem_font_subset(golem_font *f, const uint32_t *gids, int n, size_t *out_len) {
-  hb_subset_input_t *input = hb_subset_input_create_or_fail();
-  if (!input) return NULL;
-  pin_axes(f, input);
-  hb_set_t *glyphs = hb_subset_input_glyph_set(input);
-  for (int i = 0; i < n; i++) hb_set_add(glyphs, gids[i]);
-  hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_RETAIN_GIDS);
-  hb_face_t *sub = hb_subset_or_fail(f->hbface, input);
-  hb_subset_input_destroy(input);
-  if (!sub) return NULL;
-  hb_blob_t *blob = hb_face_reference_blob(sub);
-  unsigned len = 0;
-  const char *data = hb_blob_get_data(blob, &len);
-  uint8_t *out = malloc(len ? len : 1);
-  if (out) { memcpy(out, data, len); *out_len = len; }
-  hb_blob_destroy(blob);
-  hb_face_destroy(sub);
+  sofel_subset_input_t *input = NULL;
+  uint8_t *out = NULL;
+  sofel_bytes_t bytes = {NULL, 0};
+  if ((f->bare_cff && !f->cff) || sofel_subset_input_create(&input) != SOFEL_OK) return NULL;
+  if (pin_axes(f, input) != 0 ||
+      sofel_subset_input_set_flags(input, SOFEL_SUBSET_FLAGS_RETAIN_GIDS) != SOFEL_OK)
+    goto done;
+  for (int i = 0; i < n; ++i)
+    if (sofel_subset_input_set_add(input, SOFEL_SUBSET_SET_GLYPHS, gids[i]) != SOFEL_OK)
+      goto done;
+  if (sofel_subset(f->font, input, &bytes) != SOFEL_OK)
+    goto done;
+  out = malloc(bytes.len ? bytes.len : 1);
+  if (out) {
+    memcpy(out, bytes.data, bytes.len);
+    *out_len = bytes.len;
+  }
+
+done:
+  sofel_bytes_destroy(&bytes);
+  sofel_subset_input_destroy(input);
   return out;
 }
 
-/* The CID of a glyph in a CID-keyed CFF font; the glyph id otherwise. */
 uint32_t golem_font_cid(golem_font *f, uint32_t gid) {
-  FT_UInt cid = 0;
-  FT_Bool is_cid = 0;
-  LOCK_FT(f);
-  int found = FT_Get_CID_Is_Internally_CID_Keyed(f->face, &is_cid) == 0 && is_cid &&
-              FT_Get_CID_From_Glyph_Index(f->face, gid, &cid) == 0;
-  UNLOCK_FT(f);
-  return found ? cid : gid;
+  uint32_t cid = 0;
+  return f->cid_keyed && sofel_font_cid(f->font, gid, &cid) == SOFEL_OK ? cid : gid;
 }
 
-/* Whether the font is a CID-keyed CFF font, whose glyphs have CIDs
-   (docs/adr ADR 0034: Golem reads them all when it opens the font). */
-int golem_font_is_cid_keyed(golem_font *f) {
-  FT_Bool is_cid = 0;
-  LOCK_FT(f);
-  int r = FT_Get_CID_Is_Internally_CID_Keyed(f->face, &is_cid) == 0 && is_cid;
-  UNLOCK_FT(f);
-  return r;
-}
+int golem_font_is_cid_keyed(golem_font *f) { return f->cid_keyed; }
 
-/* The ROS of a CID-keyed CFF font (golem-pdf ADR 0006). */
 int golem_font_ros(golem_font *f, const char **registry, const char **ordering,
                    int *supplement) {
-  FT_Bool is_cid = 0;
-  const char *r = NULL, *o = NULL;
-  FT_Int s = 0;
-  LOCK_FT(f);
-  int found = FT_Get_CID_Is_Internally_CID_Keyed(f->face, &is_cid) == 0 && is_cid &&
-              FT_Get_CID_Registry_Ordering_Supplement(f->face, &r, &o, &s) == 0 && r && o;
-  UNLOCK_FT(f);
-  if (!found) return -1;
-  *registry = r;
-  *ordering = o;
-  *supplement = (int)s;
+  if (!f->registry || !f->ordering) return -1;
+  *registry = f->registry;
+  *ordering = f->ordering;
+  *supplement = (int)f->supplement;
   return 0;
 }
 
 char *golem_font_postscript_name(golem_font *f) {
-  LOCK_FT(f);
-  const char *n = FT_Get_Postscript_Name(f->face);
-  UNLOCK_FT(f);
-  return (char *)(n ? n : "");
+  return f->postscript_name ? f->postscript_name : (char *)"";
 }
 
 void golem_font_free(void *p) { free(p); }

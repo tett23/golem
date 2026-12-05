@@ -58,6 +58,7 @@ bookOf bs =
       bookTitleSeparators = Map.empty,
       bookTitleFormats = Map.empty,
       bookImages = Map.empty,
+      bookDrawings = Map.empty,
       bookSeparators = Map.empty
     }
 

@@ -1,6 +1,6 @@
 # ADR 0576: 閉じたパスを線形または放射状のグラデーションで塗る
 
-Status: accepted
+Status: superseded [{"by":["docs/adr/0579-draw-emet-gradient-paths-from-ir.md"],"part":"テスト設計のジェネラティブアートの作例"}]
 
 ## 文脈
 

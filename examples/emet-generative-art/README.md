@@ -1,12 +1,14 @@
 # Generative Studies
 
-Emet で作った図版20点を、Golem で A4 のギャラリーに組みました。
-後半の10点は、SVG の閉じたパスを線形または放射状のグラデーションで塗っています。
-Aleph では、このディレクトリの `manifest.toml` をプロジェクトとして開いてください。
-原稿の `gallery.gm` は1ページに1点を置きます。
-SVG とフォントを同梱しているので、図版を生成し直さずに組めます。
+Emet のブロック関数が返すレイアウト IR の図版 20 点を、Golem で A4 の冊子に組む。
+後半の 10 点は、閉じたパスを線形または放射状のグラデーションで塗る。
+Aleph では、このディレクトリの `manifest.toml` をプロジェクトとして開く。
+原稿の `gallery.gm` は作品名のブロック命令を呼び、1 ページに 1 点を置く。
+図版は原稿を組むときに生成し、同梱のフォントで題とキャプションを組む。
 
-[ギャラリー PDF](editions/generative-studies.pdf) / [Meridian の単独 PDF](editions/meridian.pdf) / [初版の Tidal Archive](editions/tidal-archive.pdf)
+- [冊子の PDF](editions/generative-studies.pdf)
+- [Meridian の単独 PDF](editions/meridian.pdf)
+- [Tidal Archive の単独 PDF](editions/tidal-archive.pdf)
 
 | 作品 | 形を作る規則 | プレビュー |
 | --- | --- | --- |
@@ -31,13 +33,16 @@ SVG とフォントを同梱しているので、図版を生成し直さずに�
 | Seed Atlas | 137度ずつ回して配置した176粒の種 | [19](previews/19-seed-atlas.png) |
 | Loom Index | 切れ目のある25本の帯を重ねた織り模様 | [20](previews/20-loom-index.png) |
 
-図版から作り直すには、このディレクトリで次を実行してください。
+冊子を作り直すには、このディレクトリで次を実行する。
 
 ```sh
 ./build.sh
 ```
 
-`build.sh` は `golem repl emet` に `functions/gallery.emet` と `functions/gradients.emet` を読み込ませて、20点の SVG を `images/` に書きます。
-次に `golem build --target pdf` で PDF を `build/pdf/` に書きます。
-別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とします。
-`functions/tide.emet` の `edition` を変更すると、シード値を読む作品の図柄と Tidal Archive のモデル番号が変わります。
+`build.sh` は `golem build --target pdf` を実行し、PDF を `build/pdf/` に書く。
+前半の作品の命令は `functions/gallery.emet`、後半は `functions/gradients.emet` にある。
+各命令は引数を取らず、図版の寸法と代替テキスト、描画項目を `Layout.Drawing` として返す。
+たとえば、Meridian は `@gallery.meridian`、Fold Survey は `@gradients.fold-survey` で描く。
+グラデーションと色は `style.toml` で定義する。
+別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
+`functions/tide.emet` の `edition` を変更すると、シード値を読む作品の図柄と Tidal Archive のモデル番号が変わる。

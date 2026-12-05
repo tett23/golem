@@ -27,6 +27,7 @@ module Golem.Emet.IR
     validationCarried,
     decodeInlines,
     decodeBlocks,
+    decodeDrawing,
   )
 where
 
@@ -39,6 +40,7 @@ import Data.Sequence qualified as Seq
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Void (absurd)
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Emet.Eval (Result (..))
 import Golem.Emet.Host (TableMaterial (..))
@@ -336,6 +338,7 @@ encodeBlock (Block sp lbl blang body) = do
     -- a path of the manuscript, by its number or declared (root ADR 0525)
     PathBlock (PathNumber n) -> pure ("PathBlock", [con "PathNumber" [nat n]])
     PathBlock (PathDeclared (PathDecl d u x st)) -> pure ("PathBlock", [con "PathDeclared" [str d, str u, str x, maybeR str st]])
+    PathBlock (PathPainted (PathDecl d u x st) g) -> pure ("PathBlock", [con "PathPainted" [str d, str u, str x, maybeR str st, con "GradientFill" [str g]]])
     MasterBlock name -> pure ("MasterBlock", [str name])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
@@ -617,6 +620,7 @@ blockD cx = \case
     "PathBlock" -> one1 $ \case
       RCon "PathNumber" [n] -> PathBlock . PathNumber . fromInteger <$> (intD n >>= \m -> if m < 1 then bad "パスの番号は 1 以上です" else pure m)
       RCon "PathDeclared" [d, u, x, st] -> PathBlock . PathDeclared <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st)
+      RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD strD st) <*> strD g)
       r -> bad ("パスではない値です: " <> shown r)
     "MasterBlock" -> one1 (fmap MasterBlock . strD)
     _ -> bad ("ブロックではない値です: " <> c)
@@ -718,3 +722,33 @@ blockD cx = \case
       RCon "NeedLines" [n] -> NeedLines <$> smallD n
       RCon "AdjustLines" [n] -> AdjustLines <$> smallD n
       r -> bad ("改ページの制御ではない値です: " <> shown r)
+
+-- | The layout drawing returned by a public block function (root ADR 0579).
+decodeDrawing :: Result -> Dec D.DeclaredDrawing
+decodeDrawing = \case
+  RCon "Drawing" [w, h, alt, items] -> D.Drawing <$> ratD w <*> ratD h <*> strD alt <*> listD item items
+  _ -> bad "Layout.Drawing が必要です"
+  where
+    item = \case
+      RCon "Path" [f, s, ps] -> D.Path <$> maybeD fill f <*> maybeD stroke s <*> listD segment ps
+      RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
+      _ -> bad "図版の描画項目が不正です"
+    fill = \case
+      RCon "SolidFill" [n] -> D.SolidFill <$> strD n
+      RCon "GradientFill" [n] -> D.GradientFill <$> strD n
+      _ -> bad "図版の塗りが不正です"
+    stroke = \case
+      RCon "Stroke" [n, w] -> D.Stroke <$> strD n <*> ratD w
+      _ -> bad "図版の線が不正です"
+    segment = \case
+      RCon "MoveTo" [x, y] -> D.MoveTo <$> point x y
+      RCon "LineTo" [x, y] -> D.LineTo <$> point x y
+      RCon "CurveTo" [ax, ay, bx, by, cx, cy] -> D.CurveTo <$> point ax ay <*> point bx by <*> point cx cy
+      RCon "ClosePath" [] -> pure D.ClosePath
+      _ -> bad "図版のパス要素が不正です"
+    transform = \case
+      RCon "Matrix" [a, b, c, d, e, f] -> D.Matrix <$> ratD a <*> ratD b <*> ratD c <*> ratD d <*> ratD e <*> ratD f
+      RCon "Rotate" [a, x, y] -> D.Rotate <$> ratD a <*> ratD x <*> ratD y
+      RCon "Translate" [x, y] -> D.Translate <$> ratD x <*> ratD y
+      _ -> bad "図版の変換が不正です"
+    point x y = (,) <$> ratD x <*> ratD y

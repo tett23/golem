@@ -13,6 +13,7 @@ module Golem.Pdf.Drawing
     drawingContent,
     drawingContentForRecoloring,
     drawingGradients,
+    screenDrawing,
   )
 where
 
@@ -41,9 +42,13 @@ data Drawing = Drawing
 data DrawItem
   = DrawPath !PathPaint ![PathSeg]
   | DrawGradient !FillRule !GradientGeometry ![(Rational, Rgb8)] ![PathSeg]
+  | DrawProcessPath !(Maybe ProcessColor) !(Maybe (ProcessColor, Rational)) ![PathSeg]
+  | DrawProcessGradient !GradientGeometry ![(Rational, ProcessColor)] ![PathSeg]
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
   deriving stock (Eq, Show)
+
+type ProcessColor = (Int, Int, Int, Int)
 
 data PathPaint = PathPaint
   { -- | sRGB from 0 to 255
@@ -100,6 +105,8 @@ drawingGradients = gradientNames . concatMap gradients . drItems
   where
     gradients = \case
       DrawGradient _ geometry stops _ -> [Gradient geometry (RgbGradient stops)]
+      DrawProcessGradient geometry stops _ -> [Gradient geometry (CmykGradient stops)]
+      DrawProcessPath {} -> []
       DrawPath {} -> []
       DrawGroup _ _ inner -> concatMap gradients inner
 
@@ -123,6 +130,18 @@ drawingContentWithPrecision digits drawing@(Drawing (_, h) items _) =
           <> nl
       DrawGradient rule geometry stops segs ->
         shadeClipped rule (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (RgbGradient stops))
+      DrawProcessGradient geometry stops segs ->
+        shadeClipped NonZero (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (CmykGradient stops))
+      DrawProcessPath fill stroke segs ->
+        let process (c, m, y, k) = mconcat [fixed (Color.percentRatio value) <> sp | value <- [c, m, y, k]]
+            paint = maybe mempty (\c -> process c <> "k" <> nl) fill
+            line = maybe mempty (\(c, w) -> process c <> "K " <> fixed w <> " w 0 J 0 j 4 M [] 0 d" <> nl) stroke
+            op = case (fill, stroke) of
+              (Just _, Just _) -> "B"
+              (Just _, Nothing) -> "f"
+              (Nothing, Just _) -> "S"
+              (Nothing, Nothing) -> "n"
+         in "q" <> nl <> paint <> line <> mconcat (map seg segs) <> op <> nl <> "Q" <> nl
       DrawPath p segs ->
         let rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
             fill = maybe mempty (\c -> rgb c <> " sc" <> nl) (ppFill p)
@@ -170,3 +189,15 @@ joinNumber = \case
   MiterJoin -> 0
   RoundJoin -> 1
   BevelJoin -> 2
+
+-- | Screen PDF uses the same sRGB conversion as the page's process marks.
+screenDrawing :: Drawing -> Drawing
+screenDrawing d = d {drItems = map screen (drItems d)}
+  where
+    rgb c = let (r, g, b) = Color.cmykPercentToRgb8 c in Color.rgb8Clamped r g b
+    screen = \case
+      DrawProcessPath fill stroke segs ->
+        DrawPath (PathPaint (rgb <$> fill) NonZero ((\(c, w) -> PathStroke (rgb c) w ButtCap MiterJoin 4 [] 0) <$> stroke)) segs
+      DrawProcessGradient geometry stops segs -> DrawGradient NonZero geometry [(at, rgb c) | (at, c) <- stops] segs
+      DrawGroup matrix clip items -> DrawGroup matrix clip (map screen items)
+      item -> item

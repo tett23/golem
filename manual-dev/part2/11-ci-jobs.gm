@@ -152,7 +152,7 @@ x86-64 の出力の手順は二つに分ける。
 テストのラッパーは、ローカルのパッケージの設定の一部である。
 [code: cabal test] にだけ引数で渡すと、[code: cabal build] と [code: cabal test] のあいだで設定が変わり、どちらのコマンドもすべてのパッケージを設定し直す。
 設定し直したパッケージの C と C++ のソースは、更新時刻で再コンパイルの要否が決まる。
-チェックアウトしたソースは更新時刻が新しいので、golem-font は HarfBuzz と FreeType をすべてコンパイルし直し、それだけで 3 分ほどかかる。
+チェックアウトした C と C++ のソースはキャッシュのオブジェクトより新しいので、設定し直すとコンパイルもやり直す。
 [code: cabal.project.local] に書けば、CI の中のすべての [code: cabal] のコマンドが同じ設定を読む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0037-ci-build-job-speedup.md]（docs/adr の ADR 0037「CI の build ジョブの手戻りをなくす」）]
 [code: cabal] のコマンドに設定を変える引数を付けないことは、[code: scripts/ci/test.sh] が [code: ci.yml] を読んで確かめる。
 

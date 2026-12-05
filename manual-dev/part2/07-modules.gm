@@ -79,7 +79,7 @@ PDF の経路のパッケージ（golem-typeset、golem-layout-spec、golem-layo
 golem-layout は、段落を Knuth-Plass の方式で行に分け [cite knuth-plass]、和文は日本語組版処理の要件 [cite jlreq] に従って組む。
 golem-font のライブラリは Golem のほかのパッケージに依存しない。
 グリフの位置と寸法はフォントの単位で返し、長さを持たないので、golem-length にも依存しない。
-HarfBuzz と FreeType を包み、フォントのサブセット化と埋め込みを行う。
+sofel の C API を使ってシェイピング、グリフの寸法の取得、フォントのサブセット化を行う。
 golem-pdf は PDF を書くだけでなく、PDF の図版を読む処理（[code: Golem.Pdf.Import]）も持つ。
 相互参照、オブジェクト、三つの復号（Flate、ASCIIHex、ASCII85）、ページの木だけを Haskell で書き、ほかのライブラリには依存しない。
 図版のページを Form XObject として取り込み、DeviceRGB を sRGB の ICCBased に置き換え、特色、レイヤー、埋め込んでいないフォントを持つ PDF を拒む。[note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-pdf/adr/0008-pdf-figures.md]（golem-pdf ADR 0008「PDF の図版と置けない図版の診断」）]
@@ -141,13 +141,12 @@ C のライブラリは、それぞれを担当するモジュールの中に閉
 
 | ライブラリ | バージョン | 担当 |
 | --- | --- | --- |
-| HarfBuzz | 15.1.0 | golem-font |
-| FreeType | 2.15.0 | golem-font |
+| sofel | v1.0.0-rc1 | golem-font |
 | wasmtime | 50.0.1 | golem-plugin |
 | zlib | 1.3.2 | golem-pdf |
 | hyph-utf8 | 5684c0f | golem-layout |
 
-HarfBuzz と FreeType は、ソースを [code: modules/golem-font/cbits/] に同梱して静的にリンクする。
+sofel は [code: scripts/fetch-sofel.sh] で C API のヘッダーと静的ライブラリを用意し、golem-font にリンクする。
 wasmtime は、プラットフォームごとの C API の配布物を [code: scripts/fetch-wasmtime.sh] で取得する。
 zlib は、Hackage の [code: zlib-clib] の 1.3.2 を同梱するバージョンとして使う。
 hyph-utf8 は欧文の八つの言語（英語の米国と英国、フランス語、ドイツ語、スペイン語、イタリア語、ポルトガル語、オランダ語）のハイフネーションのパターンで、バージョンはコミットで固定している。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0276-hyphenate-words-by-the-patterns-of-their-language.md]（docs/adr の ADR 0276「欧文の語を、その語の言語の分綴のパターンで分綴する」）]

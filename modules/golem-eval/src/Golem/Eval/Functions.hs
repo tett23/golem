@@ -40,6 +40,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Doc.Drawing (DeclaredDrawing)
 import Golem.Doc.IR (Block, Inline)
 import Golem.Eval.Value
 import Golem.Syntax
@@ -126,11 +127,18 @@ data BlockFunction
         bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block],
         bfCallMetered :: Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
       }
+  | DrawingBlockFunction
+      { bfParams :: !Params,
+        bfBody :: !Bool,
+        bfSignature :: !Text,
+        bfCallDrawing :: Maybe Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] DeclaredDrawing, Int64)
+      }
 
 runBlockWithBudget :: Int64 -> BlockFunction -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
 runBlockWithBudget budget fun values blocks at = case fun of
   MeteredBlockFunction {bfCallMetered = call} -> call budget values blocks at
   BlockFunction {bfCall = call} -> (call values blocks at, 0)
+  DrawingBlockFunction {} -> (Left [diagnostic "E06104" Error at "レイアウト図版はこの位置で使えません"], 0)
 
 -- | A function of the expression context (@pub fn@) and the type of what it returns.
 data ExprFunction = ExprFunction

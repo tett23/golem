@@ -116,11 +116,8 @@ takeDeclared style used0 bs0 =
   where
     blocks acc bs = let (acc', xss) = mapAccumL block acc bs in (acc', concat xss)
     block acc@(used, ds, rows) b@(Block sp lbl lang body) = case body of
-      PathBlock (PathDeclared (PathDecl d u x st)) ->
-        let (ds', row) = checkPath style (declaredSites sp) (Just d) (Just u) (Just x) Nothing (maybe NoPathStyle PathStyleNamed st)
-         in case row of
-              Just r -> ((used + 1, ds <> ds', Map.insert (used + 1) r rows), [Block sp lbl lang (PathBlock (PathNumber (used + 1)))])
-              Nothing -> ((used, ds <> ds', rows), [])
+      PathBlock (PathDeclared decl) -> checked decl Nothing
+      PathBlock (PathPainted decl name) -> checked decl (Just ("gradient:" <> name))
       BulletList items -> wrap BulletList (items' items)
       OrderedList items -> wrap OrderedList (items' items)
       DefList gs ->
@@ -130,5 +127,10 @@ takeDeclared style used0 bs0 =
       FrameBlock name inner -> let (acc', inner') = blocks acc inner in (acc', [Block sp lbl lang (FrameBlock name inner')])
       _ -> (acc, [b])
       where
+        checked (PathDecl d u x st) fill =
+          let (ds', row) = checkPath style (declaredSites sp) (Just d) (Just u) (Just x) fill (maybe NoPathStyle PathStyleNamed st)
+           in case row of
+                Just r -> ((used + 1, ds <> ds', Map.insert (used + 1) r rows), [Block sp lbl lang (PathBlock (PathNumber (used + 1)))])
+                Nothing -> ((used, ds <> ds', rows), [])
         items' = mapAccumL (\a i -> let (a', bs') = blocks a (itemBlocks i) in (a', i {itemBlocks = bs'})) acc
         wrap k (acc', items) = (acc', [Block sp lbl lang (k items)])

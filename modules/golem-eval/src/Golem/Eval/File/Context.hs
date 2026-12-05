@@ -50,6 +50,7 @@ import Data.Maybe (isNothing, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
@@ -216,6 +217,7 @@ data EvalResult = EvalResult
     erNumberSites :: !(Map SrcSpan SrcSpan),
     -- | the images plugins made for the figures of the file, by their source (docs/adr/0123)
     erImages :: !(Map Text ByteString),
+    erDrawings :: !(Map Text ResolvedDrawing),
     {- | the table of the shapes of the manuscript of the file (root ADR
     0525): each path of @path, of a plugin and of Emet by its number, its
     coordinates in sp, its x-from and the name of its line style; the
@@ -289,7 +291,8 @@ data St = St
     -- | Positional-count diagnostics already made by the static pass, by call.
     stStaticArityErrors :: !(Map SrcSpan [Diagnostic]),
     -- | The budget of the bundled call currently evaluating an Emet body.
-    stBuiltinFuel :: !(Maybe Int64)
+    stBuiltinFuel :: !(Maybe Int64),
+    stDrawings :: !(Map Text ResolvedDrawing)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).

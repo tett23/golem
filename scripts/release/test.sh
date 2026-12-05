@@ -1189,18 +1189,16 @@ if grep -q '___rust\|^crate	_' "$WORK/out"; then ng "rust-crates: a name startin
 # ---------------------------------------------------------------- licenses.sh
 
 L=$WORK/lic
-mkdir -p "$L/root/modules/golem-font/cbits/harfbuzz" "$L/root/modules/golem-font/cbits/freetype/docs" \
-  "$L/root/modules/golem-font/cbits/freetype/include/freetype" "$L/root/third_party/wasmtime" \
+mkdir -p "$L/sofel/rust/licenses" "$L/root/third_party/wasmtime" \
   "$L/root/modules/golem-layout/data/hyphenation" "$L/root/dist-newstyle/src/peg-hs-0123/packages/peg-runtime" \
   "$L/ghcdoc/base-4.20.2.0" "$L/ghcdoc/ghc-9.10.3" "$L/gmp/gmp-6.3.0"
 echo MIT >"$L/root/LICENSE"
 mkdir -p "$L/root/modules/golem-unicode"
 echo libgrapheme >"$L/root/modules/golem-unicode/LICENSE-libgrapheme"
 echo unicode >"$L/root/modules/golem-unicode/UNICODE-LICENSE"
-echo harfbuzz >"$L/root/modules/golem-font/cbits/harfbuzz/COPYING"
-echo freetype >"$L/root/modules/golem-font/cbits/freetype/LICENSE.TXT"
-echo ftl >"$L/root/modules/golem-font/cbits/freetype/docs/FTL.TXT"
-echo ' * Copyright (C) 1996-2026 by' >"$L/root/modules/golem-font/cbits/freetype/include/freetype/freetype.h"
+for f in LICENSE THIRD_PARTY_NOTICES.md rust/COPYRIGHT-library.html rust/licenses/MIT.txt rust/licenses/Apache-2.0.txt; do
+  echo "$f" >"$L/sofel/$f"
+done
 echo wasmtime >"$L/root/third_party/wasmtime/LICENSE"
 for l in en-us en-gb fr de-1996 es it pt nl; do echo hyph >"$L/root/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt"; done
 echo peg >"$L/root/dist-newstyle/src/peg-hs-0123/packages/peg-runtime/LICENSE"
@@ -1264,7 +1262,7 @@ printf '/index.crates.io-1949cf8c6b5b557f/ring-0.17.14/src/lib.rs\n/index.crates
 printf '__.SYMDEF\n0123456789abcdef-aes_nohw.o\nwasmtime-1.wasmtime.2-cgu.0.rcgu.o\n' >"$L/ar"
 LINKMAP=$LC/gnu.map
 licenses() {
-  GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
+  SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 \
     LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="$LC/installed" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
     WASMTIME_NM="$L/nm" WASMTIME_STRINGS="$L/strings" WASMTIME_AR="$L/ar" \
@@ -1273,8 +1271,8 @@ licenses() {
 run licenses
 expect "licenses: all found" 0
 for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/bar-2.1/license.md haskell/bar-2.1/COPYING \
-  haskell/peg-runtime-0.1.0.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE harfbuzz/COPYING golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
-  freetype/LICENSE.TXT freetype/FTL.TXT wasmtime/LICENSE hyph-en-us/LICENSE-hyph-en-us.txt \
+  haskell/peg-runtime-0.1.0.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
+  sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt wasmtime/LICENSE hyph-en-us/LICENSE-hyph-en-us.txt \
   hyph-en-gb/LICENSE-hyph-en-gb.txt hyph-fr/LICENSE-hyph-fr.txt hyph-de-1996/LICENSE-hyph-de-1996.txt \
   hyph-es/LICENSE-hyph-es.txt hyph-it/LICENSE-hyph-it.txt hyph-pt/LICENSE-hyph-pt.txt hyph-nl/LICENSE-hyph-nl.txt \
   gmp/COPYINGv3 gmp/COPYING.LESSERv3 musl/COPYRIGHT libffi/LICENSE gcc/COPYING3 gcc/COPYING.RUNTIME \
@@ -1426,7 +1424,7 @@ cat >"$LW/plan.json" <<'JSON'
 ]}
 JSON
 licenses_wasm() {
-  GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
+  SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 SOURCE_REPOS="$L/root/dist-wasm/src" \
     sh "$HERE/licenses.sh" --wasm "$LW/plan.json" "$L/out" v0.1.0
 }
@@ -1435,9 +1433,9 @@ run licenses_wasm
 expect "licenses --wasm: all found" 0
 for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/base-4.20.2.0/LICENSE ghc/LICENSE \
   haskell/cborg-0.2.10.0/LICENSE.txt haskell/cborg-0.2.10.0/SOURCE haskell/skylighting-0.15/LICENSE \
-  haskell/skylighting-0.15/skylighting-0.15.patch haskell/skylighting-0.15/SOURCE harfbuzz/COPYING \
+  haskell/skylighting-0.15/skylighting-0.15.patch haskell/skylighting-0.15/SOURCE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md \
   golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE \
-  freetype/LICENSE.TXT freetype/FTL.TXT hyph-en-us/LICENSE-hyph-en-us.txt hyph-fr/LICENSE-hyph-fr.txt \
+  sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt hyph-en-us/LICENSE-hyph-en-us.txt hyph-fr/LICENSE-hyph-fr.txt \
   hyph-de-1996/LICENSE-hyph-de-1996.txt hyph-it/LICENSE-hyph-it.txt gmp/COPYINGv3 gmp/COPYING.LESSERv3 \
   wasi-sdk/wasi-libc/LICENSE-MIT wasi-sdk/llvm/libcxx-LICENSE.TXT wasi-sdk/libffi-wasm/LICENSE; do
   if [ -f "$L/out/$f" ]; then ok; else ng "licenses --wasm: $f is written"; fi
@@ -1746,16 +1744,16 @@ unset CURL_FAIL
 
 # ---- build-macos.sh and build-linux.sh
 
-# build-macos.sh runs from a copy in a fake root whose fetch-wasmtime.sh,
-# gmp-version.sh, fetch-gmp.sh and package.sh are fakes that write their
-# names to $BM/calls; cabal, nm, strings, ar, sw_vers and cc are fakes on
-# PATH. This checks the arguments and the order of the steps, not the
+# build-macos.sh runs from a copy in a fake root whose setup and packaging
+# scripts record their calls in $BM/calls. The PATH supplies fakes for
+# cabal, nm, strings, ar, sw_vers and cc. This checks the arguments and the order of the steps, not the
 # build itself, which release.yml does.
 BM=$WORK/build-macos
 mkdir -p "$BM/root/scripts/release" "$BM/root/third_party/wasmtime/lib"
 cp "$HERE/build-macos.sh" "$BM/root/scripts/release/build-macos.sh"
 : >"$BM/root/third_party/wasmtime/lib/libwasmtime.a"
 fake "$BM/root/scripts" fetch-wasmtime.sh "echo fetch-wasmtime >>\"$BM/calls\""
+fake "$BM/root/scripts" fetch-sofel.sh "echo \"fetch-sofel \$GOLEM_SOFEL_LICENSES\" >>\"$BM/calls\""
 fake "$BM/root/scripts/release" gmp-version.sh "echo gmp-version >>\"$BM/calls\"; echo 6.3.0"
 fake "$BM/root/scripts/release" fetch-gmp.sh "echo \"fetch-gmp \$*\" >>\"$BM/calls\""
 fake "$BM/root/scripts/release" package.sh "echo \"package \$1 \$2 \$3 \$4 \$GMP_VERSION \${GMP_SOURCE##*/} \${LINK_MAP##*/}\" >>\"$BM/calls\""
@@ -1773,11 +1771,12 @@ build_macos() { rm -f "$BM/calls"; PATH=$BM/bin:$PATH sh "$BM/root/scripts/relea
 run build_macos v1.2.3 macos-arm64
 expect "build-macos: the steps run" 0
 if [ "$(cat "$BM/calls" 2>/dev/null)" = "fetch-wasmtime
+fetch-sofel 1
 cabal build exe:golem
 gmp-version
 fetch-gmp 6.3.0 dist
 package v1.2.3 macos-arm64 /bin/golem dist 6.3.0 gmp-6.3.0.tar.xz golem.map" ]; then ok; else
-  ng "build-macos: fetch-wasmtime.sh, the build, gmp-version.sh, fetch-gmp.sh and package.sh in this order"
+  ng "root ADR 0581 A3: build-macos prepares sofel and its licences before building and packaging"
   sed 's/^/  calls: /' "$BM/calls" 2>/dev/null
 fi
 if grep -qF -- "-optl-Wl,-map,$BM/root/dist/golem.map" "$BM/root/cabal.project.local"; then ok; else ng "build-macos: the link map is asked for in cabal.project.local"; fi
@@ -1849,7 +1848,8 @@ CW=$WORK/check-wasm
 CW_NAME=golem-v1.2.3-wasm32-wasi
 CW_DOCS="ghc/LICENSE haskell/base-4.20.2.0/LICENSE haskell/ghc-prim-0.12.0/LICENSE haskell/ghc-bignum-1.3/LICENSE
 golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE
-haskell/ghc-internal-9.1003.0/LICENSE harfbuzz/COPYING freetype/LICENSE.TXT freetype/FTL.TXT
+haskell/ghc-internal-9.1003.0/LICENSE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md
+sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt sofel/rust/licenses/Apache-2.0.txt
 hyph-en-us/LICENSE-hyph-en-us.txt hyph-en-gb/LICENSE-hyph-en-gb.txt hyph-fr/LICENSE-hyph-fr.txt
 hyph-de-1996/LICENSE-hyph-de-1996.txt hyph-es/LICENSE-hyph-es.txt hyph-it/LICENSE-hyph-it.txt
 hyph-pt/LICENSE-hyph-pt.txt hyph-nl/LICENSE-hyph-nl.txt haskell/zlib-clib-1.3.2/LICENSE wasi-sdk/wasi-libc/COPYRIGHT-musl

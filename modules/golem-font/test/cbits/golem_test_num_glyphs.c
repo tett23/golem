@@ -1,23 +1,15 @@
-/* The number of the glyphs that FreeType counts in a font in memory, for the
- * tests that go through every glyph of a font (root ADR 0495, I3): the
- * library reads the number while loading and keeps no field of it, so the
- * test suite reads it itself, from face 0 as golem_font_open does. -1 when
- * FreeType cannot open the font. */
-#include <stddef.h>
-#include <ft2build.h>
-#include FT_FREETYPE_H
+/* Test-only glyph count from face 0, independent of the golem-font wrapper
+   (root ADR 0495 I3). */
+#include <limits.h>
+#include <sofel.h>
 
 int golem_test_num_glyphs(const unsigned char *bytes, size_t len) {
-  FT_Library lib;
-  FT_Face face;
-  int n;
-  if (FT_Init_FreeType(&lib)) return -1;
-  if (FT_New_Memory_Face(lib, bytes, (FT_Long)len, 0, &face)) {
-    FT_Done_FreeType(lib);
-    return -1;
-  }
-  n = (int)face->num_glyphs;
-  FT_Done_Face(face);
-  FT_Done_FreeType(lib);
-  return n;
+  int32_t error;
+  uint32_t count = 0;
+  sofel_font_t *font = sofel_font_create(bytes, len, 0, &error);
+  if (!font) return -1;
+  error = sofel_font_num_glyphs(font, &count);
+  sofel_font_destroy(font);
+  if (error != SOFEL_OK || count > (uint32_t)INT_MAX) return -1;
+  return (int)count;
 }

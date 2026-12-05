@@ -187,6 +187,7 @@ block c ind (Block sp _ _ body) = case body of
           Nothing -> ""
         line l = mark l <> clText l <> T.concat [" " <> circled n | n <- clCallouts l]
      in T.intercalate "\n" (caption <> maybe [] pure (codeFile code) <> map line (codeLines code)) <> sidenotes (fromMaybe [] (codeCaption code))
+  FigureBlock f | Map.member (figSource f) (bookDrawings (cBook c)) -> figAlt f
   FigureBlock f ->
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.intercalate "" [inlines c is | Block _ _ _ (Paragraph _ is) <- figCaption f]

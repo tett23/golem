@@ -116,6 +116,7 @@ bodyT = \case
   -- a path of the manuscript: its number, or its declaration by a plugin or Emet (root ADR 0525)
   PathBlock (PathNumber n) -> tagged 17 [int n]
   PathBlock (PathDeclared (PathDecl d u x st)) -> tagged 17 [text d, text u, text x, opt text st]
+  PathBlock (PathPainted (PathDecl d u x st) g) -> tagged 17 [text d, text u, text x, opt text st, text g]
   MasterBlock name -> tagged 18 [text name]
 
 {- | A paragraph style (root ADR 0467): its name alone without keys, as
@@ -458,6 +459,7 @@ termBody t =
         16 | [name, bs] <- fs -> FrameBlock <$> asText name <*> (asList bs >>= traverse termBlock)
         17 | [n] <- fs -> PathBlock . PathNumber <$> asIntI n
         17 | [d, u, x, st] <- fs -> PathBlock . PathDeclared <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st)
+        17 | [d, u, x, st, g] <- fs -> PathBlock <$> (PathPainted <$> (PathDecl <$> asText d <*> asText u <*> asText x <*> asOpt asText st) <*> asText g)
         18 | [name] <- fs -> MasterBlock <$> asText name
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"

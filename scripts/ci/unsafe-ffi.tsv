@@ -21,7 +21,7 @@ modules/golem-font/src/Golem/Font.hs	golem_font_instances	1	loadFont で、ほ�
 modules/golem-font/src/Golem/Font.hs	golem_font_name	1	loadFont で、ほかのスレッドに渡す前に一度だけ呼ぶ。値を読むだけで、ロックを取っても取り合わない
 modules/golem-font/src/Golem/Font.hs	golem_font_set_coords	1	loadFont で、ほかのスレッドに渡す前に一度だけ呼ぶ。値を読むだけで、ロックを取っても取り合わない
 modules/golem-font/src/Golem/Font.hs	golem_font_cid	1	CID-keyed のフォントのグリフごとに loadFont で呼ぶが、ほかのスレッドに渡す前で、表を一つ引くだけである
-modules/golem-font/src/Golem/Font.hs	golem_font_v_origin	1	グリフ一つの縦組みの原点を HarfBuzz から読むだけで、ロックを取らない
+modules/golem-font/src/Golem/Font.hs	golem_font_v_origin	1	グリフ一つの縦組みの原点を sofel から読むだけで、ロックを取らない
 modules/golem-font/src/Golem/Font.hs	golem_font_coords_for	1	軸の座標を読むだけで、軸の数（64 まで）のほかに入力が無い。テストだけが呼ぶ
 modules/golem-font/src/Golem/Font.hs	golem_font_free	1	C の側が確保した領域を解放するだけである
 modules/golem-font/src/Golem/Font.hs	golem_font_glyph_metrics	2	グリフごとに呼び、呼び出しの数が多い。フェイスのロックを取り、CFF のフォントでは初めて読むグリフのためにフェイスを開く

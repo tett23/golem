@@ -41,3 +41,240 @@ size = "9pt"
 line-pitch = "12pt"
 space-before = "3mm"
 indent = "3mm"
+
+# The original artwork palette converted to whole-percent process inks.
+[color.swatches]
+ink-000000 = { cmyk = [0, 0, 0, 100] }
+ink-0b253a = { cmyk = [81, 36, 0, 77] }
+ink-0d1520 = { cmyk = [59, 34, 0, 87] }
+ink-0d2326 = { cmyk = [66, 8, 0, 85] }
+ink-0e0f10 = { cmyk = [12, 6, 0, 94] }
+ink-101a29 = { cmyk = [61, 37, 0, 84] }
+ink-11292d = { cmyk = [62, 9, 0, 82] }
+ink-14243e = { cmyk = [68, 42, 0, 76] }
+ink-146075 = { cmyk = [83, 18, 0, 54] }
+ink-171326 = { cmyk = [39, 50, 0, 85] }
+ink-183b3a = { cmyk = [59, 0, 2, 77] }
+ink-1a2134 = { cmyk = [50, 37, 0, 80] }
+ink-1e2022 = { cmyk = [12, 6, 0, 87] }
+ink-212e45 = { cmyk = [52, 33, 0, 73] }
+ink-24365e = { cmyk = [62, 43, 0, 63] }
+ink-263752 = { cmyk = [54, 33, 0, 68] }
+ink-263a62 = { cmyk = [61, 41, 0, 62] }
+ink-28869a = { cmyk = [74, 13, 0, 40] }
+ink-293c59 = { cmyk = [54, 33, 0, 65] }
+ink-2d192e = { cmyk = [2, 46, 0, 82] }
+ink-304861 = { cmyk = [51, 26, 0, 62] }
+ink-30759c = { cmyk = [69, 25, 0, 39] }
+ink-345255 = { cmyk = [39, 4, 0, 67] }
+ink-39244f = { cmyk = [28, 54, 0, 69] }
+ink-397062 = { cmyk = [49, 0, 12, 56] }
+ink-3b6d69 = { cmyk = [46, 0, 4, 57] }
+ink-3c5369 = { cmyk = [43, 21, 0, 59] }
+ink-3d595c = { cmyk = [34, 3, 0, 64] }
+ink-443e45 = { cmyk = [1, 10, 0, 73] }
+ink-45315c = { cmyk = [25, 47, 0, 64] }
+ink-477d6b = { cmyk = [43, 0, 14, 51] }
+ink-4d3a86 = { cmyk = [43, 57, 0, 47] }
+ink-4d8078 = { cmyk = [40, 0, 6, 50] }
+ink-4d877a = { cmyk = [43, 0, 10, 47] }
+ink-4d9eab = { cmyk = [55, 8, 0, 33] }
+ink-4f7d9e = { cmyk = [50, 21, 0, 38] }
+ink-527787 = { cmyk = [39, 12, 0, 47] }
+ink-53726c = { cmyk = [27, 0, 5, 55] }
+ink-54769b = { cmyk = [46, 24, 0, 39] }
+ink-562e44 = { cmyk = [0, 47, 21, 66] }
+ink-5c7675 = { cmyk = [22, 0, 1, 54] }
+ink-629381 = { cmyk = [33, 0, 12, 42] }
+ink-639482 = { cmyk = [33, 0, 12, 42] }
+ink-669abf = { cmyk = [47, 19, 0, 25] }
+ink-6a8980 = { cmyk = [23, 0, 7, 46] }
+ink-6c255b = { cmyk = [0, 66, 16, 58] }
+ink-6d4762 = { cmyk = [0, 35, 10, 57] }
+ink-6da97d = { cmyk = [36, 0, 26, 34] }
+ink-6ea690 = { cmyk = [34, 0, 13, 35] }
+ink-70616c = { cmyk = [0, 13, 4, 56] }
+ink-71977f = { cmyk = [25, 0, 16, 41] }
+ink-76bbcc = { cmyk = [42, 8, 0, 20] }
+ink-789687 = { cmyk = [20, 0, 10, 41] }
+ink-7b4c53 = { cmyk = [0, 38, 33, 52] }
+ink-7db8e0 = { cmyk = [44, 18, 0, 12] }
+ink-817460 = { cmyk = [0, 10, 26, 49] }
+ink-81775d = { cmyk = [0, 8, 28, 49] }
+ink-833d3a = { cmyk = [0, 53, 56, 49] }
+ink-842e47 = { cmyk = [0, 65, 46, 48] }
+ink-84506d = { cmyk = [0, 39, 17, 48] }
+ink-8a8c8f = { cmyk = [3, 2, 0, 44] }
+ink-8b624b = { cmyk = [0, 29, 46, 45] }
+ink-907c76 = { cmyk = [0, 14, 18, 44] }
+ink-9d594a = { cmyk = [0, 43, 53, 38] }
+ink-9d799d = { cmyk = [0, 23, 0, 38] }
+ink-a2a881 = { cmyk = [4, 0, 23, 34] }
+ink-a52435 = { cmyk = [0, 78, 68, 35] }
+ink-a6d9bb = { cmyk = [24, 0, 14, 15] }
+ink-a8ffe8 = { cmyk = [34, 0, 9, 0] }
+ink-ad6163 = { cmyk = [0, 44, 43, 32] }
+ink-ad916c = { cmyk = [0, 16, 38, 32] }
+ink-adab86 = { cmyk = [0, 1, 23, 32] }
+ink-b1aa86 = { cmyk = [0, 4, 24, 31] }
+ink-b1bc91 = { cmyk = [6, 0, 23, 26] }
+ink-b38759 = { cmyk = [0, 25, 50, 30] }
+ink-b59a72 = { cmyk = [0, 15, 37, 29] }
+ink-b774a6 = { cmyk = [0, 37, 9, 28] }
+ink-b86a78 = { cmyk = [0, 42, 35, 28] }
+ink-b9dcc7 = { cmyk = [16, 0, 10, 14] }
+ink-ba687b = { cmyk = [0, 44, 34, 27] }
+ink-bba7c3 = { cmyk = [4, 14, 0, 24] }
+ink-bc3f51 = { cmyk = [0, 66, 57, 26] }
+ink-bcd19f = { cmyk = [10, 0, 24, 18] }
+ink-c4bc90 = { cmyk = [0, 4, 27, 23] }
+ink-c87177 = { cmyk = [0, 44, 40, 22] }
+ink-cab186 = { cmyk = [0, 12, 34, 21] }
+ink-cd5661 = { cmyk = [0, 58, 53, 20] }
+ink-cf6240 = { cmyk = [0, 53, 69, 19] }
+ink-d56770 = { cmyk = [0, 52, 47, 16] }
+ink-d57f64 = { cmyk = [0, 40, 53, 16] }
+ink-d7633d = { cmyk = [0, 54, 72, 16] }
+ink-d8a786 = { cmyk = [0, 23, 38, 15] }
+ink-dd6947 = { cmyk = [0, 52, 68, 13] }
+ink-dd7c5a = { cmyk = [0, 44, 59, 13] }
+ink-ddeda4 = { cmyk = [7, 0, 31, 7] }
+ink-e16a4c = { cmyk = [0, 53, 66, 12] }
+ink-e1e9da = { cmyk = [3, 0, 6, 9] }
+ink-e39b72 = { cmyk = [0, 32, 50, 11] }
+ink-e4898b = { cmyk = [0, 40, 39, 11] }
+ink-e4c880 = { cmyk = [0, 12, 44, 11] }
+ink-e4d2ab = { cmyk = [0, 8, 25, 11] }
+ink-e57e63 = { cmyk = [0, 45, 57, 10] }
+ink-e5ebdd = { cmyk = [3, 0, 6, 8] }
+ink-e6a177 = { cmyk = [0, 30, 48, 10] }
+ink-e6be83 = { cmyk = [0, 17, 43, 10] }
+ink-e7a5a4 = { cmyk = [0, 29, 29, 9] }
+ink-e8b973 = { cmyk = [0, 20, 50, 9] }
+ink-e9a871 = { cmyk = [0, 28, 52, 9] }
+ink-e9ad59 = { cmyk = [0, 26, 62, 9] }
+ink-e9ad74 = { cmyk = [0, 26, 50, 9] }
+ink-ead28d = { cmyk = [0, 10, 40, 8] }
+ink-eba775 = { cmyk = [0, 29, 50, 8] }
+ink-ebd39b = { cmyk = [0, 10, 34, 8] }
+ink-efb8af = { cmyk = [0, 23, 27, 6] }
+ink-efeee8 = { cmyk = [0, 0, 3, 6] }
+ink-eff2d7 = { cmyk = [1, 0, 11, 5] }
+ink-f0ba82 = { cmyk = [0, 22, 46, 6] }
+ink-f29a7b = { cmyk = [0, 36, 49, 5] }
+ink-f2a178 = { cmyk = [0, 33, 50, 5] }
+ink-f2b58a = { cmyk = [0, 25, 43, 5] }
+ink-f2c674 = { cmyk = [0, 18, 52, 5] }
+ink-f2dec0 = { cmyk = [0, 8, 21, 5] }
+ink-f2eae8 = { cmyk = [0, 3, 4, 5] }
+ink-f5c499 = { cmyk = [0, 20, 38, 4] }
+ink-f5eadc = { cmyk = [0, 4, 10, 4] }
+ink-f6d17c = { cmyk = [0, 15, 50, 4] }
+ink-f7e4ca = { cmyk = [0, 8, 18, 3] }
+ink-f8d19b = { cmyk = [0, 16, 38, 3] }
+ink-f8f7f3 = { cmyk = [0, 0, 2, 3] }
+ink-fff0aa = { cmyk = [0, 6, 33, 0] }
+ink-fff3a0 = { cmyk = [0, 5, 37, 0] }
+ink-ffffff = { cmyk = [0, 0, 0, 0] }
+
+# Each gradient uses the same local coordinates as its artwork paths.
+
+[gradients.fold-survey]
+kind = "linear"
+from = ["50pt", "80pt"]
+to = ["550pt", "610pt"]
+stops = [
+  { at = 0, color = "ink-0e0f10" },
+  { at = 0.5, color = "ink-8a8c8f" },
+  { at = 1, color = "ink-1e2022" },
+]
+
+[gradients.copper-halo]
+kind = "radial"
+center = ["250pt", "250pt"]
+radius = "360pt"
+stops = [
+  { at = 0, color = "ink-fff0aa" },
+  { at = 0.5, color = "ink-e16a4c" },
+  { at = 1, color = "ink-6c255b" },
+]
+
+[gradients.fault-lines]
+kind = "linear"
+from = ["130pt", "155pt"]
+to = ["520pt", "555pt"]
+stops = [
+  { at = 0, color = "ink-e9ad59" },
+  { at = 0.5, color = "ink-bc3f51" },
+  { at = 1, color = "ink-39244f" },
+]
+
+[gradients.deep-lantern]
+kind = "radial"
+center = ["210pt", "225pt"]
+radius = "420pt"
+stops = [
+  { at = 0, color = "ink-a8ffe8" },
+  { at = 0.5, color = "ink-28869a" },
+  { at = 1, color = "ink-24365e" },
+]
+
+[gradients.shutter-field]
+kind = "linear"
+from = ["55pt", "620pt"]
+to = ["540pt", "70pt"]
+stops = [
+  { at = 0, color = "ink-212e45" },
+  { at = 0.5, color = "ink-4d8078" },
+  { at = 1, color = "ink-e4c880" },
+]
+
+[gradients.heliotrope]
+kind = "radial"
+center = ["290pt", "300pt"]
+radius = "320pt"
+stops = [
+  { at = 0, color = "ink-fff3a0" },
+  { at = 0.5, color = "ink-d7633d" },
+  { at = 1, color = "ink-842e47" },
+]
+
+[gradients.prism-register]
+kind = "linear"
+from = ["60pt", "500pt"]
+to = ["565pt", "200pt"]
+stops = [
+  { at = 0, color = "ink-4d3a86" },
+  { at = 0.5, color = "ink-b774a6" },
+  { at = 1, color = "ink-f5c499" },
+]
+
+[gradients.glissade]
+kind = "linear"
+from = ["270pt", "95pt"]
+to = ["440pt", "625pt"]
+stops = [
+  { at = 0, color = "ink-1a2134" },
+  { at = 0.5, color = "ink-527787" },
+  { at = 1, color = "ink-bba7c3" },
+]
+
+[gradients.seed-atlas]
+kind = "radial"
+center = ["225pt", "225pt"]
+radius = "460pt"
+stops = [
+  { at = 0, color = "ink-ddeda4" },
+  { at = 0.5, color = "ink-6da97d" },
+  { at = 1, color = "ink-146075" },
+]
+
+[gradients.loom-index]
+kind = "linear"
+from = ["115pt", "145pt"]
+to = ["510pt", "545pt"]
+stops = [
+  { at = 0, color = "ink-e8b973" },
+  { at = 0.5, color = "ink-54769b" },
+  { at = 1, color = "ink-263a62" },
+]

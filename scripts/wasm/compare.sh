@@ -24,8 +24,8 @@
 # complex-vertical, complex-horizontal), with the fonts it gives them; and
 # kanikosen with a broken style.toml and without its font, whose builds end
 # in an error; and broken-cmap, kanikosen whose Noto Serif JP has a format 6
-# cmap subtable that FreeType refuses by longjmp, the exception handling of
-# wasm (docs/adr/0238; its build ends in an error too); and the six inputs
+# cmap subtable for the malformed-cmap regression test (docs/adr/0238);
+# and the six inputs
 # of the int-width fixture, whose values the width of Int would change
 # (docs/adr/0247): int-width (an ASCII85 figure whose two content streams
 # are named twice each, and @number 2147483648), int-width-reference (a
