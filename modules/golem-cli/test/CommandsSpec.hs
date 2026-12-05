@@ -1,8 +1,9 @@
--- | golem new, inspect, fmt, plugin lock and fetch, and preflight, run as
--- a process in a temporary directory (golem-cli ADR 0001, ADR 0003, ADR
--- 0006, golem-fmt ADR 0001, golem-plugin ADR 0002). Nothing connects to the
--- network: golem new runs with --no-fonts, and the plugin commands use URLs
--- that are rejected or artifacts that are already in the cache.
+{- | golem new, inspect, fmt, plugin lock and fetch, and preflight, run as
+a process in a temporary directory (golem-cli ADR 0001, ADR 0003, ADR
+0006, golem-fmt ADR 0001, golem-plugin ADR 0002). Nothing connects to the
+network: golem new runs with --no-fonts, and the plugin commands use URLs
+that are rejected or artifacts that are already in the cache.
+-}
 module CommandsSpec (commandsTests) where
 
 import Control.Monad (forM_)
@@ -271,60 +272,55 @@ statsTests :: TestTree
 statsTests =
   testGroup
     "Golem ADR 0355"
-    [ testCase "ADR 0355 I1: inv1_grapheme_count: style boundaries, ruby base and emoji" $
-        project $ \run -> do
-          plain <- run "e\x301\n" []
-          styled <- run "e[lang en: \x301]\n" []
-          styled @?= plain
-          take 2 plain @?= ["本文文字数: 1", "ワード数: 1"]
-          ruby <- run "[ruby reading: air]\n" []
-          take 2 ruby @?= ["本文文字数: 3", "ワード数: 1"]
-          family <- run "👨\x200d👩\x200d👧\x200d👦\n" (grid 1 1)
-          take 2 family @?= ["本文文字数: 1", "ワード数: 0"]
-          last family @?= pages 1 1 1,
-      testCase "ADR 0355 I2: inv2_grid_lines: empty line, exact width, overflow and distinct paragraphs" $
-        project $ \run -> do
-          forM_ [("a\n@blank-line\nb", 3), ("ab", 1), ("abc", 2), ("a\n\nb", 2)] $ \(source, count) -> do
-            result <- run (source <> "\n") (grid 2 1)
-            last result @?= pages count 2 1,
-      testCase "ADR 0355 I3: inv3_grid_pages: default grid, empty, exact and overflow" $
-        project $ \run -> do
-          let source = unlines (replicate 32 (replicate 40 'a' <> "\n"))
-          empty <- run "" []
-          empty @?= ["本文文字数: 0", "ワード数: 0", "組版後の行数: 0", pages 0 20 20]
-          emptyGrid <- run "" (grid 40 32)
-          last emptyGrid @?= pages 0 40 32
-          oneOver <- run (replicate 41 'a' <> "\n") (grid 40 1)
-          last oneOver @?= pages 2 40 1
-          defaults <- run source []
-          last defaults @?= pages 4 20 20
-          exact <- run source (grid 40 32)
-          last exact @?= pages 1 40 32
-          overflow <- run (replicate 40 'a' <> "\n@blank-line\n" <> unlines (replicate 31 (replicate 40 'a' <> "\n"))) (grid 40 32)
-          last overflow @?= pages 2 40 32,
+    [ testCase "ADR 0355 I1: inv1_grapheme_count: style boundaries, ruby base and emoji" $ project $ \run -> do
+        plain <- run "e\x301\n" []
+        styled <- run "e[lang en: \x301]\n" []
+        styled @?= plain
+        take 2 plain @?= ["本文文字数: 1", "ワード数: 1"]
+        ruby <- run "[ruby reading: air]\n" []
+        take 2 ruby @?= ["本文文字数: 3", "ワード数: 1"]
+        family <- run "👨\x200d👩\x200d👧\x200d👦\n" (grid 1 1)
+        take 2 family @?= ["本文文字数: 1", "ワード数: 0"]
+        last family @?= pages 1 1 1,
+      testCase "ADR 0355 I2: inv2_grid_lines: empty line, exact width, overflow and distinct paragraphs" $ project $ \run -> do
+        forM_ [("a\n@blank-line\nb", 3), ("ab", 1), ("abc", 2), ("a\n\nb", 2)] $ \(source, count) -> do
+          result <- run (source <> "\n") (grid 2 1)
+          last result @?= pages count 2 1,
+      testCase "ADR 0355 I3: inv3_grid_pages: default grid, empty, exact and overflow" $ project $ \run -> do
+        let source = unlines (replicate 32 (replicate 40 'a' <> "\n"))
+        empty <- run "" []
+        empty @?= ["本文文字数: 0", "ワード数: 0", "組版後の行数: 0", pages 0 20 20]
+        emptyGrid <- run "" (grid 40 32)
+        last emptyGrid @?= pages 0 40 32
+        oneOver <- run (replicate 41 'a' <> "\n") (grid 40 1)
+        last oneOver @?= pages 2 40 1
+        defaults <- run source []
+        last defaults @?= pages 4 20 20
+        exact <- run source (grid 40 32)
+        last exact @?= pages 1 40 32
+        overflow <- run (replicate 40 'a' <> "\n@blank-line\n" <> unlines (replicate 31 (replicate 40 'a' <> "\n"))) (grid 40 32)
+        last overflow @?= pages 2 40 32,
       testCase "ADR 0355 I3: inv3_grid_pages: reject non-positive and non-integer dimensions" $
         withSystemTempDirectory "golem-stats" $ \root ->
           forM_ ["0", "-1", "0.5"] $ \value -> forM_ ["--chars-per-line", "--lines-per-page"] $ \flag -> do
             (invalid, _, _) <- golemAt root ["stats", flag, value]
             invalid @?= ExitFailure 2,
-      testCase "ADR 0355 I4: inv4_independent_counts: dimensions affect only the estimate" $
-        project $ \run -> do
-          first <- run "don't stop 42!\n" (grid 1 1)
-          second <- run "don't stop 42!\n" (grid 40 32)
-          take 3 first @?= take 3 second
-          first !! 1 @?= "ワード数: 3"
-          assertBool "grid pages differ" (last first /= last second),
-      testCase "ADR 0355 I5: inv5_master_frame: sidenote is independent of the main text" $
-        project $ \run -> do
-          plain <- run "ab\n" []
-          beside <- run "ab[sidenote: xy]\n" []
-          first <- run "abxy\n" []
-          take 1 beside @?= take 1 plain
-          take 1 plain @?= ["本文文字数: 2"]
-          take 1 first @?= ["本文文字数: 4"]
-          alone <- run "[sidenote: xy]\n" (grid 40 32)
-          take 1 alone @?= ["本文文字数: 0"]
-          last alone @?= pages 0 40 32
+      testCase "ADR 0355 I4: inv4_independent_counts: dimensions affect only the estimate" $ project $ \run -> do
+        first <- run "don't stop 42!\n" (grid 1 1)
+        second <- run "don't stop 42!\n" (grid 40 32)
+        take 3 first @?= take 3 second
+        first !! 1 @?= "ワード数: 3"
+        assertBool "grid pages differ" (last first /= last second),
+      testCase "ADR 0355 I5: inv5_master_frame: sidenote is independent of the main text" $ project $ \run -> do
+        plain <- run "ab\n" []
+        beside <- run "ab[sidenote: xy]\n" []
+        first <- run "abxy\n" []
+        take 1 beside @?= take 1 plain
+        take 1 plain @?= ["本文文字数: 2"]
+        take 1 first @?= ["本文文字数: 4"]
+        alone <- run "[sidenote: xy]\n" (grid 40 32)
+        take 1 alone @?= ["本文文字数: 0"]
+        last alone @?= pages 0 40 32
     ]
   where
     grid :: Int -> Int -> [String]
@@ -447,8 +443,9 @@ golemBytesAt dir args = do
   code <- waitForProcess ph
   pure (code, out)
 
--- | The leaves of the 'show' of a value: every run of digits, and the
--- pieces of every string literal between characters that are escaped.
+{- | The leaves of the 'show' of a value: every run of digits, and the
+pieces of every string literal between characters that are escaped.
+-}
 leaves :: String -> [T.Text]
 leaves = \case
   [] -> []
@@ -467,8 +464,9 @@ twoChapters = [("manifest.toml", manifestWith ["a.gm", "b.gm"]), ("style.toml", 
 manifestWith :: [T.Text] -> String
 manifestWith chapters = T.unpack (manifestToml testManifest {tmChapters = chapters})
 
--- | Compare each command with literal source spans. In particular, do
--- not deduplicate or sort its diagnostics before checking them.
+{- | Compare each command with literal source spans. In particular, do
+not deduplicate or sort its diagnostics before checking them.
+-}
 headingLimitTests :: TestTree
 headingLimitTests =
   testGroup
@@ -482,8 +480,8 @@ headingLimitTests =
           let decoded = J.eitherDecodeStrict (TE.encodeUtf8 err) :: Either String [J.Value]
               spans = decoded >>= parseEither (mapM headingSpan)
           fmap concat spans @?= Right wanted
-      | (scenario, chapters, files, wanted) <- scenarios,
-        (name, mode) <- [("check", CheckOnly), ("build --target html", WriteTargets [TargetHtml])]
+    | (scenario, chapters, files, wanted) <- scenarios,
+      (name, mode) <- [("check", CheckOnly), ("build --target html", WriteTargets [TargetHtml])]
     ]
   where
     two file = [expected file 23 29 5, expected file 46 49 9]
@@ -512,195 +510,176 @@ newTests :: TestTree
 newTests =
   testGroup
     "golem new (golem-cli ADR 0003)"
-    [ testCase "--no-fonts writes the five files of the template and exits with 0" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-          assertEqual err ExitSuccess code
-          files <- filesUnder (tmp </> "book")
-          files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "preflight.toml", "style.toml"],
-      testCase "Golem ADR 0327 S2: new --screen writes screen rules and no bleed" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts", "--screen"]
-          assertEqual err ExitSuccess code
-          rules <- readUtf8 (tmp </> "book/preflight.toml")
-          style <- readUtf8 (tmp </> "book/style.toml")
-          rules @?= "based-on = \"screen\"\n"
-          assertBool style (not ("bleed =" `isInfixOf` style)),
-      testCase "--no-fonts names the Japanese font and its licence to place, with their URLs" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          (_, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-          lines err
-            @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
-                  "  book/fonts/NotoSerifJP-Regular.otf (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/SubsetOTF/JP/NotoSerifJP-Regular.otf)",
-                  "  book/fonts/LICENSE-NotoSerifJP.txt (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE)"
-                ],
-      testCase "--language en --no-fonts names the Latin font and its licence" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          (_, _, err) <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          lines err
-            @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
-                  "  book/fonts/SourceSerif4-Regular.otf (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/OTF/SourceSerif4-Regular.otf)",
-                  "  book/fonts/LICENSE-SourceSerif4.md (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md)"
-                ],
-      testCase "the manifest is in the language of the template" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "ja", "--no-fonts"]
-          _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
-          ja <- readUtf8 (tmp </> "ja/manifest.toml")
-          en <- readUtf8 (tmp </> "en/manifest.toml")
-          (filter ("language = " `isPrefixOf`) (lines ja), filter ("language = " `isPrefixOf`) (lines en))
-            @?= (["language = \"ja\""], ["language = \"en\""]),
-      testCase "the manifest writes paragraph-separator = \"line\" in [source] for ja and en (docs/adr/0193)" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "ja", "--no-fonts"]
-          _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
-          let source = takeWhile (not . ("[" `isPrefixOf`)) . drop 1 . dropWhile (/= "[source]") . lines
-          ja <- source <$> readUtf8 (tmp </> "ja/manifest.toml")
-          en <- source <$> readUtf8 (tmp </> "en/manifest.toml")
-          (filter (not . null) ja, filter (not . null) en) @?= (["paragraph-separator = \"line\""], ["paragraph-separator = \"line\""]),
-      testCase "two projects get different ids" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "a", "--no-fonts"]
-          _ <- golemAt tmp ["new", "b", "--no-fonts"]
-          a <- filter ("id = \"urn:uuid:" `isPrefixOf`) . lines <$> readUtf8 (tmp </> "a/manifest.toml")
-          b <- filter ("id = \"urn:uuid:" `isPrefixOf`) . lines <$> readUtf8 (tmp </> "b/manifest.toml")
-          map length a @?= [length ("id = \"urn:uuid:" :: String) + 36 + 1]
-          assertBool (show (a, b)) (a /= b),
-      testCase "preflight.toml is based on print, with a Japanese header for ja (golem-cli ADR 0006)" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--no-fonts"]
-          rules <- lines <$> readUtf8 (tmp </> "book/preflight.toml")
-          take 4 rules
-            @?= [ "# golem preflight の設定です（入稿の前の検査）。",
-                  "# 書かなかった値は based-on の設定から引き継ぎます。",
-                  "# 印刷所から設定のファイルを受け取ったら、このファイルをそれに置き換えます。",
-                  "based-on = \"print\""
-                ],
-      testCase "preflight.toml has an English header for en (golem-cli ADR 0006)" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          rules <- lines <$> readUtf8 (tmp </> "book/preflight.toml")
-          take 4 rules
-            @?= [ "# The rules of golem preflight (the checks before handing off to the printer).",
-                  "# A value not written here comes from the rules of based-on.",
-                  "# When your printer gives you a file of rules, replace this file with it.",
-                  "based-on = \"print\""
-                ],
-      testCase "with the named font in place, golem check passes on the ja template" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--no-fonts"]
-          -- golem check looks for the font file and does not read it
-          writeFiles (tmp </> "book") [("fonts/NotoSerifJP-Regular.otf", "font")]
-          (code, _, err) <- golemAt (tmp </> "book") ["check"]
-          (code, err) @?= (ExitSuccess, ""),
-      testCase "with the named font in place, golem check passes on the en template" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          writeFiles (tmp </> "book") [("fonts/SourceSerif4-Regular.otf", "font")]
-          (code, _, err) <- golemAt (tmp </> "book") ["check"]
-          (code, err) @?= (ExitSuccess, ""),
-      testCase "the style.toml of the template has a bleed: 3mm for ja, 0.125in for en (golem-pdf ADR 0010)" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "ja", "--no-fonts"]
-          _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
-          let bleedOf p = filter ("bleed = " `isPrefixOf`) . takeWhile (/= "") . drop 1 . dropWhile (/= "[page]") . lines <$> readUtf8 p
-          ja <- bleedOf (tmp </> "ja/style.toml")
-          en <- bleedOf (tmp </> "en/style.toml")
-          (ja, en) @?= (["bleed = \"3mm\""], ["bleed = \"0.125in\""]),
-      testCase "the en template builds a PDF with Japanese marks, without G07002 (golem-pdf ADR 0010)" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
-          createDirectoryIfMissing True (tmp </> "book/fonts")
-          BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
-          (code, _, err) <- golemAt (tmp </> "book") ["build", "--target", "pdf", "--marks", "japanese"]
-          assertBool err (not ("G07002" `isInfixOf` err))
-          assertEqual err ExitSuccess code
-          pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (tmp </> "book/build/pdf")
-          length pdfs @?= 1,
+    [ testCase "--no-fonts writes the five files of the template and exits with 0" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
+        assertEqual err ExitSuccess code
+        files <- filesUnder (tmp </> "book")
+        files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "preflight.toml", "style.toml"],
+      testCase "Golem ADR 0327 S2: new --screen writes screen rules and no bleed" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts", "--screen"]
+        assertEqual err ExitSuccess code
+        rules <- readUtf8 (tmp </> "book/preflight.toml")
+        style <- readUtf8 (tmp </> "book/style.toml")
+        rules @?= "based-on = \"screen\"\n"
+        assertBool style (not ("bleed =" `isInfixOf` style)),
+      testCase "--no-fonts names the Japanese font and its licence to place, with their URLs" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        (_, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
+        lines err
+          @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
+                "  book/fonts/NotoSerifJP-Regular.otf (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/SubsetOTF/JP/NotoSerifJP-Regular.otf)",
+                "  book/fonts/LICENSE-NotoSerifJP.txt (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE)"
+              ],
+      testCase "--language en --no-fonts names the Latin font and its licence" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        (_, _, err) <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        lines err
+          @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
+                "  book/fonts/SourceSerif4-Regular.otf (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/OTF/SourceSerif4-Regular.otf)",
+                "  book/fonts/LICENSE-SourceSerif4.md (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md)"
+              ],
+      testCase "the manifest is in the language of the template" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "ja", "--no-fonts"]
+        _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
+        ja <- readUtf8 (tmp </> "ja/manifest.toml")
+        en <- readUtf8 (tmp </> "en/manifest.toml")
+        (filter ("language = " `isPrefixOf`) (lines ja), filter ("language = " `isPrefixOf`) (lines en))
+          @?= (["language = \"ja\""], ["language = \"en\""]),
+      testCase "the manifest writes paragraph-separator = \"line\" in [source] for ja and en (docs/adr/0193)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "ja", "--no-fonts"]
+        _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
+        let source = takeWhile (not . ("[" `isPrefixOf`)) . drop 1 . dropWhile (/= "[source]") . lines
+        ja <- source <$> readUtf8 (tmp </> "ja/manifest.toml")
+        en <- source <$> readUtf8 (tmp </> "en/manifest.toml")
+        (filter (not . null) ja, filter (not . null) en) @?= (["paragraph-separator = \"line\""], ["paragraph-separator = \"line\""]),
+      testCase "two projects get different ids" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "a", "--no-fonts"]
+        _ <- golemAt tmp ["new", "b", "--no-fonts"]
+        a <- filter ("id = \"urn:uuid:" `isPrefixOf`) . lines <$> readUtf8 (tmp </> "a/manifest.toml")
+        b <- filter ("id = \"urn:uuid:" `isPrefixOf`) . lines <$> readUtf8 (tmp </> "b/manifest.toml")
+        map length a @?= [length ("id = \"urn:uuid:" :: String) + 36 + 1]
+        assertBool (show (a, b)) (a /= b),
+      testCase "preflight.toml is based on print, with a Japanese header for ja (golem-cli ADR 0006)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--no-fonts"]
+        rules <- lines <$> readUtf8 (tmp </> "book/preflight.toml")
+        take 4 rules
+          @?= [ "# golem preflight の設定です（入稿の前の検査）。",
+                "# 書かなかった値は based-on の設定から引き継ぎます。",
+                "# 印刷所から設定のファイルを受け取ったら、このファイルをそれに置き換えます。",
+                "based-on = \"print\""
+              ],
+      testCase "preflight.toml has an English header for en (golem-cli ADR 0006)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        rules <- lines <$> readUtf8 (tmp </> "book/preflight.toml")
+        take 4 rules
+          @?= [ "# The rules of golem preflight (the checks before handing off to the printer).",
+                "# A value not written here comes from the rules of based-on.",
+                "# When your printer gives you a file of rules, replace this file with it.",
+                "based-on = \"print\""
+              ],
+      testCase "with the named font in place, golem check passes on the ja template" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--no-fonts"]
+        -- golem check looks for the font file and does not read it
+        writeFiles (tmp </> "book") [("fonts/NotoSerifJP-Regular.otf", "font")]
+        (code, _, err) <- golemAt (tmp </> "book") ["check"]
+        (code, err) @?= (ExitSuccess, ""),
+      testCase "with the named font in place, golem check passes on the en template" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        writeFiles (tmp </> "book") [("fonts/SourceSerif4-Regular.otf", "font")]
+        (code, _, err) <- golemAt (tmp </> "book") ["check"]
+        (code, err) @?= (ExitSuccess, ""),
+      testCase "the style.toml of the template has a bleed: 3mm for ja, 0.125in for en (golem-pdf ADR 0010)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "ja", "--no-fonts"]
+        _ <- golemAt tmp ["new", "en", "--language", "en", "--no-fonts"]
+        let bleedOf p = filter ("bleed = " `isPrefixOf`) . takeWhile (/= "") . drop 1 . dropWhile (/= "[page]") . lines <$> readUtf8 p
+        ja <- bleedOf (tmp </> "ja/style.toml")
+        en <- bleedOf (tmp </> "en/style.toml")
+        (ja, en) @?= (["bleed = \"3mm\""], ["bleed = \"0.125in\""]),
+      testCase "the en template builds a PDF with Japanese marks, without G07002 (golem-pdf ADR 0010)" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+        createDirectoryIfMissing True (tmp </> "book/fonts")
+        BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
+        (code, _, err) <- golemAt (tmp </> "book") ["build", "--target", "pdf", "--marks", "japanese"]
+        assertBool err (not ("G07002" `isInfixOf` err))
+        assertEqual err ExitSuccess code
+        pdfs <- filter (".pdf" `isSuffixOf`) <$> listDirectory (tmp </> "book/build/pdf")
+        length pdfs @?= 1,
       -- docs/adr/0273
-      testCase "I1, I7: a directory of other files gets the template: 0, and its files are left alone" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("book/notes.txt", "mine")]
-          (code, _, _) <- golemAt tmp ["new", "book", "--no-fonts"]
-          code @?= ExitSuccess
-          files <- filesUnder (tmp </> "book")
-          files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "notes.txt", "preflight.toml", "style.toml"]
-          readUtf8 (tmp </> "book/notes.txt") >>= (@?= "mine"),
-      testCase "I5: G03131 for each project file, nothing else" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("book/manifest.toml", "x"), ("book/style.toml", "x"), ("book/preflight.toml", "x")]
-          (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-          (code, err)
-            @?= ( ExitFailure 1,
-                  "book/manifest.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/manifest.toml\n  | \n"
-                    <> "book/style.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/style.toml\n  | \n"
-                    <> explainLine "G03131"
-                ),
-      testCase "I5: golem new . names the path without ./" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("manifest.toml", "x")]
-          (code, _, err) <- golemAt tmp ["new", ".", "--no-fonts"]
-          (code, err) @?= (ExitFailure 1, "manifest.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: manifest.toml\n  | \n" <> explainLine "G03131"),
-      testCase "I5: G03132 for each taken path, in order" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("book/preflight.toml", "x"), ("book/chapters/01.gm", "x")]
-          (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-          (code, err)
-            @?= ( ExitFailure 1,
-                  "book/chapters/01.gm:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/chapters/01.gm\n  | \n"
-                    <> "book/preflight.toml:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/preflight.toml\n  | \n"
-                    <> explainLine "G03132"
-                )
-          filesUnder (tmp </> "book") >>= (@?= ["chapters/01.gm", "preflight.toml"]),
-      testCase "I5: G03133 for an argument that is a file, without an exception" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("afile", "x")]
-          (code, _, err) <- golemAt tmp ["new", "afile", "--no-fonts"]
-          (code, err) @?= (ExitFailure 1, "afile:1:1: error[G03133]: ディレクトリではありません: afile\n  | \n" <> explainLine "G03133")
-          (code', _, err') <- golemAt tmp ["new", "afile/book", "--no-fonts"]
-          (code', err') @?= (ExitFailure 1, "afile/book:1:1: error[G03133]: ディレクトリではありません: afile/book\n  | \n" <> explainLine "G03133"),
-      testCase "I5: G03134 for an existing .gitignore, which is left alone: 0" $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          writeFiles tmp [("book/.gitignore", "node_modules/\n")]
-          (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-          code @?= ExitSuccess
-          take 3 (lines err)
-            @?= [ "book/.gitignore:1:1: notice[G03134]: .gitignore がすでにあるので書きませんでした。build/ を除外してください: book/.gitignore",
-                  "  | ",
-                  init (explainLine "G03134")
-                ]
-          readUtf8 (tmp </> "book/.gitignore") >>= (@?= "node_modules/\n")
+      testCase "I1, I7: a directory of other files gets the template: 0, and its files are left alone" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("book/notes.txt", "mine")]
+        (code, _, _) <- golemAt tmp ["new", "book", "--no-fonts"]
+        code @?= ExitSuccess
+        files <- filesUnder (tmp </> "book")
+        files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "notes.txt", "preflight.toml", "style.toml"]
+        readUtf8 (tmp </> "book/notes.txt") >>= (@?= "mine"),
+      testCase "I5: G03131 for each project file, nothing else" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("book/manifest.toml", "x"), ("book/style.toml", "x"), ("book/preflight.toml", "x")]
+        (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
+        (code, err)
+          @?= ( ExitFailure 1,
+                "book/manifest.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/manifest.toml\n  | \n"
+                  <> "book/style.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/style.toml\n  | \n"
+                  <> explainLine "G03131"
+              ),
+      testCase "I5: golem new . names the path without ./" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("manifest.toml", "x")]
+        (code, _, err) <- golemAt tmp ["new", ".", "--no-fonts"]
+        (code, err) @?= (ExitFailure 1, "manifest.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: manifest.toml\n  | \n" <> explainLine "G03131"),
+      testCase "I5: G03132 for each taken path, in order" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("book/preflight.toml", "x"), ("book/chapters/01.gm", "x")]
+        (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
+        (code, err)
+          @?= ( ExitFailure 1,
+                "book/chapters/01.gm:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/chapters/01.gm\n  | \n"
+                  <> "book/preflight.toml:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/preflight.toml\n  | \n"
+                  <> explainLine "G03132"
+              )
+        filesUnder (tmp </> "book") >>= (@?= ["chapters/01.gm", "preflight.toml"]),
+      testCase "I5: G03133 for an argument that is a file, without an exception" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("afile", "x")]
+        (code, _, err) <- golemAt tmp ["new", "afile", "--no-fonts"]
+        (code, err) @?= (ExitFailure 1, "afile:1:1: error[G03133]: ディレクトリではありません: afile\n  | \n" <> explainLine "G03133")
+        (code', _, err') <- golemAt tmp ["new", "afile/book", "--no-fonts"]
+        (code', err') @?= (ExitFailure 1, "afile/book:1:1: error[G03133]: ディレクトリではありません: afile/book\n  | \n" <> explainLine "G03133"),
+      testCase "I5: G03134 for an existing .gitignore, which is left alone: 0" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        writeFiles tmp [("book/.gitignore", "node_modules/\n")]
+        (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
+        code @?= ExitSuccess
+        take 3 (lines err)
+          @?= [ "book/.gitignore:1:1: notice[G03134]: .gitignore がすでにあるので書きませんでした。build/ を除外してください: book/.gitignore",
+                "  | ",
+                init (explainLine "G03134")
+              ]
+        readUtf8 (tmp </> "book/.gitignore") >>= (@?= "node_modules/\n")
     ]
 
--- | The template of golem new, with a font in place of the one it names,
--- builds every target without a diagnostic, notices included: the first
--- output that a user sees is not a warning. The smoke check of a release
--- checks the same with the fonts that golem new fetches
--- (docs/adr/0080-release-smoke-checks-diagnostics.md).
---
--- The ja template gets the very font that golem new fetches: the Noto Serif
--- JP of the kanikosen fixture has the SHA-256 of templateFonts. The Source
--- Serif 4 of the en template is not in the repository; the Source Sans Pro of
--- the tests has every glyph of its text, which G08100 checks.
+{- | The template of golem new, with a font in place of the one it names,
+builds every target without a diagnostic, notices included: the first
+output that a user sees is not a warning. The smoke check of a release
+checks the same with the fonts that golem new fetches
+(docs/adr/0080-release-smoke-checks-diagnostics.md).
+
+The ja template gets the very font that golem new fetches: the Noto Serif
+JP of the kanikosen fixture has the SHA-256 of templateFonts. The Source
+Serif 4 of the en template is not in the repository; the Source Sans Pro of
+the tests has every glyph of its text, which G08100 checks.
+-}
 templateBuildTests :: TestTree
 templateBuildTests =
   testGroup
     "the template builds without diagnostics (docs/adr/0080)"
-    [ testCase tag $
-        withSystemTempDirectory "golem-new" $ \tmp -> do
-          _ <- golemAt tmp (["new", "book", "--no-fonts"] <> language)
-          font <- BL.readFile testFont
-          createDirectoryIfMissing True (tmp </> "book/fonts")
-          BL.writeFile (tmp </> "book/fonts" </> templateFont) font
-          (code, _, err) <- golemAt (tmp </> "book") ["build", "--format", "json"]
-          (code, err) @?= (ExitSuccess, "[]\n")
-          forM_ ["html", "epub", "text", "pdf"] $ \t ->
-            listDirectory (tmp </> "book/build" </> t) >>= assertBool ("no " <> t <> " output") . not . null
-      | (tag, language, templateFont, testFont) <-
-          [ ("ja", [], "NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
-            ("en", ["--language", "en"], "SourceSerif4-Regular.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")
-          ]
+    [ testCase tag $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        _ <- golemAt tmp (["new", "book", "--no-fonts"] <> language)
+        font <- BL.readFile testFont
+        createDirectoryIfMissing True (tmp </> "book/fonts")
+        BL.writeFile (tmp </> "book/fonts" </> templateFont) font
+        (code, _, err) <- golemAt (tmp </> "book") ["build", "--format", "json"]
+        (code, err) @?= (ExitSuccess, "[]\n")
+        forM_ ["html", "epub", "text", "pdf"] $ \t ->
+          listDirectory (tmp </> "book/build" </> t) >>= assertBool ("no " <> t <> " output") . not . null
+    | (tag, language, templateFont, testFont) <-
+        [ ("ja", [], "NotoSerifJP-Regular.otf", "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"),
+          ("en", ["--language", "en"], "SourceSerif4-Regular.otf", "../golem-font/test/fonts/SourceSansPro-Regular.otf")
+        ]
     ]
 
 -- | The path of @table is positional; src= is G02252 (ADR 0343).
@@ -708,27 +687,26 @@ tablePathTests :: TestTree
 tablePathTests =
   testGroup
     "the path of @table as the first argument (docs/adr/0184, ADR 0343)"
-    [ testCase "golem build accepts @table data/t.csv and rejects @table src=data/t.csv with G02252" $
-        withSystemTempDirectory "golem-table" $ \tmp -> do
-          -- one project for both, as golem new gives each project its own identifier
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
-          createDirectoryIfMissing True (tmp </> "book/fonts")
-          BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
-          chapter <- readUtf8 (tmp </> "book/chapters/01.gm")
-          let buildWith line = do
-                writeFiles (tmp </> "book") [("chapters/01.gm", chapter <> "\n" <> line <> "\n"), ("data/t.csv", "Name,Size\nA,1\nB,2\n")]
-                (code, _, err) <- golemAt (tmp </> "book") ["build", "--format", "json"]
-                pure (code, err)
-          (pcode, perr) <- buildWith "@table data/t.csv"
-          pcode @?= ExitSuccess
-          perr @?= "[]\n"
-          files <- filesUnder (tmp </> "book/build")
-          forM_ ["html", "epub", "text", "pdf"] $ \t ->
-            assertBool ("no " <> t <> " output") (any ((t <> "/") `isPrefixOf`) files)
-          (kcode, kerr) <- buildWith "@table src=data/t.csv"
-          kcode @?= ExitFailure 1
-          assertBool kerr ("G02252" `isInfixOf` kerr)
+    [ testCase "golem build accepts @table data/t.csv and rejects @table src=data/t.csv with G02252" $ withSystemTempDirectory "golem-table" $ \tmp -> do
+        -- one project for both, as golem new gives each project its own identifier
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+        createDirectoryIfMissing True (tmp </> "book/fonts")
+        BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
+        chapter <- readUtf8 (tmp </> "book/chapters/01.gm")
+        let buildWith line = do
+              writeFiles (tmp </> "book") [("chapters/01.gm", chapter <> "\n" <> line <> "\n"), ("data/t.csv", "Name,Size\nA,1\nB,2\n")]
+              (code, _, err) <- golemAt (tmp </> "book") ["build", "--format", "json"]
+              pure (code, err)
+        (pcode, perr) <- buildWith "@table data/t.csv"
+        pcode @?= ExitSuccess
+        perr @?= "[]\n"
+        files <- filesUnder (tmp </> "book/build")
+        forM_ ["html", "epub", "text", "pdf"] $ \t ->
+          assertBool ("no " <> t <> " output") (any ((t <> "/") `isPrefixOf`) files)
+        (kcode, kerr) <- buildWith "@table src=data/t.csv"
+        kcode @?= ExitFailure 1
+        assertBool kerr ("G02252" `isInfixOf` kerr)
     ]
 
 -- ------------------------------------------------------------------ golem inspect (golem-cli ADR 0001)
@@ -737,124 +715,108 @@ inspectTests :: TestTree
 inspectTests =
   testGroup
     "golem inspect (golem-cli ADR 0001)"
-    [ testCase "the CST is the default, on stdout" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "本文。\n")]
-          (code, out, err) <- golemAt tmp ["inspect", "a.gm"]
-          (code, err) @?= (ExitSuccess, "")
-          lines out
-            @?= [ "NFile@0..10",
-                  "  NParagraph@0..10",
-                  "    KWhitespace@0..0 \"\"",
-                  "    KText@0..9 \"本文。\"",
-                  "    KNewline@9..10 \"\\n\"",
-                  "    KWhitespace@10..10 \"\""
-                ],
-      testCase "--as cst is the default" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "# 見出し\n\n本文。\n")]
-          (_, byDefault, _) <- golemAt tmp ["inspect", "a.gm"]
-          (code, cst, _) <- golemAt tmp ["inspect", "a.gm", "--as", "cst"]
-          code @?= ExitSuccess
-          cst @?= byDefault,
+    [ testCase "the CST is the default, on stdout" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "本文。\n")]
+        (code, out, err) <- golemAt tmp ["inspect", "a.gm"]
+        (code, err) @?= (ExitSuccess, "")
+        lines out
+          @?= [ "NFile@0..10",
+                "  NParagraph@0..10",
+                "    KWhitespace@0..0 \"\"",
+                "    KText@0..9 \"本文。\"",
+                "    KNewline@9..10 \"\\n\"",
+                "    KWhitespace@10..10 \"\""
+              ],
+      testCase "--as cst is the default" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "# 見出し\n\n本文。\n")]
+        (_, byDefault, _) <- golemAt tmp ["inspect", "a.gm"]
+        (code, cst, _) <- golemAt tmp ["inspect", "a.gm", "--as", "cst"]
+        code @?= ExitSuccess
+        cst @?= byDefault,
       -- docs/adr ADR 0031
-      testCase "--cst, --ast and --ir are no options: a usage error, 2" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "本文。\n")]
-          forM_ ["--cst", "--ast", "--ir"] $ \flag -> do
-            (code, _, _) <- golemAt tmp ["inspect", "a.gm", flag]
-            code @?= ExitFailure 2,
-      testCase "--as ast shows the AST of the file as a tree" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "本文。\n")]
-          (code, out, _) <- golemAt tmp ["inspect", "a.gm", "--as", "ast"]
-          code @?= ExitSuccess
-          assertBool out ("File" `isPrefixOf` out && "Paragraph" `isInfixOf` out && "本文。" `isInfixOf` out && not ("SrcSpan" `isInfixOf` out)),
-      testCase "syntax errors are written as the other commands write them, with 1 (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "[strong: x\n")]
-          (code, out, err) <- golemAt tmp ["inspect", "a.gm"]
-          code @?= ExitFailure 1
-          assertBool out ("NFile@" `isPrefixOf` out)
-          assertBool err ("a.gm:2:1: error[G01017]: " `isPrefixOf` err && "golem explain" `isInfixOf` err && not ("Diagnostic {" `isInfixOf` err))
-          (code', out', _) <- golemAt tmp ["inspect", "a.gm", "--as", "ast"]
-          code' @?= ExitFailure 1
-          assertBool out' ("File" `isPrefixOf` out'),
-      testCase "a file that is not there is G03002 (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          (code, out, err) <- golemAt tmp ["inspect", "nope.gm"]
-          (code, out) @?= (ExitFailure 1, "")
-          take 1 (lines err) @?= ["nope.gm:1:1: error[G03002]: ファイルがありません: nope.gm"]
-          assertBool err (not ("withBinaryFile" `isInfixOf` err) && not ("backtrace" `isInfixOf` err)),
-      testCase "a directory is G03002 (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          createDirectoryIfMissing True (tmp </> "d.gm")
-          (code, _, err) <- golemAt tmp ["inspect", "d.gm"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G03002]" `isInfixOf` err),
-      testCase "a file that is not UTF-8 is G01001 in the human format (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          BS.writeFile (tmp </> "b.gm") (BS.pack [0x61, 0xff, 0x0a])
-          (code, _, err) <- golemAt tmp ["inspect", "b.gm"]
-          code @?= ExitFailure 1
-          assertBool err ("b.gm:1:2: error[G01001]: " `isPrefixOf` err),
-      testCase "--as ir shows the document of the file, without the CBOR line (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp twoChapters
-          (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
-          (code, err) @?= (ExitSuccess, "")
-          assertBool out ("Document" `isPrefixOf` out && "二章" `isInfixOf` out && not ("一章" `isInfixOf` out) && not ("CBOR:" `isInfixOf` out))
-          (_, dotted, _) <- golemAt tmp ["inspect", "./b.gm", "--as", "ir"]
-          dotted @?= out,
-      testCase "--as ir of a file that is not a chapter evaluates it in the project (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp (twoChapters <> [("c.gm", "三章の[style note: 注]。\n"), ("style.toml", "[character-styles.note]\n")])
-          (code, out, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
-          (code, err) @?= (ExitSuccess, "")
-          assertBool out ("三章" `isInfixOf` out && "CharStyle" `isInfixOf` out && "\"note\"" `isInfixOf` out)
-          e <- evaluateProject Dev tmp >>= either (const (assertFailure "project")) pure
-          let used = [n | FileId n <- Map.keys (projectSources (evProject e))]
-              docFile = [read (takeWhile isDigit rest) :: Int | l <- lines out, Just rest <- [stripPrefix "docFile = FileId " (dropWhile (== ' ') l)]]
-          assertBool (show (docFile, used)) (length docFile == 1 && all (> maximum used) docFile),
-      testCase "the errors of the other chapters are not written for a file that is not a chapter (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp (twoChapters <> [("a.gm", "一章の[nosuch: x]。\n"), ("c.gm", "三章。\n")])
-          (code, _, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
-          (code, err) @?= (ExitSuccess, ""),
-      testCase "the errors of a file that is not a chapter (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp (twoChapters <> [("c.gm", "三章の[nosuch: x]。\n")])
-          (code, out, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
-          code @?= ExitFailure 1
-          assertBool err ("c.gm:1:" `isPrefixOf` err && "error[G02022]" `isInfixOf` err)
-          assertBool out ("Document" `isPrefixOf` out),
-      testCase "--as ir without manifest.toml evaluates the file alone (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("x.gm", "単独。\n")]
-          (code, out, err) <- golemAt tmp ["inspect", "x.gm", "--as", "ir"]
-          (code, err) @?= (ExitSuccess, "")
-          assertBool out ("Document" `isPrefixOf` out && "単独。" `isInfixOf` out),
-      testCase "--as ir of a project that cannot be loaded writes its errors and nothing else (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp (twoChapters <> [("style.toml", "[page\n")])
-          (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
-          (code, out) @?= (ExitFailure 1, "")
-          assertBool err ("style.toml:" `isInfixOf` err && "error[" `isInfixOf` err),
-      testCase "--as ir of a chapter writes the errors of the project (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp (twoChapters <> [("a.gm", "一章の[ref-title nolabel]。\n")])
-          (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G04003]" `isInfixOf` err)
-          assertBool out ("二章" `isInfixOf` out),
-      testCase "--as cbor writes the CBOR of the document (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp twoChapters
-          (code, out) <- golemBytesAt tmp ["inspect", "b.gm", "--as", "cbor"]
-          code @?= ExitSuccess
-          e <- evaluateProject Dev tmp >>= either (const (assertFailure "project")) pure
-          let docs = [encodeDocument (erDocument r) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "b.gm", Just r <- [Map.lookup fid (evResults e)]]
-          docs @?= [out],
+      testCase "--cst, --ast and --ir are no options: a usage error, 2" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "本文。\n")]
+        forM_ ["--cst", "--ast", "--ir"] $ \flag -> do
+          (code, _, _) <- golemAt tmp ["inspect", "a.gm", flag]
+          code @?= ExitFailure 2,
+      testCase "--as ast shows the AST of the file as a tree" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "本文。\n")]
+        (code, out, _) <- golemAt tmp ["inspect", "a.gm", "--as", "ast"]
+        code @?= ExitSuccess
+        assertBool out ("File" `isPrefixOf` out && "Paragraph" `isInfixOf` out && "本文。" `isInfixOf` out && not ("SrcSpan" `isInfixOf` out)),
+      testCase "syntax errors are written as the other commands write them, with 1 (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "[strong: x\n")]
+        (code, out, err) <- golemAt tmp ["inspect", "a.gm"]
+        code @?= ExitFailure 1
+        assertBool out ("NFile@" `isPrefixOf` out)
+        assertBool err ("a.gm:2:1: error[G01017]: " `isPrefixOf` err && "golem explain" `isInfixOf` err && not ("Diagnostic {" `isInfixOf` err))
+        (code', out', _) <- golemAt tmp ["inspect", "a.gm", "--as", "ast"]
+        code' @?= ExitFailure 1
+        assertBool out' ("File" `isPrefixOf` out'),
+      testCase "a file that is not there is G03002 (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        (code, out, err) <- golemAt tmp ["inspect", "nope.gm"]
+        (code, out) @?= (ExitFailure 1, "")
+        take 1 (lines err) @?= ["nope.gm:1:1: error[G03002]: ファイルがありません: nope.gm"]
+        assertBool err (not ("withBinaryFile" `isInfixOf` err) && not ("backtrace" `isInfixOf` err)),
+      testCase "a directory is G03002 (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        createDirectoryIfMissing True (tmp </> "d.gm")
+        (code, _, err) <- golemAt tmp ["inspect", "d.gm"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G03002]" `isInfixOf` err),
+      testCase "a file that is not UTF-8 is G01001 in the human format (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        BS.writeFile (tmp </> "b.gm") (BS.pack [0x61, 0xff, 0x0a])
+        (code, _, err) <- golemAt tmp ["inspect", "b.gm"]
+        code @?= ExitFailure 1
+        assertBool err ("b.gm:1:2: error[G01001]: " `isPrefixOf` err),
+      testCase "--as ir shows the document of the file, without the CBOR line (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp twoChapters
+        (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
+        (code, err) @?= (ExitSuccess, "")
+        assertBool out ("Document" `isPrefixOf` out && "二章" `isInfixOf` out && not ("一章" `isInfixOf` out) && not ("CBOR:" `isInfixOf` out))
+        (_, dotted, _) <- golemAt tmp ["inspect", "./b.gm", "--as", "ir"]
+        dotted @?= out,
+      testCase "--as ir of a file that is not a chapter evaluates it in the project (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp (twoChapters <> [("c.gm", "三章の[style note: 注]。\n"), ("style.toml", "[character-styles.note]\n")])
+        (code, out, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
+        (code, err) @?= (ExitSuccess, "")
+        assertBool out ("三章" `isInfixOf` out && "CharStyle" `isInfixOf` out && "\"note\"" `isInfixOf` out)
+        e <- evaluateProject Dev tmp >>= either (const (assertFailure "project")) pure
+        let used = [n | FileId n <- Map.keys (projectSources (evProject e))]
+            docFile = [read (takeWhile isDigit rest) :: Int | l <- lines out, Just rest <- [stripPrefix "docFile = FileId " (dropWhile (== ' ') l)]]
+        assertBool (show (docFile, used)) (length docFile == 1 && all (> maximum used) docFile),
+      testCase "the errors of the other chapters are not written for a file that is not a chapter (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp (twoChapters <> [("a.gm", "一章の[nosuch: x]。\n"), ("c.gm", "三章。\n")])
+        (code, _, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
+        (code, err) @?= (ExitSuccess, ""),
+      testCase "the errors of a file that is not a chapter (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp (twoChapters <> [("c.gm", "三章の[nosuch: x]。\n")])
+        (code, out, err) <- golemAt tmp ["inspect", "c.gm", "--as", "ir"]
+        code @?= ExitFailure 1
+        assertBool err ("c.gm:1:" `isPrefixOf` err && "error[G02022]" `isInfixOf` err)
+        assertBool out ("Document" `isPrefixOf` out),
+      testCase "--as ir without manifest.toml evaluates the file alone (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("x.gm", "単独。\n")]
+        (code, out, err) <- golemAt tmp ["inspect", "x.gm", "--as", "ir"]
+        (code, err) @?= (ExitSuccess, "")
+        assertBool out ("Document" `isPrefixOf` out && "単独。" `isInfixOf` out),
+      testCase "--as ir of a project that cannot be loaded writes its errors and nothing else (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp (twoChapters <> [("style.toml", "[page\n")])
+        (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
+        (code, out) @?= (ExitFailure 1, "")
+        assertBool err ("style.toml:" `isInfixOf` err && "error[" `isInfixOf` err),
+      testCase "--as ir of a chapter writes the errors of the project (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp (twoChapters <> [("a.gm", "一章の[ref-title nolabel]。\n")])
+        (code, out, err) <- golemAt tmp ["inspect", "b.gm", "--as", "ir"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G04003]" `isInfixOf` err)
+        assertBool out ("二章" `isInfixOf` out),
+      testCase "--as cbor writes the CBOR of the document (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp twoChapters
+        (code, out) <- golemBytesAt tmp ["inspect", "b.gm", "--as", "cbor"]
+        code @?= ExitSuccess
+        e <- evaluateProject Dev tmp >>= either (const (assertFailure "project")) pure
+        let docs = [encodeDocument (erDocument r) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "b.gm", Just r <- [Map.lookup fid (evResults e)]]
+        docs @?= [out],
       testCase "the AST and the IR of a fixture are read as trees, with every leaf in them (golem-cli ADR 0007)" $ do
         e <- evaluateProject Dev "../../examples/driver/sample" >>= either (assertFailure . show . map diagMessage . pfDiagnostics) pure
         let shown =
@@ -868,11 +830,10 @@ inspectTests =
               mapM_ (\leaf -> assertBool (T.unpack leaf) (leaf `T.isInfixOf` t)) (leaves s)
           )
           shown,
-      testCase "--as with an unknown value is a usage error" $
-        withSystemTempDirectory "golem-inspect" $ \tmp -> do
-          writeFiles tmp [("a.gm", "本文。\n")]
-          (code, _, _) <- golemAt tmp ["inspect", "a.gm", "--as", "nope"]
-          code @?= ExitFailure 2
+      testCase "--as with an unknown value is a usage error" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
+        writeFiles tmp [("a.gm", "本文。\n")]
+        (code, _, _) <- golemAt tmp ["inspect", "a.gm", "--as", "nope"]
+        code @?= ExitFailure 2
     ]
 
 -- ------------------------------------------------------------------ golem fmt over the project (golem-fmt ADR 0001)
@@ -889,100 +850,86 @@ fmtTests :: TestTree
 fmtTests =
   testGroup
     "golem fmt over the project (golem-fmt ADR 0001)"
-    [ testCase "Golem ADR 0339 I3: lint shows boundary info without verbose and obeys silence-info" $
-        withSystemTempDirectory "golem-lint-comment" $ \tmp -> do
-          let chapter = "[strong%%注%%: 本文]\n"
-              manifest = manifestWith ["chapter.gm"]
-          writeFiles tmp [("manifest.toml", manifest), ("chapter.gm", chapter)]
-          (_, _, shown) <- golemAt tmp ["lint"]
-          assertBool shown ("G05100" `isInfixOf` shown)
-          writeFiles tmp [("manifest.toml", manifest <> "\n[diagnostics]\nsilence-info = [\"G05100\"]\n")]
-          (_, _, hidden) <- golemAt tmp ["lint"]
-          assertBool hidden (not ("G05100" `isInfixOf` hidden)),
-      testCase "Golem ADR 0339 I5: no-argument fmt recovers paths but does not rewrite quote errors" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          let bad = "[f key=x%%注%% other=%%=注記%%]\n"
-          writeFiles tmp [("manifest.toml", manifestWith ["chapters/01.gm", "chapters/02.gm"]), ("chapters/01.gm", bad), ("chapters/02.gm", "本文。  \n")]
-          (code, _, err) <- golemAt tmp ["fmt"]
-          code @?= ExitFailure 1
-          assertBool err ("G01102" `isInfixOf` err)
-          readUtf8 (tmp </> "chapters/01.gm") >>= (@?= bad)
-          readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "本文。\n"),
-      testCase "--check names only the unformatted chapter on stdout and exits with 1" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp fmtProject
-          (code, out, _) <- golemAt tmp ["fmt", "--check"]
-          (code, out) @?= (ExitFailure 1, "chapters/02.gm\n"),
-      testCase "--check leaves the file as it was" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp fmtProject
-          _ <- golemAt tmp ["fmt", "--check"]
-          readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "# 次に\n\n\n\n本文。  \n"),
-      testCase "without --check, every chapter of the manifest is formatted in place and the exit code is 0" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp fmtProject
-          (code, out, err) <- golemAt tmp ["fmt"]
-          (code, out, err) @?= (ExitSuccess, "", "")
-          readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "# 次に\n\n本文。\n"),
-      testCase "a chapter already formatted is not rewritten" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp fmtProject
-          _ <- golemAt tmp ["fmt"]
-          readUtf8 (tmp </> "chapters/01.gm") >>= (@?= "# はじめに\n\n本文。\n"),
-      testCase "after golem fmt, --check passes with nothing on stdout" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp fmtProject
-          _ <- golemAt tmp ["fmt"]
-          (code, out, _) <- golemAt tmp ["fmt", "--check"]
-          (code, out) @?= (ExitSuccess, ""),
-      testCase "after golem fmt, a chapter with a lone CR passes golem check without G01003 (golem-fmt ADR 0003)" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp (fmtProject <> [("chapters/01.gm", "# はじめに\r\r本文。\r")])
-          (code0, _, err0) <- golemAt tmp ["check"]
-          assertBool err0 (code0 /= ExitSuccess && "G01003" `isInfixOf` err0)
-          -- the file is named: without arguments, loading the project stops at G01003
-          _ <- golemAt tmp ["fmt", "chapters/01.gm"]
-          readUtf8 (tmp </> "chapters/01.gm") >>= (@?= "# はじめに\n\n本文。\n")
-          -- the project has no style.toml, so check still fails, on other codes
-          (_, out, err) <- golemAt tmp ["check"]
-          assertBool (out <> err) (not ("G01003" `isInfixOf` (out <> err))),
-      testCase "without a manifest: G03016 and 1" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          (code, _, err) <- golemAt tmp ["fmt"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G03016]: manifest.toml がありません" `isInfixOf` err),
-      testCase "a file that is not UTF-8 is left alone with 1" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          BS.writeFile (tmp </> "b.gm") (BS.pack [0xff, 0xfe])
-          (code, _, err) <- golemAt tmp ["fmt", "b.gm"]
-          (code, err) @?= (ExitFailure 1, "b.gm: UTF-8 として読めないため整形しません\n")
-          BS.readFile (tmp </> "b.gm") >>= (@?= BS.pack [0xff, 0xfe]),
-      testCase "a file that is not there is G03002 (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          (code, _, err) <- golemAt tmp ["fmt", "nope.gm"]
-          code @?= ExitFailure 1
-          take 1 (lines err) @?= ["nope.gm:1:1: error[G03002]: ファイルがありません: nope.gm"]
-          assertBool err (not ("withBinaryFile" `isInfixOf` err) && not ("backtrace" `isInfixOf` err)),
-      testCase "the other files are formatted after a file that is not there (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp [("ok.gm", "本文。  \n")]
-          (code, _, err) <- golemAt tmp ["fmt", "nope.gm", "ok.gm"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G03002]" `isInfixOf` err)
-          readUtf8 (tmp </> "ok.gm") >>= (@?= "本文。\n"),
-      testCase "a directory is G03002 (golem-cli ADR 0007)" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          createDirectoryIfMissing True (tmp </> "d.gm")
-          (code, _, err) <- golemAt tmp ["fmt", "--check", "d.gm"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G03002]" `isInfixOf` err),
-      testCase "a file with the reserved [! is left alone with G01100 and 1 (docs/adr ADR 0115)" $
-        withSystemTempDirectory "golem-fmt" $ \tmp -> do
-          writeFiles tmp [("r.gm", "本文   [!foo]   です。\n")]
-          (code, _, err) <- golemAt tmp ["fmt", "r.gm"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G01100]" `isInfixOf` err)
-          readUtf8 (tmp </> "r.gm") >>= (@?= "本文   [!foo]   です。\n")
+    [ testCase "Golem ADR 0339 I3: lint shows boundary info without verbose and obeys silence-info" $ withSystemTempDirectory "golem-lint-comment" $ \tmp -> do
+        let chapter = "[strong%%注%%: 本文]\n"
+            manifest = manifestWith ["chapter.gm"]
+        writeFiles tmp [("manifest.toml", manifest), ("chapter.gm", chapter)]
+        (_, _, shown) <- golemAt tmp ["lint"]
+        assertBool shown ("G05100" `isInfixOf` shown)
+        writeFiles tmp [("manifest.toml", manifest <> "\n[diagnostics]\nsilence-info = [\"G05100\"]\n")]
+        (_, _, hidden) <- golemAt tmp ["lint"]
+        assertBool hidden (not ("G05100" `isInfixOf` hidden)),
+      testCase "Golem ADR 0339 I5: no-argument fmt recovers paths but does not rewrite quote errors" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        let bad = "[f key=x%%注%% other=%%=注記%%]\n"
+        writeFiles tmp [("manifest.toml", manifestWith ["chapters/01.gm", "chapters/02.gm"]), ("chapters/01.gm", bad), ("chapters/02.gm", "本文。  \n")]
+        (code, _, err) <- golemAt tmp ["fmt"]
+        code @?= ExitFailure 1
+        assertBool err ("G01102" `isInfixOf` err)
+        readUtf8 (tmp </> "chapters/01.gm") >>= (@?= bad)
+        readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "本文。\n"),
+      testCase "--check names only the unformatted chapter on stdout and exits with 1" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp fmtProject
+        (code, out, _) <- golemAt tmp ["fmt", "--check"]
+        (code, out) @?= (ExitFailure 1, "chapters/02.gm\n"),
+      testCase "--check leaves the file as it was" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp fmtProject
+        _ <- golemAt tmp ["fmt", "--check"]
+        readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "# 次に\n\n\n\n本文。  \n"),
+      testCase "without --check, every chapter of the manifest is formatted in place and the exit code is 0" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp fmtProject
+        (code, out, err) <- golemAt tmp ["fmt"]
+        (code, out, err) @?= (ExitSuccess, "", "")
+        readUtf8 (tmp </> "chapters/02.gm") >>= (@?= "# 次に\n\n本文。\n"),
+      testCase "a chapter already formatted is not rewritten" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp fmtProject
+        _ <- golemAt tmp ["fmt"]
+        readUtf8 (tmp </> "chapters/01.gm") >>= (@?= "# はじめに\n\n本文。\n"),
+      testCase "after golem fmt, --check passes with nothing on stdout" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp fmtProject
+        _ <- golemAt tmp ["fmt"]
+        (code, out, _) <- golemAt tmp ["fmt", "--check"]
+        (code, out) @?= (ExitSuccess, ""),
+      testCase "after golem fmt, a chapter with a lone CR passes golem check without G01003 (golem-fmt ADR 0003)" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp (fmtProject <> [("chapters/01.gm", "# はじめに\r\r本文。\r")])
+        (code0, _, err0) <- golemAt tmp ["check"]
+        assertBool err0 (code0 /= ExitSuccess && "G01003" `isInfixOf` err0)
+        -- the file is named: without arguments, loading the project stops at G01003
+        _ <- golemAt tmp ["fmt", "chapters/01.gm"]
+        readUtf8 (tmp </> "chapters/01.gm") >>= (@?= "# はじめに\n\n本文。\n")
+        -- the project has no style.toml, so check still fails, on other codes
+        (_, out, err) <- golemAt tmp ["check"]
+        assertBool (out <> err) (not ("G01003" `isInfixOf` (out <> err))),
+      testCase "without a manifest: G03016 and 1" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        (code, _, err) <- golemAt tmp ["fmt"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G03016]: manifest.toml がありません" `isInfixOf` err),
+      testCase "a file that is not UTF-8 is left alone with 1" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        BS.writeFile (tmp </> "b.gm") (BS.pack [0xff, 0xfe])
+        (code, _, err) <- golemAt tmp ["fmt", "b.gm"]
+        (code, err) @?= (ExitFailure 1, "b.gm: UTF-8 として読めないため整形しません\n")
+        BS.readFile (tmp </> "b.gm") >>= (@?= BS.pack [0xff, 0xfe]),
+      testCase "a file that is not there is G03002 (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        (code, _, err) <- golemAt tmp ["fmt", "nope.gm"]
+        code @?= ExitFailure 1
+        take 1 (lines err) @?= ["nope.gm:1:1: error[G03002]: ファイルがありません: nope.gm"]
+        assertBool err (not ("withBinaryFile" `isInfixOf` err) && not ("backtrace" `isInfixOf` err)),
+      testCase "the other files are formatted after a file that is not there (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp [("ok.gm", "本文。  \n")]
+        (code, _, err) <- golemAt tmp ["fmt", "nope.gm", "ok.gm"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G03002]" `isInfixOf` err)
+        readUtf8 (tmp </> "ok.gm") >>= (@?= "本文。\n"),
+      testCase "a directory is G03002 (golem-cli ADR 0007)" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        createDirectoryIfMissing True (tmp </> "d.gm")
+        (code, _, err) <- golemAt tmp ["fmt", "--check", "d.gm"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G03002]" `isInfixOf` err),
+      testCase "a file with the reserved [! is left alone with G01100 and 1 (docs/adr ADR 0115)" $ withSystemTempDirectory "golem-fmt" $ \tmp -> do
+        writeFiles tmp [("r.gm", "本文   [!foo]   です。\n")]
+        (code, _, err) <- golemAt tmp ["fmt", "r.gm"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G01100]" `isInfixOf` err)
+        readUtf8 (tmp </> "r.gm") >>= (@?= "本文   [!foo]   です。\n")
     ]
 
 -- ------------------------------------------------------------------ golem plugin lock / fetch (golem-plugin ADR 0002)
@@ -1014,16 +961,16 @@ pluginTests =
         inPluginProject [("manifest.toml", manifestWith [])] [] ["plugin", "lock"] $ \dir (code, _, err) -> do
           (code, err) @?= (ExitSuccess, "")
           BS.readFile (dir </> "plugins.lock") >>= (@?= ""),
-      testCase "lock with an HTTP URL: 1, and plugins.lock is left as it was" $
-        inPluginProject
+      testCase "lock with an HTTP URL: 1, and plugins.lock is left as it was"
+        $ inPluginProject
           [ ("manifest.toml", manifestWith [] <> "\n[plugins.ruby]\nurl = \"http://example.invalid/a.wasm\"\n"),
             ("plugins.lock", lockOfAAA)
           ]
           []
           ["plugin", "lock"]
-          $ \dir (code, _, err) -> do
-            (code, err) @?= (ExitFailure 1, "ruby: HTTPS の URL だけを使えます: http://example.invalid/a.wasm\n")
-            readUtf8 (dir </> "plugins.lock") >>= (@?= lockOfAAA),
+        $ \dir (code, _, err) -> do
+          (code, err) @?= (ExitFailure 1, "ruby: HTTPS の URL だけを使えます: http://example.invalid/a.wasm\n")
+          readUtf8 (dir </> "plugins.lock") >>= (@?= lockOfAAA),
       testCase "lock skips a plugin of the project's path: nothing to fetch, nothing in plugins.lock (docs/adr/0109)" $
         inPluginProject [("manifest.toml", manifestWith [] <> "\n[plugins.local]\npath = \"plugins/local.wasm\"\n")] [] ["plugin", "lock"] $ \dir (code, _, err) -> do
           (code, err) @?= (ExitSuccess, "")
@@ -1041,14 +988,14 @@ pluginTests =
       testCase "fetch of an artifact missing from the cache downloads it, and an HTTP URL is refused" $
         inPluginProject [("manifest.toml", manifestWith []), ("plugins.lock", "[plugins.a]\nurl = \"http://example.invalid/a.wasm\"\nsha256 = \"" <> hashOfAAA <> "\"\n")] [] ["plugin", "fetch"] $ \_ (code, _, err) ->
           (code, err) @?= (ExitFailure 1, "a: HTTPS の URL だけを使えます: http://example.invalid/a.wasm\n"),
-      testCase "fetch does not take a cached artifact whose hash differs from plugins.lock" $
-        inPluginProject
+      testCase "fetch does not take a cached artifact whose hash differs from plugins.lock"
+        $ inPluginProject
           [("manifest.toml", manifestWith []), ("plugins.lock", "[plugins.a]\nurl = \"http://example.invalid/a.wasm\"\nsha256 = \"" <> hashOfAAA <> "\"\n")]
           [(hashOfAAA <> ".wasm", "BBB")]
           ["plugin", "fetch"]
-          $ \_ (code, _, err) ->
-            -- the cached bytes are refused, so fetch goes to the URL, which is refused in turn
-            (code, err) @?= (ExitFailure 1, "a: HTTPS の URL だけを使えます: http://example.invalid/a.wasm\n")
+        $ \_ (code, _, err) ->
+          -- the cached bytes are refused, so fetch goes to the URL, which is refused in turn
+          (code, err) @?= (ExitFailure 1, "a: HTTPS の URL だけを使えます: http://example.invalid/a.wasm\n")
     ]
 
 -- ------------------------------------------------------------------ golem preflight (golem-cli ADR 0006)
@@ -1057,24 +1004,22 @@ preflightTests :: TestTree
 preflightTests =
   testGroup
     "golem preflight (golem-cli ADR 0006)"
-    [ testCase "no PDF made: 1, and no summary line" $
-        withSystemTempDirectory "golem-preflight" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          (code, _, err) <- golemAt (tmp </> "book") ["preflight"]
-          code @?= ExitFailure 1
-          assertBool err ("error[G08002]" `isInfixOf` err)
-          assertBool err (not ("プリフライト（" `isInfixOf` err)),
-      testCase "the summary of a new project names its preflight.toml, based on print, and counts the errors" $
-        withSystemTempDirectory "golem-preflight" $ \tmp -> do
-          _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-          font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
-          createDirectoryIfMissing True (tmp </> "book/fonts")
-          BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
-          (code, _, err) <- golemAt (tmp </> "book") ["preflight"]
-          -- the template has a bleed (golem-pdf ADR 0010), and no output intent (G09014)
-          code @?= ExitFailure 1
-          assertBool err ("G09014" `isInfixOf` err)
-          assertBool err (not ("G09010" `isInfixOf` err))
-          let summary = last (lines err)
-          assertBool summary ("プリフライト（設定: preflight.toml、基にした設定: print）: エラー 1、警告 0。" `isPrefixOf` summary)
+    [ testCase "no PDF made: 1, and no summary line" $ withSystemTempDirectory "golem-preflight" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        (code, _, err) <- golemAt (tmp </> "book") ["preflight"]
+        code @?= ExitFailure 1
+        assertBool err ("error[G08002]" `isInfixOf` err)
+        assertBool err (not ("プリフライト（" `isInfixOf` err)),
+      testCase "the summary of a new project names its preflight.toml, based on print, and counts the errors" $ withSystemTempDirectory "golem-preflight" $ \tmp -> do
+        _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
+        font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+        createDirectoryIfMissing True (tmp </> "book/fonts")
+        BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
+        (code, _, err) <- golemAt (tmp </> "book") ["preflight"]
+        -- the template has a bleed (golem-pdf ADR 0010), and no output intent (G09014)
+        code @?= ExitFailure 1
+        assertBool err ("G09014" `isInfixOf` err)
+        assertBool err (not ("G09010" `isInfixOf` err))
+        let summary = last (lines err)
+        assertBool summary ("プリフライト（設定: preflight.toml、基にした設定: print）: エラー 1、警告 0。" `isPrefixOf` summary)
     ]

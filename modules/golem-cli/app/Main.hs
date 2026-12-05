@@ -93,16 +93,18 @@ main = do
       exitWith code
     r@(CompletionInvoked _) -> handleParseResult r >>= run >>= exitWith
 
--- | Usage errors exit with 2 (golem-cli ADR 0001, ADR 0004); the messages
--- are in Japanese.
+{- | Usage errors exit with 2 (golem-cli ADR 0001, ADR 0004); the messages
+are in Japanese.
+-}
 cli :: ParserInfo Command
 cli = info (commands <**> helpOption <**> versionOption) (fullDesc <> progDesc "Golem の組版システム" <> failureCode 2)
 
 helpOption :: Parser (a -> a)
 helpOption = helperWith (long "help" <> short 'h' <> help "このヘルプを表示する")
 
--- | golem --version prints @golem@ and the version (docs/adr/0004).
--- simpleVersioner is not used because its help is in English.
+{- | golem --version prints @golem@ and the version (docs/adr/0004).
+simpleVersioner is not used because its help is in English.
+-}
 versionOption :: Parser (a -> a)
 versionOption = infoOption ("golem " <> T.unpack golemVersion) (long "version" <> hidden <> help "バージョンを表示する")
 
@@ -133,8 +135,9 @@ formatOpt =
 noNoticesOpt :: Parser Bool
 noNoticesOpt = switch (long "no-notices" <> help "お知らせを表示しない")
 
--- | --verbose (-v): the infos too (docs/adr 0104). -v is not --version,
--- which has no short form.
+{- | --verbose (-v): the infos too (docs/adr 0104). -v is not --version,
+which has no short form.
+-}
 verboseOpt :: Parser Bool
 verboseOpt = switch (long "verbose" <> short 'v' <> help "情報（info）の diagnostic も表示する")
 
@@ -166,26 +169,28 @@ inspectAsOpt =
     (choice "表示の種類" [("cst", AsCst), ("ast", AsAst), ("ir", AsIr), ("cbor", AsCbor)])
     (long "as" <> value AsCst <> metavar "cst|ast|ir|cbor" <> help "表示するもの（既定は cst）")
 
--- | A diagnostic code documented in docs/diagnostics.md, in any case, put
--- into upper case (golem-cli ADR 0005); anything else is the message of the
--- error. golem explain checks every code it is given, after the parsing of the
--- arguments, so that it reports every bad one (golem-cli ADR 0009).
+{- | A diagnostic code documented in docs/diagnostics.md, in any case, put
+into upper case (golem-cli ADR 0005); anything else is the message of the
+error. golem explain checks every code it is given, after the parsing of the
+arguments, so that it reports every bad one (golem-cli ADR 0009).
+-}
 checkCode :: T.Text -> Either T.Text T.Text
 checkCode s
   | not (isCodeShape code) =
-    Left ("診断のコードは " <> codeShapeWording <> "を続けたものです: " <> s)
+      Left ("診断のコードは " <> codeShapeWording <> "を続けたものです: " <> s)
   | Map.member code catalog = Right code
   | otherwise = Left ("未知の診断のコードです: " <> s <> "。プラグインが出す診断は、プラグインの文書を参照してください")
   where
     code = T.toUpper s
 
--- | An argument of golem explain with a /, a code of a plugin's diagnostic
--- (docs/adr/0108): @Just (Right line)@, one line that golem has no section
--- for it, when the part after the / is of the form of docs/adr/0139
--- ('pluginCodeForm'), and @Just (Left message)@ otherwise (docs/adr/0151).
--- The message names the first place that is wrong, in the order the number of
--- /, the part before it, the part after it (docs/adr/0164).
--- An argument without a / is a code of Golem: 'Nothing'.
+{- | An argument of golem explain with a /, a code of a plugin's diagnostic
+(docs/adr/0108): @Just (Right line)@, one line that golem has no section
+for it, when the part after the / is of the form of docs/adr/0139
+('pluginCodeForm'), and @Just (Left message)@ otherwise (docs/adr/0151).
+The message names the first place that is wrong, in the order the number of
+/, the part before it, the part after it (docs/adr/0164).
+An argument without a / is a code of Golem: 'Nothing'.
+-}
 pluginCode :: T.Text -> Maybe (Either T.Text T.Text)
 pluginCode s
   | not (T.any (== '/') s) = Nothing
@@ -198,10 +203,11 @@ pluginCode s
       | otherwise = Right (s <> ": プラグインの診断のコードです。説明は golem にはないので、プラグインの文書を参照してください")
     bad why = "プラグインの診断のコードの形が不正です: " <> s <> "。" <> why
 
--- | The key by which golem explain drops a repeated argument: a code of
--- Golem in upper case, as it is in any case (golem-cli ADR 0009), and a code
--- of a plugin as it is spelled, as its check tells the cases apart
--- (docs/adr/0164). Two arguments of one key are checked alike.
+{- | The key by which golem explain drops a repeated argument: a code of
+Golem in upper case, as it is in any case (golem-cli ADR 0009), and a code
+of a plugin as it is spelled, as its check tells the cases apart
+(docs/adr/0164). Two arguments of one key are checked alike.
+-}
 dedupKey :: T.Text -> T.Text
 dedupKey s
   | T.any (== '/') s = s
@@ -269,9 +275,10 @@ aozoraOptions =
     <*> strArgument (metavar "INPUT")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿")
 
--- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
--- writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
--- phrase that a new version changes.
+{- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
+writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
+phrase that a new version changes.
+-}
 localize :: String -> String
 localize = intercalate "\n" . go . lines
   where
@@ -279,9 +286,9 @@ localize = intercalate "\n" . go . lines
       [] -> []
       l : ls
         | Just rest <- stripPrefix "Usage: " l ->
-          -- 使い方 is one column wider than Usage, so continued lines move by one
-          let (cont, after) = span (" " `isPrefixOf`) ls
-           in ("使い方: " <> rest) : map (' ' :) cont <> go after
+            -- 使い方 is one column wider than Usage, so continued lines move by one
+            let (cont, after) = span (" " `isPrefixOf`) ls
+             in ("使い方: " <> rest) : map (' ' :) cont <> go after
         | otherwise -> line l : go ls
     line l
       | l == "Available options:" = "オプション:"
@@ -364,10 +371,11 @@ writeSvg output bytes =
     (\(temp, handle) -> hClose handle `finally` removeFile temp)
     (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> renameFile temp output)
 
--- | golem explain (golem-cli ADR 0005, 0009): the sections of the codes in
--- the order given, each once (by 'dedupKey', docs/adr/0164), a blank
--- line between them, and then one line on stderr for each bad code, which
--- makes the exit code 2; or every code with its title.
+{- | golem explain (golem-cli ADR 0005, 0009): the sections of the codes in
+the order given, each once (by 'dedupKey', docs/adr/0164), a blank
+line between them, and then one line on stderr for each bad code, which
+makes the exit code 2; or every code with its title.
+-}
 explain :: [T.Text] -> IO ExitCode
 explain = \case
   [] -> do
@@ -383,8 +391,9 @@ explain = \case
     mapM_ (TIO.hPutStrLn stderr) bad
     pure (if null bad then ExitSuccess else ExitFailure 2)
 
--- | The diagnostics in the human format, followed by one line on golem
--- explain when a code of them is documented (golem-cli ADR 0005).
+{- | The diagnostics in the human format, followed by one line on golem
+explain when a code of them is documented (golem-cli ADR 0005).
+-}
 putHuman :: Map.Map FileId SourceInfo -> [Diagnostic] -> IO ()
 putHuman sources ds = do
   TIO.hPutStr stderr (renderHuman sources ds)
@@ -398,8 +407,9 @@ report fmt r = do
     Human -> putHuman (brSources r) ds >> pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
     Json -> let (code, text) = jsonResult r in TIO.hPutStr stderr text >> pure code
 
--- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
--- format a summary as the last line when the PDF was made.
+{- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
+format a summary as the last line when the PDF was made.
+-}
 preflightRun :: Maybe FilePath -> CropMarks -> Format -> IO ExitCode
 preflightRun rules marks fmt = do
   r <- preflight (defaultPreflightOptions ".") {poRules = rules, poMarks = marks}
@@ -434,9 +444,10 @@ preflightRun rules marks fmt = do
             <> T.pack (concatMap (printf "%02x") (BS.unpack (sha256 pdf)))
   pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
 
--- | golem inspect (golem-cli ADR 0001, ADR 0007): the CST, the AST or
--- the semantic IR of one file on stdout, and the diagnostics in the human
--- format on stderr; 1 when there is an error among them.
+{- | golem inspect (golem-cli ADR 0001, ADR 0007): the CST, the AST or
+the semantic IR of one file on stdout, and the diagnostics in the human
+format on stderr; 1 when there is an error among them.
+-}
 inspect :: FilePath -> InspectAs -> IO ExitCode
 inspect path mode =
   readArgument path >>= \case
@@ -464,9 +475,9 @@ inspect path mode =
       Right (_, ds)
         | hasErrors ds -> finishWith (fileInfo bytes) ds
         | otherwise -> do
-          let res = evaluateLoose path (TE.decodeUtf8Lenient bytes)
-          showDocument (FileId 0) (erDocument res)
-          finishWith (fileInfo bytes) (erDiagnostics res)
+            let res = evaluateLoose path (TE.decodeUtf8Lenient bytes)
+            showDocument (FileId 0) (erDocument res)
+            finishWith (fileInfo bytes) (erDiagnostics res)
     inProject bytes =
       evaluateProject Dev "." >>= \case
         Left f -> putHuman (pfSources f) (pfDiagnostics f) >> pure (ExitFailure 1)
@@ -493,11 +504,11 @@ inspect path mode =
                 Right (cst, synDiags)
                   | hasErrors synDiags -> finishWith sources' (finish (projectStage <> synDiags))
                   | otherwise -> do
-                    let text = TE.decodeUtf8Lenient bytes
-                        (ast, _, _) = parseAst fid text
-                        res = evReevaluate e fid (SourceFile rel text cst ast [] synDiags)
-                    showDocument fid (erDocument res)
-                    finishWith sources' (finish (projectStage <> synDiags <> erDiagnostics res))
+                      let text = TE.decodeUtf8Lenient bytes
+                          (ast, _, _) = parseAst fid text
+                          res = evReevaluate e fid (SourceFile rel text cst ast [] synDiags)
+                      showDocument fid (erDocument res)
+                      finishWith sources' (finish (projectStage <> synDiags <> erDiagnostics res))
     nextFile (FileId n) = FileId (n + 1)
     showDocument fid doc = case mode of
       AsCbor -> BS.putStr (encodeDocument doc)
@@ -507,11 +518,12 @@ inspect path mode =
       putHuman sources (dropInfo ds)
       pure (if hasErrors ds then ExitFailure 1 else ExitSuccess)
 
--- | golem kinsoku (root ADR 0417): the kinsoku and the hanging punctuation
--- of the nearest project upwards from the path, resolved from its style.toml
--- alone, as one line of JSON on stdout. Without a project, the defaults and a
--- null project. An error of style.toml writes its diagnostics, at the absolute
--- path of style.toml, and nothing on stdout: 1.
+{- | golem kinsoku (root ADR 0417): the kinsoku and the hanging punctuation
+of the nearest project upwards from the path, resolved from its style.toml
+alone, as one line of JSON on stdout. Without a project, the defaults and a
+null project. An error of style.toml writes its diagnostics, at the absolute
+path of style.toml, and nothing on stdout: 1.
+-}
 kinsoku :: FilePath -> IO ExitCode
 kinsoku path =
   startDirectory path >>= findProjectRoot >>= \case
@@ -541,11 +553,12 @@ kinsoku path =
           <> "}}\n"
       pure ExitSuccess
 
--- | Where golem kinsoku starts to look for the project (root ADR 0417): the
--- path made absolute, with @.@, @..@ and a trailing separator taken away
--- lexically, if it is a directory, or else the nearest directory that exists
--- above it. A path that is not there yet, such as a file not saved, is in its
--- project.
+{- | Where golem kinsoku starts to look for the project (root ADR 0417): the
+path made absolute, with @.@, @..@ and a trailing separator taken away
+lexically, if it is a directory, or else the nearest directory that exists
+above it. A path that is not there yet, such as a file not saved, is in its
+project.
+-}
 startDirectory :: FilePath -> IO FilePath
 startDirectory p = makeAbsolute p >>= climb . lexical
   where
@@ -560,8 +573,9 @@ startDirectory p = makeAbsolute p >>= climb . lexical
       isDir <- doesDirectoryExist d
       if isDir || takeDirectory d == d then pure d else climb (takeDirectory d)
 
--- | The bytes of a file named on the command line; Nothing when it is not
--- there or is not a regular file (golem-cli ADR 0007).
+{- | The bytes of a file named on the command line; Nothing when it is not
+there or is not a regular file (golem-cli ADR 0007).
+-}
 readArgument :: FilePath -> IO (Maybe BS.ByteString)
 readArgument path = do
   exists <- doesFileExist path
@@ -610,8 +624,9 @@ newProject dir lang noFonts screen = do
       ProjectExists p -> (shown p, "G03131", Error, "プロジェクトのファイルがすでにあります: ")
       PathTaken p -> (shown p, "G03132", Error, "雛形のファイルを書くパスに、すでにエントリがあります: ")
 
--- | The diagnostics of golem new (docs/adr/0273), each at the start of its
--- path, followed by the path in the message.
+{- | The diagnostics of golem new (docs/adr/0273), each at the start of its
+path, followed by the path in the message.
+-}
 putNewDiagnostics :: [(FilePath, T.Text, Severity, T.Text)] -> IO ()
 putNewDiagnostics ds =
   putHuman
@@ -669,15 +684,15 @@ formatFiles check files0 = do
     formatOne (inlines, blocks) path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
       | ".emet" `isSuffixOf` path = case formatFunctionFile src of
-        Left ds -> do
-          putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
-          pure False
-        Right out -> written path bytes out
+          Left ds -> do
+            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+            pure False
+          Right out -> written path bytes out
       | otherwise = case formatter src of
-        Unformattable ds -> do
-          putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
-          pure False
-        Formatted out -> written path bytes out
+          Unformattable ds -> do
+            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+            pure False
+          Formatted out -> written path bytes out
       where
         formatter
           | null blocks = formatWith inlines
@@ -687,19 +702,21 @@ formatFiles check files0 = do
       | check = putStrLn path >> pure False
       | otherwise = BS.writeFile path (TE.encodeUtf8 out) >> pure True
 
--- | The table files the sources read by @table, as the build collects them
--- ('assetRefs'), without reading them (docs/adr/0186): those whose path is
--- written as an expression are not known, and a missing one and one outside
--- the root are left to the build, which reports them.
+{- | The table files the sources read by @table, as the build collects them
+('assetRefs'), without reading them (docs/adr/0186): those whose path is
+written as an expression are not known, and a missing one and one outside
+the root are left to the build, which reports them.
+-}
 tablePaths :: Project -> IO [FilePath]
 tablePaths project = do
   let paths = nubOrd [p | sf <- Map.elems (projectSources project), (p, UseTable) <- assetRefs (sfAst sf)]
   resolved <- mapM (resolveInRoot ".") paths
   pure (nubOrd (rights resolved))
 
--- | The sources of the project for golem fmt without arguments. Recoverable
--- CR and missing quotes are fixed only in the loading overlay. The original
--- source is still passed to the formatter and is never written after an error.
+{- | The sources of the project for golem fmt without arguments. Recoverable
+CR and missing quotes are fixed only in the loading overlay. The original
+source is still passed to the formatter and is never written after an error.
+-}
 projectSourcePaths :: IO (Either ProjectFailure (Project, [FilePath]))
 projectSourcePaths = go Map.empty
   where

@@ -1,5 +1,6 @@
--- | A drawing returned to the layout by Emet (root ADR 0579). Coordinates
--- are in points, with the origin at the top left.
+{- | A drawing returned to the layout by Emet (root ADR 0579). Coordinates
+are in points, with the origin at the top left.
+-}
 module Golem.Doc.Drawing
   ( Drawing (..),
     Item (..),
