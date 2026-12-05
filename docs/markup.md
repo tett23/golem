@@ -1860,7 +1860,8 @@ HTML、EPUB、プレーンテキストでは、本の通し番号を返す。
 
 索引の語、読み、参照先の `/` は文字の一つである（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
 `[index reading=えー: a/b]` と `[index reading=えー: a\/b]` はどちらも語「a/b」の一段の項目になる。
-旧記法で段を区切った原稿は、v1.0.0 に上げる前にそれまでの `golem fmt` で変換する。
+旧記法で段を区切った原稿は、この変更を含まない `golem fmt` で先に名前付きの段へ変換する。
+配布物は v1.0.0 から切り替わる（[root ADR 0573](adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 見出しの中の索引の印は、見出しの位置だけを数える。
 目次と `[ref-title]` に写した題には印を含めないので、写しの位置のページは索引に載らない（[docs/adr/0145](adr/0145-title-copies-drop-anchor-inlines.md)）。
 

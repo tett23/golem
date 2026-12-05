@@ -7601,7 +7601,7 @@ spread は true か false です
 
 ### 意味
 
-v1.0.0 で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
+索引でスラッシュを文字の一つとして扱う変更で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)、[root ADR 0573](adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 索引の `/` は文字の一つとして扱う。
 
 - メッセージ: `索引の語は「/」で段に分けません。副項目は sub= と sub-reading= に書き、「/」は「\/」と書きます。旧記法は golem fmt で書き換えられます`
@@ -7610,7 +7610,7 @@ v1.0.0 で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-d
 
 ### 直し方
 
-旧記法で段を区切った原稿は、v1.0.0 に上げる前にそれまでの `golem fmt` で名前付きの指定に変換する。
+旧記法で段を区切った原稿は、この変更を含まない `golem fmt` で先に名前付きの指定へ変換する。
 
 ## G02316
 
@@ -7621,7 +7621,7 @@ v1.0.0 で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-d
 
 ### 意味
 
-v1.0.0 で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
+索引でスラッシュを文字の一つとして扱う変更で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)、[root ADR 0573](adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 索引の `/` は文字の一つとして扱う。
 
 - メッセージ: `索引の読みと参照先は「/」で段に分けません。副項目は sub-reading= と see-sub= に書きます。旧記法は golem fmt で書き換えられます`
@@ -7630,7 +7630,7 @@ v1.0.0 で廃止した（[root ADR 0544](adr/0544-retire-index-slash-migration-d
 
 ### 直し方
 
-旧記法で段を区切った原稿は、v1.0.0 に上げる前にそれまでの `golem fmt` で名前付きの指定に変換する。
+旧記法で段を区切った原稿は、この変更を含まない `golem fmt` で先に名前付きの指定へ変換する。
 
 ## G02317
 
