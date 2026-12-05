@@ -10,7 +10,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Font (Font, FontError (..), loadFont)
+import Golem.Font (FontError, fontEmbeddingRestrictions)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Style.Types
@@ -20,19 +20,22 @@ import Golem.Project.Style.Types
     Style (..),
     UnicodeFontRule (..),
     fontEmbeddingSides,
+    fontSideInstance,
   )
 import Golem.Syntax (Diagnostic, FileId, Severity (Error), SrcSpan, diagnostic, mkSpan)
+import Text.Printf (printf)
 
 -- | Each side retains the path and license from the same candidate.
 data Face = Face
   { facePath :: FilePath,
     faceLicense :: Maybe FilePath,
-    facePolicy :: Maybe FontEmbedding
+    facePolicy :: Maybe FontEmbedding,
+    faceInstance :: (Maybe Text, [(Text, Double)])
   }
 
 faces :: FontRole -> [(Text, Face)]
 faces fr =
-  [ (side, Face path license policy)
+  [ (side, Face path license policy (fontSideInstance (side == "latin") fr))
   | ((side, Just path, policy), license) <- zip (fontEmbeddingSides fr) [frJaLicense fr, frLatinLicense fr]
   ]
 
@@ -42,14 +45,19 @@ setFaces ja latin fr =
     { frJa = facePath <$> ja,
       frLatin = facePath <$> latin,
       frJaLicense = ja >>= faceLicense,
-      frLatinLicense = latin >>= faceLicense
+      frLatinLicense = latin >>= faceLicense,
+      frJaInstanceOverride = faceInstance <$> ja,
+      frLatinInstanceOverride = faceInstance <$> latin
     }
 
 fontEmbeddingPlans :: Files -> FileId -> Style -> [Text] -> [(Text, SrcSpan, Text)] -> (Text -> Bool) -> [Text] -> IO (Map Text (Style, [Diagnostic]))
 fontEmbeddingPlans files fid style used scoped needsBase targets
   | null targets = pure Map.empty
   | otherwise = do
-      inventory <- Map.fromList <$> traverse inspect paths
+      let hasPolicies = any (isJust . facePolicy) allFaces
+          needsWeb = any (/= "pdf") targets
+          inspectFonts = hasPolicies || needsWeb || not (null scoped)
+      inventory <- Map.fromList <$> traverse (inspect inspectFonts) paths
       availableLicenses <- Set.fromList . map fst . filter (either (const False) (const True) . snd) <$> traverse (\p -> (p,) <$> filesResolve files p) licensePaths
       let identity p = maybe (either (const p) id (normalizeRelative p)) fst (Map.lookup p inventory)
           policies = Map.fromListWith (<>) [(identity (facePath face), [policy]) | face <- allFaces, Just policy <- [facePolicy face]]
@@ -76,17 +84,17 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
     allFaces = concatMap (map snd . faces) (Map.elems roles)
     paths = nub (map facePath allFaces <> [ufFont u | fr <- Map.elems roles, u <- frUnicodeFonts fr])
     licensePaths = nub [p | face <- allFaces, Just p <- [faceLicense face]]
-    inspect path = do
+    inspect inspectFonts path = do
       resolved <- filesResolve files path
       case resolved of
         Left _ -> pure (path, (path, Left "ファイルがありません"))
+        Right rel | not inspectFonts -> pure (path, (rel, Right (Nothing, Nothing)))
         Right rel -> do
-          loaded <- try (filesRead files rel >>= loadFont) :: IO (Either IOException (Either FontError Font))
+          loaded <- try (filesRead files rel >>= fontEmbeddingRestrictions) :: IO (Either IOException (Either FontError (Maybe Int, Maybe Int)))
           pure (path, (rel, case loaded of
             Left _ -> Left "ファイルを読み込めません"
-            Right (Left (EmbeddingRestricted fsType)) -> Left ("fsType " <> T.pack (show fsType) <> " が埋め込みを禁じています")
             Right (Left _) -> Left "フォントを解釈できません"
-            Right (Right _) -> Right ()))
+            Right (Right limits) -> Right limits))
     problemAt policy message path =
       diagnostic "G08124" Error (fromMaybe (mkSpan fid 0 0) (feAllowSite policy)) (message <> T.pack path)
     listFirst [] = Nothing
@@ -122,7 +130,7 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
                         | not needsNormal,
                           length validLocal == length arguments,
                           face : _ <- validLocal -> (Just face, [], scopes)
-                        | otherwise -> (Nothing, [denial original checked (if needsNormal then Nothing else listFirst arguments)], scopes)
+                        | otherwise -> (Nothing, [denial side original checked (if needsNormal then Nothing else listFirst [arg | arg@(_, name) <- arguments, Left _ <- [checkCandidate side name]])], scopes)
         selectOverride rule
           | target /= "pdf" = (Just rule, [])
           | Just p <- policyOf original, target `Set.notMember` feAllow p =
@@ -130,11 +138,11 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
                   checked = [(name, checkCandidate "ja" name) | name <- candidates]
                in case [facePath f | (_, Right f) <- checked] of
                     path : _ -> (Just rule {ufFont = path}, [])
-                    [] | role `elem` used -> (Nothing, [denial original checked Nothing])
+                    [] | role `elem` used -> (Nothing, [denial "ja" original checked Nothing])
                     [] -> (Nothing, [])
           | otherwise = (Just rule, [])
           where
-            original = Face (ufFont rule) Nothing Nothing
+            original = Face (ufFont rule) Nothing Nothing (Nothing, [])
         checkCandidate side name = do
           candidate <- maybe (Left "対応するフォントファイルがありません") Right (Map.lookup name roles >>= candidateFace side)
           checkFace True candidate
@@ -142,15 +150,19 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
         candidateFace side fr' =
           let names = faces fr'
            in lookup side names <|> listFirst (map snd names)
-        restricted face = case Map.lookup (facePath face) inventory of
-          Just (_, Left reason) -> "fsType " `T.isPrefixOf` reason
-          _ -> False
+        restriction face = do
+          (_, Right (pdf, web)) <- Map.lookup (facePath face) inventory
+          if target == "pdf" then pdf else web
+        restricted = isJust . restriction
         checkFace explicit face = do
           case policyOf face of
             Nothing | explicit -> Left "埋め込みの許可を明記していません"
             Just p | target `Set.notMember` feAllow p -> Left "出力先への埋め込みを許可していません"
             _ -> Right ()
-          maybe (Left "フォントファイルがありません") snd (Map.lookup (facePath face) inventory)
+          _ <- maybe (Left "フォントファイルがありません") snd (Map.lookup (facePath face) inventory)
+          case restriction face of
+            Nothing -> Right ()
+            Just fsType -> Left ("fsType " <> T.pack (printf "0x%04X" fsType) <> " が埋め込みを禁じています")
           if target == "pdf"
             then Right ()
             else case faceLicense face of
@@ -158,7 +170,7 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
               Just license
                 | license `Set.member` availableLicenses -> Right ()
                 | otherwise -> Left ("ライセンス文書がありません: " <> T.pack license)
-        denial original checked attemptedInline =
+        denial side original checked attemptedInline =
           diagnostic "G08124" Error at
             (target <> " にフォントを埋め込めません: " <> T.pack (facePath original) <> "（" <> reason <> "）" <> detail)
           where
@@ -167,5 +179,5 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
               (fst <$> attemptedInline) <|> do
                 policy <- policyOf original
                 Map.lookup target (feFallbackSites policy) <|> feAllowSite policy
-            pending = maybe [] (\(_, name) -> [(name, checkCandidate "ja" name)]) attemptedInline
+            pending = maybe [] (\(_, name) -> [(name, checkCandidate side name)]) attemptedInline
             detail = T.concat ["、" <> role' <> "（" <> why <> "）" | (role', Left why) <- pending <> checked]

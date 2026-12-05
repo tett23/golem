@@ -275,7 +275,9 @@ CFF の輪郭のフォントで、使う字の輪郭が CFF の表の外を参�
 HTML と EPUB は、既定ではフォントのファイルを同梱せず、役割の `generic-family`（`serif`、`sans-serif`、`monospace`）から決まる総称の書体だけを CSS に書く（[Golem ADR 0423](docs/adr/0423-generic-font-families-for-html-and-epub.md)）。
 フォントを同梱するには、`manifest.toml` の `[targets.html]` か `[targets.epub]` に `fonts = "embed"` を書く。
 同梱するフォントには、役割の `ja-license` と `latin-license` に書いたライセンスの文書を `fonts/` に添える（[root ADR 0433](docs/adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
-ライセンスの文書を書いていないか、書いたファイルがなければ、dev では警告（G03282、G03283）を出して文書なしで書き、prod ではそのターゲットを書かない。
+ライセンスの文書を同梱できなければ、dev と prod のどちらでも該当する出力をエラーにする。
+フォントの役割の `ja-embedding` と `latin-embedding` に `allow` を置くと、埋め込みを許可する出力先を `pdf`、`html`、`epub` から指定できる。
+許可していない出力先には、体裁ファイルの `fallback` または原稿の `[font-fallback html=:web-body: 本文]` で許可済みの役割を指定する。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
 `fonts/` に写すファイルの名前が同じで中身が違えば、G03284 としてそのターゲットを書かない。
 
 見出しは `[headings.<階層>]` の `font` の役割の書体と `size` の大きさで組み、行の格子にそろえて置く。

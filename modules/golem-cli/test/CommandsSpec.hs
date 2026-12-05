@@ -14,6 +14,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LabelTarget (..))
@@ -138,7 +139,7 @@ projectFigureSvgTests =
                 map (length . figCaption . snd) figures @?= [1, 1, 1]
                 references @?= ["first", "last"]
                 forM_ references $ \ref ->
-                  assertBool (T.unpack ref) (maybe False (maybe False (const True) . ltNumber) (Map.lookup ref (bookLabels book)))
+                  assertBool (T.unpack ref) (isJust (Map.lookup ref (bookLabels book) >>= ltNumber))
           (code, svg, errors) <- golemAt root ["svg", "manifest.toml", "--figure", "last"]
           assertEqual errors ExitSuccess code
           forM_ ["viewBox=\"0 0 100 60\"", "<linearGradient", "x1=\"10\" y1=\"12\"", "<desc>Override &lt; &amp; &gt;</desc>", "M 19 2 C 2 8 16 20 24 12 Z"] $ \part ->
@@ -190,7 +191,20 @@ projectFigureSvgTests =
           failed ["svg", "manifest.toml", "--figure", "unknown", "-o", "svg/figure-0002.svg"] ["manifest.toml", "unknown"]
           failed bulk ["a.gm:4:", "b.gm:3:", "figure-0002.svg"]
           writeFile (root </> "style.toml") "[color.swatches]\nblack = { rgb = [0, 0, 0] }\n"
-          failed bulk ["a.gm:6:"]
+          failed bulk ["a.gm:6:"],
+      testCase "root ADR 0586 I4: a failed atomic write preserves the destination" $
+        withSystemTempDirectory "golem-figure-svg" $ \root -> do
+          writeFigureProject root
+          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure") "" "@gallery.draw 7")
+          let destination = root </> "svg" </> "figure.svg"
+          createDirectoryIfMissing True destination
+          writeFile (destination </> "previous.txt") "previous"
+          (code, out, errors) <- golemAt root ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
+          assertEqual errors (ExitFailure 1) code
+          out @?= ""
+          assertBool errors ("svg/figure.svg" `isInfixOf` errors)
+          readFile (destination </> "previous.txt") >>= (@?= "previous")
+          listDirectory (root </> "svg") >>= (@?= ["figure.svg"])
     ]
 
 writeFigureProject :: FilePath -> IO ()

@@ -193,6 +193,7 @@ data HtmlConfig = HtmlConfig
     hcFontRoleFeatures :: !(Map Text [(Text, Int)]),
     hcInlineFontAxes :: !(Maybe HtmlAxisResolver),
     hcInlineGlyphSupport :: !(Maybe HtmlGlyphResolver),
+    hcApplyFontDefaults :: !Bool,
     hcFontFallbacks :: !(Maybe (Text, Map (Text, Text, Bool) Text))
   }
 
@@ -1739,18 +1740,25 @@ fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
 fontText c emit input = glyphChecks c input <> rendered
   where
     rendered
-      | T.null input || (isNothing (ifOverrides f) && null (ifAxes f) && isNothing (ifFallbackRole f)) = emit input
-      | null (ifAxes f) && isNothing (ifFallbackRole f) = render (False, ifRole f, Nothing) input
+      | T.null input = emit input
+      | noFaceSelection && isNothing (ifOverrides f) = emit input
+      | noFaceSelection = render japanese input
       | otherwise =
           concat [render selected (T.concat (g : map fst rest)) | ((g, selected) : rest) <- runs]
     cfg = cCfg c
     f = cInlineFont c
     select side =
       let role = selectedInlineFontRole c side
-          axis = if null (ifAxes f) then Nothing else hcInlineFontAxes cfg >>= (\resolve -> resolve role side (ifAxes f))
+          axis
+            | null (ifAxes f) && not (hcApplyFontDefaults cfg) = Nothing
+            | otherwise = hcInlineFontAxes cfg >>= (\resolve -> resolve role side (ifAxes f))
        in (side, role, axis)
-    choose g = if charClassIn (ifLanguage f) (T.head g) == Western then select True else select False
+    latinFace@(_, _, latinAxes) = select True
+    japanese@(_, _, japaneseAxes) = select False
+    noFaceSelection = null (ifAxes f) && isNothing (ifFallbackRole f) && isNothing latinAxes && isNothing japaneseAxes
+    choose g = if isLatin f (T.head g) then latinFace else japanese
     runs = groupBy (\a b -> snd a == snd b) [(g, choose g) | g <- graphemeClusters input]
+    render :: (Bool, Text, Maybe (Text, Either [Diagnostic] [(Text, Double)])) -> Text -> [Node]
     render (latin, role, selected) t =
       let settings = fontSettings cfg f role
           feature = ["font-feature-settings: " <> cssSettings [(tag, tshow value) | (tag, value) <- Map.toAscList settings] | isJust (ifOverrides f), not (Map.null settings)]

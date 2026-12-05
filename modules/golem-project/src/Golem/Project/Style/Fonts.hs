@@ -55,7 +55,7 @@ fontFilesWithLicenses s =
 {- | G03282 (root ADRs 0433 and 0448): one for each @present@ font file
 whose role has no license document for its key, whether or not the
 outputs embed the fonts; the callers ask that. At the top of style.toml, a
-warning that the profile prod makes an error. The language server, which
+warning in the editor and an error when the build selects the font. The language server, which
 looks at no file, takes every font as present.
 -}
 fontLicenseKeyDiagnostics :: FileId -> Style -> (FilePath -> Bool) -> [Diagnostic]

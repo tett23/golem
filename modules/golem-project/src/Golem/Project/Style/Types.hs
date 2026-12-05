@@ -22,6 +22,7 @@ module Golem.Project.Style.Types
     FontEmbedding (..),
     fontEmbeddingTargets,
     fontEmbeddingSides,
+    fontSideInstance,
     FontEmbeddingSelection (..),
     validFontDisplayName,
     UnicodeFontRule (..),
@@ -425,7 +426,10 @@ data FontRole = FontRole
     -- | The optional display name. Its default is the key in stFonts (root ADR 0550).
     frDisplayName :: !(Maybe Text),
     frJaEmbedding :: !(Maybe FontEmbedding),
-    frLatinEmbedding :: !(Maybe FontEmbedding)
+    frLatinEmbedding :: !(Maybe FontEmbedding),
+    -- | A target can select a different role for either side (root ADR 0587).
+    frJaInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
+    frLatinInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)]))
   }
   deriving stock (Eq, Show)
 
@@ -452,6 +456,11 @@ fontEmbeddingTargets = ["pdf", "html", "epub"]
 fontEmbeddingSides :: FontRole -> [(Text, Maybe FilePath, Maybe FontEmbedding)]
 fontEmbeddingSides role =
   [("ja", frJa role, frJaEmbedding role), ("latin", frLatin role, frLatinEmbedding role)]
+
+-- | The named instance and axes of the physical face selected for this side.
+fontSideInstance :: Bool -> FontRole -> (Maybe Text, [(Text, Double)])
+fontSideInstance latin role =
+  fromMaybe (frInstance role, frAxes role) (if latin then frLatinInstanceOverride role else frJaInstanceOverride role)
 
 -- | The predicates of a rule form a disjunction.
 data UnicodeFontRule = UnicodeFontRule
@@ -2496,6 +2505,8 @@ instance FromValue FontRole where
         <*> optKeyOf "display-name" displayName
         <*> optKey "ja-embedding"
         <*> optKey "latin-embedding"
+        <*> pure Nothing
+        <*> pure Nothing
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name

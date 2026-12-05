@@ -20,6 +20,8 @@ module Golem.Font
     FontError (..),
     loadFont,
     loadFontAt,
+    loadWebFontAt,
+    fontEmbeddingRestrictions,
     FontInstance (..),
     defaultInstance,
     InstanceError (..),
@@ -186,7 +188,32 @@ loadFont = loadFontAt defaultInstance
 A font that is not variable takes the default instance alone.
 -}
 loadFontAt :: FontInstance -> ByteString -> IO (Either FontError Font)
-loadFontAt inst bytes = do
+loadFontAt = loadFontAtWith True
+
+-- | Web output copies the whole file, so no-subsetting does not forbid it.
+loadWebFontAt :: FontInstance -> ByteString -> IO (Either FontError Font)
+loadWebFontAt = loadFontAtWith False
+
+-- | Read the PDF and Web embedding restrictions without loading glyph data.
+fontEmbeddingRestrictions :: ByteString -> IO (Either FontError (Maybe Int, Maybe Int))
+fontEmbeddingRestrictions bytes = do
+  p <- openFont bytes
+  if p == nullPtr
+    then pure (Left Unreadable)
+    else do
+      fp <- newForeignPtr c_close p
+      fsType <- fromIntegral <$> c_fstype p
+      touchForeignPtr fp
+      let restriction subset = if embeddingRestricted subset fsType then Just fsType else Nothing
+      pure (Right (restriction True, restriction False))
+
+openFont :: ByteString -> IO (Ptr CFont)
+openFont bytes =
+  BU.unsafeUseAsCStringLen bytes $ \(ptr, len) ->
+    c_open (castPtr ptr) (fromIntegral len) (maybe 1000 bareCffPpem (bareCffMetadata bytes))
+
+loadFontAtWith :: Bool -> FontInstance -> ByteString -> IO (Either FontError Font)
+loadFontAtWith subset inst bytes = do
   let bare = bareCffMetadata bytes
       applyBare f = case bare of
         Nothing -> f
@@ -195,7 +222,7 @@ loadFontAt inst bytes = do
             { fontPostScriptName = maybe (fontPostScriptName f) TE.decodeUtf8Lenient (bareCffName metadata),
               fontExtents = bareCffExtents metadata
             }
-  p <- BU.unsafeUseAsCStringLen bytes $ \(ptr, len) -> c_open (castPtr ptr) (fromIntegral len) (maybe 1000 bareCffPpem bare)
+  p <- openFont bytes
   if p == nullPtr
     then pure (Left Unreadable)
     else do
@@ -203,14 +230,14 @@ loadFontAt inst bytes = do
       fsType <- fromIntegral <$> c_fstype p
       (axes, named) <- readVariations p
       case resolveInstance axes named inst of
-        _ | embeddingRestricted fsType -> pure (Left (EmbeddingRestricted fsType))
+        _ | embeddingRestricted subset fsType -> pure (Left (EmbeddingRestricted fsType))
         Left errs -> pure (Left (InstanceErrors errs))
         Right coords -> do
           set <- if null coords then pure 0 else withArrayLen coords (\n arr -> c_setCoords p arr (fromIntegral n))
-          if set /= 0 then pure (Left Unreadable) else fmap applyBare <$> loadRest fp p bytes fsType axes named coords
+          if set /= 0 then pure (Left Unreadable) else Right . applyBare <$> loadRest fp p bytes axes named coords
 
-loadRest :: ForeignPtr CFont -> Ptr CFont -> ByteString -> Int -> [(Text, Int32, Int32, Int32)] -> [(Text, [Int32])] -> [Int32] -> IO (Either FontError Font)
-loadRest fp p bytes fsType axes named coords = do
+loadRest :: ForeignPtr CFont -> Ptr CFont -> ByteString -> [(Text, Int32, Int32, Int32)] -> [(Text, [Int32])] -> [Int32] -> IO Font
+loadRest fp p bytes axes named coords = do
   upem <- fromIntegral <$> c_upem p
   cff <- (/= 0) <$> c_isCff p
   cff2 <- (/= 0) <$> c_isCff2 p
@@ -241,10 +268,7 @@ loadRest fp p bytes fsType axes named coords = do
     _ <- c_featureTags p arr (fromIntegral count)
     Set.fromList . map tagText <$> peekArray count arr
   touchForeignPtr fp
-  pure $
-    if embeddingRestricted fsType
-      then Left (EmbeddingRestricted fsType)
-      else Right (Font fp bytes upem cff cff2 ext ps ros central cids (cidGlyphs ros cids) tags axes named coords)
+  pure (Font fp bytes upem cff cff2 ext ps ros central cids (cidGlyphs ros cids) tags axes named coords)
   where
     cidGlyphs (Just _) (Just cids) = IntMap.fromListWith (\_ _ -> Nothing) [(cid, Just gid) | (gid, cid) <- assocs cids, cid >= 0, cid <= 65535]
     cidGlyphs _ _ = IntMap.empty
@@ -253,12 +277,12 @@ loadRest fp p bytes fsType axes named coords = do
 as the OpenType specification reads it: bits 0 to 3 are usage permissions
 and the least restrictive one set applies, so bit 1 (restricted licence
 embedding) forbids only without bit 2 (preview and print) or bit 3
-(editable); bit 8 forbids subsetting, and Golem embeds only subsets; bit 9
+(editable); bit 8 forbids subsetting in PDF; bit 9
 allows bitmap embedding only.
 -}
-embeddingRestricted :: Int -> Bool
-embeddingRestricted fsType =
-  (set 1 && not (set 2) && not (set 3)) || set 8 || set 9
+embeddingRestricted :: Bool -> Int -> Bool
+embeddingRestricted subset fsType =
+  (set 1 && not (set 2) && not (set 3)) || (subset && set 8) || set 9
   where
     set = testBit fsType
 

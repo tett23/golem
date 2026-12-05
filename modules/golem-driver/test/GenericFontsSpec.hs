@@ -153,14 +153,19 @@ embeddingTests =
       withEmbeddingProject rules $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
         map diagCode (filter isError (brDiagnostics r)) @?= []
-        assertBool "PDF produced" (any (T.isSuffixOf ".pdf" . T.pack) (brWritten r))
+        case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten r) of
+          [pdf] -> do
+            bytes <- BS.readFile pdf
+            assertBool "PDF includes the print face" ("SourceSerif" `BS.isInfixOf` bytes)
+            assertBool "PDF excludes the Web face" (not ("SourceSansPro" `BS.isInfixOf` bytes))
+          files -> assertFailure (show files)
         css <- TIO.readFile (tmp </> "build/html/style.css")
-        assertBool "HTML selects the Web face" ("fonts/web.ttf" `T.isInfixOf` css)
+        assertBool "HTML selects the Web face" ("fonts/web.otf" `T.isInfixOf` css)
         assertBool "HTML does not reference the print face" (not ("fonts/print.ttf" `T.isInfixOf` css))
-        doesFileExist (tmp </> "build/html/fonts/web.ttf") >>= assertBool "HTML contains its face"
+        doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "HTML contains its face"
         doesFileExist (tmp </> "build/html/fonts/print.ttf") >>= assertBool "HTML excludes the print face" . not
         entries <- epubEntries tmp
-        assertBool (show entries) ("OEBPS/fonts/ebook.ttf" `elem` entries && "OEBPS/fonts/print.ttf" `notElem` entries && "OEBPS/fonts/web.ttf" `notElem` entries),
+        assertBool (show entries) ("OEBPS/fonts/ebook.otf" `elem` entries && "OEBPS/fonts/print.ttf" `notElem` entries && "OEBPS/fonts/web.otf" `notElem` entries),
     testCase "root ADR 0587 I2, A2: the innermost HTML fallback does not change the EPUB face" $
       withEmbeddingProject rules $ \tmp -> do
         BS.writeFile (tmp </> "a.gm") "before [font-fallback html=:alternate: outer [font-fallback html=:web: inner] outer] after\n"
@@ -169,7 +174,7 @@ embeddingTests =
         html <- TIO.readFile (tmp </> "build/html/a.html")
         assertBool ("expected alternate face in outer scope: " <> T.unpack html) ("golem-alternate-latin" `T.isInfixOf` html)
         entries <- epubEntries tmp
-        assertBool (show entries) ("OEBPS/fonts/ebook.ttf" `elem` entries && "OEBPS/fonts/alternate.ttf" `notElem` entries),
+        assertBool (show entries) ("OEBPS/fonts/ebook.otf" `elem` entries && "OEBPS/fonts/alternate.otf" `notElem` entries),
     testCase "root ADR 0587 I1, I4, A3: denial and missing license also fail check in dev and prod" $
       forM_ [Dev, Prod] $ \profile ->
         forM_ [noFallback, noLicense] $ \style ->
@@ -182,6 +187,58 @@ embeddingTests =
             errors check @?= errors r
             assertBool "valid PDF produced" (any (T.isSuffixOf ".pdf" . T.pack) (brWritten r))
             doesFileExist (tmp </> "build/html/fonts/print.ttf") >>= assertBool "denied font absent" . not,
+    testCase "root ADR 0587 I1, A3: a denied font is removed from a previous dev build" $
+      withEmbeddingProject rules $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        before <- build opts
+        assertBool "initial build succeeds" (not (any isError (brDiagnostics before)))
+        doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "initial font installed"
+        BS.writeFile (tmp </> "style.toml") (horizontalStyle <> TE.encodeUtf8 noFallback)
+        checked <- build opts {optCheckOnly = True}
+        assertBool "check rejects HTML" (any isError (brDiagnostics checked))
+        doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "check leaves build alone"
+        after <- build opts
+        filter isError (brDiagnostics after) @?= filter isError (brDiagnostics checked)
+        doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "failed build clears old font" . not
+        doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "EPUB still written",
+    testCase "root ADR 0587 I2, I4: an unusable scoped candidate identifies its argument" $
+      withEmbeddingProject noFallback $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:ebook: Scoped.]\n"
+        checked <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optCheckOnly = True}
+        let errors = filter isError (brDiagnostics checked)
+        map diagCode errors @?= [DiagnosticCode "G08124"]
+        assertBool "candidate and reason present" (any (T.isInfixOf "ebook" . diagMessage) errors)
+        map (spanStart . diagSpan) errors @?= [20],
+    testCase "root ADR 0587 I2, A2: a permitted scope can supply the face for all of the manuscript" $
+      withEmbeddingProject noFallback $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "[font-fallback html=:alternate: Scoped.]\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+        filter isError (brDiagnostics r) @?= []
+        doesFileExist (tmp </> "build/html/fonts/alternate.otf") >>= assertBool "scoped face copied"
+        doesFileExist (tmp </> "build/html/fonts/print.ttf") >>= assertBool "print face excluded" . not,
+    testCase "root ADR 0587 I3: PDF uses the fallback instance instead of the original font's axes" $
+      withEmbeddingProject pdfInstanceRules $ \tmp -> do
+        let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+        checked <- build opts {optCheckOnly = True}
+        filter isError (brDiagnostics checked) @?= []
+        r <- build opts
+        filter isError (brDiagnostics r) @?= []
+        case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten r) of
+          [pdf] -> BS.readFile pdf >>= assertBool "PDF uses the static fallback" . BS.isInfixOf "SourceSansPro"
+          files -> assertFailure (show files),
+    testCase "root ADR 0587 I3: HTML and EPUB use each fallback face's own variable axes" $
+      withEmbeddingProject webInstanceRules $ \tmp -> do
+        variable <- BS.readFile (tmp </> "fonts/print.ttf")
+        BS.writeFile (tmp </> "fonts/latin.ttf") variable
+        BS.writeFile (tmp </> "fonts/ja.ttf") variable
+        BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 "Latin。\n")
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        filter isError (brDiagnostics r) @?= []
+        html <- TIO.readFile (tmp </> "build/html/a.html")
+        xhtml <- epubText tmp "OEBPS/a.xhtml"
+        forM_ [html, xhtml] $ \page -> do
+          assertBool "Japanese uses its configured weight" ("&quot;wght&quot; 580" `T.isInfixOf` page)
+          assertBool "Latin uses its configured weight" ("&quot;wght&quot; 720" `T.isInfixOf` page),
     testCase "root ADR 0587 I1: aliases cannot declare different permissions and fallbacks cannot cycle" $
       forM_ [rules <> "\n[fonts.alias]\nlatin = \"fonts/print.ttf\"\n[fonts.alias.latin-embedding]\nallow = [\"html\"]\n", rules <> "\n[fonts.web.latin-embedding.fallback]\nhtml = [\"body\"]\n"] $ \style ->
         withEmbeddingProject style $ \tmp -> do
@@ -194,13 +251,24 @@ embeddingTests =
     rules =
       "\n[fonts.body]\nlatin = \"fonts/print.ttf\"\n[fonts.body.latin-embedding]\nallow = [\"pdf\"]\n[fonts.body.latin-embedding.fallback]\nhtml = [\"web\"]\nepub = [\"ebook\"]\n"
         <> T.concat
-          [ "\n[fonts." <> name <> "]\nlatin = \"fonts/" <> name <> ".ttf\"\nlatin-license = \"fonts/OFL.txt\"\n[fonts." <> name <> ".latin-embedding]\nallow = [\"" <> target <> "\"]\n"
+          [ "\n[fonts." <> name <> "]\nlatin = \"fonts/" <> name <> ".otf\"\nlatin-license = \"fonts/OFL.txt\"\n[fonts." <> name <> ".latin-embedding]\nallow = [\"" <> target <> "\"]\n"
           | (name, target) <- [("web", "html"), ("alternate", "html"), ("ebook", "epub")]
           ]
+    pdfInstanceRules =
+      "\n[fonts.body]\nlatin = \"fonts/print.ttf\"\ninstance = \"Bold\"\n[fonts.body.latin-embedding]\nallow = []\n[fonts.body.latin-embedding.fallback]\npdf = [\"web\"]\n"
+        <> "\n[fonts.web]\nlatin = \"fonts/web.otf\"\n[fonts.web.latin-embedding]\nallow = [\"pdf\"]\n"
+    webInstanceRules =
+      "\n[fonts.body]\nja = \"fonts/print.ttf\"\nlatin = \"fonts/print.ttf\"\ninstance = \"Bold\"\n"
+        <> T.concat
+          [ "\n[fonts.body." <> side <> "-embedding]\nallow = [\"pdf\"]\n[fonts.body." <> side <> "-embedding.fallback]\nhtml = [\"" <> side <> "-face\"]\nepub = [\"" <> side <> "-face\"]\n"
+              <> "\n[fonts." <> side <> "-face]\n" <> side <> " = \"fonts/" <> side <> ".ttf\"\n" <> side <> "-license = \"fonts/OFL.txt\"\naxes = { wght = " <> weight <> " }\n[fonts." <> side <> "-face." <> side <> "-embedding]\nallow = [\"html\", \"epub\"]\n"
+          | (side, weight) <- [("ja", "580"), ("latin", "720")]
+          ]
     withEmbeddingProject style action = do
-      font <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      printFont <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      webFont <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
       let manifest = manifestOf ("[targets.pdf]\n\n" <> targetsWith (Just "embed"))
-      withProjectOf manifest (horizontalStyle <> TE.encodeUtf8 style) [("fonts" </> name <> ".ttf", font) | name <- ["print", "web", "alternate", "ebook"]] $ \tmp -> do
+      withProjectOf manifest (horizontalStyle <> TE.encodeUtf8 style) (("fonts/print.ttf", printFont) : [("fonts" </> name <> ".otf", webFont) | name <- ["web", "alternate", "ebook"]]) $ \tmp -> do
         BS.writeFile (tmp </> "a.gm") "Hello fonts.\n"
         action tmp
 

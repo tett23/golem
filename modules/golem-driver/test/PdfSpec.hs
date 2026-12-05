@@ -2418,11 +2418,11 @@ ligatureTests =
     testCase "actualTextOf: the occurrences of one-glyph and two-glyph clusters" $
       actualTextOf (Map.fromList [(1, "a"), (3, "e")]) [(1, "a", ClusterWhole), (3, "é", ClusterLead), (4, "é", ClusterRest), (1, "a", ClusterWhole)]
         @?= [([1], Nothing), ([3, 4], Just "é"), ([1], Nothing)],
-    testCase "root ADR 0582 I1, I2, I4, A1: vertical and horizontal explicit glyphs keep the original text" $ do
+    testCase "root ADR 0582 I1, I2, I4, A1, root ADR 0587 I5: PDF explicit glyphs keep the original text" $ do
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
       let font = "\n[fonts.body]\nja = \"fonts/noto.otf\"\n"
           cidText = "[cid 1403 font=\"body\" collection=\"Adobe-Identity\": 日][cid 1403 font=\"body\" collection=\"Adobe-Identity\": 月]"
-          ivsText = "[ivs \"U+E0100\": 㐂][ivs \"U+E0101\": 㐂]"
+          ivsText = "[ivs \"U+E0100\" fallback=\"代替\": 㐂][ivs \"U+E0101\": 㐂]"
           layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
       mapM_
         ( \layout -> do

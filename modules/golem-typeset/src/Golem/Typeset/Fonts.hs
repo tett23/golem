@@ -90,7 +90,7 @@ import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
 import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
-import Golem.Unicode.CharClass (spanIsJapanese)
+import Golem.Unicode.CharClass (isDualCharacter, spanIsJapanese)
 
 {- | How a text is shaped (docs/adr/0020): the font role (golem-driver ADR
 0003; a role that is not loaded is the body role), the direction, and
@@ -233,7 +233,7 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
     inline = \case
       FontFallback _ roles xs -> roles <> concatMap inline xs
       FontAxes _ _ _ xs -> concatMap inline xs
-      OpenTypeFeatures _ _ xs -> concatMap inline xs
+      OpenTypeFeatures _ _ _ xs -> concatMap inline xs
       Color _ _ xs -> concatMap inline xs
       CharStyle _ _ xs -> concatMap inline xs
       Lang _ _ xs -> concatMap inline xs
@@ -257,7 +257,7 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
     inline covered = \case
       FontFallback _ roles xs -> any (inline (covered || any (\(t, _, _) -> t == target) roles)) xs
       FontAxes _ _ _ xs -> any (inline covered) xs
-      OpenTypeFeatures _ _ xs -> any (inline covered) xs
+      OpenTypeFeatures _ _ _ xs -> any (inline covered) xs
       Color _ _ xs -> any (inline covered) xs
       CharStyle _ _ xs -> any (inline covered) xs
       Lang _ _ xs -> any (inline covered) xs
@@ -627,7 +627,9 @@ restyle style lk = \case
     fromMaybe lk $ do
       embedding <- stFontEmbeddingSelection style
       (_, _, candidate) <- find (\(target, _, _) -> target == fesTarget embedding) roles
-      pure (scopeFontFaces style candidate lk)
+      pure lk
+        { lkEmbeddingScope = Just (Map.fromList [((role, side), selected) | ((role, name, side), selected) <- Map.toAscList (fesScopeRoles embedding), name == candidate])
+        }
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
       let fr = csFont cs >>= (`Map.lookup` stFonts style)
@@ -647,7 +649,7 @@ restyle style lk = \case
               { synBold = side covered (csSyntheticBold cs) (synBold s),
                 synSlant = side covered (csSyntheticItalic cs) (synSlant s)
               }
-       in refreshScope $ lk
+       in lk
             { lkFace = if hasJa then role else lkFace lk,
               lkLatinFace = if hasLatin then role else lkLatinFace lk,
               lkSize = size,
@@ -684,7 +686,6 @@ restyle style lk = \case
               lkFullWidthPunctuation = maybe (lkFullWidthPunctuation lk) (== PunctuationFullWidth) (csPunctuationWidth cs)
             }
       where
-        refreshScope look = maybe look (\(candidate, _, _) -> scopeFontFaces style candidate look) (lkEmbeddingScope look)
         code = isCodeCharStyle style name
         {- an underline or a strikethrough written: its weight, offset and
         lengths at the size of the style, its colour or that of the
@@ -788,11 +789,6 @@ fwid is added to it unless punctuation-width is font or the role or the
 look writes a width feature (docs/adr/0302).
 The first argument gives the features of a role.
 -}
-scopeFontFaces :: Style -> Text -> Look -> Look
-scopeFontFaces style candidate look =
-  let selected role side = stFontEmbeddingSelection style >>= Map.lookup (role, candidate, side) . fesScopeRoles
-   in look {lkEmbeddingScope = Just (candidate, selected (lkFace look) False, selected (lkLatinFace look) True)}
-
 shapingOf :: (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingOf = shapingWith (const False)
 
@@ -819,13 +815,14 @@ lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
 -- | 'shapingOf' with whether a role lets palt and vpal on JLReq's punctuation (docs/adr ADR 0378).
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingWith allowed roleFeatures vertical lk c
-  | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped role vertical [] latinSpan
+  | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped (effectiveRole role latinCharacter) vertical [] latinSpan
   | lookClass lk c == Western = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
   | otherwise = scoped jaFace vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
-    (_, scopedJa, scopedLatin) = fromMaybe ("", Nothing, Nothing) (lkEmbeddingScope lk)
-    jaFace = fromMaybe (lkFace lk) (if latinSpan then scopedLatin else scopedJa)
-    latinFace = fromMaybe (lkLatinFace lk) scopedLatin
+    effectiveRole role side = fromMaybe role (lkEmbeddingScope lk >>= Map.lookup (role, side))
+    latinCharacter = lookClass lk c == Western || (latinSpan && isDualCharacter c)
+    jaFace = effectiveRole (lkFace lk) latinCharacter
+    latinFace = effectiveRole (lkLatinFace lk) True
     scoped role dir features dual
       | null (lkAxisSettings lk), Nothing <- lkInlineGlyph lk = Shaping role dir features dual
       | otherwise = ScopedShaping role dir features dual (lkAxisSettings lk) (lkInlineGlyph lk)

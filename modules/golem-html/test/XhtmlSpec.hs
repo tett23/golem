@@ -91,6 +91,7 @@ cfg0 =
       hcFontRoleFeatures = Map.empty,
       hcInlineFontAxes = Nothing,
       hcInlineGlyphSupport = Nothing,
+      hcApplyFontDefaults = False,
       hcFontFallbacks = Nothing,
       hcNoteNotation = arabic,
       hcEndnoteNotation = arabic,

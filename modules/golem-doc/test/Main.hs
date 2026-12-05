@@ -316,6 +316,9 @@ cbor =
             fileSize _ = Nothing
         validateInlines fileSize [] is @?= []
         decodeInlines (encodeInlines is) @?= Right is
+        let noFallback = [VariationGlyph sp '葛' '\xE0100' Nothing, OpenTypeFeatures sp [(at 7, "salt=2")] Nothing [option]]
+        decodeInlines (encodeInlines noFallback) @?= Right noFallback
+        validateInlines fileSize [] [VariationGlyph sp '葛' '\xE0100' (Just " ")] @?= ["代替文字は空でない文字列でなければなりません"]
         splitInitialText [pick, Text sp "body"] @?= Just ([pick], [Text sp "body"]),
       testCase "root ADR 0551: the signed kern amount round-trips in the IR" $ do
         let is = [Kern sp (-(1 / 20)), Kern sp 0, Kern sp (1 / 10)]

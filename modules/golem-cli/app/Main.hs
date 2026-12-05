@@ -337,12 +337,12 @@ run = \case
 svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
 svgRun input mode fmt = case mode of
   SvgStandalone width height entry stylePath output ->
-    run (standaloneSvg input width height entry stylePath) (writeOne output)
-  SvgFigure label output -> run (projectFigureSvg input label) (writeOne output)
-  SvgFigures directory -> run (projectFigureSvgs input) (writeAll directory)
+    loadThenWrite (standaloneSvg input width height entry stylePath) (writeOne output)
+  SvgFigure label output -> loadThenWrite (projectFigureSvg input label) (writeOne output)
+  SvgFigures directory -> loadThenWrite (projectFigureSvgs input) (writeAll directory)
   SvgInvalid message -> failure input message
   where
-    run load emit =
+    loadThenWrite load emit =
       try @IOException load >>= \case
         Left problem -> fileFailure input problem
         Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])

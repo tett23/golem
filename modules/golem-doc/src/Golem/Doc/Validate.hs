@@ -244,16 +244,18 @@ inlineErrors fileSize allowed i =
     Kenten _ _ xs -> sub xs
     Color _ _ xs -> sub xs
     CharStyle _ _ xs -> sub xs
-    VariationGlyph _ base selector _ ->
-      ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
+    VariationGlyph _ base selector fallback ->
+      fallbackErrors fallback
+        <> ["異体字セレクタの並びが不正です" | isSpace base || (base >= '\xD800' && base <= '\xDFFF') || isSelector base || not (isSelector selector)]
     DirectCid _ (numberSpan, number) (roleSpan, role) (collectionSpan, collection) fallback ->
       concatMap (spanErrors fileSize) [numberSpan, roleSpan, collectionSpan]
         <> ["CID は 1 から 65535 の範囲です" | number < 1 || number > 65535]
         <> ["CID のフォントの役割名が空です" | T.null (T.strip role)]
         <> ["CID の文字集合が不正です" | not (validCollection collection)]
         <> ["CID の本文は書記素クラスタ一つです" | length (graphemeClusters fallback) /= 1 || T.all isSpace fallback]
-    OpenTypeFeatures _ features _ xs ->
+    OpenTypeFeatures _ features fallback xs ->
       sub xs
+        <> fallbackErrors fallback
         <> concat [spanErrors fileSize at <> ["OpenType の機能が不正です" | isNothing (parseFeature feature)] | (at, feature) <- features]
         <> ["OpenType の機能と本文が必要です" | null features || null xs]
     FontAxes _ instanceName axes xs ->
@@ -303,6 +305,7 @@ inlineErrors fileSize allowed i =
       _ -> False
     sub :: [InlineF q] -> [Text]
     sub = concatMap (inlineErrors fileSize allowed)
+    fallbackErrors fallback = ["代替文字は空でない文字列でなければなりません" | maybe False (T.null . T.strip) fallback]
     {- the body of a footnote: one paragraph or more, of a sidenote: one
     paragraph; paragraphs without a paragraph style, their inlines checked
     as those of a note were (docs/adr/0263) -}

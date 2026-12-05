@@ -12,9 +12,9 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
@@ -98,7 +98,7 @@ entry l fid anchor title = TocEntry l Nothing [Text (mkSpan fid 0 1) title] anch
 
 htmlConfig :: HtmlConfig
 htmlConfig =
-  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Nothing
+  HtmlConfig "書名" "ja" False Nothing "kanji" Map.empty Map.empty Map.empty Map.empty Map.empty noFace noFace Map.empty False "default" Map.empty FigCaptionBelow FigCaptionStart (WidthLength 0) Nothing Nothing True Map.empty False "center" "space-between" "center" Nothing RubyAdjacentJukugo 0 0 Set.empty False Nothing (HtmlCode Nothing Nothing Nothing "0.5em" Nothing "0.25pt" False Nothing Nothing Nothing Nothing Map.empty) Map.empty arabic arabic True [] Map.empty Nothing Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Nothing False Nothing
 
 -- | A face that sets neither a font nor a size.
 noFace :: Face
@@ -388,7 +388,7 @@ tests =
             let sp = mkSpan fidA 1 2
                 body = VariationGlyph sp '葛' '\xE0100' (Just "木")
                 book = emptyBook {bookDocs = [Document fidA [Block sp Nothing Nothing (Paragraph Nothing [body])]]}
-                site = renderXhtml htmlConfig ft book
+                site = renderXhtml htmlConfig {hcEmbedFonts = False} ft book
                 out = root </> "book.epub"
             siteDiagnostics site @?= []
             writeEpub root out cfg0 ft book site

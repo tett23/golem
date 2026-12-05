@@ -113,7 +113,7 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Fonts (FontFile (..), fontFiles, fontFilesWithLicenses, fontLicenseKeyDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), paraStyleWith)
 import Golem.Project.Style.Resolve (tableRulesOf, tableStyleOf)
-import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
+import Golem.Project.Style.Types (CaptionPosition (..), CodeStyle (..), Composition (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), Grid (..), GridAlignment (..), HeadingStyle (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), ParaStyleDef (..), RubyStyleDef (..), SeparatorDef (..), Style (..), Swatch (..), UnicodeFontRule (ufFont), defaultListStyle, dimToSp, endnoteStyle, fontSideInstance, genericFamilyName, indexSectionHeadings, listBullets, paraStyle, parseDim, textBullets)
 import Golem.Svg qualified as Svg
 import Golem.Svg.Active (activeContent)
 import Golem.Syntax
@@ -372,11 +372,15 @@ build opts = withOutputLock (optRoot opts) $ do
   unless (optCheckOnly opts) $
     cleanFinderInfo (optRoot opts) ("." : "build" : selectedDirs)
   -- the PDF for print and the PDF for the screen of an earlier build (docs/adr/0326, root ADR 0431)
-  forM_ [TargetPdf, TargetPdfScreen] $ \t -> do
+  let staleCandidates = fromMaybe allTargets selectedTargets
+      staleEmbedding = any embeddingFailure (brDiagnostics result)
+  forM_ staleCandidates $ \t -> do
     let dir = optRoot opts </> targetOutputDir t
         wasWritten = any ((== dir) . takeDirectory) (brWritten result)
-        wasSelected = t `elem` fromMaybe [TargetPdf] selectedTargets
-    when (optProfile opts == Prod && not (optCheckOnly opts) && wasSelected && hasErrors (brDiagnostics result) && not wasWritten) $ do
+        selectedPdf = isPdfTarget t && t `elem` fromMaybe [TargetPdf] selectedTargets
+        cleanPdf = selectedPdf && optProfile opts == Prod && hasErrors (brDiagnostics result)
+        cleanEmbedding = t /= TargetText && staleEmbedding
+    when (not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) (cleanDir dir)
   pure result
@@ -474,7 +478,8 @@ buildCore inMemory opts0 = do
           (maybe [] bookFontFallbacks (evBook e))
           (\target -> maybe True (bookHasUnscopedFontText target) (evBook e))
           (nub (mapMaybe (targetEmbedding declared) targets))
-      let (styleFor, fontErrorsFor) = (fst . planFor, snd . planFor)
+      let styleFor = fst . planFor
+          fontErrorsFor = snd . planFor
           planFor t = fromMaybe (evStyle e, []) (targetEmbedding declared t >>= (`Map.lookup` plans))
       perTarget <- forM targets $ \t -> do
         let selected = fileStyle {stFonts = stFonts (styleFor t)}
@@ -483,7 +488,8 @@ buildCore inMemory opts0 = do
           Just "pdf" | null denied -> pdfFontDiagnostics (optFiles opts) diagFid [(r, presentFonts fr) | (r, fr) <- pdfFontRoles selected locals]
           Just mode | mode `elem` ["html", "epub"], null denied -> fontClashDiagnostics (optFiles opts) diagFid selected missing
           _ -> pure []
-        let files = if null denied then targetFileDiagnostics diagFid declared selected locals missing fontDiags t else denied
+        let outside = outsideStyleFileDiagnostics diagFid (evStyle e) missing
+            files = outside <> if null denied then targetFileDiagnostics diagFid declared selected locals missing fontDiags t else denied
             ds = files <> [d | isPdfTarget t, d <- fontDiags]
         pure (t, map (adjustForProfile (optProfile opts)) ds)
       let fileDiags = nub (concatMap snd perTarget)
@@ -542,7 +548,7 @@ buildCore inMemory opts0 = do
               | optCheckOnly opts,
                 any (`elem` targets) [TargetHtml, TargetEpub],
                 not (hasErrors (finish evDiags)),
-                bookHasInline isWebFontControl book -> do
+                bookHasInline isWebFontControl book || any (hasWebAxisDefaults . styleFor) targets -> do
                   reports <- forM [t | t <- writable, t `elem` [TargetHtml, TargetEpub]] $ \t -> do
                     let embed = isJust (targetEmbedding declared t)
                         current = e {evStyle = styleFor t}
@@ -1002,7 +1008,7 @@ with a file (G08007, golem-driver ADR 0016).
 -}
 targetFileDiagnostics :: FileId -> Targets -> Style -> [LocalStyles] -> Map FilePath PathError -> [Diagnostic] -> Target -> [Diagnostic]
 targetFileDiagnostics fid declared style locals missing clashes target =
-  outside <> case target of
+  case target of
     TargetPdf ->
       bodyFontDiagnostics fid style
         <> report "G08002" Error "フォントのファイルがありません" (pdfFontPaths style locals)
@@ -1015,12 +1021,6 @@ targetFileDiagnostics fid declared style locals missing clashes target =
     TargetEpub -> siteFonts (tgEpubFonts declared)
     TargetText -> []
   where
-    outside =
-      [ diagnostic "G03279" Error (mkSpan fid 0 0) (T.pack (pathErrorMessage err <> ": " <> p))
-      | p <- styleFilePaths style,
-        Just err <- [Map.lookup p missing],
-        err /= Missing
-      ]
     siteFonts = \case
       WebFontsEmbed ->
         report "G03010" Warning "フォントのファイルがないので、HTML と EPUB に同梱しません" (map snd (fontFiles style))
@@ -1034,6 +1034,14 @@ targetFileDiagnostics fid declared style locals missing clashes target =
       | p <- nub paths,
         Map.lookup p missing == Just Missing
       ]
+
+outsideStyleFileDiagnostics :: FileId -> Style -> Map FilePath PathError -> [Diagnostic]
+outsideStyleFileDiagnostics fid style missing =
+  [ diagnostic "G03279" Error (mkSpan fid 0 0) (T.pack (pathErrorMessage err <> ": " <> p))
+  | p <- styleFilePaths style,
+    Just err <- [Map.lookup p missing],
+    err /= Missing
+  ]
 
 -- | The roles that the PDF uses, with their files (Golem ADR 0358).
 pdfFontRoles :: Style -> [LocalStyles] -> [(Text, FontRole)]
@@ -1188,14 +1196,23 @@ webConfig opts e fid missing book bib embed = do
 
 webAxisResolver :: BuildOptions -> FileId -> [(Text, FontRole)] -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
 webAxisResolver opts fid roles book needsEmbed
-  | not (bookHasInline isFontAxes book) = pure (const Nothing)
+  | not (bookHasInline isFontAxes book || needsEmbed && any (hasAxisDefaults . snd) roles) = pure (const Nothing)
   | otherwise = do
       embedded <- if needsEmbed then Just <$> webInlineFontAxes (optFiles opts) fid roles else pure Nothing
       pure (\embed -> Just (select embedded embed))
   where
-    select embedded embed role latin scope =
-      (if embed then (\resolve -> resolve role latin scope) =<< embedded else Nothing)
-        <|> generic role latin scope
+    select embedded embed role latin scope
+      | null scope && not (embed && roleHasDefaults role latin) = Nothing
+      | otherwise =
+          (if embed then (\resolve -> resolve role latin scope) =<< embedded else Nothing)
+            <|> generic role latin scope
+    roleHasDefaults role latin = fromMaybe False $ do
+      (side, face) <- available role latin <|> available role (not latin) <|> available "body" latin <|> available "body" (not latin)
+      pure (sideHasAxisDefaults side face)
+    available role latin = do
+      face <- lookup role roles
+      _ <- if latin then frLatin face else frJa face
+      pure (latin, face)
     generic _ _ scope =
       Just
         ( "",
@@ -1203,6 +1220,17 @@ webAxisResolver opts fid roles book needsEmbed
             [] -> Right (Map.toAscList (Map.fromList [(tag, fromRational v) | (_, axes) <- scope, (_, tag, v) <- axes]))
             (at, name) : _ -> Left [diagnostic "G08110" Error at ("閲覧環境で選ばれるフォントの名前付きインスタンスを解決できません: " <> name)]
         )
+
+hasWebAxisDefaults :: Style -> Bool
+hasWebAxisDefaults = any hasAxisDefaults . Map.elems . stFonts
+
+hasAxisDefaults :: FontRole -> Bool
+hasAxisDefaults fr = sideHasAxisDefaults False fr || sideHasAxisDefaults True fr
+
+sideHasAxisDefaults :: Bool -> FontRole -> Bool
+sideHasAxisDefaults latin fr =
+  let (name, axes) = fontSideInstance latin fr
+   in isJust name || not (null axes)
 
 {- | The configuration of the HTML of a book from its style.toml and the
 styles of its files: @dev@ for the profile dev, @embed@ for fonts =
@@ -1227,6 +1255,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcFontRoleFeatures = Map.map (map (\f -> (ftTag f, ftValue f)) . frFeatures) (stFonts style),
       hcInlineFontAxes = resolver,
       hcInlineGlyphSupport = Nothing,
+      hcApplyFontDefaults = embed && hasWebAxisDefaults style,
       hcFontFallbacks = (\selection -> (fesTarget selection, fesScopeRoles selection)) <$> stFontEmbeddingSelection style,
       -- the resolved styles (docs/adr ADR 0005)
       hcCharStyles = htmlCharStyles style,

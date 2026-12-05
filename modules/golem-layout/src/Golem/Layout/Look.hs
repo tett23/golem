@@ -25,6 +25,7 @@ module Golem.Layout.Look
   )
 where
 
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR (RubyOptions, defaultRubyOptions)
 import Golem.Length (Sp (..))
@@ -179,7 +180,7 @@ data Look = Look
     -- | Outer to inner variable-font coordinates (root ADR 0582).
     lkAxisSettings :: ![AxisSetting],
     -- | Scoped embedding fallback and the chosen Japanese and Latin roles.
-    lkEmbeddingScope :: !(Maybe (Text, Maybe Text, Maybe Text)),
+    lkEmbeddingScope :: !(Maybe (Map.Map (Text, Bool) Text)),
     -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
     lkInlineGlyph :: !(Maybe InlineGlyph),
     -- | normal, superscript or subscript (docs/adr/0269)
