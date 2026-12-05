@@ -20,7 +20,7 @@ import Control.Monad.State.Strict
 import Data.Bifunctor qualified as Bi
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Either (rights)
 import Data.List (partition, tails)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -107,6 +107,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
       fileStyle = withLocalStyles (ctxStyle ctx0) local
       -- meta and vars, which every file reads without @import (docs/adr/0185)
       (static, staticArityErrors) = staticCommandChecks ctx file
+      (staticBlankDiags, staticCommands) = partition ((`elem` map DiagnosticCode ["G02094", "G02254"]) . diagCode) static
       st0 = (fileState ctx file) {stDiags = settingDiags <> styleDiags <> exceptionDiags, stStaticArityErrors = staticArityErrors}
       (bsEval, st) = length static `seq` runState (nextStyled ctx fileStyle blocks) st0
       (bsCollapsed, blankDiags) = collapseBlankLines (stBlankCounts st) bsEval
@@ -116,7 +117,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
       (bs0, endDiags) = namedNotes EndKind (stEndnoteRefs st) (stEndnoteDefs st) bsNotes
       noteDiags = footDiags <> endDiags
       (bs, nestedDiags) = nestedBreaks bs0
-      breakDiags = blankDiags <> nestedDiags <> conflictingBreaks bs
+      breakDiags = reconcileStatic staticBlankDiags blankDiags <> nestedDiags <> conflictingBreaks bs
       doc0 = Document fid bs
       (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
         Left ds -> (doc0, ds)
@@ -133,7 +134,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
         { erDocument = styled,
           erExports = stVars st,
           erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-          erDiagnostics = reconcileStatic static (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
+          erDiagnostics = reconcileStatic staticCommands (stDiags st) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> kernDiagnostics styled,
           erSource = ctxSource ctx,
           erStyles = local,
           erNumberSites = stNumberSites st,
@@ -189,7 +190,8 @@ staticCommandDiagnostics ctx file =
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
   let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
-   in (filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked), stStaticArityErrors checked)
+      commands = filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked)
+   in (commands <> writtenBlankLineDiagnostics staticCtx file, stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
@@ -1586,6 +1588,69 @@ blankLineCount ctx sp args body
     usage = "@blank-line の引数は 0 以上の整数を一つだけ書きます"
     bad m = err "G02092" sp m >> pure Nothing
 
+data WrittenBlankUnit
+  = WrittenBlank !SrcSpan !Integer
+  | WrittenBoundary
+  | UnknownBoundary
+
+{- | Check a run whose written commands determine the necessary parts of
+the IR. An uncertain boundary can leave zero lines in a larger run.
+-}
+writtenBlankLineDiagnostics :: EvalContext -> A.File -> [Diagnostic]
+writtenBlankLineDiagnostics ctx file =
+  let (_, blocks) = fileHeader (A.fileBlocks file)
+   in checkRuns True (concatMap writtenBlock (paragraphBlocks (ctxSource ctx) blocks))
+  where
+    overrides = fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) file
+    initialState = fileState ctx file
+    writtenBlock node = case A.locValue node of
+      A.Attributed commands target
+        | Just members <- traverse writtenCommand commands ->
+            concat members <> maybe [] writtenBlock target
+      A.Paragraph inlines | any hasText inlines -> [WrittenBoundary]
+      A.Heading {} -> [WrittenBoundary]
+      A.Separator {} -> [WrittenBoundary]
+      _ -> fromMaybe [UnknownBoundary] (writtenCommand node)
+    hasText (A.Located _ (A.Text t)) = T.any (not . isSpace) t
+    hasText _ = False
+    writtenCommand (A.Located sp (A.BlockCommand (A.Located nsp name) args []))
+      | callsBuiltin overrides BlockSpace name (spanStart nsp),
+        Map.notMember name (phBlocks (ctxPlugins ctx)) =
+          case name of
+            "blank-line" -> Just [if all literal args then writtenCount sp args else UnknownBoundary]
+            "no-page-break" -> Just []
+            "need-lines" -> Just []
+            "page-lines" -> Just []
+            _ -> Nothing
+    writtenCommand _ = Nothing
+    literal (A.Located _ (A.Positional v)) = isJust (nameArg v)
+    literal _ = False
+    writtenCount sp args = case evalState (blankLineCount ctx sp args []) initialState of
+      Just (_, n) -> WrittenBlank sp n
+      Nothing -> UnknownBoundary
+    checkRuns leftKnown units =
+      let (run, rest) = span isWrittenBlank units
+          positives = [sp | WrittenBlank sp n <- run, n > 0]
+          rightKnown = case rest of
+            UnknownBoundary : _ -> False
+            _ -> True
+          findings = case run of
+            WrittenBlank sp _ : _ | leftKnown, rightKnown, null positives -> [zeroBlankLineInfo sp]
+            _ -> map blankLineNotice (drop 1 positives)
+       in findings <> case rest of
+            [] -> []
+            boundary : more -> checkRuns (known boundary) more
+    isWrittenBlank (WrittenBlank _ _) = True
+    isWrittenBlank _ = False
+    known WrittenBoundary = True
+    known _ = False
+
+blankLineNotice :: SrcSpan -> Diagnostic
+blankLineNotice sp = notice "G02094" sp "続けて書いた @blank-line は @blank-line <N> にまとめて書けます"
+
+zeroBlankLineInfo :: SrcSpan -> Diagnostic
+zeroBlankLineInfo sp = infoDiagnostic "G02254" sp "行アキは 0 行です"
+
 {- | A run of @blank-line commands becomes one IR block (Golem ADR 0345).
 Page controls keep their order without dividing the run.
 -}
@@ -1612,11 +1677,9 @@ collapseBlankLines counts = go
           total = sum [n | (_, n) <- values]
           over = firstOverflow 0 values
           notices =
-            [ notice "G02094" (blockSpan b) "続けて書いた @blank-line は @blank-line <N> にまとめて書けます"
-            | b <- drop 1 positives
-            ]
+            map (blankLineNotice . blockSpan) (drop 1 positives)
           infoDiags = case (blanks, positives) of
-            ((b, _) : _, []) -> [infoDiagnostic "G02254" (blockSpan b) "行アキは 0 行です"]
+            ((b, _) : _, []) -> [zeroBlankLineInfo (blockSpan b)]
             _ -> []
           errorDiags = case over of
             Just b -> [diagnostic "G02091" Error (maybe (blockSpan b) fst (Map.lookup (blockSpan b) counts)) outOfInt64Message]
