@@ -12704,9 +12704,12 @@ diagnostic のファイルのパスは、今のフォルダが根とは限らな
 並列にしても、出力のバイト列はプロセッサの数によらない（[docs/adr/0002](adr/0002-determinism.md)）。
 spark は純粋な値の計算を別の capability に委ねるだけなので、結果は逐次に計算したものと同じである。
 
-実行ファイルは、`-threaded` と `-with-rtsopts=-N -A64m` でリンクし、`-rtsopts` は付けない。
+ネイティブの実行ファイルは `-threaded` でリンクし、起動時にコマンドから RTS の既定値を選ぶ。
+`lsp`、`check`、`--version` は `-N2 -A64m` で起動する。
+利用できる論理 CPU が一つと分かる場合は `-N1 -A64m` で起動する。
+ほかのコマンドは `-N -A64m` で起動する（[root ADR 0590](adr/0590-select-rts-capabilities-before-cli-startup.md)）。
 `-A64m` は、capability ごとの割り当て領域（nursery）を 64 MB にして、世代 0 の GC の回数を減らす（[docs/adr/0249](adr/0249-link-golem-with-a-64-mb-allocation-area.md)）。
-`-rtsopts` がないので、利用者は GC の設定を変えられない。
+GC の設定の変更を許可する `-rtsopts` は付けない。
 `+RTS -A4m -RTS` のような指定は、「Most RTS options are disabled」で終了コード 1 になる。
 
 ただし、capability の数だけは変えられる。

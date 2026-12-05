@@ -31,6 +31,11 @@ executable golem
   -- 64 MB for each capability, so that the collections of the youngest
   -- generation are few (docs/adr/0249). No -rtsopts (docs/adr/0050).
   ghc-options: -threaded "-with-rtsopts=-N -A64m" -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  -- The native entry point picks the RTS profile before Haskell runs
+  -- (root ADR 0590). The Wasm executable keeps GHC's entry point.
+  if !arch(wasm32)
+    c-sources: cbits/startup.c
+    ghc-options: -no-hs-main
   default-extensions: DerivingStrategies LambdaCase OverloadedStrings
   build-depends:
     , base                  >=4.20 && <4.21
