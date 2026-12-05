@@ -42,7 +42,7 @@
 
 行頭の記号で、そのまとまり（ブロック）の種類が決まります。
 ブロックどうしは空行で区切ります。
-ただし、独立した行の [code: ---] と [code: @separator 名前] の前後には空行が要りません。
+ただし、独立した行の [code: ---] と [code: @separator :scene] の前後には空行が要りません。
 
 = [strong: 段落]
   記号で始まらない行のまとまりです。
@@ -171,8 +171,8 @@
   - [code: width]：図版の行の方向の長さ（横組みでは幅、縦組みでは高さ）です。[code: 12zw]、[code: 40mm] のような寸法か、[code: 50%] のような行長に対する割合で書きます。[code: wrap] を書くときは省けません。回り込ませない図版では省け、省けば行長になります。
   - [code: rotate]：[code: true] を書くと、図版とキャプションを一緒に 90 度回し、一ページに置きます。省けば [code: false] です。PDF でだけ有効で、[code: wrap] とは一緒に書けません。
   - [code: outline]：[code: style.toml] の [code: \[outlines\]] の輪郭の名前です。本文を、四角でなく、その輪郭に沿って回り込ませます。[code: wrap] と一緒に書きます。PDF でだけ有効です。
-  - [code: caption-position]：キャプションを置く側です。[code: above]（画像の前）、[code: below]（画像の後）、[code: side]（画像の横）のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: below] です。
-  - [code: caption-align]：キャプションの行の揃えです。[code: start]、[code: center]、[code: end] のどれかで、省けば [code: \[figures\]] の値、それも無ければ [code: start] です。
+  - [code: caption-position]：画像の前は [code: FigureCaptionPosition.Above]、画像の後は [code: FigureCaptionPosition.Below]、画像の横は [code: FigureCaptionPosition.Side] です。省けば [code: \[figures\]] の値を使い、それも無ければ画像の後に置きます。
+  - [code: caption-align]：キャプションの行を始め、中央、終わりに揃えるには、順に [code: FigureCaptionAlign.Start]、[code: FigureCaptionAlign.Center]、[code: FigureCaptionAlign.End] を指定します。省けば [code: \[figures\]] の値を使い、それも無ければ始めに揃えます。
   - [code: split]：画像を行の送りの方向に等分する数です。2 以上の整数で書き、部分を順に段やページに置きます。PDF でだけ有効で、[code: wrap]、[code: rotate]、[code: spread]、[code: extent] とは一緒に書けません。
   - [code: extent]：[code: trim] か [code: bleed] を書くと、図版を本文の無い一ページに置き、ページの仕上がりか塗り足しまでを覆います。PDF でだけ有効です。
   - [code: spread]：[code: true] を書くと、図版を見開きの二ページに置き、二ページを覆います。省けば [code: false] です。PDF でだけ有効です。[code: extent] と [code: spread] は、[code: wrap]、[code: rotate]、[code: width] とは一緒に書けません。
@@ -230,7 +230,7 @@
   [code: d] は必須で、[code: unit] の既定は [code: mm]、[code: x-from] の既定は [code: left] です。
   前の行の [code: @style] に、[code: \[line-styles\]] の線のスタイルの名前を書きます。[code: @style] が無ければ何も描かず、警告（G02322）を出します。
   PDF では、[code: @frame] と同じく直前の段落の最後の行があるページに引きます。HTML と EPUB とプレーンテキストには何も書きません。
-= [strong: [code: @master 名前]]
+= [strong: [code: @master :special]]
   それより後に最初の行を置くページから、[code: style.toml] の [code: \[masters.名前\]] のマスターページを使います（付録C）。
   ページは分けません。書いたページから変えるときは、前に [code: @page-break] を書きます。
   そのファイルの終わりまで適用され、次のファイルには及びません。
@@ -241,14 +241,14 @@
   行数は 0 以上の整数です。0 だけなら行アキを作らず、情報（G02254）を出します。
   PDF でページ（段）の先頭に来た行アキは捨てられます。
   リストの項目や図版のキャプションの中には書けません。
-= [strong: [code: ---]]、[strong: [code: @separator 名前]]
-  独立した行の [code: ---] は、名前が [code: default] の区切りです。別の名前は [code: @separator 名前] で選びます。
+= [strong: [code: ---]]、[strong: [code: @separator :scene]]
+  独立した行の [code: ---] は、名前が [code: default] の区切りです。別の名前は [code: @separator :scene] で選びます。
   見た目は [code: style.toml] の [code: \[separators.名前\]] で決めます（付録C）。定義のない [code: default] は一行アキです。
   原稿の文字として三つのハイフンを書くときは [code: \---] とします。
   区切りは文書の最上位に置き、リストの項目やキャプション、[code: @style] の本体には書けません。
 = [strong: [code: @page-break]]
   次のページから続けます（改ページ）。
-  [code: @page-break recto] は次の奇数ページから（改丁）、[code: @page-break verso] は次の偶数ページから続けます。
+  [code: @page-break BreakKind.BreakRecto] は次の奇数ページから（改丁）、[code: @page-break BreakKind.BreakVerso] は次の偶数ページから続けます。
   リストの項目や図版のキャプションの中には書けません。
 = [strong: [code: @column-break]]
   段組みの版面で、次の段から続けます（改段）。
@@ -290,8 +290,8 @@
 
 ```
 @manifest paragraph-separator=line
-@style-def paragraph letter based-on=body indent=2zw
-@style-def regex body pattern="\\d+" style=bold
+@style-def paragraph :letter based-on=:body indent=2zw
+@style-def regex :body pattern="\\d+" style=:bold
 @hyphenation-exceptions en ta-ble pro-ject
 ```
 
@@ -431,16 +431,16 @@
 = [strong: [code: ##数##]]
   [code: \[number-text 数\]] と同じです。
   [code: ##] と [code: ##] のあいだには算用数字を書き、小数点を一つだけ使えます。
-  [code: ##0.10:tcy##] は [code: \[number-text 0.10 style=tcy\]] と同じです。
+  [code: ##0.10:tcy##] は [code: \[number-text 0.10 style=NumberStyle.TateChuYoko\]] と同じです。
   [code: \[code: ...\]] の中では、書いたとおりの文字になります。
 = [strong: [code: \[number-text 数\]]]
   書き方を決めていない数です。
   横組みでは算用数字に、縦組みでは [code: style=] か [code: style.toml] の [code: \[numbers\]] で選んだ表記になります。
-  [code: style=] には [code: kanji]（十）、[code: kanji-digits]（一〇）、[code: tcy]（縦中横の 10）を書けます。
+  [code: style=] には [code: NumberStyle.Kanji]（十）、[code: NumberStyle.KanjiDigits]（一〇）、[code: NumberStyle.TateChuYoko]（縦中横の 10）を書けます。
   自然数、整数、有理数を渡せます。
   [code: 0.10] と [code: 0.1] は同じ値と「0.1」の表記になり、文字列は数値に変換しません。
   整数でない値は、有限小数は正確に、循環小数は有効数字 17 桁に丸めて、算用数字で出します。
-  [code: style=tcy] では、正規化した表記全体を縦中横にします。
+  [code: style=NumberStyle.TateChuYoko] では、正規化した表記全体を縦中横にします。
   [code: \[number-text -3\]] のように、負の数も書けます。
 = [strong: [code: \[note: 注の本文\]]]
   脚注です。

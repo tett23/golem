@@ -96,7 +96,7 @@ paragraph-separator = "blank-line"
 通常の改行は段落の区切りなので、段落の途中で折り返すためには使えません。
 
 段落の区切りは、段落スタイルを付ける前に決まります。
-[code: @style verse] や [code: line-breaks=keep] を指定しても、[code: "line"] の通常の改行は別の段落になります。
+[code: @style :verse] や [code: line-breaks=keep] を指定しても、[code: "line"] の通常の改行は別の段落になります。
 段落を分けずに行を改めるには、行末に [code: \\] を書きます。
 [code: @style] や [code: @lang] の暗黙の本体は直後の一ブロックだけです。
 複数の段落やブロックを渡すときは、[code: :::] で囲みます。
