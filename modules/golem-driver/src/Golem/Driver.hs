@@ -627,7 +627,7 @@ staticBookDiagnostics selected project style styleSource overrides
       ((_, fid), _) : _ -> Just (Document fid (map separatorBlock (fst (collapseBlankLines Map.empty (map snd members)))))
       [] -> Nothing
     separatorBlock b = case blockBody b of
-      Separator name | Just (SeparatorBlank n) <- separatorDef name -> b {blockBody = BlankLines n}
+      Separator name | Just (SeparatorBlank n) <- separatorDef name -> b {blockBody = BlankLines (fromIntegral n)}
       _ -> b
     blankBlock (A.Located sp (A.BlockCommand (A.Located nsp name) args []))
       | builtin BlockSpace name nsp =
