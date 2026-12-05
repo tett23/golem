@@ -1,6 +1,6 @@
 # ADR 0582: インライン命令で字形とフォントの機能を指定する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
