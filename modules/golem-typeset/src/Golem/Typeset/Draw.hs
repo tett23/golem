@@ -1077,7 +1077,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
                     paths = [(r, m, path) | (r, m, OutlinePath path) <- loaded]
                     (marks, boxes) = unzip [drawOutline r m path | (r, m, path) <- paths]
                     bounds = foldl1 unionRect boxes
-                 in (OutlinedGlyph, [P.OutlineCluster bounds t (concat marks)])
+                 in (OutlinedGlyph, [P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concat marks)])
       classified = [(occ, fromMaybe (RegularGlyph, []) (outline occ)) | occ <- occurrences placed]
       segments = \case
         [] -> []
@@ -1140,13 +1140,16 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
 
 -- | The glyph matrix is the text matrix of the original mark, followed
 -- by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
-outlineGlyph :: LoadedFonts -> Look -> (P.FontRef, Int, Text, ClusterPart) -> P.Mark -> Maybe ([P.Mark], RunGlyph)
-outlineGlyph fonts look (r@(P.FontRef k), g, t, part) original = do
+outlineDirection :: Bool -> P.OutlineDirection
+outlineDirection vertical = if vertical then P.OutlineVertical else P.OutlineHorizontal
+
+outlineGlyph :: LoadedFonts -> Bool -> Look -> (P.FontRef, Int, Text, ClusterPart) -> P.Mark -> Maybe ([P.Mark], RunGlyph)
+outlineGlyph fonts vertical look (r@(P.FontRef k), g, t, part) original = do
   sp <- lkOutline look
   case lfGlyphOutline fonts (k `div` 2) g of
     OutlinePath contour ->
       let (ms, bounds) = drawOutline r original contour
-       in pure ([P.OutlineCluster bounds t ms], (r, g, t, part, OutlinedGlyph))
+       in pure ([P.OutlineCluster (outlineDirection vertical) bounds t ms], (r, g, t, part, OutlinedGlyph))
     OutlineUnconvertible kind -> pure ([original], (r, g, t, part, UnsupportedOutline sp kind))
     OutlineReadFailure -> pure ([original], (r, g, t, part, FailedOutline sp))
 
@@ -1266,7 +1269,7 @@ dashesAt env look v (bx, by) txt =
               _ -> Nothing
             raw = P.TransformedGlyphRun r size stroke [drawnAt]
             bounds = inkBounds size stroke (v && not turned) matrix origin <$> lfInkBox fonts ix gl
-         in case outlineGlyph fonts look (r, gl, t, part) raw of
+         in case outlineGlyph fonts v look (r, gl, t, part) raw of
               Just (ms, u@(_, _, _, _, OutlinedGlyph)) -> Left (ms, [u])
               Just (_, u) -> Right (r, replacement, drawnAt, u, bounds)
               Nothing -> Right (r, replacement, drawnAt, (r, gl, t, part, RegularGlyph), bounds)
@@ -1325,7 +1328,7 @@ flatAt env look (bx, by) txt =
             withText ms =
               let visible = maybe ms (\text -> [P.ActualText text ms]) replacement
                in if deConcealment env then [P.ConcealableGlyphs bounds [(r, gl, t)] visible] else visible
-         in case outlineGlyph fonts look (r, gl, t, part) run of
+         in case outlineGlyph fonts True look (r, gl, t, part) run of
               Just (ms, u@(_, _, _, _, OutlinedGlyph)) -> (ms, [u])
               Just (ms, u) -> (withText ms, [u])
               Nothing -> (withText [run], [(r, gl, t, part, RegularGlyph)])
@@ -1850,7 +1853,7 @@ drawLineAt env (x0, y0) sl =
                     [] -> w
                   r = if vertical then Rect (ox - Sp (unSp size `div` 2)) (oy - width) size (max 1 width) else Rect ox oy (max 1 width) size
                   lf = listToMaybe [leaf | (Box _ c, _) <- reverse (take i placed) <> drop (i + 1) placed, Just leaf <- [leafOf (bcLeaf c)]]
-               in (lkColor (lookBefore i), ([(lf, [P.OutlineCluster r (T.replicate count " ") []])], []))
+               in (lkColor (lookBefore i), ([(lf, [P.OutlineCluster (outlineDirection vertical) r (T.replicate count " ") []])], []))
         -- a word broken at the line end by the patterns or at a soft hyphen gets its hyphen (docs/adr ADR 0272)
         Penalty hw _ h
           | endsWithHyphen h && i == lastIx && hw > 0 ->
@@ -2840,7 +2843,7 @@ concealMarks rs@((firstRequest, _) :| _) position marks = do
     one m = case m of
       P.ConcealableGlyphs (Just r) _ _ -> bounded r m
       P.ConcealableGlyphs Nothing _ _ -> unknown
-      P.OutlineCluster r _ _ -> bounded r m
+      P.OutlineCluster _ r _ _ -> bounded r m
       P.Rule r -> bounded r m
       P.Disc x y d -> bounded (Rect (x - d) (y - d) (2 * d) (2 * d)) m
       P.Image _ r -> bounded r m
