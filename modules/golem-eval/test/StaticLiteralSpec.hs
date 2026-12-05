@@ -200,7 +200,11 @@ tests =
         runtimeCodes baseCtx bad @?= ["G02318"]
         map (spanStart . diagSpan) (staticFor baseCtx bad) @?= [0]
         staticCodes baseCtx (table "default") @?= []
-        runtimeCodes baseCtx (table "default") @?= [],
+        runtimeCodes baseCtx (table "default") @?= []
+        staticCodes baseCtx ("@style body\n" <> table "default") @?= []
+        runtimeCodes baseCtx ("@style body\n" <> table "default") @?= ["G02012"]
+        staticCodes baseCtx ("@style default\n" <> bad) @?= ["G02318"]
+        runtimeCodes baseCtx ("@style default\n" <> bad) @?= ["G02012", "G02318"],
       testCase "root ADR 0518 I2: a local paragraph style and a line style use different tables" $ do
         let local = "@style-def paragraph local\n\n@style local\nText.\n"
             path = "@style rule\n@path d=\"M 0 0 L 10 10\"\n"
