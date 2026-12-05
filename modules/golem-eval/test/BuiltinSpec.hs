@@ -9,14 +9,13 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Golem.Doc.IR (BlockBody (FrameBlock, Separator), ChannelDecl (ChannelDecl), ChannelOrder (OrderReading), blockBody, blockSpan)
 import Golem.Eval.Builtin
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), builtinInlineCommands, noPlugins)
 import Golem.Eval.Value (Value (VArray, VHash, VString))
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
 import Golem.Project.Style.Types (LineBreaks (JoinLines))
 import Golem.Syntax (FileId (..), diagMessage, diagSpan, mkSpan)
-import Support (baseCtx, diagCodeText, diagSite, evalSource, resultBlocks)
+import Support (baseCtx, diagCodeText, diagSite, evalSource, resultBlocks, staticCommandDiagnostics)
 import Test.Tasty
 import Test.Tasty.HUnit
 

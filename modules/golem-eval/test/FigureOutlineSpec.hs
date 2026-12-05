@@ -6,7 +6,6 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (Asset (..), EvalContext (..))
 import Golem.Parser (parseAst)
 import Golem.Project.PathData (Path (..))

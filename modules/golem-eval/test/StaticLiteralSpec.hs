@@ -7,7 +7,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (ChannelDecl (..), ChannelOrder (..))
 import Golem.Eval.Builtin (BuiltinInline (BCite))
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Value (Value (..))
@@ -34,7 +33,28 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: extra arguments cannot hide written swatch and character style names" $ do
+    [ testCase "root ADR 0519 I1, I2: a failing value does not hide reserved names and a misplaced setting" $ do
+        let src =
+              "[= missing]\n\n@set doc = 1 / 0\n\n@manifest paragraph-separator=line\n\n"
+                <> "@import common/values.gm * as meta\n\n@import common/values.gm { price as nil }\n"
+        staticCodes baseCtx src @?= ["G02023", "G02023", "G02049", "G02275"]
+        runtimeCodes baseCtx src @?= ["G02002", "G02023", "G02023", "G02049", "G02275"],
+      testCase "root ADR 0519 I1, I2: the file header accepts settings until the first unrelated command" $ do
+        let header = "@manifest paragraph-separator=line\n@style-def paragraph custom-verse based-on=body\n"
+            source = header <> "@label text\n@style-def paragraph other based-on=body\nText.\n"
+        staticCodes baseCtx source @?= ["G02049"]
+        runtimeCodes baseCtx source @?= ["G02049"],
+      testCase "root ADR 0519 I1, I2: a reserved content declaration and its nested misplaced setting are still checked" $ do
+        let source = "@set doc\n:::\n@manifest paragraph-separator=line\n\nText.\n:::\n"
+        staticCodes baseCtx source @?= ["G02023", "G02049"]
+        runtimeCodes baseCtx source @?= ["G02023", "G02049"],
+      testCase "root ADR 0519 I3: repeat declarations and undefined names still depend on evaluation" $ do
+        let redeclare = "@set x = 1 / 0\n\n@set x = 2\n\n[= x]\n"
+            failFirst = "[= missing + another]\n"
+        staticCodes baseCtx (redeclare <> failFirst) @?= []
+        runtimeCodes baseCtx redeclare @?= ["G02003"]
+        runtimeCodes baseCtx failFirst @?= ["G02002"],
+      testCase "root ADR 0518 I1, I3: extra arguments cannot hide written swatch and character style names" $ do
         let source = "[color missing extra: text][style \"missing\" *[0]: text]\n"
         staticCodes baseCtx source @?= ["G02017", "G02018"]
         runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02017", "G02018", "G02111"],
