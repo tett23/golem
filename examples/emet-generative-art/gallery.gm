@@ -270,10 +270,10 @@ GENERATIVE STUDIES / 21
 @style display
 Silver Thread 01
 
-@series.silver-thread-01 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-01 "Thin black threads bend and cross in a skewed loom."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.001 PT
+WARPED LOOM / PLACED STROKE 0.001 PT
 
 @page-break
 
@@ -283,10 +283,10 @@ GENERATIVE STUDIES / 22
 @style display
 Silver Thread 02
 
-@series.silver-thread-02 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-02 "Thin concentric black rings above three reference strokes that grow thicker from left to right."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.002 PT
+CONCENTRIC RINGS / REFERENCE STROKES 0.002, 0.2, 1 PT
 
 @page-break
 
@@ -296,10 +296,10 @@ GENERATIVE STUDIES / 23
 @style display
 Silver Thread 03
 
-@series.silver-thread-03 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-03 "Thin vertical and horizontal black rules make a square grid."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.003 PT
+ORTHOGONAL GRID / PLACED STROKE 0.003 PT
 
 @page-break
 
@@ -309,10 +309,10 @@ GENERATIVE STUDIES / 24
 @style display
 Silver Thread 04
 
-@series.silver-thread-04 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-04 "Two groups of thin black lines open in opposite directions."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.004 PT
+OPPOSED FANS / PLACED STROKE 0.004 PT
 
 @page-break
 
@@ -322,10 +322,10 @@ GENERATIVE STUDIES / 25
 @style display
 Silver Thread 05
 
-@series.silver-thread-05 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-05 "Thin black spokes radiate from a small clear center."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.005 PT
+RADIAL SPOKES / PLACED STROKE 0.005 PT
 
 @page-break
 
@@ -335,10 +335,10 @@ GENERATIVE STUDIES / 26
 @style display
 Silver Thread 06
 
-@series.silver-thread-06 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-06 "Thin black threads bend around an off-center crossing between alignment marks."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.006 PT
+OFFSET LOOM / PLACED STROKE 0.006 PT
 
 @page-break
 
@@ -348,10 +348,10 @@ GENERATIVE STUDIES / 27
 @style display
 Silver Thread 07
 
-@series.silver-thread-07 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-07 "Thin black rings drift down and right as their diameters increase."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.007 PT
+DRIFTING RINGS / PLACED STROKE 0.007 PT
 
 @page-break
 
@@ -361,10 +361,10 @@ GENERATIVE STUDIES / 28
 @style display
 Silver Thread 08
 
-@series.silver-thread-08 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-08 "Thin black rules cross in two fans with reversed endpoints."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.008 PT
+REVERSED GRID / PLACED STROKE 0.008 PT
 
 @page-break
 
@@ -374,10 +374,10 @@ GENERATIVE STUDIES / 29
 @style display
 Silver Thread 09
 
-@series.silver-thread-09 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-09 "Two groups of thin black lines open at right angles."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.009 PT
+QUARTER-TURN FANS / PLACED STROKE 0.009 PT
 
 @page-break
 
@@ -387,10 +387,10 @@ GENERATIVE STUDIES / 30
 @style display
 Silver Thread 10
 
-@series.silver-thread-10 "Extremely fine black curves cross a white field inside a heavier reference frame."
+@series.silver-thread-10 "Thin black curves sweep around a large opening like a corona."
 
 @style legend
-BLACK LINES / PLACED STROKE 0.010 PT
+SWEPT CORONA / PLACED STROKE 0.010 PT
 
 @page-break
 
@@ -400,10 +400,10 @@ GENERATIVE STUDIES / 31
 @style display
 Tidal Echo 01
 
-@series.tidal-echo-01 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-01 "Mostly green wave crests cross a dark plate horizontally."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+PARALLEL TIDE
 
 @page-break
 
@@ -413,10 +413,10 @@ GENERATIVE STUDIES / 32
 @style display
 Tidal Echo 02
 
-@series.tidal-echo-02 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-02 "Green and gold concentric ripples occupy a dark square."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+CONCENTRIC RIPPLES
 
 @page-break
 
@@ -426,10 +426,10 @@ GENERATIVE STUDIES / 33
 @style display
 Tidal Echo 03
 
-@series.tidal-echo-03 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-03 "Two groups of currents meet and cross across a dark field."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+OPPOSED CHANNELS
 
 @page-break
 
@@ -439,10 +439,10 @@ GENERATIVE STUDIES / 34
 @style display
 Tidal Echo 04
 
-@series.tidal-echo-04 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-04 "Fine curved currents spiral around a dark center."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+EDDY
 
 @page-break
 
@@ -452,10 +452,10 @@ GENERATIVE STUDIES / 35
 @style display
 Tidal Echo 05
 
-@series.tidal-echo-05 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-05 "Vertical green and gold curves bow sideways like a shoal."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+STANDING SHOAL
 
 @page-break
 
@@ -465,10 +465,10 @@ GENERATIVE STUDIES / 36
 @style display
 Tidal Echo 06
 
-@series.tidal-echo-06 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-06 "Rust and dark green wave crests rise and fall on a pale plate."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+RIVER PROFILE
 
 @page-break
 
@@ -478,10 +478,10 @@ GENERATIVE STUDIES / 37
 @style display
 Tidal Echo 07
 
-@series.tidal-echo-07 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-07 "Green and rust ripples drift diagonally across a pale plate."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+MOVING SOURCE
 
 @page-break
 
@@ -491,10 +491,10 @@ GENERATIVE STUDIES / 38
 @style display
 Tidal Echo 08
 
-@series.tidal-echo-08 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-08 "Green and rust currents funnel into a central passage."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+NARROW ESTUARY
 
 @page-break
 
@@ -504,10 +504,10 @@ GENERATIVE STUDIES / 39
 @style display
 Tidal Echo 09
 
-@series.tidal-echo-09 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-09 "Green and rust currents bend tightly around a pale center."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+TIGHT EDDY
 
 @page-break
 
@@ -517,10 +517,10 @@ GENERATIVE STUDIES / 40
 @style display
 Tidal Echo 10
 
-@series.tidal-echo-10 "Green and brass wave crests cross a dark field in parallel."
+@series.tidal-echo-10 "A shoal of green and rust curves tilts across a pale plate."
 
 @style legend
-WAVE REGISTER / 58 CURVES
+OBLIQUE SHOAL
 
 @page-break
 
@@ -530,10 +530,10 @@ GENERATIVE STUDIES / 41
 @style display
 Orbital Drift 01
 
-@series.orbital-drift-01 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-01 "Violet and copper ellipses orbit a single brass center."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+SINGLE SYSTEM
 
 @page-break
 
@@ -543,10 +543,10 @@ GENERATIVE STUDIES / 42
 @style display
 Orbital Drift 02
 
-@series.orbital-drift-02 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-02 "Two separate clusters have brass centers and interlacing ellipses."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+BINARY SYSTEM
 
 @page-break
 
@@ -556,10 +556,10 @@ GENERATIVE STUDIES / 43
 @style display
 Orbital Drift 03
 
-@series.orbital-drift-03 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-03 "Four small orbital clusters occupy the corners of a violet field."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+FOUR SYSTEMS
 
 @page-break
 
@@ -569,10 +569,10 @@ GENERATIVE STUDIES / 44
 @style display
 Orbital Drift 04
 
-@series.orbital-drift-04 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-04 "Violet and copper rings drift to the right as they grow."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+ECCENTRIC SHELLS
 
 @page-break
 
@@ -582,10 +582,10 @@ GENERATIVE STUDIES / 45
 @style display
 Orbital Drift 05
 
-@series.orbital-drift-05 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-05 "Individual small ring satellites trace an annulus around an open center."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+SATELLITE CHAIN
 
 @page-break
 
@@ -595,10 +595,10 @@ GENERATIVE STUDIES / 46
 @style display
 Orbital Drift 06
 
-@series.orbital-drift-06 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-06 "Ellipses rotate sharply around a brass center on a slate blue field."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+STEEP PRECESSION
 
 @page-break
 
@@ -608,10 +608,10 @@ GENERATIVE STUDIES / 47
 @style display
 Orbital Drift 07
 
-@series.orbital-drift-07 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-07 "A pair of tilted orbit clusters sits against a slate blue field."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+BINARY PRECESSION
 
 @page-break
 
@@ -621,10 +621,10 @@ GENERATIVE STUDIES / 48
 @style display
 Orbital Drift 08
 
-@series.orbital-drift-08 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-08 "Four clusters of steeply turning orbits surround an open center."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+CROSSED SYSTEMS
 
 @page-break
 
@@ -634,10 +634,10 @@ GENERATIVE STUDIES / 49
 @style display
 Orbital Drift 09
 
-@series.orbital-drift-09 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-09 "Rings expand downward and to the left across the blue field."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+REVERSE SHELLS
 
 @page-break
 
@@ -647,10 +647,10 @@ GENERATIVE STUDIES / 50
 @style display
 Orbital Drift 10
 
-@series.orbital-drift-10 "Violet and copper orbits turn around a small brass center."
+@series.orbital-drift-10 "Offset small ring satellites form an uneven chain on a slate blue field."
 
 @style legend
-ORBITAL REGISTER / 43 ORBITS
+WOBBLING CHAIN
 
 @page-break
 
@@ -660,10 +660,10 @@ GENERATIVE STUDIES / 51
 @style display
 Folded Light 01
 
-@series.folded-light-01 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-01 "Layers of clay and slate ribbons fan across a warm white plate."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+LAMINATED BANDS
 
 @page-break
 
@@ -673,10 +673,10 @@ GENERATIVE STUDIES / 52
 @style display
 Folded Light 02
 
-@series.folded-light-02 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-02 "Angular clay and slate panels form a repeated mosaic."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+FACETED PANELS
 
 @page-break
 
@@ -686,10 +686,10 @@ GENERATIVE STUDIES / 53
 @style display
 Folded Light 03
 
-@series.folded-light-03 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-03 "Successively smaller discs form offset layers inside a large disc."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+NESTED DISCS
 
 @page-break
 
@@ -699,10 +699,10 @@ GENERATIVE STUDIES / 54
 @style display
 Folded Light 04
 
-@series.folded-light-04 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-04 "Long zigzag ridges are stacked from top to bottom."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+SAWTOOTH RIDGES
 
 @page-break
 
@@ -712,10 +712,10 @@ GENERATIVE STUDIES / 55
 @style display
 Folded Light 05
 
-@series.folded-light-05 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-05 "Thin colored triangles turn clockwise around a central opening."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+CLOCKWISE BLADES
 
 @page-break
 
@@ -725,10 +725,10 @@ GENERATIVE STUDIES / 56
 @style display
 Folded Light 06
 
-@series.folded-light-06 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-06 "Rust and clay ribbons above two color bands. The upper band blends at the center; the lower band changes almost instantly."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+COMPRESSED LAMINAE / GRADIENT STOP GAPS 0.20 AND 0.0002
 
 @page-break
 
@@ -738,10 +738,10 @@ GENERATIVE STUDIES / 57
 @style display
 Folded Light 07
 
-@series.folded-light-07 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-07 "Angular panels in rust and clay form a mosaic on a warm ground."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+FACETED PANELS IN CLAY
 
 @page-break
 
@@ -751,10 +751,10 @@ GENERATIVE STUDIES / 58
 @style display
 Folded Light 08
 
-@series.folded-light-08 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-08 "Nested discs leave uneven rims. Below, two pairs of overlapping discs reverse which color is drawn on top."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+OFFSET DISCS / OPAQUE OVERLAPS IN REVERSE PAINT ORDER
 
 @page-break
 
@@ -764,10 +764,10 @@ GENERATIVE STUDIES / 59
 @style display
 Folded Light 09
 
-@series.folded-light-09 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-09 "Rust zigzag ridges form long valleys with inward bends."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+INWARD RIDGES
 
 @page-break
 
@@ -777,10 +777,10 @@ GENERATIVE STUDIES / 60
 @style display
 Folded Light 10
 
-@series.folded-light-10 "Clay and slate ribbons fan across a warm white field."
+@series.folded-light-10 "Rust colored triangles turn counterclockwise around a central opening."
 
 @style legend
-TONAL FOLDS / 32 CLOSED BANDS
+COUNTERCLOCKWISE BLADES
 
 @page-break
 
@@ -790,10 +790,10 @@ GENERATIVE STUDIES / 61
 @style display
 Woven Crossing 01
 
-@series.woven-crossing-01 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-01 "Indigo and orange strands bend through one dense crossing."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+CURVED CROSSING
 
 @page-break
 
@@ -803,10 +803,10 @@ GENERATIVE STUDIES / 62
 @style display
 Woven Crossing 02
 
-@series.woven-crossing-02 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-02 "Alternating colors make a square weave of straight lines."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+SQUARE WARP
 
 @page-break
 
@@ -816,10 +816,10 @@ GENERATIVE STUDIES / 63
 @style display
 Woven Crossing 03
 
-@series.woven-crossing-03 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-03 "Fine colored bundles curve together and spread at both ends."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+BRAID
 
 @page-break
 
@@ -829,10 +829,10 @@ GENERATIVE STUDIES / 64
 @style display
 Woven Crossing 04
 
-@series.woven-crossing-04 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-04 "Straight threads at three angles make a triangular mesh."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+TRIANGULAR MESH
 
 @page-break
 
@@ -842,10 +842,10 @@ GENERATIVE STUDIES / 65
 @style display
 Woven Crossing 05
 
-@series.woven-crossing-05 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-05 "Two sets of circular threads intersect across the plate."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+DOUBLE KNOT
 
 @page-break
 
@@ -855,10 +855,10 @@ GENERATIVE STUDIES / 66
 @style display
 Woven Crossing 06
 
-@series.woven-crossing-06 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-06 "Pale blue and orange strands weave across a dark field."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+NIGHT CROSSING
 
 @page-break
 
@@ -868,10 +868,10 @@ GENERATIVE STUDIES / 67
 @style display
 Woven Crossing 07
 
-@series.woven-crossing-07 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-07 "Blue rules cross orange diagonals above a dense field of alternating blue and orange strokes."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+DIAGONAL WARP / 360 STROKES AT APPROX. 0.40 PT PITCH
 
 @page-break
 
@@ -881,10 +881,10 @@ GENERATIVE STUDIES / 68
 @style display
 Woven Crossing 08
 
-@series.woven-crossing-08 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-08 "A band of blue and orange strands leans diagonally."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+OBLIQUE BRAID
 
 @page-break
 
@@ -894,10 +894,10 @@ GENERATIVE STUDIES / 69
 @style display
 Woven Crossing 09
 
-@series.woven-crossing-09 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-09 "A triangular mesh turns thirty degrees against a dark plate."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+ROTATED MESH
 
 @page-break
 
@@ -907,10 +907,10 @@ GENERATIVE STUDIES / 70
 @style display
 Woven Crossing 10
 
-@series.woven-crossing-10 "Indigo and orange threads cross at right angles and bend into a dense center."
+@series.woven-crossing-10 "Circular threads shift between two offset centers."
 
 @style legend
-WOVEN REGISTER / 72 THREADS
+OFFSET KNOT
 
 @page-break
 
@@ -920,10 +920,10 @@ GENERATIVE STUDIES / 71
 @style display
 Seed Rain 01
 
-@series.seed-rain-01 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-01 "Green and rust circles of varying sizes scatter freely across a pale field."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+FREE DISPERSAL
 
 @page-break
 
@@ -933,10 +933,10 @@ GENERATIVE STUDIES / 72
 @style display
 Seed Rain 02
 
-@series.seed-rain-02 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-02 "Four clouds of green and rust circles surround a clear gap."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+FOUR COLONIES
 
 @page-break
 
@@ -946,10 +946,10 @@ GENERATIVE STUDIES / 73
 @style display
 Seed Rain 03
 
-@series.seed-rain-03 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-03 "Green circles are spaced at nearly regular intervals in rows."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+REGULAR ROWS
 
 @page-break
 
@@ -959,10 +959,10 @@ GENERATIVE STUDIES / 74
 @style display
 Seed Rain 04
 
-@series.seed-rain-04 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-04 "Regularly spaced green circles follow bowed ranks."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+CURVED ROWS
 
 @page-break
 
@@ -972,10 +972,10 @@ GENERATIVE STUDIES / 75
 @style display
 Seed Rain 05
 
-@series.seed-rain-05 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-05 "Green circles open outward into an uneven fan."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+SEED FAN
 
 @page-break
 
@@ -985,10 +985,10 @@ GENERATIVE STUDIES / 76
 @style display
 Seed Rain 06
 
-@series.seed-rain-06 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-06 "Gold and rust diamonds of varying sizes scatter across a dark field."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+DISPERSED DIAMONDS
 
 @page-break
 
@@ -998,10 +998,10 @@ GENERATIVE STUDIES / 77
 @style display
 Seed Rain 07
 
-@series.seed-rain-07 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-07 "Four clouds of tiny gold diamonds surround a dark crossing."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+FOUR DIAMOND COLONIES
 
 @page-break
 
@@ -1011,10 +1011,10 @@ GENERATIVE STUDIES / 78
 @style display
 Seed Rain 08
 
-@series.seed-rain-08 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-08 "Gold diamonds sit on alternating offset rows."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+STAGGERED ROWS
 
 @page-break
 
@@ -1024,10 +1024,10 @@ GENERATIVE STUDIES / 79
 @style display
 Seed Rain 09
 
-@series.seed-rain-09 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-09 "Gold diamonds follow rows bent around the center."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+CURVED DIAMONDS
 
 @page-break
 
@@ -1037,10 +1037,10 @@ GENERATIVE STUDIES / 80
 @style display
 Seed Rain 10
 
-@series.seed-rain-10 "Small green and copper seeds scatter across a pale field."
+@series.seed-rain-10 "Gold diamonds broaden outward into an irregular fan over dark green."
 
 @style legend
-DISPERSAL PLOT / 212 MARKS
+DIAMOND FAN
 
 @page-break
 
@@ -1050,10 +1050,10 @@ GENERATIVE STUDIES / 81
 @style display
 Hinged Tiles 01
 
-@series.hinged-tiles-01 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-01 "Color rectangles turn independently on pins in six columns."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+HINGED GRID
 
 @page-break
 
@@ -1063,10 +1063,10 @@ GENERATIVE STUDIES / 82
 @style display
 Hinged Tiles 02
 
-@series.hinged-tiles-02 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-02 "Alternating rows of pinned tiles are offset."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+STAGGERED GRID
 
 @page-break
 
@@ -1076,10 +1076,10 @@ GENERATIVE STUDIES / 83
 @style display
 Hinged Tiles 03
 
-@series.hinged-tiles-03 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-03 "Pinned rectangles form three offset rings around an open center."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+HINGE WHEEL
 
 @page-break
 
@@ -1089,10 +1089,10 @@ GENERATIVE STUDIES / 84
 @style display
 Hinged Tiles 04
 
-@series.hinged-tiles-04 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-04 "Small and large rectangles alternate in a four-column grid."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+ALTERNATING SCALE
 
 @page-break
 
@@ -1102,10 +1102,10 @@ GENERATIVE STUDIES / 85
 @style display
 Hinged Tiles 05
 
-@series.hinged-tiles-05 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-05 "Pinned rectangles change size across each row."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+GRADED ARRAY
 
 @page-break
 
@@ -1115,10 +1115,10 @@ GENERATIVE STUDIES / 86
 @style display
 Hinged Tiles 06
 
-@series.hinged-tiles-06 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-06 "Pinned diamonds tilt in a six-column grid on a cream field."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+DIAMOND GRID
 
 @page-break
 
@@ -1128,10 +1128,10 @@ GENERATIVE STUDIES / 87
 @style display
 Hinged Tiles 07
 
-@series.hinged-tiles-07 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-07 "Rows of tilted diamonds alternate between left and right offsets."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+STAGGERED DIAMONDS
 
 @page-break
 
@@ -1141,10 +1141,10 @@ GENERATIVE STUDIES / 88
 @style display
 Hinged Tiles 08
 
-@series.hinged-tiles-08 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-08 "Indigo and rust diamonds form a tight ring around an open center."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+DIAMOND WHEEL
 
 @page-break
 
@@ -1154,10 +1154,10 @@ GENERATIVE STUDIES / 89
 @style display
 Hinged Tiles 09
 
-@series.hinged-tiles-09 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-09 "Small and large diamonds alternate on a cream plate."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+ALTERNATING DIAMOND SCALE
 
 @page-break
 
@@ -1167,10 +1167,10 @@ GENERATIVE STUDIES / 90
 @style display
 Hinged Tiles 10
 
-@series.hinged-tiles-10 "Pale blue and brass tiles tilt around black pins on a slate ground."
+@series.hinged-tiles-10 "Indigo diamonds grow toward the edge of each row."
 
 @style legend
-ROTATING LATTICE / 48 TILES
+GRADED DIAMONDS
 
 @page-break
 
@@ -1180,10 +1180,10 @@ GENERATIVE STUDIES / 91
 @style display
 Petal Compass 01
 
-@series.petal-compass-01 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-01 "Blue and gold outlined petals turn around one center."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+SINGLE BLOSSOM
 
 @page-break
 
@@ -1193,10 +1193,10 @@ GENERATIVE STUDIES / 92
 @style display
 Petal Compass 02
 
-@series.petal-compass-02 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-02 "Two small outlined flowers are placed side by side."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+DOUBLE BLOSSOM
 
 @page-break
 
@@ -1206,10 +1206,10 @@ GENERATIVE STUDIES / 93
 @style display
 Petal Compass 03
 
-@series.petal-compass-03 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-03 "Three outlined flowers form a triangular arrangement."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+THREE BLOSSOMS
 
 @page-break
 
@@ -1219,10 +1219,10 @@ GENERATIVE STUDIES / 94
 @style display
 Petal Compass 04
 
-@series.petal-compass-04 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-04 "Blue lines sweep around a common point without closing into rings."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+OPEN SPRAY
 
 @page-break
 
@@ -1232,10 +1232,10 @@ GENERATIVE STUDIES / 95
 @style display
 Petal Compass 05
 
-@series.petal-compass-05 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-05 "One large flower is surrounded by four small outlined flowers."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+FIVE BLOSSOMS
 
 @page-break
 
@@ -1245,10 +1245,10 @@ GENERATIVE STUDIES / 96
 @style display
 Petal Compass 06
 
-@series.petal-compass-06 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-06 "Blue and gold filled petals form a single dense blossom on a dark field."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+SOLID BLOSSOM
 
 @page-break
 
@@ -1258,10 +1258,10 @@ GENERATIVE STUDIES / 97
 @style display
 Petal Compass 07
 
-@series.petal-compass-07 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-07 "Two flowers in bright solid colors stand side by side."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+TWO SOLID BLOSSOMS
 
 @page-break
 
@@ -1271,10 +1271,10 @@ GENERATIVE STUDIES / 98
 @style display
 Petal Compass 08
 
-@series.petal-compass-08 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-08 "Three flowers with solid petals form a triangular arrangement."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+THREE SOLID BLOSSOMS
 
 @page-break
 
@@ -1284,10 +1284,10 @@ GENERATIVE STUDIES / 99
 @style display
 Petal Compass 09
 
-@series.petal-compass-09 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-09 "Gold and blue lines sweep through a rotated fan."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+TURNED SPRAY
 
 @page-break
 
@@ -1297,7 +1297,7 @@ GENERATIVE STUDIES / 100
 @style display
 Petal Compass 10
 
-@series.petal-compass-10 "Blue and brass petals radiate from the center of a green ring."
+@series.petal-compass-10 "A large solid flower is surrounded by four smaller flowers."
 
 @style legend
-RADIAL REGISTER / 36 PETALS
+FIVE SOLID BLOSSOMS

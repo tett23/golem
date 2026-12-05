@@ -278,3 +278,25 @@ stops = [
   { at = 0.5, color = "ink-54769b" },
   { at = 1, color = "ink-263a62" },
 ]
+
+[gradients.limit-soft-edge]
+kind = "linear"
+from = ["48pt", "0pt"]
+to = ["552pt", "0pt"]
+stops = [
+  { at = 0, color = "ink-212e45" },
+  { at = 0.40, color = "ink-212e45" },
+  { at = 0.60, color = "ink-f2c674" },
+  { at = 1, color = "ink-f2c674" },
+]
+
+[gradients.limit-sharp-edge]
+kind = "linear"
+from = ["48pt", "0pt"]
+to = ["552pt", "0pt"]
+stops = [
+  { at = 0, color = "ink-212e45" },
+  { at = 0.4999, color = "ink-212e45" },
+  { at = 0.5001, color = "ink-f2c674" },
+  { at = 1, color = "ink-f2c674" },
+]
