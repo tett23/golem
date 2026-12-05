@@ -36,6 +36,7 @@ library
     Golem.Emet.Generated
     Golem.Emet.Gm
     Golem.Emet.Highlight
+    Golem.Emet.Host
     Golem.Emet.IR
     Golem.Emet.Ide
     Golem.Emet.Lint
@@ -66,7 +67,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    ExportSpec FmtSpec GmFigureSpec IdeSpec LanguageSpec LintSpec RequirementSpec Support
+  other-modules:    ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec LanguageSpec LintSpec RequirementSpec Support
   build-depends:
     , base
     , bytestring

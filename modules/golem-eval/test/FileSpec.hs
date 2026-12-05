@@ -2189,7 +2189,14 @@ printingsTests :: TestTree
 printingsTests =
   testGroup
     "@printings (docs/adr ADR 0033)"
-    [ testCase "J1: G02076 follows the primary language subtag at every boundary" $ do
+    [ testCase "root ADR 0570 I5: bundled printings can select typed formatting output" $ do
+        let c = (printingsCtx "ja") {ctxStyle = printingsStyle "{edition}"}
+            choose sp defaults alternative = pure [Block sp Nothing Nothing (Paragraph Nothing [Text sp (T.pack (show (length defaults, fmap length alternative)))])]
+            bundled = c {ctxBuiltinPrintings = Just choose}
+        case run bundled "@printings\n" of
+          ([Paragraph _ [Text _ summary]], []) -> summary @?= "(3,Just 3)"
+          other -> assertFailure (show other),
+      testCase "J1: G02076 follows the primary language subtag at every boundary" $ do
         let cases = [("", False), ("j", False), ("ja", True), ("JA", True), ("ja-JP", True), ("ja-", True), ("jam", False), ("ja_JP", False), ("en", False), ("en-ja", False)]
             ok lang = "G02076" `notElem` snd (run (printingsCtx lang) "@printings\n")
         mapM_ (\(lang, expected) -> ok lang @?= expected) cases,

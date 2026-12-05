@@ -15,11 +15,16 @@ its constructor is hidden, and its value is the index of the expression.
 module Golem.Emet.IR
   ( Carried,
     emptyCarried,
+    emptyBundledCarried,
     Enc,
     runEnc,
+    runEncWith,
+    carryTable,
+    tableMaterialValue,
     encodeInlines,
     encodeBlocks,
     carriedDeferred,
+    validationCarried,
     decodeInlines,
     decodeBlocks,
   )
@@ -36,6 +41,7 @@ import Data.Text qualified as T
 import Data.Void (absurd)
 import Golem.Doc.IR
 import Golem.Emet.Eval (Result (..))
+import Golem.Emet.Host (TableMaterial (..))
 import Golem.Eval.Value (Value (..), numberOf)
 import Golem.Syntax
 import Numeric.Natural (Natural)
@@ -49,25 +55,49 @@ does not have, so a filter passes them through.
 -}
 data Hidden = Hidden !SrcSpan !(Maybe Text) !(Maybe Text) !Int !(Maybe Text, FigurePlacement, Maybe Text)
 
+data PendingNote = PendingFootnote | PendingEndnote
+  deriving stock (Eq)
+
 -- | What the nodes that came in carry, by their indexes.
 data Carried = Carried
   { cHidden :: !(Seq Hidden),
     cDeferred :: !(Seq DeferredExpr),
     -- | the overrides of the rubies that came in (root ADR 0379, 0511)
-    cRubyFormatting :: !(Seq RubyOptions)
+    cRubyFormatting :: !(Seq RubyOptions),
+    cPendingNotes :: !(Map.Map Natural PendingNote),
+    cTables :: !(Seq Table),
+    cBundled :: !Bool,
+    cCheckingBundled :: !Bool
   }
 
 emptyCarried :: Carried
-emptyCarried = Carried Seq.empty Seq.empty Seq.empty
+emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty False False
+
+emptyBundledCarried :: Carried
+emptyBundledCarried = emptyCarried {cBundled = True}
 
 -- | The deferred expressions that came in, which alone may go out.
 carriedDeferred :: Carried -> [DeferredExpr]
 carriedDeferred = toList . cDeferred
 
+{- | A validation-only view of bundled output. A driver-issued named note
+already has its number and source span, and its body is resolved later.
+A carried table was constructed by the driver, so the validator checks
+its placement without visiting each cell. The returned IR keeps both
+kinds of data unchanged.
+-}
+validationCarried :: Carried -> Maybe Carried
+validationCarried carried
+  | Map.null (cPendingNotes carried) && Seq.null (cTables carried) = Nothing
+  | otherwise = Just (carried {cCheckingBundled = True})
+
 type Enc = State Carried
 
 runEnc :: Enc a -> (a, Carried)
-runEnc m = runState m emptyCarried
+runEnc = runEncWith emptyCarried
+
+runEncWith :: Carried -> Enc a -> (a, Carried)
+runEncWith = flip runState
 
 -- | A node with the index of what it carries after its fields.
 node :: Text -> [Result] -> Hidden -> Enc Result
@@ -134,6 +164,17 @@ withRuby = \case
   Lang s l xs -> Lang s l (map withRuby xs)
   Resolved s k l xs -> Resolved s k l (map withRuby xs)
 
+encodeNote :: Text -> Maybe PendingNote -> SrcSpan -> Int -> Maybe Text -> [Block] -> Enc Result
+encodeNote name pending sp number label body = do
+  encoded <- encodeBlocks body
+  case pending of
+    Just kind | number > 0 && null body ->
+      modify' $ \carried ->
+        let index = fromIntegral (Seq.length (cHidden carried))
+         in carried {cPendingNotes = Map.insert index kind (cPendingNotes carried)}
+    _ -> pure ()
+  node name [encoded] (Hidden sp label Nothing number (Nothing, noPlacement, Nothing))
+
 encodeInline :: Inline -> Enc Result
 encodeInline = \case
   Text sp t -> at sp "Text" [str t]
@@ -162,9 +203,9 @@ encodeInline = \case
     modify' (\s -> s {cDeferred = cDeferred s Seq.|> e})
     at sp "Deferred" [con "Opaque" [nat j]]
   -- the label of a note is carried as that of a block (root ADR 0422)
-  Note sp n lbl bs -> encodeBlocks bs >>= \b -> node "Note" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
-  Sidenote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Sidenote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
-  Endnote sp n lbl bs -> encodeBlocks bs >>= \b -> node "Endnote" [b] (Hidden sp lbl Nothing n (Nothing, noPlacement, Nothing))
+  Note sp n lbl bs -> encodeNote "Note" (Just PendingFootnote) sp n lbl bs
+  Sidenote sp n lbl bs -> encodeNote "Sidenote" Nothing sp n lbl bs
+  Endnote sp n lbl bs -> encodeNote "Endnote" (Just PendingEndnote) sp n lbl bs
   -- the kind of a mark (docs/adr/0265)
   IndexMark sp (IndexEntry ts rs k) -> at sp "IndexMark" [RList (map str ts), RList (map str rs), indexKind k]
   -- the items of a citation (docs/adr/0266)
@@ -225,6 +266,34 @@ styleKeysR r = RList [con "StyleKey" [str k, value v] | (k, v) <- Map.toAscList 
       StyleWord w -> con "StyleWord" [str w]
       StyleString t -> con "StyleString" [str t]
 
+-- | Store a driver table once, keeping cells and style metadata intact.
+carryTable :: Table -> Enc TableMaterial
+carryTable table = state $ \carried ->
+  let tables = cTables carried
+   in (TableMaterial (Seq.length tables), carried {cTables = tables Seq.|> table})
+
+-- | The tag cannot be written as a constructor in Emet source.
+tableMaterialValue :: TableMaterial -> Result
+tableMaterialValue (TableMaterial index) = con "$tableMaterial" [nat index]
+
+encodeTable :: Table -> Enc Result
+encodeTable (Table al ws cap nonum st h rows _) = do
+  c <- maybeE encodeInlines cap
+  hs <- listE encodeInlines h
+  rs <- listE (listE encodeInlines) rows
+  pure (con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (str . styleRefName) st, hs, rs])
+  where
+    columnWidth = \case
+      ColumnAuto -> con "ColumnAuto" []
+      ColumnZw q -> con "ColumnZw" [RPrim (VRat q)]
+      w@(ColumnAbs _) -> con "ColumnAbs" [nat (fromMaybe 0 (columnAbsoluteSp w))]
+      ColumnPercent q -> con "ColumnPercent" [RPrim (VRat q)]
+    alignment = \case
+      AlignDefault -> con "AlignDefault" []
+      AlignLeft -> con "AlignLeft" []
+      AlignCenter -> con "AlignCenter" []
+      AlignRight -> con "AlignRight" []
+
 encodeBlocks :: [Block] -> Enc Result
 encodeBlocks = listE encodeBlock
 
@@ -241,15 +310,16 @@ encodeBlock (Block sp lbl blang body) = do
     BulletList items -> (\is -> ("BulletList", [is])) <$> listE item items
     OrderedList items -> (\is -> ("OrderedList", [is])) <$> listE item items
     DefList gs -> (\g -> ("DefList", [g])) <$> listE (\(DefGroup ts ds) -> (\a b -> con "DefGroup" [a, b]) <$> listE encodeInlines ts <*> listE encodeBlocks ds) gs
-    TableBlock (Table al ws cap nonum st h rows _) -> do
-      c <- maybeE encodeInlines cap
-      hs <- listE encodeInlines h
-      rs <- listE (listE encodeInlines) rows
-      let table = con "Table" [RList (map alignment al), RList (map columnWidth ws), c, bool nonum, maybeR (str . styleRefName) st, hs, rs]
-      pure $ case st of
-        -- the cells in a style with keys (root ADR 0467)
-        Just r | hasKeys r -> ("KeyedTableBlock", [table, styleKeysR r])
-        _ -> ("TableBlock", [table])
+    TableBlock t -> do
+      bundled <- gets cBundled
+      if bundled
+        then (\material -> ("TableBlock", [tableMaterialValue material])) <$> carryTable t
+        else do
+          table <- encodeTable t
+          pure $ case tableStyle t of
+            -- the cells in a style with keys (root ADR 0467)
+            Just r | hasKeys r -> ("KeyedTableBlock", [table, styleKeysR r])
+            _ -> ("TableBlock", [table])
     CodeBlock (Code lang nums file cap diff ls nonum) -> do
       c <- maybeE encodeInlines cap
       cls <- mapM codeLine ls
@@ -270,16 +340,6 @@ encodeBlock (Block sp lbl blang body) = do
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
-    columnWidth = \case
-      ColumnAuto -> con "ColumnAuto" []
-      ColumnZw q -> con "ColumnZw" [RPrim (VRat q)]
-      w@(ColumnAbs _) -> con "ColumnAbs" [nat (fromMaybe 0 (columnAbsoluteSp w))]
-      ColumnPercent q -> con "ColumnPercent" [RPrim (VRat q)]
-    alignment = \case
-      AlignDefault -> con "AlignDefault" []
-      AlignLeft -> con "AlignLeft" []
-      AlignCenter -> con "AlignCenter" []
-      AlignRight -> con "AlignRight" []
     {- the span of a line is not a field, as those of the blocks: a line
     that came in carries it, one a function made has none (docs/adr/0218) -}
     codeLine (CodeLine t n m hl cs lsp) =
@@ -409,9 +469,9 @@ inlineD cx = \case
       if style == Just StyleTcy then bad "明示した縦中横は TcyNumber で表します" else pure (Number s q style)
     "Ref" -> one2 $ \s k l -> Ref s <$> refKind k <*> strD l
     "Deferred" -> one1 $ \s d -> Deferred s <$> deferred d
-    "Note" -> withNumber Note
-    "Sidenote" -> withNumber Sidenote
-    "Endnote" -> withNumber Endnote
+    "Note" -> withNumber (Just PendingFootnote) Note
+    "Sidenote" -> withNumber Nothing Sidenote
+    "Endnote" -> withNumber (Just PendingEndnote) Endnote
     "IndexMark" -> one 3 $ \s -> \case
       [ts, rs, k] -> (\a b k' -> IndexMark s (IndexEntry a b k')) <$> listD strD ts <*> listD strD rs <*> indexKindD k
       _ -> arity
@@ -439,11 +499,18 @@ inlineD cx = \case
       one2 k = one 2 $ \s -> \case
         [a, b] -> k s a b
         _ -> arity
-      withNumber mk =
+      withNumber pending mk =
         let (xs, Hidden s lbl _ num _) = fieldsOf cx 1 fs
+            decodedBody body
+              | cCheckingBundled carried,
+                [RList [], RPrim (VNat index)] <- fs,
+                Just kind <- pending,
+                Map.lookup index (cPendingNotes carried) == Just kind =
+                  pure [Block s Nothing Nothing (Paragraph Nothing [])]
+              | otherwise = listD (blockD cx) body
          in case xs of
-              [body] -> mk s num lbl <$> listD (blockD cx) body
-              _ -> bad ("欄の数が合いません: " <> c)
+              [body] -> mk s num lbl <$> decodedBody body
+              _ -> arity
   r -> bad ("インラインではない値です: " <> shown r)
   where
     Ctx carried _ = cx
@@ -525,7 +592,18 @@ blockD cx = \case
     "BulletList" -> one1 (fmap BulletList . listD item)
     "OrderedList" -> one1 (fmap OrderedList . listD item)
     "DefList" -> one1 (fmap DefList . listD group)
-    "TableBlock" -> one1 (fmap TableBlock . tableD)
+    "TableBlock" -> case fs of
+      RCon "$tableMaterial" [RPrim (VNat index)] : _
+        | Ctx carried _ <- cx,
+          cBundled carried,
+          index <= fromIntegral (maxBound :: Int),
+          Just table <- Seq.lookup (fromIntegral index) (cTables carried) ->
+            let (fields, Hidden source label lang _ _) = fieldsOf cx 1 fs
+                view = if cCheckingBundled carried then Table [] [] Nothing False Nothing [] [] Nothing else table
+             in case fields of
+                  [_] -> pure (Block source label lang (TableBlock view))
+                  _ -> arity
+      _ -> one1 (fmap TableBlock . tableD)
     "CodeBlock" -> one1 (fmap CodeBlock . codeD)
     "FigureBlock" -> one1 (fmap FigureBlock . figure)
     "ChannelOutput" -> one1 (fmap ChannelOutput . channel)

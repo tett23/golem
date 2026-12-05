@@ -50,6 +50,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Emet.Host (HostEffect, effectName)
 
 {- | A type. 'TC' names a type by its key: a built-in name (@Nat@, @List@,
 @(,)@ for tuples) or @path#Name@ for a data type of a module. 'TF' is an
@@ -66,11 +67,11 @@ data Ty
   | TG !Int
   deriving stock (Eq, Ord, Show)
 
-{- | A requirement (docs/adr/0161). v1 has one kind, @file@, with the path
-of the file from the root of the project, normalised. Two requirements
-are the same when their kinds and paths are.
+{- | A requirement. Project modules have @file@, with the normalised
+path from the project root (docs/adr/0161). The private scopes of
+bundled commands can also name the driver's effects (root ADR 0570).
 -}
-newtype Req = ReqFile Text
+data Req = ReqFile !Text | ReqHost !HostEffect
   deriving stock (Eq, Ord, Show)
 
 {- | A row of requirements: a set, and the variable of the rest for an
@@ -90,7 +91,9 @@ rowVar :: Ty -> Row
 rowVar v = Row Set.empty (Just v)
 
 showReq :: Req -> Text
-showReq (ReqFile p) = "file \"" <> p <> "\""
+showReq = \case
+  ReqFile p -> "file \"" <> p <> "\""
+  ReqHost e -> effectName e
 
 {- | A row as written in .emet, in the order of fmt: @<file "a.tsv"|e>@, a
 variable alone with no brackets, and nothing for no requirement.

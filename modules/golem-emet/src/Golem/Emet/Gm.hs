@@ -90,29 +90,39 @@ invalid sp e why = diagnostic "E06104" Error sp ("関数の出力が意味論 IR
     exPath' = T.pack (exPath e)
 
 inlineFunction :: Handlers -> Program -> Export -> InlineFunction
-inlineFunction hs p e = InlineFunction (paramsOf e) (length [() | ArgProse <- exArgs e]) (exSignature e) $ \vals slots sp ->
-  let (args, carried) = runEnc (arguments e vals (map encodeInlines slots))
-   in case callFunction hs p sp (exPath e) (exFunction e) args of
-        Left d -> Left [d]
-        Right r -> case decodeInlines carried sp r of
-          Left why -> Left [invalid sp e why]
-          Right out -> case validateInlines (const (Just maxBound)) (carriedDeferred carried) out of
-            [] -> Right out
-            errs -> Left [invalid sp e (T.intercalate "、" errs)]
+inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgProse <- exArgs e]) (exSignature e) call callMetered
+  where
+    call vals slots sp = fst (callMetered stepLimit vals slots sp)
+    callMetered limit vals slots sp =
+      let (args, carried) = runEnc (arguments e vals (map encodeInlines slots))
+          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+          checked = case result of
+            Left d -> Left [d]
+            Right r -> case decodeInlines carried sp r of
+              Left why -> Left [invalid sp e why]
+              Right out -> case validateInlines (const (Just maxBound)) (carriedDeferred carried) out of
+                [] -> Right out
+                errs -> Left [invalid sp e (T.intercalate "、" errs)]
+       in (checked, spent)
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
-blockFunction hs p e = BlockFunction (paramsOf e) (not (null [() | ArgBody <- exArgs e])) (exSignature e) $ \vals body sp ->
-  let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
-   in case callFunction hs p sp (exPath e) (exFunction e) args of
-        Left d -> Left [d]
-        Right r -> case decodeBlocks carried sp r of
-          Left why -> Left [invalid sp e why]
-          Right out ->
-            let made = filter (`notElem` body) out
-             in -- a path in the number form is one of the body, once (root ADR 0525)
-                case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out <> pathErrors (pathNumbers body) out of
-                  [] -> Right out
-                  errs -> Left [invalid sp e (T.intercalate "、" errs)]
+blockFunction hs p e = MeteredBlockFunction (paramsOf e) (not (null [() | ArgBody <- exArgs e])) (exSignature e) call callMetered
+  where
+    call vals body sp = fst (callMetered stepLimit vals body sp)
+    callMetered limit vals body sp =
+      let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
+          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+          checked = case result of
+            Left d -> Left [d]
+            Right r -> case decodeBlocks carried sp r of
+              Left why -> Left [invalid sp e why]
+              Right out ->
+                let made = filter (`notElem` body) out
+                 in -- a path in the number form is one of the body, once (root ADR 0525)
+                    case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out <> pathErrors (pathNumbers body) out of
+                      [] -> Right out
+                      errs -> Left [invalid sp e (T.intercalate "、" errs)]
+       in (checked, spent)
 
 -- | A separator renderer may return top-level blank lines, but no separator.
 separatorFunction :: Handlers -> Program -> Export -> BlockFunction

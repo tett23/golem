@@ -143,7 +143,7 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 lookupReading :: String -> <file "data/words.tsv"> Maybe String
 ```
 
-v1 の要求は [code: file "パス"] だけである。
+利用者の Emet で宣言できる要求は [code: file "パス"] である。
 [code: File.read "パス"] の型は [code: <file "パス"> String] で、引数は文字列のリテラルに限る（E05107）。
 読むファイルを型の検査の時点で決めるので、[code: manifest.toml] と突き合わせる検査を、関数を呼ぶ前に行える。
 
@@ -160,6 +160,9 @@ v1 の要求は [code: file "パス"] だけである。
 同じパスは一回のビルドの中でいつも同じ値になるので、ファイルを並列に評価しても結果は変わらない。
 golem-driver は、[code: .gm] の [code: @import] と [code: \[\[filters\]\]] から [code: import] でたどれるすべての [code: .emet] のシグネチャの要求（[code: programRequirements]）を [code: \[functions.requires\]] と突き合わせ、ないものを E05104 にする。
 [code: \[functions.requires\]] の誤りは、プロジェクトの段階のコード（G03101、G03102）である。
+
+Golem が同梱する [code: @table] と [code: @import] は、素材の取得や取り込みの登録を型付きのエフェクトで要求する。
+それぞれの入口で許された要求を driver が処理し、Emet は評価結果の意味論 IR を返す。
 
 ## 評価
 

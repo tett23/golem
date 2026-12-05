@@ -7,6 +7,7 @@ module Golem.Project
     ProjectFailure (..),
     loadProject,
     loadProjectWith,
+    loadProjectWithImportDeclaration,
     styleFileId,
     projectBodyFrames,
     projectChapterSites,
@@ -107,7 +108,13 @@ replaces file contents (used by the LSP for unsaved edits); @root@ is the
 root of the project.
 -}
 loadProjectWith :: Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure Project)
-loadProjectWith files overlay root = do
+loadProjectWith = loadProjectWithImportDeclaration Right
+
+{- | Collect a positioned declaration through the bundled import entry point
+before resolving it and adding its edge to the project graph.
+-}
+loadProjectWithImportDeclaration :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure Project)
+loadProjectWithImportDeclaration declareImport files overlay root = do
   let (mfid, ft0) = registerFile "manifest.toml" emptyFileTable
   -- a manifest.toml outside the root through a link is read, as before
   exists <- (/= Left Missing) <$> filesResolve files "manifest.toml"
@@ -121,7 +128,7 @@ loadProjectWith files overlay root = do
       case first readFailure (readSourceFile mfid "manifest.toml" mbytes) >>= first (`ProjectFailure` Map.empty) . parseManifest mfid of
         Left f -> pure (failure (pfDiagnostics f) (pfSources f))
         Right manifest -> do
-          r <- loadSources files overlay mfid ft0 manifest
+          r <- loadSources declareImport files overlay mfid ft0 manifest
           pure $ case r of
             Left (ds, infos) -> failure ds infos
             Right (ft, chapters, sources, graph, settings) ->
@@ -189,8 +196,8 @@ caseDiagnostic sp (later, earlier) = diagnostic "G03004" Error sp (T.pack ("å¤§æ
 writtenPath :: FilePath -> FilePath
 writtenPath p = fromRight p (normalizeRelative p)
 
-loadSources :: Files -> Map FilePath Text -> FileId -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
-loadSources files overlay mfid ft0 manifest = do
+loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
+loadSources declareImport files overlay mfid ft0 manifest = do
   -- chapters first, in manifest order
   r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)))
   case r of
@@ -249,7 +256,7 @@ loadSources files overlay mfid ft0 manifest = do
               let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex txt)) known))
                   (cst, synDiags) = fmap (readDiags <>) (parse fid txt)
                   ast = lower fid cst
-                  sites = importsOf ast
+                  sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites
                   goods = rights sites
               if not (null bad)

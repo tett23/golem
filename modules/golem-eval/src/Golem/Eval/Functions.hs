@@ -16,6 +16,8 @@ module Golem.Eval.Functions
     Params (..),
     InlineFunction (..),
     BlockFunction (..),
+    runInlineWithBudget,
+    runBlockWithBudget,
     ExprFunction (..),
     FunctionNamespace (..),
     svgDataPrefix,
@@ -31,6 +33,7 @@ module Golem.Eval.Functions
   )
 where
 
+import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set (Set)
@@ -81,12 +84,25 @@ the call with the values (the positional ones, the variable ones as an
 array, then the keyword ones in the order of the signature), the slots
 evaluated, and the span of the call.
 -}
-data InlineFunction = InlineFunction
-  { ifParams :: !Params,
-    ifSlots :: !Int,
-    ifSignature :: !Text,
-    ifCall :: [Value] -> [[Inline]] -> SrcSpan -> Either [Diagnostic] [Inline]
-  }
+data InlineFunction
+  = InlineFunction
+      { ifParams :: !Params,
+        ifSlots :: !Int,
+        ifSignature :: !Text,
+        ifCall :: [Value] -> [[Inline]] -> SrcSpan -> Either [Diagnostic] [Inline]
+      }
+  | MeteredInlineFunction
+      { ifParams :: !Params,
+        ifSlots :: !Int,
+        ifSignature :: !Text,
+        ifCall :: [Value] -> [[Inline]] -> SrcSpan -> Either [Diagnostic] [Inline],
+        ifCallMetered :: Int64 -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], Int64)
+      }
+
+runInlineWithBudget :: Int64 -> InlineFunction -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], Int64)
+runInlineWithBudget budget fun values slots at = case fun of
+  MeteredInlineFunction {ifCallMetered = call} -> call budget values slots at
+  InlineFunction {ifCall = call} -> (call values slots at, 0)
 
 {- | The start of the source of a figure a block command returns (root ADR
 0439): the SVG follows it as it is. The evaluation puts the SVG among the
@@ -96,12 +112,25 @@ svgDataPrefix :: Text
 svgDataPrefix = "data:image/svg+xml,"
 
 -- | A block command: whether it takes the indented body.
-data BlockFunction = BlockFunction
-  { bfParams :: !Params,
-    bfBody :: !Bool,
-    bfSignature :: !Text,
-    bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block]
-  }
+data BlockFunction
+  = BlockFunction
+      { bfParams :: !Params,
+        bfBody :: !Bool,
+        bfSignature :: !Text,
+        bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block]
+      }
+  | MeteredBlockFunction
+      { bfParams :: !Params,
+        bfBody :: !Bool,
+        bfSignature :: !Text,
+        bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block],
+        bfCallMetered :: Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
+      }
+
+runBlockWithBudget :: Int64 -> BlockFunction -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
+runBlockWithBudget budget fun values blocks at = case fun of
+  MeteredBlockFunction {bfCallMetered = call} -> call budget values blocks at
+  BlockFunction {bfCall = call} -> (call values blocks at, 0)
 
 -- | A function of the expression context (@pub fn@) and the type of what it returns.
 data ExprFunction = ExprFunction

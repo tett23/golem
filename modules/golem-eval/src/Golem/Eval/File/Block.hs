@@ -145,7 +145,7 @@ evalFile ctx0 file@(A.File fid blocks0) =
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -200,7 +200,7 @@ staticCommandChecks ctx file =
       commands = filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked)
    in (commands, stStaticArityErrors checked)
   where
-    staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
+    staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     structuralCodes =
       ["G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
     visitBlock top held node@(A.Located sp b) = case b of
@@ -528,7 +528,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
         ca <- codeArgs ctx sp [] args
         c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
         pure [block sp (CodeBlock c)]
-  A.SetVar name e -> defineVariable name $ do
+  A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env
     case evalAnalysed en e of
@@ -537,7 +537,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.BlockCommand name@(A.Located _ n) args body
     | n == "set",
       Just variable <- A.contentVariableName args ->
-        defineVariable variable (contentValue ctx sp body)
+        defineVariable ctx sp variable (contentValue ctx sp body)
     -- @manifest and @style-def read their own arguments (docs/adr ADR 0132)
     | n `elem` settingCommands -> standalone ctx sp name args body
     -- @import is read as written, as the project reads it: a spread is G03009 (docs/adr ADR 0142)
@@ -562,16 +562,19 @@ evalBlockRaw ctx (A.Located sp b) = case b of
     one x = [block sp x]
 
 -- | Both forms of @set share the same file scope and definition checks.
-defineVariable :: A.Located A.Name -> M (Maybe Value) -> M [Block]
-defineVariable (A.Located nsp n) value = do
-  defined <- gets (Map.member n . stVars)
-  if n `elem` reservedNames
-    then err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
-    else
-      if defined
-        then err "G02024" nsp ("変数を二度定義しています: " <> n)
-        else value >>= mapM_ (\v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]}))
+defineVariable :: EvalContext -> SrcSpan -> A.Located A.Name -> M (Maybe Value) -> M [Block]
+defineVariable ctx sp (A.Located nsp n) value = do
+  maybe register (\runSet -> runSet sp register) (ctxBuiltinSet ctx)
   pure []
+  where
+    register = do
+      defined <- gets (Map.member n . stVars)
+      if n `elem` reservedNames
+        then err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
+        else
+          if defined
+            then err "G02024" nsp ("変数を二度定義しています: " <> n)
+            else value >>= mapM_ (\v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]}))
 
 evalBlocks :: EvalContext -> [A.Located A.Block] -> M [Block]
 evalBlocks ctx bs = concat <$> mapM (evalBlock ctx) bs
@@ -683,23 +686,12 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   "import" -> do
     -- the same check as the project's (golem-project ADR 0006); G02023 points at the namespace
     case importSite sp args of
-      Right (ImportSite path (ImportNames names) _) -> listedImport ctx sp path names
-      Right (ImportSite path (ImportAll ns nssp) _) -> do
-        if ns `elem` reservedNames
-          then err "G02023" nssp ("予約語は名前空間に使えません: " <> ns)
-          else
-            if ".emet" `T.isSuffixOf` path
-              then -- the functions of a .emet (docs/adr/0162)
-                let table = ctxFunctions ctx
-                    ref = case normalizeRelative (T.unpack path) >>= \p -> maybe (Left Missing) Right (Map.lookup p (ftFiles table)) of
-                      Right fns | not (ftUnloaded table) -> Loaded fns
-                      _ -> Unloaded (loadFailure ctx)
-                 in modify' (\s -> s {stFunctions = Map.insert ns ref (stFunctions s), stImports = stImports s <> [(ns, T.unpack path, sp)]})
-              else do
-                -- a namespace of an @import the evaluation does not resolve: each reference is G02281 (root ADR 0455, root ADR 0461)
-                let vals = importedVars ctx path
-                    unresolvedNs = if isNothing vals then Set.insert ns else Set.delete ns
-                modify' (\s -> s {stNamespaces = Map.insert ns (fromMaybe Map.empty vals) (stNamespaces s), stImports = stImports s <> [(ns, T.unpack path, sp)], stUnresolvedNamespaces = unresolvedNs (stUnresolvedNamespaces s)})
+      Right site -> do
+        let getExports = pure (lookupImportExports ctx (isPath site))
+            bind = bindImportSite ctx site
+        case ctxBuiltinImport ctx of
+          Just runImport -> runImport (isSpan site) getExports bind
+          Nothing -> getExports >>= bind
       Left d -> report d
     pure []
   "toc" -> do
@@ -770,16 +762,14 @@ setNames (A.Located _ b) = case b of
   A.Fenced _ bs -> concatMap setNames bs
   _ -> []
 
-{- | What a path an @import lists names of gives (root ADR 0451): the
+{- | What the path at an @import gives (root ADR 0451): the
 functions of a .emet, the variables of a .gm, or nothing to check for a
 .emet that could not be loaded, with why its names cannot be called, and
 for a variable file whose @import the evaluation does not resolve, whose
 references in the expressions are G02281 (root ADR 0455, root ADR 0461).
 -}
-data ListedSource = FromEmet !FunctionNamespace | FromVars !(Map Text Value) | Unchecked !Unloaded | UnresolvedVars
-
-listedSource :: EvalContext -> Text -> ListedSource
-listedSource ctx path
+lookupImportExports :: EvalContext -> Text -> ImportExports
+lookupImportExports ctx path
   | ".emet" `T.isSuffixOf` path =
       let table = ctxFunctions ctx
        in case normalizeRelative (T.unpack path) >>= \p -> maybe (Left Missing) Right (Map.lookup p (ftFiles table)) of
@@ -787,8 +777,29 @@ listedSource ctx path
             _ -> Unchecked (loadFailure ctx)
   | otherwise = maybe UnresolvedVars FromVars (importedVars ctx path)
 
+{- | Apply one positioned declaration. Both empty IR and unloaded bindings
+are valid results of the import command (root ADR 0570).
+-}
+bindImportSite :: EvalContext -> ImportSite -> ImportExports -> M ()
+bindImportSite ctx (ImportSite path form sp) exports = case form of
+  ImportNames items -> listedImport ctx sp path exports items
+  ImportAll ns nssp
+    | ns `elem` reservedNames -> err "G02023" nssp ("予約語は名前空間に使えません: " <> ns)
+    | otherwise -> case exports of
+        FromEmet fns -> bindFunctions (Loaded fns)
+        Unchecked why -> bindFunctions (Unloaded why)
+        FromVars vars -> bindVars (Just vars)
+        UnresolvedVars -> bindVars Nothing
+    where
+      record s = s {stImports = stImports s <> [(ns, T.unpack path, sp)]}
+      bindFunctions ref = modify' (\s -> record s {stFunctions = Map.insert ns ref (stFunctions s)})
+      -- A reference to an unresolved variable namespace is G02281 (root ADR 0461).
+      bindVars vars =
+        let unresolved = if isNothing vars then Set.insert ns else Set.delete ns
+         in modify' (\s -> record s {stNamespaces = Map.insert ns (fromMaybe Map.empty vars) (stNamespaces s), stUnresolvedNamespaces = unresolved (stUnresolvedNamespaces s)})
+
 -- | The spaces of use a source gives a name in; Nothing for one that is not checked.
-listedSpaces :: ListedSource -> Text -> Maybe [Space]
+listedSpaces :: ImportExports -> Text -> Maybe [Space]
 listedSpaces src n = case src of
   FromEmet fns -> Just ([InlineSpace | Map.member n (fnInline fns)] <> [BlockSpace | Map.member n (fnBlock fns)] <> [ExprSpace | Map.member n (fnExpr fns)])
   FromVars vals -> Just [ExprSpace | Map.member n vals]
@@ -819,18 +830,17 @@ another @import is put in as one whose calls are G02280, so that the
 order of the @import lines changes nothing; one that clashes with a name
 of the language or a variable is left out of that space.
 -}
-listedImport :: EvalContext -> SrcSpan -> Text -> [ListedName] -> M ()
-listedImport ctx sp path items = do
+listedImport :: EvalContext -> SrcSpan -> Text -> ImportExports -> [ListedName] -> M ()
+listedImport ctx sp path src items = do
   others <- gets (filter ((/= sp) . isSpan) . stFileImports)
   set <- gets stSetNames
-  let src = listedSource ctx path
-      -- the overrides the plugins declare count as their commands (root ADR 0453)
+  let -- the overrides the plugins declare count as their commands (root ADR 0453)
       pluginNames = \case
         InlineSpace -> map unPluginCommandName (Map.keys (phCommands (ctxPlugins ctx))) <> map builtinName (Map.keys (phOverrides (ctxPlugins ctx)))
         BlockSpace -> Map.keys (phBlocks (ctxPlugins ctx)) <> map overridableBlockName (Map.keys (phBlockOverrides (ctxPlugins ctx)))
         ExprSpace -> []
       -- the spaces of use of the items of the other @import lines under an alias, of those that pass their own checks
-      otherSpaces a = concat [spaces | o <- others, l <- importNames o, lnAlias l == a, Just spaces <- [admitted (listedSource ctx (isPath o)) l]]
+      otherSpaces a = concat [spaces | o <- others, l <- importNames o, lnAlias l == a, Just spaces <- [admitted (lookupImportExports ctx (isPath o)) l]]
       one (i, l@(ListedName n nsp a asp))
         | a `elem` reservedNames = err "G02275" asp ("予約語は取り込む名前に使えません: " <> a)
         | otherwise = case listedSpaces src n of
@@ -879,7 +889,7 @@ listedImport ctx sp path items = do
 it passes the checks of its own (G02275, G02276, G02278); an empty list
 for a source that is not checked (root ADR 0458).
 -}
-admitted :: ListedSource -> ListedName -> Maybe [Space]
+admitted :: ImportExports -> ListedName -> Maybe [Space]
 admitted src (ListedName n _ a _)
   | a `elem` reservedNames = Nothing
   | otherwise = case listedSpaces src n of
@@ -997,14 +1007,22 @@ callBlock ctx sp shown f args body = do
     Just vs
       | Just d <- functionBlockBody sp shown f body -> report d >> pure []
       | otherwise -> do
-          bodyValues body (evalBlocks ctx body) $ \body' -> case bfCall f vs body' sp of
-            Left ds -> mapM_ report ds >> pure []
-            Right out -> do
-              let out' = map (fillKentenBlock ctx) out
-              ok <- outputChecked ctx sp [] out'
-              if ok
-                then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure ctx sp body' imgs) placed
-                else pure []
+          bodyValues body (evalBlocks ctx body) $ \body' -> do
+            result <-
+              gets stBuiltinFuel >>= \case
+                Nothing -> pure (bfCall f vs body' sp)
+                Just remaining -> do
+                  let (out, spent) = runBlockWithBudget remaining f vs body' sp
+                  modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
+                  pure out
+            case result of
+              Left ds -> mapM_ report ds >> pure []
+              Right out -> do
+                let out' = map (fillKentenBlock ctx) out
+                ok <- outputChecked ctx sp [] out'
+                if ok
+                  then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure ctx sp body' imgs) placed
+                  else pure []
 
 functionBlockBody :: SrcSpan -> Text -> BlockFunction -> [A.Located A.Block] -> Maybe Diagnostic
 functionBlockBody sp name f body
@@ -1282,7 +1300,7 @@ evalStyled ctx ps lb@(A.Located sp b) =
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
     A.BlockCommand _ args body
       | builtinCommand isBuiltin lb `elem` map Just ["style", "frame", "note", "endnote"] -> evalBlock ctx lb
-      | isLangCommand isBuiltin lb, not (null body) -> prepareArgs args >>= maybe (pure []) (\args' -> langBodyWith inner sp args' body)
+      | isLangCommand isBuiltin lb, not (null body) -> prepareArgs args >>= maybe (pure []) (\args' -> langBodyWith ctx inner sp args' body)
       | otherwise -> evalBlock ctx lb >>= mapM (styledOutput ctx ps)
     _ -> evalBlock ctx lb
   where
@@ -1382,7 +1400,12 @@ G02098 without printings (docs/adr ADR 0056).
 -}
 printingsBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta ctx)) of
-  ([], Just (VArray ps)) -> pure (mapMaybe line ps)
+  ([], Just (VArray ps)) ->
+    let defaults = mapMaybe defaultLine ps
+        custom = fmap (\pieces -> mapMaybe (customLine pieces) ps) format
+     in case ctxBuiltinPrintings ctx of
+          Just render -> render sp defaults custom
+          Nothing -> pure [block sp (Paragraph Nothing line) | line <- fromMaybe defaults custom]
   _ -> mapM_ report errors >> pure []
   where
     errors =
@@ -1393,11 +1416,13 @@ printingsBlock ctx sp args body = case (errors, Map.lookup "printings" (ctxMeta 
       Just (VString t) -> t
       Just (VInt n) -> T.pack (show n)
       _ -> ""
-    line = \case
+    customLine pieces = \case
+      VHash row -> Just [txt (renderPrintingTemplate (field row) pieces)]
+      _ -> Nothing
+    defaultLine = \case
       VHash h
-        | Just pieces <- format -> Just (block sp (Paragraph Nothing [txt (renderPrintingTemplate (field h) pieces)]))
         | Just [e, n, y, m, d] <- traverse (\k -> Map.lookup k h >>= intOf) ["edition", "number", "year", "month", "day"] ->
-            Just . block sp . Paragraph Nothing $
+            Just $
               [num y (Just StyleKanjiDigits), txt "年", num m Nothing, txt "月", num d Nothing, txt "日\x3000"]
                 <> (if e == 1 then [txt "初版"] else [txt "第", num e Nothing, txt "版"])
                 <> [txt "第", num n Nothing, txt "刷発行"]
@@ -1789,14 +1814,15 @@ body stay where they are, without a language; 'nestedBreaks' reports them
 if that is not the top of the document (root ADR 0462).
 -}
 langBody :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-langBody ctx = langBodyWith (evalBlocks ctx)
+langBody ctx = langBodyWith ctx (evalBlocks ctx)
 
 -- | The body form of @lang, its blocks evaluated by the function given (the body of @style passes its paragraph style, root ADR 0460).
-langBodyWith :: ([A.Located A.Block] -> M [Block]) -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-langBodyWith evalBody sp args body = do
+langBodyWith :: EvalContext -> ([A.Located A.Block] -> M [Block]) -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+langBodyWith ctx evalBody sp args body = do
   tag <- langTag sp args
-  bodyValues body (evalBody body) $ \bs ->
-    pure [if isBreakBlock (blockBody b) then b else withLang tag b | b <- bs]
+  let evaluate requested = bodyValues body (evalBody body) $ \bs ->
+        pure [if isBreakBlock (blockBody b) then b else withLang requested b | b <- bs]
+  maybe (evaluate tag) (\runBody -> runBody sp tag evaluate) (ctxBuiltinBody ctx)
 
 -- | A forced break, a page control, blank lines or a separator: a point between the blocks, not a block of text.
 isBreakBlock :: BlockBody -> Bool
@@ -1976,15 +2002,19 @@ noteDefinition ctx kind sp args body = case args of
   [A.Located _ (A.Positional v)]
     | Just name <- nameArg v,
       validLabel name -> do
-        defined <- gets (any (\(n, _, _) -> n == name) . kindDefs kind)
-        when defined $ err "G02140" sp ("同じ名前の注の本文を二度書いています: " <> name)
-        when (null body) $ err "G02143" sp ("@" <> kindCommand kind <> " に本文がありません: " <> name)
-        bodyValues body (concat <$> mapM (paragraphsOnly ctx ("G02141", "注の本文には段落だけを書けます") "@style は注の本文には付けられません") body) $ \bs -> do
-          unless defined $ modify' $ \s -> case kind of
-            FootKind -> s {stNoteDefs = stNoteDefs s <> [(name, sp, bs)]}
-            EndKind -> s {stEndnoteDefs = stEndnoteDefs s <> [(name, sp, bs)]}
-          pure []
+        maybe (register name) (\runNote -> runNote sp (register name)) (ctxBuiltinNote ctx)
+        pure []
   _ -> report (noteNameDiagnostic sp) >> pure []
+  where
+    register name = do
+      defined <- gets (any (\(n, _, _) -> n == name) . kindDefs kind)
+      when defined $ err "G02140" sp ("同じ名前の注の本文を二度書いています: " <> name)
+      when (null body) $ err "G02143" sp ("@" <> kindCommand kind <> " に本文がありません: " <> name)
+      let paragraphs = concat <$> mapM (paragraphsOnly ctx ("G02141", "注の本文には段落だけを書けます") "@style は注の本文には付けられません") body
+      withBodyValues () body paragraphs $ \bs ->
+        unless defined $ modify' $ \s -> case kind of
+          FootKind -> s {stNoteDefs = stNoteDefs s <> [(name, sp, bs)]}
+          EndKind -> s {stEndnoteDefs = stEndnoteDefs s <> [(name, sp, bs)]}
 
 {- | The body of a block that holds paragraphs only (@note, @endnote,
 @frame): the code given at each block of the body that is not a
@@ -2037,17 +2067,21 @@ frameBlock ctx sp args body = case frameArguments args of
       Just bs -> pure [block sp (FrameBlock name bs)]
   Just (name, Just ref) -> do
     unless (null body) $ err "G02337" sp "内容の変数を渡した @frame に本体は付けられません"
-    noteRefs ref
-    en <- env
-    case evalExpr en ref of
-      Left d -> report d >> pure []
-      Right (VContent contents) ->
-        let bs = case contents of
-              ContentParagraphs paragraphs -> NonEmpty.toList paragraphs
-              ContentFigure figure' -> [block (A.locSpan ref) (FigureBlock figure')]
-         in pure [block sp (FrameBlock name bs)]
-      Right _ -> err "G02338" (A.locSpan ref) "@frame の二つ目の引数には内容の変数の名前を書きます" >> pure []
+    case ctxBuiltinFrameValue ctx of
+      Just render -> render sp name (lookupContent ref)
+      Nothing -> maybe [] (pure . block sp . FrameBlock name) <$> lookupContent ref
   Nothing -> report (frameNameDiagnostic sp) >> pure []
+  where
+    lookupContent ref = do
+      noteRefs ref
+      en <- env
+      case evalExpr en ref of
+        Left d -> report d >> pure Nothing
+        Right (VContent contents) ->
+          pure $ Just $ case contents of
+            ContentParagraphs paragraphs -> NonEmpty.toList paragraphs
+            ContentFigure figure' -> [block (A.locSpan ref) (FigureBlock figure')]
+        Right _ -> err "G02338" (A.locSpan ref) "@frame の二つ目の引数には内容の変数の名前を書きます" >> pure Nothing
 
 -- | The paragraph or figure body shared by the two built-in commands.
 frameContent :: EvalContext -> SrcSpan -> (Block -> M Block) -> [A.Located A.Block] -> M (Maybe [Block])

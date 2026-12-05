@@ -31,6 +31,8 @@ module Golem.Emet.Eval
     evalCallCounted,
     evalCallLimited,
     evalExpressionLimited,
+    evalCallBundled,
+    HostValue (..),
     stepLimit,
     depthLimit,
   )
@@ -44,6 +46,7 @@ import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Emet.Core
+import Golem.Emet.Host (HostReference)
 import Golem.Emet.Prim (PrimStop (..), PrimValue (..), runPrim)
 import Golem.Emet.Syntax (BinOp (..), Loc (..), Name, binOpText)
 import Golem.Eval.Expr (binaryAt)
@@ -77,8 +80,18 @@ stepLimit = 100000000
 depthLimit :: Int
 depthLimit = 10000
 
+{- | Values accepted and returned by the driver dispatch. The opaque
+alternative is distinct from every constructor Emet can build.
+-}
+data HostValue
+  = HostData !Result
+  | HostOpaque !HostReference
+  | HostConstructor !Text ![HostValue]
+  | HostList ![HostValue]
+
 data V s
   = VP !Value
+  | VOpaque !HostReference
   | VCh !Char
   | VC !Text ![V s]
   | VL ![V s]
@@ -171,13 +184,50 @@ evalExpressionLimited limit globals files at key expr =
   fst (evaluateEntry limit noHandlers globals files at key (Right expr))
 
 evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64)
-evaluateEntry limit hs globals files at key entry = runST $ do
+evaluateEntry limit hs globals files at key entry =
+  runST (evaluateWith (\_ _ _ -> pure Nothing) limit hs globals files at key (either (Left . map fromResult) Right entry))
+
+{- | Run one private command with a driver-supplied state. The command
+wrapper validates the result before committing the returned state.
+-}
+evalCallBundled ::
+  Int64 ->
+  Globals ->
+  SrcSpan ->
+  GKey ->
+  [HostValue] ->
+  (Int64 -> Text -> [HostValue] -> state -> Maybe (Either Diagnostic HostValue, Int64, state)) ->
+  state ->
+  (Either Diagnostic Result, state, Int64)
+evalCallBundled limit globals at key args dispatch initial = runST $ do
+  ref <- newSTRef initial
+  let handle remaining name values = do
+        st <- readSTRef ref
+        case dispatch remaining name values st of
+          Nothing -> pure Nothing
+          Just (result, used, st') -> writeSTRef ref st' >> pure (Just (result, used))
+  (result, used) <- evaluateWith handle (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
+  final <- readSTRef ref
+  pure (result, final, used)
+
+evaluateWith ::
+  forall s.
+  (Int64 -> Text -> [HostValue] -> ST s (Maybe (Either Diagnostic HostValue, Int64))) ->
+  Int64 ->
+  Handlers ->
+  Globals ->
+  Map FilePath FileId ->
+  SrcSpan ->
+  GKey ->
+  Either [V s] CExpr ->
+  ST s (Either Diagnostic Result, Int64)
+evaluateWith dispatch limit hs globals files at key entry = do
   (result, used) <- case entry of
     Right expr -> loop (Eval Map.empty expr) [] 0 0
     Left args -> case Map.lookup key globals of
       Nothing -> pure (Left (diagnostic "E02100" Error at ("未定義の関数 " <> snd key <> " です")), 0)
       Just g -> do
-        Step c k n d <- apply 0 (Loc 0 0) (globalValue g) (map fromResult args) []
+        Step c k n d <- apply 0 (Loc 0 0) (globalValue g) args []
         loop c k n d
   pure (toResult <$> result, used)
   where
@@ -355,6 +405,19 @@ evaluateEntry limit hs globals files at key entry = runST $ do
           Just t -> Step (Ret (VP (VString t))) k 1 0
           Nothing -> Step (Fail (diagnostic "E05104" Error at ("manifest.toml の [functions.requires] の file にないファイルです: " <> p))) k 1 0
         _ -> Step (fault k l (diagnostic "G02007" Error at "File.read の引数が不正です")) k 1 0
+      FnPrim name _
+        | "Host." `T.isPrefixOf` name ->
+            if steps >= limit
+              then pure (Step (Fail (overLimit k)) k 1 0)
+              else do
+                let remaining = limit - steps - 1
+                outcome <- dispatch remaining name (map toHostValue vs)
+                pure $ case outcome of
+                  Just (_, cost) | cost > remaining -> Step (Fail (overLimit k)) k (limit + 1 - steps) 0
+                  Just (_, cost) | cost < 0 -> Step (Fail (diagnostic "E06104" Error at "同梱の命令が不正な評価の手数を返しました")) k 1 0
+                  Just (Right value, cost) -> Step (Ret (fromHostValue value)) k (1 + cost) 0
+                  Just (Left d, cost) -> Step (Fail d) k (1 + cost) 0
+                  Nothing -> Step (Fail (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> name))) k 1 0
       FnPrim name _ -> pure $ case runPrim (roomAt steps) name (map toPrim vs) of
         Right (pv, size) -> Step (Ret (fromPrim pv)) k (1 + size) 0
         Left (PrimFailed d) -> Step (fault k l d) k 1 0
@@ -504,6 +567,7 @@ toPrim = \case
   VL vs -> PL (toInteger (length vs)) (map toPrim vs)
   VT vs -> PT (map toPrim vs)
   VF {} -> PFun
+  VOpaque {} -> PFun
 
 fromPrim :: PrimValue -> V s
 fromPrim = \case
@@ -522,6 +586,18 @@ toResult = \case
   VL vs -> RList (map toResult vs)
   VT vs -> RTuple (map toResult vs)
   VF {} -> RFun
+  VOpaque {} -> RFun
+
+toHostValue :: V s -> HostValue
+toHostValue (VOpaque ref) = HostOpaque ref
+toHostValue value = HostData (toResult value)
+
+fromHostValue :: HostValue -> V s
+fromHostValue = \case
+  HostData result -> fromResult result
+  HostOpaque ref -> VOpaque ref
+  HostConstructor name values -> VC name (map fromHostValue values)
+  HostList values -> VL (map fromHostValue values)
 
 fromResult :: Result -> V s
 fromResult = \case

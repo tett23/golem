@@ -42,7 +42,22 @@ tests :: TestTree
 tests =
   testGroup
     "a figure as the content of a frame (root ADR 0527)"
-    [ testCase "root ADR 0567 I1, I2: a frame figure checks expanded keys and keeps its placement diagnostic" $ do
+    [ testCase "root ADR 0570 I4, I5: bundled set and frame content use the host binding and lookup" $ do
+        let source = "@set n = 3\n\n@set title\n本文。\n\n@frame box title\n"
+            rejected = fctx {ctxBuiltinSet = Just (\_ _ -> pure ())}
+            override sp name readContent =
+              readContent >>= \case
+                Nothing -> pure []
+                Just _ -> pure [Block sp Nothing Nothing (FrameBlock name [Block sp Nothing Nothing (Paragraph Nothing [Text sp "bundled"])])]
+            bundled = fctx {ctxBuiltinFrameValue = Just override}
+            (ds, result) = evalSource bundled source
+            (_, rejectedResult) = evalSource rejected source
+        erExports rejectedResult @?= Map.empty
+        map diagCodeText ds @?= []
+        case resultBodies result of
+          [FrameBlock "box" [Block _ _ _ (Paragraph _ [Text _ content])]] -> content @?= "bundled"
+          other -> assertFailure (show other),
+      testCase "root ADR 0567 I1, I2: a frame figure checks expanded keys and keeps its placement diagnostic" $ do
         let src = "@frame box\n  @figure x.png alt=photo width=20mm width=30mm **[{typo: 1}]\n"
             (ds, _) = evalSource fctx src
         fst (run src) @?= ["box:figure x.png photo"]

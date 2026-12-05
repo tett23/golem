@@ -42,7 +42,16 @@ tests :: TestTree
 tests =
   testGroup
     "notes of more than one paragraph (docs/adr/0263)"
-    [ testCase "root ADR 0412 I2: [endnote: body] is an endnote of one paragraph, numbered apart from notes and sidenotes" $ do
+    [ testCase "root ADR 0570 I4, I5: bundled named notes defer both definition and reference" $ do
+        let source = "本文[note foot][endnote end]。\n\n@note foot\n  脚。\n\n@endnote end\n  後。\n"
+            passthrough = ctx {ctxBuiltinNote = Just (\_ action -> action), ctxBuiltinNoteRef = Just (\_ action -> action)}
+            skipDefinition = ctx {ctxBuiltinNote = Just (\_ _ -> pure ())}
+            skipReference = ctx {ctxBuiltinNoteRef = Just (\_ _ -> pure [])}
+        resultBlocks (evalResult passthrough source) @?= resultBlocks (evalResult ctx source)
+        codesOf passthrough source @?= []
+        codesOf skipDefinition source @?= ["G02137", "G02137"]
+        codesOf skipReference source @?= ["G02138", "G02138"],
+      testCase "root ADR 0412 I2: [endnote: body] is an endnote of one paragraph, numbered apart from notes and sidenotes" $ do
         let (ds, r) = evalSource ctx "甲[note: 脚]乙[endnote: 後一]丙[sidenote: 傍]丁[endnote: 後二]。\n"
         map diagCodeText ds @?= []
         [(n, [T.concat [t | Text _ t <- is'] | Block _ _ _ (Paragraph Nothing is') <- body]) | Paragraph _ is <- resultBodies r, Endnote _ n _ body <- is] @?= [(1, ["後一"]), (2, ["後二"])]

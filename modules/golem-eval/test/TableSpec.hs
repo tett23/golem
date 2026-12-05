@@ -10,8 +10,9 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Stats (RTSStats (..), getRTSStats, getRTSStatsEnabled)
 import Golem.Doc.IR
-import Golem.Eval.File.Context (Asset (..), EvalContext (..))
-import Golem.Eval.File.Table (TableError (..), parseCsv, parseTsv, tableDiagnostic, tableMaxBytes, tableMaxCells, tableMaxRows)
+import Golem.Eval.File.Context (Asset (..), EvalContext (..), TableAsset (..))
+import Golem.Eval.File.Table (TableError, parseCsv, parseTsv, tableDiagnostic, tableMaxBytes, tableMaxCells, tableMaxRows)
+import Golem.Project.Paths (PathError (Absolute))
 import Golem.Project.Style.Resolve (paraLineBreaks)
 import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax
@@ -63,6 +64,7 @@ ctx =
             ("max-cells.csv", AssetText (FileId 20) (T.intercalate "," (replicate tableMaxCells "a") <> "\n")),
             ("over-cells.csv", AssetText (FileId 21) (T.intercalate "," (replicate (tableMaxCells + 1) "a") <> "\n")),
             ("too-large.csv", AssetTableTooLarge 16777217 Nothing),
+            ("invalid.csv", AssetInvalid Absolute),
             -- the path as the first argument (docs/adr/0184)
             ("data/t.csv", AssetText (FileId 22) "a,b,c\n1,2,3\n"),
             ("data/a.csv", AssetText (FileId 23) "a,b\n1,2\n"),
@@ -87,7 +89,61 @@ codes :: Text -> [Text]
 codes src = [c | (c, _, _, _) <- snd (run src)]
 
 tests :: TestTree
-tests = testGroup "tables (golem-eval ADR 0004)" [tsvTests, csvTests, argTests, positionalTests, roundTrips, limitTests, allocationTests]
+tests = testGroup "tables (golem-eval ADR 0004)" [tsvTests, csvTests, argTests, positionalTests, roundTrips, limitTests, allocationTests, bundledTableTests]
+
+bundledTableTests :: TestTree
+bundledTableTests =
+  testGroup
+    "root ADR 0570"
+    [ testCase "root ADR 0570 I5: the table command passes parsed asset tables to the bundled evaluator" $ do
+        let wrapped =
+              ctx
+                { ctxBuiltinTable =
+                    Just $ \sp readTable -> do
+                      found <- readTable
+                      pure $ case found of
+                        TableParsed t -> [Block sp Nothing Nothing (TableBlock t {tableRows = []})]
+                        TableAbsent -> []
+                        TableRejectedAsset -> []
+                }
+            (ds, r) = evalSource wrapped "@table x.tsv\n"
+        map diagSite ds @?= []
+        case resultBodies r of
+          [TableBlock Table {tableHeader = h, tableRows = []}] -> map (map (\case Text _ t -> t; _ -> "?")) h @?= [["a"], ["b"], ["c"]]
+          other -> assertFailure (show other),
+      testCase "root ADR 0570 I5: a bundled table keeps the existing IR and diagnostics" $ do
+        let wrapped =
+              ctx
+                { ctxBuiltinTable =
+                    Just $ \sp readTable -> do
+                      found <- readTable
+                      pure $ case found of
+                        TableParsed t -> [Block sp Nothing Nothing (TableBlock t)]
+                        TableAbsent -> []
+                        TableRejectedAsset -> []
+                }
+            same src = do
+              let (oldDs, oldResult) = evalSource ctx src
+                  (newDs, newResult) = evalSource wrapped src
+              map diagSite newDs @?= map diagSite oldDs
+              resultBlocks newResult @?= resultBlocks oldResult
+        mapM_ same ["@table x.tsv\n", "@table x.csv align=left\n", "@table ragged.tsv\n", "@table over-rows.tsv\n", "@table bad.tsv\n", "@table absent.tsv\n", "@table invalid.csv\n"],
+      testCase "root ADR 0570 I3: the bundled asset request distinguishes ready, absent and rejected" $ do
+        let observed =
+              ctx
+                { ctxBuiltinTable =
+                    Just $ \sp readTable -> do
+                      found <- readTable
+                      pure [Block sp Nothing Nothing (BlankLines (case found of TableParsed _ -> 1; TableAbsent -> 2; TableRejectedAsset -> 3))]
+                }
+            outcome src = let (ds, r) = evalSource observed src in (resultBodies r, map ((\(c, _, _, _) -> c) . diagSite) ds)
+        outcome "@table x.tsv\n" @?= ([BlankLines 1], [])
+        outcome "@table absent.tsv\n" @?= ([BlankLines 2], ["G02033"])
+        outcome "@table ragged.tsv\n" @?= ([BlankLines 3], ["G02154"])
+        outcome "@table bad.tsv\n" @?= ([BlankLines 3], [])
+        outcome "@table too-large.csv\n" @?= ([BlankLines 3], ["G02088"])
+        outcome "@table invalid.csv\n" @?= ([BlankLines 3], ["G02060"])
+    ]
 
 {- | Rows of the same number of cells, at least @minCols@, the first cell not empty (an empty
 file is G02085), from characters that a table file treats in different ways.

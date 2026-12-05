@@ -6,6 +6,7 @@ Haskell; golem-driver tests the ones of .emet.
 -}
 module FunctionSpec (tests) where
 
+import Control.Monad.State.Strict (modify')
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -13,7 +14,7 @@ import Data.Text (Text)
 import Data.Text qualified
 import Golem.Doc.IR
 import Golem.Eval.File.Block (staticCommandDiagnostics)
-import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), Usage (..))
+import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), St (..), Usage (..))
 import Golem.Eval.Functions
 import Golem.Eval.Value
 import Golem.Parser (parseAst)
@@ -133,6 +134,35 @@ tests =
   testGroup
     "the functions of .emet in .gm (docs/adr/0162)"
     [ argumentCountTests,
+      testCase "root ADR 0570 I5: nested general Emet commands spend the enclosing body budget" $ do
+        let metric = emptyNamespace {fnBlock = Map.singleton "block" meteredBlock, fnInline = Map.singleton "inline" meteredInline}
+            c = functionCtx {ctxFunctions = FunctionTable (Map.singleton "functions/book.emet" metric) False Set.empty}
+            withBudget fuel _ tag execute = do
+              modify' (\st -> st {stBuiltinFuel = Just fuel})
+              result <- execute tag
+              modify' (\st -> st {stBuiltinFuel = Nothing})
+              pure result
+            hosted fuel = c {ctxBuiltinBody = Just (withBudget fuel)}
+            source = withImport "@lang en\n:::\n@book.block\n\n[book.inline] [book.inline]\n:::\n"
+            render context = [foldMap (\case Text _ t -> t; _ -> "") inlines | Paragraph _ inlines <- resultBodies (evalResult context source)]
+            paragraph sp t = Block sp Nothing Nothing (Paragraph Nothing [Text sp t])
+            meteredBlock =
+              MeteredBlockFunction
+                noParams
+                False
+                ""
+                (\_ _ sp -> Right [paragraph sp "default"])
+                (\fuel _ _ sp -> (Right [paragraph sp (Data.Text.pack (show fuel))], 2))
+            meteredInline =
+              MeteredInlineFunction
+                noParams
+                0
+                ""
+                (\_ _ sp -> Right [Text sp "default"])
+                (\fuel _ _ sp -> (Right [Text sp (Data.Text.pack (show fuel))], 3))
+        render c @?= ["default", "default default"]
+        render (hosted 9) @?= ["9", "7 4"]
+        render (hosted 4) @?= ["4", "2 0"],
       testCase "root ADR 0398 I6: two Emet separators share a span but keep distinct names" $ do
         let bs = resultBlocks (evalResult functionCtx (withImport "@book.two-separators\n"))
         case bs of

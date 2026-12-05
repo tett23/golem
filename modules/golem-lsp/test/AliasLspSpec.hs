@@ -152,6 +152,14 @@ aliasLspTests =
           map locStart (at "sum," 1) @?= [offsetIn bookEmet "total ::" 0]
           map (\l -> (locPath l, locStart l)) (at "cost]" 1) @?= [("v.gm", 5)]
           map (\l -> (locPath l, locStart l)) (at "cost }" 1) @?= [("v.gm", 5)],
+      testCase "root ADR 0570 I7: a syntax error in another chapter leaves the import and alias locations visible" $
+        withProject (("b.gm", "[= (\n") : filter ((/= "b.gm") . fst) baseFiles) $ \_ ws -> do
+          assertBool "the other chapter has a diagnostic" (not (null (codesOf ws "b.gm")))
+          let at needle k = map (\l -> (locPath l, locStart l)) (definition ws "a.gm" (offsetIn aText needle k))
+          at "v.gm" 1 @?= [("v.gm", 0)]
+          at "cost }" 1 @?= [("v.gm", 5)]
+          at "cost]" 1 @?= [("v.gm", 5)]
+          at "price as" 1 @?= [("v.gm", 5)],
       testCase "root ADR 0458: references from the definition include the references by an alias" $
         withProject baseFiles $ \_ ws -> do
           let starts p off = [(locPath l, locStart l) | l <- references ws p off]
