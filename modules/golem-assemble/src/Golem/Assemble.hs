@@ -64,6 +64,7 @@ import Data.Text qualified as T
 import Golem.Assemble.Collation
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
+import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -270,7 +271,9 @@ data Book = Book
     -} bookTitleFormats :: !(Map (FileId, Maybe Int) [TitlePiece]),
     {- | the images plugins made for figures, by the source of the figure
     (docs/adr/0123); the outputs read them instead of a file of the project
-    -} bookImages :: !(Map Text ByteString)
+    -} bookImages :: !(Map Text ByteString),
+    -- | Layout drawings returned by Emet, by the source of the figure.
+    bookDrawings :: !(Map Text ResolvedDrawing)
   }
 
 {- | The place of a list of a channel: the file and the span of its block
@@ -615,7 +618,8 @@ assemble cfg evalDeferred docs0 =
             bookChannelDecls = acChannels cfg,
             bookTitleSeparators = Map.empty,
             bookTitleFormats = Map.empty,
-            bookImages = Map.empty
+            bookImages = Map.empty,
+            bookDrawings = Map.empty
           },
         sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
       )

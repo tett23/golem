@@ -146,10 +146,14 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     colors (P.DrawPath p _) = maybe [] pure (P.ppFill p) <> maybe [] (pure . P.psColor) (P.ppStroke p)
     colors (P.DrawGradient _ _ stops _) = map snd stops
     colors (P.DrawGroup _ _ items) = concatMap colors items
+    colors P.DrawProcessPath {} = []
+    colors P.DrawProcessGradient {} = []
     paint convert = P.SvgFigure drawing {P.drItems = map (replace convert) (P.drItems drawing)}
     replace convert (P.DrawPath p segments) = P.DrawPath p {P.ppFill = convert <$> P.ppFill p, P.ppStroke = (\stroke -> stroke {P.psColor = convert (P.psColor stroke)}) <$> P.ppStroke p} segments
     replace convert (P.DrawGradient rule geometry stops segments) = P.DrawGradient rule geometry [(at, convert c) | (at, c) <- stops] segments
     replace convert (P.DrawGroup matrix clip items) = P.DrawGroup matrix clip (map (replace convert) items)
+    replace _ x@P.DrawProcessPath {} = x
+    replace _ x@P.DrawProcessGradient {} = x
 recolorFigure _ figure = figure
 
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
@@ -163,6 +167,8 @@ drawingSvg (P.Drawing (width, height) items _) =
     rgb c = let (r, g, b) = Color.rgb8Components c in "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"
     children prefix xs = T.concat [item (prefix <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
     item ident = \case
+      P.DrawProcessPath {} -> ""
+      P.DrawProcessGradient {} -> ""
       P.DrawGroup matrix clip xs ->
         "<g"
           <> attribute "transform" ("matrix(" <> T.intercalate " " (map number matrix) <> ")")
