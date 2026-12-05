@@ -1,0 +1,59 @@
+-- Figures start in a 600 by 690 coordinate space. The outer scale fits
+-- the drawing, its strokes, and its local gradient geometry to 172 mm.
+pub plate :: String -> List Layout.Item -> Layout.Drawing
+plate alt items =
+  Layout.Drawing (600 * plateScale) (690 * plateScale) alt [Layout.Group (Layout.Matrix plateScale 0 0 plateScale 0 0) items]
+
+plateScale :: Rat
+plateScale = 516 / 635
+
+pub filled :: String -> List Layout.Segment -> Layout.Item
+filled swatch path = Layout.Path (Just (Layout.SolidFill swatch)) Nothing path
+
+pub line :: String -> Rat -> List Layout.Segment -> Layout.Item
+line swatch width path = Layout.Path Nothing (Just (Layout.Stroke swatch width)) path
+
+pub shade :: String -> List Layout.Segment -> Layout.Item
+shade gradient path = Layout.Path (Just (Layout.GradientFill gradient)) Nothing path
+
+pub m :: Int -> Int -> Layout.Segment
+m x y = Layout.MoveTo (x / 1) (y / 1)
+
+pub l :: Int -> Int -> Layout.Segment
+l x y = Layout.LineTo (x / 1) (y / 1)
+
+pub c :: Int -> Int -> Int -> Int -> Int -> Int -> Layout.Segment
+c x1 y1 x2 y2 x y = Layout.CurveTo (x1 / 1) (y1 / 1) (x2 / 1) (y2 / 1) (x / 1) (y / 1)
+
+-- A quadratic with its starting point, control point, and endpoint.
+pub q :: (Int, Int) -> (Int, Int) -> (Int, Int) -> Layout.Segment
+q (x0, y0) (cx, cy) (x, y) =
+  Layout.CurveTo ((x0 + 2 * cx) / 3) ((y0 + 2 * cy) / 3) ((x + 2 * cx) / 3) ((y + 2 * cy) / 3) (x / 1) (y / 1)
+
+pub box :: String -> Int -> Int -> Int -> Int -> Layout.Item
+box swatch x y w h =
+  filled swatch [m x y, l (x + w) y, l (x + w) (y + h), l x (y + h), Layout.ClosePath]
+
+pub background :: String -> Layout.Item
+background swatch = box swatch 0 0 600 690
+
+pub disc :: String -> Int -> Int -> Rat -> Layout.Item
+disc swatch x y radius = filled swatch (circle (x / 1) (y / 1) radius)
+
+pub ring :: String -> Rat -> Int -> Int -> Rat -> Layout.Item
+ring swatch width x y radius = line swatch width (circle (x / 1) (y / 1) radius)
+
+circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle x y r =
+  [Layout.MoveTo (x + r) y,
+   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
+   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   Layout.ClosePath]
+
+pub turn :: Int -> Int -> Int -> List Layout.Item -> Layout.Item
+turn angle x y items = Layout.Group (Layout.Rotate (angle / 1) (x / 1) (y / 1)) items
+
+pub move :: Int -> Int -> List Layout.Item -> Layout.Item
+move x y items = Layout.Group (Layout.Translate (x / 1) (y / 1)) items

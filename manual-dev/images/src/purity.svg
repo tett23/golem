@@ -65,7 +65,7 @@
   <rect class="ffi" x="380" y="190" width="250" height="76"/>
   <text class="c" x="505" y="214">wasmtime</text><text class="c mod" x="505" y="246">Golem.Plugin</text>
   <rect class="ffi" x="380" y="410" width="250" height="76"/>
-  <text class="c" x="505" y="434">HarfBuzz、FreeType</text><text class="c mod" x="505" y="466">Golem.Font</text>
+  <text class="c" x="505" y="434">sofel</text><text class="c mod" x="505" y="466">Golem.Font</text>
   <line class="dash" x1="630" y1="228" x2="670" y2="228"/>
   <line class="dash" x1="630" y1="448" x2="670" y2="448"/>
   <text class="label" x="505" y="516" text-anchor="middle">点線の枠：C のライブラリを</text>

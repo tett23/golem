@@ -4,7 +4,7 @@
 # that depends on its arguments alone, have no effect that can be observed,
 # and pass no value across the boundary that depends on the environment
 # (the purity chapter of the developer manual).
-modules/golem-font/src/Golem/Font.hs:glyphMetrics # the pure layout asks for ink boxes as it goes; FreeType reads the font bytes only
-modules/golem-font/src/Golem/Font.hs:glyphVerticalOrigin # the pure layout asks for it per glyph in vertical text; HarfBuzz reads the font bytes only
-modules/golem-font/src/Golem/Font.hs:shapeUnits # the pure layout shapes texts as it goes; HarfBuzz keeps no state between calls
+modules/golem-font/src/Golem/Font.hs:glyphMetrics # the pure layout asks for ink boxes as it goes; sofel uses the font bytes and immutable instance coordinates
+modules/golem-font/src/Golem/Font.hs:glyphVerticalOrigin # the pure layout asks for it per glyph in vertical text; sofel reads the font bytes and immutable instance coordinates
+modules/golem-font/src/Golem/Font.hs:shapeUnits # the pure layout shapes texts as it goes; sofel uses a fresh shaping buffer and plan
 modules/golem-plugin/src/Golem/Plugin.hs:invokeRawFuel # the pure evaluator calls plugins; a fresh wasm instance per call, no imports, fuel and memory limits; the fuel used is counted in instructions (docs/adr/0124)

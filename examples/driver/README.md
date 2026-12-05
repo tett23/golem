@@ -1,6 +1,6 @@
 # Driver examples
 
-Open a project directory in Aleph by selecting the directory that contains its `manifest.toml`. To typeset it at the command line, run `golem build` in that directory after preparing the files listed below.
+Open a project directory in Aleph by selecting the directory that contains its `manifest.toml`. Run `sh examples/prepare.sh` from the repository root before opening these projects. The commands under [Preparation](#preparation) select the outputs each project supports.
 
 | Directory | Contents |
 |---|---|
@@ -40,18 +40,15 @@ The source texts are not committed.
 
 ## Preparation
 
-- `tempest/` and `kanikosen/` include their fonts. Run `scripts/fixtures/copy-fonts.sh` from the repository root before opening `single-page/` or a book under `pd/`.
-- `sample/`, `bibliographies/`, `functions/`, and `emet-samples/` use the targets declared in their own manifests and need no font copies.
-- `figures/`, `complex-horizontal/`, `complex-vertical/`, `conformance/`, `int-width/`, `languages/`, `font-licenses/`, and every project under `specimens/` need two font copies. From the repository root, run the following with `project` set to the desired directory.
+Run `sh examples/prepare.sh` once per checkout. It copies the bundled fonts and licenses into the projects that use them and puts the checksum-verified glossary plugin in the local Golem cache.
 
-```sh
-project=examples/driver/specimens/drop-caps/latin
-mkdir -p "$project/fonts"
-cp examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf "$project/fonts/ja.otf"
-cp modules/golem-font/test/fonts/SourceSansPro-Regular.otf "$project/fonts/latin.otf"
-```
+Run the command for your project in the directory containing its manifest. A project can declare additional output formats under `[targets.*]` in its manifest. In Aleph, select one supported output format per build. The All setting also requests PDF.
 
-For `font-licenses/`, copy the font licenses to `fonts/LICENSE-ja.txt` and `fonts/LICENSE-latin.md` from `examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt` and `modules/golem-font/test/fonts/OFL.txt`. For `epub-forms/`, prepare the glossary plugin from `plugins/wasm/glossary.wasm` as the [CI workflow](../../.github/workflows/ci.yml) does, using the SHA-256 in the project's `plugins.lock`.
+| Projects | Command |
+|---|---|
+| `sample/`, `bibliographies/`, `functions/`, `emet-samples/` | `golem build --target html --target epub --target text` |
+| `epub-forms/`, `font-licenses/` | `golem build --target html --target epub` |
+| All other projects in this directory | `golem build --target pdf` |
 
 ## Expected diagnostics
 

@@ -1103,8 +1103,8 @@ cborg、`skylighting`、`skylighting-core` は、この比べから外す（[ADR
 cborg は、32 ビットで組める上流のコミット `6ef2791c` を使う。
 `skylighting-core` 0.15.0.1 と `skylighting` 0.15.0.1 は、`scripts/fetch-wasm-packages.sh` が Hackage のアーカイブを SHA-256 で確かめて `third_party/wasm-packages/` に展開し、`Skylighting.Parser` と `Skylighting.Loader`、その再エクスポート、`xml-conduit` の依存を除く `scripts/wasm/patches/` の差分を当てる。
 
-golem-font は、wasm に向けて組むときだけ、FreeType を `-mllvm -wasm-enable-sjlj` と `-mllvm -wasm-use-legacy-eh=false` でコンパイルし、wasi-sdk の `c++`、`c++abi`、`setjmp` をリンクする。
-FreeType の `setjmp` と `longjmp` は、wasm の例外処理の標準化された形（exnref の形、`try_table` と `throw_ref`）で実装される（[ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
+golem-font は、wasm に向けて組むときに sofel の `wasm32-wasip1` の静的ライブラリをリンクする。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
+wasm の例外処理で使う命令は、[root ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md) の検査に従う。
 古い形（`try`、`catch`、`catch_all`、`delegate`、`rethrow`）の命令は使わない。
 このため、`golem.wasm` を動かす実行環境は、標準化された例外処理に対応した版でなければならない。
 対応した最初の版は、Chrome 137、Firefox 131、Safari 18.4、Node 24.15、Deno 2.3.2、wasmtime 47 である。
@@ -1163,7 +1163,7 @@ CI の `wasm` ジョブは、組んだ直後の `golem.wasm` に古い形の例�
 既定の Node でも正しくないモジュールは、別の誤りとして 2 で終わる。
 その後、`golem.wasm` を Node の `node:wasi` で動かす。
 
-`scripts/wasm/compare.sh` の入力には、FreeType が cmap の部分表を `longjmp` で退ける `broken-cmap` がある。
+`scripts/wasm/compare.sh` の入力には、不正な cmap の部分表を持つ `broken-cmap` がある。
 kanikosen を写し、NotoSerifJP-Regular.otf の SHA-256 を確かめてから、Macintosh の format 6 の部分表の `entryCount`（ファイルの先頭から 30205 バイトめからの 2 バイト）を `FF FF` にしたものである。
 SHA-256 が違えば、`compare.sh` は失敗する。
 golem-font のテストが、このフォントの `num_charmaps` が元のフォントより一つ少ないことを確かめる。
@@ -2037,24 +2037,14 @@ EPUB の識別子と更新日時（`dcterms:modified`）はマニフェストか
 対象は、HTML とプレーンテキストの出力、`golem new` のひな形、`plugins.lock`、標準出力と標準エラーに書く diagnostics や説明である。
 
 CFF の CharString の演算子 `random` の値も、出力を変えないように決める（[Golem ADR 0390](adr/0390-deterministic-and-exhaustive-cff-random.md)）。
-同梱の FreeType は、`random` の値を擬似乱数から作り、そのシード値を既定ではメモリのアドレスから作る。
-そのため、Golem は、フォントごとの FreeType のライブラリを環境変数を読まずに作り、`cff` ドライバのシード値を 0 にしてから face を開く。
-シード値が 0 なら、サブフォントの乱数の状態は Private DICT の `initialRandomSeed` から決まり、それが 0 なら FreeType の既定の 987654321 から決まる。
-環境変数 `FREETYPE_PROPERTIES` は読まないので、出力を変えない。
-
-ただし、乱数の状態は `random` を実行するたびに進み、グリフごとには戻らない。
-そのため、FreeType の CFF ドライバで開いたフォント（`FT_Get_Font_Format` が `CFF` を返すフォント）のグリフの寸法は、そのグリフのために開き直した face で読む。
-開き直す face は、そのフォントの FreeType のライブラリで、フォントのバイト列から開く。
-読んだ寸法は、フォントとグリフの番号ごとに一度だけ読み、フォントごとに持つ。
-そのため、寸法はフォントのバイト列とグリフの番号だけで決まり、読む順、読む回数、前に開いた face の数、スレッドによらない。
-TrueType ドライバで開いたフォントは乱数を使わないので、開いた face で読む。
+sofel の FreeType 相当のグリフの寸法の問い合わせは、CFF の乱数のシードを 0 にして、問い合わせごとに状態を初期化する。
+寸法はフォントのバイト列、可変フォントの座標、グリフ番号から決まる。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
 
 ### 固定する依存
 
-シェイピングとフォントの処理に使う HarfBuzz と FreeType、プラグインの実行に使う wasmtime、PDF の圧縮に使う zlib はバージョンを固定する。
-これらのバージョンが変わるとグリフの配置が変わり、同じ入力から同じ出力が得られなくなるためである。
+シェイピングとフォントの処理に使う sofel、プラグインの実行に使う wasmtime、PDF の圧縮に使う zlib はバージョンを固定する。
+これらのバージョンによって、グリフの配置、プラグインの処理結果、圧縮後のバイト列が変わりうるためである。
 使っているバージョンは README に記載し、バージョンを上げるときは ADR を作成する。
-FreeType は、版に加えて CFF の乱数のシード値を 0 に固定し、ドライバの性質を環境変数から読まない（「出力を決めるもの」の節、[Golem ADR 0390](adr/0390-deterministic-and-exhaustive-cff-random.md)）。
 
 #### wasmtime のアドバイザリの照合
 
@@ -3532,7 +3522,7 @@ PDF では、四つのキーを次のように扱う。
 - トラッキングは、和文の一字、欧文の語の各文字（Unicode のスカラー値の数）、語間の空白に足す。二倍ダッシュの箱には、箱の後ろに一度だけ足す（[docs/adr/0172](adr/0172-continuous-double-dashes.md)）。ルビと縦中横は、それぞれを外から見て一つの箱として、箱の後ろに一度だけ足す（[ADR 0370](adr/0370-tracking-inline-boxes.md)）。ふつうの字も一つの箱として数えるので、ルビや縦中横の箱とその前後のふつうの字のあいだにも、一度だけ足す（[ADR 0414](adr/0414-record-what-the-implementations-of-adr-0370-and-0395-decided.md)）。トラッキングをかけた行の中で、ルビや縦中横の前後だけ字間が詰まらないようにするためである。トラッキングの値が異なるルビと縦中横の箱が隣り合うときは、先の箱の値を足す。外側のトラッキングは、親文字の間、読みの間、縦中横の中の字の間には足さない。箱の中の字の間には、外側のトラッキングとは別の値を足す（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。親文字の間には `[composition.ruby]` の `base-tracking` を、読みの間には `reading-style` の文字スタイルの `tracking`（書かなければ 0）を、縦中横の中の字の間には `[composition.tate-chu-yoko]` の `tracking` を足す。どれも隣り合う二字のあいだに足し、箱の中の最後の字の後ろには足さない。行末に来た箱の後ろにも足さない。注の印には、印の文字スタイルのトラッキングを、印の最後の字の後を除いて足す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。行の最後の文字の後ろの空きは、行分割の幅にも描画にも入れない。版面の端をそろえることを優先するためである。
 - 既定では、プロポーショナルメトリクスを JLReq の規則で前後の空きを決める約物（始め括弧類、終わり括弧類、句点類、読点類、中点類）には適用しない（[docs/adr/0053](adr/0053-no-palt-on-jlreq-punctuation.md)）。これらの約物の幅は全角を前提に空きを決めるためである。中点類には `・` のほかに `：` と `；` が入る。区切り約物（`？`、`！`）、ハイフン類、分離禁止文字、長音記号は除かない。フォントの役割の `punctuation-proportional` で、約物への適用を許せる（「フォント」の節の「役割と OpenType の機能」）。
 - ベースラインシフトは、行分割にも行送りにも影響しない。縦組みで回転して組む欧文も、行の方向に直交する向き（右）にずらす。ルビと圏点は、親文字と同じ量だけずらす。
-- 描画では、HarfBuzz が返す配置のずらし（GPOS の `XPlacement` と `YPlacement`）だけグリフを動かす（[golem-driver ADR 0020](golem-driver/adr/0020-glyph-positioning-and-dash-kerning.md)）。`palt` と `vpal` で縮めた箱の中で、字は正しい側に寄る。縦書きの方向のシェイピングでは、HarfBuzz がずらしから引いて返す縦組みの原点を足し戻す。伸縮した行の欧文では、x のずらしにも水平比率をかける。ずらしは送りを変えないので、行分割と改ページは変わらない。
+- 描画では、sofel が返す配置のずらし（GPOS の `XPlacement` と `YPlacement`）だけグリフを動かす（[golem-driver ADR 0020](golem-driver/adr/0020-glyph-positioning-and-dash-kerning.md)）。`palt` と `vpal` で縮めた箱の中で、字は正しい側に寄る。縦書きの方向のシェイピングでは、シェイピングでずらしから引く縦組みの原点を足し戻す。伸縮した行の欧文では、x のずらしにも水平比率をかける。ずらしは送りを変えないので、行分割と改ページは変わらない。
 
 HTML と EPUB では、`cs-名前` と `ps-名前` の CSS に次のように書く。
 値が `body` の既定と同じキーは書かない。
@@ -5654,7 +5644,7 @@ PDF の割注と正立欧文、HTML の割注と字送りは、書記素を gole
 役割より細かく書体を変えたい場合は、`style.toml` に文字スタイルを定義し、本文から適用する。
 
 文字スタイルと段落スタイルの `kerning` と `proportional-metrics`（「style.toml」の節）は、役割の `features` の後ろに機能を足して、PDF のシェイピングに渡す（[docs/adr/0020](adr/0020-indesign-character-features.md)）。
-HarfBuzz では後ろの機能が前の同じ機能を上書きするので、役割の `features` に `palt` があっても、`kerning = "japanese-equal-width"` の文字では `-palt` が勝つ。
+後ろの機能が前の同じ機能を上書きするので、役割の `features` に `palt` があっても、`kerning = "japanese-equal-width"` の文字では `-palt` が勝つ。
 足す機能は次のとおりである。
 
 - 欧文：`none` のときに `-kern` を足す。
@@ -5674,7 +5664,7 @@ PDF で字をシェイピングする機能の並びは、次の順につない�
 3. 文字スタイルの `features`。入れ子の外側から順に、各スタイルの中では `based-on` の鎖の根から順に置く。
 4. Golem が足す機能。カーニングの方式、`proportional-metrics`、JLReq の約物の打ち消しと `fwid`（[ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)）である。
 
-つないだ並びは、タグごとに最後の値だけを、その最後の位置に正規の形で残してから HarfBuzz に渡す。
+つないだ並びは、タグごとに最後の値だけを、その最後の位置に正規の形で残してから sofel に渡す。
 渡す機能の数に上限はない。
 Golem が足す機能を最後に置くので、`features = ["palt"]` の文字スタイルでも、`kerning = "japanese-equal-width"` の和文は全角で組み、役割の `punctuation-proportional` が `false` なら、JLReq の約物には `palt` が当たらない。
 約物の字形を半角の幅にする機能 `halt`、`vhal`、`chws`、`vchw` も、JLReq の規則で前後の空きを決める約物には当てない。
@@ -5695,7 +5685,7 @@ Noto CJK の `“”‘’` のように全角でない字形を既定に持つ�
 ただし、役割の `punctuation-proportional` が `true` で、`kerning` が `"japanese-equal-width"` でなく、横組みで `palt` が、縦組みで `vpal` が当たる約物には足さない（[ADR 0378](adr/0378-punctuation-proportional-features.md)）。
 役割、段落スタイル、文字スタイルの `features` をつないだ並びが、幅の機能 `fwid`、`hwid`、`pwid`、`twid`、`qwid` のどれかを値によらず含めば、Golem は `fwid` を足さず、書いた機能が当たる。
 書体が `fwid` を持つかは調べない。
-HarfBuzz は書体の持たない機能を無視するので、`fwid` を持たない書体の字形は変わらない。
+書体の持たない機能は字形に影響しないので、`fwid` を持たない書体の字形は変わらない。
 Golem が足す `fwid` は、G08103 の対象にしない。
 
 これらの約物の空きは全角を前提に決めるが、シェイピングした後の送り `a` が 1zw（その字の大きさ）より小さい字形もある。
@@ -5835,16 +5825,17 @@ G08111 と G08112 は、その後に軸ごとに一つずつ、軸のタグの�
 位置は誤りの値である。
 
 PDF では、シェイピング、グリフの寸法、埋め込むサブセットに、同じ座標を渡す。
-HarfBuzz が座標でシェイピングし、FreeType が座標で送りと字面の枠を測り、HarfBuzz のサブセットがすべての軸を座標に固定する。
+sofel は、その座標でシェイピングし、送りと字面の枠を測る。
+PDF のサブセットはすべての軸をその座標に固定する。
 そのため、PDF に埋め込むフォントは、可変のデータ（`fvar`、`gvar`、`HVAR`、`MVAR`、`avar` などの表）を持たない。
 `instance` も `axes` も書かない役割の可変フォントも、既定の座標に固定して埋め込む。
 同じファイルを違う座標で使う役割は、座標ごとに別のフォントとして埋め込む。
 既定の座標のフォントの PostScript 名は、ファイルの PostScript 名のままである。
-ほかの座標のフォントの PostScript 名は、FreeType が座標から作る Adobe Technical Note #5902 の形の名前（Source Serif Variable の Bold なら `SourceSerifRoman_700wght`）である。
+ほかの座標のフォントの PostScript 名は、座標から作る Adobe Technical Note #5902 の形の名前（Source Serif Variable の Bold なら `SourceSerifRoman_700wght`）である。
 名前で選んでも軸で書いても座標が同じなら、一つのフォントとして埋め込む。
 
 CFF2 の輪郭の可変フォントは、インスタンスを指定しても G08019 のままである（次の「埋め込めないフォント」の節）。
-CFF2 を CFF に変換して受け付けるのは、同梱の HarfBuzz を更新し、変換の前と後で使うすべてのグリフの描画を比べる検査を通してからにする（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
+CFF2 を CFF に変換して受け付けるのは、変換の前と後で使うすべてのグリフの描画を比べる検査を通してからにする（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 `axes` の値が範囲の外の CFF2 のフォントは、G08019 と G08112 の両方を報告する。
 
 HTML と EPUB は、`instance` と `axes` を使わない。
@@ -6047,9 +6038,9 @@ G08003 はフォントを開けない場合、G08018 は CFF の表を取り出�
 G08107 はフォントごとに一つ、G08108 はフォントとグリフの番号の組ごとに一つ出し、互いに独立に出す。
 表の構造の確かめで G08107 になったフォントでは、グリフの参照を確かめないので、G08108 は出ない。
 
-組版に使うグリフのうち、FreeType が寸法を読めないもの（`FT_Load_Glyph` が失敗するもの）は、フォントの種類によらずエラー（G08109）とし、PDF を書かない（[Golem ADR 0390](adr/0390-deterministic-and-exhaustive-cff-random.md)）。
+組版に使うグリフのうち、sofel が寸法を読めないものは、フォントの種類によらずエラー（G08109）とし、PDF を書かない（[Golem ADR 0390](adr/0390-deterministic-and-exhaustive-cff-random.md)）。
 寸法の無いグリフを `/FontBBox` と幅の表から黙って除くと、出力が黙って変わるためである。
-たとえば、FreeType は `random` や算術で作った値を `callsubr` などの番号に受けつけないので、そのグリフは G08109 になる。
+CFF の輪郭を読む処理がグリフのプログラムを受け付けない場合も、その結果を G08109 として報告する。
 G08109 は、フォントとグリフの番号の組ごとに一つ出し、G08107 と G08108 とは独立に出す。
 G08108 と G08109 は、G08107 と同じく PDF のビルドとプリフライトで出し、位置は `style.toml` の先頭である。
 G08108 と G08109 は、ほかの diagnostics と同じ規則で並べる（[Golem ADR 0394](adr/0394-order-cff-glyph-diagnostics-like-the-others.md)、[golem-syntax ADR 0003](golem-syntax/adr/0003-diagnostic-order.md)）。
@@ -6075,7 +6066,7 @@ G08114 から G08117 は、G08108 と同じく、フォントとグリフの番�
 一つのグリフについては、G08108 と G08114 から G08117 のうち、枝をたどる順で最初に当たったものだけを出す。
 G08109 とは独立に出す。
 使わないグリフの seac は確かめない。
-サブセットは、HarfBuzz が seac の部品のグリフを含めて作るので、変えない。
+サブセットには、seac の部品のグリフも含める。
 
 ### ToUnicode と ActualText
 
@@ -6105,13 +6096,16 @@ ToUnicode で戻るクラスタは囲まないので、合字だけの本の内�
 ほかの結合文字は ToUnicode と ActualText の文字列から除かず、抜き出した文字列は原稿の文字列に戻る。
 HTML、EPUB、プレーンテキストは、異体字セレクタを原稿のまま出力する（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 
-### HarfBuzz と FreeType の呼び出し
+### sofel の呼び出し
 
-golem-font は HarfBuzz と FreeType の呼び出しを純粋な関数として包む（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)）。
-純粋な関数はどのスレッドからでも同時に評価されうるので、包んだ関数は、スレッドから同時に呼んでも、一つずつ呼んだときと同じ結果を返す。
-FreeType のフェイスは、グリフを一つのスロットに読み込むので、一度に一つのスレッドしか使えない。
-そのため、フォントごとに一つのロックを持ち、FreeType を呼ぶあいだはそのロックを取る。
-一方、HarfBuzz のフォントは開いた後は読むだけであり、HarfBuzz は複数のスレッドからの同時の利用を許しているので、ロックを取らない。
+golem-font は sofel の呼び出しを純粋な関数として包む。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
+フォントハンドルが借りるバイト列は、ハンドルの解放まで Golem が保持する。
+シェイピングのバッファは呼び出しごとに作る。
+フォントで共有する字形の作業領域と CFF の寸法のキャッシュは、フォントごとのロックで守る。
+複数のスレッドから同時に呼んでも、一つずつ呼んだときと同じ結果を返す。
+
+OpenType の `cmap` の format 6 または 10 で、グリフ番号の配列が `cmap` テーブルの範囲を越える場合、シェイピングではそのフォントの `cmap` を空として扱う。
+この場合、キャラクタコードに対応するグリフは欠字とし、グリフ番号から寸法を得る問い合わせには元の寸法を返す。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
 
 ## 図版
 
@@ -11465,7 +11459,7 @@ IR のうち、データ型の欄に出さないものと、関数が返した�
 
 - ソースの位置、ブロックのラベルと言語（[docs/adr/0187](adr/0187-inline-language-switch.md)）、注の番号、コードの行の原稿の範囲（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）はデータ型の欄に出さない。関数が作ったコードの行は、原稿の範囲を持たない。受け取ったまま返したノードは元の値を保ち、関数が作ったブロックは言語を持たず外のブロックの言語を受け継ぐ。関数が作ったノードは、コマンドと式では呼び出しの位置を、フィルタではファイルの先頭の位置を持つ。関数が作った注の番号は S1 が付け直す。
 - 遅延した値（`Inline.Deferred`）は中身の読めない値で、関数はそれを返すか動かすことしかできない。
-- 意味論 IR の不変条件（ルビの中のルビなど）は型で防がず、返した時点で `Golem.Doc.Validate` で検査し、違反は E06104 とする。通常の公開ブロック関数の出力は、プラグインのブロックコマンドと同じく `validateCommandBlocks` で検査する。結果の最上位の `Separator` だけは文書の最上位として検査し、ほかは最上位でないブロックとして扱う。見出し、一覧の出力、改ページ、改ページの制御、行アキを作れば E06104 とする。区切りの定義として呼ぶ引数のない公開ブロック関数に限り、結果の最上位の行アキを許す。入れ子の行アキと、深さによらず区切りは E06104 で拒否する。公開ブロック関数は、出力の最上位に、`web` を持たず `source` が `data:image/svg+xml,` で始まる図版を返せる（[root ADR 0439](adr/0439-benchmark-path-drawing.md)。扱いは「[Emet のブロックコマンドが返す SVG の図版](#emet-のブロックコマンドが返す-svg-の図版)」）。それ以外の図版（プロジェクトのファイルを指すもの、ほかの形式の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）と、フィルタが作った図版は E06104 とする。Emet の関数（ブロックコマンドでないもの）は図版を作れない。
+- 意味論 IR の不変条件（ルビの中のルビなど）は型で防がず、返した時点で `Golem.Doc.Validate` で検査し、違反は E06104 とする。通常の公開ブロック関数の出力は、プラグインのブロックコマンドと同じく `validateCommandBlocks` で検査する。結果の最上位の `Separator` だけは文書の最上位として検査し、ほかは最上位でないブロックとして扱う。見出し、一覧の出力、改ページ、改ページの制御、行アキを作れば E06104 とする。区切りの定義として呼ぶ引数のない公開ブロック関数に限り、結果の最上位の行アキを許す。入れ子の行アキと、深さによらず区切りは E06104 で拒否する。公開ブロック関数は、`Blocks` の最上位に、`web` を持たず `source` が `data:image/svg+xml,` で始まる図版を返せる（[root ADR 0439](adr/0439-benchmark-path-drawing.md)。扱いは「[Emet のブロックコマンドが返す SVG の図版](#emet-のブロックコマンドが返す-svg-の図版)」）。それ以外の図版（プロジェクトのファイルを指すもの、ほかの形式の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）と、フィルタが作った図版は E06104 とする。Emet の関数（ブロックコマンドでないもの）は図版を作れない。
 - 関数が返した段落スタイル（G02047）、文字スタイル（G02018）、スウォッチ（G02017）、圏点の形（G02039）、書誌のキー（G02021）は、組み込みのコマンドと同じく検査する。形のない圏点（`Kenten Nothing`）は `style.toml` の既定の形になる。
 
 #### フィルタ
@@ -11962,6 +11956,28 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 
 原稿の図版のうち、HTML と EPUB に写す画像のパスが `images/golem-plugin/` の下にあるものは、G08102 とし、HTML と EPUB を書かない（[docs/adr/0137](adr/0137-plugin-image-folder-collision-g08102.md)）。
 図版の IR の形は変えない。
+
+### Emet が返すレイアウト IR の図版
+
+`pub block` の返り値を `Layout.Drawing` にすると、図版の幅、高さ、代替テキストと描画項目を Emet で組み立てて原稿に置ける。 [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)
+寸法はポイントで表す。
+パスとグループの座標は図版の左上から右と下を正とする。
+
+`Layout.Path` には塗り、線、パスの要素の列を渡す。
+塗りは `Layout.SolidFill` でスウォッチ、`Layout.GradientFill` でグラデーションを名前で参照する。
+線は `Layout.Stroke` でスウォッチと幅を指定する。
+`Layout.Group` は描画項目の列に変換を適用する。
+`Layout.Rotate` の角度は時計回りを正とする度数で指定する。
+パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
+
+図版の位置、改ページ、構造タグは Golem が決める。
+PDF と `pdf-screen` は図版をベクターのまま描く。
+テキスト出力は図版の代替テキストを使う。
+HTML と EPUB へ組むと、図版を出力できないことを呼び出し位置の G08118 で報告する。
+不正な寸法や描画項目は E06104 とする。
+
+意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
+`@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
 
 ### Emet のブロックコマンドが返す SVG の図版
 
@@ -12904,7 +12920,7 @@ wasm の版の配布物 `golem-<タグ>-wasm32-wasi.tar.gz` は、ジョブ `was
 配布物の名前は `golem-*.tar.gz` に当たるので、`SHA256SUMS`、来歴の証明、下書きのリリースに、ほかの配布物と同じ規則で入る。
 
 `THIRD_PARTY_LICENSES/` には、次のもののライセンスを入れる。
-wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、golem-unicode が倣った libgrapheme と Unicode のデータ、HarfBuzz、FreeType、hyph-utf8、zlib、wasi-sdk の wasi-libc、libc++、libc++abi、compiler-rt、libffi-wasm、GMP である。
+wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、golem-unicode が倣った libgrapheme と Unicode のデータ、sofel、hyph-utf8、zlib、wasi-sdk の wasi-libc、libc++、libc++abi、compiler-rt、libffi-wasm、GMP である。
 
 ライセンスの文書の扱いには、wasm の版に固有の決まりがある。
 
@@ -12917,7 +12933,7 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 次のどれかに当たれば、ジョブは失敗し、`release` は走らない。
 
 - 最上位のディレクトリに `golem.wasm`、`LICENSE`、`README`、`THIRD_PARTY_LICENSES/` がない。
-- `THIRD_PARTY_LICENSES/` に、wasm の GHC と RTS、boot のパッケージ（`base`、`ghc-prim`、`ghc-bignum`、`ghc-internal`）、golem-unicode の注記（libgrapheme と Unicode のデータ）、HarfBuzz、FreeType、hyph-utf8、zlib（`zlib-clib`）、wasi-libc、libc++、GMP の文書がない。
+- `THIRD_PARTY_LICENSES/` に、wasm の GHC と RTS、boot のパッケージ（`base`、`ghc-prim`、`ghc-bignum`、`ghc-internal`）、golem-unicode の注記（libgrapheme と Unicode のデータ）、sofel、hyph-utf8、zlib（`zlib-clib`）、wasi-libc、libc++、GMP の文書がない。
 - `.sha256` がアーカイブの SHA-256 と違う。
 
 この検査は `workflow_dispatch` でも走るので、タグを打つ前に確かめられる。

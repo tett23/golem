@@ -32,12 +32,14 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
 import Golem.Eval.File.Code
 import Golem.Eval.File.Context
+import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Functions
 import Golem.Eval.File.Inline
 import Golem.Eval.File.Table
@@ -148,6 +150,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erStyles = local,
                 erNumberSites = stNumberSites st,
                 erImages = stImages st,
+                erDrawings = stDrawings st,
                 erPaths = Map.union (stPaths st) filterPaths
               }
    in (staticCommands <> staticBlankDiags, evaluate)
@@ -155,7 +158,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing)
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -1026,22 +1029,46 @@ callBlock ctx sp shown f args body = do
     Just vs
       | Just d <- functionBlockBody sp shown f body -> report d >> pure []
       | otherwise -> do
-          bodyValues body (evalBlocks ctx body) $ \body' -> do
-            result <-
-              gets stBuiltinFuel >>= \case
-                Nothing -> pure (bfCall f vs body' sp)
-                Just remaining -> do
-                  let (out, spent) = runBlockWithBudget remaining f vs body' sp
-                  modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
-                  pure out
-            case result of
-              Left ds -> mapM_ report ds >> pure []
-              Right out -> do
-                let out' = map (fillKentenBlock ctx) out
-                ok <- outputChecked ctx sp [] out'
-                if ok
-                  then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure ctx sp body' imgs) placed
-                  else pure []
+          bodyValues body (evalBlocks ctx body) $ \body' -> case f of
+            DrawingBlockFunction {bfCallDrawing = run} -> do
+              fuel <- gets stBuiltinFuel
+              let (out, spent) = run fuel vs body' sp
+              modify' (\st -> st {stBuiltinFuel = fmap (max 0 . subtract spent) fuel})
+              case out of
+                Left ds -> mapM_ report ds >> pure []
+                Right drawing -> placeDrawing ctx sp drawing
+            _ -> ordinary vs body'
+  where
+    ordinary vs body' = do
+      result <-
+        gets stBuiltinFuel >>= \case
+          Nothing -> pure (bfCall f vs body' sp)
+          Just remaining -> do
+            let (out, spent) = runBlockWithBudget remaining f vs body' sp
+            modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
+            pure out
+      case result of
+        Left ds -> mapM_ report ds >> pure []
+        Right out -> do
+          let out' = map (fillKentenBlock ctx) out
+          ok <- outputChecked ctx sp [] out'
+          if ok
+            then let (placed, imgs) = dataImages body' out' in concat <$> mapM (memoryFigure ctx sp body' imgs) placed
+            else pure []
+
+placeDrawing :: EvalContext -> SrcSpan -> D.DeclaredDrawing -> M [Block]
+placeDrawing ctx sp drawing = case resolveDrawing style drawing of
+  Left why -> err "E06104" sp why >> pure []
+  Right resolved@(D.Drawing _ _ alt _) -> do
+    index <- gets (Map.size . stDrawings)
+    let FileId file = spanFile sp
+        source = "golem-layout:" <> tshow file <> "-" <> tshow index
+        drawingFigure = Figure source Nothing alt Nothing Nothing [] Nothing False True Nothing noPlacement
+    modify' (\st -> st {stDrawings = Map.insert source resolved (stDrawings st)})
+    pure [block sp (FigureBlock drawingFigure)]
+  where
+    base = ctxStyle ctx
+    style = base {stGradients = Map.union (lsGradients (ctxLocalStyles ctx)) (stGradients base)}
 
 functionBlockBody :: SrcSpan -> Text -> BlockFunction -> [A.Located A.Block] -> Maybe Diagnostic
 functionBlockBody sp name f body
@@ -2206,7 +2233,9 @@ one that does not pass is left out.
 takePaths :: EvalContext -> [Block] -> M [Block]
 takePaths ctx bs = do
   used <- gets (Map.size . stPaths)
-  let (ds, rows, bs') = takeDeclared (ctxStyle ctx) used bs
+  let style = ctxStyle ctx
+      scoped = style {stGradients = Map.union (lsGradients (ctxLocalStyles ctx)) (stGradients style)}
+      (ds, rows, bs') = takeDeclared scoped used bs
   mapM_ report ds
   modify' (\s -> s {stPaths = Map.union (stPaths s) rows})
   pure bs'

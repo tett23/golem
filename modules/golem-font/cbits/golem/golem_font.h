@@ -5,8 +5,9 @@
 
 typedef struct golem_font golem_font;
 
-/* The font is copied; NULL when FreeType or HarfBuzz cannot read it. */
-golem_font *golem_font_open(const uint8_t *data, size_t len);
+/* The font is copied; NULL when sofel cannot read it. The ppem argument
+   supplies the drawing scale of standalone CFF and is ignored for sfnt. */
+golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_ppem);
 void golem_font_close(golem_font *f);
 
 int golem_font_upem(golem_font *f);
@@ -18,19 +19,18 @@ int golem_font_num_glyphs(golem_font *f);
 /* ascender, descender, cap height; font units */
 void golem_font_extents(golem_font *f, int32_t *asc, int32_t *desc, int32_t *cap);
 /* The height of the centre of the ideographic em box above the baseline
-   (HarfBuzz's ideoEmboxCentral baseline, horizontal, script hani); font
-   units. Falls back to HarfBuzz's estimate without a BASE table. */
+   (ideoEmboxCentral baseline, horizontal, script hani); font
+   units. Falls back to the library's estimate without a BASE table. */
 int golem_font_embox_central(golem_font *f);
 /* advance (h, v), bbox (xmin, ymin, xmax, ymax) in font units, and a
    nonempty outline flag. 0 on success. */
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out7);
 
-/* The vertical origin of a glyph (hb_font_get_glyph_v_origin): the point
-   that vertical shaping subtracts from each glyph's offsets; font units. */
+/* The vertical origin of a glyph: the point that vertical shaping subtracts from each glyph's offsets; font units. */
 void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y);
 
 /* Shapes UTF-8 text. vertical: 0 or 1. features: comma-separated
-   HarfBuzz feature strings or NULL, nfeatures of them, with no limit
+   OpenType feature strings or NULL, nfeatures of them, with no limit
    (docs/adr/0268). Returns the glyph count, or -1.
    The arrays must hold max_glyphs entries; out_pos holds 4 per glyph
    (x_advance, y_advance, x_offset, y_offset) in font units. */

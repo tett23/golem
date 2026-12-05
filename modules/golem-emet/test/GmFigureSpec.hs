@@ -57,6 +57,9 @@ gmPathTests =
     [ testCase "root ADR 0525 I8: a block command returns a path declared, which passes as it is for the evaluation to take" $ do
         r <- callFig "[Block.PathBlock (Block.PathDeclared \"M 0 0 L 10 0\" \"mm\" \"left\" (Just \"rule\"))]"
         fmap (map (\(Block _ _ _ b) -> b)) r @?= Right [PathBlock (PathDeclared (PathDecl "M 0 0 L 10 0" "mm" "left" (Just "rule")))],
+      testCase "root ADR 0579 I1: a painted path preserves its name when crossing from Emet" $ do
+        r <- callFig "[Block.PathBlock (Block.PathPainted \"M 0 0 L 10 0 L 0 10 Z\" \"mm\" \"left\" Nothing (Block.GradientFill \"dusk\"))]"
+        fmap (map (\(Block _ _ _ b) -> b)) r @?= Right [PathBlock (PathPainted (PathDecl "M 0 0 L 10 0 L 0 10 Z" "mm" "left" Nothing) "dusk")],
       testCase "root ADR 0525: a path by a number its body does not have is E06104" $
         callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall
     ]

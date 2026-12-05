@@ -106,6 +106,7 @@ jobs:
       - name: Build the CLI from the scheduled revision
         run: |
           scripts/fetch-wasmtime.sh
+          sh scripts/fetch-sofel.sh
           cabal update
           cabal build exe:golem
           echo "GOLEM=$(cabal list-bin exe:golem)" >> "$GITHUB_ENV"

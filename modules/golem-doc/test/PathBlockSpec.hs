@@ -33,6 +33,11 @@ tests =
         blocksTerm [declared (Just "rule")] @?= TList [TList [spT, TNull, TNull, TList [TInteger 17, TString "M 0 0 L 1 0", TString "mm", TString "left", TString "rule"]]]
         termBlocksE (blocksTerm [declared Nothing]) @?= Right [declared Nothing]
         termBlocksE (blocksTerm [declared (Just "rule")]) @?= Right [declared (Just "rule")],
+      testCase "root ADR 0579 I1, I2: a painted path uses the extended declaration and round trips" $ do
+        let painted = block (PathBlock (PathPainted (PathDecl "M 0 0 L 2 0 L 2 2 Z" "pt" "left" Nothing) "dusk"))
+            wire = TList [TList [spT, TNull, TNull, TList [TInteger 17, TString "M 0 0 L 2 0 L 2 2 Z", TString "pt", TString "left", TNull, TString "dusk"]]]
+        blocksTerm [painted] @?= wire
+        termBlocksE wire @?= Right [painted],
       testCase "root ADR 0525: a path block of three fields is not read" $
         either (const True) (const False) (termBlocksE (TList [TList [spT, TNull, TNull, TList [TInteger 17, TString "M 0 0", TString "mm"]]])) @? "refused",
       testCase "root ADR 0525: the number of a path is 1 or more" $

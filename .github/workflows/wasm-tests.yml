@@ -106,15 +106,17 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-${{ github.sha }}
-          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh') }}-
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
       - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
       # golem-plugin, on which the suites of golem-driver depend
       - name: wasmtime C API (golem-plugin ADR 0001)
         timeout-minutes: 10
-        run: sh scripts/fetch-wasmtime.sh
+        run: |
+          sh scripts/fetch-wasmtime.sh
+          sh scripts/fetch-sofel.sh
       - name: The suites of test-suites.sh wasm
         run: cabal build $(sh scripts/ci/test-suites.sh wasm)
       # each suite in the directory of its package, as cabal test runs it
@@ -213,8 +215,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-wasm
-          key: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-${{ github.sha }}
-          restore-keys: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-
+          key: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-${{ github.sha }}
+          restore-keys: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-
       - name: The setup-config of dist-wasm newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-wasm ]; then find dist-wasm -name setup-config -exec touch {} +; fi
@@ -228,6 +230,7 @@ jobs:
           export PATH="$HOSTTOOLS:$PATH"
           s=$(date +%s)
           code=0
+          sh scripts/fetch-sofel.sh --wasm
           wasm32-wasi-cabal --project-file=cabal.project.wasm-tests --builddir=dist-wasm build --keep-going $(sh scripts/ci/test-suites.sh wasm) 2>&1 | tee "$RUNNER_TEMP/wasm-tests-build.log" || code=$?
           echo "the build of the suites: $(( $(date +%s) - s )) s, exit $code" | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/suites"

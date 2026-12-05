@@ -132,7 +132,7 @@ Chromium と Safari では、ページの Worker の中で `golem.wasm` を動�
 JSON は `golem build --target pdf --format json` が標準エラーに書くものと同じバイト列である。
 ホストの例は [scripts/wasm/run.mjs](./scripts/wasm/run.mjs) にあり、アーカイブの `README` にも同じことを書いている。
 
-アーカイブの `THIRD_PARTY_LICENSES/` には、`golem.wasm` にリンクしたもの（wasm の GHC の RTS と boot のパッケージ、HarfBuzz、FreeType、hyph-utf8、zlib、wasi-sdk の wasi-libc と libc++、GMP など）のライセンスと、golem-unicode の注記（実装に倣った libgrapheme と、表の元にした Unicode のデータのライセンス）がある。
+アーカイブの `THIRD_PARTY_LICENSES/` には、`golem.wasm` にリンクしたもの（wasm の GHC の RTS と boot のパッケージ、sofel、hyph-utf8、zlib、wasi-sdk の wasi-libc と libc++、GMP など）のライセンスと、golem-unicode の注記（実装に倣った libgrapheme と、表の元にした Unicode のデータのライセンス）がある。
 GMP のソースは、ネイティブのアーカイブと同じくリリースに添えている。
 
 ## Usage
@@ -267,7 +267,7 @@ PDF では、任意の文字や文字種を別のフォントで組める。
 省略時の表示名と補完で挿入する値には、`body` などの役割名を使う（[root ADR 0550](docs/adr/0550-name-composite-fonts-in-style-settings.md)）。
 
 CFF の輪郭のフォントで、使う字の輪郭が CFF の表の外を参照していると、PDF を書かずに G08107 を出す（[Golem ADR 0357](docs/adr/0357-validate-embedded-cff.md)）。
-参照を確かめきれない字は G08108、FreeType が寸法を読めない字は G08109 とし、どちらも PDF を書かない（[Golem ADR 0390](docs/adr/0390-deterministic-and-exhaustive-cff-random.md)）。
+参照を確かめきれない字は G08108、sofel が寸法を読めない字は G08109 とし、どちらも PDF を書かない（[Golem ADR 0390](docs/adr/0390-deterministic-and-exhaustive-cff-random.md)）。
 字を別の二つのグリフで合成する形（seac）の字は、部品のグリフの輪郭も確かめ、seac の誤りは G08114 から G08117 として PDF を書かない（[root ADR 0420](docs/adr/0420-validate-the-seac-components-of-embedded-cff.md)）。
 可変フォントは、役割の `instance` に名前付きインスタンスの名前を、`axes` に軸の座標（`{ wght = 650 }` など）を書けば、その座標で組み、PDF にはその座標に固定したフォントを埋め込む（[Golem ADR 0358](docs/adr/0358-font-instance-selection.md)）。
 フォントにない名前、フォントにない軸、範囲の外の値は、PDF を書かずに G08110、G08111、G08112 を出す。
@@ -397,6 +397,7 @@ PDF の図版の取り込みは、展開の合計と、ページの内容のス�
 
 閉じたパスの塗りには、`style.toml` の `[gradients.名前]` か原稿の `@style-def gradient` に定義したグラデーションを使える。
 `@path` の `fill="gradient:名前"` で参照する。 [パスのグラデーション塗り](docs/specifications.md#パスのグラデーション塗り)
+Emet のブロックコマンドは、パスと塗りを持つ図版を `Layout.Drawing` として返せる。 [Emet のレイアウト IR の図版](docs/specifications.md#emet-が返すレイアウト-ir-の図版)
 印刷用 PDF では、`@figure` の `halftone=press` で濃淡を網点に変えられる。
 `style.toml` の `[halftones.press]` に CMYK の版ごとの線数、角度、原点を書く。
 モアレの条件に当たると notice を出し、PDF を生成する。 [図版のハーフトーン変換](docs/specifications.md#図版のハーフトーン変換)
@@ -614,8 +615,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 | ライブラリ | バージョン |
 |---|---|
-| HarfBuzz | 15.1.0 |
-| FreeType | 2.15.0 |
+| sofel | v1.0.0-rc1 |
 | wasmtime | 50.0.1 |
 | zlib | 1.3.2 |
 | hyph-utf8（欧文の八つの言語のハイフネーションのパターン） | コミット 5684c0f |
@@ -625,7 +625,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 固定の仕方は、ライブラリごとに違う。
 
-- HarfBuzz と FreeType は、ソースを `modules/golem-font/cbits/` に同梱して静的にリンクする。
+- sofel は `scripts/fetch-sofel.sh` で固定した版のヘッダーと静的ライブラリを用意し、golem-font にリンクする。 [root ADR 0581](docs/adr/0581-use-sofel-for-shaping-and-font-processing.md)
 - zlib は Hackage の `zlib-clib` 1.3.2 を同梱するバージョンとして使う（`cabal.project` で固定）。
 - wasmtime はプラットフォームごとの C API の配布物を `scripts/fetch-wasmtime.sh` で取得する（SHA-256 を検証し、`third_party/wasmtime` に置く。`third_party/wasmtime/VERSION` の名前と SHA-256 がスクリプトのものと一致しなければ取り直す）。
 - wasm の版（`golem.wasm`）のツールチェーンは、ghc-wasm-meta の配布物を `scripts/fetch-ghc-wasm.sh` で x86-64 の Linux の向けだけ取得する（各アーカイブの SHA-256 と、`autogen.json` の SRI の値を 16 進に直したものを検証し、`third_party/ghc-wasm` に置く、[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
@@ -645,11 +645,14 @@ GHC 9.10.3 と cabal-install 3.18.2.0 を ghcup で入れる。
 `mise.toml` は、リリースノートを書く Claude Code のバージョンも固定する（`mise install` で入る）。
 C と C++ のコンパイラも必要である。
 
-最初に wasmtime を取得する。
-このスクリプトは、ライブラリの絶対パスを `cabal.project.local` に書き込む。
+最初に wasmtime と sofel を用意する。
+スクリプトはライブラリの絶対パスを `cabal.project.local` に書き込む。
+sofel の配布物がないターゲットで組むには Rust のビルド環境を使う。
+ネイティブビルドでは、sofel と wasmtime が持つ Rust の例外処理シンボルを区別するため、macOS は `llvm-objcopy`、Linux は `objcopy` または `llvm-objcopy` を使う。
 
 ```bash
 scripts/fetch-wasmtime.sh
+scripts/fetch-sofel.sh
 ```
 
 その後にビルドし、テストする。
@@ -872,7 +875,7 @@ cabal install exe:golem --installdir="$HOME/.local/bin" --install-method=copy --
 インストールせずに使う場合は、`cabal build exe:golem` でビルドし、`cabal list-bin golem` で実行ファイルのパスを調べる。
 `cabal run golem -- --help` のように、`cabal run` から呼び出してもよい。
 
-HarfBuzz、FreeType、wasmtime、zlib は静的にリンクする。
+sofel、wasmtime、zlib は静的にリンクする。
 macOS でビルドした実行ファイルは OS 標準のライブラリだけに依存するので、同じアーキテクチャの macOS であれば、実行ファイルだけをコピーして使える。
 
 Golem のバージョンの正本はリポジトリの根の `VERSION` である。
@@ -1175,6 +1178,7 @@ Neovim は `tools/editors/fetch-nvim.sh` が版とアーカイブの SHA-256 で
 
 組む手順は次のとおりである。
 ghc-wasm-meta の 9.10 の flavour のツールチェーンを `scripts/fetch-ghc-wasm.sh` で取り、`skylighting` の差分を `scripts/fetch-wasm-packages.sh` で当てる。
+sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofel.sh --wasm` で用意する。
 `cabal.project.wasm.freeze` の版が `cabal.project.freeze` と一致することを `scripts/ci/wasm-freeze.sh` で確かめてから、`cabal.project.wasm` で `golem-wasm` を組む。
 組んだ直後の `golem.wasm` に例外処理の古い形の命令がないことを `scripts/wasm/legacy-eh.sh` で確かめる（Node で `--no-experimental-wasm-legacy-eh` を付けて検証する、[docs/adr/0238](./docs/adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
 

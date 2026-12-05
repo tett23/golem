@@ -1,22 +1,15 @@
-/* The number of the charmaps that FreeType keeps of a font in memory, for
- * the test of the cmap that it refuses (docs/adr/0238, I3): only the test
- * suite calls it, so the library has no new function. -1 when FreeType
- * cannot open the font. */
-#include <stddef.h>
-#include <ft2build.h>
-#include FT_FREETYPE_H
+/* Count the charmaps kept by sofel's FreeType-style interface. */
+#include <limits.h>
+#include <sofel.h>
 
 int golem_test_num_charmaps(const unsigned char *bytes, size_t len) {
-  FT_Library lib;
-  FT_Face face;
-  int n;
-  if (FT_Init_FreeType(&lib)) return -1;
-  if (FT_New_Memory_Face(lib, bytes, (FT_Long)len, 0, &face)) {
-    FT_Done_FreeType(lib);
+  int32_t error;
+  size_t count = 0;
+  sofel_font_t *font = sofel_font_create(bytes, len, 0, &error);
+  if (!font) return -1;
+  error = sofel_font_ft_charmaps(font, NULL, 0, &count);
+  sofel_font_destroy(font);
+  if ((error != SOFEL_OK && error != SOFEL_ERROR_BUFFER_TOO_SMALL) || count > INT_MAX)
     return -1;
-  }
-  n = face->num_charmaps;
-  FT_Done_Face(face);
-  FT_Done_FreeType(lib);
-  return n;
+  return (int)count;
 }

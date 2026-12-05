@@ -194,6 +194,7 @@ data PathRef
   = -- | the number of the path in its source file, from 1 in the order of the evaluation
     PathNumber !Int
   | PathDeclared !PathDecl
+  | PathPainted !PathDecl !Text
   deriving stock (Eq, Show)
 
 {- | A path declared by a plugin or Emet (root ADR 0525): the path data

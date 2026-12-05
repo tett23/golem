@@ -54,7 +54,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### フォント、PDF、EPUB の出力
 
-- **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるのは、同梱の HarfBuzz の変換でグリフが崩れたので、HarfBuzz を更新し、変換の前と後で使うすべてのグリフの描画を比べる回帰テストを通してからにする（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
+- **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
 ### 本の部品の拡張
@@ -151,13 +151,6 @@ v2.0.0-rc1 は、数式の組版かその下準備、あるいはその両方を
 - **差し込み**：外部のデータ（CSV など）の値を、組版に差し込んで組むこと。InDesign のデータ結合にあたる。名簿、カタログ、一つの型から多数の文書を組む用途に使う。データの形式、差し込む記法、一件ごとに文書を分けるか一冊に続けて組むかを ADR で決める。
 - **箱の単位と書記素クラスタの食い違い**：ハングルの音節やインド系の文字の子音の結合など、基底の字と続く結合文字をまとめても一つの拡張書記素クラスタにならない文字の行分割を扱う。`unicode-fonts` の指定に一致しない ZWJ でつないだ絵文字や地域指示子の組の行分割も扱う。箱の単位をシェイピングの結果か UAX #29 から決める仕組みは ADR で決める。
 - **Emet の型クラス**：v2 で Emet に型クラスを実装する。Emet は今は型クラスを持たないが、足すときに作り直さずに済むよう、予約語、型の検査と評価器の形を決めてある（[ADR 0160](adr/0160-emet-function-language-core.md) の「型クラスの余地」）。`Eq`、`Ord` と `deriving` から始めるかは、着手するときに ADR で決める。
-
-## v3 より前（時期は未定）
-
-v1.x から v2 のあいだのどこかで扱う。
-時期は決めていないが、v1.x で扱う見込みが高い。
-
-- **HarfBuzz と FreeType の置き換え（sofer）**：シェイピングとフォントの読み込みを、Golem 自身の実装 sofer に置き換える。名前は、聖典を一字ずつ書き写す書記（ソフェル）から取った。今は、バージョンを固定した HarfBuzz と FreeType を同梱して使う（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)）。C のライブラリは wasm の版でツールチェーンの回避策を要している（[docs/adr/0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)、[docs/adr/0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。置き換えれば、この回避策は要らなくなる。範囲（シェイピング、フォントの読み込み、ラスタライズ）、見た目の回帰テストのラスタライザ shem と共有するか、パッケージの置き場所（golem のモジュールか、peg-hs のような別のリポジトリか）を ADR で決める。名前は crates.io と Hackage では使われていない（2026-11-08 に確かめた）。
 
 ## v3 以降に回した事項
 
