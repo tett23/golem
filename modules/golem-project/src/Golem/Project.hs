@@ -157,7 +157,6 @@ loadProjectSources declareImport files overlay root ft0 rootFid settingsText man
               }
         cycles -> Left (ProjectFailure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources))
 
-
 sourceInfoOf :: SourceFile -> SourceInfo
 sourceInfoOf sf = SourceInfo (sfPath sf) (mkLineIndex (sfText sf))
 
