@@ -55,9 +55,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **宣言と取り込みの静的な検査（未実装）**：原稿に書いた宣言と取り込みについて、書き方だけで決まる規則を静的パスで確かめる（[root ADR 0519](adr/0519-static-checks-of-declarations-and-imports.md)）。
 - **ファイルをまたぐ静的な検査**：本の全体を見る検査（G03259、G04011、G07103、G08008）を、評価の前に行う段を設ける。静的な検査の段の後に扱う。着手するときに ADR を作る。
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
-- **diagnostics の判定の近似の監査**：数値による診断の境界と、追加の近似を調べる手順を定めた。 [Golem ADR 0322](adr/0322-check-numeric-diagnostic-boundaries.md)（採択）。
-- **`golem check` が G01012 を二度出す件**：check と HTML ビルドで見出しの各位置を照合する回帰テストを定めた。 [Golem ADR 0323](adr/0323-heading-level-diagnostic-occurrences.md)（採択）。
-- **PDF を書かないエラーのときの前のビルドの PDF**：PDF を書けなかった prod ビルドで、安全な旧 PDF とページ情報を片付ける。 [Golem ADR 0326](adr/0326-discard-stale-pdf-after-build-errors.md)（採択）。
 
 ### フォント、PDF、EPUB の出力
 
