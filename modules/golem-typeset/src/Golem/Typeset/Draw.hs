@@ -986,14 +986,14 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       gs =
         concat
           [ [(ix, g, a, t, (synSlant s, strokeOf latin s), tu, extra, o, part, start + c, n - c) | (Shaped ix g a t tu c o part, extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
-          | (start, (role, r, latin)) <- zip starts runs,
+          | (start, (role, r, latin)) <- zip runStarts runs,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
                 clusterStarts = IntSet.fromList (map shCluster shaped)
                 nextCluster c = fromMaybe (T.length r) (IntSet.lookupGT c clusterStarts)
           ]
       runs = runsOf fonts look txt
-      starts = scanl (+) 0 [T.length r | (_, r, _) <- runs]
+      runStarts = scanl (+) 0 [T.length r | (_, r, _) <- runs]
       advs = map (Sp . squeezed squeeze . unSp) (scanl (+) 0 [toSp size a + extra | (_, _, a, _, _, _, extra, _, _, _, _) <- gs])
       -- a glyph turned in vertical text: drawn with the horizontal font (golem-driver ADR 0015)
       placed = [(ix, g, t, sb, tu && v && not rotated, off, o, part, offText, chars) | ((ix, g, _, t, sb, tu, _, o, part, offText, chars), off) <- zip gs advs]

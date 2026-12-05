@@ -2641,10 +2641,10 @@ joinOutlineWords ((leaf, ((a, sa), srcA), PWord l x as _) : (leafB, ((b, sb), sr
     l /= r,
     withoutOutline l == withoutOutline r =
       let n = T.length x
-          selection offset look t =
-            case lkOutline look of
+          selection offset sourceLook t =
+            case lkOutline sourceLook of
               Just sp -> [(offset, offset + T.length t, sp)]
-              Nothing -> [(offset + lo, offset + hi, sp) | (lo, hi, sp) <- lkOutlineRanges look]
+              Nothing -> [(offset + lo, offset + hi, sp) | (lo, hi, sp) <- lkOutlineRanges sourceLook]
           look = (withoutOutline l) {lkOutlineRanges = selection 0 l x <> selection n r y}
           spanBoth = mkSpan (spanFile sa) (min (spanStart sa) (spanStart sb)) (max (spanEnd sa) (spanEnd sb))
           source i | i < n = srcA i
