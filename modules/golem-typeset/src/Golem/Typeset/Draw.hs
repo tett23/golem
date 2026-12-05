@@ -22,6 +22,7 @@ import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
 import Data.List (groupBy, mapAccumL, nub, nubBy)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -1142,17 +1143,23 @@ dashesAt env look v (bx, by) txt =
             replacement = case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(gl, t, part)] of
               [(_, Just t')] -> Just t'
               _ -> Nothing
-         in (r, replacement, drawnAt, (r, gl, t, part))
+            bounds = inkBounds size stroke (v && not turned) matrix origin <$> lfInkBox fonts ix gl
+         in (r, replacement, drawnAt, (r, gl, t, part), bounds)
       cells = zipWith cell [0 :: Integer ..] (T.unpack txt)
       -- the glyphs of a font in a row are one run; a glyph whose text is not its ToUnicode entry is drawn alone in ActualText (golem-driver ADR 0030)
       marksOf = \case
         [] -> []
         Left (ms, _) : rest -> ms <> marksOf rest
-        Right (r, Just t', e, _) : rest -> P.ActualText t' [P.TransformedGlyphRun r size stroke [e]] : marksOf rest
-        Right (r, Nothing, e, _) : rest ->
-          let (same, rest') = span (\case Right (r', Nothing, _, _) -> r' == r; _ -> False) rest
-           in P.TransformedGlyphRun r size stroke (e : [e' | Right (_, _, e', _) <- same]) : marksOf rest'
-      uses = concat [either snd (\(_, _, _, u) -> [u]) c | c <- cells]
+        Right (r, replacement, e, (f, g, t, _), bounds) : rest
+          | deConcealment env ->
+              let run = P.TransformedGlyphRun r size stroke [e]
+                  marks = maybe [run] (\text -> [P.ActualText text [run]]) replacement
+               in P.ConcealableGlyphs bounds [(f, g, t)] marks : marksOf rest
+        Right (r, Just t', e, _, _) : rest -> P.ActualText t' [P.TransformedGlyphRun r size stroke [e]] : marksOf rest
+        Right (r, Nothing, e, _, _) : rest ->
+          let (same, rest') = span (\case Right (r', Nothing, _, _, _) -> r' == r; _ -> False) rest
+           in P.TransformedGlyphRun r size stroke (e : [e' | Right (_, _, e', _, _) <- same]) : marksOf rest'
+      uses = concat [either snd (\(_, _, _, u, _) -> [u]) c | c <- cells]
    in (marksOf cells, uses)
   where
     fonts = deFonts env
@@ -1189,7 +1196,10 @@ flatAt env look (bx, by) txt =
               [(_, Just t')] -> Just t'
               _ -> Nothing
             run = P.TransformedGlyphRun r size stroke [(matrix, lfCode fonts ix gl, fst origin, snd origin)]
-         in (maybe run (\t' -> P.ActualText t' [run]) replacement, (r, gl, t, part))
+            bounds = inkBounds size stroke (not turned) matrix origin <$> lfInkBox fonts ix gl
+            displayed = maybe run (\t' -> P.ActualText t' [run]) replacement
+            mark = if deConcealment env then P.ConcealableGlyphs bounds [(r, gl, t)] [displayed] else displayed
+         in (mark, (r, gl, t, part))
    in case drawn of
         Left (ms, us) -> (ms, us)
         Right (m, u) -> ([m], [u])
@@ -1209,11 +1219,14 @@ kentenMark env role shape d (cx, cy) =
             -- the mark is a cluster of one glyph; in ActualText when its entry env is another text (golem-driver ADR 0030)
             -- the use does not wait for the entries, which come from the uses of every page
             withText r m =
-              ( case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(g, t, ClusterWhole)] of
-                  [(_, Just t')] -> P.ActualText t' [m]
-                  _ -> m,
-                (r, g, t, ClusterWhole)
-              )
+              let displayed = case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(g, t, ClusterWhole)] of
+                    [(_, Just t')] -> P.ActualText t' [m]
+                    _ -> m
+                  w = toSp d (if vertical && tu then y1 - y0 else x1 - x0)
+                  h = toSp d (if vertical && tu then x1 - x0 else y1 - y0)
+                  bounds = Rect (cx - Sp (unSp w `div` 2)) (cy - Sp (unSp h `div` 2)) w h <$ lfInkBox fonts ix g
+                  mark = if deConcealment env then P.ConcealableGlyphs bounds [(r, g, t)] [displayed] else displayed
+               in (mark, (r, g, t, ClusterWhole))
          in case (vertical, tu) of
               (False, _) -> withText (ref ix False) (P.GlyphRun (ref ix False) d [(code, cx - toSp d mx, cy - toSp d my)])
               (True, False) -> withText (ref ix True) (P.GlyphRun (ref ix True) d [(code, cx - toSp d (mx - 1 / 2), cy - toSp d (my - 88 / 100))])
@@ -2627,7 +2640,8 @@ concealPages (pw, ph) identities requests pages = do
       | otherwise = Right (p, [(sp, Rect x (ph - y - h) w h)])
     concealPage rects (n, page) = case Map.lookup n rects of
       Nothing -> Right (page, [], Set.empty)
-      Just rs@((at, _) : _) -> do
+      Just (firstRect@(at, _) : rest) -> do
+        let rs = firstRect :| rest
         (content, (removedResources, removedGlyphs, changedLeaves)) <- concealContent rs id (pdContent page)
         let unchangedKeys = Set.unions (map (snd . markProvenance) (concatMap P.contentMarks content))
             removedOnly = removedGlyphs Set.\\ unchangedKeys
@@ -2636,7 +2650,7 @@ concealPages (pw, ph) identities requests pages = do
             visible r = not (any (overlapsConcealment r . snd) rs)
             drawn =
               page
-                { pdContent = content <> [P.Artifact P.Layout [hideRule r] | (_, r) <- rs],
+                { pdContent = content <> [P.Artifact P.Layout [hideRule r] | (_, r) <- toList rs],
                   pdUses = filter safeUse (pdUses page),
                   pdLines = [(rec, filter safeUse uses) | (rec, uses) <- pdLines page],
                   pdLinks = links,
@@ -2649,7 +2663,7 @@ concealPages (pw, ph) identities requests pages = do
 concealmentError :: SrcSpan -> Text -> Diagnostic
 concealmentError sp cause = diagnostic "G07166" Error sp (cause <> "。PDF は更新されません")
 
-concealContent :: [(SrcSpan, Rect)] -> (Rect -> Rect) -> [P.Content] -> Either Diagnostic ([P.Content], Concealment)
+concealContent :: NonEmpty (SrcSpan, Rect) -> (Rect -> Rect) -> [P.Content] -> Either Diagnostic ([P.Content], Concealment)
 concealContent rs position contents = do
   (kept, removed) <- unzip <$> traverse one contents
   pure (concat kept, mconcat removed)
@@ -2669,12 +2683,11 @@ concealContent rs position contents = do
     addLeaf leaf True (resources, glyphs, leaves) = (resources, glyphs, Set.insert leaf leaves)
     addLeaf _ False removed = removed
 
-concealMarks :: [(SrcSpan, Rect)] -> (Rect -> Rect) -> [P.Mark] -> Either Diagnostic ([P.Mark], Concealment, Bool)
-concealMarks rs position marks = do
+concealMarks :: NonEmpty (SrcSpan, Rect) -> (Rect -> Rect) -> [P.Mark] -> Either Diagnostic ([P.Mark], Concealment, Bool)
+concealMarks rs@((firstRequest, _) :| _) position marks = do
   results <- traverse one marks
   pure (concat [ks | (ks, _, _) <- results], mconcat [r | (_, r, _) <- results], or [changed | (_, _, changed) <- results])
   where
-    firstRequest = fst (head rs)
     hit r = any (overlapsConcealment (position r) . snd) rs
     keep m = Right ([m], mempty, False)
     discard m = let (resources, glyphs) = markProvenance m in Right ([], (resources, glyphs, Set.empty), True)
@@ -2741,6 +2754,17 @@ shiftConcealRect x y r = r {rectX = rectX r + x, rectY = rectY r + y}
 
 padConcealRect :: Sp -> Rect -> Rect
 padConcealRect n (Rect x y w h) = Rect (x - n) (y - n) (w + 2 * n) (h + 2 * n)
+
+inkBounds :: Sp -> Sp -> Bool -> (Rational, Rational, Rational, Rational) -> (Sp, Sp) -> (Rational, Rational, Rational, Rational) -> Rect
+inkBounds size stroke vertical (a, b, c, d) (x, y) (l, bottom, right, top) =
+  let ox = if vertical then 1 / 2 else 0
+      oy = if vertical then 88 / 100 else 0
+      points =
+        [ (x + toSp size (a * (u - ox) + c * (v - oy)), y + toSp size (b * (u - ox) + d * (v - oy)))
+        | u <- [l, right],
+          v <- [bottom, top]
+        ]
+   in padConcealRect (5 * stroke) (boxAtPoints points)
 
 pathConcealBounds :: G.Path -> Maybe Rect
 pathConcealBounds (G.Path ps) = case concatMap points ps of

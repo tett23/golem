@@ -8,7 +8,7 @@ module Golem.Parser.Lower
 where
 
 import Data.ByteString qualified as BS
-import Data.Char (isDigit)
+import Data.Char (isDigit, ord)
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.List (find, sortOn, tails)
@@ -75,7 +75,14 @@ concealedSource fid root source
         let start = max off (spanStart s)
             (before, after) = BS.splitAt (start - off) rest
             (hidden, remaining) = BS.splitAt (spanEnd s - start) after
-         in before : BS.map (\b -> if b == 10 then b else 32) hidden : mask (spanEnd s) remaining ss
+         in before : maskBytes hidden : mask (spanEnd s) remaining ss
+    maskBytes = TE.encodeUtf8 . T.map invisible . TE.decodeUtf8
+    invisible c
+      | c == '\n' = '\n'
+      | ord c < 0x80 = ' '
+      | ord c < 0x800 = '\x00A0'
+      | ord c < 0x10000 = '\x2007'
+      | otherwise = '\xE0020'
     rows = BS.split 10 bytes
     locatedLines = zip (scanl (\n line -> n + BS.length line + 1) 0 rows) rows
     missingSlots = slots 0 bytes
