@@ -276,12 +276,16 @@ data GlueKind
     OtherGlue
   | -- | the glue of a [fill] (root ADR 0491): the only glue that stretches in its line
     FillGlue
+  | OutlinedWordSpaceGlue
+  | OutlinedOtherSpaceGlue
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The name of a kind in shrink-order and stretch-order (docs/adr/0278); 'OtherGlue' has none.
 glueKindName :: GlueKind -> Maybe Text
 glueKindName = \case
   WordSpaceGlue -> Just "word-space"
+  OutlinedWordSpaceGlue -> Just "word-space"
+  OutlinedOtherSpaceGlue -> Nothing
   MiddleDotGlue -> Just "middle-dot"
   BracketsGlue -> Just "brackets"
   CommaGlue -> Just "comma"

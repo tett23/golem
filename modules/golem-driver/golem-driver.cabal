@@ -119,6 +119,7 @@ common driver-suite
     , golem-emet
     , golem-epub
     , golem-eval
+    , golem-font
     , golem-layout
     , golem-layout-spec
     , golem-length

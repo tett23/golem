@@ -51,6 +51,7 @@ module Golem.Font
     GlyphMetrics (..),
     glyphMetrics,
     GlyphOutline (..),
+    NonOutlineGlyph (..),
     OutlineSegment (..),
     glyphOutline,
     glyphCid,
@@ -413,9 +414,12 @@ data OutlineSegment
 
 data GlyphOutline
   = OutlinePath ![OutlineSegment]
-  | OutlineUnconvertible
+  | OutlineUnconvertible !NonOutlineGlyph
   | OutlineReadFailure
   deriving stock (Eq, Show)
+
+data NonOutlineGlyph = ColorGlyph | BitmapGlyph
+  deriving stock (Eq, Ord, Show)
 
 -- | The contours of this glyph at the loaded face's current coordinates.
 glyphOutline :: Font -> Int -> GlyphOutline
@@ -439,7 +443,8 @@ glyphOutline f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
               (s :) <$> readSegments rest
             readSegments _ = Nothing
         maybe OutlineReadFailure OutlinePath . readSegments <$> peekArray (7 * n) buf
-      1 -> pure OutlineUnconvertible
+      1 -> pure (OutlineUnconvertible ColorGlyph)
+      2 -> pure (OutlineUnconvertible BitmapGlyph)
       _ -> pure OutlineReadFailure
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the

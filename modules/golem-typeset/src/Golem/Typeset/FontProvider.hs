@@ -378,6 +378,7 @@ provide fid faces body roles ruleFaces variants =
           -- the pair shaped together less the two shaped apart (docs/adr/0020)
           lfPairKern = kern,
           lfShape = shaped,
+          lfGlyphOutline = glyphOutline . fontAt,
           lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
           lfCode = glyphCid . fontAt,
           lfEmbed = embed,

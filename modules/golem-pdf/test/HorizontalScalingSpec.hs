@@ -88,6 +88,7 @@ expected = \case
   Clipped _ ms -> concatMap expected ms
   Translated _ _ ms -> concatMap expected ms
   ActualText _ ms -> concatMap expected ms
+  OutlineCluster _ _ ms -> concatMap expected ms
   Turned _ _ ms -> concatMap expected ms
   _ -> []
 
@@ -105,6 +106,7 @@ numbered = snd . mapAccumL mark 1
       Clipped r ms -> Clipped r <$> mapAccumL mark n ms
       Translated x y ms -> Translated x y <$> mapAccumL mark n ms
       ActualText t ms -> ActualText t <$> mapAccumL mark n ms
+      OutlineCluster r t ms -> OutlineCluster r t <$> mapAccumL mark n ms
       Turned t r ms -> Turned t r <$> mapAccumL mark n ms
       other -> (n, other)
     plain = mapAccumL (\k (_, x, y) -> (k + 1, (k, x, y)))
