@@ -201,8 +201,9 @@ staticCommandChecks ctx file =
    in (commands, stStaticArityErrors checked)
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
+    headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -213,6 +214,7 @@ staticCommandChecks ctx file =
         mapM_ (mapM_ (visitBlock False held)) bodies
       A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
       A.CodeBlock _ args _ -> checkWrittenCodeNumbers staticCtx sp args >> visitArguments args
+      A.SetVar name _ -> checkVariableName name
       A.Attributed commands target -> do
         checkWrittenKeepLines node
         bodyHeld <- foldM (visitCommand top target) held (zip commands (drop 1 (tails commands)))
@@ -222,18 +224,35 @@ staticCommandChecks ctx file =
       A.Fenced _ body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
         when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
+        when (isSettingCommand node && Set.notMember sp headerSettings) $
+          err "G02049" sp "@manifest、@style-def、@hyphenation-exceptions はファイルの最初に置きます"
         case name of
           A.Located nsp "set" ->
             -- Scalar declarations are SetVar; a command-form set needs one name.
-            when (isNothing (A.contentVariableName args)) $
-              unknownName staticCtx "@set" (diagnostic "G02009" Error nsp "未知のブロックコマンドです: @set")
+            case A.contentVariableName args of
+              Just variable -> checkVariableName variable
+              Nothing -> unknownName staticCtx "@set" (diagnostic "G02009" Error nsp "未知のブロックコマンドです: @set")
+          A.Located _ "import" -> do
+            case importSite sp args of
+              Right site -> checkImportNames (isForm site)
+              Left _ -> pure ()
+            when top (void (builtinBlock staticCtx sp name args []))
           _ -> checkName BlockSpace name
-        when (top && A.locValue name == "import") $
-          void (builtinBlock staticCtx sp name args [])
         checkBlockCall held sp (A.locValue name) args body
         visitArguments args
         mapM_ (visitBlock False (held || holdsFrameContent b)) body
       _ -> pure ()
+    checkVariableName (A.Located nsp n) =
+      when (n `elem` reservedNames) $
+        err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
+    checkImportNames = \case
+      ImportAll ns nsp ->
+        when (ns `elem` reservedNames) $
+          err "G02023" nsp ("予約語は名前空間に使えません: " <> ns)
+      ImportNames names ->
+        forM_ names $ \item ->
+          when (lnAlias item `elem` reservedNames) $
+            err "G02275" (lnAliasSpan item) ("予約語は取り込む名前に使えません: " <> lnAlias item)
     checkWrittenKeepLines node = do
       isBuiltin <- builtinBlockAt staticCtx
       when (isBuiltin "style" && Map.notMember "style" (phBlocks (ctxPlugins ctx))) $
@@ -564,13 +583,11 @@ evalBlockRaw ctx (A.Located sp b) = case b of
 -- | Both forms of @set share the same file scope and definition checks.
 defineVariable :: A.Located A.Name -> M (Maybe Value) -> M [Block]
 defineVariable (A.Located nsp n) value = do
-  defined <- gets (Map.member n . stVars)
-  if n `elem` reservedNames
-    then err "G02023" nsp ("予約語は変数の名前に使えません: " <> n)
-    else
-      if defined
-        then err "G02024" nsp ("変数を二度定義しています: " <> n)
-        else value >>= mapM_ (\v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]}))
+  unless (n `elem` reservedNames) $ do
+    defined <- gets (Map.member n . stVars)
+    if defined
+      then err "G02024" nsp ("変数を二度定義しています: " <> n)
+      else value >>= mapM_ (\v -> modify' (\s -> s {stVars = Map.insert n v (stVars s), stDefined = stDefined s <> [(n, nsp)]}))
   pure []
 
 evalBlocks :: EvalContext -> [A.Located A.Block] -> M [Block]
@@ -681,25 +698,22 @@ checkTocDepth ctx sp (key, least, greatest) value = do
 builtinBlock :: EvalContext -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 builtinBlock ctx sp (A.Located nsp name) args body = case name of
   "import" -> do
-    -- the same check as the project's (golem-project ADR 0006); G02023 points at the namespace
     case importSite sp args of
       Right (ImportSite path (ImportNames names) _) -> listedImport ctx sp path names
-      Right (ImportSite path (ImportAll ns nssp) _) -> do
-        if ns `elem` reservedNames
-          then err "G02023" nssp ("予約語は名前空間に使えません: " <> ns)
-          else
-            if ".emet" `T.isSuffixOf` path
-              then -- the functions of a .emet (docs/adr/0162)
-                let table = ctxFunctions ctx
-                    ref = case normalizeRelative (T.unpack path) >>= \p -> maybe (Left Missing) Right (Map.lookup p (ftFiles table)) of
-                      Right fns | not (ftUnloaded table) -> Loaded fns
-                      _ -> Unloaded (loadFailure ctx)
-                 in modify' (\s -> s {stFunctions = Map.insert ns ref (stFunctions s), stImports = stImports s <> [(ns, T.unpack path, sp)]})
-              else do
-                -- a namespace of an @import the evaluation does not resolve: each reference is G02281 (root ADR 0455, root ADR 0461)
-                let vals = importedVars ctx path
-                    unresolvedNs = if isNothing vals then Set.insert ns else Set.delete ns
-                modify' (\s -> s {stNamespaces = Map.insert ns (fromMaybe Map.empty vals) (stNamespaces s), stImports = stImports s <> [(ns, T.unpack path, sp)], stUnresolvedNamespaces = unresolvedNs (stUnresolvedNamespaces s)})
+      Right (ImportSite path (ImportAll ns _) _) ->
+        unless (ns `elem` reservedNames) $
+          if ".emet" `T.isSuffixOf` path
+            then -- the functions of a .emet (docs/adr/0162)
+              let table = ctxFunctions ctx
+                  ref = case normalizeRelative (T.unpack path) >>= \p -> maybe (Left Missing) Right (Map.lookup p (ftFiles table)) of
+                    Right fns | not (ftUnloaded table) -> Loaded fns
+                    _ -> Unloaded (loadFailure ctx)
+               in modify' (\s -> s {stFunctions = Map.insert ns ref (stFunctions s), stImports = stImports s <> [(ns, T.unpack path, sp)]})
+            else do
+              -- a namespace of an @import the evaluation does not resolve: each reference is G02281 (root ADR 0455, root ADR 0461)
+              let vals = importedVars ctx path
+                  unresolvedNs = if isNothing vals then Set.insert ns else Set.delete ns
+              modify' (\s -> s {stNamespaces = Map.insert ns (fromMaybe Map.empty vals) (stNamespaces s), stImports = stImports s <> [(ns, T.unpack path, sp)], stUnresolvedNamespaces = unresolvedNs (stUnresolvedNamespaces s)})
       Left d -> report d
     pure []
   "toc" -> do
@@ -742,7 +756,7 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
   "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
   "lang" | not (null body) -> langBody ctx sp args body
   -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
-  _ | name `elem` settingCommands -> misplacedSetting sp >> pure []
+  _ | name `elem` settingCommands -> pure []
   _
     | name `elem` attributeCommands -> err "G02010" sp ("@" <> name <> " の後にブロックがありません") >> pure []
     | Just pb <- Map.lookup name (phBlocks (ctxPlugins ctx)) -> pluginBlock ctx sp pb args body
@@ -807,8 +821,8 @@ builtinNamesIn = \case
 {- | An @import of names (root ADR 0451, root ADR 0458): each item is
 checked, then its alias is put in the spaces of use its source gives the
 original name, bound to the definition of the original name. The checks
-of an item stop at the first that falls: a reserved alias is G02275, an
-original name the source does not give G02276, an alias that breaks the
+of an item stop at the first that falls: a reserved alias already has
+G02275 from the static pass, an original name the source does not give G02276, an alias that breaks the
 rules of the names of a space of use of the original name G02278 (none
 for a source that is not checked). Otherwise each kind of clash of the
 alias gives its code once: a built-in command (G02270), a command of a
@@ -832,7 +846,7 @@ listedImport ctx sp path items = do
       -- the spaces of use of the items of the other @import lines under an alias, of those that pass their own checks
       otherSpaces a = concat [spaces | o <- others, l <- importNames o, lnAlias l == a, Just spaces <- [admitted (listedSource ctx (isPath o)) l]]
       one (i, l@(ListedName n nsp a asp))
-        | a `elem` reservedNames = err "G02275" asp ("予約語は取り込む名前に使えません: " <> a)
+        | a `elem` reservedNames = pure ()
         | otherwise = case listedSpaces src n of
             -- a variable of an @import not resolved: only its references in the expressions are G02281 (root ADR 0455, root ADR 0461)
             Nothing | UnresolvedVars <- src -> do
@@ -1069,8 +1083,8 @@ commandKind ctx (A.Located _ b) =
       Loaded fns | Just f <- Map.lookup name (fnBlock fns) -> functionKind f
       _ -> Unresolved
 
-{- | The commands written in a row and their body (root ADR 0459): the
-file settings out of place first (G02049), then the breaks, which go
+{- | The commands written in a row and their body (root ADR 0459): ignore
+misplaced file settings already checked in the source, then the breaks go
 before the rest (docs/adr ADR 0017); the rest is one command, the later
 ones inside the earlier ones ('commandRow'). The body is the next block,
 or the blocks between ::: lines.
@@ -1078,9 +1092,7 @@ or the blocks between ::: lines.
 attributed :: EvalContext -> Maybe Passed -> SrcSpan -> [A.Located A.Block] -> Maybe (A.Located A.Block) -> M [Block]
 attributed ctx passed sp cmds0 target
   -- a file setting inside a group is out of place (docs/adr ADR 0014)
-  | any isSettingCommand cmds0 = do
-      mapM_ (misplacedSetting . A.locSpan) (filter isSettingCommand cmds0)
-      attributed ctx passed sp (filter (not . isSettingCommand) cmds0) target
+  | any isSettingCommand cmds0 = attributed ctx passed sp (filter (not . isSettingCommand) cmds0) target
   | otherwise = do
       isBuiltin <- builtinBlockAt ctx
       attributedWith isBuiltin ctx passed sp cmds0 target
@@ -1364,10 +1376,6 @@ checkWrittenChannel ctx sp args = do
   when (not (any positionalSpread args) && nameIsWritten) (void (resolveChannelName ctx sp args))
   forM_ (keywordAt "style" args >>= nameArg . A.locValue) $ \style ->
     when (style /= "body") (mapM_ report (paragraphStyleDiagnostic ctx sp style))
-
--- | G02049: @manifest or @style-def after the file settings (docs/adr ADR 0014).
-misplacedSetting :: SrcSpan -> M ()
-misplacedSetting sp = err "G02049" sp "@manifest、@style-def、@hyphenation-exceptions はファイルの最初に置きます"
 
 -- | A block that calls a built-in break, page control, blank line or separator (root ADR 0471).
 isBreakCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
