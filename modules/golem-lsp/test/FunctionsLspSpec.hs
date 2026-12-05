@@ -181,7 +181,7 @@ publicConstructorTests =
           let names needle n = sortOn id (map cmpLabel (completions ws "a.gm" (offsetIn constructorChapter needle n)))
           names "one.Shared(\"one\")" 4 @?= ["Shared", "read"]
           names "two.Shared(" 4 @?= ["Shared", "TwoOnly", "read"]
-          names "{ Shared as build" 2 @?= ["Shared", "TwoOnly", "read"]
+          names "{ Shared as build" 2 @?= ["Shared", "TwoOnly", "present", "read"]
           assertBool "the listed constructor is available by its alias" ("build" `elem` names "two.read(build(" 9)
           let incomplete = constructorChapter <> "\n[= two."
           edited <- updateFile ws "a.gm" incomplete
