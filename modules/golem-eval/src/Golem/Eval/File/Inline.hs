@@ -5,13 +5,17 @@ inline, which evaluate inlines in turn.
 module Golem.Eval.File.Inline
   ( listedFunction,
     pluginArgs,
+    staticPluginNumericArguments,
     functionArgs,
     staticFunctionArguments,
     functionInlineSlots,
     builtinInlineCall,
     builtinBlockedInHeading,
     langTag,
-    noteNameMessage,
+    writtenLanguageTagDiagnostic,
+    noteNameDiagnostic,
+    labelDefinitionDiagnostic,
+    writtenBlockLabelDiagnostic,
     validLabel,
     trimLine,
     blankEnd,
@@ -41,6 +45,8 @@ module Golem.Eval.File.Inline
     lineRanges,
     numbersArg,
     outOfInt64,
+    outOfInt64Diagnostic,
+    pluginArgumentsFitInt64,
     outOfInt64Message,
     valueInts,
     intOf,
@@ -51,8 +57,8 @@ import Control.Monad (forM, when)
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAscii, isAsciiLower, isDigit)
-import Data.Either (lefts)
-import Data.List (mapAccumL, partition)
+import Data.Either (lefts, rights)
+import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, maybeToList)
 import Data.Ratio (denominator, numerator)
@@ -98,6 +104,26 @@ pluginArgs ctx sp args = forM (firstKeywords args) $ \(A.Located _ a) -> case a 
   A.Positional v -> fmap PluginPositional <$> argValue ctx sp v
   A.Keyword (A.Located _ k) v -> fmap (PluginKeyword k) <$> argValue ctx sp v
   _ -> pure (Right (PluginPositional VNil))
+
+{- | A resolved plugin receives literal numbers and ranges in the same form
+as during evaluation. Do not inspect expressions or expand arguments here.
+-}
+staticPluginNumericArguments :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Diagnostic]
+staticPluginNumericArguments ctx sp args = do
+  values <- pluginArgs ctx sp (filter written (firstKeywords args))
+  pure (nub (filter isWrittenNumericError (lefts values)) <> [outOfInt64Diagnostic sp | not (pluginArgumentsFitInt64 (rights values))])
+  where
+    written (A.Located _ argument) = case argument of
+      A.Positional (A.Word _) -> True
+      A.Keyword _ (A.Word _) -> True
+      _ -> False
+
+pluginArgumentsFitInt64 :: [PluginArg] -> Bool
+pluginArgumentsFitInt64 = all (all inInt64 . valueInts . pluginArgValue)
+
+isWrittenNumericError :: Diagnostic -> Bool
+isWrittenNumericError d =
+  diagCode d `elem` map DiagnosticCode ["G02086", "G02091", "G02106", "G02113"]
 
 {- | A plugin receives the first value of a repeated key, as before ADR 0351;
 diagnostics are collected from the complete list before this call.
@@ -151,20 +177,22 @@ embedded commands are not run, and spreads leave the argument order open.
 staticFunctionArguments :: EvalContext -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> M [Diagnostic]
 staticFunctionArguments ctx sp name ps args = do
   let (_, knownArguments) = mapAccumL knownValue True args
-  values <- sequence knownArguments
-  pure (functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
+  readArguments <- sequence knownArguments
+  let values = map fst readArguments
+      numericErrors = nub (concatMap snd readArguments)
+  pure (numericErrors <> functionArgumentDiagnostics (null (spreadsOf args)) Nothing sp name ps args values)
   where
     knownValue fixedPosition (A.Located asp a) = case a of
-      A.Positional v | fixedPosition -> (fixedPosition, literal asp v)
-      A.Keyword _ v -> (fixedPosition, literal asp v)
-      A.SplatPositional _ -> (False, pure Nothing)
-      _ -> (fixedPosition, pure Nothing)
-    literal asp v = case v of
-      A.Word _ -> check
-      A.StringLit _ -> check
-      _ -> pure Nothing
-      where
-        check = either (const Nothing) Just <$> plainArgValue ctx sp (A.Located asp v)
+      A.Positional v -> (fixedPosition, literal fixedPosition asp v)
+      A.Keyword _ v -> (fixedPosition, literal True asp v)
+      A.SplatPositional _ -> (False, pure (Nothing, []))
+      _ -> (fixedPosition, pure (Nothing, []))
+    literal knownPosition asp v
+      | isJust (nameArg v) =
+          plainArgValue ctx sp (A.Located asp v) >>= \case
+            Left d -> pure (Nothing, [d | isWrittenNumericError d])
+            Right value -> pure (if knownPosition then Just value else Nothing, [])
+      | otherwise = pure (Nothing, [])
 
 functionArgumentDiagnostics :: Bool -> Maybe [Diagnostic] -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> [Maybe Value] -> [Diagnostic]
 functionArgumentDiagnostics checkArity staticArity sp name ps args vals =
@@ -245,10 +273,24 @@ tag of the form of BCP 47, else G02132. Nothing after an error.
 -}
 langTag :: SrcSpan -> [A.Located A.Argument] -> M (Maybe Text)
 langTag sp args = case langArgument args of
-  Just t
-    | isLanguageTag t -> pure (Just t)
-    | otherwise -> err "G02132" sp (langTagMessage t) >> pure Nothing
+  Just t -> case languageTagDiagnostic sp t of
+    Just d -> report d >> pure Nothing
+    Nothing -> pure (Just t)
   Nothing -> err "G02131" sp "lang には言語のタグを一つ書きます" >> pure Nothing
+
+languageTagDiagnostic :: SrcSpan -> Text -> Maybe Diagnostic
+languageTagDiagnostic sp tag
+  | isLanguageTag tag = Nothing
+  | otherwise = Just (diagnostic "G02132" Error sp (langTagMessage tag))
+
+writtenLanguageTagDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Maybe Diagnostic
+writtenLanguageTagDiagnostic sp args = firstWrittenPositional args >>= languageTagDiagnostic sp
+
+{- | Read the first explicit position of a unary command without requiring
+that its remaining arguments and body are valid.
+-}
+firstWrittenPositional :: [A.Located A.Argument] -> Maybe Text
+firstWrittenPositional args = listToMaybe [v | A.Located _ (A.Positional v) <- args] >>= nameArg
 
 langArgument :: [A.Located A.Argument] -> Maybe Text
 langArgument args
@@ -270,9 +312,31 @@ langSpan ctx inHeading sp args slots = do
       pure (maybe is (\t -> [Lang sp t is]) tag)
     _ -> err "G02038" sp "lang には散文スロットが一つ必要です" >> pure []
 
--- | The message of G02142 (docs/adr/0263).
-noteNameMessage :: Text
-noteNameMessage = "注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます"
+-- | The label and note-name diagnostics of written arguments.
+labelDefinitionDiagnostic :: SrcSpan -> Diagnostic
+labelDefinitionDiagnostic sp =
+  diagnostic "G02026" Error sp "@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+referenceLabelDiagnostic :: SrcSpan -> Diagnostic
+referenceLabelDiagnostic sp =
+  diagnostic "G02026" Error sp "参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+noteLabelDiagnostic :: SrcSpan -> Diagnostic
+noteLabelDiagnostic sp =
+  diagnostic "G02026" Error sp "注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます"
+
+noteNameDiagnostic :: SrcSpan -> Diagnostic
+noteNameDiagnostic sp =
+  diagnostic "G02142" Error sp "注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます"
+
+writtenBlockLabelDiagnostic :: Text -> SrcSpan -> [A.Located A.Argument] -> [Diagnostic]
+writtenBlockLabelDiagnostic command sp args = case command of
+  "label" -> bad labelDefinitionDiagnostic
+  "note" -> bad noteNameDiagnostic
+  "endnote" -> bad noteNameDiagnostic
+  _ -> []
+  where
+    bad finding = [finding sp | Just t <- [firstWrittenPositional args], not (validLabel t)]
 
 validLabel :: Text -> Bool
 validLabel l = not (T.null l) && T.all (\c -> c `elem` ("-_" :: String) || isAsciiLower c || isDigit c) l
@@ -484,7 +548,7 @@ evalCommand ctx inHeading sp (A.Located nsp name) args slots
       case sequence vals of
         Left d -> report d >> pure []
         -- G02091: the plugin is not called (golem-doc ADR 0006)
-        Right vs | not (all (all inInt64 . valueInts . pluginArgValue) vs) -> outOfInt64 sp >> pure []
+        Right vs | not (pluginArgumentsFitInt64 vs) -> outOfInt64 sp >> pure []
         Right vs -> case pcCall pc vs slots' sp of
           Left ds -> mapM_ report ds >> pure []
           Right (out, ds) -> mapM_ report ds >> pure out
@@ -545,6 +609,13 @@ builtinNameValueDiagnostic ctx sp command name = do
     FirstPositionalName r -> Just r
     KeywordName _ r -> Just r
     PositionalUrl -> Nothing
+    PositionalLanguageTag -> Nothing
+    PositionalAkiAmount -> Nothing
+    PositionalDistributeWidth -> Nothing
+    RubySizeKeyword _ -> Nothing
+    PositionalLabel -> Nothing
+    NoteLabels _ -> Nothing
+    IndexRangeKeyword _ -> Nothing
     CitationKeywordValues _ -> Nothing
     NumberTextStyleKeyword _ _ -> Nothing
   inlineNameDiagnostic ctx sp rule name
@@ -561,9 +632,8 @@ inlineNameDiagnostic ctx sp rule = literalNameDiagnostic rule known sp
 staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Diagnostic]
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
-    Just (FirstPositionalName rule) -> pure $ case positionals of
-      [value] | not (any positionalSpread args) -> nameDiagnostic rule value
-      _ -> []
+    Just (FirstPositionalName rule) ->
+      pure (maybeToList (firstWrittenPositional args >>= inlineNameDiagnostic ctx sp rule))
     Just (KeywordName key rule) ->
       pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
@@ -572,31 +642,70 @@ staticInlineValueDiagnostics ctx sp command args slots =
           <> case positionals of
             A.StringLit url : _ -> maybeToList (linkUrlDiagnostic sp url)
             _ -> []
+    Just PositionalLanguageTag ->
+      pure (maybeToList (writtenLanguageTagDiagnostic sp args))
+    Just PositionalAkiAmount ->
+      pure $ case akiAmountArgument sp <$> firstWrittenPositional args of
+        Just (Left d) -> [d]
+        Just (Right amount) | not (akiAmountInInt64 amount) -> [outOfInt64Diagnostic sp]
+        _ -> []
+    Just PositionalDistributeWidth ->
+      pure
+        [ outOfInt64Diagnostic sp
+        | Just t <- [firstWrittenPositional args],
+          Right amount <- [distributeAmount t],
+          not (akiAmountInInt64 amount)
+        ]
+    Just (RubySizeKeyword key) ->
+      pure
+        [ outOfInt64Diagnostic sp
+        | Just v <- [A.locValue <$> keywordAt key args],
+          isJust (nameArg v),
+          Right opts <- [rubyOptions [(key, v)]],
+          Just size <- [roSize opts],
+          not (rubySizeInInt64 size)
+        ]
+    Just PositionalLabel ->
+      pure [referenceLabelDiagnostic sp | invalidPosition]
+    Just (NoteLabels acceptsName) ->
+      pure $
+        [noteNameDiagnostic sp | acceptsName, invalidPosition]
+          <> [noteLabelDiagnostic sp | Just value <- [keywordAt "label" args >>= nameArg . A.locValue], not (validLabel value)]
+    Just (IndexRangeKeyword choices) ->
+      pure
+        [ diagnostic "G02144" Error sp (indexRangeMessage value)
+        | Just value <- [keywordAt "range" args >>= nameArg . A.locValue],
+          isNothing (lookup value choices)
+        ]
     Just (CitationKeywordValues _) -> do
       keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
-      pure (concat [citationValueProblems signature value | Just (Right value) <- keywords'])
-    Just (NumberTextStyleKeyword _ _)
-      | null (spreadsOf args),
-        not (acceptsPositionals (signaturePositionals signature) (length positionals)) ->
-          pure [numberTextCountDiagnostic sp]
+      pure
+        ( concat
+            [ either (\d -> [d | isWrittenNumericError d]) (citationValueProblems signature) result
+            | Just result <- keywords'
+            ]
+        )
     Just (NumberTextStyleKeyword key choices) -> do
       number <- case writtenPositionals of
         written@(A.Located _ value) : _ | isJust (nameArg value) -> do
           parsed <- numberTextNumber ctx sp written
-          pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019"]
+          pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019" || isWrittenNumericError d]
         _ -> pure []
       let style = case keywordAt key args of
             Just (A.Located _ value) | Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
             _ -> []
-      pure (if null number then style else number)
+      let countWrong = null (spreadsOf args) && not (acceptsPositionals (signaturePositionals signature) (length positionals))
+      pure $
+        if countWrong
+          then numberTextCountDiagnostic sp : filter isWrittenNumericError number
+          else number <> [d | not (any ((== DiagnosticCode "G02019") . diagCode) number), d <- style]
     Nothing -> pure []
   where
     signature = inlineSignature command
     writtenPositionals = [A.Located asp v | A.Located asp (A.Positional v) <- args]
     positionals = map A.locValue writtenPositionals
+    invalidPosition = maybe False (not . validLabel) (firstWrittenPositional args)
     nameDiagnostic rule value = maybeToList (nameArg value >>= inlineNameDiagnostic ctx sp rule)
-    positionalSpread (A.Located _ (A.SplatPositional _)) = True
-    positionalSpread _ = False
 
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do
@@ -669,7 +778,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stNote)
             modify' (\s -> s {stNote = n, stNoteRefs = stNoteRefs s <> [(sp, name)]})
             pure [Note sp n lbl []]
-      (_, []) -> err "G02142" sp noteNameMessage >> pure []
+      (_, []) -> report (noteNameDiagnostic sp) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     -- [endnote: body], or [endnote name] of the body of @endnote name (root ADR 0412), a label as a note (root ADR 0422)
     BEndnote -> noteLabel $ \lbl rest -> case (rest, slots) of
@@ -684,7 +793,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stEndnote)
             modify' (\s -> s {stEndnote = n, stEndnoteRefs = stEndnoteRefs s <> [(sp, name)]})
             pure [Endnote sp n lbl []]
-      (_, []) -> err "G02142" sp noteNameMessage >> pure []
+      (_, []) -> report (noteNameDiagnostic sp) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     BSidenote -> noteLabel $ \lbl _ -> oneSlot $ \body -> do
       n <- gets ((+ 1) . stSidenote)
@@ -709,13 +818,13 @@ builtinWith ctx inHeading sp b args slots = do
       Nothing -> pure [out]
     refTo k = \case
       [v] | validLabel (argText v) -> pure [Ref sp k (argText v)]
-      _ -> err "G02026" sp "参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> pure []
+      _ -> report (referenceLabelDiagnostic sp) >> pure []
     -- the label of a note, written label=, by the rule of the characters of @label (root ADR 0422); the other arguments
     noteLabel k = case partition isLabel args of
       ([], rest) -> k Nothing rest
       ([A.Located _ (A.Keyword _ v)], rest) | Just l <- nameArg v, validLabel l -> k (Just l) rest
       -- the note stays, without a label, so that the build reports what comes after it
-      (_, rest) -> err "G02026" sp "注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます" >> k Nothing rest
+      (_, rest) -> report (noteLabelDiagnostic sp) >> k Nothing rest
     isLabel = \case
       A.Located _ (A.Keyword (A.Located _ "label") _) -> True
       _ -> False
@@ -727,21 +836,31 @@ aki :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 aki sp args slots = case (args, slots) of
   (_, _ : _) -> wrong "aki は散文スロットを取りません"
   ([A.Located _ (A.Positional v)], []) -> case nameArg v of
-    Just t
-      | Just a <- amount t -> if akiInInt64 a then pure [Aki sp a] else outOfInt64 sp >> pure []
-      | otherwise -> wrong ("アキの量を読めません: " <> t)
+    Just t -> case akiAmountArgument sp t of
+      Right a | akiAmountInInt64 a -> pure [Aki sp a]
+      Right _ -> outOfInt64 sp >> pure []
+      Left d -> report d >> pure []
     Nothing -> wrong "aki には量を一つ書きます"
   _ -> wrong "aki には量を一つ書きます"
   where
-    amount t = case (parseAki t, parseDim t) of
-      (Just r, _) -> Just (AkiZw r)
-      (_, Just (Abs x)) -> Just (AkiAbs x)
-      _ -> Nothing
-    wrong why = err "G02055" sp (why <> "。" <> akiAmounts) >> pure []
-    -- the numerator and the denominator of zw, or sp (golem-doc ADR 0006)
-    akiInInt64 = \case
-      AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
-      AkiAbs x -> inInt64 (unSp x)
+    wrong why = report (akiDiagnostic sp why) >> pure []
+
+{- | Both the components of a relative amount and the sp of an absolute
+amount are integer fields of the IR (golem-doc ADR 0006).
+-}
+akiAmountInInt64 :: AkiAmount -> Bool
+akiAmountInInt64 = \case
+  AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
+  AkiAbs x -> inInt64 (unSp x)
+
+akiAmountArgument :: SrcSpan -> Text -> Either Diagnostic AkiAmount
+akiAmountArgument sp t = case (parseAki t, parseDim t) of
+  (Just r, _) -> Right (AkiZw r)
+  (_, Just (Abs x)) -> Right (AkiAbs x)
+  _ -> Left (akiDiagnostic sp ("アキの量を読めません: " <> t))
+
+akiDiagnostic :: SrcSpan -> Text -> Diagnostic
+akiDiagnostic sp why = diagnostic "G02055" Error sp (why <> "。" <> akiAmounts)
 
 -- | An import and a plugin can each override a built-in inline command.
 resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)
@@ -801,7 +920,7 @@ numberTextNumber ctx sp arg = do
     value <- parsed
     case numberOf value of
       Just (_, n) | inInt64 (numerator n) && inInt64 (denominator n) -> Right n
-      Just _ -> Left (diagnostic "G02091" Error sp outOfInt64Message)
+      Just _ -> Left (outOfInt64Diagnostic sp)
       _ -> Left (diagnostic "G02019" Error sp "number-text に渡せるのは数値だけです")
 
 numberTextStyle :: SrcSpan -> [(Text, NumberStyle)] -> Maybe Text -> Either Diagnostic (Maybe NumberStyle)
@@ -887,7 +1006,7 @@ distribute ctx inHeading sp args slots = case slots of
       then wrong "distribute には語句を書きます" []
       else case width of
         Right w
-          | akiInInt64 w -> pure [Distribute sp w phrase]
+          | akiAmountInInt64 w -> pure [Distribute sp w phrase]
           | otherwise -> outOfInt64 sp >> pure phrase
         Left why -> wrong why phrase
   _ -> case width of
@@ -895,29 +1014,23 @@ distribute ctx inHeading sp args slots = case slots of
     Right _ -> wrong "distribute には語句を書きます" []
   where
     width = case args of
-      [A.Located _ (A.Positional v)] -> case nameArg v of
-        Just t -> case parseDim t of
-          Just d | positive d -> Right (amountOf d)
-          Just _ -> Left ("幅は 0 より大きくします: " <> t)
-          -- a negative dimension, which parseDim does not read
-          Nothing
-            | Just rest <- T.stripPrefix "-" t, isJust (parseDim rest) -> Left ("幅は 0 より大きくします: " <> t)
-            | otherwise -> Left ("幅を読めません: " <> t)
-        Nothing -> Left "distribute には幅を一つ書きます"
+      [A.Located _ (A.Positional v)] | Just t <- nameArg v -> distributeAmount t
       _ -> Left "distribute には幅を一つ書きます"
-    positive = \case
-      Zw r -> r > 0
-      Abs x -> x > 0
-    amountOf = \case
-      Zw r -> AkiZw r
-      Abs x -> AkiAbs x
     blank = \case
       Text _ t -> T.all isSpaceTab t
       _ -> False
     wrong why phrase = err "G02302" sp (why <> "。[distribute 5zw: 語句] のように、幅を一つと語句を書きます") >> pure phrase
-    akiInInt64 = \case
-      AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
-      AkiAbs x -> inInt64 (unSp x)
+
+distributeAmount :: Text -> Either Text AkiAmount
+distributeAmount t = case parseDim t of
+  Just (Zw r) | r > 0 -> Right (AkiZw r)
+  Just (Abs x) | x > 0 -> Right (AkiAbs x)
+  Just _ -> nonPositive
+  Nothing
+    | Just rest <- T.stripPrefix "-" t, isJust (parseDim rest) -> nonPositive
+    | otherwise -> Left ("幅を読めません: " <> t)
+  where
+    nonPositive = Left ("幅は 0 より大きくします: " <> t)
 
 {- | The inlines of a place that takes no [fill] nor [distribute] (root ADR
 0491), at any depth: G02303 for each, a fill left out and a distribute
@@ -1364,9 +1477,7 @@ indexKindOf :: Maybe Text -> Maybe (Maybe Text) -> Maybe (Maybe Text) -> Either 
 indexKindOf range see seeSub = case (range, see, seeSub) of
   (_, Nothing, Just _) -> Left ("G02146", "see-sub は see と一緒に書きます")
   (Just _, Just _, _) -> Left ("G02145", "一つの索引の印に see と range は書けません")
-  (Just "begin", Nothing, _) -> Right IndexRangeBegin
-  (Just "end", Nothing, _) -> Right IndexRangeEnd
-  (Just r, Nothing, _) -> Left ("G02144", "range は begin か end です: " <> r)
+  (Just r, Nothing, _) -> maybe (Left ("G02144", indexRangeMessage r)) Right (lookup r indexRangeValues)
   (Nothing, Just target, sub)
     | Just t <- target,
       not (T.null t),
@@ -1378,6 +1489,9 @@ indexKindOf range see seeSub = case (range, see, seeSub) of
     nonEmptyText = \case
       Just u | not (T.null u) -> Just u
       _ -> Nothing
+
+indexRangeMessage :: Text -> Text
+indexRangeMessage r = "range は begin か end です: " <> r
 
 argText :: A.ArgValue -> Text
 argText = \case
@@ -1700,7 +1814,10 @@ rangeEnds t = case end t of
 0006).
 -}
 outOfInt64 :: SrcSpan -> M ()
-outOfInt64 sp = err "G02091" sp outOfInt64Message
+outOfInt64 = report . outOfInt64Diagnostic
+
+outOfInt64Diagnostic :: SrcSpan -> Diagnostic
+outOfInt64Diagnostic sp = diagnostic "G02091" Error sp outOfInt64Message
 
 outOfInt64Message :: Text
 outOfInt64Message = "数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）"

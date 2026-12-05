@@ -14,6 +14,11 @@ module Golem.Eval.Builtin
     Arguments (..),
     ProseSlots (..),
     PaginationArgument (..),
+    indexRangeValues,
+    TableKeywords (..),
+    tableReadingKeywords,
+    TableFormat (..),
+    CellReading (..),
     acceptsPositionals,
     inlineSignature,
     blockSignature,
@@ -34,7 +39,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
-import Golem.Doc.IR (BreakKind (..), NumberStyle (..), locatorLabelName)
+import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
 import Golem.Project.Style.Local (charStyleKeys, paraStyleKeys, regexStyleKeys)
@@ -133,9 +138,19 @@ data InlineArgumentRule
   = FirstPositionalName !NameRule
   | KeywordName !Text !NameRule
   | PositionalUrl
+  | PositionalLanguageTag
+  | PositionalAkiAmount
+  | PositionalDistributeWidth
+  | RubySizeKeyword !Text
+  | PositionalLabel
+  | NoteLabels !Bool
+  | IndexRangeKeyword ![(Text, IndexKind)]
   | CitationKeywordValues !Text
   | NumberTextStyleKeyword !Text ![(Text, NumberStyle)]
   deriving stock (Eq, Show)
+
+indexRangeValues :: [(Text, IndexKind)]
+indexRangeValues = [("begin", IndexRangeBegin), ("end", IndexRangeEnd)]
 
 -- | The kinds of values accepted by the built-in pagination controls.
 data PaginationArgument
@@ -146,6 +161,26 @@ data PaginationArgument
   | BlankLineCount
   deriving stock (Eq, Show)
 
+-- | File formats and modes of reading the cells of a table.
+data TableFormat = TableCsv | TableTsv
+  deriving stock (Eq, Show)
+
+data CellReading = CellsText | CellsMarkup
+  deriving stock (Eq, Show)
+
+data TableKeywords = TableKeywords
+  { tableFormatKey :: !Text,
+    tableFormats :: ![(Text, TableFormat)],
+    tableCellsKey :: !Text,
+    tableCellReadings :: ![(Text, CellReading)]
+  }
+  deriving stock (Eq, Show)
+
+-- | The lexical options of @table, shared with the evaluator.
+tableReadingKeywords :: TableKeywords
+tableReadingKeywords =
+  TableKeywords "format" [("csv", TableCsv), ("tsv", TableTsv)] "cells" [("text", CellsText), ("markup", CellsMarkup)]
+
 data CommandSignature = CommandSignature
   { signaturePositionals :: !Arguments,
     signatureKeywords :: ![Text],
@@ -153,7 +188,8 @@ data CommandSignature = CommandSignature
     signatureBody :: !Bool,
     signatureInlineArgument :: !(Maybe InlineArgumentRule),
     signatureNaturalKeyword :: !(Maybe (Text, Natural, Natural)),
-    signaturePaginationArgument :: !(Maybe PaginationArgument)
+    signaturePaginationArgument :: !(Maybe PaginationArgument),
+    signatureTableKeywords :: !(Maybe TableKeywords)
   }
   deriving stock (Eq, Show)
 
@@ -172,7 +208,7 @@ inlineSignature = \case
   BBold -> plain
   BItalic -> plain
   BCode -> plain
-  BRuby -> signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot
+  BRuby -> (signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot) {signatureInlineArgument = Just (RubySizeKeyword "size")}
   BKenten -> (signature none ["shape"] OneSlot) {signatureInlineArgument = Just (KeywordName "shape" KentenShapeName)}
   BColor -> (signature (one "swatch") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName SwatchName)}
   BStyle -> (signature (one "style") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName CharacterStyleName)}
@@ -188,25 +224,28 @@ inlineSignature = \case
   BRefTitle -> reference
   BRefPage -> reference
   BNote -> note
-  BSidenote -> signature none ["label"] OneSlot
+  BSidenote -> (signature none ["label"] OneSlot) {signatureInlineArgument = Just (NoteLabels False)}
   BEndnote -> note
-  BIndex -> signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot
+  BIndex ->
+    (signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot)
+      { signatureInlineArgument = Just (IndexRangeKeyword indexRangeValues)
+      }
   BCite -> (signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots) {signatureInlineArgument = Just (CitationKeywordValues "year")}
   BCites -> signature none [] OneOrMoreSlots
-  BAki -> signature (one "amount") [] NoSlots
+  BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
-  BLang -> signature (one "tag") [] OneSlot
+  BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
-  BDistribute -> signature (one "width") [] OneSlot
+  BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
-    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing
+    signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
     none = Arguments [] [] Nothing
     one role = Arguments [role] [] Nothing
     plain = signature none [] OneSlot
-    reference = signature (one "label") [] NoSlots
-    note = signature (Arguments [] ["name"] Nothing) ["label"] NamedNoteSlot
+    reference = (signature (one "label") [] NoSlots) {signatureInlineArgument = Just PositionalLabel}
+    note = (signature (Arguments [] ["name"] Nothing) ["label"] NamedNoteSlot) {signatureInlineArgument = Just (NoteLabels True)}
     citationKeywords = map locatorLabelName [minBound .. maxBound] <> ["prefix", "suffix", "form"]
 
 -- | The name of a plugin command that is not a built-in one.
@@ -342,7 +381,11 @@ blockSignatures =
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
       ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap"]),
-      ("table", withKeywords (required "path") ["format", "align", "cells"]),
+      ( "table",
+        (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
+          { signatureTableKeywords = Just tableReadingKeywords
+          }
+      ),
       ("listing", withKeywords (required "path") ["lang", "lines", "numbers", "file", "highlight", "diff", "callouts"]),
       ("style", body (required "name") (filter (/= "based-on") paraStyleKeys)),
       ("lang", body (required "tag") []),
@@ -367,7 +410,7 @@ blockSignatures =
       ("frame", body (signature (Arguments ["name"] ["content"] Nothing)) [])
     ]
   where
-    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing Nothing
+    signature positionals = CommandSignature positionals [] NoSlots False Nothing Nothing Nothing Nothing
     pagination sig rule = sig {signaturePaginationArgument = Just rule}
     noArguments = signature (Arguments [] [] Nothing)
     required role = signature (Arguments [role] [] Nothing)

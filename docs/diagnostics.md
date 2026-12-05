@@ -103,9 +103,9 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 | --- | --- | --- |
 | [G02062](#g02062) | 上書き | 評価 |
 | [G02063](#g02063) | 一般的でない書き方 | 静的パス、評価 |
-| [G02064](#g02064) | 効果のない書き方 | 評価 |
-| [G02079](#g02079) | 効果のない書き方 | 評価 |
-| [G02094](#g02094) | 一般的でない書き方 | 評価 |
+| [G02064](#g02064) | 効果のない書き方 | 静的パス、評価 |
+| [G02079](#g02079) | 効果のない書き方 | 静的パス、評価 |
+| [G02094](#g02094) | 一般的でない書き方 | 静的パス、評価 |
 | [G03023](#g03023) | 既定の使用 | プロジェクト |
 | [G03100](#g03100) | 効果のない書き方 | プロジェクト、評価 |
 | [G03120](#g03120) | 既定の使用 | プロジェクト |
@@ -169,7 +169,7 @@ LSP では、目立たない表示の `Hint` として、つねに公開する�
 | コード | 種類 | 段階 |
 | --- | --- | --- |
 | [G01031](#g01031) | 効果のない書き方 | 評価 |
-| [G02254](#g02254) | 効果のない書き方 | 評価 |
+| [G02254](#g02254) | 効果のない書き方 | 静的パス、評価 |
 | [G05100](#g05100) | 書き方の揺れ | lint |
 | [G07047](#g07047) | 処理系による調整 | レイアウト |
 | [E05108](#e05108) | 効果のない書き方 | Emet の型の検査 |
@@ -2553,7 +2553,7 @@ number-text の引数が不正です
 注の `label` の誤りでは、注はラベルのないまま残る。
 
 - メッセージ: `@label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`参照にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`、`注の label にはラベルの名前を一つ書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0422](adr/0422-references-to-notes.md)（注の `label`）
 
 ### 主な原因
@@ -3073,8 +3073,8 @@ lines の範囲がファイルの行を外れています
 そのパスは置くが、線を描かない（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 
 - メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`、`@path に当てる @style には線のスタイルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
-- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
+- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -3280,7 +3280,7 @@ lines の範囲がファイルの行を外れています
 誤った `[aki]` は何も置かない。
 
 - メッセージ: `<理由>。量には、ベタ、全角、二分、三分、四分、五分、六分、八分、二分四分のどれか、0.2zw のような zw、25% のような百分率、1mm のような寸法のどれかを書きます`。理由は `aki には量を一つ書きます`、`アキの量を読めません: <値>`、`aki は散文スロットを取りません` のどれかである。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0019](adr/0019-aki-settings.md)
 
 ### 主な原因
@@ -3425,7 +3425,7 @@ lines の範囲がファイルの行を外れています
 `style.toml` の `[frames.<名前>]` の `image` のパスも同じに調べ、その値の位置に、このコードを出す（[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。
 
 - メッセージ: `絶対パスは使えません: <パス>`、`URL は使えません: <パス>`、`プロジェクトルートの外を指しています: <パス>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`。パスは golem-driver が `resolveInRoot` で調べる。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`。語か文字列で書いたパスの形は `normalizeRelative` で調べる。シンボリックリンクはファイルの読み込み時に調べる。`style.toml` の `image` は golem-evaluate の `Golem.Evaluate`）
 - ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)
 
 ### 主な原因
@@ -3553,7 +3553,7 @@ lines の範囲がファイルの行を外れています
 位置はエスケープの `\` である。
 
 - メッセージ: `行頭のエスケープした空白は無視されます。字下げには全角の空白を使います`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[docs/adr/0005](adr/0005-character-and-paragraph-styles.md)
 
 ### 主な原因
@@ -3912,8 +3912,8 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 `@printings` のほかの誤り（引数の G02096、本体の G02097、`[[metadata.printings]]` の欠けの G02098）も当たれば、それらと一緒に出る。
 
 - メッセージ: `@printings は日本語の本（language の主の副タグが ja）でだけ使えます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)、[ADR 0375](adr/0375-printings-format.md)（書式を書いた本には出さない）
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)、[ADR 0375](adr/0375-printings-format.md)（書式を書いた本には出さない）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4007,7 +4007,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 行の途中のエスケープした空白（`a\ b`）は空白として残り、このお知らせは出ない。
 
 - メッセージ: `行末のエスケープした空白は無視されます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [golem-parser ADR 0012](golem-parser/adr/0012-keep-trailing-escaped-space.md)
 
 ### 主な原因
@@ -4033,7 +4033,7 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 位置は `format` の引数の全体である。
 
 - メッセージ: `format は csv か tsv です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4148,7 +4148,7 @@ CSV の引用符が閉じていません
 位置は `cells` の引数の全体である。
 
 - メッセージ: `cells=markup はまだ実装していません`、`cells は text です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Table`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Table`）
 - ADR: [golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)
 
 ### 主な原因
@@ -4207,8 +4207,8 @@ CSV の引用符が閉じていません
 指数の絶対値が 1300 を超える数のリテラル（`1e1301`）は、仮数によらずこのエラーになる。
 
 - メッセージ: `数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）`、`小数の桁数が多すぎます（1000 桁までです）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0035](adr/0035-security-hardening.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.Expr` と `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0035](adr/0035-security-hardening.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4334,8 +4334,8 @@ dev と prod の両方でエラーであり、LSP も同じく出す。
 チャネルの名前を一つだけ書いていないときは、プラグインによらないので、このコードのままである。
 
 - メッセージ: `宣言されていないチャネルです: <チャネル>`、`@channel にはチャネルの名前を一つ書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)
+- 段階とモジュール: 静的パス、評価（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[root ADR 0461](adr/0461-report-the-diagnostics-that-follow-from-another-error.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4364,15 +4364,18 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 
 - `[number-text ...]` の数：位置はコマンドで、何も出さない。式の評価の上限（2 の 4096 乗）を超える数は、語で書いても `##…##` で書いても [G02086](#g02086) になる。
 - `@number N`：位置は `@number` の行で、`@number` がないものとして番号を振る。式の評価の上限（2 の 4096 乗）を超える数は、語で書いても [G02086](#g02086) になる。
+- `@no-page-break N` の行数：位置はコマンドで、改ページの制御を置かない。
+- `@blank-line N` の行数：位置は合計が初めて範囲の外になった引数で、続く行アキを置かない。
 - コードブロックの行番号（`numbers=N`）：位置はブロックで、`numbers` を書かなかったものとして番号を振る。最初の番号に行の数を足して範囲の外になる場合も含む。
-- `[aki ...]` の量：位置はコマンドで、何も出さない。
+- `[aki ...]` の量と `[ruby]` の `size`：位置はコマンドで、何も出さない。
+- `[distribute]` の幅：位置はコマンドで、語句をそのまま出す。
 - `doc` を使う `[= ...]`：位置は `[= ...]` で、何も出さない。変数を置き換えた後の式に、範囲の外の数が一つでもあれば出る。式の評価の上限（2 の 4096 乗）を超える数があれば、このコードではなく [G02086](#g02086) になる。
 - プラグインのコマンドの引数：位置はコマンドで、プラグインを呼ばない。式の評価の上限を超える数字の語は [G02086](#g02086) になる。
 
 `doc` を使わない `[= ...]` の値は本文の文字列になるので、この範囲とは関係しない。
 
 - メッセージ: `数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`、`Golem.Eval.File.Code`）
 - ADR: [golem-doc ADR 0006](golem-doc/adr/0006-integer-range-in-ir.md)、[docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
 
 ### 主な原因
@@ -4464,7 +4467,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 お知らせなので、エラーにも警告にもならず、ビルドの成否に影響しない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
 
 - メッセージ: `続けて書いた @blank-line は @blank-line <N> にまとめて書けます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0046](adr/0046-blank-line-command.md)
 
 ### 主な原因
@@ -4569,8 +4572,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は `@printings` の行である。
 
 - メッセージ: `マニフェストに [[metadata.printings]] がありません`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)
+- 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）
+- ADR: [docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[docs/adr/0056](adr/0056-printings-diagnostic-codes-by-cause.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4756,8 +4759,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 位置は引数である。
 
 - メッセージ: `<何> には行の番号か範囲を書きます: <値>`。`<何>` は `@listing の lines` か `コードブロックの highlight` である。
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4790,8 +4793,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 ライブラリ API `validateCitationLocatorValue` へ逆順の範囲の値を直接渡した場合も、その値の位置で報告する。
 
 - メッセージ: `範囲の始め <a> が終わり <b> より大きくなっています`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File.Inline`、`Golem.Eval.CitationArgument`）
-- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.Expr`、`Golem.Eval.File.Inline`、`Golem.Eval.CitationArgument`）
+- ADR: [docs/adr/0113](adr/0113-closed-range-literal.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -4974,8 +4977,8 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `[number-text ...]` と自然数を求めるブロックコマンドでも、コマンドではなく引数を指す。
 
 - メッセージ: `範囲を受け取らない引数に範囲を書いています: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [docs/adr/0111](adr/0111-argument-words-as-number-literals.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [docs/adr/0111](adr/0111-argument-words-as-number-literals.md)、[docs/adr/0134](adr/0134-numbers-range-code-is-g02113.md)、[docs/adr/0135](adr/0135-range-words-read-as-range-expressions.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -5523,7 +5526,7 @@ lang には言語のタグを一つ書きます
 位置はコマンドである。
 
 - メッセージ: `言語のタグの形が誤っています: <タグ>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0187](adr/0187-inline-language-switch.md)
 
 ### 主な原因
@@ -5608,10 +5611,10 @@ dev と prod の両方でエラーである。
 0 の幅と、式で書いた値もこの誤りである。
 数の書き方は図版の `width` と同じである。
 読めない値ごとに一つ報告し、その `@column-widths` を捨てて、すべての列を `auto` として組む。
-位置は `@column-widths` の行である。
+位置は読めない引数の全体である。
 
 - メッセージ: `@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)
 
 ### 主な原因
@@ -5800,7 +5803,7 @@ dev と prod の両方でエラーである。
 名前の欠けと未定義（[G02137](#g02137)）は直し方が違うので、コードを分ける。
 
 - メッセージ: `注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`、`Golem.Eval.File.Block`）
 - ADR: [docs/adr/0263](adr/0263-notes-with-more-than-one-paragraph.md)
 
 ### 主な原因
@@ -5854,7 +5857,7 @@ range は begin か end です
 印は出力に何も置かない。
 
 - メッセージ: `range は begin か end です: <値>`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
 - ADR: [docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)
 
 ### 主な原因
@@ -6298,8 +6301,8 @@ TSV の途中の空の行は消す。
 位置は引数である。
 
 - メッセージ: `- で区切った範囲は使えません。<始め>...<終わり> のように両端を残して ... で区切ります`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md)
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
+- ADR: [ADR 0342](adr/0342-revise-retire-dash-line-ranges.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
 
 ### 主な原因
 
@@ -6373,7 +6376,7 @@ TSV の途中の空の行は消す。
 まとまりの最初の `@blank-line` に一件出す。
 
 - メッセージ: `行アキは 0 行です`
-- 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
+- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
 - ADR: [Golem ADR 0345](adr/0345-revise-unitless-zero-in-length-fields.md)
 
 ### 主な原因
