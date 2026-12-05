@@ -14,7 +14,7 @@ import Control.Monad.ST (runST)
 import Data.Bits (setBit, (.&.))
 import Data.ByteString qualified as BS
 import Data.ByteString.Internal qualified as BSI
-import Data.List (foldl', subsequences)
+import Data.List (subsequences)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
 import Data.Ratio (denominator, numerator, (%))

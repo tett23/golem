@@ -76,9 +76,9 @@ halftoneTests =
     cases source specs = forM_ specs $ \(lpis, dpi, w, h, expected) -> do
       (_, m) <- accepted =<< halftoneImage Nothing (screens dpi lpis) (w, h) source
       let result = do
-            notice <- moireNotice (mkSpan (FileId 1) 0 1) "press" <$> m
-            FactTexts inks <- lookup "inks" (diagFacts notice)
-            FactText hz <- lookup "cycles-per-inch" (diagFacts notice)
+            reported <- moireNotice (mkSpan (FileId 1) 0 1) "press" <$> m
+            FactTexts inks <- lookup "inks" (diagFacts reported)
+            FactText hz <- lookup "cycles-per-inch" (diagFacts reported)
             pure (inks, hz)
       result @?= expected
     inches = L.toSp L.In

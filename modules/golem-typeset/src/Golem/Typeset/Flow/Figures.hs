@@ -1076,12 +1076,12 @@ figureBlocks = map (\(_, sp, f) -> (sp, f)) . figuresWithContext
 figuresWithContext :: Book -> [(Bool, SrcSpan, Figure)]
 figuresWithContext book = concat [concatMap (collect False) bs | Document _ bs <- bookDocs book]
   where
-    collect frame (Block sp _ _ body) = case body of
-      FigureBlock figure -> [(frame, sp, figure)]
+    collect underFigureFrame (Block sp _ _ body) = case body of
+      FigureBlock figure -> [(underFigureFrame, sp, figure)]
       FrameBlock _ bs -> concatMap (collect True) bs
-      BulletList items -> concatMap (concatMap (collect frame) . itemBlocks) items
-      OrderedList items -> concatMap (concatMap (collect frame) . itemBlocks) items
-      DefList groups -> concatMap (concatMap (concatMap (collect frame)) . dgDefs) groups
+      BulletList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
+      OrderedList items -> concatMap (concatMap (collect underFigureFrame) . itemBlocks) items
+      DefList groups -> concatMap (concatMap (concatMap (collect underFigureFrame)) . dgDefs) groups
       _ -> []
 
 -- | Check the source bound from its header, before loadFigures inflates PNG samples.
