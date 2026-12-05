@@ -83,7 +83,10 @@ tests =
         map diagCodeText (fst (evalSource baseCtx "[kenten: one|two]\n")) @?= ["G02038"],
       testCase "root ADR 0515 I1: all inline commands have source fixtures with zero to three arguments and slots" $
         forM_ [(name, args, slots) | name <- map builtinName allBuiltins, args <- [0 .. 3], slots <- [0 .. 3]] $ \(name, args, slots) -> do
-          let positional = if name == "link" then " \"https://example.com/\"" else " x"
+          let positional = case name of
+                "link" -> " \"https://example.com/\""
+                "number-text" -> " 1"
+                _ -> " x"
               src = "[" <> name <> T.replicate args positional <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
               (file, _, _) = parseAst (FileId 1) src
               ctx = baseCtx {ctxSwatches = Set.singleton "x", ctxCharStyles = Set.singleton "x"}
@@ -99,6 +102,7 @@ tests =
                 "no-page-break" -> "1"
                 "blank-line" -> "1"
                 "page-lines" -> "+1"
+                "number" -> "1"
                 _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
@@ -153,6 +157,7 @@ tests =
     argumentCodes name args =
       ["G02131" | name == "lang", args /= 1]
         <> ["G02124" | name == "link", args /= 1]
+        <> ["G02019" | name == "number-text", args /= 1]
         <> ["G02152" | name == "shy", args /= 0]
         <> ["G02301" | name == "fill", args /= 0]
     blockCodes name count body =

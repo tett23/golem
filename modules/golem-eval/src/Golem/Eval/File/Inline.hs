@@ -30,6 +30,8 @@ module Golem.Eval.File.Inline
     keywords,
     nameArg,
     staticInlineValueDiagnostics,
+    numberShorthandArguments,
+    codeSlots,
     argText,
     plainArgValue,
     evalAnalysed,
@@ -369,16 +371,9 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   A.Escaped c -> pure [Text sp (T.singleton c)]
   A.SoftBreak -> pure []
   -- Both shorthand forms use the ordinary name resolution and arguments (golem-parser ADR 0014).
-  A.NumberShorthand t -> case shorthandNumber t of
-    Just (n, style) ->
-      evalCommand
-        ctx
-        inHeading
-        sp
-        (A.Located sp "number-text")
-        (A.Located sp (A.Positional (A.Word n)) : [A.Located sp (A.Keyword (A.Located sp "style") (A.Word name)) | name <- maybe [] pure style])
-        []
-    Nothing -> err "G02078" sp "## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \\## と書きます" >> pure []
+  A.NumberShorthand t -> case numberShorthandArguments sp t of
+    Right args -> evalCommand ctx inHeading sp (A.Located sp "number-text") args []
+    Left d -> report d >> pure []
   -- the hard breaks of a paragraph are split off before; this one is in a prose slot
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []
   A.ErrorInline -> pure []
@@ -418,6 +413,14 @@ evalInline ctx inHeading (A.Located sp i) = case i of
         else case evalExpr en e >>= embedValue sp of
           Left d -> report d >> pure []
           Right t -> pure [Text sp t]
+
+-- | Both passes obtain the shorthand's ordinary call or its syntax diagnostic.
+numberShorthandArguments :: SrcSpan -> Text -> Either Diagnostic [A.Located A.Argument]
+numberShorthandArguments sp text = case shorthandNumber text of
+  Just (n, style) ->
+    Right (A.Located sp (A.Positional (A.Word n)) : [A.Located sp (A.Keyword (A.Located sp "style") (A.Word name)) | name <- maybeToList style])
+  Nothing ->
+    Left (diagnostic "G02078" Error sp "## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \\## と書きます")
 
 {- | The number and optional style argument of the shorthand (golem-parser ADR 0014).
 The style is a syntactic name, not an enumeration of built-in number styles.
@@ -543,6 +546,7 @@ builtinNameValueDiagnostic ctx sp command name = do
     KeywordName _ r -> Just r
     PositionalUrl -> Nothing
     CitationKeywordValues _ -> Nothing
+    NumberTextStyleKeyword _ _ -> Nothing
   inlineNameDiagnostic ctx sp rule name
 
 inlineNameDiagnostic :: EvalContext -> SrcSpan -> NameRule -> Text -> Maybe Diagnostic
@@ -571,10 +575,25 @@ staticInlineValueDiagnostics ctx sp command args slots =
     Just (CitationKeywordValues _) -> do
       keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
       pure (concat [citationValueProblems signature value | Just (Right value) <- keywords'])
+    Just (NumberTextStyleKeyword _ _)
+      | null (spreadsOf args),
+        not (acceptsPositionals (signaturePositionals signature) (length positionals)) ->
+          pure [numberTextCountDiagnostic sp]
+    Just (NumberTextStyleKeyword key choices) -> do
+      number <- case writtenPositionals of
+        written@(A.Located _ value) : _ | isJust (nameArg value) -> do
+          parsed <- numberTextNumber ctx sp written
+          pure [d | Left d <- [parsed], diagCode d == DiagnosticCode "G02019"]
+        _ -> pure []
+      let style = case keywordAt key args of
+            Just (A.Located _ value) | Just t <- nameArg value -> either pure (const []) (numberTextStyle sp choices (Just t))
+            _ -> []
+      pure (if null number then style else number)
     Nothing -> pure []
   where
     signature = inlineSignature command
-    positionals = [v | A.Located _ (A.Positional v) <- args]
+    writtenPositionals = [A.Located asp v | A.Located asp (A.Positional v) <- args]
+    positionals = map A.locValue writtenPositionals
     nameDiagnostic rule value = maybeToList (nameArg value >>= inlineNameDiagnostic ctx sp rule)
     positionalSpread (A.Located _ (A.SplatPositional _)) = True
     positionalSpread _ = False
@@ -626,20 +645,14 @@ builtinWith ctx inHeading sp b args slots = do
       [] -> pure []
       _ -> err "G02040" sp "縦中横の中身は地の文に限ります" >> pure []
     BNumberText -> case [A.Located asp v | A.Located asp (A.Positional v) <- args] of
-      [lv] -> do
-        val <- plainArgValue ctx sp lv
-        let st = argText <$> lookup "style" kw
-        case (val, st) of
-          (Right v', _) | Just (_, n) <- numberOf v', not (inInt64 (numerator n) && inInt64 (denominator n)) -> outOfInt64 sp >> pure []
-          (Right v', Nothing) | Just (_, n) <- numberOf v' -> pure [Number sp n Nothing]
-          (Right v', Just s)
-            | Just (_, n) <- numberOf v',
-              Just ns <- lookup s [("kanji", StyleKanji), ("kanji-digits", StyleKanjiDigits), ("tcy", StyleTcy)] ->
-                pure [if ns == StyleTcy then Tcy sp (TcyNumber n) else Number sp n (Just ns)]
-            | Just _ <- numberOf v' -> err "G02019" sp ("style は kanji、kanji-digits、tcy のいずれかです: " <> s) >> pure []
-          (Left d, _) -> report d >> pure []
-          _ -> err "G02019" sp "number-text に渡せるのは数値だけです" >> pure []
-      _ -> err "G02019" sp "number-text には数値を一つ書きます" >> pure []
+      [lv]
+        | Just (NumberTextStyleKeyword key choices) <- signatureInlineArgument (inlineSignature b) -> do
+            val <- numberTextNumber ctx sp lv
+            case (,) <$> val <*> numberTextStyle sp choices (argText <$> lookup key kw) of
+              Left d -> report d >> pure []
+              Right (n, Just StyleTcy) -> pure [Tcy sp (TcyNumber n)]
+              Right (n, st) -> pure [Number sp n st]
+      _ -> report (numberTextCountDiagnostic sp) >> pure []
     BRefNumber -> refTo RefNumber pos
     BRefTitle -> refTo RefTitle pos
     BRefPage -> refTo RefPage pos
@@ -777,6 +790,26 @@ kern sp args slots =
         Just ('-', unsigned) | numeric unsigned -> A.numberWord decimal
         _ | numeric decimal -> A.numberWord decimal
         _ -> Nothing
+
+numberTextCountDiagnostic :: SrcSpan -> Diagnostic
+numberTextCountDiagnostic sp = diagnostic "G02019" Error sp "number-text には数値を一つ書きます"
+
+numberTextNumber :: EvalContext -> SrcSpan -> A.Located A.ArgValue -> M (Either Diagnostic Rational)
+numberTextNumber ctx sp arg = do
+  parsed <- plainArgValue ctx sp arg
+  pure $ do
+    value <- parsed
+    case numberOf value of
+      Just (_, n) | inInt64 (numerator n) && inInt64 (denominator n) -> Right n
+      Just _ -> Left (diagnostic "G02091" Error sp outOfInt64Message)
+      _ -> Left (diagnostic "G02019" Error sp "number-text に渡せるのは数値だけです")
+
+numberTextStyle :: SrcSpan -> [(Text, NumberStyle)] -> Maybe Text -> Either Diagnostic (Maybe NumberStyle)
+numberTextStyle _ _ Nothing = Right Nothing
+numberTextStyle sp choices (Just t) =
+  case lookup t choices of
+    Just style -> Right (Just style)
+    Nothing -> Left (diagnostic "G02019" Error sp ("style は kanji、kanji-digits、tcy のいずれかです: " <> t))
 
 {- | @[link "URL": 文字]@ (docs/adr ADR 0182): one positional argument, a
 string literal or an expression of a string, and no keyword argument;

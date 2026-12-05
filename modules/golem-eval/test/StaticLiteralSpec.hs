@@ -144,6 +144,35 @@ tests =
               runtimeCodes baseCtx src @?= [code]
           )
           cases,
+      testCase "root ADR 0518 I1, I3: written display numbers and heading numbers show dedicated diagnostics" $
+        mapM_
+          ( \(src, code) -> do
+              staticCodes baseCtx src @?= [code]
+              runtimeCodes baseCtx ("[= missing]\n\n" <> src) @?= ["G02002", code]
+          )
+          [ ("[number-text invalid]\n", "G02019"),
+            ("[number-text \"1\"]\n", "G02019"),
+            ("[number-text 3 style=roman]\n", "G02019"),
+            ("@number invalid\n# 見出し\n", "G02027"),
+            ("@number \"1\"\n# 見出し\n", "G02027"),
+            ("##1.2.3##\n", "G02078"),
+            ("##3:roman##\n", "G02019")
+          ],
+      testCase "root ADR 0518 I1, I3: numeric style errors survive unrelated failures without repeated codes" $ do
+        let missingNumber = "[number-text [= missing] style=roman]\n"
+            wrongSlot = "[number-text 3 style=roman: 文]\n"
+            redundant = "[number-text [= \"invalid\"] style=roman]\n"
+        staticCodes baseCtx missingNumber @?= ["G02019"]
+        runtimeCodes baseCtx missingNumber @?= ["G02002", "G02019"]
+        staticCodes baseCtx wrongSlot @?= ["G02019", "G02038"]
+        runtimeCodes baseCtx wrongSlot @?= ["G02019", "G02038"]
+        runtimeCodes baseCtx redundant @?= ["G02019"],
+      testCase "root ADR 0518 I2: numeric values from evaluation and literal code keep their existing behavior" $ do
+        let computed = ["[number-text [= \"invalid\"]]\n", "[number-text 3 **[{style: \"roman\"}]]\n", "@number [= \"invalid\"]\n# 見出し\n"]
+        mapM_ (\src -> staticCodes baseCtx src @?= []) computed
+        map (runtimeCodes baseCtx) computed @?= [["G02019"], ["G02019"], ["G02027"]]
+        staticCodes baseCtx "[code: ##1.2.3## ##3:roman##]\n" @?= []
+        staticCodes baseCtx "[style *[[\"code\"]]: ##1.2.3##]\n" @?= [],
       testCase "root ADR 0518 I2, I3: a swatch supplied by a positional spread is checked once" $ do
         let src = "[color *[[\"mauve\"]]: 文]\n"
         staticCodes baseCtx src @?= []
