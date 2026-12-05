@@ -12,7 +12,6 @@ import Control.Monad (guard)
 import Crypto.Hash.MD5 qualified as MD5
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Either (isRight)
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Golem.Pdf.Import (decodeImportedStream, importErrorText, maxDecodedBytes, maxNesting)
@@ -45,24 +44,30 @@ outputIntent get catalogLocation catalog =
     skipAt l rule label = unchecked "6.4.2.1" rule label l
     badCount =
       (Nothing, [complain catalogLocation "output-intents" "出力インテント" "GTS_PDFX の出力インテントが一つ必要です"])
+    textEntry l obj key rule label malformed =
+      case field key obj of
+        Nothing -> (Nothing, [])
+        Just raw ->
+          let loc = l {locationObject = objectNumber raw <|> locationObject l}
+           in case get raw of
+                Left reason -> (Nothing, [skipAt loc rule label reason])
+                Right value -> case string value >>= pdfText of
+                  Just valueText -> (Just valueText, [])
+                  Nothing -> (Nothing, [complain loc rule label malformed])
     check l obj =
-      let getText key = traverse get (field key obj) >>= traverse (maybe (Left "PDF のテキスト文字列を指定します") Right . (string >=> pdfText))
-          identifier = getText "OutputConditionIdentifier"
-          registry = getText "RegistryName"
-          info = getText "Info"
-          hasRegistry = containsKey "RegistryName" obj
-          lookupRegistry = case (registry, identifier) of
-            (Right (Just url), Right (Just ident)) -> Just (knownRegistered url ident)
-            _ -> Nothing
-          idIssues =
-            [complain l "output-condition-identifier" "OutputConditionIdentifier" "印刷条件を PDF のテキスト文字列で指定します" | not (isRight identifier) || identifier == Right Nothing]
-          registryIssues = case (registry, lookupRegistry) of
-            (Left _, _) -> [complain l "output-condition-registry" "RegistryName" "登録先の URL を PDF のテキスト文字列で指定します"]
-            (Right _, Just False) -> [skipAt l "output-condition-registry" "RegistryName" "登録先と印刷条件の組み合わせを確認できません"]
-            _ -> []
-          infoIssues =
-            [complain l "output-condition-info" "出力インテントの Info" "登録先を指定しない印刷条件には Info のテキスト文字列が必要です" | not hasRegistry && info == Right Nothing]
-              <> [complain l "output-condition-info" "出力インテントの Info" "Info を PDF のテキスト文字列で指定します" | not (isRight info)]
+      let idRule = "output-condition-identifier"
+          idLabel = "OutputConditionIdentifier"
+          idMessage = "印刷条件を PDF のテキスト文字列で指定します"
+          (identifier, idIssues) = textEntry l obj idLabel idRule idLabel idMessage
+          missingIdentifier = [complain l idRule idLabel idMessage | not (containsKey idLabel obj)]
+          (registry, registryIssues) = textEntry l obj "RegistryName" "output-condition-registry" "RegistryName" "登録先の URL を PDF のテキスト文字列で指定します"
+          unknownRegistry =
+            [skipAt l "output-condition-registry" "RegistryName" "登録先と印刷条件の組み合わせを確認できません" | Just url <- [registry], Just ident <- [identifier], not (knownRegistered url ident)]
+          infoRule = "output-condition-info"
+          infoLabel = "出力インテントの Info"
+          (_, infoIssues) = textEntry l obj "Info" infoRule infoLabel "Info を PDF のテキスト文字列で指定します"
+          missingInfo =
+            [complain l infoRule infoLabel "登録先を指定しない印刷条件には Info のテキスト文字列が必要です" | not (containsKey "RegistryName" obj), not (containsKey "Info" obj)]
           externalIssues =
             [complain l "output-profile-reference" "DestOutputProfileRef" "PDF/X-4 では外部の出力プロファイルを参照できません" | containsKey "DestOutputProfileRef" obj]
           (profile, profileIssues) = case field "DestOutputProfile" obj of
@@ -72,8 +77,7 @@ outputIntent get catalogLocation catalog =
                in case readProfile True get raw of
                     Left (skipped, reason) -> (Nothing, [(if skipped then unchecked else issue) "6.4.2.1" "output-profile-icc" "出力インテントの ICC プロファイル" loc reason])
                     Right p -> (Just p, [])
-       in (profile, idIssues <> registryIssues <> infoIssues <> externalIssues <> profileIssues)
-    (>=>) f g x = f x >>= g
+       in (profile, missingIdentifier <> idIssues <> registryIssues <> unknownRegistry <> missingInfo <> infoIssues <> externalIssues <> profileIssues)
 
 -- ICC characterization data registry, entries for the named Golem condition
 -- and common CMYK printing conditions (https://registry.color.org/cmyk-registry/).

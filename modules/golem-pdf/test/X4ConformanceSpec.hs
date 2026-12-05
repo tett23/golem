@@ -16,7 +16,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, assertEqual, testCase)
 
 conformanceTests :: TestTree
-conformanceTests = testGroup "completed PDF and catalog references" [completedPdfs, incompleteReferences]
+conformanceTests = testGroup "completed PDF and catalog references" [completedPdfs, incompleteReferences, incompleteIntent]
 
 incompleteReferences :: TestTree
 incompleteReferences =
@@ -28,6 +28,17 @@ incompleteReferences =
         expected = [("6.4.2.1", 1), ("6.10.2", 11), ("6.10.4", 12), ("6.11", 11), ("6.15", 9), ("6.18", 8), ("6.22", 8), ("6.26", 10)]
     assertEqual (show findings) expected $
       [(x4Clause p, n) | p <- findings, x4Unchecked p, Just n <- [x4Object p]]
+
+incompleteIntent :: TestTree
+incompleteIntent =
+  testCase "golem-pdf ADR 0016 I5: unresolved print condition strings are unchecked" $ do
+    let intent = ODict [("S", OName "GTS_PDFX"), ("OutputConditionIdentifier", ORef 4), ("RegistryName", ORef 5), ("Info", ORef 6)]
+        catalog = ODict [("Type", OName "Catalog"), ("OutputIntents", OArr [ORef 2])]
+        trailer = ODict [("Root", ORef 1)]
+        findings = verify (PdfObjects "1.6" [catalog, intent] trailer)
+        expected = [("output-condition-identifier", 4), ("output-condition-registry", 5), ("output-condition-info", 6)]
+    assertEqual (show findings) expected $
+      [(x4Rule p, n) | p <- findings, x4Clause p == "6.4.2.1", x4Unchecked p, Just n <- [x4Object p]]
 
 completedPdfs :: TestTree
 completedPdfs =
