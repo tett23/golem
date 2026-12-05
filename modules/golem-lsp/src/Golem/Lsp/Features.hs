@@ -409,8 +409,11 @@ from .gm. The expression namespace supplies the same eligibility checks
 as evaluation, including ADTs with fields that cannot cross the boundary.
 -}
 constructorSites :: Program -> FilePath -> [(Text, Location)]
-constructorSites prog path =
-  [ (name, Location path start (start + BS.length (TE.encodeUtf8 name)))
+constructorSites prog path = [(name, site) | (name, site, _) <- constructorsOf prog path]
+
+constructorsOf :: Program -> FilePath -> [(Text, Location, ArgType)]
+constructorsOf prog path =
+  [ (name, Location path start (start + BS.length (TE.encodeUtf8 name)), result)
   | Just namespace <- [Map.lookup path (functionNamespaces noHandlers prog)],
     Just (_, _, Emet.Module decls) <- [Map.lookup path (programModules prog)],
     Emet.DData _ True _ _ constructors <- decls,
@@ -418,7 +421,7 @@ constructorSites prog path =
     let (Loc start _, name) = case constructor of
           Emet.ConPos at n _ -> (at, n)
           Emet.ConRec at n _ -> (at, n),
-    Just ExprConstructor {} <- [Map.lookup name (fnExpr namespace)]
+    Just ExprConstructor {efResult = result} <- [Map.lookup name (fnExpr namespace)]
   ]
 
 -- | Resolve a constructor call or the constructor named in an import list.
@@ -547,6 +550,7 @@ projectSourceSites src
   | not (srcInProject src) = []
   | otherwise = concatMap fromOccurrence (occurrencesOf src) <> manifestRefs <> concatMap (fst . projectFormatSites (srcPath src)) (sourceFormats src)
   where
+    localNames = Set.fromList (mapMaybe (localDeclaration . snd) (occurrencesOf src))
     fromOccurrence (sp, occ) = case occ of
       OccFontRole role quoted -> [fontRoleSite sp role quoted]
       OccStyleDef kind n -> [localSite sp (styleNamespace kind) n]
@@ -556,7 +560,7 @@ projectSourceSites src
       OccSymbolRef ns n -> [withScope ns n (symbolSite sp ns n)]
       _ -> []
     withScope ns n site
-      | locallyDefined src ns n = site {psKey = LocalStyleName (srcPath src) ns n}
+      | Set.member (ns, n) localNames = site {psKey = LocalStyleName (srcPath src) ns n}
       | otherwise = site
     localSite sp ns n =
       let initial = BS.take 1 (BS.drop (spanStart sp) symbolBytes)
@@ -606,11 +610,12 @@ styleNamespace CharacterKind = CharStyles
 styleNamespace ParagraphKind = ParaStyles
 
 locallyDefined :: Source -> Namespace -> Text -> Bool
-locallyDefined src Gradients name = any isDefinition (occurrencesOf src)
-  where
-    isDefinition (_, OccGradientDef n) = n == name
-    isDefinition _ = False
-locallyDefined src ns name = maybe False (not . null . (\kind -> styleDefs src kind name)) (symbolStyleKind ns)
+locallyDefined src ns name = any ((== Just (ns, name)) . localDeclaration . snd) (occurrencesOf src)
+
+localDeclaration :: Occurrence -> Maybe (Namespace, Text)
+localDeclaration (OccGradientDef name) = Just (Gradients, name)
+localDeclaration (OccStyleDef kind name) = Just (styleNamespace kind, name)
+localDeclaration _ = Nothing
 
 projectPathSites :: FilePath -> [Text] -> [(Int, Text)] -> [ProjectSite]
 projectPathSites _ _ [] = []
@@ -1501,6 +1506,7 @@ completions ws path off = case sourceOf ws path of
 typedStyleCompletions :: Workspace -> Source -> Int -> Maybe [Completion]
 typedStyleCompletions ws src off =
   let line = T.stripStart (T.takeWhileEnd (/= '\n') (TE.decodeUtf8Lenient (BS.take off (TE.encodeUtf8 (srcText src)))))
+      inCommand = T.isPrefixOf "@" line || isJust (activeBracket line)
       style = fromMaybe (maybe defaultStyle evStyle (wsEvaluated ws)) $ do
         edited <- settingsText ws "style.toml"
         either (const Nothing) Just (parseStyle (FileId 0) edited)
@@ -1514,7 +1520,7 @@ typedStyleCompletions ws src off =
         ]
       gradientNames = nub ([n | (_, OccGradientDef n) <- occurrencesOf src] <> Map.keys (stGradients style))
       gradient = case T.breakOnEnd "PathFill.Gradient(" line of
-        (written, prefix) | not (T.null written) -> completeSymbols prefix gradientNames
+        (written, prefix) | inCommand, not (T.null written) -> completeSymbols prefix gradientNames
         _ -> Nothing
       choice =
         let typed = T.takeWhileEnd (\c -> isAsciiLower c || isAsciiUpper c || c == '.') line
@@ -1522,7 +1528,8 @@ typedStyleCompletions ws src off =
             names = if before == "PathFill" then ["Gradient"] else nullaryChoiceNames before
          in case T.stripPrefix "." suffix of
               Just prefix
-                | not (null names) ->
+                | inCommand,
+                  not (null names) ->
                     Just [Completion value CkSettingValue | value <- names, prefix `T.isPrefixOf` value]
               _ -> Nothing
    in gradient
@@ -1734,9 +1741,7 @@ constructorCompletions prog path =
 constructorNamesAt :: Program -> FilePath -> Maybe ArgType -> [Text]
 constructorNamesAt prog path expected =
   [ name
-  | Just namespace <- [Map.lookup path (functionNamespaces noHandlers prog)],
-    (name, _) <- constructorSites prog path,
-    Just ExprConstructor {efResult = ArgAdt key params} <- [Map.lookup name (fnExpr namespace)],
+  | (name, _, ArgAdt key params) <- constructorsOf prog path,
     case expected of
       Nothing -> null params
       Just (ArgAdt target _) -> target == key
@@ -1782,6 +1787,7 @@ expectedConstructors ws src off = do
 argumentAt :: Int -> File -> Maybe (Bool, Text, Either Int Text)
 argumentAt off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
   where
+    blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     blockArgs (Located _ block) = case block of
       BlockCommand (Located _ name) args body -> commandArgs False name args <> concatMap blockArgs body
       Paragraph nodes -> concatMap inlineArgs nodes
@@ -1793,6 +1799,7 @@ argumentAt off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
       Attributed attrs target -> concatMap blockArgs attrs <> maybe [] blockArgs target
       Fenced _ body -> concatMap blockArgs body
       _ -> []
+    inlineArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     inlineArgs (Located _ node) = case node of
       Command (Located _ name) args slots -> commandArgs True name args <> concatMap (concatMap inlineArgs) slots
       _ -> []
