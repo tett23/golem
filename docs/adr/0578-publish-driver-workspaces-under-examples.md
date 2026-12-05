@@ -1,6 +1,6 @@
 # ADR 0578: golem-driver のワークスペースを examples に置く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
