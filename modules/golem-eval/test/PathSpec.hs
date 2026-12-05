@@ -113,7 +113,7 @@ tests =
                 <> "first\n\n"
                 <> "@frame "
                 <> prefix
-                <> "quote\n::: \n本文\n:::\n\n"
+                <> "quote\n  本文\n\n"
                 <> "@separator "
                 <> prefix
                 <> "rule\n\n"
