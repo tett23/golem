@@ -40,6 +40,7 @@ data E
   | I Integer
   | R Rational
   | S Text
+  | Sym Text
   | B Bool
   | Nil
   | Arr [E]
@@ -58,6 +59,7 @@ shape (A.Located _ e) = case e of
   A.EInt i -> I i
   A.ERat q -> R q
   A.EString s -> S s
+  A.ESymbol s -> Sym s
   A.EBool b -> B b
   A.ENil -> Nil
   A.EArray xs -> Arr (map shape xs)
@@ -97,6 +99,8 @@ tests =
         deferredShapes "@set h = {z: true, a: nil}\n\n[= [doc.x, h]]\n" @?= [Arr [docX, Hash [("a", Nil), ("z", B True)]]],
       testCase "a string value becomes a string literal" $
         deferredShapes "@set s = \"x\"\n\n[= [doc.x, s]]\n" @?= [Arr [docX, S "x"]],
+      testCase "root ADR 0583 I2: a deferred Symbol stays distinct from a string" $
+        deferredShapes "@set s = :accent\n\n[= [doc.x, s]]\n" @?= [Arr [docX, Sym "accent"]],
       testCase "the value of an expression is substituted, not its source" $
         deferredShapes "@set n = 1 + 2\n\n[= doc.x + n]\n" @?= [Bin A.Add docX (N 3)],
       testCase "a literal stays as it is" $
