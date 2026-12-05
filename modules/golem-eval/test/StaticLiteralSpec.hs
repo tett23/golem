@@ -7,7 +7,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (ChannelDecl (..), ChannelOrder (..))
 import Golem.Eval.Builtin (BuiltinInline (BCite))
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.LiteralChecks (NameRule (..), literalNameDiagnostic, proofCommentDiagnostic, tcyNumberNotice)
 import Golem.Eval.Value (Value (..))

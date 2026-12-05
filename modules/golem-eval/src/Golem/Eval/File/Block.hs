@@ -10,7 +10,6 @@ module Golem.Eval.File.Block
     prepareFileEvaluation,
     collapseBlankLines,
     fileOverrides,
-    staticCommandDiagnostics,
     receivesNextStyle,
     isBreakCommand,
   )
@@ -197,9 +196,6 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
 arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
-staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
-staticCommandDiagnostics ctx file = fst (prepareFileEvaluation ctx file)
-
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
   let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
