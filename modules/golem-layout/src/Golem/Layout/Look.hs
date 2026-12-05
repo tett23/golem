@@ -25,6 +25,7 @@ module Golem.Layout.Look
   )
 where
 
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.IR (RubyOptions, defaultRubyOptions)
 import Golem.Length (Sp (..))
@@ -178,6 +179,8 @@ data Look = Look
     lkInlineFeatures :: ![(SrcSpan, Text)],
     -- | Outer to inner variable-font coordinates (root ADR 0582).
     lkAxisSettings :: ![AxisSetting],
+    -- | Scoped embedding fallback and the chosen Japanese and Latin roles.
+    lkEmbeddingScope :: !(Maybe (Map.Map (Text, Bool) Text)),
     -- | An explicit glyph request applies to just one grapheme (root ADR 0582).
     lkInlineGlyph :: !(Maybe InlineGlyph),
     -- | normal, superscript or subscript (docs/adr/0269)
@@ -280,4 +283,4 @@ outside a language span, no wrap mark, no features, the normal position and
 breaking.
 -}
 plainLook :: Text -> Sp -> Look
-plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False
+plainLook role size = Look role role size noSynthetic noSynthetic Nothing KernMetrics 0 False 0 False False Nothing Nothing 0 Nothing Nothing "" [] [] [] Nothing Nothing PositionNormal size False Nothing Nothing False True Nothing Nothing Nothing defaultRubyOptions Nothing False

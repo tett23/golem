@@ -87,6 +87,7 @@ data BuiltinInline
   | BCid
   | BOtFeatures
   | BFontAxes
+  | BFontFallback
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -122,6 +123,7 @@ builtinName = \case
   BCid -> "cid"
   BOtFeatures -> "ot-features"
   BFontAxes -> "font-axes"
+  BFontFallback -> "font-fallback"
   BLink -> "link"
   BLang -> "lang"
   BShy -> "shy"
@@ -242,10 +244,11 @@ inlineSignature = \case
   BCites -> signature none [] OneOrMoreSlots
   BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
-  BIvs -> signature (one "selector") [] OneSlot
+  BIvs -> signature (one "selector") ["fallback"] OneSlot
   BCid -> signature (one "cid") ["font", "collection"] OneSlot
-  BOtFeatures -> signature (one "features") [] OneSlot
+  BOtFeatures -> signature (one "features") ["fallback"] OneSlot
   BFontAxes -> signature none ["instance", "axes"] OneSlot
+  BFontFallback -> signature none ["pdf", "html", "epub"] OneSlot
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots
@@ -391,7 +394,7 @@ blockSignatures =
       ("need-lines", pagination (required "lines") (RequiredLineCount 1 999999999)),
       ("page-lines", pagination (required "adjustment") (SignedLineAdjustment 9)),
       ("blank-line", pagination (optional "lines") BlankLineCount),
-      ("figure", body (required "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone"]),
+      ("figure", body (optional "path") ["alt", "web", "page", "width", "wrap", "rotate", "outline", "split", "spread", "extent", "caption-position", "caption-align", "caption-gap", "halftone"]),
       ( "table",
         (withKeywords (required "path") [tableFormatKey tableReadingKeywords, "align", tableCellsKey tableReadingKeywords])
           { signatureTableKeywords = Just tableReadingKeywords

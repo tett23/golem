@@ -2081,6 +2081,14 @@ diagnosticTests =
             [name | Color _ name [Text _ "Tint"] <- xs] @?= ["body"]
             [(cid, role, collection, slot) | DirectCid _ (_, cid) (_, role) (_, collection) slot <- xs] @?= [(1234, "body", "Adobe-Japan1", "葛")]
           _ -> assertFailure (show result),
+      testCase "root ADR 0587 I2: literal Symbol arguments survive font-fallback evaluation" $ do
+        let (result, diagnostics) = run ctx "[font-fallback html=:web-special epub=:ebook pdf=:print: Body]\n"
+        diagnostics @?= []
+        case result of
+          [Paragraph Nothing [FontFallback _ roles [Text _ "Body"]]] ->
+            [(target, name) | (target, _, name) <- roles]
+              @?= [("html", "web-special"), ("epub", "ebook"), ("pdf", "print")]
+          _ -> assertFailure (show result),
       testCase "root ADR 0583 I3: attached prose and hash separators retain their existing parse" $ do
         errs "[strong:word] [strong : word]\n" @?= []
         errs "@set value = { key: 2 }\n\nBody.\n" @?= [],
@@ -2101,6 +2109,10 @@ diagnosticTests =
             "[ot-features \"smcp,\": office]\n",
             "[font-axes axes=\"wght=650,wght=700\": Example]\n"
           ],
+      testCase "root ADR 0587 I5: both explicit glyph controls accept a literal or evaluated fallback" $ do
+        errs "[ivs \"U+E0100\" fallback=\"木\": 葛]\n" @?= []
+        errs "[ot-features \"salt=2\" fallback=[= \"A\"]: a]\n" @?= []
+        errs "[ivs \"U+E0100\" fallback=[= 123]: 葛]\n" @?= ["G02342"],
       testCase "root ADR 0582 A3, I5: scopes reject split graphemes and stay literal in code" $ do
         errs "e[ot-features \"smcp\": \x0301]\n" @?= ["G02343"]
         errs "[font-axes axes=\"wght=600\": e]\x0301\n" @?= ["G02343"]
@@ -2180,7 +2192,7 @@ diagnosticTests =
         errs "[kenten shape=Kenten.Unknown: text]\n" @?= ["G02039"],
       testCase "root ADR 0583 I1, I3: Feature values and legacy lists produce the same OpenType controls" $ do
         let feature expr = "[ot-features [= " <> expr <> "]: text]\n"
-            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ <- xs]
+            inlines source = [map snd features | Paragraph _ xs <- body source, OpenTypeFeatures _ features _ _ <- xs]
             legacy = "[ot-features \"smcp,-liga,salt=2\": text]\n"
             typed = "[Feature.Enable(FontTag.Tag(\"smcp\")), Feature.Disable(FontTag.Tag(\"liga\")), Feature.Select(FontTag.Tag(\"salt\"), 2)]"
         inlines legacy @?= [["smcp", "-liga", "salt=2"]]

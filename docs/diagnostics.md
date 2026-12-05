@@ -78,7 +78,7 @@ G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）
 `.gm` から関数を呼ぶときの `.gm` の側の誤り（引数の数と型、散文スロットと本体）は、`G` のコード（[G02119](#g02119) から [G02123](#g02123)）である（[docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)）。
 
 重大度がプロファイルで変わるコードは `Golem.Syntax.Diagnostic.profileDependentCodes` にまとめてあり、dev では警告、prod ではエラーになる。
-今は [G03010](#g03010)、[G03282](#g03282)、[G03283](#g03283)、[G05004](#g05004)、[G07127](#g07127)、[G07128](#g07128)、[G08100](#g08100)、[G08103](#g08103) の八つである。
+今は [G03010](#g03010)、[G05004](#g05004)、[G07127](#g07127)、[G07128](#g07128)、[G08100](#g08100)、[G08103](#g08103) の六つである。
 [G02005](#g02005) は、prod でだけ出る警告である。
 
 09 のコードは、`golem preflight` だけが出す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
@@ -2718,19 +2718,21 @@ wrap は start か end です
 
 ### 意味
 
-`@figure` の位置引数が画像のパス一つでない。
+`@figure` で複数の位置引数を書いたか、位置引数を省いたときに本体の先頭で Emet の図を得られない。
 
-- メッセージ: `@figure には画像のパスを一つ書きます`
+- メッセージ: `@figure には画像のパスを一つ書きます`、または `図版の本体の先頭には Layout.Drawing を返す Emet のブロックコマンドを書きます`
 - 段階とモジュール: 静的パス、引数を展開する場合は評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0515](adr/0515-command-signature-table-and-static-arity-checks.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 ### 主な原因
 
-- `@figure` の位置引数を書かなかったか、二つ以上書いた。
+- `@figure` の本体が空で、位置引数も書かなかった。
+- 位置引数を二つ以上書いた。
+- 本体の先頭の命令がレイアウト図版を返さなかった。
 
 ### 直し方
 
-画像のパスを一つ書く。
+画像のパスを一つ書くか、本体の先頭に `Layout.Drawing` を返す Emet の公開ブロックコマンドを書く。
 
 ## G02033
 
@@ -3850,14 +3852,15 @@ web の代替画像の形式が使えません
 
 ### 意味
 
+レイアウト図版に `web` を書いた場合に出る。
 `@figure` の `web` に、PNG、JPEG、SVG のほかの形式のファイルを書いた。
 形式は拡張子で決める（`.png`、`.jpg`、`.jpeg`、`.svg` を、大文字と小文字を区別せずに受け付ける）。
 どの出力を組むときも同じ規則で調べるので、HTML だけを組むときにも出る。
-位置は、その `@figure` のブロックである。
+位置は、画像ファイルを置く場合は `@figure` のブロック、レイアウト図版を置く場合は引数である。
 
-- メッセージ: `web の代替画像は PNG、JPEG、SVG です: <パス>`
+- メッセージ: `web の代替画像は PNG、JPEG、SVG です: <パス>`、または `レイアウト図版には web を指定できません`
 - 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 ### 主な原因
 
@@ -3865,6 +3868,7 @@ web の代替画像の形式が使えません
 
 ### 直し方
 
+レイアウト図版からは `web` を外す。
 `web` の画像を PNG、JPEG、SVG のどれかに書き出し、そのファイルを指す。
 
 ## G02074
@@ -3904,15 +3908,16 @@ page の値が正しくありません
 
 ### 意味
 
+レイアウト図版に `page` を書いた場合に出る。
 `@figure` の `page` に、1 以上の整数でない値を書いたか、PDF でない図版に `page` を書いた。
 PDF の図版の `page` の負の数は [G02103](#g02103)、整数でない数は [G02104](#g02104) である（[docs/adr/0102](adr/0102-natural-number-type.md)）。
 `page` は、PDF の図版の何ページ目を置くかを 1 から数えた整数で表す。
 ページの数を超える値は、評価の段階ではファイルを読まないので、PDF を組むときに [G08010](#g08010) になる。
-位置は、その `@figure` のブロックである。
+位置は、画像ファイルを置く場合は `@figure` のブロック、レイアウト図版を置く場合は引数である。
 
-- メッセージ: `page は PDF の図版のページを 1 から数えた整数で書きます: <値>`
+- メッセージ: `page は PDF の図版のページを 1 から数えた整数で書きます: <値>`、または `レイアウト図版には page を指定できません`
 - 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 ### 主な原因
 
@@ -3921,6 +3926,7 @@ PDF の図版の `page` の負の数は [G02103](#g02103)、整数でない数�
 
 ### 直し方
 
+レイアウト図版からは `page` を外す。
 PDF の図版なら、`page` を 1 以上の整数にする。
 PNG、JPEG、SVG の図版からは、`page` を消す。
 
@@ -11093,21 +11099,20 @@ manifest.toml の fonts の値の誤りです
 
 フォントのライセンスの文書を指定していません
 
-- 重大度: dev では警告、prod ではエラー
+- 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
 `fonts = "embed"` の HTML か EPUB が写すフォントのうち、ライセンスの文書のキー（`ja` のフォントなら `ja-license`、`latin` のフォントなら `latin-license`）を書いていないものがある。
 写すフォントとは、`[fonts]` のフォントのうち、ファイルがあるものである（ファイルがないフォントは [G03010](#g03010) になり、写さない）。
-dev では、そのフォントのライセンスの文書なしで出力する。
-prod では、フォントを同梱するそのターゲットを書かない。
+dev と prod のどちらでも、フォントを同梱する該当のターゲットを書かない。
 `fonts = "generic"` のターゲットと PDF とプレーンテキストは、このコードを出さず、書く。
-LSP は、フォントのファイルを調べずに `style.toml` に出す。
+LSP は、フォントのファイルを調べずに `style.toml` に警告を出す。
 
 - メッセージ: `フォントのライセンスの文書を指定していません: [fonts.<役割>] の <ja か latin>-license（<フォントのパス>）`
 - 段階とモジュール: プロジェクト（golem-driver の `Golem.Driver`）
-- ADR: [root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)
+- ADR: [root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)、[root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
 
 ### 主な原因
 
@@ -11122,21 +11127,20 @@ LSP は、フォントのファイルを調べずに `style.toml` に出す。
 
 フォントのライセンスの文書のファイルがありません
 
-- 重大度: dev では警告、prod ではエラー
+- 重大度: エラー
 - 状態: 使用中
 
 ### 意味
 
 `fonts = "embed"` の HTML か EPUB が写すフォントの `ja-license` か `latin-license` が指すファイルがない。
 ファイルがないフォントのライセンスの文書は写さないので、調べない。
-dev では、そのライセンスの文書なしで出力する。
-prod では、フォントを同梱するそのターゲットを書かない。
+dev と prod のどちらでも、フォントを同梱する該当のターゲットを書かない。
 パスがプロジェクトの外を指すときは、このコードではなく [G03279](#g03279) である。
 LSP は出さない。
 
 - メッセージ: `フォントのライセンスの文書のファイルがありません: <パス>`
 - 段階とモジュール: プロジェクト（golem-driver の `Golem.Driver`）
-- ADR: [root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)
+- ADR: [root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)、[root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
 
 ### 主な原因
 
@@ -17208,24 +17212,81 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 
 ### 意味
 
-`golem svg` が受け取ったファイルや寸法、書き出す関数、原稿のブロックに誤りがあるか、出力先に書けない。
+`golem svg` の入力や出力の指定に誤りがあるか、原稿の指定から SVG を作れない。
 原稿で使えないブロックには、その位置に出す。
 失敗した SVG は出力しない。
 
 - メッセージ: 問題のある指定と理由を示す
 - 段階とモジュール: 単体出力（golem-cli、golem-driver、golem-evaluate）
-- ADR: [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
+- ADR: [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)、[root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 ### 主な原因
 
 - `.gm` に組版する本文を書いたか、キャンバスの寸法を省いた。
 - `.emet` の公開ブロック関数が引数を取るか、返り値の型が異なる。
 
+- `--figure` に書いたラベルが対象の図版にないか、一括出力のファイル名が重なっている。
+
 ### 直し方
 
 `.gm` には図形を書き、正のキャンバス寸法を指定する。
 `.emet` の公開ブロック関数は引数を取らずに `Layout.Drawing` を返すものを選ぶ。
+プロジェクトを渡すときはレイアウト図版のラベルを確認し、ファイル名が重なる図版には異なるラベルを付ける。
 出力先のエラーでは、メッセージに示したパスを確認する。
+
+## G08124
+
+指定した出力先に埋め込めるフォントがありません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`style.toml` のフォントの埋め込み設定に誤りがあるか、許可されたフォントを使えない。
+原稿で代替先を指定した範囲の問題ならその引数、設定の問題なら `style.toml` の該当箇所を指す。
+フォントの選択で失敗した出力先は、どちらのプロファイルでも書かない。
+
+- メッセージ: 出力先、元のフォント、試した役割と使えない理由を示す
+- 段階とモジュール: 体裁ファイル検査と埋め込みフォントの選択（golem-project、golem-driver）
+- ADR: [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
+
+### 主な原因
+
+- 元のフォントにも代替のファイルにも、出力先に埋め込む許可がない。
+- 設定を共有するファイルに複数の異なる許可を書いたか、代替先が未定義か循環している。
+- 使用する代替フォントに添えるライセンス文書を読めない。
+
+### 直し方
+
+出力先への埋め込みが許可されたフォントを用意し、その役割を代替先に指定する。
+HTML と EPUB でフォントを同梱する場合は、対応するライセンスの文書も用意する。
+
+## G08125
+
+HTML または EPUB で指定の字形を確認できません
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`ivs` または `ot-features` が指定した字形を出力先のフェイスで表示できないか、表示できるかどうかを確認できなかった。
+代替文字の指定がなかったため、異体字シーケンスまたはスロットの本文を出した。
+
+- メッセージ: 出力先、命令、字形を確かめられなかった理由を示す
+- 段階とモジュール: Web 出力（golem-html）
+- ADR: [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
+
+### 主な原因
+
+- 選んだフェイスに異体字シーケンスや、指定した文字に適用できる置換がない。
+- 汎用ファミリーを使っている。
+
+### 直し方
+
+命令の `fallback` に代替文字を指定する。
+同梱するフォントで指定の字形を表示したい場合は、その字形を持つ書体を指定する。
 
 ## G09001
 

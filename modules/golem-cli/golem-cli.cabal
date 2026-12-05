@@ -87,6 +87,7 @@ test-suite golem-cli-test
     , containers
     , directory
     , filepath
+    , golem-assemble
     , golem-doc
     , golem-driver
     , golem-evaluate

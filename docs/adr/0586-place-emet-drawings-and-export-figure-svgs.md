@@ -1,6 +1,6 @@
 # ADR 0586: Emet の図版を @figure で配置し、図版ごとに SVG に書き出す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

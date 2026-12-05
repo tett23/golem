@@ -177,8 +177,9 @@ placeFigure fe u fig content =
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
       written = case Map.lookup (figSource fig) (bookDrawings (piBook inp)) of
-        Just (D.Drawing w' h' _ _) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
-        Nothing -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
+        Just (D.Drawing w' h' _ _)
+          | not (D.isFigureDrawingSource (figSource fig)) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+        _ -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written
       -- the pixels of an image, the crop box of a PDF figure after its rotation (golem-pdf ADR 0008)

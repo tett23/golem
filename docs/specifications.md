@@ -3586,7 +3586,7 @@ HTML、EPUB、プレーンテキストでは、命令による送りを表さな
 
 `ivs` のセレクタは `U+FE00`–`U+FE0F` または `U+E0100`–`U+E01EF` である。
 PDF は選ばれた書体の `cmap` format 14 で組を確認し、抽出には基底文字を残す。
-HTML、EPUB とプレーンテキストは、基底文字とセレクタを出す。
+プレーンテキストは、基底文字とセレクタを出す。
 
 `cid` は 1 から 65535 の番号、明示したフォントの役割、その書体の CID 集合を取る。
 PDF では明示した役割からフェイスを選び、CID キーの CFF にある指定の字形を使う。
@@ -3606,6 +3606,12 @@ HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決し
 汎用ファミリーで名前付きインスタンスを指定すると、ビルドと `golem check` の Web 検査は引数の位置に G08110 を出す。
 ビルドでは対象の HTML と EPUB の出力を止める。
 同時に指定された PDF は、フォントと座標を解決できれば出力する。
+
+HTML と EPUB で指定の字形を表示できない場合に備えて、`ivs` と `ot-features` に代替文字を指定できる。
+`ivs` は選んだフェイスの `cmap` format 14 を調べ、`ot-features` の明示的な代替字形は指定範囲に置換が適用されるかを調べる。
+`fonts = "generic"` の場合は実際のフェイスを特定できない。
+未対応か表示可否が不明な場合、`[ivs "U+E0100" fallback="葛": 葛]` のように指定した代替文字を出す。
+代替文字を省くと、命令の位置に出力先と理由を示す警告 G08125 を出し、異体字シーケンスまたはスロットの本文を出す。 [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
 
 #### Symbol と選択肢
 
@@ -6015,17 +6021,27 @@ manifest の型は、拡張子が `.md`（大文字と小文字を区別しな�
 
 | 原因 | コード | 重大度と出力 | LSP |
 | --- | --- | --- | --- |
-| 写すフォントに、対応する `ja-license` か `latin-license` がない | G03282 | dev では警告で、ライセンスの文書なしで出力する。prod ではエラーで、そのターゲットを書かない | `style.toml` に出す |
+| 写すフォントに、対応する `ja-license` か `latin-license` がない | G03282 | dev と prod のどちらでもエラーにし、そのターゲットを書かない | `style.toml` に警告を出す |
 | `ja-license` か `latin-license` のファイルがない | G03283 | 同上 | 出さない |
 | `fonts/` の出力の名前が同じで、中身が違う二つのファイルがある | G03284 | エラーで、dev でも prod でもそのターゲットを書かない | 出さない |
 
-G03282 と G03283 の重大度は、フォントのファイルがないときの G03010 に合わせる。
-dev の出力は手元で見るためのもので配らないが、prod の出力は配るので、条件を欠いた出力を作らない。
-G03284 は、どちらの出力も組み方が変わりうるので、dev でも止める。
+ライセンスの文書の欠落は、ビルドではプロファイルによらず対象の出力を止める。 [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
 ファイルを見る G03283 と G03284 は、G03010 と同じく LSP では出さない。
 LSP の G03282 は、フォントのファイルを調べず、`manifest.toml` のターゲットに `fonts = "embed"` の HTML か EPUB があるとき、パスを書いたフォントごとに出す。
 `golem check` は、同じターゲットのビルドと同じコードを出す。
 位置は、どれも `style.toml` の先頭である。
+
+フォントの役割の `ja-embedding` と `latin-embedding` は、使用許諾に応じて各ファイルの埋め込みを制限する。
+`allow` は `pdf`、`html`、`epub` の配列で、`pdf-screen` は `pdf` の許可を使う。
+`fallback.html` のような出力先ごとの配列で、元のファイルを埋め込めないときに試す役割を順に指定する。
+代替のファイルには同じ出力先の許可が必要であり、ファイル固有の制限も適用する。
+同じファイルを複数の役割で使うと埋め込み許可を共有する。
+許可が矛盾する場合、役割が未定義の場合、および代替の参照が循環する場合は設定のエラーとする。
+
+`[font-fallback html=:web-body epub=:ebook-body: 本文]` は、範囲内で元のファイルを埋め込めないときに先に試す役割を出力先ごとに指定する。
+範囲が重なったときは、同じ出力先の最も内側の指定を使う。
+原稿と設定から使える候補がない場合は G08124 を出し、その出力を止める。
+汎用フォントを使う出力では代替を選ばない。 [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
 
 ### 読み込む役割
 
@@ -6160,8 +6176,9 @@ OpenType の `cmap` の format 6 または 10 で、グリフ番号の配列が 
 
 図版はブロックコマンド（`@figure`）で置き、キャプションを付けられる。
 記法は言語仕様に定める。
-代替テキストは必須とし、欠けていればエラーとする。
-EPUB のアクセシビリティの要件を満たすためである。
+代替テキストを図版に持たせる。
+画像ファイルを指定した場合は `alt` を必須とする。
+レイアウト IR の図版では、`alt` を省くと Emet が返した代替テキストを使う。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 
 図版の引数の誤りは、引数ごとに独立して確かめ、見つかったものを一度に報告する（[root ADR 0517](adr/0517-check-every-figure-argument-independently.md)）。
 原稿に書いた値は静的パスで調べる。
@@ -12026,6 +12043,13 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
 
+`@figure` の位置引数を省き、本体の先頭で Emet の公開ブロックコマンドを呼ぶと、一つの `Layout.Drawing` を図版本体として置く。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+残りの段落はキャプションになり、外側の `@figure` に図番号と相互参照が付く。
+図の寸法と描画項目は Emet の返り値、PDF の配置幅は `@figure` の `width` の指定で決める。
+本体が空か先頭で一つの図を得られない場合は、`@figure` または本体の先頭に G02032 を出す。
+本体に続けて図を書いた場合は二つ目の図に G02118 を出す。
+`page` や `web` を指定した場合は引数の位置にエラーを出す。
+
 図版の位置、改ページ、構造タグは Golem が決める。
 PDF と `pdf-screen` は図版をベクターのまま描く。
 テキスト出力は図版の代替テキストを使う。
@@ -12394,11 +12418,13 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
+| `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
+| `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
 
 ### golem svg
 
-`golem svg` は、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
+`.gm` や `.emet` を渡すと、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
 入力ファイルのディレクトリを import の根とし、`manifest.toml` は探索しない。
 体裁ファイルを読むときは `--style` で指定する。
 
@@ -12413,6 +12439,16 @@ SVG は標準出力に書く。
 `-o` を指定すると、完成した SVG でファイルを置き換える。
 診断は標準エラー出力に書き、失敗時は既存の出力ファイルを保つ。
 色は画面用 PDF と同じ sRGB にそろえ、グラデーションは同じ SVG の中から参照する。
+
+プロジェクトの `manifest.toml` を渡すと、`@figure` の本体で呼び出した Emet の図を、評価済みの描画項目と固有寸法で書き出す。
+各 SVG には図の代替テキストが入る。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+
+`--figure LABEL` でラベルを一つ選ぶ。
+`--figures --out-dir DIR` では、対象の図版を章と原稿の出現順に書く。
+ファイル名は `ラベル.svg` とし、ラベルのない図版には対象の図版のうち何番目かを用いて `figure-0001.svg` のように名付ける。
+一括出力は、評価、SVG への変換とファイル名の検査を済ませてから書き込みを始める。
+出力名が重なる場合は、衝突するすべての図版の位置を報告する。
+書き込みに失敗した場合は、失敗したパスを報告し、そのファイルを保持する。
 
 ### golem new
 

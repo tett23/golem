@@ -26,7 +26,7 @@ styleSchema =
   NTable
     [ ("values", NTable [("length", NNamed Nothing dim), ("aki", NNamed Nothing str), ("count", NNamed Nothing int)]),
       ("page", pageNode),
-      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str)])), ("display-name", str)])),
+      ("fonts", NNamed (Just FontRoles) (NTable [("ja", str), ("latin", str), ("features", features), ("punctuation-proportional", bool), ("instance", str), ("axes", NNamed Nothing numberNode), ("generic-family", enum (map fst genericFamilyValues)), ("ja-license", str), ("latin-license", str), ("ja-embedding", fontEmbeddingNode), ("latin-embedding", fontEmbeddingNode), ("unicode-fonts", NArray (NTable [("match", NArray str), ("font", str)])), ("display-name", str)])),
       ("character-styles", NNamed (Just CharStyles) charStyleNode),
       ("paragraph-styles", NNamed (Just ParaStyles) paraStyleNode),
       ("bibliography", BibParser.bibliographySchema),
@@ -408,6 +408,13 @@ bool = NValue LBoolean
 -- | a finite number, integer or not (the coordinates of axes, Golem ADR 0358)
 numberNode :: Node
 numberNode = NValue LNumber
+
+fontEmbeddingNode :: Node
+fontEmbeddingNode =
+  NTable
+    [ ("allow", NArray (enum fontEmbeddingTargets)),
+      ("fallback", NTable [(target, NArray (ref FontRoles)) | target <- fontEmbeddingTargets])
+    ]
 
 enum :: [Text] -> Node
 enum = NValue . LEnum

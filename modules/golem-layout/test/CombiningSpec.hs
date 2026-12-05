@@ -63,7 +63,7 @@ combiningTests =
       testCase "root ADR 0582 I1: an explicit IVS is one cluster measured as a sequence" $ do
         let text = "葛\xE0100"
             env = (defaultComposeEnv fs) {ceWordAdvance = \_ t -> if t == text then 3 / 2 else 1}
-            (items, _) = composeInlines env [IR.VariationGlyph sp '葛' '\xE0100']
+            (items, _) = composeInlines env [IR.VariationGlyph sp '葛' '\xE0100' Nothing]
         [(w, bcText c, lkInlineGlyph (bcLook c)) | Box w c <- items]
           @?= [(Sp (unSp fs * 3 `div` 2), text, Just (VariationRequest sp '葛' '\xE0100'))],
       testCase "root ADR 0582 I2: CID uses its advance in vertical Latin text and retains the grapheme" $ do
