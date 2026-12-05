@@ -8,6 +8,7 @@ module PathSpec (tests) where
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
@@ -77,6 +78,24 @@ tests =
         codes context (invalid <> definition <> "\n" <> filled) @?= ["G03006", "G02053"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20 Z\" fill=\"gradient:missing\"\n" @?= ["G02326"]
         codes context "@path d=\"M 0 0 L 20 0 L 20 20\" fill=\"gradient:dusk\"\n" @?= ["G02326"],
+      testCase "root ADR 0579 I2, I3, I4: a declared fill obeys the visible definition and order" $ do
+        let styleSource =
+              "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
+                <> "[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"
+                <> "stops = [{ at = 0, color = \"red\" }, { at = 1, color = \"blue\" }]\n"
+            style = either (error . show) id (parseStyle (FileId 9) styleSource)
+            prefix = "@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\"\n\n"
+            painted path name = PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (PathBlock (PathPainted (PathDecl path "pt" "left" Nothing) name))], Map.empty, []))
+            closed = "M 0 0 L 20 0 L 20 20 Z"
+            plugin = noPlugins {phBlocks = Map.fromList [("draw", painted closed "dusk"), ("missing", painted closed "missing"), ("open", painted "M 0 0 L 20 0" "dusk")]}
+            c = ctx {ctxStyle = style, ctxPlugins = plugin}
+            (ds, r) = evalSource c (prefix <> "@draw\n\n@missing\n\n@open\n\n@draw\n")
+        map diagCodeText ds @?= ["G02326", "G02326"]
+        map (spanStart . diagSpan) ds @?= [T.length prefix + 7, T.length prefix + 17]
+        resultBodies r @?= [PathBlock (PathNumber 1), PathBlock (PathNumber 2)]
+        case map pdGradient (Map.elems (erPaths r)) of
+          [Just first@RadialGradient {}, Just second] -> first @?= second
+          other -> assertFailure (show other),
       testCase "root ADR 0525 I8: @path leaves its number in the semantic IR and its coordinates in the table of the file" $ do
         let r = evalResult ctx "@style rule\n@path d=\"M 20 40 L 190 40\"\n"
         resultBodies r @?= [PathBlock (PathNumber 1)]

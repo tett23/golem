@@ -1051,10 +1051,10 @@ pub inline "tax-included" taxIncluded :: Nat -> Inlines
 
 ### 意味
 
-`pub inline` の戻り値が `Inlines` でない、`pub block` の戻り値が `Blocks` でない、`pub filter` の型が `Blocks -> Blocks`（要求の列を付けたものを含む）でない、`pub fn` の戻り値が `.gm` の値に写せない（`Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` でない）。
+`pub inline` の戻り値が `Inlines` でない、`pub block` の戻り値が `Blocks` または `Layout.Drawing` でない、`pub filter` の型が `Blocks -> Blocks`（要求の列を付けたものを含む）でない、`pub fn` の戻り値が `.gm` の値に写せない（`Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` でない）。
 位置は戻り値の型か、フィルタではシグネチャの型である。
 
-- メッセージ: `pub <種類> の戻り値は <型> です: <名前> :: <書いた型>`、`pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: <名前>`、`pub fn の戻り値は Nat、Int、Rat、String、Bool か、それらの List です: <名前> :: <書いた型>`
+- メッセージ: `pub <種類> の戻り値は <型> です: <名前> :: <書いた型>`、`pub block の戻り値は Blocks または Layout.Drawing です: <名前> :: <書いた型>`、`pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: <名前>`、`pub fn の戻り値は Nat、Int、Rat、String、Bool か、それらの List です: <名前> :: <書いた型>`
 - 段階とモジュール: `.gm` から使う関数の宣言（golem-emet の `Golem.Emet.Check`）
 - ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
 
@@ -1131,7 +1131,7 @@ pub inline price :: Nat -> (tax :: Bool = True) -> Inlines
 ### 意味
 
 `.gm` から呼んだ関数かフィルタが返した値が、意味論 IR の不変条件（`Golem.Doc.Validate`）に反する。
-ルビの中のルビ、整数の欄の範囲の外の値（int64）、ブロックコマンドが返した見出し、一覧の出力、改ページ、改ページの制御、行アキ、フィルタが作った図版などである。
+ルビの中のルビ、整数の欄の範囲の外の値（int64）、レイアウト IR の図版の寸法や描画項目の誤り、ブロックコマンドが返した見出し、一覧の出力、改ページ、改ページの制御、行アキ、フィルタが作った図版などである。
 ブロックコマンドが作った図版のうち、出力の最上位にあり、`web` を持たず、`source` が `data:image/svg+xml,` で始まるものは、SVG の図版として受け付ける（[root ADR 0439](adr/0439-benchmark-path-drawing.md)）。
 それ以外の図版（プロジェクトのファイルを指すもの、PNG や JPEG の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）は、このエラーになる。
 ブロックコマンドの出力は、プラグインのブロックコマンドと同じく、文書の最上位でないブロックとして検査する。
@@ -17050,6 +17050,31 @@ FreeType も、CID-keyed のフォントの seac を誤りとして扱い、読�
 
 メッセージの番号は、フォントの中の使う字のグリフの番号であり、部品のグリフの番号ではない。
 そのグリフの字を使わないように文字を替えるか、別のフォントに替えてから、PDF を組み直す。
+
+## G08118
+
+レイアウト IR の図版は HTML と EPUB に出力できません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+HTML または EPUB の出力に、Emet のブロックコマンドが返した `Layout.Drawing` の図版がある。
+位置は、図版を返したブロックコマンドの呼び出し位置である。
+
+- メッセージ: `レイアウト IR の図版は HTML と EPUB に出力できません`
+- 段階とモジュール: 出力（golem-driver の `Golem.Driver`）
+- ADR: [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)
+
+### 主な原因
+
+- PDF で組むレイアウト IR の図版がある原稿を、HTML や EPUB に出力した。
+
+### 直し方
+
+PDF に組むときは `golem build --target pdf` を使う。
+HTML と EPUB に載せる図版には、その出力形式で扱える図版を指定する。
 
 ## G09001
 

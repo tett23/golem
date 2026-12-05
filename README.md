@@ -397,6 +397,7 @@ PDF の図版の取り込みは、展開の合計と、ページの内容のス�
 
 閉じたパスの塗りには、`style.toml` の `[gradients.名前]` か原稿の `@style-def gradient` に定義したグラデーションを使える。
 `@path` の `fill="gradient:名前"` で参照する。 [パスのグラデーション塗り](docs/specifications.md#パスのグラデーション塗り)
+Emet のブロックコマンドは、パスと塗りを持つ図版を `Layout.Drawing` として返せる。 [Emet のレイアウト IR の図版](docs/specifications.md#emet-が返すレイアウト-ir-の図版)
 印刷用 PDF では、`@figure` の `halftone=press` で濃淡を網点に変えられる。
 `style.toml` の `[halftones.press]` に CMYK の版ごとの線数、角度、原点を書く。
 モアレの条件に当たると notice を出し、PDF を生成する。 [図版のハーフトーン変換](docs/specifications.md#図版のハーフトーン変換)

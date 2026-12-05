@@ -7,6 +7,7 @@ module PathDrawingSpec (pathDrawingTests) where
 import Codec.Archive.Zip (findEntryByPath, fromEntry, toArchive)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BS8
 import Data.ByteString.Lazy qualified as BL
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
@@ -124,7 +125,65 @@ pathDrawingTests :: TestTree
 pathDrawingTests =
   testGroup
     "the figures of block commands of .emet and the benchmark of path drawing (root ADR 0439)"
-    [ testCase "root ADR 0576 I1, I2, A1: an Emet SVG and a manuscript path use clipped vector shading in print" $ do
+    [ testCase "root ADR 0579 I5, A1: a layout drawing gives two PDF shading types and provides text alt" $ do
+        let source =
+              "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"
+                <> "@import f.emet * as f\n\n@f.fig\n"
+            emet =
+              TE.encodeUtf8 $
+                T.unlines
+                  [ "pub block fig :: Layout.Drawing",
+                    "fig = Layout.Drawing 50 50 \"Alt from Emet\" [pane, dome]",
+                    "pane :: Layout.Item",
+                    "pane = Layout.Path (Just (Layout.GradientFill \"dawn\")) (Just (Layout.Stroke \"ink\" 1)) [Layout.MoveTo 0 0, Layout.LineTo 30 0, Layout.LineTo 0 30, Layout.ClosePath]",
+                    "dome :: Layout.Item",
+                    "dome = Layout.Group (Layout.Rotate 15 20 20) [Layout.Path (Just (Layout.GradientFill \"dusk\")) Nothing [Layout.MoveTo 10 10, Layout.CurveTo 40 10 40 40 10 40, Layout.ClosePath]]"
+                  ]
+        withArt source [("f.emet", emet)] "" $ \tmp -> do
+          BS.appendFile (tmp </> "style.toml") "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n[gradients.dawn]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"30pt\"]\nstops = [{ at = 0, color = \"paper\" }, { at = 1, color = \"ink\" }]\n"
+          let options = (defaultOptions tmp) {optFonts = fakeProvider}
+              checkPdf target = do
+                built <- build options {optTargets = Just [target]}
+                filter isError (brDiagnostics built) @?= []
+                case filter (".pdf" `isSuffixOf`) (brWritten built) of
+                  [p] -> do
+                    pdf <- BS.readFile p
+                    forM_ ["/ShadingType 2", "/ShadingType 3", "/Alt (Alt from Emet)", "/BBox [0 0 50 50]"] $ \needle ->
+                      assertBool (show needle) (needle `BS.isInfixOf` pdf)
+                    ops <- inflateAll pdf
+                    let atSize stream = any (\line -> "q 50 0 0 50 " `BS.isPrefixOf` line && " Do Q" `BS.isSuffixOf` line) (BS8.lines stream)
+                    assertBool "place the figure at its declared physical size" (any atSize ops)
+                    let afterFirst = snd . BS.breakSubstring "/Sh1 sh"
+                    assertBool "draw both clipped shadings in order" (any (BS.isInfixOf "/Sh2 sh" . afterFirst) ops)
+                  paths -> assertFailure (show paths)
+          checkPdf TargetPdf
+          checkPdf TargetPdfScreen
+          webAndText <- build options {optTargets = Just [TargetHtml, TargetEpub, TargetText]}
+          [code | d <- brDiagnostics webAndText, isError d, DiagnosticCode code <- [diagCode d]] @?= ["G08118"]
+          texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
+          assertBool "plain text includes the alternate description" (any ("Alt from Emet" `BS.isInfixOf`) texts),
+      testCase "root ADR 0579 I5: a zero-height drawing reports E06104 at the call and places no figure" $
+        withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", "pub block fig :: Layout.Drawing\nfig = Layout.Drawing 50 0 \"alt\" []\n")] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= ["E06104"]
+          map (spanStart . diagSpan) (filter isError (evDiagnostics e)) @?= [23]
+          figuresOf e "a.gm" @?= [],
+      testCase "root ADR 0579 I2: an Emet path uses the call-site gradient in both PDF targets" $ do
+        let source =
+              "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"
+                <> "@import f.emet * as f\n\n@f.draw\n"
+            emet = "pub block draw :: Blocks\ndraw = [Block.PathBlock (Block.PathPainted \"M 10 10 L 60 10 L 60 60 Z\" \"pt\" \"left\" Nothing (Block.GradientFill \"dusk\"))]\n"
+        withArt source [("f.emet", emet)] "" $ \tmp -> do
+          BS.appendFile (tmp </> "style.toml") "\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"30pt\"]\nstops = [{ at = 0, color = \"paper\" }, { at = 1, color = \"ink\" }]\n"
+          forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
+            built <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [target]}
+            filter isError (brDiagnostics built) @?= []
+            case filter (".pdf" `isSuffixOf`) (brWritten built) of
+              [p] -> do
+                pdf <- BS.readFile p
+                assertBool "draw with the local radial gradient" ("/ShadingType 3" `BS.isInfixOf` pdf)
+              paths -> assertFailure (show paths),
+      testCase "root ADR 0576 I1, I2, A1: an Emet SVG and a manuscript path use clipped vector shading in print" $ do
         profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
         let source =
               "@style-def gradient shade kind=radial center=\"45mm,35mm\" radius=25mm stops=\"0:paper,0.5:warm,1:ink\"\n"

@@ -6,8 +6,7 @@ BENTHIC SURVEY / 01
 @style display
 Tidal Archive
 
-@nonumber
-@figure images/tidal-archive.svg alt="Layered green and ochre contours of an ocean current beneath a vermilion sun." width=172mm
+@tide.poster
 
 @style legend
 MODEL [= tide.edition()] / 36 CONTOURS / SOLID INKS

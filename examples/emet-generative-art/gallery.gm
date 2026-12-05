@@ -1,4 +1,5 @@
 @import functions/tide.emet * as tide
+@import functions/gallery.emet * as gallery
 
 @style series
 GENERATIVE STUDIES / 01
@@ -6,8 +7,7 @@ GENERATIVE STUDIES / 01
 @style display
 Tidal Archive
 
-@nonumber
-@figure images/tidal-archive.svg alt="Green and ochre contours of an ocean current beneath a vermilion sun." width=172mm
+@gallery.art 1
 
 @style legend
 BENTHIC SURVEY / MODEL [= tide.edition()] / 36 CONTOURS
@@ -20,8 +20,7 @@ GENERATIVE STUDIES / 02
 @style display
 Meridian
 
-@nonumber
-@figure images/meridian.svg alt="Thin black curves bend and converge on an otherwise white field." width=172mm
+@gallery.art 2
 
 @style legend
 UMBRA STUDY / 73 BLACK LINES
@@ -34,8 +33,7 @@ GENERATIVE STUDIES / 03
 @style display
 Equinox
 
-@nonumber
-@figure images/equinox.svg alt="Gold and magenta rays encircle an eclipse against a dark violet ground." width=172mm
+@gallery.art 3
 
 @style legend
 SOLAR REGISTER / 96 RADIAL MARKS
@@ -48,8 +46,7 @@ GENERATIVE STUDIES / 04
 @style display
 Dune Memory
 
-@nonumber
-@figure images/dune-memory.svg alt="Overlapping bands of sand and clay rise beneath a striped sun." width=172mm
+@gallery.art 4
 
 @style legend
 SEDIMENT PROFILE / 13 OPAQUE BANDS
@@ -62,8 +59,7 @@ GENERATIVE STUDIES / 05
 @style display
 Intertidal Cells
 
-@nonumber
-@figure images/intertidal-cells.svg alt="Purple quarter turns and yellow dots meet across a grid of pink tiles." width=172mm
+@gallery.art 5
 
 @style legend
 TIDAL LATTICE / 48 ROTATING TILES
@@ -76,8 +72,7 @@ GENERATIVE STUDIES / 06
 @style display
 Red Shift
 
-@nonumber
-@figure images/red-shift.svg alt="Fine gold and orange trails pass a ringed point on a scarlet field." width=172mm
+@gallery.art 6
 
 @style legend
 SPECTRAL FIELD / 48 CURVE TRAJECTORIES
@@ -90,8 +85,7 @@ GENERATIVE STUDIES / 07
 @style display
 Petal Relay
 
-@nonumber
-@figure images/petal-relay.svg alt="Blue and green lobes rotate from a common hub on a deep blue field." width=172mm
+@gallery.art 7
 
 @style legend
 POLAR SPECIMEN / 24 LOBES
@@ -104,8 +98,7 @@ GENERATIVE STUDIES / 08
 @style display
 Night Transit
 
-@nonumber
-@figure images/night-transit.svg alt="Four colored transit routes cross a blue grid of city blocks." width=172mm
+@gallery.art 8
 
 @style legend
 NETWORK SURVEY / FOUR ROUTES
@@ -118,8 +111,7 @@ GENERATIVE STUDIES / 09
 @style display
 Ledger of Rain
 
-@nonumber
-@figure images/ledger-of-rain.svg alt="Slanting jade and straw marks record drops across a pale green field." width=172mm
+@gallery.art 9
 
 @style legend
 WEATHER TALLY / 151 MARKS
@@ -132,8 +124,7 @@ GENERATIVE STUDIES / 10
 @style display
 Offset Quarry
 
-@nonumber
-@figure images/offset-quarry.svg alt="Stone columns of differing heights form an isometric grid on warm paper." width=172mm
+@gallery.art 10
 
 @style legend
 QUARRY SCAN / 48 SOLID BLOCKS
@@ -146,8 +137,7 @@ GENERATIVE STUDIES / 11
 @style display
 Fold Survey
 
-@nonumber
-@figure images/fold-survey.svg alt="Hairline gray Bézier ribbons cross over warm white paper." width=172mm
+@gallery.art 11
 
 @style legend
 CONTOUR SURVEY / 54 BÉZIER RIBBONS
@@ -160,8 +150,7 @@ GENERATIVE STUDIES / 12
 @style display
 Copper Halo
 
-@nonumber
-@figure images/copper-halo.svg alt="Thin concentric crescents shift from pale copper to wine red on blue-black paper." width=172mm
+@gallery.art 12
 
 @style legend
 ORBITAL STUDY / 15 CRESCENTS
@@ -174,8 +163,7 @@ GENERATIVE STUDIES / 13
 @style display
 Fault Lines
 
-@nonumber
-@figure images/fault-lines.svg alt="Fourteen curved rock strata shift from ochre through red to violet." width=172mm
+@gallery.art 13
 
 @style legend
 GEOLOGICAL SECTION / 14 STRATA
@@ -188,8 +176,7 @@ GENERATIVE STUDIES / 14
 @style display
 Deep Lantern
 
-@nonumber
-@figure images/deep-lantern.svg alt="Small teal lights of differing lengths circle a dark center." width=172mm
+@gallery.art 14
 
 @style legend
 PELAGIC SIGNAL / 33 LANTERNS
@@ -202,8 +189,7 @@ GENERATIVE STUDIES / 15
 @style display
 Shutter Field
 
-@nonumber
-@figure images/shutter-field.svg alt="Narrow curved ranks of green and yellow shutters span an open field." width=172mm
+@gallery.art 15
 
 @style legend
 APERTURE SERIES / 34 SHUTTERS
@@ -216,8 +202,7 @@ GENERATIVE STUDIES / 16
 @style display
 Heliotrope
 
-@nonumber
-@figure images/heliotrope.svg alt="Orange and scarlet petal silhouettes turn around the same point." width=172mm
+@gallery.art 16
 
 @style legend
 BOTANICAL ROTATION / 26 PETALS
@@ -230,8 +215,7 @@ GENERATIVE STUDIES / 17
 @style display
 Prism Register
 
-@nonumber
-@figure images/prism-register.svg alt="Violet and peach prisms change tilt across a square grid." width=172mm
+@gallery.art 17
 
 @style legend
 OPTICAL REGISTER / 25 PRISMS
@@ -244,8 +228,7 @@ GENERATIVE STUDIES / 18
 @style display
 Glissade
 
-@nonumber
-@figure images/glissade.svg alt="Fine blue and violet curves sweep down in parallel." width=172mm
+@gallery.art 18
 
 @style legend
 MOTION NOTATION / 52 ARCS
@@ -258,8 +241,7 @@ GENERATIVE STUDIES / 19
 @style display
 Seed Atlas
 
-@nonumber
-@figure images/seed-atlas.svg alt="A spiral of green seeds catches a yellow-green light off center." width=172mm
+@gallery.art 19
 
 @style legend
 PHYLLOTAXIS / 176 SEEDS
@@ -272,8 +254,7 @@ GENERATIVE STUDIES / 20
 @style display
 Loom Index
 
-@nonumber
-@figure images/loom-index.svg alt="Slotted ribbons overlap diagonally in ochre and indigo." width=172mm
+@gallery.art 20
 
 @style legend
 WOVEN SECTION / 25 RIBBONS
