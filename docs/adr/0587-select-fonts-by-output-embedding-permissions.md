@@ -1,6 +1,6 @@
 # ADR 0587: 出力先の埋め込み条件に応じて代替フォントを選ぶ
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
