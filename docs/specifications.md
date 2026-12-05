@@ -3615,6 +3615,9 @@ HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決し
 参照先の名前空間は使用箇所で決まるので、同じ名前を文字スタイルとスウォッチに使える。
 
 候補が決まっている引数には、`[kenten shape=Kenten.OpenSesame: 本文]` のように名前空間付きの構築子を渡す。
+`@page-break BreakKind.BreakRecto` や `@table data.csv format=TableFormat.Csv` も同じ記法を使う。
+索引の範囲は `IndexRange.Begin` と `IndexRange.End`、数字の書式は `NumberStyle` の構築子から選ぶ。
+図版のキャプションの位置と揃えは `FigureCaptionPosition` と `FigureCaptionAlign` の構築子で指定する。
 OpenType 機能の構築子は `Feature.Enable`、`Feature.Disable`、候補番号を取る `Feature.Select` である。
 `FontTag.Tag("wght")` は 4 文字の軸タグを作り、`axes=[= [[FontTag.Tag("wght"), 650]]]` のように座標と対にする。
 従来の文字列指定も、それに対応する構築子や参照として扱う。
@@ -9197,6 +9200,7 @@ LSP は、`@path` の前の `@style` で `[line-styles]` のキーを補完す�
 ### パスのグラデーション塗り
 
 `@path` と `[paths.<名前>]` の `fill = "gradient:<名前>"` は、名前の付いたグラデーションで閉じたパスを塗る。
+`@path` の原稿では `@set paint = PathFill.Gradient(:dawn)` で塗りを束縛し、`fill=[= paint]` で渡せる。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
 `style.toml` の `[gradients.<名前>]` では、`kind = "linear"` に異なる二点 `from` と `to` を、`kind = "radial"` に `center` と正の `radius` を書く。
 座標と半径は絶対長さで指定する。
 `stops` に位置 `at` とスウォッチの名前 `color` を書く。
