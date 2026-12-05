@@ -376,7 +376,9 @@ build opts = withOutputLock (optRoot opts) $ do
   -- the PDF for print and the PDF for the screen of an earlier build (docs/adr/0326, root ADR 0431)
   let staleCandidates = fromMaybe allTargets selectedTargets
       staleEmbedding = any embeddingFailure (brDiagnostics result)
-      keepPrevious = hasErrors (brDiagnostics result) && any isConcealedSource (Map.elems (brSources result))
+      findings = brDiagnostics result
+      hideFailure d = diagCode d `elem` map DiagnosticCode ["G02346", "G02347", "G07165", "G07166", "G08130"]
+      keepPrevious = any hideFailure findings || (hasErrors findings && any isConcealedSource (Map.elems (brSources result)))
   forM_ staleCandidates $ \t -> do
     let dir = optRoot opts </> targetOutputDir t
         wasWritten = any ((== dir) . takeDirectory) (brWritten result)
