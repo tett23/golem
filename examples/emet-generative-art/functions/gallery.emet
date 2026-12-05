@@ -1,0 +1,170 @@
+import "functions/tide.emet"
+
+pub fn piece :: Int -> String
+piece index
+  | index == 1 = poster edition
+  | index == 2 = plate "#FFFFFF" (draw meridian (List.range 0 72))
+  | index == 3 = plate "#2D192E" (orbits ++ draw (needle edition) (List.range 0 95) ++ eclipse)
+  | index == 4 = plate "#F2DEC0" (duneSun ++ draw (dune edition) (List.range 0 12))
+  | index == 5 = plate "#E7A5A4" (draw (cell edition) (List.range 0 47))
+  | index == 6 = plate "#A52435" (draw (shift edition) (List.range 0 47) ++ shiftCore)
+  | index == 7 = plate "#0B253A" (draw petal (List.range 0 23) ++ relay)
+  | index == 8 = plate "#14243E" (draw (cityBlock edition) (List.range 0 139) ++ trainRoutes)
+  | index == 9 = plate "#E1E9DA" (draw (rain edition) (List.range 0 150))
+  | otherwise = plate "#E4D2AB" (draw (quarry edition) (List.range 0 47))
+
+plate :: String -> String -> String
+plate background content =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 690'>"
+    ++ box background 0 0 600 690 ++ content ++ "</svg>"
+
+draw :: (Int -> String) -> List Int -> String
+draw f indexes = String.join "" (List.map f indexes)
+
+number :: Int -> String
+number = String.fromInt
+
+xy :: Int -> Int -> String
+xy x y = number x ++ " " ++ number y ++ " "
+
+path :: String -> String -> String
+path paint commands = "<path fill='" ++ paint ++ "' d='" ++ commands ++ "'/>"
+
+line :: String -> String -> String -> String
+line paint width commands = "<path fill='none' stroke='" ++ paint ++ "' stroke-width='" ++ width ++ "' d='" ++ commands ++ "'/>"
+
+disc :: String -> Int -> Int -> Int -> String
+disc paint x y radius =
+  "<circle cx='" ++ number x ++ "' cy='" ++ number y ++ "' r='" ++ number radius ++ "' fill='" ++ paint ++ "'/>"
+
+ring :: String -> String -> Int -> Int -> Int -> String
+ring paint width x y radius =
+  "<circle cx='" ++ number x ++ "' cy='" ++ number y ++ "' r='" ++ number radius ++ "' fill='none' stroke='" ++ paint ++ "' stroke-width='" ++ width ++ "'/>"
+
+box :: String -> Int -> Int -> Int -> Int -> String
+box paint x y w h =
+  "<rect x='" ++ number x ++ "' y='" ++ number y ++ "' width='" ++ number w ++ "' height='" ++ number h ++ "' fill='" ++ paint ++ "'/>"
+
+turn :: Int -> Int -> Int -> String -> String
+turn angle x y content = "<g transform='rotate(" ++ xy angle x ++ number y ++ ")'>" ++ content ++ "</g>"
+
+move :: Int -> Int -> String -> String
+move x y content = "<g transform='translate(" ++ xy x y ++ ")'>" ++ content ++ "</g>"
+
+noise :: Int -> Int -> Int -> Int
+noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997
+
+choose :: Int -> List String -> String
+choose index colors = case String.toNat (number index) of {
+  Just n -> colorAt (n % List.length colors) colors
+  Nothing -> "#000000"
+}
+
+colorAt :: Nat -> List String -> String
+colorAt n colors = case List.at n colors of {
+  Just color -> color
+  Nothing -> "#000000"
+}
+
+-- 02: a fine-line, black-only survey of a bent surface on white paper.
+meridian :: Int -> String
+meridian n =
+  line "#000000" "0.64" ("M " ++ xy 59 (116 + 6 * n)
+    ++ "C " ++ xy (130 + n) (54 + 3 * n) ++ xy (224 - n) (109 + 2 * n) ++ xy (303 + div n 4) (215 + 3 * n)
+    ++ "C " ++ xy (382 + n) (315 + 4 * n) ++ xy (434 - div n 2) (527 - 3 * n) ++ xy 541 (561 - 6 * n))
+
+-- 03: rays of uneven length leave a ring around a solid eclipsed core.
+orbits :: String
+orbits =
+  ring "#B86A78" "1" 300 345 258 ++ ring "#84506D" "0.8" 300 345 243
+    ++ ring "#6D4762" "0.8" 300 345 186
+
+needle :: Int -> Int -> String
+needle seed n =
+  turn (div (n * 360) 96) 300 345 (line (choose n ["#F2C674", "#E4898B", "#9D799D", "#D56770"]) "2.1" ("M " ++ xy 300 (155 + noise seed n 2 % 56) ++ "V " ++ number (95 + noise seed n 3 % 50)))
+
+eclipse :: String
+eclipse =
+  disc "#E9A871" 300 345 90 ++ disc "#562E44" 279 327 73
+    ++ ring "#F2C674" "1" 300 345 113 ++ ring "#BA687B" "1" 300 345 126
+
+-- 04: irregular horizons in flat, opaque bands.
+duneSun :: String
+duneSun =
+  disc "#DD6947" 351 205 93 ++ disc "#E9AD74" 351 205 78
+    ++ line "#F2DEC0" "1.7" "M 261 195 h 180 M 258 210 h 185 M 261 226 h 180 M 266 242 h 170 M 275 258 h 152"
+
+dune :: Int -> Int -> String
+dune seed n =
+  path (choose n ["#7B4C53", "#AD6163", "#D57F64", "#E39B72", "#F0BA82", "#D8A786"]) ("M 0 " ++ number (282 + n * 29)
+    ++ " C " ++ xy 130 (223 + n * 27 + noise seed n 2 % 41)
+    ++ xy 188 (393 + n * 19 + noise seed n 3 % 30) ++ xy 300 (332 + n * 25)
+    ++ "C " ++ xy 423 (276 + n * 29) ++ xy 513 (228 + n * 29 + noise seed n 4 % 48)
+    ++ xy 600 (327 + n * 26) ++ "L 600 690 H 0 Z")
+
+-- 05: seeded quarter-turn tiles form different connections edge to edge.
+cell :: Int -> Int -> String
+cell seed n =
+  move (54 + 82 * (n % 6)) (17 + 82 * div n 6) (turn (90 * (noise seed n 2 % 4)) 41 41 (tile (noise seed n 3)))
+
+tile :: Int -> String
+tile sample =
+  box ((sample % 3 == 0) ? "#C87177" : "#EFB8AF") 1 1 80 80
+    ++ line "#45315C" "10" "M 0 41 C 23 41 41 23 41 0 M 82 41 C 59 41 41 59 41 82"
+    ++ disc "#F6D17C" 64 17 5
+
+-- 06: three tints stream through a narrow waist at different offsets.
+shift :: Int -> Int -> String
+shift seed n =
+  line (choose n ["#F2A178", "#E57E63", "#F8D19B", "#CD5661"]) (n % 8 == 0 ? "2.3" : "1") ("M " ++ xy (15 + n * 12) 78
+    ++ "C " ++ xy (44 + n * 11) (220 + noise seed n 2 % 31)
+    ++ xy (556 - n * 10) (265 + n % 19) ++ xy (489 - n * 8) 345
+    ++ "C " ++ xy (426 - n * 6) (437 - n % 21)
+    ++ xy (87 + n * 11) (381 + noise seed n 4 % 44) ++ xy (34 + n * 11) 612)
+
+shiftCore :: String
+shiftCore =
+  ring "#F2B58A" "1" 304 346 50 ++ ring "#F2B58A" "0.75" 304 346 58
+    ++ disc "#A52435" 304 346 45 ++ disc "#EBA775" 304 346 7
+
+-- 07: narrow lobes meet at an off-center hub.
+petal :: Int -> String
+petal n =
+  turn (n * 15) 299 345 (line (choose n ["#76BBCC", "#A6D9BB", "#30759C", "#4D9EAB"]) "1.25" ("M 299 345 C 239 273 218 " ++ number (91 + n % 6 * 8) ++ " 321 86 C 372 116 363 273 299 345 Z"))
+
+relay :: String
+relay =
+  ring "#669ABF" "1" 299 345 262 ++ ring "#4F7D9E" "0.7" 299 345 276
+    ++ disc "#0B253A" 299 345 34 ++ ring "#A6D9BB" "1.5" 299 345 27 ++ disc "#A6D9BB" 299 345 4
+
+-- 08: city blocks give way to thick transit routes and hollow transfer markers.
+cityBlock :: Int -> Int -> String
+cityBlock seed n =
+  box (choose (noise seed n 1) ["#293C59", "#304861", "#263752", "#3C5369"]) (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + noise seed n 2 % 17) (18 + noise seed n 3 % 14)
+
+trainRoutes :: String
+trainRoutes =
+  line "#F29A7B" "5" "M 66 584 H 144 L 213 515 V 434 L 280 367 H 425 L 501 291 V 96"
+    ++ line "#B9DCC7" "5" "M 93 91 V 209 L 198 314 H 347 L 413 248 H 552"
+    ++ line "#7DB8E0" "5" "M 73 415 H 213 L 314 314 V 167 L 357 124 H 486"
+    ++ line "#EAD28D" "5" "M 96 537 H 211 L 280 468 V 367 L 347 300 V 208 L 470 85"
+    ++ stop 213 415 ++ stop 280 367 ++ stop 314 314 ++ stop 347 314 ++ stop 501 248 ++ stop 211 537
+
+stop :: Int -> Int -> String
+stop x y = disc "#EFF2D7" x y 8 ++ disc "#14243E" x y 4
+
+-- 09: the atmosphere counts the fall of each drop as a long measure or a dot.
+rain :: Int -> Int -> String
+rain seed n =
+  move (30 + noise seed n 2 % 540) (39 + noise seed n 3 % 580) (turn 22 0 0 (line (choose n ["#3B6D69", "#71977F", "#A2A881", "#B59A72"]) "1.1" ("M 0 0 V " ++ number (6 + noise seed n 4 % 52)) ++ disc "#6A8980" 0 0 1))
+
+-- 10: a gridded quarry field drawn in three planes, with height from the seed.
+quarry :: Int -> Int -> String
+quarry seed n =
+  move (67 + n % 6 * 89) (110 + div n 6 * 72) (stone (13 + noise seed n 3 % 46) (noise seed n 1))
+
+stone :: Int -> Int -> String
+stone h paint =
+  path (choose paint ["#CAB186", "#9D594A", "#5C7675", "#B38759", "#907C76"]) ("M " ++ xy 0 (0 - h) ++ "L " ++ xy 34 (0 - h - 15) ++ xy 70 (0 - h) ++ xy 36 (15 - h) ++ "Z")
+    ++ path "#443E45" ("M " ++ xy 0 (0 - h) ++ "L " ++ xy 36 (15 - h) ++ xy 36 15 ++ "L 0 0 Z")
+    ++ path (choose paint ["#817460", "#833D3A", "#3D595C", "#8B624B", "#70616C"]) ("M " ++ xy 36 (15 - h) ++ "L " ++ xy 70 (0 - h) ++ "L 70 0 L 36 15 Z")

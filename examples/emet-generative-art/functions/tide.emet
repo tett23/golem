@@ -1,0 +1,101 @@
+-- Tidal Archive: a section through a fictional ocean current.
+-- All variation is keyed by the edition seed, layer number, and channel.
+
+pub fn edition :: Int
+edition = 571
+
+pub fn poster :: Int -> String
+poster seed =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 690'>"
+  ++ "<rect width='600' height='690' fill='#11292D'/>"
+  ++ surveyGrid
+  ++ String.join "" (List.map (grain seed) (List.range 0 129))
+  ++ surveySun
+  ++ currentBody
+  ++ String.join "" (List.map (contour seed) (List.range 0 35))
+  ++ String.join "" (List.map (signal seed) (List.range 0 18))
+  ++ "</svg>"
+
+sample :: Int -> Int -> Int -> Int
+sample seed index channel =
+  (((seed % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719) % 997
+
+num :: Int -> String
+num = String.fromInt
+
+point :: Int -> Int -> String
+point x y = num x ++ " " ++ num y ++ " "
+
+stroke :: String -> String -> String -> String
+stroke color width commands =
+  "<path d='" ++ commands ++ "' fill='none' stroke='" ++ color ++ "' stroke-width='" ++ width ++ "'/>"
+
+dot :: Int -> Int -> String -> String -> String
+dot x y radius color =
+  "<circle cx='" ++ num x ++ "' cy='" ++ num y ++ "' r='" ++ radius ++ "' fill='" ++ color ++ "'/>"
+
+surveyGrid :: String
+surveyGrid =
+  stroke "#345255" "1" "M 24 24 H 576 V 666 H 24 Z M 24 206 H 576 M 24 486 H 576 M 197 24 V 666 M 422 24 V 666"
+  ++ stroke "#789687" "1" "M 24 70 h 13 M 24 115 h 7 M 24 160 h 13 M 24 250 h 7 M 24 295 h 13 M 24 340 h 7 M 24 385 h 13 M 24 430 h 7 M 24 520 h 13 M 24 565 h 7 M 24 610 h 13 M 60 24 v 11 M 106 24 v 6 M 152 24 v 11 M 244 24 v 6 M 290 24 v 11 M 336 24 v 6 M 382 24 v 11 M 474 24 v 6 M 520 24 v 11"
+  ++ stroke "#B1AA86" "1" "M 46 50 h 18 M 55 41 v 18 M 550 630 h 18 M 559 621 v 18"
+
+grain :: Int -> Int -> String
+grain seed index =
+  dot (30 + sample seed index 1 % 540) (33 + sample seed index 2 % 624) (index % 9 == 0 ? "1.4" : "0.65") (index % 9 == 0 ? "#ADAB86" : "#53726C")
+
+surveySun :: String
+surveySun =
+  dot 437 191 "76" "#CF6240"
+  ++ "<circle cx='437' cy='191' r='87' fill='none' stroke='#CF6240' stroke-width='1'/>"
+  ++ "<circle cx='437' cy='191' r='96' fill='none' stroke='#81775D' stroke-width='0.75'/>"
+  ++ stroke "#E6A177" "1.2" "M 401 118 L 507 213 M 397 135 L 508 231 M 391 151 L 495 240 M 388 172 L 481 252 M 386 192 L 466 260"
+
+currentBody :: String
+currentBody =
+  "<path fill='#183B3A' d='M 49 482 C 18 404 85 275 202 271 C 286 269 342 303 457 247 C 535 209 573 240 565 305 C 548 449 461 532 357 563 C 276 587 213 633 154 626 C 99 619 70 552 49 482 Z'/>"
+
+contour :: Int -> Int -> String
+contour seed n =
+  stroke (waterColor n) (n % 7 == 0 ? "2.4" : "1.15") ("M " ++ currentPoint n 63 473
+     ++ "C " ++ currentPoint n 37 (395 + jitter seed n 1)
+     ++ currentPoint n 84 300 ++ currentPoint n 191 289
+     ++ "C " ++ currentPoint n 292 278
+     ++ currentPoint n 401 (301 + jitter seed n 2) ++ currentPoint n 500 259
+     ++ "C " ++ currentPoint n 535 245
+     ++ currentPoint n 557 264 ++ currentPoint n 549 310
+     ++ "C " ++ currentPoint n 531 (428 + jitter seed n 3)
+     ++ currentPoint n 463 519 ++ currentPoint n 349 545
+     ++ "C " ++ currentPoint n 244 576
+     ++ currentPoint n 208 (616 + jitter seed n 4) ++ currentPoint n 151 607
+     ++ "C " ++ currentPoint n 91 595
+     ++ currentPoint n 76 508 ++ currentPoint n 63 473 ++ "Z")
+
+-- Contract each contour toward the core while letting the core drift east.
+currentPoint :: Int -> Int -> Int -> String
+currentPoint layer x y =
+  point (326 + div ((x - 326) * scale layer) 100 + div (layer * layer) 64) (430 + div ((y - 430) * scale layer) 100)
+
+scale :: Int -> Int
+scale layer = 100 - 2 * layer
+
+jitter :: Int -> Int -> Int -> Int
+jitter seed layer channel = sample seed layer channel % 5
+
+waterColor :: Int -> String
+waterColor n
+  | n % 11 == 0 = "#EBD39B"
+  | n % 11 == 1 = "#B1BC91"
+  | n % 11 == 2 = "#6EA690"
+  | n % 11 == 3 = "#4D877A"
+  | n % 11 == 4 = "#397062"
+  | n % 11 == 5 = "#639482"
+  | n % 11 == 6 = "#BCD19F"
+  | n % 11 == 7 = "#E6BE83"
+  | n % 11 == 8 = "#AD916C"
+  | n % 11 == 9 = "#477D6B"
+  | otherwise = "#629381"
+
+signal :: Int -> Int -> String
+signal seed n =
+  dot (55 + 27 * n) (642 - sample seed n 6 % 23) (n % 5 == 0 ? "2.1" : "1") (n % 5 == 0 ? "#DD7C5A" : "#C4BC90")

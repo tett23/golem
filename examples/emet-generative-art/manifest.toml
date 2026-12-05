@@ -1,0 +1,17 @@
+chapters = ["gallery.gm"]
+
+[metadata]
+id = "urn:uuid:85aacb45-f5ca-460d-aefc-6c7236ca7ceb"
+title = "Generative Studies"
+language = "en"
+date = 2026-12-05
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
