@@ -6,7 +6,6 @@
 #include "golem_font.h"
 
 #include <limits.h>
-#include <locale.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -364,20 +363,6 @@ void golem_font_v_origin(golem_font *f, uint32_t gid, int32_t *x, int32_t *y) {
   *y = origin[1];
 }
 
-/* HarfBuzz's default language was the first LC_CTYPE of the process.
-   Keep the same 63-byte tag limit and snapshot it once before shaping. */
-static pthread_once_t shaping_locale_once = PTHREAD_ONCE_INIT;
-static char shaping_locale[64];
-
-static void read_shaping_locale(void) {
-  const char *locale = setlocale(LC_CTYPE, NULL);
-  if (locale) {
-    size_t len = strlen(locale);
-    if (len >= sizeof shaping_locale) len = sizeof shaping_locale - 1;
-    memcpy(shaping_locale, locale, len);
-  }
-}
-
 int golem_font_shape(golem_font *f, const char *utf8, int len, const char *script,
                      const char *lang, int vertical, const char *features, int nfeatures,
                      uint32_t *out_gids, uint32_t *out_clusters, int32_t *out_pos,
@@ -403,11 +388,8 @@ int golem_font_shape(golem_font *f, const char *utf8, int len, const char *scrip
   sofel_shape_plan_t *plan = NULL;
   int result = -1;
   int32_t error;
-  if (!lang || !*lang) {
-    pthread_once(&shaping_locale_once, read_shaping_locale);
-    lang = shaping_locale;
-  }
-  if (*lang) language = sofel_language_create(lang, strlen(lang), &error);
+  /* An unspecified language stays unspecified (root ADR 0585). */
+  if (lang && *lang) language = sofel_language_create(lang, strlen(lang), &error);
   sofel_segment_t request = {vertical ? SOFEL_DIRECTION_TTB : SOFEL_DIRECTION_LTR, 0, language};
   sofel_segment_t segment;
   if (script && *script)

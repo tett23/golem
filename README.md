@@ -626,6 +626,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 固定の仕方は、ライブラリごとに違う。
 
 - sofel は `scripts/fetch-sofel.sh` で固定した版のヘッダーと静的ライブラリを用意し、golem-font にリンクする。 [root ADR 0581](docs/adr/0581-use-sofel-for-shaping-and-font-processing.md)
+  言語を指定しないシェイピングは、実行環境のロケールによらず同じグリフと配置を使う。 [root ADR 0585](docs/adr/0585-keep-shaping-language-independent-of-process-locale.md)
 - zlib は Hackage の `zlib-clib` 1.3.2 を同梱するバージョンとして使う（`cabal.project` で固定）。
 - wasmtime はプラットフォームごとの C API の配布物を `scripts/fetch-wasmtime.sh` で取得する（SHA-256 を検証し、`third_party/wasmtime` に置く。`third_party/wasmtime/VERSION` の名前と SHA-256 がスクリプトのものと一致しなければ取り直す）。
 - wasm の版（`golem.wasm`）のツールチェーンは、ghc-wasm-meta の配布物を `scripts/fetch-ghc-wasm.sh` で x86-64 の Linux の向けだけ取得する（各アーカイブの SHA-256 と、`autogen.json` の SRI の値を 16 進に直したものを検証し、`third_party/ghc-wasm` に置く、[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
@@ -1082,7 +1083,8 @@ zip は版と SHA-256 をキーにキャッシュする（[docs/adr/0062](./docs
 テストのランナーは、WABT の release の tarball（1.0.42）を、`ci.yml` に書いたアーキテクチャごとの SHA-256 で検査して `scripts/ci/wabt-install.sh` で入れ、`wat2wasm` を `/usr/local/bin` に置く（[root ADR 0495](./docs/adr/0495-no-src-code-only-for-tests.md)）。
 `PATH` にもとからあるディレクトリに置くので、`PATH` は変わらない。
 
-`env` は日本語のロケールを作り、マニュアルのフォントをキャッシュか `scripts/manual/fetch-fonts.sh` で取る。
+`env` は日本語のロケールを作り、ロケールを変えたシェイピングを検査する。
+マニュアルのフォントはキャッシュか `scripts/manual/fetch-fonts.sh` で取る。
 cabal は `PATH` をすべてのパッケージの設定に含めるので、`cabal build` より前に `PATH` を変えるのは、どのランナーでも同じディレクトリを足す GHC の手順だけとし、epubcheck は `cabal build` の後で `PATH` に足す（[docs/adr/0097](./docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md)）。
 
 `dist-newstyle` は、`main` への push とプルリクエストで GHC がモジュールをコンパイルしたときに、アーキテクチャごとに一つ動くジョブ `cache-dist` が保存する。

@@ -3,31 +3,44 @@ module Main (main) where
 import CffSpec (cffTests, randomCffTests, seacTests)
 import CmapSpec (cmapTests)
 import ConcurrencySpec (concurrencyTests)
-import Control.Monad (void)
+import Control.Monad (forM, forM_, void, when)
 import Data.Bits (shiftL, (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (toLower)
+import Data.List (find)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Text.IO qualified as TIO
 import Golem.Font
 import Golem.TestSupport.CffRos (withRos)
+import Golem.TestSupport.Env (envFlag)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Parallel (raceFactor)
+import Golem.TestSupport.Skipped (Skips, countSkipped, defaultMainReportingSkips)
 import InstanceSpec (instanceTests)
 import NumGlyphs (numGlyphs)
 import RandomFontSpec (metricsChild, randomFontTests)
-import System.Environment (lookupEnv)
+import System.Directory (findExecutable)
+import System.Environment (getEnvironment, getExecutablePath, lookupEnv)
+import System.Exit (ExitCode (..))
+import System.Info (arch)
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
+import Text.Read (readMaybe)
 
 main :: IO ()
 main = do
   enterPackageDirectory
   -- the suite run again to read a glyph in another environment (Golem ADR 0390, I1)
-  lookupEnv "GOLEM_FONT_TEST_METRICS" >>= maybe suite metricsChild
+  lookupEnv "GOLEM_FONT_TEST_METRICS" >>= \case
+    Just spec -> metricsChild spec
+    Nothing -> lookupEnv shapingChildVariable >>= maybe suite (const shapingChild)
 
 suite :: IO ()
 suite = do
@@ -43,11 +56,98 @@ suite = do
   cffSans <- cff sans
   cffHan <- cff han
   cffNoto <- cff noto
-  defaultMain (testGroup "golem-font" [tests race han sans serif noto, cffTests cffSans cffHan cffNoto, randomCffTests, seacTests cffSans cffHan cffNoto, randomFontTests, instanceTests serif (fontBytes sans)])
+  defaultMainReportingSkips $ \skips ->
+    testGroup
+      "golem-font"
+      [ tests race han sans serif noto,
+        cffTests cffSans cffHan cffNoto,
+        randomCffTests,
+        seacTests cffSans cffHan cffNoto,
+        randomFontTests,
+        instanceTests serif (fontBytes sans),
+        shapingLocaleTests skips
+      ]
 
 -- | Noto Serif JP of golem-driver's 蟹工船 fixture, which broken-cmap of scripts/wasm/compare.sh breaks too.
 notoPath :: FilePath
 notoPath = "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+
+-- | Shape in a fresh process so the backend cannot reuse a previously selected locale.
+shapingChildVariable :: String
+shapingChildVariable = "GOLEM_FONT_TEST_SHAPING"
+
+type GlyphRun = [(Int, Int, (Int, Int, Int, Int))]
+
+data LocaleShaping = LocaleShaping
+  { implicitShaping :: [GlyphRun],
+    japaneseShaping :: [GlyphRun],
+    englishShaping :: [GlyphRun]
+  }
+  deriving stock (Read, Show)
+
+shapingChild :: IO ()
+shapingChild = do
+  font <- BS.readFile notoPath >>= loadFont >>= either (fail . show) pure
+  let shape language = [shapeUnits font ((shapeRequest "'CURTAIN") {srLanguage = language, srDirection = direction}) | direction <- [Horizontal, Vertical]]
+  print (LocaleShaping (shape "") (shape "ja") (shape "en"))
+
+shapingUnder :: String -> IO LocaleShaping
+shapingUnder locale = do
+  exe <- getExecutablePath
+  inherited <- filter ((`notElem` ["LC_ALL", shapingChildVariable]) . fst) <$> getEnvironment
+  let variables = ("LC_ALL", locale) : (shapingChildVariable, "1") : inherited
+  (code, out, err) <- readCreateProcessWithExitCode (proc exe []) {env = Just variables} ""
+  assertEqual (locale <> ": " <> err) ExitSuccess code
+  maybe (assertFailure (locale <> ": unexpected shaping output " <> show out)) pure (readMaybe out)
+
+shapingLocales :: IO (String, [String])
+shapingLocales = do
+  localeCommand <- findExecutable "locale"
+  available <- case localeCommand of
+    Nothing -> pure []
+    Just exe -> do
+      (code, out, err) <- readCreateProcessWithExitCode (proc exe ["-a"]) ""
+      assertEqual err ExitSuccess code
+      pure (lines out)
+  let normalize = map toLower . filter (/= '-')
+      utf8 = find ((== "c.utf8") . normalize) available
+      eucJapanese = find ((`elem` ["ja_jp.eucjp", "ja_jp.ujis"]) . normalize) available
+      utf8Japanese = find ((== "ja_jp.utf8") . normalize) available
+      japanese = catMaybes [eucJapanese, utf8Japanese]
+  required <- envFlag "GOLEM_REQUIRE_LOCALES"
+  when required
+    $ assertBool ("requires C.UTF-8, ja_JP.eucJP and ja_JP.UTF-8; installed: " <> show available)
+    $ isJust utf8 && length japanese == 2
+  pure (fromMaybe "C" utf8, japanese)
+
+shapingLocaleTests :: Skips -> TestTree
+shapingLocaleTests skips
+  | arch == "wasm32" = testGroup "native shaping locales" []
+  | otherwise =
+      withResource samples (const (pure ())) $ \loadSamples ->
+        testGroup
+          "native shaping locales"
+          [ testCase "root ADR 0585 I1: implicit shaping agrees across locales" $ do
+              (reference, localized) <- loadSamples
+              let implicit = implicitShaping reference
+              map (map (\(_, cluster, _) -> cluster)) implicit @?= replicate 2 [0 .. 7]
+              when (null localized) $
+                countSkipped skips "tests skipped: no Japanese locale is installed (GOLEM_REQUIRE_LOCALES=1 makes them failures)"
+              forM_ localized $ \(locale, actual) -> assertEqual locale implicit (implicitShaping actual),
+            testCase "root ADR 0585 I2: explicit Japanese and English shaping keeps its glyphs, clusters and placement" $ do
+              expected <- TIO.readFile "test/golden/adr-0585-explicit-languages.txt"
+              (reference, localized) <- loadSamples
+              forM_ (("reference", reference) : localized) $ \(locale, actual) ->
+                assertEqual locale expected (explicitShapes "ja" (japaneseShaping actual) <> explicitShapes "en" (englishShaping actual))
+          ]
+  where
+    explicitShapes tag = T.concat . zipWith (\direction glyphs -> tag <> " " <> direction <> "\n" <> render glyphs) ["Horizontal", "Vertical"]
+
+    samples = do
+      (baseline, japanese) <- shapingLocales
+      reference <- shapingUnder baseline
+      localized <- forM japanese $ \locale -> (locale,) <$> shapingUnder locale
+      pure (reference, localized)
 
 load :: FilePath -> IO Font
 load name = do
@@ -71,7 +171,7 @@ japan1 f = case withRos "Adobe" "Japan1" 7 (fontBytes f) of
   Nothing -> assertFailure "the ROS could not be rewritten"
   Just b -> loadFont b >>= either (assertFailure . show) pure
 
-render :: [(Int, Int, (Int, Int, Int, Int))] -> Text
+render :: GlyphRun -> Text
 render gs = T.unlines [T.pack (show g <> " @" <> show c <> " " <> show p) | (g, c, p) <- gs]
 
 goldenShape :: String -> Font -> ShapeRequest -> TestTree
