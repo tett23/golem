@@ -403,6 +403,8 @@ Emet が返す `Layout.Drawing` を置くときは、`@figure` の位置引数�
 ```golem
 @import functions/gallery.emet * as gallery
 
+# 作品
+
 @label meridian
 @figure width=80mm
 :::

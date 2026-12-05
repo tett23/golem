@@ -494,6 +494,8 @@ Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数
 ```golem
 @import functions/gallery.emet * as gallery
 
+# 作品
+
 @label meridian
 @figure width=80mm
 :::

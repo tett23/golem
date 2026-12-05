@@ -501,6 +501,10 @@ Emet では、改行が等式の区切りになるからです。
 [code: @label] を付けると相互参照できます。
 
 ```golem
+@import functions/gallery.emet * as gallery
+
+# 作品
+
 @label meridian
 @figure width=80mm
 :::

@@ -163,8 +163,8 @@ projectFigureSvgTests =
           writeFigureProject root
           let misplaced =
                 [ ("@figure\n", "a.gm:3:"),
-                  ("@figure\n:::\n@gallery.empty\n:::\n", "a.gm:5:"),
-                  ("@figure\n:::\n@gallery.draw 7\n\n@gallery.draw 8\n:::\n", "a.gm:7:"),
+                  ("@figure\n:::\n@gallery.empty\n\n:::\n", "a.gm:5:"),
+                  ("@figure\n:::\n@gallery.draw 7\n\n@gallery.draw 8\n\n:::\n", "a.gm:7:"),
                   (drawingFigure Nothing "page=1" "@gallery.draw 7", "a.gm:3:"),
                   (drawingFigure Nothing "web=\"fallback.svg\"" "@gallery.draw 7", "a.gm:3:")
                 ]
@@ -190,7 +190,7 @@ projectFigureSvgTests =
                 readFile (root </> "svg" </> "figure-0002.svg") >>= (@?= "previous")
           failed ["svg", "manifest.toml", "--figure", "unknown", "-o", "svg/figure-0002.svg"] ["manifest.toml", "unknown"]
           failed bulk ["a.gm:4:", "b.gm:3:", "figure-0002.svg"]
-          writeFile (root </> "style.toml") "[color.swatches]\nblack = { rgb = [0, 0, 0] }\n"
+          writeFile (root </> "style.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           failed bulk ["a.gm:6:"],
       testCase "root ADR 0586 I4: a failed atomic write preserves the destination" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
@@ -225,7 +225,9 @@ writeFigureProject root = do
       ]
   writeFile (root </> "style.toml") $
     unlines
-      [ "[color.swatches]",
+      [ "[figures]",
+        "number = \"Figure {n}\"",
+        "[color.swatches]",
         "black = { cmyk = [0, 0, 0, 100] }",
         "white = { cmyk = [0, 0, 0, 0] }",
         "[gradients.ink]",
@@ -248,7 +250,7 @@ drawingFigure label args input =
   maybe "" (\name -> "@label " <> name <> "\n") label
     <> "@figure width=80mm "
     <> args
-    <> "\n:::\n@gallery.draw "
+    <> "\n:::\n"
     <> input
     <> "\n\nCaption.\n:::\n\n"
 

@@ -2081,6 +2081,14 @@ diagnosticTests =
             [name | Color _ name [Text _ "Tint"] <- xs] @?= ["body"]
             [(cid, role, collection, slot) | DirectCid _ (_, cid) (_, role) (_, collection) slot <- xs] @?= [(1234, "body", "Adobe-Japan1", "葛")]
           _ -> assertFailure (show result),
+      testCase "root ADR 0587 I2: literal Symbol arguments survive font-fallback evaluation" $ do
+        let (result, diagnostics) = run ctx "[font-fallback html=:web-special epub=:ebook pdf=:print: Body]\n"
+        diagnostics @?= []
+        case result of
+          [Paragraph Nothing [FontFallback _ roles [Text _ "Body"]]] ->
+            [(target, name) | (target, _, name) <- roles]
+              @?= [("html", "web-special"), ("epub", "ebook"), ("pdf", "print")]
+          _ -> assertFailure (show result),
       testCase "root ADR 0583 I3: attached prose and hash separators retain their existing parse" $ do
         errs "[strong:word] [strong : word]\n" @?= []
         errs "@set value = { key: 2 }\n\nBody.\n" @?= [],

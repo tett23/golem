@@ -657,6 +657,7 @@ staticInlineValueDiagnostics ctx sp command args slots
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       A.ExprArg (A.Located _ (A.ESymbol name))
+        | command == BFontFallback -> Right (Just (FontControlText name))
         | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
         | otherwise -> Left (fontControlDiagnostic (A.locSpan v) "この引数には Symbol を渡せません")
       _ -> Right (FontControlText <$> nameArg value)

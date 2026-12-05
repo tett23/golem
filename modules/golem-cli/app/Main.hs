@@ -266,10 +266,10 @@ svgOptions =
         <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
         <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
         <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
-    select label bulk directory width height entry style output =
-      let standalone = isNothing width && isNothing height && isNothing entry && isNothing style
+    select label bulk directory width height entry styleFile output =
+      let standalone = isNothing width && isNothing height && isNothing entry && isNothing styleFile
        in case (label, bulk, directory) of
-            (Nothing, False, Nothing) -> SvgStandalone width height entry style output
+            (Nothing, False, Nothing) -> SvgStandalone width height entry styleFile output
             (Just name, False, Nothing) | standalone -> SvgFigure name output
             (Nothing, True, Just dir) | standalone && isNothing output -> SvgFigures dir
             _ -> SvgInvalid "--figure LABEL [-o FILE] または --figures --out-dir DIR を指定します。単体の図形を出力する引数とは組み合わせられません"
@@ -348,8 +348,8 @@ svgRun input mode fmt = case mode of
         Right (Left f) -> report fmt (BuildResult (pfDiagnostics f) (pfSources f) [])
         Right (Right output) -> emit output
     success = report fmt (BuildResult [] Map.empty [])
-    writeAt path action =
-      try @IOException action >>= \case
+    writeAt path writeAction =
+      try @IOException writeAction >>= \case
         Left problem -> fileFailure path problem
         Right () -> success
     writeOne output svg =

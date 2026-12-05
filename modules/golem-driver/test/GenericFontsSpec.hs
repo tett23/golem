@@ -197,8 +197,8 @@ embeddingTests =
         checked <- build opts {optCheckOnly = True}
         assertBool "check rejects HTML" (any isError (brDiagnostics checked))
         doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "check leaves build alone"
-        after <- build opts
-        filter isError (brDiagnostics after) @?= filter isError (brDiagnostics checked)
+        rebuilt <- build opts
+        filter isError (brDiagnostics rebuilt) @?= filter isError (brDiagnostics checked)
         doesFileExist (tmp </> "build/html/fonts/web.otf") >>= assertBool "failed build clears old font" . not
         doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "EPUB still written",
     testCase "root ADR 0587 I2, I4: an unusable scoped candidate identifies its argument" $

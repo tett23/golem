@@ -1801,7 +1801,7 @@ codeTests =
       (_, pl) <- layoutOk style "[code: abc]\n" fakeFontFiles
       [(lkLatinFace (bcLook c), lkColor (bcLook c)) | sl <- Map.elems (plLines pl), Box _ c <- lineItems (slLine sl), bcText c == "abc"] @?= [("code", Just "x")],
     testCase "HTML: pre and code in the code role and monospace; pre wraps with tabs of 2" $
-      withCode (horizontalStyle <> "\n[fonts.code]\nlatin = \"fonts/w.otf\"\n" <> fakeBody) "```\nx\n```\n\n[code: y]\n" $ \css page -> do
+      withCode (horizontalStyle <> "\n[fonts.code]\nlatin = \"fonts/SourceSansPro-Regular.otf\"\nlatin-license = \"fonts/OFL.txt\"\n") "```\nx\n```\n\n[code: y]\n" $ \css page -> do
         rulesOf "pre, code" css @?= ["pre, code { font-family: \"golem-code-latin\", monospace; }"]
         case rulesOf "pre" css of
           [r] -> do
@@ -1991,10 +1991,15 @@ codeTests =
       assertBool (show texts) (T.concat texts == "あいうえおmodules/golem-driver/src/Golem/Driver/Pdf.hs")
       assertBool "no hyphen" (null [() | l <- ls, Penalty w _ (PatternHyphen _) <- take 1 (reverse l), w > 0])
     withCode style src k = withSystemTempDirectory "golem-code-html" $ \tmp -> do
-      -- the fonts embedded, so that the families of the roles are written (docs/adr/0423)
+      -- The stylesheet uses embedded font families in these tests (root ADR 0423).
+      let body = "\n[fonts.body]\nja = \"fonts/NotoSerifJP-Regular.otf\"\nja-license = \"fonts/LICENSE-NotoSerifJP.txt\"\n"
+          fonts = tmp </> "fonts"
+          copyFont sourceDir name = copyFile (sourceDir </> name) (fonts </> name)
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "\n[targets.html]\nfonts = \"embed\"\n")
-      BS.writeFile (tmp </> "style.toml") (withBodyFont style)
-      writeFiles tmp fakeFontFiles
+      BS.writeFile (tmp </> "style.toml") (style <> body)
+      createDirectoryIfMissing True fonts
+      mapM_ (copyFont "../../examples/driver/kanikosen/fonts") ["NotoSerifJP-Regular.otf", "LICENSE-NotoSerifJP.txt"]
+      mapM_ (copyFont "../golem-font/test/fonts") ["SourceSansPro-Regular.otf", "OFL.txt"]
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 src)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
       assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
