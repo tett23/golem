@@ -1,18 +1,45 @@
 -- Each plate uses one named gradient in its design coordinate space.
 import "functions/shape.emet"
 
-pub gradientItems :: Int -> List Layout.Item
-gradientItems index
-  | index == 1 = background "ink-f8f7f3" : List.map contour (List.range 0 53)
-  | index == 2 = background "ink-101a29" : List.map crescent (List.range 0 14)
-  | index == 3 = background "ink-f5eadc" : List.map stratum (List.range 0 13)
-  | index == 4 = background "ink-0d1520" : List.map lantern (List.range 0 32)
-  | index == 5 = background "ink-e5ebdd" : List.map shutter (List.range 0 33)
-  | index == 6 = background "ink-f7e4ca" : List.map flowerPetal (List.range 0 25)
-  | index == 7 = background "ink-171326" : List.map prism (List.range 0 24)
-  | index == 8 = background "ink-f2eae8" : List.map glissade (List.range 0 51)
-  | index == 9 = background "ink-0d2326" : List.map seeds (List.range 0 175)
-  | otherwise = background "ink-efeee8" : List.map weave (List.range 0 24)
+pub block "fold-survey" foldSurvey :: Layout.Drawing
+foldSurvey =
+  plate "Hairline gray Bézier ribbons cross over warm white paper." (background "ink-f8f7f3" : List.map contour (List.range 0 53))
+
+pub block "copper-halo" copperHalo :: Layout.Drawing
+copperHalo =
+  plate "Thin concentric crescents shift from pale copper to wine red on blue-black paper." (background "ink-101a29" : List.map crescent (List.range 0 14))
+
+pub block "fault-lines" faultLines :: Layout.Drawing
+faultLines =
+  plate "Fourteen curved rock strata shift from ochre through red to violet." (background "ink-f5eadc" : List.map stratum (List.range 0 13))
+
+pub block "deep-lantern" deepLantern :: Layout.Drawing
+deepLantern =
+  plate "Small teal lights of differing lengths circle a dark center." (background "ink-0d1520" : List.map lantern (List.range 0 32))
+
+pub block "shutter-field" shutterField :: Layout.Drawing
+shutterField =
+  plate "Narrow curved ranks of green and yellow shutters span an open field." (background "ink-e5ebdd" : List.map shutter (List.range 0 33))
+
+pub block heliotrope :: Layout.Drawing
+heliotrope =
+  plate "Orange and scarlet petal silhouettes turn around the same point." (background "ink-f7e4ca" : List.map flowerPetal (List.range 0 25))
+
+pub block "prism-register" prismRegister :: Layout.Drawing
+prismRegister =
+  plate "Violet and peach prisms change tilt across a square grid." (background "ink-171326" : List.map prism (List.range 0 24))
+
+pub block glissade :: Layout.Drawing
+glissade =
+  plate "Fine blue and violet curves sweep down in parallel." (background "ink-f2eae8" : List.map glissadeRibbon (List.range 0 51))
+
+pub block "seed-atlas" seedAtlas :: Layout.Drawing
+seedAtlas =
+  plate "A spiral of green seeds catches a yellow-green light off center." (background "ink-0d2326" : List.map seeds (List.range 0 175))
+
+pub block "loom-index" loomIndex :: Layout.Drawing
+loomIndex =
+  plate "Slotted ribbons overlap diagonally in ochre and indigo." (background "ink-efeee8" : List.map weave (List.range 0 24))
 
 -- Thin, closed Bézier ribbons print as continuous lines in grayscale.
 contour :: Int -> Layout.Item
@@ -86,8 +113,8 @@ prism n =
     tilt n = 12 + (n * 37) % 44
   }
 
-glissade :: Int -> Layout.Item
-glissade n =
+glissadeRibbon :: Int -> Layout.Item
+glissadeRibbon n =
   shade "glissade" [m (x n) (top n), q (x n, top n) (x n - 113, 354) (x n, bottom n), l (x n + 2) (bottom n),
      q (x n + 2, bottom n) (x n - 109, 351) (x n + 2, top n), Layout.ClosePath]
   where {

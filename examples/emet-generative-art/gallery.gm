@@ -1,5 +1,6 @@
 @import functions/tide.emet * as tide
 @import functions/gallery.emet * as gallery
+@import functions/gradients.emet * as gradients
 
 @style series
 GENERATIVE STUDIES / 01
@@ -7,7 +8,7 @@ GENERATIVE STUDIES / 01
 @style display
 Tidal Archive
 
-@gallery.art 1
+@gallery.tidal-archive
 
 @style legend
 BENTHIC SURVEY / MODEL [= tide.edition()] / 36 CONTOURS
@@ -20,7 +21,7 @@ GENERATIVE STUDIES / 02
 @style display
 Meridian
 
-@gallery.art 2
+@gallery.meridian
 
 @style legend
 UMBRA STUDY / 73 BLACK LINES
@@ -33,7 +34,7 @@ GENERATIVE STUDIES / 03
 @style display
 Equinox
 
-@gallery.art 3
+@gallery.equinox
 
 @style legend
 SOLAR REGISTER / 96 RADIAL MARKS
@@ -46,7 +47,7 @@ GENERATIVE STUDIES / 04
 @style display
 Dune Memory
 
-@gallery.art 4
+@gallery.dune-memory
 
 @style legend
 SEDIMENT PROFILE / 13 OPAQUE BANDS
@@ -59,7 +60,7 @@ GENERATIVE STUDIES / 05
 @style display
 Intertidal Cells
 
-@gallery.art 5
+@gallery.intertidal-cells
 
 @style legend
 TIDAL LATTICE / 48 ROTATING TILES
@@ -72,7 +73,7 @@ GENERATIVE STUDIES / 06
 @style display
 Red Shift
 
-@gallery.art 6
+@gallery.red-shift
 
 @style legend
 SPECTRAL FIELD / 48 CURVE TRAJECTORIES
@@ -85,7 +86,7 @@ GENERATIVE STUDIES / 07
 @style display
 Petal Relay
 
-@gallery.art 7
+@gallery.petal-relay
 
 @style legend
 POLAR SPECIMEN / 24 LOBES
@@ -98,7 +99,7 @@ GENERATIVE STUDIES / 08
 @style display
 Night Transit
 
-@gallery.art 8
+@gallery.night-transit
 
 @style legend
 NETWORK SURVEY / FOUR ROUTES
@@ -111,7 +112,7 @@ GENERATIVE STUDIES / 09
 @style display
 Ledger of Rain
 
-@gallery.art 9
+@gallery.ledger-of-rain
 
 @style legend
 WEATHER TALLY / 151 MARKS
@@ -124,7 +125,7 @@ GENERATIVE STUDIES / 10
 @style display
 Offset Quarry
 
-@gallery.art 10
+@gallery.offset-quarry
 
 @style legend
 QUARRY SCAN / 48 SOLID BLOCKS
@@ -137,7 +138,7 @@ GENERATIVE STUDIES / 11
 @style display
 Fold Survey
 
-@gallery.art 11
+@gradients.fold-survey
 
 @style legend
 CONTOUR SURVEY / 54 BÉZIER RIBBONS
@@ -150,7 +151,7 @@ GENERATIVE STUDIES / 12
 @style display
 Copper Halo
 
-@gallery.art 12
+@gradients.copper-halo
 
 @style legend
 ORBITAL STUDY / 15 CRESCENTS
@@ -163,7 +164,7 @@ GENERATIVE STUDIES / 13
 @style display
 Fault Lines
 
-@gallery.art 13
+@gradients.fault-lines
 
 @style legend
 GEOLOGICAL SECTION / 14 STRATA
@@ -176,7 +177,7 @@ GENERATIVE STUDIES / 14
 @style display
 Deep Lantern
 
-@gallery.art 14
+@gradients.deep-lantern
 
 @style legend
 PELAGIC SIGNAL / 33 LANTERNS
@@ -189,7 +190,7 @@ GENERATIVE STUDIES / 15
 @style display
 Shutter Field
 
-@gallery.art 15
+@gradients.shutter-field
 
 @style legend
 APERTURE SERIES / 34 SHUTTERS
@@ -202,7 +203,7 @@ GENERATIVE STUDIES / 16
 @style display
 Heliotrope
 
-@gallery.art 16
+@gradients.heliotrope
 
 @style legend
 BOTANICAL ROTATION / 26 PETALS
@@ -215,7 +216,7 @@ GENERATIVE STUDIES / 17
 @style display
 Prism Register
 
-@gallery.art 17
+@gradients.prism-register
 
 @style legend
 OPTICAL REGISTER / 25 PRISMS
@@ -228,7 +229,7 @@ GENERATIVE STUDIES / 18
 @style display
 Glissade
 
-@gallery.art 18
+@gradients.glissade
 
 @style legend
 MOTION NOTATION / 52 ARCS
@@ -241,7 +242,7 @@ GENERATIVE STUDIES / 19
 @style display
 Seed Atlas
 
-@gallery.art 19
+@gradients.seed-atlas
 
 @style legend
 PHYLLOTAXIS / 176 SEEDS
@@ -254,7 +255,7 @@ GENERATIVE STUDIES / 20
 @style display
 Loom Index
 
-@gallery.art 20
+@gradients.loom-index
 
 @style legend
 WOVEN SECTION / 25 RIBBONS

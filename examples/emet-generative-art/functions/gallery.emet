@@ -1,46 +1,45 @@
 import "functions/shape.emet"
 import "functions/tide.emet"
-import "functions/gradients.emet"
 
-pub block art :: Int -> Layout.Drawing
-art index = plate (alt index) (items index)
+pub block "tidal-archive" tidalArchive :: Layout.Drawing
+tidalArchive =
+  plate "Green and ochre contours of an ocean current beneath a vermilion sun." (tidal edition)
 
-alt :: Int -> String
-alt 1 = "Green and ochre contours of an ocean current beneath a vermilion sun."
-alt 2 = "Thin black curves bend and converge on an otherwise white field."
-alt 3 = "Gold and magenta rays encircle an eclipse against a dark violet ground."
-alt 4 = "Overlapping bands of sand and clay rise beneath a striped sun."
-alt 5 = "Purple quarter turns and yellow dots meet across a grid of pink tiles."
-alt 6 = "Fine gold and orange trails pass a ringed point on a scarlet field."
-alt 7 = "Blue and green lobes rotate from a common hub on a deep blue field."
-alt 8 = "Four colored transit routes cross a blue grid of city blocks."
-alt 9 = "Slanting jade and straw marks record drops across a pale green field."
-alt 10 = "Stone columns of differing heights form an isometric grid on warm paper."
-alt 11 = "Hairline gray Bézier ribbons cross over warm white paper."
-alt 12 = "Thin concentric crescents shift from pale copper to wine red on blue-black paper."
-alt 13 = "Fourteen curved rock strata shift from ochre through red to violet."
-alt 14 = "Small teal lights of differing lengths circle a dark center."
-alt 15 = "Narrow curved ranks of green and yellow shutters span an open field."
-alt 16 = "Orange and scarlet petal silhouettes turn around the same point."
-alt 17 = "Violet and peach prisms change tilt across a square grid."
-alt 18 = "Fine blue and violet curves sweep down in parallel."
-alt 19 = "A spiral of green seeds catches a yellow-green light off center."
-alt 20 = "Slotted ribbons overlap diagonally in ochre and indigo."
-alt _ = "Generative study"
+pub block meridian :: Layout.Drawing
+meridian =
+  plate "Thin black curves bend and converge on an otherwise white field." (background "ink-ffffff" : List.map meridianLine (List.range 0 72))
 
-items :: Int -> List Layout.Item
-items index
-  | index == 1 = tidal edition
-  | index == 2 = background "ink-ffffff" : List.map meridian (List.range 0 72)
-  | index == 3 = [background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse
-  | index == 4 = [background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12)
-  | index == 5 = background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47)
-  | index == 6 = [background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore
-  | index == 7 = [background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay
-  | index == 8 = [background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes
-  | index == 9 = background "ink-e1e9da" : List.map (rain edition) (List.range 0 150)
-  | index == 10 = background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47)
-  | otherwise = gradientItems (index - 10)
+pub block equinox :: Layout.Drawing
+equinox =
+  plate "Gold and magenta rays encircle an eclipse against a dark violet ground." ([background "ink-2d192e"] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
+
+pub block "dune-memory" duneMemory :: Layout.Drawing
+duneMemory =
+  plate "Overlapping bands of sand and clay rise beneath a striped sun." ([background "ink-f2dec0"] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
+
+pub block "intertidal-cells" intertidalCells :: Layout.Drawing
+intertidalCells =
+  plate "Purple quarter turns and yellow dots meet across a grid of pink tiles." (background "ink-e7a5a4" : List.map (cell edition) (List.range 0 47))
+
+pub block "red-shift" redShift :: Layout.Drawing
+redShift =
+  plate "Fine gold and orange trails pass a ringed point on a scarlet field." ([background "ink-a52435"] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
+
+pub block "petal-relay" petalRelay :: Layout.Drawing
+petalRelay =
+  plate "Blue and green lobes rotate from a common hub on a deep blue field." ([background "ink-0b253a"] ++ List.map petal (List.range 0 23) ++ relay)
+
+pub block "night-transit" nightTransit :: Layout.Drawing
+nightTransit =
+  plate "Four colored transit routes cross a blue grid of city blocks." ([background "ink-14243e"] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
+
+pub block "ledger-of-rain" ledgerOfRain :: Layout.Drawing
+ledgerOfRain =
+  plate "Slanting jade and straw marks record drops across a pale green field." (background "ink-e1e9da" : List.map (rain edition) (List.range 0 150))
+
+pub block "offset-quarry" offsetQuarry :: Layout.Drawing
+offsetQuarry =
+  plate "Stone columns of differing heights form an isometric grid on warm paper." (background "ink-e4d2ab" : List.map (quarry edition) (List.range 0 47))
 
 noise :: Int -> Int -> Int -> Int
 noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997
@@ -58,8 +57,8 @@ colorAt n colors = case List.at n colors of {
 }
 
 -- 02: a fine-line, black-only survey of a bent surface on white paper.
-meridian :: Int -> Layout.Item
-meridian n =
+meridianLine :: Int -> Layout.Item
+meridianLine n =
   line "ink-000000" 0.64 [m 59 (116 + 6 * n),
      c (130 + n) (54 + 3 * n) (224 - n) (109 + 2 * n) (303 + div n 4) (215 + 3 * n),
      c (382 + n) (315 + 4 * n) (434 - div n 2) (527 - 3 * n) 541 (561 - 6 * n)]
