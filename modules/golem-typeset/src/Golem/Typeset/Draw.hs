@@ -61,8 +61,8 @@ import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameXFrom (..), Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp)
 import Golem.Syntax
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks)
-import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf)
-import Golem.Typeset.Flow.Figures (figureRectAt, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
+import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf)
+import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
@@ -173,43 +173,46 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
         case li of
           Left ds -> pure (Left ds)
           Right intent -> do
-            laid <- layoutPdf inp geom fonts
+            laid <- (if printed then layoutPrintPdf else layoutPdf) inp geom fonts
             -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
             case laid of
               Left ds -> pure (Left ds)
               -- G07110: a page its section cannot number, and G07106: a folio its format cannot write,
               -- stop the PDF before the folios are drawn (docs/adr/0213, docs/adr/0260)
               Right layout | ds@(_ : _) <- sectionErrors inp layout <> folioErrors inp geom layout -> pure (Left ds)
-              Right layout -> case kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout of
-                [] -> do
-                  -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
-                  screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                  let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version PrintPdf inp geom fonts layout intent
-                      screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                      stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
-                  {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
-                  G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
-                  and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
-                  if not (null stops)
-                    then pure (Left stops)
-                    else do
-                      -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
-                      let embed = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
-                      embedded <- embed used
-                      -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                      screenEmbedded <- forM screenView $ \(u, _, _, _, f) -> if u == used then pure (embedded, f) else (,f) <$> embed u
-                      -- a face used horizontally and vertically is reported once
-                      case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded)))) of
-                        [] -> do
-                          let fontsOf = Map.mapMaybe (either (const Nothing) Just)
-                              (bytes, view) = finish (fontsOf embedded)
-                              screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
-                          -- G07101: dashes without ink (docs/adr ADR 0172)
-                          -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
-                          -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                          pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures, view, pageStarts layout, screenBytes))
-                        ds -> pure (Left ds)
-                ds -> pure (Left ds)
+              Right layout | ds@(_ : _) <- kernAdvanceDiagnostics (pgVertical geom) fonts layout <> kentenGlyphDiagnostics (piStyleFile inp) (pgVertical geom) fonts layout -> pure (Left ds)
+              Right layout -> do
+                screened <- if printed then halftonePlacements geom (piStyle inp) intent layout else pure (Right (Map.empty, []))
+                case screened of
+                  Left ds -> pure (Left ds)
+                  Right (halftones, moireNotices) -> do
+                    -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
+                    screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
+                    let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version (PrintPdf halftones) inp geom fonts layout intent
+                        screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
+                        stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
+                    {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
+                    G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
+                    and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
+                    if not (null stops)
+                      then pure (Left stops)
+                      else do
+                        -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
+                        let embed = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
+                        embedded <- embed used
+                        -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
+                        screenEmbedded <- forM screenView $ \(u, _, _, _, f) -> if u == used then pure (embedded, f) else (,f) <$> embed u
+                        -- a face used horizontally and vertically is reported once
+                        case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded)))) of
+                          [] -> do
+                            let fontsOf = Map.mapMaybe (either (const Nothing) Just)
+                                (bytes, view) = finish (fontsOf embedded)
+                                screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
+                            -- G07101: dashes without ink (docs/adr ADR 0172)
+                            -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
+                            -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
+                            pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes))
+                          ds -> pure (Left ds)
   where
     inp = codeInput inp0
 
@@ -534,7 +537,7 @@ writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> L
 writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
-        PrintPdf -> (inp0, layout0, False)
+        PrintPdf _ -> (inp0, layout0, False)
         ScreenPdf _ figures ->
           ( inp0 {piMarks = Nothing},
             layout0
@@ -546,7 +549,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
           )
       -- the PDF/UA of [targets.pdf], or of [targets.pdf-screen] (root ADR 0431)
       declaredUa = case variant of
-        PrintPdf -> tgPdfUa (manifestTargets (projectManifest (piProject inp)))
+        PrintPdf _ -> tgPdfUa (manifestTargets (projectManifest (piProject inp)))
         ScreenPdf ua _ -> ua
       md = manifestMetadata (projectManifest (piProject inp))
       (pw, ph) = pgPageSize geom
@@ -596,7 +599,10 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       rasterFigures =
         [(P.ImageRef i, (pfSource pf, pfPage pf), img) | (i, pf@PlacedFigure {pfContent = P.RasterFigure img}) <- Map.toList (plFigures layout), maybe True ((== 0) . fprIndex) (pfPart pf), maybe True ((== 0) . pgfHalf) (pfPageFigure pf)]
           <> [(imageRef, k, img) | ((k, img), (_, imageRef)) <- zip frameRasterImages frameRasters]
-      imageDigests = Map.fromList [(imageRef, digest) | (imageRef, k, _) <- rasterFigures, Just digest <- [Map.lookup (fst k) (plFigureDigests layout)]]
+      halftones = case variant of
+        PrintPdf images -> images
+        ScreenPdf {} -> Map.empty
+      imageDigests = Map.fromList [(imageRef, digest) | (imageRef@(P.ImageRef i), k, _) <- rasterFigures, Map.notMember i halftones, Just digest <- [Map.lookup (fst k) (plFigureDigests layout)]]
       -- the bleed and the crop marks around each page (golem-pdf ADR 0004)
       -- the PDF for the screen is the trimmed page alone (root ADR 0431)
       bleed = if screen then 0 else maybe 0 pageBleed (stPage style)
@@ -639,7 +645,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
               P.Document
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
-                  P.docImages = Map.fromList [(imageRef, img) | (imageRef, _, img) <- rasterFigures],
+                  P.docImages = Map.fromList [(imageRef, Map.findWithDefault img i halftones) | (imageRef@(P.ImageRef i), _, img) <- rasterFigures],
                   P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
@@ -740,7 +746,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
 of 'loadScreenFigures' (root ADR 0445).
 -}
-data PdfVariant = PrintPdf | ScreenPdf !(Maybe PdfUaPart) !(Map (Text, Int) P.FigureContent)
+data PdfVariant = PrintPdf !(Map Int P.ImageData) | ScreenPdf !(Maybe PdfUaPart) !(Map (Text, Int) P.FigureContent)
 
 {- | The destination of each target of a link inside the document drawn
 (docs/adr/0267): the page of the first drawing of what it is, from 0, and

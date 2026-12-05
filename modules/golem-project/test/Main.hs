@@ -44,7 +44,7 @@ import Golem.Project.Style.Fonts (fontFiles, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -698,6 +698,30 @@ tomlMessageTests =
           msgs r @?= ["必須のキーがありません: metadata.title"],
       -- the ADR's example is bleed = 3, but a dimension says 長さは文字列で書きます
       -- by Golem's own fail (ADR 0006); binding is read by toml-parser's FromValue
+      testCase "root ADR 0574 I1, I5: signed origins and even millidegree rounding are read from style.toml" $ do
+        style <-
+          either (assertFailure . show) pure
+            $ parseStyle (FileId 0)
+            $ T.unlines
+              [ "[halftones.press]",
+                "dpi = 300",
+                "c = { lpi = 20, angle = 0.0005 }",
+                "m = { lpi = 20, angle = 90.0015, origin = [\"+1pt\", \"-2mm\"] }",
+                "k = { lpi = 20, angle = -0.0015 }"
+              ]
+        let plateConfig ink = Map.lookup "press" (stHalftones style) >>= Map.lookup ink . htPlates
+        plateConfig Cyan @?= Just (HalftonePlate 20 0 (0, 0))
+        plateConfig Magenta @?= Just (HalftonePlate 20 2 (L.toSp L.Pt 1, L.toSp L.Mm (-2)))
+        plateConfig Black @?= Just (HalftonePlate 20 89998 (0, 0)),
+      testCase "root ADR 0574 I2: invalid DPI, distances and angles are rejected at configuration" $ do
+        let rejected dpi extra =
+              assertBool "invalid halftone configuration" . not . null . codes $
+                parseStyle (FileId 0) ("[halftones.press]\ndpi = " <> dpi <> "\nk = { lpi = 20, angle = " <> extra <> " }\n")
+        rejected "299" "0"
+        rejected "2401" "0"
+        rejected "300" "inf"
+        rejected "300" "0, origin = [\"1zw\", \"0pt\"]"
+        rejected "300" "0, origin = [\"0pt\"]",
       testCase "a value of the wrong type" $
         msgs (parseStyle (FileId 0) "[page]\nsize = \"A6\"\nbinding = 3\n") @?= ["page.binding には文字列を書きます（整数が書かれています）"],
       testCase "a page size that is neither a name nor a table" $ do

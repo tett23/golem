@@ -49,6 +49,7 @@ styleSchema =
       ),
       ("sidenotes", NTable [("side", enum sideValues), ("width", dim), ("gap", dim), ("font", NRejected), ("size", NRejected), ("marker", enum markerValues), ("marker-style", ref CharStyles)]),
       ("figures", NTable [("number", str), ("wrap-gap", dim), ("color", str), ("caption-position", enum figureCaptionPositionValues), ("caption-align", enum figureCaptionAlignValues), ("caption-gap", dim), ("number-style", str), ("title-style", str)]),
+      ("halftones", NNamed Nothing (NTable (("dpi", int) : [(k, plateNode) | (k, _) <- processInks]))),
       ("tables", NTable [("number", str), ("caption-position", enum captionPositionValues), ("table-style", ref TableStyles)]),
       ("color", NTable [("intent", str), ("swatches", NNamed (Just Swatches) (NTable [("cmyk", NArray int)]))]),
       ("masters", NNamed (Just Masters) masterNode),
@@ -71,6 +72,7 @@ styleSchema =
       ("hidden-folio", NTable [("enabled", bool), ("pages", enum (map fst hiddenFolioPagesValues)), ("size", dim), ("gutter", dim), ("character-style", str)])
     ]
   where
+    plateNode = NTable [("lpi", int), ("angle", numberNode), ("origin", NArray str)]
     pageNode =
       NTable
         [ ("size", NEither [enum (map fst pageSizes), NTable [("width", dim), ("height", dim)]]),

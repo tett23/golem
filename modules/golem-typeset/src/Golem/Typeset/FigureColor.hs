@@ -12,6 +12,9 @@ module Golem.Typeset.FigureColor
     recolorRasterBytes,
     rgbTone,
     checkJpegFrames,
+    decodeDct,
+    validateSamples,
+    sampleAt,
   )
 where
 

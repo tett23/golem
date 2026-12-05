@@ -132,6 +132,10 @@ module Golem.Project.Style.Types
     RuleStyle (..),
     ruleStyleNames,
     Swatch (..),
+    Halftone (..),
+    HalftonePlate (..),
+    ProcessInk (..),
+    processInks,
     SeparatorDef (..),
     Style (..),
     defaultStyle,
@@ -190,6 +194,7 @@ import Golem.Project.Style.PathAnchors (AnchorIssue (..), applyAnchors, readAnch
 import Golem.Project.Style.Read
 import Golem.Syntax
 import Golem.Unicode.FontMatch (UnicodeFontMatch, parseUnicodeFontMatch)
+import Numeric (readFloat, readSigned)
 import Numeric.Natural (Natural)
 import Toml.Schema
 import Toml.Schema.Matcher (inIndex, inKey)
@@ -244,6 +249,60 @@ parseSignedDim t = case T.stripPrefix "-" (T.strip t) of
 dimToSp :: Sp -> Dim -> Sp
 dimToSp _ (Abs s) = s
 dimToSp fontSize (Zw r) = L.zwToSp fontSize r
+
+-- | Process inks, in PDF component order (root ADR 0574).
+data ProcessInk = Cyan | Magenta | Yellow | Black
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+processInks :: [(Text, ProcessInk)]
+processInks = [("c", Cyan), ("m", Magenta), ("y", Yellow), ("k", Black)]
+
+data Halftone = Halftone
+  { htDpi :: !Int,
+    htPlates :: !(Map ProcessInk HalftonePlate)
+  }
+  deriving stock (Eq, Show)
+
+data HalftonePlate = HalftonePlate
+  { hpLpi :: !Integer,
+    -- | Clockwise millidegrees, in the range 0 through 89999.
+    hpAngle :: !Integer,
+    hpOrigin :: !(Sp, Sp)
+  }
+  deriving stock (Eq, Show)
+
+instance FromValue Halftone where
+  fromValue = parseTableFromValue $ do
+    dpi <- reqKeyOf "dpi" $ withValue $ \l n ->
+      if (n :: Integer) >= 300 && n <= 2400
+        then pure (fromInteger n)
+        else failAt l "ハーフトーンの dpi は 300 から 2400 までの整数です"
+    plates <- traverse (\(k, ink) -> fmap (ink,) <$> optKey k) processInks
+    pure (Halftone dpi (Map.fromList (catMaybes plates)))
+
+instance FromValue HalftonePlate where
+  fromValue = parseTableFromValue $ do
+    lpi <- reqKeyOf "lpi" $ withValue $ \l n ->
+      if (n :: Integer) > 0 then pure n else failAt l "網点の lpi は正の整数です"
+    angle <- reqKeyOf "angle" $ \case
+      Integer' _ n -> pure ((n * 1000) `mod` 90000)
+      Double' l d
+        | not (isNaN d || isInfinite d),
+          [(r, "")] <- readSigned readFloat (show d) ->
+            pure (round ((r :: Rational) * 1000) `mod` 90000)
+        | otherwise -> failAt l "網点の angle は有限の数で指定します"
+      v -> failAt (valueAnn v) "網点の angle は数で指定します"
+    origin <- optKeyOf "origin" $ withValue $ \l -> \case
+      [x, y]
+        | Just (Abs a) <- absolute x,
+          Just (Abs b) <- absolute y ->
+            pure (a, b)
+      _ -> failAt l "網点の origin は符号付きの絶対長さ二つの配列です"
+    pure (HalftonePlate lpi angle (fromMaybe (0, 0) origin))
+    where
+      absolute t = case T.strip t of
+        s | Just rest <- T.stripPrefix "+" s, Just (firstChar, _) <- T.uncons rest, isDigit firstChar -> parseDim rest
+        s -> parseSignedDim s
 
 data Grid = Grid
   { gridFontSize :: !Dim,
@@ -2059,6 +2118,7 @@ data Style = Style
     stFigureNumber :: !Text,
     -- | [figures] color: the swatch of single-colour SVG figures (root ADR 0386).
     stFigureColor :: !(Maybe Text),
+    stHalftones :: !(Map Text Halftone),
     -- | [tables] number: the format of table numbers (docs/adr/0262)
     stTableNumber :: !Text,
     -- | [tables] caption-position: the side of the captions of tables (docs/adr/0262)
@@ -2138,6 +2198,7 @@ defaultStyle =
       stSidenotes = Nothing,
       stFigureNumber = "図{chapter}-{n}",
       stFigureColor = Nothing,
+      stHalftones = Map.empty,
       stTableNumber = "表{chapter}-{n}",
       stTableCaption = CaptionAbove,
       stWrapGap = Zw 1,
@@ -3379,6 +3440,7 @@ instance FromValue Style where
     endnotes <- fromMaybe defaultEndnotes <$> optKey "endnotes"
     side <- optKey "sidenotes"
     Figures fnum fgap fcolor fcpos fcalign fcgap fnstyle ftstyle <- fromMaybe (Figures Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing) <$> optKey "figures"
+    halftones <- fromMaybe Map.empty <$> optKey "halftones"
     TablesSec tnum tcap tstyle <- fromMaybe (TablesSec Nothing Nothing Nothing) <$> optKey "tables"
     ColorSec intent swatches <- fromMaybe (ColorSec Nothing Map.empty) <$> optKey "color"
     masters <- fromMaybe Map.empty <$> optKey "masters"
@@ -3442,6 +3504,7 @@ instance FromValue Style where
           stSidenotes = side,
           stFigureNumber = fromMaybe (stFigureNumber d) fnum,
           stFigureColor = fcolor,
+          stHalftones = halftones,
           stTableNumber = fromMaybe (stTableNumber d) tnum,
           stTableCaption = if tcap == Just "below" then CaptionBelow else CaptionAbove,
           stWrapGap = fromMaybe (stWrapGap d) fgap,

@@ -10,6 +10,7 @@ import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
+import HalftoneSpec (halftoneTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
 import OpeningIndentSpec (openingIndentTests)
@@ -45,6 +46,7 @@ tests =
       pdfDctTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
+      halftoneTests,
       testGroup "the size of a figure fitted to the column (root ADR 0440)" fitFigureTests,
       figureCaptionTests,
       svgColorTests,

@@ -174,7 +174,8 @@ figureT (Figure src web alt wr w cap pg rot nn ol pl)
 
 -- | The arguments of root ADR 0509 of a figure, written only when some is.
 placementT :: FigurePlacement -> Term
-placementT (FigurePlacement cpos calign cgap split spread extent) = TList [opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent]
+placementT (FigurePlacement cpos calign cgap split spread extent preset) =
+  TList ([opt (int . fromEnum) cpos, opt (int . fromEnum) calign, opt text cgap, opt int split, TBool spread, opt (int . fromEnum) extent] <> maybe [] (pure . text) preset)
 
 channelT :: ChannelBlock -> Term
 channelT = \case
@@ -565,7 +566,8 @@ termFigure t =
 termPlacement :: Term -> D FigurePlacement
 termPlacement t =
   asList t >>= \case
-    [cpos, calign, cgap, split, spread, extent] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap <*> asOpt asNatural split <*> asBool spread <*> asOpt asEnum extent
+    [cpos, calign, cgap, split, spread, extent] -> termPlacement (TList [cpos, calign, cgap, split, spread, extent, TNull])
+    [cpos, calign, cgap, split, spread, extent, preset] -> FigurePlacement <$> asOpt asEnum cpos <*> asOpt asEnum calign <*> asOpt asText cgap <*> asOpt asNatural split <*> asBool spread <*> asOpt asEnum extent <*> asOpt asText preset
     _ -> bad "図版の配置"
 
 termChannel :: Term -> D ChannelBlock

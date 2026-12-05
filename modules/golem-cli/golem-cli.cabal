@@ -7,6 +7,7 @@ author:             tett23
 maintainer:         tett23@gmail.com
 category:           Text
 build-type:         Simple
+extra-source-files: test/fixtures/halftone-cmyk.jpg
 
 -- With the flag on, golem-cli-test, which runs under the watchdog, is
 -- linked with the debug RTS, so that the watchdog of golem-test-support
@@ -66,6 +67,7 @@ test-suite golem-cli-test
                     CommandsSpec
                     FmtRubySpec
                     FmtTableSpec
+                    HalftoneSpec
                     KinsokuSpec
                     LocaleSpec
                     PathAnchorSpec
