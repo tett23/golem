@@ -34,7 +34,8 @@ builtinSources =
     ("String", "<builtin>/String.emet", stringSource),
     ("File", "<builtin>/File.emet", "pub read :: String -> String\n"),
     ("Inline", "<builtin>/Inline.emet", inlineSource),
-    ("Block", "<builtin>/Block.emet", blockSource)
+    ("Block", "<builtin>/Block.emet", blockSource),
+    ("Layout", "<builtin>/Layout.emet", layoutSource)
   ]
 
 {- | The constructors of the built-in modules that no module may use: the
@@ -253,8 +254,9 @@ blockSource =
       "  | FrameBlock String (List Block)",
       "  | PathBlock PathRef",
       "",
-      "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe String)",
+      "pub data PathRef = PathNumber Nat | PathDeclared String String String (Maybe String) | PathPainted String String String (Maybe String) PathFill",
       "  | MasterBlock String",
+      "pub data PathFill = GradientFill String",
       "",
       "pub data StyleKey = StyleKey String StyleValue",
       "",
@@ -415,4 +417,15 @@ stringSource =
       "",
       "pub map :: (Char -> e Char) -> String -> e String",
       "map f s = fromChars (List.map f (chars s))"
+    ]
+
+layoutSource :: Text
+layoutSource =
+  T.unlines
+    [ "pub data Drawing = Drawing Rat Rat String (List Item)",
+      "pub data Item = Path (Maybe Fill) (Maybe Stroke) (List Segment) | Group Transform (List Item)",
+      "pub data Fill = SolidFill String | GradientFill String",
+      "pub data Stroke = Stroke String Rat",
+      "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
+      "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
     ]

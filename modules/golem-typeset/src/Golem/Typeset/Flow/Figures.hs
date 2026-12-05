@@ -61,6 +61,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.FigureWidth (FigureWidth (..), figureWidthSp, parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
 import Golem.Html (codeTokens)
@@ -85,6 +86,7 @@ import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesOf)
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
+import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
@@ -175,7 +177,9 @@ placeFigure fe u fig content =
       -- the measure of the column, or of the frame (golem-driver ADR 0034)
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
-      written = figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
+      written = case Map.lookup (figSource fig) (bookDrawings (piBook inp)) of
+        Just (D.Drawing w' h' _ _) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+        Nothing -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written
       -- the pixels of an image, the crop box of a PDF figure after its rotation (golem-pdf ADR 0008)
@@ -950,9 +954,11 @@ loadFigures inp = do
   pairs <- mapM loadOne (figureKeys inp)
   pure (Map.fromList pairs)
   where
-    loadOne k@(s, page) = do
-      bytes <- figureBytes inp s
-      (k,) <$> decode s page bytes
+    loadOne k@(s, page) = case Map.lookup s (bookDrawings (piBook inp)) of
+      Just drawing -> pure (k, Right (P.SvgFigure (layoutDrawing drawing)))
+      Nothing -> do
+        bytes <- figureBytes inp s
+        (k,) <$> decode s page bytes
 
     decode s page bytes =
       if
@@ -993,9 +999,41 @@ loadFigures inp = do
           Left why -> Left (ColorConversion why)
           Right result -> Right (maybe original P.VectorFigure result)
 
+-- | The resolved layout IR becomes a vector form without a file parser.
+layoutDrawing :: D.ResolvedDrawing -> P.Drawing
+layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
+  where
+    item = \case
+      D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
+      D.Path fill stroke segments ->
+        let segs = map segment segments
+            line = (\(D.Stroke c width) -> (c, width)) <$> stroke
+         in case fill of
+              Nothing -> [P.DrawProcessPath Nothing line segs]
+              Just (D.SolidFill c) -> [P.DrawProcessPath (Just c) line segs]
+              Just (D.GradientFill g) ->
+                let shade = case g of
+                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) stops segs
+                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) stops segs
+                 in shade : [P.DrawProcessPath Nothing line segs | isJust line]
+    segment = \case
+      D.MoveTo p -> P.SegMove p
+      D.LineTo p -> P.SegLine p
+      D.CurveTo a b c -> P.SegCurve a b c
+      D.ClosePath -> P.SegClose
+    matrix = \case
+      D.Matrix a b c d e f -> [a, b, c, d, e, f]
+      D.Translate x y -> [1, 0, 0, 1, x, y]
+      D.Rotate angle x y ->
+        let c = cosDeg angle
+            s = sinDeg angle
+         in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
+
 -- | Read each original file once, even when more than one of its pages is used.
 loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)
-loadFigureSources inp = Map.fromList <$> mapM (\source -> (source,) <$> figureBytes inp source) (nub (map fst (figureKeys inp)))
+loadFigureSources inp = Map.fromList <$> mapM (\source -> (source,) <$> figureBytes inp source) files
+  where
+    files = filter (`Map.notMember` bookDrawings (piBook inp)) (nub (map fst (figureKeys inp)))
 
 figureBytes :: PdfInput -> Text -> IO BS.ByteString
 figureBytes inp source =
@@ -1010,13 +1048,15 @@ whose colours do not change or cannot be read, are not here: the PDF for
 the screen keeps those of the PDF for print.
 -}
 loadScreenFigures :: PdfInput -> IO (Map (Text, Int) P.FigureContent)
-loadScreenFigures inp = case figureColor (piStyle inp) of
-  Nothing -> pure Map.empty
-  Just swatch -> do
-    let keys = figureKeys inp
-    pairs <- mapM (\k -> fmap (k,) <$> loadOne swatch k) keys
-    pure (Map.fromList (catMaybes pairs))
+loadScreenFigures inp = do
+  recolored <- case figureColor (piStyle inp) of
+    Nothing -> pure []
+    Just swatch -> catMaybes <$> mapM (\k -> fmap (k,) <$> loadOne swatch k) files
+  pure (Map.fromList (native <> recolored))
   where
+    drawings = bookDrawings (piBook inp)
+    native = [((s, page), P.SvgFigure (P.screenDrawing (layoutDrawing drawing))) | (s, page) <- figureKeys inp, Just drawing <- [Map.lookup s drawings]]
+    files = filter ((`Map.notMember` drawings) . fst) (figureKeys inp)
     loadOne swatch (s, _) = do
       let path = T.unpack s
           lower = T.toLower s
@@ -1056,7 +1096,7 @@ one ('P.imageResolution').
 -}
 loadResolutions :: PdfInput -> IO (Map Text (Rational, Rational))
 loadResolutions inp = do
-  let raster s = not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
+  let raster s = Map.notMember s (bookDrawings (piBook inp)) && not (any (`T.isSuffixOf` T.toLower s) [".pdf", ".svg"])
       sources = nub (filter raster ([figSource f | (_, f) <- figureBlocks (piBook inp), f `elem` framed] <> map snd (frameImageFiles inp)))
   pairs <- mapM (\s -> (s,) . P.imageResolution <$> maybe (filesRead (piFiles inp) (fromRight (T.unpack s) (normalizeRelative (T.unpack s)))) pure (Map.lookup s (bookImages (piBook inp)))) sources
   pure (Map.fromList [(s, r) | (s, Just r) <- pairs])
