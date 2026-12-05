@@ -2423,7 +2423,7 @@ ligatureTests =
       let font = "\n[fonts.body]\nja = \"fonts/noto.otf\"\n"
           cidText = "[cid 1403 font=\"body\" collection=\"Adobe-Identity\": 日][cid 1403 font=\"body\" collection=\"Adobe-Identity\": 月]"
           ivsText = "[ivs \"U+E0100\": 㐂][ivs \"U+E0101\": 㐂]"
-          layouts = [horizontalStyle, replaceIn "horizontal" "vertical" horizontalStyle]
+          layouts = [horizontalStyle, replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)]
       mapM_
         ( \layout -> do
             pdf <- miniPdf realProvider False (layout <> font) (cidText <> ivsText <> "\n") [("fonts/noto.otf", noto)]
