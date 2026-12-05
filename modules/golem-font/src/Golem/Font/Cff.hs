@@ -36,9 +36,9 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import Data.Word (Word16)
 import Text.Read (readMaybe)
-import Data.Set qualified as Set
 
 -- | Whether the used references of a CFF table stay inside it.
 data CffCheck
@@ -265,9 +265,10 @@ data BareCffMetadata = BareCffMetadata
     bareCffPpem :: !Word16
   }
 
--- | Standalone CFF keeps its PostScript name in the Name INDEX and
--- extents in the Top DICT's FontBBox. Drawing it at its internal em-size
--- converts sofel's unhinted 26.6 geometry back to font units.
+{- | Standalone CFF keeps its PostScript name in the Name INDEX and
+extents in the Top DICT's FontBBox. Drawing it at its internal em-size
+converts sofel's unhinted 26.6 geometry back to font units.
+-}
 bareCffMetadata :: ByteString -> Maybe BareCffMetadata
 bareCffMetadata file = either (const Nothing) Just $ do
   let cef = BS.take 4 file == "OTTO"
@@ -290,8 +291,9 @@ bareCffMetadata file = either (const Nothing) Just $ do
       ppem = fromMaybe 1000 (Map.lookup 1207 top >>= sequence >>= matrixPpem)
   pure (BareCffMetadata name extents ppem)
 
--- | CFF normalizes the matrix by its vertical component. A matrix with
--- a zero yy uses yx. A degenerate matrix falls back to the default.
+{- | CFF normalizes the matrix by its vertical component. A matrix with
+a zero yy uses yx. A degenerate matrix falls back to the default.
+-}
 matrixPpem :: [Double] -> Maybe Word16
 matrixPpem [xx, yx, xy, yy, _, _]
   | abs determinant <= normSquared / 32 = Nothing

@@ -79,31 +79,92 @@ repositoryFonts =
     "test/fonts/SourceSerifVariable-Roman.ttf"
   ]
 
--- | A two-glyph standalone CFF with FontMatrix [0.002 0 0 yy 0 0].
--- Its glyph 1 is a 200 by 200 rectangle with a CharString width of 500.
+{- | A two-glyph standalone CFF with FontMatrix [0.002 0 0 yy 0 0].
+Its glyph 1 is a 200 by 200 rectangle with a CharString width of 500.
+-}
 matrixCff :: Word8 -> ByteString
-matrixCff yy = BS.concat
-  [ BS.pack [1, 0, 4, 4, 0, 1, 1, 1, 12],
-    "MatrixProbe",
-    BS.pack
-      [ 0, 1, 1, 1, 30, -- Top DICT INDEX
-        139, 139, 28, 0, 200, 28, 1, 44, 5, -- FontBBox
-        30, 10, 0, 47, 139, 139, 30, 10, 0, yy, 139, 139, 12, 7, -- FontMatrix
-        29, 0, 0, 0, 58, 17, -- CharStrings offset
-        0, 0, 0, 0, -- String and Global Subrs INDEXes
-        0, 2, 1, 1, 2, 22, -- CharStrings INDEX
-        14, 28, 1, 244, 139, 139, 21,
-        239, 139, 139, 28, 0, 200, 39, 139, 139, 28, 255, 56, 5, 14
-      ]
-  ]
+matrixCff yy =
+  BS.concat
+    [ BS.pack [1, 0, 4, 4, 0, 1, 1, 1, 12],
+      "MatrixProbe",
+      BS.pack
+        [ 0,
+          1,
+          1,
+          1,
+          30, -- Top DICT INDEX
+          139,
+          139,
+          28,
+          0,
+          200,
+          28,
+          1,
+          44,
+          5, -- FontBBox
+          30,
+          10,
+          0,
+          47,
+          139,
+          139,
+          30,
+          10,
+          0,
+          yy,
+          139,
+          139,
+          12,
+          7, -- FontMatrix
+          29,
+          0,
+          0,
+          0,
+          58,
+          17, -- CharStrings offset
+          0,
+          0,
+          0,
+          0, -- String and Global Subrs INDEXes
+          0,
+          2,
+          1,
+          1,
+          2,
+          22, -- CharStrings INDEX
+          14,
+          28,
+          1,
+          244,
+          139,
+          139,
+          21,
+          239,
+          139,
+          139,
+          28,
+          0,
+          200,
+          39,
+          139,
+          139,
+          28,
+          255,
+          56,
+          5,
+          14
+        ]
+    ]
 
 -- | An OTTO envelope containing only the CFF table.
 matrixCef :: ByteString
 matrixCef =
   let bare = matrixCff 0x3f
       directory =
-        "OTTO" <> BS.pack [0, 1, 0, 16, 0, 0, 0, 0]
-          <> "CFF " <> BS.pack [0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, fromIntegral (BS.length bare)]
+        "OTTO"
+          <> BS.pack [0, 1, 0, 16, 0, 0, 0, 0]
+          <> "CFF "
+          <> BS.pack [0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, fromIntegral (BS.length bare)]
    in directory <> bare
 
 -- | The glyph whose box comes from random.
