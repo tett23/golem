@@ -11,6 +11,7 @@ module Golem.Eval.Expr
     splitNamespace,
     callsFunction,
     evalExpr,
+    evalExpected,
     embedValue,
     freeNames,
     overLimit,

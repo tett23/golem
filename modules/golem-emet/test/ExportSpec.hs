@@ -215,6 +215,17 @@ keywordTests =
         codes "pub inline f :: (name :: Symbol = :accent) -> Inlines\nf _ = []\n" @?= []
         codes "pub inline f :: (name :: String = :accent) -> Inlines\nf _ = []\n" @?= ["E06103"]
         codes "pub inline f :: (name :: Symbol = \"accent\") -> Inlines\nf _ = []\n" @?= ["E06103"],
+      testCase "root ADR 0583 I1: a concrete ADT keyword default retains its fields and type arguments" $ do
+        let def value = "pub data Box a = Box a\npub inline stamp :: (box :: Box Int = " <> value <> ") -> Inlines\nstamp _ = []\n"
+        case load (def "Box 3") of
+          ([], Just p) -> do
+            let args = concatMap exArgs (Map.findWithDefault [] "main.emet" (programExports p))
+            case args of
+              [ArgKeyword "box" (ArgAdt "main.emet#Box" [ArgInt]) v] ->
+                v @?= VPublicAdt "main.emet#Box" [ArgInt] "main.emet#Box\tBox" [VInt 3]
+              _ -> assertFailure "the ADT keyword default was not exported"
+          (ds, _) -> assertFailure (show ds)
+        codes (def "Box \"three\"") @?= ["E06103"],
       testCase "keyword arguments with defaults; .emet passes them by place" $ do
         codes priceSrc @?= []
         r <- call priceSrc "fromInside" [] >>= ok

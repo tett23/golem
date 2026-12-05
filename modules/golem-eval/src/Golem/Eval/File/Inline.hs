@@ -150,11 +150,9 @@ G02120 for the number of the positional ones, G02121 for a value of
 another type. Nothing after an error, which is reported.
 -}
 functionArgs :: EvalContext -> SrcSpan -> Text -> Params -> [A.Located A.Argument] -> M (Maybe [Value])
-functionArgs ctx sp name ps args = do
-  vals <- forM args $ \la@(A.Located _ a) -> case a of
-    A.Positional _ -> fmap (Nothing,) <$> plainArgValue ctx sp (argOf la)
-    A.Keyword (A.Located _ k) _ -> fmap (Just k,) <$> plainArgValue ctx sp (argOf la)
-    _ -> pure (Right (Nothing, VNil))
+functionArgs _ sp name ps args = do
+  let positionalTypes = map Just (prPositional ps) <> repeat (prVarargs ps)
+  vals <- sequence (snd (mapAccumL readArgument positionalTypes args))
   -- Reuse the static reports at this call's place in the evaluation order.
   staticArity <- gets (Map.lookup sp . stStaticArityErrors)
   let errors = lefts vals <> functionArgumentDiagnostics True staticArity sp name ps args (map (either (const Nothing) (Just . snd)) vals)
@@ -170,10 +168,17 @@ functionArgs ctx sp name ps args = do
           Left _ -> pure Nothing
           Right pos -> pure (Just (pos <> map keyword (prKeywords ps)))
   where
-    argOf (A.Located asp a) = case a of
-      A.Positional v -> A.Located asp v
-      A.Keyword _ v -> A.Located asp v
-      _ -> A.Located asp (A.Word "")
+    keywordTypes = Map.fromList [(kpName p, kpType p) | p <- prKeywords ps]
+    readArgument expected (A.Located at argument) = case argument of
+      A.Positional v ->
+        let (wanted, rest) = case expected of
+              t : ts -> (t, ts)
+              [] -> (Nothing, [])
+         in (rest, readTyped Nothing wanted v)
+      A.Keyword (A.Located _ key) v -> (expected, readTyped (Just key) (Map.lookup key keywordTypes) v)
+      _ -> (expected, pure (Right (Nothing, VNil)))
+      where
+        readTyped key wanted v = fmap (key,) <$> plainArgValueAtType sp wanted (A.Located at v)
 
 {- | Evaluate only argument literals in the static pass. Expressions and
 embedded commands are not run, and spreads leave the argument order open.
@@ -1817,11 +1822,14 @@ same text in an expression (docs/adr ADR 0113, ADR 0111): a place that
 takes no range reads its arguments with 'plainArgValue'.
 -}
 argValue :: EvalContext -> SrcSpan -> A.ArgValue -> M (Either Diagnostic Value)
-argValue _ sp = \case
+argValue _ sp = argValueAtType sp Nothing
+
+argValueAtType :: SrcSpan -> Maybe ArgType -> A.ArgValue -> M (Either Diagnostic Value)
+argValueAtType sp expected = \case
   A.ExprArg e -> do
     noteRefs e
     en <- env
-    pure (evalAnalysed en e)
+    pure (maybe (evalExpected en expected e) Left (analyse en e))
   A.Word w | Just (a, b) <- rangeWord w -> case [q | Just (_, q) <- map numberOf [a, b], overLimit q] of
     _ : _ -> pure (Left (tooBigDiagnostic sp))
     [] -> do
@@ -1843,8 +1851,11 @@ the same text in an expression, so one that is no range has the code of
 that expression: G02104, G02106 or G02086 (docs/adr ADR 0135).
 -}
 plainArgValue :: EvalContext -> SrcSpan -> A.Located A.ArgValue -> M (Either Diagnostic Value)
-plainArgValue ctx sp (A.Located asp v) =
-  argValue ctx sp v >>= \case
+plainArgValue _ sp = plainArgValueAtType sp Nothing
+
+plainArgValueAtType :: SrcSpan -> Maybe ArgType -> A.Located A.ArgValue -> M (Either Diagnostic Value)
+plainArgValueAtType sp expected (A.Located asp v) =
+  argValueAtType sp expected v >>= \case
     Right r@(VRange _ _) -> pure (Left (rangeDiagnostic asp (written r)))
     other -> pure other
   where

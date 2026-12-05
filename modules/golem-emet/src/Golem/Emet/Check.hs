@@ -43,7 +43,8 @@ module Golem.Emet.Check
   )
 where
 
-import Control.Monad (forM, forM_, unless, when, zipWithM)
+import Control.Monad (forM, forM_, unless, when, zipWithM, (>=>))
+import Control.Monad qualified as Monad
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
@@ -66,7 +67,7 @@ import Golem.Emet.Solve
 import Golem.Emet.Syntax
 import Golem.Emet.Types
 import Golem.Eval.Expr (overLimit, tooBigDiagnostic)
-import Golem.Eval.Functions (ArgType (..))
+import Golem.Eval.Functions (ArgType (..), instantiateArgType)
 import Golem.Eval.Value (NumType (..), Value (..), mkNumber, numberOf)
 import Golem.Syntax
 
@@ -1734,7 +1735,7 @@ exportOf cx sig = case sigKind sig of
             | otherwise -> case (gmFieldType adts arity t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)
                 (_, Nothing) -> err "E06103" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
-                (Just a, Just e) -> case literalValue a e of
+                (Just a, Just e) -> case literalValue cx adts a e of
                   Nothing -> err "E06103" (exprLoc e) ("キーワード引数の既定の値は " <> showTy t <> " のリテラルに限ります: " <> argNameText n)
                   Just v -> (ArgKeyword (argNameText n) a v :) <$> go 2 seenVar rest
           SProse l
@@ -1750,14 +1751,21 @@ exportOf cx sig = case sigKind sig of
 {- | The value of a default of a keyword argument (docs/adr/0162): a
 literal of its type, a number widened to it.
 -}
-literalValue :: ArgType -> Expr -> Maybe Value
-literalValue t e = case (t, e) of
-  (_, EParen _ x) -> literalValue t x
+literalValue :: Ctx -> Set Text -> ArgType -> Expr -> Maybe Value
+literalValue cx adts t e = case (t, e) of
+  (_, EParen _ x) -> literalValue cx adts t x
   (ArgString, EStr _ s) -> Just (VString s)
   (ArgSymbol, ESymbol _ s) -> Just (VSymbol s)
   (ArgBool, ECon _ (QName Nothing "True")) -> Just (VBool True)
   (ArgBool, ECon _ (QName Nothing "False")) -> Just (VBool False)
-  (ArgList a, EList _ xs) -> VArray <$> traverse (literalValue a) xs
+  (ArgList a, EList _ xs) -> VArray <$> traverse (literalValue cx adts a) xs
+  (ArgAdt typeKey types, expr)
+    | (callee, values) <- spine expr,
+      ECon _ (QName Nothing name) <- unparen callee,
+      Just (_, ctor) <- Map.lookup name (vCons (cxVis cx)) -> do
+        Monad.guard (publicDataConstructor ctor && typeKey == ciTypeKey ctor && length types == ciParams ctor && length values == length (ciArgs ctor))
+        fieldTypes <- traverse (gmFieldType adts (ciParams ctor) >=> instantiateArgType types) (ciArgs ctor)
+        VPublicAdt typeKey types (conKey ctor) <$> zipWithM (literalValue cx adts) fieldTypes values
   (_, ENum _ v) -> number v
   (_, ENeg _ (ENum _ v)) -> numberOf v >>= \(_, q) -> number (mkNumber TRat (negate q))
   _ -> Nothing

@@ -32,6 +32,7 @@ book =
             ("price", InlineFunction (Params [ArgNat] Nothing [KeywordParam "tax" ArgBool (VBool True), KeywordParam "unit" ArgString (VString "円")]) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("tags", InlineFunction (Params [ArgString] (Just ArgString) []) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("emph-twice", InlineFunction noParams 1 "" (\_ slots sp -> Right [CharStyle sp "strong" (concat slots)])),
+            ("boxed", InlineFunction (Params [] Nothing [KeywordParam "box" (ArgAdt boxType [ArgInt]) (VPublicAdt boxType [ArgInt] boxConstructor [VInt 0])]) 0 "" (\vs _ sp -> Right [Text sp (shown vs)])),
             ("styled", InlineFunction noParams 0 "" (\_ _ sp -> Right [CharStyle sp "nonexistent" [Text sp "x"]]))
           ],
       fnBlock =
@@ -44,11 +45,14 @@ book =
       fnExpr =
         Map.fromList
           [ ("total", ExprFunction (Params [ArgList ArgNat] Nothing []) ArgNat "" (\vs _ -> Right (VNat (sum [n | VArray xs <- vs, VNat n <- xs])))),
+            ("Box", ExprConstructor (Params [ArgTypeVar 0] Nothing []) (ArgAdt boxType [ArgTypeVar 0]) "Box" boxConstructor),
             ("sum", ExprFunction (Params [] (Just ArgNat) []) ArgNat "" (\vs _ -> Right (VNat (sum [n | VArray xs <- vs, VNat n <- xs]))))
           ],
       fnOthers = Map.fromList [("helper", "pub だけの関数です")]
     }
   where
+    boxType = "functions/book.emet#Box"
+    boxConstructor = boxType <> "\tBox"
     shown = foldMap valueShown
     valueShown = \case
       VNat n -> "N" <> tshow n
@@ -56,6 +60,7 @@ book =
       VString t -> "S" <> t <> ";"
       VBool b -> if b then "T" else "F"
       VArray xs -> "[" <> foldMap valueShown xs <> "]"
+      VPublicAdt _ _ _ xs -> foldMap valueShown xs
       _ -> "?"
     tshow :: (Show a) => a -> Text
     tshow = Data.Text.pack . show
@@ -196,6 +201,10 @@ tests =
         texts "[book.price 1000]\n" @?= ["N1000TS円;"]
         texts "[book.price 1000 tax=false unit=\" 円\"]\n" @?= ["N1000FS 円;"]
         codesOf "[book.price 1000 rate=1]\n" @?= ["G02119"],
+      testCase "root ADR 0583 I1: a concrete ADT keyword specializes its manuscript argument" $ do
+        texts "[book.boxed]\n" @?= ["I0"]
+        texts "[book.boxed box=[= book.Box(8)]]\n" @?= ["I8"]
+        codesOf "[book.boxed box=[= book.Box(\"eight\")]]\n" @?= ["G02121"],
       testCase "a keyword argument written twice is G02077, as for a built-in command" $
         codesOf "[book.price 1000 tax=false tax=true]\n" @?= ["G02077"],
       testCase "Golem ADR 0351 I7, I8: every unknown occurrence and later duplicate keeps its own site" $ do
