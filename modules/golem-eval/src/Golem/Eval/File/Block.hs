@@ -183,7 +183,8 @@ staticCommandDiagnostics :: EvalContext -> A.File -> [Diagnostic]
 staticCommandDiagnostics ctx file =
   let (header, _) = fileHeader (A.fileBlocks file)
       (local, _) = fileStyles (ctxStyle ctx) header
-   in fst (staticCommandChecks (withFileStyles local ctx) file)
+      (source, _) = fileSettings sourceKeys (ctxSource ctx) header
+   in fst (staticCommandChecks ((withFileStyles local ctx) {ctxSource = source}) file)
 
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
 staticCommandChecks ctx file =
@@ -192,8 +193,8 @@ staticCommandChecks ctx file =
   where
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty}
     structuralCodes =
-      ["G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
-    visitBlock top held (A.Located sp b) = case b of
+      ["G02064", "G02079", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02032", "G02034", "G02036", "G02130", "G02158", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286"]
+    visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
       A.BulletList items -> mapM_ (mapM_ (visitBlock False held)) items
@@ -204,12 +205,14 @@ staticCommandChecks ctx file =
       A.Table _ headers rows -> mapM_ (visitInlines False) headers >> mapM_ (mapM_ (visitInlines False)) rows
       A.CodeBlock _ args _ -> checkWrittenCodeNumbers staticCtx sp args >> visitArguments args
       A.Attributed commands target -> do
+        checkWrittenKeepLines node
         bodyHeld <- foldM (visitCommand top) held commands
         checkAttachedLang commands target
         checkFencedBody sp commands target
         mapM_ (visitBlock top bodyHeld) target
       A.Fenced _ body -> mapM_ (visitBlock False held) body
       A.BlockCommand name args body -> do
+        when (A.locValue name == "style" && not (null body)) (checkWrittenKeepLines node)
         case name of
           A.Located nsp "set" ->
             -- Scalar declarations are SetVar; a command-form set needs one name.
@@ -222,6 +225,23 @@ staticCommandChecks ctx file =
         visitArguments args
         mapM_ (visitBlock False (held || holdsFrameContent b)) body
       _ -> pure ()
+    checkWrittenKeepLines node = do
+      isBuiltin <- builtinBlockAt staticCtx
+      when (isBuiltin "style" && Map.notMember "style" (phBlocks (ctxPlugins ctx))) $
+        mapM_ knownParagraphs (paragraphBlocks (ctxSource staticCtx) [node])
+      where
+        knownParagraphs = \case
+          A.Located _ (A.Attributed [A.Located sp (A.BlockCommand (A.Located _ "style") args [])] (Just target)) ->
+            checked sp args [target]
+          A.Located sp (A.BlockCommand (A.Located _ "style") args body) ->
+            checked sp args body
+          _ -> pure ()
+        checked sp args blocks = when (null (spreadsOf args)) $ do
+          ref <- gets (evalState (styleName staticCtx sp args))
+          when ((ref >>= paragraphLineBreaks staticCtx) == Just KeepLines) $
+            forM_ blocks $ \case
+              A.Located at (A.Paragraph inlines) -> mapM_ report (keptWhitespaceDiagnostics (keptParagraphLines at inlines))
+              _ -> pure ()
     visitCommand top held cmd@(A.Located _ command) = do
       visitBlock top held cmd
       pure (held || holdsFrameContent command)
@@ -2243,44 +2263,52 @@ left is dropped.
 styledParagraph :: EvalContext -> SrcSpan -> Maybe StyleRef -> [A.Located A.Inline] -> M [Block]
 styledParagraph ctx sp mref is = case mref of
   Nothing -> joined Nothing
-  Just ref -> case keysLineBreaks ref <$> Map.lookup (styleRefName ref) (ctxParaStyles ctx) of
+  Just ref -> case paragraphLineBreaks ctx ref of
     Nothing -> err "G02047" sp ("定義されていない段落スタイルです: " <> styleRefName ref) >> joined Nothing
     Just JoinLines -> joined (paragraphRef ref)
     Just KeepLines -> do
-      mapM_ escapedIndent (linesOf Nothing is)
-      mapM_ (escapedTrailing . snd) (linesOf Nothing is)
-      ls <- filter (not . null . snd) <$> mapM (\(bsp, l) -> (bsp,) <$> evalInlines ctx False (A.plainEscapes (trimLine l))) (linesOf Nothing is)
+      let lines' = keptParagraphLines sp is
+      mapM_ report (keptWhitespaceDiagnostics lines')
+      ls <- filter (not . null . snd) <$> mapM (\(bsp, l) -> (bsp,) <$> evalInlines ctx False (A.plainEscapes (trimLine l))) lines'
       pure $ case ls of
         [] -> []
         ((_, first) : rest) -> [block sp (Paragraph (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
   where
-    -- the line-breaks of the keys over those of the style (root ADR 0467)
-    keysLineBreaks r own = case Map.lookup "line-breaks" (styleRefKeys r) of
-      Just (StyleWord "keep") -> KeepLines
-      Just (StyleString "keep") -> KeepLines
-      Just (StyleWord "join") -> JoinLines
-      Just (StyleString "join") -> JoinLines
-      _ -> own
-    {- G02064: an escaped space or tab at the start of a line is dropped
-    as the plain ones are (golem-syntax ADR 0002). The line starts with
-    the escape (golem-parser ADR 0010). -}
-    escapedIndent = \case
-      (_, A.Located tsp (A.Escaped c) : _)
-        | c == ' ' || c == '\t' ->
-            report (notice "G02064" (mkSpan (spanFile tsp) (spanStart tsp) (spanStart tsp + 1)) "行頭のエスケープした空白は無視されます。字下げには全角の空白を使います")
-      _ -> pure ()
-    {- G02079: an escaped space or tab among the spaces and tabs at the end
-    of a line is dropped as well (golem-parser ADR 0012); one notice at
-    the first such escape. A line of blanks only is the indent of G02064. -}
-    escapedTrailing l = case [tsp | A.Located tsp (A.Escaped _) <- reverse (takeWhile blankEnd (reverse l))] of
-      (tsp : _) | not (all blankEnd l) -> report (notice "G02079" (mkSpan (spanFile tsp) (spanStart tsp) (spanStart tsp + 1)) "行末のエスケープした空白は無視されます")
-      _ -> pure ()
     joined st = (\x -> [block sp (Paragraph st x)]) <$> hardLines ctx sp is
-    -- lines with the span of the newline before each (the first has none);
-    -- a hard break is a newline here (docs/adr ADR 0016)
-    linesOf before xs = case break (\x -> isSoftBreak x || isHardBreak x) xs of
-      (l, []) -> [(fromMaybe sp before, l)]
-      (l, A.Located bsp _ : rest) -> (fromMaybe sp before, l) : linesOf (Just bsp) rest
+
+-- | An inline line-breaks key overrides a known paragraph style.
+paragraphLineBreaks :: EvalContext -> StyleRef -> Maybe LineBreaks
+paragraphLineBreaks ctx ref = case Map.lookup "line-breaks" (styleRefKeys ref) of
+  Just (StyleWord "keep") -> KeepLines <$ own
+  Just (StyleString "keep") -> KeepLines <$ own
+  Just (StyleWord "join") -> JoinLines <$ own
+  Just (StyleString "join") -> JoinLines <$ own
+  _ -> own
+  where
+    own = Map.lookup (styleRefName ref) (ctxParaStyles ctx)
+
+-- | The span of a line is its preceding newline, or the paragraph for its first line.
+keptParagraphLines :: SrcSpan -> [A.Located A.Inline] -> [(SrcSpan, [A.Located A.Inline])]
+keptParagraphLines before xs = case break (\x -> isSoftBreak x || isHardBreak x) xs of
+  (l, []) -> [(before, l)]
+  (l, A.Located next _ : rest) -> (before, l) : keptParagraphLines next rest
+
+{- | An escaped space at either edge is dropped, with a notice at the escape.
+A line of blanks only has no trailing notice (golem-parser ADR 0012).
+-}
+keptWhitespaceDiagnostics :: [(SrcSpan, [A.Located A.Inline])] -> [Diagnostic]
+keptWhitespaceDiagnostics lines' =
+  mapMaybe (escapedIndent . snd) lines' <> mapMaybe (escapedTrailing . snd) lines'
+  where
+    escapeSite tsp = mkSpan (spanFile tsp) (spanStart tsp) (spanStart tsp + 1)
+    escapedIndent = \case
+      A.Located tsp (A.Escaped c) : _
+        | c == ' ' || c == '\t' ->
+            Just (notice "G02064" (escapeSite tsp) "行頭のエスケープした空白は無視されます。字下げには全角の空白を使います")
+      _ -> Nothing
+    escapedTrailing l = case [tsp | A.Located tsp (A.Escaped _) <- reverse (takeWhile blankEnd (reverse l))] of
+      (tsp : _) | not (all blankEnd l) -> Just (notice "G02079" (escapeSite tsp) "行末のエスケープした空白は無視されます")
+      _ -> Nothing
 
 {- | The inlines of a paragraph that joins its lines, broken at its hard
 breaks (docs/adr ADR 0016): the lines joined by 'LineBreak'. A line left
