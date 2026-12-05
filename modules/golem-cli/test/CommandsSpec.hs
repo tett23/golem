@@ -93,12 +93,20 @@ standaloneSvgTests =
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeFile (root </> "art.gm") "Body text.\n"
+          writeFile (root </> "art.emet") "pub block text :: Blocks\ntext = []\n"
           writeFile (root </> "out.svg") "previous"
-          (code, output, errors) <- golemAt root ["svg", "art.gm", "--width", "0pt", "--height", "60pt", "-o", "out.svg", "--format", "json"]
-          code @?= ExitFailure 1
-          output @?= ""
-          assertBool errors ("art.gm" `isInfixOf` errors)
-          readFile (root </> "out.svg") >>= (@?= "previous")
+          forM_
+            [ ("art.gm", ["--width", "0pt", "--height", "60pt"]),
+              ("art.gm", ["--width", "100pt", "--height", "60pt"]),
+              ("art.emet", ["--entry", "text"]),
+              ("art.emet", ["--entry", "missing"])
+            ]
+            $ \(source, flags) -> do
+              (code, output, errors) <- golemAt root (["svg", source] <> flags <> ["-o", "out.svg", "--format", "json"])
+              code @?= ExitFailure 1
+              output @?= ""
+              assertBool errors (source `isInfixOf` errors)
+              readFile (root </> "out.svg") >>= (@?= "previous")
     ]
 
 aozoraTests :: TestTree
