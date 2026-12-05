@@ -89,9 +89,9 @@ trnsTest :: TestTree
 trnsTest = testCase "I11: the transparent pixels of the PNGs with tRNS are the white of the paper in pdftoppm (golem-pdf ADR 0014)" $ do
   tool <- pdftoppmTool
   forM_ tool $ \pdftoppm -> withSystemTempDirectory "golem-trns" $ \tmp -> do
-    copyTree "test/fixtures/figures" tmp
+    copyTree "../../examples/driver/figures" tmp
     createDirectoryIfMissing True (tmp </> "fonts")
-    copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+    copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
     copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
     p <- preflight (defaultPreflightOptions tmp)
     v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)

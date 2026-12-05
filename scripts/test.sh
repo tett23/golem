@@ -296,7 +296,7 @@ if same_builtins; then ok; else ng "root ADR 0470: all five builtin sources have
 # ---------------------------------------------------------------- fixtures/copy-fonts.sh
 
 CF=$WORK/copy-fonts
-FIX=$CF/modules/golem-driver/test/fixtures
+FIX=$CF/examples/driver
 mkdir -p "$CF/scripts/fixtures" "$FIX/tempest/fonts" "$FIX/kanikosen/fonts"
 cp "$HERE/fixtures/copy-fonts.sh" "$CF/scripts/fixtures/copy-fonts.sh"
 for f in SourceSerifVariable-Roman.ttf LICENSE-SourceSerif.txt; do printf '%s\n' "$f" >"$FIX/tempest/fonts/$f"; done
@@ -337,7 +337,7 @@ expect "copy-fonts: a licence that is missing" 1
 # fake cabal and golem write their names to $FP/calls, so that a
 # conversion after the mismatch shows.
 FP=$WORK/fetch-public-domain
-mkdir -p "$FP/root/scripts/fixtures" "$FP/root/modules/golem-driver/test/fixtures"
+mkdir -p "$FP/root/scripts/fixtures" "$FP/root/examples/driver"
 cp "$HERE/fixtures/fetch-public-domain.sh" "$FP/root/scripts/fixtures/fetch-public-domain.sh"
 fake "$FP/root/scripts/fixtures" copy-fonts.sh "echo copy-fonts >>\"$FP/calls\""
 fake "$FP/bin" curl "
@@ -829,11 +829,11 @@ if [ "$(lw_tree)" = "$LW_BEFORE" ]; then ok; else ng "root ADR 0418 I3: the chec
 # A copy of the benchmark in a fake root, with a fake cabal whose golem
 # writes the PDF and a fake font of the fixture (root ADR 0439).
 PD=$WORK/pd
-mkdir -p "$PD/scripts/bench" "$PD/modules/golem-driver/test/fixtures/kanikosen/fonts"
+mkdir -p "$PD/scripts/bench" "$PD/examples/driver/kanikosen/fonts"
 cp -R "$HERE/bench/path-drawing" "$PD/scripts/bench/"
 rm -rf "$PD/scripts/bench/path-drawing/fonts" "$PD/scripts/bench/path-drawing/build"
-printf 'font\n' >"$PD/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
-printf 'licence\n' >"$PD/modules/golem-driver/test/fixtures/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+printf 'font\n' >"$PD/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+printf 'licence\n' >"$PD/examples/driver/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
 fake "$PD/bin" golem 'mkdir -p build/pdf && echo built >build/pdf/book.pdf && echo "golem $*"; [ -f fonts/ja.otf ] && [ "$*" = "build --target pdf" ]'
 fake "$PD/bin" cabal "case \"\$1\" in build) exit 0 ;; list-bin) echo \"$PD/bin/golem\" ;; *) exit 1 ;; esac"
 run env PATH="$PD/bin:$PATH" sh "$PD/scripts/bench/path-drawing/measure.sh"

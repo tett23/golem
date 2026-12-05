@@ -760,7 +760,7 @@ cabal test golem-driver:golem-driver-output-test --test-options=--accept
 #### 見た目の回帰テスト
 
 見た目の回帰テストは、24 の入力の PDF を shem で 72 dpi の画像に描き、ページごとの SHA-256 を `scripts/visual/pages/` の参照と比べる（[docs/adr/0094](./docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
-入力には、機能を組み合わせた二冊の fixture（`modules/golem-driver/test/fixtures/complex-vertical` と `complex-horizontal`）を含む（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
+入力には、機能を組み合わせた二冊の fixture（`examples/driver/complex-vertical` と `complex-horizontal`）を含む（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
 二冊は、出力のゴールデンと決定性の検査（`scripts/determinism.sh` と `scripts/env-determinism/check.sh`）の入力でもある。
 二冊の参照やゴールデンを書き直すプルリクエストは、説明に、変わったページと変わった理由を書く（`CONTRIBUTING.md`）。
 
@@ -804,9 +804,14 @@ golem-font に依存するパッケージは、wasm で組むために Template 
 sh scripts/gen-embedded.sh
 ```
 
+#### 組版の見本
+
+[examples](examples/README.md) から、golem-driver がテストに使うプロジェクトを開ける。
+各プロジェクトは、`manifest.toml` のあるディレクトリを Aleph で開くか、必要なフォントを用意してからそのディレクトリで `golem build` を実行する。
+
 #### パブリックドメインの fixture
 
-テストの fixture の『テンペスト』と『蟹工船』、`modules/golem-driver/test/fixtures/pd/` の十冊は、`scripts/fixtures/fetch-public-domain.sh` が原文を取得して作る。
+テストの fixture の『テンペスト』と『蟹工船』、`examples/driver/pd/` の十冊は、`scripts/fixtures/fetch-public-domain.sh` が原文を取得して作る。
 原文の変換は `modules/golem-fixtures` の実行ファイル `golem-fixtures` が行う。
 このパッケージはリリースの配布物に入らない（[docs/adr/0023](./docs/adr/0023-fixture-converters-without-python.md)）。
 

@@ -79,11 +79,11 @@ tests =
                 assertBool (show r) (rectX r >= rectX area && rectX r + rectW r <= rectX area + rectW area)
           other -> assertFailure (either show (either show (const "unexpected index output")) other),
       testCase "root ADR 0400 A6, root ADR 0495 I3: the fixed excerpt reproduces a 9 to 11 page PDF without blanks" $ do
-        original <- TIO.readFile "test/fixtures/kanikosen/kanikosen.gm"
-        source <- TIO.readFile "test/fixtures/single-page/kanikosen.gm"
+        original <- TIO.readFile "../../examples/driver/kanikosen/kanikosen.gm"
+        source <- TIO.readFile "../../examples/driver/single-page/kanikosen.gm"
         source @?= T.unlines (take 164 (T.lines original))
-        manifest <- replaceIn "kanikosen.gm" "a.gm" <$> BS.readFile "test/fixtures/single-page/manifest.toml"
-        style <- BS.readFile "test/fixtures/single-page/style.toml"
+        manifest <- replaceIn "kanikosen.gm" "a.gm" <$> BS.readFile "../../examples/driver/single-page/manifest.toml"
+        style <- BS.readFile "../../examples/driver/single-page/style.toml"
         noto <- notoBytes
         result <- withMiniInput realProvider manifest style source [("fonts/ja.otf", noto)] $ \inp geom _ -> do
           typeAreaFor geom 1 @?= typeAreaFor geom 2

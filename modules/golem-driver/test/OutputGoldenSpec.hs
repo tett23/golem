@@ -95,7 +95,7 @@ golem-font.
 copyFonts :: FilePath -> IO ()
 copyFonts tmp = do
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
 
 {- | The sample fixture to one target. The EPUB is built as it is. The PDF
@@ -123,7 +123,7 @@ so the golden holds their SHA-256.
 -}
 figuresOutput :: Target -> IO BS.ByteString
 figuresOutput target = withSystemTempDirectory "golem-golden" $ \tmp -> do
-  copyTree "test/fixtures/figures" tmp
+  copyTree "../../examples/driver/figures" tmp
   copyFonts tmp
   buildOne tmp target (if target == TargetPdf then "G07039" : replicate 9 "G07151" else [])
 
@@ -159,7 +159,7 @@ the range pass.
 -}
 complexOutput :: FilePath -> Target -> IO BS.ByteString
 complexOutput name target = withSystemTempDirectory "golem-golden" $ \tmp -> do
-  copyTree ("test/fixtures" </> name) tmp
+  copyTree ("../../examples/driver" </> name) tmp
   copyFonts tmp
   out <- buildOne tmp target ["G07151" | target == TargetPdf]
   when (target == TargetPdf) $

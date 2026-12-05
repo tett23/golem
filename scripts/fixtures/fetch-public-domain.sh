@@ -28,7 +28,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GOLEM=${GOLEM:-golem}
 CABAL=${CABAL:-cabal}
-FIX=$ROOT/modules/golem-driver/test/fixtures
+FIX=$ROOT/examples/driver
 PD=$FIX/pd
 if command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
 TMP=$(mktemp -d)

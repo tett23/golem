@@ -212,9 +212,9 @@ lineFillers n = T.concat ["埋め草の段落" <> T.pack (show k) <> "。\n" | k
 -- | The conformance fixture (docs/adr ADR 0183) with fonts, built to PDF; the other style and manifest when given.
 conformancePdf :: Maybe FilePath -> Maybe FilePath -> IO BS.ByteString
 conformancePdf style manifest = withSystemTempDirectory "golem-inside" $ \tmp -> do
-  copyTree "test/fixtures/conformance" tmp
+  copyTree "../../examples/driver/conformance" tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "style.toml")) style
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest
@@ -227,9 +227,9 @@ conformancePdf style manifest = withSystemTempDirectory "golem-inside" $ \tmp ->
 -- | The structure tree of the conformance fixture (docs/adr ADR 0183).
 conformanceTree :: Maybe FilePath -> Maybe FilePath -> IO [T.Text]
 conformanceTree style manifest = withSystemTempDirectory "golem-inside" $ \tmp -> do
-  copyTree "test/fixtures/conformance" tmp
+  copyTree "../../examples/driver/conformance" tmp
   createDirectoryIfMissing True (tmp </> "fonts")
-  copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+  copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "style.toml")) style
   mapM_ (\f -> copyFile (tmp </> f) (tmp </> "manifest.toml")) manifest

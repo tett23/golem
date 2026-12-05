@@ -190,7 +190,7 @@ publicDomainTests skips =
       testGroup "ten public-domain books (docs/adr/0026)" (map (pdBookTest skips) pdBooks)
     ]
 
--- | The books of test/fixtures/pd (docs/adr/0026) and whether each is set vertically.
+-- | The books of ../../examples/driver/pd (docs/adr/0026) and whether each is set vertically.
 pdBooks :: [(FilePath, Bool)]
 pdBooks =
   [ ("merry-wives", False),
@@ -205,22 +205,22 @@ pdBooks =
     ("ushiyama-hotel", True)
   ]
 
-{- | A book of test/fixtures/pd is checked without errors. With GOLEM_PD_BOOKS=1
+{- | A book of ../../examples/driver/pd is checked without errors. With GOLEM_PD_BOOKS=1
 (docs/adr ADR 0074: 1 only), it is built to every target too, which takes most of a minute for the
 ten (docs/adr/0026). The books do not commit their fonts; the fonts of
 蟹工船 and The Tempest are copied in, as scripts/fixtures/copy-fonts.sh does.
 -}
 pdBookTest :: Skips -> (FilePath, Bool) -> TestTree
 pdBookTest skips (name, vertical) = testCase name $ withSystemTempDirectory "golem-pd" $ \tmp -> do
-  let src = "test/fixtures/pd" </> name
+  let src = "../../examples/driver/pd" </> name
   entries <- listDirectory src
   forM_ entries $ \e -> do
     isDir <- doesDirectoryExist (src </> e)
     unless isDir (copyFile (src </> e) (tmp </> e))
   let (fonts, font) =
         if vertical
-          then ("test/fixtures/kanikosen/fonts", "NotoSerifJP-Regular.otf")
-          else ("test/fixtures/tempest/fonts", "SourceSerifVariable-Roman.ttf")
+          then ("../../examples/driver/kanikosen/fonts", "NotoSerifJP-Regular.otf")
+          else ("../../examples/driver/tempest/fonts", "SourceSerifVariable-Roman.ttf")
   createDirectoryIfMissing True (tmp </> "fonts")
   copyFile (fonts </> font) (tmp </> "fonts" </> font)
   full <- envFlag "GOLEM_PD_BOOKS"

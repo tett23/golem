@@ -47,7 +47,7 @@ suite = do
 
 -- | Noto Serif JP of golem-driver's 蟹工船 fixture, which broken-cmap of scripts/wasm/compare.sh breaks too.
 notoPath :: FilePath
-notoPath = "../golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf"
+notoPath = "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
 
 load :: FilePath -> IO Font
 load name = do

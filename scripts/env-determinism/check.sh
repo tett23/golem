@@ -58,7 +58,7 @@ WORK=$(mktemp -d)
 trap 'chmod -R u+rwX "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/home-a" "$WORK/home-b" "$WORK/xdg/cache" "$WORK/xdg/config" "$WORK/xdg/data" "$WORK/stage" "$WORK/lists"
 FAILED=0
-FIX=$ROOT/modules/golem-driver/test/fixtures
+FIX=$ROOT/examples/driver
 SMALL="exprs sample sample-pdf diagnostics complex-vertical complex-horizontal"
 BOOKS="merry-wives frogs snark elements-of-style nightmare-abbey koya-hijiri ichiaku-no-suna haru-to-shura taira-no-masakado ushiyama-hotel"
 LARGE="tempest kanikosen $BOOKS manual manual-dev"
@@ -112,7 +112,7 @@ stage() {
       cp -R "$FIX/sample" "$d"
       mkdir -p "$d/fonts"
       # Noto Serif JP has every character of the sample (docs/adr/0081)
-      cp "$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" "$d/fonts/ja.otf"
+      cp "$ROOT/examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" "$d/fonts/ja.otf"
       cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$d/fonts/latin.otf"
       cp "$ROOT/scripts/determinism/pdf-style.toml" "$d/style.toml"
       printf '\n[targets.pdf]\n' >>"$d/manifest.toml"

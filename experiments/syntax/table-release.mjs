@@ -27,7 +27,7 @@ function build(bin, line, rules = "", flags = [], target = "text") {
   const cwd = mkdtempSync(join(tmpdir(), "table-release-"));
   try {
     writeFileSync(join(cwd, "manifest.toml"), manifest + rules);
-    const fixture = new URL("../../modules/golem-driver/test/fixtures/tempest/", import.meta.url);
+    const fixture = new URL("../../examples/driver/tempest/", import.meta.url);
     copyFileSync(new URL("style.toml", fixture), join(cwd, "style.toml"));
     cpSync(new URL("fonts/", fixture), join(cwd, "fonts"), { recursive: true });
     writeFileSync(join(cwd, "a.gm"), line + "\n");

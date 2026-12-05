@@ -14,7 +14,7 @@
 set -eu
 BOOK=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$BOOK/../../.." && pwd)
-FONTS=$ROOT/modules/golem-driver/test/fixtures/kanikosen/fonts
+FONTS=$ROOT/examples/driver/kanikosen/fonts
 
 cd "$ROOT"
 cabal build -v0 exe:golem --disable-tests

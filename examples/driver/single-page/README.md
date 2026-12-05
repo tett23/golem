@@ -16,7 +16,7 @@
 
 ```sh
 git show f2a0e3b8949593063ed1888535d7ed48e690c782:modules/golem-driver/test/fixtures/kanikosen/kanikosen.gm |
-  head -n 164 > modules/golem-driver/test/fixtures/single-page/kanikosen.gm
+  head -n 164 > examples/driver/single-page/kanikosen.gm
 ```
 
 フォントは既存 fixture と同じ Noto Serif CJK JP 2.003 の日本語サブセット OTF（SIL Open Font License 1.1）を使う。

@@ -1670,7 +1670,7 @@ the CLI reproduction of the security audit of 2026-11-05 (V-03).
 -}
 withRefsReplaced :: T.Text -> T.Text -> (FilePath -> IO a) -> IO a
 withRefsReplaced fromText toText act = withSystemTempDirectory "golem-bib" $ \tmp -> do
-  copyTree "test/fixtures/bibliographies" tmp
+  copyTree "../../examples/driver/bibliographies" tmp
   refs <- BS.readFile (tmp </> "refs.json")
   let from = TE.encodeUtf8 fromText
       to = TE.encodeUtf8 toText

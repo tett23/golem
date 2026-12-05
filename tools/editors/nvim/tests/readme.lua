@@ -11,7 +11,7 @@ return function(t)
   vim.opt.runtimepath:prepend(site)
   dofile(site .. '/init.lua')
 
-  local samples = t.editors .. '/../../modules/golem-driver/test/fixtures/emet-samples/'
+  local samples = t.editors .. '/../../examples/driver/emet-samples/'
   -- each with the pattern of a line that starts with a capture: a heading,
   -- a comment
   local files = { { 'text.gm', 'golem', '^# ' }, { 'fn/lib.emet', 'emet', '^%-%- ' } }

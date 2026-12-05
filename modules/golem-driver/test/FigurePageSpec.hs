@@ -61,7 +61,7 @@ tests =
         [(n, hasLines) | (n, _ : _, hasLines) <- freePages pl'] @?= [(2, False)],
       testCase "root ADR 0509 A1: the samples of horizontal and vertical writing (specimens/figure-extent) build, with a spread and a page of extent" $
         forM_ ["horizontal", "vertical"] $ \mode -> do
-          let dir = "test/fixtures/specimens/figure-extent/" <> mode <> "/"
+          let dir = "../../examples/driver/specimens/figure-extent/" <> mode <> "/"
           style <- BS.readFile (dir <> "style.toml")
           source <- TE.decodeUtf8 <$> BS.readFile (dir <> "chapters/01-figures.gm")
           images <- mapM (\f -> ("images/" <> f,) <$> BS.readFile (dir <> "images/" <> f)) ["landscape.svg", "tall.svg", "wide.svg"]

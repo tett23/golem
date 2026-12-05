@@ -180,12 +180,12 @@ prepareInput name tmp = case name of
     | Just book <- T.stripPrefix "pd-" (T.pack name) -> pdBook (T.unpack book)
     | otherwise -> assertFailure ("build.sh has an input the test does not know: " <> name)
   where
-    fix d = "test/fixtures" </> d
+    fix d = "../../examples/driver" </> d
     -- a fixture with fonts/ja.otf and fonts/latin.otf (fonts in build.sh)
     fixtureWith d = do
       copyTree (fix d) tmp
       createDirectoryIfMissing True (tmp </> "fonts")
-      copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
+      copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
       copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
     -- bleed = "3mm" after [page], as the awk of build.sh writes it
     withBleed = do
@@ -197,8 +197,8 @@ prepareInput name tmp = case name of
       copyTree (fix ("pd" </> book)) tmp
       createDirectoryIfMissing True (tmp </> "fonts")
       if book `elem` ["merry-wives", "frogs", "snark", "elements-of-style", "nightmare-abbey"]
-        then copyFile "test/fixtures/tempest/fonts/SourceSerifVariable-Roman.ttf" (tmp </> "fonts/SourceSerifVariable-Roman.ttf")
-        else copyFile "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/NotoSerifJP-Regular.otf")
+        then copyFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf" (tmp </> "fonts/SourceSerifVariable-Roman.ttf")
+        else copyFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/NotoSerifJP-Regular.otf")
     -- the manual with the build-info.gm of build.sh, a CFF font of the fixtures for each of its fonts
     manualInput = do
       copyTree ("../.." </> name) tmp
@@ -211,7 +211,7 @@ prepareInput name tmp = case name of
       forM_ paths $ \p -> do
         there <- doesFileExist (tmp </> p)
         unless there $
-          copyFile (if "JP" `isInfixOf` p then "test/fixtures/kanikosen/fonts/NotoSerifJP-Regular.otf" else "../golem-font/test/fonts/SourceSansPro-Regular.otf") (tmp </> p)
+          copyFile (if "JP" `isInfixOf` p then "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf" else "../golem-font/test/fonts/SourceSansPro-Regular.otf") (tmp </> p)
 
 -- ------------------------------------------------------------------ the kinds of a PDF
 

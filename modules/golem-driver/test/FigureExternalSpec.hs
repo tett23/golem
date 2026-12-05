@@ -69,7 +69,7 @@ figureSource file =
 figureFiles :: FilePath -> IO [(FilePath, BS.ByteString)]
 figureFiles file = do
   bytes <- BS.readFile (dir </> file)
-  web <- BS.readFile "test/fixtures/figures/images/gray.png"
+  web <- BS.readFile "../../examples/driver/figures/images/gray.png"
   pure [("images" </> file, bytes), ("images/web.png", web)]
 
 -- | The samples whose file is here.

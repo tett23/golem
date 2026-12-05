@@ -16,7 +16,7 @@ import Test.Tasty.HUnit
 -- | The files of the kanikosen fixture, by their paths from it.
 kanikosen :: IO (Map.Map FilePath BS.ByteString)
 kanikosen = do
-  let root = "test/fixtures/kanikosen"
+  let root = "../../examples/driver/kanikosen"
       one p = (p,) <$> BS.readFile (root </> p)
   fonts <- map ("fonts/" <>) <$> listDirectory (root </> "fonts")
   Map.fromList <$> mapM one (["manifest.toml", "style.toml", "kanikosen.gm"] <> fonts)
