@@ -508,14 +508,7 @@ data TocPage = TocPage
 
 -- | Inline lists for collecting note sites, including code captions.
 blockNoteInlineLists :: Block -> [[Inline]]
-blockNoteInlineLists b@(Block _ _ _ body) = case body of
-  CodeBlock c -> maybe [] pure (codeCaption c)
-  BulletList items -> concatMap (concatMap blockNoteInlineLists . itemBlocks) items
-  OrderedList items -> concatMap (concatMap blockNoteInlineLists . itemBlocks) items
-  DefList gs -> concat [dgTerms g <> concatMap (concatMap blockNoteInlineLists) (dgDefs g) | g <- gs]
-  FigureBlock fig -> concatMap blockNoteInlineLists (figCaption fig)
-  FrameBlock _ held -> concatMap blockNoteInlineLists held
-  _ -> blockInlineLists b
+blockNoteInlineLists = blockInlineListsWithCodeCaptions
 
 -- | The page labels assumed in a round of S2: of labels and of index marks (golem-driver ADR 0007, docs/adr/0260).
 data Assumed = Assumed

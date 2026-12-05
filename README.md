@@ -340,6 +340,8 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
 語句ごとの合字やスモールキャップは `[ot-features "smcp,-liga": office]`、可変フォントの座標は `[font-axes axes="wght=650": Example]` のように指定する。
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font="body" collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
+HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる。
+名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。
@@ -464,6 +466,18 @@ PDF/X-4 ではリンクの文字としおりを保ち、本文のクリック領
 文書の中の参照も、行先へのリンクになる。
 PDF は、目次の項目の並びから閉じたしおりを作り、相互参照、注の印と注の側の印、目次の項目、索引のページ番号、参考文献を指す引用の番号を、文書の中の行先へのリンクにする。
 HTML と EPUB では、`[ref-number]` と `[ref-title]` もラベルの行先へのリンクになる（[ADR 0267](./docs/adr/0267-pdf-bookmarks-and-links-inside-the-document.md)）。
+
+### 図形を単体の SVG に書き出す
+
+`golem svg` では、マニフェストを用意せずに原稿のパスや Emet の図形を書き出せる。 [root ADR 0584](docs/adr/0584-export-standalone-svg-drawings.md)
+
+```sh
+golem svg diagram.gm --width 120mm --height 80mm -o diagram.svg
+golem svg art.emet --entry tide --style paint.toml -o tide.svg
+```
+
+Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数を指定する。
+`-o` を省くと SVG を標準出力に書く。
 
 ### PDF の出力と入稿
 

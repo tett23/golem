@@ -86,7 +86,6 @@ import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Project.Style.Resolve (TableRules (..), paraSizeSource, tableRulesOf)
 import Golem.Project.Style.Types (CodeStyle (..), Composition (..), Dim (..), FrameDef (..), Grid (..), GridAlignment (..), KeepParts (..), Page (..), PageLayout (..), ParaStyleDef (..), RuleStyle (..), Style (..), Swatch (..), borderStyleAt, dimToSp, outlinePath, paraStyle, resolvedParagraphPitch)
 import Golem.Svg qualified as S
-import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
@@ -97,7 +96,7 @@ import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
-import Golem.Typeset.Svg (drawingImportedPage, figureColor, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import System.FilePath (takeBaseName)
@@ -998,36 +997,6 @@ loadFigures inp = do
         pure $ case changed of
           Left why -> Left (ColorConversion why)
           Right result -> Right (maybe original P.VectorFigure result)
-
--- | The resolved layout IR becomes a vector form without a file parser.
-layoutDrawing :: D.ResolvedDrawing -> P.Drawing
-layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
-  where
-    item = \case
-      D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
-      D.Path fill stroke segments ->
-        let segs = map segment segments
-            line = (\(D.Stroke c width) -> (c, width)) <$> stroke
-         in case fill of
-              Nothing -> [P.DrawProcessPath Nothing line segs]
-              Just (D.SolidFill c) -> [P.DrawProcessPath (Just c) line segs]
-              Just (D.GradientFill g) ->
-                let shade = case g of
-                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) stops segs
-                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) stops segs
-                 in shade : [P.DrawProcessPath Nothing line segs | isJust line]
-    segment = \case
-      D.MoveTo p -> P.SegMove p
-      D.LineTo p -> P.SegLine p
-      D.CurveTo a b c -> P.SegCurve a b c
-      D.ClosePath -> P.SegClose
-    matrix = \case
-      D.Matrix a b c d e f -> [a, b, c, d, e, f]
-      D.Translate x y -> [1, 0, 0, 1, x, y]
-      D.Rotate angle x y ->
-        let c = cosDeg angle
-            s = sinDeg angle
-         in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
 
 -- | Read each original file once, even when more than one of its pages is used.
 loadFigureSources :: PdfInput -> IO (Map Text BS.ByteString)

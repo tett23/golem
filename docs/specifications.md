@@ -3601,6 +3601,12 @@ PDF の抽出、HTML、EPUB とプレーンテキストは、原稿に書いた�
 `instance` は全座標を置き換え、`axes` は指定した軸だけを置き換える。
 HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決した座標を `font-variation-settings` に書く。
 
+`fonts = "embed"` では、各範囲で使うフェイスについて、フォントの役割の既定座標、名前付きインスタンス、原稿の軸指定をこの順に反映する。
+`fonts = "generic"` では、原稿の軸指定を外側から内側へ重ね、フェイスにある軸と値の範囲は閲覧環境に委ねる。 [root ADR 0585](adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
+汎用ファミリーで名前付きインスタンスを指定すると、ビルドと `golem check` の Web 検査は引数の位置に G08110 を出す。
+ビルドでは対象の HTML と EPUB の出力を止める。
+同時に指定された PDF は、フォントと座標を解決できれば出力する。
+
 #### 約物の字形
 
 文字スタイルと段落スタイルは、和文の約物の字形を選ぶキー `punctuation-width` も持つ（[ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)）。
@@ -12365,7 +12371,26 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
+
+### golem svg
+
+`golem svg` は、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
+入力ファイルのディレクトリを import の根とし、`manifest.toml` は探索しない。
+体裁ファイルを読むときは `--style` で指定する。
+
+`.gm` を渡すときは `--width` と `--height` に正の絶対長さを書く。
+キャンバスの左上を原点とし、原稿に出てくる順にパスと図版を描く。
+塗りも線スタイルも指定していないパスは、幅 1 pt の黒い線で描く。
+本文の組版を必要とするブロックはエラーになる。
+`.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
+キャンバスには図版の寸法を使う。
+
+SVG は標準出力に書く。
+`-o` を指定すると、完成した SVG でファイルを置き換える。
+診断は標準エラー出力に書き、失敗時は既存の出力ファイルを保つ。
+色は画面用 PDF と同じ sRGB にそろえ、グラデーションは同じ SVG の中から参照する。
 
 ### golem new
 

@@ -7,6 +7,9 @@ module Golem.Typeset.Svg
     recolorFigure,
     drawingImportedPage,
     drawingSvg,
+    standaloneDrawingSvg,
+    layoutDrawing,
+    standalonePath,
     figureColor,
     unsupportedMessage,
     markerMessage,
@@ -14,19 +17,27 @@ module Golem.Typeset.Svg
   )
 where
 
+import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
+import Golem.Doc.Drawing qualified as D
+import Golem.Geometry qualified as G
+import Golem.LayoutSpec (Rect (..), pathShape)
+import Golem.Length qualified as L
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object qualified as O
-import Golem.Project.Style.Types (Style (..), Swatch (..))
+import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PathDef (..), RuleStyle (..), Style (..), Swatch (..))
 import Golem.Svg qualified as S
+import Golem.Svg.Number (cosDeg, sinDeg)
 import Golem.Typeset.FigureColor (Cmyk, rgbTone)
+import Golem.Typeset.RuleShape (ShapeDrawn (..), shapeMarks)
 
 -- | The drawing of an SVG in the terms of golem-pdf.
 svgDrawing :: S.Svg -> P.Drawing
@@ -156,16 +167,158 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
     replace _ x@P.DrawProcessGradient {} = x
 recolorFigure _ figure = figure
 
+-- | The resolved layout IR becomes a vector form without a file parser.
+layoutDrawing :: D.ResolvedDrawing -> P.Drawing
+layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
+  where
+    item = \case
+      D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
+      D.Path fill stroke segments ->
+        let segs = map segment segments
+            line = (\(D.Stroke c width) -> (c, width)) <$> stroke
+         in case fill of
+              Nothing -> [P.DrawProcessPath Nothing line segs]
+              Just (D.SolidFill c) -> [P.DrawProcessPath (Just c) line segs]
+              Just (D.GradientFill g) ->
+                let shade = case g of
+                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) stops segs
+                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) stops segs
+                 in shade : [P.DrawProcessPath Nothing line segs | isJust line]
+    segment = \case
+      D.MoveTo p -> P.SegMove p
+      D.LineTo p -> P.SegLine p
+      D.CurveTo a b c -> P.SegCurve a b c
+      D.ClosePath -> P.SegClose
+    matrix = \case
+      D.Matrix a b c d e f -> [a, b, c, d, e, f]
+      D.Translate x y -> [1, 0, 0, 1, x, y]
+      D.Rotate angle x y ->
+        let c = cosDeg angle
+            s = sinDeg angle
+         in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
+
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
 drawingSvg :: P.Drawing -> Text
-drawingSvg (P.Drawing (width, height) items _) =
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" <> number width <> "\" height=\"" <> number height <> "\" viewBox=\"0 0 " <> number width <> " " <> number height <> "\">" <> children "g" items <> "</svg>"
+drawingSvg (P.Drawing size items _) =
+  drawingSvgWith "" (showRationalDigits 12) size items []
+
+{- | Draw a manuscript path in canvas coordinates. Rule geometry comes from
+the same line-style implementation as the PDF.
+-}
+standalonePath :: Style -> (L.Sp, L.Sp) -> PathDef -> Either Text P.Drawing
+standalonePath styles size@(_, height) def = do
+  if pdXFrom def == FromLeft then pure () else Left "単体のパスの x-from は left を使います"
+  path <- maybe (Left "パスの座標がありません") Right (pdPath def)
+  let name = pdLineStyle def
+  line <- traverse (\n -> maybe (Left ("線スタイルがありません: " <> n)) Right (Map.lookup n (stLineStyles styles))) name
+  color <- case line >>= lsdColor of
+    Nothing -> pure (0, 0, 0, 100)
+    Just swatch -> swatchColor swatch
+  let effective = case (line, pdGradient def) of
+        (Nothing, Nothing) -> Just (LineStyleDef (L.toSp L.Pt 1) Nothing RuleSolid)
+        _ -> line
+      key = "_standalone"
+      custom = styles {stLineStyles = maybe Map.empty (Map.singleton key) effective}
+      shape = pathShape custom (def {pdLineStyle = Just key})
+      (r, g, b) = Color.cmykPercentToRgb8 color
+      rgb = Color.rgb8Clamped r g b
+      outline = maybe [] (concatMap (mark rgb) . sdMarks) (shape >>= shapeMarks size False Nothing)
+  fill <- maybe (Right []) (gradient path) (pdGradient def)
+  pure (P.Drawing (point size) (fill <> outline) [1, 0, 0, 1, 0, 0])
   where
-    number = showRationalDigits 12
+    pt = L.fromSp L.Pt
+    point (x, y) = (pt x, pt y)
+    down (x, y) = point (x, height - y)
+    swatchColor name = case Map.lookup name (stSwatches styles) of
+      Just (Swatch cmyk) -> Right cmyk
+      Nothing -> Left ("スウォッチがありません: " <> name)
+    gradient path = \case
+      LinearGradient (a, b) stops -> go path (P.Axial (point a) (point b)) stops
+      RadialGradient center radius stops -> go path (P.Concentric (point center) (pt radius)) stops
+    go path geometry stops = do
+      colors <- traverse (\(at, name) -> (at,) <$> swatchColor name) (toList stops)
+      pure [P.DrawProcessGradient geometry colors (segments point path)]
+    segments convert (G.Path subs) = concatMap sub subs
+      where
+        sub (G.SubPath start rest closed) =
+          P.SegMove (convert start) : map segment rest <> [P.SegClose | closed]
+        segment = \case
+          G.LineTo end -> P.SegLine (convert end)
+          G.CurveTo a b end -> P.SegCurve (convert a) (convert b) (convert end)
+    mark rgb = \case
+      P.StrokedPath (P.LineStroke (G.Stroke width cap join) dash phase) path ->
+        [P.DrawPath (P.PathPaint Nothing P.NonZero (Just (P.PathStroke rgb (pt width) cap join 4 (map pt dash) (pt phase)))) (segments down path)]
+      P.Rule (Rect x y w h) ->
+        filled rgb P.NonZero [P.SegMove (down (x, y)), P.SegLine (down (x + w, y)), P.SegLine (down (x + w, y + h)), P.SegLine (down (x, y + h)), P.SegClose]
+      P.Disc x y radius ->
+        let (cx, cy) = down (x, y)
+            rad = pt radius
+            k = rad * (5522847498 / 10000000000)
+         in filled
+              rgb
+              P.NonZero
+              [ P.SegMove (cx + rad, cy),
+                P.SegCurve (cx + rad, cy + k) (cx + k, cy + rad) (cx, cy + rad),
+                P.SegCurve (cx - k, cy + rad) (cx - rad, cy + k) (cx - rad, cy),
+                P.SegCurve (cx - rad, cy - k) (cx - k, cy - rad) (cx, cy - rad),
+                P.SegCurve (cx + k, cy - rad) (cx + rad, cy - k) (cx + rad, cy),
+                P.SegClose
+              ]
+      P.FilledPath rule path -> filled rgb rule (segments down path)
+      P.Saved marks -> concatMap (mark rgb) marks
+      _ -> []
+    filled rgb rule path = [P.DrawPath (P.PathPaint (Just rgb) rule Nothing) path]
+
+-- | The SVG canvas and its ordered drawings (root ADR 0584).
+standaloneDrawingSvg :: (Rational, Rational) -> [(Maybe Text, P.Drawing)] -> Text
+standaloneDrawingSvg size drawings =
+  drawingSvgWith "pt" standaloneNumber size [] [(alt, P.drItems (P.screenDrawing drawing)) | (alt, drawing) <- drawings]
+
+-- Use ordinary decimals for page-sized coordinates. For nonzero values
+-- that would round to zero, move the decimal point before rounding.
+standaloneNumber :: Rational -> Text
+standaloneNumber x
+  | x < 0 = "-" <> standaloneNumber (negate x)
+  | rounded /= "0" || x == 0 = rounded
+  | otherwise =
+      let (value, places) = shift x (0 :: Int)
+       in if places <= 32 then showRationalDigits (places + 18) x else showRationalDigits 18 value <> "e-" <> T.pack (show places)
+  where
+    rounded = showRationalDigits 18 x
+    shift y n | y >= 1 = (y, n)
+    shift y n = shift (10 * y) (n + 1)
+
+drawingSvgWith :: Text -> (Rational -> Text) -> (Rational, Rational) -> [P.DrawItem] -> [(Maybe Text, [P.DrawItem])] -> Text
+drawingSvgWith unit number (width, height) initial parts =
+  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
+    <> number width
+    <> unit
+    <> "\" height=\""
+    <> number height
+    <> unit
+    <> "\" viewBox=\"0 0 "
+    <> number width
+    <> " "
+    <> number height
+    <> "\">"
+    <> children "g" initial
+    <> T.concat [part i alt items | (i, (alt, items)) <- zip [0 :: Int ..] parts]
+    <> "</svg>"
+  where
+    part i alt items = case alt of
+      Just description | not (T.null description) -> "<g><desc>" <> T.concatMap escape description <> "</desc>" <> children (prefix i) items <> "</g>"
+      _ -> children (prefix i) items
+    prefix i = "g-" <> T.pack (show i)
+    escape '<' = "&lt;"
+    escape '>' = "&gt;"
+    escape '&' = "&amp;"
+    escape x
+      | x == '\t' || x == '\n' || x == '\r' || x >= '\x20' && x <= '\xfffd' && (x < '\xd800' || x > '\xdfff') || x >= '\x10000' = T.singleton x
+      | otherwise = "\xfffd"
     point (x, y) = number x <> " " <> number y
     attribute key value = " " <> key <> "=\"" <> value <> "\""
     rgb c = let (r, g, b) = Color.rgb8Components c in "rgb(" <> T.intercalate "," (map (T.pack . show) [r, g, b]) <> ")"
-    children prefix xs = T.concat [item (prefix <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
+    children parentId xs = T.concat [item (parentId <> "-" <> T.pack (show i)) x | (i, x) <- zip [0 :: Int ..] xs]
     item ident = \case
       P.DrawProcessPath {} -> ""
       P.DrawProcessGradient {} -> ""
