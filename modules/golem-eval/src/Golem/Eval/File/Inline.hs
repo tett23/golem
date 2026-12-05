@@ -542,6 +542,7 @@ builtinNameValueDiagnostic ctx sp command name = do
     FirstPositionalName r -> Just r
     KeywordName _ r -> Just r
     PositionalUrl -> Nothing
+    CitationKeywordValues _ -> Nothing
   inlineNameDiagnostic ctx sp rule name
 
 inlineNameDiagnostic :: EvalContext -> SrcSpan -> NameRule -> Text -> Maybe Diagnostic
@@ -553,20 +554,24 @@ inlineNameDiagnostic ctx sp rule = literalNameDiagnostic rule known sp
       CharacterStyleName -> (`Set.member` ctxCharStyles ctx)
 
 -- | Check written values from the signature without evaluating an expression.
-staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> [Diagnostic]
+staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Diagnostic]
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
-    Just (FirstPositionalName rule) -> case positionals of
+    Just (FirstPositionalName rule) -> pure $ case positionals of
       [value] | not (any positionalSpread args) -> nameDiagnostic rule value
       _ -> []
     Just (KeywordName key rule) ->
-      maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args)
+      pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
-      [d | null (spreadsOf args), Left d <- [linkArgument signature sp args slots]]
-        <> case positionals of
-          A.StringLit url : _ -> maybeToList (linkUrlDiagnostic sp url)
-          _ -> []
-    Nothing -> []
+      pure $
+        [d | null (spreadsOf args), Left d <- [linkArgument signature sp args slots]]
+          <> case positionals of
+            A.StringLit url : _ -> maybeToList (linkUrlDiagnostic sp url)
+            _ -> []
+    Just (CitationKeywordValues _) -> do
+      keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
+      pure (concat [citationValueProblems signature value | Just (Right value) <- keywords'])
+    Nothing -> pure []
   where
     signature = inlineSignature command
     positionals = [v | A.Located _ (A.Positional v) <- args]
@@ -673,7 +678,7 @@ builtinWith ctx inHeading sp b args slots = do
       modify' (\s -> s {stSidenote = n})
       pure [Sidenote sp n lbl (noteBody sp body)]
     BIndex -> indexMark ctx inHeading sp args slots
-    BCite -> cite ctx sp args
+    BCite -> cite ctx (inlineSignature b) sp args
     BCites -> cites ctx inHeading sp args slots
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
@@ -1189,8 +1194,8 @@ G02150 for an argument that is no key, G02147 for a key written twice,
 G02021 for a key the bibliography does not have, G02148 for a page that
 is no page, G02149 for a page of two keys or more, G02151 for no key.
 -}
-cite :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Inline]
-cite ctx sp args = do
+cite :: EvalContext -> CommandSignature -> SrcSpan -> [A.Located A.Argument] -> M [Inline]
+cite ctx signature sp args = do
   -- a key is a name, or a string as written or as the value of [= ...]
   positional <- mapM (\(A.Located asp v) -> maybe (keyValue asp v) (pure . Right . Just) (nameArg v)) [A.Located asp v | A.Located asp (A.Positional v) <- args]
   let (keys, keyErrors) = foldl' key ([], []) positional
@@ -1201,10 +1206,10 @@ cite ctx sp args = do
           | k `elem` ks -> (ks, es <> [Right ("G02147", "一つの引用に同じキーを二度書いています: " <> k)])
           | not (Set.member k (ctxCiteKeys ctx)) -> (ks <> [k], es <> [Right ("G02021", "書誌データにないキーです: " <> k)])
           | otherwise -> (ks <> [k], es)
-  let namedArgs = [(asp, nameAt, name, value) | A.Located asp (A.Keyword (A.Located nameAt name) value) <- args]
-  namedValues <- mapM namedValue namedArgs
+  let namedArgs = citationKeywordArguments args
+  namedValues <- mapM (citationKeywordValue ctx signature) namedArgs
   let successful = [keyword | Just (Right keyword) <- namedValues]
-      valueProblems = [case result of Nothing -> []; Just (Left d) -> [d]; Just (Right keyword) -> validateCitationLocatorValue keyword <> affixProblems keyword <> formProblems keyword | result <- namedValues]
+      valueProblems = map (maybe [] (either pure (citationValueProblems signature))) namedValues
       nameProblems = validateCitationLocatorNames [(nameAt, name) | (_, nameAt, name, _) <- namedArgs]
       keywordProblems = concat (zipWith (<>) nameProblems valueProblems)
       locator = listToMaybe [value | keyword <- successful, Just (CitationLocator value) <- [decodeCitationArgument (ckName keyword) (ckValue keyword)]]
@@ -1222,35 +1227,48 @@ cite ctx sp args = do
   mapM_ (either report (\(code, msg) -> err code sp msg)) problems
   -- root ADR 0470 keeps the ordinary citation after an invalid form;
   -- all other citation errors still remove it.
-  let constructor = if any (\keyword -> ckName keyword == "form" && ckValue keyword == VString "year") successful then CiteYearItem else CiteItem
+  let constructor = case signatureInlineArgument signature of
+        Just (CitationKeywordValues form) | any (\keyword -> ckName keyword == "form" && ckValue keyword == VString form) successful -> CiteYearItem
+        _ -> CiteItem
   pure [Cite sp [constructor k locator prefix suffix | k <- keys] | not (any blocking problems)]
   where
     blocking (Left d) = diagCode d /= DiagnosticCode "G02289"
     blocking (Right _) = True
-    formProblems keyword
-      | ckName keyword == "form",
-        ckValue keyword /= VString "year" =
-          [diagnostic "G02289" Error (ckValueSpan keyword) ("cite の form は year だけを書けます: " <> valueText (ckValue keyword))]
-      | otherwise = []
-    namedValue (asp, nameAt, name, value)
-      | isNothing (locatorLabelNamed name), name `notElem` ["prefix", "suffix", "form"] = pure Nothing
-      | otherwise = do
-          result <- argValue ctx asp value
-          pure (Just (CitationKeyword nameAt (valueSite asp value) name <$> result))
-    valueSite asp = \case
-      A.ExprArg (A.Located valueAt _) -> valueAt
-      A.CommandArg (A.Located valueAt _) -> valueAt
-      A.Word word -> mkSpan (spanFile asp) (max (spanStart asp) (spanEnd asp - T.length word)) (spanEnd asp)
-      A.StringLit _ -> asp
-    affixProblems keyword
-      | ckName keyword `elem` ["prefix", "suffix"] = case ckValue keyword of
-          VString _ -> []
-          _ -> [diagnostic "G02299" Error (ckValueSpan keyword) ("cite の " <> ckName keyword <> " には文字列を書きます")]
-      | otherwise = []
     keyValue asp v = fmap keyOf <$> argValue ctx asp v
     keyOf = \case
       VString k -> Just k
       _ -> Nothing
+
+citationKeywordArguments :: [A.Located A.Argument] -> [(SrcSpan, SrcSpan, Text, A.ArgValue)]
+citationKeywordArguments args =
+  [(asp, nameAt, name, value) | A.Located asp (A.Keyword (A.Located nameAt name) value) <- args]
+
+citationKeywordValue :: EvalContext -> CommandSignature -> (SrcSpan, SrcSpan, Text, A.ArgValue) -> M (Maybe (Either Diagnostic CitationKeyword))
+citationKeywordValue ctx signature (asp, nameAt, name, value)
+  | name `notElem` signatureKeywords signature = pure Nothing
+  | otherwise = do
+      result <- argValue ctx asp value
+      pure (Just (CitationKeyword nameAt (valueSite asp value) name <$> result))
+  where
+    valueSite at = \case
+      A.ExprArg (A.Located valueAt _) -> valueAt
+      A.CommandArg (A.Located valueAt _) -> valueAt
+      A.Word word -> mkSpan (spanFile at) (max (spanStart at) (spanEnd at - T.length word)) (spanEnd at)
+      A.StringLit _ -> at
+
+-- | The written and computed citation values use the same value rules.
+citationValueProblems :: CommandSignature -> CitationKeyword -> [Diagnostic]
+citationValueProblems signature keyword =
+  case ckName keyword of
+    "form" -> case signatureInlineArgument signature of
+      Just (CitationKeywordValues form)
+        | ckValue keyword /= VString form ->
+            [diagnostic "G02289" Error (ckValueSpan keyword) ("cite の form は " <> form <> " だけを書けます: " <> valueText (ckValue keyword))]
+      _ -> []
+    name | name `elem` ["prefix", "suffix"] -> case ckValue keyword of
+      VString _ -> []
+      _ -> [diagnostic "G02299" Error (ckValueSpan keyword) ("cite の " <> name <> " には文字列を書きます")]
+    _ -> validateCitationLocatorValue keyword
 
 {- | Each cites slot contains one single-key cite (root ADR 0385).
 The original item, including its locator and affixes, moves as a whole.

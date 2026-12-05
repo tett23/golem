@@ -2,15 +2,17 @@
 module CiteSpec (tests) where
 
 import Control.Monad (forM_)
-import Data.List (permutations)
+import Data.List (permutations, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Builtin (BuiltinInline (..))
+import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Value (PluginArg (..), Value (..))
+import Golem.Parser (parseAst)
 import Golem.Syntax
 import Support
 import Test.Tasty
@@ -33,6 +35,11 @@ citesOf src =
 codes :: Text -> [Text]
 codes = map fst . snd . citesOf
 
+staticDiagnostics :: Text -> [Diagnostic]
+staticDiagnostics src =
+  let (file, _, _) = parseAst (FileId 1) src
+   in staticCommandDiagnostics ctx file
+
 page :: LocatorValue -> Maybe Locator
 page = Just . Locator LocatorPage
 
@@ -43,6 +50,26 @@ tests =
     [ testCase "root ADR 0385 I1: source accepts every declared locator kind" $
         forM_ [minBound .. maxBound] $ \label ->
           citesOf ("[cite a " <> locatorLabelName label <> "=2]\n") @?= ([[CiteItem "a" (Just (Locator label (LocNumber 2))) [] []]], []),
+      testCase "root ADR 0518 I1, I3: written citation values keep their dedicated diagnostics and sites" $
+        forM_ [("page=-1", "G02148"), ("page=\"\"", "G02148"), ("chapter=-1", "G02298"), ("chapter=\"\"", "G02298"), ("form=author", "G02289"), ("form=\"author\"", "G02289"), ("prefix=7", "G02299"), ("suffix=2...3", "G02299")] $ \(arg, code) -> do
+          let src = "[= missing]\n\n[cite a " <> arg <> "]\n"
+              (evaluated, _) = evalSource ctx src
+              site d = (diagCodeText d, diagSpan d, diagMessage d)
+          map diagCodeText (staticDiagnostics src) @?= [code]
+          map site (staticDiagnostics src) @?= map site (filter ((== code) . diagCodeText) evaluated)
+          map diagCodeText evaluated @?= ["G02002", code],
+      testCase "root ADR 0518 I1, I3: cite value checks survive unrelated slot and spread failures" $ do
+        let wrongSlot = "[cite a page=-1 form=author: 例]\n"
+            wrongSpread = "[cite a *[0] chapter=-1 prefix=7]\n"
+        sort (map diagCodeText (staticDiagnostics wrongSlot)) @?= ["G02038", "G02148", "G02289"]
+        sort (codes wrongSlot) @?= ["G02038", "G02148", "G02289"]
+        sort (map diagCodeText (staticDiagnostics wrongSpread)) @?= ["G02298", "G02299"]
+        sort (codes wrongSpread) @?= ["G02111", "G02298", "G02299"],
+      testCase "root ADR 0518 I2, I3: citation values supplied by expressions or spreads still diagnose in evaluation" $
+        forM_ [("page=[= -1]", "G02148"), ("**[{chapter: -1}]", "G02298"), ("form=[= \"author\"]", "G02289"), ("prefix=[= true]", "G02299")] $ \(arg, code) -> do
+          let src = "[cite a " <> arg <> "]\n"
+          map diagCodeText (staticDiagnostics src) @?= []
+          codes src @?= [code],
       testCase "root ADR 0385 I1: source rejects conflicting and repeated locator kinds" $ do
         forM_ [minBound .. maxBound] $ \first -> do
           let name = locatorLabelName first
