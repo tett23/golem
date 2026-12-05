@@ -10,9 +10,10 @@ import Control.Monad (forM_)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
@@ -33,8 +34,9 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
+import System.IO (hClose, hIsEOF)
 import System.IO.Temp (withSystemTempDirectory)
-import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, readCreateProcessWithExitCode, waitForProcess)
+import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -42,7 +44,100 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests]
+
+data ApprovalReply = Approve | Reject | WrongPlan | Malformed | EndOfInput
+  deriving stock (Eq)
+
+fontApprovalTests :: TestTree
+fontApprovalTests =
+  testGroup
+    "font approval"
+    [ approvalCase "root ADR 0591 I1, I2, I3, I4, A1: PDF, HTML and EPUB wait for approval" Approve Nothing,
+      approvalCase "root ADR 0591 I2, I4, A2: rejection leaves output untouched" Reject Nothing,
+      approvalCase "root ADR 0591 I2: approval for another plan leaves output untouched" WrongPlan Nothing,
+      approvalCase "root ADR 0591 I2: malformed approval leaves output untouched" Malformed Nothing,
+      approvalCase "root ADR 0591 I2: end of input leaves output untouched" EndOfInput Nothing,
+      approvalCase "root ADR 0591 I3, I4, A2: replacing a font while waiting stops output" Approve (Just fontFile),
+      approvalCase "root ADR 0591 I3, I4: replacing a license while waiting stops output" Approve (Just licenseFile)
+    ]
+  where
+    fontFile = "fonts/SourceSerif4-Regular.otf"
+    licenseFile = "fonts/LICENSE-SourceSerif4.md"
+    approvalCase name reply replacement = testCase name $
+      withSystemTempDirectory "golem-font-approval" $ \root -> do
+        let stage = root </> "staging"
+        (code, _, errs) <- golemAt root ["new", "book", "--language", "en", "--no-fonts"]
+        assertEqual errs ExitSuccess code
+        let project = root </> "book"
+            projectFont = project </> fontFile
+            priorPdf = project </> "build/pdf/previous.pdf"
+        input <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+        createDirectoryIfMissing True (takeDirectory projectFont)
+        createDirectoryIfMissing True (takeDirectory priorPdf)
+        createDirectoryIfMissing True stage
+        BS.writeFile projectFont input
+        writeFile (project </> licenseFile) "Fixture license\n"
+        writeFile priorPdf "previous"
+        writeFile (project </> "manifest.toml") $
+          T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []}) <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+        let command = (proc "golem" ["build", "--font-approval", "--staging-dir", stage, "--format", "json", "--target", "pdf", "--target", "html", "--target", "epub"]) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
+        withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
+          (Just stdin, Just stdout, Just stderr) -> do
+            empty <- hIsEOF stdout
+            if empty
+              then BS.hGetContents stderr >>= assertFailure . show
+              else pure ()
+            raw <- B8.hGetLine stdout
+            (kind, plan, targets, fonts) <- either assertFailure pure $ J.eitherDecodeStrict' raw >>= parseEither parsePlan
+            kind @?= ("font-plan" :: T.Text)
+            sort targets @?= (["epub", "html", "pdf"] :: [T.Text])
+            sort (nub [target | (target, _, _, _, _, _) <- fonts]) @?= (["epub", "html", "pdf"] :: [T.Text])
+            forM_ fonts $ \(target, path, face, hash, usage, documents) -> do
+              path @?= fontFile
+              face @?= (0 :: Int)
+              hash @?= ("cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d" :: T.Text)
+              if target == "pdf"
+                then do
+                  usage @?= "pdf-subset"
+                  documents @?= []
+                else do
+                  usage @?= target <> "-bundle"
+                  documents @?= [(licenseFile, "f570e537a1e682351461f2f7019f91a321328bebac9648381b514c628785bdd0" :: T.Text)]
+            listDirectory stage >>= (@?= [])
+            forM_ replacement $ \path -> BS.writeFile (project </> path) "replacement"
+            case reply of
+              EndOfInput -> pure ()
+              Malformed -> BS.hPutStr stdin "{\n"
+              _ -> BL.hPutStr stdin (J.encode (J.object ["type" J..= ("font-approval" :: T.Text), "version" J..= (1 :: Int), "planId" J..= if reply == WrongPlan then "different" else plan, "approved" J..= (reply /= Reject)]) <> "\n")
+            hClose stdin
+            out <- BS.hGetContents stdout
+            errors <- BS.hGetContents stderr
+            exit <- waitForProcess process
+            readFile priorPdf >>= (@?= "previous")
+            if reply == Approve && replacement == Nothing
+              then do
+                assertEqual (show errors) ExitSuccess exit
+                (complete, confirmedPlan, written) <- either assertFailure pure $ J.eitherDecodeStrict' out >>= parseEither parseComplete
+                complete @?= ("build-complete" :: T.Text)
+                confirmedPlan @?= plan
+                filesUnder stage >>= (@?= sort written)
+                doesFileExist (stage </> "build/epub/book.epub") >>= (@?= True)
+                doesFileExist (stage </> "build/html/index.html") >>= (@?= True)
+                pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (stage </> "build/pdf")
+                length pdfs @?= 1
+              else do
+                assertBool (show (exit, out, errors)) (exit /= ExitSuccess && BS.null out)
+                listDirectory stage >>= (@?= [])
+          _ -> assertFailure "approval transport pipes were not created"
+    parsePlan = J.withObject "font-plan" $ \o ->
+      (,,,) <$> o J..: "type" <*> (o J..: "planId" :: Parser T.Text) <*> o J..: "targets" <*> (o J..: "fonts" >>= mapM parseFont)
+    parseComplete = J.withObject "build-complete" $ \o ->
+      (,,) <$> o J..: "type" <*> o J..: "planId" <*> o J..: "files"
+    parseFont = J.withObject "planned font" $ \o ->
+      (,,,,,) <$> o J..: "target" <*> o J..: "path" <*> o J..: "face" <*> o J..: "sha256" <*> o J..: "use" <*> (o J..: "documents" >>= mapM parseDocument)
+    parseDocument = J.withObject "planned document" $ \o ->
+      (,) <$> o J..: "path" <*> o J..: "sha256"
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =

@@ -4,11 +4,16 @@ module Main (main) where
 import AozoraImport qualified
 import Control.Exception (IOException, bracketOnError, evaluate, finally, try)
 import Control.Monad (forM_, unless, when)
+import Data.Aeson qualified as J
+import Data.Aeson.Types (parseMaybe)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit, isSpace, toLower)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (partitionEithers, rights)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isNothing)
@@ -53,7 +58,7 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
-import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdout, utf8)
+import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdin, stdout, utf8)
 import Text.Printf (printf)
 
 data Format = Human | Json
@@ -62,7 +67,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath)
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
   | Preflight (Maybe FilePath) CropMarks Format
@@ -219,7 +224,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先"))) "出力を build/ に書く"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> marksOpt <*> formatOpt) "入稿の前に PDF を検査する"
         <> cmd
@@ -312,7 +317,10 @@ run :: Command -> IO ExitCode
 run = \case
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt -> report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
+  Build tgs profile marks quiet verbose fmt approved stage -> case (approved, stage) of
+    (False, Nothing) -> report fmt =<< runBuild "." (WriteTargets tgs) profile marks quiet verbose
+    (True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
+    _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules marks fmt -> preflightRun rules marks fmt
   PluginFetch -> pluginFetch
@@ -333,6 +341,49 @@ run = \case
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
   Svg file mode format -> svgRun file mode format
+
+-- | One versioned exchange before any output is written (root ADR 0591).
+runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode
+runApprovedBuild stage targets profile marks quiet verbose format = do
+  planId <- UUID.toText <$> UUID.nextRandom
+  acknowledged <- newIORef False
+  let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
+      identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
+      verify selected fonts = do
+        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
+        incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
+        let accepted = case incoming of
+              Left _ -> False
+              Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
+        writeIORef acknowledged accepted
+        pure accepted
+      options = (defaultOptions ".") {optTargets = Just (if null targets then allTargets else targets), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose}
+  r <- buildWithFontApproval stage verify options
+  accepted <- readIORef acknowledged
+  code <- report format r
+  case (accepted, code) of
+    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
+    (False, ExitSuccess) -> pure (ExitFailure 1)
+    _ -> pure code
+  where
+    readReply plan =
+      J.withObject "font-approval" $ \fields -> do
+        kind <- fields J..: "type"
+        version <- fields J..: "version"
+        ident <- fields J..: "planId"
+        accepted <- fields J..: "approved"
+        pure (kind == ("font-approval" :: T.Text) && version == (1 :: Int) && ident == plan && accepted)
+    encodeFont f =
+      J.object
+        [ "target" J..= pfTarget f,
+          "role" J..= pfRole f,
+          "path" J..= pfPath f,
+          "face" J..= pfFace f,
+          "sha256" J..= pfSha256 f,
+          "use" J..= pfUse f,
+          "documents" J..= map encodeDocumentEntry (pfDocuments f)
+        ]
+    encodeDocumentEntry d = J.object ["path" J..= pdPath d, "sha256" J..= pdSha256 d]
 
 svgRun :: FilePath -> SvgMode -> Format -> IO ExitCode
 svgRun input mode fmt = case mode of
