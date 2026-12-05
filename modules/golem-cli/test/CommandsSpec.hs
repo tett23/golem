@@ -123,8 +123,8 @@ projectFigureSvgTests =
     [ testCase "root ADR 0586 I1, I2, I3, A1, A2: figure references, intrinsic SVG and project order" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
           writeFigureProject root
-          writeFile (root </> "a.gm") (drawingImport <> "@set first = 7\n\n" <> drawingFigure (Just "first") "" "[= first]" <> "See [ref-number first].\n")
-          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "11" <> drawingFigure (Just "last") "alt=\"Override < & >\"" "19" <> "See [ref-number last].\n")
+          writeFile (root </> "a.gm") (drawingImport <> "@set first = 7\n\n" <> drawingFigure (Just "first") "" "@gallery.draw [= first]" <> "See [ref-number first].\n")
+          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 11" <> drawingFigure (Just "last") "alt=\"Override < & >\"" "@gallery.glow 19" <> "See [ref-number last].\n")
           evaluated <- evaluateProject Dev root
           case evaluated of
             Left failure -> assertFailure (show (pfDiagnostics failure))
@@ -141,7 +141,7 @@ projectFigureSvgTests =
                   assertBool (T.unpack ref) (maybe False (maybe False (const True) . ltNumber) (Map.lookup ref (bookLabels book)))
           (code, svg, errors) <- golemAt root ["svg", "manifest.toml", "--figure", "last"]
           assertEqual errors ExitSuccess code
-          forM_ ["viewBox=\"0 0 100 60\"", "<linearGradient", "<desc>Override &lt; &amp; &gt;</desc>", "M 19 2 C 2 8 16 20 24 12 Z"] $ \part ->
+          forM_ ["viewBox=\"0 0 100 60\"", "<linearGradient", "x1=\"10\" y1=\"12\"", "<desc>Override &lt; &amp; &gt;</desc>", "M 19 2 C 2 8 16 20 24 12 Z"] $ \part ->
             assertBool svg (part `isInfixOf` svg)
           let (_, afterFirstPath) = T.breakOn "M 19 2" (T.pack svg)
           assertBool svg ("M 1 2 L 10 20" `T.isInfixOf` afterFirstPath)
@@ -153,6 +153,8 @@ projectFigureSvgTests =
           files <- listDirectory (root </> "svg")
           sort files @?= ["figure-0002.svg", "first.svg", "last.svg"]
           readFile (root </> "svg" </> "last.svg") >>= (@?= svg)
+          golemAt root ["svg", "manifest.toml", "-o", "one.svg", "--figure", "last"] >>= (@?= (ExitSuccess, "", ""))
+          readFile (root </> "one.svg") >>= (@?= svg)
           first <- readFile (root </> "svg" </> "first.svg")
           assertBool first ("<desc>Native alt</desc>" `isInfixOf` first && "M 7 2" `isInfixOf` first),
       testCase "root ADR 0586 I1, I4: malformed bodies and file arguments report their origins" $
@@ -162,8 +164,8 @@ projectFigureSvgTests =
                 [ ("@figure\n", "a.gm:3:"),
                   ("@figure\n:::\n@gallery.empty\n:::\n", "a.gm:5:"),
                   ("@figure\n:::\n@gallery.draw 7\n\n@gallery.draw 8\n:::\n", "a.gm:7:"),
-                  (drawingFigure Nothing "page=1" "7", "a.gm:3:"),
-                  (drawingFigure Nothing "web=\"fallback.svg\"" "7", "a.gm:3:")
+                  (drawingFigure Nothing "page=1" "@gallery.draw 7", "a.gm:3:"),
+                  (drawingFigure Nothing "web=\"fallback.svg\"" "@gallery.draw 7", "a.gm:3:")
                 ]
           forM_ misplaced $ \(body, location) -> do
             writeFile (root </> "a.gm") (drawingImport <> body)
@@ -174,8 +176,8 @@ projectFigureSvgTests =
       testCase "root ADR 0586 I2, I3, I4: unknown labels, both collision sites and unresolved colors preserve files" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
           writeFigureProject root
-          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure-0002") "" "7")
-          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "8")
+          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure-0002") "" "@gallery.draw 7")
+          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 8")
           createDirectoryIfMissing True (root </> "svg")
           writeFile (root </> "svg" </> "figure-0002.svg") "previous"
           let bulk = ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
@@ -199,7 +201,11 @@ writeFigureProject root = do
   writeFile (root </> "gallery.emet") $
     unlines
       [ "pub block draw :: Rat -> Layout.Drawing",
-        "draw x = Layout.Drawing 100 60 \"Native alt\" [Layout.Path (Just (Layout.GradientFill (:ink))) Nothing [Layout.MoveTo x 2, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath], Layout.Path Nothing (Just (Layout.Stroke (:black) 0.125)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]",
+        "draw x = drawAt x (:ink)",
+        "pub block glow :: Rat -> Layout.Drawing",
+        "glow x = drawAt x (:glow)",
+        "drawAt :: Rat -> Symbol -> Layout.Drawing",
+        "drawAt x gradient = Layout.Drawing 100 60 \"Native alt\" [Layout.Path (Just (Layout.GradientFill gradient)) Nothing [Layout.MoveTo x 2, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath], Layout.Path Nothing (Just (Layout.Stroke (:black) 0.125)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]",
         "pub block empty :: Blocks",
         "empty = []"
       ]
@@ -212,7 +218,12 @@ writeFigureProject root = do
         "kind = \"linear\"",
         "from = [\"0pt\", \"0pt\"]",
         "to = [\"100pt\", \"60pt\"]",
-        "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"
+        "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]",
+        "[gradients.glow]",
+        "kind = \"linear\"",
+        "from = [\"10pt\", \"12pt\"]",
+        "to = [\"90pt\", \"30pt\"]",
+        "stops = [{ at = 0, color = \"white\" }, { at = 1, color = \"black\" }]"
       ]
 
 drawingImport :: String

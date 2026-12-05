@@ -250,22 +250,29 @@ data SvgMode
   = SvgStandalone (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath)
   | SvgFigure T.Text (Maybe FilePath)
   | SvgFigures FilePath
+  | SvgInvalid T.Text
 
 svgOptions :: Parser Command
 svgOptions =
   Svg <$> strArgument (metavar "FILE") <*> modes <*> formatOpt
   where
     modes =
-      (SvgFigure <$> strOption (long "figure" <> metavar "LABEL" <> help "指定したラベルの図版を書き出す") <*> output)
-        <|> (SvgFigures <$ flag' () (long "figures" <> help "プロジェクトのレイアウト図版をまとめて書き出す") <*> strOption (long "out-dir" <> metavar "DIR" <> help "図版の SVG の出力先ディレクトリ"))
-        <|> ( SvgStandalone
-                <$> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
-                <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
-                <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
-                <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
-                <*> output
-            )
-    output = optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
+      select
+        <$> optional (strOption (long "figure" <> metavar "LABEL" <> help "指定したラベルの図版を書き出す"))
+        <*> switch (long "figures" <> help "プロジェクトのレイアウト図版をまとめて書き出す")
+        <*> optional (strOption (long "out-dir" <> metavar "DIR" <> help "図版の SVG の出力先ディレクトリ"))
+        <*> optional (strOption (long "width" <> metavar "LENGTH" <> help ".gm のキャンバスの幅"))
+        <*> optional (strOption (long "height" <> metavar "LENGTH" <> help ".gm のキャンバスの高さ"))
+        <*> optional (strOption (long "entry" <> metavar "NAME" <> help ".emet の公開ブロック関数"))
+        <*> optional (strOption (long "style" <> metavar "FILE" <> help "図形の体裁を指定する TOML"))
+        <*> optional (strOption (long "output" <> short 'o' <> metavar "FILE" <> help "SVG の出力先"))
+    select label bulk directory width height entry style output =
+      let standalone = isNothing width && isNothing height && isNothing entry && isNothing style
+       in case (label, bulk, directory) of
+            (Nothing, False, Nothing) -> SvgStandalone width height entry style output
+            (Just name, False, Nothing) | standalone -> SvgFigure name output
+            (Nothing, True, Just dir) | standalone && isNothing output -> SvgFigures dir
+            _ -> SvgInvalid "--figure LABEL [-o FILE] または --figures --out-dir DIR を指定します。単体の図形を出力する引数とは組み合わせられません"
 
 aozoraOptions :: Parser Command
 aozoraOptions =
@@ -333,6 +340,7 @@ svgRun input mode fmt = case mode of
     run (standaloneSvg input width height entry stylePath) (writeOne output)
   SvgFigure label output -> run (projectFigureSvg input label) (writeOne output)
   SvgFigures directory -> run (projectFigureSvgs input) (writeAll directory)
+  SvgInvalid message -> failure input message
   where
     run load emit =
       try @IOException load >>= \case
@@ -359,10 +367,11 @@ svgRun input mode fmt = case mode of
            in try @IOException (writeSvg path (TE.encodeUtf8 svg)) >>= \case
                 Left problem -> fileFailure path problem
                 Right () -> files rest
-    fileFailure path problem =
+    fileFailure path = failure path . T.pack . show
+    failure path message =
       let fid = FileId 0
           infos = Map.singleton fid (SourceInfo path (mkLineIndex ""))
-       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) (T.pack (show problem))] infos [])
+       in report fmt (BuildResult [diagnostic "G08122" Error (mkSpan fid 0 0) message] infos [])
 
 writeSvg :: FilePath -> BS.ByteString -> IO ()
 writeSvg output bytes =
