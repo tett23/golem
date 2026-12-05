@@ -13,7 +13,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Builtin (pluginCommandName)
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), ImportExports (..), PluginBlockCommand (..), PluginCommand (..), PluginHook (..), VarImports (..), noPlugins, report)
 import Golem.Eval.Functions
 import Golem.Eval.Value
