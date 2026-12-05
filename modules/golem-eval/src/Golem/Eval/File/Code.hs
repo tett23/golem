@@ -9,7 +9,6 @@ module Golem.Eval.File.Code
   )
 where
 
-import Control.Monad (void)
 import Data.Char (isDigit)
 import Data.Either (fromLeft)
 import Data.List (mapAccumL)
@@ -40,8 +39,11 @@ data CodeArgs = CodeArgs
 
 -- | The numeric options can be checked before the lines of the code are known.
 checkWrittenCodeNumbers :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M ()
-checkWrittenCodeNumbers ctx sp args =
-  void (codeArgs ctx sp [] [a | a@(A.Located _ (A.Keyword (A.Located _ key) v)) <- args, key `elem` ["numbers", "highlight"], Just _ <- [nameArg v]])
+checkWrittenCodeNumbers ctx sp args = do
+  parsed <- codeArgs ctx sp [] [a | a@(A.Located _ (A.Keyword (A.Located _ key) v)) <- args, key `elem` ["numbers", "highlight"], Just _ <- [nameArg v]]
+  case caNumbers parsed of
+    Just (Right first) | not (inInt64 first) -> outOfInt64 sp
+    _ -> pure ()
 
 -- | The keys a code block takes; @listing takes lang too.
 codeKeys :: [Text]

@@ -140,6 +140,8 @@ data InlineArgumentRule
   | PositionalUrl
   | PositionalLanguageTag
   | PositionalAkiAmount
+  | PositionalDistributeWidth
+  | RubySizeKeyword !Text
   | PositionalLabel
   | NoteLabels !Bool
   | IndexRangeKeyword ![(Text, IndexKind)]
@@ -206,7 +208,7 @@ inlineSignature = \case
   BBold -> plain
   BItalic -> plain
   BCode -> plain
-  BRuby -> signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot
+  BRuby -> (signature (one "reading") ["side", "other", "overhang-side", "size", "align"] OneSlot) {signatureInlineArgument = Just (RubySizeKeyword "size")}
   BKenten -> (signature none ["shape"] OneSlot) {signatureInlineArgument = Just (KeywordName "shape" KentenShapeName)}
   BColor -> (signature (one "swatch") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName SwatchName)}
   BStyle -> (signature (one "style") [] OneSlot) {signatureInlineArgument = Just (FirstPositionalName CharacterStyleName)}
@@ -236,7 +238,7 @@ inlineSignature = \case
   BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
-  BDistribute -> signature (one "width") [] OneSlot
+  BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
     signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
     none = Arguments [] [] Nothing
