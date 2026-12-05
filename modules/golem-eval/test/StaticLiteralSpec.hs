@@ -27,7 +27,25 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: written table format and cell mode are checked despite invalid paths" $ do
+    [ testCase "root ADR 0518 I1, I3: written language tags are checked with other argument and slot errors" $ do
+        let source = "[= missing]\n\n[lang e_n extra: text|alt]\n\n@lang \"e_n\"\n  Text.\n"
+        staticCodes baseCtx source @?= ["G02038", "G02131", "G02132", "G02132"]
+        runtimeCodes baseCtx source @?= ["G02002", "G02038", "G02131", "G02132", "G02132"]
+        staticCodes baseCtx "[lang en-US: text]\n\n@lang ja\n  Text.\n" @?= [],
+      testCase "root ADR 0518 I2: a language tag from a spread is checked by evaluation" $ do
+        let source = "[lang *[[\"e_n\"]]: text]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02132"],
+      testCase "root ADR 0518 I1, I3: a written aki amount is checked with an invalid prose slot" $ do
+        let source = "[aki nope: text][aki \"bogus\"]\n"
+        staticCodes baseCtx source @?= ["G02055", "G02055"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02055", "G02055"]
+        staticCodes baseCtx "[aki 0.2zw][aki \"25%\"]\n" @?= [],
+      testCase "root ADR 0518 I2: a spread aki amount keeps its evaluation error" $ do
+        let source = "[aki *[[\"bogus\"]]]\n"
+        staticCodes baseCtx source @?= []
+        runtimeCodes baseCtx source @?= ["G02055"],
+      testCase "root ADR 0518 I1, I3: written table format and cell mode are checked despite invalid paths" $ do
         let source = "@table x.csv extra.csv format=xml cells=\"markup\"\n"
         staticCodes baseCtx source @?= ["G02080", "G02084", "G02130"]
         runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02080", "G02084", "G02130"]

@@ -137,6 +137,8 @@ data InlineArgumentRule
   = FirstPositionalName !NameRule
   | KeywordName !Text !NameRule
   | PositionalUrl
+  | PositionalLanguageTag
+  | PositionalAkiAmount
   | CitationKeywordValues !Text
   | NumberTextStyleKeyword !Text ![(Text, NumberStyle)]
   deriving stock (Eq, Show)
@@ -218,10 +220,10 @@ inlineSignature = \case
   BIndex -> signature none ["reading", "sub", "sub-reading", "range", "see", "see-sub"] OneSlot
   BCite -> (signature (Arguments ["key"] [] (Just "key")) citationKeywords NoSlots) {signatureInlineArgument = Just (CitationKeywordValues "year")}
   BCites -> signature none [] OneOrMoreSlots
-  BAki -> signature (one "amount") [] NoSlots
+  BAki -> (signature (one "amount") [] NoSlots) {signatureInlineArgument = Just PositionalAkiAmount}
   BKern -> signature (one "amount") [] NoSlots
   BLink -> (signature (one "url") [] OptionalSlot) {signatureInlineArgument = Just PositionalUrl}
-  BLang -> signature (one "tag") [] OneSlot
+  BLang -> (signature (one "tag") [] OneSlot) {signatureInlineArgument = Just PositionalLanguageTag}
   BShy -> signature none [] NoSlots
   BFill -> signature none [] NoSlots
   BDistribute -> signature (one "width") [] OneSlot

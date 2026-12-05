@@ -12,6 +12,7 @@ module Golem.Eval.File.Inline
     builtinInlineCall,
     builtinBlockedInHeading,
     langTag,
+    writtenLanguageTagDiagnostic,
     noteNameMessage,
     validLabel,
     trimLine,
@@ -264,10 +265,24 @@ tag of the form of BCP 47, else G02132. Nothing after an error.
 -}
 langTag :: SrcSpan -> [A.Located A.Argument] -> M (Maybe Text)
 langTag sp args = case langArgument args of
-  Just t
-    | isLanguageTag t -> pure (Just t)
-    | otherwise -> err "G02132" sp (langTagMessage t) >> pure Nothing
+  Just t -> case languageTagDiagnostic sp t of
+    Just d -> report d >> pure Nothing
+    Nothing -> pure (Just t)
   Nothing -> err "G02131" sp "lang には言語のタグを一つ書きます" >> pure Nothing
+
+languageTagDiagnostic :: SrcSpan -> Text -> Maybe Diagnostic
+languageTagDiagnostic sp tag
+  | isLanguageTag tag = Nothing
+  | otherwise = Just (diagnostic "G02132" Error sp (langTagMessage tag))
+
+writtenLanguageTagDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Maybe Diagnostic
+writtenLanguageTagDiagnostic sp args = firstWrittenPositional args >>= languageTagDiagnostic sp
+
+{- | Read the first explicit position of a unary command without requiring
+that its remaining arguments and body are valid.
+-}
+firstWrittenPositional :: [A.Located A.Argument] -> Maybe Text
+firstWrittenPositional args = listToMaybe [v | A.Located _ (A.Positional v) <- args] >>= nameArg
 
 langArgument :: [A.Located A.Argument] -> Maybe Text
 langArgument args
@@ -564,6 +579,8 @@ builtinNameValueDiagnostic ctx sp command name = do
     FirstPositionalName r -> Just r
     KeywordName _ r -> Just r
     PositionalUrl -> Nothing
+    PositionalLanguageTag -> Nothing
+    PositionalAkiAmount -> Nothing
     CitationKeywordValues _ -> Nothing
     NumberTextStyleKeyword _ _ -> Nothing
   inlineNameDiagnostic ctx sp rule name
@@ -591,6 +608,10 @@ staticInlineValueDiagnostics ctx sp command args slots =
           <> case positionals of
             A.StringLit url : _ -> maybeToList (linkUrlDiagnostic sp url)
             _ -> []
+    Just PositionalLanguageTag ->
+      pure (maybeToList (writtenLanguageTagDiagnostic sp args))
+    Just PositionalAkiAmount ->
+      pure [d | Just t <- [firstWrittenPositional args], Left d <- [akiAmountArgument sp t]]
     Just (CitationKeywordValues _) -> do
       keywords' <- mapM (citationKeywordValue ctx signature) [arg | arg@(_, _, _, value) <- citationKeywordArguments args, isJust (nameArg value)]
       pure
@@ -751,21 +772,27 @@ aki :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 aki sp args slots = case (args, slots) of
   (_, _ : _) -> wrong "aki は散文スロットを取りません"
   ([A.Located _ (A.Positional v)], []) -> case nameArg v of
-    Just t
-      | Just a <- amount t -> if akiInInt64 a then pure [Aki sp a] else outOfInt64 sp >> pure []
-      | otherwise -> wrong ("アキの量を読めません: " <> t)
+    Just t -> case akiAmountArgument sp t of
+      Right a | akiInInt64 a -> pure [Aki sp a]
+      Right _ -> outOfInt64 sp >> pure []
+      Left d -> report d >> pure []
     Nothing -> wrong "aki には量を一つ書きます"
   _ -> wrong "aki には量を一つ書きます"
   where
-    amount t = case (parseAki t, parseDim t) of
-      (Just r, _) -> Just (AkiZw r)
-      (_, Just (Abs x)) -> Just (AkiAbs x)
-      _ -> Nothing
-    wrong why = err "G02055" sp (why <> "。" <> akiAmounts) >> pure []
+    wrong why = report (akiDiagnostic sp why) >> pure []
     -- the numerator and the denominator of zw, or sp (golem-doc ADR 0006)
     akiInInt64 = \case
       AkiZw r -> inInt64 (numerator r) && inInt64 (denominator r)
       AkiAbs x -> inInt64 (unSp x)
+
+akiAmountArgument :: SrcSpan -> Text -> Either Diagnostic AkiAmount
+akiAmountArgument sp t = case (parseAki t, parseDim t) of
+  (Just r, _) -> Right (AkiZw r)
+  (_, Just (Abs x)) -> Right (AkiAbs x)
+  _ -> Left (akiDiagnostic sp ("アキの量を読めません: " <> t))
+
+akiDiagnostic :: SrcSpan -> Text -> Diagnostic
+akiDiagnostic sp why = diagnostic "G02055" Error sp (why <> "。" <> akiAmounts)
 
 -- | An import and a plugin can each override a built-in inline command.
 resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)

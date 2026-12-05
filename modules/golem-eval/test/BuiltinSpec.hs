@@ -87,6 +87,8 @@ tests =
           let positional = case name of
                 "link" -> " \"https://example.com/\""
                 "number-text" -> " 1"
+                "lang" -> " en"
+                "aki" -> " 0"
                 _ -> " x"
               src = "[" <> name <> T.replicate args positional <> (if slots == 0 then "" else ": " <> T.intercalate "|" (replicate slots "text")) <> "]\n"
               (file, _, _) = parseAst (FileId 1) src
@@ -105,6 +107,7 @@ tests =
                 "page-lines" -> "+1"
                 "number" -> "1"
                 "column-widths" -> "auto"
+                "lang" -> "en"
                 _ -> "x"
               argv = replicate args (loc (A.Positional (A.Word positional))) <> [loc (A.Keyword (loc "alt") (A.Word "x")) | name == "figure"]
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
