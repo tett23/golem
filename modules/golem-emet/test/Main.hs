@@ -6,7 +6,9 @@ import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
 import Golem.Doc.IR qualified as D
+import Golem.Emet (Result (..))
 import Golem.Emet.IR qualified as IR
+import Golem.Eval.Value (Value (VSymbol))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
@@ -54,6 +56,15 @@ tests =
       testCase "root ADR 0470: Emet can construct the explicit year citation form" $ do
         result <- S.call "make :: Inlines\nmake = [Inline.Cite [Inline.CiteYearItem \"a\" Nothing [] []]]\n" "make" [] >>= S.ok
         IR.decodeInlines IR.emptyCarried S.callSpan result @?= Right [D.Cite S.callSpan [D.CiteYearItem "a" Nothing [] []]],
+      testCase "root ADR 0583 I2, I3: Symbol terms preserve the attached list-cons separator" $ do
+        let src = "identity :: Symbol -> Symbol\nidentity s = s\nexample :: (Symbol, Symbol, List Nat, Nat)\nexample = (identity (:accent), identity (:\"accent\"), add 1 [2], True ? 4 : 5)\nadd :: Nat -> List Nat -> List Nat\nadd xs rest = xs :rest\n"
+        result <- S.call src "example" [] >>= S.ok
+        result @?= RTuple [RPrim (VSymbol "accent"), RPrim (VSymbol "accent"), RList [S.nat 1, S.nat 2], S.nat 4],
+      testCase "root ADR 0583 I2, I3: Layout constructors convert only their old String names at the call boundary" $ do
+        let src = "make :: String -> (Layout.Fill, Layout.Fill, Layout.Stroke)\nmake name = (Layout.SolidFill name, Layout.GradientFill (:accent), Layout.Stroke (:\"線\") 1)\n"
+        result <- S.call src "make" [S.str "accent"] >>= S.ok
+        result @?= RTuple [RCon "SolidFill" [RPrim (VSymbol "accent")], RCon "GradientFill" [RPrim (VSymbol "accent")], RCon "Stroke" [RPrim (VSymbol "線"), S.nat 1]]
+        assertBool "Symbol is not ordinary text" (not (null (S.codes "bad :: String\nbad = :accent\n"))),
       testCase "root ADR 0582 I1, I2, I3: Emet identity preserves the controls and their source spans" $ do
         let sp = S.callSpan
             at n = mkSpan (FileId 1) n (n + 1)

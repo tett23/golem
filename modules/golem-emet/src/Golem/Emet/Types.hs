@@ -24,6 +24,7 @@ module Golem.Emet.Types
     tBool,
     tChar,
     tString,
+    tSymbol,
     tList,
     tTuple,
     tupleKey,
@@ -121,16 +122,17 @@ data Scheme = Scheme ![Text] !Row !Ty
 that compare (== and <), and types that join (++). They are the built-in
 classes Num, Ord and Concat to be.
 -}
-data Pred = IsNum | IsOrd | IsConcat
+data Pred = IsNum | IsOrd | IsConcat | IsLayoutName
   deriving stock (Eq, Ord, Show)
 
-tNat, tInt, tRat, tBool, tChar, tString :: Ty
+tNat, tInt, tRat, tBool, tChar, tString, tSymbol :: Ty
 tNat = TC "Nat" []
 tInt = TC "Int" []
 tRat = TC "Rat" []
 tBool = TC "Bool" []
 tChar = TC "Char" []
 tString = TC "String" []
+tSymbol = TC "Symbol" []
 
 tList :: Ty -> Ty
 tList t = TC "List" [t]
@@ -168,6 +170,7 @@ holds p t = case (p, t) of
   (IsOrd, TC c []) -> isJust (numRank c) || c `elem` ["Bool", "Char", "String"]
   (IsConcat, TC "String" []) -> True
   (IsConcat, TC "List" [_]) -> True
+  (IsLayoutName, TC n []) -> n == "Symbol" || n == "String"
   _ -> False
 
 -- | What a predicate asks, for messages.
@@ -176,10 +179,11 @@ predText = \case
   IsNum -> "数（Nat、Int、Rat）"
   IsOrd -> "数、Bool、Char、String"
   IsConcat -> "String か List"
+  IsLayoutName -> "Symbol か互換の String"
 
 -- | The built-in types and their numbers of parameters.
 builtinTypes :: Map Text Int
-builtinTypes = Map.fromList [("Nat", 0), ("Int", 0), ("Rat", 0), ("Bool", 0), ("Char", 0), ("String", 0), ("List", 1), ("Maybe", 1)]
+builtinTypes = Map.fromList [("Nat", 0), ("Int", 0), ("Rat", 0), ("Bool", 0), ("Char", 0), ("String", 0), ("Symbol", 0), ("List", 1), ("Maybe", 1)]
 
 -- | The name of a type as written: the part after @#@ of a key.
 typeKeyName :: Text -> Text

@@ -33,6 +33,7 @@ data CExpr
   | -- | a constructor and its arity
     CConV !Name !Int
   | CLit !Lit
+  | CLayoutName !CExpr
   | CList ![CExpr]
   | CTuple ![CExpr]
   | -- | the application of a function to one argument or more

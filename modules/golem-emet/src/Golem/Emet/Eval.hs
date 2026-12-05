@@ -133,6 +133,7 @@ data Frame s
   | KBinR !Loc !BinOp !(V s)
   | KAndOr !BinOp !(Env s) !CExpr
   | KNeg !Loc
+  | KLayoutName
   | KCase !(Env s) ![CAlt]
   | KTern !(Env s) !CExpr !CExpr
   | KList !(Env s) ![V s] ![CExpr]
@@ -269,6 +270,7 @@ evaluateWith dispatch limit hs globals files at key entry = do
 
     evalE env e k steps depth = case e of
       CLit (LValue v) -> loop (Ret (VP v)) k steps depth
+      CLayoutName e -> loop (Eval env e) (KLayoutName : k) steps depth
       CLit (LChar c) -> loop (Ret (VCh c)) k steps depth
       CLocal n -> case Map.lookup n env of
         Just (SV v) -> loop (Ret v) k steps depth
@@ -323,6 +325,10 @@ evaluateWith dispatch limit hs globals files at key entry = do
       [] -> pure (Right v, steps)
       fr : rest -> case fr of
         KCall _ -> loop (Ret v) rest steps (depth - 1)
+        KLayoutName -> case v of
+          VP (VString name) -> loop (Ret (VP (VSymbol name))) rest (steps + 1) depth
+          VP (VSymbol _) -> loop (Ret v) rest steps depth
+          _ -> loop (Fail (diagnostic "G02001" Error at "図版の色、塗り、線に使えない名前です")) rest steps depth
         KUpdate _ _ ref -> writeSTRef ref (Done v) >> loop (Ret v) rest steps depth
         KArgs l _ done [] -> case reverse (v : done) of
           f : as -> do

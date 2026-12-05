@@ -790,12 +790,14 @@ decodeDrawing = \case
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
       _ -> bad "図版の描画項目が不正です"
     fill = \case
-      RCon "SolidFill" [n] -> D.SolidFill <$> strD n
-      RCon "GradientFill" [n] -> D.GradientFill <$> strD n
+      RCon "SolidFill" [n] -> D.SolidFill <$> drawingName n
+      RCon "GradientFill" [n] -> D.GradientFill <$> drawingName n
       _ -> bad "図版の塗りが不正です"
     stroke = \case
-      RCon "Stroke" [n, w] -> D.Stroke <$> strD n <*> ratD w
+      RCon "Stroke" [n, w] -> D.Stroke <$> drawingName n <*> ratD w
       _ -> bad "図版の線が不正です"
+    drawingName (RPrim (VSymbol name)) = pure name
+    drawingName legacy = strD legacy
     segment = \case
       RCon "MoveTo" [x, y] -> D.MoveTo <$> point x y
       RCon "LineTo" [x, y] -> D.LineTo <$> point x y

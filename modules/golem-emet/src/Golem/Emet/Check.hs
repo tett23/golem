@@ -1004,6 +1004,7 @@ infer cx locals = \case
     checkNumber cx l v
     pure (numTyOf v, CLit (LValue v))
   EStr _ s -> pure (tString, CLit (LValue (VString s)))
+  ESymbol _ s -> pure (tSymbol, CLit (LValue (VSymbol s)))
   EChar _ c -> pure (tChar, CLit (LChar c))
   EVar l q -> resolveVar cx locals l q
   ECon l q -> do
@@ -1038,6 +1039,21 @@ infer cx locals = \case
           (tb, cb) <- infer cx locals b
           r <- arithmetic (exprLoc e) "div" ADivInt ta tb
           pure (r, CApp (exprLoc e) cf [ca, cb])
+        (CConV name _, a : more)
+          | name `elem` ["SolidFill", "GradientFill", "Stroke"],
+            ECon loc nameRef <- unparen f,
+            TF p row res <- ft, p == tSymbol -> do
+              constructor <- resolveCon cx loc nameRef
+              if ciTypeKey constructor `elem` ["<builtin>/Layout.emet#Fill", "<builtin>/Layout.emet#Stroke"]
+                then do
+                  (nameTy, argument) <- infer cx locals a
+                  emit (KPred (exprLoc a) name IsLayoutName nameTy)
+                  emitCall cx (exprLoc e) row
+                  (out, rest) <- applyArgs cx locals (exprLoc e) res more
+                  pure (out, CApp (exprLoc e) cf (CLayoutName argument : rest))
+                else do
+                  (out, checked) <- applyArgs cx locals (exprLoc e) ft args
+                  pure (out, CApp (exprLoc e) cf checked)
         _ -> do
           (rt, cargs) <- applyArgs cx locals (exprLoc e) ft args
           pure (rt, CApp (exprLoc e) cf cargs)

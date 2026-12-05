@@ -256,6 +256,7 @@ data Expr
   | ECon !Loc !QName
   | ENum !Loc !Value
   | EStr !Loc !Text
+  | ESymbol !Loc !Text
   | EChar !Loc !Char
   | EList !Loc ![Expr]
   | -- | a tuple of two expressions or more
@@ -277,6 +278,7 @@ instance Eq Expr where
     (ECon _ x, ECon _ y) -> x == y
     (ENum _ x, ENum _ y) -> x == y
     (EStr _ x, EStr _ y) -> x == y
+    (ESymbol _ x, ESymbol _ y) -> x == y
     (EChar _ x, EChar _ y) -> x == y
     (EList _ xs, EList _ ys) -> xs == ys
     (ETuple _ xs, ETuple _ ys) -> xs == ys
@@ -306,6 +308,7 @@ exprLoc = \case
   ECon l _ -> l
   ENum l _ -> l
   EStr l _ -> l
+  ESymbol l _ -> l
   EChar l _ -> l
   EList l _ -> l
   ETuple l _ -> l

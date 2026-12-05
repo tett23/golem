@@ -38,6 +38,7 @@
 %trivia Comment
 %token SepNl
 %token StrTok
+%token SymbolTok
 %token CharTok
 %token OpenBlock
 %token CloseBlock
@@ -370,7 +371,8 @@ CmpOp <- SpN '==' SpN { OpEq }
        / SpN '>' SpN { OpGt }
 
 App(nl :: Bool) :: Expr
-App <- f:Atom(nl) as:Atom(nl)* { apps f as }
+App <- s:SymbolLitLoc(nl) { ESymbol (snd s) (fst s) }
+     / f:Atom(nl) as:Atom(nl)* { apps f as }
 
 Atom(nl :: Bool) :: Expr
 Atom <- s:OpenParenS e:Expr(True) es:(CommaS Expr(True))* c:CloseParenS(nl) { tupleOr (ETuple (s <-> c)) (EParen (s <-> c)) e es }
@@ -431,6 +433,14 @@ NumLitLoc <- n:NumTok Sp(nl) { n }
 
 NumTok :: (Value, Loc)
 NumTok <- t:$([0-9]+ ('.' [0-9]+)? ('e' [+\-]? [0-9]+)?) !IdChar { (numberValue t, loc _span) }
+
+# Only at the start of a term. The following argument atoms keep : for cons.
+SymbolLitLoc(nl :: Bool) :: (Text, Loc)
+SymbolLitLoc <- s:SymbolTok Sp(nl) { s }
+
+SymbolTok :: (Text, Loc)
+SymbolTok <- ':' s:StrTok { (fst s, loc _span) }
+           / ':' n:$([a-zA-Z_] [a-zA-Z0-9_\-]*) { (n, loc _span) }
 
 StrLitLoc(nl :: Bool) :: (Text, Loc)
 StrLitLoc <- s:StrTok Sp(nl) { s }

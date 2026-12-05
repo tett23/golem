@@ -434,8 +434,8 @@ layoutSource =
   T.unlines
     [ "pub data Drawing = Drawing Rat Rat String (List Item)",
       "pub data Item = Path (Maybe Fill) (Maybe Stroke) (List Segment) | Group Transform (List Item)",
-      "pub data Fill = SolidFill String | GradientFill String",
-      "pub data Stroke = Stroke String Rat",
+      "pub data Fill = SolidFill Symbol | GradientFill Symbol",
+      "pub data Stroke = Stroke Symbol Rat",
       "pub data Segment = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath",
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat"
     ]

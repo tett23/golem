@@ -322,6 +322,7 @@ printAtom = \case
   ECon _ q -> [T (qnameText q)]
   ENum _ v -> printNum v
   EStr _ s -> [T (quote s)]
+  ESymbol _ s -> [T (":" <> quote s)]
   EChar _ c -> [T (quoteChar c)]
   EList _ es -> [T "[", Free] <> sepBy [Free, T ",", Free] (map (printExpr True) es) <> [Free, T "]"]
   ETuple _ es -> [T "(", Free] <> sepBy [Free, T ",", Free] (map (printExpr True) es) <> [Free, T ")"]

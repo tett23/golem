@@ -85,6 +85,7 @@ token parent t = [Highlight s e ty False | Just ty <- [typeOf (G.nameOfSyntaxKin
     typeOf = \case
       "Comment" -> Just HlComment
       "StrTok" -> Just HlString
+      "SymbolTok" -> Just HlString
       "CharTok" -> Just HlString
       "GuardBar" -> Just HlOperator
       "RowOpen" -> Just HlMacro
