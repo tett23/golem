@@ -21,6 +21,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (join)
 import Data.Char (isLetter)
+import Data.Foldable (toList)
 import Data.List (nub, nubBy)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
@@ -277,6 +278,7 @@ styleChecks owner s =
     <> frameChecks s
     <> masterChecks s
     <> pathChecks s
+    <> gradientChecks s
     <> pathAnchorChecks s
     <> outlineChecks s
     <> [("G03029", "", path, m) | (path, m, _) <- hiddenFolioChecks (effectiveHiddenFolio s)]
@@ -998,6 +1000,26 @@ pathChecks s =
          zeroLength sub
        ]
 
+-- | Named fills and the colours of their stops (root ADR 0576).
+gradientChecks :: Style -> [(Text, Text, [Scope], Text)]
+gradientChecks s =
+  [ ("G03006", n, styleKeys ["gradients", n], "グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n)
+  | n <- Map.keys (stGradients s),
+    not (validStyleName n)
+  ]
+    <> [ ("G03006", n, styleKeys ["gradients", n, "stops"] <> [ScopeIndex i, ScopeKey "color"], "停止点のスウォッチがありません: " <> name)
+       | (n, gradient) <- Map.toAscList (stGradients s),
+         (i, (_, name)) <- zip [0 ..] (toList (gradientStops gradient)),
+         Map.notMember name (stSwatches s)
+       ]
+    <> [ ("G03006", n, styleKeys ["paths", n, "fill"], message)
+       | (n, p) <- Map.toAscList (stPaths s),
+         Just name <- [pdFillName p],
+         message <-
+           ["グラデーションの名前がありません: " <> name | isNothing (pdGradient p)]
+             <> ["グラデーションで塗るパスはすべての部分パスを Z で閉じます" | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
+       ]
+
 -- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
 pathAnchorChecks :: Style -> [(Text, Text, [Scope], Text)]
 pathAnchorChecks s =
@@ -1031,7 +1053,7 @@ pathStyleWarnings fid src s =
   [ diagnostic "G03313" Warning (styleSpanAt fid src (styleKeys ["masters", m, "paths"])) ("マスター " <> m <> " の paths のパスに line-style がなく、何も描きません: " <> n)
   | (m, md) <- Map.toList (stMasterDefs s),
     n <- nub (mdPaths md),
-    Just PathDef {pdLineStyle = Nothing} <- [Map.lookup n (stPaths s)]
+    Just PathDef {pdLineStyle = Nothing, pdGradient = Nothing} <- [Map.lookup n (stPaths s)]
   ]
 
 {- | The outlines of figures that cannot be read or are not closed

@@ -11,6 +11,7 @@ module Golem.Typeset.RuleShape
     ruleMarks,
     ShapeDrawn (..),
     shapeMarks,
+    pathFillMarks,
     ruleShape,
     BandSide (..),
     bandShape,
@@ -18,6 +19,10 @@ module Golem.Typeset.RuleShape
 where
 
 import Data.Bifunctor (bimap, first, second)
+import Data.Foldable (toList)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
@@ -25,8 +30,9 @@ import Golem.Length
   ( Sp (..),
     divSp,
   )
+import Golem.Length qualified as L
 import Golem.Pdf qualified as P
-import Golem.Project.Style.Types (FrameXFrom (..), LineStyleDef (..), RuleStyle (..))
+import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), RuleStyle (..), Swatch (..), gradientStops)
 
 -- | A filled shape on the page.
 data RuleShape
@@ -242,6 +248,23 @@ shapeMarks (pw, ph) mirrored sw shape = do
         let xs = map fst ps
             ys = map snd ps
          in Rect (minimum xs) (minimum ys) (maximum xs - minimum xs) (maximum ys - minimum ys)
+
+-- | The path and its shading use the same page coordinates (root ADR 0576).
+pathFillMarks :: (Sp, Sp) -> Bool -> Map Text Swatch -> Shape -> GradientDef -> [P.Mark]
+pathFillMarks (pw, ph) mirrored swatches shape gradient =
+  [ P.GradientPath NonZero (mapPoints place (shPath shape)) (P.Gradient geometry (P.CmykGradient stops))
+  | Just stops <- [traverse stop (toList (gradientStops gradient))]
+  ]
+  where
+    place (x, y) = (if mirrored then pw - x else x, ph - y)
+    point = bimap pt pt . place
+    pt = L.fromSp L.Pt
+    geometry = case gradient of
+      LinearGradient (start, end) _ -> P.Axial (point start) (point end)
+      RadialGradient center radius _ -> P.Concentric (point center) (pt radius)
+    stop (at, name) = do
+      Swatch cmyk <- Map.lookup name swatches
+      pure (at, cmyk)
 
 -- | The points of a path, its control points too.
 pathPoints :: Path -> [Point]

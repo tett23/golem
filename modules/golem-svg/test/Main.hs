@@ -11,7 +11,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
-import Golem.Geometry (LineCap (..), LineJoin (..))
+import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
 import Golem.Svg
 import Golem.Svg.Css
 import Golem.Svg.Xml
@@ -65,6 +65,7 @@ tests outlined sources =
       testGroup "shapes and what hides them" shapeTests,
       testGroup "transforms" transformTests,
       testGroup "colours" colourTests,
+      gradientTests,
       testGroup "strokes" strokeTests,
       testGroup "the size and the viewBox" sizeTests,
       SecuritySpec.tests,
@@ -165,6 +166,43 @@ rgb = Color.rgb8Clamped
 
 fillOf :: [DrawOp] -> [Maybe Rgb8]
 fillOf = map (paFill . fst) . paths
+
+gradientTests :: TestTree
+gradientTests =
+  testGroup
+    "gradients"
+    [ testCase "root ADR 0576 I1, I2, I3: a named linear fill is drawn inside its transformed path" $ do
+        ops <- drawing ("<path fill=\"url(#ink)\" fill-rule=\"evenodd\" stroke=\"black\" transform=\"translate(7 9)\" d=\"M 0 0 L 4 0 L 4 5 Z\"/>" <> linear)
+        groups ops @?= [Matrix 1 0 0 1 7 9]
+        map snd (paths ops) @?= [[MoveTo (0, 0), LineTo (4, 0), LineTo (4, 5), ClosePath]]
+        fills ops @?= [Just (LinearGradient (0, 0) (4, 8) colors)]
+        fillOf ops @?= [Nothing]
+        [(paFillRule p, stColor <$> paStroke p) | (p, _) <- paths ops] @?= [(EvenOdd, Just (rgb 0 0 0))],
+      testCase "root ADR 0576 I2: a concentric radial fill accepts numeric and percent stops" $ do
+        ops <- drawing ("<defs><radialGradient id=\"ink\" gradientUnits=\"userSpaceOnUse\" cx=\"2\" cy=\"3\" r=\"4\" fx=\"2\" fy=\"3\" spreadMethod=\"pad\">" <> stops <> "</radialGradient></defs><rect width=\"5\" height=\"6\" fill=\"url(#ink)\"/>")
+        fills ops @?= [Just (RadialGradient (2, 3) 4 colors)],
+      testCase "root ADR 0576 I1: an open subpath cannot receive a gradient fill" $
+        problems (linear <> pathWith "M 0 0 L 4 4 Z M 1 1 L 2 3" "url(#ink)") @?= ["fill"],
+      testCase "root ADR 0576 I1: gradients outside defs and external or unknown fills are refused" $ do
+        problems "<linearGradient id=\"outside\"/>" @?= ["linearGradient"]
+        problems (pathWith "M 0 0 L 4 4 Z" "url(#missing)") @?= ["fill"]
+        problems (linear <> pathWith "M 0 0 L 4 4 Z" "url(https://example.invalid/g.svg#ink)") @?= ["fill"]
+        problems (linear <> "<path stroke=\"url(#ink)\" d=\"M 0 0 L 4 4 Z\"/>") @?= ["stroke"],
+      testCase "root ADR 0576 I2: coordinates, opacity and stop sequence outside the subset are refused" $ do
+        problems (T.replace "userSpaceOnUse" "objectBoundingBox" linear) @?= ["gradientUnits"]
+        problems (T.replace "x2=\"4\" y2=\"8\"" "x2=\"0\" y2=\"0\"" linear) @?= ["x2"]
+        problems (T.replace "offset=\"50%\"" "offset=\"100%\"" linear) @?= ["stop"]
+        problems (T.replace "offset=\"1\"" "offset=\".9\"" linear) @?= ["stop"]
+        problems (T.replace "offset=\"0\"" "offset=\"0\" stop-opacity=\".5\"" linear) @?= ["stop-opacity"]
+        problems ("<defs><radialGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" cx=\"1\" cy=\"2\" r=\"4\" fx=\"2\">" <> stops <> "</radialGradient></defs>") @?= ["fx"]
+    ]
+  where
+    linear = "<defs><linearGradient id=\"ink\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"0\" x2=\"4\" y2=\"8\">" <> stops <> "</linearGradient></defs>"
+    stops = "<stop offset=\"0\" stop-color=\"#123\"/><stop offset=\"50%\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"rgb(255,255,255)\"/>"
+    colors = [(0, rgb 17 34 51), (1 / 2, rgb 255 0 0), (1, rgb 255 255 255)]
+    fills = map (paGradient . fst) . paths
+    pathWith d color = "<path d=\"" <> d <> "\" fill=\"" <> color <> "\"/>"
+    problems = map unName . unsupported . svg
 
 cssTests :: [TestTree]
 cssTests =

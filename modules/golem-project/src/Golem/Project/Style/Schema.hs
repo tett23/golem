@@ -4,6 +4,7 @@ module Golem.Project.Style.Schema
     charStyleNode,
     paraStyleNode,
     regexStyleNode,
+    gradientFields,
   )
 where
 
@@ -58,6 +59,7 @@ styleSchema =
       -- the line styles and the paths (root ADR 0525)
       ("line-styles", NNamed (Just LineStyles) lineStyleNode),
       ("paths", NNamed (Just Paths) pathNode),
+      ("gradients", NNamed Nothing (NTable gradientFields)),
       -- the table styles (root ADR 0526)
       ("table-styles", NNamed (Just TableStyles) (NTable [(k, tableRuleNode) | k <- tableRuleKeys])),
       -- the outlines of figures (root ADR 0464)
@@ -208,6 +210,7 @@ styleSchema =
           ("unit", enum ["mm", "pt", "Q"]),
           ("x-from", enum ["left", "inside", "outside"]),
           ("line-style", ref LineStyles),
+          ("fill", str),
           ("anchors", NNamed Nothing (NEither [NArray int, anchorNode]))
         ]
     anchorNode = NTable [("at", NArray int), ("incoming", NArray numberNode), ("outgoing", NArray numberNode)]
@@ -241,6 +244,17 @@ styleSchema =
           -- the kinds are checked by the decoder, with its own message (golem-driver ADR 0023)
           ("colors", NNamed Nothing (ref Swatches))
         ]
+
+-- | The settings shared by [gradients.<name>] and @style-def gradient.
+gradientFields :: [(Text, Node)]
+gradientFields =
+  [ ("kind", enum ["linear", "radial"]),
+    ("from", NArray str),
+    ("to", NArray str),
+    ("center", NArray str),
+    ("radius", dim),
+    ("stops", NArray (NTable [("at", numberNode), ("color", ref Swatches)]))
+  ]
 
 -- | [character-styles.<name>].
 charStyleNode :: Node

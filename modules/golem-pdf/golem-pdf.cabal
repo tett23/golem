@@ -17,6 +17,7 @@ library
   hs-source-dirs:   src
   exposed-modules:  Golem.Pdf
                     Golem.Pdf.Drawing
+                    Golem.Pdf.Gradient
                     Golem.Pdf.Image
                     Golem.Pdf.Import
                     Golem.Pdf.Marks

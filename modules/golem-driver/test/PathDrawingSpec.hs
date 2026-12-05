@@ -63,6 +63,14 @@ hexOf = concatMap (printf "%02x") . BS.unpack . sha256
 triangle :: Text
 triangle = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"><path d=\"M 10 10 L 90 10 L 50 90 Z\" fill=\"#336699\" stroke=\"#000000\"/></svg>"
 
+gradientSvg :: Text
+gradientSvg =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100' height='100'>"
+    <> "<defs><linearGradient id='wash' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='100' y2='0'>"
+    <> "<stop offset='0%' stop-color='#000000'/><stop offset='50%' stop-color='#808080'/><stop offset='100%' stop-color='#ffffff'/>"
+    <> "</linearGradient></defs><path d='M 10 10 L 90 10 L 90 90 L 10 90 Z M 30 30 L 70 30 L 70 70 L 30 70 Z' fill-rule='evenodd' fill='url(#wash)' stroke='#000000'/>"
+    <> "<path d='M 0 92 L 100 92 L 100 100 Z' fill='#ffffff'/></svg>"
+
 emptySvg :: Text
 emptySvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\"></svg>"
 
@@ -116,7 +124,27 @@ pathDrawingTests :: TestTree
 pathDrawingTests =
   testGroup
     "the figures of block commands of .emet and the benchmark of path drawing (root ADR 0439)"
-    [ testCase "root ADR 0439 I1: the same seed gives the same PDF, twice" $ do
+    [ testCase "root ADR 0576 I1, I2, A1: an Emet SVG and a manuscript path use clipped vector shading in print" $ do
+        profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
+        let source =
+              "@style-def gradient shade kind=radial center=\"45mm,35mm\" radius=25mm stops=\"0:paper,0.5:warm,1:ink\"\n"
+                <> "@import f.emet * as f\n\n"
+                <> "@path d=\"M 20 15 L 70 15 L 70 55 L 20 55 Z M 32 25 L 32 42 L 54 42 L 54 25 Z\" fill=\"gradient:shade\"\n\n"
+                <> "@f.fig\n"
+        withArt source [("f.emet", figureEmet "fig" ("data:image/svg+xml," <> gradientSvg)), ("press.icc", profile)] "" $ \tmp -> do
+          BS.appendFile (tmp </> "style.toml") "\n[color]\nintent = \"press.icc\"\n[color.swatches.paper]\ncmyk = [0, 0, 0, 0]\n[color.swatches.warm]\ncmyk = [0, 65, 20, 0]\n[color.swatches.ink]\ncmyk = [80, 55, 0, 40]\n"
+          (result, ds) <- pdfBuild tmp
+          [d | d <- ds, isError d] @?= []
+          pdf <- maybe (assertFailure "no print PDF") pure result
+          forM_ ["/GTS_PDFX", "/ShadingType 2", "/ShadingType 3", "/FunctionType 3", "/Extend [true true]", "/DeviceCMYK", "/ICCBased"] $ \needle ->
+            assertBool (show needle) (needle `BS.isInfixOf` pdf)
+          streams <- inflateAll pdf
+          assertBool "nonzero clip around the radial fill" (any ("h W n\n/Sh1 sh\nQ" `BS.isInfixOf`) streams)
+          assertBool "even-odd clip around the SVG fill" (any ("h\nW* n\n/Sh1 sh\nQ" `BS.isInfixOf`) streams)
+          assertBool "the stroke and following shapes paint after the clip" (any ("sh\nQ\nq\n" `BS.isInfixOf`) streams)
+          (doAgain, _) <- pdfBuild tmp
+          doAgain @?= Just pdf,
+      testCase "root ADR 0439 I1: the same seed gives the same PDF, twice" $ do
         a <- withBench 1 4 pdfBuild
         b <- withBench 1 4 pdfBuild
         [d | d <- snd a, isError d] @?= []

@@ -63,7 +63,32 @@ body = "本文。\n"
 
 shapePathsTests :: [TestTree]
 shapePathsTests =
-  [ testCase "root ADR 0525 I3: a solid open path of a slanting segment is one S of the weight" $ do
+  [ testCase "root ADR 0576 I3: a master gradient and its path mirror together on facing pages" $ do
+      let st =
+            style $
+              "\n[color.swatches.ink]\ncmyk = [0, 0, 0, 100]\n"
+                <> "[gradients.wash]\nkind = \"linear\"\nfrom = [\"20pt\", \"40pt\"]\nto = [\"100pt\", \"80pt\"]\nstops = [{ at = 0, color = \"red\" }, { at = 1, color = \"ink\" }]\n"
+                <> "[paths.a]\nunit = \"pt\"\npath = \"M 20 40 L 100 80 L 20 80 Z\"\nx-from = \"outside\"\nfill = \"gradient:wash\"\n"
+                <> master "\"a\""
+      pdf <- miniPdf fakeProvider True st "一。\n\n@page-break\n\n二。\n" []
+      streams <- inflateAll pdf
+      let shadeCoords bytes = case BS.breakSubstring "/Coords [" bytes of
+            (_, rest)
+              | BS.null rest -> []
+              | otherwise ->
+                  let (values, remaining) = BC.break (== ']') (BS.drop (BS.length "/Coords [") rest)
+                   in map ptToRational (BC.words values) : shadeCoords remaining
+          pathPoints content =
+            take 2 [(ptToRational x, ptToRational y) | [x, y, op] <- map BC.words (BC.lines content), op `elem` ["m", "l"]]
+          close (x, y) (x', y') = abs (x - x') <= 1 / 100 && abs (y - y') <= 1 / 100
+      case (shadeCoords pdf, map pathPoints (filter ("/Sh1 sh" `BS.isInfixOf`) streams)) of
+        ([[x1, y1, x2, y2], [x3, y3, x4, y4]], [p1, p2]) -> do
+          let pw = 148 * 72 / 254 * 10
+          assertBool "the first shading follows the path" (length p1 == 2 && and (zipWith close [(x1, y1), (x2, y2)] p1))
+          assertBool "the second shading follows the path" (length p2 == 2 && and (zipWith close [(x3, y3), (x4, y4)] p2))
+          assertBool "the same placement reflects the shading" (close (pw - x1, y1) (x3, y3) && close (pw - x2, y2) (x4, y4))
+        got -> assertFailure (show got),
+    testCase "root ADR 0525 I3: a solid open path of a slanting segment is one S of the weight" $ do
       ss <- allStrokes (style ("[line-styles.l]\nweight = \"1pt\"\n[paths.a]\npath = \"M 20 40 L 100 80\"\nline-style = \"l\"\n" <> master "\"a\"")) body
       map widthOf ss @?= [1],
     testCase "root ADR 0525 I3: a solid closed path of curves is one S" $ do

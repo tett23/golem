@@ -81,6 +81,7 @@ import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Drawing
+import Golem.Pdf.Gradient
 import Golem.Pdf.Image
 import Golem.Pdf.Import
 import Golem.Pdf.Number
@@ -151,6 +152,8 @@ data Mark
     0437); a path of no subpath draws nothing
     -}
     FilledPath !FillRule !Path
+  | -- | A vector shading clipped to a closed path (root ADR 0576).
+    GradientPath !FillRule !Path !Gradient
   | {- | a path stroked with a line (docs/adr/0271, root ADR 0437); a path
     of no subpath draws nothing
     -}
@@ -459,10 +462,14 @@ marks writes nothing. The tag of each leaf is the type of its element.
 -}
 pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> [Content] -> (ByteString, [LeafId])
 pageStream fontNames imageNames formNames tagOf contents =
+  pageStreamWithShadings fontNames imageNames formNames tagOf (gradientNames (concatMap markGradients (concatMap contentMarks contents))) contents
+
+pageStreamWithShadings :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
+pageStreamWithShadings fontNames imageNames formNames tagOf shadingNames contents =
   let (leaves, b) = go [] contents
    in (BL.toStrict (B.toLazyByteString b), reverse leaves)
   where
-    marks = mconcat . map (markBuilder fontNames imageNames formNames)
+    marks = mconcat . map (markBuilderWithShadings fontNames imageNames formNames shadingNames)
     nl = B.char7 '\n'
     go acc = foldl (\(ls, b) c -> let (ls', b') = one ls c in (ls', b <> b')) (acc, mempty)
     one ls = \case
@@ -481,7 +488,11 @@ pageStream fontNames imageNames formNames tagOf contents =
 
 -- | The operators of a mark.
 markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Mark -> B.Builder
-markBuilder fontNames imageNames formNames = mark
+markBuilder fontNames imageNames formNames m =
+  markBuilderWithShadings fontNames imageNames formNames (gradientNames (markGradients m)) m
+
+markBuilderWithShadings :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
+markBuilderWithShadings fontNames imageNames formNames shadingNames = mark
   where
     sp = B.char7 ' '
     nl = B.char7 '\n'
@@ -510,6 +521,8 @@ markBuilder fontNames imageNames formNames = mark
               <> nl
       FilledPath _ (Path []) -> mempty
       FilledPath rule p -> path p (case rule of NonZero -> "f"; EvenOdd -> "f*")
+      GradientPath _ (Path []) _ -> mempty
+      GradientPath rule p gradient -> shadeClipped rule (path p) (shadingNames Map.! gradient)
       StrokedPath _ (Path []) -> mempty
       StrokedPath (LineStroke (Stroke w cap corner) dash phase) p ->
         num w
@@ -770,7 +783,8 @@ documentObjectsWithImages strategy imageDigests input =
       -- the structure tree after the objects of the pages, before the information dictionary (docs/adr ADR 0183)
       structBase = outlineBase + length outlineObjs
       (tree, tagOf) = withOrphans (docStructure doc) [l | p <- pages, l <- contentLeaves (pageContent p)]
-      streams = [pageStream fontNames imageNamesByRef formNames tagOf (pageContent p) | p <- pages]
+      pagesWithShadings = [(p, gradientNames (concatMap markGradients (pageMarks p))) | p <- pages]
+      streams = [pageStreamWithShadings fontNames imageNamesByRef formNames tagOf shades (pageContent p) | (p, shades) <- pagesWithShadings]
       -- each page drawn, written and compressed on its own, in parallel by 'parPages' (docs/adr ADR 0252)
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
@@ -778,19 +792,18 @@ documentObjectsWithImages strategy imageDigests input =
       imageObjCount i = case Map.lookup i (docImages doc) of
         Just img -> 1 + maybe 0 (const 1) (imgIcc img) + maybe 0 (const 1) (imgAlpha img)
         Nothing -> 1
-      resources =
-        ODict
-          ( [("Font", ODict [("F" <> tshow n, ORef (fontBase Map.! f)) | (f, n) <- Map.toList fontNames]) | not (null fontOrder)]
-              <> [ ( "XObject",
-                     ODict
-                       ( [("Im" <> tshow n, ORef (imageBase Map.! i)) | (i, n) <- Map.toList imageNames]
-                           <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, n) <- Map.toList formNames]
-                       )
+      commonResources =
+        [("Font", ODict [("F" <> tshow n, ORef (fontBase Map.! f)) | (f, n) <- Map.toList fontNames]) | not (null fontOrder)]
+          <> [ ( "XObject",
+                 ODict
+                   ( [("Im" <> tshow n, ORef (imageBase Map.! i)) | (i, n) <- Map.toList imageNames]
+                       <> [("Fm" <> tshow n, ORef (formBase Map.! f)) | (f, n) <- Map.toList formNames]
                    )
-                 | not (null imageOrder && null formOrder)
-                 ]
-              <> [("ColorSpace", ODict ([("Reg", registrationColorSpace) | any usesRegistration marks] <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb])) | any usesRegistration marks || screenRgb]
-          )
+               )
+             | not (null imageOrder && null formOrder)
+             ]
+          <> [("ColorSpace", ODict ([("Reg", registrationColorSpace) | any usesRegistration marks] <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb])) | any usesRegistration marks || screenRgb]
+      resources shades = ODict (commonResources <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
       -- the language of the book and its title shown by viewers, in every PDF (docs/adr ADR 0183)
       catalog =
         ODict
@@ -814,7 +827,7 @@ documentObjectsWithImages strategy imageDigests input =
                 ( [ ("Type", OName "Page"),
                     ("Parent", ORef 2),
                     ("MediaBox", rectObj (pageMediaBox p)),
-                    ("Resources", resources),
+                    ("Resources", resources shades),
                     ("Contents", ORef (pageObj i + 1)),
                     ("StructParents", OInt (fromIntegral i))
                   ]
@@ -824,7 +837,7 @@ documentObjectsWithImages strategy imageDigests input =
                 `withAnnots` refs,
               OStream [("Filter", OName "FlateDecode")] stream
             ]
-          | (i, p, (refs, stream)) <- zip3 [0 ..] pages (zip annotRefs compressed)
+          | (i, (p, shades), (refs, stream)) <- zip3 [0 ..] pagesWithShadings (zip annotRefs compressed)
           ]
       -- the annotations of a page, in the order of the structure tree (/Tabs /S, docs/adr ADR 0183)
       withAnnots (ODict kvs) refs = ODict (kvs <> [("Annots", OArr refs) | not (null refs)] <> [("Tabs", OName "S") | not (null refs)])
@@ -1105,7 +1118,7 @@ renumber f = \case
   ONull -> ONull
 
 {- | The Form XObject of a drawing (ADR 0009): its size as BBox, a Matrix
-that maps it to the unit square, and GolemSRGB as its only resource.
+that maps it to the unit square, and its colour space and shadings.
 -}
 drawnObject :: Int -> Drawing -> Obj
 drawnObject srgbRef d =
@@ -1115,10 +1128,12 @@ drawnObject srgbRef d =
           ("Subtype", OName "Form"),
           ("BBox", OArr [OInt 0, OInt 0, OReal (showRationalDigits 6 w), OReal (showRationalDigits 6 h)]),
           ("Matrix", OArr [OReal (showRationalDigits 10 v) | v <- [1 / w, 0, 0, 1 / h, 0, 0]]),
-          ("Resources", ODict [("ColorSpace", ODict [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef])])]),
+          ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
           ("Filter", OName "FlateDecode")
         ]
         (flate (drawingContent d))
+  where
+    srgb = OArr [OName "ICCBased", ORef srgbRef]
 
 {- | The Form XObject of a page of a PDF figure (ADR 0008): its crop box as
 BBox, and a Matrix that turns it by Rotate and maps it to the unit square.
@@ -1153,6 +1168,7 @@ formObject remap ip =
 usesRgb :: Mark -> Bool
 usesRgb = \case
   SetRgbColor {} -> True
+  GradientPath _ _ (Gradient _ RgbGradient {}) -> True
   Saved ms -> any usesRgb ms
   Clipped _ ms -> any usesRgb ms
   ClippedPath _ ms -> any usesRgb ms
@@ -1160,6 +1176,17 @@ usesRgb = \case
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
   _ -> False
+
+markGradients :: Mark -> [Gradient]
+markGradients = \case
+  GradientPath _ (Path (_ : _)) g -> [g]
+  Saved ms -> concatMap markGradients ms
+  Clipped _ ms -> concatMap markGradients ms
+  ClippedPath _ ms -> concatMap markGradients ms
+  ActualText _ ms -> concatMap markGradients ms
+  Translated _ _ ms -> concatMap markGradients ms
+  Turned _ _ ms -> concatMap markGradients ms
+  _ -> []
 
 {- | Content with each 'SetColor' as the 'SetRgbColor' of 'cmykToRgb' (root
 ADR 0431).
@@ -1172,6 +1199,7 @@ screenContent = \case
   where
     screenMark = \case
       SetColor (Swatch c m y k) -> let (r, g, b) = cmykToRgb (c, m, y, k) in SetRgbColor r g b
+      GradientPath rule path gradient -> GradientPath rule path (screenGradient gradient)
       Saved ms -> Saved (map screenMark ms)
       Clipped r ms -> Clipped r (map screenMark ms)
       ClippedPath p ms -> ClippedPath p (map screenMark ms)

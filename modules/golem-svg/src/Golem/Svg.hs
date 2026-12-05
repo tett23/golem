@@ -15,6 +15,7 @@ module Golem.Svg
   ( Svg (..),
     DrawOp (..),
     Paint (..),
+    Gradient (..),
     Stroke (..),
     Segment (..),
     Point,
@@ -28,6 +29,7 @@ module Golem.Svg
   )
 where
 
+import Control.Monad (unless)
 import Data.Bifunctor (bimap)
 import Data.ByteString (ByteString)
 import Data.Char (isAlpha, isDigit, isSpace, toLower)
@@ -80,12 +82,19 @@ data Stroke = Stroke
 
 data Paint = Paint
   { paFill :: !(Maybe Rgb8),
+    paGradient :: !(Maybe Gradient),
     paFillRule :: !FillRule,
     paStroke :: !(Maybe Stroke)
   }
   deriving stock (Eq, Show)
 
 type Point = (Rational, Rational)
+
+-- | Coordinates are in the user space of the path. Stops have sRGB colours.
+data Gradient
+  = LinearGradient !Point !Point ![(Rational, Rgb8)]
+  | RadialGradient !Point !Rational ![(Rational, Rgb8)]
+  deriving stock (Eq, Show)
 
 data Segment
   = MoveTo !Point
@@ -170,10 +179,13 @@ readSvg bytes = do
   if elNs root == svgNs && elName root == "svg" then Right () else Left (SvgMalformed "SVG のルートの要素がありません")
   let sheets = concatMap sheetOf (styleElements root)
       rules = [(specificity s, i, s, ds) | (i, Rule sels ds) <- zip [0 :: Int ..] (map fst sheets), s <- sels]
+      (gradients, gradientProblems) = gradientDefinitions root
       env0 =
         Env
           { envRules = rules,
             envMarkers = markerTable env0 root,
+            envGradients = gradients,
+            envGradientProblems = gradientProblems,
             envDefault = defaultStyle,
             envInMarker = Nothing,
             envMarkerEdge = edge,
@@ -271,6 +283,8 @@ marker draws.
 data Env = Env
   { envRules :: ![((Int, Int, Int), Int, Selector, [(Text, Text)])],
     envMarkers :: !(Map Text (Element, Style)),
+    envGradients :: Map Text Gradient,
+    envGradientProblems :: Map Pos [Unsupported],
     envDefault :: !Style,
     envInMarker :: Maybe Text,
     envMarkerEdge :: Text -> Text -> Maybe MarkerProblem,
@@ -337,7 +351,7 @@ propertyProblems env e =
        ]
   where
     valueOk p v = case p of
-      "fill" -> isJust (paint v)
+      "fill" -> isJust (paint v) || isJust (gradientRef env v)
       "stroke" -> isJust (paint v)
       "color" -> isJust (color Nothing v)
       "fill-rule" -> v `elem` ["nonzero", "evenodd"]
@@ -433,9 +447,12 @@ dashes t =
 markerRef :: Text -> Maybe Text
 markerRef v = T.stripPrefix "url(#" (T.strip v) >>= T.stripSuffix ")" >>= \i -> if T.null i then Nothing else Just i
 
+gradientRef :: Env -> Text -> Maybe Gradient
+gradientRef env value = markerRef value >>= (\name -> Map.lookup name (envGradients env))
+
 -- | The paint of an element from its computed style.
-paintOf :: Style -> Paint
-paintOf st =
+paintOf :: Env -> Style -> Paint
+paintOf env st =
   let get k = Map.findWithDefault (Map.findWithDefault "" k defaultStyle) k st
       current = color Nothing (get "color")
       lengthOf k = fromMaybe 0 (lengthPx (get k))
@@ -447,6 +464,7 @@ paintOf st =
         d -> let ds = fromMaybe [] (dashes d) in if all (== 0) ds then [] else if odd (length ds) then ds <> ds else ds
    in Paint
         { paFill = fillC,
+          paGradient = gradientRef env (get "fill"),
           paFillRule = if get "fill-rule" == "evenodd" then EvenOdd else NonZero,
           paStroke = case strokeC of
             Just c
@@ -467,6 +485,94 @@ paintOf st =
     join' = \case
       Just (Just x) -> Just x
       _ -> Nothing
+
+-- ------------------------------------------------------------------ gradients (root ADR 0576)
+
+{- | Index declarations inside defs before resolving fragment references.
+Walking the tree later reports invalid declarations in document order.
+-}
+gradientDefinitions :: Element -> (Map Text Gradient, Map Pos [Unsupported])
+gradientDefinitions root = (Map.fromList values, Map.fromList problems)
+  where
+    defs = definitions root
+    definitions e =
+      let children = [c | NElement c <- elChildren e, elNs c == svgNs]
+       in [c | elName e == "defs", c <- children, elName c `elem` ["linearGradient", "radialGradient"]] <> concatMap definitions children
+    counts = Map.fromListWith (+) [(n, 1 :: Int) | e <- defs, Just n <- [attr "id" e]]
+    entries = [(elPos e, declaration e) | e <- defs]
+    declaration e = do
+      name <- gradientAttribute e "id" $ \value ->
+        if T.null value || T.any (\c -> isSpace c || c `elem` ['#', '(', ')']) value then Nothing else Just value
+      unless (Map.lookup name counts == Just 1) (Left (gradientProblem e "id"))
+      gradient <- readGradient e
+      pure (name, gradient)
+    values = [entry | (_, Right entry) <- entries]
+    problems = [(p, either pure (const []) result) | (p, result) <- entries]
+
+readGradient :: Element -> Either Unsupported Gradient
+readGradient e = do
+  checkGradientAttributes e (["id", "gradientUnits", "spreadMethod"] <> geometryKeys)
+  unless (attr "gradientUnits" e == Just "userSpaceOnUse") (Left (gradientProblem e "gradientUnits"))
+  unless (maybe True (== "pad") (attr "spreadMethod" e)) (Left (gradientProblem e "spreadMethod"))
+  geometry <- if linear then readLinear else readRadial
+  stops <- catMaybes <$> traverse readStopNode (elChildren e)
+  case map fst stops of
+    offsets@(0 : _ : _)
+      | last offsets == 1,
+        and (zipWith (<) offsets (drop 1 offsets)) ->
+          pure (geometry stops)
+    _ -> Left (gradientProblem e "stop")
+  where
+    linear = elName e == "linearGradient"
+    geometryKeys = if linear then ["x1", "y1", "x2", "y2"] else ["cx", "cy", "r", "fx", "fy", "fr"]
+    coordinate key = gradientAttribute e key lengthPx
+    point x y = (,) <$> coordinate x <*> coordinate y
+    readLinear = do
+      start <- point "x1" "y1"
+      end <- point "x2" "y2"
+      unless (start /= end) (Left (gradientProblem e "x2"))
+      pure (LinearGradient start end)
+    readRadial = do
+      center@(x, y) <- point "cx" "cy"
+      r <- coordinate "r"
+      unless (r > 0) (Left (gradientProblem e "r"))
+      mapM_ requireEqual [("fx", x), ("fy", y), ("fr", 0)]
+      pure (RadialGradient center r)
+    requireEqual (key, expected) = case attr key e of
+      Nothing -> pure ()
+      Just value -> unless (lengthPx value == Just expected) (Left (gradientProblem e key))
+    readStopNode = \case
+      NElement stop | elNs stop == svgNs && elName stop == "stop" -> Just <$> readStop stop
+      NElement child -> Left (unsupportedAt (elName child) (elPos child))
+      NText t p | not (T.all isSpace t) -> Left (unsupportedAt "stop" p)
+      _ -> pure Nothing
+
+readStop :: Element -> Either Unsupported (Rational, Rgb8)
+readStop e = do
+  checkGradientAttributes e ["id", "offset", "stop-color", "stop-opacity"]
+  case [child | NElement child <- elChildren e] of
+    child : _ -> Left (unsupportedAt (elName child) (elPos child))
+    [] -> pure ()
+  unless (maybe True ((== Just 1) . parseNumber) (attr "stop-opacity" e)) (Left (gradientProblem e "stop-opacity"))
+  (,) <$> gradientAttribute e "offset" offset <*> gradientAttribute e "stop-color" (color Nothing)
+  where
+    offset text =
+      case T.stripSuffix "%" (T.strip text) of
+        Just digits -> (/ 100) <$> parseNumber digits
+        Nothing -> parseNumber text
+
+checkGradientAttributes :: Element -> [Text] -> Either Unsupported ()
+checkGradientAttributes e allowed = case [a | a <- elAttrs e, not (atNs a == "" && atName a `elem` allowed)] of
+  a : _ -> Left (unsupportedAt (atName a) (atPos a))
+  [] -> pure ()
+
+gradientAttribute :: Element -> Text -> (Text -> Maybe a) -> Either Unsupported a
+gradientAttribute e key parse = maybe (Left (gradientProblem e key)) Right (attr key e >>= parse)
+
+gradientProblem :: Element -> Text -> Unsupported
+gradientProblem e key = case [a | a <- elAttrs e, atNs a == "", atName a == key] of
+  a : _ -> unsupportedAt (valueName key (atValue a)) (atPos a)
+  [] -> unsupportedAt key (elPos e)
 
 -- ------------------------------------------------------------------ the tree
 
@@ -520,6 +626,9 @@ elementChildren env st e = mconcat [elementOps env st c | NElement c <- elChildr
 -- | One element: its problems, what it draws and the markers it places.
 elementOps :: Env -> Style -> Element -> Walk
 elementOps env parent e
+  | name `elem` ["linearGradient", "radialGradient"],
+    Just probs <- Map.lookup (elPos e) (envGradientProblems env) =
+      Walk probs [] [] [] 0 []
   | name `elem` ["title", "desc", "metadata"] = mempty
   | name `elem` ["text", "tspan", "textPath"] = Walk [Unsupported name l c True] [] [] [] 0 []
   | name == "style" = Walk (attributeProblems ["type"] e <> sheetProblems) [] [] [] 0 []
@@ -615,9 +724,14 @@ shape env st e = case elName e of
     d -> drawMarked (fromMaybe [] (parsePath (fromMaybe "" d)))
   _ -> mempty
   where
-    p = paintOf st
+    p = paintOf env st
     visible = Map.findWithDefault "visible" "visibility" st == "visible"
-    draw segs = if visible && not (null segs) then Walk [] [DPath p segs] [] [] (toInteger (length segs)) [] else mempty
+    draw segs
+      | isJust (paGradient p),
+        not (closedSubpaths segs) =
+          Walk [unsupportedAt "fill" (attrPos "fill")] [] [] [] 0 []
+      | visible && not (null segs) = Walk [] [DPath p segs] [] [] (toInteger (length segs)) []
+      | otherwise = mempty
     drawMarked segs
       | visible =
           let (placed, ops) = markers env st segs
@@ -637,6 +751,19 @@ shape env st e = case elName e of
     pairs = \case
       a : b : r -> (a, b) : pairs r
       _ -> []
+
+closedSubpaths :: [Segment] -> Bool
+closedSubpaths (MoveTo _ : segments) = open False segments
+  where
+    open drawn (ClosePath : rest) = drawn && closed rest
+    open _ (MoveTo _ : _) = False
+    open _ (_ : rest) = open True rest
+    open _ [] = False
+    closed [] = True
+    closed (MoveTo _ : rest) = open False rest
+    closed (ClosePath : rest) = closed rest
+    closed rest = open False rest
+closedSubpaths _ = False
 
 -- | The distance of the control points of a quarter of a circle of radius 1.
 kappa :: Rational
