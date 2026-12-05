@@ -28,12 +28,12 @@ module Golem.Eval.Functions
     unloadedDiagnostic,
     ArgError (..),
     argErrorDiagnostic,
+    checkPositionalCount,
     positionalValues,
     fitValue,
     instantiateArgType,
-    inferArgTypes,
-    inferArgBindings,
     instantiateBoundType,
+    solveArgConstraints,
   )
 where
 
@@ -223,21 +223,28 @@ of the arguments in order, and those of the variable arguments as one
 array at the end.
 -}
 positionalValues :: Params -> [Value] -> Either ArgError [Value]
-positionalValues ps vs =
+positionalValues ps vs = do
+  checkPositionalCount ps (length vs)
   let fixed = prPositional ps
       n = length fixed
-   in case prVarargs ps of
-        Nothing
-          | length vs /= n -> Left (WrongCount (length vs) n False)
-          | otherwise -> sequence [fitAt i t v | (i, t, v) <- zip3 [1 ..] fixed vs]
-        Just vt
-          | length vs < n -> Left (WrongCount (length vs) n True)
-          | otherwise -> do
-              xs <- sequence [fitAt i t v | (i, t, v) <- zip3 [1 ..] fixed vs]
-              rest <- sequence [fitAt i vt v | (i, v) <- zip [n + 1 ..] (drop n vs)]
-              pure (xs <> [VArray rest])
+  xs <- sequence [fitAt i t v | (i, t, v) <- zip3 [1 ..] fixed vs]
+  case prVarargs ps of
+    Nothing -> pure xs
+    Just vt -> do
+      rest <- sequence [fitAt i vt v | (i, v) <- zip [n + 1 ..] (drop n vs)]
+      pure (xs <> [VArray rest])
   where
     fitAt i t v = maybe (Left (WrongType i t v)) Right (fitValue t v)
+
+checkPositionalCount :: Params -> Int -> Either ArgError ()
+checkPositionalCount ps count
+  | count < n || (count > n && not hasVarargs) = Left (WrongCount count n hasVarargs)
+  | otherwise = Right ()
+  where
+    n = length (prPositional ps)
+    hasVarargs = case prVarargs ps of
+      Just _ -> True
+      Nothing -> False
 
 {- | A value of .gm as a value of a type, a narrower number widened to a
 wider one (docs/adr ADR 0101); the words true and false are booleans.
@@ -265,64 +272,58 @@ instantiateArgType args = instantiateBoundType (Map.fromAscList (zip [0 ..] args
 instantiateBoundType :: Map Int ArgType -> ArgType -> Maybe ArgType
 instantiateBoundType bindings = go
   where
-    go (ArgTypeVar n) = Map.lookup n bindings
+    go (ArgTypeVar n) = Map.lookup n bindings >>= go
     go (ArgList ty) = ArgList <$> go ty
     go (ArgAdt key ts) = ArgAdt key <$> traverse go ts
     go other = Just other
 
-{- | Bind variables from the observed fields of a constructor. An empty
-list contributes no element type. Repeated primitive numeric evidence
-uses the same widening order as 'fitValue'.
+{- | Solve the structural constraints before considering promotable values.
+Exact types come from signatures and already constructed nominal values.
+A primitive value can contribute its type to an otherwise free variable,
+and the caller's normal argument fitting checks that all values fit.
 -}
-inferArgTypes :: [ArgType] -> [(ArgType, Value)] -> Maybe [ArgType]
-inferArgTypes formals fields = do
-  bindings <- inferArgBindings [] fields
-  traverse (instantiateBoundType bindings) formals
-
--- | Type constraints from the expected result and the evaluated arguments.
-inferArgBindings :: [(ArgType, ArgType)] -> [(ArgType, Value)] -> Maybe (Map Int ArgType)
-inferArgBindings expected fields = do
-  initial <- foldM (fromType False) Map.empty expected
-  foldM fromField initial fields
+solveArgConstraints :: [(ArgType, ArgType)] -> [(ArgType, ArgType)] -> Maybe (Map Int ArgType)
+solveArgConstraints exact evidence = do
+  bindings <- foldM unify Map.empty exact
+  inferred <- foldM (observe bindings) Map.empty evidence
+  pure (Map.union inferred bindings)
   where
-    fromField bindings (formal, val) = case (formal, val) of
-      (ArgList element, VArray values) -> foldM fromField bindings [(element, v) | v <- values]
-      (ArgTypeVar n, _) | Just observed <- valueKind val -> bind n observed bindings
-      _ | Just observed <- valueKind val -> fromType False bindings (formal, observed)
-      _ -> Just bindings
+    unify bindings (a, b) =
+      case (resolveType bindings a, resolveType bindings b) of
+        (x, y) | x == y -> Just bindings
+        (ArgTypeVar n, ty) -> bind bindings n ty
+        (ty, ArgTypeVar n) -> bind bindings n ty
+        (ArgList x, ArgList y) -> unify bindings (x, y)
+        (ArgAdt key xs, ArgAdt other ys)
+          | key == other, length xs == length ys -> foldM unify bindings (zip xs ys)
+        _ -> Nothing
 
-    fromType rigid bindings (formal, observed) = case (formal, observed) of
-      (ArgTypeVar n, ty)
-        | rigid, Just previous <- Map.lookup n bindings, previous /= ty -> Nothing
-        | otherwise -> bind n ty bindings
-      (ArgList element, ArgList actual) -> fromType rigid bindings (element, actual)
-      (ArgAdt want ts, ArgAdt actual us)
-        | want == actual,
-          length ts == length us ->
-            foldM (fromType True) bindings (zip ts us)
-      _ -> Just bindings
+    bind bindings n ty
+      | occurs ty = Nothing
+      | otherwise = Just (Map.insert n ty bindings)
+      where
+        occurs (ArgTypeVar m) = n == m
+        occurs (ArgList x) = occurs x
+        occurs (ArgAdt _ xs) = any occurs xs
+        occurs _ = False
 
-    bind n observed bindings = case Map.lookup n bindings of
-      Nothing -> Just (Map.insert n observed bindings)
-      Just previous -> (\ty -> Map.insert n ty bindings) <$> commonKind previous observed
+    observe exactBindings inferred (formal, actual) = case resolveType exactBindings formal of
+      ArgTypeVar n -> Map.alterF (merge actual) n inferred
+      _ -> Just inferred
 
-    valueKind = \case
-      VNat _ -> Just ArgNat
-      VInt _ -> Just ArgInt
-      VRat _ -> Just ArgRat
-      VString _ -> Just ArgString
-      VSymbol _ -> Just ArgSymbol
-      VBool _ -> Just ArgBool
-      VPublicAdt key args _ _ -> Just (ArgAdt key args)
-      VArray values ->
-        ArgList <$> case [t | Just t <- map valueKind values] of
-          t : ts -> foldM commonKind t ts
-          [] -> Nothing
-      _ -> Nothing
-
-    commonKind a b
-      | a == b = Just a
-      | a `elem` numbers, b `elem` numbers = Just (if ArgRat `elem` [a, b] then ArgRat else ArgInt)
-      | ArgList x <- a, ArgList y <- b = ArgList <$> commonKind x y
+    merge actual Nothing = Just (Just actual)
+    merge actual (Just previous)
+      | previous == actual = Just (Just actual)
+      | previous `elem` numbers,
+        actual `elem` numbers =
+          Just (Just (if ArgRat `elem` [previous, actual] then ArgRat else ArgInt))
       | otherwise = Nothing
     numbers = [ArgNat, ArgInt, ArgRat]
+
+resolveType :: Map Int ArgType -> ArgType -> ArgType
+resolveType bindings = go
+  where
+    go ty@(ArgTypeVar n) = maybe ty go (Map.lookup n bindings)
+    go (ArgList t) = ArgList (go t)
+    go (ArgAdt key ts) = ArgAdt key (map go ts)
+    go ty = ty
