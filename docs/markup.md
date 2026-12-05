@@ -390,6 +390,9 @@ v1 で定めるブロックコマンドは次のとおりである。
 @figure images/figures.pdf page=3 web=images/fig3.png alt="三つめの図"
 ```
 
+`halftone=press` は、印刷用 PDF の図版を `style.toml` の `[halftones.press]` の設定で網点に変換する。
+入力形式と色版の設定は [図版のハーフトーン変換](specifications.md#図版のハーフトーン変換) を参照する。
+
 図番号は章ごとに自動で振られ、表記は `style.toml` のスタイルで決まる。
 
 `@figure` の前の行に `@nonumber` を書くと、その図版には図番号を振らない（[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md)）。

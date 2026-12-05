@@ -394,6 +394,9 @@ PDF の図版の取り込みは、展開の合計と、ページの内容のス�
 同じストリームを何度も名指しするページで、そのストリームを一度だけ書いて呼ぶときも、呼び出しの行と改行を含めたページの内容を 256 MiB までとする（[ADR 0409](./docs/adr/0409-limit-the-outer-content-of-reused-pdf-streams.md)）。
 
 図版のキャプションは組み込みの段落スタイル `caption` の `font` と `size` で組み、本文より小さいキャプションも行の格子を崩さずに置く。
+印刷用 PDF では、`@figure` の `halftone=press` で濃淡を網点に変えられる。
+`style.toml` の `[halftones.press]` に CMYK の版ごとの線数、角度、原点を書く。
+モアレの条件に当たると notice を出し、PDF を生成する。 [図版のハーフトーン変換](docs/specifications.md#図版のハーフトーン変換)
 
 コードブロックは組み込みの段落スタイル `code` で組み、書体は `[fonts.code]` の役割、背景の色と内側の余白は `[paragraph-styles.code]` の `background` と `padding` で指定する（[golem-driver ADR 0017](./docs/golem-driver/adr/0017-pdf-code-blocks.md)）。
 PDF では空白とタブ（幅は空白 2 字分）を残し、長い行は折り返す。
