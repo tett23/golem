@@ -18,7 +18,7 @@ module Golem.Html.Markup
     writeDocument,
     attrValue,
     nodeDiagnostics,
-    nodeGlyphMatches,
+    nodeGlyphChecks,
   )
 where
 
@@ -42,8 +42,8 @@ data Node
     CharRef !Int
   | -- | A diagnostic from rendering an inline, never written into a page.
     DiagnosticNode !Diagnostic
-  | -- | A confirmed substitution in a rendered run, used by its enclosing inline.
-    GlyphMatch !SrcSpan !Text
+  | -- | A substitution check in a rendered run, read by its enclosing inline.
+    GlyphCheck !SrcSpan !Text !(Maybe Bool)
   deriving stock (Eq, Show)
 
 -- | An attribute: its name and its value.
@@ -104,7 +104,7 @@ writeNodes syntax = TL.toStrict . B.toLazyText . foldMap (node syntax False)
 node :: Syntax -> Bool -> Node -> Builder
 node syntax inSvg = \case
   DiagnosticNode _ -> mempty
-  GlyphMatch _ _ -> mempty
+  GlyphCheck _ _ _ -> mempty
   TextNode t -> B.fromText (escapeXml t)
   CharRef n -> "&#x" <> B.fromString (showHex n "") <> ";"
   Element name attrs children
@@ -138,8 +138,8 @@ nodeDiagnostics = \case
   Element _ _ ns -> concatMap nodeDiagnostics ns
   _ -> []
 
-nodeGlyphMatches :: SrcSpan -> Node -> [Text]
-nodeGlyphMatches owner = \case
-  GlyphMatch sp tag | sp == owner -> [tag]
-  Element _ _ ns -> concatMap (nodeGlyphMatches owner) ns
+nodeGlyphChecks :: SrcSpan -> Node -> [(Text, Maybe Bool)]
+nodeGlyphChecks owner = \case
+  GlyphCheck sp tag result | sp == owner -> [(tag, result)]
+  Element _ _ ns -> concatMap (nodeGlyphChecks owner) ns
   _ -> []

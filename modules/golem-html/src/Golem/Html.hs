@@ -72,7 +72,7 @@ import Golem.Numerals.ListMarkers
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (formatSeparator, formatTitle, titleSeparator)
-import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Warning), diagnostic)
+import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Error, Warning), diagnostic)
 import Golem.Syntax.OpenType (parseFeature)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
@@ -1462,10 +1462,10 @@ inlineBody c = \case
               ifAlternateScopes = Map.union (sp <$ alternates) (Map.difference (ifAlternateScopes font) overrides)
             }
         original = inlines (mapInlineFont scoped c) xs
-        matches = Set.fromList (concatMap (M.nodeGlyphMatches sp) original)
-     in if Set.isSubsetOf (Map.keysSet alternates) matches
-          then original
-          else useGlyphFallback c sp "ot-features" (not (hcEmbedFonts (cCfg c)) || isNothing (hcInlineGlyphSupport (cCfg c))) fallback original
+        checked = Map.fromListWith (<>) [(tag, [result]) | (tag, result) <- concatMap (M.nodeGlyphChecks sp) original]
+        failed = filter (not . elem (Just True)) [Map.findWithDefault [] tag checked | tag <- Map.keys alternates]
+        unknown = any (all isNothing) failed
+     in if null failed then original else useGlyphFallback c sp "ot-features" unknown fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
   Ruby _ _ a -> rubyRun [(c, a)]
   -- the shape of the IR; none (from a plugin) is sesame (golem-driver ADR 0019)
@@ -1671,7 +1671,9 @@ isLatin f ch = charClassIn (ifLanguage f) ch == Western
 useGlyphFallback :: Ctx -> SrcSpan -> Text -> Bool -> Maybe Text -> [Node] -> [Node]
 useGlyphFallback c sp command unknown fallback original =
   case fallback of
-    Just alternative -> textHtml c alternative
+    Just alternative ->
+      [DiagnosticNode d | d <- concatMap M.nodeDiagnostics original, diagSeverity d == Error]
+        <> textHtml c alternative
     Nothing -> DiagnosticNode (diagnostic "G08125" Warning sp message) : original
   where
     message =
@@ -1689,16 +1691,15 @@ fontSettings cfg f =
     initial = Map.fromList (Map.findWithDefault [] (ifRole f) (hcFontRoleFeatures cfg))
     proportional = Map.fromList [((if hcVertical cfg then "vpal" else "palt"), 1) | ifProportional f]
 
-glyphMatches :: Ctx -> Text -> [Node]
-glyphMatches c input
+glyphChecks :: Ctx -> Text -> [Node]
+glyphChecks c input
   | Map.null active || isNothing (hcInlineGlyphSupport cfg) || not (hcEmbedFonts cfg) = []
   | otherwise =
-      [ GlyphMatch scope tag
+      [ GlyphCheck scope tag (glyphSupport c (T.head first) request)
         | run <- groupBy (\a b -> isLatin f (T.head a) == isLatin f (T.head b)) (graphemeClusters input),
           first : _ <- [run],
           (tag, scope) <- Map.toList active,
-          let request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run),
-          glyphSupport c (T.head first) request == Just True
+          let request = HtmlAlternate language (hcVertical cfg) settings tag (T.concat run)
       ]
   where
     cfg = cCfg c
@@ -1711,7 +1712,7 @@ glyphMatches c input
 keep adjacent graphemes with the same face and coordinates in one element.
 -}
 fontText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
-fontText c emit input = glyphMatches c input <> rendered
+fontText c emit input = glyphChecks c input <> rendered
   where
     rendered
       | T.null input || (isNothing (ifOverrides f) && null (ifAxes f)) = emit input
