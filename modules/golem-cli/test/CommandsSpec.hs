@@ -38,7 +38,42 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests]
+
+standaloneSvgTests :: TestTree
+standaloneSvgTests =
+  testGroup
+    "standalone SVG"
+    [ testCase "root ADR 0584 I1, I2, A1: path order and dimensions are independent of a manifest" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.gm") "@path d=\"M 1 2 L 3 4\" unit=pt\n\n@path d=\"M 10 11 C 12 13 14 15 16 17\" unit=pt\n"
+          let args = ["svg", "art.gm", "--width", "100pt", "--height", "60pt"]
+          (before, svg, errors) <- golemAt root args
+          assertEqual errors ExitSuccess before
+          assertBool svg ("width=\"100pt\"" `isInfixOf` svg && "viewBox=\"0 0 100 60\"" `isInfixOf` svg)
+          assertBool svg ("M 1 2" `isInfixOf` svg && "C 12 13 14 15 16 17" `isInfixOf` svg)
+          writeFile (root </> "manifest.toml") "this file cannot be read as TOML"
+          golemAt root args >>= (@?= (ExitSuccess, svg, "")),
+      testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.emet") "pub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.0000000000001)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          let args = ["svg", "art.emet", "--entry", "art"]
+          (code, svg, errors) <- golemAt root args
+          assertEqual errors ExitSuccess code
+          assertBool svg ("Shapes &lt; &amp; &gt;" `isInfixOf` svg)
+          assertBool svg ("stroke-width=\"0.0000000000001\"" `isInfixOf` svg)
+          golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
+          readFile (root </> "out.svg") >>= (@?= svg),
+      testCase "root ADR 0584 I4: invalid export preserves the destination" $
+        withSystemTempDirectory "golem-standalone-svg" $ \root -> do
+          writeFile (root </> "art.gm") "Body text.\n"
+          writeFile (root </> "out.svg") "previous"
+          (code, output, errors) <- golemAt root ["svg", "art.gm", "--width", "0pt", "--height", "60pt", "-o", "out.svg", "--format", "json"]
+          code @?= ExitFailure 1
+          output @?= ""
+          assertBool errors ("art.gm" `isInfixOf` errors)
+          readFile (root </> "out.svg") >>= (@?= "previous")
+    ]
 
 aozoraTests :: TestTree
 aozoraTests =
