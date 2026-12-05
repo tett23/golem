@@ -10,6 +10,7 @@ module Golem.Typeset.FontProvider
     scopedCoordinates,
     webGlyphSupported,
     webInlineFontAxes,
+    webInlineGlyphs,
     toUnicodeOf,
     actualTextOf,
   )
@@ -31,7 +32,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Font
 import Golem.Font.Cff (CffCheck (..), CffResult (..), SeacError (..), checkCffReferences)
-import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), htmlFontFamily)
+import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), HtmlGlyphResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.Orientation (turnsInVertical)
@@ -197,17 +198,45 @@ be used on the web, and diagnoses only attach to faces selected by text.
 -}
 webInlineFontAxes :: Files -> FileId -> [(Text, FontRole)] -> IO HtmlAxisResolver
 webInlineFontAxes files fid roles = do
+  faces <- webFaces files fid roles
+  pure $ \role latin scope -> do
+    (actualRole, actualSide, face) <- selectWebFace faces role latin
+    let family = htmlFontFamily actualRole actualSide
+    pure (family, face >>= \(_, font, path) -> scopedCoordinates fid path font [AxisSetting name axes | (name, axes) <- scope])
+
+-- | Inspect the embedded face and its resolved instance, including the
+-- inline axis scope. A failed face or scope is unknown for glyph checking.
+webInlineGlyphs :: Files -> FileId -> [(Text, FontRole)] -> [[AxisSetting]] -> IO HtmlGlyphResolver
+webInlineGlyphs files fid roles scopes = do
+  faces <- webFaces files fid roles
+  let available = [(key, face) | (key, Right face) <- Map.toList faces]
+      faceIndices = Map.fromList (zip (map fst available) [0 ..])
+  (loaded, variants) <- loadVariants fid (map snd available) (nubOrd scopes)
+  let fonts = Map.fromList [(i, font) | (i, (_, font, _)) <- zip [0 ..] loaded]
+  pure $ \role latin scope request -> do
+    (actualRole, actualSide, _) <- selectWebFace faces role latin
+    index <- Map.lookup (actualRole, actualSide) faceIndices
+    resolved <-
+      if null scope
+        then Just index
+        else do
+          validation <- Map.lookup (index, [AxisSetting name axes | (name, axes) <- scope]) variants
+          either (const Nothing) Just validation
+    font <- Map.lookup resolved fonts
+    pure (webGlyphSupported font request)
+
+selectWebFace :: Map.Map (Text, Bool) a -> Text -> Bool -> Maybe (Text, Bool, a)
+selectWebFace faces role latin =
+  lookupFace role latin <|> lookupFace role (not latin) <|> lookupFace "body" latin <|> lookupFace "body" (not latin)
+  where
+    lookupFace name side = (name, side,) <$> Map.lookup (name, side) faces
+
+webFaces :: Files -> FileId -> [(Text, FontRole)] -> IO (Map.Map (Text, Bool) (Either [Diagnostic] Face))
+webFaces files fid roles = do
   let entries = [(role, side, p, roleInstance fr) | (role, fr) <- roles, (side, Just p) <- [(False, frJa fr), (True, frLatin fr)]]
       paths = nubOrd [p | (_, _, p, _) <- entries]
   contents <- Map.fromList <$> mapM (\p -> (p,) <$> read' p) paths
-  faces <- Map.fromList <$> mapM (load contents) entries
-  pure $ \role latin scope -> do
-    (family, path, font) <-
-      Map.lookup (role, latin) faces
-        <|> Map.lookup (role, not latin) faces
-        <|> Map.lookup ("body", latin) faces
-        <|> Map.lookup ("body", not latin) faces
-    pure (family, font >>= \f -> scopedCoordinates fid path f [AxisSetting name axes | (name, axes) <- scope])
+  Map.fromList <$> mapM (load contents) entries
   where
     read' path =
       filesResolve files path >>= \case
@@ -219,13 +248,13 @@ webInlineFontAxes files fid roles = do
       face <- case Map.lookup path contents of
         Just (Right bytes) ->
           loadFontAt instance' bytes >>= \case
-            Right font -> pure (Right font)
+            Right font -> pure (Right (bytes, font, path))
             Left Unreadable -> pure (Left [unreadable])
             Left (InstanceErrors es) -> pure (Left (instanceDiagnostics fid role path es))
             Left (EmbeddingRestricted _) -> pure (Left [errorAtStart "G08004" ("ライセンスが埋め込みを禁じているフォントです: " <> T.pack path)])
         Just (Left ds) -> pure (Left ds)
         Nothing -> pure (Left [unreadable])
-      pure ((role, latin), (htmlFontFamily role latin, path, face))
+      pure ((role, latin), face)
 
 -- | Check the face already selected for the Web output. A registered
 -- feature alone is insufficient: it must substitute a glyph in this run

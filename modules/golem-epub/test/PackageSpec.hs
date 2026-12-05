@@ -14,6 +14,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
@@ -381,6 +382,19 @@ tests =
                 assertBool
                   "local feature and axis declarations in EPUB XHTML"
                   ("<span style=\"font-feature-settings: &quot;liga&quot; 0, &quot;smcp&quot; 1; font-variation-settings: &quot;wght&quot; 650\">office</span>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
+              Nothing -> assertFailure "a.xhtml is missing",
+        testCase "root ADR 0587 I5, A4: generic EPUB packages the variation fallback" $
+          withSystemTempDirectory "golem-epub-glyph-fallback" $ \root -> do
+            let sp = mkSpan fidA 1 2
+                body = VariationGlyph sp '葛' '\xE0100' (Just "木")
+                book = emptyBook {bookDocs = [Document fidA [Block sp Nothing Nothing (Paragraph Nothing [body])]]}
+                site = renderXhtml htmlConfig ft book
+                out = root </> "book.epub"
+            siteDiagnostics site @?= []
+            writeEpub root out cfg0 ft book site
+            archive <- toArchive . BL.fromStrict <$> BS.readFile out
+            case findEntryByPath "OEBPS/a.xhtml" archive of
+              Just archiveEntry -> assertBool "fallback in EPUB page" (TE.encodeUtf8 "<p>木</p>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
               Nothing -> assertFailure "a.xhtml is missing",
         testCase "the first entry is mimetype, stored without compression" $ do
           archive <- written

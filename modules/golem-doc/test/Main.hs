@@ -306,7 +306,7 @@ cbor =
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 20)))) @?= ["ソース位置がファイルの範囲外です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 3) 0 1)))) @?= ["存在しないファイルの位置です"]
         validateDocument size [] (doc (CodeLine "a" Nothing Nothing False [] (Just (mkSpan (FileId 0) 2 3)))) @?= [],
-      testCase "root ADR 0582 I1, I2, I3: nested font controls keep their argument spans on the wire" $ do
+      testCase "root ADR 0582 I1, I2, I3, root ADR 0587 I5: nested font controls round-trip spans and fallbacks" $ do
         let at i = mkSpan (FileId 0) i (i + 1)
             pick :: Inline
             pick = DirectCid sp (at 1, 1234) (at 2, "body") (at 3, "Adobe-Japan1") "葛"

@@ -121,7 +121,7 @@ import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
-import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes)
+import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
 import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, pathIsSymbolicLink, removeDirectoryRecursive)
@@ -542,12 +542,13 @@ buildCore inMemory opts0 = do
               | optCheckOnly opts,
                 any (`elem` targets) [TargetHtml, TargetEpub],
                 not (hasErrors (finish evDiags)),
-                bookHasInline isFontAxes book -> do
+                bookHasInline isWebFontControl book -> do
                   reports <- forM [t | t <- writable, t `elem` [TargetHtml, TargetEpub]] $ \t -> do
                     let embed = isJust (targetEmbedding declared t)
                         current = e {evStyle = styleFor t}
-                    resolver <- webAxisResolver opts current diagFid missing book embed
-                    pure (siteDiagnostics (renderXhtml (htmlConfig (optProfile opts == Dev) embed current book missing Map.empty (resolver embed)) (projectFiles project) book))
+                        render = if t == TargetHtml then renderHtml else renderXhtml
+                    config <- webConfig opts current diagFid missing book Map.empty embed
+                    pure (siteDiagnostics (render config (projectFiles project) book))
                   pure (nub (concat reports))
             _ -> pure []
           pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
@@ -585,6 +586,14 @@ isInlineFontControl value = isFontAxes value
 isFontAxes :: InlineF r -> Bool
 isFontAxes FontAxes {} = True
 isFontAxes _ = False
+
+isWebGlyphControl :: InlineF r -> Bool
+isWebGlyphControl VariationGlyph {} = True
+isWebGlyphControl OpenTypeFeatures {} = True
+isWebGlyphControl _ = False
+
+isWebFontControl :: InlineF r -> Bool
+isWebFontControl inline = isWebGlyphControl inline || isFontAxes inline
 
 -- | Find inline commands before running the PDF checks that need layout.
 bookHasInline :: (forall r. InlineF r -> Bool) -> Book -> Bool
@@ -1121,8 +1130,7 @@ writeTargetsChecked inMemory opts e diagFid book missing styleFor targets = do
       eFor t = e {evStyle = styleFor t}
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
-    resolver <- webAxisResolver opts (eFor t) diagFid missing book embed
-    pure (t, htmlConfig (optProfile opts == Dev) embed (eFor t) book missing bib (resolver embed))
+    (t,) <$> webConfig opts (eFor t) diagFid missing book bib embed
   (webBook, webDiags) <- case configs of
     [] -> pure (book, [])
     (_, config) : _ -> do
@@ -1165,12 +1173,23 @@ embeddingFailure :: Diagnostic -> Bool
 embeddingFailure d =
   isError d && diagCode d `elem` map DiagnosticCode ["G08124", "G03282", "G03283", "G08004"]
 
-webAxisResolver :: BuildOptions -> Evaluated -> FileId -> Map FilePath PathError -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
-webAxisResolver opts e fid missing book needsEmbed
+webConfig :: BuildOptions -> Evaluated -> FileId -> Map FilePath PathError -> Book -> Map Text [EntryPart] -> Bool -> IO HtmlConfig
+webConfig opts e fid missing book bib embed = do
+  axes <- webAxisResolver opts fid roles book embed
+  glyphs <-
+    if embed && bookHasInline isWebGlyphControl book
+      then Just <$> webInlineGlyphs (optFiles opts) fid roles scopes
+      else pure Nothing
+  pure $ (htmlConfig (optProfile opts == Dev) embed e book missing bib (axes embed)) {hcInlineGlyphSupport = glyphs}
+  where
+    present = mfilter (`Map.notMember` missing)
+    roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
+    (scopes, _, _) = bookFontControls book
+
+webAxisResolver :: BuildOptions -> FileId -> [(Text, FontRole)] -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
+webAxisResolver opts fid roles book needsEmbed
   | not (bookHasInline isFontAxes book) = pure (const Nothing)
   | otherwise = do
-      let present = mfilter (`Map.notMember` missing)
-          roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
       embedded <- if needsEmbed then Just <$> webInlineFontAxes (optFiles opts) fid roles else pure Nothing
       pure (\embed -> Just (select embedded embed))
   where
