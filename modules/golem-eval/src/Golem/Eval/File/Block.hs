@@ -168,12 +168,11 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
       | otherwise =
           let seen' = if diagCode d == DiagnosticCode "G02047" && Map.member (key d) byKey then Set.insert (key d) seen else seen
            in matchingSource d : keep seen' ds
-    -- An invalid written amount matters even when evaluation stopped at
-    -- a different G02055 for the shape of the same call.
-    writtenAki = Map.fromList [(diagSpan d, d) | d <- calls, diagCode d == DiagnosticCode "G02055"]
-    matchingSource d
-      | diagCode d == DiagnosticCode "G02055" = Map.findWithDefault d (diagSpan d) writtenAki
-      | otherwise = Map.findWithDefault d (key d) byKey
+    -- These codes share a site for the argument shape and the invalid
+    -- value. Keep the written value when both stages found that code.
+    valueSite d = (diagCode d, diagSpan d)
+    writtenValues = Map.fromList [(valueSite d, d) | d <- calls, diagCode d `elem` map DiagnosticCode ["G02017", "G02018", "G02055"]]
+    matchingSource d = Map.findWithDefault (Map.findWithDefault d (key d) byKey) (valueSite d) writtenValues
     numberSites = Set.fromList [diagSpan d | d <- run, diagCode d == DiagnosticCode "G02019"]
     -- An invalid number and style can share the call's diagnostic code and span.
     unvisited =

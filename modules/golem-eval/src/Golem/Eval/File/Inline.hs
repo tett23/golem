@@ -632,9 +632,8 @@ inlineNameDiagnostic ctx sp rule = literalNameDiagnostic rule known sp
 staticInlineValueDiagnostics :: EvalContext -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Diagnostic]
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
-    Just (FirstPositionalName rule) -> pure $ case positionals of
-      [value] | not (any positionalSpread args) -> nameDiagnostic rule value
-      _ -> []
+    Just (FirstPositionalName rule) ->
+      pure (maybeToList (firstWrittenPositional args >>= inlineNameDiagnostic ctx sp rule))
     Just (KeywordName key rule) ->
       pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
@@ -707,8 +706,6 @@ staticInlineValueDiagnostics ctx sp command args slots =
     positionals = map A.locValue writtenPositionals
     invalidPosition = maybe False (not . validLabel) (firstWrittenPositional args)
     nameDiagnostic rule value = maybeToList (nameArg value >>= inlineNameDiagnostic ctx sp rule)
-    positionalSpread (A.Located _ (A.SplatPositional _)) = True
-    positionalSpread _ = False
 
 builtinWith :: EvalContext -> Bool -> SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 builtinWith ctx inHeading sp b args slots = do

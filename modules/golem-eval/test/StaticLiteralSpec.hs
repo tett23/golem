@@ -34,7 +34,11 @@ tests :: TestTree
 tests =
   testGroup
     "source-level literal values and profiles (root ADR 0518)"
-    [ testCase "root ADR 0518 I1, I3: written int64 overflow is checked in each receiving command" $ do
+    [ testCase "root ADR 0518 I1, I3: extra arguments cannot hide written swatch and character style names" $ do
+        let source = "[color missing extra: text][style \"missing\" *[0]: text]\n"
+        staticCodes baseCtx source @?= ["G02017", "G02018"]
+        runtimeCodes baseCtx ("[= missing]\n\n" <> source) @?= ["G02002", "G02017", "G02018", "G02111"],
+      testCase "root ADR 0518 I1, I3: written int64 overflow is checked in each receiving command" $ do
         let n = "9223372036854775808"
             commands =
               [ "[number-text " <> n <> "]\n",
