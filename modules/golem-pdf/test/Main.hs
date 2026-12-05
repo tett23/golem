@@ -228,6 +228,31 @@ verifyTests =
       verify (settings (OName "False")) @?= []
       verify (modify 7 (update "Trapped" (ORef 8)) (append [OName "False"] doc)) @?= []
       matching "info-xmp-match" (settings (OName "True")) @?= [(False, Just 6, Nothing)],
+    testCase "golem-pdf ADR 0016 I1: the XMP reader retains decoded text, namespaces and packet instructions" $ do
+      icc <- testProfile
+      let uid = BS.replicate 16 1
+          packet = xmpPacket (Just (PdfX icc "Custom print" [] [] Nothing)) Nothing "Test & print" "Golem" (2026, 1, 2) uid uid
+          replacePacket bytes = modify 6 (const (OStream [("Type", OName "Metadata")] bytes)) (modify 7 (update "Title" (OStr "Test & print")) (ordinary icc))
+          alternatePrefix = replaceBytes "pdfxid:" "id:" (replaceBytes "xmlns:pdfxid=" "xmlns:id=" packet)
+          headerWithBytes = replaceBytes " id=" " bytes='1024' id=" packet
+          footerWithBytes = replaceBytes "end=\"w\"" "end='w' bytes='1024'" packet
+          declaration = "<?xml version='1.0' encoding='UTF-16'?>"
+          badXml = replaceBytes "</rdf:RDF>" "</rdf:Broken>" packet
+          unboundPrefix = replaceBytes "pdfxid:GTS_PDFXVersion" "unknown:GTS_PDFXVersion" packet
+      verify (replacePacket packet) @?= []
+      verify (replacePacket ("\xef\xbb\xbf" <> packet)) @?= []
+      verify (replacePacket ("\xfe\xff" <> TE.encodeUtf16BE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe" <> TE.encodeUtf16LE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\x00\x00\xfe\xff" <> TE.encodeUtf32BE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe\x00\x00" <> TE.encodeUtf32LE (TE.decodeUtf8 packet))) @?= []
+      verify (replacePacket ("\xff\xfe" <> TE.encodeUtf16LE (TE.decodeUtf8 (declaration <> packet)))) @?= []
+      matching "xmp-xml" (replacePacket (declaration <> packet)) @?= [(False, Just 6, Nothing)]
+      matching "xmp-prefix" (replacePacket alternatePrefix) @?= [(False, Just 6, Nothing)]
+      matching "xmp-version" (replacePacket alternatePrefix) @?= []
+      matching "xmp-packet-header" (replacePacket headerWithBytes) @?= [(False, Just 6, Nothing)]
+      verify (replacePacket footerWithBytes) @?= []
+      matching "xmp-xml" (replacePacket badXml) @?= [(False, Just 6, Nothing)]
+      matching "xmp-xml" (replacePacket unboundPrefix) @?= [(False, Just 6, Nothing)],
     testCase "golem-pdf ADR 0016 I1: ArtBox alone works; adding TrimBox fails the exclusive choice" $ do
       icc <- testProfile
       let doc = modify 3 (update "ArtBox" (ORef 8)) (append [box] (ordinary icc))
@@ -388,6 +413,9 @@ verifyTests =
     box = OArr (map OInt [0, 0, 100, 100])
     modify n f doc = doc {pdfObjects = zipWith (\i obj -> if i == n then f obj else obj) [1 :: Int ..] (pdfObjects doc)}
     append extra doc = doc {pdfObjects = pdfObjects doc <> extra}
+    replaceBytes needle replacement rest =
+      let (before, after) = BS.breakSubstring needle rest
+       in if BS.null after then before else before <> replacement <> replaceBytes needle replacement (BS.drop (BS.length needle) after)
     update key value = edit (replace key value)
     replace key value fields = (key, value) : filter ((/= key) . fst) fields
     edit f (ODict entries) = ODict (f entries)

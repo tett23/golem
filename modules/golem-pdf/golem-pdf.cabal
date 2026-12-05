@@ -36,6 +36,7 @@ library
                     Golem.Pdf.X4.Draw
                     Golem.Pdf.X4.Metadata
                     Golem.Pdf.X4.Structure
+                    Golem.Pdf.X4.Xml
   build-depends:
     , array             >=0.5  && <0.6
     , base              >=4.20 && <4.21
@@ -48,7 +49,6 @@ library
     , golem-syntax
     , text              >=2.0  && <2.2
     , time              >=1.12 && <1.16
-    , xml-conduit       >=1.10 && <1.11
     , zlib              >=0.7  && <0.8
   default-language: GHC2021
 

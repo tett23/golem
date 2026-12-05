@@ -3,18 +3,17 @@ module Golem.Pdf.X4.Metadata (metadata) where
 
 import Control.Monad (guard)
 import Data.ByteString qualified as BS
-import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isDigit, isSpace)
+import Data.Either (fromRight)
 import Data.List (find)
-import Data.Map.Strict qualified as Map
-import Data.Maybe (isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time (UTCTime, defaultTimeLocale, parseTimeM)
 import Golem.Pdf.Object
 import Golem.Pdf.X4.Check
 import Golem.Pdf.X4.Color (decodeObjectStream)
-import Text.XML qualified as XML
+import Golem.Pdf.X4.Xml qualified as XML
 
 metadata :: Resolver -> Location -> Obj -> Obj -> [X4Problem]
 metadata get catalogLoc catalog trailer =
@@ -23,12 +22,12 @@ metadata get catalogLoc catalog trailer =
     Just raw ->
       let object = get raw
           l = catalogLoc {locationObject = objectNumber raw <|> locationObject catalogLoc}
-          invalid rule reason = issue "6.10.6" rule "XMP" l reason
+          invalid rule = issue "6.10.6" rule "XMP" l
           skipped = unchecked "6.10.6" "xmp-xml" "XMP" l
        in [issue "6.10.1" "xmp-filter" "XMP" l "XMP のストリーム辞書に Filter を指定できません" | Right x <- [object], containsKey "Filter" x]
             <> case (object, decodeObjectStream get raw) of
-              (Right OStream {}, Right bytes) -> case XML.parseLBS XML.def (BL.fromStrict bytes) of
-                Left _ -> [invalid "xmp-xml" "XMP を XML として読めません"]
+              (Right OStream {}, Right bytes) -> case XML.parseXmlPacket bytes of
+                Left reason -> [invalid "xmp-xml" reason]
                 Right doc -> checkPacket get l info doc
               (Right OStream {}, Left reason) -> [skipped reason]
               (Left reason, _) -> [skipped reason]
@@ -40,7 +39,7 @@ metadata get catalogLoc catalog trailer =
     infoDictionary obj@ODict {} = Right obj
     infoDictionary ONull = Right ONull
     infoDictionary _ = Left "文書情報辞書を読み取れません"
-    info = either (const Nothing) id infoResult
+    info = fromRight Nothing infoResult
     infoUnreadable =
       concat
         [ [ unchecked "6.10.2" "info-xmp-match" "文書情報辞書" loc reason,
@@ -69,28 +68,42 @@ checkPacket :: Resolver -> Location -> Maybe Obj -> XML.Document -> [X4Problem]
 checkPacket get loc info doc
   | null descriptions = [failWith "6.10.6" "xmp-rdf" "XMP" "文書を表す rdf:Description がありません"]
   | otherwise =
-      [failWith "6.10.1" "xmp-prefix" "XMP の名前空間" ("規格が指定する接頭辞は " <> prefix <> " です") | n <- propertyNames, Just (prefix, _) <- [find ((== XML.nameNamespace n) . Just . snd) schemas], XML.namePrefix n /= Just prefix]
-        <> [failWith "6.10.3" "xmp-packet-header" "XMP パケットヘッダー" "bytes または encoding 属性が使われています" | any forbiddenHeader (XML.prologueBefore (XML.documentPrologue doc))]
+      [failWith "6.10.1" "xmp-prefix" "XMP の名前空間" ("規格が指定する接頭辞は " <> prefix <> " です") | (ns, _, actualPrefix) <- propertyNames, Just (prefix, _) <- [find ((== ns) . snd) schemas], actualPrefix /= prefix]
+        <> [failWith "6.10.3" "xmp-packet-header" "XMP パケットヘッダー" "bytes または encoding 属性が使われています" | any forbiddenHeader (XML.docProlog doc)]
         <> [failWith "6.9" "xmp-trapped" "Trapped" "XMP の Trapped は True または False です" | property "pdf" "Trapped" Scalar `notElem` [Just "True", Just "False"]]
         <> [failWith "6.11" "xmp-version" "GTS_PDFXVersion" "XMP に PDF/X-4 のバージョンがありません" | property "pdfxid" "GTS_PDFXVersion" Scalar /= Just "PDF/X-4"]
-        <> [failWith "6.11" "xmp-pdfxid-property" "pdfxid" "GTS_PDFXVersion 以外の PDF/X 識別プロパティがあります" | n <- propertyNames, inNamespace "pdfxid" n, XML.nameLocalName n /= "GTS_PDFXVersion"]
+        <> [failWith "6.11" "xmp-pdfxid-property" "pdfxid" "GTS_PDFXVersion 以外の PDF/X 識別プロパティがあります" | (ns, local, _) <- propertyNames, inNamespace "pdfxid" ns, local /= "GTS_PDFXVersion"]
         <> [failWith "6.10.4" "xmp-required" label "ファイルの識別に必要な値がありません" | (schema, label, shape) <- required, maybe True T.null (property schema label shape)]
         <> [failWith "6.10.4" "xmp-date" label "XMP の日付の書式が不正です" | label <- ["CreateDate", "ModifyDate", "MetadataDate"], Just d <- [property "xmp" label Scalar], not (T.null d), isNothing (xmpDate d)]
         <> concatMap checkInfo crosswalk
   where
     failWith clause rule label = issue clause rule label loc
     descriptions =
-      [desc | rdf <- descendants (XML.documentRoot doc), isRdf "RDF" (XML.elementName rdf), desc <- children rdf, isRdf "Description" (XML.elementName desc), not (any nonDocument (Map.toList (XML.elementAttributes desc)))]
-    nonDocument (n, value) = isRdf "about" n && not (T.null value)
-    attributes = concatMap (Map.toList . XML.elementAttributes) descriptions
+      [ desc
+      | rdf <- descendants (XML.docRoot doc),
+        isRdf "RDF" rdf,
+        desc <- children rdf,
+        isRdf "Description" desc,
+        not (any nonDocument (XML.elAttrs desc))
+      ]
+    nonDocument attr =
+      XML.atNs attr == rdfNamespace && XML.atName attr == "about" && not (T.null (XML.atValue attr))
+    attributes = concatMap XML.elAttrs descriptions
     elements = concatMap children descriptions
-    propertyNames = map fst attributes <> map XML.elementName elements
+    propertyNames =
+      [(XML.atNs attr, XML.atName attr, XML.atPrefix attr) | attr <- attributes]
+        <> [(XML.elNs el, XML.elName el, XML.elPrefix el) | el <- elements]
     property ns key shape = case shape of
-      Scalar -> unique ([value | (n, value) <- attributes, matches n] <> [value | el <- elements, matches (XML.elementName el), Just value <- [scalar el]])
-      Localized -> unique (mapMaybe localized [el | el <- elements, matches (XML.elementName el)])
-      OrderedFirst -> unique (mapMaybe orderedFirst [el | el <- elements, matches (XML.elementName el)])
+      Scalar ->
+        unique
+          ( [XML.atValue attr | attr <- attributes, matches (XML.atNs attr) (XML.atName attr)]
+              <> [value | el <- matchingElements, Just value <- [scalar el]]
+          )
+      Localized -> unique (mapMaybe localized matchingElements)
+      OrderedFirst -> unique (mapMaybe orderedFirst matchingElements)
       where
-        matches n = inNamespace ns n && XML.nameLocalName n == key
+        matches namespace local = inNamespace ns namespace && local == key
+        matchingElements = [el | el <- elements, matches (XML.elNs el) (XML.elName el)]
     required = [("xmpMM", k, Scalar) | k <- ["DocumentID", "VersionID", "RenditionClass"]] <> [("xmp", k, Scalar) | k <- ["CreateDate", "ModifyDate", "MetadataDate"]] <> [("dc", "title", Localized)]
     checkInfo (infoKey, prefix, xmpKey, shape, equivalent) =
       case info >>= field infoKey of
@@ -132,14 +145,17 @@ schemas =
     ("pdfxid", "http://www.npes.org/pdfx/ns/id/")
   ]
 
-inNamespace :: Text -> XML.Name -> Bool
-inNamespace prefix n = lookup prefix schemas == XML.nameNamespace n
+inNamespace :: Text -> Text -> Bool
+inNamespace prefix ns = lookup prefix schemas == Just ns
 
-isRdf :: Text -> XML.Name -> Bool
-isRdf key n = XML.nameLocalName n == key && XML.nameNamespace n == Just "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+rdfNamespace :: Text
+rdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+
+isRdf :: Text -> XML.Element -> Bool
+isRdf key el = XML.elName el == key && XML.elNs el == rdfNamespace
 
 children :: XML.Element -> [XML.Element]
-children el = [child | XML.NodeElement child <- XML.elementNodes el]
+children el = [child | XML.NElement child <- XML.elChildren el]
 
 descendants :: XML.Element -> [XML.Element]
 descendants el = el : concatMap descendants (children el)
@@ -151,25 +167,25 @@ unique _ = Nothing
 scalar :: XML.Element -> Maybe Text
 scalar el = do
   guard (null (children el))
-  pure (T.concat [v | XML.NodeContent v <- XML.elementNodes el])
+  pure (T.concat [v | XML.NText v <- XML.elChildren el])
 
 localized :: XML.Element -> Maybe Text
 localized el = do
-  container <- unique (filter (isRdf "Alt" . XML.elementName) (children el))
-  child <- unique [c | c <- children container, isRdf "li" (XML.elementName c), Map.lookup lang (XML.elementAttributes c) == Just "x-default"]
+  container <- unique (filter (isRdf "Alt") (children el))
+  child <- unique [c | c <- children container, isRdf "li" c, any defaultLanguage (XML.elAttrs c)]
   scalar child
   where
-    lang = XML.Name "lang" (Just "http://www.w3.org/XML/1998/namespace") (Just "xml")
+    defaultLanguage attr = XML.atName attr == "lang" && XML.atNs attr == XML.xmlNs && XML.atValue attr == "x-default"
 
 orderedFirst :: XML.Element -> Maybe Text
 orderedFirst el = do
-  container <- unique (filter (isRdf "Seq" . XML.elementName) (children el))
+  container <- unique (filter (isRdf "Seq") (children el))
   child <- unique (children container)
-  guard (isRdf "li" (XML.elementName child))
+  guard (isRdf "li" child)
   scalar child
 
-forbiddenHeader :: XML.Miscellaneous -> Bool
-forbiddenHeader (XML.MiscInstruction (XML.Instruction "xpacket" body)) = any (`elem` ["bytes", "encoding"]) (attributes body)
+forbiddenHeader :: XML.Instruction -> Bool
+forbiddenHeader (XML.Instruction "xpacket" body) = any (`elem` ["bytes", "encoding"]) (attributes body)
   where
     attributes t =
       case T.break (== '=') (T.dropWhile isSpace t) of
@@ -185,7 +201,7 @@ type Date = (Int, UTCTime)
 
 pdfDate :: Text -> Maybe Date
 pdfDate text = do
-  let (digits, zone) = T.span asciiDigit (maybe text id (T.stripPrefix "D:" text))
+  let (digits, zone) = T.span asciiDigit (fromMaybe text (T.stripPrefix "D:" text))
       count = T.length digits
   format <- lookup count [(4, "%Y"), (6, "%Y%m"), (8, "%Y%m%d"), (10, "%Y%m%d%H"), (12, "%Y%m%d%H%M"), (14, "%Y%m%d%H%M%S")]
   timezone <- case zone of
