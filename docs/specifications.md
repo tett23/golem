@@ -3607,6 +3607,18 @@ HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決し
 ビルドでは対象の HTML と EPUB の出力を止める。
 同時に指定された PDF は、フォントと座標を解決できれば出力する。
 
+#### Symbol と選択肢
+
+`[style :em: 本文]` や `[color :accent: 本文]` の `:em` と `:accent` は `Symbol` である。
+英字か `_` で始まり、英数字と `_` と `-` が続く名前は `:name` と書く。
+ほかの名前は `:"本文の強調"` のように引用符で囲む。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
+参照先の名前空間は使用箇所で決まるので、同じ名前を文字スタイルとスウォッチに使える。
+
+候補が決まっている引数には、`[kenten shape=Kenten.OpenSesame: 本文]` のように名前空間付きの構築子を渡す。
+OpenType 機能の構築子は `Feature.Enable`、`Feature.Disable`、候補番号を取る `Feature.Select` である。
+`FontTag.Tag("wght")` は 4 文字の軸タグを作り、`axes=[= [[FontTag.Tag("wght"), 650]]]` のように座標と対にする。
+従来の文字列指定も、それに対応する構築子や参照として扱う。
+
 #### 約物の字形
 
 文字スタイルと段落スタイルは、和文の約物の字形を選ぶキー `punctuation-width` も持つ（[ADR 0302](adr/0302-full-width-glyphs-for-punctuation-and-boxes-for-narrower-ones.md)）。
@@ -11304,7 +11316,7 @@ Emet の言語としての性質は次のとおりである。
 
 - 最上位の宣言、`where { }` の束縛、`case ... of { }` の選択肢は改行で区切る。`;` は持たない。字下げは意味を持たず、`golem fmt` が決める。
 - 続きの行であることは字句で示す。行の最後に二項演算子、`=`、`->`、`::`、`,`、`?`、`:` を置くか、次の行を `|`、`-` を除く二項演算子、`?`、`:`、`where`、`->` で始めるか、括弧の中に書く。行頭の `-` は新しい項目の始まりである。
-- 型は静的に検査する。組み込みの型は `Nat`、`Int`、`Rat`、`Bool`、`Char`、`String`、`List a`、`Maybe a`、組である。数は自然数から整数へ、整数から有理数へ暗に広がる。型クラスは持たない。
+- 型は静的に検査する。組み込みの型は `Nat`、`Int`、`Rat`、`Bool`、`Char`、`String`、`Symbol`、`List a`、`Maybe a`、組である。数は自然数から整数へ、整数から有理数へ暗に広がる。型クラスは持たない。
 - 分岐はパターンマッチ、ガード、`case`、三項演算子で書き、繰り返しは再帰で書く。パターンマッチは網羅していなければならない。
 - 評価は正格だが、`where` の束縛は使ったときに一度だけ評価する。末尾呼び出しは深さを増やさない。これは最適化ではなく言語の約束である。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
@@ -11426,13 +11438,15 @@ pub inline price :: Nat -> Inlines
 | --- | --- |
 | 自然数、整数、有理数 | `Nat`、`Int`、`Rat`（狭い数は広い数に広がる） |
 | 文字列（語を含む） | `String` |
+| `Symbol` のリテラル | `Symbol` |
 | 真偽値（語の `true` と `false` を含む） | `Bool` |
 | 配列 | `List a`（要素がすべて `a` に写せる場合） |
+| 取り込んだ公開構築子と欄の値 | すべての欄を渡せる公開データ型 |
 
 連想配列、範囲、`nil` は渡せない。
 シグネチャと呼び出しの誤りは次のとおりで、どの誤りでも関数を呼ばない。
 
-- 関数の型、利用者のデータ型、`Maybe a`、`Char`、組、`Inline`、`Block` の引数は、`.gm` から渡せないので、`pub inline`、`pub block`、`pub fn` に書けば E06102 とする。
+- 関数の型、`Maybe a`、`Char`、組、`Inline`、`Block` の引数は、`.gm` から渡せないので、`pub inline`、`pub block`、`pub fn` に書けば E06102 とする。
 - `Inlines` と `Blocks` を位置引数の前に置くと E06102 とする。インラインのコマンドの `Blocks` と、ブロックコマンドの `Inlines` も E06102 である。
 - 最後の引数が `Blocks` のブロックコマンドは、本体を受け取る（「続けて書いたブロックコマンドと本体」の節）。そうでないブロックコマンドに字下げした本体を書けば G02123 とする。
 - 位置引数の数がシグネチャと合わなければ G02120、可変長引数を持つ関数で位置引数が可変長引数の前の数より少なければ G02120 とする。
@@ -11471,7 +11485,8 @@ tags sep words = Inline.text (String.join sep words)
 `pub fn` の関数は、式文脈から `名前空間.名前(引数, ...)` と呼ぶ。
 
 - 引数は位置引数と可変長引数の写し方に従う。キーワード引数は持たない。
-- 戻り値は `Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` で、表の逆向きに `.gm` の値に写す。写せない戻り値は E06101 である。
+- 戻り値は表の逆向きに `.gm` の値に写す。写せない戻り値は E06101 である。
+- 型引数は呼び出しの実引数と、呼び出しの結果に求められる型から決める。型を確定できないときは G02121 とする。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
 - 式の型の推論（評価の前の解析）は、`pub fn` の戻り値の型を使う。
 - `pub fn` でない関数の名前を式文脈に書けば G02002 とし、メッセージにその関数の種類を書く。
 - 関数は S0 でだけ呼ぶので、`doc` を参照する引数は遅延させず、`doc` の未定義の名前空間（G02002）とする。
@@ -11480,6 +11495,9 @@ tags sep words = Inline.text (String.join sep words)
 
 組み込みのモジュール `Inline` と `Block` が、意味論 IR を表すデータ型を持つ。
 コンストラクタの範囲は、プラグインとの ABI のシリアライズ形式（「シリアライズ形式」の節）と同じである。
+Emet のスタイル名と塗りの名前の欄は `Symbol` を取り、意味論 IR に保存するときは名前の文字列に写す。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
+`Inline.Kenten` の形は `Maybe Inline.KentenShape` である。
+既存の文字列指定は、組み込みの構築子やスタイル関数を直接呼ぶときに同じ名前や形に変換する。
 `Inlines` は `List Inline.Inline`、`Blocks` は `List Block.Block` の別名である。
 散文スロットと本体で受け取った `Inlines` と `Blocks` も、パターンマッチで中を読める。
 
@@ -11998,8 +12016,8 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 パスとグループの座標は図版の左上から右と下を正とする。
 
 `Layout.Path` には塗り、線、パスの要素の列を渡す。
-塗りは `Layout.SolidFill` でスウォッチ、`Layout.GradientFill` でグラデーションを名前で参照する。
-線は `Layout.Stroke` でスウォッチと幅を指定する。
+塗りは `Layout.SolidFill (:ink)` でスウォッチ、`Layout.GradientFill (:dusk)` でグラデーションを参照する。
+線は `Layout.Stroke (:ink) 1` のようにスウォッチの `Symbol` と幅を指定する。
 `Layout.Group` は描画項目の列に変換を適用する。
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。

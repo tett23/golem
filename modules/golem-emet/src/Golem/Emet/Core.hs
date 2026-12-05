@@ -18,6 +18,7 @@ where
 
 import Data.Text (Text)
 import Golem.Emet.Syntax (BinOp, Loc, Name)
+import Golem.Emet.Types (CompatibleName)
 import Golem.Eval.Value (Value)
 
 -- | A top-level function: the path of its module and its name.
@@ -33,7 +34,7 @@ data CExpr
   | -- | a constructor and its arity
     CConV !Name !Int
   | CLit !Lit
-  | CLayoutName !CExpr
+  | CCompatibleName !CompatibleName !CExpr
   | CList ![CExpr]
   | CTuple ![CExpr]
   | -- | the application of a function to one argument or more

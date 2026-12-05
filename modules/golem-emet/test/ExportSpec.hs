@@ -179,7 +179,19 @@ resultTests =
         codes "pub block f :: Inlines\nf = []\n" @?= ["E06101"],
       testCase "root ADR 0398 I6: Block.separator constructs a named block" $ do
         call "pub block f :: Blocks\nf = Block.separator \"scene\"\n" "f" []
-          >>= (@?= Right (RList [RCon "Separator" [str "scene"]]))
+          >>= (@?= Right (RList [RCon "Separator" [RPrim (VSymbol "scene")]])),
+      testCase "root ADR 0583 I2, I3: style-bearing Emet blocks use Symbols at the typed boundary" $ do
+        let literal = "pub block f :: Blocks\nf = Block.styled (:memo) (Inline.color (:ink) (Inline.style (:em) (Inline.text \"Text\")))\n"
+            legacy = "pub block f :: Blocks\nf = [Block.Paragraph (Just \"memo\") (Inline.color \"ink\" (Inline.style \"em\" (Inline.text \"Text\")))]\n"
+            expected = RList [RCon "Paragraph" [RCon "Just" [RPrim (VSymbol "memo")], RList [RCon "Color" [RPrim (VSymbol "ink"), RList [RCon "CharStyle" [RPrim (VSymbol "em"), RList [RCon "Text" [str "Text"]]]]]]]]
+        call literal "f" [] >>= (@?= Right expected)
+        call legacy "f" [] >>= (@?= Right expected),
+      testCase "root ADR 0583 I1, I3: Emet kenten has a closed shape type" $ do
+        let typed = "pub inline f :: Inlines\nf = [Inline.Kenten (Just Inline.OpenSesame) (Inline.text \"Text\")]\n"
+            legacy = "pub inline f :: Inlines\nf = [Inline.Kenten (Just \"open-sesame\") (Inline.text \"Text\")]\n"
+            expected = RList [RCon "Kenten" [RCon "Just" [RCon "OpenSesame" []], RList [RCon "Text" [str "Text"]]]]
+        call typed "f" [] >>= (@?= Right expected)
+        call legacy "f" [] >>= (@?= Right expected)
     ]
 
 argumentTests :: TestTree

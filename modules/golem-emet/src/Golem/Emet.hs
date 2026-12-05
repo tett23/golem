@@ -371,7 +371,7 @@ dispatchBundled handler remaining name args (world, carried, diags) = case (name
     decodeLanguage _ = Nothing
     encodeMaybe encode =
       maybe (pure (RCon "Nothing" [])) (fmap (\r -> RCon "Just" [r]) . encode)
-    frameValue (frameName, blocks) = (\encoded -> RTuple [RPrim (VString frameName), encoded]) <$> IR.encodeBlocks blocks
+    frameValue (frameName, blocks) = (\encoded -> RTuple [RPrim (VSymbol frameName), encoded]) <$> IR.encodeBlocks blocks
     printingRows rows = RList <$> traverse IR.encodeInlines rows
     perform :: HostRequest a -> (a -> IR.Enc HostValue) -> Maybe (Either Diagnostic HostValue, Int64, (state, IR.Carried, [[Diagnostic]]))
     perform request encode = performCounted request (\value -> (0, encode value))

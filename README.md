@@ -324,6 +324,8 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 `space-between` は同じスタイルの段落間、`space-before` と `space-after` は異なるスタイルの段落や非段落ブロックとの境界の追加のアキである。
 自由な配置では、整数行のほか寸法で指定できる（[root ADR 0397](./docs/adr/0397-paragraph-line-pitch-and-dimensional-spacing.md)）。
 これらの値やインデント、文字色はプロジェクトのスタイルにまとめ、Emet のブロック関数からそのスタイルを付けられる。
+原稿でスタイル名を参照するときは `@style :quote` や `[color :accent: 本文]` と書く。
+圏点の形のように候補が決まっている引数には `[kenten shape=Kenten.OpenSesame: 本文]` のように構築子を渡す。 [root ADR 0583](docs/adr/0583-type-closed-choices-and-style-symbols.md)
 台本専用の固定値は設けない。
 回り込み段落で保持条件を満たせず空の段へ強制配置した場合は、その配置を採用して残りの原稿へ進む（[root ADR 0483](docs/adr/0483-finish-forced-paragraph-placement-without-repeating-the-retry.md)）。
 
@@ -338,8 +340,9 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 文字スタイルと段落スタイルの `kerning`（`metrics`、`japanese-equal-width`、`none`）、`tracking`、`proportional-metrics`、`baseline-shift` で、カーニングの方式、トラッキング、プロポーショナルメトリクス、ベースラインシフトを指定する。
 既定はフォントのペアカーニングを和文にも欧文にもかける `metrics` である（[docs/adr/0020](docs/adr/0020-indesign-character-features.md)）。
 PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
-語句ごとの合字やスモールキャップは `[ot-features "smcp,-liga": office]`、可変フォントの座標は `[font-axes axes="wght=650": Example]` のように指定する。
-一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font="body" collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
+語句ごとの OpenType 機能は `[ot-features [= [Feature.Disable(FontTag.Tag("liga"))]]: office]` のように指定する。
+可変フォントの座標は `[font-axes axes=[= [[FontTag.Tag("wght"), 650]]]: Example]` のように指定する。
+一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font=:body collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
 HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる。
 名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。

@@ -18,6 +18,8 @@ module Golem.Emet.Types
     showRow,
     Scheme (..),
     Pred (..),
+    CompatibleName (..),
+    nameType,
     tNat,
     tInt,
     tRat,
@@ -122,8 +124,17 @@ data Scheme = Scheme ![Text] !Row !Ty
 that compare (== and <), and types that join (++). They are the built-in
 classes Num, Ord and Concat to be.
 -}
-data Pred = IsNum | IsOrd | IsConcat | IsLayoutName
+data Pred = IsNum | IsOrd | IsConcat | IsCompatibleName !CompatibleName
   deriving stock (Eq, Ord, Show)
+
+data CompatibleName = StyleSymbol | KentenShape | OptionalName !CompatibleName
+  deriving stock (Eq, Ord, Show)
+
+nameType :: CompatibleName -> Ty
+nameType = \case
+  StyleSymbol -> tSymbol
+  KentenShape -> TC "<builtin>/Inline.emet#KentenShape" []
+  OptionalName name -> TC "Maybe" [nameType name]
 
 tNat, tInt, tRat, tBool, tChar, tString, tSymbol :: Ty
 tNat = TC "Nat" []
@@ -170,7 +181,7 @@ holds p t = case (p, t) of
   (IsOrd, TC c []) -> isJust (numRank c) || c `elem` ["Bool", "Char", "String"]
   (IsConcat, TC "String" []) -> True
   (IsConcat, TC "List" [_]) -> True
-  (IsLayoutName, TC n []) -> n == "Symbol" || n == "String"
+  (IsCompatibleName name, _) -> t == nameType name || t == tString
   _ -> False
 
 -- | What a predicate asks, for messages.
@@ -179,7 +190,7 @@ predText = \case
   IsNum -> "数（Nat、Int、Rat）"
   IsOrd -> "数、Bool、Char、String"
   IsConcat -> "String か List"
-  IsLayoutName -> "Symbol か互換の String"
+  IsCompatibleName name -> showTy (nameType name) <> " か互換の String"
 
 -- | The built-in types and their numbers of parameters.
 builtinTypes :: Map Text Int

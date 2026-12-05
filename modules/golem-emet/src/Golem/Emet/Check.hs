@@ -1045,22 +1045,16 @@ infer cx locals = \case
           (tb, cb) <- infer cx locals b
           r <- arithmetic (exprLoc e) "div" ADivInt ta tb
           pure (r, CApp (exprLoc e) cf [ca, cb])
-        (CConV name _, a : more)
-          | name `elem` ["SolidFill", "GradientFill", "Stroke"],
-            ECon loc nameRef <- unparen f,
-            TF p row res <- ft,
-            p == tSymbol -> do
+        (CConV name _, _)
+          | ECon loc nameRef <- unparen f -> do
               constructor <- resolveCon cx loc nameRef
-              if ciTypeKey constructor `elem` ["<builtin>/Layout.emet#Fill", "<builtin>/Layout.emet#Stroke"]
-                then do
-                  (nameTy, argument) <- infer cx locals a
-                  emit (KPred (exprLoc a) name IsLayoutName nameTy)
-                  emitCall cx (exprLoc e) row
-                  (out, rest) <- applyArgs cx locals (exprLoc e) res more
-                  pure (out, CApp (exprLoc e) cf (CLayoutName argument : rest))
-                else do
-                  (out, checked) <- applyArgs cx locals (exprLoc e) ft args
-                  pure (out, CApp (exprLoc e) cf checked)
+              let argCheck = if hasCompatibleFields constructor then checkCompatible cx locals name else check cx locals
+              (out, checked) <- applyArgsWith cx argCheck (exprLoc e) ft args
+              pure (out, CApp (exprLoc e) cf checked)
+        (CGlobal _ (path, name), _)
+          | (path, name) `elem` compatibleStyleFunctions -> do
+              (out, checked) <- applyArgsWith cx (checkCompatible cx locals name) (exprLoc e) ft args
+              pure (out, CApp (exprLoc e) cf checked)
         _ -> do
           (rt, cargs) <- applyArgs cx locals (exprLoc e) ft args
           pure (rt, CApp (exprLoc e) cf cargs)
@@ -1117,7 +1111,9 @@ infer cx locals = \case
     forM_ fs $ \(f, fl, _) -> unless (f `elem` names) (failAt cx "E02100" fl ("欄 " <> f <> " は " <> qnameText q <> " にありません"))
     cs <- forM (zip names args) $ \(f, t) -> case find (\(g, _, _) -> g == f) fs of
       Nothing -> failAt cx "E02101" l ("欄 " <> f <> " がありません")
-      Just (_, _, e) -> check cx locals e t
+      Just (_, _, e)
+        | hasCompatibleFields ci -> checkCompatible cx locals f e t
+        | otherwise -> check cx locals e t
     pure (res, if null cs then CConV (runtimeConKey ci) 0 else CApp l (CConV (runtimeConKey ci) (length cs)) cs)
   where
     arithmetic l what op ta tb = do
@@ -1151,8 +1147,11 @@ spine = go []
 call of its row (docs/adr/0161).
 -}
 applyArgs :: Ctx -> Locals -> Loc -> Ty -> [Expr] -> Tc (Ty, [CExpr])
-applyArgs _ _ _ ft [] = pure (ft, [])
-applyArgs cx locals at ft (a : as) = do
+applyArgs cx locals = applyArgsWith cx (check cx locals)
+
+applyArgsWith :: Ctx -> (Expr -> Ty -> Tc CExpr) -> Loc -> Ty -> [Expr] -> Tc (Ty, [CExpr])
+applyArgsWith _ _ _ ft [] = pure (ft, [])
+applyArgsWith cx checkArgument at ft (a : as) = do
   (p, row, r) <- case ft of
     TF p row r -> pure (p, row, r)
     _ -> do
@@ -1161,9 +1160,9 @@ applyArgs cx locals at ft (a : as) = do
       r <- fresh
       emit (KEq (exprLoc a) (TF p row r) ft)
       pure (p, row, r)
-  c <- check cx locals a p
+  c <- checkArgument a p
   emitCall cx at row
-  (t, cs) <- applyArgs cx locals at r as
+  (t, cs) <- applyArgsWith cx checkArgument at r as
   pure (t, c : cs)
 
 -- | An expression where a type is expected: a narrower number is accepted.
@@ -1172,6 +1171,27 @@ check cx locals e expected = do
   (t, c) <- infer cx locals e
   emit (KSub (exprLoc e) t expected)
   pure c
+
+-- | Accept the legacy argument types only at the built-in style and IR entry points.
+hasCompatibleFields :: ConInfo -> Bool
+hasCompatibleFields ci = any (`T.isPrefixOf` ciTypeKey ci) ["<builtin>/Inline.emet#", "<builtin>/Block.emet#", "<builtin>/Layout.emet#"]
+
+compatibleStyleFunctions :: [GKey]
+compatibleStyleFunctions =
+  [ ("<builtin>/Inline.emet", "style"),
+    ("<builtin>/Inline.emet", "color"),
+    ("<builtin>/Block.emet", "styled"),
+    ("<builtin>/Block.emet", "separator")
+  ]
+
+checkCompatible :: Ctx -> Locals -> Text -> Expr -> Ty -> Tc CExpr
+checkCompatible cx locals owner e expected =
+  case find ((== expected) . nameType) [StyleSymbol, OptionalName StyleSymbol, OptionalName KentenShape] of
+    Nothing -> check cx locals e expected
+    Just name -> do
+      (actual, expr) <- infer cx locals e
+      emit (KPred (exprLoc e) owner (IsCompatibleName name) actual)
+      pure (CCompatibleName name expr)
 
 -- | An alternative of case, against the type of the scrutinee and that of the result.
 checkAlt :: Ctx -> Locals -> Ty -> Ty -> Alt -> Tc (CAlt, XPat)

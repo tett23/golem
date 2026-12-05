@@ -163,6 +163,10 @@ step s = \case
     Just s' -> (Solved, s')
     Nothing -> (mismatch l a b, s)
   KSub l a b -> sub l (whnf s a) (whnf s b)
+  KPred l op (IsCompatibleName (OptionalName name)) t -> case whnf s t of
+    TM _ -> (Stuck, s)
+    TC "Maybe" [inner] -> (Into [KPred l op (IsCompatibleName name) inner], s)
+    _ -> (mismatch l t (nameType (OptionalName name)), s)
   KPred l op p t -> case whnf s t of
     TM _ -> (Stuck, s)
     t'
@@ -324,7 +328,7 @@ rowDefault s = firstJust [one a b | KRow _ _ a b <- ssPending s]
 them stuck), as the module's header lists; Nothing when none does.
 -}
 defaulting :: SolveState -> Maybe SolveState
-defaulting s = firstJust [lower, upper, metaPair, arithmetic, number]
+defaulting s = firstJust [lower, upper, metaPair, arithmetic, number, compatibleName]
   where
     pending = ssPending s
     set i t = s {ssSubst = IntMap.insert i t (ssSubst s)}
@@ -352,6 +356,7 @@ defaulting s = firstJust [lower, upper, metaPair, arithmetic, number]
     number = do
       i <- firstJust ([metaOf t | KPred _ _ IsNum t <- pending] <> [metaOf t | KNeg _ t _ <- pending])
       pure (set i tRat)
+    compatibleName = firstJust [(`set` nameType name) <$> metaOf t | KPred _ _ (IsCompatibleName name) t <- pending]
 
 firstJust :: [Maybe a] -> Maybe a
 firstJust = \case
