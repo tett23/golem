@@ -1,24 +1,58 @@
 import CachedPayloadCoherence
 import LastBoolGuardTotal
-import GroupOptionalTotal
+import UnboundSequenceTotal
 namespace BlockGroupCompositionTotal
 open PegModel
 
-def finish (ind fuel : Nat) (rest : List Char) (values : List Bool) : ParseResult :=
-  if LastBoolGuardTotal.last values then .ok (some rest)
-  else match recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+1) (.ref "GroupBody" ["ind"]) rest with
-    | .error reason => .error reason
-    | .ok none => .ok (some rest)
-    | .ok (some next) => .ok (some next)
+private def bodySeen : Expr := .semanticPred true " or (take 1 (reverse cs)) "
+private def noFence : Expr := .notPred (.choice [[.ref "Ind" ["ind"], .ref "DivLine" []]])
+
+private def bodyAlternatives : List (List Expr) :=
+  [[bodySeen], [.ref "GroupBody" ["ind"]], [noFence]]
+
+def finish (ind fuel : Nat) (rest : List Char) (flag : Bool) : ParseResult :=
+  if flag then .ok (some rest)
+  else match recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+2) (.ref "GroupBody" ["ind"]) rest with
+    | .ok none => recognizeEnv Generated.pegGrammar [("cs",0),("ind",ind)] (fuel+2) noFence rest
+    | result => result
+
+private theorem finish_choice (ind fuel : Nat) (rest : List Char) (flag : Bool) :
+    recognizeEnv Generated.pegGrammar [("cs",if flag then 1 else 0),("ind",ind)] (fuel+3)
+      (.choice bodyAlternatives) rest = finish ind fuel rest flag := by
+  let env : Params := [("cs",if flag then 1 else 0),("ind",ind)]
+  have seen : recognizeEnv Generated.pegGrammar env (fuel+2) bodySeen rest =
+      .ok (if flag then some rest else none) := by cases flag <;> rfl
+  have body : recognizeEnv Generated.pegGrammar env (fuel+2) (.ref "GroupBody" ["ind"]) rest =
+      recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+2) (.ref "GroupBody" ["ind"]) rest := by rfl
+  change runChoices (fun xs => runSequence
+    (fun scope item input => recognizeEnv Generated.pegGrammar scope (fuel+2) item input)
+    _ env xs rest) bodyAlternatives = _
+  simp only [bodyAlternatives, runChoices, foldChoice, List.foldlM, bind_pure]
+  rw [UnboundSequenceTotal.sequence _ _ _ [bodySeen] _ (by simp [bodySeen]),
+      UnboundSequenceTotal.sequence _ _ _ [.ref "GroupBody" ["ind"]] _ (by simp),
+      UnboundSequenceTotal.sequence _ _ _ [noFence] _ (by simp [noFence])]
+  simp only [UnboundSequenceTotal.follow, seen, body]
+  cases flag
+  · cases result : recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+2) (.ref "GroupBody" ["ind"]) rest with
+    | error reason => simp [finish, result] <;> rfl
+    | ok outcome => cases outcome with
+      | some next => simp [finish, result] <;> rfl
+      | none =>
+        have scope : env = [("cs",0),("ind",ind)] := by rfl
+        simp [finish, result, scope]
+        cases recognizeEnv Generated.pegGrammar [("cs",0),("ind",ind)] (fuel+2) noFence rest with
+        | error reason => rfl
+        | ok outcome => cases outcome <;> rfl
+  · rfl
 
 def group (ind fuel : Nat) (input : List Char) : ParseResult :=
   match CommandCollectionTotal.captured ind (fuel+3) input with
   | .error reason => .error reason
   | .ok none => .ok none
-  | .ok (some (rest,values)) => finish ind fuel rest values
+  | .ok (some (rest,values)) => finish ind fuel rest (LastBoolGuardTotal.last values)
 
 def groupItems : List Expr := [.bind (some "cs") (.plus (.ref "BlockCommand" ["ind"])),
-  .opt (.choice [[.semanticPred true " not (or (take 1 (reverse cs))) ",.ref "GroupBody" ["ind"]]])]
+  .choice bodyAlternatives]
 private def sourceRule : Rule :=
   (Generated.pegGrammar.rules.find? (fun rule => rule.name == "BlockGroup")).getD default
 private def layout (line altLine : Nat) (action : Option String) : Rule :=
@@ -38,11 +72,11 @@ theorem generated (ind fuel : Nat) (input : List Char) :
     (sourceRule.alts.head?.bind (·.action)) (by rfl)]
   change recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+4)
     (.choice [[.bind (some "cs") (.plus (.ref "BlockCommand" ["ind"])),
-      .opt (.choice [[.semanticPred true " not (or (take 1 (reverse cs))) ",.ref "GroupBody" ["ind"]]])]]) input = _
+      .choice bodyAlternatives]]) input = _
   change runChoices (fun xs => runSequence
     (fun env item rest => recognizeEnv Generated.pegGrammar env (fuel+3) item rest)
     _ [("ind",ind)] xs input) [[.bind (some "cs") (.plus (.ref "BlockCommand" ["ind"])),
-      .opt (.choice [[.semanticPred true " not (or (take 1 (reverse cs))) ",.ref "GroupBody" ["ind"]]])]] = _
+      .choice bodyAlternatives]] = _
   have raw := CachedPayloadCoherence.erase (fuel+3) ind (fuel+3) input (Nat.le_refl _)
   have typed := CachedPayloadCoherence.captured (fuel+3) ind (fuel+3) input (Nat.le_refl _)
   cases collected : CommandCollectionTotal.captured ind (fuel+3) input with
@@ -69,14 +103,11 @@ theorem generated (ind fuel : Nat) (input : List Char) :
       rw [payload]
       simp only [Id.run,bind,pure,Option.map,Except.map]
       simp only [Except.bind,Except.pure]
-      rw [GroupOptionalTotal.generated]
-      change _ = finish ind fuel rest values
-      unfold LastBoolGuardTotal.last at *
-      cases flag : values.reverse.head?.getD false <;>
-        simp only [GroupOptionalTotal.optional,finish,LastBoolGuardTotal.last,flag,if_true,if_false]
-      cases result : recognizeEnv Generated.pegGrammar [("ind",ind)] (fuel+1) (.ref "GroupBody" ["ind"]) rest with
+      rw [finish_choice]
+      unfold LastBoolGuardTotal.last
+      cases finish ind fuel rest (values.reverse.head?.getD false) with
       | error reason => rfl
-      | ok value => cases value <;> rfl
+      | ok outcome => cases outcome <;> rfl
 #print axioms generated
 end BlockGroupCompositionTotal
 

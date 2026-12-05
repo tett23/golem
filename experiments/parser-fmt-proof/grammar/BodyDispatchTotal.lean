@@ -7,6 +7,9 @@ private def next (result : ParseResult) (read : List Char → ParseResult) : Par
   | .ok (some rest) => read rest
   | other => other
 
+private def sourceRule (name : String) : Rule :=
+  (Generated.pegGrammar.rules.find? (fun rule => rule.name == name)).getD default
+
 private def commandRule (line : Nat) (action : Option String) : Rule :=
   { name := "CommandBody", line := line, params := ["ind"], templateParams := [], resultType := "()",
     alts := [{ line := line, items := [DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["col ind + 2"]], action := action, constructor := none }] }
@@ -26,7 +29,8 @@ theorem generated_command_body (ind fuel : Nat) (input : List Char) :
         DefinitionCompositionTotal.bodyGuard input) (fun rest =>
         recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
           (.ref "Blocks" ["col ind + 2"]) rest) := by
-  rw [command_ref _ _ _ _ 649 (some " () ") (by rfl)]
+  let rule := sourceRule "CommandBody"
+  rw [command_ref _ _ _ _ rule.line (rule.alts.head?.bind (·.action)) (by rfl)]
   change runChoices (fun xs => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
     _ [("ind", ind)] xs input)
@@ -47,7 +51,7 @@ theorem generated_command_body (ind fuel : Nat) (input : List Char) :
 
 def groupGuard : Expr :=
   .andPred (.choice [[.ref "Ind" ["ind"], .notPred (.ref "BlockCommandStart" []),
-    .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])
+    .notPred (.ref "DivLine" []), .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])
 
 private def groupRule (line otherLine : Nat) (action : Option String) : Rule :=
   { name := "GroupBody", line := line, params := ["ind"], templateParams := [], resultType := "()",
@@ -72,7 +76,8 @@ theorem generated_group_body (ind fuel : Nat) (input : List Char) :
             (fun rest => recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
               (.ref "AttributedBlock" ["ind"]) rest)
       | result => result := by
-  rw [group_ref _ _ _ _ 604 605 (some " () ") (by rfl)]
+  let rule := sourceRule "GroupBody"
+  rw [group_ref _ _ _ _ rule.line (rule.alts[1]?.map (·.line) |>.getD 0) (rule.alts.head?.bind (·.action)) (by rfl)]
   change runChoices (fun xs => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
     _ [("ind", ind)] xs input)
@@ -85,7 +90,7 @@ theorem generated_group_body (ind fuel : Nat) (input : List Char) :
     | none =>
       cases guard : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
         (.andPred (.choice [[.ref "Ind" ["ind"], .notPred (.ref "BlockCommandStart" []),
-          .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])) input with
+          .notPred (.ref "DivLine" []), .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])) input with
       | error reason => simp [runChoices, foldChoice, runSequence, next, fenced, guard]; rfl
       | ok value => cases value with
         | none => simp [runChoices, foldChoice, runSequence, next, fenced, guard]; rfl

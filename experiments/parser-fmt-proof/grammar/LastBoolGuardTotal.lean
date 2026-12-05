@@ -18,6 +18,12 @@ theorem projected_guard (items : List Bool) :
     decodeGuard (encode (last items)) = some (guard items) := by
   rw [guard_last]
   cases last items <;> rfl
+
+theorem projected_positive_guard (items : List Bool) :
+    PegModel.predicate [("cs", encode (last items))] "or (take 1 (reverse cs))" = some (last items) := by
+  cases last items <;> rfl
+
 #print axioms guard_last
 #print axioms projected_guard
+#print axioms projected_positive_guard
 end LastBoolGuardTotal

@@ -530,7 +530,8 @@ try {
       `root ADR 0351 I1/I2: ${name} must invalidate the block composition proof`);
   }
   const listItemShape = 'ListItem <- Ind(ind) ListMark(ordered) Ws Inline(col ind + 2)+ (Nl / !.) ItemTail(col ind + 2)';
-  const divShape = 'Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.))?';
+  const divShape = 'Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.) / DivEnd(ind))';
+  const divEndShape = String.raw`DivEnd <- &(BlankLines? (!. / !(Ind(ind) ![ \t])))`;
   const blockRemainderMutations = [
     ['InlineStar', 'ListItem', listItemShape, listItemShape.replace('Inline(col ind + 2)+', 'Inline(col ind + 2)*')],
     ['OptionalSpace', 'ListItem', listItemShape, listItemShape.replace(' Ws ', ' Sp ')],
@@ -539,11 +540,12 @@ try {
     ['ItemNewline', 'ListItem', listItemShape, listItemShape.replace('(Nl / !.)', 'Nl')],
     ['TailIndent', 'ListItem', listItemShape, listItemShape.replace('ItemTail(col ind + 2)', 'ItemTail(ind)')],
     ['DivOpenIndent', 'Div', divShape, divShape.replace('Ind(ind)', 'Ind(col ind + 1)')],
-    ['DivCloseRequired', 'Div', divShape, divShape.slice(0, -1)],
+    ['DivCloseRequired', 'Div', divShape, divShape.replace(' / DivEnd(ind)', ' / DivEnd(ind) &{ False }')],
     ['DivNewline', 'Div', divShape, divShape.replaceAll('(Nl / !.)', 'Nl')],
     ['DivCloseIndent', 'Div', divShape, divShape.replace('BlankLines? Ind(ind)', 'BlankLines? Ind(col ind + 1)')],
     ['DivBodyScope', 'Div', divShape, divShape.replace('DivBlocks(fenced ind)', 'DivBlocks(ind)')],
     ['DivOpenMark', 'Div', divShape, divShape.replace('DivMark', 'DivLine')],
+    ['DivEndIndent', 'DivEnd', divEndShape, divEndShape.replace('!(Ind(ind)', '&(Ind(ind)')],
   ];
   for (const [name, rule, before, after] of blockRemainderMutations) {
     assert.ok(original.includes(before));
@@ -560,10 +562,10 @@ try {
     ['OptionalSpace', '-a\n', true, { BulletList: 1, ListItem: 1, Paragraph: 0 }],
     ['WrongOrder', '+ lead\n', false],
     ['ItemNewline', '- a', false],
-    ['DivOpenIndent', divParserCases[1][0], true, { Div: 0, DivMark: 0 }],
-    ['DivCloseRequired', unclosedFenceSyntax, true, { Div: 0, DivMark: 0 }],
-    ['DivNewline', divParserCases[1][0], true, { Div: 1, DivMark: 1, Paragraph: 2 }],
-    ['DivCloseIndent', divParserCases[5][0], true, { Div: 1, DivMark: 1, Paragraph: 3 }],
+    ['DivOpenIndent', divParserCases[1][0], false],
+    ['DivCloseRequired', unclosedFenceSyntax, false],
+    ['DivNewline', divParserCases[1][0], false],
+    ['DivCloseIndent', divParserCases[5][0], false],
   ];
   for (const [name, sample, accepted, counts] of nativeBlockRemainderMutations) {
     const [, , before, after] = blockRemainderMutations.find(([key]) => key === name);
@@ -581,8 +583,8 @@ try {
   }
   const commandShape = String.raw`CommandBody <- &(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2)`;
   const groupShape = String.raw`GroupBody <- Div(ind) { () }
-           / &(Ind(ind) !BlockCommandStart ![ \t] !BlankLine) AttributedBlock(ind) { () }`;
-  const reversedGroup = String.raw`GroupBody <- &(Ind(ind) !BlockCommandStart ![ \t] !BlankLine) AttributedBlock(ind) { () }
+           / &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }`;
+  const reversedGroup = String.raw`GroupBody <- &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }
            / Div(ind) { () }`;
   const bodyDispatchMutations = [
     ['CommandGuard', 'CommandBody', commandShape, commandShape.replace('&(', '!(')],
@@ -591,6 +593,7 @@ try {
     ['CommandSpace', 'CommandBody', commandShape, commandShape.replace(String.raw`![ \t] `, '')],
     ['CommandBlank', 'CommandBody', commandShape, commandShape.replace('!BlankLine ', '')],
     ['GroupOrder', 'GroupBody', groupShape, reversedGroup],
+    ['GroupOrderWithoutFenceGuard', 'GroupBody', groupShape, reversedGroup.replace(' !DivLine ', ' ')],
     ['GroupGuard', 'GroupBody', groupShape, groupShape.replace('!BlockCommandStart', '&BlockCommandStart')],
     ['GroupIndent', 'GroupBody', groupShape, groupShape.replace('Ind(ind)', 'Ind(col ind + 1)')],
     ['GroupAttributed', 'GroupBody', groupShape, groupShape.replace('AttributedBlock(ind)', 'AttributedBlock(col ind + 1)')],
@@ -609,10 +612,11 @@ try {
   const nativeBodyDispatchMutations = [
     ['CommandGuard', legacyBodyParserCases[0][0], false],
     ['CommandSingle', legacyBodyParserCases[0][0], false],
-    ['GroupOrder', groupBodyParserCases[4][0], true, { GroupBody: 1, Div: 0, Paragraph: 3 }],
+    ['GroupOrder', groupBodyParserCases[4][0], true, { GroupBody: 1, Div: 1, Paragraph: 3 }],
+    ['GroupOrderWithoutFenceGuard', groupBodyParserCases[4][0], true, { GroupBody: 1, Div: 0, Paragraph: 3 }],
     ['GroupGuard', groupBodyParserCases[0][0], true, { GroupBody: 0, Paragraph: 1 }],
     ['GroupAttributed', groupBodyParserCases[0][0], true, { GroupBody: 0, Paragraph: 1 }],
-    ['GroupFenced', groupBodyParserCases[4][0], true, { GroupBody: 1, Div: 0, Paragraph: 3 }],
+    ['GroupFenced', groupBodyParserCases[4][0], false],
   ];
   for (const [name, sample, accepted, counts] of nativeBodyDispatchMutations) {
     const [, , before, after] = bodyDispatchMutations.find(([key]) => key === name);
@@ -691,7 +695,7 @@ try {
   const nativeBlockSequenceMutations = [
     ['BlocksNeedsMore', 'one\n', false],
     ['ItemTailNeedsMore', '- lead\n', false],
-    ['DivBlocksNeedsMore', '@style body align=center\n:::\n:::\n', true, { DivBlocks: 0, DivMark: 0 }],
+    ['DivBlocksNeedsMore', '@style body align=center\n:::\n:::\n', false],
     ['DivBlocksGuard', '@style body align=center\n:::\none\n:::\nout\n', true, { DivMark: 1 }],
   ];
   for (const [name, sample, accepted, counts] of nativeBlockSequenceMutations) {
@@ -1261,14 +1265,14 @@ try {
     if (accepted) assert.equal(parsed.stdout.trim(), '()');
     else assert.match(parsed.stderr + parsed.stdout, /^\d+:\d+: expected/m);
   }
-  const groupProduction = 'cs:BlockCommand(ind)+ (&{ not (or (take 1 (reverse cs))) } GroupBody(ind))?';
+  const groupProduction = 'cs:BlockCommand(ind)+ (&{ or (take 1 (reverse cs)) } / GroupBody(ind) / !(Ind(ind) DivLine))';
   const groupGrammarMutations = [
     ['cs:BlockCommand(ind)+', 'cs:BlockCommand(ind)*'],
     ['cs:BlockCommand(ind)+', 'cs:BlockCommand(0)+'],
-    ['not (or (take 1 (reverse cs)))', 'True'],
-    ['not (or (take 1 (reverse cs)))', 'or (take 1 (reverse cs))'],
+    ['or (take 1 (reverse cs))', 'True'],
+    ['or (take 1 (reverse cs))', 'not (or (take 1 (reverse cs)))'],
     ['GroupBody(ind)', 'GroupBody(col ind + 1)'],
-    ['))?', '))+'],
+    ['!(Ind(ind) DivLine)', '&(Ind(ind) DivLine)'],
   ];
   for (const [before, after] of groupGrammarMutations) {
     const changed = original.replace(groupProduction, groupProduction.replace(before, after));
@@ -2185,10 +2189,10 @@ open PegModel
   for (const [before, after] of [
     ['.bind (some "cs") (.plus', '.bind (some "cs") (.star'],
     ['.ref "BlockCommand" ["ind"]', '.ref "BlockCommand" ["0"]'],
-    [' not (or (take 1 (reverse cs))) ', ' True '],
+    [' or (take 1 (reverse cs)) ', ' True '],
     ['.semanticPred true', '.semanticPred false'],
     ['.ref "GroupBody" ["ind"]', '.ref "GroupBody" ["col ind + 1"]'],
-    ['.opt (.choice', '.plus (.choice'],
+    ['.notPred (.choice [[.ref "Ind"', '.andPred (.choice [[.ref "Ind"'],
   ]) {
     const changed = model.split('\n').map(line => {
       if (!line.includes('name := "BlockGroup"')) return line;
@@ -2281,7 +2285,8 @@ open PegModel
     ['Div', '.ref "Ind" ["ind"]', '.ref "Ind" ["col ind + 1"]'],
     ['Div', '.ref "DivBlocks" ["fenced ind"]', '.ref "DivBlocks" ["ind"]'],
     ['Div', '.ref "DivMark" []', '.ref "DivLine" []'],
-    ['Div', '.opt (.choice [[.opt (.ref "BlankLines" [])', '.plus (.choice [[.opt (.ref "BlankLines" [])'],
+    ['Div', '.ref "DivEnd" ["ind"]', '.ref "DivEnd" ["col ind + 1"]'],
+    ['DivEnd', '.andPred (.choice', '.notPred (.choice'],
   ]) {
     const changed = model.split('\n').map(line => {
       if (!line.includes(`name := "${rule}"`)) return line;
