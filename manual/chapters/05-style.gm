@@ -1,8 +1,8 @@
 %% この章でだけ使う段落スタイル（「ファイルの中のスタイル」の節の例） %%
-@style-def paragraph example based-on=memo first-line-indent=2zw
+@style-def paragraph :example based-on=:memo first-line-indent=2zw
 %% 正規表現スタイルの例（「正規表現スタイル」の節の例） %%
-@style-def paragraph regex-example based-on=memo
-@style-def regex regex-example pattern="[0-9０-９]+" style=bold
+@style-def paragraph :regex-example based-on=:memo
+@style-def regex :regex-example pattern="[0-9０-９]+" style=:bold
 
 @label style
 # スタイルの設定

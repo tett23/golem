@@ -3,7 +3,7 @@
   　　　　　　春と修羅\
   　　　　　　　　　大正十一、二年
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 序
@@ -79,7 +79,7 @@
 @style :verse
   　　　　　大正十三年一月廿日宮沢賢治
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 春と修羅
@@ -497,7 +497,7 @@
   光のなかの二人の子\
   （一九二二、五、一七）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 真空溶媒
@@ -822,7 +822,7 @@
   　　　ことにもアラベスクの飾り文字）\
   （一九二二、五、二〇）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 小岩井農場
@@ -1461,7 +1461,7 @@
   わたくしはかつきりみちをまがる\
   （一九二二、五、二一）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # グランド電柱
@@ -1891,7 +1891,7 @@
   [ruby スカイライン: 天末線]の恐ろしさ\
   （一九二二、九、一七）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 東岩手火山
@@ -2237,7 +2237,7 @@
   　　よく熟してゐてうまいから\
   （一九二二、一〇、一五）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 無声慟哭
@@ -2532,7 +2532,7 @@
   　こんなきれいな野はらだから⦆\
   （一九二三、六、四）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # オホーツク挽歌
@@ -3127,7 +3127,7 @@
   どうしてもどこかにかくされたとし子をおもふ\
   （一九二三、八、一一）
 
-@page-break recto
+@page-break BreakKind.BreakRecto
 
 @nonumber
 # 風景とオルゴール
