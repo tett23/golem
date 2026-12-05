@@ -1,6 +1,6 @@
 # ADR 0591: アウトライン化できないカラーグリフとビットマップグリフを元の表示で残す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
