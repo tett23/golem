@@ -424,6 +424,7 @@ valueTerm = \case
   VInt i -> Right (TInteger i)
   VRat q -> Right (rationalTerm q)
   VString s -> Right (TString s)
+  VSymbol _ -> Left (BadOutput "Symbol はこのプラグイン ABI に渡せません")
   VBool b -> Right (TBool b)
   VNil -> Right TNull
   VArray vs -> TList <$> mapM valueTerm vs

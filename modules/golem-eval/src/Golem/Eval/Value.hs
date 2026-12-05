@@ -34,6 +34,7 @@ data Value
   | VInt !Integer
   | VRat !Rational
   | VString !Text
+  | VSymbol !Text
   | VBool !Bool
   | VNil
   | VArray ![Value]
@@ -75,6 +76,7 @@ typeName = \case
   VInt _ -> "整数"
   VRat _ -> "有理数"
   VString _ -> "文字列"
+  VSymbol _ -> "Symbol"
   VBool _ -> "真偽値"
   VNil -> "nil"
   VArray _ -> "配列"
@@ -108,6 +110,7 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VInt i -> EInt i
   VRat q -> ERat q
   VString s -> EString s
+  VSymbol s -> ESymbol s
   VBool b -> EBool b
   VNil -> ENil
   VArray vs -> EArray (map (valueToExpr at) vs)

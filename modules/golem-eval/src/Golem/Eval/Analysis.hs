@@ -23,6 +23,7 @@ import Golem.Syntax
 data StaticType
   = SNum NumType
   | SString
+  | SSymbol
   | SBool
   | SNil
   | SArray
@@ -57,6 +58,7 @@ valueType = \case
   VInt _ -> SNum TInt
   VRat _ -> SNum TRat
   VString _ -> SString
+  VSymbol _ -> SSymbol
   VBool _ -> SBool
   VNil -> SNil
   VArray _ -> SArray
@@ -75,6 +77,7 @@ inferExpr env (Located _ e) = case e of
   EInt _ -> num TInt
   ERat _ -> num TRat
   EString _ -> Just SString
+  ESymbol _ -> Just SSymbol
   EBool _ -> Just SBool
   ENil -> Just SNil
   EArray _ -> Just SArray

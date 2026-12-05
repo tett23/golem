@@ -2054,6 +2054,7 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NArgument -> plain SemanticTokenTypes_String
     | parent == C.NCodeBlock -> plain SemanticTokenTypes_Type
   C.KString -> plain SemanticTokenTypes_String
+  C.KSymbol -> plain SemanticTokenTypes_String
   C.KExprOpen -> plain SemanticTokenTypes_Keyword
   C.KNumber -> plain SemanticTokenTypes_Number
   C.KKeyword -> plain SemanticTokenTypes_Keyword

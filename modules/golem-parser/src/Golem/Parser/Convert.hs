@@ -34,6 +34,7 @@ kindForRule = \case
   "CallExpr" -> Just NCallExpr
   "NumberLiteral" -> Just NLiteral
   "StringLiteral" -> Just NLiteral
+  "SymbolLiteral" -> Just NLiteral
   "KeywordLiteral" -> Just NLiteral
   "VarExpr" -> Just NVarExpr
   "ArrayExpr" -> Just NArrayExpr
@@ -82,6 +83,7 @@ kindForToken = \case
   "Word" -> KWord
   "Number" -> KNumber
   "StringLit" -> KString
+  "SymbolLit" -> KSymbol
   "Fence" -> KFence
   "DivMark" -> KDivMark
   "CodeLine" -> KCodeText

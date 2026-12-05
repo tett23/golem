@@ -133,6 +133,7 @@ evalExpr env le@(Located _ e) = case e of
   EInt i -> checked le TInt (fromInteger i)
   ERat q -> checked le TRat q
   EString s -> pure (VString s)
+  ESymbol s -> pure (VSymbol s)
   EBool b -> pure (VBool b)
   ENil -> pure VNil
   EArray xs -> VArray <$> traverse (evalExpr env) xs

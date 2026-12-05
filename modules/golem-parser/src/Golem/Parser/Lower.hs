@@ -322,10 +322,16 @@ arguments = mapMaybe arg
 argValue :: P -> Maybe ArgValue
 argValue = \case
   PT KString _ t -> Just (StringLit (unquote t))
+  PT KSymbol sp t -> Just (ExprArg (Located sp (ESymbol (unquoteSymbol t))))
   PT KWord _ t -> Just (Word t)
   PN NExpr sp cs -> Just (ExprArg (Located sp (locValue (exprOf sp (filter isExprNode cs)))))
   p@(PN NInlineCommand _ _) -> Just (CommandArg (command p))
   _ -> Nothing
+
+unquoteSymbol :: Text -> Text
+unquoteSymbol raw =
+  let t = T.drop 1 raw
+   in if T.isPrefixOf "\"" t then unquote t else t
 
 unquote :: Text -> Text
 unquote t = go (T.unpack (T.dropEnd 1 (T.drop 1 t)))
@@ -366,6 +372,7 @@ expr p = Located (pspan p) $ case p of
   PN NLiteral _ cs -> case significant cs of
     [PT KNumber _ t] -> number t
     [PT KString _ t] -> EString (unquote t)
+    [PT KSymbol _ t] -> ESymbol (unquoteSymbol t)
     [PT KKeyword _ "true"] -> EBool True
     [PT KKeyword _ "false"] -> EBool False
     [PT KKeyword _ "nil"] -> ENil

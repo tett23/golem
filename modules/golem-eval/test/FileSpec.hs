@@ -2053,6 +2053,15 @@ diagnosticTests =
         g02055 "a[aki -1zw]\n"
         g02055 "a[aki x=四分]\n"
         g02055 "a[aki [= 1]]\n",
+      testCase "root ADR 0583 I2, I3: Symbol keeps the style, swatch and font-role namespaces" $ do
+        let style = either (error . show) id (parseStyle (FileId 9) "[character-styles.body]\n[color.swatches]\nbody = { cmyk = [0,0,0,100] }\n[fonts.body]\nja = \"font.otf\"\n")
+            source = "@set chosen = :\"body\"\n\n[style :body: Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
+            (result, diagnostics) = run (ctx {ctxStyle = style, ctxSwatches = Set.singleton "body", ctxCharStyles = Set.singleton "body"}) source
+        diagnostics @?= []
+        assertBool (show result) ("CharStyle" `T.isInfixOf` T.pack (show result) && "DirectCid" `T.isInfixOf` T.pack (show result) && "Color" `T.isInfixOf` T.pack (show result)),
+      testCase "root ADR 0583 I3: attached prose and hash separators retain their existing parse" $ do
+        errs "[strong:word] [strong : word]\n" @?= []
+        errs "@set value = { key: 2 }\n\nBody.\n" @?= [],
       testCase "root ADR 0582 A3, I5: written glyph and font options share the inline argument checks" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[fonts.body]\nja = \"font.otf\"\n")
             errors = snd . run (ctx {ctxStyle = style})

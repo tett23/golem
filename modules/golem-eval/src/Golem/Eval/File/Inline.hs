@@ -646,11 +646,19 @@ staticInlineValueDiagnostics ctx sp command args slots
   where
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
+      A.ExprArg (A.Located _ (A.ESymbol name))
+        | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just name)
+        | otherwise -> Left (fontControlDiagnostic (A.locSpan v) "この引数には Symbol を渡せません")
       _ -> Right (nameArg value)
 staticInlineValueDiagnostics ctx sp command args slots =
   case signatureInlineArgument signature of
     Just (FirstPositionalName rule) ->
-      pure (maybeToList (firstWrittenPositional args >>= inlineNameDiagnostic ctx sp rule))
+      let written = listToMaybe [v | A.Located _ (A.Positional v) <- args]
+          reference = case rule of
+            SwatchName -> written >>= writtenSymbolReference
+            CharacterStyleName -> written >>= writtenSymbolReference
+            _ -> written >>= nameArg
+       in pure (maybeToList (reference >>= inlineNameDiagnostic ctx sp rule))
     Just (KeywordName key rule) ->
       pure (maybe [] (nameDiagnostic rule . A.locValue) (keywordAt key args))
     Just PositionalUrl ->
@@ -758,12 +766,8 @@ builtinWith ctx inHeading sp b args slots = do
         Just d -> report d >> pure []
         -- without a shape, the default of style.toml (golem-driver ADR 0019)
         _ -> oneSlot (pure . pure . Kenten sp (Just (fromMaybe (ctxDefaultKenten ctx) shape)))
-    BColor -> case pos of
-      [v] | Just n <- nameArg v -> withKnownName n (Color sp n)
-      _ -> err "G02017" sp "color にはスウォッチの名前を一つ書きます" >> pure []
-    BStyle -> case pos of
-      [v] | Just n <- nameArg v -> withKnownName n (CharStyle sp n)
-      _ -> err "G02018" sp "style には文字スタイルの名前を一つ書きます" >> pure []
+    BColor -> namedStyle withKnownName Color "G02017" "color にはスウォッチの名前を一つ書きます"
+    BStyle -> namedStyle withKnownName CharStyle "G02018" "style には文字スタイルの名前を一つ書きます"
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
     BTcy -> oneSlotIn "縦中横" $ \case
@@ -834,6 +838,15 @@ builtinWith ctx inHeading sp b args slots = do
     BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
   where
+    namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
+      [argument] -> case nameArg (A.locValue argument) of
+        Just name -> withKnownName name (constructor sp name)
+        Nothing -> plainArgValue ctx sp argument >>= \case
+          Right (VSymbol name) -> withKnownName name (constructor sp name)
+          Left d -> report d >> pure []
+          _ -> invalidName
+      _ -> invalidName
+      where invalidName = err code sp message >> pure []
     font = case builtinSlotDiagnostic sp b args (length slots) of
       Just d -> report d >> pure []
       Nothing -> do
@@ -852,6 +865,7 @@ builtinWith ctx inHeading sp b args slots = do
             let number = b == BCid && isNothing key
             case val of
               VString text | not number -> Right (Just text)
+              VSymbol name | b == BCid && key == Just "font" -> Right (Just name)
               VNat n | number -> Right (Just (tshow n))
               VInt n | number -> Right (Just (tshow n))
               _ -> Left (fontControlDiagnostic asp "引数の型が不正です")
@@ -1491,6 +1505,7 @@ expandArgs check args = fmap concat . sequence <$> mapM checked args
         Right xs -> pure (Just xs)
     literalArg e = \case
       VString s -> A.StringLit s
+      VSymbol s -> A.ExprArg (A.Located (A.locSpan e) (A.ESymbol s))
       v -> A.ExprArg (valueToExpr e v)
 
 -- | The spans of the arguments *[式] and **[式].
@@ -1641,6 +1656,10 @@ nameArg = \case
   A.Word t -> Just t
   A.StringLit t -> Just t
   _ -> Nothing
+
+writtenSymbolReference :: A.ArgValue -> Maybe Text
+writtenSymbolReference (A.ExprArg (A.Located _ (A.ESymbol name))) = Just name
+writtenSymbolReference value = nameArg value
 
 {- | The kind of an index mark by its range, see and see-sub (docs/adr/0265,
 root ADR 0511): a point without them, an end of a range by range, a

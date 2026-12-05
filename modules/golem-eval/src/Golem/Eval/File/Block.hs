@@ -2359,7 +2359,9 @@ styleName ctx sp args = case paragraphStyleArgument args of
 
 paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
 paragraphStyleArgument args
-  | [v] <- positionalArgs args, blockAcceptsPositionals "style" 1, null (spreadsOf args) = nameArg v
+  | [v] <- positionalArgs args, blockAcceptsPositionals "style" 1, null (spreadsOf args) = case v of
+      A.ExprArg (A.Located _ (A.ESymbol name)) -> Just name
+      _ -> nameArg v
   | otherwise = Nothing
 
 paragraphStyleDiagnostic :: EvalContext -> SrcSpan -> Text -> Maybe Diagnostic
