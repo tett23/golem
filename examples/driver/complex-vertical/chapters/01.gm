@@ -15,7 +15,7 @@
 よく使う字は手の届きやすい中央に、まれな字は端の高いところに置く。
 一日に拾う活字は、熟練した人で[number-text 8000]本ほどだったという。
 「本当に覚えられるのか[tcy: !?]」と、誰もがはじめは思う。
-目を閉じても手が字の位置に伸びるようになるまで、[number-text 3 style=tcy]か月はかかる。
+目を閉じても手が字の位置に伸びるようになるまで、[number-text 3 style=NumberStyle.TateChuYoko]か月はかかる。
 
 @label fig-stick
 @figure images/stick.svg alt="細長い植字用のステッキに活字が並んだ図"
