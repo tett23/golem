@@ -775,7 +775,7 @@ evaluateDrawingManuscript root path style = do
       functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
       let table = functionTableOf drawingHandlers project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
-          infos = sourceInfos project <> lfSources functions
+          infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
       pure $ case projectChapters project of
         [(fid, _)] | Just result <- Map.lookup fid results, not (hasErrors ds) -> Right (infos, result)

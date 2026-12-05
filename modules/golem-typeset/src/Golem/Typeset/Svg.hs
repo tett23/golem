@@ -17,8 +17,8 @@ module Golem.Typeset.Svg
   )
 where
 
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -292,8 +292,8 @@ drawingSvgWith unit number (width, height) initial parts =
     <> "</svg>"
   where
     part i alt items = case alt of
-      Nothing -> children (prefix i) items
-      Just description -> "<g><desc>" <> T.concatMap escape description <> "</desc>" <> children (prefix i) items <> "</g>"
+      Just description | not (T.null description) -> "<g><desc>" <> T.concatMap escape description <> "</desc>" <> children (prefix i) items <> "</g>"
+      _ -> children (prefix i) items
     prefix i = "g-" <> T.pack (show i)
     escape '<' = "&lt;"
     escape '>' = "&gt;"
