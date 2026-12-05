@@ -141,11 +141,14 @@ tableCaptionsTests =
       approx (a - sue) 7.5
       -- the text after the table on the grid: the header, the row of two grid lines, the spaces before and after
       approx (mae - ato) (15 * 6),
-    testCase "I9: the cells of a table with @style take the size of that style; the gap is one of its characters" $ do
+    testCase "root ADR 0573 I2: table @style selects the table name and keeps the default cell size" $ do
       let style = horizontalStyle <> "\n[paragraph-styles.small]\nsize = \"0.5zw\"\n"
-      c <- content style "@style small\n@column-widths 2zw auto\n| 項 | 値 |\n|---|---|\n| 幅 | 10 |\n"
+          source = "@style small\n@column-widths 2zw auto\n| 項 | 値 |\n|---|---|\n| 幅 | 10 |\n"
+      (diagnostics, _) <- buildMini fakeProvider True style source []
+      diagnostics @?= [DiagnosticCode "G02318"]
+      c <- content (style <> "\n[table-styles.small]\n") source
       [kou, chi] <- mapM (xOf c) "項値"
-      approx (chi - kou) 15,
+      approx (chi - kou) 30,
     testCase "I9: table of @style-def paragraph table sets the cells as one of style.toml" $ do
       let source = "前。\n\n| 項 |\n|---|\n| " <> T.replicate 30 "あ" <> "末 |\n\n後。\n"
       toml <- content (horizontalStyle <> "\n[paragraph-styles.table]\nsize = \"0.5zw\"\n") source

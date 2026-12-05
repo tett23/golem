@@ -259,6 +259,16 @@ styleTests =
         let pc = ctx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash (Map.fromList [("edition", VInt 1), ("number", VInt 1), ("year", VInt 2026), ("month", VInt 10), ("day", VInt 16), ("date", VString "2026-10-16")])])]}
         map fst (paragraphs pc "@style quote\n  @printings\n") @?= [Just "quote"]
         codes pc "@style quote\n  @printings\n" @?= [],
+      testCase "root ADR 0573 I2: the paragraph style of a body does not replace cell styles of generated tables" $ do
+        let hook = PluginBlockCommand $ \_ body sp ->
+              let table = plainTable [AlignDefault] [[Text sp "a"]] []
+                  tables = [Block sp Nothing Nothing (TableBlock table {tableStyle = cellStyle}) | cellStyle <- [Nothing, Just "t"]]
+               in Right (tables <> body, Map.empty, [])
+            styleCtx = ctx {ctxPlugins = noPlugins {phBlocks = Map.singleton "box" hook}}
+            source = "@style quote\n  @box\n    本文\n"
+        codes styleCtx source @?= []
+        paragraphs styleCtx source @?= [(Just "quote", "本文")]
+        [tableStyle t | TableBlock t <- resultBodies (evalResult styleCtx (src source))] @?= [Nothing, Just "t"],
       testCase "root ADR 0460 I8: a style that keeps its lines keeps those of a bullet list and of @lang" $ do
         assertBool "a bullet list" (keepsLines ctx "@style v\n  - 一\n    二\n")
         assertBool "@lang" (keepsLines ctx "@style v\n  @lang en\n  一\n  二\n"),

@@ -258,7 +258,7 @@ staticCommandChecks ctx file =
         A.BlockCommand _ args []
           | not held,
             isStyleCommand isBuiltin cmd ->
-              checkWrittenParagraphStyle staticCtx csp args (followingBody csp later target)
+              checkWrittenStyle staticCtx csp args (followingBody csp later target)
         _ -> pure ()
       pure (held || holdsFrameContent command)
     followingBody _ [] (Just (A.Located _ (A.Fenced _ body))) = body
@@ -334,7 +334,7 @@ staticCommandChecks ctx file =
               mapM_ report (builtinBlockCall sp name checkedArgs body)
               mapM_ report (blockStyleNameDiagnostic (ctxStyle staticCtx) sp name checkedArgs)
               case name of
-                "style" | not held -> checkWrittenParagraphStyle staticCtx sp checkedArgs body
+                "style" | not held -> checkWrittenStyle staticCtx sp checkedArgs body
                 "channel" -> checkWrittenChannel staticCtx sp checkedArgs
                 "printings" -> mapM_ report (printingsNameDiagnostics ctx sp)
                 _ -> pure ()
@@ -1048,12 +1048,11 @@ data CommandKind
   deriving stock (Eq)
 
 {- | The paragraph style a @style passes to the blocks of its body (root
-ADR 0460): the line of the @style, the name and the keys of its named
+ADR 0460): the name and the keys of its named
 arguments (root ADR 0467; Nothing after G02047, as body).
 -}
-data Passed = Passed
-  { psCommand :: !SrcSpan,
-    psRef :: !(Maybe StyleRef)
+newtype Passed = Passed
+  { psRef :: Maybe StyleRef
   }
 
 -- | The kind of a command of a group, looked up as 'standalone' and 'builtinBlock' look it up, without noting any use.
@@ -1285,12 +1284,11 @@ attach ctx attrs0 bs = do
       pure (Block bsp label lang0 body'' : rest)
     [] -> pure []
 
-{- | A block of the body of @style (root ADR 0460): the paragraphs, those
-of lists and those inside @lang and attributes evaluated in the style;
-a table with the style for its cells; the paragraphs and tables of what
-other block commands put out in the style afterwards. A heading, a block
-without paragraphs or tables, @frame, @note, @endnote and an inner @style
-are as they are.
+{- | A block of the paragraph style body of @style (root ADR 0460): the
+paragraphs of lists and those inside @lang and attributes are evaluated
+in the style. Other block commands have their output paragraphs styled
+afterwards. Tables, headings, @frame, @note, @endnote and an inner @style
+keep their own styles (root ADR 0573).
 -}
 evalStyled :: EvalContext -> Passed -> A.Located A.Block -> M [Block]
 evalStyled ctx ps lb@(A.Located sp b) =
@@ -1299,7 +1297,6 @@ evalStyled ctx ps lb@(A.Located sp b) =
     A.BulletList items -> one . BulletList <$> mapM (fmap (ListItem Nothing) . inner) items
     A.OrderedList items -> one . OrderedList <$> mapM (fmap (ListItem Nothing) . inner) items
     A.DefList gs -> one . DefList <$> mapM (\(A.DefGroup ts ds) -> DefGroup <$> mapM (evalInlines ctx False) ts <*> mapM inner ds) gs
-    A.Table {} -> evalBlock ctx lb >>= mapM (styledOutput ctx ps)
     A.Attributed cmds t -> attributed ctx (Just ps) sp cmds t
     A.Fenced _ bs -> inner bs
     -- the built-in commands alone (root ADR 0471): an overridden name puts out blocks in the style
@@ -1313,8 +1310,8 @@ evalStyled ctx ps lb@(A.Located sp b) =
     one x = [block sp x]
 
 {- | The paragraph style of a @style on a block a command put out (root ADR
-0460): its paragraphs without a style, those of its lists too, and the
-cells of its tables (docs/adr/0262). An unknown style is G02047.
+0460): its paragraphs without a style, those of its lists too. An
+unknown style is G02047.
 -}
 styledOutput :: EvalContext -> Passed -> Block -> M Block
 styledOutput ctx ps b = case blockBody b of
@@ -1326,15 +1323,6 @@ styledOutput ctx ps b = case blockBody b of
   BulletList items -> (\xs -> b {blockBody = BulletList xs}) <$> mapM item items
   OrderedList items -> (\xs -> b {blockBody = OrderedList xs}) <$> mapM item items
   DefList gs -> (\xs -> b {blockBody = DefList xs}) <$> mapM (\(DefGroup ts ds) -> DefGroup ts <$> mapM (mapM (styledOutput ctx ps)) ds) gs
-  TableBlock t
-    | Nothing <- tableStyle t,
-      Just r <- psRef ps,
-      Just d <- paragraphStyleDiagnostic ctx (psCommand ps) (styleRefName r) ->
-        report d >> pure b
-    | Nothing <- tableStyle t,
-      Just r <- psRef ps,
-      r /= "table" ->
-        pure b {blockBody = TableBlock t {tableStyle = Just r}}
   _ -> pure b
   where
     item (ListItem n bs) = ListItem n <$> mapM (styledOutput ctx ps) bs
@@ -1891,14 +1879,6 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
     ("notoc", Heading l a is) -> pure (label, Heading l a {haNoToc = True} is)
     -- the style of a paragraph is applied when the paragraph is evaluated
     ("style", Paragraph {}) -> pure (label, body)
-    -- the paragraph style of the cells of a table (docs/adr/0262)
-    ("style", TableBlock t) ->
-      styleName ctx sp args >>= \case
-        Just r
-          | Just d <- paragraphStyleDiagnostic ctx sp (styleRefName r) -> report d >> pure (label, body)
-          | r == "table" -> pure (label, body)
-          | otherwise -> pure (label, TableBlock t {tableStyle = Just r})
-        Nothing -> pure (label, body)
     ("column-widths", TableBlock t) -> (\ws -> (label, TableBlock t {tableWidths = ws})) <$> columnWidths sp (length (tableHeader t)) args
     -- the language goes to any block, after the other attributes (docs/adr ADR 0187)
     ("lang", _) -> pure (label, body)
@@ -2325,26 +2305,29 @@ paragraphStyleDiagnostic ctx sp name
   | Map.member name (ctxParaStyles ctx) = Nothing
   | otherwise = Just (diagnostic "G02047" Error sp ("定義されていない段落スタイルです: " <> name))
 
-{- | The source paragraphs and tables that the form of @style visibly
-reaches. Bodies produced by a command still use the evaluated checks.
+{- | Check a written @style with the namespace of its known target
+(root ADR 0573). Blocks produced by a command still use the evaluated checks.
 -}
-checkWrittenParagraphStyle :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M ()
-checkWrittenParagraphStyle ctx commandSpan args body =
-  forM_ finding $ \d -> do
-    isBuiltin <- builtinBlockAt ctx
-    let sites lb@(A.Located sp b) = case b of
-          A.Paragraph _ -> [sp]
-          A.Table {} -> [commandSpan]
-          A.BulletList items -> concatMap (concatMap sites) items
-          A.OrderedList items -> concatMap (concatMap sites) items
-          A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
-          A.Fenced _ bs -> concatMap sites bs
-          A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
-          A.Attributed commands target
-            | not (any startsNewScope commands) -> maybe [] sites target
-          _ -> []
-        startsNewScope c = builtinCommand isBuiltin c `elem` map Just ["style", "frame", "note", "endnote"]
-    mapM_ (\sp -> report d {diagSpan = sp}) (nub (concatMap sites (paragraphBlocks (ctxSource ctx) body)))
+checkWrittenStyle :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M ()
+checkWrittenStyle ctx commandSpan args body = do
+  isBuiltin <- builtinBlockAt ctx
+  let blocks = paragraphBlocks (ctxSource ctx) body
+      targetOf = styleTarget isBuiltin
+      sites lb@(A.Located sp b) = case b of
+        A.Paragraph _ -> [sp]
+        A.BulletList items -> concatMap (concatMap sites) items
+        A.OrderedList items -> concatMap (concatMap sites) items
+        A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
+        A.Fenced _ bs -> concatMap sites bs
+        A.BlockCommand _ _ bs | isLangCommand isBuiltin lb -> concatMap sites bs
+        A.Attributed commands target
+          | not (any startsNewScope commands) -> maybe [] sites target
+        _ -> []
+      startsNewScope c = builtinCommand isBuiltin c `elem` map Just ["style", "frame", "note", "endnote"]
+  case blocks of
+    [target] | targetOf target == Just "table" -> mapM_ report (oneTableStyle args >>= tableStyleDiagnostic ctx commandSpan)
+    _ | any (isJust . targetOf) blocks -> pure ()
+    _ -> forM_ finding $ \d -> mapM_ (\sp -> report d {diagSpan = sp}) (nub (concatMap sites blocks))
   where
     finding = do
       name <- paragraphStyleArgument args
@@ -2405,6 +2388,28 @@ paragraphRef r = if r == "body" then Nothing else Just r
 refValues :: StyleRef -> [(Text, LocalValue)]
 refValues r = [(k, case v of StyleWord w -> LocalWord w; StyleString t -> LocalString t) | (k, v) <- Map.toAscList (styleRefKeys r)]
 
+-- | The namespace of a known written target of the built-in @style (root ADR 0542).
+styleTarget :: (Text -> Bool) -> A.Located A.Block -> Maybe Text
+styleTarget isBuiltin target@(A.Located _ node) = case node of
+  A.Table {} -> Just "table"
+  A.Attributed cmds child ->
+    let attribute = maybe False (`elem` attributeCommands) . builtinCommand isBuiltin
+     in case child of
+          Just next | all attribute cmds -> styleTarget isBuiltin next
+          Nothing | end : attrs <- reverse cmds, all attribute attrs -> styleTarget isBuiltin end
+          _ -> Nothing
+  _ -> case builtinCommand isBuiltin target of
+    Just name | name `elem` ["table", "path"] -> Just name
+    _ -> Nothing
+
+hasTableStyle :: EvalContext -> Text -> Bool
+hasTableStyle ctx name = name == "default" || Map.member name (stTableStyles (ctxStyle ctx))
+
+tableStyleDiagnostic :: EvalContext -> SrcSpan -> Text -> Maybe Diagnostic
+tableStyleDiagnostic ctx sp name
+  | hasTableStyle ctx name = Nothing
+  | otherwise = Just (diagnostic "G02318" Error sp ("定義されていない表のスタイルです: " <> name))
+
 {- | The body form of @style (docs/adr ADR 0005): the blocks of the body in
 order, with the paragraph style passed to them (root ADR 0460,
 'evalStyled'). G02046 when the result has neither a paragraph nor a
@@ -2427,28 +2432,14 @@ styleBody ctx sp headerEnd args body
           fmap concat (mapM (evalBlock ctx) body)
         _ -> paragraphStyled
   where
-    styleTarget isBuiltin target@(A.Located _ node) = case node of
-      A.Table {} -> Just "table"
-      A.Attributed cmds child ->
-        let attribute = maybe False (`elem` attributeCommands) . builtinCommand isBuiltin
-         in case child of
-              Just next | all attribute cmds -> styleTarget isBuiltin next
-              Nothing | end : attrs <- reverse cmds, all attribute attrs -> styleTarget isBuiltin end
-              _ -> Nothing
-      _ -> case builtinCommand isBuiltin target of
-        Just name | name `elem` ["table", "path"] -> Just name
-        _ -> Nothing
     tableStyled target = do
       let name = oneTableStyle args
       case name of
         Nothing -> err "G02319" sp "表に当てる @style には表のスタイルの名前を一つ書きます"
-        Just n
-          | n /= "default" && Map.notMember n (stTableStyles (ctxStyle ctx)) ->
-              err "G02318" sp ("定義されていない表のスタイルです: " <> n)
-        _ -> pure ()
+        Just n -> mapM_ report (tableStyleDiagnostic ctx sp n)
       map (applyTableStyle name) <$> evalBlock ctx target
     applyTableStyle (Just name) block'
-      | name == "default" || Map.member name (stTableStyles (ctxStyle ctx)),
+      | hasTableStyle ctx name,
         TableBlock t <- blockBody block' =
           block' {blockBody = TableBlock t {tableStyleName = Just name}}
     applyTableStyle _ block' = block'
@@ -2462,7 +2453,7 @@ styleBody ctx sp headerEnd args body
     paragraphStyled = do
       ref <- styleName ctx sp args
       -- The body is validated before styling can become a successful result.
-      bodyValues body (concat <$> mapM (evalStyled ctx (Passed sp ref)) body) $ \bs -> do
+      bodyValues body (concat <$> mapM (evalStyled ctx (Passed ref)) body) $ \bs -> do
         unless (hasParagraphOrTable bs) $ err "G02046" sp "@style の本体に段落がありません"
         pure bs
 

@@ -345,7 +345,7 @@ space-after = 1
 - [code: verse]：韻文です。[code: line-breaks = "keep"]、[code: space-between = 1]、[code: space-before = 1]、[code: space-after = 1]、[code: indent = "2zw"]、[code: first-line-indent = "-2zw"] です。
 - [code: caption]：図版のキャプションです。[code: indent = "0zw"]、[code: first-line-indent = "0zw"]、[code: end-indent = "0zw"] で、[code: body] の字下げを引き継ぎません。
 - [code: sidenote]：傍注の本文です。[code: caption] と同じく、字下げは 0 です。
-- [code: table]：表のセルです。[code: caption] と同じく、字下げは 0 です。既定では本文と同じ書体と大きさで組みます。表に [code: @style] を付けなかったときに当てます。本文より小さい文字の表にするなら、ここに [code: size] を書きます。
+- [code: table]：表のセルです。[code: caption] と同じく、字下げは 0 です。既定では本文と同じ書体と大きさで組みます。本文より小さい文字の表にするなら、ここに [code: size] を書きます。
 
 [code: table] には、0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書けません。
 書くとエラー（G03006）です。
@@ -354,7 +354,7 @@ space-after = 1
 キャプションと傍注の本文には、[code: caption] と [code: sidenote] の字下げ、[code: space-between]、[code: line-breaks] も適用されます。
 傍注の本文は一つの段落なので、傍注の組版を変えるのは、このうち字下げだけです。
 キャプションには、[code: caption] の [code: number-title-separator] も適用されます。
-表のセルには、[code: @style] で付けた段落スタイルのこれらのキーを当て、字下げなどのほかのキーは当てません。
+表のセルには、段落スタイル [code: table] のこれらのキーを当て、字下げなどのほかのキーは当てません。
 PDF では、表の行がセルの全体を収める最も少ない行を占めるので、小さい文字の表も行の格子を崩しません。
 [code: space-before]、[code: space-after]、[code: align] は、原稿で [code: @style caption] のように付けた段落にだけ適用されます。
 - [code: code]：コードブロックです。[code: font = "code"]、[code: padding = "0.5zw"] です。

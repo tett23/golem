@@ -3851,13 +3851,13 @@ PDF、HTML、EPUB、プレーンテキストで同じ原稿行に番号が付き
 
 #### `@style` の本体
 
-`@style 名前` は本体を受け取るコマンドであり、本体には、どのブロックも置ける（[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)）。
+`@style 名前` は本体を受け取るコマンドであり、対象が表なら表のスタイルを、`@path` なら線のスタイルを引く（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）。
+表やパスをほかのブロックと本体に混ぜると G02013 になる。
 本体の書き方は、ほかの本体を受け取るコマンドと同じである（「続けて書いたブロックコマンドと本体」の節）。
-`@style` は、本体のブロックを書いた順に評価し、次のように段落スタイルを当てる。
+段落スタイルを引くときは、本体のブロックを書いた順に評価し、次のように当てる（[root ADR 0460](adr/0460-let-style-take-any-blocks-as-its-body.md)）。
 
 - 本体の段落と、箇条書き、番号付きの箇条書き、定義リストの中の段落は、段落スタイルを渡して評価する。段落スタイルの行の扱い（`line-breaks = "keep"` など）も、本体の直下の段落と同じく当てる。
 - `@lang` と属性の内側の段落も、段落スタイルを渡して評価する。
-- 本体の表と `@table` の表は、表のセルの段落スタイルとする（「表の属性」の節）。
 - `@printings` の段落と、`.emet` の関数とプラグインのブロックコマンドの結果の段落には、評価の後に段落スタイルを当てる。その段落には、段落スタイルの行の扱いを当てない。
 - 段落と表を持たないブロック（コードブロック、図版、区切りなど）と見出しは、段落スタイルを当てずにそのまま出力する。
 - `@frame` の中の段落と、`@note` と `@endnote` の本文には当てない。
@@ -3894,8 +3894,7 @@ G02045 は使わない。
 
 名前付き引数を書いた `@style` の段落は、名前の段落スタイルを `based-on` に持ち、名前付き引数のキーを持つ、名前の無い段落スタイルで組む。
 その段落の出力は、`@style-def paragraph t based-on=名前` に同じキーを書いて定義した `t` で組んだ段落の出力と等しい。
-本体の形の `@style` の名前付き引数は、本体の段落と表のすべてに当たる。
-表には、名前の段落スタイルと同じく、表のセルの段落スタイルとして当てる（「表の属性」の節）。
+段落スタイルを引く `@style` の名前付き引数は、本体の段落すべてに当たる。
 `line-breaks` を名前付き引数に書けば、段落の行の扱いもその値で決まる。
 
 名前の無い段落スタイルは、名前と、名前付き引数のキーと値の表が等しければ、同じ段落スタイルとする。
@@ -4201,7 +4200,7 @@ EPUB の読書環境が論理的な指定（`border-block-start` など）を読
 - PDF のキャプションと傍注の本文には、ほかに `aki-set`、`line-adjustment`、`stretch-limit`、`shrink-order`、`stretch-order`、`kerning`、`tracking`、`proportional-metrics`、`baseline-shift`、`punctuation-width` を、どの出力でも `regex-styles` を適用する。
 - キャプションと傍注の本文には、段落の組み方として、字下げ（`indent`、`first-line-indent`、`end-indent`）、`space-between`、`line-breaks` も適用する（[ADR 0367](adr/0367-caption-sidenote-paragraphs.md)、[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。PDF の組み方はこの節の後の段落で、HTML と EPUB の CSS はこの節の終わりで定める。
 - 図版、コードブロック、表のキャプションには、どの出力でも `caption` の `number-title-separator` を適用する（「見出しの属性と番号」の節、[Golem ADR 0372](adr/0372-number-title-separator.md)）。`sidenote` と `table` の `number-title-separator` は、どこにも適用しない。`title-format` も同じく、`caption` のものだけを適用する（[root ADR 0463](adr/0463-title-formats-for-numbered-headings-and-captions.md)）。
-- 表のセルには、セルの段落スタイル `table` の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決め、`@style` で字下げを持つ段落スタイルを当てても字下げは適用しない。
+- 表のセルには、セルの段落スタイル `table` の同じ欄を適用し、`line-breaks`、`space-between`、`space-before`、`space-after`、`align`、字下げ、罫線、背景は適用しない（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。セルの揃えは列の揃えで決める。
 
 ただし、`space-before`、`space-after`、`align` は、`@style caption` や `@style sidenote` を付けた原稿の段落には適用される。
 
@@ -4256,7 +4255,7 @@ G07128 は G07025 と違ってレイアウトを止めないので、prod でも
 HTML と EPUB でも、キャプション、傍注、表のセルの書体と大きさを CSS に書く。
 
 - `caption` の `font` と `size` を `figcaption, table > caption` の CSS に、`sidenote` の `font` と `size` を `.sidenote` の CSS に書く。表のキャプションにも `caption` の書体と大きさを当てるのは、PDF でも表のキャプションを `caption` で組むためである（[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。
-- 表のセルの段落スタイルの `font` と `size` は、`table` を `table:not([class]) th, table:not([class]) td` の CSS に、表に当てたほかの段落スタイルを `table.ps-名前 th, table.ps-名前 td` の CSS に書く（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
+- 表のセルの段落スタイルの `font` と `size` は、`table` を `table:not([class]) th, table:not([class]) td` の CSS に、意味論 IR で指定したほかの段落スタイルを `table.ps-名前 th, table.ps-名前 td` の CSS に書く（[docs/adr/0262](adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
 - `sidenote` の `size` がなければ、HTML の傍注は本文の 0.85 倍の大きさにする。`size` が絶対の大きさで `[page.grid]` の `font-size` も絶対の大きさなら、その比を `em` で書き、`[page.grid]` がなければ `pt` で書く。
 
 HTML と EPUB のキャプションと傍注にも、段落の組み方を CSS で当てる（[root ADR 0506](adr/0506-caption-and-sidenote-paragraphs-in-html-and-epub.md)）。
@@ -6843,6 +6842,7 @@ columns = { }
 
 表に当てる `@style` は、表のスタイルの名前を一つ取る（[root ADR 0542](adr/0542-unify-block-styles-by-target-kind.md)）。
 `|` の表と組み込みの `@table` に同じく当てられる。
+原稿で書いた表のセルには、段落スタイル `table` を使う（[root ADR 0573](adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)）。
 
 - 名前が組み込みの `default` でも `[table-styles]` のキーでもなければ、その表ごとに G02318 を出し、`[tables]` の `table-style` で組む。
 - 引数が名前一つでなければ G02319 を出し、`[tables]` の `table-style` で組む。
@@ -6850,6 +6850,9 @@ columns = { }
 
 `golem fmt` は、組み込みの旧 `@table-style` が表一つに付く箇所を `@style` に書き換える。
 同じ表に `@style` もあれば、G02012 を出して整形を中止する。
+旧 `@style` でセルの段落スタイルを選んだ表は、表ごとに書体と大きさを確かめ、共通にする値を `[paragraph-styles.table]` に書く。
+同じ名前で表のスタイルを定義しても、旧指定で決めた書体や大きさは引き継がれない。
+この規則は実装を含む開発版から有効であり、配布版には v1.0.0 で初めて入る。
 
 意味論 IR の表は、欄 `tableStyleName` に表のスタイルの名前を持つ（「意味論 IR」の節）。
 プラグインが返す表は欄を省いてよく、省いた表は `[tables]` の `table-style` で組む。
