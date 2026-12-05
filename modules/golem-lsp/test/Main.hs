@@ -226,9 +226,9 @@ tests =
         withFrameProject styleText src $ \ws -> do
           hover ws "a.gm" tableAt @?= Just "shared :: 表のスタイル"
           hover ws "a.gm" lineAt @?= Just "shared :: 線のスタイル"
-          forM_ [(tableAt, "table-styles.shared", 14), (lineAt, "line-styles.shared", 13)] $ \(at, key, inner) -> do
+          forM_ [(tableAt, "table-styles.shared", 14), (lineAt, "line-styles.shared", 13)] $ \(cursor, key, inner) -> do
             let named = offsetIn styleText key inner
-            map (\l -> locPath l == "style.toml" && locStart l <= named && named < locEnd l) (definition ws "a.gm" at) @?= [True],
+            map (\l -> locPath l == "style.toml" && locStart l <= named && named < locEnd l) (definition ws "a.gm" cursor) @?= [True],
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"
