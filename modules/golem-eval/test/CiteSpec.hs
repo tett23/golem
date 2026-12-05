@@ -9,7 +9,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.Builtin (BuiltinInline (..))
-import Golem.Eval.File.Block (staticCommandDiagnostics)
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Parser (parseAst)

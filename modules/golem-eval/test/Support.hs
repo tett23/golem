@@ -5,6 +5,7 @@ projections of the result.
 module Support
   ( baseCtx,
     evalSource,
+    staticCommandDiagnostics,
     evalResult,
     resultBlocks,
     resultBodies,
@@ -19,10 +20,11 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Doc.IR (Block, BlockBody, blockBody, docBlocks)
-import Golem.Eval.File.Block (evalFile)
+import Golem.Eval.File.Block (evalFile, prepareFileEvaluation)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), VarImports (..), noPlugins)
 import Golem.Eval.Functions (FunctionNamespace (..), Params (..), noFunctions)
 import Golem.Parser (parseAst)
+import Golem.Parser.AST (File)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Local (noLocalStyles)
@@ -71,6 +73,10 @@ layoutFixtures =
   where
     frame name = "[frames." <> name <> "]\nx = \"0pt\"\ny = \"0pt\"\nwidth = \"36pt\"\nheight = \"24pt\"\n"
     separator name = "[separators." <> name <> "]\nkind = \"blank\"\nlines = 1\n"
+
+-- | Inspect the source findings before running the evaluation continuation.
+staticCommandDiagnostics :: EvalContext -> File -> [Diagnostic]
+staticCommandDiagnostics ctx file = fst (prepareFileEvaluation ctx file)
 
 {- | Parses the source as file 1 and evaluates it in the context: the
 diagnostics of the parser followed by those of the evaluator, and the

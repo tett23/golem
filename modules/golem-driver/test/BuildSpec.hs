@@ -271,9 +271,9 @@ styleFileTests =
     testCase "the PDF stops with G08002 on style.toml before the fonts are loaded" $ withStyleProject missingStyle [] $ \tmp -> do
       calls <- newIORef (0 :: Int)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = countingFonts calls}
-      codeSeverities r @?= [(DiagnosticCode "G08002", Error)]
+      codeSeverities r @?= [(DiagnosticCode "G08002", Error), (DiagnosticCode "G08008", Notice)]
       e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
-      map (spanFile . diagSpan) (brDiagnostics r) @?= [evStyleFile e]
+      map (spanFile . diagSpan) (brDiagnostics r) @?= replicate 2 (evStyleFile e)
       doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
       readIORef calls >>= (@?= 0),
     testCase "plain text does not look at the files" $ withStyleProject missingStyle [] $ \tmp -> do
@@ -299,13 +299,13 @@ styleFileTests =
       let style = horizontalStyle <> fakeBody <> "ja-license = \"fonts/OFL.txt\"\n\n[color]\nintent = \"icc/none.icc\"\n"
       withStyleProject style (("fonts/OFL.txt", "OFL") : fakeFontFiles) $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
-        codeSeverities r @?= [(DiagnosticCode "G08006", Error)]
+        codeSeverities r @?= [(DiagnosticCode "G08006", Error), (DiagnosticCode "G08008", Notice)]
         doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
         h <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         codeSeverities h @?= [],
     testCase "check reports the files of every target and writes nothing" $ withStyleProject missingStyle [] $ \tmp -> do
       r <- build (defaultOptions tmp) {optTargets = Just allTargets, optCheckOnly = True}
-      sort (map diagCode (brDiagnostics r)) @?= [DiagnosticCode "G03010", DiagnosticCode "G08002"]
+      codeSeverities r @?= [(DiagnosticCode "G03010", Warning), (DiagnosticCode "G08002", Error), (DiagnosticCode "G08008", Notice)]
       doesDirectoryExist (tmp </> "build") >>= assertBool "no build" . not,
     testCase "one path named by two roles is reported once for HTML and EPUB" $ do
       let style = missingStyle <> "\n[fonts.mono]\nlatin = \"fonts/missing.otf\"\n"
@@ -323,7 +323,7 @@ unicodeFontFileTests =
       withStyleProject (styleWith "fonts/missing.otf") files $ \tmp -> do
         forM_ [(t, check) | t <- [TargetPdf, TargetPdfScreen], check <- [False, True]] $ \(t, check) -> do
           r <- build (defaultOptions tmp) {optTargets = Just [t], optCheckOnly = check, optFonts = fakeProvider}
-          codeSeverities r @?= [(DiagnosticCode "G08002", Error)]
+          codeSeverities r @?= [(DiagnosticCode "G08002", Error), (DiagnosticCode "G08008", Notice)]
           brWritten r @?= []
         web <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub, TargetText], optFonts = fakeProvider}
         codeSeverities web @?= []

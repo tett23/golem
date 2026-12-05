@@ -4,7 +4,7 @@ Like the forms of @import (root ADR 0451), these rewrites change the AST
 and come before the rules. The original spelling is kept inside comments
 and where the file or project overrides the command.
 -}
-module Golem.Fmt.RubyNotation (rubyNotation) where
+module Golem.Fmt.RubyNotation (importedNames, rubyNotation) where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS

@@ -20,6 +20,7 @@ module Golem.Assemble
     ChannelEntry (..),
     ListAt,
     assemble,
+    droppedBlankLines,
     citeNumber,
     tocWithinDepth,
     bibliographyAt,

@@ -58,6 +58,8 @@ CI で PDF だけが要るなら、[code: --target pdf] を明示する。[note:
 
 [code: golem check] は出力を作らず、構文、評価、文書構造（S1）までを検査する。[index reading="golem check": golem check]
 マニフェストの [code: \[targets.*\]] によらず四つのターゲットを検査するので、四つのターゲットが使う [code: style.toml] のファイルの存在も確かめ、版面の誤り（G07001）、トンボと塗り足しの誤り（G07002）、段落スタイルの字下げの誤り（G07025）、本文のフォントの欠け（G08007）も報告する。
+本の順とターゲットから確定する条件も、各原稿の静的パスに続けて検査する。
+例えば PDF/UA の見出しの段の飛び（G07103）や、PDF のコード用書体の役割の欠け（G08008）は、原稿から確定すれば [code: golem check] で報告する。
 行分割と改ページ（S2）はしないので、ページに収まらないことによる誤りは [code: golem build] でしか見つからない。
 
 [code: golem preflight] は、[code: golem build --target pdf --profile prod] と同じ手順で PDF を組み、ファイルに書かずに、組んだ結果を検査する。[index reading="golem preflight": golem preflight][note: [style url: https://github.com/tett23/golem/blob/main/docs/golem-cli/adr/0006-preflight.md]（golem-cli ADR 0006「golem preflight」）]

@@ -283,6 +283,142 @@ noticeTests =
         assertBool (show (codesOf (nDiagnostics loud))) (length (nDiagnostics loud) > 1)
         drop (length (nDiagnostics loud) - 1) (codesOf (nDiagnostics loud)) @?= ["G07047"]
         [diagSeverity d | d <- nDiagnostics loud, diagSeverity d /= Info] @?= replicate (length (nDiagnostics loud) - 1) Notice,
+      testCase "root ADR 0546 I1, I3: check reports a definite heading jump once and only for PDF/UA" $ do
+        let files =
+              [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
+                ("style.toml", withBodyFont horizontalStyle),
+                ("a.gm", "# One\n\n### Three\n")
+              ]
+                <> fakeFontFiles
+            result target = buildNotified files (\opts -> opts {optCheckOnly = True, optTargets = Just [target]})
+        pdf <- result TargetPdf
+        html <- result TargetHtml
+        mixed <- buildNotified files (\opts -> opts {optTargets = Just [TargetPdf, TargetHtml]})
+        let jumps = filter ((== DiagnosticCode "G07103") . diagCode) . nDiagnostics
+        map diagSeverity (jumps pdf) @?= [Error]
+        jumps html @?= []
+        jumps mixed @?= jumps pdf
+        assertBool "HTML is still written" (any (isSuffixOf ".html" . fst) (nOutputs mixed)),
+      testCase "root ADR 0546 I1, I3: check reports the missing code font only for PDF" $ do
+        let files = noticeProject "" "```\ntext\n```\n"
+            result target = buildNotified files (\opts -> opts {optCheckOnly = True, optTargets = Just [target]})
+        pdf <- result TargetPdf
+        html <- result TargetHtml
+        built <- buildNotified files id
+        silenced <- buildNotified files (\opts -> opts {optCheckOnly = True, optNoNotices = True, optTargets = Just [TargetPdf]})
+        let fonts = filter ((== DiagnosticCode "G08008") . diagCode) . nDiagnostics
+        map diagSeverity (fonts pdf) @?= [Notice]
+        fonts html @?= []
+        fonts built @?= fonts pdf
+        fonts silenced @?= [],
+      testCase "root ADR 0546 I1, I3: adjacent blank-line runs span manuscript boundaries" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", "First.\n\n@blank-line 15\n"),
+                ("b.gm", "@blank-line 15\n\nSecond.\n")
+              ]
+        built <- buildNotified files id
+        let spaces = [diagSpan d | d <- nDiagnostics built, diagCode d == DiagnosticCode "G04011"]
+        length spaces @?= 2
+        length (nub (map spanFile spaces)) @?= 2,
+      testCase "root ADR 0546 I1: a syntax error in a later chapter leaves a delimited blank-line run known" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm", "c.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", "First.\n\n@blank-line 15\n"),
+                ("b.gm", "@blank-line 15\n\nSecond.\n"),
+                ("c.gm", "[=]\n")
+              ]
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let spaces = [(diagSeverity d, diagSpan d) | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
+        map fst spaces @?= [Notice, Notice]
+        length (nub (map (spanFile . snd) spaces)) @?= 2,
+      testCase "root ADR 0546 I1: grouped page controls keep one reported blank-line run" $ do
+        let before = "First.\n\n"
+            files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", before <> "@blank-line 15.0\n@need-lines 1\n@blank-line 15\n\nLast.\n"),
+                ("b.gm", "[=]\n")
+              ]
+        n <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let findings = filter ((== DiagnosticCode "G04011") . diagCode) (nDiagnostics n)
+        map (spanStart . diagSpan) findings @?= [BS.length before],
+      testCase "root ADR 0546 I1: a blank separator at the end does not delimit a long run" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle),
+                ("a.gm", "First.\n\n@blank-line 100\n\n---\n")
+              ]
+        n <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        filter (`elem` ["G04009", "G04011"]) (codesOf (nDiagnostics n)) @?= ["G04009", "G04009"],
+      testCase "root ADR 0546 I1, I3: the first directly written note identifies the warning" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
+                ("a.gm", "First.\n"),
+                ("b.gm", "Second[note: first] and[note: second].\n")
+              ]
+        built <- buildNotified files id
+        let sites = [diagSpan d | d <- nDiagnostics built, diagCode d == DiagnosticCode "G03259"]
+        map spanStart sites @?= [6],
+      testCase "root ADR 0546 I1: the first direct note survives an independent syntax error" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm", "b.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
+                ("a.gm", "First[note: directly written].\n"),
+                ("b.gm", "[=]\n")
+              ]
+        n <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let warnings = filter ((== DiagnosticCode "G03259") . diagCode) (nDiagnostics n)
+        map (\d -> (diagSeverity d, spanStart (diagSpan d))) warnings @?= [(Warning, 5)],
+      testCase "root ADR 0546 I2, I3: a generated note can be the first note in a book" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"], tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
+                ("a.gm", "@import f.emet * as f\n\nFirst[f.mark] and[note: written].\n"),
+                ("f.emet", "pub inline mark :: Inlines\nmark = Inline.note (Inline.text \"generated\")\n")
+              ]
+        n <- buildNotified files id
+        let warnings = filter ((== DiagnosticCode "G03259") . diagCode) (nDiagnostics n)
+        map (\d -> (diagSeverity d, spanStart (diagSpan d))) warnings @?= [(Warning, BS.length "@import f.emet * as f\n\nFirst")],
+      testCase "root ADR 0546 I2, I3: a generated block defers the heading check to PDF layout" $ do
+        let files =
+              [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
+                ("style.toml", withBodyFont horizontalStyle),
+                ("a.gm", "@import f.emet * as f\n\n# One\n\n@f.middle\n\n### Three\n"),
+                ("f.emet", "pub block middle :: Blocks\nmiddle = Block.paragraph (Inline.text \"second\")\n")
+              ]
+                <> fakeFontFiles
+            jumps = filter (== "G07103") . codesOf . nDiagnostics
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        built <- buildNotified files id
+        jumps checked @?= []
+        jumps built @?= ["G07103"],
+      testCase "root ADR 0546 I2, I3: a generated separator can extend a written blank-line run" $ do
+        let files =
+              [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
+                ("style.toml", horizontalStyle <> "\n[separators.default]\nfunction = \"f.emet\"\ncommand = \"gap\"\n"),
+                ("a.gm", "First.\n\n@blank-line 15\n\n---\n\nLast.\n"),
+                ("f.emet", "pub block gap :: Blocks\ngap = [Block.BlankLines 15]\n")
+              ]
+        checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
+        let spaces = [diagSpan d | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
+        map spanStart spaces @?= [BS.length "First.\n\n", BS.length "First.\n\n@blank-line 15\n\n"],
+      testCase "root ADR 0546 I2, I3: generated code uses the PDF diagnostic and direct code reaches preflight" $ do
+        let generated =
+              noticeProject "" "@import f.emet * as f\n\nCode: [f.snippet]\n"
+                <> [("f.emet", "pub inline snippet :: Inlines\nsnippet = Inline.style \"code\" (Inline.text \"text\")\n")]
+            codes = filter (== "G08008") . codesOf
+        checked <- buildNotified generated (\opts -> opts {optCheckOnly = True})
+        built <- buildNotified generated id
+        codes (nDiagnostics checked) @?= []
+        codes (nDiagnostics built) @?= ["G08008"]
+        withSystemTempDirectory "golem-book-code-font" $ \tmp -> do
+          writeFiles tmp (noticeProject "" "```\ntext\n```\n")
+          preflightResult <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
+          codes (prDiagnostics preflightResult) @?= ["G08008"],
       testCase "root ADR 0514 I1, I4: golem check reports an unknown command in a rejected slot" $ do
         n <- buildNotified (noticeProject "" "[cite key: [unknown]]\n") (\opts -> opts {optCheckOnly = True, optNoNotices = True})
         codesOf (nDiagnostics n) @?= ["G02022", "G02038"],

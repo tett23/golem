@@ -405,9 +405,14 @@ PDF では空白とタブ（幅は空白 2 字分）を残し、長い行は折�
 色分け、強調と差分の背景、折り返した印、改ページの続きの表示は `style.toml` の `[code]` と `[code.colors]` で、枠は `[paragraph-styles.code]` の `border` で指定する（[golem-driver ADR 0023](./docs/golem-driver/adr/0023-code-block-book-features.md)）。
 
 CSV や TSV の表は `@table data/sizes.csv` のように書き、ファイルのパスを最初の位置引数に置く（[ADR 0343](docs/adr/0343-revise-retire-table-src.md)）。
-表には `@caption` でキャプションを付けて表番号（既定 `表{chapter}-{n}`）を振り、`@column-widths 8zw auto` で列の幅を、`@style` でセルの段落スタイル（既定は組み込みの `table`）を指定できる。
+表には `@caption` でキャプションを付けて表番号（既定 `表{chapter}-{n}`）を振り、`@column-widths 8zw auto` で列の幅を指定できる。
 キャプションを表の上と下のどちらに置くかは `[tables]` の `caption-position` で決める（[docs/adr/0262](./docs/adr/0262-table-numbers-captions-column-widths-and-cell-styles.md)）。
-表の罫は、`style.toml` の `[table-styles.名前]` に定義した表のスタイルで、表の上下と左右の縁、見出しの下、本体の行のあいだ、列のあいだ（縦の罫）ごとに選べ、`@table-style 名前` か `[tables]` の `table-style` で表に当てる（[root ADR 0526](./docs/adr/0526-table-styles-with-vertical-rules.md)）。
+表の罫は、`style.toml` の `[table-styles.名前]` に定義した表のスタイルで、表の上下と左右の縁、見出しの下、本体の行のあいだ、列のあいだ（縦の罫）ごとに選べ、`@style 名前` か `[tables]` の `table-style` で表に当てる（[root ADR 0526](./docs/adr/0526-table-styles-with-vertical-rules.md)）。
+
+旧 `@table-style` からの移行には `golem fmt 原稿.gm` を使う。
+同じ表に旧指定と新指定を書いた箇所は、使う罫の指定を確認して一つにする。
+旧 `@style` でセルの段落スタイルを指定した表は、書体や大きさを一つずつ確認し、全表で共通にする値を `[paragraph-styles.table]` に書く。
+この切り替えは実装を含む開発版から有効で、配布版には v1.0.0 で初めて入る。 [root ADR 0573](./docs/adr/0573-switch-style-and-index-syntax-on-main-before-v1.md)
 
 ### 注、索引、リンク
 
@@ -503,6 +508,7 @@ diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagn
 関数を書く言語 Emet のコードは `E` で始まる（[docs/adr/0160](./docs/adr/0160-emet-function-language-core.md)）。
 
 組み込み、Emet、プラグインのコマンド名は、評価の前に検査する。外側のコマンドに誤りがある場合も、中に書いたコマンドの名前を確認する。
+選んだターゲットで、評価前に確定する見出しや注、行アキ、コードの書体も検査する。
 
 組み込みと Emet のコマンドでは、引数の数や散文スロット、本体の有無のうち、原稿から決まるものを評価の前に検査する。
 引数の展開で個数が決まるときは、展開後の評価で検査する。 [root ADR 0515](./docs/adr/0515-command-signature-table-and-static-arity-checks.md)
@@ -526,6 +532,7 @@ diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagn
 意味論 IR に入る数が、原稿に直接書いた値だけで範囲を超えると分かる場合も、評価の前に検査する。
 原稿に直接書いたフレーム名と区切りスタイル名も、評価の前に `style.toml` と照合する。
 段落スタイル名とチャネル名を直接書いた場合も、評価の前に定義と照合する。
+変数名、名前空間、取り込む名前の予約語と、ファイルの冒頭にない設定も、評価の前に検査する。 [root ADR 0519](./docs/adr/0519-static-checks-of-declarations-and-imports.md)
 
 終了コードは、成功が 0、エラーの diagnostic があれば 1、使い方の誤りが 2 である。
 
