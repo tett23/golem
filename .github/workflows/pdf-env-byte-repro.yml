@@ -48,3 +48,25 @@ jobs:
               sha256sum "$before"/*.pdf "$GOLEM_ENV_RETAIN/base/build/pdf"/*.pdf "$GOLEM_ENV_RETAIN/$change/build/pdf"/*.pdf
             done
           done
+          for input in haru-to-shura ushiyama-hotel; do
+            export_dir="$RUNNER_TEMP/pdf-comparison/$input"
+            old_dir="$RUNNER_TEMP/baseline-pdf/pdf-env-$input/locale-eucjp"
+            new_dir="$RUNNER_TEMP/main-pdf/$input/locale-eucjp"
+            mkdir -p "$export_dir"
+            cp "$old_dir/base/build/pdf"/*.pdf "$export_dir/before-c-utf8.pdf"
+            cp "$old_dir/locale-eucjp/build/pdf"/*.pdf "$export_dir/before-ja-jp-eucjp.pdf"
+            cp "$new_dir/base/build/pdf"/*.pdf "$export_dir/after-c-utf8.pdf"
+            cp "$new_dir/locale-eucjp/build/pdf"/*.pdf "$export_dir/after-ja-jp-eucjp.pdf"
+            cmp "$export_dir/before-c-utf8.pdf" "$export_dir/after-ja-jp-eucjp.pdf"
+            if cmp -s "$export_dir/before-ja-jp-eucjp.pdf" "$export_dir/after-ja-jp-eucjp.pdf"; then
+              echo "Expected the original Japanese-locale output to differ: $input" >&2
+              exit 1
+            fi
+            sha256sum "$export_dir"/*.pdf
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compared-pdfs
+          path: ${{ runner.temp }}/pdf-comparison
+          if-no-files-found: error
+          retention-days: 7
