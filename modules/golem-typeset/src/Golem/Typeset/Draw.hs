@@ -1751,15 +1751,14 @@ drawLineAt env (x0, y0) sl =
                     | otherwise = runAtU env (whoBefore i) small vertical rotated 0 pt m
                in (Nothing, ([(Nothing, [P.Saved (colour : fst r)])], snd r))
         _ -> (Nothing, ([], []))
-      -- the default wrap mark at the end of the line, a shape of no glyph (golem-layout ADR 0042)
-      shapedMark j =
-        j == lastIx && case drop j placed of
-          (Penalty hw _ (WrapMark m), _) : _ -> hw > 0 && m == shapedWrapMark
-          _ -> False
-      {- by the glyphs used, not the marks: the marks need the ToUnicode
-      entries of every page (golem-driver ADR 0030); the shape of the
-      default wrap mark uses none, and is drawn (golem-layout ADR 0042) -}
-      parts = [r | (j, r) <- zip [0 :: Int ..] (zipWith (curry boxRun) [0 ..] placed), not (null (snd (snd r))) || shapedMark j]
+      -- The default wrap shape and the concealment rectangle draw without glyphs.
+      hasShapeMark j = \case
+        Box _ c -> boxKind c == KindHide
+        Penalty hw _ (WrapMark m) -> j == lastIx && hw > 0 && m == shapedWrapMark
+        _ -> False
+      {- By the glyphs used, not the marks: the marks need the ToUnicode
+      entries of every page (golem-driver ADR 0030). -}
+      parts = [r | (j, p) <- zip [0 :: Int ..] placed, let r = boxRun (j, p), not (null (snd (snd r))) || hasShapeMark j (fst p)]
       -- each piece of a box with its leaf and swatch, in order
       pieces = [(lf, col, ms) | (col, (ps, _)) <- parts, (lf, ms) <- ps, not (null ms)]
       -- boxes of the same swatch in a row share one saved colour, inside the content of their leaf
