@@ -1,0 +1,15 @@
+@import fn/xsampa.emet * as x
+
+# X-SAMPA → IPA
+
+上付きの補助記号は [x.ipa a~]、下付きの補助記号は [x.ipa t_d] と [= x.convert("n=")] になります。
+
+上下の補助記号を重ねる例は [= x.convert("a_k~ n_d= a_t~ a_0_\"")] です。
+
+右上に小さな字が付く例は [= x.convert("k_h k_w n_j d_G d_?\\")] です。
+
+タイバーの例は [= x.convert("t_S d_Z g_b")] です。tS と t-S はそれぞれ [x.ipa tS] と [x.ipa t-S] になります。
+
+強勢と長さの例は [= x.convert("\"k_h{~t_S %a:\\")]、声調の例は [= x.convert("a<T><M><B> a_B_L")] です。
+
+長い記号から先に照合するので、[= x.convert("|\\|\\ J\\_< r\\")] と変換できます。
