@@ -52,6 +52,19 @@ genericFontsTests =
             assertBool "the source has an error" (any isError (brDiagnostics r))
             assertBool "no private diagnostic excerpt" (not ("PRIVATE_" `T.isInfixOf` renderHuman (brSources r) (brDiagnostics r)))
             brWritten r @?= [],
+    testCase "root ADR 0589 I1, I2: a glyph-free inline rectangle is drawn and its width ignores the private slot" $ do
+      let pdfOf secret = do
+            (errs, binary) <- buildMini fakeProvider False (horizontal30 "") ("Before [hide width=6zw: " <> secret <> "] after.\n") []
+            errs @?= []
+            case binary of
+              Just pdf -> pure pdf
+              Nothing -> assertFailure "expected a PDF" >> fail "expected a PDF"
+      first <- pdfOf "PRIVATE_SHORT"
+      second <- pdfOf "PRIVATE_LONG_WITH_MANY_MORE_CHARACTERS"
+      first @?= second
+      content <- BS.concat <$> pageContents first
+      assertBool "fixed 60pt by 10pt rectangle" (" 60 10 re f" `BS.isInfixOf` content)
+      assertBool "only surrounding text is extractable" (not ("PRIVATE" `T.isInfixOf` T.concat (pdfLeafRuns first))),
     testCase "root ADR 0589 I3, I5, A2: intersecting clusters disappear and a rejected rebuild preserves the PDF" $
       withProjectOf miniManifest (horizontal30 "") [] $ \tmp -> do
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
