@@ -1,6 +1,6 @@
 # ADR 0592: 単体の Golem ビルドで ktav のフォント許可を使う
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
