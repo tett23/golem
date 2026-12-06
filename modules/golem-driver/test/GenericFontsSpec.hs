@@ -56,7 +56,7 @@ genericFontsTests =
       withProjectOf miniManifest (horizontal30 "") [] $ \tmp -> do
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
             source = "Public above.\n\nGEOMETRICSECRET\n\nPublic below.\n\n"
-        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=1 x=18mm y=24mm width=60mm height=1mm\n")
+        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=1 x=18mm y=24mm width=72mm height=1mm\n")
         ok <- build opts
         filter isError (brDiagnostics ok) @?= []
         pdfPath <- case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten ok) of
@@ -66,7 +66,7 @@ genericFontsTests =
         let extracted = T.concat (pdfLeafRuns previous)
         assertBool "the intersecting clusters and their extraction are gone" (not ("GEOMETRICSECRET" `T.isInfixOf` extracted))
         assertBool "the other lines retain their text" ("Public above." `T.isInfixOf` extracted && "Public below." `T.isInfixOf` extracted)
-        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=999 x=18mm y=24mm width=60mm height=1mm\n")
+        BS.writeFile (tmp </> "a.gm") (source <> "@hide page=999 x=18mm y=24mm width=72mm height=1mm\n")
         forM_ [True, False] $ \checkOnly -> do
           stopped <- build opts {optCheckOnly = checkOnly, optProfile = Prod}
           map diagCode (filter isError (brDiagnostics stopped)) @?= [DiagnosticCode "G07166"]
@@ -74,10 +74,11 @@ genericFontsTests =
         BS.readFile pdfPath >>= (@?= previous),
     testCase "root ADR 0589 I4, I5, A3: changing the filename does not hide a shared imported asset" $ do
       picture <- BS.readFile "../../examples/driver/figures/images/chart.pdf"
-      let style = horizontal30 ""
-          source = "@figure \"first.pdf\" width=18pt alt=CONCEALED_ALT\n\n@page-break\n\n"
+      thumbnail <- BS.readFile "../../examples/driver/figures/images/trns-rgb.png"
+      let style = horizontal30 "\n[figures]\nnumber = \"Figure {n}\"\n"
+          source = "@figure \"first.pdf\" width=18pt web=thumbnail.png alt=CONCEALED_ALT\n\n@page-break\n\n"
           rect = "\n\n@hide page=1 x=18mm y=18mm width=20mm height=20mm\n"
-      withProjectOf miniManifest style [("first.pdf", picture), ("copy.pdf", picture)] $ \tmp -> do
+      withProjectOf miniManifest style [("first.pdf", picture), ("copy.pdf", picture), ("thumbnail.png", thumbnail)] $ \tmp -> do
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
         BS.writeFile (tmp </> "a.gm") (source <> "Public." <> rect)
         ok <- build opts
@@ -86,7 +87,7 @@ genericFontsTests =
           pdf <- BS.readFile path
           assertBool "the removed Form is not allocated" (not ("/Subtype /Form" `BS.isInfixOf` pdf))
           assertBool "the removed alt is gone" (not ("CONCEALED_ALT" `BS.isInfixOf` pdf))
-        BS.writeFile (tmp </> "a.gm") (source <> "@figure \"copy.pdf\" width=18pt alt=PUBLIC_ALT" <> rect)
+        BS.writeFile (tmp </> "a.gm") (source <> "@figure \"copy.pdf\" width=18pt web=thumbnail.png alt=PUBLIC_ALT" <> rect)
         forM_ [True, False] $ \checkOnly -> do
           stopped <- build opts {optCheckOnly = checkOnly}
           map diagCode (filter isError (brDiagnostics stopped)) @?= [DiagnosticCode "G07166"]

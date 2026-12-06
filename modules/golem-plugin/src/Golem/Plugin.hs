@@ -772,6 +772,7 @@ inlineSpans = \case
   Aki s _ -> [s]
   Kern s _ -> [s]
   Fill s -> [s]
+  HideInline s _ -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
