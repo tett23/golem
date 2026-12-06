@@ -818,18 +818,20 @@ drawingHandlers = Handlers (const Nothing)
 drawingManifest :: [ChapterEntry] -> Manifest
 drawingManifest chapters =
   Manifest
-    (Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [])
-    chapters
-    (Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric)
-    Map.empty
-    []
-    []
-    defaultSourceSettings
-    True
-    Set.empty
-    Set.empty
-    Nothing
-    Map.empty
+    { manifestMetadata = Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [],
+      manifestChapters = chapters,
+      manifestTargets = Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric,
+      manifestCheckFontLicenses = False,
+      manifestPlugins = Map.empty,
+      manifestFilters = [],
+      manifestBibliography = [],
+      manifestSource = defaultSourceSettings,
+      manifestParagraphSeparatorWritten = True,
+      manifestSilencedNotices = Set.empty,
+      manifestSilencedInfo = Set.empty,
+      manifestRequiredFiles = Nothing,
+      manifestVars = Map.empty
+    }
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =

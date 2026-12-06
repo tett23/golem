@@ -6,16 +6,19 @@ module GenericFontsSpec (genericFontsTests) where
 
 import Codec.Archive.Zip (eRelativePath, findEntryByPath, fromEntry, toArchive, zEntries)
 import Control.Applicative ((<|>))
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.List (isPrefixOf, sort)
+import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (isPrefixOf, nub, sort)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Driver
+import Golem.Pdf qualified as PDF
+import Golem.Project.Files (Files (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Support
@@ -145,11 +148,94 @@ genericFontsTests =
         assertBool (show f) (a == b)
   ]
     <> familyTests
+    <> approvalTests
     <> embeddingTests
+
+approvalTests :: [TestTree]
+approvalTests =
+  [ testCase "root ADR 0591 I1: generic outputs send an empty plan" $
+      withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp ->
+        withSystemTempDirectory "golem-font-stage" $ \stage -> do
+          let verify targets fonts = do
+                targets @?= [TargetHtml, TargetEpub]
+                fonts @?= []
+                pure True
+          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          filter isError (brDiagnostics r) @?= []
+          assertNoFonts stage,
+    testCase "root ADR 0591 I1, I3: whole-file Web bundling names every collection face"
+      $ withProjectOf
+        (manifestOf (targetsWith (Just "embed")))
+        (horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/collection.ttc\"\nlatin-license = \"fonts/OFL.txt\"\n")
+        [("fonts/collection.ttc", collectionHeader)]
+      $ \tmp ->
+        withSystemTempDirectory "golem-font-stage" $ \stage -> do
+          BS.writeFile (tmp </> "a.gm") "Hello fonts.\n"
+          let verify _ fonts = do
+                let identities = [(pfTarget f, pfPath f, pfFace f) | f <- fonts]
+                identities @?= [(target, "fonts/collection.ttc", face) | target <- ["epub", "html"], face <- [0, 1]]
+                length (nub (map pfSha256 fonts)) @?= 1
+                pure True
+          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+          filter isError (brDiagnostics r) @?= []
+          BS.readFile (stage </> "build/html/fonts/collection.ttc") >>= (@?= collectionHeader),
+    testCase "root ADR 0591 I1, I3: the PDF plan distinguishes a subset from a whole program" $
+      forM_ [False, True] $ \whole ->
+        withProjectOf (manifestOf "[targets.pdf]\n") (horizontalStyle <> fakeBody) fakeFontFiles $ \tmp ->
+          withSystemTempDirectory "golem-font-stage" $ \stage -> do
+            let provider = FontProvider $ \files _ _ _ -> do
+                  input <- filesRead files "fonts/b.otf"
+                  let embed ix vertical glyphs = do
+                        result <- lfEmbed fakeFonts ix vertical glyphs
+                        pure $
+                          if whole
+                            then fmap (\(f, _) -> (f {PDF.fontProgram = PDF.TrueTypeProgram input}, True)) result
+                            else result
+                  pure (Right fakeFonts {lfEmbed = embed})
+                expected = if whole then "pdf-whole" else "pdf-subset"
+                verify _ fonts = do
+                  nub [(pfTarget f, pfPath f, pfFace f, pfUse f) | f <- fonts] @?= [("pdf", "fonts/b.otf", 0, expected)]
+                  pure True
+                opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = provider}
+            r <- buildWithFontApproval stage verify opts
+            filter isError (brDiagnostics r) @?= [],
+    testCase "root ADR 0591 I3, I4: a font or license changed after approval is not published" $
+      forM_ ["fonts/b.otf", "fonts/OFL.txt"] $ \path ->
+        withFontProject (Just "embed") Nothing Nothing fakeFontFiles $ \tmp ->
+          withSystemTempDirectory "golem-font-stage" $ \stage -> do
+            accepted <- newIORef False
+            let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+                disk = optFiles opts
+                readThenReplace file = do
+                  before <- filesRead disk file
+                  replace <- readIORef accepted
+                  when (replace && file == path) $ do
+                    BS.writeFile (tmp </> file) "new bytes"
+                    writeIORef accepted False
+                  pure before
+                approve _ _ = writeIORef accepted True >> pure True
+            r <- buildWithFontApproval stage approve opts {optFiles = disk {filesRead = readThenReplace}}
+            map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08126"]
+            brWritten r @?= []
+            listDirectory stage >>= (@?= [])
+  ]
+  where
+    -- The Web writer copies the collection as a whole. This minimal collection
+    -- directory is enough for that test and needs no shaping backend.
+    collectionHeader = "ttcf" <> BS.pack [0, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0, 0]
 
 embeddingTests :: [TestTree]
 embeddingTests =
-  [ testCase "root ADR 0587 I1, I3, A1: PDF retains its face and each Web target embeds the permitted face" $
+  [ testCase "root ADR 0591 I1, A1: the approved plan names each target's actual fallback" $
+      withEmbeddingProject rules $ \tmp ->
+        withSystemTempDirectory "golem-font-stage" $ \stage -> do
+          let verify _ fonts = do
+                sort (nub [(pfTarget f, pfPath f, pfUse f) | f <- fonts])
+                  @?= [("epub", "fonts/ebook.otf", "epub-bundle"), ("html", "fonts/web.otf", "html-bundle"), ("pdf", "fonts/print.ttf", "pdf-subset")]
+                pure True
+          r <- buildWithFontApproval stage verify (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
+          filter isError (brDiagnostics r) @?= [],
+    testCase "root ADR 0587 I1, I3, A1: PDF retains its face and each Web target embeds the permitted face" $
       withEmbeddingProject rules $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub]}
         map diagCode (filter isError (brDiagnostics r)) @?= []
@@ -260,8 +346,30 @@ embeddingTests =
     webInstanceRules =
       "\n[fonts.body]\nja = \"fonts/print.ttf\"\nlatin = \"fonts/print.ttf\"\ninstance = \"Bold\"\n"
         <> T.concat
-          [ "\n[fonts.body." <> side <> "-embedding]\nallow = [\"pdf\"]\n[fonts.body." <> side <> "-embedding.fallback]\nhtml = [\"" <> side <> "-face\"]\nepub = [\"" <> side <> "-face\"]\n"
-              <> "\n[fonts." <> side <> "-face]\n" <> side <> " = \"fonts/" <> side <> ".ttf\"\n" <> side <> "-license = \"fonts/OFL.txt\"\naxes = { wght = " <> weight <> " }\n[fonts." <> side <> "-face." <> side <> "-embedding]\nallow = [\"html\", \"epub\"]\n"
+          [ "\n[fonts.body."
+              <> side
+              <> "-embedding]\nallow = [\"pdf\"]\n[fonts.body."
+              <> side
+              <> "-embedding.fallback]\nhtml = [\""
+              <> side
+              <> "-face\"]\nepub = [\""
+              <> side
+              <> "-face\"]\n"
+              <> "\n[fonts."
+              <> side
+              <> "-face]\n"
+              <> side
+              <> " = \"fonts/"
+              <> side
+              <> ".ttf\"\n"
+              <> side
+              <> "-license = \"fonts/OFL.txt\"\naxes = { wght = "
+              <> weight
+              <> " }\n[fonts."
+              <> side
+              <> "-face."
+              <> side
+              <> "-embedding]\nallow = [\"html\", \"epub\"]\n"
           | (side, weight) <- [("ja", "580"), ("latin", "720")]
           ]
     withEmbeddingProject style action = do

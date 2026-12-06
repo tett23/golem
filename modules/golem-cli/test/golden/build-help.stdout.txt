@@ -1,6 +1,7 @@
 使い方: golem build [--target html|epub|text|pdf|pdf-screen] [--profile dev|prod]
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
-                    [--format human|json]
+                    [--format human|json] [--font-approval] [--staging-dir DIR]
+                    [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
 
   出力を build/ に書く
 
@@ -13,4 +14,9 @@
   --no-notices             お知らせを表示しない
   -v,--verbose             情報（info）の diagnostic も表示する
   --format human|json      診断の出力形式（既定は human）
+  --font-approval          フォント計画への外部からの許可を待つ
+  --staging-dir DIR        フォントの許可を受けた成果物の作業先
+  --check-font-licenses    出力するフォントの許諾を ktav で確認する
+  --ktav PATH              許諾確認に使う ktav の実行ファイル
+  --ktav-state-dir DIR     ktav のカタログと取り込み済みフォントの状態ディレクトリ
   -h,--help                このヘルプを表示する
