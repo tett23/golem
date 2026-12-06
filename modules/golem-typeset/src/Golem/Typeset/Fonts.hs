@@ -139,7 +139,7 @@ data LoadedFonts = LoadedFonts
     subset is made as the PDF is written (docs/adr ADR 0034); a font that
     cannot be embedded is its diagnostics (G08018, golem-pdf ADR 0011;
     G08107, Golem ADR 0357; G08108 and G08109, Golem ADR 0390)
-    -} lfEmbed :: Int -> Bool -> [(Int, Text)] -> IO (Either [Diagnostic] P.Font),
+    -} lfEmbed :: Int -> Bool -> [(Int, Text)] -> IO (Either [Diagnostic] (P.Font, Bool)),
     {- | the height of the centre of the ideographic em box above the
     baseline of a face number, in em (golem-driver ADR 0015)
     -} lfEmBoxCentral :: Int -> Rational,
@@ -247,8 +247,9 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
       Endnote _ _ _ bs -> blocks bs
       _ -> []
 
--- | A file-wide base choice is required if any written text has no scoped
--- candidate for this target.
+{- | A file-wide base choice is required if any written text has no scoped
+candidate for this target.
+-}
 bookHasUnscopedFontText :: Text -> Book -> Bool
 bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDocs book))
   where
@@ -627,9 +628,10 @@ restyle style lk = \case
     fromMaybe lk $ do
       embedding <- stFontEmbeddingSelection style
       (_, _, candidate) <- find (\(target, _, _) -> target == fesTarget embedding) roles
-      pure lk
-        { lkEmbeddingScope = Just (Map.fromList [((role, side), selected) | ((role, name, side), selected) <- Map.toAscList (fesScopeRoles embedding), name == candidate])
-        }
+      pure
+        lk
+          { lkEmbeddingScope = Just (Map.fromList [((role, side), selected) | ((role, name, side), selected) <- Map.toAscList (fesScopeRoles embedding), name == candidate])
+          }
   CharStyle _ name _ -> case charStyle style name of
     Just cs ->
       let fr = csFont cs >>= (`Map.lookup` stFonts style)
