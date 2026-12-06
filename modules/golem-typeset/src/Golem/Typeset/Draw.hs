@@ -816,7 +816,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
                   V.vwBleed = bleed,
                   V.vwIntentProfile = P.pxProfile <$> intent,
                   V.vwX4 = P.verify objects,
-                  V.vwPdf = bytes,
+                  V.vwPdf = pdfBytes output,
                   V.vwStyleSpan = styleSpan,
                   V.vwManifestSpan = mkSpan (projectManifestFile (piProject inp)) 0 0,
                   -- lazy fields: golem build does not read the content streams (docs/adr ADR 0232)
