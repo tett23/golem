@@ -501,6 +501,8 @@ buildCore inMemory opts0 = do
             hideErrors =
               [ unsupportedHide (T.pack (show t)) sp
               | not (isPdfTarget t),
+                -- The CLI check inspects all targets without requesting output.
+                not (optCheckOnly opts && targets == allTargets) || t `elem` targetsOf (projectManifest project),
                 book <- maybe [] pure (evBook e),
                 (sp, _) <- pageHides book
               ]
