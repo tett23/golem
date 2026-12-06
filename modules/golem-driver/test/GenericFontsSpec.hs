@@ -57,6 +57,8 @@ genericFontsTests =
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
             source = "Public above.\n\nGEOMETRICSECRET\n\nPublic below.\n\n"
         BS.writeFile (tmp </> "a.gm") (source <> "@hide page=1 x=18mm y=24mm width=72mm height=1mm\n")
+        checked <- build opts {optCheckOnly = True, optTargets = Just allTargets}
+        filter isError (brDiagnostics checked) @?= []
         ok <- build opts
         filter isError (brDiagnostics ok) @?= []
         pdfPath <- case filter (T.isSuffixOf ".pdf" . T.pack) (brWritten ok) of
