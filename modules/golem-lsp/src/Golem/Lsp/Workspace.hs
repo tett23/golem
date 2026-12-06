@@ -41,7 +41,7 @@ import Golem.Emet (Program, programModules)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
@@ -308,7 +308,9 @@ replaceFile e fid sf res =
       oldS0 = maybe [] erDiagnostics (Map.lookup fid (evResults e))
       oldSyn = maybe [] sfSyntaxDiagnostics (Map.lookup fid (projectSources p))
       results = Map.insert fid res (evResults e)
-      (book, s1) = evReassemble e results
+      updated = p {projectSources = Map.insert fid sf (projectSources p)}
+      !checkPdf = evRecheckPdfSourceFor e fid
+      (book, s1) = evAssembleWith e updated results
       kept =
         [ d
         | d <- evDiagnostics e,
@@ -316,11 +318,11 @@ replaceFile e fid sf res =
           d `notElem` evS1Diagnostics e
         ]
    in e
-        { evProject = p {projectSources = Map.insert fid sf (projectSources p)},
+        { evProject = updated,
           evResults = results,
           evBook = book,
           evS1Diagnostics = s1,
-          evPdfStaticByFile = LazyMap.insert fid (evRecheckPdfSource e sf) (evPdfStaticByFile e),
+          evPdfStaticByFile = LazyMap.insert fid (checkPdf sf) (evPdfStaticByFile e),
           evDiagnostics = sortDiagnostics (kept <> sfSyntaxDiagnostics sf <> erDiagnostics res <> s1)
         }
 
