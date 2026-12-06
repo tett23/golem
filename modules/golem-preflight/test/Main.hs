@@ -110,7 +110,9 @@ tests :: TestTree
 tests =
   testGroup
     "golem-preflight (golem-cli ADR 0006)"
-    [ rulesTests,
+    [ testCase "root ADR 0590 I5: glyph checks do not generate PDF objects or bytes" $
+        missingGlyphs emptyView {vwX4 = error "PDF objects", vwPdf = error "PDF bytes"} @?= [],
+      rulesTests,
       testGroup "checks" checkTests,
       auditTests,
       RulesSchemaSpec.tests,
