@@ -76,7 +76,7 @@ import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPrintPdf
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, lookWidth, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads, runsOf)
+import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLook, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
@@ -183,7 +183,7 @@ inlineErrors vertical fonts validate layout =
       concat
         [ if boxKind c `elem` [KindRuby, KindGroupRuby]
             then concat [at v look t | (t, look) <- rubyBaseUnits (bcLook c) (bcBaseLooks c) (T.takeWhile (/= '|') (bcText c))]
-            else at (v && boxKind c /= KindRotated) (bcLook c) (bcText c)
+            else at (v && boxKind c /= KindRotated && not (isSidewaysUnit v c)) (bcLook c) (bcText c)
         | Box _ c <- lineItems (flattenLine line)
         ]
     at v look t
@@ -453,12 +453,22 @@ drawn; G07122 in its place for a line whose overflow is measured at a box
 of a range that does not break (docs/adr ADR 0272), its message naming
 the range.
 -}
-overfullWarnings :: [(OverfullLine, Bool)] -> [Diagnostic]
+overfullWarnings :: [(OverfullLine, OverflowAt)] -> [Diagnostic]
 overfullWarnings os =
   [ (diagnostic code Warning (olSpan o) msg) {diagFacts = olFacts o}
-  | (o, inRange) <- os,
-    let (code, msg) = if inRange then ("G07122", "改行しない範囲が行に収まりません。" <> olMessage o) else ("G07105", olMessage o)
+  | (o, cause) <- os,
+    let (code, msg) = case cause of
+          OverflowNoBreak -> ("G07122", "改行しない範囲が行に収まりません。" <> olMessage o)
+          -- a unit longer than the line, set whole past its end (root ADR 0602)
+          OverflowUnit -> ("G07167", "一塊のインラインが行の先頭でも収まらないので、行からはみ出させました。" <> olMessage o)
+          OverflowText -> ("G07105", olMessage o)
   ]
+
+{- | What the box an overflow of a line is measured at is: of a range that
+does not break (docs/adr ADR 0272), a unit (root ADR 0602), or other text.
+-}
+data OverflowAt = OverflowText | OverflowNoBreak | OverflowUnit
+  deriving stock (Eq, Show)
 
 {- | The order of headings a PDF/UA output requires (root ADR 0183).
 The document itself is level 0 before the first heading.
@@ -553,9 +563,10 @@ data LineRec = LineRec
     golem preflight sees of them as rules, the kind, the band and the
     thinnest part, and the swatch of each
     -} lrDecorations :: ![(Text, Rect, Sp, Maybe P.Swatch)],
-    {- | the box the overflow of the line is measured at is of a range that
-    does not break (docs/adr ADR 0272): G07122, not G07105
-    -} lrOverfullNoBreak :: !Bool,
+    {- | what the box the overflow of the line is measured at is: G07122 for
+    a range that does not break (docs/adr ADR 0272), G07167 for a unit
+    (root ADR 0602), G07105 otherwise
+    -} lrOverfullNoBreak :: !OverflowAt,
     {- | the id of the line of the flow it is drawn for, where it can be the
     destination of a link (docs/adr/0267): not a line drawn again
     -} lrAnchor :: !(Maybe Int),
@@ -639,7 +650,7 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (PreparedPdf, V.View))
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef P.Font -> (PreparedPdf, V.View))
 writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -1674,12 +1685,14 @@ overfullOf block sl =
 {- whether the box an overflow of a line is measured at, the first whose
 end is past the measure, is of a range that does not break (docs/adr ADR
 0272) -}
-overfullInRange :: SetLine -> Bool
+overfullInRange :: SetLine -> OverflowAt
 overfullInRange sl =
   let l = slLine sl
-   in lineOverflow l > 0 && case [c | (Box w c, o) <- placeLine l, o + w > lineTarget l] of
-        c : _ -> lkNoBreak (bcLook c)
-        [] -> False
+   in case [c | lineOverflow l > 0, (Box w c, o) <- placeLine l, o + w > lineTarget l] of
+        c : _
+          | isUnitKind (boxKind c) -> OverflowUnit
+          | lkNoBreak (bcLook c) -> OverflowNoBreak
+        _ -> OverflowText
 
 -- the block of a line: the unit whose first line is at or before it
 spanOfLine :: DrawEnv -> Int -> SrcSpan
@@ -1860,11 +1873,24 @@ drawLineAt env (x0, y0) sl =
                    in whole ([hideRule rect], [])
                 -- a run of full-width dashes: one line from end to end of its box (docs/adr ADR 0172)
                 KindDashes -> whole (usesOf (whoOf V.PartBase c) look (dashesAt env look vertical (origin off) (bcText c)))
+                {- a unit upright in vertical text (root ADR 0602): its Latin runs
+                turned on a baseline beside the centre line, its other characters
+                upright, one after the other by their advances -}
+                k
+                  | vertical && isUprightUnitKind k ->
+                      let (ox, oy) = origin off
+                          runs = unitRuns True look (bcText c)
+                          widths = [zwToSp size (unitAdvance fonts True look r) | (_, r) <- runs]
+                          run ((turned, r), pos)
+                            | turned = runAtU env (whoOf V.PartBase c) look True True 0 (ox - Sp (unSp (size * 3) `div` 10), oy - pos) r
+                            | otherwise = runAtU env (whoOf V.PartBase c) look True False 0 (ox, oy - pos) r
+                       in whole (mconcat (map run (zip runs (scanl (+) 0 widths))))
                 _ ->
                   let pre = case T.unpack (bcText c) of
                         [ch] | boxKind c == KindPunctuation -> punctuationPre fonts vertical look ch
                         _ -> 0
-                      rotated = boxKind c == KindRotated
+                      -- a unit of vertical text not upright is turned as rotated Latin (root ADR 0602)
+                      rotated = boxKind c == KindRotated || isSidewaysUnit vertical c
                       -- the glyphs of inline code after its padding (golem-driver ADR 0029)
                       (ox, oy) = origin (off + bcPadStart c - pre)
                       -- vertical glyph origins sit on the centre line; rotated Latin sits on a baseline beside it
@@ -1985,7 +2011,7 @@ textAt env kind anchor name txt =
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
-      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) False Nothing V.RuleInPage
+      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage
    in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) (runAtU env (source, V.PartBase, styleSpan) look False False 0 (x0, anY anchor) txt))
   where
     fonts = deFonts env
@@ -2343,7 +2369,7 @@ drawPage env clip ps named bodyFrame = case ps of
         partnerFrames =
           [ ( [],
               partnerBorder m dx f,
-              [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = False, lrAnchor = Nothing}, part)
+              [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = OverflowText, lrAnchor = Nothing}, part)
               | (r, sl) <- pfrLines f,
                 acrossGutter m (frameEntry f 0 r sl),
                 let moved@(movedRec, _) = frameEntry f dx r sl,

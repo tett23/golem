@@ -133,6 +133,7 @@ import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
+import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive)
 import System.FilePath (addTrailingPathSeparator, makeRelative, takeDirectory, takeExtension, takeFileName, (</>))
@@ -1251,14 +1252,18 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       eFor t = e {evStyle = styleFor t}
+  -- the pictures drawn with characters are figures of SVG images in HTML and EPUB (root ADR 0602)
+  drawnBook <- if null webTargets then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  let (artBook, artDiags) = either (book,) (,[]) drawnBook
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
-    (t,) <$> webConfig opts (eFor t) diagFid missing book bib embed
+    (t,) <$> webConfig opts (eFor t) diagFid missing artBook bib embed
   (webBook, webDiags) <- case configs of
     [] -> pure (book, [])
+    _ | not (null artDiags) -> pure (artBook, artDiags)
     (_, config) : _ -> do
-      let originalSite = renderXhtml config ft book
-      (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
+      let originalSite = renderXhtml config ft artBook
+      (colored, ds) <- recolorWebFigures opts (evStyle e) artBook originalSite
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
   let siteFor t hcfg = (if t == TargetHtml then renderHtml else renderXhtml) hcfg ft webBook
       sites = [(t, (cfg, siteFor t cfg)) | (t, cfg) <- configs]

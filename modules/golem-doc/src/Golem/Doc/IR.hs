@@ -53,7 +53,11 @@ module Golem.Doc.IR
     figureCaptionAlignNames,
     FigureExtent (..),
     figureExtentNames,
+    TextArt (..),
     InlineF (..),
+    UnitAttrs (..),
+    UnitClass (..),
+    UnitVertical (..),
     splitInitialText,
     AkiAmount (..),
     pageHideCommands,
@@ -186,6 +190,21 @@ data BlockBody
     HideBlock !(Maybe AkiAmount) !AkiAmount
   | -- | A rectangle on a physical PDF page, from the top-left of the trim.
     HidePage !Int !Sp !Sp !Sp !Sp
+  | -- | a picture drawn with characters, set as a figure of its glyphs' outlines (root ADR 0602)
+    TextArtBlock !TextArt
+  deriving stock (Eq, Show)
+
+{- | A picture drawn with characters (root ADR 0602): its lines, one per
+line of the source; the font role of both scripts (Nothing: @code@, or the
+body role without it); its reading; and the least scale it should take,
+more than 0 and at most 1.
+-}
+data TextArt = TextArt
+  { taLines :: ![Text],
+    taFont :: !(Maybe Text),
+    taAlt :: !(Maybe Text),
+    taMinScale :: !Rational
+  }
   deriving stock (Eq, Show)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
@@ -565,6 +584,8 @@ data InlineF r
   | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
   | FontFallback !SrcSpan ![(Text, SrcSpan, Text)] [InlineF r]
   | Outlined !SrcSpan [InlineF r]
+  | -- | a string set as one unit (root ADR 0602): no break, no hyphen and no aki inside it
+    InlineUnit !SrcSpan !UnitAttrs !Text
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
@@ -580,6 +601,28 @@ data InlineF r
   | -- | [ref-number] and [ref-title] after S1: the kind, the label and the inlines they resolve to (docs/adr/0215)
     Resolved !SrcSpan !RefKind !Text [InlineF r]
   deriving stock (Eq, Show, Functor)
+
+{- | How a 'Unit' is set (root ADR 0602): the font role of both scripts
+(Nothing: the body role), the class it has from outside, its orientation
+in vertical text, and its reading.
+-}
+data UnitAttrs = UnitAttrs
+  { unitFont :: !(Maybe Text),
+    unitClass :: !UnitClass,
+    unitVertical :: !UnitVertical,
+    unitAlt :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | A unit is one ideograph or one Latin word from outside (root ADR 0602).
+data UnitClass = UnitIdeograph | UnitWestern
+  deriving stock (Eq, Show, Enum, Bounded)
+
+{- | In vertical text a unit is set horizontally and turned clockwise, or
+each character by the rules of vertical text (root ADR 0602).
+-}
+data UnitVertical = UnitSideways | UnitUpright
+  deriving stock (Eq, Show, Enum, Bounded)
 
 -- | The amount of an [aki]: in zw (the size of the type there), or absolute in sp.
 data AkiAmount = AkiZw !Rational | AkiAbs !Sp
@@ -893,6 +936,7 @@ noRuby = \case
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   FontFallback s roles xs -> FontFallback s roles <$> traverse noRuby xs
   Outlined s xs -> Outlined s <$> traverse noRuby xs
+  InlineUnit s a t -> Just (InlineUnit s a t)
   Fill s -> Just (Fill s)
   HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs

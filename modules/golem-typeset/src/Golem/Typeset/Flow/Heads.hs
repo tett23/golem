@@ -23,8 +23,6 @@ module Golem.Typeset.Flow.Heads
     runningHeads,
     runningHeadNotices,
     masterLook,
-    runsOf,
-    lookWidth,
     drawsFolio,
     hiddenFolios,
     TocGeometry (..),
@@ -51,7 +49,6 @@ import Data.List (groupBy, intercalate, mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
-import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
@@ -65,15 +62,12 @@ import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), gutterSide, pgBindingRight, typeAreaFor)
 import Golem.Length (Sp (..))
-import Golem.Length qualified as L
 import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
 import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
 import Golem.Typeset.Flow.Types
-import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Unicode.Grapheme (graphemeClusters)
 
 {- | The page of each heading (golem-driver ADR 0009): the page where the
 first line of its block is placed, keyed by the span of the block.
@@ -409,39 +403,6 @@ masterLook style grid name =
   let base = plainLook (bodyRole style) grid
    in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
 
-{- the runs of a text in a look: its role and whether it is a Latin
-run; split into Latin and other runs where the two sides differ in
-role or in synthetic bold and slant (golem-driver ADR 0004, docs/adr ADR 0005);
-a combining character stays with the character before it, variation
-selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036) -}
-runsOf :: LoadedFonts -> Look -> Text -> [(Text, Text, Bool)]
-runsOf fonts look txt
-  | lkFace look == lkLatinFace look && lkSynthetic look == lkLatinSynthetic look && not (synBold (lkSynthetic look) || synBold (lkLatinSynthetic look)) = [(lkFace look, txt, False)]
-  | otherwise = map side parts
-  where
-    graphemes = graphemeClusters txt
-    parts
-      | Just matches <- unicodeFontMatcher fonts,
-        any (matches look) graphemes =
-          map T.concat (groupBy (\a b -> isLatin look (T.head a) == isLatin look (T.head b)) graphemes)
-      | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || isLatin look a == isLatin look b) txt)
-    side r = let latin = isLatin look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
-
-{- | The width of a horizontal text in a look, unjustified, as
-'Golem.Typeset.Draw' draws it: each run in the role of its side
-('runsOf'), shaped with the features of the look, and the tracking of
-the look after each character (docs/adr/0020, docs/adr/0364).
--}
-lookWidth :: LoadedFonts -> Look -> Text -> Sp
-lookWidth fonts look txt =
-  sum [L.zwToSp size (shAdvance g) | (role, r, _) <- runsOf fonts look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shaping c) {shRole = role, shVertical = False}) r]
-    + Sp (round (fromIntegral (T.length txt) * unSp tr % 1000))
-  where
-    size = lkSize look
-    tr = fromIntegral (lkTracking look) * size
-    shaping
-      | Just matches <- unicodeFontMatcher fonts, any (matches look) (graphemeClusters txt) = shapingForFonts fonts False look
-      | otherwise = shapingOf (lfRoleFeatures fonts) False look
 
 {- | Whether a page gets its folio (golem-driver ADR 0021): not a blank
 page, and its master page has a folio. 'masterMarks' and 'hiddenFolios'

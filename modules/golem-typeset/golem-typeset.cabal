@@ -44,6 +44,7 @@ library
                     Golem.Typeset.RuleShape
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
+                    Golem.Typeset.TextArt
                     Golem.Typeset.TextLayer
                     Golem.Typeset.WrapMark
   other-modules:    Golem.Typeset.Flow.Frames

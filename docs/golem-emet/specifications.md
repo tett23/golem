@@ -171,13 +171,15 @@ pub fn total :: List Nat -> Nat
 
 | データ型 | コンストラクタ |
 | --- | --- |
-| `Inline.Inline` | `Text String`、`Ruby RubyAnnotation`、`Kenten (Maybe String) Inlines`、`Color String Inlines`、`CharStyle String Inlines`、`Tcy String`、`Warichu String`、`Upright String`（[root ADR 0380](../adr/0380-extended-japanese-composition.md)）、`Number Int (Maybe NumberStyle)`、`Ref RefKind String`、`Deferred Deferred`、`Note Blocks`、`Sidenote Blocks`（本文は段落の並び。[docs/adr/0263](../adr/0263-notes-with-more-than-one-paragraph.md)）、`Endnote Blocks`（章末の注。[root ADR 0412](../adr/0412-a-separate-channel-for-endnotes.md)）、`IndexMark (List String) (List String) IndexKind`（[docs/adr/0265](../adr/0265-index-cross-references-page-ranges-and-section-headings.md)。`IndexKind` は `IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee SeeKind (List String)`、`SeeKind` は `SeeAuto`、`SeeOnly`、`SeeAlso`）、`Cite (List CiteItem)`（[docs/adr/0266](../adr/0266-citation-locators-and-multiple-keys.md)。`CiteItem String (Maybe Locator) Inlines Inlines` はキー、位置、前置き、後置き、`Locator String LocatorValue` は CSL の位置の種類の語と値、`LocatorValue` は `LocNumber Nat`、`LocRange Nat Nat`、`LocText String`）、`ProofComment String`、`LineBreak`、`Aki AkiAmount`、`ChannelItem String (Maybe String) (Maybe String) Inlines`、`Link String Inlines`（[docs/adr/0182](../adr/0182-external-links.md)）、`Lang String Inlines`（[docs/adr/0187](../adr/0187-inline-language-switch.md)。組み込みの `plain` は中の文字を返す）、`Fill`、`Distribute AkiAmount Inlines`（[root ADR 0491](../adr/0491-fill-distribute-and-distributed-alignment.md)。幅と語句。組み込みの `plain` は語句の文字を返す） |
+| `Inline.Inline` | `Text String`、`Ruby RubyAnnotation`、`Kenten (Maybe String) Inlines`、`Color String Inlines`、`CharStyle String Inlines`、`Tcy String`、`Warichu String`、`Upright String`（[root ADR 0380](../adr/0380-extended-japanese-composition.md)）、`Number Int (Maybe NumberStyle)`、`Ref RefKind String`、`Deferred Deferred`、`Note Blocks`、`Sidenote Blocks`（本文は段落の並び。[docs/adr/0263](../adr/0263-notes-with-more-than-one-paragraph.md)）、`Endnote Blocks`（章末の注。[root ADR 0412](../adr/0412-a-separate-channel-for-endnotes.md)）、`IndexMark (List String) (List String) IndexKind`（[docs/adr/0265](../adr/0265-index-cross-references-page-ranges-and-section-headings.md)。`IndexKind` は `IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee SeeKind (List String)`、`SeeKind` は `SeeAuto`、`SeeOnly`、`SeeAlso`）、`Cite (List CiteItem)`（[docs/adr/0266](../adr/0266-citation-locators-and-multiple-keys.md)。`CiteItem String (Maybe Locator) Inlines Inlines` はキー、位置、前置き、後置き、`Locator String LocatorValue` は CSL の位置の種類の語と値、`LocatorValue` は `LocNumber Nat`、`LocRange Nat Nat`、`LocText String`）、`ProofComment String`、`LineBreak`、`Aki AkiAmount`、`ChannelItem String (Maybe String) (Maybe String) Inlines`、`Link String Inlines`（[docs/adr/0182](../adr/0182-external-links.md)）、`Lang String Inlines`（[docs/adr/0187](../adr/0187-inline-language-switch.md)。組み込みの `plain` は中の文字を返す）、`Fill`、`Distribute AkiAmount Inlines`（[root ADR 0491](../adr/0491-fill-distribute-and-distributed-alignment.md)。幅と語句。組み込みの `plain` は語句の文字を返す）、`Unit (Maybe Symbol) UnitClass UnitVertical (Maybe String) String`（一塊のインライン。フォントの役割、外から見た文字の種類、縦組みでの向き、読み、文字列。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)。組み込みの `plain` は文字列を返す） |
+| `Inline.UnitClass` | `UnitIdeograph`（和文の一字と同じ）、`UnitWestern`（欧文の一語と同じ） |
+| `Inline.UnitVertical` | `UnitSideways`（横組みで組み、時計回りに 90 度回す）、`UnitUpright`（文字ごとの向きの規則に従う） |
 | `Inline.RubyAnnotation` | `RubyAnnotation Inlines String (Maybe String)`（親文字、読み、反対側の読み。[root ADR 0511](../adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。ルビの個別指定は、入力のルビをそのまま返すと引き継ぐ。ルビを新しく作ると既定の個別指定になる（[Golem ADR 0379](../adr/0379-extended-ruby-placement.md)） |
 | `Inline.NumberStyle` | `Kanji`、`KanjiDigits`、`TateChuYoko` |
 | `Inline.RefKind` | `RefNumber`、`RefTitle`、`RefPage` |
 | `Inline.AkiAmount` | `Zw Rat`、`Sp Nat` |
 | `Inline.Deferred` | なし（中身の読めない値） |
-| `Block.Block` | `Paragraph (Maybe String) Inlines`、`KeyedParagraph String (List StyleKey) Inlines`（キーのある段落スタイルの段落。[Golem ADR 0467](../adr/0467-override-paragraph-style-keys-with-style-arguments.md)）、`Heading Nat HeadingAttrs Inlines`、`BulletList (List ListItem)`、`OrderedList (List ListItem)`、`DefList (List DefGroup)`、`TableBlock Table`、`KeyedTableBlock Table (List StyleKey)`（セルの段落スタイルがキーを持つ表）、`CodeBlock Code`、`FigureBlock Figure`、`ChannelOutput Channel`、`ForcedBreak BreakKind`、`PageControl PageControl`、`BlankLines Nat`、`Separator String` |
+| `Block.Block` | `Paragraph (Maybe String) Inlines`、`KeyedParagraph String (List StyleKey) Inlines`（キーのある段落スタイルの段落。[Golem ADR 0467](../adr/0467-override-paragraph-style-keys-with-style-arguments.md)）、`Heading Nat HeadingAttrs Inlines`、`BulletList (List ListItem)`、`OrderedList (List ListItem)`、`DefList (List DefGroup)`、`TableBlock Table`、`KeyedTableBlock Table (List StyleKey)`（セルの段落スタイルがキーを持つ表）、`CodeBlock Code`、`FigureBlock Figure`、`ChannelOutput Channel`、`ForcedBreak BreakKind`、`PageControl PageControl`、`BlankLines Nat`、`Separator String`、`TextArtBlock (List String) (Maybe Symbol) (Maybe String) Rat`（文字で描いた絵。行、フォントの役割、読み、縮める倍率の下限。[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)） |
 | `Block.StyleKey` | `StyleKey String StyleValue`（段落スタイルのキーと値。キーの名前の順に並ぶ） |
 | `Block.StyleValue` | `StyleWord String`、`StyleString String`（書いたとおりの語か文字列） |
 | `Block.HeadingAttrs` | `HeadingAttrs { tocTitle :: Maybe Inlines, number :: Maybe Nat, nonumber :: Bool, notoc :: Bool }` |
@@ -217,6 +219,7 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 | `Inline.kenten` | `Inlines -> Inlines` | 既定の形の圏点 |
 | `Inline.tcy` | `String -> Inlines` | 縦中横 |
 | `Inline.note` | `Inlines -> Inlines` | 本文を段落スタイルのない段落一つとする脚注 |
+| `Inline.unknownEmojiShortcode` | `String -> Inlines` | 文字列をそのままテキストにして返し、呼び出しの位置に警告 G02348 を一つ出す（下の「警告を出す組み込み」） |
 | `Inline.plain` | `Inlines -> String` | テキスト、ルビの親文字、圏点と色と文字スタイルの中身、縦中横、割注、正立欧文、数をつないだ文字列 |
 | `Block.paragraph` | `Inlines -> Blocks` | 段落 |
 | `Block.styled` | `String -> Inlines -> Blocks` | 段落スタイルを付けた段落 |
@@ -238,6 +241,16 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 組み込みのモジュール `File` は `File.read` だけを持つ。
 `File.read` の型は引数の文字列のリテラルで決まるので、検査器が特別に扱う（「要求」の節）。
 `File` は組み込みのモジュールの名前なので、利用者の型とコンストラクタの名前に使えない（E02104）。
+
+### 警告を出す組み込み
+
+組み込みの関数 `Inline.unknownEmojiShortcode` は、評価を止めずに警告を出す、ただ一つの関数である（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）。
+絵文字の短縮名の命令（`extras/emet/emoji.emet`）は、表に無い短縮名を、この関数で `:名前:` のまま返す。
+この関数は要求を持たず、ドライバの作用も使わないので、型の上では純粋な関数である。
+評価器は、呼び出しのたびに G02348 の警告を一つ集め、関数の呼び出しの結果とともに返す（`evalCallWarned`）。
+警告の位置は、`.gm` の命令を呼んだところである。
+呼び出しが誤りで止まったときも、止まるまでに集めた警告を報告する。
+`.gm` の評価は、インラインとブロックの命令を呼ぶたびに、その呼び出しで集めた警告をすべて報告する。
 
 ## 要求
 

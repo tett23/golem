@@ -89,7 +89,9 @@ genInlineWith mr =
       -- the fallback fonts of each output target (root ADR 0587)
       FontFallback <$> genSpan <*> Gen.list (Range.linear 0 2) ((,,) <$> Gen.element ["html", "epub", "pdf"] <*> genSpan <*> genText) <*> sub,
       -- a scope drawn as outlines in the PDF (root ADR 0588)
-      Outlined <$> genSpan <*> sub
+      Outlined <$> genSpan <*> sub,
+      -- a string set as one unit (root ADR 0602)
+      InlineUnit <$> genSpan <*> (UnitAttrs <$> Gen.maybe genText <*> Gen.enumBounded <*> Gen.enumBounded <*> Gen.maybe genText) <*> genText
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)
@@ -194,7 +196,9 @@ genBlock =
         -- the master page of the pages after it (root ADR 0530)
         MasterBlock <$> Gen.element ["body", "first-page", "a"],
         -- a concealed block of a fixed size (root ADR 0589)
-        HideBlock <$> Gen.maybe genHideSize <*> genHideSize
+        HideBlock <$> Gen.maybe genHideSize <*> genHideSize,
+        -- a picture drawn with characters, its least scale above 0 and at most 1 (root ADR 0602)
+        TextArtBlock <$> (TextArt <$> Gen.list (Range.linear 0 3) genText <*> Gen.maybe genText <*> Gen.maybe genText <*> ((\n d -> fromInteger (min n d) / fromInteger d) <$> Gen.integral (Range.linear 1 12) <*> Gen.integral (Range.linear 1 12)))
       ]
   where
     inl = Gen.list (Range.linear 0 3) genInline

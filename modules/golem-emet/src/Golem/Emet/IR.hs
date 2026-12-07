@@ -156,6 +156,7 @@ withRuby = \case
   Tcy s t -> Tcy s t
   Warichu s t -> Warichu s t
   Upright s t -> Upright s t
+  InlineUnit s a t -> InlineUnit s a t
   Number s n st -> Number s n st
   Ref s k l -> Ref s k l
   Deferred s e -> Deferred s e
@@ -247,6 +248,8 @@ encodeInline = \case
   Outlined sp xs -> do
     body <- encodeInlines xs
     at sp "Outlined" [body]
+  -- a string set as one unit (root ADR 0602)
+  InlineUnit sp (UnitAttrs f c v a) t -> at sp "Unit" [maybeR symbol f, unitClassR c, unitVerticalR v, maybeR str a, str t]
   FontFallback sp roles xs -> do
     body <- encodeInlines xs
     let pair (target, _, role) = con "FontFallbackRole" [str target, symbol role]
@@ -384,6 +387,8 @@ encodeBlock (Block sp lbl blang body) = do
     MasterBlock name -> pure ("MasterBlock", [symbol name])
     HideBlock w h -> pure ("HideBlock", [maybeR aki w, aki h])
     HidePage page x y w h -> pure ("HidePage", nat page : map (aki . AkiAbs) [x, y, w, h])
+    -- a picture drawn with characters (root ADR 0602)
+    TextArtBlock (TextArt ls f a q) -> pure ("TextArtBlock", [RList (map str ls), maybeR symbol f, maybeR str a, RPrim (VRat q)])
   node c fs (Hidden sp lbl blang 0 (case body of FigureBlock f -> (figOutline f, figPlacement f, Nothing); TableBlock t -> (Nothing, noPlacement, tableStyleName t); _ -> (Nothing, noPlacement, Nothing)))
   where
     item (ListItem n bs) = (\b -> con "ListItem" [maybeR nat n, b]) <$> encodeBlocks bs
@@ -415,7 +420,31 @@ encodeBlock (Block sp lbl blang body) = do
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
 
+-- | The class of a unit in .emet (root ADR 0602).
+unitClassR :: UnitClass -> Result
+unitClassR = \case
+  UnitIdeograph -> con "UnitIdeograph" []
+  UnitWestern -> con "UnitWestern" []
+
+-- | The orientation of a unit in vertical text in .emet (root ADR 0602).
+unitVerticalR :: UnitVertical -> Result
+unitVerticalR = \case
+  UnitSideways -> con "UnitSideways" []
+  UnitUpright -> con "UnitUpright" []
+
 -- * Decoding
+
+unitClassD :: Result -> Dec UnitClass
+unitClassD = \case
+  RCon "UnitIdeograph" [] -> pure UnitIdeograph
+  RCon "UnitWestern" [] -> pure UnitWestern
+  r -> bad ("一塊のインラインの種類ではない値です: " <> shown r)
+
+unitVerticalD :: Result -> Dec UnitVertical
+unitVerticalD = \case
+  RCon "UnitSideways" [] -> pure UnitSideways
+  RCon "UnitUpright" [] -> pure UnitUpright
+  r -> bad ("一塊のインラインの向きではない値です: " <> shown r)
 
 -- | Why a value is no IR; the types of .emet keep it from happening, but for the ranges of integers.
 type Dec = Either Text
@@ -559,6 +588,9 @@ inlineD cx = \case
         pure (FontAxes s ((at 0,) <$> name) (zipWith (\i (tag, q) -> (at i, tag, q)) [1 ..] axes) body)
       _ -> arity
     "Outlined" -> one1 $ \s body -> Outlined s <$> inlinesD cx body
+    "Unit" -> one 5 $ \s -> \case
+      [f, k, v, a, t] -> InlineUnit s <$> (UnitAttrs <$> maybeD symbolD f <*> unitClassD k <*> unitVerticalD v <*> maybeD strD a) <*> strD t
+      _ -> arity
     "FontFallback" -> one2 $ \s rawRoles rawBody -> do
       let pair = \case
             RCon "FontFallbackRole" [target, role] -> (,) <$> strD target <*> symbolD role
@@ -729,6 +761,9 @@ blockD cx = \case
       RCon "PathPainted" [d, u, x, st, RCon "GradientFill" [g]] -> PathBlock <$> (PathPainted <$> (PathDecl <$> strD d <*> strD u <*> strD x <*> maybeD symbolD st) <*> symbolD g)
       r -> bad ("パスではない値です: " <> shown r)
     "MasterBlock" -> one1 (fmap MasterBlock . symbolD)
+    "TextArtBlock" -> one 4 $ \case
+      [ls, f, a, q] -> TextArtBlock <$> (TextArt <$> listD strD ls <*> maybeD symbolD f <*> maybeD strD a <*> ratD q)
+      _ -> arity
     "HideBlock" -> one 2 $ \case
       [w, h] -> HideBlock <$> maybeD akiD w <*> akiD h
       _ -> arity

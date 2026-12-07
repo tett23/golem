@@ -41,6 +41,7 @@ data BlockKind
   | KMasterBlock
   | KHideBlock
   | KHidePage
+  | KTextArtBlock
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -78,6 +79,7 @@ data InlineKind
   | KFontFallback
   | KOutlined
   | KHideInline
+  | KUnit
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 blockKind :: BlockBody -> BlockKind
@@ -100,6 +102,7 @@ blockKind = \case
   MasterBlock {} -> KMasterBlock
   HideBlock {} -> KHideBlock
   HidePage {} -> KHidePage
+  TextArtBlock {} -> KTextArtBlock
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -136,6 +139,7 @@ inlineKind = \case
   FontFallback {} -> KFontFallback
   Outlined {} -> KOutlined
   HideInline {} -> KHideInline
+  InlineUnit {} -> KUnit
 
 -- | The kinds of the blocks and the inlines in a document, at any depth.
 kinds :: Document -> (Set BlockKind, Set InlineKind)
@@ -162,6 +166,7 @@ kinds = foldMap block . docBlocks
       MasterBlock _ -> mempty
       HideBlock _ _ -> mempty
       HidePage {} -> mempty
+      TextArtBlock _ -> mempty
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)
@@ -189,6 +194,7 @@ kinds = foldMap block . docBlocks
       Tcy {} -> mempty
       Warichu {} -> mempty
       Upright {} -> mempty
+      InlineUnit {} -> mempty
       Number {} -> mempty
       Ref {} -> mempty
       Deferred {} -> mempty
