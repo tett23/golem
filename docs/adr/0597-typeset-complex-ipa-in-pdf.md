@@ -1,6 +1,6 @@
 # ADR 0597: IPA の補助記号を PDF に組む
 
-Status: superseded-pending [{"part":"実装すること","by":["docs/adr/0601-typeset-ipa-as-a-class-of-its-own.md"],"kind":"supplement"}]
+Status: superseded-pending [{"part":"実装すること","by":["docs/adr/0601-typeset-ipa-as-a-class-of-its-own.md"],"kind":"supplement"},{"part":"テスト設計","by":["docs/adr/0605-do-not-require-ipa-extraction-from-pdfkit.md"],"kind":"replace"}]
 
 ## 文脈
 

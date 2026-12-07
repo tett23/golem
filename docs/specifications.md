@@ -6222,6 +6222,8 @@ IPA の語は、次のとおりに組む（[root ADR 0601](adr/0601-typeset-ipa-
 
 PDF では、横組みの箱が IPA の字、タイバー、IPA の補助記号（U+0318〜U+033F のうち U+0327 と U+0328 を除くものと、U+1DC4〜U+1DC9）のどれかを含むときは、基底のグリフと補助記号のグリフを一つの原点から配置するグループとして描く。
 グループの文字列は ActualText で一度だけ示すので、PDF から取り出した文字列は補助記号の順序を含めて原稿に戻る。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
+ただし、macOS の PDFKit を使う閲覧ソフト（プレビューなど）は ActualText を使わないので、そこでコピーした IPA からは、タイバーと補助記号が落ちることがある。
+Golem は、PDF から取り出した文字列を Poppler（pdftotext）で確かめ、PDFKit での取り出しは保証しない（[root ADR 0605](adr/0605-do-not-require-ipa-extraction-from-pdfkit.md)）。
 
 ### sofel の呼び出し
 
