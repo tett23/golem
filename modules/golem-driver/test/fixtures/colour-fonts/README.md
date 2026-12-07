@@ -14,6 +14,8 @@ PDF にカラーグリフを描く決まり（[root ADR 0594](../../../../../doc
 | `sbix-strikes.ttf` | `noto_handwriting-sbix.ttf` を下のとおり変えたもの | Apache License 2.0（`LICENSE-color-fonts.txt`） | `4352f856e8255891676aad2bc4ce8af79cee39277da95dbc3012ddbb305698af` |
 
 `test_glyphs` の二つのフォントは、COLR のバージョン 0 と 1 の各ペイントを、私用領域の文字ごとに一つずつ収める。
+バージョン 0 のレイヤーを持つ字は U+F0E00 の一つである。
+`samples-picosvg.ttf` は、OpenType SVG のグリフ（`simple_linear` などの合字）を持つ試料である。
 文字とペイントの対応は、入手元の `glyph_descriptions.md` にある。
 
 Noto Color Emoji の二つのサブセットは、FontTools 4.60.1 の `pyftsubset` で作る。

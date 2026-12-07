@@ -918,10 +918,10 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
           ]
       -- the colour glyphs drawn by their outlines (G08129, root ADR 0596) and the images too large to draw (G08133, root ADR 0596)
       colourIssues = Set.toAscList (Set.fromList [(guSpan u, issue) | pd <- drawn, u <- pdUses pd, ColourFallback issue _ <- [guOutlineStatus u]])
-      colourWarnings = [diagnostic "G08129" Warning sp ("カラーグリフのペイントを描けないため、グリフの輪郭で描きます（" <> why <> "）") | (sp, PaintIssue why) <- colourIssues]
+      colourWarnings = [diagnostic "G08129" Warning sp ("カラーグリフのペイントを描けないため、通常の文字として描きます（" <> why <> "）") | (sp, PaintIssue why) <- colourIssues]
       colourErrors = [diagnostic "G08133" Error sp "カラーグリフの画像が大きすぎるため、PDF に描けません" | (sp, ImageTooLarge) <- colourIssues]
       -- the bitmaps that cannot be read (G08131, root ADR 0594)
-      bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、グリフの輪郭で描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
+      bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、通常の文字として描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
    in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish)
