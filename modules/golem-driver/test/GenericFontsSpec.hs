@@ -311,7 +311,7 @@ approvalTests =
                 opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = provider}
             r <- buildWithFontApproval stage verify opts
             filter isError (brDiagnostics r) @?= [],
-    testCase "root ADR 0591 I3, I4, root ADR 0600 I2: a font or license changed after approval is not published" $
+    testCase "root ADR 0591 I3, I4, root ADR 0600 I2: a font or license changed after approval is not published, with G08126 only" $
       forM_ ["fonts/b.otf", "fonts/OFL.txt"] $ \path ->
         withFontProject (Just "embed") Nothing Nothing fakeFontFiles $ \tmp ->
           withSystemTempDirectory "golem-font-stage" $ \stage -> do
@@ -328,6 +328,7 @@ approvalTests =
                 approve _ _ = writeIORef accepted True >> pure True
             r <- buildWithFontApproval stage approve opts {optFiles = disk {filesRead = readThenReplace}}
             map diagCode (filter isError (brDiagnostics r)) @?= [DiagnosticCode "G08126"]
+            filter ((== DiagnosticCode "G08128") . diagCode) (brDiagnostics r) @?= []
             brWritten r @?= []
             listDirectory stage >>= (@?= [])
   ]

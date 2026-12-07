@@ -68,3 +68,18 @@ library
     build-depends:   golem-plugin
   else
     hs-source-dirs:  src-no-plugins
+
+-- root ADR 0600 I3: the sections of docs/diagnostics.md
+test-suite golem-evaluate-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  build-depends:
+    , base
+    , golem-evaluate
+    , golem-test-support
+    , text
+    , tasty          >=1.4 && <1.6
+    , tasty-hunit    >=0.10 && <0.11
+  default-language: GHC2021

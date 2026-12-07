@@ -18,7 +18,7 @@ import Data.Text.IO qualified as TIO
 import Data.Word (Word8)
 import Golem.Doc.IR (defaultRubyOptions)
 import Golem.Driver
-import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..))
+import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
 #ifdef GOLEM_PLUGINS
 import Golem.Driver.New (Language (..), createProject, templateFilesFor)
 #endif
@@ -2574,7 +2574,7 @@ ligatureTests =
             extractedText (toUnicodeEntries streams) content @?= "日月㐂㐂"
         )
         layouts,
-    testCase "root ADR 0598 I1, I2, root ADR 0600 I1: non-outline glyphs warn with G08128 and remain glyphs" $ do
+    testCase "root ADR 0598 I1, I2, root ADR 0600 I1, I2: non-outline glyphs warn with G08128 and remain glyphs" $ do
       let fontStyle = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/check.ttf\"\n"
           fake outline = FontProvider (\_ _ _ _ -> pure (Right fakeFonts {lfGlyphOutline = \_ _ -> outline}))
           only code = filter ((== DiagnosticCode code) . diagCode) . brDiagnostics
@@ -2595,10 +2595,8 @@ ligatureTests =
             failed <- build (options OutlineReadFailure)
             map diagSeverity (only "G08127" failed) @?= [Error]
             BS.readFile path >>= (@?= pdf)
-            -- the same glyph without an outline command warns of nothing
-            writeProject tmp miniManifest fontStyle "通常 外\n" [("fonts/check.ttf", "")]
-            without <- build (options (OutlineUnconvertible ColorGlyph))
-            (only "G08128" without, only "G08126" without) @?= ([], [])
+            plain <- build (options (OutlinePath [OutlineMove (0, 0), OutlineLine (1 / 2, 1 / 2), OutlineClose]))
+            (only "G08128" plain, only "G08126" plain) @?= ([], [])
           _ -> assertFailure (show (written, brDiagnostics result)),
     testCase "root ADR 0598 I1, I2, A1, root ADR 0600 I1, I2: a colour glyph in an outline is drawn as without it, the other glyphs as paths" $ do
       noto <- notoBytes

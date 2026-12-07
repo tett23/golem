@@ -14,6 +14,7 @@ aarch64	azure	golem-driver-pdf-test	189
 aarch64	azure	golem-emet-test	126
 aarch64	azure	golem-epub-test	10
 aarch64	azure	golem-eval-test	10
+aarch64	azure	golem-evaluate-test	10
 aarch64	azure	golem-fixtures-test	10
 aarch64	azure	golem-fmt-test	10
 aarch64	azure	golem-font-race-test	10
@@ -56,6 +57,7 @@ x86_64	aws	golem-driver-pdf-test	156
 x86_64	aws	golem-emet-test	76
 x86_64	aws	golem-epub-test	10
 x86_64	aws	golem-eval-test	10
+x86_64	aws	golem-evaluate-test	10
 x86_64	aws	golem-fixtures-test	10
 x86_64	aws	golem-fmt-test	10
 x86_64	aws	golem-font-race-test	10
@@ -98,6 +100,7 @@ x86_64	azure	golem-driver-pdf-test	194
 x86_64	azure	golem-emet-test	97
 x86_64	azure	golem-epub-test	10
 x86_64	azure	golem-eval-test	10
+x86_64	azure	golem-evaluate-test	10
 x86_64	azure	golem-fixtures-test	10
 x86_64	azure	golem-fmt-test	10
 x86_64	azure	golem-font-race-test	10

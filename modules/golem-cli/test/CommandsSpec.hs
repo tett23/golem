@@ -172,7 +172,7 @@ ktavFontTests =
           readFile (project </> "build/html/index.html") >>= (@?= "previous HTML")
           pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
           length pdfs @?= 1,
-      testCase "root ADR 0592 I1, I3: CLI flag rejects an invalid ktav answer" $
+      testCase "root ADR 0592 I1, I3, root ADR 0600 I2: CLI flag rejects an invalid ktav answer with G08126 only" $
         checkedFixture False $ \project ktav -> do
           writeFile (project </> "mode") "invalid"
           assertRejected project ktav ["--check-font-licenses"],
@@ -246,6 +246,7 @@ ktavFontTests =
         writeFile (project </> path) "previous"
       (code, out, errs) <- checkedBuild project ktav extra
       assertBool (show (code, out, errs)) (code /= ExitSuccess && "G08126" `isInfixOf` errs)
+      assertBool (show (out, errs)) (not ("G08128" `isInfixOf` (out <> errs)))
       filesUnder (project </> "build") >>= (@?= sort (map (drop 6) paths))
       forM_ paths $ \path -> readFile (project </> path) >>= (@?= "previous")
 
