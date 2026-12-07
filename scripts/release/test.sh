@@ -1824,8 +1824,11 @@ done'
   case $BL_ORIG in 0*) BL_ONE=1${BL_ORIG#?} ;; *) BL_ONE=0${BL_ORIG#?} ;; esac
   build_linux_in_alpine() { # build_linux_in_alpine SHA256
     sed "s/^GHCUP_BOOTSTRAP_SHA256=.*/GHCUP_BOOTSTRAP_SHA256=$1/" "$HERE/build-linux.sh" >"$BL/scripts/release/build-linux.sh"
-    docker run --rm -v "$HERE/../..:/src:ro" -v "$BL:/fake:ro" -w /src -e PATH=/fake/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-      "$ALPINE_IMAGE" sh /fake/scripts/release/build-linux.sh v1.2.3 x86_64-linux
+    # /fake goes in on stdin as a tar, not as a bind mount: Docker on macOS
+    # (Colima, Docker Desktop) shares only some host directories, and the
+    # one of mktemp -d is not among them, so a mount of $BL would be empty.
+    tar -C "$BL" -cf - . | docker run --rm -i -v "$HERE/../..:/src:ro" -w /src -e PATH=/fake/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+      "$ALPINE_IMAGE" sh -c 'mkdir /fake && tar -C /fake -xf - && exec sh /fake/scripts/release/build-linux.sh v1.2.3 x86_64-linux'
   }
   if [ -n "$ALPINE_IMAGE" ] && [ ${#BL_ONE} -eq 64 ] && [ "$BL_ONE" != "$BL_ORIG" ]; then ok; else ng "build-linux: ALPINE_IMAGE of release.yml and GHCUP_BOOTSTRAP_SHA256 of build-linux.sh"; fi
   run build_linux_in_alpine "$BL_ONE"
