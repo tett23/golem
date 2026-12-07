@@ -1428,11 +1428,14 @@ turnedTests =
       map shTurned (comma : gs) @?= replicate 4 False,
     testCase "a variation selector stays in the cluster of a turned character (golem-pdf ADR 0006)" $ do
       fonts <- notoFonts
-      let gs = lfShape fonts (Shaping "body" True [] False) "\x2014\xFE00漢"
-          dash = [g | g <- gs, shText g == "\x2014"]
-      -- the selector is in the dash's cluster (HarfBuzz may give it a glyph of its own) and turns with it
-      map shGlyph (take 1 dash) @?= [466]
-      assertBool (show gs) (all shTurned dash && all (\g -> shText g `elem` ["\x2014", "漢"]) gs)
+      -- an en dash: Noto's locl for Japanese maps U+2014 to the glyph of
+      -- U+2015, which vert turns into its vertical form, so U+2014 beside
+      -- ideographs is no longer turned (golem-driver ADR 0015)
+      let gs = lfShape fonts (Shaping "body" True [] False) "\x2013\xFE00漢"
+          dash = [g | g <- gs, shText g == "\x2013"]
+      -- the selector is in the dash's cluster (the shaper may give it a glyph of its own) and turns with it
+      map shGlyph (take 1 dash) @?= map shGlyph (lfShape fonts (Shaping "body" False [] False) "\x2013")
+      assertBool (show gs) (not (null dash) && all shTurned dash && all (\g -> shText g `elem` ["\x2013", "漢"]) gs)
       [shTurned g | g <- gs, shText g == "漢"] @?= [False],
     testCase "ideographs are upright; horizontal shaping never turns" $ do
       fonts <- notoFonts
