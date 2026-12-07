@@ -49,7 +49,7 @@ import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (isDualCharacter)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
-import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 import Numeric (showFFloat)
 import Text.Printf (printf)
 
@@ -450,7 +450,7 @@ provide fid faces body roles ruleFaces variants =
           vertical = shVertical s
           extra = shExtra s
           dual = shLatinDual s
-          (_, la, roleFeatures, _) = roleOf role
+          (ja, la, roleFeatures, _) = roleOf role
           -- the last value of each tag, in the normal form (docs/adr/0268)
           features = normalTexts (roleFeatures <> extra)
           shapeIn f r dir = shapeUnits f ((shapeRequest r) {srDirection = dir, srFeatures = features})
@@ -538,20 +538,36 @@ provide fid faces body roles ruleFaces variants =
                 selected = variedIndex s (clusterFace p)
              in (r, [fromMaybe missing (one selected <|> (if selected == base then Nothing else one base))])
           selectFace = ruleFace role
+          baseFor r
+            | not vertical, T.any isTieBar r =
+                fromMaybe base (find covers (base : catMaybes [la, ja]))
+            | otherwise = base
+            where
+              base = maybe 0 (fontFor dual role . fst) (T.uncons r)
+              covers ix = case shapeIn (fontAt (variedIndex s ix)) r Horizontal of
+                [] -> False
+                gs -> all (\(g, _, _) -> g /= 0) gs
+          unitsFor r
+            | vertical = graphemeClusters r
+            | otherwise = joinTieBars (graphemeClusters r)
+          roleRuns r
+            | not vertical, T.any isTieBar r =
+                [(ix, T.concat (map snd same)) | same@((ix, _) : _) <- groupBy (on (==) fst) [(baseFor u, u) | u <- unitsFor r]]
+            | otherwise = runs dual role r
           plan r =
-            let base = maybe 0 (fontFor dual role . fst) (T.uncons r)
+            let base = baseFor r
                 selected = selectFace r
              in (selected, ClusterFace r (fromMaybe base selected) base (isJust selected && isEmojiCluster r))
-          selectedPlans = map plan (graphemeClusters t)
+          selectedPlans = map plan (unitsFor t)
           -- Unmatched text keeps its original face-selection boundaries,
           -- even beside a grapheme that was assigned a different face.
           planned = concatMap carryLegacy (groupBy (on (==) (isJust . fst)) selectedPlans)
           carryLegacy ((Just _, p) : rest) = p : map snd rest
           carryLegacy rs =
-            [ClusterFace r ix ix False | (ix, r) <- runs dual role (T.concat (map (clusterSource . snd) rs))]
+            [ClusterFace r ix ix False | (ix, r) <- roleRuns (T.concat (map (clusterSource . snd) rs))]
           fragments
             | null (roleRules role) || not (any (isJust . fst) selectedPlans) =
-                [(r, run (ix, r)) | (ix, r) <- runs dual role t]
+                [(r, run (ix, r)) | (ix, r) <- roleRuns t]
             | otherwise = concatMap units (groupBy ((==) `on` clusterEmoji) planned)
           units ps@(p : _)
             | clusterEmoji p = map emoji ps
@@ -559,8 +575,22 @@ provide fid faces body roles ruleFaces variants =
           units [] = []
           offsets = scanl (+) 0 (map (T.length . fst) fragments)
           -- Convert the byte offsets within a run to character indices in t.
-          inText r start sh = sh {shCluster = start + T.length (TE.decodeUtf8Lenient (BS.take (shCluster sh) (TE.encodeUtf8 r)))}
-       in concat [map (inText r start) gs | ((r, gs), start) <- zip fragments offsets]
+          inText r start gs =
+            let bytes = TE.encodeUtf8 r
+                tied = Map.fromList
+                  [ (n, (from, source))
+                  | not vertical, T.any isTieBar r,
+                    (from, source) <- snd (mapAccumL (\a u -> (a + T.length u, (a, u))) 0 (unitsFor r)),
+                    T.any isTieBar source,
+                    n <- [from .. from + T.length source - 1]
+                  ]
+                convert sh =
+                  let before = T.length (TE.decodeUtf8Lenient (BS.take (shCluster sh) bytes))
+                   in case Map.lookup before tied of
+                        Just (from, source) -> sh {shCluster = start + from, shText = source}
+                        Nothing -> sh {shCluster = start + before}
+             in withParts (map convert gs)
+       in concat [inText r start gs | ((r, gs), start) <- zip fragments offsets]
     variedIndex ScopedShaping {shAxes = scope} base =
       case Map.lookup (base, scope) variants of
         Just (Right ix) -> ix

@@ -2472,7 +2472,44 @@ fixture as the Japanese face.
 -}
 combiningTests :: [TestTree]
 combiningTests =
-  [ testCase "PDF: cafe◌́ is drawn in the Latin face only" $ do
+  [ testCase "root ADR 0597 I1, I3, A1: the drawn IPA accents are present in the font subset" $ do
+      andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+          source = "t̪ n̩ ã̰ ḁ̈ t͡ʃ t͜s kʰ\n"
+          accents = [2712, 2663, 2553, 2623, 2495, 2524]
+      pdf <- miniPdf realProvider False style source [("fonts/andika.ttf", andika)]
+      streams <- inflateAll pdf
+      let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+          drawn = map dGlyph (drawnGlyphs content)
+          subsets = [f | f <- streams, BS.take 4 f == "\0\1\0\0"]
+      assertBool "the accents are painted as text" (all (`elem` drawn) accents)
+      case subsets of
+        [embedded] -> mapM_ (\g -> assertBool ("embedded glyph " <> show g) (trueTypeGlyphPresent embedded g)) accents
+        _ -> assertFailure ("expected one TrueType subset, found " <> show (length subsets))
+      extractedText (toUnicodeEntries streams) content @?= T.filter (not . (`elem` (" \n" :: String))) source,
+    testCase "root ADR 0597 I2, A2: an upper or lower tie fits or breaks as a unit" $ do
+      andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+      let style columns = replaceIn "characters = 12" ("characters = " <> BC.pack (show columns)) horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+          check tie columns expectNext = do
+            r <- layoutMiniFonts realProvider miniManifest (style columns) ("mmm " <> tie <> "\n") [("fonts/andika.ttf", andika)]
+            (_, pl) <- either (assertFailure . show) pure r
+            let linesWithText = [[bcText c | Box _ c <- lineItems (slLine sl), not (T.null (bcText c))] | sl <- Map.elems (plLines pl)]
+            if expectNext then linesWithText @?= [["mmm"], [tie]] else linesWithText @?= [["mmm", tie]]
+      mapM_ (\tie -> check tie (3 :: Int) True >> check tie 8 False) ["t͡ʃ", "t͜s"],
+    testCase "root ADR 0597 I4, A1: Emet text and direct IPA use the same text positions" $ do
+      andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+          phonetics = "t̪ n̩ ã̰ t͡ʃ kʰ"
+          converter = TE.encodeUtf8 ("pub inline ipa :: String -> Inlines\nipa _ = [Inline.Text \"" <> phonetics <> "\"]\n")
+          files = [("fonts/andika.ttf", andika), ("fn/ipa.emet", converter)]
+          inspect pdf = do
+            streams <- inflateAll pdf
+            let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+            pure (drawnGlyphs content, extractedText (toUnicodeEntries streams) content)
+      direct <- miniPdf realProvider False style (phonetics <> "\n") files >>= inspect
+      fromEmet <- miniPdf realProvider False style "@import fn/ipa.emet * as x\n\n[x.ipa t_d]\n" files >>= inspect
+      fromEmet @?= direct,
+    testCase "PDF: cafe◌́ is drawn in the Latin face only" $ do
       pdf <- combiningPdf "cafe\x301\n"
       resources <- fontResources pdf
       content <- BS.concat <$> inflateAll pdf
@@ -2506,6 +2543,22 @@ combiningTests =
       serif <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
       pure [("fonts/noto.otf", noto), ("fonts/serif.ttf", serif)]
     combiningPdf src = combiningFiles >>= miniPdf realProvider False combiningStyle src
+
+-- | A retained TrueType glyph has a nonempty slice of the glyf table.
+trueTypeGlyphPresent :: BS.ByteString -> Int -> Bool
+trueTypeGlyphPresent font gid =
+  or
+    [ gid < readAt 2 (maxp + 4)
+        && readAt entry (loca + gid * entry) < readAt entry (loca + (gid + 1) * entry)
+    | headTable <- table "head",
+      loca <- table "loca",
+      maxp <- table "maxp",
+      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4
+    ]
+  where
+    readAt :: Int -> Int -> Int
+    readAt len at = BS.foldl' (\n b -> 256 * n + fromIntegral b) 0 (BS.take len (BS.drop at font))
+    table tag = [readAt 4 (at + 8) | n <- [0 .. readAt 2 4 - 1], let at = 12 + n * 16, BS.take 4 (BS.drop at font) == tag]
 
 -- | A copy of an sfnt font with the tag of one table record changed.
 renameTable :: BS.ByteString -> BS.ByteString -> BS.ByteString -> BS.ByteString

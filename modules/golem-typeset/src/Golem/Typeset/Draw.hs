@@ -20,7 +20,8 @@ import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
-import Data.List (groupBy, mapAccumL, nub, nubBy)
+import Data.List (groupBy, mapAccumL, nub, nubBy, partition)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -74,13 +75,15 @@ import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
+import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
+import Golem.Unicode.CharClass (isPhoneticLetter)
 import Golem.Unicode.FontMatch (isEmojiCluster)
-import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar)
 import Text.Printf (printf)
 
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
@@ -683,11 +686,14 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      used = Map.map toUnicodeOf (Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)])
+      drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)]
+      unicodeEntries = Map.map (Map.fromList . toUnicodeOf) drawnGlyphsByFont
+      -- Glyphs that carry no text are still drawn and belong in the subset.
+      used = Map.mapWithKey (\f gs -> Map.toList (Map.union (Map.findWithDefault Map.empty f unicodeEntries) (Map.fromList [(g, "") | (g, _, _) <- gs, g /= 0]))) drawnGlyphsByFont
       -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
       glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
-      textEntries = Map.map Map.fromList used
+      textEntries = unicodeEntries
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
       finish fontsUsed =
         let programs = [case P.fontProgram f of P.TrueTypeProgram b -> b; P.CffProgram b -> b | f <- Map.elems fontsUsed]
@@ -1015,7 +1021,39 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | scale /= 0 = P.ScaledGlyphRun (ref ix False) size (1000 + scale) [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
         | otherwise = P.GlyphRun (ref ix False) size [(code ix g, gx, gy) | (g, _, off, o) <- xs, let (gx, gy) = moved turned o (x0 + off, y0)]
       code = lfCode fonts
-   in (segments (occurrences placed), [(refOf ix tu, g, t, part) | (ix, g, t, _, tu, _, _, part) <- placed])
+      draws
+        | not v, T.any phonetic txt, Just group <- phoneticGroup = Positioned.positionedMarks (\(P.FontRef k) -> code (k `div` 2)) (x0, y0) group
+        | otherwise = segments (occurrences placed)
+      phonetic c =
+        isPhoneticLetter c
+          || isTieBar c
+          || (c >= '\x0318' && c <= '\x033F' && c /= '\x0327' && c /= '\x0328')
+          || (c >= '\x1DC4' && c <= '\x1DC9')
+      phoneticGroup = do
+        let (bases, ornaments) = partition ((/= 0) . snd) (zip placed [a | (_, _, a, _, _, _, _, _, _) <- gs])
+            (base, attachments) = if null bases then splitAt 1 ornaments else (bases, ornaments)
+        b <- NonEmpty.nonEmpty (map glyphPlacement base)
+        ((face, _, _, _, _, _, _, _), _) <- listToMaybe base
+        let mid = lfEmBoxCentral fonts face
+            adv = sum [unSp (toSp size a + e) | (_, _, a, _, _, _, e, _, _) <- gs]
+            metrics = Positioned.PositionedMetrics (Sp (squeezed squeeze adv)) (toSp size (mid + 1 / 2)) (toSp size (mid - 1 / 2)) (inkBounds (mapMaybe glyphInk placed))
+        pure (Positioned.PositionedGroup b (map glyphPlacement attachments) metrics (Just (Positioned.PositionedSource (0, T.length txt) txt)))
+      glyphPlacement ((ix, g, _, (sl, stroke), _, off, o, _), adv) =
+        let style = P.RunStyle (1000 + scale) False (if sl then syntheticSlant else 0) stroke
+         in Positioned.Placement (moved False o (off, 0)) (Positioned.PositionedRun (ref ix False) size style [Positioned.PositionedGlyph g (toSp size adv) (0, 0)])
+      glyphInk (ix, g, _, (sl, stroke), _, off, o, _) = do
+        (l, b, r, t) <- lfInkBox fonts ix g
+        let (x, y) = moved False o (off, 0)
+            slant = if sl then syntheticSlant else 0
+            sx u v' = toSp size (u * (1000 + fromIntegral scale) / 1000 + slant * v')
+            sy = toSp size
+            pad = Sp ((unSp stroke + 1) `div` 2)
+        pure (x + min (sx l b) (sx l t) - pad, y + sy b - pad, x + max (sx r b) (sx r t) + pad, y + sy t + pad)
+      inkBounds [] = Nothing
+      inkBounds (b : bs) =
+        let (x, y, r, t) = foldl' (\(l, d, h, u) (l', d', h', u') -> (min l l', min d d', max h h', max u u')) b bs
+         in Just (Rect x y (r - x) (t - y))
+   in (draws, [(refOf ix tu, g, t, part) | (ix, g, t, _, tu, _, _, part) <- placed])
   where
     fonts = deFonts env
 

@@ -16,6 +16,7 @@ module Golem.Unicode.CharClass
     dualJapaneseClass,
     spanIsJapanese,
     isExtending,
+    isPhoneticLetter,
     clusters,
   )
 where
@@ -82,8 +83,15 @@ charClass c
   | inSet smallKana c = SmallKana
   | c == '\x3000' = IdeographicSpace
   | (c >= '\x3041' && c <= '\x309F') || (c >= '\x30A0' && c <= '\x30FF') = Kana
-  | isAscii c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
+  | isAscii c || (c >= '\x00A0' && c <= '\x024F') || isPhoneticLetter c || (c >= '\x0370' && c <= '\x04FF') = Western
   | otherwise = Ideograph
+
+-- | IPA Extensions, spacing modifier letters and the five Chao tone letters.
+isPhoneticLetter :: Char -> Bool
+isPhoneticLetter c =
+  (c >= '\x0250' && c <= '\x02AF')
+    || (c >= '\x02B0' && c <= '\x02FF' && generalCategory c == ModifierLetter)
+    || (c >= '\x02E5' && c <= '\x02E9')
 
 {- | The characters of both scripts (docs/adr ADR 0187): Japanese and
 Latin text both use them, so the character alone does not tell which it

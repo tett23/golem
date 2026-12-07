@@ -89,7 +89,7 @@ import Golem.Project.Style.Types (Dim (..), dimToSp)
 import Golem.Syntax (Diagnostic, Severity (..), SrcSpan (..), diagnostic, mkSpan, spanLength)
 import Golem.Unicode.CharClass
 import Golem.Unicode.FontMatch (isEmojiCluster)
-import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 
 {- | The class of a character in a look: of the language of its span
 (docs/adr ADR 0187), 'charClass' outside one.
@@ -680,7 +680,7 @@ fitItemsWith ends env w items0
         isNothing (bcMark c),
         bcPadStart c == 0,
         bcPadEnd c == 0,
-        gs@(_ : _ : _) <- graphemeClusters (bcText c) =
+        gs@(_ : _ : _) <- joinTieBars (graphemeClusters (bcText c)) =
           let lk = bcLook c
               tr = Sp (round (toInteger (lkTracking lk) * unSp (lkSize lk) % 1000))
               starts = scanl (+) 0 (map lengthWord8 gs)
@@ -1621,6 +1621,7 @@ strippedPieces env lk (edgeBefore, edgeAfter) shys t
     after it, variation selectors among them (golem-pdf ADR 0006,
     golem-driver ADR 0036); the classes come from the base characters -}
     units
+      | T.any isTieBar t = [(u, usesUnicodeFont env lk u) | u <- joinTieBars (graphemeClusters t)]
       | maybe False ceManualKern env = [(u, usesUnicodeFont env lk u) | u <- graphemeClusters t]
       | Just chosen <- env >>= ceUnicodeFont = [(u, chosen lk u) | u <- unicodeFontUnits (chosen lk) clusters t]
       | otherwise = [(u, False) | u <- clusters t]
@@ -1634,7 +1635,7 @@ strippedPieces env lk (edgeBefore, edgeAfter) shys t
     -- ends of the text in the run of the characters of the paragraph (docs/adr ADR 0283)
     isJoiner c = isNothing (lkLang lk) && isJoinerCharacter c
     latinish =
-      [ not (selected && (isEmojiCluster u || length (take 2 (clusters u)) > 1))
+      [ not (selected && (isEmojiCluster u || not (T.any isTieBar u) && length (take 2 (clusters u)) > 1))
           && (isLatinWordChar c || (isJoiner c && (side edgeBefore (reverse before) || side edgeAfter after)))
       | (i, ((u, selected), c)) <- zip [0 :: Int ..] (zip units cs),
         let before = take i cs
@@ -2550,7 +2551,8 @@ wordItems env lk lead word shys joinedShys =
       {- an element's pieces: the patterns' cuts of its letters, what is
       before them back on the first piece and what is after them (the
       trailing hyphens among it) on the last (docs/adr/0222) -}
-      pieces el =
+      pieces el = keepTieBars el (patternPieces el)
+      patternPieces el =
         let units = clusters el
             (stemUnits, _) = spanEnd (\u -> let b = T.filter (not . isExtending) u in not (T.null b) && T.all isHyphen b) units
             (preUnits, rest) = break isLetterUnit units
@@ -2579,7 +2581,7 @@ wordItems env lk lead word shys joinedShys =
       those that are breaks, and at nothing else; the elements are those of
       the written hyphens, which a word kept whole by explicit-hyphen-penalty
       10000 is not broken at -}
-      cuts = maybe (softHyphenCuts lk word shys) wsCuts joinedShys
+      cuts = filter (tieBreakAt word) (maybe (softHyphenCuts lk word shys) wsCuts joinedShys)
       shyElements = maybe (IntSet.fromList [fst (elementSpan word p) | p <- shys]) (IntSet.fromList . wsNoPatterns) joinedShys
       withShy = not (IntSet.null shyElements)
       breakAfter = [softPen | maybe False wsBreakAfter joinedShys]
@@ -2771,6 +2773,18 @@ splitAtCuts cuts o part = case [c - o | c <- cuts, c > o, c < o + T.length part]
   where
     go at (c : cs) t = let (a, b) = T.splitAt (c - at) t in a : go c cs b
     go _ [] t = [t]
+
+-- | Discard the break opportunities that land between two tied bases.
+keepTieBars :: Text -> [Text] -> [Text]
+keepTieBars text pieces'
+  | T.any isTieBar text = splitAtCuts (filter (tieBreakAt text) (scanl (+) 0 (map T.length pieces'))) 0 text
+  | otherwise = pieces'
+
+tieBreakAt :: Text -> Int -> Bool
+tieBreakAt text =
+  if T.any isTieBar text
+    then let edges = IntSet.fromList (scanl (+) 0 (map T.length (joinTieBars (graphemeClusters text)))) in (`IntSet.member` edges)
+    else const True
 
 {- | A word cut after each run of hyphens and dashes that has a character
 before it and one after it (lime-|tree, a--|b; not -5 or pre-).

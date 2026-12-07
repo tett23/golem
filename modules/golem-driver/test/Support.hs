@@ -677,7 +677,7 @@ fakeFonts =
       lfHasFeature = \_ _ -> True,
       lfEmbed = \_ vertical used ->
         pure . Right $
-          Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 used ("Adobe", "Identity", 0)
+          Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 (filter (not . T.null . snd) used) ("Adobe", "Identity", 0)
     }
   where
     -- the role "wide" sets every character one em wide

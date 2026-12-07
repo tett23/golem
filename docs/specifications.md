@@ -6161,6 +6161,11 @@ ToUnicode で戻るクラスタは囲まないので、合字だけの本の内�
 ほかの結合文字は ToUnicode と ActualText の文字列から除かず、抜き出した文字列は原稿の文字列に戻る。
 HTML、EPUB、プレーンテキストは、異体字セレクタを原稿のまま出力する（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 
+横組みの PDF と閲覧用 PDF では、国際音声記号（IPA）の上下の補助記号を、フォントが返したグリフと位置で描く。
+タイバー U+0361 と U+035C の前後に基底の字があるときは、二字を一緒にシェイピングし、その間に改行や字間調整を入れない。
+補助記号に使うグリフもサブセットに埋め込み、抽出用の文字列には元の文字と空白を保つ。
+Emet が本文として返した IPA も同じ規則で組む。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
+
 ### sofel の呼び出し
 
 golem-font は sofel の呼び出しを純粋な関数として包む。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)

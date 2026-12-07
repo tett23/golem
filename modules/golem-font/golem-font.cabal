@@ -9,9 +9,11 @@ category:           Text
 build-type:         Simple
 extra-source-files:
   cbits/golem/*.h
+  test/fonts/Andika-Regular.ttf
 extra-doc-files:
   test/fonts/OFL.txt
   test/fonts/SourceSerif4-OFL.txt
+  test/fonts/Andika-LICENSE.txt
 
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
