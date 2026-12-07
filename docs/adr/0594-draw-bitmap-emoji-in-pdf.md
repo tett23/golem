@@ -6,7 +6,7 @@ Status: accepted-pending
 
 本文のフォントに絵文字のグリフがなくても、本文と絵文字を同じ行に組めるようにする。
 Golem の合成フォントでは絵文字に使うフォントを指定できる。
-現在は、そこから選んだグリフがカラー画像だけを持つ場合、その画像を PDF に描けない。 [root ADR 0549](0549-compose-pdf-fonts-by-unicode-class.md) [root ADR 0591](0591-warn-and-preserve-non-outline-glyphs.md)
+現在は、そこから選んだグリフがカラー画像だけを持つ場合、その画像を PDF に描けない。 [root ADR 0549](0549-compose-pdf-fonts-by-unicode-class.md) [root ADR 0598](0598-warn-and-preserve-non-outline-glyphs.md)
 
 ## 調査した事項
 
@@ -57,7 +57,7 @@ PNG と JPEG の読み込み、色プロファイル、アルファチャンネ�
 画像で描いても、PDF のコピー、検索、アクセシビリティ用の文字列は、VS16、ZWJ、地域指示子、修飾子、タグ文字を含む元の並びとする。
 同じクラスタの描画とテキスト層は、一つの文字として扱う。
 `[outline: …]` に含まれる場合は、単色のパスで再現できない旨の warning を出し、通常のカラー画像として描画する。
-座標で黒塗りする場合は、交差する絵文字の画像と文字列を一つの描画単位として処理する。 [root ADR 0588](0588-outline-inline-text-in-pdf.md) [root ADR 0589](0589-hide-manuscript-and-pdf-content.md) [root ADR 0591](0591-warn-and-preserve-non-outline-glyphs.md)
+座標で黒塗りする場合は、交差する絵文字の画像と文字列を一つの描画単位として処理する。 [root ADR 0588](0588-outline-inline-text-in-pdf.md) [root ADR 0589](0589-hide-manuscript-and-pdf-content.md) [root ADR 0598](0598-warn-and-preserve-non-outline-glyphs.md)
 
 カラー画像にも、元のフォントに適用する利用条件を適用する。
 外部承認付きで出力する場合に使う元のバイト列は、外部から承認した入力の範囲に含める。
@@ -108,7 +108,7 @@ G08100 の有無、テキスト層の一意性、同じ入力の決定性、画�
 ## 参考文献
 
 - [root ADR 0549](0549-compose-pdf-fonts-by-unicode-class.md)
-- [root ADR 0591](0591-warn-and-preserve-non-outline-glyphs.md)
+- [root ADR 0598](0598-warn-and-preserve-non-outline-glyphs.md)
 - [Unicode Emoji](https://www.unicode.org/reports/tr51/tr51-31.html)
 - [OpenType の CBDT 仕様](https://learn.microsoft.com/typography/opentype/spec/cbdt)
 - [OpenType の sbix 仕様](https://learn.microsoft.com/typography/opentype/spec/sbix)

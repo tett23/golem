@@ -50,7 +50,7 @@ v1 の命令は、既存の PDF 描画で意味を保てる変形、クリップ
 字幅、改行、縦組みの向きは元のシェイピング結果と組版の規則を使う。
 描画に使ったレイヤーのグリフ ID をコピーや検索に出さず、シェイピングに渡した文字列をクラスタごとに一度だけ文字層に入れる。
 アウトライン指定の中では、通常のカラー描画と warning を適用する。
-座標で黒塗りするときは、クラスタに対応する描画とテキスト層を取り除く。 [root ADR 0588](0588-outline-inline-text-in-pdf.md) [root ADR 0589](0589-hide-manuscript-and-pdf-content.md) [root ADR 0591](0591-warn-and-preserve-non-outline-glyphs.md)
+座標で黒塗りするときは、クラスタに対応する描画とテキスト層を取り除く。 [root ADR 0588](0588-outline-inline-text-in-pdf.md) [root ADR 0589](0589-hide-manuscript-and-pdf-content.md) [root ADR 0598](0598-warn-and-preserve-non-outline-glyphs.md)
 
 ベクトルにした場合も画像にした場合も、元のフォントの利用条件を適用する。
 外部承認付きのビルドは、描画に使う元のフォントを承認済みの入力に含める。
