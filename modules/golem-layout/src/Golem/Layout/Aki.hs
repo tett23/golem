@@ -66,9 +66,8 @@ akiPositions = \case
   "ideographic-space" -> chars [IdeographicSpace]
   "kana" -> chars [Kana]
   "ideograph" -> chars [Ideograph]
-  -- IPA is spaced as Western (root ADR 0601)
-  "western" -> chars [Western, Phonetic]
-  "japanese" -> chars [c | c <- [minBound .. maxBound], not (isLatinClass c)]
+  "western" -> chars [Western]
+  "japanese" -> chars [c | c <- [minBound .. maxBound], c /= Western]
   "line-start" -> [AkiLineStart]
   "paragraph-start" -> [AkiParagraphStart]
   "line-end" -> [AkiLineEnd]
@@ -94,7 +93,7 @@ defaultAkiSet = foldl' (\s (b, a, x) -> withAkiRule b a x s) (AkiSet Map.empty) 
     p = chars [Closing, FullStop, Comma]
     o = chars [Opening]
     m = chars [MiddleDot]
-    w = chars [Western, Phonetic]
+    w = chars [Western]
     j = chars [Hyphen, Dividing, Inseparable, Iteration, ProlongedSound, SmallKana, Kana, Ideograph]
     ids = chars [IdeographicSpace]
     rules =
