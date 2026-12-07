@@ -5832,8 +5832,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0495 adds the wait for wat2wasm on the runners of the tests.
 # Root ADR 0500 adds the check of the watchdog of the threaded suites of
 # golem-driver. Root ADR 0523 adds golem-test-support-debug-rts-test, which
-# checks root ADR 0520 I2 on the pull requests.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' "$WORK/out" |
+# checks root ADR 0520 I2 on the pull requests. Root ADR 0600 adds
+# golem-evaluate-test, which checks its I3 on the pull requests.
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
