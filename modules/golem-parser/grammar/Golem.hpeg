@@ -81,8 +81,6 @@ inFence n = n >= fenceBit
 %token SkippedArgs
 %token SkippedExpr
 %token SkippedReserved
-%token NumberMark
-%token NumberBody
 %token RangeOp
 
 %inline Sp
@@ -253,7 +251,7 @@ ParaEnd <- Nl (BlankLine / !.) { () }
 # Characters that start a block at the beginning of a line.
 BlockStart :: ()
 BlockStart <- '---' Sp (Nl / !.) { () }
-            / !NumberOpen '#' { () }
+            / '#' { () }
             / '-' [ \t] { () }
             / '+' [ \t] { () }
             / '=' [ \t:] { () }
@@ -282,7 +280,6 @@ HeadInline <- Escape { () }
             / InlineCommand(ind) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / NumberShorthand { () }
             / Text { () }
 
 HashMark :: ()
@@ -306,29 +303,11 @@ Inline <- Escape { () }
         / InlineCommand(ind) { () }
         / BadBracket { () }
         / BadBreak { () }
-        / NumberShorthand { () }
         / Text { () }
         / LineContinuation(ind) { () }
 
 Text :: ()
-Text <- (![\[\\\n] !'%%' !NumberOpen .)+ { () }
-
-# The number shorthand ##N## (golem-parser ADR 0011): ## followed by an
-# ASCII digit opens it wherever text may be written. The grammar reads up
-# to the closing ## or to a character that cannot be inside; the
-# evaluation checks the contents. It never fails after the open, so it
-# needs no label.
-NumberOpen :: ()
-NumberOpen <- '##' [0-9] { () }
-
-NumberShorthand :: ()
-NumberShorthand <- &NumberOpen NumberMark NumberBody NumberMark? { () }
-
-NumberMark :: ()
-NumberMark <- '##' { () }
-
-NumberBody :: ()
-NumberBody <- (![#\n\[\]|\\] !'%%' .)+ { () }
+Text <- (![\[\\\n] !'%%' .)+ { () }
 
 Escape :: ()
 Escape <- '\\' ![\n] . { () }
@@ -460,12 +439,11 @@ SlotInline <- Escape { () }
             / InlineCommand(ind) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / NumberShorthand { () }
             / SlotText { () }
             / LineContinuation(ind) { () }
 
 SlotText :: ()
-SlotText <- (![\[\\\n|\]] !'%%' !NumberOpen .)+ { () }
+SlotText <- (![\[\\\n|\]] !'%%' .)+ { () }
 
 # ------------------------------------------------------------ expressions
 
@@ -762,11 +740,10 @@ CellInline <- Escape { () }
             / InlineCommand(0) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / NumberShorthand { () }
             / CellText { () }
 
 CellText :: ()
-CellText <- (![\[\\\n|] !'%%' !NumberOpen .)+ { () }
+CellText <- (![\[\\\n|] !'%%' .)+ { () }
 
 TableDelimiter(ind :: Int) :: ()
 TableDelimiter <- Ind(ind) (Pipe Delim)+ Pipe Sp { () }

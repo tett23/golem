@@ -25,8 +25,6 @@ enum TokenType {
   CELL_TEXT,
   COMMENT,
   PROOF_COMMENT,
-  NUMBER_OPEN,
-  NUMBER_CLOSE,
   CODE_CONTENT,
   CODE_CLOSE,
   ERROR_SENTINEL,
@@ -86,7 +84,6 @@ static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
 static bool is_space(int32_t c) { return c == ' ' || c == '\t'; }
 
-static bool is_digit(int32_t c) { return c >= '0' && c <= '9'; }
 
 typedef struct {
   bool block_start;
@@ -94,7 +91,7 @@ typedef struct {
 } LineStart;
 
 /* What the line at the lexer starts with (BlockStart of Golem.hpeg): #
- * (but not ##N, and not seven # or more, which Golem rejects as G01012 and
+ * (but not seven # or more, which Golem rejects as G01012 and
  * the editors do not show as a heading, docs/adr/0188), - and +, = and =:,
  * |, ```, @name and @!. Only looks: the caller has marked the end of its
  * token. */
@@ -107,7 +104,7 @@ static LineStart line_start(TSLexer *lexer) {
         advance(lexer);
         n++;
       }
-      r.block_start = n == 2 ? !is_digit(lexer->lookahead) : n < 7;
+      r.block_start = n < 7;
       return r;
     }
     case '-':
@@ -278,7 +275,7 @@ static bool scan_comment(TSLexer *lexer, const bool *valid) {
   }
 }
 
-/* Text up to [, \, the end of the line, %% or ##N; in a slot also | and ],
+/* Text up to [, \, the end of the line, %%; in a slot also | and ],
  * in a cell also |. any: the lexer has read text already. */
 static bool scan_text(TSLexer *lexer, enum TokenType kind, bool any) {
   if (any) lexer->mark_end(lexer);
@@ -289,10 +286,6 @@ static bool scan_text(TSLexer *lexer, enum TokenType kind, bool any) {
     if (kind == CELL_TEXT && c == '|') break;
     advance(lexer);
     if (c == '%' && lexer->lookahead == '%') break;
-    if (c == '#' && lexer->lookahead == '#') {
-      advance(lexer);
-      if (is_digit(lexer->lookahead)) break;
-    }
     any = true;
     lexer->mark_end(lexer);
   }
@@ -351,23 +344,6 @@ bool tree_sitter_golem_external_scanner_scan(void *payload, TSLexer *lexer, cons
   if (lexer->lookahead == '%') {
     advance(lexer);
     if (lexer->lookahead == '%') return scan_comment(lexer, valid);
-    return text && scan_text(lexer, kind, true);
-  }
-  if (lexer->lookahead == '#') {
-    advance(lexer);
-    if (lexer->lookahead == '#') {
-      advance(lexer);
-      if (valid[NUMBER_CLOSE]) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = NUMBER_CLOSE;
-        return true;
-      }
-      if (is_digit(lexer->lookahead) && valid[NUMBER_OPEN]) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = NUMBER_OPEN;
-        return true;
-      }
-    }
     return text && scan_text(lexer, kind, true);
   }
   return text && scan_text(lexer, kind, false);

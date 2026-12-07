@@ -80,16 +80,17 @@ function* cases() {
     const comment = opening + 'open\nclose%%';
     yield ['a' + comment + 'b\n', [[1, JSON.stringify(comment)]]];
   }
-  // Formatting inserts a KText space before the slot and cell separators.
+  // root ADR 0603: ## is plain text, so each run below is one KText token.
+  // The space fmt inserts before the slot and cell separators joins that
+  // token, and the comment positions stay the same after formatting.
   yield ['a%z##12##b%%note%%c\n[f: x##3##|y%%n%%z]\n\n|a##4##|b%%c%%d|\n|---|---|\n|u|v|\n',
-    [[5, '"%%note%%"'], [15, '"%%n%%"'], [24, '"%%c%%"']],
-    /Text "a%z".*NumberShorthand "##12##".*Text "bc".*Command.*\[\[Text "x", NumberShorthand "##3##"\], \[Text "yz"\]\].*Table.*\[\[Text "a", NumberShorthand "##4##"\], \[Text "bd"\]\]/su,
-    [[5, '"%%note%%"'], [16, '"%%n%%"'], [26, '"%%c%%"']]];
-  yield ['a##1\n', [], /Paragraph \[Text "a", NumberShorthand "##1"\]/u];
-  yield ['a##1#b\n', [], /Paragraph \[Text "a", NumberShorthand "##1", Text "#b"\]/u];
+    [[1, '"%%note%%"'], [8, '"%%n%%"'], [14, '"%%c%%"']],
+    /Text "a%z##12##bc".*Command.*\[\[Text "x##3##"\], \[Text "yz"\]\].*Table.*\[\[Text "a##4##"\], \[Text "bd"\]\]/su];
+  yield ['a##1\n', [], /Paragraph \[Text "a##1"\]/u];
+  yield ['a##1#b\n', [], /Paragraph \[Text "a##1#b"\]/u];
   yield ['a##x\n', [], /Paragraph \[Text "a##x"\]/u];
   yield ['a##１\n', [], /Paragraph \[Text "a##１"\]/u];
-  yield ['a##1%%n%%b\n', [[3, '"%%n%%"']], /Paragraph \[Text "a", NumberShorthand "##1", Text "b"\]/u];
+  yield ['a##1%%n%%b\n', [[1, '"%%n%%"']], /Paragraph \[Text "a##1b"\]/u];
   yield ['[= -(2+3)**2<30]\n', [],
     /EBinary\s+OpLt\s+EUnary\s+Negate\s+EBinary Pow \(EBinary Add \(ENat 2\) \(ENat 3\)\) \(ENat 2\)\s+ENat 30/u];
   yield ['[= 8-3-2*6/3]\n', [],

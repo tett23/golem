@@ -766,45 +766,32 @@ settingsStyle :: Style
 settingsStyle =
   either (error . show) id (parseStyle (FileId 9) "[color.swatches]\naccent = { cmyk = [0, 80, 100, 0] }\n\n[paragraph-styles.quote]\nindent = \"1zw\"\n")
 
--- | The number shorthand ##…## (golem-parser ADR 0011).
+-- | ##…## is no syntax of the core; it is text (root ADR 0603).
 shorthandTests :: TestTree
 shorthandTests =
   testGroup
-    "the number shorthand ##…## (golem-parser ADR 0011)"
-    [ testProperty "##N## is [number-text N]" $ property $ do
-        n <- forAll (Gen.integral (Range.linear 0 (10 ^ (15 :: Int))))
-        let t = T.pack (show (n :: Integer))
-        paraOf ("##" <> t <> "##\n") === paraOf ("[number-text " <> t <> "]\n")
-        errs ("##" <> t <> "##\n") === [],
-      testCase "##10## is a Number at the whole shorthand" $
-        body "a##10##b\n" @?= [Paragraph Nothing [Text (mkSpan (FileId 1) 0 1) "a", Number (mkSpan (FileId 1) 1 7) 10 Nothing, Text (mkSpan (FileId 1) 7 8) "b"]],
-      testCase "anything but ASCII digits is G02078 at the whole shorthand" $ do
-        let msg = "## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \\## と書きます"
+    "##…## is text (root ADR 0603)"
+    [ testCase "root ADR 0603 I1: 令和##6##年 is one text of its own spelling without diagnostics" $ do
+        body "令和##6##年\n" @?= [Paragraph Nothing [Text (mkSpan (FileId 1) 0 14) "令和##6##年"]]
+        diags "令和##6##年\n" @?= [],
+      testCase "root ADR 0603 I1: the forms that were G02078 are text without diagnostics" $
         mapM_
-          (\(src, e) -> (src, diags src) @?= (src, [("G02078", msg, 0, e)]))
-          [("##007##\n", 7), ("##1..5##\n", 8), ("##1,000##\n", 9), ("##1 2##\n", 7), ("##12年\n", 7)]
-        body "##1..5##\n" @?= [Paragraph Nothing []],
-      testCase "inside [code: ...] it is text" $ do
+          (\src -> (src, diags src, paraOf src) @?= (src, [], [T.dropEnd 1 src]))
+          ["a##007##\n", "a##1..5##\n", "a##1,000##\n", "a##1 2##\n", "a##12年\n", "a##17:Tcy##\n", "a##9223372036854775808##\n"],
+      testCase "root ADR 0603 I1: ##1## stays text in [code: ...] and a styled slot" $ do
         let c = ctx {ctxCharStyles = Set.fromList ["code", "strong", "note"]}
         fst (run c "[code: ##1##]\n") @?= [Paragraph Nothing [CharStyle (mkSpan (FileId 1) 0 13) "code" [Text (mkSpan (FileId 1) 7 12) "##1##"]]]
-        snd (run c "[code: ##1.5##]\n") @?= []
         snd (run c "[code: [strong: ##12年]]\n") @?= []
         map (fmap stripSpans . paraInlines) (fst (run c "[style code: ##1##]\n")) @?= [Just ["<code>", "##1##"]]
-        map (fmap stripSpans . paraInlines) (fst (run c "[style note: ##1##]\n")) @?= [Just ["<note>", "<number 1 Nothing>"]],
-      testCase "a plugin over code gets the text; a plugin over number-text gets the call" $ do
-        let slotText = PluginCommand (\_ slots sp -> Right ([Text sp (T.concat [t | Text _ t <- concat slots])], []))
-            overCode = noPlugins {phOverrides = Map.fromList [(BCode, slotText)]}
-            overNumber = noPlugins {phOverrides = Map.fromList [(BNumberText, pluginOutput)]}
-        map (fmap stripSpans . paraInlines) (fst (run ctx {ctxPlugins = overCode} "[code: ##1##]\n")) @?= [Just ["##1##"]]
-        map (fmap stripSpans . paraInlines) (fst (run ctx {ctxPlugins = overNumber} "a##1##\n")) @?= [Just ["aPLUGIN"]],
-      testCase "a ruby base takes a number; a reading does not, as [number-text 1]" $ do
-        case body "[ruby だいいち: 第##1##]\n" of
+        map (fmap stripSpans . paraInlines) (fst (run c "[style note: ##1##]\n")) @?= [Just ["<note>", "##1##"]],
+      testCase "root ADR 0603 I1: a plugin over number-text is not called for ##1##" $ do
+        let overNumber = noPlugins {phOverrides = Map.fromList [(BNumberText, pluginOutput)]}
+        map (fmap stripSpans . paraInlines) (fst (run ctx {ctxPlugins = overNumber} "a##1##\n")) @?= [Just ["a##1##"]],
+      testCase "a ruby base takes a number; a reading does not" $ do
+        case body "[ruby だいいち: 第[number-text 1]]\n" of
           [Paragraph Nothing [Ruby _ _ a]] -> assertBool (show a) (or [True | Number {} <- raBase a])
           other -> assertFailure (show other)
-        assertBool "G02043" ("G02043" `elem` errs "[ruby [number-text 1]: 一]\n"),
-      testCase "[tcy: ##10##] is G02040 as [tcy: [number-text 10]]" $ do
-        errs "[tcy: ##10##]\n" @?= errs "[tcy: [number-text 10]]\n"
-        assertBool "G02040" ("G02040" `elem` errs "[tcy: ##10##]\n")
+        assertBool "G02043" ("G02043" `elem` errs "[ruby [number-text 1]: 一]\n")
     ]
 
 -- | @channel, the list of a channel of a plugin (golem-doc ADR 0007).
@@ -843,7 +830,7 @@ int64Tests =
         diags "[number-text [= 2 ** 63]]\n" @?= [("G02091", msg, 0, 25)]
         msgs "[number-text [= -(2 ** 63) - 1]]\n" @?= [("G02091", msg)]
         paraOf "a[number-text [= 2 ** 63]]b\n" @?= ["ab"]
-        msgs "##9223372036854775808##\n" @?= [("G02091", msg)],
+        msgs "[number-text 9223372036854775808]\n" @?= [("G02091", msg)],
       testCase "@number beyond int64 is G02091 at its line and numbers as without it" $ do
         let src = "@number 9223372036854775808\n# h\n"
         diags src @?= [("G02091", msg, 0, 28)]
@@ -877,7 +864,6 @@ int64Tests =
             big = ("G02086", "数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）")
         msgs "[number-text [= 1e1300]]\n" @?= [big]
         msgs ("[number-text " <> huge <> "]\n") @?= [big]
-        msgs ("##" <> huge <> "##\n") @?= [big]
         paraOf ("a[number-text " <> huge <> "]b\n") @?= ["ab"]
         greet <- maybe (assertFailure "greet is not built in") pure (pluginCommandName "greet")
         let hook = noPlugins {phCommands = Map.fromList [(greet, pluginOutput)]}

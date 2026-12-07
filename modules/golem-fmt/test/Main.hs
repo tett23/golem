@@ -93,7 +93,7 @@ spaces :: Gen Text
 spaces = Gen.element ["", " ", "  ", "   "]
 
 word :: Gen Text
-word = Gen.element ["語", "word", "漢字", "\\a", "\\[", "x", "日本語の文", "##36##", "\\##1##"]
+word = Gen.element ["語", "word", "漢字", "\\a", "\\[", "x", "日本語の文", "a##36##", "\\##1##"]
 
 inline :: Gen Text
 inline =
@@ -326,12 +326,7 @@ tests =
         case format "[strong: a\n" of
           Unformattable ds -> assertBool "diagnostics" (not (null ds))
           Formatted r -> assertFailure ("formatted: " <> show r),
-      -- golem-parser ADR 0011
-      testCase "##36## and [number-text 36] are kept; the escape of \\##1## stays" $ do
-        formatted "##36##\n" @?= "##36##\n"
-        formatted "[number-text 36]\n" @?= "[number-text 36]\n"
-        formatted "\\##1##\n" @?= "\\##1##\n",
-      testCase "golem-parser ADR 0014 I5: styled shorthands and explicit commands retain their own spelling (root ADR 0495 I3)" $
+      testCase "root ADR 0603 I1: ##…## is text that formatting keeps; the escape of \\##1## stays" $
         mapM_
           ( \source -> do
               assertBool ("formattable: " <> show source) (isFormatted (format source))
@@ -339,37 +334,17 @@ tests =
               once @?= source
               astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
               formatted once @?= once
-              formatted (formatted once) @?= once
           )
-          [ "##0:tcy####47:kanji####804:kanji-digits##\n",
-            "##23:custom## [number-text 23 style=custom]\n",
-            "##23:future9-style##\n",
+          [ "a##36## [number-text 36]\n",
+            "a##0:tcy####47:kanji####804:kanji-digits##\n",
             "# 第##47:kanji##章\n\n本文##23:tcy##。\n",
-            "| ##47:tcy## | [number-text 47 style=tcy] |\n|---|---|\n| ##804:kanji-digits## | ##23:kanji## |\n"
-          ],
-      testCase "golem-parser ADR 0014 I3, I5: code and escaped styled shorthands survive repeated formatting (root ADR 0495 I3)" $
-        mapM_
-          ( \source -> do
-              assertBool ("formattable: " <> show source) (isFormatted (format source))
-              let once = formatted source
-              once @?= source
-              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
-              formatted once @?= once
-          )
-          [ "[code: ##47:tcy##]\n",
+            "| ##47:tcy## | [number-text 47 style=tcy] |\n|---|---|\n| ##804:kanji-digits## | ##23:kanji## |\n",
+            "[code: ##47:tcy##]\n",
             "```\n##47:tcy##\n##804:kanji-digits##\n```\n",
-            "\\##47:tcy##\n"
+            "\\##1##\n",
+            "\\##47:tcy##\n",
+            "a##047:tcy## ##47:## ##47:Tcy## ##47:tcy\n"
           ],
-      testCase "golem-parser ADR 0014 I4, I5: formatting retains malformed bodies for evaluation diagnostics (root ADR 0495 I3)" $
-        mapM_
-          ( \source -> do
-              assertBool ("formattable: " <> show source) (isFormatted (format source))
-              let once = formatted source
-              once @?= source
-              astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
-              formatted once @?= once
-          )
-          ["##047:tcy##\n", "##47:##\n", "##47::tcy##\n", "##47: tcy##\n", "##47:Tcy##\n", "##47:tcy\n"],
       -- golem-parser ADR 0013
       testCase "**[...] after a keyword argument is formatted" $
         case format "[f k=v **[h]]\n" of

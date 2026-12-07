@@ -149,7 +149,7 @@ compareEvalWith handlers source name args budget expected = do
       ([], Just program) ->
         pure
           $ either (Left . diagCode) Right
-          $ callFunctionLimited budget handlers program callSpan "main.emet" name args
+          $ fst (callFunctionCountedWithLimit budget handlers program callSpan "main.emet" name args)
       (diagnostics, _) -> assertFailure (show diagnostics) >> fail "unreachable"
 
 -- * Sources from trees

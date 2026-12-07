@@ -9,7 +9,6 @@ module Golem.Emet
     sessionPath,
     loadProgram,
     callFunction,
-    callFunctionLimited,
     callFunctionCountedWithLimit,
     callFunctionWarned,
     programOthers,
@@ -547,10 +546,6 @@ steps and depth are reported.
 -}
 callFunction :: Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> Either Diagnostic Result
 callFunction hs p at path name = evalCall hs (prGlobals p) (prFiles p) at (path, name)
-
--- | 'callFunction' with another limit of steps (docs/adr/0162: a filter's grows with the document).
-callFunctionLimited :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> Either Diagnostic Result
-callFunctionLimited limit hs p at path name = fst . callFunctionCountedWithLimit limit hs p at path name
 
 {- | A nested Emet function uses the caller's remaining budget and gives
 back its step count (root ADR 0570).

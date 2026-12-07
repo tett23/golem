@@ -126,7 +126,6 @@ astParts (A.File _ blocks) = concatMap block blocks
       A.Escaped c -> [Part sp (Just (T.singleton c))]
       A.SoftBreak -> [Part sp (Just "")]
       A.Expr _ -> [Part sp Nothing]
-      A.NumberShorthand _ -> [Part sp Nothing]
       A.Command _ _ slots -> Part sp Nothing : concatMap (concatMap inline) slots
       A.ProofComment _ -> [Part sp (Just "")]
       _ -> []

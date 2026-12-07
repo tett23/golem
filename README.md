@@ -288,13 +288,15 @@ HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書�
 ### 数の表記
 
 縦中横の外側は和文一字として扱い、既定では前後の和文との間に余分な四分アキを入れない。
-`[tcy: 12]`、`[number-text 12 style=tcy]`、`##12:tcy##` に同じ外側の規則を使い、明示した字間とアキは保つ（[root ADR 0479](docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md)）。
+`[tcy: 12]` と `[number-text 12 style=tcy]` に同じ外側の規則を使い、明示した字間とアキは保つ（[root ADR 0479](docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md)）。
 
-`[number-text 0.10]` と `##0.1##` は、同じ有理数 1/10 を保持し、`0.1` と表示する。
-`##0.10:tcy##` は `[number-text 0.10 style=tcy]` と同じ IR を作り、縦組みでは正規化した表記全体を縦中横にする（[root ADR 0478](docs/adr/0478-accept-rational-values-in-number-text.md)）。
+`[number-text 0.10]` と `[number-text 0.1]` は、同じ有理数 1/10 を保持し、`0.1` と表示する。
+`[number-text 0.10 style=tcy]` は、縦組みでは正規化した表記全体を縦中横にする（[root ADR 0478](docs/adr/0478-accept-rational-values-in-number-text.md)）。
 
-`##17:tcy##` は `[number-text 17 style=tcy]`、`##17:kanji##` は `[number-text 17 style=kanji]` と同じ意味である（[golem-parser ADR 0014](docs/golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)）。
-書字方向に応じた数の表記を、一つの数ごとに指定できる。
+`[number-text 17 style=tcy]` や `[number-text 17 style=kanji]` のように、書字方向に応じた数の表記を、一つの数ごとに指定できる。
+
+本体の文法は、数の糖衣構文 `##…##` を持たず、`##6##` は地の文としてそのまま組む（[root ADR 0603](docs/adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+`##6##` を `[number-text 6]` と同じ意味にしたいときは、見本の Emet のフィルタ `extensions/number-sugar.emet` をプロジェクトに足す。
 
 ### 書体とスタイル
 

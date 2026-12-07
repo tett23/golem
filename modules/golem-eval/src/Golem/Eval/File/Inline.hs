@@ -35,8 +35,6 @@ module Golem.Eval.File.Inline
     nameArg,
     writtenSymbolReference,
     staticInlineValueDiagnostics,
-    numberShorthandArguments,
-    codeSlots,
     argText,
     plainArgValue,
     choiceArgument,
@@ -59,7 +57,7 @@ where
 import Control.Monad (forM, when)
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
-import Data.Char (chr, isAscii, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
+import Data.Char (chr, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
 import Data.Either (lefts, rights)
 import Data.List (mapAccumL, nub, partition)
 import Data.Map.Strict qualified as Map
@@ -451,10 +449,6 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   -- evalInlines has made it text already; this is for safety (golem-parser ADR 0010)
   A.Escaped c -> pure [Text sp (T.singleton c)]
   A.SoftBreak -> pure []
-  -- Both shorthand forms use the ordinary name resolution and arguments (golem-parser ADR 0014).
-  A.NumberShorthand t -> case numberShorthandArguments sp t of
-    Right args -> evalCommand ctx inHeading sp (A.Located sp "number-text") args []
-    Left d -> report d >> pure []
   -- the hard breaks of a paragraph are split off before; this one is in a prose slot
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []
   A.ErrorInline -> pure []
@@ -473,7 +467,7 @@ evalInline ctx inHeading (A.Located sp i) = case i of
     builtinCommand <- resolvedBuiltinInline ctx (A.locValue n)
     let signature = builtinCommand >>= builtinInlineKeywordSignature
         prepare = maybe prepareArgs (prepareBuiltinArgs (A.locValue n)) signature
-    prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' (codeSlots n args' slots))
+    prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' slots)
   where
     exprInline en e =
       -- a function of a .emet runs at S0 alone, and doc is no value there (docs/adr/0162)
@@ -494,53 +488,6 @@ evalInline ctx inHeading (A.Located sp i) = case i of
         else case evalExpr en e >>= embedValue sp of
           Left d -> report d >> pure []
           Right t -> pure [Text sp t]
-
--- | Both passes obtain the shorthand's ordinary call or its syntax diagnostic.
-numberShorthandArguments :: SrcSpan -> Text -> Either Diagnostic [A.Located A.Argument]
-numberShorthandArguments sp text = case shorthandNumber text of
-  Just (n, style) ->
-    Right (A.Located sp (A.Positional (A.Word n)) : [A.Located sp (A.Keyword (A.Located sp "style") (A.Word name)) | name <- maybeToList style])
-  Nothing ->
-    Left (diagnostic "G02078" Error sp "## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \\## と書きます")
-
-{- | The number and optional style argument of the shorthand (golem-parser ADR 0014).
-The style is a syntactic name, not an enumeration of built-in number styles.
--}
-shorthandNumber :: Text -> Maybe (Text, Maybe Text)
-shorthandNumber t = do
-  inner <- T.stripPrefix "##" t >>= T.stripSuffix "##"
-  let (digits, suffix) = T.breakOn ":" inner
-      validDigits = case T.splitOn "." digits of
-        [whole] -> integerDigits whole
-        [whole, fraction] -> integerDigits whole && not (T.null fraction) && asciiDigits fraction
-        _ -> False
-      asciiDigits = T.all (\x -> isAscii x && isDigit x)
-      integerDigits whole =
-        whole == "0" || case T.uncons whole of
-          Just (c, _) -> c /= '0' && not (T.null whole) && asciiDigits whole
-          Nothing -> False
-      validStyle name = case T.uncons name of
-        Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || (isAscii x && isDigit x) || x == '-') rest
-        Nothing -> False
-  if not validDigits
-    then Nothing
-    else
-      if T.null suffix
-        then Just (digits, Nothing)
-        else let name = T.drop 1 suffix in if validStyle name then Just (digits, Just name) else Nothing
-
-{- | The slots of [code: ...] and [style code: ...] with every ##…## made
-the text it was written with (golem-parser ADR 0011), before the command
-is resolved, so a plugin over code gets the text too.
--}
-codeSlots :: A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> [[A.Located A.Inline]]
-codeSlots (A.Located _ name) args slots
-  | name == "code" || (name == "style" && isCode args) = map A.shorthandsAsText slots
-  | otherwise = slots
-  where
-    isCode = \case
-      (A.Located _ (A.Positional v) : _) -> nameArg v == Just "code"
-      _ -> False
 
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
 evalCommand :: EvalContext -> Bool -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]

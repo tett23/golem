@@ -133,13 +133,8 @@ semanticTokensTests =
                 (13, 17, 1, L.SemanticTokenTypes_Operator, []),
                 (13, 18, 5, L.SemanticTokenTypes_String, [])
               ],
-      testCase "escapes and number shorthands" $
-        toks Utf8 "\\[ ##12##\n"
-          @?= [ (0, 0, 2, L.SemanticTokenTypes_Macro, []),
-                (0, 3, 2, L.SemanticTokenTypes_Operator, []),
-                (0, 5, 2, L.SemanticTokenTypes_Number, []),
-                (0, 7, 2, L.SemanticTokenTypes_Operator, [])
-              ],
+      testCase "root ADR 0603 I1: an escape is a token and ##12## is plain text" $
+        toks Utf8 "\\[ ##12##\n" @?= [(0, 0, 2, L.SemanticTokenTypes_Macro, [])],
       testCase "columns after Japanese text are counted in the negotiated unit" $ do
         toks Utf8 "あ😀[em: x]\n" @?= [(0, 7, 1, L.SemanticTokenTypes_Operator, []), (0, 8, 2, L.SemanticTokenTypes_Function, []), (0, 10, 1, L.SemanticTokenTypes_Operator, []), (0, 11, 1, L.SemanticTokenTypes_Operator, []), (0, 13, 1, L.SemanticTokenTypes_Operator, [])]
         toks Utf16 "あ😀[em: x]\n" @?= [(0, 3, 1, L.SemanticTokenTypes_Operator, []), (0, 4, 2, L.SemanticTokenTypes_Function, []), (0, 6, 1, L.SemanticTokenTypes_Operator, []), (0, 7, 1, L.SemanticTokenTypes_Operator, []), (0, 9, 1, L.SemanticTokenTypes_Operator, [])],

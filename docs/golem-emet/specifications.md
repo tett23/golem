@@ -220,6 +220,8 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 | `Inline.tcy` | `String -> Inlines` | 縦中横 |
 | `Inline.note` | `Inlines -> Inlines` | 本文を段落スタイルのない段落一つとする脚注 |
 | `Inline.unknownEmojiShortcode` | `String -> Inlines` | 文字列をそのままテキストにして返し、呼び出しの位置に警告 G02348 を一つ出す（下の「警告を出す組み込み」） |
+| `Inline.malformedNumberSugar` | `String -> Inlines` | 文字列をそのままテキストにして返し、警告 G02350 を一つ出す（下の「警告を出す組み込み」） |
+| `Inline.malformedRubySugar` | `String -> Inlines` | 文字列をそのままテキストにして返し、警告 G02351 を一つ出す（下の「警告を出す組み込み」） |
 | `Inline.plain` | `Inlines -> String` | テキスト、ルビの親文字、圏点と色と文字スタイルの中身、縦中横、割注、正立欧文、数をつないだ文字列 |
 | `Block.paragraph` | `Inlines -> Blocks` | 段落 |
 | `Block.styled` | `String -> Inlines -> Blocks` | 段落スタイルを付けた段落 |
@@ -244,11 +246,18 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 
 ### 警告を出す組み込み
 
-組み込みの関数 `Inline.unknownEmojiShortcode` は、評価を止めずに警告を出す、ただ一つの関数である（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）。
-絵文字の短縮名の命令（`extensions/emoji.emet`）は、表に無い短縮名を、この関数で `:名前:` のまま返す。
-この関数は要求を持たず、ドライバの作用も使わないので、型の上では純粋な関数である。
-評価器は、呼び出しのたびに G02348 の警告を一つ集め、関数の呼び出しの結果とともに返す（`evalCallWarned`）。
-警告の位置は、`.gm` の命令を呼んだところである。
+評価を止めずに警告を出す組み込みの関数は、次の三つである。
+関数ごとに出す警告のコードを一つに決めてあり、どれも文字列をそのままテキストにして返す。
+
+| 関数 | 警告 | 使うところ |
+| --- | --- | --- |
+| `Inline.unknownEmojiShortcode` | G02348 | 絵文字の短縮名の命令（`extensions/emoji.emet`）が、表に無い短縮名を `:名前:` のまま返す（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)） |
+| `Inline.malformedNumberSugar` | G02350 | 数の糖衣構文のフィルタ（`extensions/number-sugar.emet`）が、形の合わない記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
+| `Inline.malformedRubySugar` | G02351 | ルビの糖衣構文のフィルタ（`extensions/ruby-sugar.emet`）が、親文字か読みの無い記法を書いたとおり返す（[root ADR 0603](../adr/0603-move-sugar-syntax-into-emet-filters.md)） |
+
+これらの関数は要求を持たず、ドライバの作用も使わないので、型の上では純粋な関数である。
+評価器は、呼び出しのたびに警告を一つ集め、関数の呼び出しの結果とともに返す（`evalCallWarned`）。
+警告の位置は、`.gm` の命令から呼んだときはその命令の位置、`[[filters]]` のフィルタから呼んだときはフィルタを当てたファイルの先頭である。
 呼び出しが誤りで止まったときも、止まるまでに集めた警告を報告する。
 `.gm` の評価は、インラインとブロックの命令を呼ぶたびに、その呼び出しで集めた警告をすべて報告する。
 

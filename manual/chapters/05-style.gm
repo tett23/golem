@@ -940,7 +940,6 @@ regex-styles = [
 後方参照、[code: \\p{Han}] のような文字体系の指定、長さの決まらない後読み、InDesign の [code: ~] で始まる記号は使えず、エラー（G03015）になります。
 和文の文字の範囲は [code: \[\\x{4E00}-\\x{9FFF}\]] のように符号位置で書きます。
 縦中横と [code: \[number-text ...\]] の数は一字として扱うので、[code: \[0-9\]+] はその中の数字には一致しません。
-[code: ##10##] の数も同じです。
 
 一つの章でだけ使う正規表現スタイルは、[code: @style-def regex] で書けます。
 
@@ -1668,7 +1667,7 @@ overhang-onto = "kana"
   読みの字のあいだの空きは、[code: reading-style] の文字スタイルの [code: tracking] で決めます。[code: reading-style] が無いか、その文字スタイルが [code: tracking] を書かなければ、段落の [code: tracking] があっても読みの中には空きを足しません。
 - [code: base-tracking]：親文字の隣り合う字のあいだに足す空きです。[code: tracking] と同じく、字の大きさの 1/1000 を単位に、-1000 から 10000 までの整数で書きます。既定は 0 です。モノルビでは、区切りをまたいで隣り合う字のあいだにも足します。最後の字の後ろには足しません。
 
-縦組みの本で [code: ##10##] や [code: \[number-text ...\]] の数をどう組むかは、[code: \[numbers\]] の [code: vertical] で決めます。
+縦組みの本で [code: \[number-text ...\]] の数をどう組むかは、[code: \[numbers\]] の [code: vertical] で決めます。
 [code: "kanji"]（十、百二十）、[code: "kanji-digits"]（一〇、一二〇）、[code: "tcy"]（縦中横の算用数字）から選べます。
 [code: "auto"] は 2 桁までの数を縦中横に、それより大きい数を位取りをする漢数字（百二十）にします。
 [code: "auto-digits"] は 2 桁までの数を縦中横に、それより大きい数を一字ずつの漢数字（二〇二六）にします。
