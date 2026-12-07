@@ -13075,6 +13075,18 @@ wasmtime の文書は、リリースのたびに照合する。
 `workflow_dispatch` で起動したときは、配布物を作って検査し、リリースノートを書くところまでを行う。
 公開の操作は、どちらの場合もワークフローでは行わない。
 
+リリースの smoke ジョブは、三つのプラットフォームのアーカイブを展開し、中の `golem` でフォントの外部承認を試す。
+Linux では、ランナーのほかに alpine と debian:stable-slim のコンテナでも同じ検査をする（[root ADR 0593](adr/0593-distribute-font-approval-cli.md)）。
+検査は `scripts/release/font-approval.sh` が行い、ネットワークを使わない。
+`scripts/release/testdata/font-approval/` のプロジェクトに、リポジトリの Source Sans Pro とその OFL を置き、以前の PDF、HTML、EPUB を `build/` に置いてから始める。
+`golem build --font-approval --staging-dir DIR --format json` に PDF、HTML、EPUB を指定し、同じプロセスの標準入出力で計画、承認応答、完了通知を交換する（「[外部からフォントの使用を確認するビルド](#外部からフォントの使用を確認するビルド)」の節）。
+許可したときは、計画がバージョン 1 で、三つのターゲット、フォントとライセンス文書の SHA-256、PDF への埋め込みと HTML と EPUB への同梱の `use` を挙げること、完了通知が同じ計画 ID で作業先からの相対パスを返し、作業先のファイルと一致することを確かめる。
+`approved` が偽の応答、計画の後のフォントの差し替え、別の計画 ID の応答、バージョン 1 以外の応答では、終了コードが 0 以外で、完了通知も作業先のファイルもなく、diagnostics に G08126 があることを確かめる。
+許可を含む外部承認のこれら五つの場合のどれでも、`build/` の以前の三形式のバイト列は変わらない。
+選択不可のフォントを含む計画は Golem では判定しないので、この検査に含めず、Aleph での受けいれ確認で確かめる。
+最後に、`--font-approval` を付けず標準入力を閉じたビルドが、`build/` に三形式を書くことを確かめる。
+リリースのジョブは smoke ジョブの成功を条件にするので、どれかのアーカイブがこの検査に落ちると、リリースは作られない。
+
 リリースの前には、CI と同じビルド、テスト、決定性の検査を通す。
 そのうえで、三つの配布物が CI のビルドと同じ出力を出すことを確かめる。
 最初のプレリリース v0.1.0-rc1 で確かめた結果は、[docs/audits/releases/v0.1.0-rc1.md](audits/releases/v0.1.0-rc1.md) に記録した（[docs/adr/0008](adr/0008-first-release-verification.md)）。
