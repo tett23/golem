@@ -3591,7 +3591,7 @@ HTML、EPUB、プレーンテキストでは、命令による送りを表さな
 HTML、EPUB、プレーンテキストではスロットを通常の本文として出力する。
 
 カラーグリフやビットマップグリフの表示を単色のパスで再現できない場合は、命令の位置に G08128 を出し、通常のグリフ描画を使う。
-輪郭を読み取れない場合は G08127 を出して、対象の PDF を更新しない。 [root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)
+輪郭を読み取れない場合は G08127 を出して、対象の PDF を更新しない。 [root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)、[root ADR 0600](adr/0600-give-the-non-outline-glyph-warning-its-own-code.md)
 
 #### 原稿中の字形とフォント機能
 
