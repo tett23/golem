@@ -1,6 +1,6 @@
 # ADR 0603: 糖衣構文を本体から外し、利用者が足す Emet のフィルタで書く
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"見本の置き場所","by":["docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md"],"kind":"replace"}]
 
 ## 文脈
 
