@@ -18,6 +18,10 @@ module Golem.Layout.Japanese
     defaultComposeEnv,
     Anchor (..),
     BoxKind (..),
+    unitBoxKind,
+    isUnitKind,
+    isUprightUnitKind,
+    isSidewaysUnit,
     boxKind,
     joinedDashes,
     noteMarkSize,
@@ -146,6 +150,10 @@ data ComposeEnv = ComposeEnv
     ceCellRatio :: !Rational,
     -- | advance of a Latin word in a look, in em, as shaped (kerning, ligatures)
     ceWordAdvance :: Look -> Text -> Rational,
+    {- | advance of the text of a unit in a look, in em (root ADR 0602):
+    shaped horizontally as one run in the role of its look, or, when the
+    flag is set, upright by the rules of vertical text, Latin runs turned
+    -} ceUnitAdvance :: Bool -> Look -> Text -> Rational,
     ceManualKern :: !Bool,
     -- | Whether a Unicode font rule applies to a cluster in this look (root ADR 0549).
     ceUnicodeFont :: Maybe (Look -> Text -> Bool),
@@ -274,6 +282,7 @@ defaultComposeEnv fs =
       ceAdvance = const defaultAdvance,
       ceCellRatio = 1,
       ceWordAdvance = const (sum . map defaultAdvance . T.unpack),
+      ceUnitAdvance = \_ _ -> sum . map defaultAdvance . T.unpack,
       ceManualKern = False,
       ceUnicodeFont = Nothing,
       ceWordCharAdvance = \_ _ -> defaultAdvance,
@@ -366,8 +375,33 @@ the number of a note mark set flat, a part of the box of the mark only
 0491), and 'KindDistributeStart' and 'KindDistributeEnd' the empty boxes
 around the items of its phrase until they are laid in it.
 -}
-data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindHide
+data BoxKind = KindText | KindRuby | KindTcy | KindRotated | KindKenten | KindPunctuation | KindGroupRuby | KindAki | KindNoteMark | KindDashes | KindFlat | KindWarichu | KindUpright | KindDistribute | KindDistributeStart | KindDistributeEnd | KindKern | KindHide | KindUnitIdeograph | KindUnitWestern | KindUnitUprightIdeograph | KindUnitUprightWestern
   deriving stock (Eq, Show, Enum, Bounded)
+
+{- | The box of a unit (root ADR 0602): of its class from outside, and set
+upright by the rules of vertical text, or as one horizontal run (turned
+clockwise in vertical text).
+-}
+unitBoxKind :: UnitClass -> Bool -> BoxKind
+unitBoxKind cls upright = case (cls, upright) of
+  (UnitIdeograph, False) -> KindUnitIdeograph
+  (UnitWestern, False) -> KindUnitWestern
+  (UnitIdeograph, True) -> KindUnitUprightIdeograph
+  (UnitWestern, True) -> KindUnitUprightWestern
+
+-- | Whether a box kind is that of a unit (root ADR 0602).
+isUnitKind :: BoxKind -> Bool
+isUnitKind k = fromEnum k >= fromEnum KindUnitIdeograph
+
+-- | Whether a box kind is that of a unit set upright in vertical text (root ADR 0602).
+isUprightUnitKind :: BoxKind -> Bool
+isUprightUnitKind k = k `elem` [KindUnitUprightIdeograph, KindUnitUprightWestern]
+
+{- | Whether a box is a unit set as one horizontal run turned clockwise:
+a unit of vertical text that is not upright (root ADR 0602).
+-}
+isSidewaysUnit :: Bool -> BoxContent -> Bool
+isSidewaysUnit vertical c = vertical && boxKind c `elem` [KindUnitIdeograph, KindUnitWestern]
 
 boxKind :: BoxContent -> BoxKind
 boxKind = toEnum . bcTag
@@ -760,7 +794,7 @@ data InlineNode
   deriving stock (Eq, Show)
 
 -- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and reading, a reference, code and a language span (docs/adr ADR 0187).
-data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide
+data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text
   deriving stock (Eq, Show)
 
 -- the state of 'structured': the next leaf, the leaf of the content, the notes seen by their span
@@ -989,6 +1023,8 @@ walk env st@(LeafState next cur seen) run inl = case inl of
          in element RoleReference (`go` pieces)
   Cite {} -> element RoleReference (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf env inl]))
   HideInline {} -> element RoleHide (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
+  -- a unit with a reading is an element of its reading (root ADR 0602)
+  InlineUnit _ a _ | Just alt <- unitAlt a -> element (RoleAlt alt) (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
   -- the phrase of a [distribute] between the pieces of its start and its end (root ADR 0491)
   Distribute sp w xs ->
     let (st1, ns, ps) = walkAll env st xs
@@ -1197,6 +1233,12 @@ piecesOf env inl = case inl of
   FontAxes _ _ _ xs -> restyled xs
   FontFallback _ _ xs -> restyled xs
   Outlined _ xs -> restyled xs
+  {- a unit (root ADR 0602): one box of its text in its own look, as wide
+  as its run, no break, hyphen nor aki inside it -}
+  InlineUnit sp a t ->
+    let ulk = ceRestyle env lk inl
+        upright = ceVertical env && unitVertical a == UnitUpright
+     in at sp [PBox ulk t (unitBoxKind (unitClass a) upright) (L.zwToSp (lkSize ulk) (ceUnitAdvance env upright ulk t)) | not (T.null t)]
   VariationGlyph sp base selector _ -> at sp (oneGlyph lk (VariationRequest sp base selector) (T.pack [base, selector]))
   DirectCid sp cid role collection t -> at sp (oneGlyph lk (CidRequest cid role collection) t)
   -- the target of a link is a look of the characters inside (docs/adr ADR 0182)
@@ -1836,6 +1878,7 @@ baseChars env lk inl = case inl of
   Tcy _ t -> each (tcyText t)
   Warichu _ t -> each t
   Upright _ t -> each t
+  InlineUnit _ _ t -> each t
   Number _ n _ -> each (renderIRNumber n)
   _ -> []
   where
@@ -1863,6 +1906,7 @@ withRuby = \case
   Tcy s t -> Tcy s t
   Warichu s t -> Warichu s t
   Upright s t -> Upright s t
+  InlineUnit s a t -> InlineUnit s a t
   Number s n st -> Number s n st
   Ref s k l -> Ref s k l
   Deferred s e -> Deferred s e
@@ -3119,14 +3163,23 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
     baseOf = baseText . bcText
     firstChar c
       | boxKind c == KindTcy = Just '漢'
+      | Just ch <- unitClassChar c = Just ch
       | otherwise = case T.uncons (baseOf c) of
           Just (ch, _) | not (isRuby c) -> Just ch
           _ -> Nothing
     lastChar c
       | boxKind c == KindTcy = Just '漢'
+      | Just ch <- unitClassChar c = Just ch
       | otherwise = case T.unsnoc (baseOf c) of
           Just (_, ch) | not (isRuby c) -> Just ch
           _ -> Nothing
+    {- a unit is one ideograph or one Latin letter from outside (root ADR
+    0602): its own characters give no class, no kinsoku and no aki -}
+    unitClassChar c = case boxKind c of
+      k | k `elem` [KindUnitIdeograph, KindUnitUprightIdeograph] -> Just '漢'
+      k | k `elem` [KindUnitWestern, KindUnitUprightWestern] -> Just 'A'
+      _ -> Nothing
+    isUnit c = isJust (unitClassChar c)
     firstClass c = lookClass (bcLook c) <$> firstChar c
     lastClass c = lookClass (bcLook c) <$> lastChar c
     {- a character of both scripts in a Latin span (docs/adr ADR 0187): no
@@ -3176,6 +3229,8 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
               || maybe False lineEndProhibited pk
               || inseparable
               || (maybe False isLatinClass pc && maybe False isLatinClass cc && bcExpandable p && bcExpandable c)
+              -- a Latin unit next to Latin text is one word with it (root ADR 0602)
+              || (maybe False isLatinClass pc && maybe False isLatinClass cc && (isUnit p || isUnit c))
           noAkiHere = latinDual p (lastChar p) || latinDual c (firstChar c)
           {- the pairs of JLReq 3.1.10 (golem-layout ADR 0049): two Arabic
           digits in horizontal writing, a prefixed abbreviation and a

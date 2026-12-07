@@ -120,6 +120,8 @@ bodyT = \case
   MasterBlock name -> tagged 18 [text name]
   HideBlock w h -> tagged 22 [opt hideSizeT w, hideSizeT h]
   HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
+  -- a picture drawn with characters (root ADR 0602)
+  TextArtBlock (TextArt ls f a q) -> tagged 24 [list text ls, opt text f, opt text a, rationalTerm q]
 
 hideSizeT :: AkiAmount -> Term
 hideSizeT (AkiZw r) = tagged 0 [rationalTerm r]
@@ -237,6 +239,8 @@ inlineT rt = \case
     tagged 33 [spanT s, TList [spanT nsp, int n], locatedText role, locatedText collection, text fallback]
   OpenTypeFeatures s fs fallback xs -> tagged 34 ([spanT s, list locatedText fs, sub xs] <> foldMap (pure . text) fallback)
   Outlined s xs -> tagged 39 [spanT s, sub xs]
+  -- a string set as one unit (root ADR 0602)
+  InlineUnit s (UnitAttrs f c v a) t -> tagged 40 [spanT s, opt text f, int (fromEnum c), int (fromEnum v), opt text a, text t]
   FontAxes s name axes xs -> tagged 35 [spanT s, opt locatedText name, list axis axes, sub xs]
   FontFallback s roles xs -> tagged 38 [spanT s, list (\(target, at, role) -> TList [text target, locatedText (at, role)]) roles, sub xs]
   Distribute s (AkiZw r) xs -> tagged 30 [spanT s, TList [int (numerator r), int (denominator r)], TNull, sub xs]
@@ -486,6 +490,7 @@ termBody t =
         22 | [w, h] <- fs -> HideBlock <$> asOpt termHideSize w <*> termHideSize h
         23 | [page, x, y, w, h] <- fs -> HidePage <$> asIntI page <*> spValue x <*> spValue y <*> spValue w <*> spValue h
           where spValue = fmap Sp . asInt
+        24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"
@@ -669,6 +674,7 @@ termInline rd t =
         (35, [name, axes, xs]) ->
           FontAxes s <$> asOpt (termLocated asText) name <*> (asList axes >>= traverse termFontAxis) <*> sub xs
         (39, [xs]) -> Outlined s <$> sub xs
+        (40, [f, c, v, a, x]) -> InlineUnit s <$> (UnitAttrs <$> asOpt asText f <*> asEnum c <*> asEnum v <*> asOpt asText a) <*> asText x
         (38, [roles, xs]) -> FontFallback s <$> (asList roles >>= traverse termFontFallback) <*> sub xs
         (30, [TList [n, d], TNull, x]) -> do
           n' <- toInteger <$> asNatural n

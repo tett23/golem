@@ -1058,6 +1058,11 @@ blockHtml c (Block sp lbl blang body) = case body of
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
   HidePage {} -> []
+  {- a picture drawn with characters (root ADR 0602): the driver writes it as
+  an SVG figure before the site is made; a picture left here keeps its lines
+  as an image of preformatted text -}
+  TextArtBlock t ->
+    [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   where
@@ -1556,6 +1561,11 @@ inlineBody c = \case
   CharStyle _ s xs -> [el "span" [("class", "cs-" <> s)] (inlines (styled s) xs)]
   Tcy _ content -> tcyNodes c content
   Upright _ t -> [el "span" [("class", "upright")] (fontText c (pure . textOf) t)]
+  {- a unit (root ADR 0602): not broken, turned as a whole in vertical text
+  unless upright, and with its reading as the label of an image -}
+  InlineUnit _ a t ->
+    let style = "white-space:nowrap" <> (if unitVertical a == UnitSideways then ";text-orientation:sideways" else "")
+     in [el "span" ([("style", style)] <> concat [[("role", "img"), ("aria-label", alt)] | Just alt <- [unitAlt a]]) (fontText c (pure . textOf) t)]
   Warichu _ "" -> []
   Warichu _ t ->
     let units = graphemeClusters t

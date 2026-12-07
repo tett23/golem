@@ -39,6 +39,7 @@ block-body =
   / [18, name: tstr]                                ; the master page of the pages that follow (root ADR 0530)
   / [22, hide-size / null, hide-size]
   / [23, page: uint64, x: uint64, y: uint64, width: uint64, height: uint64]
+  / [24, lines: [* tstr], font: tstr / null, alt: tstr / null, min-scale: rational] ; text art (root ADR 0602): min-scale greater than 0 and at most 1
 
 hide-size = [0, rational] / [1, uint64]
 
@@ -103,6 +104,7 @@ inline-no-ruby =
   / [35, span, ([span, tstr] / null), [* [span, tstr, rational]], inlines] ; font instance and axes
   / [38, span, [* [tstr, [span, tstr]]], inlines]    ; fallback fonts by output target (root ADR 0587)
   / [39, span, inlines]                              ; PDF outline scope (root ADR 0588)
+  / [40, span, font: tstr / null, class: 0..1, vertical: 0..1, alt: tstr / null, tstr] ; unit (root ADR 0602): class 0 ideograph, 1 western; vertical 0 sideways, 1 upright
   / [48, span, hide-size]                            ; hidden inline size (root ADR 0589)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);

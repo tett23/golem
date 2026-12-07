@@ -62,6 +62,7 @@ import Golem.Typeset.Flow.Figures
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
+import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
@@ -95,7 +96,14 @@ settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic
 settlePages = settlePagesWith False
 
 settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWith printed inp0 geom fonts =
+settlePagesWith printed inp1 geom fonts =
+  -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
+  case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
+    Left ds -> pure (Left ds)
+    Right drawn -> settlePagesOf printed inp1 {piBook = drawn} geom fonts
+
+settlePagesOf :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesOf printed inp0 geom fonts =
   let inp = codeInput inp0
    in case sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
@@ -727,6 +735,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             FigureBlock fig -> (n, [plainUnit (UFigure fig) lbl []])
             HideBlock w h -> (n, [plainUnit (UHide w h) Nothing []])
             HidePage {} -> (n, [])
+            -- a picture drawn with characters is a figure before the units are made (root ADR 0602)
+            TextArtBlock _ -> (n, [])
             -- S1 has dropped the index marks and channel items of the title (docs/adr/0145)
             -- each entry a paragraph of the style toc-<l> of its level (docs/adr/0264); its reserve is filled by flowUnits
             ChannelOutput (TocOutput depth) ->
