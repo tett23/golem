@@ -1,6 +1,6 @@
 # ADR 0604: 見本の関数とプラグインを extensions/ にまとめ、くの字点の命令を足す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

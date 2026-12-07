@@ -9,7 +9,7 @@ japanese=$driver/kanikosen/fonts
 latin=$root/modules/golem-font/test/fonts
 
 # Verify the plugin against the project's lock before writing any cache entry.
-plugin=$root/plugins/wasm/glossary.wasm
+plugin=$root/extensions/glossary.wasm
 expected=$(awk -F '"' '/^sha256 = / { print $2 }' "$driver/epub-forms/plugins.lock")
 if command -v sha256sum >/dev/null 2>&1; then
   checksum=$(sha256sum "$plugin")

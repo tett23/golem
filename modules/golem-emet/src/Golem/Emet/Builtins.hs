@@ -233,6 +233,8 @@ inlineSource =
       "",
       "pub malformedRubySugar :: String -> List Inline",
       "",
+      "pub unknownKunojiArgument :: String -> List Inline",
+      "",
       "pub plain :: List Inline -> String",
       "plain xs = String.join \"\" (List.map plainOf xs)",
       "",

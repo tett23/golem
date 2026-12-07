@@ -29,8 +29,8 @@ Golem は 1.0.0 から、原稿の記法、設定、CLI、出力、プラグイ�
 
 関数とプラグインには、それぞれ見本がある。
 `golem repl emet` で Emet の式を一つずつ試せる。
-本を作る人が自分の本のために書く関数（Emet の `.emet`）の見本は [`functions/`](./functions/) に、プログラムを書く技術者が作って配るプラグインの見本は [`plugins/`](./plugins/) にある。
-関数の見本の使い方は [functions/README.md](./functions/README.md) にある。
+本を作る人が自分の本のために書く関数（Emet の `.emet`）の見本と、プログラムを書く技術者が作って配るプラグインの見本は、どちらも [`extensions/`](./extensions/) にある（[root ADR 0604](docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+見本の一覧と使い方、自分で関数やプラグインを作るときの案内は [extensions/README.md](./extensions/README.md)（英語は [extensions/README.en.md](./extensions/README.en.md)）にある。
 
 Golem が同梱する `@table` と `@import` の Emet 実装は、素材の読み込みや取り込みの登録を driver に要求する（[root ADR 0570](docs/adr/0570-use-typed-driver-effects-for-emet-commands.md)）。
 
@@ -576,6 +576,18 @@ golem svg manifest.toml --figures --out-dir build/svg
 ```
 
 短縮名の表の作り直し方は [extensions/README.md](extensions/README.md)（英語は [extensions/README.en.md](extensions/README.en.md)）にある。
+
+### くの字点
+
+`extensions/kunoji.emet` の `kunoji` は、くの字点の二字を返すインラインの命令である。
+`[kunoji]` は `〳〵` を、`[kunoji voiced]` は濁点の付いた `〴〵` を返し、二字のあいだでは行を分けない。
+ほかの位置引数を書くと、G02352 のエラーになり、何も返さない。 [root ADR 0604](docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)
+
+```golem
+@import functions/kunoji.emet { kunoji }
+
+いよいよ[kunoji]、さまざま[kunoji voiced]
+```
 
 ### PDF の出力と入稿
 
@@ -1258,8 +1270,8 @@ shem は、shem のアーカイブを `third_party/downloads` に `scripts/visua
 
 ##### `plugins`
 
-`plugins` は、`plugins/` の Rust のクレート（見本のプラグインと、それを書く補助のクレート `golem-plugin-sdk`）のテストを実行する。
-コミットした `plugins/wasm/*.wasm` が、`plugins/rust-toolchain.toml` の版のツールチェーンでソースから作ったバイト列と一致することを `plugins/build.sh --check` で確かめる（[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）。
+`plugins` は、`extensions/` の Rust のクレート（見本のプラグインと、それを書く補助のクレート `golem-plugin-sdk`）のテストを実行する。
+コミットした `extensions/*.wasm` が、`extensions/rust-toolchain.toml` の版のツールチェーンでソースから作ったバイト列と一致することを `extensions/build.sh --check` で確かめる（[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)、[root ADR 0604](./docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 `licenses/plugins/` が、依存のクレートとツールチェーンから作り直したものと一致することを `scripts/plugin-licenses.sh --check` で確かめる（[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）。
 
 ##### `editors`
@@ -1526,7 +1538,7 @@ step を一つも走らせずに取り消されたジョブは、ジョブの一
 - `notes`：`mise.toml` で固定した Claude Code を、版と SHA-256 で固定した mise（[docs/adr/0085](./docs/adr/0085-pin-mise-version-in-workflows.md)）で `jdx/mise-action` を使って入れ、`scripts/release/write-notes.sh` でリリースノートを書き、`notes.md` を成果物として上げる。
   権限は `contents: read` だけである（[docs/adr/0044](./docs/adr/0044-release-workflow-hardening.md)）。
 - `release`：タグの push のときだけ、下書きのリリースを作る。
-  添えるのは、`SHA256SUMS`、来歴の証明、GMP のソース、x86-64 の Linux の配布物で組んだ二つのマニュアルの PDF と HTML（`golem-manual-<タグ>` と `golem-dev-manual-<タグ>`）、コミットした見本のプラグイン（`plugins/wasm/*.wasm`、[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）、そのライセンスの文書のアーカイブ（`golem-plugins-licenses-<タグ>.tar.gz`、[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）、`notes` が書いたリリースノートである。
+  添えるのは、`SHA256SUMS`、来歴の証明、GMP のソース、x86-64 の Linux の配布物で組んだ二つのマニュアルの PDF と HTML（`golem-manual-<タグ>` と `golem-dev-manual-<タグ>`）、コミットした見本のプラグイン（`extensions/*.wasm`、[docs/adr/0106](./docs/adr/0106-sample-plugins-in-rust.md)）、そのライセンスの文書のアーカイブ（`golem-plugins-licenses-<タグ>.tar.gz`、[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）、`notes` が書いたリリースノートである。
   その後に、下書きの `SHA256SUMS` を下ろして `dist/` のファイルと照らし、上げたアーカイブのそれぞれに `gh attestation verify` を走らせる（[docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)）。
   Node と Claude Code は入れない。
 

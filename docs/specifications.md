@@ -2241,7 +2241,7 @@ Illustrator の試料は今はなく、ファイルがなければテストは�
 
 x86-64 の `outputs` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
 `epub-forms` は、引用と `@bibliography` を別のファイルに置き、`@toc depth=1` で階層 3 までの見出しを持ち、見本のプラグイン `glossary` のチャネルを使う。
-プラグインは `plugins/wasm/glossary.wasm` を `plugins.lock` の SHA-256 の名前でキャッシュに置いて読み、URL からは取得しない。
+プラグインは `extensions/glossary.wasm` を `plugins.lock` の SHA-256 の名前でキャッシュに置いて読み、URL からは取得しない。
 
 ### ブラウザーでの HTML の検査
 
@@ -11919,12 +11919,25 @@ HTML と EPUB では、絵を Emet の図版の書き出し（[root ADR 0586](ad
 HTML と EPUB を組むときも、絵を SVG にするためにフォントを読む。
 絵の無い本では、HTML と EPUB のためにフォントを読まない。
 
+### extensions の構成
+
+リポジトリの `extensions/` は、利用者が選んでプロジェクトに足す見本の Emet の関数とフィルタ、Rust で書いた見本のプラグインを、一か所にまとめて置く（[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
+見本は Golem に組み込まれていない。
+
+- 直下に、すべての Emet の見本（`.emet`）と、作った `.wasm`（`<名前>.wasm`）を置く。
+- Rust のプラグインのクレート、共有のクレート `ruby-common`、SDK の `golem-plugin-sdk` は、`extensions/<名前>/` のディレクトリに置く。Cargo のワークスペースの `Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`build.sh`、`rustc-wrapper.sh`、`rustc-wrapper-test.sh` と、絵文字の短縮名の表を作るスクリプト `gen-emoji-names.sh` は直下に置く。
+- ライセンス文は、見本ごとのファイル名で直下に置く（`gemoji-LICENSE`）。プラグインに入るクレートのライセンスの文書は `licenses/plugins/` にある（下の「見本のプラグイン」）。
+
+直下の Emet の見本は、下の二つの節の三つの関数と三つのフィルタ、くの字点の `kunoji.emet`、数、日付、奥付、文字の加工の関数（`numbers.emet`、`dates.emet`、`colophon.emet`、`text.emet`）である。
+後の四つのファイルの関数の例は、各ファイルの関数の前のコメントの `-- >>> ` の行にあり、golem-driver のテストが、例を組んだプレーンテキストを確かめる。
+見本の一覧、使い方、自分で関数やプラグインを作るときの案内は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に、同じ見出しの構成で書く。
+
 ### extensions の関数
 
-リポジトリの `extensions/` は、顔文字、AA、絵文字の短縮名を組む三つの Emet の関数を配る（[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)、置き場所は [root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+リポジトリの `extensions/` は、顔文字、AA、絵文字の短縮名を組む三つの Emet の関数と、くの字点の関数を配る（[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)、[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 Golem は、これらを組み込みの命令にしない。
 利用者は、使うファイルをプロジェクトの `functions/` に写し、`@import functions/kaomoji.emet { kaomoji }` のように取り込む。
-三つのファイルは、ファイルの読み込み（`<file …>`）とドライバの作用を使わない。
+四つのファイルは、ファイルの読み込み（`<file …>`）とドライバの作用を使わない。
 後で Emet を wasm にコンパイルしてプラグインとして配るためである。
 
 | ファイル | 関数 | 返すもの |
@@ -11932,6 +11945,7 @@ Golem は、これらを組み込みの命令にしない。
 | `kaomoji.emet` | `[kaomoji font=… vertical=… alt=…: 顔文字]` | 本文の文字を、`ideograph` の一塊のインラインにする。`font` の既定は本文の役割、`vertical` の既定は `sideways` で、`upright` で文字ごとの向きにする。`upright` 以外の値は `sideways` として扱う。`alt` は読み |
 | `aa.emet` | `@aa font=… alt=… min-scale=…` と本体 | 本体の行を、文字で描いた絵にする。`min-scale` の既定は 0.5 |
 | `emoji.emet` | `[emoji: 本文]` | 本文の `:名前:` を、表にある絵文字に置き換える |
+| `kunoji.emet` | `[kunoji]`、`[kunoji voiced]` | くの字点の二字を地の文として返す。位置引数が無ければ `〳〵`（U+3033 と U+3035）、`voiced` なら濁点の付いた `〴〵`（U+3034 と U+3035） |
 
 `aa` は、本体の段落を強制改行で分けた行と、本体のコードブロックの行を、絵の行にする。
 改行の様式の原稿では、本体の一行が一つの段落なので、一行が絵の一行になる。
@@ -11942,8 +11956,14 @@ Golem は、これらを組み込みの命令にしない。
 この判定は一つの文字列の中だけで行い、文字列の端の外（文字スタイルなどの境界）は英数字でない文字として扱う。
 そのため、`12:30:00` は変わらない。
 表に無い名前は `:名前:` のまま残し、一つごとに G02348 の警告を出す。
-警告は、Emet の組み込み `Inline.unknownEmojiShortcode` が出す（[docs/golem-emet/specifications.md](golem-emet/specifications.md) の「警告を出す組み込み」）。
+警告は、Emet の組み込み `Inline.unknownEmojiShortcode` が出す（[docs/golem-emet/specifications.md](golem-emet/specifications.md) の「diagnostic を出す組み込み」）。
 絵文字のフォントは、PDF では `unicode-fonts` の規則に、HTML と EPUB では閲覧環境のフォントに任せる。
+
+`kunoji` の出力は、同じ二字を地の文に書いたときの出力と同じである。
+二字のあいだで改行しないことは、本体の分離禁止文字の規則（cl-08）が守る。
+`voiced` のほかの位置引数を書くと（`voiced` と一緒に書いたときと、二つ書いたときを含む）、呼び出しごとに G02352 のエラーを一つ出し、何も返さない。
+エラーは、Emet の組み込み `Inline.unknownKunojiArgument` が出す（[docs/golem-emet/specifications.md](golem-emet/specifications.md) の「diagnostic を出す組み込み」）。
+くの字点は縦組みのための記号なので、横組みで使ったときの字形はフォントに任せる。
 
 短縮名の表は、GitHub の [gemoji](https://github.com/github/gemoji) の `db/emoji.json`（コミット fadaeaf1f1a9be82b321316a6c5502e43138b2f6、MIT ライセンス）から作った Emet のモジュール `extensions/emoji-names.emet` に持つ。
 gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
@@ -12433,15 +12453,15 @@ S0 の評価は、媒体ごとに分かれていないからである。
 
 ### 見本のプラグイン
 
-Golem は、プラグインの仕組みを通す見本のプラグインを、リポジトリの `plugins/` に Rust の Cargo のワークスペースとして持つ（[docs/adr/0106](adr/0106-sample-plugins-in-rust.md)）。
+Golem は、プラグインの仕組みを通す見本のプラグインを、リポジトリの `extensions/` に Rust の Cargo のワークスペースとして持つ（[docs/adr/0106](adr/0106-sample-plugins-in-rust.md)、[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
 今の見本のプラグインは `lookup`、`bar-chart`、`glossary`、`kansuji`、`auto-tcy`、`tsv-table`、`sou-ruby`、`first-ruby` である。
 
 見本のプラグインの作り方は、次のとおりである。
 
 - 補助のクレート `golem-plugin-sdk` は、ゲストの側の CBOR の読み書き、意味論 IR の型、要求と応答と記述の型、四つの関数を公開するマクロ `export_plugin!` を持ち、ほかのクレートに依存しない。`export_plugin!` に三つめの関数を渡すと、`golem_check_data` も公開する。
-- 見本のプラグインは `plugins/<名前>/` のクレートで、`plugins/build.sh` が `plugins/wasm/<名前>.wasm` に作る。作った `.wasm` はコミットし、golem-driver のテストはそれを読む。
-- ツールチェーンは `plugins/rust-toolchain.toml` で固定し、ソースのパスを固定の文字列に置き換えて作るので、同じソースからは同じバイト列になる。
-- cargo が各クレートに付ける `-C metadata` は、ホストの名前を含む `rustc -vV` の出力から作られ、derive のマクロが書く項目の順をホストごとに変える。そのため、`build.sh` は、rustc のラッパー `plugins/rustc-wrapper.sh` で、この値をパッケージの名前、版、フィーチャー、ホスト向けかターゲット向けかの文字列に置き換える（[docs/adr/0138](adr/0138-host-independent-crate-metadata-for-plugins.md)）。置き換えは `plugins/rustc-wrapper-test.sh` が確かめる。
+- 見本のプラグインは `extensions/<名前>/` のクレートで、`extensions/build.sh` が `extensions/<名前>.wasm` に作る。作った `.wasm` はコミットし、golem-driver のテストはそれを読む。
+- ツールチェーンは `extensions/rust-toolchain.toml` で固定し、ソースのパスを固定の文字列に置き換えて作るので、同じソースからは同じバイト列になる。置き換え先は、ワークスペースが `plugins/` にあったときの `/golem/plugins` のままなので、`extensions/` に移した後も `.wasm` のバイト列は変わらない。
+- cargo が各クレートに付ける `-C metadata` は、ホストの名前を含む `rustc -vV` の出力から作られ、derive のマクロが書く項目の順をホストごとに変える。そのため、`build.sh` は、rustc のラッパー `extensions/rustc-wrapper.sh` で、この値をパッケージの名前、版、フィーチャー、ホスト向けかターゲット向けかの文字列に置き換える（[docs/adr/0138](adr/0138-host-independent-crate-metadata-for-plugins.md)）。置き換えは `extensions/rustc-wrapper-test.sh` が確かめる。
 - CI の `plugins` ジョブが、コミットした `.wasm` とソースから作ったバイト列の一致を確かめる。
 
 見本のプラグインの配布とライセンスの文書は、次のとおりである。
@@ -12626,7 +12646,7 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - `words` を渡していなければ、`golem_check_data` がエラー `no-words`（`manifest.toml の data で words を渡してください`）を `manifest.toml` の先頭に一度だけ出し、プラグインは読み込みの誤りになる（[docs/adr/0136](adr/0136-missing-plugin-data-at-load.md)）。この報告は、フィルタを当てたファイルの数によらない。
 - ほかのエラーは、フィルタを当てたファイルの先頭に出し、文書を書き換えない。コードは `no-words`（`words` がない。`golem_check_data` を呼ばないホストのため）、`utf8`（`words` が UTF-8 でない）、`tsv`（TSV の行の誤り。行ごとに一つ）で、宣言の名前を前に付けて `first-ruby/tsv` などと表示する。TSV の誤りは、フィルタを当てたファイルの数だけ報告される。
 
-`sou-ruby` と `first-ruby` が共有する処理（TSV の読み込み、最長一致、文書の辿り方、読みの割り当て）は、ライブラリのクレート `plugins/ruby-common/` にある。
+`sou-ruby` と `first-ruby` が共有する処理（TSV の読み込み、最長一致、文書の辿り方、読みの割り当て）は、ライブラリのクレート `extensions/ruby-common/` にある。
 このクレートは `crate-type` を持たないので、`build.sh` は wasm を作らない。
 
 ### 配布

@@ -5,7 +5,7 @@ bibliography = ["refs.json"]
 # @bibliography in another file (golem-html ADR 0003), a navigation
 # document of depth 1 over headings of three levels (golem-epub ADR 0002)
 # and a channel of a sample plugin (golem-doc ADR 0007). The sample plugin
-# glossary comes from plugins/wasm through the cache of plugins.lock;
+# glossary comes from extensions/ through the cache of plugins.lock;
 # the url is not fetched
 
 [metadata]

@@ -459,6 +459,14 @@ evaluateWith warnings dispatch limit hs globals files at key entry = do
           modifySTRef' warnings (diagnostic "G02351" Warning at ("ルビの糖衣構文に親文字か読みがありません: " <> t) :)
           pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
         _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.malformedRubySugar の引数が不正です")) k 1 0)
+      {- a positional argument of the kunojiten other than voiced, in the
+      sample function (root ADR 0604): nothing, and the error G02352 at the
+      call, one for each call -}
+      FnPrim "Inline.unknownKunojiArgument" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02352" Error at ("kunoji の位置引数は voiced だけです: " <> t) :)
+          pure (Step (Ret (VL [])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.unknownKunojiArgument の引数が不正です")) k 1 0)
       FnPrim name _
         | "Host." `T.isPrefixOf` name ->
             if steps >= limit

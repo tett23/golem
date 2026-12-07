@@ -15,7 +15,7 @@
 #   docs         docs/**/*.md but the ADRs, docs/diagnostics.md and the
 #                records (docs/audit/, docs/audits/, docs/benchmark/,
 #                docs/benchmarks/, docs/ci-timings/); README.md;
-#                CONTRIBUTING.md; functions/README.md
+#                CONTRIBUTING.md; extensions/README.md
 #   diagnostics  docs/diagnostics.md
 #   adr          the ADRs added since BASE
 #   manual       manual/**/*.gm
@@ -100,7 +100,7 @@ RECORDS='^docs/(audit|audits|benchmark|benchmarks|ci-timings)/'
 ADR='(^|/)adr/'
 
 # shellcheck disable=SC2046
-each docs $(git ls-files -- 'docs/*.md' README.md CONTRIBUTING.md functions/README.md |
+each docs $(git ls-files -- 'docs/*.md' README.md CONTRIBUTING.md extensions/README.md |
   grep -v -E "$RECORDS|$ADR|^docs/diagnostics\.md$")
 # shellcheck disable=SC2046
 each diagnostics $(git ls-files -- docs/diagnostics.md)

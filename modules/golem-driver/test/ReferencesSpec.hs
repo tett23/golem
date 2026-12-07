@@ -979,7 +979,7 @@ bibliographyFormatTests =
                 citationText (citationPiecesFor book shared [(CiteYearItem "knuth1981" Nothing [] [], Just 1)]) @?= "(1981)"
                 citationText (citationPiecesFor book shared [(citeItem "knuth1981", Just 1)]) @?= "(Knuth, 1981)",
     testCase "root ADR 0470: an actual SDK Wasm filter preserves the explicit year form" $ do
-      wasm <- BS.readFile (".." </> ".." </> "plugins" </> "wasm" </> "auto-tcy.wasm")
+      wasm <- BS.readFile (".." </> ".." </> "extensions" </> "auto-tcy.wasm")
       withBibProject "bibliography = [\"refs.json\"]" "12\n\n[cite knuth1981 form=year]。\n" [("refs.json", refsJson), ("auto-tcy.wasm", wasm)] $ \tmp -> do
         TIO.writeFile (tmp </> "style.toml") (T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (TE.decodeUtf8 horizontalStyle))
         let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))

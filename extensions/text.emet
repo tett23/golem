@@ -37,7 +37,7 @@ mama xs = [Inline.Ruby (Inline.RubyAnnotation xs "ママ" Nothing)]
 -- 題辞（エピグラフ）。本体の段落を段落スタイル `style`（既定は
 -- epigraph）で組み、`source` があれば、その後ろに出典を「――」に続けて
 -- 段落スタイル `style` に -source を付けたもので組む。二つの段落スタイルは
--- style.toml に定義する。例は、functions/README.md の style.toml で
+-- style.toml に定義する。例は、extensions/README.md の style.toml で
 -- 組んだもの（本体を 2 字下げる）。
 -- >>> @text.epigraph source=夏目漱石『草枕』
 -- ...   智に働けば角が立つ。

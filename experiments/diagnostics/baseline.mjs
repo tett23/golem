@@ -233,7 +233,7 @@ try {
 		}
 	}
 	write("a.gm", "本文。\n");
-	const wasm = readFileSync("plugins/wasm/auto-tcy.wasm");
+	const wasm = readFileSync("extensions/auto-tcy.wasm");
 	const hash = createHash("sha256").update(wasm).digest("hex");
 	mkdirSync(root + "/cache/golem/plugins", { recursive: true });
 	write("cache/golem/plugins/" + hash + ".wasm", wasm);

@@ -170,6 +170,7 @@ test-suite golem-driver-pdf-test
     FrameWritingModeSpec
     GutterFramesSpec
     KaomojiAaEmojiSpec
+    KunojiSpec
     LinkSpec
     OpenTypeFeaturesSpec
     PdfScreenSpec

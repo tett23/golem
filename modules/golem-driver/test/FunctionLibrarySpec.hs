@@ -1,5 +1,6 @@
-{- | The functions of the repository (functions/ at its root): .emet files
-that a press copies into its projects. Each function that a .gm can call
+{- | The functions of the repository (numbers.emet, dates.emet,
+colophon.emet and text.emet of extensions/ at its root, root ADR 0604):
+.emet files that a press copies into its projects. Each function that a .gm can call
 documents its examples in the comment before its signature:
 
 > -- >>> [dates.wareki 2026]
@@ -25,17 +26,24 @@ import Golem.Driver
 import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Syntax
-import Support (codesOf, copyTree)
-import System.Directory (listDirectory)
+import Support (codesOf)
+import System.Directory (createDirectoryIfMissing, listDirectory)
 import System.FilePath (dropExtension, takeExtension, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
 import Text.Printf (printf)
 
--- | The functions/ of the repository, from the directory of golem-driver, where the tests run.
+-- | The extensions/ of the repository, from the directory of golem-driver, where the tests run.
 library :: FilePath
-library = "../../functions"
+library = "../../extensions"
+
+{- | The functions of the library that these tests check. The other
+samples of extensions/ have tests of their own (KaomojiAaEmojiSpec,
+SugarFiltersSpec, KunojiSpec).
+-}
+functionFiles :: [FilePath]
+functionFiles = ["colophon.emet", "dates.emet", "numbers.emet", "text.emet"]
 
 -- | An example: the file, the lines of the call and the lines of the plain text.
 data Example = Example
@@ -48,7 +56,7 @@ data Example = Example
 functionLibraryTests :: TestTree
 functionLibraryTests =
   testGroup
-    "the functions of the repository (functions/)"
+    "the functions of the repository (extensions/)"
     [ testCase "every .emet is as golem fmt writes it" $ do
         files <- emetFiles
         forM_ files $ \f -> do
@@ -80,25 +88,26 @@ noDiagnostics :: [Diagnostic] -> Assertion
 noDiagnostics [] = pure ()
 noDiagnostics ds = assertFailure (T.unpack (T.unlines [c <> " " <> diagMessage d <> " " <> T.pack (show (diagSpan d)) | d <- ds, let DiagnosticCode c = diagCode d]))
 
--- | The .emet of functions/, sorted.
+-- | The functions of extensions/, sorted; each of them is there.
 emetFiles :: IO [FilePath]
 emetFiles = do
-  fs <- sort . filter ((== ".emet") . takeExtension) <$> listDirectory library
-  assertBool "functions/ has no .emet" (not (null fs))
+  fs <- sort . filter (`elem` functionFiles) . filter ((== ".emet") . takeExtension) <$> listDirectory library
+  fs @?= sort functionFiles
   pure fs
 
 readText :: FilePath -> IO Text
 readText p = TE.decodeUtf8 <$> BS.readFile p
 
-{- | A project with functions/ copied into it and a chapter for each example,
+{- | A project with the functions copied into its functions/ and a chapter for each example,
 in the order of the files and of the examples in them.
 -}
 withLibrary :: (FilePath -> [Example] -> IO a) -> IO a
 withLibrary k = withSystemTempDirectory "golem-functions" $ \tmp -> do
   files <- emetFiles
   examples <- fmap concat . forM files $ \f -> examplesOf f . T.lines <$> readText (library </> f)
-  assertBool "functions/ has no example" (not (null examples))
-  copyTree library (tmp </> "functions")
+  assertBool "the functions have no example" (not (null examples))
+  createDirectoryIfMissing True (tmp </> "functions")
+  forM_ files $ \f -> BS.readFile (library </> f) >>= BS.writeFile (tmp </> "functions" </> f)
   let names = [chapterName i | i <- [1 .. length examples]]
   forM_ (zip names examples) $ \(n, ex) ->
     BS.writeFile (tmp </> n <> ".gm") . TE.encodeUtf8 . T.unlines $
@@ -107,7 +116,7 @@ withLibrary k = withSystemTempDirectory "golem-functions" $ \tmp -> do
   BS.writeFile (tmp </> "style.toml") styles
   k tmp examples
 
--- | The paragraph styles that functions/README.md tells a project to define.
+-- | The paragraph styles that extensions/README.md tells a project to define.
 styles :: BS.ByteString
 styles = "[paragraph-styles.epigraph]\nindent = \"2zw\"\n\n[paragraph-styles.epigraph-source]\nalign = \"right\"\n"
 

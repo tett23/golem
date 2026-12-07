@@ -560,6 +560,22 @@ Golem のリポジトリの [code: extensions/] には、これらを崩さず�
 表に無い名前は、そのまま残して警告（G02348）を出します。
 [code: 12:30:00] のように、コロンの外側に英数字が続く箇所は置き換えません。
 
+## くの字点
+
+くの字点（〳〵、〴〵）は、縦組みで繰り返しを表す二字の記号です。
+キーボードからは入力しにくいので、[code: extensions/] の [code: kunoji.emet] の命令で書けます。
+ほかの関数と同じく、ファイルをプロジェクトの [code: functions/] に写して取り込みます。
+
+```golem
+@import functions/kunoji.emet { kunoji }
+
+いよいよ[kunoji]、さまざま[kunoji voiced]
+```
+
+[code: \[kunoji\]] は〳〵を、[code: \[kunoji voiced\]] は濁点の付いた〴〵を返します。
+二字のあいだでは行を分けません。
+[code: voiced] のほかの引数を書くとエラー（G02352）になり、何も組みません。
+
 @label sugar-filters
 ## 糖衣構文を足す
 

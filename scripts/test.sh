@@ -365,11 +365,11 @@ REG=$PL/cargo/registry/src/index.crates.io-0123456789abcdef
 HASH=0123456789abcdef0123456789abcdef01234567
 LINDERA_COMMIT=0482efcc46b5ec518b7238efae55e9fed9bba0c0
 LINDERA_SHA=d37249886de3136db31717f15f6ade215a36fbed1c782381e38b2bf6047e8ec4
-mkdir -p "$PR/scripts" "$PR/plugins/plain" "$PR/plugins/rich" "$PR/plugins/sdk" "$PR/plugins/wasm" "$PL/doc/licenses"
+mkdir -p "$PR/scripts" "$PR/extensions/plain" "$PR/extensions/rich" "$PR/extensions/sdk" "$PR/extensions" "$PL/doc/licenses"
 cp "$HERE/plugin-licenses.sh" "$PR/scripts/plugin-licenses.sh"
-printf '[lib]\ncrate-type = ["cdylib"]\n' >"$PR/plugins/plain/Cargo.toml"
-printf '[lib]\ncrate-type = ["cdylib"]\n' >"$PR/plugins/rich/Cargo.toml"
-printf '[package]\nname = "sdk"\n' >"$PR/plugins/sdk/Cargo.toml"
+printf '[lib]\ncrate-type = ["cdylib"]\n' >"$PR/extensions/plain/Cargo.toml"
+printf '[lib]\ncrate-type = ["cdylib"]\n' >"$PR/extensions/rich/Cargo.toml"
+printf '[package]\nname = "sdk"\n' >"$PR/extensions/sdk/Cargo.toml"
 mkdir -p "$REG/foo-1.0.0/src" "$REG/bar-2.0.0" "$REG/baz-0.1.0/LICENSES" "$REG/nolicense-1.0.0" "$REG/lindera-6.2.0"
 printf 'MIT of foo\n' >"$REG/foo-1.0.0/LICENSE-MIT"
 printf 'not a license\n' >"$REG/foo-1.0.0/src/lib.rs"
@@ -386,16 +386,16 @@ printf 'rustc 1.99.1 (58cf8f9c3 2026-10-13)\nbinary: rustc\ncommit-hash: %s\ncom
 # pltree NAME [EXTRA-LINES-OF-RICH] [EXTRA-LINES-OF-PLAIN]: $PL/NAME, a cargo tree output
 pltree() {
   {
-    printf '0plain v0.1.0 (%s/plugins/plain)|MIT\n1sdk v0.1.0 (%s/plugins/sdk)|MIT\n' "$PR" "$PR"
+    printf '0plain v0.1.0 (%s/extensions/plain)|MIT\n1sdk v0.1.0 (%s/extensions/sdk)|MIT\n' "$PR" "$PR"
     [ -z "${3:-}" ] || printf '%s\n' "$3"
-    printf '\n0rich v0.1.0 (%s/plugins/rich)|MIT\n1sdk v0.1.0 (%s/plugins/sdk)|MIT\n' "$PR" "$PR"
+    printf '\n0rich v0.1.0 (%s/extensions/rich)|MIT\n1sdk v0.1.0 (%s/extensions/sdk)|MIT\n' "$PR" "$PR"
     printf '1foo v1.0.0|MIT\n1bar v2.0.0 (proc-macro)|MIT OR Apache-2.0\n2foo v1.0.0|MIT\n1baz v0.1.0|MIT\n'
     [ -z "${2:-}" ] || printf '%s\n' "$2"
-    printf '\n0sdk v0.1.0 (%s/plugins/sdk)|MIT\n' "$PR"
+    printf '\n0sdk v0.1.0 (%s/extensions/sdk)|MIT\n' "$PR"
   } >"$PL/$1"
 }
 pltree base
-# wasm NAME LINE...: plugins/wasm/NAME.wasm with the strings of the std and LINEs
+# wasm NAME LINE...: extensions/NAME.wasm with the strings of the std and LINEs
 wasm() {
   n=$1
   shift
@@ -403,7 +403,7 @@ wasm() {
     printf '\0asm\0/rustc/%s/library/std/src/panicking.rs\0' "$HASH"
     printf '/rust/deps/dlmalloc-0.2.14/src/dlmalloc.rs\0'
     for l in "$@"; do printf '%s\0' "$l"; done
-  } >"$PR/plugins/wasm/$n.wasm"
+  } >"$PR/extensions/$n.wasm"
 }
 wasm plain
 wasm rich /cargo/registry/src/index.crates.io-0123456789abcdef/foo-1.0.0/src/lib.rs
@@ -426,7 +426,7 @@ OUTP=$PR/licenses/plugins
 pl() {
   run env PATH="$PL/${2:-bin}:$PATH" CARGO_HOME="$PL/cargo" PLUGIN_LICENSES_TREE="$PL/$1" \
     PLUGIN_LICENSES_RUST_DOC="$PL/doc" PLUGIN_LICENSES_RUSTC_VV="$PL/rustc-vV" \
-    PLUGIN_LICENSES_WASM="$PR/plugins/wasm" sh "$PR/scripts/plugin-licenses.sh" ${3:-}
+    PLUGIN_LICENSES_WASM="$PR/extensions" sh "$PR/scripts/plugin-licenses.sh" ${3:-}
 }
 # same NAME FILE CONTENT: FILE has exactly CONTENT
 same() {
@@ -502,7 +502,7 @@ pl base
 sed "s/$HASH/fedcba9876543210fedcba9876543210fedcba98/" "$PL/rustc-vV" >"$PL/rustc-vV.other"
 run env PATH="$PL/bin:$PATH" CARGO_HOME="$PL/cargo" PLUGIN_LICENSES_TREE="$PL/base" \
   PLUGIN_LICENSES_RUST_DOC="$PL/doc" PLUGIN_LICENSES_RUSTC_VV="$PL/rustc-vV.other" \
-  PLUGIN_LICENSES_WASM="$PR/plugins/wasm" sh "$PR/scripts/plugin-licenses.sh"
+  PLUGIN_LICENSES_WASM="$PR/extensions" sh "$PR/scripts/plugin-licenses.sh"
 expect "plugin-licenses: a wasm of another rustc" 1
 wasm plain /rust/deps/dlmalloc-0.2.15/src/dlmalloc.rs
 pl base

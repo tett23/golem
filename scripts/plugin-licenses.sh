@@ -1,9 +1,9 @@
 #!/bin/sh
 # Writes licenses/plugins/: the copyright notices and license documents of
-# what the sample plugins plugins/wasm/<name>.wasm hold, the crates.io crates
+# what the sample plugins extensions/<name>.wasm hold, the crates.io crates
 # they depend on and the Rust standard library
 # (docs/adr/0133-third-party-licenses-of-sample-plugins.md). Run it when
-# plugins/Cargo.lock or plugins/rust-toolchain.toml changes, and commit the
+# extensions/Cargo.lock or extensions/rust-toolchain.toml changes, and commit the
 # output with them; the plugins job of ci.yml runs it with --check.
 #
 #   scripts/plugin-licenses.sh           rewrite licenses/plugins/
@@ -11,7 +11,7 @@
 #                                        from licenses/plugins/
 #
 # Needs a POSIX shell, awk, diff, strings, cargo and rustc (the toolchain of
-# plugins/rust-toolchain.toml), and curl for a crate of UPSTREAM whose
+# extensions/rust-toolchain.toml), and curl for a crate of UPSTREAM whose
 # document is not in licenses/plugins/ yet. --check never uses curl.
 #
 # Environment (the tests give small inputs through these):
@@ -19,7 +19,7 @@
 #   PLUGIN_LICENSES_TREE       a file with the output of the cargo tree of step 1
 #   PLUGIN_LICENSES_RUST_DOC   the share/doc/rust/ of the toolchain
 #   PLUGIN_LICENSES_RUSTC_VV   a file with the output of rustc -vV
-#   PLUGIN_LICENSES_WASM       the directory of the wasm (default plugins/wasm)
+#   PLUGIN_LICENSES_WASM       the directory of the wasm (default extensions)
 #   curl is looked up in PATH.
 #
 # Steps (the numbers of the ADR):
@@ -38,10 +38,10 @@ case ${1:-} in
 esac
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
-PLUGINS=$ROOT/plugins
+PLUGINS=$ROOT/extensions
 OUT=$ROOT/licenses/plugins
 CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}
-WASM=${PLUGIN_LICENSES_WASM:-$PLUGINS/wasm}
+WASM=${PLUGIN_LICENSES_WASM:-$PLUGINS}
 LICENSE_RE='^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|UNLICENSE)([._-][^/]*)?$'
 # crates published without a license file:
 # <name>-<version> <repository> <commit> <path> <SHA-256>
@@ -69,7 +69,7 @@ else
     --target wasm32-unknown-unknown --prefix depth --format '{p}|{l}') >"$WORK/tree"
 fi
 # the plugins: the packages of the workspace whose Cargo.toml has cdylib
-# (plugins/build.sh)
+# (extensions/build.sh)
 awk '/^0/ { sub(/^0/, ""); print $1 }' "$WORK/tree" | LC_ALL=C sort -u >"$WORK/roots"
 : >"$WORK/plugin-list"
 while read -r p; do
@@ -116,7 +116,7 @@ upstream() {
 cut -f2,3 "$WORK/deps" | LC_ALL=C sort -u | tr '\t' '-' >"$WORK/crates"
 missing=
 while read -r c; do
-  src=$(registry "$c") || fail "$c is not in $CARGO_HOME/registry/src; build the plugins first (plugins/build.sh)"
+  src=$(registry "$c") || fail "$c is not in $CARGO_HOME/registry/src; build the plugins first (extensions/build.sh)"
   dst=$NEW/crates/$c
   mkdir -p "$dst"
   for f in "$src"/*; do
@@ -179,7 +179,7 @@ while read -r p; do
   strings -a "$w" >"$WORK/strings"
   for h in $(grep -o '/rustc/[0-9a-f]*/' "$WORK/strings" | sed 's,^/rustc/,,; s,/$,,' | LC_ALL=C sort -u); do
     if [ "$h" != "$hash" ]; then
-      printf 'plugin-licenses: %s.wasm is built by the rustc %s, not %s; rebuild the plugins or rerun with the toolchain of plugins/rust-toolchain.toml\n' "$p" "$h" "$hash" >&2
+      printf 'plugin-licenses: %s.wasm is built by the rustc %s, not %s; rebuild the plugins or rerun with the toolchain of extensions/rust-toolchain.toml\n' "$p" "$h" "$hash" >&2
       bad=true
     fi
   done
@@ -210,7 +210,7 @@ if $bad; then exit 1; fi
 {
   cat <<EOF
 The copyright notices and license documents of what the sample plugins
-plugins/wasm/<name>.wasm hold: the crates.io crates each plugin depends on,
+extensions/<name>.wasm hold: the crates.io crates each plugin depends on,
 with its build and procedural-macro dependencies, and the Rust standard
 library (docs/adr/0133-third-party-licenses-of-sample-plugins.md).
 Generated; do not edit.
