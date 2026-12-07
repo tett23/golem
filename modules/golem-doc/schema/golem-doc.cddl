@@ -101,6 +101,7 @@ inline-no-ruby =
   / [33, span, [span, uint], [span, tstr], [span, tstr], tstr] ; CID, role, collection, source text
   / [34, span, [* [span, tstr]], inlines, ? tstr]        ; OpenType features and optional Web fallback
   / [35, span, ([span, tstr] / null), [* [span, tstr, rational]], inlines] ; font instance and axes
+  / [38, span, [* [tstr, [span, tstr]]], inlines]    ; fallback fonts by output target (root ADR 0587)
   / [39, span, inlines]                              ; PDF outline scope (root ADR 0588)
   / [48, span, hide-size]                            ; hidden inline size (root ADR 0589)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
