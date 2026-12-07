@@ -106,7 +106,8 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **EPUB で扱わない項目の一覧**：PDF では組むが、EPUB では扱わない項目（フレームごとの書字の方向など）を、一つの文書にまとめる。Kindle などの読書環境で複雑な組版を支えないと決めた項目が、仕様書の節ごとに散らばっているためである。 [root ADR 0490](adr/0490-test-the-writing-mode-of-a-frame.md)。
 - **レイヤーとレイヤーグループ**：InDesign のレイヤーのように、ページの上の線、フレーム、図版、本文を、名前の付いたレイヤーとその入れ子のグループに分け、重なりの順、表示と印刷の有無、ロックを、レイヤーごとに選べるようにする。PDF ではオプショナルコンテンツ（OCG）に写すかを含めて、フレームとパスをレイアウト IR の形にまとめた後に、着手するときに ADR を作る。
 - **効果**：InDesign の効果パネルにあたる、不透明度、描画モード、ドロップシャドウ、光彩、ベベルとエンボス、サテン、ぼかし（基本、方向性、グラデーション）を、線、フレーム、図版、文字に当てられるようにする。PDF/X-4 の透明の扱いと、ラスタライズせずに書ける効果の範囲を、着手するときに ADR で決める。
-- **カラーグリフのペイントとビットマップ**：絵文字を含むカラーグリフのペイントを PDF に描き、ビットマップグリフを元の画像で配置する。COLR/CPAL、OpenType の SVG、sbix、CBDT の描き方と PDF/X-4 での色の扱いを決める。アウトライン化でペイントやビットマップをパスに変換できる範囲も、着手するときに ADR で決める。 [root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)
+- **OpenType の SVG のカラーグリフ**：OpenType の SVG のカラーグリフを PDF に描く。描き方は、着手するときに ADR で決める。
+- **カラーグリフのアウトライン化**：`[outline: …]` の中のカラーグリフとビットマップグリフのペイントや画像を、パスに変換する。変換できる範囲は、着手するときに ADR で決める。今は元の表示で残し、G08128 を出す（[root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)）。
 
 ## v2 以降に回した事項
 
@@ -144,7 +145,7 @@ v2.0.0-rc1 は、数式の組版かその下準備、あるいはその両方を
 - **フォントにも Unicode にもない字形**：フォントにも Unicode にもそのままの形では収録されていない字を組む扱い。例として、笙野頼子『水晶内制度』の「原」の字の扱いがある。原稿での書き方と、各出力での表し方を ADR で決める。
 - **JAN コード**：奥付やカバーに置く JAN（EAN-13）のバーコードの扱い。生成と配置の仕方は ADR で決める。
 - **HTML と EPUB の文字や文字種ごとのフォント**：`unicode-fonts` に指定したフォントの選択と同梱を扱う。絵文字の並びや異体字セレクタの表示で、ブラウザーと読書環境のフォントに任せる範囲は ADR で決める。
-- **フォントのフォールバック**：フォントにグリフがない字を、役割ごとに宣言した代わりのフォントの列から順に探して組む。代わりのフォントの選び方と、`golem build` の G08100 および `golem preflight` の G09002 との関係は ADR で決める。カラーの絵文字のフォントを代わりのフォントに使う場合は、v1.x の「カラーグリフのペイントとビットマップ」と合わせて決める。
+- **フォントのフォールバック**：フォントにグリフがない字を、役割ごとに宣言した代わりのフォントの列から順に探して組む。代わりのフォントの選び方と、`golem build` の G08100 および `golem preflight` の G09002 との関係は ADR で決める。カラーの絵文字のフォントを代わりのフォントに使う場合の扱いも、合わせて決める。
 - **diagnostics の英語化**：diagnostics、ヒント、使い方の表示を英語でも出す。既定では実行時のロケールを読んで言語を選び、オプション（たとえば `--lang en`）と設定で指定できるようにする。出力するファイル（PDF、HTML、EPUB、テキスト）はロケールによらないという [docs/adr/0002](adr/0002-determinism.md) の規則は変えず、言語が変わるのは端末に出す文言だけとする。JSON の diagnostic のコードと位置は言語によらない。着手するときに ADR を作成する。
 - **章末の注の一覧の改ページと見出し**：v1 の章末の注の一覧は、前で改ページせず、見出しの文言は「注」（日本語以外は「Notes」）に固定し、`[endnote]` の一覧の見出しは「後注」（日本語以外は「Endnotes」）に固定する。一覧の前で改ページする設定と、二つの見出しの文言を変える設定を加える（[golem-driver ADR 0026](golem-driver/adr/0026-chapter-end-notes.md)、[root ADR 0412](adr/0412-a-separate-channel-for-endnotes.md)）。
 - **孤立行の規則の見直し**：段落の最初と最後の行をページの境に一つだけ残さない規則（[golem-layout ADR 0003](golem-layout/adr/0003-pagination-and-s2.md)）は、ページの末尾に 1 行か 2 行の空きを残す。出版された本でもあまり気にされていないので今はこのままとし、必要になったら和文の本で緩めるかを検討する。
@@ -174,6 +175,8 @@ v3 の GUI は、次の原則に従って作る。
 - **投稿用の見本の論文**：[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md) の A1（`samples/papers/` の三つの見本の論文を PDF で組み、投稿できる品質で組めているかを目で確かめる。`muromachi-court` の注の形は、日本歴史か史学雑誌の実際の誌面と比べる）が残っている。CI の `sample-papers` のジョブは、この三つと四つ目の `unsupervised-proofreading` が診断なしで組めることだけを確かめる。見本の README に、名の最後がピリオドの著者で `..` が重なること、『史学雑誌』の巻を「巻」と書くことなど、目視で判断してほしい点を書いた。
 - **ドロップキャップの見本**：[root ADR 0465](adr/0465-drop-caps.md) の A1（横組みの欧文、横組みの和文、縦組みの和文の三つの見本を PDF で組み、字の大きさと脇の行をメンテナーが目で確かめる）と、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md) の A1（同じ三つの見本のテキストフレーム `opening` の中のドロップキャップを目で確かめる）が残っている。見本は `examples/driver/specimens/drop-caps/` の三つのプロジェクトで、どれも本文の段落のほかに、ドロップキャップの段落を持つテキストフレームを一つ置く。
 - **図版の分割、見開き、裁ち落としの見本**：[root ADR 0509](adr/0509-details-of-figure-extent-and-captions.md) の A1（`split`、`spread`、`extent=bleed`、`caption-position` の三つの値の図版を持つ見本を、横組みと縦組みの PDF で組み、メンテナーが目で確かめる。見開きの図版は、左右のページを並べて表示し、のどで画像がつながっていることを確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/figure-extent/horizontal/` と `vertical/` であり、フォントを写してから `golem build` で組む。[root ADR 0382](adr/0382-figure-extent-and-captions.md) と 0509 は、この確かめを終えるまで `superseded-pending` のままとする。
+- **PDF のカラーグリフの見え方**：[root ADR 0596](adr/0596-draw-colr-glyphs-in-pdf.md) の A1（COLR v0 の試料と Noto の COLRv1 版の絵文字で PDF と閲覧用 PDF を組み、色と文字位置を目で確かめる）、A2（縦組みと横組みの同じ試料で、ベクトルで描いたグリフと画像で描いたグリフのベースライン、字幅、改行を目で確かめる）、A3 の後半（同じ原稿、フォント、設定から macOS と Linux で組んだ PDF を比べる）が残っている。文字抽出、画像の解像度と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。試料は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。0596 は、この確かめを終えるまで `accepted-pending` のままとする。
+- **PDF のビットマップの絵文字の見え方**：[root ADR 0594](adr/0594-draw-bitmap-emoji-in-pdf.md) の A1 のうち色の見え方（Noto Serif JP の原稿に混ぜた単体の絵文字、修飾子付きの絵文字、ZWJ の並び、旗の絵文字を、Noto Color Emoji で PDF と閲覧用 PDF に組み、カラーで見えることを目で確かめる）、A2（sbix の試料で、横組みと縦組みの画像の位置と、画像の透明な部分が保たれることを目で確かめる）、A3 の後半（同じ入力の PDF を macOS と Linux で比べる）が残っている。G08100 が出ないこと、文字のコピー、画像の選び方と再利用、PDF/X-4 の検査は、golem-driver のテストが確かめる。試料は golem-driver のテストのデータ `modules/golem-driver/test/fixtures/colour-fonts/` のフォントで組む。0594 は、この確かめを終えるまで `accepted-pending` のままとする。
 - **輪郭に沿う回り込みの見本**：[root ADR 0464](adr/0464-wrap-text-along-figure-outlines.md) の A1（円と星形の輪郭の図版を回り込ませた見本を PDF で組み、本文が輪郭から `wrap-gap` 離れて沿っていることを目で確かめる）が残っている。見本は、golem-driver のテストのデータ `examples/driver/specimens/outlines/` であり、フォントを写してから `golem build` で組む。
 - **閉じたパスのテキストフレームの見本**：[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1（円と星形の閉じたパスのテキストフレームを持つ見本を組み、文字が形の内側に置かれていることを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 3 ページ目（マスターページ `shapes` の円と星形のフレーム）である。
 - **テキストフレームの見本**：[root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1（扉の飾りの文と回り込むフレーム（マスターページが置くフレーム）と、章の引用（`@frame`）を持つ見本を組み、フレームの位置と本文の回り込みを PDF で目で確かめる）が残っている。見本は、見た目の回帰テストの入力 `specimens-frames` の 1 ページ目と 2 ページ目である。
