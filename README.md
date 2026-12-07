@@ -92,6 +92,25 @@ ca-certificates の入っていない最小構成のコンテナでは、ca-cert
 
 見本のプラグイン（`<名前>.wasm`）に入るクレートと Rust の標準ライブラリのライセンスは、リリースに添えた `golem-plugins-licenses-<タグ>.tar.gz` にある（[docs/adr/0133](./docs/adr/0133-third-party-licenses-of-sample-plugins.md)）。
 
+### Aleph のフォントの外部承認
+
+Golem のプロジェクトを開いて編集する GUI のアプリの Aleph は、フォントの埋め込みと同梱を確かめるために、`golem build --font-approval` を外部プロセスとして起動する（[root ADR 0591](./docs/adr/0591-build-with-externally-approved-font-inputs.md)、[root ADR 0593](./docs/adr/0593-distribute-font-approval-cli.md)）。
+このオプションを持つ配布物は、まだリリースしていない。
+`v0.1.0-rc4` までのアーカイブの `golem` は外部承認に対応しておらず、Aleph は互換性の問題を示して出力を止める。
+最初の対応リリースは、リリースの検査を通ったアーカイブのタグとしてここに記録する。
+
+対応リリースのアーカイブは、上の手順どおりに展開し、`~/.local/bin/golem` に置く。
+macOS の Aleph は、このパスの実行ファイルを起動する。
+置いた実行ファイルが外部承認に対応しているかは、次の二つで確かめる。
+
+```bash
+golem --version
+golem build --help | grep -e --font-approval -e --staging-dir
+```
+
+一つ目は `golem` とバージョン（タグから先頭の `v` を除いた文字列）を表示し、二つ目は `--font-approval` と `--staging-dir` の行を表示する。
+Aleph が起動した実行ファイルとアーカイブの中身が同じかは、`shasum -a 256 ~/.local/bin/golem` の値をアーカイブの `golem` の値と比べて確かめる。
+
 ### wasm の版
 
 `golem-<タグ>-wasm32-wasi.tar.gz` の `golem.wasm` は、同じ版の `golem build --target pdf` と同じ手順で PDF を組む WebAssembly の reactor モジュールである（[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
@@ -156,7 +175,7 @@ golem new mybook
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の文字数、ワード数、組版後の行数を数え、ページ数に換算する（[Golem ADR 0355](docs/adr/0355-manuscript-statistics.md)） |
 | `golem lint [--profile dev\|prod] [--no-notices] [-v\|--verbose]` | lint の規則を適用する |
 | `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける |
-| `golem lsp` | 標準入出力で LSP を話す。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
+| `golem lsp` | 標準入出力で LSP を話す。ワークスペースフォルダーを登録するクライアントには、一つのプロセスで複数のプロジェクトの文書に、文書を含む最も深いプロジェクトから応える（[root ADR 0595](docs/adr/0595-serve-multiple-projects-in-one-lsp-process.md)）。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
 | `golem import aozora FILE --output OUTPUT` | 青空文庫のテキストを Golem 原稿に変換する |
 | `golem inspect FILE --as cst\|ast\|ir\|cbor` | 構文木と IR を表示する |
 | `golem repl emet` | Emet の式を標準入力から一つずつ読み、値を表示する（[Golem ADR 0348](docs/adr/0348-revise-emet-expression-repl.md)） |

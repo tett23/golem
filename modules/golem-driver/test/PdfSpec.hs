@@ -18,7 +18,7 @@ import Data.Text.IO qualified as TIO
 import Data.Word (Word8)
 import Golem.Doc.IR (defaultRubyOptions)
 import Golem.Driver
-import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..))
+import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
 #ifdef GOLEM_PLUGINS
 import Golem.Driver.New (Language (..), createProject, templateFilesFor)
 #endif
@@ -2447,7 +2447,7 @@ ligatureTests =
             extractedText (toUnicodeEntries streams) content @?= "日月㐂㐂"
         )
         layouts,
-    testCase "root ADR 0598 I1 and I2: non-outline glyphs warn and remain glyphs" $ do
+    testCase "root ADR 0598 I1, I2, root ADR 0600 I1, I2: non-outline glyphs warn with G08128 and remain glyphs" $ do
       let fontStyle = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/check.ttf\"\n"
           fake outline = FontProvider (\_ _ _ _ -> pure (Right fakeFonts {lfGlyphOutline = \_ _ -> outline}))
           only code = filter ((== DiagnosticCode code) . diagCode) . brDiagnostics
@@ -2457,6 +2457,7 @@ ligatureTests =
         writeProject tmp miniManifest fontStyle source [("fonts/check.ttf", "")]
         result <- build (options (OutlineUnconvertible ColorGlyph))
         map diagSeverity (only "G08128" result) @?= [Warning]
+        only "G08126" result @?= []
         let written = filter (".pdf" `isSuffixOf`) (brWritten result)
         case written of
           [path] -> do
@@ -2467,6 +2468,8 @@ ligatureTests =
             failed <- build (options OutlineReadFailure)
             map diagSeverity (only "G08127" failed) @?= [Error]
             BS.readFile path >>= (@?= pdf)
+            plain <- build (options (OutlinePath [OutlineMove (0, 0), OutlineLine (1 / 2, 1 / 2), OutlineClose]))
+            (only "G08128" plain, only "G08126" plain) @?= ([], [])
           _ -> assertFailure (show (written, brDiagnostics result)),
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
