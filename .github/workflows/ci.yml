@@ -124,6 +124,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*
+      # qpdf and pdftotext of Poppler, which the tests of pdf-fonts.sh and
+      # pdf-text.sh need and skip without; jq is in the runner image. A
+      # stalled mirror fails it in 5 minutes, as in the build job
+      # (docs/adr/0009)
+      - name: qpdf and Poppler for the tests of the CI scripts
+        run: timeout -k 10 300 sh scripts/ci/apt-install.sh qpdf poppler-utils
       - name: Tests of the CI scripts (docs/adr/0009)
         run: sh scripts/ci/test.sh
       - name: Every action is pinned by the SHA of a commit (docs/adr/0296)
