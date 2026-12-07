@@ -1,6 +1,6 @@
 # ADR 0593: フォントの外部承認に対応した Golem CLI を配布する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
