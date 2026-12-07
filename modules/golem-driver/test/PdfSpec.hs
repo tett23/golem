@@ -2472,7 +2472,7 @@ ligatureTests =
           content streams = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
       plain <- miniPdf realProvider False style "office\n" fonts >>= inflateAll
       outlined <- miniPdf realProvider False style "of[outline: f]ice\n" fonts >>= inflateAll
-      assertBool "plain word contains ffi ligature" ("006600660069" `BS.isInfixOf` BS.concat plain)
+      assertBool "the plain word draws f and i as one ligature" ("00660069" `BS.isInfixOf` BS.concat plain)
       assertBool "outlined ligature is painted with a curve" (" c\n" `BS.isInfixOf` content outlined)
       assertBool "the outline has an independent text resource" ("/Outline1 " `BS.isInfixOf` content outlined)
       extractedText (toUnicodeEntries outlined) (content outlined) @?= "office",

@@ -69,7 +69,7 @@ genericFontsTests =
       assertBool "fixed 60pt by 10pt rectangle" (" 60 10 re f" `BS.isInfixOf` content)
       assertBool "only surrounding text is extractable" (not ("PRIVATE" `T.isInfixOf` T.concat (pdfLeafRuns first))),
     testCase "root ADR 0589 I3, I5, A2: intersecting clusters disappear and a rejected rebuild preserves the PDF" $
-      withProjectOf miniManifest (horizontal30 "") [] $ \tmp -> do
+      withProjectOf miniManifest (withBodyFont (horizontal30 "")) (bodyFontFiles (horizontal30 "")) $ \tmp -> do
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
             source = "Public above.\n\nGEOMETRICSECRET\n\nPublic below.\n\n"
         BS.writeFile (tmp </> "a.gm") (source <> "@hide page=1 x=18mm y=24mm width=72mm height=1mm\n")
@@ -83,7 +83,8 @@ genericFontsTests =
         previous <- BS.readFile pdfPath
         let extracted = T.concat (pdfLeafRuns previous)
         assertBool "the intersecting clusters and their extraction are gone" (not ("GEOMETRICSECRET" `T.isInfixOf` extracted))
-        assertBool "the other lines retain their text" ("Public above." `T.isInfixOf` extracted && "Public below." `T.isInfixOf` extracted)
+        -- the spaces between words are glue, not drawn, so the extraction has none
+        assertBool ("the other lines retain their text: " <> show extracted) ("Publicabove." `T.isInfixOf` extracted && "Publicbelow." `T.isInfixOf` extracted)
         BS.writeFile (tmp </> "a.gm") (source <> "@hide page=999 x=18mm y=24mm width=72mm height=1mm\n")
         forM_ [True, False] $ \checkOnly -> do
           stopped <- build opts {optCheckOnly = checkOnly, optProfile = Prod}
@@ -96,7 +97,7 @@ genericFontsTests =
       let style = horizontal30 "\n[figures]\nnumber = \"Figure {n}\"\n"
           source = "@figure \"first.pdf\" width=18pt web=thumbnail.png alt=CONCEALED_ALT\n\n@page-break\n\n"
           rect = "\n\n@hide page=1 x=18mm y=18mm width=20mm height=20mm\n"
-      withProjectOf miniManifest style [("first.pdf", picture), ("copy.pdf", picture), ("thumbnail.png", thumbnail)] $ \tmp -> do
+      withProjectOf miniManifest (withBodyFont style) (bodyFontFiles style <> [("first.pdf", picture), ("copy.pdf", picture), ("thumbnail.png", thumbnail)]) $ \tmp -> do
         let opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider}
         BS.writeFile (tmp </> "a.gm") (source <> "Public." <> rect)
         ok <- build opts
