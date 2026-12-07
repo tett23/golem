@@ -25,6 +25,7 @@ library
   exposed-modules:  Golem.Typeset
                     Golem.Typeset.Box
                     Golem.Typeset.Ccitt
+                    Golem.Typeset.ColourGlyph
                     Golem.Typeset.Draw
                     Golem.Typeset.FigureColor
                     Golem.Typeset.Halftone
@@ -93,6 +94,7 @@ test-suite golem-typeset-test
     BoxSpec
     CcittEncode
     CcittSpec
+    ColourGlyphSpec
     FigureColorSpec
     HalftoneSpec
     FigureCaptionSpec

@@ -44,7 +44,8 @@ import Golem.Project.Style.Local (LocalStyles)
 import Golem.Project.Style.Types (FontEmbeddingSelection (..), FontRole (..), Style (..), UnicodeFontRule (..), fontSideInstance)
 import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
-import Golem.Typeset.Fonts (InlineFontCheck, bookFontControls)
+import Golem.Typeset.ColourGlyph (colourDrawable)
+import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
 import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (ipaWords, isDualCharacter, isLatinClass)
@@ -145,7 +146,9 @@ loadWithControls files fid style locals scopes directRoles =
                     ((n, p1, p2) : _) -> pure (Left [err "G08005" ("PostScript 名が同じ異なるフォントがあります: " <> n <> "（" <> T.pack p1 <> "、" <> T.pack p2 <> "）")])
                     [] -> do
                       (allFaces, variants) <- loadVariants fid faces scopes
-                      pure (Right (provide fid [(f, p) | (_, f, p) <- allFaces] body roleFaces ruleFaces variants))
+                      -- the faces with colour glyphs, read once (root ADR 0596, root ADR 0594)
+                      coloured <- mapM (\(_, f, _) -> fontHasColour f) allFaces
+                      pure (Right (provide fid [(f, p, c) | ((_, f, p), c) <- zip allFaces coloured] body roleFaces ruleFaces variants))
 
 type Face = (BS.ByteString, Font, FilePath)
 
@@ -377,8 +380,8 @@ faces (root ADR 0601) and its OpenType features. A role that is not loaded is th
 The measures are kept by the shaping too: its features change them
 (docs/adr/0020).
 -}
-provide :: FileId -> [(Font, FilePath)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> Variants -> (LoadedFonts, InlineFontCheck)
-provide fid faces body roles ruleFaces variants =
+provide :: FileId -> [(Font, FilePath, Bool)] -> Text -> Map.Map Text (Maybe Int, Maybe Int, Maybe Int, [Text], Bool) -> Map.Map Text [([UnicodeFontMatch], Int)] -> Variants -> (LoadedFonts, InlineFontCheck)
+provide fid colouredFaces body roles ruleFaces variants =
   (fonts, validate)
   where
     fonts =
@@ -390,6 +393,7 @@ provide fid faces body roles ruleFaces variants =
           lfPairKern = kern,
           lfShape = shaped,
           lfGlyphOutline = glyphOutline . fontAt,
+          lfColour = colourAt,
           lfUnicodeFont = if Map.null ruleFaces then Nothing else Just (\role -> isJust . ruleFace role),
           lfCode = glyphCid . fontAt,
           lfEmbed = embed,
@@ -428,7 +432,12 @@ provide fid faces body roles ruleFaces variants =
     -- the roles by their order in the table, a short key (docs/adr/0253)
     key = shapingTextKey (Map.keys roles)
     unkey = fromShapingTextKey (Map.keys roles)
+    faces = [(f, p) | (f, p, _) <- colouredFaces]
     faceAt i = faces !! max 0 (min (length faces - 1) i)
+    -- the colour glyphs of a face that has them, at its coordinates (root ADR 0596, root ADR 0594)
+    colourAt i = case drop (max 0 i) colouredFaces of
+      (f, _, True) : _ -> Just (ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f))
+      _ -> Nothing
     fontAt = fst . faceAt
     roleOf role = case Map.lookup role roles of
       Just (Nothing, Nothing, _, _, _) -> roleOf body
@@ -550,7 +559,8 @@ provide fid faces body roles ruleFaces variants =
                         [(g, _, (xa, _, xo, yo))]
                           | g /= 0,
                             Just metrics <- glyphMetrics f g,
-                            gmHasOutline metrics ->
+                            -- an outline, or colour the PDF draws (root ADR 0596, root ADR 0594)
+                            gmHasOutline metrics || maybe False (`colourDrawable` g) (colourAt ix) ->
                               Just (draw ix g (em f xa) (em f xo) (em f yo))
                         _ -> Nothing
                 missing = draw base 0 (maybe 1 (em (fontAt base) . gmAdvance) (glyphMetrics (fontAt base) 0)) 0 0

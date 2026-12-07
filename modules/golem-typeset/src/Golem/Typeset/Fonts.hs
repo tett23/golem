@@ -2,6 +2,7 @@
 module Golem.Typeset.Fonts
   ( Shaping (..),
     LoadedFonts (..),
+    ColourFace (..),
     Shaped (..),
     GlyphFrame (..),
     offsetOrigin,
@@ -79,7 +80,7 @@ import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
-import Golem.Font (GlyphOutline)
+import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.LayoutSpec (PageGeometry (..))
@@ -139,6 +140,8 @@ data LoadedFonts = LoadedFonts
     lfShape :: Shaping -> Text -> [Shaped],
     -- | Instance contours by face and glyph number.
     lfGlyphOutline :: Int -> Int -> GlyphOutline,
+    -- | the colour glyphs of a face number, if it has any (root ADR 0596, root ADR 0594)
+    lfColour :: Int -> Maybe ColourFace,
     {- | Whether a Unicode font rule matches a role and a whole grapheme.
     Absent when no loaded role has rules (root ADR 0549).
     -} lfUnicodeFont :: Maybe (Text -> Text -> Bool),
@@ -169,6 +172,18 @@ data LoadedFonts = LoadedFonts
     lfPunctuationProportional :: Text -> Bool,
     -- | whether the GSUB or GPOS table of a face number lists a feature tag (docs/adr/0268)
     lfHasFeature :: Int -> Text -> Bool
+  }
+
+{- | The colour glyphs of a face (root ADR 0596, root ADR 0594): its units
+per em, and for a glyph number its paint, its bitmap image, and its
+outline as a layer or a clip of a colour glyph, all at the coordinates
+of the face.
+-}
+data ColourFace = ColourFace
+  { cfUnitsPerEm :: !Int,
+    cfPaint :: Int -> GlyphPaint,
+    cfBitmap :: Int -> Maybe GlyphBitmap,
+    cfLayerOutline :: Int -> GlyphOutline
   }
 
 -- | A glyph from shaping.

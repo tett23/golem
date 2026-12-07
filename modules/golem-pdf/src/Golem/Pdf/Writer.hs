@@ -8,6 +8,7 @@ module Golem.Pdf.Writer
     GlyphId,
     FontRef (..),
     ImageRef (..),
+    glyphImageRef,
     FormRef (..),
     Swatch (..),
     cmykToRgb,
@@ -105,8 +106,37 @@ type GlyphId = Int
 newtype FontRef = FontRef Int
   deriving stock (Eq, Ord, Show)
 
-newtype ImageRef = ImageRef Int
-  deriving stock (Eq, Ord, Show)
+{- | An image XObject of the document: a number of 'docImages', or the
+image of a colour glyph (root ADR 0596, root ADR 0594), named by the
+SHA-256 of its samples and carrying them, so that the glyphs drawn alike
+share one image wherever they are drawn. Two glyph images are equal when
+their names are.
+-}
+data ImageRef = ImageRef !Int | GlyphImageRef !ByteString ImageData
+
+instance Eq ImageRef where
+  a == b = imageRefKey a == imageRefKey b
+
+instance Ord ImageRef where
+  compare a b = compare (imageRefKey a) (imageRefKey b)
+
+instance Show ImageRef where
+  showsPrec d = \case
+    ImageRef n -> showParen (d > 10) (showString "ImageRef " . showsPrec 11 n)
+    GlyphImageRef digest _ -> showParen (d > 10) (showString "GlyphImageRef " . showsPrec 11 digest)
+
+imageRefKey :: ImageRef -> Either Int ByteString
+imageRefKey = \case
+  ImageRef n -> Left n
+  GlyphImageRef digest _ -> Right digest
+
+-- | The image of a colour glyph, named by its samples (root ADR 0596).
+glyphImageRef :: ImageData -> ImageRef
+glyphImageRef img =
+  GlyphImageRef (sha256 (BS.concat (BC.pack (show (imgWidth img, imgHeight img, imgBits img, imgColor img, imgDct img, imgInvertedCmyk img, fmap alphaBits (imgAlpha img))) : concatMap part parts))) img
+  where
+    parts = [imgData img, maybe BS.empty id (imgIcc img), maybe BS.empty alphaSamples (imgAlpha img)]
+    part b = [BC.pack (show (BS.length b) <> ":"), b]
 
 -- | A Form XObject: a page of a PDF figure (ADR 0008).
 newtype FormRef = FormRef Int
@@ -818,7 +848,7 @@ documentObjectsWithImages strategy imageDigests input =
       forms = [(f, fc) | f <- formOrder, Just fc <- [Map.lookup f (docForms doc)]]
       -- one sRGB profile for images without a profile, PDF figures and drawings (ADR 0009)
       needSrgb =
-        any defaultSrgb [img | i <- imageOrder, Just img <- [Map.lookup i (docImages doc)]]
+        any defaultSrgb [img | i <- imageOrder, Just img <- [imageOf i]]
           || any (\case (_, DrawnForm _) -> True; (_, ImportedForm ip) -> any ((== 0) . fst) (ipObjects ip)) forms
           || screenRgb
       srgbRef = afterImages0
@@ -864,7 +894,7 @@ documentObjectsWithImages strategy imageDigests input =
       compressed = strategy [flate stream | (stream, _) <- streams]
       structObjs = structureObjects structBase pageObj tree (map snd streams) [(n, pg, key, aid) | (n, pg, key, a) <- annotPlaces, Just aid <- [annotLink a]]
       infoObj = structBase + length structObjs
-      imageObjCount i = case Map.lookup i (docImages doc) of
+      imageObjCount i = case imageOf i of
         Just img -> 1 + maybe 0 (const 1) (imgIcc img) + maybe 0 (const 1) (imgAlpha img)
         Nothing -> 1
       commonResources =
@@ -921,7 +951,10 @@ documentObjectsWithImages strategy imageDigests input =
       withAnnots o _ = o
       fontObjsAll = concat [fontObjects (fontBase Map.! f) (docFonts doc Map.! f) | f <- fontOrder, Map.member f (docFonts doc)]
       carrierObjsAll = concat [carrierFontObjects (carrierBase n) entries | (n, entries) <- carrierGroups]
-      imageObjsAll = concat [imageObjects srgbRef (imageBase Map.! i) img | i <- imageOrder, Just img <- [Map.lookup i (docImages doc)]]
+      imageObjsAll = concat [imageObjects srgbRef (imageBase Map.! i) img | i <- imageOrder, Just img <- [imageOf i]]
+      imageOf = \case
+        GlyphImageRef _ img -> Just img
+        i -> Map.lookup i (docImages doc)
       info =
         ODict
           [ ("Title", utf16Hex (docTitle doc)),

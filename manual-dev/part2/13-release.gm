@@ -66,7 +66,7 @@ $ gh workflow run release.yml --ref <ブランチ>
 | ジョブ | 内容 |
 | --- | --- |
 | [code: ci] | [code: ci.yml] を再利用可能なワークフローとして呼ぶ。CI と同じビルド、テスト、決定性の検査を通す |
-| [code: version] | [code: check-version.sh] で [code: VERSION] とタグを検査し、タグのコミットが [code: main] に含まれることを確かめる。タグの push では、[code: scripts/release/check-patch.sh] で、[code: v1.0.0] 以降の直前のリリースの patch なら、見た目の回帰テストの参照と、出力のハッシュの一覧の PDF でない行が直前のリリースと同じであることも確かめる |
+| [code: version] | [code: check-version.sh] で [code: VERSION] とタグを検査し、タグのコミットが [code: main] に含まれることを確かめる。タグの push では、[code: scripts/release/check-patch.sh] で、[code: v1.0.0] 以降の直前のリリースの patch なら、ビジュアルリグレッションテストの参照と、出力のハッシュの一覧の PDF でない行が直前のリリースと同じであることも確かめる |
 | [code: build] | Linux の二つのアーキテクチャでは Alpine のコンテナの中で musl に静的にリンクし、macOS では [code: macos-15] でビルドしてアーカイブを作る |
 | [code: smoke] | アーカイブを別のランナーと、[code: alpine] と [code: debian:stable-slim] のコンテナの中で展開して動かす |
 | [code: determinism] | 三つの配布物と CI のビルドの、[code: scripts/determinism.sh] の出力を比べる |
