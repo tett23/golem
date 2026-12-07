@@ -532,7 +532,8 @@ Golem のリポジトリの [code: extensions/] には、これらを崩さず�
 @import functions/aa.emet { aa }
 @import functions/emoji.emet { emoji }
 
-今日も [kaomoji: (´・ω・`)] な一日でした。[emoji: 完成しました :tada:]
+今日も [kaomoji: (´・ω・`)] な一日でした。
+[emoji: 完成しました :tada:]
 ```
 
 [code: kaomoji] は、顔文字を一つの塊として組みます。
