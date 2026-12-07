@@ -1059,7 +1059,7 @@ functionFilterOf hs project program emet name _path doc = do
   rel <- either (const Nothing) Just (normalizeRelative emet)
   f <- filterOf hs p rel name
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
-  pure ((,[]) <$> f bytes doc)
+  pure (f bytes doc)
 
 {- | G03001 at the top of manifest.toml for a filter of [[filters]] its .emet
 does not have (docs/adr/0162).

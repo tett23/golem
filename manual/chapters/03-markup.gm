@@ -343,7 +343,6 @@ PDF は書体の送りで測り、HTML と EPUB は一字ずつの等幅枠で�
 数は、[code: \[number-text 10\]] のように、[code: number-text] に算用数字を渡して書きます。
 横組みでは「[number-text 10]」と組み、縦組みでは「十」や「一〇」のような漢数字か、縦中横の「10」で組みます。
 縦組みでどの表記にするかは、[code: style.toml] の [code: \[numbers\]] で本ごとに決めます（第[ref-number style]章）。
-数には、先頭に 0 を付けない算用数字を書きます（0 自体は書けます）。
 小数は [code: \[number-text 0.1\]] のように、小数点と一文字以上の算用数字を続けて書けます。
 
 一つの数だけ表記を変えるときは、[code: \[number-text 17 style=NumberStyle.Kanji\]] のように [code: style=] を書きます。
@@ -355,7 +354,7 @@ PDF は書体の送りで測り、HTML と EPUB は一字ずつの等幅枠で�
 [code: \[number-text 0.10 style=NumberStyle.TateChuYoko\]] は、縦組みで「0.1」の全体を一つの縦中横にします。
 
 [code: ##10##] のように [code: ##] で数を挟む書き方は、Golem の本体の記法ではありません。
-本文に書いた [code: ##10##] は、書いたとおりの文字として組みます。
+行の途中に書いた [code: ##10##] は、書いたとおりの文字として組みます。
 この書き方を使いたいときは、見本のフィルタを足します（「[ref-title sugar-filters]」、[ref-page sugar-filters] ページ）。
 
 ## 空きを入れる

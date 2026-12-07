@@ -446,6 +446,19 @@ evaluateWith warnings dispatch limit hs globals files at key entry = do
           modifySTRef' warnings (diagnostic "G02348" Warning at ("表に無い絵文字の短縮名です: " <> t) :)
           pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
         _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.unknownEmojiShortcode の引数が不正です")) k 1 0)
+      {- a number sugar of a wrong form and a ruby sugar without a base or
+      a reading, in the sample filters (root ADR 0603): the text as it is,
+      and G02350 or G02351 at the call, one for each -}
+      FnPrim "Inline.malformedNumberSugar" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02350" Warning at ("数の糖衣構文の形が合いません: " <> t) :)
+          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.malformedNumberSugar の引数が不正です")) k 1 0)
+      FnPrim "Inline.malformedRubySugar" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02351" Warning at ("ルビの糖衣構文に親文字か読みがありません: " <> t) :)
+          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.malformedRubySugar の引数が不正です")) k 1 0)
       FnPrim name _
         | "Host." `T.isPrefixOf` name ->
             if steps >= limit

@@ -864,7 +864,6 @@ int64Tests =
             big = ("G02086", "数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）")
         msgs "[number-text [= 1e1300]]\n" @?= [big]
         msgs ("[number-text " <> huge <> "]\n") @?= [big]
-        msgs ("##" <> huge <> "##\n") @?= [big]
         paraOf ("a[number-text " <> huge <> "]b\n") @?= ["ab"]
         greet <- maybe (assertFailure "greet is not built in") pure (pluginCommandName "greet")
         let hook = noPlugins {phCommands = Map.fromList [(greet, pluginOutput)]}

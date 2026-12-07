@@ -264,14 +264,17 @@ filterFuel bytes = fromInteger (min (toInteger (maxBound :: Int64)) (toInteger s
 .gm in bytes, the document of the file and what it returns. A node the
 filter makes takes the top of the file; the output is checked as a
 document (E06104), and a figure it did not get is refused, as its image
-is not read.
+is not read. The warnings of the builtins the filter called (G02348,
+G02350, G02351) come with the document, at the top of the file (root ADR
+0603).
 -}
-filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Int -> Document -> Either [Diagnostic] Document)
+filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Int -> Document -> Either [Diagnostic] (Document, [Diagnostic]))
 filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExports p), exKind e == KindFilter, exName e == name] of
   e : _ -> Just $ \bytes doc ->
     let top = mkSpan (docFile doc) 0 0
         (arg, carried) = runEnc (encodeBlocks (docBlocks doc))
-     in case callFunctionLimited (filterFuel bytes) hs p top path (exFunction e) [arg] of
+        (result, _, warnings) = callFunctionWarned (filterFuel bytes) hs p top path (exFunction e) [arg]
+     in case result of
           Left d -> Left [d]
           Right r -> case decodeBlocks carried top r of
             Left why -> Left [invalid top e why]
@@ -280,7 +283,7 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
                   figures = [b | b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks doc)]
                   newFigures = [() | b@(Block _ _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
                in case ["フィルタが作った図版です" | not (null newFigures)] <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc' <> pathErrors (pathNumbers (docBlocks doc)) out of
-                    [] -> Right doc'
+                    [] -> Right (doc', warnings)
                     errs -> Left [invalid top e (T.intercalate "、" errs)]
   [] -> Nothing
   where

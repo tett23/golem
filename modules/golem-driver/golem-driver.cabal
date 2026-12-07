@@ -296,6 +296,7 @@ test-suite golem-driver-cli-test
   build-depends:    golem-evaluate
   other-modules:
     CallsSpec
+    SugarFiltersSpec
     CliSpec
     DiagnosticSitesSpec
     DiagnosticsSpec

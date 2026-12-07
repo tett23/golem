@@ -666,7 +666,7 @@ sizeTests =
       below <- limited (c - 1) src args
       fmap diagCode (either Just (const Nothing) below) @?= Just (DiagnosticCode "E04100")
     limited limit src args = case load src of
-      (ds, Just p) | not (any isError ds) -> pure (callFunctionLimited limit noHandlers p callSpan "main.emet" "f" args)
+      (ds, Just p) | not (any isError ds) -> pure (fst (callFunctionCountedWithLimit limit noHandlers p callSpan "main.emet" "f" args))
       (ds, _) -> assertFailure (show ds) >> fail "unreachable"
     -- the result forced, and the bytes this thread allocated for it
     allocated act = do

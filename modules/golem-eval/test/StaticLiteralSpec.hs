@@ -62,7 +62,6 @@ tests =
         let n = "9223372036854775808"
             commands =
               [ "[number-text " <> n <> "]\n",
-                "##" <> n <> "##\n",
                 "@number " <> n <> "\n# Heading\n",
                 "@no-page-break " <> n <> "\n",
                 "@blank-line " <> n <> "\n",

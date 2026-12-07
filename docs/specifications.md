@@ -2876,12 +2876,6 @@ HTML と EPUB は中身を根拠に空白や余白を加えず、既存の `lett
 | `auto` | 0 以上 99 以下の数は縦中横、ほかは位取りをする漢数字 |
 | `auto-digits` | 0 以上 99 以下の数は縦中横、ほかは数字を一字ずつ漢数字にする |
 
-本体の文法は、数の糖衣構文 `##…##` を持たない（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
-`令和##6##年` の `##6##` は地の文としてそのまま組み、`##` の前の `#` のエスケープも要らない。
-行頭の `#` は、ほかの行と同じく見出しの始まりとして読む。
-数の糖衣構文の中身の誤りに使った G02078 は廃止した。
-`##N##` の記法は、見本の Emet のフィルタ `extensions/number-sugar.emet` を足したプロジェクトでだけ使える。
-
 `auto` と `auto-digits` は本の既定にだけ使え、`[number-text ...]` の `style` には書けない。
 縦中横を持たない出力では、この表の表記を次のように置き換える。
 
@@ -2897,6 +2891,12 @@ HTML と EPUB は中身を根拠に空白や余白を加えず、既存の `lett
 
 `ref-page` と `vertical` が決めるのは、表記を決めていないページラベルの表記である（[ADR 0260](adr/0260-front-matter-folios-and-page-labels.md)）。
 セクションの `style` で表記を決めたページラベルは、その表記で書いた文字列として組み、`sideways` などの指定を適用しない。
+
+本体の文法は、数の糖衣構文 `##…##` を持たない（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+行の途中の `令和##6##年` の `##6##` は地の文としてそのまま組み、`##` の前の `#` のエスケープも要らない。
+行頭の `#` は、ほかの行と同じく見出しの始まりとして読む。
+数の糖衣構文の中身の誤りに使った G02078 は廃止した。
+`##N##` の記法は、見本の Emet のフィルタ `extensions/number-sugar.emet` を足したプロジェクトでだけ使える。
 
 ### 差し込みのある書式
 
@@ -11739,6 +11739,7 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - `function` の `.emet` がなければ G03002、ルートの外なら G03003、`.emet` にそのフィルタがなければ G03001 とし、位置は `manifest.toml` の先頭である。
 - 手数の上限は `1 億 + 10000 × フィルタを当てる .gm のバイト数` である。
 - 返した文書は `Golem.Doc.Validate` で検査し、違反は E06104 とする。位置はファイルの先頭である。
+- フィルタの関数が警告を出す組み込み（G02348、G02350、G02351）を呼んだときは、その警告をファイルの先頭に報告する（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 
 #### 評価の段階
 
@@ -11947,6 +11948,29 @@ Golem は、これらを組み込みの命令にしない。
 短縮名の表は、GitHub の [gemoji](https://github.com/github/gemoji) の `db/emoji.json`（コミット fadaeaf1f1a9be82b321316a6c5502e43138b2f6、MIT ライセンス）から作った Emet のモジュール `extensions/emoji-names.emet` に持つ。
 gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
 表を作り直す手順は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に書く（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+
+### extensions の糖衣構文のフィルタ
+
+リポジトリの `extensions/` は、糖衣構文を足す三つの Emet のフィルタを見本として配る（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+本体の文法に無い記法（数の糖衣構文など）は、利用者がフィルタで足す。
+利用者は、使うファイルをプロジェクトの `functions/` に写し、`manifest.toml` の `[[filters]]` に `function` と `filter` を書く。
+三つのファイルは、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
+
+| ファイル | フィルタ | 書き換え | 書き換えずに残すものと警告 |
+| --- | --- | --- | --- |
+| `number-sugar.emet` | `number-sugar` | `##N##` を `[number-text N]` と、`##N:S##` を `[number-text N style=S]` と同じ数のノードにする。`N` は `0` か `1` から `9` で始まる ASCII の数字の並びで、`.` と一文字以上の数字を一回だけ続けて小数にできる。`S` は `kanji`、`kanji-digits`、`tcy` のどれか | `##` の直後に ASCII の数字が続くのに形が合わないもの、ほかの表記名、IR の数の範囲を超えるもの（G02350） |
+| `ruby-sugar.emet` | `ruby-sugar` | `親文字((よみ))` を、親文字と読みのルビにする。親文字は `((` の直前に続く漢字（Unicode の Han の文字と、`々`、`〆`、`ヶ`）の連なりのうち最も長いもの | 直前に漢字が無いもの、読みが空のもの（G02351）。閉じの `))` の無い `((` は、警告なしでそのまま残す |
+| `emoji-sugar.emet` | `emoji-sugar` | `:名前:` を `emoji` と同じく絵文字にする。`emoji.emet` を取り込み、表 `emoji-names.emet` を共有する | 表に無い名前（G02348） |
+
+三つのフィルタは、段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンクの本文、言語の範囲の中の文字列を書き換える。
+文字スタイル（`[code: …]` を含む）、ルビ、縦中横、`Unit`、`TextArt`、コードブロック、リンクの宛先は書き換えない。
+Emet は `Symbol` を比べられないので、フィルタは `[code: …]` とほかの文字スタイルを見分けられず、文字スタイルの中に入らない。
+一つの記法は一つの文字列の中で閉じていなければならず、記法の途中に命令があれば書き換えない。
+
+フィルタは、書き換えた文字列を含むブロックだけを作り直し、ほかのブロックは受け取ったまま返す。
+作り直したブロックは、ラベルと原稿の位置を持たず、位置はファイルの先頭になる。
+`number-sugar` が作る数のノードは `number-text` の命令を通らないので、`number-text` を上書きしたプラグインと関数は当たらない。
+フィルタの記法は、`golem fmt` と LSP の補完、色分け、整形の対象ではない。
 
 ## プラグイン
 
