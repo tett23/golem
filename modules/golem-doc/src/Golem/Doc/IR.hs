@@ -56,6 +56,7 @@ module Golem.Doc.IR
     InlineF (..),
     splitInitialText,
     AkiAmount (..),
+    pageHideCommands,
     akiAbsolute,
     akiAbsoluteSp,
     Inline,
@@ -181,6 +182,10 @@ data BlockBody
     PathBlock !PathRef
   | -- | the master page of [masters] of the pages after it in its file; it takes no room in the flow (root ADR 0530)
     MasterBlock !Text
+  | -- | A black rectangle in the flow, with no retained source content.
+    HideBlock !(Maybe AkiAmount) !AkiAmount
+  | -- | A rectangle on a physical PDF page, from the top-left of the trim.
+    HidePage !Int !Sp !Sp !Sp !Sp
   deriving stock (Eq, Show)
 
 {- | A path of the manuscript in the semantic IR (root ADR 0525). After
@@ -559,10 +564,13 @@ data InlineF r
   | OpenTypeFeatures !SrcSpan ![(SrcSpan, Text)] !(Maybe Text) [InlineF r]
   | FontAxes !SrcSpan !(Maybe (SrcSpan, Text)) ![(SrcSpan, Text, Rational)] [InlineF r]
   | FontFallback !SrcSpan ![(Text, SrcSpan, Text)] [InlineF r]
+  | Outlined !SrcSpan [InlineF r]
   | -- | a space in the line that stretches without bound, written with [fill] (root ADR 0491)
     Fill !SrcSpan
   | -- | a phrase spread evenly over a width, written with [distribute] (root ADR 0491): the width, in zw or sp, and the phrase
     Distribute !SrcSpan !AkiAmount [InlineF r]
+  | -- | A fixed black rectangle in place of concealed source text.
+    HideInline !SrcSpan !AkiAmount
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -884,7 +892,9 @@ noRuby = \case
   OpenTypeFeatures s fs fallback xs -> OpenTypeFeatures s fs fallback <$> traverse noRuby xs
   FontAxes s name axes xs -> FontAxes s name axes <$> traverse noRuby xs
   FontFallback s roles xs -> FontFallback s roles <$> traverse noRuby xs
+  Outlined s xs -> Outlined s <$> traverse noRuby xs
   Fill s -> Just (Fill s)
+  HideInline s w -> Just (HideInline s w)
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
@@ -933,6 +943,7 @@ withoutAnchors = concatMap $ \case
   OpenTypeFeatures sp fs fallback xs -> [OpenTypeFeatures sp fs fallback (withoutAnchors xs)]
   FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
   FontFallback sp roles xs -> [FontFallback sp roles (withoutAnchors xs)]
+  Outlined sp xs -> [Outlined sp (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
   -- a resolved reference stays a reference, as a language span (docs/adr/0215)
@@ -969,6 +980,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       OpenTypeFeatures _ _ _ xs -> concatMap segments xs
       FontAxes _ _ _ xs -> concatMap segments xs
       FontFallback _ _ xs -> concatMap segments xs
+      Outlined _ xs -> concatMap segments xs
       Color _ _ xs -> concatMap segments xs
       Lang _ _ xs -> concatMap segments xs
       Link _ _ xs -> concatMap segments xs
@@ -994,6 +1006,7 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       OpenTypeFeatures sp fs fallback ys -> wrapped (OpenTypeFeatures sp fs fallback) n ys xs
       FontAxes sp name axes ys -> wrapped (FontAxes sp name axes) n ys xs
       FontFallback sp roles ys -> wrapped (FontFallback sp roles) n ys xs
+      Outlined sp ys -> wrapped (Outlined sp) n ys xs
       Color sp name ys -> wrapped (Color sp name) n ys xs
       Lang sp name ys -> wrapped (Lang sp name) n ys xs
       Link sp target ys -> wrapped (Link sp target) n ys xs
@@ -1007,3 +1020,16 @@ splitInitialText is = case graphemeClusters (T.concat (catMaybes (takeWhile isJu
       let (left, first, rest) = cut n ys
           (left', more, after) = cut left xs
        in (left', [wrap first | not (null first)] <> more, [wrap rest | not (null rest)] <> after)
+
+-- | Page-coordinate directives of a document, including directives in nested blocks.
+pageHideCommands :: [Block] -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
+pageHideCommands = concatMap gather
+  where
+    gather (Block sp _ _ body) = case body of
+      HidePage p x y w h -> [(sp, (p, x, y, w, h))]
+      BulletList items -> concatMap (pageHideCommands . itemBlocks) items
+      OrderedList items -> concatMap (pageHideCommands . itemBlocks) items
+      DefList groups -> concat [pageHideCommands bs | DefGroup _ parts <- groups, bs <- parts]
+      FrameBlock _ bs -> pageHideCommands bs
+      FigureBlock fig -> pageHideCommands (figCaption fig)
+      _ -> []

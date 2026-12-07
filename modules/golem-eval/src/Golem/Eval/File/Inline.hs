@@ -548,6 +548,7 @@ codeSlots (A.Located _ name) args slots
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
 evalCommand :: EvalContext -> Bool -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 evalCommand ctx inHeading sp (A.Located nsp name) args slots
+  | parsed == Just BHide = builtin ctx inHeading sp BHide args slots
   | Just o <- parsed, Just pc <- Map.lookup o (phOverrides (ctxPlugins ctx)) = plugin pc
   -- a built-in command a name listed by @import overrides (root ADR 0453, root ADR 0471)
   | Just b <- parsed = listedFunction InlineSpace name >>= maybe (builtin ctx inHeading sp b args slots) listed
@@ -855,6 +856,7 @@ builtinWith ctx inHeading sp b args slots = do
     BOtFeatures -> font
     BFontAxes -> font
     BFontFallback -> font
+    BOutline -> oneSlot (\xs -> pure [Outlined sp xs | not (null xs)])
     BLink -> link ctx inHeading (inlineSignature b) sp args slots
     BLang -> langSpan ctx inHeading sp args slots
     -- a soft hyphen, as U+00AD written in the source (docs/adr ADR 0272)
@@ -862,6 +864,12 @@ builtinWith ctx inHeading sp b args slots = do
     -- a space in the line that stretches without bound (root ADR 0491)
     BFill -> marker (Fill sp)
     BDistribute -> distribute ctx inHeading sp args slots
+    BHide
+      | [_ : _] <- slots,
+        all (\(A.Located _ a) -> case a of A.Keyword {} -> True; _ -> False) args,
+        Just width <- maybe (Just (AkiZw 4)) (either (const Nothing) Just . distributeAmount . argText . A.locValue) (keywordAt "width" args),
+        akiAmountInInt64 width -> pure [HideInline sp width]
+      | otherwise -> err "G02346" sp "hide には空でないスロットと、必要に応じて正の width を書きます" >> pure []
   where
     namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
       [argument] -> case nameArg (A.locValue argument) of
@@ -964,6 +972,7 @@ akiDiagnostic sp why = diagnostic "G02055" Error sp (why <> "。" <> akiAmounts)
 -- | An import and a plugin can each override a built-in inline command.
 resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)
 resolvedBuiltinInline ctx name = case parseBuiltin name of
+  Just BHide -> pure (Just BHide)
   Just b | Map.notMember b (phOverrides (ctxPlugins ctx)) -> do
     listed <- gets (Map.member (InlineSpace, name) . stListedFns)
     pure (if listed then Nothing else Just b)
@@ -1369,6 +1378,7 @@ withoutFillIn phrase place = fmap (mergeText . concat) . mapM one
       OpenTypeFeatures s features fallback xs -> pure . OpenTypeFeatures s features fallback <$> go xs
       FontAxes s instanceName axes xs -> pure . FontAxes s instanceName axes <$> go xs
       FontFallback s roles xs -> pure . FontFallback s roles <$> go xs
+      Outlined s xs -> pure . Outlined s <$> go xs
       Link s u xs -> pure . Link s u <$> go xs
       Lang s l xs -> pure . Lang s l <$> go xs
       Resolved s k l xs -> pure . Resolved s k l <$> go xs
@@ -1488,6 +1498,7 @@ withoutRubyKerns = fmap concat . mapM one
       OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> withoutRubyKerns xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> withoutRubyKerns xs
       FontFallback sp roles xs -> pure . FontFallback sp roles <$> withoutRubyKerns xs
+      Outlined sp xs -> pure . Outlined sp <$> withoutRubyKerns xs
       Link sp u xs -> pure . Link sp u <$> withoutRubyKerns xs
       Lang sp l xs -> pure . Lang sp l <$> withoutRubyKerns xs
       x -> pure [x]

@@ -710,7 +710,7 @@ adjustedParams style st ps =
 
 -- | The kind of glue of a name of shrink-order and stretch-order (docs/adr/0278).
 kindNamed :: Text -> Maybe GlueKind
-kindNamed n = lookup n [(name, k) | k <- [minBound .. maxBound], Just name <- [glueKindName k]]
+kindNamed n = lookup n [(name, k) | k <- adjustableGlueKinds, Just name <- [glueKindName k]]
 
 kpParams :: Style -> PageGeometry -> Params
 kpParams style geom =
@@ -903,6 +903,7 @@ data UnitKind
   | -- | a term of a definition list; indented in a list item (golem-driver ADR 0013)
     UTerm !Indent
   | UFigure Figure
+  | UHide !(Maybe AkiAmount) !AkiAmount
   | UTable Table
   | -- | grid lines between paragraphs of a style (docs/adr ADR 0005)
     UGap Sp
@@ -981,6 +982,7 @@ firstCharOf lang = \case
           OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
           FontFallback _ _ ys -> inner lang ys
+          Outlined _ ys -> inner lang ys
           VariationGlyph _ c _ _ -> Just (lang, c)
           DirectCid _ _ _ _ t -> maybe (firstCharOf lang xs) (\(c, _) -> Just (lang, c)) (T.uncons t)
           Link _ _ ys -> inner lang ys
@@ -1142,6 +1144,7 @@ bookNoteSites book = concatMap (concatMap inlineNotes) (concatMap blockNoteInlin
       OpenTypeFeatures _ _ _ xs -> concatMap inlineNotes xs
       FontAxes _ _ _ xs -> concatMap inlineNotes xs
       FontFallback _ _ xs -> concatMap inlineNotes xs
+      Outlined _ xs -> concatMap inlineNotes xs
       Lang _ _ xs -> concatMap inlineNotes xs
       Link _ _ xs -> concatMap inlineNotes xs
       Resolved _ _ _ xs -> concatMap inlineNotes xs

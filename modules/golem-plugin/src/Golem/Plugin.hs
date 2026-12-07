@@ -615,6 +615,8 @@ blockKind (Block _ lbl _ body)
       PathBlock _ -> Right ()
       -- a master page takes no room in the flow (root ADR 0530)
       MasterBlock _ -> Right ()
+      HideBlock {} -> Right ()
+      HidePage {} -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -727,6 +729,7 @@ inlineItems = \case
   OpenTypeFeatures _ _ _ xs -> concatMap inlineItems xs
   FontAxes _ _ _ xs -> concatMap inlineItems xs
   FontFallback _ _ xs -> concatMap inlineItems xs
+  Outlined _ xs -> concatMap inlineItems xs
   Link _ _ xs -> concatMap inlineItems xs
   Lang _ _ xs -> concatMap inlineItems xs
   Resolved _ _ _ xs -> concatMap inlineItems xs
@@ -751,6 +754,7 @@ inlineSpans = \case
   DirectCid s (cid, _) (role, _) (collection, _) _ -> [s, cid, role, collection]
   OpenTypeFeatures s features _ xs -> s : map fst features <> concatMap inlineSpans xs
   FontAxes s instanceName axes xs -> s : maybe [] (pure . fst) instanceName <> [at | (at, _, _) <- axes] <> concatMap inlineSpans xs
+  Outlined s xs -> s : concatMap inlineSpans xs
   FontFallback s roles xs -> s : [at | (_, at, _) <- roles] <> concatMap inlineSpans xs
   Tcy s _ -> [s]
   Warichu s _ -> [s]
@@ -768,6 +772,7 @@ inlineSpans = \case
   Aki s _ -> [s]
   Kern s _ -> [s]
   Fill s -> [s]
+  HideInline s _ -> [s]
   Distribute s _ xs -> s : concatMap inlineSpans xs
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs

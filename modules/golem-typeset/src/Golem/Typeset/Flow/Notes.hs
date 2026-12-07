@@ -273,6 +273,7 @@ sidenoteDiagnostics geom book
       OpenTypeFeatures _ _ _ xs -> concatMap (inlineSites flow) xs
       FontAxes _ _ _ xs -> concatMap (inlineSites flow) xs
       FontFallback _ _ xs -> concatMap (inlineSites flow) xs
+      Outlined _ xs -> concatMap (inlineSites flow) xs
       Resolved _ _ _ xs -> concatMap (inlineSites flow) xs
       Distribute _ _ xs -> concatMap (inlineSites flow) xs
       _ -> []

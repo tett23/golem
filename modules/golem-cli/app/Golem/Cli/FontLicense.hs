@@ -235,4 +235,4 @@ withProjectLock path action = bracket (openFd path ReadOnly defaultFileFlags) cl
 
 foreign import ccall safe "golem_lock_font_output" lockDirectory :: CInt -> IO CInt
 
-foreign import ccall unsafe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt
+foreign import ccall safe "golem_replace_font_output" replaceOutput :: CString -> CString -> CInt -> IO CInt

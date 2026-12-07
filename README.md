@@ -164,6 +164,9 @@ golem new mybook
 | `golem kinsoku [PATH]` | `PATH`（省くと今のフォルダ）から親へたどって最も近いプロジェクトの、`style.toml` から解決した禁則（`kinsoku`）とぶら下げ（`hangingPunctuation`）を、一行の JSON で標準出力に書く。プロジェクトが無ければ `project` を `null` とし、既定値を書く |
 | `golem --version` | バージョンを表示する（例：`golem 0.1.0`） |
 
+ネイティブ版の `golem check`、`golem lsp`、`golem --version` は、既定で GHC の実行枠を最大 2 個使う。
+`GHCRTS` か `+RTS … -RTS` に実行枠の数を指定できる。 [root ADR 0590](docs/adr/0590-select-rts-capabilities-before-cli-startup.md)
+
 単体の `golem build` でフォントの埋め込みと同梱の許諾を検査するには、`manifest.toml` に次の設定を書く。
 一回だけ検査する場合は `golem build --check-font-licenses` を使う。
 
@@ -359,6 +362,9 @@ PDF の柱とノンブルに当てる文字スタイルは、マスターペー�
 文字スタイルと段落スタイルの `kerning`（`metrics`、`japanese-equal-width`、`none`）、`tracking`、`proportional-metrics`、`baseline-shift` で、カーニングの方式、トラッキング、プロポーショナルメトリクス、ベースラインシフトを指定する。
 既定はフォントのペアカーニングを和文にも欧文にもかける `metrics` である（[docs/adr/0020](docs/adr/0020-indesign-character-features.md)）。
 PDF で特定の二文字の間だけカーニングを指定するときは、原稿に `A[kern -0.05zw]V` のように書く（[root ADR 0551](docs/adr/0551-set-inline-pair-kerning.md)）。
+
+原稿の語句は `[hide: 非公開の語句]` で、段落や図版は `@hide height=18mm` の本体に入れて伏せられる。伏せた範囲の命令を評価せず、黒い矩形を出力する。PDF のページ上の矩形は `@hide page=3 x=20mm y=30mm width=36mm height=8mm` で指定する。 [root ADR 0589](docs/adr/0589-hide-manuscript-and-pdf-content.md)
+
 語句ごとの OpenType 機能は `[ot-features [= [Feature.Disable(FontTag.Tag("liga"))]]: office]` のように指定する。
 可変フォントの座標は `[font-axes axes=[= [[FontTag.Tag("wght"), 650]]]: Example]` のように指定する。
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font=:body collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
@@ -366,6 +372,10 @@ HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる�
 名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0599](docs/adr/0599-resolve-inline-font-axes-for-web-font-modes.md)
 HTML と EPUB で異体字の表示を確認できない場合は、`[ivs "U+E0100" fallback="葛": 葛]` のように指定した代替文字を使う。
 OpenType で代替字形を選ぶ `ot-features` にも `fallback` を指定できる。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
+
+`[outline: 本文]` で、PDF の文字を輪郭のパスで描く。
+アウトライン化した文字も PDF で検索とコピーができる。 [root ADR 0588](docs/adr/0588-outline-inline-text-in-pdf.md)
+
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
 箱の中の字間は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` で別に決める（[root ADR 0507](docs/adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。
 括弧類、句読点、中点類は、PDF で既定でフォントの全角の字形（`fwid`）で組み、全角の字形がなければ全角の字幅の箱の中に字形を置く。

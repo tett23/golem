@@ -91,6 +91,7 @@ nameErrors ctx is bs =
       OpenTypeFeatures _ _ _ xs -> xs
       FontAxes _ _ _ xs -> xs
       FontFallback _ _ xs -> xs
+      Outlined _ xs -> xs
       Note _ _ _ nb -> concat (noteParagraphs nb)
       Sidenote _ _ _ nb -> concat (noteParagraphs nb)
       Endnote _ _ _ nb -> concat (noteParagraphs nb)
@@ -133,6 +134,7 @@ fillKenten ctx = \case
   OpenTypeFeatures s features fallback xs -> OpenTypeFeatures s features fallback (map (fillKenten ctx) xs)
   FontAxes s instanceName axes xs -> FontAxes s instanceName axes (map (fillKenten ctx) xs)
   FontFallback s roles xs -> FontFallback s roles (map (fillKenten ctx) xs)
+  Outlined s xs -> Outlined s (map (fillKenten ctx) xs)
   Note s n lbl bs -> Note s n lbl (mapNoteBody (map (fillKenten ctx)) bs)
   Sidenote s n lbl bs -> Sidenote s n lbl (mapNoteBody (map (fillKenten ctx)) bs)
   Endnote s n lbl bs -> Endnote s n lbl (mapNoteBody (map (fillKenten ctx)) bs)

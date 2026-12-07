@@ -315,6 +315,104 @@ static int read_bare_cff_metrics(golem_font *f, uint32_t gid, int32_t *out) {
   return 0;
 }
 
+/* Each segment is a tag followed by three pairs of coordinates. */
+struct outline_path {
+  int32_t *segments;
+  size_t count;
+  size_t capacity;
+  int failed;
+};
+
+static void append_outline(void *user, int32_t tag, int32_t x1, int32_t y1,
+                           int32_t x2, int32_t y2, int32_t x3, int32_t y3) {
+  struct outline_path *path = user;
+  if (path->failed) return;
+  if (path->count == path->capacity) {
+    size_t capacity = path->capacity ? path->capacity * 2 : 32;
+    if (capacity < path->capacity || capacity > SIZE_MAX / (7 * sizeof(int32_t))) {
+      path->failed = 1;
+      return;
+    }
+    int32_t *new_segments = realloc(path->segments, capacity * 7 * sizeof(int32_t));
+    if (!new_segments) {
+      path->failed = 1;
+      return;
+    }
+    path->segments = new_segments;
+    path->capacity = capacity;
+  }
+  int32_t segment[] = {tag, x1, y1, x2, y2, x3, y3};
+  memcpy(path->segments + 7 * path->count++, segment, sizeof segment);
+}
+
+static void outline_move(void *user, int32_t x, int32_t y) {
+  append_outline(user, 0, x, y, 0, 0, 0, 0);
+}
+static void outline_line(void *user, int32_t x, int32_t y) {
+  append_outline(user, 1, x, y, 0, 0, 0, 0);
+}
+static void outline_quad(void *user, int32_t cx, int32_t cy, int32_t x, int32_t y) {
+  append_outline(user, 2, cx, cy, x, y, 0, 0);
+}
+static void outline_cubic(void *user, int32_t ax, int32_t ay, int32_t bx, int32_t by,
+                          int32_t x, int32_t y) {
+  append_outline(user, 3, ax, ay, bx, by, x, y);
+}
+static void outline_close(void *user) {
+  append_outline(user, 4, 0, 0, 0, 0, 0, 0);
+}
+
+static int has_bitmap(golem_font *f, uint32_t gid) {
+  size_t count = 0;
+  if (sofel_bitmap_strikes(f->font, NULL, 0, &count) != SOFEL_OK) return 0;
+  for (size_t i = 0; i < count; i++) {
+    sofel_glyph_bitmap_t glyph;
+    if (sofel_glyph_bitmap(f->font, (uint32_t)i, gid, &glyph) == SOFEL_OK)
+      return 1;
+  }
+  return 0;
+}
+int golem_font_glyph_outline(golem_font *f, uint32_t gid, int32_t **out,
+                              size_t *count, uint32_t *units) {
+  *out = NULL;
+  *count = 0;
+  if (gid >= f->num_glyphs) return -1;
+  uint32_t format;
+  if (!f->bare_cff && sofel_glyph_color_format(f->font, gid, &format) == SOFEL_OK)
+    return format == SOFEL_PAINTED_CBDT || format == SOFEL_PAINTED_SBIX ? 2 : 1;
+  struct outline_path path = {NULL, 0, 0, 0};
+  int32_t box[4];
+  uint32_t overlap;
+  int32_t rc;
+  pthread_mutex_lock(&f->outline_lock);
+  if (f->bare_cff) {
+    *units = 64 * f->bare_cff_ppem;
+    rc = sofel_face_outline_draw(f->bare_cff, gid, f->bare_cff_ppem, f->outline,
+                                 outline_move, outline_line, outline_quad, outline_cubic,
+                                 outline_close, &path, box, &overlap);
+  } else {
+    *units = (uint32_t)golem_font_upem(f);
+    rc = sofel_outline_load(f->font, f->location, gid, SOFEL_SCALE_NONE, 0, 0,
+                            f->outline, box, &overlap);
+    if (rc == SOFEL_OK)
+      rc = sofel_outline_decompose(f->outline, 0, 0, 1, outline_move,
+                                   outline_line, outline_quad, outline_cubic,
+                                   outline_close, &path);
+  }
+  pthread_mutex_unlock(&f->outline_lock);
+  if (!f->bare_cff && !path.failed && path.count == 0 && has_bitmap(f, gid)) {
+    free(path.segments);
+    return 2;
+  }
+  if (rc != SOFEL_OK || path.failed || !*units) {
+    free(path.segments);
+    return -1;
+  }
+  *out = path.segments;
+  *count = path.count;
+  return 0;
+}
+
 int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out) {
   if (f->bare_cff) return -1;
   return sofel_font_variation_glyph(f->font, base, selector, out);

@@ -18,6 +18,7 @@ import Data.Text.IO qualified as TIO
 import Data.Word (Word8)
 import Golem.Doc.IR (defaultRubyOptions)
 import Golem.Driver
+import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..))
 #ifdef GOLEM_PLUGINS
 import Golem.Driver.New (Language (..), createProject, templateFilesFor)
 #endif
@@ -1427,11 +1428,14 @@ turnedTests =
       map shTurned (comma : gs) @?= replicate 4 False,
     testCase "a variation selector stays in the cluster of a turned character (golem-pdf ADR 0006)" $ do
       fonts <- notoFonts
-      let gs = lfShape fonts (Shaping "body" True [] False) "\x2014\xFE00漢"
-          dash = [g | g <- gs, shText g == "\x2014"]
-      -- the selector is in the dash's cluster (HarfBuzz may give it a glyph of its own) and turns with it
-      map shGlyph (take 1 dash) @?= [466]
-      assertBool (show gs) (all shTurned dash && all (\g -> shText g `elem` ["\x2014", "漢"]) gs)
+      -- an en dash: Noto's locl for Japanese maps U+2014 to the glyph of
+      -- U+2015, which vert turns into its vertical form, so U+2014 beside
+      -- ideographs is no longer turned (golem-driver ADR 0015)
+      let gs = lfShape fonts (Shaping "body" True [] False) "\x2013\xFE00漢"
+          dash = [g | g <- gs, shText g == "\x2013"]
+      -- the selector is in the dash's cluster (the shaper may give it a glyph of its own) and turns with it
+      map shGlyph (take 1 dash) @?= map shGlyph (lfShape fonts (Shaping "body" False [] False) "\x2013")
+      assertBool (show gs) (not (null dash) && all shTurned dash && all (\g -> shText g `elem` ["\x2013", "漢"]) gs)
       [shTurned g | g <- gs, shText g == "漢"] @?= [False],
     testCase "ideographs are upright; horizontal shaping never turns" $ do
       fonts <- notoFonts
@@ -2443,6 +2447,46 @@ ligatureTests =
             extractedText (toUnicodeEntries streams) content @?= "日月㐂㐂"
         )
         layouts,
+    testCase "root ADR 0598 I1 and I2: non-outline glyphs warn and remain glyphs" $ do
+      let fontStyle = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/check.ttf\"\n"
+          fake outline = FontProvider (\_ _ _ _ -> pure (Right fakeFonts {lfGlyphOutline = \_ _ -> outline}))
+          only code = filter ((== DiagnosticCode code) . diagCode) . brDiagnostics
+      withSystemTempDirectory "golem-outline-fallback" $ \tmp -> do
+        let source = "通常 [outline: 外]\n"
+            options outcome = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fake outcome}
+        writeProject tmp miniManifest fontStyle source [("fonts/check.ttf", "")]
+        result <- build (options (OutlineUnconvertible ColorGlyph))
+        map diagSeverity (only "G08128" result) @?= [Warning]
+        let written = filter (".pdf" `isSuffixOf`) (brWritten result)
+        case written of
+          [path] -> do
+            pdf <- BS.readFile path
+            streams <- inflateAll pdf
+            let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+            assertBool "the selected glyph follows normal drawing" (not (null (drawnGlyphs content)) && not ("/Outline1 " `BS.isInfixOf` content))
+            failed <- build (options OutlineReadFailure)
+            map diagSeverity (only "G08127" failed) @?= [Error]
+            BS.readFile path >>= (@?= pdf)
+          _ -> assertFailure (show (written, brDiagnostics result)),
+    testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
+      (_, serif) <- realLatinFonts
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"
+          fonts = [("fonts/serif.ttf", serif)]
+          content streams = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+      plain <- miniPdf realProvider False style "office\n" fonts >>= inflateAll
+      outlined <- miniPdf realProvider False style "of[outline: f]ice\n" fonts >>= inflateAll
+      assertBool "the plain word draws f and i as one ligature" ("00660069" `BS.isInfixOf` BS.concat plain)
+      assertBool "outlined ligature is painted with a curve" (" c\n" `BS.isInfixOf` content outlined)
+      assertBool "the outline has an independent text resource" ("/Outline1 " `BS.isInfixOf` content outlined)
+      extractedText (toUnicodeEntries outlined) (content outlined) @?= "office",
+    testCase "root ADR 0588 I4 and A2: outlined logical text keeps written spaces and drops kern spacing" $ do
+      (_, serif) <- realLatinFonts
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"
+      pdf <- miniPdf realProvider False style "[outline: A[kern +0.5zw]B  C]\n" [("fonts/serif.ttf", serif)]
+      streams <- inflateAll pdf
+      let content = BS.concat [s | s <- streams, " Tf" `BS.isInfixOf` s]
+      assertBool "only the carrier produces text marks" (not ("/F1 " `BS.isInfixOf` content))
+      extractedText (toUnicodeEntries streams) content @?= "AB  C",
     testCase "Source Serif: the text drawn comes back without spaces, a ligature as two or more characters, no ActualText" $ do
       (_, serif) <- realLatinFonts
       noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
