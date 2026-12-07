@@ -2544,22 +2544,6 @@ combiningTests =
       pure [("fonts/noto.otf", noto), ("fonts/serif.ttf", serif)]
     combiningPdf src = combiningFiles >>= miniPdf realProvider False combiningStyle src
 
--- | A retained TrueType glyph has a nonempty slice of the glyf table.
-trueTypeGlyphPresent :: BS.ByteString -> Int -> Bool
-trueTypeGlyphPresent font gid =
-  or
-    [ gid < readAt 2 (maxp + 4)
-        && readAt entry (loca + gid * entry) < readAt entry (loca + (gid + 1) * entry)
-    | headTable <- table "head",
-      loca <- table "loca",
-      maxp <- table "maxp",
-      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4
-    ]
-  where
-    readAt :: Int -> Int -> Int
-    readAt len at = BS.foldl' (\n b -> 256 * n + fromIntegral b) 0 (BS.take len (BS.drop at font))
-    table tag = [readAt 4 (at + 8) | n <- [0 .. readAt 2 4 - 1], let at = 12 + n * 16, BS.take 4 (BS.drop at font) == tag]
-
 -- | A copy of an sfnt font with the tag of one table record changed.
 renameTable :: BS.ByteString -> BS.ByteString -> BS.ByteString -> BS.ByteString
 renameTable from to font =

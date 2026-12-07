@@ -295,7 +295,12 @@ pdfScreenTests =
         shown <- pageGlyphs screen
         shown @?= printed
         let drawn = map snd (concat shown)
-        assertBool ("the marks among " <> show drawn) (all (`elem` drawn) marks),
+        assertBool ("the marks among " <> show drawn) (all (`elem` drawn) marks)
+        -- the subset embedded in the PDF for the screen has the outlines of the marks
+        streams <- inflateAll screen
+        case [f | f <- streams, BS.take 4 f == "\0\1\0\0"] of
+          [embedded] -> mapM_ (\g -> assertBool ("embedded glyph " <> show g) (trueTypeGlyphPresent embedded g)) marks
+          subsets -> assertFailure ("expected one TrueType subset, found " <> show (length subsets)),
       testGroup "root ADR 0445: the colours of the figures of the PDF for the screen" figureTests
     ]
   where

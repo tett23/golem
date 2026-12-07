@@ -6166,6 +6166,13 @@ HTML、EPUB、プレーンテキストは、異体字セレクタを原稿のま
 補助記号に使うグリフもサブセットに埋め込み、抽出用の文字列には元の文字と空白を保つ。
 Emet が本文として返した IPA も同じ規則で組む。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
 
+IPA の字は欧文の文字として扱う。
+対象は、Unicode の IPA Extensions のブロック（U+0250〜U+02AF）の字、Spacing Modifier Letters のブロック（U+02B0〜U+02FF）のうち一般カテゴリが Lm の字、声調記号（U+02E5〜U+02E9）である。
+そのため、これらの字は欧文のフォントで組み、欧文の語の字として行分割する。
+
+PDF では、横組みの箱が IPA の字、タイバー、IPA の補助記号（U+0318〜U+033F のうち U+0327 と U+0328 を除くものと、U+1DC4〜U+1DC9）のどれかを含むときは、基底のグリフと補助記号のグリフを一つの原点から配置するグループとして描く。
+グループの文字列は ActualText で一度だけ示すので、PDF から取り出した文字列は補助記号の順序を含めて原稿に戻る。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
+
 ### sofel の呼び出し
 
 golem-font は sofel の呼び出しを純粋な関数として包む。 [root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)
