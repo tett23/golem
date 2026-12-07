@@ -592,7 +592,10 @@ copyright bs = List.map rewriteBlock bs
 
 rewriteBlock :: Block.Block -> Block.Block
 rewriteBlock b = case b of {
-  Block.Paragraph style xs -> List.any marked xs ? Block.Paragraph style (List.map rewriteInline xs) : b
+  Block.Paragraph style xs ->
+    List.any marked xs
+      ? Block.Paragraph style (List.map rewriteInline xs)
+      : b
   _ -> b
 }
 
@@ -601,7 +604,8 @@ marked (Inline.Text s) = String.contains "(c)" s
 marked _ = False
 
 rewriteInline :: Inline.Inline -> Inline.Inline
-rewriteInline (Inline.Text s) = Inline.Text (String.replace "(c)" "©" s)
+rewriteInline (Inline.Text s) =
+  Inline.Text (String.replace "(c)" "©" s)
 rewriteInline x = x
 ```
 
