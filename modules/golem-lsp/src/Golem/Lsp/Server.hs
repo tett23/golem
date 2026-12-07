@@ -24,7 +24,7 @@ import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Control.Concurrent.STM
 import Control.Exception (IOException, evaluate, try)
-import Control.Monad (foldM, forM, forM_, guard, join, unless, void, when)
+import Control.Monad (filterM, foldM, forM, forM_, guard, join, unless, void, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
@@ -36,7 +36,7 @@ import Data.Either (fromRight)
 import Data.Foldable (foldlM)
 import Data.IORef (atomicModifyIORef', newIORef)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -49,6 +49,7 @@ import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
+import Golem.Lsp.Projects qualified as P
 import Golem.Lsp.Workspace
 import Golem.Project.Paths (PathError (..), findProjectRoot, normalizeRelative, resolveInRoot)
 import Golem.Syntax qualified as S
@@ -59,7 +60,7 @@ import Language.LSP.Server
 import Language.LSP.VFS (VirtualFile (_lsp_version), virtualFileText)
 import Prettyprinter (pretty, viaShow)
 import System.Directory (canonicalizePath, doesFileExist, doesPathExist, makeAbsolute)
-import System.FilePath (makeRelative, takeDirectory, takeExtension, (</>))
+import System.FilePath (dropTrailingPathSeparator, makeRelative, normalise, takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO (BufferMode (..), Handle, hFlush, hSetBuffering, hSetEncoding, stdin, stdout, utf8)
 
 newtype State = State {stRoot :: FilePath}
@@ -120,7 +121,9 @@ runGolemLspWithHandles hin hout = do
     ioLog = L.cmap (\l -> show ("[" <> viaShow (L.getSeverity l) <> "] " <> pretty (L.getMsg l))) L.logStringStderr
 
 {- | Sets @capabilities.positionEncoding@ of the initialize response with
-the given id to the negotiated encoding. Anything else is 'Nothing'.
+the given id to the negotiated encoding, and announces Golem's
+experimental capabilities, the routing of each document to its project
+among them (root ADR 0595). Anything else is 'Nothing'.
 -}
 rewriteInitializeResponse :: LspId Method_Initialize -> F.Encoding -> BSL.ByteString -> Maybe BSL.ByteString
 rewriteInitializeResponse lid enc bytes = do
@@ -130,23 +133,65 @@ rewriteInitializeResponse lid enc bytes = do
   J.Object result <- KM.lookup "result" msg
   J.Object caps <- KM.lookup "capabilities" result
   let caps' =
-        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= (1 :: Int), "planMovedReferences" J..= (1 :: Int)]]) $
+        KM.insert "experimental" (J.object ["golem" J..= J.object ["planFileMove" J..= (1 :: Int), "planMovedReferences" J..= (1 :: Int), "multiRoot" J..= (1 :: Int)]]) $
           KM.insert "positionEncoding" (J.toJSON (F.encodingKind enc)) caps
       result' = KM.insert "capabilities" (J.Object caps') result
   pure (J.encode (J.Object (KM.insert "result" (J.Object result') msg)))
 
+-- | The registration of the watched files (golem-eval ADR 0004).
+type WatchToken = RegistrationToken Method_WorkspaceDidChangeWatchedFiles
+
+{- | One project of the connection and everything kept for it (root ADR
+0595): its workspace, the generation of its changes, the changes not yet
+evaluated, the diagnostics last published and the table files it wants
+watched. A client that registers no folders has one, without an owner.
+-}
+data Proj = Proj
+  { pjOwner :: !(Maybe P.Owner),
+    pjEpoch :: !Int,
+    pjRoot :: !FilePath,
+    pjWs :: !(TVar (Maybe Workspace)),
+    pjGen :: !(TVar Int),
+    pjDirty :: !(TVar (Set.Set FilePath)),
+    pjPub :: !(TVar (Map.Map FilePath [Diagnostic])),
+    pjWant :: !(TVar (Set.Set FilePath)),
+    pjLock :: !(MVar ()),
+    pjPlot :: !(TVar (Maybe FilePath)),
+    pjWiki :: !(TVar (Maybe (FilePath, [(FilePath, Maybe Text)])))
+  }
+
+newProj :: Maybe P.Owner -> Int -> FilePath -> Maybe J.Value -> IO Proj
+newProj owner epoch root options =
+  Proj owner epoch root
+    <$> newTVarIO Nothing
+    <*> newTVarIO 0
+    <*> newTVarIO Set.empty
+    <*> newTVarIO Map.empty
+    <*> newTVarIO Set.empty
+    <*> newMVar ()
+    <*> newTVarIO (options >>= alephPlot root)
+    <*> newTVarIO (options >>= alephWiki root)
+
+{- | The connection: whether the client registers workspace folders, the
+single project otherwise, the registry and the projects by owner, and the
+one registration of watched files that every project shares (the lsp
+package keeps one handler per dynamically registered method).
+-}
+data Conn = Conn
+  { cnMulti :: !(TVar Bool),
+    cnSingle :: !(TVar (Maybe Proj)),
+    cnRegistry :: !(TVar P.Registry),
+    cnProjects :: !(TVar (Map.Map P.Owner Proj)),
+    cnOptions :: !(TVar (Maybe J.Value)),
+    cnLock :: !(MVar ()),
+    cnWatch :: !(TVar (Maybe WatchToken, [FileSystemWatcher])),
+    cnWatchLock :: !(MVar ())
+  }
+
 serverDefinition :: TVar F.Encoding -> TVar (Maybe (LspId Method_Initialize)) -> IO (ServerDefinition ())
 serverDefinition encVar initIdVar = do
-  wsVar <- newTVarIO Nothing
-  gen <- newTVarIO 0
-  rootVar <- newTVarIO "."
-  plotVar <- newTVarIO Nothing
-  wikiVar <- newTVarIO Nothing
+  conn <- Conn <$> newTVarIO False <*> newTVarIO Nothing <*> newTVarIO P.emptyRegistry <*> newTVarIO Map.empty <*> newTVarIO Nothing <*> newMVar () <*> newTVarIO (Nothing, []) <*> newMVar ()
   moveWorkspace <- newTVarIO Nothing
-  watchVar <- newTVarIO Nothing
-  lock <- newMVar ()
-  dirtyVar <- newTVarIO Set.empty
-  pubVar <- newTVarIO Map.empty
   pure $
     ServerDefinition
       { parseConfig = const (const (Right ())),
@@ -155,16 +200,24 @@ serverDefinition encVar initIdVar = do
         configSection = "golem",
         -- called before the lsp package sends the initialize response
         doInitialize = \env (TRequestMessage _ lid _ params) -> do
-          root <- findRoot (fromMaybe "." (resRootPath env))
+          let options = initializationOptions params
+              multi = registersFolders params
           atomically $ do
-            writeTVar rootVar root
-            writeTVar plotVar (alephPlot root params)
-            writeTVar wikiVar (alephWiki root params)
             writeTVar moveWorkspace (Move.fileMoveRegistration (J.toJSON params))
             writeTVar encVar (F.chooseEncoding (offeredEncodings params))
             writeTVar initIdVar (Just lid)
+            writeTVar (cnOptions conn) options
+            writeTVar (cnMulti conn) multi
+          if multi
+            then do
+              folders <- initialFolders params (resRootPath env)
+              atomically (modifyTVar' (cnRegistry conn) (\r -> r {P.rgFolders = Set.fromList folders}))
+            else do
+              root <- findRoot (fromMaybe "." (resRootPath env))
+              proj <- newProj Nothing 0 root options
+              atomically (writeTVar (cnSingle conn) (Just proj))
           pure (Right env),
-        staticHandlers = \caps -> handlers (supportsPrepareRename caps) encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar,
+        staticHandlers = \caps -> handlers (supportsPrepareRename caps) encVar conn moveWorkspace,
         interpretHandler = \env -> Iso (runLspT env) liftIO,
         options =
           defaultOptions
@@ -179,12 +232,31 @@ serverDefinition encVar initIdVar = do
 renameFilter :: FileOperationRegistrationOptions
 renameFilter = FileOperationRegistrationOptions [FileOperationFilter (Just "file") (FileOperationPattern "**/*" Nothing Nothing)]
 
+initializationOptions :: InitializeParams -> Maybe J.Value
+initializationOptions InitializeParams {_initializationOptions = o} = o
+
+-- | Whether the client declares @capabilities.workspace.workspaceFolders@ (root ADR 0595).
+registersFolders :: InitializeParams -> Bool
+registersFolders InitializeParams {_capabilities = ClientCapabilities {_workspace = Just WorkspaceClientCapabilities {_workspaceFolders = Just True}}} = True
+registersFolders _ = False
+
+{- | The folders of @initialize@: its @workspaceFolders@; without the
+array, the root the client gives as one folder, or none (root ADR 0595).
+-}
+initialFolders :: InitializeParams -> Maybe FilePath -> IO [FilePath]
+initialFolders InitializeParams {_workspaceFolders = folders} root = case folders of
+  Just (InL fs) -> catMaybes <$> mapM (\(WorkspaceFolder u _) -> traverse normalPath (uriToFilePath u)) fs
+  _ -> maybe (pure []) (fmap pure . normalPath) root
+
+-- | An absolute path without @.@ components and without a trailing separator.
+normalPath :: FilePath -> IO FilePath
+normalPath p = dropTrailingPathSeparator . normalise <$> makeAbsolute p
+
 -- | Aleph identifies its plot explicitly; other clients' CSV files stay text.
-alephPlot :: FilePath -> InitializeParams -> Maybe FilePath
-alephPlot root params = do
-  J.Object fields <- pure (J.toJSON params)
-  J.Object options <- KM.lookup "initializationOptions" fields
-  J.Object aleph <- KM.lookup "aleph" options
+alephPlot :: FilePath -> J.Value -> Maybe FilePath
+alephPlot root options = do
+  J.Object fields <- pure options
+  J.Object aleph <- KM.lookup "aleph" fields
   J.String plotUri <- KM.lookup "plotCsv" aleph
   path <- uriToFilePath (Uri plotUri)
   guard (makeRelative root path == "plot.csv")
@@ -193,11 +265,10 @@ alephPlot root params = do
 {- | Aleph supplies the complete set of visible sheets for one workspace.
 Absence of any field leaves Wiki links disabled for this client.
 -}
-alephWiki :: FilePath -> InitializeParams -> Maybe (FilePath, [(FilePath, Maybe Text)])
-alephWiki root params = do
-  J.Object fields <- pure (J.toJSON params)
-  J.Object options <- KM.lookup "initializationOptions" fields
-  J.Object aleph <- KM.lookup "aleph" options
+alephWiki :: FilePath -> J.Value -> Maybe (FilePath, [(FilePath, Maybe Text)])
+alephWiki root options = do
+  J.Object fields <- pure options
+  J.Object aleph <- KM.lookup "aleph" fields
   J.String workspaceUri <- KM.lookup "workspaceUri" aleph
   workspace <- uriToFilePath (Uri workspaceUri)
   guard (within workspace root)
@@ -249,19 +320,60 @@ supportsPrepareRename :: ClientCapabilities -> Bool
 supportsPrepareRename (ClientCapabilities _ (Just TextDocumentClientCapabilities {_rename = Just RenameClientCapabilities {_prepareSupport = Just True}}) _ _ _ _) = True
 supportsPrepareRename _ = False
 
--- | The registration of the watched table files (golem-eval ADR 0004).
-type WatchToken = RegistrationToken Method_WorkspaceDidChangeWatchedFiles
+supportsConfiguration :: ClientCapabilities -> Bool
+supportsConfiguration (ClientCapabilities (Just WorkspaceClientCapabilities {_configuration = Just True}) _ _ _ _ _) = True
+supportsConfiguration _ = False
 
-handlers :: Bool -> TVar F.Encoding -> TVar FilePath -> TVar (Maybe FilePath) -> TVar (Maybe (FilePath, [(FilePath, Maybe Text)])) -> TVar (Maybe FilePath) -> TVar (Maybe Workspace) -> TVar Int -> TVar (Maybe WatchToken) -> MVar () -> TVar (Set.Set FilePath) -> TVar (Map.Map FilePath [Diagnostic]) -> Handlers (LspM ())
-handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen watchVar lock dirtyVar pubVar =
+{- | What the server reads from the disk for the registry (root ADR 0595):
+the directories with manifest.toml above the folders, the documents and
+the live projects, and the documents whose real path leaves the folder
+that contains them.
+-}
+gatherFacts :: P.Registry -> [FilePath] -> IO P.Facts
+gatherFacts reg docs = do
+  let roots = [P.ownerRoot o | o <- Map.keys (P.rgLive reg)]
+      dirs = Set.fromList (concatMap P.ancestors (Set.toList (P.rgFolders reg) <> map takeDirectory docs <> roots))
+  manifests <- Set.fromList <$> filterM (\d -> doesFileExist (d </> "manifest.toml")) (Set.toList dirs)
+  let scopes = Set.toList (P.scopesOf (P.Facts manifests Set.empty) (P.rgFolders reg))
+  escaped <- filterM (escapes scopes) docs
+  pure (P.Facts manifests (Set.fromList escaped))
+  where
+    escapes scopes doc = case [s | s <- scopes, P.within s doc] of
+      [] -> pure False
+      containing -> do
+        r <- try $ do
+          real <- canonicalizePath doc
+          bases <- mapM canonicalizePath containing
+          pure (not (any (`P.within` real) bases))
+        pure (fromRight True (r :: Either IOException Bool))
+
+handlers :: Bool -> TVar F.Encoding -> Conn -> TVar (Maybe FilePath) -> Handlers (LspM ())
+handlers prepareSupported encVar conn moveWorkspace =
   mconcat
     [ notificationHandler SMethod_Initialized $ \_ -> do
-        root <- liftIO (readTVarIO rootVar)
-        serially $ do
-          ws <- liftIO (openWorkspace root)
-          commit Set.empty ws,
-      notificationHandler SMethod_TextDocumentDidOpen $ \(TNotificationMessage _ _ (DidOpenTextDocumentParams (TextDocumentItem uri _ _ _))) ->
-        changed uri,
+        multi <- liftIO (readTVarIO (cnMulti conn))
+        if multi
+          then reconcileNow >> void refreshWatch
+          else withSingle $ \proj -> serially proj $ do
+            ws <- liftIO (openWorkspace (pjRoot proj))
+            commit proj Set.empty ws,
+      -- removals, then additions; the owners are decided again (root ADR 0595)
+      notificationHandler SMethod_WorkspaceDidChangeWorkspaceFolders $ \(TNotificationMessage _ _ (DidChangeWorkspaceFoldersParams (WorkspaceFoldersChangeEvent added removed))) -> do
+        multi <- liftIO (readTVarIO (cnMulti conn))
+        when multi $ do
+          let paths fs = liftIO (catMaybes <$> mapM (\(WorkspaceFolder u _) -> traverse normalPath (uriToFilePath u)) fs)
+          gone <- paths removed
+          new <- paths added
+          liftIO (atomically (modifyTVar' (cnRegistry conn) (\r -> r {P.rgFolders = P.changeFolders gone new (P.rgFolders r)})))
+          reconcileNow,
+      notificationHandler SMethod_TextDocumentDidOpen $ \(TNotificationMessage _ _ (DidOpenTextDocumentParams (TextDocumentItem uri _ _ _))) -> do
+        multi <- liftIO (readTVarIO (cnMulti conn))
+        if multi
+          then forM_ (uriToFilePath uri) $ \raw -> do
+            d <- liftIO (normalPath raw)
+            liftIO (atomically (modifyTVar' (cnRegistry conn) (P.openDocument d)))
+            reconcileNow
+          else changed uri,
       notificationHandler SMethod_TextDocumentDidChange $ \(TNotificationMessage _ _ (DidChangeTextDocumentParams (VersionedTextDocumentIdentifier uri _) _)) ->
         changed uri,
       notificationHandler SMethod_TextDocumentDidSave $ \_ -> pure (),
@@ -271,38 +383,50 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
       {- the editor's text now, parsed on a thread of its own (golem-lsp ADR
       0006); the workspace's CST when it has the same text -}
       requestHandler SMethod_TextDocumentSemanticTokensFull $ \(TRequestMessage _ _ _ (SemanticTokensParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        st <- state
         enc <- encoding
-        mws <- liftIO (readTVarIO wsVar)
+        routed <- route docUri
         mvf <- getVirtualFile (toNormalizedUri docUri)
         env <- getLspEnv
-        let empty = SemanticTokens Nothing []
+        let version = _lsp_version <$> mvf
+            empty = SemanticTokens Nothing []
             {- every number computed here: a thunk in the response would be
             computed by the thread that sends the responses, and hold up
             the responses after it -}
-            answer toks = do
+            answer proj toks = do
               let r = fromRight empty (makeSemanticTokens defaultSemanticTokensLegend toks)
                   SemanticTokens _ ds = r
               _ <- evaluate (foldl' (+) 0 ds)
-              runLspT env (respond (Right (InL r)))
-        case (relPath st docUri, virtualFileText <$> mvf) of
-          (Just p, Just text)
-            | takeExtension p == ".gm" ->
+              -- no answer from a project that is no longer the document's (root ADR 0595 I4)
+              ok <- runLspT env $ do
+                owned <- documentCurrent proj docUri
+                -- with folders, also the version the tokens were computed for
+                now <- fmap _lsp_version <$> getVirtualFile (toNormalizedUri docUri)
+                pure (owned && (isNothing (pjOwner proj) || now == version))
+              runLspT env (respond (Right (InL (if ok then r else empty))))
+        case (routed, virtualFileText <$> mvf) of
+          (Just (proj, p), Just text)
+            | takeExtension p == ".gm" -> do
+                mws <- liftIO (readTVarIO (pjWs proj))
                 void . liftIO . forkIO $ do
                   let cached = do
                         src <- mws >>= (`sourceOf` p)
                         guard (srcText src == text)
                         pure (srcCst src)
                       toks = maybe (F.semanticTokens enc text) (F.semanticTokensOf enc text) cached
-                  answer toks
+                  answer proj toks
             -- a .emet, from its lossless syntax tree (docs/adr/0170)
-            | isEmet p -> void . liftIO . forkIO $ answer (F.emetSemanticTokens enc text)
+            | isEmet p -> void . liftIO . forkIO $ answer proj (F.emetSemanticTokens enc text)
           _ -> respond (Right (InL empty)),
       notificationHandler SMethod_TextDocumentDidClose $ \(TNotificationMessage _ _ (DidCloseTextDocumentParams (TextDocumentIdentifier uri))) -> do
-        st <- state
-        forM_ (relPath st uri) $ \p -> serially $ withWs $ \ws -> do
+        routed <- route uri
+        forM_ routed $ \(proj, p) -> serially proj $ withWs proj $ \ws -> do
           ws' <- liftIO (closeFile ws p)
-          commit Set.empty ws',
+          commit proj Set.empty ws'
+        multi <- liftIO (readTVarIO (cnMulti conn))
+        when multi $ forM_ (uriToFilePath uri) $ \raw -> do
+          d <- liftIO (normalPath raw)
+          liftIO (atomically (modifyTVar' (cnRegistry conn) (P.closeDocument d)))
+          reconcileNow,
       requestHandler (SMethod_CustomMethod (Proxy @"golem/planFileMove")) $ \(TRequestMessage _ _ _ params) respond -> do
         enc <- encoding
         registration <- liftIO (readTVarIO moveWorkspace)
@@ -314,88 +438,58 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         result <- liftIO (Move.planMovedReferences enc registration params)
         respond (either (Left . TResponseError (InR ErrorCodes_InvalidRequest) "Cannot plan moved references" . Just) Right result),
       requestHandler SMethod_WorkspaceWillRenameFiles $ \(TRequestMessage _ _ _ (RenameFilesParams renames)) respond -> do
-        st <- state
         enc <- encoding
-        mws <- liftIO (readTVarIO wsVar)
-        let pairsResult = traverse (renamePair st) renames >>= R.validateRenames
-        safeRenames <- case pairsResult of
-          Left _ -> pure True
-          Right pairs -> liftIO (and <$> traverse (safeRenamePair (stRoot st)) pairs)
-        case (mws, pairsResult, safeRenames) of
-          (_, Left err, _) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
-          (Nothing, _, _) -> respond (Right (InR Null))
-          (_, Right _, False) -> respond (Right (InR Null))
-          (Just ws, Right pairs, True) -> do
-            plot <- liftIO (readTVarIO plotVar)
-            wiki <- liftIO (readTVarIO wikiVar)
-            let projectFiles = [(stRoot st </> p, Nothing) | p <- ["manifest.toml", "style.toml"] <> wsSourceFiles ws <> emetSourceFiles ws <> maybe [] pure plot]
-                wikiFiles = maybe [] (\(root, sheets) -> [(root </> p, Just p) | (p, _) <- sheets, map toLower (takeExtension p) == ".md"]) wiki
-                wikiPairs = maybe [] (\(root, _) -> [(makeRelative root (stRoot st </> from), makeRelative root (stRoot st </> to)) | (from, to) <- pairs]) wiki
-            planned <- forM (projectFiles <> wikiFiles) $ \(path, wikiSource) -> do
-              let p = makeRelative (stRoot st) path
-                  (safeRoot, safePath) = case (wikiSource, wiki) of
-                    (Just wikiPath, Just (root, _)) -> (root, wikiPath)
-                    _ -> (stRoot st, p)
-              safe <- liftIO (resolveInRoot safeRoot safePath)
-              exists <- liftIO (doesFileExist path)
-              if (isNothing wikiSource && p `notElem` ["manifest.toml", "style.toml"] && takeExtension p `notElem` [".gm", ".emet"] && Just p /= plot) || either (const True) (const False) safe || not exists
-                then pure (Right Nothing)
-                else do
-                  let uri = filePathToUri path
-                  vf <- getVirtualFile (toNormalizedUri uri)
-                  disk <- case vf of
-                    Just _ -> pure Nothing
-                    Nothing -> liftIO $ do
-                      bytes <- BS.readFile path
-                      pure (either (const Nothing) Just (TE.decodeUtf8' bytes))
-                  let content = maybe disk (Just . virtualFileText) vf
-                      version = maybe (InR Null) (InL . _lsp_version) vf
-                  case content of
-                    Nothing -> pure (Right Nothing)
-                    Just source -> case ( case (wikiSource, wiki) of
-                                            (Just wikiPath, Just (_, sheets)) -> R.planWiki wikiPairs wikiPath sheets source
-                                            _ -> (if p == "manifest.toml" then R.planManifest else if p == "style.toml" then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then R.planEmetImports else R.planImports) pairs source
-                                        ) of
-                      Left err -> pure (Left err)
-                      Right edits -> do
-                        let li = S.mkLineIndex source
-                            textEdits = [InL (TextEdit (rangeWith enc li start end) replacement) | (start, end, replacement) <- edits]
-                            doc = TextDocumentEdit (OptionalVersionedTextDocumentIdentifier uri version) textEdits
-                        pure (Right (if null edits then Nothing else Just doc))
-            case sequence planned of
-              Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
-              Right docs -> case [InL doc | Just doc <- docs] of
-                [] -> respond (Right (InR Null))
-                edits -> respond (Right (InL (WorkspaceEdit Nothing (Just edits) Nothing))),
+        grouped <- renameGroups renames
+        case grouped of
+          Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
+          Right groups -> do
+            safeRenames <- liftIO (and <$> sequence [safeRenamePair (pjRoot proj) pair | (proj, pairs) <- groups, pair <- pairs])
+            planned <- forM groups $ \(proj, pairs) -> do
+              mws <- liftIO (readTVarIO (pjWs proj))
+              case mws of
+                Nothing -> pure Nothing
+                Just ws -> Just <$> planRenames enc proj ws pairs
+            case (sequence planned, safeRenames) of
+              (Nothing, _) -> respond (Right (InR Null))
+              (_, False) -> respond (Right (InR Null))
+              (Just results, True) -> case sequence results of
+                Left err -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (T.pack err) Nothing))
+                Right docs -> case [InL doc | Just doc <- concat docs] of
+                  [] -> respond (Right (InR Null))
+                  edits -> respond (Right (InL (WorkspaceEdit Nothing (Just edits) Nothing))),
       notificationHandler SMethod_WorkspaceDidRenameFiles $ \(TNotificationMessage _ _ (RenameFilesParams renames)) -> do
-        st <- state
-        forM_ (traverse (renamePair st) renames >>= R.validateRenames) $ \pairs ->
-          serially $ withWs $ \ws -> do
+        grouped <- renameGroups renames
+        forM_ (either (const []) id grouped) $ \(proj, pairs) ->
+          serially proj $ withWs proj $ \ws -> do
             ws' <- liftIO (renameWorkspace ws pairs)
-            commit Set.empty ws',
+            commit proj Set.empty ws',
       requestHandler SMethod_TextDocumentDefinition $ \(TRequestMessage _ _ _ (DefinitionParams doc pos _ _)) respond -> do
         enc <- encoding
         r <- atPosition doc pos $ \ws p off ->
           pure (map (toLocation ws) (F.definition ws p off))
         respond (Right (InR (InL (maybe [] (map (toLink enc)) r)))),
       requestHandler SMethod_TextDocumentTypeDefinition $ \(TRequestMessage _ _ _ (TypeDefinitionParams (TextDocumentIdentifier uri) pos _ _)) respond -> do
-        st <- state
         enc <- encoding
-        mws <- liftIO (readTVarIO wsVar)
-        locations <- case (mws, relPath st uri) of
-          (Just ws, Just p) -> do
-            -- The editor can be ahead of the debounced evaluator, including
-            -- in a type's declaring file. Do not use the old ranges then.
-            current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
-            pure $ fromMaybe [] $ do
-              guard current
-              text <- navigationText ws p
-              off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
-              pure
-                [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
-                | F.Location target start end <- F.typeDefinition ws p off,
-                  Just targetText <- [navigationText ws target]
-                ]
+        routed <- route uri
+        locations <- case routed of
+          Just (proj, p) -> do
+            mws <- liftIO (readTVarIO (pjWs proj))
+            case mws of
+              Nothing -> pure []
+              Just ws -> do
+                let st = State (pjRoot proj)
+                -- The editor can be ahead of the debounced evaluator, including
+                -- in a type's declaring file. Do not use the old ranges then.
+                current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
+                pure $ fromMaybe [] $ do
+                  guard current
+                  text <- navigationText ws p
+                  off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
+                  pure
+                    [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
+                    | F.Location target start end <- F.typeDefinition ws p off,
+                      Just targetText <- [navigationText ws target]
+                    ]
           _ -> pure []
         respond (Right (InL (Definition (InR locations)))),
       requestHandler SMethod_TextDocumentReferences $ \(TRequestMessage _ _ _ (ReferenceParams doc pos _ _ _)) respond -> do
@@ -411,12 +505,12 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
           Just (Left e) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (F.renameMessage e) Nothing))
           Nothing -> respond (Right (InR Null)),
       requestHandler SMethod_TextDocumentCompletion $ \(TRequestMessage _ _ _ (CompletionParams doc pos _ _ _)) respond -> do
-        st <- state
         let TextDocumentIdentifier docUri = doc
-        r <- case relPath st docUri of
+        routed <- route docUri
+        r <- case routed of
           {- style.toml and preflight.toml (docs/adr ADR 0169): the text the
           editor has now, which the workspace gets only after the pause -}
-          Just p | F.isSettingsFile p -> do
+          Just (_, p) | F.isSettingsFile p -> do
             enc <- encoding
             mvf <- getVirtualFile (toNormalizedUri docUri)
             pure $ do
@@ -429,16 +523,16 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
       requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
-        st <- state
         enc <- encoding
         mvf <- getVirtualFile (toNormalizedUri uri)
-        mws <- liftIO (readTVarIO wsVar)
+        routed <- route uri
+        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
         let kind = CodeActionKind_RefactorRewrite
             action = do
               guard (maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_Refactor, kind])) only)
               guard (S.lcLine (fromPosition a) == S.lcLine (fromPosition b))
               ws <- mws
-              path <- relPath st uri
+              (_, path) <- routed
               src <- sourceOf ws path
               let text = maybe (srcText src) virtualFileText mvf
                   li = S.mkLineIndex text
@@ -447,37 +541,38 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
               replacement <- F.rubyEdit src text start end
               let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
               pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
-        case (relPath st uri >>= either (const Nothing) Just . normalizeRelative, mvf) of
-          (Just path, Just vf)
+        case (routed >>= \(proj, p) -> (proj,) <$> either (const Nothing) Just (normalizeRelative p), mvf) of
+          (Just (proj, path), Just vf)
             | isEmet path,
               maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_QuickFix])) only -> do
                 env <- getLspEnv
                 void . liftIO . forkIO . runLspT env $ do
-                  actions <- emetActions st enc uri path vf selection diagnostics
-                  respond (Right (InL (map InR actions)))
+                  actions <- emetActions (State (pjRoot proj)) enc uri path vf selection diagnostics
+                  ok <- documentCurrent proj uri
+                  respond (Right (InL (if ok then map InR actions else [])))
           _ -> respond (Right (InL (maybe [] pure action))),
       requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
         r <- atPosition doc pos $ \ws p off -> pure (F.hover ws p off)
         respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
       requestHandler SMethod_TextDocumentFormatting $ \(TRequestMessage _ _ _ (DocumentFormattingParams _ (TextDocumentIdentifier docUri) _)) respond -> do
-        st <- state
         enc <- encoding
-        mws <- liftIO (readTVarIO wsVar)
+        routed <- route docUri
+        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
         let edits = fromMaybe [] $ do
               ws <- mws
-              p <- relPath st docUri
+              (_, p) <- routed
               text <- (srcText <$> sourceOf ws p) <|> emetText ws p
               new <- F.formatting ws p
               let end = F.toLineCol enc (lineIndexOf ws p) (byteLength text)
               pure [TextEdit (Range (Position 0 0) (toPosition end)) new]
         respond (Right (InL edits)),
       requestHandler SMethod_TextDocumentDocumentSymbol $ \(TRequestMessage _ _ _ (DocumentSymbolParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        st <- state
         enc <- encoding
-        mws <- liftIO (readTVarIO wsVar)
+        routed <- route docUri
+        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
         mvf <- getVirtualFile (toNormalizedUri docUri)
         let syms = fromMaybe [] $ do
-              p <- relPath st docUri
+              (_, p) <- routed
               if isEmet p
                 then do
                   -- the declarations of a .emet, from the editor's text (docs/adr/0170)
@@ -490,21 +585,209 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         respond (Right (InR (InL syms))),
       -- the bodies between ::: lines (root ADR 0459)
       requestHandler SMethod_TextDocumentFoldingRange $ \(TRequestMessage _ _ _ (FoldingRangeParams _ _ (TextDocumentIdentifier docUri))) respond -> do
-        st <- state
-        mws <- liftIO (readTVarIO wsVar)
+        routed <- route docUri
+        mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
         let ranges = fromMaybe [] $ do
-              p <- relPath st docUri
+              (_, p) <- routed
               ws <- mws
               src <- sourceOf ws p
               pure [FoldingRange (fromIntegral a) Nothing (fromIntegral b) Nothing (Just FoldingRangeKind_Region) Nothing | (a, b) <- F.foldingRanges (srcText src)]
         respond (Right (InL ranges))
     ]
   where
-    state = do
-      root <- liftIO (readTVarIO rootVar)
-      pure (State root)
     encoding = liftIO (readTVarIO encVar)
-    withWs k = liftIO (readTVarIO wsVar) >>= maybe (pure ()) k
+    withSingle k = liftIO (readTVarIO (cnSingle conn)) >>= maybe (pure ()) k
+    withWs proj k = liftIO (readTVarIO (pjWs proj)) >>= maybe (pure ()) k
+
+    {- the project that answers for a URI and the path relative to its
+    root: the single root of a client without folders, as before; with
+    folders, the deepest project in the registered range, decided again
+    when the disk says otherwise (root ADR 0595) -}
+    route uri = do
+      multi <- liftIO (readTVarIO (cnMulti conn))
+      if not multi
+        then do
+          single <- liftIO (readTVarIO (cnSingle conn))
+          pure $ do
+            proj <- single
+            path <- uriToFilePath uri
+            pure (proj, makeRelative (pjRoot proj) path)
+        else case uriToFilePath uri of
+          Nothing -> pure Nothing
+          Just raw -> do
+            d <- liftIO (normalPath raw)
+            reg <- liftIO (readTVarIO (cnRegistry conn))
+            facts <- liftIO (gatherFacts reg [d])
+            let owner = P.ownerOf facts (P.rgFolders reg) d
+            when (Map.member d (P.rgDocs reg) && Map.lookup d (P.rgDocs reg) /= Just owner) reconcileNow
+            case owner of
+              Nothing -> pure Nothing
+              Just o -> do
+                proj <- projectFor o
+                pure ((\pr -> (pr, makeRelative (pjRoot pr) d)) <$> proj)
+
+    -- the live project of an owner; an owner no document has opened yet starts now
+    projectFor o = do
+      existing <- Map.lookup o <$> liftIO (readTVarIO (cnProjects conn))
+      case existing of
+        Just proj -> pure (Just proj)
+        Nothing -> withConnLock $ do
+          again <- Map.lookup o <$> liftIO (readTVarIO (cnProjects conn))
+          case again of
+            Just proj -> pure (Just proj)
+            Nothing -> do
+              epoch <- liftIO $ atomically $ do
+                reg <- readTVar (cnRegistry conn)
+                writeTVar (cnRegistry conn) reg {P.rgLive = Map.insert o (P.rgNext reg) (P.rgLive reg), P.rgNext = P.rgNext reg + 1}
+                pure (P.rgNext reg)
+              Just <$> startProject o epoch
+
+    withConnLock act = do
+      env <- getLspEnv
+      liftIO (withMVar (cnLock conn) (\_ -> runLspT env act))
+
+    {- the registry again after the folders, the open documents or the disk
+    changed, and the change carried out: the dropped projects withdraw
+    their diagnostics and their watches, a document that changes owner
+    leaves the old project and is evaluated in the new one (root ADR 0595) -}
+    reconcileNow = withConnLock $ do
+      reg <- liftIO (readTVarIO (cnRegistry conn))
+      facts <- liftIO (gatherFacts reg (Map.keys (P.rgDocs reg)))
+      let (reg', change) = P.reconcile facts reg
+      liftIO (atomically (writeTVar (cnRegistry conn) reg'))
+      forM_ (P.chDropped change) $ \o -> do
+        mproj <- liftIO $ atomically $ do
+          ps <- readTVar (cnProjects conn)
+          writeTVar (cnProjects conn) (Map.delete o ps)
+          pure (Map.lookup o ps)
+        forM_ mproj dropProject
+      forM_ (P.chStarted change) $ \o ->
+        forM_ (P.liveEpoch reg' o) (startProject o)
+      projects <- liftIO (readTVarIO (cnProjects conn))
+      forM_ (P.chMoved change) $ \(d, old, new) -> do
+        forM_ (old >>= (`Map.lookup` projects)) $ \proj -> leave proj (makeRelative (pjRoot proj) d)
+        forM_ (new >>= (`Map.lookup` projects)) $ \proj -> changedIn proj (makeRelative (pjRoot proj) d)
+
+    startProject o epoch = do
+      options <- liftIO (readTVarIO (cnOptions conn))
+      proj <- liftIO (newProj (Just o) epoch (P.ownerRoot o) options)
+      liftIO (atomically (modifyTVar' (cnProjects conn) (Map.insert o proj)))
+      caps <- getClientCapabilities
+      -- the settings of a project root, when the client answers them (root ADR 0595)
+      case o of
+        P.Project root
+          | supportsConfiguration caps ->
+              void $ sendRequest SMethod_WorkspaceConfiguration (ConfigurationParams [ConfigurationItem (Just (filePathToUri root)) (Just "golem")]) $ \case
+                Right [value] -> liftIO $ atomically $ do
+                  forM_ (alephPlot root value) (writeTVar (pjPlot proj) . Just)
+                  forM_ (alephWiki root value) (writeTVar (pjWiki proj) . Just)
+                _ -> pure ()
+        _ -> pure ()
+      serially proj $ do
+        ws <- liftIO (openWorkspace (pjRoot proj))
+        commit proj Set.empty ws
+      pure proj
+
+    dropProject proj = serially proj $ do
+      old <- liftIO $ atomically $ do
+        writeTVar (pjWs proj) Nothing
+        writeTVar (pjDirty proj) Set.empty
+        writeTVar (pjWant proj) Set.empty
+        readTVar (pjPub proj) <* writeTVar (pjPub proj) Map.empty
+      forM_ (Map.keys old) $ \p ->
+        sendNotification SMethod_TextDocumentPublishDiagnostics (PublishDiagnosticsParams (filePathToUri (pjRoot proj </> p)) Nothing [])
+      void refreshWatch
+
+    -- a document another project now answers for: its text and its diagnostics leave this one
+    leave proj p = serially proj $ do
+      had <- liftIO $ atomically $ do
+        modifyTVar' (pjDirty proj) (Set.delete p)
+        pub <- readTVar (pjPub proj)
+        writeTVar (pjPub proj) (Map.delete p pub)
+        pure (Map.member p pub)
+      when had $ sendNotification SMethod_TextDocumentPublishDiagnostics (PublishDiagnosticsParams (filePathToUri (pjRoot proj </> p)) Nothing [])
+      withWs proj $ \ws -> when (Map.member p (wsOverlay ws)) $ do
+        ws' <- liftIO (closeFile ws p)
+        commit proj Set.empty ws'
+
+    -- whether a project is still the live one of its owner (root ADR 0595 I4)
+    isCurrent proj = case pjOwner proj of
+      Nothing -> pure True
+      Just o -> (== Just (pjEpoch proj)) . (`P.liveEpoch` o) <$> liftIO (readTVarIO (cnRegistry conn))
+
+    {- whether the project still answers for the document, in the same
+    generation: an open document's owner and generation in the registry
+    (root ADR 0595 I4) -}
+    documentCurrent proj uri = case pjOwner proj of
+      Nothing -> pure True
+      Just o -> case uriToFilePath uri of
+        Nothing -> pure False
+        Just raw -> do
+          d <- liftIO (normalPath raw)
+          reg <- liftIO (readTVarIO (cnRegistry conn))
+          pure (P.stampOf reg d == Just (P.Stamp o (pjEpoch proj)))
+
+    {- the renames of a request by project: each old path and its new path
+    relative to the project of the old one; a rename out of that project
+    is refused, as a path out of the single root was (root ADR 0595) -}
+    renameGroups renames = do
+      multi <- liftIO (readTVarIO (cnMulti conn))
+      results <- forM renames $ \(FileRename old new) -> do
+        routed <- route (Uri old)
+        pure $ case routed of
+          -- a path no project answers for gets no edits (root ADR 0595)
+          Nothing | multi -> Right Nothing
+          _ -> do
+            (proj, a0) <- maybe (Left "old URI is not a file") Right routed
+            to <- maybe (Left "new URI is not a file") Right (uriToFilePath (Uri new))
+            a <- either (Left . show) Right (normalizeRelative a0)
+            b <- either (Left . show) Right (normalizeRelative (makeRelative (pjRoot proj) to))
+            pure (Just (proj, (a, b)))
+      pure $ do
+        pairs <- catMaybes <$> sequence results
+        let groups = Map.elems (Map.fromListWith (\(_, later) (proj, earlier) -> (proj, earlier <> later)) [((pjOwner proj, pjRoot proj), (proj, [pair])) | (proj, pair) <- pairs])
+        forM groups $ \(proj, ps) -> (proj,) <$> R.validateRenames ps
+
+    planRenames enc proj ws pairs = do
+      let st = State (pjRoot proj)
+      plot <- liftIO (readTVarIO (pjPlot proj))
+      wiki <- liftIO (readTVarIO (pjWiki proj))
+      let projectFiles = [(stRoot st </> p, Nothing) | p <- ["manifest.toml", "style.toml"] <> wsSourceFiles ws <> emetSourceFiles ws <> maybe [] pure plot]
+          wikiFiles = maybe [] (\(root, sheets) -> [(root </> p, Just p) | (p, _) <- sheets, map toLower (takeExtension p) == ".md"]) wiki
+          wikiPairs = maybe [] (\(root, _) -> [(makeRelative root (stRoot st </> from), makeRelative root (stRoot st </> to)) | (from, to) <- pairs]) wiki
+      planned <- forM (projectFiles <> wikiFiles) $ \(path, wikiSource) -> do
+        let p = makeRelative (stRoot st) path
+            (safeRoot, safePath) = case (wikiSource, wiki) of
+              (Just wikiPath, Just (root, _)) -> (root, wikiPath)
+              _ -> (stRoot st, p)
+        safe <- liftIO (resolveInRoot safeRoot safePath)
+        exists <- liftIO (doesFileExist path)
+        if (isNothing wikiSource && p `notElem` ["manifest.toml", "style.toml"] && takeExtension p `notElem` [".gm", ".emet"] && Just p /= plot) || either (const True) (const False) safe || not exists
+          then pure (Right Nothing)
+          else do
+            let uri = filePathToUri path
+            vf <- getVirtualFile (toNormalizedUri uri)
+            disk <- case vf of
+              Just _ -> pure Nothing
+              Nothing -> liftIO $ do
+                bytes <- BS.readFile path
+                pure (either (const Nothing) Just (TE.decodeUtf8' bytes))
+            let content = maybe disk (Just . virtualFileText) vf
+                version = maybe (InR Null) (InL . _lsp_version) vf
+            case content of
+              Nothing -> pure (Right Nothing)
+              Just source -> case ( case (wikiSource, wiki) of
+                                      (Just wikiPath, Just (_, sheets)) -> R.planWiki wikiPairs wikiPath sheets source
+                                      _ -> (if p == "manifest.toml" then R.planManifest else if p == "style.toml" then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then R.planEmetImports else R.planImports) pairs source
+                                  ) of
+                Left err -> pure (Left err)
+                Right edits -> do
+                  let li = S.mkLineIndex source
+                      textEdits = [InL (TextEdit (rangeWith enc li start end) replacement) | (start, end, replacement) <- edits]
+                      doc = TextDocumentEdit (OptionalVersionedTextDocumentIdentifier uri version) textEdits
+                  pure (Right (if null edits then Nothing else Just doc))
+      pure (sequence planned)
+
     -- Check the .emet and its imports against the editor, not the delayed
     -- project evaluation (root ADR 0555).
     emetActions st enc uri path vf (Range a b) ds = do
@@ -544,56 +827,84 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         _ -> pure []
     -- full-text sync: the VFS holds the text; evaluate after a pause
     changed uri = do
-      st <- state
-      forM_ (relPath st uri) $ \p -> do
-        g <- liftIO (atomically (modifyTVar' dirtyVar (Set.insert p) >> modifyTVar' gen (+ 1) >> readTVar gen))
-        env <- getLspEnv
-        void . liftIO . forkIO $ do
-          threadDelay debounceMicros
-          current <- readTVarIO gen
-          when (current == g) $ runLspT env $ serially (flushChanges st)
-    flushChanges st = withWs $ \ws0 -> do
-      dirty <- liftIO (atomically (readTVar dirtyVar <* writeTVar dirtyVar Set.empty))
-      let step ws q = do
-            mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> q)))
-            maybe (pure ws) (liftIO . updateFile ws q . virtualFileText) mvf
-      unless (Set.null dirty) (foldlM step ws0 (Set.toList dirty) >>= commit dirty)
-    {- one evaluation at a time (golem-lsp ADR 0005): a later evaluation
-    starts from the result of an earlier one, and every changed file not
-    yet evaluated is evaluated, whichever change ended the wait -}
-    serially act = do
+      routed <- route uri
+      forM_ routed (uncurry changedIn)
+    changedIn proj p = do
+      g <- liftIO (atomically (modifyTVar' (pjDirty proj) (Set.insert p) >> modifyTVar' (pjGen proj) (+ 1) >> readTVar (pjGen proj)))
       env <- getLspEnv
-      liftIO (withMVar lock (\_ -> runLspT env act))
+      void . liftIO . forkIO $ do
+        threadDelay debounceMicros
+        current <- readTVarIO (pjGen proj)
+        when (current == g) $ runLspT env $ serially proj (flushChanges proj)
+    flushChanges proj = withWs proj $ \ws0 -> do
+      dirty <- liftIO (atomically (readTVar (pjDirty proj) <* writeTVar (pjDirty proj) Set.empty))
+      let step ws q = do
+            mvf <- getVirtualFile (toNormalizedUri (filePathToUri (pjRoot proj </> q)))
+            maybe (pure ws) (liftIO . updateFile ws q . virtualFileText) mvf
+      unless (Set.null dirty) (foldlM step ws0 (Set.toList dirty) >>= commit proj dirty)
+    {- one evaluation at a time in a project (golem-lsp ADR 0005): a later
+    evaluation starts from the result of an earlier one, and every changed
+    file not yet evaluated is evaluated, whichever change ended the wait -}
+    serially proj act = do
+      env <- getLspEnv
+      liftIO (withMVar (pjLock proj) (\_ -> runLspT env act))
     {- the workspace after a change: the watched table files follow the
-    evaluation, then the diagnostics are published (golem-eval ADR 0004) -}
-    commit edited ws = do
-      ws' <- syncWatches ws
-      liftIO (atomically (writeTVar wsVar (Just ws')))
-      publishAll edited ws'
+    evaluation, then the diagnostics are published (golem-eval ADR 0004);
+    nothing of a project that is no longer live (root ADR 0595 I4) -}
+    commit proj edited ws = do
+      live <- isCurrent proj
+      when live $ do
+        ws' <- syncWatches proj ws
+        liftIO (atomically (writeTVar (pjWs proj) (Just ws')))
+        publishAll proj edited ws'
     {- asks the client to watch the table files the evaluation read, when
     they changed; a client without dynamic registration watches nothing -}
-    syncWatches ws
+    syncWatches proj ws
       | tablesToWatch ws == wsWatchedTables ws = pure ws
       | otherwise = do
-          old <- liftIO (readTVarIO watchVar)
-          forM_ old unregisterCapability
           let want = tablesToWatch ws
-              watchers = [FileSystemWatcher (GlobPattern (InR (RelativePattern (baseUri ws) (Pattern (watchGlob p))))) Nothing | p <- Set.toList want]
-          tok <-
-            if Set.null want
-              then pure Nothing
-              else registerCapability mempty SMethod_WorkspaceDidChangeWatchedFiles (DidChangeWatchedFilesRegistrationOptions watchers) watchedChanged
-          liftIO (atomically (writeTVar watchVar tok))
-          pure ws {wsWatchedTables = if isJust tok then want else Set.empty}
-    baseUri ws = InR (filePathToUri (wsRoot ws))
-    -- a watched table file changed on disk: the project is evaluated again
+          liftIO (atomically (writeTVar (pjWant proj) want))
+          registered <- refreshWatch
+          pure ws {wsWatchedTables = if registered && not (Set.null want) then want else Set.empty}
+    {- the one registration of watched files: the table files of every
+    project, and manifest.toml when the client registers folders, since a
+    manifest that appears or goes changes the owners (root ADR 0595) -}
+    refreshWatch = do
+      env <- getLspEnv
+      liftIO $ withMVar (cnWatchLock conn) $ \_ -> runLspT env $ do
+        multi <- liftIO (readTVarIO (cnMulti conn))
+        projects <- liftIO (currentProjects multi)
+        wants <- liftIO (mapM (\proj -> (proj,) <$> readTVarIO (pjWant proj)) projects)
+        let watchers =
+              [FileSystemWatcher (GlobPattern (InR (RelativePattern (InR (filePathToUri (pjRoot proj))) (Pattern (watchGlob p))))) Nothing | (proj, want) <- wants, p <- Set.toList want]
+                <> [FileSystemWatcher (GlobPattern (InL (Pattern "**/manifest.toml"))) Nothing | multi]
+        (old, oldWatchers) <- liftIO (readTVarIO (cnWatch conn))
+        if watchers == oldWatchers
+          then pure (isJust old)
+          else do
+            forM_ old unregisterCapability
+            tok <-
+              if null watchers
+                then pure Nothing
+                else registerCapability mempty SMethod_WorkspaceDidChangeWatchedFiles (DidChangeWatchedFilesRegistrationOptions watchers) watchedChanged
+            liftIO (atomically (writeTVar (cnWatch conn) (tok, if isJust tok then watchers else [])))
+            pure (isJust tok)
+    currentProjects multi =
+      if multi
+        then Map.elems <$> readTVarIO (cnProjects conn)
+        else maybe [] pure <$> readTVarIO (cnSingle conn)
+    -- a watched file changed on disk: the projects that read it are evaluated again
     watchedChanged (TNotificationMessage _ _ (DidChangeWatchedFilesParams events)) = do
-      st <- state
-      withWs $ \ws ->
-        when (tableFilesChanged ws [p | FileEvent u _ <- events, Just p <- [relPath st u]]) $ do
-          serially $ withWs $ \ws1 -> do
+      multi <- liftIO (readTVarIO (cnMulti conn))
+      paths <- liftIO (mapM normalPath [p | FileEvent u _ <- events, Just p <- [uriToFilePath u]])
+      when (multi && any ((== "manifest.toml") . takeFileName) paths) reconcileNow
+      projects <- liftIO (currentProjects multi)
+      forM_ projects $ \proj -> withWs proj $ \ws -> do
+        let relative = [makeRelative (pjRoot proj) p | p <- paths, not multi || P.within (pjRoot proj) p]
+        when (tableFilesChanged ws relative) $
+          serially proj $ withWs proj $ \ws1 -> do
             ws' <- liftIO (reloadWorkspace ws1)
-            commit Set.empty ws'
+            commit proj Set.empty ws'
     prepareRenameHandler =
       requestHandler SMethod_TextDocumentPrepareRename $ \(TRequestMessage _ _ _ (PrepareRenameParams doc pos _)) respond -> do
         prepared <- withRenameTarget doc pos $ \enc (_, lineIndex) resolved -> do
@@ -605,39 +916,46 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
         respond (Right (maybe (InR Null) InL (prepared >>= either (const Nothing) Just)))
     -- A change can arrive between the prepare and rename requests, inside
     -- the diagnostics debounce interval. Both requests use the latest VFS.
-    withRenameTarget doc pos answer = serially $ do
-      st <- state
-      flushChanges st
-      enc <- encoding
-      mws <- liftIO (readTVarIO wsVar)
+    withRenameTarget doc pos answer = do
       let TextDocumentIdentifier uri = doc
-      case (mws, relPath st uri) of
-        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
-          manifest <- editorText (stRoot st </> "manifest.toml")
-          styleText <- editorText (stRoot st </> "style.toml")
-          let wsAt@(current, lineIndex) = renameLines ws manifest styleText
-          pure $ do
-            off <- F.fromLineCol enc (lineIndex p) (fromPosition pos)
-            pure (answer enc wsAt (F.resolveRename current manifest styleText p off))
-        _ -> pure Nothing
+      routed <- route uri
+      case routed of
+        Nothing -> pure Nothing
+        Just (proj, p) -> serially proj $ do
+          let st = State (pjRoot proj)
+          flushChanges proj
+          enc <- encoding
+          mws <- liftIO (readTVarIO (pjWs proj))
+          case mws of
+            Just ws | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
+              manifest <- editorText (stRoot st </> "manifest.toml")
+              styleText <- editorText (stRoot st </> "style.toml")
+              let wsAt@(current, lineIndex) = renameLines ws manifest styleText
+              pure $ do
+                off <- F.fromLineCol enc (lineIndex p) (fromPosition pos)
+                pure (answer enc wsAt (F.resolveRename current manifest styleText p off))
+            _ -> pure Nothing
     editorText path = do
       mvf <- getVirtualFile (toNormalizedUri (filePathToUri path))
       case virtualFileText <$> mvf of
         Just t -> pure (Just t)
         Nothing -> liftIO (either (const Nothing) Just . TE.decodeUtf8' <$> BS.readFile path) `orIfMissing` path
     atPosition doc pos k = do
-      st <- state
       enc <- encoding
-      mws <- liftIO (readTVarIO wsVar)
       let TextDocumentIdentifier docUri = doc
-      case (mws, relPath st docUri) of
-        -- a .gm, or a .emet the project uses (docs/adr/0162)
-        (Just ws, Just p) | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
-          current <- foldM (currentSetting st) ws ["style.toml", "manifest.toml"]
-          case F.fromLineCol enc (lineIndexOf current p) (fromPosition pos) of
-            Just off -> Just <$> k current p off
-            Nothing -> pure Nothing
-        _ -> pure Nothing
+      routed <- route docUri
+      case routed of
+        Nothing -> pure Nothing
+        Just (proj, p) -> do
+          mws <- liftIO (readTVarIO (pjWs proj))
+          case mws of
+            -- a .gm, or a .emet the project uses (docs/adr/0162)
+            Just ws | isJust (sourceOf ws p) || isJust (emetText ws p) || settingsFile p -> do
+              current <- foldM (currentSetting (State (pjRoot proj))) ws ["style.toml", "manifest.toml"]
+              case F.fromLineCol enc (lineIndexOf current p) (fromPosition pos) of
+                Just off -> Just <$> k current p off
+                Nothing -> pure Nothing
+            _ -> pure Nothing
     navigationText ws p = emetText ws p <|> (srcText <$> sourceOf ws p)
     matchesWorkspaceText st ws p = do
       mvf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
@@ -646,13 +964,6 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
     currentSetting st ws p = do
       vf <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
       pure (maybe ws (\file -> ws {wsOverlay = Map.insert p (virtualFileText file) (wsOverlay ws)}) vf)
-    relPath st uri = makeRelative (stRoot st) <$> uriToFilePath uri
-    renamePair st (FileRename old new) = do
-      from <- maybe (Left "old URI is not a file") Right (uriToFilePath (Uri old))
-      to <- maybe (Left "new URI is not a file") Right (uriToFilePath (Uri new))
-      a <- either (Left . show) Right (normalizeRelative (makeRelative (stRoot st) from))
-      b <- either (Left . show) Right (normalizeRelative (makeRelative (stRoot st) to))
-      pure (a, b)
     toLocation ws (F.Location p s e) = (ws, p, s, e)
     toLspLocation enc (ws, p, s, e) = Location (fileUri ws p) (rangeIn enc ws p s e)
     toLink enc (ws, p, s, e) = DefinitionLink (LocationLink Nothing (fileUri ws p) (rangeIn enc ws p s e) (rangeIn enc ws p s e))
@@ -674,17 +985,31 @@ handlers prepareSupported encVar rootVar plotVar wikiVar moveWorkspace wsVar gen
       exists <- liftIO (doesFileExist path)
       if exists then act else pure Nothing
     {- the edited files, and the files whose diagnostics differ from those
-    last published to them (golem-lsp ADR 0005) -}
-    publishAll edited ws = do
+    last published to them (golem-lsp ADR 0005); with folders, only the
+    files the project answers for (root ADR 0595 I2) -}
+    publishAll proj edited ws = do
       enc <- encoding
-      old <- liftIO (readTVarIO pubVar)
-      let now = Map.mapWithKey (map . toDiagnostic enc . lineIndexOf ws) (diagnosticsFor ws)
+      old <- liftIO (readTVarIO (pjPub proj))
+      ours <- answersFor proj (Map.keys (diagnosticsFor ws))
+      let now = Map.mapWithKey (map . toDiagnostic enc . lineIndexOf ws) (Map.filterWithKey (\p _ -> Set.member p ours) (diagnosticsFor ws))
           cleared = Map.map (const []) (Map.difference old now)
           new = Map.union now cleared
       forM_ (Map.toList new) $ \(p, ds) ->
         when (Set.member p edited || Map.findWithDefault [] p old /= ds) $
           sendNotification SMethod_TextDocumentPublishDiagnostics (PublishDiagnosticsParams (fileUri ws p) Nothing ds)
-      liftIO (atomically (writeTVar pubVar (Map.filter (not . null) new)))
+      liftIO (atomically (writeTVar (pjPub proj) (Map.filter (not . null) new)))
+    {- the paths a project answers for: every path for the single root; the
+    document itself for a document alone; for a project, the paths below
+    its root that no deeper project contains -}
+    answersFor proj paths = case pjOwner proj of
+      Nothing -> pure (Set.fromList paths)
+      Just (P.Standalone d) -> pure (Set.fromList [p | p <- paths, p == makeRelative (pjRoot proj) d])
+      Just (P.Project root) -> liftIO $ do
+        let below = [p | p <- paths, either (const False) (const True) (normalizeRelative p)]
+            between p = takeWhile (/= root) (P.ancestors (takeDirectory (root </> p)))
+            dirs = Set.fromList (concatMap between below)
+        nested <- Set.fromList <$> filterM (\d -> doesFileExist (d </> "manifest.toml")) (Set.toList dirs)
+        pure (Set.fromList [p | p <- below, not (any (`Set.member` nested) (between p))])
 
 rangeIn :: F.Encoding -> Workspace -> FilePath -> Int -> Int -> Range
 rangeIn enc ws p = rangeWith enc (lineIndexOf ws p)
