@@ -1,6 +1,6 @@
 # ADR 0602: 顔文字、AA、絵文字の短縮名の命令を、利用者が足せる Emet の関数として配る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
