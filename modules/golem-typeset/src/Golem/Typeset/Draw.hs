@@ -2,6 +2,9 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputs,
     renderPdfOutputsWithDiagnostics,
+    PdfFontUse (..),
+    RenderedPdf,
+    renderPdfOutputsWithFontPlan,
     headingLevelJump,
     masterFlowText,
     fitCharacterDiagnostics,
@@ -96,12 +99,26 @@ errors that stopped it. The third argument is the version of Golem, for the
 Producer and the instance ID (docs/adr/0192). The view is lazy: golem
 build forces only the characters of its pages, for G08100 (docs/adr 0081).
 -}
-renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+type RenderedPdf = (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString)
+
+data PdfFontUse = PdfFontUse
+  { pfuScreen :: !Bool,
+    pfuRole :: !Text,
+    pfuPath :: !FilePath,
+    pfuWhole :: !Bool
+  }
+  deriving stock (Eq, Ord, Show)
+
+renderPdfOutputs :: Bool -> Maybe (Maybe PdfUaPart) -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
 renderPdfOutputs printed screen = renderPdfOutputsWithDiagnostics printed screen []
 
 -- | Also takes the errors the caller found while reading output settings.
-renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
-renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
+renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
+renderPdfOutputsWithDiagnostics printed screen diagnostics version fonts input =
+  fmap (fmap fst) (renderPdfOutputsWithFontPlan printed screen diagnostics version fonts input)
+
+renderPdfOutputsWithFontPlan :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (RenderedPdf, [PdfFontUse]))
+renderPdfOutputsWithFontPlan printed screen = renderPdfOutputsUsing (PdfOutputs printed screen)
 
 {- | Which PDFs are written from one layout (root ADR 0431): that for print,
 and that for the screen with its PDF/UA.
@@ -211,7 +228,7 @@ masterFlowText provider input = case checkedGeometry inp of
 {- | 'renderPdfOutputs' for the PDFs of 'PdfOutputs', with the PDF for the
 screen last (root ADR 0431).
 -}
-renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe ByteString))
+renderPdfOutputsUsing :: PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] (RenderedPdf, [PdfFontUse]))
 renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider inp0 = case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
   (ds, Left gs) -> pure (Left (ds <> gs))
   (ds@(_ : _), Right _) -> pure (Left ds)
@@ -242,9 +259,9 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                   Right (halftones, moireNotices) -> do
                     -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                     screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                    let (used, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version (PrintPdf halftones) inp geom fonts layout intent
+                    let (used, roles, printStops, overfull, missingFeatures, finish) = writeDocumentView printed version (PrintPdf halftones) inp geom fonts layout intent
                         screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                        stops = nub ((if printed then printStops else []) <> concat [st | (_, st, _, _, _) <- screenView])
+                        stops = nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _) <- screenView])
                     {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                     G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
                     and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
@@ -255,17 +272,26 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                         let embed = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
                         embedded <- embed used
                         -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                        screenEmbedded <- forM screenView $ \(u, _, _, _, f) -> if u == used then pure (embedded, f) else (,f) <$> embed u
+                        screenEmbedded <- forM screenView $ \(u, rs, _, _, _, f) -> do
+                          screenFonts <- if u == used then pure embedded else embed u
+                          pure (screenFonts, rs, f)
                         -- a face used horizontally and vertically is reported once
-                        case nub (concat (lefts (concatMap Map.elems (embedded : map fst screenEmbedded)))) of
+                        case nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _) <- screenEmbedded])))) of
                           [] -> do
-                            let fontsOf = Map.mapMaybe (either (const Nothing) Just)
+                            let fontsOf = Map.mapMaybe (either (const Nothing) (Just . fst))
+                                screenRendered = [f (fontsOf e) | (e, _, f) <- screenEmbedded]
                                 (bytes, view) = finish (fontsOf embedded)
-                                screenBytes = listToMaybe [fst (f (fontsOf e)) | (e, f) <- screenEmbedded]
+                                screenBytes = fst <$> listToMaybe screenRendered
+                                fontUses sc rs es =
+                                  [ PdfFontUse sc role (fst (lfFaceFile fonts (k `div` 2))) whole
+                                  | (ref'@(P.FontRef k), Right (_, whole)) <- Map.toList es,
+                                    role <- maybe ["body"] Set.toList (Map.lookup ref' rs)
+                                  ]
+                                uses = nubOrd ((if printed then fontUses False roles embedded else []) <> concat [fontUses True rs ef | (ef, rs, _) <- screenEmbedded])
                             -- G07101: dashes without ink (docs/adr ADR 0172)
                             -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                             -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                            pure (Right (bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes))
+                            pure (Right ((bytes, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices, view, pageStarts layout, screenBytes), uses))
                           ds -> pure (Left ds)
   where
     inp = codeInput inp0
@@ -587,7 +613,7 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, Bool)], [Diagnostic], Map P.FontRef P.Font -> (ByteString, V.View))
 writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -686,10 +712,15 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
-      drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | pd <- reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]), u <- reverse (pdUses pd)]
+      uses = concatMap (reverse . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn]))
+      drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses]
       unicodeEntries = Map.map (Map.fromList . toUnicodeOf) drawnGlyphsByFont
-      -- Glyphs that carry no text are still drawn and belong in the subset.
+      -- Glyphs that carry no text are still drawn and belong in the subset (root ADR 0597).
       used = Map.mapWithKey (\f gs -> Map.toList (Map.union (Map.findWithDefault Map.empty f unicodeEntries) (Map.fromList [(g, "") | (g, _, _) <- gs, g /= 0]))) drawnGlyphsByFont
+      roleOf u =
+        let look = guLook u
+         in if maybe False (isLatin look . fst) (T.uncons (guText u)) then lkLatinFace look else lkFace look
+      roles = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- uses]
       -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
       glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
@@ -797,7 +828,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
           (mkSpan (projectManifestFile (piProject inp)) 0 0)
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
-   in (used, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
+   in (used, roles, privateUse <> orphans <> destErrors, overfull, featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, finish)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures

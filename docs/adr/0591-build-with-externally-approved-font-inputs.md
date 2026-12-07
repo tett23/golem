@@ -1,6 +1,6 @@
 # ADR 0591: 外部で検査したフォント入力を Golem の出力に固定する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

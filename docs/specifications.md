@@ -12434,6 +12434,20 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
 
+### 外部からフォントの使用を確認するビルド
+
+`golem build --font-approval --staging-dir DIR --format json` は、フォントを外部で確認してから出力するためのモードである。[root ADR 0591](adr/0591-build-with-externally-approved-font-inputs.md)
+標準出力の最初の JSON 行は、`type` が `font-plan`、`version` が `1` の計画である。
+`planId` は計画を識別し、`targets` は対象のターゲット、`fonts` は各ターゲットで埋め込むか同梱するフォントを表す。
+各フォントは `target`、`role`、`path`、0 始まりの `face`、`sha256`、`use` と、パスおよび SHA-256 を持つライセンス文書の `documents` を返す。
+`use` は `pdf-subset`、`pdf-whole`、`html-bundle`、`epub-bundle` のいずれかである。
+
+標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
+許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
+成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
+承認がない場合や固定した入力を使えない場合は成功として完了しない。
+診断は標準エラー出力に JSON で書く。
+
 ### golem svg
 
 `.gm` や `.emet` を渡すと、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
@@ -12474,7 +12488,7 @@ SVG は標準出力に書く。
 - プリフライトの設定 `preflight.toml`（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）
 
 マニフェストの `id` は、`golem new` が乱数から生成する。
-この生成が、Golem が乱数を使う唯一の箇所である。
+外部検査付きビルドの計画 ID も実行ごとに発行し、成果物には記録しない。
 
 `preflight.toml` は、`based-on = "print"` の一行と、`print` の主な値をコメントで書き写した例からなる。
 `--screen` を付けた雛形では、`style.toml` の塗り足しを省き、`preflight.toml` に `based-on = "screen"` の一行を書く（[ADR 0327](adr/0327-screen-preflight-and-template.md)）。

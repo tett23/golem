@@ -24,7 +24,7 @@ import Data.Function (on)
 import Data.Functor ((<&>))
 import Data.List (find, groupBy, mapAccumL, nub)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -209,8 +209,9 @@ webInlineFontAxes files fid roles = do
     let family = htmlFontFamily actualRole actualSide
     pure (family, face >>= \(_, font, path) -> scopedCoordinates fid path font [AxisSetting name axes | (name, axes) <- scope])
 
--- | Inspect the embedded face and its resolved instance, including the
--- inline axis scope. A failed face or scope is unknown for glyph checking.
+{- | Inspect the embedded face and its resolved instance, including the
+inline axis scope. A failed face or scope is unknown for glyph checking.
+-}
 webInlineGlyphs :: Files -> FileId -> [(Text, FontRole)] -> [[AxisSetting]] -> IO HtmlGlyphResolver
 webInlineGlyphs files fid roles scopes = do
   faces <- webFaces files fid roles
@@ -234,7 +235,7 @@ selectWebFace :: Map.Map (Text, Bool) a -> Text -> Bool -> Maybe (Text, Bool, a)
 selectWebFace faces role latin =
   lookupFace role latin <|> lookupFace role (not latin) <|> lookupFace "body" latin <|> lookupFace "body" (not latin)
   where
-    lookupFace name side = (name, side,) <$> Map.lookup (name, side) faces
+    lookupFace name side = (name,side,) <$> Map.lookup (name, side) faces
 
 webFaces :: Files -> FileId -> [(Text, FontRole)] -> IO (Map.Map (Text, Bool) (Either [Diagnostic] Face))
 webFaces files fid roles = do
@@ -261,9 +262,10 @@ webFaces files fid roles = do
         Nothing -> pure (Left [unreadable])
       pure ((role, latin), face)
 
--- | Check the face already selected for the Web output. A registered
--- feature alone is insufficient: it must substitute a glyph in this run
--- with the requested value and the other active features.
+{- | Check the face already selected for the Web output. A registered
+feature alone is insufficient: it must substitute a glyph in this run
+with the requested value and the other active features.
+-}
 webGlyphSupported :: Font -> HtmlGlyphRequest -> Bool
 webGlyphSupported font = \case
   HtmlVariation base selector -> isJust (variationGlyph font base selector)
@@ -274,13 +276,14 @@ webGlyphSupported font = \case
       without = shape [(key, if key == tag then 0 else value) | (key, value) <- settings]
       shape features =
         [ glyph
-          | (glyph, _, _) <-
-              shapeUnits font
-                (shapeRequest input)
-                  { srLanguage = lang,
-                    srDirection = if vertical then Vertical else Horizontal,
-                    srFeatures = [key <> "=" <> T.pack (show value) | (key, value) <- features]
-                  }
+        | (glyph, _, _) <-
+            shapeUnits
+              font
+              (shapeRequest input)
+                { srLanguage = lang,
+                  srDirection = if vertical then Vertical else Horizontal,
+                  srFeatures = [key <> "=" <> T.pack (show value) | (key, value) <- features]
+                }
         ]
 
 {- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
@@ -321,7 +324,10 @@ pdfFontDiagnostics files fid roles = do
 
 restrictedFontDiagnostic :: FileId -> FilePath -> Int -> Diagnostic
 restrictedFontDiagnostic fid path fsType =
-  diagnostic "G08004" Error (mkSpan fid 0 0)
+  diagnostic
+    "G08004"
+    Error
+    (mkSpan fid 0 0)
     ("ライセンスが埋め込みを禁じているフォントです（fsType " <> T.pack (printf "0x%04X" fsType) <> "）: " <> T.pack path)
 
 -- | The physical file and instance associated with each side of a role.
@@ -683,24 +689,27 @@ provide fid faces body roles ruleFaces variants =
       if not (null errors)
         then pure (Left errors)
         else do
-          program <- fromMaybe (fontBytes f) <$> subsetFont f gids
+          subset <- subsetFont f gids
+          let program = fromMaybe (fontBytes f) subset
           pure $
             (if fontIsCff f then either (Left . pure) Right (cffFontProgram fid path program) else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
-              P.Font
-                { P.fontName = name,
-                  P.fontProgram = fontProgram,
-                  P.fontVertical = vertical,
-                  P.fontWidths = [(cid g, per1000 (gmAdvance m)) | (g, m) <- metrics],
-                  P.fontVerticalAdvances = [(cid g, per1000 (gmVerticalAdvance m)) | vertical, (g, m) <- metrics],
-                  P.fontAscent = per1000 asc,
-                  P.fontDescent = per1000 desc,
-                  P.fontCapHeight = per1000 cap,
-                  P.fontStemV = 80,
-                  P.fontBBox = (per1000 bx0, per1000 by0, per1000 bx1, per1000 by1),
-                  P.fontItalicAngle = 0,
-                  P.fontToUnicode = Map.toList (Map.fromListWith (\_ old -> old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
-                  P.fontCidSystemInfo = maybe ("Adobe", "Identity", 0) (\c -> (csiRegistry c, csiOrdering c, csiSupplement c)) (fontCidSystemInfo f)
-                }
+              ( P.Font
+                  { P.fontName = name,
+                    P.fontProgram = fontProgram,
+                    P.fontVertical = vertical,
+                    P.fontWidths = [(cid g, per1000 (gmAdvance m)) | (g, m) <- metrics],
+                    P.fontVerticalAdvances = [(cid g, per1000 (gmVerticalAdvance m)) | vertical, (g, m) <- metrics],
+                    P.fontAscent = per1000 asc,
+                    P.fontDescent = per1000 desc,
+                    P.fontCapHeight = per1000 cap,
+                    P.fontStemV = 80,
+                    P.fontBBox = (per1000 bx0, per1000 by0, per1000 bx1, per1000 by1),
+                    P.fontItalicAngle = 0,
+                    P.fontToUnicode = Map.toList (Map.fromListWith (\_ old -> old) [(cid g, t) | (g, t) <- used, g /= 0, not (T.null t)]),
+                    P.fontCidSystemInfo = maybe ("Adobe", "Identity", 0) (\c -> (csiRegistry c, csiOrdering c, csiSupplement c)) (fontCidSystemInfo f)
+                  },
+                isNothing subset
+              )
 
 -- | The code of a wrong seac (root ADR 0420).
 seacCode :: SeacError -> Text
