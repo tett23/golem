@@ -116,7 +116,7 @@ $ TASTY_NO_CREATE=true cabal test all
 $ cabal test golem-driver:golem-driver-output-test --test-options=--accept
 ```
 
-PDF の見た目を意図して変えたときは、見た目の回帰テスト（第[ref-number determinism]章）の参照も書き直す。
+PDF の見た目を意図して変えたときは、ビジュアルリグレッションテスト（第[ref-number determinism]章）の参照も書き直す。
 [code: scripts/visual/run.sh --accept] が、入力を組み、shem を取り、描いた結果で [code: scripts/visual/pages/] の参照を書き直す。
 書き直した参照は、同じプルリクエストに入れる。
 参照の差分が、どのページの見た目が変わったかの記録になる。
@@ -214,7 +214,7 @@ Golem の方針として、小さな道具を組み合わせ、Python のスク�
 | [code: scripts/manual/test.sh] | [code: scripts/manual/] のスクリプト（組み方、奥付の版の情報、更新の検査、フォントの取得） |
 | [code: scripts/release/test.sh] | [code: scripts/release/] のスクリプト（バージョンの検査、リリースノート、ライセンス、アーカイブの作成と検査、GMP の版と取得、macOS のビルドの順序） |
 | [code: scripts/test.sh] | 手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/] の二本、[code: scripts/plugin-licenses.sh]）と、アドバイザリの照合（[code: scripts/wasmtime-advisories.sh]） |
-| [code: scripts/visual/test.sh] | [code: scripts/visual/] のスクリプト（見た目の回帰テストの、ラスタライザ shem の取得、入力の組み方、参照との比較） |
+| [code: scripts/visual/test.sh] | [code: scripts/visual/] のスクリプト（ビジュアルリグレッションテストの、ラスタライザ shem の取得、入力の組み方、参照との比較） |
 
 どれも一時ディレクトリに Git のリポジトリや偽の [code: golem] を作り、スクリプトの終了コードと出力を確かめる。
 [code: curl]、[code: uname]、[code: ghc]、[code: cabal]、[code: strip] などの外部のコマンドは、[code: PATH] の先頭に置いた偽物で差し替え、ネットワークも本物のツールチェーンも使わない。
@@ -249,7 +249,7 @@ $ GOLEM=$(cabal list-bin golem) scripts/fixtures/fetch-public-domain.sh
 
 ## ラスタライザ shem を取得する
 
-見た目の回帰テスト（第[ref-number determinism]章）は、PDF のページを、別のリポジトリで作るラスタライザ shem で画像にする。[index reading=しぇむ: shem]
+ビジュアルリグレッションテスト（第[ref-number determinism]章）は、PDF のページを、別のリポジトリで作るラスタライザ shem で画像にする。[index reading=しぇむ: shem]
 shem はテストと CI からコマンドとして呼び、golem の実行ファイルにはリンクしない。
 手元でこのテストを動かすには、[code: scripts/visual/fetch-shem.sh] で shem を取得する。
 
@@ -273,7 +273,7 @@ CI は [code: SHEM] を使わない。
 shem の版を上げるときは、[code: fetch-shem.sh] の版と三つの SHA-256 を変えるプルリクエストを出す。
 SHA-256 は、取ったアーカイブから自分で計算し、release の [code: SHA256SUMS] と一致することを確かめてから書く。
 shem は、同じ入力の画素を変える変更でマイナーバージョンを上げ、画素を変えない変更でパッチバージョンを上げると決めている。
-マイナーバージョンを上げるときは、同じプルリクエストで見た目の回帰テストの参照を作り直し、shem のリリースノートの「変更」を説明に引く。
+マイナーバージョンを上げるときは、同じプルリクエストでビジュアルリグレッションテストの参照を作り直し、shem のリリースノートの「変更」を説明に引く。
 パッチバージョンを上げて参照が変わったら、shem が約束に反しているので、参照を受け入れずに shem の側で直す。
 
 古い版と新しい版のどちらかが pre-release の識別子（[code: -rc3] など）を持つ版上げは、マイナーバージョンを上げるときと同じに扱い、参照を作り直してよい。
@@ -293,4 +293,4 @@ CI の [code: visual] は新しい版だけで描くので、この比べ方は�
 
 shem は、読む PDF の部分集合の外の入力に出会うと、画像を一枚も書かずに失敗する。
 Golem の Writer が新しい演算子や資源を書く変更は、先に shem を直してリリースし、その版に上げてから入れる。
-版を上げる変更は、Writer の変更と同じプルリクエストか、その前のプルリクエストに入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「見た目の回帰テストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
+版を上げる変更は、Writer の変更と同じプルリクエストか、その前のプルリクエストに入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
