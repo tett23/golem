@@ -25,9 +25,9 @@ fi
 
 cat <<EOT
 -- 絵文字の短縮名と絵文字の表（root ADR 0602）。
--- GitHub の gemoji（https://github.com/github/gemoji、MIT ライセンス、extras/emet/gemoji-LICENSE）の
+-- GitHub の gemoji（https://github.com/github/gemoji、MIT ライセンス、extensions/gemoji-LICENSE）の
 -- db/emoji.json（コミット $COMMIT）から、
--- extras/emet/gen-emoji-names.sh で作った。手で直さない。
+-- extensions/gen-emoji-names.sh で作った。手で直さない。
 
 pub emojiNames :: List (String, String)
 emojiNames = [

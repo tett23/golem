@@ -1,6 +1,6 @@
-# extras/emet
+# extensions
 
-このディレクトリは、顔文字、AA（文字で描いた絵）、絵文字の短縮名を組む Emet の関数を置く（[root ADR 0602](../../docs/adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）。
+このディレクトリは、顔文字、AA（文字で描いた絵）、絵文字の短縮名を組む Emet の関数を置く（[root ADR 0602](../docs/adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)、[root ADR 0603](../docs/adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 Golem は、これらを組み込みの命令にしない。
 使う人が、必要なファイルをプロジェクトに写して取り込む。
 
@@ -40,7 +40,7 @@ Golem は、これらを組み込みの命令にしない。
 `aa` は、本体の段落を強制改行で分けた行と、本体のコードブロックの行を、絵の行にする。
 改行の様式の原稿では、本体の一行が一つの段落なので、一行が絵の一行になる。
 空の行を残すときと、空行の様式の原稿では、本体をコードブロック（```）で書く。
-各関数の引数と振る舞いは、仕様書の「[一塊のインラインと文字で描いた絵](../../docs/specifications.md#一塊のインラインと文字で描いた絵)」の節にある。
+各関数の引数と振る舞いは、仕様書の「[一塊のインラインと文字で描いた絵](../docs/specifications.md#一塊のインラインと文字で描いた絵)」の節にある。
 
 ## 短縮名の表を作り直す
 
@@ -53,14 +53,14 @@ Golem は、これらを組み込みの命令にしない。
    ```sh
    commit=fadaeaf1f1a9be82b321316a6c5502e43138b2f6
    gh api -H "Accept: application/vnd.github.raw" "repos/github/gemoji/contents/db/emoji.json?ref=$commit" > /tmp/emoji.json
-   gh api -H "Accept: application/vnd.github.raw" "repos/github/gemoji/contents/LICENSE?ref=$commit" > extras/emet/gemoji-LICENSE
+   gh api -H "Accept: application/vnd.github.raw" "repos/github/gemoji/contents/LICENSE?ref=$commit" > extensions/gemoji-LICENSE
    ```
 
 2. コミットを変えたときは、`gen-emoji-names.sh` の `COMMIT` の値と、この文書のコミットを同じ値に直す。
 3. 表を書き出す。
 
    ```sh
-   sh extras/emet/gen-emoji-names.sh /tmp/emoji.json > extras/emet/emoji-names.emet
+   sh extensions/gen-emoji-names.sh /tmp/emoji.json > extensions/emoji-names.emet
    ```
 
 スクリプトは、別名に英小文字、数字、`_`、`+`、`-` のほかの字があるとき、同じ別名が二つあるとき、絵文字の文字列に `"` か `\` があるときに、標準エラー出力に理由を書いて、終了コード 1 で終わる。

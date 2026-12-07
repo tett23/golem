@@ -1,6 +1,6 @@
 {- | Kaomoji, ASCII art and emoji shortcodes as Emet functions on two
 elements of the core (root ADR 0602): a unit (Unit) and a picture drawn
-with characters (TextArt), and the three functions of extras/emet/ that a
+with characters (TextArt), and the three functions of extensions/ that a
 project copies into its functions/.
 -}
 module KaomojiAaEmojiSpec (kaomojiAaEmojiTests) where
@@ -37,12 +37,12 @@ import Test.Tasty
 import Test.Tasty.HUnit
 
 -- | The library of the repository, from the directory of golem-driver.
-extras :: FilePath
-extras = "../../extras/emet"
+extensionsDir :: FilePath
+extensionsDir = "../../extensions"
 
--- | The files of extras/emet/ as a project puts them in functions/.
+-- | The files of extensions/ as a project puts them in functions/.
 libraryFiles :: IO [(FilePath, BS.ByteString)]
-libraryFiles = forM ["kaomoji.emet", "aa.emet", "emoji.emet", "emoji-names.emet"] $ \f -> ("functions" </> f,) <$> BS.readFile (extras </> f)
+libraryFiles = forM ["kaomoji.emet", "aa.emet", "emoji.emet", "emoji-names.emet"] $ \f -> ("functions" </> f,) <$> BS.readFile (extensionsDir </> f)
 
 -- | The fake fonts with an outline for every glyph: a square of half an em from the origin.
 outlineFonts :: LoadedFonts
@@ -205,7 +205,7 @@ kaomojiAaEmojiTests =
       testCase "root ADR 0602 I6: each unknown shortcode gives its own G02348" $ do
         (_, ds) <- evaluated "[emoji: :nosuchname: :nosuchname: :tada:]\n"
         length (codes "G02348" ds) @?= 2,
-      testCase "root ADR 0602: the three files of extras/emet read no file and use no effect of the driver" $ do
+      testCase "root ADR 0602: the three files of extensions/ read no file and use no effect of the driver" $ do
         files <- libraryFiles
         let table = Map.fromList (zip (map fst files) (zip (map FileId [1 ..]) (map snd files)))
             source p = pure (maybe (Left MissingFile) Right (Map.lookup p table))

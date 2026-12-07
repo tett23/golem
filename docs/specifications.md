@@ -11792,7 +11792,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 もう一つは、文字の字形を輪郭にした図として描くブロック（`TextArt`）である。
 どちらも、原稿の組み込みの命令では書けない。
 Emet の関数とプラグインが、`Inline.Unit` と `Block.TextArtBlock` のコンストラクタで作る。
-リポジトリの `extras/emet/` は、この二つを使う三つの関数を配る（下の「extras/emet の関数」）。
+リポジトリの `extensions/` は、この二つを使う三つの関数を配る（下の「extensions の関数」）。
 意味論 IR の形は変わるが、9 はまだどのリリースにも含まれていないので、ABI のバージョンは 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
 ### 一塊のインライン
@@ -11862,9 +11862,9 @@ HTML と EPUB では、絵を Emet の図版の書き出し（[root ADR 0586](ad
 HTML と EPUB を組むときも、絵を SVG にするためにフォントを読む。
 絵の無い本では、HTML と EPUB のためにフォントを読まない。
 
-### extras/emet の関数
+### extensions の関数
 
-リポジトリの `extras/emet/` は、顔文字、AA、絵文字の短縮名を組む三つの Emet の関数を配る（[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）。
+リポジトリの `extensions/` は、顔文字、AA、絵文字の短縮名を組む三つの Emet の関数を配る（[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)、置き場所は [root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 Golem は、これらを組み込みの命令にしない。
 利用者は、使うファイルをプロジェクトの `functions/` に写し、`@import functions/kaomoji.emet { kaomoji }` のように取り込む。
 三つのファイルは、ファイルの読み込み（`<file …>`）とドライバの作用を使わない。
@@ -11888,9 +11888,9 @@ Golem は、これらを組み込みの命令にしない。
 警告は、Emet の組み込み `Inline.unknownEmojiShortcode` が出す（[docs/golem-emet/specifications.md](golem-emet/specifications.md) の「警告を出す組み込み」）。
 絵文字のフォントは、PDF では `unicode-fonts` の規則に、HTML と EPUB では閲覧環境のフォントに任せる。
 
-短縮名の表は、GitHub の [gemoji](https://github.com/github/gemoji) の `db/emoji.json`（コミット fadaeaf1f1a9be82b321316a6c5502e43138b2f6、MIT ライセンス）から作った Emet のモジュール `extras/emet/emoji-names.emet` に持つ。
-gemoji のライセンス文は `extras/emet/gemoji-LICENSE` に置く。
-表を作り直す手順は `extras/emet/README.md` に書く。
+短縮名の表は、GitHub の [gemoji](https://github.com/github/gemoji) の `db/emoji.json`（コミット fadaeaf1f1a9be82b321316a6c5502e43138b2f6、MIT ライセンス）から作った Emet のモジュール `extensions/emoji-names.emet` に持つ。
+gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
+表を作り直す手順は、`extensions/README.md`（日本語）と `extensions/README.en.md`（英語）に書く（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 
 ## プラグイン
 

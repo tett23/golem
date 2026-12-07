@@ -563,7 +563,7 @@ golem svg manifest.toml --figures --out-dir build/svg
 
 ### 顔文字、AA、絵文字の短縮名
 
-`extras/emet/` には、顔文字を一塊のインラインで組む `kaomoji`、AA を縮めて収める図にする `aa`、`:tada:` のような短縮名を絵文字にする `emoji` の Emet の関数がある。
+`extensions/` には、顔文字を一塊のインラインで組む `kaomoji`、AA を縮めて収める図にする `aa`、`:tada:` のような短縮名を絵文字にする `emoji` の Emet の関数がある。
 使うファイルをプロジェクトの `functions/` に写して取り込む。 [root ADR 0602](docs/adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)
 
 ```golem
@@ -573,7 +573,7 @@ golem svg manifest.toml --figures --out-dir build/svg
 [kaomoji alt="喜ぶ顔": ヽ(°∀°)ノ] [emoji: 完成しました :tada:]
 ```
 
-短縮名の表の作り直し方は [extras/emet/README.md](extras/emet/README.md) にある。
+短縮名の表の作り直し方は [extensions/README.md](extensions/README.md)（英語は [extensions/README.en.md](extensions/README.en.md)）にある。
 
 ### PDF の出力と入稿
 

@@ -245,7 +245,7 @@ ADR は注と傍注の本文を `Blocks` と書くが、ABI と意味論 IR の�
 ### 警告を出す組み込み
 
 組み込みの関数 `Inline.unknownEmojiShortcode` は、評価を止めずに警告を出す、ただ一つの関数である（[root ADR 0602](../adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)）。
-絵文字の短縮名の命令（`extras/emet/emoji.emet`）は、表に無い短縮名を、この関数で `:名前:` のまま返す。
+絵文字の短縮名の命令（`extensions/emoji.emet`）は、表に無い短縮名を、この関数で `:名前:` のまま返す。
 この関数は要求を持たず、ドライバの作用も使わないので、型の上では純粋な関数である。
 評価器は、呼び出しのたびに G02348 の警告を一つ集め、関数の呼び出しの結果とともに返す（`evalCallWarned`）。
 警告の位置は、`.gm` の命令を呼んだところである。
