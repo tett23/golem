@@ -561,6 +561,20 @@ golem svg manifest.toml --figure meridian -o meridian.svg
 golem svg manifest.toml --figures --out-dir build/svg
 ```
 
+### 顔文字、AA、絵文字の短縮名
+
+`extensions/` には、顔文字を一塊のインラインで組む `kaomoji`、AA を縮めて収める図にする `aa`、`:tada:` のような短縮名を絵文字にする `emoji` の Emet の関数がある。
+使うファイルをプロジェクトの `functions/` に写して取り込む。 [root ADR 0602](docs/adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)
+
+```golem
+@import functions/kaomoji.emet { kaomoji }
+@import functions/emoji.emet { emoji }
+
+[kaomoji alt="喜ぶ顔": ヽ(°∀°)ノ] [emoji: 完成しました :tada:]
+```
+
+短縮名の表の作り直し方は [extensions/README.md](extensions/README.md)（英語は [extensions/README.en.md](extensions/README.en.md)）にある。
+
 ### PDF の出力と入稿
 
 どの PDF もタグ付き PDF で、`manifest.toml` の `[targets.pdf]` に `pdfa = "2a"` と `pdfua = "1"` を書けば PDF/A-2a と PDF/UA-1 に準拠させる。

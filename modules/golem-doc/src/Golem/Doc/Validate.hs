@@ -140,6 +140,12 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       -- a master page is named as a style is (root ADR 0530)
       HideBlock w h -> hideSizeErrors h <> foldMap hideSizeErrors w
       HidePage page x y w h -> ["黒塗りのページ位置が範囲外です" | page < 1 || x < 0 || y < 0 || w <= 0 || h <= 0]
+      -- the lines of a picture drawn with characters, and its least scale (root ADR 0602)
+      TextArtBlock (TextArt ls f _ q) ->
+        ["文字で描いた絵の行に改行があります" | any (T.any (`elem` ['\n', '\r'])) ls]
+          <> ["文字で描いた絵のフォントの役割の名前が空です" | Just r <- [f], T.null (T.strip r)]
+          <> rationalErrors q
+          <> ["文字で描いた絵の min-scale は 0 より大きく 1 以下です" | q <= 0 || q > 1]
       MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
@@ -268,6 +274,11 @@ inlineErrors fileSize allowed i =
         <> ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
         <> ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
     Outlined _ xs -> sub xs
+    -- one unit of text with no line break, and a role named when one is given (root ADR 0602)
+    InlineUnit _ a t ->
+      ["一塊のインラインの本文が空です" | T.null t]
+        <> ["一塊のインラインの本文に改行があります" | T.any (`elem` ['\n', '\r']) t]
+        <> ["一塊のインラインのフォントの役割の名前が空です" | Just f <- [unitFont a], T.null (T.strip f)]
     FontFallback _ roles xs ->
       sub xs
         <> concat [spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role] | (t, at, role) <- roles]
@@ -439,6 +450,7 @@ inlineSpan = \case
   FontAxes s _ _ _ -> s
   FontFallback s _ _ -> s
   Outlined s _ -> s
+  InlineUnit s _ _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s

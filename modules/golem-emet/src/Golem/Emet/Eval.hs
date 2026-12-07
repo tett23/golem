@@ -30,6 +30,7 @@ module Golem.Emet.Eval
     evalCall,
     evalCallCounted,
     evalCallLimited,
+    evalCallWarned,
     evalExpressionLimited,
     evalCallBundled,
     HostValue (..),
@@ -42,7 +43,7 @@ import Control.Monad.ST (ST, runST)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.STRef (STRef, newSTRef, readSTRef, writeSTRef)
+import Data.STRef (STRef, modifySTRef', newSTRef, readSTRef, writeSTRef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Emet.Core
@@ -192,16 +193,27 @@ with the document (docs/adr/0162).
 -}
 evalCallLimited :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> (Either Diagnostic Result, Int64)
 evalCallLimited limit hs globals files at key args =
+  let (result, used, _) = evalCallWarned limit hs globals files at key args
+   in (result, used)
+
+{- | 'evalCallLimited' with the warnings the call gave, in order: those of
+the built-in functions that warn (root ADR 0602), at the call.
+-}
+evalCallWarned :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> (Either Diagnostic Result, Int64, [Diagnostic])
+evalCallWarned limit hs globals files at key args =
   evaluateEntry limit hs globals files at key (Left args)
 
 -- | A checked REPL expression starts before its first reduction, with no implicit call.
 evalExpressionLimited :: Int64 -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> CExpr -> Either Diagnostic Result
 evalExpressionLimited limit globals files at key expr =
-  fst (evaluateEntry limit noHandlers globals files at key (Right expr))
+  let (result, _, _) = evaluateEntry limit noHandlers globals files at key (Right expr) in result
 
-evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64)
-evaluateEntry limit hs globals files at key entry =
-  runST (evaluateWith (\_ _ _ -> pure Nothing) limit hs globals files at key (either (Left . map fromResult) Right entry))
+evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64, [Diagnostic])
+evaluateEntry limit hs globals files at key entry = runST $ do
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) limit hs globals files at key (either (Left . map fromResult) Right entry)
+  given <- readSTRef warnings
+  pure (result, used, reverse given)
 
 {- | Run one private command with a driver-supplied state. The command
 wrapper validates the result before committing the returned state.
@@ -222,12 +234,14 @@ evalCallBundled limit globals at key args dispatch initial = runST $ do
         case dispatch remaining name values st of
           Nothing -> pure Nothing
           Just (result, used, st') -> writeSTRef ref st' >> pure (Just (result, used))
-  (result, used) <- evaluateWith handle (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings handle (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
   final <- readSTRef ref
   pure (result, final, used)
 
 evaluateWith ::
   forall s.
+  STRef s [Diagnostic] ->
   (Int64 -> Text -> [HostValue] -> ST s (Maybe (Either Diagnostic HostValue, Int64))) ->
   Int64 ->
   Handlers ->
@@ -237,7 +251,7 @@ evaluateWith ::
   GKey ->
   Either [V s] CExpr ->
   ST s (Either Diagnostic Result, Int64)
-evaluateWith dispatch limit hs globals files at key entry = do
+evaluateWith warnings dispatch limit hs globals files at key entry = do
   (result, used) <- case entry of
     Right expr -> loop (Eval Map.empty expr) [] 0 0
     Left args -> case Map.lookup key globals of
@@ -425,6 +439,13 @@ evaluateWith dispatch limit hs globals files at key entry = do
           Just t -> Step (Ret (VP (VString t))) k 1 0
           Nothing -> Step (Fail (diagnostic "E05104" Error at ("manifest.toml の [functions.requires] の file にないファイルです: " <> p))) k 1 0
         _ -> Step (fault k l (diagnostic "G02007" Error at "File.read の引数が不正です")) k 1 0
+      {- a shortcode the table of emoji does not have (root ADR 0602): the
+      text as it is, and G02348 at the call, one for each -}
+      FnPrim "Inline.unknownEmojiShortcode" _ -> case vs of
+        [VP (VString t)] -> do
+          modifySTRef' warnings (diagnostic "G02348" Warning at ("表に無い絵文字の短縮名です: " <> t) :)
+          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.unknownEmojiShortcode の引数が不正です")) k 1 0)
       FnPrim name _
         | "Host." `T.isPrefixOf` name ->
             if steps >= limit

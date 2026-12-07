@@ -56,6 +56,7 @@ import Data.List.NonEmpty (nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -90,6 +91,7 @@ import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
+import Golem.Typeset.TextArt (textArtMinScale)
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
@@ -263,11 +265,19 @@ placeFigure fe u fig content =
       place' = if turned then "ページ" else "段"
       tooDeep = isNothing (figWrap fig) && n > 0 && acrossRoom <= 0
       captionLinesTaken = if captionPos == FigCaptionAbove then cgImageLine geometry else span'
+      -- a picture drawn with characters (root ADR 0602): shrunk silently, but below its least scale
+      textArtScale = textArtMinScale (figSource fig)
       notices =
         [ notice "G07039" (uSpan u) ("図版を" <> place' <> "に収めるため " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました" <> hint)
         | fitted,
-          not tooDeep
+          not tooDeep,
+          isNothing textArtScale
         ]
+          <> [ diagnostic "G07167" Warning (uSpan u) ("文字で描いた絵を置く場所に収めるため、min-scale より小さい " <> T.pack (show (unSp alongFit * 100 `div` max 1 (unSp alongSp))) <> "% に縮めました")
+             | Just q <- [textArtScale],
+               not tooDeep,
+               toInteger (unSp alongFit) % max 1 (toInteger (unSp alongSp)) < q
+             ]
           <> sideWarnings
       pageNotices = [diagnostic "G07149" Warning (uSpan u) "単ページの本の見開きの図版を、一ページの図版として置きました" | singleSpread]
       depth = cgDepth geometry

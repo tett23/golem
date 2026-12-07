@@ -86,13 +86,18 @@ data InlineFunction
         ifSlots :: !Int,
         ifSignature :: !Text,
         ifCall :: [Value] -> [[Inline]] -> SrcSpan -> Either [Diagnostic] [Inline],
-        ifCallMetered :: Int64 -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], Int64)
+        {- | the call with the steps left (Nothing: the limit of one call), what
+        it gives, its warnings (root ADR 0602) and the steps it took
+        -} ifCallMetered :: Maybe Int64 -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], [Diagnostic], Int64)
       }
 
-runInlineWithBudget :: Int64 -> InlineFunction -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], Int64)
+{- | Calls an inline command with the steps left (Nothing: none counted):
+what it gives, its warnings and the steps it took.
+-}
+runInlineWithBudget :: Maybe Int64 -> InlineFunction -> [Value] -> [[Inline]] -> SrcSpan -> (Either [Diagnostic] [Inline], [Diagnostic], Int64)
 runInlineWithBudget budget fun values slots at = case fun of
   MeteredInlineFunction {ifCallMetered = call} -> call budget values slots at
-  InlineFunction {ifCall = call} -> (call values slots at, 0)
+  InlineFunction {ifCall = call} -> (call values slots at, [], 0)
 
 {- | The start of the source of a figure a block command returns (root ADR
 0439): the SVG follows it as it is. The evaluation puts the SVG among the
@@ -114,7 +119,8 @@ data BlockFunction
         bfBody :: !Bool,
         bfSignature :: !Text,
         bfCall :: [Value] -> [Block] -> SrcSpan -> Either [Diagnostic] [Block],
-        bfCallMetered :: Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
+        -- | as 'ifCallMetered'
+        bfCallMetered :: Maybe Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
       }
   | DrawingBlockFunction
       { bfParams :: !Params,
@@ -123,11 +129,12 @@ data BlockFunction
         bfCallDrawing :: Maybe Int64 -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] DeclaredDrawing, Int64)
       }
 
-runBlockWithBudget :: Int64 -> BlockFunction -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], Int64)
+-- | As 'runInlineWithBudget', for a block command.
+runBlockWithBudget :: Maybe Int64 -> BlockFunction -> [Value] -> [Block] -> SrcSpan -> (Either [Diagnostic] [Block], [Diagnostic], Int64)
 runBlockWithBudget budget fun values blocks at = case fun of
   MeteredBlockFunction {bfCallMetered = call} -> call budget values blocks at
-  BlockFunction {bfCall = call} -> (call values blocks at, 0)
-  DrawingBlockFunction {} -> (Left [diagnostic "E06104" Error at "レイアウト図版はこの位置で使えません"], 0)
+  BlockFunction {bfCall = call} -> (call values blocks at, [], 0)
+  DrawingBlockFunction {} -> (Left [diagnostic "E06104" Error at "レイアウト図版はこの位置で使えません"], [], 0)
 
 -- | A function of the expression context (@pub fn@) and the type of what it returns.
 data ExprFunction

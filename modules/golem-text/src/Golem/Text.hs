@@ -216,6 +216,8 @@ block c ind (Block sp _ _ body) = case body of
   MasterBlock _ -> ""
   HideBlock _ _ -> "[黒塗り]"
   HidePage {} -> ""
+  -- a picture drawn with characters: its lines as they are (root ADR 0602)
+  TextArtBlock t -> T.intercalate "\n" (taLines t)
   ChannelOutput BibliographyOutput ->
     -- the entry, or the key that has none (golem-doc ADR 0004, 0005)
     T.intercalate "\n" [bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n <> maybe k entryText (Map.lookup k (bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (cBibliography c))) | (k, n) <- bibliographyAt (cBook c) sp]
@@ -267,6 +269,7 @@ inline c = \case
   Tcy _ (TcyNumber q) -> renderNumber (cVariant c) (cNumberDefault c) q (Just StyleTcy)
   Warichu _ t -> t
   Upright _ t -> t
+  InlineUnit _ _ t -> t
   Number _ n st -> renderNumber (cVariant c) (cNumberDefault c) n st
   Ref _ RefPage l -> case Map.lookup l (bookLabels (cBook c)) of
     -- a note has no title: its number, as [ref-number] gives it (root ADR 0422)

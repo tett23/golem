@@ -156,14 +156,14 @@ tests =
                 False
                 ""
                 (\_ _ sp -> Right [paragraph sp "default"])
-                (\fuel _ _ sp -> (Right [paragraph sp (Data.Text.pack (show fuel))], 2))
+                (\fuel _ _ sp -> (Right [paragraph sp (maybe "default" (Data.Text.pack . show) fuel)], [], 2))
             meteredInline =
               MeteredInlineFunction
                 noParams
                 0
                 ""
                 (\_ _ sp -> Right [Text sp "default"])
-                (\fuel _ _ sp -> (Right [Text sp (Data.Text.pack (show fuel))], 3))
+                (\fuel _ _ sp -> (Right [Text sp (maybe "default" (Data.Text.pack . show) fuel)], [], 3))
         render c @?= ["default", "default default"]
         render (hosted 9) @?= ["9", "7 4"]
         render (hosted 4) @?= ["4", "2 0"],

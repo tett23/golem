@@ -12,6 +12,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (framesFirstTests, gutterFramesTests)
+import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
 import LinkSpec (linkTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
@@ -52,6 +53,7 @@ tests =
     "golem-driver (ADR 0001)"
     [ qpdfInstalled,
       visualSubsetTests,
+      kaomojiAaEmojiTests,
       testGroup "code blocks and code (golem-driver ADR 0017)" codeTests,
       testGroup "the background of inline code (golem-driver ADR 0029)" inlineCodeBackgroundTests,
       testGroup "the link annotations of the PDF (docs/adr ADR 0182)" linkTests,
