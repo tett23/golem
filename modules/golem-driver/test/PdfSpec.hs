@@ -2489,13 +2489,13 @@ combiningTests =
       extractedText (toUnicodeEntries streams) content @?= T.filter (not . (`elem` (" \n" :: String))) source,
     testCase "root ADR 0597 I2, A2: an upper or lower tie fits or breaks as a unit" $ do
       andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
-      let style columns = replaceIn "characters = 12" ("characters = " <> BC.pack (show columns)) horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+      let style columns = replaceIn "characters = 12" ("characters = " <> T.pack (show columns)) horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
           check tie columns expectNext = do
             r <- layoutMiniFonts realProvider miniManifest (style columns) ("mmm " <> tie <> "\n") [("fonts/andika.ttf", andika)]
             (_, pl) <- either (assertFailure . show) pure r
             let linesWithText = [[bcText c | Box _ c <- lineItems (slLine sl), not (T.null (bcText c))] | sl <- Map.elems (plLines pl)]
             if expectNext then linesWithText @?= [["mmm"], [tie]] else linesWithText @?= [["mmm", tie]]
-      mapM_ (\tie -> check tie (3 :: Int) True >> check tie 8 False) ["t͡ʃ", "t͜s"],
+      mapM_ (\tie -> check tie (3 :: Int) True >> check tie (8 :: Int) False) ["t͡ʃ", "t͜s"],
     testCase "root ADR 0597 I4, A1: Emet text and direct IPA use the same text positions" $ do
       andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"

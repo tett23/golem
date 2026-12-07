@@ -55,8 +55,13 @@ data PositionedChild
 data PositionedGlyph = PositionedGlyph !Int !Sp !(Sp, Sp)
   deriving stock (Eq, Show)
 
--- | Paint the original glyphs. The outermost source-bearing group supplies
--- the replacement text, as PDF ActualText spans must not be nested.
+{- | Paint the original glyphs with the text-drawing operators of their
+fonts. The outermost source-bearing group supplies the replacement text,
+as PDF ActualText spans must not be nested. Adjacent runs of one font,
+size and style are one text object, and a run without synthetic styles
+is drawn without saving the graphics state, so the font stays set where
+the span ends: readers such as Poppler size the replacement text by it.
+-}
 positionedMarks :: (P.FontRef -> Int -> Int) -> (Sp, Sp) -> PositionedGroup -> [P.Mark]
 positionedMarks code = drawGroup True
   where
@@ -65,12 +70,23 @@ positionedMarks code = drawGroup True
         Just source | allowText -> [P.ActualText (positionedText source) (children False)]
         _ -> children allowText
       where
-        children useText = concatMap (drawChild useText origin) (toList (positionedBase group) <> positionedAttachments group)
+        children useText = merged (concatMap (drawChild useText origin) (toList (positionedBase group) <> positionedAttachments group))
     drawChild allowText (x, y) (Placement (dx, dy) child) =
       case child of
-        PositionedNested group -> drawGroup allowText origin group
+        PositionedNested group -> map Left (drawGroup allowText origin group)
         PositionedRun font size style glyphs ->
-          let gs = [(code font g, fst origin + gx, snd origin + gy) | PositionedGlyph g _ (gx, gy) <- glyphs]
-           in [P.StyledGlyphRun style font size gs]
+          [Right ((font, size, style), [(code font g, fst origin + gx, snd origin + gy) | PositionedGlyph g _ (gx, gy) <- glyphs])]
       where
         origin = (x + dx, y + dy)
+    merged = \case
+      Right (key, gs) : Right (key', gs') : rest | key == key' -> merged (Right (key, gs <> gs') : rest)
+      Right ((font, size, style), gs) : rest -> runMark style font size gs : merged rest
+      Left mark : rest -> mark : merged rest
+      [] -> []
+
+-- | A run drawn as the rest of the PDF draws one of its style.
+runMark :: P.RunStyle -> P.FontRef -> Sp -> [(Int, Sp, Sp)] -> P.Mark
+runMark style font size gs
+  | P.rsSlant style /= 0 || P.rsEmbolden style /= 0 || P.rsRotated style = P.StyledGlyphRun style font size gs
+  | P.rsScale style /= 1000 = P.ScaledGlyphRun font size (P.rsScale style) gs
+  | otherwise = P.GlyphRun font size gs

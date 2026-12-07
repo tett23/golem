@@ -9,7 +9,6 @@ category:           Text
 build-type:         Simple
 extra-source-files:
   cbits/golem/*.h
-  test/fonts/Andika-Regular.ttf
 extra-doc-files:
   test/fonts/OFL.txt
   test/fonts/SourceSerif4-OFL.txt
