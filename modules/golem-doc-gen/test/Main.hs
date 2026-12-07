@@ -209,7 +209,7 @@ tests :: TestTree
 tests =
   testGroup
     "golem-doc-gen"
-    [ -- the rarest kinds are in about 5% of the documents (2026-11-07):
+    [ -- the rarest kinds are in about 3% of the documents of up to 12 blocks (2026-12-07):
       -- in 1000 documents, too few to cover 1% is far from chance,
       -- where in the 100 of the default it is not (docs/adr/0191)
       testProperty "the generators make every constructor of the IR" $ withTests 1000 $ property $ do

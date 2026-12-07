@@ -251,7 +251,7 @@ genCode = do
     <*> maybe (pure False) (const Gen.bool) cap
 
 genDocument :: Gen Document
-genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 5) genTopBlock
+genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 12) genTopBlock
 
 -- | A block at the top of a document, where a forced break may stand (docs/adr ADR 0017).
 genTopBlock :: Gen Block
