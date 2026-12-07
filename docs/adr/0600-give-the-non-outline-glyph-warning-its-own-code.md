@@ -1,6 +1,6 @@
 # ADR 0600: アウトライン化できないグリフの警告に G08128 を割り当てる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
