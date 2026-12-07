@@ -1,6 +1,6 @@
 # ADR 0599: Web 出力のフォント設定に応じてインライン座標を決める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
