@@ -14,7 +14,8 @@
 #   --determinism OUT  write the output of scripts/determinism.sh to OUT
 #
 # It runs in the release runners and in the alpine and debian:stable-slim
-# containers, so it uses only POSIX sh, tar, gzip and sha256sum.
+# containers, so it uses only POSIX sh, tar, gzip and sha256sum (and, in
+# font-approval.sh, mkfifo, sed, grep, find and sort).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -161,7 +162,14 @@ else
   with_fonts
 fi
 
-# 7. the outputs for the determinism check
+# 7. the external font approval: the plan, the approval, the completion and
+# a build without it, with the font of the repository and no network
+# (docs/adr/0593-distribute-font-approval-cli.md); the release job runs
+# only when this passes on every platform
+step "golem build --font-approval"
+sh "$HERE/font-approval.sh" "$GOLEM" || fail "the external font approval"
+
+# 8. the outputs for the determinism check
 if [ -n "$DETERMINISM" ]; then
   step "scripts/determinism.sh"
   GOLEM=$GOLEM sh "$ROOT/scripts/determinism.sh" >"$DETERMINISM"

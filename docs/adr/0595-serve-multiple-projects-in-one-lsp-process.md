@@ -1,6 +1,6 @@
 # ADR 0595: 一つの Golem LSP プロセスで複数のプロジェクトを扱う
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
