@@ -145,7 +145,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
               { erDocument = styled,
                 erExports = stVars st,
                 erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled,
+                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
                 erSource = ctxSource ctx,
                 erStyles = local,
                 erNumberSites = stNumberSites st,
@@ -1051,13 +1051,10 @@ callBlock ctx sp shown f args body = do
             _ -> ordinary vs body'
   where
     ordinary vs body' = do
-      result <-
-        gets stBuiltinFuel >>= \case
-          Nothing -> pure (bfCall f vs body' sp)
-          Just remaining -> do
-            let (out, spent) = runBlockWithBudget remaining f vs body' sp
-            modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
-            pure out
+      fuel <- gets stBuiltinFuel
+      let (result, warnings, spent) = runBlockWithBudget fuel f vs body' sp
+      modify' (\st -> st {stBuiltinFuel = fmap (max 0 . subtract spent) fuel})
+      mapM_ report warnings
       case result of
         Left ds -> mapM_ report ds >> pure []
         Right out -> do
@@ -3072,6 +3069,7 @@ figure ctx sp args body =
       MasterBlock _ -> Just "マスターページの指定"
       HideBlock {} -> Just "黒塗りブロック"
       HidePage {} -> Just "ページ座標の黒塗り"
+      TextArtBlock _ -> Just "文字で描いた絵"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

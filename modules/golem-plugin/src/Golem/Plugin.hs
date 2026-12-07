@@ -617,6 +617,8 @@ blockKind (Block _ lbl _ body)
       MasterBlock _ -> Right ()
       HideBlock {} -> Right ()
       HidePage {} -> Right ()
+      -- a picture drawn with characters (root ADR 0602)
+      TextArtBlock _ -> Right ()
   where
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
@@ -759,6 +761,7 @@ inlineSpans = \case
   Tcy s _ -> [s]
   Warichu s _ -> [s]
   Upright s _ -> [s]
+  InlineUnit s _ _ -> [s]
   Number s _ _ -> [s]
   Ref s _ _ -> [s]
   Deferred s _ -> [s]

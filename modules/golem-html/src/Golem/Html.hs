@@ -77,7 +77,7 @@ import Golem.Syntax.OpenType (parseFeature)
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
-import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn)
+import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn, ipaWords, isLatinClass)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showHex)
 import Skylighting qualified as S
@@ -105,6 +105,22 @@ type HtmlGlyphResolver = Text -> Bool -> [HtmlAxisSetting] -> HtmlGlyphRequest -
 htmlFontFamily :: Text -> Bool -> Text
 htmlFontFamily role latin = "golem-" <> role <> (if latin then "-latin" else "-ja")
 
+-- | The family of the ipa font of a role (root ADR 0601).
+htmlIpaFontFamily :: Text -> Text
+htmlIpaFontFamily role = "golem-" <> role <> "-ipa"
+
+{- | The font-family of the IPA words of a role in a site that embeds the
+fonts (root ADR 0601): its ipa font, then its latin and its ja fonts, then
+its generic family, serif without one.
+-}
+ipaFontStack :: HtmlConfig -> Text -> Text
+ipaFontStack cfg role =
+  T.intercalate ", " $
+    ["\"" <> cssString (htmlIpaFontFamily role) <> "\"" | Map.member role (hcIpaFonts cfg)]
+      <> ["\"" <> cssString (htmlFontFamily role True) <> "\"" | Just (_, Just _) <- [Map.lookup role (hcFonts cfg)]]
+      <> ["\"" <> cssString (htmlFontFamily role False) <> "\"" | Just (Just _, _) <- [Map.lookup role (hcFonts cfg)]]
+      <> [Map.findWithDefault "serif" role (hcGenericFamilies cfg)]
+
 data HtmlConfig = HtmlConfig
   { hcTitle :: !Text,
     hcLanguage :: !Text,
@@ -114,6 +130,8 @@ data HtmlConfig = HtmlConfig
     hcNumberDefault :: !Text, -- kanji, kanji-digits, tcy
     hcSwatches :: !(Map Text (Int, Int, Int, Int)),
     hcFonts :: !(Map Text (Maybe FilePath, Maybe FilePath)), -- role -> (ja, latin)
+    -- | the ipa font of each role that has one, for the IPA words (root ADR 0601)
+    hcIpaFonts :: !(Map Text FilePath),
 
     -- | the character styles, built-in ones included (docs/adr ADR 0005)
     hcCharStyles :: !(Map Text HtmlCharStyle),
@@ -552,6 +570,7 @@ renderSite syntax cfg ft book pageBreaks =
           $ images
             -- the fonts only when the site embeds them (docs/adr/0423)
             <> [(fontOut p, p) | hcEmbedFonts cfg, (ja, la) <- Map.elems (hcFonts cfg), Just p <- [ja, la]]
+            <> [(fontOut p, p) | hcEmbedFonts cfg, p <- Map.elems (hcIpaFonts cfg)]
             -- and their license documents beside them (root ADR 0433)
             <> [(fontOut p, p) | hcEmbedFonts cfg, p <- hcFontLicenses cfg],
       siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg]),
@@ -1039,6 +1058,11 @@ blockHtml c (Block sp lbl blang body) = case body of
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
   HidePage {} -> []
+  {- a picture drawn with characters (root ADR 0602): the driver writes it as
+  an SVG figure before the site is made; a picture left here keeps its lines
+  as an image of preformatted text -}
+  TextArtBlock t ->
+    [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   where
@@ -1537,6 +1561,11 @@ inlineBody c = \case
   CharStyle _ s xs -> [el "span" [("class", "cs-" <> s)] (inlines (styled s) xs)]
   Tcy _ content -> tcyNodes c content
   Upright _ t -> [el "span" [("class", "upright")] (fontText c (pure . textOf) t)]
+  {- a unit (root ADR 0602): not broken, turned as a whole in vertical text
+  unless upright, and with its reading as the label of an image -}
+  InlineUnit _ a t ->
+    let style = "white-space:nowrap" <> (if unitVertical a == UnitSideways then ";text-orientation:sideways" else "")
+     in [el "span" ([("style", style)] <> concat [[("role", "img"), ("aria-label", alt)] | Just alt <- [unitAlt a]]) (fontText c (pure . textOf) t)]
   Warichu _ "" -> []
   Warichu _ t ->
     let units = graphemeClusters t
@@ -1634,15 +1663,22 @@ inlineBody c = \case
          in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} else next
 
 {- | The nodes of a run of text: with a character advance, each grapheme
-cluster that is not Western is wrapped so that it takes the advance (root ADR
-0380).
+cluster that is not Latin is wrapped so that it takes the advance (root ADR
+0380); each IPA word is in an element of the class ipa (root ADR 0601).
 -}
 textHtml :: Ctx -> Text -> [Node]
-textHtml c = fontText c emit
+textHtml c t
+  | any fst segments = concat [if ipa then [ipaElement (fontText c emit seg)] else fontText c emit seg | (ipa, seg) <- segments]
+  | otherwise = fontText c emit t
   where
-    emit t = case hcCharacterAdvance (cCfg c) of
-      Just _ -> [if maybe False (\(ch, _) -> charClass ch /= Western && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons u) then el "span" [("class", "character-advance")] [textOf u] else textOf u | u <- graphemeClusters t]
-      Nothing -> [textOf t]
+    segments = ipaWords (charClassIn (ifLanguage (cInlineFont c))) t
+    emit u = case hcCharacterAdvance (cCfg c) of
+      Just _ -> [if maybe False (\(ch, _) -> not (isLatinClass (charClass ch)) && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons g) then el "span" [("class", "character-advance")] [textOf g] else textOf g | g <- graphemeClusters u]
+      Nothing -> [textOf u]
+    -- the ipa font of a role other than body on the element itself; that of body is the rule of .ipa
+    cfg = cCfg c
+    role = selectedInlineFontRole c True
+    ipaElement = el "span" (("class", "ipa") : [("style", "font-family: " <> ipaFontStack cfg role) | hcEmbedFonts cfg, role /= "body", not (Map.null (hcIpaFonts cfg))])
 
 mapInlineFont :: (InlineFont -> InlineFont) -> Ctx -> Ctx
 mapInlineFont f c = c {cInlineFont = f (cInlineFont c)}
@@ -1690,7 +1726,7 @@ glyphSupport c ch request
     side = isLatin f ch
 
 isLatin :: InlineFont -> Char -> Bool
-isLatin f ch = charClassIn (ifLanguage f) ch == Western
+isLatin f ch = isLatinClass (charClassIn (ifLanguage f) ch)
 
 useGlyphFallback :: Ctx -> SrcSpan -> Text -> Bool -> Maybe Text -> [Node] -> [Node]
 useGlyphFallback c sp command unknown fallback original =
@@ -2128,6 +2164,19 @@ css cfg book =
       (role, (ja, la)) <- Map.toAscList (hcFonts cfg),
       (kind, Just p) <- [("latin" :: Text, la), ("ja", ja)]
     ]
+      -- the ipa fonts (root ADR 0601)
+      <> [ "@font-face { font-family: \""
+             <> cssString (htmlIpaFontFamily role)
+             <> "\"; src: url(\""
+             <> cssString (T.pack (fontOut p))
+             <> "\");"
+             <> (if role `elem` boldRoles then " font-weight: bold;" else "")
+             <> (if role `elem` italicRoles then " font-style: italic;" else "")
+             <> " }"
+         | hcEmbedFonts cfg,
+           (role, p) <- Map.toAscList (hcIpaFonts cfg)
+         ]
+      <> [".ipa { font-family: " <> ipaFontStack cfg "body" <> "; }" | hcEmbedFonts cfg, not (Map.null (hcIpaFonts cfg))]
       <> [ "body { font-family: " <> fontStack "body" <> "; }",
            "body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }",
            -- code blocks and code (golem-driver ADR 0017)

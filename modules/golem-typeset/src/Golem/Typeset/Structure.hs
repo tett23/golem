@@ -74,6 +74,8 @@ structureTree fe units figureAttrs tocNumber =
       -- a range with a line of its own: a Span with its TextDecorationType (docs/adr/0270)
       NodeElem RoleUnderline ns -> P.KidElem (decorated "Underline" [toKid (site, m) | m <- ns])
       NodeElem RoleHide ns -> P.KidElem (hideFigure [toKid (site, m) | m <- ns])
+      -- a unit with a reading: a Span with it as its /Alt (root ADR 0602)
+      NodeElem (RoleAlt alt) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
       NodeElem RoleStrikethrough ns -> P.KidElem (decorated "LineThrough" [toKid (site, m) | m <- ns])
       NodeElem role ns -> P.KidElem (P.structElem (roleType role) [toKid (site, m) | m <- ns])
       NodeNote sp k num nbody -> P.KidElem (noteElem sp k num nbody)
@@ -106,6 +108,7 @@ structureTree fe units figureAttrs tocNumber =
       RoleUnderline -> P.SSpan
       RoleStrikethrough -> P.SSpan
       RoleHide -> P.SFigure
+      RoleAlt _ -> P.SSpan
     decorated kind kids = (P.structElem P.SSpan kids) {P.seAttrs = [P.Attribute "Layout" [("TextDecorationType", P.OName kind)]]}
     -- a Note: the mark (Lbl), then the body (P)
     noteFrom kids = case kids of

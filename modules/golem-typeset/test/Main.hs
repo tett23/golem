@@ -3,6 +3,7 @@ module Main (main) where
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
+import ColourGlyphSpec (colourGlyphTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -27,6 +28,7 @@ import PdfColorSpec (pdfColorTests)
 import PdfColorType3Spec (pdfColorType3Tests)
 import PdfDctSpec (pdfDctTests)
 import PositionEnumSpec (positionEnumTests)
+import PositionedSpec (positionedTests)
 import RuleShapeSpec (ruleShapeTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
@@ -69,8 +71,10 @@ tests =
       testGroup "the boxes of paragraph styles (docs/adr/0271)" boxTests,
       noBreakProductTests,
       positionEnumTests,
+      positionedTests,
       openingIndentTests,
       fitCharactersTests,
       dropCapsTests,
-      unicodeFontTests
+      unicodeFontTests,
+      colourGlyphTests
     ]

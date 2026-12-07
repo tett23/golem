@@ -7,6 +7,8 @@ module.exports = {
   plugins: gmPlugin,
   rules: {
     ...golemRules([words.machine, words.diagnostic, words.notice, words.kiku, words.key, words.sidenoteArea]),
-    prh: prh("dev"),
+    prh: {
+      rulePaths: [...prh("dev").rulePaths, ...prh("manual-dev").rulePaths],
+    },
   },
 };

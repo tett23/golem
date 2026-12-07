@@ -11,6 +11,7 @@ module Golem.Emet
     callFunction,
     callFunctionLimited,
     callFunctionCountedWithLimit,
+    callFunctionWarned,
     programOthers,
     programModules,
     programModInfos,
@@ -556,3 +557,9 @@ back its step count (root ADR 0570).
 -}
 callFunctionCountedWithLimit :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> (Either Diagnostic Result, Int64)
 callFunctionCountedWithLimit limit hs p at path name = evalCallLimited limit hs (prGlobals p) (prFiles p) at (path, name)
+
+{- | 'callFunctionCountedWithLimit' with the warnings the call gave (root
+ADR 0602), at the call.
+-}
+callFunctionWarned :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> (Either Diagnostic Result, Int64, [Diagnostic])
+callFunctionWarned limit hs p at path name = evalCallWarned limit hs (prGlobals p) (prFiles p) at (path, name)

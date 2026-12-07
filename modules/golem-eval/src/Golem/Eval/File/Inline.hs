@@ -264,13 +264,10 @@ callInline ctx inHeading sp qualified f args slots = do
       | Just d <- functionInlineSlots sp qualified f (length slots) -> report d >> pure []
       | otherwise -> do
           slots' <- mapM (evalInlines ctx inHeading) slots
-          result <-
-            gets stBuiltinFuel >>= \case
-              Nothing -> pure (ifCall f vs slots' sp)
-              Just remaining -> do
-                let (out, spent) = runInlineWithBudget remaining f vs slots' sp
-                modify' (\st -> st {stBuiltinFuel = Just (max 0 (remaining - spent))})
-                pure out
+          fuel <- gets stBuiltinFuel
+          let (result, warnings, spent) = runInlineWithBudget fuel f vs slots' sp
+          modify' (\st -> st {stBuiltinFuel = fmap (max 0 . subtract spent) fuel})
+          mapM_ report warnings
           case result of
             Left ds -> mapM_ report ds >> pure []
             Right out -> do

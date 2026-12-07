@@ -133,6 +133,7 @@ import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing)
+import Golem.Typeset.TextArt (textArtWebBook)
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive)
 import System.FilePath (addTrailingPathSeparator, makeRelative, takeDirectory, takeExtension, takeFileName, (</>))
@@ -558,6 +559,7 @@ buildCore approval inMemory opts0 = do
             fr
               { frJa = mfilter present (frJa fr),
                 frLatin = mfilter present (frLatin fr),
+                frIpa = mfilter present (frIpa fr),
                 frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
               }
       let declared = manifestTargets (projectManifest project)
@@ -1078,7 +1080,7 @@ styleFilePaths :: Style -> [FilePath]
 styleFilePaths style = nub (map snd (fontFiles style) <> unicodeFonts <> licenses <> maybe [] pure (stIntent style))
   where
     unicodeFonts = [ufFont rule | fr <- Map.elems (stFonts style), rule <- frUnicodeFonts fr]
-    licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr]]
+    licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr, frIpaLicense fr]]
 
 {- | The files HTML and EPUB copy to fonts/ when they embed the fonts (root
 ADR 0433): each font that is not @missing@, then the license document of
@@ -1167,7 +1169,7 @@ pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
 pdfFontPaths style locals =
   [ p
   | (_, fr) <- pdfFontRoles style locals,
-    p <- catMaybes [frJa fr, frLatin fr] <> map ufFont (frUnicodeFonts fr)
+    p <- catMaybes [frJa fr, frLatin fr, frIpa fr] <> map ufFont (frUnicodeFonts fr)
   ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
@@ -1251,14 +1253,18 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       eFor t = e {evStyle = styleFor t}
+  -- the pictures drawn with characters are figures of SVG images in HTML and EPUB (root ADR 0602)
+  drawnBook <- if null webTargets then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  let (artBook, artDiags) = either (book,) (,[]) drawnBook
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
-    (t,) <$> webConfig opts (eFor t) diagFid missing book bib embed
+    (t,) <$> webConfig opts (eFor t) diagFid missing artBook bib embed
   (webBook, webDiags) <- case configs of
     [] -> pure (book, [])
+    _ | not (null artDiags) -> pure (artBook, artDiags)
     (_, config) : _ -> do
-      let originalSite = renderXhtml config ft book
-      (colored, ds) <- recolorWebFigures opts (evStyle e) book originalSite
+      let originalSite = renderXhtml config ft artBook
+      (colored, ds) <- recolorWebFigures opts (evStyle e) artBook originalSite
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
   let siteFor t hcfg = (if t == TargetHtml then renderHtml else renderXhtml) hcfg ft webBook
       sites = [(t, (cfg, siteFor t cfg)) | (t, cfg) <- configs]
@@ -1286,6 +1292,10 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
     Just handshake -> do
       let blockers = filter isError (concatMap (siteDiagnostics . snd . snd) sites <> webDiags)
           at = mkSpan diagFid 0 0
+          -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
+          confirm pdfFonts
+            | f : _ <- filter pfuColourImages pdfFonts =
+                pure [diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))]
           confirm pdfFonts = do
             plan <- fontPlan (optFiles opts) styleFor declared sites pdfFonts
             case plan of
@@ -1357,7 +1367,7 @@ webConfig opts e fid missing book bib embed = do
   pure $ (htmlConfig (optProfile opts == Dev) embed e book missing bib (axes embed)) {hcInlineGlyphSupport = glyphs}
   where
     present = mfilter (`Map.notMember` missing)
-    roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
+    roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr), frIpa = present (frIpa fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
     (scopes, _, _) = bookFontControls book
 
 webAxisResolver :: BuildOptions -> FileId -> [(Text, FontRole)] -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
@@ -1418,6 +1428,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcSwatches = Map.map (\(Swatch c) -> c) (stSwatches style),
       -- missing fonts are left out of the site (golem-project ADR 0004)
       hcFonts = Map.map (\fr -> (present (frJa fr), present (frLatin fr))) (stFonts style),
+      hcIpaFonts = Map.mapMaybe (present . frIpa) (stFonts style),
       hcFontRoleFeatures = Map.map (map (\f -> (ftTag f, ftValue f)) . frFeatures) (stFonts style),
       hcInlineFontAxes = resolver,
       hcInlineGlyphSupport = Nothing,

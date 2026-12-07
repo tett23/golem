@@ -289,7 +289,7 @@ $ cabal test golem-emet
 
 [code: .gm] からの呼び出しは、golem-eval の [code: FunctionSpec] と、golem-driver の [code: FunctionsSpec]、[code: EmetSamplesSpec]、[code: CallsSpec] が確かめる。
 golem-driver のフィクスチャ [code: emet-samples] は、税込みの価格、漢数字、ルビのフィルタ、TSV の表のような、使い手が書きそうな関数を集めた見本である。
-機能を組み合わせた二冊のフィクスチャ（[code: complex-vertical] と [code: complex-horizontal]）も Emet の関数とフィルタを使い、見た目の回帰テストに入っている（第[ref-number determinism]章）。
+機能を組み合わせた二冊のフィクスチャ（[code: complex-vertical] と [code: complex-horizontal]）も Emet の関数とフィルタを使い、ビジュアルリグレッションテストに入っている（第[ref-number determinism]章）。
 LSP の機能は golem-lsp の [code: FunctionsLspSpec] が、tree-sitter の文法は CI の [code: editors] ジョブが確かめる。
 [code: editors] ジョブは、二つのマニュアルの [code: .emet] も読む。
 使い手のマニュアルの付録J は、[code: manual/functions/book.emet] の関数を本文で呼んでいるので、マニュアルを組む CI のジョブがその関数も確かめる。

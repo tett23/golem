@@ -301,6 +301,10 @@ HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書�
 ### 書体とスタイル
 
 PDF を出力するには、`style.toml` の `[fonts.body]` に和文と欧文のフォントのファイルを書く。
+
+横組みの PDF では、指定したフォントで国際音声記号（IPA）の上下の補助記号とタイバーを組める。 [仕様書の結合文字](docs/specifications.md#結合文字と異体字セレクタ)
+IPA の字は和文でも欧文でもない字として扱い、IPA の語は役割の `ipa` のフォントで、語の中で改行せずに組む（[root ADR 0601](docs/adr/0601-typeset-ipa-as-a-class-of-its-own.md)）。
+
 PDF では、任意の文字や文字種を別のフォントで組める。
 各フォントの役割の `unicode-fonts` に、対象の文字とフォントを `{ match = ["char=？"], font = "fonts/alternate.otf" }` のように書く（[root ADR 0549](docs/adr/0549-compose-pdf-fonts-by-unicode-class.md)）。
 役割に `display-name = "本文明朝と約物"` を加えると、`style.toml` の `font` の補完候補に表示名が添えられる。
@@ -558,6 +562,20 @@ Emet では、引数なしで `Layout.Drawing` を返す公開ブロック関数
 golem svg manifest.toml --figure meridian -o meridian.svg
 golem svg manifest.toml --figures --out-dir build/svg
 ```
+
+### 顔文字、AA、絵文字の短縮名
+
+`extensions/` には、顔文字を一塊のインラインで組む `kaomoji`、AA を縮めて収める図にする `aa`、`:tada:` のような短縮名を絵文字にする `emoji` の Emet の関数がある。
+使うファイルをプロジェクトの `functions/` に写して取り込む。 [root ADR 0602](docs/adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md)
+
+```golem
+@import functions/kaomoji.emet { kaomoji }
+@import functions/emoji.emet { emoji }
+
+[kaomoji alt="喜ぶ顔": ヽ(°∀°)ノ] [emoji: 完成しました :tada:]
+```
+
+短縮名の表の作り直し方は [extensions/README.md](extensions/README.md)（英語は [extensions/README.en.md](extensions/README.en.md)）にある。
 
 ### PDF の出力と入稿
 
