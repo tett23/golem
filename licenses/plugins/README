@@ -1,5 +1,5 @@
 The copyright notices and license documents of what the sample plugins
-plugins/wasm/<name>.wasm hold: the crates.io crates each plugin depends on,
+extensions/<name>.wasm hold: the crates.io crates each plugin depends on,
 with its build and procedural-macro dependencies, and the Rust standard
 library (docs/adr/0133-third-party-licenses-of-sample-plugins.md).
 Generated; do not edit.

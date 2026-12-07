@@ -1,14 +1,16 @@
 #!/bin/sh
-# Builds the sample plugins into plugins/wasm/<name>.wasm (docs/adr/0106,
-# docs/adr/0138) with the toolchain of rust-toolchain.toml.
+# Builds the sample plugins into extensions/<name>.wasm (docs/adr/0106,
+# docs/adr/0138, root ADR 0604) with the toolchain of rust-toolchain.toml.
 #
-#   build.sh          build and copy every plugin to wasm/
-#   build.sh --check  build, and fail when a wasm/*.wasm differs from the
-#                     committed bytes or a plugin has no wasm/*.wasm
+#   build.sh          build and copy every plugin to <name>.wasm here
+#   build.sh --check  build, and fail when a <name>.wasm differs from the
+#                     committed bytes or a plugin has no <name>.wasm
 #
 # A plugin is a directory with a Cargo.toml whose crate-type has "cdylib";
 # its package name is the name of the directory. The paths of the sources
-# are remapped, so the bytes do not depend on where the repository is.
+# are remapped, so the bytes do not depend on where the repository is. The
+# workspace is remapped to /golem/plugins, the name of its directory before
+# root ADR 0604 moved it, so the bytes did not change with the move.
 set -eu
 DIR=$(cd "$(dirname "$0")" && pwd)
 CHECK=false
@@ -31,12 +33,12 @@ for toml in */Cargo.toml; do
   name=$(dirname "$toml")
   built=target/wasm32-unknown-unknown/release/$(printf '%s' "$name" | tr - _).wasm
   if $CHECK; then
-    if ! cmp -s "$built" "wasm/$name.wasm"; then
-      echo "build.sh: wasm/$name.wasm is not what the sources build; run plugins/build.sh and commit it" >&2
+    if ! cmp -s "$built" "$name.wasm"; then
+      echo "build.sh: $name.wasm is not what the sources build; run extensions/build.sh and commit it" >&2
       status=1
     fi
   else
-    cp "$built" "wasm/$name.wasm"
+    cp "$built" "$name.wasm"
   fi
 done
 exit $status

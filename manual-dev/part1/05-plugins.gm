@@ -309,13 +309,14 @@ Golem は、組み込みのコマンドのシグネチャの原則を、プラ�
 ## 作り方と確かめ方
 
 プラグインは、上の呼び出し規約と CBOR の形を満たせば、どの言語で書いてもよい。
-Golem のリポジトリの [code: plugins/] には、Rust でプラグインを書くための補助のクレート [code: golem-plugin-sdk] と、それで書いた見本のプラグインがある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0106-sample-plugins-in-rust.md]（docs/adr/0106「見本のプラグインを Rust で書き、リポジトリに置く」）]
+Golem のリポジトリの [code: extensions/] には、Rust でプラグインを書くための補助のクレート [code: golem-plugin-sdk] と、それで書いた見本のプラグインがある。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0106-sample-plugins-in-rust.md]（docs/adr/0106「見本のプラグインを Rust で書き、リポジトリに置く」）][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md]（root ADR 0604「見本の関数とプラグインを extensions/ にまとめ、くの字点の命令を足す」）]
+各プラグインのクレートは [code: extensions/<名前>/] のディレクトリにあり、Cargo のワークスペースの [code: Cargo.toml] と、作るためのスクリプトは [code: extensions/] の直下にある。
 [code: golem-plugin-sdk] は、CBOR の読み書き、意味論 IR の型、要求と応答の型、四つの関数を公開するマクロ [code: export_plugin!] を持ち、ほかのクレートに依存しない。
 [code: export_plugin!] に三つめの関数を渡すと、データを検査する [code: golem_check_data] も公開する。
-見本のプラグインは [code: sh plugins/build.sh] で [code: plugins/wasm/] に作る。
-ツールチェーンの版は [code: plugins/rust-toolchain.toml] で固定し、ソースのパスを置き換えて作るので、どこで作っても同じバイト列になる。
+見本のプラグインは [code: sh extensions/build.sh] で [code: extensions/<名前>.wasm] に作る。
+ツールチェーンの版は [code: extensions/rust-toolchain.toml] で固定し、ソースのパスを置き換えて作るので、どこで作っても同じバイト列になる。
 CI の [code: plugins] ジョブが、コミットした [code: .wasm] がソースから作ったものと同じであることを確かめる。
-見本のプラグインを足すときは、[code: plugins/<名前>/] にクレートを作って [code: plugins/Cargo.toml] の [code: members] に加え、[code: sh plugins/build.sh] で作った [code: .wasm] を [code: Cargo.lock] と一緒にコミットする。
+見本のプラグインを足すときは、[code: extensions/<名前>/] にクレートを作って [code: extensions/Cargo.toml] の [code: members] に加え、[code: sh extensions/build.sh] で作った [code: .wasm] を [code: Cargo.lock] と一緒にコミットする。
 見本のプラグインの依存（[code: Cargo.lock]）かツールチェーンの版を変えたら、[code: sh scripts/plugin-licenses.sh] で [code: licenses/plugins/] を作り直し、[code: Cargo.lock] と一緒にコミットする。
 [code: licenses/plugins/] には、プラグインに入る crates.io のクレートと Rust の標準ライブラリの著作権の表示とライセンスの文書があり、リリースはこれを [code: golem-plugins-licenses-<タグ>.tar.gz] として添える。
 CI の [code: plugins] ジョブが、作り直したものとコミットしたものが同じであることを確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0133-third-party-licenses-of-sample-plugins.md]（docs/adr/0133「見本のプラグインのライセンスの文書をリリースに添える」）]

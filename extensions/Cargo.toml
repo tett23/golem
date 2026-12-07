@@ -1,7 +1,7 @@
 # The sample plugins of Golem and the helper crate they are written with
 # (docs/adr/0106). Each member but golem-plugin-sdk is one plugin whose
 # package name is the name of its directory; build.sh builds it into
-# wasm/<name>.wasm.
+# <name>.wasm beside this file (root ADR 0604).
 [workspace]
 resolver = "2"
 members = ["golem-plugin-sdk", "lookup", "bar-chart", "glossary", "kansuji", "auto-tcy", "tsv-table", "ruby-common", "sou-ruby", "first-ruby"]

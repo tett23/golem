@@ -77,9 +77,9 @@ lockIn plugins tmp act = do
     act
   where
     pluginUrl name = "https://example.com/" <> name <> ".wasm"
-    -- a wat file of golem-plugin's tests, or a sample plugin built into plugins/wasm (docs/adr/0106)
+    -- a wat file of golem-plugin's tests, or a sample plugin built into extensions/ (docs/adr/0106, root ADR 0604)
     serve (name, file)
-      | ".wasm" `T.isSuffixOf` T.pack file = (pluginUrl name,) <$> BS.readFile (".." </> ".." </> "plugins" </> "wasm" </> file)
+      | ".wasm" `T.isSuffixOf` T.pack file = (pluginUrl name,) <$> BS.readFile (".." </> ".." </> "extensions" </> file)
       | otherwise = do
           src <- TIO.readFile ("../golem-plugin/test/plugins" </> file)
           wasm <- watToWasm src >>= either (assertFailure . T.unpack) pure
@@ -514,7 +514,7 @@ contextTests =
   ]
 
 {- | A one-chapter project, a.gm, in a style, with a sample plugin of
-plugins/wasm (docs/adr/0106) declared under its own name with the given
+extensions/ (docs/adr/0106) declared under its own name with the given
 keys after its url, the given extra text of the manifest, and the given
 files.
 -}
@@ -949,7 +949,7 @@ glossaryTsv :: BS.ByteString
 glossaryTsv = TE.encodeUtf8 "# 語\t読み\t定義\t参照\n組版\tくみはん\t版を組むこと\nカーニング\t\t字間の調整\tkern\n組む\tくむ\t版を作ること\n"
 
 {- | A one-chapter project, a.gm, with the sample plugin glossary of
-plugins/wasm (docs/adr/0126) and its words in terms.tsv, for PDF, HTML and
+extensions/ (docs/adr/0126) and its words in terms.tsv, for PDF, HTML and
 plain text.
 -}
 withGlossary :: BS.ByteString -> T.Text -> (FilePath -> IO a) -> IO a
@@ -1068,7 +1068,7 @@ glossaryTests =
   ]
 
 {- | A two-chapter project, a.gm and b.gm, with a sample ruby plugin of
-plugins/wasm declared as the given name with the given data, as a filter of
+extensions/ declared as the given name with the given data, as a filter of
 both chapters, and the given files.
 -}
 withRubyFilter :: T.Text -> BS.ByteString -> [(FilePath, BS.ByteString)] -> (FilePath -> IO a) -> IO a
@@ -1226,19 +1226,19 @@ sha256Hex :: BS.ByteString -> T.Text
 sha256Hex = T.pack . concatMap (printf "%02x") . BS.unpack . sha256
 
 {- | The fixture epub-forms, whose EPUB CI runs epubcheck on (docs/adr ADR
-0232): its plugin glossary is plugins/wasm/glossary.wasm, put in a cache
+0232): its plugin glossary is extensions/glossary.wasm, put in a cache
 by the SHA-256 of its plugins.lock, so that the url is not fetched.
 -}
 epubFormsTests :: [TestTree]
 epubFormsTests =
-  [ testCase "I12: plugins.lock of epub-forms has the SHA-256 of plugins/wasm/glossary.wasm" $ do
-      wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
+  [ testCase "I12: plugins.lock of epub-forms has the SHA-256 of extensions/glossary.wasm" $ do
+      wasm <- BS.readFile "../../extensions/glossary.wasm"
       lock <- TIO.readFile "../../examples/driver/epub-forms/plugins.lock"
       assertBool (T.unpack lock) (("sha256 = \"" <> sha256Hex wasm <> "\"") `T.isInfixOf` lock),
     testCase "I12: the EPUB of epub-forms has a citation linking into another file, a navigation of depth 1 and the list of a channel" $
       withSystemTempDirectory "golem-epub-forms" $ \tmp -> do
         copyTree "../../examples/driver/epub-forms" tmp
-        wasm <- BS.readFile "../../plugins/wasm/glossary.wasm"
+        wasm <- BS.readFile "../../extensions/glossary.wasm"
         createDirectoryIfMissing True (tmp </> "cache/golem/plugins")
         BS.writeFile (tmp </> "cache/golem/plugins" </> T.unpack (sha256Hex wasm) <> ".wasm") wasm
         r <- withEnv "XDG_CACHE_HOME" (tmp </> "cache") $ build (defaultOptions tmp) {optTargets = Just [TargetEpub]}
@@ -1261,7 +1261,7 @@ epubFormsTests =
 
 {- | The tests of the plugins. Those that serve a plugin written in wat
 need wat2wasm, and are a SKIP without it (root ADR 0495); the sample
-plugins of plugins/wasm need nothing.
+plugins of extensions/ need nothing.
 -}
 pluginTests :: [TestTree]
 pluginTests =

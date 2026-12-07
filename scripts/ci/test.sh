@@ -2099,7 +2099,7 @@ if step_if "name: epubcheck in the background" "$EPUBCHECK_IF" &&
 fi
 if step_if "name: epubcheck is installed" "$EPUBCHECK_IF" && step_has "name: epubcheck is installed" "bg.sh wait epubcheck"; then ok; else ng "ci.yml: the x86-64 runner of the outputs waits for epubcheck"; fi
 # the four EPUBs of the fixtures pass epubcheck; epub-forms takes glossary
-# from plugins/wasm through a cache (docs/adr/0232)
+# from extensions/ through a cache (docs/adr/0232)
 if step_if "name: The EPUB of epub-forms passes epubcheck" "$EPUBCHECK_IF" && step_has "name: The EPUB of epub-forms passes epubcheck" 'XDG_CACHE_HOME="$cache"' && step_has "name: The EPUB of epub-forms passes epubcheck" "epubcheck build/epub/book.epub"; then ok; else ng "ci.yml: the EPUB of epub-forms passes epubcheck on the x86-64 runner of the outputs"; fi
 # the EPUB whose fonts carry their license documents, built in prod, passes
 # epubcheck (docs/adr/0433)
@@ -5818,6 +5818,9 @@ CC=$HERE/testdata/ci-checks
     # Root ADR 0578 moves the EPUB inputs and their font source paths.
     sed -e 's|working-directory: modules/golem-driver/test/fixtures/|working-directory: examples/driver/|' \
         -e 's|\.\./\.\./\.\./\.\./golem-font/test/fonts/|../../../modules/golem-font/test/fonts/|g' |
+    # Root ADR 0604 moves the built sample plugins into extensions/ (the [p]
+    # keeps this line out of the search of root ADR 0604 I6).
+    sed 's|\$GITHUB_WORKSPACE/[p]lugins/wasm/glossary\.wasm|$GITHUB_WORKSPACE/extensions/glossary.wasm|' |
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|'
@@ -7263,6 +7266,51 @@ expect "root ADR 0523: all debug RTS suites run one at a time" 0
 for want in 'sh scripts/ci/debug-rts.sh config >> cabal.project.local' 'sh scripts/ci/debug-rts.sh check' 'SUITE_LIMITS: ""' 'runner: ubuntu-24.04' 'runner: ubuntu-24.04-arm' 'actions/upload-artifact@'; do
   if [ -f "$NIGHTLY" ] && grep -qF -- "$want" "$NIGHTLY"; then ok; else
     ng "root ADR 0523: debug-rts-nightly.yml has $want"
+  fi
+done
+
+# root ADR 0604: the samples of Emet and the plugins are in extensions/.
+# I6: no path points at the old functions/ and plugins/ of the root; the
+# records that are never changed (ADRs, audits, benchmarks, CI timings and
+# testdata) and the test plugins of golem-plugin keep theirs. A path of a
+# project (its functions/ or plugins/) is not one of them: the patterns
+# name the files of the old directories, the paths from the root and the
+# links to them. The [p] and [f] keep this file out of its own search.
+R604=$HERE/../..
+if git -C "$R604" grep -nE \
+  -e '(^|[^A-Za-z0-9_-])[p]lugins/(wasm|target|auto-tcy|bar-chart|first-ruby|glossary|kansuji|lookup|sou-ruby|tsv-table|ruby-common|golem-plugin-sdk)([/ "'"'"'`)]|$)' \
+  -e '(^|[^A-Za-z0-9_-])[p]lugins/(build\.sh|rustc-wrapper(-test)?\.sh|Cargo\.(toml|lock)|rust-toolchain\.toml)' \
+  -e '[f]unctions/README' \
+  -e '(\.\./|\]\(\./|\$[A-Za-z_{}]+/|"\.\." </> "\.\." </> ")"?([p]lugins|[f]unctions)([/"]|$)' \
+  -e 'working-directory: *([p]lugins|[f]unctions) *$' \
+  -e '/(blob|tree)/main/([p]lugins|[f]unctions)(/|$)' \
+  -- . ':!docs/adr' ':!docs/*/adr' ':!docs/audits' ':!docs/audit' ':!docs/benchmarks' ':!docs/benchmark' ':!docs/ci-timings' ':!scripts/ci/testdata' ':!modules/golem-plugin/test/plugins' >"$WORK/out" 2>"$WORK/err"; then
+  ng "root ADR 0604 I6: no path points at functions/ or plugins/ of the root"
+else ok; fi
+if [ -z "$(git -C "$R604" ls-files -- functions plugins)" ]; then ok; else
+  ng "root ADR 0604 I6: functions/ and plugins/ of the root are gone"
+fi
+: >"$WORK/out"; : >"$WORK/err"
+# I7: the two READMEs have the same levels of headings in the same order,
+# and the list of samples (the second section of level 2) of each names
+# every .emet and .wasm at the top of extensions/
+E604=$R604/extensions
+heading_levels() { awk '/^```/ { code = !code; next } !code && /^#+ / { match($0, /^#+/); print RLENGTH }' "$1"; }
+if [ -f "$E604/README.md" ] && [ -f "$E604/README.en.md" ] &&
+  [ "$(heading_levels "$E604/README.md")" = "$(heading_levels "$E604/README.en.md")" ] &&
+  [ -n "$(heading_levels "$E604/README.md")" ]; then ok; else
+  ng "root ADR 0604 I7: README.md and README.en.md of extensions/ have the same headings"
+fi
+sample_list() { awk '/^```/ { code = !code } !code && /^## / { n++ } n == 2' "$1"; }
+for readme in README.md README.en.md; do
+  missing=
+  for f in "$E604"/*.emet "$E604"/*.wasm; do
+    [ -e "$f" ] || continue
+    name=$(basename "$f")
+    sample_list "$E604/$readme" | grep -qF "\`$name\`" || missing="$missing $name"
+  done
+  if [ -f "$E604/README.md" ] && [ -z "$missing" ] && ls "$E604"/*.wasm >/dev/null 2>&1; then ok; else
+    ng "root ADR 0604 I7: the list of samples of extensions/$readme names every .emet and .wasm (missing:$missing)"
   fi
 done
 
