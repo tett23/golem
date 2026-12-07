@@ -329,7 +329,7 @@ stylePaths :: Table' Position -> [(Position, Text)]
 stylePaths top = maybe [] fontPaths (asTable =<< lookupValue "fonts" top)
   where
     fontPaths (MkTable roles) = concatMap rolePaths (Map.elems roles)
-    rolePaths (_, Table' _ fields) = maybe [] one (lookupValue "ja" fields) <> maybe [] one (lookupValue "latin" fields)
+    rolePaths (_, Table' _ fields) = concat [maybe [] one (lookupValue key fields) | key <- ["ja", "latin", "ipa"]]
     rolePaths _ = []
     one (Text' pos path) = [(pos, path)]
     one _ = []

@@ -26,8 +26,9 @@ import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, nub, nubBy)
+import Data.List (groupBy, mapAccumL, nub, nubBy, partition)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -83,13 +84,15 @@ import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.Fonts
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
+import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
+import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
-import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar)
 import Text.Printf (printf)
 
 {- | The PDFs of one layout (root ADR 0431): that for print, written when
@@ -768,7 +771,10 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
       uses = filter ((/= OutlinedGlyph) . guOutlineStatus) (concatMap (reverse . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn])))
-      used = Map.map toUnicodeOf (Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses])
+      drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses]
+      unicodeEntries = Map.map (Map.fromList . toUnicodeOf) drawnGlyphsByFont
+      -- Glyphs that carry no text are still drawn and belong in the subset (root ADR 0597).
+      used = Map.mapWithKey (\f gs -> Map.toList (Map.union (Map.findWithDefault Map.empty f unicodeEntries) (Map.fromList [(g, "") | (g, _, _) <- gs, g /= 0]))) drawnGlyphsByFont
       roleOf u =
         let look = guLook u
          in if maybe False (isLatin look . fst) (T.uncons (guText u)) then lkLatinFace look else lkFace look
@@ -776,7 +782,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       -- the glyphs of each page decided on its own capability before they are gathered (docs/adr ADR 0252, ADR 0256)
       glyphsOf pd = foldl' (\n u -> n + guGlyph u + T.length (guText u)) 0 (pdUses pd)
       -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
-      textEntries = Map.map Map.fromList used
+      textEntries = unicodeEntries
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
       finish fontsUsed =
         let programs = [case P.fontProgram f of P.TrueTypeProgram b -> b; P.CffProgram b -> b | f <- Map.elems fontsUsed]
@@ -972,7 +978,7 @@ featureWarnings inp fonts pages =
               ja = enabled look False
               la = enabled look True,
           not (null ja && null la),
-          let sides = [(guFace u, tags) | u <- run, Just (c, _) <- [T.uncons (guText u)], let tags = if lookClass look c == Western then la else ja, not (null tags)],
+          let sides = [(guFace u, tags) | u <- run, Just (c, _) <- [T.uncons (guText u)], let tags = if isLatinClass (lookClass look c) then la else ja, not (null tags)],
           tag <- nubOrd (concatMap snd sides),
           let faces = nubOrd [face | (face, tags) <- sides, tag `elem` tags],
           not (any (\face -> lfHasFeature fonts face tag) faces),
@@ -1162,7 +1168,42 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
               let corners = [let (u, z) = motion a d in (x + toSp size u, y + toSp size z) | a <- [l, r], d <- [b, top]]
               pure (padConcealRect (snd sb * 5) (boxAtPoints corners))
       code = lfCode fonts
-   in (segments classified, [(refOf ix tu, g, t, part, status) | (occ, (status, _)) <- classified, (ix, g, t, _, tu, _, _, part, _, _) <- occ])
+      {- an IPA run with its marks is one positioned group (root ADR 0597),
+      unless a concealment or an outline applies to it: those keep the
+      glyph-by-glyph path, so that no glyph escapes them -}
+      draws
+        | not v, T.any phonetic txt, not (deConcealment env), all ((== RegularGlyph) . fst . snd) classified, Just group <- phoneticGroup = Positioned.positionedMarks (\(P.FontRef k) -> code (k `div` 2)) (x0, y0) group
+        | otherwise = segments classified
+      phonetic c =
+        charClass c == Phonetic
+          || isTieBar c
+          || (c >= '\x0318' && c <= '\x033F' && c /= '\x0327' && c /= '\x0328')
+          || (c >= '\x1DC4' && c <= '\x1DC9')
+      phoneticGroup = do
+        let (bases, ornaments) = partition ((/= 0) . snd) (zip placed [a | (_, _, a, _, _, _, _, _, _, _, _) <- gs])
+            (base, attachments) = if null bases then splitAt 1 ornaments else (bases, ornaments)
+        b <- NonEmpty.nonEmpty (map glyphPlacement base)
+        ((face, _, _, _, _, _, _, _, _, _), _) <- listToMaybe base
+        let mid = lfEmBoxCentral fonts face
+            adv = sum [unSp (toSp size a + e) | (_, _, a, _, _, _, e, _, _, _, _) <- gs]
+            metrics = Positioned.PositionedMetrics (Sp (squeezed squeeze adv)) (toSp size (mid + 1 / 2)) (toSp size (mid - 1 / 2)) (groupInk (mapMaybe glyphInk placed))
+        pure (Positioned.PositionedGroup b (map glyphPlacement attachments) metrics (Just (Positioned.PositionedSource (0, T.length txt) txt)))
+      glyphPlacement ((ix, g, _, (sl, stroke), _, off, o, _, _, _), adv) =
+        let style = P.RunStyle (1000 + scale) False (if sl then syntheticSlant else 0) stroke
+         in Positioned.Placement (moved False o (off, 0)) (Positioned.PositionedRun (ref ix False) size style [Positioned.PositionedGlyph g (toSp size adv) (0, 0)])
+      glyphInk (ix, g, _, (sl, stroke), _, off, o, _, _, _) = do
+        (l, b, r, t) <- lfInkBox fonts ix g
+        let (x, y) = moved False o (off, 0)
+            slant = if sl then syntheticSlant else 0
+            sx u v' = toSp size (u * (1000 + fromIntegral scale) / 1000 + slant * v')
+            sy = toSp size
+            pad = Sp ((unSp stroke + 1) `div` 2)
+        pure (x + min (sx l b) (sx l t) - pad, y + sy b - pad, x + max (sx r b) (sx r t) + pad, y + sy t + pad)
+      groupInk [] = Nothing
+      groupInk (b : bs) =
+        let (x, y, r, t) = foldl' (\(l, d, h, u) (l', d', h', u') -> (min l l', min d d', max h h', max u u')) b bs
+         in Just (Rect x y (r - x) (t - y))
+   in (draws, [(refOf ix tu, g, t, part, status) | (occ, (status, _)) <- classified, (ix, g, t, _, tu, _, _, part, _, _) <- occ])
   where
     fonts = deFonts env
 

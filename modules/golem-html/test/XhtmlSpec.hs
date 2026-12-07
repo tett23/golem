@@ -57,6 +57,7 @@ cfg0 =
       hcNumberDefault = "kanji",
       hcSwatches = Map.empty,
       hcFonts = Map.empty,
+      hcIpaFonts = Map.empty,
       hcCharStyles = Map.empty,
       hcParaStyles = Map.empty,
       hcLocalStyles = Map.empty,
@@ -1301,7 +1302,7 @@ langTests =
     ]
 
 xhtmlTests :: TestTree
-xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests])
+xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, ipaFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests])
 
 -- | A book of the paragraph styles caption and sidenote, and body of the defaults.
 captionCfg :: HtmlParaStyle -> HtmlParaStyle -> HtmlConfig
@@ -1485,6 +1486,28 @@ genericFontTests =
     ]
   where
     withBody embed = cfg0 {hcFonts = Map.singleton "body" (Just "fonts/b.otf", Nothing), hcEmbedFonts = embed, hcGenericFamilies = Map.singleton "body" "sans-serif"}
+
+-- | IPA words in an element with the font of ipa (root ADR 0601).
+ipaFontTests :: TestTree
+ipaFontTests =
+  testGroup
+    "root ADR 0601"
+    [ testCase "root ADR 0601 I3: each IPA word is in an element of the class ipa, its text unchanged, Latin and Japanese text outside it" $
+        bodyA cfg0 (bookOf [para 0 [txt "発音ˈfoʊnətɪkを word tʃ."]])
+          @?= "<p>発音<span class=\"ipa\">ˈfoʊnətɪk</span>を word <span class=\"ipa\">tʃ.</span></p>\n",
+      testCase "root ADR 0601 I3: a combining mark stays in the IPA word of its base" $
+        bodyA cfg0 (bookOf [para 0 [txt "t̪ʰ"]]) @?= "<p><span class=\"ipa\">t̪ʰ</span></p>\n",
+      testCase "root ADR 0601 I3: a site that embeds the fonts sets .ipa in the ipa face of body, then its latin and ja faces" $ do
+        cssLines "@font-face" (withIpa True) @?= ["@font-face { font-family: \"golem-body-latin\"; src: url(\"fonts/l.otf\"); }", "@font-face { font-family: \"golem-body-ja\"; src: url(\"fonts/b.otf\"); }", "@font-face { font-family: \"golem-body-ipa\"; src: url(\"fonts/i.ttf\"); }"]
+        cssLines ".ipa {" (withIpa True) @?= [".ipa { font-family: \"golem-body-ipa\", \"golem-body-latin\", \"golem-body-ja\", sans-serif; }"]
+        [a | (a, _) <- siteAssets (renderXhtml (withIpa True) ft (bookOf [])), a == "fonts/i.ttf"] @?= ["fonts/i.ttf"],
+      testCase "root ADR 0601 I3, I5: without ipa, or without embedding, the style sheet has no rule for .ipa" $ do
+        cssLines ".ipa" (withIpa True) {hcIpaFonts = Map.empty} @?= []
+        cssLines ".ipa" (withIpa False) @?= []
+        cssLines "@font-face" (withIpa False) @?= []
+    ]
+  where
+    withIpa embed = cfg0 {hcFonts = Map.singleton "body" (Just "fonts/b.otf", Just "fonts/l.otf"), hcIpaFonts = Map.singleton "body" "fonts/i.ttf", hcEmbedFonts = embed, hcGenericFamilies = Map.singleton "body" "sans-serif"}
 
 -- | The license documents of the fonts a site embeds (root ADR 0433).
 fontLicenseTests :: TestTree

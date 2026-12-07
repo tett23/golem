@@ -33,19 +33,23 @@ data Face = Face
     faceInstance :: (Maybe Text, [(Text, Double)])
   }
 
+-- | The faces of a role; the ipa face has no policy of its own and the instance of the role (root ADR 0601).
 faces :: FontRole -> [(Text, Face)]
 faces fr =
   [ (side, Face path license policy (fontSideInstance (side == "latin") fr))
   | ((side, Just path, policy), license) <- zip (fontEmbeddingSides fr) [frJaLicense fr, frLatinLicense fr]
   ]
+    <> [("ipa", Face path (frIpaLicense fr) Nothing (frInstance fr, frAxes fr)) | Just path <- [frIpa fr]]
 
-setFaces :: Maybe Face -> Maybe Face -> FontRole -> FontRole
-setFaces ja latin fr =
+setFaces :: Maybe Face -> Maybe Face -> Maybe Face -> FontRole -> FontRole
+setFaces ja latin ipa fr =
   fr
     { frJa = facePath <$> ja,
       frLatin = facePath <$> latin,
+      frIpa = facePath <$> ipa,
       frJaLicense = ja >>= faceLicense,
       frLatinLicense = latin >>= faceLicense,
+      frIpaLicense = ipa >>= faceLicense,
       frJaInstanceOverride = faceInstance <$> ja,
       frLatinInstanceOverride = faceInstance <$> latin
     }
@@ -102,9 +106,11 @@ fontEmbeddingPlans files fid style used scoped needsBase targets
     selectRole target policyOf inventory availableLicenses arguments needsNormal role fr =
       let (ja, jaErrors, jaRoles) = select "ja"
           (latin, latinErrors, latinRoles) = select "latin"
+          -- the ipa face is kept or denied, never replaced in a scope (root ADR 0601)
+          (ipa, ipaErrors, _) = select "ipa"
           (unicode, unicodeErrors) = unzip (map selectOverride (frUnicodeFonts fr))
           override fr' = fr' {frUnicodeFonts = [u | Just u <- unicode]}
-       in (override (setFaces ja latin fr), jaErrors <> latinErrors <> concat unicodeErrors, Map.fromList (jaRoles <> latinRoles))
+       in (override (setFaces ja latin ipa fr), jaErrors <> latinErrors <> ipaErrors <> concat unicodeErrors, Map.fromList (jaRoles <> latinRoles))
       where
         select side = case lookup side (faces fr) of
           Nothing -> (Nothing, [], [])

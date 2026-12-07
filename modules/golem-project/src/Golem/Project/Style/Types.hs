@@ -429,7 +429,12 @@ data FontRole = FontRole
     frLatinEmbedding :: !(Maybe FontEmbedding),
     -- | A target can select a different role for either side (root ADR 0587).
     frJaInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
-    frLatinInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)]))
+    frLatinInstanceOverride :: !(Maybe (Maybe Text, [(Text, Double)])),
+    {- | ipa: the font of the IPA words, before latin and ja (root ADR 0601),
+    in the instance and the axes of the role -}
+    frIpa :: !(Maybe FilePath),
+    -- | ipa-license: the license document of the ipa font (root ADRs 0433 and 0601)
+    frIpaLicense :: !(Maybe FilePath)
   }
   deriving stock (Eq, Show)
 
@@ -2507,6 +2512,8 @@ instance FromValue FontRole where
         <*> optKey "latin-embedding"
         <*> pure Nothing
         <*> pure Nothing
+        <*> (fmap T.unpack <$> optKey "ipa")
+        <*> (fmap T.unpack <$> optKey "ipa-license")
     where
       displayName = \case
         Text' _ name | validFontDisplayName name -> pure name

@@ -283,6 +283,24 @@ pdfScreenTests =
           assertBool (show (map diagCode (brDiagnostics r))) (DiagnosticCode "G08002" `elem` map diagCode (filter isError (brDiagnostics r)))
           exists <- doesDirectoryExist (tmp </> "build/pdf-screen")
           exists @?= False,
+      testCase "root ADR 0597 I1, A1: the PDF for the screen draws the IPA bases, marks and ties as the PDF for print does" $ do
+        andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+        let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/andika.ttf\"\n"
+            -- glyphs Andika 7.000 shapes for U+032A, U+0329, U+0330, U+0308 (of ḁ̈) and the ties U+0361 and U+035C
+            marks = [2712, 2663, 2553, 2623, 2495, 2524]
+        o <- buildOut "" style "t̪ n̩ ã̰ ḁ̈ t͡ʃ t͜s kʰ\n" [("fonts/andika.ttf", andika)] (\opts -> opts {optTargets = Just both, optFonts = realProvider})
+        pdf <- printOf o
+        screen <- screenOf o
+        printed <- pageGlyphs pdf
+        shown <- pageGlyphs screen
+        shown @?= printed
+        let drawn = map snd (concat shown)
+        assertBool ("the marks among " <> show drawn) (all (`elem` drawn) marks)
+        -- the subset embedded in the PDF for the screen has the outlines of the marks
+        streams <- inflateAll screen
+        case [f | f <- streams, BS.take 4 f == "\0\1\0\0"] of
+          [embedded] -> mapM_ (\g -> assertBool ("embedded glyph " <> show g) (trueTypeGlyphPresent embedded g)) marks
+          subsets -> assertFailure ("expected one TrueType subset, found " <> show (length subsets)),
       testGroup "root ADR 0445: the colours of the figures of the PDF for the screen" figureTests
     ]
   where
