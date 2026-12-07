@@ -326,7 +326,7 @@ defaultComposeEnv fs =
     }
   where
     defaultAdvance c
-      | charClass c == Western = if isSpace c then 1 / 4 else 1 / 2
+      | isLatinClass (charClass c) = if isSpace c then 1 / 4 else 1 / 2
       | otherwise = 1
 
 {- | Variation selectors (U+FE00–U+FE0F) and ideographic variation
@@ -879,9 +879,11 @@ edgeOf fromEnd env inl = case inl of
       let bases = [T.head u | u <- clusters (T.filter (/= softHyphen) t)]
        in listToMaybe [latinWordChar lk c | c <- ordered bases, not (isNothing (lkLang lk) && isJoinerCharacter c)]
 
--- | Whether a character of a look is one of a Latin word, outside a span by its own class.
+{- | Whether a character of a look is one of a Latin word, outside a span by
+its own class: an IPA word is one too (root ADR 0601).
+-}
 latinWordChar :: Look -> Char -> Bool
-latinWordChar lk c = lookClass lk c == Western && not (isSpace c)
+latinWordChar lk c = isLatinClass (lookClass lk c) && not (isSpace c)
 
 -- a new leaf for the content after an element
 freshLeaf :: LeafState -> (LeafState, InlineNode)
@@ -1912,7 +1914,7 @@ kernPairs env = \case
     single c = case T.unpack (baseText (bcText c)) of
       [ch]
         | boxKind c `elem` [KindText, KindKenten],
-          lookClass (bcLook c) ch `notElem` [Western, Opening, Closing, FullStop, Comma, MiddleDot, Inseparable] ->
+          lookClass (bcLook c) ch `notElem` [Western, Phonetic, Opening, Closing, FullStop, Comma, MiddleDot, Inseparable] ->
             Just ch
       _ -> Nothing
 
@@ -2140,7 +2142,7 @@ itemsFor env lead prev p next = case p of
         -- kenten on characters other than punctuation and separators (golem-driver ADR 0019)
         tag
           | isJust (lkKenten lk) && takesKenten c = KindKenten
-          | ceVertical env && cls == Western, not explicitCid = KindRotated
+          | ceVertical env && isLatinClass cls, not explicitCid = KindRotated
           | pre + post > 0 = KindPunctuation
           | otherwise = KindText
         explicitCid = case lkInlineGlyph lk of Just CidRequest {} -> True; _ -> False
@@ -2314,7 +2316,7 @@ markLayout env lk parts ps pe =
       advanceOf u = case T.unpack u of
         [c] -> advance env lk c
         _ -> L.zwToSp m (ceWordAdvance env lk u)
-      latin u = maybe False ((== Western) . lookClass lk . fst) (T.uncons u)
+      latin u = maybe False (isLatinClass . lookClass lk . fst) (T.uncons u)
       chars = sum [k | (_, _, _, k) <- units]
       -- each unit after the one before it and the tracking of that one's characters
       starts = scanl (\o (_, _, u, k) -> o + u + tr * fromIntegral k) ps units
@@ -2428,7 +2430,7 @@ codeItems env lk run padStart padEnd =
   | let lastIx = length segs - 1,
     -- the index of the first character of each part in the run (docs/adr ADR 0195)
     (i, k, seg) <- zip3 [0 :: Int ..] (scanl (\n x -> n + T.length x) 0 segs) segs,
-    let latin = maybe False ((== Western) . lookClass lk . fst) (T.uncons seg)
+    let latin = maybe False (isLatinClass . lookClass lk . fst) (T.uncons seg)
         emoji = isEmojiCluster seg && usesUnicodeFont (Just env) lk seg
         (tag, w)
           | emoji && ceVertical env = (KindUpright, lkSize lk)
@@ -2452,9 +2454,9 @@ codeItems env lk run padStart padEnd =
     tracking (golem-layout ADR 0034, C7); the Latin parts take one for
     each character -}
     trackedChars seg = if isCodeJapanese seg then 1 else T.length seg
-    sameSide a b = isExtending b || (lookClass lk a == Western) == (lookClass lk b == Western)
+    sameSide a b = isExtending b || isLatinClass (lookClass lk a) == isLatinClass (lookClass lk b)
     -- a run of Japanese characters of code, not of a URL (golem-layout ADR 0034)
-    isCodeJapanese seg = lkCode lk && not (lkUrl lk) && maybe False ((/= Western) . lookClass lk . fst) (T.uncons seg)
+    isCodeJapanese seg = lkCode lk && not (lkUrl lk) && maybe False (not . isLatinClass . lookClass lk . fst) (T.uncons seg)
     slashParts = if lkUrl lk then urlParts else codeParts
     {- code breaks after each slash (golem-driver ADR 0017), after the runs
     of low lines of the run but its first and its last (golem-layout ADR
@@ -2610,8 +2612,10 @@ wordItems env lk lead word shys joinedShys =
       withShy = not (IntSet.null shyElements)
       breakAfter = [softPen | maybe False wsBreakAfter joinedShys]
       withShys o part = if IntSet.member o shyElements then (softPen, splitAtCuts cuts o part) else (innerPen, if lowLined then splitAtCuts (lowLineCuts word) o part else pieces part)
+      -- an IPA word is not broken nor hyphenated (root ADR 0601)
+      ipa = T.any ((== Phonetic) . lookClass lk) word
       elements
-        | isJust (lkLink lk) = [(innerPen, [word])]
+        | isJust (lkLink lk) || ipa = [(innerPen, [word])]
         | withShy && explicitP >= infPenalty = [(softPen, splitAtCuts cuts 0 word)]
         | withShy = [withShys o part | (o, part) <- wordElements word]
         | lowLined = [(lowLinePen, splitAtCuts (lowLineCuts word) o part) | (o, part) <- offsetsOf hyphenParts]
@@ -2809,8 +2813,8 @@ not both digits.
 -}
 stopBreaksBetween :: Look -> Char -> Char -> Bool
 stopBreaksBetween lk x y =
-  lookClass lk x == Western
-    && lookClass lk y == Western
+  isLatinClass (lookClass lk x)
+    && isLatinClass (lookClass lk y)
     && all (\c -> c /= '/' && c /= '_') [x, y]
     && not (isDigit x && isDigit y)
     && not (isCodeStop y)
@@ -3053,7 +3057,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
        in not (T.null stops) && case (T.unsnoc body, T.uncons (baseOf c)) of
             (Just (_, x), Just (y, _)) -> stopBreaksBetween (bcLook p) x y
             _ -> False
-    japaneseAt a b = maybe False (/= Western) a || maybe False (/= Western) b
+    japaneseAt a b = maybe False (not . isLatinClass) a || maybe False (not . isLatinClass) b
     {- a break inside code other than at a space: in code, as wide as the
     wrap mark of the box before it, which the line ends with when it
     breaks there (golem-layout ADR 0034) -}
@@ -3158,7 +3162,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
       | a == Closing || b == Opening = BracketsGlue
       | a == Comma = CommaGlue
       | a == FullStop = FullStopGlue
-      | (a == Western) /= (b == Western) = JapaneseWesternGlue
+      | isLatinClass a /= isLatinClass b = JapaneseWesternGlue
       | otherwise = BetweenCharactersGlue
     between p c next =
       let pc = lastClass p
@@ -3171,7 +3175,7 @@ normalize env codeSpaces = go (0 :: Int) AtStart True
             maybe False (lineStartProhibited strict) ck
               || maybe False lineEndProhibited pk
               || inseparable
-              || (pc == Just Western && cc == Just Western && bcExpandable p && bcExpandable c)
+              || (maybe False isLatinClass pc && maybe False isLatinClass cc && bcExpandable p && bcExpandable c)
           noAkiHere = latinDual p (lastChar p) || latinDual c (firstChar c)
           {- the pairs of JLReq 3.1.10 (golem-layout ADR 0049): two Arabic
           digits in horizontal writing, a prefixed abbreviation and a

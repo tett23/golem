@@ -9,7 +9,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.Either (isRight)
 #endif
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.List (isSuffixOf, nub, sort, sortOn, zip4)
+import Data.List (group, isSuffixOf, nub, sort, sortOn, zip4)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T
@@ -2510,6 +2510,29 @@ ligatureTests =
       extractedText (toUnicodeEntries streams) content @?= "xy"
   ]
 
+-- | Andika, Source Sans Pro and Source Han Sans as fonts/andika.ttf, fonts/sans.otf and fonts/hans.otf (root ADR 0601).
+ipaFaces :: IO [(FilePath, BS.ByteString)]
+ipaFaces = do
+  andika <- BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf"
+  sans <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+  hans <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
+  pure [("fonts/andika.ttf", andika), ("fonts/sans.otf", sans), ("fonts/hans.otf", hans)]
+
+{- | The families of the fonts a one-paragraph PDF draws glyphs in, sorted,
+and the runs of its glyphs in the order drawn, each its family and its
+number of glyphs (root ADR 0601).
+-}
+ipaFontsDrawn :: BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> IO ([String], [(String, Int)])
+ipaFontsDrawn style source files = do
+  pdf <- miniPdf realProvider False style source files
+  resources <- fontResources pdf
+  content <- BS.concat <$> inflateAll pdf
+  let family f = case [n | (r, dict, _) <- resources, r == f, n <- ["Andika", "SourceSansPro", "SourceHanSans"], BC.pack n `BS.isInfixOf` dict] of
+        n : _ -> n
+        [] -> BC.unpack f
+      drawn = map (family . dFont) (drawnGlyphs content)
+  pure (sort (nub drawn), [(n, length g) | g@(n : _) <- group drawn])
+
 {- | Combining characters (golem-driver ADR 0036): Source Serif of The
 Tempest fixture as the Latin face of the body, Noto Serif JP of the 蟹工船
 fixture as the Japanese face.
@@ -2553,6 +2576,23 @@ combiningTests =
       direct <- miniPdf realProvider False style (phonetics <> "\n") files >>= inspect
       fromEmet <- miniPdf realProvider False style "@import fn/ipa.emet * as x\n\n[x.ipa t_d]\n" files >>= inspect
       fromEmet @?= direct,
+    testCase "root ADR 0601 I3: every glyph of an IPA word is drawn in the ipa face, a Latin word beside it in the latin face" $ do
+      faces <- ipaFaces
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/hans.otf\"\nlatin = \"fonts/sans.otf\"\nipa = \"fonts/andika.ttf\"\n"
+      (alone, _) <- ipaFontsDrawn style "ˈfoʊnətɪk\n" faces
+      alone @?= ["Andika"]
+      (both, perWord) <- ipaFontsDrawn style "word ˈfoʊnətɪk\n" faces
+      (both, perWord) @?= (["Andika", "SourceSansPro"], [("SourceSansPro", 4), ("Andika", 9)]),
+    testCase "root ADR 0601 I3: without ipa, an IPA word is drawn in the latin face" $ do
+      faces <- ipaFaces
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/hans.otf\"\nlatin = \"fonts/andika.ttf\"\n"
+      (drawn, _) <- ipaFontsDrawn style "ʃ\n" faces
+      drawn @?= ["Andika"],
+    testCase "root ADR 0601 I3: without ipa and latin, an IPA word is drawn in the ja face" $ do
+      faces <- ipaFaces
+      let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/andika.ttf\"\n"
+      (drawn, _) <- ipaFontsDrawn style "ʃ\n" faces
+      drawn @?= ["Andika"],
     testCase "PDF: cafe◌́ is drawn in the Latin face only" $ do
       pdf <- combiningPdf "cafe\x301\n"
       resources <- fontResources pdf

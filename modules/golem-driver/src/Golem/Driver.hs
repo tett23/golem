@@ -558,6 +558,7 @@ buildCore approval inMemory opts0 = do
             fr
               { frJa = mfilter present (frJa fr),
                 frLatin = mfilter present (frLatin fr),
+                frIpa = mfilter present (frIpa fr),
                 frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
               }
       let declared = manifestTargets (projectManifest project)
@@ -1078,7 +1079,7 @@ styleFilePaths :: Style -> [FilePath]
 styleFilePaths style = nub (map snd (fontFiles style) <> unicodeFonts <> licenses <> maybe [] pure (stIntent style))
   where
     unicodeFonts = [ufFont rule | fr <- Map.elems (stFonts style), rule <- frUnicodeFonts fr]
-    licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr]]
+    licenses = [l | fr <- Map.elems (stFonts style), Just l <- [frJaLicense fr, frLatinLicense fr, frIpaLicense fr]]
 
 {- | The files HTML and EPUB copy to fonts/ when they embed the fonts (root
 ADR 0433): each font that is not @missing@, then the license document of
@@ -1167,7 +1168,7 @@ pdfFontPaths :: Style -> [LocalStyles] -> [FilePath]
 pdfFontPaths style locals =
   [ p
   | (_, fr) <- pdfFontRoles style locals,
-    p <- catMaybes [frJa fr, frLatin fr] <> map ufFont (frUnicodeFonts fr)
+    p <- catMaybes [frJa fr, frLatin fr, frIpa fr] <> map ufFont (frUnicodeFonts fr)
   ]
 
 {- | G07002 (golem-pdf ADR 0004): Japanese crop marks need bleed, because the
@@ -1357,7 +1358,7 @@ webConfig opts e fid missing book bib embed = do
   pure $ (htmlConfig (optProfile opts == Dev) embed e book missing bib (axes embed)) {hcInlineGlyphSupport = glyphs}
   where
     present = mfilter (`Map.notMember` missing)
-    roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
+    roles = [(name, fr {frJa = present (frJa fr), frLatin = present (frLatin fr), frIpa = present (frIpa fr)}) | (name, fr) <- Map.toAscList (stFonts (evStyle e))]
     (scopes, _, _) = bookFontControls book
 
 webAxisResolver :: BuildOptions -> FileId -> [(Text, FontRole)] -> Book -> Bool -> IO (Bool -> Maybe HtmlAxisResolver)
@@ -1418,6 +1419,7 @@ htmlConfig dev embed e book missing bib resolver =
       hcSwatches = Map.map (\(Swatch c) -> c) (stSwatches style),
       -- missing fonts are left out of the site (golem-project ADR 0004)
       hcFonts = Map.map (\fr -> (present (frJa fr), present (frLatin fr))) (stFonts style),
+      hcIpaFonts = Map.mapMaybe (present . frIpa) (stFonts style),
       hcFontRoleFeatures = Map.map (map (\f -> (ftTag f, ftValue f)) . frFeatures) (stFonts style),
       hcInlineFontAxes = resolver,
       hcInlineGlyphSupport = Nothing,

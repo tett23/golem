@@ -49,10 +49,11 @@ import Golem.Syntax
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Fonts
+import Golem.Unicode.CharClass (isLatinClass)
 
 -- | Whether a character is Latin in a look: of the language of its span (docs/adr ADR 0187).
 isLatin :: Look -> Char -> Bool
-isLatin look = (== Western) . lookClass look
+isLatin look = isLatinClass . lookClass look
 
 noIndent :: Indent
 noIndent = Indent 0 0 0 ParaLeftJustified

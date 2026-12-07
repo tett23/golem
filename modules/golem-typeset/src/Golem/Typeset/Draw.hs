@@ -90,7 +90,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
-import Golem.Unicode.CharClass (isPhoneticLetter)
+import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar)
 import Text.Printf (printf)
@@ -978,7 +978,7 @@ featureWarnings inp fonts pages =
               ja = enabled look False
               la = enabled look True,
           not (null ja && null la),
-          let sides = [(guFace u, tags) | u <- run, Just (c, _) <- [T.uncons (guText u)], let tags = if lookClass look c == Western then la else ja, not (null tags)],
+          let sides = [(guFace u, tags) | u <- run, Just (c, _) <- [T.uncons (guText u)], let tags = if isLatinClass (lookClass look c) then la else ja, not (null tags)],
           tag <- nubOrd (concatMap snd sides),
           let faces = nubOrd [face | (face, tags) <- sides, tag `elem` tags],
           not (any (\face -> lfHasFeature fonts face tag) faces),
@@ -1175,7 +1175,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         | not v, T.any phonetic txt, not (deConcealment env), all ((== RegularGlyph) . fst . snd) classified, Just group <- phoneticGroup = Positioned.positionedMarks (\(P.FontRef k) -> code (k `div` 2)) (x0, y0) group
         | otherwise = segments classified
       phonetic c =
-        isPhoneticLetter c
+        charClass c == Phonetic
           || isTieBar c
           || (c >= '\x0318' && c <= '\x033F' && c /= '\x0327' && c /= '\x0328')
           || (c >= '\x1DC4' && c <= '\x1DC9')

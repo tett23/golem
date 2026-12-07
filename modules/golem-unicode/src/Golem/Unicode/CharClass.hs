@@ -16,12 +16,14 @@ module Golem.Unicode.CharClass
     dualJapaneseClass,
     spanIsJapanese,
     isExtending,
-    isPhoneticLetter,
+    isLatinClass,
+    ipaWords,
     clusters,
   )
 where
 
 import Data.Char (GeneralCategory (..), generalCategory, isAscii, isDigit, isSpace, ord)
+import Data.List (mapAccumL)
 import Data.IntSet qualified as IntSet
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -43,6 +45,7 @@ data CharClass
   | Kana -- cl-15, cl-16
   | Ideograph -- cl-19 and other full-width characters
   | Western -- cl-27
+  | Phonetic -- IPA, neither Japanese nor Western (root ADR 0601)
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 {- | The classes as tables (docs/adr/0250): each list is made a set once,
@@ -83,15 +86,45 @@ charClass c
   | inSet smallKana c = SmallKana
   | c == '\x3000' = IdeographicSpace
   | (c >= '\x3041' && c <= '\x309F') || (c >= '\x30A0' && c <= '\x30FF') = Kana
-  | isAscii c || (c >= '\x00A0' && c <= '\x024F') || isPhoneticLetter c || (c >= '\x0370' && c <= '\x04FF') = Western
+  | isPhoneticCharacter c = Phonetic
+  | isAscii c || (c >= '\x00A0' && c <= '\x024F') || (c >= '\x0370' && c <= '\x04FF') = Western
   | otherwise = Ideograph
 
--- | IPA Extensions, spacing modifier letters and the five Chao tone letters.
-isPhoneticLetter :: Char -> Bool
-isPhoneticLetter c =
+{- | The characters of 'Phonetic' (root ADR 0601): IPA Extensions, the
+modifier letters of Spacing Modifier Letters, the five Chao tone letters,
+and the letters of Phonetic Extensions and its supplement.
+-}
+isPhoneticCharacter :: Char -> Bool
+isPhoneticCharacter c =
   (c >= '\x0250' && c <= '\x02AF')
     || (c >= '\x02B0' && c <= '\x02FF' && generalCategory c == ModifierLetter)
     || (c >= '\x02E5' && c <= '\x02E9')
+    || (c >= '\x1D00' && c <= '\x1DBF' && generalCategory c `elem` [UppercaseLetter, LowercaseLetter, TitlecaseLetter, ModifierLetter, OtherLetter])
+
+{- | Whether a class is set as Latin text (root ADR 0601): 'Western', and
+'Phonetic', which takes the line breaks, the spaces beside Japanese and
+the turn in vertical text of Latin text, though not its fonts and its
+hyphenation.
+-}
+isLatinClass :: CharClass -> Bool
+isLatinClass c = c == Western || c == Phonetic
+
+{- | A text in its IPA words and the text between them (root ADR 0601), in
+order, True for an IPA word: a run of characters of a Latin class (by the
+class given) without a space that has a 'Phonetic' character in it. A
+combining character is of the run of the character before it.
+-}
+ipaWords :: (Char -> CharClass) -> Text -> [(Bool, Text)]
+ipaWords cls t = merge [(inWord && T.any ((== Phonetic) . cls) run, run) | (inWord, run) <- runs]
+  where
+    wordChar c = isLatinClass (cls c) && not (isSpace c)
+    keyed = snd (mapAccumL (\prev c -> let k = if isExtending c then prev else wordChar c in (k, (k, c))) False (T.unpack t))
+    runs = [(k, T.pack (map snd g)) | g@((k, _) : _) <- groupOn keyed]
+    groupOn [] = []
+    groupOn (x : xs) = let (same, rest) = span ((== fst x) . fst) xs in (x : same) : groupOn rest
+    merge ((False, a) : (False, b) : rest) = merge ((False, a <> b) : rest)
+    merge (x : rest) = x : merge rest
+    merge [] = []
 
 {- | The characters of both scripts (docs/adr ADR 0187): Japanese and
 Latin text both use them, so the character alone does not tell which it

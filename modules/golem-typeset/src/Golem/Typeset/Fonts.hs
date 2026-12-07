@@ -91,7 +91,7 @@ import Golem.Project.Style.Resolve (charSizeSource, charStyleBackground)
 import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (..), FontEmbeddingSelection (..), FontRole (..), HeadingStyle (..), Kerning (..), ParaStyleDef (..), PathDef, PunctuationWidth (..), Style (..), charStyle, decorationStyle, defaultStyle, dimToSp, isCodeCharStyle, isUrlCharStyle, paraStyle)
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
-import Golem.Unicode.CharClass (isDualCharacter, spanIsJapanese)
+import Golem.Unicode.CharClass (isDualCharacter, isLatinClass, spanIsJapanese)
 
 {- | How a text is shaped (docs/adr/0020): the font role (golem-driver ADR
 0003; a role that is not loaded is the body role), the direction, and
@@ -829,11 +829,11 @@ lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
 shapingWith allowed roleFeatures vertical lk c
   | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped (effectiveRole role latinCharacter) vertical [] latinSpan
-  | lookClass lk c == Western = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
+  | isLatinClass (lookClass lk c) = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
   | otherwise = scoped jaFace vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
     effectiveRole role side = fromMaybe role (lkEmbeddingScope lk >>= Map.lookup (role, side))
-    latinCharacter = lookClass lk c == Western || (latinSpan && isDualCharacter c)
+    latinCharacter = isLatinClass (lookClass lk c) || (latinSpan && isDualCharacter c)
     jaFace = effectiveRole (lkFace lk) latinCharacter
     latinFace = effectiveRole (lkLatinFace lk) True
     scoped role dir features dual
