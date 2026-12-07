@@ -1,6 +1,6 @@
 # ADR 0605: IPA の文字列の取り出しを PDFKit には求めない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
