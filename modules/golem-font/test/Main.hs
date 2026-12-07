@@ -149,7 +149,27 @@ tests race han sans serif noto =
             svg <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/samples-picosvg.ttf" >>= loadFont >>= either (assertFailure . show) pure
             -- glyph 26 is the SVG ligature of simple_linear; glyph 2 is a plain a
             glyphOutline svg 26 @?= OutlineUnconvertible ColorGlyph
+            glyphLayerOutline svg 26 @?= OutlinePath []
             glyphOutline svg 2 @?= OutlinePath [],
+          testCase "root ADR 0596 I1, I2: the paint of a COLR glyph is its layers in order, at the coordinates of the face" $ do
+            colr <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            fontHasColour colr >>= (@?= True)
+            fontHasColour sans >>= (@?= False)
+            let glyphOf t = case shapeUnits colr (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+                fills = \case
+                  GlyphPaint ColrV0 cs -> [(r, g, b) | c <- cs, PaletteColour r g b _ <- [colourOf c]]
+                  other -> error (show other)
+                colourOf = \case
+                  FillSolid c -> c
+                  FillGlyph _ c -> c
+                  _ -> ForegroundColour 0
+            take 3 (fills (glyphPaint colr (glyphOf "\xF0E00"))) @?= [(255, 0, 0), (255, 165, 0), (255, 255, 0)]
+            case glyphPaint colr (glyphOf "\xF0200") of
+              GlyphPaint ColrV1 cs -> assertBool (show cs) (not (null [() | FillSweep {} <- cs]))
+              other -> assertFailure (show other)
+            glyphPaint colr (glyphOf "\xFE003") @?= NoGlyphPaint,
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

@@ -2354,6 +2354,108 @@ hexInt b = case readHex (BC.unpack b) of
 it: each glyph by the ToUnicode entries, a marked span by its replacement
 (ASCII literals only).
 -}
+-- | The colour fonts of the fixtures, the match of unicode-fonts that selects one, and a glyph of it (root ADR 0598).
+colourSamples :: [(FilePath, T.Text, T.Text)]
+colourSamples =
+  [ ("test_glyphs-glyf_colr_1.ttf", "U+F0000..U+F1FFF", "\xF0E00"),
+    ("NotoColorEmojiCOLRv1-subset.ttf", "emoji", "\x1F600")
+  ]
+
+-- | A PDF with the COLR test glyphs for the private use characters from U+F0000 (root ADR 0596).
+testGlyphsPdf :: BS.ByteString -> T.Text -> IO (BuildResult, ColourPdf)
+testGlyphsPdf style source = do
+  noto <- notoBytes
+  colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+  colourPdf (style <> colourStyle "U+F0000..U+F1FFF") [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)] source
+
+-- | The colours of the sRGB fills of a content stream, in order, from 0 to 255.
+fillColours :: BS.ByteString -> [(Int, Int, Int)]
+fillColours content =
+  [ (byte r, byte g, byte b)
+  | l <- BC.lines content,
+    "/GolemSRGB cs " `BS.isPrefixOf` l,
+    r : g : b : _ <- [drop 2 (BC.words l)]
+  ]
+  where
+    byte w = round (read (BC.unpack (if "." `BS.isPrefixOf` w then "0" <> w else w)) * 255 :: Double) :: Int
+
+-- | The widths of the image XObjects of a PDF that are not soft masks.
+imageWidths :: BS.ByteString -> [Int]
+imageWidths pdf =
+  [ w
+  | object <- splitOn "endobj" pdf,
+    let header = fst (BS.breakSubstring "stream" object),
+    "/Subtype /Image" `BS.isInfixOf` header,
+    not ("/DeviceGray" `BS.isInfixOf` header),
+    Just w <- [widthOf header]
+  ]
+  where
+    widthOf d = case BS.breakSubstring "/Width " d of
+      (_, rest) | not (BS.null rest) -> fst <$> BC.readInt (BS.drop 7 rest)
+      _ -> Nothing
+    splitOn pat b = case BS.breakSubstring pat b of
+      (x, rest) | BS.null rest -> [x]
+      (x, rest) -> x : splitOn pat (BS.drop (BS.length pat) rest)
+
+imageCount :: ColourPdf -> Int
+imageCount = length . imageWidths . cpRaw
+
+-- | The number of images a content stream draws.
+imagesDrawn :: BS.ByteString -> Int
+imagesDrawn content = length (filter (" Do Q" `BS.isSuffixOf`) (BC.lines content))
+
+-- | A body font of Noto Serif JP and a colour font for the characters of a match.
+colourStyle :: T.Text -> BS.ByteString
+colourStyle match = "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['" <> TE.encodeUtf8 match <> "'], font = 'fonts/colour.ttf'}]\n"
+
+-- | A PDF written by a build: its bytes and its inflated streams.
+data ColourPdf = ColourPdf {cpRaw :: BS.ByteString, cpStreams :: [BS.ByteString]}
+  deriving stock (Eq, Show)
+
+-- | A PDF of a source with fonts, and its build result; no PDF is empty.
+colourPdf :: BS.ByteString -> [(FilePath, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
+colourPdf = colourPdfFor TargetPdf
+
+colourPdfFor :: Target -> BS.ByteString -> [(FilePath, BS.ByteString)] -> T.Text -> IO (BuildResult, ColourPdf)
+colourPdfFor target style files source = withSystemTempDirectory "golem-colour" $ \tmp -> do
+  writeProject tmp (miniManifest <> "\n[targets.pdf-screen]\n") style source files
+  r <- build (defaultOptions tmp) {optTargets = Just [target]}
+  case filter (".pdf" `isSuffixOf`) (brWritten r) of
+    [path] -> do
+      raw <- BS.readFile path
+      (r,) . ColourPdf raw <$> inflateAll raw
+    _ -> pure (r, ColourPdf BS.empty [])
+
+-- | The glyphs drawn as text of the fonts, not of the text layer of an outline or a colour glyph.
+textGlyphs :: BS.ByteString -> [Drawn]
+textGlyphs = filter (("/F" `BS.isPrefixOf`) . dFont) . drawnGlyphs . BC.unlines . dropCarrier . BC.lines
+  where
+    -- the text objects of the carrier font of the text layer (root ADR 0588)
+    dropCarrier ls = case break ("BT /Outline" `BS.isPrefixOf`) ls of
+      (before, []) -> before
+      (before, _ : rest) -> before <> dropCarrier (drop 1 (dropWhile (/= "ET") rest))
+
+-- | The content streams of the pages: those that show text.
+pageContent :: ColourPdf -> BS.ByteString
+pageContent pdf = BS.concat [s | s <- cpStreams pdf, " Tf" `BS.isInfixOf` s]
+
+-- | The ToUnicode entries of a PDF.
+unicodeOf :: ColourPdf -> Map.Map Int T.Text
+unicodeOf = toUnicodeEntries . cpStreams
+
+onlyCode :: T.Text -> BuildResult -> [Diagnostic]
+onlyCode code = filter ((== DiagnosticCode code) . diagCode) . brDiagnostics
+
+-- | A copy of a font with the OS/2 fsType set.
+withFsType :: Int -> BS.ByteString -> BS.ByteString
+withFsType v font =
+  let word16 i = fromIntegral (BS.index font i) * 256 + fromIntegral (BS.index font (i + 1)) :: Int
+      word32 i = word16 i * 65536 + word16 (i + 2)
+      records = [(BS.take 4 (BS.drop r font), word32 (r + 8)) | k <- [0 .. word16 4 - 1], let r = 12 + 16 * k]
+   in case lookup "OS/2" records of
+        Just off -> BS.take (off + 8) font <> BS.pack [fromIntegral (v `div` 256), fromIntegral v] <> BS.drop (off + 10) font
+        Nothing -> font
+
 extractedText :: Map.Map Int T.Text -> BS.ByteString -> T.Text
 extractedText tu content = go (BC.lines content)
   where
@@ -2473,6 +2575,120 @@ ligatureTests =
             without <- build (options (OutlineUnconvertible ColorGlyph))
             (only "G08128" without, only "G08126" without) @?= ([], [])
           _ -> assertFailure (show (written, brDiagnostics result)),
+    testCase "root ADR 0598 I1, I2, A1, root ADR 0600 I1, I2: a colour glyph in an outline is drawn as without it, the other glyphs as paths" $ do
+      noto <- notoBytes
+      forM_ colourSamples $ \(file, match, glyph) -> do
+        colour <- BS.readFile ("test/fixtures/colour-fonts/" <> file)
+        -- the PDF for the screen draws the same as without the command, too (A1)
+        let files = [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)]
+        (_, screenPlain) <- colourPdfFor TargetPdfScreen (horizontalStyle <> colourStyle match) files ("外" <> glyph <> "\n")
+        (screenR, screenOutlined) <- colourPdfFor TargetPdfScreen (horizontalStyle <> colourStyle match) files ("[outline: 外" <> glyph <> "]\n")
+        extractedText (unicodeOf screenOutlined) (pageContent screenOutlined) @?= extractedText (unicodeOf screenPlain) (pageContent screenPlain)
+        -- the warning is at the outline command
+        map (spanStart . diagSpan) (onlyCode "G08128" screenR) @?= [0]
+        let style = horizontalStyle <> colourStyle match
+            others = textGlyphs
+        (plainR, plain) <- colourPdf style files (glyph <> "\n")
+        (outlinedR, outlined) <- colourPdf style files ("[outline: " <> glyph <> "]\n")
+        pageContent outlined @?= pageContent plain
+        (map diagSeverity (onlyCode "G08128" outlinedR), onlyCode "G08128" plainR, onlyCode "G08126" outlinedR) @?= ([Warning], [], [])
+        (mixedPlainR, mixedPlain) <- colourPdf style files ("外" <> glyph <> "\n")
+        (mixedR, mixed) <- colourPdf style files ("[outline: 外" <> glyph <> "]\n")
+        (map diagSeverity (onlyCode "G08128" mixedR), onlyCode "G08128" mixedPlainR) @?= ([Warning], [])
+        extractedText (unicodeOf mixed) (pageContent mixed) @?= "外" <> glyph
+        extractedText (unicodeOf mixedPlain) (pageContent mixedPlain) @?= "外" <> glyph
+        -- 外 is a path beside the colour glyph, which keeps its drawing
+        length (others (pageContent mixed)) @?= length (others (pageContent mixedPlain)) - 1
+        assertBool "外 is painted with a curve" (" c\n" `BS.isInfixOf` pageContent mixed),
+    testCase "root ADR 0598 I3: a colour glyph kept in an outline has the licence check of a glyph without it" $ do
+      noto <- notoBytes
+      colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+      let style = horizontalStyle <> colourStyle "U+F0000..U+F1FFF"
+          files = [("fonts/body.otf", noto), ("fonts/colour.ttf", withFsType 0x0002 colour)]
+          errorsOf source = do
+            (r, pdf) <- colourPdf style files source
+            pure (map diagCode (filter isError (brDiagnostics r)), cpRaw pdf)
+      plain <- errorsOf "\xF0E00\n"
+      outlined <- errorsOf "[outline: \xF0E00]\n"
+      assertBool (show (fst plain)) (not (null (fst plain)) && BS.null (snd plain))
+      outlined @?= plain,
+    testCase "root ADR 0596 I1, I2, I3: a COLR v0 glyph is drawn in its layers' order and colours, its text once" $ do
+      (r, pdf) <- testGlyphsPdf horizontalStyle "\xF0E00\n"
+      filter isError (brDiagnostics r) @?= []
+      fillColours (pageContent pdf) @?= [(255, 0, 0), (255, 165, 0), (255, 255, 0), (0, 128, 0), (0, 0, 255), (75, 0, 130), (238, 130, 238), (0, 0, 0)]
+      imageCount pdf @?= 0
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= "\xF0E00"
+      -- the colour font draws no text, so it is not embedded
+      textGlyphs (pageContent pdf) @?= []
+      assertBool "the colour font is not embedded" (not ("COLRv1StaticTestGlyphs" `BS.isInfixOf` cpRaw pdf)),
+    testCase "root ADR 0596 I1, I2: a linear gradient with padded ends stays a vector shading" $
+      forM_ ["\xF0500"] $ \glyph -> do
+        (_, pdf) <- testGlyphsPdf horizontalStyle (glyph <> "\n")
+        assertBool "a shading paints the gradient" (" sh\n" `BS.isInfixOf` pageContent pdf)
+        imageCount pdf @?= 0,
+    testCase "root ADR 0596 A3: a PDF with colour glyphs in vectors and images passes the checks of PDF/X-4" $ do
+      noto <- notoBytes
+      colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+      withSystemTempDirectory "golem-colour-x4" $ \tmp -> do
+        let style = horizontalStyle <> colourStyle "U+F0000..U+F1FFF" <> "\n[color]\nintent = \"x.icc\"\n"
+        writeProject tmp miniManifest style "\xF0E00\xF0500\xF0200\xF0A0E\n" [("fonts/body.otf", noto), ("fonts/colour.ttf", colour), ("x.icc", "fake profile")]
+        checked <- preflight (defaultPreflightOptions tmp)
+        [d | d <- prDiagnostics checked, diagCode d == DiagnosticCode "G09014"] @?= [],
+    testCase "root ADR 0596 I2, I4: a sweep gradient and a composite mode are drawn as images, each written once" $ do
+      let source = "\xF0200\xF0A0E\xF0200"
+      (r, pdf) <- testGlyphsPdf horizontalStyle (source <> "\n")
+      filter isError (brDiagnostics r) @?= []
+      imageCount pdf @?= 2
+      imagesDrawn (pageContent pdf) @?= 3
+      assertBool "the images have soft masks" ("/SMask" `BS.isInfixOf` cpRaw pdf)
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source
+      (_, again) <- testGlyphsPdf horizontalStyle (source <> "\n")
+      cpRaw again @?= cpRaw pdf,
+    testCase "root ADR 0596 I2: an image of a colour glyph is drawn at 600 dpi for print and 300 dpi for the screen" $ do
+      noto <- notoBytes
+      colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+      let files = [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)]
+          style = horizontalStyle <> colourStyle "U+F0000..U+F1FFF"
+      (_, printed) <- colourPdfFor TargetPdf style files "\xF0200\n"
+      (_, screen) <- colourPdfFor TargetPdfScreen style files "\xF0200\n"
+      case (imageWidths (cpRaw printed), imageWidths (cpRaw screen)) of
+        ([p], [q]) -> assertBool (show (p, q)) (abs (p - 2 * q) <= 2)
+        other -> assertFailure (show other),
+    testCase "root ADR 0596 I1, I2: a variable colour glyph is painted at the coordinates of its face" $ do
+      variable <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1_variable.ttf"
+      let styleWith axes = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/colour.ttf'\nlatin = 'fonts/colour.ttf'\n" <> axes
+          pdfWith axes = snd <$> colourPdf (styleWith axes) [("fonts/colour.ttf", variable)] "\xF0200\n"
+      plain <- pdfWith ""
+      moved <- pdfWith "axes = { SWPS = 45 }\n"
+      (imageCount plain, imageCount moved) @?= (1, 1)
+      assertBool "the axis changes the image" (cpStreams plain /= cpStreams moved)
+      pdfWith "" >>= (@?= cpStreams plain) . cpStreams,
+    testCase "root ADR 0596 I1, I3: a ZWJ sequence of COLRv1 emoji and the character beside it are extracted once each" $ do
+      noto <- notoBytes
+      emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmojiCOLRv1-subset.ttf"
+      let source = "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466海\x1F600"
+      (r, pdf) <- colourPdf (horizontalStyle <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] (source <> "\n")
+      onlyCode "G08100" r @?= []
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0596 I3, I5: a page rectangle over a colour glyph removes its drawing, its image and its text" $ do
+      (shown, visible) <- testGlyphsPdf horizontalStyle "\xF0200\n"
+      filter isError (brDiagnostics shown) @?= []
+      imageCount visible @?= 1
+      (hidden, concealed) <- testGlyphsPdf horizontalStyle "\xF0200\n\n@hide page=1 x=0mm y=0mm width=148mm height=210mm\n"
+      filter isError (brDiagnostics hidden) @?= []
+      imageCount concealed @?= 0
+      extractedText (unicodeOf concealed) (pageContent concealed) @?= "",
+    testCase "root ADR 0596 I5: a paint that cannot be read is drawn as text with G08129" $ do
+      (r, pdf) <- testGlyphsPdf horizontalStyle "\xF1100\n"
+      map diagSeverity (onlyCode "G08129" r) @?= [Warning]
+      assertBool "the glyph is drawn as text" (not (null (textGlyphs (pageContent pdf))))
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= "\xF1100",
+    testCase "root ADR 0596 I2: an image of a colour glyph larger than a PNG may be stops the PDF with G08133" $ do
+      let page = replaceIn "size = \"A5\"" "size = { width = \"2000mm\", height = \"2000mm\" }" (replaceIn "characters = 12" "characters = 400" (replaceIn "lines = 30" "lines = 300" horizontalStyle))
+          huge = page <> "\n[character-styles.huge]\nsize = \"3000pt\"\n"
+      (r, pdf) <- testGlyphsPdf huge "[style huge: \xF0200]\n"
+      assertEqual (show (brDiagnostics r)) [Error] (map diagSeverity (onlyCode "G08133" r))
+      cpRaw pdf @?= BS.empty,
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"

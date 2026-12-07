@@ -246,7 +246,17 @@ genericFontsTests =
 
 approvalTests :: [TestTree]
 approvalTests =
-  [ testCase "root ADR 0591 I1: generic outputs send an empty plan" $
+  [ testCase "root ADR 0596 I5: a build with approved fonts stops at a colour glyph drawn as an image (G08132), not at one in vectors" $ do
+      noto <- BS.readFile "../../examples/driver/kanikosen/fonts/NotoSerifJP-Regular.otf"
+      colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+      let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\nunicode-fonts = [{match = ['U+F0000..U+F1FFF'], font = 'fonts/colour.ttf'}]\n"
+      forM_ [("\xF0E00", []), ("\xF0200", [DiagnosticCode "G08132"])] $ \(glyph, expected) ->
+        withProjectOf (manifestOf "[targets.pdf]\n") style [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)] $ \tmp -> do
+          BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 ("本文" <> glyph <> "\n"))
+          withSystemTempDirectory "golem-font-stage" $ \stage -> do
+            r <- buildWithFontApproval stage (\_ _ -> pure True) (defaultOptions tmp) {optTargets = Just [TargetPdf]}
+            map diagCode (filter isError (brDiagnostics r)) @?= expected,
+    testCase "root ADR 0591 I1: generic outputs send an empty plan" $
       withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp ->
         withSystemTempDirectory "golem-font-stage" $ \stage -> do
           let verify targets fonts = do

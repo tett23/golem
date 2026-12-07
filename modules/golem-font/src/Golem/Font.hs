@@ -54,6 +54,18 @@ module Golem.Font
     NonOutlineGlyph (..),
     OutlineSegment (..),
     glyphOutline,
+    glyphLayerOutline,
+    ColourFormat (..),
+    PaintColour (..),
+    ColourStop (..),
+    Extend (..),
+    PaintCommand (..),
+    GlyphPaint (..),
+    glyphPaint,
+    BitmapFormat (..),
+    GlyphBitmap (..),
+    glyphBitmap,
+    fontHasColour,
     glyphCid,
     glyphForCid,
     variationGlyph,
@@ -107,6 +119,17 @@ foreign import capi unsafe "golem_font.h golem_font_glyph_metrics" c_metrics :: 
 
 foreign import capi safe "golem_font.h golem_font_glyph_outline"
   c_outline :: Ptr CFont -> Word32 -> Ptr (Ptr Int32) -> Ptr CSize -> Ptr Word32 -> IO CInt
+
+foreign import capi safe "golem_font.h golem_font_glyph_layer_outline"
+  c_layerOutline :: Ptr CFont -> Word32 -> Ptr (Ptr Int32) -> Ptr CSize -> Ptr Word32 -> IO CInt
+
+foreign import capi safe "golem_font.h golem_font_paint_glyph"
+  c_paintGlyph :: Ptr CFont -> Word32 -> Ptr (Ptr CDouble) -> Ptr CSize -> Ptr (Ptr CDouble) -> Ptr CSize -> Ptr (Ptr Word8) -> Ptr CSize -> IO CInt
+
+foreign import capi safe "golem_font.h golem_font_has_colour" c_hasColour :: Ptr CFont -> IO CInt
+
+foreign import capi safe "golem_font.h golem_font_glyph_bitmap"
+  c_glyphBitmap :: Ptr CFont -> Word32 -> Ptr (Ptr Word8) -> Ptr CSize -> Ptr Int32 -> IO CInt
 
 foreign import capi unsafe "golem_font.h golem_font_variation_glyph" c_variationGlyph :: Ptr CFont -> Word32 -> Word32 -> Ptr Word32 -> IO CInt
 
@@ -423,9 +446,18 @@ data NonOutlineGlyph = ColorGlyph | BitmapGlyph
 
 -- | The contours of this glyph at the loaded face's current coordinates.
 glyphOutline :: Font -> Int -> GlyphOutline
-glyphOutline f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+glyphOutline = readOutline c_outline
+
+{- | The contours of a glyph that a colour glyph clips or fills with (root
+ADR 0596): as 'glyphOutline', also for a glyph that has colour paint.
+-}
+glyphLayerOutline :: Font -> Int -> GlyphOutline
+glyphLayerOutline = readOutline c_layerOutline
+
+readOutline :: (Ptr CFont -> Word32 -> Ptr (Ptr Int32) -> Ptr CSize -> Ptr Word32 -> IO CInt) -> Font -> Int -> GlyphOutline
+readOutline c_read f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
   alloca $ \out -> alloca $ \count -> alloca $ \units -> do
-    result <- c_outline p (fromIntegral gid) out count units
+    result <- c_read p (fromIntegral gid) out count units
     case result of
       0 -> bracket (peek out) free $ \buf -> do
         n <- fromIntegral <$> peek count
@@ -446,6 +478,179 @@ glyphOutline f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
       1 -> pure (OutlineUnconvertible ColorGlyph)
       2 -> pure (OutlineUnconvertible BitmapGlyph)
       _ -> pure OutlineReadFailure
+
+-- | What a colour glyph is painted from (root ADR 0596, root ADR 0594).
+data ColourFormat = ColrV1 | ColrV0 | SvgColour | CbdtColour | SbixColour
+  deriving stock (Eq, Ord, Show)
+
+{- | A colour of a paint: an sRGB colour of the palette, not premultiplied,
+its alpha already multiplied by the alpha of the paint; or the colour of
+the text at the alpha of the paint.
+-}
+data PaintColour = PaletteColour !Word8 !Word8 !Word8 !Word8 | ForegroundColour !Double
+  deriving stock (Eq, Ord, Show)
+
+data ColourStop = ColourStop {csOffset :: !Double, csColour :: !PaintColour}
+  deriving stock (Eq, Ord, Show)
+
+data Extend = ExtendPad | ExtendRepeat | ExtendReflect
+  deriving stock (Eq, Ord, Show)
+
+{- | One paint command of a colour glyph, as sofel_paint_glyph gives it, in
+font units with y up. A transform is (xx, yx, xy, yy, dx, dy): x' = xx x +
+xy y + dx, y' = yx x + yy y + dy. Angles of a sweep are in radians.
+-}
+data PaintCommand
+  = PushTransform !(Double, Double, Double, Double, Double, Double)
+  | PopTransform
+  | PushClipGlyph !Int
+  | PushClipRectangle !(Double, Double, Double, Double)
+  | PopClip
+  | FillSolid !PaintColour
+  | FillLinear !(Double, Double) !(Double, Double) !(Double, Double) !Extend ![ColourStop]
+  | FillRadial !(Double, Double) !Double !(Double, Double) !Double !Extend ![ColourStop]
+  | FillSweep !(Double, Double) !Double !Double !Extend ![ColourStop]
+  | FillGlyph !Int !PaintColour
+  | -- | a PNG (format 0), an SVG (1) or a gzip SVG (2), its pixel size and its extents in font units (x and y bearing, width and height)
+    PaintImage !Int !ByteString !Int !Int !(Maybe (Int, Int, Int, Int))
+  | PushGroup
+  | -- | the composite mode of the group, 0 to 27 as in COLR
+    PopGroup !Int
+  | -- | a PaintColrGlyph that sofel could not paint (a cycle)
+    PaintColourGlyphFailed !Int
+  | PaintUnknown !Int
+  deriving stock (Eq, Show)
+
+data GlyphPaint = NoGlyphPaint | GlyphPaint !ColourFormat ![PaintCommand] | GlyphPaintFailure
+  deriving stock (Eq, Show)
+
+{- | The paint of a colour glyph at the loaded face's coordinates, palette 0
+of CPAL and the largest strike of bitmaps (root ADR 0596). The commands
+are copied from sofel's list, which is freed before this returns.
+-}
+glyphPaint :: Font -> Int -> GlyphPaint
+glyphPaint f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+  alloca $ \cmds -> alloca $ \ncmds -> alloca $ \stops -> alloca $ \nstops -> alloca $ \bytes -> alloca $ \nbytes -> do
+    result <- c_paintGlyph p (fromIntegral gid) cmds ncmds stops nstops bytes nbytes
+    if result < 0
+      then pure GlyphPaintFailure
+      else bracket (peek cmds) free $ \cp -> bracket (peek stops) free $ \sp -> bracket (peek bytes) free $ \bp -> do
+        n <- fromIntegral <$> peek ncmds
+        ns <- fromIntegral <$> peek nstops
+        nb <- fromIntegral <$> peek nbytes
+        cs <- map realToFrac <$> peekArray (28 * n) cp
+        ss <- map realToFrac <$> peekArray (7 * ns) sp
+        bs <- BS.packCStringLen (castPtr bp, nb)
+        let commands = decodePaint (chunks 28 cs) (chunks 7 ss) bs
+        pure $ case (result :: CInt) of
+          0 -> NoGlyphPaint
+          1 -> GlyphPaint ColrV1 commands
+          2 -> GlyphPaint ColrV0 commands
+          3 -> GlyphPaint SvgColour commands
+          4 -> GlyphPaint CbdtColour commands
+          5 -> GlyphPaint SbixColour commands
+          _ -> GlyphPaintFailure
+  where
+    chunks k xs = case splitAt k xs of
+      ([], _) -> []
+      (c, rest) -> c : chunks k rest
+
+decodePaint :: [[Double]] -> [[Double]] -> ByteString -> [PaintCommand]
+decodePaint commands stopRows bytes = go commands stopRows
+  where
+    go [] _ = []
+    go (c : rest) ss =
+      let n = int (c !! 25)
+          (mine, others) = splitAt n ss
+       in command c (map stop mine) : go rest others
+    int = round :: Double -> Int
+    colour pal r g b a alpha
+      | int pal < 0 = ForegroundColour alpha
+      | otherwise = PaletteColour (byte r) (byte g) (byte b) (byte a)
+    byte = fromIntegral . int
+    stop s = case s of
+      [o, r, g, b, a, pal, alpha] -> ColourStop o (colour pal r g b a alpha)
+      _ -> ColourStop 0 (ForegroundColour 0)
+    extend m = case int m of
+      1 -> ExtendRepeat
+      2 -> ExtendReflect
+      _ -> ExtendPad
+    command c stops = case c of
+      (kind : glyph : mode : pal : r : g : b : a : alpha : rest) ->
+        let vs = take 9 rest
+            v i = vs !! i
+            ext = drop 9 rest
+         in case int kind of
+              0 -> PushTransform (v 0, v 1, v 2, v 3, v 4, v 5)
+              1 -> PopTransform
+              2 -> PushClipGlyph (int glyph)
+              3 -> PushClipRectangle (v 0, v 1, v 2, v 3)
+              4 -> PopClip
+              5 -> FillSolid (colour pal r g b a alpha)
+              6 -> FillLinear (v 0, v 1) (v 2, v 3) (v 4, v 5) (extend mode) stops
+              7 -> FillRadial (v 0, v 1) (v 2) (v 3, v 4) (v 5) (extend mode) stops
+              8 -> FillSweep (v 0, v 1) (v 2) (v 3) (extend mode) stops
+              9 -> FillGlyph (int glyph) (colour pal r g b a alpha)
+              10 -> case ext of
+                (has : x : y : w : h : width : height : _ : offset : len : _) ->
+                  PaintImage
+                    (int mode)
+                    (BS.take (int len) (BS.drop (int offset) bytes))
+                    (int width)
+                    (int height)
+                    (if int has /= 0 then Just (int x, int y, int w, int h) else Nothing)
+                _ -> PaintUnknown 10
+              11 -> PushGroup
+              12 -> PopGroup (int mode)
+              13 -> PaintColourGlyphFailed (int glyph)
+              k -> PaintUnknown k
+      _ -> PaintUnknown (-1)
+
+{- | Whether a font has glyphs of COLR, CBDT or sbix (root ADR 0596, root
+ADR 0594), read once when its faces are made ready for drawing.
+-}
+fontHasColour :: Font -> IO Bool
+fontHasColour f = withForeignPtr (fontPtr f) $ \p -> (/= 0) <$> c_hasColour p
+
+data BitmapFormat = BitmapPng | BitmapJpeg
+  deriving stock (Eq, Ord, Show)
+
+{- | The image of a bitmap glyph (root ADR 0594), in pixels of its strike:
+y up from the baseline, the bearings to the top left corner.
+-}
+data GlyphBitmap = GlyphBitmap
+  { gbFormat :: !BitmapFormat,
+    gbData :: !ByteString,
+    gbWidth :: !Int,
+    gbHeight :: !Int,
+    gbBearingX :: !Int,
+    gbBearingY :: !Int,
+    gbAdvance :: !Int,
+    gbVerticalBearingX :: !Int,
+    gbVerticalBearingY :: !Int,
+    gbVerticalAdvance :: !Int,
+    gbPpemX :: !Int,
+    gbPpemY :: !Int
+  }
+  deriving stock (Eq, Show)
+
+{- | The PNG or JPEG of a glyph in the largest strike that has one, the
+first of equal strikes, @dupe@ records of sbix followed (root ADR 0594).
+-}
+glyphBitmap :: Font -> Int -> Maybe GlyphBitmap
+glyphBitmap f gid = unsafePerformIO $ withForeignPtr (fontPtr f) $ \p ->
+  alloca $ \out -> alloca $ \len -> allocaArray 10 $ \info -> do
+    result <- c_glyphBitmap p (fromIntegral gid) out len info
+    if result <= 0
+      then pure Nothing
+      else bracket (peek out) free $ \buf -> do
+        n <- fromIntegral <$> peek len
+        bytes <- BS.packCStringLen (castPtr buf, n)
+        vs <- map fromIntegral <$> peekArray 10 info
+        pure $ case vs of
+          [w, h, bx, by, adv, vbx, vby, vadv, px, py] ->
+            Just (GlyphBitmap (if result == 1 then BitmapPng else BitmapJpeg) bytes w h bx by adv vbx vby vadv px py)
+          _ -> Nothing
 
 {- | The CID of a glyph in a CID-keyed CFF font (the character code in the
 PDF with Identity encodings); the glyph id in any other font, and for a

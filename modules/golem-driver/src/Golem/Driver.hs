@@ -1286,6 +1286,10 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
     Just handshake -> do
       let blockers = filter isError (concatMap (siteDiagnostics . snd . snd) sites <> webDiags)
           at = mkSpan diagFid 0 0
+          -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
+          confirm pdfFonts
+            | f : _ <- filter pfuColourImages pdfFonts =
+                pure [diagnostic "G08132" Error at ("フォント検査付きのビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))]
           confirm pdfFonts = do
             plan <- fontPlan (optFiles opts) styleFor declared sites pdfFonts
             case plan of

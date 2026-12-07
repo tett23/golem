@@ -661,6 +661,7 @@ fakeFonts =
       lfCode = \_ g -> g,
       -- the fake fonts have no outlines: a test of [outline] gives its own (PdfSpec)
       lfGlyphOutline = \_ _ -> error "fakeFonts: no glyph outlines",
+      lfColour = const Nothing,
       lfShape = \s t -> [Shaped (faceOf (shRole s)) (fromEnum c `mod` 65536) (advOf (shRole s) c) (T.singleton c) False i (0, 0) ClusterWhole | (i, c) <- zip [0 ..] (T.unpack t)],
       lfUnicodeFont = Nothing,
       lfEmBoxCentral = const (38 / 100),

@@ -3,6 +3,7 @@ module Main (main) where
 import BibliographySpec (bibliographyTests)
 import BoxSpec (boxTests)
 import CcittSpec (ccittTests)
+import ColourGlyphSpec (colourGlyphTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -72,5 +73,6 @@ tests =
       openingIndentTests,
       fitCharactersTests,
       dropCapsTests,
-      unicodeFontTests
+      unicodeFontTests,
+      colourGlyphTests
     ]
