@@ -164,6 +164,20 @@ golem new mybook
 | `golem kinsoku [PATH]` | `PATH`（省くと今のフォルダ）から親へたどって最も近いプロジェクトの、`style.toml` から解決した禁則（`kinsoku`）とぶら下げ（`hangingPunctuation`）を、一行の JSON で標準出力に書く。プロジェクトが無ければ `project` を `null` とし、既定値を書く |
 | `golem --version` | バージョンを表示する（例：`golem 0.1.0`） |
 
+単体の `golem build` でフォントの埋め込みと同梱の許諾を検査するには、`manifest.toml` に次の設定を書く。
+一回だけ検査する場合は `golem build --check-font-licenses` を使う。
+
+```toml
+[font-licenses]
+check = "ktav"
+```
+
+このビルドは `PATH` 上の ktav を使う。
+実行ファイルを指定する場合は `--ktav PATH` を渡す。
+Aleph などで登録した個別許可は、Git で追跡する `.ktav/font-permissions.json` に保存する。
+同じフォントと必要な文書を用意すれば、別マシンでもその許可を使える。
+許諾を確認できない場合やフォントが差し替わった場合は、以前の成果物を保つ。[root ADR 0592](docs/adr/0592-use-ktav-font-permissions-in-standalone-builds.md)
+
 Aleph などの呼び出し元が埋め込みと同梱の許諾を検査する場合は、`golem build --font-approval --staging-dir DIR --format json` を使う。Golem は標準出力に出力先ごとのフォントを通知し、標準入力で許可を受けた計画だけを `DIR` に生成する。公開する出力先への反映は呼び出し元が行う。[root ADR 0591](docs/adr/0591-build-with-externally-approved-font-inputs.md)
 
 `golem check` は、原稿に書いた傍注や図版の回り込みが PDF の版面設定に合わない場合も報告する（[root ADR 0516](docs/adr/0516-static-checks-of-pdf-layout-settings.md)）。
