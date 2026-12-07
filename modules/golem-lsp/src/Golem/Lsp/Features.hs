@@ -1703,7 +1703,7 @@ fontMetadataCompletions ws path off = case context of
       (key, prefix) <- listToMaybe [(key, p) | key <- ["instance", "axes"], Just p <- [argumentPrefix key command]]
       font <- Map.lookup role (stFonts style)
       guard (null (frUnicodeFonts font))
-      case nub (mapMaybe id [frJa font, frLatin font]) of
+      case nub (mapMaybe id [frJa font, frLatin font, frIpa font]) of
         [file] -> Just (key, prefix, file)
         _ -> Nothing
 

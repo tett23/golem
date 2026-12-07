@@ -99,6 +99,7 @@ import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import System.FilePath (takeBaseName)
@@ -724,7 +725,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
                       let ordinary = shapingForFonts fonts vertical lk c
                           emoji = isEmojiCluster t
                           shaping = if emoji then ordinary {shVertical = vertical} else ordinary
-                       in [AGlyph t (toSp (lfWordAdvance fonts shaping t)) (not emoji && lookClass lk c == Western) color]
+                       in [AGlyph t (toSp (lfWordAdvance fonts shaping t)) (not emoji && isLatinClass (lookClass lk c)) color]
                   | otherwise = codeAtomsColored shape [(color, t)]
              in concatMap (\(color, t) -> concatMap (atom color) (unicodeFontUnits keepWhole (: []) t))
         | otherwise = codeAtomsColored shape
@@ -947,7 +948,7 @@ keepLastTwo items = case reverse boxes of
     boxes = [i | (i, Box {}) <- zip [0 :: Int ..] items]
     jaBoxes = [i | (i, Box _ c) <- zip [0 :: Int ..] items, japanese c]
     japanese c = case T.unpack (bcText c) of
-      [ch] -> boxKind c `elem` [KindText, KindPunctuation, KindKenten] && lookClass (bcLook c) ch /= Western
+      [ch] -> boxKind c `elem` [KindText, KindPunctuation, KindKenten] && not (isLatinClass (lookClass (bcLook c) ch))
       _ -> False
     hold = \case
       Penalty w p h | p < infPenalty -> [Penalty w infPenalty h]

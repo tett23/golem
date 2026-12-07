@@ -11124,7 +11124,7 @@ style.toml のファイルのパスがプロジェクトの外を指していま
 
 ### 意味
 
-`style.toml` の `[fonts]` のフォントとそのライセンスの文書（`ja-license`、`latin-license`、[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）か、`[color]` の `intent` の ICC プロファイルのパスが、プロジェクトの外を指している。
+`style.toml` の `[fonts]` のフォントとそのライセンスの文書（`ja-license`、`latin-license`、`ipa-license`、[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）か、`[color]` の `intent` の ICC プロファイルのパスが、プロジェクトの外を指している。
 プロジェクトの外とは、絶対パス、URL、プロジェクトルートの外に出るパス、プロジェクトの外のファイルを指すシンボリックリンクである。
 先のファイルがないシンボリックリンクは、ないファイルとして [G03010](#g03010)、[G03283](#g03283)、[G08002](#g08002)、[G08006](#g08006) になる。
 どのターゲットでも、どのプロファイルでもエラーであり、ターゲットを一つも書かない。
@@ -11206,7 +11206,7 @@ manifest.toml の fonts の値の誤りです
 
 ### 意味
 
-`fonts = "embed"` の HTML か EPUB が写すフォントのうち、ライセンスの文書のキー（`ja` のフォントなら `ja-license`、`latin` のフォントなら `latin-license`）を書いていないものがある。
+`fonts = "embed"` の HTML か EPUB が写すフォントのうち、ライセンスの文書のキー（`ja` のフォントなら `ja-license`、`latin` のフォントなら `latin-license`、`ipa` のフォントなら `ipa-license`）を書いていないものがある。
 写すフォントとは、`[fonts]` のフォントのうち、ファイルがあるものである（ファイルがないフォントは [G03010](#g03010) になり、写さない）。
 dev と prod のどちらでも、フォントを同梱する該当のターゲットを書かない。
 `fonts = "generic"` のターゲットと PDF とプレーンテキストは、このコードを出さず、書く。
@@ -11234,7 +11234,7 @@ LSP は、フォントのファイルを調べずに `style.toml` に警告を�
 
 ### 意味
 
-`fonts = "embed"` の HTML か EPUB が写すフォントの `ja-license` か `latin-license` が指すファイルがない。
+`fonts = "embed"` の HTML か EPUB が写すフォントの `ja-license`、`latin-license`、`ipa-license` のどれかが指すファイルがない。
 ファイルがないフォントのライセンスの文書は写さないので、調べない。
 dev と prod のどちらでも、フォントを同梱する該当のターゲットを書かない。
 パスがプロジェクトの外を指すときは、このコードではなく [G03279](#g03279) である。
@@ -11246,7 +11246,7 @@ LSP は出さない。
 
 ### 主な原因
 
-- `ja-license` か `latin-license` のパスの綴りを誤った。
+- `ja-license`、`latin-license`、`ipa-license` のパスの綴りを誤った。
 - ライセンスの文書を置いていない。
 
 ### 直し方

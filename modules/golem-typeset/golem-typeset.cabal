@@ -41,6 +41,7 @@ library
                     Golem.Typeset.Overhang
                     Golem.Typeset.PdfColor
                     Golem.Typeset.PdfDct
+                    Golem.Typeset.Positioned
                     Golem.Typeset.RuleShape
                     Golem.Typeset.Svg
                     Golem.Typeset.Tcy
@@ -116,6 +117,7 @@ test-suite golem-typeset-test
     PdfColorSpec
     PdfDctSpec
     PositionEnumSpec
+    PositionedSpec
     SvgColorSpec
     TcySpec
     UnicodeFontsSpec

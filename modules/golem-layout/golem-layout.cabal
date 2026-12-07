@@ -131,6 +131,7 @@ test-suite golem-layout-test
                     NarrowPunctuationSpec
                     NoBreakEnum
                     NumberUnitSpec
+                    PhoneticSpec
                     TcyBoundarySpec
                     SoftHyphenSpec
                     OverflowSpec
