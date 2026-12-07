@@ -79,7 +79,7 @@ genericFontsTests =
       with' <- withFontProject (Just "generic") Nothing Nothing fakeFontFiles $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       without <- withFontProject (Just "generic") Nothing Nothing [] $ \tmp -> map diagCode . brDiagnostics <$> build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optProfile = Prod}
       with' @?= without,
-    testCase "root ADR 0585 I1, I2 (root ADR 0582): generic axis CSS does not require a local face and names report their source" $
+    testCase "root ADR 0599 I1, I2 (root ADR 0582): generic axis CSS does not require a local face and names report their source" $
       forM_ [[], fakeFontFiles] $ \files ->
         withFontProject (Just "generic") Nothing Nothing files $ \tmp -> do
           let opts = (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
@@ -98,7 +98,7 @@ genericFontsTests =
           errors written @?= errors checked
           doesFileExist (tmp </> "build/html/a.html") >>= assertBool "stale HTML removed" . not
           doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "stale EPUB removed" . not,
-    testCase "root ADR 0585 I3, A2 (root ADR 0582): a name unresolvable in generic Web still produces a PDF" $ do
+    testCase "root ADR 0599 I3, A2 (root ADR 0582): a name unresolvable in generic Web still produces a PDF" $ do
       serif <- BS.readFile "../../examples/driver/tempest/fonts/SourceSerifVariable-Roman.ttf"
       let manifest = manifestOf "[targets.pdf]\n\n[targets.html]\nfonts = \"generic\"\n\n[targets.epub]\nfonts = \"generic\"\n"
           style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\n"
