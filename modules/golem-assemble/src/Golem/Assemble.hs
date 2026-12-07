@@ -463,6 +463,7 @@ inlineText = \case
   Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> renderIRNumber q
   Warichu _ t -> t
   Upright _ t -> t
+  InlineUnit _ _ t -> t
   Number _ n _ -> renderIRNumber n
   -- a fill is a space (root ADR 0491)
   Fill _ -> " "

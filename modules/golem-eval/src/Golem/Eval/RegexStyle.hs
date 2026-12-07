@@ -309,6 +309,7 @@ spanOf = \case
   FontAxes s _ _ _ -> s
   FontFallback s _ _ -> s
   Outlined s _ -> s
+  InlineUnit s _ _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s

@@ -115,10 +115,10 @@ invalid sp e why = diagnostic "E06104" Error sp ("関数の出力が意味論 IR
 inlineFunction :: Handlers -> Program -> Export -> InlineFunction
 inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgProse <- exArgs e]) (exSignature e) call callMetered
   where
-    call vals slots sp = fst (callMetered stepLimit vals slots sp)
+    call vals slots sp = let (out, _, _) = callMetered Nothing vals slots sp in out
     callMetered limit vals slots sp =
       let (args, carried) = runEnc (arguments e vals (map encodeInlines slots))
-          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+          (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
             Right r -> case decodeInlines carried sp r of
@@ -126,7 +126,7 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
               Right out -> case validateInlines (const (Just maxBound)) (carriedDeferred carried) out of
                 [] -> Right out
                 errs -> Left [invalid sp e (T.intercalate "、" errs)]
-       in (checked, spent)
+       in (checked, warnings, spent)
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
@@ -143,10 +143,10 @@ blockFunction hs p e
               Left why -> Left [invalid sp e why]
               Right drawing -> Right drawing
        in (checked, spent)
-    call vals body sp = fst (callMetered stepLimit vals body sp)
+    call vals body sp = let (out, _, _) = callMetered Nothing vals body sp in out
     callMetered limit vals body sp =
       let (args, carried) = runEnc (arguments e vals [encodeBlocks body | ArgBody <- exArgs e])
-          (result, spent) = callFunctionCountedWithLimit limit hs p sp (exPath e) (exFunction e) args
+          (result, spent, warnings) = callFunctionWarned (fromMaybe stepLimit limit) hs p sp (exPath e) (exFunction e) args
           checked = case result of
             Left d -> Left [d]
             Right r -> case decodeBlocks carried sp r of
@@ -157,7 +157,7 @@ blockFunction hs p e
                     case concatMap madeKind made <> validateCommandBlocks (const (Just maxBound)) (carriedDeferred carried) out <> pathErrors (pathNumbers body) out of
                       [] -> Right out
                       errs -> Left [invalid sp e (T.intercalate "、" errs)]
-       in (checked, spent)
+       in (checked, warnings, spent)
 
 -- | A separator renderer may return top-level blank lines, but no separator.
 separatorFunction :: Handlers -> Program -> Export -> BlockFunction
@@ -246,6 +246,8 @@ blockKind (Block _ _ _ body) = case body of
   MasterBlock _ -> []
   HideBlock {} -> []
   HidePage {} -> []
+  -- a picture drawn with characters (root ADR 0602)
+  TextArtBlock _ -> []
   where
     refuse k = ["ブロックコマンドが返せないブロックです: " <> k]
 

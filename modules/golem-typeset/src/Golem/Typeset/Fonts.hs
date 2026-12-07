@@ -9,6 +9,12 @@ module Golem.Typeset.Fonts
     loadPdfFonts,
     loadPdfFontsWithChecks,
     bookFontControls,
+    bookTextArts,
+    runsOf,
+    lookWidth,
+    unitRuns,
+    unitAdvance,
+    textArtRole,
     bookFontFallbacks,
     bookHasUnscopedFontText,
     InlineFontCheck,
@@ -59,7 +65,7 @@ where
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
 import Data.Char (isAlphaNum, isAscii, isSpace)
-import Data.List (find)
+import Data.List (find, groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
@@ -92,6 +98,7 @@ import Golem.Project.Style.Types (CharStyleDef (..), DecorationSpec (..), Dim (.
 import Golem.Syntax
 import Golem.Typeset.TextLayer (ClusterPart (..))
 import Golem.Unicode.CharClass (isDualCharacter, isLatinClass, spanIsJapanese)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 
 {- | How a text is shaped (docs/adr/0020): the font role (golem-driver ADR
 0003; a role that is not loaded is the body role), the direction, and
@@ -277,6 +284,7 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
       Sidenote _ _ _ bs -> blocks covered bs
       Endnote _ _ _ bs -> blocks covered bs
       Text _ t -> not covered && not (T.all isSpace t)
+      InlineUnit _ _ t -> not covered && not (T.all isSpace t)
       VariationGlyph {} -> not covered
       DirectCid {} -> not covered
       Tcy {} -> not covered
@@ -285,11 +293,14 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
 -- | Font requests that require loading a face or validating a glyph.
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
-  blocks [b | Document _ bs <- bookDocs book, b <- bs]
+  -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602)
+  append (blocks [b | Document _ bs <- bookDocs book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book], False)
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
       FontFallback _ _ xs -> children outer xs
+      -- the role of a unit (root ADR 0602)
+      InlineUnit _ a _ -> ([], maybe [] pure (unitFont a), False)
       Outlined _ xs -> children outer xs
       FontAxes _ name axes xs ->
         let stack = outer <> [AxisSetting name axes]
@@ -444,6 +455,89 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       Distribute _ _ xs -> any (inlineHas st) xs
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
+
+{- the runs of a text in a look: its role and whether it is a Latin
+run; split into Latin and other runs where the two sides differ in
+role or in synthetic bold and slant (golem-driver ADR 0004, docs/adr ADR 0005);
+a combining character stays with the character before it, variation
+selectors among them (golem-pdf ADR 0006, golem-driver ADR 0036) -}
+runsOf :: LoadedFonts -> Look -> Text -> [(Text, Text, Bool)]
+runsOf fonts look txt
+  | lkFace look == lkLatinFace look && lkSynthetic look == lkLatinSynthetic look && not (synBold (lkSynthetic look) || synBold (lkLatinSynthetic look)) = [(lkFace look, txt, False)]
+  | otherwise = map side parts
+  where
+    graphemes = graphemeClusters txt
+    grouped = map T.concat . groupBy (\a b -> latinIn look (T.head a) == latinIn look (T.head b))
+    parts
+      | T.any isTieBar txt = grouped (joinTieBars graphemes)
+      | Just matches <- unicodeFontMatcher fonts,
+        any (matches look) graphemes = grouped graphemes
+      | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || latinIn look a == latinIn look b) txt)
+    side r = let latin = latinIn look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
+
+{- | The width of a horizontal text in a look, unjustified, as
+'Golem.Typeset.Draw' draws it: each run in the role of its side
+('runsOf'), shaped with the features of the look, and the tracking of
+the look after each character (docs/adr/0020, docs/adr/0364).
+-}
+lookWidth :: LoadedFonts -> Look -> Text -> Sp
+lookWidth fonts look txt =
+  sum [zwToSp size (shAdvance g) | (role, r, _) <- runsOf fonts look txt, c <- take 1 (T.unpack r), g <- lfShape fonts ((shaping c) {shRole = role, shVertical = False}) r]
+    + Sp (round (fromIntegral (T.length txt) * unSp tr % 1000))
+  where
+    size = lkSize look
+    tr = fromIntegral (lkTracking look) * size
+    shaping
+      | Just matches <- unicodeFontMatcher fonts, any (matches look) (graphemeClusters txt) = shapingForFonts fonts False look
+      | otherwise = shapingOf (lfRoleFeatures fonts) False look
+
+-- whether a character is Latin in a look
+latinIn :: Look -> Char -> Bool
+latinIn look = isLatinClass . lookClass look
+
+{- | The runs of the text of a unit as it is drawn (root ADR 0602), each
+with whether it is set horizontally: the whole text horizontally, or,
+upright in vertical text, each run of Latin characters turned and the
+other characters upright, by the rules of vertical text.
+-}
+unitRuns :: Bool -> Look -> Text -> [(Bool, Text)]
+unitRuns upright lk t
+  | not upright = [(True, t)]
+  | otherwise = [(latin u, T.concat us) | us@(u : _) <- groupBy (\a b -> latin a == latin b) (graphemeClusters t)]
+  where
+    latin u = maybe False (latinIn lk . fst) (T.uncons u)
+
+{- | The advance of the text of a unit in em (root ADR 0602): the sum of
+its runs ('unitRuns'), a horizontal one as 'lookWidth' measures it, an
+upright one by its vertical advances.
+-}
+unitAdvance :: LoadedFonts -> Bool -> Look -> Text -> Rational
+unitAdvance fonts upright lk t = sum (map run (unitRuns upright lk t))
+  where
+    size = lkSize lk
+    run (horizontal, r)
+      | horizontal = if size == 0 then 0 else toRational (unSp (lookWidth fonts lk r)) / toRational (unSp size)
+      | otherwise = sum [shAdvance g | c <- take 1 (T.unpack r), g <- lfShape fonts ((shapingForFonts fonts True lk c) {shRole = lkFace lk, shVertical = True}) r]
+
+{- | The pictures drawn with characters of a book (root ADR 0602), in
+order, also inside lists, definitions and frames.
+-}
+bookTextArts :: Book -> [TextArt]
+bookTextArts book = concatMap go [b | Document _ bs <- bookDocs book, b <- bs]
+  where
+    go (Block _ _ _ body) = case body of
+      TextArtBlock t -> [t]
+      BulletList items -> concatMap (concatMap go . itemBlocks) items
+      OrderedList items -> concatMap (concatMap go . itemBlocks) items
+      DefList gs -> concat [concatMap (concatMap go) (dgDefs g) | g <- gs]
+      FrameBlock _ held -> concatMap go held
+      _ -> []
+
+{- | The role of a picture drawn with characters (root ADR 0602): its own,
+or code, or the body role without [fonts.code].
+-}
+textArtRole :: Style -> TextArt -> Text
+textArtRole style t = fromMaybe (if Map.member "code" (stFonts style) then "code" else bodyRole style) (taFont t)
 
 {- | The styles code of a style as the PDF uses them (golem-driver ADR
 0017): without code in the book they name no role, so that the role code
@@ -635,6 +729,11 @@ restyle style lk = \case
   OpenTypeFeatures _ features _ _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
   FontAxes _ name axes _ -> lk {lkAxisSettings = lkAxisSettings lk <> [AxisSetting name axes]}
   Outlined at _ -> lk {lkOutline = lkOutline lk <|> Just at}
+  {- a unit (root ADR 0602): its role, or the body role, for both scripts,
+  each side falling back to the other; advances and kerning only -}
+  InlineUnit _ a _ ->
+    let role = fromMaybe (bodyRole style) (unitFont a)
+     in lk {lkFace = role, lkLatinFace = role, lkLatinSynthetic = lkSynthetic lk, lkTracking = 0}
   FontFallback _ roles _ ->
     fromMaybe lk $ do
       embedding <- stFontEmbeddingSelection style

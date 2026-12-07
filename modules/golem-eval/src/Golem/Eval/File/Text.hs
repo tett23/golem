@@ -4,6 +4,7 @@ the evaluation of a file (root ADR 0497).
 module Golem.Eval.File.Text
   ( paragraphBlocks,
     unwritableText,
+    textArtAltWarnings,
     kernDiagnostics,
     writtenFontBoundaries,
     joinSoftBreaks,
@@ -34,6 +35,21 @@ headings, lists, table cells, code, figures and notes, whatever the
 target. One for each string, naming its first such character; the lines
 of a code block are one string at the block.
 -}
+{- | G02349 at each picture drawn with characters without a reading (root
+ADR 0602): its alternative text is empty. Also inside lists, definitions
+and frames.
+-}
+textArtAltWarnings :: Document -> [Diagnostic]
+textArtAltWarnings = concatMap go . docBlocks
+  where
+    go (Block sp _ _ b) = case b of
+      TextArtBlock t | Nothing <- taAlt t -> [diagnostic "G02349" Warning sp "文字で描いた絵に alt がないので、代替テキストを空にします"]
+      BulletList items -> concatMap (concatMap go . itemBlocks) items
+      OrderedList items -> concatMap (concatMap go . itemBlocks) items
+      DefList groups -> concatMap (concatMap (concatMap go) . dgDefs) groups
+      FrameBlock _ bs -> concatMap go bs
+      _ -> []
+
 unwritableText :: Document -> [Diagnostic]
 unwritableText = concatMap blockDiags . docBlocks
   where
@@ -49,6 +65,7 @@ unwritableText = concatMap blockDiags . docBlocks
       TableBlock t -> maybe [] inlines (tableCaption t) <> concatMap inlines (tableHeader t) <> concatMap (concatMap inlines) (tableRows t)
       CodeBlock c -> maybe [] (at sp) (codeFile c) <> maybe [] inlines (codeCaption c) <> at sp (codeText c)
       FigureBlock f -> at sp (figAlt f) <> concatMap blockDiags (figCaption f)
+      TextArtBlock t -> concatMap (at sp) (taLines t) <> maybe [] (at sp) (taAlt t)
       ChannelOutput _ -> []
       ForcedBreak _ -> []
       PageControl _ -> []
@@ -78,6 +95,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Tcy _ (TcyNumber _) -> []
       Warichu sp t -> at sp t
       Upright sp t -> at sp t
+      InlineUnit sp a t -> at sp t <> maybe [] (at sp) (unitAlt a)
       Note _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Sidenote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Endnote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
