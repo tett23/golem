@@ -1,6 +1,6 @@
 # ADR 0016: Golem の PDF/X-4 出力を ISO 15930-7:2010 に照らして検査する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

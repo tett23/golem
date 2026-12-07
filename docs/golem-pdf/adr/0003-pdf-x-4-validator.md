@@ -1,6 +1,6 @@
 # ADR 0003: PDF/X-4 の検証ツール
 
-Status: superseded [{"by":["docs/golem-pdf/adr/0012-x4-forbidden-names-in-found-order.md"],"part":"禁止の名前の並び"}]
+Status: superseded [{"by":["docs/golem-pdf/adr/0012-x4-forbidden-names-in-found-order.md"],"part":"禁止の名前の並び"},{"part":"自前の検証","by":["docs/golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md"],"kind":"supplement"}]
 
 ## 文脈
 

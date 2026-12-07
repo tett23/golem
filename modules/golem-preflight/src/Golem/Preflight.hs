@@ -18,7 +18,7 @@ where
 
 import Data.ByteString (ByteString)
 import Data.Char (GeneralCategory (..), generalCategory, isControl)
-import Data.List (minimumBy, nub, sortOn)
+import Data.List (minimumBy, nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Ord (comparing)
 import Data.Set qualified as Set
@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..))
+import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..), x4Clause, x4Object, x4Page, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.Rules
 import Golem.Preflight.View
@@ -466,21 +466,45 @@ intent is missing. The embedding of the fonts is G09019's (docs/adr ADR
 0232), so that one cause has one code.
 -}
 pdfX :: Rules -> View -> [Diagnostic]
-pdfX r v0
-  | null (vwX4 v) = []
+pdfX r v
+  | ruPdfX r == LevelOff = []
   | otherwise = case vwIntentProfile v of
       Nothing -> at (ruPdfX r) "G09014" (vwStyleSpan v) "PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）" [("requirement", FactText "出力インテント")]
       Just _ ->
         concat
-          [ at (ruPdfX r) "G09014" (vwStyleSpan v) ("PDF/X-4 の要件を満たしていません: " <> x4Requirement p <> "（" <> x4Detail p <> "）") [("requirement", FactText (x4Requirement p))]
-          | p <- nub (vwX4 v)
+          [ at (ruPdfX r) "G09014" (vwStyleSpan v) (message p) (pdfXFacts p)
+          | p <- vwX4 v,
+            not (isEmbedding p) || x4Unchecked p
           ]
   where
-    v = v0 {vwX4 = [p | p <- vwX4 v0, x4Requirement p /= embeddingRequirement]}
+    message p =
+      (if x4Unchecked p then "PDF/X-4 の要件を検査できませんでした: " else "PDF/X-4 の要件を満たしていません: ")
+        <> x4Requirement p
+        <> "（"
+        <> x4Detail p
+        <> "）"
+        <> pdfXLocation p
 
--- | The requirement of Golem.Pdf.X4.verify that G09019 reports instead of G09014.
-embeddingRequirement :: Text
-embeddingRequirement = "フォントの埋め込み"
+isEmbedding :: X4Problem -> Bool
+isEmbedding p = x4Rule p == "font-not-embedded"
+
+pdfXFacts :: X4Problem -> [(Text, Fact)]
+pdfXFacts p =
+  [("requirement", FactText (x4Requirement p))]
+    <> [("iso-clause", FactText (x4Clause p)) | not (T.null (x4Clause p))]
+    <> [("rule", FactText (x4Rule p)) | not (T.null (x4Rule p))]
+    <> [("verification", FactText (if x4Unchecked p then "unchecked" else "violation")) | not (T.null (x4Rule p))]
+    <> [("pdf-object", FactInt (toInteger n)) | Just n <- [x4Object p]]
+    <> [pagesFact [n] | Just n <- [x4Page p]]
+
+pdfXLocation :: X4Problem -> Text
+pdfXLocation p =
+  if null parts then "" else "（" <> T.intercalate "、" parts <> "）"
+  where
+    parts =
+      ["ISO 15930-7:2010 " <> x4Clause p | not (T.null (x4Clause p))]
+        <> [pagesPhrase [n] | Just n <- [x4Page p]]
+        <> ["オブジェクト " <> tshow n | Just n <- [x4Object p]]
 
 -- | G09015: the total ink of a swatch used.
 inkCoverage :: Rules -> View -> [Diagnostic]
@@ -526,11 +550,17 @@ nubOrdered = reverse . foldl' (\acc x -> if x `elem` acc then acc else x : acc) 
 
 -- | G09019: a font descriptor with none of FontFile, FontFile2 and FontFile3, one per FontName (docs/adr ADR 0232).
 fontEmbedding :: Rules -> View -> [Diagnostic]
-fontEmbedding r v =
-  concat
-    [ at (ruFontEmbedding r) "G09019" (vwStyleSpan v) ("フォントを埋め込んでいません: " <> name) [("font", FactText name)]
-    | name <- nubOrdered (vwUnembeddedFonts v)
-    ]
+fontEmbedding r v
+  | ruFontEmbedding r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruFontEmbedding r) "G09019" (vwStyleSpan v) ("フォントを埋め込んでいません: " <> name <> maybe "" pdfXLocation finding) (("font", FactText name) : maybe [] pdfXFacts finding)
+        | (name, finding) <- nubBy (\l r' -> fst l == fst r') findings
+        ]
+  where
+    findings = case vwIntentProfile v of
+      Nothing -> [(name, Nothing) | name <- vwUnembeddedFonts v]
+      Just _ -> [(x4Detail p, Just p) | p <- vwX4 v, isEmbedding p, not (x4Unchecked p)]
 
 -- | G09020: a spot colour space, one per colorant (docs/adr ADR 0232).
 spotColors :: Rules -> View -> [Diagnostic]
