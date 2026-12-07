@@ -130,6 +130,21 @@ tests race han sans serif noto =
             glyfVariable <- loadFont serif >>= either (assertFailure . show) pure
             map fontIsCff2 [cff2, sans, glyfVariable] @?= [True, False, False]
             map fontIsCff [cff2, sans, glyfVariable] @?= [False, True, False],
+          testCase "root ADR 0588 I2: quadratic, cubic, and variable outlines use the selected face" $ do
+            cff2 <- load "SourceSerif4Variable-Roman.otf"
+            regular <- loadFontAt (FontInstance Nothing [("wght", 400)]) serif >>= either (assertFailure . show) pure
+            bold <- loadFontAt (FontInstance Nothing [("wght", 900)]) serif >>= either (assertFailure . show) pure
+            let outline f text = case shapeUnits f (shapeRequest text) of
+                  [(gid, _, _)] -> glyphOutline f gid
+                  _ -> OutlineReadFailure
+                has segment = \case OutlinePath ss -> any segment ss; _ -> False
+                quad = \case OutlineQuad {} -> True; _ -> False
+                cubic = \case OutlineCubic {} -> True; _ -> False
+            assertBool "glyf emits a quadratic" (has quad (outline regular "O"))
+            assertBool "CFF emits a cubic" (has cubic (outline sans "O"))
+            assertBool "CFF2 emits a cubic" (has cubic (outline cff2 "O"))
+            assertBool "weight changes the outline" (outline regular "O" /= outline bold "O")
+            outline regular " " @?= OutlinePath [],
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

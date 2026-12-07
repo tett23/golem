@@ -38,6 +38,9 @@ module Golem.Driver
     metadataValues,
     epubConfig,
     Evaluated (..),
+    evReassemble,
+    evReevaluate,
+    evRecheckPdfSource,
     localStylesOf,
     manuscriptPaths,
     docStyles,
@@ -106,7 +109,7 @@ import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Parser.AST qualified as A
-import Golem.Parser.Lower (numberWord)
+import Golem.Parser.Lower (concealedSpans, numberWord)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
 import Golem.Pdf qualified as P
 import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
@@ -173,6 +176,7 @@ standaloneSvg file width height entry styleFile = do
                   size = (w, h)
                   block (Block span' _ _ body) = case body of
                     BlankLines _ -> Right []
+                    HidePage {} -> Left (failure infos span' "ページ座標の黒塗りは PDF にだけ指定できます。SVG は更新されません")
                     PathBlock (PathNumber index)
                       | Just def <- Map.lookup index (erPaths result) ->
                           first (failure infos span') ((\drawing -> [(Nothing, drawing)]) <$> standalonePath local size def)
@@ -248,6 +252,7 @@ withProjectDrawings manifest consume
             diagnostics = evDiagnostics e
             failed = failure (projectManifestFile project) sources
         case evBook e of
+          Just book | not (null (pageHides book)) -> Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources)
           Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
           _ -> Left (ProjectFailure diagnostics sources)
   where
@@ -381,13 +386,16 @@ build opts = withOutputLock (optRoot opts) $ do
   -- the PDF for print and the PDF for the screen of an earlier build (docs/adr/0326, root ADR 0431)
   let staleCandidates = fromMaybe allTargets selectedTargets
       staleEmbedding = any embeddingFailure (brDiagnostics result)
+      findings = brDiagnostics result
+      hideFailure d = diagCode d `elem` map DiagnosticCode ["G02346", "G02347", "G07165", "G07166", "G08130"]
+      keepPrevious = any hideFailure findings || (hasErrors findings && any isConcealedSource (Map.elems (brSources result)))
   forM_ staleCandidates $ \t -> do
     let dir = optRoot opts </> targetOutputDir t
         wasWritten = any ((== dir) . takeDirectory) (brWritten result)
         selectedPdf = isPdfTarget t && t `elem` fromMaybe [TargetPdf] selectedTargets
         cleanPdf = selectedPdf && optProfile opts == Prod && hasErrors (brDiagnostics result)
         cleanEmbedding = t /= TargetText && staleEmbedding
-    when (not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
+    when (not keepPrevious && not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) (cleanDir dir)
   pure result
@@ -575,9 +583,18 @@ buildCore approval inMemory opts0 = do
           _ -> pure []
         let outside = outsideStyleFileDiagnostics diagFid (evStyle e) missing
             files = outside <> if null denied then targetFileDiagnostics diagFid declared selected locals missing fontDiags t else denied
-            ds = files <> [d | isPdfTarget t, d <- fontDiags]
+            hideErrors =
+              [ unsupportedHide (T.pack (show t)) sp
+              | not (isPdfTarget t),
+                -- The CLI check inspects all targets without requesting output.
+                not (optCheckOnly opts && targets == allTargets) || t `elem` targetsOf (projectManifest project),
+                book <- maybe [] pure (evBook e),
+                (sp, _) <- pageHides book
+              ]
+            ds = files <> [d | isPdfTarget t, d <- fontDiags] <> hideErrors
         pure (t, map (adjustForProfile (optProfile opts)) ds)
       let fileDiags = nub (concatMap snd perTarget)
+          checkHide = optCheckOnly opts && pdfAny && maybe False (not . null . pageHides) (evBook e)
           -- G07001, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
           writable = [t | (t, ds) <- perTarget, not (hasErrors ds), t /= TargetPdf || null marksDiags, t /= TargetPdfScreen || null screenStops]
           -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
@@ -587,9 +604,10 @@ buildCore approval inMemory opts0 = do
               <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
               <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
       unless (optCheckOnly opts || inMemory || isJust approval) $
-        forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t -> do
-          unsafe <- unsafeOutputDirs (optRoot opts) [t]
-          when (null unsafe) (cleanDir (optRoot opts </> targetOutputDir t))
+        forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t ->
+          unless (any isConcealedSource (Map.elems infos)) $ do
+            unsafe <- unsafeOutputDirs (optRoot opts) [t]
+            when (null unsafe) (cleanDir (optRoot opts </> targetOutputDir t))
       case evBook e of
         Just book
           | not (hasErrors (finish evDiags)) && not (optCheckOnly opts) -> do
@@ -624,12 +642,20 @@ buildCore approval inMemory opts0 = do
                 null marksDiags,
                 let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
                     checkFonts = bookHasInline isInlineFontControl book,
-                checkFit || checkFonts -> do
+                checkHide || checkFit || checkFonts -> do
                   (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book bib
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
                   inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
-                  pure (fitDiags <> inlineDiags)
+                  hideDiags <-
+                    if checkHide
+                      then do
+                        let printPdf = TargetPdf `elem` targets
+                            screenUa = if TargetPdfScreen `elem` targets then Just (join (tgPdfScreen declared)) else Nothing
+                        result <- renderPdfOutputsWithDiagnostics printPdf screenUa [] golemVersion (optFonts opts) input
+                        pure (either id (const []) result)
+                      else pure []
+                  pure (fitDiags <> inlineDiags <> hideDiags)
             _ -> pure []
           checkWebDiags <- case evBook e of
             Just book
@@ -712,6 +738,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
         OpenTypeFeatures _ _ _ xs -> any inline xs
         FontAxes _ _ _ xs -> any inline xs
         FontFallback _ _ xs -> any inline xs
+        Outlined _ xs -> any inline xs
         Ruby _ _ a -> any inline (raBase a)
         Kenten _ _ xs -> any inline xs
         Color _ _ xs -> any inline xs
@@ -1689,21 +1716,23 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
       -- the PDF/UA of [targets.pdf-screen] (root ADR 0431)
       screenUa = if screen then Just (join (tgPdfScreen (manifestTargets (projectManifest project)))) else Nothing
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
-  r <- renderPdfOutputsWithFontPlan printed screenUa declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+      keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
+      hiddenSource = hasConcealmentSyntax . sfText
+  r <- preparePdfOutputs printed screenUa declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
   case r of
     Left ds -> do
-      when (isNothing approve && not inMemory && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
+      when (isNothing approve && not inMemory && not keepPrevious && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) (mapM_ cleanDir dirs)
       pure ([], ds <> fontNotice, Nothing)
-    Right ((bytes, notices, view, starts, screenBytes), fonts)
+    Right ((output, notices, view, starts, screenOutput), fonts)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)
-      | inMemory -> pure ([], notices <> fontNotice <> glyphs, Just (bytes, view))
+      | inMemory -> pure ([], notices <> fontNotice <> glyphs, Just (pdfBytes output, view))
       -- G08100, G08103, G07127 and G07128 are errors in prod and stop the PDF; the PDF of an earlier build goes too (docs/adr 0081, docs/adr/0268, docs/adr/0389)
       -- G07128 is reported by buildCore, and only stops the PDF here
       | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> pdfSidenoteIndents opts e diagFid)) -> do
-          when (isNothing approve) (mapM_ cleanDir dirs)
+          when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
           pure ([], notices <> fontNotice <> glyphs, Nothing)
       | otherwise -> do
           refused <- maybe (pure []) (\confirm -> confirm fonts) approve
@@ -1715,17 +1744,18 @@ writePdfTarget root approve inMemory printed screen opts e diagFid book bib = do
                   then do
                     cleanDir dir
                     createDirectoryIfMissing True dir
-                    BS.writeFile out bytes
+                    writePdfToFile output out
                     -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
-                    writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts)
+                    let sourceStarts = if keepPrevious then map (const Nothing) starts else starts
+                    writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                     pure [out, pagesOut]
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
-              screenFiles <- case screenBytes of
-                Just sb | screen -> do
+              screenFiles <- case screenOutput of
+                Just prepared | screen -> do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
-                  BS.writeFile screenOut sb
+                  writePdfToFile prepared screenOut
                   pure [screenOut]
                 _ -> pure []
               pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs, Nothing)
@@ -1742,7 +1772,17 @@ pdfInputOf :: BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart
 pdfInputOf opts e diagFid book bib =
   let project = evProject e
       -- the manifest, style.toml, the sources and the options that change the output (golem-pdf ADR 0004)
-      inputs = projectManifestText project : evStyleText e : [sfText sf | sf <- Map.elems (projectSources project)] <> [optionsInput opts]
+      sources = projectSources project
+      concealCoordinates = not (null (pageHides book))
+      -- Document IDs must not depend on the private content or its length.
+      publicSources =
+        [ source
+        | (fid, sf) <- Map.toList sources,
+          not concealCoordinates,
+          let source = sfText sf,
+          not (hasConcealmentSyntax source) || null (concealedSpans fid (sfCst sf))
+        ]
+      inputs = projectManifestText project : evStyleText e : publicSources <> [optionsInput opts]
    in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.
@@ -1804,3 +1844,18 @@ textIndents style st = case paraStyle style st of
     let firstLine = max 0 (truncate (a + b))
      in (firstLine, if lb == Just KeepLines then firstLine else max 0 (truncate a))
   _ -> (0, 0)
+
+pageHides :: Book -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
+pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs
+
+unsupportedHide :: Text -> SrcSpan -> Diagnostic
+unsupportedHide target at =
+  diagnostic "G08130" Error at ("ページ座標の黒塗りは PDF にだけ指定できます。" <> target <> " の成果物は更新されません")
+
+hasConcealmentSyntax :: Text -> Bool
+hasConcealmentSyntax text = "[hide" `T.isInfixOf` text || "@hide" `T.isInfixOf` text
+
+isConcealedSource :: SourceInfo -> Bool
+isConcealedSource (SourceInfo path lines')
+  | takeExtension path == ".gm" = any (hasConcealmentSyntax . lineText lines') [0 .. lineCount lines' - 1]
+  | otherwise = False

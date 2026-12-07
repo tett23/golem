@@ -57,6 +57,8 @@ unwritableText = concatMap blockDiags . docBlocks
       FrameBlock _ bs -> concatMap blockDiags bs
       PathBlock _ -> []
       MasterBlock _ -> []
+      HideBlock {} -> []
+      HidePage {} -> []
     inlines :: [InlineF r] -> [Diagnostic]
     inlines = concatMap inline
     inline :: InlineF r -> [Diagnostic]
@@ -69,6 +71,7 @@ unwritableText = concatMap blockDiags . docBlocks
       OpenTypeFeatures _ _ _ xs -> inlines xs
       FontAxes _ _ _ xs -> inlines xs
       FontFallback _ _ xs -> inlines xs
+      Outlined _ xs -> inlines xs
       VariationGlyph sp b v _ -> at sp (T.pack [b, v])
       DirectCid sp _ _ _ fallback -> at sp fallback
       Tcy sp (TcyLiteral t) -> at sp t
@@ -89,6 +92,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Aki {} -> []
       Kern {} -> []
       Fill {} -> []
+      HideInline {} -> []
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs
@@ -130,6 +134,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       OpenTypeFeatures sp _ _ xs -> bounded sp (concatMap parts xs)
       FontAxes sp _ _ xs -> bounded sp (concatMap parts xs)
       FontFallback sp _ xs -> bounded sp (concatMap parts xs)
+      Outlined sp xs -> bounded sp (concatMap parts xs)
       VariationGlyph sp base _ _ -> bounded sp [KernText (T.singleton base)]
       DirectCid sp _ _ _ fallback -> bounded sp [KernText fallback]
       Kenten _ _ xs -> concatMap parts xs

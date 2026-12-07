@@ -41,7 +41,7 @@ import Golem.Emet (Program, programModules)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
@@ -70,6 +70,9 @@ data Source = Source
     srcInProject :: !Bool
   }
 
+-- The index is shared after its first use. Asset indexes come from evaluation.
+data FileLines = SourceLines !Text LineIndex | AssetLines !LineIndex
+
 data Workspace = Workspace
   { wsRoot :: !FilePath,
     wsOverlay :: !(Map FilePath Text),
@@ -85,8 +88,8 @@ data Workspace = Workspace
     wsFullEvaluations :: !Int,
     -- | every .gm file under the root, for @import completion
     wsSourceFiles :: ![FilePath],
-    -- | the line index of every known file, for position conversion (ADR 0002)
-    wsLines :: !(Map FilePath LineIndex),
+    -- | position conversion (ADR 0002) for the files the client asks about
+    wsLines :: !(Map FilePath FileLines),
     -- | the table files the client has been asked to watch (golem-eval ADR 0004)
     wsWatchedTables :: !(Set.Set FilePath),
     -- | the functions of .emet as the last evaluation that checked them had them (docs/adr/0170)
@@ -188,8 +191,14 @@ rebuildLines ws =
   let projectTexts = case wsEvaluated ws of
         Just e -> Map.fromList [(sfPath sf, sfText sf) | sf <- Map.elems (projectSources (evProject e))]
         Nothing -> Map.empty
-      assetLines = Map.fromList [(siPath si, siLines si) | si <- Map.elems (assetSources ws)]
-   in ws {wsLines = Map.union (Map.map mkLineIndex (Map.unions [wsOverlay ws, projectTexts, wsSettings ws])) assetLines}
+      sourceLines = Map.mapWithKey (sourceLinesOf ws) (Map.unions [wsOverlay ws, projectTexts, wsSettings ws])
+      assetLines = Map.fromList [(siPath si, AssetLines (siLines si)) | si <- Map.elems (assetSources ws)]
+   in ws {wsLines = Map.union sourceLines assetLines}
+
+sourceLinesOf :: Workspace -> FilePath -> Text -> FileLines
+sourceLinesOf ws path txt = case Map.lookup path (wsLines ws) of
+  Just entry@(SourceLines previous _) | previous == txt -> entry
+  _ -> SourceLines txt (mkLineIndex txt)
 
 -- | The files the last evaluation read for @table and @listing (golem-eval ADR 0004).
 assetSources :: Workspace -> Map FileId SourceInfo
@@ -232,8 +241,11 @@ lineIndexOf :: Workspace -> FilePath -> LineIndex
 lineIndexOf ws path
   | path == "style.toml" || path == "manifest.toml",
     Just text <- settingsText ws path =
-      mkLineIndex text
-  | otherwise = Map.findWithDefault (mkLineIndex "") path (wsLines ws)
+      indexOf (sourceLinesOf ws path text)
+  | otherwise = maybe (mkLineIndex "") indexOf (Map.lookup path (wsLines ws))
+  where
+    indexOf (SourceLines _ index) = index
+    indexOf (AssetLines index) = index
 
 -- | The editor's text takes precedence over the file read from disk.
 settingsText :: Workspace -> FilePath -> Maybe Text
@@ -266,7 +278,7 @@ updateFile ws0 path text = do
   let ws =
         ws0
           { wsOverlay = Map.insert path text (wsOverlay ws0),
-            wsLines = Map.insert path (mkLineIndex text) (wsLines ws0)
+            wsLines = Map.insert path (sourceLinesOf ws0 path text) (wsLines ws0)
           }
   case wsEvaluated ws of
     Just e
@@ -308,7 +320,9 @@ replaceFile e fid sf res =
       oldS0 = maybe [] erDiagnostics (Map.lookup fid (evResults e))
       oldSyn = maybe [] sfSyntaxDiagnostics (Map.lookup fid (projectSources p))
       results = Map.insert fid res (evResults e)
-      (book, s1) = evReassemble e results
+      updated = p {projectSources = Map.insert fid sf (projectSources p)}
+      !checkPdf = evRecheckPdfSourceFor e fid
+      (book, s1) = evAssembleWith e updated results
       kept =
         [ d
         | d <- evDiagnostics e,
@@ -316,11 +330,11 @@ replaceFile e fid sf res =
           d `notElem` evS1Diagnostics e
         ]
    in e
-        { evProject = p {projectSources = Map.insert fid sf (projectSources p)},
+        { evProject = updated,
           evResults = results,
           evBook = book,
           evS1Diagnostics = s1,
-          evPdfStaticByFile = LazyMap.insert fid (evRecheckPdfSource e sf) (evPdfStaticByFile e),
+          evPdfStaticByFile = LazyMap.insert fid (checkPdf sf) (evPdfStaticByFile e),
           evDiagnostics = sortDiagnostics (kept <> sfSyntaxDiagnostics sf <> erDiagnostics res <> s1)
         }
 

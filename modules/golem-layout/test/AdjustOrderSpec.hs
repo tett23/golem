@@ -123,7 +123,7 @@ kindTests =
     testCase "the glue at the end of a paragraph has no kind and no size" $
       [(itemKind g, itemZw g) | g@Glue {} <- compose (defaultComposeEnv fs) "漢", itemStretch g >= filStretch] @?= [(OtherGlue, 0)],
     testCase "every kind but OtherGlue has a name, those style.toml reads, in the order of the table" $
-      mapMaybe glueKindName [minBound .. maxBound] @?= adjustPlaceNames
+      mapMaybe glueKindName (adjustableGlueKinds <> [OtherGlue, FillGlue]) @?= adjustPlaceNames
   ]
 
 -- * lines made by hand
@@ -242,7 +242,7 @@ staged =
     AdjustStaged [named] [named]
   ]
   where
-    named = [k | k <- [minBound .. maxBound], k /= OtherGlue]
+    named = adjustableGlueKinds <> [FillGlue]
 
 -- | The stage of a kind in an order, the kinds of no stage after every stage.
 stageIn :: [[GlueKind]] -> GlueKind -> Int

@@ -1026,6 +1026,12 @@ printf 'main = setNumCapabilities 8\n' >"$Q/modules/a/test/Main.hs"
 run rts_capabilities "$Q"
 expect "rts-capabilities: a call of setNumCapabilities" 1
 if grep -qx 'modules/a/test/Main.hs:1' "$WORK/err"; then ok; else ng "rts-capabilities: the call is named by file and line"; fi
+printf 'main = pure ()\n' >"$Q/modules/a/test/Main.hs"
+printf 'void change_capabilities(void) { setNumCapabilities(2); }\n' >"$Q/modules/a/startup.c"
+run rts_capabilities "$Q"
+expect "root ADR 0590 I1: native startup cannot change capabilities after initialization" 1
+if grep -qx 'modules/a/startup.c:1' "$WORK/err"; then ok; else ng "rts-capabilities: the C call is named by file and line"; fi
+rm "$Q/modules/a/startup.c"
 # the forms that slipped past the check (docs/adr/0069); cabal 3.18.1 reads
 # a field on the lines after its name and the names of sections and fields
 # in any case, and GHC 9.10.3 keeps the last -with-rtsopts only

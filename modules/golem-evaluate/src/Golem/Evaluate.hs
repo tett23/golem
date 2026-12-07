@@ -4,6 +4,10 @@ bibliography. golem-driver writes the outputs from what this evaluates.
 -}
 module Golem.Evaluate
   ( Evaluated (..),
+    evReassemble,
+    evReevaluate,
+    evRecheckPdfSource,
+    evRecheckPdfSourceFor,
     evaluateProject,
     evaluateProjectWith,
     evaluateProjectWithBookChecks,
@@ -122,11 +126,11 @@ data Evaluated = Evaluated
     last evaluation; without S1 when there is an error among the
     diagnostics of the project stage and of S0 (golem-lsp ADR 0004),
     except the source name checks repeated against the IR (root ADR 0518).
-    -} evReassemble :: Map FileId EvalResult -> (Maybe Book, [Diagnostic]),
+    -} evAssembleWith :: Project -> Map FileId EvalResult -> (Maybe Book, [Diagnostic]),
     {- | S0 of one file again, in the context of the last evaluation
     (the LSP re-evaluates the edited file alone when nothing that other
     files depend on has changed).
-    -} evReevaluate :: FileId -> SourceFile -> EvalResult,
+    -} evEvaluateWith :: Project -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult,
     {- | the names of the commands of the plugins, in order, for completion;
     empty when the plugins failed to load (docs/adr ADR 0031)
     -} evPluginCommands :: ![Text],
@@ -139,8 +143,29 @@ data Evaluated = Evaluated
     -- | The error of a PDF/A declaration without an output intent, when selected.
     evPdfaIntentDiagnostics :: [Diagnostic],
     -- | Rechecks the edited file without repeating the walk of other files.
-    evRecheckPdfSource :: SourceFile -> [Diagnostic]
+    evPdfCheckWith :: SourceSettings -> SourceFile -> [Diagnostic]
   }
+
+-- | Reassemble with the current project, including its replacement sources.
+evReassemble :: Evaluated -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+evReassemble e = evAssembleWith e (evProject e)
+
+-- | Evaluate one edited file with the current project and its imports.
+evReevaluate :: Evaluated -> FileId -> SourceFile -> EvalResult
+evReevaluate e = evEvaluateWith e (evProject e) (evResults e)
+
+-- | Recheck the source without repeating the walk of other files.
+evRecheckPdfSource :: Evaluated -> SourceFile -> [Diagnostic]
+evRecheckPdfSource e source =
+  let A.File fid _ = sfAst source
+   in evRecheckPdfSourceFor e fid source
+
+-- | Select the file's checker without retaining the evaluated workspace.
+evRecheckPdfSourceFor :: Evaluated -> FileId -> SourceFile -> [Diagnostic]
+evRecheckPdfSourceFor e fid =
+  let !settings = sourceSettingsOf (evProject e) fid
+      !check = evPdfCheckWith e
+   in check settings
 
 -- | The styles each file defines, of the files that define any (docs/adr ADR 0014).
 localStylesOf :: Evaluated -> Map FileId LocalStyles
@@ -172,7 +197,7 @@ withEvaluatedSources e =
 sourceInfos :: Project -> Map FileId SourceInfo
 sourceInfos p =
   Map.insert (projectManifestFile p) (SourceInfo "manifest.toml" (mkLineIndex (projectManifestText p))) $
-    Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources p)
+    Map.map sourceInfoOf (projectSources p)
 
 {- | The context of the book a plugin may ask for (docs/adr/0121): the
 values the layout uses, horizontal writing without [page] and kanji
@@ -256,13 +281,20 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style
               -- style.toml, which the context comes from, when a plugin asks for it: the LSP watches it (docs/adr/0121)
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook))]
-              pdfCheck source
+              pdfCheck settings source
                 | hasErrors (sfSyntaxDiagnostics source) = []
                 | otherwise =
-                    let ast@(A.File fid _) = sfAst source
-                     in pdfSourceDiagnostics style (sourceSettingsOf project fid) (fileOverrides table hook ast) ast
-              pdfByFile = LazyMap.map pdfCheck (projectSources project)
-              intentDiags = pdfaIntentDiagnostics project style
+                    let ast = sfAst source
+                     in pdfSourceDiagnostics style settings (fileOverrides table hook ast) ast
+              !sourceSettings = projectSourceSettings project
+              !defaultSource = manifestSource (projectManifest project)
+              pdfByFile =
+                LazyMap.mapWithKey
+                  (\fid -> pdfCheck (Map.findWithDefault defaultSource fid sourceSettings))
+                  (projectSources project)
+              !intentFile = projectManifestFile project
+              !intentText = projectManifestText project
+              intentDiags = pdfaIntentDiagnostics intentFile intentText manifest0 style
           -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
           frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           let styleSource = if isJust styleBytes then styleFid else projectManifestFile project
@@ -287,7 +319,7 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
                   staticDiags = concatMap fst (Map.elems checks)
                   staticBook = bookDiagnostics checks
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (const (Nothing, [])) (reeval profile project style assets citeKeys hook table Map.empty) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -309,13 +341,13 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
                   projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
-                  reassemble values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest project projectDiags values
+                  reassemble current values =
+                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
-                  (book, s1Diags) = reassemble results
-                  again = reeval profile project style assets citeKeys hook table results
+                  (book, s1Diags) = reassemble project results
+                  again current = reeval profile current style assets citeKeys hook table
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
 
 {- | PDF-only findings of the source walk (root ADR 0516). Target selection
@@ -325,13 +357,12 @@ pdfStaticDiagnostics :: Evaluated -> [Diagnostic]
 pdfStaticDiagnostics = concat . Map.elems . evPdfStaticByFile
 
 -- | PDF/A requires an intent in style.toml, regardless of evaluation.
-pdfaIntentDiagnostics :: Project -> Style -> [Diagnostic]
-pdfaIntentDiagnostics project style =
+pdfaIntentDiagnostics :: FileId -> Text -> Manifest -> Style -> [Diagnostic]
+pdfaIntentDiagnostics fid text manifest style =
   [ diagnostic "G03113" Error sp "PDF/A には [color] の intent が要ります"
-  | isJust (tgPdfA (manifestTargets (projectManifest project))),
+  | isJust (tgPdfA (manifestTargets manifest)),
     isNothing (stIntent style),
-    let fid = projectManifestFile project
-        sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid (projectManifestText project) ["targets", "pdf", "pdfa"])
+    let sp = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid text ["targets", "pdf", "pdfa"])
   ]
 
 -- | Resolve list entries once, before any output (root ADR 0470).
@@ -776,7 +807,7 @@ evaluateDrawingManuscript root path style = do
       functions <- loadFunctions files Map.empty (functionsFileBase project) manifest roots
       let table = functionTableOf drawingHandlers project roots functions
           results = foldl' (evaluateOne project table) Map.empty (projectOrder project)
-          infos = Map.map (\sf -> SourceInfo (sfPath sf) (mkLineIndex (sfText sf))) (projectSources project) <> lfSources functions
+          infos = Map.map sourceInfoOf (projectSources project) <> lfSources functions
           ds = lfDiagnostics functions <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project)) <> concatMap erDiagnostics (Map.elems results)
       pure $ case projectChapters project of
         [(fid, _)] | not (hasErrors ds), Just result <- Map.lookup fid results -> Right (infos, result)

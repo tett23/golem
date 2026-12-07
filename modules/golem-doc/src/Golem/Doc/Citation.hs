@@ -128,6 +128,7 @@ countInline = \case
   OpenTypeFeatures _ _ _ xs -> citationCount xs
   FontAxes _ _ _ xs -> citationCount xs
   FontFallback _ _ xs -> citationCount xs
+  Outlined _ xs -> citationCount xs
   Link _ _ xs -> citationCount xs
   Lang _ _ xs -> citationCount xs
   Resolved _ _ _ xs -> citationCount xs

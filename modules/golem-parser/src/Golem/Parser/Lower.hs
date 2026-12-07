@@ -1,14 +1,17 @@
 -- | Lowering the CST to the AST (golem-parser ADR 0005).
 module Golem.Parser.Lower
   ( lower,
+    concealedSource,
+    concealedSpans,
     numberWord,
   )
 where
 
 import Data.ByteString qualified as BS
-import Data.Char (isDigit)
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Char (isDigit, ord)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
+import Data.List (find, sortOn, tails)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -52,6 +55,133 @@ lower :: FileId -> Node -> File
 lower fid root = case annotate fid root of
   PN _ _ cs -> File fid (blocks cs)
   PT {} -> File fid []
+
+-- | Preserve offsets and newlines while removing the bytes of hidden content
+-- from diagnostic excerpts (root ADR 0589). The editing CST remains lossless.
+concealedSource :: FileId -> Node -> Text -> Text
+concealedSource fid root source
+  | not (T.isInfixOf "[hide" source || T.isInfixOf "@hide" source) = source
+  | otherwise =
+    case sortOn spanStart (known <> missingSlots <> fencedBodies) of
+      [] -> source
+      spans -> TE.decodeUtf8 (BS.concat (mask 0 bytes spans))
+  where
+    bytes = TE.encodeUtf8 source
+    known = concealedSpans fid root
+    mask _ rest [] = [rest]
+    mask off rest (s : ss)
+      | spanEnd s <= off = mask off rest ss
+      | otherwise =
+        let start = max off (spanStart s)
+            (before, after) = BS.splitAt (start - off) rest
+            (hidden, remaining) = BS.splitAt (spanEnd s - start) after
+         in before : maskBytes hidden : mask (spanEnd s) remaining ss
+    maskBytes = TE.encodeUtf8 . T.map invisible . TE.decodeUtf8
+    invisible c
+      | c == '\n' = '\n'
+      | ord c < 0x80 = ' '
+      | ord c < 0x800 = '\x00A0'
+      | ord c < 0x10000 = '\x2007'
+      | otherwise = '\xE0020'
+    rows = BS.split 10 bytes
+    locatedLines = zip (scanl (\n line -> n + BS.length line + 1) 0 rows) rows
+    missingSlots = slots 0 bytes
+    slots off rest =
+      case BS.breakSubstring "[hide" rest of
+        (_, tailBytes) | BS.null tailBytes -> []
+        (before, tailBytes) ->
+          let commandStart = off + BS.length before
+              after = BS.drop 5 tailBytes
+              continued = slots (commandStart + 5) after
+              argument = BS.takeWhile (`notElem` [10, 93]) after
+           in case (BS.uncons after, BS.elemIndex 58 argument) of
+                (Just (separator, _), Just at)
+                  | separator `elem` [9, 32, 58],
+                    let body = commandStart + 6 + at,
+                    not (any (\span' -> spanStart span' <= body && body <= spanEnd span') known) ->
+                      let sameLine = BS.takeWhile (/= 10) (BS.drop (at + 1) after)
+                       in case BS.elemIndex 93 sameLine of
+                            Nothing -> [mkSpan fid body (BS.length bytes)]
+                            Just close -> mkSpan fid body (body + close) : slots (body + close + 1) (BS.drop (at + close + 2) after)
+                _ -> continued
+    fencedBodies =
+      [ mkSpan fid body end
+        | ((_, commandLine), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
+          let trimmed = BS.dropWhile blank commandLine,
+          isHideCommand trimmed,
+          BS.dropWhileEnd blank (BS.dropWhile blank fence) == ":::",
+          let body = open + BS.length fence + 1
+              end = maybe (BS.length bytes) fst (find (\(_, row) -> BS.dropWhileEnd blank (BS.dropWhile blank row) == ":::") following)
+      ]
+    isHideCommand line =
+      case BS.stripPrefix "@hide" line of
+        Just rest -> maybe True (blank . fst) (BS.uncons rest)
+        Nothing -> False
+    blank b = b == 9 || b == 32
+
+concealedSpans :: FileId -> Node -> [SrcSpan]
+concealedSpans fid = walk . annotate fid
+  where
+    walk (PN NInlineCommand _ cs)
+      | commandName cs == "hide" = map pspan [slot | slot@(PN NProseSlot _ _) <- cs]
+    walk (PN NBlockCommand _ cs)
+      | commandName cs == "hide" = map pspan [body | body@(PN NCommandBody _ _) <- cs]
+    walk (PN NAttributed _ cs) =
+      let commandNodes = [c | c@(PN NBlockCommand _ _) <- cs]
+          muted = [pspan c | group <- commandGroups commandNodes, c <- concealedCommands group]
+          privateTarget = hiddenTarget cs
+          seen p
+            | pspan p `elem` muted = [pspan p]
+            | privateTarget = hiddenOrWalk p
+            | otherwise = walk p
+       in concatMap seen cs
+    walk (PN _ _ cs) = concatMap walk cs
+    walk PT {} = []
+    hiddenOrWalk (PN NDiv _ cs) =
+      case [s | PT KDivMark s _ <- cs] of
+        [l, r] -> [mkSpan fid (spanEnd l) (spanStart r)]
+        [l] -> [mkSpan fid (spanEnd l) (maximum (spanEnd l : map (spanEnd . pspan) cs))]
+        _ -> []
+    hiddenOrWalk p
+      | isBlockNode p && pkind p /= NBlockCommand = [pspan p]
+      | otherwise = walk p
+
+commandName :: [P] -> Text
+commandName cs = fromMaybe "" (listToMaybe [t | PT KIdent _ t <- cs])
+
+hiddenTarget :: [P] -> Bool
+hiddenTarget cs = case reverse (commandGroups [c | c@(PN NBlockCommand _ _) <- cs]) of
+  lastGroup : _ ->
+    any takesHiddenBody lastGroup
+      || (any ((== NDiv) . pkind) cs && maybe False coordinateHide (listToMaybe (reverse lastGroup)))
+  [] -> False
+
+coordinateHide :: P -> Bool
+coordinateHide (PN NBlockCommand _ cs) = commandName cs == "hide" && pageCoordinates cs
+coordinateHide _ = False
+
+takesHiddenBody :: P -> Bool
+takesHiddenBody (PN NBlockCommand _ cs) =
+  commandName cs == "hide" && not (any ((== NCommandBody) . pkind) cs) && not (pageCoordinates cs)
+takesHiddenBody _ = False
+
+concealedCommands :: [P] -> [P]
+concealedCommands = drop 1 . dropWhile (not . takesHiddenBody)
+
+commandGroups :: [P] -> [[P]]
+commandGroups xs = case break hasBody xs of
+  (before, commandNode : rest) -> (before <> [commandNode]) : (if null rest then [] else commandGroups rest)
+  (before, []) -> [before | not (null before)]
+  where
+    hasBody (PN _ _ cs) = any ((== NCommandBody) . pkind) cs
+    hasBody PT {} = False
+
+pageCoordinates :: [P] -> Bool
+pageCoordinates cs = not (null [() | PN NKeywordArgument _ ks <- cs, PT KWord _ "page" : _ <- [significant ks]])
+
+mutedBlocks :: [P] -> [Located Block]
+mutedBlocks cs =
+  [Located (coverSpan (map pspan cs)) ErrorBlock | any (\p -> not (isTriviaP p) && pkind p /= NBlankLines) cs]
 
 -- ------------------------------------------------------------------ blocks
 
@@ -153,27 +283,41 @@ attributed :: P -> [Located Block]
 attributed (PN _ sp cs) =
   let cmds = [c | c@(PN NBlockCommand _ _) <- cs]
       target = case [c | c <- cs, (isBlockNode c && pkind c /= NBlockCommand) || pkind c == NDiv] of
-        (PN NDiv dsp dcs : _) -> Just (Located dsp (Fenced (length [() | PT KDivMark _ _ <- dcs] == 2) (blocks dcs)))
+        (PN NDiv dsp dcs : _) ->
+          let closed = length [() | PT KDivMark _ _ <- dcs] == 2
+              contents = if hiddenTarget cs then mutedBlocks (filter ((/= KDivMark) . pkind) dcs) else blocks dcs
+           in Just (Located dsp (Fenced closed contents))
+        (b : _) | hiddenTarget cs -> Just (Located (pspan b) ErrorBlock)
         (b : _) -> block b
         [] -> Nothing
-      groups = segments cmds
+      groups = commandGroups cmds
       lastIndex = length groups - 1
       one i g =
-        let t = if i == lastIndex then target else Nothing
-            lcs = map blockCommand g
+        let hidden = concealedCommands g
+            visible = take (length g - length hidden) g
+            fence =
+              case (i == lastIndex, target, reverse visible) of
+                (True, Just (Located at Fenced {}), lastCommand : _)
+                  | coordinateHide lastCommand -> Just (pspan lastCommand, at)
+                _ -> Nothing
+            t = if i == lastIndex && isNothing fence then target else Nothing
+            rects = map lowerCoordinates (filter coordinateHide visible)
+            lowerCoordinates commandNode = case (fence, blockCommand commandNode) of
+              (Just (commandAt, bodyAt), Located at (BlockCommand n args bs)) | at == commandAt ->
+                Located at (BlockCommand n args (bs <> [Located bodyAt ErrorBlock]))
+              (_, ordinary) -> ordinary
+            lcs = map (lowerCommand hidden) (filter (not . coordinateHide) visible)
+            lowerCommand payload commandNode = case blockCommand commandNode of
+              Located at (BlockCommand n args bs) | takesHiddenBody commandNode ->
+                Located at (BlockCommand n args (bs <> mutedBlocks payload))
+              ordinary -> ordinary
          in case (lcs, t) of
-              ([single], Nothing) -> single
-              _ -> Located (coverSpan (map pspan g <> maybe [] (pure . locSpan) t)) (Attributed lcs t)
+              ([], _) -> rects <> maybe [] pure t
+              ([single], Nothing) -> rects <> [single]
+              _ -> rects <> [Located (coverSpan (map pspan g <> maybe [] (pure . locSpan) t)) (Attributed lcs t)]
    in case groups of
         [] -> [Located sp ErrorBlock]
-        _ -> zipWith one [0 :: Int ..] groups
-  where
-    hasBody = \case
-      PN _ _ ccs -> any ((== NCommandBody) . pkind) ccs
-      PT {} -> False
-    segments xs = case break hasBody xs of
-      (before, c : rest) -> (before <> [c]) : (if null rest then [] else segments rest)
-      (before, []) -> [before]
+        _ -> concat (zipWith one [0 :: Int ..] groups)
 attributed p = [Located (pspan p) ErrorBlock]
 
 blockCommand :: P -> Located Block
@@ -184,7 +328,7 @@ blockCommand (PN _ sp cs) =
           | any ((== KEquals) . pkind) sig ->
               Located sp (SetVar (Located vsp var) (exprOf sp [c | c <- sig, isExprNode c]))
         ((nsp, name) : _) ->
-          Located sp (BlockCommand (Located nsp name) (arguments sig) (concat [blocks bcs | PN NCommandBody _ bcs <- cs]))
+          Located sp (BlockCommand (Located nsp name) (arguments sig) (concat [if name == "hide" then mutedBlocks bcs else blocks bcs | PN NCommandBody _ bcs <- cs]))
         [] -> Located sp ErrorBlock
 blockCommand p = Located (pspan p) ErrorBlock
 
@@ -290,7 +434,10 @@ commandWithin inCode (PN _ sp cs) =
         [] -> Located sp ""
       args = arguments sig
       code = inCode || locValue name == "code" || (locValue name == "style" && codeArg args)
-      slots = [inlinesWithin code scs | PN NProseSlot _ scs <- cs]
+      slots =
+        [ if locValue name == "hide" then [Located ssp ErrorInline | any (not . isTriviaP) scs] else inlinesWithin code scs
+        | PN NProseSlot ssp scs <- cs
+        ]
    in Located sp (Command name args slots)
   where
     codeArg (Located _ (Positional (Word "code")) : _) = True

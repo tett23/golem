@@ -21,7 +21,7 @@ import Golem.Parser.AST (File)
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
-import Golem.Parser.Lower (lower)
+import Golem.Parser.Lower (concealedSpans, lower)
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
 import Peg.Runtime (SyntaxError (..))
@@ -50,7 +50,9 @@ parse fid src =
           || ( diagCode d `elem` [DiagnosticCode "G01010", DiagnosticCode "G01017", DiagnosticCode "G01020"]
                  && any (spanContains (diagSpan d) . diagSpan) recovered
              )
-   in (cst, sortOn (spanStart . diagSpan) (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra))
+      hidden = [s | T.isInfixOf "[hide" src || T.isInfixOf "@hide" src, s <- concealedSpans fid cst]
+      visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
+   in (cst, sortOn (spanStart . diagSpan) (filter visible (filter (not . covered) (map (syntaxErrorDiagnostic fid) errs) <> extra)))
 
 {- | The diagnostics of the blocks between ::: lines (root ADR 0459), at
 the line that opens: G01030 without the line that closes. G01031 is
@@ -205,8 +207,10 @@ syntaxErrorDiagnostic fid e =
 
 -- | Each missing separator at a comment boundary is one lint info.
 commentBoundaryInfos :: FileId -> Node -> [Diagnostic]
-commentBoundaryInfos fid = go 0
+commentBoundaryInfos fid root = filter visible (go 0 root)
   where
+    hidden = concealedSpans fid root
+    visible d = not (any (\s -> spanStart s <= spanStart (diagSpan d) && spanStart (diagSpan d) < spanEnd s) hidden)
     go start n =
       let cs = childrenAt start (nodeChildren n)
           nested = concat [go offset m | (offset, ElemNode m) <- cs]

@@ -26,6 +26,10 @@ int golem_font_embox_central(golem_font *f);
    nonempty outline flag. 0 on success. */
 int golem_font_glyph_metrics(golem_font *f, uint32_t gid, int32_t *out7);
 
+/* 0: owned segment array; 1: color glyph; 2: bitmap glyph; negative: read failure. */
+int golem_font_glyph_outline(golem_font *f, uint32_t gid, int32_t **out,
+                             size_t *count, uint32_t *units);
+
 /* A glyph explicitly covered by cmap format 14. Zero on success. */
 int golem_font_variation_glyph(golem_font *f, uint32_t base, uint32_t selector, uint32_t *out);
 

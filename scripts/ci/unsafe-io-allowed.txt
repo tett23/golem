@@ -4,6 +4,7 @@
 # that depends on its arguments alone, have no effect that can be observed,
 # and pass no value across the boundary that depends on the environment
 # (the purity chapter of the developer manual).
+modules/golem-font/src/Golem/Font.hs:glyphOutline # contours depend on immutable font bytes, instance coordinates and glyph ID; sofel scratch is locked and the result is copied before freeing it
 modules/golem-font/src/Golem/Font.hs:glyphMetrics # the pure layout asks for ink boxes as it goes; sofel uses the font bytes and immutable instance coordinates
 modules/golem-font/src/Golem/Font.hs:glyphVerticalOrigin # the pure layout asks for it per glyph in vertical text; sofel reads the font bytes and immutable instance coordinates
 modules/golem-font/src/Golem/Font.hs:variationGlyph # sofel looks up the base and selector in the immutable cmap
