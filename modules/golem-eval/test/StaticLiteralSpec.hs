@@ -338,9 +338,7 @@ tests =
             ("[number-text \"1\"]\n", "G02019"),
             ("[number-text 3 style=roman]\n", "G02019"),
             ("@number invalid\n# 見出し\n", "G02027"),
-            ("@number \"1\"\n# 見出し\n", "G02027"),
-            ("##1.2.3##\n", "G02078"),
-            ("##3:roman##\n", "G02019")
+            ("@number \"1\"\n# 見出し\n", "G02027")
           ],
       testCase "root ADR 0518 I1, I3: numeric style errors survive unrelated failures without repeated codes" $ do
         let missingNumber = "[number-text [= missing] style=roman]\n"

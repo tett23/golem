@@ -1599,25 +1599,10 @@ try {
     [join(here, 'generate.mjs'), changedReservedBracket, generated], { encoding: 'utf8' });
   assert.match(strictReservedBracket.stderr, /unsupported ReservedBracket choice 1 at /,
     'a changed reserved label must return to the unsupported report');
-  assert.doesNotMatch(strict.stderr, /^unsupported (NumberOpen|SetIdent) choice /m,
-    'both canonical prefix and class references have all-input proofs');
-  const changedNumberOpen = join(work, 'ChangedNumberOpen.hpeg');
-  writeFileSync(changedNumberOpen, original.replace(/^NumberOpen <- .*$/m,
-    "NumberOpen <- '##' [a-z] { () }"));
-  const strictNumberOpen = spawnSync(process.execPath,
-    [join(here, 'generate.mjs'), changedNumberOpen, generated], { encoding: 'utf8' });
-  assert.doesNotMatch(strict.stderr, /^unsupported BlockStart .*: !NumberOpen '#'$/m);
-  assert.match(strictNumberOpen.stderr, /^unsupported BlockStart .*: !NumberOpen '#'$/m,
-    'the heading prefix proof depends on the exact NumberOpen grammar');
-  const changedHeadingPrefix = join(work, 'ChangedHeadingPrefix.hpeg');
-  const headingPrefixMutation = original.replace("/ !NumberOpen '#' {", "/ !NumberOpen '##' {");
-  assert.notEqual(headingPrefixMutation, original);
-  writeFileSync(changedHeadingPrefix, headingPrefixMutation);
-  const strictHeadingPrefix = spawnSync(process.execPath,
-    [join(here, 'generate.mjs'), changedHeadingPrefix, generated], { encoding: 'utf8' });
-  assert.match(strictHeadingPrefix.stderr, /^unsupported BlockStart .*: !NumberOpen '##'$/m);
-  assert.match(strictNumberOpen.stderr, /unsupported NumberOpen choice 1 at /,
-    'a changed required class must return to the unsupported report');
+  assert.doesNotMatch(strict.stderr, /^unsupported SetIdent choice /m,
+    'the canonical boundary class reference has an all-input proof');
+  assert.doesNotMatch(strict.stderr, /^unsupported BlockStart .*: '#'$/m,
+    'the heading prefix is a plain block marker proved by PrefixBoundaryTotal.marker_sequence');
   const changedSetIdent = join(work, 'ChangedSetIdent.hpeg');
   writeFileSync(changedSetIdent, original.replace(/^SetIdent <- .*$/m,
     "SetIdent <- 'set' ![a-z] { () }"));
@@ -1697,11 +1682,6 @@ try {
     [join(here, 'generate.mjs'), changedChain, generated], { encoding: 'utf8' });
   assert.match(strictChain.stderr, /^unsupported CompareExpr .*AddExpr\?$/m);
   assert.doesNotMatch(strict.stderr, /^unsupported (AddExpr|MulExpr) choice /m);
-  const requiredClose = join(work, 'RequiredClose.hpeg');
-  writeFileSync(requiredClose, original.replace('NumberMark NumberBody NumberMark?', 'NumberMark NumberBody NumberMark'));
-  const strictShorthand = spawnSync(process.execPath,
-    [join(here, 'generate.mjs'), requiredClose, generated], { encoding: 'utf8' });
-  assert.match(strictShorthand.stderr, /^unsupported NumberShorthand .*NumberBody NumberMark$/m);
   const noCommentGuard = join(work, 'NoCommentGuard.hpeg');
   writeFileSync(noCommentGuard, original.replace(/^(SlotText <- .*?) !'%%'/m, '$1'));
   const strictText = spawnSync(process.execPath,

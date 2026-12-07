@@ -469,14 +469,6 @@ reservedSyntaxTests =
       Golem.Parser.AST.Paragraph is -> map Golem.Parser.AST.locValue is
       _ -> []
 
--- | The tokens of each ##…## of a source (golem-parser ADR 0011).
-shorthandNodes :: Text -> [[(SyntaxKind, Text)]]
-shorthandNodes src = go (fst (parse fid src))
-  where
-    go n
-      | nodeKind n == NNumberShorthand = [[(tokKind t, tokText t) | ElemToken t <- nodeChildren n]]
-      | otherwise = concat [go m | ElemNode m <- nodeChildren n]
-
 -- | The kinds of the children of the first node of a kind, without whitespace.
 childKindsOf :: SyntaxKind -> Text -> [SyntaxKind]
 childKindsOf k src = case go (fst (parse fid src)) of
@@ -493,50 +485,22 @@ childKindsOf k src = case go (fst (parse fid src)) of
 numberShorthandTests :: TestTree
 numberShorthandTests =
   testGroup
-    "number shorthand ##…## (golem-parser ADR 0011)"
-    [ testCase "golem-parser ADR 0014 I2, I6: styled shorthand keeps its complete body and source in the CST" $
+    "##…## is no syntax of the core (root ADR 0603)"
+    [ testCase "root ADR 0603 I1: ##…## in the middle of a paragraph is one text without diagnostics" $
         mapM_
-          ( \body -> do
-              let source = "前##" <> body <> "##後\n"
-              parseOk source
-              shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, body), (KNumberMark, "##")]]
-          )
-          ["0:tcy", "47:kanji", "804:kanji-digits", "23:custom", "23:future9-style"],
-      testCase "golem-parser ADR 0014 I3: styled code blocks and escapes do not become shorthand CST nodes" $
+          (\src -> (src, codes src, childKindsOf NParagraph src) @?= (src, [], [KText, KNewline]))
+          ["令和##6##年\n", "前##47:kanji##後\n", "a##12年\n", "a##007##\n", "a##1.2.3##\n", "a##17:Tcy##\n"],
+      testCase "root ADR 0603 I1: ##…## in items, definitions, cells and slots is text without diagnostics" $
         mapM_
-          ( \source -> do
-              parseOk source
-              shorthandNodes source @?= []
-          )
-          ["```\n##47:tcy##\n```\n", "```hs\n##804:kanji-digits##\n```\n", "\\##47:tcy##\n"],
-      testCase "golem-parser ADR 0014 I4: styled malformed bodies are retained for evaluation diagnostics" $
-        mapM_
-          ( \body -> do
-              let source = "##" <> body <> "##\n"
-              parseOk source
-              shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, body), (KNumberMark, "##")]]
-          )
-          ["047:tcy", "47:", "47::tcy", "47: tcy", "47 :tcy", "47:Tcy"],
-      testCase "golem-parser ADR 0014 I4: unclosed styled shorthand stops at the existing cell and slot boundaries" $ do
-        let source = "| ##47:tcy|値 |\n|---|---|\n| a | b |\n"
-        parseOk source
-        shorthandNodes source @?= [[(KNumberMark, "##"), (KNumberBody, "47:tcy")]]
-        parseOk "[ruby: ##47:tcy|よみ]\n"
-        shorthandNodes "[ruby: ##47:tcy|よみ]\n" @?= [[(KNumberMark, "##"), (KNumberBody, "47:tcy")]],
-      testCase "in the middle of text" $ do
-        parseOk "本文##12##本文\n"
-        childKindsOf NParagraph "本文##12##本文\n" @?= [KText, NNumberShorthand, KText, KNewline]
-        shorthandNodes "本文##12##本文\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12"), (KNumberMark, "##")]],
-      testCase "a line that starts with ##1## is a paragraph" $ do
-        parseOk "##1##年\n"
-        take 1 (childKindsOf NParagraph "##1##年\n") @?= [NNumberShorthand],
-      testCase "a heading with a number in its title" $ do
-        parseOk "## 第##1##節\n"
+          (\src -> (src, codes src) @?= (src, []))
+          ["- ##1##つ目\n", "= ##1##\n  説明\n", "| ##1## | a |\n|---|---|\n| b | c |\n", "| ##12|x |\n|---|---|\n| a | b |\n", "[ruby: ##12##|じゅうに]\n", "[note: ##1##]\n", "[code: ##1##]\n"],
+      testCase "root ADR 0603 I1: a heading keeps ##1## in its title as text" $
         case astOf "## 第##1##節\n" of
           [Golem.Parser.AST.Located _ (Golem.Parser.AST.Heading 2 is)] ->
-            map Golem.Parser.AST.locValue is @?= [Golem.Parser.AST.Text "第", Golem.Parser.AST.NumberShorthand "##1##", Golem.Parser.AST.Text "節"]
+            map Golem.Parser.AST.locValue is @?= [Golem.Parser.AST.Text "第##1##節"]
           other -> assertFailure (show other),
-      testCase "###1## and #1 are G01010, ####### is G01012" $ do
+      testCase "root ADR 0603 I1: a line that starts with ##1## is a heading without a space, like #1" $ do
+        codes "##1##年\n" @?= [DiagnosticCode "G01010"]
         codes "###1##\n" @?= [DiagnosticCode "G01010"]
         codes "#1\n" @?= [DiagnosticCode "G01010"]
         codes "####### x\n" @?= [DiagnosticCode "G01012"],
@@ -549,28 +513,11 @@ numberShorthandTests =
               other -> assertFailure (show other)
           )
           [("#### 見出し\n", 4), ("##### 見出し\n", 5), ("###### 見出し\n", 6)],
-      testCase "the contents are not checked by the grammar" $ do
-        mapM_ (\src -> (src, codes src, length (shorthandNodes src)) @?= (src, [], 1)) ["##0##\n", "##007##\n", "##1.5##\n", "##1,000##\n", "##1 2##\n", "##12年\n"]
-        shorthandNodes "##12年\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12年")]],
-      testCase "the contents stop at | in a cell and a slot" $ do
-        parseOk "| ##12|x |\n|---|---|\n| a | b |\n"
-        shorthandNodes "| ##12|x |\n|---|---|\n| a | b |\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12")]]
-        parseOk "[ruby: ##12|じゅうに]\n"
-        shorthandNodes "[ruby: ##12|じゅうに]\n" @?= [[(KNumberMark, "##"), (KNumberBody, "12")]],
-      testCase "## not followed by an ASCII digit is text" $
-        mapM_
-          (\src -> (src, codes src, shorthandNodes src) @?= (src, [], []))
-          ["C##\n", "a##]\n", "a####\n", "a##見出し##\n", "a##１２##\n", "a##-3##\n", "\\##1##\n"],
-      testCase "in items, definitions, cells and slots" $
-        mapM_
-          (\src -> (src, codes src, length (shorthandNodes src)) @?= (src, [], 1))
-          ["- ##1##つ目\n", "= ##1##\n  説明\n", "| ##1## | a |\n|---|---|\n| b | c |\n", "[ruby: ##12##|じゅうに]\n", "[note: ##1##]\n", "[code: ##1##]\n"],
-      testCase "not in arguments, expressions, strings, comments and code blocks" $ do
+      testCase "root ADR 0603 I1: ##1## in an argument stays the word it is written with" $
         case astOf "[number-text ##1##]\n" of
           [Golem.Parser.AST.Located _ (Golem.Parser.AST.Paragraph [Golem.Parser.AST.Located _ (Golem.Parser.AST.Command _ [Golem.Parser.AST.Located _ a] _)])] ->
             a @?= Golem.Parser.AST.Positional (Golem.Parser.AST.Word "##1##")
           other -> assertFailure (show other)
-        mapM_ (\src -> (src, shorthandNodes src) @?= (src, [])) ["[= \"##1##\"]\n", "a %% ##1## %%\n", "```\n##1##\n```\n"]
     ]
 
 -- | (code, start, end) of each diagnostic.

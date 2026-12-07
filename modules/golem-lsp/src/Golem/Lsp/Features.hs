@@ -2402,8 +2402,6 @@ tokenType (Place parent inExpr first idents word) = \case
   C.KKeyword -> plain SemanticTokenTypes_Keyword
   C.KOperator -> plain SemanticTokenTypes_Operator
   C.KEscape -> plain SemanticTokenTypes_Macro
-  C.KNumberMark -> plain SemanticTokenTypes_Operator
-  C.KNumberBody -> plain SemanticTokenTypes_Number
   C.KHash | parent == C.NHeading -> plain SemanticTokenTypes_Keyword
   C.KText | parent == C.NHeading -> plain SemanticTokenTypes_Namespace
   C.KDash | parent == C.NListItem -> plain SemanticTokenTypes_Keyword

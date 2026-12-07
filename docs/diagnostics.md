@@ -3993,36 +3993,22 @@ PNG、JPEG、SVG の図版からは、`page` を消す。
 `##` と `##` のあいだには算用数字、または算用数字:表記名を書きます
 
 - 重大度: エラー
-- 状態: 使用中
+- 状態: 廃止
 
 ### 意味
 
-コードの外の数の糖衣構文 `##…##` の中身が、先頭に 0 を付けない ASCII の数字（`0` 自体は可）か、小数点の前後に一文字以上の数字がある小数か、それらに `:表記名` を付けた形でないか、閉じの `##` がない。
-表記名は英小文字で始め、その後に英小文字、ASCII の数字、ハイフンを書ける。
-コロンは一つだけ書け、前後に空白は書けない。
-糖衣構文の開きは `##` の直後に ASCII の数字が続くものなので、`##1..5##` や `##12年` は糖衣構文として読まれ、中身の誤りになる。
-`[code: ...]` と `[style code: ...]` の散文スロットの中は書いたとおりの地の文になり、この誤りにならない。
-位置は糖衣構文の全体（開きの `##` から、閉じの `##` か中身の終わりまで）である。
+廃止した。
+本体の数の糖衣構文 `##…##` の中身が、算用数字か小数、またはそれに `:表記名` を付けた形でない場合に定めたが、数の糖衣構文を本体の文法から外したので、このコードは出なくなった（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+今は、`##6##` は地の文としてそのまま組まれる。
 
 - メッセージ: `## と ## のあいだには算用数字か小数、またはその後に :表記名を書きます。本文の ## は \## と書きます`
-- 段階とモジュール: 静的パスと評価（golem-eval の `Golem.Eval.File.Inline`）
-- ADR: [golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
-
-### 主な原因
-
-- 算用数字の後に全角の数字を続けた（`##1２##`）。
-- 小数点を二つ書いた（`##1.2.3##`）か、桁区切り（`##1,000##`）を書いた。
-- 先頭に 0 を付けた（`##007##`）。
-- 閉じの `##` を書き忘れた（`##12年`）。
-- 表記名が空か、コロンが複数ある（`##17:##`、`##17::tcy##`）。
-- 表記名に大文字を書いたか、コロンの前後に空白を書いた（`##17:Tcy##`、`##17: tcy##`）。
+- 段階とモジュール: 静的パスと評価（golem-eval）
+- ADR: [golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)（定めた）、[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)（使わなくした）
 
 ### 直し方
 
-中身を整数か小数の算用数字、またはその後に `:表記名` を付けた形に直す。
-小数は `##0.1##` や `##0.10:tcy##` の形でも書ける。
-負の整数は `[number-text -3]` のように書ける。
-本文に `##` と数字を続けて書きたいときは、`\##` とエスケープする。
+本文の数は `[number-text 6]` や `[number-text 17 style=tcy]` のように書く。
+`##6##` の記法を使い続けるときは、`extensions/number-sugar.emet` のフィルタをプロジェクトに足す。
 
 ## G02079
 

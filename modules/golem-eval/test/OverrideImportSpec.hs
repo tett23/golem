@@ -176,9 +176,8 @@ tests =
         sort (codes ctx (twice "@toc\n")) @?= replicate 4 "G02272" <> ["G02280"]
         resultBodies (evalResult ctx (twice "@toc\n")) @?= []
         texts ctx (twice "[strong: a]\n") @?= [""],
-      testCase "root ADR 0453 I9: ##N## after { number-text } is [number-text N]" $ do
-        texts ctx (listed "number-text" "##3##\n") @?= texts ctx (listed "number-text" "[number-text 3]\n")
-        texts ctx (listed "number-text" "##3##\n") @?= ["F:number-text3"],
+      testCase "root ADR 0453: [number-text N] after { number-text } calls the listed function" $
+        texts ctx (listed "number-text" "[number-text 3]\n") @?= ["F:number-text3"],
       testCase "root ADR 0453: the lint counts an overridden name as used" $ do
         usageListedRefs (erUsage (evalResult ctx (listed "toc" "@toc\n"))) @?= Set.fromList ["toc"]
         usageListedRefs (erUsage (evalResult ctx (listed "strong" "[strong: a]\n"))) @?= Set.fromList ["strong"]

@@ -68,10 +68,6 @@ data SyntaxKind
   | KDelim
   | KKeyword
   | KBackslash
-  | -- | the ## of ##…## (golem-parser ADR 0011)
-    KNumberMark
-  | -- | what is between the ## of ##…##
-    KNumberBody
   | KError
   | -- nodes
     NFile
@@ -115,8 +111,6 @@ data SyntaxKind
   | -- | the closed range a...b (docs/adr ADR 0113)
     NRangeExpr
   | NHardBreak
-  | -- | ##…## (golem-parser ADR 0011)
-    NNumberShorthand
   | NErrorNode
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 

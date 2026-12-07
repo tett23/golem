@@ -42,7 +42,7 @@ oldManuscripts =
     "[ruby: 字|\"か\\\\な\"]",
     "[ruby: a\\/b|えー]",
     "[ruby: 漢字|かん\\/じ]",
-    "[ruby: 第##1##|だいいち]",
+    "[ruby: 第[number-text 1]|だいいち]",
     "前[ruby: 東/京|とう/きょう]後",
     "[index reading=くみはん: 組版]",
     "[index reading=くみはん/わぶん: 組版/和文]",

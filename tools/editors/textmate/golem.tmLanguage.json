@@ -161,9 +161,6 @@
         },
         {
           "include": "#inline-command"
-        },
-        {
-          "include": "#number-shorthand"
         }
       ]
     },
@@ -184,20 +181,6 @@
     "escape": {
       "match": "\\\\.",
       "name": "constant.character.escape.golem"
-    },
-    "number-shorthand": {
-      "match": "(##)([0-9][^#\\[\\]|\\\\]*)(##)?",
-      "captures": {
-        "1": {
-          "name": "keyword.operator.number.golem"
-        },
-        "2": {
-          "name": "constant.numeric.golem"
-        },
-        "3": {
-          "name": "keyword.operator.number.golem"
-        }
-      }
     },
     "inline-command": {
       "begin": "(\\[)([a-z][a-z0-9\\-]*(?:\\.[a-z][a-z0-9\\-]*)?)",

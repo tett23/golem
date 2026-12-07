@@ -26,8 +26,6 @@ Then %% a comment %% and [= f(1, x.y) + -2 ... 3] and ##12## yen.
 %%                                    ^ @operator %%
 %%                                      ^ @operator %%
 %%                                         ^ @operator %%
-%%                                                    ^ @operator %%
-%%                                                      ^ @number %%
 - an item
 %% <- @keyword %%
 = a term

@@ -496,15 +496,15 @@ explainTests =
         assertEqual err (ExitFailure 1) code
         last (lines err) @?= "コードの説明は golem explain <コード> で表示できます（例: golem explain G01017）"
         assertEqual err 1 (length (filter ("golem explain" `isInfixOf`) (lines err))),
-      -- golem-parser ADR 0011, amended by root ADR 0478.
-      testCase "root ADR 0478 I3: golem check accepts decimal shorthand and explicit rational numbers" $ do
-        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##0.10## と [number-text 0.1]、縦中横は ##1.5:tcy## と [number-text 1.5 style=tcy] です。\n" else c) | (p, c) <- noticeFiles] ["check"]
+      -- root ADR 0478; the shorthand left the core by root ADR 0603.
+      testCase "root ADR 0478 I3: golem check accepts explicit rational numbers" $ do
+        (code, err) <- golemIn [(p, if p == "a.gm" then "数は [number-text 0.10] と [number-text 0.1]、縦中横は [number-text 1.5 style=tcy] です。\n" else c) | (p, c) <- noticeFiles] ["check"]
         assertEqual err ExitSuccess code
         assertBool err (not ("error[" `isInfixOf` err)),
-      testCase "root ADR 0478 I3: golem check reports ##1.5.0## as G02078" $ do
-        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##1.5.0## です。\n" else c) | (p, c) <- syntaxErrorFiles] ["check"]
-        assertEqual err (ExitFailure 1) code
-        assertBool err ("error[G02078]" `isInfixOf` err),
+      testCase "root ADR 0603 I1: golem check reads ##1.5.0## as text, without G02078" $ do
+        (code, err) <- golemIn [(p, if p == "a.gm" then "数は ##1.5.0## です。\n" else c) | (p, c) <- noticeFiles] ["check"]
+        assertEqual err ExitSuccess code
+        assertBool err (not ("G02078" `isInfixOf` err)),
       testCase "golem check --format json writes only JSON" $ do
         (code, err) <- golemIn syntaxErrorFiles ["check", "--format", "json"]
         assertEqual err (ExitFailure 1) code

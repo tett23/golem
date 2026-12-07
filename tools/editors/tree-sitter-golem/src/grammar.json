@@ -254,10 +254,6 @@
           "name": "inline_command"
         },
         {
-          "type": "SYMBOL",
-          "name": "number_shorthand"
-        },
-        {
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
@@ -294,46 +290,6 @@
         {
           "type": "SYMBOL",
           "name": "_continuation"
-        }
-      ]
-    },
-    "number_shorthand": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_number_open"
-          },
-          "named": true,
-          "value": "number_mark"
-        },
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "PATTERN",
-            "value": "[^#\\n\\[\\]|\\\\]+"
-          },
-          "named": true,
-          "value": "number_body"
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_number_close"
-              },
-              "named": true,
-              "value": "number_mark"
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
         }
       ]
     },
@@ -576,10 +532,6 @@
           {
             "type": "SYMBOL",
             "name": "inline_command"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "number_shorthand"
           },
           {
             "type": "ALIAS",
@@ -1820,10 +1772,6 @@
             "name": "inline_command"
           },
           {
-            "type": "SYMBOL",
-            "name": "number_shorthand"
-          },
-          {
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
@@ -1997,14 +1945,6 @@
     {
       "type": "SYMBOL",
       "name": "proof_comment"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_number_open"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_number_close"
     },
     {
       "type": "SYMBOL",

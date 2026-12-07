@@ -548,7 +548,7 @@ the integration tests of docs/adr/0110, 0112 and 0121 that need it.
 kansujiTests :: [TestTree]
 kansujiTests =
   [ testCase "integers, decimals, fractions and negative numbers in kanji in vertical writing" $
-      kansuji verticalStyle "[number-text 123]、##12##、[number-text 123 style=kanji-digits]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text [= 3.0]]\n" $ \r ->
+      kansuji verticalStyle "[number-text 123]、[number-text 12]、[number-text 123 style=kanji-digits]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text [= 3.0]]\n" $ \r ->
         -- the text of the plugin and the text around it are one text node
         r @?= (["百二十三、十二、一二三、三・一四、三分の二、マイナス三、三"], []),
     testCase "the words -3 and 3.14 reach the plugin as numbers (docs/adr/0111)" $
@@ -558,7 +558,7 @@ kansujiTests =
       kansuji verticalStyle "[number-text 12 style=tcy][number-text [= 0.5] form=fraction]\n" $ \r ->
         r @?= (["#12", "二分の一"], []),
     testCase "the default style is [numbers] vertical of style.toml, the context vertical-numbers (docs/adr/0121)" $
-      kansuji (verticalStyle <> "\n[numbers]\nvertical = \"auto\"\n") "##12##と##120##\n" $ \r ->
+      kansuji (verticalStyle <> "\n[numbers]\nvertical = \"auto\"\n") "[number-text 12]と[number-text 120]\n" $ \r ->
         r @?= (["#12", "と百二十"], []),
     testCase "in horizontal writing an integer is the number node and a rational is in Arabic numerals (the context writing-mode)" $
       kansuji horizontalStyle "[number-text 123]、[number-text [= 3.14]]、[number-text [= 2 / 3]]、[number-text [= -3]]、[number-text 12 style=kanji]\n" $ \r ->
