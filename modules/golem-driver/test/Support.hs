@@ -680,7 +680,7 @@ fakeFonts =
       lfHasFeature = \_ _ -> True,
       lfEmbed = \_ vertical used ->
         pure . Right $
-          (Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 used ("Adobe", "Identity", 0), False)
+          (Font "AAAAAA+Fake" (TrueTypeProgram "fake font program") vertical [(g, 1000) | (g, _) <- used] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 (filter (not . T.null . snd) used) ("Adobe", "Identity", 0), False)
     }
   where
     -- the role "wide" sets every character one em wide
@@ -711,13 +711,14 @@ qpdfCheck pdf = do
       (code, out, err) <- readProcessWithExitCode exe ["--check", dir </> "out.pdf"] ""
       assertEqual (out <> err) ExitSuccess code
 
-{- | pdftoppm and pdfinfo of Poppler (docs/adr ADR 0232), found as
-'qpdfCheck' finds qpdf: a missing one is a failure with
+{- | pdftoppm, pdfinfo and pdftotext of Poppler (docs/adr ADR 0232), found
+as 'qpdfCheck' finds qpdf: a missing one is a failure with
 GOLEM_REQUIRE_EXTERNAL_TOOLS=1.
 -}
-pdftoppmTool, pdfinfoTool :: IO (Maybe FilePath)
+pdftoppmTool, pdfinfoTool, pdftotextTool :: IO (Maybe FilePath)
 pdftoppmTool = optionalTool "pdftoppm" (findExecutable "pdftoppm")
 pdfinfoTool = optionalTool "pdfinfo" (findExecutable "pdfinfo")
+pdftotextTool = optionalTool "pdftotext" (findExecutable "pdftotext")
 
 -- | Every Flate stream of a PDF, inflated (others as they are).
 inflateAll :: BS.ByteString -> IO [BS.ByteString]
@@ -1148,3 +1149,19 @@ gridCount :: Sp -> Sp -> Int
 gridCount pitch (Sp n)
   | n `mod` unSp pitch == 0 = fromInteger (n `div` unSp pitch)
   | otherwise = error "grid fixture produced a non-grid position"
+
+-- | A retained TrueType glyph has a nonempty slice of the glyf table.
+trueTypeGlyphPresent :: BS.ByteString -> Int -> Bool
+trueTypeGlyphPresent font gid =
+  or
+    [ gid < readAt 2 (maxp + 4)
+        && readAt entry (loca + gid * entry) < readAt entry (loca + (gid + 1) * entry)
+    | headTable <- table "head",
+      loca <- table "loca",
+      maxp <- table "maxp",
+      let entry = if readAt 2 (headTable + 50) == 0 then 2 else 4
+    ]
+  where
+    readAt :: Int -> Int -> Int
+    readAt len at = BS.foldl' (\n b -> 256 * n + fromIntegral b) 0 (BS.take len (BS.drop at font))
+    table tag = [readAt 4 (at + 8) | n <- [0 .. readAt 2 4 - 1], let at = 12 + n * 16, BS.take 4 (BS.drop at font) == tag]

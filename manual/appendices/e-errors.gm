@@ -1161,11 +1161,11 @@ PDF を組むときに出るエラーです。
   [code: style.toml] のフォントの役割の [code: generic-family] の値が誤っています。
   [code: "serif"]、[code: "sans-serif"]、[code: "monospace"] のどれかにしてください。
 = [strong: G03282 [code: フォントのライセンスの文書を指定していません: …]]
-  [code: fonts = "embed"] を書いた HTML と EPUB が同梱するフォントの役割に、[code: ja-license] か [code: latin-license] がありません。
+  [code: fonts = "embed"] を書いた HTML と EPUB が同梱するフォントの役割に、[code: ja-license]、[code: latin-license]、[code: ipa-license] のどれかがありません。
   どちらのプロファイルでもエラーになり、その出力を書きません。
   [code: style.toml] のその役割に、フォントのライセンスの文書のパスを書いてください。
 = [strong: G03283 [code: フォントのライセンスの文書のファイルがありません: …]]
-  [code: ja-license] か [code: latin-license] が指すファイルがありません。
+  [code: ja-license]、[code: latin-license]、[code: ipa-license] のどれかが指すファイルがありません。
   重大度と出力は G03282 と同じです。
   ライセンスの文書を置くか、パスを直してください。
 = [strong: G03284 [code: fonts に写す同じ名前のファイルの中身が違います: …]]

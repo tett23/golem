@@ -12,6 +12,11 @@ Open Font License 1.1 with the Reserved Font Name "Source"
 (`SourceSerif4-OFL.txt`, the `LICENSE.md` of that archive). It is not
 subset, so that it stays an Original Version under the licence.
 
+`Andika-Regular.ttf` is [Andika 7.000](https://software.sil.org/andika/release-7-000/)
+by SIL Global. The file is unchanged from the macOS verification fixture
+for [root ADR 0597](../../../../docs/adr/0597-typeset-complex-ipa-in-pdf.md)
+and includes its SIL Open Font License 1.1 as `Andika-LICENSE.txt`.
+
 | File | Font | Outlines |
 |---|---|---|
 | `SourceHanSans-Regular_subset.otf` | Source Han Sans (subset by HarfBuzz) | CFF, CID-keyed |
@@ -19,6 +24,7 @@ subset, so that it stays an Original Version under the licence.
 | `SourceSerifVariable-Roman.ttf` | Source Serif (variable) | TrueType |
 | `SourceSerif4Variable-Roman.otf` | Source Serif 4 (variable) | CFF2 |
 | `RandomSansPro-Regular.otf` | Source Sans Pro with four CharStrings rewritten | CFF |
+| `Andika-Regular.ttf` | Andika | TrueType |
 
 `RandomSansPro-Regular.otf` is a Modified Version of
 `SourceSansPro-Regular.otf`, for

@@ -3373,7 +3373,7 @@ G03010 は dev のプロファイルでは警告、prod のプロファイルで
 プロジェクトの外とは、絶対パス、URL、プロジェクトルートの外に出るパス、プロジェクトの外のファイルを指すシンボリックリンクである。
 先のファイルがないシンボリックリンクは、ないファイルとして扱う。
 `[fonts]` のフォントは、PDF が使わない役割のものも検査する。
-`[fonts]` の `ja-license` と `latin-license` のパスも、プロジェクトの外を指すかを、フォントを同梱しない出力を含め、どの出力でも検査する（[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
+`[fonts]` の `ja-license`、`latin-license`、`ipa-license` のパスも、プロジェクトの外を指すかを、フォントを同梱しない出力を含め、どの出力でも検査する（[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
 `intent` は、PDF を組まないビルドでも検査する。
 G03279 があれば、どのターゲットも書かない。
 プロジェクトの外のフォントは、別のマシンで同じ本を組めない原因になるので、HTML と EPUB でも、そのフォントを除いて出力することはせず、ビルドを止める。
@@ -5676,6 +5676,12 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 OpenType の機能（縦書き用の字形、プロポーショナルな字詰めなど）も、役割ごとに `features` で指定する。
 縦書きの役割では、縦書き用の字形を既定で有効にする。
 
+役割には、IPA の語のフォントを `ipa` で指定できる（[root ADR 0601](adr/0601-typeset-ipa-as-a-class-of-its-own.md)、「結合文字と異体字セレクタ」の節の IPA の語）。
+値は、`ja` と `latin` と同じく、プロジェクトのルートからの相対パスである。
+`ipa` のフォントは、役割の `instance` と `axes` で読み込む。
+`ipa` のフォントは、IPA の語のほかの字には当たらない。
+そのため、`ipa` だけを書いた役割は、本文の字を組むフォントを持たず、`ja` も `latin` も書かない役割と同じに扱う。
+
 役割の `features` は、機能をそのままシェイピングに渡す。
 ただし、役割の `punctuation-proportional` が既定の `false` なら、`palt` と `vpal` は JLReq の規則で前後の空きを決める約物に当てない（[docs/adr/0053](adr/0053-no-palt-on-jlreq-punctuation.md)）。
 役割の `features` に書けるのは、文字スタイルの `features` と同じ四つの形（「style.toml」の節）だけであり、読めない要素は G03124 とする（[ADR 0268](adr/0268-opentype-features-on-character-styles.md)）。
@@ -6047,8 +6053,19 @@ PDF は `generic-family` を使わないので、そのような役割は PDF �
 
 `fonts = "generic"` の出力では、`font-family` の値は、`inherit` を除き、この表の総称ただ一つである。
 `fonts = "embed"` の出力では、役割のファミリー（`golem-<役割>-latin`、`golem-<役割>-ja`）の並びの後に、この表の総称を一つ置く。
+IPA の語のファミリーの並びは、この節の後の段落で決める。
 `code` を継がない文字スタイルの並びには、その役割のファミリーの後に `body` の役割のファミリーを挟む。
 ファイルの中で定義したスタイルの規則も、最後の総称は同じ表に従う（`body` の役割のファミリーは挟まない）。
+
+IPA の語は、出力によらず `class="ipa"` の `span` 要素で囲む（[root ADR 0601](adr/0601-typeset-ipa-as-a-class-of-its-own.md)）。
+`fonts = "embed"` の出力で、`ipa` を書いた役割があれば、その `ipa` のフォントを `golem-<役割>-ipa` のファミリーとして `@font-face` で指定する。
+同じ出力は、`.ipa` の規則で、`body` の役割の `golem-body-ipa`、`golem-body-latin`、`golem-body-ja` の並び（あるものだけ）と、上の表の本文の総称を `font-family` に書く。
+`body` でない役割の文字の中の IPA の語は、その役割の同じ並びを `span` 要素の `style` に書く。
+`ipa` を書いた役割がないか、`fonts = "generic"` の出力では、`.ipa` の規則も `style` も書かず、IPA の語は外側のフォントをそのまま継ぐ。
+`ipa` には、`ja-embedding` と `latin-embedding` のような埋め込みの許可のキーはない。
+`ipa` のフォントは、許可のキーを書かない `ja` と `latin` のフォントと同じく、出力ごとの埋め込みの判定（「埋め込めないフォント」、[root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)）を受ける。
+同じファイルを `ja` か `latin` に書いて許可を書いた役割があれば、その許可に従う。
+埋め込めなければ、G08124 のエラーとする。
 
 `fonts = "generic"` の出力は、フォントのファイルの有無を調べず、G03010 を出さない（`golem check` も同じ）。
 ただし、パスがプロジェクトの外を指せば、出力によらず G03279 のエラーとする（「参照するファイルの検査」）。
@@ -6059,7 +6076,7 @@ PDF は `generic-family` を使わないので、そのような役割は PDF �
 写したフォントの各コピーに著作権の表示とライセンスを添えるという SIL Open Font License 1.1 の条件を、配った出力が欠かないためである。
 条文の解釈が割れうるとき（EPUB の中のフォントを埋め込みとみなせるか、など）も、添える側に倒す。
 
-ライセンスの文書は、役割の `ja-license` と `latin-license` に、`ja` と `latin` のフォントごとに書く。
+ライセンスの文書は、役割の `ja-license`、`latin-license`、`ipa-license` に、`ja`、`latin`、`ipa` のフォントごとに書く。
 値は、`ja` と `latin` と同じく、プロジェクトのルートからの相対パスである。
 ライセンスの文書の名前（`LICENSE-NotoSerifJP.txt`、`OFL.txt` など）はフォントの名前と一致しないので、名前で探すことはしない。
 ライセンスの種類は判定せず、フォントの `name` の表からも読まない。
@@ -6096,8 +6113,8 @@ manifest の型は、拡張子が `.md`（大文字と小文字を区別しな�
 
 | 原因 | コード | 重大度と出力 | LSP |
 | --- | --- | --- | --- |
-| 写すフォントに、対応する `ja-license` か `latin-license` がない | G03282 | dev と prod のどちらでもエラーにし、そのターゲットを書かない | `style.toml` に警告を出す |
-| `ja-license` か `latin-license` のファイルがない | G03283 | 同上 | 出さない |
+| 写すフォントに、対応する `ja-license`、`latin-license`、`ipa-license` がない | G03282 | dev と prod のどちらでもエラーにし、そのターゲットを書かない | `style.toml` に警告を出す |
+| `ja-license`、`latin-license`、`ipa-license` のファイルがない | G03283 | 同上 | 出さない |
 | `fonts/` の出力の名前が同じで、中身が違う二つのファイルがある | G03284 | エラーで、dev でも prod でもそのターゲットを書かない | 出さない |
 
 ライセンスの文書の欠落は、ビルドではプロファイルによらず対象の出力を止める。 [root ADR 0587](adr/0587-select-fonts-by-output-embedding-permissions.md)
@@ -6235,6 +6252,30 @@ ToUnicode で戻るクラスタは囲まないので、合字だけの本の内�
 異体字を基底の文字で検索できるようにするためである。
 ほかの結合文字は ToUnicode と ActualText の文字列から除かず、抜き出した文字列は原稿の文字列に戻る。
 HTML、EPUB、プレーンテキストは、異体字セレクタを原稿のまま出力する（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
+
+横組みの PDF と閲覧用 PDF では、国際音声記号（IPA）の上下の補助記号を、フォントが返したグリフと位置で描く。
+タイバー U+0361 と U+035C の前後に基底の字があるときは、二字を一緒にシェイピングし、その間に改行や字間調整を入れない。
+補助記号に使うグリフもサブセットに埋め込み、抽出用の文字列には元の文字と空白を保つ。
+Emet が本文として返した IPA も同じ規則で組む。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
+
+IPA の字は、和文でも欧文でもない文字クラス `Phonetic` として扱う（[root ADR 0601](adr/0601-typeset-ipa-as-a-class-of-its-own.md)）。
+`Phonetic` の字は、IPA Extensions のブロック（U+0250〜U+02AF）の字、Spacing Modifier Letters のブロック（U+02B0〜U+02FF）のうち一般カテゴリが Lm の字、声調記号（U+02E5〜U+02E9）、Phonetic Extensions と Phonetic Extensions Supplement のブロック（U+1D00〜U+1DBF）のうち一般カテゴリが L で始まる字である。
+結合文字は、前の基底の字と一つの書記素になり、その書記素は基底の字の文字クラスに従う。
+
+IPA の語は、空白を含まない欧文の字と `Phonetic` の字の連なりのうち、`Phonetic` の字を一つ以上含むものである。
+例えば `ˈfoʊnətɪk` は、`f`、`o`、`n`、`t`、`k` が欧文で、`ˈ`、`ʊ`、`ə`、`ɪ` が `Phonetic` なので、全体で一つの IPA の語になる。
+IPA の語は、次のとおりに組む（[root ADR 0601](adr/0601-typeset-ipa-as-a-class-of-its-own.md)）。
+
+- PDF では、語の字をすべて役割の `ipa` のフォントで組む。語の中の欧文の字も同じフォントで組むので、一つの語の中でフォントが変わらない。
+- `ipa` のない役割では `latin` のフォントで、`latin` もなければ `ja` のフォントで組む。
+- 選んだフォントに字形がない字は、ほかの字と同じフォールバックと `unicode-fonts` の規則に従う。
+- 語の中では改行しない。欧文の分綴もしない。不変条件の「語の中に分綴の位置は無い」に従い、ソフトハイフンでも分けない。語の前後では、欧文の語と同じ規則で改行する。
+- 和文の字と `Phonetic` の字のあいだの空きは、和文の字と欧文の字のあいだの空きと同じにする。IPA の語は欧文の語の箱になり、アキ量のセットでは欧文の語の箱と同じく `western` の分類の空きを受ける。欧文の字と `Phonetic` の字のあいだには、空きを入れない。
+- 縦組みでは、欧文と同じく横に倒して組む。
+- HTML と EPUB では、語を `class="ipa"` の `span` 要素で囲む（「HTML と EPUB のフォント」）。本文の文字は変えない。
+
+PDF では、横組みの箱が IPA の字、タイバー、IPA の補助記号（U+0318〜U+033F のうち U+0327 と U+0328 を除くものと、U+1DC4〜U+1DC9）のどれかを含むときは、基底のグリフと補助記号のグリフを一つの原点から配置するグループとして描く。
+グループの文字列は ActualText で一度だけ示すので、PDF から取り出した文字列は補助記号の順序を含めて原稿に戻る。 [root ADR 0597](adr/0597-typeset-complex-ipa-in-pdf.md)
 
 ### sofel の呼び出し
 
@@ -8210,6 +8251,11 @@ JLReq の 3.1.10 に従い、隣り合う字の次の三つの組でも改行し
 縦組みでこの字間を既定で分けないのは、「数と単位」の規則の罰点（`number-unit-penalty`）による。
 この字間の伸びは、罰点の値に関わらない。
 前置省略記号、後置省略記号、連数字は `CharClass` の値ではなく、アキ量のセットの分類の名前も変えない。
+
+IPA の字は、JLReq の文字クラスにも欧文にも入れず、`CharClass` の `Phonetic` とする（[root ADR 0601](adr/0601-typeset-ipa-as-a-class-of-its-own.md)）。
+`Phonetic` の字の範囲と組み方は、「結合文字と異体字セレクタ」の節の IPA の語の規則に従う。
+`charClass` の表は、[root ADR 0250](adr/0250-character-class-tables-instead-of-list-membership.md) の参照実装と、すべてのコードポイントで一致する。
+
 
 ### 数と単位
 

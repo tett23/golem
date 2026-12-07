@@ -177,7 +177,7 @@ HTML と EPUB は、既定ではフォントのファイルを同梱しません
 [code: fonts = "embed"] で同梱した HTML と EPUB を公開すると、フォントも配ることになります。
 フォントのライセンスが、この使い方を許しているかを確かめてください。
 同梱するフォントには、そのライセンスの文書を添えます。
-フォントの役割の [code: ja-license] と [code: latin-license] に、[code: ja] と [code: latin] のフォントのライセンスの文書のパスを書くと、Golem はフォントの隣の [code: fonts/] にその文書を写します。
+フォントの役割の [code: ja-license]、[code: latin-license]、[code: ipa-license] に、[code: ja]、[code: latin]、[code: ipa] のフォントのライセンスの文書のパスを書くと、Golem はフォントの隣の [code: fonts/] にその文書を写します。
 
 ```toml
 [fonts.body]

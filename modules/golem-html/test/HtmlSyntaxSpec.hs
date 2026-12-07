@@ -52,6 +52,7 @@ cfg0 =
       hcNumberDefault = "kanji",
       hcSwatches = Map.empty,
       hcFonts = Map.empty,
+      hcIpaFonts = Map.empty,
       hcCharStyles = Map.empty,
       hcParaStyles = Map.empty,
       hcLocalStyles = Map.empty,

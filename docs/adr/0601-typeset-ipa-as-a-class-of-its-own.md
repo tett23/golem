@@ -1,6 +1,6 @@
 # ADR 0601: IPA を和文でも欧文でもない文字の種類として組む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

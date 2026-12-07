@@ -73,7 +73,7 @@ import Golem.Syntax
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Unicode.Grapheme (graphemeClusters)
+import Golem.Unicode.Grapheme (graphemeClusters, isTieBar, joinTieBars)
 
 {- | The page of each heading (golem-driver ADR 0009): the page where the
 first line of its block is placed, keyed by the span of the block.
@@ -420,10 +420,11 @@ runsOf fonts look txt
   | otherwise = map side parts
   where
     graphemes = graphemeClusters txt
+    grouped = map T.concat . groupBy (\a b -> isLatin look (T.head a) == isLatin look (T.head b))
     parts
+      | T.any isTieBar txt = grouped (joinTieBars graphemes)
       | Just matches <- unicodeFontMatcher fonts,
-        any (matches look) graphemes =
-          map T.concat (groupBy (\a b -> isLatin look (T.head a) == isLatin look (T.head b)) graphemes)
+        any (matches look) graphemes = grouped graphemes
       | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || isLatin look a == isLatin look b) txt)
     side r = let latin = isLatin look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
 
