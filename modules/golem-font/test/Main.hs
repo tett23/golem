@@ -170,6 +170,30 @@ tests race han sans serif noto =
               GlyphPaint ColrV1 cs -> assertBool (show cs) (not (null [() | FillSweep {} <- cs]))
               other -> assertFailure (show other)
             glyphPaint colr (glyphOf "\xFE003") @?= NoGlyphPaint,
+          testCase "root ADR 0594 I1, I4: the image of a bitmap glyph is that of the largest strike, its dupe followed" $ do
+            sbix <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/sbix-strikes.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            cbdt <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            let glyphOf f t = case shapeUnits f (shapeRequest t) of
+                  [(g, _, _)] -> g
+                  _ -> 0
+                bitmap f t = glyphBitmap f (glyphOf f t)
+            fontHasColour sbix >>= (@?= True)
+            case bitmap sbix "\x1F3FF" of
+              Just b -> do
+                (gbFormat b, gbPpemY b) @?= (BitmapPng, 109)
+                assertBool "not the red square of 64 ppem" (gbWidth b /= 64)
+                assertBool "a PNG" (BS.take 4 (gbData b) == "\x89PNG")
+                -- the light skin tone is a dupe of the dark one
+                fmap gbData (bitmap sbix "\x1F3FB") @?= Just (gbData b)
+              Nothing -> assertFailure "no bitmap of U+1F3FF"
+            fmap gbFormat (bitmap sbix "\x1F3FC") @?= Just BitmapJpeg
+            fmap (BS.take 2 . gbData) (bitmap sbix "\x1F3FC") @?= Just "\xFF\xD8"
+            -- the broken PNG of the largest strike is given, for the reader to refuse
+            fmap (\b -> (gbFormat b, gbPpemY b)) (bitmap sbix "\x270D") @?= Just (BitmapPng, 109)
+            case bitmap cbdt "\x1F600" of
+              Just b -> (gbFormat b, gbWidth b, gbHeight b, BS.take 4 (gbData b)) @?= (BitmapPng, 136, 128, "\x89PNG")
+              Nothing -> assertFailure "no bitmap of U+1F600"
+            bitmap sbix "a" @?= Nothing,
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

@@ -2358,7 +2358,8 @@ it: each glyph by the ToUnicode entries, a marked span by its replacement
 colourSamples :: [(FilePath, T.Text, T.Text)]
 colourSamples =
   [ ("test_glyphs-glyf_colr_1.ttf", "U+F0000..U+F1FFF", "\xF0E00"),
-    ("NotoColorEmojiCOLRv1-subset.ttf", "emoji", "\x1F600")
+    ("NotoColorEmojiCOLRv1-subset.ttf", "emoji", "\x1F600"),
+    ("NotoColorEmoji-subset.ttf", "emoji", "\x1F600")
   ]
 
 -- | A PDF with the COLR test glyphs for the private use characters from U+F0000 (root ADR 0596).
@@ -2367,6 +2368,30 @@ testGlyphsPdf style source = do
   noto <- notoBytes
   colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
   colourPdf (style <> colourStyle "U+F0000..U+F1FFF") [("fonts/body.otf", noto), ("fonts/colour.ttf", colour)] source
+
+-- | A PDF of Noto Serif JP with the bitmap emoji of Noto Color Emoji (root ADR 0594).
+notoEmojiPdf :: Target -> BS.ByteString -> T.Text -> IO (BuildResult, ColourPdf)
+notoEmojiPdf target style source = do
+  noto <- notoBytes
+  emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+  colourPdfFor target (style <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] source
+
+-- | The placements of the images a content stream draws: @w 0 0 h x y cm /ImN Do Q@.
+imagePlacements :: BS.ByteString -> [(Double, Double, Double, Double)]
+imagePlacements content =
+  [ (num w, num h, num x, num y)
+  | l <- BC.lines content,
+    " Do Q" `BS.isSuffixOf` l,
+    "q" : w : _ : _ : h : x : y : "cm" : _ <- [BC.words l]
+  ]
+  where
+    num v = read (BC.unpack (if "." `BS.isPrefixOf` v then "0" <> v else if "-." `BS.isPrefixOf` v then "-0" <> BS.drop 1 v else v)) :: Double
+
+imageOrigins :: BS.ByteString -> [(Double, Double)]
+imageOrigins content = [(x, y) | (_, _, x, y) <- imagePlacements content]
+
+imageSizes :: BS.ByteString -> [(Double, Double)]
+imageSizes content = [(w, h) | (w, h, _, _) <- imagePlacements content]
 
 -- | The colours of the sRGB fills of a content stream, in order, from 0 to 255.
 fillColours :: BS.ByteString -> [(Int, Int, Int)]
@@ -2689,6 +2714,68 @@ ligatureTests =
       (r, pdf) <- testGlyphsPdf huge "[style huge: \xF0200]\n"
       assertEqual (show (brDiagnostics r)) [Error] (map diagSeverity (onlyCode "G08133" r))
       cpRaw pdf @?= BS.empty,
+    testCase "root ADR 0594 I1, I2, I3, A1: bitmap emoji are drawn in colour, a sequence as one image, the text as the source" $ do
+      let source = "\x1F600\x1F469\x1F3FD\x200D\x1F4BB\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466\x1F1EF\x1F1F5\&1\xFE0F\x20E3"
+      forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
+        (r, pdf) <- notoEmojiPdf target horizontalStyle (source <> "\n")
+        (onlyCode "G08100" r, filter isError (brDiagnostics r)) @?= ([], [])
+        (imagesDrawn (pageContent pdf), imageCount pdf) @?= (5, 5)
+        assertBool "the images keep their alpha" ("/SMask" `BS.isInfixOf` cpRaw pdf)
+        extractedText (unicodeOf pdf) (pageContent pdf) @?= source,
+    testCase "root ADR 0594 I1, I2: VS16 asks for the emoji, VS15 for the text presentation" $ do
+      (_, pdf) <- notoEmojiPdf TargetPdf horizontalStyle "\x2764\xFE0F\x2764\xFE0E\n"
+      imagesDrawn (pageContent pdf) @?= 1
+      -- the emoji keeps its selector in the text layer
+      assertBool "the emoji presentation is extracted" ("\x2764\xFE0F\x2764" `T.isPrefixOf` extractedText (unicodeOf pdf) (pageContent pdf)),
+    testCase "root ADR 0594 I2: an emoji that fits at the end of a line stays there, one that does not goes to the next line" $
+      forM_ [(10, False), (11, True)] $ \(n, moved) -> do
+        (_, pdf) <- notoEmojiPdf TargetPdf horizontalStyle (T.replicate n "海" <> "\x1F600\n")
+        case (imageOrigins (pageContent pdf), textGlyphs (pageContent pdf)) of
+          ([(_, y)], g : _) -> do
+            let drop' = read (BC.unpack (dY g)) - y :: Double
+            assertBool (show (n, drop')) (if moved then drop' > 7.5 else drop' < 7.5)
+          other -> assertFailure (show other),
+    testCase "root ADR 0594 I2: in vertical text a bitmap emoji is one upright box within the em" $ do
+      let vertical = replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)
+      (_, pdf) <- notoEmojiPdf TargetPdf vertical "海\x1F600海\n"
+      case imageSizes (pageContent pdf) of
+        [(w, h)] -> assertBool (show (w, h)) (w <= 10.01 && h <= 10.01 && w > 5)
+        other -> assertFailure (show other),
+    testCase "root ADR 0594 I1, I4: sbix takes the largest strike and follows dupe, the same each time" $ do
+      noto <- notoBytes
+      sbix <- BS.readFile "test/fixtures/colour-fonts/sbix-strikes.ttf"
+      let style = horizontalStyle <> colourStyle "U+1F3FB..U+1F3FF"
+          files = [("fonts/body.otf", noto), ("fonts/colour.ttf", sbix)]
+          source = "\x1F3FF海\x1F3FB海\x1F3FC\n"
+      (r, pdf) <- colourPdf style files source
+      filter isError (brDiagnostics r) @?= []
+      imagesDrawn (pageContent pdf) @?= 3
+      -- the dark skin tone and its dupe share one image; the JPEG is the other
+      imageCount pdf @?= 2
+      assertBool "not the image of the small strike" (64 `notElem` imageWidths (cpRaw pdf))
+      assertBool "the JPEG is kept as DCT" ("/DCTDecode" `BS.isInfixOf` cpRaw pdf)
+      (_, again) <- colourPdf style files source
+      cpRaw again @?= cpRaw pdf,
+    testCase "root ADR 0594 I5: a bitmap that cannot be read is drawn as text with G08131" $ do
+      noto <- notoBytes
+      sbix <- BS.readFile "test/fixtures/colour-fonts/sbix-strikes.ttf"
+      -- U+270D alone is not an emoji, so the rule of its code point keeps the face
+      (r, pdf) <- colourPdf (horizontalStyle <> colourStyle "U+270D") [("fonts/body.otf", noto), ("fonts/colour.ttf", sbix)] "\x270D\n"
+      map diagSeverity (onlyCode "G08131" r) @?= [Warning]
+      imagesDrawn (pageContent pdf) @?= 0
+      extractedText (unicodeOf pdf) (pageContent pdf) @?= "\x270D",
+    testCase "root ADR 0594 I1, I2: a sequence the emoji font lacks is tried in the font of the role, and only it is missing" $ do
+      (r, pdf) <- notoEmojiPdf TargetPdf horizontalStyle "\x1F600\x1F970\n"
+      length (onlyCode "G08100" r) @?= 1
+      imagesDrawn (pageContent pdf) @?= 1,
+    testCase "root ADR 0594 I3, I5: an outline keeps a bitmap emoji in colour with G08128, and a page rectangle removes one with its text" $ do
+      (r, pdf) <- notoEmojiPdf TargetPdf horizontalStyle "[outline: \x1F600]\n"
+      map diagSeverity (onlyCode "G08128" r) @?= [Warning]
+      imagesDrawn (pageContent pdf) @?= 1
+      (hidden, concealed) <- notoEmojiPdf TargetPdf horizontalStyle "\x1F600\n\n@hide page=1 x=0mm y=0mm width=148mm height=210mm\n"
+      filter isError (brDiagnostics hidden) @?= []
+      imageCount concealed @?= 0
+      extractedText (unicodeOf concealed) (pageContent concealed) @?= "",
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"

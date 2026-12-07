@@ -920,9 +920,11 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       colourIssues = Set.toAscList (Set.fromList [(guSpan u, issue) | pd <- drawn, u <- pdUses pd, ColourFallback issue _ <- [guOutlineStatus u]])
       colourWarnings = [diagnostic "G08129" Warning sp ("カラーグリフのペイントを描けないため、グリフの輪郭で描きます（" <> why <> "）") | (sp, PaintIssue why) <- colourIssues]
       colourErrors = [diagnostic "G08133" Error sp "カラーグリフの画像が大きすぎるため、PDF に描けません" | (sp, ImageTooLarge) <- colourIssues]
+      -- the bitmaps that cannot be read (G08131, root ADR 0594)
+      bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、グリフの輪郭で描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish)
 
 -- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 -- PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -1136,7 +1138,9 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         let dpi = if deScreen env then 300 else 600
             foreground = swatchOf env look
             records = [(refOf ix tu, mark (ix, sb, tu) [(g, t, off, o)], ix, g) | (ix, g, t, sb, tu, off, o, _, _, _) <- occ]
-            painted = [(r, m, ix, g, lfColour fonts ix >>= \cf -> drawColourGlyph dpi foreground cf g (fst (markPlacement r m))) | (r, m, ix, g) <- records]
+            -- upright in vertical text: an emoji is drawn by a horizontal run in its box (root ADR 0594)
+            upright placement = placement {plUpright = pgVertical (deGeom env) && (\(_, b, c, _) -> b == 0 && c == 0) (plMatrix placement)}
+            painted = [(r, m, ix, g, lfColour fonts ix >>= \cf -> drawColourGlyph dpi foreground cf g (upright (fst (markPlacement r m)))) | (r, m, ix, g) <- records]
             inside = (,ColorGlyph) <$> outlineSpan occ
         _ <- listToMaybe [() | (_, _, _, _, Just _) <- painted]
         pure $ case [issue | (_, _, _, _, Just (Left issue)) <- painted] of
@@ -1258,11 +1262,11 @@ markPlacement (P.FontRef k) mark =
            in (s, w, if rotated then (0, negate h, 1, negate slant) else (h, 0, slant, 1), gx, gy)
         P.TransformedGlyphRun _ s w [(m, _, gx, gy)] -> (s, w, m, gx, gy)
         _ -> error "markPlacement: expected one glyph"
-   in (Placement size matrix (x, y) (if odd k then (1 / 2, 88 / 100) else (0, 0)), stroke)
+   in (Placement size matrix (x, y) (if odd k then (1 / 2, 88 / 100) else (0, 0)) False, stroke)
 
 drawOutline :: P.FontRef -> P.Mark -> [OutlineSegment] -> ([P.Mark], Rect)
 drawOutline r mark segments =
-  let (Placement size (a, b, c, d) (x, y) (vx, vy), stroke) = markPlacement r mark
+  let (Placement size (a, b, c, d) (x, y) (vx, vy) _, stroke) = markPlacement r mark
       point (px, py) = (x + toSp size (a * (px - vx) + c * (py - vy)), y + toSp size (b * (px - vx) + d * (py - vy)))
       paths = subpaths point segments
       coordinates = [p | G.SubPath start segs _ <- paths, p <- start : concatMap segmentPoints segs]

@@ -44,7 +44,7 @@ colourGlyphTests =
             squash = (1, 0, 0, 0.5, 0, 0)
             kindOf commands =
               let face = ColourFace 1000 (const (GlyphPaint ColrV1 commands)) (const Nothing) (const (OutlinePath square))
-               in fmap (fmap cdKind) (drawColourGlyph 600 Nothing face 1 (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0)))
+               in fmap (fmap cdKind) (drawColourGlyph 600 Nothing face 1 (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False))
             clipped t fill = [PushTransform t, PushClipGlyph 2, fill, PopClip, PopTransform]
         kindOf (clipped rotate (FillLinear (0, 0) (500, 0) (0, 500) ExtendPad stops)) @?= Just (Right VectorColour)
         kindOf (clipped rotate (FillLinear (0, 0) (500, 0) (0, 500) ExtendRepeat stops)) @?= Just (Right ImageColour)
@@ -65,7 +65,7 @@ colourGlyphTests =
         bytes <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
         f <- loadFontAt defaultInstance bytes >>= either (assertFailure . show) pure
         let face = ColourFace (fontUnitsPerEm f) (glyphPaint f) (glyphBitmap f) (glyphLayerOutline f)
-            at x y = drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (Sp x, Sp y) (0, 0))
+            at x y = drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (Sp x, Sp y) (0, 0) False)
             refs d = case d of
               Just (Right (ColourDrawing ImageColour [P.Image r _] _)) -> Just r
               _ -> Nothing
@@ -76,11 +76,11 @@ colourGlyphTests =
           Just (Right (ColourDrawing kind _ _)) -> kind @?= ImageColour
           other -> assertFailure (show other)
         -- an image of more than 2^29 bytes of samples is not drawn (G08133)
-        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (3000 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0)) of
+        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0200") (Placement (Sp (3000 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False) of
           Just (Left issue) -> issue @?= ImageTooLarge
           other -> assertFailure (show (fmap (fmap cdKind) other))
         -- a COLR v0 glyph is drawn in vectors
-        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0E00") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0)) of
+        case drawColourGlyph 600 Nothing face (glyphOf f "\xF0E00") (Placement (Sp (10 * 65536)) (1, 0, 0, 1) (0, 0) (0, 0) False) of
           Just (Right (ColourDrawing kind marks _)) -> (kind, length marks) @?= (VectorColour, 8)
           other -> assertFailure (show other)
     ]

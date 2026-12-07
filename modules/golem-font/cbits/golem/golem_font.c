@@ -362,9 +362,15 @@ static void outline_close(void *user) {
   append_outline(user, 4, 0, 0, 0, 0, 0, 0);
 }
 
-static int has_bitmap(golem_font *f, uint32_t gid) {
+/* The number of bitmap strikes: sofel reports it with a buffer too small. */
+static size_t strike_count(golem_font *f) {
   size_t count = 0;
-  if (sofel_bitmap_strikes(f->font, NULL, 0, &count) != SOFEL_OK) return 0;
+  int32_t rc = sofel_bitmap_strikes(f->font, NULL, 0, &count);
+  return rc == SOFEL_OK || rc == SOFEL_ERROR_BUFFER_TOO_SMALL ? count : 0;
+}
+
+static int has_bitmap(golem_font *f, uint32_t gid) {
+  size_t count = strike_count(f);
   for (size_t i = 0; i < count; i++) {
     sofel_glyph_bitmap_t glyph;
     if (sofel_glyph_bitmap(f->font, (uint32_t)i, gid, &glyph) == SOFEL_OK)
@@ -537,8 +543,8 @@ int golem_font_glyph_bitmap(golem_font *f, uint32_t gid, uint8_t **data, size_t 
   *data = NULL;
   *len = 0;
   if (f->bare_cff) return 0;
-  size_t count = 0;
-  if (sofel_bitmap_strikes(f->font, NULL, 0, &count) != SOFEL_OK || count == 0) return 0;
+  size_t count = strike_count(f);
+  if (count == 0) return 0;
   sofel_strike_t *strikes = calloc(count, sizeof *strikes);
   if (!strikes) return -1;
   if (sofel_bitmap_strikes(f->font, strikes, count, &count) != SOFEL_OK) {

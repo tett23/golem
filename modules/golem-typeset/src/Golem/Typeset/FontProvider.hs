@@ -547,7 +547,7 @@ provide fid colouredFaces body roles ruleFaces variants =
                         [(g, _, (xa, _, xo, yo))]
                           | g /= 0,
                             Just metrics <- glyphMetrics f g,
-                            -- an outline, or colour the PDF draws (root ADR 0596)
+                            -- an outline, or colour the PDF draws (root ADR 0596, root ADR 0594)
                             gmHasOutline metrics || maybe False (`colourDrawable` g) (colourAt ix) ->
                               Just (draw ix g (em f xa) (em f xo) (em f yo))
                         _ -> Nothing

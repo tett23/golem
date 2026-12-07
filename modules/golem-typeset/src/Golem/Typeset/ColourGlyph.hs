@@ -1,6 +1,7 @@
 {- | Colour glyphs in the PDF (root ADR 0596): the paint of a COLR glyph,
 as sofel gives it, drawn with vector marks where the PDF keeps its
-meaning, else as one image of the whole glyph.
+meaning, else as one image of the whole glyph. A glyph of CBDT or sbix
+is drawn as its PNG or JPEG of the largest strike (root ADR 0594).
 
 The paint is read into a tree first ('paintNodes'): a cycle of glyphs,
 a transform, clip or group that is not closed, a coordinate that is not
@@ -37,10 +38,11 @@ import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
 import Data.STRef (modifySTRef', newSTRef, readSTRef)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as MU
 import Golem.Color qualified as Color
-import Golem.Font (ColourFormat (..), ColourStop (..), Extend (..), GlyphOutline (..), GlyphPaint (..), OutlineSegment (..), PaintColour (..), PaintCommand (..))
+import Golem.Font (ColourFormat (..), ColourStop (..), Extend (..), GlyphBitmap (..), GlyphOutline (..), GlyphPaint (..), OutlineSegment (..), PaintColour (..), PaintCommand (..))
 import Golem.Geometry qualified as G
 import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
@@ -52,22 +54,24 @@ data ColourKind = VectorColour | ImageColour
   deriving stock (Eq, Ord, Show)
 
 {- | Why a colour glyph is not drawn in colour: its paint is unusable
-(G08129, root ADR 0596), or its image is larger than an image may be
-(G08133, root ADR 0596).
+(G08129, root ADR 0596), its image is larger than an image may be
+(G08133, root ADR 0596), or its bitmap cannot be read (G08131, root ADR
+0594).
 -}
-data ColourIssue = PaintIssue !Text | ImageTooLarge
+data ColourIssue = PaintIssue !Text | ImageTooLarge | BitmapIssue !Text
   deriving stock (Eq, Ord, Show)
 
 {- | Where a glyph is drawn, as its glyph run draws it: the size, the a,
-b, c and d of its text matrix, its origin, and the point of the glyph
-(in em) that goes to the origin: the vertical origin of Identity-V, or
-(0, 0).
+b, c and d of its text matrix, its origin, the point of the glyph (in em)
+that goes to the origin (the vertical origin of Identity-V, or (0, 0)),
+and whether it stands upright in vertical text.
 -}
 data Placement = Placement
   { plSize :: !Sp,
     plMatrix :: !(Rational, Rational, Rational, Rational),
     plOrigin :: !(Sp, Sp),
-    plAnchor :: !(Rational, Rational)
+    plAnchor :: !(Rational, Rational),
+    plUpright :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -160,13 +164,14 @@ paintNodes commands = case go commands of
     finite x = not (isNaN x || isInfinite x)
     finitePoint (x, y) = finite x && finite y
 
-{- | Whether a glyph of a face can be drawn in colour (root ADR 0596): its
-paint is COLR and can be read.
+{- | Whether a glyph of a face can be drawn in colour: its paint is COLR
+and can be read (root ADR 0596), or its bitmap can be read (root ADR
+0594).
 -}
 colourDrawable :: ColourFace -> Int -> Bool
 colourDrawable face g = case cfPaint face g of
   GlyphPaint _ commands | colr face g -> either (const False) (const True) (paintNodes commands)
-  _ -> False
+  _ -> maybe False (either (const False) (const True) . P.readImage . gbData) (cfBitmap face g)
 
 colr :: ColourFace -> Int -> Bool
 colr face g = case cfPaint face g of
@@ -188,9 +193,45 @@ drawColourGlyph dpi foreground face g placement = case cfPaint face g of
             Just (marks, Just bounds) -> Right (ColourDrawing VectorColour marks bounds)
             Just (_, Nothing) -> Right (ColourDrawing VectorColour [] (emptyAt (plOrigin placement)))
             Nothing -> rasterDrawing dpi env placement nodes
-  _ -> Nothing
+  _ -> bitmapDrawing face g placement
   where
     emptyAt (x, y) = Rect x y 0 0
+
+{- | The image of a bitmap glyph in the box of its strike's metrics, on the
+page (root ADR 0594): upright in vertical text, shrunk about its centre to the em when its advance,
+width or height is larger. The image is drawn upright, without the slant of the run.
+-}
+bitmapDrawing :: ColourFace -> Int -> Placement -> Maybe (Either ColourIssue ColourDrawing)
+bitmapDrawing face g placement = do
+  raw <- cfBitmap face g
+  let decoded = P.readImage (gbData raw)
+      -- sofel gives no size for a JPEG of sbix: its size is the image's, its origin the bottom left corner
+      bm = case decoded of
+        Right img
+          | gbWidth raw == 0 || gbHeight raw == 0 ->
+              raw {gbWidth = P.imgWidth img, gbHeight = P.imgHeight img, gbBearingY = gbBearingY raw + P.imgHeight img}
+        _ -> raw
+      ppemX = fromIntegral (if gbPpemX bm > 0 then gbPpemX bm else gbPpemY bm) :: Double
+      ppemY = fromIntegral (if gbPpemY bm > 0 then gbPpemY bm else gbPpemX bm) :: Double
+      left = fromIntegral (gbBearingX bm) / ppemX
+      top = fromIntegral (gbBearingY bm) / ppemY
+      w = fromIntegral (gbWidth bm) / ppemX
+      h = fromIntegral (gbHeight bm) / ppemY
+      advance = fromIntegral (gbAdvance bm) / ppemX
+      vertical = plUpright placement
+      largest = maximum [advance, w, h]
+      scale = if vertical && largest > 1 then 1 / largest else 1
+      (cx, cy) = (left + w / 2, top - h / 2)
+      corner (px, py) = (cx + scale * (px - cx), cy + scale * (py - cy))
+      u = fromIntegral (cfUnitsPerEm face)
+      m = placementAffine (cfUnitsPerEm face) placement
+      points = [toSp (apply m (x * u, y * u)) | (x, y) <- map corner [(left, top - h), (left + w, top)]]
+      rect = case points of
+        [(x0, y0), (x1, y1)] -> Rect (min x0 x1) (min y0 y1) (abs (x1 - x0)) (abs (y1 - y0))
+        _ -> Rect 0 0 0 0
+  pure $ case decoded of
+    Left why -> Left (BitmapIssue (T.pack why))
+    Right img -> Right (ColourDrawing ImageColour [P.Image (P.glyphImageRef img) rect] rect)
 
 data PaintEnv = PaintEnv
   { peFace :: ColourFace,
@@ -208,7 +249,7 @@ defaultBox face = let u = fromIntegral (cfUnitsPerEm face) in (0, -0.12 * u, u, 
 by the size over the units per em, about the anchor.
 -}
 placementAffine :: Int -> Placement -> Affine
-placementAffine upem (Placement size (a, b, c, d) (x, y) (ax, ay)) =
+placementAffine upem (Placement size (a, b, c, d) (x, y) (ax, ay) _) =
   let s = fromIntegral (unSp size) / fromIntegral upem
       sz = fromIntegral (unSp size)
       r = fromRational :: Rational -> Double
