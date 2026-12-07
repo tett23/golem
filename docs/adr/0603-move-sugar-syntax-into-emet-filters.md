@@ -1,6 +1,6 @@
 # ADR 0603: 糖衣構文を本体から外し、利用者が足す Emet のフィルタで書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
