@@ -1,6 +1,6 @@
 # ADR 0606: Markdown の出力ターゲットを足す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

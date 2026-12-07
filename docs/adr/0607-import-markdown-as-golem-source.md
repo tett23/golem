@@ -1,6 +1,6 @@
 # ADR 0607: Markdown を Golem の原稿に変換する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
