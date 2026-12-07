@@ -1,6 +1,6 @@
 # ADR 0106: 見本のプラグインを Rust で書き、リポジトリに置く
 
-Status: superseded [{"by":["docs/adr/0138-host-independent-crate-metadata-for-plugins.md"],"part":"ホストに依らない `-C metadata`（`plugins/rustc-wrapper.sh`）"}]
+Status: superseded [{"by":["docs/adr/0138-host-independent-crate-metadata-for-plugins.md"],"part":"ホストに依らない `-C metadata`（`plugins/rustc-wrapper.sh`）"},{"part":"置き場所","by":["docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md"],"kind":"replace"}]
 
 ## 文脈
 
