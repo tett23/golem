@@ -71,7 +71,7 @@ PDF の Producer とインスタンス ID には Golem のバージョンが入�
 二つのマニュアルの奥付には、組んだコミットのハッシュが入る。
 このため、マニュアルの PDF と HTML は、内容を変えていないコミットでも奥付の分だけバイト列が変わる。
 CI の [code: determinism] ジョブは、二つのアーキテクチャの比べにはマニュアルを含め、コミットした一覧との比べからはマニュアルを除く。
-異なるコミットのマニュアルは、見た目の回帰テストがページの画像で比べる。
+異なるコミットのマニュアルは、ビジュアルリグレッションテストがページの画像で比べる。
 
 ## 範囲
 
@@ -129,9 +129,9 @@ EPUB は zip のファイル全体のバイト列を比べる。
 レビューでは、時計、乱数、環境変数、ディレクトリの列挙、ハッシュ表、並列の結果の統合、浮動小数点数の使い方が差分に入っていないかを見る。
 出力を変える変更は、[code: determinism] ジョブが通ることを確かめてからマージする。
 
-## 見た目の回帰テスト
+## ビジュアルリグレッションテスト
 
-Golem には、PDF の出力をページごとの画像にして、コミットした参照と比べるテスト（見た目の回帰テスト）がある。[index reading=みためのかいきてすと: 見た目の回帰テスト]
+Golem には、PDF の出力をページごとの画像にして、コミットした参照と比べるテスト（ビジュアルリグレッションテスト）がある。[index reading=びじゅあるりぐれっしょんてすと: ビジュアルリグレッションテスト]
 HTML と EPUB の見た目は、まだ比べない。
 この節は、テストの比べ方と、決めるときに調べた道具とほかのプロジェクトをまとめる。
 
@@ -145,7 +145,7 @@ HTML と EPUB の見た目は、まだ比べない。
 異なるコミットの出力は、コミットしたハッシュの一覧（[code: scripts/determinism/hashes.txt]）で比べるが、意図して出力を変えるプルリクエストは一覧を書き直す。
 一覧で分かるのは出力が変わったことだけなので、組版を崩す変更でも、一覧を書き直せば検査は通る。
 表の罫線が前の行に接する、ページの末尾に数行の空きが残る、といったフィクスチャの崩れは、どれも目で見て見つけたものである。
-見た目の回帰テストは、前のコミットの出力とページごとに比べ、見た目が変わったページを知らせる。
+ビジュアルリグレッションテストは、前のコミットの出力とページごとに比べ、見た目が変わったページを知らせる。
 
 逆に、画像の比較で見えないものもある。
 PDF のテキスト層（ToUnicode）、メタデータ、PDF/X-4 の要件、しおり、文書の構造は、画像には現れない。
@@ -225,14 +225,14 @@ Golem は三つめの、ページの画像の SHA-256 の一覧をコミット�
 - 『蟹工船』と、その [code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] で組んだもの。トンボの Separation の色と、塗り足しの付いた [code: MediaBox] は、ほかの入力にない。
 - 『テンペスト』と、パブリックドメインの十冊。
 - [code: languages]：和文と欧文の両方で使う引用符、ダッシュ、三点リーダー、ギュメを、言語を切り替える範囲の内と外に置いた fixture。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0187-inline-language-switch.md]（docs/adr の ADR 0187「原稿の一部の言語を [code: \[lang\]] と [code: @lang] で指定する」）]
-- [code: specimens-horizontal] と [code: specimens-vertical]：目で見て確かめる見た目の見本だけを集めた、横組みと縦組みの二段の本。縦組みのダッシュ、リストの字下げ、段組みの脚注、圏点の十の形、[code: palt] と [code: vpal]、ルビの親文字の一部の太字、縦組みの注の印、参考文献の一件の中の空き、段落と見出しの罫線、12 の線の種類と色、段に収めて回す図版を組む。見本は ADR ごとに見出しを立て、見出しの下にその ADR の番号を書く。縦組みの本は、[code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] でも組み（[code: specimens-vertical-marks-japanese]）、すべてのページに隠しノンブルを入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md]（仕様書の見た目の回帰テストの段落。見本は docs/adr の ADR 0233「目で見る項目の見本を見た目の回帰のテストに加え、幾何の性質をテストにする」で加えた）]
+- [code: specimens-horizontal] と [code: specimens-vertical]：目で見て確かめる見た目の見本だけを集めた、横組みと縦組みの二段の本。縦組みのダッシュ、リストの字下げ、段組みの脚注、圏点の十の形、[code: palt] と [code: vpal]、ルビの親文字の一部の太字、縦組みの注の印、参考文献の一件の中の空き、段落と見出しの罫線、12 の線の種類と色、段に収めて回す図版を組む。見本は ADR ごとに見出しを立て、見出しの下にその ADR の番号を書く。縦組みの本は、[code: \[page\]] に [code: bleed = "3mm"] を足して [code: --marks japanese] でも組み（[code: specimens-vertical-marks-japanese]）、すべてのページに隠しノンブルを入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/specifications.md]（仕様書のビジュアルリグレッションテストの段落。見本は docs/adr の ADR 0233「目で見る項目の見本を見た目の回帰のテストに加え、幾何の性質をテストにする」で加えた）]
 - [code: specimens-frames]：テキストフレームの見本。マスターページが置く飾りの文と回り込むフレーム、[code: @frame] の引用、円と星形の閉じたパスのフレームを組む（root ADR 0437 と root ADR 0438 の受けいれ条件 A1）。
 - 二つのマニュアル。奥付がコミットごとに変わらないように、[code: GOLEM_MANUAL_COMMIT] を 0 が 40 個の文字列に、[code: GOLEM_MANUAL_TAG] を [code: v0.0.0-visual] にして組む。
 
 [code: scripts/visual/build.sh] は、各プロジェクトを一時的なディレクトリに写して組み、リポジトリの [code: build/] には書かない。
 [code: scripts/visual/check.sh] は、PDF を [code: shem render --dpi 72 --format ppm --jobs 1] で描き、ページごとの PPM の SHA-256 を [code: scripts/visual/pages/<入力>.txt] と比べる。
 PDF は、プロセッサの数（[code: getconf _NPROCESSORS_ONLN]）を上限に同時に描き、大きい PDF から描き始める。
-一つの PDF のページを shem のスレッドで並べて描くより、PDF を並べて描くほうが速かったからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0168-render-visual-pdfs-side-by-side-with-shem-jobs-1.md]（docs/adr の ADR 0168「見た目の回帰テストで、PDF を並べて描き、shem に --jobs 1 を渡す」）]
+一つの PDF のページを shem のスレッドで並べて描くより、PDF を並べて描くほうが速かったからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0168-render-visual-pdfs-side-by-side-with-shem-jobs-1.md]（docs/adr の ADR 0168「ビジュアルリグレッションテストで、PDF を並べて描き、shem に --jobs 1 を渡す」）]
 出力のバイト列は [code: --jobs] にも描く順にもよらないので、参照はコアの数によらない。
 違いの行は、描き終えた順ではなく、入力の一覧の順に書く。
 
@@ -268,7 +268,7 @@ $ GOLEM=$(cabal list-bin -v0 golem) scripts/visual/run.sh
 意図して見た目を変えたときは、[code: --accept] を付けて参照を書き直し、同じプルリクエストに入れる。
 参照の差分が、どのページの見た目が変わったかの記録になる。
 [code: --accept] は、PDF がない入力、ページが一つもない入力、[code: unreadable] の入力があれば、どの参照も書かずに失敗する。
-空の参照が黙ってできることを避けるためである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md]（docs/adr の ADR 0094「見た目の回帰テストで、PDF のページを 72 dpi の PPM に描き、ページごとの SHA-256 をコミットした一覧と比べる」）]
+空の参照が黙ってできることを避けるためである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md]（docs/adr の ADR 0094「ビジュアルリグレッションテストで、PDF のページを 72 dpi の PPM に描き、ページごとの SHA-256 をコミットした一覧と比べる」）]
 
 ### 変わったページの見方
 
@@ -281,7 +281,7 @@ CI の [code: visual] ジョブは、比べる手順が失敗すると、変わ�
 字の縁のアンチエイリアスの画素がまとめて変わるからである。
 数は、どのページから見るかの手がかりにとどめ、見えるかどうかは、差分の画像の色の付き方と、前と後の画像を並べて見て決める。
 受け入れるなら、手元で [code: scripts/visual/run.sh --accept] を実行するか、成果物の [code: pages/] を [code: scripts/visual/pages/] に写す。
-どちらでも同じ参照になる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「見た目の回帰テストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
+どちらでも同じ参照になる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「ビジュアルリグレッションテストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
 
 ### 見本の参照を受け入れるときに見ること
 

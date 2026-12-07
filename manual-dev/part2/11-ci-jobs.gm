@@ -30,9 +30,9 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 | --- | --- |
 | [code: changes] | ビルドが読む文書の一覧の検査、不完全なパターンをエラーにするフラグの検査、capability の数を実行中に変えないことの検査、プラグインの ABI のバージョンの検査、diagnostic のコードの約束の検査、ビルドの要否の判定 |
 | [code: scripts-linux] | Linux での、スクリプトのテスト |
-| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、見た目の回帰テストの PDF、実行の環境を変える検査 |
+| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、ビジュアルリグレッションテストの PDF、実行の環境を変える検査 |
 | [code: determinism] | 二つのアーキテクチャの出力のハッシュの比較 |
-| [code: visual] | 見た目の回帰テスト（PDF のページの画像と、コミットした参照の比較） |
+| [code: visual] | ビジュアルリグレッションテスト（PDF のページの画像と、コミットした参照の比較） |
 | [code: release-scripts] | [code: VERSION] と全パッケージのバージョンの一致、リリースのスクリプトのテスト |
 | [code: scripts-macos] | macOS の BSD 版の道具での、スクリプトのテスト |
 | [code: format] | fourmolu と hlint |
@@ -97,7 +97,7 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 - [code: scripts/manual/test.sh]：マニュアルのスクリプトのテスト。
 - [code: scripts/env-determinism/test.sh]：実行の環境を変える検査（第[ref-number determinism]章）のテスト。偽の [code: golem] で、検査が各変化を実際に当てていることを確かめる。
 - [code: scripts/test.sh]：手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/copy-fonts.sh]、[code: scripts/fixtures/fetch-public-domain.sh]）のテスト。各スクリプトは置かれたリポジトリに書き込むので、一時ディレクトリに作った偽の根に写して動かす。[code: curl] などは [code: PATH] の先頭に置いた偽物で差し替え、ネットワークを使わない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
-- [code: scripts/visual/test.sh]：見た目の回帰テストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。偽の [code: gh] で、[code: visual-pdfs] の待ち方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「見た目の回帰テストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
+- [code: scripts/visual/test.sh]：ビジュアルリグレッションテストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。偽の [code: gh] で、[code: visual-pdfs] の待ち方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
 
 テストのほかに、ワークフローのすべてのアクションがコミットの SHA と版の注釈で指定されていることを、[code: sh scripts/ci/actions-pins.sh check] で確かめる（この章の「Actions のバージョン」）。
 
@@ -126,7 +126,7 @@ x86-64 の出力の手順は二つに分ける。
 + テストのスイートはそれぞれラッパーを通して動かし、10 分で終わらないスイートは止めて失敗にする。終わったスイートも、[code: scripts/ci/suite-limits.tsv] に書いた、アーキテクチャと実行機のクラウド（AWS か Azure）の組ごとの上限の秒を超えれば失敗にし、表にそのアーキテクチャの行のないスイートは走らせずに失敗にする。上限は、直近の [code: main] への push の 20 回の、その組の秒の中央値の 2 倍（10 秒より小さければ 10 秒）である。x86-64 の実行機には AWS と Azure の二種類があり、Azure ではスイートが遅いので、組を分ける。新しいスイートを足すときは、表に x86-64 の AWS、x86-64 の Azure、aarch64 の Azure の三行を足す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md]（docs/adr の ADR 0292「テストのスイートごとの時間に、main の中央値から決めた上限を置く」）]手順そのものも 20 分で止める。テストには [code: GOLEM_PD_BOOKS] を付け、フィクスチャの十冊をすべてのターゲットに組む（第[ref-number fixtures]章）。[code: TASTY_NO_CREATE=true] も付け、ゴールデンのファイルが欠けていれば失敗にする（第[ref-number build-test]章）。ビルドとテストのあいだで、計画を [code: cabal build all] のものに作り直し、組んだときの計画と要素の一覧が等しいことを [code: scripts/ci/same-plan.sh] で確かめる。続けて [code: scripts/ci/test-only-deps.sh] がビルドの計画（[code: dist-newstyle/cache/plan.json]）を読み、golem-test-support に依存するのがテストのスイートだけであることと、golem-test-support が golem のパッケージに依存しないことを確かめる。
 + [code: tests-rest-a] では、[code: scripts/gen-parser.sh] でパーサーを生成し直し、コミットした生成物と差分がないことを確かめる。続けて [code: scripts/gen-embedded.sh] で golem-driver の二つのモジュールを生成し直し、同じく差分がないことを確かめる。
 + 出力を受け持つランナーと [code: env] では、二つのマニュアルのフォントをキャッシュから戻す。
-+ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] で見た目の回帰テストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブで、この成果物だけを待つので、出力の手順のうちで最初に組む。
++ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] でビジュアルリグレッションテストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブで、この成果物だけを待つので、出力の手順のうちで最初に組む。
 + x86-64 の [code: outputs-checks] では、テストのサンプルのプロジェクトを EPUB にして epubcheck にかける。
 + 出力を受け持つランナーでは、[code: scripts/determinism.sh] の出力をファイルにし、成果物として上げる。このスクリプトは [code: scripts/manual/build.sh] で二つのマニュアルも組むので、diagnostic が一つでも出ればここで失敗する。
 + [code: env] では、[code: locale-gen] で日本語のロケール（UTF-8 と EUC-JP）を作り、[code: scripts/manual/fetch-fonts.sh] で二つのマニュアルのフォントを取る（キャッシュにあれば取らない）。出力を受け持つランナーでは [code: scripts/manual/build.sh] がフォントを取るが、[code: env] はマニュアルを組まないからである。続けて[code: GOLEM_REQUIRE_LOCALES=1] と [code: GOLEM_REQUIRE_FONTS=1] を付けて [code: scripts/env-determinism/check.sh] を実行する。実行の環境を変えても出力が変わらないことを確かめる（第[ref-number determinism]章）。
@@ -236,7 +236,7 @@ aarch64 のランナーで同じことをするのは、時間がかかっても
 
 ## visual
 
-[code: visual] は、見た目の回帰テスト（第[ref-number determinism]章）を動かす。
+[code: visual] は、ビジュアルリグレッションテスト（第[ref-number determinism]章）を動かす。
 x86-64 の [code: outputs] のランナーが、ビルドの直後、ほかの成果物より先に、[code: scripts/visual/build.sh] で 24 の入力の PDF を組み、成果物 [code: visual-pdfs] として上げる。
 epubcheck と [code: scripts/determinism.sh] は、別のランナー [code: outputs-checks] で走る。
 [code: scripts/visual/build.sh] は入力を一時ディレクトリに写して組み、マニュアルのフォントも自分で取るので、ほかの出力を待たない。
@@ -297,7 +297,7 @@ SHA-256 が一致しないときと、取り寄せがほかの理由（401 や 4
 上げる側の再実行が成果物を上げる前に取り寄せる側が走ると、前の試行の成果物を使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md]（docs/adr の ADR 0446「同じ名前の成果物が試行をまたいで残るときは、いちばん新しいものを取り寄せる」）]
 
 [code: unreadable] は、Golem の Writer が shem の読む部分集合の外を書いたことを意味するので、参照を書き直しても通らない。
-shem を直してリリースし、固定した版を上げる（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0095-visual-job-in-ci.md]（docs/adr の ADR 0095「見た目の回帰テストを、CI の新しいジョブ visual で動かす」）]
+shem を直してリリースし、固定した版を上げる（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0095-visual-job-in-ci.md]（docs/adr の ADR 0095「ビジュアルリグレッションテストを、CI の新しいジョブ visual で動かす」）]
 
 ### 失敗したときの報告
 
@@ -342,7 +342,7 @@ shem を直してリリースし、固定した版を上げる（第[ref-number 
 ジョブは比べる手順の失敗で、すでに失敗している。
 
 [code: pages/] の一覧を [code: scripts/visual/pages/] に写せば、手元で [code: --accept] したのと同じ参照になる。
-ただし、受け入れは、前と後の画像と差分の画像を見てから行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「見た目の回帰テストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
+ただし、受け入れは、前と後の画像と差分の画像を見てから行う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0096-before-and-after-images-of-changed-pages.md]（docs/adr の ADR 0096「ビジュアルリグレッションテストで変わったページの前後の画像と差分の画像を、CI の成果物と要約にする」）]
 
 ## release-scripts、scripts-macos、format
 
