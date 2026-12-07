@@ -1,6 +1,6 @@
 # ADR 0598: アウトライン化できないカラーグリフとビットマップグリフを元の表示で残す
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"テスト設計","by":["docs/adr/0600-give-the-non-outline-glyph-warning-its-own-code.md"],"kind":"supplement"}]
 
 ## 文脈
 

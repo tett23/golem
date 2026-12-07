@@ -1899,6 +1899,77 @@ expect "check-wasm-archive: no argument" 2
 run sh "$HERE/check-wasm-archive.sh" "$CW/none.tar.gz"
 expect "check-wasm-archive: no such file" 1
 
+# ---- font-approval.sh
+
+# A fake golem of the external font approval (docs/adr/0591, docs/adr/0593).
+# FAKE_APPROVAL chooses how it goes wrong:
+#   ok              as golem: the plan, then the files and the completion
+#   old             no --font-approval, as a golem before docs/adr/0591
+#   plan-v2         a plan of version 2
+#   other-complete  a completion of another planId
+#   outside         also writes build/ of the project
+#   keeps-going     completes after a rejection or a replaced font
+#   reads-stdin     the build without --font-approval reads the standard input
+FA=$WORK/font-approval
+fake "$FA" golem '
+mode=${FAKE_APPROVAL-ok}
+stage= approval=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --font-approval) approval=1; shift ;;
+    --staging-dir) stage=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d " " -f 1; }
+font=fonts/SourceSansPro-Regular.otf lic=fonts/OFL.txt
+if [ -z "$approval" ]; then
+  if [ "$mode" = reads-stdin ]; then IFS= read -r line || exit 1; fi
+  mkdir -p build/pdf build/html build/epub
+  echo pdf >build/pdf/book.pdf; echo html >build/html/index.html; echo epub >build/epub/book.epub
+  exit 0
+fi
+if [ "$mode" = old ]; then echo "unknown option: --font-approval" >&2; exit 2; fi
+fs=$(sha "$font") ls=$(sha "$lic") v=1
+if [ "$mode" = plan-v2 ]; then v=2; fi
+doc="{\"path\":\"$lic\",\"sha256\":\"$ls\"}"
+printf "{\"type\":\"font-plan\",\"version\":%s,\"planId\":\"p1\",\"targets\":[\"epub\",\"html\",\"pdf\"],\"fonts\":[{\"target\":\"pdf\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"pdf-subset\",\"documents\":[]},{\"target\":\"html\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"html-bundle\",\"documents\":[%s]},{\"target\":\"epub\",\"role\":\"body\",\"path\":\"%s\",\"face\":0,\"sha256\":\"%s\",\"use\":\"epub-bundle\",\"documents\":[%s]}]}\n" "$v" "$font" "$fs" "$font" "$fs" "$doc" "$font" "$fs" "$doc"
+reply=
+IFS= read -r reply || true
+ok=
+case $reply in *"\"version\":1,\"planId\":\"p1\",\"approved\":true"*) ok=1 ;; esac
+if [ "$(sha "$font")" != "$fs" ]; then ok=; fi
+if [ "$mode" = keeps-going ]; then ok=1; fi
+if [ -z "$ok" ]; then echo "[{\"code\":\"G08126\",\"severity\":\"error\"}]" >&2; exit 1; fi
+mkdir -p "$stage/build/pdf" "$stage/build/html/fonts" "$stage/build/epub"
+echo pdf >"$stage/build/pdf/book.pdf"; echo html >"$stage/build/html/index.html"; echo epub >"$stage/build/epub/book.epub"
+cp "$font" "$lic" "$stage/build/html/fonts/"
+if [ "$mode" = outside ]; then echo new >build/html/index.html; fi
+id=p1
+if [ "$mode" = other-complete ]; then id=p2; fi
+printf "{\"type\":\"build-complete\",\"version\":1,\"planId\":\"%s\",\"files\":[\"build/epub/book.epub\",\"build/html/fonts/OFL.txt\",\"build/html/fonts/SourceSansPro-Regular.otf\",\"build/html/index.html\",\"build/pdf/book.pdf\"]}\n" "$id"
+echo "[]" >&2'
+font_approval() { env FAKE_APPROVAL="$1" sh "$HERE/font-approval.sh" "$FA/golem"; }
+run font_approval ok
+expect "root ADR 0593 I1, I2, I3, I4: font-approval: a golem that follows the JSON Lines of version 1 passes" 0
+for s in "I1, I2" "I2, I3" "I4"; do
+  if grep -q "^== root ADR 0593 $s: " "$WORK/out"; then ok; else ng "root ADR 0593 $s: font-approval: the step of $s runs"; fi
+done
+run font_approval old
+expect "root ADR 0593 I1: font-approval: a golem without --font-approval fails" 1
+run font_approval plan-v2
+expect "root ADR 0593 I1: font-approval: a plan of another version fails" 1
+run font_approval other-complete
+expect "root ADR 0593 I1, I2: font-approval: a completion of another plan fails" 1
+run font_approval outside
+expect "root ADR 0593 I2: font-approval: a golem that writes outside the staging directory fails" 1
+run font_approval keeps-going
+expect "root ADR 0593 I2, I3: font-approval: a golem that completes after a rejection fails" 1
+run font_approval reads-stdin
+expect "root ADR 0593 I4: font-approval: a build without --font-approval that reads the standard input fails" 1
+run sh "$HERE/font-approval.sh"
+expect "font-approval: no argument" 2
+
 # ---- smoke.sh
 
 # An archive of a fake golem: --version prints its version, new makes the
@@ -1919,6 +1990,8 @@ case $1 in
     case " $* " in *" --no-fonts "*) printf "%s\n" "フォントを取得しませんでした。次のファイルを置いてください。" "  $last/fonts/Font.otf (https://example.com/Font.otf)" >&2 ;; esac
     if [ -n "${FAKE_NEW_ERR-}" ]; then printf "%s\n" "$FAKE_NEW_ERR" >&2; fi ;;
   build)
+    # the project of font-approval.sh goes to the fake golem of font approval
+    if [ -f fonts/OFL.txt ]; then exec "$FAKE_APPROVAL_GOLEM" "$@"; fi
     shift
     json=
     while [ $# -gt 0 ]; do
@@ -1939,10 +2012,15 @@ esac'
   tar -C "$SM" -czf "$SM/$SMOKE_NAME.tar.gz" "$SMOKE_NAME"
   printf '%s  %s\n' "$(sha "$SM/$SMOKE_NAME.tar.gz")" "$SMOKE_NAME.tar.gz" >"$SM/$SMOKE_NAME.tar.gz.sha256"
 }
+FAKE_APPROVAL_GOLEM=$FA/golem
+export FAKE_APPROVAL_GOLEM
 smoke() { sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" "$1"; }
 smoke_archive
 run smoke 1.2.3
 expect "smoke: an archive with everything" 0
+if grep -qx '== font approval ok' "$WORK/out"; then ok; else ng "root ADR 0593 I1, I2, I3, I4: smoke checks the external font approval, also with --offline"; fi
+run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
 if grep -qx '== skipped: golem new with fonts (--offline)' "$WORK/out"; then ok; else ng "smoke: --offline fetches no fonts"; fi
 run smoke 1.2.4
 expect "smoke: another version" 1
@@ -1966,6 +2044,7 @@ expect "smoke: a build that writes a notice" 1
 run env FAKE_NEW_ERR='warning: something' sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
 expect "smoke: golem new --no-fonts that writes one more line" 1
 if grep -q 'warning: something' "$WORK/err"; then ok; else ng "smoke: the line of golem new is shown"; fi
+
 
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
