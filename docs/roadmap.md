@@ -212,6 +212,11 @@ v3 の GUI は、次の原則に従って作る。
 - **縦中横とルビの中の字間の見本**：[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md) の A1（縦中横と、モノルビ、グループルビ、熟語ルビに中の字間を書いた見本を PDF で組み、字間が指定のとおり空くことを、メンテナーが目で確かめる）が残っている。見本は、`[composition.ruby]` の `base-tracking`、`reading-style` の文字スタイルの `tracking`、`[composition.tate-chu-yoko]` の `tracking` を書いた縦組みの本で組む。
 - **debug の RTS の見張りのスイートの毎晩の一回目**：[root ADR 0523](adr/0523-run-the-debug-rts-suites-only-at-night.md) の A1（マージの後の `debug-rts-nightly.yml` の一回目で、見張りのスイートが debug の RTS でリンクされ、すべて通ること、止まりが起きたときはスレッドの一覧が成果物に残ることを、実行の記録で確かめる）が残っている。この A1 は [root ADR 0520](adr/0520-dump-every-thread-when-the-watchdog-fires-in-ci.md) の A1 を置き換える。確かめるまで、0520 は `superseded-pending`、0523 は `accepted-pending` のままとする。
 - **資源を作るあいだを数えない見張りの毎晩の実行**：[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md) の A1（マージの後の `debug-rts-nightly.yml` の実行で、golem-driver-pdf-test が見張りに止められずに終わることを、実行の記録で確かめる）が残っている。この A1 と 0523 の A1 は、同じ実行で確かめてよい。確かめるまで、0528 は `accepted-pending` のままとする。
+- **フォントの外部承認に対応した最初のリリースと Aleph での受けいれ**（未実装）：[root ADR 0593](adr/0593-distribute-font-approval-cli.md) の配布と A1 から A3 が残っている。リリースの smoke ジョブは、展開した `golem` で許可、拒否、差し替え、別の計画 ID、別のバージョンの応答、外部承認なしのビルドを確かめる（`scripts/release/font-approval.sh`）。残るのは、外部承認を含むコミットからタグを打ってリリースを作り、README の「Aleph のフォントの外部承認」の節にそのタグを記録することである。そのアーカイブの `golem` を `~/.local/bin/golem` に置き、macOS の Aleph の本番版で次を確かめ、結果を `docs/audits/` に記録する。記録には、Golem のリリースのタグ、Golem の実行ファイルの SHA-256、Aleph のバージョンを書く。
+  - A1：許可したフォントで PDF、HTML、EPUB を生成して公開できる。PDF の埋め込みフォント、HTML の同梱ファイル、展開した EPUB の同梱ファイルを確かめる。
+  - A2：フォントを選択不可にすると、Aleph が停止し、既存の三形式を保つ。ビルドの前後で公開先のファイルの一覧と全ファイルの SHA-256 を比べる。
+  - A3：計画通知を受け取った後、承認応答を返す前に、フォントを同じパスの別のバイト列に差し替えると、Aleph が停止し、既存の三形式を保つ。A2 と同じく比べる。
+  - I3：外部承認のない旧版の `golem` と、互換性のない応答でも、公開先が変わらない。
 
 ## 未決事項
 

@@ -80,6 +80,25 @@ xattr -d com.apple.quarantine golem
 
 `curl` で取得した場合は、この属性は付かない。
 
+### Aleph のフォントの外部承認
+
+Aleph は、フォントの埋め込みと同梱を確かめるために、`golem build --font-approval` を外部プロセスとして起動する（[root ADR 0591](./docs/adr/0591-build-with-externally-approved-font-inputs.md)、[root ADR 0593](./docs/adr/0593-distribute-font-approval-cli.md)）。
+このオプションを持つ配布物は、まだリリースしていない。
+`v0.1.0-rc4` までのアーカイブの `golem` は外部承認に対応しておらず、Aleph は互換性の問題を示して出力を止める。
+最初の対応リリースは、リリースの検査を通ったアーカイブのタグとしてここに記録する。
+
+対応リリースのアーカイブを使うときは、上の手順と同じく展開し、macOS では `~/.local/bin/golem` に置く。
+Aleph はこのパスの実行ファイルを起動する。
+置いた実行ファイルが外部承認に対応しているかは、次の二つで確かめる。
+
+```bash
+golem --version
+golem build --help | grep -e --font-approval -e --staging-dir
+```
+
+一つ目はリリースのタグの版を表示し、二つ目は `--font-approval` と `--staging-dir` の行を表示する。
+Aleph が起動した実行ファイルとアーカイブの中身が同じかは、`shasum -a 256 ~/.local/bin/golem` の値をアーカイブの `golem` の値と比べて確かめる。
+
 `golem new` はフォントを HTTPS で取得し、ルート証明書を OS の証明書のストアから読む。
 ca-certificates の入っていない最小構成のコンテナでは、ca-certificates を入れるか、環境変数 `SSL_CERT_FILE` で証明書のファイルを指定する。
 
