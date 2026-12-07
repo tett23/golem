@@ -3602,7 +3602,7 @@ PDF の抽出、HTML、EPUB とプレーンテキストは、原稿に書いた�
 HTML と EPUB では、範囲内の機能を `font-feature-settings`、解決した座標を `font-variation-settings` に書く。
 
 `fonts = "embed"` では、各範囲で使うフェイスについて、フォントの役割の既定座標、名前付きインスタンス、原稿の軸指定をこの順に反映する。
-`fonts = "generic"` では、原稿の軸指定を外側から内側へ重ね、フェイスにある軸と値の範囲は閲覧環境に委ねる。 [root ADR 0585](adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
+`fonts = "generic"` では、原稿の軸指定を外側から内側へ重ね、フェイスにある軸と値の範囲は閲覧環境に委ねる。 [root ADR 0599](adr/0599-resolve-inline-font-axes-for-web-font-modes.md)
 汎用ファミリーで名前付きインスタンスを指定すると、ビルドと `golem check` の Web 検査は引数の位置に G08110 を出す。
 ビルドでは対象の HTML と EPUB の出力を止める。
 同時に指定された PDF は、フォントと座標を解決できれば出力する。

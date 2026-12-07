@@ -14,7 +14,7 @@ HTML と EPUB で原稿が指定する異体字を表示できない場合は、
 - PDF のフォント読み込みは、フォントが持つ埋め込みの制限を検査し、埋め込めない場合は G08004 を出す。 [フォントの読み込み](../../modules/golem-typeset/src/Golem/Typeset/FontProvider.hs)
 - `fonts = "embed"` の HTML と EPUB は、フォントのファイルと `ja-license` または `latin-license` の文書を同梱する。ライセンスの文書の指定漏れは、現在の dev ビルドでは警告になる。 [root ADR 0433](0433-bundle-font-licenses-with-embedded-fonts.md)
 - `fonts = "generic"` の HTML と EPUB はフォントを同梱しない。 [root ADR 0423](0423-generic-font-families-for-html-and-epub.md)
-- インラインのフォント座標は、同梱する出力では実際に使うフェイスで解決する。 [root ADR 0585](0585-resolve-inline-font-axes-for-web-font-modes.md)
+- インラインのフォント座標は、同梱する出力では実際に使うフェイスで解決する。 [root ADR 0599](0599-resolve-inline-font-axes-for-web-font-modes.md)
 - HTML と EPUB は `ivs` の基底文字とセレクタを出し、CID の直接指定ではスロットの文字を出す。 [root ADR 0582](0582-inline-glyph-and-font-controls.md)
 
 ## 実装すること
@@ -136,4 +136,4 @@ Golem は選ばれたフォントでシェイピングし、HTML と EPUB では
 - [root ADR 0423](0423-generic-font-families-for-html-and-epub.md)
 - [root ADR 0433](0433-bundle-font-licenses-with-embedded-fonts.md)
 - [root ADR 0582](0582-inline-glyph-and-font-controls.md)
-- [root ADR 0585](0585-resolve-inline-font-axes-for-web-font-modes.md)
+- [root ADR 0599](0599-resolve-inline-font-axes-for-web-font-modes.md)

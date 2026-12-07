@@ -362,7 +362,7 @@ PDF で特定の二文字の間だけカーニングを指定するときは、�
 可変フォントの座標は `[font-axes axes=[= [[FontTag.Tag("wght"), 650]]]: Example]` のように指定する。
 一文字の異体字セレクタは `[ivs "U+E0100": 葛]`、PDF で CID キーの書体の字形を直接選ぶときは `[cid 1234 font=:body collection="Adobe-Japan1": 葛]` と書く。 [root ADR 0582](docs/adr/0582-inline-glyph-and-font-controls.md)
 HTML と EPUB では、`fonts = "generic"` でも軸の数値を指定できる。
-名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0585](docs/adr/0585-resolve-inline-font-axes-for-web-font-modes.md)
+名前付きインスタンスを使う場合は `fonts = "embed"` でフォントを同梱する。 [root ADR 0599](docs/adr/0599-resolve-inline-font-axes-for-web-font-modes.md)
 HTML と EPUB で異体字の表示を確認できない場合は、`[ivs "U+E0100" fallback="葛": 葛]` のように指定した代替文字を使う。
 OpenType で代替字形を選ぶ `ot-features` にも `fallback` を指定できる。 [root ADR 0587](docs/adr/0587-select-fonts-by-output-embedding-permissions.md)
 PDF では、縦中横とルビ（親文字と読みのまとまり）のトラッキングを、中の字の間には足さず、まとまりの後ろに一度だけ足す（[ADR 0370](docs/adr/0370-tracking-inline-boxes.md)）。
