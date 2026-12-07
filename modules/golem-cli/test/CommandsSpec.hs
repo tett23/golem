@@ -236,7 +236,7 @@ ktavFontTests =
           "printf '{\"format\":\"%s\",\"usage\":\"%s\",\"status\":\"none\",\"documents\":%s,\"fonts\":[{\"sha256\":\"%s\",\"face\":%s,\"status\":\"none\",\"documents\":%s,\"manual_permission_id\":\"permit\",\"body_credit_required\":false,\"selection\":{\"status\":\"%s\",\"reason\":\"%s\"}}]}\\n' \"$format\" \"$use\" \"$docs\" \"$digest\" \"$face\" \"$docs\" \"$selection\" \"$reason\""
         ]
     failureCase mode =
-      testCase ("root ADR 0592 I2, I3, A2: " <> mode) $ checkedFixture True $ \project ktav -> do
+      testCase ("root ADR 0592 I2, I3, A2, root ADR 0600 I2: " <> mode) $ checkedFixture True $ \project ktav -> do
         writeFile (project </> "mode") mode
         assertRejected project ktav []
     assertRejected project ktav extra = do

@@ -596,6 +596,15 @@ explainTests =
             assertBool
               "Golem.Evaluate.Explain.Embedded differs from docs/diagnostics.md; run sh scripts/gen-embedded.sh"
               (TE.encodeUtf8 documentText == file),
+          testCase "root ADR 0600 I3: docs/diagnostics.md has one heading of G08126 and of G08128, with their ADRs" $ do
+            file <- TE.decodeUtf8 <$> BS.readFile "diagnostics.md"
+            let sections = T.splitOn "\n## " file
+                section code = [sec | sec <- sections, T.takeWhile (/= '\n') sec == code]
+                adrs code = [l | sec <- section code, l <- T.lines sec, "- ADR: " `T.isPrefixOf` l]
+                cites l n = ("root ADR " <> n) `T.isInfixOf` l
+            (length (section "G08126"), length (section "G08128")) @?= (1, 1)
+            map (\l -> (cites l "0591", cites l "0592", cites l "0598")) (adrs "G08126") @?= [(True, True, False)]
+            map (\l -> (cites l "0591", cites l "0592", cites l "0598")) (adrs "G08128") @?= [(False, False, True)],
           testCase "documentText has the form of the catalog, with a section or more" $
             case parseCatalog documentText of
               Left e -> assertFailure ("docs/diagnostics.md breaks the form of the catalog: " <> T.unpack e)

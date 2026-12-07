@@ -380,6 +380,14 @@ int golem_font_glyph_outline(golem_font *f, uint32_t gid, int32_t **out,
   uint32_t format;
   if (!f->bare_cff && sofel_glyph_color_format(f->font, gid, &format) == SOFEL_OK)
     return format == SOFEL_PAINTED_CBDT || format == SOFEL_PAINTED_SBIX ? 2 : 1;
+  if (!f->bare_cff) {
+    /* An OpenType SVG glyph is a colour glyph too (root ADR 0598). */
+    const uint8_t *svg = NULL;
+    size_t svg_len = 0;
+    uint32_t index = 0, range[2];
+    if (sofel_svg_document(f->font, gid, &svg, &svg_len, &index, range) == SOFEL_OK && svg_len > 0)
+      return 1;
+  }
   struct outline_path path = {NULL, 0, 0, 0};
   int32_t box[4];
   uint32_t overlap;

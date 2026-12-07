@@ -145,6 +145,11 @@ tests race han sans serif noto =
             assertBool "CFF2 emits a cubic" (has cubic (outline cff2 "O"))
             assertBool "weight changes the outline" (outline regular "O" /= outline bold "O")
             outline regular " " @?= OutlinePath [],
+          testCase "root ADR 0598 I1: an OpenType SVG glyph is a colour glyph whose outline is not converted" $ do
+            svg <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/samples-picosvg.ttf" >>= loadFont >>= either (assertFailure . show) pure
+            -- glyph 26 is the SVG ligature of simple_linear; glyph 2 is a plain a
+            glyphOutline svg 26 @?= OutlineUnconvertible ColorGlyph
+            glyphOutline svg 2 @?= OutlinePath [],
           testCase "fsType as the OpenType specification reads it: the least restrictive usage, no subsetting (golem-driver ADR 0016)" $ do
             sequence_ [loadFont (withFsType v serif) >>= (@?= Left (EmbeddingRestricted v)) . void | v <- [0x0102, 0x0100, 0x0302]]
             sequence_ [loadFont (withFsType v serif) >>= (@?= Right ()) . void | v <- [0x0000, 0x0004, 0x0008, 0x0006, 0x000A]],

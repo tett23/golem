@@ -292,7 +292,7 @@ approvalTests =
                 opts = (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = provider}
             r <- buildWithFontApproval stage verify opts
             filter isError (brDiagnostics r) @?= [],
-    testCase "root ADR 0591 I3, I4: a font or license changed after approval is not published" $
+    testCase "root ADR 0591 I3, I4, root ADR 0600 I2: a font or license changed after approval is not published" $
       forM_ ["fonts/b.otf", "fonts/OFL.txt"] $ \path ->
         withFontProject (Just "embed") Nothing Nothing fakeFontFiles $ \tmp ->
           withSystemTempDirectory "golem-font-stage" $ \stage -> do
