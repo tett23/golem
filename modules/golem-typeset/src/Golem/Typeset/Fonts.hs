@@ -73,6 +73,7 @@ import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
+import Golem.Font (GlyphOutline)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.LayoutSpec (PageGeometry (..))
@@ -129,6 +130,8 @@ data LoadedFonts = LoadedFonts
     -} lfPairKern :: Shaping -> Char -> Char -> Rational,
     -- | shaping: the glyphs of a text
     lfShape :: Shaping -> Text -> [Shaped],
+    -- | Instance contours by face and glyph number.
+    lfGlyphOutline :: Int -> Int -> GlyphOutline,
     {- | Whether a Unicode font rule matches a role and a whole grapheme.
     Absent when no loaded role has rules (root ADR 0549).
     -} lfUnicodeFont :: Maybe (Text -> Text -> Bool),
@@ -232,6 +235,7 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
     inline :: InlineF r -> [(Text, SrcSpan, Text)]
     inline = \case
       FontFallback _ roles xs -> roles <> concatMap inline xs
+      Outlined _ xs -> concatMap inline xs
       FontAxes _ _ _ xs -> concatMap inline xs
       OpenTypeFeatures _ _ _ xs -> concatMap inline xs
       Color _ _ xs -> concatMap inline xs
@@ -257,6 +261,7 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
     inline :: Bool -> InlineF r -> Bool
     inline covered = \case
       FontFallback _ roles xs -> any (inline (covered || any (\(t, _, _) -> t == target) roles)) xs
+      Outlined _ xs -> any (inline covered) xs
       FontAxes _ _ _ xs -> any (inline covered) xs
       OpenTypeFeatures _ _ _ xs -> any (inline covered) xs
       Color _ _ xs -> any (inline covered) xs
@@ -284,6 +289,7 @@ bookFontControls book =
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
       FontFallback _ _ xs -> children outer xs
+      Outlined _ xs -> children outer xs
       FontAxes _ name axes xs ->
         let stack = outer <> [AxisSetting name axes]
             (nested, roles, glyphs) = children stack xs
@@ -426,6 +432,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       OpenTypeFeatures _ _ _ xs -> any (inlineHas st) xs
       FontAxes _ _ _ xs -> any (inlineHas st) xs
       FontFallback _ _ xs -> any (inlineHas st) xs
+      Outlined _ xs -> any (inlineHas st) xs
       Color _ _ xs -> any (inlineHas st) xs
       Kenten _ _ xs -> any (inlineHas st) xs
       Note _ _ _ nb -> any (any (inlineHas st)) (noteParagraphs nb)
@@ -570,6 +577,7 @@ kentenRubyNotices book =
       OpenTypeFeatures _ _ _ xs -> concatMap (sites inKenten) xs
       FontAxes _ _ _ xs -> concatMap (sites inKenten) xs
       FontFallback _ _ xs -> concatMap (sites inKenten) xs
+      Outlined _ xs -> concatMap (sites inKenten) xs
       Link _ _ xs -> concatMap (sites inKenten) xs
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
@@ -586,6 +594,7 @@ kentenRubyNotices book =
       OpenTypeFeatures _ _ _ xs -> concatMap kentenIn xs
       FontAxes _ _ _ xs -> concatMap kentenIn xs
       FontFallback _ _ xs -> concatMap kentenIn xs
+      Outlined _ xs -> concatMap kentenIn xs
       Link _ _ xs -> concatMap kentenIn xs
       Resolved _ _ _ xs -> concatMap kentenIn xs
       Distribute _ _ xs -> concatMap kentenIn xs
@@ -624,6 +633,7 @@ restyle :: Style -> Look -> Inline -> Look
 restyle style lk = \case
   OpenTypeFeatures _ features _ _ -> lk {lkInlineFeatures = lkInlineFeatures lk <> features}
   FontAxes _ name axes _ -> lk {lkAxisSettings = lkAxisSettings lk <> [AxisSetting name axes]}
+  Outlined at _ -> lk {lkOutline = lkOutline lk <|> Just at}
   FontFallback _ roles _ ->
     fromMaybe lk $ do
       embedding <- stFontEmbeddingSelection style

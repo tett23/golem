@@ -55,7 +55,7 @@ import Golem.Parser.SourceSettings
 import Golem.Project.Imports (ImportForm (..), ImportSite (..), ListedName (..), importNames, importSite, importsOf)
 import Golem.Project.Paths (PathError (..), normalizeRelative)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalStyles, localStyleDefWithValues, paraStyleKeys, paraStyleWith, withLocalStyles)
-import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, renderPrintingTemplate)
+import Golem.Project.Style.Types (Dim (..), LineBreaks (..), ParaStyleDef (..), Style (stFrames, stGradients, stMasters, stOutlines, stPrintingsFormat, stSeparators, stTableStyles), gradientRef, headingParaStyle, parseDim, renderPrintingTemplate)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -208,7 +208,7 @@ staticCommandChecks ctx file =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G02078", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -738,6 +738,7 @@ builtinBlock ctx sp (A.Located nsp name) args body = case name of
           Nothing -> getExports >>= bind
       Left d -> report d
     pure []
+  "hide" -> hideCommand ctx sp args body
   "toc" -> do
     depth <- case blockSignature "toc" >>= signatureNaturalKeyword of
       Just rule@(key, _, _) -> maybe (pure (Just 2)) (checkTocDepth ctx sp rule) (keywordAt key args)
@@ -855,7 +856,7 @@ space of use (G02270, root ADR 0453).
 -}
 builtinNamesIn :: Space -> [Text]
 builtinNamesIn = \case
-  InlineSpace -> []
+  InlineSpace -> ["hide"]
   BlockSpace -> fixedBlockCommands
   ExprSpace -> []
 
@@ -1134,7 +1135,7 @@ commandKind ctx (A.Located _ b) =
       | Just o <- parseOverridableBlock name, Map.member o (phBlockOverrides (ctxPlugins ctx)) -> pure TakesBody
       -- an overridden built-in command is the function listed (root ADR 0471)
       | isJust (parseOverridableBlock name), Just ref <- Map.lookup (BlockSpace, name) listedFns -> pure (listedKind name ref)
-      | name `elem` ["note", "endnote", "frame", "style", "lang"] -> pure TakesBody
+      | name `elem` ["note", "endnote", "frame", "style", "lang", "hide"] -> pure TakesBody
       | name == "figure" -> pure ExplicitBody
       | name `elem` attributeCommands -> pure Attribute
       | name `elem` builtinBlockCommands || name `elem` settingCommands -> pure PutsOut
@@ -1527,6 +1528,40 @@ builtinBlockCall sp name args body = argument <> bodyError
       | otherwise = maybe [] pure (blockArgumentDiagnostic sp name args)
     bodyError = maybe [] pure (blockBodyDiagnostic name body)
     positions = length [() | A.Located _ (A.Positional _) <- args]
+
+hideCommand :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+hideCommand ctx sp args body
+  | any positionalArgument args = invalid
+  | Just page <- keywordAt "page" args =
+      if not (null body)
+        then invalid
+        else
+          naturalArg ctx "@hide の page" sp page >>= \case
+            Right n
+              | n > 0,
+                n <= fromIntegral (maxBound :: Int),
+                Just (Abs x) <- dimension "x",
+                Just (Abs y) <- dimension "y",
+                Just (Abs w) <- dimension "width",
+                Just (Abs h) <- dimension "height",
+                x >= 0, y >= 0, w > 0, h > 0 ->
+                  pure [block sp (HidePage (fromIntegral n) x y w h)]
+            _ -> invalid
+  | not (null body),
+    isNothing (keywordAt "x" args),
+    isNothing (keywordAt "y" args),
+    Just h <- dimension "height" >>= positive,
+    Just w <- traverse (\arg -> parseDim (argText (A.locValue arg)) >>= positive) (keywordAt "width" args) =
+      pure [block sp (HideBlock w h)]
+  | otherwise = invalid
+  where
+    dimension key = keywordAt key args >>= parseDim . argText . A.locValue
+    positive (Abs x) | x > 0 = Just (AkiAbs x)
+    positive (Zw x) | x > 0 = Just (AkiZw x)
+    positive _ = Nothing
+    positionalArgument (A.Located _ A.Positional {}) = True
+    positionalArgument _ = False
+    invalid = err "G02347" sp "@hide には空でない本体と正の height を書くか、本体なしで page、x、y、width、height を絶対座標で書きます" >> pure []
 
 headingNumber :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (Maybe Natural)
 headingNumber ctx sp args
@@ -2192,6 +2227,7 @@ contentValue ctx sp body = do
               OpenTypeFeatures at features fallback xs -> pure . OpenTypeFeatures at features fallback <$> clean xs
               FontAxes at instanceName axes xs -> pure . FontAxes at instanceName axes <$> clean xs
               FontFallback at roles xs -> pure . FontFallback at roles <$> clean xs
+              Outlined at xs -> pure . Outlined at <$> clean xs
               Link at u xs -> pure . Link at u <$> clean xs
               Lang at l xs -> pure . Lang at l <$> clean xs
               Distribute at w xs -> pure . Distribute at w <$> clean xs
@@ -2358,6 +2394,7 @@ mapBlockInlines f = map blk
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback (inls xs)
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes (inls xs)
       FontFallback sp roles xs -> FontFallback sp roles (inls xs)
+      Outlined sp xs -> Outlined sp (inls xs)
       Link sp u xs -> Link sp u (inls xs)
       Lang sp l xs -> Lang sp l (inls xs)
       Resolved sp k l xs -> Resolved sp k l (inls xs)
@@ -3045,6 +3082,8 @@ figure ctx sp args body =
       FrameBlock _ _ -> Just "フレーム"
       PathBlock _ -> Just "パス"
       MasterBlock _ -> Just "マスターページの指定"
+      HideBlock {} -> Just "黒塗りブロック"
+      HidePage {} -> Just "ページ座標の黒塗り"
     -- a caption has no paragraph style of its own (docs/adr ADR 0005, golem-driver ADR 0010)
     noStyle csp = err "G02013" csp "@style は図版のキャプションには付けられません"
     -- the built-in @style alone (root ADR 0471)

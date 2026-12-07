@@ -831,9 +831,10 @@ emphasisTests =
       qpdfCheck a,
     testCase "HTML: a bold role is declared bold and b names it before the body" $ withSystemTempDirectory "golem-mini" $ \tmp -> do
       BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-      BS.writeFile (tmp </> "style.toml") "[fonts.body]\nja = \"fonts/b.otf\"\n\n[fonts.gothic]\nja = \"fonts/h.otf\"\n\n[character-styles.bold]\nfont = \"gothic\"\n"
+      -- the license document of each embedded font (root ADR 0433, root ADR 0587)
+      BS.writeFile (tmp </> "style.toml") "[fonts.body]\nja = \"fonts/b.otf\"\nja-license = \"fonts/OFL.txt\"\n\n[fonts.gothic]\nja = \"fonts/h.otf\"\nja-license = \"fonts/OFL.txt\"\n\n[character-styles.bold]\nfont = \"gothic\"\n"
       BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 "[bold: 太い]\n")
-      writeFiles tmp fakeFontFiles
+      writeFiles tmp (("fonts/OFL.txt", "OFL") : fakeFontFiles)
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
       assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
       cssText <- TIO.readFile (tmp </> "build/html/style.css")
@@ -1179,10 +1180,11 @@ captionTests =
     testCase "HTML: figcaption takes the caption's font and size relative to the grid" $ do
       let css keys = withSystemTempDirectory "golem-mini" $ \tmp -> do
             BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.caption]\nlatin = \"fonts/c.otf\"\n\n[paragraph-styles.caption]\n" <> keys)
+            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.caption]\nlatin = \"fonts/c.otf\"\nlatin-license = \"fonts/OFL.txt\"\n\n[paragraph-styles.caption]\n" <> keys)
             BS.writeFile (tmp </> "a.gm") "x\n"
             createDirectoryIfMissing True (tmp </> "fonts")
             BS.writeFile (tmp </> "fonts/c.otf") "fake"
+            BS.writeFile (tmp </> "fonts/OFL.txt") "OFL"
             r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             TIO.readFile (tmp </> "build/html/style.css")
@@ -1384,10 +1386,11 @@ sidenoteTests =
     testCase "HTML: .sidenote takes the sidenote's font and size" $ do
       let css keys = withSystemTempDirectory "golem-mini" $ \tmp -> do
             BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\nfonts = \"embed\"\n")
-            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.note]\nlatin = \"fonts/n.otf\"\n\n[paragraph-styles.sidenote]\n" <> keys)
+            BS.writeFile (tmp </> "style.toml") (horizontalStyle <> "\n[fonts.note]\nlatin = \"fonts/n.otf\"\nlatin-license = \"fonts/OFL.txt\"\n\n[paragraph-styles.sidenote]\n" <> keys)
             BS.writeFile (tmp </> "a.gm") "x\n"
             createDirectoryIfMissing True (tmp </> "fonts")
             BS.writeFile (tmp </> "fonts/n.otf") "fake"
+            BS.writeFile (tmp </> "fonts/OFL.txt") "OFL"
             r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
             assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
             TIO.readFile (tmp </> "build/html/style.css")

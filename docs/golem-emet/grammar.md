@@ -126,7 +126,7 @@ NumLitLoc(nl) ::= NumTok Sp(nl)
 数の直後に英字、数字、`_` を続けることはできない。
 負の数のリテラルはなく、式では単項の `-`、パターンでは `-` と数の並び（`APat`）で書く。
 
-### 文字列と文字のリテラル
+### 文字列、文字、Symbol のリテラル
 
 ```text
 StrTok ::= "\"" StrChar* StrClose
@@ -137,6 +137,9 @@ Escape ::= "\\" ["'\\nt]
 StrClose ::= "\""
            / &("\n" / !.) Never ^unclosed_string
 StrLitLoc(nl) ::= StrTok Sp(nl)
+SymbolTok ::= ":" StrTok
+            / ":" [a-zA-Z_] [a-zA-Z0-9_\-]*
+SymbolLitLoc(nl) ::= SymbolTok Sp(nl)
 CharTok ::= "'" (Escape / !['\\\n] .) CharClose
 CharClose ::= "'"
             / &("\n" / !.) Never ^unclosed_char
@@ -651,7 +654,8 @@ grade n = n >= 80 ? "優" : n >= 60 ? "可" : "不可"
 ### 関数の適用と項
 
 ```text
-App(nl) ::= Atom(nl) Atom(nl)*
+App(nl) ::= SymbolLitLoc(nl)
+          / Atom(nl) Atom(nl)*
 Atom(nl) ::= OpenParenS Expr(True) (CommaS Expr(True))* CloseParenS(nl)
            / OpenBracketS CommaList<Expr(True)> CloseBracketS(nl)
            / NumLitLoc(nl)
@@ -665,6 +669,8 @@ FieldExpr ::= VarNameLoc(True) EqS Expr(True)
 ```
 
 関数の適用は、項を空白で区切って並べる。
+Symbol のリテラルは `:accent` や `:"見出し"` と書く。
+関数の引数に渡すときは `f (:accent)` のように括弧で囲む。
 項は、括弧の式、組、リスト、リテラル、名前、レコード、コンストラクタである。
 括弧の中に式を二つ以上並べると組になる。
 空の組（`()`）はない。

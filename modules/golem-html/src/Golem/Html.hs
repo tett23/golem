@@ -713,6 +713,7 @@ titleNodes = concatMap one
       OpenTypeFeatures _ _ _ xs -> titleNodes xs
       FontAxes _ _ _ xs -> titleNodes xs
       FontFallback _ _ xs -> titleNodes xs
+      Outlined _ xs -> titleNodes xs
       Link _ _ xs -> titleNodes xs
       Resolved _ _ _ xs -> titleNodes xs
       Distribute _ _ xs -> titleNodes xs
@@ -862,6 +863,7 @@ firstCharOf lang = \case
           OpenTypeFeatures _ _ _ ys -> inner lang ys
           FontAxes _ _ _ ys -> inner lang ys
           FontFallback _ _ ys -> inner lang ys
+          Outlined _ ys -> inner lang ys
           Link _ _ ys -> inner lang ys
           Lang _ l ys -> inner (Just l) ys
           Resolved _ _ _ ys -> inner lang ys
@@ -1036,6 +1038,9 @@ blockHtml c (Block sp lbl blang body) = case body of
   PathBlock _ -> []
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> []
+  HidePage {} -> []
+  HideBlock w h ->
+    [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1472,6 +1477,7 @@ inlineBody c = \case
         unknown = any (all isNothing) failed
      in if null failed then original else useGlyphFallback c sp "ot-features" unknown fallback original
   FontAxes _ name axes xs -> inlines (mapInlineFont (\font -> font {ifAxes = ifAxes font <> [(name, axes)]}) c) xs
+  Outlined _ xs -> inlines c xs
   FontFallback _ roles xs ->
     let candidate = do
           (target, _) <- hcFontFallbacks (cCfg c)
@@ -1492,6 +1498,7 @@ inlineBody c = \case
         OpenTypeFeatures _ _ _ ys -> any containsRuby ys
         FontAxes _ _ _ ys -> any containsRuby ys
         FontFallback _ _ ys -> any containsRuby ys
+        Outlined _ ys -> any containsRuby ys
         Link _ _ ys -> any containsRuby ys
         Lang _ _ ys -> any containsRuby ys
         Resolved _ _ _ ys -> any containsRuby ys
@@ -1506,6 +1513,7 @@ inlineBody c = \case
       emphasized context (OpenTypeFeatures sp features fallback ys) = inline context (OpenTypeFeatures sp features fallback [Kenten sp sh ys])
       emphasized context (FontAxes sp name axes ys) = inline context (FontAxes sp name axes [Kenten sp sh ys])
       emphasized context (FontFallback sp roles ys) = inline context (FontFallback sp roles [Kenten sp sh ys])
+      emphasized context (Outlined sp ys) = inline context (Outlined sp [Kenten sp sh ys])
       emphasized context (Link sp target ys) = inline context (Link sp target [Kenten sp sh ys])
       emphasized context (Lang sp lang ys) = inline context (Lang sp lang [Kenten sp sh ys])
       emphasized context (Resolved sp kind label ys) = inline context (Resolved sp kind label [Kenten sp sh ys])
@@ -1613,6 +1621,8 @@ inlineBody c = \case
   Resolved _ _ _ xs -> inlines c xs
   -- one space: the line is not aligned inside (root ADR 0491)
   Fill _ -> [textOf " "]
+  HideInline _ w ->
+    [el "span" [("role", "img"), ("aria-label", "黒塗り"), ("style", "display:inline-block;background:black;inline-size:" <> akiLength w <> ";block-size:1em")] []]
   {- a block in the line as wide as written, the phrase spread over it,
   whether it fits or not (root ADR 0491) -}
   Distribute _ w xs -> [el "span" [("class", "distribute"), ("style", "display: inline-block; width: " <> akiLength w <> "; text-align-last: justify; text-justify: inter-character")] (inlines c xs)]
@@ -2087,6 +2097,7 @@ extendedInlineCss book
       OpenTypeFeatures _ _ _ xs -> any hasInline xs
       FontAxes _ _ _ xs -> any hasInline xs
       FontFallback _ _ xs -> any hasInline xs
+      Outlined _ xs -> any hasInline xs
       Color _ _ xs -> any hasInline xs
       Kenten _ _ xs -> any hasInline xs
       Link _ _ xs -> any hasInline xs

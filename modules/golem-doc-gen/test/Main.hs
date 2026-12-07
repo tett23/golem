@@ -39,6 +39,8 @@ data BlockKind
   | KFrameBlock
   | KPathBlock
   | KMasterBlock
+  | KHideBlock
+  | KHidePage
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The constructors of 'InlineF'.
@@ -69,6 +71,13 @@ data InlineKind
   | KLink
   | KLang
   | KResolved
+  | KVariationGlyph
+  | KDirectCid
+  | KOpenTypeFeatures
+  | KFontAxes
+  | KFontFallback
+  | KOutlined
+  | KHideInline
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 blockKind :: BlockBody -> BlockKind
@@ -89,6 +98,8 @@ blockKind = \case
   FrameBlock {} -> KFrameBlock
   PathBlock {} -> KPathBlock
   MasterBlock {} -> KMasterBlock
+  HideBlock {} -> KHideBlock
+  HidePage {} -> KHidePage
 
 inlineKind :: InlineF r -> InlineKind
 inlineKind = \case
@@ -118,6 +129,13 @@ inlineKind = \case
   Link {} -> KLink
   Lang {} -> KLang
   Resolved {} -> KResolved
+  VariationGlyph {} -> KVariationGlyph
+  DirectCid {} -> KDirectCid
+  OpenTypeFeatures {} -> KOpenTypeFeatures
+  FontAxes {} -> KFontAxes
+  FontFallback {} -> KFontFallback
+  Outlined {} -> KOutlined
+  HideInline {} -> KHideInline
 
 -- | The kinds of the blocks and the inlines in a document, at any depth.
 kinds :: Document -> (Set BlockKind, Set InlineKind)
@@ -142,6 +160,8 @@ kinds = foldMap block . docBlocks
       FrameBlock _ bs -> blocks bs
       PathBlock _ -> mempty
       MasterBlock _ -> mempty
+      HideBlock _ _ -> mempty
+      HidePage {} -> mempty
     inlines :: [InlineF r] -> (Set BlockKind, Set InlineKind)
     inlines = foldMap inline
     inline :: InlineF r -> (Set BlockKind, Set InlineKind)
@@ -158,6 +178,10 @@ kinds = foldMap block . docBlocks
       ChannelItem _ c -> inlines (ciBody c)
       Link _ _ is -> inlines is
       Lang _ _ is -> inlines is
+      OpenTypeFeatures _ _ _ is -> inlines is
+      FontAxes _ _ _ is -> inlines is
+      FontFallback _ _ is -> inlines is
+      Outlined _ is -> inlines is
       Resolved _ _ _ is -> inlines is
       Distribute _ _ is -> inlines is
       Fill {} -> mempty
@@ -174,6 +198,9 @@ kinds = foldMap block . docBlocks
       LineBreak {} -> mempty
       Aki {} -> mempty
       Kern {} -> mempty
+      VariationGlyph {} -> mempty
+      DirectCid {} -> mempty
+      HideInline {} -> mempty
 
 main :: IO ()
 main = defaultMainReportingSkips (const tests)
@@ -182,7 +209,7 @@ tests :: TestTree
 tests =
   testGroup
     "golem-doc-gen"
-    [ -- the rarest kinds are in about 5% of the documents (2026-11-07):
+    [ -- the rarest kinds are in about 3% of the documents of up to 12 blocks (2026-12-07):
       -- in 1000 documents, too few to cover 1% is far from chance,
       -- where in the 100 of the default it is not (docs/adr/0191)
       testProperty "the generators make every constructor of the IR" $ withTests 1000 $ property $ do

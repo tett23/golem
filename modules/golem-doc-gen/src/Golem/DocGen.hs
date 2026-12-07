@@ -55,6 +55,12 @@ genInlineWith mr =
         Aki <$> genSpan <*> Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64],
         -- a fill (root ADR 0491)
         Fill <$> genSpan,
+        -- a glyph by its variation sequence, with or without a Web fallback
+        VariationGlyph <$> genSpan <*> Gen.element ("葛辻漢a" :: String) <*> Gen.element ("\xFE00\xE0100\xE0101" :: String) <*> Gen.maybe genText,
+        -- a glyph by its CID in a role and a collection, with its source text
+        DirectCid <$> genSpan <*> ((,) <$> genSpan <*> Gen.int (Range.linear 0 65535)) <*> located <*> located <*> genText,
+        -- a concealed inline of a fixed width (root ADR 0589)
+        HideInline <$> genSpan <*> genHideSize,
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText))
       ]
@@ -75,10 +81,19 @@ genInlineWith mr =
       -- a language span (docs/adr ADR 0187)
       Lang <$> genSpan <*> genText <*> sub,
       -- a phrase spread over a width greater than 0 (root ADR 0491)
-      Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub
+      Distribute <$> genSpan <*> Gen.choice [AkiZw <$> Gen.filter (> 0) genRatio, AkiAbs . Sp <$> Gen.filter (> 0) genNonNegative64] <*> sub,
+      -- OpenType features, with or without a Web fallback
+      OpenTypeFeatures <$> genSpan <*> Gen.list (Range.linear 0 2) located <*> Gen.maybe genText <*> sub,
+      -- a font instance and its axes (root ADR 0599)
+      FontAxes <$> genSpan <*> Gen.maybe located <*> Gen.list (Range.linear 0 2) ((,,) <$> genSpan <*> Gen.element ["wght", "wdth", "opsz"] <*> genRational) <*> sub,
+      -- the fallback fonts of each output target (root ADR 0587)
+      FontFallback <$> genSpan <*> Gen.list (Range.linear 0 2) ((,,) <$> Gen.element ["html", "epub", "pdf"] <*> genSpan <*> genText) <*> sub,
+      -- a scope drawn as outlines in the PDF (root ADR 0588)
+      Outlined <$> genSpan <*> sub
     ]
   where
     sub = Gen.list (Range.linear 0 3) (genInlineWith mr)
+    located = (,) <$> genSpan <*> genText
     para = (\sp is -> Block sp Nothing Nothing (Paragraph Nothing is)) <$> genSpan <*> Gen.list (Range.linear 0 3) genInline
     citeItems = do
       keys <- nub <$> Gen.list (Range.linear 1 3) genText
@@ -177,7 +192,9 @@ genBlock =
         -- a text frame of paragraphs (root ADR 0438)
         FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- the master page of the pages after it (root ADR 0530)
-        MasterBlock <$> Gen.element ["body", "first-page", "a"]
+        MasterBlock <$> Gen.element ["body", "first-page", "a"],
+        -- a concealed block of a fixed size (root ADR 0589)
+        HideBlock <$> Gen.maybe genHideSize <*> genHideSize
       ]
   where
     inl = Gen.list (Range.linear 0 3) genInline
@@ -234,7 +251,7 @@ genCode = do
     <*> maybe (pure False) (const Gen.bool) cap
 
 genDocument :: Gen Document
-genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 5) genTopBlock
+genDocument = Document (FileId 0) <$> Gen.list (Range.linear 0 12) genTopBlock
 
 -- | A block at the top of a document, where a forced break may stand (docs/adr ADR 0017).
 genTopBlock :: Gen Block
@@ -259,8 +276,16 @@ genTopBlock =
       ),
       -- blank lines (docs/adr ADR 0046)
       (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (BlankLines <$> Gen.int64 (Range.exponential 1 maxBound))),
-      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (Separator <$> Gen.text (Range.linear 1 16) Gen.alphaNum))
+      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (Separator <$> Gen.text (Range.linear 1 16) Gen.alphaNum)),
+      -- a concealed rectangle on a page of the PDF (root ADR 0589)
+      (1, Block <$> genSpan <*> pure Nothing <*> pure Nothing <*> (HidePage <$> Gen.int (Range.linear 1 99) <*> coordinate <*> coordinate <*> coordinate <*> coordinate))
     ]
+  where
+    coordinate = Sp <$> genNonNegative64
+
+-- | The size of a concealed block or inline (root ADR 0589): in zw or in sp.
+genHideSize :: Gen AkiAmount
+genHideSize = Gen.choice [AkiZw <$> genRatio, AkiAbs . Sp <$> genNonNegative64]
 
 -- | Every kind of an index mark, a target of one level or two (docs/adr/0265).
 genIndexKind :: Gen IndexKind

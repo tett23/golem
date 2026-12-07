@@ -138,6 +138,8 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
       PathBlock (PathDeclared _) -> []
       PathBlock (PathPainted _ _) -> []
       -- a master page is named as a style is (root ADR 0530)
+      HideBlock w h -> hideSizeErrors h <> foldMap hideSizeErrors w
+      HidePage page x y w h -> ["黒塗りのページ位置が範囲外です" | page < 1 || x < 0 || y < 0 || w <= 0 || h <= 0]
       MasterBlock name -> ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
@@ -204,6 +206,7 @@ breakErrors top is =
       OpenTypeFeatures _ _ _ xs -> deep xs
       FontAxes _ _ _ xs -> deep xs
       FontFallback _ _ xs -> deep xs
+      Outlined _ xs -> deep xs
       Note _ _ _ bs -> deep (concat (noteParagraphs bs))
       Sidenote _ _ _ bs -> deep (concat (noteParagraphs bs))
       Endnote _ _ _ bs -> deep (concat (noteParagraphs bs))
@@ -264,6 +267,7 @@ inlineErrors fileSize allowed i =
         <> concat [spanErrors fileSize at <> rationalErrors val <> ["軸のタグが不正です" | not (isFeatureTag tag)] | (at, tag, val) <- axes]
         <> ["インスタンス名または軸の指定と本文が必要です" | null xs || isNothing instanceName && null axes]
         <> ["軸のタグが重複しています" | let tags = [t | (_, t, _) <- axes], length tags /= length (nub tags)]
+    Outlined _ xs -> sub xs
     FontFallback _ roles xs ->
       sub xs
         <> concat [spanErrors fileSize at <> ["代替先の出力または役割の指定が不正です" | t `notElem` ["pdf", "html", "epub"] || T.null role] | (t, at, role) <- roles]
@@ -282,6 +286,7 @@ inlineErrors fileSize allowed i =
           _ -> []
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> ["アキの量が負です" | negativeAki a]
+    HideInline _ w -> hideSizeErrors w
     Kern _ q -> rationalErrors q
     -- a width greater than 0 (root ADR 0491)
     Distribute _ w xs -> ["distribute の幅が 0 以下です" | not (positiveAki w)] <> sub xs
@@ -298,7 +303,6 @@ inlineErrors fileSize allowed i =
     Resolved {} -> ["解決した参照は文書の組み立てだけが作ります"]
     _ -> []
   where
-    rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
     validCollection collection = case T.splitOn "-" collection of
       [registry, ordering] -> not (T.null registry || T.null ordering || T.any isSpace collection)
@@ -347,6 +351,7 @@ inlineErrors fileSize allowed i =
       OpenTypeFeatures _ _ _ xs -> any sends xs
       FontAxes _ _ _ xs -> any sends xs
       FontFallback _ _ xs -> any sends xs
+      Outlined _ xs -> any sends xs
       Link _ _ xs -> any sends xs
       Lang _ _ xs -> any sends xs
       Resolved _ _ _ xs -> any sends xs
@@ -378,6 +383,7 @@ linkErrors = concatMap $ \case
   OpenTypeFeatures _ _ _ xs -> linkErrors xs
   FontAxes _ _ _ xs -> linkErrors xs
   FontFallback _ _ xs -> linkErrors xs
+  Outlined _ xs -> linkErrors xs
   Note _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
@@ -412,6 +418,7 @@ langErrors = concatMap $ \case
   OpenTypeFeatures _ _ _ xs -> langErrors xs
   FontAxes _ _ _ xs -> langErrors xs
   FontFallback _ _ xs -> langErrors xs
+  Outlined _ xs -> langErrors xs
   Note _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Sidenote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
@@ -431,6 +438,7 @@ inlineSpan = \case
   OpenTypeFeatures s _ _ _ -> s
   FontAxes s _ _ _ -> s
   FontFallback s _ _ -> s
+  Outlined s _ -> s
   VariationGlyph s _ _ _ -> s
   DirectCid s _ _ _ _ -> s
   Tcy s _ -> s
@@ -449,11 +457,19 @@ inlineSpan = \case
   Aki s _ -> s
   Kern s _ -> s
   Fill s -> s
+  HideInline s _ -> s
   Distribute s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s
   Resolved s _ _ _ -> s
+
+rationalErrors :: Rational -> [Text]
+rationalErrors q = ["数が意味論 IR の有理数の範囲外です" | not (inInt64 (numerator q) && inInt64 (denominator q)) || denominator q < 1 || gcd (numerator q) (denominator q) /= 1]
+
+hideSizeErrors :: AkiAmount -> [Text]
+hideSizeErrors (AkiZw n) = rationalErrors n <> ["黒塗りの寸法は正の値です" | n <= 0]
+hideSizeErrors (AkiAbs n) = ["黒塗りの寸法は正の値です" | n <= 0]
 
 -- | The keys of a paragraph style (root ADR 0467): based-on is the name, never a key.
 styleRefErrors :: Maybe StyleRef -> [Text]

@@ -244,6 +244,7 @@ noOverrides = Overrides Set.empty []
 calls the built-in command (root ADR 0471).
 -}
 callsBuiltin :: Overrides -> Space -> Text -> Int -> Bool
+callsBuiltin _ InlineSpace "hide" _ = True
 callsBuiltin (Overrides plugins listed) s n pos = not (Set.member (s, n) plugins || or [True | (s', n', from) <- listed, s' == s, n' == n, from <= pos])
 
 data St = St

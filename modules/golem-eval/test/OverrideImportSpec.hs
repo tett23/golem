@@ -22,7 +22,7 @@ import Test.Tasty.HUnit
 
 -- | The inline commands, every one of them overridable (root ADR 0471).
 overridableInline :: [Text]
-overridableInline = map builtinName allBuiltins
+overridableInline = filter (/= "hide") (map builtinName allBuiltins)
 
 {- | functions/over.emet: an inline command of each built-in inline name,
 and a block command of each built-in block name. Each puts out a text
@@ -119,7 +119,7 @@ tests =
           overridableBlockCommands,
       -- the overridable commands of root ADR 0471, which replaced those of 0453
       testCase "root ADR 0471 I2: command overrides include kern (root ADR 0551), master (root ADR 0530), path (root ADR 0525), and font commands (root ADR 0582)" $
-        length overridableInline + length overridableBlockCommands @?= 53,
+        length overridableInline + length overridableBlockCommands @?= 54,
       testCase "root ADR 0453 I2: a listed fixed block command is G02270 once, and the built-in one is called" $
         mapM_
           ( \n -> do

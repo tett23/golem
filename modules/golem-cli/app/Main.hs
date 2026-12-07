@@ -38,6 +38,7 @@ import Golem.Fmt (FormatResult (..), formatTable, formatWith, formatWithOverride
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Parser (parseAst, parseFile)
 import Golem.Parser.CST (pretty)
+import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readSourceFile)
 import Golem.Plugin (pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
@@ -531,25 +532,28 @@ inspect path mode =
       AsCbor -> semantic bytes
   where
     fileInfo bytes = Map.singleton (FileId 0) (readInfo path bytes)
+    manuscriptInfo fid cst bytes = SourceInfo path (mkLineIndex (concealedSource fid cst (TE.decodeUtf8Lenient bytes)))
     syntaxTree bytes = case parseFile (FileId 0) bytes of
       Left ds -> putHuman (fileInfo bytes) ds >> pure (ExitFailure 1)
       Right (cst, ds) -> do
         case mode of
           AsCst -> TIO.putStr (pretty cst)
           _ -> let (ast, _, _) = parseAst (FileId 0) (TE.decodeUtf8Lenient bytes) in TIO.putStrLn (showTree (FileId 0) (show ast))
-        finishWith (fileInfo bytes) ds
+        finishWith (Map.singleton (FileId 0) (manuscriptInfo (FileId 0) cst bytes)) ds
     semantic bytes = do
       hasManifest <- doesFileExist "manifest.toml"
       if hasManifest then inProject bytes else outsideProject bytes
     -- the file alone, with the built-in styles (no manifest.toml)
     outsideProject bytes = case parseFile (FileId 0) bytes of
       Left ds -> putHuman (fileInfo bytes) ds >> pure (ExitFailure 1)
-      Right (_, ds)
-        | hasErrors ds -> finishWith (fileInfo bytes) ds
-        | otherwise -> do
+      Right (cst, ds) -> do
+        let infos = Map.singleton (FileId 0) (manuscriptInfo (FileId 0) cst bytes)
+        if hasErrors ds
+          then finishWith infos ds
+          else do
             let res = evaluateLoose path (TE.decodeUtf8Lenient bytes)
             showDocument (FileId 0) (erDocument res)
-            finishWith (fileInfo bytes) (erDiagnostics res)
+            finishWith infos (erDiagnostics res)
     inProject bytes =
       evaluateProject Dev "." >>= \case
         Left f -> putHuman (pfSources f) (pfDiagnostics f) >> pure (ExitFailure 1)
@@ -574,13 +578,14 @@ inspect path mode =
               case parseFile fid bytes of
                 Left ds -> finishWith sources' (finish (projectStage <> ds))
                 Right (cst, synDiags)
-                  | hasErrors synDiags -> finishWith sources' (finish (projectStage <> synDiags))
+                  | let safeSources = Map.insert fid (manuscriptInfo fid cst bytes) sources,
+                    hasErrors synDiags -> finishWith safeSources (finish (projectStage <> synDiags))
                   | otherwise -> do
                       let text = TE.decodeUtf8Lenient bytes
                           (ast, _, _) = parseAst fid text
                           res = evReevaluate e fid (SourceFile rel text cst ast [] synDiags)
                       showDocument fid (erDocument res)
-                      finishWith sources' (finish (projectStage <> synDiags <> erDiagnostics res))
+                      finishWith (Map.insert fid (manuscriptInfo fid cst bytes) sources) (finish (projectStage <> synDiags <> erDiagnostics res))
     nextFile (FileId n) = FileId (n + 1)
     showDocument fid doc = case mode of
       AsCbor -> BS.putStr (encodeDocument doc)
@@ -762,7 +767,9 @@ formatFiles check files0 = do
           Right out -> written path bytes out
       | otherwise = case formatter src of
           Unformattable ds -> do
-            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+            let fid = FileId 0
+                (_, cst, _) = parseAst fid src
+            putHuman (Map.singleton fid (SourceInfo path (mkLineIndex (concealedSource fid cst src)))) ds
             pure False
           Formatted out -> written path bytes out
       where

@@ -409,6 +409,7 @@ noteInlines outer = concatMap $ \case
   OpenTypeFeatures _ _ _ xs -> noteInlines outer xs
   FontAxes _ _ _ xs -> noteInlines outer xs
   FontFallback _ _ xs -> noteInlines outer xs
+  Outlined _ xs -> noteInlines outer xs
   Lang _ language xs -> noteInlines (Just language) xs
   Resolved _ _ _ xs -> noteInlines outer xs
   Distribute _ _ xs -> noteInlines outer xs
@@ -452,6 +453,7 @@ inlineText = \case
   OpenTypeFeatures _ _ _ xs -> foldMap inlineText xs
   FontAxes _ _ _ xs -> foldMap inlineText xs
   FontFallback _ _ xs -> foldMap inlineText xs
+  Outlined _ xs -> foldMap inlineText xs
   VariationGlyph _ base selector _ -> T.pack [base, selector]
   DirectCid _ _ _ _ fallback -> fallback
   Link _ _ xs -> foldMap inlineText xs
@@ -464,6 +466,7 @@ inlineText = \case
   Number _ n _ -> renderIRNumber n
   -- a fill is a space (root ADR 0491)
   Fill _ -> " "
+  HideInline _ _ -> "黒塗り"
   _ -> ""
 
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).
@@ -872,6 +875,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> baseList xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> baseList xs
       FontFallback sp roles xs -> pure . FontFallback sp roles <$> baseList xs
+      Outlined sp xs -> pure . Outlined sp <$> baseList xs
       Lang sp lang xs -> pure . Lang sp lang <$> baseList xs
       Link sp target xs -> pure . Link sp target <$> baseList xs
       other -> pure [other]
@@ -885,6 +889,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       OpenTypeFeatures sp features fallback xs -> [OpenTypeFeatures sp features fallback (concatMap baseOnly xs)]
       FontAxes sp instanceName axes xs -> [FontAxes sp instanceName axes (concatMap baseOnly xs)]
       FontFallback sp roles xs -> [FontFallback sp roles (concatMap baseOnly xs)]
+      Outlined sp xs -> [Outlined sp (concatMap baseOnly xs)]
       Lang sp lang xs -> [Lang sp lang (concatMap baseOnly xs)]
       Link sp target xs -> [Link sp target (concatMap baseOnly xs)]
       Resolved sp kind target xs -> [Resolved sp kind target (concatMap baseOnly xs)]
@@ -922,6 +927,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       OpenTypeFeatures sp features fallback xs -> pure . OpenTypeFeatures sp features fallback <$> inls xs
       FontAxes sp instanceName axes xs -> pure . FontAxes sp instanceName axes <$> inls xs
       FontFallback sp roles xs -> pure . FontFallback sp roles <$> inls xs
+      Outlined sp xs -> pure . Outlined sp <$> inls xs
       Lang sp t xs -> pure . Lang sp t <$> inls xs
       Resolved sp k l xs -> pure . Resolved sp k l <$> inls xs
       Distribute sp w xs -> pure . Distribute sp w <$> inls xs
@@ -989,6 +995,7 @@ renumberNotes cfg docs = evalState (zipWithM doc (zip (restarts (acNoteNumbering
       OpenTypeFeatures sp features fallback xs -> OpenTypeFeatures sp features fallback <$> inls xs
       FontAxes sp instanceName axes xs -> FontAxes sp instanceName axes <$> inls xs
       FontFallback sp roles xs -> FontFallback sp roles <$> inls xs
+      Outlined sp xs -> Outlined sp <$> inls xs
       Lang sp t xs -> Lang sp t <$> inls xs
       Resolved sp k l xs -> Resolved sp k l <$> inls xs
       Distribute sp w xs -> Distribute sp w <$> inls xs
@@ -1206,6 +1213,7 @@ bodyInlines body = concatMap flatten (bodyInlineRoots body)
         OpenTypeFeatures _ _ _ xs -> concatMap flatten xs
         FontAxes _ _ _ xs -> concatMap flatten xs
         FontFallback _ _ xs -> concatMap flatten xs
+        Outlined _ xs -> concatMap flatten xs
         Link _ _ xs -> concatMap flatten xs
         Lang _ _ xs -> concatMap flatten xs
         Resolved _ _ _ xs -> concatMap flatten xs
@@ -1249,6 +1257,7 @@ bodyCitationItems body =
       OpenTypeFeatures _ _ _ xs -> concatMap (collect inRuby inNote) xs
       FontAxes _ _ _ xs -> concatMap (collect inRuby inNote) xs
       FontFallback _ _ xs -> concatMap (collect inRuby inNote) xs
+      Outlined _ xs -> concatMap (collect inRuby inNote) xs
       Link _ _ xs -> concatMap (collect inRuby inNote) xs
       Lang _ _ xs -> concatMap (collect inRuby inNote) xs
       Resolved _ _ _ xs -> concatMap (collect inRuby inNote) xs

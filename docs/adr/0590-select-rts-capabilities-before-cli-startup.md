@@ -1,6 +1,6 @@
 # ADR 0590: CLI の起動時と処理中のメモリを減らす
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

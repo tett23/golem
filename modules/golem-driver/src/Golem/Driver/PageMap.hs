@@ -151,6 +151,7 @@ bodyTexts book = [(destination, sp, text) | Document destination blocks <- bookD
       OpenTypeFeatures _ _ _ xs -> concatMap inlineTexts xs
       FontAxes _ _ _ xs -> concatMap inlineTexts xs
       FontFallback _ _ xs -> concatMap inlineTexts xs
+      Outlined _ xs -> concatMap inlineTexts xs
       Lang _ _ xs -> concatMap inlineTexts xs
       Link _ _ xs -> concatMap inlineTexts xs
       Resolved _ _ _ xs -> concatMap inlineTexts xs

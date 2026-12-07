@@ -214,6 +214,8 @@ block c ind (Block sp _ _ body) = case body of
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
   MasterBlock _ -> ""
+  HideBlock _ _ -> "[黒塗り]"
+  HidePage {} -> ""
   ChannelOutput BibliographyOutput ->
     -- the entry, or the key that has none (golem-doc ADR 0004, 0005)
     T.intercalate "\n" [bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n <> maybe k entryText (Map.lookup k (bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (cBibliography c))) | (k, n) <- bibliographyAt (cBook c) sp]
@@ -260,6 +262,7 @@ inline c = \case
   OpenTypeFeatures _ _ _ xs -> inlines c xs
   FontAxes _ _ _ xs -> inlines c xs
   FontFallback _ _ xs -> inlines c xs
+  Outlined _ xs -> inlines c xs
   Tcy _ (TcyLiteral t) -> t
   Tcy _ (TcyNumber q) -> renderNumber (cVariant c) (cNumberDefault c) q (Just StyleTcy)
   Warichu _ t -> t
@@ -290,6 +293,7 @@ inline c = \case
   Aki _ (AkiAbs _) -> ""
   -- one space (root ADR 0491)
   Fill _ -> " "
+  HideInline _ _ -> "[黒塗り]"
   -- the text and the URL in full-width parentheses, as ruby; the URL alone when it is the text (docs/adr ADR 0182)
   Link _ u xs ->
     let t = inlines c xs
