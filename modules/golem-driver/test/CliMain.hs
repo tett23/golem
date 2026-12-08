@@ -3,6 +3,7 @@
 module Main (main) where
 
 import CallsSpec (callsTests)
+import SugarCallSpec (sugarCallTests)
 import SugarFiltersSpec (sugarFiltersTests)
 import CliSpec
 import DiagnosticSitesSpec
@@ -54,6 +55,7 @@ tests =
         callsTests,
         sourcePositionTests,
         sugarFiltersTests,
+        sugarCallTests,
         pathDrawingTests,
         varsTests,
         importGraphTests,

@@ -31,6 +31,8 @@ module Golem.Emet.Eval
     evalCallCounted,
     evalCallLimited,
     evalCallWarned,
+    Calls (..),
+    evalCallFiltered,
     evalExpressionLimited,
     evalCallBundled,
     HostValue (..),
@@ -54,6 +56,7 @@ import Golem.Emet.Syntax (BinOp (..), Loc (..), Name, binOpText)
 import Golem.Emet.Types (CompatibleName (..))
 import Golem.Eval.Expr (binaryAt)
 import Golem.Eval.Expr qualified as E
+import Golem.Eval.Functions (CommandArg (..))
 import Golem.Eval.Value (NumType (..), Value (..), kentenConstructor, legacyKentenShape, mkNumber, numberOf)
 import Golem.Syntax
 
@@ -211,6 +214,29 @@ evalCallWarned :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan
 evalCallWarned limit hs globals files at key args =
   evaluateEntry limit hs globals files at key (Left args)
 
+{- | The calls of the inline commands of a filter with @Inline.call@
+(root ADR 0608), which the driver handles: its state, and the call given
+the steps left, the range to report at, the name and the arguments,
+which gives the inlines as a value of .emet, the diagnostics, the steps
+it took and the next state.
+-}
+data Calls st = Calls st (Int64 -> SrcSpan -> Text -> [CommandArg] -> st -> (Result, [Diagnostic], Int64, st))
+
+-- | 'evalCallWarned' with the handler of the requirement @command@ (root ADR 0608), and its state after the call.
+evalCallFiltered :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> [Result] -> Calls st -> (Either Diagnostic Result, Int64, [Diagnostic], st)
+evalCallFiltered limit hs globals files at key args (Calls initial run) = runST $ do
+  ref <- newSTRef initial
+  let call remaining sp name cargs = do
+        st <- readSTRef ref
+        let (r, ds, cost, st') = run remaining sp name cargs st
+        writeSTRef ref st'
+        pure (r, ds, cost)
+  warnings <- newSTRef []
+  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) (Just call) limit hs globals files at key (Left (map fromResult args))
+  given <- readSTRef warnings
+  final <- readSTRef ref
+  pure (result, used, reverse given, final)
+
 -- | A checked REPL expression starts before its first reduction, with no implicit call.
 evalExpressionLimited :: Int64 -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> CExpr -> Either Diagnostic Result
 evalExpressionLimited limit globals files at key expr =
@@ -219,7 +245,7 @@ evalExpressionLimited limit globals files at key expr =
 evaluateEntry :: Int64 -> Handlers -> Globals -> Map FilePath FileId -> SrcSpan -> GKey -> Either [Result] CExpr -> (Either Diagnostic Result, Int64, [Diagnostic])
 evaluateEntry limit hs globals files at key entry = runST $ do
   warnings <- newSTRef []
-  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) limit hs globals files at key (either (Left . map fromResult) Right entry)
+  (result, used) <- evaluateWith warnings (\_ _ _ -> pure Nothing) Nothing limit hs globals files at key (either (Left . map fromResult) Right entry)
   given <- readSTRef warnings
   pure (result, used, reverse given)
 
@@ -243,7 +269,7 @@ evalCallBundled limit globals at key args dispatch initial = runST $ do
           Nothing -> pure Nothing
           Just (result, used, st') -> writeSTRef ref st' >> pure (Just (result, used))
   warnings <- newSTRef []
-  (result, used) <- evaluateWith warnings handle (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
+  (result, used) <- evaluateWith warnings handle Nothing (max 0 (min stepLimit limit)) noHandlers globals Map.empty at key (Left (map fromHostValue args))
   final <- readSTRef ref
   pure (result, final, used)
 
@@ -251,6 +277,7 @@ evaluateWith ::
   forall s.
   STRef s [Diagnostic] ->
   (Int64 -> Text -> [HostValue] -> ST s (Maybe (Either Diagnostic HostValue, Int64))) ->
+  Maybe (Int64 -> SrcSpan -> Text -> [CommandArg] -> ST s (Result, [Diagnostic], Int64)) ->
   Int64 ->
   Handlers ->
   Globals ->
@@ -259,7 +286,7 @@ evaluateWith ::
   GKey ->
   Either [V s] CExpr ->
   ST s (Either Diagnostic Result, Int64)
-evaluateWith warnings dispatch limit hs globals files at key entry = do
+evaluateWith warnings dispatch commandCall limit hs globals files at key entry = do
   (result, used) <- case entry of
     Right expr -> loop (Eval Map.empty expr) [] 0 0
     Left args -> case Map.lookup key globals of
@@ -532,16 +559,45 @@ evaluateWith warnings dispatch limit hs globals files at key entry = do
       {- a number sugar of a wrong form and a ruby sugar without a base or
       a reading, in the sample filters (root ADR 0603): the text as it is,
       and G02350 or G02351 at the call, one for each -}
-      FnPrim "Inline.malformedNumberSugar" _ -> case vs of
-        [VP (VString t)] -> do
-          modifySTRef' warnings (diagnostic "G02350" Warning at ("数の糖衣構文の形が合いません: " <> t) :)
-          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
-        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.malformedNumberSugar の引数が不正です")) k 1 0)
-      FnPrim "Inline.malformedRubySugar" _ -> case vs of
-        [VP (VString t)] -> do
-          modifySTRef' warnings (diagnostic "G02351" Warning at ("ルビの糖衣構文に親文字か読みがありません: " <> t) :)
-          pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
-        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.malformedRubySugar の引数が不正です")) k 1 0)
+      {- the same at a range of the source, for a filter (root ADR 0608):
+      at the range given, or at the call in the .emet for the empty Span -}
+      FnPrim "Inline.unknownEmojiShortcodeAt" _ -> warnAt "G02348" "表に無い絵文字の短縮名です: "
+      FnPrim "Inline.malformedNumberSugar" _ -> warnAt "G02350" "数の糖衣構文の形が合いません: "
+      FnPrim "Inline.malformedRubySugar" _ -> warnAt "G02351" "ルビの糖衣構文に親文字か読みがありません: "
+      {- an inline command called from a filter (root ADR 0608), by the
+      handler of the requirement command; its steps are those of the
+      filter, and its diagnostics come in the order of the calls -}
+      FnPrim "Inline.call" _ -> case vs of
+        [VC "$span" spf, VP (VString name), VL argVs]
+          | Just cargs <- traverse commandArg argVs -> case commandCall of
+              Nothing -> pure (Step (fault k l (diagnostic "E05109" Error at "この段階では使えない組み込みの要求です: command")) k 1 0)
+              Just run
+                | steps >= limit -> pure (Step (Fail (overLimit k)) k 1 0)
+                | otherwise -> do
+                    let remaining = limit - steps - 1
+                        sp = fromMaybe (spanAt (pathOf k) l) (spanOfFields spf)
+                    (r, ds, cost) <- run remaining sp name cargs
+                    if cost > remaining
+                      then pure (Step (Fail (overLimit k)) k (limit + 1 - steps) 0)
+                      else do
+                        modifySTRef' warnings (reverse ds <>)
+                        pure (Step (Ret (fromResult r)) k (1 + max 0 cost) 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at "Inline.call の引数が不正です")) k 1 0)
+      {- the hidden fields of a node for a node of the same constructor
+      (root ADR 0608): nothing for an old node made by a filter, G02353 at
+      the old node for another constructor; a text of another string is
+      at the whole range of the old one -}
+      FnPrim name _ | name `elem` ["Inline.inherit", "Block.inherit"] -> case vs of
+        [VC co fo, new@(VC cn fnew)] -> case nodeSource fo of
+          Nothing -> pure (Step (Ret new) k 1 0)
+          Just osp
+            | co /= cn -> do
+                modifySTRef' warnings (diagnostic "G02353" Error (plainSpan osp) (name <> " の二つのノードの構成子が違います: " <> co <> " と " <> cn) :)
+                pure (Step (Ret new) k 1 0)
+            | otherwise ->
+                let whole = [VC "$at" (spanFields (plainSpan osp)) | co == "Text", ownFields fo `differs` ownFields fnew]
+                 in pure (Step (Ret (VC cn (ownFields fnew <> hiddenFields fo <> whole))) k 1 0)
+        _ -> pure (Step (fault k l (diagnostic "G02007" Error at (name <> " の引数が不正です"))) k 1 0)
       {- a positional argument of the kunojiten other than voiced, in the
       sample function (root ADR 0604): nothing, and the error G02352 at the
       call, one for each call -}
@@ -575,6 +631,33 @@ evaluateWith warnings dispatch limit hs globals files at key entry = do
               _ -> (KCall meta : k, 1)
         env <- whereEnv (cloEnv c) (cloWhere c) meta
         pure (Step (Choose (Sel env (cloEqs c) vs)) k' 1 d)
+      where
+        -- a warning of a sample filter at the range given, or at the call in the .emet for the empty Span (root ADR 0608)
+        warnAt code message = case vs of
+          [VC "$span" spf, VP (VString t)] -> do
+            let sp = fromMaybe (spanAt (pathOf k) l) (spanOfFields spf)
+            modifySTRef' warnings (diagnostic code Warning sp (message <> t) :)
+            pure (Step (Ret (VL [VC "Text" [VP (VString t)]])) k 1 0)
+          _ -> pure (Step (fault k l (diagnostic "G02007" Error at (primName fn <> " の引数が不正です"))) k 1 0)
+        primName = \case
+          FnPrim n _ -> n
+          _ -> ""
+
+    -- an argument of Inline.call (root ADR 0608), whatever it carries after its fields
+    commandArg = \case
+      VC "Word" (VP (VString w) : _) -> Just (CommandWord w)
+      VC "Keyword" (VP (VString kw) : VP (VString w) : _) -> Just (CommandKeyword kw w)
+      _ -> Nothing
+
+    -- what a node carries after its fields (root ADR 0609), and its own fields
+    isHiddenField = \case
+      VC name _ -> name `elem` ["$in", "$made", "$at"]
+      _ -> False
+    hiddenFields fs = reverse (takeWhile isHiddenField (reverse fs))
+    ownFields fs = reverse (dropWhile isHiddenField (reverse fs))
+    differs a b = case (a, b) of
+      ([VP (VString x)], [VP (VString y)]) -> x /= y
+      _ -> True
 
     {- the range of the source of a node from what it carries after its fields
     (root ADR 0609): the last range given with at, or the span of the node

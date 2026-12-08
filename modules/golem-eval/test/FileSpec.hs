@@ -751,7 +751,7 @@ styleTests =
       testCase "a style inside a caption" $
         errs "@figure images/a.png alt=x\n  @style quote\n  キャプション。\n" @?= ["G02013"],
       testCase "a filter must not invent paragraph styles" $ do
-        let hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph (Just "nope") [])]), [])}
+        let hook = noPlugins {phApplyFilters = \h _ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph (Just "nope") [])]), [], h)}
         snd (run ctx {ctxPlugins = hook} "x\n") @?= ["G02047"]
     ]
   where
@@ -1380,7 +1380,7 @@ settingsTests =
         ds @?= []
         map stripped bs @?= [(Nothing, ["第", "<bold>", "12", "章"])],
       testCase "the text a filter gives is matched too" $ do
-        let hook = noPlugins {phApplyFilters = \_ (Document f bs0) -> Right (Document f (bs0 <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph Nothing [Text (mkSpan f 0 1) "x9"])]), [])}
+        let hook = noPlugins {phApplyFilters = \h _ (Document f bs0) -> Right (Document f (bs0 <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph Nothing [Text (mkSpan f 0 1) "x9"])]), [], h)}
             (bs, ds, _) = runS sctx {ctxPlugins = hook} "@style-def regex body pattern=\"[0-9]\" style=bold\n\na\n"
         ds @?= []
         map stripped bs @?= [(Nothing, ["a"]), (Nothing, ["x", "<bold>", "9"])],
@@ -1432,7 +1432,7 @@ settingsTests =
         map stripped bs @?= [(Just "letter", ["a"]), (Just "letter", ["b"])]
         ds @?= [],
       testCase "a filter may give the paragraph styles of the file" $ do
-        let hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph (Just "letter") [])]), [])}
+        let hook = noPlugins {phApplyFilters = \h _ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (Paragraph (Just "letter") [])]), [], h)}
         codesS "x\n" @?= []
         let (_, ds, _) = runS sctx {ctxPlugins = hook} "@style-def paragraph letter\n\nx\n"
         ds @?= []

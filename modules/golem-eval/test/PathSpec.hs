@@ -173,7 +173,7 @@ tests =
         resultBodies r @?= [PathBlock (PathNumber 1)]
         Map.keys (erPaths r) @?= [1],
       testCase "root ADR 0525 I8: a path a filter declares takes the number after those of the evaluation" $ do
-        let hook = noPlugins {phApplyFilters = \_ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (PathBlock (PathDeclared (PathDecl "M 0 0 L 5 5" "mm" "left" (Just "rule"))))]), [])}
+        let hook = noPlugins {phApplyFilters = \h _ (Document f bs) -> Right (Document f (bs <> [Block (mkSpan f 0 1) Nothing Nothing (PathBlock (PathDeclared (PathDecl "M 0 0 L 5 5" "mm" "left" (Just "rule"))))]), [], h)}
             r = evalResult ctx {ctxPlugins = hook} "@style rule\n@path d=\"M 0 0 L 1 0\"\n"
         resultBodies r @?= [PathBlock (PathNumber 1), PathBlock (PathNumber 2)]
         Map.keys (erPaths r) @?= [1, 2],

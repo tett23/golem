@@ -27,6 +27,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (ChannelDecl (..), Document (..))
 import Golem.Eval.Builtin (BuiltinInline (BHide), OverridableBlock, PluginCommandName, builtinBlockCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
+import Golem.Eval.Functions (CommandHandler)
 import Golem.Eval.File.Context (PluginBlockCommand (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Plugin
 import Golem.Plugin.Lock
@@ -58,20 +59,20 @@ data Pending
 name: over the document of a .gm by its path, Nothing for one the
 functions do not have (Golem.Evaluate reports it).
 -}
-type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
+type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> CommandHandler -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic], CommandHandler))
 
 {- | The filters of [[filters]] over the document of a file, in their order,
 those of plugins and of .emet alike (docs/adr/0162). A filter of a
 plugin that fails points at the value plugin of its item of [[filters]],
 an error of a node of its output at that node (root ADR 0609).
 -}
-filtersOver :: (Text -> Maybe Plugin) -> FunctionFilter -> Manifest -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic])
-filtersOver lookupPlugin functionFilter manifest path doc0 =
+filtersOver :: (Text -> Maybe Plugin) -> FunctionFilter -> Manifest -> CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler)
+filtersOver lookupPlugin functionFilter manifest commands0 path doc0 =
   foldl
     ( \acc f -> case acc of
         Left ds -> Left ds
-        Right (doc, ws)
-          | path `notElem` fdFiles f -> Right (doc, ws)
+        Right (doc, ws, h)
+          | path `notElem` fdFiles f -> Right (doc, ws, h)
           | otherwise -> case fdSource f of
               FilterPlugin pname
                 -- the failure at the value plugin of the item, which also made the nodes the plugin makes (root ADR 0609)
@@ -79,14 +80,14 @@ filtersOver lookupPlugin functionFilter manifest path doc0 =
                   made <- fromMaybe (mkSpan (docFile doc0) 0 0) (fdPluginSpan f) -> case applyFilter p (fdFilter f) made doc of
                     Left (InvalidNodes es) -> Left [diagnostic (pluginErrorCode (InvalidNodes [])) Error at (qualified pname (fdFilter f) (InvalidNodes [e])) | e@(at, _) <- es]
                     Left pe -> Left [diagnostic (pluginErrorCode pe) Error made (qualified pname (fdFilter f) pe)]
-                    Right (doc', ws') -> Right (doc', ws <> map (ofPlugin pname) ws')
-                | otherwise -> Right (doc, ws)
-              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path doc of
+                    Right (doc', ws') -> Right (doc', ws <> map (ofPlugin pname) ws', h)
+                | otherwise -> Right (doc, ws, h)
+              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path h doc of
                 Just (Left ds) -> Left ds
-                Just (Right (doc', ws')) -> Right (doc', ws <> ws')
-                Nothing -> Right (doc, ws)
+                Just (Right (doc', ws', h')) -> Right (doc', ws <> ws', h')
+                Nothing -> Right (doc, ws, h)
     )
-    (Right (doc0, []))
+    (Right (doc0, [], commands0))
     (manifestFilters manifest)
 
 {- | Given the root of the project, the texts of the editor (the LSP), the

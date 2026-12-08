@@ -46,10 +46,15 @@ shortcodeAt (c : more) name = nameChar c ? shortcodeAt more (c : name) : Nothing
 
 -- 名前の絵文字。表に無い名前は、そのまま残して警告を出す。
 emojiFor :: String -> Inlines
-emojiFor name = case lookupName name emojiNames of {
+emojiFor name = case emojiOf name of {
   Just e -> [Inline.Text e]
   Nothing -> Inline.unknownEmojiShortcode (":" ++ name ++ ":")
 }
+
+-- 短縮名の名前（前後の `:` を除いたもの）を名前の表で引いた絵文字。表に無い
+-- 名前は Nothing。絵文字の糖衣構文のフィルタも使う（root ADR 0608）。
+pub emojiOf :: String -> Maybe String
+emojiOf name = lookupName name emojiNames
 
 lookupName :: String -> List (String, String) -> Maybe String
 lookupName _ [] = Nothing

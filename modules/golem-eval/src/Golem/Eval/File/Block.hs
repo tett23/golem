@@ -130,9 +130,11 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             (bs, nestedDiags) = nestedBreaks bs0
             breakDiags = reconcileStatic staticBlankDiags blankDiags <> nestedDiags <> conflictingBreaks bs
             doc0 = Document fid bs
-            (filtered, filterDiags0) = case phApplyFilters (ctxPlugins ctx) (ctxPath ctx) doc0 of
-              Left ds -> (doc0, ds)
-              Right (d, ws) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
+            -- the calls of the filters start from the state of the evaluation (root ADR 0608)
+            commands0 = filterCommands ctx file st
+            (filtered, filterDiags0, commands) = case phApplyFilters (ctxPlugins ctx) commands0 (ctxPath ctx) doc0 of
+              Left ds -> (doc0, ds, commands0)
+              Right (d, ws, h) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d, h)
             -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
             (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
             doc = filtered {docBlocks = filteredBlocks}
@@ -144,7 +146,8 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
          in EvalResult
               { erDocument = styled,
                 erExports = stVars st,
-                erUsage = Usage (stDefined st) (stRefs st) (stNsRefs st) (stImports st) (stListedSites st) (stListedRefs st) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
+                -- the use of the names after the filters, which may call the functions of @import (root ADR 0608)
+                erUsage = Usage (stDefined st) (chRefs commands) (chNsRefs commands) (stImports st) (stListedSites st) (chListedRefs commands) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
                 erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
                 erSource = ctxSource ctx,
                 erStyles = local,
@@ -154,6 +157,102 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erPaths = Map.union (stPaths st) filterPaths
               }
    in (staticCommands <> staticBlankDiags, evaluate)
+
+{- | The handler of @Inline.call@ for the filters of a file (root ADR
+0608). A call is an inline command written outside a heading at the range
+given: the checks of the names and the arguments of 'staticCommandChecks'
+first, and no evaluation after an error of a name or of the number of
+arguments; then the evaluation from the state of the file as it is after
+its evaluation, with the use of the names the calls before recorded. The
+call keeps only the change of the use of the names; its diagnostics are
+those it adds, at the range given when they point into the .gm, with the
+range given as a related position when they point elsewhere (a .emet).
+The steps of the call are its own (@stBuiltinFuel@). A call that changes
+any other part of the state, or whose inlines hold a note, changes
+nothing and gives nothing but G02354 at the range given.
+-}
+filterCommands :: EvalContext -> A.File -> St -> CommandHandler
+filterCommands ctx file st = CommandHandler (stRefs st) (stNsRefs st) (stListedRefs st) call
+  where
+    call remaining sp name args =
+      let written = A.Located sp (A.Command (A.Located sp name) (map (writtenArgument sp) args) [])
+          start = st {stDiags = [], stBuiltinFuel = Just remaining, stStaticArityErrors = Map.empty}
+          (static, arities) = staticChecksOf ctx file (Just (start, written))
+          stops = [d | d <- static, diagSeverity d == Error, diagCode d `elem` map DiagnosticCode nameArityCodes]
+       in if not (null stops)
+            then CommandCall [] (map (placed sp) static) 0 (filterCommands ctx file st)
+            else
+              let (out, after) = runState (evalInlines ctx False [written]) start {stStaticArityErrors = arities}
+                  spent = max 0 (remaining - fromMaybe remaining (stBuiltinFuel after))
+                  kept = after {stDiags = stDiags st, stBuiltinFuel = stBuiltinFuel st, stStaticArityErrors = stStaticArityErrors st}
+               in if changedOutsideUse st kept || any holdsNote out
+                    then CommandCall [] [diagnostic "G02354" Error sp ("Inline.call で呼んだコマンドが、注を返したか、フィルタの前に決まった評価の状態を変えました: " <> name)] spent (filterCommands ctx file st)
+                    else CommandCall out (map (placed sp) (reconcileStatic static (stDiags after))) spent (filterCommands ctx file kept)
+    -- the errors after which the command is not evaluated: an unknown name, and the number of the arguments or slots
+    nameArityCodes = ["G02009", "G02022", "G02282", "G02120", "G02038", "G02152", "G02301"]
+    placed sp d
+      | spanFile (diagSpan d) == spanFile sp = d {diagSpan = sp}
+      | sp `elem` map fst (diagRelated d) = d
+      | otherwise = d {diagRelated = diagRelated d <> [(sp, "Inline.call の呼び出し")]}
+
+-- | An argument of 'CommandArg' as a word written at a range.
+writtenArgument :: SrcSpan -> CommandArg -> A.Located A.Argument
+writtenArgument sp = \case
+  CommandWord w -> A.Located sp (A.Positional (A.Word w))
+  CommandKeyword k w -> A.Located sp (A.Keyword (A.Located sp k) (A.Word w))
+
+{- | Whether a call changed the state other than the use of the names, its
+diagnostics and its steps (root ADR 0608). The functions of the tables of
+names are compared by their names, which no inline command adds.
+-}
+changedOutsideUse :: St -> St -> Bool
+changedOutsideUse a b =
+  or
+    [ stVars a /= stVars b,
+      stNamespaces a /= stNamespaces b,
+      Map.keys (stFunctions a) /= Map.keys (stFunctions b),
+      stDefined a /= stDefined b,
+      stImports a /= stImports b,
+      stNote a /= stNote b,
+      stSidenote a /= stSidenote b,
+      stEndnote a /= stEndnote b,
+      stNumberSites a /= stNumberSites b,
+      stImages a /= stImages b,
+      stNoteRefs a /= stNoteRefs b,
+      stNoteDefs a /= stNoteDefs b,
+      stEndnoteRefs a /= stEndnoteRefs b,
+      stEndnoteDefs a /= stEndnoteDefs b,
+      stBlankCounts a /= stBlankCounts b,
+      stFileImports a /= stFileImports b,
+      stSetNames a /= stSetNames b,
+      Map.keys (stListedFns a) /= Map.keys (stListedFns b),
+      stListedVars a /= stListedVars b,
+      stListedSites a /= stListedSites b,
+      stUnresolvedVars a /= stUnresolvedVars b,
+      stUnresolvedNamespaces a /= stUnresolvedNamespaces b,
+      length (stBodyScopes a) /= length (stBodyScopes b),
+      stPaths a /= stPaths b,
+      stDrawings a /= stDrawings b
+    ]
+
+-- | Whether inlines hold a note, a sidenote or an endnote, at any depth.
+holdsNote :: Inline -> Bool
+holdsNote = \case
+  Note {} -> True
+  Sidenote {} -> True
+  Endnote {} -> True
+  Kenten _ _ xs -> any holdsNote xs
+  Color _ _ xs -> any holdsNote xs
+  CharStyle _ _ xs -> any holdsNote xs
+  OpenTypeFeatures _ _ _ xs -> any holdsNote xs
+  FontAxes _ _ _ xs -> any holdsNote xs
+  FontFallback _ _ xs -> any holdsNote xs
+  Outlined _ xs -> any holdsNote xs
+  Distribute _ _ xs -> any holdsNote xs
+  Link _ _ xs -> any holdsNote xs
+  Lang _ _ xs -> any holdsNote xs
+  Resolved _ _ _ xs -> any holdsNote xs
+  _ -> False
 
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
@@ -200,8 +299,17 @@ arguments and bodies independently of whether the enclosing call runs.
 Only import declarations change the state of this pass.
 -}
 staticCommandChecks :: EvalContext -> A.File -> ([Diagnostic], Map SrcSpan [Diagnostic])
-staticCommandChecks ctx file =
-  let checked = execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
+staticCommandChecks ctx file = staticChecksOf ctx file Nothing
+
+{- | The checks of 'staticCommandChecks' over the whole file, or over one
+inline call in a state (root ADR 0608), whose names a filter calls
+after the evaluation of the file.
+-}
+staticChecksOf :: EvalContext -> A.File -> Maybe (St, A.Located A.Inline) -> ([Diagnostic], Map SrcSpan [Diagnostic])
+staticChecksOf ctx file one =
+  let checked = case one of
+        Nothing -> execState (mapM_ (visitBlock True False) (A.fileBlocks file)) (fileState staticCtx file)
+        Just (st, call) -> execState (visitInline False call) st
       commands = filter (\d -> diagCode d `elem` map DiagnosticCode structuralCodes) (stDiags checked)
    in (commands, stStaticArityErrors checked)
   where

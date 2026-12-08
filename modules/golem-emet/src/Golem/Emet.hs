@@ -11,6 +11,8 @@ module Golem.Emet
     callFunction,
     callFunctionCountedWithLimit,
     callFunctionWarned,
+    callFunctionFiltered,
+    Calls (..),
     programOthers,
     programModules,
     programModInfos,
@@ -208,6 +210,7 @@ stage and the operations exposed by that entry.
 -}
 permits :: BundledAction -> BundledPhase -> Req -> Bool
 permits _ _ ReqFile {} = False
+permits _ _ ReqCommand = False
 permits action phase (ReqHost effect) =
   case action of
     CollectImport -> phase == CollectDependencies && effect == ImportDeclarationEffect
@@ -558,3 +561,7 @@ ADR 0602), at the call.
 -}
 callFunctionWarned :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> (Either Diagnostic Result, Int64, [Diagnostic])
 callFunctionWarned limit hs p at path name = evalCallWarned limit hs (prGlobals p) (prFiles p) at (path, name)
+
+-- | 'callFunctionWarned' for a filter, with the handler of the requirement @command@ (root ADR 0608).
+callFunctionFiltered :: Int64 -> Handlers -> Program -> SrcSpan -> FilePath -> Name -> [Result] -> Calls st -> (Either Diagnostic Result, Int64, [Diagnostic], st)
+callFunctionFiltered limit hs p at path name = evalCallFiltered limit hs (prGlobals p) (prFiles p) at (path, name)
