@@ -1,6 +1,6 @@
 # ADR 0620: 頼んだ形式を書かずに終わったら、エラーにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

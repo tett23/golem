@@ -13860,6 +13860,13 @@ diagnostics は人が読む形で出力し、`--format json` を指定すると�
 `--format` を受け付けるのは、`golem build`、`golem check`、`golem lint`、`golem preflight` である。
 終了コードは、成功が 0、diagnostic によるエラーが 1、コマンドの使い方の誤りが 2 である。
 
+頼んだ形式を書かずに、終了コード 0 で終わることはない（[root ADR 0620](adr/0620-report-a-requested-target-left-unwritten.md)）。
+`golem build` は、組み終えた後に、頼んだ形式ごとに、その形式の出力のディレクトリ（`build/pdf-screen/` など）の下に書いたファイルがあるかを確かめる。
+`--font-approval` のビルドでは、`--staging-dir` で指定した作業先の下の同じディレクトリを確かめる。
+エラーの diagnostic が一つも無いのに、書いたファイルの無い形式があれば、その形式ごとにエラー G08136 を出し、終了コードは 1 になる。
+`pdf` と一緒に頼んだ `pdf-screen` は、`pdf` の書き出しが `build/pdf-screen/` に書いた PDF で数える。
+`--check` と、メモリーの中だけで組む `golem preflight` は何も書かないので、G08136 を出さない。
+
 使い方の誤り（未知のオプション、未知のコマンド、列挙にない値、値の欠け）とヘルプは、日本語で表示する（[golem-cli ADR 0004](golem-cli/adr/0004-usage-error-exit-code.md)）。
 コマンドに未知のオプションを付けたときは、そのコマンドの使い方を表示する。
 `--version` は `golem` 自身のオプションであり、`golem build --version` のようにコマンドに付けると使い方の誤りになる。

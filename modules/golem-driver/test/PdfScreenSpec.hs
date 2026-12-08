@@ -7,7 +7,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text qualified as T
@@ -237,6 +237,19 @@ pdfScreenTests =
         streams <- inflateAll screen
         assertBool "white" (any (has' "/GolemSRGB cs 1 1 1 sc") streams)
         assertBool "black" (any (has' "/GolemSRGB cs 0 0 0 sc") streams),
+      testCase "root ADR 0620 I1: --target pdf-screen alone writes a PDF under build/pdf-screen without G08136" $ do
+        o <- buildTargets [TargetPdfScreen] "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for the screen" (isJust (oScreen o)),
+      testCase "root ADR 0620 I1: --target pdf --target pdf-screen writes both PDFs without G08136" $ do
+        o <- buildTargets both "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for print" (isJust (oPdf o))
+        assertBool "a PDF for the screen" (isJust (oScreen o)),
+      testCase "root ADR 0620 I1: --target pdf alone writes a PDF under build/pdf without G08136" $ do
+        o <- buildTargets [TargetPdf] "" horizontalStyle "本文。\n" []
+        map diagCode (oErrors o) @?= []
+        assertBool "a PDF for print" (isJust (oPdf o)),
       testCase "root ADR 0431 I6: without --target, build/pdf-screen is not made, with or without [targets.pdf-screen]" $
         forM_ ["", "\n[targets.pdf-screen]\n"] $ \extra -> do
           o <- buildOut extra horizontalStyle "本文。\n" [] (\opt -> opt {optTargets = Just allTargets})

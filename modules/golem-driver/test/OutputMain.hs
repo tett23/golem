@@ -72,6 +72,7 @@ tests skips =
         <> buildTests
         <> [outputGoldenTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
+             unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,
              testGroup "generic font families of HTML and EPUB (root ADR 0423)" genericFontsTests,
              testGroup "license documents of the fonts of HTML and EPUB (root ADR 0433)" fontLicensesTests,
