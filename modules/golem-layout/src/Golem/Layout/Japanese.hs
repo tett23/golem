@@ -2193,9 +2193,12 @@ itemsFor env lead prev p next = case p of
         hang = if ceHanging env && cls `elem` [FullStop, Comma] then w else 0
      in [Box (w + t) (BoxContent (T.cons c vs) False 0 hang (fromEnum tag) lk 0 (cellEnd - t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
   -- a word of superscript or subscript is not broken (docs/adr/0269)
-  PWord lk word shys ws
+  PWord look word shys ws
     | isScript lk -> [x | x@Box {} <- wordItems env lk False word shys Nothing]
     | otherwise -> wordItems env lk lead word shys ws
+    where
+      -- a word outside a span that a character of both scripts joined is set in the Latin font (root ADR 0628)
+      lk = look {lkLatinWord = isNothing (lkLang look) && T.any (\c -> isJoinerCharacter c && not (latinWordChar look c)) word}
   PSpace lk held count ->
     let sw = advance env lk ' '
         outlined = isJust (lkOutline lk)
