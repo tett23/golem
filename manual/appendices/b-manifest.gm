@@ -33,6 +33,7 @@ TOML の書き方は、第[ref-number basics]章「[ref-title toml]」で説明�
 | [code: \[targets\]] | 出力の形式ごとの設定です。 |
 | [code: \[plugins.名前\]] | 使うプラグインの宣言です（テーブル）。 |
 | [code: \[\[filters\]\]] | フィルタのプラグインと関数を当てるファイルです（テーブルの並び）。 |
+| [code: \[\[book-filters\]\]] | 本の全体に当てる本のフィルタの関数です（テーブルの並び）。 |
 | [code: \[functions.requires\]] | 関数に読ませるファイルです（テーブル）。 |
 | [code: \[source\]] | 原稿の読み方です（テーブル）。 |
 | [code: \[diagnostics\]] | 診断の扱いです（テーブル）。 |
@@ -174,6 +175,20 @@ Markdown は、[code: --target markdown] を指定したときか、[code: \[tar
 [code: plugin] と [code: function] は、どちらか一方だけを書きます。
 両方を書くか、どちらも書かないと、エラー（G03001）になります。
 プラグインと関数のフィルタは、書いた順に当てます。
+
+@nonumber
+## [code: \[\[book-filters\]\]]
+
+本のすべての章をまとめて書き換える本のフィルタ（付録J）を、当てる順に書きます。
+
+| キー | 意味 |
+|:---|:---|
+| [code: function] | 本のフィルタの関数を書いたファイル（[code: .emet]）のパスです（文字列、必須）。 |
+| [code: filter] | その関数のファイルの本のフィルタ（[code: pub book]）の名前です（文字列、必須）。 |
+
+章の全体に当てるので、[code: files] は書きません。
+[code: files] と [code: plugin] を含め、ほかのキーを書くと、エラー（G03001）になります。
+書いた順に当て、前の本のフィルタの出力が次の入力になります。
 
 @nonumber
 ## [code: \[functions.requires\]]

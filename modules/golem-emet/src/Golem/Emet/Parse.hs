@@ -85,7 +85,7 @@ parsedPrefix p text = case p text of
 
 -- | The words that are reserved and cannot be used (E01102).
 unusableWords :: [Text]
-unusableWords = ["if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"]
+unusableWords = ["book", "if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"]
 
 {- | E01101 for a label of an unclosed bracket or quote; E01102 when the
 parse stops at a word that is reserved and cannot be used (no rule reads
@@ -121,6 +121,7 @@ parseErrorDiagnostic fid src e =
       | w `elem` ["for", "while"] = "。繰り返しは再帰で書きます"
       | w `elem` ["let", "in"] = "。局所の定義は関数の末尾の where に書きます"
       | w == "lazy" = "。where の束縛はどれも、使ったときに一度だけ評価します"
+      | w == "book" = "。本のフィルタの種類の語（pub book）です"
       | otherwise = "。型クラスのために予約しています"
     expected es = case sort (Set.toList es) of
       [] -> "ここは解釈できません"

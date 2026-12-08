@@ -73,9 +73,10 @@ cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/pdf/fo
 cp "$ROOT/scripts/determinism/pdf-style.toml" "$WORK/pdf/style.toml"
 # with the PDF for the screen of the same layout (root ADR 0431)
 build pdf "$WORK/pdf" --target pdf --target pdf-screen
-# the two books that combine the features (docs/adr/0175), to every target,
+# the two books that combine the features (docs/adr/0175), and the book of
+# two book filters applied in their order (root ADR 0610), to every target,
 # with the same fonts
-for book in complex-vertical complex-horizontal; do
+for book in complex-vertical complex-horizontal book-filters; do
   cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"

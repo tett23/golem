@@ -1,0 +1,68 @@
+-- Book filters: they rewrite the chapters of the whole book at once,
+-- listed in `[[book-filters]]` of manifest.toml (root ADR 0610).
+
+import Golem.Inline
+import Golem.Block
+import Golem.File
+import "fn/lib.emet"
+
+-- Ruby on the first occurrence in the whole book of each word of
+-- data/words.tsv (word, reading): the words seen go on from one chapter to
+-- the next. Headings are left alone.
+pub book "first-ruby" firstRuby :: List Blocks -> <file "data/words.tsv"> List Blocks
+firstRuby chapters = rubyChapters (longestFirst (pairs (File.read "data/words.tsv"))) [] chapters
+
+rubyChapters :: List (String, String) -> List String -> List Blocks -> List Blocks
+rubyChapters _ _ [] = []
+rubyChapters table seen (c : cs) = case walk (rubyText table) False seen c of {
+  (c2, seen2) -> c2 : rubyChapters table seen2 cs
+}
+
+-- The ruby of the words not yet seen in a string; the state is the words
+-- seen.
+rubyText :: List (String, String) -> List String -> String -> (Maybe Inlines, List String)
+rubyText table seen s = rubyGo table seen s "" [] False
+
+rubyGo :: List (String, String) -> List String -> String -> String -> Inlines -> Bool -> (Maybe Inlines, List String)
+rubyGo table seen rest acc out changed
+  | String.length rest == 0 = (changed ? Just (out ++ flush acc) : Nothing, seen)
+  | otherwise = case firstMatch table rest of {
+    Just (w, r) -> List.any (same w) seen ? rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed : rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ Inline.ruby r (Inline.text w)) True
+    Nothing -> rubyGo table seen (String.drop 1 rest) (acc ++ String.take 1 rest) out changed
+  }
+
+flush :: String -> Inlines
+flush "" = []
+flush s = Inline.text s
+
+-- The terms of data/terms.tsv (term, explanation) that some chapter uses,
+-- listed at the end of the last chapter in the order of the file.
+pub book "glossary" glossary :: List Blocks -> <file "data/terms.tsv"> List Blocks
+glossary chapters = appendLast (listOf (List.select (used (textsOf chapters)) (pairs (File.read "data/terms.tsv")))) chapters
+
+-- The strings of the texts of every chapter, headings too.
+textsOf :: List Blocks -> List String
+textsOf chapters = List.concatMap chapterTexts chapters
+
+chapterTexts :: Blocks -> List String
+chapterTexts c = case walk keep True [] c of {
+  (_, found) -> found
+}
+
+keep :: List String -> String -> (Maybe Inlines, List String)
+keep found s = (Nothing, found ++ [s])
+
+used :: List String -> (String, String) -> Bool
+used texts (term, _) = List.any (String.contains term) texts
+
+listOf :: List (String, String) -> Blocks
+listOf [] = []
+listOf terms = Block.paragraph (Inline.text "用語の一覧") ++ List.concatMap entry terms
+
+entry :: (String, String) -> Blocks
+entry (term, explanation) = Block.paragraph (Inline.text (term ++ "：" ++ explanation))
+
+appendLast :: Blocks -> List Blocks -> List Blocks
+appendLast _ [] = []
+appendLast extra (c : []) = [c ++ extra]
+appendLast extra (c : cs) = c : appendLast extra cs

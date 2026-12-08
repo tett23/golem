@@ -69,11 +69,11 @@ import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Program, Req (..), noHandlers, programExports, programRequirements)
-import Golem.Emet.Gm (filterOf, functionNamespaces, separatorFunction)
+import Golem.Emet.Gm (bookFilterOf, filterOf, functionNamespaces, separatorFunction)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
-import Golem.Eval.File.Block (evalFile, fileOverrides, prepareFileEvaluation)
-import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins)
+import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation)
+import Golem.Eval.File.Context (Asset (..), EvalContext (..), EvalResult (..), Overrides (..), PluginHook (..), Space (..), VarImports (..), callsBuiltin, noOverrides, noPlugins, withFileStyles)
 import Golem.Eval.File.Drawing (resolveDrawing)
 import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), noFunctions)
@@ -349,8 +349,14 @@ evaluateProjectWithBookChecks bookChecks files overlay profile root = do
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
                   projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                  -- the context of each file, in which the outputs of the book filters are checked (root ADR 0610)
+                  contextOf current values fid = do
+                    sf <- Map.lookup fid (projectSources current)
+                    r <- Map.lookup fid values
+                    let bookTable = table {ftFilterFiles = Set.insert (sfPath sf) (ftFilterFiles table)}
+                    pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid sf))
                   reassemble current values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
+                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
@@ -537,16 +543,20 @@ pluginDataFiles m = Set.fromList [rel | d <- Map.elems (manifestPlugins m), Righ
 
 {- | S1 from the S0 results of the files (golem-lsp ADR 0004): the book
 and the diagnostics of S1; nothing when the diagnostics of the project
-stage or of S0 have an error that prevents assembly.
+stage or of S0 have an error that prevents assembly. The book filters
+rewrite the chapters first, their outputs checked in the context of each
+file that @contextOf@ gives (root ADR 0610).
 -}
-assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
-assembleResults channels handlers program style styleFid styleText manifest project projectDiags results
+assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+assembleResults channels handlers program contextOf style styleFid styleText manifest project projectDiags results
   | hasErrors (projectDiags <> filter (not . repeatedNameCheck) sourceDiags <> localFormatDiags) = (Nothing, localFormatDiags)
   | otherwise =
       let -- the chapter of the manifest of each file: a top-level entry, a nested array as one (golem-driver ADR 0018)
           chapterOfFile = [i | (i, e) <- zip [0 :: Int ..] (manifestChapters manifest), _ <- chapterFiles [e]] <> [length (manifestChapters manifest) ..]
           chapterRuns = [(erDocument r, ch) | ((fid, _), ch) <- zip (projectChapters project) chapterOfFile, Just r <- [Map.lookup fid results]]
-          (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText (map fst chapterRuns)
+          -- the book filters over the chapters, before the names are resolved (root ADR 0610)
+          (filteredDocs, bookFilterDiags) = applyBookFilters handlers program project contextOf (map fst chapterRuns)
+          (resolvedDocs, resolvedSeparators, separatorDiags) = resolveSeparators handlers program style styleFid styleText filteredDocs
           -- G02334 of a MasterBlock a plugin or Emet made of a name [masters] does not have, dropped (root ADR 0530)
           (masteredDocs, masterDiags) = unzip [(Document fid bs', ds) | Document fid bs <- resolvedDocs, let (bs', ds) = knownMasters style bs]
           -- where G04007 points (golem-syntax ADR 0002)
@@ -588,7 +598,7 @@ assembleResults channels handlers program style styleFid styleText manifest proj
               Block sp _ _ (FrameBlock name _) <- framesIn bs,
               Map.notMember name (stFrames style)
             ]
-       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookDrawings = Map.unions (map erDrawings (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
+       in (Just book {bookDocs = numberedDocs, bookTitleSeparators = separators, bookTitleFormats = resolveTitleFormats fileVar manifest formats, bookImages = Map.unions (map erImages (Map.elems results)), bookDrawings = Map.unions (map erDrawings (Map.elems results)), bookSeparators = resolvedSeparators}, localFormatDiags <> bookFilterDiags <> filter newNameSite separatorDiags <> concat masterDiags <> filter newNameSite frameDiags <> formatDiags <> s1Diags)
   where
     -- These source errors used to be reported in S1. Still run the IR
     -- checks so names produced by functions or plugins are checked too.
@@ -600,6 +610,32 @@ assembleResults channels handlers program style styleFid styleText manifest proj
 
     -- G03297 to G03299 of the title formats of @style-def, at the definitions (root ADR 0463)
     localFormatDiags = localTitleFormatDiagnostics manifest project results
+
+{- | The book filters of [[book-filters]] over the documents of the
+chapters (root ADR 0610): each once, in the order of the items, the
+output of one the input of the next, under a limit of steps from the bytes
+of all the chapters. A failure drops the outputs before it too and keeps
+the documents of S0; after the chain, each element takes the checks and
+rewrites after the filters in the context of its file ('afterFilters'),
+whose diagnostics are no failure. Without a program, the .emet has an
+error already reported, and nothing is applied.
+-}
+applyBookFilters :: Handlers -> Maybe Program -> Project -> (FileId -> Maybe EvalContext) -> [Document] -> ([Document], [Diagnostic])
+applyBookFilters handlers program project contextOf docs0 = case (manifestBookFilters (projectManifest project), program) of
+  ([], _) -> (docs0, [])
+  (_, Nothing) -> (docs0, [])
+  (decls, Just p) -> chain p decls docs0 []
+  where
+    bytes = sum [lengthWord8 (sfText sf) | Document fid _ <- docs0, Just sf <- [Map.lookup fid (projectSources project)]]
+    chain _ [] docs warnings = let (checked, ds) = unzip (map after docs) in (checked, warnings <> concat ds)
+    chain p (BookFilterDecl emet name _ site : rest) docs warnings =
+      case either (const Nothing) Just (normalizeRelative emet) >>= \rel -> bookFilterOf handlers p rel name of
+        -- G03001 of the project stage, which stops assembly before this
+        Nothing -> (docs0, warnings)
+        Just f -> case f site bytes docs of
+          Left ds -> (docs0, ds)
+          Right (docs', ws) -> chain p rest docs' (warnings <> ws)
+    after d = maybe (d, []) (`afterFilters` d) (contextOf (docFile d))
 
 {- | The blocks without the MasterBlocks of a name [masters] does not have,
 at any depth, and G02334 at each, in order (root ADR 0530). The @master of
@@ -866,6 +902,7 @@ drawingManifest chapters =
       manifestCheckFontLicenses = False,
       manifestPlugins = Map.empty,
       manifestFilters = [],
+      manifestBookFilters = [],
       manifestBibliography = [],
       manifestSource = defaultSourceSettings,
       manifestParagraphSeparatorWritten = True,
@@ -1002,15 +1039,15 @@ assetTextPaths project = [p | (p, us) <- Map.toList (assetUses project), any (`S
 
 {- | The .emet the project uses (docs/adr/0162), in the order they are met:
 those of @import of the sources, in the order of the files, then those of
-[[filters]]. A .emet of [[filters]] that is missing is G03002, one outside
-the root G03003, at its value function (root ADR 0609); the project checks those of
-@import as it checks the .gm.
+[[filters]] and [[book-filters]] (root ADR 0610). A .emet of those items that is
+missing is G03002, one outside the root G03003, at its value function (root
+ADR 0609); the project checks those of @import as it checks the .gm.
 -}
 functionRoots :: Files -> Project -> Style -> IO ([Diagnostic], [FilePath])
 functionRoots files project style = do
   let imported = [p | sf <- Map.elems (projectSources project), site <- sfImports sf, ".emet" `T.isSuffixOf` isPath site, Right p <- [normalizeRelative (T.unpack (isPath site))]]
-      filtered = [(p, Left site) | FilterDecl (FilterFunction p) _ _ _ _ site <- manifestFilters (projectManifest project)] <> [(p, Right name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
-      -- at the value function of the item of [[filters]] (root ADR 0609)
+      filtered = [(p, Left ("[[filters]]", site)) | FilterDecl (FilterFunction p) _ _ _ _ site <- manifestFilters (projectManifest project)] <> [(p, Left ("[[book-filters]]", site)) | BookFilterDecl p _ site _ <- manifestBookFilters (projectManifest project)] <> [(p, Right name) | (name, SeparatorFunction p _) <- Map.toList (stSeparators style)]
+      -- at the value function of the item of [[filters]] or [[book-filters]] (root ADR 0609)
       at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
   styleText <- maybe "" TE.decodeUtf8Lenient <$> readMaybeBytes files "style.toml"
   checked <- forM filtered $ \(p, separatorName) ->
@@ -1020,7 +1057,7 @@ functionRoots files project style = do
           ( Left
               ( case separatorName of
                   Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") ("区切りの function のファイルがありません: " <> T.pack p)
-                  Left site -> diagnostic "G03002" Error (at site) ("[[filters]] の function のファイルがありません: " <> T.pack p)
+                  Left (items, site) -> diagnostic "G03002" Error (at site) (items <> " の function のファイルがありません: " <> T.pack p)
               )
           )
       Left e ->
@@ -1028,7 +1065,7 @@ functionRoots files project style = do
           ( Left
               ( case separatorName of
                   Right name -> diagnostic "G03006" Error (separatorSettingSite (styleFileId project) styleText name "function") (T.pack (pathErrorMessage e <> ": " <> p))
-                  Left site -> diagnostic "G03003" Error (at site) (T.pack (pathErrorMessage e <> ": " <> p))
+                  Left (_, site) -> diagnostic "G03003" Error (at site) (T.pack (pathErrorMessage e <> ": " <> p))
               )
           )
       Right rel -> pure (Right rel)
@@ -1074,17 +1111,27 @@ functionFilterOf hs project program emet name site _path commands doc = do
   pure (f site bytes commands doc)
 
 {- | G03001 for a filter of [[filters]] its .emet does not have
-(docs/adr/0162), at the value filter of the item (root ADR 0609).
+(docs/adr/0162), and for a book filter of [[book-filters]] its .emet does
+not have (root ADR 0610), at the value filter of the item (root ADR 0609).
+A name of a filter of the other kind says where to write it.
 -}
 unknownFilters :: Project -> Maybe Program -> [Diagnostic]
 unknownFilters project = \case
   Nothing -> []
   Just p ->
-    [ diagnostic "G03001" Error (fromMaybe (mkSpan (projectManifestFile project) 0 0) site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name)
+    [ diagnostic "G03001" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
     | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
       Right rel <- [normalizeRelative emet],
       Nothing <- [filterOf noHandlers p rel name]
     ]
+      <> [ diagnostic "G03001" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
+         | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
+           Right rel <- [normalizeRelative emet],
+           Nothing <- [bookFilterOf noHandlers p rel name]
+         ]
+  where
+    at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
+    hint text = maybe "" (const text)
 
 {- | The first FileId of the .emet (docs/adr/0162): after the files of data
 of the plugins, as many as their declarations name at most.

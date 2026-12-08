@@ -142,7 +142,7 @@ data ExportArg
     ArgKeyword !Text !ArgType !Value
   | -- | a prose slot of an inline command
     ArgProse
-  | -- | the body of a block command, and the document of a filter
+  | -- | the body of a block command, the document of a filter, and the chapters of a book filter (root ADR 0610)
     ArgBody
 
 {- | What a module sees besides itself: its imports in their order, each
@@ -1770,6 +1770,7 @@ checkExports cx decls sigs =
       KindBlock -> 1
       KindFilter -> 2
       KindFn -> 3
+      KindBook -> 4
     conTypes = \case
       ConPos _ _ ts -> ts
       ConRec _ _ fs -> map snd fs
@@ -1785,6 +1786,7 @@ kindNoun = \case
   KindInline -> "インラインのコマンド"
   KindBlock -> "ブロックコマンド"
   KindFilter -> "フィルタ"
+  KindBook -> "本のフィルタ"
   KindFn -> "式の関数"
 
 -- | The ranges of the keyword arguments of a type, at any depth.
@@ -1882,9 +1884,9 @@ exportOf cx sig = case sigKind sig of
           -- a Varargs nested in another type, or in the result
           nested = if aligned then concatMap nestedVarargs sArgs <> varargsLocs sRes else []
       mapM_ (\l -> err "E06105" l ("Varargs は引数の型にだけ書けます: " <> fname)) (take 1 nested)
-      when (kind == KindFilter) $ do
-        mapM_ (\l -> err "E06103" l ("フィルタはキーワード引数を持てません: " <> fname)) (take 1 (namedLocs (sigType sig)))
-        mapM_ (\l -> err "E06105" l ("フィルタは可変長引数を持てません: " <> fname)) (take 1 (varargsLocs (sigType sig)))
+      when (kind `elem` [KindFilter, KindBook]) $ do
+        mapM_ (\l -> err "E06103" l (kindNoun kind <> "はキーワード引数を持てません: " <> fname)) (take 1 (namedLocs (sigType sig)))
+        mapM_ (\l -> err "E06105" l (kindNoun kind <> "は可変長引数を持てません: " <> fname)) (take 1 (varargsLocs (sigType sig)))
       args <- case kind of
         KindInline -> do
           resultIs kind resLoc tRes tInlines "Inlines"
@@ -1895,6 +1897,10 @@ exportOf cx sig = case sigKind sig of
         KindFilter -> case (shapes, tRes == tBlocks) of
           ([SBlocks _], True) -> Right [ArgBody]
           _ -> err "E06101" (typeLoc (sigType sig)) ("pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: " <> fname)
+        -- the chapters of the book, a list of their blocks (root ADR 0610)
+        KindBook -> case (tArgs, tRes == tList tBlocks) of
+          ([t], True) | t == tList tBlocks -> Right [ArgBody]
+          _ -> err "E06101" (typeLoc (sigType sig)) ("pub book の型は List Blocks -> List Blocks か、要求の列を付けた List Blocks -> <...> List Blocks です: " <> fname)
         KindFn -> case gmFieldType adts typeArity tRes of
           Nothing -> err "E06101" resLoc ("pub fn の戻り値は Nat、Int、Rat、String、Symbol、Bool か、それらの List です: " <> fname <> " :: " <> showTy tRes)
           Just _ -> ordered kind typeArity shapes

@@ -96,10 +96,10 @@ importTargetText = \case
   ImportModule n -> n
 
 {- | The kind of a function .gm uses (docs/adr/0162), the word after @pub@:
-an inline command, a block command, a filter, or a function of the
-expression context.
+an inline command, a block command, a filter, a book filter (root ADR
+0610), or a function of the expression context.
 -}
-data Kind = KindInline | KindBlock | KindFilter | KindFn
+data Kind = KindInline | KindBlock | KindFilter | KindBook | KindFn
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 kindWord :: Kind -> Text
@@ -107,6 +107,7 @@ kindWord = \case
   KindInline -> "inline"
   KindBlock -> "block"
   KindFilter -> "filter"
+  KindBook -> "book"
   KindFn -> "fn"
 
 data Signature = Signature

@@ -2,6 +2,7 @@
 
 module Main (main) where
 
+import BookFiltersSpec (bookFiltersTests)
 import CallsSpec (callsTests)
 import CliSpec
 import DiagnosticSitesSpec
@@ -54,6 +55,7 @@ tests =
         evalDiagnosticTests,
         functionsTests,
         callsTests,
+        bookFiltersTests,
         sourcePositionTests,
         sugarFiltersTests,
         sugarCallTests,

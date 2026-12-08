@@ -12,6 +12,7 @@ module Golem.Eval.File.Block
     fileOverrides,
     receivesNextStyle,
     isBreakCommand,
+    afterFilters,
   )
 where
 
@@ -134,7 +135,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             commands0 = filterCommands ctx file st
             (filtered, filterDiags0, commands) = case phApplyFilters (ctxPlugins ctx) commands0 (ctxPath ctx) doc0 of
               Left ds -> (doc0, ds, commands0)
-              Right (d, ws, h) -> let (d', tds) = knownTableStyles ctx d in (fillFilterKenten ctx d', ws <> unknownParaStyles ctx d <> tds <> functionFilterNames ctx d, h)
+              Right (d, ws, h) -> let (d', ds) = afterFilters ctx d in (d', ws <> ds, h)
             -- the paths the filters declared, checked as @path and numbered after those of the evaluation (root ADR 0525)
             (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
             doc = filtered {docBlocks = filteredBlocks}
@@ -1613,7 +1614,8 @@ builtinBlockCall sp name args body = argument <> bodyError
       | name == "listing" && "src" `notElem` map snd (repeatedKeys args) = either pure (const []) (listingPath sp args)
       | name == "lang" && not (null body) = builtinInlineCall sp BLang args 1
       | name == "figure", not (blockAcceptsPositionals name positions) = [figurePathDiagnostic sp]
-      | name == "figure", positions == 0 = case body of
+      | name == "figure",
+        positions == 0 = case body of
           [] -> [figurePathDiagnostic sp]
           A.Located _ A.BlockCommand {} : _ -> []
           firstBlock : _ -> [figureDrawingDiagnostic (A.locSpan firstBlock)]
@@ -1637,7 +1639,10 @@ hideCommand ctx sp args body
                 Just (Abs y) <- dimension "y",
                 Just (Abs w) <- dimension "width",
                 Just (Abs h) <- dimension "height",
-                x >= 0, y >= 0, w > 0, h > 0 ->
+                x >= 0,
+                y >= 0,
+                w > 0,
+                h > 0 ->
                   pure [block sp (HidePage (fromIntegral n) x y w h)]
             _ -> invalid
   | not (null body),
@@ -2784,6 +2789,16 @@ hardLines ctx sp is = do
       (l, []) -> [(before, l)]
       (l, A.Located bsp _ : rest) -> (before, l) : splitHard (Just bsp) rest
 
+{- | The checks and rewrites of a document after its filters, in the
+context of its file: the table styles known (G02318), the kenten of .emet
+filled, and the names and paragraph styles checked (docs/adr/0162). The
+book filters take the same, element by element (root ADR 0610).
+-}
+afterFilters :: EvalContext -> Document -> (Document, [Diagnostic])
+afterFilters ctx d =
+  let (d', tds) = knownTableStyles ctx d
+   in (fillFilterKenten ctx d', unknownParaStyles ctx d <> tds <> functionFilterNames ctx d)
+
 {- | Paragraph styles a filter made up (docs/adr ADR 0005), and the keys of
 a style that @style could not take (G02288, root ADR 0467).
 -}
@@ -3134,7 +3149,8 @@ figure ctx sp args body =
         case found of
           [chosen@(Block _ _ _ (FigureBlock f))]
             | not (D.isFigureDrawingSource (figSource f)),
-              Map.member (figSource f) drawings -> (chosen :) <$> readCaption rest
+              Map.member (figSource f) drawings ->
+                (chosen :) <$> readCaption rest
           _ -> do
             errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
             unless errors $ report (figureDrawingDiagnostic (A.locSpan firstBlock))

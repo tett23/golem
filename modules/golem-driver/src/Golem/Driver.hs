@@ -843,11 +843,12 @@ pageNumberingAt :: SrcSpan -> Diagnostic
 pageNumberingAt sp = diagnostic "G03259" Warning sp "[notes] の numbering = \"page\" は、ページを持たない出力（HTML、EPUB、プレーンテキスト）では使えないので、注に本の通し番号を振ります"
 
 {- | Checks that can be proved from the manuscript and the selected targets.
-Filters can change these observations, so a book with a filter uses the IR checks.
+Filters can change these observations, so a book with a filter or a book
+filter (root ADR 0610) uses the IR checks.
 -}
 staticBookDiagnostics :: Maybe [Target] -> Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]
 staticBookDiagnostics selected project style styleSource overrides
-  | not (null (manifestFilters manifest)) = []
+  | not (null (manifestFilters manifest)) || not (null (manifestBookFilters manifest)) = []
   | otherwise = numbers <> blanks <> headingJumps <> codeFontNoticeWhen styleSource style (pdf && any hasCode blocks)
   where
     manifest = projectManifest project

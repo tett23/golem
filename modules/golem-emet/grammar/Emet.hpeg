@@ -72,7 +72,7 @@ loc (Span s e) = Loc (posOffset s) (posOffset e)
 -- | The words that are no names: those of the language, and those it reserves (E01102).
 reservedWords :: [Text]
 reservedWords =
-  [ "pub", "inline", "block", "filter", "fn", "data", "type", "import", "as", "where", "case", "of", "otherwise",
+  [ "pub", "inline", "block", "filter", "book", "fn", "data", "type", "import", "as", "where", "case", "of", "otherwise",
     "if", "then", "else", "for", "while", "let", "in", "lazy", "class", "instance", "deriving", "default"
   ]
 
@@ -170,6 +170,7 @@ KindWord :: (Kind, Loc)
 KindWord <- l:KS<'inline'>(False) { (KindInline, l) }
           / l:KS<'block'>(False) { (KindBlock, l) }
           / l:KS<'filter'>(False) { (KindFilter, l) }
+          / l:KS<'book'>(False) { (KindBook, l) }
           / l:KS<'fn'>(False) { (KindFn, l) }
 
 LocalSignature :: Signature

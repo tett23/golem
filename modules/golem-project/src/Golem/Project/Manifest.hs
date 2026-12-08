@@ -27,6 +27,7 @@ module Golem.Project.Manifest
     PluginDecl (..),
     PluginSource (..),
     FilterDecl (..),
+    BookFilterDecl (..),
     FilterSource (..),
     ProjectVar (..),
     parseManifest,
@@ -92,6 +93,8 @@ data Manifest = Manifest
     manifestCheckFontLicenses :: !Bool,
     manifestPlugins :: !(Map Text PluginDecl),
     manifestFilters :: ![FilterDecl],
+    -- | the book filters of [[book-filters]], in order (root ADR 0610)
+    manifestBookFilters :: ![BookFilterDecl],
     manifestBibliography :: ![FilePath],
     -- | the [source] table (docs/adr ADR 0013)
     manifestSource :: !SourceSettings,
@@ -349,6 +352,18 @@ data FilterDecl = FilterDecl
   }
   deriving stock (Eq, Show)
 
+{- | A book filter of [[book-filters]] (root ADR 0610): the .emet, the name
+of its pub book, and where the values function and filter start. The book
+filters apply in the order of the manifest, after S0 and before S1.
+-}
+data BookFilterDecl = BookFilterDecl
+  { bfFunction :: !FilePath,
+    bfFilter :: !Text,
+    bfFunctionSpan :: !(Maybe SrcSpan),
+    bfFilterSpan :: !(Maybe SrcSpan)
+  }
+  deriving stock (Eq, Show)
+
 {- | A value of [vars] (docs/adr/0185): the TOML values a variable of the
 project takes. A float, a time and a date-time are G03109; a key that is
 not an identifier of expressions is G03110.
@@ -384,6 +399,7 @@ instance FromValue Manifest where
     fontLicenses <- optKeyOf "font-licenses" fontLicenseTable
     pl <- optKey "plugins"
     fl <- optKey "filters"
+    bfl <- optKey "book-filters"
     bib <- optKey "bibliography"
     src <- optKey "source"
     dg <- optKey "diagnostics"
@@ -397,6 +413,7 @@ instance FromValue Manifest where
           manifestCheckFontLicenses = fromMaybe False fontLicenses,
           manifestPlugins = fromMaybe Map.empty pl,
           manifestFilters = fromMaybe [] fl,
+          manifestBookFilters = fromMaybe [] bfl,
           manifestBibliography = maybe [] (map T.unpack) bib,
           manifestSource = applyEdits (maybe [] sourceTableEdits src) defaultSourceSettings,
           manifestParagraphSeparatorWritten = any ((== "paragraph-separator") . seKey) (maybe [] sourceTableEdits src),
@@ -871,6 +888,12 @@ instance FromValue PluginDecl where
       (Nothing, Nothing) -> failAt (valueAnn v) "プラグインには url か path のどちらかを書きます"
     pure (PluginDecl src (fromMaybe [] o) (fromMaybe [] bo) (maybe Map.empty (Map.map T.unpack) d))
 
+instance FromValue BookFilterDecl where
+  fromValue = parseTableFromValue $ do
+    fn <- reqKey "function"
+    f <- reqKey "filter"
+    pure (BookFilterDecl (T.unpack fn) f Nothing Nothing)
+
 instance FromValue FilterDecl where
   fromValue v = do
     (p, fn, f, fs) <- parseTableFromValue ((,,,) <$> optKey "plugin" <*> optKey "function" <*> reqKey "filter" <*> reqKey "files") v
@@ -1086,7 +1109,8 @@ parseManifest fid src = do
     Right m -> Right m
   let filterSites = maybe [] (filterValueSpans fid src) raw
       filters = zipWith (\f (pluginSpan, filterSpan, functionSpan) -> f {fdPluginSpan = pluginSpan, fdFilterSpan = filterSpan, fdFunctionSpan = functionSpan}) (manifestFilters m0) (filterSites <> repeat (Nothing, Nothing, Nothing))
-      m = m0 {manifestChapters = withNumberingSpans sites (manifestChapters m0), manifestFilters = filters}
+      bookFilters = zipWith (\b (functionSpan, filterSpan) -> b {bfFunctionSpan = functionSpan, bfFilterSpan = filterSpan}) (manifestBookFilters m0) (maybe [] (bookFilterValueSpans fid src) raw <> repeat (Nothing, Nothing))
+      m = m0 {manifestChapters = withNumberingSpans sites (manifestChapters m0), manifestFilters = filters, manifestBookFilters = bookFilters}
       t = manifestTargets m
       tag = mdLanguage (manifestMetadata m)
       loc = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src ["metadata", "language"])
@@ -1095,6 +1119,16 @@ parseManifest fid src = do
   if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
     then Right m
     else Left [diagnostic "G03001" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
+
+-- | Where the values function and filter of each item of [[book-filters]] start (root ADR 0610).
+bookFilterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan)]
+bookFilterValueSpans fid src (MkTable top) = case Map.lookup "book-filters" top of
+  Just (_, List' _ values) -> map spans values
+  _ -> []
+  where
+    spans (Table' _ (MkTable fields)) = (value "function" fields, value "filter" fields)
+    spans _ = (Nothing, Nothing)
+    value key fields = positionSpan fid src . Just . valueAnn . snd <$> Map.lookup key fields
 
 filterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan, Maybe SrcSpan)]
 filterValueSpans fid src (MkTable top) = case Map.lookup "filters" top of
