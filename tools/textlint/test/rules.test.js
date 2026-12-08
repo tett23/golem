@@ -90,6 +90,9 @@ const cases = [
   ["prh: fuel named in quotes", "「燃料」と書かない。\n", {}, []],
   ["prh: fixture", "図版の試料を置く。\n", {}, ["1:prh"]],
   ["prh: fixture named in quotes", "「試料」と書かない。\n", {}, []],
+  ["prh: golden", "出力のゴールデンを書き直す。\n", {}, ["1:prh"]],
+  ["prh: golden named in quotes", "「ゴールデン」と書かない。\n", {}, []],
+  ["prh: golden for users", "出力のゴールデンを書き直す。\n", { prh: "user" }, ["1:prh"]],
 ];
 
 describe("textlint-rule-preset-golem and prh", { concurrency: true }, () => {

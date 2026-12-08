@@ -206,13 +206,13 @@ golem-test-support と golem-doc-gen は、テストだけが使うパッケー�
 一覧の行の列が三つでないとき、根拠の ADR のファイルが一つでも無いとき、組を検査が報告しない（もう使われているか、名前かファイルが無い）ときは、検査がその行を標準エラーに書いて失敗する。
 古い行を一覧に残さないためである。
 
-ゴールデンのファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
+golden のファイルは手で作らず、`--accept` で書き出す（手順は [README.md](./README.md) の Development の節）。
 書き出したファイルの差分を読み、意図した出力であることを確かめてからコミットする。
-CI はテストに `TASTY_NO_CREATE=true` を付けるので、ゴールデンのファイルを消したり名前を変え間違えたりすると失敗する。
+CI はテストに `TASTY_NO_CREATE=true` を付けるので、golden のファイルを消したり名前を変え間違えたりすると失敗する。
 PDF の見た目を意図して変えたときは、`scripts/visual/run.sh --accept` で見た目の回帰テストの参照（`scripts/visual/pages/`）を書き直し、同じプルリクエストに入れる（[docs/adr/0094](./docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 参照の差分が、どのページの見た目が変わったかの記録になる。
 機能を組み合わせた二冊の fixture（`examples/driver/complex-vertical` と `complex-horizontal`）は、一つの変更で多くのページが変わりやすい（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
-二冊の参照（`scripts/visual/pages/complex-vertical.txt` と `complex-horizontal.txt`）か出力のゴールデン（`pdf-complex-*.txt` と `epub-complex-*.txt`）を書き直すプルリクエストは、説明に、変わったページと、変わった理由（どの機能の変更か）を書く。
+二冊の参照（`scripts/visual/pages/complex-vertical.txt` と `complex-horizontal.txt`）か出力の golden（`pdf-complex-*.txt` と `epub-complex-*.txt`）を書き直すプルリクエストは、説明に、変わったページと、変わった理由（どの機能の変更か）を書く。
 レビューでは、CI の要約と成果物 `visual-diff` にある、変わったページの前後の画像と差分の画像を見る（[docs/adr/0096](./docs/adr/0096-before-and-after-images-of-changed-pages.md)）。
 
 改ページの規則は、小さな入力のすべてで不変条件として確かめる（[docs/adr/0204](./docs/adr/0204-pagination-invariants-by-exhaustive-small-inputs.md)）。
@@ -435,7 +435,7 @@ aarch64 の GHC の threaded のランタイムには、.emet を構文解析す
 外来語の区切りのような、並列でない中黒は使ってよい。
 
 用語は [docs/manual-policy.md](./docs/manual-policy.md) の規則に従う。
-開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン、「資源」ではなくリソース、「燃料」ではなく fuel、「試料」ではなく fixture）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
+開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン、「資源」ではなくリソース、「燃料」ではなく fuel、「試料」ではなく fixture、「ゴールデン」ではなく golden）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
 コミット済みの ADR は変えられないので、古い用語のまま残す。
 
 文字と行で判定できる規則は、textlint で検査する（[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。

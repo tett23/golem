@@ -37,3 +37,11 @@ rules:
         to: 図版のfixtureを置く
       - from: 「試料」と書かず
         to: 「試料」と書かず
+  - expected: golden
+    pattern: /ゴールデン(?![^「」\n]*」)/
+    prh: 出力を固定したテストのファイル（golden）は「ゴールデン」と書かず、golden と書く（docs/manual-policy.md）
+    specs:
+      - from: ゴールデンを書き直す
+        to: goldenを書き直す
+      - from: 「ゴールデン」と書かず
+        to: 「ゴールデン」と書かず
