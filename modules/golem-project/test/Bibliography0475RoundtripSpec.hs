@@ -59,13 +59,13 @@ tests =
         let names = Map.lookup "author" (D.bsNames effective)
         fmap D.bnUseLast names @?= Just (Just 0)
         fmap D.bnPairDelimiter names @?= Just (Just ""),
-      testCase "root ADR 0475 I1: TOML enforces new-key types and Int32 bounds" $
+      testCase "root ADR 0475 I1, root ADR 0547 I2: TOML enforces new-key types (G03142) and Int32 bounds (G03006)" $
         mapM_
-          ( \line -> case parseStyle (FileId 0) (source <> "\n[bibliography.styles.mine.names.short]\n" <> line <> "\n") of
-              Left ds -> map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= ["G03006"]
+          ( \(line, c) -> case parseStyle (FileId 0) (source <> "\n[bibliography.styles.mine.names.short]\n" <> line <> "\n") of
+              Left ds -> map (\d -> let DiagnosticCode code = diagCode d in code) ds @?= [c]
               Right _ -> assertFailure (T.unpack line)
           )
-          ["use-last=-1", "use-last=2147483648", "pair-delimiter=1"]
+          [("use-last=-1", "G03006"), ("use-last=2147483648", "G03006"), ("pair-delimiter=1", "G03142")]
     ]
 
 raw :: D.BibliographyNames

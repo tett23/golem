@@ -305,7 +305,7 @@ silence-info = ["G07047"]
 並べたコードの info は、[code: --verbose] を付けても、LSP でも出ない。
 [code: --verbose] は info を出すかどうかを決め、[code: silence-info] は出す info のうちどのコードを除くかを決める。
 [code: silence-info] に並べられるのは info のコードだけで、ほかのコードはその要素の位置でエラー（G03024）になる。
-[code: silence-notices] に info のコードを書いても G03024 になる。
+notice のコードを書いた場合は G03159 になり、[code: silence-notices] に info のコードを書いた場合も G03159 になる。
 どちらの誤りも、コードがもう一方の一覧に書けるなら、メッセージがその一覧の名前を添える。
 すべての info を止める値はない。
 
@@ -327,8 +327,9 @@ silence-notices = ["G02062", "G04007"]
 ```
 
 並べたコードの notice は、[code: golem build]、[code: golem check]、[code: golem lint]、LSP のどれにも出ない。
-並べられるのは notice のコードだけで、ほかのコードと形の誤ったコードはその要素の位置でエラー（G03024）になる。
-値が配列でない場合と、[code: \[diagnostics\]] の未知のキーは G03001 になる。
+並べられるのは notice のコードだけで、ほかのコードはその要素の位置でエラー（G03024）になる。
+形の誤ったコードと文字列でない要素は、その要素の位置で G03158 になる。
+値が配列でない場合は G03137、[code: \[diagnostics\]] の未知のキーは G03136 になる。
 すべての notice を抑制する値はない。
 
 もう一つは、コマンドの [code: --no-notices] である。[index reading="--no-notices": --no-notices]

@@ -46,6 +46,8 @@ module Golem.Project.Manifest
     decodeStrictWithReasons,
     failAtCode,
     codedMessage,
+    schemaCauseCode,
+    withCode,
     naturalOf,
     naturalIntOf,
     maxNaturalInt,
@@ -619,14 +621,15 @@ silenceList sl = \case
   where
     element = \case
       Text' l t
-        | not (isCodeShape t) -> warnAt l ("診断のコードは大文字の " <> T.unpack codeShapeWording <> "を続けて書きます: " <> T.unpack t) >> pure Nothing
-        | DiagnosticCode t `notElem` slAccepts sl ->
-            warnAt l (slRefusal sl <> T.unpack t <> (if DiagnosticCode t `elem` slOther sl then slOtherHint sl else "")) >> pure Nothing
+        | not (isCodeShape t) -> warnAtCode l "G03158" ("診断のコードは大文字の " <> T.unpack codeShapeWording <> "を続けて書きます: " <> T.unpack t) >> pure Nothing
+        | DiagnosticCode t `elem` slOther sl -> warnAtCode l "G03159" (slRefusal sl <> T.unpack t <> slOtherHint sl) >> pure Nothing
+        | DiagnosticCode t `notElem` slAccepts sl -> warnAt l (slRefusal sl <> T.unpack t) >> pure Nothing
         | otherwise -> pure (Just (DiagnosticCode t))
-      v -> warnAt (Toml.valueAnn v) "診断のコードは文字列で書きます" >> pure Nothing
+      v -> warnAtCode (Toml.valueAnn v) "G03158" "診断のコードは文字列で書きます" >> pure Nothing
 
 {- | The code of a schema message of the manifest: G03024 for an element of
-silence-notices or silence-info, G03101 for an unknown kind of
+silence-notices or silence-info (G03158 and G03159 are chosen by the
+reader, root ADR 0547), G03101 for an unknown kind of
 [functions.requires] (docs/adr/0161), G03001 otherwise.
 -}
 manifestCode :: [Scope] -> Text
@@ -673,9 +676,9 @@ instance FromValue Creator where
         Text' l v
           | Just r <- lookup v [(roleWord r, r) | r <- [minBound .. maxBound]] -> pure r
           | Just r <- lookup v [(marcRelator r, r) | r <- [minBound .. maxBound]] ->
-              failAt l (T.unpack ("役割は語で書きます。\"" <> v <> "\" は \"" <> roleWord r <> "\" です"))
-          | v == "publisher" -> failAt l "発行所は [metadata] の publisher に、発行人は publisher-person に書きます"
-          | otherwise -> failAt l (T.unpack ("役割は " <> T.intercalate "、" (map roleWord [minBound .. maxBound]) <> " のどれかです: " <> v))
+              failAtCode l "G03137" (T.unpack ("役割は語で書きます。\"" <> v <> "\" は \"" <> roleWord r <> "\" です"))
+          | v == "publisher" -> failAtCode l "G03137" "発行所は [metadata] の publisher に、発行人は publisher-person に書きます"
+          | otherwise -> failAtCode l "G03137" (T.unpack ("役割は " <> T.intercalate "、" (map roleWord [minBound .. maxBound]) <> " のどれかです: " <> v))
         v -> typeError "string" v
 
 {- | The printings: editions and printings from 1, increasing strictly in
@@ -690,8 +693,8 @@ printings = \case
   v -> typeError "array" v
   where
     ordered (_, a) (l, b)
-      | (prEdition b, prNumber b) <= (prEdition a, prNumber a) = failAt l "printings は版と刷の順に、同じ版と刷を二度書かずに並べます"
-      | prDate b < prDate a = failAt l "printings の date が前の項目の date より前です"
+      | (prEdition b, prNumber b) <= (prEdition a, prNumber a) = failAtCode l "G03140" "printings は版と刷の順に、同じ版と刷を二度書かずに並べます"
+      | prDate b < prDate a = failAtCode l "G03140" "printings の date が前の項目の date より前です"
       | otherwise = pure ()
 
 instance FromValue Printing where
@@ -808,11 +811,11 @@ instance FromValue PdfTable where
     where
       pdfa = \case
         Text' _ v | Just part <- lookup v pdfAValues -> pure part
-        Text' l v -> failAt l (T.unpack ("pdfa に書けるのは \"2a\" だけです: " <> v))
+        Text' l v -> failAtCode l "G03137" (T.unpack ("pdfa に書けるのは \"2a\" だけです: " <> v))
         v -> typeError "string" v
 
 {- | [targets.pdf-screen] (root ADR 0431): pdfua alone, "1" alone, as in
-[targets.pdf]; any other key, pdfa among them, is unknown (G03001).
+[targets.pdf]; any other key, pdfa among them, is unknown (G03136, root ADR 0547).
 -}
 newtype ScreenTable = ScreenTable {screenPdfUa :: Maybe PdfUaPart}
 
@@ -1118,7 +1121,7 @@ parseManifest fid src = do
     Left [diagnostic "G03119" Error loc ("language を言語のタグの形で書きます: " <> tag)]
   if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
     then Right m
-    else Left [diagnostic "G03001" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
+    else Left [diagnostic "G03138" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
 
 -- | Where the values function and filter of each item of [[book-filters]] start (root ADR 0610).
 bookFilterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan)]
@@ -1198,7 +1201,24 @@ tomlDiagnosticsBy codeAt fid src = map one
   where
     one (MatchMessage loc path coded) =
       let (own, msg) = codedMessage coded
-       in diagnostic (fromMaybe (if msg == naturalOutOfRange then "G02103" else codeAt path) own) Error (positionSpan fid src loc) (schemaMessage path msg)
+       in diagnostic (fromMaybe (if msg == naturalOutOfRange then "G02103" else schemaCauseCode (codeAt path) msg) own) Error (positionSpan fid src loc) (schemaMessage path msg)
+
+{- | The code of a message of toml-parser by its cause (root ADR 0547): an
+unknown key of manifest.toml and style.toml is G03136 (the codes of its
+path G03001, G03006, G03017, G03020 and G03022 before), a missing key of
+manifest.toml G03135, and a value of the wrong type G03137 in
+manifest.toml and G03142 in style.toml. The other messages, and those of
+the other paths, keep the code of their path.
+-}
+schemaCauseCode :: Text -> String -> Text
+schemaCauseCode code msg
+  | "unexpected key: " `isPrefixOf` msg, code `elem` ["G03001", "G03006", "G03017", "G03020", "G03022"] = "G03136"
+  | "missing key: " `isPrefixOf` msg, code == "G03001" = "G03135"
+  | wrongType, code == "G03001" = "G03137"
+  | wrongType, code == "G03006" = "G03142"
+  | otherwise = code
+  where
+    wrongType = "expected " `isPrefixOf` msg && " but got " `T.isInfixOf` T.pack msg
 
 {- | A failure of a value that carries its code (root ADR 0413): the
 reader that knows the cause chooses the code, where the path of the value
@@ -1207,7 +1227,15 @@ toml-parser, between two unit separators, and 'codedMessage' takes it
 out; a failure without a code takes the code of its path.
 -}
 failAtCode :: l -> Text -> String -> Matcher l a
-failAtCode l code msg = failAt l (codeMark : T.unpack code <> (codeMark : msg))
+failAtCode l code = failAt l . withCode code
+
+-- | A warning of a value that carries its code, as 'failAtCode'.
+warnAtCode :: l -> Text -> String -> Matcher l ()
+warnAtCode l code = warnAt l . withCode code
+
+-- | A message that carries its code, for 'failAtCode' and the failures of a table.
+withCode :: Text -> String -> String
+withCode code msg = codeMark : T.unpack code <> (codeMark : msg)
 
 -- | The code of a message of 'failAtCode', and the message without it.
 codedMessage :: String -> (Maybe Text, String)

@@ -72,18 +72,18 @@ tests =
       testCase "root ADR 0438: a master page keeps the names of its frames in order" $ do
         let src = facing ("[frames.a]\n" <> rect <> "[frames.b]\npath = \"M 0 0 L 1 0 L 1 1 Z\"\n[masters.body]\nframes = [\"b\", \"a\"]\n")
         either (error . show) (fmap mdFrames . Map.lookup "body" . stMasters) (parseStyle (FileId 0) src) @?= Just ["b", "a"],
-      testCase "root ADR 0438: a width of 0, an unknown x-from, wrap and unit, path data that does not read and an unknown key are G03006"
+      testCase "root ADR 0438: a width of 0, an unknown x-from, wrap and unit and path data that does not read are G03006, an unknown key G03136 (root ADR 0547)"
         $ forM_
-          [ "x = \"0mm\"\ny = \"0mm\"\nwidth = \"0mm\"\nheight = \"10mm\"\n",
-            rect <> "x-from = \"right\"\n",
-            rect <> "wrap = \"both\"\n",
-            "path = \"M 0 0 L 1 0 L 1 1 Z\"\nunit = \"in\"\n",
-            "path = \"M 0 0 Q 1 1 2 2 Z\"\n",
-            rect <> "columns = 2\n"
+          [ ("x = \"0mm\"\ny = \"0mm\"\nwidth = \"0mm\"\nheight = \"10mm\"\n", "G03006"),
+            (rect <> "x-from = \"right\"\n", "G03006"),
+            (rect <> "wrap = \"both\"\n", "G03006"),
+            ("path = \"M 0 0 L 1 0 L 1 1 Z\"\nunit = \"in\"\n", "G03006"),
+            ("path = \"M 0 0 Q 1 1 2 2 Z\"\n", "G03006"),
+            (rect <> "columns = 2\n", "G03136")
           ]
-        $ \keys -> codes (facing ("[frames.a]\n" <> keys)) @?= [DiagnosticCode "G03006"],
-      testCase "root ADR 0438: the name of a frame is a style name, and its paragraph style must be there" $ do
-        codes (facing ("[frames.Bad]\n" <> rect)) @?= [DiagnosticCode "G03006"]
+        $ \(keys, code) -> codes (facing ("[frames.a]\n" <> keys)) @?= [DiagnosticCode code],
+      testCase "root ADR 0438: the name of a frame is a style name (G03146, root ADR 0547), and its paragraph style must be there" $ do
+        codes (facing ("[frames.Bad]\n" <> rect)) @?= [DiagnosticCode "G03146"]
         length (codes (facing ("[frames.a]\n" <> rect <> "paragraph-style = \"none-such\"\n"))) @?= 1,
       testCase "root ADR 0625 I1: a frame reads wrap-gap in the units of [figures], 1zw by default, and a negative one is G03006 alone" $ do
         let gapOf keys = frWrapGap <$> Map.lookup "a" (framesOf (facing ("[frames.a]\n" <> rect <> keys)))

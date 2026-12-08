@@ -152,6 +152,7 @@ module Golem.Project.Style.Types
     pageTrimSize,
     mmToSp,
     akiError,
+    akiCauseCodes,
     featureKeys,
     masterPositions,
     NotesPlacement (..),
@@ -194,7 +195,7 @@ import Golem.Numerals.Notation (arabic)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Project.Bibliography qualified as BibParser
 import Golem.Project.Feature
-import Golem.Project.Manifest (failAtCode, maxNaturalInt, naturalIntOf, naturalOf, positionSpan, readTomlTable)
+import Golem.Project.Manifest (failAtCode, maxNaturalInt, withCode, naturalIntOf, naturalOf, positionSpan, readTomlTable)
 import Golem.Project.PathData (Path (..), PathDataError (..), SubPath (..), pathUnit, readOutlinePath, readStylePath)
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Position qualified as P
@@ -1988,7 +1989,7 @@ ruleStyleNames =
   ]
 
 {- | Reads a rule spec from its table; every error is at the value or,
-for an unknown key, at the table (G03006 by the path of its user). The
+for an unknown key, at the table (G03136, root ADR 0547). The
 swatch of color is checked by the user of the style (G03013).
 -}
 instance FromValue RuleSpec where
@@ -2072,7 +2073,7 @@ lineKeys zwAllowed = do
 
 {- | The table of an underline or a strikethrough (docs/adr/0270): the keys
 of a rule spec that draw the line, zw allowed, and offset; the keys of
-the length and the place of a rule are unknown keys (G03006).
+the length and the place of a rule are unknown keys (G03136, root ADR 0547).
 -}
 instance FromValue DecorationSpec where
   fromValue = parseTableFromValue $ do
@@ -2342,15 +2343,15 @@ instance FromValue PageSize where
       (w, h) <- parseTableFromValue ((,) <$> dimKey "width" <*> dimKey "height") v
       case (w, h) of
         (Just w', Just h') -> CustomSize <$> side l w' <*> side l h'
-        _ -> failAt l "判型の width と height はどちらも必須です"
+        _ -> failAtCode l "G03152" "判型の width と height はどちらも必須です"
     _ -> failAt (valueAnn v) "判型の名前か { width = ..., height = ... } を書きます"
     where
       side l = \case
         Abs x
           | x > 0 -> pure x
-          | otherwise -> failAt l "判型の幅と高さは 0 より大きい寸法です"
+          | otherwise -> failAtCode l "G03153" "判型の幅と高さは 0 より大きい寸法です"
         -- the page size does not depend on the size of the type, as the bleed
-        Zw _ -> failAt l "判型には zw を使えません"
+        Zw _ -> failAtCode l "G03153" "判型には zw を使えません"
 
 newtype DimV = DimV Dim
 
@@ -2359,14 +2360,22 @@ instance FromValue DimV where
   fromValue (Text' l t) = case parseDim t of
     Just d -> pure (DimV d)
     Nothing
-      -- the names of aki amounts and percentages are only for aki (docs/adr ADR 0019): G03020
-      | Just _ <- parseAki t -> failAt l (T.unpack (akiError ("アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。寸法は 0.5zw や 2mm のように書きます: " <> t)))
+      -- the names of aki amounts and percentages are only for aki (docs/adr ADR 0019): G03157 (root ADR 0547)
+      | Just _ <- parseAki t -> failAtCode l "G03157" (T.unpack (akiError ("アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。寸法は 0.5zw や 2mm のように書きます: " <> t)))
       | otherwise -> failAt l ("長さの書き方が不正です: " <> T.unpack t <> "（13Q や 20mm のように書きます）")
   fromValue v = failAt (valueAnn v) "長さは文字列で書きます"
 
 -- | The message of G03020 (docs/adr ADR 0019).
 akiError :: Text -> Text
 akiError why = "アキの量の指定が正しくありません: " <> why
+
+{- | The codes of the causes of aki that have the message of 'akiError' and
+keep their code where an error of aki is otherwise G03020 (root ADR 0547):
+the order of the amounts, the classes, a set of the name of a built-in set
+and an aki name in a dimension.
+-}
+akiCauseCodes :: [Text]
+akiCauseCodes = ["G03154", "G03155", "G03156", "G03157"]
 
 -- | An aki amount of a rule.
 newtype AkiV = AkiV Rational
@@ -2382,7 +2391,7 @@ newtype ClassesV = ClassesV [Text]
 instance FromValue ClassesV where
   fromValue (Text' _ t) = pure (ClassesV [t])
   fromValue v@(List' _ _) = ClassesV <$> fromValue v
-  fromValue v = failAt (valueAnn v) (T.unpack (akiError "クラスは名前の文字列か、その配列で書きます"))
+  fromValue v = failAtCode (valueAnn v) "G03155" (T.unpack (akiError "クラスは名前の文字列か、その配列で書きます"))
 
 instance FromValue AkiRuleDef where
   fromValue = parseTableFromValue $ do
@@ -2393,8 +2402,8 @@ instance FromValue AkiRuleDef where
     mx <- optKeyAt "maximum"
     let n = maybe o (\(_, AkiV x) -> x) mn
         m = maybe o (\(_, AkiV x) -> x) mx
-        -- each error is at the value it asks to fix (golem-project ADR 0008)
-        bad l why = failTableAt l (T.unpack (akiError why))
+        -- each error is at the value it asks to fix (golem-project ADR 0008); a class is G03155, the order G03154 (root ADR 0547)
+        bad l why = failTableAt l (withCode "G03155" (T.unpack (akiError why)))
         known = (`elem` akiClassNames)
     case [c | c <- before, not (known c || c `elem` ["line-start", "paragraph-start"])] of
       (c : _)
@@ -2408,7 +2417,7 @@ instance FromValue AkiRuleDef where
       [] -> pure ()
     when (null before || null after) $ bad (if null before then lb else la) "before と after には一つ以上のクラスを書きます"
     unless (n <= o && o <= m) $
-      bad (if n > o then maybe lo fst mn else maybe lo fst mx) "minimum、optimum、maximum の順に小さくない値を書きます"
+      failTableAt (if n > o then maybe lo fst mn else maybe lo fst mx) (withCode "G03154" (T.unpack (akiError "minimum、optimum、maximum の順に小さくない値を書きます")))
     pure (AkiRuleDef before after n o m)
 
 instance FromValue AkiSetDef where
@@ -2438,7 +2447,7 @@ gridOf layout = parseTableFromValue $ do
   gap <- dimKey "column-gap"
   (top, pos) <- reqKeyOf "position" (positionOf layout)
   case colsAt of
-    Just (l, c) | c > 1 && isNothing gap -> failTableAt l "columns が 2 以上のときは column-gap が要ります"
+    Just (l, c) | c > 1 && isNothing gap -> failTableAt l (withCode "G03144" "columns が 2 以上のときは column-gap が要ります")
     _ -> pure ()
   advance <- optKeyOf "character-advance" $ \v -> do
     d <- case v of
@@ -2946,7 +2955,7 @@ instance FromValue SidenoteStyle where
     f <- textAt "font"
     s <- textAt "size"
     case fmap fst f <|> fmap fst s of
-      Just l -> failTableAt l "[sidenotes] の font と size は廃止しました。[paragraph-styles.sidenote] の font と size に書き換えます"
+      Just l -> failTableAt l (withCode "G03145" "[sidenotes] の font と size は廃止しました。[paragraph-styles.sidenote] の font と size に書き換えます")
       Nothing -> pure ()
     m <- enumKey "marker" markerValues
     markerStyle <- optKey "marker-style"
@@ -3024,7 +3033,7 @@ instance FromValue RunningHeadDef where
     o <- optKeyOf "odd" runningContentOf
     let written = T.intercalate ", " [k <> " = " <> t | (k, Just (t, _)) <- [("content", c), ("even", e), ("odd", o)]]
         -- at the value of the key, or at the running head when the key is not written (golem-project ADR 0008)
-        wrong k = liftMatcher (inKey k (failAt (keyPosition v k) (runningContentMessage (if T.null written then "（なし）" else written))))
+        wrong k = liftMatcher (inKey k (failAtCode (keyPosition v k) "G03149" (runningContentMessage (if T.null written then "（なし）" else written))))
     case (c, e, o) of
       (Just (_, x), Nothing, Nothing) -> pure (RunningHeadDef p x x char)
       (Nothing, Just (_, x), Just (_, y)) -> pure (RunningHeadDef p y x char)
@@ -3108,7 +3117,7 @@ instance FromValue FrameDef where
           _ -> pure d
 
 {- | A line style (root ADR 0525): weight, color, style, dash and gap as
-in a rule spec, read by 'lineKeys'; any other key is unknown (G03006).
+in a rule spec, read by 'lineKeys'; any other key is unknown (G03136, root ADR 0547).
 -}
 instance FromValue LineStyleDef where
   fromValue = parseTableFromValue $ do
@@ -3195,7 +3204,7 @@ instance FromValue Swatch where
   fromValue = parseTableFromValue $ do
     reqKeyOf "cmyk" $ withValue $ \l cs -> case cs of
       [c, m, y, k] | all (\x -> x >= 0 && x <= 100) cs -> pure (Swatch (c, m, y, k))
-      _ -> failAt l "cmyk は 0 から 100 までの整数四つです"
+      _ -> failAtCode l "G03143" "cmyk は 0 から 100 までの整数四つです"
 
 -- | [numbers]: vertical and ref-page (golem-parser ADR 0011, docs/adr/0118).
 data Numbers = Numbers (Maybe Text) (Maybe Text)
@@ -3210,7 +3219,7 @@ instance FromValue EmphasisV where
   fromValue v =
     failAt
       (valueAnn v)
-      "[emphasis] は廃止しました。strong = \"italic\" は [character-styles.strong] の based-on = \"italic\" に、bold-font は [character-styles.bold] の font に、italic-font は [character-styles.italic] の font に書き換えます"
+      $ withCode "G03145" "[emphasis] は廃止しました。strong = \"italic\" は [character-styles.strong] の based-on = \"italic\" に、bold-font は [character-styles.bold] の font に、italic-font は [character-styles.italic] の font に書き換えます"
 
 -- | Where the notes of the PDF are set (golem-driver ADR 0026).
 data NotesPlacement = PlaceFoot | PlaceChapterEnd
@@ -3354,7 +3363,7 @@ instance FromValue Notes where
         "page" -> NumberPerPage
         _ -> NumberPerChapter
 
--- | [code] (golem-driver ADR 0023): an unknown key or kind is G03006.
+-- | [code] (golem-driver ADR 0023): an unknown key is G03136 (root ADR 0547), an unknown kind G03006.
 newtype CodeSec = CodeSec CodeStyle
 
 instance FromValue CodeSec where
@@ -3402,7 +3411,7 @@ instance FromValue TableRuleDef where
     v@Table' {} -> TableRuleLine <$> fromValue v
     v -> failAt (valueAnn v) "表の罫には、線のスタイルの名前か、線のスタイルの表か、false を書きます"
 
--- | A table style (root ADR 0526): its rules by their keys; any other key is unknown (G03006).
+-- | A table style (root ADR 0526): its rules by their keys; any other key is unknown (G03136, root ADR 0547).
 instance FromValue TableStyleDef where
   fromValue = parseTableFromValue (TableStyleDef . Map.fromList . catMaybes <$> traverse (\k -> fmap (k,) <$> optKey k) tableRuleKeys)
 
@@ -3416,7 +3425,7 @@ instance FromValue VerseV where
   fromValue v =
     failAt
       (valueAnn v)
-      "[verse] は廃止しました。indent = I と hang = H は [paragraph-styles.verse] の indent = I + H と first-line-indent = -H に、stanza-gap は [paragraph-styles.verse] の space-between に書き換えます"
+      $ withCode "G03145" "[verse] は廃止しました。indent = I と hang = H は [paragraph-styles.verse] の indent = I + H と first-line-indent = -H に、stanza-gap は [paragraph-styles.verse] の space-between に書き換えます"
 
 {- | [lists] (golem-driver ADR 0013): every error names its key; they are
 G03022 by their path.
@@ -3598,7 +3607,7 @@ instance FromValue Style where
       fmap (fromMaybe Map.empty) . optKeyOf "aki-sets" $ \v -> do
         sets <- fromValue v
         case filter (`elem` builtinAkiSetNames) (Map.keys sets) of
-          (n : _) -> inKey n (failAt (keyPosition v n) (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
+          (n : _) -> inKey n (failAtCode (keyPosition v n) "G03156" (T.unpack (akiError ("組み込みのアキ量のセットと同じ名前です。based-on で引き継いだ別の名前のセットを作ります: " <> n))))
           [] -> pure sets
     index <- fmap (\(IndexSec ix) -> ix) <$> optKey "index"
     bibliography <- fromMaybe Bib.defaultBibliography <$> optKeyOf "bibliography" (BibParser.bibliographyOf (fmap (\(DimV dimension) -> dimension) . fromValue))

@@ -113,7 +113,7 @@ i1Cases =
     ("G02288", [("a.gm", "@style body colour=\"red\"\n本文\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
     -- the table style of a table of the source, which an Emet filter keeps; Emet makes no table style
     ("G02318", [("a.gm", "@style small\n| 項 |\n|---|\n| 幅 |\n")], [("f.emet", "import Golem.Block\npub filter f :: Blocks -> Blocks\nf bs = bs\n")], filterItem),
-    ("G03001", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n")], filterItem),
+    ("G03141", [("a.gm", "本文。\n")], [("f.emet", "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n")], filterItem),
     ("G03002", [("a.gm", "本文。\n")], [], filterItem),
     ("G03003", [("a.gm", "本文。\n")], [], "[[filters]]\nfunction = \"../f.emet\"\nfilter = \"f\"\nfiles = [\"a.gm\"]\n"),
     ("G03102", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n"),
@@ -195,9 +195,9 @@ sourcePositionTests =
               (blockSpan added, blockSpan later) @?= (text, text)
               [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
             bs -> assertFailure (show bs),
-      testCase "root ADR 0609 I13: a filter the .emet has not is G03001 at the value filter" $
+      testCase "root ADR 0609 I13, root ADR 0547 I2: a filter the .emet has not is G03141 at the value filter" $
         withFilter "本文。\n" "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
-          ds <- codeOf "G03001" <$> buildDiagnostics tmp
+          ds <- codeOf "G03141" <$> buildDiagnostics tmp
           at <- inManifest tmp "\"f\"\nfiles"
           map diagSpan ds @?= [at],
       testCase "root ADR 0609 I13: a missing .emet of [[filters]] is G03002 at the value function" $

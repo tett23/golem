@@ -238,7 +238,7 @@ loadSources declareImport files overlay mfid mtext ft0 manifest = do
                in case (Map.lookup fid settings, Map.lookup fid numberings) of
                     (Just earlier, _)
                       | earlier /= own ->
-                          Left [diagnostic "G03001" Error site (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
+                          Left [diagnostic "G03139" Error site (T.pack ("同じファイルを [source] の設定を変えて章に二度並べています: " <> rel))]
                     -- the pages of a file are of one section: the two entries must agree (G03123, docs/adr/0260)
                     (_, Just earlier)
                       | not (sameNumbering earlier numbering) ->

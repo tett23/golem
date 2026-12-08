@@ -765,13 +765,30 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 @nonumber
 ## プロジェクトの設定（manifest.toml）
 
-= [strong: G03001 [code: TOML の誤りです: …]]、[strong: [code: 出力ターゲットが一つもありません]] など
+= [strong: G03001 [code: TOML の誤りです: …]] など
   [code: manifest.toml] の書き方が違います。
   [code: @style-def] の値の誤りも、このコードになります。
-  キーの綴りと値の種類を、付録B と見比べてください。
-  [code: \[targets\]] を書くときは、形式を一つ以上置きます。
+  値を付録B と見比べてください。
   [code: paragraph-separator] には [code: "blank-line"] か [code: "line"] を書きます。
-  同じファイルを、読み方を変えて [code: chapters] に二度並べることもできません。
+= [strong: G03135 [code: 必須のキーがありません: …]]
+  [code: manifest.toml] の表に、必ず書くキーがありません。
+  メッセージの示すキーを書いてください。
+= [strong: G03136 [code: 知らないキーです: …]]
+  [code: manifest.toml] か [code: style.toml] に、その表に無いキーを書いています。
+  キーは、[code: 知らないキーです: page.bindng] のように、テーブルとキーをつなげた名前で示します。
+  綴りを直すか、そのキーを書ける表に移してください。
+= [strong: G03137 [code: 役割は語で書きます。…]] など
+  [code: manifest.toml] の値の種類が違うか、[code: role] や [code: pdfa] に書けない値を書いています。
+  値を付録B と見比べてください。
+= [strong: G03138 [code: 出力ターゲットが一つもありません]]
+  [code: \[targets\]] を書くときは、形式を一つ以上置きます。
+= [strong: G03139 [code: 同じファイルを \[source\] の設定を変えて章に二度並べています: …]]
+  同じファイルを、読み方を変えて [code: chapters] に二度並べることはできません。
+= [strong: G03140 [code: printings は版と刷の順に、同じ版と刷を二度書かずに並べます]] など
+  [code: printings] を、版と刷の小さい順に、日付が後へ進むように並べてください。
+= [strong: G03141 [code: function の .emet にないフィルタです: …]] など
+  [code: \[\[filters\]\]] か [code: \[\[book-filters\]\]] の [code: filter] の名前が、[code: .emet] にありません。
+  本のフィルタは [code: \[\[book-filters\]\]] に、ファイルのフィルタは [code: \[\[filters\]\]] に書きます。
 = [strong: G03028 [code: metadata.title に出力に書けない文字（U+0001）があります]] など
   [code: manifest.toml] の文字列の値に、[code: \\u0001] のような制御文字のエスケープがあります。
   タブ（[code: \\t]）、改行（[code: \\n]）、復帰（[code: \\r]）は書けます。
@@ -784,9 +801,16 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: golem fmt] に渡したファイルのパスも確かめてください。
 = [strong: G03003 [code: 絶対パスは使えません: …]]、[strong: [code: URL は使えません: …]]、[strong: [code: プロジェクトルートの外を指しています: …]]
   ファイルはプロジェクトのフォルダの中に置き、そこからの相対パスで書いてください。
-= [strong: G03026 [code: 参考文献のファイルがありません: …]]、[strong: [code: 参考文献のファイルを JSON として読めません: …]]、[strong: [code: 参考文献のファイルは CSL-JSON の配列で書きます: …]]
-  [code: bibliography] に並べたファイルがないか、CSL-JSON として読めません。
-  パスの綴りとファイルの置き場所を確かめ、ファイルを角括弧で囲んだ配列で書いてください。
+= [strong: G03026 [code: 参考文献のファイルがありません: …]]
+  [code: bibliography] に並べたファイルがありません。
+  パスの綴りとファイルの置き場所を確かめてください。
+  そのファイルの文献を引く [code: \[cite ...\]] には、G02021 も出ます。
+= [strong: G03160 [code: 参考文献のファイルを JSON として読めません: …]]
+  [code: bibliography] に並べたファイルを、JSON として読めません。
+  ファイルを CSL-JSON で書き出し直してください。
+  そのファイルの文献を引く [code: \[cite ...\]] には、G02021 も出ます。
+= [strong: G03161 [code: 参考文献のファイルは CSL-JSON の配列で書きます: …]]
+  ファイルを角括弧で囲んだ配列で書いてください。
   そのファイルの文献を引く [code: \[cite ...\]] には、G02021 も出ます。
 = [strong: G03108 [code: 参考文献のファイルに出力に書けない文字（U+0001）があります: …]]
   [code: bibliography] に並べた CSL-JSON のファイルの文字列に、[code: \\u0001] のような制御文字があります。
@@ -817,9 +841,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: manifest.toml] の章に書いたマスターページの名前が、[code: style.toml] の [code: \[masters\]] にありません。
 = [strong: G03024 [code: 抑制できるのはお知らせのコードだけです: …]] など
   [code: \[diagnostics\]] の [code: silence-notices] に、お知らせでないコードを書いているか、[code: silence-info] に情報でないコードを書いています。
-  お知らせのコードは [code: silence-notices] に、情報のコードは [code: silence-info] に書きます。
-  取り違えたときは、メッセージの後に正しい書き場所を示します。
   エラーと警告は止められないので、そのコードを消して原因を直してください。
+= [strong: G03158 [code: 診断のコードは大文字の G か E の後に 5 桁の数字を続けて書きます: …]] など
+  抑制の一覧に、コードの形でない値を書いています。
+  [code: "G02062"] のように、大文字の [code: G] か [code: E] の後に 5 桁の数字を続けて書いてください。
+= [strong: G03159 [code: 抑制できるのはお知らせのコードだけです: …（情報のコードは silence-info に書きます）]] など
+  お知らせのコードと情報のコードを取り違えています。
+  お知らせのコードは [code: silence-notices] に、情報のコードは [code: silence-info] に書きます。
   コードは大文字の [code: G] か [code: E] の後に 5 桁の数字を続けて書きます。
 = [strong: G03109 [code: … に浮動小数点数は書けません。\[vars\] の値は文字列、整数、真偽値、日付、配列、表のどれかです]] など
   [code: \[vars\]] に、[code: 1.5] のような小数か、時刻か、日時を書いています。
@@ -884,14 +912,28 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 
 = [strong: G03006] [code: style.toml] の誤り
   [code: style.toml] の書き方が違います。
-  キーの綴り、値の種類、単位、選べる値を、付録C と見比べてください。
-  知らないキーは、[code: 知らないキーです: page.bindng] のように、テーブルとキーをつなげた名前で示します。
-  廃止した [code: \[emphasis\]]、[code: \[verse\]] などを書いたときは、書き換え先がメッセージに出ます。
+  単位と選べる値を、付録C と見比べてください。
   段落スタイル [code: table] に 0 でない [code: indent]、[code: first-line-indent]、[code: end-indent] を書いたときも、この誤りです。
   表のセルは字下げをしません。
 = [strong: G03017 [code: 未知の判型です: …]] など
   [code: \[page\]] の [code: size] が違います。
   表の名前を書くか、[code: { width = "148mm", height = "210mm" }] のように幅と高さで書いてください。
+= [strong: G03152 [code: 判型の width と height はどちらも必須です]]
+  [code: size] の幅と高さを両方書いてください。
+= [strong: G03153 [code: 判型の幅と高さは 0 より大きい寸法です]] など
+  判型の寸法は、[code: zw] でない単位で、0 より大きい値を書いてください。
+= [strong: G03142 [code: … には…を書きます（…が書かれています）]]
+  [code: style.toml] の値の種類が違います。
+  数を書くキーに文字列を書いたなら、数に直してください。
+= [strong: G03143 [code: cmyk は 0 から 100 までの整数四つです]] など
+  値が、そのキーの範囲の外にあります。
+= [strong: G03144 [code: columns が 2 以上のときは column-gap が要ります]] など
+  一緒には書けない二つのキーを書いたか、片方に要るキーがありません。
+= [strong: G03145 [code: \[emphasis\] は廃止しました。…]] など
+  廃止した [code: \[emphasis\]]、[code: \[verse\]] などを書いています。
+  メッセージの示す書き換え先に移してください。
+= [strong: G03146 [code: スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: …]] など
+  スタイルやグラデーションの名前を、英小文字、数字、[code: -] で書いてください。
 = [strong: G03285]〜[strong: G03288] テキストフレームの形と位置の誤り
   [code: \[frames.名前\]] には、四角のキー（[code: x]、[code: y]、[code: width]、[code: height]）か [code: path] のどちらか一方を書きます（両方かどちらも無ければ G03285、四角のキーが足りなければ G03286）。
   [code: path] の形は [code: Z] で閉じてください（G03287）。
@@ -931,12 +973,19 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   ノドの側と小口の側に寄せる揃えは、見開きモードの横組みの本でだけ使えます。
   [code: align] を [code: "left"] や [code: "right"] などに変えてください。
 = [strong: G03013 [code: style.toml のスタイルの参照が不正です: …]]
-  [code: based-on] の先のスタイルがないか、引き継ぎが輪になっているか、[code: body] に [code: based-on] があるか、文字スタイルの [code: color] の色が定義されていないか、[code: regex-styles] の文字スタイルがありません。
+  [code: based-on] の先のスタイルがないか、文字スタイルの [code: color] の色が定義されていないか、[code: regex-styles] の文字スタイルがありません。
   段落スタイルの [code: next-style] の段落スタイルや、[code: initial-style] の文字スタイルがないときも、この誤りです。
+= [strong: G03147 [code: style.toml のスタイルの参照が不正です: 段落スタイルの based-on が循環しています: …]] など
+  [code: based-on] の引き継ぎが輪になっています。
+  輪のどこか一つの [code: based-on] を消すか、別のスタイルに向けてください。
+= [strong: G03148 [code: style.toml のスタイルの参照が不正です: 段落スタイル body には based-on を書けません]] など
+  [code: body] には [code: based-on] を書けず、[code: code] はほかの段落スタイルの [code: based-on] に書けません。
 = [strong: G03014 [code: 柱の内容が正しくありません: …]]、[strong: [code: 柱の書式が正しくありません: …]]
-  [code: \[masters.名前\]] の [code: running-head] には、[code: content = "heading.1.short"] のように内容を一つ書くか、[code: even] と [code: odd] の両方を書いてください。
+  [code: \[masters.名前\]] の [code: running-head] の内容か書式が違います。
   書式は [code: content = \["{meta.title}　{heading.1.short}"\]] のように文字列の配列で書きます。
   書ける内容と差し込みは付録C にあります。
+= [strong: G03149 [code: 柱の内容が正しくありません: …]]
+  [code: running-head] には、[code: content = "heading.1.short"] のように内容を一つ書くか、[code: even] と [code: odd] の両方を書いてください。
 = [strong: G02067 [code: 柱が参照する変数 … が、このファイルにありません（マスターページ …）]]
   柱の書式の [code: {set.名前}] の変数を、その章のファイルで [code: @set] するか、[code: @import] で取り込んでください。
   変数のない章で柱の行を出さなくてよいなら、[code: {set.名前?}] と書きます。
@@ -959,9 +1008,19 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   示された位置を直してください。
   文字の [code: ~] は [code: \\~] と書き、和文の文字の範囲は [code: \[\\x{4E00}-\\x{9FFF}\]] のように書きます。
   [code: @style-def regex] の文字列の中では、[code: \\] を [code: \\\\] と書きます。
+= [strong: G03151 [code: 正規表現を解釈できません: 繰り返しの回数が上限の 65535 回を超えています（…）]] など
+  正規表現が、照合の上限を超えています。
+  繰り返しの回数を減らすか、正規表現を分けてください。
 = [strong: G03020 [code: アキの量の指定が正しくありません: …]]
-  [code: \[aki-sets\]] の規則か、寸法のキーの値が違います。
-  量は [code: "四分"]、[code: "0.25zw"]、[code: "25%"] のように書き、[code: minimum]、[code: optimum]、[code: maximum] の順に小さくない値にしてください。
+  [code: \[aki-sets\]] の規則の量を読めません。
+  量は [code: "四分"]、[code: "0.25zw"]、[code: "25%"] のように書いてください。
+= [strong: G03154 [code: アキの量の指定が正しくありません: minimum、optimum、maximum の順に小さくない値を書きます]]
+  [code: minimum]、[code: optimum]、[code: maximum] の順に小さくない値にしてください。
+= [strong: G03155 [code: アキの量の指定が正しくありません: 未知のクラスの名前です: …]] など
+  [code: before] と [code: after] のクラスの名前と、書ける側を確かめてください。
+= [strong: G03156 [code: アキの量の指定が正しくありません: 組み込みのアキ量のセットと同じ名前です。…]]
+  [code: based-on] で組み込みのセットを引き継いだ、別の名前のセットを作ってください。
+= [strong: G03157 [code: アキの量の指定が正しくありません: アキの量の名前と百分率は、アキの量を書く欄でだけ使えます。…]]
   [code: indent] のような寸法のキーには、[code: "四分"] や [code: "25%"] ではなく [code: "0.5zw"] のような寸法を書きます。
 = [strong: G03021 [code: … の値が正しくありません: …]]
   [code: kerning]、[code: tracking]、[code: proportional-metrics]、[code: baseline-shift] の値が違います。

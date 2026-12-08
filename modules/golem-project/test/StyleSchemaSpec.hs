@@ -257,23 +257,23 @@ tests =
                 (enumValues node)
           )
           (keyPaths styleSchema),
-      testCase "an unknown key of [page]: G03006 at the key" $
-        errorsOf "[page]\nsize = \"B6\"\nunknown = 1\n" @?= [("G03006", "知らないキーです: page.unknown", 3, 1)],
-      testCase "an unknown key of a paragraph style: G03006 at the key" $
-        errorsOf "[paragraph-styles.body]\ncolour = \"x\"\n" @?= [("G03006", "知らないキーです: paragraph-styles.body.colour", 2, 1)],
-      testCase "an unknown key of [page.size]: G03017 at the key" $
-        errorsOf "[page.size]\nwidth = \"100mm\"\nheight = \"100mm\"\ndepth = \"1mm\"\n" @?= [("G03017", "知らないキーです: page.size.depth", 4, 1)],
-      testCase "an unknown key of a regex style: G03006 with the index in the path" $
+      testCase "root ADR 0547 I2: an unknown key of [page]: G03136 at the key" $
+        errorsOf "[page]\nsize = \"B6\"\nunknown = 1\n" @?= [("G03136", "知らないキーです: page.unknown", 3, 1)],
+      testCase "root ADR 0547 I2: an unknown key of a paragraph style: G03136 at the key" $
+        errorsOf "[paragraph-styles.body]\ncolour = \"x\"\n" @?= [("G03136", "知らないキーです: paragraph-styles.body.colour", 2, 1)],
+      testCase "root ADR 0547 I2: an unknown key of [page.size]: G03136 at the key" $
+        errorsOf "[page.size]\nwidth = \"100mm\"\nheight = \"100mm\"\ndepth = \"1mm\"\n" @?= [("G03136", "知らないキーです: page.size.depth", 4, 1)],
+      testCase "root ADR 0547 I2: an unknown key of a regex style: G03136 with the index in the path" $
         errorsOf "[paragraph-styles.body]\nregex-styles = [{ pattern = \"x\", style = \"bold\", colour = 1 }]\n"
-          @?= [("G03006", "知らないキーです: paragraph-styles.body.regex-styles[0].colour", 2, 50)],
+          @?= [("G03136", "知らないキーです: paragraph-styles.body.regex-styles[0].colour", 2, 50)],
       testCase "an error of a value and an unknown key are both reported, in the order of their positions" $
         errorsOf "[page]\nsize = \"B6\"\nbleed = \"1zw\"\nunknown = 1\n"
           @?= [ ("G03006", "塗り足しには zw を使えません (page.bleed)", 3, 9),
-                ("G03006", "知らないキーです: page.unknown", 4, 1)
+                ("G03136", "知らないキーです: page.unknown", 4, 1)
               ],
       testCase "an unknown key before an error of a value comes first" $
         errorsOf "[page]\nunknown = 1\nsize = \"B6\"\nbleed = \"1zw\"\n"
-          @?= [ ("G03006", "知らないキーです: page.unknown", 2, 1),
+          @?= [ ("G03136", "知らないキーです: page.unknown", 2, 1),
                 ("G03006", "塗り足しには zw を使えません (page.bleed)", 4, 9)
               ],
       testCase "a value outside an enumeration keeps its message" $

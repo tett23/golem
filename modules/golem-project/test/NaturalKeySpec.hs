@@ -62,7 +62,7 @@ tests =
         map (\(c, m, _) -> (c, m)) (styleErrors "[index]\ncolumns = -1\n") @?= [("G02103", "index.columns には 0 以上の整数を書きます")],
       testCase "0 and a float keep their codes" $ do
         map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 0\n") @?= ["G03006"]
-        map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 1.5\n") @?= ["G03006"]
+        map (\(c, _, _) -> c) (styleErrors "[headings.1]\nlines = 1.5\n") @?= ["G03142"]
         map (\(c, _, _) -> c) (styleErrors "[index]\ncolumns = 0\n") @?= ["G03025"],
       testCase "edition = -1 of a printing is G02103 at its value" $ do
         let src = manifestOf "[[metadata.printings]]\nedition = -1\nprinting = 1\ndate = 2026-10-11\n"

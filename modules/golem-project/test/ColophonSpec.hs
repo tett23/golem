@@ -32,10 +32,10 @@ manifestOf metaLines tables =
 parsed :: Text -> Text -> Either [Diagnostic] Metadata
 parsed m t = manifestMetadata <$> parseManifest (FileId 0) (manifestOf m t)
 
--- | The one G03001 of a manifest: its message and its offset.
-oneError :: Text -> Text -> IO (Text, Int)
-oneError m t = case parseManifest (FileId 0) (manifestOf m t) of
-  Left [d] | diagCode d == DiagnosticCode "G03001" -> pure (diagMessage d, spanStart (diagSpan d))
+-- | The one error of a manifest of the given code: its message and its offset.
+oneError :: Text -> Text -> Text -> IO (Text, Int)
+oneError code m t = case parseManifest (FileId 0) (manifestOf m t) of
+  Left [d] | diagCode d == DiagnosticCode code -> pure (diagMessage d, spanStart (diagSpan d))
   other -> assertFailure (show (either (map diagMessage) (const []) other))
 
 -- | The byte offset of the first occurrence of a text in a manifest.
@@ -89,39 +89,39 @@ tests =
               Left ds -> assertFailure (show ds)
           )
           [minBound .. maxBound],
-      testCase "a code of the table is G03001 at the value and names the word" $ do
-        (m1, at1) <- oneError "" (contributor "aut")
+      testCase "root ADR 0547 I2: a code of the table is G03137 at the value and names the word" $ do
+        (m1, at1) <- oneError "G03137" "" (contributor "aut")
         at1 @?= offsetOf "\"aut\"" "" (contributor "aut")
         assertBool (T.unpack m1) ("\"author\"" `T.isInfixOf` m1)
-        (m2, _) <- oneError "" (contributor "trl")
+        (m2, _) <- oneError "G03137" "" (contributor "trl")
         assertBool (T.unpack m2) ("\"translator\"" `T.isInfixOf` m2)
-        (m3, _) <- oneError "" "[[metadata.creators]]\nname = \"a\"\nrole = \"aut\"\n"
+        (m3, _) <- oneError "G03137" "" "[[metadata.creators]]\nname = \"a\"\nrole = \"aut\"\n"
         assertBool (T.unpack m3) ("\"author\"" `T.isInfixOf` m3),
-      testCase "a word or code not in the table is G03001 and lists the words" $
+      testCase "root ADR 0547 I2: a word or code not in the table is G03137 and lists the words" $
         mapM_
           ( \r -> do
-              (m, at) <- oneError "" (contributor r)
+              (m, at) <- oneError "G03137" "" (contributor r)
               at @?= offsetOf ("\"" <> r <> "\"") "" (contributor r)
               assertBool (T.unpack m) (all (`T.isInfixOf` m) ["author", "cover-designer", "binder"])
           )
           ["pbl", "Author", "writer"],
-      testCase "role = publisher is G03001 and names publisher and publisher-person" $ do
-        (m, _) <- oneError "" (contributor "publisher")
+      testCase "root ADR 0547 I2: role = publisher is G03137 and names publisher and publisher-person" $ do
+        (m, _) <- oneError "G03137" "" (contributor "publisher")
         assertBool (T.unpack m) ("publisher-person" `T.isInfixOf` m && "[metadata] の publisher" `T.isInfixOf` m),
       testCase "an empty publisher-person, or one with a newline, is G03001 at the value" $ do
-        (_, at) <- oneError "publisher-person = \"\"" ""
+        (_, at) <- oneError "G03001" "publisher-person = \"\"" ""
         at @?= offsetOf "\"\"" "publisher-person = \"\"" ""
-        _ <- oneError "publisher-person = \"a\\nb\"" ""
+        _ <- oneError "G03001" "publisher-person = \"a\\nb\"" ""
         pure (),
       testCase "an empty name is G03001, in creators and in contributors" $ do
-        _ <- oneError "" "[[metadata.creators]]\nname = \"\"\nrole = \"author\"\n"
-        (_, at) <- oneError "" "[[metadata.contributors]]\nname = \"\"\nrole = \"editor\"\n"
+        _ <- oneError "G03001" "" "[[metadata.creators]]\nname = \"\"\nrole = \"author\"\n"
+        (_, at) <- oneError "G03001" "" "[[metadata.contributors]]\nname = \"\"\nrole = \"editor\"\n"
         at @?= offsetOf "\"\"" "" "[[metadata.contributors]]\nname = \"\"\nrole = \"editor\"\n",
       testCase "an edition or a printing below 1 is G03001" $ do
-        _ <- oneError "" (printing 0 1 "2026-10-16")
-        _ <- oneError "" (printing 1 0 "2026-10-16")
+        _ <- oneError "G03001" "" (printing 0 1 "2026-10-16")
+        _ <- oneError "G03001" "" (printing 1 0 "2026-10-16")
         pure (),
-      testCase "printings that do not increase, or go back in date, are G03001 at the item" $ do
+      testCase "root ADR 0547 I2: printings that do not increase, or go back in date, are G03140 at the item" $ do
         let two a b = a <> "\n" <> b
             cases =
               [ two (printing 1 1 "2026-10-16") (printing 1 1 "2026-10-17"),
@@ -129,14 +129,14 @@ tests =
                 two (printing 2 1 "2026-10-16") (printing 1 3 "2026-10-17"),
                 two (printing 1 1 "2026-10-16") (printing 1 2 "2026-10-15")
               ]
-        mapM_ (\t -> oneError "" t >>= \(_, at) -> assertBool (show at) (at > offsetOf "[[metadata.printings]]" "" t)) cases,
+        mapM_ (\t -> oneError "G03140" "" t >>= \(_, at) -> assertBool (show at) (at > offsetOf "[[metadata.printings]]" "" t)) cases,
       testCase "printings out of order: the message names the order, at the second item" $ do
         let t = printing 1 2 "2026-10-16" <> "\n" <> printing 1 1 "2026-10-17"
-        (m, at) <- oneError "" t
+        (m, at) <- oneError "G03140" "" t
         (m, at) @?= ("printings は版と刷の順に、同じ版と刷を二度書かずに並べます (metadata.printings)", secondPrinting t),
       testCase "a printing dated before the one before it: the message names the date, at the second item" $ do
         let t = printing 1 1 "2026-10-16" <> "\n" <> printing 1 2 "2026-10-15"
-        (m, at) <- oneError "" t
+        (m, at) <- oneError "G03140" "" t
         (m, at) @?= ("printings の date が前の項目の date より前です (metadata.printings)", secondPrinting t),
       testCase "two printings on the same date are not out of order" $
         fmap (map prNumber . mdPrintings) (parsed "" (printing 1 1 "2026-10-16" <> "\n" <> printing 1 2 "2026-10-16")) @?= Right [1, 2],
@@ -145,8 +145,8 @@ tests =
           @?= Right [(1, 3), (2, 1)],
       testCase "a printing number may skip" $
         fmap (map prNumber . mdPrintings) (parsed "" (printing 1 1 "2026-10-16" <> "\n" <> printing 1 3 "2027-01-01")) @?= Right [1, 3],
-      testCase "an unknown key of contributors is G03001" $ do
-        _ <- oneError "" "[[metadata.contributors]]\nname = \"a\"\nrole = \"editor\"\nnote = \"x\"\n"
+      testCase "root ADR 0547 I2: an unknown key of contributors is G03136" $ do
+        _ <- oneError "G03136" "" "[[metadata.contributors]]\nname = \"a\"\nrole = \"editor\"\nnote = \"x\"\n"
         pure (),
       testCase "the words differ, and the codes are three lower-case letters that differ" $ do
         let rs = [minBound .. maxBound] :: [Role]

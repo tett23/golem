@@ -45,7 +45,7 @@ import Golem.Project.Position qualified as P
 import Golem.Project.Style.Resolve
 import Golem.Project.Style.Schema
 import Golem.Project.Style.Types
-import Golem.Regex (RegexError (..), compile)
+import Golem.Regex (RegexError (..), RegexErrorKind (..), compile)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 import Toml qualified
@@ -242,9 +242,11 @@ parseStyle fid src = do
       ]
     -- where the value of [index] columns starts, for G07044 (docs/adr ADR 0025)
     columnsAt = spanStart (at [ScopeKey "index", ScopeKey "columns"])
-    -- an aki amount wrong in any key is G03020 (docs/adr ADR 0019)
+    -- an aki amount wrong in any key is G03020 (docs/adr ADR 0019); the order, the classes, a built-in set and an aki name in a dimension keep their codes (root ADR 0547)
     akiCode d
-      | akiError "" `T.isPrefixOf` diagMessage d = d {diagCode = DiagnosticCode "G03020"}
+      | akiError "" `T.isPrefixOf` diagMessage d,
+        diagCode d `notElem` map DiagnosticCode akiCauseCodes =
+          d {diagCode = DiagnosticCode "G03020"}
       | otherwise = d
     -- errors of the page size are G03017 (ADR 0005)
     codeAt = \case
@@ -341,11 +343,11 @@ endnoteChecks s =
 
 paragraphDimensionChecks :: Style -> [(Text, Text, [Scope], Text)]
 paragraphDimensionChecks s =
-  [ ("G03006", "code", paraKey "code" "line-pitch", "code に line-pitch は指定できません")
+  [ ("G03144", "code", paraKey "code" "line-pitch", "code に line-pitch は指定できません")
   | Just d <- [Map.lookup "code" (stParaStyles s)],
     isJust (psLinePitch d)
   ]
-    <> [ ("G03006", n, paraKey (writtenBy n key) key, "格子モードでは " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
+    <> [ ("G03144", n, paraKey (writtenBy n key) key, "格子モードでは " <> key <> " に寸法を指定できません。page.grid.alignment = \"free\" を選んでください")
        | maybe True ((== AlignGrid) . gridAlignment) (stPage s >>= pageGrid),
          n <- Map.keys (stParaStyles s),
          n /= "code",
@@ -424,18 +426,18 @@ numberFormatChecks s =
         <> [(styleKeys ["tables", "number"], "[tables] の number には {n} などの差し込みを書きます: " <> stTableNumber s) | not ("{" `T.isInfixOf` stTableNumber s)]
   ]
 
--- | G03006: the names of the character and paragraph styles.
+-- | G03146 (root ADR 0547): the names of the character and paragraph styles.
 styleNameChecks :: Style -> [(Text, Text, [Scope], Text)]
 styleNameChecks s =
-  [("G03006", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)), not (validStyleName n)]
+  [("G03146", n, styleKeys [kind, n], "スタイルの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n) | (kind, n) <- map ("character-styles",) (Map.keys (stCharStyles s)) <> map ("paragraph-styles",) (Map.keys (stParaStyles s)) <> map ("separators",) (Map.keys (stSeparators s)) <> map ("frames",) (Map.keys (stFrames s)) <> map ("line-styles",) (Map.keys (stLineStyles s)) <> map ("paths",) (Map.keys (stPaths s)) <> map ("table-styles",) (Map.keys (stTableStyles s)), not (validStyleName n)]
 
 separatorChecks :: Style -> [(Text, Text, [Scope], Text)]
 separatorChecks s =
-  [ ("G03006", n, styleKeys ["separators", n, "character-style"], "区切りの文字スタイルがありません: " <> name)
+  [ ("G03013", n, styleKeys ["separators", n, "character-style"], "区切りの文字スタイルがありません: " <> name)
   | (n, SeparatorText _ _ _ _ (Just name)) <- Map.toList (stSeparators s),
     Map.notMember name (stCharStyles s)
   ]
-    <> [ ("G03006", n, styleKeys ["separators", n, "rule", "color"], "区切りの罫線のスウォッチがありません: " <> color)
+    <> [ ("G03013", n, styleKeys ["separators", n, "rule", "color"], "区切りの罫線のスウォッチがありません: " <> color)
        | (n, SeparatorRule _ _ _ RuleSpec {rsColor = Just color}) <- Map.toList (stSeparators s),
          Map.notMember color (stSwatches s)
        ]
@@ -494,10 +496,10 @@ exceptionWordErrors ws =
   where
     key = T.toLower . T.filter (/= '-')
 
--- | G03006: the ranges of the values of [composition].
+-- | G03143 (root ADR 0547): the ranges of the values of [composition].
 compositionChecks :: Style -> [(Text, Text, [Scope], Text)]
 compositionChecks s =
-  [ ("G03006", "", path, m)
+  [ ("G03143", "", path, m)
   | (path, m) <-
       [ (styleKeys ["composition", "explicit-hyphen-penalty"], "explicit-hyphen-penalty は -9999 から 10000 までです: " <> T.pack (show p))
       | let p = compExplicitHyphenPenalty (stComposition s),
@@ -706,22 +708,33 @@ fontEmbeddingChecks style =
 
 styleReferenceChecks :: Text -> Style -> [(Text, Text, [Scope], Text)]
 styleReferenceChecks owner s =
-  [("G03013", n, path, owner <> "スタイルの参照が不正です: " <> m) | (n, path, m) <- referenceChecks]
+  [(code, n, path, owner <> "スタイルの参照が不正です: " <> m) | (code, n, path, m) <- [("G03013", n, path, m) | (n, path, m) <- referenceChecks] <> basedOnChecks]
   where
+    cs = stCharStyles s
+    ps = stParaStyles s
+    cyclic parent styles n = go [n] (Map.lookup n styles >>= parent n)
+      where
+        go seen = \case
+          Nothing -> False
+          Just m
+            | m `elem` seen -> True
+            | otherwise -> go (m : seen) (Map.lookup m styles >>= parent m)
+    charCycle = [n | n <- Map.keys cs, cyclic (const csBasedOn) cs n]
+    paraCycle = [n | n <- Map.keys ps, n /= "body", cyclic paraParent ps n]
+    akiCycle = [n | n <- Map.keys (stAkiSets s), cyclic (const asBasedOn) (stAkiSets s) n]
+    -- based-on in a cycle is G03147, a based-on body and code do not take G03148 (root ADR 0547)
+    basedOnChecks =
+      [("G03147", n, charKey n "based-on", "文字スタイルの based-on が循環しています: " <> T.intercalate ", " charCycle) | n <- charCycle]
+        <> [("G03148", "body", paraKey "body" "based-on", "段落スタイル body には based-on を書けません") | Just ParaStyleDef {psBasedOn = Just _} <- [Map.lookup "body" ps]]
+        -- code is not a base of other styles (golem-driver ADR 0017)
+        <> [ ("G03148", n, paraKey n "based-on", "段落スタイル code は based-on に書けません。コードブロックの段落スタイルです: " <> n)
+           | (n, ParaStyleDef {psBasedOn = Just "code"}) <- Map.toList ps,
+             n /= "code"
+           ]
+        <> [("G03147", n, paraKey n "based-on", "段落スタイルの based-on が循環しています: " <> T.intercalate ", " paraCycle) | n <- paraCycle]
+        <> [("G03147", "", styleKeys ["aki-sets", n, "based-on"], "アキ量のセットの based-on が循環しています: " <> T.intercalate ", " akiCycle) | n <- take 1 akiCycle]
     referenceChecks =
-      let cs = stCharStyles s
-          ps = stParaStyles s
-          cyclic parent styles n = go [n] (Map.lookup n styles >>= parent n)
-            where
-              go seen = \case
-                Nothing -> False
-                Just m
-                  | m `elem` seen -> True
-                  | otherwise -> go (m : seen) (Map.lookup m styles >>= parent m)
-          charCycle = [n | n <- Map.keys cs, cyclic (const csBasedOn) cs n]
-          paraCycle = [n | n <- Map.keys ps, n /= "body", cyclic paraParent ps n]
-          akiKnown n = n `elem` builtinAkiSetNames || Map.member n (stAkiSets s)
-          akiCycle = [n | n <- Map.keys (stAkiSets s), cyclic (const asBasedOn) (stAkiSets s) n]
+      let akiKnown n = n `elem` builtinAkiSetNames || Map.member n (stAkiSets s)
        in [ ("", styleKeys ["notes", k], "[notes] の " <> k <> " の文字スタイルがありません: " <> n)
           | -- the character styles of the marks of notes (docs/adr/0177)
             (k, Just n) <- [("mark-style", Just (stNotesMarkStyle s)), ("body-mark-style", stNotesBodyMarkStyle s)],
@@ -764,7 +777,6 @@ styleReferenceChecks owner s =
                | Just n <- [hfCharacterStyle (stHiddenFolio s)],
                  Map.notMember n cs
                ]
-            <> [(n, charKey n "based-on", "文字スタイルの based-on が循環しています: " <> T.intercalate ", " charCycle) | n <- charCycle]
             <> [(n, charKey n "color", "文字スタイル " <> n <> " の color のスウォッチがありません: " <> c) | (n, CharStyleDef {csColor = Just c}) <- Map.toList cs, Map.notMember c (stSwatches s)]
             <> [(n, charKey n "background", "文字スタイル " <> n <> " の background のスウォッチがありません: " <> c) | (n, CharStyleDef {csBackground = Just (Just c)}) <- Map.toList cs, Map.notMember c (stSwatches s)]
             -- the swatches of the underline and the strikethrough (docs/adr/0270)
@@ -773,7 +785,6 @@ styleReferenceChecks owner s =
                  (k, Just (Just DecorationSpec {dsColor = Just c})) <- [("underline", csUnderline d), ("strikethrough", csStrikethrough d)],
                  Map.notMember c (stSwatches s)
                ]
-            <> [("body", paraKey "body" "based-on", "段落スタイル body には based-on を書けません") | Just ParaStyleDef {psBasedOn = Just _} <- [Map.lookup "body" ps]]
             <> [ (n, paraKey n "based-on", "段落スタイル " <> n <> " の based-on がありません: " <> b)
                | (n, ParaStyleDef {psBasedOn = Just b}) <- Map.toList ps,
                  n `notElem` ["body", "code"],
@@ -787,11 +798,6 @@ styleReferenceChecks owner s =
             <> [ (n, paraKey n "initial-style", "段落スタイル " <> n <> " の initial-style の文字スタイルがありません: " <> x)
                | (n, ParaStyleDef {psInitialStyle = Just x}) <- Map.toList ps,
                  Map.notMember x cs
-               ]
-            -- code is not a base of other styles (golem-driver ADR 0017)
-            <> [ (n, paraKey n "based-on", "段落スタイル code は based-on に書けません。コードブロックの段落スタイルです: " <> n)
-               | (n, ParaStyleDef {psBasedOn = Just "code"}) <- Map.toList ps,
-                 n /= "code"
                ]
             -- the swatch of a background (golem-driver ADR 0017)
             <> [(n, paraKey n "background", "段落スタイル " <> n <> " の background のスウォッチがありません: " <> c) | (n, ParaStyleDef {psBackground = Just (Just c)}) <- Map.toList ps, Map.notMember c (stSwatches s)]
@@ -819,7 +825,6 @@ styleReferenceChecks owner s =
                ]
             -- the swatches of [code] and [code.colors] (golem-driver ADR 0023)
             <> [("", ScopeKey "code" : path, "[code] の " <> k <> " のスウォッチがありません: " <> c) | (k, path, c) <- codeSwatches, Map.notMember c (stSwatches s)]
-            <> [(n, paraKey n "based-on", "段落スタイルの based-on が循環しています: " <> T.intercalate ", " paraCycle) | n <- paraCycle]
             -- aki sets: aki-set and based-on name a set, without a cycle (docs/adr ADR 0019)
             <> [ (n, paraKey n "aki-set", "段落スタイル " <> n <> " の aki-set のアキ量のセットがありません: " <> a)
                | (n, ParaStyleDef {psAkiSet = Just a}) <- Map.toList ps,
@@ -829,7 +834,6 @@ styleReferenceChecks owner s =
                | (n, AkiSetDef {asBasedOn = Just b}) <- Map.toList (stAkiSets s),
                  not (akiKnown b)
                ]
-            <> [("", styleKeys ["aki-sets", n, "based-on"], "アキ量のセットの based-on が循環しています: " <> T.intercalate ", " akiCycle) | n <- take 1 akiCycle]
     codeSwatches =
       let c = stCode s
        in [(k, [ScopeKey k], v) | (k, Just v) <- [("line-number-color", cdLineNumberColor c), ("highlight", cdHighlight c), ("added", cdAdded c), ("removed", cdRemoved c)]]
@@ -1062,21 +1066,21 @@ pathChecks s =
 -- | Named fills and the colours of their stops (root ADR 0576).
 gradientChecks :: Style -> [(Text, Text, [Scope], Text)]
 gradientChecks s =
-  [ ("G03006", n, styleKeys ["gradients", n], "グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n)
+  [ ("G03146", n, styleKeys ["gradients", n], "グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> n)
   | n <- Map.keys (stGradients s),
     not (validStyleName n)
   ]
-    <> [ ("G03006", n, styleKeys ["gradients", n, "stops"] <> [ScopeIndex i, ScopeKey "color"], "停止点のスウォッチがありません: " <> name)
+    <> [ ("G03013", n, styleKeys ["gradients", n, "stops"] <> [ScopeIndex i, ScopeKey "color"], "停止点のスウォッチがありません: " <> name)
        | (n, gradient) <- Map.toAscList (stGradients s),
          (i, (_, name)) <- zip [0 ..] (toList (gradientStops gradient)),
          Map.notMember name (stSwatches s)
        ]
-    <> [ ("G03006", n, styleKeys ["paths", n, "fill"], message)
+    <> [ (code, n, styleKeys ["paths", n, "fill"], message)
        | (n, p) <- Map.toAscList (stPaths s),
          Just name <- [pdFillName p],
-         message <-
-           ["グラデーションの名前がありません: " <> name | isNothing (pdGradient p)]
-             <> ["グラデーションで塗るパスはすべての部分パスを Z で閉じます" | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
+         (code, message) <-
+           [("G03013", "グラデーションの名前がありません: " <> name) | isNothing (pdGradient p)]
+             <> [("G03006", "グラデーションで塗るパスはすべての部分パスを Z で閉じます") | Just (Path subs) <- [pdPath p], null subs || not (all subClosed subs)]
        ]
 
 -- | Anchor indices and handles, then the anchor references of rectangular frames (root ADR 0571).
@@ -1148,12 +1152,13 @@ singlePageChecks s
            ]
 
 {- | The errors of the i-th (from 0) regex style of a paragraph style
-(docs/adr ADR 0015): a pattern outside the dialect is G03015, a character
-style that does not exist G03013.
+(docs/adr ADR 0015): a pattern outside the dialect is G03015, a pattern
+over a limit of the matcher G03151 (root ADR 0547), a character style that
+does not exist G03013.
 -}
 regexStyleErrors :: Text -> Style -> Text -> Int -> RegexStyleDef -> [(Text, [Scope], Text)]
 regexStyleErrors owner s para i (RegexStyleDef p st) =
-  [ ( "G03015",
+  [ ( if reKind e == RegexLimit then "G03151" else "G03015",
       at "pattern",
       "正規表現を解釈できません: "
         <> reMessage e
