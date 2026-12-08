@@ -59,7 +59,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **式文脈の呼び出しのキーワード引数（未実装）**：`.gm` の式文脈の関数の呼び出しに `名前=式` の形のキーワード引数を足し、Emet の `pub fn` がコマンドと同じ書き方でキーワード引数を持てるようにする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
-- **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
 - **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
 - **組み込みのコマンドの同梱の Emet での書き換えの決まり（未実装）**：組み込みのコマンドを Emet で書き換えるのは、Golem が `.emet` で書いて同梱する形だけとし、`manifest.toml` に上書きの宣言を足さない。書き換えの前後で変えないものと、同梱の命令の誤りのコードを決めた。個々のコマンドの書き換えは、v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で行う（[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
 
