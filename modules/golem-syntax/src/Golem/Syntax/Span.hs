@@ -12,10 +12,8 @@ module Golem.Syntax.Span
     textSegments,
     charSpans,
     originSpan,
-    joinOrigins,
     verbatimOrigins,
     tokenOrigins,
-    joinTexts,
     sliceOrigins,
     mkSpan,
     spanLength,
@@ -199,17 +197,6 @@ verbatimOrigins sp t
 -- | The span of the one character an escape such as @\\#@ makes: it maps to the whole token.
 tokenOrigins :: SrcSpan -> SrcSpan
 tokenOrigins sp = withOrigins [Segment TokenSegment 1 (plainSpan sp)] sp
-
-{- | The span of two neighbouring texts of the source joined into one: the
-range from the start of the first to the end of the second, with the
-tables of both in a row, each text taken as written ('verbatimOrigins').
--}
-joinTexts :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan
-joinTexts (a, x) (b, y) = joinOrigins (verbatimOrigins a x, x) (verbatimOrigins b y, y) (SrcSpan (spanFile a) (spanStart a) (spanEnd b))
-
--- | The span of two texts joined into one, with the two tables in a row.
-joinOrigins :: (SrcSpan, Text) -> (SrcSpan, Text) -> SrcSpan -> SrcSpan
-joinOrigins (a, x) (b, y) = withOrigins (textSegments a x <> textSegments b y)
 
 {- | The span of the characters @from@ to @to - 1@ of a text cut from it:
 the range of the text, with the part of its table those characters map to.

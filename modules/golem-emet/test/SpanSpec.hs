@@ -30,8 +30,7 @@ escaped =
   let a = verbatimOrigins (mkSpan (FileId 1) 20 21) "a"
       h = tokenOrigins (mkSpan (FileId 1) 21 23)
       b = verbatimOrigins (mkSpan (FileId 1) 23 24) "b"
-      ah = joinOrigins (a, "a") (h, "#") (mkSpan (FileId 1) 20 23)
-   in D.Text (joinOrigins (ah, "a#") (b, "b") (mkSpan (FileId 1) 20 24)) "a#b"
+   in D.Text (withOrigins (concatMap (uncurry textSegments) [(a, "a"), (h, "#"), (b, "b")]) (mkSpan (FileId 1) 20 24)) "a#b"
 
 spanSrc :: Text
 spanSrc =

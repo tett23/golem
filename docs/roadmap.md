@@ -33,7 +33,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **IR と ABI の設計と妥当性の検査**：意味論の IR とプラグインの ABI を設計し、その設計が妥当であることを検査する。どちらも v1.0.0 の後に変えると互換を壊すので、v1.0.0 の前に扱う。検査の方法は、着手するときに ADR で決める。記法、IR、ABI を変えるほかの項目は、この項目の後に扱う。
 - **余白などのブロックの命令が重なったときの AST から IR への変換**：`@blank-line`、`@need-lines`、`@page-lines`、`@page-break`、`@column-break`、`@no-page-break` など、余白や改ページを決めるブロックの命令が、ほかのブロックを挟まずに複数並んだときに、AST をどの IR に変換するかを一般の規則として定める。今は `@blank-line` どうしの足し合わせ、`@blank-line` と改ページの組み合わせ（G04010）など、組み合わせごとに個別に決めているだけで（[docs/adr/0046](adr/0046-blank-line-command.md)、[docs/adr/0030](adr/0030-manual-page-break-control.md)）、決めていない組み合わせの変換は定義されていない。段落スタイルの分割禁止と連動（[ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）は改ページの手での制御と同じ仕組みで組んだ。
 - **パス（未実装）**：閉じていないパスの上に文字を置けるようにする。字ごとの位置と回転を有理数で決める方法を ADR で決める。円と星形の閉じたパスのテキストフレームの見本を目で確かめる受けいれ条件 A1 は、「手で確かめる項目」の「閉じたパスのテキストフレームの見本」に移した（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。
-- **隣り合う地の文を一度に結ぶ（未実装）**：構文木と評価で隣り合う地の文を結ぶ三つの関数（golem-parser の `joinText`、golem-eval の `mergeLocated` と `mergeText`）を、連なりを一度に結ぶ形にする。今は一つずつ結ぶので、一つの長い段落で時間とメモリが段落の長さの二乗に増える。結んだ地の文、範囲、出どころの表は変えない（[root ADR 0617](adr/0617-join-neighbouring-texts-in-one-pass.md)）。
+- **一つの長い段落のレイアウトの二乗**：一つの段落の長さに対して、`golem build` と `golem stats` の時間とメモリが二乗に増える処理を調べ、直す。隣り合う地の文を一度に結ぶようにした後も、1024 文字の行を n 行並べた一つの段落で、n=25、50、100 の `golem build` は 2.81s、11.2s、46.0s かかり、最大常駐メモリは 1.27GB、3.46GB、9.9GB に増えた。同じ文字数を 100 の段落に分けると、0.54s、755MB で終わった。二つのコマンドが共有するレイアウトの経路にあると見ているが、位置は特定していない。位置を特定してから ADR で直し方を決め、長い段落の時間とメモリを CI の予算にするかも、そのときに決める（[root ADR 0617](adr/0617-join-neighbouring-texts-in-one-pass.md) の「結合のほかの二乗」と「トレードオフ」）。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。Emet ですでに動いている処理を、プラグインのために Rust などで書き直す手間を省くためである。重すぎると分かったら v1.x に移す。着手するときに ADR を作る。
   - 変換には LLVM を使わず、関数型の言語に特化した LLVM のようなコンパイラの基盤を自作する。Emet の関数が純粋関数であることを前提にした最適化をするためである。そのほかの部分は LLVM の手法に倣う。
 
@@ -61,7 +61,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
 - **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
-- **組み込みのコマンドの同梱の Emet での書き換えの決まり（未実装）**：組み込みのコマンドを Emet で書き換えるのは、Golem が `.emet` で書いて同梱する形だけとし、`manifest.toml` に上書きの宣言を足さない。書き換えの前後で変えないものと、同梱の命令の誤りのコードを決めた。個々のコマンドの書き換えは、v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で行う（[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
 
 ### フォント、PDF、EPUB の出力
 
@@ -248,6 +247,7 @@ v3 の GUI は、次の原則に従って作る。
 - **顔文字、AA、絵文字の短縮名の見本**：[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md) の A1（`extensions/` の `kaomoji`、`aa`、`emoji` を使う横組みと縦組みの見本を PDF と HTML に組み、顔文字が途中で分かれず一つの書体で組まれていること、縦組みで顔文字が横に倒れていること、AA が折り返されずに置く場所に収まっていること、短縮名が絵文字になっていることを目で確かめる）が残っている。見本はまだ無いので、確かめるときに作る。
 - **PDF/X-4 の判定の決定に合わせた出力の Acrobat での確かめ**：[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md) の A1（[acrobat-x4-probes/](golem-pdf/research/acrobat-x4-probes/) の x4-ss4、x4-georgia、x4-tag に当たる三つの出力を、名前キーの CFF を CID キーに直し、幅をちょうどの値で書くようにした後の Golem で組み直し、Acrobat の「PDF/X-4 への準拠を確認」にかけて、どれもエラーが 0 件であることを確かめる）が残っている。x4-georgia と x4-tag の PDF はリポジトリに無いので、組み直した入力（プロジェクトとフォント）も記録に書く。結果は `docs/audits/` に記録する。この確かめを終えるまで、ADR は `accepted-pending` のままにする。
 - **ICC の登録簿の参照名の確かめ**：台帳の `icc-registry-names.tsv` の参照名（`JC200103`、`FOGRA39`、`CGATS TR 001`）が登録簿にあることを、メンテナーがブラウザで登録簿のページ（https://registry.color.org/cmyk-registry/）を見て確かめ、日付を表と `docs/audits/` に書く。ICC の利用規約が自動の道具での取得を禁じているので、エージェントは確かめない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md) の A1）。
+- **組み込みのコマンドを同梱の Emet に書き換える最初のプルリクエスト**：[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md) の A1（v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で最初にコマンドを書き換えるプルリクエストで、I1 の比較のテストが、書き換えの前のコミットで作った期待の値と一致することを確かめる）が残っている。期待の値は、golem-driver のテスト `BundledGoldenSpec` の golden（`test/golden/adr-0611-i1-*.txt`）で、`examples/driver/bundled/` と `modules/golem-driver/test/fixtures/bundled-diagnostics/` から作った。
 
 ## 未決事項
 

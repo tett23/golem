@@ -615,7 +615,7 @@ evaluateWith warnings dispatch commandCall limit hs globals files at key entry =
                 outcome <- dispatch remaining name (map toHostValue vs)
                 pure $ case outcome of
                   Just (_, cost) | cost > remaining -> Step (Fail (overLimit k)) k (limit + 1 - steps) 0
-                  Just (_, cost) | cost < 0 -> Step (Fail (diagnostic "E06104" Error at "同梱の命令が不正な評価の手数を返しました")) k 1 0
+                  Just (_, cost) | cost < 0 -> Step (Fail (diagnostic "E06133" Error at ("同梱の命令のハンドラが負の評価の手数を返しました（" <> name <> "）。Golem の誤りです。この入力を添えて報告してください"))) k 1 0
                   Just (Right value, cost) -> Step (Ret (fromHostValue value)) k (1 + cost) 0
                   Just (Left d, cost) -> Step (Fail d) k (1 + cost) 0
                   Nothing -> Step (Fail (diagnostic "E05109" Error at ("この段階では使えない組み込み命令の要求です: " <> name))) k 1 0

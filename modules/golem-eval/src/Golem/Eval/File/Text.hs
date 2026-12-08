@@ -8,6 +8,7 @@ module Golem.Eval.File.Text
     kernDiagnostics,
     writtenFontBoundaries,
     joinSoftBreaks,
+    mergeLocated,
     isSoftBreak,
     isHardBreak,
     normalizeBlock,
@@ -35,6 +36,7 @@ headings, lists, table cells, code, figures and notes, whatever the
 target. One for each string, naming its first such character; the lines
 of a code block are one string at the block.
 -}
+
 {- | G02349 at each picture drawn with characters without a reading (root
 ADR 0602): its alternative text is empty. Also inside lists, definitions
 and frames.
@@ -276,11 +278,24 @@ isHardBreak :: A.Located A.Inline -> Bool
 isHardBreak (A.Located _ A.HardBreak) = True
 isHardBreak _ = False
 
+{- | Each run of neighbouring texts joined into one at once (root ADR 0617):
+the texts in a row, the range from the start of the first to the end of
+the last, and the tables of the texts, each taken as written
+('verbatimOrigins'), in a row (root ADR 0609).
+-}
 mergeLocated :: [A.Located A.Inline] -> [A.Located A.Inline]
-mergeLocated (A.Located a (A.Text x) : A.Located b (A.Text y) : rest) =
-  mergeLocated (A.Located (joinTexts (a, x) (b, y)) (A.Text (x <> y)) : rest)
-mergeLocated (x : rest) = x : mergeLocated rest
-mergeLocated [] = []
+mergeLocated = \case
+  A.Located a (A.Text x) : rest@(A.Located _ (A.Text _) : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | A.Located b (A.Text y) <- run]
+        sp = withOrigins (concatMap (\(s, t) -> textSegments (verbatimOrigins s t) t) pieces) (SrcSpan (spanFile a) (spanStart a) (spanEnd (fst (last pieces))))
+     in A.Located sp (A.Text (T.concat (map snd pieces))) : mergeLocated after
+  x : rest -> x : mergeLocated rest
+  [] -> []
+  where
+    isText = \case
+      A.Located _ (A.Text _) -> True
+      _ -> False
 
 -- | The newlines inside an inline (its slots and arguments) are dropped.
 nestedInline :: A.Located A.Inline -> A.Located A.Inline
