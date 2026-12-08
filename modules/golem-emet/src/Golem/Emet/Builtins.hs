@@ -35,7 +35,8 @@ builtinSources =
     ("File", "<builtin>/File.emet", "pub read :: String -> String\n"),
     ("Inline", "<builtin>/Inline.emet", inlineSource),
     ("Block", "<builtin>/Block.emet", blockSource),
-    ("Layout", "<builtin>/Layout.emet", layoutSource)
+    ("Layout", "<builtin>/Layout.emet", layoutSource),
+    ("Symbol", "<builtin>/Symbol.emet", "pub name :: Symbol -> String\n")
   ]
 
 {- | The constructors of the built-in modules that no module may use: the
@@ -214,6 +215,12 @@ inlineSource =
       "",
       "pub at :: Span -> Inline -> Inline",
       "",
+      "pub inherit :: Inline -> Inline -> Inline",
+      "",
+      "pub data Arg = Word String | Keyword String String",
+      "",
+      "pub call :: Span -> String -> List Arg -> <command> List Inline",
+      "",
       "pub text :: String -> List Inline",
       "text s = [Text s]",
       "",
@@ -236,9 +243,11 @@ inlineSource =
       "",
       "pub unknownEmojiShortcode :: String -> List Inline",
       "",
-      "pub malformedNumberSugar :: String -> List Inline",
+      "pub unknownEmojiShortcodeAt :: Span -> String -> List Inline",
       "",
-      "pub malformedRubySugar :: String -> List Inline",
+      "pub malformedNumberSugar :: Span -> String -> List Inline",
+      "",
+      "pub malformedRubySugar :: Span -> String -> List Inline",
       "",
       "pub unknownKunojiArgument :: String -> List Inline",
       "",
@@ -336,6 +345,8 @@ blockSource =
       "pub spanOf :: Block -> Inline.Span",
       "",
       "pub at :: Inline.Span -> Block -> Block",
+      "",
+      "pub inherit :: Block -> Block -> Block",
       "",
       "pub paragraph :: Inlines -> Blocks",
       "paragraph xs = [Paragraph Nothing xs]",

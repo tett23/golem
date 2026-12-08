@@ -11576,7 +11576,8 @@ lookupReading w = List.at 0 (List.select (String.startsWith w) (String.lines (Fi
 
 要求の書き方と検査の規則は次のとおりである。
 
-- 利用者の Emet で公開される要求の種類は `file "パス"` である。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
+- 利用者の Emet で公開される要求の種類は `file "パス"` と `command` の二つである。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
+- `command` は、フィルタからインラインのコマンドを呼ぶ `Inline.call` の要求である（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」）。ハンドラはフィルタを当てるときにだけ golem-driver が渡す。`command` を要求してよいのは `pub filter` の関数と種類の語の無い関数だけで、`pub inline`、`pub block`、`pub fn` の関数の型が `command` を持つときは、シグネチャのその要求の位置に E05110 を出す。`command` は `[functions.requires]` に書かず、E05104 の対象にしない。
 - 列を書かない矢印は要求を持たない。列の最後に `|e` を書くと開いた列になり、変数だけの列は `e String` と書く。列は集合として扱う。
 - 本体の要求は本体の中の呼び出しの要求を合わせたもので、シグネチャの本体の矢印（等式の引数の数が n なら n 個目の矢印）の列に含まれなければならない。部分適用は要求を持たない。
 - 要求を持つ関数も引数として渡せる。`List.map` などの組み込みの高階の関数は、渡された関数の要求をそのまま自分の要求にする。
@@ -11607,7 +11608,7 @@ file = ["data/words.tsv", "data/terms.tsv"]
 - golem-driver は、関数を呼ぶかどうかによらず、プロジェクトを読み込む時点で `file` のファイルをすべて一度だけ読み、評価のあいだはその値を返す。先頭の BOM は読み飛ばし、CRLF は LF として読む。
 - ないファイルは G03102、ルートの外のパスは G03003、大文字と小文字だけが違うパスは G03004、UTF-8 でないファイルは E05103、64 MiB を超えるファイルは E05105 とする。G03102、G03003、G03004 は、`file` の配列のその要素の始まりに出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - LSP は `file` のファイルを `@table` の表のファイルと同じ仕組みで監視し、変われば評価し直す。
-- golem-driver は、`.gm` の `@import` と `[[filters]]` から `import` でたどれるすべての `.emet` のシグネチャの要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
+- golem-driver は、`.gm` の `@import` と `[[filters]]` から `import` でたどれるすべての `.emet` のシグネチャの `file` の要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
 
 ### .gm から関数を使う
 
@@ -11815,6 +11816,47 @@ Emet の評価器は、コンストラクタを当てて作った `Inline` と `
 作り直したときは、構成の位置は次のフィルタのものになる。
 次のフィルタがプラグインのときは、ホストは借りた位置を持つノードを、ファイルの先頭の範囲で渡す。
 
+##### 隠れた欄を受け継ぐ `inherit`
+
+`Block.inherit :: Block -> Block -> Block` と `Inline.inherit :: Inline -> Inline -> Inline` は、作り直したノードに元のノードの隠れた欄を付ける（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`inherit old new` は、次の順に判定する。
+
+1. `old` が原稿の位置を持たないとき（フィルタが作ったノードと、借りた位置だけを持つノード）は、`new` をそのまま返し、diagnostic を出さない。
+2. `old` と `new` のコンストラクタが違うときは、G02353（エラー）を `old` の位置に出し、`new` をそのまま返す。ラベルが別の種類のノードに移ると、参照の先の意味が変わるためである。
+3. それ以外のときは、`new` の欄に、`old` の隠れた欄のすべて（原稿の位置、ラベル、言語、注の番号、図版のアウトラインと配置、表スタイルの名前）を付けて返す。
+
+地の文どうしの `Inline.inherit` は、二つの文字列が等しいときは `old` の出どころの表を保つ。
+文字列が違うときは、`new` の文字列の全体を `old` の原稿の位置に写す一つのノードの区間にする。
+
+##### 記号の名前 `Symbol.name`
+
+組み込みのモジュール `Symbol` の `Symbol.name :: Symbol -> String` は、記号を意味論 IR に保存するときの名前の文字列を返す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`==` が認める型は変わらず、記号は `Symbol.name` の文字列で比べる。
+
+##### フィルタからのコマンドの呼び出し `Inline.call`
+
+`Inline.call :: Span -> String -> List Inline.Arg -> <command> List Inline` は、フィルタを当てているファイルの評価の文脈で、インラインのコマンドをその場で呼び、結果のインラインの一覧を返す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`Inline.Arg` は、語の位置引数 `Inline.Word String` と、語のキーワード引数 `Inline.Keyword String String` の二つのコンストラクタを持つ。
+語は、`.gm` の原稿の引数の語と同じく読む。
+名前解決は原稿の中の呼び出しと同じで、`@import` の関数とプラグインによる上書きも当たる。
+結果は意味論 IR のインラインなので、フィルタは結果を調べられる。
+
+`Inline.call` は要求 `command` を持ち、そのハンドラはフィルタを当てるときにだけドライバが渡す。
+ハンドラの無い文脈で呼んだときは E05109 とする。
+`pub inline`、`pub block`、`pub fn` の関数の型が要求 `command` を持つときは E05110 とする（「[関数の要求](#関数の要求)」）。
+
+`Inline.call sp name args` の評価は、次のとおりである。
+
+- 評価の前に、原稿の呼び出しと同じ検査（ブロックのコマンドの名前、知らない名前、引数の数）をこの一つの呼び出しに行う。誤りは原稿の中と同じコードの diagnostic として `sp` に出し、誤りがあればコマンドを評価せずに空の一覧を返す。
+- 見出しの外の呼び出しとして、フィルタの前に確定した評価の状態から評価する。同じフィルタの前の呼び出しが足した名前の使用の記録は、加えた状態から始める。
+- 呼び出しの後の状態のうち、名前の使用の記録（`stRefs`、`stNsRefs`、`stListedRefs`）の変化は残す。使われていない取り込みの検査（G05003）は、フィルタの後の使用の記録で行うので、`Inline.call` で上書きの関数を使った取り込みは使われたと数える。
+- 呼び出しが足した diagnostic は、呼び出しの diagnostic として、フィルタの diagnostic の並びに呼んだ順に入る。原稿の中の呼び出しなら呼び出しの範囲に出る diagnostic は `sp` に出す。呼ばれた Emet の関数の実行時の誤りのように `.emet` の位置に出る diagnostic は、主の位置をそのままにし、副の位置に `sp` を「Inline.call の呼び出し」という説明とともに一つ足す。
+- `sp` が空の Span のときは、`sp` の代わりに `Inline.call` を呼んだ式の `.emet` の範囲を使う。
+- 手数の欄は呼び出しのあいだだけのもので、呼んだ関数が Emet の関数のときの手数はフィルタの手数に足し、フィルタの上限で止める。
+- 呼び出しがほかの状態の欄（注の番号と本体、注の参照、図版の画像、図形の表など）を変えたとき、または結果が注を含むときは、変化とその呼び出しの diagnostic を捨て、G02354（エラー）を `sp` に一つ出し、空の一覧を返す。これらの欄は、フィルタの前に確定したものとして後の段が読む。
+
+`Inline.call` を使うフィルタは、wasm のプラグインとしてはそのまま配れない。
+
 ##### Emet の実行の誤りの位置
 
 手数の上限（E04100）、末尾でない呼び出しの深さの上限（E04101）、`where` の束縛の循環（E04102）は、主の位置を、上限を超えたとき（E04102 では循環を見つけたとき）のスタックで位置を持つ最も内側の段の式の `.emet` の範囲にする（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
@@ -11841,7 +11883,7 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - 手数の上限は `1 億 + 10000 × フィルタを当てる .gm のバイト数` である。
 - 返した文書は `Golem.Doc.Validate` で検査し、違反は E06104 とする。E06104 は誤りのノードごとに一つ、そのノードの位置（「フィルタが作ったノードの位置」の規則で決めた位置）に出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - フィルタを当てた後の名前の検査（G02017、G02018、G02021、G02039）は、名前を使ったノードごとに一つの diagnostic を、そのノードの位置に出す。段落スタイルと表のスタイルの検査（G02047、G02288、G02318）は、ブロックの範囲に出す。
-- フィルタの関数が警告を出す組み込み（G02348、G02350、G02351）を呼んだときは、その警告をファイルの先頭に報告する（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+- フィルタの関数が警告を出す組み込み（`Inline.unknownEmojiShortcodeAt` の G02348、`Inline.malformedNumberSugar` の G02350、`Inline.malformedRubySugar` の G02351）を呼んだときは、その警告を、渡された `Span` の範囲に出す。空の Span のときは、組み込みを呼んだ式の `.emet` の範囲に出す（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)、[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 #### 評価の段階
 
@@ -12076,22 +12118,27 @@ gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
 リポジトリの `extensions/` は、糖衣構文を足す三つの Emet のフィルタを見本として配る（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 本体の文法に無い記法（数の糖衣構文など）は、利用者がフィルタで足す。
 利用者は、使うファイルをプロジェクトの `functions/` に写し、`manifest.toml` の `[[filters]]` に `function` と `filter` を書く。
-三つのファイルは、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
+`ruby-sugar.emet` と `emoji-sugar.emet` は、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
+`number-sugar.emet` は、`Inline.call` で `number-text` を呼ぶので、要求 `command` を持つ（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 | ファイル | フィルタ | 書き換え | 書き換えずに残すものと警告 |
 | --- | --- | --- | --- |
-| `number-sugar.emet` | `number-sugar` | `##N##` を `[number-text N]` と、`##N:S##` を `[number-text N style=S]` と同じ数のノードにする。`N` は `0` か `1` から `9` で始まる ASCII の数字の並びで、`.` と一文字以上の数字を一回だけ続けて小数にできる。`S` は `kanji`、`kanji-digits`、`tcy` のどれか | `##` の直後に ASCII の数字が続くのに形が合わないもの、ほかの表記名、IR の数の範囲を超えるもの（G02350） |
+| `number-sugar.emet` | `number-sugar` | `##N##` を `Inline.call sp "number-text" [Inline.Word N]` の結果に、`##N:S##` を `Inline.call sp "number-text" [Inline.Word N, Inline.Keyword "style" S]` の結果に置き換える。`sp` は記法の範囲である。`N` は `0` か `1` から `9` で始まる ASCII の数字の並びで、`.` と一文字以上の数字を一回だけ続けて小数にできる。`S` は英小文字で始まり、英小文字、数字、`-` が続く名前である。知らない表記名（G02019）と範囲を超える数（G02091）の検査は、呼び出した `number-text` がする | `##` の直後に ASCII の数字が続くのに、`N` か `S` の形が合わないもの（G02350） |
 | `ruby-sugar.emet` | `ruby-sugar` | `親文字((よみ))` を、親文字と読みのルビにする。親文字は `((` の直前に続く漢字（Unicode の Han の文字と、`々`、`〆`、`ヶ`）の連なりのうち最も長いもの | 直前に漢字が無いもの、読みが空のもの（G02351）。閉じの `))` の無い `((` は、警告なしでそのまま残す |
-| `emoji-sugar.emet` | `emoji-sugar` | `:名前:` を `emoji` と同じく絵文字にする。`emoji.emet` を取り込み、表 `emoji-names.emet` を共有する | 表に無い名前（G02348） |
+| `emoji-sugar.emet` | `emoji-sugar` | `:名前:` を `emoji` と同じく絵文字にする。`emoji.emet` を取り込み、その `emojiOf` で表 `emoji-names.emet` を引く | 表に無い名前（G02348） |
 
-三つのフィルタは、段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンクの本文、言語の範囲の中の文字列を書き換える。
-文字スタイル（`[code: …]` を含む）、ルビ、縦中横、`Unit`、`TextArt`、コードブロック、リンクの宛先は書き換えない。
-Emet は `Symbol` を比べられないので、フィルタは `[code: …]` とほかの文字スタイルを見分けられず、文字スタイルの中に入らない。
+三つのフィルタは、段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンクの本文、言語の範囲、文字スタイルの中の文字列を書き換える。
+ただし、`Symbol.name` が `code` を返す文字スタイル（`[code: …]` と `[style code: …]`）の中は書き換えない。
+ルビ、縦中横、`Unit`、`TextArt`、コードブロック、リンクの宛先も書き換えない。
 一つの記法は一つの文字列の中で閉じていなければならず、記法の途中に命令があれば書き換えない。
 
 フィルタは、書き換えた文字列を含むブロックだけを作り直し、ほかのブロックは受け取ったまま返す。
-作り直したブロックは、ラベルと原稿の位置を持たず、位置は「[フィルタが作ったノードの位置](#フィルタが作ったノードの位置)」の規則で決まる。
-`number-sugar` が作る数のノードは `number-text` の命令を通らないので、`number-text` を上書きしたプラグインと関数は当たらない。
+作り直したブロックと注は、`Block.inherit` と `Inline.inherit` で元のノードの隠れた欄（原稿の位置、ラベル、言語、注の番号、表スタイルの名前など）を受け継ぐ。
+そのため、ラベルを付けた見出しの中の記法を書き換えても、そのラベルへの参照は元の見出しを指す。
+書き換えで作るノードには、`Inline.spanOf` で求めた記法の範囲を `Inline.at` で付ける。
+警告（G02348、G02350、G02351）も、その記法を書いた範囲に出る。
+`number-sugar` の数は名前解決を通るので、`number-text` を上書きした `@import` の関数とプラグインが当たる。
+`Inline.call` の評価のしかた、捨てる状態、G02354 は、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」の節にある。
 フィルタの記法は、`golem fmt` と LSP の補完、色分け、整形の対象ではない。
 
 ## プラグイン
@@ -12652,7 +12699,7 @@ data = { terms = "data/terms.tsv" }
 - 十進で有限に書ける有理数は、整数の部分を `style` の表記で、小数点を「・」で、小数の部分を一字ずつの漢数字で書く（`三・一四`）。ほかの有理数と `form=fraction` は、「（分母）分の（分子）」と書く（`三分の二`）。値が整数の有理数は、整数として書く。
 - `tcy` は、IR の数のノード（`number-style` は 2）を返す。整数でない数の `tcy` は、横組みでも誤りにする。
 - 横組みでは、`style` によらず、整数を表記のない数のノードで返し、有理数を算用数字の `3.14`、`-0.125`、`2/3` で書く。
-- 上書きで変わるのは、原稿の `[number-text ...]` だけである。ページ番号、リストの番号、見出しの番号は、レイアウトが数のノードから組むので、プラグインを通らない。
+- 上書きで変わるのは、原稿の `[number-text ...]` と、`extensions/number-sugar.emet` のフィルタが `Inline.call` で呼ぶ `number-text` だけである（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。ページ番号、リストの番号、見出しの番号は、レイアウトが数のノードから組むので、プラグインを通らない。
 
 誤りは、プラグインのコード `kansuji/arity`、`kansuji/not-number`、`kansuji/style`、`kansuji/form`、`kansuji/key`、`kansuji/tcy-not-integer`、`kansuji/slot` で、呼び出しの位置に出す。
 誤りのときの出力は、空のインラインの列である。

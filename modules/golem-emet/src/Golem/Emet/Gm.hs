@@ -277,16 +277,23 @@ document, E06104 at each node in error, and a figure it did not get is
 refused, as its image is not read. The limits and the cycles of the
 evaluation point into the .emet, with the value of @filter@ as the
 caller. The warnings of the builtins the filter called (G02348, G02350,
-G02351) come with the document, at the top of the file (root ADR 0603).
+G02351) come with the document, at the ranges the filter gives them (root
+ADR 0608), and so do the diagnostics of the inline commands it called
+with @Inline.call@, through the handler given, in the order of the calls;
+the inlines of a call come in as nodes of the source at their ranges.
 -}
-filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Maybe SrcSpan -> Int -> Document -> Either [Diagnostic] (Document, [Diagnostic]))
+filterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Maybe SrcSpan -> Int -> CommandHandler -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler))
 filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExports p), exKind e == KindFilter, exName e == name] of
-  e : _ -> Just $ \site bytes doc ->
+  e : _ -> Just $ \site bytes commands0 doc ->
     let top = mkSpan (docFile doc) 0 0
         caller = fromMaybe top site
-        (arg, carried) = runEnc (encodeBlocks (docBlocks doc))
-        hs' = (withNodes carried hs) {handleCaller = Just caller}
-        (result, _, warnings) = callFunctionWarned (filterFuel bytes) hs' p top path (exFunction e) [arg]
+        (arg, carried0) = runEnc (encodeBlocks (docBlocks doc))
+        hs' = (withNodes carried0 hs) {handleCaller = Just caller}
+        call remaining sp command args (h, c) =
+          let CommandCall out ds cost next = chCall h remaining sp command args
+              (r, c') = runEncWith c (encodeInlines out)
+           in (r, ds, cost, (next, c'))
+        (result, _, warnings, (commands, carried)) = callFunctionFiltered (filterFuel bytes) hs' p top path (exFunction e) [arg] (Calls (commands0, carried0) call)
      in case result of
           Left d -> Left [d]
           Right r -> case decodeFilterBlocks carried top caller r of
@@ -299,7 +306,7 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
                in case [(bsp, "フィルタが作った図版です") | bsp <- newFigures]
                     <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc'
                     <> map (top,) (pathErrors (pathNumbers (docBlocks doc)) out) of
-                    [] -> Right (doc', warnings)
+                    [] -> Right (doc', warnings, commands)
                     errs -> Left [invalid at e why | (at, why) <- errs]
   [] -> Nothing
 

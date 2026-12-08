@@ -34,6 +34,9 @@ module Golem.Eval.Functions
     instantiateArgType,
     instantiateBoundType,
     solveArgConstraints,
+    CommandArg (..),
+    CommandHandler (..),
+    CommandCall (..),
   )
 where
 
@@ -49,6 +52,36 @@ import Golem.Doc.Drawing (DeclaredDrawing)
 import Golem.Doc.IR (Block, Inline)
 import Golem.Eval.Value
 import Golem.Syntax
+
+{- | An argument of an inline command a filter calls with @Inline.call@
+(root ADR 0608): a positional word, or a keyword and its word, each read
+as a word of the arguments of a .gm.
+-}
+data CommandArg = CommandWord !Text | CommandKeyword !Text !Text
+  deriving stock (Eq, Show)
+
+{- | The handler of the requirement @command@ (root ADR 0608), which the
+evaluation of a file gives the filters of that file: the names whose use
+the calls so far recorded (@stRefs@, @stNsRefs@ and @stListedRefs@ of the
+state), and the call of one inline command, given the steps the filter
+has left, the range to report at, the name and the arguments.
+-}
+data CommandHandler = CommandHandler
+  { chRefs :: !(Set Text),
+    chNsRefs :: !(Map Text (Set Text)),
+    chListedRefs :: !(Set Text),
+    chCall :: Int64 -> SrcSpan -> Text -> [CommandArg] -> CommandCall
+  }
+
+{- | What one call of 'chCall' gives: the inlines, the diagnostics of the
+call in order, the steps it took and the handler for the calls after it.
+-}
+data CommandCall = CommandCall
+  { ccInlines :: ![Inline],
+    ccDiagnostics :: ![Diagnostic],
+    ccSteps :: !Int64,
+    ccNext :: CommandHandler
+  }
 
 -- | A keyword argument of a command: its name in .gm, its type and the value when it is left out.
 data KeywordParam = KeywordParam

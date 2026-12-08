@@ -60,7 +60,7 @@ All of them are under the [MIT License](../LICENSE).
 
 | File | What it does | Example in a manuscript | What it leaves as written, with a warning |
 | --- | --- | --- | --- |
-| `number-sugar.emet` | `number-sugar`. `##N##` becomes the same number as `[number-text N]`, and `##N:S##` as `[number-text N style=S]`. `S` is `kanji`, `kanji-digits` or `tcy` | `令和##6##年` | A form that does not fit although `##` is followed by a digit, another style name, a number out of range (G02350) |
+| `number-sugar.emet` | `number-sugar`. `##N##` becomes a call of `[number-text N]`, and `##N:S##` a call of `[number-text N style=S]`. `S` is a name that starts with a lowercase letter, followed by lowercase letters, digits and `-`. An unknown style name (G02019) and a number out of range (G02091) are errors of `number-text` | `令和##6##年` | A form of the number or the style name that does not fit although `##` is followed by a digit (G02350) |
 | `ruby-sugar.emet` | `ruby-sugar`. `base((reading))` becomes a ruby. The base is the longest run of kanji just before `((` | `東京((とうきょう))` | No kanji just before, or an empty reading (G02351) |
 | `emoji-sugar.emet` | `emoji-sugar`. `:name:` in plain text becomes an emoji, as with `emoji`. It uses `emoji.emet` and `emoji-names.emet` | `完成しました :tada:` | A name the table does not have (G02348) |
 
@@ -177,12 +177,15 @@ files = ["chapters/01.gm"]
 
 The filters have these limits.
 
-- They rewrite only plain text. They do not rewrite inside character styles (including `[code: …]`), rubies, tate-chu-yoko or code blocks. They skip character styles because Emet cannot compare the names of character styles, so a filter cannot tell `[code: …]` from other character styles.
+- They rewrite plain text, including plain text inside character styles. However, they do not rewrite inside `[code: …]` and `[style code: …]`, rubies, tate-chu-yoko or code blocks.
 - A notation must be closed within one string. A notation with a command in the middle is not rewritten.
 - A notation cannot use the characters that the parser reads first (`[`, `]`, `@`, `%`, `\` and so on).
 - `golem fmt` and the LSP do not know the notations of the filters.
-- A paragraph or heading that a filter rewrites has no label and no position in the manuscript. A warning is at the top of the file the filter applies to.
-- A number that `number-sugar` makes does not go through the `[number-text]` command, so a plugin or function that overrides `number-text` does not apply to it.
+- `number-sugar` calls `number-text` with `Inline.call`, so it has the Emet requirement `command` and cannot be shipped as a wasm plugin as it is.
+
+A paragraph, heading or note that a filter rewrites keeps the label and the position in the manuscript of the original node, so a reference to the label still points at the original node.
+A warning or an error is at the range where the notation is written.
+A number of `number-sugar` goes through name resolution like the `[number-text]` command, so a plugin or an `@import` function that overrides `number-text` applies to it.
 
 By the terms of the [MIT License](../LICENSE), attach the copyright notice and the permission notice ([`LICENSE`](../LICENSE)) to the files you copy.
 The sources of the manuals (`manual/`) are under CC0 1.0, but the functions here are programs that run in the projects they are copied into, so they are treated as code.

@@ -1055,12 +1055,12 @@ functionTableOf hs project roots lf =
 bytes for their limit of steps. None after an error of the .emet.
 -}
 functionFilterOf :: Handlers -> Project -> Maybe Program -> FunctionFilter
-functionFilterOf hs project program emet name site _path doc = do
+functionFilterOf hs project program emet name site _path commands doc = do
   p <- program
   rel <- either (const Nothing) Just (normalizeRelative emet)
   f <- filterOf hs p rel name
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
-  pure (f site bytes doc)
+  pure (f site bytes commands doc)
 
 {- | G03001 for a filter of [[filters]] its .emet does not have
 (docs/adr/0162), at the value filter of the item (root ADR 0609).

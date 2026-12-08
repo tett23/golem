@@ -1,6 +1,6 @@
 # ADR 0608: 見本の糖衣構文のフィルタを、糖衣構文を外した ADR に合わせる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
