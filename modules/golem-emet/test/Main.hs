@@ -1,5 +1,6 @@
 module Main (main) where
 
+import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
 import Data.Ratio ((%))
 import Data.Text (Text)
@@ -101,6 +102,7 @@ tests =
           Left _ -> pure ()
           Right nodes -> assertFailure (show nodes),
       languageTests,
+      aliasCycleTests,
       requirementTests,
       settingTests,
       spanTests,

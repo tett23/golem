@@ -610,23 +610,58 @@ collectTypes cx decls =
           <> [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " は組み込みの型と重なります") | (n, (l, _, _)) <- entries, Map.member n builtinTypes || Map.member n namedTypes]
           <> [diagnostic "E02104" Error (spanOf cx l) ("型 " <> n <> " は組み込みのモジュールの名前と重なります") | (n, (l, _, _)) <- entries, n `elem` reservedModuleNames, not (Map.member n builtinTypes), not ("<builtin>/" `T.isPrefixOf` T.pack (cxPath cx))]
       base = Map.fromList [(n, td) | (n, (_, td, _)) <- reverse entries]
-      -- aliases resolved in order, each against the others (a cycle is E02101)
+      -- aliases resolved in order, each against the others; an alias of a cycle
+      -- is not expanded (root ADR 0627), and seen stops the aliases of a name
+      -- written twice, which are not in the graph
       resolveAlias seen n = case Map.lookup n aliasBodies of
         Nothing -> Right Nothing
-        Just (l, vs, t)
-          | Set.member n seen -> Left (diagnostic "E02101" Error (spanOf cx l) ("型の別名 " <> n <> " が循環しています"))
+        Just (vs, t)
+          | Set.member n seen -> Right Nothing
           | otherwise -> do
-              let others = Map.mapWithKey (\k td -> if Map.member k aliasBodies && k /= n then td {tdAlias = fromRight Nothing (resolveAlias (Set.insert n seen) k)} else td) base
+              let others = Map.mapWithKey (\k td -> if Map.member k aliasBodies && k /= n && not (Set.member k cyclic) then td {tdAlias = fromRight Nothing (resolveAlias (Set.insert n seen) k)} else td) base
                   tcx = withOwn cx (ModInfo (cxPath cx) others Map.empty Map.empty [])
               noRowVars cx t
               Just <$> typeOf tcx (Map.fromList (zip vs [TG i | i <- [0 ..]])) t
-      aliasBodies = Map.fromList [(n, (l, tdParams td, t)) | (n, (l, td, Just t)) <- entries]
-      resolved = Map.mapWithKey (\n td -> (td, resolveAlias Set.empty n)) base
+      aliasBodies = Map.fromList [(n, (tdParams td, t)) | (n, (_, td, Just t)) <- entries]
+      -- the graph of the references among the aliases, without the names written twice (root ADR 0627)
+      twice = Set.fromList (map fst (duplicates [(n, l) | (n, (l, _, _)) <- entries]))
+      graph = [(n, l, nub [r | r <- aliasRefs t, Map.member r aliasBodies, not (Set.member r twice)]) | (n, (l, _, Just t)) <- entries, not (Set.member n twice)]
+      cycles = [(n, l, p) | (n, l, _) <- graph, Just p <- [aliasCycle (Map.fromList [(k, rs) | (k, _, rs) <- graph]) n]]
+      cyclic = Set.fromList [n | (n, _, _) <- cycles]
+      cycleDiags = [diagnostic "E02116" Error (spanOf cx l) ("型の別名 " <> n <> " が循環しています（" <> T.intercalate " → " p <> "）") | (n, l, p) <- cycles]
+      resolved = Map.mapWithKey (\n td -> (td, (if Set.member n cyclic then (Nothing <$) else id) (resolveAlias Set.empty n))) base
       aliasDiags = nub [d | (_, Left d) <- Map.elems resolved]
       types = Map.map (\(td, r) -> td {tdAlias = fromRight Nothing r}) resolved
-   in (dupDiags <> aliasDiags, types)
+   in (dupDiags <> cycleDiags <> aliasDiags, types)
   where
     key n = T.pack (cxPath cx) <> "#" <> n
+
+-- | The unqualified names of types a written type refers to, in the order they are written (root ADR 0627).
+aliasRefs :: TypeE -> [Name]
+aliasRefs = \case
+  TCon _ (QName Nothing n) args -> n : concatMap aliasRefs args
+  TCon _ _ args -> concatMap aliasRefs args
+  TVar _ _ -> []
+  TFun a _ b -> aliasRefs a <> aliasRefs b
+  TTuple _ ts -> concatMap aliasRefs ts
+  TNamed _ _ inner _ -> aliasRefs inner
+
+{- | The path of references from an alias back to itself that passes no
+alias twice, the shortest, and of those the first found breadth first with
+the references in the order they are written (root ADR 0627); Nothing when
+the alias is in no cycle.
+-}
+aliasCycle :: Map Name [Name] -> Name -> Maybe [Name]
+aliasCycle refs start = go [[start]] (Set.singleton start)
+  where
+    next n = Map.findWithDefault [] n refs
+    go [] _ = Nothing
+    go ([] : rest) seen = go rest seen
+    go (p@(cur : _) : rest) seen
+      | start `elem` next cur = Just (reverse (start : p))
+      | otherwise =
+          let new = [r | r <- next cur, not (Set.member r seen)]
+           in go (rest <> [r : p | r <- new]) (foldr Set.insert seen new)
 
 {- | The rows of a type of an alias or a data type: requirements are
 checked as those of a signature, and a variable of a row is E02101, as
