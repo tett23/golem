@@ -297,7 +297,9 @@ tests2018 =
       testCase "C6: more cross-reference entries than the largest object number are refused" $ do
         -- the table of the first revision has 5 entries, the stream the rest
         imported 1 (xrefStmRevisions 8388602 1) >>= readOk
-        imported 1 (xrefStmRevisions 8388603 1) >>= refusedFor "相互参照",
+        imported 1 (xrefStmRevisions 8388603 1) >>= (@?= Left TooManyXrefEntries)
+        -- the figure import gives the reason of a broken cross-reference (docs/adr ADR 0040)
+        importErrorText TooManyXrefEntries @?= importErrorText (Malformed "相互参照"),
       testCase "C6: a revision whose Prev is itself is read once" $ do
         let objs = onePage "<< >>" "0 0 1 1 re f"
             (body, _) = layout "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n" objs

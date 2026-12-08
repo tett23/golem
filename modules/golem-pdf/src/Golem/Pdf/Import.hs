@@ -141,6 +141,8 @@ data ImportError
     ContentTooLarge !Int
   | -- | the number of a stream that the page names more than once, 2^31 or more, which the key of its inner Form cannot hold (G08020, docs/adr ADR 0259)
     StreamNumberTooLarge !ObjNum
+  | -- | more cross-reference entries, all the revisions together, than 'maxXrefEntries'; its text is that of a broken cross-reference (docs/adr ADR 0040), the PDF/X-4 checker tells it apart (golem-pdf ADR 0017)
+    TooManyXrefEntries
   deriving stock (Eq, Show)
 
 -- | What a figure placed in a PDF is (golem-pdf ADR 0008, 0009).
@@ -170,6 +172,7 @@ importErrorText = \case
   UnsupportedUserUnit -> "UserUnit が 1 でないページは使えません"
   ContentTooLarge _ -> "ページの内容をつなぐと 256 MiB を超えます"
   StreamNumberTooLarge k -> "ページが二度以上名指すストリームのオブジェクトの番号が 2147483647 を超えます（" <> tshow k <> "）"
+  TooManyXrefEntries -> importErrorText (Malformed "相互参照")
 
 -- ------------------------------------------------------------------ limits
 
@@ -227,6 +230,7 @@ ADR 0017).
 importErrorOverLimit :: ImportError -> Bool
 importErrorOverLimit = \case
   Malformed reason -> reason `elem` [tooLarge, tooDeep, tooManyRevisions]
+  TooManyXrefEntries -> True
   _ -> False
 
 -- ------------------------------------------------------------------ reading with a budget
@@ -763,7 +767,7 @@ readXref bytes = do
   where
     len = BS.length bytes
     offset o = if o >= 0 && o < toInteger len then pure (fromInteger o) else badM "相互参照"
-    counted t = if t > maxXrefEntries then badM "相互参照" else pure t
+    counted t = if t > maxXrefEntries then liftR (Left TooManyXrefEntries) else pure t
     chain seen depth total off
       | depth > maxRevisions = badM tooManyRevisions
       | off < 0 || off >= len = badM "相互参照"
@@ -801,7 +805,8 @@ readXref bytes = do
                 else do
                   (start, t1) <- uint t
                   (count64, t2) <- uint t1 :: R (ObjNum, ByteString)
-                  when (count64 > fromIntegral (BS.length t2 `div` 18 + 1) || fromIntegral total + count64 > fromIntegral maxXrefEntries) (bad "相互参照")
+                  when (count64 > fromIntegral (BS.length t2 `div` 18 + 1)) (bad "相互参照")
+                  when (fromIntegral total + count64 > fromIntegral maxXrefEntries) (Left TooManyXrefEntries)
                   -- at most maxXrefEntries, an Int on every target
                   let count = fromIntegral count64
                   (acc', t3) <- entries start count acc t2

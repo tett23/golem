@@ -1,10 +1,12 @@
 -- | The PDF/X-4 file-conformance checker and its rule ledger (golem-pdf ADR 0017).
 module X4ValidateSpec (x4ValidateTests) where
 
+import Codec.Compression.Zlib qualified as Z
 import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.ByteString.Lazy qualified as BL
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
@@ -91,6 +93,20 @@ num = BC.pack . show
 check :: Ledger -> Pdf -> Validation
 check l = validate l none . render
 
+{- | The PDF with an update whose cross-reference table names a
+cross-reference stream (XRefStm) of n free entries from object 100: the
+entries of all the revisions are those of the PDF and n.
+-}
+withXrefRows :: Int -> ByteString -> ByteString
+withXrefRows n pdf =
+  let prev = BC.takeWhile (/= '\n') (BS.drop 10 (snd (BS.breakSubstring "startxref\n" pdf)))
+      rows = BL.toStrict (Z.compress (BL.fromStrict (BS.replicate (7 * n) 0)))
+      stmAt = BS.length pdf
+      xrefStm = "99 0 obj\n" <> streamOf ("/Type /XRef /Size 100 /W [1 4 2] /Index [100 " <> num n <> "] /Filter /FlateDecode") rows <> "\nendobj\n"
+      tableAt = stmAt + BS.length xrefStm
+      table = "xref\n0 0\ntrailer\n<< /Size 100 /XRefStm " <> num stmAt <> " /Prev " <> prev <> " >>\nstartxref\n" <> num tableAt <> "\n%%EOF\n"
+   in pdf <> xrefStm <> table
+
 x4ValidateTests :: TestTree
 x4ValidateTests =
   testGroup
@@ -164,6 +180,16 @@ x4ValidateTests =
           outcomeOf "X4-READ-01" at @?= Just Conforms
           outcomeOf "X4-READ-01" over @?= Just (Undetermined OverLimit)
           limitNesting (validationLimits over) @?= 256
+          validationConclusion over @?= Undecided,
+      testCase "golem-pdf ADR 0017 I6, I7: cross-reference entries at the limit are read; one more is undecided over the limits, not a violation of X4-READ-01" $
+        withLedger $ \full -> do
+          let base = render minimalPdf
+              listed = length (pdfBodies minimalPdf) + 1
+              at = validate (only completeRows full) none (withXrefRows (8388607 - listed) base)
+              over = validate (only completeRows full) none (withXrefRows (8388608 - listed) base)
+          outcomeOf "X4-READ-01" at @?= Just Conforms
+          outcomeOf "X4-READ-01" over @?= Just (Undetermined OverLimit)
+          limitXrefEntries (validationLimits over) @?= 8388607
           validationConclusion over @?= Undecided,
       testCase "golem-pdf ADR 0017 I7: a stream that the standard allows and the checker cannot decode is undecided, unreadable" $
         withLedger $ \full -> do
