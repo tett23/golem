@@ -1,6 +1,6 @@
 # ADR 0602: 顔文字、AA、絵文字の短縮名の命令を、利用者が足せる Emet の関数として配る
 
-Status: superseded [{"part":"実装すること の Emet の関数として配る三つの命令 の置き場所","by":["docs/adr/0603-move-sugar-syntax-into-emet-filters.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の Emet の関数として配る三つの命令 の置き場所","by":["docs/adr/0603-move-sugar-syntax-into-emet-filters.md"],"kind":"replace"},{"part":"実装すること の 新しい diagnostic","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"実装すること の Emet の関数として配る三つの命令 の 絵文字の短縮名（`extras/emet/emoji.emet` の `emoji`）","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"}]
 
 ## 文脈
 
