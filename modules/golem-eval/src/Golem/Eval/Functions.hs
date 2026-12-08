@@ -2,8 +2,9 @@
 for each .emet, by its path from the root of the project, the inline
 commands, the block commands and the functions of the expression context
 it gives, with what they take. golem-eval holds the types and resolves
-the names of a namespace of @import through them; golem-driver fills the
-table from golem-emet, so golem-eval does not depend on golem-emet.
+the names of a namespace of @import through them; golem-evaluate fills
+the table with functionNamespaces of golem-emet, so golem-eval does not
+depend on golem-emet.
 
 The values .gm passes are checked here, before a function is called: the
 number of the positional arguments (G02120), the type of each value
