@@ -129,7 +129,26 @@ callsTests :: TestTree
 callsTests =
   testGroup
     "the functions of .emet in a book (docs/adr/0162)"
-    [ testCase "root ADR 0583 I2, I3: Symbol survives public Emet signatures and remains distinct from String" $ do
+    [ testCase "root ADR 0612 I8: a call over the expanded size is one E04103 and leaves the output of the other call as it is" $ do
+        let library =
+              T.unlines
+                [ "import Golem.Inline",
+                  -- 10,001 texts of the same 10,000 characters: over 100,000,000 once sharing is undone
+                  "pub inline big :: Inlines",
+                  "big = List.map (pick (Inline.Text \"" <> T.replicate 10000 "a" <> "\")) (List.range 1 10001)",
+                  "pick :: Inline.Inline -> Int -> Inline.Inline",
+                  "pick t i = t",
+                  "pub inline fine :: Inlines",
+                  "fine = Inline.text \"良\""
+                ]
+        withBook [("a.gm", imported "前[book.big]中[book.fine]後\n")] [("functions/book.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= ["E04103"]
+          withBook [("a.gm", imported "前中[book.fine]後\n")] [("functions/book.emet", library)] "" $ \tmp' -> do
+            e' <- evaluated tmp'
+            codesIn e' @?= []
+            map T.concat (texts e "a.gm") @?= map T.concat (texts e' "a.gm"),
+      testCase "root ADR 0583 I2, I3: Symbol survives public Emet signatures and remains distinct from String" $ do
         let library =
               T.unlines
                 [ "import Golem.Inline",

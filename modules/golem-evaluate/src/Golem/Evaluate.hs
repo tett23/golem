@@ -655,7 +655,7 @@ resolveSeparators handlers program style styleFid styleText docs =
             Just (SeparatorFunction path command) ->
               case [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command, null (exArgs e)] of
                 e : _ | Just p <- program ->
-                  case bfCall (separatorFunction handlers p e) [] [] sp of
+                  case bfCall (separatorFunction handlers p (separatorSettingSite styleFid styleText name "command") e) [] [] sp of
                     Right blocks' -> (blocks', [])
                     Left ds -> ([], map Left ds)
                 _ -> ([], [Left (diagnostic "G03006" Error (separatorSettingSite styleFid styleText name "command") ("区切りの Emet 関数が見つからないか、引数があります: " <> command))])

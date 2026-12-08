@@ -20,6 +20,7 @@ import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
 import SpanSpec (spanTests)
+import SpreadSpec (spreadTests)
 import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -100,6 +101,7 @@ tests =
       languageTests,
       requirementTests,
       spanTests,
+      spreadTests,
       inheritTests,
       hostTests,
       bundledErrorTests,
