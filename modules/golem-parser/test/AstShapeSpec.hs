@@ -75,7 +75,7 @@ expr :: Expr -> Expr
 expr = \case
   EArray es -> EArray (map (unspan expr) es)
   EHash kvs -> EHash [(k, unspan expr v) | (k, v) <- kvs]
-  ECall f es -> ECall f (map (unspan expr) es)
+  ECall f es kws -> ECall f (map (unspan expr) es) [Located noSpan (k, unspan expr v) | Located _ (k, v) <- kws]
   EUnary o e -> EUnary o (unspan expr e)
   EBinary o a b -> EBinary o (unspan expr a) (unspan expr b)
   other -> other
@@ -207,7 +207,7 @@ tests =
           [ para
               [ Expr (l (EUnary Negate (bin Pow (int 2) (int 2)))),
                 Text " ",
-                Expr (l (ECall "round" [l (ERat (2675 % 1000)), int 2])),
+                Expr (l (ECall "round" [l (ERat (2675 % 1000)), int 2] [])),
                 Text " ",
                 Expr (l (EArray [int 1, int 2])),
                 Text " ",
@@ -266,7 +266,7 @@ tests =
           [ para
               [ Command (l "book.tax-included") [l (Positional (Word "1000"))] [],
                 Text " ",
-                Expr (bin Add (l (ECall "book.total" [l (EArray [int 1, int 2])])) (int 1))
+                Expr (bin Add (l (ECall "book.total" [l (EArray [int 1, int 2])] [])) (int 1))
               ],
             BlockCommand (l "book.word-table") [l (Positional (Word "data/words.tsv"))] []
           ],

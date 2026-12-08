@@ -79,6 +79,7 @@ inFence n = n >= fenceBit
 %token Keyword
 %token Rest
 %token SkippedArgs
+%token SkippedCallArgs
 %token SkippedExpr
 %token SkippedReserved
 %token RangeOp
@@ -126,6 +127,7 @@ inFence n = n >= fenceBit
 %recover close SkipParagraph
 %recover comment_close SkipParagraph
 %recover arg_order SkipArgs
+%recover call_arg_order SkipCallArgs
 %recover expr SkipExpr
 %recover bracket SkipParagraph
 %recover hard_break SkipLine
@@ -157,6 +159,10 @@ inFence n = n >= fenceBit
 # The same as expr (docs/adr ADR 0113).
 %safe range_end
 %safe arg_order
+# root ADR 0613: after CallKwArgs fails, the checker takes the empty
+# (CallArgs ES)? to go on before RParen. The empty option goes on where the
+# arguments start, at the name of a keyword argument, where RParen fails.
+%safe call_arg_order
 # The same, and for the close of SplatArgument: after *[ fails, the checker
 # takes (Sp KwArg)* to be able to go on. It uses the known *[ only
 # against later alternatives, not after a repetition.
@@ -530,7 +536,30 @@ PostfixExpr <- CallExpr { () }
              / Primary { () }
 
 CallExpr :: ()
-CallExpr <- ExprIdent (ES Dot ES ExprIdent)? ES LParen ES (Expr ES (Comma ES Expr ES)*)? RParen { () }
+CallExpr <- ExprIdent (ES Dot ES ExprIdent)? ES LParen ES (CallArgs ES)? RParen { () }
+
+# The positional arguments come first, then the keyword arguments name=expr
+# (root ADR 0613). A positional argument does not start with name= so that
+# tax=false is not the variable tax; f(a==b) is a comparison.
+CallArgs :: ()
+CallArgs <- CallPosArgs (ES Comma ES CallKwArgs)? { () } / CallKwArgs { () }
+
+CallPosArgs :: ()
+CallPosArgs <- CallPosArg (ES Comma ES CallPosArg)* { () }
+
+CallPosArg :: ()
+CallPosArg <- !CallKwHead Expr { () }
+
+# A comma after the keyword arguments starts a positional argument there:
+# G01019, from the comma (root ADR 0613).
+CallKwArgs :: ()
+CallKwArgs <- CallKwArg (ES Comma ES CallKwArg)* ES (!Comma)^call_arg_order { () }
+
+CallKwArg :: ()
+CallKwArg <- CallKwHead ES Expr { () }
+
+CallKwHead :: ()
+CallKwHead <- ExprIdent ES Eq !'=' { () }
 
 Primary :: ()
 Primary <- NumberLiteral { () }
@@ -789,6 +818,15 @@ SkipAll <- .* { () }
 
 SkipArgs :: ()
 SkipArgs <- SkippedArgs { () }
+
+# The arguments after the comma, read as expressions so that the commas and
+# the brackets inside them do not stop it, as one token: they are not in the
+# AST (root ADR 0613). A comma with no argument after it is skipped too.
+SkipCallArgs :: ()
+SkipCallArgs <- SkippedCallArgs { () }
+
+SkippedCallArgs :: ()
+SkippedCallArgs <- (ES Comma ES (CallKwArg / Expr)?)+ { () }
 
 SkippedArgs :: ()
 SkippedArgs <- (PosArg(False))+ { () }

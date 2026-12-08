@@ -19,6 +19,7 @@ module Golem.Parser.AST
     contentVariableName,
     variableReference,
     Expr (..),
+    keywordNameSpan,
     UnaryOp (..),
     BinaryOp (..),
     plainEscapes,
@@ -27,9 +28,11 @@ module Golem.Parser.AST
   )
 where
 
+import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Syntax.Span
 import Numeric.Natural (Natural)
 
@@ -136,13 +139,24 @@ data Expr
   | EArray [Located Expr]
   | EHash [(Text, Located Expr)]
   | EVar [Name]
-  | ECall Name [Located Expr]
+  | {- | the name, the positional arguments and the keyword arguments
+    name=expr in the order written, each with its span from the start of
+    its name to the end of its value (root ADR 0613, root ADR 0618)
+    -}
+    ECall Name [Located Expr] [Located (Name, Located Expr)]
   | EUnary UnaryOp (Located Expr)
   | EBinary BinaryOp (Located Expr) (Located Expr)
   | -- | the closed range a...b, both ends included (docs/adr ADR 0113)
     ERange (Located Expr) (Located Expr)
   | EError
   deriving stock (Eq, Show)
+
+{- | The span of the name of a keyword argument of a call (root ADR 0618):
+from the start of the keyword argument, as long as the name in UTF-8. The
+AST does not hold it, so that it cannot differ from that of the argument.
+-}
+keywordNameSpan :: Located (Name, Located Expr) -> SrcSpan
+keywordNameSpan (Located sp (name, _)) = mkSpan (spanFile sp) (spanStart sp) (spanStart sp + BS.length (TE.encodeUtf8 name))
 
 data UnaryOp = Negate
   deriving stock (Eq, Show)

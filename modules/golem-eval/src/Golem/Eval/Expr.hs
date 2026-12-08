@@ -12,6 +12,9 @@ module Golem.Eval.Expr
     callsFunction,
     evalExpr,
     evalExpected,
+    evalExprAll,
+    evalExpectedAll,
+    keywordDiagnostics,
     embedValue,
     freeNames,
     overLimit,
@@ -27,8 +30,12 @@ module Golem.Eval.Expr
 where
 
 import Control.Monad.State.Strict (StateT, get, lift, modify', runStateT)
+import Data.Bifunctor (first)
 import Data.Char (isAlphaNum, isAscii)
+import Data.Either (lefts)
 import Data.Foldable (traverse_)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
@@ -71,8 +78,8 @@ splitNamespace f = case T.breakOn "." f of
 -- | Whether an expression calls a function of a .emet.
 callsFunction :: Located Expr -> Bool
 callsFunction (Located _ e) = case e of
-  ECall f xs | builtinConstructor f -> any callsFunction xs
-  ECall f xs -> isJust (splitNamespace f) || any callsFunction xs
+  ECall f xs kws | builtinConstructor f -> any callsFunction (xs <> map (snd . locValue) kws)
+  ECall f xs kws -> isJust (splitNamespace f) || any callsFunction (xs <> map (snd . locValue) kws)
   EArray xs -> any callsFunction xs
   EHash kvs -> any (callsFunction . snd) kvs
   EUnary _ x -> callsFunction x
@@ -80,10 +87,18 @@ callsFunction (Located _ e) = case e of
   ERange a b -> callsFunction a || callsFunction b
   _ -> False
 
-type Eval = Either Diagnostic
+{- | An evaluation, or its diagnostics: one, but a call with keyword
+arguments reports every error it finds before it would be called (root
+ADR 0613).
+-}
+type Eval = Either (NonEmpty Diagnostic)
+
+-- | One diagnostic as an evaluation that fails.
+one :: Either Diagnostic a -> Eval a
+one = first pure
 
 err :: Text -> Located a -> Text -> Eval b
-err code at msg = Left (diagnostic code Error (locSpan at) msg)
+err code at msg = Left (pure (diagnostic code Error (locSpan at) msg))
 
 typeErr :: Located a -> Text -> Eval b
 typeErr = err "G02001"
@@ -99,7 +114,7 @@ overLimit :: Rational -> Bool
 overLimit q = abs (numerator q) >= intLimit || denominator q >= intLimit
 
 tooBig :: Located a -> Eval b
-tooBig at = Left (tooBigDiagnostic (locSpan at))
+tooBig at = Left (pure (tooBigDiagnostic (locSpan at)))
 
 -- | G02086 at a span: a number past the limit of 'intLimit'.
 tooBigDiagnostic :: SrcSpan -> Diagnostic
@@ -133,17 +148,30 @@ freeNames (Located _ e) = case e of
   EVar (n : _) -> [n]
   EArray xs -> concatMap freeNames xs
   EHash kvs -> concatMap (freeNames . snd) kvs
-  ECall _ xs -> concatMap freeNames xs
+  ECall _ xs kws -> concatMap freeNames (xs <> map (snd . locValue) kws)
   EUnary _ x -> freeNames x
   EBinary _ a b -> freeNames a <> freeNames b
   ERange a b -> freeNames a <> freeNames b
   _ -> []
 
-evalExpr :: Env -> Located Expr -> Eval Value
+-- | The value of an expression, or its first diagnostic.
+evalExpr :: Env -> Located Expr -> Either Diagnostic Value
 evalExpr env = evalExpected env Nothing
 
-evalExpected :: Env -> Maybe ArgType -> Located Expr -> Eval Value
-evalExpected env expected le@(Located _ e) = case e of
+evalExpected :: Env -> Maybe ArgType -> Located Expr -> Either Diagnostic Value
+evalExpected env expected = first NE.head . evaluate env expected
+
+{- | The value of an expression, or all its diagnostics in order: several
+only for a call with keyword arguments (root ADR 0613).
+-}
+evalExprAll :: Env -> Located Expr -> Either [Diagnostic] Value
+evalExprAll env = evalExpectedAll env Nothing
+
+evalExpectedAll :: Env -> Maybe ArgType -> Located Expr -> Either [Diagnostic] Value
+evalExpectedAll env expected = first NE.toList . evaluate env expected
+
+evaluate :: Env -> Maybe ArgType -> Located Expr -> Eval Value
+evaluate env expected le@(Located _ e) = case e of
   ENat n -> checked le TNat (toRational n)
   EInt i -> checked le TInt (fromInteger i)
   ERat q -> checked le TRat q
@@ -151,12 +179,12 @@ evalExpected env expected le@(Located _ e) = case e of
   ESymbol s -> pure (VSymbol s)
   EBool b -> pure (VBool b)
   ENil -> pure VNil
-  EArray xs -> VArray <$> traverse (evalExpected env element) xs
+  EArray xs -> VArray <$> traverse (evaluate env element) xs
     where
       element = case expected of
         Just (ArgList ty) -> Just ty
         _ -> Nothing
-  EHash kvs -> VHash . Map.fromList <$> traverse (\(k, x) -> (k,) <$> evalExpr env x) kvs
+  EHash kvs -> VHash . Map.fromList <$> traverse (\(k, x) -> (k,) <$> evaluate env Nothing x) kvs
   EVar [n] -> case Map.lookup n (envVars env) of
     Just v -> pure v
     Nothing
@@ -171,25 +199,27 @@ evalExpected env expected le@(Located _ e) = case e of
     Just m -> lookupMember le (VHash m) rest
   EVar [] -> err "G02002" le "名前がありません"
   EUnary Negate x ->
-    evalExpr env x >>= \v -> case numberOf v of
+    evaluate env Nothing x >>= \v -> case numberOf v of
       Just (t, q) -> checked le (max TInt t) (negate q)
       Nothing -> typeErr le ("- は " <> typeName v <> " に使えません")
   EBinary op a b -> do
-    x <- evalExpr env a
-    y <- evalExpr env b
+    x <- evaluate env Nothing a
+    y <- evaluate env Nothing b
     binary le op x y
-  ECall "PathFill.Gradient" args -> do
-    values <- traverse (evalExpr env) args
+  -- a built-in constructor takes no keyword argument (root ADR 0613)
+  ECall f args (kw : more) | builtinConstructor f -> rejectKeywords env f args (kw :| more)
+  ECall "PathFill.Gradient" args _ -> do
+    values <- traverse (evaluate env Nothing) args
     case values of
       [VSymbol name] -> pure (VChoice (GradientFillChoice name))
       _ -> typeErr le "PathFill.Gradient にはグラデーションの名前を Symbol で一つ渡します"
-  ECall "FontTag.Tag" args -> do
-    vs <- traverse (evalExpr env) args
+  ECall "FontTag.Tag" args _ -> do
+    vs <- traverse (evaluate env Nothing) args
     case vs of
       [VString text] | Just tag <- makeFontTag text -> pure (VChoice (FontTagChoice tag))
       _ -> typeErr le "FontTag.Tag には英数字 4 文字のタグを一つ渡します"
-  ECall f args | f `elem` featureConstructorNames -> do
-    values <- traverse (evalExpr env) args
+  ECall f args _ | f `elem` featureConstructorNames -> do
+    values <- traverse (evaluate env Nothing) args
     VChoice . FeatureChoice <$> case (f, values) of
       ("Feature.Enable", [VChoice (FontTagChoice tag)]) -> pure (FeatureEnable tag)
       ("Feature.Disable", [VChoice (FontTagChoice tag)]) -> pure (FeatureDisable tag)
@@ -200,21 +230,23 @@ evalExpected env expected le@(Located _ e) = case e of
             pure (FeatureSelect tag (fromIntegral number))
       ("Feature.Select", _) -> typeErr le "Feature.Select には FontTag と 0 から 65535 の整数を渡します"
       _ -> typeErr le (f <> " には FontTag を一つ渡します")
-  ECall f args
+  ECall f args kws
     | Just (ns, name) <- splitNamespace f ->
-        callFunction env expected le ns name args
-  ECall f args | Set.member f (envUnresolvedVars env) -> traverse_ (evalExpr env) args >> unresolved le f
-  ECall f args
+        callFunction env expected le ns name args kws
+  ECall f args kws | Set.member f (envUnresolvedVars env) -> traverse_ (evaluate env Nothing) (args <> keywordValues kws) >> unresolved le f
+  ECall f args kws
     | Just ref <- Map.lookup f (envListed env) ->
-        callRef env expected le f ref f args
-  ECall f args -> do
-    vs <- traverse (evalExpr env) args
+        callRef env expected le f ref f args kws
+  -- a built-in function takes no keyword argument (root ADR 0613)
+  ECall f args (kw : more) -> rejectKeywords env f args (kw :| more)
+  ECall f args [] -> do
+    vs <- traverse (evaluate env Nothing) args
     case (args, vs) of
-      ([_, d], [_, dv]) | Just diag <- digitsDiagnostic f d dv -> Left diag
+      ([_, d], [_, dv]) | Just diag <- digitsDiagnostic f d dv -> Left (pure diag)
       _ -> call le f vs
   ERange a b -> do
-    x <- evalExpr env a >>= rangeEnd le
-    y <- evalExpr env b >>= rangeEnd le
+    x <- evaluate env Nothing a >>= one . rangeEnd le
+    y <- evaluate env Nothing b >>= one . rangeEnd le
     if x > y
       then err "G02106" le ("範囲の始め " <> T.pack (show x) <> " が終わり " <> T.pack (show y) <> " より大きくなっています")
       else pure (VRange x y)
@@ -228,7 +260,7 @@ rangeEnd :: Located Expr -> Value -> Either Diagnostic Integer
 rangeEnd le v = case numberOf v of
   Nothing -> Left (rangeEndDiagnostic (locSpan le) (valueText v))
   Just (_, q)
-    | denominator q /= 1 -> err "G02104" le ("範囲の端には整数を書きます（書かれた値 " <> exactText q <> " は整数ではありません）")
+    | denominator q /= 1 -> Left (diagnostic "G02104" Error (locSpan le) ("範囲の端には整数を書きます（書かれた値 " <> exactText q <> " は整数ではありません）"))
     | otherwise -> pure (numerator q)
 
 -- | G02110 at a span: an end of a range that is missing, no number or cannot be read (docs/adr ADR 0113).
@@ -288,11 +320,11 @@ diagnostics at a span: the numeric rules shared with the functions of
 .emet (docs/adr/0160).
 -}
 binaryAt :: SrcSpan -> BinaryOp -> Value -> Value -> Either Diagnostic Value
-binaryAt sp = binary (Located sp ENil)
+binaryAt sp op a b = first NE.head (binary (Located sp ENil) op a b)
 
 -- | @div@ of the expression context on two values, as 'binaryAt'.
 divAt :: SrcSpan -> Value -> Value -> Either Diagnostic Value
-divAt sp a b = call (Located sp ENil) "div" [a, b]
+divAt sp a b = first NE.head (call (Located sp ENil) "div" [a, b])
 
 binary :: Located Expr -> BinaryOp -> Value -> Value -> Eval Value
 binary le op x y = case op of
@@ -364,40 +396,128 @@ equal a b = case (numberOf a, numberOf b) of
 @pub fn@ is G02002 with why; a call through a namespace whose .emet could
 not be loaded is G02279 (root ADR 0461).
 -}
-callFunction :: Env -> Maybe ArgType -> Located Expr -> Name -> Name -> [Located Expr] -> Eval Value
-callFunction env expected le ns name args = case Map.lookup ns (envFunctions env) of
+callFunction :: Env -> Maybe ArgType -> Located Expr -> Name -> Name -> [Located Expr] -> [Located (Name, Located Expr)] -> Eval Value
+callFunction env expected le ns name args kws = case Map.lookup ns (envFunctions env) of
   Nothing -> do
-    traverse_ (evalExpr env) args
+    traverse_ (evaluate env Nothing) (args <> keywordValues kws)
     if Map.member ns (envNamespaces env)
       then err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
       else err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
-  Just ref -> callRef env expected le qualified ref name args
+  Just ref -> callRef env expected le qualified ref name args kws
   where
     qualified = ns <> "." <> name
 
 {- | A call of an exported .emet function or constructor. The concrete
 expected type of a parameter is available when evaluating the argument.
+The positional values come first, then the values of the keyword
+arguments in the order of the signature (root ADR 0613).
 -}
-callRef :: Env -> Maybe ArgType -> Located Expr -> Name -> FunctionRef -> Name -> [Located Expr] -> Eval Value
-callRef env expected le qualified ref name args = case ref of
-  Unloaded why -> traverse_ (evalExpr env) args >> Left (unloadedDiagnostic why (locSpan le) qualified)
+callRef :: Env -> Maybe ArgType -> Located Expr -> Name -> FunctionRef -> Name -> [Located Expr] -> [Located (Name, Located Expr)] -> Eval Value
+callRef env expected le qualified ref name args kws = case ref of
+  Unloaded why -> traverse_ (evaluate env Nothing) (args <> keywordValues kws) >> Left (pure (unloadedDiagnostic why (locSpan le) qualified))
   Loaded fns -> case Map.lookup name (fnExpr fns) of
     Just (ExprFunction params _ _ callEmet) -> do
       fitted <- callArgs params
-      callEmet fitted (locSpan le)
+      one (callEmet fitted (locSpan le))
     Just (ExprConstructor params (ArgAdt typeKey []) _ key) ->
       VPublicAdt typeKey [] key <$> callArgs params
-    Just fun -> evalTypedCall env expected le qualified fun args
+    Just fun -> evalTypedCall env expected le qualified fun args kws
     Nothing -> do
-      traverse_ (evalExpr env) args
+      traverse_ (evaluate env Nothing) (args <> keywordValues kws)
       case Map.lookup name (fnOthers fns) of
         Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
         Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
   where
-    evaluateArgs types = sequence (zipWith (evalExpected env) types args)
-    fitArguments params = either (Left . argErrorDiagnostic (locSpan le) qualified) Right . positionalValues params
-    callArgs params =
+    -- without keyword arguments, the first error of the values, as before root ADR 0613
+    evaluateArgs types = (if null kws then sequence else gather) (zipWith (evaluate env) types args)
+    fitArguments params = either (Left . pure . argErrorDiagnostic (locSpan le) qualified) Right . positionalValues params
+    positional params =
       evaluateArgs (map Just (prPositional params) <> repeat (prVarargs params)) >>= fitArguments params
+    callArgs params = uncurry (<>) <$> both (positional params) (keywordArgs env qualified (prKeywords params) kws)
+
+{- | The values of the keyword arguments of a call in the order of the
+signature, the default for each one not written (root ADR 0613); or every
+error of them in the order of the call: G02119 at the name of one the
+signature has not, G02077 at each one after the first of a name, which
+is not evaluated, and the errors of the value of the first one, or
+G02121 at it when its type does not fit.
+-}
+keywordArgs :: Env -> Name -> [KeywordParam] -> [Located (Name, Located Expr)] -> Eval [Value]
+keywordArgs env name params kws = case NE.nonEmpty (concatMap fst results) of
+  Just ds -> Left ds
+  Nothing ->
+    let given = [x | (_, Just x) <- results]
+     in Right [maybe (kpDefault kp) id (lookup (kpName kp) given) | kp <- params]
+  where
+    known = map kpName params
+    results = zipWith check [0 :: Int ..] kws
+    check i kw@(Located ksp (k, v)) =
+      let repeated = k `elem` [n | Located _ (n, _) <- take i kws]
+          duplicate = [diagnostic "G02077" Error ksp ("同じキーを二度書いています: " <> k) | repeated]
+       in case [kp | kp <- params, kpName kp == k] of
+            [] -> (unknownKeywordDiagnostic (keywordNameSpan kw) name known k : duplicate, Nothing)
+            kp : _
+              | repeated -> (duplicate, Nothing)
+              | otherwise -> case evaluate env (Just (kpType kp)) v of
+                  Left ds -> (NE.toList ds, Nothing)
+                  Right x -> case fitValue (kpType kp) x of
+                    Nothing -> ([keywordTypeDiagnostic (locSpan v) name k (kpType kp) x], Nothing)
+                    Just fitted -> ([], Just (k, fitted))
+
+-- | The values of the keyword arguments as written.
+keywordValues :: [Located (Name, Located Expr)] -> [Located Expr]
+keywordValues kws = [v | Located _ (_, v) <- kws]
+
+{- | A call of a built-in function or constructor with keyword arguments
+(root ADR 0613): the errors of its positional values and those of the
+keyword arguments, in the order of the call. It is not called.
+-}
+rejectKeywords :: Env -> Name -> [Located Expr] -> NonEmpty (Located (Name, Located Expr)) -> Eval a
+rejectKeywords env f args kws = Left (NE.sortWith (spanStart . diagSpan) (appendErrors (gather (map (evaluate env Nothing) args)) (rejected f kws)))
+  where
+    appendErrors = \case
+      Left ds -> (ds <>)
+      Right _ -> id
+
+{- | The errors of the keyword arguments of a function that takes none:
+G02119 at the name of each, and G02077 at each one after the first of a
+name (root ADR 0613).
+-}
+rejected :: Name -> NonEmpty (Located (Name, Located Expr)) -> NonEmpty Diagnostic
+rejected f (kw :| more) = unknown kw :| concat [unknown k : [duplicate k | repeated i k] | (i, k) <- zip [1 ..] more]
+  where
+    names = map (fst . locValue) (kw : more)
+    repeated i k = fst (locValue k) `elem` take i names
+    unknown k = unknownKeywordDiagnostic (keywordNameSpan k) f [] (fst (locValue k))
+    duplicate (Located ksp (k, _)) = diagnostic "G02077" Error ksp ("同じキーを二度書いています: " <> k)
+
+{- | The diagnostics of the keyword arguments of the calls in an
+expression, at any depth, for a call of a function that takes none: one
+that is no function of a .emet (root ADR 0613).
+-}
+keywordDiagnostics :: Located Expr -> [Diagnostic]
+keywordDiagnostics (Located _ e) = case e of
+  ECall f xs kws -> concatMap keywordDiagnostics (xs <> keywordValues kws) <> maybe [] (NE.toList . rejected f) (NE.nonEmpty kws)
+  EArray xs -> concatMap keywordDiagnostics xs
+  EHash kvs -> concatMap (keywordDiagnostics . snd) kvs
+  EUnary _ x -> keywordDiagnostics x
+  EBinary _ a b -> keywordDiagnostics a <> keywordDiagnostics b
+  ERange a b -> keywordDiagnostics a <> keywordDiagnostics b
+  _ -> []
+
+-- | All the values, or the errors of all those that fail, in order.
+gather :: [Eval a] -> Eval [a]
+gather es = case NE.nonEmpty (concatMap NE.toList (lefts es)) of
+  Just ds -> Left ds
+  Nothing -> sequence es
+
+-- | Both values, or the errors of both, in the order of their positions.
+both :: Eval a -> Eval b -> Eval (a, b)
+both a b = case (a, b) of
+  (Right x, Right y) -> Right (x, y)
+  (Left ds, Right _) -> Left ds
+  (Right _, Left ds) -> Left ds
+  (Left ds, Left es) -> Left (NE.sortWith (spanStart . diagSpan) (ds <> es))
 
 -- A value that has already crossed the nominal boundary fixes its type
 -- arguments. A constructor expression can still specialize its fields from
@@ -410,22 +530,30 @@ data CallConstraints = CallConstraints
 
 type Plan = StateT CallConstraints Eval
 
+{- | A planned value, given the bindings of the type variables. A planned
+call gives its function, to call with the values of its keyword arguments.
+-}
 type PlannedValue = Map Int ArgType -> Eval Value
 
-evalTypedCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> Eval Value
-evalTypedCall env expected at name fn args = do
-  (finish, constraints) <- runStateT (planCall env expected at name fn args) (CallConstraints 0 [] [])
-  bindings <- maybe (typeArgumentsError at name) pure (solveArgConstraints (exactTypes constraints) (observedTypes constraints))
-  finish bindings
+type PlannedCall = Map Int ArgType -> Eval ([Value] -> Eval Value)
 
-planCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> Plan PlannedValue
+evalTypedCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> [Located (Name, Located Expr)] -> Eval Value
+evalTypedCall env expected at name fn args kws = do
+  let planned = do
+        (finish, constraints) <- runStateT (planCall env expected at name fn args) (CallConstraints 0 [] [])
+        bindings <- maybe (typeArgumentsError at name) pure (solveArgConstraints (exactTypes constraints) (observedTypes constraints))
+        finish bindings
+  (apply, keywords) <- both planned (keywordArgs env name (prKeywords (efParams fn)) kws)
+  apply keywords
+
+planCall :: Env -> Maybe ArgType -> Located Expr -> Name -> ExprFunction -> [Located Expr] -> Plan PlannedCall
 planCall env expected at name fn args = do
   let params = efParams fn
       applyErr :: Either ArgError a -> Eval a
-      applyErr = either (Left . argErrorDiagnostic (locSpan at) name) Right
+      applyErr = either (Left . pure . argErrorDiagnostic (locSpan at) name) Right
   lift (applyErr (checkPositionalCount params (length args)))
-  first <- nextTypeVariable <$> get
-  let rename = renameVariables first
+  first' <- nextTypeVariable <$> get
+  let rename = renameVariables first'
   positional <- traverse rename (prPositional params)
   varargs <- traverse rename (prVarargs params)
   result <- rename (efResult fn)
@@ -438,20 +566,20 @@ planCall env expected at name fn args = do
     variable <- traverse resolve varargs
     actual <- traverse (\finish -> finish bindings) values
     fitted <- applyErr (positionalValues (params {prPositional = fixed, prVarargs = variable}) actual)
-    case (fn, resultType) of
-      (ExprConstructor {efConstructorKey = key}, ArgAdt typeKey ts) -> pure (VPublicAdt typeKey ts key fitted)
-      (ExprPolymorphic {efCallAtType = apply}, _) -> apply resultType fitted (locSpan at)
-      (ExprFunction {efCall = apply}, _) -> apply fitted (locSpan at)
+    pure $ \keywords -> case (fn, resultType) of
+      (ExprConstructor {efConstructorKey = key}, ArgAdt typeKey ts) -> pure (VPublicAdt typeKey ts key (fitted <> keywords))
+      (ExprPolymorphic {efCallAtType = apply}, _) -> one (apply resultType (fitted <> keywords) (locSpan at))
+      (ExprFunction {efCall = apply}, _) -> one (apply (fitted <> keywords) (locSpan at))
       _ -> typeArgumentsError at name
 
 renameVariables :: Int -> ArgType -> Plan ArgType
-renameVariables first = \case
+renameVariables firstVariable = \case
   ArgTypeVar n -> do
-    let fresh = first + n
+    let fresh = firstVariable + n
     modify' (\st -> st {nextTypeVariable = max (nextTypeVariable st) (fresh + 1)})
     pure (ArgTypeVar fresh)
-  ArgList t -> ArgList <$> renameVariables first t
-  ArgAdt key ts -> ArgAdt key <$> traverse (renameVariables first) ts
+  ArgList t -> ArgList <$> renameVariables firstVariable t
+  ArgAdt key ts -> ArgAdt key <$> traverse (renameVariables firstVariable) ts
   t -> pure t
 
 planArgument :: Env -> ArgType -> Located Expr -> Plan PlannedValue
@@ -460,15 +588,19 @@ planArgument env want at@(Located _ expr) = case expr of
     element <- listElement want
     values <- traverse (planArgument env element) xs
     pure (\bindings -> VArray <$> traverse (\finish -> finish bindings) values)
-  ECall name args
+  -- a nested call with keyword arguments is evaluated as a whole, with all its errors (root ADR 0613)
+  ECall name args []
     | not (builtinConstructor name),
-      Just fun <- importedExpression env name ->
-        planCall env (Just want) at name fun args
+      Just fun <- importedExpression env name -> do
+        finish <- planCall env (Just want) at name fun args
+        pure $ \bindings -> do
+          apply <- finish bindings
+          keywordArgs env name (prKeywords (efParams fun)) [] >>= apply
   _
     | Just concrete <- instantiateBoundType Map.empty want ->
-        pure (const (evalExpected env (Just concrete) at))
+        pure (const (evaluate env (Just concrete) at))
   _ -> do
-    value <- lift (evalExpr env at)
+    value <- lift (evaluate env Nothing at)
     observeValue want value
     pure (const (pure value))
 
@@ -522,7 +654,7 @@ observeValue want = \case
 resolve, outside a project (root ADR 0455): G02281 (root ADR 0461).
 -}
 unresolved :: Located Expr -> Name -> Eval Value
-unresolved le n = Left (unloadedDiagnostic NoManifest (locSpan le) n)
+unresolved le n = Left (pure (unloadedDiagnostic NoManifest (locSpan le) n))
 
 call :: Located Expr -> Name -> [Value] -> Eval Value
 call le f args = case (f, args) of

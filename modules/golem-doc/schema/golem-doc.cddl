@@ -145,7 +145,7 @@ expr =
   / [5, span, [* expr]]
   / [6, span, [* [tstr, expr]]]
   / [7, span, [+ tstr]]
-  / [8, span, tstr, [* expr]]
+  / [8, span, tstr, [* expr], [* keyword-argument]]
   / [9, span, expr]
   / [10, span, 0..11, expr, expr]
   / [11, span]
@@ -153,6 +153,13 @@ expr =
   / [13, span, rational]
   / [14, span, expr, expr]
   / [15, span, tstr] ; Symbol
+
+; a keyword argument name=expr of a call: its span from the start of the
+; name to the end of the value, the name and the value (root ADR 0613,
+; root ADR 0618). The value is in the file of the span, starts at or after
+; the end of the name (the start plus the bytes of the name in UTF-8), and
+; ends where the span ends
+keyword-argument = [span, tstr, expr]
 
 ; plugin requests and responses (golem-plugin ADR 0001)
 ; the data the project passes to the plugin ends every request, in the order

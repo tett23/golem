@@ -101,6 +101,21 @@ semanticTokensTests =
                 (3, 43, 1, L.SemanticTokenTypes_Operator, []),
                 (3, 47, 11, L.SemanticTokenTypes_Comment, [L.SemanticTokenModifiers_Modification])
               ],
+      testCase "root ADR 0613: the name of a keyword argument of an expression call is a parameter, and its = an operator" $ do
+        let ts = toks Utf8 "[= f(a, tax = b, n=g(m=1))]\n"
+        mapM_
+          (\t -> assertBool (show (t, ts)) (t `elem` ts))
+          [ (0, 3, 1, L.SemanticTokenTypes_Function, []),
+            (0, 5, 1, L.SemanticTokenTypes_Variable, []),
+            (0, 8, 3, L.SemanticTokenTypes_Parameter, []),
+            (0, 12, 1, L.SemanticTokenTypes_Operator, []),
+            (0, 14, 1, L.SemanticTokenTypes_Variable, []),
+            (0, 17, 1, L.SemanticTokenTypes_Parameter, []),
+            (0, 18, 1, L.SemanticTokenTypes_Operator, []),
+            (0, 19, 1, L.SemanticTokenTypes_Function, []),
+            (0, 21, 1, L.SemanticTokenTypes_Parameter, []),
+            (0, 22, 1, L.SemanticTokenTypes_Operator, [])
+          ],
       testCase "root ADR 0459: the lines of ::: that open and close a body are marks" $
         toks Utf8 "@x\n:::\n一\n\n二\n:::\n"
           @?= [ (0, 0, 1, L.SemanticTokenTypes_Decorator, []),

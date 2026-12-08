@@ -675,8 +675,8 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env
-    case evalAnalysed en e of
-      Left d -> report d >> pure Nothing
+    case evalAnalysedAll en e of
+      Left ds -> mapM_ report ds >> pure Nothing
       Right value -> pure (Just value)
   A.BlockCommand name@(A.Located _ n) args body
     | n == "set",

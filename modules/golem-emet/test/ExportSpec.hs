@@ -291,9 +291,28 @@ keywordTests =
         codes "import Golem.Inline\npub inline f :: (tax :: Bool) -> Inlines\nf _ = []\n" @?= ["E06103"],
       testCase "a keyword argument after a prose slot is E06103" $
         codes "import Golem.Inline\npub inline f :: Inlines -> (tax :: Bool = True) -> Inlines\nf xs _ = xs\n" @?= ["E06103"],
-      testCase "a keyword argument of pub fn is E06103" $
-        codes "pub fn f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= ["E06103"],
-      testCase "a keyword argument of a function .gm does not call is E06103" $
+      testCase "root ADR 0613 I11: a keyword argument of pub fn after the positional ones, with a name of [a-z][a-z0-9]*, a type .gm passes and a literal default, is no error" $ do
+        codes "pub fn f :: Nat -> (tax :: Bool = True) -> Nat\nf n _ = n\n" @?= []
+        codes "pub fn f :: Nat -> (t2 :: Nat = 0) -> Nat\nf n _ = n\n" @?= []
+        codes "pub fn f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= []
+        codes "pub fn f :: Varargs Nat -> (scale :: Nat = 1) -> (unit :: String = \"円\") -> Nat\nf _ k _ = k\n" @?= [],
+      testCase "root ADR 0613 I11: a keyword argument of pub fn before a positional one, or without a default, is E06103" $ do
+        codes "pub fn f :: (tax :: Bool = True) -> Nat -> Nat\nf _ n = n\n" @?= ["E06103"]
+        codes "pub fn f :: Nat -> (tax :: Bool) -> Nat\nf n _ = n\n" @?= ["E06103"]
+        codes "pub fn f :: Nat -> (tax :: Bool = 1) -> Nat\nf n _ = n\n" @?= ["E06103"],
+      testCase "root ADR 0613 I11: a type of a keyword argument of pub fn that .gm does not pass is E06102" $
+        codes "import Golem.Inline\npub fn f :: Nat -> (k :: Inlines = []) -> Nat\nf n _ = n\n" @?= ["E06102"],
+      testCase "root ADR 0613 I11: a name of a keyword argument of pub fn against [a-z][a-z0-9]*, or a string, is E06100" $ do
+        let messagesOf src = [(c, diagMessage d) | d <- fst (load src), let DiagnosticCode c = diagCode d]
+        messagesOf "pub fn f :: Nat -> (taxRate :: Bool = True) -> Nat\nf n _ = n\n" @?= [("E06100", "pub fn のキーワード引数の名前は、英小文字で始まり、英小文字と数字だけで書きます: taxRate")]
+        codes "pub fn f :: Nat -> (tax_rate :: Bool = True) -> Nat\nf n _ = n\n" @?= ["E06100"]
+        messagesOf "pub fn f :: Nat -> (\"tax\" :: Bool = True) -> Nat\nf n _ = n\n" @?= [("E06100", "pub fn のキーワード引数の名前は、文字列で書けません: tax")]
+        codes "pub fn f :: Nat -> (\"font-size\" :: Rat = 10) -> Nat\nf n _ = n\n" @?= ["E06100"],
+      testCase "root ADR 0613 I12: a keyword argument of pub filter and of a function of no kind is E06103" $ do
+        let messagesOf src = [(c, diagMessage d) | d <- fst (load src), let DiagnosticCode c = diagCode d]
+        messagesOf "import Golem.Block\npub filter f :: (k :: Bool = True) -> Blocks -> Blocks\nf _ bs = bs\n" @?= [("E06103", "フィルタはキーワード引数を持てません: f")]
+        messagesOf "pub f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= [("E06103", "キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます: f")],
+      testCase "root ADR 0613 I12: a keyword argument of a function .gm does not call is E06103" $
         codes "pub f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= ["E06103"],
       testCase "a default of another type is E06103" $
         codes "import Golem.Inline\npub inline f :: (tax :: Bool = 1) -> Inlines\nf _ = []\n" @?= ["E06103"],

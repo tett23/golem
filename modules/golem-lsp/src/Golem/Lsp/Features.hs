@@ -50,6 +50,7 @@ import Control.Monad (forM, forM_, guard, unless, when)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit)
 import Data.Either (fromRight, rights)
+import Data.Foldable (asum)
 import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -69,7 +70,7 @@ import Golem.Eval.Builtin (builtinBlockCommands, parseBuiltin)
 import Golem.Eval.Expr (builtinExpressionNames, embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (fileOverrides)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), Usage (..), attributeCommands, builtinInlineCommands, callsBuiltin, noOverrides, noPlugins)
-import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstructor, efResult), FunctionNamespace (fnBlock, fnExpr, fnInline), FunctionTable (..), InlineFunction (ifParams), KeywordParam (..), Params (..))
+import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstructor, efParams, efResult), FunctionNamespace (fnBlock, fnExpr, fnInline), FunctionTable (..), InlineFunction (ifParams), KeywordParam (..), Params (..))
 import Golem.Eval.Value (ArgType (..), Value (..), nullaryChoiceNames, projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
@@ -341,8 +342,8 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       EVar (ns : v : _) -> [(sp, OccVar (Just ns) v)]
       EArray es -> concatMap expr es
       EHash kvs -> concatMap (expr . snd) kvs
-      ECall "PathFill.Gradient" [name] -> symbolReference Gradients name <> expr name
-      ECall f es -> [(callNameSpan sourceBytes sp f, OccFunction f) | called ExprSpace f sp] <> concatMap expr es
+      ECall "PathFill.Gradient" [name] [] -> symbolReference Gradients name <> expr name
+      ECall f es kws -> [(callNameSpan sourceBytes sp f, OccFunction f) | called ExprSpace f sp] <> concatMap expr (es <> map (snd . locValue) kws)
       EUnary _ a -> expr a
       EBinary _ a b -> expr a <> expr b
       ERange a b -> expr a <> expr b
@@ -1769,16 +1770,23 @@ expectedConstructors ws src off = do
       typed = T.takeWhileEnd nameChar open
       (qualified, prefix) = T.breakOnEnd "." typed
       namespaces = functionNamespaces noHandlers program
-      argument = argumentAt source off (srcAst src) <|> recoverArgument line
-  (isInline, command, selection) <- argument
-  (modulePath, commandName) <- emetTarget src command
-  functions <- Map.lookup modulePath namespaces
-  params <- if isInline then ifParams <$> Map.lookup commandName (fnInline functions) else bfParams <$> Map.lookup commandName (fnBlock functions)
-  expected@ArgAdt {} <- case selection of
-    Left index -> case drop index (prPositional params) of
-      first : _ -> Just first
-      [] -> prVarargs params
-    Right key -> kpType <$> listToMaybe [p | p <- prKeywords params, kpName p == key]
+      -- the first of the arguments at the cursor whose type is a data type
+      expectedOf (site, command, selection) = do
+        (modulePath, commandName) <- emetTarget src command
+        functions <- Map.lookup modulePath namespaces
+        params <- case site of
+          InlineSite -> ifParams <$> Map.lookup commandName (fnInline functions)
+          BlockSite -> bfParams <$> Map.lookup commandName (fnBlock functions)
+          CallSite -> efParams <$> Map.lookup commandName (fnExpr functions)
+        expected <- case selection of
+          Left index -> case drop index (prPositional params) of
+            first : _ -> Just first
+            [] -> prVarargs params
+          Right key -> kpType <$> listToMaybe [p | p <- prKeywords params, kpName p == key]
+        case expected of
+          ArgAdt {} -> Just expected
+          _ -> Nothing
+  expected <- asum [argument >>= expectedOf | argument <- argumentAt source off (srcAst src) : recoverArguments line]
   let atPath path = constructorNamesAt program path (Just expected)
       offered = case T.stripSuffix "." qualified of
         Just alias -> [name | Just path <- [Map.lookup alias (emetImports src)], name <- atPath path]
@@ -1788,20 +1796,30 @@ expectedConstructors ws src off = do
   pure [Completion name CkSettingValue | name <- nub offered, prefix `T.isPrefixOf` name]
   where
     nameChar c = isAsciiLower c || isAsciiUpper c || isDigit c || c `elem` ("._-" :: String)
-    recoverArgument line = do
-      guard ("[=" `T.isInfixOf` line)
-      -- Close an unfinished expression and, in a paragraph, its outer command.
-      let ending = if "@" `T.isPrefixOf` T.stripStart line then "]" else "]]"
-          manuscript = line <> "Completion" <> ending <> "\n"
-          (ast, _, _) = parseAst (FileId 0) manuscript
-      argumentAt (TE.encodeUtf8 manuscript) (BS.length (TE.encodeUtf8 line)) ast
+    recoverArguments line =
+      [ argumentAt (TE.encodeUtf8 manuscript) (BS.length (TE.encodeUtf8 line)) ast
+      | "[=" `T.isInfixOf` line,
+        -- Close an unfinished expression and, in a paragraph, its outer
+        -- command; or a call of a pub fn too (root ADR 0613).
+        let ending = if "@" `T.isPrefixOf` T.stripStart line then "]" else "]]",
+        closing <- [ending, ")" <> ending],
+        let manuscript = line <> "Completion" <> closing <> "\n"
+            (ast, _, _) = parseAst (FileId 0) manuscript
+      ]
 
-argumentAt :: BS.ByteString -> Int -> File -> Maybe (Bool, Text, Either Int Text)
+-- | Where an argument whose value is completed belongs.
+data ArgumentSite = InlineSite | BlockSite | CallSite
+
+{- | The command or the pub fn (root ADR 0613) an argument at an offset is
+passed to, with its index or its key, when the offset is at the head of its
+value.
+-}
+argumentAt :: BS.ByteString -> Int -> File -> Maybe (ArgumentSite, Text, Either Int Text)
 argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
   where
     blockArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     blockArgs (Located _ block) = case block of
-      BlockCommand (Located _ name) args body -> commandArgs False name args <> concatMap blockArgs body
+      BlockCommand (Located _ name) args body -> commandArgs BlockSite name args <> concatMap blockArgs body
       Paragraph nodes -> concatMap inlineArgs nodes
       Heading _ nodes -> concatMap inlineArgs nodes
       BulletList items -> concatMap (concatMap blockArgs) items
@@ -1813,19 +1831,41 @@ argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
       _ -> []
     inlineArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
     inlineArgs (Located _ node) = case node of
-      Command (Located _ name) args slots -> commandArgs True name args <> concatMap (concatMap inlineArgs) slots
+      Command (Located _ name) args slots -> commandArgs InlineSite name args <> concatMap (concatMap inlineArgs) slots
+      Expr e -> exprArgs e
       _ -> []
-    commandArgs isInline name args =
-      [ (isInline, name, Left index)
+    commandArgs site name args =
+      [ (site, name, Left index)
       | (index, ExprArg e) <- zip [0 ..] [v | Located _ (Positional v) <- args],
         atHead e
       ]
-        <> [(isInline, name, Right key) | Located _ (Keyword (Located _ key) (ExprArg e)) <- args, atHead e]
+        <> [(site, name, Right key) | Located _ (Keyword (Located _ key) (ExprArg e)) <- args, atHead e]
+        <> concat [valueArgs v | Located _ argument <- args, v <- argValues argument]
+    argValues = \case
+      Positional v -> [v]
+      Keyword _ v -> [v]
+      _ -> []
+    valueArgs = \case
+      ExprArg e -> exprArgs e
+      CommandArg i -> inlineArgs i
+      _ -> []
+    -- the keyword arguments of the calls of an expression, the inner first
+    exprArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []
+    exprArgs (Located _ expression) = case expression of
+      ECall name xs kws ->
+        concatMap exprArgs (xs <> map (snd . locValue) kws)
+          <> [(CallSite, name, Right key) | Located _ (key, v) <- kws, atHead v]
+      EArray xs -> concatMap exprArgs xs
+      EHash kvs -> concatMap (exprArgs . snd) kvs
+      EUnary _ x -> exprArgs x
+      EBinary _ a b -> exprArgs a <> exprArgs b
+      ERange a b -> exprArgs a <> exprArgs b
+      _ -> []
     atHead (Located sp expression) =
       spanStart sp <= off
         && case expression of
           EVar _ -> off <= spanEnd sp
-          ECall name _ -> let exact = callNameSpan source sp name in spanStart exact <= off && off <= spanEnd exact
+          ECall name _ _ -> let exact = callNameSpan source sp name in spanStart exact <= off && off <= spanEnd exact
           _ -> False
 
 {- | Completion in the list of names of an @import (root ADR 0451): the
@@ -2210,7 +2250,7 @@ expressionHover ws src off = do
       EBinary _ a b -> usesDoc (locValue a) || usesDoc (locValue b)
       ERange a b -> usesDoc (locValue a) || usesDoc (locValue b)
       EUnary _ a -> usesDoc (locValue a)
-      ECall _ es -> any (usesDoc . locValue) es
+      ECall _ es kws -> any (usesDoc . locValue) (es <> map (snd . locValue) kws)
       _ -> False
 
 -- ------------------------------------------------------------------ formatting
@@ -2305,7 +2345,7 @@ commandNodes = [C.NInlineCommand, C.NBlockCommand, C.NArgument, C.NKeywordArgume
 
 -- | The nodes of expressions (golem-lsp ADR 0008).
 expressionNodes :: [C.SyntaxKind]
-expressionNodes = [C.NExpr, C.NBinaryExpr, C.NUnaryExpr, C.NCallExpr, C.NLiteral, C.NVarExpr, C.NArrayExpr, C.NHashExpr, C.NHashEntry, C.NParenExpr, C.NRangeExpr]
+expressionNodes = [C.NExpr, C.NBinaryExpr, C.NUnaryExpr, C.NCallExpr, C.NCallKeywordArgument, C.NLiteral, C.NVarExpr, C.NArrayExpr, C.NHashExpr, C.NHashEntry, C.NParenExpr, C.NRangeExpr]
 
 {- | The semantic tokens of a .emet text (docs/adr/0170): the tokens of its
 lossless syntax tree, placed as those of a .gm.
@@ -2389,6 +2429,8 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NInlineCommand, null idents -> plain SemanticTokenTypes_Function
     -- both names of ns.f (golem-lsp ADR 0007)
     | parent == C.NCallExpr -> plain SemanticTokenTypes_Function
+    -- the name of a keyword argument of a call (root ADR 0613)
+    | parent == C.NCallKeywordArgument -> plain SemanticTokenTypes_Parameter
     | parent == C.NVarExpr -> plain SemanticTokenTypes_Variable
     -- the key of a hash (golem-lsp ADR 0008)
     | parent == C.NHashEntry -> plain SemanticTokenTypes_Property
@@ -2409,8 +2451,9 @@ tokenType (Place parent inExpr first idents word) = \case
   C.KPlus | parent == C.NListItem -> plain SemanticTokenTypes_Keyword
   C.KEquals
     | parent == C.NDefTerm -> plain SemanticTokenTypes_Keyword
-    -- the equals signs of keyword arguments and of @set (golem-lsp ADR 0008)
-    | parent `elem` [C.NKeywordArgument, C.NBlockCommand] -> plain SemanticTokenTypes_Operator
+    -- the equals signs of keyword arguments and of @set (golem-lsp ADR 0008), and
+    -- of keyword arguments of calls (root ADR 0613)
+    | parent `elem` [C.NKeywordArgument, C.NCallKeywordArgument, C.NBlockCommand] -> plain SemanticTokenTypes_Operator
   -- the mark of a new definition (golem-lsp ADR 0008)
   C.KNewDefMark -> plain SemanticTokenTypes_Keyword
   C.KPipe -> plain SemanticTokenTypes_Operator

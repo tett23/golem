@@ -78,6 +78,25 @@ book =
       "helper = 1"
     ]
 
+{- | pub fn with keyword arguments (root ADR 0613), and one that calls yen
+in the .emet, where the values are positional.
+-}
+keywordBook :: Text
+keywordBook =
+  T.unlines
+    [ "pub fn yen :: Nat -> (tax :: Bool = True) -> (unit :: String = \"円\") -> String",
+      "yen n tax unit = String.fromNat n ++ unit ++ (tax ? \"（税込）\" : \"\")",
+      "",
+      "pub fn positional :: Nat -> Bool -> String -> String",
+      "positional n tax unit = yen n tax unit",
+      "",
+      "pub fn sum :: Varargs Nat -> (scale :: Nat = 1) -> Nat",
+      "sum xs scale = List.foldl add 0 xs * scale",
+      "  where {",
+      "    add a b = a + b",
+      "  }"
+    ]
+
 -- | A project of chapters, with files of .emet and more, and lines added to the manifest.
 withBook :: [(FilePath, Text)] -> [(FilePath, Text)] -> Text -> (FilePath -> IO a) -> IO a
 withBook chapters files extra k =
@@ -278,6 +297,32 @@ callsTests =
           codesIn e @?= ["G02002"]
           take 1 (texts e "a.gm") @?= [["3、6、0"]]
           assertBool "pub fn" (any (("pub fn" `T.isInfixOf`) . diagMessage) (evDiagnostics e)),
+      testCase "root ADR 0613 I1: a pub fn called with keyword arguments returns the value of the call in the .emet with the values in the order of the signature"
+        $ withBook
+          [ ( "a.gm",
+              imported
+                ( T.unlines
+                    [ "[= book.yen(1000)]、[= book.positional(1000, true, \"円\")]",
+                      "",
+                      "[= book.yen(1000, tax=false)]、[= book.positional(1000, false, \"円\")]",
+                      "",
+                      "[= book.yen(1000, unit=\"ドル\", tax = false)]、[= book.positional(1000, false, \"ドル\")]",
+                      "",
+                      "[= book.sum()]、[= book.sum(1, 2, 3, scale=2)]"
+                    ]
+                )
+            )
+          ]
+          [("functions/book.emet", keywordBook)]
+          ""
+        $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= []
+          texts e "a.gm" @?= [["1000円（税込）、1000円（税込）"], ["1000円、1000円"], ["1000ドル、1000ドル"], ["0、12"]],
+      testCase "root ADR 0613 I3, I4: the errors of a call with keyword arguments in a book" $
+        withBook [("a.gm", imported "[= book.yen(1000, rate=1)]\n")] [("functions/book.emet", keywordBook)] "" $ \tmp -> do
+          e <- evaluated tmp
+          codesIn e @?= ["G02119"],
       testCase "variable arguments" $
         withBook [("a.gm", imported "[book.tags ・ 組版 校正]\n\n[book.tags ・]x\n\n[book.tags]\n\n[book.tags ・ 1]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
