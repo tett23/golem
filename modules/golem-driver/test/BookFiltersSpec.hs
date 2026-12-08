@@ -300,11 +300,11 @@ bookFiltersTests =
               assertBool (show d) (spanFile (diagSpan d) `notElem` [FileId 0, FileId 1, FileId 2, FileId 3] && not (isTop (diagSpan d)))
               map fst (diagRelated d) @?= [site]
             ds -> assertFailure (show ds),
-      testCase "root ADR 0610 I15: a filter of the other kind is G03001" $ do
+      testCase "root ADR 0610 I15, root ADR 0547 I2: a filter of the other kind is G03141" $ do
         withBook chapters3 [("b.emet", filters)] (bookItems ["file"]) $ \tmp -> do
           ds <- either pfDiagnostics evDiagnostics <$> evaluateProject Dev tmp
           site <- inManifest tmp "\"file\""
-          case codeOf "G03001" ds of
+          case codeOf "G03141" ds of
             [d] -> do
               diagSpan d @?= site
               assertBool (show (diagMessage d)) ("[[filters]]" `T.isInfixOf` diagMessage d)
@@ -312,7 +312,7 @@ bookFiltersTests =
         withBook chapters3 [("b.emet", filters)] "[[filters]]\nfunction = \"b.emet\"\nfilter = \"one\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
           ds <- either pfDiagnostics evDiagnostics <$> evaluateProject Dev tmp
           site <- inManifest tmp "\"one\""
-          case codeOf "G03001" ds of
+          case codeOf "G03141" ds of
             [d] -> do
               diagSpan d @?= site
               assertBool (show (diagMessage d)) ("[[book-filters]]" `T.isInfixOf` diagMessage d)

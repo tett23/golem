@@ -58,10 +58,10 @@ tests =
          ]
       <> [ testCase "root ADR 0480 I2: locator overrides use the same explicit keys" $
              readable (locatorDeclaration <> "locator-positions={page='before'}\nlocator-delimiters={page=' '}\n[bibliography.styles.mine.languages.ja]\nlocator-positions={page='after'}\nlocator-delimiters={page=''}\n"),
-           testCase "root ADR 0480 I2: invalid locator settings report G03006" $
+           testCase "root ADR 0480 I2, root ADR 0547 I2: invalid locator settings report G03006, unknown keys G03136, wrong types G03142" $
              mapM_
-               (\setting -> codes (locatorDeclaration <> setting <> "\n") @?= ["G03006"])
-               ["locator-positions={unknown='before'}", "locator-positions={page='middle'}", "locator-positions={page=true}", "locator-delimiters={unknown=''}", "locator-delimiters={page=false}"]
+               (\(setting, c) -> codes (locatorDeclaration <> setting <> "\n") @?= [c])
+               [("locator-positions={unknown='before'}", "G03136"), ("locator-positions={page='middle'}", "G03006"), ("locator-positions={page=true}", "G03142"), ("locator-delimiters={unknown=''}", "G03136"), ("locator-delimiters={page=false}", "G03142")]
          ]
       <> [ testCase "root ADR 0480 I3: type tables accept every citation template and explicit empty arrays" $
              mapM_ (\template -> readable (locatorDeclaration <> "[bibliography.styles.mine.types.book]\npieces=[]\ncitation=" <> template <> "\ncitation-year=" <> template <> "\nsubsequent=" <> template <> "\n")) ["[]", "['{title}']"],
@@ -89,13 +89,13 @@ tests =
       <> [ testCase "root ADR 0480 I4: author-year citation order accepts an explicit empty author separator" $
              readable (T.replace "citation-sort='written'" "citation-sort='author-year'" locatorDeclaration <> "[bibliography.styles.mine.names.author]\npart-delimiter=''\n")
          ]
-      <> [ testCase ("root ADR 0470 I7: invalid declaration value " <> show value) $
-             codes ("[bibliography.styles.mine]\n" <> value <> "\n") @?= ["G03006"]
-         | value <- ["citation-mode = 'unknown'", "citation = 'wrong'", "citation-sort = 'author'", "note-channel = 'sidenote'", "sort = ['unknown']", "hanging-indent = '-1pt'", "months = ['Jan.']", "unknown = true"]
+      <> [ testCase ("root ADR 0470 I7, root ADR 0547 I2: invalid declaration value " <> show value) $
+             codes ("[bibliography.styles.mine]\n" <> value <> "\n") @?= [code]
+         | (value, code) <- [("citation-mode = 'unknown'", "G03006"), ("citation = 'wrong'", "G03142"), ("citation-sort = 'author'", "G03006"), ("note-channel = 'sidenote'", "G03006"), ("sort = ['unknown']", "G03006"), ("hanging-indent = '-1pt'", "G03006"), ("months = ['Jan.']", "G03006"), ("unknown = true", "G03136")]
          ]
-      <> [ testCase ("root ADR 0470 I7: invalid name option " <> show value) $
-             codes ("[bibliography.styles.mine.names.author]\n" <> value <> "\n") @?= ["G03006"]
-         | value <- ["order = 'unknown'", "max = -1", "max = 2147483648", "max = 1.5", "initials = 'yes'", "label = ['ed.', 'eds.']"]
+      <> [ testCase ("root ADR 0470 I7, root ADR 0547 I2: invalid name option " <> show value) $
+             codes ("[bibliography.styles.mine.names.author]\n" <> value <> "\n") @?= [code]
+         | (value, code) <- [("order = 'unknown'", "G03006"), ("max = -1", "G03006"), ("max = 2147483648", "G03006"), ("max = 1.5", "G03006"), ("initials = 'yes'", "G03142"), ("label = ['ed.', 'eds.']", "G03136")]
          ]
 
 readable :: Text -> Assertion

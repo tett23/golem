@@ -187,7 +187,7 @@ Markdown は、[code: --target markdown] を指定したときか、[code: \[tar
 | [code: filter] | その関数のファイルの本のフィルタ（[code: pub book]）の名前です（文字列、必須）。 |
 
 章の全体に当てるので、[code: files] は書きません。
-[code: files] と [code: plugin] を含め、ほかのキーを書くと、エラー（G03001）になります。
+[code: files] と [code: plugin] を含め、ほかのキーを書くと、エラー（G03136）になります。
 書いた順に当て、前の本のフィルタの出力が次の入力になります。
 
 @nonumber

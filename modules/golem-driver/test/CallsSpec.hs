@@ -389,10 +389,10 @@ callsTests =
           evaluateProject Dev tmp >>= \case
             Left f -> [c | DiagnosticCode c <- map diagCode (pfDiagnostics f)] @?= ["G03001"]
             Right _ -> assertFailure "no error",
-      testCase "a filter the .emet has not is G03001; a .emet of [[filters]] that is missing is G03002" $ do
+      testCase "root ADR 0547 I2: a filter the .emet has not is G03141; a .emet of [[filters]] that is missing is G03002" $ do
         withBook [("a.gm", "x\n")] [("f.emet", "import Golem.Block\npub filter k :: Blocks -> Blocks\nk bs = bs\n")] "[[filters]]\nfunction = \"f.emet\"\nfilter = \"nothing\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= ["G03001"]
+          codesIn e @?= ["G03141"]
         withBook [("a.gm", "x\n")] [] "[[filters]]\nfunction = \"none.emet\"\nfilter = \"k\"\nfiles = [\"a.gm\"]\n" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["G03002"],

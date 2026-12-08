@@ -65,9 +65,9 @@ tests =
         case parseStyle (FileId 0) "[headings.1]\ntitle-format = \"{nmber}\"\n" of
           Left [d] -> diagMessage d @?= "title-format を書式として読めません: 未知の差し込みです: {nmber} (headings.1.title-format)"
           r -> assertFailure (show r),
-      testCase "root ADR 0463 I7: a title-format that is not a string is G03006" $ do
-        codesOf "[headings.1]\ntitle-format = 1\n" @?= ["G03006"]
-        codesOf "[paragraph-styles.caption]\ntitle-format = true\n" @?= ["G03006"],
+      testCase "root ADR 0463 I7, root ADR 0547 I2: a title-format that is not a string is G03142" $ do
+        codesOf "[headings.1]\ntitle-format = 1\n" @?= ["G03142"]
+        codesOf "[paragraph-styles.caption]\ntitle-format = true\n" @?= ["G03142"],
       testCase "root ADR 0463 I6: a notation after a slot of the format is G03296" $
         codesOf "[headings.1]\ntitle-format = \"{number:kanji}\"\n" @?= ["G03296"]
     ]

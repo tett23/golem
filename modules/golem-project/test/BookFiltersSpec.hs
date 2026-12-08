@@ -37,7 +37,7 @@ tests :: TestTree
 tests =
   testGroup
     "[[book-filters]] (root ADR 0610)"
-    [ testCase "root ADR 0610 I15: the keys of book-filters" $ do
+    [ testCase "root ADR 0610 I15, root ADR 0547 I2: the keys of book-filters, an unknown one G03136 and a missing one G03135" $ do
         let src = manifestOf "[[book-filters]]\nfunction = \"functions/glossary.emet\"\nfilter = \"glossary\"\n\n[[book-filters]]\nfunction = \"functions/ruby.emet\"\nfilter = \"first-ruby\"\n"
         case parsed src of
           Right m -> do
@@ -46,9 +46,9 @@ tests =
             [fmap spanStart (bfFilterSpan b) | b <- manifestBookFilters m] @?= [Just (offsetOf src "\"glossary\""), Just (offsetOf src "\"first-ruby\"")]
           Left cs -> assertFailure (show cs)
         fmap manifestBookFilters (parsed (manifestOf "")) @?= Right []
-        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\nfiles = [\"a.gm\"]\n") @?= ["G03001"]
-        codesOf (manifestOf "[[book-filters]]\nplugin = \"p\"\nfunction = \"f.emet\"\nfilter = \"g\"\n") @?= ["G03001"]
-        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\norder = 1\n") @?= ["G03001"]
-        codesOf (manifestOf "[[book-filters]]\nfilter = \"g\"\n") @?= ["G03001"]
-        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\n") @?= ["G03001"]
+        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\nfiles = [\"a.gm\"]\n") @?= ["G03136"]
+        codesOf (manifestOf "[[book-filters]]\nplugin = \"p\"\nfunction = \"f.emet\"\nfilter = \"g\"\n") @?= ["G03136"]
+        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\norder = 1\n") @?= ["G03136"]
+        codesOf (manifestOf "[[book-filters]]\nfilter = \"g\"\n") @?= ["G03135"]
+        codesOf (manifestOf "[[book-filters]]\nfunction = \"f.emet\"\n") @?= ["G03135"]
     ]

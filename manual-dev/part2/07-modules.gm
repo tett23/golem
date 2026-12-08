@@ -100,6 +100,7 @@ golem-pdf は golem-svg に依存せず、golem-typeset が golem-svg の描画�
 HTML と EPUB は SVG をそのまま写すが、golem-driver の [code: buildCore] が、写す前に golem-svg の [code: Golem.Svg.Active] で動的なコンテンツを探す。
 同じ XML の読み手で読み、処理命令、要素、属性を文書の順にたどって、次の表のものを G08014 にする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0039-svg-active-content-in-html-and-epub.md]（docs/adr ADR 0039「HTML と EPUB に写す SVG の図版の、動的なコンテンツを拒む」）]
 G08014 があれば HTML と EPUB を書かず、PDF とプレーンテキストは書く。
+XML として読めない SVG は、PDF を組むときと同じ G08010 にし、同じく HTML と EPUB を書かない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0547-split-audited-diagnostics-by-cause-before-v1.md]（root ADR 0547「監査で見つかった diagnosticを原因別に v1.0.0 前に分ける」）]
 
 | 種類 | 拒むもの |
 | --- | --- |

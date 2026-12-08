@@ -623,7 +623,7 @@ applyBookFilters handlers program project contextOf docs0 = case (manifestBookFi
     chain _ [] docs warnings = let (checked, ds) = unzip (map after docs) in (checked, warnings <> concat ds)
     chain p (BookFilterDecl emet name _ site : rest) docs warnings =
       case either (const Nothing) Just (normalizeRelative emet) >>= \rel -> bookFilterOf handlers p rel name of
-        -- G03001 of the project stage, which stops assembly before this
+        -- G03141 of the project stage, which stops assembly before this
         Nothing -> (docs0, warnings)
         Just f -> case f site bytes docs of
           Left ds -> (docs0, ds)
@@ -1103,7 +1103,7 @@ functionFilterOf hs project program emet name site _path commands doc = do
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
   pure (f site bytes commands doc)
 
-{- | G03001 for a filter of [[filters]] its .emet does not have
+{- | G03141 (root ADR 0547) for a filter of [[filters]] its .emet does not have
 (docs/adr/0162), and for a book filter of [[book-filters]] its .emet does
 not have (root ADR 0610), at the value filter of the item (root ADR 0609).
 A name of a filter of the other kind says where to write it.
@@ -1112,12 +1112,12 @@ unknownFilters :: Project -> Maybe Program -> [Diagnostic]
 unknownFilters project = \case
   Nothing -> []
   Just p ->
-    [ diagnostic "G03001" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
+    [ diagnostic "G03141" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
     | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
       Right rel <- [normalizeRelative emet],
       Nothing <- [filterOf noHandlers p rel name]
     ]
-      <> [ diagnostic "G03001" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
+      <> [ diagnostic "G03141" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
          | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
            Right rel <- [normalizeRelative emet],
            Nothing <- [bookFilterOf noHandlers p rel name]
@@ -1266,8 +1266,8 @@ loadBibliographyRecords files project = do
         r <- try (BL.fromStrict <$> filesRead files rel) :: IO (Either SomeException BL.ByteString)
         pure $ case decodeCslRecords <$> r of
           Left _ -> Left (unreadable ("参考文献のファイルがありません: " <> T.pack p))
-          Right (Left (CslNotJson err)) -> Left (unreadable ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
-          Right (Left CslNotArray) -> Left (unreadable ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
+          Right (Left (CslNotJson err)) -> Left (diagnostic "G03160" Error manifestHead ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
+          Right (Left CslNotArray) -> Left (diagnostic "G03161" Error manifestHead ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
           Right (Left (CslUnwritable c ptr more)) ->
             Left
               ( diagnostic "G03108" Error manifestHead $

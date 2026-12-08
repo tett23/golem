@@ -32,7 +32,7 @@ import Golem.Project.Feature (Feature (..), FeatureSite (..))
 import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localGradientDef, localRegexStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Read (validStyleName)
-import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), captionZeroIndentKeys, gradientStops, singlePage)
+import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), akiCauseCodes, captionZeroIndentKeys, gradientStops, singlePage)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 
@@ -99,10 +99,11 @@ keywordArgsWith valueOf args =
 
 {- | An error of a value of a paragraph or a character style, of @style-def
 or of the keys of @style (root ADR 0467): an aki amount in a dimension is
-G03020 (docs/adr ADR 0019); the other codes are those of the reading.
+G03020 (docs/adr ADR 0019) unless the reading gives it the code of its
+cause (root ADR 0547); the other codes are those of the reading.
 -}
 styleDefValueDiagnostic :: Text -> Text -> SrcSpan -> Text -> Diagnostic
-styleDefValueDiagnostic owner code sp m = err (if "アキの量の指定が正しくありません" `T.isPrefixOf` m then "G03020" else code) sp (owner <> " の値が不正です: " <> m)
+styleDefValueDiagnostic owner code sp m = err (if "アキの量の指定が正しくありません" `T.isPrefixOf` m && code `notElem` akiCauseCodes then "G03020" else code) sp (owner <> " の値が不正です: " <> m)
 
 -- | A value or a positional argument written as a word or a string.
 localValue :: A.ArgValue -> Maybe LocalValue
@@ -222,7 +223,8 @@ fileStyles style header =
                       ]
                  in (nub (ps <> dependants), chars)
               | (code, name, _) <- cs,
-                code `elem` ["G03006", "G03008", "G03013", "G03118"]
+                -- the causes split off G03006 and G03013 drop the style as before (root ADR 0547)
+                code `elem` ["G03006", "G03008", "G03013", "G03118", "G03136", "G03142", "G03143", "G03144", "G03145", "G03146", "G03147", "G03148"]
               ]
             ls' =
               ls
@@ -334,7 +336,7 @@ fileStyles style header =
                       Left ms -> (defs, ds <> [err "G03006" sp ("@style-def の値が不正です: " <> m) | m <- ms])
                       Right d -> (defs <> [RegexDef sp name d], ds)
                     GradientKind
-                      | not (validStyleName name) -> (defs, ds <> [err "G03006" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
+                      | not (validStyleName name) -> (defs, ds <> [err "G03146" nameSp ("グラデーションの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name)])
                       | name `elem` [n | GradientDeclaration n _ <- defs] -> (defs, ds <> [err "G02053" nameSp ("同じ名前のグラデーションを二度定義しています: " <> name)])
                       | otherwise -> case localGradientDef [(key, v) | (key, _, v) <- kvs] of
                           Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" "G03006" (keySpan key sp kvs) m | (key, m) <- ms])
@@ -342,7 +344,7 @@ fileStyles style header =
                             let missing = [n | (_, n) <- toList (gradientStops d), Map.notMember n (stSwatches style)]
                              in if null missing
                                   then (defs <> [GradientDeclaration name (Just d)], ds)
-                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03006" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
+                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03013" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
                     OrdinaryKind k
                       | not (null [() | Def _ k' n _ <- defs, k' == k, n == name]) -> (defs, ds <> [err "G02053" sp ("同じ名前のスタイルを二度定義しています: " <> name)])
                       | otherwise -> case localStyleDefWithValues style k [(key, v) | (key, _, v) <- kvs] of

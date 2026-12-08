@@ -1296,9 +1296,12 @@ data SetCode = SetCode
     cbNotices :: [Diagnostic]
   }
 
-{- | Why a figure cannot be placed: G08010 with the reason, what an SVG
+{- | Why a figure cannot be placed: G08010 with the reason, G08123 a PDF
+with a feature Golem does not import and G08137 an SVG without a size or
+with a number of its size out of range, both with the reason (root ADR
+0547), what an SVG
 figure cannot be drawn for, G08011, G08016, G08017 and G08101 (golem-pdf ADR
 0008, 0009, docs/adr ADR 0054, 0084), or G08015, the joined content of a PDF page over
 256 MiB (docs/adr ADR 0051).
 -}
-data Unplaced = Unplaced !Text | ColorConversion !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64
+data Unplaced = Unplaced !Text | UnsupportedPdf !Text | UnsizedSvg !Text | ColorConversion !Text | EncryptedPdf | MissingPdfPage !Int !Int | UnsupportedSvg !S.SvgProblems | ContentTooLarge | StreamNumberTooLarge !Int64

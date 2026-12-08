@@ -81,9 +81,9 @@ tests =
         count (page "free" "12pt" <> "[paragraph-styles.h]\nline-pitch = \"auto\"\n[headings.1]\nsize = \"20pt\"\nparagraph-style = \"h\"\n") @?= 1,
       testCase "root ADR 0489 I1: grid placement is no G03308" $
         count (page "grid" "12pt" <> "[paragraph-styles.h]\nline-pitch = \"auto\"\n[headings.1]\nsize = \"20pt\"\nparagraph-style = \"h\"\n") @?= 0,
-      testCase "root ADR 0489 I1: a dimension of line-pitch in grid placement is G03006, no G03308" $ do
+      testCase "root ADR 0489 I1, root ADR 0547 I2: a dimension of line-pitch in grid placement is G03144, no G03308" $ do
         let src = page "grid" "10pt" <> "[paragraph-styles.tight]\nsize = \"10pt\"\nline-pitch = \"1pt\"\n"
-        either (map diagCode) (const []) (parseStyle (FileId 0) src) @?= [DiagnosticCode "G03006"]
+        either (map diagCode) (const []) (parseStyle (FileId 0) src) @?= [DiagnosticCode "G03144"]
         count src @?= 0,
       testCase "root ADR 0489 I1: without [page.grid] there is no pitch, no G03308" $
         count "[paragraph-styles.body]\nsize = \"10pt\"\nline-pitch = \"auto\"\n[headings.1]\nsize = \"20pt\"\nparagraph-style = \"body\"\n" @?= 0

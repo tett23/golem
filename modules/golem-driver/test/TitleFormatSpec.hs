@@ -296,9 +296,9 @@ diagnosticTests =
     testCase "root ADR 0463 I6: an unreadable title-format of @style-def is one G03296 at the definition" $ do
       (ds, srcs) <- buildTitled checkOnly bothManifest (fmtStyle "" "") [("a.gm", "@style-def paragraph caption title-format=\"{nmber}{titel}\"\n\n# 海\n")]
       errorSites srcs ds @?= [("G03296", Just "a.gm", 0)],
-    testCase "root ADR 0463 I7: a title-format of @style-def that is not a string is G03006" $ do
+    testCase "root ADR 0463 I7: a title-format of @style-def that is not a string is G03142 (root ADR 0547 I2)" $ do
       (ds, _) <- buildTitled checkOnly bothManifest (fmtStyle "" "") [("a.gm", "@style-def paragraph caption title-format=1\n\n# 海\n")]
-      errorCodes ds @?= ["G03006"],
+      errorCodes ds @?= ["G03142"],
     testCase "root ADR 0463 I7: {vars.series} without [vars] series is one G03297 at the value, for each slot" $ do
       let style = headingFormat "{vars.series}{number}{vars.series?}{title}"
       (ds, srcs) <- buildTitled checkOnly bothManifest style [("a.gm", chapter)]

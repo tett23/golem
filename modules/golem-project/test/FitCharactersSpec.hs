@@ -42,8 +42,8 @@ tests =
     [ testCase "root ADR 0465 I6: drop-gap accepts zero and positive dimensions in style.toml and style-def" $ do
         mapM_ (\v -> codesOf ("[paragraph-styles.lead]\ndrop-lines = 3\ndrop-gap = " <> v <> "\n") @?= []) ["\"0pt\"", "\"2pt\"", "\"0.5zw\""]
         localCodes "drop-gap" (LocalString "2pt") @?= [],
-      testCase "root ADR 0465 I6: invalid drop-lines and negative drop-gap produce one G03006 each" $ do
-        mapM_ (\v -> codesOf ("[paragraph-styles.lead]\ndrop-lines = " <> v <> "\n") @?= ["G03006"]) ["0", "-1", "2.5", "true", "\"3\""]
+      testCase "root ADR 0465 I6, root ADR 0547 I2: invalid drop-lines and negative drop-gap produce one G03006 each, a wrong type one G03142" $ do
+        mapM_ (\(v, c) -> codesOf ("[paragraph-styles.lead]\ndrop-lines = " <> v <> "\n") @?= [c]) [("0", "G03006"), ("-1", "G03006"), ("2.5", "G03142"), ("true", "G03142"), ("\"3\"", "G03142")]
         codesOf "[paragraph-styles.lead]\ndrop-gap = \"-1pt\"\n" @?= ["G03006"],
       testCase "root ADR 0466 I6: fit-characters of 1 and 4 read in style.toml and @style-def" $ do
         codesOf "[paragraph-styles.title]\nfit-characters = 1\n" @?= []
@@ -56,12 +56,12 @@ tests =
       testCase "root ADR 0466 I6: fit-characters = 0 is one G03006" $ do
         codesOf "[paragraph-styles.title]\nfit-characters = 0\n" @?= ["G03006"]
         localCodes "fit-characters" (LocalWord "0") @?= ["G03006"],
-      testCase "root ADR 0466 I6: each value of fit-characters that is not a natural number greater than 0 is one G03006" $ do
+      testCase "root ADR 0466 I6, root ADR 0547 I2: a negative fit-characters is one G03006, one of a wrong type one G03142" $ do
         mapM_
-          (\v -> codesOf ("[paragraph-styles.title]\nfit-characters = " <> v <> "\n") @?= ["G03006"])
-          ["-1", "\"4\"", "2.5", "true", "[4]"]
+          (\(v, c) -> codesOf ("[paragraph-styles.title]\nfit-characters = " <> v <> "\n") @?= [c])
+          [("-1", "G03006"), ("\"4\"", "G03142"), ("2.5", "G03142"), ("true", "G03142"), ("[4]", "G03142")]
         localCodes "fit-characters" (LocalWord "-1") @?= ["G03006"]
-        localCodes "fit-characters" (LocalString "x") @?= ["G03006"],
+        localCodes "fit-characters" (LocalString "x") @?= ["G03142"],
       testCase "root ADR 0466 I6: drop-lines reads as fit-characters does" $ do
         codesOf "[paragraph-styles.lead]\ndrop-lines = 3\n" @?= []
         codesOf "[paragraph-styles.lead]\ndrop-lines = 0\n" @?= ["G03006"],

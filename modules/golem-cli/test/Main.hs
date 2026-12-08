@@ -620,13 +620,13 @@ tomlMessageTests :: TestTree
 tomlMessageTests =
   testGroup
     "TOML messages in Japanese (golem-project ADR 0007)"
-    [ testCase "G03001 and G03006 show no message of toml-parser" $ do
+    [ testCase "G03135 and G03136 show no message of toml-parser (root ADR 0547)" $ do
         (code, err) <- golemIn [("manifest.toml", T.unpack (T.replace "title = \"T\"\n" "" (T.pack manifestText))), ("a.gm", "本文。\n")] ["check"]
         assertEqual err (ExitFailure 1) code
-        assertBool err ("G03001" `isInfixOf` err && "必須のキーがありません: metadata.title" `isInfixOf` err)
+        assertBool err ("G03135" `isInfixOf` err && "必須のキーがありません: metadata.title" `isInfixOf` err)
         (code', err') <- golemIn [("manifest.toml", manifestText), ("style.toml", "[page]\nsize = \"A5\"\nbindng = \"left\"\n"), ("a.gm", "本文。\n")] ["check"]
         assertEqual err' (ExitFailure 1) code'
-        assertBool err' ("G03006" `isInfixOf` err' && "知らないキーです: page.bindng" `isInfixOf` err')
+        assertBool err' ("G03136" `isInfixOf` err' && "知らないキーです: page.bindng" `isInfixOf` err')
         mapM_
           (\w -> assertBool (w <> " in " <> err <> err') (not (w `isInfixOf` (err <> err'))))
           ["unexpected key", "missing key", "expected ", "lexical error", "parse error"],
