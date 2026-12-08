@@ -2422,6 +2422,50 @@ notoEmojiPdf target style source = do
   emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
   colourPdfFor target (style <> colourStyle "emoji") [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] source
 
+-- | The style of the colour tests in vertical text (root ADR 0629).
+colourVerticalStyle :: BS.ByteString
+colourVerticalStyle = replaceIn "lines = 30" "lines = 20" (replaceIn "horizontal" "vertical" horizontalStyle)
+
+{- | 海1海 or 海❤海, the digit or the heart without VS16 from Noto Color
+Emoji, as the study of root ADR 0629 set them.
+-}
+notoSubsetPdf :: BS.ByteString -> Char -> IO (BuildResult, ColourPdf)
+notoSubsetPdf style ch = do
+  noto <- notoBytes
+  emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+  let match = if ch == '1' then "U+0031" else "U+2764"
+  colourPdf (style <> colourStyle match) [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)] (T.pack ['\x6D77', ch, '\x6D77', '\n'])
+
+{- | The matrices that map the unit square of each image a content stream
+draws onto the page: the cm of the image after the cm of the q it is in.
+-}
+imageMatrices :: BS.ByteString -> [(Double, Double, Double, Double, Double, Double)]
+imageMatrices content = go [identity] [] (BC.words content)
+  where
+    identity = (1, 0, 0, 1, 0, 0)
+    go _ _ [] = []
+    go stack@(m : rest) operands (w : ws) = case w of
+      "q" -> go (m : stack) [] ws
+      "Q" -> go (if null rest then stack else rest) [] ws
+      "cm" | [f, e, d, c, b, a] <- take 6 operands -> go (times (a, b, c, d, e, f) m : rest) [] ws
+      "Do" -> m : go stack [] ws
+      _ | Just v <- number w -> go stack (v : operands) ws
+      _ -> go stack [] ws
+    go [] _ _ = []
+    times (a, b, c, d, e, f) (a', b', c', d', e', f') =
+      (a * a' + b * c', a * b' + b * d', c * a' + d * c', c * b' + d * d', e * a' + f * c' + e', e * b' + f * d' + f')
+    number v = case reads (BC.unpack (if "." `BS.isPrefixOf` v then "0" <> v else if "-." `BS.isPrefixOf` v then "-0" <> BS.drop 1 v else v)) of
+      [(x, "")] -> Just (x :: Double)
+      _ -> Nothing
+
+-- | The lengths of the two sides of an image, along its width and its height.
+imageSides :: (Double, Double, Double, Double, Double, Double) -> [Double]
+imageSides (a, b, c, d, _, _) = [sqrt (a * a + b * b), sqrt (c * c + d * d)]
+
+-- | A matrix as six numbers rounded to four places.
+round6 :: (Double, Double, Double, Double, Double, Double) -> [Double]
+round6 (a, b, c, d, e, f) = [fromIntegral (round (v * 10000) :: Integer) / 10000 | v <- [a, b, c, d, e, f]]
+
 -- | The placements of the images a content stream draws: @w 0 0 h x y cm /ImN Do Q@.
 imagePlacements :: BS.ByteString -> [(Double, Double, Double, Double)]
 imagePlacements content =
@@ -2832,6 +2876,30 @@ ligatureTests =
       filter isError (brDiagnostics hidden) @?= []
       imageCount concealed @?= 0
       extractedText (unicodeOf concealed) (pageContent concealed) @?= "",
+    testCase "root ADR 0629 I1: a bitmap glyph turned in vertical text turns its image, its sides those of horizontal text" $ do
+      (_, flat) <- notoSubsetPdf horizontalStyle '1'
+      (_, turned) <- notoSubsetPdf colourVerticalStyle '1'
+      case (imageMatrices (pageContent flat), imageMatrices (pageContent turned)) of
+        ([h@(_, _, _, _, _, _)], [v@(a, b, c, d, _, _)]) -> do
+          -- turned 90 degrees clockwise, as the glyph run of the digit is
+          assertBool (show v) (abs a < 0.01 && abs d < 0.01 && b < 0 && c > 0)
+          assertBool (show (h, v)) (all (< 0.01) (zipWith (\x y -> abs (x - y)) (imageSides h) (imageSides v)))
+          -- larger than the em, and not shrunk
+          assertBool (show v) (all (> 10) (imageSides v))
+        other -> assertFailure (show other),
+    testCase "root ADR 0629 I2, I3: an upright bitmap glyph of vertical text is within the em, its centre on the centre line" $ do
+      (_, pdf) <- notoSubsetPdf colourVerticalStyle '\x2764'
+      case (imageMatrices (pageContent pdf), textGlyphs (pageContent pdf)) of
+        ([m@(a, b, c, d, e, _)], g : _) -> do
+          let centre = read (BC.unpack (dX g)) :: Double
+          assertBool (show (m, centre)) (abs (e + (a + c) / 2 - centre) <= 0.01)
+          assertBool (show m) (all (<= 10.0001) (imageSides m) && b == 0 && c == 0 && d > 0)
+        other -> assertFailure (show other),
+    testCase "root ADR 0629 I4: the images of horizontal text are placed as before" $ do
+      (_, digit) <- notoSubsetPdf horizontalStyle '1'
+      (_, heart) <- notoSubsetPdf horizontalStyle '\x2764'
+      map round6 (imageMatrices (pageContent digit) <> imageMatrices (pageContent heart))
+        @?= [[12.4771, 0, 0, 11.7431, 69.1929, 532.9749], [12.4771, 0, 0, 11.7431, 66.6929, 532.9749]],
     testCase "root ADR 0588 I1, I2, I3, I4: an outline across part of a ligature keeps the shaped cluster" $ do
       (_, serif) <- realLatinFonts
       let style = replaceIn "characters = 12" "characters = 24" horizontalStyle <> "\n[fonts.body]\nja = \"fonts/serif.ttf\"\nlatin = \"fonts/serif.ttf\"\n"

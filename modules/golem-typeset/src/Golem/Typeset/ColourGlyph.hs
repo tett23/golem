@@ -198,8 +198,12 @@ drawColourGlyph dpi foreground face g placement = case cfPaint face g of
     emptyAt (x, y) = Rect x y 0 0
 
 {- | The image of a bitmap glyph in the box of its strike's metrics, on the
-page (root ADR 0594): upright in vertical text, shrunk about its centre to the em when its advance,
-width or height is larger. The image is drawn upright, without the slant of the run.
+page (root ADR 0594). A glyph upright in vertical text is shrunk about its
+centre to the em when its advance, width or height is larger, and the
+centre of its box goes to the centre line of the line, the x of its
+vertical origin (root ADR 0629). A glyph turned in vertical text turns its
+image with it, by the 90 degrees of its matrix, without shrinking it
+(root ADR 0629). The image is drawn without the slant of the run.
 -}
 bitmapDrawing :: ColourFace -> Int -> Placement -> Maybe (Either ColourIssue ColourDrawing)
 bitmapDrawing face g placement = do
@@ -222,16 +226,26 @@ bitmapDrawing face g placement = do
       largest = maximum [advance, w, h]
       scale = if vertical && largest > 1 then 1 / largest else 1
       (cx, cy) = (left + w / 2, top - h / 2)
-      corner (px, py) = (cx + scale * (px - cx), cy + scale * (py - cy))
+      -- upright in vertical text: the centre on the vertical origin, the centre line of the line
+      across = case plAnchor placement of
+        (ax, _) | vertical && ax /= 0 -> fromRational ax
+        _ -> cx
+      corner (px, py) = (across + scale * (px - cx), cy + scale * (py - cy))
       u = fromIntegral (cfUnitsPerEm face)
       m = placementAffine (cfUnitsPerEm face) placement
       points = [toSp (apply m (x * u, y * u)) | (x, y) <- map corner [(left, top - h), (left + w, top)]]
       rect = case points of
         [(x0, y0), (x1, y1)] -> Rect (min x0 x1) (min y0 y1) (abs (x1 - x0)) (abs (y1 - y0))
         _ -> Rect 0 0 0 0
+      -- turned 90 degrees in vertical text: the image turned into the rectangle, as wide as it is high
+      draw ref = case plMatrix placement of
+        (0, b, _, _)
+          | b < 0 -> P.Turned P.TurnedRight rect [P.Image ref (Rect 0 0 (rectH rect) (rectW rect))]
+          | b > 0 -> P.Turned P.TurnedLeft rect [P.Image ref (Rect 0 0 (rectH rect) (rectW rect))]
+        _ -> P.Image ref rect
   pure $ case decoded of
     Left why -> Left (BitmapIssue (T.pack why))
-    Right img -> Right (ColourDrawing ImageColour [P.Image (P.glyphImageRef img) rect] rect)
+    Right img -> Right (ColourDrawing ImageColour [draw (P.glyphImageRef img)] rect)
 
 data PaintEnv = PaintEnv
   { peFace :: ColourFace,

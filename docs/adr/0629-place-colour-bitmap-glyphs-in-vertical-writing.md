@@ -1,6 +1,6 @@
 # ADR 0629: 縦組みのビットマップのカラーのグリフを、字の向きと行の中心に合わせて置く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -7,6 +7,7 @@ import Data.Text (Text)
 import Golem.Font
 import Golem.Length (Sp (..))
 import Golem.Pdf qualified as P
+import Golem.Pdf.Rect (Rect (..))
 import Golem.Typeset.ColourGlyph
 import Golem.Typeset.Fonts (ColourFace (..))
 import Test.Tasty
@@ -16,7 +17,7 @@ colourGlyphTests :: TestTree
 colourGlyphTests =
   testGroup
     "the colour glyphs of the PDF (root ADR 0596)"
-    [ testCase "root ADR 0596 I2: a cycle, an unclosed transform, clip or group, and a coordinate that is not finite make the paint unusable" $ do
+    $ [ testCase "root ADR 0596 I2: a cycle, an unclosed transform, clip or group, and a coordinate that is not finite make the paint unusable" $ do
         let red = PaletteColour 255 0 0 255
             unusable =
               [ [PaintColourGlyphFailed 3],
@@ -84,6 +85,66 @@ colourGlyphTests =
           Just (Right (ColourDrawing kind marks _)) -> (kind, length marks) @?= (VectorColour, 8)
           other -> assertFailure (show other)
     ]
+      <> exactEmTests
+
+{- | The rows of the boundaries of root ADR 0629 where the bitmap is
+exactly one em: the bitmap of the heart of Noto Color Emoji, its strike
+made as large as its advance, width or height, whichever is largest.
+-}
+exactEmTests :: [TestTree]
+exactEmTests =
+  [ testCase "root ADR 0629 I1: a turned bitmap glyph of exactly one em turns its image, the size of horizontal text" $ do
+      (face, g) <- exactEmHeart
+      let flat = imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (0, 0) False)
+          turned = imageMatrixOf face g (Placement size (0, -1, 1, 0) (Sp 1000000, Sp 2000000) (0, 0) False)
+      case (flat, turned) of
+        (Just h, Just v@(a, b, c, d, _, _)) -> do
+          assertBool (show v) (abs a < tolerance && abs d < tolerance && b < 0 && c > 0)
+          assertBool (show (h, v)) (and (zipWith (\x y -> abs (x - y) <= tolerance) (sides h) (sides v)))
+          assertBool (show v) (abs (maximum (sides v) - em) <= tolerance)
+        other -> assertFailure (show other),
+    testCase "root ADR 0629 I2, I3: an upright bitmap glyph of exactly one em is within the em, its centre on the centre line" $ do
+      (face, g) <- exactEmHeart
+      case imageMatrixOf face g (Placement size (1, 0, 0, 1) (Sp 1000000, Sp 2000000) (1 / 2, 88 / 100) True) of
+        Just m@(a, _, c, _, e, _) -> do
+          assertBool (show m) (abs (e + (a + c) / 2 - 1000000) <= tolerance)
+          assertBool (show m) (all (<= em + tolerance) (sides m))
+        other -> assertFailure (show other)
+  ]
+  where
+    size = Sp (10 * 65536)
+    em = 10 * 65536
+    -- 0.01pt in sp
+    tolerance = 0.01 * 65536
+    sides (a, b, c, d, _, _) = [sqrt (a * a + b * b), sqrt (c * c + d * d)]
+
+exactEmHeart :: IO (ColourFace, Int)
+exactEmHeart = do
+  bytes <- BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+  f <- loadFontAt defaultInstance bytes >>= either (assertFailure . show) pure
+  let g = glyphOf f "\x2764"
+  bm <- maybe (assertFailure "no bitmap of the heart") pure (glyphBitmap f g)
+  let px = maximum [gbAdvance bm, gbWidth bm, gbHeight bm]
+      exact = bm {gbPpemX = px, gbPpemY = px}
+  pure (ColourFace (fontUnitsPerEm f) (glyphPaint f) (\h -> if h == g then Just exact else Nothing) (glyphLayerOutline f), g)
+
+-- | The matrix, in sp, that maps the unit square of the one image of a bitmap glyph onto the page.
+imageMatrixOf :: ColourFace -> Int -> Placement -> Maybe (Double, Double, Double, Double, Double, Double)
+imageMatrixOf face g placement = case drawColourGlyph 600 Nothing face g placement of
+  Just (Right (ColourDrawing ImageColour marks _)) -> case concatMap (matrices (1, 0, 0, 1, 0, 0)) marks of
+    [m] -> Just m
+    _ -> Nothing
+  _ -> Nothing
+  where
+    sp (Sp v) = fromIntegral v :: Double
+    matrices m mark = case mark of
+      P.Image _ (Rect x y w h) -> [times (sp w, 0, 0, sp h, sp x, sp y) m]
+      P.Turned P.TurnedRight (Rect x y _ h) ms -> concatMap (matrices (times (0, -1, 1, 0, sp x, sp (y + h)) m)) ms
+      P.Turned P.TurnedLeft (Rect x y w _) ms -> concatMap (matrices (times (0, 1, -1, 0, sp (x + w), sp y) m)) ms
+      P.Saved ms -> concatMap (matrices m) ms
+      _ -> []
+    times (a, b, c, d, e, f) (a', b', c', d', e', f') =
+      (a * a' + b * c', a * b' + b * d', c * a' + d * c', c * b' + d * d', e * a' + f * c' + e', e * b' + f * d' + f')
 
 -- | A square of the em, as the outline of a clip.
 square :: [OutlineSegment]
