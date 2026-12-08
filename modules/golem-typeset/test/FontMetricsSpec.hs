@@ -116,7 +116,7 @@ loaded bytes = do
 
 embedWith :: LoadedFonts -> Int -> Bool -> [Int] -> IO P.Font
 embedWith lf face vertical gids =
-  lfEmbed lf face vertical (const Nothing) [(g, T.empty) | g <- gids] >>= either (assertFailure . show) (pure . fst)
+  lfEmbed lf face vertical [(g, T.empty) | g <- gids] >>= either (assertFailure . show) (pure . fst)
 
 embedded :: ByteString -> Bool -> [Int] -> IO P.Font
 embedded bytes vertical gids = do

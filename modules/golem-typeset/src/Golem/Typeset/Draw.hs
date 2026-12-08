@@ -292,11 +292,11 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                       then pure (Left stops)
                       else do
                         -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
-                        let embedWith firsts = Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firsts) gts)
-                        embedded <- embedWith firstUses used
+                        let embedWith = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
+                        embedded <- embedWith used
                         -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                        screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, firsts) -> do
-                          screenFonts <- if u == used then pure embedded else embedWith firsts u
+                        screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, _) -> do
+                          screenFonts <- if u == used then pure embedded else embedWith u
                           pure (screenFonts, rs, ci, f)
                         -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
                         let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) (Just . fst)) embedded) else []

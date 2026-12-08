@@ -39,7 +39,10 @@ CID キーの CFF は、そのまま書く。
 - charset は、CID とグリフ番号を等しくする（format 2 の一つの範囲）。
 - FDArray は、元の Private DICT を持つ Font DICT を一つだけ持ち、FDSelect はすべてのグリフに 0 を当てる（format 3 の一つの範囲）。
 - seac の形の `endchar` を持つグリフは、基のグリフの輪郭と、付けるグリフの輪郭を (adx, ady) だけ動かしたものを、一つのグリフの輪郭として書き直す。書き直した輪郭はヒントを持たない。部品のグリフは、サブセットに残す（サブセットが部品を含むことは [root ADR 0420](../adr/0420-validate-the-seac-components-of-embedded-cff.md) の検査が確かめる）。
-- seac が指す部品のグリフが元のフォントに無いときは G08135 のエラーとし、PDF を書かない。seac のグリフか部品の輪郭が `div`、`mul`、`sqrt`、`random` を使い、ちょうどの値で読めないときは G08108 のエラーとする。
+- `cidKeyedCff` は、使うグリフの集合を受け取る。使うグリフは、原稿が使うグリフと .notdef（グリフの番号 0）である（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
+- 使うグリフの seac が指す部品のグリフが元のフォントに無いときは、G08115 のエラーとし、PDF を書かない。位置は `cffFontProgram` に渡したファイルの先頭（ビルドでは `style.toml` の先頭）、メッセージは G08115 のものとする。サブセットを作る前の [root ADR 0420](../adr/0420-validate-the-seac-components-of-embedded-cff.md) の検査が先に同じ原因を G08115 として止めるので、この経路は二つの判定がずれたときにだけ通る（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
+- 使うグリフの seac のグリフか部品の輪郭が `div`、`mul`、`sqrt`、`random` を使い、ちょうどの値で読めないときは G08108 のエラーとする。
+- 使わないグリフの seac が指す部品のグリフが元のフォントに無いとき、または使わないグリフの seac を読めないときは、そのグリフを長さ 0 の CharString として書き、diagnostic を出さない（[golem-pdf ADR 0020](adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
 
 seac の形でないグリフの CharString、Global Subrs と local Subrs は、バイト列を変えずに書く。
 ただし、CharStrings の INDEX の中で、終わりのオフセットが始まりのオフセットより前にある項目は、FreeType が読めないグリフなので、空の CharString として書く。

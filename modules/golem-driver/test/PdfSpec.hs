@@ -9,6 +9,7 @@ import Data.ByteString.Char8 qualified as BC
 import Data.Either (isRight)
 #endif
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IntSet qualified as IntSet
 import Data.List (group, isSuffixOf, nub, sort, sortOn, zip4)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
@@ -227,18 +228,25 @@ pdfPipelineTests =
         (sans, _) <- realLatinFonts
         let renamed = renameTable "CFF " "CFX " sans
             expected = diagnostic "G08018" Error (mkSpan (FileId 3) 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"
-        let at _ = mkSpan (FileId 3) 0 0
-        cffFontProgram (FileId 3) "fonts/sans.otf" at renamed @?= Left [expected]
-        case cffFontProgram (FileId 3) "fonts/sans.otf" at sans of
+        cffFontProgram (FileId 3) "fonts/sans.otf" (IntSet.fromList [0]) renamed @?= Left [expected]
+        case cffFontProgram (FileId 3) "fonts/sans.otf" (IntSet.fromList [0]) sans of
           Right (P.CffProgram b) -> BS.take 3 b @?= BS.pack [1, 0, 4]
           other -> assertFailure (either show (const "another program") other),
+      testCase "golem-pdf ADR 0020 I5: a glyph used whose seac misses a component is G08115 at the top of the file given" $ do
+        (sans, _) <- realLatinFonts
+        -- b (glyph 29) as a seac of the code 0, which StandardEncoding has no character for
+        let broken = seacUsed (seacProgram 0 193) sans
+            expected = diagnostic "G08115" Error (mkSpan (FileId 3) 0 0) "CFF の seac の部品のグリフがフォントにありません: fonts/sans.otf のグリフ 29"
+        cffFontProgram (FileId 3) "fonts/sans.otf" (IntSet.fromList [0, 29]) broken @?= Left [expected]
+        -- b not used: the program is written
+        assertBool "b not used" (isRight (cffFontProgram (FileId 3) "fonts/sans.otf" (IntSet.fromList [0, 2]) broken)),
       testCase "an error the embedding returns stops the build at the top of style.toml, and no PDF is written (golem-pdf ADR 0011, 0013)" $ do
         (sans, _) <- realLatinFonts
         -- the embedding is replaced by one that always fails: no project font
         -- is known to reach G08018 through the real provider (golem-pdf ADR 0013)
         let failing =
               FontProvider $ \files fid style locals ->
-                fmap (\lf -> lf {lfEmbed = \_ _ _ _ -> pure (Left [diagnostic "G08018" Error (mkSpan fid 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"])})
+                fmap (\lf -> lf {lfEmbed = \_ _ _ -> pure (Left [diagnostic "G08018" Error (mkSpan fid 0 0) "フォントから CFF の表を取り出せません: fonts/sans.otf"])})
                   <$> loadFonts golemFontProvider files fid style locals
         b <- buildMarksFilesWith "Text.\n" (\o -> o {optFonts = failing}) (Just sansStyle) [("fonts/sans.otf", sans)]
         map diagCode (bErrors b) @?= [DiagnosticCode "G08018"]
@@ -354,11 +362,18 @@ pdfPipelineTests =
           testCase "root ADR 0420 I2: two arguments besides the width are G08114" $
             seacBuild (seacUsed (seacNum 65 <> seacNum 193 <> [14])) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08114"], False)),
           testCase "root ADR 0420 I2: an achar whose character the charset has not is G08115" $
-            -- code 166 is florin (SID 101), which the font has not; G08135 as well, as the CFF cannot be made CID-keyed (golem-pdf ADR 0019)
-            seacBuild (seacUsed (seacProgram 65 166)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08115", DiagnosticCode "G08135"], False)),
+            -- code 166 is florin (SID 101), which the font has not; G08115 alone (golem-pdf ADR 0020)
+            seacBuild (seacUsed (seacProgram 65 166)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08115"], False)),
           testCase "root ADR 0420 I2: bchar 0, a code of no character in StandardEncoding, is G08115" $
-            -- FreeType reads it, and the PDF would be written without the check; G08135 as well (golem-pdf ADR 0019)
-            seacBuild (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115", DiagnosticCode "G08135"], False)),
+            -- FreeType reads it, and the PDF would be written without the check; G08115 alone (golem-pdf ADR 0020)
+            seacBuild (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115"], False)),
+          testCase "golem-pdf ADR 0020 I1, I2: a seac without its base is one G08115 in preflight, and no G08135" $ do
+            (sans, _) <- realLatinFonts
+            withSystemTempDirectory "golem-preflight" $ \tmp -> do
+              writeProject tmp miniManifest sansStyle "b\n" [("fonts/sans.otf", seacUsed (seacProgram 0 193) sans)]
+              p <- preflight (defaultPreflightOptions tmp) {poFonts = golemFontProvider}
+              [(diagCode d, diagMessage d) | d <- prDiagnostics p, diagCode d `elem` [DiagnosticCode "G08115", DiagnosticCode "G08135"]]
+                @?= [(DiagnosticCode "G08115", "CFF の seac の部品のグリフがフォントにありません: fonts/sans.otf のグリフ 29")],
           testCase "root ADR 0420 I2: a component that is a seac itself is G08116" $
             seacBuild (seacAccent (seacProgram 65 66) . seacUsed (seacProgram 65 193)) >>= (@?= ([DiagnosticCode "G08109", DiagnosticCode "G08116"], False)),
           testCase "root ADR 0420 I2: a seac in a CID-keyed font is G08117" $ do
@@ -376,6 +391,28 @@ pdfPipelineTests =
             seacBuild (seacUsed (seacNum 0 <> seacNum 0 <> [12, 23] <> seacNum 64 <> [12, 10] <> seacNum 193 <> [14])) >>= (@?= ([DiagnosticCode "G08109"], False)),
           testCase "root ADR 0420 I3: a font without a seac gives the PDF as before" $
             seacBuild id >>= (@?= ([], True))
+        ],
+      testGroup
+        "a missing seac component reported once as G08115 (golem-pdf ADR 0020)"
+        [ testCase "golem-pdf ADR 0020 I1, I2, I3: a font without a seac, and a seac whose components are there, give the PDF without G08115 or G08135" $ do
+            seacOnce "b\n" id >>= (@?= ([], True))
+            seacOnce "b\n" (seacUsed (seacProgram 65 193)) >>= (@?= ([], True)),
+          testCase "golem-pdf ADR 0020 I1, I2, I3: a seac without its base, or without both components, is one G08115, and no PDF" $ do
+            seacOnce "b\n" (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115"], False))
+            seacOnce "b\n" (seacUsed (seacProgram 0 0)) >>= (@?= ([DiagnosticCode "G08115"], False)),
+          testCase "golem-pdf ADR 0020 I1, I2, I3: seacs without a component in two glyphs are two G08115, and no PDF" $
+            -- d (glyph 31) as a seac without its accent
+            seacOnce "bd\n" (seacGlyph31 (seacProgram 65 0) . seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115", DiagnosticCode "G08115"], False)),
+          testCase "golem-pdf ADR 0020 I2, I3: the same glyph used twice is one G08115, and no PDF" $
+            seacOnce "bb\n" (seacUsed (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115"], False)),
+          testCase "golem-pdf ADR 0020 I2, I3: a .notdef whose seac misses a component is one G08115 while the text uses other glyphs, and no PDF" $
+            seacOnce "b\n" (seacNotdef (seacProgram 0 193)) >>= (@?= ([DiagnosticCode "G08115"], False)),
+          testCase "golem-pdf ADR 0020 I1, I2: bchar without a character and achar 256 is G08114, and no G08115" $ do
+            (codes, _) <- seacBuild (seacUsed (seacProgram 0 256))
+            (DiagnosticCode "G08114" `elem` codes, filter (`elem` [DiagnosticCode "G08115", DiagnosticCode "G08135"]) codes) @?= (True, []),
+          testCase "golem-pdf ADR 0020 I1, I2: a component whose own component is missing is G08116, and no G08115" $ do
+            (codes, _) <- seacBuild (seacAccent (seacProgram 0 66) . seacUsed (seacProgram 65 193))
+            (DiagnosticCode "G08116" `elem` codes, filter (`elem` [DiagnosticCode "G08115", DiagnosticCode "G08135"]) codes) @?= (True, [])
         ],
       testCase "ADR 0357 I1: used local subroutine endpoint exceeds the table" $ do
         (sans, _) <- realLatinFonts
@@ -3065,15 +3102,29 @@ seacBuild rewrite = do
   where
     sansStyle' = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/sans.otf\"\n"
 
+{- | Builds a text with Source Sans Pro rewritten (golem-pdf ADR 0020): the
+G08115 and G08135 among the errors, and whether the PDF was written.
+-}
+seacOnce :: T.Text -> (BS.ByteString -> BS.ByteString) -> IO ([DiagnosticCode], Bool)
+seacOnce source rewrite = do
+  (sans, _) <- realLatinFonts
+  b <- buildMarksFilesWith source (\o -> o {optFonts = golemFontProvider}) (Just sansStyle') [("fonts/sans.otf", rewrite sans)]
+  pure (filter (`elem` [DiagnosticCode "G08115", DiagnosticCode "G08135"]) (map diagCode (bErrors b)), isJust (bPdf b))
+  where
+    sansStyle' = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/sans.otf\"\n"
+
 {- | The CharStrings of Source Sans Pro rewritten in place (root ADR 0420):
 the glyph b (29, 56 bytes), its seacBase A (code 65, glyph 2), its seacAccent grave
 (code 193, glyph 1804) and the local subroutine 503, the last of the 611.
 -}
-seacUsed, seacBase, seacAccent, seacSubroutine503 :: [Word8] -> BS.ByteString -> BS.ByteString
+seacUsed, seacBase, seacAccent, seacSubroutine503, seacGlyph31, seacNotdef :: [Word8] -> BS.ByteString -> BS.ByteString
 seacUsed program f = seacExpect 51650 [134, 248, 81] f (seacPatch 51650 56 14 program f)
 seacBase program f = seacExpect 51363 [97, 29, 14] f (seacPatch 51363 3 14 program f)
 seacAccent program f = seacExpect 116734 [123, 248, 49] f (seacPatch 116734 15 14 program f)
 seacSubroutine503 program f = seacExpect 130482 [57, 251, 118] f (seacPatch 130482 34 11 program f)
+-- d (glyph 31, 35 bytes) and .notdef (glyph 0, 88 bytes) (golem-pdf ADR 0020)
+seacGlyph31 program f = seacExpect 51709 [136, 248, 81] f (seacPatch 51709 35 14 program f)
+seacNotdef program f = seacExpect 51272 [234, 139, 197] f (seacPatch 51272 88 14 program f)
 
 -- | The rewritten bytes, if the bytes at an offset are those expected.
 seacExpect :: Int -> [Word8] -> BS.ByteString -> BS.ByteString -> BS.ByteString
