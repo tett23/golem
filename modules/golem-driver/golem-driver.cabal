@@ -259,9 +259,8 @@ test-suite golem-driver-output-test
   import:           driver-suite
   type:             exitcode-stdio-1.0
   main-is:          OutputMain.hs
-  -- the modules of golem-evaluate that the tests import (root ADR 0434),
-  -- and the import of Markdown for its round trip (root ADR 0607 I6)
-  build-depends:    golem-evaluate, golem-markdown
+  -- the modules of golem-evaluate that the tests import (root ADR 0434)
+  build-depends:    golem-evaluate
   other-modules:
     RubyAdjacentSpec
     BibliographyExamplesSpec
