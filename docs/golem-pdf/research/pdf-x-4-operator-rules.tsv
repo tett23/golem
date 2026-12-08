@@ -1,0 +1,127 @@
+RuleID	Operator	Kind	Applicability	Pass	FailExample	Source	ISOClause	ReplacesRowID
+OP-001	*	operands	内容ストリーム (ページ、Form XObject、パターン、Type 3 の CharProcs、注釈の外観) のすべての演算子	演算子の直前に並ぶオペランドの個数が、その演算子の表の個数と等しい。前の演算子の後に余ったオペランドが無い。	`10 20 30 m` (m は 2 個)。`5 0 0 l` (l は 2 個)。	L6366-6367; L6379-6383; L45131-45133	-	PDF16-OP-001..073
+OP-002	*	operands	同上	オペランドは直接オブジェクトで、ストリームでも間接参照でもない。辞書をオペランドに置くのは DP と BDC の properties だけである。	`5 0 R Do`。`<< /LW 2 >> gs`。	L6370-6372; L35101-35115	-	PDF16-OP-001..073
+OP-003	*	unknown	BX と EX の対の外	演算子の語が表A.1 の 73 個のどれかである。	`PS` (表A.1 に無い)。綴りを誤った `Tx`。	L6405-6406; L41008-41187; L45131-45133	6.19	PDF16-OP-009, PDF16-OP-022, PDF16-OPR-027
+OP-004	*	unknown	BX と EX の対の内側	PDF Reference 1.6 は未知の演算子とそのオペランドを誤りなしに無視する。PDF/X-4 では内側でも表A.1 の演算子だけを置く。	`BX 1 2 foo EX`。	L6407-6413; L6420-6421	6.19	PDF16-OPR-027
+OP-005	*	range	整数のオペランド (J、j、Tr、TJ の要素、d の配列の要素など)	-2147483648 以上 2147483647 以下である。	`2147483648 Tr`。	L41315-41320	6.25	-
+OP-006	*	range	実数のオペランド	絶対値が約 3.403×10^38 以下である。約 1.175×10^-38 より 0 に近い非零の値は 0 とみなされる。	39 桁の整数部を持つ実数を w に渡す。	L41322-41325	6.25	-
+OP-007	*	range	"文字列のオペランド (Tj、'、"" の文字列、TJ の配列の文字列、DP と BDC の辞書の値)"	長さが 32767 バイト以下である。	40000 バイトの文字列を Tj に渡す。	L41336-41339	6.25	-
+OP-008	*	range	名前のオペランド (Do、gs、Tf、sh、cs などの資源名、標識名)	長さが 127 バイト以下である。	128 バイトの名前で Do を呼ぶ。	L41341	6.25	-
+OP-009	*	state	各内容ストリームの先頭。ページの Contents が配列なら、連結した一つのストリームの先頭	状態をページ記述の段として判定を始める。Contents の配列の境目は字句の境目にある。	配列の二つ目のストリームが文字列の途中から始まる。	L8115-8120; L6109-6114	-	-
+OP-010	*	state	図4.1 のどの状態にも当てはまる総則	その状態で許された分類の演算子だけが現れる。個々の許可は state の行で判定する。	`0 0 m 2 w 10 10 l S` (パスオブジェクトの中の w)。	L8115-8118; L8150-8192; L8198-8202; L8204-8207	-	PDF16-OP-001..073
+OP-011	*	state	各内容ストリームの終わり (Contents の配列は連結した後の終わり)	ページ記述の段に戻っている。パス、クリッピングパス、テキスト、インライン画像の各オブジェクトが閉じている。	`BT /F1 12 Tf (a) Tj` で終わる。`0 0 m 10 10 l` で終わる。	L8118-8120; L9598-9599; L15108-15119; L17429-17434	-	PDF16-OPR-007, PDF16-OPR-022
+OP-012	w	operands	w が現れる	オペランドは数 1 個 (lineWidth) である。	`/Thick w`。	L9116; L9177	-	PDF16-OP-068
+OP-013	w	range	w のオペランド	0 以上である。0 は装置の最も細い線を表し、使うことは勧められない。	`-1 w`。	L8936; L8947-8951	-	PDF16-OP-068
+OP-014	J	operands	J が現れる	オペランドは整数 1 個 (lineCap) である。	`1.5 J`。`/Round J`。	L9118-9119; L9179	-	PDF16-OP-033, PDF16-OPR-003
+OP-015	J	range	J のオペランド	0、1、2 のどれかである。	`3 J`。	L8957-8973	-	PDF16-OP-033, PDF16-OPR-003
+OP-016	j	operands	j が現れる	オペランドは整数 1 個 (lineJoin) である。	`/Miter j`。	L9121-9122; L9181	-	PDF16-OP-032, PDF16-OPR-003
+OP-017	j	range	j のオペランド	0、1、2 のどれかである。	`5 j`。	L8975-8998	-	PDF16-OP-032, PDF16-OPR-003
+OP-018	M	operands	M が現れる	オペランドは数 1 個 (miterLimit) である。値の範囲は本文に無い。	`[10] M`。	L9007-9027; L9124; L9183	-	PDF16-OP-038
+OP-019	d	operands	d が現れる	オペランドは数の配列 (dashArray) と数 (dashPhase) の 2 個である。空の配列と 0 は実線に戻す。	`3 0 d` (配列でない)。`[(a)] 0 d`。	L9044-9062; L9126-9127; L9185-9187	-	PDF16-OP-014, PDF16-OPR-004
+OP-020	ri	operands	ri が現れる	オペランドは名前 1 個 (intent) である。	`0 ri`。	L9129-9130; L9189-9190	-	PDF16-OP-046
+OP-021	ri	range	ri のオペランド	PDF Reference 1.6 は表4.20 の 4 個の名前を挙げ、知らない名前を RelativeColorimetric として扱う。PDF/X-4 では AbsoluteColorimetric、RelativeColorimetric、Saturation、Perceptual のどれかに限る。	`/Vivid ri`。	L11005-11015; L11026-11060	6.23	PDF16-OP-046
+OP-022	i	operands	i が現れる	オペランドは数 1 個 (flatness) である。	`/Fine i`。	L9132-9134	-	PDF16-OP-030, PDF16-OPR-005
+OP-023	i	range	i のオペランド	0 以上 100 以下である。0 は装置の既定の平坦度を表す。	`101 i`。`-1 i`。	L9132-9134	-	PDF16-OP-030, PDF16-OPR-005
+OP-024	gs	operands	gs が現れる	オペランドは名前 1 個で、現在の資源辞書の ExtGState の辞書の鍵である。	`/GS9 gs` で ExtGState に GS9 が無い。	L9136-9138; L9143-9150	-	PDF16-OP-028, PDF16-OPR-006
+OP-025	gs	range	gs が指す ExtGState の辞書	PDF/X-4 では TR と HTP の鍵を持たず、TR2 は Default だけを持つ。値の型は表4.8 に従う。	TR に関数を持つ ExtGState を gs で選ぶ。	L9171-9200	6.13	PDF16-OP-028, PDF16-OPR-033
+OP-026	w,J,j,M,d,ri,i,gs	state	一般のグラフィックス状態の演算子が現れる	ページ記述の段か、テキストオブジェクトの中にある。パス、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`0 0 m 2 w 10 10 l S`。`0 0 m W 1 J n`。	L8150-8172; L8198-8201; L17457-17460	-	PDF16-OP-068, PDF16-OP-033, PDF16-OP-032, PDF16-OP-038, PDF16-OP-014, PDF16-OP-046, PDF16-OP-030, PDF16-OP-028
+OP-027	q	operands	q が現れる	オペランドは 0 個である。	`1 q`。	L9104-9105	-	PDF16-OP-041
+OP-028	Q	operands	Q が現れる	オペランドは 0 個である。	`1 Q`。	L9107-9109	-	PDF16-OP-042
+OP-029	cm	operands	cm が現れる	オペランドは数 6 個 (a b c d e f) である。配列 1 個ではない。	`[1 0 0 1 0 0] cm`。`1 0 0 1 cm`。	L9111-9114	-	PDF16-OP-011, PDF16-OPR-002
+OP-030	cm	range	cm のオペランド (推奨)	a d - b c が 0 でない。逆を持たない行列で描くと結果は予測できない。	`0 0 0 0 10 10 cm` の後で描く。	L8678-8685	-	PDF16-OP-011
+OP-031	q,Q,cm	state	特別のグラフィックス状態の演算子が現れる	ページ記述の段にある。テキスト、パス、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`BT q /F1 12 Tf (a) Tj Q ET`。`0 0 m 1 0 0 1 5 5 cm 9 9 l S`。	L8150-8172; L17457-17460	-	PDF16-OP-041, PDF16-OP-042, PDF16-OP-011
+OP-032	Q	nesting	Q が現れる	同じ内容ストリームの中に、まだ Q で閉じていない q がある。	ストリームの先頭の `Q`。	L8909-8924	-	PDF16-OP-042, PDF16-OPR-001
+OP-033	q,Q	nesting	各内容ストリームの終わり (ページの Contents の配列は連結した一つのストリーム)	q と Q の数が等しく、閉じていない q が無い。	`q 1 0 0 rg 0 0 5 5 re f` で終わる。	L8918-8924; L6109-6111	-	PDF16-OP-041, PDF16-OP-042, PDF16-OPR-001
+OP-034	q	nesting	q の入れ子	q と Q による入れ子の深さが 28 以下である。	`q` を 29 段重ねる。	L41345-41349	6.25	PDF16-OP-041
+OP-035	m	operands	m が現れる	オペランドは数 2 個 (x y) である。	`10 m`。	L9444-9445; L9450-9454	-	PDF16-OP-037
+OP-036	l	operands	l が現れる	オペランドは数 2 個 (x y) である。	`10 20 30 l`。	L9444-9445; L9456-9457	-	PDF16-OP-036
+OP-037	c	operands	c が現れる	オペランドは数 6 個 (x1 y1 x2 y2 x3 y3) である。	`1 2 3 4 c`。	L9444-9445; L9459-9462	-	PDF16-OP-010
+OP-038	v	operands	v が現れる	オペランドは数 4 個 (x2 y2 x3 y3) である。	`1 2 3 4 5 6 v`。	L9444-9445; L9464-9467	-	PDF16-OP-067
+OP-039	y	operands	y が現れる	オペランドは数 4 個 (x1 y1 x3 y3) である。	`1 2 y`。	L9444-9445; L9469-9472	-	PDF16-OP-071
+OP-040	h	operands	h が現れる	オペランドは 0 個である。	`0 h`。	L9480-9485	-	PDF16-OP-029
+OP-041	re	operands	re が現れる	オペランドは数 4 個 (x y width height) である。	`0 0 10 re`。	L9444-9445; L9487-9497	-	PDF16-OP-043
+OP-042	m,re	state	m か re が現れる	ページ記述の段にあればパスオブジェクトを始める。パスオブジェクトの中にあれば部分パスを足す。テキスト、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`BT 0 0 m ET`。`0 0 m W 5 5 m n`。	L8160-8172; L8198-8200	-	PDF16-OP-037, PDF16-OP-043
+OP-043	l,c,v,y,h	state	l、c、v、y、h が現れる	パスオブジェクトの中にある (直前のパス構築の演算子の後で、現在点が定まっている)。	ページ記述の段の `10 10 l`。`0 0 m W 1 1 l n`。	L8160-8172; L8198-8201; L9440-9442	-	PDF16-OP-036, PDF16-OP-010, PDF16-OP-067, PDF16-OP-071, PDF16-OP-029
+OP-044	S,s,f,F,f*,B,B*,b,b*,n	operands	パス塗りの演算子が現れる	オペランドは 0 個である。	`1 S`。`0 f`。	L9609-9648	-	PDF16-OP-048, PDF16-OP-047, PDF16-OP-023, PDF16-OP-024, PDF16-OP-025, PDF16-OP-002, PDF16-OP-004, PDF16-OP-001, PDF16-OP-003, PDF16-OP-040
+OP-045	S,s,f,F,f*,B,B*,b,b*,n	state	パス塗りの演算子が現れる	パスオブジェクトかクリッピングパスオブジェクトの中にある。実行の後はページ記述の段に戻る。	ページ記述の段の `S`。`BT 0 0 5 5 re f ET`。	L8160-8172; L8198-8202; L9596-9602	-	PDF16-OP-048, PDF16-OP-047, PDF16-OP-023, PDF16-OP-024, PDF16-OP-025, PDF16-OP-002, PDF16-OP-004, PDF16-OP-001, PDF16-OP-003, PDF16-OP-040
+OP-046	F	range	F が現れる (生成側への推奨)	読み手は F を f と同じに受け付ける。書き手は f を使う。	書き手が `F` を書く。	L9620-9622	-	PDF16-OP-024
+OP-047	W,W*	operands	W か W* が現れる	オペランドは 0 個である。	`1 W`。	L9818-9826	-	PDF16-OP-069, PDF16-OP-070
+OP-048	W,W*	state	W か W* が現れる	パスオブジェクトの中で、最後のパス構築の演算子の後、パス塗りの演算子の前にある。実行の後はクリッピングパスオブジェクトに移る。	ページ記述の段の `W n`。`BT W ET`。	L8160-8172; L9804-9811	-	PDF16-OP-069, PDF16-OP-070, PDF16-OPR-028
+OP-049	W,W*	state	クリッピングパスオブジェクトの中	次の演算子はパス塗りの演算子である。2 個目の W や W* は無い。	`0 0 m 9 9 l W W* n`。`0 0 m 9 9 l W 1 g f`。	L8170-8172; L9804-9806; L9831-9835	-	PDF16-OP-069, PDF16-OP-070
+OP-050	BT	operands	BT が現れる	オペランドは 0 個である。	`0 BT`。	L17444-17446	-	PDF16-OP-008
+OP-051	ET	operands	ET が現れる	オペランドは 0 個である。	`0 ET`。	L17448	-	PDF16-OP-021
+OP-052	BT	state	BT が現れる	ページ記述の段にある。実行の後はテキストオブジェクトに移る。	`0 0 m BT ET`。	L8150-8172; L17429-17434	-	PDF16-OP-008
+OP-053	BT	nesting	BT が現れる	閉じていないテキストオブジェクトが無い。Type 3 のグリフ記述やパターンのセルの中の BT は別のストリームなので数えない。	`BT BT ET ET`。	L17444-17446; L17467-17470	-	PDF16-OP-008, PDF16-OPR-007
+OP-054	ET	state	ET が現れる	テキストオブジェクトの中にある。実行の後はページ記述の段に戻る。	ページ記述の段の `ET`。	L8150-8172; L17448	-	PDF16-OP-021, PDF16-OPR-007
+OP-055	BT,ET,BMC,BDC,EMC	nesting	BT と ET、BMC か BDC と EMC が同じストリームに現れる	二種類の対がそれぞれ正しく入れ子になり、交差しない。	`/P BMC BT EMC ET`。`BT /P BMC ET EMC`。	L35119-35140	-	PDF16-OP-008, PDF16-OP-021, PDF16-OP-007, PDF16-OP-005, PDF16-OP-020, PDF16-OPR-024
+OP-056	Tc	operands	Tc が現れる	オペランドは数 1 個 (charSpace) である。	`/A Tc`。	L17106-17108	-	PDF16-OP-055
+OP-057	Tw	operands	Tw が現れる	オペランドは数 1 個 (wordSpace) である。	`1 2 Tw`。	L17110-17112	-	PDF16-OP-065
+OP-058	Tz	operands	Tz が現れる	オペランドは数 1 個 (scale、百分率) である。値の範囲は本文に無い。	`[100] Tz`。	L17114-17115	-	PDF16-OP-066
+OP-059	TL	operands	TL が現れる	オペランドは数 1 個 (leading) である。	`(12) TL`。	L17117-17118	-	PDF16-OP-061
+OP-060	Tf	operands	Tf が現れる	オペランドは名前 (font) と数 (size) の 2 個である。名前は現在の資源辞書の Font の辞書の鍵である。	`12 Tf`。`/F9 12 Tf` で Font に F9 が無い。	L17120-17123	6.5.1	PDF16-OP-058, PDF16-OPR-008
+OP-061	Tr	operands	Tr が現れる	オペランドは整数 1 個 (render) である。	`1.5 Tr`。	L17125	-	PDF16-OP-063, PDF16-OPR-009
+OP-062	Tr	range	Tr のオペランド	0 以上 7 以下である。	`8 Tr`。	L17239-17240; L17278-17325	6.5.1	PDF16-OP-063, PDF16-OPR-009
+OP-063	Ts	operands	Ts が現れる	オペランドは数 1 個 (rise) である。	`/Up Ts`。	L17127-17128	-	PDF16-OP-064
+OP-064	Tc,Tw,Tz,TL,Tf,Tr,Ts	state	テキスト状態の演算子が現れる	ページ記述の段か、テキストオブジェクトの中にある。パス、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`0 0 m /F1 12 Tf 9 9 l S`。	L8150-8172; L17450-17456	-	PDF16-OP-055, PDF16-OP-065, PDF16-OP-066, PDF16-OP-061, PDF16-OP-058, PDF16-OP-063, PDF16-OP-064
+OP-065	Tr	nesting	テキストオブジェクトの中で描画モードが 4 から 7 (クリッピング) になった後、または BT の時点でクリッピングだったとき	対応する ET まで、Tr で 0 から 3 に戻さない。	`BT 7 Tr (a) Tj 0 Tr (b) Tj ET`。	L17267-17271; L17329-17335	-	PDF16-OP-063, PDF16-OPR-010
+OP-066	Td	operands	Td が現れる	オペランドは数 2 個 (tx ty) である。	`5 Td`。	L17488-17494	-	PDF16-OP-056, PDF16-OPR-012
+OP-067	TD	operands	TD が現れる	オペランドは数 2 個 (tx ty) である。	`5 TD`。	L17496-17500	-	PDF16-OP-057, PDF16-OPR-012
+OP-068	Tm	operands	Tm が現れる	オペランドは数 6 個 (a b c d e f) である。配列 1 個ではない。	`[1 0 0 1 0 0] Tm`。	L17502-17511	-	PDF16-OP-062, PDF16-OPR-011
+OP-069	T*	operands	T* が現れる	オペランドは 0 個である。	`12 T*`。	L17513-17516	-	PDF16-OP-054, PDF16-OPR-012
+OP-070	Td,TD,Tm,T*	state	テキスト位置の演算子が現れる	テキストオブジェクトの中にある。	ページ記述の段の `1 0 0 1 72 720 Tm`。	L8150-8158; L17535	-	PDF16-OP-056, PDF16-OP-057, PDF16-OP-062, PDF16-OP-054, PDF16-OPR-012
+OP-071	Tj	operands	Tj が現れる	オペランドは文字列 1 個である。	`[(a)] Tj`。`/a Tj`。	L17546; L17591-17595	-	PDF16-OP-059, PDF16-OPR-013
+OP-072	'	operands	' が現れる	オペランドは文字列 1 個である。	`1 (a) '`。	L17548-17551	-	PDF16-OP-072, PDF16-OPR-015
+OP-073	""""	operands	""" が現れる"	オペランドは数 2 個 (aw ac) と文字列 1 個の 3 個で、この順に並ぶ。	"`(a) 1 2 ""`。`1 (a) ""`。"	L17553-17559	-	PDF16-OP-073, PDF16-OPR-015
+OP-074	TJ	operands	TJ が現れる	オペランドは配列 1 個で、要素は文字列か数だけである。	`[(a) /b] TJ`。`(a) TJ`。	L17567-17577	-	PDF16-OP-060, PDF16-OPR-014
+OP-075	"Tj,',"",TJ"	state	テキスト表示の演算子が現れる	テキストオブジェクトの中にある。	ページ記述の段の `(a) Tj`。	L8150-8158; L17589	-	PDF16-OP-059, PDF16-OP-072, PDF16-OP-073, PDF16-OP-060
+OP-076	"Tj,',"",TJ"	state	テキスト表示の演算子が現れる	グラフィックス状態のフォントと大きさが、それより前の Tf (gs の Font を含む) で決まっている。初期値は無い。	`BT (a) Tj ET` で、それまでに Tf が無い。	L17120-17123	6.5.1; 6.5.2	PDF16-OP-059, PDF16-OP-072, PDF16-OP-073, PDF16-OP-060, PDF16-OPR-008
+OP-077	d0	operands	d0 が現れる	オペランドは数 2 個 (wx wy) である。	`500 d0`。	L18213-18218	-	PDF16-OP-015
+OP-078	d0	range	d0 のオペランド	wy が 0 である。wx が Type 3 フォントの Widths の対応する幅と一致する。	`500 10 d0`。Widths が 600 なのに `500 0 d0`。	L18213-18218	-	PDF16-OP-015, PDF16-OPR-016
+OP-079	d1	operands	d1 が現れる	オペランドは数 6 個 (wx wy llx lly urx ury) である。	`500 0 d1`。	L18229-18236	-	PDF16-OP-016
+OP-080	d1	range	d1 のオペランド	wy が 0 である。wx が Widths の対応する幅と一致する。グリフ記述が置く印のすべてが llx lly urx ury の矩形に収まる。	`500 0 0 0 10 10 d1` で 0 0 20 20 re f を描く。	L18229-18241	-	PDF16-OP-016, PDF16-OPR-016, PDF16-OPR-017
+OP-081	d0,d1	state	d0 か d1 が現れる	Type 3 フォントの CharProcs の値のストリームの中にある。ページ、Form XObject、パターン、外観のストリームには無い。	ページの内容ストリームの `500 0 d0`。	L18219-18220; L18250-18251	-	PDF16-OP-015, PDF16-OP-016
+OP-082	d0,d1	nesting	Type 3 のグリフ記述のストリーム	d0 か d1 のどちらか一方をちょうど 1 回実行し、それがパス構築とパス塗りのどの演算子よりも前にある。	`0 0 m 500 0 d0 ...`。d0 も d1 も無いグリフ記述。	L18197-18200	-	PDF16-OP-015, PDF16-OP-016, PDF16-OPR-016
+OP-083	CS,cs,SC,SCN,sc,scn,G,g,RG,rg,K,k,ri,sh	state	d1 で始まるグリフ記述、または無色のタイリングパターン (PaintType 2) の内容ストリーム	列挙した演算子が現れない。PDF Reference 1.6 はこれを誤りとする。	d1 のグリフ記述の中の `1 0 0 rg`。無色パターンの中の `/Sh1 sh`。	L12271-12293; L18242-18247	-	PDF16-OP-016, PDF16-OPR-032
+OP-084	gs	state	d1 で始まるグリフ記述、または無色のタイリングパターンの内容ストリーム	gs で選ぶ辞書が TR、TR2、BG、BG2、UCR、UCR2、HT の鍵を持たない。	d1 のグリフ記述で、BG を持つ ExtGState を gs で選ぶ。	L12295-12300	6.13	PDF16-OP-016, PDF16-OPR-033
+OP-085	Do,BI	state	d1 で始まるグリフ記述、または無色のタイリングパターンの内容ストリーム	画像を描くなら画像マスク (ImageMask true) である。色を持つ画像を Do や BI で描かない。	d1 のグリフ記述の中で DeviceRGB の画像 XObject を Do する。	L12302-12304; L18247-18249	-	PDF16-OP-016, PDF16-OP-017, PDF16-OP-006, PDF16-OPR-017
+OP-086	CS,cs	operands	CS か cs が現れる	オペランドは名前 1 個である。DeviceGray、DeviceRGB、DeviceCMYK、Pattern は色空間を直接指し、ほかの名前は現在の資源辞書の ColorSpace の辞書の鍵である。	`[/ICCBased 5 0 R] cs`。`/CS9 cs` で ColorSpace に CS9 が無い。	L12181-12190; L12206	6.4.3	PDF16-OP-012, PDF16-OP-013, PDF16-OPR-018
+OP-087	SC,sc	operands	SC か sc が現れる	現在の色空間が DeviceGray、CalGray、Indexed なら数 1 個、DeviceRGB、CalRGB、Lab なら数 3 個、DeviceCMYK なら数 4 個である。	DeviceCMYK のときの `1 0 0 sc`。	L12208-12217; L12240-12242	-	PDF16-OP-049, PDF16-OP-050, PDF16-OPR-019
+OP-088	SC,sc	state	SC か sc が現れる	現在の色空間が装置、ICCBased 以外の CIE、Indexed のどれかである。ICCBased、Separation、DeviceN、Pattern のときは SCN か scn を使う。	Separation のときの `0.5 sc`。	L12208-12212; L12225-12228	-	PDF16-OP-049, PDF16-OP-050
+OP-089	SCN,scn	operands	現在の色空間が Pattern 以外で SCN か scn が現れる	Separation なら数 1 個、DeviceN なら names の配列の長さと同じ個数、ICCBased なら N と同じ個数である。ほかの空間は SC の個数に従う。	N が 4 の ICCBased のときの `0 0 0 scn`。	L12225-12232; L11424-11426; L10667-10668	-	PDF16-OP-051, PDF16-OP-052, PDF16-OPR-020
+OP-090	SCN,scn	operands	現在の色空間が Pattern で SCN か scn が現れる	最後のオペランドは名前で、現在の資源辞書の Pattern の辞書の鍵である。無色のタイリングパターン (PatternType 1、PaintType 2) のときだけ、名前の前に基底の色空間の成分の数を置く。ほかのパターンでは名前だけである。	有色パターンの `0.5 /P1 scn`。基底が DeviceRGB の無色パターンの `/P2 scn`。	L12233-12238; L12682-12697	-	PDF16-OP-051, PDF16-OP-052, PDF16-OPR-020
+OP-091	SCN,scn	range	現在の色空間が DeviceN	成分 (オペランドの数) が 32 個以下である。	33 色の DeviceN に 33 個の数を渡す。	L41351-41352	6.25	PDF16-OP-051, PDF16-OP-052
+OP-092	G,g	operands	G か g が現れる	オペランドは数 1 個 (gray) である。	`0 0 g`。	L12250-12254	6.4.3.2	PDF16-OP-026, PDF16-OP-027, PDF16-OPR-021
+OP-093	RG,rg	operands	RG か rg が現れる	オペランドは数 3 個 (r g b) である。	`1 0 rg`。	L12256-12261	6.4.3.2	PDF16-OP-044, PDF16-OP-045, PDF16-OPR-021
+OP-094	K,k	operands	K か k が現れる	オペランドは数 4 個 (c m y k) である。	`0 0 1 k`。	L12263-12269	6.4.3.2	PDF16-OP-034, PDF16-OP-035, PDF16-OPR-021
+OP-095	G,g,RG,rg,K,k	range	装置色の演算子のオペランド	各成分が 0.0 以上 1.0 以下である。	`1.2 g`。`0 0 0 -0.1 k`。	L12250-12266	-	PDF16-OP-026, PDF16-OP-027, PDF16-OP-044, PDF16-OP-045, PDF16-OP-034, PDF16-OP-035, PDF16-OPR-021
+OP-096	SC,sc,SCN,scn	range	色の成分のオペランド	成分が色空間の値域にある。装置と Separation と DeviceN は 0.0 以上 1.0 以下、Indexed は 0 以上 hival 以下の整数、Lab と ICCBased は Range の中である。PDF Reference 1.6 は値域の外を誤りとせず、近い値に直す。	DeviceCMYK のときの `0 0 0 2 sc`。hival が 3 の Indexed のときの `7 sc`。	L10160; L10182; L10217; L10423-10427; L11168-11174; L11230-11231; L11431; L12197-12199	-	PDF16-OP-049, PDF16-OP-050, PDF16-OP-051, PDF16-OP-052
+OP-097	G,g,RG,rg,K,k,CS,cs	range	PDF/X-4 の印刷要素で装置色空間を選ぶ	G、g、RG、rg、K、k と、CS、cs の DeviceGray、DeviceRGB、DeviceCMYK は、Default 色空間による置き換えを考えた後の空間で判定する。	CMYK の出力インテントで Default 色空間の無い `1 0 0 rg`。	L10866-10905; L12250-12251; L12256-12257; L12263-12264	6.4.3.1; 6.4.3.2	PDF16-OP-026, PDF16-OP-027, PDF16-OP-044, PDF16-OP-045, PDF16-OP-034, PDF16-OP-035, PDF16-OP-012, PDF16-OP-013, PDF16-OPR-021
+OP-098	CS,cs,SC,sc,SCN,scn,G,g,RG,rg,K,k	state	色の演算子が現れる	ページ記述の段か、テキストオブジェクトの中にある。パス、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`0 0 m 1 0 0 rg 9 9 l f`。	L8150-8172; L17457-17460	-	PDF16-OP-012, PDF16-OP-013, PDF16-OP-049, PDF16-OP-050, PDF16-OP-051, PDF16-OP-052, PDF16-OP-026, PDF16-OP-027, PDF16-OP-044, PDF16-OP-045, PDF16-OP-034, PDF16-OP-035
+OP-099	sh	operands	sh が現れる	オペランドは名前 1 個で、現在の資源辞書の Shading の辞書の鍵である。	`/Sh9 sh` で Shading に Sh9 が無い。`<< /ShadingType 2 >> sh`。	L12917-12926	6.4.3	PDF16-OP-053, PDF16-OPR-031
+OP-100	sh	state	sh が現れる	ページ記述の段にある。実行は即時で、段は変わらない。	`BT /Sh1 sh ET`。`0 0 m /Sh1 sh`。	L8168-8172; L8183-8190	-	PDF16-OP-053
+OP-101	BI,ID,EI	operands	BI、ID、EI が現れる	各演算子の前に独立のオペランドが無い。BI と ID の間は鍵と値の組、ID と EI の間は画像のデータである。	`1 BI`。	L15108-15129	-	PDF16-OP-006, PDF16-OP-031, PDF16-OP-019
+OP-102	BI	state	BI が現れる	ページ記述の段にある。実行の後はインライン画像オブジェクトに移る。	`BT BI /W 1 /H 1 /BPC 8 /CS /G ID x EI ET`。	L8183-8190; L15108-15113	-	PDF16-OP-006, PDF16-OPR-022
+OP-103	BI	nesting	BI が現れる	閉じていないインライン画像オブジェクトが無い (BI の後に EI を挟まずに 2 個目の BI が無い)。	`BI ... BI ... EI EI`。	L15131-15132	-	PDF16-OP-006, PDF16-OPR-022
+OP-104	ID	nesting	ID が現れる	BI とそれに対応する EI の間に、ちょうど 1 回ある。BI と ID の間には鍵と値の組だけがある。	BI の無い `ID`。`BI /W 1 ID ... ID ... EI`。	L8186-8188; L15108-15113; L15131-15133	-	PDF16-OP-031, PDF16-OPR-022
+OP-105	ID	operands	ID の直後	フィルターに ASCIIHexDecode か ASCII85Decode が無ければ、ID の後に空白文字がちょうど 1 個あり、次のバイトから画像のデータである。	`ID` の直後に改行が 2 個ある。	L15133-15136	-	PDF16-OP-031
+OP-106	BI	operands	BI と ID の間の鍵と値の組	鍵は表4.43 の正式名か略名である。値は直接オブジェクトである。略名は表4.43 と表4.44 のものだけを使う。Filter に JBIG2Decode と JPXDecode を使わない。	`/Filter /JPXDecode`。`/Length 10`。	L15138-15210	6.8	PDF16-OP-006, PDF16-OPR-023
+OP-107	BI	range	BI と ID の間の ColorSpace (CS)	装置色空間 (略名を含む) か、基底が装置色空間で色表が文字列の Indexed か、現在の資源辞書の ColorSpace の辞書の鍵である。	`/CS [/CalRGB << >>]`。	L15212-15224	6.4.3	PDF16-OP-006
+OP-108	BI	range	BI と ID の間の Filter (F)	PDF/X-4 では LZWDecode とその略名 LZW を使わない。	`/F /LZW`。	L15202	6.8	PDF16-OP-006
+OP-109	EI	state	EI が現れる	インライン画像オブジェクトの中で ID の後にある。実行の後はページ記述の段に戻る。	ページ記述の段の `EI`。	L15108-15119; L15129; L15131-15133	-	PDF16-OP-019, PDF16-OPR-022
+OP-110	Do	operands	Do が現れる	オペランドは名前 1 個で、現在の資源辞書の XObject の辞書の鍵である。値はストリームで、Type があれば XObject、Subtype は Image、Form、PS のどれかである。	`/Im9 Do` で XObject に Im9 が無い。	L14232-14247	-	PDF16-OP-017, PDF16-OPR-030
+OP-111	Do	range	Do が指す XObject	PDF/X-4 では Subtype が PS でない。	Subtype /PS の XObject を Do する。	L14241-14247; L14253-14260	6.14	PDF16-OP-017, PDF16-OPR-030
+OP-112	Do	state	Do が現れる	ページ記述の段にある。実行は即時で、段は変わらない。	`BT /Fm1 Do ET`。`0 0 m /Im1 Do`。	L8183-8190	-	PDF16-OP-017
+OP-113	Do	nesting	Do が Form XObject を描く	Do は q と同じに状態を保存し、Form のストリームの後で Q と同じに戻す。Form のストリームは q と Q の釣り合いを自分の中で満たす。	Form のストリームが `q` で終わる。	L15337-15349; L8918-8924	-	PDF16-OP-017
+OP-114	MP	operands	MP が現れる	オペランドは名前 1 個 (tag) である。	`(Tag) MP`。	L35072-35074; L35098-35099	-	PDF16-OP-039, PDF16-OPR-025
+OP-115	DP	operands	DP が現れる	オペランドは名前 (tag) と、直接の辞書か Properties の辞書の鍵の名前 (properties) の 2 個である。	`/Tag DP`。`/Tag 5 DP`。	L35101-35105	-	PDF16-OP-018, PDF16-OPR-025
+OP-116	BMC	operands	BMC が現れる	オペランドは名前 1 個 (tag) である。	`/Tag << >> BMC`。	L35107-35108	-	PDF16-OP-007
+OP-117	BDC	operands	BDC が現れる	オペランドは名前 (tag) と、直接の辞書か Properties の辞書の鍵の名前 (properties) の 2 個である。	`/Span BDC`。`/Span (x) BDC`。	L35110-35115	-	PDF16-OP-005, PDF16-OPR-025
+OP-118	EMC	operands	EMC が現れる	オペランドは 0 個である。	`/Span EMC`。	L35117	-	PDF16-OP-020
+OP-119	DP,BDC	operands	properties が名前のとき	現在の資源辞書の Properties の辞書の鍵である。辞書を直接書くのは、値がすべて直接オブジェクトのときだけである。	`/Tag /MC9 BDC` で Properties に MC9 が無い。	L35153-35159	-	PDF16-OP-018, PDF16-OP-005, PDF16-OPR-026
+OP-120	BDC,DP	operands	tag が OC の BDC か DP	properties は Properties の辞書の鍵の名前で、値は任意内容のグループか任意内容のメンバーシップの辞書である。	`/OC << /Type /OCG /Name (a) >> BDC`。	L15915-15928; L15934-15937	6.24	PDF16-OP-005, PDF16-OP-018, PDF16-OPR-026
+OP-121	MP,DP,BMC,BDC,EMC	state	マーク内容の演算子が現れる	ページ記述の段か、テキストオブジェクトの中にある。パス、クリッピングパス、インライン画像の各オブジェクトの中に無い。	`0 0 m /X MP 9 9 l S`。	L8150-8172; L17457-17460; L35080-35082	-	PDF16-OP-039, PDF16-OP-018, PDF16-OP-007, PDF16-OP-005, PDF16-OP-020
+OP-122	BMC,BDC,EMC	nesting	BMC、BDC、EMC が現れる	EMC は閉じていない BMC か BDC を一つ閉じる。ストリームの終わりに閉じていない列が無い。ページの Contents の配列は一つのストリームとして数える。列は入れ子にしてよい。	ストリームの先頭の `EMC`。`/Span BMC` で終わる。	L35080-35088; L35107-35117	-	PDF16-OP-007, PDF16-OP-005, PDF16-OP-020, PDF16-OPR-024
+OP-123	BX	operands	BX が現れる	オペランドは 0 個である。	`1 BX`。	L6417-6421	-	PDF16-OP-009
+OP-124	EX	operands	EX が現れる	オペランドは 0 個である。	`1 EX`。	L6423	-	PDF16-OP-022
+OP-125	BX,EX	nesting	BX と EX が現れる	EX は閉じていない BX を一つ閉じる。ストリームの終わりに閉じていない BX が無い。入れ子にしてよい。	BX の無い `EX`。`BX` で終わる。	L6407-6410; L6420-6423	-	PDF16-OP-009, PDF16-OP-022, PDF16-OPR-027
+OP-126	BX,EX	state	BX と EX が現れる	どのグラフィックスオブジェクトにも属さず、図4.1 の状態を変えない。PDF/X-4 は書き手が BX と EX を使わないことを勧める。	書き手が `BX ... EX` を書く (推奨に反する)。	L6413-6415	6.19	PDF16-OP-009, PDF16-OP-022

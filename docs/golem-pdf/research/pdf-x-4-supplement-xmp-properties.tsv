@@ -1,0 +1,286 @@
+ID	PdfPage	Property	ValueTypeLabel	CategoryLabel	Review
+XMP2005-P39-dc:contributor	39	dc:contributor	bag ProperName	External	source-located
+XMP2005-P39-dc:coverage	39	dc:coverage	Text	External	source-located
+XMP2005-P39-dc:creator	39	dc:creator	seq ProperName	External	source-located
+XMP2005-P39-dc:date	39	dc:date	seq Date	External	source-located
+XMP2005-P39-dc:description	39	dc:description	Lang Alt	External	source-located
+XMP2005-P39-dc:format	39	dc:format	MIMEType	Internal	source-located
+XMP2005-P39-dc:identifier	39	dc:identifier	Text	External	source-located
+XMP2005-P39-dc:language	39	dc:language	bag Locale	Internal	source-located
+XMP2005-P39-dc:publisher	39	dc:publisher	bag ProperName	External	source-located
+XMP2005-P39-dc:relation	39	dc:relation	bag Text	see-source	source-located
+XMP2005-P39-dc:rights	39	dc:rights	Lang Alt	External	source-located
+XMP2005-P39-dc:source	39	dc:source	Text	External	source-located
+XMP2005-P39-dc:subject	39	dc:subject	bag Text	External	source-located
+XMP2005-P39-dc:title	39	dc:title	Lang Alt	External	source-located
+XMP2005-P39-dc:type	39	dc:type	bag open Choice	External	source-located
+XMP2005-P40-xmp:Advisory	40	xmp:Advisory	bag XPath	External	source-located
+XMP2005-P40-xmp:BaseURL	40	xmp:BaseURL	URL	Internal	source-located
+XMP2005-P40-xmp:CreateDate	40	xmp:CreateDate	Date	Internal	source-located
+XMP2005-P40-xmp:CreatorTool	40	xmp:CreatorTool	AgentName	Internal	source-located
+XMP2005-P40-xmp:Identifier	40	xmp:Identifier	bag Text	External	source-located
+XMP2005-P40-xmp:Label	40	xmp:Label	Text	External	source-located
+XMP2005-P40-xmp:MetadataDate	40	xmp:MetadataDate	Date	Internal	source-located
+XMP2005-P41-xmp:ModifyDate	41	xmp:ModifyDate	Date	Internal	source-located
+XMP2005-P41-xmp:Nickname	41	xmp:Nickname	Text	External	source-located
+XMP2005-P41-xmp:Rating	41	xmp:Rating	Closed Choice of Integer	External	source-located
+XMP2005-P41-xmp:Thumbnails	41	xmp:Thumbnails	alt Thumbnail	Internal	source-located
+XMP2005-P42-xmpRights:Certificate	42	xmpRights:Certificate	URL	External	source-located
+XMP2005-P42-xmpRights:Marked	42	xmpRights:Marked	Boolean	External	source-located
+XMP2005-P42-xmpRights:Owner	42	xmpRights:Owner	bag ProperName	External	source-located
+XMP2005-P42-xmpRights:UsageTerms	42	xmpRights:UsageTerms	Lang Alt	External	source-located
+XMP2005-P42-xmpRights:WebStatement	42	xmpRights:WebStatement	URL	External	source-located
+XMP2005-P43-xmpMM:DerivedFrom	43	xmpMM:DerivedFrom	ResourceRef	Internal	source-located
+XMP2005-P43-xmpMM:DocumentID	43	xmpMM:DocumentID	URI	Internal	source-located
+XMP2005-P43-xmpMM:History	43	xmpMM:History	seq	Internal	source-located
+XMP2005-P44-xmpMM:Manager	44	xmpMM:Manager	AgentName	Internal	source-located
+XMP2005-P44-xmpMM:ManageTo	44	xmpMM:ManageTo	URI	Internal	source-located
+XMP2005-P44-xmpMM:ManageUI	44	xmpMM:ManageUI	URI	Internal	source-located
+XMP2005-P44-xmpMM:VersionID	44	xmpMM:VersionID	Text	Internal	source-located
+XMP2005-P45-xmpMM:Versions	45	xmpMM:Versions	seq Version	Internal	source-located
+XMP2005-P45-xmpMM:LastURL	45	xmpMM:LastURL	URL	Internal	source-located
+XMP2005-P45-xmpMM:RenditionOf	45	xmpMM:RenditionOf	ResourceRef	Internal	source-located
+XMP2005-P45-xmpMM:SaveID	45	xmpMM:SaveID	Integer	Internal	source-located
+XMP2005-P46-xmpBJ:JobRef	46	xmpBJ:JobRef	bag Job	External	source-located
+XMP2005-P47-xmpTPg:MaxPageSize	47	xmpTPg:MaxPageSize	Dimensions	Internal	source-located
+XMP2005-P47-xmpTPg:NPages	47	xmpTPg:NPages	Integer	Internal	source-located
+XMP2005-P47-xmpTPg:Fonts	47	xmpTPg:Fonts	Bag Font	Internal	source-located
+XMP2005-P47-xmpTPg:Colorants	47	xmpTPg:Colorants	Seq Colorant	Internal	source-located
+XMP2005-P47-xmpTPg:PlateNames	47	xmpTPg:PlateNames	Seq Text	Internal	source-located
+XMP2005-P48-xmpDM:projectRef	48	xmpDM:projectRef	ProjectLink	Internal	source-located
+XMP2005-P48-xmpDM:videoFrameRate	48	xmpDM:videoFrameRate	open Choice of Text	Internal	source-located
+XMP2005-P48-xmpDM:videoFrameSize	48	xmpDM:videoFrameSize	Dimensions	Internal	source-located
+XMP2005-P48-xmpDM:videoPixelAspectRatio	48	xmpDM:videoPixelAspectRatio	Rational	Internal	source-located
+XMP2005-P48-xmpDM:videoPixelDepth	48	xmpDM:videoPixelDepth	closed Choice of Text	Internal	source-located
+XMP2005-P48-xmpDM:videoColorSpace	48	xmpDM:videoColorSpace	closed Choice of Text	Internal	source-located
+XMP2005-P48-xmpDM:videoAlphaMode	48	xmpDM:videoAlphaMode	closed Choice of Text	External	source-located
+XMP2005-P48-xmpDM:videoAlphaPremultipleColor	48	xmpDM:videoAlphaPremultipleColor	Colorant	External	source-located
+XMP2005-P48-xmpDM:videoAlphaUnityIsTransparent	48	xmpDM:videoAlphaUnityIsTransparent	Boolean	Internal	source-located
+XMP2005-P49-xmpDM:videoCompressor	49	xmpDM:videoCompressor	Text	Internal	source-located
+XMP2005-P49-xmpDM:videoFieldOrder	49	xmpDM:videoFieldOrder	closed Choice of Text	Internal	source-located
+XMP2005-P49-xmpDM:pullDown	49	xmpDM:pullDown	closed Choice of Text	Internal	source-located
+XMP2005-P49-xmpDM:audioSampleRate	49	xmpDM:audioSampleRate	Integer	Internal	source-located
+XMP2005-P49-xmpDM:audioSampleType	49	xmpDM:audioSampleType	closed Choice of Text	Internal	source-located
+XMP2005-P49-xmpDM:audioChannelType	49	xmpDM:audioChannelType	closed Choice of Text	Internal	source-located
+XMP2005-P49-xmpDM:audioCompressor	49	xmpDM:audioCompressor	Text	Internal	source-located
+XMP2005-P49-xmpDM:speakerPlacement	49	xmpDM:speakerPlacement	Text	External	source-located
+XMP2005-P49-xmpDM:fileDataRate	49	xmpDM:fileDataRate	Rational	Internal	source-located
+XMP2005-P50-xmpDM:tapeName	50	xmpDM:tapeName	Text	External	source-located
+XMP2005-P50-xmpDM:altTapeName	50	xmpDM:altTapeName	Text	External	source-located
+XMP2005-P50-xmpDM:startTimecode	50	xmpDM:startTimecode	Timecode	Internal	source-located
+XMP2005-P50-xmpDM:altTimecode	50	xmpDM:altTimecode	Timecode	External	source-located
+XMP2005-P50-xmpDM:duration	50	xmpDM:duration	Time	Internal	source-located
+XMP2005-P50-xmpDM:scene	50	xmpDM:scene	Text	External	source-located
+XMP2005-P50-xmpDM:shotName	50	xmpDM:shotName	Text	External	source-located
+XMP2005-P50-xmpDM:shotDate	50	xmpDM:shotDate	Date	External	source-located
+XMP2005-P50-xmpDM:shotLocation	50	xmpDM:shotLocation	Text	External	source-located
+XMP2005-P50-xmpDM:logComment	50	xmpDM:logComment	Text	External	source-located
+XMP2005-P50-xmpDM:markers	50	xmpDM:markers	seq Marker	Internal	source-located
+XMP2005-P50-xmpDM:contributedMedia	50	xmpDM:contributedMedia	bag Media	Internal	source-located
+XMP2005-P50-xmpDM:absPeakAudioFilePath	50	xmpDM:absPeakAudioFilePath	URI	Internal	source-located
+XMP2005-P50-xmpDM:relativePeakAudioFilePath	50	xmpDM:relativePeakAudioFilePath	URI	Internal	source-located
+XMP2005-P50-xmpDM:videoModDate	50	xmpDM:videoModDate	Date	Internal	source-located
+XMP2005-P51-xmpDM:audioModDate	51	xmpDM:audioModDate	Date	Internal	source-located
+XMP2005-P51-xmpDM:metadataModDate	51	xmpDM:metadataModDate	Date	Internal	source-located
+XMP2005-P51-xmpDM:artist	51	xmpDM:artist	Text	External	source-located
+XMP2005-P51-xmpDM:album	51	xmpDM:album	Text	External	source-located
+XMP2005-P51-xmpDM:trackNumber	51	xmpDM:trackNumber	Integer	External	source-located
+XMP2005-P51-xmpDM:genre	51	xmpDM:genre	Text	External	source-located
+XMP2005-P51-xmpDM:copyright	51	xmpDM:copyright	Text	External	source-located
+XMP2005-P51-xmpDM:releaseDate	51	xmpDM:releaseDate	Date	External	source-located
+XMP2005-P51-xmpDM:composer	51	xmpDM:composer	Text	External	source-located
+XMP2005-P51-xmpDM:engineer	51	xmpDM:engineer	Text	External	source-located
+XMP2005-P51-xmpDM:tempo	51	xmpDM:tempo	Real	Internal	source-located
+XMP2005-P51-xmpDM:instrument	51	xmpDM:instrument	Text	External	source-located
+XMP2005-P51-xmpDM:introTime	51	xmpDM:introTime	Time	Internal	source-located
+XMP2005-P51-xmpDM:outCue	51	xmpDM:outCue	Time	Internal	source-located
+XMP2005-P51-xmpDM:relativeTimestamp	51	xmpDM:relativeTimestamp	Time	Internal	source-located
+XMP2005-P51-xmpDM:loop	51	xmpDM:loop	Boolean	Internal	source-located
+XMP2005-P51-xmpDM:numberOfBeats	51	xmpDM:numberOfBeats	Real	Internal	source-located
+XMP2005-P52-xmpDM:key	52	xmpDM:key	closed Choice of Text	Internal	source-located
+XMP2005-P52-xmpDM:stretchMode	52	xmpDM:stretchMode	closed Choice of Text	Internal	source-located
+XMP2005-P52-xmpDM:timeScaleParams	52	xmpDM:timeScaleParams	timeScaleStretch	Internal	source-located
+XMP2005-P52-xmpDM:resampleParams	52	xmpDM:resampleParams	resampleStretch	Internal	source-located
+XMP2005-P52-xmpDM:beatSpliceParams	52	xmpDM:beatSpliceParams	beatSpliceStretch	Internal	source-located
+XMP2005-P52-xmpDM:timeSignature	52	xmpDM:timeSignature	closed Choice of Text	Internal	source-located
+XMP2005-P52-xmpDM:scaleType	52	xmpDM:scaleType	closed Choice of Text	Internal	source-located
+XMP2005-P53-pdf:Keywords	53	pdf:Keywords	Text	External	source-located
+XMP2005-P53-pdf:PDFVersion	53	pdf:PDFVersion	Text	Internal	source-located
+XMP2005-P53-pdf:Producer	53	pdf:Producer	AgentName	Internal	source-located
+XMP2005-P54-photoshop:AuthorsPosition	54	photoshop:AuthorsPosition	Text	External	source-located
+XMP2005-P54-photoshop:CaptionWriter	54	photoshop:CaptionWriter	ProperName	External	source-located
+XMP2005-P54-photoshop:Category	54	photoshop:Category	Text	External	source-located
+XMP2005-P54-photoshop:City	54	photoshop:City	Text	External	source-located
+XMP2005-P54-photoshop:Country	54	photoshop:Country	Text	External	source-located
+XMP2005-P54-photoshop:Credit	54	photoshop:Credit	Text	External	source-located
+XMP2005-P54-photoshop:DateCreated	54	photoshop:DateCreated	Date	External	source-located
+XMP2005-P54-photoshop:Headline	54	photoshop:Headline	Text	External	source-located
+XMP2005-P54-photoshop:Instructions	54	photoshop:Instructions	Text	External	source-located
+XMP2005-P54-photoshop:Source	54	photoshop:Source	Text	External	source-located
+XMP2005-P54-photoshop:State	54	photoshop:State	Text	External	source-located
+XMP2005-P54-photoshop:Urgency	54	photoshop:Urgency	Integer	External	source-located
+XMP2005-P55-crs:AutoBrightness	55	crs:AutoBrightness	Boolean	External	source-located
+XMP2005-P55-crs:AutoContrast	55	crs:AutoContrast	Boolean	External	source-located
+XMP2005-P55-crs:AutoExposure	55	crs:AutoExposure	Boolean	External	source-located
+XMP2005-P55-crs:AutoShadows	55	crs:AutoShadows	Boolean	External	source-located
+XMP2005-P55-crs:BlueHue	55	crs:BlueHue	Integer	External	source-located
+XMP2005-P55-crs:BlueSaturation	55	crs:BlueSaturation	Integer	External	source-located
+XMP2005-P55-crs:Brightness	55	crs:Brightness	Integer	External	source-located
+XMP2005-P55-crs:CameraProfile	55	crs:CameraProfile	Text	External	source-located
+XMP2005-P55-crs:ChromaticAberrationB	55	crs:ChromaticAberrationB	Integer	External	source-located
+XMP2005-P55-crs:ChromaticAberrationR	55	crs:ChromaticAberrationR	Integer	External	source-located
+XMP2005-P55-crs:ColorNoiseReduction	55	crs:ColorNoiseReduction	Integer	External	source-located
+XMP2005-P55-crs:Contrast	55	crs:Contrast	Integer	External	source-located
+XMP2005-P55-crs:CropTop	55	crs:CropTop	Real	External	source-located
+XMP2005-P55-crs:CropLeft	55	crs:CropLeft	Real	External	source-located
+XMP2005-P55-crs:CropBottom	55	crs:CropBottom	Real	External	source-located
+XMP2005-P55-crs:CropRight	55	crs:CropRight	Real	External	source-located
+XMP2005-P55-crs:CropAngle	55	crs:CropAngle	Real	External	source-located
+XMP2005-P55-crs:CropWidth	55	crs:CropWidth	Real	External	source-located
+XMP2005-P55-crs:CropHeight	55	crs:CropHeight	Real	External	source-located
+XMP2005-P56-crs:CropUnits	56	crs:CropUnits	Integer	External	source-located
+XMP2005-P56-crs:Exposure	56	crs:Exposure	Real	External	source-located
+XMP2005-P56-crs:GreenHue	56	crs:GreenHue	Integer	External	source-located
+XMP2005-P56-crs:GreenSaturation	56	crs:GreenSaturation	Integer	External	source-located
+XMP2005-P56-crs:HasCrop	56	crs:HasCrop	Boolean	External	source-located
+XMP2005-P56-crs:HasSettings	56	crs:HasSettings	Boolean	External	source-located
+XMP2005-P56-crs:LuminanceSmoothing	56	crs:LuminanceSmoothing	Integer	External	source-located
+XMP2005-P56-crs:RawFileName	56	crs:RawFileName	Text	Internal	source-located
+XMP2005-P56-crs:RedHue	56	crs:RedHue	Integer	External	source-located
+XMP2005-P56-crs:RedSaturation	56	crs:RedSaturation	Integer	External	source-located
+XMP2005-P56-crs:Saturation	56	crs:Saturation	Integer	External	source-located
+XMP2005-P56-crs:Shadows	56	crs:Shadows	Integer	External	source-located
+XMP2005-P56-crs:ShadowTint	56	crs:ShadowTint	Integer	External	source-located
+XMP2005-P56-crs:Sharpness	56	crs:Sharpness	Integer	External	source-located
+XMP2005-P56-crs:Temperature	56	crs:Temperature	Integer	External	source-located
+XMP2005-P56-crs:Tint	56	crs:Tint	Integer	External	source-located
+XMP2005-P56-crs:ToneCurve	56	crs:ToneCurve	Seq of points	External	source-located
+XMP2005-P56-crs:ToneCurveName	56	crs:ToneCurveName	Choice Text	Internal	source-located
+XMP2005-P56-crs:Version	56	crs:Version	Text	Internal	source-located
+XMP2005-P56-crs:VignetteAmount	56	crs:VignetteAmount	Integer	External	source-located
+XMP2005-P56-crs:VignetteMidpoint	56	crs:VignetteMidpoint	Integer	External	source-located
+XMP2005-P57-crs:WhiteBalance	57	crs:WhiteBalance	Closed Choice Text	External	source-located
+XMP2005-P58-tiff:ImageWidth	58	tiff:ImageWidth	Integer	Internal	source-located
+XMP2005-P58-tiff:ImageLength	58	tiff:ImageLength	Integer	Internal	source-located
+XMP2005-P58-tiff:BitsPerSample	58	tiff:BitsPerSample	seq Integer	Internal	source-located
+XMP2005-P58-tiff:Compression	58	tiff:Compression	Closed Choice of Integer	Internal	source-located
+XMP2005-P59-tiff:Orientation	59	tiff:Orientation	Closed Choice of Integer	Internal	source-located
+XMP2005-P59-tiff:SamplesPerPixel	59	tiff:SamplesPerPixel	Integer	Internal	source-located
+XMP2005-P59-tiff:PlanarConfiguration	59	tiff:PlanarConfiguration	Closed Choice of Integer	Internal	source-located
+XMP2005-P59-tiff:YCbCrSubSampling	59	tiff:YCbCrSubSampling	Closed Choice of seq Integer	Internal	source-located
+XMP2005-P59-tiff:YCbCrPositioning	59	tiff:YCbCrPositioning	Closed Choice of Integer	Internal	source-located
+XMP2005-P59-tiff:XResolution	59	tiff:XResolution	Rational	Internal	source-located
+XMP2005-P59-tiff:YResolution	59	tiff:YResolution	Rational	Internal	source-located
+XMP2005-P59-tiff:ResolutionUnit	59	tiff:ResolutionUnit	Closed Choice of Integer	Internal	source-located
+XMP2005-P59-tiff:TransferFunction	59	tiff:TransferFunction	seq Integer	Internal	source-located
+XMP2005-P59-tiff:WhitePoint	59	tiff:WhitePoint	seq Rational	Internal	source-located
+XMP2005-P59-tiff:PrimaryChromaticities	59	tiff:PrimaryChromaticities	seq Rational	Internal	source-located
+XMP2005-P59-tiff:YCbCrCoefficients	59	tiff:YCbCrCoefficients	seq Rational	Internal	source-located
+XMP2005-P59-tiff:ReferenceBlackWhite	59	tiff:ReferenceBlackWhite	seq Rational	Internal	source-located
+XMP2005-P60-tiff:DateTime	60	tiff:DateTime	Date	Internal	source-located
+XMP2005-P60-tiff:ImageDescription	60	tiff:ImageDescription	Lang Alt	External	source-located
+XMP2005-P60-tiff:Make	60	tiff:Make	ProperName	Internal	source-located
+XMP2005-P60-tiff:Model	60	tiff:Model	ProperName	Internal	source-located
+XMP2005-P60-tiff:Software	60	tiff:Software	AgentName	Internal	source-located
+XMP2005-P60-tiff:Artist	60	tiff:Artist	ProperName	External	source-located
+XMP2005-P60-tiff:Copyright	60	tiff:Copyright	Lang Alt	External	source-located
+XMP2005-P61-exif:ExifVersion	61	exif:ExifVersion	Closed Choice of Text	Internal	source-located
+XMP2005-P61-exif:FlashpixVersion	61	exif:FlashpixVersion	Closed Choice of Text	Internal	source-located
+XMP2005-P61-exif:ColorSpace	61	exif:ColorSpace	Closed Choice of Integer	Internal	source-located
+XMP2005-P61-exif:ComponentsConfiguration	61	exif:ComponentsConfiguration	Closed Choice of seq Integer	Internal	source-located
+XMP2005-P61-exif:CompressedBitsPerPixel	61	exif:CompressedBitsPerPixel	Rational	Internal	source-located
+XMP2005-P61-exif:PixelXDimension	61	exif:PixelXDimension	Integer	Internal	source-located
+XMP2005-P61-exif:PixelYDimension	61	exif:PixelYDimension	Integer	Internal	source-located
+XMP2005-P61-exif:UserComment	61	exif:UserComment	Lang Alt	External	source-located
+XMP2005-P61-exif:RelatedSoundFile	61	exif:RelatedSoundFile	Text	Internal	source-located
+XMP2005-P61-exif:DateTimeOriginal	61	exif:DateTimeOriginal	Date	Internal	source-located
+XMP2005-P62-exif:DateTimeDigitized	62	exif:DateTimeDigitized	Date	Internal	source-located
+XMP2005-P62-exif:ExposureTime	62	exif:ExposureTime	Rational	Internal	source-located
+XMP2005-P62-exif:FNumber	62	exif:FNumber	Rational	Internal	source-located
+XMP2005-P62-exif:ExposureProgram	62	exif:ExposureProgram	Closed Choice of Integer	Internal	source-located
+XMP2005-P62-exif:SpectralSensitivity	62	exif:SpectralSensitivity	Text	Internal	source-located
+XMP2005-P62-exif:ISOSpeedRatings	62	exif:ISOSpeedRatings	seq Integer	Internal	source-located
+XMP2005-P62-exif:OECF	62	exif:OECF	OECF/SFR	Internal	source-located
+XMP2005-P62-exif:ShutterSpeedValue	62	exif:ShutterSpeedValue	Rational	Internal	source-located
+XMP2005-P62-exif:ApertureValue	62	exif:ApertureValue	Rational	Internal	source-located
+XMP2005-P62-exif:BrightnessValue	62	exif:BrightnessValue	Rational	Internal	source-located
+XMP2005-P62-exif:ExposureBiasValue	62	exif:ExposureBiasValue	Rational	Internal	source-located
+XMP2005-P62-exif:MaxApertureValue	62	exif:MaxApertureValue	Rational	Internal	source-located
+XMP2005-P63-exif:SubjectDistance	63	exif:SubjectDistance	Rational	Internal	source-located
+XMP2005-P63-exif:MeteringMode	63	exif:MeteringMode	Closed Choice of Integer	Internal	source-located
+XMP2005-P63-exif:LightSource	63	exif:LightSource	Closed Choice of Integer	Internal	source-located
+XMP2005-P63-exif:Flash	63	exif:Flash	Flash	Internal	source-located
+XMP2005-P64-exif:FocalLength	64	exif:FocalLength	Rational	Internal	source-located
+XMP2005-P64-exif:SubjectArea	64	exif:SubjectArea	seq Integer	Internal	source-located
+XMP2005-P64-exif:FlashEnergy	64	exif:FlashEnergy	Rational	Internal	source-located
+XMP2005-P64-exif:FocalPlaneXResolution	64	exif:FocalPlaneXResolution	Rational	Internal	source-located
+XMP2005-P64-exif:FocalPlaneYResolution	64	exif:FocalPlaneYResolution	Rational	Internal	source-located
+XMP2005-P64-exif:FocalPlaneResolutionUnit	64	exif:FocalPlaneResolutionUnit	Closed Choice of Integer	Internal	source-located
+XMP2005-P64-exif:SubjectLocation	64	exif:SubjectLocation	seq Integer	Internal	source-located
+XMP2005-P64-exif:ExposureIndex	64	exif:ExposureIndex	Rational	Internal	source-located
+XMP2005-P64-exif:SensingMethod	64	exif:SensingMethod	Closed Choice of Integer	Internal	source-located
+XMP2005-P64-exif:FileSource	64	exif:FileSource	Closed Choice of Integer	Internal	source-located
+XMP2005-P64-exif:SceneType	64	exif:SceneType	Closed Choice of Integer	Internal	source-located
+XMP2005-P65-exif:CFAPattern	65	exif:CFAPattern	CFAPattern	Internal	source-located
+XMP2005-P65-exif:CustomRendered	65	exif:CustomRendered	Closed Choice of Integer	Internal	source-located
+XMP2005-P65-exif:ExposureMode	65	exif:ExposureMode	Closed Choice of Integer	Internal	source-located
+XMP2005-P65-exif:WhiteBalance	65	exif:WhiteBalance	Closed Choice of Integer	Internal	source-located
+XMP2005-P65-exif:DigitalZoomRatio	65	exif:DigitalZoomRatio	Rational	Internal	source-located
+XMP2005-P65-exif:FocalLengthIn35mmFilm	65	exif:FocalLengthIn35mmFilm	Integer	Internal	source-located
+XMP2005-P65-exif:SceneCaptureType	65	exif:SceneCaptureType	Closed Choice of Integer	Internal	source-located
+XMP2005-P65-exif:GainControl	65	exif:GainControl	Closed Choice of Integer	Internal	source-located
+XMP2005-P66-exif:Contrast	66	exif:Contrast	Closed Choice of Integer	Internal	source-located
+XMP2005-P66-exif:Saturation	66	exif:Saturation	Closed Choice of Integer	Internal	source-located
+XMP2005-P66-exif:Sharpness	66	exif:Sharpness	Closed Choice of Integer	Internal	source-located
+XMP2005-P66-exif:DeviceSettingDescription	66	exif:DeviceSettingDescription	DeviceSettings	Internal	source-located
+XMP2005-P66-exif:SubjectDistanceRange	66	exif:SubjectDistanceRange	Closed Choice of Integer	Internal	source-located
+XMP2005-P66-exif:ImageUniqueID	66	exif:ImageUniqueID	Text	Internal	source-located
+XMP2005-P66-exif:GPSVersionID	66	exif:GPSVersionID	Text	Internal	source-located
+XMP2005-P66-exif:GPSLatitude	66	exif:GPSLatitude	GPSCoordinate	Internal	source-located
+XMP2005-P66-exif:GPSLongitude	66	exif:GPSLongitude	GPSCoordinate	Internal	source-located
+XMP2005-P67-exif:GPSAltitudeRef	67	exif:GPSAltitudeRef	Closed Choice of Integer	Internal	source-located
+XMP2005-P67-exif:GPSAltitude	67	exif:GPSAltitude	Rational	Internal	source-located
+XMP2005-P67-exif:GPSTimeStamp	67	exif:GPSTimeStamp	Date	Internal	source-located
+XMP2005-P67-exif:GPSSatellites	67	exif:GPSSatellites	Text	Internal	source-located
+XMP2005-P67-exif:GPSStatus	67	exif:GPSStatus	Closed Choice of Text	Internal	source-located
+XMP2005-P67-exif:GPSMeasureMode	67	exif:GPSMeasureMode	Text	Internal	source-located
+XMP2005-P67-exif:GPSDOP	67	exif:GPSDOP	Rational	Internal	source-located
+XMP2005-P67-exif:GPSSpeedRef	67	exif:GPSSpeedRef	Closed Choice of Text	Internal	source-located
+XMP2005-P67-exif:GPSSpeed	67	exif:GPSSpeed	Rational	Internal	source-located
+XMP2005-P68-exif:GPSTrackRef	68	exif:GPSTrackRef	Closed Choice of Text	Internal	source-located
+XMP2005-P68-exif:GPSTrack	68	exif:GPSTrack	Rational	Internal	source-located
+XMP2005-P68-exif:GPSImgDirectionRef	68	exif:GPSImgDirectionRef	Closed Choice of Text	Internal	source-located
+XMP2005-P68-exif:GPSImgDirection	68	exif:GPSImgDirection	Rational	Internal	source-located
+XMP2005-P68-exif:GPSMapDatum	68	exif:GPSMapDatum	Text	Internal	source-located
+XMP2005-P68-exif:GPSDestLatitude	68	exif:GPSDestLatitude	GPSCoordinate	Internal	source-located
+XMP2005-P68-exif:GPSDestLongitude	68	exif:GPSDestLongitude	GPSCoordinate	Internal	source-located
+XMP2005-P68-exif:GPSDestBearingRef	68	exif:GPSDestBearingRef	Closed Choice of Text	Internal	source-located
+XMP2005-P68-exif:GPSDestBearing	68	exif:GPSDestBearing	Rational	Internal	source-located
+XMP2005-P68-exif:GPSDestDistanceRef	68	exif:GPSDestDistanceRef	Closed Choice of Text	Internal	source-located
+XMP2005-P68-exif:GPSDestDistance	68	exif:GPSDestDistance	Rational	Internal	source-located
+XMP2005-P68-exif:GPSProcessingMethod	68	exif:GPSProcessingMethod	Text	Internal	source-located
+XMP2005-P68-exif:GPSAreaInformation	68	exif:GPSAreaInformation	Text	Internal	source-located
+XMP2005-P69-exif:GPSDifferential	69	exif:GPSDifferential	Closed choice of Integer	Internal	source-located
+XMP2005-P69-aux:Lens	69	aux:Lens	Text	Internal	source-located
+XMP2005-P69-aux:SerialNumber	69	aux:SerialNumber	Text	Internal	source-located
+XMP2005-P73-xapG:swatchName	73	xapG:swatchName	Text	see-source	source-located
+XMP2005-P73-xapG:mode	73	xapG:mode	closed Choice	see-source	source-located
+XMP2005-P73-xapG:type	73	xapG:type	closed Choice	see-source	source-located
+XMP2005-P73-xapG:cyan	73	xapG:cyan	Real	see-source	source-located
+XMP2005-P73-xapG:magenta	73	xapG:magenta	Real	see-source	source-located
+XMP2005-P73-xapG:yellow	73	xapG:yellow	Real	see-source	source-located
+XMP2005-P74-xapG:black	74	xapG:black	Real	see-source	source-located
+XMP2005-P74-xapG:red	74	xapG:red	Integer	see-source	source-located
+XMP2005-P74-xapG:green	74	xapG:green	Integer	see-source	source-located
+XMP2005-P74-xapG:blue	74	xapG:blue	Integer	see-source	source-located
+XMP2005-P74-xapG:L	74	xapG:L	Real	see-source	source-located
+XMP2005-P74-xapG:A	74	xapG:A	Integer	see-source	source-located
+XMP2005-P74-xapG:B	74	xapG:B	Integer	see-source	source-located
+XMP2005-P75-stFnt:fontName	75	stFnt:fontName	Text	see-source	source-located
+XMP2005-P75-stFnt:fontFamily	75	stFnt:fontFamily	Text	see-source	source-located
+XMP2005-P75-stFnt:fontFace	75	stFnt:fontFace	Text	see-source	source-located
+XMP2005-P75-stFnt:fontType	75	stFnt:fontType	open Choice	see-source	source-located
+XMP2005-P75-stFnt:versionString	75	stFnt:versionString	String	see-source	source-located
+XMP2005-P75-stFnt:composite	75	stFnt:composite	Boolean	see-source	source-located
+XMP2005-P75-stFnt:fontFileName	75	stFnt:fontFileName	String	see-source	source-located
+XMP2005-P75-stFnt:childFontFiles	75	stFnt:childFontFiles	Seq String	see-source	source-located

@@ -1,0 +1,32 @@
+RuleID	Source	AppliesWhen	Pass	FailExample	Status
+IPR-001	T.800 (08/2002) I.5.3.1 表 I.5	JP2 Image Header の IPR=0	同じ JP2 file に jp2i box がない。	IPR=0 でトップレベルに jp2i がある。	confirmed
+IPR-002	T.800 (08/2002) I.5.3.1 表 I.5	JP2 Image Header の IPR=1	同じ JP2 file に jp2i box がある。	IPR=1 で jp2i がない。	confirmed
+IPR-003	T.801 (08/2002) M.11.6	JPX の Codestream Header に適用される Image Header の IPR=0	その Codestream Header 内に jp2i がない。	IPR=0 の jpch 内に jp2i を置く。	confirmed
+IPR-004	T.801 (08/2002) M.11.6	JPX の Codestream Header に適用される Image Header の IPR=0	トップレベル jp2i の権利情報をその codestream に適用しない。	トップレベル jp2i を当該 codestream の権利宣言として扱う。	interpretation
+IPR-005	T.800 (08/2002) I.6	jp2i がトップレベルにある	権利情報の対象をファイル全体として解釈する。	一つの codestream だけへの宣言と決めつける。	interpretation
+IPR-006	T.800 (08/2002) I.6	jp2i が superbox 内にある	権利情報の対象を包含する superbox の対象に限定する。	包含する layer と無関係な別 layer に適用する。	interpretation
+IPR-007	T.801 (08/2002) N.5.4 表 N.4	JPX 拡張メタデータの jp2i を読む	payload は XML 1.0 整形式の IPR root 文書である。	root が IMAGE_ID の文書を jp2i に置く。	confirmed
+IPR-008	T.801 (08/2002) N.4	Annex N の XML メタデータを読む	宣言が符号化を指定しなければ UTF-8 で解釈する。	宣言のない UTF-16 バイト列を既定とする。	confirmed
+IPR-009	T.801 (08/2002) N.4、N.4.3	Annex N の XML メタデータを読む	root より前に DOCTYPE があり、その名前は IPR である。	DOCTYPE がなく root だけを置く。	confirmed
+IPR-010	T.801 (08/2002) N.4.3	Annex N.8 の DTD を DOCTYPE から参照する	public identifier は -//SC29WG1/DTD JPXXML/XML//EN である。	別の public identifier を使って N.8 の DTD と称する。	confirmed
+IPR-011	T.801 (08/2002) N.4.4	XML Schema の位置を指定する	root の xsi:schemaLocation に JPX namespace と N.9 schema の参照先を対で指定する。	xsi:schemaLocation に namespace URI だけを記録する。	confirmed
+IPR-012	T.801 (08/2002) N.4.2、N.9	IPR XML の JPX namespace URI を検査する	N.4.2 は http://www.jpeg.org/jpx、N.9 は http://www.jpeg.org/jpx/1.0/xml と異なる。採用 URI は原典だけから確定しない。	一方の URI だけを無条件に拒む。	hold
+IPR-013	T.801 (08/2002) N.4	Annex N の XML を検査する	N.8 または N.9 の構文表だけでなく N.6 の本文制約を適用する。	Schema に通るだけで N.6 の条件を調べない。	confirmed
+IPR-014	T.801 (08/2002) N.6.4 図 N.35	IPR root の子を検査する	IPR_NAMES、IPR_DESCRIPTION、IPR_DATES、IPR_EXPLOITATION、IPR_IDENTIFICATION、IPR_CONTACT_POINT、IPR_HISTORY をこの順で各零または一つ置く。	IPR_DATES の後に IPR_NAMES を置く。	confirmed
+IPR-015	T.801 (08/2002) N.6.4 図 N.35	IPR root の属性を検査する	TIMESTAMP と xml:lang は各任意で、指定時は N.7 の型と意味を照合する。	型を照合せず任意の TIMESTAMP 値を受理する。	delegated
+IPR-016	T.801 (08/2002) N.6.4.1 図 N.36、N.8、N.9	IPR_NAMES を読む	N.6.4.1 と N.9 は PERSON、ORG、NAME_REF の一つ以上を要求する。N.8 の各子を任意とする反復式は空列も許すため、空の IPR_NAMES の適合判定は未確定。	空の IPR_NAMES を無条件に合格または違反とする。	hold
+IPR-017	T.801 (08/2002) N.6.4.1、N.7.1.13–14	IPR_PERSON または IPR_ORG を読む	各子を tPerson または tOrganization として照合し、DESCRIPTION は任意の文字列とする。	人物要素を組織型として解釈する。	delegated
+IPR-018	T.801 (08/2002) N.6.4.1	IPR_NAME_REF を読む	文字列の参照先が IPR メタデータ内の人物または組織として解決される。	存在しない名前への参照を有効扱いする。	confirmed
+IPR-019	T.801 (08/2002) N.6.4.2 図 N.37	IPR_DESCRIPTION を読む	IPR_TITLE、IPR_LEGEND、IPR_CAPTION、COPYRIGHT をこの順で各零または一つ置く。	COPYRIGHT を IPR_TITLE より前に置く。	confirmed
+IPR-020	T.801 (08/2002) N.6.4.3 図 N.38	IPR_DATES を読む	IPR_DATE を一つ以上置き、各値を N.7.1.8 の tDateTime として解釈する。	子を持たない IPR_DATES を受理する。	delegated
+IPR-021	T.801 (08/2002) N.6.4.4 図 N.39	IPR_EXPLOITATION を読む	IPR_PROTECTION、IPR_USE_RESTRICTION、IPR_OBLIGATION、IPR_MGMT_SYS をこの順で各零または一つ置く。	IPR_MGMT_SYS の後に IPR_PROTECTION を置く。	confirmed
+IPR-022	T.801 (08/2002) N.6.4.4、N.9	IPR_PROTECTION の内容を読む	N.9 では tLangString。本文が説明する数値とその他の値を区別し、数値以外もそれだけで違反にしない。	文字列を許す型に数値の字句制限だけを課す。	interpretation
+IPR-023	T.801 (08/2002) N.6.4.5 図 N.40	IPR_MGMT_SYS を読む	IPR_MGMT_TYPE、IPR_MGMT_SYS_ID、IPR_MGMT_SYS_LOCATION をこの順で各零または一つ置き、LOCATION は anyURI として照合する。	LOCATION に構文上の URI でない値を置く。	confirmed
+IPR-024	T.801 (08/2002) N.6.4.6 図 N.41	IPR_IDENTIFICATION を読む	IPR_IDENTIFIER、LICENCE_PLATE をこの順で各零または一つ置く。	LICENCE_PLATE の後に IPR_IDENTIFIER を置く。	confirmed
+IPR-025	T.801 (08/2002) N.6.4.7 図 N.42	IPR_IDENTIFIER を読む	IPR_ID_MODE、IPR_ID をこの順で各零または一つ置き、存在する値は tLangString として照合する。	IPR_ID の後に IPR_ID_MODE を置く。	confirmed
+IPR-026	T.801 (08/2002) N.6.4.8 図 N.43、N.8、N.9	LICENCE_PLATE の日付子を読む	N.6.4.8 図 N.43 と N.9 は DELIVERY_DATE、N.8 は LP_DELIVERY_DATE と異なるため、日付子を持つ場合の共通の有効名は確定しない。	一方の名前だけを根拠なく合格とする。	hold
+IPR-027	T.801 (08/2002) N.6.4.8 図 N.43	LICENCE_PLATE の日付以外の子を読む	LP_COUNTRY、LP_REG_AUT、LP_REG_NUM をこの順で各零または一つ置く。	LP_REG_NUM の後に LP_COUNTRY を置く。	confirmed
+IPR-028	T.801 (08/2002) N.6.4.8、ISO 3166-1、ISO/IEC 10918-3	LP_COUNTRY と licence plate を解釈する	3桁の国番号と登録番号の意味を各参照規範の版で照合する。	単に3文字の文字列なら有効な国番号だと決める。	delegated
+IPR-029	T.801 (08/2002) N.6.4.9 図 N.44	IPR_CONTACT_POINT を読む	IPR_PERSON、IPR_ORG、IPR_NAME_REF のうちちょうど一つを子とする。	連絡先に人物と組織の両方を直列に置く。	confirmed
+IPR-030	T.801 (08/2002) N.6.4.10 図 N.35、N.8、N.9	IPR_HISTORY を読む	N.8 は一つ以上の IPR を要求し、N.6.4/N.9 は零個も許すため、空 IPR_HISTORY の適合判定は確定しない。	空の IPR_HISTORY を無条件に合格または違反とする。	hold
+IPR-031	T.801 (08/2002) N.6.4.1 図 N.36、N.8、N.9	IPR_NAMES の空列を調べる	N.6.4/N.9 は三種類の子から一つ以上を要求する。N.8 は各反復組の三種類がすべて任意なので、空列も許す。	子がない IPR_NAMES を両定義に照らさず確定扱いする。	hold

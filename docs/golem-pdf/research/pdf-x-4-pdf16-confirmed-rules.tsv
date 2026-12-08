@@ -1,0 +1,124 @@
+ID	Source	Subject	Requirement	CurrentCoverage
+PDF16-LEX-01	§3.1.1	名前とトークン	PDF の空白バイトと区切り文字の規則でトークンを終える。	取込パーサーに依存
+PDF16-LEX-02	§3.1.2	コメント	文字列やストリームのデータの外でコメントを解釈する。	取込パーサーに依存
+PDF16-OBJ-01	§3.2.3	リテラル文字列	括弧の入れ子、エスケープ、改行継続を解決してからバイト値を判定する。	取込パーサーに依存
+PDF16-OBJ-02	§3.2.3	16進文字列	奇数桁の末尾は下位4ビットをゼロとして解釈する。	取込パーサーに依存
+PDF16-OBJ-03	§3.2.4	名前	名前に埋め込まれた # エスケープを二つの16進数字で解釈する。	原表記の適合判定なし
+PDF16-OBJ-04	§3.2.4	名前	名前に NUL を含めない。	専用判定なし
+PDF16-OBJ-05	§3.2.6	辞書	同じ辞書で同じキーを重複させない。	専用判定なし
+PDF16-OBJ-06	§3.2.7・表3.4	Length	ストリームの符号化済みバイト数と Length を照合する。	取込パーサーに依存
+PDF16-OBJ-07	§3.2.7・表3.4	Filter	複数フィルターは記載の順に復号する。	対応フィルターのみ
+PDF16-OBJ-08	§3.2.7・表3.4	DecodeParms	フィルター列に非既定のパラメーターがあれば、フィルターごとに対応する配列要素を置く。	対応フィルターのみ
+PDF16-OBJ-09	§3.2.9	間接参照	オブジェクト番号と世代番号の組で間接参照を解決する。	検査用の型は番号のみ
+PDF16-FILE-01	§3.4.1	ヘッダー	先頭行の PDF バージョン宣言を解釈する。	取込パーサーに依存
+PDF16-FILE-02	§3.4.3	xref 表	xref 表の使用中エントリーのオフセットとオブジェクトの出現位置を照合する。	取込パーサーに依存
+PDF16-FILE-03	§3.4.3	xref 表	解放エントリーの連鎖とオブジェクト0の役割を検査する。	専用判定なし
+PDF16-FILE-04	§3.4.4	startxref	startxref のオフセットから最終版の xref を解決する。	取込パーサーに依存
+PDF16-FILE-05	§3.4.4・表3.13	Size	Size と最大オブジェクト番号との関係を検査する。	専用判定なし
+PDF16-FILE-06	§3.4.5	Prev	増分更新を順に解決し、最終改訂の内容と過去の版を区別する。	改訂の適合判定なし
+PDF16-FILE-07	§3.4.6・表3.14	ObjStm N	オブジェクトストリームの索引の組数と N を照合する。	取込パーサーに依存
+PDF16-FILE-08	§3.4.6・表3.14	ObjStm First	復号済みストリームで最初の圧縮オブジェクトの開始位置と First を照合する。	取込パーサーに依存
+PDF16-FILE-09	§3.4.6・表3.14	ObjStm Extends	Extends の参照の循環を検出する。	専用判定なし
+PDF16-FILE-10	§3.4.6	ObjStm 内部	圧縮オブジェクトにストリームオブジェクトを入れない。	取込パーサーに依存
+PDF16-FILE-11	§3.4.6	ObjStm 内部	圧縮オブジェクトの世代番号をゼロとする。	専用判定なし
+PDF16-FILE-12	§3.4.7・表3.15	XRef W	三つのフィールドのバイト幅から xref エントリーを解釈する。	取込パーサーに依存
+PDF16-FILE-13	§3.4.7・表3.15	XRef Index	開始番号と件数の組から対象範囲を復元する。Index がなければ Size に基づく既定範囲を用いる。	取込パーサーに依存
+PDF16-DOC-01	§3.6.2・表3.26	Pages Count	配下の葉ページ数が Count と一致する。	専用判定なし
+PDF16-DOC-02	§3.6.2・表3.26	Pages Kids	各子がページかページツリーノードを参照する。	一部対応
+PDF16-DOC-03	§3.6.2・表3.27	Page Parent	ページの Parent はその直上のページツリーノードへの間接参照とする。	専用判定なし
+PDF16-DOC-04	§3.6.2・表3.27	Page Resources	Resources の継承をページツリーの順に解決する。	一部対応
+PDF16-DOC-05	§3.6.2・表3.27	Page Contents	配列の場合はストリーム順に連結して一つの内容として解釈する。	一部対応
+PDF16-DOC-06	§3.6.2・表3.27	Page Rotate	Rotate は90度の整数倍とする。	専用判定なし
+PDF16-TREE-01	§3.8.5・表3.32	Name Tree	名前ツリーのキーを文字列のバイト順で照合する。	専用判定なし
+PDF16-TREE-02	§3.8.5・表3.32	Name Tree Limits	非ルートのノードの Limits が配下の最小と最大のキーに一致する。	専用判定なし
+PDF16-TREE-03	§3.8.6・表3.33	Number Tree	番号ツリーのキーを整数順で照合する。	専用判定なし
+PDF16-TREE-04	§3.8.6・表3.33	Number Tree Limits	非ルートのノードの Limits が配下の最小と最大の番号に一致する。	専用判定なし
+PDF16-FUNC-01	§3.9・表3.34	Function Domain	入力ごとに下限と上限の組があり、入力の次元と一致する。	専用判定なし
+PDF16-FUNC-02	§3.9・表3.34	Function Range	指定した場合は出力ごとに境界の組があり、出力の次元と一致する。	専用判定なし
+PDF16-FUNC-03	§3.9.1・表3.35	Sampled Function Size	各入力次元のサンプル数が関数の入力次元と一致する。	専用判定なし
+PDF16-FUNC-04	§3.9.1・表3.35	Sampled Function BitsPerSample	フィールドは 1、2、4、8、12、16、24、32 のいずれか。	専用判定なし
+PDF16-FUNC-05	§3.9.3・表3.37	Stitching Function Bounds	境界の数は分割に使う関数の数から1を引いた値となる。	専用判定なし
+PDF16-FUNC-06	§3.9.3・表3.37	Stitching Function Encode	サブ関数ごとに二つの対応値を持つ。	専用判定なし
+PDF16-FUNC-07	§3.9.4・附属書B	Type 4 Function	PDF の計算関数に許された演算子とオペランド型で式を検証する。	専用判定なし
+PDF16-GFX-01	§4.3.1・§4.3.3	グラフィックス状態	q と Q を対応させる。	一部対応
+PDF16-GFX-02	§4.5.4・表4.13	CalGray WhitePoint	白色点の XYZ のうち Y を1とし、X と Z は正とする。	専用判定なし
+PDF16-GFX-03	§4.5.4・表4.14	CalRGB Gamma	指定する場合は三成分で、それぞれが正である。	専用判定なし
+PDF16-GFX-04	§4.5.4・表4.15	Lab Range	指定する場合は a と b の上下限を一組ずつ置く。	専用判定なし
+PDF16-GFX-05	§4.5.4・表4.16	ICCBased N	N と ICC の入力成分数を照合する。	一部対応
+PDF16-GFX-06	§4.5.5	Indexed HiVal	インデックスの最大値は0から255まで。	専用判定なし
+PDF16-GFX-07	§4.5.5	Indexed Lookup	参照表の長さを色数と基底色空間の成分数から検査する。	専用判定なし
+PDF16-GFX-08	§4.8.4・表4.39	ImageMask	画像マスクではサンプルのビット深度は1。ColorSpace を置かない。	専用判定なし
+PDF16-GFX-09	§4.8.6・表4.42	インライン画像	BI、ID、EI の区切りを文脈で解釈する。	一部対応
+PDF16-TEXT-01	§5.3.1	テキストの領域	BT と ET を対応させ、テキストオブジェクトの入れ子を認めない。	一部対応
+PDF16-TEXT-02	§5.5.1・表5.8	Widths	単純フォントの Widths は FirstChar と LastChar で示す範囲の要素を持つ。	専用判定なし
+PDF16-TEXT-03	§5.5.4・表5.11	Differences	数値で開始するコード割当ての後に続く名前を、それぞれ次の文字コードに対応させる。	一部対応
+PDF16-TEXT-04	§5.6.2・表5.13	CIDSystemInfo	Registry、Ordering、Supplement の各要素を型と役割で検証する。	専用判定なし
+PDF16-TEXT-05	§5.6.3・表5.14	CIDToGIDMap	ストリーム形式では二バイトの組から CID に対応するグリフ番号を読む。	一部対応
+PDF16-TEXT-06	§5.6.5・表5.18	DescendantFonts	Type 0 フォントの DescendantFonts は一つの CIDFont を参照する配列とする。	一部対応
+PDF16-X4-XREF-01	§10.10.4・表10.50・ISO 6.4.2.1	OutputIntents	GTS_PDFX に該当する辞書がちょうど一つとなる。	実装あり
+PDF16-X4-XREF-02	§10.10.4・表10.50・ISO 6.4.2.1	DestOutputProfile	PDF/X-4 の出力インテントには埋め込んだ出力 ICC のストリームが要る。	実装あり
+PDF16-X4-XREF-03	§10.10.4・表10.50・ISO 6.4.2.1	Info	登録条件を識別できない場合は説明用のテキストを含める。	登録照合の一部
+PDF16-LIMIT-01	附属書C 表C.1	整数	符号付き32ビットの範囲に収める。	専用判定なし
+PDF16-LIMIT-02	附属書C 表C.1	実数の大きさ	実数の最大絶対値の限界を判定する。	専用判定なし
+PDF16-LIMIT-03	附属書C 表C.1	ゼロに近い実数	非ゼロ実数のゼロ付近の限界と丸めを判定する。	専用判定なし
+PDF16-LIMIT-04	附属書C 表C.1	実数の精度	小数部分の有効精度を判定する。	専用判定なし
+PDF16-LIMIT-05	附属書C 表C.1	内容文字列	内容ストリームの文字列は32,767バイト以下。	専用判定なし
+PDF16-LIMIT-06	附属書C 表C.1	名前	名前は127バイト以下。	専用判定なし
+PDF16-LIMIT-07	附属書C 表C.1	間接オブジェクト	間接オブジェクト数は8,388,607以下。	専用判定なし
+PDF16-LIMIT-08	附属書C 表C.1	q/Q	グラフィックス状態の保存の深さは28以下。	専用判定なし
+PDF16-LIMIT-09	附属書C 表C.1	DeviceN	成分数は32以下。	専用判定なし
+PDF16-LIMIT-10	附属書C 表C.1	CID	CID の値は65,535以下。	専用判定なし
+PDF16-T4.43-BitsPerComponent	表4.43	インライン画像 BitsPerComponent	BPC を同じキーの短縮形として解決する。	一部対応
+PDF16-T4.43-ColorSpace	表4.43	インライン画像 ColorSpace	CS を同じキーの短縮形として解決する。	一部対応
+PDF16-T4.43-Decode	表4.43	インライン画像 Decode	D を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.43-DecodeParms	表4.43	インライン画像 DecodeParms	DP を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.43-Filter	表4.43	インライン画像 Filter	F を同じキーの短縮形として解決する。ストリーム辞書の外部参照 F とは文脈が異なる。	一部対応
+PDF16-T4.43-Height	表4.43	インライン画像 Height	H を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.43-ImageMask	表4.43	インライン画像 ImageMask	IM を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.43-Intent	表4.43	インライン画像 Intent	Intent に短縮形を割り当てない。	専用判定なし
+PDF16-T4.43-Interpolate	表4.43	インライン画像 Interpolate	I を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.43-Width	表4.43	インライン画像 Width	W を同じキーの短縮形として解決する。	専用判定なし
+PDF16-T4.44-DeviceGray	表4.44	インライン画像 DeviceGray	G を同じ色空間の短縮形として解決する。	一部対応
+PDF16-T4.44-DeviceRGB	表4.44	インライン画像 DeviceRGB	RGB を同じ色空間の短縮形として解決する。	一部対応
+PDF16-T4.44-DeviceCMYK	表4.44	インライン画像 DeviceCMYK	CMYK を同じ色空間の短縮形として解決する。	一部対応
+PDF16-T4.44-Indexed	表4.44	インライン画像 Indexed	I を同じ色空間の短縮形として解決する。	一部対応
+PDF16-T4.44-ASCIIHexDecode	表4.44	インライン画像 ASCIIHexDecode	AHx を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T4.44-ASCII85Decode	表4.44	インライン画像 ASCII85Decode	A85 を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T4.44-LZWDecode	表4.44・ISO 6.8	インライン画像 LZWDecode	LZW で指定した場合も LZWDecode の禁止を適用する。	専用判定なし
+PDF16-T4.44-FlateDecode	表4.44	インライン画像 FlateDecode	Fl を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T4.44-RunLengthDecode	表4.44	インライン画像 RunLengthDecode	RL を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T4.44-CCITTFaxDecode	表4.44	インライン画像 CCITTFaxDecode	CCF を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T4.44-DCTDecode	表4.44	インライン画像 DCTDecode	DCT を同じフィルターの短縮形として解決する。	専用判定なし
+PDF16-T5.23-FontFile	表5.23	FontFile	対象は Type 1 フォントプログラム。ストリームの Subtype はここで指定しない。	埋め込み有無のみ
+PDF16-T5.23-FontFile2	表5.23	FontFile2	対象は TrueType フォントプログラム。TrueType と CIDFontType2 で用いる。	埋め込み有無のみ
+PDF16-T5.23-FontFile3-Type1C	表5.23	FontFile3 / Type1C	対象は Type 1 相当の CFF プログラム。Type1 と MMType1 への対応を照合する。	埋め込み有無のみ
+PDF16-T5.23-FontFile3-CIDFontType0C	表5.23	FontFile3 / CIDFontType0C	対象は CIDFontType0 に対応する CFF プログラム。	埋め込み有無のみ
+PDF16-T5.23-FontFile3-OpenType	表5.23	FontFile3 / OpenType	OpenType 内部のアウトラインの種別により PDF のフォント辞書の種別を照合する。	埋め込み有無のみ
+PDF16-T7.11-Type	表7.11	ソフトマスク Type	指定時は XObject とする。	専用判定なし
+PDF16-T7.11-Subtype	表7.11	ソフトマスク Subtype	Image とする。	専用判定なし
+PDF16-T7.11-Width	表7.11	ソフトマスク Width	Matte を指定した場合は親画像と同じ値とする。	専用判定なし
+PDF16-T7.11-Height	表7.11	ソフトマスク Height	Matte を指定した場合は親画像と同じ値とする。	専用判定なし
+PDF16-T7.11-ColorSpace	表7.11	ソフトマスク ColorSpace	必須であり DeviceGray を指定する。	専用判定なし
+PDF16-T7.11-BitsPerComponent	表7.11	ソフトマスク BitsPerComponent	必須。	専用判定なし
+PDF16-T7.11-Intent	表7.11	ソフトマスク Intent	合成では値を使わない。	reader 要件
+PDF16-T7.11-ImageMask	表7.11	ソフトマスク ImageMask	false か省略とする。	専用判定なし
+PDF16-T7.11-Mask	表7.11	ソフトマスク Mask	指定できない。	専用判定なし
+PDF16-T7.11-SMask	表7.11	ソフトマスク SMask	指定できない。	専用判定なし
+PDF16-T7.11-Decode	表7.11	ソフトマスク Decode	未指定時は [0 1] を適用する。	専用判定なし
+PDF16-T7.11-Interpolate	表7.11	ソフトマスク Interpolate	任意項目として扱う。	専用判定なし
+PDF16-T7.11-Alternates	表7.11	ソフトマスク Alternates	マスクの合成では値を使わない。	reader 要件
+PDF16-T7.11-Name	表7.11	ソフトマスク Name	マスクの合成では値を使わない。	reader 要件
+PDF16-T7.11-StructParent	表7.11	ソフトマスク StructParent	マスクの合成では値を使わない。	reader 要件
+PDF16-T7.11-ID	表7.11	ソフトマスク ID	マスクの合成では値を使わない。	reader 要件
+PDF16-T7.11-OPI	表7.11・ISO 6.7	ソフトマスク OPI	PDF/X-4 の Image XObject では OPI を指定できない。	実装あり
+PDF16-TF.2-S	表F.2	ヒント表 S	共有オブジェクト用のヒント表を示す必須項目。	専用判定なし
+PDF16-TF.2-T	表F.2	ヒント表 T	サムネイルがある場合だけ指定する。	専用判定なし
+PDF16-TF.2-O	表F.2	ヒント表 O	文書アウトラインがある場合だけ指定する。	専用判定なし
+PDF16-TF.2-A	表F.2	ヒント表 A	記事スレッドがある場合だけ指定する。	専用判定なし
+PDF16-TF.2-E	表F.2	ヒント表 E	名前付き宛先がある場合だけ指定する。	専用判定なし
+PDF16-TF.2-V	表F.2	ヒント表 V	対話フォーム辞書がある場合だけ指定する。	専用判定なし
+PDF16-TF.2-I	表F.2	ヒント表 I	文書情報辞書がある場合だけ指定する。	専用判定なし
+PDF16-TF.2-C	表F.2	ヒント表 C	論理構造ツリーがある場合だけ指定する。	専用判定なし
+PDF16-TF.2-L	表F.2	ヒント表 L	指定時はページラベル用のヒント表を参照する。	専用判定なし
+PDF16-TF.2-R	表F.2	ヒント表 R	レンディションの名前ツリーがある場合だけ指定する。	専用判定なし
+PDF16-TF.2-B	表F.2	ヒント表 B	埋め込みファイルストリームがある場合だけ指定する。	専用判定なし

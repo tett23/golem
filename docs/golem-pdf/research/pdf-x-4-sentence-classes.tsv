@@ -1,0 +1,117 @@
+Clause	SentenceNo	Paraphrase	Class	FileCheckerConclusion
+5	2	適合ファイルとは交換に要る機能がこの規格に沿った PDF であり、最終の印刷に影響しない妥当な PDF 機能をほかに含んでもよい。	file-decidable	印刷に影響するかは 6.1.3 の到達関係で決まる。非印刷の構造に PDF Reference のどこまでを課すかは読み方が分かれる（決定案の 5-10）。
+5	3	適合の表明は XMP の GTS_PDFXVersion で行う。	file-decidable	XMP の値で判定できる。値だけでは適合を意味しない（6.11）。
+5	4	ヘッダーの版番号と Catalog の Version は適合の表明に使わない。	reader obligation	検査器はこの二つの値で適合を決めない。版番号の違いだけで違反にしない。
+5	5	PDF Reference に無い旧版の機能は使わないことを勧め、読み手はそれを無視してよい。	file-decidable	勧告として表示できる。旧版にだけある機能の一覧を台帳に持つまでは判定の範囲が決まらない。
+5	6	適合ライターとは、この規格の要件どおりにファイルを書けるソフトウェアである。	writer obligation	ファイルの検査からは結論しない。
+5	7	適合リーダーとは、すべての適合ファイルを規則どおりに読み処理できるソフトウェアである。	reader obligation	ファイルの検査からは結論しない。
+5	8	適合リーダーはすべての PDF を構文解析し、必須でない機能を無視してよく、TrapNet 以外の注釈の Print フラグを無視してよい。	reader obligation	ファイルの結論に影響しない。
+5	9	描画は PDF Reference とこの規格の制限に従って行う。	reader obligation	ファイルの結論に影響しない。
+5	10	複数の描画が許されるとき、読み手はジョブチケットやメタデータで描画を絞り込んでよい。	reader obligation	ファイルの結論に影響しない。
+6.1.1	1	PDF/X-4 は PDF Reference が定める PDF の制限された部分集合である。	file-decidable	PDF Reference の規則を適用する根拠になる。
+6.1.1	2	必須、禁止、制限の機能は 6.1.2 から 6.27 に定め、附属書 B は参考の要約である。	file-decidable	附属書 B を判定の根拠にせず本文を優先する根拠になる。
+6.1.1	3	それらの機能は PDF Reference の定めどおりに、かつこの規格の制限のもとで使う。	file-decidable	PDF16 の規則群の根拠になる。非印刷要素への適用範囲は 6.2 と合わせて決める必要がある。
+6.1.2	1	ページごとに色版を別のページオブジェクトに分けた事前分版の PDF は使わない。	needs external evidence	SeparationInfo などが同じ原稿ページの分版を示すなら違反を確定できる。単色のページが並ぶだけでは、分版か独立した原稿ページかをファイルから決められない（PDF16-SEP-06）。
+6.1.3	1	適合ファイルは、最終の印刷に意図された印刷要素と、意図されない非印刷要素を含みうる。	file-decidable	意図の語は続く文の到達関係の定義に置き換わるので、ファイルから判定できる。
+6.1.3	2	印刷要素は、ページの Contents と、ページ上の TrapNet と PrinterMark の AP から直接または間接に描かれ参照されるものである。	file-decidable	参照の到達関係で決まる。
+6.1.3	3	オプションコンテンツの中にあっても、外にあれば印刷要素になるものは、描かれるかによらず印刷要素とする。	file-decidable	OCG の状態を無視して到達関係を求めればよい。
+6.1.3	4	Alternates からだけ参照される画像は非印刷要素である。	file-decidable	参照元を数えれば決まる。
+6.1.3	5	それ以外の要素はすべて非印刷要素である。	file-decidable	補集合として決まる。
+6.1.4	1	適合ファイルは特定の意図した見た目を持って作られる。	needs external evidence	意図した見た目はファイルに記録されないので結論しない。
+6.1.4	2	意図と異なる環境で印刷や表示をする読み手は、意図した見た目にできるだけ近づける。	reader obligation	ファイルの結論に影響しない。
+6.1.4	3	そうした環境の例は、デバイス色空間が出力インテントと違う場合や、特色をプロセス色で刷る場合である。	reader obligation	ファイルの結論に影響しない。
+6.1.4	4	この義務は本番の印刷とハードプルーフとソフトプルーフの両方に及ぶ。	reader obligation	ファイルの結論に影響しない。
+6.2	1	非印刷要素は印刷要素の見た目を変えない範囲でどの PDF 機能を使ってもよく、見た目を変えうる JavaScript とアクションは禁止である。	file-decidable	JavaScript とアクションの有無は 6.18 で判定できる。そのほかの機能が見た目を変えるかは到達関係で決まる。
+6.2	2	第 6 条の要件は、非印刷要素の外観ストリームと、それだけが参照する資源には適用しない。	file-decidable	適用除外の範囲を参照の到達関係で決められる。除外されるのは外観ストリームと専用の資源だけで、非印刷の辞書の構造そのものではない。
+6.2	3	非印刷要素はどの色空間を使ってもよく、6.4.2 と 6.4.3 は適用しない。	file-decidable	色の規則を印刷要素だけに当てる根拠になる。
+6.3	1	完全な交換を意図した合成物のうち描画に影響する部分は、一つの PDF/X-4 ファイルの本体に収める。	file-decidable	描画に要る参照がファイル内で解決し、外部参照が無いこと（6.7 と合わせて）は判定できる。合成物の一部の原稿が交換から漏れていないかはファイルから分からない。
+6.3	2	完全とは、印刷要素が使う資源（フォント、メトリクス、エンコーディング、色空間など）をすべて含むことである。	file-decidable	資源の解決と埋め込みで判定できる。
+6.3	3	完全とは、すべての印刷要素が一つの特性化された印刷条件向けに適切に準備されていることでもある。	needs external evidence	適切な準備は制作の工程の性質であり、ファイルからは違反も適合も確定しない。
+6.4.1	1	印刷要素は出力デバイスの値でも測色的に定義したデータでも交換してよい。	file-decidable	許可の文なので、ファイルに課す条件は無い。
+6.4.1	2	どちらの形のデータも、交換の前に出力インテントの一つの印刷条件向けに準備しておく。	needs external evidence	準備の有無はファイルに現れない。色空間の組み合わせの機械的な条件は 6.4.3 が受け持つ。
+6.4.1	3	特性化された印刷条件の色チャンネルは 1、3、4 のいずれかである。	file-decidable	DestOutputProfile のデータ色空間で判定できる。
+6.4.1	4	測色的なデータは ICCBased か、同等の CalGray、CalRGB、Lab で表す。	file-decidable	色空間の種類で判定できる。
+6.4.1	5	デバイスの値は Device 系、Separation、DeviceN で、6.4.3 の制限のもとに表す。	file-decidable	6.4.3 の規則で判定できる。
+6.4.2.1	1	印刷条件は Catalog の OutputIntents 配列で示す。	file-decidable	配列の有無で判定できる。
+6.4.2.1	2	OutputIntents は S が GTS_PDFX の辞書をちょうど一つ持つ。	file-decidable	個数で判定できる。
+6.4.2.1	4	ほかの出力インテントは S の値が違い、適合リーダーはそれを無視する。	reader obligation	S の値が違うことはファイルで判定できる。無視する義務はファイルの結論に影響しない。
+6.4.2.1	5	PDF/X の出力インテントは OutputConditionIdentifier をテキスト文字列で持つ。	file-decidable	キーと型で判定できる。
+6.4.2.1	6	識別子は印刷条件を一意に示す仕組みであり、できるだけ ICC か公開の登録簿を使うことが勧められる。	needs external evidence	登録簿を使えたかはファイルから分からない。勧告なので違反にもならない。
+6.4.2.1	7	登録簿を使えないときは一意な説明を入れ、Custom のような語は使わないことが勧められる。	needs external evidence	Custom という字句の有無は判定できるが、説明の一意性は判定できない。勧告として表示する。
+6.4.2.1	8	RegistryName は、意図した印刷条件が特性化データの登録簿にあるときだけ使う。	needs external evidence	版を固定した登録簿の写しがあれば、その写しに照らして判定できる。写しに無い登録簿は判定できない。
+6.4.2.1	9	ICC の登録簿にある条件なら RegistryName は http://www.color.org とする。	needs external evidence	登録簿の写しで判定できる。台帳の X4-INTENT-05 は file としているが適用条件に登録簿が要る（監査 3-5）。
+6.4.2.1	10	RegistryName があれば、識別子は登録簿の参照名と完全に一致する。	needs external evidence	登録簿の写しで判定できる。
+6.4.2.1	11	RegistryName が color.org 以外なら、その値は登録簿の情報を得る URL であることが勧められる。	file-decidable	URL の形は判定できる。勧告として表示する。
+6.4.2.1	12	RegistryName が無ければ識別子に特別な意味を読み取らず、登録名との一致は偶然とみなす。	reader obligation	RegistryName が無ければ登録簿を参照していないと決まるので、PDF Reference 表 10.50 の Info の必須条件をファイルだけで判定できる。
+6.4.2.1	13	PDF/X の出力インテントは DestOutputProfile を持ち、DestOutputProfileRef を持たない。	file-decidable	キーの有無で判定できる。
+6.4.2.1	14	色データが印刷条件のプロセス色でないとき、DestOutputProfile で変換する。	reader obligation	ファイルの結論に影響しない。
+6.4.2.1	15	DestOutputProfile は所定の版の prtr クラスであり、意図した印刷条件を表すものとして解釈する。	file-decidable	クラスと版はファイルで判定できる。解釈する義務は読み手のものである。
+6.4.2.1	16	DestOutputProfile のストリームの Alternate は適合リーダーが無視する。	reader obligation	ファイルの結論に影響しない。Alternate があっても違反ではない。
+6.4.2.1	17	profileDescriptionTag と charTargetTag は印刷条件の識別に使わない。	reader obligation	ファイルの結論に影響しない。
+6.4.2.1	18	OutputCondition は常に置き、受け手の作業者に分かる簡潔な名前にすることが勧められる。	file-decidable	有無は勧告として判定できる。人に分かるかは判定しない。
+6.4.2.2	1	グレーの印刷条件では、読み手は DeviceGray を出力インテントのグレーとして扱う。	reader obligation	ファイルの結論に影響しない。
+6.4.2.3	1	RGB の印刷条件では、読み手は DeviceRGB を出力インテントの RGB として扱う。	reader obligation	ファイルの結論に影響しない。
+6.4.2.4	1	CMYK の印刷条件では、読み手は DeviceCMYK を出力インテントの CMYK として扱う。	reader obligation	ファイルの結論に影響しない。
+6.4.2.4	2	CMYK の印刷条件では、読み手は DeviceGray を黒チャンネルと測色的に同じとして扱う。	reader obligation	ファイルの結論に影響しない。
+6.4.3.1	1	対応する既定色空間があるデバイス色空間は、既定色空間で指定したものとして解釈する。	reader obligation	検査器も同じ置換をしてから 6.4.3.2 を判定する（X4-COLOUR-03）。
+6.4.3.3	1	読み手は ICCBased の ICC プロファイルを使い、Alternate を使わない。	reader obligation	ファイルの結論に影響しない。
+6.4.3.4	2	読み手は、Separation や DeviceN の名前の配列で示したプロセス色の版を、出力インテントの条件向けに準備されたものとして扱う。	reader obligation	ファイルの結論に影響しない。
+6.4.3.4	3	送り手と受け手の取り決めが無ければ、すべての色名を出力機の独立した色材とみなす。	needs external evidence	取り決めの有無はファイルに現れない。ファイルの結論に影響しない。
+6.4.3.4	4	特色の名前をファイル全体で一貫して使う責任は作成者にある。	writer obligation	同じ名前の配列の一致は次の文で判定する。別の名前で同じインキを表したかはファイルから分からない。
+6.4.3.4	5	業界で通用する名前を使うのが望ましい。	writer obligation	判定しない。
+6.4.3.4	6	Red や Green などの名前やプロセス色の訳語を特色名に使うのは勧められない。	file-decidable	名前の一覧を台帳に持てば勧告として表示できる。訳語の一覧は閉じないので完全には判定できない。
+6.4.3.4	8	同じ名前の Separation 配列は、Colorants の中を含めて、同じ tintTransform と alternateSpace を持つ。	file-decidable	オブジェクトの比較で判定できる。
+6.4.3.4	9	等価の評価は計算結果でなくオブジェクトで比べ、圧縮と直接か間接かの違いは無視する。	file-decidable	比較の方法を決める文であり、判定できる。
+6.4.3.4	10	ライターは複数の alternateSpace と tintTransform を合わせる必要がありうる。	writer obligation	参考の文であり、ファイルの結論に影響しない。
+6.4.3.4	11	DeviceN の Colorants の Separation 配列は、その DeviceN の tintTransform と alternateSpace と整合することが勧められる。	file-decidable	勧告であり、整合の判定式が決まらないので勧告として表示するにとどまる。
+6.4.3.4	12	同じ名前の色について、NChannel の混色の方法は似た見た目を出すことが勧められる。	needs external evidence	見た目の類似はファイルから判定しない。
+6.4.3.4	13	特色をプロセス色に変換する読み手は、同じ特色の全インスタンスに同じ変換を使う。	reader obligation	ファイルの結論に影響しない。
+6.4.3.4	17	MixingHints の PrintingOrder 配列はファイル全体で互いに整合する。	file-decidable	整合の読み方が原文に無い（監査 3-4）。読み方を ADR で決めれば判定できる。
+6.4.3.4	19	ライターは、印刷条件について具体的な情報があるときだけ Solidities と PrintingOrder を入れ、既定値は入れないことが勧められる。	writer obligation	具体的な情報の有無はファイルに現れない。既定値と同じ値の有無だけは勧告として表示できる。
+6.5.1	2	読み手は埋め込みフォントを使い、手元のフォントや代用を使わない。	reader obligation	ファイルの結論に影響しない。
+6.5.3	2	読み手は、Widths、W、DW があればフォントプログラムの幅を無視し、無ければプログラムの幅を使う。	reader obligation	ファイルの結論に影響しない。幅の一致の許容差を決める手がかりになる（監査 5-3）。
+6.8	3	DCTDecode の画像は ISO/IEC 10918-1:1994 のとおりに作り、読む。	file-decidable	符号列の適合は判定できる。作る義務と読む義務は書き手と読み手のもので、ファイルの結論には符号列の適合だけが入る。
+6.8	4	JPXDecode の画像は ISO/IEC 15444-2:2004 のとおりに作り、読む。	file-decidable	同上。暗号化された bfil の中身は鍵が無ければ判定できない（決定案の 5-2）。
+6.8	5	JBIG2Decode の画像は ISO/IEC 14492 のとおりに作り、読む。	file-decidable	同上。版の指定が無い点は台帳で扱いを決める（監査 2-3）。
+6.9	1	ファイルを交換するときは、文書メタデータの pdf:Trapped を使う。	file-decidable	プロパティの有無で判定できる。
+6.9	2	pdf:Trapped はファイルの中のトラッピングの状態を示す。	needs external evidence	実際のトラッピングの状態は描画の内容から区別できない。
+6.9	3	ファイル全体がトラッピングされていなければ値は False とする。	needs external evidence	トラッピングの実態はファイルから判定しない。TrapNet があって False なら 6.9 の 8 文目で違反になる。
+6.9	4	それ以外のときは、ファイル全体が必要に応じてトラッピングされ、値は True とする。	needs external evidence	True であってもトラッピングの実態は判定しない。
+6.9	5	部分的にトラッピングしたファイルは許されない。	needs external evidence	部分かどうかはファイルから判定しない（X4-TRAPPED-04）。
+6.9	6	pdf:Trapped の値 Unknown は禁止である。	file-decidable	値で判定できる。
+6.9	7	オプションコンテンツがあるとき、pdf:Trapped は印刷を意図するすべての組み合わせの状態を示す。	needs external evidence	組み合わせごとの実態は判定しない。
+6.9	8	TrapNet 注釈が一つでもあれば値は True である。	file-decidable	注釈の有無と値で判定できる。
+6.9	9	TrapNet の FontFauxing は無いか空の配列である。	file-decidable	キーで判定できる。
+6.9	10	TrapNet の外観辞書の PCM は、出力インテントの印刷条件の色空間と一致する。	file-decidable	PCM と出力プロファイルの色空間で判定できる。
+6.10.4	1	適合ファイルはファイルを識別するメタデータのプロパティを持つ。	file-decidable	次の文のプロパティの有無で判定できる。
+6.10.4	2	識別子は xmpMM:DocumentID、VersionID、RenditionClass で文書メタデータに入れる。	file-decidable	有無と型で判定できる。台帳の X4-XMP-07 から 09 の合格条件は識別するという意味の語で書かれ、判定式になっていない（監査 3-3）。
+6.10.4	4	DocumentID は uuid の URI で表した 128 ビットの数であることが勧められる。	file-decidable	形は勧告として判定できる。
+6.10.4	5	DocumentID は一意である確率が高くなるように作ることが勧められる。	needs external evidence	一意性は一つのファイルから判定しない。
+6.10.4	6	一意な識別子の生成には ISO/IEC 11578 や DCE 1.1 の方法が勧められる。	writer obligation	生成の方法はファイルから判定しない。uuid の版番号の欄は形として見られる。
+6.10.4	7	CreateDate、ModifyDate、MetadataDate、dc:title を必ず持ち、交換の前に適切な値を入れ、空文字列にしない。	file-decidable	有無、型、空でないことは判定できる。値が適切かは判定しない。
+6.10.4	8	xmp:CreatorTool と pdf:Producer を置くことが勧められる。	file-decidable	勧告として判定できる。
+6.10.4	9	トレーラーの ID は必ずある。	file-decidable	キーで判定できる。
+6.10.4	10	文書の作成者は、トレーラーの ID が一意になりやすいようにすることが勧められる。	writer obligation	一意性は判定しない。
+6.10.5	1	文書の内容を変えたら、Info の ModDate（あれば）、xmp:ModifyDate、xmp:MetadataDate を更新する。	writer obligation	変更の前の版がファイルの中に増分更新として残っていれば、版の間で内容と日時を比べて違反を確定できる。残っていなければ変更の有無が分からず、適用の有無も決まらない。
+6.10.5	2	Info やメタデータの値だけを変えたときは、xmp:MetadataDate だけを変えることが勧められる。	writer obligation	増分更新が残っていれば勧告として表示できる。
+6.10.5	3	署名やメタデータの追加を含めファイルを変えたら、ライターはトレーラーの ID の変わる側を PDF Reference 10.3 のとおりに変える。	writer obligation	増分更新の各トレーラーの ID を比べれば違反を確定できる。旧版がファイルの外にあるときは判定しない。
+6.10.6	1	すべての XMP パケットは XML 1.0 第 3 版 2.1 と RDF/XML 第 7 節の整形式を満たす。	file-decidable	構文の検査で判定できる。
+6.10.6	2	ライターは、作成と再保存の時点で XMP パケットを検証することが勧められる。	writer obligation	ファイルの結論に影響しない。
+6.12	5	BleedBox を求める業界の慣行があり、適切な商習慣に従うことが勧められる。	needs external evidence	慣行はファイルから判定しない。
+6.12	6	ArtBox より TrimBox を使うことが勧められる。	file-decidable	勧告として判定できる。
+6.13	3	適合リーダーはハーフトーンのキー HT を無視してよい。	reader obligation	ファイルの結論に影響しない。
+6.13	4	ハーフトーン辞書の TransferFunction は PDF Reference が求める場合にだけ使う。	file-decidable	PDF Reference の条件（type 5 の構成要素で、主でないか非標準の主の色材のとき）で判定できる（監査 1-8）。
+6.16	1	代替画像を持つ画像 XObject は、DefaultForPrinting が True の代替を持たない。	file-decidable	キーで判定できる。
+6.16	3	Alternates の画像と基底の画像は、同じマスター画像の同じ領域を表し、色空間、ビット深度、解像度、圧縮、符号化だけが違ってよい。	needs external evidence	同じ原版の同じ領域かはファイルから確定しない。画素を比べる発見的な方法は合否の根拠にならない。
+6.16	4	Alternates からだけ参照される画像は非印刷要素であり、6.4.3 の色空間の制限を受けない。	file-decidable	参照元で判定できる。
+6.17	3	適合リーダーは TrapNet 以外の注釈を無視してよい。	reader obligation	ファイルの結論に影響しない。
+6.19	2	適合リーダーは、BX と EX の間を含め、すべてのページ演算子を PDF Reference のとおりに処理する。	reader obligation	ファイルの結論に影響しない。
+6.19	3	適合ライターは BX と EX を使わないことが勧められる。	writer obligation	BX と EX の有無はファイルで分かるので、勧告として表示できる。
+6.20	2	ページの透明グループに CS が無いときは、出力インテントの色空間をページグループの合成の色空間として使う。	reader obligation	ファイルの結論に影響しない。
+6.20	5	適合リーダーは PDF Reference のすべての合成モードを実装する。	reader obligation	ファイルの結論に影響しない。
+6.21	2	適合リーダーは ViewerPreferences の値を無視してよい。	reader obligation	ファイルの結論に影響しない。
+6.24	1	オプションコンテンツは、印刷を意図する複数のバリアントを一つのファイルで渡すために使ってよい。	needs external evidence	どのバリアントを刷る意図かはファイルから分からない。許可の文なので違反は生じない。
+6.24	5	明示の指示が無ければ、読み手は OCProperties の D が定める既定の状態で描画する。	reader obligation	ファイルの結論に影響しない。
+6.24	6	Configs があれば、その配列の各要素は一つのバリアントを定める。	file-decidable	各要素が一つの構成辞書であることで満たされる。これ以上の判定式は原文に無い（監査 3-6）。
+6.24	10	対話型の読み手は、Order の内容と構成辞書の一覧を表示して選ばせる手段を持つ。	reader obligation	ファイルの結論に影響しない。
+6.27	6	CMYK のデータでプロファイルも ColorSpace も無いときは、DeviceCMYK として扱い、6.4.3.2 を適用する。	file-decidable	読み手の解釈を定める文だが、検査器も同じ解釈で 6.4.3.2 を判定できる。

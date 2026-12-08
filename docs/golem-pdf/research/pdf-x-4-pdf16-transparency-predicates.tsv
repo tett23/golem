@@ -1,0 +1,51 @@
+RuleID	Source	PrintPage	AppliesWhen	PassBoundary	FailBoundary	Kind	PDFXOverride	RelatedExisting
+PDF16-TR-001	PDF §7.4.1・§7.5.4	514,520	soft mask の S が Alpha	G の計算済み alpha に TR を適用し、G の色をマスク値に使わない	色の明度から値を得る	interpretation	-	PDF16-MASK-02
+PDF16-TR-002	PDF §7.4.2・§7.5.4	514-515,520	soft mask の S が Luminosity	G を不透明な BC 背景に合成した色の明度へ TR を適用する	group alpha のみを値にする	interpretation	-	PDF16-MASK-02
+PDF16-TR-003	PDF §7.5.2	516	ExtGState/BM が配列	認識可能な先頭 blend mode を使い、認識可能な項目がない場合は Normal として描画する	末尾の認識可能項目を優先する	interpretation	ISO の blend mode 制約があれば別途適用	-
+PDF16-TR-004	PDF §7.5.3	518	ExtGState/AIS が true	soft mask と alpha 定数を shape 値として扱う	opacity 値として扱う	interpretation	-	-
+PDF16-TR-005	PDF §7.5.3	518	ExtGState/AIS が false または省略	soft mask と alpha 定数を opacity 値として扱う	shape 値として扱う	interpretation	-	-
+PDF16-TR-006	PDF §7.5.3	518	ExtGState/SMask に名前を使う	None だけをマスクなしの指定として受け、マスク値を1とする	別の名前を有効な soft mask と扱う	file	-	-
+PDF16-TR-007	PDF §7.5.3	518	画像辞書の Mask と SMask がともにある	画像の SMask が Mask に優先する	両方を掛け合わせる	interpretation	-	PDF16-DICT-008
+PDF16-TR-008	PDF §7.5.3	518	画像辞書の Mask または SMask がある	画像固有マスクを graphics state の soft mask より優先する	graphics state の mask を重ねる	interpretation	-	PDF16-DICT-008
+PDF16-TR-009	PDF §7.5.3	519	stroke を描画する	CA を stroke の alpha 定数として使う	ca を使う	interpretation	-	-
+PDF16-TR-010	PDF §7.5.3	519	stroke 以外または group 結果を描画する	ca を nonstroke または group 結果の alpha 定数として使う	CA を使う	interpretation	-	-
+PDF16-TR-011	PDF §7.5.4 表7.10	521	soft-mask 辞書の BC を読む	Luminosity の場合に group の CS 成分数に合う数値配列とし、省略時はその色空間の初期色を使う	成分数違いまたは別の既定色を使う	file+interpretation	-	PDF16-MASK-05
+PDF16-TR-012	PDF §7.5.4 表7.10	521	soft-mask 辞書の TR を読む	省略時は Identity として扱う	省略時に別の transfer function を使う	interpretation	-	PDF16-MASK-06
+PDF16-TR-013	PDF §7.5.4 本文	520	Alpha mask を G の BBox 外で評価する	TR(0) をマスク値にする	無条件に0または1とする	interpretation	-	-
+PDF16-TR-014	PDF §7.5.4 本文	520	Luminosity mask を G の BBox 外で評価する	BC の明度に TR を適用した値にする	無条件に0とする	interpretation	-	-
+PDF16-TR-015	PDF §7.5.4 本文	520	soft mask の G に Separation/DeviceN の spot 成分がある	alternate 色空間で G 内の色を評価する	spot 成分を G 内へ保持する	interpretation	-	-
+PDF16-TR-016	PDF §7.5.4 表7.11	523	soft-mask 画像辞書を読む	Subtype は Image、ColorSpace は DeviceGray、BitsPerComponent がある	いずれかの欠落・型違い	file	-	PDF16-T7.11-SMask
+PDF16-TR-017	PDF §7.5.4 表7.11	523	soft-mask 画像の ImageMask を読む	false または省略である	true である	file	-	-
+PDF16-TR-018	PDF §7.5.4 表7.11	523	soft-mask 画像の Mask または SMask を読む	両方とも存在しない	いずれかが存在する	file	-	PDF16-T7.11-SMask
+PDF16-TR-019	PDF §7.5.4 表7.11	523	soft-mask 画像に Matte がある	Width と Height が親画像の値とそれぞれ一致する	いずれかが違う	file	-	-
+PDF16-TR-020	PDF §7.5.4 表7.11	523	soft-mask 画像の Decode を省略	既定値 [0 1] で sample を解釈する	別の既定値を使う	interpretation	-	-
+PDF16-TR-021	PDF §7.5.4 表7.12	524	soft-mask 画像の Matte がある	親画像の ColorSpace と同数の有効な色成分値を指定する	数・型・成分値域が合わない	file	-	PDF16-MASK-09
+PDF16-TR-022	PDF §7.5.4 表7.12	524	Matte 付き画像を合成する	親画像の色空間で事前混合を逆算してから必要な色変換をする	色変換を先に行う	interpretation	-	-
+PDF16-TR-023	PDF §7.5.5 表7.13	525	透明 group の I を読む	boolean とし、省略時は false として評価する	型違いまたは別の既定値を使う	file+interpretation	-	-
+PDF16-TR-024	PDF §7.5.5 表7.13	526	透明 group の K を読む	boolean とし、省略時は false として評価する	型違いまたは別の既定値を使う	file+interpretation	-	-
+PDF16-TR-025	PDF §7.5.5 表7.13	525	親から CS を継承できる非分離透明 group を読む	独自 CS を指定せず親の CS を継承する	独自 CS を指定する	file	page group と親を持たない group の例外を保持	PDF16-GROUP-02
+PDF16-TR-026	PDF §7.5.5 表7.13	525	page group の CS と I を読む	直接出力時には I にかかわらず分離扱いとし CS を有効にする	I=false だから CS を無視する	interpretation	ISO §6.20 の出力インテントによる既定値を確認	PDF16-GROUP-06
+PDF16-TR-027	PDF §7.5.5 本文	526	透明 group XObject の Do を実行	内側の blend mode=Normal、CA=1、ca=1、SMask=None で始める	親の透明 graphics state 値を内側に継承する	interpretation	-	-
+PDF16-TR-028	PDF §7.5.5 本文	526-527	透明 group XObject の Do が終わる	呼び出し前の graphics state に戻し、group 結果を親へ合成する	group 内部の graphics state を親へ残す	interpretation	-	-
+PDF16-TR-029	PDF §7.5.5 本文	527	同じ透明 group XObject を複数回 Do で実行	各回を独立した group 合成として扱う	初回の backdrop 合成結果を使い回す	interpretation	-	-
+PDF16-TR-030	PDF §7.5.6	528	tiling pattern を透明モデルで描画する	非分離・非 knockout の暗黙 group として pattern 定義を合成する	knockout として扱う	interpretation	-	-
+PDF16-TR-031	PDF §7.5.6	528	shading pattern を透明モデルで描画する	非分離・knockout の暗黙 group として pattern 定義を合成する	非 knockout として扱う	interpretation	-	-
+PDF16-TR-032	PDF §7.5.6	528	uncolored tiling pattern の定義内に透明 group がある	pattern 定義内の group も色指定なしにする	group 内で色を指定する	file	-	-
+PDF16-TR-033	PDF §7.6.1	531	CIE 色空間の透明 group に未 remap の device 色を描画する	結果が実装依存となるケースとして記録する	一意の PDF ファイル適合違反と断定する	external	ISO §6.4.3 の追加制約は別判定	-
+PDF16-TR-034	PDF §7.6.2	532-533	soft mask 用 G で spot 色を描画する	Separation/DeviceN の alternate 色空間を使う	spot channel を G に保持する	interpretation	-	PDF16-TR-015
+PDF16-TR-035	PDF §7.6.3	536	spot 成分に blend mode を適用する	separable かつ white-preserving の場合のみ指定 mode を使い、他は Normal を使う	非分離 mode を spot 成分へ直接適用する	interpretation	-	-
+PDF16-TR-036	PDF §7.6.4	542-543	透明合成後の halftone・transfer function を決める	その点を覆う最上位の elementary object が完全不透明ならその設定を使い、それ以外は page 既定値を使う	下位の不透明 object または group object の設定を選ぶ	interpretation	ISO に transfer 制限があれば別判定	-
+PDF16-TR-037	PDF §7.6.4	543	透明 group の CIE 色を親 group に変換する	Do 時の group object に対応する rendering intent を使う	子 object の intent を使う	interpretation	-	-
+PDF16-TR-038	PDF §7.6.4	543	CIE 色の elementary object を透明 group に描画する	その描画時の graphics state の rendering intent を使う	Do 時の group intent を使う	interpretation	-	-
+PDF16-TR-039	PDF §7.6.3	536	Compatible blend mode を指定する	Normal と等価に扱う	独立した overprint mode として処理する	interpretation	-	-
+PDF16-TR-040	PDF §7.6.3	536	OP=true で elementary object を描画する	CompatibleOverprint を暗黙適用する	PDF 名の明示指定を要求する	interpretation	ISO §6.8 の overprint 条件も別途確認	-
+PDF16-TR-041	PDF §7.6.3 表7.15	540	OP=true、OPM=1、直接指定 DeviceCMYK、非 sampled image、group 色空間も DeviceCMYK	C/M/Y/K ごとに tint が非零なら source、零なら backdrop を選ぶ	零の成分で source を選ぶ	interpretation	ISO §6.8 の overprint 条件も別途確認	-
+PDF16-TR-042	PDF §7.6.3 表7.15	540	OP=true、OPM=0、source は process 色空間	process 成分は source、spot 成分は backdrop を選ぶ	spot 成分を消す	interpretation	ISO §6.8 の overprint 条件も別途確認	-
+PDF16-TR-043	PDF §7.6.3 表7.15	540	OP=true、source は Separation/DeviceN	名前のある spot 成分は source、process と名前のない spot 成分は backdrop を選ぶ	名前のない spot を消す	interpretation	ISO §6.8 の overprint 条件も別途確認	-
+PDF16-TR-044	PDF §7.6.3 表7.15	540	OP=false で elementary object を描画する	指定色の成分を source とし、未指定 spot 成分を消す値で評価する	未指定 spot 成分に backdrop を残す	interpretation	ISO §6.8 の overprint 条件も別途確認	-
+PDF16-TR-045	PDF §7.6.3	537	OP=true かつ現在の blend mode が Normal 以外	非分離・非 knockout の暗黙 group 内で CompatibleOverprint を適用し、その結果を現在の mode で親へ合成する	両 mode を同一段で適用する	interpretation	-	-
+PDF16-TR-046	PDF §7.6.3	538	B/B*/b/b* または text mode 2/6 の fill+stroke で、OP=true、CA=ca	非分離・非 knockout group 内の両操作を alpha=1 と CompatibleOverprint で行い、group 結果に元の alpha/mode を使う	fill と stroke を無関係な独立 object として合成する	interpretation	-	-
+PDF16-TR-047	PDF §7.6.3	538	combined fill+stroke で TR-046 以外	非分離・knockout group 内で各操作に元の alpha/mode を使い、group 結果を alpha=1・Normal で合成する	TR-046 の条件なしに non-knockout とする	interpretation	-	-
+PDF16-TR-048	PDF §7.6.3 表7.15	540-541	透明 group 結果を親に描画する	CompatibleOverprint は Normal に戻り、OP/OPM を個別成分の選択に使わない	子 object の overprint 情報を復元して group 結果に適用する	interpretation	-	-
+PDF16-TR-049	PDF §7.6.3 表7.14-7.15	539-541	透明 group の process 成分を解釈する	group 色空間の成分として判定し、出力装置の process colorant と同一視しない	CIE/ICCBased group 成分を装置の CMYK 成分とみなす	interpretation	ISO §6.20 の page blending CS 決定を先に適用	-
+PDF16-TR-050	PDF §7.6.5	544-545	PostScript へ透明ページを flatten して出力する	装置色空間と使用可能 spot colorant の選択が結果に影響する外部出力条件として記録する	PDF ファイル単独の適合違反にする	external	PDF/X-4 ファイル判定そのものには適用しない	-

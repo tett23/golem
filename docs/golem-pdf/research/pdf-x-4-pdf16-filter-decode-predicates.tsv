@@ -1,0 +1,28 @@
+RuleID	Source	AppliesWhen	PassBoundary	FailureExample	Kind
+PDF16-FDEC-01	PDF Reference §3.3.3 pp.46–50、RFC 1950 §2.2–2.3	FlateDecode の圧縮ストリームを読む	先頭の ZLIB ヘッダーで CM=8、CINFO≤7。CMF と FLG を上位バイト順の16ビットとして解釈すると31の倍数。	ZLIB ヘッダーがなく raw DEFLATE から始まる。	stream
+PDF16-FDEC-02	PDF Reference §3.3.3 表3.7、RFC 1950 §2.3	PDF 1.6 FlateDecode の ZLIB ヘッダー	FlateDecode にプリセット辞書の指定がないため FDICT=0。	解決手段のない DICTID に依存する。	stream
+PDF16-FDEC-03	PDF Reference §3.3.3、RFC 1950 §2.2–2.3、RFC 1951	FlateDecode の圧縮ストリームを復号する	ZLIB の圧縮部を DEFLATE として読み、末尾の Adler-32 を predictor 復元前の復号バイト列で照合する。	画像サンプルを復元した後の値から Adler-32 を計算する。	stream
+PDF16-FDEC-04	PDF Reference §3.3.3 表3.7–3.8 pp.50–52	FlateDecode の Predictor を指定する	値は1、2、10〜15。省略時は1。	数値 3 を TIFF の別方式として復号する。	stream
+PDF16-FDEC-05	PDF Reference §3.3.3 表3.7 p.50	Predictor>1 のサンプルの宣言	Colors は PDF 1.6 では正整数、BitsPerComponent は1、2、4、8、16。省略時はそれぞれ1と8。	色成分数0、またはサンプル幅12を使う。	stream
+PDF16-FDEC-06	PDF Reference §3.3.3 表3.7–3.8 pp.50–52	画像の predictor を復号する	Columns の既定値は1。データ行は ceil(Columns×Colors×BitsPerComponent/8) バイトで、先頭のアルゴリズムタグがあれば別に数える。	幅9、1ビットの行を1バイトとする。	decoder
+PDF16-FDEC-07	PDF Reference §3.3.3 pp.51–53	TIFF Predictor 2	同じ色成分の直前のサンプルの復号値を加え、結果はその成分のビット幅で扱う。行の最初は左側の値を0とし、行頭に別のタグを読まない。	RGB の青に直前の緑を加える。	decoder
+PDF16-FDEC-08	PDF Reference §3.3.3 表3.8 pp.51–53、RFC 2083 §6.1–6.2	Predictor が10〜15	各行の最初のバイトで0〜4の方式を選ぶ。Predictor の値と各行のタグが一致することは要求しない。	Predictor=11 のためタグ2を無視して Sub として復号する。	decoder
+PDF16-FDEC-09	RFC 2083 §6.2–6.4、PDF Reference §3.3.3	PNG のタグ0、1、2	タグ0は差分なし、1は同じ行の左、2は前行の同位置の復号バイトを加える。最初の行より上と左端より左は0。	Up で前行の復号前のバイトを使う。	decoder
+PDF16-FDEC-10	RFC 2083 §6.5、PDF Reference §3.3.3	PNG のタグ3	左と上の復号バイトの和を2で割り切り捨て、差分バイトに足して256の剰余を得る。	左255、上255の和を先に8ビットで切り詰める。	decoder
+PDF16-FDEC-11	RFC 2083 §6.6、PDF Reference §3.3.3	PNG のタグ4	左、上、左上を a、b、c とし、p=a+b−c に最も近い候補を選ぶ。等距離では左、上、左上の順で選び、差分との和は256の剰余。	等距離で左上を優先する。	decoder
+PDF16-FDEC-12	RFC 2083 §6.3–6.6、PDF Reference §3.3.3	PNG のタグ1、3、4で左のバイトを参照する	bpp は1ピクセルのビット数のバイト切上げで最低1。サブバイトの成分もバイト単位で予測する。	RGB 16ビット画像で左の間隔を3バイトにする。	decoder
+PDF16-FDEC-13	PDF Reference §3.3.4 p.53	RunLengthDecode の長さバイトが0〜127	後続の length+1 バイトをそのまま出力する。	長さ3に3バイトしか続かない。	stream
+PDF16-FDEC-14	PDF Reference §3.3.4 p.53	RunLengthDecode の長さバイトが129〜255	次の1バイトを 257−length 回繰り返す。	長さ255で1バイトしか出力しない。	decoder
+PDF16-FDEC-15	PDF Reference §3.3.4 p.53	RunLengthDecode の長さバイトが128	EOD として扱い、次のバイトをランの値に含めない。	128 の後にデータバイトを要求する。	decoder
+PDF16-FDEC-16	PDF Reference §3.3.5 表3.9 pp.54–55	CCITTFaxDecode の K	負は Group 4 の二次元、0は Group 3 の一次元、正は Group 3 の混合。省略時は0。	負の K で各行を一次元として読む。	decoder
+PDF16-FDEC-17	PDF Reference §3.3.5 表3.9 p.54	CCITTFaxDecode で K が正	一次元符号の行の後に続く二次元の行は最大 K−1。復号器が正の K の値を区別しなくても、入力の連続行数は検査する。	K=2 で二次元の行を2行連続させる。	stream
+PDF16-FDEC-18	PDF Reference §3.3.5 表3.9 p.55	CCITTFaxDecode の EndOfLine	真なら行末ビットパターンが必須、偽なら行末ビットパターンを受け入れるが必須ではない。	EndOfLine=false を行末パターンの禁止と解釈する。	decoder
+PDF16-FDEC-19	PDF Reference §3.3.5 表3.9 p.55	CCITTFaxDecode の EncodedByteAlign が真	各符号化行の開始がバイト境界になるまでのビットを0で埋める。	位置の調整に1ビットを使う。	stream
+PDF16-FDEC-20	PDF Reference §3.3.5 pp.54–55、表3.9	CCITTFaxDecode が行を出力する	Columns の既定は1728。行の画素数は Columns で、出力バイト列はバイト境界に補う。	Columns=9 の行で後続の行までビットを連結して返す。	decoder
+PDF16-FDEC-21	PDF Reference §3.3.5 表3.9 p.55	CCITTFaxDecode の EndOfBlock が真	既定も真。Rows の停止点より、K に応じた EOFB または RTC を優先する。	終了マーカーを読まずに Rows だけで打ち切る。	decoder
+PDF16-FDEC-22	PDF Reference §3.3.5 表3.9 p.55	CCITTFaxDecode の EndOfBlock が偽	Rows が正ならその行数またはデータ末尾の早い方で止める。Rows=0 または省略で未定の高さは、有効な終端またはフィルター入力の末尾まで読む。	Rows が未指定という理由で初行を読まない。	decoder
+PDF16-FDEC-23	PDF Reference §3.3.5 p.54、表3.9	CCITTFaxDecode が EOD に到達する	消費位置を次のバイト境界まで進める。	途中のビット位置を後続データのバイト先頭に使う。	decoder
+PDF16-FDEC-24	PDF Reference §3.3.5 p.55、表3.9	CCITTFaxDecode の BlackIs1	真なら復号バイト列の1が黒、0が白。偽または省略では反対。	BlackIs1=true で白と黒のビットを逆に出力する。	decoder
+PDF16-FDEC-25	PDF Reference §3.3.5 p.55、表3.9	CCITTFaxDecode で破損した行を見つける	許容を使えるのは EndOfLine が真かつ K≥0。指定数を越えた破損はエラー。	負の K のファイルを指定の許容行数だけ復旧して適合扱いにする。	decoder
+PDF16-FDEC-26	PDF Reference §3.3.5 p.55、表3.9	破損行を許容する場合	行末パターンまで進み、直前の行が正常ならその復号結果、直前も破損なら白の行で補う。	連続する2本目の破損行にも直近の正常な行を複写する。	decoder
+PDF16-FDEC-27	ISO 15930-7:2010 §6.8、PDF Reference §3.3.3	LZWDecode を用いる PDF/X-4 ストリーム	PDF/X-4 のファイルでは使わない。LZW の復号成功を適合の証拠に使わない。	LZW で画像を正しく復号できるため規格適合とする。	stream
