@@ -69,7 +69,8 @@ checkPacket get loc info doc
   | null descriptions = [failWith "6.10.6" "xmp-rdf" "XMP" "文書を表す rdf:Description がありません"]
   | otherwise =
       [failWith "6.10.1" "xmp-prefix" "XMP の名前空間" ("規格が指定する接頭辞は " <> prefix <> " です") | (ns, _, actualPrefix) <- propertyNames, Just (prefix, _) <- [find ((== ns) . snd) schemas], actualPrefix /= prefix]
-        <> [failWith "6.10.3" "xmp-packet-header" "XMP パケットヘッダー" "bytes または encoding 属性が使われています" | any forbiddenHeader (XML.docProlog doc)]
+        <> [failWith "6.10.3" "xmp-packet-header" "XMP パケットヘッダー" "パケットヘッダーに bytes 属性が使われています" | any (forbiddenHeader "bytes") (XML.docProlog doc)]
+        <> [failWith "6.10.3" "xmp-packet-header" "XMP パケットヘッダー" encodingAttribute | any (forbiddenHeader "encoding") (XML.docProlog doc)]
         <> [failWith "6.9" "xmp-trapped" "Trapped" "XMP の Trapped は True または False です" | property "pdf" "Trapped" Scalar `notElem` [Just "True", Just "False"]]
         <> [failWith "6.11" "xmp-version" "GTS_PDFXVersion" "XMP に PDF/X-4 のバージョンがありません" | property "pdfxid" "GTS_PDFXVersion" Scalar /= Just "PDF/X-4"]
         <> [failWith "6.11" "xmp-pdfxid-property" "pdfxid" "GTS_PDFXVersion 以外の PDF/X 識別プロパティがあります" | (ns, local, _) <- propertyNames, inNamespace "pdfxid" ns, local /= "GTS_PDFXVersion"]
@@ -113,6 +114,8 @@ checkPacket get loc info doc
            in case (get raw, p) of
                 (Left reason, _) -> [unchecked "6.10.2" "info-xmp-match" infoKey loc reason]
                 (Right o, Just value) | equivalent o value -> []
+                (Right ONull, _) -> []
+                (_, Nothing) -> [failWith "6.10.2" "info-xmp-match" infoKey xmpValueMissing]
                 _ -> [failWith "6.10.2" "info-xmp-match" infoKey "文書情報辞書と XMP の値が一致しません"]
 
 data Shape = Scalar | Localized | OrderedFirst
@@ -184,8 +187,8 @@ orderedFirst el = do
   guard (isRdf "li" child)
   scalar child
 
-forbiddenHeader :: XML.Instruction -> Bool
-forbiddenHeader (XML.Instruction "xpacket" body) = any (`elem` ["bytes", "encoding"]) (attributes body)
+forbiddenHeader :: Text -> XML.Instruction -> Bool
+forbiddenHeader attribute (XML.Instruction "xpacket" body) = attribute `elem` attributes body
   where
     attributes t =
       case T.break (== '=') (T.dropWhile isSpace t) of
@@ -194,7 +197,7 @@ forbiddenHeader (XML.Instruction "xpacket" body) = any (`elem` ["bytes", "encodi
           T.strip key : case T.uncons (T.dropWhile isSpace (T.drop 1 afterEq)) of
             Just (q, rest) | q == '\'' || q == '"' -> attributes (T.drop 1 (T.dropWhile (/= q) rest))
             _ -> []
-forbiddenHeader _ = False
+forbiddenHeader _ _ = False
 
 -- The component count is part of equivalence (6.10.2).
 type Date = (Int, UTCTime)

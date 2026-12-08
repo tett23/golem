@@ -47,7 +47,10 @@ import Test.Tasty.HUnit hiding (assert)
 import Test.Tasty.Hedgehog (testProperty)
 import UuidSpec qualified
 import X4ConformanceSpec qualified
+import X4ExpectationsSpec (x4ExpectationTests)
+import X4FixturesSpec (x4FixtureTests)
 import X4OutputSpec qualified
+import X4ValidateSpec (x4ValidateTests)
 
 main :: IO ()
 main = do
@@ -1243,6 +1246,9 @@ tests tinyJpeg =
       ImageSpec.tests,
       ImportSpec.tests,
       SecuritySpec.tests,
+      x4ValidateTests,
+      x4FixtureTests,
+      x4ExpectationTests,
       UuidSpec.tests,
       HexSpec.tests,
       DrawingSpec.tests,

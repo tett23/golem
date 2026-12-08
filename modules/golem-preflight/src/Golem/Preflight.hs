@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..), x4Clause, x4Object, x4Page, x4Rule, x4Unchecked)
+import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.Rules
 import Golem.Preflight.View
@@ -494,6 +494,8 @@ pdfXFacts p =
     <> [("iso-clause", FactText (x4Clause p)) | not (T.null (x4Clause p))]
     <> [("rule", FactText (x4Rule p)) | not (T.null (x4Rule p))]
     <> [("verification", FactText (if x4Unchecked p then "unchecked" else "violation")) | not (T.null (x4Rule p))]
+    <> [("ledger-rule", FactText (x4Ledger p)) | not (T.null (x4Ledger p))]
+    <> [("unchecked-reason", FactText (reasonText r)) | Just r <- [x4Reason p], x4Unchecked p]
     <> [("pdf-object", FactInt (toInteger n)) | Just n <- [x4Object p]]
     <> [pagesFact [n] | Just n <- [x4Page p]]
 

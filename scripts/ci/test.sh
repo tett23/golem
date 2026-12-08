@@ -7387,5 +7387,39 @@ run sh "$HERE/x4-ledger.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
 : >"$WORK/out"; : >"$WORK/err"
 
+# ---------------------------------------------------------------- x4-fixtures.sh
+# golem-pdf ADR 0017 A2: the fixtures name file rules of the ledger, each
+# with a fixture that conforms and one that violates
+x4f_fresh() {
+  x4l_fresh
+  mkdir -p "$XL/modules/golem-pdf/test"
+  printf '規則\t試料\t期待\nX4-A-01\tminimal\t適合\nX4-A-01\tbroken\t違反\nX4-U-01\tminimal\t適合\nX4-U-01\tbroken\t違反\n' >"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+}
+x4f_fresh
+run sh "$HERE/x4-fixtures.sh" "$XL"
+expect "golem-pdf ADR 0017 A2: fixtures of every judged file rule pass" 0
+run sh "$HERE/x4-fixtures.sh" --all "$XL"
+expect "golem-pdf ADR 0017 A2: fixtures of every judged file rule pass --all" 0
+x4f_bad() { # NAME ARGS...: the check fails and names the problem
+  name=$1
+  shift
+  run sh "$HERE/x4-fixtures.sh" "$@" "$XL"
+  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "golem-pdf ADR 0017 A2: $name fails"; fi
+  x4f_fresh
+}
+printf 'PDF16-A-01\tminimal\t適合\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture of a 参照 row"
+printf 'X4-R-01\tminimal\t適合\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture of a row outside the file"
+printf 'X4-A-01\tminimal\t判定不能\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a fixture that expects no state of the three"
+sed -i.bak '/broken/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a rule without a fixture that violates"
+sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_bad "a judged file rule without fixtures under --all" --all
+run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
+expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]
