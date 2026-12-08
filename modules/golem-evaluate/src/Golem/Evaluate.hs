@@ -4,6 +4,7 @@ bibliography. golem-driver writes the outputs from what this evaluates.
 -}
 module Golem.Evaluate
   ( Evaluated (..),
+    evReassemble,
     evReevaluate,
     evRecheckPdfSourceFor,
     evaluateProject,
@@ -143,6 +144,10 @@ data Evaluated = Evaluated
     -- | Rechecks the edited file without repeating the walk of other files.
     evPdfCheckWith :: SourceSettings -> SourceFile -> [Diagnostic]
   }
+
+-- | Reassemble with the current project, including its replacement sources.
+evReassemble :: Evaluated -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+evReassemble e = evAssembleWith e (evProject e)
 
 -- | Evaluate one edited file with the current project and its imports.
 evReevaluate :: Evaluated -> FileId -> SourceFile -> EvalResult

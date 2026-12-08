@@ -39,6 +39,7 @@ module Golem.Driver
     metadataValues,
     epubConfig,
     Evaluated (..),
+    evReassemble,
     evReevaluate,
     localStylesOf,
     manuscriptPaths,

@@ -211,7 +211,7 @@ bookFiltersTests =
           codesIn e @?= []
           -- the book S1 makes from the results of S0, as before: the chapters of S0 as they are
           [texts (bookBlocks e p) | (p, _) <- chapters3] @?= [texts (s0Blocks e p) | (p, _) <- chapters3]
-          fmap bookDocs (fst (evAssembleWith e (evProject e) (evResults e))) @?= fmap bookDocs (evBook e),
+          fmap bookDocs (fst (evReassemble e (evResults e))) @?= fmap bookDocs (evBook e),
       testCase "root ADR 0610 I2: book filters apply once each in their order" $
         withBook chapters3 [("b.emet", filters)] (bookItems ["one", "two"]) $ \tmp -> do
           e <- evaluated tmp

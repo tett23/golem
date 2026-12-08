@@ -115,7 +115,7 @@ diagnosticSiteTests =
                             diagnostic "G04105" Error separatorSite "a different message for the same separator site"
                           ]
                       }
-              (_, diagnostics) = evAssembleWith evaluated (evProject evaluated) (Map.map recheck (evResults evaluated))
+              (_, diagnostics) = evReassemble evaluated (Map.map recheck (evResults evaluated))
           irNameSites diagnostics @?= [(DiagnosticCode "G03289", 3), (DiagnosticCode "G04105", 1), (DiagnosticCode "G04105", 4)],
       testCase "root ADR 0518 I2, I3: a literal failure still allows an Emet-generated separator diagnosis" $
         withSystemTempDirectory "golem-sites" $ \tmp -> do
