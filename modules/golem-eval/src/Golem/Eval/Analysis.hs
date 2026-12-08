@@ -176,8 +176,8 @@ analyse env (Located rsp e) = listToMaybe (mapMaybe (analyse env) (children e) <
           Right v <- evalExpr env d,
           Just diag <- digitsDiagnostic f d v ->
             [diag]
-      -- an end whose type is known to be no number is G02110 (docs/adr ADR 0113)
-      ERange a b -> take 1 [rangeEndDiagnostic rsp (endText x) | x <- [a, b], Just t <- [inferExpr env x], not (isNum t)]
+      -- an end whose type is known to be no number is G02175 (docs/adr ADR 0113, root ADR 0547)
+      ERange a b -> take 1 [rangeEndValueDiagnostic rsp (endText x) | x <- [a, b], Just t <- [inferExpr env x], not (isNum t)]
       _ -> []
     isNum = \case
       SNum _ -> True

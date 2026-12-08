@@ -13,7 +13,7 @@ module Golem.Eval.File.Inline
     builtinBlockedInHeading,
     langTag,
     writtenLanguageTagDiagnostic,
-    noteNameDiagnostic,
+    noteNameArgumentDiagnostic,
     labelDefinitionDiagnostic,
     writtenBlockLabelDiagnostic,
     validLabel,
@@ -56,7 +56,7 @@ module Golem.Eval.File.Inline
   )
 where
 
-import Control.Monad (forM, when)
+import Control.Monad (forM, void, when)
 import Control.Monad.State.Strict
 import Data.ByteString qualified as BS
 import Data.Char (chr, isAsciiLower, isDigit, isHexDigit, isSpace, ord)
@@ -283,7 +283,8 @@ functionInlineSlots sp name f count
   | otherwise = Just (diagnostic "G02122" Error sp ("散文スロットの数が合いません: " <> name <> " は " <> tshow (ifSlots f) <> " 個の散文スロットを取りますが、" <> tshow count <> " 個あります"))
 
 {- | The tag of [lang] and @lang (docs/adr ADR 0187): one positional
-argument, a word or a string, and no keyword argument, else G02131; a
+argument, a word or a string, and no keyword argument, else G02131, or
+G02116 for one written as an expression or a command (root ADR 0547); a
 tag of the form of BCP 47, else G02132. Nothing after an error.
 -}
 langTag :: SrcSpan -> [A.Located A.Argument] -> M (Maybe Text)
@@ -291,7 +292,15 @@ langTag sp args = case langArgument args of
   Just t -> case languageTagDiagnostic sp t of
     Just d -> report d >> pure Nothing
     Nothing -> pure (Just t)
-  Nothing -> err "G02131" sp "lang には言語のタグを一つ書きます" >> pure Nothing
+  Nothing -> report (langArgumentDiagnostic sp args) >> pure Nothing
+
+-- | The error of the arguments of [lang] and @lang when they are not one tag written as a word or a string.
+langArgumentDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Diagnostic
+langArgumentDiagnostic sp args
+  | acceptsPositionals (signaturePositionals (inlineSignature BLang)) (length args),
+    [A.Located _ (A.Positional _)] <- args =
+      diagnostic "G02116" Error sp "lang の言語のタグは語か文字列で書きます"
+  | otherwise = diagnostic "G02131" Error sp "lang には言語のタグを一つ書きます"
 
 languageTagDiagnostic :: SrcSpan -> Text -> Maybe Diagnostic
 languageTagDiagnostic sp tag
@@ -344,11 +353,28 @@ noteNameDiagnostic :: SrcSpan -> Diagnostic
 noteNameDiagnostic sp =
   diagnostic "G02142" Error sp "注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます"
 
+-- | G02178: a name of a note of characters it does not take (root ADR 0547).
+noteNameCharactersDiagnostic :: SrcSpan -> Diagnostic
+noteNameCharactersDiagnostic sp =
+  diagnostic "G02178" Error sp "注の名前に使えない字があります。名前は英小文字、数字、-、_ で書きます"
+
+{- | The error of the arguments of a note by name when they are not one
+name it takes: G02142 for no name or two, G02116 for one written as an
+expression or a command, and G02178 for one of characters it does not take
+(root ADR 0547).
+-}
+noteNameArgumentDiagnostic :: SrcSpan -> [A.Located A.Argument] -> Diagnostic
+noteNameArgumentDiagnostic sp = \case
+  [A.Located _ (A.Positional v)] -> case nameArg v of
+    Just _ -> noteNameCharactersDiagnostic sp
+    Nothing -> diagnostic "G02116" Error sp "注の名前は語か文字列で書きます"
+  _ -> noteNameDiagnostic sp
+
 writtenBlockLabelDiagnostic :: Text -> SrcSpan -> [A.Located A.Argument] -> [Diagnostic]
 writtenBlockLabelDiagnostic command sp args = case command of
   "label" -> bad labelDefinitionDiagnostic
-  "note" -> bad noteNameDiagnostic
-  "endnote" -> bad noteNameDiagnostic
+  "note" -> bad noteNameCharactersDiagnostic
+  "endnote" -> bad noteNameCharactersDiagnostic
   _ -> []
   where
     bad finding = [finding sp | Just t <- [firstWrittenPositional args], not (validLabel t)]
@@ -581,7 +607,7 @@ builtinSlotDiagnostic sp b args count = case signatureSlots (inlineSignature b) 
 
 builtinInlineArgument :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Maybe Diagnostic
 builtinInlineArgument sp b args
-  | b == BLang && isNothing (langArgument args) = bad "G02131" "lang には言語のタグを一つ書きます"
+  | b == BLang && isNothing (langArgument args) = Just (langArgumentDiagnostic sp args)
   | not (acceptsPositionals (signaturePositionals (inlineSignature b)) (length args)) = case b of
       BShy -> bad "G02152" "shy は引数を取りません。[shy] とだけ書きます"
       BFill -> bad "G02301" "fill は引数を取りません"
@@ -676,7 +702,7 @@ staticInlineValueDiagnostics ctx sp command args slots =
       pure [referenceLabelDiagnostic sp | invalidPosition]
     Just (NoteLabels acceptsName) ->
       pure $
-        [noteNameDiagnostic sp | acceptsName, invalidPosition]
+        [noteNameCharactersDiagnostic sp | acceptsName, invalidPosition]
           <> [noteLabelDiagnostic sp | Just value <- [keywordAt "label" args >>= nameArg . A.locValue], not (validLabel value)]
     Just (IndexRangeKeyword choices) ->
       pure
@@ -707,7 +733,7 @@ staticInlineValueDiagnostics ctx sp command args slots =
       pure $
         if countWrong
           then numberTextCountDiagnostic sp : filter isWrittenNumericError number
-          else number <> [d | not (any ((== DiagnosticCode "G02019") . diagCode) number), d <- style]
+          else number <> style
     Nothing -> pure []
   where
     signature = inlineSignature command
@@ -754,8 +780,8 @@ builtinWith ctx inHeading sp b args slots = do
         case shape of
           Left d -> report d >> pure []
           Right constructor -> oneSlot (pure . pure . Kenten sp (Just (kentenShapeWire constructor)))
-    BColor -> namedStyle withKnownName Color "G02017" "color にはスウォッチの名前を一つ書きます"
-    BStyle -> namedStyle withKnownName CharStyle "G02018" "style には文字スタイルの名前を一つ書きます"
+    BColor -> namedStyle withKnownName Color "G02161" "color にはスウォッチの名前を一つ書きます"
+    BStyle -> namedStyle withKnownName CharStyle "G02161" "style には文字スタイルの名前を一つ書きます"
     BWarichu -> plainCompositionWith (oneSlotIn "割注") Warichu
     BUpright -> plainComposition Upright
     BTcy -> oneSlotIn "縦中横" $ \case
@@ -772,7 +798,8 @@ builtinWith ctx inHeading sp b args slots = do
                 NumberStyleChoice numberStyle -> Just (Just numberStyle)
                 _ -> Nothing
             case (,) <$> val <*> style of
-              Left d -> report d >> pure []
+              -- the number (G02019) and the style (G02162) are two causes, each reported (root ADR 0547)
+              Left _ -> mapM_ report (lefts [void val, void style]) >> pure []
               Right (n, Just StyleTcy) -> pure [Tcy sp (TcyNumber n)]
               Right (n, st) -> pure [Number sp n st]
       _ -> report (numberTextCountDiagnostic sp) >> pure []
@@ -792,7 +819,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stNote)
             modify' (\s -> s {stNote = n, stNoteRefs = stNoteRefs s <> [(sp, name)]})
             pure [Note sp n lbl []]
-      (_, []) -> report (noteNameDiagnostic sp) >> pure []
+      (_, []) -> report (noteNameArgumentDiagnostic sp rest) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     -- [endnote: body], or [endnote name] of the body of @endnote name (root ADR 0412), a label as a note (root ADR 0422)
     BEndnote -> noteLabel $ \lbl rest -> case (rest, slots) of
@@ -807,7 +834,7 @@ builtinWith ctx inHeading sp b args slots = do
             n <- gets ((+ 1) . stEndnote)
             modify' (\s -> s {stEndnote = n, stEndnoteRefs = stEndnoteRefs s <> [(sp, name)]})
             pure [Endnote sp n lbl []]
-      (_, []) -> report (noteNameDiagnostic sp) >> pure []
+      (_, []) -> report (noteNameArgumentDiagnostic sp rest) >> pure []
       _ -> err "G02038" sp (builtinName b <> " には散文スロットが一つ必要です") >> pure []
     BSidenote -> noteLabel $ \lbl _ -> oneSlot $ \body -> do
       n <- gets ((+ 1) . stSidenote)
@@ -907,19 +934,19 @@ builtinWith ctx inHeading sp b args slots = do
 
 {- | @[aki 量]@ (docs/adr ADR 0019): one amount, an aki name, zw, a
 percentage or an absolute dimension, and no prose slot; otherwise G02055.
+No amount, two or more, or a keyword argument is G02165, and a prose
+slot G02038 (root ADR 0547).
 -}
 aki :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 aki sp args slots = case (args, slots) of
-  (_, _ : _) -> wrong "aki は散文スロットを取りません"
+  (_, _ : _) -> err "G02038" sp "aki は散文スロットを取りません" >> pure []
   ([A.Located _ (A.Positional v)], []) -> case nameArg v of
     Just t -> case akiAmountArgument sp t of
       Right a | akiAmountInInt64 a -> pure [Aki sp a]
       Right _ -> outOfInt64 sp >> pure []
       Left d -> report d >> pure []
-    Nothing -> wrong "aki には量を一つ書きます"
-  _ -> wrong "aki には量を一つ書きます"
-  where
-    wrong why = report (akiDiagnostic sp why) >> pure []
+    Nothing -> report (akiDiagnostic sp "aki には量を一つ書きます") >> pure []
+  _ -> err "G02165" sp "aki に書く量の数が違います。量を一つだけ書き、キーワード引数は書きません" >> pure []
 
 {- | Both the components of a relative amount and the sp of an absolute
 amount are integer fields of the IR (golem-doc ADR 0006).
@@ -1219,12 +1246,13 @@ numberTextStyle _ _ Nothing = Right Nothing
 numberTextStyle sp choices (Just t) =
   case lookup t choices of
     Just style -> Right (Just style)
-    Nothing -> Left (diagnostic "G02019" Error sp ("style は kanji、kanji-digits、tcy のいずれかです: " <> t))
+    Nothing -> Left (diagnostic "G02162" Error sp ("style は kanji、kanji-digits、tcy のいずれかです: " <> t))
 
 {- | @[link "URL": 文字]@ (docs/adr ADR 0182): one positional argument, a
 string literal or an expression of a string, and no keyword argument;
-otherwise G02124, with a hint to quote a URL written as a word before a
-slot that starts with //. A URL that fails the checks is G02125, G02126
+otherwise G02124; one URL that is no string is G02176 (root ADR 0547),
+with a hint to quote a URL written as a word before a slot that starts
+with //. A URL that fails the checks is G02125, G02126
 or G02127, and an element inside that is a link itself G02128; then no
 link is made. Without a slot, the text is the URL in the character
 style url.
@@ -1238,7 +1266,7 @@ link ctx inHeading signature sp args slots = case slots of
     Right (ComputedUrl expression) ->
       argValue ctx sp (A.ExprArg expression) >>= \case
         Right (VString u) -> build u
-        Right _ -> report (linkArgumentDiagnostic sp args slots) >> pure []
+        Right _ -> report (linkUrlNotStringDiagnostic sp args slots) >> pure []
         Left d -> report d >> pure []
   where
     build u = case linkUrlDiagnostic sp u of
@@ -1260,13 +1288,16 @@ linkArgument signature sp args slots
     [A.Located _ (A.Positional value)] <- args = case value of
       A.StringLit u -> Right (WrittenUrl u)
       A.ExprArg expression -> Right (ComputedUrl expression)
-      _ -> bad
-  | otherwise = bad
-  where
-    bad = Left (linkArgumentDiagnostic sp args slots)
+      _ -> Left (linkUrlNotStringDiagnostic sp args slots)
+  | otherwise = Left (linkArgumentDiagnostic sp)
 
-linkArgumentDiagnostic :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> Diagnostic
-linkArgumentDiagnostic sp args slots = diagnostic "G02124" Error sp ("link の引数が誤っています" <> hint)
+-- | G02124: the arguments of a link are not one URL.
+linkArgumentDiagnostic :: SrcSpan -> Diagnostic
+linkArgumentDiagnostic sp = diagnostic "G02124" Error sp "link の引数が誤っています"
+
+-- | G02176: the URL of a link is no string (root ADR 0547).
+linkUrlNotStringDiagnostic :: SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> Diagnostic
+linkUrlNotStringDiagnostic sp args slots = diagnostic "G02176" Error sp ("link の URL は文字列で書きます" <> hint)
   where
     -- [link https://...: ...]: the : after the scheme opened the slot
     hint = case (args, slots) of
@@ -1504,7 +1535,7 @@ indexMark ctx inHeading sp args slots = case slots of
       (Just t, Just reading)
         | present "sub", Nothing <- word "sub" -> err "G02041" sp "索引の語は地の文に限ります" >> pure Nothing
         | present "sub" /= present "sub-reading" -> err "G02042" sp "索引の sub と sub-reading は両方を書くか、両方を書きません" >> pure Nothing
-        | any (maybe True T.null) (Just t : reading : [word k | k <- ["sub", "sub-reading"], present k]) -> err "G02042" sp "索引の語と読みは空にできません" >> pure Nothing
+        | any (maybe True T.null) (Just t : reading : [word k | k <- ["sub", "sub-reading"], present k]) -> err "G02163" sp "索引の語と読みは空にできません" >> pure Nothing
         | otherwise -> do
             let levels = t : maybe [] pure (word "sub")
                 readings = fromMaybe "" reading : maybe [] pure (word "sub-reading")
@@ -2008,7 +2039,7 @@ lineRanges ctx what sp = \case
         Left d -> report d >> pure Nothing
         Right (x, y) -> case (numberOf x, numberOf y) of
           (Just (_, p), Just (_, q)) -> naturals [(p, q)] >>= maybe (pure Nothing) (done (rangeText p q))
-          _ -> report (rangeEndDiagnostic esp (valueText (if isJust (numberOf x) then y else x))) >> pure Nothing
+          _ -> report (rangeEndValueDiagnostic esp (valueText (if isJust (numberOf x) then y else x))) >> pure Nothing
   v@(A.ExprArg _) ->
     argValue ctx sp v >>= \case
       Left d -> report d >> pure Nothing
@@ -2094,8 +2125,8 @@ rangeEndWord w
 
 {- | The value of numbers= of a code block (docs/adr ADR 0113): true,
 false or a natural number, as a word, a string or an expression. Another
-value is G02069; a number that is no natural number is G02086, G02103 or
-G02104.
+value is G02166 (root ADR 0547); a number that is no natural number is
+G02086, G02103 or G02104.
 -}
 numbersArg :: EvalContext -> SrcSpan -> A.ArgValue -> M (Maybe (Either Bool Integer))
 numbersArg ctx sp = \case
@@ -2120,7 +2151,7 @@ numbersArg ctx sp = \case
         Right n -> pure (Just (Right (toInteger n)))
         Left NaturalReported -> pure Nothing
         Left NotANumber -> bad t
-    bad t = err "G02069" sp ("numbers の値が正しくありません: " <> t) >> pure Nothing
+    bad t = err "G02166" sp ("numbers の値が正しくありません: " <> t) >> pure Nothing
 
 {- | The ends of one range of - of an argument, @3@ or @3-5@, which is to
 be retired (docs/adr ADR 0113): an end is a leading - and the text up to

@@ -194,7 +194,8 @@ data ExprFunction
       }
 
 {- | What one .emet gives .gm. @fnOthers@ are the names of the functions
-that the expression context cannot call, with why, for G02002.
+that the expression context cannot call, with why, for G02100 (root ADR
+0547).
 -}
 data FunctionNamespace = FunctionNamespace
   { fnInline :: !(Map Text InlineFunction),

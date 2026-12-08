@@ -118,7 +118,7 @@ tests =
               blocks = [loc (A.Paragraph [loc (A.Text "body")]) | body]
               file = A.File (FileId 1) [loc (A.BlockCommand (loc name) argv blocks)]
               ctx = baseCtx {ctxMeta = Map.fromList [("language", VString "ja"), ("printings", VArray [VHash Map.empty])], ctxParaStyles = Map.singleton "body" JoinLines, ctxPlugins = noPlugins {phChannels = Map.singleton "x" (ChannelDecl "x" OrderReading False)}}
-              expected = blockCodes name args body <> ["G02092" | name == "blank-line", args > 0, body]
+              expected = blockCodes name args body <> ["G02097" | name == "blank-line", args > 0, body]
           assertEqual (show (name, args, body)) expected (map diagCodeText (staticCommandDiagnostics ctx file)),
       testCase "root ADR 0518 I1, I3: source layout names use the spans of the unmodified IR" $ do
         let src = "[= missing]\n\n@frame absent-frame\n  本文。\n\n@separator absent-separator\n"
@@ -204,7 +204,7 @@ tests =
         <> ["G02158" | name == "separator", count /= 1 || body]
         <> ["G02009" | name == "set", count /= 1]
         <> ["G02255" | name == "frame", count `notElem` [1, 2]]
-        <> ["G02090" | name == "channel", count /= 1]
+        <> ["G02174" | name == "channel", count /= 1]
         <> ["G02032" | name == "figure", count /= 1]
         <> ["G02034" | name == "table", count == 0]
         <> ["G02130" | name == "table", count > 1]

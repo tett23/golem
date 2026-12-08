@@ -234,19 +234,19 @@ sugarCallTests =
           sameRun a b
           forM_ (own (runDiagnostics a)) $ \d ->
             (n, diagSpan d) @?= (n, rangeOf a source 0 ("##" <> n <> "##")),
-      testCase "root ADR 0608 I8: ##5:roman## at the fifth column of the third line is one G02019 from there" $ do
+      testCase "root ADR 0608 I8: ##5:roman## at the fifth column of the third line is one G02162 from there (root ADR 0547)" $ do
         let source = "一\n\nabcd##5:roman##\n"
         a <- run numberSugar source
         b <- run "" "一\n\nabcd[number-text 5 style=roman]\n"
         sameRun a b
-        map (\d -> (diagCode d, diagSeverity d, diagSpan d)) (own (runDiagnostics a)) @?= [(DiagnosticCode "G02019", Error, rangeOf a source 0 "##5:roman##")]
+        map (\d -> (diagCode d, diagSeverity d, diagSpan d)) (own (runDiagnostics a)) @?= [(DiagnosticCode "G02162", Error, rangeOf a source 0 "##5:roman##")]
         fmap (spanStart . diagSpan) (take 1 (own (runDiagnostics a))) @?= [BS.length (TE.encodeUtf8 "一\n\nabcd")],
-      testCase "root ADR 0608 I8: two ##5:roman## on a line are two G02019, each at its sugar" $ do
+      testCase "root ADR 0608 I8: two ##5:roman## on a line are two G02162, each at its sugar (root ADR 0547)" $ do
         let source = "x##5:roman##y##5:roman##z\n"
         a <- run numberSugar source
         b <- run "" "x[number-text 5 style=roman]y[number-text 5 style=roman]z\n"
         sameRun a b
-        sort (map diagSpan (withCode "G02019" (runDiagnostics a))) @?= [rangeOf a source 0 "##5:roman##", rangeOf a source 1 "##5:roman##"],
+        sort (map diagSpan (withCode "G02162" (runDiagnostics a))) @?= [rangeOf a source 0 "##5:roman##", rangeOf a source 1 "##5:roman##"],
       testCase "root ADR 0608 I7, I8, I15: number-text overridden by a function of @import is called, without G02354, and the import is used" $ do
         let header = "@import functions/over.emet { number-text }\n\n"
         a <- runWith numberSugar "" [overEmet] (header <> "令和##6##年\n")
@@ -283,7 +283,7 @@ sugarCallTests =
         b <- run "" "x\n\n[number-text 6 7]\n"
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b)
         map diagSpan (own (runDiagnostics a)) @?= [rangeOf a "x\n" 0 "x\n" | _ <- own (runDiagnostics a)],
-      testCase "root ADR 0608 I9: Inline.call of number-text with an unknown style is G02019 at the range given" $ do
+      testCase "root ADR 0608 I9: Inline.call of number-text with an unknown style is G02162 at the range given" $ do
         a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\", Inline.Keyword \"style\" \"roman\"]"] "x\n"
         b <- run "" "x\n\n[number-text 6 style=roman]\n"
         positionless (runBlocks a) @?= positionless (runBlocks b)

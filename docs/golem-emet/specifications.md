@@ -82,7 +82,7 @@ pub fn total :: List Nat -> Nat
 - キーワード引数を持てるのは、`pub inline`、`pub block`、`pub fn` の関数である（`pub fn yen :: Nat -> (tax :: Bool = True) -> String`、[root ADR 0613](../adr/0613-keyword-arguments-in-expression-calls.md)）。`pub fn` のキーワード引数の名前は `[a-z][a-z0-9]*` の識別子に限り、文字列で書けば（`("tax" :: Bool = True)` を含む）E06107、識別子の規則に合わなければ E06100 とする。`pub fn` のキーワード引数は引数の並びの最後に置き、ほかの位置なら E06108 とする。`.emet` の中から `pub fn` を呼ぶときは、キーワード引数も位置で渡す。`pub filter` はキーワード引数を持てない（E06103）。
 - `Varargs a`、`Inlines`、`Blocks` は型の別名で、それぞれ `List a`、`List Inline.Inline`、`List Block.Block` である。`.gm` から呼ぶ関数の引数の種類（位置引数、可変長引数、キーワード引数、散文スロット、本体）は、書いた型（`Varargs` とキーワード引数）と、別名を解いた型（`Inlines` と `Blocks`）から決める。型の別名で矢印を隠したシグネチャは、書いた型の引数がないものとして扱う。
 - 宣言の誤り（E06100 から E06111）は、シグネチャごとに最初の一つだけを出す。誤りのない宣言は `Program` の `programExports` に、関数の名前、引数の種類、戻り値の型、シグネチャの原文とともに入る。
-- 式文脈から呼べない関数（`pub fn` でない関数）は、その理由とともに `programOthers` に入る。golem-eval が G02002 のメッセージに使う。
+- 式文脈から呼べない関数（`pub fn` でない関数）は、その理由とともに `programOthers` に入る。golem-eval が G02100 のメッセージに使う。
 
 ## 型
 

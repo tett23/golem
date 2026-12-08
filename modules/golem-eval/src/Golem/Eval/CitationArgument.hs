@@ -16,7 +16,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (Locator (..), LocatorValue (..), locatorLabelNamed)
-import Golem.Eval.Expr (valueText)
+import Golem.Eval.Expr (naturalDiagnostic, valueText)
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax (Diagnostic, Severity (Error), SrcSpan, diagnostic)
 
@@ -82,9 +82,20 @@ validateCitationLocatorValue keyword
         Just (CitationLocator _) -> []
         _ -> badValue keyword
   where
-    badValue badKeyword =
-      let (code, message) =
-            if ckName badKeyword == "page"
-              then ("G02148", "page には頁の数、範囲、文字列を書きます: ")
-              else ("G02298", ckName badKeyword <> " には位置の数、範囲、文字列を書きます: ")
-       in [diagnostic code Error (ckValueSpan badKeyword) (message <> valueText (ckValue badKeyword))]
+    badValue badKeyword
+      -- a negative page is G02103 and one that is no integer G02104, as at the other places of natural numbers (root ADR 0547)
+      | ckName badKeyword == "page", Just d <- pageNumberDiagnostic (ckValueSpan badKeyword) (ckValue badKeyword) = [d]
+      | otherwise =
+          let (code, message) =
+                if ckName badKeyword == "page"
+                  then ("G02148", "page には頁の数、範囲、文字列を書きます: ")
+                  else ("G02298", ckName badKeyword <> " には位置の数、範囲、文字列を書きます: ")
+           in [diagnostic code Error (ckValueSpan badKeyword) (message <> valueText (ckValue badKeyword))]
+
+-- | G02103 or G02104 for a number of page= that is no natural number, or for a range with a negative end.
+pageNumberDiagnostic :: SrcSpan -> Value -> Maybe Diagnostic
+pageNumberDiagnostic sp = \case
+  VInt n -> naturalDiagnostic "cite の page" sp (fromInteger n)
+  VRat q -> naturalDiagnostic "cite の page" sp q
+  VRange a b -> naturalDiagnostic "cite の page" sp (fromInteger (min a b))
+  _ -> Nothing

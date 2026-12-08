@@ -27,7 +27,7 @@ tests =
         problems [kw 10 "pages" (VNat 5), kw 20 "unknown" VNil] @?= [("G02297", at 10), ("G02297", at 20)],
       testCase "root ADR 0385 I1: page and general invalid values retain distinct codes and value sites" $
         forM_ labels $ \label -> forM_ invalidValues $ \value ->
-          problems [kw 10 (locatorLabelName label) value] @?= [(if label == LocatorPage then "G02148" else "G02298", at 12)],
+          problems [kw 10 (locatorLabelName label) value] @?= [(pageCode label value, at 12)],
       testCase "root ADR 0385 I1: reversed locator ranges have their own cause at the value" $
         forM_ labels $ \label ->
           problems [kw 10 (locatorLabelName label) (VRange 5 2)] @?= [("G02106", at 12)],
@@ -79,3 +79,17 @@ problems keywords =
   map
     (\d -> (let DiagnosticCode code = diagCode d in code, diagSpan d))
     (concat (zipWith (<>) (validateCitationLocatorNames [(ckNameSpan k, ckName k) | k <- keywords]) (map validateCitationLocatorValue keywords)))
+
+{- | The code of an invalid value of a locator: G02103 for a negative
+page and G02104 for one that is no integer (root ADR 0547), G02148 for
+another page, and G02298 for the other kinds.
+-}
+pageCode :: LocatorLabel -> Value -> Text
+pageCode label value
+  | label /= LocatorPage = "G02298"
+  | otherwise = case value of
+      VInt n | n < 0 -> "G02103"
+      VRat q | q < 0 -> "G02103"
+      VRat _ -> "G02104"
+      VRange a b | min a b < 0 -> "G02103"
+      _ -> "G02148"

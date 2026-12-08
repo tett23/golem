@@ -95,10 +95,10 @@ tests =
             codes "[= len(1...3)]\n" @?= ["G02007"],
           testCase "a range is not embedded in prose" $
             msgs "[= 1...3]\n" @?= [("G02008", "範囲 は本文に埋め込めません")],
-          testCase "an end that is no number is G02110" $ do
-            codes "[= \"a\"...3]\n" @?= ["G02110"]
-            codes "[= true...3]\n" @?= ["G02110"]
-            codes "@set x = \"a\"\n\n@set r = x...3\n" @?= ["G02110"],
+          testCase "an end whose value is no number is G02175 (root ADR 0547)" $ do
+            codes "[= \"a\"...3]\n" @?= ["G02175"]
+            codes "[= true...3]\n" @?= ["G02175"]
+            codes "@set x = \"a\"\n\n@set r = x...3\n" @?= ["G02175"],
           testCase "an end that is not an integer is G02104" $ do
             codes "@set r = 1.5...3\n" @?= ["G02104"]
             codes "@set r = 1...7 / 2\n" @?= ["G02104"]
@@ -130,10 +130,11 @@ tests =
             codes (listing "lines=1...1.5") @?= ["G02104"]
             codes (listing "lines=1...1e1301") @?= ["G02086"]
             msgs (listing "lines=[= 1...3 / 2]") @?= msgs (listing "lines=1...1.5"),
-          testCase "a range without an end or with an end that cannot be read is G02110" $
+          testCase "a range without an end or with an end that cannot be read is G02110, one whose value is no number G02175 (root ADR 0547)" $ do
             mapM_
               (\a -> (a, codes (listing a)) @?= (a, ["G02110"]))
-              ["lines=1...", "lines=...3", "lines=1...2...3", "lines=1...2..3", "lines=a...3", "lines=1-2...3", "lines=1....2", "lines=[= \"a\"...3]"],
+              ["lines=1...", "lines=...3", "lines=1...2...3", "lines=1...2..3", "lines=a...3", "lines=1-2...3", "lines=1....2"]
+            codes (listing "lines=[= \"a\"...3]") @?= ["G02175"],
           testCase "the message of G02110 names the item" $
             msgs (listing "lines=a...3") @?= [("G02110", "範囲の端には数を書きます: a...3")],
           testCase "neither a line nor a range is G02105" $ do
@@ -196,7 +197,7 @@ tests =
       adr0342Tests,
       adr0419Tests,
       testCase "numbers= takes no range" $ do
-        codes "``` numbers=5-5\na\n```\n" @?= ["G02069"]
+        codes "``` numbers=5-5\na\n```\n" @?= ["G02166"]
         -- a range where no range is taken is G02113 (docs/adr ADR 0111)
         mapM_ (\a -> (a, codes ("``` " <> a <> "\na\n```\n")) @?= (a, ["G02113"])) ["numbers=5...5", "numbers=[= 1...3]"]
         mapM_ (\a -> (a, codes ("``` " <> a <> "\na\n```\n")) @?= (a, [])) ["numbers=5", "numbers=[= 5]", "numbers=true"]
@@ -258,7 +259,7 @@ adr0342Tests =
         map fst3 (sevenSites ("@set n = 0\n\n" <> sevenListing "lines=[= n]")) @?= ["G02037"]
         map fst3 (sevenSites ("@set n = 0 - 1\n\n" <> sevenListing "lines=[= n]")) @?= ["G02103"]
         sevenCode ("@set n = 0\n\n" <> sevenListing "lines=[= n]") @?= []
-        map fst3 (sevenSites ("@set n = 0\n\n" <> block "highlight=[= n]")) @?= ["G02069"]
+        map fst3 (sevenSites ("@set n = 0\n\n" <> block "highlight=[= n]")) @?= ["G02167"]
         map fst3 (sevenSites ("@set n = 0 - 1\n\n" <> block "highlight=[= n]")) @?= ["G02103"],
       testCase "ADR 0342 I1: a negative end of a range in a general expression is unchanged" $
         ev "-2...3" @?= Right (VRange (-2) 3)
@@ -316,7 +317,7 @@ adr0419Tests =
       testCase "root ADR 0419 I3: 0 and -0 keep the rule of 0" $ do
         map fst3 (sevenSites (sevenListing "lines=-0")) @?= ["G02037"]
         map fst3 (sevenSites (sevenListing "lines=0")) @?= ["G02037"]
-        map fst3 (sevenSites (block "highlight=-0")) @?= ["G02069"]
+        map fst3 (sevenSites (block "highlight=-0")) @?= ["G02167"]
     ]
   where
     sevenCtx = baseCtx {ctxAssets = Map.fromList [("seven.txt", AssetText (FileId 24) "l1\nl2\nl3\nl4\nl5\nl6\nl7\n")]}

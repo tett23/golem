@@ -49,7 +49,8 @@ import Golem.Syntax.Text (tshow)
 {- | @table: a table of a CSV or a TSV file. The path is the first argument;
 src= is G02252, and two paths are G02130 (ADR 0343).
 The arguments are checked before the file is read: format= (G02080),
-align= (G02081) and cells= (G02084); the number of align= values is
+align= (G02081) and cells= (G02084); the number of align= values
+(G02172, root ADR 0547) is
 checked against the header row.
 -}
 csvTable :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
@@ -128,7 +129,7 @@ csvTableValid ctx reading sp args = do
                               Just (_, [a]) -> pure (TableParsed (table (map (const a) h) cell h body))
                               Just (asp, as)
                                 | length as == length h -> pure (TableParsed (table as cell h body))
-                                | otherwise -> err "G02081" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure TableRejectedAsset
+                                | otherwise -> err "G02172" asp ("align の値の数が表の列の数と違います（列は " <> tshow (length h) <> "、align は " <> tshow (length as) <> "）") >> pure TableRejectedAsset
                     Just (AssetTableUnreadable _ _) -> pure TableRejectedAsset
                     Just (AssetTableTooLarge n _) -> report (tableDiagnostic sp path (TableOverLimit (OverBytes n))) >> pure TableRejectedAsset
                     Just AssetPresent -> missing sp path >> pure TableRejectedAsset

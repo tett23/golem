@@ -60,7 +60,7 @@ All of them are under the [MIT License](../LICENSE).
 
 | File | What it does | Example in a manuscript | What it leaves as written, with a warning |
 | --- | --- | --- | --- |
-| `number-sugar.emet` | `number-sugar`. `##N##` becomes a call of `[number-text N]`, and `##N:S##` a call of `[number-text N style=S]`. `S` is a name that starts with a lowercase letter, followed by lowercase letters, digits and `-`. An unknown style name (G02019) and a number out of range (G02091) are errors of `number-text` | `令和##6##年` | A form of the number or the style name that does not fit although `##` is followed by a digit (G02350) |
+| `number-sugar.emet` | `number-sugar`. `##N##` becomes a call of `[number-text N]`, and `##N:S##` a call of `[number-text N style=S]`. `S` is a name that starts with a lowercase letter, followed by lowercase letters, digits and `-`. An unknown style name (G02162) and a number out of range (G02091) are errors of `number-text` | `令和##6##年` | A form of the number or the style name that does not fit although `##` is followed by a digit (G02350) |
 | `ruby-sugar.emet` | `ruby-sugar`. `base((reading))` becomes a ruby. The base is the longest run of kanji just before `((` | `東京((とうきょう))` | No kanji just before, or an empty reading (G02351) |
 | `emoji-sugar.emet` | `emoji-sugar`. `:name:` in plain text becomes an emoji, as with `emoji`. It uses `emoji.emet` and `emoji-names.emet` | `完成しました :tada:` | A name the table does not have (G02348) |
 
