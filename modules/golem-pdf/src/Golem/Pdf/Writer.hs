@@ -47,13 +47,12 @@ module Golem.Pdf.Writer
     PdfObjects (..),
     documentObjects,
     documentObjectsWith,
-    writePdf,
     writePdfWith,
     writePdfWithImageDigests,
     writePdfFileWithImageDigests,
     parPages,
-    pageStream,
-    markBuilder,
+    pageStreamWithCarrier,
+    markWithCarrier,
     contentLeaves,
     orphanLeaves,
     rectObj,
@@ -511,12 +510,10 @@ ratio = B.byteString . TE.encodeUtf8 . showRational4
 {- | The content stream of a page of tagged content and artifacts (docs/adr
 ADR 0183), and the leaf of each MCID: the MCIDs are numbered from 0 in the
 order of the stream, each tagged piece with marks one. A piece without
-marks writes nothing. The tag of each leaf is the type of its element.
+marks writes nothing. The tag of each leaf is the type of its element. The
+carrier gives the text of each outlined cluster its carrier font and code;
+a cluster it lacks is drawn without a text layer.
 -}
-pageStream :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> [Content] -> (ByteString, [LeafId])
-pageStream fontNames imageNames formNames tagOf shadingNames =
-  pageStreamWithCarrier fontNames imageNames formNames tagOf shadingNames Map.empty
-
 pageStreamWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> (LeafId -> Text) -> Map Gradient Int -> Map Text (Int, Int) -> [Content] -> (ByteString, [LeafId])
 pageStreamWithCarrier fontNames imageNames formNames tagOf shadingNames carrier contents =
   let (leaves, b) = go [] contents
@@ -559,11 +556,7 @@ outlineSpans = go
           b = min y y'
        in Rect l b (max (x + w) (x' + w') - l) (max (y + h) (y' + h') - b)
 
--- | The operators of a mark.
-markBuilder :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Mark -> B.Builder
-markBuilder fontNames imageNames formNames shadingNames =
-  markWithCarrier fontNames imageNames formNames shadingNames Map.empty
-
+-- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
 markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef Int -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
 markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
   where
@@ -764,13 +757,10 @@ reference name, with their names (golem-pdf ADR 0018): only Japan Color
 registeredConditions :: [(Text, Text)]
 registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
 
--- | Writes the document: 'documentObjects', serialized.
-writePdf :: Document -> ByteString
-writePdf = writePdfWith parPages
-
-{- | 'writePdf' with the compressed content streams of the pages, in their
-order, passed through a function: 'parPages' computes them in parallel,
-'id' in order (the tests of docs/adr ADR 0252).
+{- | Writes the document: 'documentObjects', serialized, with the
+compressed content streams of the pages, in their order, passed through a
+function: 'parPages' computes them in parallel, 'id' in order (the tests of
+docs/adr ADR 0252).
 -}
 writePdfWith :: ([ByteString] -> [ByteString]) -> Document -> ByteString
 writePdfWith strategy = serializePdf . documentObjectsWith strategy

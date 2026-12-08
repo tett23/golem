@@ -954,7 +954,7 @@ bibliographyFormatTests =
             let shared = mkSpan (fst (Map.findMin (evResults e))) 0 1
                 rewrite (Document fid blocks) = Document fid [case blockBody b of Paragraph st xs -> b {blockBody = Paragraph st [case inline of Cite _ items -> Cite shared items; _ -> inline | inline <- xs]}; _ -> b | b <- blocks]
                 results = Map.map (\r -> r {erDocument = rewrite (erDocument r)}) (evResults e)
-            case evReassemble e results of
+            case evAssembleWith e (evProject e) results of
               (Nothing, ds) -> assertFailure (show ds)
               (Just book, ds) -> do
                 assertEqual "no errors" [] (map diagCode (filter isError ds))
@@ -971,7 +971,7 @@ bibliographyFormatTests =
             let shared = mkSpan (fst (Map.findMin (evResults e))) 0 1
                 rewrite (Document fid blocks) = Document fid [case blockBody b of Paragraph st xs -> b {blockBody = Paragraph st [case inline of Cite _ items -> Cite shared items; _ -> inline | inline <- xs]}; _ -> b | b <- blocks]
                 results = Map.map (\r -> r {erDocument = rewrite (erDocument r)}) (evResults e)
-            case evReassemble e results of
+            case evAssembleWith e (evProject e) results of
               (Nothing, ds) -> assertFailure (show ds)
               (Just book, ds) -> do
                 assertEqual "no errors" [] (map diagCode (filter isError ds))

@@ -104,11 +104,11 @@ htmlConfig =
 noFace :: Face
 noFace = Face Nothing Nothing
 
--- | The archive writeEpub writes for a book of two empty files.
+-- | The archive writeEpubWith writes for a book of two empty files.
 written :: IO Archive
 written = withSystemTempDirectory "golem-epub" $ \tmp -> do
   let out = tmp </> "book.epub"
-  writeEpub tmp out cfg0 ft emptyBook (renderXhtml htmlConfig ft emptyBook)
+  writeEpubWith (BS.readFile . (tmp </>)) out cfg0 ft emptyBook (renderXhtml htmlConfig ft emptyBook)
   -- read strictly: the directory is removed on return
   toArchive . BL.fromStrict <$> BS.readFile out
 
@@ -127,7 +127,7 @@ archiveBytes epoch names = withSystemTempDirectory "epub-project" $ \root -> do
         setModificationTime (root </> name) (posixSecondsToUTCTime (fromInteger epoch))
     )
     names
-  writeEpub root out cfg0 ft emptyBook site
+  writeEpubWith (BS.readFile . (root </>)) out cfg0 ft emptyBook site
   -- read strictly: the directory is removed on return
   bytes <- BS.readFile out
   pure (root, bytes)
@@ -182,7 +182,7 @@ genericFonts =
     epubOf embed = withSystemTempDirectory "golem-epub" $ \root -> do
       BS.writeFile (root </> "b.otf") "fake"
       let site = renderXhtml htmlConfig {hcFonts = Map.singleton "body" (Just "b.otf", Nothing), hcEmbedFonts = embed} ft emptyBook
-      writeEpub root (root </> "book.epub") cfg0 ft emptyBook site
+      writeEpubWith (BS.readFile . (root </>)) (root </> "book.epub") cfg0 ft emptyBook site
       archive <- toArchive . BL.fromStrict <$> BS.readFile (root </> "book.epub")
       let textOf path = maybe "" (T.pack . map (toEnum . fromEnum) . BL.unpack . fromEntry) (findEntryByPath path archive)
       pure (map eRelativePath (zEntries archive), textOf "OEBPS/package.opf", textOf "OEBPS/style.css")
@@ -217,7 +217,7 @@ fontLicenses =
       BS.writeFile (root </> "b.otf") "fake"
       mapM_ (\l -> createDirectoryIfMissing True (takeDirectory (root </> l)) >> BS.writeFile (root </> l) "license") licenses
       let site = renderXhtml htmlConfig {hcFonts = Map.singleton "body" (Just "b.otf", Nothing), hcEmbedFonts = embed, hcFontLicenses = licenses} ft emptyBook
-      writeEpub root (root </> "book.epub") cfg0 ft emptyBook site
+      writeEpubWith (BS.readFile . (root </>)) (root </> "book.epub") cfg0 ft emptyBook site
       archive <- toArchive . BL.fromStrict <$> BS.readFile (root </> "book.epub")
       let textOf path = maybe "" (T.pack . map (toEnum . fromEnum) . BL.unpack . fromEntry) (findEntryByPath path archive)
       pure (map eRelativePath (zEntries archive), textOf "OEBPS/package.opf")
@@ -230,7 +230,7 @@ tests =
             book = emptyBook {bookDocs = [Document fidA [figure 0 "z.png" "first", figure 1 "a.png" "second"]], bookImages = Map.fromList [("z.png", "same"), ("a.png", "same")]}
             site = renderXhtml htmlConfig ft book
             out = root </> "book.epub"
-        writeEpub root out cfg0 ft book site
+        writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
         archive <- toArchive . BL.fromStrict <$> BS.readFile out
         filter (\p -> p == "OEBPS/z.png" || p == "OEBPS/a.png") (map eRelativePath (zEntries archive)) @?= ["OEBPS/z.png"],
     determinism,
@@ -361,7 +361,7 @@ tests =
                 book = emptyBook {bookDocs = [Document fidA [sep], Document fidB []], bookSeparators = Map.singleton (sp, "scene") (SeparatorRuleAppearance 1 1 "center" (Just 655360) 32768 Nothing (StrokeDashed 131072 65536))}
                 site = renderXhtml htmlConfig ft book
                 out = root </> "book.epub"
-            writeEpub root out cfg0 ft book site
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry -> assertBool "dash and gap in EPUB XHTML" ("stroke-dasharray=\"2pt 1pt\"" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))
@@ -375,7 +375,7 @@ tests =
                 resolve _ _ _ = Just ("", Right [("wght", 650)])
                 site = renderXhtml htmlConfig {hcInlineFontAxes = Just resolve} ft book
                 out = root </> "book.epub"
-            writeEpub root out cfg0 ft book site
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry ->
@@ -391,7 +391,7 @@ tests =
                 site = renderXhtml htmlConfig {hcEmbedFonts = False} ft book
                 out = root </> "book.epub"
             siteDiagnostics site @?= []
-            writeEpub root out cfg0 ft book site
+            writeEpubWith (BS.readFile . (root </>)) out cfg0 ft book site
             archive <- toArchive . BL.fromStrict <$> BS.readFile out
             case findEntryByPath "OEBPS/a.xhtml" archive of
               Just archiveEntry -> assertBool "fallback in EPUB page" (TE.encodeUtf8 "<p>木</p>" `BS.isInfixOf` BL.toStrict (fromEntry archiveEntry))

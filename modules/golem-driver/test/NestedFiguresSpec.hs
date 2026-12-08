@@ -11,7 +11,7 @@ import Golem.Driver (BuildOptions (..), BuildResult (..), Target (..), build, de
 import Golem.Layout.Paginate (Slotted (..), poSlots)
 import Golem.Project.Files (Files (..))
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutPdf, renderPdfOutputs)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), layoutPdf, renderPdfOutputsWithDiagnostics)
 import Support (fakeProvider, horizontalStyle, layoutMini, miniManifest, pdfLeafRuns, pdfStructureText, withMiniInput, writeProject)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -38,7 +38,7 @@ tests =
             Left diagnostics -> assertFailure (show diagnostics)
             Right layout -> length [() | page <- plPages layout, (_, SFigure _) <- poSlots page] @?= 3
           -- the structure tree and the texts of its leaves read from the bytes of the PDF (root ADR 0495)
-          pdf <- renderPdfOutputs True Nothing "test" fakeProvider inp
+          pdf <- renderPdfOutputsWithDiagnostics True Nothing [] "test" fakeProvider inp
           case pdf of
             Left diagnostics -> assertFailure (show diagnostics)
             Right (bytes, _, _, _, _) -> do

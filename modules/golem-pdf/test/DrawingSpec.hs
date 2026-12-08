@@ -114,7 +114,7 @@ tests =
     "SVG drawings (ADR 0009)"
     [ testCase "a drawing is one Form XObject without fonts, its colours in the sRGB ICCBased" $ do
         let r = Rect 0 0 (40 * 65536) (20 * 65536)
-            pdf = writePdf (doc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, DrawnForm redSquare)] Map.empty)
+            pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) r, Form (FormRef 1) r] [(FormRef 1, DrawnForm redSquare)] Map.empty)
         count "/Subtype /Form" pdf @?= 1
         count "/Font" pdf @?= 0
         count "DeviceRGB" pdf @?= 0
@@ -225,7 +225,7 @@ tests =
                ]
         ),
       testCase "the Form XObject of a drawing has its size as BBox and a Matrix to the unit square" $ do
-        let pdf = writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
+        let pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty)
         -- redSquare is 20 by 10: the Matrix scales by 1/20 and 1/10
         assertBool (show pdf) ("/BBox [0 0 20 10]" `BS.isInfixOf` pdf)
         assertBool (show pdf) ("/Matrix [0.05 0 0 0.1 0 0]" `BS.isInfixOf` pdf),
@@ -239,17 +239,17 @@ tests =
         img <- either (assertFailure . show) pure (readImage rgbPng)
         page <- either (assertFailure . show) pure (importPage 1 rgbFigure)
         let r = Rect 0 0 65536 65536
-            pdf = writePdf (doc [Image (ImageRef 1) r, Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, DrawnForm redSquare), (FormRef 2, ImportedForm page)] (Map.fromList [(ImageRef 1, img)]))
+            pdf = writePdfWithImageDigests Map.empty (doc [Image (ImageRef 1) r, Form (FormRef 1) r, Form (FormRef 2) r] [(FormRef 1, DrawnForm redSquare), (FormRef 2, ImportedForm page)] (Map.fromList [(ImageRef 1, img)]))
         count "/N 3" pdf @?= 1,
       testCase "the same drawing gives the same bytes" $ do
         let d = doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty
-        writePdf d @?= writePdf d,
+        writePdfWithImageDigests Map.empty d @?= writePdfWithImageDigests Map.empty d,
       needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
         testCase "qpdf --check accepts a drawing" $ do
           exe <- qpdf
           withSystemTempDirectory "golem-pdf" $ \dir -> do
             let path = dir </> "drawing.pdf"
-            BS.writeFile path (writePdf (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
+            BS.writeFile path (writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm redSquare)] Map.empty))
             (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
             assertEqual (out <> err) ExitSuccess code
     ]

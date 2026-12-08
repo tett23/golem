@@ -26,7 +26,7 @@ import Golem.Layout.Paginate (PageOut, PageOutAt (..), Slotted (..), labelPages)
 import Golem.Layout.Wrap (Exclusion (..))
 import Golem.LayoutSpec (PageGeometry (..), Rect (..), columnsFor, typeAreaFor)
 import Golem.Length (Sp (..))
-import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), markBuilder)
+import Golem.Pdf (FigureContent (..), ImportedPage (..), Mark (..), Turn (..), markWithCarrier)
 import Golem.Preflight.View (ImageView (..), LineView (..), PageView (..), View (..))
 import Golem.Syntax
 import Golem.Typeset (PartLine (..), PdfLayout (..), PlacedFigure (..), fitFigure)
@@ -657,7 +657,7 @@ figureOffsets = offsetsIn "@figure"
 
 -- | The start of the turn of a rectangle as the content stream writes it: "q a b c d e f cm".
 turnPrefix :: Turn -> Rect -> BS.ByteString
-turnPrefix t r = fst (BS.breakSubstring "\n" (BL.toStrict (B.toLazyByteString (markBuilder Map.empty Map.empty Map.empty Map.empty (Turned t r [])))))
+turnPrefix t r = fst (BS.breakSubstring "\n" (BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty Map.empty (Turned t r [])))))
 
 -- | The view of golem preflight of a one-chapter project.
 viewOf :: BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> IO View

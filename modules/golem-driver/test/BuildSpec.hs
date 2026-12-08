@@ -114,7 +114,7 @@ buildTests =
       c @?= d,
     testCase "S1 again from the results gives the same book and diagnostics (golem-lsp ADR 0004)" $ do
       e <- evaluateProject Dev fixture >>= either (assertFailure . show . pfDiagnostics) pure
-      let (book, s1) = evReassemble e (evResults e)
+      let (book, s1) = evAssembleWith e (evProject e) (evResults e)
       s1 @?= evS1Diagnostics e
       fmap bookDocs book @?= fmap bookDocs (evBook e)
       assertBool "a book" (isJust book),
