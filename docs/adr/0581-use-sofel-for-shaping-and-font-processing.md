@@ -1,6 +1,6 @@
 # ADR 0581: シェイピングとフォント処理に sofel を使う
 
-Status: superseded [{"part":"実装すること の シェイピングに渡す言語の空文字の扱い","by":["docs/adr/0585-keep-shaping-language-independent-of-process-locale.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の シェイピングに渡す言語の空文字の扱い","by":["docs/adr/0585-keep-shaping-language-independent-of-process-locale.md"],"kind":"replace"},{"part":"実装すること の ビルドと配布 の版","by":["docs/adr/0633-update-sofel-to-v1.0.0-rc4.md"],"kind":"replace"}]
 
 ## 文脈
 
