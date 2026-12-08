@@ -86,6 +86,13 @@ fileRenameTests =
           Right edits -> do
             length edits @?= 7
             T.isInfixOf "filter=\"lookup\"" (foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text) source edits) @?= True,
+      testCase "R2: the function of [[book-filters]] follows its file" $ do
+        let source = "chapters=[\"a.gm\"]\n[[book-filters]]\nfunction=\"fn.emet\"\nfilter=\"lookup\"\n"
+        case planManifest [("fn.emet", "new.emet")] source of
+          Left err -> fail err
+          Right edits ->
+            foldr (\(start, end, replacement) text -> T.take start text <> replacement <> T.drop end text) source edits
+              @?= "chapters=[\"a.gm\"]\n[[book-filters]]\nfunction=\"new.emet\"\nfilter=\"lookup\"\n",
       testCase "R2: style font paths change but font role references remain" $ do
         let source = "[fonts.body]\nja=\"fonts/a.otf\"\nlatin=\"fonts/b.otf\"\n[paragraph-styles.body]\nfont=\"body\"\n"
         case planStyle [("fonts/a.otf", "fonts/new.otf")] source of

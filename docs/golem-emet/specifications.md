@@ -50,6 +50,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 使えない予約語（E01102）は、文法の誤りの位置の語で判定する。
 誤りの位置がその語の中か直後にあれば、E01100 ではなく E01102 とし、位置をその語にする。
 `filter` は予約語なので、組み込みの関数の名前に使えない。
+本のフィルタの種類の語 `book` も予約語であり、関数、束縛、パターンの変数の名前に使えば E01102 とする（[root ADR 0610](../adr/0610-emet-book-filters-over-the-whole-document.md)）。
 リストの要素を選ぶ関数は `List.select` とした。
 
 実装で決めた細部を次に挙げる。
@@ -64,13 +65,14 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 
 ## .gm から使う関数の宣言
 
-`.gm` から使う関数（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）は、シグネチャの `pub` の後ろに種類の語（`inline`、`block`、`filter`、`fn`）を書き、その後ろに `.gm` に出す名前を文字列で書ける。
+`.gm` から使う関数（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）は、シグネチャの `pub` の後ろに種類の語（`inline`、`block`、`filter`、`book`、`fn`）を書き、その後ろに `.gm` に出す名前を文字列で書ける。
 
 ```haskell
 pub inline "tax-included" taxIncluded :: Nat -> (tax :: Bool = True) -> Inlines
 pub inline tags :: String -> Varargs String -> Inlines
 pub block "word-table" wordTable :: String -> Blocks -> <file "data/words.tsv"> Blocks
 pub filter "first-ruby" firstRuby :: Blocks -> Blocks
+pub book "glossary" glossary :: List Blocks -> List Blocks
 pub fn total :: List Nat -> Nat
 ```
 
@@ -477,7 +479,7 @@ wasm32 の `Int` は 32 ビットなので、`Int` で数えると、ネイテ�
 E04103 は、その呼び出しの出力だけを捨て、ほかの呼び出しとほかのファイルの評価を続ける。
 E04103 の主の位置は値を返した関数の宣言の `.emet` の範囲で、副の位置は呼び出しの元である。
 宣言の位置が引けないときは、主の位置も呼び出しの元とし、メッセージの行を `?` とする。
-呼び出しの元は、原稿の中の呼び出しでは呼び出しの原稿の位置、フィルタでは `manifest.toml` の `[[filters]]` の項目の `filter` の値の位置、区切りの定義では `style.toml` の区切りスタイルの `command` の値の位置（G03006 と同じ位置）である。
+呼び出しの元は、原稿の中の呼び出しでは呼び出しの原稿の位置、フィルタでは `manifest.toml` の `[[filters]]` の項目の `filter` の値の位置、区切りの定義では `style.toml` の区切りスタイルの `command` の値の位置（G03006 と同じ位置）、本のフィルタでは `[[book-filters]]` の項目の `filter` の値の位置である。
 区切りの定義の位置は、golem-evaluate が `separatorFunction` に渡す。
 Golem に同梱した Emet の組み込み命令の戻り値は比べない。
 

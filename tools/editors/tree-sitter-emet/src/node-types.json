@@ -851,6 +851,10 @@
             "named": false
           },
           {
+            "type": "book",
+            "named": false
+          },
+          {
             "type": "filter",
             "named": false
           },
@@ -1936,6 +1940,10 @@
   },
   {
     "type": "block",
+    "named": false
+  },
+  {
+    "type": "book",
     "named": false
   },
   {

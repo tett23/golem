@@ -440,6 +440,10 @@
                       },
                       {
                         "type": "STRING",
+                        "value": "book"
+                      },
+                      {
+                        "type": "STRING",
                         "value": "fn"
                       }
                     ]

@@ -52,7 +52,10 @@ bookEmet =
       "total xs = List.length xs + String.length (File.read \"w.tsv\")",
       "",
       "pub filter tidy :: Blocks -> Blocks",
-      "tidy bs = bs"
+      "tidy bs = bs",
+      "",
+      "pub book pages :: List Blocks -> List Blocks",
+      "pages bs = bs"
     ]
 
 libEmet :: Text
@@ -62,7 +65,7 @@ chapter :: Text
 chapter = "@import fn/book.emet * as book\n\n[book.tax-included 1000]\n\n@book.rule\n\n[= book.total([1])]\n"
 
 manifestText :: Text
-manifestText = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n\n[[filters]]\nfunction = \"fn/book.emet\"\nfilter = \"tidy\"\nfiles = [\"a.gm\"]\n"
+manifestText = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n\n[[filters]]\nfunction = \"fn/book.emet\"\nfilter = \"tidy\"\nfiles = [\"a.gm\"]\n\n[[book-filters]]\nfunction = \"fn/book.emet\"\nfilter = \"pages\"\n"
 
 -- | A project of a.gm and the two .emet, the workspace opened on it.
 withFunctions :: (FilePath -> Workspace -> IO a) -> IO a
@@ -290,6 +293,10 @@ renameTests =
         withFunctions $ \_ ws -> do
           edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "tidy ::" 0) "clean")
           lookup "manifest.toml" (applyAll edits [("manifest.toml", manifestText)]) @?= Just (T.replace "filter = \"tidy\"" "filter = \"clean\"" manifestText),
+      testCase "a pub book without a string name: the filter of [[book-filters]]" $
+        withFunctions $ \_ ws -> do
+          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "pages ::" 0) "leaves")
+          lookup "manifest.toml" (applyAll edits [("manifest.toml", manifestText)]) @?= Just (T.replace "filter = \"pages\"" "filter = \"leaves\"" manifestText),
       testCase "a function imported: the file that declares it and the file that imports it" $
         withFunctions $ \_ ws -> do
           edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double")
@@ -555,7 +562,7 @@ sessionTests =
         pure (tokens, names, hovered, sortOn id renamedFiles, details)
       hClose clientOut
       assertBool "tokens" (tokens > 10)
-      names @?= ["Golem.Inline", "Golem.Block", "Golem.File", "fn/lib.emet", "taxIncluded", "rule", "total", "tidy"]
+      names @?= ["Golem.Inline", "Golem.Block", "Golem.File", "fn/lib.emet", "taxIncluded", "rule", "total", "tidy", "pages"]
       details @?= [("total", Just (L.InL "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"))]
       hovered @?= Just "n :: Nat"
       renamedFiles @?= ["a.gm", "fn/book.emet"]

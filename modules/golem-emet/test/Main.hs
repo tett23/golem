@@ -1,5 +1,6 @@
 module Main (main) where
 
+import BookSpec (bookTests)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import ExportSpec (exportTests)
@@ -102,6 +103,7 @@ tests =
       requirementTests,
       spanTests,
       spreadTests,
+      bookTests,
       inheritTests,
       hostTests,
       bundledErrorTests,

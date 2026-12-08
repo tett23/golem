@@ -197,7 +197,7 @@ module.exports = grammar({
     export: $ => seq(
       'pub',
       optional(seq(
-        field('kind', choice('inline', 'block', 'filter', 'fn')),
+        field('kind', choice('inline', 'block', 'filter', 'book', 'fn')),
         optional(field('name', $.string)),
       )),
     ),

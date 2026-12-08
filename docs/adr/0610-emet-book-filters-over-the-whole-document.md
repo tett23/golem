@@ -1,6 +1,6 @@
 # ADR 0610: 文書の全体を書き換える Emet の本のフィルタ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

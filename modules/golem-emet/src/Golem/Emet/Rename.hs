@@ -109,6 +109,7 @@ reservedWords =
     "inline",
     "block",
     "filter",
+    "book",
     "fn",
     "data",
     "type",

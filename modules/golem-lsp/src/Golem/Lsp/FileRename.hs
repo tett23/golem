@@ -303,6 +303,8 @@ manifestPaths chapters top =
     <> maybe [] (\functions -> maybe [] (maybe [] textValues . lookupValue "file") (asTable =<< lookupValue "requires" functions)) (asTable =<< lookupValue "functions" top)
     <> maybe [] pluginPaths (asTable =<< lookupValue "plugins" top)
     <> maybe [] filterPaths (lookupValue "filters" top)
+    -- the .emet of [[book-filters]], which has no files (root ADR 0610)
+    <> maybe [] filterPaths (lookupValue "book-filters" top)
   where
     chapterEntries (Text' pos path) = [(pos, path)]
     chapterEntries (List' _ items) = concatMap chapterEntries items

@@ -2,9 +2,8 @@
 
 module Main (main) where
 
+import BookFiltersSpec (bookFiltersTests)
 import CallsSpec (callsTests)
-import SugarCallSpec (sugarCallTests)
-import SugarFiltersSpec (sugarFiltersTests)
 import CliSpec
 import DiagnosticSitesSpec
 import DiagnosticsSpec
@@ -16,6 +15,8 @@ import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneDriverSpec (halftoneDriverTests)
 import ImportGraphSpec (importGraphTests)
+import SugarCallSpec (sugarCallTests)
+import SugarFiltersSpec (sugarFiltersTests)
 #ifdef GOLEM_PLUGINS
 import NewPlanSpec (newPlanTests)
 #endif
@@ -53,6 +54,7 @@ tests =
         evalDiagnosticTests,
         functionsTests,
         callsTests,
+        bookFiltersTests,
         sourcePositionTests,
         sugarFiltersTests,
         sugarCallTests,

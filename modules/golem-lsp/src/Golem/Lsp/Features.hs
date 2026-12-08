@@ -1180,7 +1180,8 @@ emetEdits ws manifest prog rename new = do
                 -- the aliases and the references by them stay (root ADR 0458)
                 Just l <- map (nameIn old) (filter (`notElem` byAlias) (callsIn prog ws e))
               ]
-                <> [l | kind == KindFilter, l <- filterNames manifest p old]
+                <> [l | kind == KindFilter, l <- filterNames "[[filters]]" manifest p old]
+                <> [l | kind == KindBook, l <- filterNames "[[book-filters]]" manifest p old]
         _ -> []
   pure ([(Location p s e, new) | (p, s, e) <- R.rnEdits r] <> [(l, new) | l <- gmEdits])
   where
@@ -1229,22 +1230,22 @@ emetUnusedPatternEdits prog path start end =
 emetTextOf :: Workspace -> FilePath -> Maybe Text
 emetTextOf ws p = emetText ws p <|> (lastProgramOf ws >>= \prog -> (\(_, t, _) -> t) <$> Map.lookup p (programModules prog))
 
-{- | The values of filter of the tables of [[filters]] of manifest.toml
-whose function is a path and whose filter is a name: the ranges of the
-names in their strings.
+{- | The values of filter of the tables of [[filters]], or of
+[[book-filters]] (root ADR 0610), of manifest.toml whose function is a
+path and whose filter is a name: the ranges of the names in their strings.
 -}
-filterNames :: Maybe Text -> FilePath -> Text -> [Location]
-filterNames manifest path old = maybe [] scan manifest
+filterNames :: Text -> Maybe Text -> FilePath -> Text -> [Location]
+filterNames header manifest path old = maybe [] scan manifest
   where
     scan txt =
       let ls = T.splitOn "\n" txt
           offsets = scanl (\o l -> o + BS.length (TE.encodeUtf8 l) + 1) 0 ls
        in tables False [] (zip offsets ls)
-    -- each table of [[filters]]: its keys and their strings with their ranges
+    -- each table of the header: its keys and their strings with their ranges
     tables inFilters acc = \case
       [] -> close inFilters acc
       (o, l) : rest
-        | "[" `T.isPrefixOf` T.strip l -> close inFilters acc <> tables (T.strip l == "[[filters]]") [] rest
+        | "[" `T.isPrefixOf` T.strip l -> close inFilters acc <> tables (T.strip l == header) [] rest
         | inFilters, Just kv <- keyValue o l -> tables inFilters (kv : acc) rest
         | otherwise -> tables inFilters acc rest
     close inFilters acc =

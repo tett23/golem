@@ -3,6 +3,7 @@ module Main (main) where
 import Bibliography0475RoundtripSpec qualified
 import BibliographyRequirementsSpec qualified
 import BibliographyStyleSpec qualified
+import BookFiltersSpec qualified
 import ColophonSpec qualified
 import Control.Exception (evaluate)
 import Control.Monad (forM_, void)
@@ -1087,6 +1088,7 @@ tests =
       HyphenationExceptionsSpec.tests,
       NaturalKeySpec.tests,
       FunctionsSpec.tests,
+      BookFiltersSpec.tests,
       FilesSpec.tests,
       testCase "root ADR 0468 I1, I2: headings can name an existing paragraph style" $ do
         case parseStyle (FileId 0) "[headings.1]\nparagraph-style = \"body\"\n" of

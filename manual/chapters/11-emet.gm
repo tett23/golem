@@ -495,7 +495,7 @@ Golem のライブラリには、ほかにブロックの [code: Golem.Block]、
 一つ目は「[authors.authors 泉鏡花]」に、二つ目は「[authors.authors 山田 佐藤 鈴木 高橋]」になります。
 原稿の式と違い、コマンドの引数の語は [code: "] で囲まなくても文字列として渡ります。
 
-関数の種類には、ほかに、行頭の [code: @] で呼ぶブロックコマンドの [code: pub block] と、原稿のファイルの全体を書き換えるフィルタの [code: pub filter] があります。
+関数の種類には、ほかに、行頭の [code: @] で呼ぶブロックコマンドの [code: pub block]、原稿のファイルの全体を書き換えるフィルタの [code: pub filter]、本のすべての章をまとめて書き換える本のフィルタの [code: pub book] があります。
 
 図版を組み立てるブロックコマンドは [code: Layout.Drawing] を返せます。
 [code: Layout] の名前を使うファイルには、[code: import Golem.Layout] を書きます。

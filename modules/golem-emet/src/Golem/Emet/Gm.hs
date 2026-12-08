@@ -12,12 +12,14 @@ module Golem.Emet.Gm
   ( functionNamespaces,
     separatorFunction,
     filterOf,
+    bookFilterOf,
     filterFuel,
     withinSpread,
   )
 where
 
 import Control.Monad (guard, (>=>))
+import Data.Either (partitionEithers)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -336,6 +338,69 @@ filterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExp
                     [] -> Right (doc', warnings, commands)
                     errs -> Left [invalid at e why | (at, why) <- errs]
   [] -> Nothing
+
+{- | The book filter of a name of a module of the program (root ADR 0610):
+given the place of the value of @filter@ of its item of [[book-filters]]
+(the declaration without it), the bytes of the files of the chapters
+together and the document of each chapter after S0, the document of each
+chapter it returns, with the warnings of the builtins it called. Its limit
+of steps is that of a filter over the bytes of the whole book. A value of
+an expanded size over the limit is E04103 (root ADR 0612); a list of
+another length than the chapters is E06120, at the value of @filter@. Each
+element is the document of the file of the chapter of its place, read
+back and checked as the output of a filter is ('filterOf'), and a path it
+declares is E06104 too, as are the paths of the number form the table of
+the shapes of that file does not have; each error is at its node.
+-}
+bookFilterOf :: Handlers -> Program -> FilePath -> Text -> Maybe (Maybe SrcSpan -> Int -> [Document] -> Either [Diagnostic] ([Document], [Diagnostic]))
+bookFilterOf hs p path name = case [e | e <- Map.findWithDefault [] path (programExports p), exKind e == KindBook, exName e == name] of
+  e : _ -> Just $ \site bytes docs ->
+    let declared = declarationOf p (exPath e) (exFunction e)
+        limit = filterFuel bytes
+        caller = fromMaybe (fromMaybe (mkSpan (FileId 0) 0 0) declared) site
+        top = case docs of
+          d : _ -> mkSpan (docFile d) 0 0
+          [] -> caller
+        (args, carried) = runEnc (traverse (encodeBlocks . docBlocks) docs)
+        hs' = (withNodes carried hs) {handleCaller = Just caller}
+        -- a book filter cannot have the requirement command (E05110), so it calls no command
+        noCommands = Calls () (\_ _ _ _ st -> (RList [], [], 0, st))
+        (result, _, warnings, ()) = callFunctionFiltered limit hs' p top path (exFunction e) [RList args] noCommands
+        figures = [b | d <- docs, b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks d)]
+        count n = T.pack (show n)
+        miscounted m =
+          let d = diagnostic "E06120" Error caller ("本のフィルタが返した一覧の要素の数（" <> count m <> "）が、章のファイルの数（" <> count (length docs) <> "）と違います: " <> exName e)
+           in d {diagRelated = [(sp, "pub book の宣言") | Just sp <- [declared]]}
+        element doc x =
+          let fileTop = mkSpan (docFile doc) 0 0
+           in case decodeFilterBlocks carried fileTop caller x of
+                Left why -> Left [invalid fileTop e why]
+                Right out0 ->
+                  let doc' = settleMade (Document (docFile doc) out0)
+                      out = allBlocks (docBlocks doc')
+                      known = pathNumbers (docBlocks doc)
+                      numbers = [(bsp, n) | Block bsp _ _ (PathBlock (PathNumber n)) <- out]
+                   in case [(bsp, "本のフィルタが作った図版です") | b@(Block bsp _ _ (FigureBlock _)) <- out, b `notElem` figures]
+                        <> validateDocument (const (Just maxBound)) (carriedDeferred carried) doc'
+                        <> [(bsp, "本のフィルタはパスを宣言できません") | Block bsp _ _ (PathBlock ref) <- out, declaresPath ref]
+                        <> [(bsp, "原稿の形の表にないパスの番号です: " <> count n) | (bsp, n) <- numbers, n `notElem` known]
+                        <> [(bsp, "同じ番号のパスが二つあります: " <> count n) | (i, (bsp, n)) <- zip [0 :: Int ..] numbers, n `elem` map snd (take i numbers)] of
+                        [] -> Right doc'
+                        errs -> Left [invalid at e why | (at, why) <- errs]
+     in case result of
+          Left d -> Left [d]
+          Right r | Just d <- oversized p e limit caller r -> Left [d]
+          Right (RList xs)
+            | length xs /= length docs -> Left [miscounted (length xs)]
+            | otherwise -> case partitionEithers (zipWith element docs xs) of
+                ([], docs') -> Right (docs', warnings)
+                (errs, _) -> Left (concat errs)
+          Right _ -> Left [invalid top e "本のフィルタの戻り値が一覧ではありません"]
+  [] -> Nothing
+  where
+    declaresPath = \case
+      PathNumber _ -> False
+      _ -> True
 
 -- | The handlers with the spans of the nodes that came in, for @spanOf@ (root ADR 0609).
 withNodes :: Carried -> Handlers -> Handlers

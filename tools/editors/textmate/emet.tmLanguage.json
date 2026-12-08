@@ -47,7 +47,7 @@
       }
     },
     "keyword": {
-      "match": "\\b(?:pub|inline|block|filter|fn|data|type|import|where|case|of|otherwise)\\b",
+      "match": "\\b(?:pub|inline|block|filter|book|fn|data|type|import|where|case|of|otherwise)\\b",
       "name": "keyword.control.emet"
     },
     "literal": {
@@ -71,7 +71,7 @@
       "name": "keyword.operator.emet"
     },
     "signature": {
-      "begin": "^(\\s*)(?:(pub)\\s+(?:(inline|block|filter|fn)\\s+(?:(\"(?:[^\"\\\\]|\\\\(?:[\"'\\\\nt]|u\\{[0-9A-Fa-f]+\\}))*\")\\s+)?)?)?([a-z_][A-Za-z0-9_]*)\\s*(::)",
+      "begin": "^(\\s*)(?:(pub)\\s+(?:(inline|block|filter|book|fn)\\s+(?:(\"(?:[^\"\\\\]|\\\\(?:[\"'\\\\nt]|u\\{[0-9A-Fa-f]+\\}))*\")\\s+)?)?)?([a-z_][A-Za-z0-9_]*)\\s*(::)",
       "beginCaptures": {
         "2": {
           "name": "keyword.control.emet"
