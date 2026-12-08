@@ -6,6 +6,8 @@
 -- generator written with %, * and +, so that the same seed gives the
 -- same shapes.
 
+import Golem.Block
+
 -- The figure of the shapes of a page, its SVG in a data: source.
 pub block page :: Nat -> Nat -> Nat -> Blocks
 page seed n count = [Block.FigureBlock (Block.Figure (source seed n count) Nothing ("乱数の図形 " ++ String.fromNat n) Nothing Nothing [] Nothing False True)]

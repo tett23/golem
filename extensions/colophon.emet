@@ -2,6 +2,8 @@
 -- 原稿では `@import functions/colophon.emet * as colophon` で取り込む。
 -- functions/numbers.emet と functions/dates.emet を使う。
 
+import Golem.Inline
+import Golem.Block
 import "functions/numbers.emet"
 import "functions/dates.emet"
 

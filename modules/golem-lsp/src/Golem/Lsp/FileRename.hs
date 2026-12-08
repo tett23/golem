@@ -17,7 +17,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Normalize (NormalizationMode (NFC), normalize)
 import Golem.Emet (parseModule)
-import Golem.Emet.Syntax (Decl (DImport), Loc (..), Module (..))
+import Golem.Emet.Syntax (Decl (DImport), ImportTarget (ImportPath), Loc (..), Module (..))
 import Golem.Emet.Syntax qualified as E
 import Golem.Parser (parseAst)
 import Golem.Parser.AST qualified as A
@@ -142,7 +142,7 @@ planImportsWith strict rewrite source = do
     literal (A.StringLit path) = Just path
     literal _ = Nothing
 
--- | Emet's parsed import declarations carry the path literal's byte range.
+-- | Emet's parsed import declarations carry the path literal's byte range; @import Golem.X@ names no file (root ADR 0616).
 planEmetImports :: [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
 planEmetImports = runRename (planEmetWith False)
 
@@ -153,7 +153,7 @@ planEmetWith :: Bool -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
 planEmetWith strict rewrite source = do
   let bytes = TE.encodeUtf8 source
   imports <- case parseModule (FileId 0) source of
-    Right (Module decls) -> pure ([(path, locStart loc, locEnd loc) | DImport _ path loc <- decls] <> concatMap (declSites bytes) decls)
+    Right (Module decls) -> pure ([(path, locStart loc, locEnd loc) | DImport _ (ImportPath path) loc <- decls] <> concatMap (declSites bytes) decls)
     Left diagnostics -> when strict (checkDiagnostics diagnostics) >> pure []
 
   concat

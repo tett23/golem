@@ -1,3 +1,5 @@
+import Golem.Layout
+
 -- Figures start in a 600 by 690 coordinate space. The outer scale fits
 -- the drawing, its strokes, and its local gradient geometry to 172 mm.
 pub plate :: String -> List Layout.Item -> Layout.Drawing

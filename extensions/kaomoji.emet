@@ -1,3 +1,5 @@
+import Golem.Inline
+
 -- 顔文字を崩さずに組むインライン命令（root ADR 0602）。
 -- 原稿では `@import functions/kaomoji.emet { kaomoji }` で取り込む。
 -- 本文を一塊のインライン（Inline.Unit）にして返す。塊の中では行を分けず、

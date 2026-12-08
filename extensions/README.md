@@ -228,6 +228,9 @@ files = ["chapters/01.gm"]
 引数の種類（位置引数、可変長引数 `Varargs`、キーワード引数、散文スロット、本体）は、シグネチャの型から決まる。
 
 ```haskell
+import Golem.Inline
+import Golem.Block
+
 -- 散文スロットの中身を【】で囲む
 pub inline boxed :: Inlines -> Inlines
 boxed xs = Inline.text "【" ++ xs ++ Inline.text "】"
@@ -239,6 +242,9 @@ checklist items = Block.bullets (List.map item items)
 item :: String -> Blocks
 item s = Block.paragraph (Inline.text ("□ " ++ s))
 ```
+
+`Inline`、`Block`、`Inlines`、`Blocks` のような Golem に固有の名前は、Golem のライブラリにあり、ファイルの頭の `import Golem.Inline` のような行で取り込んだときにだけ使える（[root ADR 0616](../docs/adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+取り込まずに使うと E02110 になる。
 
 詳しい書き方は、使い手のマニュアルの第 11 章「Emet 入門」と付録 J「関数を書く言語 Emet」にある。
 言語の規則は、[docs/golem-emet/specifications.md](../docs/golem-emet/specifications.md) にある。

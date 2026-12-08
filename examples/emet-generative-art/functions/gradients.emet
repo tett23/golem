@@ -1,4 +1,5 @@
 -- Each plate uses one named gradient in its design coordinate space.
+import Golem.Layout
 import "functions/shape.emet"
 import "functions/experiments.emet"
 

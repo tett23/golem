@@ -11,6 +11,11 @@ are given as their own (docs/adr/0161): @List.map :: (a -> e b) -> List a
 its argument, a string literal: the checker gives it the type
 @<file "path"> String@, and the evaluator calls the handler of the
 driver for it.
+
+@Inline@, @Block@, @Layout@ and @File@ are the Golem library: a file
+sees them only when it imports them (@import Golem.Inline@, root ADR
+0616). The built-in sources see one another without import; the bundled
+commands import what they use.
 -}
 module Golem.Emet.Builtins
   ( builtinSources,
@@ -53,7 +58,9 @@ Only the bundled compiler loads this module.
 bundledHostSource :: Text
 bundledHostSource =
   T.unlines
-    [ "pub data ImportSite = ImportSite",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "pub data ImportSite = ImportSite",
       "pub data ImportExports = ImportExports",
       "pub data ImportLookup = Found ImportExports | Missing ImportExports | Unreadable ImportExports",
       "pub data TableSource = TableSource",
@@ -84,7 +91,9 @@ bundledHostSource =
 bundledCommandsSource :: Text
 bundledCommandsSource =
   T.unlines
-    [ "collectImport :: Host.ImportSite -> <importDeclaration> Blocks",
+    [ "import Golem.Inline",
+      "import Golem.Block",
+      "collectImport :: Host.ImportSite -> <importDeclaration> Blocks",
       "collectImport site = Host.declareImport site",
       "",
       "bindImport :: Host.ImportSite -> <importBinding> Blocks",

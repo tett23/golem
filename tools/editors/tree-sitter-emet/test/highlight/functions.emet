@@ -1,3 +1,8 @@
+import Golem.Inline
+-- <- @keyword
+--     ^ @module
+--           ^ @module
+
 pub inline "tax-included" taxIncluded :: Nat -> (tax :: Bool = True) -> Inlines
 -- <- @keyword
 --  ^ @keyword

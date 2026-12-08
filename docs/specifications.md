@@ -9890,7 +9890,7 @@ G05001 の改行の前後の文字は、言語の仕様が無視する行末と�
 `.emet` の lint の規則は次の三つで、どれもエラーである（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
 
 - 使われていない、`pub` のない最上位の関数、データ型、型の別名（E07100）。自分自身からの参照は数えない。`pub` の付いた関数は、どこからも使われていなくても対象にしない。書きかけの関数を先に公開しておく書き方を妨げないためである。
-- 公開された名前を一つも使わない `.emet` の `import`（E07101）。
+- 公開された名前を一つも使わない `.emet` の `import`（E07101）。そのモジュールの修飾名と別名を一つも書かない `import Golem.X` も同じである（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 - 使われていないパターンの変数（E07102）。`_` で始まる名前は、使わないことを示すので対象にしない。
 
 `golem lint` と LSP は、これらの規則をプロジェクトの使う `.emet`（`.gm` の `@import` と `[[filters]]` からたどれるもの）に当てる。
@@ -10191,6 +10191,7 @@ H が `n` を別名を付けて並べたとき（`{ price as cost }`）は、F �
 LSP は、ファイルとフォルダの改名前にクライアントが送る `workspace/willRenameFiles` に応じ、参照を指す値だけの編集を操作前の URI に対する `WorkspaceEdit.documentChanges` で返す（[docs/adr/0338](adr/0338-update-references-on-file-and-folder-renames.md)）。
 編集がなければ `null` を返し、LSP はディスクを変更しない。
 原稿の import、画像、表、コードのファイル引数、Emet のファイル引数、manifest の章とファイル欄、書体のパスを対象にする。
+`.emet` の `import Golem.Inline` はファイルを指さないので、書き換えない（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列とワークスペースの Markdown シートの Wiki リンクも対象にする。
 クライアントから `workspace/didRenameFiles` が届いた後は、旧パスの索引を捨ててプロジェクトを読み直す。
 
@@ -11554,6 +11555,11 @@ EOF では、完成した最終行を、末尾の LF の有無によらず一度
 引数を持つコンストラクタは `(Just 2)` のように括弧で囲み、関数の値は `<function>` と書く。
 入力の長さと表示の長さに、REPL だけの上限はない。
 
+REPL は、Golem のライブラリのモジュールをすべて取り込んだ状態で始める（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+式と、REPL で書いた宣言では、取り込みの行なしで `Inline.text` や `Inlines` を書ける。
+REPL で `import Golem.Inline` を書いても誤りにならない。
+REPL で `import "lib.emet"` したファイルの中は、ほかのファイルと同じく取り込みが要る。
+
 式に許す要求の集合は空である。
 たとえば `File.read "secret.txt"` は E05101 となり、ファイルを開かない。
 手数の上限は評価器の `stepLimit`（1 億手）、末尾でない呼び出しの深さの上限は `depthLimit`（1 万）で、超えるとそれぞれ E04100 と E04101 になる。
@@ -11583,6 +11589,8 @@ Emet の言語としての性質は次のとおりである。
 - 評価は正格だが、`where` の束縛は使ったときに一度だけ評価する。末尾呼び出しは深さを増やさない。これは最適化ではなく言語の約束である。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
+- 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
+- 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めの取り込みは二度めの行に一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 - 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics.md](diagnostics.md)）。
 
 ### 関数の要求
@@ -11915,7 +11923,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 そのほかに LSP は、`.emet` について次の機能を持つ。
 
 - diagnostics：読み込み、型の検査、宣言の誤り（E06100 から E06106）、lint（E07100 から E07102）を `.emet` の位置に出す。
-- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、組み込みのモジュールの名前、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
+- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
@@ -11939,7 +11947,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 | 型の名前（シグネチャ、`data`、`type` の中の大文字の名前） | `type`（宣言する名前は修飾子 `declaration`） |
 | 型の変数、要求の変数 | `typeParameter` |
 | コンストラクタ（式とパターンの中の大文字の名前） | `enumMember`（`data` で宣言する名前は修飾子 `declaration`） |
-| 名前の前の組み込みのモジュールの名前と `.`（`List.`、`Inline.`） | `namespace` |
+| 名前の前の組み込みのモジュールの名前と `.`（`List.`、`Inline.`）、`import Golem.Inline` のモジュールの名前（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)） | `namespace` |
 | 文字列、文字（`import` のパス、`pub inline` などの文字列の名前、要求のパスを含む） | `string` |
 | 数 | `number` |
 | 演算子、`=`、`->`、`::`、ガードと `data` の `\|`、三項演算子の `?` と `:` | `operator` |
@@ -11956,7 +11964,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 | 関数（シグネチャと等式） | `Function` | `where` の束縛（引数を取るか、シグネチャが矢印の型なら `Function`、ほかは `Variable`） |
 | データ型 | `Enum`（コンストラクタが二つ以上）、`Struct`（コンストラクタが一つ） | コンストラクタ（`EnumMember`）。レコードのコンストラクタは、その欄（`Field`）を子に持つ |
 | 型の別名 | `TypeParameter` | なし |
-| `import` | `Module`（名前はパス） | なし |
+| `import` | `Module`（名前はパスか、`import Golem.Inline` のモジュールの名前） | なし |
 
 記号の詳細（`detail`）は、シグネチャの型の文字列とする。
 `pub` の後ろに種類の語がある関数は、その前に種類の語と文字列の名前を付ける（`pub inline "tax-included" :: Nat -> Inlines`、`pub fn :: List Nat -> Nat`）。

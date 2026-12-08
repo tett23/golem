@@ -93,14 +93,36 @@
           "value": "import"
         },
         {
-          "type": "FIELD",
-          "name": "path",
-          "content": {
-            "type": "SYMBOL",
-            "name": "string"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "path",
+              "content": {
+                "type": "SYMBOL",
+                "name": "string"
+              }
+            },
+            {
+              "type": "FIELD",
+              "name": "module",
+              "content": {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_module_name"
+                },
+                "named": true,
+                "value": "module"
+              }
+            }
+          ]
         }
       ]
+    },
+    "_module_name": {
+      "type": "PATTERN",
+      "value": "[A-Z][A-Za-z0-9_]*(\\.[A-Z][A-Za-z0-9_]*)*"
     },
     "data": {
       "type": "SEQ",

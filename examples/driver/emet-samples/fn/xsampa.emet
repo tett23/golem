@@ -1,5 +1,6 @@
 -- X-SAMPA to Unicode IPA. See Wells's published inventory.
 -- https://www.phon.ucl.ac.uk/home/sampa/ipasam-x.pdf
+import Golem.Inline
 import "fn/lib.emet"
 
 pub fn convert :: String -> String

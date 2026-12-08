@@ -1,6 +1,9 @@
 -- Blocks: boxes, a glossary, a price table and a checklist.
 -- In .gm: `@import fn/blocks.emet * as b`.
 
+import Golem.Inline
+import Golem.Block
+import Golem.File
 import "fn/lib.emet"
 import "fn/numbers.emet"
 

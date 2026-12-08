@@ -1,3 +1,5 @@
+import Golem.Inline
+
 -- くの字点の二字を返すインライン命令（root ADR 0604）。
 -- 原稿では `@import functions/kunoji.emet { kunoji }` で取り込む。
 -- くの字点は、縦組みで繰り返しを表す二字の記号で、キーボードからは

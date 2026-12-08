@@ -7,6 +7,7 @@
 -- 残し、一つごとに警告（G02348）を出す。
 -- >>> [emoji: 完成しました :tada:]
 -- 完成しました 🎉
+import Golem.Inline
 import "functions/emoji-names.emet"
 
 pub inline emoji :: Inlines -> Inlines

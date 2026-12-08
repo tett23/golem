@@ -1,6 +1,9 @@
 -- Filters: they rewrite whole files, listed in `[[filters]]` of
 -- manifest.toml with `function = "fn/filters.emet"`.
 
+import Golem.Inline
+import Golem.Block
+import Golem.File
 import "fn/lib.emet"
 
 -- 18. Ruby on the first occurrence of each word of data/words.tsv (word,
