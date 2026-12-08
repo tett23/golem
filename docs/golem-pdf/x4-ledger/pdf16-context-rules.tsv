@@ -48,9 +48,9 @@ PDF16-EXT-05	PDF 4.3.4 表4.8	ファイルの規則	いいえ	ExtGState の BG2 
 PDF16-EXT-06	PDF 4.3.4 表4.8	読み手の義務	いいえ	ExtGState に BG と BG2 の両方がある。	有効な黒版生成の条件には BG2 を使う。	BG を優先して評価する。	未実装	対象外	-	Kind=interpretation
 PDF16-EXT-07	PDF 4.3.4 表4.8	ファイルの規則	いいえ	ExtGState の UCR2 が名前である。	名前は Default である。	UCR2 に Identity を指定する。	未実装	確定	-	Kind=file
 PDF16-EXT-08	PDF 4.3.4 表4.8	読み手の義務	いいえ	ExtGState に UCR と UCR2 の両方がある。	有効な下色除去の条件には UCR2 を使う。	UCR を優先して評価する。	未実装	対象外	-	Kind=interpretation
-PDF16-EXT-09	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState を検査する。	TR キーがない。	値が Identity の TR キーを指定する。	未実装	確定	-	Kind=file
-PDF16-EXT-10	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState を検査する。	HTP キーがない。	値が null の HTP キーを物理的に記録する。	未実装	確定	-	Kind=file
-PDF16-EXT-11	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState に TR2 がある。	名前は Default である。	TR2 に Identity を指定する。	未実装	確定	-	Kind=file
+PDF16-EXT-09	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState を検査する。	TR キーがない。	値が Identity の TR キーを指定する。	extended-graphics-state	確定	-	Kind=file
+PDF16-EXT-10	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState を検査する。	HTP キーがない。	値が null の HTP キーを物理的に記録する。	extended-graphics-state	確定	-	Kind=file
+PDF16-EXT-11	PDF 4.3.4 表4.8、ISO 6.13	ファイルの規則	いいえ	ExtGState に TR2 がある。	名前は Default である。	TR2 に Identity を指定する。	graphics-transfer	確定	-	Kind=file
 PDF16-IMG-01	PDF 4.8.4 表4.39	ファイルの規則	いいえ	通常の画像 XObject が JPXDecode を使わない。	ColorSpace があり、Pattern ではない。	FlateDecode の通常画像で ColorSpace を省略する。	未実装	確定	-	Kind=file
 PDF16-IMG-02	PDF 4.8.4 表4.39	読み手の義務	いいえ	画像 XObject が JPXDecode を使い、PDF 側で ColorSpace を指定する。	PDF の有効な色空間を使い、色チャンネル数との整合を検査する。	JPX 内の別の色空間を優先する。	未実装	対象外	-	Kind=interpretation
 PDF16-IMG-03	PDF 4.8.4 表4.39	ファイルの規則	いいえ	通常の画像 XObject が JPXDecode を使わない。	BitsPerComponent は 1、2、4、8、16 のいずれかである。	通常画像で 12 と指定する。	未実装	確定	-	Kind=file
@@ -66,7 +66,7 @@ PDF16-IMG-12	PDF 4.8.4 表4.39	ファイルの規則	いいえ	JPXDecode の画�
 PDF16-IMG-13	PDF 4.8.4 表4.39	ファイルの規則	いいえ	画像が構造コンテンツ項目である。	StructParent に構造親ツリーの整数キーがある。	構造コンテンツ項目として使われる画像で StructParent がない。	未実装	確定	-	Kind=file
 PDF16-IMG-14	PDF 4.8.4 表4.39、ISO 6.7	ファイルの規則	いいえ	画像 XObject を検査する。	-	ImageMask=true の画像に OPI 項目を置く。	未実装	参照	X4-FILES-01	Kind=file；golem-pdf の判定の決定 D-086 により X4 の行を正とする
 PDF16-IMG-15	PDF 4.8.4 表4.39、ISO 6.27	ファイルの規則	いいえ	JPX でカラーチャンネルを数える。	色空間の成分数と一致する。マスク用チャンネルを色成分として数えない。	3 色と不透明度1チャンネルを4色として扱い、CMYK を指定する。	未実装	確定	-	Kind=file
-PDF16-PERMS-01	PDF 8.7.3 表8.103、ISO 6.15	ファイルの規則	いいえ	Perms 辞書がある。	キーは UR と UR3 だけである。	DocMDP を追加する。	未実装	確定	-	Kind=file
+PDF16-PERMS-01	PDF 8.7.3 表8.103、ISO 6.15	ファイルの規則	いいえ	Perms 辞書がある。	キーは UR と UR3 だけである。	DocMDP を追加する。	access-control	確定	-	Kind=file
 PDF16-PERMS-02	PDF 8.7.3 表8.103	ファイルの規則	いいえ	Perms に UR がある。	UR の署名辞書に UR 変換方式の参照を記録する。	UR の署名が DocMDP 変換しか持たない。	未実装	確定	-	Kind=file
 PDF16-PERMS-03	PDF 8.7.3 表8.103	ファイルの規則	いいえ	Perms に UR がある。	UR の署名辞書に ByteRange がない。	UR に ByteRange を追加する。	未実装	確定	-	Kind=file
 PDF16-PERMS-04	PDF 8.7.3 表8.103	ファイルの規則	いいえ	Perms に UR3 がある。	UR3 の署名辞書に ByteRange がある。	UR3 で ByteRange を省略する。	未実装	確定	-	Kind=file
@@ -118,7 +118,7 @@ PDF16-FONT-17	PDF 5.5.5、ISO 6.5.4	ファイルの規則	いいえ	非シンボ
 PDF16-FONT-18	PDF 5.5.5、ISO 6.5.4	ファイルの規則	いいえ	非シンボリックの TrueType で Encoding を辞書で指定する。	Differences キーがない。	MacRomanEncoding を基底にして Differences を追加する。	未実装	確定	-	Kind=file
 PDF16-FONT-19	PDF 5.5.5、ISO 6.5.4	ファイルの規則	いいえ	シンボリックの TrueType を検査する。	Encoding キーがない。	Encoding に WinAnsiEncoding を指定する。	未実装	確定	-	Kind=file
 PDF16-FONT-20	PDF 5.5.5、ISO 6.5.4	ファイルの規則	いいえ	シンボリックの TrueType の cmap を検査する。	cmap がちょうど一つのエンコーディングを定義する。	異なる二つのエンコーディングを定義する。	未実装	確定	-	Kind=file
-PDF16-NAME-01	PDF 3.2.4、ISO 6.6	ファイルの規則	はい	フォント名または色材名を検査する。	名前エスケープを展開したバイト列が RFC 3629 の UTF-8 に適合する。	UTF-8 の最短でない形式で ASCII 文字を表す。	未実装	確定	-	Kind=file
+PDF16-NAME-01	PDF 3.2.4、ISO 6.6	ファイルの規則	はい	フォント名または色材名を検査する。	名前エスケープを展開したバイト列が RFC 3629 の UTF-8 に適合する。	UTF-8 の最短でない形式で ASCII 文字を表す。	colorant-name-encoding,font-name-encoding	確定	-	Kind=file
 PDF16-NAME-02	PDF 3.2.4、ISO 6.6	ファイルの規則	いいえ	フォント名または色材名のバイト値が33から126の範囲外である。	各該当バイトを # と二桁の16進数で表す。	範囲外の UTF-8 バイトを名前に直接置く。	未実装	確定	-	Kind=file
 PDF16-INFO-01	ISO 6.10.2 表3	ファイルの規則	いいえ	Info に Author がある。	対応する XMP の dc:creator が一要素の順序付き配列である。	同じ著者名を二要素に分ける。	未実装	確定	-	Kind=file
 PDF16-INFO-02	ISO 6.10.2 表3	ファイルの規則	いいえ	Info と XMP の対応するテキストフィールドを比較する。	指定されたテキスト値のコードポイント列が一致する。	異なるコードポイントを正規化や大文字小文字の変換で一致扱いする。	未実装	確定	-	Kind=file
