@@ -62,6 +62,13 @@ Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検�
 プリフライトは書き出す前の PDF のオブジェクトを検査し、CI は書き出した PDF の構造を qpdf で確かめ、同じ規則で検査する（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
 入稿前の最終確認は商用のプリフライトで行う。
 
+golem-pdf は、プリフライトとは別に、完成した PDF のバイト列をファイルの要件のすべてに照らす検査器を持つ（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
+プリフライトは、Golem が書く PDF の回帰を組版の中で検査し、違反と未検査だけを報告する。
+一方、検査器は、ほかのアプリケーションが書いた PDF も対象にし、規則の台帳の規則ごとに適合、違反、非該当、判定不能のどれかを決め、不適合、判定不能、ファイルの要件に適合のどれかを結論にする。
+二つは同じ規則の実装を使い、プリフライトの未検査は検査器の判定不能に当たる。
+検査器は、台帳を ADR で固定するまでコマンドを持たない。
+規則の台帳と判定の仕方は、[golem-pdf の仕様](golem-pdf/specifications.md#pdfx-4-のファイルの要件の検査器) に記す。
+
 PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` の `[color]` に `intent`（ICC プロファイルのパス）があるときだけである（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 `intent` があるときは、次の三つを書く。
 
@@ -13362,6 +13369,8 @@ G09014 は、`Golem.Pdf.X4.verify` が組版後の PDF オブジェクトで見�
 違反と未検査には、対応する条項と、判定に使った PDF のオブジェクト番号やページ番号を示す。
 JSON は要件の名前を `requirement`、検査の識別子を `rule`、条項を `iso-clause`、判定を `verification`（`violation` または `unchecked`）に出す。
 位置があれば `pdf-object` と `pdf-pages` に出す。
+規則の台帳の識別子は `ledger-rule` に、未検査の理由（`実行が要る`、`鍵が要る`、`資源の上限を超えた`、`読めない`）は `unchecked-reason` に出す（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
+表示の語は「未検査」のままである。
 
 フォントの埋め込み違反は G09019 が報告する。
 そのため、`font-embedding` を `off` にすると、`pdf-x` を有効にしていても埋め込み違反を報告しない（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。

@@ -61,7 +61,13 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
 - **PDF/X-4 の判定の決定に合わせた出力（未実装）**：名前キーの CFF を CID キーの CFF に直し、PDF/X-4 の出力ではグリフの無い文字（G08100）を dev でもエラーにし、幅と縦組みの `W2`、`DW2` をフォントのちょうどの値で書く。有限の小数で書けない値は G08134、seac の部品の無い CFF は G08135 とする（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
-- **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、試料をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
+- **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、試料をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
+  - プリフライトの実装が無い規則は、判定不能（読めない）を返す。この規則に実装を足す。
+  - ファイルの規則ごとの、満たす試料、破る試料、非該当の試料の組（A2）。今は、実装がその規則のすべてを確かめる 21 の規則にだけある。
+  - InDesign と Acrobat の試料の結論を期待と比べるテスト（A4）は、実装のある規則だけを比べる。実装を足した規則も、期待と比べる。
+  - ICC の登録簿の写しを版と SHA-256 で固定し、出力インテントの登録を写しに照らす規則と、[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md) のコードの一覧が写しにあることのテスト。
+  - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
+  - 台帳を固定する golem-pdf の ADR（A3）。
 - **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
 
 ### 本の部品の拡張
