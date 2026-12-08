@@ -105,6 +105,7 @@ import Golem.Evaluate
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
+import Golem.Markdown (MarkdownConfig (..), renderMarkdown)
 import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
 import Golem.Numerals.Numbering (NoteNumbering (..))
@@ -273,7 +274,7 @@ projectDrawings book =
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
 0431), which is built only when it is chosen.
 -}
-data Target = TargetHtml | TargetEpub | TargetText | TargetPdf | TargetPdfScreen
+data Target = TargetHtml | TargetEpub | TargetText | TargetMarkdown | TargetPdf | TargetPdfScreen
   deriving stock (Eq, Ord, Show)
 
 -- | Every target built without --target, in the order they are written (golem-cli ADR 0002); not the PDF for the screen (root ADR 0431).
@@ -341,7 +342,7 @@ epubConfig md isbn vertical =
 targetsOf :: Manifest -> [Target]
 targetsOf m =
   let t = manifestTargets m
-   in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetPdf | isJust (tgPdf t)]
+   in [TargetHtml | tgHtml t] <> [TargetEpub | isJust (tgEpub t)] <> [TargetText | not (null (tgText t))] <> [TargetMarkdown | tgMarkdown t] <> [TargetPdf | isJust (tgPdf t)]
 
 #if !defined(wasm32_HOST_ARCH)
 foreign import ccall safe "golem_lock_directory" lockDirectory :: CInt -> IO CInt
@@ -395,7 +396,7 @@ build opts = withOutputLock (optRoot opts) $ do
         wasWritten = any ((== dir) . takeDirectory) (brWritten result)
         selectedPdf = isPdfTarget t && t `elem` fromMaybe [TargetPdf] selectedTargets
         cleanPdf = selectedPdf && optProfile opts == Prod && hasErrors (brDiagnostics result)
-        cleanEmbedding = t /= TargetText && staleEmbedding
+        cleanEmbedding = t `notElem` [TargetText, TargetMarkdown] && staleEmbedding
     when (not keepPrevious && not (optCheckOnly opts) && not wasWritten && (cleanPdf || cleanEmbedding)) $ do
       unsafe <- unsafeOutputDirs (optRoot opts) [t]
       when (null unsafe) (cleanDir dir)
@@ -476,6 +477,7 @@ targetName = \case
   TargetHtml -> "html"
   TargetEpub -> "epub"
   TargetText -> "text"
+  TargetMarkdown -> "markdown"
   TargetPdf -> "pdf"
   TargetPdfScreen -> "pdf-screen"
 
@@ -484,6 +486,7 @@ targetOutputDir = \case
   TargetHtml -> "build/html"
   TargetEpub -> "build/epub"
   TargetText -> "build/text"
+  TargetMarkdown -> "build/markdown"
   TargetPdf -> "build/pdf"
   TargetPdfScreen -> "build/pdf-screen"
 
@@ -522,7 +525,9 @@ buildCore approval inMemory opts0 = do
           finish = finishWith (manifestSilencedNotices (projectManifest project)) (manifestSilencedInfo (projectManifest project))
           reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
           early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
-          targets = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
+          requested = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
+          -- without --target, the Markdown too when the manifest declares it (root ADR 0606)
+          targets = if requested == allTargets then allTargets <> [TargetMarkdown | tgMarkdown (manifestTargets (projectManifest project))] else requested
           -- the crop marks are those of the PDF for print; the PDF for the screen has none (root ADR 0431)
           opts = if TargetPdf `elem` targets then opts0 else opts0 {optMarks = NoMarks}
           pdfAny = any isPdfTarget targets
@@ -589,7 +594,7 @@ buildCore approval inMemory opts0 = do
               [ unsupportedHide (T.pack (show t)) sp
               | not (isPdfTarget t),
                 -- The CLI check inspects all targets without requesting output.
-                not (optCheckOnly opts && targets == allTargets) || t `elem` targetsOf (projectManifest project),
+                not (optCheckOnly opts && requested == allTargets) || t `elem` targetsOf (projectManifest project),
                 book <- maybe [] pure (evBook e),
                 (sp, _) <- pageHides book
               ]
@@ -820,7 +825,7 @@ chapterNoteDiagnostics style targets infos book =
          (_ : ((sp, _, _) : _) : _) <- [filter (not . null) (map documentEndnotes ch)]
        ]
   where
-    gathered = any (`elem` targets) [TargetHtml, TargetEpub, TargetText] || (any isPdfTarget targets && stNotesPlacement style == PlaceChapterEnd)
+    gathered = any (`elem` targets) [TargetHtml, TargetEpub, TargetText, TargetMarkdown] || (any isPdfTarget targets && stNotesPlacement style == PlaceChapterEnd)
     pathOf f = maybe "" (T.pack . siPath) (Map.lookup f infos)
 
 {- | G03259 (docs/adr/0383): notes numbered per page, and a target without
@@ -830,7 +835,7 @@ book without them.
 -}
 pageNumberingDiagnostics :: Style -> [Target] -> Book -> [Diagnostic]
 pageNumberingDiagnostics style targets book
-  | stNotesNumbering style /= NumberPerPage || not (any (`elem` targets) [TargetHtml, TargetEpub, TargetText]) = []
+  | stNotesNumbering style /= NumberPerPage || not (any (`elem` targets) [TargetHtml, TargetEpub, TargetText, TargetMarkdown]) = []
   | otherwise =
       take 1 [pageNumberingAt sp | (_, _, sp) <- bookNoteSites book]
 
@@ -850,7 +855,7 @@ staticBookDiagnostics selected project style styleSource overrides
     declared = manifestTargets manifest
     pdf = any isPdfTarget targets
     pdfua = (TargetPdf `elem` targets && isJust (tgPdfUa declared)) || (TargetPdfScreen `elem` targets && isJust (join (tgPdfScreen declared)))
-    web = any (`elem` targets) [TargetHtml, TargetEpub, TargetText]
+    web = any (`elem` targets) [TargetHtml, TargetEpub, TargetText, TargetMarkdown]
     source fid = case Map.lookup fid (projectSources project) of
       Just sf | not (hasErrors (sfSyntaxDiagnostics sf)) -> Just (snd (fileHeader (A.fileBlocks (sfAst sf))))
       _ -> Nothing
@@ -1137,6 +1142,7 @@ targetFileDiagnostics fid declared style locals missing clashes target =
     TargetHtml -> siteFonts (tgHtmlFonts declared)
     TargetEpub -> siteFonts (tgEpubFonts declared)
     TargetText -> []
+    TargetMarkdown -> []
   where
     siteFonts = \case
       WebFontsEmbed ->
@@ -1230,6 +1236,7 @@ unsafeOutputDirs root targets = do
       TargetHtml -> "build/html"
       TargetEpub -> "build/epub"
       TargetText -> "build/text"
+      TargetMarkdown -> "build/markdown"
       TargetPdf -> "build/pdf"
       TargetPdfScreen -> "build/pdf-screen"
     unsafe rel = do
@@ -1252,14 +1259,20 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   (_, _, bib) <- loadBibliography (optFiles opts) (evProject e)
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
+      -- the Markdown has the figures and the images of HTML (root ADR 0606)
+      markdown = TargetMarkdown `elem` targets
       eFor t = e {evStyle = styleFor t}
   -- the pictures drawn with characters are figures of SVG images in HTML and EPUB (root ADR 0602)
-  drawnBook <- if null webTargets then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  drawnBook <- if null webTargets && not markdown then pure (Right book) else textArtWebBook (optFonts opts) (pdfInputOf opts e diagFid book bib)
   let (artBook, artDiags) = either (book,) (,[]) drawnBook
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
     (t,) <$> webConfig opts (eFor t) diagFid missing artBook bib embed
   (webBook, webDiags) <- case configs of
+    [] | markdown, not (null artDiags) -> pure (artBook, artDiags)
+    [] | markdown -> do
+      (colored, ds) <- recolorWebFigures opts (evStyle e) artBook (XhtmlSite {sitePages = [], siteCss = "", siteAssets = webImages artBook, siteLicenses = [], siteDiagnostics = []})
+      if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
     [] -> pure (book, [])
     _ | not (null artDiags) -> pure (artBook, artDiags)
     (_, config) : _ -> do
@@ -1282,6 +1295,9 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
         TargetHtml -> web TargetHtml (writeHtmlTarget root (optFiles opts))
         TargetEpub -> web TargetEpub (writeEpubTarget root opts (eFor TargetEpub))
         TargetText -> writeTextTarget root (optProfile opts == Dev) e bib ft book
+        TargetMarkdown
+          | null webDiags -> writeMarkdownTarget root opts e bib ft webBook
+          | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
         TargetPdf -> writePdfTarget root pdfApproval inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib
         TargetPdfScreen
@@ -1683,6 +1699,30 @@ pageMapFailure = \case
   PageMapSchema why -> ("G03275", why)
   PageMapStale why -> ("G03276", why)
   PageMapPosition why -> ("G03277", why)
+
+-- | The images of the figures that HTML copies: the path under the output and the source (docs/adr/0123).
+webImages :: Book -> [(FilePath, FilePath)]
+webImages book = Map.toList (Map.fromList [(T.unpack (webOutput source), T.unpack source) | source <- Map.elems (imageAliases book)])
+
+{- | Writes the Markdown of each source file to build/markdown, with the
+images of the HTML output at their paths there (root ADR 0606).
+-}
+writeMarkdownTarget :: FilePath -> BuildOptions -> Evaluated -> Map Text [EntryPart] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe (BS.ByteString, View))
+writeMarkdownTarget root opts e bib ft book = do
+  let style = evStyle e
+      dir = root </> targetOutputDir TargetMarkdown
+      aliases = imageAliases book
+      imagePath f = let source = webSource f in T.unpack (webOutput (Map.findWithDefault source source aliases))
+      cfg = MarkdownConfig (mdLanguage (manifestMetadata (projectManifest (evProject e)))) (optProfile opts == Dev) (stTableCaption style == CaptionBelow) bib imagePath
+      pages = renderMarkdown cfg ft book
+  cleanDir dir
+  forM_ pages $ \(p, t) -> writeUtf8File (dir </> p) t
+  copied <- forM (webImages book) $ \(o, src) -> do
+    bytes <- maybe (readOutputAsset (optFiles opts) src) pure (Map.lookup (T.pack src) (bookImages book))
+    createDirectoryIfMissing True (takeDirectory (dir </> o))
+    BS.writeFile (dir </> o) bytes
+    pure (dir </> o)
+  pure (map ((dir </>) . fst) pages <> copied, [], Nothing)
 
 -- | Writes the plain text of each variant to build/text; @dev@ for the profile dev.
 writeTextTarget :: FilePath -> Bool -> Evaluated -> Map Text [EntryPart] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe (BS.ByteString, View))

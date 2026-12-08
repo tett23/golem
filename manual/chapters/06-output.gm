@@ -7,6 +7,7 @@ InDesign の書き出しと違い、形式ごとの設定を書き出すたび�
 設定はすべて [code: manifest.toml] と [code: style.toml] に書いてあり、同じコマンドで同じ設定から四つの形式を作ります。
 入稿用のトンボのように、同じ原稿から作り分けたいものだけを、コマンドのオプションで選びます。
 PDF は、入稿用の PDF のほかに、同じ組版から画面で読むための PDF も作れます（「[ref-title pdf-screen]」、[ref-page pdf-screen] ページ）。
+Web やブログで表示するための Markdown も、指定すれば作れます（「[ref-title markdown-output]」、[ref-page markdown-output] ページ）。
 
 四つの形式は、見た目までは同じになりません。
 本文、見出し、注、図版といった中身はどの形式でも同じで、ページ番号や柱のようにページがあって初めて決まるものは、形式ごとに表し方が変わります[note: 仕様書の「成果物」の節の「媒体契約」。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
@@ -516,6 +517,26 @@ $ golem build --target text
 
 ルビは「組版（くみはん）」のように親文字の後に括弧で書き、注は章の終わりにまとめます。
 索引は出力しません。
+
+@label markdown-output
+## Markdown
+
+```sh
+$ golem build --target markdown
+```
+
+Markdown は、Web やブログ、GitHub で文章を表示するための形式です。
+[code: build/markdown/] に、原稿のファイルごとに GitHub Flavored Markdown のファイルを、原稿と同じ相対パスで拡張子を [code: .md] に替えて書きます。
+図版の画像は、HTML と同じ画像を同じ相対パスで写します。
+
+Markdown に無いルビ、圏点、言語の指定は、Markdown の中に HTML の要素で書きます。
+そのため、HTML を受け付けない表示先では、タグが文字のまま見えることがあります。
+注は、注を置いたファイルの終わりに、GitHub Flavored Markdown の脚注として書きます。
+相互参照と目次の項目は、参照先の見出しを持つファイルへのリンクになります。
+索引とページの指定は出力しません。
+
+[code: manifest.toml] に [code: \[targets.markdown\]] を書けば、[code: --target] を省いた [code: golem build] でも Markdown を作ります。
+書かなければ、[code: --target markdown] を指定したときだけ作ります。
 
 ## 図形だけを SVG にする
 

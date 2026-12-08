@@ -1,0 +1,50 @@
+cabal-version:      3.0
+name:               golem-markdown
+version:            0.1.0
+synopsis:           Markdown output for Golem
+license:            MIT
+author:             tett23
+maintainer:         tett23@gmail.com
+category:           Text
+build-type:         Simple
+
+common warnings
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  Golem.Markdown
+  build-depends:
+    , base          >=4.20 && <4.21
+    , containers    >=0.6  && <0.8
+    , filepath      >=1.4  && <1.6
+    , golem-assemble
+    , golem-bibliography
+    , golem-doc
+    , golem-numerals
+    , golem-syntax
+    , text          >=2.0  && <2.2
+  default-language: GHC2021
+
+test-suite golem-markdown-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  other-modules:    CommonMark
+  build-depends:
+    , base
+    , containers
+    , golem-assemble
+    , golem-doc
+    , golem-markdown
+    , golem-syntax
+    , golem-test-support
+    , hedgehog       >=1.4 && <1.6
+    , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4 && <1.5
+    , tasty-hunit    >=0.10 && <0.11
+    , text
+  default-language: GHC2021
