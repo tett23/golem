@@ -1,6 +1,6 @@
 # ADR 0017: PDF/X-4 のファイルの要件への適合を、規則の台帳で判定する検査器を作る
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の 判定する範囲","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"replace"},{"part":"実装すること の 静的な判定と上限","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"supplement"},{"part":"不変条件 の I7","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"supplement"},{"part":"テスト設計","by":["docs/golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md"],"kind":"replace"}]
 
 ## 文脈
 
