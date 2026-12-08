@@ -1,6 +1,6 @@
 # ADR 0617: 隣り合う地の文を一度に結ぶ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
