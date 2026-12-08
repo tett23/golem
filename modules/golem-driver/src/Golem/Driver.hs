@@ -588,7 +588,7 @@ buildCore approval inMemory opts0 = do
           -- where diagnostics about style.toml point (golem-driver ADR 0016)
           diagFid = if hasStyle then styleFid else projectManifestFile project
           bleed = Just (mkSpan diagFid 0 0, maybe 0 pageBleed (stPage (evStyle e)))
-          -- G07002, and what style.toml decides of the layout (G07001, G07025; golem-driver ADR 0016)
+          -- G07002, and what style.toml decides of the layout (G07001, G07155 to G07159, G07025; golem-driver ADR 0016, root ADR 0547)
           marksDiags =
             cropMarkDiagnostics opts e diagFid targets
               <> (if pdfAny then styleLayoutDiagnostics diagFid (isJust (markStyle (optMarks opts))) (evStyle e) (Map.elems (localStylesOf e)) else [])
@@ -644,7 +644,7 @@ buildCore approval inMemory opts0 = do
         pure (t, map (adjustForProfile (optProfile opts)) ds)
       let fileDiags = nub (concatMap snd perTarget)
           checkHide = optCheckOnly opts && pdfAny && maybe False (not . null . pageHides) (evBook e)
-          -- G07001, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
+          -- G07001, G07155 to G07159, G07002 and G07025 stop the PDF before it is laid out; the other targets are written
           writable = [t | (t, ds) <- perTarget, not (hasErrors ds), t /= TargetPdf || null marksDiags, t /= TargetPdfScreen || null screenStops]
           -- the variables of the running heads, after S0, only for the PDF (golem-driver ADR 0022)
           evDiags =

@@ -1056,6 +1056,17 @@ outputDiagnosticTests =
           diagMessage d @?= "回り込む図版の脇で、字下げを引くと行が残りません"
           spanStart (diagSpan d) @?= BS.length (TE.encodeUtf8 (wrapped "start" "12zw"))
         other -> assertFailure (show (either (map diagCode) (const []) other)),
+    testCase "root ADR 0547 I2, I3: a list item beside a wrapped figure that leaves no line is an error G07028 at the item, not G07027" $ do
+      img <- tinyImage
+      -- the bullet and a gap of 11zw leave 12 of 24 characters, not G07027; beside a figure of 12zw, none
+      let src = wrapped "start" "12zw" <> "- " <> T.replicate 40 "あ" <> "\n"
+          lists = horizontal24 <> "\n[lists]\ngap = \"11zw\"\n"
+      alone <- layoutMini lists ("- " <> T.replicate 40 "あ" <> "\n") img
+      either (map diagCode) (const []) alone @?= []
+      r <- layoutMini lists src img
+      case r of
+        Left ds -> [(diagCode d, diagSeverity d, diagMessage d, spanStart (diagSpan d)) | d <- ds] @?= [(DiagnosticCode "G07028", Error, "回り込む図版の脇で、字下げを引くと行が残りません", BS.length (TE.encodeUtf8 (wrapped "start" "12zw")))]
+        Right _ -> assertFailure "the list item unexpectedly fitted",
     testCase "G07032: every sidenote in vertical writing, captions and notes included" $ do
       a <- layoutMini pdfStyle "本文[sidenote: 注]。\n" []
       either (map diagMessage) (const []) a @?= ["縦組みの版面では傍注を使えません。脚注に替えてください"]

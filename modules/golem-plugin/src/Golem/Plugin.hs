@@ -391,7 +391,7 @@ decodeDescription b = do
     fields = ["commands", "filters", "channels", "data", "context", "blocks"]
     blockNames ns = case [n | n <- ns, not (dataName n)] of
       (n : _) -> Left (BadOutput ("ブロックコマンドの名前が不正です: " <> n))
-      -- a name of a built-in block command is checked against block-overrides by golem-evaluate (G06007, root ADR 0453)
+      -- a name of a built-in block command is checked against block-overrides by golem-evaluate (G06007 and G06108, root ADR 0453, root ADR 0547)
       [] -> case [n | (i, n) <- zip [0 :: Int ..] ns, n `elem` take i ns] of
         (n : _) -> Left (BadOutput ("ブロックコマンドの名前が重複しています: " <> n))
         [] -> Right ns

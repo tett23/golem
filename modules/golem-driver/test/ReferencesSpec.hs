@@ -1550,7 +1550,7 @@ indexColumnTests =
       bPdf b @?= Nothing
       c <- buildMarksFilesWith indexSource (\o -> o {optCheckOnly = True}) (Just (style <> fakeBody)) fakeFontFiles
       map diagCode (ofCode "G07044" c) @?= [DiagnosticCode "G07044"],
-    testCase "PDF: with a sidenote column, two index columns are not G07001 and leave the column out" $ do
+    testCase "PDF: with a sidenote column, two index columns are not G07157 and leave the column out" $ do
       let style = withIndexColumns "2" (replaceIn "characters = 12" "characters = 24" sidenoteStyle) <> "column-gap = \"2zw\"\n"
       (_, pl) <- layoutOk style indexSource []
       nub [lineTarget (slLine sl) | p <- gridPages pl, sl <- indexLinesOn pl p] @?= [11 * 10 * pt],

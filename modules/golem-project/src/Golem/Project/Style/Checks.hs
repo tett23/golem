@@ -962,7 +962,7 @@ shorter across the lines than the font size of [page.grid] (G03323). The
 lengths are in the size of the paragraph style of the frame, as the
 frame is drawn. A frame [frames] does not have, or of a shape that is
 wrong (G03285, G03286), has none; without [page.grid] or its font size as
-an absolute length (G07001), the lengths are not compared.
+an absolute length (G07001, G07155), the lengths are not compared.
 -}
 masterFrameProblems :: Style -> Text -> [(Text, Text)]
 masterFrameProblems s name = case Map.lookup name (stFrames s) of

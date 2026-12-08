@@ -146,14 +146,26 @@ pdfPages tmp = do
 -- | The channels of plugins (golem-doc ADR 0007).
 channelTests :: [TestTree]
 channelTests =
-  [ testCase "G06012: a reserved name and a malformed name" $
+  [ testCase "root ADR 0547 I2, I3: a reserved name and a malformed name are G06109 each, an error at the top of manifest.toml" $
       withPlugins [("bad", "channels-bad.wat")] (pluginDeclOf "bad" "") $ \tmp -> do
+        r <- build (defaultOptions tmp)
+        ds <- atManifestTop r
+        map diagSeverity (brDiagnostics (withoutFollowOns r)) @?= [Error, Error]
+        sort ds
+          @?= sort
+            [ (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
+            ],
+    testCase "root ADR 0547 I2: two plugins declaring glossary and a reserved name are G06012 and G06109" $
+      withPlugins [("a", "channels.wat"), ("b", "channels.wat"), ("bad", "channels-bad.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "" <> pluginDeclOf "bad" "") $ \tmp -> do
         r <- build (defaultOptions tmp)
         ds <- atManifestTop r
         sort ds
           @?= sort
-            [ (DiagnosticCode "G06012", "bad: このチャネルの名前は使えません: index"),
-              (DiagnosticCode "G06012", "bad: このチャネルの名前は使えません: Glossary")
+            [ (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: glossary（a、b）"),
+              (DiagnosticCode "G06012", "複数のプラグインが同じチャネルを宣言しています: people（a、b）"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
+              (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
             ],
     testCase "G06012: two plugins declare glossary" $
       withPlugins [("a", "channels.wat"), ("b", "channels.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "") $ \tmp -> do
@@ -359,10 +371,20 @@ blockOverrideTests =
       withBlockProject [("sp", "block-separator.wat", "")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
         atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: sp.@separator")]),
-    testCase "root ADR 0453 I7: a fixed built-in block command is G06007 once" $
+    testCase "root ADR 0453 I7, root ADR 0547 I3: a fixed built-in block command is G06108 once, an error" $
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")]),
+        map diagSeverity (brDiagnostics (withoutFollowOns r)) @?= [Error]
+        atManifestTop r >>= (@?= [(DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")]),
+    testCase "root ADR 0547 I2: an undeclared @separator and @frame are G06007 and G06108 once each" $
+      withBlockProject [("bb", "block-builtins.wat", "")] "本文\n" $ \tmp -> do
+        r <- build (defaultOptions tmp)
+        ds <- atManifestTop r
+        sort ds
+          @?= sort
+            [ (DiagnosticCode "G06007", "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: bb.@separator"),
+              (DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")
+            ],
     testCase "root ADR 0453 I7: a fixed name in block-overrides is G06008 once" $
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\", \"frame\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
@@ -389,10 +411,10 @@ blockOverrideTests =
         paragraphs "a.gm" @?= [["表"]]
         paragraphs "b.gm" @?= [["本文。"], ["表"]]
         [(diagCode d, diagMessage d) | d <- evDiagnostics e] @?= [],
-    testCase "root ADR 0471 I7: a plugin that provides frame is G06007, and block-overrides = [\"frame\"] G06008" $ do
+    testCase "root ADR 0471 I7: a plugin that provides frame is G06108 (root ADR 0547), and block-overrides = [\"frame\"] G06008" $ do
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
-        atManifestTop r >>= (@?= [(DiagnosticCode "G06007", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")])
+        atManifestTop r >>= (@?= [(DiagnosticCode "G06108", "上書きできない組み込みのブロックコマンドと衝突しています: bb.@frame")])
       withBlockProject [("bb", "block-builtins.wat", "block-overrides = [\"separator\", \"frame\"]\n")] "本文\n" $ \tmp -> do
         r <- build (defaultOptions tmp)
         atManifestTop r >>= (@?= [(DiagnosticCode "G06008", "上書きできる組み込みのブロックコマンドではありません: bb.@frame")]),

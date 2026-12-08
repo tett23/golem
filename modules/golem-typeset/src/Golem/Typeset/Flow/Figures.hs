@@ -17,7 +17,6 @@ module Golem.Typeset.Flow.Figures
     forceTable,
     tableCaptionOf,
     codeBlocksOf,
-    listTooDeep,
     deepListErrors,
     figureKey,
     fitFigure,
@@ -840,7 +839,7 @@ codeBlockOf atSource geom fonts measure capacity u lead code caption =
         pure (sw, borderWidth)
       errs =
         [diagnostic "G07043" Error (uSpan u) "コードブロックの行長が足りません" | avail < 8 * size]
-          <> [diagnostic "G07043" Error (uSpan u) "コードブロックの一行が一ページに収まりません" | codeSpan g (if isJust continuedLine then 2 else 1) > capacity]
+          <> [diagnostic "G07162" Error (uSpan u) "コードブロックの一行が一ページに収まりません" | codeSpan g (if isJust continuedLine then 2 else 1) > capacity]
       blockRows = fileRows <> codeRows
    in SetCode
         { cbRows = blockRows,
