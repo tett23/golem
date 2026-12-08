@@ -21,7 +21,7 @@ common warnings
 library
   import:           warnings
   hs-source-dirs:   src
-  exposed-modules:  Golem.Font Golem.Font.Cff
+  exposed-modules:  Golem.Font Golem.Font.Cff Golem.Font.CidKeyed Golem.Font.Vertical
   build-depends:
     , array         >=0.5  && <0.6
     , base          >=4.20 && <4.21

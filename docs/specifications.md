@@ -62,6 +62,13 @@ Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検�
 プリフライトは書き出す前の PDF のオブジェクトを検査し、CI は書き出した PDF の構造を qpdf で確かめ、同じ規則で検査する（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
 入稿前の最終確認は商用のプリフライトで行う。
 
+golem-pdf は、プリフライトとは別に、完成した PDF のバイト列をファイルの要件のすべてに照らす検査器を持つ（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
+プリフライトは、Golem が書く PDF の回帰を組版の中で検査し、違反と未検査だけを報告する。
+一方、検査器は、ほかのアプリケーションが書いた PDF も対象にし、規則の台帳の規則ごとに適合、違反、非該当、判定不能のどれかを決め、不適合、判定不能、ファイルの要件に適合のどれかを結論にする。
+二つは同じ規則の実装を使い、プリフライトの未検査は検査器の判定不能に当たる。
+検査器は、台帳を ADR で固定するまでコマンドを持たない。
+規則の台帳と判定の仕方は、[golem-pdf の仕様](golem-pdf/specifications.md#pdfx-4-のファイルの要件の検査器) に記す。
+
 PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` の `[color]` に `intent`（ICC プロファイルのパス）があるときだけである（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 `intent` があるときは、次の三つを書く。
 
@@ -85,6 +92,14 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 `intent` がないときは、この三つをどれも書かない。
 その PDF は PDF/X-4 の要件を満たさないので、`golem preflight` の `pdf-x` の検査は、欠けた要件を一つずつ並べず、出力インテントがないことの G09014 を一つだけ出す（「golem preflight」の節）。
 `intent` のファイルがないときは G08006 のエラーとし、PDF を書かない（「style.toml」の節、[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。
+
+`intent` があるときは、PDF/X-4 の要件のために、次の二つの診断をエラーとし、PDF を書かない（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
+
+- フォントにない字の G08100 は、dev でもエラーとする（「フォントにない字」の節）。
+- フォントの `W`、`W2`、`DW2` に書く寸法（グリフの送り、縦の送り、縦の原点の 1000/unitsPerEm 倍）が有限の小数にならないときは、G08134 とする。`intent` が無いときは、その値を小数点以下 6 桁に丸めて書く。
+
+フォントの埋め込みの形と、書く寸法の求め方は、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節にある。
+名前キーの CFF は、どの PDF でも CID キーの CFF に直して埋め込み、seac の部品がフォントに無いときは G08135 のエラーとする。
 
 `pdf` のターゲットの PDF では、版（1.6）、各ページの `TrimBox` と `BleedBox`、フォントの埋め込み、文書情報辞書の `Title`、日時、`Producer` を、`intent` の有無によらず書く。
 画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、版を 1.7 とする（「画面で読む PDF」の節）。
@@ -5834,7 +5849,7 @@ G08103 は、フォントのファイルと機能のタグの組ごとに一つ�
 `@style-def` だけがその機能を書いた場合は、その行を位置とする。
 事実は `font`、`feature`、`pdf-pages`（その機能のランが現れたページ）である。
 
-G08103 の重大度はプロファイルで変わり、dev では警告、prod ではエラーとする（G08100 と同じ）。
+G08103 の重大度はプロファイルで変わり、dev では警告、prod ではエラーとする（PDF/X-4 でない出力の G08100 と同じ）。
 dev では PDF を書く。
 prod では PDF を書かず（前のビルドの PDF も消す）、ほかのターゲットは書く。
 HTML、EPUB、プレーンテキストのターゲットと、`golem check`、LSP は報告しない。
@@ -6041,6 +6056,10 @@ dev では PDF を書く。
 prod では PDF を書かず（前のビルドの PDF も消す）、ほかのターゲットは書く。
 そのため、書きかけの原稿はフォントにない字が残っていても組んで確かめられ、入稿のために prod で組むときに止まる。
 
+ただし、PDF/X-4 の出力（`style.toml` の `[color]` に `intent` があるときの `pdf` のターゲット）では、G08100 を dev でもエラーとし、PDF を書かない（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
+PDF/X-4 は、フォントに無い字を .notdef のグリフで描くことを許さないためである。
+`intent` の無い `pdf` のターゲットと、`pdf-screen` のターゲットでは、上の重大度のままである。
+
 HTML、EPUB、プレーンテキストのターゲットでは報告しない。
 HTML と EPUB は、フォントを同梱するときもファイルを写すだけで、字を描くのは読書環境だからである（同梱しないときは、書体も読書環境が決める）。
 プレーンテキストはフォントを使わない。
@@ -6186,6 +6205,7 @@ PDF に埋め込むフォントは、Type 0 のフォントと CIDFont で書き
 CID-keyed の CFF のフォントは CID を文字のコードとし、CIDFont の `CIDSystemInfo` をフォントの CFF の ROS（Registry、Ordering、Supplement）とする。
 それ以外のフォント（TrueType と、CID-keyed でない CFF）はグリフ ID を文字のコードとし、`CIDSystemInfo` を Adobe-Identity-0 とする（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 輪郭が CFF のフォントは `CIDFontType0` とし、サブセットから CFF の表だけを取り出して、`FontFile3` に `/Subtype /CIDFontType0C` で埋め込む。
+名前キーの CFF の表は、埋め込む前に CID キーの CFF に直す（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節）。
 輪郭が TrueType のフォントは `CIDFontType2` とし、`FontFile2` に埋め込む（[golem-pdf ADR 0011](golem-pdf/adr/0011-cff-fontfile3-subtype.md)）。
 `FontFile2` のストリームの辞書には、PDF Reference 1.6 の表 5.24 に従い、`Length1` に圧縮する前のフォントのプログラムのバイト数を書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
 `cvt `、`prep`、`fpgm` の表を持たないフォントにも、この三つの表は足さない。
@@ -11576,7 +11596,8 @@ lookupReading w = List.at 0 (List.select (String.startsWith w) (String.lines (Fi
 
 要求の書き方と検査の規則は次のとおりである。
 
-- 利用者の Emet で公開される要求の種類は `file "パス"` である。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
+- 利用者の Emet で公開される要求の種類は `file "パス"` と `command` の二つである。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
+- `command` は、フィルタからインラインのコマンドを呼ぶ `Inline.call` の要求である（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」）。ハンドラはフィルタを当てるときにだけ golem-driver が渡す。`command` を要求してよいのは `pub filter` の関数と種類の語の無い関数だけで、`pub inline`、`pub block`、`pub fn` の関数の型が `command` を持つときは、シグネチャのその要求の位置に E05110 を出す。`command` は `[functions.requires]` に書かず、E05104 の対象にしない。
 - 列を書かない矢印は要求を持たない。列の最後に `|e` を書くと開いた列になり、変数だけの列は `e String` と書く。列は集合として扱う。
 - 本体の要求は本体の中の呼び出しの要求を合わせたもので、シグネチャの本体の矢印（等式の引数の数が n なら n 個目の矢印）の列に含まれなければならない。部分適用は要求を持たない。
 - 要求を持つ関数も引数として渡せる。`List.map` などの組み込みの高階の関数は、渡された関数の要求をそのまま自分の要求にする。
@@ -11607,7 +11628,7 @@ file = ["data/words.tsv", "data/terms.tsv"]
 - golem-driver は、関数を呼ぶかどうかによらず、プロジェクトを読み込む時点で `file` のファイルをすべて一度だけ読み、評価のあいだはその値を返す。先頭の BOM は読み飛ばし、CRLF は LF として読む。
 - ないファイルは G03102、ルートの外のパスは G03003、大文字と小文字だけが違うパスは G03004、UTF-8 でないファイルは E05103、64 MiB を超えるファイルは E05105 とする。G03102、G03003、G03004 は、`file` の配列のその要素の始まりに出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - LSP は `file` のファイルを `@table` の表のファイルと同じ仕組みで監視し、変われば評価し直す。
-- golem-driver は、`.gm` の `@import` と `[[filters]]` から `import` でたどれるすべての `.emet` のシグネチャの要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
+- golem-driver は、`.gm` の `@import` と `[[filters]]` から `import` でたどれるすべての `.emet` のシグネチャの `file` の要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
 
 ### .gm から関数を使う
 
@@ -11815,6 +11836,47 @@ Emet の評価器は、コンストラクタを当てて作った `Inline` と `
 作り直したときは、構成の位置は次のフィルタのものになる。
 次のフィルタがプラグインのときは、ホストは借りた位置を持つノードを、ファイルの先頭の範囲で渡す。
 
+##### 隠れた欄を受け継ぐ `inherit`
+
+`Block.inherit :: Block -> Block -> Block` と `Inline.inherit :: Inline -> Inline -> Inline` は、作り直したノードに元のノードの隠れた欄を付ける（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`inherit old new` は、次の順に判定する。
+
+1. `old` が原稿の位置を持たないとき（フィルタが作ったノードと、借りた位置だけを持つノード）は、`new` をそのまま返し、diagnostic を出さない。
+2. `old` と `new` のコンストラクタが違うときは、G02353（エラー）を `old` の位置に出し、`new` をそのまま返す。ラベルが別の種類のノードに移ると、参照の先の意味が変わるためである。
+3. それ以外のときは、`new` の欄に、`old` の隠れた欄のすべて（原稿の位置、ラベル、言語、注の番号、図版のアウトラインと配置、表スタイルの名前）を付けて返す。
+
+地の文どうしの `Inline.inherit` は、二つの文字列が等しいときは `old` の出どころの表を保つ。
+文字列が違うときは、`new` の文字列の全体を `old` の原稿の位置に写す一つのノードの区間にする。
+
+##### 記号の名前 `Symbol.name`
+
+組み込みのモジュール `Symbol` の `Symbol.name :: Symbol -> String` は、記号を意味論 IR に保存するときの名前の文字列を返す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`==` が認める型は変わらず、記号は `Symbol.name` の文字列で比べる。
+
+##### フィルタからのコマンドの呼び出し `Inline.call`
+
+`Inline.call :: Span -> String -> List Inline.Arg -> <command> List Inline` は、フィルタを当てているファイルの評価の文脈で、インラインのコマンドをその場で呼び、結果のインラインの一覧を返す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`Inline.Arg` は、語の位置引数 `Inline.Word String` と、語のキーワード引数 `Inline.Keyword String String` の二つのコンストラクタを持つ。
+語は、`.gm` の原稿の引数の語と同じく読む。
+名前解決は原稿の中の呼び出しと同じで、`@import` の関数とプラグインによる上書きも当たる。
+結果は意味論 IR のインラインなので、フィルタは結果を調べられる。
+
+`Inline.call` は要求 `command` を持ち、そのハンドラはフィルタを当てるときにだけドライバが渡す。
+ハンドラの無い文脈で呼んだときは E05109 とする。
+`pub inline`、`pub block`、`pub fn` の関数の型が要求 `command` を持つときは E05110 とする（「[関数の要求](#関数の要求)」）。
+
+`Inline.call sp name args` の評価は、次のとおりである。
+
+- 評価の前に、原稿の呼び出しと同じ検査（ブロックのコマンドの名前、知らない名前、引数の数）をこの一つの呼び出しに行う。誤りは原稿の中と同じコードの diagnostic として `sp` に出し、誤りがあればコマンドを評価せずに空の一覧を返す。
+- 見出しの外の呼び出しとして、フィルタの前に確定した評価の状態から評価する。同じフィルタの前の呼び出しが足した名前の使用の記録は、加えた状態から始める。
+- 呼び出しの後の状態のうち、名前の使用の記録（`stRefs`、`stNsRefs`、`stListedRefs`）の変化は残す。使われていない取り込みの検査（G05003）は、フィルタの後の使用の記録で行うので、`Inline.call` で上書きの関数を使った取り込みは使われたと数える。
+- 呼び出しが足した diagnostic は、呼び出しの diagnostic として、フィルタの diagnostic の並びに呼んだ順に入る。原稿の中の呼び出しなら呼び出しの範囲に出る diagnostic は `sp` に出す。呼ばれた Emet の関数の実行時の誤りのように `.emet` の位置に出る diagnostic は、主の位置をそのままにし、副の位置に `sp` を「Inline.call の呼び出し」という説明とともに一つ足す。
+- `sp` が空の Span のときは、`sp` の代わりに `Inline.call` を呼んだ式の `.emet` の範囲を使う。
+- 手数の欄は呼び出しのあいだだけのもので、呼んだ関数が Emet の関数のときの手数はフィルタの手数に足し、フィルタの上限で止める。
+- 呼び出しがほかの状態の欄（注の番号と本体、注の参照、図版の画像、図形の表など）を変えたとき、または結果が注を含むときは、変化とその呼び出しの diagnostic を捨て、G02354（エラー）を `sp` に一つ出し、空の一覧を返す。これらの欄は、フィルタの前に確定したものとして後の段が読む。
+
+`Inline.call` を使うフィルタは、wasm のプラグインとしてはそのまま配れない。
+
 ##### Emet の実行の誤りの位置
 
 手数の上限（E04100）、末尾でない呼び出しの深さの上限（E04101）、`where` の束縛の循環（E04102）は、主の位置を、上限を超えたとき（E04102 では循環を見つけたとき）のスタックで位置を持つ最も内側の段の式の `.emet` の範囲にする（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
@@ -11841,7 +11903,7 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - 手数の上限は `1 億 + 10000 × フィルタを当てる .gm のバイト数` である。
 - 返した文書は `Golem.Doc.Validate` で検査し、違反は E06104 とする。E06104 は誤りのノードごとに一つ、そのノードの位置（「フィルタが作ったノードの位置」の規則で決めた位置）に出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - フィルタを当てた後の名前の検査（G02017、G02018、G02021、G02039）は、名前を使ったノードごとに一つの diagnostic を、そのノードの位置に出す。段落スタイルと表のスタイルの検査（G02047、G02288、G02318）は、ブロックの範囲に出す。
-- フィルタの関数が警告を出す組み込み（G02348、G02350、G02351）を呼んだときは、その警告をファイルの先頭に報告する（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
+- フィルタの関数が警告を出す組み込み（`Inline.unknownEmojiShortcodeAt` の G02348、`Inline.malformedNumberSugar` の G02350、`Inline.malformedRubySugar` の G02351）を呼んだときは、その警告を、渡された `Span` の範囲に出す。空の Span のときは、組み込みを呼んだ式の `.emet` の範囲に出す（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)、[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 #### 評価の段階
 
@@ -12076,22 +12138,27 @@ gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
 リポジトリの `extensions/` は、糖衣構文を足す三つの Emet のフィルタを見本として配る（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)）。
 本体の文法に無い記法（数の糖衣構文など）は、利用者がフィルタで足す。
 利用者は、使うファイルをプロジェクトの `functions/` に写し、`manifest.toml` の `[[filters]]` に `function` と `filter` を書く。
-三つのファイルは、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
+`ruby-sugar.emet` と `emoji-sugar.emet` は、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
+`number-sugar.emet` は、`Inline.call` で `number-text` を呼ぶので、要求 `command` を持つ（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 | ファイル | フィルタ | 書き換え | 書き換えずに残すものと警告 |
 | --- | --- | --- | --- |
-| `number-sugar.emet` | `number-sugar` | `##N##` を `[number-text N]` と、`##N:S##` を `[number-text N style=S]` と同じ数のノードにする。`N` は `0` か `1` から `9` で始まる ASCII の数字の並びで、`.` と一文字以上の数字を一回だけ続けて小数にできる。`S` は `kanji`、`kanji-digits`、`tcy` のどれか | `##` の直後に ASCII の数字が続くのに形が合わないもの、ほかの表記名、IR の数の範囲を超えるもの（G02350） |
+| `number-sugar.emet` | `number-sugar` | `##N##` を `Inline.call sp "number-text" [Inline.Word N]` の結果に、`##N:S##` を `Inline.call sp "number-text" [Inline.Word N, Inline.Keyword "style" S]` の結果に置き換える。`sp` は記法の範囲である。`N` は `0` か `1` から `9` で始まる ASCII の数字の並びで、`.` と一文字以上の数字を一回だけ続けて小数にできる。`S` は英小文字で始まり、英小文字、数字、`-` が続く名前である。知らない表記名（G02019）と範囲を超える数（G02091）の検査は、呼び出した `number-text` がする | `##` の直後に ASCII の数字が続くのに、`N` か `S` の形が合わないもの（G02350） |
 | `ruby-sugar.emet` | `ruby-sugar` | `親文字((よみ))` を、親文字と読みのルビにする。親文字は `((` の直前に続く漢字（Unicode の Han の文字と、`々`、`〆`、`ヶ`）の連なりのうち最も長いもの | 直前に漢字が無いもの、読みが空のもの（G02351）。閉じの `))` の無い `((` は、警告なしでそのまま残す |
-| `emoji-sugar.emet` | `emoji-sugar` | `:名前:` を `emoji` と同じく絵文字にする。`emoji.emet` を取り込み、表 `emoji-names.emet` を共有する | 表に無い名前（G02348） |
+| `emoji-sugar.emet` | `emoji-sugar` | `:名前:` を `emoji` と同じく絵文字にする。`emoji.emet` を取り込み、その `emojiOf` で表 `emoji-names.emet` を引く | 表に無い名前（G02348） |
 
-三つのフィルタは、段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンクの本文、言語の範囲の中の文字列を書き換える。
-文字スタイル（`[code: …]` を含む）、ルビ、縦中横、`Unit`、`TextArt`、コードブロック、リンクの宛先は書き換えない。
-Emet は `Symbol` を比べられないので、フィルタは `[code: …]` とほかの文字スタイルを見分けられず、文字スタイルの中に入らない。
+三つのフィルタは、段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンクの本文、言語の範囲、文字スタイルの中の文字列を書き換える。
+ただし、`Symbol.name` が `code` を返す文字スタイル（`[code: …]` と `[style code: …]`）の中は書き換えない。
+ルビ、縦中横、`Unit`、`TextArt`、コードブロック、リンクの宛先も書き換えない。
 一つの記法は一つの文字列の中で閉じていなければならず、記法の途中に命令があれば書き換えない。
 
 フィルタは、書き換えた文字列を含むブロックだけを作り直し、ほかのブロックは受け取ったまま返す。
-作り直したブロックは、ラベルと原稿の位置を持たず、位置は「[フィルタが作ったノードの位置](#フィルタが作ったノードの位置)」の規則で決まる。
-`number-sugar` が作る数のノードは `number-text` の命令を通らないので、`number-text` を上書きしたプラグインと関数は当たらない。
+作り直したブロックと注は、`Block.inherit` と `Inline.inherit` で元のノードの隠れた欄（原稿の位置、ラベル、言語、注の番号、表スタイルの名前など）を受け継ぐ。
+そのため、ラベルを付けた見出しの中の記法を書き換えても、そのラベルへの参照は元の見出しを指す。
+書き換えで作るノードには、`Inline.spanOf` で求めた記法の範囲を `Inline.at` で付ける。
+警告（G02348、G02350、G02351）も、その記法を書いた範囲に出る。
+`number-sugar` の数は名前解決を通るので、`number-text` を上書きした `@import` の関数とプラグインが当たる。
+`Inline.call` の評価のしかた、捨てる状態、G02354 は、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」の節にある。
 フィルタの記法は、`golem fmt` と LSP の補完、色分け、整形の対象ではない。
 
 ## プラグイン
@@ -12652,7 +12719,7 @@ data = { terms = "data/terms.tsv" }
 - 十進で有限に書ける有理数は、整数の部分を `style` の表記で、小数点を「・」で、小数の部分を一字ずつの漢数字で書く（`三・一四`）。ほかの有理数と `form=fraction` は、「（分母）分の（分子）」と書く（`三分の二`）。値が整数の有理数は、整数として書く。
 - `tcy` は、IR の数のノード（`number-style` は 2）を返す。整数でない数の `tcy` は、横組みでも誤りにする。
 - 横組みでは、`style` によらず、整数を表記のない数のノードで返し、有理数を算用数字の `3.14`、`-0.125`、`2/3` で書く。
-- 上書きで変わるのは、原稿の `[number-text ...]` だけである。ページ番号、リストの番号、見出しの番号は、レイアウトが数のノードから組むので、プラグインを通らない。
+- 上書きで変わるのは、原稿の `[number-text ...]` と、`extensions/number-sugar.emet` のフィルタが `Inline.call` で呼ぶ `number-text` だけである（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。ページ番号、リストの番号、見出しの番号は、レイアウトが数のノードから組むので、プラグインを通らない。
 
 誤りは、プラグインのコード `kansuji/arity`、`kansuji/not-number`、`kansuji/style`、`kansuji/form`、`kansuji/key`、`kansuji/tcy-not-integer`、`kansuji/slot` で、呼び出しの位置に出す。
 誤りのときの出力は、空のインラインの列である。
@@ -13362,6 +13429,8 @@ G09014 は、`Golem.Pdf.X4.verify` が組版後の PDF オブジェクトで見�
 違反と未検査には、対応する条項と、判定に使った PDF のオブジェクト番号やページ番号を示す。
 JSON は要件の名前を `requirement`、検査の識別子を `rule`、条項を `iso-clause`、判定を `verification`（`violation` または `unchecked`）に出す。
 位置があれば `pdf-object` と `pdf-pages` に出す。
+規則の台帳の識別子は `ledger-rule` に、未検査の理由（`実行が要る`、`鍵が要る`、`資源の上限を超えた`、`読めない`）は `unchecked-reason` に出す（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
+表示の語は「未検査」のままである。
 
 フォントの埋め込み違反は G09019 が報告する。
 そのため、`font-embedding` を `off` にすると、`pdf-x` を有効にしていても埋め込み違反を報告しない（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。

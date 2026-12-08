@@ -2,9 +2,9 @@
 
 ## この文書の範囲
 
-この文書は、PDF Reference 1.6 の内容ストリームの演算子 73 個を判定の規則に展開した [pdf-x-4-operator-rules.tsv](pdf-x-4-operator-rules.tsv) の説明である。
+この文書は、PDF Reference 1.6 の内容ストリームの演算子 73 個を判定の規則に展開した [../x4-ledger/operator-rules.tsv](../x4-ledger/operator-rules.tsv) の説明である。
 監査 [2026-12-08-pdf-x-4-gap-audit-fable.md](2026-12-08-pdf-x-4-gap-audit-fable.md) の 3-8 に答える。
-3-8 は、[pdf-x-4-pdf16-operator-predicates.tsv](pdf-x-4-pdf16-operator-predicates.tsv) の目録の 73 行が「表の operand と実行文脈に従って解釈する」としか書かず、判定の規則になっていないと指摘した。
+3-8 は、[../x4-ledger/pdf16-operator-predicates.tsv](../x4-ledger/pdf16-operator-predicates.tsv) の目録の 73 行が「表の operand と実行文脈に従って解釈する」としか書かず、判定の規則になっていないと指摘した。
 前半に確かめた事実を、後半に推測と判断を置く。
 
 ## 表の読み方

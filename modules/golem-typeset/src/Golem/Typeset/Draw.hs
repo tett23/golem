@@ -21,21 +21,23 @@ import Control.Applicative ((<|>))
 import Control.Monad (forM, join)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (lefts)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
-import Data.List (groupBy, mapAccumL, nub, nubBy, partition)
+import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, (%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (toGregorian)
 import GHC.Conc (pseq)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), inlineText, tocWithinDepth)
@@ -280,9 +282,9 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                   Right (halftones, moireNotices) -> do
                     -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                     screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                    let (used, roles, printStops, overfull, missingFeatures, colourImages, finish) = writeDocumentView printed version (PrintPdf halftones) inp geom fonts layout intent
+                    let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses) = writeDocumentView printed version (PrintPdf halftones) inp geom fonts layout intent
                         screenView = [writeDocumentView False version (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                        stops = nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _) <- screenView])
+                        stops = nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _) <- screenView])
                     {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                     G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
                     and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
@@ -290,14 +292,16 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                       then pure (Left stops)
                       else do
                         -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
-                        let embed = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
-                        embedded <- embed used
+                        let embedWith firsts = Map.traverseWithKey (\fontRef@(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) (\g -> Map.lookup (fontRef, g) firsts) gts)
+                        embedded <- embedWith firstUses used
                         -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                        screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f) -> do
-                          screenFonts <- if u == used then pure embedded else embed u
+                        screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, firsts) -> do
+                          screenFonts <- if u == used then pure embedded else embedWith firsts u
                           pure (screenFonts, rs, ci, f)
+                        -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
+                        let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) (Just . fst)) embedded) else []
                         -- a face used horizontally and vertically is reported once
-                        case nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _, _) <- screenEmbedded])))) of
+                        case nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _, _) <- screenEmbedded]))) <> inexact) of
                           [] -> do
                             let fontsOf = Map.mapMaybe (either (const Nothing) (Just . fst))
                                 screenRendered = [f (fontsOf e) | (e, _, _, f) <- screenEmbedded]
@@ -318,6 +322,43 @@ renderPdfOutputsUsing (PdfOutputs printed screen) diagnostics version provider i
                           ds -> pure (Left ds)
   where
     inp = codeInput inp0
+
+{- | G08134 (golem-pdf ADR 0019): the glyphs of the fonts of a PDF/X-4 whose
+width in W, or whose vertical displacement or position vector in W2, is
+not a terminating decimal in 1/1000 of the em. One for each face and
+glyph, at the first character drawn with the glyph; DW2 counts as glyph
+0, at the first character drawn with the vertical font. The faces in
+order, then the glyphs.
+-}
+inexactMetrics :: LoadedFonts -> Map (P.FontRef, Int) SrcSpan -> Map P.FontRef P.Font -> [Diagnostic]
+inexactMetrics fonts firstUses embedded =
+  [ diagnostic "G08134" Error sp ("フォントの寸法をちょうどの値で書けません: " <> T.pack (fst (lfFaceFile fonts face)) <> " のグリフ " <> T.pack (show g))
+  | ((face, g), sp) <- Map.toList (Map.fromListWith earlier found)
+  ]
+  where
+    earlier a b = if spanOrder a <= spanOrder b then a else b
+    spanOrder sp = (spanFile sp, spanStart sp)
+    inexact v = not (terminating (denominator v))
+    terminating d
+      | d `mod` 2 == 0 = terminating (d `div` 2)
+      | d `mod` 5 == 0 = terminating (d `div` 5)
+      | otherwise = d == 1
+    found =
+      [ ((k `div` 2, g), sp)
+      | (fontRef@(P.FontRef k), f) <- Map.toList embedded,
+        let codeOf = Map.fromList [(lfCode fonts (k `div` 2) gid, gid) | ((r, gid), _) <- Map.toList firstUses, r == fontRef],
+        (code, vs) <- [(c, [w]) | (c, w) <- P.fontWidths f] <> [(c, [a, b, d]) | P.fontVertical f, (c, (a, b, d)) <- P.fontVerticalMetrics f],
+        any inexact vs,
+        let g = Map.findWithDefault (fromIntegral code) code codeOf,
+        Just sp <- [Map.lookup (fontRef, g) firstUses]
+      ]
+        <> [ ((k `div` 2, 0), sp)
+           | (fontRef@(P.FontRef k), f) <- Map.toList embedded,
+             P.fontVertical f,
+             let (vy, w1) = P.fontDefaultVertical f,
+             inexact vy || inexact w1,
+             sp <- take 1 (sortOn spanOrder [s | ((r, _), s) <- Map.toList firstUses, r == fontRef])
+           ]
 
 {- | The section of each page (docs/adr/0260), by its number: the last
 section whose first page is the page or one before it. The pages before
@@ -564,6 +605,8 @@ data GlyphUse = GlyphUse
     guSizeSource :: !SizeSource,
     guGlyphPart :: !V.GlyphPart,
     guSpan :: !SrcSpan,
+    -- | the characters of the cluster the glyph is drawn from where the source has them, else 'guSpan' (golem-pdf ADR 0019)
+    guAt :: !SrcSpan,
     -- | the leaf of the structure tree the glyph is drawn in, if any (docs/adr ADR 0183, ADR 0227)
     guLeaf :: !(Maybe P.LeafId),
     -- | the look the glyph is drawn in, for G08103 (docs/adr/0268)
@@ -679,7 +722,7 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef (Set.Set Text), Map P.FontRef P.Font -> (PreparedPdf, V.View))
+writeDocumentView :: Bool -> Text -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef (Set.Set Text), Map P.FontRef P.Font -> (PreparedPdf, V.View), Map (P.FontRef, Int) SrcSpan)
 writeDocumentView printed version variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -767,7 +810,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       destination of its target (docs/adr/0267) -}
       pdfPages =
         [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
-          | pd <- drawn
+        | pd <- drawn
         ]
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
@@ -810,6 +853,9 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       cluster wins, then the first drawn (golem-driver ADR 0030) -}
       uses = filter (not . drawnAsMarks . guOutlineStatus) (concatMap (reverse . pdUses) (reverse (P.parPages [glyphsOf pd `pseq` pd | pd <- drawn])))
       drawnGlyphsByFont = Map.fromListWith (<>) [(guRef u, [(guGlyph u, guText u, guPart u)]) | u <- uses]
+      -- the first character drawn with each glyph of each font, in the order of the pages (golem-pdf ADR 0019)
+      -- the first character of the source drawn with each glyph of each font (golem-pdf ADR 0019)
+      firstUses = Map.fromListWith (\a b -> if (spanFile a, spanStart a) <= (spanFile b, spanStart b) then a else b) [((guRef u, guGlyph u), guAt u) | pd <- drawn, u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
       unicodeEntries = Map.map (Map.fromList . toUnicodeOf) drawnGlyphsByFont
       -- Glyphs that carry no text are still drawn and belong in the subset (root ADR 0597).
       used = Map.mapWithKey (\f gs -> Map.toList (Map.union (Map.findWithDefault Map.empty f unicodeEntries) (Map.fromList [(g, "") | (g, _, _) <- gs, g /= 0]))) drawnGlyphsByFont
@@ -910,16 +956,16 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       imageNotices
         | not printed = []
         | otherwise =
-          mapMaybe
-            printImageNotice
-            ( [ figureView (dfPlaced f) pf
+            mapMaybe
+              printImageNotice
+              ( [ figureView (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
                   maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
-              ]
-                <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
-            )
+                ]
+                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+              )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
         orphanErrors
@@ -941,11 +987,12 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       bitmapWarnings = [diagnostic "G08131" Warning sp ("ビットマップのグリフの画像を読めないため、通常の文字として描きます（" <> why <> "）") | (sp, BitmapIssue why) <- colourIssues]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish, firstUses)
 
--- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
--- PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
--- of 'loadScreenFigures' (root ADR 0445).
+{- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
+PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
+of 'loadScreenFigures' (root ADR 0445).
+-}
 data PdfVariant = PrintPdf !(Map Int P.ImageData) | ScreenPdf !(Maybe PdfUaPart) !(Map (Text, Int) P.FigureContent)
 
 {- | The destination of each target of a link inside the document drawn
@@ -1181,7 +1228,8 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             readOne (ix, g, r, m) = (r, m, lfGlyphOutline fonts ix g)
             loaded = map readOne records
         pure $ case () of
-          _ | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
+          _
+            | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
             | kind : _ <- [k | (_, _, OutlineUnconvertible k) <- loaded] -> (UnsupportedOutline sp kind, [])
             | otherwise ->
                 let t = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
@@ -1195,10 +1243,10 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         (_, (status, ms)) : rest | drawnAsMarks status -> ms <> segments rest
         (occ, _) : rest
           | deConcealment env ->
-            let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
-                keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _, _, _) <- occ]
-                bounds = foldl1 unionRect <$> traverse glyphBounds occ
-             in P.ConcealableGlyphs bounds keys visible : segments rest
+              let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
+                  keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _, _, _) <- occ]
+                  bounds = foldl1 unionRect <$> traverse glyphBounds occ
+               in P.ConcealableGlyphs bounds keys visible : segments rest
           | Just t <- replacement occ -> [P.ActualText t (marksOf occ)] <> segments rest
           | otherwise ->
               let (plain, rest') = break (\(xs, (status, _)) -> drawnAsMarks status || isJust (replacement xs)) rest
@@ -1284,8 +1332,9 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
   where
     fonts = deFonts env
 
--- | The glyph matrix is the text matrix of the original mark, followed
--- by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
+{- | The glyph matrix is the text matrix of the original mark, followed
+by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
+-}
 outlineDirection :: Bool -> P.OutlineDirection
 outlineDirection vertical = if vertical then P.OutlineVertical else P.OutlineHorizontal
 
@@ -1523,19 +1572,45 @@ swatchOf env look = do
 
 -- runAt env with the face, size, swatch and role of each glyph, for the view (golem-cli ADR 0006)
 -- who: the size source, the part and the span of the glyphs (golem-cli ADR 0008)
-runAtU :: DrawEnv -> (SizeSource, V.GlyphPart, SrcSpan) -> Look -> Bool -> Bool -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [GlyphUse])
+runAtU :: DrawEnv -> (SizeSource, V.GlyphPart, SrcSpan, Maybe SrcSpan) -> Look -> Bool -> Bool -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [GlyphUse])
 runAtU env who look v rotated scale pt txt = usesOf who look (runAt env look v rotated scale pt txt)
 
-usesOf :: (SizeSource, V.GlyphPart, SrcSpan) -> Look -> ([P.Mark], [RunGlyph]) -> ([P.Mark], [GlyphUse])
-usesOf (src, gp, sp) look (ms, us) = (ms, [GlyphUse r g t (k `div` 2) (lkSize look) (lkColor look) part src gp sp Nothing look status | (r@(P.FontRef k), g, t, part, status) <- us])
+usesOf :: (SizeSource, V.GlyphPart, SrcSpan, Maybe SrcSpan) -> Look -> ([P.Mark], [RunGlyph]) -> ([P.Mark], [GlyphUse])
+usesOf (src, gp, sp, box) look (ms, us) = (ms, [GlyphUse r g t (k `div` 2) (lkSize look) (lkColor look) part src gp sp at Nothing look status | ((r@(P.FontRef k), g, t, part, status), at) <- zip us (clusterSpans sp box us)])
+
+{- | The characters of the cluster of each glyph of a run, within the
+characters of its box (golem-pdf ADR 0019): a glyph with text starts a
+cluster after the text of the glyphs before it, a glyph without text is in
+the cluster of the glyph before it. Where the source has no characters for
+the box, or the text runs past them, the glyph has the span of its box, or
+the span of the source.
+-}
+clusterSpans :: SrcSpan -> Maybe SrcSpan -> [RunGlyph] -> [SrcSpan]
+clusterSpans sp Nothing us = map (const sp) us
+clusterSpans _ (Just box) us = go 0 box us
+  where
+    go _ _ [] = []
+    go off previous ((_, _, t, _, _) : rest)
+      | T.null t = previous : go off previous rest
+      | otherwise =
+          let n = BS.length (TE.encodeUtf8 t)
+              start = spanStart box + off
+              here = if start + n <= spanEnd box then mkSpan (spanFile box) start (start + n) else box
+           in here : go (off + n) here rest
 
 -- | The uses of glyphs drawn in a leaf (docs/adr ADR 0227).
 inLeaf :: Maybe P.LeafId -> [GlyphUse] -> [GlyphUse]
 inLeaf lf = map (\u -> u {guLeaf = lf})
 
 -- the glyphs of a box, of a part
-whoOf :: V.GlyphPart -> BoxContent -> (SizeSource, V.GlyphPart, SrcSpan)
-whoOf gp c = (fst (bcSource c), gp, snd (bcSource c))
+-- and the characters of the box where the source has them (golem-pdf ADR 0019)
+whoOf :: V.GlyphPart -> BoxContent -> (SizeSource, V.GlyphPart, SrcSpan, Maybe SrcSpan)
+whoOf gp c = (fst (bcSource c), gp, snd (bcSource c), at)
+  where
+    sp = snd (bcSource c)
+    at
+      | bcAt c >= 0 = Just (mkSpan (spanFile sp) (bcAt c) (bcAt c + BS.length (TE.encodeUtf8 (bcText c))))
+      | otherwise = Nothing
 
 -- a line at a distance across the type area: the baseline from its
 -- top edge, or the centre line from its right edge
@@ -1838,7 +1913,7 @@ drawLineAt env (x0, y0) sl =
       -- and its source
       whoBefore i = case [c | (Box _ c, _) <- reverse (take i placed)] of
         (c : _) -> whoOf V.PartBase c
-        [] -> (SourceGrid, V.PartBase, styleSpan)
+        [] -> (SourceGrid, V.PartBase, styleSpan, Nothing)
       boxRun (i, (it, off)) = case it of
         Box w c ->
           let look = bcLook c
@@ -2112,7 +2187,7 @@ textAt env kind anchor name txt =
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
       record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage
-   in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) (runAtU env (source, V.PartBase, styleSpan) look False False 0 (x0, anY anchor) txt))
+   in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) (runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0, anY anchor) txt))
   where
     fonts = deFonts env
     styleSpan = mkSpan (piStyleFile (deInput env)) 0 0
@@ -2806,7 +2881,7 @@ captionIndent env ta pf
 hiddenMarks :: DrawEnv -> Int -> [([P.Content], [GlyphUse])]
 hiddenMarks env n =
   [ first (pure . P.Artifact P.Pagination . paint look) $
-      runAtU env (SourceHiddenFolio, V.PartBase, styleSpan) look False False 0 (cx - Sp (unSp w `div` 2), cy + Sp (unSp size `div` 2) - zwToSp size baselineRatio) txt
+      runAtU env (SourceHiddenFolio, V.PartBase, styleSpan, Nothing) look False False 0 (cx - Sp (unSp w `div` 2), cy + Sp (unSp size `div` 2) - zwToSp size baselineRatio) txt
   | Just hg <- [pgHiddenFolio geom],
     let size = hgSize hg
         look = (maybe (plainLook body size) (\name -> restyle style (plainLook body size) (CharStyle styleSpan name [])) (hfCharacterStyle (stHiddenFolio style))) {lkSize = size, lkNominalSize = size},
@@ -2930,7 +3005,7 @@ concealPages (pw, ph) identities requests pages = do
     rectangle (sp, (p, x, y, w, h))
       | p <= 0 || p > length pages = Left (concealmentError sp "黒塗りに指定した物理ページがありません")
       | x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > pw || y + h > ph =
-        Left (concealmentError sp "黒塗りの矩形が仕上がりページの範囲外です")
+          Left (concealmentError sp "黒塗りの矩形が仕上がりページの範囲外です")
       | otherwise = Right (p, [(sp, Rect x (ph - y - h) w h)])
     concealPage rects (n, page) = case Map.lookup n rects of
       Nothing -> Right (page, [], Set.empty)

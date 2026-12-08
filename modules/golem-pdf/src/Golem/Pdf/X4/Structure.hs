@@ -104,7 +104,7 @@ pageRestrictions get p =
                   rectIssues
                     | subtype == Just "TrapNet" = []
                     | otherwise = case (field "Rect" obj >>= box get, boundary >>= box get) of
-                        (Just a, Just b) -> [issue "6.17" "annotation-rect" "注釈の矩形" l "注釈が印刷領域に重なっています" | overlaps a b]
+                        (Just a, Just b) -> [issue "6.17" "annotation-rect" "注釈の矩形" l (if subtype == Just "PrinterMark" then printerMarkOverlap else "注釈が印刷領域に重なっています") | overlaps a b]
                         (Nothing, _) -> [issue "6.17" "annotation-rect" "注釈の矩形" l "注釈に有効な Rect がありません"]
                         _ -> [unchecked "6.17" "annotation-rect" "注釈の矩形" l "注釈と比較するボックスを特定できません"]
                in rectIssues <> actions get l obj
@@ -226,7 +226,8 @@ streamRestrictions get loc obj =
   [issue "6.7" "external-stream" "外部ストリーム" loc "ストリーム辞書に外部ファイル F は指定できません" | containsKey "F" obj]
     <> [issue "6.7" "opi" "OPI" loc "画像またはフォームに OPI は指定できません" | subtype `elem` [Just "Form", Just "Image"], containsKey "OPI" obj]
     <> [issue "6.7" "reference-xobject" "Ref" loc "フォームに Ref は指定できません" | subtype == Just "Form", containsKey "Ref" obj]
-    <> [issue "6.14" "postscript-xobject" "PostScript XObject" loc "PostScript XObject は指定できません" | subtype == Just "PS" || (subtype == Just "Form" && roleAt get "Subtype2" "PS" obj)]
+    <> [issue "6.14" "postscript-xobject" "PostScript XObject" loc "PostScript XObject は指定できません" | subtype == Just "PS"]
+    <> [issue "6.14" "postscript-xobject" "PostScript XObject" loc subtype2PostScript | subtype == Just "Form", roleAt get "Subtype2" "PS" obj]
     <> [issue "6.8" "stream-filter" "ストリームのフィルター" loc ("使えないフィルターです: " <> f) | Right fs <- [filters], f <- fs, f `notElem` allowedFilters]
     <> [unchecked "6.8" "stream-filter" "ストリームのフィルター" loc reason | Left reason <- [filters]]
     <> (if subtype == Just "Image" then intentRestrictions get "Intent" loc obj else [])

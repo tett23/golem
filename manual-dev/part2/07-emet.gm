@@ -143,7 +143,9 @@ LSP の色付けとアウトラインは、誤りのある文字列でも誤り�
 lookupReading :: String -> <file "data/words.tsv"> Maybe String
 ```
 
-利用者の Emet で宣言できる要求は [code: file "パス"] である。
+利用者の Emet で宣言できる要求は [code: file "パス"] と [code: command] である。
+[code: command] は、フィルタからインラインのコマンドを呼ぶ [code: Inline.call] の要求で、ハンドラはフィルタを当てるときにだけ golem-eval が作って渡す（root ADR 0608）。
+[code: pub inline]、[code: pub block]、[code: pub fn] の関数の型が [code: command] を持てば E05110 である。
 [code: File.read "パス"] の型は [code: <file "パス"> String] で、引数は文字列のリテラルに限る（E05107）。
 読むファイルを型の検査の時点で決めるので、[code: manifest.toml] と突き合わせる検査を、関数を呼ぶ前に行える。
 
@@ -158,7 +160,7 @@ lookupReading :: String -> <file "data/words.tsv"> Maybe String
 [code: manifest.toml] の [code: \[functions.requires\]] の [code: file] のファイルを、関数を呼ぶかどうかによらず、プロジェクトを読み込む時点で一度だけ読む。
 評価のあいだ、[code: File.read] はハンドラから読んだ文字列を受け取るだけで、ファイルシステムに触れない。
 同じパスは一回のビルドの中でいつも同じ値になるので、ファイルを並列に評価しても結果は変わらない。
-golem-driver は、[code: .gm] の [code: @import] と [code: \[\[filters\]\]] から [code: import] でたどれるすべての [code: .emet] のシグネチャの要求（[code: programRequirements]）を [code: \[functions.requires\]] と突き合わせ、ないものを E05104 にする。
+golem-driver は、[code: .gm] の [code: @import] と [code: \[\[filters\]\]] から [code: import] でたどれるすべての [code: .emet] のシグネチャの [code: file] の要求（[code: programRequirements]）を [code: \[functions.requires\]] と突き合わせ、ないものを E05104 にする。
 [code: \[functions.requires\]] の誤りは、プロジェクトの段階のコード（G03101、G03102）である。
 
 Golem が同梱する [code: @table] と [code: @import] は、素材の取得や取り込みの登録を型付きのエフェクトで要求する。

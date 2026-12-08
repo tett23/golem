@@ -2,7 +2,7 @@
 
 ## この文書の範囲
 
-この文書は、ISO 15930-7:2010 の 6.5.1 から 6.5.4 を判定の規則に展開した [pdf-x-4-font-rules.tsv](pdf-x-4-font-rules.tsv) の説明である。
+この文書は、ISO 15930-7:2010 の 6.5.1 から 6.5.4 を判定の規則に展開した [../x4-ledger/font-rules.tsv](../x4-ledger/font-rules.tsv) の説明である。
 規則は F-01 から F-39 の 39 行で、ファイルで判定する file が 37 行、リーダーの振る舞いを定める external が 2 行である。
 監査 [2026-12-08-pdf-x-4-gap-audit-fable.md](2026-12-08-pdf-x-4-gap-audit-fable.md) の 1-2、3-10、4-4、4-13、4-16、5-3 に答える。
 既存の台帳の行（PDF-FONT-*、PDF16-FONT-*、PDF16-SFNT-*）と重なる規則は、Source の列にその ID を書いた。

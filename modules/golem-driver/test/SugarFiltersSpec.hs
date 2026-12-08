@@ -14,7 +14,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver
-import Golem.Emet (SourceProblem (..), loadProgram, programRequirements)
+import Data.Set qualified as Set
+import Golem.Emet (SourceProblem (..), loadProgram, programModInfos, programRequirements)
+import Golem.Emet.Check (FunInfo (..), ModInfo (..))
+import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..))
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
@@ -48,12 +51,26 @@ filtersToml = T.concat . map (\s -> "\n[[filters]]\nfunction = \"functions/" <> 
 
 -- | The evaluated blocks of a.gm with the filters, and the diagnostics.
 evaluatedWith :: [Sugar] -> Text -> IO ([Block], [Diagnostic])
-evaluatedWith sugars source = withSystemTempDirectory "golem-0603" $ \tmp -> do
+evaluatedWith sugars source = (\(bs, ds, _) -> (bs, ds)) <$> evaluatedAt sugars source
+
+-- | 'evaluatedWith' with the FileId of a.gm.
+evaluatedAt :: [Sugar] -> Text -> IO ([Block], [Diagnostic], FileId)
+evaluatedAt sugars source = withSystemTempDirectory "golem-0603" $ \tmp -> do
   files <- libraryFiles
   writeProject tmp (miniManifest <> TE.encodeUtf8 (filtersToml sugars)) "" source files
   e <- evaluateProject Dev tmp >>= either (\f -> assertFailure (show (pfDiagnostics f)) >> fail "unreachable") pure
-  let blocks = concat [docBlocks (erDocument r) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "a.gm", Just r <- [Map.lookup fid (evResults e)]]
-  pure (blocks, evDiagnostics e)
+  let found = [(fid, r) | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "a.gm", Just r <- [Map.lookup fid (evResults e)]]
+  pure (concat [docBlocks (erDocument r) | (_, r) <- found], evDiagnostics e, maybe (FileId 0) fst (safeHead found))
+  where
+    safeHead = \case
+      x : _ -> Just x
+      [] -> Nothing
+
+-- | The range in bytes of the first occurrence of a text in a source of a.gm (root ADR 0608).
+rangeIn :: FileId -> Text -> Text -> SrcSpan
+rangeIn fid source needle =
+  let start = BS.length (TE.encodeUtf8 (fst (T.breakOn needle source)))
+   in mkSpan fid start (start + BS.length (TE.encodeUtf8 needle))
 
 {- | The blocks without their positions and the numbers of their notes: a
 node a filter makes takes the top of the file (root ADR 0603 I2), and a
@@ -139,10 +156,14 @@ sugarFiltersTests =
         allCodes ds @?= []
         positionless filtered @?= positionless plain,
       testCase "root ADR 0603 I6: a number sugar of a wrong form stays as written with one G02350 each" $ do
-        forM_ ["##012##", "##1.2.3##", "##1.##", "##12年", "##17:##", "##17:Tcy##", "##17: tcy##", "##17:custom##", "##9223372036854775808##", "##0.0000000000000000001##"] $ \bad -> do
-          (bs, ds) <- evaluatedWith [NumberSugar] ("前" <> bad <> "後\n")
+        forM_ ["##012##", "##1.2.3##", "##1.##", "##12年", "##17:##", "##17:Tcy##", "##17: tcy##"] $ \bad -> do
+          let source = "前" <> bad <> "後\n"
+          (bs, ds, fid) <- evaluatedAt [NumberSugar] source
           (bad, paragraphTexts bs) @?= (bad, ["前" <> bad <> "後"])
           (bad, length (codes "G02350" ds), length (allCodes ds)) @?= (bad, 1, 1)
+          -- at the range written up to where the sugar ends (root ADR 0608)
+          let written = if "##" `T.isSuffixOf` T.drop 2 bad then bad else bad <> "後"
+          (bad, map diagSpan (codes "G02350" ds)) @?= (bad, [rangeIn fid source written])
         (_, ds) <- evaluatedWith [NumberSugar] "a ##012## と ##012## と ##3##\n"
         length (codes "G02350" ds) @?= 2,
       testCase "root ADR 0603 I6: ## not followed by an ASCII digit is no number sugar" $ do
@@ -151,21 +172,42 @@ sugarFiltersTests =
         allCodes ds @?= [],
       testCase "root ADR 0603 I6: a ruby sugar without a kanji base or a reading stays with one G02351 each" $ do
         forM_ ["かな((よみ))", "漢字(())", "((よみ))"] $ \bad -> do
-          (bs, ds) <- evaluatedWith [RubySugar] ("あ" <> bad <> "い\n")
+          let source = "あ" <> bad <> "い\n"
+          (bs, ds, fid) <- evaluatedAt [RubySugar] source
           (bad, paragraphTexts bs) @?= (bad, ["あ" <> bad <> "い"])
           (bad, length (codes "G02351" ds), length (allCodes ds)) @?= (bad, 1, 1)
+          -- at the range from (( to )) (root ADR 0608)
+          (bad, map diagSpan (codes "G02351" ds)) @?= (bad, [rangeIn fid source (T.dropWhile (/= '(') bad)])
         (bs, ds) <- evaluatedWith [RubySugar] "漢字((かんじ\n"
         paragraphTexts bs @?= ["漢字((かんじ"]
         allCodes ds @?= [],
       testCase "root ADR 0603 I6: an unknown emoji shortcode stays with one G02348 each" $ do
-        (bs, ds) <- evaluatedWith [EmojiSugar] "完成 :tada: と :nosuchname: と :nosuchname:\n"
+        let source = "完成 :tada: と :nosuchname: と :nosuchname:\n"
+        (bs, ds, fid) <- evaluatedAt [EmojiSugar] source
         paragraphTexts bs @?= ["完成 🎉 と :nosuchname: と :nosuchname:"]
-        length (codes "G02348" ds) @?= 2,
-      testCase "root ADR 0603: the three filters read no file and use no effect of the driver" $ do
+        length (codes "G02348" ds) @?= 2
+        -- each at its range (root ADR 0608)
+        let at n =
+              let start = BS.length (TE.encodeUtf8 (T.intercalate ":nosuchname:" (take (n + 1) (T.splitOn ":nosuchname:" source))))
+               in mkSpan fid start (start + BS.length (TE.encodeUtf8 ":nosuchname:"))
+        map diagSpan (codes "G02348" ds) @?= [at 0, at 1],
+      testCase "root ADR 0603: the ruby and emoji filters use no effect of the driver, and the number filter only command (root ADR 0608)" $ do
         files <- libraryFiles
         let table = Map.fromList (zip (map fst files) (zip (map FileId [1 ..]) (map snd files)))
             source p = pure (maybe (Left MissingFile) Right (Map.lookup p table))
         (ds, program) <- loadProgram source ["functions/number-sugar.emet", "functions/ruby-sugar.emet", "functions/emoji-sugar.emet"]
         [d | d <- ds, diagSeverity d == Error] @?= []
-        maybe (assertFailure "no program") (\p -> programRequirements p @?= []) program
+        case program of
+          Nothing -> assertFailure "no program"
+          Just p -> do
+            programRequirements p @?= []
+            let requirementsOf path name = case Map.lookup name . miFuns =<< Map.lookup path (programModInfos p) of
+                  Just fi -> let Scheme _ (Row lead _) ty = fiScheme fi in Just (Set.toList (lead <> arrows ty))
+                  Nothing -> Nothing
+                arrows = \case
+                  TF _ (Row reqs _) next -> reqs <> arrows next
+                  _ -> Set.empty
+            requirementsOf "functions/number-sugar.emet" "numberSugar" @?= Just [ReqCommand]
+            requirementsOf "functions/ruby-sugar.emet" "rubySugar" @?= Just []
+            requirementsOf "functions/emoji-sugar.emet" "emojiSugar" @?= Just []
     ]

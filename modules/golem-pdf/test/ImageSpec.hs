@@ -106,7 +106,7 @@ streamOf n pdf =
    in BL.toStrict (Z.decompress (BL.fromStrict body))
 
 font :: Font
-font = Font "ABCDEF+Dummy" (TrueTypeProgram "not really a font") False [(1, 500)] [] 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
+font = Font "ABCDEF+Dummy" (TrueTypeProgram "not really a font") False [(1, 500)] [] (880, -1000) 880 (-120) 700 80 (0, -120, 1000, 880) 0 [(1, "A")] ("Adobe", "Identity", 0)
 
 -- ------------------------------------------------------------------ tests
 

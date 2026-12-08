@@ -14,6 +14,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
 import HostSpec (hostTests)
 import IdeSpec (ideTests)
+import InheritSpec (inheritTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
@@ -98,6 +99,7 @@ tests =
       languageTests,
       requirementTests,
       spanTests,
+      inheritTests,
       hostTests,
       exportTests,
       lintTests,

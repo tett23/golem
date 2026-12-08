@@ -175,6 +175,7 @@ test-suite golem-driver-pdf-test
     OpenTypeFeaturesSpec
     PdfScreenSpec
     PdfSpec
+    PdfX4FontsSpec
     PlatesSpec
     PopplerSpec
     PunctuationWidthSpec
@@ -297,6 +298,7 @@ test-suite golem-driver-cli-test
   build-depends:    golem-evaluate
   other-modules:
     CallsSpec
+    SugarCallSpec
     SugarFiltersSpec
     CliSpec
     DiagnosticSitesSpec

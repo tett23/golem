@@ -17,6 +17,7 @@
 ほとんどはエラーで、一つでもあれば出力を書きません。
 警告になるものは、項目の中にそう書いています。
 G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] では警告、[code: --profile prod] ではエラーです。
+ただし、G08100 は、[code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）では、[code: --profile dev] でもエラーです。
 [code: golem preflight] だけが出す G09 で始まる診断の重さは、プリフライトの設定で決まります。
 お知らせと情報は、最後の二つの節にまとめています。
 この付録にない番号は、今のバージョンの Golem では出ません。
@@ -1192,6 +1193,7 @@ PDF を組むときに出るエラーです。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
 = [strong: G08108 [code: CFF の参照を確かめきれません: …]]
   CFF の輪郭のフォントで、使う字の輪郭の命令が多すぎるか、乱数の値によっては計算が定まらないので、Golem が中身を確かめきれません。
+  PDF に埋め込むために形を直すとき、組み合わせて作る字（seac）の輪郭を割り算や乱数で計算していて、ちょうどの値で読めない場合にも出ます。
   メッセージの番号は、フォントの中のグリフの番号です。
   その字を使わないように文字を替えるか、別のフォントに替えて、PDF を組み直してください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
@@ -1206,6 +1208,18 @@ PDF を組むときに出るエラーです。
   メッセージの番号は、フォントの中の使う字のグリフの番号です。
   その字を使わないように文字を替えるか、別のフォントに替えて、PDF を組み直してください。
   PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
+= [strong: G08135 [code: CFF の合成のグリフの部品がフォントにありません: …]]
+  CFF の輪郭のフォントを PDF に埋め込むために形を直すとき、組み合わせて作る字（seac）の部品の字がフォントにありません。
+  同じ字で G08115 も出ます。
+  メッセージの番号は、フォントの中の使う字のグリフの番号です。
+  その字を使わないように文字を替えるか、別のフォントに替えて、PDF を組み直してください。
+  PDF を組むとき（[code: golem build] の PDF と [code: golem preflight]）にだけ出ます。
+= [strong: G08134 [code: フォントの寸法をちょうどの値で書けません: …]]
+  [code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）で、フォントの字の幅か縦組みの寸法を、PDF に丸めずに書けません。
+  フォントの 1 em の単位の数（unitsPerEm）が 1536 などのとき、字によって幅が割り切れない小数になるためです。
+  メッセージの番号は、フォントの中のグリフの番号です。
+  1 em が 1000 や 2048 の単位のフォントに替えて、PDF を組み直してください。
+  PDF/X-4 でない PDF では出ず、幅を小数点以下 6 桁に丸めて書きます。
 = [strong: G08110 [code: 可変フォントに名前付きインスタンスがありません: …]]
   役割の [code: instance] に書いた名前のインスタンスが、その役割のフォントにありません。
   名前は大文字と小文字を区別します。
@@ -1228,10 +1242,11 @@ PDF を組むときに出るエラーです。
   同じ書体の、CFF の輪郭の版（可変でない [code: .otf]）か TrueType の輪郭の版（[code: .ttf]）に替えてください。
   Source Serif 4 なら、[code: SourceSerif4-Regular.otf] か [code: SourceSerif4Variable-Roman.ttf] です。
   [code: golem build] の PDF と [code: golem check] と [code: golem preflight] で出ます。HTML と EPUB では出ません。
-= [strong: G08100 [code: フォントにグリフのない文字です: …]]（[code: --profile dev] では警告）
+= [strong: G08100 [code: フォントにグリフのない文字です: …]]（[code: --profile dev] では警告。PDF/X-4 の PDF ではエラー）
   フォントが持っていない文字があり、PDF では空の箱などで表示されます。
   その文字を持つフォントを [code: style.toml] の [code: \[fonts\]] に書くか、文字を替えてください。
   [code: --profile prod] ではエラーになり、PDF を書きません。
+  [code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）では、[code: --profile dev] でもエラーになり、PDF を書きません。
   [code: golem build] の PDF と [code: golem preflight] で出ます。HTML、EPUB、プレーンテキストと [code: golem check] では出ません。
   [code: golem preflight] では、同じ文字が G09002 でも出ます。
 = [strong: G08103 [code: フォント … に OpenType の機能 … がありません]]（[code: --profile dev] では警告）
@@ -1426,8 +1441,8 @@ PDF を組むときに出るエラーです。
 = [strong: E04102 [code: where の束縛が評価の途中で自分自身の値を求めました: … → … → …（…）]]
   [code: where] の名前の値を計算するのに、その名前自身の値が要ります。
   決して終わらないので、止めました。
-= [strong: E05100 [code: 知らない要求の種類です: …（使える種類: file）]]
-  シグネチャの [code: < >] の中に、[code: file] のほかの種類を書いています。
+= [strong: E05100 [code: 知らない要求の種類です: …（使える種類: file、command）]]
+  シグネチャの [code: < >] の中に、[code: file] と [code: command] のほかの種類を書いています。
 = [strong: E05101 [code: シグネチャにない要求を使っています: …]]
   関数が、シグネチャに書いていないファイルを読んでいるか、ファイルを読む関数を呼んでいます。
   メッセージの要求を、シグネチャの [code: < >] に書き足してください。

@@ -96,7 +96,10 @@ data PluginHook = PluginHook
     phBlockOverrides :: !(Map OverridableBlock PluginBlockCommand),
     -- | the channels the plugins declare (golem-doc ADR 0007)
     phChannels :: !(Map Text ChannelDecl),
-    phApplyFilters :: FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic]),
+    {- | the filters of [[filters]] over the document of a file, given the
+    handler of @Inline.call@ (root ADR 0608): the document, the
+    diagnostics and the handler after the calls of the filters -}
+    phApplyFilters :: CommandHandler -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic], CommandHandler),
     -- | the names of the context of the book the plugins ask for, in order (docs/adr/0121)
     phContextNames :: ![Text],
     -- | the plugins failed to load or to pass the checks: a name one might have given is G02282 (root ADR 0461)
@@ -104,7 +107,7 @@ data PluginHook = PluginHook
   }
 
 noPlugins :: PluginHook
-noPlugins = PluginHook Map.empty Map.empty Map.empty Map.empty Map.empty (\_ d -> Right (d, [])) [] False
+noPlugins = PluginHook Map.empty Map.empty Map.empty Map.empty Map.empty (\h _ d -> Right (d, [], h)) [] False
 
 data EvalContext = EvalContext
   { ctxFile :: !FileId,

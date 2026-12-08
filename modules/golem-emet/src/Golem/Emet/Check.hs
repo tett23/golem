@@ -163,7 +163,7 @@ builtinCons =
 
 -- | The names of the built-in modules, which no type or constructor of a user may take.
 builtinModuleNames :: [Name]
-builtinModuleNames = ["List", "String", "File", "Inline", "Block", "Layout"]
+builtinModuleNames = ["List", "String", "File", "Inline", "Block", "Layout", "Symbol"]
 
 -- | The keys of the data types of the semantic IR (docs/adr/0162).
 inlineTypeKey, blockTypeKey :: Text
@@ -506,9 +506,9 @@ typeOf cx vars = go
 
 -- ** Rows of requirements (docs/adr/0161)
 
--- | The kinds of requirements of v1.
+-- | The kinds of requirements of v1, and @command@ of the filters (root ADR 0608).
 requirementKinds :: [Name]
-requirementKinds = ["file"]
+requirementKinds = ["file", "command"]
 
 {- | A written row; the requirements that are not right are left out, as
 'rowDiagnostics' reports them.
@@ -525,6 +525,8 @@ reqOf :: Ctx -> ReqE -> (ReqE, Either ReqProblem Req)
 reqOf cx q = (q,) $ case (reqKind q, reqArgs q) of
   ("file", [p]) -> either (Left . BadPath p) (Right . ReqFile . T.pack) (normalizePath (T.unpack p))
   ("file", _) -> Left FileArity
+  ("command", []) -> Right ReqCommand
+  ("command", _) -> Left (HostArity "command")
   (k, args)
     | scBundled (cxScope cx),
       Just effect <- find ((== k) . effectName) [minBound .. maxBound] ->
@@ -576,7 +578,7 @@ rowDiagnostics cx lead t =
             diagnostic "G03004" Error (spanOf cx (reqLoc q)) ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other) : inRow seen lower rest
         | otherwise = inRow (Map.insert r () seen) (rememberPath r lower) rest
       rememberPath (ReqFile p) = Map.insert (T.toLower p) p
-      rememberPath (ReqHost _) = id
+      rememberPath _ = id
    in kindDiag <> problems <> repeats
 
 -- | A variable of a type or of a row, where it is written.
@@ -1574,7 +1576,17 @@ checkExports cx decls sigs =
               DEq q -> [sigType bs | Where _ bsx <- eqWheres q <> guardWs (eqRhs q), BSig bs <- bsx]
               _ -> []
           ]
-   in (sigDiags <> dupDiags <> elsewhere, exports)
+      -- the requirement command in a function .gm calls, which has no handler there (root ADR 0608)
+      commandDiags =
+        [ diagnostic "E05110" Error (spanOf cx (reqLoc q)) ("要求 command は pub filter の関数と種類の語の無い関数にだけ書けます: " <> kindWord k <> " " <> sigName s)
+        | s <- topSigs,
+          Just (k, _) <- [sigKind s],
+          k /= KindFilter,
+          r <- rowsOf (sigRow s) (sigType s),
+          q <- rowReqs r,
+          reqKind q == "command"
+        ]
+   in (sigDiags <> dupDiags <> elsewhere <> commandDiags, exports)
   where
     nameSpace = \case
       KindInline -> 0 :: Int

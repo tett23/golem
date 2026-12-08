@@ -5,7 +5,7 @@ B1-03	B.1	Info	All	Restricted	6.10.2	ISO 表 B.1 p.24	PDF16-INFO-01、PDF16-INFO
 B1-04	B.1	Info	GTS_PDFXConformance	Prohibited	6.11	ISO 表 B.1 p.24	X4-DECL-03	covered	なし	なし	なし	なし
 B1-05	B.1	Info	GTS_PDFXVersion	Restricted	6.10.2	ISO 表 B.1 p.24	PDF16-INFO-04、PDF16-INFO-02	covered	なし	なし	なし	X-4p では値も PDF/X-4p にそろえる (X4P-M04)。
 B1-06	B.1	Catalog	AcroForm	Restricted	6.26	ISO 表 B.1 p.24	X4-XFA-01	covered	なし	なし	なし	なし
-B1-07	B.1	Catalog	Metadata	Restricted	6.10、6.11、A.3	ISO 表 B.1 p.24	X4-XMP-01〜X4-XMP-14、X4-DECL-01、X4-DECL-02、X4P-19	partial	なし	なし	なし	6.10.1 の 2、3、4、6 と 6.10.6 が partial か none である (索引)。A.3 は pdf-x-4-annex-a-rules.tsv の X4P-19 が新しく受け持つ。
+B1-07	B.1	Catalog	Metadata	Restricted	6.10、6.11、A.3	ISO 表 B.1 p.24	X4-XMP-01〜X4-XMP-14、X4-DECL-01、X4-DECL-02、X4P-19	partial	なし	なし	なし	6.10.1 の 2、3、4、6 と 6.10.6 が partial か none である (索引)。A.3 は ../x4-ledger/annex-a-rules.tsv の X4P-19 が新しく受け持つ。
 B1-08	B.1	Catalog	OCProperties	Restricted	6.24	ISO 表 B.1 p.24	PDF16-OCG-01、PDF16-OCG-05、PDF16-OCG-06、PDF16-OCG-07、PDF16-OCG-14、PDF16-OCG-15、PDF16-OCG-19	partial	なし	なし	なし	6.24 の 5 (Configs の各要素が一つの変種を定める) が partial である。
 B1-09	B.1	Catalog	OutputIntents	Restricted	6.4.2、A.2	ISO 表 B.1 p.24	X4-INTENT-01〜X4-INTENT-15、X4-COLOUR-11〜X4-COLOUR-14、X4P-07〜X4P-18	conflict	なし	なし	なし	X-4p では X4-INTENT-06 (DestOutputProfile の必須) と X4-INTENT-07 (DestOutputProfileRef の禁止) が A.2 と逆になる。X4P-M01 と X4P-M02 で解く。勧告は X4-REC-02〜X4-REC-08。
 B1-10	B.1	Catalog	Perms	Restricted	6.15	ISO 表 B.1 p.24	PDF16-PERMS-01、PDF16-SIG-01	covered	なし	なし	なし	なし

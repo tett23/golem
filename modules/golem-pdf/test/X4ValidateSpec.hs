@@ -1,0 +1,247 @@
+-- | The PDF/X-4 file-conformance checker and its rule ledger (golem-pdf ADR 0017).
+module X4ValidateSpec (x4ValidateTests) where
+
+import Control.Monad (forM_, unless)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BC
+import Data.List (nub, sort)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (mapMaybe)
+import Data.Text (Text)
+import Data.Text qualified as T
+import Golem.Pdf (verifyPdf, x4Ledger, x4Reason, x4Rule, x4Unchecked)
+import Golem.Pdf.X4.Ledger
+import Golem.Pdf.X4.Validate
+import Test.Tasty
+import Test.Tasty.HUnit
+import X4Pdf
+
+ledgerDir :: FilePath
+ledgerDir = "../../docs/golem-pdf/x4-ledger"
+
+withLedger :: (Ledger -> Assertion) -> Assertion
+withLedger k = loadLedger ledgerDir >>= either (assertFailure . T.unpack) k
+
+none :: Callers
+none = Callers [] []
+
+-- | The rows whose implementation is complete (Golem.Pdf.X4.Validate), and the reading of the file.
+completeRows :: [Text]
+completeRows =
+  [ "X4-READ-01",
+    "X4-ENCRYPT-01",
+    "X4-FILES-01",
+    "X4-FILES-02",
+    "X4-FILES-04",
+    "X4-POSTSCRIPT-01",
+    "X4-POSTSCRIPT-02",
+    "X4-PRESENT-01",
+    "X4-PRESENT-02",
+    "X4-XFA-01",
+    "X4-DECL-03",
+    "X4-PAGE-01",
+    "X4-PAGE-02",
+    "X4-PAGE-03",
+    "X4-PAGE-04",
+    "X4-PAGE-05",
+    "X4-XMP-01",
+    "X4-DECL-01",
+    "X4-TRAPPED-01",
+    "X4-XMP-14",
+    "X4-INTENT-07"
+  ]
+
+-- | The ledger with only these file rules, and every row of the other kinds.
+only :: [Text] -> Ledger -> Ledger
+only ids l = l {ledgerRules = [r | r <- ledgerRules l, ruleKind r /= FileRule || ruleId r `elem` ids]}
+
+outcomeOf :: Text -> Validation -> Maybe Outcome
+outcomeOf i v = lookup i [(resultRule r, resultOutcome r) | r <- validationRules v]
+
+adviceOf :: Text -> Validation -> Maybe AdviceResult
+adviceOf i v = lookup i [(adviceRule a, a) | a <- validationAdvice v]
+
+reasonOf :: Outcome -> Maybe Reason
+reasonOf = \case
+  Undetermined r -> Just r
+  _ -> Nothing
+
+-- | A Type 1 font program that the text of the page does not use.
+withType1 :: Pdf -> Pdf
+withType1 p =
+  let n = length (pdfBodies p)
+   in pageWith "" ("/Font << /F1 " <> num (n + 1) <> " 0 R >>")
+        $ addObject "<< /Type /FontDescriptor /FontName /AAAAAA+Std /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile 9 0 R >>"
+        $ addObject (streamOf "/Length1 6 /Length2 0 /Length3 0" "%!PS-1")
+        $ addObject ("<< /Type /Font /Subtype /Type1 /BaseFont /AAAAAA+Std /FontDescriptor " <> num (n + 3) <> " 0 R >>") p
+
+-- | A JPX image XObject in the resources of the page, whose dictionary has these entries.
+withJpx :: ByteString -> Pdf -> Pdf
+withJpx entries p =
+  let n = length (pdfBodies p)
+   in pageWith entries ("/XObject << /Im1 " <> num (n + 1) <> " 0 R >>") (addObject (streamOf "/Type /XObject /Subtype /Image /Width 1 /Height 1 /Filter /JPXDecode" "\0\0\0\x0cjP  \r\n\x87\n") p)
+
+streamOf :: ByteString -> ByteString -> ByteString
+streamOf dict bytes = "<< " <> dict <> " /Length " <> num (BS.length bytes) <> " >>\nstream\n" <> bytes <> "\nendstream"
+
+num :: Int -> ByteString
+num = BC.pack . show
+
+check :: Ledger -> Pdf -> Validation
+check l = validate l none . render
+
+x4ValidateTests :: TestTree
+x4ValidateTests =
+  testGroup
+    "golem-pdf ADR 0017: the PDF/X-4 file-conformance checker"
+    [ testCase "golem-pdf ADR 0017: the minimal PDF/X-4 of the tests has no preflight finding" $
+        map x4Rule (verifyPdf (render minimalPdf)) @?= [],
+      testCase "golem-pdf ADR 0017 I2, I9: with the complete rules, the minimal PDF/X-4 conforms to the file requirements and lists the requirements outside the file" $
+        withLedger $ \full -> do
+          let v = check (only completeRows full) minimalPdf
+          [(resultRule r, resultOutcome r) | r <- validationRules v, resultOutcome r `notElem` [Conforms, NotApplicable]] @?= []
+          validationConclusion v @?= ConformsToFileRequirements
+          assertBool "requirements outside the file" (not (null (validationExternal v))),
+      testCase "golem-pdf ADR 0017 I2: with the whole ledger, the minimal PDF/X-4 is undecided, not conforming, while rules are not implemented" $
+        withLedger $ \full -> do
+          let v = check full minimalPdf
+          validationConclusion v @?= Undecided
+          assertBool "an undecided rule" (any (\r -> reasonOf (resultOutcome r) == Just Unreadable) (validationRules v)),
+      testCase "golem-pdf ADR 0017 I1, I7: no violation and a Type 1 font program: undecided, the reason is that it needs running" $
+        withLedger $ \full -> do
+          let type1 = [ruleId r | r <- ledgerRules full, ruleTable r == "type1-postscript-predicates"]
+              v = check (only (completeRows <> type1) full) (withType1 minimalPdf)
+          [o | r <- validationRules v, resultRule r `notElem` type1, let { o = resultOutcome r }, o `notElem` [Conforms, NotApplicable]] @?= []
+          nub [resultOutcome r | r <- validationRules v, resultRule r `elem` type1] @?= [Undetermined NeedsExecution]
+          validationConclusion v @?= Undecided,
+      testCase "golem-pdf ADR 0017 I3, I7: one violation and a JPX image with a key-locked box: nonconforming, and the box rule stays undecided" $
+        withLedger $ \full -> do
+          let keyed = [ruleId r | r <- ledgerRules full, ruleState r == Undecidable NeedsKey]
+              v = check (only (completeRows <> keyed) full) (withJpx "/PresSteps << >>" minimalPdf)
+          assertBool "a rule needs a key" (not (null keyed))
+          [resultRule r | r <- validationRules v, resultOutcome r == Violates] @?= ["X4-PRESENT-02"]
+          nub [resultOutcome r | r <- validationRules v, resultRule r `elem` keyed] @?= [Undetermined NeedsKey]
+          validationConclusion v @?= Nonconforming,
+      testCase "golem-pdf ADR 0017 I3: every undecided rule stays in the result of a nonconforming file" $
+        withLedger $ \full -> do
+          let v = check full (pageWith "/PresSteps << >>" "" minimalPdf)
+          validationConclusion v @?= Nonconforming
+          length (validationRules v) @?= length [r | r <- ledgerRules full, ruleKind r == FileRule, isJudged (ruleState r)]
+          assertBool "undecided rules remain" (any (\r -> reasonOf (resultOutcome r) /= Nothing) (validationRules v)),
+      testCase "golem-pdf ADR 0017 I4: a colour space direct or indirect, a content stream compressed or not, give the same states of the rules that are not lexical" $
+        withLedger $ \full -> do
+          let fn = length (pdfBodies minimalPdf) + 1
+              sep = "[/Separation /Gold /DeviceCMYK " <> num fn <> " 0 R]"
+              withFn = addObject "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.8 0.1] /N 1 >>" minimalPdf
+              content = "/CS0 cs 1 scn 0 0 10 10 re f"
+              direct' = setObject 7 (streamOf "" content) (pageWith "" ("/ColorSpace << /CS0 " <> sep <> " >>") withFn)
+              indirect' = setObject 7 (streamOf "" content) (pageWith "" ("/ColorSpace << /CS0 " <> num (fn + 1) <> " 0 R >>") (addObject sep withFn))
+              hexed = setObject 7 (streamOf "/Filter /ASCIIHexDecode" (hexOf content <> ">")) (pageWith "" ("/ColorSpace << /CS0 " <> sep <> " >>") withFn)
+              lexical = [ruleId r | r <- ledgerRules full, ruleLexical r]
+              states v = [(resultRule r, resultOutcome r) | r <- validationRules v, resultRule r `notElem` lexical]
+          states (check full indirect') @?= states (check full direct')
+          states (check full hexed) @?= states (check full direct'),
+      testCase "golem-pdf ADR 0017 I5: the same PDF, ledger and lists give the same result twice" $
+        withLedger $ \full -> do
+          let callers = Callers ["Corporate Blue"] ["Rouge"]
+              pdf = render (separationPdf ["Corporate Blue", "シアン", "DIC 156"])
+          validate full callers pdf @?= validate full callers pdf,
+      testCase "golem-pdf ADR 0017 I6: a PDF whose broken cross-reference a repair could read does not conform" $
+        withLedger $ \full -> do
+          let good = render minimalPdf
+              before = fst (BS.breakSubstring "startxref\n" good)
+              broken = before <> "startxref\n" <> num 12 <> "\n%%EOF\n"
+              v = validate full none broken
+          outcomeOf "X4-READ-01" v @?= Just Violates
+          assertBool "not conforming" (validationConclusion v /= ConformsToFileRequirements)
+          validationConclusion v @?= Nonconforming,
+      testCase "golem-pdf ADR 0017 I7: nesting at the limit is read; one more is undecided over the limits, and the limit is in the result" $
+        withLedger $ \full -> do
+          -- the page dictionary and 255 arrays are 256 levels
+          let at = check (only completeRows full) (pageWith ("/Golem " <> nested 255) "" minimalPdf)
+              over = check (only completeRows full) (pageWith ("/Golem " <> nested 256) "" minimalPdf)
+          outcomeOf "X4-READ-01" at @?= Just Conforms
+          outcomeOf "X4-READ-01" over @?= Just (Undetermined OverLimit)
+          limitNesting (validationLimits over) @?= 256
+          validationConclusion over @?= Undecided,
+      testCase "golem-pdf ADR 0017 I7: a stream that the standard allows and the checker cannot decode is undecided, unreadable" $
+        withLedger $ \full -> do
+          let v = check full (setObject 7 (streamOf "/Filter /RunLengthDecode" "\x0c0 0 m 10 10 l S\x80") minimalPdf)
+          outcomeOf "X4-OPERATOR-01" v @?= Just (Undetermined Unreadable),
+      testCase "golem-pdf ADR 0017 I7: every undecided rule has one of the four reasons" $
+        withLedger $ \full ->
+          forM_ [minimalPdf, withType1 minimalPdf, withJpx "" minimalPdf] $ \p ->
+            forM_ (validationRules (check full p)) $ \r -> case resultOutcome r of
+              Undetermined reason -> assertBool (show r) (reason `elem` [minBound .. maxBound])
+              _ -> pure (),
+      testCase "golem-pdf ADR 0017 I8, I12: ｼｱﾝ and cyan do not follow the process-colour recommendation, シアン 2 is not reported; the conclusion does not change" $
+        withLedger $ \full -> do
+          let pdf = render (separationPdf ["ｼｱﾝ", "cyan", "シアン 2"])
+              v = validate full none pdf
+              plain = validate full (Callers ["ｼｱﾝ", "cyan", "シアン 2"] []) pdf
+          fmap adviceOutcome (adviceOf "X4-REC-10" v) @?= Just DoesNotFollow
+          fmap adviceFindings (adviceOf "X4-REC-10" v) @?= Just (sort ["ｼｱﾝ", "cyan"])
+          validationConclusion v @?= validationConclusion plain
+          [(resultRule r, resultOutcome r) | r <- validationRules v] @?= [(resultRule r, resultOutcome r) | r <- validationRules plain],
+      testCase "golem-pdf ADR 0017 I8: DIC 156 follows the spot-name recommendation and Corporate Blue does not; the conclusion does not change" $
+        withLedger $ \full -> do
+          let v = check full (separationPdf ["DIC 156", "Corporate Blue"])
+          fmap adviceFindings (adviceOf "X4-REC-09" v) @?= Just ["Corporate Blue"]
+          validationConclusion v @?= validationConclusion (validate full (Callers ["Corporate Blue"] []) (render (separationPdf ["DIC 156", "Corporate Blue"])))
+          fmap adviceOutcome (adviceOf "X4-REC-09" (check full (separationPdf ["DIC 156", "PANTONE 185 C", "hks 43 k"]))) @?= Just Follows
+          fmap adviceOutcome (adviceOf "X4-REC-09" (validate full (Callers ["Corporate Blue"] []) (render (separationPdf ["CORPORATE BLUE"])))) @?= Just Follows
+          fmap adviceOutcome (adviceOf "X4-REC-10" (validate full (Callers [] ["Rouge"]) (render (separationPdf ["rouge"])))) @?= Just DoesNotFollow,
+      testCase "golem-pdf ADR 0017 I9: the result lists the requirements outside the file and the SHA-256 of every table, whatever the conclusion" $
+        withLedger $ \full ->
+          forM_ [minimalPdf, pageWith "/PresSteps << >>" "" minimalPdf] $ \p -> do
+            let v = check full p
+            map fst (validationExternal v) @?= [ruleId r | r <- ledgerRules full, ruleKind r == ExternalRequirement]
+            map fst (validationLedgerHashes v) @?= map fst (ledgerHashes full)
+            assertBool "hashes" (all ((== 64) . T.length . snd) (validationLedgerHashes v)),
+      testCase "golem-pdf ADR 0017 I10: the rule of a result has its ledger identifier and, when implemented, the preflight rule name" $
+        withLedger $ \full -> do
+          let v = check full (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (Custom) /DestOutputProfile 6 0 R >>" minimalPdf)
+              r = [x | x <- validationRules v, resultRule x == "X4-INTENT-14"]
+          map resultOutcome r @?= [Violates]
+          map resultImplementations r @?= [["output-condition-info"]]
+          forM_ (validationRules v) $ \x -> assertBool (show x) (not (T.null (resultRule x))),
+      testCase "golem-pdf ADR 0017 I11: a preflight violation is a violation of the checker, a preflight uninspected rule is undecided with its reason" $
+        withLedger $ \full ->
+          forM_ [pageWith "/PresSteps << >>" "" minimalPdf, setObject 7 (streamOf "/Filter /RunLengthDecode" "\x80") minimalPdf, setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (Custom) /DestOutputProfile 6 0 R >>" minimalPdf] $ \p -> do
+            let findings = verifyPdf (render p)
+                v = check full p
+            assertBool "findings" (not (null findings))
+            forM_ (Map.toList (Map.fromListWith (<>) [(x4Ledger f, [f]) | f <- findings])) $ \(row, fs) ->
+              outcomeOf row v
+                @?= Just
+                  ( if any (not . x4Unchecked) fs
+                      then Violates
+                      else Undetermined (minimum (mapMaybe x4Reason fs))
+                  ),
+      testCase "golem-pdf ADR 0017 I10: each preflight rule maps to a row of the ledger whose implementation names it" $
+        withLedger $ \full -> do
+          let rows = Map.fromList [(ruleId r, r) | r <- ledgerRules full]
+              pdfs = [minimalPdf, pageWith "/PresSteps << >>" "" minimalPdf, setObject 7 (streamOf "/Filter /RunLengthDecode" "\x80") minimalPdf, withType1 minimalPdf, withJpx "" minimalPdf, trailerWith "/Encrypt << >>" minimalPdf]
+          forM_ (concatMap (verifyPdf . render) pdfs) $ \f -> case Map.lookup (x4Ledger f) rows of
+            Nothing -> assertFailure ("no ledger row for " <> show f)
+            Just r -> do
+              assertBool (show f) (x4Rule f `elem` ruleImplementations r)
+              assertBool (show f) (ruleKind r == FileRule && isJudged (ruleState r)),
+      testCase "golem-pdf ADR 0017: a ledger whose limits are not those of the checker is refused" $ do
+        files <- mapM (\n -> (n,) <$> BS.readFile (ledgerDir <> "/" <> n)) ["limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", "decisions.tsv"]
+        let changed = [(n, if n == "limits.tsv" then BC.pack (map (\c -> if c == '6' then '7' else c) (BC.unpack b)) else b) | (n, b) <- files]
+        either (const (pure ())) (const (assertFailure "accepted")) (parseLedger changed)
+        unless (either (const False) (const True) (parseLedger files)) (assertFailure "the tables alone are refused")
+    ]
+
+isJudged :: RuleState -> Bool
+isJudged = \case
+  Decided -> True
+  Undecidable _ -> True
+  _ -> False
+
+hexOf :: ByteString -> ByteString
+hexOf = BS.concatMap (\w -> BC.pack [digit (w `div` 16), digit (w `mod` 16)])
+  where
+    digit d = "0123456789abcdef" !! fromIntegral d

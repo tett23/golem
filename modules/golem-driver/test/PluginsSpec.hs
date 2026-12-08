@@ -1494,7 +1494,7 @@ pluginTests =
                 cache <- defaultCacheDir
                 lockText <- TIO.readFile (tmp </> "plugins.lock")
                 m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
-                hook <- loadPlugins tmp Map.empty cache (FileId 0) "" (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
+                hook <- loadPlugins tmp Map.empty cache (FileId 0) "" (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
                 let overrides = map builtinName (Map.keys (phOverrides hook))
                 pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
           keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))

@@ -78,9 +78,9 @@ import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
+import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
-import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.LayoutSpec (PageGeometry (..))
@@ -152,8 +152,9 @@ data LoadedFonts = LoadedFonts
     without a ToUnicode entry); IO, since the
     subset is made as the PDF is written (docs/adr ADR 0034); a font that
     cannot be embedded is its diagnostics (G08018, golem-pdf ADR 0011;
-    G08107, Golem ADR 0357; G08108 and G08109, Golem ADR 0390)
-    -} lfEmbed :: Int -> Bool -> [(Int, Text)] -> IO (Either [Diagnostic] (P.Font, Bool)),
+    G08107, Golem ADR 0357; G08108 and G08109, Golem ADR 0390; G08135 at the
+    first character of a glyph by the function given, golem-pdf ADR 0019)
+    -} lfEmbed :: Int -> Bool -> (Int -> Maybe SrcSpan) -> [(Int, Text)] -> IO (Either [Diagnostic] (P.Font, Bool)),
     {- | the height of the centre of the ideographic em box above the
     baseline of a face number, in em (golem-driver ADR 0015)
     -} lfEmBoxCentral :: Int -> Rational,
@@ -486,7 +487,8 @@ runsOf fonts look txt
     parts
       | T.any isTieBar txt = grouped (joinTieBars graphemes)
       | Just matches <- unicodeFontMatcher fonts,
-        any (matches look) graphemes = grouped graphemes
+        any (matches look) graphemes =
+          grouped graphemes
       | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || latinIn look a == latinIn look b) txt)
     side r = let latin = latinIn look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
 

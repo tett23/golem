@@ -211,7 +211,7 @@ InDesign が文書のメタデータに書くプロパティは、次のとお�
 - pdf:Producer、pdf:Trapped（False）。
 - pdfxid:GTS_PDFXVersion と pdfx:GTS_PDFXVersion（名前空間 `http://ns.adobe.com/pdfx/1.3/`）。
 
-xmpMM:InstanceID と xmpMM:OriginalDocumentID は、XMP 2005 のプロパティの表（`pdf-x-4-supplement-xmp-properties.tsv`）に無い。
+xmpMM:InstanceID と xmpMM:OriginalDocumentID は、XMP 2005 のプロパティの表（`../x4-ledger/supplement-xmp-properties.tsv`）に無い。
 キーワードは dc:subject にだけ入り、pdf:Keywords と Info の Keywords は書かれない。
 「k1, k2」のような区切りを含むキーワードは、一つの li のまま書かれる（3g-meta-empty-title.pdf）。
 
@@ -826,11 +826,11 @@ InDesign 2027 の PDF/X の規格の選択肢は、PDF/X-1a:2001、PDF/X-3:2002�
    この名前が ICC の登録簿にあるかは確かめていない（未確認）。
 4. ページの LastModified（PDF Reference 1.6 の表 3.27）。
    probe1-mixed.pdf の obj 12 のページは PieceInfo を持ち、LastModified を持たない。
-   研究の台帳（`pdf-x-4-pdf16-dictionary-keys.tsv` の 93 行）は、この LastModified を条件つきの必須としている。
+   研究の台帳（`../x4-ledger/pdf16-dictionary-keys.tsv` の 93 行）は、この LastModified を条件つきの必須としている。
    PieceInfo の中のデータの辞書の LastModified は、日付の書式でなく、BOM の付いた UTF-16BE の文字列である。
 5. ToUnicode の codespace（PDF Reference 1.6 の 5.6.4、5.9）。
    3b-inline-graphic.pdf の obj 15 は、2 バイトの codespace `<0000> <FFFF>` のもとで 1 バイトのコード `<20>` を bfchar に書く。
-   研究の CMap の規則（`pdf-x-4-cmap-mapping-predicates.tsv` の CM-S04、CM-M01）を ToUnicode に当てると、このコードは codespace に属さない。
+   研究の CMap の規則（`../x4-ledger/cmap-mapping-predicates.tsv` の CM-S04、CM-M01）を ToUnicode に当てると、このコードは codespace に属さない。
 
 ## 確かめられなかったこと
 
