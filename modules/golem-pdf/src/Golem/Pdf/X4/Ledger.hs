@@ -1,10 +1,11 @@
 {- | The rule ledger of the PDF/X-4 checker (golem-pdf ADR 0017): the
 tables under docs/golem-pdf/x4-ledger/, read from their bytes. A rule
 table has the eleven columns 識別子, 根拠, 種類, 字句の規則, 適用の条件,
-合格の条件, 失敗の例, 実装の規則名, 状態, 正の行 and 備考; four tables hold
+合格の条件, 失敗の例, 実装の規則名, 状態, 正の行 and 備考; five tables hold
 other rows: the decisions (decisions.tsv), the fixed limits (limits.tsv),
-and the spot-name patterns and process-colour words of the 6.4.3.4
-recommendation. The ledger keeps the SHA-256 of each table it was read
+the spot-name patterns and process-colour words of the 6.4.3.4
+recommendation, and the reference names of the ICC registry
+(icc-registry-names.tsv, golem-pdf ADR 0021). The ledger keeps the SHA-256 of each table it was read
 from, in the order of the file names.
 -}
 module Golem.Pdf.X4.Ledger
@@ -16,6 +17,7 @@ module Golem.Pdf.X4.Ledger
     Limits (..),
     SpotPattern (..),
     checkerLimits,
+    checkerRegistryNames,
     parseLedger,
     loadLedger,
   )
@@ -24,7 +26,7 @@ where
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.List (sortOn)
+import Data.List (sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -107,11 +109,22 @@ data Ledger = Ledger
 checkerLimits :: Limits
 checkerLimits = Limits maxNesting maxRevisions maxXrefEntries maxDecodedBytes 128
 
+{- | The reference names of the ICC characterization data registry that
+the checker knows (golem-pdf ADR 0021): the names of icc-registry-names.tsv,
+written by hand. A name not in it is undecided, never a violation.
+-}
+checkerRegistryNames :: [Text]
+checkerRegistryNames = ["CGATS TR 001", "FOGRA39", "JC200103"]
+
 ruleHeader :: [Text]
 ruleHeader = ["識別子", "根拠", "種類", "字句の規則", "適用の条件", "合格の条件", "失敗の例", "実装の規則名", "状態", "正の行", "備考"]
 
 otherTables :: [FilePath]
-otherTables = ["decisions.tsv", "limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv"]
+otherTables = ["decisions.tsv", "limits.tsv", "spot-name-patterns.tsv", "process-color-words.tsv", registryTable]
+
+-- | The table of the reference names of the ICC registry (golem-pdf ADR 0021).
+registryTable :: FilePath
+registryTable = "icc-registry-names.tsv"
 
 {- | Read the ledger from its tables, given as file names (without the
 directory) and bytes. Every rule table must have the header and eleven
@@ -129,6 +142,8 @@ parseLedger files = do
     dups -> Left ("識別子が二度以上あります: " <> T.intercalate "、" dups)
   limits <- table "limits.tsv" >>= parseLimits
   unless (limits == checkerLimits) (Left "台帳の上限が検査器の上限と違います")
+  registryNames <- table registryTable >>= fmap (map head') . rows 2
+  unless (sort registryNames == sort checkerRegistryNames) (Left "台帳の ICC の登録簿の参照名が検査器の一覧と違います")
   patterns <- table "spot-name-patterns.tsv" >>= fmap (map pattern) . rows 4
   words' <- table "process-color-words.tsv" >>= fmap (map head') . rows 3
   pure

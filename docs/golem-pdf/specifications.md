@@ -6,8 +6,9 @@ golem-pdf は、Golem の PDF を書き、図版を PDF に置くモジュール
 ## PDF/X-4 の出力
 
 印刷用 PDF の出力インテントは、印刷条件の識別子（`PdfX` の `pxCondition`）から、印刷条件を名づける項目を決める（[golem-pdf ADR 0018](adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
-`Golem.Pdf.Writer` の `outputConditionEntries` は、ICC の登録簿にあると扱う印刷条件を、コードの一覧に持つ。
-その一覧は `JC200103`（名前は `Japan Color 2001 Coated`）だけであり、検査器の一覧（`knownRegistered`）とは別に持つ。
+`Golem.Pdf.Writer` の `outputConditionEntries` は、ICC の登録簿にあると扱う印刷条件を、コードの一覧 `registeredConditions` から引く。
+その一覧は `JC200103`（名前は `Japan Color 2001 Coated`）だけであり、検査器の一覧（`Golem.Pdf.X4.Ledger` の `checkerRegistryNames`）とは別に持つ。
+書き出しの一覧の印刷条件は、どれも検査器の一覧にある（[golem-pdf ADR 0021](adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
 
 | 印刷条件 | `RegistryName` | `OutputCondition` | `Info` |
 | --- | --- | --- | --- |
@@ -89,13 +90,13 @@ Golem が書く出力インテントと、内蔵の sRGB のプロファイル�
 
 検査結果には条項番号、規則の識別子、理由と、分かる範囲で PDF のオブジェクト番号とページ番号を持たせる。
 検査結果は違反か未検査かを示す。
-未検査の理由には、参照を解決できないことや、ストリームを解釈できないことがある。
+未検査の理由には、参照を解決できないことや、ストリームを解釈できないことや、印刷条件の参照名が台帳の ICC の登録簿の一覧に無いことがある。
 結果は条項、ページツリー中のページの順、オブジェクト番号の順に並べる。
 
 | ISO 15930-7:2010 の条項 | 検査すること | 残る確認 |
 | --- | --- | --- |
 | 5、6.1–6.3 | PDF/X-4 の宣言は XMP から読む。印刷の内容はページと、印刷要素である TrapNet と PrinterMark の外観からたどる | PDF Reference に照らしたファイル全体の検証と、印刷条件に対する内容の適性 |
-| 6.4 | `GTS_PDFX` の出力インテントは一つであり、印刷条件の文字列、条件によって要る `Info`（PDF Reference 表 10.50）、埋め込み ICC のクラスと色空間、`N` を調べる。印刷要素のデバイス色空間と出力インテントの組み合わせ、同一の CMYK ICC プロファイルの再使用を調べる | 全 ICC タグの意味、変換結果と印刷条件の適性、未知の登録先と印刷条件の確認 |
+| 6.4 | `GTS_PDFX` の出力インテントは一つであり、印刷条件の文字列、条件によって要る `Info`（PDF Reference 表 10.50）、埋め込み ICC のクラスと色空間、`N` を調べる。印刷要素のデバイス色空間と出力インテントの組み合わせ、同一の CMYK ICC プロファイルの再使用を調べる | 全 ICC タグの意味、変換結果と印刷条件の適性、台帳の一覧に無い印刷条件の登録の確認 |
 | 6.5、6.6 | 印刷に使うフォントの埋め込み、解決できるグリフの `.notdef` 参照、フォント名と色材名を調べる。モード 3 だけで描くフォントは埋め込みを要求しない | 埋め込んだ全フォントのグリフ幅とエンコーディング |
 | 6.7、6.8 | `OPI`、Form XObject の `Ref`、外部ファイルを指すストリームとファイル仕様、規格にないフィルターを調べる | 画像コーデックの全制約と圧縮データの網羅検証 |
 | 6.9–6.11 | XMP の構造、必須のプロパティと接頭辞、フィルター、禁止の XMP ヘッダー属性、文書情報辞書との値の一致、トレーラーの `ID` を調べる | ファイルを更新したときの日時と識別子の変化、印刷条件に対するトラッピングの適性 |
@@ -108,7 +109,11 @@ Golem が書く出力インテントと、内蔵の sRGB のプロファイル�
 | 6.27 | 該当する検査なし | JPEG2000 の色空間やビット深度。Golem の PDF 図版の読み手は JPEG2000 圧縮を拒む |
 
 6.4.2.1 の印刷条件の識別子は PDFDocEncoding または UTF-16BE のテキスト文字列として読む（[PDF Reference 1.6](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.6.pdf)、3.8.1）。
-`RegistryName` が `http://www.color.org` のとき、`JC200103`、`FOGRA39`、`CGATS TR 001` は登録を確認できる（[ICC の印刷条件登録簿](https://registry.color.org/cmyk-registry/)）。
+`RegistryName` が `http://www.color.org` のとき、検査器は識別子を、台帳の ICC の登録簿の参照名の一覧（`icc-registry-names.tsv`）に照らす（[golem-pdf ADR 0021](adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
+一覧の参照名は `JC200103`、`FOGRA39`、`CGATS TR 001` であり、メンテナーが登録簿のページで確かめた日付は、どれも `未確認` である。
+識別子が一覧にあれば、登録の照合の指摘を出さない。
+一覧に無ければ、規則 `output-condition-registry` を未検査とし、理由を `登録簿の一覧に無い` とする。
+`RegistryName` が `http://www.color.org` でない値なら、規則 `output-condition-registry` の違反とする。
 ISO 15930-7:2010 の 6.4.2.1 と 6.4.3.3 が参照する ISO 15076-1:2005 は、ICC v4.2 に対応する（[ICC の版の一覧](https://www.color.org/v4spec/)）。
 
 ## PDF/X-4 のファイルの要件の検査器
@@ -140,7 +145,7 @@ PDF/X-4p の外部のプロファイルを呼び出し側がパスで渡す入�
 | 状態 | 意味 |
 | --- | --- |
 | `確定` | 合格の条件が決まっている |
-| `判定不能:<理由>` | ファイルを実行せずには決まらない。理由は `実行が要る`、`鍵が要る`、`リソースの上限を超えた`、`読めない` のどれか |
+| `判定不能:<理由>` | ファイルを実行せずには決まらない。理由は `実行が要る`、`鍵が要る`、`リソースの上限を超えた`、`読めない` のどれか。`登録簿の一覧に無い` は検査器の結果だけに出る理由で、台帳の状態には書かない |
 | `対象外` | ファイル外の要件、書き手の義務、読み手の義務 |
 | `参照` | 同じ要件を持つ別の行を `正の行` の列で指し、合格の条件を持たない |
 
@@ -155,9 +160,10 @@ PDF/X-4p の外部のプロファイルを呼び出し側がパスで渡す入�
 | `spot-name-patterns.tsv` | 色見本帳の特色名の形（接頭辞と、番号の後に置ける語） |
 | `process-color-words.tsv` | 特色名に使わないプロセス色の名前とその訳語 |
 | `decisions.tsv` | [判定の決定](research/pdf-x-4-final-decisions.md) の 86 項目と、それを写した台帳の行 |
+| `icc-registry-names.tsv` | 出力インテントの登録の照合（`X4-IDX-6.4.2.1-11`）に使う、ICC の登録簿の参照名と、メンテナーがそれを確かめた日付（確かめていなければ `未確認`）。メンテナーが手で書き、登録簿の一部だけを載せる（[golem-pdf ADR 0021](adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)） |
 
 `Golem.Pdf.X4.Ledger` の `loadLedger` は、台帳のディレクトリの TSV をファイル名の順に読み、ファイルごとの SHA-256 を持つ。
-`limits.tsv` の値が検査器の上限と異なる台帳と、識別子が重なる台帳は、読み込みで拒む。
+`limits.tsv` の値が検査器の上限と異なる台帳と、`icc-registry-names.tsv` の参照名の集まりが検査器の一覧（`Golem.Pdf.X4.Ledger` の `checkerRegistryNames`）と異なる台帳と、識別子が重なる台帳は、読み込みで拒む。
 呼び出し側は上限を変えられない。
 
 CI は、`scripts/ci/x4-ledger.sh` で台帳が閉じていることを確かめる。
@@ -178,6 +184,12 @@ CI は、`scripts/ci/x4-ledger.sh` で台帳が閉じていることを確かめ
 6. ほかの行は、台帳の判定不能の理由、または `読めない` の判定不能。
 
 そのため、実装が規則の一部だけを確かめる行は、指摘が無くても適合にならない。
+
+出力インテントの登録の照合（`X4-IDX-6.4.2.1-11`）は、`GTS_PDFX` の出力インテントがちょうど一つあり、その `RegistryName` が `http://www.color.org` で、`OutputConditionIdentifier` が PDF のテキスト文字列のときに適用される（[golem-pdf ADR 0021](adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
+識別子は、テキスト文字列として復号した後の文字列で一覧と比べ、大文字と小文字だけが違うものや前後に空白があるものは一覧に無いものとして扱う。
+識別子が一覧にあれば適合、無ければ `登録簿の一覧に無い` の判定不能である。
+`RegistryName` が無い出力インテントと、識別子が無いかテキスト文字列でない出力インテントでは、この行は非該当である。
+`RegistryName` が `http://www.color.org` でない値なら、`X4-INTENT-05` の違反であり、この行は非該当である。
 内容のストリームを展開できないファイルでは、インライン画像のフィルターが決まらないので、コーデックの表の行を非該当にしない。
 
 ファイルを読めないときは、修復せずに判定する。

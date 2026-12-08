@@ -58,6 +58,7 @@ module Golem.Pdf.Writer
     orphanLeaves,
     rectObj,
     pdfTextString,
+    registeredConditions,
     documentId,
     nameBasedUuid,
     instanceId,
@@ -748,15 +749,20 @@ pdfTextString t
 {- | The entries of an output intent that name its printing condition
 (golem-pdf ADR 0018, ISO 15930-7:2010 6.4.2.1): a condition of the ICC
 registry has its RegistryName and the name of the condition; any other
-has its identifier as OutputCondition and Info. Only Japan Color 2001
-Coated (JC200103) is taken as registered.
+has its identifier as OutputCondition and Info. The conditions taken as
+registered are 'registeredConditions'.
 -}
 outputConditionEntries :: Text -> [(Text, Obj)]
 outputConditionEntries condition = case lookup condition registeredConditions of
   Just name -> [("RegistryName", pdfTextString "http://www.color.org"), ("OutputCondition", pdfTextString name)]
   Nothing -> [("OutputCondition", pdfTextString condition), ("Info", pdfTextString condition)]
-  where
-    registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
+
+{- | The printing conditions the writer takes as in the ICC registry, by
+reference name, with their names (golem-pdf ADR 0018): only Japan Color
+2001 Coated. Each is in the list of the checker (golem-pdf ADR 0021 I4).
+-}
+registeredConditions :: [(Text, Text)]
+registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
 
 -- | Writes the document: 'documentObjects', serialized.
 writePdf :: Document -> ByteString

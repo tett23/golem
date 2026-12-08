@@ -72,9 +72,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、fixture をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
   - プリフライトの実装が無い規則は、判定不能（読めない）を返す。この規則に実装を足す。
-  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は、実装がその規則のすべてを確かめる 21 の規則にだけある。
+  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は、実装がその規則のすべてを確かめる 22 の規則のうち、21 の規則にだけある。残る `X4-IDX-6.4.2.1-11` は、一覧に無い参照名を判定不能にするので違反にならず、破る fixture を作れない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。A2 にどう合わせるかを決める。
   - InDesign と Acrobat の fixture の結論を期待と比べるテスト（A4）は、実装のある規則だけを比べる。実装を足した規則も、期待と比べる。
-  - 出力インテントの登録を、台帳に手で書いた ICC の登録簿の参照名の一覧に照らす規則と、書き出しの一覧が検査器の一覧にあることのテスト。一覧に無い参照名は「登録簿の一覧に無い」の判定不能にする（未実装、[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。
   - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
   - 台帳を固定する golem-pdf の ADR（A3）。
 - **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
