@@ -30,6 +30,7 @@ import Control.Monad (when, (>=>))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as BL
+import Data.Functor.Identity (Identity (..))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Ratio (denominator, numerator, (%))
@@ -38,7 +39,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Void (Void, absurd)
 import GHC.Float (float2Double)
-import Data.Functor.Identity (Identity (..))
 import Golem.Doc.IR
 import Golem.Doc.Made (traverseInlineSpans, withoutOrigins)
 import Golem.Length (Sp (..))
@@ -297,7 +297,8 @@ exprT (AST.Located s e) = case e of
   AST.EArray xs -> tagged 5 [spanT s, list exprT xs]
   AST.EHash kvs -> tagged 6 [spanT s, list (\(k, v) -> TList [text k, exprT v]) kvs]
   AST.EVar ns -> tagged 7 [spanT s, list text ns]
-  AST.ECall f xs -> tagged 8 [spanT s, text f, list exprT xs]
+  -- the keyword arguments with their spans (root ADR 0613, root ADR 0618)
+  AST.ECall f xs kws -> tagged 8 [spanT s, text f, list exprT xs, list (\(AST.Located ks (k, v)) -> TList [spanT ks, text k, exprT v]) kws]
   AST.EUnary _ x -> tagged 9 [spanT s, exprT x]
   AST.EBinary op a b -> tagged 10 [spanT s, int (binopIndex op), exprT a, exprT b]
   -- the closed range a...b, not an operator of 10 (docs/adr ADR 0113)
@@ -506,7 +507,8 @@ termBody t =
         18 | [name] <- fs -> MasterBlock <$> asText name
         22 | [w, h] <- fs -> HideBlock <$> asOpt termHideSize w <*> termHideSize h
         23 | [page, x, y, w, h] <- fs -> HidePage <$> asIntI page <*> spValue x <*> spValue y <*> spValue w <*> spValue h
-          where spValue = fmap Sp . asInt
+          where
+            spValue = fmap Sp . asInt
         24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
@@ -758,7 +760,7 @@ termExpr t =
         (5, [xs]) -> AST.EArray <$> (asList xs >>= traverse termExpr)
         (6, [kvs]) -> AST.EHash <$> (asList kvs >>= traverse kv)
         (7, [ns]) -> AST.EVar <$> (asList ns >>= traverse asText)
-        (8, [f, xs]) -> AST.ECall <$> asText f <*> (asList xs >>= traverse termExpr)
+        (8, [f, xs, kws]) -> AST.ECall <$> asText f <*> (asList xs >>= traverse termExpr) <*> (asList kws >>= traverse keyword)
         (9, [x]) -> AST.EUnary AST.Negate <$> termExpr x
         (10, [op, a, b]) -> do
           o <- asIntI op
@@ -772,6 +774,16 @@ termExpr t =
       asList x >>= \case
         [k, v] -> (,) <$> asText k <*> termExpr v
         _ -> bad "連想配列の要素"
+    -- the value in the file of the keyword argument, after its name, and ending with it (root ADR 0618)
+    keyword x =
+      asList x >>= \case
+        [ks, k, v] -> do
+          kw <- (\sp' n e -> AST.Located sp' (n, e)) <$> termSpan ks <*> asText k <*> termExpr v
+          let AST.Located kSpan (_, AST.Located vSpan _) = kw
+          if spanFile vSpan == spanFile kSpan && spanEnd (AST.keywordNameSpan kw) <= spanStart vSpan && spanEnd vSpan == spanEnd kSpan
+            then Right kw
+            else bad "キーワード引数の位置"
+        _ -> bad "キーワード引数"
 
 -- | The common TCY payload of root ADR 0479.
 tcyTerm :: TcyContent -> Term

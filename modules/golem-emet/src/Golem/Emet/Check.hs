@@ -1717,6 +1717,15 @@ localText = \case
 
 -- * The functions .gm uses (docs/adr/0162)
 
+{- | The name of a keyword argument of pub fn (root ADR 0613): a lowercase
+letter, then lowercase letters and digits. A name of an expression has no
+-, which is the minus there.
+-}
+fnKeywordName :: Text -> Bool
+fnKeywordName t = case T.uncons t of
+  Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x) rest
+  Nothing -> False
+
 {- | Whether a name is a name of a command of .gm: a lowercase ASCII
 letter, then lowercase letters, digits and @-@.
 -}
@@ -1777,7 +1786,7 @@ checkExports cx decls sigs =
       Guarded gs -> concatMap snd gs
       Plain _ -> []
     misplaced t = [named l | l <- namedLocs t] <> [varargs l | l <- varargsLocs t]
-    named l = diagnostic "E06103" Error (spanOf cx l) "キーワード引数は、.gm から呼ぶインラインのコマンドとブロックコマンドの引数にだけ書けます"
+    named l = diagnostic "E06103" Error (spanOf cx l) "キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます"
     varargs l = diagnostic "E06105" Error (spanOf cx l) "Varargs は、pub inline、pub block、pub fn の引数にだけ書けます"
 
 kindNoun :: Kind -> Text
@@ -1859,7 +1868,7 @@ the first error of its declaration.
 exportOf :: Ctx -> Signature -> Either Diagnostic (Maybe Export)
 exportOf cx sig = case sigKind sig of
   Nothing -> case (namedLocs (sigType sig), varargsLocs (sigType sig)) of
-    (l : _, _) -> Left (diagnostic "E06103" Error (spanOf cx l) ("キーワード引数は、.gm から呼ぶインラインのコマンドとブロックコマンドの引数にだけ書けます: " <> sigName sig))
+    (l : _, _) -> Left (diagnostic "E06103" Error (spanOf cx l) ("キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます: " <> sigName sig))
     (_, l : _) -> Left (diagnostic "E06105" Error (spanOf cx l) ("Varargs は、pub inline、pub block、pub fn の引数にだけ書けます: " <> sigName sig))
     _ -> Right Nothing
   Just (kind, _) -> case schemeOf cx sig of
@@ -1931,7 +1940,6 @@ exportOf cx sig = case sigKind sig of
     -- the stages of the arguments: positional 0, variable 1, keyword 2, prose or body 3
     ordered kind arity = go (0 :: Int) False
       where
-        isCommand = kind `elem` [KindInline, KindBlock]
         go _ _ [] = Right []
         go stage seenVar (sh : rest) = case sh of
           SPositional l t
@@ -1947,9 +1955,11 @@ exportOf cx sig = case sigKind sig of
             | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgVarargs a :) <$> go 1 True rest
+          -- a pub fn has keyword arguments too, named as names of expressions (root ADR 0613)
           SKeyword l n t d
-            | not isCommand -> err "E06103" l ("キーワード引数は、インラインのコマンドとブロックコマンドだけが持てます: " <> fname)
             | stage == 3 -> err "E06103" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
+            | kind == KindFn && argNameQuoted n -> err "E06100" (argNameLoc n) ("pub fn のキーワード引数の名前は、文字列で書けません: " <> argNameText n)
+            | kind == KindFn && not (fnKeywordName (argNameText n)) -> err "E06100" (argNameLoc n) ("pub fn のキーワード引数の名前は、英小文字で始まり、英小文字と数字だけで書きます: " <> argNameText n)
             | not (gmName (argNameText n)) -> err "E06100" (argNameLoc n) ("キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: " <> argNameText n)
             | otherwise -> case (gmFieldType adts arity t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)

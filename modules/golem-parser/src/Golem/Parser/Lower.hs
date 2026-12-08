@@ -9,9 +9,9 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, ord)
+import Data.List (find, sortOn, tails)
 import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
-import Data.List (find, sortOn, tails)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -56,15 +56,16 @@ lower fid root = case annotate fid root of
   PN _ _ cs -> File fid (blocks cs)
   PT {} -> File fid []
 
--- | Preserve offsets and newlines while removing the bytes of hidden content
--- from diagnostic excerpts (root ADR 0589). The editing CST remains lossless.
+{- | Preserve offsets and newlines while removing the bytes of hidden content
+from diagnostic excerpts (root ADR 0589). The editing CST remains lossless.
+-}
 concealedSource :: FileId -> Node -> Text -> Text
 concealedSource fid root source
   | not (T.isInfixOf "[hide" source || T.isInfixOf "@hide" source) = source
   | otherwise =
-    case sortOn spanStart (known <> missingSlots <> fencedBodies) of
-      [] -> source
-      spans -> TE.decodeUtf8 (BS.concat (mask 0 bytes spans))
+      case sortOn spanStart (known <> missingSlots <> fencedBodies) of
+        [] -> source
+        spans -> TE.decodeUtf8 (BS.concat (mask 0 bytes spans))
   where
     bytes = TE.encodeUtf8 source
     known = concealedSpans fid root
@@ -72,10 +73,10 @@ concealedSource fid root source
     mask off rest (s : ss)
       | spanEnd s <= off = mask off rest ss
       | otherwise =
-        let start = max off (spanStart s)
-            (before, after) = BS.splitAt (start - off) rest
-            (hidden, remaining) = BS.splitAt (spanEnd s - start) after
-         in before : maskBytes hidden : mask (spanEnd s) remaining ss
+          let start = max off (spanStart s)
+              (before, after) = BS.splitAt (start - off) rest
+              (hidden, remaining) = BS.splitAt (spanEnd s - start) after
+           in before : maskBytes hidden : mask (spanEnd s) remaining ss
     maskBytes = TE.encodeUtf8 . T.map invisible . TE.decodeUtf8
     invisible c
       | c == '\n' = '\n'
@@ -106,12 +107,12 @@ concealedSource fid root source
                 _ -> continued
     fencedBodies =
       [ mkSpan fid body end
-        | ((_, commandLine), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
-          let trimmed = BS.dropWhile blank commandLine,
-          isHideCommand trimmed,
-          BS.dropWhileEnd blank (BS.dropWhile blank fence) == ":::",
-          let body = open + BS.length fence + 1
-              end = maybe (BS.length bytes) fst (find (\(_, row) -> BS.dropWhileEnd blank (BS.dropWhile blank row) == ":::") following)
+      | ((_, commandLine), (open, fence) : following) <- zip locatedLines (tails (drop 1 locatedLines)),
+        let trimmed = BS.dropWhile blank commandLine,
+        isHideCommand trimmed,
+        BS.dropWhileEnd blank (BS.dropWhile blank fence) == ":::",
+        let body = open + BS.length fence + 1
+            end = maybe (BS.length bytes) fst (find (\(_, row) -> BS.dropWhileEnd blank (BS.dropWhile blank row) == ":::") following)
       ]
     isHideCommand line =
       case BS.stripPrefix "@hide" line of
@@ -303,13 +304,15 @@ attributed (PN _ sp cs) =
             t = if i == lastIndex && isNothing fence then target else Nothing
             rects = map lowerCoordinates (filter coordinateHide visible)
             lowerCoordinates commandNode = case (fence, blockCommand commandNode) of
-              (Just (commandAt, bodyAt), Located at (BlockCommand n args bs)) | at == commandAt ->
-                Located at (BlockCommand n args (bs <> [Located bodyAt ErrorBlock]))
+              (Just (commandAt, bodyAt), Located at (BlockCommand n args bs))
+                | at == commandAt ->
+                    Located at (BlockCommand n args (bs <> [Located bodyAt ErrorBlock]))
               (_, ordinary) -> ordinary
             lcs = map (lowerCommand hidden) (filter (not . coordinateHide) visible)
             lowerCommand payload commandNode = case blockCommand commandNode of
-              Located at (BlockCommand n args bs) | takesHiddenBody commandNode ->
-                Located at (BlockCommand n args (bs <> mutedBlocks payload))
+              Located at (BlockCommand n args bs)
+                | takesHiddenBody commandNode ->
+                    Located at (BlockCommand n args (bs <> mutedBlocks payload))
               ordinary -> ordinary
          in case (lcs, t) of
               ([], _) -> rects <> maybe [] pure t
@@ -525,14 +528,23 @@ expr p = Located (pspan p) $ case p of
   PN NVarExpr _ cs -> EVar [t | PT KIdent _ t <- cs]
   PN NCallExpr _ cs -> case significant cs of
     -- a function of a namespace, ns.f (docs/adr/0162), is named with its dot
-    (PT KIdent _ ns : PT KDot _ _ : PT KIdent _ f : rest) -> ECall (ns <> "." <> f) [expr e | e <- rest, isExprNode e]
-    (PT KIdent _ f : rest) -> ECall f [expr e | e <- rest, isExprNode e]
+    (PT KIdent _ ns : PT KDot _ _ : PT KIdent _ f : rest) -> call (ns <> "." <> f) rest
+    (PT KIdent _ f : rest) -> call f rest
     _ -> EError
   PN NArrayExpr _ cs -> EArray [expr e | e <- cs, isExprNode e]
   PN NHashExpr _ cs -> EHash [entry ecs | PN NHashEntry _ ecs <- cs]
   PN NParenExpr _ cs -> locValue (exprOf (pspan p) (filter isExprNode cs))
   _ -> EError
   where
+    -- the arguments a G01019 skipped, one error token in an error node, are not in the AST (root ADR 0613)
+    call f rest = ECall f [expr e | e <- rest, isExprNode e, not (isSkipped e)] [keyword sp kcs | PN NCallKeywordArgument sp kcs <- rest]
+    isSkipped = \case
+      PT KError _ _ -> True
+      PN NErrorNode _ _ -> True
+      _ -> False
+    keyword sp kcs = case significant kcs of
+      (PT KIdent _ k : PT KEquals _ _ : v : _) -> Located sp (k, expr v)
+      _ -> Located sp ("", Located sp EError)
     entry ecs = case significant ecs of
       (k : _ : v : _) -> (keyText k, expr v)
       _ -> ("", Located (pspan p) EError)

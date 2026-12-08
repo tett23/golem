@@ -287,14 +287,14 @@ valueToExpr at v = Located (locSpan at) $ case v of
   VRat q -> ERat q
   VString s -> EString s
   VSymbol s -> ESymbol s
-  VChoice (FontTagChoice (FontTag tag)) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)]
+  VChoice (FontTagChoice (FontTag tag)) -> ECall "FontTag.Tag" [Located (locSpan at) (EString tag)] []
   VChoice (FeatureChoice feature) ->
     let tagArg tag = valueToExpr at (VChoice (FontTagChoice tag))
      in case feature of
-          FeatureEnable tag -> ECall "Feature.Enable" [tagArg tag]
-          FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag]
-          FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))]
-  VChoice (GradientFillChoice name) -> ECall "PathFill.Gradient" [Located (locSpan at) (ESymbol name)]
+          FeatureEnable tag -> ECall "Feature.Enable" [tagArg tag] []
+          FeatureDisable tag -> ECall "Feature.Disable" [tagArg tag] []
+          FeatureSelect tag n -> ECall "Feature.Select" [tagArg tag, Located (locSpan at) (ENat (fromIntegral n))] []
+  VChoice (GradientFillChoice name) -> ECall "PathFill.Gradient" [Located (locSpan at) (ESymbol name)] []
   VChoice choice -> maybe (locValue at) EVar (lookup choice [(c, name) | (name, c) <- nullaryChoices])
   VBool b -> EBool b
   VNil -> ENil

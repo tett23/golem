@@ -674,8 +674,8 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env
-    case evalAnalysed en e of
-      Left d -> report d >> pure Nothing
+    case evalAnalysedAll en e of
+      Left ds -> mapM_ report ds >> pure Nothing
       Right value -> pure (Just value)
   A.BlockCommand name@(A.Located _ n) args body
     | n == "set",
@@ -1613,7 +1613,8 @@ builtinBlockCall sp name args body = argument <> bodyError
       | name == "listing" && "src" `notElem` map snd (repeatedKeys args) = either pure (const []) (listingPath sp args)
       | name == "lang" && not (null body) = builtinInlineCall sp BLang args 1
       | name == "figure", not (blockAcceptsPositionals name positions) = [figurePathDiagnostic sp]
-      | name == "figure", positions == 0 = case body of
+      | name == "figure",
+        positions == 0 = case body of
           [] -> [figurePathDiagnostic sp]
           A.Located _ A.BlockCommand {} : _ -> []
           firstBlock : _ -> [figureDrawingDiagnostic (A.locSpan firstBlock)]
@@ -1637,7 +1638,10 @@ hideCommand ctx sp args body
                 Just (Abs y) <- dimension "y",
                 Just (Abs w) <- dimension "width",
                 Just (Abs h) <- dimension "height",
-                x >= 0, y >= 0, w > 0, h > 0 ->
+                x >= 0,
+                y >= 0,
+                w > 0,
+                h > 0 ->
                   pure [block sp (HidePage (fromIntegral n) x y w h)]
             _ -> invalid
   | not (null body),
@@ -3134,7 +3138,8 @@ figure ctx sp args body =
         case found of
           [chosen@(Block _ _ _ (FigureBlock f))]
             | not (D.isFigureDrawingSource (figSource f)),
-              Map.member (figSource f) drawings -> (chosen :) <$> readCaption rest
+              Map.member (figSource f) drawings ->
+                (chosen :) <$> readCaption rest
           _ -> do
             errors <- gets (any ((== Error) . diagSeverity) . drop previous . stDiags)
             unless errors $ report (figureDrawingDiagnostic (A.locSpan firstBlock))

@@ -51,7 +51,8 @@ tests =
       intEncodings,
       numberLiterals,
       pluginFloats,
-      decoderRejects
+      decoderRejects,
+      keywordArguments
     ]
 
 -- ------------------------------------------------------------------ numbers
@@ -146,3 +147,57 @@ decoderRejects =
     ]
   where
     int1 = TList [TInt 0, spanTerm, TInt 1]
+
+-- ------------------------------------------------------------------ keyword arguments
+
+-- | A span of the file 0 from a start to an end.
+at :: Int -> Int -> SrcSpan
+at = SrcSpan (FileId 0)
+
+-- | The term of a span.
+wireSpan :: Int -> Int -> Int -> Term
+wireSpan f s e = TList [TInt f, TInt s, TInt e]
+
+-- | A call of f, whose span is 0 to 20, with one keyword argument a (1 byte) as written on the wire.
+callWith :: Term -> Term -> Term
+callWith kwSpan valueSpan = TList [TInt 8, spanTerm, TString "f", TList [], TList [TList [kwSpan, TString "a", TList [TInt 12, valueSpan, TInt 1]]]]
+
+-- | The keyword arguments of a call in CBOR (root ADR 0613, root ADR 0618).
+keywordArguments :: TestTree
+keywordArguments =
+  testGroup
+    "keyword arguments of calls (root ADR 0613, root ADR 0618)"
+    [ testCase "root ADR 0613 I13, root ADR 0618 I1: a call without keyword arguments has the empty list, and comes back" $ do
+        let e = AST.Located (at 3 6) (AST.ECall "f" [] [])
+        wireExpr e @?= TList [TInt 8, wireSpan 0 3 6, TString "f", TList [], TList []]
+        decodeInlines (encodeInlines (deferred e)) @?= Right (deferred e),
+      testCase "root ADR 0613 I13, root ADR 0618 I1: keyword arguments are [span, tstr, expr] in the order written, and come back with their spans" $ do
+        let kw s n v = AST.Located (at s (s + T.length n + 2)) (n, AST.Located (at (s + T.length n + 1) (s + T.length n + 2)) (AST.ENat v))
+            e = AST.Located (at 3 17) (AST.ECall "f" [AST.Located (at 5 6) (AST.ENat 1)] [kw 8 "x" 2, kw 13 "y" 3])
+        wireExpr e
+          @?= TList
+            [ TInt 8,
+              wireSpan 0 3 17,
+              TString "f",
+              TList [TList [TInt 12, wireSpan 0 5 6, TInt 1]],
+              TList [TList [wireSpan 0 8 11, TString "x", TList [TInt 12, wireSpan 0 10 11, TInt 2]], TList [wireSpan 0 13 16, TString "y", TList [TInt 12, wireSpan 0 15 16, TInt 3]]]
+            ]
+        decodeInlines (encodeInlines (deferred e)) @?= Right (deferred e),
+      testCase "root ADR 0613 I13, root ADR 0618 I1: a nested call and a name of several bytes come back" $ do
+        let inner = AST.Located (at 5 13) (AST.ECall "g" [] [AST.Located (at 7 12) ("税", AST.Located (at 11 12) (AST.EBool True))])
+            e = AST.Located (at 3 30) (AST.ECall "ns.f" [inner] [AST.Located (at 15 29) ("y", AST.Located (at 17 29) (AST.EArray [AST.Located (at 18 19) (AST.ENat 1)]))])
+        decodeInlines (encodeInlines (deferred e)) @?= Right (deferred e),
+      testCase "root ADR 0618 I4: the name ending where the value starts is read back" $
+        decodeInlines (inlineWith (callWith (wireSpan 0 0 2) (wireSpan 0 1 2)))
+          @?= Right (deferred (AST.Located sp (AST.ECall "f" [] [AST.Located (at 0 2) ("a", AST.Located (at 1 2) (AST.ENat 1))]))),
+      testCase "root ADR 0618 I4: a value that overlaps the name is rejected" $
+        decodeInlines (inlineWith (callWith (wireSpan 0 0 2) (wireSpan 0 0 2))) @?= Left "スキーマに合いません: キーワード引数の位置",
+      testCase "root ADR 0618 I4: a value that ends before the keyword argument is rejected" $
+        decodeInlines (inlineWith (callWith (wireSpan 0 0 3) (wireSpan 0 1 2))) @?= Left "スキーマに合いません: キーワード引数の位置",
+      testCase "root ADR 0618 I4: a value in another file is rejected" $
+        decodeInlines (inlineWith (callWith (wireSpan 0 0 2) (wireSpan 1 1 2))) @?= Left "スキーマに合いません: キーワード引数の位置",
+      testCase "root ADR 0618 I4: a call of four elements is rejected" $
+        decodeInlines (inlineWith (TList [TInt 8, spanTerm, TString "f", TList []])) @?= Left "スキーマに合いません: 式",
+      testCase "root ADR 0618 I4: a keyword argument that is no triple is rejected" $
+        decodeInlines (inlineWith (TList [TInt 8, spanTerm, TString "f", TList [], TList [TList [TString "a", TList [TInt 12, spanTerm, TInt 1]]]])) @?= Left "スキーマに合いません: キーワード引数"
+    ]
