@@ -1,6 +1,6 @@
 # ADR 0609: フィルタ、Emet、マニフェストの diagnostic を、原因を書いた位置に出す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
