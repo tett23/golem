@@ -30,7 +30,7 @@ import Golem.LayoutSpec (PageGeometry (..), Rect (..), pageGeometry, typeAreaFor
 import Golem.Length (Sp (..))
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf (spToPt)
-import Golem.Project (Project (..), ProjectFailure (..))
+import Golem.Project (ProjectFailure (..))
 import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Checks (parseStyle)
@@ -240,7 +240,7 @@ bibPartsOf bibLine files = withBibProject bibLine "本文。\n" files $ \tmp -> 
   case ev of
     Left f -> assertFailure (show (pfDiagnostics f))
     Right e -> do
-      (ds, _, m) <- loadBibliography (diskFiles tmp) (projectManifest (evProject e))
+      (ds, _, m) <- loadBibliography (diskFiles tmp) (evProject e)
       pure (ds, m)
 
 customBibliographyDeclaration :: T.Text
@@ -558,9 +558,8 @@ bibliographyFormatTests =
           Left failure -> assertFailure (show (pfDiagnostics failure))
           Right e -> do
             let files = diskFiles tmp
-                manifest = projectManifest (evProject e)
-            (ds, keys, records) <- loadBibliographyRecords files manifest
-            (legacyDs, legacyKeys, legacy) <- loadBibliography files manifest
+            (ds, keys, records) <- loadBibliographyRecords files (evProject e)
+            (legacyDs, legacyKeys, legacy) <- loadBibliography files (evProject e)
             ds @?= []
             (legacyDs, legacyKeys) @?= (ds, keys)
             keys @?= Map.keysSet records
@@ -1084,9 +1083,9 @@ bibliographyFormatTests =
       ds @?= []
       Map.lookup "lit" m @?= Just "日本規格協会、照合順番、n.d.。"
       Map.lookup "jisx4061" m @?= Just "JIS X 4061:1996 日本語文字列照合順番、日本規格協会、1996。",
-    testCase "a missing file is G03026 at the head of manifest.toml" $ do
+    testCase "root ADR 0609 I13: a missing file is G03026 at the start of its element of bibliography" $ do
       (ds, m) <- bibOf "bibliography = [\"nope.json\"]" []
-      map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d)) ds @?= [(DiagnosticCode "G03026", Error, mkSpan (FileId 0) 0 0, "参考文献のファイルがありません: nope.json")]
+      map (\d -> (diagCode d, diagSeverity d, diagSpan d, diagMessage d)) ds @?= [(DiagnosticCode "G03026", Error, mkSpan (FileId 0) 16 16, "参考文献のファイルがありません: nope.json")]
       m @?= Map.empty,
     testCase "a file that is not JSON, or not an array, is G03026" $ do
       (ds1, _) <- bibOf "bibliography = [\"refs.json\"]" [("refs.json", "{")]

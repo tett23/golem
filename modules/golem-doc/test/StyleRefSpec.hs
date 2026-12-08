@@ -49,7 +49,7 @@ tests =
         decodeDocument (bytesOf (TList [TString "quote", TList [key "indent", key "indent"]])) @?= Left "スキーマに合いません: 段落スタイルのキーの順"
         decodeDocument (bytesOf (TList [TString "quote", TList []])) @?= Left "スキーマに合いません: 段落スタイル",
       testCase "root ADR 0467: based-on is no key of a paragraph style" $
-        validateDocument (const (Just 10)) [] (docOf (Just (StyleRef "quote" (Map.singleton "based-on" (StyleWord "body"))))) @?= ["段落スタイルのキーに based-on は書けません"],
+        map snd (validateDocument (const (Just 10)) [] (docOf (Just (StyleRef "quote" (Map.singleton "based-on" (StyleWord "body")))))) @?= ["段落スタイルのキーに based-on は書けません"],
       testCase "root ADR 0467 I5: two styles are equal when the names and the tables are" $ do
         StyleRef "quote" (Map.fromList [("a", StyleWord "1"), ("b", StyleWord "2")]) @?= StyleRef "quote" (Map.fromList [("b", StyleWord "2"), ("a", StyleWord "1")])
         assertBool "a word and a string differ" (StyleRef "q" (Map.singleton "a" (StyleWord "1")) /= StyleRef "q" (Map.singleton "a" (StyleString "1")))

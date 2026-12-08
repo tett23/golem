@@ -89,7 +89,56 @@ responseTests =
       needsWat2wasm $ testCase "a hash as an argument is bad output before the plugin runs" $ do
         p <- answering (withDiagnostics [])
         callCommand p "shout" [PluginPositional (VHash mempty)] [] callSpan @?= Left (BadOutput "ハッシュはプラグインに渡せません"),
-      describeErrorTests
+      describeErrorTests,
+      needsWat2wasm originTests
+    ]
+
+{- | The tables of the origins of texts across the ABI (root ADR 0609): a
+text of ten characters at bytes 10 to 20, each character its own byte,
+but the fifth, which is an escape of bytes 14 to 16.
+-}
+originText :: Inline
+originText =
+  let a = verbatimOrigins (mkSpan (FileId 1) 10 14) "abcd"
+      b = tokenOrigins (mkSpan (FileId 1) 14 16)
+      c = verbatimOrigins (mkSpan (FileId 1) 16 20) "fghi"
+      ab = joinOrigins (a, "abcd") (b, "#") (mkSpan (FileId 1) 10 16)
+   in Text (joinOrigins (ab, "abcd#") (c, "fghi") (mkSpan (FileId 1) 10 20)) "abcd#fghi"
+
+originDoc :: Document
+originDoc = Document (FileId 1) [Block (mkSpan (FileId 1) 10 20) Nothing Nothing (Paragraph Nothing [originText])]
+
+originTests :: TestTree
+originTests =
+  testGroup
+    "the tables of the origins of texts (root ADR 0609)"
+    [ testCase "root ADR 0609 I14: a filter that returns the document it receives keeps the tables of its texts" $ do
+        src <- TIO.readFile "test/plugins/identity.wat"
+        p <- watToWasm src >>= either (assertFailure . T.unpack) pure >>= loadPlugin >>= either (assertFailure . show) pure
+        case applyFilter p "same" (mkSpan (FileId 0) 3 3) originDoc of
+          Right (doc', []) -> do
+            doc' @?= originDoc
+            [spanOrigins s | Block _ _ _ (Paragraph _ is) <- docBlocks doc', Text s _ <- is] @?= [spanOrigins s | Text s _ <- [originText]]
+          other -> assertFailure (show other),
+      testCase "root ADR 0609 I15: a node and a diagnostic at ranges the table of a text gives are no error" $ do
+        -- the characters b to # (bytes 11 to 16) and the escape alone
+        let part = Text (mkSpan (FileId 1) 11 16) "bcd#"
+            out = Document (FileId 1) [Block (mkSpan (FileId 1) 10 20) Nothing Nothing (Paragraph Nothing [part])]
+        p <- answering (cbor (TList [documentTerm out, TList [diagnosticAt "part" [1, 14, 16]]]))
+        applyFilter p "upper" (mkSpan (FileId 0) 3 3) originDoc @?= Right (out, [diagnostic "part" Error (mkSpan (FileId 1) 14 16) "m"]),
+      testCase "root ADR 0609 I15: a range inside a character that maps to a token is an error" $ do
+        p <- answering (cbor (TList [documentTerm originDoc, TList [diagnosticAt "part" [1, 15, 16]]]))
+        applyFilter p "upper" (mkSpan (FileId 0) 3 3) originDoc @?= Left (BadOutput "診断が要求にないソース位置を指しています"),
+      testCase "root ADR 0609: the message of a trap names the wasm function and the offset in it" $ do
+        src <- TIO.readFile "test/plugins/trap-filter.wat"
+        p <- watToWasm src >>= either (assertFailure . T.unpack) pure >>= loadPlugin >>= either (assertFailure . show) pure
+        case applyFilter p "crash" (mkSpan (FileId 0) 3 3) originDoc of
+          Left (Trapped m) -> assertBool (T.unpack m) ("（関数 4 のオフセット " `T.isInfixOf` m)
+          other -> assertFailure (show other),
+      testCase "root ADR 0609 I15: a range inside a text without a table is an error" $ do
+        let plain = Document (FileId 1) [Block (mkSpan (FileId 1) 10 20) Nothing Nothing (Paragraph Nothing [Text (mkSpan (FileId 1) 10 20) "abcd#fghi"])]
+        p <- answering (cbor (TList [documentTerm plain, TList [diagnosticAt "part" [1, 11, 12]]]))
+        applyFilter p "upper" (mkSpan (FileId 0) 3 3) plain @?= Left (BadOutput "診断が要求にないソース位置を指しています")
     ]
 
 diagnosticTests :: TestTree
@@ -108,7 +157,7 @@ diagnosticTests =
       testCase "a filter returns its diagnostics with the document" $ do
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])]
         p <- answering (cbor (TList [documentTerm doc, TList [pluginDiagnostic "x0004" 1 "総ルビにしました"]]))
-        applyFilter p "upper" doc @?= Right (doc, [diagnostic "x0004" Warning callSpan "総ルビにしました"])
+        applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc @?= Right (doc, [diagnostic "x0004" Warning callSpan "総ルビにしました"])
     ]
 
 -- | A plugin-diagnostic with its span.
@@ -153,13 +202,13 @@ diagnosticCodeAndSpanTests =
         shout p @?= Left (BadOutput "診断が要求にないソース位置を指しています"),
       testCase "a filter's diagnostic at the top of the file of the document comes back" $ do
         p <- answering (cbor (TList [documentTerm filtered, TList [diagnosticAt "bad-tsv" [1, 0, 0]]]))
-        applyFilter p "upper" filtered @?= Right (filtered, [diagnostic "bad-tsv" Error (mkSpan (FileId 1) 0 0) "m"]),
+        applyFilter p "upper" (mkSpan (FileId 0) 0 0) filtered @?= Right (filtered, [diagnostic "bad-tsv" Error (mkSpan (FileId 1) 0 0) "m"]),
       testCase "a filter's diagnostic at the top of another file is bad output" $ do
         p <- answering (cbor (TList [documentTerm filtered, TList [diagnosticAt "bad-tsv" [2, 0, 0]]]))
-        applyFilter p "upper" filtered @?= Left (BadOutput "診断が要求にないソース位置を指しています"),
+        applyFilter p "upper" (mkSpan (FileId 0) 0 0) filtered @?= Left (BadOutput "診断が要求にないソース位置を指しています"),
       testCase "a filter's diagnostic out of the document is bad output" $ do
         p <- answering (cbor (TList [documentTerm filtered, TList [diagnosticAt "bad-tsv" [1, 30, 40]]]))
-        applyFilter p "upper" filtered @?= Left (BadOutput "診断が要求にないソース位置を指しています")
+        applyFilter p "upper" (mkSpan (FileId 0) 0 0) filtered @?= Left (BadOutput "診断が要求にないソース位置を指しています")
     ]
   where
     filtered = Document (FileId 1) [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])]
@@ -202,7 +251,7 @@ malformedResponseTests =
       testCase "a filter that answers with inlines instead of a document" $ do
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])]
         p <- answering (withDiagnostics [])
-        case applyFilter p "upper" doc of
+        case applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc of
           Left (BadOutput _) -> pure ()
           other -> assertFailure (show other)
     ]

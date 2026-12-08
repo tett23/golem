@@ -17,6 +17,7 @@ import IdeSpec (ideTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
+import SpanSpec (spanTests)
 import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -96,6 +97,7 @@ tests =
           Right nodes -> assertFailure (show nodes),
       languageTests,
       requirementTests,
+      spanTests,
       hostTests,
       exportTests,
       lintTests,

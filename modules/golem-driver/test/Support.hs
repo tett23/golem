@@ -477,7 +477,7 @@ withMiniInput provider manifest style source files act = withSystemTempDirectory
         loadFonts provider (diskFiles tmp) (evStyleFile e) (evStyle e) [] >>= \case
           Left ds -> pure (Left ds)
           Right fonts -> do
-            (_, _, bib) <- loadBibliography (diskFiles tmp) (projectManifest (evProject e))
+            (_, _, bib) <- loadBibliography (diskFiles tmp) (evProject e)
             Right <$> act (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] bib Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) geom fonts
       (_, Left ds) -> pure (Left ds)
       (Nothing, _) -> pure (Left (filter isError (evDiagnostics e)))

@@ -114,11 +114,11 @@ projectDiagnosticTests =
         assertBool "style.toml is a source" (isJust (sourceFileId r "style.toml"))
         let out = renderHuman (brSources r) (brDiagnostics r)
         assertBool (T.unpack out) ("style.toml:" `T.isPrefixOf` out),
-    testCase "a missing chapter is shown at manifest.toml" $
+    testCase "a missing chapter is shown at manifest.toml, at its entry (root ADR 0609 I13)" $
       withEntries "" ["\"nope.gm\""] [] [] $ \tmp -> do
         r <- build (defaultOptions tmp) {optCheckOnly = True}
         let out = renderHuman (brSources r) (brDiagnostics r)
-        assertBool (T.unpack out) ("manifest.toml:1:1:" `T.isPrefixOf` out)
+        assertBool (T.unpack out) ("manifest.toml:1:13:" `T.isPrefixOf` out)
   ]
   where
     g03007 tmp = do

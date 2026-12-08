@@ -55,8 +55,8 @@ tests =
       testCase "the validation rejects the language of a block that is not of the form of BCP 47" $ do
         let doc = Document (FileId 0)
             b l = Block sp Nothing l (Paragraph Nothing [Text sp "a"])
-        validateDocument size [] (doc [b (Just "en"), b Nothing]) @?= []
-        validateDocument size [] (doc [b (Just "")]) @?= ["言語のタグの形が誤っています: "]
+        map snd (validateDocument size [] (doc [b (Just "en"), b Nothing])) @?= []
+        map snd (validateDocument size [] (doc [b (Just "")])) @?= ["言語のタグの形が誤っています: "]
         validateBlocks size [] [Block sp Nothing Nothing (BulletList [ListItem Nothing [b (Just "e_n")]])] @?= ["言語のタグの形が誤っています: e_n"],
       testCase "a line break inside a language span is not at the top of a paragraph" $
         validateInlines size [] [Lang sp "en" [Text sp "a", LineBreak sp, Text sp "b"]] @?= ["改行は段落の最上位のインラインの間にだけ置けます"],
