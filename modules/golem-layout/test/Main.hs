@@ -15,6 +15,7 @@ import CodeSpaceSpec (codeSpaceTests)
 import CodeStopSpec (codeStopTests)
 import ColumnWidthInvariantsSpec (columnWidthInvariantTests)
 import CombiningSpec (combiningTests)
+import EmojiBoxClassSpec (emojiBoxClassTests)
 import CompressedNoteMarksSpec (compressedNoteMarksTests)
 import Control.Monad (forM_)
 import Data.List (maximumBy, subsequences)
@@ -449,6 +450,7 @@ tests =
       tableCaptionTests,
       noteSplitTests,
       combiningTests,
+      emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,
       testGroup "kerning, tracking and baseline shift (docs/adr/0020)" characterFeatureTests,
