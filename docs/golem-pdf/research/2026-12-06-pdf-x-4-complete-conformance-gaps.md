@@ -4,7 +4,7 @@
 規格の第 1〜5 条、6.1〜6.27 の全小条項、附属書 A と B を対象とした。
 規範参照の個別項目と未確定範囲は [規範参照台帳](pdf-x-4-normative-ledger.md) に記す。
 すべての必須条件を確定できたかの判定は [golem-pdf ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md) に従う。
-今回追加した [ISO 本文の個別条件](pdf-x-4-iso-file-rules.tsv) は、節ごとの現行検査との差分を、適用条件と判定結果に分ける。
+今回追加した [ISO 本文の個別条件](../x4-ledger/iso-file-rules.tsv) は、節ごとの現行検査との差分を、適用条件と判定結果に分ける。
 
 現行の入口は [X4.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4.hs#L155) の `verify` と `verifyPdf` である。
 表のコード名は [Draw.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4/Draw.hs)、[Structure.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4/Structure.hs)、[Color.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4/Color.hs)、[Metadata.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4/Metadata.hs)、[Xml.hs](../../../modules/golem-pdf/src/Golem/Pdf/X4/Xml.hs)、[Import.hs](../../../modules/golem-pdf/src/Golem/Pdf/Import.hs) を指す。

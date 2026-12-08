@@ -1,0 +1,36 @@
+識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考
+S88-01	T.88 §6.2.5.5	ファイルの規則	はい	汎用領域の TPGDON=1	各行の先頭で SLTP を復号し LTP を XOR 更新する。LTP=1 の行は上行の画素を複写する	前行が典型だったので次行の SLTP を読まない	未実装	確定	-	Kind=decoder
+S88-02	T.88 §6.2.5.6	ファイルの規則	はい	汎用領域の USESKIP=1	SKIP が 1 の位置は符号を消費せず出力を 0 とする	スキップ画素で算術符号を一つ消費する	未実装	確定	-	Kind=decoder
+S88-03	T.88 §6.2.5.7	ファイルの規則	はい	汎用領域の算術復号	領域開始時に LTP=0 とし、行・画素をテンプレートの規定順で復号する	領域ごとに LTP を初期化しない	未実装	確定	-	Kind=decoder
+S88-04	T.88 §6.3.5.5–.6	ファイルの規則	はい	リファインメント領域の TPGRON=1	各行で SLTP により LTP を XOR 更新し、典型行でも予測不能画素は明示的に復号する	典型行の全画素を上行から無条件に複写する	未実装	確定	-	Kind=decoder
+S88-05	T.88 §6.4.5、Figures 17–20	ファイルの規則	はい	テキスト領域の各 strip	strip のデルタ T、各記号の S・T・ID、必要なリファインメントを順に復号し OOB で strip を終える	OOB を次の記号IDとして扱う	未実装	確定	-	Kind=decoder
+S88-06	T.88 §6.4.5	ファイルの規則	はい	テキスト領域の TRANSPOSED=1	記号位置の S 軸を Y、T 軸を X に対応させる	転置時も S を X に使う	未実装	確定	-	Kind=decoder
+S88-07	T.88 §6.5.5	ファイルの規則	はい	記号辞書の高さクラス	クラスの高さ差と各記号の幅差を復号し、OOB までの記号を当該クラスに置く	負の高さ差を無条件に拒否する	未実装	確定	-	Kind=decoder
+S88-08	T.88 §6.5.8.2	ファイルの規則	はい	SDREFAGG=1 の記号辞書	参照記号・記号インスタンス数・リファインメントを使い新記号のビットマップを構築する	参照記号を無視して直接符号画像だけを読む	未実装	確定	-	Kind=decoder
+S88-09	T.88 §6.5.10	ファイルの規則	はい	記号辞書の export flags	入力記号と新記号を連結した順で EXFLAGS を展開し、1 の数を SDNUMEXSYMS に一致させる	宣言数より多い記号を export する	未実装	確定	-	Kind=stream
+S88-10	T.88 §6.6.5	ファイルの規則	はい	ハーフトーン領域	辞書の記号数から HBPP=ceil(log2(HNUMPATS)) を求め、HGW×HGH の Gray 符号画像を復号してパターンを置く	辞書数 5 を 2 ビットで表す	未実装	確定	-	Kind=decoder
+S88-11	T.88 §6.6.5.1	ファイルの規則	はい	HENABLESKIP=1	グリッド位置から HSKIP を作り、描画に寄与しない位置のグレースケール符号を省く	HSKIP をページ画素座標のマスクとして使う	未実装	確定	-	Kind=decoder
+S88-12	T.88 Annex C §C.5	ファイルの規則	はい	グレースケール画像の複数ビットプレーン	最上位を先に復号し、下位プレーンを次上位の復号値と XOR して Gray 符号を戻す	各プレーンを独立の通常2進ビットとして合成する	未実装	確定	-	Kind=decoder
+S88-13	T.88 Annex A §A.2	ファイルの規則	はい	IAID 以外の算術整数	PREV=1 から文脈を更新し、符号 S=1 かつ絶対値 V=0 を OOB とする	負のゼロを整数 0 と返す	未実装	確定	-	Kind=decoder
+S88-14	T.88 Annex A §A.3	ファイルの規則	はい	IAID の記号ID	SBSYMCODELEN 個のビットで PREV を更新し、先頭の 1 を除いた値を ID とする	通常の符号付き算術整数手順で IAID を読む	未実装	確定	-	Kind=decoder
+S88-15	T.88 Annex B §B.2–B.4	ファイルの規則	はい	カスタム Huffman 表	表の prefix 長・range 長・上下限から各行を構築し、割当済み prefix に従って値または OOB を復号する	表の範囲外の値を割り当てる	未実装	確定	-	Kind=decoder
+S88-16	T.88 Annex D §D.1–D.2	ファイルの規則	はい	独立 JBIG2 ファイル	sequential は各ヘッダー直後にデータを置き、random-access は全ヘッダー後にデータを置いて EOF セグメントで終える	ランダムアクセス形式でヘッダーとデータを交互に置く	未実装	確定	-	Kind=stream
+S88-17	T.88 Annex E §E.3.4	ファイルの規則	はい	算術復号の BYTEIN	FF 後の stuffed bit を除いて入力し、FF 後のマーカーをデータビットに混ぜない	マーカーの FF を通常の算術符号バイトとして消費する	未実装	確定	-	Kind=decoder
+S88-18	T.88 Annex E §E.3.5–.8	ファイルの規則	はい	算術復号の初期化・再初期化	INITDEC で C と A を初期化し、指定点で文脈の I と MPS を規定値へ戻す。保存・復元が指定された状態は維持する	リセット指定のテキスト領域で前領域の確率状態を流用する	未実装	確定	-	Kind=decoder
+S88-19	T.88 Annex D §D.3	ファイルの規則	はい	埋め込み形式の JBIG2 セグメント	セグメントごとにヘッダーとデータを連結して読み、独立ファイルのヘッダーとセグメント番号順を埋込データへ強制しない	埋込ストリームに独立ファイルのヘッダーを要求する	未実装	確定	-	Kind=decoder
+S800-01	T.800 Annex C §C.3.4	ファイルの規則	はい	MQ 復号の BYTEIN	FF 後の stuffed bit を処理し、次バイトが 8F を超える場合は終端マーカーとして入力位置を保持する	終端マーカーのバイトを算術データへ混ぜる	未実装	確定	-	Kind=decoder
+S800-02	T.800 Annex C §C.3.5–.6	ファイルの規則	はい	MQ 復号の開始・統計リセット	INITDEC で A=8000h に設定し、指定点で I(CX) と MPS(CX) を初期状態に戻す	コードブロック開始時の文脈を未初期化のまま使う	未実装	確定	-	Kind=decoder
+S800-03	T.800 Annex D §D.3	ファイルの規則	はい	コードブロックの最初の有意ビットプレーン	最初は cleanup pass のみを使い、残りのビットプレーンには significance propagation、magnitude refinement、cleanup を順に適用する	最初のビットプレーンに refinement pass を実行する	未実装	確定	-	Kind=decoder
+S800-04	T.800 Annex D §D.3.1	ファイルの規則	はい	非有意係数の significance propagation	近傍の有意状態が非ゼロなら文脈を使って復号し、1 なら直後の符号ビットを復号して有意状態を更新する	有意化した係数の符号ビットを次の pass まで遅らせる	未実装	確定	-	Kind=decoder
+S800-05	T.800 Annex D §D.3.3	ファイルの規則	はい	magnitude refinement pass	前の propagation pass で初めて有意になった係数を除き、既有意係数の現在ビットを復号する	直前に有意化した係数を同じ面で再度 refinement する	未実装	確定	-	Kind=decoder
+S800-06	T.800 Annex D §D.3.4	ファイルの規則	はい	cleanup pass の4係数 run mode	4係数が未処理かつ文脈ゼロなら run 文脈を読み、1 なら続く2ビットで最初の有意係数の位置を決める	run 値 0 で4係数を通常復号する	未実装	確定	-	Kind=decoder
+S800-07	T.800 Annex D §D.4、Table D.7	ファイルの規則	はい	Tier-1 文脈の初期化	UNIFORM・run・ゼロ近傍・その他の初期インデックスを 46・3・4・0、MPS を 0 にする	全インデックスを 0 にする	未実装	確定	-	Kind=decoder
+S800-08	T.800 Annex D §D.5	ファイルの規則	はい	COD/COC が segmentation symbol を指定	各 cleanup pass の末尾で UNIFORM 文脈の 1010 を復号する	0010 を正常とする	未実装	確定	-	Kind=stream
+S800-09	T.800 Annex D §D.6	ファイルの規則	はい	selective arithmetic coding bypass を指定	最初の cleanup と続く3組の pass は算術復号し、次から指定 pass で bypass を使う	第2ビットプレーンから bypass に切り替える	未実装	確定	-	Kind=decoder
+S800-10	T.800 Annex D §D.7	ファイルの規則	はい	vertically causal coding を指定	次の4行スキャンに属する近傍を非有意として文脈を作る	次の4行スキャンの状態を現在の文脈へ含める	未実装	確定	-	Kind=decoder
+S800-11	T.800 Annex F §F.3.1	ファイルの規則	はい	逆 DWT の入力	COD/COC の分解段数に対応する LL・HL・LH・HH の subband を順に統合し tile component を再構成する	分解段数を一段少なくして復元する	未実装	確定	-	Kind=decoder
+S800-12	T.800 Annex F §F.3.8.1	ファイルの規則	はい	可逆 5/3 フィルタ	整数の丸めを含む逆 lifting の式 F-5 と F-6 を順序どおり適用する	除算結果を床関数以外で丸める	未実装	確定	-	Kind=decoder
+S800-13	T.800 Annex F §F.3.8.2	ファイルの規則	はい	非可逆 9/7 フィルタ	式 F-7 の逆 scaling と4段の lifting を指定順序で適用する	4段の更新を逆順に適用する	未実装	確定	-	Kind=decoder
+S800-14	T.800 Annex G §G.1.2	ファイルの規則	はい	符号なし tile component の逆 DC shift	逆 MCT があればその後、なければ逆 DWT の後に 2^Ssiz を各試料へ加える	符号付き成分にも同じ量を加える	未実装	確定	-	Kind=decoder
+S800-15	T.800 Annex G §G.2.2	ファイルの規則	はい	可逆 MCT を指定	逆 DWT 後に式 G-6～G-8 の逆 RCT を適用して3成分を復元する	ICT の実数行列を RCT に使う	未実装	確定	-	Kind=decoder
+S800-16	T.800 Annex G §G.3.2	ファイルの規則	はい	非可逆 MCT を指定	逆 DWT 後に式 G-12～G-14 の逆 ICT を適用して3成分を復元する	可逆 RCT の整数式を ICT に使う	未実装	確定	-	Kind=decoder

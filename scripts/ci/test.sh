@@ -7327,5 +7327,65 @@ for readme in README.md README.en.md; do
   fi
 done
 
+# ---------------------------------------------------------------- x4-ledger.sh
+# golem-pdf ADR 0017 A1: the rule ledger is closed, the clause-rule index has
+# no sentence without a row, and the 86 decisions map to rows
+XL=$WORK/x4l
+x4l_fresh() {
+  rm -rf "$XL"
+  mkdir -p "$XL/docs/golem-pdf/x4-ledger" "$XL/docs/golem-pdf/research"
+  h='識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考'
+  {
+    printf '%s\n' "$h"
+    printf 'X4-A-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t確定\t-\t-\n'
+    printf 'PDF16-A-01\tPDF 3.1\tファイルの規則\tはい\ta\t-\t-\t未実装\t参照\tX4-A-01\t-\n'
+    printf 'X4-R-01\tISO 5\t読み手の義務\tいいえ\ta\tb\tc\t未実装\t対象外\t-\t-\n'
+    printf 'X4-U-01\tISO 6.2\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:鍵が要る\t-\t-\n'
+  } >"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+  {
+    printf '決定\t判定\t台帳の行\t合わせ方\n'
+    i=1
+    while [ $i -le 86 ]; do printf 'D-%03d\t違反\tX4-A-01\tok\n' $i; i=$((i + 1)); done
+  } >"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+  for f in limits spot-name-patterns process-color-words; do printf 'a\tb\nc\td\n' >"$XL/docs/golem-pdf/x4-ledger/$f.tsv"; done
+  printf 'Clause\tSentenceNo\tCoverage\tLedgerRows\n5\t1\tfull\tX4-A-01,@rules.tsv\n' >"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+}
+x4l_fresh
+: >"$WORK/in"
+run sh "$HERE/x4-ledger.sh" "$XL"
+expect "golem-pdf ADR 0017 A1: a closed ledger passes" 0
+x4l_bad() { # NAME: the check fails and names the problem
+  run sh "$HERE/x4-ledger.sh" "$XL"
+  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "golem-pdf ADR 0017 A1: $1 fails"; fi
+  x4l_fresh
+}
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t未定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row that is not closed"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t判定不能:未実装\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a reason that is not one of the four"
+printf 'X4-A-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "an identifier twice"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\t未実装\t対象外\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a file rule that is 対象外"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\t-\tc\t未実装\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a rule without 合格の条件"
+printf 'PDF16-B-01\tPDF 3\tファイルの規則\tいいえ\ta\t-\t-\t未実装\t参照\tPDF16-A-01\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row that points to a 参照 row"
+printf 'X4-B-01\tISO 6.1\tファイルの規則\tいいえ\ta\tb\tc\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+x4l_bad "a row of 7 columns"
+printf '5\t2\tnone\tX4-A-01\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+x4l_bad "an index row of none coverage"
+printf '5\t2\tfull\tX4-Z-99\n' >>"$XL/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv"
+x4l_bad "an index row that names no ledger row"
+sed -i.bak '/^D-050/d' "$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision that is missing"
+printf 'D-087\t違反\tX4-A-01\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision that is not one of the 86"
+printf 'D-001\t違反\tX4-Z-99\tok\n' >>"$XL/docs/golem-pdf/x4-ledger/decisions.tsv"
+x4l_bad "a decision row twice or naming no ledger row"
+run sh "$HERE/x4-ledger.sh" "$HERE/../.."
+expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

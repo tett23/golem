@@ -8,30 +8,30 @@ ISO 15930-7:2010 の第 2 条と第 4 条が指す文書を、[ISO 本文の条�
 
 | 対象 | 台帳 | 確認した単位 |
 | --- | --- | --- |
-| Adobe PDF Reference 第 5 版 | [辞書キー TSV](pdf-x-4-pdf16-dictionary-keys.tsv) | 245 表の 1,280 行。表番号、PDF 内ページ、印刷ページ、キー、型のラベル、必須性のラベル、記載がある場合の PDF 版。 |
-| ISO 本文の個別条件 | [検査条件 TSV](pdf-x-4-iso-file-rules.tsv) | 111 条件。適用条件、合格条件、失敗例を記し、ファイル要件と解釈、外部証拠を区別した。 |
-| Adobe PDF Reference の辞書キーの型と必須性 | [表のラベルから導出した条件 TSV](pdf-x-4-pdf16-key-predicates.tsv) | 型の条件 1,250 行と存在条件 299 行。本文の例外を確認したものとは区別した。 |
-| Adobe PDF Reference と ISO の文脈付き条件 | [個別の判定規則 TSV](pdf-x-4-pdf16-context-rules.tsv) | 217 条件。PDF の Info と XMP の対応、分版、レイヤー、透明、画像、フォント、権限、アウトライン、ページやキーのツリーを適用条件と失敗例付きで記録した。 |
-| Adobe PDF Reference 第 5 版の本文と別形式の表 | [規則 TSV](pdf-x-4-pdf16-confirmed-rules.tsv) | 123 項目。PDF の字句、xref、フォント、インライン画像、ソフトマスク、表 C.1、線形化のヒント表など。 |
-| PDF Reference のファイル構造と文書構造 | [本文の判定規則 TSV](pdf-x-4-pdf16-syntax-predicates.tsv) | 82 条件。ファイルとページの構造、Form とカタログの PieceInfo、記事のビーズ連結、線形化時の条件、ページ境界のガイドと印刷マークを含む。適用条件、合否の境界、印刷ページ、既存規則との対応を記した。 |
-| PDF Reference のパスと色空間 | [グラフィックスの判定規則 TSV](pdf-x-4-pdf16-graphics-predicates.tsv) | §4.4〜§4.6 の 28 条件。パスの遷移、クリップ、色空間、パターンについて、PDF/X-4 固有の上書きと合わせて記した。 |
-| PDF Reference の画像、フォームとフォントの辞書 | [辞書キーの本文と表の判定規則 TSV](pdf-x-4-pdf16-dictionary-predicates.tsv) | 値域、既定値、参照先、条件付き必須性、復号結果との照合を 46 条件に分けた。 |
-| PDF Reference の関数とシェーディング | [関数とシェーディングの判定規則 TSV](pdf-x-4-pdf16-function-shading-predicates.tsv) | §3.9 と §4.6.3 の 44 条件。関数の引数と配列、色空間、ストリームのフィールドを照合した。 |
-| PDF Reference の演算子 | [演算子の判定規則 TSV](pdf-x-4-pdf16-operator-predicates.tsv) | 表 A.1 の全 73 演算子を個数と型に結び付け、本文から状態とオペランドの 33 条件を照合した。 |
-| JBIG2、JPEG 2000、JPEG の復号状態 | [T.88 と T.800 の状態遷移 TSV](pdf-x-4-codec-state-predicates.tsv)、[T.81 の状態遷移 TSV](pdf-x-4-codec-t81-state-predicates.tsv) | 各状態の遷移条件 35 件と、T.81 の算術符号化、階層復号、フィルターの適用範囲の 28 件。 |
-| 算術復号の確率状態表 | [MQ の遷移 TSV](pdf-x-4-codec-mq-transitions.tsv)、[JPEG QM の遷移 TSV](pdf-x-4-codec-jpeg-qm-transitions.tsv) | T.88 と T.800 に共通する 47 状態、T.81 の 113 状態。状態ごとの Qe、次状態と反転の有無を照合した。 |
-| JPX の初版に残る食い違いと参照先 | [解釈の境界 TSV](pdf-x-4-jpx-edition-ambiguities.tsv)、[署名 TSV](pdf-x-4-jpx-signature-predicates.tsv)、[BiM TSV](pdf-x-4-jpx-bim-predicates.tsv) | 6 行の食い違いを 28 行に分け、署名の 9 条件と BiM の 91 条件を記した。[保留行の診断の境界](pdf-x-4-jpx-edition-followup.tsv) は 8 行を 36 のケースに分け、独立に判定できる部分と不足する根拠を示す。[BiM の訂正票](pdf-x-4-jpx-binary-filter-and-corrigenda.md) は両訂正票の本文を照合し、初回更新のコードを確定した。リストの項目数の式は両訂正票とも変更していない。 |
+| Adobe PDF Reference 第 5 版 | [辞書キー TSV](../x4-ledger/pdf16-dictionary-keys.tsv) | 245 表の 1,280 行。表番号、PDF 内ページ、印刷ページ、キー、型のラベル、必須性のラベル、記載がある場合の PDF 版。 |
+| ISO 本文の個別条件 | [検査条件 TSV](../x4-ledger/iso-file-rules.tsv) | 111 条件。適用条件、合格条件、失敗例を記し、ファイル要件と解釈、外部証拠を区別した。 |
+| Adobe PDF Reference の辞書キーの型と必須性 | [表のラベルから導出した条件 TSV](../x4-ledger/pdf16-key-predicates.tsv) | 型の条件 1,250 行と存在条件 299 行。本文の例外を確認したものとは区別した。 |
+| Adobe PDF Reference と ISO の文脈付き条件 | [個別の判定規則 TSV](../x4-ledger/pdf16-context-rules.tsv) | 217 条件。PDF の Info と XMP の対応、分版、レイヤー、透明、画像、フォント、権限、アウトライン、ページやキーのツリーを適用条件と失敗例付きで記録した。 |
+| Adobe PDF Reference 第 5 版の本文と別形式の表 | [規則 TSV](../x4-ledger/pdf16-confirmed-rules.tsv) | 123 項目。PDF の字句、xref、フォント、インライン画像、ソフトマスク、表 C.1、線形化のヒント表など。 |
+| PDF Reference のファイル構造と文書構造 | [本文の判定規則 TSV](../x4-ledger/pdf16-syntax-predicates.tsv) | 82 条件。ファイルとページの構造、Form とカタログの PieceInfo、記事のビーズ連結、線形化時の条件、ページ境界のガイドと印刷マークを含む。適用条件、合否の境界、印刷ページ、既存規則との対応を記した。 |
+| PDF Reference のパスと色空間 | [グラフィックスの判定規則 TSV](../x4-ledger/pdf16-graphics-predicates.tsv) | §4.4〜§4.6 の 28 条件。パスの遷移、クリップ、色空間、パターンについて、PDF/X-4 固有の上書きと合わせて記した。 |
+| PDF Reference の画像、フォームとフォントの辞書 | [辞書キーの本文と表の判定規則 TSV](../x4-ledger/pdf16-dictionary-predicates.tsv) | 値域、既定値、参照先、条件付き必須性、復号結果との照合を 46 条件に分けた。 |
+| PDF Reference の関数とシェーディング | [関数とシェーディングの判定規則 TSV](../x4-ledger/pdf16-function-shading-predicates.tsv) | §3.9 と §4.6.3 の 44 条件。関数の引数と配列、色空間、ストリームのフィールドを照合した。 |
+| PDF Reference の演算子 | [演算子の判定規則 TSV](../x4-ledger/pdf16-operator-predicates.tsv) | 表 A.1 の全 73 演算子を個数と型に結び付け、本文から状態とオペランドの 33 条件を照合した。 |
+| JBIG2、JPEG 2000、JPEG の復号状態 | [T.88 と T.800 の状態遷移 TSV](../x4-ledger/codec-state-predicates.tsv)、[T.81 の状態遷移 TSV](../x4-ledger/codec-t81-state-predicates.tsv) | 各状態の遷移条件 35 件と、T.81 の算術符号化、階層復号、フィルターの適用範囲の 28 件。 |
+| 算術復号の確率状態表 | [MQ の遷移 TSV](../x4-ledger/codec-mq-transitions.tsv)、[JPEG QM の遷移 TSV](../x4-ledger/codec-jpeg-qm-transitions.tsv) | T.88 と T.800 に共通する 47 状態、T.81 の 113 状態。状態ごとの Qe、次状態と反転の有無を照合した。 |
+| JPX の初版に残る食い違いと参照先 | [解釈の境界 TSV](pdf-x-4-jpx-edition-ambiguities.tsv)、[署名 TSV](../x4-ledger/jpx-signature-predicates.tsv)、[BiM TSV](../x4-ledger/jpx-bim-predicates.tsv) | 6 行の食い違いを 28 行に分け、署名の 9 条件と BiM の 91 条件を記した。[保留行の診断の境界](pdf-x-4-jpx-edition-followup.tsv) は 8 行を 36 のケースに分け、独立に判定できる部分と不足する根拠を示す。[BiM の訂正票](pdf-x-4-jpx-binary-filter-and-corrigenda.md) は両訂正票の本文を照合し、初回更新のコードを確定した。リストの項目数の式は両訂正票とも変更していない。 |
 | Adobe PDF Reference 第 5 版の本文の照合候補 | [出典位置 TSV](pdf-x-4-pdf16-prose-locations.tsv) | 1,514 箇所。第 3 章から附属書 I の範囲で必須、禁止、適用条件、既定値に関係する語句の出現位置を記録した。 |
-| 埋め込みフォントと CMap | [形式の判定規則 TSV](pdf-x-4-embedded-font-format-rules.tsv) | PDF Reference §§5.5.1、5.8 と Adobe の形式仕様の 48 条件。埋め込み辞書とフォント形式の対応、フォントストリーム、必須の sfnt テーブル、CFF と CMap の内部条件を記した。[Type 2 Charstring](pdf-x-4-type2-charstring-rules.tsv) は 71 条件。[sfnt の構造](pdf-x-4-sfnt-font-predicates.tsv) は 24 条件。[Type 1 の内部](pdf-x-4-type1-font-predicates.tsv) は 52 条件。[Type 1 の拡張ヒント](pdf-x-4-type1-hint-predicates.tsv) は 27 条件。[Type 1 のプログラム構造](pdf-x-4-type1-program-predicates.tsv) は 30 条件。[Flex のデバイス座標](pdf-x-4-type1-flex-device-predicates.tsv) は 21 条件。[Type 1 の標準例の PostScript](pdf-x-4-type1-postscript-predicates.tsv) は 32 条件。[合成と解像度別分岐の PostScript](pdf-x-4-type1-postscript-branch-predicates.tsv) は 29 条件。[CMap と ToUnicode](pdf-x-4-cmap-mapping-predicates.tsv) は 70 条件。[定義済み CMap の名前](pdf-x-4-predefined-cmap-names.tsv) は 61 件。[定義済み CMap の旧版比較](pdf-x-4-predefined-cmap-archive-comparison.tsv) は 59 件。[Supplement の追加照合](pdf-x-4-predefined-cmap-supplement-evidence.tsv) は 6 名の 14 資料。[上位バイトが異なる範囲の比較](pdf-x-4-cmap-cross-byte-ranges.tsv) は 13 例。 |
+| 埋め込みフォントと CMap | [形式の判定規則 TSV](../x4-ledger/embedded-font-format-rules.tsv) | PDF Reference §§5.5.1、5.8 と Adobe の形式仕様の 48 条件。埋め込み辞書とフォント形式の対応、フォントストリーム、必須の sfnt テーブル、CFF と CMap の内部条件を記した。[Type 2 Charstring](../x4-ledger/type2-charstring-rules.tsv) は 71 条件。[sfnt の構造](../x4-ledger/sfnt-font-predicates.tsv) は 24 条件。[Type 1 の内部](../x4-ledger/type1-font-predicates.tsv) は 52 条件。[Type 1 の拡張ヒント](../x4-ledger/type1-hint-predicates.tsv) は 27 条件。[Type 1 のプログラム構造](../x4-ledger/type1-program-predicates.tsv) は 30 条件。[Flex のデバイス座標](../x4-ledger/type1-flex-device-predicates.tsv) は 21 条件。[Type 1 の標準例の PostScript](../x4-ledger/type1-postscript-predicates.tsv) は 32 条件。[合成と解像度別分岐の PostScript](../x4-ledger/type1-postscript-branch-predicates.tsv) は 29 条件。[CMap と ToUnicode](../x4-ledger/cmap-mapping-predicates.tsv) は 70 条件。[定義済み CMap の名前](../x4-ledger/predefined-cmap-names.tsv) は 61 件。[定義済み CMap の旧版比較](pdf-x-4-predefined-cmap-archive-comparison.tsv) は 59 件。[Supplement の追加照合](pdf-x-4-predefined-cmap-supplement-evidence.tsv) は 6 名の 14 資料。[上位バイトが異なる範囲の比較](../x4-ledger/cmap-cross-byte-ranges.tsv) は 13 例。 |
 | PDF Association の公開モデル | [照合候補 TSV](pdf-x-4-pdf16-model-crosscheck.tsv) | PDF 1.6 用モデルの 426 オブジェクトに対応する 2,841 項目。キー名が一致する Adobe の表番号を照合候補として載せた。 |
-| PDF Reference の透明描画 | [透明描画の判定規則 TSV](pdf-x-4-pdf16-transparency-predicates.tsv) | ソフトマスク、透明グループ、パターン、スポット色、オーバープリントで使う描画条件 50 件。 |
-| PDF Reference の注釈と外観 | [注釈の判定規則 TSV](pdf-x-4-pdf16-annotation-predicates.tsv) | 表 8.16 の 25 サブタイプと、辞書の型、外観ストリーム、描画と印刷、ISO の注釈矩形の 162 条件。 |
-| PDF の画像フィルターの復号 | [フィルターの復号規則 TSV](pdf-x-4-pdf16-filter-decode-predicates.tsv) | Flate と predictor、RunLength、Fax の行とデータの境界などの 27 条件。 |
-| CCITT Fax と JBIG2 の MMR | [Fax の復号規則 TSV](pdf-x-4-codec-fax-predicates.tsv) | Group 3 と Group 4 の行の変化点、同期と終端、JBIG2 内の MMR の境界を含む 26 条件。[符号語の判定規則 TSV](pdf-x-4-codec-fax-codewords.tsv) は両規格で一致するラン長の 195 件と非圧縮モードの 18 件。 |
-| JPEG 2000 の画像再構成 | [T.800 の逆変換 TSV](pdf-x-4-codec-jp2-reconstruction-predicates.tsv) | 逆変換のバンド配置、延長とフィルター、色成分の再構成の 29 条件と、長さ一つの逆変換の版差 1 件。 |
+| PDF Reference の透明描画 | [透明描画の判定規則 TSV](../x4-ledger/pdf16-transparency-predicates.tsv) | ソフトマスク、透明グループ、パターン、スポット色、オーバープリントで使う描画条件 50 件。 |
+| PDF Reference の注釈と外観 | [注釈の判定規則 TSV](../x4-ledger/pdf16-annotation-predicates.tsv) | 表 8.16 の 25 サブタイプと、辞書の型、外観ストリーム、描画と印刷、ISO の注釈矩形の 162 条件。 |
+| PDF の画像フィルターの復号 | [フィルターの復号規則 TSV](../x4-ledger/pdf16-filter-decode-predicates.tsv) | Flate と predictor、RunLength、Fax の行とデータの境界などの 27 条件。 |
+| CCITT Fax と JBIG2 の MMR | [Fax の復号規則 TSV](../x4-ledger/codec-fax-predicates.tsv) | Group 3 と Group 4 の行の変化点、同期と終端、JBIG2 内の MMR の境界を含む 26 条件。[符号語の判定規則 TSV](../x4-ledger/codec-fax-codewords.tsv) は両規格で一致するラン長の 195 件と非圧縮モードの 18 件。 |
+| JPEG 2000 の画像再構成 | [T.800 の逆変換 TSV](../x4-ledger/codec-jp2-reconstruction-predicates.tsv) | 逆変換のバンド配置、延長とフィルター、色成分の再構成の 29 条件と、長さ一つの逆変換の版差 1 件。 |
 | ICC | [版別のタグと規則](pdf-x-4-icc-versioned-tag-ledger.md) | ICC.1:1998-09、2001-12、2003-09、ISO 15076-1:2005 に相当する ICC v4.2。公開タグ 168 行と公開型 107 行のほか、ヘッダーとプロファイルクラスの要件を記録した。[v4.2 の型の内部](pdf-x-4-icc-v42-type-fields.md) は 98 条件。[旧版の型](pdf-x-4-icc-legacy-type-fields.md) は未展開だった 67 版別型の上位フィールドを 149 行に分けた。[可変長データ](pdf-x-4-icc-versioned-tag-ledger.md) は v4.2 と旧版の上位規則を合計 41 条件に整理した。[旧版の可変長型の詳細](pdf-x-4-icc-legacy-variable-differences.md) では、表示名のバイト境界、応答曲線と装置設定の内側を個別に照合した。 |
-| JPEG、JBIG2、JPX と PDF のフィルター | [画像の符号化規則](pdf-x-4-codec-requirements.md) | 92 の規則項目。JPEG と JBIG2 の [コード値とヘッダーフィールド](pdf-x-4-codec-t81-t88-fields.tsv) も 381 行に展開した。JPX は [30 個のボックス型](pdf-x-4-codec-jpx-boxes.tsv) を FourCC ごとに記録した。[ボックス内のフィールド](pdf-x-4-codec-t801-box-fields.tsv) は 91 行で、当初の保留 16 行を原典と再照合し、8 行のボックス規則を確定した。[IPR](pdf-x-4-jpx-ipr-predicates.tsv) の 31 条件に定義の食い違いも記した。[バイナリフィルターと訂正票](pdf-x-4-jpx-binary-filter-and-corrigenda.md) には、GZIP と DEFLATE の 20 条件、DES の 14 条件と後発の訂正を記した。[符号化と復号の規則 TSV](pdf-x-4-codec-decode-rules.tsv) は 68 条件。[復号の境界と状態遷移](pdf-x-4-codec-decode-boundaries.tsv) は 105 条件。 |
-| Adobe の補遺、XMP、XML、RDF/XML、UTF-8、UCS | [補遺とテキスト形式の規則](pdf-x-4-supplement-pdf-xml-text-rules.md) | 参照した版と、版を確定できない条件を区別した。[XML と RDF/XML の構文台帳](pdf-x-4-supplement-xml-rdf-grammar.tsv) は 156 項目。[整形式と RDF/XML の具体条件](pdf-x-4-supplement-xml-rdf-predicates.tsv) は 18 件。[XMP のスキーマ表](pdf-x-4-supplement-xmp-properties.tsv) は 285 行。[格納モデルの条件](pdf-x-4-supplement-xmp-storage.tsv) は 18 件、[プロパティ型](pdf-x-4-supplement-xmp-types.tsv) は 37 型。[プロパティと型の照合](pdf-x-4-supplement-xmp-property-type-joins.tsv) は ISO の補完行を含めて 288 行。 |
+| JPEG、JBIG2、JPX と PDF のフィルター | [画像の符号化規則](pdf-x-4-codec-requirements.md) | 92 の規則項目。JPEG と JBIG2 の [コード値とヘッダーフィールド](../x4-ledger/codec-t81-t88-fields.tsv) も 381 行に展開した。JPX は [30 個のボックス型](../x4-ledger/codec-jpx-boxes.tsv) を FourCC ごとに記録した。[ボックス内のフィールド](../x4-ledger/codec-t801-box-fields.tsv) は 91 行で、当初の保留 16 行を原典と再照合し、8 行のボックス規則を確定した。[IPR](../x4-ledger/jpx-ipr-predicates.tsv) の 31 条件に定義の食い違いも記した。[バイナリフィルターと訂正票](pdf-x-4-jpx-binary-filter-and-corrigenda.md) には、GZIP と DEFLATE の 20 条件、DES の 14 条件と後発の訂正を記した。[符号化と復号の規則 TSV](../x4-ledger/codec-decode-rules.tsv) は 68 条件。[復号の境界と状態遷移](../x4-ledger/codec-decode-boundaries.tsv) は 105 条件。 |
+| Adobe の補遺、XMP、XML、RDF/XML、UTF-8、UCS | [補遺とテキスト形式の規則](pdf-x-4-supplement-pdf-xml-text-rules.md) | 参照した版と、版を確定できない条件を区別した。[XML と RDF/XML の構文台帳](../x4-ledger/supplement-xml-rdf-grammar.tsv) は 156 項目。[整形式と RDF/XML の具体条件](../x4-ledger/supplement-xml-rdf-predicates.tsv) は 18 件。[XMP のスキーマ表](../x4-ledger/supplement-xmp-properties.tsv) は 285 行。[格納モデルの条件](../x4-ledger/supplement-xmp-storage.tsv) は 18 件、[プロパティ型](../x4-ledger/supplement-xmp-types.tsv) は 37 型。[プロパティと型の照合](../x4-ledger/supplement-xmp-property-type-joins.tsv) は ISO の補完行を含めて 288 行。 |
 
 ## PDF Reference の辞書キー TSV の読み方
 
@@ -65,7 +65,7 @@ PageLabels では数値ツリーに加え、ページ 0 に始まる範囲と、
 CYX の欠落で算出できない測定の種類と、表示の丸め方を本文から確定できない場合を個別に記した。
 表 5.14 の CIDToGIDMap はストリームと名前の両方を認める。
 表 5.14 は省略時の既定値を Identity とし、409 ページの本文は埋め込み TrueType の CIDFontType2 にキーを要求する。
-表の既定値によるグリフの解決と、本文の存在条件を [文脈付き規則](pdf-x-4-pdf16-context-rules.tsv) で分けた。
+表の既定値によるグリフの解決と、本文の存在条件を [文脈付き規則](../x4-ledger/pdf16-context-rules.tsv) で分けた。
 指定された 2005 年 8 月 31 日版の正誤表には、この記述差を解消する項目がない。
 出典位置 TSV の行番号は、文書をレイアウト付きで抽出した後のページ内の行番号である。
 位置の抽出には条件の意味や PDF/X-4 に対する適用判定を含めていない。
@@ -73,7 +73,7 @@ CYX の欠落で算出できない測定の種類と、表示の丸め方を本�
 
 ## 画像の復号条件の読み方
 
-[復号の境界と状態遷移](pdf-x-4-codec-decode-boundaries.tsv) は T.81、T.88、T.800 と T.801 の条件を一行ずつ記す。
+[復号の境界と状態遷移](../x4-ledger/codec-decode-boundaries.tsv) は T.81、T.88、T.800 と T.801 の条件を一行ずつ記す。
 `stream` は符号化データの条件、`decoder` は検査器が中間結果を求める手順、`evidence` は元画像などとの照合が必要な主張を表す。
 `decoder` の失敗例はその手順を誤った実装の例である。
 元データを入手できない場合は、`evidence` の規則を未判定として残す。
@@ -118,7 +118,7 @@ Adobe が公開する Ext-RKSJ-H 11.006 と Ext-RKSJ-V 12.005 では、コード
 TN5014 付録 B.4 で末尾だけの変化を求める条件は ATM-J 3.5 の互換性に対して記載されている。
 [Ghostscript のソース](https://raw.githubusercontent.com/ArtifexSoftware/ghostpdl/master/base/gsfcmap1.c) では末尾が最も速く変わる直積の順位を使い、[MuPDF のソース](https://raw.githubusercontent.com/ArtifexSoftware/mupdf/master/source/pdf/pdf-cmap.c) では整数値と下端の差を使う。
 [PDF Association の課題 838](https://github.com/pdf-association/pdf-issues/issues/838) では、後版に対する明文化の提案が未解決である。
-両方の解釈で一致する条件と、解釈で合否が変わる条件を [13 例の比較表](pdf-x-4-cmap-cross-byte-ranges.tsv) に記した。
+両方の解釈で一致する条件と、解釈で合否が変わる条件を [13 例の比較表](../x4-ledger/cmap-cross-byte-ranges.tsv) に記した。
 CMap の継承では、辞書だけの UseCMap、派生側にマッピング行を持たない形式、書字方向、参照の循環を区別した。
 TN5014 の usecmap にある 5 レベルの上限は、最外側を含めるかと、PDF の辞書だけで継承する場合にも適用するかが明記されていない。
 PDF Reference の 424〜425 ページでは、通常のグリフが欠けたときの代替 CID、CID 0、無効なコードからの回復時の消費バイト数をそれぞれ定める。

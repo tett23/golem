@@ -9,8 +9,8 @@ Fable の監査 (2026-12-08-pdf-x-4-gap-audit-fable.md) の 1-5、1-6、1-10、1
 
 | 表 | 中身 | 行の数 |
 | --- | --- | --- |
-| [pdf-x-4-recommendation-rules.tsv](pdf-x-4-recommendation-rules.tsv) | 勧告の文ごとの規則 (X4-REC-01〜X4-REC-30) | 30 |
-| [pdf-x-4-annex-a-rules.tsv](pdf-x-4-annex-a-rules.tsv) | 附属書 A (PDF/X-4p) の文ごとの規則 (X4P-01〜X4P-19) と本文の規則の変更 (X4P-M01〜X4P-M08) | 27 |
+| [../x4-ledger/recommendation-rules.tsv](../x4-ledger/recommendation-rules.tsv) | 勧告の文ごとの規則 (X4-REC-01〜X4-REC-30) | 30 |
+| [../x4-ledger/annex-a-rules.tsv](../x4-ledger/annex-a-rules.tsv) | 附属書 A (PDF/X-4p) の文ごとの規則 (X4P-01〜X4P-19) と本文の規則の変更 (X4P-M01〜X4P-M08) | 27 |
 | [pdf-x-4-annex-bc-crosscheck.tsv](pdf-x-4-annex-bc-crosscheck.tsv) | 表 B.1〜B.3 と表 C.1 の行と既存の規則の突き合わせ、6.25 の規則 | 69 |
 
 ISO の本文の位置は、条項と段と印刷のページで示す。
@@ -89,7 +89,7 @@ partial の行は、規格の言葉がファイルの外の事実を指す文で
 ## 附属書 A (PDF/X-4p)
 
 附属書 A は規定であり、[ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md) の草案は対象外としている。
-pdf-x-4-annex-a-rules.tsv は、対象に含めると決めた場合の規則を文ごとに書いたものである。
+../x4-ledger/annex-a-rules.tsv は、対象に含めると決めた場合の規則を文ごとに書いたものである。
 附属書 A の 18 の文 (索引の行) に、索引に無かった URL の許可の文を 1 行足して 19 行とした。
 本文の規則の当て方を変える行も 8 行 (X4P-M01〜X4P-M08) 書いた。
 

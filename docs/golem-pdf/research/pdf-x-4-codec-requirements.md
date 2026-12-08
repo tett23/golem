@@ -157,41 +157,41 @@ T.801 の M.9.2 の baseline 条件を確認した。
 M.11 と T.800 の一部の box とマーカー条件を確認したが、残る box の全フィールド、コードストリームの全マーカーと復号条件はまだ一条件ずつ列挙していない。
 この台帳を現時点の完全な規則集合として利用しない。
 
-T.81 のマーカーと T.88 の種類ビット、両規格の主要なヘッダーフィールドは [個別項目の TSV](pdf-x-4-codec-t81-t88-fields.tsv) に記した。
-JPX のボックス型は [FourCC の TSV](pdf-x-4-codec-jpx-boxes.tsv) に記した。
-表 M.13 の 30 box について、原典で確認できた個々の構造条件と精読保留を [JPX box フィールド TSV](pdf-x-4-codec-t801-box-fields.tsv) に分けて記した。
+T.81 のマーカーと T.88 の種類ビット、両規格の主要なヘッダーフィールドは [個別項目の TSV](../x4-ledger/codec-t81-t88-fields.tsv) に記した。
+JPX のボックス型は [FourCC の TSV](../x4-ledger/codec-jpx-boxes.tsv) に記した。
+表 M.13 の 30 box について、原典で確認できた個々の構造条件と精読保留を [JPX box フィールド TSV](../x4-ledger/codec-t801-box-fields.tsv) に分けて記した。
 当初保留だった 16 行を T.801 (08/2002) の初版と照合し、8 行のボックス規則を確定した。
 この版の `copt` は `LOOP` フィールドを使う。
 `gtso` は OUTP のプロファイルバージョンで [ICC の版別規則](pdf-x-4-icc-versioned-tag-ledger.md) を選ぶ。
 `inst`、`roid`、`chck`、`opct` の表と本文の食い違いは、該当するフィールドを TSV に記した。
 [バイナリフィルターと訂正票](pdf-x-4-jpx-binary-filter-and-corrigenda.md) に `bfil` の GZIP と DEFLATE の 20 条件、DES の 14 条件と `mp7b` の参照先、訂正票 3 と 4 の適用範囲を記した。
-[IPR の配置と内容](pdf-x-4-jpx-ipr-predicates.tsv) は、`jp2i` の 31 条件と定義の食い違いを示す。
+[IPR の配置と内容](../x4-ledger/jpx-ipr-predicates.tsv) は、`jp2i` の 31 条件と定義の食い違いを示す。
 [同版の記述の照合](pdf-x-4-jpx-edition-ambiguities.tsv) は、英語とフランス語の初版を用いて、矛盾に左右されない条件と解釈で合否が分かれる境界を 28 行に分けた。
-[署名の構造と照合](pdf-x-4-jpx-signature-predicates.tsv) は、`chck` の対象範囲と署名方式を確定できる場合の 9 条件を示す。
-[BiM の本文から確認した条件](pdf-x-4-jpx-bim-predicates.tsv) は、初期化、更新、スキーマ照合と §7.6 および §8 を含む 91 条件を示す。
+[署名の構造と照合](../x4-ledger/jpx-signature-predicates.tsv) は、`chck` の対象範囲と署名方式を確定できる場合の 9 条件を示す。
+[BiM の本文から確認した条件](../x4-ledger/jpx-bim-predicates.tsv) は、初期化、更新、スキーマ照合と §7.6 および §8 を含む 91 条件を示す。
 保留の 8 行では、確認できる条件を先に検査し、矛盾や不足が判定に影響する部分を判定不能として記録する。
 [保留行の試料と期待する診断](pdf-x-4-jpx-edition-followup.tsv) は、8 行の診断を 36 のケースに分けた。
 同表に載らない M.11.18 の XML box、T.800 から継承する JP2 box、附属書 N の残るメタデータ box は、この 30 box の件数に含めない。
-境界値と相互依存は [復号条件 TSV](pdf-x-4-codec-decode-rules.tsv) に記した。
-[復号の境界と状態遷移](pdf-x-4-codec-decode-boundaries.tsv) は、符号化バイト列の要件、検査器の手順、元画像を使う照合を区別した 105 条件を示す。
+境界値と相互依存は [復号条件 TSV](../x4-ledger/codec-decode-rules.tsv) に記した。
+[復号の境界と状態遷移](../x4-ledger/codec-decode-boundaries.tsv) は、符号化バイト列の要件、検査器の手順、元画像を使う照合を区別した 105 条件を示す。
 
-[JBIG2 と JPEG 2000 の復号状態](pdf-x-4-codec-state-predicates.tsv) は 35 条件、[T.81 の算術と階層復号](pdf-x-4-codec-t81-state-predicates.tsv) は適用範囲の照合を含む 28 条件を示す。
+[JBIG2 と JPEG 2000 の復号状態](../x4-ledger/codec-state-predicates.tsv) は 35 条件、[T.81 の算術と階層復号](../x4-ledger/codec-t81-state-predicates.tsv) は適用範囲の照合を含む 28 条件を示す。
 
-[MQ の確率状態表](pdf-x-4-codec-mq-transitions.tsv) は、T.88 の表 E.1 と T.800 の表 C.2 の指数、次状態と反転フラグが、47 状態すべてで一致することを照合した。
+[MQ の確率状態表](../x4-ledger/codec-mq-transitions.tsv) は、T.88 の表 E.1 と T.800 の表 C.2 の指数、次状態と反転フラグが、47 状態すべてで一致することを照合した。
 両方の原典にある 16 進値を同じ行の 2 進値と照合した。
-[JPEG QM の確率状態表](pdf-x-4-codec-jpeg-qm-transitions.tsv) の 113 状態は、[T.81 の公開 PDF](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) の印刷ページ 60 の表 D.3 を使った。
+[JPEG QM の確率状態表](../x4-ledger/codec-jpeg-qm-transitions.tsv) の 113 状態は、[T.81 の公開 PDF](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) の印刷ページ 60 の表 D.3 を使った。
 抽出時に余分な数字が付くセルはページ画像で読み、全状態を [libjpeg-turbo の実装](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/src/jaricom.c) と突き合わせた。
 表の値が同じでも、レジスタの初期化、ビット入力と終了方法は各デコーダーの規則で判定する。
 
-[JPEG 2000 の逆変換](pdf-x-4-codec-jp2-reconstruction-predicates.tsv) は、サブバンドの配置、対称延長、フィルターと色成分の再構成を 29 条件に展開した。
+[JPEG 2000 の逆変換](../x4-ledger/codec-jp2-reconstruction-predicates.tsv) は、サブバンドの配置、対称延長、フィルターと色成分の再構成を 29 条件に展開した。
 長さ一つで開始が偶数の逆変換について、[2002 年版](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-T.800-200208-S%21%21PDF-E&lang=e&type=items#page=122) の自己代入と、[2015 年版](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-T.800-201511-S%21%21PDF-E&lang=e&type=items#page=126) の入力値を保つ式を比較した。
 入力値を保つ式は初版の順変換の説明とも整合するため、互換性の照合に使える。
 初版の必須条件への適用は別に判定する。
 
-[PDF フィルターの復号規則](pdf-x-4-pdf16-filter-decode-predicates.tsv) は、ZLIB、TIFF と PNG の predictor、RunLengthDecode と CCITTFaxDecode を含む 27 条件を示す。
+[PDF フィルターの復号規則](../x4-ledger/pdf16-filter-decode-predicates.tsv) は、ZLIB、TIFF と PNG の predictor、RunLengthDecode と CCITTFaxDecode を含む 27 条件を示す。
 ZLIB と PNG predictor の出典は [RFC 1950](https://www.rfc-editor.org/rfc/rfc1950.html) と [RFC 2083](https://www.rfc-editor.org/rfc/rfc2083.html) である。
-[Fax の復号規則](pdf-x-4-codec-fax-predicates.tsv) は、[T.4](https://www.itu.int/rec/T-REC-T.4-200307-I) と [T.6](https://www.itu.int/rec/T-REC-T.6-198811-I) の行の復号と終了、および JBIG2 内の MMR の境界を 26 条件に展開した。
-[Fax の符号語](pdf-x-4-codec-fax-codewords.tsv) には、両規格で一致する終端符号 128 件とメイクアップ符号 67 件を置いた。
+[Fax の復号規則](../x4-ledger/codec-fax-predicates.tsv) は、[T.4](https://www.itu.int/rec/T-REC-T.4-200307-I) と [T.6](https://www.itu.int/rec/T-REC-T.6-198811-I) の行の復号と終了、および JBIG2 内の MMR の境界を 26 条件に展開した。
+[Fax の符号語](../x4-ledger/codec-fax-codewords.tsv) には、両規格で一致する終端符号 128 件とメイクアップ符号 67 件を置いた。
 非圧縮モードでは、入口 2 件、画素列 6 件、タグの値まで展開した出口 10 件を記した。
 通常のラン長符号は色別に解決し、非圧縮の符号は専用の状態で解決する。
 出口は画素列を出力した後で基本の符号化方式に戻り、タグの色を次のランに使う。

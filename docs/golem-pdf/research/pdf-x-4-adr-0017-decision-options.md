@@ -26,7 +26,7 @@ ADR を書くのは別の作業であり、この文書は判断の材料だけ�
 
 第三に、外部の事実に見える文のうち二つは、ファイルだけで判定できる形に直せる。
 6.4.2.1 の 12 文目は、RegistryName が無いときは登録名との一致を偶然とみなすと定める。
-したがって RegistryName が無ければ登録簿を参照していないと決まり、PDF Reference 表 10.50 の Info の必須条件（台帳の X4-INTENT-14、[pdf-x-4-iso-file-rules.tsv:80](pdf-x-4-iso-file-rules.tsv)）はファイルだけで判定できる。
+したがって RegistryName が無ければ登録簿を参照していないと決まり、PDF Reference 表 10.50 の Info の必須条件（台帳の X4-INTENT-14、[../x4-ledger/iso-file-rules.tsv:80](../x4-ledger/iso-file-rules.tsv)）はファイルだけで判定できる。
 今の検査の `output-condition-info` も、RegistryName と Info がともに無いときだけ違反にしており、この読み方と合う（`modules/golem-pdf/src/Golem/Pdf/X4/Color.hs:66-70`）。
 もう一つは 6.10.5 で、変更の前の版が増分更新としてファイルの中に残っていれば、版の間で日時とトレーラーの ID を比べられる。
 [条項別の照合](2026-12-06-pdf-x-4-complete-conformance-gaps.md) の 64 行目も、履歴が内部にある場合と無い場合を分けている。
@@ -34,7 +34,7 @@ ADR を書くのは別の作業であり、この文書は判断の材料だけ�
 ## 2. 5-1 と 5-4：外部の規則と書き手の義務
 
 草稿の結論の表では、外部の規則に証拠が無いとファイルの結論は判定不能になる（草稿 155-159 行、不変条件 I1 の 179 行）。
-台帳の X4-PRINT-07 は適用条件が常に成り立つ外部の規則なので（[pdf-x-4-iso-file-rules.tsv:8](pdf-x-4-iso-file-rules.tsv)）、証拠の無いすべてのファイルが判定不能になる。
+台帳の X4-PRINT-07 は適用条件が常に成り立つ外部の規則なので（[../x4-ledger/iso-file-rules.tsv:8](../x4-ledger/iso-file-rules.tsv)）、証拠の無いすべてのファイルが判定不能になる。
 加えて、草稿の 124 行は機器と実装の振る舞いを判定から外すとしながら、台帳は 6.10.5 の書き手の義務を外部の必須規則 X4-REV-01 から 05 にしている（同 94-98 行）。
 この食い違いが 5-4 である。
 
@@ -56,7 +56,7 @@ D の根拠は、golem-pdf の仕様書がすでに登録を確かめた印刷�
 5-4 については、A のもとで 6.10.5 の三文を書き手の義務として分類し、ファイルの規則には増分更新の版の比較だけを置く。
 増分更新が無いファイルでは、6.10.5 の規則は適用の有無が決まらないが、書き手の義務なのでファイルの結論を判定不能にしない。
 増分更新の版の間で内容が変わり、日時かトレーラーの ID の変わる側が据え置かれていれば、ファイルの中の証拠で違反を確定する。
-6.10.4 の DocumentID の規則（X4-XMP-07 から 09、[pdf-x-4-iso-file-rules.tsv:86-88](pdf-x-4-iso-file-rules.tsv)）は、識別するという意味の条件を外し、有無と型と uuid の形（勧告）の判定式に直す（監査 3-3）。
+6.10.4 の DocumentID の規則（X4-XMP-07 から 09、[../x4-ledger/iso-file-rules.tsv:86-88](../x4-ledger/iso-file-rules.tsv)）は、識別するという意味の条件を外し、有無と型と uuid の形（勧告）の判定式に直す（監査 3-3）。
 一意性は 6.10.4 の 5 文目と 10 文目が勧告として書き手に求めるだけなので、ファイルの規則にしない。
 
 ## 3. 5-2 と 5-10：打ち切りと非印刷要素
@@ -72,7 +72,7 @@ JPX の DES の bfil は鍵が無いと中身を復号できず、BiM には読�
 | 案 | 内容 | 利点 | 欠点 |
 | --- | --- | --- | --- |
 | A | 実行の手数、深さ、メモリーの上限を固定し、上限を超えたら判定不能とする | どの入力でも止まる。上限を結果に記録すれば不変条件 I5 と合う | 任意の PostScript を実行する解釈系が要り、範囲が大きい。上限の値で結論が変わる |
-| B | 規則を静的に確かめられる性質に限る。Type 1 は台帳の標準の形（[pdf-x-4-type1-program-predicates.tsv](pdf-x-4-type1-program-predicates.tsv) と [pdf-x-4-type1-postscript-predicates.tsv](pdf-x-4-type1-postscript-predicates.tsv)）に合う手続きだけを読み、それ以外は理由「標準の形でない手続き」の判定不能とする。TrueType は命令のバイト列の構造（命令の長さ、PUSH のオペランド数、FDEF と ENDF の対応）だけを判定し、実行時の性質は判定しない | 入力の長さで処理が止まる。実装の範囲が台帳に収まる | 実行時の性質が規格の要件かを、台帳で根拠つきで決める必要がある |
+| B | 規則を静的に確かめられる性質に限る。Type 1 は台帳の標準の形（[../x4-ledger/type1-program-predicates.tsv](../x4-ledger/type1-program-predicates.tsv) と [../x4-ledger/type1-postscript-predicates.tsv](../x4-ledger/type1-postscript-predicates.tsv)）に合う手続きだけを読み、それ以外は理由「標準の形でない手続き」の判定不能とする。TrueType は命令のバイト列の構造（命令の長さ、PUSH のオペランド数、FDEF と ENDF の対応）だけを判定し、実行時の性質は判定しない | 入力の長さで処理が止まる。実装の範囲が台帳に収まる | 実行時の性質が規格の要件かを、台帳で根拠つきで決める必要がある |
 | C | フォントプログラムと画像の符号の内部を対象外にする | 実装が小さい | 6.1.1 と 6.8 が PDF Reference と符号化の規格への適合を求めるので、規格の範囲を勝手に狭める |
 
 推すのは B を主にし、A の上限を安全網として併せる案である。
@@ -88,7 +88,7 @@ TrueType の命令の実行時の性質を PDF Reference や OpenType 1.4 が要
 
 ISO 6.2 の 2 文目が第 6 条の要件から外すのは、非印刷要素の外観ストリームと、それだけが参照する資源である。
 一方で 6.1.1 の 3 文目は、機能を PDF Reference の定めどおりに使うことを求め、第 5 条の 2 文目は印刷に影響しない妥当な PDF 機能を含んでよいとする。
-台帳は、アウトラインの Count（[pdf-x-4-pdf16-context-rules.tsv:147](pdf-x-4-pdf16-context-rules.tsv)）や Movie 注釈の辞書（[pdf-x-4-pdf16-annotation-predicates.tsv:100-101](pdf-x-4-pdf16-annotation-predicates.tsv)）を必須の file 規則にしている。
+台帳は、アウトラインの Count（[../x4-ledger/pdf16-context-rules.tsv:147](../x4-ledger/pdf16-context-rules.tsv)）や Movie 注釈の辞書（[../x4-ledger/pdf16-annotation-predicates.tsv:100-101](../x4-ledger/pdf16-annotation-predicates.tsv)）を必須の file 規則にしている。
 PDF16 の台帳で 3D に触れる行は 114、Movie は 44、測定は 25、アウトラインは 23 ある（`rg -c` の合計）。
 同じ台帳の PDF16-OUT-16 は、PDF Reference では勧告である Count の省略を file 規則に入れている（同 152 行）。
 

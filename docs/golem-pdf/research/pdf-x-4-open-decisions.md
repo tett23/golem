@@ -300,7 +300,7 @@
   圧縮の違いと直接か間接かの違いは無視する。
   出典はこの比べ方を ISO のオブジェクトでの比較の勧めから導く。
 - 備考: 1 と 1.0 と DecodeParms の扱いには、出典に推奨が無い。
-- 出典: pdf-x-4-clause-rule-index.tsv:74、pdf-x-4-recommendation-rules.tsv:12（X4-REC-11）、pdf-x-4-annex-and-recommendations.md:190（#9）。
+- 出典: pdf-x-4-clause-rule-index.tsv:74、../x4-ledger/recommendation-rules.tsv:12（X4-REC-11）、pdf-x-4-annex-and-recommendations.md:190（#9）。
 
 ### D-030 PrintingOrder の整合の読み方
 
@@ -666,7 +666,7 @@
 - 推奨: 出典は含めない場合の扱いを示すだけで、含めるかどうかの推奨は無い。
   [ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md) の草稿は対象外としている。
 - 備考: 監査は、対象外とする点が [ADR 0016](../adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md) と合うことを確かめた一方で、メンテナーの依頼が規定の附属書を含むので判断が要ると書く。
-- 出典: pdf-x-4-annex-and-recommendations.md:182（#1）、pdf-x-4-annex-and-recommendations.md:91-92、pdf-x-4-annex-a-rules.tsv:2（X4P-01）、pdf-x-4-clause-rule-index.tsv:217、pdf-x-4-clause-rule-index.md:61、監査 1-6（2026-12-08-pdf-x-4-gap-audit-fable.md:22）、監査 5-12（同:97）。
+- 出典: pdf-x-4-annex-and-recommendations.md:182（#1）、pdf-x-4-annex-and-recommendations.md:91-92、../x4-ledger/annex-a-rules.tsv:2（X4P-01）、pdf-x-4-clause-rule-index.tsv:217、pdf-x-4-clause-rule-index.md:61、監査 1-6（2026-12-08-pdf-x-4-gap-audit-fable.md:22）、監査 5-12（同:97）。
 
 ### D-065 X-4p の外部のプロファイルを入力で受けるか
 
@@ -676,7 +676,7 @@
 - 推奨: パスを入力で受け、URL は取りに行かない。
   プロファイルが与えられないときは、プロファイルの要る規則を判定不能として列挙する。
   Golem の決定性の方針に合うからである。
-- 出典: pdf-x-4-annex-and-recommendations.md:110-113、pdf-x-4-annex-and-recommendations.md:183（#2）、pdf-x-4-annex-a-rules.tsv:3（X4P-02）。
+- 出典: pdf-x-4-annex-and-recommendations.md:110-113、pdf-x-4-annex-and-recommendations.md:183（#2）、../x4-ledger/annex-a-rules.tsv:3（X4P-02）。
 
 ### D-066 6.3 の完全な交換を X-4p のプロファイルについて緩めるか
 
@@ -685,7 +685,7 @@
   緩めない。
 - 推奨: 緩める（X4P-M07）。
   X-4p は名前のとおり部分交換だからである。
-- 出典: pdf-x-4-annex-and-recommendations.md:184（#3）、pdf-x-4-annex-a-rules.tsv:27（X4P-M07）。
+- 出典: pdf-x-4-annex-and-recommendations.md:184（#3）、../x4-ledger/annex-a-rules.tsv:27（X4P-M07）。
 
 ### D-067 ICCVersion を生の 4 バイトと読むか
 
@@ -693,8 +693,8 @@
 - 選択肢: 生の 4 バイト。
   読める形の文字列。
 - 推奨: 生の 4 バイトと読む（X4P-13）。
-  出典は理由を表の行に書いている（pdf-x-4-annex-a-rules.tsv:14）。
-- 出典: pdf-x-4-annex-and-recommendations.md:185（#4）、pdf-x-4-annex-a-rules.tsv:14（X4P-13）。
+  出典は理由を表の行に書いている（../x4-ledger/annex-a-rules.tsv:14）。
+- 出典: pdf-x-4-annex-and-recommendations.md:185（#4）、../x4-ledger/annex-a-rules.tsv:14（X4P-13）。
 
 ### D-068 v4 の profileDescriptionTag のどのレコードと比べるか
 
@@ -702,8 +702,8 @@
 - 選択肢: どれか一つと一致すれば合格。
   特定のレコードと比べる。
 - 推奨: どれか一つと一致すれば合格とする（X4P-08）。
-  出典は理由を表の行に書いている（pdf-x-4-annex-a-rules.tsv:9）。
-- 出典: pdf-x-4-annex-and-recommendations.md:186（#5）、pdf-x-4-annex-a-rules.tsv:9（X4P-08）。
+  出典は理由を表の行に書いている（../x4-ledger/annex-a-rules.tsv:9）。
+- 出典: pdf-x-4-annex-and-recommendations.md:186（#5）、../x4-ledger/annex-a-rules.tsv:9（X4P-08）。
 
 ### D-069 X-4p と本文の規則の食い違いの解き方
 
@@ -724,7 +724,7 @@
   含めない。
 - 推奨: 含めない（X4-REC-01）。
   5 条の文は PDF Reference に無い機能を対象にするからである。
-- 出典: pdf-x-4-annex-and-recommendations.md:70-87、pdf-x-4-annex-and-recommendations.md:187（#6）、pdf-x-4-recommendation-rules.tsv:2（X4-REC-01）。
+- 出典: pdf-x-4-annex-and-recommendations.md:70-87、pdf-x-4-annex-and-recommendations.md:187（#6）、../x4-ledger/recommendation-rules.tsv:2（X4-REC-01）。
 
 ### D-071 Custom のほかに勧告の対象にする語
 
@@ -734,7 +734,7 @@
   部分一致にする。
 - 推奨: Custom だけとする（X4-REC-04）。
   原文が例を一つしか挙げないからである。
-- 出典: pdf-x-4-annex-and-recommendations.md:188（#7）、pdf-x-4-recommendation-rules.tsv:5（X4-REC-04）、pdf-x-4-clause-rule-index.tsv:37。
+- 出典: pdf-x-4-annex-and-recommendations.md:188（#7）、../x4-ledger/recommendation-rules.tsv:5（X4-REC-04）、pdf-x-4-clause-rule-index.tsv:37。
 
 ### D-072 業界で認められた特色名の一覧を外から持つか
 
@@ -752,7 +752,7 @@
   大文字小文字を区別するかしないか。
 - 推奨: 一覧は未定とする。
   比べ方は大文字小文字を区別する完全一致とし、英語のプロセス色の名前は一覧に入れない（X4-REC-10）。
-- 出典: pdf-x-4-annex-and-recommendations.md:189（#8）、pdf-x-4-recommendation-rules.tsv:11（X4-REC-10）、pdf-x-4-clause-rule-index.tsv:71。
+- 出典: pdf-x-4-annex-and-recommendations.md:189（#8）、../x4-ledger/recommendation-rules.tsv:11（X4-REC-10）、pdf-x-4-clause-rule-index.tsv:71。
 
 ### D-074 Colorants の整合の標本点と許容差
 
@@ -761,7 +761,7 @@
   判定しない。
 - 推奨: 標本点を 0、0.25、0.5、0.75、1 の 5 点とし、許容差を 0.01 とする（X4-REC-12）。
   整合の定義と許容差が規格に無いので、値を一つに決める必要がある。
-- 出典: pdf-x-4-annex-and-recommendations.md:191（#10）、pdf-x-4-recommendation-rules.tsv:13（X4-REC-12）、pdf-x-4-clause-rule-index.tsv:76。
+- 出典: pdf-x-4-annex-and-recommendations.md:191（#10）、../x4-ledger/recommendation-rules.tsv:13（X4-REC-12）、pdf-x-4-clause-rule-index.tsv:76。
 
 ### D-075 Solidities の既定値の読み
 
@@ -770,7 +770,7 @@
   仮の値（印刷条件に固有でない一般の値）。
 - 推奨: 既定と等しい値と読む（X4-REC-15）。
   既定の値は PDF Reference 表 4.23 で決まるからである。
-- 出典: pdf-x-4-annex-and-recommendations.md:192（#11）、pdf-x-4-recommendation-rules.tsv:16（X4-REC-15）、pdf-x-4-clause-rule-index.tsv:84。
+- 出典: pdf-x-4-annex-and-recommendations.md:192（#11）、../x4-ledger/recommendation-rules.tsv:16（X4-REC-15）、pdf-x-4-clause-rule-index.tsv:84。
 
 ## 検査器の範囲と符号
 

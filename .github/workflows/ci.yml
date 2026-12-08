@@ -76,6 +76,8 @@ jobs:
         run: sh scripts/ci/unsafe-io.sh
       - name: No public name is used only by the tests (root ADR 0495)
         run: sh scripts/ci/test-only-code.sh
+      - name: The PDF/X-4 rule ledger is closed (golem-pdf ADR 0017 A1)
+        run: sh scripts/ci/x4-ledger.sh
       - name: No program changes its number of capabilities while it runs
         run: sh scripts/ci/rts-capabilities.sh
       - name: Every test suite has a limit on each architecture (docs/adr ADR 0292)
