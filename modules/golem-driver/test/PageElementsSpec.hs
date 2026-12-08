@@ -265,9 +265,9 @@ noteRuleTests =
             length (nub ys) @?= 2
           other -> assertFailure (show other)
         [] -> assertFailure "no pages",
-    testCase "a rule longer than the line is G07001" $ do
+    testCase "a rule longer than the line is G07158 (root ADR 0547)" $ do
       (errs, pdf) <- buildMini fakeProvider True (horizontalStyle <> "\n[notes.rule]\nlength = \"13zw\"\n") "漢[note: 注。]字\n" []
-      (errs, pdf) @?= ([DiagnosticCode "G07001"], Nothing),
+      (errs, pdf) @?= ([DiagnosticCode "G07158"], Nothing),
     testCase "a coloured rule is filled with the CMYK of its swatch inside q and Q (golem-driver ADR 0028)" $ do
       let style = horizontalStyle <> "\n[color.swatches]\naccent = { cmyk = [0, 100, 100, 0] }\n" <> "\n[notes.rule]\nlength = \"5zw\"\nweight = \"0.3pt\"\ncolor = \"accent\"\n"
       content <- miniPdf fakeProvider True style "漢[note: 注。]字\n" [] >>= fmap BS.concat . inflateAll

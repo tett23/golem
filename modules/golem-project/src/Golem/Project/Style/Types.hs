@@ -2471,7 +2471,7 @@ positionOf layout v = flip parseTableFromValue v $ do
         Nothing -> failTableAt (valueAnn v) "必須のキーがありません: page.grid.position.gutter"
   pure (top, pos)
 
--- | Negative physical margins reach the geometric G07001 check.
+-- | Negative physical margins reach the geometric G07156 check (root ADR 0547).
 positionDim :: PageLayout -> Value' l -> Matcher l DimV
 positionDim SinglePage v@(Text' _ text) = maybe (fromValue v) (pure . DimV) (parseSignedDim text)
 positionDim _ v = fromValue v

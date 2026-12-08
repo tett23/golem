@@ -110,7 +110,7 @@ blockTests =
           ["Grid", "", "1a", "a_b", "a b"],
       testCase "a block command named twice is bad output" $
         fixed (described ["grid", "grid"]) (TList [TList [], TList []]) >>= badOutput "ブロックコマンドの名前が重複しています: grid" . void,
-      -- golem-evaluate checks them against block-overrides, as G06007 (root ADR 0453)
+      -- golem-evaluate checks them against block-overrides, as G06007 and G06108 (root ADR 0453, root ADR 0547)
       testCase "root ADR 0453 I7: a block command with the name of a built-in block command, attribute or setting is no bad output" $
         mapM_
           (\n -> fixed (described [n]) (TList [TList [], TList []]) >>= either (assertFailure . show) (\p -> pluginBlocks p @?= [n]))

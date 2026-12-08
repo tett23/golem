@@ -75,16 +75,16 @@ tests =
       testCase "root ADR 0400 I3: exact trim boundary is allowed" $
         withGeom (src "horizontal" "left" "{ width = \"130pt\", height = \"174pt\" }" "") $
           \g -> rectY (typeAreaFor g 1) @?= 0,
-      testCase "root ADR 0400 I3: one sp overflow is rejected as G07001" $ do
+      testCase "root ADR 0400 I3: one sp overflow is rejected as G07156 (root ADR 0547)" $ do
         let text = src "horizontal" "left" "{ width = \"129.9999847412109375pt\", height = \"174pt\" }" ""
         case parseStyle (FileId 0) text >>= pageGeometry (FileId 0) False of
-          Left [d] -> diagCode d @?= DiagnosticCode "G07001"
+          Left [d] -> diagCode d @?= DiagnosticCode "G07156"
           other -> assertFailure (show other),
-      testCase "root ADR 0400 I3: negative physical margins are geometric errors" $
+      testCase "root ADR 0400 I3: negative physical margins are geometric errors, G07156 (root ADR 0547)" $
         forM_ ["left", "right"] $ \side -> do
           let text = T.replace (side <> " = \"30pt\"") (side <> " = \"-1pt\"") (src "horizontal" side "\"A4\"" "")
           case parseStyle (FileId 0) text >>= pageGeometry (FileId 0) False of
-            Left [d] -> diagCode d @?= DiagnosticCode "G07001"
+            Left [d] -> diagCode d @?= DiagnosticCode "G07156"
             other -> assertFailure (show other),
       testCase "root ADR 0400 I7: crop marks do not enable default hidden folios" $
         withGeom (src "horizontal" "left" "\"A4\"" "") $

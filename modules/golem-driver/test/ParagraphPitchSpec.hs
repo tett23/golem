@@ -106,6 +106,15 @@ paragraphPitchTests =
             map diagCode ds @?= [DiagnosticCode "G07129"]
             map (spanFile . diagSpan) ds @?= [FileId 1]
           Right _ -> assertFailure "oversized line unexpectedly fitted",
+      testCase "root ADR 0397 I13, root ADR 0547 I3: a code block whose least part fits no column is an error G07162 at its source" $ do
+        -- a caption of three lines and one row of code on a column of three lines
+        let style = replaceIn "lines = 30" "lines = 3" freeStyle
+        result <- layoutMini style ("@nonumber\n@caption " <> T.replicate 30 "題" <> "\n```\nx\n```\n") []
+        case result of
+          Left ds -> do
+            [(diagCode d, diagSeverity d, diagMessage d) | d <- ds] @?= [(DiagnosticCode "G07162", Error, "コードの最小部分が段に収まりません")]
+            map (spanFile . diagSpan) ds @?= [FileId 1]
+          Right _ -> assertFailure "oversized code unexpectedly fitted",
       testCase "root ADR 0397 I13: a footnote minimum fails at its reference" $ do
         let style = replaceIn "lines = 30" "lines = 1" freeStyle <> "\n[paragraph-styles.body]\nline-pitch = \"6pt\"\n"
         assertPdfFailure "G07130" style "本文[note k]。\n\n@note k\n  注。\n" []
