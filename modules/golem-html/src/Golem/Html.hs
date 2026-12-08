@@ -34,6 +34,8 @@ module Golem.Html
     Syntax (..),
     allFigures,
     webSource,
+    webOutput,
+    imageAliases,
     pagePath,
     escapeXml,
     cmykToRgb,

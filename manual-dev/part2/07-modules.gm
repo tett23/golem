@@ -40,8 +40,9 @@ ADR はコミットした後に変えられないので、下の層から順に�
 | golem-html | HTML、XHTML と CSS |
 | golem-epub | EPUB のパッケージ |
 | golem-text | プレーンテキスト（縦書きと横書き） |
+| golem-markdown | Markdown（GitHub Flavored Markdown） |
 | golem-evaluate | プロジェクトの評価（S0 と S1）、プラグインと関数の読み込み、lint、diagnostic の説明 |
-| golem-driver | パイプラインの束ねと書き出し（PDF、HTML、EPUB、プレーンテキスト）、プリフライト |
+| golem-driver | パイプラインの束ねと書き出し（PDF、HTML、EPUB、プレーンテキスト、Markdown）、プリフライト |
 | golem-lsp | LSP のサーバー |
 | golem-cli | [code: golem] コマンド |
 | golem-fixtures | テストのフィクスチャの変換（開発用） |

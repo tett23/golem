@@ -21,6 +21,7 @@ import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
 import SettingSpec (settingTests)
 import SpanSpec (spanTests)
+import SpreadSpec (spreadTests)
 import Support qualified as S
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -102,6 +103,7 @@ tests =
       requirementTests,
       settingTests,
       spanTests,
+      spreadTests,
       inheritTests,
       hostTests,
       bundledErrorTests,

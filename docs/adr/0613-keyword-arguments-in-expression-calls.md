@@ -1,6 +1,6 @@
 # ADR 0613: 式文脈の関数の呼び出しにキーワード引数を足し、`pub fn` に持たせる
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"構文木と意味論 IR の AST と CBOR の項目","by":["docs/adr/0618-give-keyword-arguments-of-expression-calls-a-span.md"],"kind":"replace"},{"part":"不変条件 の I9","by":["docs/adr/0618-give-keyword-arguments-of-expression-calls-a-span.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0606: Markdown の出力ターゲットを足す
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること","by":[],"kind":"note","note":"golem-cli does not declare golem-markdown: it imports none of its modules, and docs/adr/0493-use-every-declared-golem-dependency.md forbids unused dependencies; golem-cli reaches it through golem-driver"}]
 
 ## 文脈
 

@@ -1418,9 +1418,10 @@ HTML、EPUB、プレーンテキストはページを持たないので、`page-
 
 ### 出力ターゲットとプラグインの宣言
 
-マニフェストは、本の構成に加えて、出力ターゲット（PDF、画面で読む PDF、EPUB、HTML、プレーンテキスト）ごとの設定（ISBN、PDF/A と PDF/UA の宣言、HTML と EPUB のフォントの同梱、プレーンテキストの縦書きと横書き）を持つ。
+マニフェストは、本の構成に加えて、出力ターゲット（PDF、画面で読む PDF、EPUB、HTML、プレーンテキスト、Markdown）ごとの設定（ISBN、PDF/A と PDF/UA の宣言、HTML と EPUB のフォントの同梱、プレーンテキストの縦書きと横書き）を持つ。
 `golem build` は、`--target` で絞らなければ四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)）。
 画面で読む PDF（`pdf-screen`）は、`--target pdf-screen` で選んだときだけ作り、マニフェストの `[targets.pdf-screen]` があっても、`--target` を省いたビルドでは作らない（[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)、「画面で読む PDF」の節）。
+Markdown（`markdown`）は、マニフェストに `[targets.markdown]` があれば `--target` を省いたビルドでも作り、無ければ `--target markdown` で選んだときだけ作る（[root ADR 0606](adr/0606-markdown-output-target.md)、「Markdown の出力」の節）。
 プレーンテキストの設定がなければ、縦書きと横書きの両方を生成する。
 
 出力は、プロジェクトルートの `build` の下のターゲットごとのディレクトリ（`build/html` など）に、前の出力を消してから書く（[root ADR 0429](adr/0429-clear-the-target-output-before-writing.md)）。
@@ -1442,6 +1443,75 @@ HTML、EPUB、プレーンテキストはページを持たないので、`page-
 `.emet` に無いフィルタの名前（G03001）は `[[filters]]` の項目の `filter` の値に、`function` のパスの誤り（G03002、G03003）は `function` の値に出す。
 プラグインのファイルが無いこと（G06104）と、パスとデータの誤り（G03003）は、`[plugins.<名前>]` のその値に出す。
 プラグインのフィルタの失敗（G06009、G06100）は、`[[filters]]` の項目の `plugin` の値に出す。
+
+### Markdown の出力
+
+`markdown` のターゲットは、Web やブログで表示するための GitHub Flavored Markdown（GFM）を書く（[root ADR 0606](adr/0606-markdown-output-target.md)）。
+マニフェストの `[targets.markdown]` はキーを持たない表で、ほかのキーは G03001 とする。
+`[targets.markdown]` だけのマニフェストも、出力ターゲットのある本として G03001 にしない。
+`[targets.markdown]` が無い本では、`--target` を省いたビルドの出力は、このターゲットが無かったときと変わらない。
+
+出力は、原稿のファイルごとに一つの Markdown のファイルを、`build/markdown/` の下に、原稿と同じ相対パスで拡張子を `.md` に替えて書く。
+空の原稿のファイルは空のファイルになり、ほかのファイルは改行（LF）で終わる。
+図版の画像は、HTML の出力と同じ画像（`web` の画像、プラグインが作った画像、色を置き換えた画像、文字で描いた図の SVG を含む）を、HTML の出力と同じ相対パスで `build/markdown/` の下に写す。
+組み方向は横書きとし、縦書きの本でも、数の表記と注の番号はプレーンテキストの横書きの変種と同じにする。
+同じプロジェクトと同じ `golem` からは、同じバイト列の Markdown と同じ画像が出る。
+
+ブロックは、空行を一つはさんで並べ、段落は一行に書く。
+各ブロックの書き方は次のとおりである。
+
+| IR | Markdown |
+| --- | --- |
+| 段落 | 一行。字下げはしない |
+| 強制改行 | 行末の `\` |
+| 見出し | 階層の数の `#`（六を超える階層は六つ）と、プレーンテキストと同じ番号と題 |
+| 箇条書きと番号付きのリスト | `- ` と `N. `。番号は各項目の番号で、表示はリストの最初の項目の番号から始まる。入れ子と項目の二つめ以降のブロックは、項目の本文の始まりまで空白で下げる |
+| 定義リスト | 用語を `**` で囲んだ項目と、空行の後に下げた説明からなる箇条書き。用語が複数あれば行末の `\` でつなぐ |
+| 表 | GFM の表。見出しの行の無い表は、空のセルの見出しの行を持つ。揃えは区切りの行の `:` で表す。セルの中の改行は `<br>` とする。キャプションは、プレーンテキストと同じく `[tables] caption-position` の位置の段落にする |
+| コードブロック | 中身の最も長いバッククォートの連なりより一つ長い（三つ以上の）フェンスに、言語の名前を付ける。キャプションとファイル名はフェンスの前の段落にし、差分の印と丸数字はプレーンテキストと同じく行に書く |
+| 図版（画像） | `![代替テキスト](画像のパス)` の段落と、その後のキャプションの段落 |
+| 図版（Emet の図） | 代替テキストの段落 |
+| 目次 | 番号と題の箇条書き。各項目は、その見出しを持つ Markdown のファイルへのリンクにする |
+| 参考文献と、プラグインの一覧の出力 | プレーンテキストと同じ項目の箇条書き |
+| 索引 | 出力しない |
+| 区切り | テキストの区切りはその文字の段落、罫線の区切りは `---` |
+| テキストフレーム | 中のブロックをそのまま並べる |
+| 改ページ、ページの制御、パス、マスターページ、ページを隠す指定 | 出力しない |
+| 黒塗りのブロック | `[黒塗り]` の段落 |
+
+インラインは次のとおりに書く。
+Markdown に無いものは HTML の要素で書き、CSS は書かない。
+
+| IR | Markdown |
+| --- | --- |
+| 文字 | 下のエスケープの規則で書く |
+| ルビ | `<ruby>親文字<rp>（</rp><rt>読み</rt><rp>）</rp></ruby>`。反対側のルビは書かない |
+| 圏点 | HTML と同じ `class`（`kenten kenten-<形>`）を持つ `<span>` |
+| 文字スタイルの `strong` と `bold` | `**` で囲む |
+| 文字スタイルの `italic` | `*` で囲む |
+| 文字スタイルの `code` | 中身の最も長いバッククォートの連なりより一つ長いバッククォートで囲む。中身の両端がバッククォートのときと、両端が空白のときは、内側に空白を一つずつ足す |
+| そのほかの文字スタイル、色、フォントの指定、縦中横、正立欧文 | 中身だけ |
+| 割注 | 全角の括弧で囲んだ中身 |
+| 数 | 横書きの数の文字列 |
+| 相互参照 | 解決した文字を、参照先を持つ Markdown のファイルへのリンクにする。見出しへのアンカーは付けない |
+| ページ番号への参照（`[ref-page]`） | 出力しない |
+| 脚注、章末の注、傍注 | GFM の脚注。参照は `[^ラベル]`、定義は注を置いたファイルの末尾の `[^ラベル]: 本文` で、二つめ以降の段落は四つの空白で下げる。ラベルは、脚注では注の番号、傍注では `s` と番号、章末の注では `e` と番号とする |
+| 索引の印、一覧の項目の印 | 出力しない |
+| 引用の印 | プレーンテキストと同じ文字 |
+| 校正のコメント | dev のビルドでだけ、プレーンテキストと同じ文字 |
+| アキ、詰め、行の中の寄せ、均等割り付け | プレーンテキストと同じ |
+| 黒塗り | `[黒塗り]` |
+| リンク | `[文字](URL)`。文字が URL と同じで、URL がスキームを持ち空白と山括弧を含まなければ `<URL>` |
+| 言語 | `<span lang="言語">` |
+| 読みを持つ単位 | HTML と同じ `role="img"` と `aria-label` を持つ `<span>` |
+
+文字は、Markdown の記法として読まれないように書く。
+
+- 文字の中の `` \ ` * _ [ ] < > # + - . ! | ~ & `` の前に `\` を置く。
+- HTML の要素の中の文字は、`&`、`<`、`>`、`"` を文字参照にし、ほかの上の記号の前に `\` を置く。属性の値は文字参照だけにし、表のセルの中では `|` も `&#124;` にする。
+- 段落、見出し、セルの両端の空白とタブは、`&#32;` と `&#9;` の文字参照にする。行頭の `=` と、行頭の数字に続く `.` と `)` の前には `\` を置く。
+- 表のセルの中では、インラインのコードとリンクの行先の `|` を `\|` とする。
+- リンクの行先は、空白か山括弧を含めば `<` と `>` で囲み、そうでなければ `(`、`)`、`\` の前に `\` を置く。リンクの行先と画像のパスは、書いている Markdown のファイルからの相対パスで書く。
 
 ### diagnostics の抑制
 
@@ -11605,7 +11675,7 @@ Emet の言語としての性質は次のとおりである。
 - 型は静的に検査する。組み込みの型は `Nat`、`Int`、`Rat`、`Bool`、`Char`、`String`、`Symbol`、`List a`、`Maybe a`、組である。数は自然数から整数へ、整数から有理数へ暗に広がる。型クラスは持たない。
 - 分岐はパターンマッチ、ガード、`case`、三項演算子で書き、繰り返しは再帰で書く。パターンマッチは網羅していなければならない。
 - 評価は正格だが、`where` の束縛は使ったときに一度だけ評価する。末尾呼び出しは深さを増やさない。これは最適化ではなく言語の約束である。
-- `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
+- `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。`.gm` に返す値の延べの大きさ（共有をほどいた大きさ）も、その呼び出しの手数の上限と比べ、超えれば E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
 - 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
 - 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
@@ -13022,7 +13092,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`pdf`、`pdf-screen` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成する（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
