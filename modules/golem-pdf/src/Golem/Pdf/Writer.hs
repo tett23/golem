@@ -330,14 +330,25 @@ data FontProgram = TrueTypeProgram !ByteString | CffProgram !ByteString
   deriving stock (Eq, Show)
 
 {- | An embedded CID-keyed font, prepared by golem-font. Metrics are in
-1/1000 of the em.
+1/1000 of the em. The widths and the vertical metrics are exact
+(golem-pdf ADR 0019): a value that is a terminating decimal is written in
+full, any other rounded to six decimals.
 -}
 data Font = Font
   { fontName :: !Text,
     fontProgram :: !FontProgram,
     fontVertical :: !Bool,
-    fontWidths :: ![(GlyphId, Int)],
-    fontVerticalAdvances :: ![(GlyphId, Int)],
+    fontWidths :: ![(GlyphId, Rational)],
+    {- | W2 of a vertical font: the vertical displacement w1y and the
+    position vector vx, vy of each glyph, as written (golem-pdf ADR 0019).
+    The positions of the glyphs of a vertical font in the marks are those
+    of the nominal position vector (500, 880): the writer moves each glyph
+    by the difference to its own, so that it is drawn where the marks put
+    it.
+    -}
+    fontVerticalMetrics :: ![(GlyphId, (Rational, Rational, Rational))],
+    -- | DW2 of a vertical font: the y of the position vector and w1y
+    fontDefaultVertical :: !(Rational, Rational),
     fontAscent :: !Int,
     fontDescent :: !Int,
     fontCapHeight :: !Int,
@@ -773,7 +784,9 @@ documentObjectsForVersion version people strategy imageDigests input =
   let isPdf20 = version == Pdf20
       doc = if isPdf20 then input else printLinksAsText input
       -- the swatches of the PDF for the screen in sRGB (root ADR 0431)
-      pages = [if docScreen doc then p {pageContent = map screenContent (pageContent p)} else p | p <- docPages doc]
+      -- the glyphs of the vertical fonts at their own position vectors (golem-pdf ADR 0019)
+      aligned = map (alignVerticalGlyphs (docFonts doc))
+      pages = [p {pageContent = (if docScreen doc then map screenContent else id) (aligned (pageContent p))} | p <- docPages doc]
       fontOrder = nub [f | p <- pages, m <- pageMarks p, f <- fontsOf m]
       imageRefs = nub [i | p <- pages, m <- pageMarks p, i <- imagesOf m]
       canonical seen i = case Map.lookup i imageDigests of
@@ -1342,6 +1355,51 @@ markGradients = \case
   Turned _ _ ms -> concatMap markGradients ms
   _ -> []
 
+{- | The glyphs of the vertical fonts moved from the nominal position vector
+(500, 880) of the marks to the position vector of each in W2 (golem-pdf
+ADR 0019), so that they are drawn where the marks put them: the
+difference, at the size of the run, scaled horizontally by the horizontal
+scaling and turned by the text matrix, is added to the origin of each
+glyph, rounded to the nearest sp.
+-}
+alignVerticalGlyphs :: Map FontRef Font -> Content -> Content
+alignVerticalGlyphs fonts = content
+  where
+    shifts = Map.mapMaybe shiftsOf fonts
+    shiftsOf f
+      | fontVertical f,
+        moved@(_ : _) <- [(g, (vx - 500, vy - 880)) | (g, (_, vx, vy)) <- fontVerticalMetrics f, (vx, vy) /= (500, 880)] =
+          Just (Map.fromList moved)
+      | otherwise = Nothing
+    content = \case
+      Tagged l ms -> Tagged l (map mark ms)
+      Artifact k ms -> Artifact k (map mark ms)
+      Moved m cs -> Moved m (map content cs)
+    moveBy f size th (a, b, c, d) (g, x, y) = case Map.lookup f shifts >>= Map.lookup g of
+      Nothing -> (g, x, y)
+      Just (dvx, dvy) ->
+        let s = toRational (unSp size) / 1000
+            dx = dvx * s * th
+            dy = dvy * s
+         in (g, x + Sp (round (a * dx + c * dy)), y + Sp (round (b * dx + d * dy)))
+    upright = (1, 0, 0, 1)
+    mark = \case
+      GlyphRun f size gs -> GlyphRun f size (map (moveBy f size 1 upright) gs)
+      ScaledGlyphRun f size scale gs -> ScaledGlyphRun f size scale (map (moveBy f size (toInteger scale % 1000) upright) gs)
+      RotatedGlyphRun f size gs -> RotatedGlyphRun f size (map (moveBy f size 1 (0, -1, 1, 0)) gs)
+      StyledGlyphRun style f size gs ->
+        let matrix = if rsRotated style then (0, -1, 1, negate (rsSlant style)) else (1, 0, rsSlant style, 1)
+         in StyledGlyphRun style f size (map (moveBy f size (toInteger (rsScale style) % 1000) matrix) gs)
+      TransformedGlyphRun f size stroke gs ->
+        TransformedGlyphRun f size stroke [let (g', x', y') = moveBy f size 1 m (g, x, y) in (m, g', x', y') | (m, g, x, y) <- gs]
+      Saved ms -> Saved (map mark ms)
+      Clipped r ms -> Clipped r (map mark ms)
+      ClippedPath p ms -> ClippedPath p (map mark ms)
+      ActualText t ms -> ActualText t (map mark ms)
+      Translated x y ms -> Translated x y (map mark ms)
+      Turned t r ms -> Turned t r (map mark ms)
+      other -> other
+
 {- | Content with each 'SetColor' as the 'SetRgbColor' of 'cmykToRgb' (root
 ADR 0431).
 -}
@@ -1509,13 +1567,13 @@ fontObjects base f =
               ("BaseFont", OName (fontName f)),
               ("CIDSystemInfo", let (r, o, s) = fontCidSystemInfo f in ODict [("Registry", OStr (TE.encodeUtf8 r)), ("Ordering", OStr (TE.encodeUtf8 o)), ("Supplement", OInt (fromIntegral s))]),
               ("FontDescriptor", ORef (base + 2)),
-              ("W", OArr (concat [[OInt (fromIntegral g), OArr [OInt (fromIntegral w)]] | (g, w) <- sortOn fst (fontWidths f)]))
+              ("W", OArr (concat [[OInt (fromIntegral g), OArr [metricObj w]] | (g, w) <- sortOn fst (fontWidths f)]))
             ]
               <> [("CIDToGIDMap", OName "Identity") | not isCff]
-              <> [("DW2", OArr [OInt 880, OInt (-1000)]) | fontVertical f]
-              <> [ ("W2", OArr (concat [[OInt (fromIntegral g), OInt (fromIntegral g), OInt (fromIntegral (negate v)), OInt 500, OInt 880] | (g, v) <- sortOn fst (fontVerticalAdvances f)]))
+              <> [("DW2", let (vy, w1) = fontDefaultVertical f in OArr [metricObj vy, metricObj w1]) | fontVertical f]
+              <> [ ("W2", OArr (concat [[OInt (fromIntegral g), OInt (fromIntegral g), metricObj w1, metricObj vx, metricObj vy] | (g, (w1, vx, vy)) <- sortOn fst (fontVerticalMetrics f)]))
                  | fontVertical f,
-                   not (null (fontVerticalAdvances f))
+                   not (null (fontVerticalMetrics f))
                  ]
           )
       descriptor =
@@ -1534,6 +1592,16 @@ fontObjects base f =
       program = OStream (("Filter", OName "FlateDecode") : programEntries) (flate programBytes)
       toUnicode = OStream [("Filter", OName "FlateDecode")] (flate (toUnicodeCMap (fontToUnicode f)))
    in [type0, cid, descriptor, program, toUnicode]
+
+{- | A width or a vertical metric of a font in 1/1000 of the em (golem-pdf
+ADR 0019): an integer as an integer, a terminating decimal to its last
+digit, any other rational rounded to six decimals, half to even, without
+trailing zeros.
+-}
+metricObj :: Rational -> Obj
+metricObj v
+  | denominator v == 1 = OInt (numerator v)
+  | otherwise = OReal (showRationalDigits (fromMaybe 6 (terminatingDigits v)) v)
 
 toUnicodeCMap :: [(GlyphId, Text)] -> ByteString
 toUnicodeCMap entries =

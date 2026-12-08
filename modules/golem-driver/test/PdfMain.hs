@@ -16,6 +16,7 @@ import LinkSpec (linkTests)
 import OpenTypeFeaturesSpec (openTypeFeaturesTests)
 import PdfScreenSpec (pdfScreenTests)
 import PdfSpec
+import PdfX4FontsSpec (pdfX4FontsTests)
 import PlatesSpec (platesTests)
 import PopplerSpec (popplerTests)
 import PunctuationWidthSpec (punctuationWidthTests)
@@ -75,6 +76,7 @@ tests =
       decorationsTests,
       pdfPipelineTests,
       pdfScreenTests,
+      pdfX4FontsTests,
       testGroup "ruby placement (golem-layout ADR 0009)" rubyTests,
       testGroup "vertical glyphs turned without a vertical form (ADR 0015)" turnedTests,
       testGroup "kenten in the PDF (golem-driver ADR 0019)" kentenTests,
