@@ -1669,12 +1669,13 @@ HTML と EPUB では `<code>` の要素になる。
 かつての `##N##` と `##N:S##` の記法（[golem-parser ADR 0011](golem-parser/adr/0011-number-shorthand.md)、[golem-parser ADR 0014](golem-parser/adr/0014-number-shorthand-with-an-explicit-style.md)）は、本体から外した。
 
 その記法を使い続けるときは、リポジトリの `extensions/number-sugar.emet` を、プロジェクトに写して `manifest.toml` の `[[filters]]` に書く。
-このフィルタは、地の文の `##N##` を `[number-text N]` と、`##N:S##` を `[number-text N style=S]` と同じ数のノードにする。
+このフィルタは、地の文の `##N##` を `[number-text N]` の、`##N:S##` を `[number-text N style=S]` の呼び出しにし、その結果に置き換える（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 `N` は、`0` か、`1` から `9` で始まる ASCII の数字の並びで、その後に `.` と一文字以上の ASCII の数字を一回だけ続けて小数にできる。
-`S` は `kanji`、`kanji-digits`、`tcy` のどれかである。
-`##` の直後に ASCII の数字が続くのに形が合わないもの、ほかの表記名、IR の数の範囲を超える数は、その文字列を残し、一つごとに警告（G02350）を出す。
-数のノードは `number-text` の命令を通らないので、`number-text` を上書きしたプラグインと関数は当たらない。
-書き換えた段落と見出しはラベルと原稿の位置を持たず、警告の位置はファイルの先頭になる（[extensions の糖衣構文のフィルタ](specifications.md#extensions-の糖衣構文のフィルタ)）。
+`S` は、英小文字で始まり、英小文字、数字、`-` が続く名前で、`number-text` の `style` に渡る。
+知らない表記名（G02019）と IR の数の範囲を超える数（G02091）は、原稿の `[number-text …]` と同じエラーになる。
+`##` の直後に ASCII の数字が続くのに、`N` か `S` の形が合わないものは、その文字列を残し、一つごとに警告（G02350）を出す。
+呼び出しは名前解決を通るので、`number-text` を上書きしたプラグインと `@import` の関数が当たる。
+書き換えた段落と見出しは元のラベルと原稿の位置を受け継ぎ、警告とエラーの位置はその記法を書いた範囲になる（[extensions の糖衣構文のフィルタ](specifications.md#extensions-の糖衣構文のフィルタ)）。
 フィルタは評価の後の文書を書き換えるので、`golem fmt` と LSP はこの記法を知らない。
 行頭の `#` は見出しの始まりなので、`##6##` で行を始めるときは `\##6##` とエスケープする。
 

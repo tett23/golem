@@ -594,7 +594,7 @@ rewriteBlock :: Block.Block -> Block.Block
 rewriteBlock b = case b of {
   Block.Paragraph style xs ->
     List.any marked xs
-      ? Block.Paragraph style (List.map rewriteInline xs)
+      ? Block.inherit b (Block.Paragraph style (List.map rewriteInline xs))
       : b
   _ -> b
 }
@@ -611,7 +611,9 @@ rewriteInline x = x
 
 [code: Blocks] は文書のブロックの並び、[code: Block.Paragraph] は段落、[code: Inline.Text] は地の文の文字列です。
 記法の無い段落は、受け取ったものをそのまま返します。
-作り直した段落は、[code: @label] のラベルと原稿の位置を持たないからです。
+作り直した段落には、[code: Block.inherit b] を当てて、元の段落 [code: b] の [code: @label] のラベルと原稿の位置を受け継がせます。
+当てないと、作り直した段落はラベルを持たず、そのラベルへの参照がエラーになります。
+コンストラクタの違う要素（段落から見出しなど）に当てると、エラー（G02353）になります。
 
 フィルタは、[code: manifest.toml] の [code: \[\[filters\]\]] に、ファイル、フィルタの名前、当てる原稿を書いて使います。
 二つ以上書くと、書いた順に当てます。
@@ -626,20 +628,21 @@ files = ["chapters/01.gm"]
 Golem のリポジトリの [code: extensions/] には、見本のフィルタが三つあります。
 使うファイルをプロジェクトの [code: functions/] に写し、上と同じく [code: \[\[filters\]\]] に書きます。
 
-- [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] と、[code: ##17:tcy##] を [code: \[number-text 17 style=NumberStyle.TateChuYoko\]] と同じ数にします。表記名には [code: kanji]（[code: NumberStyle.Kanji]）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits]）、[code: tcy]（[code: NumberStyle.TateChuYoko]）を書けます。形が合わないものは、書いたとおり残して警告（G02350）を出します。
+- [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] の、[code: ##17:tcy##] を [code: \[number-text 17 style=tcy\]] の呼び出しにします。表記名には [code: kanji]（[code: NumberStyle.Kanji] と同じ）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits] と同じ）、[code: tcy]（[code: NumberStyle.TateChuYoko] と同じ）を書きます。知らない表記名と大きすぎる数は、[code: number-text] と同じエラー（G02019、G02091）になります。数や表記名の形が合わないものは、書いたとおり残して警告（G02350）を出します。
 - [code: ruby-sugar.emet] の [code: ruby-sugar] は、[code: 東京((とうきょう))] を [code: \[ruby とうきょう: 東京\]] と同じルビにします。親文字は、[code: ((] の直前に続く漢字の連なりです。直前に漢字が無いときと、読みが空のときは、書いたとおり残して警告（G02351）を出します。
 - [code: emoji-sugar.emet] の [code: emoji-sugar] は、地の文の [code: :tada:] を、[code: emoji] と同じく絵文字にします。[code: emoji.emet] と [code: emoji-names.emet] も一緒に写します。表に無い名前は、書いたとおり残して警告（G02348）を出します。
 
-三つの見本は、文字スタイル（[code: \[code: …\]] を含む）、ルビ、縦中横、コードブロックの中を書き換えません。
-文字スタイルの中を書き換えないのは、Emet が文字スタイルの名前を比べられず、[code: \[code: …\]] とほかの文字スタイルを見分けられないからです。
-[code: number-sugar] が作る数は [code: number-text] の命令を通らないので、[code: number-text] を置き換えたプラグインや関数は当たりません。
+三つの見本は、文字スタイルの中も書き換えますが、[code: \[code: …\]] と [code: \[style code: …\]] の中は書き換えません。
+ルビ、縦中横、コードブロックの中も書き換えません。
+書き換えた段落、見出し、注は、元のラベルと原稿の位置を受け継ぎます。
+[code: number-sugar] は、組み込みの [code: Inline.call] で [code: number-text] の命令を呼ぶので、[code: number-text] を置き換えたプラグインや [code: @import] の関数も当たります。
 
 フィルタで作れる記法には、限りがあります。
 
 - フィルタが受け取るのは、パーサーが読んだ後の文書です。そのため、パーサーが先に読む記号（[code: \[]、[code: \]]、[code: @]、[code: %]、[code: \\] など）を使う記法は作れません。
 - 一つの記法は、一つの文字列の中で閉じていなければなりません。記法の途中に命令があると、文字列が分かれるので、書き換えられません。
 - [code: golem fmt] とエディタ（LSP）は、フィルタの記法を知りません。補完や色分けは付かず、整形でも書き換わりません。
-- フィルタの警告の位置は、フィルタを当てたファイルの先頭です。
+- 見本のフィルタの警告とエラーの位置は、その記法を書いたところです。自分で書くフィルタでも、[code: Inline.spanOf] で記法の範囲を求め、[code: Inline.at] で作ったノードに付けると、同じ位置に出せます。
 
 @label emet-signature
 ## コマンドの引数の決め方
