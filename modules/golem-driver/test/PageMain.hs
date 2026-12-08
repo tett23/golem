@@ -48,6 +48,7 @@ import SeparatorSpec (visibleSeparatorTests)
 import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
+import SplitFigureVerticalSpec qualified
 import StyleArgumentsPdfSpec (styleArgumentsPdfTests)
 import StylesSpec
 import Test.Tasty
@@ -145,6 +146,7 @@ tests =
       WrapOutlineSpec.tests,
       FigureCaptionPlacementSpec.tests,
       FigurePageSpec.tests,
+      SplitFigureVerticalSpec.tests,
       testGroup "root ADR 0398: visible separators" visibleSeparatorTests,
       testGroup "the alignment, spaces and end indent of paragraph styles (docs/adr/0189)" alignSpaceTests,
       testGroup "the named arguments of @style in the PDF (root ADR 0467)" styleArgumentsPdfTests,
