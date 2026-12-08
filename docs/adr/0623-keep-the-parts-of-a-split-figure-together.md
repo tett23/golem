@@ -1,6 +1,6 @@
 # ADR 0623: 分割した図版の部分のあいだに本文を入れない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

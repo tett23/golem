@@ -1,6 +1,6 @@
 # ADR 0005: 参考文献に誌名、巻と号、ページ、URL、閲覧日を組む
 
-Status: superseded [{"by":["docs/golem-layout/adr/0018-url-line-breaks.md"],"part":"`url` の改行の位置"},{"by":["docs/adr/0089-csl-json-decoding-in-golem-doc.md"],"part":"CSL-JSON の読み方の置き場（golem-driver）"}]
+Status: superseded [{"by":["docs/golem-layout/adr/0018-url-line-breaks.md"],"part":"`url` の改行の位置"},{"by":["docs/adr/0089-csl-json-decoding-in-golem-doc.md"],"part":"CSL-JSON の読み方の置き場（golem-driver）"},{"part":"URL の改行","by":["docs/adr/0626-treat-doi-urls-of-bibliographies-as-urls.md"],"kind":"supplement"}]
 
 ## 文脈
 

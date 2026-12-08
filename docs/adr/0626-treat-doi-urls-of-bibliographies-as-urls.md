@@ -1,6 +1,6 @@
 # ADR 0626: 参考文献の DOI の URL を、URL として組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
