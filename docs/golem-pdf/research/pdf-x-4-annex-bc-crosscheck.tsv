@@ -1,0 +1,70 @@
+RowID	Table	Object	Key	Status	Subclause	SourceLine	ExistingRuleIDs	Coverage	Applicability	Pass	FailExample	Notes
+B1-01	B.1	Trailer	Encrypt	Prohibited	6.15	ISO 表 B.1 p.24	X4-ENCRYPT-01	covered	なし	なし	なし	なし
+B1-02	B.1	Trailer	ID	Required	6.10.4	ISO 表 B.1 p.24	X4-XMP-14	covered	なし	なし	なし	一意性の勧めは X4-REC-21。
+B1-03	B.1	Info	All	Restricted	6.10.2	ISO 表 B.1 p.24	PDF16-INFO-01、PDF16-INFO-02、PDF16-INFO-03、PDF16-INFO-04、PDF16-INFO-05	partial	なし	なし	なし	索引の 6.10.2 の 2、3、6、10 が partial である (表 3 の 10 組と日付の精度)。
+B1-04	B.1	Info	GTS_PDFXConformance	Prohibited	6.11	ISO 表 B.1 p.24	X4-DECL-03	covered	なし	なし	なし	なし
+B1-05	B.1	Info	GTS_PDFXVersion	Restricted	6.10.2	ISO 表 B.1 p.24	PDF16-INFO-04、PDF16-INFO-02	covered	なし	なし	なし	X-4p では値も PDF/X-4p にそろえる (X4P-M04)。
+B1-06	B.1	Catalog	AcroForm	Restricted	6.26	ISO 表 B.1 p.24	X4-XFA-01	covered	なし	なし	なし	なし
+B1-07	B.1	Catalog	Metadata	Restricted	6.10、6.11、A.3	ISO 表 B.1 p.24	X4-XMP-01〜X4-XMP-14、X4-DECL-01、X4-DECL-02、X4P-19	partial	なし	なし	なし	6.10.1 の 2、3、4、6 と 6.10.6 が partial か none である (索引)。A.3 は pdf-x-4-annex-a-rules.tsv の X4P-19 が新しく受け持つ。
+B1-08	B.1	Catalog	OCProperties	Restricted	6.24	ISO 表 B.1 p.24	PDF16-OCG-01、PDF16-OCG-05、PDF16-OCG-06、PDF16-OCG-07、PDF16-OCG-14、PDF16-OCG-15、PDF16-OCG-19	partial	なし	なし	なし	6.24 の 5 (Configs の各要素が一つの変種を定める) が partial である。
+B1-09	B.1	Catalog	OutputIntents	Restricted	6.4.2、A.2	ISO 表 B.1 p.24	X4-INTENT-01〜X4-INTENT-15、X4-COLOUR-11〜X4-COLOUR-14、X4P-07〜X4P-18	conflict	なし	なし	なし	X-4p では X4-INTENT-06 (DestOutputProfile の必須) と X4-INTENT-07 (DestOutputProfileRef の禁止) が A.2 と逆になる。X4P-M01 と X4P-M02 で解く。勧告は X4-REC-02〜X4-REC-08。
+B1-10	B.1	Catalog	Perms	Restricted	6.15	ISO 表 B.1 p.24	PDF16-PERMS-01、PDF16-SIG-01	covered	なし	なし	なし	なし
+B1-11	B.1	Catalog	ViewerPreferences	Restricted	6.21	ISO 表 B.1 p.24	X4-VIEW-01〜X4-VIEW-04	covered	なし	なし	なし	表は Viewerpreferences と書くが、キーの名前は ViewerPreferences である。
+B1-12	B.1	Page	ArtBox	Restricted	6.12	ISO 表 B.1 p.24	X4-PAGE-02〜X4-PAGE-05	covered	なし	なし	なし	勧告は X4-REC-25 (TrimBox を勧める)。
+B1-13	B.1	Page	BleedBox	Restricted	6.12	ISO 表 B.1 p.24	X4-PAGE-03〜X4-PAGE-05	covered	なし	なし	なし	なし
+B1-14	B.1	Page	CropBox	Restricted	6.12	ISO 表 B.1 p.24	X4-PAGE-04、X4-PAGE-05	covered	なし	なし	なし	なし
+B1-15	B.1	Page	Group	Restricted	6.20	ISO 表 B.1 p.24	PDF16-GROUP-06、PDF16-TR-026	none	ページの Group の透明グループの属性辞書に CS がある。	CS の値が 6.4.3 の色空間の規則 (X4-COLOUR-03〜X4-COLOUR-10) を満たす。	CMYK の印刷条件で、ページグループの CS が DeviceRGB である。	既存の二つは reader の解釈の規則 (6.20 の 2) で、ファイルの規則が無い。索引の 6.20 の 3 の案と同じである。
+B1-16	B.1	Page	TrimBox	Restricted	6.12	ISO 表 B.1 p.24	X4-PAGE-02〜X4-PAGE-05	covered	なし	なし	なし	なし
+B1-17	B.1	Resources	ColorSpace	Restricted	6.4.3、6.6	ISO 表 B.1 p.24	X4-COLOUR-03〜X4-COLOUR-10、X4-SPOT-01〜X4-SPOT-08、PDF16-NAME-01、PDF16-NAME-02	covered	なし	なし	なし	6.4.3.4 の 16 (PrintingOrder の整合) は partial である。
+B1-18	B.1	Resources	Fonts	Required if text is used, restricted if present	6.5、6.6	ISO 表 B.1 p.24	PDF16-FONT-13〜PDF16-FONT-20、X4-PRINT-06、PDF16-NAME-01、PDF16-NAME-02	partial	なし	なし	なし	6.5.1〜6.5.4 の 1 が partial である (索引)。「text is used なら必須」は PDF Reference の Tf の資源の規則と X4-PRINT-06 が受け持つ。
+B1-19	B.1	Resources	XObject of type PS	Prohibited	6.14	ISO 表 B.1 p.24	X4-POSTSCRIPT-01、PDF16-OPR-030	covered	なし	なし	なし	なし
+B1-20	B.1	Image XObject	Alternate	Restricted	6.16	ISO 表 B.1 p.24	PDF16-IMG-11、X4-ALTERNATES-01	covered	なし	なし	なし	表は Alternate と書くが、PDF Reference のキーは Alternates である。規則は本文のとおり Alternates を見る。
+B1-21	B.1	Image XObject	Intent	Restricted	6.23	ISO 表 B.1 p.24	X4-RENDER-01	covered	なし	なし	なし	なし
+B1-22	B.1	Image XObject	OPI	Prohibited	6.7	ISO 表 B.1 p.24	X4-FILES-01、PDF16-IMG-14、PDF16-T7.11-OPI	covered	なし	なし	なし	三つの台帳の重複である (索引の duplicate)。
+B1-23	B.1	Image XObject	Stream data	Restricted	6.27	ISO 表 B.1 p.24	X4-JPX-01〜X4-JPX-07、pdf-x-4-jpx-*、pdf-x-4-codec-*	covered	なし	なし	なし	JPX 以外のストリームのデータは 6.8 の X4-FILTER-02〜X4-FILTER-04 が受け持つ。
+B1-24	B.1	ExtGState	HTP	Prohibited	6.13	ISO 表 B.1 p.25	PDF16-EXT-10	covered	なし	なし	なし	X4-* の台帳には無く、PDF16 の文脈の規則だけが持つ。
+B1-25	B.1	ExtGState	HT	Restricted	6.13	ISO 表 B.1 p.25	X4-HALFTONE-01〜X4-HALFTONE-03	partial	なし	なし	なし	6.13 の 4 (TransferFunction) と 5 (HalftoneType の適用範囲) が partial である。
+B1-26	B.1	ExtGState	RI	Restricted	6.23	ISO 表 B.1 p.25	X4-RENDER-01	covered	なし	なし	なし	なし
+B1-27	B.1	ExtGState	TR	Prohibited	6.13	ISO 表 B.1 p.25	PDF16-EXT-09	covered	なし	なし	なし	X4-* の台帳には無い。
+B1-28	B.1	ExtGState	TR2	Restricted	6.13	ISO 表 B.1 p.25	PDF16-EXT-11	covered	なし	なし	なし	X4-* の台帳には無い。
+B1-29	B.1	Font	FontDescriptor	Restricted	6.5.1	ISO 表 B.1 p.25	PDF16-FONT-13、X4-PRINT-06	partial	なし	なし	なし	6.5.1 の 1 が partial である。
+B1-30	B.1	Font	Encoding	Restricted	6.5.3	ISO 表 B.1 p.25	PDF16-FONT-16〜PDF16-FONT-19	discrepancy	なし	なし	なし	表は 6.5.3 (メトリクス) を引くが、Encoding を制限する本文は 6.5.4 である。規則は本文の 6.5.4 に従い、表の誤りとして記録する。
+B1-31	B.1	FontDescriptor	FontFile、FontFile2、FontFile3	Required if text in Type 1, TrueType, or Type 1 Compact fonts is used, depending on font type	6.5.1	ISO 表 B.1 p.25	PDF16-FONT-13、pdf-x-4-embedded-font-format-rules	partial	なし	なし	なし	Type 3 は埋め込みのフォントプログラムを持たないので、この行の対象外である。
+B1-32	B.1	Form XObject	Group	Restricted	6.20	ISO 表 B.1 p.25	なし	none	Form XObject の Group の透明グループの属性辞書に CS がある。	CS の値が 6.4.3 の色空間の規則を満たす。	CMYK の印刷条件で、Form の透明グループの CS が DeviceRGB である。	B1-15 と同じ規則を Form XObject に当てる。ソフトマスクのグループの CS も同じ扱いにするかはメンテナーが決める。
+B1-33	B.1	Form XObject	OPI	Prohibited	6.7	ISO 表 B.1 p.25	X4-FILES-01、PDF16-T7.11-OPI	covered	なし	なし	なし	なし
+B1-34	B.1	Form XObject	Ref	Prohibited	6.7	ISO 表 B.1 p.25	X4-FILES-02	covered	なし	なし	なし	なし
+B1-35	B.1	Form XObject	Subtype2	Restricted	6.14	ISO 表 B.1 p.25	X4-POSTSCRIPT-02	covered	なし	なし	なし	なし
+B1-36	B.1	Annotation dictionaries	Rect	Restricted	6.17	ISO 表 B.1 p.25	X4-ANNO-01〜X4-ANNO-03、PDF16-ANN-028、PDF16-ANN-029	covered	なし	なし	なし	X4 と PDF16 の重複である。
+B1-37	B.1	TrapNet annotation	FontFauxing	Restricted	6.9	ISO 表 B.1 p.25	X4-TRAPPED-03	covered	なし	なし	なし	なし
+B1-38	B.1	TrapNet annotation	PCM	Restricted	6.9	ISO 表 B.1 p.25	PDF16-TRAP-01	covered	なし	なし	なし	X-4p では印刷条件の色空間を X4P-M05 で決める。
+B1-39	B.1	Action Dictionaries	All	Prohibited	6.18	ISO 表 B.1 p.25	X4-ACTION-01、X4-ACTION-02、PDF16-ANN-013	covered	なし	なし	なし	なし
+B1-40	B.1	File specification	Type	Restricted	6.7	ISO 表 B.1 p.25	X4-FILES-03	discrepancy	なし	なし	なし	表は Type を挙げるが、6.7 が制限するのは EF の存在である。規則は本文に従う。X-4p では URLs の要素だけ EF を禁止するので X4-FILES-03 と食い違う (X4P-M03)。
+B1-41	B.1	Streams	F	Prohibited	6.7	ISO 表 B.1 p.25	X4-FILES-04	covered	なし	なし	なし	なし
+B1-42	B.1	Streams	Filter	Restricted	6.8	ISO 表 B.1 p.25	X4-FILTER-01〜X4-FILTER-04、PDF16-FDEC-27	covered	なし	なし	なし	メタデータのストリームの Filter の禁止は B1-45 が受け持つ。
+B1-43	B.1	All Name objects	なし	Restricted	6.6	ISO 表 B.1 p.25	PDF16-NAME-01、PDF16-NAME-02、X4-REC-16	partial	なし	なし	なし	必須の規則はフォント名と色材名だけで、ほかの名前は勧告 (X4-REC-16) である。名前の長さは C1-06 が受け持つ。
+B1-44	B.1	All objects	All	Restricted	6.25	ISO 表 B.1 p.25	PDF16-LIMIT-01〜PDF16-LIMIT-10	partial	なし	なし	なし	C1-01〜C1-10 の規則で置き換える案である。
+B1-45	B.1	All objects	Metadata	Restricted	6.10	ISO 表 B.1 p.25	X4-XMP-02	partial	なし	なし	なし	X4-XMP-02 は対象のストリームを決めておらず、実装は Catalog の Metadata だけを見る (索引の 6.10.1 の 6)。この行はすべてのオブジェクトの Metadata を対象にする根拠になる。
+B1-T1	B.1 本文	Info	Trapped	Required (本文の例)	6.9	ISO 附属書 B 表 B.1 の後の本文 p.26	X4-TRAPPED-01	discrepancy	なし	なし	なし	附属書 B の本文は例として Info の Trapped を必須と書く。6.9 は XMP の pdf:Trapped を求め、6.10.2 は Info を任意とする。規則は本文に従い、Info の Trapped を必須にしない。
+B1-T2	B.1 の漏れ	ExtGState	BM、OPM、SMask の CS	Restricted (本文)	6.20、6.4.3.3	ISO 6.20 p.19、6.4.3.3 p.10	X4-COLOUR-07、PDF16-TR-003 (関連のみ)	none	ExtGState に BM がある。使わない資源も含む。	BM の名前か配列の各名前が、PDF Reference 1.6 の表 7.2 と表 7.3 の 16 の合成モード (NORM/pdfreference1.6.txt:22517、22617) か Compatible である。	BM が /Darken2 である。	表 B.1 に行の無い本文の要件である。6.20 の 4 の規則が無い (索引)。OPM は X4-COLOUR-07 が持つ。表の漏れは参考の附属書の不完全さとして記録する。
+B1-T3	B.1 の漏れ	Names、Page	AlternatePresentations、PresSteps	Prohibited (本文)	6.22	ISO 6.22 p.19	X4-PRESENT-01、X4-PRESENT-02	covered	なし	なし	なし	表 B.1 に行が無いが、本文の規則はある。
+B2-01	B.2	Operator	PS	Prohibited	6.19	ISO 表 B.2 p.26	X4-OPERATOR-01	covered	なし	なし	なし	PS は PDF Reference 1.6 の演算子の一覧 (表 A.1) に無いので、X4-OPERATOR-01 が違反にする。pdf-x-4-pdf16-operator-predicates の目録に PS の行は無い。
+B3-01	B.3	Operator	BX	Restricted	6.19	ISO 表 B.3 p.26	X4-OPERATOR-01、X4-REC-26、PDF16-OPR-027	conflict	なし	なし	なし	PDF16-OPR-027 の合格は「BX と EX の内側の未知の演算子を無視する」で、PDF Reference の読みの規則である。6.19 は内側の未定義の演算子も禁止する。PDF/X-4 の判定では X4-OPERATOR-01 を優先し、PDF16-OPR-027 を読みの規則に限ると決める必要がある。
+B3-02	B.3	Operator	EX	Restricted	6.19	ISO 表 B.3 p.26	X4-OPERATOR-01、X4-REC-26、PDF16-OPR-027	conflict	なし	なし	なし	B3-01 と同じである。
+B3-03	B.3	Operator	ri	Restricted	6.23	ISO 表 B.3 p.26	X4-RENDER-01、PDF16-OP-046	covered	なし	なし	なし	なし
+B3-04	B.3	Operator	CS、cs	Restricted	6.4.3	ISO 表 B.3 p.26	X4-COLOUR-03〜X4-COLOUR-10、X4-SPOT-01〜X4-SPOT-08、PDF16-OPR-018	covered	なし	なし	なし	d1 のグリフと非着色のタイリングパターンの中の色の演算子は無視される (PDF16-OPR-032)。6.4.3 をそこにも当てるかはメンテナーが決める。案は当てない (印刷の色にならない)。
+B3-05	B.3	Operator	G、g	Restricted	6.4.3	ISO 表 B.3 p.26	X4-COLOUR-06、X4-COLOUR-03、PDF16-OPR-021	covered	なし	なし	なし	B3-04 と同じく d1 と非着色のパターンの扱いが残る。
+B3-06	B.3	Operator	RG、rg	Restricted	6.4.3	ISO 表 B.3 p.26	X4-COLOUR-06、X4-COLOUR-03、PDF16-OPR-021	covered	なし	なし	なし	B3-04 と同じである。
+B3-07	B.3	Operator	K、k	Restricted	6.4.3	ISO 表 B.3 p.26	X4-COLOUR-06、X4-COLOUR-03、PDF16-OPR-021	covered	なし	なし	なし	B3-04 と同じである。
+B3-T1	B.3 の漏れ	Operator	SC、sc、SCN、scn、sh、BI の ColorSpace	Restricted (本文)	6.4.3	ISO 6.4.3 p.9〜11	X4-COLOUR-03〜X4-COLOUR-10	covered	なし	なし	なし	表 B.3 に無いが、色空間を選ぶか使う演算子なので 6.4.3 の規則が当たる。表は参考なので漏れとして記録する。
+C1-01	C.1	integer	最大と最小	exact	6.25	NORM/pdfreference1.6.txt:41318、41320	PDF16-LIMIT-01	partial	ファイルの本体と、すべての内容ストリームと Type 4 の関数のストリームにある、小数点を持たない数の字句。xref の表の項目とヘッダーとフォントプログラムの中の数は対象外。	値が -2147483648 以上 2147483647 以下である。	/Length 3000000000 と書く。内容ストリームに 2147483648 0 m と書く。	限界は厳密である。PDF Reference 3.2.2 (NORM/pdfreference1.6.txt:1987) は、限界を超える整数を実数に変えると書く。そのため範囲外の整数の字句を違反にするか、実数として C1-02 で判定するかはメンテナーが決める。案は違反にする (厳しい側)。Type 4 の関数の途中の値は対象外 (NORM/pdfreference1.6.txt:7448)。
+C1-02	C.1	real	最大と最小	approximate	6.25	NORM/pdfreference1.6.txt:41322	PDF16-LIMIT-02	partial	小数点を持つ数の字句。対象の範囲は C1-01 と同じ。	字句を 10 進数として正確に読んだ値の絶対値が、IEEE 754 の単精度の最大値 340282346638528859811704183484516925440 以下である。	内容ストリームに 400000000000000000000000000000000000000.0 0 m と書く。	表は ±3.403×10^38 を近似と書く。表の注 (NORM/pdfreference1.6.txt:41329) が Acrobat 6 の実数を IEEE の単精度と書くので、単精度の最大値を閾値にする案である。表の 3.403×10^38 をそのまま使うと、二つの値の差の範囲の数の合否が変わる。
+C1-03	C.1	real	0 に最も近い非 0 の値	approximate	6.25	NORM/pdfreference1.6.txt:41324	PDF16-LIMIT-03	partial	小数点を持ち、値が 0 でない数の字句。	値の絶対値が、IEEE 754 の単精度の最小の正規数 1.17549435082228750797e-38 以上である。	0.000…0001 (小数点の後に 0 が 45 個) を書く。	表は「これより 0 に近い値は自動で 0 に変わる」と書く。読みの振る舞いを書いた文なので、違反にするか勧告にするかはメンテナーが決める。案は違反にする。値が 0 に変わると幾何や色が書き手の意図と変わるからである。
+C1-04	C.1	real	小数部の有効数字	approximate	6.25	NORM/pdfreference1.6.txt:41327	PDF16-LIMIT-04	partial	小数点を持つ数の字句。	違反を出さない。小数部の 10 進の桁数が 5 を超える数を、情報として数えるだけにする。	なし	表は「約 5 桁」の精度を書くだけで、超えた数を表せないとは書かない。PDF Reference 1.6 の単精度は全体で約 7 桁の精度を持ち、小数部の桁数とは対応しない。違反にすると、6 桁の小数を書く多くの writer が落ちる。勧告にもしない案である。
+C1-05	C.1	string (in content stream)	最大の長さ	exact	6.25	NORM/pdfreference1.6.txt:41336	PDF16-LIMIT-05	partial	内容ストリーム (ページ、Form XObject、パターン、Type 3 のグリフ、注釈の外観ストリーム) の中の文字列オブジェクト。TJ の配列の要素と、BI の辞書の値の文字列も含む。インライン画像のデータは対象外。	リテラル文字列のエスケープと 16 進文字列の 2 桁の組を解いた後のバイト数が 32767 以下である。	Tj の 16 進文字列が 65536 桁 (32768 バイト) である。	表の注が、内容ストリームの外の文字列には実効の制限が無いと書く。長さを解いた後のバイトで数える根拠は、名前の長さを内部の表現で数えるとする 3.2.4 の文 (NORM/pdfreference1.6.txt:2216) との類推で、文字列についての明文は無い (未確認)。
+C1-06	C.1	name	最大の長さ	exact	6.25	NORM/pdfreference1.6.txt:41341	PDF16-LIMIT-06	partial	ファイルの本体と内容ストリームのすべての名前オブジェクト。辞書のキーも含む。	#xx を展開した後のバイト数に、先頭の / の 1 を足した数が 127 以下である。	# の展開の後で 127 バイトの名前 (/ を足すと 128) を書く。	PDF Reference 3.2.4 (NORM/pdfreference1.6.txt:2216〜2218) は、限界を内部の表現の文字数に当て、/A#20B を「/、A、空白、B」の 4 文字と数える。この例に従い / を数える案である。/ を数えずに展開の後のバイトが 127 以下とする読みもあり、メンテナーの判断が要る。どちらでも #xx の展開の前の字句の長さでは数えない。UTF-8 の多バイト文字はバイトで数える。
+C1-07	C.1	indirect object	最大の数	exact	6.25	NORM/pdfreference1.6.txt:41343	PDF16-LIMIT-07	partial	最後の版の相互参照 (増分更新を合わせ、相互参照ストリームとオブジェクトストリームの中のオブジェクトを含む) で使用中のオブジェクト。	使用中のどのオブジェクトの番号も 8388607 以下である。	1 0 obj から始め、8388608 0 obj を使用中で持つ。	表は「間接オブジェクトの最大の数」と書く。番号の最大を上限にすると、オブジェクト 0 が空きなので数も 8388607 以下になる。数だけを数える読み (番号が飛んでいれば 8388607 を超える番号を許す) もあり、案は厳しい側の番号である。トレーラーの Size が 8388608 を超えることを別に違反にするかもメンテナーが決める。
+C1-08	C.1	q/Q nesting	最大の深さ	exact	6.25	NORM/pdfreference1.6.txt:41345	PDF16-LIMIT-08	partial	印刷要素の内容ストリーム。ページの Contents が配列なら、要素をつないだ一つのストリームとして読む。	ページの Contents の先頭を深さ 0 とし、q で 1 足し Q で 1 引いた深さが、どの点でも 28 以下である。Do で Form XObject を描くとき、Type 3 のグリフを描くとき、パターンのセルを描くときは、呼んだ点の深さを引き継いで中のストリームを数える。注釈の外観ストリームは深さ 0 から数える。	q を 29 回続けて書く。深さ 20 の点で、中で q を 9 回重ねる Form XObject を Do で描く。	表は q と Q による入れ子と書くので、Do やパターンが暗に行う保存 (NORM/pdfreference1.6.txt:15339、12509) は数えない案である。暗の保存も数える読みはより厳しく、限界の理由 (PostScript の gsave) にも合う。どちらにするかはメンテナーが決める。Q が q より多い誤りは 6.25 でなく PDF Reference の構文の規則で扱う。
+C1-09	C.1	DeviceN components	最大の数	exact	6.25	NORM/pdfreference1.6.txt:41351	PDF16-LIMIT-09	partial	DeviceN 色空間の配列。代替の色空間、Indexed と Pattern の基底、画像とインライン画像の ColorSpace、グループの CS の中のものも含む。	names 配列の要素の数が 32 以下である。None の要素も数える。	names に 33 の色材名を持つ DeviceN。	Colorants 辞書と MixingHints の項目の数は対象外である。成分の数は names の要素の数と同じなので、一つの数で決まる。
+C1-10	C.1	CID	最大の値	exact	6.25	NORM/pdfreference1.6.txt:41354	PDF16-LIMIT-10	partial	埋め込みの CMap のストリーム (cidchar、cidrange、notdefchar、notdefrange の行き先) と、CIDFont の W と W2 の配列が定める CID。範囲の行き先は、始めの CID に範囲の長さを足した最後の CID まで含む。	定めるどの CID も 65535 以下である。	begincidrange <0000> <FFFF> 1 endcidrange (最後の CID が 65536)。	使われない符号の行き先も数える案である。表は CID の値の上限を書くので、定めた時点で限界を超えると読む。定義済みの CMap (Identity-H など) は 0〜65535 に写すので対象にならない (CM-P05)。フォントプログラムの CIDCount は PDF のオブジェクトでないので対象外とする。
+C1-X1	C.1 の前文	file size	10 の 10 乗バイト	exact	6.25 の範囲外	NORM/pdfreference1.6.txt:41298	なし	none	ファイル全体。	ファイルのバイト数が 10000000000 未満である。	なし	表 C.1 の外の文に書かれた限界で、6.25 が引く表の行ではない。xref の 10 桁の位置の構文で同じ制限が出るので、規則を足すかはメンテナーが決める。案は足さない。
+C1-X2	C.1 の後文	Acrobat additional limits	ページの大きさ、サムネイル	approximate	6.25 の範囲外	NORM/pdfreference1.6.txt:41360〜41368	なし	none	なし	なし	なし	ページの大きさ (3〜14400 単位) とサムネイル (106×106 以下) は表 C.1 の外の Acrobat の限界である。6.25 の対象にしない案である。ページの大きさを勧告にするかはメンテナーが決める。

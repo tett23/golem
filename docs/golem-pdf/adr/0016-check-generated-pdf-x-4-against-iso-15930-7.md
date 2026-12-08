@@ -1,6 +1,6 @@
 # ADR 0016: Golem の PDF/X-4 出力を ISO 15930-7:2010 に照らして検査する
 
-Status: accepted
+Status: superseded [{"part":"実装しないこと の 任意の PDF や PDF/X-4p の適合認証","by":["docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md"],"kind":"replace"},{"part":"実装すること の 違反と未検査","by":["docs/golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1,0 +1,83 @@
+RuleID	Source	PrintPage	AppliesWhen	PassBoundary	FailBoundary	RelatedConfirmedID
+PDF16-SYN-001	§3.4.4 表3.13 Root	73	最終トレーラーを読む	Root は Catalog 辞書への間接参照である	Root が直接辞書、非辞書、または未解決参照である	-
+PDF16-SYN-002	§3.4.4 表3.13 Info	73	トレーラーに Info がある	Info は文書情報辞書への間接参照である	直接辞書、非辞書、または未解決参照である	-
+PDF16-SYN-003	§3.4.4 表3.13 Prev	73	増分更新のトレーラーを読む	Prev は前の xref 開始位置を示す直接整数である	前の xref 以外を指す、間接参照、または型違いである	PDF16-FILE-06
+PDF16-SYN-004	§3.4.7 表3.15	83	XRef stream を読む	Type、Size、Index、Prev、W は直接オブジェクトで、Index・W の要素も直接である	対象キーか配列要素に間接参照がある	PDF16-FILE-12,PDF16-FILE-13
+PDF16-SYN-005	§3.4.7 表3.15	83	フィルター付き XRef stream を読む	Filter と DecodeParms が直接オブジェクトである	どちらかが間接参照である	-
+PDF16-SYN-006	§3.4.7 表3.15	83	XRef stream 辞書を読む	XRef stream 自体と辞書内の文字列を暗号化せず、Crypt filter を指定しない	XRef stream または辞書内の文字列を暗号化するか、Crypt filter を指定する	-
+PDF16-SYN-007	§3.4.7 表3.15 Index	84	XRef stream の Index がある	範囲は昇順で互いに重ならず、各オブジェクト番号は一節に高々一度である	範囲が重なる、逆順、または同じ番号を重複する	PDF16-FILE-13
+PDF16-SYN-008	§3.4.7 表3.16	85	XRef stream の entry を読む	型0・1・2の各フィールドを定義の順に読み、多バイト値は上位バイトから解釈する	型とフィールドの個数・順序・バイト順が一致しない	-
+PDF16-SYN-009	§3.4.7 表3.17	86	Hybrid reference の XRefStm がある	オフセットは XRef stream 開始位置を指し、trailer Size はそこに載る番号も含む	オフセットが別位置を指すか Size が対象番号より小さい	-
+PDF16-SYN-010	§3.6.1 表3.25 Type	114	Catalog 辞書を読む	Type は Catalog という名前である	Type がないか別の値である	-
+PDF16-SYN-011	§3.6.1 表3.25 Pages	114	Catalog 辞書を読む	Pages はルート Pages 辞書への間接参照である	Pages がない、直接辞書、または別のオブジェクトである	PDF16-DOC-01,PDF16-DOC-02
+PDF16-SYN-012	§3.6.1 表3.25 Dests	114	Catalog に Dests がある	名前付き目的地の辞書を間接参照する	直接辞書、非辞書、または未解決参照である	-
+PDF16-SYN-013	§3.6.1 表3.25 PageLabels	114	Catalog に PageLabels がある	番号ツリーにページ番号0の対応を含む	番号0のラベル範囲がない	PDF16-TREE-03,PDF16-TREE-04
+PDF16-SYN-014	§3.6.1 表3.25 PageLayout	115	Catalog に PageLayout がある	値があれば定義済み6名前値の一つとする。省略時は SinglePage と解釈する	別の名前や名前以外の型である	-
+PDF16-SYN-015	§3.6.1 表3.25 PageMode	115	Catalog に PageMode がある	値があれば定義済み6名前値の一つとする。省略時は UseNone と解釈する	別の名前や名前以外の型である	-
+PDF16-SYN-017	§3.6.1 表3.25 Metadata	116	Catalog に Metadata がある	メタデータストリームを間接参照する	直接値、非ストリーム、または未解決参照である	-
+PDF16-SYN-020	§3.6.2 表3.27 Type	119	Page 辞書を読む	Type は Page という名前である	Type がないか別の値である	PDF16-DOC-03
+PDF16-SYN-021	§3.6.2 表3.27 LastModified	119	Page に PieceInfo がある	LastModified に PDF date を置く	LastModified がないか日付でない	-
+PDF16-SYN-022	§3.6.2 表3.27 StructParents	122	Page に構造化 content item がある	StructParents に整数キーを置く	キーがないか整数でない	-
+PDF16-SYN-023	§3.6.2 表3.27 Tabs	122	Page に Tabs がある	値は R・C・S のいずれかの名前である	別の名前または型違いである	-
+PDF16-SYN-024	§3.6.2 表3.27 TemplateInstantiated	122	Page が named page から生成された	元の named page 名を TemplateInstantiated に置く	キーがないか名前でない	-
+PDF16-SYN-025	§3.6.2 表3.27 UserUnit	122	Page に UserUnit がある	数値があれば正である。省略時は1.0として解釈する	0以下または数値でない	-
+PDF16-SYN-026	§3.7.1	126	content stream の命令列を読む	operator の前の operand は直接オブジェクトで、stream または間接参照ではない	operand に stream または間接参照がある	-
+PDF16-SYN-027	§3.7.1 表3.29	127	BX または EX がある	対応が取れ、未知 operator は対応する BX/EX 内だけで許す	対応が崩れる、または未知 operator が外にある	-
+PDF16-SYN-028	§3.7.2 表3.30	129	resource 辞書を読む	ProcSet は名前の配列、他の定義済み resource 種別は名前から PDF オブジェクトへの副辞書である	型違い、または副辞書でない	-
+PDF16-SYN-029	§3.8.1	132	Unicode text string を読む	先頭2バイトは FE FF で、後続は UTF-16BE として解釈できる	BOM または UTF-16BE の構造が不正である	-
+PDF16-SYN-030	§3.8.1・2005正誤表	132	Unicode text string の言語 escape がある	ESC と2バイトの言語コード、任意の2バイト国コード、終端ESCの順である	コードのバイト数や順序が異なる	-
+PDF16-SYN-031	§3.8.2	132	text stream を読む	復号後のバイト列は text string と同じ先頭バイト・符号化条件を満たす	先頭バイトや符号化が text string の条件に反する	-
+PDF16-SYN-032	§3.8.3	133	PDF date を読む	年以降は規定の順の成分と任意の UTC 差を持ち、省略値は月日1・時分秒0で解釈する	成分の順序、範囲、UTC差の構文が不正である	-
+PDF16-SYN-033	§3.8.4	134	rectangle 型を読む	4つの数値で対角の2点を表す。座標の大小順は問わない	要素が4つでないか数値でない	-
+PDF16-SYN-034	§3.8.5 表3.32	135	name tree のノードを読む	ルートは Kids と Names の片方のみ、非ルートは Limits と Kids または Names の組である	両方ある、どちらもない、または非ルートに Limits がない	PDF16-TREE-01,PDF16-TREE-02
+PDF16-SYN-035	§3.8.5 表3.32	135	name tree の Names 配列を読む	キーは文字列、値と交互に並び、stream 値は間接参照である	奇数長、キー型違い、または stream を直接置く	PDF16-TREE-01
+PDF16-SYN-036	§3.8.6 表3.33	138	number tree のノードを読む	ルートは Kids と Nums の片方のみ、非ルートは Limits と Kids または Nums の組である	両方ある、どちらもない、または非ルートに Limits がない	PDF16-TREE-03,PDF16-TREE-04
+PDF16-SYN-037	§3.9 表3.34 FunctionType	141	function 辞書を読む	FunctionType は0・2・3・4のいずれかの整数である	型違いまたは未定義の値である	-
+PDF16-SYN-038	§3.9 表3.34 Range	141	FunctionType が0または4	Range に出力次元に対応する数値の上下限組がある	Range がない、対の数が合わない、または下限が上限より大きい	PDF16-FUNC-02
+PDF16-SYN-039	§3.9.1 表3.35 Order	143	Type0 function に Order がある	値があれば1または3の整数、省略時は1として解釈する	別の整数または型違いである	-
+PDF16-SYN-042	§3.9.2	146	Type2 function の N が非整数または負値	非整数 N なら Domain の x は非負、負 N なら Domain に0を含めない	N に応じて未定義となる入力を Domain が含む	-
+PDF16-SYN-043	§3.9.3 表3.37 Functions	147	Type3 function を読む	Functions の各要素は一入力関数で、出力次元はすべて一致する	関数がない、複数入力、または出力次元不一致である	-
+PDF16-SYN-044	§3.9.3 表3.37 Bounds	147	Type3 function を読む	Bounds は厳密に昇順で Domain 内に収まる	同値、逆順、または Domain 外の境界がある	PDF16-FUNC-05
+PDF16-SYN-045	§3.10.2 表3.40 Type	155	file specification 辞書に EF または RF がある	Type は Filespec という名前である	Type がないか別値である	-
+PDF16-SYN-046	§3.10.2 表3.40 F	155	file specification 辞書に DOS・Mac・Unix が一つもない	F に file specification 文字列を置く	F がないか文字列でない	-
+PDF16-SYN-047	§3.10.2 表3.40 EF	156	file specification 辞書に EF がある	辞書自体は間接参照され、EF の F・DOS・Mac・Unix 値は対応する embedded file stream である	直接埋め込み、別キー、非ストリームである	-
+PDF16-SYN-048	§3.10.2 表3.40 RF	156	file specification 辞書に RF がある	EF もあり、RF の各キーが EF にもあり、辞書自体は間接参照される	EF がない、対応キーがない、または直接辞書である	-
+PDF16-SYN-049	§3.10.3 表3.41	158	embedded file stream に Type がある	Type は EmbeddedFile という名前である	別の名前または型違いである	-
+PDF16-SYN-050	§3.10.3 表3.42 CheckSum	158	embedded file parameter 辞書に CheckSum がある	16バイトで、復号後データの MD5 と一致する	長さが違うかデータとの照合結果が異なる	-
+PDF16-SYN-051	§3.6.1 表3.25 Version	114	Catalog に Version がある	名前オブジェクトであり、ヘッダーより後の PDF 版を示す場合に有効な版として解釈する	数値や文字列で記述する、または未定義の版名である	PDF16-FILE-01
+PDF16-SYN-052	§3.6.1 表3.25 OpenAction	115	Catalog に OpenAction がある	目的地を表す配列または action 辞書である	それ以外の型である	-
+PDF16-SYN-053	§3.10.2 表3.40 V	156	file specification 辞書を読む	V があれば boolean、省略時は false と解釈する	V が boolean 以外である	-
+PDF16-SYN-054	§3.10.3 表3.41 Subtype	158	embedded file stream に Subtype がある	Subtype は名前で、未登録接頭辞の値は MIME media type に対応する	名前以外、または MIME に対応しない未登録値である	-
+PDF16-SYN-055	§3.4	67	stream data 以外の各行を読む	署名辞書 Contents 文字列を除き、行長は255文字以下である	対象外の行が255文字を超える	-
+PDF16-SYN-056	§3.6.3 表3.28	125	Catalog の Names 辞書に標準カテゴリのキーがある	値は当該カテゴリの name tree ルートとして解決できる	名前ツリーではない値を置く	PDF16-TREE-01
+PDF16-SYN-057	§3.6.3 表3.28 Renditions	125	Names/Renditions の name tree にキーがある	キー文字列は Unicode encoding である	PDFDocEncoding だけで表す	PDF16-TREE-01
+PDF16-SYN-058	§3.6.1 表3.25 Outlines	115	Catalog に Outlines がある	outline ルート辞書への間接参照である	直接辞書、非辞書、未解決参照である	-
+PDF16-SYN-059	§3.6.1 表3.25 Threads	115	Catalog に Threads がある	article thread 辞書の配列への間接参照である	直接配列、非配列、未解決参照である	-
+PDF16-SYN-060	§3.6.2 表3.26 Type	118	Pages ノードを読む	Type は Pages という名前である	Type がないか別名である	-
+PDF16-SYN-061	§3.6.2 表3.26 Parent	118	ルート以外の Pages ノードを読む	Parent は直上の Pages ノードへの間接参照である	ない、直接辞書、または直上以外を指す	PDF16-DOC-03
+PDF16-SYN-062	§3.9.1 表3.35 Encode	143	Type0 function に Encode がある	入力次元ごとに2個の数値を持つ	要素数または型が入力次元に合わない	PDF16-FUNC-03
+PDF16-SYN-063	§3.9.1 表3.35 Decode	143	Type0 function に Decode がある	出力次元ごとに2個の数値を持つ	要素数または型が出力次元に合わない	PDF16-FUNC-02
+PDF16-SYN-064	§3.9.2 表3.36 N	146	Type2 function を読む	N は数値として存在する	N がないか数値でない	-
+PDF16-SYN-065	§3.9.2 表3.36 C0/C1	146	Type2 function に C0 または C1 がある	省略値を含めた二つの配列は同じ出力次元を持つ	両配列の出力次元が違う	-
+PDF16-SYN-066	§3.4.6 表3.14 Type	77	ObjStm 辞書を読む	Type は ObjStm という名前である	Type がないか別名である	PDF16-FILE-07
+PDF16-SYN-067	§3.4.6	77	ObjStm に含む圧縮オブジェクトを読む	ObjStm 自身の Length 値を表すオブジェクトを圧縮格納しない	Length 値のオブジェクトを同じ ObjStm に入れる	-
+PDF16-SYN-068	§3.4.6	78	ObjStm 内の N 個の索引組を読む	各相対オフセットは昇順である。オブジェクト番号の順序は問わない	相対オフセットが同値または逆順である	PDF16-FILE-07,PDF16-FILE-08
+PDF16-SYN-069	§3.4.6	78	ObjStm 内の圧縮オブジェクトを読む	各内容はオブジェクト値そのもので、間接参照だけの値ではない	圧縮オブジェクトの全内容が間接参照だけである	-
+PDF16-SYN-070	§3.4.7 表3.15 Type	83	XRef stream 辞書を読む	Type は XRef という名前である	Type がないか別名である	PDF16-FILE-12
+PDF16-SYN-071	§3.4.7 表3.15 Size	83	XRef stream 辞書を読む	Size は対象改訂までの最大オブジェクト番号に1を足した整数である	型違い、または最大番号との関係が不正である	PDF16-FILE-05
+PDF16-SYN-072	§3.9.1	144	Type0 function の sample stream を読む	sample は各値を BitsPerSample ビットで連続配置し、各バイトの上位ビットから読む	sample 数に足りないか、バイト境界ごとに余分な padding を挟む	PDF16-FUNC-03,PDF16-FUNC-04
+PDF16-SYN-073	§3.9.3	147	Type3 function を読む	Domain は2数で、kが2以上なら下限は上限より小さい	次元違い、または複数関数に対して幅0の Domain である	PDF16-FUNC-05
+PDF16-SYN-074	§3.10.3 Related Files Arrays	159	file specification の RF に関連ファイル配列がある	各配列は名前文字列と embedded file stream の組を順に並べる	奇数長、名前が文字列以外、または対応する値が非ストリームである	-
+PDF16-SYN-075	§4.9.1 表4.45	329	Form XObject に PieceInfo がある	LastModified が必須で、§3.8.3 の日付文字列である	Form の PieceInfo があるのに LastModified を省く	-
+PDF16-SYN-076	§10.2.1 表10.2	772	Catalog に PieceInfo がある	文書情報辞書の ModDate が必須で、§3.8.3 の日付文字列である	Catalog に PieceInfo を置いて ModDate を省く	-
+PDF16-SYN-077	§10.4 表10.5–10.6	777	文書、ページまたは Form に PieceInfo がある	任意のアプリケーション名に対応する値がアプリケーションデータ辞書で、各辞書の LastModified は必須	アプリケーション名の値を直接ストリームにするか、その辞書の LastModified を省く	-
+PDF16-SYN-078	§10.4	777	PieceInfo の私有データが現在の内容に対応するか判定する	Catalog は文書情報の ModDate、ページと Form はそれぞれの LastModified を使う。各アプリケーションの LastModified と等値で比較する	日時の順序で最も新しい私有データを選ぶ	-
+PDF16-SYN-079	§8.3.2 表8.7	561	記事の Thread 辞書を読む	F は必須の間接参照で、先頭の Bead 辞書を指す	F に Bead 辞書を直接置く	-
+PDF16-SYN-080	§8.3.2 表8.8	561	記事の Bead 辞書を読む	N、V、P は必須の間接参照で、N と V は Bead、P は対応するページを指す	V に Page を指す参照を置く	-
+PDF16-SYN-081	§8.3.2 表8.7–8.8	561	Thread の先頭 Bead または T を持つ Bead	先頭では T が必須で、T は対象 Thread への間接参照。後続 Bead の T は、線形化等の追加条件がなければ省略できる	先頭の T を省くか、別の Thread を参照する	-
+PDF16-SYN-082	§8.3.2 表8.8	561	Thread の Bead の連結を読む	N と V の関係が相互に逆で、末尾の N と先頭の V が互いを指す	順方向だけを作り、末尾から先頭への参照を省く	-
+PDF16-SYN-083	附属書F §F.2.6	953	線形化 PDF の先頭ページ上に Bead がある	ページの B 配列が必須で、Thread の各 Bead に関連する T を置く	線形化 PDF で B を省くか、中間の Bead で T を省く	-
+PDF16-SYN-084	§10.10.1 表10.45	895	BoxColorInfo のガイドを表示する	ページに対応する CropBox、BleedBox、TrimBox または ArtBox が定義されていなければ、その項目を表示に使わない	定義のない ArtBox の説明からガイドを作る	-
+PDF16-SYN-085	§10.10.1 表10.46	895	ページボックスのスタイル辞書に C がある	0以上1以下の DeviceRGB 成分が数で3個。省略時は黒	成分が1個、または成分が1.1である	-
+PDF16-SYN-086	§10.10.1 表10.46	895	ページボックスのガイドを表示する	W は既定1、S は既定の実線 S。破線 D では D 配列を用い、省略時は [3]、位相は0	位相を D 配列の最初の値で指定すると解釈する	-
+PDF16-SYN-087	§10.10.2	894	複数の印刷マークを PrinterMark 注釈で表す	独立したマークを注釈ごとに分ける	四隅のトンボをページ全体を囲む一つの注釈にまとめる	-

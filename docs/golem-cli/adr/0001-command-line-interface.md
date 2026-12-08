@@ -1,6 +1,6 @@
 # ADR 0001: コマンドラインのインターフェース
 
-Status: superseded [{"by":["docs/golem-pdf/adr/0004-crop-marks-and-bleed.md"],"part":"`golem build` と `golem check` の `--marks`"},{"by":["docs/golem-cli/adr/0006-preflight.md"],"part":"`golem preflight`"},{"by":["docs/golem-cli/adr/0007-inspect-output.md"],"part":"`golem inspect` の診断、対象、表示の形"},{"by":["docs/adr/0031-adr-code-mismatches.md"],"part":"`golem inspect` のオプション"},{"by":["docs/golem-cli/adr/0003-new-project-page-and-fonts.md"],"part":"`golem new` の `--language` と `--no-fonts`、雛形の版面とフォント"},{"by":["docs/golem-cli/adr/0005-explain-diagnostic-codes.md"],"part":"`golem explain` と診断の後の案内の行"},{"by":["docs/adr/0273-golem-new-in-a-directory-without-a-project.md"],"part":"`golem new` の空でないディレクトリの扱い"}]
+Status: superseded [{"by":["docs/golem-pdf/adr/0004-crop-marks-and-bleed.md"],"part":"`golem build` と `golem check` の `--marks`"},{"by":["docs/golem-cli/adr/0006-preflight.md"],"part":"`golem preflight`"},{"by":["docs/golem-cli/adr/0007-inspect-output.md"],"part":"`golem inspect` の診断、対象、表示の形"},{"by":["docs/adr/0031-adr-code-mismatches.md"],"part":"`golem inspect` のオプション"},{"by":["docs/golem-cli/adr/0003-new-project-page-and-fonts.md"],"part":"`golem new` の `--language` と `--no-fonts`、雛形の版面とフォント"},{"by":["docs/golem-cli/adr/0005-explain-diagnostic-codes.md"],"part":"`golem explain` と診断の後の案内の行"},{"by":["docs/adr/0273-golem-new-in-a-directory-without-a-project.md"],"part":"`golem new` の空でないディレクトリの扱い"},{"part":"実装すること の 終了コード","by":["docs/golem-cli/adr/0010-golem-validate-pdf-x4.md"],"kind":"supplement"}]
 
 ## 文脈
 
