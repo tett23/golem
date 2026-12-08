@@ -1,6 +1,6 @@
 # ADR 0633: sofel を v1.0.0-rc4 に上げる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
