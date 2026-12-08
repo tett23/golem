@@ -1,6 +1,6 @@
 # ADR 0619: Markdown の往復の不変条件を落とす
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

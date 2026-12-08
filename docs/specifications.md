@@ -13532,8 +13532,8 @@ Markdown の文字から作った本文は、Golem の記法として読まれ�
 数えるときは、変換の表のとおりに読み替える。
 図版になる画像だけの段落は段落に数えず、HTML のブロックは空行で区切った行の集まりごとに一つの段落と数え、項目の印の行のエスケープした空白だけの段落は数えない。
 脚注とルビの変換は、golem-markdown のテストが変換の結果の原稿と diagnostics で確かめる。
-変換で落とす要素を含まない [root ADR 0606](adr/0606-markdown-output-target.md) の Markdown を変換し、それを Markdown にしてまた変換すると、一度目と同じ原稿になる。
-これは、golem-driver のテストが確かめる。
+[root ADR 0606](adr/0606-markdown-output-target.md) で書き出した Markdown を変換し直しても、元の原稿に戻るとは限らない（[root ADR 0619](adr/0619-drop-the-markdown-round-trip-of-adr-0607.md)）。
+見出しの番号は見出しの文字として取り込まれ、ほかのファイルへのリンクと画像のパスは、取り込んだ原稿のビルドで G02126 と G02060 のエラーになりうる。
 
 フロントマター、数式、定義リスト、Wiki リンク、Markdown の外のルビの記法（`｜漢字《かんじ》`）は読まない。
 ファイルの先頭の `---` は、CommonMark の規則のとおりに主題の区切りか Setext の見出しとして読む。
