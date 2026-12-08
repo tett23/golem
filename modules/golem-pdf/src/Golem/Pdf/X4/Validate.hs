@@ -44,8 +44,8 @@ import Data.Text.Normalize (NormalizationMode (NFKC), normalize)
 import Golem.Pdf.Import (ImportError (..), externalFileStream, importErrorOverLimit, readInspectionObjects)
 import Golem.Pdf.Object
 import Golem.Pdf.X4 (verifyObjects)
-import Golem.Pdf.X4.Check (Objects, X4Problem, field, name, objectNumber, rawName, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
-import Golem.Pdf.X4.Color (decodeObjectStream)
+import Golem.Pdf.X4.Check (Objects, X4Problem, field, name, objectNumber, pdfText, rawName, string, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
+import Golem.Pdf.X4.Color (decodeObjectStream, iccRegistry)
 import Golem.Pdf.X4.Ledger
 
 -- | The state of a file rule (golem-pdf ADR 0017).
@@ -214,7 +214,8 @@ complete =
     ("X4-DECL-01", const True),
     ("X4-TRAPPED-01", const True),
     ("X4-XMP-14", const True),
-    ("X4-INTENT-07", invOutputIntents)
+    ("X4-INTENT-07", invOutputIntents),
+    ("X4-IDX-6.4.2.1-11", invRegisteredIntent)
   ]
 
 -- | Whether the rules of a ledger table can apply: Nothing when the file alone may hold their subject anywhere.
@@ -261,6 +262,8 @@ data Inventory = Inventory
     invBleedBox :: !Bool,
     invCropBox :: !Bool,
     invOutputIntents :: !Bool,
+    -- | the one GTS_PDFX output intent has the ICC RegistryName and a text-string identifier (golem-pdf ADR 0021)
+    invRegisteredIntent :: !Bool,
     -- | the names of Separation colour spaces and of the colorants of DeviceN
     invSpotNames :: ![Text]
   }
@@ -286,6 +289,9 @@ inventory objects trailer =
       invBleedBox = any (has "BleedBox") dicts,
       invCropBox = any (has "CropBox") dicts,
       invOutputIntents = maybe False (has "OutputIntents") catalog,
+      invRegisteredIntent = case [i | i <- intents, nameOf "S" i == Just "GTS_PDFX"] of
+        [intent] -> textOf "RegistryName" intent == Just iccRegistry && isJust (textOf "OutputConditionIdentifier" intent)
+        _ -> False,
       invSpotNames = nub (concatMap spots everything)
     }
   where
@@ -313,6 +319,8 @@ inventory objects trailer =
     arrayOf o = case resolve' o of
       OArr xs -> Just xs
       _ -> Nothing
+    intents = maybe [] (map resolve') (catalog >>= field "OutputIntents" >>= arrayOf)
+    textOf k d = field k d >>= string . resolve' >>= pdfText
     transparencyGroup d = maybe False (\g -> nameOf "S" g == Just "Transparency") (field "Group" d >>= Just . resolve')
     fontFiles d =
       ["FontFile" | has "FontFile" d]

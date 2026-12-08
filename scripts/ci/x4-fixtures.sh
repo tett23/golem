@@ -38,7 +38,7 @@ RULES=$(mktemp "${TMPDIR:-/tmp}/x4-fixtures.XXXXXX")
 trap 'rm -f "$RULES"' EXIT
 for f in "$LEDGER"/*.tsv; do
   case ${f##*/} in
-    decisions.tsv | limits.tsv | spot-name-patterns.tsv | process-color-words.tsv) continue ;;
+    decisions.tsv | limits.tsv | spot-name-patterns.tsv | process-color-words.tsv | icc-registry-names.tsv) continue ;;
   esac
   awk -F '\t' 'NR > 1 && $3 == "ファイルの規則" && ($9 == "確定" || $9 ~ /^判定不能:/) { print $1 }' "$f"
 done | sort -u >"$RULES"

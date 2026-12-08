@@ -6,10 +6,11 @@
 #
 #   x4-ledger.sh [ROOT]
 #
-# The rule tables are the *.tsv files of the ledger directory but four
+# The rule tables are the *.tsv files of the ledger directory but five
 # tables that are not rows of rules: decisions.tsv (the decisions to rows),
 # limits.tsv (the fixed limits), spot-name-patterns.tsv and
-# process-color-words.tsv (the spot-name recommendation of 6.4.3.4).
+# process-color-words.tsv (the spot-name recommendation of 6.4.3.4), and
+# icc-registry-names.tsv (the names of the ICC registry, golem-pdf ADR 0021).
 #
 # A rule table has the header
 #   識別子 根拠 種類 字句の規則 適用の条件 合格の条件 失敗の例 実装の規則名 状態 正の行 備考
@@ -18,7 +19,8 @@
 #   - 種類 is ファイルの規則, 勧告, ファイル外の要件, 書き手の義務 or 読み手の義務;
 #   - 字句の規則 is はい or いいえ; 実装の規則名 is not empty; 根拠 is not -;
 #   - 状態 is 確定, 判定不能:<reason> with the reason 実行が要る, 鍵が要る,
-#     リソースの上限を超えた or 読めない, 対象外, or 参照;
+#     リソースの上限を超えた, 読めない or 登録簿の一覧に無い (golem-pdf ADR
+#     0021), 対象外, or 参照;
 #   - 対象外 is the state of the three kinds outside the file
 #     (ファイル外の要件, 書き手の義務, 読み手の義務) and only of them;
 #   - a row that is 確定 or 判定不能 has 適用の条件, 合格の条件 and 失敗の例;
@@ -31,7 +33,10 @@
 # its 台帳の行 is a ledger row, and a row without ledger rows (-) says in
 # 合わせ方 where the decision lives.
 # limits.tsv, spot-name-patterns.tsv and process-color-words.tsv exist and
-# have rows.
+# have rows. icc-registry-names.tsv exists, has the header 参照名 確かめた日付,
+# and each of its rows has a name not written twice and a date that is
+# 未確認 or YYYY-MM-DD; the golem-pdf tests check that the names are those
+# of the checker (golem-pdf ADR 0021 I7).
 #
 # Each problem is a line on stderr; the exit code is 1 when there is one and
 # 2 when the repository cannot be read.
@@ -44,7 +49,7 @@ INDEX=$ROOT/docs/golem-pdf/research/pdf-x-4-clause-rule-index.tsv
   printf 'x4-ledger: %s or %s is missing\n' "$LEDGER" "$INDEX" >&2
   exit 2
 }
-for f in decisions.tsv limits.tsv spot-name-patterns.tsv process-color-words.tsv; do
+for f in decisions.tsv limits.tsv spot-name-patterns.tsv process-color-words.tsv icc-registry-names.tsv; do
   [ -f "$LEDGER/$f" ] || {
     printf 'x4-ledger: %s is missing\n' "$f" >&2
     exit 2
@@ -56,7 +61,7 @@ trap 'rm -rf "${WORK:?}"' EXIT
 TABLES=
 for f in "$LEDGER"/*.tsv; do
   case ${f##*/} in
-    decisions.tsv | limits.tsv | spot-name-patterns.tsv | process-color-words.tsv) ;;
+    decisions.tsv | limits.tsv | spot-name-patterns.tsv | process-color-words.tsv | icc-registry-names.tsv) ;;
     *) TABLES="$TABLES $f" ;;
   esac
 done
@@ -68,7 +73,7 @@ LC_ALL=C awk -F '\t' -v work="$WORK" '
     header = "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考"
     kinds["ファイルの規則"] = 1; kinds["勧告"] = 1
     outside["ファイル外の要件"] = 1; outside["書き手の義務"] = 1; outside["読み手の義務"] = 1
-    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["リソースの上限を超えた"] = 1; reasons["読めない"] = 1
+    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["リソースの上限を超えた"] = 1; reasons["読めない"] = 1; reasons["登録簿の一覧に無い"] = 1
     bad = 0
   }
   function fail(msg) { printf "x4-ledger: %s:%d: %s\n", file, FNR, msg > "/dev/stderr"; bad = 1 }
@@ -91,7 +96,7 @@ LC_ALL=C awk -F '\t' -v work="$WORK" '
     state = $9
     if (state ~ /^判定不能:/) {
       reason = substr(state, length("判定不能:") + 1)
-      if (!(reason in reasons)) fail(id ": the reason " reason " is not one of the four")
+      if (!(reason in reasons)) fail(id ": the reason " reason " is not one of the five")
       state = "判定不能"
     }
     if (state != "確定" && state != "判定不能" && state != "対象外" && state != "参照") fail(id ": 状態 " $9 " is not closed")
@@ -173,6 +178,27 @@ LC_ALL=C awk -F '\t' -v ids="$WORK/ids" '
     exit bad
   }
 ' "$LEDGER/decisions.tsv" || status=1
+
+# the names of the ICC registry (golem-pdf ADR 0021)
+LC_ALL=C awk -F '\t' '
+  BEGIN { bad = 0; rows = 0 }
+  FNR == 1 {
+    if ($0 != "参照名\t確かめた日付") { print "x4-ledger: icc-registry-names.tsv: the header is not 参照名 確かめた日付" > "/dev/stderr"; bad = 1 }
+    next
+  }
+  {
+    rows++
+    if (NF != 2) { printf "x4-ledger: icc-registry-names.tsv:%d: %d columns, not 2\n", FNR, NF > "/dev/stderr"; bad = 1; next }
+    if ($1 == "") { printf "x4-ledger: icc-registry-names.tsv:%d: the name is empty\n", FNR > "/dev/stderr"; bad = 1 }
+    if ($1 in seen) { printf "x4-ledger: icc-registry-names.tsv:%d: %s twice\n", FNR, $1 > "/dev/stderr"; bad = 1 }
+    seen[$1] = 1
+    if ($2 != "未確認" && $2 !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) { printf "x4-ledger: icc-registry-names.tsv:%d: the date %s is neither 未確認 nor YYYY-MM-DD\n", FNR, $2 > "/dev/stderr"; bad = 1 }
+  }
+  END {
+    if (rows == 0) { print "x4-ledger: icc-registry-names.tsv has no rows" > "/dev/stderr"; bad = 1 }
+    exit bad
+  }
+' "$LEDGER/icc-registry-names.tsv" || status=1
 
 for f in limits.tsv spot-name-patterns.tsv process-color-words.tsv; do
   [ "$(wc -l <"$LEDGER/$f")" -ge 2 ] || {

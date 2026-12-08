@@ -5,6 +5,7 @@ module Golem.Pdf.X4.Color
     readProfile,
     decodeObjectStream,
     profileMatches,
+    iccRegistry,
   )
 where
 
@@ -17,6 +18,7 @@ import Data.Text (Text)
 import Golem.Pdf.Import (decodeImportedStream, importErrorText, maxDecodedBytes, maxNesting)
 import Golem.Pdf.Object
 import Golem.Pdf.X4.Check
+import Golem.Pdf.X4.Ledger (checkerRegistryNames)
 
 data Profile = Profile
   { profileRef :: !(Maybe Int),
@@ -61,8 +63,13 @@ outputIntent get catalogLocation catalog =
           (identifier, idIssues) = textEntry l obj idLabel idRule idLabel idMessage
           missingIdentifier = [complain l idRule idLabel idMessage | not (containsKey idLabel obj)]
           (registry, registryIssues) = textEntry l obj "RegistryName" "output-condition-registry" "RegistryName" "登録先の URL を PDF のテキスト文字列で指定します"
-          unknownRegistry =
-            [skipAt l "output-condition-registry" "RegistryName" "登録先と印刷条件の組み合わせを確認できません" | Just url <- [registry], Just ident <- [identifier], not (knownRegistered url ident)]
+          registryRule = "output-condition-registry"
+          -- golem-pdf ADR 0021: another registry violates X4-INTENT-05; a name not in the list is undecided
+          unknownRegistry = case registry of
+            Just url
+              | url /= iccRegistry -> [complain l registryRule "RegistryName" ("ICC の登録簿の印刷条件の RegistryName は " <> iccRegistry <> " です")]
+              | Just ident <- identifier, ident `notElem` checkerRegistryNames -> [skipAt l registryRule "RegistryName" notInRegistryList]
+            _ -> []
           infoRule = "output-condition-info"
           infoLabel = "出力インテントの Info"
           (_, infoIssues) = textEntry l obj "Info" infoRule infoLabel "Info を PDF のテキスト文字列で指定します"
@@ -79,11 +86,9 @@ outputIntent get catalogLocation catalog =
                     Right p -> (Just p, [])
        in (profile, missingIdentifier <> idIssues <> registryIssues <> unknownRegistry <> missingInfo <> infoIssues <> externalIssues <> profileIssues)
 
--- ICC characterization data registry, entries for the named Golem condition
--- and common CMYK printing conditions (https://registry.color.org/cmyk-registry/).
-knownRegistered :: Text -> Text -> Bool
-knownRegistered url key =
-  url == "http://www.color.org" && key `elem` ["JC200103", "FOGRA39", "CGATS TR 001"]
+-- | The RegistryName of the ICC characterization data registry (ISO 15930-7:2010 6.4.2.1).
+iccRegistry :: Text
+iccRegistry = "http://www.color.org"
 
 decodeObjectStream :: Resolver -> Obj -> Either Text ByteString
 decodeObjectStream get raw = do

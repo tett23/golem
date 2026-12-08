@@ -11,6 +11,7 @@ module Golem.Pdf.X4.Check
     reasonText,
     x4Reason,
     limitMessages,
+    notInRegistryList,
     subtype2PostScript,
     printerMarkOverlap,
     encodingAttribute,
@@ -87,9 +88,11 @@ x4Page X4Finding {findingPage = page} = page
 
 {- | Why a rule could not be decided (golem-pdf ADR 0017): it needs
 running a program, a key, more resources than the fixed limits, or a
-structure the checker cannot interpret but the standard does not reject.
+structure the checker cannot interpret but the standard does not reject;
+or a reference name of the ICC registry that is not in the list of the
+ledger (golem-pdf ADR 0021).
 -}
-data Reason = NeedsExecution | NeedsKey | OverLimit | Unreadable
+data Reason = NeedsExecution | NeedsKey | OverLimit | Unreadable | NotInRegistryList
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The words of the ledger for the reasons (golem-pdf ADR 0017).
@@ -99,12 +102,19 @@ reasonText = \case
   NeedsKey -> "鍵が要る"
   OverLimit -> "リソースの上限を超えた"
   Unreadable -> "読めない"
+  NotInRegistryList -> "登録簿の一覧に無い"
 
 {- | The reasons that an uninspected finding gives when a fixed limit
 stopped the reading: they are 'OverLimit', every other one 'Unreadable'.
 -}
 limitMessages :: [Text]
 limitMessages = [chainTooLong, "ページツリーの参照が深すぎます"]
+
+{- | The detail of an uninspected finding whose printing condition is not in
+the list of the ICC registry of the ledger: its reason is 'NotInRegistryList'.
+-}
+notInRegistryList :: Text
+notInRegistryList = "印刷条件の参照名が、台帳の ICC の登録簿の一覧にありません"
 
 chainTooLong :: Text
 chainTooLong = "間接参照の連鎖が長すぎます"
@@ -114,6 +124,7 @@ x4Reason :: X4Problem -> Maybe Reason
 x4Reason p
   | not (x4Unchecked p) = Nothing
   | x4Detail p `elem` limitMessages = Just OverLimit
+  | x4Detail p == notInRegistryList = Just NotInRegistryList
   | otherwise = Just Unreadable
 
 {- | The row of the rule ledger (docs/golem-pdf/x4-ledger/) a finding is
