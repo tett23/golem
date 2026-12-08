@@ -7066,6 +7066,94 @@ rm "$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
 run split_modules "$SM"
 expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR 0497 I3: Golem.Eval.File.B has no source"
 
+# tests of eval_value_core (root ADR 0615): the repository, then a fixture
+# with the seven modules of the value core, four modules outside it,
+# golem-emet (a library and a test suite) and golem-plugin (a
+# library with a directory under a flag)
+: >"$WORK/in"
+run eval_value_core "$HERE/../.."
+expect "root ADR 0615 I1, I2, I3, I4: the repository keeps the value core fenced" 0 ""
+VC=$WORK/value-core
+vc_core="Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.Analysis"
+vc_cabal() { # MODULES: the .cabal of golem-eval with MODULES in its library
+  {
+    printf 'cabal-version: 3.0\nname:          golem-eval\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:\n'
+    for m in $1; do printf '    %s\n' "$m"; done
+    printf '  other-modules:    Golem.Eval.Settings\n  build-depends:    base\n\ntest-suite golem-eval-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n'
+  } >"$VC/modules/golem-eval/golem-eval.cabal"
+}
+vc_module() { # DIR MODULE IMPORTS...: a source of MODULE under DIR
+  vc_dir=$1 vc_m=$2
+  shift 2
+  vc_file=$vc_dir/$(printf '%s' "$vc_m" | tr . /).hs
+  mkdir -p "$(dirname "$vc_file")"
+  {
+    printf 'module %s (x) where\n\n' "$vc_m"
+    for i in "$@"; do printf '%s\n' "$i"; done
+    printf '\nx :: Int\nx = 1\n'
+  } >"$vc_file"
+}
+vc_fixture() {
+  rm -rf "$VC"
+  mkdir -p "$VC/modules/golem-eval" "$VC/modules/golem-emet" "$VC/modules/golem-plugin"
+  vc_cabal "$vc_core Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic"
+  for m in $vc_core; do vc_module "$VC/modules/golem-eval/src" "$m" 'import Data.Text (Text)'; done
+  vc_module "$VC/modules/golem-eval/src" Golem.Eval.Expr 'import Golem.Eval.Value' 'import qualified Golem.Eval.Number as N' 'import Golem.Eval.Builtin qualified as B'
+  for m in Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic Golem.Eval.Settings; do
+    vc_module "$VC/modules/golem-eval/src" "$m" 'import Golem.Eval.Expr'
+  done
+  printf 'cabal-version: 3.0\nname:          golem-emet\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:  Golem.Emet\n  build-depends:    golem-eval\n\ntest-suite golem-emet-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n' >"$VC/modules/golem-emet/golem-emet.cabal"
+  vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.Expr (evalExpr)' 'import qualified Golem.Eval.Functions'
+  vc_module "$VC/modules/golem-emet/test" Main 'import Golem.Eval.Analysis'
+  printf 'cabal-version: 3.0\nname:          golem-plugin\n\nflag wasm\n  default: False\n\nlibrary\n  hs-source-dirs:   src\n  exposed-modules:  Golem.Plugin\n                    Golem.Plugin.Lock\n  build-depends:    golem-eval\n  if flag(wasm)\n    hs-source-dirs: wasm\n    other-modules:  Golem.Plugin.Wasm\n  else\n    cpp-options:    -DNO_WASM\n\ntest-suite golem-plugin-test\n  hs-source-dirs: test\n  main-is:        Main.hs\n' >"$VC/modules/golem-plugin/golem-plugin.cabal"
+  vc_module "$VC/modules/golem-plugin/src" Golem.Plugin 'import Golem.Eval.Value (Value (..))'
+  vc_module "$VC/modules/golem-plugin/src" Golem.Plugin.Lock
+  vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm 'import Golem.Eval.Number'
+}
+vc_fixture
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I2, I3, I4: a fixture whose value core is fenced" 0 ""
+vc_fixture
+vc_module "$VC/modules/golem-emet/src" Golem.Emet
+vc_module "$VC/modules/golem-plugin/src" Golem.Plugin
+vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: golem-emet and golem-plugin import no Golem.Eval module" 0 ""
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Value 'import Golem.Eval.File.Context (Ctx)'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I4: Golem.Eval.Value imports Golem.Eval.File.Context" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Value.hs imports Golem.Eval.File.Context"
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Expr 'import Golem.Eval.Value' 'import qualified Golem.Eval.Settings as S'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I4: Golem.Eval.Expr imports qualified Golem.Eval.Settings" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Expr.hs imports Golem.Eval.Settings"
+vc_fixture
+vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.File.Block qualified'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: golem-emet imports Golem.Eval.File.Block qualified after the name" 1 "root ADR 0615 I3: modules/golem-emet/src/Golem/Emet.hs imports Golem.Eval.File.Block"
+vc_fixture
+vc_module "$VC/modules/golem-plugin/wasm" Golem.Plugin.Wasm 'import Golem.Eval.PdfStatic'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: a source directory of golem-plugin under a flag imports Golem.Eval.PdfStatic" 1 "root ADR 0615 I3: modules/golem-plugin/wasm/Golem/Plugin/Wasm.hs imports Golem.Eval.PdfStatic"
+vc_fixture
+vc_cabal "Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.File.Context Golem.Eval.File.Block Golem.Eval.PdfStatic"
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I4: Golem.Eval.Analysis is only taken out of the .cabal" 1 "root ADR 0615 I1: Golem.Eval.Analysis is not in golem-eval.cabal"
+vc_fixture
+rm "$VC/modules/golem-eval/src/Golem/Eval/Analysis.hs"
+run eval_value_core "$VC"
+expect "root ADR 0615 I1, I4: only the source of Golem.Eval.Analysis is removed" 1 "root ADR 0615 I1: Golem.Eval.Analysis has no source"
+vc_fixture
+vc_module "$VC/modules/golem-eval/src" Golem.Eval.Value 'import Golem.Eval.File.Context (Ctx)'
+vc_module "$VC/modules/golem-emet/src" Golem.Emet 'import Golem.Eval.File.Block qualified'
+run eval_value_core "$VC"
+expect "root ADR 0615 I2, I3, I4: one finding of I2 and one of I3" 1 "root ADR 0615 I2: modules/golem-eval/src/Golem/Eval/Value.hs imports Golem.Eval.File.Context
+root ADR 0615 I3: modules/golem-emet/src/Golem/Emet.hs imports Golem.Eval.File.Block"
+vc_fixture
+vc_module "$VC/modules/golem-emet/test" Main 'import Golem.Eval.File.Context'
+run eval_value_core "$VC"
+expect "root ADR 0615 I3, I4: a test of golem-emet imports Golem.Eval.File.Context" 0 ""
+
 # ---------------------------------------------------------------- root ADR 0521
 # golem-cli-test and golem-driver-pdf-test run their whole tree one test at
 # a time, under the watchdog, as golem-emet-test does (root ADR 0207)
