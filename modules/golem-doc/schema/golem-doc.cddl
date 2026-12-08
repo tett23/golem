@@ -10,6 +10,8 @@ document = [abi-version: 9, file: uint64, blocks: [* block]]
 style-ref = tstr / [name: tstr, keys: [+ [key: tstr, value: [0 / 1, tstr]]]]
 
 span = [file: uint64, start: uint64, end: uint64]
+origins = [* segment]                               ; the counts add up to the characters of the text (root ADR 0609)
+segment = [kind: (0..2), count: uint64, span]        ; 0: written as it is, each character to its own bytes; 1: a token, one character to the whole span; 2: a node, each character to the whole span
 
 ; the integers of the IR are 64-bit signed integers; bignums are never
 ; written (golem-doc ADR 0006)
@@ -73,7 +75,7 @@ ruby-options = [side: 0..1, overhang-side: 0..3, size: ruby-size / null, align: 
 ruby-size = [0, int64] / [1, rational]
 
 inline-no-ruby =
-    [0, span, tstr]                                ; text
+    [0, span, tstr, ? origins]                     ; text, with the table of the origins of its characters (root ADR 0609)
   / [5, span, shape: tstr / null, inlines]         ; kenten
   / [6, span, swatch: tstr, inlines]               ; color
   / [7, span, style: tstr, inlines]                ; character style

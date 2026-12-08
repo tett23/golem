@@ -803,7 +803,7 @@ checkFunction cx0 sig eqs = do
       | not (null (tsDiags st)) -> Left (reverse (tsDiags st) <> notices)
       | otherwise ->
           let line = lineOf (cxSource cx) (locStart (sigLoc sig))
-           in Right (notices, ((cxPath cx, sigName sig), GFun (CFun (sigName sig) (cxPath cx) line n ceqs binds)), locals)
+           in Right (notices, ((cxPath cx, sigName sig), GFun (CFun (sigName sig) (cxPath cx) line (sigLoc sig) n ceqs binds)), locals)
   where
     {- the types kept, after the constraints are solved: a binding of where
     has its final type wherever it is bound or named -}
@@ -1018,7 +1018,7 @@ infer cx locals = \case
     (args, res) <- conType ci
     pure $ case (ciTypeKey ci, ciName ci) of
       ("Bool", b) -> (tBool, CLit (LValue (VBool (b == "True"))))
-      _ -> (foldr (`TF` pureRow) res args, CConV (runtimeConKey ci) (length args))
+      _ -> (foldr (`TF` pureRow) res args, CConV (runtimeConKey ci) (length args) (nodeAt ci l))
   EList _ es -> do
     el <- fresh
     cs <- mapM (\e -> check cx locals e el) es
@@ -1045,12 +1045,13 @@ infer cx locals = \case
           (tb, cb) <- infer cx locals b
           r <- arithmetic (exprLoc e) "div" ADivInt ta tb
           pure (r, CApp (exprLoc e) cf [ca, cb])
-        (CConV name _, _)
+        (CConV name n made, _)
           | ECon loc nameRef <- unparen f -> do
               constructor <- resolveCon cx loc nameRef
               let argCheck = if hasCompatibleFields constructor then checkCompatible cx locals name else check cx locals
               (out, checked) <- applyArgsWith cx argCheck (exprLoc e) ft args
-              pure (out, CApp (exprLoc e) cf checked)
+              -- a node of the IR is made at the whole application (root ADR 0609)
+              pure (out, CApp (exprLoc e) (CConV name n (exprLoc e <$ made)) checked)
         (CGlobal _ (path, name), _)
           | (path, name) `elem` compatibleStyleFunctions -> do
               (out, checked) <- applyArgsWith cx (checkCompatible cx locals name) (exprLoc e) ft args
@@ -1114,7 +1115,7 @@ infer cx locals = \case
       Just (_, _, e)
         | hasCompatibleFields ci -> checkCompatible cx locals f e t
         | otherwise -> check cx locals e t
-    pure (res, if null cs then CConV (runtimeConKey ci) 0 else CApp l (CConV (runtimeConKey ci) (length cs)) cs)
+    pure (res, if null cs then CConV (runtimeConKey ci) 0 (nodeAt ci l) else CApp l (CConV (runtimeConKey ci) (length cs) (nodeAt ci l)) cs)
   where
     arithmetic l what op ta tb = do
       emit (KPred l what IsNum ta)
@@ -1287,6 +1288,15 @@ mergeBinds cx l = foldM' Map.empty
 tupleCon :: Int -> Text
 tupleCon n = "(,)" <> T.replicate (n - 2) ","
 
+{- | The place of an expression that makes a node of the IR, a value of
+@Inline@ or @Block@, which the evaluator puts on the node as its
+construction position (root ADR 0609); Nothing for any other value.
+-}
+nodeAt :: ConInfo -> Loc -> Maybe Loc
+nodeAt ci l
+  | ciTypeKey ci `elem` [inlineTypeKey, blockTypeKey] = Just l
+  | otherwise = Nothing
+
 conKey :: ConInfo -> Text
 conKey ci = ciTypeKey ci <> "\t" <> ciName ci
 
@@ -1437,7 +1447,7 @@ checkWhereBlock cx bs = do
           emit (KEq (eqNameLoc q) (arrowsWith as row r) target)
           pure (as, row, r)
       ceqs <- checkEquations cx {cxUser = name, cxFun = name, cxAmbient = bodyRow} locals argTys resTy run
-      pure (name, CBind name arity ceqs (lineAt cx (eqNameLoc q)))
+      pure (name, CBind name arity ceqs (lineAt cx (eqNameLoc q)) (eqNameLoc q))
   solveNow cx False
   pending <- gets (ssPending . tsSolve)
   held <- Set.fromList . concatMap metasOf <$> mapM zonkM (concatMap constraintTypes pending)

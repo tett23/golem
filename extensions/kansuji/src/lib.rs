@@ -273,11 +273,11 @@ pub fn number_text(c: &CommandRequest) -> Response {
     let out = if !vertical {
         match render_horizontal(num, den, form) {
             Inline2::Number(n) => Inline::Number { span: c.span, value: n.into(), style: None },
-            Inline2::Text(t) => Inline::Text { span: c.span, text: t },
+            Inline2::Text(t) => Inline::Text { span: c.span, text: t, origins: None },
         }
     } else {
         match rendered {
-            Rendered::Text(t) => Inline::Text { span: c.span, text: t },
+            Rendered::Text(t) => Inline::Text { span: c.span, text: t, origins: None },
             Rendered::Tcy(n) => Inline::Tcy { span: c.span, content: golem_plugin_sdk::TcyContent::Number(n.into()) },
         }
     };

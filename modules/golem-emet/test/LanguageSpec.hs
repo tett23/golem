@@ -378,7 +378,7 @@ evalTests =
       testCase "a binding that needs itself is E04102" $ do
         d <- call "f :: Nat\nf = a\n  where {\n    a :: Nat\n    a = a + 1\n  }\n" "f" [] >>= failure
         diagCode d @?= DiagnosticCode "E04102"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "where の束縛が評価の途中で自分自身の値を求めました: a → a（f、main.emet:1）",
       testCase "two bindings that need each other are E04102" $ do
         d <- call "f :: Nat\nf = a\n  where {\n    a :: Nat\n    a = b + 1\n    b :: Nat\n    b = a + 1\n  }\n" "f" [] >>= failure
@@ -447,7 +447,7 @@ tailTests =
         small @?= int (9000 * 9001 `div` 2)
         d <- call src "sum" [nat 20000] >>= failure
         diagCode d @?= DiagnosticCode "E04101"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "末尾でない呼び出しの深さが上限（10000）を超えました: sum（main.emet:1）"
     ]
 
@@ -534,7 +534,7 @@ limitTests =
         a @?= b
         d <- failure a
         diagCode d @?= DiagnosticCode "E04100"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "関数の評価の手数が上限（" <> T.pack (show stepLimit) <> " 手）を超えました: spin（main.emet:1）",
       testCase "doubling a string is E04100 before the memory runs out" $ do
         d <- call "grow :: String -> String\ngrow s = grow (s ++ s)\n" "grow" [str "ab"] >>= failure
@@ -619,13 +619,13 @@ sizeTests =
         (range, ranged) <- stepsOf takeSrc "f" [int (2 ^ (64 :: Int))]
         fmap diagCode (either Just (const Nothing) range) @?= Just (DiagnosticCode "E04100")
         ranged @?= stepLimit + 1,
-      testCase "S6: E04100 of a size is at the call, with the name and the line of the function, the same twice" $ do
+      testCase "S6: E04100 of a size is in the .emet with the call as related (root ADR 0609), with the name and the line of the function, the same twice" $ do
         a <- call takeSrc "f" [int (2 ^ (64 :: Int))]
         b <- call takeSrc "f" [int (2 ^ (64 :: Int))]
         a @?= b
         d <- failure a
         diagCode d @?= DiagnosticCode "E04100"
-        diagSpan d @?= callSpan
+        (spanFile (diagSpan d), diagRelated d) @?= (FileId 100, [(callSpan, "呼び出しの元")])
         diagMessage d @?= "関数の評価の手数が上限（" <> T.pack (show stepLimit) <> " 手）を超えました: f（main.emet:1）",
       testCase "S6: the limit of a filter is that of a command and 10000 steps a byte, up to the largest Int64" $ do
         filterFuel 0 @?= stepLimit

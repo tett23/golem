@@ -70,6 +70,7 @@ import Foreign.C.String (CString, peekCString, withCString)
 import Foreign.C.Types
 import Golem.Doc.Cbor
 import Golem.Doc.IR hiding (abiVersion)
+import Golem.Doc.Made (documentTexts, placelessAt, settleMade, unborrowed)
 import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, pathErrors, validateCommandBlocks, validateDocument)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Syntax
@@ -219,6 +220,10 @@ data PluginError
   | Trapped Text
   | InstantiateFailed Text
   | BadOutput Text
+  | {- | errors of the IR of the output of a filter, each at the position of
+    its node, settled as for the nodes a filter makes (root ADR 0609)
+    -}
+    InvalidNodes [(SrcSpan, Text)]
   | {- | a float without a finite value in a deferred expression, with the
     value: NaN, Infinity or -Infinity (G06100, docs/adr ADR 0101)
     -}
@@ -237,6 +242,7 @@ describePluginError = \case
   Trapped m -> "プラグインの実行が失敗しました（メモリの上限を超えた場合を含む）: " <> m
   InstantiateFailed m -> "プラグインを起動できません: " <> m
   BadOutput m -> "プラグインの出力が不正です: " <> m
+  InvalidNodes es -> "プラグインの出力が不正です: " <> T.intercalate "、" (map snd es)
   NonFiniteFloat v -> "遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
   UnknownContext ns -> "Golem が渡せない文脈を求めています: " <> T.intercalate "、" ns <> "（渡せる文脈: " <> T.intercalate "、" contextNames <> "）"
 
@@ -623,35 +629,61 @@ blockKind (Block _ lbl _ body)
     refuse k = Left (BadOutput ("ブロックコマンドが返せないブロックです: " <> k))
 
 -- | A filter of the plugin over one file's document.
-applyFilter :: Plugin -> Text -> Document -> Either PluginError (Document, [Diagnostic])
-applyFilter plugin name doc = fst (applyFilterFuel plugin name doc)
+{- | A filter of the plugin over the document, given the place that made
+the nodes the plugin makes (root ADR 0609): the value @plugin@ of the
+item of [[filters]]. A node of the request with a borrowed position goes
+as one without a position of the source, at the top of the file; a node
+of the answer without a position of the source is made at that place, and
+takes its range as Golem.Doc.Made settles it.
+-}
+applyFilter :: Plugin -> Text -> SrcSpan -> Document -> Either PluginError (Document, [Diagnostic])
+applyFilter plugin name made doc = fst (applyFilterFuel plugin name made doc)
 
 {- | 'applyFilter', and the fuel the call used (docs/adr/0124). The limit
 is 'filterFuel' of the CBOR of the document.
 -}
-applyFilterFuel :: Plugin -> Text -> Document -> (Either PluginError (Document, [Diagnostic]), Word64)
-applyFilterFuel plugin name doc =
-  let docBytes = toStrictByteString (encodeTerm (documentTerm doc))
+applyFilterFuel :: Plugin -> Text -> SrcSpan -> Document -> (Either PluginError (Document, [Diagnostic]), Word64)
+applyFilterFuel plugin name made doc0 =
+  let doc = unborrowed doc0
+      docBytes = toStrictByteString (encodeTerm (documentTerm doc))
       fuel = filterFuel (plFuel plugin) (BS.length docBytes)
       (out, used) = invokeRawFuel fuel plugin (filterRequestOf plugin name docBytes)
-   in (out >>= filtered plugin doc, used)
+   in (out >>= filtered plugin made doc, used)
 
 -- | The answer of a filter over the document: checked as below.
-filtered :: Plugin -> Document -> ByteString -> Either PluginError (Document, [Diagnostic])
-filtered plugin doc out = do
+filtered :: Plugin -> SrcSpan -> Document -> ByteString -> Either PluginError (Document, [Diagnostic])
+filtered plugin made doc out = do
   (outT, diags) <- response out
   doc' <- decoded (termDocumentE outT)
+  let top = mkSpan (docFile doc) 0 0
+      texts = documentTexts doc
+      -- what came in, the top of the file for a node the plugin made, and the ranges the tables of the origins give (root ADR 0609)
+      allowed = Set.insert top (Set.fromList (documentSpans doc))
+      fits sp = sp `Set.member` allowed || any (`derivable` sp) texts
   -- the items that came in with the document pass as they are (golem-doc ADR 0007)
   checkItems plugin (documentItems doc) (documentItems doc')
-  checkOutput (Set.fromList (documentSpans doc)) (documentDeferred doc) (documentSpans doc') (documentDeferred doc')
+  checkOutputBy fits (documentDeferred doc) (documentSpans doc' <> [segSpan g | (s, _) <- documentTexts doc', Just gs <- [spanOrigins s], g <- gs]) (documentDeferred doc')
   -- a filter has no call: the top of the file stands for what no node holds, such as its data (docs/adr/0108)
-  checkDiagnosticSpans (Set.insert (mkSpan (docFile doc) 0 0) (Set.fromList (documentSpans doc))) diags
+  checkDiagnosticsBy fits diags
+  let settled = settleMade (placelessAt made doc')
   -- the invariants of the IR, such as forced breaks only at the top (docs/adr ADR 0017);
   -- the spans were checked above, so every file is taken to be large enough
   -- a path in the number form is one of the document that came in, once (root ADR 0525)
-  case validateDocument (const (Just maxBound)) (documentDeferred doc) doc' <> pathErrors (pathNumbers (docBlocks doc)) (docBlocks doc') of
-    [] -> Right (doc', diags)
-    errs -> Left (BadOutput (T.intercalate "、" errs))
+  -- each error at the position of its node (root ADR 0609)
+  case validateDocument (const (Just maxBound)) (documentDeferred doc) settled <> map (top,) (pathErrors (pathNumbers (docBlocks doc)) (docBlocks settled)) of
+    [] -> Right (settled, diags)
+    errs -> Left (InvalidNodes errs)
+
+{- | Whether a range is one the table of the origins of a text gives
+(root ADR 0609): what @Inline.spanOf@ gives for some characters of it.
+-}
+derivable :: (SrcSpan, Text) -> SrcSpan -> Bool
+derivable (sp, t) target =
+  spanFile sp == spanFile target
+    && spanContains sp target
+    && any (\a -> any (\b -> originSpan sp t a b == Just target) [a .. n]) [0 .. n]
+  where
+    n = T.length t
 
 response :: ByteString -> Either PluginError (Term, [Diagnostic])
 response bytes = do
@@ -673,16 +705,22 @@ response bytes = do
 (docs/adr/0108).
 -}
 checkDiagnosticSpans :: Set.Set SrcSpan -> [Diagnostic] -> Either PluginError ()
-checkDiagnosticSpans allowed ds
-  | any ((`Set.notMember` allowed) . diagSpan) ds = Left (BadOutput "診断が要求にないソース位置を指しています")
+checkDiagnosticSpans allowed = checkDiagnosticsBy (`Set.member` allowed)
+
+checkDiagnosticsBy :: (SrcSpan -> Bool) -> [Diagnostic] -> Either PluginError ()
+checkDiagnosticsBy fits ds
+  | any (not . fits . diagSpan) ds = Left (BadOutput "診断が要求にないソース位置を指しています")
   | otherwise = Right ()
 
 {- | The output may only carry source positions and deferred expressions
 that came in with the request (ADR 0001).
 -}
 checkOutput :: Set.Set SrcSpan -> [DeferredExpr] -> [SrcSpan] -> [DeferredExpr] -> Either PluginError ()
-checkOutput allowedSpans allowedDeferred spans deferred
-  | any (`Set.notMember` allowedSpans) spans = Left (BadOutput "要求にないソース位置を含んでいます")
+checkOutput allowedSpans = checkOutputBy (`Set.member` allowedSpans)
+
+checkOutputBy :: (SrcSpan -> Bool) -> [DeferredExpr] -> [SrcSpan] -> [DeferredExpr] -> Either PluginError ()
+checkOutputBy fits allowedDeferred spans deferred
+  | any (not . fits) spans = Left (BadOutput "要求にないソース位置を含んでいます")
   | any (`notElem` allowedDeferred) deferred = Left (BadOutput "要求にない DeferredExpr を含んでいます")
   | otherwise = Right ()
 

@@ -1563,7 +1563,7 @@ hardBreakTests =
                 ( \src -> do
                     let (bs, es) = run c src
                     assertEqual (show src) ["G02057"] es
-                    validateDocument (const (Just 1000)) [] (Document (FileId 1) [Block (mkSpan (FileId 1) 0 1) Nothing Nothing b | b <- bs]) @?= []
+                    map snd (validateDocument (const (Just 1000)) [] (Document (FileId 1) [Block (mkSpan (FileId 1) 0 1) Nothing Nothing b | b <- bs])) @?= []
                 )
                 ["\\\na\n", "a\\\n\\\nb\n", "a\\\n%% c %%\nb\n"]
           )

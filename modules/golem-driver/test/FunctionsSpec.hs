@@ -49,7 +49,7 @@ required :: FilePath -> IO RequiredFiles
 required tmp =
   loadProjectWith (diskFiles tmp) Map.empty tmp >>= \case
     Left f -> assertFailure (show (pfDiagnostics f)) >> fail "unreachable"
-    Right p -> loadRequiredFiles (diskFiles tmp) Map.empty (projectManifestFile p) (projectManifest p)
+    Right p -> loadRequiredFiles (diskFiles tmp) Map.empty (projectManifestFile p) (projectManifestText p) (projectManifest p)
 
 -- | The functions of these .emet, with the requirements checked against the manifest.
 functionsOf :: FilePath -> [FilePath] -> IO LoadedFunctions

@@ -194,6 +194,17 @@ nameTests =
         codes "pub inline \"a\" f :: Inlines\nf = []\n\npub block \"a\" g :: Blocks\ng = []\n" @?= []
     ]
 
+-- | A result without the hidden fields of the positions of its nodes (root ADR 0609).
+unplaced :: Result -> Result
+unplaced = \case
+  RCon c xs -> RCon c [unplaced x | x <- xs, not (hidden x)]
+  RList xs -> RList (map unplaced xs)
+  RTuple xs -> RTuple (map unplaced xs)
+  r -> r
+  where
+    hidden (RCon c _) = "$" `T.isPrefixOf` c
+    hidden _ = False
+
 resultTests :: TestTree
 resultTests =
   testGroup
@@ -214,14 +225,14 @@ resultTests =
         let literal = "pub block f :: Blocks\nf = Block.styled (:memo) (Inline.color (:ink) (Inline.style (:em) (Inline.text \"Text\")))\n"
             legacy = "pub block f :: Blocks\nf = [Block.Paragraph (Just \"memo\") (Inline.color \"ink\" (Inline.style \"em\" (Inline.text \"Text\")))]\n"
             expected = RList [RCon "Paragraph" [RCon "Just" [RPrim (VSymbol "memo")], RList [RCon "Color" [RPrim (VSymbol "ink"), RList [RCon "CharStyle" [RPrim (VSymbol "em"), RList [RCon "Text" [str "Text"]]]]]]]]
-        call literal "f" [] >>= (@?= Right expected)
-        call legacy "f" [] >>= (@?= Right expected),
+        call literal "f" [] >>= (@?= Right expected) . fmap unplaced
+        call legacy "f" [] >>= (@?= Right expected) . fmap unplaced,
       testCase "root ADR 0583 I1, I3: Emet kenten has a closed shape type" $ do
         let typed = "pub inline f :: Inlines\nf = [Inline.Kenten (Just Inline.OpenSesame) (Inline.text \"Text\")]\n"
             legacy = "pub inline f :: Inlines\nf = [Inline.Kenten (Just \"open-sesame\") (Inline.text \"Text\")]\n"
             expected = RList [RCon "Kenten" [RCon "Just" [RCon "OpenSesame" []], RList [RCon "Text" [str "Text"]]]]
-        call typed "f" [] >>= (@?= Right expected)
-        call legacy "f" [] >>= (@?= Right expected)
+        call typed "f" [] >>= (@?= Right expected) . fmap unplaced
+        call legacy "f" [] >>= (@?= Right expected) . fmap unplaced
     ]
 
 argumentTests :: TestTree

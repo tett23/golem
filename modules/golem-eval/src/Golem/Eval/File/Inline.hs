@@ -422,7 +422,8 @@ evalInlines :: EvalContext -> Bool -> [A.Located A.Inline] -> M [Inline]
 evalInlines ctx inHeading is = mergeText . concat <$> mapM (evalInline ctx inHeading) (A.plainEscapes is)
 
 mergeText :: [Inline] -> [Inline]
-mergeText (Text a x : Text b y : rest) = mergeText (Text (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (x <> y) : rest)
+-- the table of the origins of the text joined is those of the two in a row (root ADR 0609)
+mergeText (Text a x : Text b y : rest) = mergeText (Text (joinOrigins (a, x) (b, y) (mkSpan (spanFile a) (spanStart a) (spanEnd b))) (x <> y) : rest)
 mergeText (x : rest) = x : mergeText rest
 mergeText [] = []
 
@@ -445,9 +446,10 @@ substitute en le@(A.Located sp e) = case e of
 
 evalInline :: EvalContext -> Bool -> A.Located A.Inline -> M [Inline]
 evalInline ctx inHeading (A.Located sp i) = case i of
-  A.Text t -> pure [Text sp t]
+  -- a text written as it is maps each character to its own bytes (root ADR 0609)
+  A.Text t -> pure [Text (verbatimOrigins sp t) t]
   -- evalInlines has made it text already; this is for safety (golem-parser ADR 0010)
-  A.Escaped c -> pure [Text sp (T.singleton c)]
+  A.Escaped c -> pure [Text (tokenOrigins sp) (T.singleton c)]
   A.SoftBreak -> pure []
   -- the hard breaks of a paragraph are split off before; this one is in a prose slot
   A.HardBreak -> err "G02056" sp "強制改行は段落の中にだけ書けます。コマンドの中では使えません" >> pure []

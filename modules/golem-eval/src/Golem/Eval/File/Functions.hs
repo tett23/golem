@@ -55,18 +55,26 @@ outputChecked ctx sp is bs = do
 -- | The errors of the names of inlines and blocks, each name once.
 nameErrors :: EvalContext -> [Inline] -> [Block] -> [(Text, Text)]
 nameErrors ctx is bs =
+  let uses = nameUses ctx is bs
+   in concat [Set.toList (Set.fromList [(c', m) | (_, c', m) <- uses, c' == c]) | c <- ["G02018", "G02017", "G02047", "G02039", "G02021"]]
+
+{- | The errors of the names of inlines and blocks, one for each node that
+uses a name, at the node (root ADR 0609), by code, in the order of the
+document.
+-}
+nameUses :: EvalContext -> [Inline] -> [Block] -> [(SrcSpan, Text, Text)]
+nameUses ctx is bs =
   let inl = universeInlines (is <> concatMap blockInlines (universeBlocks bs))
-      once xs = Set.toList (Set.fromList xs)
-   in [("G02018", "定義されていない文字スタイルです: " <> x) | x <- once [x | CharStyle _ x _ <- inl], not (Set.member x (ctxCharStyles ctx))]
-        <> [("G02017", "style.toml にないスウォッチです: " <> x) | x <- once [x | Color _ x _ <- inl], not (Set.member x (ctxSwatches ctx))]
-        <> [("G02047", "定義されていない段落スタイルです: " <> x) | x <- once (concatMap paraStyleOf (universeBlocks bs)), not (Map.member x (ctxParaStyles ctx))]
-        <> [("G02039", "未知の圏点の形です: " <> x) | x <- once [x | Kenten _ (Just x) _ <- inl], x `notElem` kentenShapes]
-        <> [("G02021", "書誌データにないキーです: " <> x) | x <- once [citKey i | Cite _ items <- inl, i <- items], not (Set.member x (ctxCiteKeys ctx))]
+   in [(sp, "G02018", "定義されていない文字スタイルです: " <> x) | CharStyle sp x _ <- inl, not (Set.member x (ctxCharStyles ctx))]
+        <> [(sp, "G02017", "style.toml にないスウォッチです: " <> x) | Color sp x _ <- inl, not (Set.member x (ctxSwatches ctx))]
+        <> [(sp, "G02047", "定義されていない段落スタイルです: " <> x) | (sp, x) <- concatMap paraStyleOf (universeBlocks bs), not (Map.member x (ctxParaStyles ctx))]
+        <> [(sp, "G02039", "未知の圏点の形です: " <> x) | Kenten sp (Just x) _ <- inl, x `notElem` kentenShapes]
+        <> [(sp, "G02021", "書誌データにないキーです: " <> x) | Cite sp items <- inl, x <- map citKey items, not (Set.member x (ctxCiteKeys ctx))]
   where
     -- the paragraph style of a paragraph and of the cells of a table (docs/adr/0262)
-    paraStyleOf (Block _ _ _ body) = case body of
-      Paragraph (Just x) _ -> [styleRefName x]
-      TableBlock Table {tableStyle = Just x} -> [styleRefName x]
+    paraStyleOf (Block sp _ _ body) = case body of
+      Paragraph (Just x) _ -> [(sp, styleRefName x)]
+      TableBlock Table {tableStyle = Just x} -> [(sp, styleRefName x)]
       _ -> []
     universeBlocks = concatMap (\b -> b : universeBlocks (innerBlocks b))
     innerBlocks (Block _ _ _ body) = case body of
@@ -109,13 +117,14 @@ nameErrors ctx is bs =
       _ -> Nothing
 
 {- | The errors of the names of a document after the filters of .emet
-(docs/adr/0162), at the top of the file: the filters of a plugin check
-the paragraph styles alone ('unknownParaStyles').
+(docs/adr/0162), one for each node that uses a name, at the node (root
+ADR 0609): the filters of a plugin check the paragraph styles alone
+('unknownParaStyles').
 -}
 functionFilterNames :: EvalContext -> Document -> [Diagnostic]
 functionFilterNames ctx d
   | Set.member (ctxPath ctx) (ftFilterFiles (ctxFunctions ctx)) =
-      [diagnostic c Error (mkSpan (ctxFile ctx) 0 0) m | (c, m) <- nameErrors ctx [] (docBlocks d), c /= "G02047"]
+      [diagnostic c Error sp m | (sp, c, m) <- nameUses ctx [] (docBlocks d), c /= "G02047"]
   | otherwise = []
 
 -- | 'fillKenten' over a document a filter of a .emet applies to (docs/adr/0162).

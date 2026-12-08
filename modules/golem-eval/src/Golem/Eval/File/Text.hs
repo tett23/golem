@@ -278,7 +278,7 @@ isHardBreak _ = False
 
 mergeLocated :: [A.Located A.Inline] -> [A.Located A.Inline]
 mergeLocated (A.Located a (A.Text x) : A.Located b (A.Text y) : rest) =
-  mergeLocated (A.Located (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (A.Text (x <> y)) : rest)
+  mergeLocated (A.Located (joinTexts (a, x) (b, y)) (A.Text (x <> y)) : rest)
 mergeLocated (x : rest) = x : mergeLocated rest
 mergeLocated [] = []
 

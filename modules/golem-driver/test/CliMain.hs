@@ -21,6 +21,7 @@ import NewPlanSpec (newPlanTests)
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import SecuritySpec
+import SourcePositionSpec (sourcePositionTests)
 import Test.Tasty
 import UnwritableNumbersSpec (unwritableNumbersTests)
 import VarsSpec (varsTests)
@@ -51,6 +52,7 @@ tests =
         evalDiagnosticTests,
         functionsTests,
         callsTests,
+        sourcePositionTests,
         sugarFiltersTests,
         pathDrawingTests,
         varsTests,

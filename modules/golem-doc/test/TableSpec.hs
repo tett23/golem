@@ -78,7 +78,7 @@ tests =
         decodeDocument (doc (TList [TInt 4])) @?= Left "スキーマに合いません: 列の幅"
         decodeDocument (doc (TList [TInt 2, TInt (-1)])) @?= Left "スキーマに合いません: 自然数",
       testCase "the invariants of a table each give one violation" $ do
-        let errs t = validateDocument size [] (docOf t)
+        let errs t = map snd (validateDocument size [] (docOf t))
         errs full @?= []
         errs full {tableWidths = [ColumnAuto]} @?= ["表の列の幅の数が列の数と違います"]
         errs full {tableWidths = []} @?= []

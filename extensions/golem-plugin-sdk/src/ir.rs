@@ -22,6 +22,43 @@ pub struct Span {
     pub end: u64,
 }
 
+/// The kind of a segment of the origins of a text (root ADR 0609).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SegmentKind {
+    /// 0: the characters are written verbatim; each maps to its own UTF-8
+    /// bytes inside the span of the segment.
+    OneToOne,
+    /// 1: one character made from one token (an escape such as `\#`); it
+    /// maps to the whole span.
+    Token,
+    /// 2: characters with no token of their own; each maps to the whole span.
+    Node,
+}
+
+/// `segment = [kind, count, span]`: `count` characters of a text and the
+/// source they map to (root ADR 0609).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Segment {
+    pub kind: SegmentKind,
+    pub count: u64,
+    pub span: Span,
+}
+
+/// `origins = [* segment]`: the table from the characters of a text to the
+/// source (root ADR 0609). The counts of the segments add up to the number
+/// of characters of the text.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct Origins(pub Vec<Segment>);
+
+/// Why [`Inline::span_of`] has no span (root ADR 0609).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpanOfError {
+    /// the start is after the end
+    StartAfterEnd { start: usize, end: usize },
+    /// the end is past the number of characters of the text
+    EndPastText { end: usize, len: usize },
+}
+
 /// What a ruby holds (root ADR 0511): its base, its reading, the reading
 /// on the other side when it has one, and its overrides, kept as the host
 /// wrote them.
@@ -141,8 +178,9 @@ pub enum RefKind {
 /// An inline of the IR, with its tag in the CDDL.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Inline {
-    /// 0
-    Text { span: Span, text: String },
+    /// 0: a text, with the origins of its characters when the host gave
+    /// them (root ADR 0609); `None` maps every character to `span`.
+    Text { span: Span, text: String, origins: Option<Origins> },
     /// 4; its base holds no ruby (root ADR 0511)
     Ruby { span: Span, ruby: RubyAnnotation },
     /// 5
@@ -187,7 +225,68 @@ pub enum Inline {
     Lang { span: Span, lang: String, body: Vec<Inline> },
 }
 
+/// The spans the characters of a text map to, one per character.
+fn char_spans(span: Span, text: &str, origins: &Option<Origins>) -> Vec<Span> {
+    match origins {
+        None => text.chars().map(|_| span).collect(),
+        Some(Origins(segments)) => {
+            let mut chars = text.chars();
+            segments
+                .iter()
+                .flat_map(|g| {
+                    let mut at = g.span.start;
+                    (0..g.count)
+                        .map(|_| {
+                            let n = chars.next().map_or(0, |c| c.len_utf8() as u64);
+                            match g.kind {
+                                SegmentKind::OneToOne => {
+                                    let s = Span { start: at, end: at + n, ..g.span };
+                                    at += n;
+                                    s
+                                }
+                                SegmentKind::Token | SegmentKind::Node => g.span,
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        }
+    }
+}
+
 impl Inline {
+    /// The span the characters `s..e` of a text map to, as Emet's
+    /// `Inline.spanOf` (root ADR 0609): from the smallest start to the
+    /// largest end of the spans of those characters. When `s == e` it is a
+    /// zero-length span at the start of character `s`, at the end of the
+    /// last character when `s` is the length, or at the start of the span
+    /// of the text when the text is empty. An inline that is not a text
+    /// gives its span.
+    pub fn span_of(&self, s: usize, e: usize) -> Result<Span, SpanOfError> {
+        let Inline::Text { span, text, origins } = self else {
+            return Ok(self.span());
+        };
+        let spans = char_spans(*span, text, origins);
+        let n = spans.len();
+        if s > e {
+            return Err(SpanOfError::StartAfterEnd { start: s, end: e });
+        }
+        if e > n {
+            return Err(SpanOfError::EndPastText { end: e, len: n });
+        }
+        let point = |file: u64, at: u64| Span { file, start: at, end: at };
+        Ok(if s < e {
+            let xs = &spans[s..e];
+            Span { file: xs[0].file, start: xs.iter().map(|x| x.start).min().unwrap_or(0), end: xs.iter().map(|x| x.end).max().unwrap_or(0) }
+        } else if s < n {
+            point(spans[s].file, spans[s].start)
+        } else if n > 0 {
+            point(spans[n - 1].file, spans[n - 1].end)
+        } else {
+            point(span.file, span.start)
+        })
+    }
+
     pub fn span(&self) -> Span {
         match self {
             Inline::Text { span, .. }
@@ -405,6 +504,15 @@ pub fn span_value(s: Span) -> Value {
     Value::Array(vec![int(s.file), int(s.start), int(s.end)])
 }
 
+pub fn origins_value(o: &Origins) -> Value {
+    let kind = |k: SegmentKind| match k {
+        SegmentKind::OneToOne => 0u8,
+        SegmentKind::Token => 1,
+        SegmentKind::Node => 2,
+    };
+    Value::Array(o.0.iter().map(|g| Value::Array(vec![int(kind(g.kind)), int(g.count), span_value(g.span)])).collect())
+}
+
 pub fn inlines_value(xs: &[Inline]) -> Value {
     Value::Array(xs.iter().map(inline_value).collect())
 }
@@ -416,7 +524,7 @@ pub fn inline_value(x: &Inline) -> Value {
         Value::Array(v)
     };
     match x {
-        Inline::Text { span, text: s } => t(0, span, vec![text(s)]),
+        Inline::Text { span, text: s, origins } => t(0, span, std::iter::once(text(s)).chain(origins.as_ref().map(origins_value)).collect()),
         Inline::Ruby { span, ruby } => t(4, span, vec![inlines_value(&ruby.base), text(&ruby.reading), opt_text(&ruby.other_reading), ruby.options.clone()]),
         Inline::Kenten { span, shape, body } => t(5, span, vec![opt_text(shape), inlines_value(body)]),
         Inline::Color { span, swatch, body } => t(6, span, vec![text(swatch), inlines_value(body)]),
@@ -700,6 +808,43 @@ pub fn span_of(v: &Value) -> R<Span> {
     }
 }
 
+/// The origins of `text`, checked against it (root ADR 0609).
+pub fn origins_of(v: &Value, text: &str) -> R<Origins> {
+    let bad = || DecodeError::Shape("origins");
+    let segments = arr(v)?
+        .iter()
+        .map(|g| match arr(g)? {
+            [k, c, sp] => {
+                let kind = match u64_of(k)? {
+                    0 => SegmentKind::OneToOne,
+                    1 => SegmentKind::Token,
+                    2 => SegmentKind::Node,
+                    _ => return Err(bad()),
+                };
+                Ok(Segment { kind, count: u64_of(c)?, span: span_of(sp)? })
+            }
+            _ => Err(bad()),
+        })
+        .collect::<R<Vec<_>>>()?;
+    let mut chars = text.chars();
+    for g in &segments {
+        if g.count == 0 || (g.kind == SegmentKind::Token && g.count != 1) || g.span.start > g.span.end {
+            return Err(bad());
+        }
+        let mut bytes = 0u64;
+        for _ in 0..g.count {
+            bytes += chars.next().ok_or_else(bad)?.len_utf8() as u64;
+        }
+        if g.kind == SegmentKind::OneToOne && g.span.end - g.span.start != bytes {
+            return Err(bad());
+        }
+    }
+    match chars.next() {
+        Some(_) => Err(bad()),
+        None => Ok(Origins(segments)),
+    }
+}
+
 pub fn inlines_of(v: &Value) -> R<Vec<Inline>> {
     arr(v)?.iter().map(inline_of).collect()
 }
@@ -713,7 +858,12 @@ pub fn inline_of(v: &Value) -> R<Inline> {
     let rest = &xs[2..];
     let bad = || DecodeError::Shape("inline");
     Ok(match (tag, rest) {
-        (0, [s]) => Inline::Text { span, text: text_of(s)? },
+        (0, [s]) => Inline::Text { span, text: text_of(s)?, origins: None },
+        (0, [s, o]) => {
+            let text = text_of(s)?;
+            let origins = origins_of(o, &text)?;
+            Inline::Text { span, text, origins: Some(origins) }
+        }
         (4, [b, r, o, options]) => Inline::Ruby {
             span,
             ruby: RubyAnnotation { base: inlines_of(b)?, reading: text_of(r)?, other_reading: opt(o, text_of)?, options: options.clone() },
@@ -932,14 +1082,14 @@ mod tests {
     #[test]
     fn inline_roundtrip() {
         let xs = vec![
-            Inline::Text { span: sp(0, 3), text: "漢字".into() },
+            Inline::Text { span: sp(0, 3), text: "漢字".into(), origins: None },
             Inline::Warichu { span: sp(0, 3), text: "割注".into() },
             Inline::Upright { span: sp(0, 3), text: "AB".into() },
-            Inline::Ruby { span: sp(0, 3), ruby: RubyAnnotation::new(vec![Inline::Text { span: sp(0, 3), text: "漢".into() }], "かん".into()) },
+            Inline::Ruby { span: sp(0, 3), ruby: RubyAnnotation::new(vec![Inline::Text { span: sp(0, 3), text: "漢".into(), origins: None }], "かん".into()) },
             Inline::Ruby {
                 span: sp(0, 3),
                 ruby: RubyAnnotation {
-                    base: vec![Inline::Text { span: sp(0, 3), text: "東".into() }],
+                    base: vec![Inline::Text { span: sp(0, 3), text: "東".into(), origins: None }],
                     reading: "とう".into(),
                     other_reading: Some("Tō".into()),
                     options: Value::Array(vec![Value::Int(1), Value::Int(0), Value::Null, Value::Text("start".into()), Value::Array(vec![]), Value::Array(vec![])]),
@@ -950,7 +1100,7 @@ mod tests {
             Inline::Deferred { span: sp(1, 2), expr: Value::Array(vec![Value::Int(0), span_value(sp(1, 2)), Value::Int(3)]) },
             Inline::ChannelItem { span: sp(1, 2), channel: "glossary".into(), key: Some("k".into()), reading: None, body: vec![] },
             Inline::LineBreak { span: sp(4, 4) },
-            Inline::Link { span: sp(1, 2), uri: "https://example.com/".into(), body: vec![Inline::Text { span: sp(1, 2), text: "例".into() }] },
+            Inline::Link { span: sp(1, 2), uri: "https://example.com/".into(), body: vec![Inline::Text { span: sp(1, 2), text: "例".into(), origins: None }] },
         ];
         let bytes = encode(&inlines_value(&xs));
         assert_eq!(inlines_of(&decode(&bytes).unwrap()).unwrap(), xs);
@@ -1074,8 +1224,8 @@ mod tests {
         let mut year = CiteItem::key("a");
         year.form = CitationForm::Year;
         year.locator = Some(Locator { label: "chapter".into(), value: LocatorValue::Number(3) });
-        year.prefix = vec![Inline::Text { span: sp(0, 1), text: "<see>& ".into() }];
-        year.suffix = vec![Inline::Text { span: sp(0, 1), text: "!".into() }];
+        year.prefix = vec![Inline::Text { span: sp(0, 1), text: "<see>& ".into(), origins: None }];
+        year.suffix = vec![Inline::Text { span: sp(0, 1), text: "!".into(), origins: None }];
         let input = Inline::Cite { span: sp(0, 1), items: vec![CiteItem::key("b"), year] };
         assert_eq!(inline_of(&decode(&encode(&inline_value(&input))).unwrap()).unwrap(), input);
     }
@@ -1146,7 +1296,7 @@ mod tests {
 
     #[test]
     fn map_inlines_visits_list_items() {
-        let para = |s: &str| Block { span: sp(0, 1), label: None, lang: None, body: BlockBody::Paragraph { style: None, inlines: vec![Inline::Text { span: sp(0, 1), text: s.into() }] } };
+        let para = |s: &str| Block { span: sp(0, 1), label: None, lang: None, body: BlockBody::Paragraph { style: None, inlines: vec![Inline::Text { span: sp(0, 1), text: s.into(), origins: None }] } };
         let mut d = Document { file: 1, blocks: vec![para("a"), Block { span: sp(0, 1), label: None, lang: None, body: BlockBody::BulletList(vec![ListItem { number: None, blocks: vec![para("b")] }]) }] };
         let mut seen = Vec::new();
         d.map_inlines(&mut |xs| {
@@ -1158,5 +1308,118 @@ mod tests {
             xs
         });
         assert_eq!(seen, vec!["a", "b"]);
+    }
+
+    fn seg(kind: SegmentKind, count: u64, a: u64, b: u64) -> Segment {
+        Segment { kind, count, span: sp(a, b) }
+    }
+
+    fn origin_text(text: &str, span: Span, segments: Vec<Segment>) -> Inline {
+        Inline::Text { span, text: text.into(), origins: Some(Origins(segments)) }
+    }
+
+    fn wire_text(text: &str, segments: Value) -> Value {
+        Value::Array(vec![int(0u8), span_value(sp(0, 9)), Value::Text(text.into()), segments])
+    }
+
+    fn wire_seg(kind: u64, count: u64, a: u64, b: u64) -> Value {
+        Value::Array(vec![int(kind), int(count), span_value(sp(a, b))])
+    }
+
+    // root ADR 0609 I14: a text decoded with origins and returned unchanged re-encodes the same table.
+    #[test]
+    fn root_adr_0609_i14_text_with_each_segment_kind_roundtrips() {
+        use SegmentKind::*;
+        let x = origin_text("漢#x", sp(0, 9), vec![seg(OneToOne, 1, 0, 3), seg(Token, 1, 3, 5), seg(Node, 1, 5, 9)]);
+        let wire = wire_text("漢#x", Value::Array(vec![wire_seg(0, 1, 0, 3), wire_seg(1, 1, 3, 5), wire_seg(2, 1, 5, 9)]));
+        assert_eq!(inline_value(&x), wire);
+        let bytes = encode(&wire);
+        let back = inline_of(&decode(&bytes).unwrap()).unwrap();
+        assert_eq!(back, x);
+        assert_eq!(encode(&inline_value(&back)), bytes);
+        for k in [OneToOne, Token, Node] {
+            let (n, b) = if k == Token { (1, 2) } else { (2, 2) };
+            let text = if k == Token { "#" } else { "ab" };
+            let y = origin_text(text, sp(0, 2), vec![seg(k, n, 0, b)]);
+            assert_eq!(inline_of(&decode(&encode(&inline_value(&y))).unwrap()).unwrap(), y);
+        }
+    }
+
+    #[test]
+    fn root_adr_0609_text_without_origins_keeps_the_three_element_form() {
+        let x = Inline::Text { span: sp(0, 1), text: "a".into(), origins: None };
+        let wire = Value::Array(vec![int(0u8), span_value(sp(0, 1)), Value::Text("a".into())]);
+        assert_eq!(inline_value(&x), wire);
+        assert_eq!(inline_of(&wire).unwrap(), x);
+    }
+
+    #[test]
+    fn root_adr_0609_empty_origins_of_an_empty_text_decode() {
+        let wire = wire_text("", Value::Array(vec![]));
+        assert_eq!(inline_of(&wire).unwrap(), origin_text("", sp(0, 9), vec![]));
+    }
+
+    #[test]
+    fn root_adr_0609_malformed_origins_are_rejected() {
+        let cases = [
+            ("bad kind", "ab", vec![wire_seg(3, 2, 0, 2)]),
+            ("count 0", "ab", vec![wire_seg(0, 0, 0, 0), wire_seg(0, 2, 0, 2)]),
+            ("token of two characters", "ab", vec![wire_seg(1, 2, 0, 2)]),
+            ("sum short", "abc", vec![wire_seg(0, 2, 0, 2)]),
+            ("sum long", "a", vec![wire_seg(0, 1, 0, 1), wire_seg(2, 1, 1, 2)]),
+            ("one-to-one byte length", "漢", vec![wire_seg(0, 1, 0, 1)]),
+            ("start after end", "a", vec![wire_seg(2, 1, 3, 2)]),
+            ("origins of an empty text", "", vec![wire_seg(2, 1, 0, 1)]),
+        ];
+        for (name, text, segs) in cases {
+            assert!(inline_of(&wire_text(text, Value::Array(segs))).is_err(), "{name}");
+        }
+        assert!(inline_of(&wire_text("a", Value::Array(vec![Value::Array(vec![int(0u8), int(1u8)])]))).is_err(), "segment of two elements");
+        assert!(inline_of(&wire_text("a", Value::Null)).is_err(), "origins not an array");
+    }
+
+    // root ADR 0609 I18: span_of on the boundary inputs of 「Emet の位置の値」.
+    #[test]
+    fn root_adr_0609_i18_span_of_boundaries() {
+        use SegmentKind::*;
+        let point = |a: u64| sp(a, a);
+        let empty = Inline::Text { span: sp(7, 7), text: String::new(), origins: None };
+        assert_eq!(empty.span_of(0, 0), Ok(point(7)));
+        assert_eq!(empty.span_of(0, 1), Err(SpanOfError::EndPastText { end: 1, len: 0 }));
+        let five = origin_text("abcde", sp(10, 15), vec![seg(OneToOne, 5, 10, 15)]);
+        assert_eq!(five.span_of(2, 2), Ok(point(12)));
+        assert_eq!(five.span_of(5, 5), Ok(point(15)));
+        assert_eq!(five.span_of(0, 1), Ok(sp(10, 11)));
+        assert_eq!(five.span_of(0, 5), Ok(sp(10, 15)));
+        assert_eq!(five.span_of(0, 6), Err(SpanOfError::EndPastText { end: 6, len: 5 }));
+        assert_eq!(five.span_of(3, 2), Err(SpanOfError::StartAfterEnd { start: 3, end: 2 }));
+        // without origins every character maps to the span of the text
+        let plain = Inline::Text { span: sp(10, 15), text: "abcde".into(), origins: None };
+        assert_eq!(plain.span_of(2, 2), Ok(point(10)));
+        assert_eq!(plain.span_of(5, 5), Ok(point(15)));
+        assert_eq!(plain.span_of(1, 2), Ok(sp(10, 15)));
+        // UTF-8: each character of a one-to-one segment maps to its own bytes
+        let kanji = origin_text("漢字", sp(0, 6), vec![seg(OneToOne, 2, 0, 6)]);
+        assert_eq!(kanji.span_of(1, 2), Ok(sp(3, 6)));
+        assert_eq!(kanji.span_of(1, 1), Ok(point(3)));
+    }
+
+    #[test]
+    fn root_adr_0609_i18_span_of_escape_token_and_node_segments() {
+        use SegmentKind::*;
+        // `a\#b`: the `#` maps to the whole escape
+        let escaped = origin_text("a#b", sp(0, 4), vec![seg(OneToOne, 1, 0, 1), seg(Token, 1, 1, 3), seg(OneToOne, 1, 3, 4)]);
+        assert_eq!(escaped.span_of(1, 2), Ok(sp(1, 3)));
+        assert_eq!(escaped.span_of(1, 1), Ok(sp(1, 1)));
+        assert_eq!(escaped.span_of(2, 2), Ok(sp(3, 3)));
+        assert_eq!(escaped.span_of(0, 3), Ok(sp(0, 4)));
+        // a node segment: both characters map to the span of the node
+        let node = origin_text("xyz", sp(0, 20), vec![seg(OneToOne, 1, 0, 1), seg(Node, 2, 5, 20)]);
+        assert_eq!(node.span_of(1, 3), Ok(sp(5, 20)));
+        assert_eq!(node.span_of(2, 3), Ok(sp(5, 20)));
+        assert_eq!(node.span_of(0, 2), Ok(sp(0, 20)));
+        assert_eq!(node.span_of(3, 3), Ok(sp(20, 20)));
+        // an inline that is not a text gives its span
+        assert_eq!(Inline::LineBreak { span: sp(4, 5) }.span_of(0, 0), Ok(sp(4, 5)));
     }
 }

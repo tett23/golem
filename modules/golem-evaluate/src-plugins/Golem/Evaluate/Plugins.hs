@@ -58,11 +58,12 @@ data Pending
 name: over the document of a .gm by its path, Nothing for one the
 functions do not have (Golem.Evaluate reports it).
 -}
-type FunctionFilter = FilePath -> Text -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
+type FunctionFilter = FilePath -> Text -> Maybe SrcSpan -> FilePath -> Document -> Maybe (Either [Diagnostic] (Document, [Diagnostic]))
 
 {- | The filters of [[filters]] over the document of a file, in their order,
 those of plugins and of .emet alike (docs/adr/0162). A filter of a
-plugin that fails points at the top of the file (golem-plugin ADR 0003).
+plugin that fails points at the value plugin of its item of [[filters]],
+an error of a node of its output at that node (root ADR 0609).
 -}
 filtersOver :: (Text -> Maybe Plugin) -> FunctionFilter -> Manifest -> FilePath -> Document -> Either [Diagnostic] (Document, [Diagnostic])
 filtersOver lookupPlugin functionFilter manifest path doc0 =
@@ -73,11 +74,14 @@ filtersOver lookupPlugin functionFilter manifest path doc0 =
           | path `notElem` fdFiles f -> Right (doc, ws)
           | otherwise -> case fdSource f of
               FilterPlugin pname
-                | Just p <- lookupPlugin pname -> case applyFilter p (fdFilter f) doc of
-                    Left pe -> Left [diagnostic (pluginErrorCode pe) Error (mkSpan (docFile doc0) 0 0) (qualified pname (fdFilter f) pe)]
+                -- the failure at the value plugin of the item, which also made the nodes the plugin makes (root ADR 0609)
+                | Just p <- lookupPlugin pname,
+                  made <- fromMaybe (mkSpan (docFile doc0) 0 0) (fdPluginSpan f) -> case applyFilter p (fdFilter f) made doc of
+                    Left (InvalidNodes es) -> Left [diagnostic (pluginErrorCode (InvalidNodes [])) Error at (qualified pname (fdFilter f) (InvalidNodes [e])) | e@(at, _) <- es]
+                    Left pe -> Left [diagnostic (pluginErrorCode pe) Error made (qualified pname (fdFilter f) pe)]
                     Right (doc', ws') -> Right (doc', ws <> map (ofPlugin pname) ws')
                 | otherwise -> Right (doc, ws)
-              FilterFunction emet -> case functionFilter emet (fdFilter f) path doc of
+              FilterFunction emet -> case functionFilter emet (fdFilter f) (fdFilterSpan f) path doc of
                 Just (Left ds) -> Left ds
                 Just (Right (doc', ws')) -> Right (doc', ws <> ws')
                 Nothing -> Right (doc, ws)
@@ -94,9 +98,9 @@ paths, the context of the book a plugin may ask for (docs/adr/0121), and
 the filters of the .emet (docs/adr/0162), which apply in one order with
 those of the plugins.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context functionFilter manifest
-  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ <- manifestFilters manifest] =
+loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) context functionFilter manifest
+  | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver (const Nothing) functionFilter manifest}) [] Map.empty)
   | otherwise =
       case parseLock lfid lockText of
@@ -116,14 +120,16 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
             dss -> LoadedPlugins (Left (concat dss)) warnings sources
   where
     err code = diagnostic code Error (mkSpan mfid 0 0)
+    -- a value of [plugins.<name>] (root ADR 0609)
+    errAt keys code = diagnostic code Error (manifestValueAt mfid mtext (map ValueKey ("plugins" : keys)))
     loadOne lock (name, decl) = case pdSource decl of
       -- a plugin of the project: not in plugins.lock nor in the cache (docs/adr/0109)
       PluginPath path -> do
         let what = name <> ": " <> T.pack path
         res <- resolveInRoot root path
         case res of
-          Left Missing -> pure (Left [Ready (err "G06104" ("プラグインのファイルがありません: " <> what))])
-          Left e -> pure (Left [Ready (err "G03003" (T.pack (pathErrorMessage e) <> ": " <> what))])
+          Left Missing -> pure (Left [Ready (errAt [name, "path"] "G06104" ("プラグインのファイルがありません: " <> what))])
+          Left e -> pure (Left [Ready (errAt [name, "path"] "G03003" (T.pack (pathErrorMessage e) <> ": " <> what))])
           Right rel -> BS.readFile (root </> rel) >>= loaded name decl
       PluginUrl url -> case Map.lookup name lock of
         Just e | leUrl e == url -> do
@@ -140,7 +146,7 @@ loadPlugins root overlay cacheDir mfid lfid lockText (FileId dataBase) context f
         Left pe@(UnknownContext _) -> pure (Left [Ready (err "G06105" (name <> ": " <> describePluginError pe))])
         Left pe -> pure (Left [Ready (err "G06005" (name <> ": " <> describePluginError pe))])
         Right p ->
-          loadData root overlay err name decl p >>= \case
+          loadData root overlay err (\k -> errAt [name, "data", k]) name decl p >>= \case
             Left ds -> pure (Left (map Ready ds))
             Right files -> do
               let p' = withPluginData (Map.map snd files) (withPluginContext context p)
@@ -265,8 +271,8 @@ project (G03003, G06101), and all of them together at most
 as for @table. Every error of the plugin is reported; the size is
 checked when there is none.
 -}
-loadData :: FilePath -> Map.Map FilePath Text -> (Text -> Text -> Diagnostic) -> Text -> PluginDecl -> Plugin -> IO (Either [Diagnostic] (Map.Map Text (FilePath, ByteString)))
-loadData root overlay err name decl p = do
+loadData :: FilePath -> Map.Map FilePath Text -> (Text -> Text -> Diagnostic) -> (Text -> Text -> Text -> Diagnostic) -> Text -> PluginDecl -> Plugin -> IO (Either [Diagnostic] (Map.Map Text (FilePath, ByteString)))
+loadData root overlay err errAt name decl p = do
   let -- \* takes any well-formed name (docs/adr/0119)
       takes = [if n == "*" then "英小文字で始まる任意の名前" else n | n <- pluginDataNames p]
       unknown =
@@ -292,7 +298,8 @@ loadData root overlay err name decl p = do
       res <- resolveInRoot root path
       case res of
         Left Missing -> pure (Left (err "G06101" ("プラグインのデータのファイルがありません: " <> what)))
-        Left e -> pure (Left (err "G03003" (T.pack (pathErrorMessage e) <> ": " <> what)))
+        -- at the value of the data (root ADR 0609)
+        Left e -> pure (Left (errAt k "G03003" (T.pack (pathErrorMessage e) <> ": " <> what)))
         Right rel -> case Map.lookup rel overlay of
           Just t -> let b = TE.encodeUtf8 t in pure (Right (k, (rel, Left b), toInteger (BS.length b)))
           Nothing -> (\n -> Right (k, (rel, Right (root </> rel)), n)) <$> getFileSize (root </> rel)

@@ -38,7 +38,7 @@ application/epub+zip
 <itemref idref="item5"/>
 </spine>
 </package>
-== OEBPS/nav.xhtml (deflate, time 315532800, 2390 bytes)
+== OEBPS/nav.xhtml (deflate, time 315532800, 2393 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -46,7 +46,7 @@ application/epub+zip
 <body>
 <nav epub:type="toc" id="toc">
 <h1>小さなビルドツール</h1>
-<ol><li><a href="chapters/01.xhtml#h-2-0">第1章　依存関係を読む</a><ol><li><a href="chapters/01.xhtml#h-2-69">1.1　依存のグラフ</a><ol><li><a href="chapters/01.xhtml#h-2-1577">1.1.1　循環する依存</a></li></ol></li><li><a href="chapters/01.xhtml#h-2-2627">1.2　依存を書くファイル</a><ol><li><a href="chapters/01.xhtml#h-2-3422">1.2.1　依存を自動で見つける</a></li><li><a href="chapters/01.xhtml#h-2-4588">1.2.2　読み込みのオプション</a></li></ol></li></ol></li><li><a href="chapters/02.xhtml#h-3-0">第2章　再ビルドを判定する</a><ol><li><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li><li><a href="chapters/02.xhtml#h-3-1325">2.2　指紋で比べる</a><ol><li><a href="chapters/02.xhtml#h-3-1887">2.2.1　二つの方法の比べ方</a></li><li><a href="chapters/02.xhtml#h-3-3059">2.2.2　ハッシュの記録</a></li><li><a href="chapters/02.xhtml#h-3-4165">2.2.3　用語</a></li></ol></li></ol></li><li><a href="chapters/03.xhtml#h-4-0">第3章　同時に動かす</a><ol><li><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li><li><a href="chapters/03.xhtml#h-4-1111">3.2　出力を揃える</a><ol><li><a href="chapters/03.xhtml#h-4-1149">3.2.1　混ざる出力</a></li><li><a href="chapters/03.xhtml#h-4-1846">3.2.2　出力をためる</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-2450">3.3　失敗を扱う</a><ol><li><a href="chapters/03.xhtml#h-4-2470">3.3.1　止めるか続けるか</a></li><li><a href="chapters/03.xhtml#h-4-3225">3.3.2　書きかけのファイル</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-3964">3.4　作ったものを使い回す</a><ol><li><a href="chapters/03.xhtml#h-4-3999">3.4.1　キャッシュ</a></li><li><a href="chapters/03.xhtml#h-4-4693">3.4.2　使い回せる条件</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-5344">3.5　まとめ</a></li><li><a href="chapters/03.xhtml#h-4-5929">参考文献</a></li></ol></li><li><a href="back.xhtml#h-5-10">索引</a></li></ol>
+<ol><li><a href="chapters/01.xhtml#h-2-46">第1章　依存関係を読む</a><ol><li><a href="chapters/01.xhtml#h-2-69">1.1　依存のグラフ</a><ol><li><a href="chapters/01.xhtml#h-2-1577">1.1.1　循環する依存</a></li></ol></li><li><a href="chapters/01.xhtml#h-2-2627">1.2　依存を書くファイル</a><ol><li><a href="chapters/01.xhtml#h-2-3422">1.2.1　依存を自動で見つける</a></li><li><a href="chapters/01.xhtml#h-2-4588">1.2.2　読み込みのオプション</a></li></ol></li></ol></li><li><a href="chapters/02.xhtml#h-3-17">第2章　再ビルドを判定する</a><ol><li><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li><li><a href="chapters/02.xhtml#h-3-1325">2.2　指紋で比べる</a><ol><li><a href="chapters/02.xhtml#h-3-1887">2.2.1　二つの方法の比べ方</a></li><li><a href="chapters/02.xhtml#h-3-3059">2.2.2　ハッシュの記録</a></li><li><a href="chapters/02.xhtml#h-3-4165">2.2.3　用語</a></li></ol></li></ol></li><li><a href="chapters/03.xhtml#h-4-18">第3章　同時に動かす</a><ol><li><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li><li><a href="chapters/03.xhtml#h-4-1111">3.2　出力を揃える</a><ol><li><a href="chapters/03.xhtml#h-4-1149">3.2.1　混ざる出力</a></li><li><a href="chapters/03.xhtml#h-4-1846">3.2.2　出力をためる</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-2450">3.3　失敗を扱う</a><ol><li><a href="chapters/03.xhtml#h-4-2470">3.3.1　止めるか続けるか</a></li><li><a href="chapters/03.xhtml#h-4-3225">3.3.2　書きかけのファイル</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-3964">3.4　作ったものを使い回す</a><ol><li><a href="chapters/03.xhtml#h-4-3999">3.4.1　キャッシュ</a></li><li><a href="chapters/03.xhtml#h-4-4693">3.4.2　使い回せる条件</a></li></ol></li><li><a href="chapters/03.xhtml#h-4-5344">3.5　まとめ</a></li><li><a href="chapters/03.xhtml#h-4-5929">参考文献</a></li></ol></li><li><a href="back.xhtml#h-5-10">索引</a></li></ol>
 </nav>
 </body>
 </html>
@@ -117,7 +117,7 @@ li p, li p[class] { padding-inline-start: 0; text-indent: 0; }
 code { padding-inline: 0.25em; }
 .cs-no-break { white-space: nowrap; }
 [data-break-before="page"] { page-break-before: always; break-before: page; }
-== OEBPS/front.xhtml (deflate, time 315532800, 3242 bytes)
+== OEBPS/front.xhtml (deflate, time 315532800, 3245 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -132,19 +132,19 @@ code { padding-inline: 0.25em; }
 <h1 id="h-1-117" data-break-before="page">目次</h1>
 <nav epub:type="toc" class="toc">
 <ol>
-<li class="toc-1"><a href="chapters/01.xhtml#h-2-0">第1章　<span class="kenten kenten-dot">依存関係を読む</span></a></li>
+<li class="toc-1"><a href="chapters/01.xhtml#h-2-46">第1章　<span class="kenten kenten-dot">依存関係を読む</span></a></li>
 <li class="toc-2"><a href="chapters/01.xhtml#h-2-69">1.1　<ruby>依存<rp>（</rp><rt>いぞん</rt><rp>）</rp></ruby>のグラフ</a></li>
 <li class="toc-3"><a href="chapters/01.xhtml#h-2-1577">1.1.1　循環する依存</a></li>
 <li class="toc-2"><a href="chapters/01.xhtml#h-2-2627">1.2　依存を書くファイル</a></li>
 <li class="toc-3"><a href="chapters/01.xhtml#h-2-3422">1.2.1　依存を自動で見つける</a></li>
 <li class="toc-3"><a href="chapters/01.xhtml#h-2-4588">1.2.2　読み込みのオプション</a></li>
-<li class="toc-1"><a href="chapters/02.xhtml#h-3-0">第2章　<span class="kenten kenten-dot">再ビルドを判定する</span></a></li>
+<li class="toc-1"><a href="chapters/02.xhtml#h-3-17">第2章　<span class="kenten kenten-dot">再ビルドを判定する</span></a></li>
 <li class="toc-2"><a href="chapters/02.xhtml#h-3-46">2.1　時刻で比べる</a></li>
 <li class="toc-2"><a href="chapters/02.xhtml#h-3-1325">2.2　<ruby class="mono">指<rp>（</rp><rt>し</rt><rp>）</rp>紋<rp>（</rp><rt>もん</rt><rp>）</rp></ruby>で比べる</a></li>
 <li class="toc-3"><a href="chapters/02.xhtml#h-3-1887">2.2.1　二つの方法の比べ方</a></li>
 <li class="toc-3"><a href="chapters/02.xhtml#h-3-3059">2.2.2　ハッシュの記録</a></li>
 <li class="toc-3"><a href="chapters/02.xhtml#h-3-4165">2.2.3　用語</a></li>
-<li class="toc-1"><a href="chapters/03.xhtml#h-4-0">第3章　<span class="kenten kenten-dot">同時に動かす</span></a></li>
+<li class="toc-1"><a href="chapters/03.xhtml#h-4-18">第3章　<span class="kenten kenten-dot">同時に動かす</span></a></li>
 <li class="toc-2"><a href="chapters/03.xhtml#h-4-38">3.1　動かす順</a></li>
 <li class="toc-2"><a href="chapters/03.xhtml#h-4-1111">3.2　出力を<ruby class="mono">揃<rp>（</rp><rt>そろ</rt><rp>）</rp></ruby>える</a></li>
 <li class="toc-3"><a href="chapters/03.xhtml#h-4-1149">3.2.1　<span class="kenten kenten-dot">混ざる</span>出力</a></li>
@@ -162,7 +162,7 @@ code { padding-inline: 0.25em; }
 </nav>
 </body>
 </html>
-== OEBPS/chapters/01.xhtml (deflate, time 315532800, 9547 bytes)
+== OEBPS/chapters/01.xhtml (deflate, time 315532800, 9548 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -172,7 +172,7 @@ code { padding-inline: 0.25em; }
 <link rel="stylesheet" type="text/css" href="../style.css"/>
 </head>
 <body>
-<h1 id="h-2-0"><span class="number">第1章</span>　<span class="kenten kenten-dot">依存関係を読む</span></h1>
+<h1 id="h-2-46"><span class="number">第1章</span>　<span class="kenten kenten-dot">依存関係を読む</span></h1>
 <h2 id="h-2-69"><span class="number">1.1</span>　<ruby>依存<rp>（</rp><rt>いぞん</rt><rp>）</rp></ruby>のグラフ</h2>
 <p>ビルドツール<span id="i-2-128"></span>の仕事は、<span class="kenten kenten-dot">変わったものだけを作り直す</span>ことである。そのためには、どのファイルがどのファイルから作られるかを知っていなければならない。この関係を<ruby class="mono">依<rp>（</rp><rt>い</rt><rp>）</rp>存<rp>（</rp><rt>ぞん</rt><rp>）</rp>関<rp>（</rp><rt>かん</rt><rp>）</rp>係<rp>（</rp><rt>けい</rt><rp>）</rp></ruby><span id="i-2-473"></span>と呼び、矢印でつないだ図にしたものをグラフと呼ぶ。図<a href="#fig-graph">1-1</a>は、四つのファイルの依存関係を表している。</p>
 <figure id="fig-graph">
@@ -216,7 +216,7 @@ app app.o util.o</code></pre>
 </section>
 </body>
 </html>
-== OEBPS/chapters/02.xhtml (deflate, time 315532800, 8124 bytes)
+== OEBPS/chapters/02.xhtml (deflate, time 315532800, 8125 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -226,7 +226,7 @@ app app.o util.o</code></pre>
 <link rel="stylesheet" type="text/css" href="../style.css"/>
 </head>
 <body>
-<h1 id="h-3-0"><span class="number">第2章</span>　<span class="kenten kenten-dot">再ビルドを判定する</span></h1>
+<h1 id="h-3-17"><span class="number">第2章</span>　<span class="kenten kenten-dot">再ビルドを判定する</span></h1>
 <h2 id="h-3-46"><span class="number">2.1</span>　時刻で比べる</h2>
 <p>一番簡単な判定は、ファイルの更新の時刻を比べることである<span id="i-3-153"></span>。ターゲットより新しいファイルが一つでもあれば、ターゲットを作り直す。make はこの方法を使っている。リスト<a href="#listing-build">2-1</a>は、この判定をシェルスクリプトで書いたものである。</p>
 <figure class="listing" id="listing-build"><figcaption><span class="para">リスト2.1　時刻で判定するビルドスクリプト</span></figcaption><pre><code>set -eu
@@ -305,7 +305,7 @@ done &lt;deps.txt</code></pre></figure>
 <p>Internationalization and characterization of buildsystem interoperability requirements are discussed in the literature under names like reproducibility and incrementality. Unquestionably, well-understood, straightforward implementations outperform overcomplicated counterparts.</p>
 </body>
 </html>
-== OEBPS/chapters/03.xhtml (deflate, time 315532800, 10011 bytes)
+== OEBPS/chapters/03.xhtml (deflate, time 315532800, 10012 bytes)
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ja" xml:lang="ja">
@@ -315,7 +315,7 @@ done &lt;deps.txt</code></pre></figure>
 <link rel="stylesheet" type="text/css" href="../style.css"/>
 </head>
 <body>
-<h1 id="h-4-0"><span class="number">第3章</span>　<span class="kenten kenten-dot">同時に動かす</span></h1>
+<h1 id="h-4-18"><span class="number">第3章</span>　<span class="kenten kenten-dot">同時に動かす</span></h1>
 <h2 id="h-4-38"><span class="number">3.1</span>　動かす順</h2>
 <p>依存関係のグラフで、互いに依存しないターゲットは、同時に作ってよい<span id="i-4-154"></span>。同時に動かす数を増やせば、多くのコアを持つマシンでビルドが速くなる。手順は次のとおりである。</p>
 <ol>

@@ -645,7 +645,7 @@ buildCore approval inMemory opts0 = do
                 let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
                     checkFonts = bookHasInline isInlineFontControl book,
                 checkHide || checkFit || checkFonts -> do
-                  (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest project)
+                  (_, _, bib) <- loadBibliography (optFiles opts) project
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book bib
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
                   inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
@@ -1249,7 +1249,7 @@ writeTargetsChecked :: Maybe FontApproval -> Bool -> BuildOptions -> Evaluated -
 writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targets = do
   let root = maybe (optRoot opts) approvalStage approval
       ft = projectFiles (evProject e)
-  (_, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
+  (_, _, bib) <- loadBibliography (optFiles opts) (evProject e)
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       eFor t = e {evStyle = styleFor t}
@@ -1807,7 +1807,7 @@ manuscriptLines opts = do
           failure ds = Left (sources, ds)
       case evBook e of
         Just book | not (hasErrors (evDiagnostics e)) -> do
-          (ds, _, bib) <- loadBibliography (optFiles opts) (projectManifest (evProject e))
+          (ds, _, bib) <- loadBibliography (optFiles opts) (evProject e)
           if hasErrors ds
             then pure (failure ds)
             else do

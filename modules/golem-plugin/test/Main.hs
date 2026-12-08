@@ -138,7 +138,7 @@ manualTests =
     "the wat example of the developer manual (docs/adr ADR 0235)"
     [ testCase "I1 the example loads and its filter same returns the document of the identity.wat test unchanged" $ do
         p <- load =<< compile =<< manualWat
-        fmap fst (applyFilter p "same" codeBlockDoc) @?= Right codeBlockDoc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) codeBlockDoc) @?= Right codeBlockDoc,
       -- the length of the CBOR of golem_describe one byte short: the
       -- test reads the example of the manual only if this copy fails
       testCase "I1 the example with the length of the CBOR of golem_describe changed by one byte is rejected" $ do
@@ -217,48 +217,48 @@ tests =
         loadPlugin w >>= (@?= Left (AbiMismatch 8)) . void,
       testCase "a code block survives a filter unchanged (golem-driver ADR 0023)" $ do
         p <- load =<< compile =<< wat "identity.wat"
-        fmap fst (applyFilter p "same" codeBlockDoc) @?= Right codeBlockDoc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) codeBlockDoc) @?= Right codeBlockDoc,
       testCase "root ADR 0398 A3: a named separator survives a plugin filter unchanged" $ do
         p <- load =<< compile =<< wat "identity.wat"
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Separator "scene")]
-        fmap fst (applyFilter p "same" doc) @?= Right doc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) doc) @?= Right doc,
       testCase "root ADR 0398 A3: a plugin may remove a separator" $ do
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Separator "scene")]
             empty = Document (FileId 1) []
         p <- load =<< fixed abi (responseWith (documentTerm empty))
-        fmap fst (applyFilter p "upper" doc) @?= Right empty,
+        fmap fst (applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc) @?= Right empty,
       testCase "root ADR 0398 A3: a language on a separator returned by a plugin is rejected" $ do
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Separator "scene")]
             invalid = Document (FileId 1) [Block callSpan Nothing (Just "en") (Separator "scene")]
         p <- load =<< fixed abi (responseWith (documentTerm invalid))
-        case applyFilter p "upper" doc of
+        case applyFilter p "upper" (mkSpan (FileId 0) 0 0) doc of
           Left (BadOutput _) -> pure ()
           other -> assertFailure (show other),
       testCase "a paragraph with aki survives a filter unchanged (docs/adr ADR 0019)" $ do
         p <- load =<< compile =<< wat "identity.wat"
         let doc = Document (FileId 1) [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a", Aki callSpan (AkiZw (1 / 5)), Aki callSpan (AkiAbs 65536)])]
-        fmap fst (applyFilter p "same" doc) @?= Right doc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) doc) @?= Right doc,
       testCase "a document with forced breaks survives a filter unchanged (docs/adr ADR 0017)" $ do
         p <- load =<< compile =<< wat "identity.wat"
         let blk k = Block callSpan Nothing Nothing (ForcedBreak k)
             doc = Document (FileId 1) ([blk k | k <- [minBound .. maxBound]] <> [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])])
-        fmap fst (applyFilter p "same" doc) @?= Right doc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) doc) @?= Right doc,
       testCase "a document with page controls survives a filter unchanged (docs/adr ADR 0030)" $ do
         p <- load =<< compile =<< wat "identity.wat"
         let doc = Document (FileId 1) ([Block callSpan Nothing Nothing (PageControl c) | c <- [NoBreak, NeedLines 3, AdjustLines (-1)]] <> [Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])])
-        fmap fst (applyFilter p "same" doc) @?= Right doc,
+        fmap fst (applyFilter p "same" (mkSpan (FileId 0) 0 0) doc) @?= Right doc,
       testCase "a filter that puts a page control below the top gives bad output (docs/adr ADR 0030)" $ do
         let para = Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])
             nested = Document (FileId 1) [Block callSpan Nothing Nothing (BulletList [ListItem Nothing [Block callSpan Nothing Nothing (PageControl NoBreak)]])]
         p <- load =<< fixed abi (responseWith (documentTerm nested))
-        case applyFilter p "upper" (Document (FileId 1) [para]) of
+        case applyFilter p "upper" (mkSpan (FileId 0) 0 0) (Document (FileId 1) [para]) of
           Left (BadOutput _) -> pure ()
           other -> assertFailure (show other),
       testCase "a filter that puts a forced break below the top gives bad output (docs/adr ADR 0017)" $ do
         let para = Block callSpan Nothing Nothing (Paragraph Nothing [Text callSpan "a"])
             nested = Document (FileId 1) [Block callSpan Nothing Nothing (BulletList [ListItem Nothing [Block callSpan Nothing Nothing (ForcedBreak BreakPage)]])]
         p <- load =<< fixed abi (responseWith (documentTerm nested))
-        case applyFilter p "upper" (Document (FileId 1) [para]) of
+        case applyFilter p "upper" (mkSpan (FileId 0) 0 0) (Document (FileId 1) [para]) of
           Left (BadOutput _) -> pure ()
           other -> assertFailure (show other),
       testCase "an endless loop runs out of fuel, at the same place every time" $ do

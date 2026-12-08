@@ -31,6 +31,10 @@ module Golem.Project.Manifest
     ProjectVar (..),
     parseManifest,
     manifestValueSpan,
+    chapterSites,
+    ValuePath (..),
+    manifestPathSpan,
+    manifestValueAt,
     manifestChoiceValues,
     chapterFiles,
     applyEdits,
@@ -337,7 +341,9 @@ data FilterDecl = FilterDecl
     fdFilter :: !Text,
     fdFiles :: ![FilePath],
     fdPluginSpan :: !(Maybe SrcSpan),
-    fdFilterSpan :: !(Maybe SrcSpan)
+    fdFilterSpan :: !(Maybe SrcSpan),
+    -- | where the value function of the item starts (root ADR 0609)
+    fdFunctionSpan :: !(Maybe SrcSpan)
   }
   deriving stock (Eq, Show)
 
@@ -488,6 +494,23 @@ numberingSites fid src (MkTable top) = case Map.lookup "chapters" top of
       Table' _ (MkTable kvs) -> NumberingSite (at (valueAnn v)) (valued <$> lookupValue "style" kvs) (valued <$> lookupValue "start" kvs)
       _ -> NumberingSite (at (valueAnn v)) Nothing Nothing
     valued x = (at (valueAnn x), x)
+
+{- | Where the path of each chapter file is written (root ADR 0609), in
+the order of 'chapterFiles': the start of the string of an entry, or of
+the value file of an entry of a table; the top of manifest.toml when the
+TOML does not read.
+-}
+chapterSites :: FileId -> Text -> [SrcSpan]
+chapterSites fid src = case parseToml src of
+  Right (MkTable top) | Just (_, List' _ xs) <- Map.lookup "chapters" top -> concatMap entry xs
+  _ -> []
+  where
+    at = positionSpan fid src . Just . valueAnn
+    entry = \case
+      v@Text' {} -> [at v]
+      List' _ xs -> concatMap entry xs
+      v@(Table' _ (MkTable kvs)) -> [maybe (at v) (at . snd) (Map.lookup "file" kvs)]
+      _ -> []
 
 {- | G03121 at a style of page-numbering that is no name of a notation, and
 G03122 at a start of 0 (docs/adr/0260), in the order of the chapters.
@@ -847,7 +870,7 @@ instance FromValue FilterDecl where
       (Nothing, Just x) -> pure (FilterFunction (T.unpack x))
       (Just _, Just _) -> failAt (valueAnn v) "フィルタには plugin と function のどちらか一方だけを書きます"
       (Nothing, Nothing) -> failAt (valueAnn v) "フィルタには plugin か function のどちらかを書きます"
-    pure (FilterDecl src f (map T.unpack fs) Nothing Nothing)
+    pure (FilterDecl src f (map T.unpack fs) Nothing Nothing Nothing)
 
 {- | Parses TOML and matches it against a schema. Unknown keys (warnings
 in toml-parser) are errors: a misspelt key must not be silently ignored.
@@ -1052,7 +1075,7 @@ parseManifest fid src = do
     Right _ | not (null varsDiags) -> Left varsDiags
     Right m -> Right m
   let filterSites = maybe [] (filterValueSpans fid src) raw
-      filters = zipWith (\f (pluginSpan, filterSpan) -> f {fdPluginSpan = pluginSpan, fdFilterSpan = filterSpan}) (manifestFilters m0) (filterSites <> repeat (Nothing, Nothing))
+      filters = zipWith (\f (pluginSpan, filterSpan, functionSpan) -> f {fdPluginSpan = pluginSpan, fdFilterSpan = filterSpan, fdFunctionSpan = functionSpan}) (manifestFilters m0) (filterSites <> repeat (Nothing, Nothing, Nothing))
       m = m0 {manifestChapters = withNumberingSpans sites (manifestChapters m0), manifestFilters = filters}
       t = manifestTargets m
       tag = mdLanguage (manifestMetadata m)
@@ -1063,13 +1086,13 @@ parseManifest fid src = do
     then Right m
     else Left [diagnostic "G03001" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
 
-filterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan)]
+filterValueSpans :: FileId -> Text -> Table' Position -> [(Maybe SrcSpan, Maybe SrcSpan, Maybe SrcSpan)]
 filterValueSpans fid src (MkTable top) = case Map.lookup "filters" top of
   Just (_, List' _ values) -> map spans values
   _ -> []
   where
-    spans (Table' _ (MkTable fields)) = (value "plugin" fields, value "filter" fields)
-    spans _ = (Nothing, Nothing)
+    spans (Table' _ (MkTable fields)) = (value "plugin" fields, value "filter" fields, value "function" fields)
+    spans _ = (Nothing, Nothing, Nothing)
     value key fields = positionSpan fid src . Just . valueAnn . snd <$> Map.lookup key fields
 
 {- | The span of a value of manifest.toml by the keys of its tables and its
@@ -1078,16 +1101,33 @@ the schema messages are (docs/adr ADR 0183). Nothing when the key is not
 there or the TOML does not read.
 -}
 manifestValueSpan :: FileId -> Text -> [Text] -> Maybe SrcSpan
-manifestValueSpan fid src keys = case parseToml src of
+manifestValueSpan fid src = manifestPathSpan fid src . map ValueKey
+
+-- | A step of the way to a value of manifest.toml: a key of a table, or an element of an array from 0 (root ADR 0609).
+data ValuePath = ValueKey !Text | ValueIndex !Int
+  deriving stock (Eq, Show)
+
+{- | 'manifestValueSpan' by keys and elements of arrays, such as
+@[ValueKey "chapters", ValueIndex 1]@ (root ADR 0609).
+-}
+manifestPathSpan :: FileId -> Text -> [ValuePath] -> Maybe SrcSpan
+manifestPathSpan fid src keys = case parseToml src of
   Left _ -> Nothing
-  Right tab -> positionSpan fid src . Just <$> go tab keys
+  Right (MkTable top) -> case keys of
+    ValueKey k : rest -> positionSpan fid src . Just . valueAnn <$> (snd <$> Map.lookup k top >>= (`go` rest))
+    _ -> Nothing
   where
-    go (MkTable kvs) = \case
-      [k] -> valueAnn . snd <$> Map.lookup k kvs
-      k : rest -> case snd <$> Map.lookup k kvs of
-        Just (Table' _ t) -> go t rest
-        _ -> Nothing
-      [] -> Nothing
+    go v = \case
+      [] -> Just v
+      ValueKey k : rest | Table' _ (MkTable kvs) <- v -> snd <$> Map.lookup k kvs >>= (`go` rest)
+      ValueIndex i : rest | List' _ xs <- v, i >= 0, x : _ <- drop i xs -> go x rest
+      _ -> Nothing
+
+{- | 'manifestPathSpan', or the top of manifest.toml for a value that is
+not there (root ADR 0609).
+-}
+manifestValueAt :: FileId -> Text -> [ValuePath] -> SrcSpan
+manifestValueAt fid src = fromMaybe (mkSpan fid 0 0) . manifestPathSpan fid src
 
 {- | G03028 at each string of a TOML table with a character that cannot be
 written to the output (docs/adr ADR 0042), in the order of the file: one

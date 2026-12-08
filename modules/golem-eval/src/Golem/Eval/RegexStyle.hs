@@ -235,8 +235,9 @@ piecesOfOne labels p = \case
   Text sp x
     | T.null x -> [(Just [], Text sp x)]
     | otherwise ->
-        [ (Just l, Text sp (T.pack (map snd run)))
-        | run@((l, _) : _) <- groupBy (\a b -> fst a == fst b) [(labelAt labels i, c) | (i, c) <- zip [p ..] (T.unpack x)]
+        -- each piece keeps the part of the table of the origins of its characters (root ADR 0609)
+        [ (Just l, Text (sliceOrigins sp x (i - p) (i - p + length run)) (T.pack (map (snd . snd) run)))
+        | run@((l, (i, _)) : _) <- groupBy (\a b -> fst a == fst b) [(labelAt labels j, (j, c)) | (j, c) <- zip [p ..] (T.unpack x)]
         ]
   Kenten sp k xs -> container (Kenten sp k) xs
   Color sp c xs -> container (Color sp c) xs

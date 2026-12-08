@@ -20,7 +20,8 @@ where
 import Data.ByteString qualified as BS
 import Data.Char (toLower)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (find, nub)
+import Data.Function (on)
+import Data.List (find, nubBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -32,7 +33,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Evaluate.Plugins (maxDataBytes)
 import Golem.Project.Files (Files (..))
-import Golem.Project.Manifest (Manifest (..))
+import Golem.Project.Manifest (Manifest (..), ValuePath (..), manifestValueAt)
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
 import Golem.Syntax
 
@@ -56,17 +57,17 @@ requirementHandlers = fileHandlers . rqTexts
 
 {- | Reads the files of [functions.requires] (the files of the project, the
 texts of the editor by their paths, the FileId of manifest.toml, where
-the errors point): G03003 for a path outside the root, G03004 for two
+the errors point, and its text): G03003 for a path outside the root, G03004 for two
 paths that differ only in case, G03102 for a missing file, E05105 for a
 file over 'maxDataBytes', E05103 for one that is no UTF-8. A BOM at the
-start is skipped and CRLF becomes LF, as for the files of @table.
+start is skipped and CRLF becomes LF, as for the files of @table. Each
+error points at its element of the array (root ADR 0609).
 -}
-loadRequiredFiles :: Files -> Map FilePath Text -> FileId -> Manifest -> IO RequiredFiles
-loadRequiredFiles files overlay mfid manifest = go [] [] Map.empty (nub (fromMaybe [] (manifestRequiredFiles manifest)))
+loadRequiredFiles :: Files -> Map FilePath Text -> FileId -> Text -> Manifest -> IO RequiredFiles
+loadRequiredFiles files overlay mfid mtext manifest = go [] [] Map.empty (nubBy ((==) `on` snd) (zip [0 ..] (fromMaybe [] (manifestRequiredFiles manifest))))
   where
-    err code = diagnostic code Error (mkSpan mfid 0 0)
     go ds _ texts [] = pure (RequiredFiles (reverse ds) texts)
-    go ds seen texts (p : rest) = case normalizeRelative p of
+    go ds seen texts ((i, p) : rest) = let err code = diagnostic code Error (manifestValueAt mfid mtext [ValueKey "functions", ValueKey "requires", ValueKey "file", ValueIndex i]) in case normalizeRelative p of
       Left e -> go (err "G03003" (T.pack (pathErrorMessage e <> ": " <> p)) : ds) seen texts rest
       Right written
         | Just other <- find (\o -> map toLower o == map toLower written && o /= written) seen ->

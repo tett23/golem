@@ -22,7 +22,7 @@ import FunctionsLspSpec (functionsLspTests)
 import Golem.Eval.File.Context (builtinInlineCommands)
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
-import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles)
+import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles, toDiagnostic)
 import Golem.Lsp.Workspace
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Syntax
@@ -562,6 +562,16 @@ tests =
         let offset = BS.length (TE.encodeUtf8 (src <> fst (T.breakOn "[ref-number" ref)))
         [(c, spanStart (diagSpan d)) | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws')), let DiagnosticCode c = diagCode d]
           @?= [("G04005", offset)],
+      testCase "root ADR 0609 I16: each related position of a diagnostic is one relatedInformation, in order" $ do
+        let here = mkSpan (FileId 1) 3 5
+            there = mkSpan (FileId 2) 7 9
+            elsewhere = mkSpan (FileId 3) 0 1
+            locate sp = L.Location (L.Uri (T.pack (show (spanFile sp)))) (L.Range (L.Position 0 (fromIntegral (spanStart sp))) (L.Position 0 (fromIntegral (spanEnd sp))))
+            d = (diagnostic "G02018" Error here "m") {diagRelated = [(there, "一つめ"), (elsewhere, "二つめ")]}
+            L.Diagnostic _ _ _ _ _ _ _ related _ = toDiagnostic Utf8 (mkLineIndex "abcdefghij") locate d
+        fmap (map (\(L.DiagnosticRelatedInformation l m) -> (l, m))) related @?= Just [(locate there, "一つめ"), (locate elsewhere, "二つめ")]
+        let L.Diagnostic _ _ _ _ _ _ _ none _ = toDiagnostic Utf8 (mkLineIndex "abcdefghij") locate (diagnostic "G02018" Error here "m")
+        none @?= Nothing,
       testCase "a notice is published as Information (golem-syntax ADR 0002)" $ do
         lspSeverity Notice @?= L.DiagnosticSeverity_Information
         lspSeverity Warning @?= L.DiagnosticSeverity_Warning

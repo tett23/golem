@@ -12,7 +12,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..), inlineText)
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..))
+import Golem.Doc.Cbor (encodeDocument)
+import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..))
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
@@ -92,6 +93,14 @@ pluginDeclOf name extra = "\n[plugins." <> name <> "]\nurl = \"https://example.c
 -- | A [[filters]] item for chapters/01.gm.
 filterDecl :: BS.ByteString -> BS.ByteString -> BS.ByteString
 filterDecl plugin name = "\n[[filters]]\nplugin = \"" <> plugin <> "\"\nfilter = \"" <> name <> "\"\nfiles = [\"chapters/01.gm\"]\n"
+
+-- | Where the value plugin of the item of [[filters]] of a plugin starts in manifest.toml (root ADR 0609).
+pluginValue :: BuildResult -> FilePath -> BS.ByteString -> IO (Maybe SrcSpan)
+pluginValue r tmp name = do
+  m <- BS.readFile (tmp </> "manifest.toml")
+  let (before, _) = BS.breakSubstring ("plugin = \"" <> name <> "\"\nfilter") m
+      start = BS.length before + BS.length "plugin = "
+  pure ((\fid -> mkSpan fid start start) <$> sourceFileId r "manifest.toml")
 
 -- | The span at the top of a file of the build.
 topOf :: BuildResult -> FilePath -> Maybe SrcSpan
@@ -1297,14 +1306,49 @@ pluginTests =
                 Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/02.gm"
                 assertBool (show d) (spanStart (diagSpan d) > 0)
               ds -> assertFailure (show ds),
-        testCase "G06009: a filter that fails points at the top of the file it was applied to" $
+        testCase "root ADR 0609 I1: G06009 of a filter that fails is at the value plugin of its item of [[filters]]" $
           withPlugins [("loop", "loop-filter.wat")] (pluginDeclOf "loop" "" <> filterDecl "loop" "spin") $ \tmp -> do
             r <- build (defaultOptions tmp)
+            at <- pluginValue r tmp "loop"
             case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
               [d] -> do
                 assertBool (show d) ("loop.spin: " `T.isPrefixOf` diagMessage d)
-                Just (diagSpan d) @?= topOf r "chapters/01.gm"
+                Just (diagSpan d) @?= at
               ds -> assertFailure (show ds),
+        testCase "root ADR 0609 I1: G06009 of a filter that traps is at the value plugin, with the function and the offset" $
+          withPlugins [("crash", "trap-filter.wat")] (pluginDeclOf "crash" "" <> filterDecl "crash" "crash") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            at <- pluginValue r tmp "crash"
+            case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06009"] of
+              [d] -> do
+                assertBool (show d) ("（関数 4 のオフセット " `T.isInfixOf` diagMessage d)
+                Just (diagSpan d) @?= at
+              ds -> assertFailure (show ds),
+        testCase "root ADR 0609 I7, I8: a table with an unknown table style a plugin puts first is G02318 at the block after it, with the value plugin as related" $
+          withSystemTempDirectory "golem-prepend" $ \dir -> do
+            -- a table of one cell, of the table style nostyle, at the top of the file of chapters/01.gm (FileId 1)
+            let cell = [Text (mkSpan (FileId 1) 0 0) "表"]
+                table = Block (mkSpan (FileId 1) 0 0) Nothing Nothing (TableBlock (Table [AlignDefault] [] Nothing False Nothing [] [[cell]] (Just "nostyle")))
+                -- [abi, file, [table]]: the block after the four bytes of the heads
+                block = BS.drop 4 (encodeDocument (Document (FileId 1) [table]))
+                escape = T.pack . concatMap (printf "\\%02x") . BS.unpack
+            src <- TIO.readFile "../golem-plugin/test/plugins/prepend-block.wat"
+            let filled =
+                  T.replace "{{BLOCK_LEN_PLUS_2}}" (T.pack (show (BS.length block + 2)))
+                    . T.replace "{{BLOCK_LEN}}" (T.pack (show (BS.length block)))
+                    . T.replace "{{BLOCK}}" (escape block)
+                    . T.replace "{{ABI}}" "9"
+                    $ src
+            TIO.writeFile (dir </> "prepend.wat") filled
+            withPlugins [("pre", dir </> "prepend.wat")] (pluginDeclOf "pre" "" <> filterDecl "pre" "prepend") $ \tmp -> do
+              r <- build (defaultOptions tmp)
+              at <- pluginValue r tmp "pre"
+              case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G02318"] of
+                [d] -> do
+                  Just (spanFile (diagSpan d)) @?= sourceFileId r "chapters/01.gm"
+                  assertBool (show d) (spanEnd (diagSpan d) > 0)
+                  diagRelated d @?= [(fromMaybe (mkSpan (FileId 0) 0 0) at, madeHereMessage)]
+                ds -> assertFailure (show (brDiagnostics r, ds)),
         -- docs/adr ADR 0101
         testCase "G06100: a command that writes NaN, Infinity or -Infinity in a deferred expression, at the call" $
           mapM_
@@ -1318,14 +1362,15 @@ pluginTests =
                   ds -> assertFailure (show ds)
             )
             nonFinite,
-        testCase "G06100: a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the top of the file" $
+        testCase "root ADR 0609 I1: G06100 of a filter that writes NaN, Infinity or -Infinity in a deferred expression, at the value plugin" $
           mapM_
             ( \(name, v) -> withPlugins [("nf", "nonfinite.wat")] (pluginDeclOf "nf" "" <> filterDecl "nf" (TE.encodeUtf8 name)) $ \tmp -> do
                 r <- build (defaultOptions tmp)
+                at <- pluginValue r tmp "nf"
                 case [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G06100"] of
                   [d] -> do
                     diagMessage d @?= "nf." <> name <> ": 遅延した式に有限でない浮動小数点数（" <> v <> "）があります"
-                    Just (diagSpan d) @?= topOf r "chapters/01.gm"
+                    Just (diagSpan d) @?= at
                   ds -> assertFailure (show ds)
             )
             nonFinite,
@@ -1449,7 +1494,7 @@ pluginTests =
                 cache <- defaultCacheDir
                 lockText <- TIO.readFile (tmp </> "plugins.lock")
                 m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
-                hook <- loadPlugins tmp Map.empty cache (FileId 0) (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
+                hook <- loadPlugins tmp Map.empty cache (FileId 0) "" (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
                 let overrides = map builtinName (Map.keys (phOverrides hook))
                 pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
           keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))

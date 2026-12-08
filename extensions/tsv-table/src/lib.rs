@@ -136,7 +136,7 @@ fn cell(span: Span, t: &str) -> Vec<Inline> {
     if t.is_empty() {
         vec![]
     } else {
-        vec![Inline::Text { span, text: t.into() }]
+        vec![Inline::Text { span, text: t.into(), origins: None }]
     }
 }
 
@@ -304,7 +304,7 @@ mod tests {
         let b = table(&request(vec![named("sales"), Arg::Keyword("align".into(), ArgValue::Str("left,right".into()))], &[("sales", b"a\tb\n1\t\n")])).unwrap();
         assert_eq!(b.span, SPAN);
         assert_eq!(b.label, None);
-        let t = |s: &str| vec![Inline::Text { span: SPAN, text: s.into() }];
+        let t = |s: &str| vec![Inline::Text { span: SPAN, text: s.into(), origins: None }];
         assert_eq!(b.body, BlockBody::Table { alignments: vec![1, 3], widths: vec![], caption: None, nonumber: false, style: None, header: vec![t("a"), t("b")], rows: vec![vec![t("1"), vec![]]] });
     }
 

@@ -666,11 +666,13 @@ silence-info = ["G07047"]
 組み込みの関数と `++` が作る値の長さは、作る前に数える。
 値を作る前に上限を超えることがわかれば、その値を作らずに止める（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
 上限を超えた呼び出しは、出力を何も返さない。
-位置は評価を始めた `.gm` の呼び出しである。
+位置は、上限を超えたときのスタックで位置を持つ最も内側の段の式の `.emet` の範囲で、位置を持つ段が無いときは実行中の関数の宣言の `.emet` の範囲である。
+副の位置には呼び出しの元を一つ置き、文言を「呼び出しの元」とする。
+原稿の中の呼び出しではその呼び出しの原稿の位置、フィルタではそのフィルタを並べた `manifest.toml` の `[[filters]]` の項目の `filter` の値の位置である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `関数の評価の手数が上限（<上限> 手）を超えました: <関数の名前>（<.emet のパス>:<行>）`
 - 段階とモジュール: Emet の評価（golem-emet の `Golem.Emet.Eval`）
-- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)、[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)
+- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)、[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -693,11 +695,13 @@ silence-info = ["G07047"]
 
 `.emet` の末尾でない呼び出しの深さが、上限（10000）を超えた。
 末尾呼び出しは深さを増やさない。
-位置は評価を始めた `.gm` の呼び出しである。
+位置は、上限を超えたときのスタックで位置を持つ最も内側の段の式の `.emet` の範囲で、位置を持つ段が無いときは実行中の関数の宣言の `.emet` の範囲である。
+副の位置には呼び出しの元を一つ置き、文言を「呼び出しの元」とする。
+原稿の中の呼び出しではその呼び出しの原稿の位置、フィルタではそのフィルタを並べた `manifest.toml` の `[[filters]]` の項目の `filter` の値の位置である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `末尾でない呼び出しの深さが上限（10000）を超えました: <関数の名前>（<.emet のパス>:<行>）`
 - 段階とモジュール: Emet の評価（golem-emet の `Golem.Emet.Eval`）
-- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)
+- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -719,11 +723,13 @@ where の束縛が自分自身の値を求めました
 `.emet` の `where` の束縛を評価している途中で、同じ束縛の値を求めた。
 決して終わらないので、手数の上限を待たずに止める。
 メッセージに、値を求めた束縛の並びと、束縛を持つ関数を書く。
-位置は評価を始めた `.gm` の呼び出しである。
+位置は、循環を見つけたときのスタックで位置を持つ最も内側の段の式の `.emet` の範囲で、位置を持つ段が無いときは実行中の関数の宣言の `.emet` の範囲である。
+副の位置には呼び出しの元を一つ置き、文言を「呼び出しの元」とする。
+原稿の中の呼び出しではその呼び出しの原稿の位置、フィルタではそのフィルタを並べた `manifest.toml` の `[[filters]]` の項目の `filter` の値の位置である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `where の束縛が評価の途中で自分自身の値を求めました: <束縛> → … → <束縛>（<関数の名前>、<.emet のパス>:<行>）`
 - 段階とモジュール: Emet の評価（golem-emet の `Golem.Emet.Eval`）
-- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)
+- ADR: [docs/adr/0160](adr/0160-emet-function-language-core.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -1053,10 +1059,11 @@ pub inline "tax-included" taxIncluded :: Nat -> Inlines
 
 `pub inline` の戻り値が `Inlines` でない、`pub block` の戻り値が `Blocks` または `Layout.Drawing` でない、`pub filter` の型が `Blocks -> Blocks`（要求の列を付けたものを含む）でない、`pub fn` の戻り値が `.gm` の値に写せない（`Nat`、`Int`、`Rat`、`String`、`Bool`、それらの `List` でない）。
 位置は戻り値の型か、フィルタではシグネチャの型である。
+呼び出しのときに出るものは、呼び出しの位置に出し、副の位置に `pub fn` の宣言の `.emet` の範囲を一つ置き、文言を「pub fn の宣言」とする（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `pub <種類> の戻り値は <型> です: <名前> :: <書いた型>`、`pub block の戻り値は Blocks または Layout.Drawing です: <名前> :: <書いた型>`、`pub filter の型は Blocks -> Blocks か、要求の列を付けた Blocks -> <...> Blocks です: <名前>`、`pub fn の戻り値は Nat、Int、Rat、String、Bool か、それらの List です: <名前> :: <書いた型>`
 - 段階とモジュール: `.gm` から使う関数の宣言（golem-emet の `Golem.Emet.Check`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -1136,11 +1143,13 @@ pub inline price :: Nat -> (tax :: Bool = True) -> Inlines
 それ以外の図版（プロジェクトのファイルを指すもの、PNG や JPEG の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）は、このエラーになる。
 ブロックコマンドの出力は、プラグインのブロックコマンドと同じく、文書の最上位でないブロックとして検査する。
 関数の出力は使わない。
-位置は、コマンドと式では呼び出し、フィルタではフィルタを当てたファイルの先頭である。
+位置は、コマンドと式では呼び出しである。
+フィルタでは、誤りのノードごとに一つ、そのノードの位置に出す。
+フィルタが作ったノードの位置は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `関数の出力が意味論 IR の規則に反しています（<.emet のパス> の <関数>）: <理由>`
 - 段階とモジュール: 評価（golem-emet の `Golem.Emet.Gm`）
-- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)
+- ADR: [docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -2349,9 +2358,12 @@ style.toml にないスウォッチです
 `[color ...]` に、`style.toml` の `[color.swatches]` にない名前を書いたか、名前を一つ書かなかった。
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
+Emet のフィルタを当てた後の名前の検査では、名前を使ったノードごとに一つ、そのノードの位置に出す。
+フィルタが作ったノードの位置は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `style.toml にないスウォッチです: <名前>`、`color にはスウォッチの名前を一つ書きます`
 - 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -2375,9 +2387,12 @@ style.toml にないスウォッチです
 `[style ...]` に、`style.toml` にもそのファイルの `@style-def` にもない文字スタイルの名前を書いたか、名前を一つ書かなかった。
 名前の代わりに `[= ...]` やコマンドを書いた場合は、「一つ書きます」の側のメッセージになる。
 
+Emet のフィルタを当てた後の名前の検査では、名前を使ったノードごとに一つ、そのノードの位置に出す。
+フィルタが作ったノードの位置は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `定義されていない文字スタイルです: <名前>`、`style には文字スタイルの名前を一つ書きます`
 - 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -2452,9 +2467,12 @@ number-text の引数が不正です
 報告した引用は、出力に何も置かない。
 キーを書かないこと（[G02151](#g02151)）と、キーとして読めない引数（[G02150](#g02150)）は、このコードではない（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md)）。
 
+Emet のフィルタを当てた後の名前の検査では、名前を使ったノードごとに一つ、そのノードの位置に出す。
+フィルタが作ったノードの位置は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `書誌データにないキーです: <キー>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md) がキーを一つ書くことを求める側を G02150 と G02151 に分けた）
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)（[docs/adr/0266](adr/0266-citation-locators-and-multiple-keys.md) がキーを一つ書くことを求める側を G02150 と G02151 に分けた）、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -2908,9 +2926,12 @@ lines の範囲がファイルの行を外れています
 
 `[kenten ...]` の `shape` が定義された形でない。
 
+Emet のフィルタを当てた後の名前の検査では、名前を使ったノードごとに一つ、そのノードの位置に出す。
+フィルタが作ったノードの位置は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `未知の圏点の形です: <形>`
 - 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Inline`）
-- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
+- ADR: [golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -3101,9 +3122,12 @@ lines の範囲がファイルの行を外れています
 `@path` の前の `@style` に名前を一つ書かなかった場合も、このコードとする。
 そのパスは置くが、線を描かない（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）。
 
+フィルタの後の検査では、そのブロックの範囲に出す。
+フィルタが作ったブロックの範囲は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `定義されていない段落スタイルです: <名前>`、`@style には段落スタイルの名前を一つ書きます`、`@path に当てる @style には線のスタイルの名前を一つ書きます`
 - 段階とモジュール: 静的パス（golem-eval の `Golem.Eval.File.Block`）、評価（golem-eval の `Golem.Eval.File.Functions`、`Golem.Eval.File.Block`）
-- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)
+- ADR: [docs/adr/0005](adr/0005-character-and-paragraph-styles.md)（メッセージは [docs/adr/0014](adr/0014-in-file-settings.md) が改めた）、[root ADR 0518](adr/0518-static-checks-of-literal-values-and-names.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -6972,9 +6996,12 @@ outline は wrap のある図版にだけ使います
 フィルタのプラグインと Emet のフィルタが返した段落スタイルのキーに、書けない名前があった場合も、その段落に出す。
 `@style-def` の未知のキーは [G03006](#g03006) である。
 
+フィルタの後の検査では、そのブロックの範囲に出す。
+フィルタが作ったブロックの範囲は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+
 - メッセージ: `@style の名前付き引数に書けない名前です: <名前>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0467](adr/0467-override-paragraph-style-keys-with-style-arguments.md)
+- ADR: [root ADR 0467](adr/0467-override-paragraph-style-keys-with-style-arguments.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -7661,11 +7688,12 @@ ruby の other には空でない読みを書きます
 その表は、`[tables]` の `table-style` の表のスタイルで組む。
 プラグインが返した表の名前（意味論 IR の `tableStyleName`）が無いときも、このコードとし、同じく `[tables]` の `table-style` で組む。
 表ごとに一つ出す。
-位置は `@style` の行、プラグインが返した表ではその表である。
+位置は `@style` の行、フィルタが返した表ではその表の範囲である。
+フィルタが作った表の範囲は、仕様書の「[フィルタが作ったノードの位置](specifications.md#フィルタが作ったノードの位置)」の規則で決まる（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `定義されていない表のスタイルです: <名前>`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.File.Block`）
-- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)
+- ADR: [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -8511,6 +8539,33 @@ kunoji の位置引数は voiced だけです
 
 濁点の無いくの字点（〳〵）は `[kunoji]` と、濁点の付いたくの字点（〴〵）は `[kunoji voiced]` と書く。
 
+## G02355
+
+Inline.spanOf の範囲が地の文の外です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+Emet の組み込み `Inline.spanOf t s e` に、地の文 `t` の外を指す範囲を渡した。
+`s` が `e` より大きいときと、`e` が `t` の文字の数を超えるときに出し、その評価を止める。
+主の位置は `spanOf` を呼んだ式の `.emet` の範囲である。
+`t` が原稿の位置を持つときは、その位置を副の位置に一つ置き、文言を「地の文の原稿の位置」とする。
+
+- メッセージ: `Inline.spanOf の範囲が地の文の外です: <s> から <e>（地の文の長さ <文字の数>）`
+- 段階とモジュール: 評価（golem-emet の `Golem.Emet.Eval`）
+- ADR: [root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
+
+### 主な原因
+
+- 文字の数をバイトの数で数えた。
+- 前の書き換えで短くなった地の文に、元の地の文の範囲を渡した。
+
+### 直し方
+
+`s` が `e` 以下で、`e` が地の文の文字列の長さ（`String.length` と同じく Unicode のスカラー値の数）以下になるように直す。
+
 ## G03001
 
 manifest.toml の誤りです
@@ -8527,8 +8582,8 @@ manifest.toml の誤りです
 `[metadata]` の `creators` と `contributors` の `role` が役割の表の語でない場合、`name` が空の文字列の場合、`publisher-person` が空の文字列か改行を含む場合、`printings` の版か刷が 0 の場合（負の数は [G02103](#g02103)、[docs/adr/0102](adr/0102-natural-number-type.md)）、`printings` が版と刷の順に狭義に増えていない場合、`printings` の `date` が前の項目より前の場合も、この誤りとする。
 
 - メッセージ: `TOML の誤りです: <詳細>`、`@style-def の値が不正です: <詳細>`、`出力ターゲットが一つもありません`、`同じファイルを [source] の設定を変えて章に二度並べています: <パス>`、`章は、ファイルのパス、表、配列のどれかで書きます`、`役割は語で書きます。"<符号>" は "<語>" です`、`役割は <語の一覧> のどれかです: <値>`、`発行所は [metadata] の publisher に、発行人は publisher-person に書きます`、`name に空の文字列は書けません`、`publisher-person に空の文字列は書けません`、`publisher-person に改行は書けません`、`版と刷の番号は 1 以上の整数です`、`printings は版と刷の順に、同じ版と刷を二度書かずに並べます`、`printings の date が前の項目の date より前です`、`pdfa に書けるのは "2a" だけです: <値>`、`pdfua に書けるのは "1" だけです: <値>`、または TOML のスキーマの誤りの文言（`知らないキーです: <経路>.<キー>`、`必須のキーがありません: <経路>.<キー>`、`<経路> には<型>を書きます（<型>が書かれています）`、`[source]` の不正な値など）。TOML の誤りの詳細は、`文字列が閉じていません`、`閉じた表にキーを足しています: <キー>` などの日本語の文言である。経路は `metadata.title` や `chapters[0]` の形で書く。Golem の検査の文言には、`(chapters[0])` のように経路を後ろに添える。経路が空のとき（ファイルの最上位の誤り）は添えない。
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Manifest`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤り（章の項目、`[source]` の値など）では誤った値の位置、TOML の構文の誤りではその誤りの位置、それ以外（出力ターゲットが一つもないなど）では `manifest.toml` の先頭である
-- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）。[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) が触れ、[docs/adr/0013](adr/0013-paragraph-separator.md) が `[source]` の誤りの条件を加えた。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が TOML の誤りの文言を日本語にした。[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md) が役割、名前、発行人、刷の検査を加えた。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定めた
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project.Manifest`）。位置は、スキーマの誤りと Golem が値の読み込みで調べる誤り（章の項目、`[source]` の値など）では誤った値の位置、TOML の構文の誤りではその誤りの位置、同じファイルを `[source]` の設定を変えて章に二度並べたときは二度めの項目の値の始まり、`.emet` に無いフィルタの名前では `[[filters]]` の項目の `filter` の値の始まり（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）、それ以外（出力ターゲットが一つもないなど）では `manifest.toml` の先頭である
+- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)（定めた）。[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md) が触れ、[docs/adr/0013](adr/0013-paragraph-separator.md) が `[source]` の誤りの条件を加えた。[golem-project ADR 0007](golem-project/adr/0007-toml-messages-in-japanese.md) が TOML の誤りの文言を日本語にした。[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md) が役割、名前、発行人、刷の検査を加えた。位置は [golem-project ADR 0008](golem-project/adr/0008-style-toml-value-positions.md) が定め、値の位置に出す誤りを [root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md) が広げた
 
 ### 主な原因
 
@@ -8560,8 +8615,8 @@ manifest.toml の誤りです
 プロジェクトのルートに `manifest.toml` がないときは、この誤りではなく [G03016](#g03016) とする。
 
 - メッセージ: `ファイルがありません: <パス>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。位置は、章なら `manifest.toml` の先頭、`@import` ならその `@import` のブロック全体である
-- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。位置は、章なら `manifest.toml` のその章の項目の値（表の項目なら `file` の値）の始まり、`@import` ならその `@import` のブロック全体、フィルタの `function` の `.emet` が無いときは `[[filters]]` の項目の `function` の値の始まりである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）
+- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -8584,11 +8639,12 @@ manifest.toml の誤りです
 章や `@import` のパス、`manifest.toml` の `bibliography` のファイル、プラグインの `path`（[docs/adr/0109](adr/0109-local-plugin-path.md)）とデータ（`data`、[docs/adr/0105](adr/0105-plugin-data.md)）のパス、`[functions.requires]` の `file` のパスと `.emet` の要求 `file` と `File.read` のパス（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)）が、絶対パス、URL、またはプロジェクトのルートの外を指すパスである。
 `.emet` の中のパスは字面で検査し、位置はそのパスである。
 シンボリックリンクを解決した実体がルートの外にあるときも、この誤りとする。
-`bibliography` とプラグインのパスの誤りの位置は、`manifest.toml` の先頭である。
+`manifest.toml` の値のパスの誤りは、その値の始まりに出す。
+`bibliography` ではその値（配列なら、その要素）、プラグインでは `[plugins.<名前>]` のその値（`data` のパスなら `data` のその値）、フィルタでは `function` の値、`[functions] requires` ではその要素である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `絶対パスは使えません: <パス>`、`URL は使えません: <パス>`、`プロジェクトルートの外を指しています: <パス>`
 - 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。章と `@import` の位置は [G03002](#g03002) と同じである
-- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[docs/adr/0105](adr/0105-plugin-data.md)、[docs/adr/0109](adr/0109-local-plugin-path.md)
+- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[docs/adr/0105](adr/0105-plugin-data.md)、[docs/adr/0109](adr/0109-local-plugin-path.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -8615,8 +8671,8 @@ manifest.toml の誤りです
 シンボリックリンクを解決した後のパスも比べる。
 
 - メッセージ: `大文字と小文字だけが異なるパスです: <後のパス> と <先のパス>`
-- 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。位置は、章なら `manifest.toml` の先頭、`@import` ならその `@import` のブロック全体である
-- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)
+- 段階とモジュール: プロジェクト（golem-project の `Golem.Project`）。位置は、章なら `manifest.toml` のその章の項目の値（表の項目なら `file` の値）の始まり、`@import` ならその `@import` のブロック全体である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。`[functions] requires` の `file` の要素では、その要素の始まりである
+- ADR: [golem-project ADR 0006](golem-project/adr/0006-project-diagnostic-codes.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -9329,15 +9385,14 @@ PDF はフォントの設定がないので [G08007](#g08007) で止まるが、
 
 `manifest.toml` の `bibliography` に並べたファイルがないか、JSON として読めないか、最上位が配列でない。
 重大度はプロファイルで変わらない。
-位置は `manifest.toml` の先頭である。
-`Manifest` が値の位置を持たないためであり、[G03002](#g03002) と同じ扱いである。
+位置は `manifest.toml` の `bibliography` のそのファイルの値（配列なら、その要素）の始まりである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 パスの形の誤り（URL、絶対パス、ルートの外）は [G03003](#g03003) とする。
 読めなかったファイルの項目はないものとして評価を続けるので、そのファイルの文献を引く `[cite ...]` には [G02021](#g02021) も出る。
 G03026 はそれらの後に並ぶ。
 
 - メッセージ: `参考文献のファイルがありません: <パス>`、`参考文献のファイルを JSON として読めません: <パス>（<aeson の文言>）`、`参考文献のファイルは CSL-JSON の配列で書きます: <パス>`。aeson の文言は英語のままである
 - 段階とモジュール: プロジェクト（golem-evaluate の `Golem.Evaluate.loadBibliography`）。`golem check` とどのターゲットのビルドも出す
-- ADR: [golem-doc ADR 0004](golem-doc/adr/0004-bibliography-formatting.md)
+- ADR: [golem-doc ADR 0004](golem-doc/adr/0004-bibliography-formatting.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -9517,12 +9572,12 @@ v1 の要求の種類は `file` だけである。
 
 `manifest.toml` の `[functions.requires]` の `file` に書いたファイルがない。
 ファイルは、関数を呼ぶかどうかによらず、プロジェクトを読み込む時点で読むので、関数を一つも呼ばない本でもこの誤りになる。
-位置は `manifest.toml` の先頭である。
+位置は `manifest.toml` の `[functions] requires` の `file` の配列のその要素の始まりである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 パスの形の誤り（URL、絶対パス、プロジェクトのルートの外）は [G03003](#g03003)、大文字と小文字だけが違う二つのパスは [G03004](#g03004) である。
 
 - メッセージ: `[functions.requires] の file のファイルがありません: <パス>`
 - 段階とモジュール: プロジェクト（golem-evaluate の `Golem.Evaluate.Functions`）
-- ADR: [docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)
+- ADR: [docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -9551,15 +9606,15 @@ v1 の要求の種類は `file` だけである。
 たどる順は、配列は添字の小さい順、オブジェクトはキーの符号位置の順で、キーはその値より先に検査する。
 この順で最初に見つかった文字列の、最初の文字を述べる。
 一つのファイルに一つ出し、ほかにも書けない文字を持つ文字列があれば、その数を添える。
-位置は `manifest.toml` の先頭である。
-`Manifest` が値の位置を持たず、CSL-JSON のファイルは位置を持てる原稿ではないためであり、[G03026](#g03026) と同じ扱いである。
+位置は [G03026](#g03026) と同じく、`manifest.toml` の `bibliography` のそのファイルの値（配列なら、その要素）の始まりである。
+（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 ファイルの中の場所は、メッセージの JSON Pointer（RFC 6901。`/3/title` は 4 番めの項目の `title`、キーの `/` と `~` は `~1` と `~0`）で示す。
 dev と prod の両方でエラーであり、ターゲットを問わず出す。
 LSP も同じく出す。
 
 - メッセージ: `参考文献のファイルに出力に書けない文字（<符号位置>）があります: <パス>（<JSON Pointer>）、ほか <n> 件`（例: `参考文献のファイルに出力に書けない文字（U+0001）があります: refs.json（/0/title）`）。ほかになければ `、ほか <n> 件` を書かない
 - 段階とモジュール: プロジェクト（golem-bibliography の `Golem.Bibliography.Csl.decodeCslRecords`、golem-evaluate の `Golem.Evaluate.loadBibliography`）。`golem check` とどのターゲットのビルドも出す
-- ADR: [docs/adr/0159](adr/0159-unwritable-characters-in-csl-json.md)
+- ADR: [docs/adr/0159](adr/0159-unwritable-characters-in-csl-json.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -13266,12 +13321,14 @@ overrides に書けない名前です
 
 プラグインのコマンド、ブロックコマンド（[docs/adr/0122](adr/0122-block-commands-in-plugins.md)）かフィルタの実行、またはデータの検査（`golem_check_data`、[docs/adr/0120](adr/0120-plugin-data-check-at-load.md)）が失敗した。
 命令数の上限、メモリの上限を含むトラップ、不正な出力を含む。
-位置は、コマンドならコマンドを呼んだ箇所、フィルタならフィルタを適用したファイルの先頭、データの検査なら `manifest.toml` の先頭である。
+位置は、コマンドならコマンドを呼んだ箇所、フィルタならそのフィルタを並べた `manifest.toml` の `[[filters]]` の項目の `plugin` の値の始まり、データの検査なら `manifest.toml` の先頭である（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+ただし、フィルタの出力のノードが意味論 IR の規則に反するときは、誤りのノードごとに一つ、そのノードの位置に出す。
+wasm のトラップでは、文言の末尾に `（関数 <番号> のオフセット <オフセット>）` を足す。
 データの検査の不正な出力の詳細には、`渡していないデータの名前です: <データの名前>`、`データの行がありません: <データの名前>: <行>`、`name` が null で `line` を持つ応答の `データの名前のない診断に行があります`（[docs/adr/0136](adr/0136-missing-plugin-data-at-load.md)）がある。
 理由の文言は [G06005](#g06005) と同じである。
 遅延した式に有限でない浮動小数点数を書いた出力は、このコードではなく [G06100](#g06100) になる。
 チャネルの項目（[golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)）の不正な出力の詳細は、`宣言していないチャネルです: <チャネル>`、`読みの順のチャネルの項目には読みが要ります: <チャネル>`、`チャネルの項目の本文に置けない要素があります` である。
-プラグインが返す diagnostic（[docs/adr/0108](adr/0108-plugin-diagnostic-codes-and-spans.md)）の不正な出力の詳細は、コードが英小文字で始まり、英小文字、数字、`-` だけからなる列でないとき（[docs/adr/0139](adr/0139-plugin-diagnostic-code-starts-with-letter.md)）の `診断のコードの形が不正です: <コード>` と、位置が呼び出しの位置でも要求のノードの位置でもない（フィルタではファイルの先頭でもない）ときの `診断が要求にないソース位置を指しています` である。
+プラグインが返す diagnostic（[docs/adr/0108](adr/0108-plugin-diagnostic-codes-and-spans.md)）の不正な出力の詳細は、コードが英小文字で始まり、英小文字、数字、`-` だけからなる列でないとき（[docs/adr/0139](adr/0139-plugin-diagnostic-code-starts-with-letter.md)）の `診断のコードの形が不正です: <コード>` と、位置が呼び出しの位置でも要求のノードの位置でもない（フィルタではファイルの先頭でも、要求の地の文の出どころの表から作れる範囲でもない）ときの `診断が要求にないソース位置を指しています` である。
 ブロックコマンドの不正な出力の詳細は、`ブロックコマンドの出力は [ブロックの列, 画像の列] です`、`ブロックコマンドが返せないブロックです: <種類>`（見出し、一覧の出力、改ページ、改ページの制御、行アキ）、`ブロックコマンドの出力はラベルを持てません` である。
 プラグインが作った画像の図版（[docs/adr/0123](adr/0123-figures-from-plugins.md)）の不正な出力の詳細は、`画像の形が不正です`、`画像の名前が不正です: <名前>`、`画像の名前が重複しています: <名前>`、`画像の大きさの合計が上限（67108864 バイト）を超えています`、`どの図版も使っていない画像があります: <名前>`、`画像の形式は svg、png、jpeg のどれかです: <形式>`、`プラグインの図版は web を持てません`、`応答にない画像です: <src>`、`プラグインの図版は plugin:<名前> で画像を指します: <src>`、`図版は出力の最上位にだけ置けます` である。
 図版のキャプションに段落でないブロックを置いた出力（ブロックコマンドとフィルタ）の詳細は、`図版のキャプションには段落だけを置けます` である（[docs/adr/0144](adr/0144-figure-captions-hold-paragraphs-only.md)）。
@@ -13279,7 +13336,7 @@ overrides に書けない名前です
 
 - メッセージ: `<プラグイン>.<コマンド>: <理由>`、`<プラグイン>.<ブロックコマンド>: <理由>`、`<プラグイン>.<フィルタ>: <理由>`、`<プラグイン>.golem_check_data: <理由>`
 - 段階とモジュール: プラグイン（golem-evaluate の `Golem.Evaluate.Plugins`）
-- ADR: [golem-plugin ADR 0003](golem-plugin/adr/0003-plugin-diagnostic-codes.md)、[docs/adr/0108](adr/0108-plugin-diagnostic-codes-and-spans.md)、[docs/adr/0120](adr/0120-plugin-data-check-at-load.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)、[docs/adr/0123](adr/0123-figures-from-plugins.md)、[docs/adr/0136](adr/0136-missing-plugin-data-at-load.md)、[docs/adr/0144](adr/0144-figure-captions-hold-paragraphs-only.md)
+- ADR: [golem-plugin ADR 0003](golem-plugin/adr/0003-plugin-diagnostic-codes.md)、[docs/adr/0108](adr/0108-plugin-diagnostic-codes-and-spans.md)、[docs/adr/0120](adr/0120-plugin-data-check-at-load.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)、[docs/adr/0123](adr/0123-figures-from-plugins.md)、[docs/adr/0136](adr/0136-missing-plugin-data-at-load.md)、[docs/adr/0144](adr/0144-figure-captions-hold-paragraphs-only.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -13382,11 +13439,11 @@ plugins.lock を読めません
 プラグインが式に書いた浮動小数点数は、その値の正確な有理数として読む。
 NaN と無限大は有理数を持たないので、このエラーにする。
 どの値だったかは、メッセージの値（`NaN`、`Infinity`、`-Infinity`）で示す。
-位置は [G06009](#g06009) と同じく、コマンドならコマンドを呼んだ箇所、フィルタならフィルタを適用したファイルの先頭である。
+位置は [G06009](#g06009) と同じく、コマンドならコマンドを呼んだ箇所、フィルタならそのフィルタを並べた `[[filters]]` の項目の `plugin` の値の始まりである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 
 - メッセージ: `<プラグイン>.<コマンド>: 遅延した式に有限でない浮動小数点数（<値>）があります`、`<プラグイン>.<フィルタ>: 遅延した式に有限でない浮動小数点数（<値>）があります`
 - 段階とモジュール: プラグイン（golem-plugin、golem-evaluate の `Golem.Evaluate.Plugins`）
-- ADR: [docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)
+- ADR: [docs/adr/0101](adr/0101-rational-numbers-in-expressions.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 
@@ -13484,12 +13541,12 @@ NaN と無限大は有理数を持たないので、このエラーにする。
 ### 意味
 
 `manifest.toml` の `[plugins.<名前>]` の `path` に書いたプラグインの `.wasm` のファイルがない。
-位置は `manifest.toml` の先頭である。
+位置は `manifest.toml` の `[plugins.<名前>]` の `path` の値の始まりである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 パスの形の誤り（URL、絶対パス、プロジェクトのルートの外）は [G03003](#g03003) である。
 
 - メッセージ: `プラグインのファイルがありません: <プラグイン>: <パス>`
 - 段階とモジュール: プラグイン（golem-evaluate の `Golem.Evaluate.Plugins`）
-- ADR: [docs/adr/0109](adr/0109-local-plugin-path.md)
+- ADR: [docs/adr/0109](adr/0109-local-plugin-path.md)、[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)
 
 ### 主な原因
 

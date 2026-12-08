@@ -233,8 +233,8 @@ pub fn ruby(span: Span, segments: &[(String, Option<String>)]) -> Vec<Inline> {
     segments
         .iter()
         .map(|(b, r)| match r {
-            Some(r) => Inline::Ruby { span, ruby: RubyAnnotation::new(vec![Inline::Text { span, text: b.clone() }], r.clone()) },
-            None => Inline::Text { span, text: b.clone() },
+            Some(r) => Inline::Ruby { span, ruby: RubyAnnotation::new(vec![Inline::Text { span, text: b.clone(), origins: None }], r.clone()) },
+            None => Inline::Text { span, text: b.clone(), origins: None },
         })
         .collect()
 }
@@ -319,7 +319,14 @@ fn walk_run(xs: &mut Vec<Inline>, v: &mut impl Visitor) {
             v.ruby(&std::mem::take(&mut bases));
         }
         match x {
-            Inline::Text { span, text } => xs.extend(v.text(span, text)),
+            Inline::Text { span, text, origins } => {
+                let out = v.text(span, text.clone());
+                match out.as_slice() {
+                    // a text the visitor gives back unchanged keeps its origins (root ADR 0609 I14)
+                    [Inline::Text { span: s, text: t, origins: None }] if *s == span && *t == text => xs.push(Inline::Text { span, text, origins }),
+                    _ => xs.extend(out),
+                }
+            }
             Inline::Ruby { .. } => xs.push(x),
             Inline::CharStyle { span, style, mut body } => {
                 if style != "code" {

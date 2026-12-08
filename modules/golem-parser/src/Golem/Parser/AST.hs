@@ -158,7 +158,8 @@ plainEscapes :: [Located Inline] -> [Located Inline]
 plainEscapes = joinText . map plain
   where
     plain = \case
-      Located sp (Escaped c) -> Located sp (Text (T.singleton c))
+      -- the character maps to the whole escape (root ADR 0609)
+      Located sp (Escaped c) -> Located (tokenOrigins sp) (Text (T.singleton c))
       other -> other
 
 {- | Neighbouring 'Text' joined into one, whose span covers both; 'Escaped' is not
@@ -166,7 +167,7 @@ joined (golem-parser ADR 0010).
 -}
 joinText :: [Located Inline] -> [Located Inline]
 joinText (Located a (Text x) : Located b (Text y) : rest) =
-  joinText (Located (mkSpan (spanFile a) (spanStart a) (spanEnd b)) (Text (x <> y)) : rest)
+  joinText (Located (joinTexts (a, x) (b, y)) (Text (x <> y)) : rest)
 joinText (x : rest) = x : joinText rest
 joinText [] = []
 
