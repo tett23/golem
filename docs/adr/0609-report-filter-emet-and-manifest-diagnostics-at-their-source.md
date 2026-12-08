@@ -1,6 +1,6 @@
 # ADR 0609: フィルタ、Emet、マニフェストの diagnostic を、原因を書いた位置に出す
 
-Status: accepted
+Status: superseded [{"part":"実装すること の プラグインのフィルタ","by":[],"kind":"note","note":"プラグインの ABI の版は、docs/adr/0052-plugin-abi-version-bump-rule.md の規則により 9 のままとした。版 9 は v0.1.0-rc4 の後に上げた、まだどのリリースにも入っていない版であり、その規則はその版を上げないと決めている"}]
 
 ## 文脈
 
