@@ -14339,6 +14339,8 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
   [PR #526](https://github.com/tett23/golem/pull/526) で、ほかの草案（docs/adr の 0146、0147、0151 から 0154）とともに誤って採択し、PR #531、#533、#534、#536 で実装した。
   メンテナーは 2026-11-05 に、設計の検討を続けるために三つを取り下げ、実装を戻した。
   関数の宣言は、新しい ADR を起草して決め直す（[docs/roadmap.md](roadmap.md)）。
+- **両用の字の役割を選ぶ `[dual]`（[root ADR 0630](adr/0630-choose-the-role-of-characters-of-both-scripts-in-the-manuscript.md)）**：原稿に書いた引用符などの両用の字を、欧文と和文のどちらとして組むかを選ぶコマンドの草案だった。採択する前に破棄した。
+  メンテナーは 2026-12-09 に、引用符の字を選べないこの案ではなく、散文を引用符で囲み、言語で既定の引用符を選び、使う引用符も指定できるコマンドを選んだ（[root ADR 0631](adr/0631-enclose-prose-in-quotation-marks-with-an-inline-command.md)）。
 
 ## 既知の不具合
 
