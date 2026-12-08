@@ -308,6 +308,12 @@ spreadTests =
         end <- getAllocationCounter
         codes @?= ["E04103"]
         assertBool ("allocated " <> show (start - end)) (start - end <= 64 * 1024 * 1024),
+      testCase "root ADR 0612 I3, I9: nest 70 of an inline command is E04103 at the limit of a call" $ do
+        p <- program (nestSource 70)
+        f <- inlineOf p "big"
+        case f of
+          MeteredInlineFunction {ifCall = c} -> either codesOf (const []) (c [] [] callSpan) @?= ["E04103"]
+          _ -> assertFailure "not metered",
       testCase "root ADR 0612 I6: an evaluation that stops at the limit of steps is E04100 alone" $ do
         p <- program "import Golem.Inline\npub inline spin :: Inlines\nspin = loop 0\nloop :: Int -> Inlines\nloop n = loop (n + 1)\n"
         f <- inlineOf p "spin"

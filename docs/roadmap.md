@@ -59,6 +59,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **式文脈の呼び出しのキーワード引数（未実装）**：`.gm` の式文脈の関数の呼び出しに `名前=式` の形のキーワード引数を足し、Emet の `pub fn` がコマンドと同じ書き方でキーワード引数を持てるようにする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+- **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
+- **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
 - **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
 - **組み込みのコマンドの同梱の Emet での書き換えの決まり（未実装）**：組み込みのコマンドを Emet で書き換えるのは、Golem が `.emet` で書いて同梱する形だけとし、`manifest.toml` に上書きの宣言を足さない。書き換えの前後で変えないものと、同梱の命令の誤りのコードを決めた。個々のコマンドの書き換えは、v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で行う（[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
 
