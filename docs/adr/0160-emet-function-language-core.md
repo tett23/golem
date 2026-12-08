@@ -1,6 +1,6 @@
 # ADR 0160: 関数を書く言語 Emet の核
 
-Status: accepted
+Status: superseded [{"part":"実装すること の 型","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"replace"},{"part":"実装すること の 宣言","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"}]
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0616: Emet の Golem の API を Golem ライブラリとして明示して取り込む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
