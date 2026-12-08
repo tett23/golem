@@ -754,7 +754,7 @@ builtinBlockKeywordSignature = \case
   "lang" -> Nothing -- G02131
   "table" -> keepRetiredSource <$> blockSignature "table"
   "listing" -> Nothing -- G02069, G02250 and G02253
-  "manifest" -> Nothing -- G02050, G02077 and G02116 before evaluation
+  "manifest" -> Nothing -- G02050, G02164, G02077 and G02116 before evaluation
   "style-def" -> Nothing -- the settings validation depends on the declared kind
   "hyphenation-exceptions" -> Nothing -- G02153 before evaluation
   "import" -> Nothing -- parsed before evaluation

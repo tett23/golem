@@ -7,6 +7,7 @@ module Golem.Parser.SourceSettings
     SourceSettings (..),
     defaultSourceSettings,
     sourceKeys,
+    manifestKeys,
     paragraphSeparators,
   )
 where
@@ -38,3 +39,73 @@ sourceKeys = [("paragraph-separator", paragraphSeparator)]
     paragraphSeparator v = case lookup v paragraphSeparators of
       Just separator -> Right (\s -> s {ssParagraphSeparator = separator})
       Nothing -> Left ("paragraph-separator は \"blank-line\" か \"line\" です: " <> v)
+
+{- | The keys of manifest.toml, each by its last name: the keys of the top
+table and the keys inside its tables, in the order the manifest reads them.
+The names a writer chooses (of [vars], of [plugins] and of the data of a
+plugin) are not among them. A key of @manifest that is one of these but
+no key of 'sourceKeys' is G02164; one that is none of these G02050 (root
+ADR 0547).
+-}
+manifestKeys :: [Text]
+manifestKeys =
+  [ "metadata",
+    "id",
+    "title",
+    "title-reading",
+    "language",
+    "date",
+    "edition",
+    "publisher",
+    "creators",
+    "publisher-person",
+    "contributors",
+    "name",
+    "reading",
+    "role",
+    "printings",
+    "printing",
+    "chapters",
+    "file",
+    "master",
+    "page-numbering",
+    "style",
+    "start",
+    "body-frame",
+    "targets",
+    "pdf",
+    "isbn",
+    "pdfa",
+    "pdfua",
+    "pdf-screen",
+    "epub",
+    "page-map",
+    "fonts",
+    "html",
+    "text",
+    "variants",
+    "markdown",
+    "font-licenses",
+    "check",
+    "plugins",
+    "url",
+    "path",
+    "overrides",
+    "block-overrides",
+    "data",
+    "filters",
+    "plugin",
+    "function",
+    "filter",
+    "files",
+    "book-filters",
+    "bibliography",
+    "source",
+    "diagnostics",
+    "silence-notices",
+    "silence-info",
+    "functions",
+    "requires",
+    "vars"
+  ]
+    <> map fst sourceKeys

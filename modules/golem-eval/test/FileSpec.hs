@@ -1335,11 +1335,11 @@ settingsTests =
         let (bs, ds, _) = runS sctx "@style-def \"paragraph\" \"note\"\n\n@style note\na\n"
         ds @?= []
         map stripped bs @?= [(Just "note", ["a"])],
-      testCase "@manifest overrides only the keys of [source] (G02050)" $ do
-        codesS "@manifest title=x\n" @?= ["G02050"]
+      testCase "@manifest overrides only the keys of [source] (G02050, G02164)" $ do
+        codesS "@manifest title=x\n" @?= ["G02164"]
         codesS "@manifest paragraph-separater=line\n" @?= ["G02050"]
         let (bs, ds, _) = runS sctx "@manifest title=x\n@label p\na\n"
-        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G02050"]
+        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G02164"]
         map stripped bs @?= [(Nothing, ["a"])],
       testCase "@style-def regex adds a regex style for the file (docs/adr ADR 0015)" $ do
         let (bs, ds, _) = runS sctx "@style-def regex body pattern=\"\\\\d+\" style=bold\n\na1\n"
@@ -1420,8 +1420,8 @@ settingsTests =
         let (_, ds, r) = runS sctx "a\n\n@manifest paragraph-separator=line\n"
         map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G02049"]
         erSource r @?= ctxSource sctx,
-      testCase "the keys and values of @manifest (G02050, G02051, G02077, G02097, G02116)" $ do
-        codesS "@manifest title=x\n" @?= ["G02050"]
+      testCase "the keys and values of @manifest (G02050, G02051, G02077, G02097, G02116, G02164)" $ do
+        codesS "@manifest title=x\n" @?= ["G02164"]
         codesS "@manifest paragraph-separater=line\n" @?= ["G02050"]
         codesS "@manifest paragraph-separator=lines\n" @?= ["G02051"]
         mapM_
@@ -1431,7 +1431,7 @@ settingsTests =
             ("@manifest paragraph-separator=line\n  a\n", "G02097")
           ]
         let (bs, ds, _) = runS sctx "@manifest title=x paragraph-separator=line\n\na\nb\n"
-        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G02050"]
+        map (\d -> let DiagnosticCode c = diagCode d in c) ds @?= ["G02164"]
         map stripped bs @?= [(Nothing, ["a"]), (Nothing, ["b"])],
       testCase "@manifest and @style-def together, without a blank line" $ do
         let (bs, ds, _) = runS sctx "@manifest paragraph-separator=line\n@style-def paragraph letter\n@style letter\n:::\na\nb\n:::\n"

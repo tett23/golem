@@ -116,7 +116,7 @@ publishTests =
             spreadRange = range 16 (16 + fromIntegral (T.length spread))
             unknowns = [location | L.Diagnostic location _ (Just (L.InR "G02339")) _ _ _ _ _ _ <- diagnostics]
         sort unknowns @?= [range 8 13, spreadRange, spreadRange]
-        let setting = [location | L.Diagnostic location _ (Just (L.InR "G02050")) _ _ _ _ _ _ <- diagnostics]
+        let setting = [location | L.Diagnostic location _ (Just (L.InR "G02164")) _ _ _ _ _ _ <- diagnostics]
         setting @?= [L.Range (L.Position 0 10) (L.Position 0 17)]
         let codes = [code | L.Diagnostic _ _ (Just (L.InR code)) _ _ _ _ _ _ <- diagnostics]
         assertBool "G02077 is limited to known keys" ("G02077" `notElem` codes),
