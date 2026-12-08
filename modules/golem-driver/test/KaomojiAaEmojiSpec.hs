@@ -197,6 +197,15 @@ kaomojiAaEmojiTests =
           assertBool (T.unpack html) ("images/golem-text-art/1.svg" `T.isInfixOf` html && "alt=\"猫\"" `T.isInfixOf` html)
           svg <- BS.readFile (tmp </> "build" </> "html" </> "images" </> "golem-text-art" </> "1.svg")
           assertBool "an SVG" ("<svg" `BS.isInfixOf` svg),
+      testCase "root ADR 0620 I3: a Markdown stopped by a picture without outlines reports G08127, writes nothing and gives no G08136" $
+        withSystemTempDirectory "golem-0620" $ \tmp -> do
+          files <- libraryFiles
+          writeProject tmp miniManifest style (imports <> "@aa alt=猫\n:::\n```\nab\n```\n:::\n") (fakeFontFiles <> files)
+          let unreadable = FontProvider (\_ _ _ _ -> pure (Right fakeFonts {lfGlyphOutline = \_ _ -> OutlineReadFailure}))
+          r <- build (defaultOptions tmp) {optTargets = Just [TargetMarkdown], optFonts = unreadable}
+          map diagCode [d | d <- brDiagnostics r, diagSeverity d == Error] @?= [DiagnosticCode "G08127"]
+          codes "G08136" (brDiagnostics r) @?= []
+          brWritten r @?= [],
       testCase "root ADR 0602 I6: a shortcode of the table is its emoji, an unknown one stays with one G02348" $ do
         (bs, ds) <- evaluated "[emoji: 完成 :tada: と :nosuchname:]\n"
         T.concat [t | Text _ t <- inlinesIn bs] @?= "完成 🎉 と :nosuchname:"

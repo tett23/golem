@@ -18,6 +18,7 @@ module Golem.Driver
     PlannedFont (..),
     PlannedDocument (..),
     targetName,
+    unwrittenTargetDiagnostics,
     standaloneSvg,
     projectFigureSvg,
     projectFigureSvgs,
@@ -503,6 +504,22 @@ targetName = \case
   TargetPdf -> "pdf"
   TargetPdfScreen -> "pdf-screen"
 
+{- | G08136 at @at@ for each requested target with no written file under its
+output folder in @root@, when the reported diagnostics have no error (root
+ADR 0620). The PDF for the screen requested with the PDF for print is
+written by the writing of the PDF for print, under its own folder.
+-}
+unwrittenTargetDiagnostics :: SrcSpan -> FilePath -> [Target] -> [FilePath] -> [Diagnostic] -> [Diagnostic]
+unwrittenTargetDiagnostics at root targets written reported
+  | hasErrors reported = []
+  | otherwise =
+      [ diagnostic "G08136" Error at ("頼んだ形式 " <> targetName t <> " の出力を書きませんでした")
+      | t <- nub targets,
+        not (any (isUnder (root </> targetOutputDir t)) written)
+      ]
+  where
+    isUnder dir path = addTrailingPathSeparator (FilePath.normalise dir) `isPrefixOf` FilePath.normalise path
+
 targetOutputDir :: Target -> FilePath
 targetOutputDir = \case
   TargetHtml -> "build/html"
@@ -541,11 +558,15 @@ buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Mayb
 buildCore approval inMemory opts0 = do
   ev <- evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
-    Left f -> pure (BuildResult (finishWith Set.empty Set.empty (pfDiagnostics f)) (pfSources f) [], Nothing, Nothing, optTargets opts0)
+    Left f -> do
+      let report = finishWith Set.empty Set.empty
+      pure (BuildResult (settleUnwritten (mkSpan (FileId 0) 0 0) report (fromMaybe [] (optTargets opts0)) [] (pfDiagnostics f)) (pfSources f) [], Nothing, Nothing, optTargets opts0)
     Right (e, static) -> do
       let project = evProject e
           finish = finishWith (manifestSilencedNotices (projectManifest project)) (manifestSilencedInfo (projectManifest project))
           reportWithStatic diagnostics = finish (static <> withoutBookDuplicates early diagnostics)
+          -- G08136 at the manifest for a requested target left unwritten (root ADR 0620)
+          reportWritten written = settleUnwritten (mkSpan (projectManifestFile project) 0 0) reportWithStatic targets written
           early = Map.fromListWith (+) [(bookFindingKey d, 1 :: Int) | d <- static]
           requested = fromMaybe (targetsOf (projectManifest project)) (optTargets opts0)
           -- without --target, the Markdown too when the manifest declares it (root ADR 0606)
@@ -658,7 +679,9 @@ buildCore approval inMemory opts0 = do
                     if null listDiags || null webWritable
                       then writeTargets approval inMemory opts e diagFid book missing styleFor webWritable
                       else pure ([], listDiags, Nothing)
-              pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
+              -- what stopped the PDF for the screen alone is reported too (root ADR 0620)
+              let screenDiags = [d | TargetPdfScreen `elem` targets, d <- screenStops, d `notElem` marksDiags]
+              pure (BuildResult (reportWritten written (evDiags <> fileDiags <> marksDiags <> screenDiags <> sidenoteDiags <> activeDiags <> mergePdf outDiags)) infos written, pdf, bleed, Just targets)
         _ -> do
           {- G07144 of golem check, which does not lay out the book: its paragraphs of fit-characters composed (root ADR 0466);
           G07147 and G07146 with them, of a book with a [distribute] too (root ADR 0491) -}
@@ -700,8 +723,16 @@ buildCore approval inMemory opts0 = do
                     pure (siteDiagnostics (render config (projectFiles project) book))
                   pure (nub (concat reports))
             _ -> pure []
-          pure (BuildResult (reportWithStatic (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
+          pure (BuildResult (reportWritten [] (evDiags <> fileDiags <> marksDiags <> sidenoteDiags <> mergePdf (checkPdfDiags <> filter (`notElem` checkPdfDiags) checkWebDiags))) infos [], Nothing, bleed, Just targets)
   where
+    -- the root where the outputs are written: the stage of a build with font approval (root ADR 0591)
+    outputRoot = maybe (optRoot opts0) approvalStage approval
+    -- the reported diagnostics, with G08136 when a build that writes left a requested target unwritten (root ADR 0620)
+    settleUnwritten at report targets written ds
+      | optCheckOnly opts0 || inMemory = report ds
+      | otherwise = case unwrittenTargetDiagnostics at outputRoot targets written (report ds) of
+          [] -> report ds
+          unwritten -> report (ds <> unwritten)
     -- the profile, then the notices silenced by the manifest or by --no-notices (golem-syntax ADR 0002),
     -- then the infos of silence-info, and every info without --verbose (docs/adr 0104)
     finishWith silenced silencedInfo =
