@@ -35,7 +35,6 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
-import System.Timeout (timeout)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
@@ -373,17 +372,17 @@ shortFootnoteTests =
           TIO.writeFile (tmp </> "manifest.toml") (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]})
           TIO.writeFile (tmp </> "style.toml") (T.pack ("[page]\nsize = \"A5\"\nbinding = \"left\"\nwriting-mode = \"horizontal\"\n\n[page.grid]\nfont-size = \"10pt\"\ncharacters = 20\nlines = " <> show capacity <> "\nline-pitch = \"15pt\"\ncolumns = 1\nposition = { top = \"18mm\", gutter = \"20mm\" }\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n"))
           TIO.writeFile (tmp </> "a.gm") "A[note: B]\n"
-          result <- timeout 5000000 (readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just tmp} "")
-          case result of
-            Nothing -> assertFailure ("capacity " <> show capacity <> ": CLI did not terminate")
-            Just (code, _, err)
-              | capacity == 3 -> do
-                  assertEqual err ExitSuccess code
-                  doesFileExist (tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf") >>= assertBool "expected PDF"
-              | otherwise -> do
-                  assertEqual err (ExitFailure 1) code
-                  assertBool err ("a.gm:1:2: error[G07125]" `isInfixOf` err)
-                  doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
+          -- Golem ADR 0353 I1: a build that never terminates is caught by
+          -- 'watchTests' 300 in 'main', which names this test and stops the suite.
+          (code, _, err) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf"]) {cwd = Just tmp} ""
+          if capacity == 3
+            then do
+              assertEqual err ExitSuccess code
+              doesFileExist (tmp </> "build/pdf/urn-uuid-11111111-2222-4333-8444-555555555555.pdf") >>= assertBool "expected PDF"
+            else do
+              assertEqual err (ExitFailure 1) code
+              assertBool err ("a.gm:1:2: error[G07125]" `isInfixOf` err)
+              doesDirectoryExist (tmp </> "build/pdf") >>= assertBool "no PDF" . not
     ]
 
 marksTests :: TestTree
