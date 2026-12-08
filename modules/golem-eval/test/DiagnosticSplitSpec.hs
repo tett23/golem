@@ -63,6 +63,7 @@ tests =
   testGroup
     "the codes of the evaluation split by cause (root ADR 0547)"
     [ namesTests,
+      manifestKeyTests,
       styleNameTests,
       valueTests,
       countTests,
@@ -93,6 +94,23 @@ namesTests =
         codes (imported <> "@w.x\n") @?= ["G02009"]
         codes (imported <> "[w.x]\n") @?= ["G02022"]
         codes (imported <> "[v.x] [nosuch]\n") @?= ["G02022", "G02160"]
+    ]
+
+manifestKeyTests :: TestTree
+manifestKeyTests =
+  testGroup
+    "G02050"
+    [ testCase "root ADR 0547 I2, I3: a key of manifest.toml that a file cannot override is G02164, a key manifest.toml does not have G02050" $ do
+        gives "@manifest title=x\n" ("G02164", 10, 17)
+        gives "@manifest paragraph-separater=line\n" ("G02050", 10, 34)
+        codes "@manifest paragraph-separator=line\n" @?= []
+        codes "@manifest title=x paragraph-separater=line\n" @?= ["G02050", "G02164"],
+      testCase "root ADR 0547 I2, I3: the keys inside the tables of manifest.toml are G02164 too" $
+        mapM_
+          (\k -> (k, codes ("@manifest " <> k <> "=x\n")) @?= (k, ["G02164"]))
+          ["isbn", "pdfa", "pdfua", "page-map", "fonts", "variants", "silence-notices", "silence-info", "check", "requires", "file", "master", "body-frame", "page-numbering", "start", "style", "name", "reading", "role", "printing", "url", "path", "overrides", "block-overrides", "data", "plugin", "function", "filter", "files"],
+      testCase "root ADR 0547 I3: the other keys of a @manifest with a key of manifest.toml still apply" $
+        codes "@manifest title=x paragraph-separator=blank-line\n\na\nb\n" @?= ["G02164"]
     ]
 
 styleNameTests :: TestTree
@@ -150,6 +168,10 @@ countTests =
         gives "[aki 二分: 文]\n" ("G02038", 0, 17)
         codes "[aki 二分]\n" @?= []
         codes "[aki x]\n" @?= ["G02055"],
+      testCase "root ADR 0547 I2, I3: one amount of [aki] written as an expression is G02055, not G02165" $ do
+        gives "[aki [= 1]]\n" ("G02055", 0, 11)
+        codes "[aki [= 1] [= 2]]\n" @?= ["G02165"]
+        codes "[aki [= 1]] [aki 二分 四分]\n" @?= ["G02055", "G02165"],
       testCase "root ADR 0547 I2, I3: two arguments of @page-break are G02165, a side out of its words G02058" $ do
         gives "@page-break recto verso\n" ("G02165", 0, 24)
         codes "@page-break recto\n" @?= []

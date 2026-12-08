@@ -671,6 +671,10 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @manifest] と [code: @style-def] をファイルの先頭に集めてください。
   前に置けるのは、コメントと空行だけです。
 = [strong: G02050 [code: ファイルの中で上書きできない設定です: …]]
+  [code: @manifest] のキーが、[code: manifest.toml] のどのキーでもありません。
+  キーの綴りを直してください。
+  [code: @manifest] で変えられるのは [code: paragraph-separator] だけです。
+= [strong: G02164 [code: manifest.toml のキーはファイルの中で上書きできません: …]]
   [code: @manifest] で変えられるのは [code: paragraph-separator] だけです。
   書名などは [code: manifest.toml] に書いてください。
 = [strong: G02051 [code: paragraph-separator は "blank-line" か "line" です: …]]

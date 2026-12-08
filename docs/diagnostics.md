@@ -204,7 +204,6 @@ silence-info = ["G07047"]
 - **写しの空き**：G01004 から G01009、G01025 から G01028、G06001、G07003 から G07020、G07031、G07036、G07040、G07048、G07049、G08012。各区分の 099 までの、最後に使った番号より後も空いている。000 から 099 は 4 桁のコードの写しに取っておくので、ここに新しいコードを割り当てない。
 - **空き**：G03103 から G03107。取り下げた [docs/adr/0149](adr/0149-gmx-requirements-and-driver-handlers.md) の実装が `[functions]` の誤りに使った番号で、[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md) は同じ意味の G03101 と G03102 だけを使い直した。ほかの意味にも使い回さない。
 - **空き**：G02109。[docs/adr/0113](adr/0113-closed-range-literal.md) が範囲のコードの番号を詰め直したときに使わなかった番号で、空けておく。
-- **保留**：G02164。[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md) の分割の表が、上書きできないマニフェストのキー（いまは [G02050](#g02050)）に当てた番号である。「manifest.toml にあるキー」が上の段のキーだけか、表の中のキーも含むかが決まっていないので、分割を保留している。ほかの意味に使い回さない。
 - **新しいコードの番号**：各区分の 100 から 999。
 - **使わない区分**：G10。取り下げた [docs/adr/0148](adr/0148-gmx-function-language-core.md) の実装が関数の誤りに使ったが、関数の言語のコードは `E` にしたので（[docs/adr/0160](adr/0160-emet-function-language-core.md)）、G10 の番号はどれも使わず、ほかの意味にも使い回さない。
 
@@ -3913,22 +3912,23 @@ Emet のフィルタを当てた後の名前の検査では、名前を使った
 
 ### 意味
 
-`@manifest` のキーが、ファイルの中で上書きできる `[source]` のキーでない。
-マニフェストにはあるが上書きできないキー（`title` など）と、未知のキーの両方に出る。
+`@manifest` のキーが、`manifest.toml` のどのキーでもない。
+`manifest.toml` のキーは、表の中のキーも含めた、すべてのキーの末尾の名前である（`title`、`isbn`、`silence-notices` など）。
+書き手が名前を決めるキー（`[vars]` の変数の名前、`[plugins]` のプラグインの名前など）は含まない。
+`manifest.toml` にはあるが上書きできないキーは [G02164](#g02164) であり、このコードではない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 そのキーは無視し、同じ `@manifest` のほかのキーの上書きは適用する。
 
 - メッセージ: `ファイルの中で上書きできない設定です: <キー>。上書きできるのは paragraph-separator です`
 - 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`）
-- ADR: [docs/adr/0014](adr/0014-in-file-settings.md)
+- ADR: [docs/adr/0014](adr/0014-in-file-settings.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
 
 ### 主な原因
 
-- 書名や出力ターゲットのように、本の全体で一つの値を `@manifest` で変えようとした。
-- キーの綴りを誤った。
+- キーの綴りを誤った（`paragraph-separater` など）。
 
 ### 直し方
 
-本の全体の設定は `manifest.toml` に書く。
+キーの綴りを直す。
 ファイルの中で変えられるのは `[source]` のキー（`paragraph-separator`）だけである。
 
 ## G02051
@@ -5277,7 +5277,7 @@ IR の整数の欄は 64 ビットの符号付き整数に限るので、その�
 `@blank-line` だけは、位置がコマンドの行であり、引数の誤りのコードを出さず、このコードだけを出す。
 `@manifest` はその `@manifest` を無視し、`@style-def` は定義の全体を捨てる。
 引数も誤っていれば（[G02052](#g02052)、[G02077](#g02077)、[G02114](#g02114)、[G02116](#g02116) など）、引数の誤りのコードの後に出る。
-無視した `@manifest` のキーは上書きに使わないので、[G02050](#g02050) と [G02051](#g02051) は出さない。
+無視した `@manifest` のキーは上書きに使わないので、[G02050](#g02050)、[G02051](#g02051)、[G02164](#g02164) は出さない。
 
 - メッセージ: `<名前> は本体を持てません`。`<名前>` は `@` を付けたコマンドの名前である。
 - 段階とモジュール: 静的パス。ファイル設定の本体は前読み（golem-eval の `Golem.Eval.File.Block`）
@@ -7145,6 +7145,35 @@ number-text の style の値が誤っています
 ### 直し方
 
 語と読みには、空でない地の文を書く。
+
+## G02164
+
+manifest.toml のキーはファイルの中で上書きできません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`@manifest` のキーが、`manifest.toml` にあるが、ファイルの中で上書きできる `[source]` のキーでない（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+`manifest.toml` のキーは、表の中のキーも含めた、すべてのキーの末尾の名前である。
+`@manifest` は `key=value` の平らな形で書くので、`[targets.pdf]` の `isbn` のような表の中のキーも、書き手には `manifest.toml` のキーに見えるためである。
+`manifest.toml` のどのキーでもないキーは [G02050](#g02050) であり、このコードではない。
+そのキーは無視し、同じ `@manifest` のほかのキーの上書きは適用する。
+位置はそのキーと値（`key=value`）である。
+
+- メッセージ: `manifest.toml のキーはファイルの中で上書きできません: <キー>。上書きできるのは paragraph-separator です`
+- 段階とモジュール: 評価（golem-eval の `Golem.Eval.Settings`）
+- ADR: [docs/adr/0014](adr/0014-in-file-settings.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)
+
+### 主な原因
+
+- 書名や出力ターゲットのように、本の全体で一つの値を `@manifest` で変えようとした。
+
+### 直し方
+
+本の全体の設定は `manifest.toml` に書き、`@manifest` からそのキーを消す。
+ファイルの中で変えられるのは `[source]` のキー（`paragraph-separator`）だけである。
 
 ## G02165
 

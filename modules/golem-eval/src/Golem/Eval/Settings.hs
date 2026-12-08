@@ -28,6 +28,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST qualified as A
+import Golem.Parser.SourceSettings (manifestKeys)
 import Golem.Project.Feature (Feature (..), FeatureSite (..))
 import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localGradientDef, localRegexStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
@@ -137,7 +138,9 @@ out. Otherwise a wrong argument is left out (G02052, G02077, G02114,
 G02116; docs/adr ADR 0132) and the others take effect. A body does not
 hide the errors of the arguments: each cause has its code (docs/adr ADR
 0132; the audit of 2026-11-04, F-44), but the keys of a @manifest left
-out are not checked against the table (G02050, G02051).
+out are not checked against the table (G02050, G02051, G02164). A key
+of manifest.toml other than those of the table is G02164, any other key
+G02050 (root ADR 0547).
 -}
 fileSettings :: [(Text, Text -> Either Text (s -> s))] -> s -> [A.Located A.Block] -> (s, [Diagnostic])
 fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located sp (A.BlockCommand (A.Located _ "manifest") args body) <- header]
@@ -148,7 +151,9 @@ fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located
       | not (null body) = (s, ds <> argDiags <> bodyDiagnostics "@manifest" body)
       | otherwise =
           let apply (s', ds') (k, ksp, v) = case lookup k table of
-                Nothing -> (s', ds' <> [err "G02050" ksp (notOverridable k)])
+                Nothing
+                  | k `elem` manifestKeys -> (s', ds' <> [err "G02164" ksp (manifestOnly k)])
+                  | otherwise -> (s', ds' <> [err "G02050" ksp (notOverridable k)])
                 Just f -> case f (valueText v) of
                   Left m -> (s', ds' <> [err "G02051" ksp m])
                   Right g -> (g s', ds')
@@ -169,12 +174,11 @@ fileSettings table s0 header = foldl step (s0, []) [(sp, args, body) | A.Located
     valueText = \case
       LocalWord w -> w
       LocalString t -> t
-    notOverridable k =
-      "ファイルの中で上書きできない設定です: "
-        <> k
-        <> case map fst table of
-          [] -> ""
-          keys -> "。上書きできるのは " <> T.intercalate "、" keys <> " です"
+    notOverridable k = "ファイルの中で上書きできない設定です: " <> k <> overridable
+    manifestOnly k = "manifest.toml のキーはファイルの中で上書きできません: " <> k <> overridable
+    overridable = case map fst table of
+      [] -> ""
+      keys -> "。上書きできるのは " <> T.intercalate "、" keys <> " です"
 
 -- | One @style-def read: its span, kind, name and keys, or a regex style for a paragraph style (docs/adr ADR 0015).
 data Def

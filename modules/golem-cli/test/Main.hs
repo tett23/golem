@@ -232,7 +232,7 @@ tests =
         ([(status, _, err)], _) <- golemSteps files [["check", "--format", "json"]]
         assertEqual err (ExitFailure 1) status
         let parsed = J.eitherDecodeStrict' (TE.encodeUtf8 (T.pack err)) >>= parseEither (mapM fromDiagnostic)
-        sort <$> parsed @?= Right [("G02050", 10, 17), ("G02339", 27, 32), ("G02339", 35, 59), ("G02339", 35, 59)],
+        sort <$> parsed @?= Right [("G02164", 10, 17), ("G02339", 27, 32), ("G02339", 35, 59), ("G02339", 35, 59)],
       testCase "golem lint reports G05001 after the spaces at the end of a line (golem-lint ADR 0002)" $ do
         (_, err) <- golemIn [(p, if p == "a.gm" then "word  \nword\n" else c) | (p, c) <- projectFiles] ["lint"]
         assertBool err ("error[G05001]" `isInfixOf` err),

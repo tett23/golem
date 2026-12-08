@@ -1782,7 +1782,8 @@ paragraph-separator = "line"
 一つのファイルに適用される値は、ファイルの中の上書き（`@manifest`）、章の項目、`[source]`、既定の順で、最初に見つかったものとする。
 `@import` でだけ参照されるファイルには、そのファイルの `@manifest` か `[source]` の値が適用され、取り込む側には及ばない。
 
-`@manifest` で上書きできないキー（`title` など）は G02050、不正な値は G02051 とする。
+`@manifest` のキーのうち、`manifest.toml` にあるが上書きできないキー（`title` など）は G02164、`manifest.toml` のどのキーでもないキーは G02050、不正な値は G02051 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+`manifest.toml` のキーは、表の中のキー（`[targets.pdf]` の `isbn` など）も含めた、すべてのキーの末尾の名前であり、書き手が名前を決めるキー（`[vars]` の変数の名前など）は含まない。
 `@manifest` と `@style-def` の引数の誤りは原因ごとのコードとし、位置引数の数の誤りだけを G02052 とする（[docs/adr/0132](adr/0132-setting-command-codes-by-cause.md)）。
 
 既定は改行の様式である（[docs/adr/0193](adr/0193-line-paragraph-separator-by-default.md)）。
@@ -7573,7 +7574,7 @@ G02339 の対象になるキーは、G02077 の重複検査から外す。
 Emet やプラグインが受け取るキーワードは、解決先のコマンドのシグネチャに従う（[root ADR 0545](adr/0545-reject-unknown-built-in-keyword-arguments.md)、[root ADR 0567](adr/0567-preserve-dedicated-keyword-diagnostics.md)）。
 
 専用の diagnostic が同じ原因を扱う場合は、そのコードと範囲を使う。
-例えば、`@manifest` の上書きできないキーには G02050、`@path` の未知のキーには G02324 を出す。
+例えば、`@manifest` の上書きできないキーには G02164、`@path` の未知のキーには G02324 を出す。
 廃止した `@table` と `@listing` の `src=` には、位置引数に移す方法を案内する既存のコードを使う。
 
 各原稿の静的パスの後に、選んだターゲットと本の設定に従い、評価前に確定する条件を検査する（[root ADR 0546](adr/0546-check-book-wide-conditions-before-evaluation.md)）。
