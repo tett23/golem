@@ -639,7 +639,7 @@ flowchart TD
     project["golem-project<br/>マニフェスト、style.toml、import の解決"]
     regex["golem-regex<br/>正規表現スタイルの照合器"]
     parser["golem-parser<br/>PEG パーサー"]
-    eval["golem-eval<br/>式の評価とプラグインの展開"]
+    eval["golem-eval<br/>式とファイルの評価、プラグインと<br/>Emet の関数の呼び出し"]
     emet["golem-emet<br/>関数の言語 Emet"]
     doc["golem-doc<br/>意味論 IR とプラグインの ABI"]
     assemble["golem-assemble<br/>文書構造（S1）の集約"]
@@ -736,6 +736,22 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 - golem-regex は base、text、containers、array だけに依存する正規表現の照合器である（[docs/adr/0015](adr/0015-regex-styles.md)）。
 - golem-svg は base、bytestring、containers、text と、golem-color、golem-geometry だけに依存し、SVG の図版を PDF に描ける形に読む（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0496](adr/0496-share-the-paint-types-of-paths.md)、仕様は [golem-svg の仕様書](golem-svg/specifications.md)）。
   golem-pdf は golem-svg に依存せず、golem-typeset が golem-svg の描画を golem-pdf の描画に直す。
+
+### golem-eval の値の核
+
+golem-eval は、式文脈の評価、ファイル内の評価、プラグインと Emet の関数の呼び出しを一つのパッケージに持つ（[root ADR 0615](adr/0615-keep-golem-eval-one-package-and-fence-its-value-core.md)）。
+その中の七つのモジュールを、値の核とする。
+値の核は、`Golem.Eval.Value`、`Golem.Eval.Builtin`、`Golem.Eval.LiteralChecks`、`Golem.Eval.Number`、`Golem.Eval.Functions`、`Golem.Eval.Expr`、`Golem.Eval.Analysis` である。
+値の核は、`.gm` の式と Emet の関数が共有する値の意味を持つ。
+
+値の核とファイルの評価の境は、import の向きで決まる。
+値の核のモジュールは、golem-eval の中では値の核のモジュールだけを import する。
+golem-emet と golem-plugin のライブラリは、golem-eval のうち値の核のモジュールだけを import し、ファイルの評価（`Golem.Eval.File.*` など）を使わない。
+golem-lint、golem-evaluate、golem-lsp、golem-driver、golem-cli と、テストスイートは、この境の制限を受けない。
+Emet の関数の表（`FunctionTable`）は、golem-evaluate が golem-emet の `functionNamespaces` で埋めるので、golem-eval は golem-emet に依存しない。
+
+この境は、`scripts/ci/test.sh` の `eval_value_core` が `.cabal` とソースの import の行を読んで確かめる。
+値の核にモジュールを足すときは、関数の中の一覧も変える。
 
 ### golem-doc と、そこから分けたモジュール
 

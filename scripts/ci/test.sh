@@ -7066,6 +7066,92 @@ rm "$SM/modules/golem-eval/src/Golem/Eval/File/B.hs"
 run split_modules "$SM"
 expect "root ADR 0497 I3: a module of the .cabal without its source" 1 "root ADR 0497 I3: Golem.Eval.File.B has no source"
 
+# ---------------------------------------------------------------- root ADR 0615
+
+# "module NAME" and "src DIR" of the library stanza of a .cabal; an if or
+# an else line ends the field before it
+vc_fields() {
+  awk '
+    /^[^ \t-]/ { lib = ($1 == "library"); field = ""; next }
+    !lib { next }
+    /^[ \t]*--/ { next }
+    /^[ \t]+(if|else)([ \t]|$)/ { field = ""; next }
+    {
+      line = $0
+      if (match(line, /^[ \t]+[A-Za-z-]+:/)) {
+        name = substr(line, RSTART, RLENGTH); gsub(/[ \t:]/, "", name)
+        field = name; line = substr(line, RSTART + RLENGTH)
+      }
+      n = split(line, w, /[ \t,]+/)
+      for (i = 1; i <= n; i++) {
+        if (w[i] == "") continue
+        if (field == "exposed-modules" || field == "other-modules") print "module " w[i]
+        else if (field == "hs-source-dirs") print "src " w[i]
+      }
+    }' "$1"
+}
+
+# the Golem.Eval. modules a Haskell file imports, one a line, sorted
+vc_imports() {
+  grep -E '^import[[:space:]]+(qualified[[:space:]]+)?Golem\.Eval\.' "$1" |
+    sed -E 's/^import[[:space:]]+(qualified[[:space:]]+)?//; s/[^A-Za-z0-9_.].*$//' | LC_ALL=C sort -u
+}
+
+# vc_check INVARIANT FILE: one line for each import of FILE outside the list
+vc_check() {
+  for vc_i in $(vc_imports "$2"); do
+    case " $vc_list " in
+      *" $vc_i "*) ;;
+      *)
+        echo "root ADR 0615 $1: ${2#"$vc_root"/} imports $vc_i"
+        vc_bad=1
+        ;;
+    esac
+  done
+}
+
+# eval_value_core ROOT: the value core of golem-eval stays fenced (root ADR
+# 0615). Every module of the list is in the library of golem-eval.cabal and
+# has a source (I1); the sources of the list import no other Golem.Eval.
+# module (I2); the sources of every hs-source-dirs of the libraries of
+# golem-emet and golem-plugin, those under an if included, import no
+# Golem.Eval. module outside the list (I3). Each finding is one line on
+# stdout; exit code 1 when there is one (I4).
+eval_value_core() {
+  vc_root=$1 vc_bad=0
+  vc_list="Golem.Eval.Value Golem.Eval.Builtin Golem.Eval.LiteralChecks Golem.Eval.Number Golem.Eval.Functions Golem.Eval.Expr Golem.Eval.Analysis"
+  vc_eval=$vc_root/modules/golem-eval/golem-eval.cabal
+  vc_fields "$vc_eval" >"$WORK/vc-eval"
+  for vc_m in $vc_list; do
+    if ! grep -qxF "module $vc_m" "$WORK/vc-eval"; then
+      echo "root ADR 0615 I1: $vc_m is not in golem-eval.cabal"
+      vc_bad=1
+    fi
+    vc_file=
+    for vc_d in $(awk '$1 == "src" { print $2 }' "$WORK/vc-eval"); do
+      vc_f=$vc_root/modules/golem-eval/$vc_d/$(printf '%s' "$vc_m" | tr . /).hs
+      if [ -f "$vc_f" ]; then vc_file=$vc_f; break; fi
+    done
+    if [ -z "$vc_file" ]; then
+      echo "root ADR 0615 I1: $vc_m has no source"
+      vc_bad=1
+      continue
+    fi
+    vc_check I2 "$vc_file"
+  done
+  for vc_pkg in golem-emet golem-plugin; do
+    vc_cabal=$vc_root/modules/$vc_pkg/$vc_pkg.cabal
+    [ -f "$vc_cabal" ] || continue
+    for vc_d in $(vc_fields "$vc_cabal" | awk '$1 == "src" { print $2 }' | sort -u); do
+      [ -d "$vc_root/modules/$vc_pkg/$vc_d" ] || continue
+      for vc_f in $(find "$vc_root/modules/$vc_pkg/$vc_d" -name '*.hs' | LC_ALL=C sort); do
+        vc_check I3 "$vc_f"
+      done
+    done
+  done
+  return "$vc_bad"
+}
+
 # tests of eval_value_core (root ADR 0615): the repository, then a fixture
 # with the seven modules of the value core, four modules outside it,
 # golem-emet (a library and a test suite) and golem-plugin (a
