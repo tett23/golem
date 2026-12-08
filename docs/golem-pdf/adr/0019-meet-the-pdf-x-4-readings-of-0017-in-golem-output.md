@@ -1,6 +1,6 @@
 # ADR 0019: Golem の PDF/X-4 の出力を、0017 の判定の決定に合わせる
 
-Status: superseded-pending [{"part":"実装すること の CID キーの CFF","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"実装すること の diagnostic","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"不変条件 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"テスト設計 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"}]
+Status: superseded [{"part":"実装すること の CID キーの CFF","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"実装すること の diagnostic","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"不変条件 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"},{"part":"テスト設計 の I8","by":["docs/golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md"],"kind":"replace"}]
 
 ## 文脈
 
