@@ -3,6 +3,8 @@ module Golem.Typeset.Flow.Units
   ( isLatin,
     noIndent,
     alignToSpine,
+    paraLayoutAlign,
+    frameLineShifts,
     listInner,
     unitLineWidth,
     unitEndIndent,
@@ -21,6 +23,7 @@ module Golem.Typeset.Flow.Units
     unitSpine,
     unitFitted,
     breakUnit,
+    breakAlignedIn,
     fitAlign,
     fitWarnings,
     fillDistributeWarnings,
@@ -75,17 +78,24 @@ layoutAlign = \case
   UTocEntry _ _ i _ -> alignOf i
   _ -> A.Justified (Just A.LineStart)
   where
-    alignOf i = case inAlign i of
-      ParaLeft -> A.Ragged A.LineStart
-      ParaCenter -> A.Ragged A.LineCenter
-      ParaRight -> A.Ragged A.LineEnd
-      ParaLeftJustified -> A.Justified (Just A.LineStart)
-      ParaCenterJustified -> A.Justified (Just A.LineCenter)
-      ParaRightJustified -> A.Justified (Just A.LineEnd)
-      ParaFullyJustified -> A.Justified Nothing
-      ParaTowardsSpine -> A.Ragged A.LineStart
-      ParaAwayFromSpine -> A.Ragged A.LineStart
-      ParaDistributed -> A.Distributed
+    alignOf = paraLayoutAlign . inAlign
+
+{- | How golem-layout breaks and sets the lines of an align of a paragraph
+style (docs/adr/0189): those towards and away from the spine as left
+until their page is known.
+-}
+paraLayoutAlign :: ParaAlign -> A.ParaAlign
+paraLayoutAlign = \case
+  ParaLeft -> A.Ragged A.LineStart
+  ParaCenter -> A.Ragged A.LineCenter
+  ParaRight -> A.Ragged A.LineEnd
+  ParaLeftJustified -> A.Justified (Just A.LineStart)
+  ParaCenterJustified -> A.Justified (Just A.LineCenter)
+  ParaRightJustified -> A.Justified (Just A.LineEnd)
+  ParaFullyJustified -> A.Justified Nothing
+  ParaTowardsSpine -> A.Ragged A.LineStart
+  ParaAwayFromSpine -> A.Ragged A.LineStart
+  ParaDistributed -> A.Distributed
 
 -- | Whether the lines of a unit go towards the spine (True) or away from it (False) (docs/adr/0189).
 spineOf :: UnitKind -> Maybe Bool
@@ -104,11 +114,35 @@ alignToSpine geom pages lines' = foldl' move lines' [(lid, poNumber p) | p <- pa
   where
     move m (lid, n) = Map.adjust (at n) lid m
     at n sl = case slSpine sl of
-      Just towards ->
-        let gutterLeft = gutterSide (pgBindingRight geom) n == SideLeft
-            toEnd = towards /= gutterLeft
-         in sl {slIndent = slIndent sl + (if toEnd then A.lineSlack (slLine sl) else 0), slSpine = Nothing}
+      Just towards -> sl {slIndent = slIndent sl + spineShift (pgBindingRight geom) n towards (slLine sl), slSpine = Nothing}
       Nothing -> sl
+
+{- | How far a line set towards (True) or away from (False) the spine moves
+on page n of a book bound on the right or not: its slack when the side
+it goes to is the end of the line, the right (docs/adr/0189).
+-}
+spineShift :: Bool -> Int -> Bool -> Line -> Sp
+spineShift bindingRight n towards l =
+  let gutterLeft = gutterSide bindingRight n == SideLeft
+   in if towards /= gutterLeft then A.lineSlack l else 0
+
+{- | How far each line of a paragraph of an align set in a text frame on
+page n moves toward the end of its line (root ADR 0624): a line not
+justified by the slack of its line ('A.lineShift'), the last as the last
+of a paragraph of the body; a line towards or away from the spine of a
+horizontal frame to the side of the spine of its page, or the other side
+('spineShift'), and of a vertical frame from its start, as left.
+-}
+frameLineShifts :: Bool -> Int -> Bool -> ParaAlign -> [Line] -> [Sp]
+frameLineShifts bindingRight n vertical a ls =
+  [ A.lineShift (paraLayoutAlign a) (k == length ls - 1) l + spine l
+  | (k, l) <- zip [0 :: Int ..] ls
+  ]
+  where
+    spine l = case a of
+      ParaTowardsSpine | not vertical -> spineShift bindingRight n True l
+      ParaAwayFromSpine | not vertical -> spineShift bindingRight n False l
+      _ -> 0
 
 -- | Mi: the width of the innermost list around a unit (golem-driver ADR 0013).
 listInner :: Map Int Sp -> Unit -> Sp
@@ -367,9 +401,16 @@ unitFitted fe u = case unitFit u of
 ADR 0491).
 -}
 breakUnit :: ComposeEnv -> Unit -> Params -> (Int -> Sp) -> [Item] -> Breaks
-breakUnit env u ps width items =
-  let a = unitAlign u
-      breaks = A.breakAligned a ps width items
+breakUnit env u = breakAlignedIn env (unitAlign u)
+
+{- | Items broken into lines by an alignment ('A.breakAligned'): the lines
+of distributed spread ('distributeLine') and their boxes of [distribute]
+opened after (root ADR 0491). The lines of the body ('breakUnit') and of
+text frames (root ADR 0624).
+-}
+breakAlignedIn :: ComposeEnv -> A.ParaAlign -> Params -> (Int -> Sp) -> [Item] -> Breaks
+breakAlignedIn env a ps width items =
+  let breaks = A.breakAligned a ps width items
    in if a == A.Distributed then breaks {brLines = map (flattenLine . distributeLine env) (brLines breaks)} else breaks
 
 {- | A set line of a distributed paragraph (root ADR 0491): what the line

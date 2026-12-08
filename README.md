@@ -276,6 +276,7 @@ PDF では約物と罫線の区切りを後続の最初の行と同じ段に置�
 矩形フレームは `position-anchor = { path = "guide", point = "corner" }` で名前を付けたパスの節点に合わせられる。
 パスの節点には `incoming` と `outgoing` のハンドルを指定して、その前後の区間を三次ベジェ曲線にできる（[root ADR 0571](docs/adr/0571-name-path-anchor-points.md)）。
 段落や図版を原稿の `@set` で内容の変数として宣言すると、複数の `@frame` に渡せる（[root ADR 0531](docs/adr/0531-content-variables-declared-by-set.md)）。
+フレームの文字の行は、フレームの段落スタイルの `align` でそろう（[root ADR 0624](docs/adr/0624-align-the-lines-of-text-frames.md)）。
 マスターページが置くフレームは `wrap = "around"` で本文を避けられる。
 本文の行はフレームの分だけ短くなり、表、コードブロック、図版はフレームを越えた位置に送られる（[root ADR 0456](docs/adr/0456-keep-every-block-off-around-frames.md)）。
 HTML と EPUB は `@frame` の段落か画像をその位置の `aside` に書き、マスターページのフレームの文字と画像は書かない。

@@ -10,6 +10,7 @@ import FigureColorSpec (figureColorTests)
 import FitCharactersSpec (fitCharactersTests)
 import FitFigureSpec (fitFigureTests)
 import FontMetricsSpec (fontMetricsTests)
+import FrameAlignSpec (frameAlignTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HalftoneSpec (halftoneTests)
@@ -76,6 +77,7 @@ tests =
       openingIndentTests,
       fitCharactersTests,
       dropCapsTests,
+      testGroup "the align of the lines of text frames (root ADR 0624)" frameAlignTests,
       unicodeFontTests,
       fontMetricsTests,
       colourGlyphTests

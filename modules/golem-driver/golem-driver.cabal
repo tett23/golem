@@ -216,6 +216,8 @@ test-suite golem-driver-page-test
     FillDistributeSpec
     DropCapsSpec
     FramesSpec
+    FrameAlignSpec
+    FrameAlignSpec
     HeadingLevelsSpec
     KeepBookPartsSpec
     KeepOptionsSpec

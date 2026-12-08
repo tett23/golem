@@ -1,6 +1,6 @@
 # ADR 0624: フレームの行を、段落スタイルの `align` でそろえる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
