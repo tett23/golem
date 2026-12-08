@@ -119,6 +119,7 @@ test-suite golem-layout-test
                     FeaturesSpec
                     ScriptSpec
                     PhysicalPaginateSpec
+                    SplitFigureSpec
                     FreeGeometrySpec
                     LinePitchGapSpec
                     Fixtures

@@ -1296,7 +1296,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | pfSplit pf > 1 ->
         let parts = zip [nextId ..] [p {pfPart = (\fp -> fp {fprBase = nextId}) <$> pfPart p} | p <- figureParts (pgLinePitch (feGeom fe)) pf]
             flows = [FFigure j (fromIntegral (pfLines p) * pgLinePitch (feGeom fe)) (if j == nextId then unitLabel u else []) (if null (pfCaption p) then [] else fmarks) | (j, p) <- parts]
-         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> flows, nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
   where
     nextId = nuNext nb
@@ -2127,6 +2127,7 @@ destAnchors book units firsts figs headingSpans flow =
       FHeading {fhLines = lbs} -> concatMap ofBox lbs
       FDefTerm lbs -> concatMap ofBox lbs
       FFigure {ffId = fid, ffLabels = ls, ffMarks = ms} -> ofFigure fid ls ms
+      FSplitFigure parts -> concatMap ofFlow parts
       FWrapped {fwId = fid, fwLabels = ls, fwMarks = ms, fwBeside = lbs} -> ofFigure fid ls ms <> concatMap ofBox lbs
       FPageFigure {fpId = fid, fpLabels = ls, fpMarks = ms} -> ofFigure fid ls ms
       FContinued _ lbs -> concatMap ofBox lbs

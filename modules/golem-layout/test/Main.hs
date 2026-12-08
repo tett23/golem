@@ -80,6 +80,7 @@ import PaginateFixtures (paginate, paginateIn)
 import PaginateInvariantsSpec (invariantTests)
 import PaginateSpec (paginateTests)
 import PhysicalPaginateSpec (physicalPaginateTests)
+import SplitFigureSpec (splitFigureTests)
 import PhoneticSpec (phoneticTests)
 import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
@@ -433,6 +434,7 @@ tests =
       urlBreakTests,
       pullInTests,
       physicalPaginateTests,
+      splitFigureTests,
       avoidTests,
       freeGeometryTests,
       linePitchGapTests,
