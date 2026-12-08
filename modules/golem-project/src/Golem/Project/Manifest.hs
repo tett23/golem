@@ -978,12 +978,14 @@ decodeStrictWithReasons schema fid src =
       Right tab ->
         let unknown = unknownKeys schema tab
             report = Left . map one . sortOn (fmap (\(Position _ l c) -> (l, c)) . matchAnn)
-            one (MatchMessage loc path msg) =
-              diagnostic
-                (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102")
-                Error
-                (positionSpan fid src loc)
-                (schemaMessage path msg)
+            -- a failure that carries its code keeps it (G09105 and G09106, root ADR 0547)
+            one (MatchMessage loc path coded) =
+              let (own, msg) = codedMessage coded
+               in diagnostic
+                    (fromMaybe (if msg == naturalOutOfRange then "G02103" else if "unexpected key: " `isPrefixOf` msg then "G09103" else "G09102") own)
+                    Error
+                    (positionSpan fid src loc)
+                    (schemaMessage path msg)
          in case runMatcher (fromValue (Table' (Position 0 1 1) tab)) of
               Failure es -> report (es <> unknown)
               Success ws a -> case filter (not . isPrefixOf "unexpected key: " . matchMessage) ws <> unknown of
