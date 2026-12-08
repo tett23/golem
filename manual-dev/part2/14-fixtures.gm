@@ -90,7 +90,7 @@ golem-fixtures は [code: base]、[code: text]、[code: containers]、[code: byt
 golem-font のテストが使うフォントは、[code: modules/golem-font/test/fonts/] に置いてある。
 PDF の決定性の検査（[code: scripts/determinism.sh]）も、ここの Source Han Sans のサブセットと Source Sans Pro で組む。
 ライセンスの文書（[code: OFL.txt]、[code: SourceSerif4-OFL.txt]）と出典の README が同じディレクトリにある。
-CFF2 の輪郭の試料（[code: SourceSerif4Variable-Roman.otf]）は、Source Serif 4 の配布物から手を加えずに写した。
+CFF2 の輪郭のフィクスチャ（[code: SourceSerif4Variable-Roman.otf]）は、Source Serif 4 の配布物から手を加えずに写した。
 このフォントのライセンスは予約フォント名（Reserved Font Name）の Source を持ち、手を加えた版にはその名前を使えないので、サブセットにしていない。
 
 二つのマニュアルのフォントは、リポジトリに入れない。

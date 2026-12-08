@@ -15,7 +15,7 @@ PDF にカラーグリフを描く決まり（[root ADR 0594](../../../../../doc
 
 `test_glyphs` の二つのフォントは、COLR のバージョン 0 と 1 の各ペイントを、私用領域の文字ごとに一つずつ収める。
 バージョン 0 のレイヤーを持つ字は U+F0E00 の一つである。
-`samples-picosvg.ttf` は、OpenType SVG のグリフ（`simple_linear` などの合字）を持つ試料である。
+`samples-picosvg.ttf` は、OpenType SVG のグリフ（`simple_linear` などの合字）を持つ fixture である。
 文字とペイントの対応は、入手元の `glyph_descriptions.md` にある。
 
 Noto Color Emoji の二つのサブセットは、FontTools 4.60.1 の `pyftsubset` で作る。

@@ -292,5 +292,5 @@ CI の [code: visual] は新しい版だけで描くので、この比べ方は�
 パッチバージョンの規則（参照を変えない）は、shem の画素のために変わる参照に限る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0100-raise-shem-to-v0-1-0-rc3-and-pre-release-bumps.md]（docs/adr の ADR 0100「shem を v0.1.0-rc3 に上げ、pre-release の識別子を変える版の上げ方を決める」）]
 
 shem は、読む PDF の部分集合の外の入力に出会うと、画像を一枚も書かずに失敗する。
-Golem の Writer が新しい演算子や資源を書く変更は、先に shem を直してリリースし、その版に上げてから入れる。
+Golem の Writer が新しい演算子やリソースを書く変更は、先に shem を直してリリースし、その版に上げてから入れる。
 版を上げる変更は、Writer の変更と同じプルリクエストか、その前のプルリクエストに入れる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]

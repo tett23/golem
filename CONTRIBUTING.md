@@ -301,7 +301,7 @@ SHA-256 は取ったアーカイブから自分で計算し、shem の release �
 違うページがあれば、shem のリリースノートの「変更」を引き、そのページの前後の画像（成果物 `visual-diff`）を見てから参照を受け入れる。
 版上げが Golem の入力（固定した版の名前を書いた開発者のマニュアルの本文など）を変えたために変わったページの参照は、版上げの種類によらず直してよい。
 直してよいのは、古い版と新しい版で同じ SHA-256 になるページに限る。
-Golem の PDF の Writer が新しい演算子や資源を書く変更は、先に shem を直してリリースし、固定した版を上げてから入れる。
+Golem の PDF の Writer が新しい演算子やリソースを書く変更は、先に shem を直してリリースし、固定した版を上げてから入れる。
 shem は読めない PDF に出会うと、画像を書かずに失敗するからである。
 `cabal.project.freeze` で固定した依存のバージョンを変えるときも、変更の理由をプルリクエストに書く。
 リリースノートを書く Claude Code のバージョンは、`mise.toml` の `"npm:@anthropic-ai/claude-code"` に正確な値で固定してある（[docs/adr/0044](./docs/adr/0044-release-workflow-hardening.md)）。
@@ -435,7 +435,7 @@ aarch64 の GHC の threaded のランタイムには、.emet を構文解析す
 外来語の区切りのような、並列でない中黒は使ってよい。
 
 用語は [docs/manual-policy.md](./docs/manual-policy.md) の規則に従う。
-開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
+開発者のマニュアルの規則（「診断」ではなく diagnostic、「資産」ではなくアセット、「機械」ではなくマシンか計算機、「お知らせ」ではなく notice と info）と、二つのマニュアルに共通する規則（「書体」と「フォント」の使い分け、version は「版」ではなくバージョン、public domain は「公有」ではなくパブリックドメイン、「資源」ではなくリソース、「燃料」ではなく fuel、「試料」ではなく fixture）は、`docs/` の仕様書、README、CONTRIBUTING、新しい ADR にも当てはめる。
 コミット済みの ADR は変えられないので、古い用語のまま残す。
 
 文字と行で判定できる規則は、textlint で検査する（[docs/adr/0036](./docs/adr/0036-textlint-for-documents.md)）。

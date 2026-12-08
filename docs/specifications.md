@@ -872,11 +872,11 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
-  見張りは、tasty の `withResource` の資源を作る処理と片づける処理も包み、そのあいだを「最後のテストが終わってからの時間」に数えない（[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md)）。
-  資源を作り終えるか片づけ終えると、その時から数え直す。
-  資源を作る処理と片づける処理には見張りの上限を当てず、時間の上限はスイートの打ち切りだけである。
-  見張りが止めるときに資源を作っているか片づけている最中なら、テストの行の後、ランタイムの心拍の行の前に、資源ごとに `watchdog: a resource of the group "<グループ>" is being acquired or released, for <秒> seconds` の行を書く。
-  `<グループ>` は、資源を包む `testGroup` の名前を、外側から `/` でつないだものである。
+  見張りは、tasty の `withResource` のリソースを作る処理と片づける処理も包み、そのあいだを「最後のテストが終わってからの時間」に数えない（[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md)）。
+  リソースを作り終えるか片づけ終えると、その時から数え直す。
+  リソースを作る処理と片づける処理には見張りの上限を当てず、時間の上限はスイートの打ち切りだけである。
+  見張りが止めるときにリソースを作っているか片づけている最中なら、テストの行の後、ランタイムの心拍の行の前に、リソースごとに `watchdog: a resource of the group "<グループ>" is being acquired or released, for <秒> seconds` の行を書く。
+  `<グループ>` は、リソースを包む `testGroup` の名前を、外側から `/` でつないだものである。
   見張りがプロセスを止めるときは、走っていたテストの名前とランタイムの心拍の行の後、`watchdog: aborting the process` の行の前に、子のプロセスとスレッドの行を書く（[docs/adr/0501](adr/0501-list-the-child-processes-and-threads-when-the-watchdog-fires.md)）。
   Linux では、このプロセスを親に持つ子のプロセスごとに、`watchdog: child <pid> (<名前>) state <状態> wchan <wchan>` の行と、その子の各スレッドの `watchdog: child <pid> thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
   子の後に、このプロセスの各スレッドの `watchdog: thread <tid> (<名前>) state <状態> wchan <wchan>` の行を書く。
@@ -1704,9 +1704,9 @@ paragraph-separator = "line"
 
 ### 黒塗り
 
-`[hide width=6zw: 非公開の語句]` はスロットを一つの黒い矩形に置き換える。幅の既定値は `4zw` で、行送り方向の寸法はその場所の文字サイズである。`@hide height=18mm` は本体を黒い矩形に置き換える。行送り方向は `height` で指定し、文字が進む方向の寸法は `width` を省くと段の幅にする。スロットと本体の命令は評価せず、本文、診断の抜粋、図版の資源にも含めない。HTML・EPUB とタグ付き PDF には読み上げ用の「黒塗り」を付け、プレーンテキストには `[黒塗り]` を出す。 [root ADR 0589](adr/0589-hide-manuscript-and-pdf-content.md)
+`[hide width=6zw: 非公開の語句]` はスロットを一つの黒い矩形に置き換える。幅の既定値は `4zw` で、行送り方向の寸法はその場所の文字サイズである。`@hide height=18mm` は本体を黒い矩形に置き換える。行送り方向は `height` で指定し、文字が進む方向の寸法は `width` を省くと段の幅にする。スロットと本体の命令は評価せず、本文、診断の抜粋、図版のリソースにも含めない。HTML・EPUB とタグ付き PDF には読み上げ用の「黒塗り」を付け、プレーンテキストには `[黒塗り]` を出す。 [root ADR 0589](adr/0589-hide-manuscript-and-pdf-content.md)
 
-`@hide page=3 x=20mm y=30mm width=36mm height=8mm` は PDF の指定ページの矩形を隠す。ページ番号は成果物の先頭から数え、原点は仕上がり範囲の左上とする。座標と寸法を絶対長さで指定し、命令に本体を付けない。Golem は、交差した描画項目を出力する前に除き、その上に黒い矩形を描く。交差や資源の共有関係を確定できない指定と、ページ座標を使う原稿を PDF 以外に出力する指定はエラーになる。エラーになった出力の既存ファイルはそのまま残る。
+`@hide page=3 x=20mm y=30mm width=36mm height=8mm` は PDF の指定ページの矩形を隠す。ページ番号は成果物の先頭から数え、原点は仕上がり範囲の左上とする。座標と寸法を絶対長さで指定し、命令に本体を付けない。Golem は、交差した描画項目を出力する前に除き、その上に黒い矩形を描く。交差やリソースの共有関係を確定できない指定と、ページ座標を使う原稿を PDF 以外に出力する指定はエラーになる。エラーになった出力の既存ファイルはそのまま残る。
 
 ### 続けて書いたブロックコマンドと本体
 
@@ -2146,7 +2146,7 @@ shem は、同じ版なら環境によらず同じ画素を出すと約束して
 版上げが Golem の入力（固定した版の名前を書いた開発者のマニュアルの本文など）を変えたために変わるページの参照は、版上げの種類によらず直してよい。
 直してよいのは、古い版と新しい版で同じ SHA-256 になるページに限る。
 
-Golem の Writer が shem の読まない演算子や資源を書くようになるときは、先に shem を直してリリースし、固定した版を上げる。
+Golem の Writer が shem の読まない演算子やリソースを書くようになるときは、先に shem を直してリリースし、固定した版を上げる。
 この順は、`scripts/visual/pdf-subset.txt` の検査で保つ（[ADR 0294](adr/0294-draw-images-and-figures-in-the-visual-regression-test.md)）。
 この一覧は、見た目の回帰テストの入力の PDF が使い、固定した shem が読む種類を、一行に一つずつ書く。
 種類は、ページと Form XObject の内容の演算子、ストリームのフィルタ、色の空間（`Indexed` と Separation の基の色の空間を含む）、XObject の `Subtype`、フォントの `Subtype` である。
@@ -2278,12 +2278,12 @@ CI は、`\|` と書いた四つの箇所の前後の文字列を `--has` に、
 `pdfinfo -url` で、横組みと縦組みの PDF のリンクの注釈の URL とページが原稿のとおりであることを確かめる。
 Poppler は CI で走らせるだけで、Golem にはリンクせず、`golem` から呼ばない。
 
-golem-driver のテストは、ほかのツールが書き出した図版の試料（`modules/golem-driver/test/fixtures/figures-external/`）も置いて組む（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-試料は、六つのツール（Inkscape、LibreOffice Draw、Chromium の印刷、matplotlib、pdfTeX、LuaTeX）の PDF と、Inkscape と draw.io の SVG である。
-試料ごとに、置けるか、[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md) の表のどの理由で拒むか、G08011 になるかを期待として持つ。
-置いた PDF は `qpdf --check` を通り、置ける PDF の試料は、元のページと、それを等倍で置いた図の範囲を同じ画素の数で `pdftoppm` にかけ、チャネルの差の平均が 5 以下であることを確かめる。
-閾値は、試料で測った最大の 2.56 の二倍ほどである。
-Illustrator の試料は今はなく、ファイルがなければテストはその行を飛ばす（試料を加える予定は [docs/roadmap.md](roadmap.md) の「Adobe の製品で確かめる見た目」）。
+golem-driver のテストは、ほかのツールが書き出した図版の fixture（`modules/golem-driver/test/fixtures/figures-external/`）も置いて組む（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
+fixture は、六つのツール（Inkscape、LibreOffice Draw、Chromium の印刷、matplotlib、pdfTeX、LuaTeX）の PDF と、Inkscape と draw.io の SVG である。
+fixture ごとに、置けるか、[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md) の表のどの理由で拒むか、G08011 になるかを期待として持つ。
+置いた PDF は `qpdf --check` を通り、置ける PDF の fixture は、元のページと、それを等倍で置いた図の範囲を同じ画素の数で `pdftoppm` にかけ、チャネルの差の平均が 5 以下であることを確かめる。
+閾値は、fixture で測った最大の 2.56 の二倍ほどである。
+Illustrator の fixture は今はなく、ファイルがなければテストはその行を飛ばす（fixture を加える予定は [docs/roadmap.md](roadmap.md) の「Adobe の製品で確かめる見た目」）。
 
 x86-64 の `outputs` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
 `epub-forms` は、引用と `@bibliography` を別のファイルに置き、`@toc depth=1` で階層 3 までの見出しを持ち、見本のプラグイン `glossary` のチャネルを使う。
@@ -6437,8 +6437,8 @@ PDF を読む処理は golem-pdf の `Golem.Pdf.Import` に Haskell で書き、
 - 相互参照の表と相互参照のストリーム、オブジェクトのストリーム、`/Prev` と `/XRefStm` を読む。後の改訂の項目が前の改訂に勝つ。壊れた相互参照は直さない。
 - ページの `Resources`、`MediaBox`、`CropBox`、`Rotate` はページの木の親から引き継ぐ。切り抜きの枠は、CropBox（なければ MediaBox）を MediaBox との共通部分にしたものとする。`Rotate` は Form XObject の `Matrix` で表す。
 - 図版の大きさは、PNG と JPEG では画素の縦横の比、PDF では回転した後の切り抜きの枠の縦横の比で決める。
-- 資源から参照をたどって届くオブジェクトだけを、ファイルの中の順にたどって一度ずつ写す。ページの注釈、`Metadata`、しおり、出力インテントは写さない。ファイルのバイト列とページが同じ図版には Form XObject を一つだけ書く。バイト列が同じファイルの別のページは共通のオブジェクトを一度だけ写す。
-- 取り込みの資源には上限がある（[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)）。値と数え方は [golem-pdf の仕様書](golem-pdf/specifications.md) に書く。
+- リソースから参照をたどって届くオブジェクトだけを、ファイルの中の順にたどって一度ずつ写す。ページの注釈、`Metadata`、しおり、出力インテントは写さない。ファイルのバイト列とページが同じ図版には Form XObject を一つだけ書く。バイト列が同じファイルの別のページは共通のオブジェクトを一度だけ写す。
+- 取り込みのリソースには上限がある（[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)）。値と数え方は [golem-pdf の仕様書](golem-pdf/specifications.md) に書く。
   - 一つの図版の取り込みで展開するバイト数は、フィルタの各段の出力を合わせて 256 MiB までとする。同じストリームは一度だけ展開する。画像のストリームは展開せずに写すので、数えない。
   - ページの木で一つのノードを二度指す PDF、相互参照の項目がすべての改訂を合わせて 8,388,607 を超える PDF、予測子の値が範囲の外にある PDF は、G08010 で拒む。
 - ページの `Contents` で同じストリームを何度も名指しすると、そのストリームを出力でも一度だけ書き、名指しの位置から呼ぶ（[docs/adr/0051](adr/0051-reuse-repeated-pdf-content-streams.md)）。
@@ -6447,7 +6447,7 @@ PDF を読む処理は golem-pdf の `Golem.Pdf.Import` に Haskell で書き、
   つないだ内容の長さは、各ストリームの長さの和に、隣り合うストリームのあいだに入れる改行を 1 バイトずつ足したものである（[Golem ADR 0359](adr/0359-imported-content-separators.md)）。
   展開の合計とつないだ内容は、別々に 256 MiB までとし、どちらもつなぐ前に確かめる。
   改行は展開の合計に数えないので、二つのストリームの展開がちょうど 256 MiB のページは、展開の上限に収まっても、つなぐと 256 MiB と 1 バイトになり、G08015 とする。
-  展開の合計が上限を超えるページは、ページの資源の展開で超える場合も、つないだ内容の長さにかかわらず G08010 とする。
+  展開の合計が上限を超えるページは、ページのリソースの展開で超える場合も、つないだ内容の長さにかかわらず G08010 とする。
   呼ぶ先にするストリームのオブジェクトの番号が 2147483647 を超えれば、G08020 とする（[ADR 0259](adr/0259-record-what-the-audit-of-the-ci-release-and-tooling-adrs-found-on-2026-11-09.md)）。
 - 内容のストリームは復号し、DeviceRGB を書き換えてから Flate で圧縮し直す。画像などのストリームはそのまま写す。
 - DeviceRGB は、sRGB のプロファイルの ICCBased に置き換える。内容のストリームの `r g b rg` は `/GolemSRGB cs r g b sc` に、`RG` は `CS` と `SC` の組に書き換える。
@@ -6743,7 +6743,7 @@ JPEG の色変換は、8-bit の Huffman 符号化による baseline、extended 
 色を指定しない場合は、この復号方式の制限を適用せず、従来と同じように元の JPEG を扱う。
 
 PDF 図版の色置換は、線、塗りと文字、Form の参照をたどった描画、シェーディング、パターンと、対応する画像を判定する。
-線、塗りと文字の色空間は、DeviceGray、DeviceRGB、DeviceCMYK と、`cs` と `CS` の演算子が資源の名前で選ぶ CalGray、CalRGB、Lab、ICCBased、Indexed に対応する（[root ADR 0425](adr/0425-classify-colors-of-imported-pdf-figures.md)）。
+線、塗りと文字の色空間は、DeviceGray、DeviceRGB、DeviceCMYK と、`cs` と `CS` の演算子がリソースの名前で選ぶ CalGray、CalRGB、Lab、ICCBased、Indexed に対応する（[root ADR 0425](adr/0425-classify-colors-of-imported-pdf-figures.md)）。
 CalGray、CalRGB、Lab の色は、色を変換せずに、切り詰めた成分の値のまま分類する。
 CalGray と CalRGB の成分は 0 から 1 に、Lab の L* は 0 から 100 に、a* と b* は色空間の Range に切り詰め、有理数のまま比べる。
 CalGray はつねに白黒の濃淡で、灰色の値はその成分である。
@@ -6760,7 +6760,7 @@ Indexed の基底は、DeviceGray、DeviceRGB、DeviceCMYK、CalGray、CalRGB、
 ほかの基底の表の値は、0 から 255 を 0 から 1 に写す。
 ADR は Indexed の基底を挙げていないが、表の値は基底の色空間の色なので、この仕様で基底と同じ規則を当てはめると決めた。
 データの色空間が Gray、RGB、CMYK、Lab のどれでもないか、データの色空間の成分数が N と一致しない ICCBased は G08113 とする。
-Form が引き継ぐ色と不透明度、資源辞書の共有と元のソフトマスクを保持する。
+Form が引き継ぐ色と不透明度、リソース辞書の共有と元のソフトマスクを保持する。
 ステンシルマスク（ImageMask = true の画像）は塗りの色で描くので、塗りの色として判定し、置き換えた塗りの色で描く。
 インライン画像は、同じ辞書とデータを持つ画像 XObject として判定し、置き換えた画像を XObject として描く。
 画像は 1、2、4、8、16-bit の DeviceGray、DeviceRGB、DeviceCMYK、CalGray、CalRGB、Lab と、成分数が 1、3、4 の ICCBased に対応する。
@@ -6848,15 +6848,15 @@ BitsPerCoordinate、BitsPerComponent、BitsPerFlag が PDF の許す値でない
 関数を持つメッシュは、データを変えず、関数だけを置き換える。
 
 パターンの色空間（`Pattern` と、下の色空間を持つ `[/Pattern 下の色空間]`）の色で塗りか線を描くときは、そのパターンが描く色を集める（[root ADR 0425](adr/0425-classify-colors-of-imported-pdf-figures.md)）。
-パターンの名前は、`scn` か `SCN` を実行した内容の資源で引き、その色を引き継いだ Form の中で描くときも、Form の資源ではなく、この資源で引く。
+パターンの名前は、`scn` か `SCN` を実行した内容のリソースで引き、その色を引き継いだ Form の中で描くときも、Form のリソースではなく、このリソースで引く。
 色付きのタイリングパターン（PaintType 1）は、パターンの内容を、初期の描画の状態から Form と同じ規則で集め、内容を置き換えたパターンで描く。
 色なしのタイリングパターン（PaintType 2）は、`scn` か `SCN` で渡した下の色空間の色を集める。
 置き換えでは、色空間を `[/Pattern /DeviceCMYK]` に変え、成分を写した 4 成分を渡し、パターンの内容は変えない。
 シェーディングパターンは、シェーディングの規則で集めて置き換え、Matrix などのほかの値を保つ。
 シェーディングパターンの ExtGState には、`gs` で選んだ ExtGState と同じ BM、TR、TR2 の検査を当てはめる。
 オーバープリントは、その ExtGState を描画の状態に当てはめた後の OPM と、その描き方のオーバープリントで判定する。
-置き換えた色付きのタイリングパターンとシェーディングパターンは、新しい名前で資源に加え、そのパターンで描く演算子（`f`、`S`、`Tj` など）の直前に、新しい名前の `scn` か `SCN` で選び直す。
-資源に無いパターンや、PaintType と色空間の合わないパターン（下の色空間の無い色空間で選んだ PaintType 2 など）は G08113 とする。
+置き換えた色付きのタイリングパターンとシェーディングパターンは、新しい名前でリソースに加え、そのパターンで描く演算子（`f`、`S`、`Tj` など）の直前に、新しい名前の `scn` か `SCN` で選び直す。
+リソースに無いパターンや、PaintType と色空間の合わないパターン（下の色空間の無い色空間で選んだ PaintType 2 など）は G08113 とする。
 
 PDF 図版の透明の合成は、通常の合成（ExtGState の BM が Normal か Compatible で、TR と TR2 が Identity か Default）の場合だけ扱う。
 通常の合成は各色の一次式なので、物体ごとに色を置き換えた結果は、合成した濃淡を置き換えた結果と一致する。
@@ -6881,7 +6881,7 @@ d0 の字形だけを持つフォントの文字は、文字の塗りと線の�
 d1 の字形を一つでも持つフォントの文字は、d0 の字形の色に加えて、今までどおり描くときの塗りと線の色も集める。
 置き換えるときは、d0 の字形の内容を置き換えたフォントの写しを作り、`Tf` で選ぶフォントをその写しに替える。
 写しの d1 の字形は、元の内容を参照する。
-フォントが資源（Resources）を持たないときは、フォントを選んだ内容の資源で字形を読む。
+フォントがリソース（Resources）を持たないときは、フォントを選んだ内容のリソースで字形を読む。
 未対応の色空間や画像などにより判定か置換を続けられない PDF も G08113 とする。
 
 色を指定した SVG は、判定か置換ができなければ PDF、HTML、EPUB の対象媒体を G08113 で止める（[root ADR 0407](adr/0407-reject-svg-figures-that-cannot-be-recolored.md)）。
