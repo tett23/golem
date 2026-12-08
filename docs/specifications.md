@@ -13865,7 +13865,7 @@ CI の `build` ジョブは、テストの後に `scripts/manual/build.sh` で�
 決定性の検査の入力には、機能を組み合わせた二冊（`examples/driver/complex-vertical` と `complex-horizontal`）を四つのターゲットで組んだものも含む（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）。
 二冊は、縦組みの一段の本と横組みの二段の本である。
 どちらも、ルビ、圏点、注、図版、表、コードブロック、罫線を持つ段落と見出し、目次、索引、参考文献、Emet の関数とフィルタを組み合わせる。
-二冊の PDF と EPUB は、golem-driver の出力のゴールデン（`OutputGoldenSpec`）も固定し、どのターゲットでも diagnostic を出さないことを確かめる。
+二冊の PDF と EPUB は、golem-driver の出力の golden（`OutputGoldenSpec`）も固定し、どのターゲットでも diagnostic を出さないことを確かめる。
 
 ただし、二冊が固定する機能のうち二つは、使えば必ず notice を出す。
 コードブロックの行の折り返し（G07030）と、ページか段の境で分けて組む罫線を持つ段落（G07046）である。

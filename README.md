@@ -870,18 +870,18 @@ package *
 この `cabal.project.local` は CI に持ちこめない。
 `scripts/ci/werror.sh` が、`cabal.project.local` の `-Wwarn` を見つけて失敗する。
 
-#### ゴールデン
+#### golden
 
-ゴールデン（出力を固定したファイル）は tasty-golden で比べる。
-tasty-golden は、ゴールデンのファイルがなければ作ってテストを通す。
-CI は環境変数 `TASTY_NO_CREATE=true` を付けてテストを走らせるので、ゴールデンが欠けていると失敗する。
+golden（出力を固定したファイル）は tasty-golden で比べる。
+tasty-golden は、golden のファイルがなければ作ってテストを通す。
+CI は環境変数 `TASTY_NO_CREATE=true` を付けてテストを走らせるので、golden が欠けていると失敗する。
 手元でも同じ条件で確かめるには、この変数を付ける。
 
 ```bash
 TASTY_NO_CREATE=true cabal test all
 ```
 
-出力を意図して変えたときは、パッケージを指定して `--accept` を付け、ゴールデンを書き直す。
+出力を意図して変えたときは、パッケージを指定して `--accept` を付け、golden を書き直す。
 `--accept` は tasty-golden を使うテストのスイートだけが受け付ける（`golem-cli-test`、golem-driver の `golem-driver-pdf-test`、`golem-driver-page-test`、`golem-driver-output-test`、`golem-driver-cli-test`、`golem-fmt-test`、`golem-font-test`、`golem-layout-test`、`golem-lsp-test`、`golem-pdf-test`、`golem-svg-test`）。
 golem-driver と golem-font はほかのスイートも持ち、そちらは `--accept` を拒むので、スイートの名前まで指定する。
 書き直したファイルの差分を読み、意図した変更だけであることを確かめてからコミットする。
@@ -894,8 +894,8 @@ cabal test golem-driver:golem-driver-output-test --test-options=--accept
 
 見た目の回帰テストは、24 の入力の PDF を shem で 72 dpi の画像に描き、ページごとの SHA-256 を `scripts/visual/pages/` の参照と比べる（[docs/adr/0094](./docs/adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 入力には、機能を組み合わせた二冊の fixture（`examples/driver/complex-vertical` と `complex-horizontal`）を含む（[docs/adr/0175](./docs/adr/0175-complex-typesetting-fixture.md)）。
-二冊は、出力のゴールデンと決定性の検査（`scripts/determinism.sh` と `scripts/env-determinism/check.sh`）の入力でもある。
-二冊の参照やゴールデンを書き直すプルリクエストは、説明に、変わったページと変わった理由を書く（`CONTRIBUTING.md`）。
+二冊は、出力の golden と決定性の検査（`scripts/determinism.sh` と `scripts/env-determinism/check.sh`）の入力でもある。
+二冊の参照や golden を書き直すプルリクエストは、説明に、変わったページと変わった理由を書く（`CONTRIBUTING.md`）。
 
 手元で動かすには、PDF のページを画像にするラスタライザ [shem](https://github.com/tett23/shem) が要る。
 `scripts/visual/fetch-shem.sh` が、固定した版の shem を shem の release から取り、SHA-256 を確かめて `third_party/shem/` に入れる（[docs/adr/0093](./docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md)）。
@@ -910,7 +910,7 @@ shem の配布物があるのは macOS の aarch64 と、Linux の x86-64 と aa
 `SHEM` の shem も、`shem --version` が固定した版でなければ使われない。
 
 `scripts/visual/run.sh` が、入力を組み、shem を取り、比べるまでを続けて行う。
-PDF の見た目を意図して変えたときは、ゴールデンと同じく `--accept` を付けて参照を書き直し、どのページが変わったかを参照の差分で確かめてから、同じプルリクエストに入れる。
+PDF の見た目を意図して変えたときは、golden と同じく `--accept` を付けて参照を書き直し、どのページが変わったかを参照の差分で確かめてから、同じプルリクエストに入れる。
 
 ```bash
 GOLEM="$(cabal list-bin -v0 golem)" scripts/visual/run.sh
