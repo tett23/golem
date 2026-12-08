@@ -54,6 +54,15 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 
+### Emet の関数
+
+- **golem-eval の値の核の境の検査（未実装）**：golem-eval を一つのパッケージのまま保ち、値の核のモジュールの import の境を CI で検査する。golem-emet と golem-plugin のライブラリは、golem-eval のうち値の核だけを import する（[root ADR 0615](adr/0615-keep-golem-eval-one-package-and-fence-its-value-core.md)）。
+- **式文脈の呼び出しのキーワード引数（未実装）**：`.gm` の式文脈の関数の呼び出しに `名前=式` の形のキーワード引数を足し、Emet の `pub fn` がコマンドと同じ書き方でキーワード引数を持てるようにする（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
+- **本の設定を読む要求 `setting`（未実装）**：Emet の要求に、書字方向（`writing-mode`）と数の縦組みの表記（`vertical-numbers`）を読む `setting` を足す。`@set` の変数と `[vars]` を読む要求と、利用者が書くハンドラは足さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+- **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。
+- **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
+- **組み込みのコマンドの同梱の Emet での書き換えの決まり（未実装）**：組み込みのコマンドを Emet で書き換えるのは、Golem が `.emet` で書いて同梱する形だけとし、`manifest.toml` に上書きの宣言を足さない。書き換えの前後で変えないものと、同梱の命令の誤りのコードを決めた。個々のコマンドの書き換えは、v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で行う（[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
+
 ### フォント、PDF、EPUB の出力
 
 - **CFF2 の可変フォントの PDF への埋め込み（未実装）**：CFF2 の輪郭のフォントは、PDF に埋め込むと読めないので、PDF の組版で G08019 として拒む（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。CFF2 を CFF に変換して受け付けるには、変換の前と後で、使うすべてのグリフの描画が一致することを回帰テストで確かめる。以前の HarfBuzz による変換ではグリフが崩れた。現在のフォント処理には sofel を使う（[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。関連する決定は次の ADR にある（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[golem-driver ADR 0004](golem-driver/adr/0004-pdf-emphasis-and-character-styles.md)、[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
@@ -103,7 +112,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である。
 
-- **基礎の IR と、組み込みの命令の Emet への移行**：基礎の IR を定め、組み込みの命令のほとんどを Emet に移す（間に合えば v1.0.0）。 [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)。
+- **基礎の IR と、組み込みの命令の Emet への移行**：基礎の IR を定め、組み込みの命令のほとんどを Emet に移す（間に合えば v1.0.0）。 [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)、[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)。
 - **青空文庫の原稿の作り直し**：コミットした青空文庫の `.gm` を、地付きと字上げを `[fill]` と `[aki]` に写す今の `aozora-prose` と `aozora-verse` で作り直す。原文はコミットしていないので、原文を取得して変換する（[root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md)）。
 - **天地の向きの中央寄せ**：扉のように、段落をページやフレームの天地の中央に置く指定を足す。行の中の寄せと均等割り付けは [root ADR 0491](adr/0491-fill-distribute-and-distributed-alignment.md) で扱った。着手するときに ADR を作る。
 - **青空文庫の字詰めと罫囲み**：`aozora-prose` と `aozora-verse` で、字詰めと罫囲みの注記を捨てずに写す。着手するときに ADR を作る。
@@ -289,13 +298,6 @@ v1 より後のバージョンのための事項には、そのバージョン�
 - **表のセルをインラインの記法として読むこと**：`@table` の `cells` のキーワード引数は、セルの読み方を決める引数として予約してあり、今は `text` だけを受け付け、`cells=markup` はエラー（G02084）になる（[golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)）。`cells=markup` は、将来セルをインラインの記法として読むための名前として決めた。実装するかと、どのバージョンで扱うかが決まっていない。
 - **`tsv-table` と `@table` の上限の違い**：見本のプラグイン `tsv-table` は、TSV の大きさを 8 MiB、表のセルの合計を 50,000 個までとし、`@table` の 16 MiB とは違う（[docs/adr/0129](adr/0129-tsv-table-plugin.md)）。日本語の 16 MiB、50,000 セルの表で、一回の呼び出しの命令数の上限（約 10 億）を超えたためである。同じ TSV が `@table` では表になり、`tsv-table` ではならないことがある。上限の境界（命令数の上限をどこまで上げるか、プラグインの命令数をどこまで減らせるか）を調べ、二つの上限を揃えるかが決まっていない。
 - **本の全体の大きさとメモリ**：PDF に組む表のセルの数の上限（G07108）は、表ごとに 100,000 である（[ADR 0224](adr/0224-limit-the-cells-of-a-table-set-in-pdf.md)）。上限の中の表をいくつも置いた本は、表の数に比例してメモリを使う（10 万セルの表を十個置けば、表だけで 10 GB ほどと推した。測っていない）。原稿の本文も、大きさに比例してメモリを使う（kanikosen の 204 KB で常駐 409 MB）。本の全体の表のセルの数や、本の全体のメモリに上限を置くかが決まっていない。
-- **Emet の関数で IR を書き換えること**：Emet の関数で、文書の全体の意味論 IR を書き換えられるようにしたい。Emet のフィルタ（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）は、プラグインのフィルタと同じくファイル内評価（S0）の一つのファイルしか見られない。文書の全体を見る関数を足すときは、[ADR 0162](adr/0162-calling-emet-functions-from-gm.md) の IR のデータ型を使い、関数の種類の語を一つ足す。どの段階（S1 の後など）で動かすか、評価の階層との関係をどう保つかが決まっていない。
-- **組み込みのコマンドを Emet で書き換えること**：組み込みのコマンドの一部を Emet の関数で書き換える可能性がある。プラグインの `overrides` と同じく `manifest.toml` で宣言する形にするか、Golem が組み込みのコマンドを `.emet` で書いて同梱する形にするかが決まっていない（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md) の「組み込みのコマンドとの関係」）。
-- **Emet が `.gm` に返す共有された値の大きさ**：手数は、組み込みの関数と `++` が作る値の長さを数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。`List.map` で同じ文字列を指す要素を百万並べた値を `.gm` に返すと、手数は百万の桁だが、意味論 IR の文字の延べの数はその文字列の長さ倍になる。結合の操作を通らないので、今の手数では数えない。返す時点で延べの大きさを数えるか、数えるなら値を返す経路（コマンド、式、フィルタ）ごとにどう数えるかが決まっていない。再現は試していない。
-- **Emet の式文脈のキーワード引数**：Emet の `pub fn` は、`.gm` の式文脈の呼び出し（`f(x)`）がキーワード引数を持たないので、キーワード引数を持たない（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。式文脈の呼び出しにキーワード引数の記法を足すかが決まっていない。
-- **Emet の要求の種類**：Emet の関数が求められる要求は、v0.1.0-rc4 ではファイルを読むこと（`file`）だけである（[ADR 0161](adr/0161-emet-requirements-and-driver-handlers.md)）。書字方向や数の表記のような本の文脈を読む要求を足すかと、利用者がハンドラを書けるようにするかが決まっていない。
-- **Emet の関数から `@set` の変数を読むこと**：Emet の関数は、`.gm` の `@set` の変数を直接読めず、引数として受け取る（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。読めるようにすると、関数の結果が呼び出しの位置の変数の状態に依存し、同じ引数でも結果が変わる。読む手段を要求の種類として足すかが決まっていない。プロジェクト全体の変数（`manifest.toml` の `[vars]`）は、Emet の関数から直接読まず、引数として渡す（[docs/adr/0185](adr/0185-project-wide-variables.md)）。`vars` の値は本の全体で一つに決まり、呼び出しの位置によらないので、この「呼び出しの位置の変数の状態に依存する」問題は `vars` にはない。`vars` を読む要求の種類を足すかは、「Emet の要求の種類」とあわせて決める。
-- **golem-eval の責務**：Emet の関数の表は golem-eval の `EvalContext` に置く（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。golem-eval は、式文脈の評価、ファイル内評価、プラグインと Emet の関数の呼び出しを抱えている。golem-eval をこのまま広げるか、関数の呼び出しなどの責務を別のパッケージに分けるかが決まっていない。
 - **golem-emet-test を一つずつ走らせる制限を外すこと**：golem-emet-test は、aarch64 の GHC の不具合（GHC の issue [#28001](https://gitlab.haskell.org/ghc/ghc/-/issues/28001)）を避けるために、`localOption (NumThreads 1)` でテストを一つずつ走らせる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。GHC の 9.14.2 が ghcup に出たら、または #28001 が直った版が出たら、ADR の文脈の再現の手順（変更の前のテストのソースと、同時整形のプログラム）を aarch64 の macOS と Linux で走らせる。落ちも止まりも消えたら、`localOption (NumThreads 1)` を外す ADR を書く。どの版で直るかが決まっていない。
 - **本番で .emet の構文解析が同時に走る経路**：言語サーバーは、semantic tokens の要求ごとにスレッドを立て、.emet の構文木を作る。構文解析が複数のスレッドで同時に走るので、golem-emet-test と同じ GHC の不具合に当たりうる（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。macOS で 1,200 回の試しでは再現しなかったが、起きないとは言えない。組版の並列が .emet の評価を同時に起こすかどうかも調べていない。これらの経路がこの不具合に当たるかどうかが決まっていない。
 - **golem のコードを使わない、GHC の不具合の再現**：GHC の issue #28001 の症状を、golem のコードを使わずに再現するプログラムはまだない（[docs/adr/0207](adr/0207-run-golem-emet-test-one-test-at-a-time-under-the-watchdog.md)）。今ある最小の再現は、golem-emet と peg-runtime を要する。上流の切り分けに使える再現を作れるかどうかが決まっていない。

@@ -1,6 +1,6 @@
 # ADR 0608: 見本の糖衣構文のフィルタを、糖衣構文を外した ADR に合わせる
 
-Status: accepted
+Status: superseded [{"part":"実装すること の フィルタからコマンドを呼ぶ組み込み","by":["docs/adr/0610-emet-book-filters-over-the-whole-document.md"],"kind":"supplement"}]
 
 ## 文脈
 

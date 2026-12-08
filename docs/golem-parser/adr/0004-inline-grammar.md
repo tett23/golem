@@ -1,6 +1,6 @@
 # ADR 0004: インライン層の文法
 
-Status: superseded [{"by":["docs/golem-parser/adr/0013-splat-after-keyword-arguments.md"],"part":"`**[式]` の位置"},{"by":["docs/golem-parser/adr/0011-number-shorthand.md"],"part":"数の糖衣構文"}]
+Status: superseded [{"by":["docs/golem-parser/adr/0013-splat-after-keyword-arguments.md"],"part":"`**[式]` の位置"},{"by":["docs/golem-parser/adr/0011-number-shorthand.md"],"part":"数の糖衣構文"},{"part":"式文脈 の 関数の呼び出しの項目","by":["docs/adr/0613-keyword-arguments-in-expression-calls.md"],"kind":"supplement"}]
 
 ## 文脈
 

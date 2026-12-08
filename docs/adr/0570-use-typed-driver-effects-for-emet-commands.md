@@ -1,6 +1,6 @@
 # ADR 0570: Emet の組み込み命令は意味論 IR を返し、driver の操作を型付きエフェクトで求める
 
-Status: superseded [{"part":"実装すること の 操作とハンドラの範囲","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"}]
+Status: superseded [{"part":"実装すること の 操作とハンドラの範囲","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"実装すること の 実行順と IR の受け入れ","by":["docs/adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md"],"kind":"supplement"},{"part":"不変条件 の I5","by":["docs/adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md"],"kind":"supplement"}]
 
 ## 文脈
 
