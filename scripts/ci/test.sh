@@ -1937,7 +1937,7 @@ expect "pdf-text.sh: an unknown check is a usage error" 2
 # test wrapper is in cabal.project.local, not on the command line of one
 # command. A flag that changes the configuration of the local packages on
 # one command (cabal test --test-wrapper, say) makes the next command
-# configure them again, and golem-font compile HarfBuzz again.
+# configure them again, and golem-font compile its C sources again.
 CI_YML=$HERE/../../.github/workflows/ci.yml
 if grep -nE '\bcabal +(build|test|run|install|list-bin)\b.*--(test-|benchmark-|enable-|disable-|ghc-options|constraint|flags|haddock-)' "$CI_YML" >"$WORK/out"; then
   ng "ci.yml: a cabal command sets the configuration on its command line"
@@ -2073,7 +2073,7 @@ fi
 # every runner of build configures the packages alike: a step before cabal
 # build that adds a directory to PATH changes the configuration of every
 # package on that runner alone, and cabal configures and builds them all
-# again, golem-font and its HarfBuzz too (docs/adr/0097). The GHC
+# again, golem-font and its C sources too (docs/adr/0097). The GHC
 # directory is the same on every runner of an architecture
 build_before_cabal() { awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on && /- id: build$/ { on = 0 } on' "$CI_YML"; }
 if [ "$(build_before_cabal | grep -c 'GITHUB_PATH')" = 1 ] && build_before_cabal | grep -qF 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"'; then ok; else

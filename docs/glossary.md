@@ -98,7 +98,7 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 - **PDF/X-4**：印刷用の PDF の規格（ISO 15930-7:2010）。出力インテント、フォントの埋め込み、XMP のメタデータなどを求める（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)）。
 - **出力インテント**：印刷の条件を表す ICC プロファイル。Golem は Japan Color 2001 Coated を想定し、色の名前と CMYK の値はこれに結び付けて定義する（[仕様書](specifications.md)）。
 - **スウォッチ**：名前を付けた色。`style.toml` に CMYK の値で定義し、原稿からは名前で指す。
-- **シェイピング**：文字の並びを、フォントのグリフの並びと位置に変換すること。合字、カーニング、縦書き用の字形の置き換えを含み、HarfBuzz で行う（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)）。
+- **シェイピング**：文字の並びを、フォントのグリフの並びと位置に変換すること。合字、カーニング、縦書き用の字形の置き換えを含み、sofel で行う（[golem-font ADR 0001](golem-font/adr/0001-shaping-and-metrics.md)、[root ADR 0581](adr/0581-use-sofel-for-shaping-and-font-processing.md)）。
 - **サブセット化**：フォントを、文書で使ったグリフだけを含む形に縮めること。Golem はグリフ番号を振り直さずに保つ（[golem-font ADR 0002](golem-font/adr/0002-subsetting-and-embedding.md)）。
 - **ToUnicode**：PDF の中のグリフから元の文字列へ戻すための対応表。PDF からの文字の抽出と検索に使われる。
 - **異体字セレクタ**と**IVS**：異体字セレクタは、直前の文字の字形を選ぶ Unicode の文字（`U+FE00` から `U+FE0F` と `U+E0100` から `U+E01EF`）。基底の文字と異体字セレクタの組を IVS（Ideographic Variation Sequence）という。PDF では基底の文字と一緒にシェイピングしてフォントの字形を選び、ToUnicode には基底の文字だけを書く（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。

@@ -5,7 +5,7 @@ subsetting and the PDF/X-4 writer.
 
 Fonts come from a 'FontProvider'. The provider of the product is
 'Golem.Typeset.FontProvider.golemFontProvider', which reads the fonts with
-golem-font (HarfBuzz and FreeType, golem-font ADR 0001 and 0002).
+golem-font (sofel, golem-font ADR 0001 and 0002, root ADR 0581).
 -}
 module Golem.Typeset
   ( FontProvider (..),
