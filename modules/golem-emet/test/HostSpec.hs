@@ -1,13 +1,16 @@
 {-# LANGUAGE GADTs #-}
 
-module HostSpec (hostTests) where
+module HostSpec (hostTests, bundledErrorTests) where
 
 import Control.Monad (forM_)
+import Data.Either (isRight)
 import Data.Int (Int64)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR qualified as IR
 import Golem.Doc.Validate (validateInlines)
-import Golem.Emet (runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit)
+import Golem.Emet (BundledSources (..), FunInfo (..), Kind (..), ModInfo (..), bundledEntryFor, bundledProgram, checkBundledSources, productBundledSources, runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit, showScheme)
 import Golem.Emet.Host
 import Golem.Emet.IR qualified as Codec
 import Golem.Syntax
@@ -116,7 +119,8 @@ hostTests =
               ReferenceNamedNote -> (Right [IR.Note S.callSpan 0 Nothing []], st, [])
               _ -> (Left fatal, st, [])
             (result, _, _, _) = runBundledInlinesWithLimit 100 ReferenceNote EvaluateManuscript malformedHandler S.callSpan ()
-        fmap diagCode (either Right (const (Left ())) result) @?= Right (DiagnosticCode "E06104"),
+        -- the code of a bundled command's output against the IR (root ADR 0611)
+        fmap diagCode (either Right (const (Left ())) result) @?= Right (DiagnosticCode "E06132"),
       testCase "root ADR 0570 I6: ordinary Emet still rejects an empty footnote passed through as input" $ do
         let (input, carried) = Codec.runEnc (Codec.encodeInlines [IR.Note S.callSpan 1 Nothing []])
         output <- S.call "import Golem.Inline\nidentity :: Inlines -> Inlines\nidentity xs = xs\n" "identity" [input] >>= S.ok
@@ -170,6 +174,93 @@ hostTests =
         assertBool "the ordinary prelude does not contain the driver's Host module" (any isError diags)
         assertBool "no checked program" (case program of Nothing -> True; Just _ -> False)
     ]
+
+{- | The errors of the bundled commands, one code for each cause (root
+ADR 0611): E06130 to E06134, and E06104 for the functions of a project
+alone.
+-}
+bundledErrorTests :: TestTree
+bundledErrorTests =
+  testGroup
+    "the errors of the bundled commands (root ADR 0611)"
+    [ testCase "root ADR 0611 I5: an output of a bundled command against the IR is one E06132, no E06104" $ do
+        let (result, _, _, _) = runBundledInlinesWithLimit 100 ReferenceNote EvaluateManuscript malformedNote S.callSpan ()
+        codeOf result @?= Just "E06132"
+        fmap (T.isInfixOf "（referenceNote）") (messageOf result) @?= Just True
+        fmap (T.isSuffixOf golemError) (messageOf result) @?= Just True,
+      testCase "root ADR 0611 I6: the product's bundled sources pass their check, with an entry of its kind for every action" $ do
+        assertBool "the product's sources pass" (isRight bundledProgram)
+        mapM_ (\(action, kind) -> assertBool (show action) (isRight (bundledEntryFor bundledProgram action kind S.callSpan))) allActions
+        length allActions @?= 10,
+      testCase "root ADR 0611 I7: bundled sources with an error of types are one E06130" $ do
+        let broken = checkBundledSources productBundledSources {bundledCommands = bundledCommands productBundledSources <> "\nwrong :: Nat\nwrong = \"s\"\n"}
+        either (Just . diagCodeText) (const Nothing) (bundledEntryFor broken BuildTable KindBlock S.callSpan) @?= Just "E06130",
+      testCase "root ADR 0611 I7: bundled sources without the table entry are one E06131 for @table" $ do
+        let without = checkBundledSources productBundledSources {bundledCommands = withoutTable (bundledCommands productBundledSources)}
+        either (Just . diagCodeText) (const Nothing) (bundledEntryFor without BuildTable KindBlock S.callSpan) @?= Just "E06131"
+        assertBool "the other entries stay" (isRight (bundledEntryFor without SetVariable KindBlock S.callSpan)),
+      testCase "root ADR 0611 I7: a handler that returns -1 steps is one E06133, and 0 steps no error" $ do
+        let counted :: Int64 -> BundledHandler ()
+            counted cost = BundledHandler $ \request st -> case request of
+              BindVariableValue _ -> (Right cost, st, [])
+              _ -> (Left fatal, st, [])
+            (negative, _, negativeReports, _) = runBundledWithLimit 100 SetVariable EvaluateManuscript (counted (-1)) S.callSpan ()
+            (zero, _, zeroReports, _) = runBundledWithLimit 100 SetVariable EvaluateManuscript (counted 0) S.callSpan ()
+        codeOf negative @?= Just "E06133"
+        negativeReports @?= []
+        zero @?= Right []
+        zeroReports @?= [],
+      testCase "root ADR 0611 I7: the inline entry of a note called as a block command is one E06134" $ do
+        let (result, _, _, _) = runBundledWithLimit 100 ReferenceNote EvaluateManuscript handler S.callSpan []
+        codeOf result @?= Just "E06134",
+      testCase "root ADR 0611 I7: the block entry of a table called as an inline command is one E06134" $ do
+        let (result, _, _, _) = runBundledInlinesWithLimit 100 BuildTable EvaluateManuscript handler S.callSpan []
+        codeOf result @?= Just "E06134",
+      testCase "root ADR 0611 I8: the check of the bundled sources is the same after loading projects that differ" $ do
+        let schemes = fmap (Map.map (showScheme . fiScheme) . miFuns . (\(info, _) -> info)) (checkBundledSources productBundledSources)
+            before = schemes
+            (_, withTable) = S.load "import Golem.Block\npub block table :: Blocks\ntable = []\n"
+            (_, plain) = S.load "pub fn one :: Nat\none = 1\n"
+        assertBool "both projects load" (isJust' withTable && isJust' plain)
+        let afterTable = schemes
+            afterPlain = schemes
+        afterTable @?= before
+        afterPlain @?= before
+        fmap (Map.map (showScheme . fiScheme) . miFuns . (\(info, _) -> info)) bundledProgram @?= before
+    ]
+  where
+    codeOf = either (Just . diagCodeText) (const Nothing)
+    messageOf = either (Just . diagMessage) (const Nothing)
+    diagCodeText d = let DiagnosticCode c = diagCode d in c
+    golemError = "Golem の誤りです。この入力を添えて報告してください"
+    isJust' = maybe False (const True)
+    malformedNote :: BundledHandler ()
+    malformedNote = BundledHandler $ \request st -> case request of
+      ReferenceNamedNote -> (Right [IR.Note S.callSpan 0 Nothing []], st, [])
+      _ -> (Left fatal, st, [])
+    -- the lines of the table entry and its helper, up to the entry after them
+    withoutTable src =
+      let (before, rest) = T.breakOn "table :: " src
+       in before <> snd (T.breakOn "contents :: " rest)
+
+{- | Every action with the kind the evaluation calls it as: the note
+reference returns inlines, the others blocks. 'kindOf' has a case for
+each constructor, so a new action does not compile without one.
+-}
+allActions :: [(BundledAction, Kind)]
+allActions = [(a, kindOf a) | a <- [CollectImport, BindImport, BuildTable, BuildContents, SetVariable, BuildBody, BuildFrameValue, BuildPrintings, DefineNote, ReferenceNote]]
+  where
+    kindOf = \case
+      CollectImport -> KindBlock
+      BindImport -> KindBlock
+      BuildTable -> KindBlock
+      BuildContents -> KindBlock
+      SetVariable -> KindBlock
+      BuildBody -> KindBlock
+      BuildFrameValue -> KindBlock
+      BuildPrintings -> KindBlock
+      DefineNote -> KindBlock
+      ReferenceNote -> KindInline
 
 handler :: BundledHandler [Text]
 handler = BundledHandler $ \request events -> case request of

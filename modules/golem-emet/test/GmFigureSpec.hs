@@ -61,5 +61,7 @@ gmPathTests =
         r <- callFig "[Block.PathBlock (Block.PathPainted \"M 0 0 L 10 0 L 0 10 Z\" \"mm\" \"left\" Nothing (Block.GradientFill \"dusk\"))]"
         fmap (map (\(Block _ _ _ b) -> b)) r @?= Right [PathBlock (PathPainted (PathDecl "M 0 0 L 10 0 L 0 10 Z" "mm" "left" Nothing) "dusk")],
       testCase "root ADR 0525: a path by a number its body does not have is E06104" $
-        callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall
+        callFig "[Block.PathBlock (Block.PathNumber 1)]" >>= (@?= ["E06104"]) . codesOfCall,
+      testCase "root ADR 0611 I5: a pub block of a project that returns Block.Heading is one E06104, none of E06130 to E06134" $
+        callFig "[Block.Heading 1 (Block.HeadingAttrs Nothing Nothing False False) []]" >>= (@?= ["E06104"]) . codesOfCall
     ]

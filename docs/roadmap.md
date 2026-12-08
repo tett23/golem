@@ -62,7 +62,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
 - **本のフィルタ（未実装）**：文書の全体の意味論 IR を受け取って書き換える Emet の本のフィルタ（`pub book`）を足す。[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md) で実装した E05110 と位置を取る警告の組み込みに依る（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
-- **組み込みのコマンドの同梱の Emet での書き換えの決まり（未実装）**：組み込みのコマンドを Emet で書き換えるのは、Golem が `.emet` で書いて同梱する形だけとし、`manifest.toml` に上書きの宣言を足さない。書き換えの前後で変えないものと、同梱の命令の誤りのコードを決めた。個々のコマンドの書き換えは、v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で行う（[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
 
 ### フォント、PDF、EPUB の出力
 
@@ -248,6 +247,7 @@ v3 の GUI は、次の原則に従って作る。
 - **顔文字、AA、絵文字の短縮名の見本**：[root ADR 0602](adr/0602-kaomoji-ascii-art-and-emoji-shortcodes-in-emet.md) の A1（`extensions/` の `kaomoji`、`aa`、`emoji` を使う横組みと縦組みの見本を PDF と HTML に組み、顔文字が途中で分かれず一つの書体で組まれていること、縦組みで顔文字が横に倒れていること、AA が折り返されずに置く場所に収まっていること、短縮名が絵文字になっていることを目で確かめる）が残っている。見本はまだ無いので、確かめるときに作る。
 - **PDF/X-4 の判定の決定に合わせた出力の Acrobat での確かめ**：[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md) の A1（[acrobat-x4-probes/](golem-pdf/research/acrobat-x4-probes/) の x4-ss4、x4-georgia、x4-tag に当たる三つの出力を、名前キーの CFF を CID キーに直し、幅をちょうどの値で書くようにした後の Golem で組み直し、Acrobat の「PDF/X-4 への準拠を確認」にかけて、どれもエラーが 0 件であることを確かめる）が残っている。x4-georgia と x4-tag の PDF はリポジトリに無いので、組み直した入力（プロジェクトとフォント）も記録に書く。結果は `docs/audits/` に記録する。この確かめを終えるまで、ADR は `accepted-pending` のままにする。
 - **ICC の登録簿の参照名の確かめ**：台帳の `icc-registry-names.tsv` の参照名（`JC200103`、`FOGRA39`、`CGATS TR 001`）が登録簿にあることを、メンテナーがブラウザで登録簿のページ（https://registry.color.org/cmyk-registry/）を見て確かめ、日付を表と `docs/audits/` に書く。ICC の利用規約が自動の道具での取得を禁じているので、エージェントは確かめない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md) の A1）。
+- **組み込みのコマンドを同梱の Emet に書き換える最初のプルリクエスト**：[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md) の A1（v1.x の「基礎の IR と、組み込みの命令の Emet への移行」で最初にコマンドを書き換えるプルリクエストで、I1 の比較のテストが、書き換えの前のコミットで作った期待の値と一致することを確かめる）が残っている。期待の値は、golem-driver のテスト `BundledGoldenSpec` の golden（`test/golden/adr-0611-i1-*.txt`）で、`examples/driver/bundled/` と `modules/golem-driver/test/fixtures/bundled-diagnostics/` から作った。
 
 ## 未決事項
 

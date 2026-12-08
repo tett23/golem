@@ -12,7 +12,7 @@ import Golem.Eval.Value (Value (VSymbol))
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Watchdog (watchTests)
-import HostSpec (hostTests)
+import HostSpec (bundledErrorTests, hostTests)
 import IdeSpec (ideTests)
 import ImportSpec (importTests)
 import InheritSpec (inheritTests)
@@ -104,6 +104,7 @@ tests =
       spreadTests,
       inheritTests,
       hostTests,
+      bundledErrorTests,
       exportTests,
       lintTests,
       importTests,

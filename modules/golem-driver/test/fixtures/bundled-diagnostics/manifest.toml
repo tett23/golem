@@ -1,0 +1,19 @@
+chapters = ["a.gm", "b.gm"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000612"
+title = "同梱の命令の診断"
+language = "ja"
+date = 2026-12-08
+
+[[metadata.printings]]
+edition = 1
+printing = 1
+date = 2026-12-08
+
+[targets.html]
+[targets.epub]
+[targets.text]
+
+[source]
+paragraph-separator = "blank-line"

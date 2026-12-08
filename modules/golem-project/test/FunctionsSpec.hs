@@ -48,5 +48,12 @@ tests =
       testCase "a file that is no array is G03001" $
         codesOf (manifestOf "[functions.requires]\nfile = \"a.tsv\"\n") @?= ["G03001"],
       testCase "an unknown key of [functions] is G03001" $
-        codesOf (manifestOf "[functions]\nfiles = []\n") @?= ["G03001"]
+        codesOf (manifestOf "[functions]\nfiles = []\n") @?= ["G03001"],
+      -- no key of manifest.toml overrides a built-in command by a function (root ADR 0611)
+      testCase "root ADR 0611 I4: overrides of [functions] is one G03001" $
+        codesOf (manifestOf "[functions]\noverrides = [\"note\"]\n") @?= ["G03001"],
+      testCase "root ADR 0611 I4: each key of [functions] but requires is a G03001 of its own" $
+        codesOf (manifestOf "[functions]\noverrides = [\"note\"]\nblock-overrides = [\"table\"]\n") @?= ["G03001", "G03001"],
+      testCase "root ADR 0611 I4: [functions] with requires alone is no G03001" $
+        codesOf (manifestOf "[functions]\nrequires = { file = [\"a.tsv\"] }\n") @?= []
     ]
