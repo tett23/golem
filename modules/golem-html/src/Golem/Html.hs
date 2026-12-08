@@ -80,6 +80,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (escapeXml, tshow)
 import Golem.Unicode.CharClass (CharClass (..), charClass, charClassIn, ipaWords, isLatinClass)
+import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Numeric (showHex)
 import Skylighting qualified as S
@@ -503,7 +504,10 @@ data Ctx = Ctx
     -- | only top-level paragraphs receive drop caps (root ADR 0465)
     cDropAllowed :: Bool,
     cImageAliases :: Map Text Text,
-    cInlineFont :: InlineFont
+    cInlineFont :: InlineFont,
+    {- | each RGI emoji cluster of the text is in a span of the class emoji:
+    in a vertical book, outside code (root ADR 0621)
+    -} cEmoji :: Bool
   }
 
 data InlineFont = InlineFont
@@ -547,6 +551,13 @@ chapterNotes notesOf docs =
       keyed = [(docIndex, f, keyOf k, d) | (k, (docIndex, d@(Document f _))) <- zip [1 :: Int ..] docs]
    in [((docIndex, d), ChapterNotes home key (if f == home then keyed else [])) | (docIndex, f, key, d) <- keyed]
 
+-- | Whether a span of the class emoji is in the nodes (root ADR 0621).
+hasEmojiSpan :: [Node] -> Bool
+hasEmojiSpan = any $ \case
+  Element "span" attrs children -> lookup "class" attrs == Just (Plain "emoji") || hasEmojiSpan children
+  Element _ _ children -> hasEmojiSpan children
+  _ -> False
+
 -- | The site of EPUB: the pages in the XHTML syntax (root ADR 0432).
 renderXhtml :: HtmlConfig -> FileTable -> Book -> XhtmlSite
 renderXhtml cfg ft book = renderXhtmlWithPageBreaks cfg ft book Map.empty
@@ -564,7 +575,8 @@ renderSite :: Syntax -> HtmlConfig -> FileTable -> Book -> Map SrcSpan [(Int, Te
 renderSite syntax cfg ft book pageBreaks =
   XhtmlSite
     { sitePages = [(pagePathIn syntax ft fid, M.writeDocument syntax tree) | (fid, tree) <- trees],
-      siteCss = css cfg book,
+      -- the rule of .emoji only when a page has a span of the class emoji (root ADR 0621)
+      siteCss = css cfg book <> T.unlines [".emoji { text-orientation: upright; -epub-text-orientation: upright; }" | any (hasEmojiSpan . snd) trees],
       siteAssets =
         sortOn fst
           $ Map.toList
@@ -684,7 +696,7 @@ page aliases cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
       local = Map.lookup fid (hcLocalStyles cfg)
       anonymous = Map.union (Map.findWithDefault Map.empty fid (hcLocalAnonymousStyles cfg)) (hcAnonymousStyles cfg)
       numbered = Map.fromList [(r, (n, Map.lookup r anonymous)) | (r, n) <- Map.toList (anonymousStyleNumbers book)]
-      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)})
+      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)}) (hcVertical cfg)
       -- a page with styles of its own has the class of its position (docs/adr ADR 0014)
       classes = ["vertical" | hcVertical cfg] <> ["file-" <> tshow n | Just _ <- [local], (n, Document fid' _) <- zip [1 :: Int ..] (bookDocs book), fid' == fid]
       body = topBlocks c bs <> notesSection c <> endnotesSection c
@@ -1555,7 +1567,7 @@ inlineBody c = \case
   CharStyle _ "italic" xs -> [el "i" [] (inlines (styled "italic") xs)]
   CharStyle _ "code" xs ->
     let code = withFontRole (hcoFont (hcCode (cCfg c))) (styled "code")
-     in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} xs)]
+     in [el "code" [] (inlines code {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}, cEmoji = False} xs)]
   -- superscript and subscript are sup and sub; the built-in ones without a class (docs/adr/0269)
   CharStyle _ s xs
     | Just e <- Map.lookup s (cCharStyles c) >>= hcsElement ->
@@ -1567,12 +1579,14 @@ inlineBody c = \case
   unless upright, and with its reading as the label of an image -}
   InlineUnit _ a t ->
     let style = "white-space:nowrap" <> (if unitVertical a == UnitSideways then ";text-orientation:sideways" else "")
-     in [el "span" ([("style", style)] <> concat [[("role", "img"), ("aria-label", alt)] | Just alt <- [unitAlt a]]) (fontText c (pure . textOf) t)]
+        -- a sideways unit is turned as a whole (root ADR 0602): its emoji are not upright (root ADR 0621)
+        emit = if unitVertical a == UnitSideways then pure . textOf else emojiText c (pure . textOf)
+     in [el "span" ([("style", style)] <> concat [[("role", "img"), ("aria-label", alt)] | Just alt <- [unitAlt a]]) (fontText c emit t)]
   Warichu _ "" -> []
   Warichu _ t ->
     let units = graphemeClusters t
         (first, second) = splitAt (length units `div` 2) units
-        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] (fontText c (pure . textOf) u) | u <- xs]
+        row xs = el "span" [("class", "warichu-line")] [el "span" [("class", "warichu-cell")] (fontText c (emojiText c (pure . textOf)) u) | u <- xs]
      in [el "span" [("class", "warichu")] [row first, row second]]
   Number _ q st
     | denominator q /= 1 ->
@@ -1662,11 +1676,13 @@ inlineBody c = \case
       Nothing -> c
       Just cs ->
         let next = withFontStyle (hcsFont cs) (hcsFeatures cs) c
-         in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}} else next
+         in if hcsCode cs then next {cCfg = (cCfg c) {hcCharacterAdvance = Nothing}, cEmoji = False} else next
 
 {- | The nodes of a run of text: with a character advance, each grapheme
 cluster that is not Latin is wrapped so that it takes the advance (root ADR
-0380); each IPA word is in an element of the class ipa (root ADR 0601).
+0380); each IPA word is in an element of the class ipa (root ADR 0601); each
+RGI emoji cluster is in an element of the class emoji where the context
+wraps them (root ADR 0621).
 -}
 textHtml :: Ctx -> Text -> [Node]
 textHtml c t
@@ -1675,12 +1691,23 @@ textHtml c t
   where
     segments = ipaWords (charClassIn (ifLanguage (cInlineFont c))) t
     emit u = case hcCharacterAdvance (cCfg c) of
-      Just _ -> [if maybe False (\(ch, _) -> not (isLatinClass (charClass ch)) && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons g) then el "span" [("class", "character-advance")] [textOf g] else textOf g | g <- graphemeClusters u]
-      Nothing -> [textOf u]
+      Just _ -> [if maybe False (\(ch, _) -> not (isLatinClass (charClass ch)) && ch /= ' ' && ch /= '\n' && ch /= '\t') (T.uncons g) then el "span" [("class", "character-advance")] (emojiText c (pure . textOf) g) else textOf g | g <- graphemeClusters u]
+      Nothing -> emojiText c (pure . textOf) u
     -- the ipa font of a role other than body on the element itself; that of body is the rule of .ipa
     cfg = cCfg c
     role = selectedInlineFontRole c True
     ipaElement = el "span" (("class", "ipa") : [("style", "font-family: " <> ipaFontStack cfg role) | hcEmbedFonts cfg, role /= "body", not (Map.null (hcIpaFonts cfg))])
+
+{- | A run of text with each RGI emoji cluster in a span of the class emoji
+where the context wraps them (root ADR 0621): those of the body text of a
+vertical book outside code; the other runs as emit writes them.
+-}
+emojiText :: Ctx -> (Text -> [Node]) -> Text -> [Node]
+emojiText c emit t
+  | not (cEmoji c) = emit t
+  | otherwise = concat [if isEmojiCluster g then map emojiSpan run else emit (T.concat run) | run@(g : _) <- groupBy (\a b -> isEmojiCluster a == isEmojiCluster b) (graphemeClusters t)]
+  where
+    emojiSpan e = el "span" [("class", "emoji")] [textOf e]
 
 mapInlineFont :: (InlineFont -> InlineFont) -> Ctx -> Ctx
 mapInlineFont f c = c {cInlineFont = f (cInlineFont c)}

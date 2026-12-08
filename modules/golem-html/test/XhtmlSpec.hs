@@ -23,6 +23,8 @@ import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece (..))
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..), Severity (Error, Warning), diagnostic)
 import Golem.Syntax.Span
 import Golem.TestSupport.CssCascade (Elem (..), Page (..), Winner (..), winningMarginStarts)
+import Golem.Unicode.FontMatch (isEmojiCluster)
+import Golem.Unicode.Grapheme (graphemeClusters)
 import Hedgehog (forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
@@ -1302,7 +1304,7 @@ langTests =
     ]
 
 xhtmlTests :: TestTree
-xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, ipaFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests])
+xhtmlTests = testGroup "XHTML and CSS (golem-html ADR 0001)" (tests <> [indexPageTests, langTests, pageBreakTests, genericFontTests, ipaFontTests, fontLicenseTests, openingIndentTests, fitCharactersTests, styleArgumentTests, dropCapsTests, captionParagraphTests, inlineFontTests, emojiTests])
 
 -- | A book of the paragraph styles caption and sidenote, and body of the defaults.
 captionCfg :: HtmlParaStyle -> HtmlParaStyle -> HtmlConfig
@@ -1699,3 +1701,100 @@ inlineFontTests =
     checkBoth cfg xs expected =
       forM_ [renderHtml, renderXhtml] $ \render ->
         map (bodyOf . snd) (sitePages (render cfg ft (bookOf [para 0 xs]))) @?= [expected]
+
+{- | Emoji upright in vertical HTML and EPUB (root ADR 0621): each RGI
+emoji cluster of the body text of a vertical book in a span of the class
+emoji, and the rule of .emoji in the style sheet only with one.
+-}
+emojiTests :: TestTree
+emojiTests =
+  testGroup
+    "emoji upright in vertical text (root ADR 0621)"
+    [ testCase "root ADR 0621 I1, I3: a vertical body without emoji has no span.emoji and no rule of .emoji" $
+        forBoth vertical [para 0 [txt "あいう"]] $ \body sheet -> do
+          body @?= "<p>あいう</p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1, I3, I4: one emoji in a vertical body is in span.emoji and the rule is written" $
+        forBoth vertical [para 0 [txt "あ😀い"]] $ \body sheet -> do
+          body @?= "<p>あ" <> wrapped "😀" <> "い</p>\n"
+          emojiRules sheet @?= [emojiRule],
+      testCase "root ADR 0621 I1, I4: adjacent emoji, keycaps, flags and ZWJ sequences are a span each" $
+        forBoth vertical [para 0 [txt "ハート\x2764\xFE0F番号1\xFE0F\x20E3旗🇯🇵家族\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]] $ \body _ ->
+          body @?= "<p>ハート" <> wrapped "\x2764\xFE0F" <> "番号" <> wrapped "1\xFE0F\x20E3" <> "旗" <> wrapped "🇯🇵" <> "家族" <> wrapped "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466" <> "</p>\n",
+      testCase "root ADR 0621 I1, I4: emoji next to each other are separate spans" $
+        forBoth vertical [para 0 [txt "\x2764\xFE0F\&1\xFE0F\x20E3🇯🇵\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]] $ \body _ ->
+          body @?= "<p>" <> T.concat (map wrapped ["\x2764\xFE0F", "1\xFE0F\x20E3", "🇯🇵", "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466"]) <> "</p>\n",
+      testCase "root ADR 0621 I5: a lone writing hand without VS16 is not wrapped" $
+        forBoth vertical [para 0 [txt "✍"]] $ \body sheet -> do
+          body @?= "<p>✍</p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I5: a heart with VS15 is not wrapped" $
+        forBoth vertical [para 0 [txt "❤\xFE0E"]] $ \body _ ->
+          body @?= "<p>❤\xFE0E</p>\n",
+      testCase "root ADR 0621 I6, I3: emoji in inline code is not wrapped and writes no rule" $
+        forBoth vertical [para 0 [CharStyle (at 1) "code" [txt "😀"]]] $ \body sheet -> do
+          body @?= "<p><code>😀</code></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in a code block is not wrapped" $
+        forBoth vertical [Block (at 0) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine "😀" Nothing Nothing False [] Nothing] False))] $ \body sheet -> do
+          assertBool (T.unpack body) (not (hasEmojiSpan body))
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in upright is not wrapped" $
+        forBoth vertical [para 0 [Upright (at 1) "😀"]] $ \body sheet -> do
+          body @?= "<p><span class=\"upright\">😀</span></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I6: emoji in tate-chu-yoko is not wrapped" $
+        forBoth vertical [para 0 [Tcy (at 1) (TcyLiteral "😀")]] $ \body sheet -> do
+          body @?= "<p><span class=\"tcy\">😀</span></p>\n"
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1, I5: emoji in a heading is wrapped" $
+        forBoth vertical [Block (at 0) Nothing Nothing (Heading 1 noHeadingAttrs [txt "題😀"])] $ \body sheet -> do
+          assertBool (T.unpack body) (("題" <> wrapped "😀") `T.isInfixOf` body)
+          emojiRules sheet @?= [emojiRule],
+      testCase "root ADR 0621 I1: emoji in the base of a ruby, in a warichu and in an upright unit is wrapped" $ do
+        forBoth vertical [para 0 [ruby 1 "😀" "えがお"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body)
+        forBoth vertical [para 0 [Warichu (at 1) "あ😀"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body)
+        forBoth vertical [para 0 [InlineUnit (at 1) (UnitAttrs Nothing UnitIdeograph UnitUpright Nothing) "(^_^)😀"]] $ \body _ ->
+          assertBool (T.unpack body) (wrapped "😀" `T.isInfixOf` body),
+      testCase "root ADR 0621 I1: emoji in a note is wrapped" $
+        forBoth vertical [para 0 [txt "本文", Note (at 1) 1 Nothing [para 2 [txt "注😀"]]]] $ \body _ ->
+          assertBool (T.unpack body) (("注" <> wrapped "😀") `T.isInfixOf` body),
+      testCase "root ADR 0621: a sideways unit is turned as a whole, its emoji not wrapped (root ADR 0602 I3)" $
+        forBoth vertical [para 0 [InlineUnit (at 1) (UnitAttrs Nothing UnitIdeograph UnitSideways Nothing) "(^_^)😀"]] $ \body sheet -> do
+          assertBool (T.unpack body) (not (hasEmojiSpan body))
+          emojiRules sheet @?= [],
+      testCase "root ADR 0621 I1: with a character advance, the emoji is in span.emoji inside its advance" $
+        forBoth vertical {hcCharacterAdvance = Just "1em"} [para 0 [txt "😀"]] $ \body _ ->
+          body @?= "<p><span class=\"character-advance\">" <> wrapped "😀" <> "</span></p>\n",
+      testCase "root ADR 0621 I2: a horizontal book does not wrap emoji and writes no rule" $
+        forBoth cfg0 [para 0 [txt "あ😀\x2764\xFE0F"]] $ \body sheet -> do
+          body @?= "<p>あ😀\x2764\xFE0F</p>\n"
+          emojiRules sheet @?= []
+          sheet @?= siteCss (renderXhtml cfg0 ft (bookOf [para 0 [txt "あ"]])),
+      testProperty "root ADR 0621 I1, I4, I5: emoji mixed with Japanese, each RGI cluster in its own span.emoji and the text unchanged" $ property $ do
+        pieces <- forAll (Gen.list (Range.linear 0 12) (Gen.element ["あ", "漢", "a", "1", "😀", "\x2764\xFE0F", "1\xFE0F\x20E3", "🇯🇵", "\x1F468\x200D\x1F469\x200D\x1F467\x200D\x1F466", "✍", "❤\xFE0E", "👍🏽"]))
+        let input = T.concat pieces
+            body = bodyA vertical (bookOf [para 0 [txt input]])
+            spans = [fst (T.breakOn "</span>" s) | s <- drop 1 (T.splitOn emojiOpen body)]
+            expected = filter isEmojiCluster (graphemeClusters input)
+        stripTags body === input <> "\n"
+        spans === expected
+        all isEmojiCluster spans === True
+    ]
+  where
+    vertical = cfg0 {hcVertical = True}
+    emojiOpen = "<span class=\"emoji\">"
+    wrapped e = emojiOpen <> e <> "</span>"
+    emojiRule = ".emoji { text-orientation: upright; -epub-text-orientation: upright; }"
+    emojiRules = filter (T.isInfixOf ".emoji") . T.lines
+    hasEmojiSpan = T.isInfixOf "class=\"emoji\""
+    forBoth cfg blocks check =
+      forM_ [renderHtml, renderXhtml] $ \render -> do
+        let site = render cfg ft (bookOf blocks)
+        check (T.concat (map (bodyOf . snd) (sitePages site))) (siteCss site)
+    stripTags t = case T.breakOn "<" t of
+      (before, rest)
+        | T.null rest -> before
+        | otherwise -> before <> stripTags (T.drop 1 (T.dropWhile (/= '>') rest))

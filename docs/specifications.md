@@ -6220,6 +6220,18 @@ IPA の語は、出力によらず `class="ipa"` の `span` 要素で囲む（[r
 `fonts = "generic"` の出力は、フォントのファイルの有無を調べず、G03010 を出さない（`golem check` も同じ）。
 ただし、パスがプロジェクトの外を指せば、出力によらず G03279 のエラーとする（「参照するファイルの検査」）。
 
+縦組みの本の HTML と EPUB は、本文の絵文字を正立にする（[root ADR 0621](adr/0621-set-emoji-upright-in-vertical-html-and-epub.md)）。
+CSS の `text-orientation` の既定の `mixed` では、閲覧環境が字ごとに向きを決め、❤️ や 1️⃣ が横に倒れることがあるためである。
+そこで、本文の字のうち RGI_Emoji のクラスタ（ZWJ の並び、国旗、キーキャップ、異体字セレクター 16 つきのものを含む）を、一つずつ `class="emoji"` の `span` 要素で囲む。
+本文の字には、段落、見出し、リスト、定義リスト、表のセル、キャプション、注、ルビの親字、割注、`upright` の塊（「一塊のインライン」）の字を含む。
+コードブロック、インラインのコード（`code` を継ぐ文字スタイルを含む）、`[upright: …]`、縦中横の中の絵文字は囲まない。
+`sideways` の塊は、塊ごと回して組むので、中の絵文字を囲まない。
+異体字セレクター 15 つきの字や、単独の ✍ のようにテキスト表示が既定の字も、RGI_Emoji ではないので囲まない。
+
+囲んだ絵文字が一つでもある本の `style.css` にだけ、`.emoji { text-orientation: upright; -epub-text-orientation: upright; }` の規則を書く。
+横組みの本は絵文字を囲まず、この規則も書かない。
+絵文字のフォントは同梱せず、閲覧環境に任せる。
+
 ### フォントのライセンスの文書
 
 `fonts = "embed"` の HTML と EPUB は、写したフォントごとに、そのライセンスの文書を `fonts/` に添える（[root ADR 0433](adr/0433-bundle-font-licenses-with-embedded-fonts.md)）。
@@ -12282,6 +12294,7 @@ Emet の関数とプラグインが、`Inline.Unit` と `Block.TextArtBlock` の
 HTML と EPUB では、塊を `role="img"` と `aria-label` を持つ `span` で囲み、`aria-label` を読みにする。
 読みの無い塊は、`Span` も `aria-label` も持たず、警告も出さない。
 HTML と EPUB の塊の `span` は、`white-space:nowrap` の `style` を持ち、`sideways` の塊はさらに `text-orientation:sideways` を持つ。
+縦組みの `upright` の塊の中の絵文字は、本文の絵文字と同じく `class="emoji"` の `span` で囲み、`sideways` の塊の中の絵文字は囲まない（「HTML と EPUB のフォント」、[root ADR 0621](adr/0621-set-emoji-upright-in-vertical-html-and-epub.md)）。
 プレーンテキストでは、塊の文字列をそのまま書く。
 
 ### 文字で描いた絵
