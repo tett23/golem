@@ -1,6 +1,6 @@
 # ADR 0020: seac の部品が無いことを G08115 だけで報告する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
