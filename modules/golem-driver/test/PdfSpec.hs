@@ -2652,11 +2652,23 @@ ligatureTests =
     testCase "root ADR 0596 A3: a PDF with colour glyphs in vectors and images passes the checks of PDF/X-4" $ do
       noto <- notoBytes
       colour <- BS.readFile "test/fixtures/colour-fonts/test_glyphs-glyf_colr_1.ttf"
+      -- a real CMYK profile: a fake one is a violation of its own (output-profile-icc)
+      profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
       withSystemTempDirectory "golem-colour-x4" $ \tmp -> do
         let style = horizontalStyle <> colourStyle "U+F0000..U+F1FFF" <> "\n[color]\nintent = \"x.icc\"\n"
-        writeProject tmp miniManifest style "\xF0E00\xF0500\xF0200\xF0A0E\n" [("fonts/body.otf", noto), ("fonts/colour.ttf", colour), ("x.icc", "fake profile")]
+        writeProject tmp miniManifest style "\xF0E00\xF0500\xF0200\xF0A0E\n" [("fonts/body.otf", noto), ("fonts/colour.ttf", colour), ("x.icc", profile)]
         checked <- preflight (defaultPreflightOptions tmp)
         [d | d <- prDiagnostics checked, diagCode d == DiagnosticCode "G09014"] @?= [],
+    testCase "golem-pdf ADR 0018 I6, A1: a book with a registered or an unregistered output intent passes the checks of PDF/X-4" $ do
+      noto <- notoBytes
+      profile <- BS.readFile "../../scripts/ci/testdata/conformance/golem-test-cmyk.icc"
+      -- Japan Color 2001 Coated (registered), an ASCII name and a Japanese name (unregistered)
+      forM_ ["JapanColor2001Coated.icc", "golem-test-cmyk.icc", "日本の印刷条件.icc"] $ \file ->
+        withSystemTempDirectory "golem-x4-intent" $ \tmp -> do
+          let style = horizontalStyle <> "\n[fonts.body]\nja = 'fonts/body.otf'\n\n[color]\nintent = \"" <> TE.encodeUtf8 (T.pack file) <> "\"\n"
+          writeProject tmp miniManifest style "本文の文字。\n" [("fonts/body.otf", noto), (file, profile)]
+          checked <- preflight (defaultPreflightOptions tmp)
+          [d | d <- prDiagnostics checked, diagCode d == DiagnosticCode "G09014"] @?= [],
     testCase "root ADR 0596 I2, I4: a sweep gradient and a composite mode are drawn as images, each written once" $ do
       let source = "\xF0200\xF0A0E\xF0200"
       (r, pdf) <- testGlyphsPdf horizontalStyle (source <> "\n")

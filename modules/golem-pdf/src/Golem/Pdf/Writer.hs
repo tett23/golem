@@ -709,6 +709,19 @@ pdfTextString t
   | T.all (\c -> c >= ' ' && c <= '~') t = OStr (TE.encodeUtf8 t)
   | otherwise = utf16Hex t
 
+{- | The entries of an output intent that name its printing condition
+(golem-pdf ADR 0018, ISO 15930-7:2010 6.4.2.1): a condition of the ICC
+registry has its RegistryName and the name of the condition; any other
+has its identifier as OutputCondition and Info. Only Japan Color 2001
+Coated (JC200103) is taken as registered.
+-}
+outputConditionEntries :: Text -> [(Text, Obj)]
+outputConditionEntries condition = case lookup condition registeredConditions of
+  Just name -> [("RegistryName", pdfTextString "http://www.color.org"), ("OutputCondition", pdfTextString name)]
+  Nothing -> [("OutputCondition", pdfTextString condition), ("Info", pdfTextString condition)]
+  where
+    registeredConditions = [("JC200103", "Japan Color 2001 Coated")]
+
 -- | Writes the document: 'documentObjects', serialized.
 writePdf :: Document -> ByteString
 writePdf = writePdfWith parPages
@@ -865,11 +878,13 @@ documentObjectsWithImages strategy imageDigests input =
         (Just px, _) ->
           let intent s' =
                 ODict
-                  [ ("Type", OName "OutputIntent"),
-                    ("S", OName s'),
-                    ("OutputConditionIdentifier", OStr (TE.encodeUtf8 (pxCondition px))),
-                    ("DestOutputProfile", ORef afterImages)
-                  ]
+                  ( [ ("Type", OName "OutputIntent"),
+                      ("S", OName s'),
+                      ("OutputConditionIdentifier", pdfTextString (pxCondition px))
+                    ]
+                      <> outputConditionEntries (pxCondition px)
+                      <> [("DestOutputProfile", ORef afterImages)]
+                  )
            in ( [OStream [("N", OInt 4), ("Filter", OName "FlateDecode")] (flate (pxProfile px)), xmp],
                 [ ("OutputIntents", OArr (intent "GTS_PDFX" : [intent "GTS_PDFA1" | Just _ <- [pxPdfA px]])),
                   ("Metadata", ORef (afterImages + 1))
@@ -1397,9 +1412,12 @@ fontObjectsWithGidMap gidMap base f =
   let (bx0, by0, bx1, by1) = fontBBox f
       isCff = case fontProgram f of TrueTypeProgram _ -> False; CffProgram _ -> True
       programBytes = case fontProgram f of CffProgram b -> b; TrueTypeProgram b -> b
-      programSubtype = case fontProgram f of
+      {- the subtype of a bare CFF table; the length of a TrueType program
+      before compression, which PDF Reference 1.6 table 5.24 requires
+      (golem-pdf ADR 0018) -}
+      programEntries = case fontProgram f of
         CffProgram _ -> [("Subtype", OName "CIDFontType0C")]
-        TrueTypeProgram _ -> []
+        TrueTypeProgram b -> [("Length1", OInt (fromIntegral (BS.length b)))]
       type0 =
         ODict
           [ ("Type", OName "Font"),
@@ -1438,8 +1456,7 @@ fontObjectsWithGidMap gidMap base f =
             ("StemV", OInt (fromIntegral (fontStemV f))),
             (if isCff then "FontFile3" else "FontFile2", ORef (base + 3))
           ]
-      program = OStream (("Filter", OName "FlateDecode") : programSubtype <> carrierLength) (flate programBytes)
-      carrierLength = [("Length1", OInt (fromIntegral (BS.length programBytes))) | fontName f == "GolemTextCarrier"]
+      program = OStream (("Filter", OName "FlateDecode") : programEntries) (flate programBytes)
       toUnicode = OStream [("Filter", OName "FlateDecode")] (flate (toUnicodeCMap (fontToUnicode f)))
    in [type0, cid, descriptor, program, toUnicode]
 

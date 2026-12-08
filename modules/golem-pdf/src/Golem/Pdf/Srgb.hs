@@ -1,4 +1,4 @@
-{- | An sRGB ICC profile (version 4.3, display class) built from the
+{- | An sRGB ICC profile (version 4.2, display class) built from the
 constants of IEC 61966-2-1, for RGB images that carry no profile
 (golem-pdf ADR 0001). Built in code, so its bytes never change.
 -}
@@ -69,7 +69,7 @@ srgbProfile =
       header =
         be32 (fromIntegral total)
           <> [0, 0, 0, 0] -- preferred CMM
-          <> [0x04, 0x30, 0, 0] -- version 4.3
+          <> [0x04, 0x20, 0, 0] -- version 4.2: PDF/X-4 takes ISO 15076-1:2005 at most (golem-pdf ADR 0018)
           <> sig "mntr"
           <> sig "RGB "
           <> sig "XYZ "
