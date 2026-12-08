@@ -95,7 +95,7 @@ import Golem.Driver.FontApproval
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Html
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
-import Golem.Driver.Svg (activeMessage)
+import Golem.Driver.Svg (activeDiagnostic, activeMessage)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
 import Golem.Eval.File.Block (collapseBlankLines)
@@ -837,8 +837,8 @@ drawingWebDiagnostics book =
   ]
 
 {- | G08014 (docs/adr ADR 0039): the SVG files that HTML and EPUB copy (a
-figure or its @web@ image, also inside lists) with active content, or
-that cannot be read; each file is read once, and each @figure that uses
+figure or its @web@ image, also inside lists) with active content, and
+G08010 for those that cannot be read (root ADR 0547); each file is read once, and each @figure that uses
 it gets its own diagnostic at its block. Files that are missing or
 outside the root are left to the diagnostics about paths.
 -}
@@ -847,14 +847,14 @@ activeContentDiagnostics files book = do
   let figures = [(sp, webSource f) | Document _ bs <- bookDocs book, Block sp _ _ (FigureBlock f) <- allFigures bs, ".svg" `T.isSuffixOf` T.toLower (webSource f)]
   checked <- forM (nub (map snd figures)) $ \path -> case Map.lookup path (bookImages book) of
     -- an image a plugin made (docs/adr/0123)
-    Just bytes -> pure (path, activeMessage path (activeContent bytes))
+    Just bytes -> pure (path, activeDiagnostic path (activeContent bytes))
     Nothing -> do
       resolved <- filesResolve files (T.unpack path)
       case resolved of
-        Right rel -> (path,) . activeMessage path . activeContent <$> filesRead files rel
+        Right rel -> (path,) . activeDiagnostic path . activeContent <$> filesRead files rel
         Left _ -> pure (path, Nothing)
   let messages = Map.fromList checked
-  pure [diagnostic "G08014" Error sp msg | (sp, path) <- figures, Just (Just msg) <- [Map.lookup path messages]]
+  pure [diagnostic code Error sp msg | (sp, path) <- figures, Just (Just (code, msg)) <- [Map.lookup path messages]]
 
 {- | G03027 (golem-driver ADR 0026): numbers per file meet in the list of a
 chapter of two files or more with notes in two of them, when a target
@@ -1679,6 +1679,7 @@ recolorWebFigures opts style book site = case figureColor style of
                 | svg -> pure $ case Svg.readSvg bytes of
                     Left problem -> Left $ case problem of
                       Svg.SvgMalformed why -> why
+                      Svg.SvgBadSize why -> why
                       Svg.SvgUnsupported _ -> "SVG の色の変換で扱えない要素または属性があります"
                     Right parsed ->
                       let original = P.SvgFigure (svgDrawing parsed)

@@ -18800,21 +18800,14 @@ PNG の tRNS のチャンクが PNG の仕様に反するときも、画像と�
 
 tRNS を持つ PNG の画素の数（幅 × 高さ）が 2^29 を超えるときは、理由を `tRNS を持つ PNG の画素が多すぎます` として出す。
 透過を表すアルファの面が画素ごとに 1 バイトを使うためで、フィルタの前の画素のデータの上限（`PNG の画像が大きすぎます`）とは別の上限である。
-SVG の図版は、XML として読めないとき、UTF-8 でないとき、内部サブセットを持つ `DOCTYPE` があるとき、大きさ（ルートの `width` と `height` か `viewBox`）がないときに出す（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
-大きさの数の絶対値が 10^9 を超えるときも、大きさがないときと同じく、理由を `大きさの数が大きすぎます` として出す（[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)）。
-大きさの数が 0 でなく、絶対値が 10^-9 より小さいときは、理由を `大きさの数が小さすぎます` として出す（[docs/adr/0083](adr/0083-svg-number-lower-limit.md)）。
-大きすぎる数と小さすぎる数の両方があれば、理由は `大きさの数が大きすぎます` である。
+SVG の図版は、XML として読めないとき、UTF-8 でないとき、内部サブセットを持つ `DOCTYPE` があるときに出す（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
+大きさのない SVG と、大きさの数が範囲の外の SVG は、図版の色の変換を決めていなければ [G08137](#g08137) である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 SVG の範囲の外のものは [G08011](#g08011) である。
 PDF の図版を取り込めないのは、次のどれかの場合である。
 暗号化された PDF は [G08105](#g08105)、指定したページがない PDF は [G08106](#g08106) で報告する。
+扱わない圧縮、埋め込んでいないフォント、特色、RGB のインライン画像、レイヤー、1 でない `UserUnit` を使う PDF は、Golem が取り込まない機能を使う PDF として [G08123](#g08123) で報告する（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 
 - 相互参照などが壊れている。
-- 扱わない圧縮（`LZWDecode`、`JBIG2Decode`、`JPXDecode` など）を使っている。
-- 埋め込んでいないフォントがある。
-- 特色（Separation か DeviceN）がある。
-- RGB のインライン画像がある。
-- レイヤー（オプショナルコンテンツ）がある。
-- `UserUnit` が 1 でない。
 - 展開した大きさの合計が 256 MiB を超える。理由は `PDF として読めません（展開した大きさが上限を超えました）` である。
 - ページの木で、一つのノードを二度指している（同じ `Page` を二つの `Kids` から指すなど）。理由は `PDF として読めません（ページの木）` である。
 - 相互参照の項目の数が、すべての改訂を合わせて 8,388,607 を超える。理由は `PDF として読めません（相互参照）` である。
@@ -18828,28 +18821,27 @@ PDF の図版を取り込めないのは、次のどれかの場合である。
 
 `@figure` ごとに一つ出し、PDF を書かない。
 dev と prod の両方でエラーである。
-PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出す。
-HTML、EPUB、プレーンテキストでは出さない。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）に出す。
+HTML と EPUB を組むときは、写す SVG が XML として読めないとき、UTF-8 でないとき、内部サブセットを持つ `DOCTYPE` があるときにも出し、HTML と EPUB を書かない。
+同じファイルを PDF に組んだときと同じコードにするためである（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+プレーンテキストでは出さない。
 位置は、その `@figure` のブロックである。
 
-- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`
+- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`。HTML と EPUB の読めない SVG は `SVG の図版を読めません: <パス>（<理由>）`
 - 段階とモジュール: 出力（golem-typeset の `Golem.Typeset`、golem-pdf の `Golem.Pdf.Image` と `Golem.Pdf.Import`、golem-svg の `Golem.Svg`）
-- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)、[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)（SVG の大きさの数）、[docs/adr/0083](adr/0083-svg-number-lower-limit.md)（SVG の大きさの小さすぎる数）、[golem-pdf ADR 0014](golem-pdf/adr/0014-png-trns-transparency.md)（PNG の tRNS）
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[docs/adr/0040](adr/0040-pdf-import-resource-limits.md)、[golem-pdf ADR 0014](golem-pdf/adr/0014-png-trns-transparency.md)（PNG の tRNS）、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（取り込まない機能の PDF を G08123 に、大きさの誤った SVG を G08137 に、HTML と EPUB の読めない SVG をこのコードに移した）
 
 ### 主な原因
 
 - 画像のファイルが壊れている。
-- SVG の図版の大きさに、10^9 を超える数か、0 でなく絶対値が 10^-9 より小さい数を書いた。
 - インターレースの PNG を使った。
 - PNG の tRNS のチャンクが壊れている（二つある、アルファのある PNG に付いている、長さが合わない）か、tRNS を持つ PNG の画素が多すぎる。
 - 拡張子と中身の形式が食い違っている（中身が PDF の `.png` など）。
-- PDF の図版の書き出しの設定で、フォントを埋め込んでいないか、特色やレイヤーを残している。
 - PDF の図版が仕様に反している（ページの木の重なりなど）か、展開すると大きすぎる。
 
 ### 直し方
 
 理由に合わせて図版を書き出し直す。
-PDF の図版なら、フォントを埋め込み、特色をプロセスカラーに直し、レイヤーを統合して書き出す。
 PNG はインターレースを外して書き出す。
 tRNS が理由なら、画像を編集するツールで PNG を書き出し直す。
 透過を残すなら、アルファのチャンネルを持つ PNG にしてもよい。
@@ -18877,7 +18869,7 @@ SVG の図版に、Golem が PDF に描ける範囲の外の要素、属性、�
 同じ `@figure` に G08016、G08017、G08101 も当たれば、このコードの後に続けて出す（[docs/adr/0084](adr/0084-svg-marker-drawn-segment-limit.md)）。
 dev と prod の両方でエラーである。
 PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出し、HTML、EPUB、プレーンテキストでは出さない。
-HTML と EPUB は SVG を PDF の部分集合では検査せず、動的なコンテンツだけを [G08014](#g08014) で検査する。
+HTML と EPUB は SVG を PDF の部分集合では検査せず、動的なコンテンツを [G08014](#g08014) で、読めない SVG を [G08010](#g08010) で検査する。
 位置は、その `@figure` のブロックである。
 
 - メッセージ: `SVG の図版に扱えないものがあります: <パス>:<行>:<桁>（<名前>）ほか <n> 件`。文字なら `（<名前>: 文字は輪郭にして書き出してください）`。ほかになければ `ほか <n> 件` を書かない。
@@ -18942,7 +18934,7 @@ HTML と EPUB に写す SVG のファイルに、ブラウザーが SVG を文�
 HTML と EPUB は SVG をそのまま写すので、読者が SVG を直接開けば、そのスクリプトが動く。
 拒むのは、`script` の要素、`foreignObject`、`iframe`、`embed`、`object`、`handler`、`listener` の要素、名前空間が XHTML の要素、名前が `on` で始まる属性、`#` で始まらない `href` と `xlink:href`、`href` かイベントの属性を書き換える `set` と `animate`（`attributeName` の接頭辞を問わない）、CSS の `@import` と `#` で始まらない `url()` と `image-set()`、対象が `xml-stylesheet` の処理命令である。
 CSS は、`style` の要素の中身と、すべての属性の値（`fill`、`filter` などの表現の属性や、`set` の `to` を含む）から探す（[docs/adr/0158](adr/0158-svg-external-references-beyond-href.md)）。
-XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE` を持つ SVG も、中身を確かめられないのでこのコードにする。
+XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE` を持つ SVG は、このコードではなく [G08010](#g08010) である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 見つかったものを文書の順に集め、最初のものの名前と位置（SVG のファイルの中の行と桁）を書き、残りの件数を添える。
 `@figure` ごとに一つ出し、HTML と EPUB を書かない。
 PDF とプレーンテキストは書く。
@@ -18950,9 +18942,9 @@ dev と prod の両方でエラーである。
 HTML か EPUB を組むとき（`golem build`）にだけ出す。
 位置は、その `@figure` のブロックである。
 
-- メッセージ: `SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: <パス>:<行>:<桁>（<名前>）ほか <n> 件`。`<名前>` は要素の名前、属性の名前、`url()`、`@import`、`image-set()`、`xml-stylesheet` のどれかである。ほかになければ `ほか <n> 件` を書かない。読めない SVG なら `SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: <パス>（<G08010 と同じ理由>）`
+- メッセージ: `SVG の図版に、HTML と EPUB に写せない動的なコンテンツがあります: <パス>:<行>:<桁>（<名前>）ほか <n> 件`。`<名前>` は要素の名前、属性の名前、`url()`、`@import`、`image-set()`、`xml-stylesheet` のどれかである。ほかになければ `ほか <n> 件` を書かない。
 - 段階とモジュール: 出力（golem-driver の `Golem.Driver` と `Golem.Driver.Svg`、golem-svg の `Golem.Svg.Active`）
-- ADR: [docs/adr/0039](adr/0039-svg-active-content-in-html-and-epub.md)、[docs/adr/0057](adr/0057-g0814-says-dynamic-content.md)（文言）、[docs/adr/0158](adr/0158-svg-external-references-beyond-href.md)（属性の値の CSS、処理命令、XHTML の要素）
+- ADR: [docs/adr/0039](adr/0039-svg-active-content-in-html-and-epub.md)、[docs/adr/0057](adr/0057-g0814-says-dynamic-content.md)（文言）、[docs/adr/0158](adr/0158-svg-external-references-beyond-href.md)（属性の値の CSS、処理命令、XHTML の要素）、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（読めない SVG を G08010 に移した）
 
 ### 主な原因
 
@@ -19856,6 +19848,46 @@ PDF で `ivs` が選んだ書体の `cmap` format 14 に、基底文字とセレ
 プロジェクトを渡すときはレイアウト図版のラベルを確認し、ファイル名が重なる図版には異なるラベルを付ける。
 出力先のエラーでは、メッセージに示したパスを確認する。
 
+## G08123
+
+図版を PDF に置けません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+PDF の図版が、Golem が取り込まない機能を使っている。
+取り込まない機能は、次のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)）。
+
+- 扱わない圧縮（`LZWDecode`、`JBIG2Decode`、`JPXDecode` など）
+- 埋め込んでいないフォント
+- 特色（Separation か DeviceN）
+- RGB のインライン画像
+- レイヤー（オプショナルコンテンツ）
+- 1 でない `UserUnit`
+
+壊れている PDF と、取り込みのリソースの上限を超える PDF は、このコードではなく [G08010](#g08010) である。
+図版の色の変換（`[figures].color`）を決めていても、このコードである。
+`@figure` ごとに一つ出し、PDF を書かない。
+dev と prod の両方でエラーである。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出し、HTML、EPUB、プレーンテキストでは出さない。
+位置は、その `@figure` のブロックである。
+
+- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`。理由は `<名前> で圧縮された PDF は使えません`、`特色（Separation か DeviceN）があります` などの、取り込まない機能である。
+- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.Flow.Figures`、golem-pdf の `Golem.Pdf.Import`）
+- ADR: [golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（G08010 から分けた）
+
+### 主な原因
+
+- PDF の図版の書き出しの設定で、フォントを埋め込んでいないか、特色やレイヤーを残している。
+- PDF の図版を、JPEG 2000 や JBIG2 の圧縮で書き出した。
+
+### 直し方
+
+PDF の図版を、フォントを埋め込み、特色をプロセスカラーに直し、レイヤーを統合して書き出し直す。
+圧縮は、Flate か DCT（JPEG）を使う設定にする。
+
 ## G08124
 
 指定した出力先に埋め込めるフォントがありません
@@ -20197,6 +20229,41 @@ G08115 の直し方を見る。
 
 同じビルドをもう一度動かし、出力ができるかを確かめる。
 直らないときは、原稿と `--format json` の出力を添えて、不具合として報告する。
+
+## G08137
+
+SVG の図版の大きさを決められません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+SVG の図版のルートに大きさ（`width` と `height` か `viewBox`）がないか、大きさの数が範囲の外にある（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
+大きさの数の絶対値が 10^9 を超えるときは、理由を `大きさの数が大きすぎます` とする（[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)）。
+大きさの数が 0 でなく、絶対値が 10^-9 より小さいときは、理由を `大きさの数が小さすぎます` とする（[docs/adr/0083](adr/0083-svg-number-lower-limit.md)）。
+大きすぎる数と小さすぎる数の両方があれば、理由は `大きさの数が大きすぎます` である。
+大きさがないときの理由は `SVG の大きさがありません` である。
+図版の色の変換（`[figures].color`）を決めているときは、このコードではなく [G08113](#g08113) を出す。
+`@figure` ごとに一つ出し、PDF を書かない。
+dev と prod の両方でエラーである。
+PDF を組むとき（`golem build` の PDF と `golem preflight`）にだけ出し、HTML、EPUB、プレーンテキストでは出さない。
+位置は、その `@figure` のブロックである。
+
+- メッセージ: `図版を PDF に置けません: <パス>（<理由>）`
+- 段階とモジュール: 出力（golem-typeset の `Golem.Typeset.Flow.Figures`、golem-svg の `Golem.Svg`）
+- ADR: [golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)（大きさの数）、[docs/adr/0083](adr/0083-svg-number-lower-limit.md)（大きさの小さすぎる数）、[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)（G08010 から分けた）
+
+### 主な原因
+
+- SVG のルートの `width`、`height`、`viewBox` を書かずに書き出した。
+- SVG の図版の大きさに、10^9 を超える数か、0 でなく絶対値が 10^-9 より小さい数を書いた。
+
+### 直し方
+
+図の作成ツールで、大きさを持つ SVG として書き出し直す。
+手で書いた SVG なら、ルートに `viewBox` を書く。
+大きさの数が範囲の外なら、図の座標を縮めるか丸めて書き出し直す。
 
 ## G09001
 
@@ -20765,7 +20832,7 @@ golem-pdf の `Golem.Pdf.spotColorants` が、書く前の PDF のすべての�
 色材の名前ごとに一つ、見つけた順に出す。
 位置は `style.toml` の先頭で、`style.toml` がなければ `manifest.toml` の先頭である。
 事実は `colorant`（色材の名前）である。
-Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色も [G08010](#g08010) で拒むので、今の Golem の出力ではこの diagnostic は出ない。
+Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色も [G08123](#g08123) で拒むので、今の Golem の出力ではこの diagnostic は出ない。
 
 - メッセージ: `特色の色空間があります: <色材の名前>`
 - 段階とモジュール: プリフライト（golem-pdf の `Golem.Pdf.Paint`、golem-preflight の `Golem.Preflight`）

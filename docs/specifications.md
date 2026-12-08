@@ -6552,8 +6552,9 @@ HTML と EPUB は、透過を持つ PNG も、そのまま写す。
 
 PDF に置けない図版（読めない画像と、取り込めない PDF）は、PDF を組むとき（`golem build` の PDF と `golem preflight`）に、`@figure` ごとに G08010 のエラーとし、PDF を書かない（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)）。
 暗号化した PDF の図版は G08105、指定したページがない PDF の図版は G08106 とし、同じ `@figure` の位置を指す（[ADR 0331](adr/0331-encrypted-figure-and-missing-page.md)）。
+Golem が取り込まない機能を使う PDF の図版は G08123、大きさのない SVG と大きさの数が範囲の外の SVG の図版は G08137 とし、同じ `@figure` の位置を指す（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 dev と prod の両方でエラーである。
-HTML、EPUB、プレーンテキストは G08010 を出さない。
+HTML、EPUB、プレーンテキストは、読めない SVG のほかに G08010 を出さない。
 HTML と EPUB が図版のファイルを読むのは SVG だけであり、それは動的なコンテンツの検査（G08014、[docs/adr/0039](adr/0039-svg-active-content-in-html-and-epub.md)）のためである。
 
 ### PDF の図版
@@ -6579,7 +6580,7 @@ PDF を読む処理は golem-pdf の `Golem.Pdf.Import` に Haskell で書き、
 - 内容のストリームは復号し、DeviceRGB を書き換えてから Flate で圧縮し直す。画像などのストリームはそのまま写す。
 - DeviceRGB は、sRGB のプロファイルの ICCBased に置き換える。内容のストリームの `r g b rg` は `/GolemSRGB cs r g b sc` に、`RG` は `CS` と `SC` の組に書き換える。
 - フォントは埋め込んだものだけを受け付け、取り込んだフォントを本文のフォントとまとめない。
-- 次の PDF は拒み、拒む理由を G08010 に示す。
+- 次の PDF は拒む。暗号化された PDF は G08105、`page` のページがない PDF は G08106 とする。ほかは Golem が取り込まない機能を使う PDF として、拒む理由を G08123 に示す（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
   - 暗号化された PDF。
   - `page` のページがない PDF。
   - `LZWDecode`、`JBIG2Decode`、`JPXDecode` などの扱わない圧縮を使う PDF。
@@ -6597,11 +6598,12 @@ SVG の図版は、golem-svg が Haskell で読み、PDF の描画の演算子�
 - 扱うのは、SVG 1.1 と SVG 2 の静的な部分のうち、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md) の表と「パスのグラデーション塗り」の節にあるものである。表にあるのは、構造の要素（`svg`、`g`、`defs`、`style`、`marker`）、図形の要素（`rect`、`circle`、`ellipse`、`line`、`polyline`、`polygon`、`path`）、パスのすべての命令、`transform`、塗りと線、マーカー、CSS の色、`<style>` と `style` の属性の単純なセレクターである。
 - 対応範囲の外にある要素、属性、値は無視せず、文書の順にすべて集めて G08011 のエラーにする。たとえば、`use`、クリップ、フィルター、1 でない不透明度は扱わない。
 - 輪郭にしていない文字（`text`、`tspan`、`textPath` と `@font-face`）は G08011 である。文字は図の作成ツールで輪郭にして書き出す。文字だけに意味を持つプロパティ（`font-family` など）と、`aria-` で始まる属性は読み飛ばす。
-- XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE`、大きさのない SVG は G08010 である。
+- XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE` は G08010 である。大きさのない SVG は、理由を `SVG の大きさがありません` とする G08137 である（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 - SVG の数は、0 か、絶対値が 10^-9 以上 10^9 以下でなければならない（[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)、[docs/adr/0083](adr/0083-svg-number-lower-limit.md)）。値を丸めて読むことはしない。
   - 範囲の外の数を持つ属性とプロパティは、名前に `（読めない数）` を添えて G08011 にする。座標、変換の行列の成分、線の幅、破線の配列、円弧の半径のどれも同じである。
   - 0 の半径の円弧は直線として描く。
-  - ルートの `width`、`height`、`viewBox` の数が 10^9 を超えれば、理由を `大きさの数が大きすぎます` とする G08010 にする。0 でなく 10^-9 より小さければ、理由を `大きさの数が小さすぎます` とする G08010 にする。両方があれば `大きさの数が大きすぎます` とする。
+  - ルートの `width`、`height`、`viewBox` の数が 10^9 を超えれば、理由を `大きさの数が大きすぎます` とする G08137 にする。0 でなく 10^-9 より小さければ、理由を `大きさの数が小さすぎます` とする G08137 にする。両方があれば `大きさの数が大きすぎます` とする。
+  - 図版の色の変換（`[figures].color`）を決めているときは、大きさのない SVG と大きさの数が範囲の外の SVG を、G08137 ではなく G08113 とする。
   - 数の形は、指数が 4 桁まで、仮数が 60 桁までである。これを超える形は読めない値として、名前に何も添えずに G08011 にする。
 - `marker` の中の `marker` は 9 段まで描く（[docs/adr/0041](adr/0041-svg-marker-and-number-limits.md)）。
   - 図が置く `marker` を 1 段目とし、深さ 9 以上の `marker` の中の参照は G08017 である。図が置かない `marker` は数えない。
@@ -6647,7 +6649,7 @@ dev と prod の両方でエラーである。
 - 内部の参照 `url(#id)` と `href="#id"` は通す。
 - ブラウザーと EPUB の読書環境が、表に挙げた外部の参照の各形を実際に読むかは、未確認である。読まないことを確かめていない形は、読むものとして扱う。
 
-XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE` を持つ SVG も、中身を確かめられないので G08014 とし、G08010 と同じ理由を括弧の中に書く。
+XML として読めない SVG、UTF-8 でない SVG、内部サブセットを持つ `DOCTYPE` を持つ SVG は、中身を確かめられないので、PDF と同じく G08010 とし、メッセージを `SVG の図版を読めません: <パス>（<理由>）` とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
 動的なコンテンツを取り除いて写すことはしない。
 検査を通った SVG は、バイト列をそのまま写す。
 
@@ -12852,8 +12854,8 @@ golem-evaluate が、インラインのコマンドの `overrides` と同じく�
 
 画像は、評価の結果（`erImages`）から本（`bookImages`）に運ぶ。
 PDF は、ファイルの代わりにそのバイト列を読む。
-画像の読み込みと SVG の検査（G08010、G08011、G08015 から G08017、G08020、G08101）は、`@figure` と同じである。
-HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書き、G08014 も同じく検査する。
+画像の読み込みと SVG の検査（G08010、G08011、G08015 から G08017、G08020、G08101、G08123、G08137）は、`@figure` と同じである。
+HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書き、G08014 と読めない SVG の G08010 も同じく検査する。
 組版、番号、ラベル、プリフライトも、原稿の図版と同じである。
 
 原稿の図版のうち、HTML と EPUB に写す画像のパスが `images/golem-plugin/` の下にあるものは、G08102 とし、HTML と EPUB を書かない（[docs/adr/0137](adr/0137-plugin-image-folder-collision-g08102.md)）。
@@ -13905,7 +13907,7 @@ C、M、Y の版に出る色は、次のとおりである。
 Form XObject の中の色（PDF と SVG の図版）と画像は G09008 が受け持つので、G09021 は数えない。
 
 今の Golem の出力では、G09019 と G09020 は出ない。
-Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色と埋め込まないフォントを G08010 で拒むからである。
+Golem はプロセスカラーだけを書き、取り込む PDF の図版の特色と埋め込まないフォントを G08123 で拒むからである。
 
 #### 終了コードと要約
 
