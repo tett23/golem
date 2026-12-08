@@ -469,8 +469,10 @@ import Golem.Inline
 import Golem.Block
 import Golem.Setting
 
-pub filter "numerals" numerals :: Blocks -> <setting "writing-mode"> Blocks
-numerals bs = bs ++ Block.paragraph (Inline.text (digits 123))
+pub filter "numerals" numerals ::
+  Blocks -> <setting "writing-mode"> Blocks
+numerals bs =
+  bs ++ Block.paragraph (Inline.text (digits 123))
 
 digits :: Nat -> <setting "writing-mode"> String
 digits n = case Setting.writingMode of {
