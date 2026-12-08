@@ -21,7 +21,7 @@ ISO 本文は pdftotext が無いため PDFKit で $TMPDIR に抽出して全 36
 - 1-5 重大度: 中。勧告 (should) の行がほぼ無い。iso-file-rules.tsv の Kind の集計は `82 file / 19 interpretation / 9 external / 1 recommendation` で、勧告は X4-REV-04 だけ。ISO の勧告は少なくとも 5 条 (旧版機能)、6.4.2.1 (登録簿の利用、Custom の不使用、RegistryName の URL、OutputCondition)、6.4.3.4 (4 件)、6.6 末尾、6.10.4 (DocumentID の uuid、CreatorTool と Producer、ID の一意性)、6.10.6、6.12 (2 件)、6.19 にある。[ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md):124 は「勧告は別に表示」と決めている。
 - 1-6 重大度: 中。附属書 A (規定) の行が無い。`grep -l 'PDF/X-4p' R/*.tsv` は 0 件、CheckSum、ProfileCS、ICCVersion は PDF16 のキー表にしか出ない。[ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md):174 は対象外とする。メンテナーの依頼は規定の附属書を含むので、対象外でよいかの判断が要る。
 - 1-7 重大度: 中。5 条と 6.1.1 の境界に規則が無い。「ヘッダーと Catalog の Version は適合の指定に使わない」(版番号で不適合にしない)、「PDF Reference 1.6 に無い機能やキーを違反とするか」の規則行が無い (`grep 'PDF 1.6 より前\|旧版の機能'` は 0 件)。
-- 1-8 重大度: 中。6.13 の X4-HALFTONE-03 (iso-file-rules.tsv:101) は「PDF Reference が課す条件を満たす」としか書かない。原典 (NORM/pdfreference1.6.txt:21505-21511) の条件は「type 5 の構成要素で、nonprimary か nonstandard primary のとき必須」。type 5 の子への HalftoneType 1/5 の再帰と、使われない ExtGState 資源への適用範囲も未記載。
+- 1-8 重大度: 中。6.13 の X4-HALFTONE-03 (iso-file-rules.tsv:101) は「PDF Reference が課す条件を満たす」としか書かない。原典 (NORM/pdfreference1.6.txt:21505-21511) の条件は「type 5 の構成要素で、nonprimary か nonstandard primary のとき必須」。type 5 の子への HalftoneType 1/5 の再帰と、使われない ExtGState リソースへの適用範囲も未記載。
 - 1-9 重大度: 中。ISO の規則が二つの台帳 (X4-* と PDF16-*) に分かれ、重複もある (X4-INTENT-01 と PDF16-X4-XREF-01、X4-FILES-01 と PDF16-IMG-14、X4-ANNO-01 と PDF16-ANN-028)。条項から規則への索引が一つも無い。
 - 1-10 重大度: 低。6.25 は PDF16-LIMIT-01〜10 (R/../x4-ledger/pdf16-confirmed-rules.tsv:61-70) だけで、列は Requirement と「専用判定なし」。適用条件と失敗例が無い。表 C.1 の 10 行とは一致した (NORM/pdfreference1.6.txt:41315 以降)。
 - 1-11 重大度: 低。附属書 B の表 B.1〜B.3 と規則を突き合わせた記録が無い (`grep '表 B\.'` は codec の台帳と gaps.md だけ)。[ADR 0017](../adr/0017-determine-complete-pdf-x-4-file-conformance.md):123 は「附属書 B は本文との照合に使う」とする。
@@ -92,7 +92,7 @@ Golem の出力が今破りうる要件:
 - 5-7 重大度: 中。終了値が仕様書の慣例と違う。0017:155-164 は 2 を判定不能、3 を誤用とする。WT/docs/specifications.md:11246 と :12311 は引数の誤りを 2 とする。
 - 5-8 重大度: 中。判定規則が ADR に無い。:112-116 は規則を変更できる research の台帳に置くとし、ADR は 90 行の調査の列挙とテスト設計だけ。コミット後に規則が ADR の外で変わる。メンテナーの依頼は「規則を ADR に反映」。
 - 5-9 重大度: 中。:146 は「個々の証拠の受理条件を台帳に定義する」とするが、台帳に受理条件は無い (`rg '受理|確認者|ポリシー' R` は無関係の 7 行だけ)。:144 の検査ポリシーの形式も未定義。
-- 5-10 重大度: 中。非印刷要素の範囲が未決。ISO 6.2 は外観ストリームと専用の資源を第 6 条から外すが、台帳はアウトラインの Count、測定辞書、記事、3D、Movie まで必須の file 規則にしている。ADR はどこまでを PDF/X-4 の違反とするか書いていない。
+- 5-10 重大度: 中。非印刷要素の範囲が未決。ISO 6.2 は外観ストリームと専用のリソースを第 6 条から外すが、台帳はアウトラインの Count、測定辞書、記事、3D、Movie まで必須の file 規則にしている。ADR はどこまでを PDF/X-4 の違反とするか書いていない。
 - 5-11 重大度: 低。CLI の入口 `golem pdf-x4 validate` (:107) を golem-pdf の ADR で決めている。golem-cli の ADR と docs/specifications.md への反映の記載は A5 (:201) の一語だけ。
 - 5-12 確かめて食い違いが無かったもの: Author と dc:creator の一要素の読み (:99-101) は ISO 本文と今の検査 (Metadata.hs:180-185) に合う。PDF/X-4p を対象外とする点 (:174) は 0016:70 と合う。
 
@@ -116,6 +116,6 @@ Golem の出力が今破りうる要件:
 7. 演算子の目録 73 行を、オペランドの型と個数、許される文脈の判定式に書き換える (3-8)。
 8. XML 1.0、RDF/XML、Namespaces、XMP の格納と型を、候補から判定規則に確定する (1-4、2-8、2-11)。
 9. 6.10.2 の表 3 を 10 行の規則にし、存在条件、型の対応、日付の構成要素の比較を決める (1-3)。
-10. 今の検査の誤検出 (4-9〜4-12) と、黙って通す項目 (4-1〜4-3) を、試料を作って再現する。
+10. 今の検査の誤検出 (4-9〜4-12) と、黙って通す項目 (4-1〜4-3) を、fixture を作って再現する。
 11. 判定不能の打ち切りの決まり (Type 1 の PostScript、TrueType 命令、BiM、DES) と非印刷要素の範囲 (5-2、5-10) の選択肢を整理する。
 12. 終了値、結果の状態、規則 ID の対応、[ADR 0003](../adr/0003-pdf-x-4-validator.md) と 0016 との関係 (5-5〜5-7) を、仕様書の該当行と並べて決定案にする。

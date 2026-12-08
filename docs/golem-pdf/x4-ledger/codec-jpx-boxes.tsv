@@ -1,31 +1,31 @@
 識別子	根拠	種類	字句の規則	適用の条件	合格の条件	失敗の例	実装の規則名	状態	正の行	備考
-T801-72726571	T.801 M.11.1 表M.13	ファイルの規則	はい	JPX のボックス rreq（rreq）がある。	必須。File Type直後に一つだけを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=72726571; FourCC_Display=rreq; Role=rreq
-T801-6a703268	T.801 M.11.5 表M.13	ファイルの規則	はい	JPX のボックス jp2h（jp2h）がある。	一般のJPXの表では任意。baselineでは必須とし、配置と内容を検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6a703268; FourCC_Display=jp2h; Role=jp2h
-T801-69686472	T.801 M.11.5.1 表M.13	ファイルの規則	はい	JPX のボックス ihdr（ihdr）がある。	該当ヘッダーで必須を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=69686472; FourCC_Display=ihdr; Role=ihdr
-T801-62706363	T.801 M.11.5.2 表M.13	ファイルの規則	はい	JPX のボックス bpcc（bpcc）がある。	任意。成分ごとのビット深度を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=62706363; FourCC_Display=bpcc; Role=bpcc
-T801-6a706368	T.801 M.11.6 表M.13	ファイルの規則	はい	JPX のボックス jpch（jpch）がある。	任意。コードストリーム単位のヘッダーを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6a706368; FourCC_Display=jpch; Role=jpch
-T801-6a706c68	T.801 M.11.7 表M.13	ファイルの規則	はい	JPX のボックス jplh（jplh）がある。	任意。合成レイヤー単位のヘッダーを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6a706c68; FourCC_Display=jplh; Role=jplh
-T801-63677270	T.801 M.11.7.1 表M.13	ファイルの規則	はい	JPX のボックス cgrp（cgrp）がある。	任意。jplh内の色指定群を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=63677270; FourCC_Display=cgrp; Role=cgrp
-T801-636f6c72	T.801 M.11.7.2 表M.13	ファイルの規則	はい	JPX のボックス colr（colr）がある。	該当ヘッダーで必須。色空間指定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=636f6c72; FourCC_Display=colr; Role=colr
-T801-6f706374	T.801 M.11.7.6 表M.13	ファイルの規則	はい	JPX のボックス opct（opct）がある。	任意。不透明度指定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6f706374; FourCC_Display=opct; Role=opct
-T801-63726567	T.801 M.11.7.7 表M.13	ファイルの規則	はい	JPX のボックス creg（creg）がある。	任意。コードストリームの位置合わせを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=63726567; FourCC_Display=creg; Role=creg
-T801-6474626c	T.801 M.11.2 表M.13	ファイルの規則	はい	JPX のボックス dtbl（dtbl）がある。	任意。データ参照を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6474626c; FourCC_Display=dtbl; Role=dtbl
-T801-6674626c	T.801 M.11.3 表M.13	ファイルの規則	はい	JPX のボックス ftbl（ftbl）がある。	任意。断片化コードストリームを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6674626c; FourCC_Display=ftbl; Role=ftbl
-T801-666c7374	T.801 M.11.3.1 表M.13	ファイルの規則	はい	JPX のボックス flst（flst）がある。	任意。断片リストを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=666c7374; FourCC_Display=flst; Role=flst
-T801-63726566	T.801 M.11.4 表M.13	ファイルの規則	はい	JPX のボックス cref（cref）がある。	任意。別位置のboxへの参照を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=63726566; FourCC_Display=cref; Role=cref
-T801-6a703263	T.801 M.11.8 表M.13	ファイルの規則	はい	JPX のボックス jp2c（jp2c）がある。	任意。連続コードストリームを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6a703263; FourCC_Display=jp2c; Role=jp2c
-T801-6d646174	T.801 M.11.9 表M.13	ファイルの規則	はい	JPX のボックス mdat（mdat）がある。	任意。断片が指すメディアデータを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6d646174; FourCC_Display=mdat; Role=mdat
-T801-636f6d70	T.801 M.11.10 表M.13	ファイルの規則	はい	JPX のボックス comp（comp）がある。	任意。レイヤー合成を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=636f6d70; FourCC_Display=comp; Role=comp
-T801-636f7074	T.801 M.11.10.1 表M.13	ファイルの規則	はい	JPX のボックス copt（copt）がある。	任意。合成設定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=636f7074; FourCC_Display=copt; Role=copt
-T801-696e7374	T.801 M.11.10.2 表M.13	ファイルの規則	はい	JPX のボックス inst（inst）がある。	任意。合成命令を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=696e7374; FourCC_Display=inst; Role=inst
-T801-61736f63	T.801 M.11.11 表M.13	ファイルの規則	はい	JPX のボックス asoc（asoc）がある。	任意。関連付けを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=61736f63; FourCC_Display=asoc; Role=asoc
-T801-6e6c7374	T.801 M.11.12 表M.13	ファイルの規則	はい	JPX のボックス nlst（nlst）がある。	任意。関連付ける対象番号を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6e6c7374; FourCC_Display=nlst; Role=nlst
-T801-6c626c20	T.801 M.11.13 表M.13	ファイルの規則	はい	JPX のボックス lbl␠（lbl ）がある。	任意。ラベルを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6c626c20; FourCC_Display=lbl␠; Role=lbl
-T801-6266696c	T.801 M.11.14 表M.13	ファイルの規則	はい	JPX のボックス bfil（bfil）がある。	任意。格納データ変換を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	判定不能:鍵が要る	-	FourCC_HEX=6266696c; FourCC_Display=bfil; Role=bfil；判定の決定 D-079 により、DES の bfil の中身の判定不能を結論に響かせる
-T801-64726570	T.801 M.11.15 表M.13	ファイルの規則	はい	JPX のボックス drep（drep）がある。	任意。目標再現を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=64726570; FourCC_Display=drep; Role=drep
-T801-6774736f	T.801 M.11.15.1 表M.13	ファイルの規則	はい	JPX のボックス gtso（gtso）がある。	任意。印刷・校正条件を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6774736f; FourCC_Display=gtso; Role=gtso
-T801-726f6964	T.801 M.11.16 表M.13	ファイルの規則	はい	JPX のボックス roid（roid）がある。	任意。関心領域を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=726f6964; FourCC_Display=roid; Role=roid
-T801-6368636b	T.801 M.11.17 表M.13	ファイルの規則	はい	JPX のボックス chck（chck）がある。	任意。署名または検査値を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6368636b; FourCC_Display=chck; Role=chck
-T801-6d703762	T.801 M.11.19 表M.13	ファイルの規則	はい	JPX のボックス mp7b（mp7b）がある。	任意。MPEG-7 BiMを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6d703762; FourCC_Display=mp7b; Role=mp7b
-T801-66726565	T.801 M.11.20 表M.13	ファイルの規則	はい	JPX のボックス free（free）がある。	任意。未使用領域を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=66726565; FourCC_Display=free; Role=free
-T801-6a703269	T.801 N.5.4 表M.13	ファイルの規則	はい	JPX のボックス jp2i（Intellectual Property Rights）がある。	指定した場合は配置と内容を検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の試料の表にある）	未実装	確定	-	FourCC_HEX=6a703269; FourCC_Display=jp2i; Role=Intellectual Property Rights
+T801-72726571	T.801 M.11.1 表M.13	ファイルの規則	はい	JPX のボックス rreq（rreq）がある。	必須。File Type直後に一つだけを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=72726571; FourCC_Display=rreq; Role=rreq
+T801-6a703268	T.801 M.11.5 表M.13	ファイルの規則	はい	JPX のボックス jp2h（jp2h）がある。	一般のJPXの表では任意。baselineでは必須とし、配置と内容を検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6a703268; FourCC_Display=jp2h; Role=jp2h
+T801-69686472	T.801 M.11.5.1 表M.13	ファイルの規則	はい	JPX のボックス ihdr（ihdr）がある。	該当ヘッダーで必須を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=69686472; FourCC_Display=ihdr; Role=ihdr
+T801-62706363	T.801 M.11.5.2 表M.13	ファイルの規則	はい	JPX のボックス bpcc（bpcc）がある。	任意。成分ごとのビット深度を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=62706363; FourCC_Display=bpcc; Role=bpcc
+T801-6a706368	T.801 M.11.6 表M.13	ファイルの規則	はい	JPX のボックス jpch（jpch）がある。	任意。コードストリーム単位のヘッダーを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6a706368; FourCC_Display=jpch; Role=jpch
+T801-6a706c68	T.801 M.11.7 表M.13	ファイルの規則	はい	JPX のボックス jplh（jplh）がある。	任意。合成レイヤー単位のヘッダーを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6a706c68; FourCC_Display=jplh; Role=jplh
+T801-63677270	T.801 M.11.7.1 表M.13	ファイルの規則	はい	JPX のボックス cgrp（cgrp）がある。	任意。jplh内の色指定群を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=63677270; FourCC_Display=cgrp; Role=cgrp
+T801-636f6c72	T.801 M.11.7.2 表M.13	ファイルの規則	はい	JPX のボックス colr（colr）がある。	該当ヘッダーで必須。色空間指定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=636f6c72; FourCC_Display=colr; Role=colr
+T801-6f706374	T.801 M.11.7.6 表M.13	ファイルの規則	はい	JPX のボックス opct（opct）がある。	任意。不透明度指定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6f706374; FourCC_Display=opct; Role=opct
+T801-63726567	T.801 M.11.7.7 表M.13	ファイルの規則	はい	JPX のボックス creg（creg）がある。	任意。コードストリームの位置合わせを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=63726567; FourCC_Display=creg; Role=creg
+T801-6474626c	T.801 M.11.2 表M.13	ファイルの規則	はい	JPX のボックス dtbl（dtbl）がある。	任意。データ参照を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6474626c; FourCC_Display=dtbl; Role=dtbl
+T801-6674626c	T.801 M.11.3 表M.13	ファイルの規則	はい	JPX のボックス ftbl（ftbl）がある。	任意。断片化コードストリームを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6674626c; FourCC_Display=ftbl; Role=ftbl
+T801-666c7374	T.801 M.11.3.1 表M.13	ファイルの規則	はい	JPX のボックス flst（flst）がある。	任意。断片リストを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=666c7374; FourCC_Display=flst; Role=flst
+T801-63726566	T.801 M.11.4 表M.13	ファイルの規則	はい	JPX のボックス cref（cref）がある。	任意。別位置のboxへの参照を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=63726566; FourCC_Display=cref; Role=cref
+T801-6a703263	T.801 M.11.8 表M.13	ファイルの規則	はい	JPX のボックス jp2c（jp2c）がある。	任意。連続コードストリームを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6a703263; FourCC_Display=jp2c; Role=jp2c
+T801-6d646174	T.801 M.11.9 表M.13	ファイルの規則	はい	JPX のボックス mdat（mdat）がある。	任意。断片が指すメディアデータを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6d646174; FourCC_Display=mdat; Role=mdat
+T801-636f6d70	T.801 M.11.10 表M.13	ファイルの規則	はい	JPX のボックス comp（comp）がある。	任意。レイヤー合成を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=636f6d70; FourCC_Display=comp; Role=comp
+T801-636f7074	T.801 M.11.10.1 表M.13	ファイルの規則	はい	JPX のボックス copt（copt）がある。	任意。合成設定を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=636f7074; FourCC_Display=copt; Role=copt
+T801-696e7374	T.801 M.11.10.2 表M.13	ファイルの規則	はい	JPX のボックス inst（inst）がある。	任意。合成命令を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=696e7374; FourCC_Display=inst; Role=inst
+T801-61736f63	T.801 M.11.11 表M.13	ファイルの規則	はい	JPX のボックス asoc（asoc）がある。	任意。関連付けを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=61736f63; FourCC_Display=asoc; Role=asoc
+T801-6e6c7374	T.801 M.11.12 表M.13	ファイルの規則	はい	JPX のボックス nlst（nlst）がある。	任意。関連付ける対象番号を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6e6c7374; FourCC_Display=nlst; Role=nlst
+T801-6c626c20	T.801 M.11.13 表M.13	ファイルの規則	はい	JPX のボックス lbl␠（lbl ）がある。	任意。ラベルを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6c626c20; FourCC_Display=lbl␠; Role=lbl
+T801-6266696c	T.801 M.11.14 表M.13	ファイルの規則	はい	JPX のボックス bfil（bfil）がある。	任意。格納データ変換を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	判定不能:鍵が要る	-	FourCC_HEX=6266696c; FourCC_Display=bfil; Role=bfil；判定の決定 D-079 により、DES の bfil の中身の判定不能を結論に響かせる
+T801-64726570	T.801 M.11.15 表M.13	ファイルの規則	はい	JPX のボックス drep（drep）がある。	任意。目標再現を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=64726570; FourCC_Display=drep; Role=drep
+T801-6774736f	T.801 M.11.15.1 表M.13	ファイルの規則	はい	JPX のボックス gtso（gtso）がある。	任意。印刷・校正条件を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6774736f; FourCC_Display=gtso; Role=gtso
+T801-726f6964	T.801 M.11.16 表M.13	ファイルの規則	はい	JPX のボックス roid（roid）がある。	任意。関心領域を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=726f6964; FourCC_Display=roid; Role=roid
+T801-6368636b	T.801 M.11.17 表M.13	ファイルの規則	はい	JPX のボックス chck（chck）がある。	任意。署名または検査値を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6368636b; FourCC_Display=chck; Role=chck
+T801-6d703762	T.801 M.11.19 表M.13	ファイルの規則	はい	JPX のボックス mp7b（mp7b）がある。	任意。MPEG-7 BiMを存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6d703762; FourCC_Display=mp7b; Role=mp7b
+T801-66726565	T.801 M.11.20 表M.13	ファイルの規則	はい	JPX のボックス free（free）がある。	任意。未使用領域を存在時に検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=66726565; FourCC_Display=free; Role=free
+T801-6a703269	T.801 N.5.4 表M.13	ファイルの規則	はい	JPX のボックス jp2i（Intellectual Property Rights）がある。	指定した場合は配置と内容を検査する	適用の条件のもとで合格の条件を満たさない形（最小の形は A2 の fixture の表にある）	未実装	確定	-	FourCC_HEX=6a703269; FourCC_Display=jp2i; Role=Intellectual Property Rights

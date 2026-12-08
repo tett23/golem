@@ -170,7 +170,7 @@ JPX のボックス型は [FourCC の TSV](../x4-ledger/codec-jpx-boxes.tsv) に
 [署名の構造と照合](../x4-ledger/jpx-signature-predicates.tsv) は、`chck` の対象範囲と署名方式を確定できる場合の 9 条件を示す。
 [BiM の本文から確認した条件](../x4-ledger/jpx-bim-predicates.tsv) は、初期化、更新、スキーマ照合と §7.6 および §8 を含む 91 条件を示す。
 保留の 8 行では、確認できる条件を先に検査し、矛盾や不足が判定に影響する部分を判定不能として記録する。
-[保留行の試料と期待する診断](pdf-x-4-jpx-edition-followup.tsv) は、8 行の診断を 36 のケースに分けた。
+[保留行の fixture と期待する診断](pdf-x-4-jpx-edition-followup.tsv) は、8 行の診断を 36 のケースに分けた。
 同表に載らない M.11.18 の XML box、T.800 から継承する JP2 box、附属書 N の残るメタデータ box は、この 30 box の件数に含めない。
 境界値と相互依存は [復号条件 TSV](../x4-ledger/codec-decode-rules.tsv) に記した。
 [復号の境界と状態遷移](../x4-ledger/codec-decode-boundaries.tsv) は、符号化バイト列の要件、検査器の手順、元画像を使う照合を区別した 105 条件を示す。

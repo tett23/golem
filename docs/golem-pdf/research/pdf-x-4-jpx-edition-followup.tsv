@@ -1,4 +1,4 @@
-ID	対象	2002年版の根拠	試料・分岐	独立に確定できる診断	残る判定不能	後発資料と初版への効果	保留行
+ID	対象	2002年版の根拠	fixture・分岐	独立に確定できる診断	残る判定不能	後発資料と初版への効果	保留行
 JF-001	inst	T.801 (08/2002) M.11.10.2 本文	inst が Composition box 外にある	配置違反	なし	Amd.3 (03/2013) 項25は Compositing Layer Extensions box も許すが初版には遡及しない	BX076
 JF-002	inst	T.801 (08/2002) M.11.10.2 表M.39	Ityp・REPT・TICK の8バイトがない	必須ヘッダー欠落	なし	後発版に依存しない	BX076
 JF-004	inst	T.801 (08/2002) M.11.10.2 表M.38・M.40	Ityp=0x0004 で LIFE・NEXT-USE・PERSIST を置く	配置とヘッダーの独立条件は判定可能	animation bit2 と bit3 の読みにより合否が分かれる	Amd.3 項25の表M.44は bit3。2023年版も同方向だが初版に遡及しない	BX076
