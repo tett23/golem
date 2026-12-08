@@ -1,6 +1,6 @@
 # ADR 0611: 組み込みのコマンドの Emet への書き換えは同梱の形だけで行い、manifest.toml の上書きの宣言を足さない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
