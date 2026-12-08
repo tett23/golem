@@ -214,8 +214,8 @@ pluginBlockTests =
         fst (run ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd})} "@chart\n") @?= []
         -- turned and wrapped: G02312 (root ADR 0524 I3)
         map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figWrap = Just WrapEnd, figWidth = Just "50%", figRotate = True})} "@chart\n") @?= ["G02312"]
-        -- a page of a figure that is not PDF: G02075
-        map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figPage = Just 2})} "@chart\n") @?= ["G02075"],
+        -- a page of a figure that is not PDF: G02171 (root ADR 0547)
+        map (\(c, _, _, _) -> c) (diagsWith ctx {ctxPlugins = drawn (\sp -> (plain sp) {figPage = Just 2})} "@chart\n") @?= ["G02171"],
       testCase "the image of a figure that fails the checks is not kept" $ do
         let src = "golem-plugin-image://00.svg"
             drawn = noPlugins {phBlocks = Map.fromList [("chart", PluginBlockCommand (\_ _ sp -> Right ([Block sp Nothing Nothing (FigureBlock (Figure src Nothing "x" (Just WrapEnd) Nothing [] Nothing False False Nothing noPlacement))], Map.fromList [(src, "<svg/>")], [])))]}
@@ -451,11 +451,11 @@ tests =
       testCase "number-text" $ do
         paraOf "[number-text 10 style=tcy]\n" @?= ["<tcy number 10>"]
         errs "[number-text 1.5]\n" @?= []
-        errs "[number-text 1 style=roman]\n" @?= ["G02019"],
+        errs "[number-text 1 style=roman]\n" @?= ["G02162"],
       testCase "root ADR 0583 I1, I3: built-in number choices are typed and preserve legacy output" $ do
         paraOf "[number-text 10 style=NumberStyle.TateChuYoko]\n" @?= paraOf "[number-text 10 style=tcy]\n"
         paraOf "@set digits = NumberStyle.TateChuYoko\n[number-text 10 style=[= digits]]\n" @?= ["<tcy number 10>"]
-        errs "[number-text 10 style=BreakKind.BreakRecto]\n" @?= ["G02019"],
+        errs "[number-text 10 style=BreakKind.BreakRecto]\n" @?= ["G02162"],
       testCase "root ADR 0583 I1, I3: pagination, table and caption choices preserve typed semantics" $ do
         run ctx "@page-break BreakKind.BreakRecto\n" @?= ([ForcedBreak BreakRecto], [])
         run ctx "@set side = BreakKind.BreakVerso\n\n@page-break [= side]\n" @?= ([ForcedBreak BreakVerso], [])
@@ -550,14 +550,14 @@ tests =
       testCase "SVG figures and web images (golem-pdf ADR 0009)" $ do
         errs "@figure images/b.svg alt=\"x\"\n" @?= []
         errs "@figure images/a.pdf web=images/b.svg alt=\"x\"\n" @?= []
-        errs "@figure images/b.svg page=1 alt=\"x\"\n" @?= ["G02075"],
+        errs "@figure images/b.svg page=1 alt=\"x\"\n" @?= ["G02171"],
       testCase "the page of a PDF figure (golem-pdf ADR 0008)" $ do
         case body "@figure images/a.pdf page=2 web=images/a.png alt=\"x\"\n" of
           [FigureBlock f] -> figPage f @?= Just 2
           other -> assertFailure (show other)
         msgs "@figure images/a.pdf page=0 web=images/a.png alt=\"x\"\n" @?= [("G02075", "page は PDF の図版のページを 1 から数えた整数で書きます: 0")]
         errs "@figure images/a.pdf page=x web=images/a.png alt=\"x\"\n" @?= ["G02075"]
-        errs "@figure images/a.png page=1 alt=\"x\"\n" @?= ["G02075"],
+        errs "@figure images/a.png page=1 alt=\"x\"\n" @?= ["G02171"],
       -- the checks of @figure over the IR, for the figures of plugins (docs/adr/0123-figures-from-plugins).
       -- The figure goes through a block command of a plugin, the images it
       -- carries being the files of the figure that are there; the plugin
@@ -627,12 +627,16 @@ tests =
         codes "@figure images/a.png alt=\"x\" wrap=up rotate=yes spread=no\n" @?= ["G02030", "G02087", "G02314"]
         codes "@figure images/a.png alt=\"x\" rotate=yes wrap=end width=4zw\n" @?= ["G02087"],
       -- docs/adr/0190
-      testCase "root ADR 0345 I2: G02133: a width that is neither a length nor a percentage of the measure, or 0, at the width, for every kind of figure" $
+      testCase "root ADR 0345 I2, root ADR 0547 I3: G02133: a width that is neither a length nor a percentage of the measure, G02177: 0, at the width, for every kind of figure" $
         mapM_
           ( \(extra, w) -> do
               let src = "@figure images/a.png alt=x" <> extra <> " width=" <> w <> "\n"
                   start = T.length (fst (T.breakOn "width=" src))
-              diags src @?= [("G02133", "図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w, start, start + T.length "width=" + T.length w)]
+                  zero = w `elem` ["0zw", "0%", "0.0mm"]
+                  expected
+                    | zero = ("G02177", "図版の width は 0 より大きくします: " <> w)
+                    | otherwise = ("G02133", "図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w)
+              diags src @?= [(fst expected, snd expected, start, start + T.length "width=" + T.length w)]
           )
           [(extra, w) | extra <- ["", " wrap=end", " wrap=start", " rotate=true"], w <- ["abc", "0zw", "0%", "-3zw", "50", "0.0mm", "%", "zw"]],
       testCase "widths in lengths and percentages are not errors, and stay as written (docs/adr/0190)" $
@@ -730,7 +734,7 @@ styleTests =
       testCase "a wrong @style block is a diagnostic: an unknown or missing name, an unknown command, a list or comment inside, no body" $ do
         errs "@style nope\nx\n" @?= ["G02047"]
         map stripped (body "@style nope\nx\n") @?= [(Nothing, ["x"])]
-        errs "@style\n  x\n" @?= ["G02047"]
+        errs "@style\n  x\n" @?= ["G02161"]
         errs "@verse\n  A\n" @?= ["G02009"]
         errs "@style verse\n  - a\n" @?= []
         errs "@style verse\n  %% c %%\n" @?= ["G02046"]
@@ -807,9 +811,9 @@ channelCommandTests =
       testCase "G02090: a channel no plugin declares, at the command" $ do
         diagsWith withGlossary "@channel unknown\n" @?= [("G02090", "宣言されていないチャネルです: unknown", 0, 17)]
         msgs "@channel glossary\n" @?= [("G02090", "宣言されていないチャネルです: glossary")],
-      testCase "G02090: no name, or two" $ do
-        [(c, m) | (c, m, _, _) <- diagsWith withGlossary "@channel\n"] @?= [("G02090", "@channel にはチャネルの名前を一つ書きます")]
-        [(c, m) | (c, m, _, _) <- diagsWith withGlossary "@channel a b\n"] @?= [("G02090", "@channel にはチャネルの名前を一つ書きます")]
+      testCase "G02174: no name, or two (root ADR 0547)" $ do
+        [(c, m) | (c, m, _, _) <- diagsWith withGlossary "@channel\n"] @?= [("G02174", "@channel にはチャネルの名前を一つ書きます")]
+        [(c, m) | (c, m, _, _) <- diagsWith withGlossary "@channel a b\n"] @?= [("G02174", "@channel にはチャネルの名前を一つ書きます")]
         fst (run withGlossary "@channel a b\n") @?= [],
       testCase "G02047: a paragraph style not defined" $
         snd (run withGlossary "@channel glossary style=nope\n") @?= ["G02047"]
@@ -950,7 +954,7 @@ argWordTests =
         errs "[number-text 1...]\n" @?= ["G02019"]
         errs "[number-text a...3]\n" @?= ["G02019"]
         errs "[number-text 1...2...3]\n" @?= ["G02019"]
-        errs "```haskell numbers=1...\nx\n```\n" @?= ["G02069"],
+        errs "```haskell numbers=1...\nx\n```\n" @?= ["G02166"],
       -- the position of G02113 is the argument (docs/adr ADR 0111; the audit of 2026-11-04, F-16)
       testCase "G02113 is at the argument, not at the command" $
         let cases =
@@ -1595,11 +1599,11 @@ breakTests =
         check "@label x\n@page-break\n# h\n",
       testCase "a label with only a break after it has no target" $
         errs "@label x\n@page-break\n\na\n" @?= ["G02010"],
-      testCase "a wrong argument of @page-break is G02058 (docs/adr ADR 0060)" $ do
+      testCase "a wrong argument of @page-break is G02058, a wrong number of them G02165 (docs/adr ADR 0060, root ADR 0547)" $ do
+        assertEqual "@page-break page" [("G02058", "@page-break の引数は recto か verso です")] (msgs "@page-break page\n")
         mapM_
-          (\src -> assertEqual (T.unpack src) [("G02058", "@page-break の引数は recto か verso です")] (msgs src))
-          [ "@page-break page\n",
-            "@page-break recto verso\n",
+          (\src -> assertEqual (T.unpack src) [("G02165", "@page-break に書く引数の数が違います。recto か verso を一つまで書きます")] (msgs src))
+          [ "@page-break recto verso\n",
             "@page-break x=1\n"
           ],
       testCase "an argument of @column-break is G02096 (docs/adr ADR 0060)" $
@@ -1651,14 +1655,20 @@ pageControlTests =
         let (ds, r) = evalSource ctx "@need-lines 3\n@label x\n# h\n"
         map diagCode ds @?= []
         [(blockLabel b, isControl (blockBody b)) | b <- resultBlocks r] @?= [(Nothing, True), (Just "x", False)],
-      testCase "a wrong argument of @need-lines is G02070 (docs/adr ADR 0060)" $
+      testCase "a wrong argument of @need-lines is G02070, a wrong number of them G02165 (docs/adr ADR 0060, root ADR 0547)" $ do
         mapM_
           (\src -> assertEqual (T.unpack src) [("G02070", "@need-lines の引数は 1 以上の整数です")] (msgs src))
-          ["@need-lines\n", "@need-lines 0\n", "@need-lines x\n", "@need-lines 3 4\n", "@need-lines n=3\n"],
-      testCase "a wrong argument of @page-lines is G02099 (docs/adr ADR 0060)" $
+          ["@need-lines 0\n", "@need-lines x\n"]
+        mapM_
+          (\src -> assertEqual (T.unpack src) [("G02165", "@need-lines に書く引数の数が違います。行数を一つだけ書きます")] (msgs src))
+          ["@need-lines\n", "@need-lines 3 4\n", "@need-lines n=3\n"],
+      testCase "a wrong argument of @page-lines is G02099, a wrong number of them G02165 (docs/adr ADR 0060, root ADR 0547)" $ do
         mapM_
           (\src -> assertEqual (T.unpack src) [("G02099", "@page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です")] (msgs src))
-          ["@page-lines\n", "@page-lines 1\n", "@page-lines +0\n", "@page-lines +1 +2\n", "@page-lines n=+1\n"],
+          ["@page-lines 1\n", "@page-lines +0\n"]
+        mapM_
+          (\src -> assertEqual (T.unpack src) [("G02165", "@page-lines に書く引数の数が違います。+1 や -1 のような行数を一つだけ書きます")] (msgs src))
+          ["@page-lines\n", "@page-lines +1 +2\n", "@page-lines n=+1\n"],
       testCase "ADR 0376 I1: inv1_no_page_break_lines_case_3: a count is optional and natural" $ do
         errs "@no-page-break 3\n" @?= []
         errs "@no-page-break 0\n" @?= []
@@ -1711,20 +1721,20 @@ blankLineTests =
               outline c "あ\n@blank-line 9223372036854775807\n" @?= (["p あ", "blank 9223372036854775807"], [])
           )
           [ctx, lineCtx],
-      testCase "wrong arguments and a body are G02092 and give no block" $
+      testCase "a wrong argument (G02092), a wrong number of them (G02165) and a body (G02097) give no block (root ADR 0547)" $
         mapM_
-          (\src -> assertEqual (T.unpack src) ([], ["G02092"]) (outline ctx src))
-          [ "@blank-line x\n",
-            "@blank-line 1 2\n",
-            "@blank-line lines=2\n",
-            "@blank-line +1\n",
-            "@blank-line\n  あ\n"
+          (\(src, code) -> assertEqual (T.unpack src) ([], [code]) (outline ctx src))
+          [ ("@blank-line x\n", "G02092"),
+            ("@blank-line 1 2\n", "G02165"),
+            ("@blank-line lines=2\n", "G02165"),
+            ("@blank-line +1\n", "G02092"),
+            ("@blank-line\n  あ\n", "G02097")
           ],
       testCase "an integer out of int64 is G02091" $
         outline ctx "@blank-line 9223372036854775808\n" @?= ([], ["G02091"]),
-      testCase "the messages of G02092" $ do
+      testCase "the messages of G02092 and G02097" $ do
         msgs "@blank-line x\n" @?= [("G02092", "@blank-line の引数は 0 以上の整数を一つだけ書きます")]
-        msgs "@blank-line\n  あ\n" @?= [("G02092", "@blank-line は本体を持てません")],
+        msgs "@blank-line\n  あ\n" @?= [("G02097", "@blank-line は本体を持てません")],
       testCase "ADR 0345 I3, I4: zero blank-line has no IR and one info per run" $ do
         outline lineCtx "あ\n@blank-line 0\nい\n" @?= (["p あ", "p い"], ["G02254"])
         outline ctx "@blank-line 0\n@blank-line 0\nあ\n" @?= (["p あ"], ["G02254"])
@@ -1850,23 +1860,23 @@ codeTests =
         codeNumbers d @?= Just False
         e <- oneCode "@listing x.hs lines=1,3 numbers=5\n"
         map clNumber (codeLines e) @?= [Just 5, Just 6],
-      testCase "highlight=2,4...5: lines 2, 4 and 5; highlight=9 in three lines is G02069" $ do
+      testCase "highlight=2,4...5: lines 2, 4 and 5; highlight=9 in three lines is G02167 (root ADR 0547)" $ do
         c <- oneCode "``` highlight=2,4...5\na\nb\nc\nd\ne\n```\n"
         map clHighlight (codeLines c) @?= [False, True, False, True, True]
-        msgs "``` highlight=9\na\nb\nc\n```\n" @?= [("G02069", "highlight の行 9 はこのコードにありません")]
+        msgs "``` highlight=9\na\nb\nc\n```\n" @?= [("G02167", "highlight の行 9 はこのコードにありません")]
         l <- oneCode "@listing x.hs lines=20...22 highlight=21\n"
         map clHighlight (codeLines l) @?= [False, True, False],
       localOption (mkTimeout 30000000) $ testCase "a highlight range far beyond the code ends at once (docs/adr ADR 0035)" $ do
-        msgs "``` highlight=2...1000000000000\na\nb\nc\n```\n" @?= [("G02069", "highlight の行 4 はこのコードにありません")]
+        msgs "``` highlight=2...1000000000000\na\nb\nc\n```\n" @?= [("G02167", "highlight の行 4 はこのコードにありません")]
         -- the blocks too, highlight and all, as the LSP keeps them
         size <- evaluate (length (show (run ctx "``` highlight=2...1000000000000\na\nb\nc\n```\n")))
         assertBool "evaluated" (size > 0)
         c <- oneCode "``` highlight=2...3\na\nb\nc\n```\n"
         map clHighlight (codeLines c) @?= [False, True, True],
       -- docs/adr ADR 0076: the lines highlighted by the range far beyond the code (ADR 0035)
-      testCase "highlight=1...1000000000000 highlights the three lines, and G02069 is for line 4 (docs/adr ADR 0076)" $ do
+      testCase "highlight=1...1000000000000 highlights the three lines, and G02167 is for line 4 (docs/adr ADR 0076, root ADR 0547)" $ do
         let src = "``` highlight=1...1000000000000\na\nb\nc\n```\n"
-        msgs src @?= [("G02069", "highlight の行 4 はこのコードにありません")]
+        msgs src @?= [("G02167", "highlight の行 4 はこのコードにありません")]
         case run ctx src of
           ([CodeBlock c], _) -> map clHighlight (codeLines c) @?= [True, True, True]
           other -> assertFailure (show other),
@@ -1879,14 +1889,14 @@ codeTests =
                 ("c", Just 2, Just DiffContext, False, []),
                 ("", Just 3, Just DiffContext, False, [])
               ],
-      testCase "diff=true: a line that starts with another character is G02069 at the line" $
-        diags "``` diff=true\n+a\nxa\n```\n" @?= [("G02069", "diff=true のコードの行は +、-、空白のどれかで始めます", 17, 19)],
+      testCase "diff=true: a line that starts with another character is G02168 at the line (root ADR 0547)" $
+        diags "``` diff=true\n+a\nxa\n```\n" @?= [("G02168", "diff=true のコードの行は +、-、空白のどれかで始めます", 17, 19)],
       testCase "a removed line cannot be highlighted" $
-        msgs "``` diff=true highlight=2\n+a\n-b\n```\n" @?= [("G02069", "highlight の行 2 はこのコードにありません")],
+        msgs "``` diff=true highlight=2\n+a\n-b\n```\n" @?= [("G02167", "highlight の行 2 はこのコードにありません")],
       testCase "callouts=true: <1> at the line end, several, the spaces before them" $ do
         c <- oneCode "``` callouts=true\nfoo  <1>\nbar <2> <3>\nbaz\n```\n"
         linesOf c @?= [("foo", Just 1, Nothing, False, [1]), ("bar", Just 2, Nothing, False, [2, 3]), ("baz", Just 3, Nothing, False, [])]
-        diags "``` callouts=true\nfoo <51>\n```\n" @?= [("G02069", "注釈の印の番号は 1 から 50 までです: 51", 18, 26)],
+        diags "``` callouts=true\nfoo <51>\n```\n" @?= [("G02169", "注釈の印の番号は 1 から 50 までです: 51", 18, 26)],
       testCase "without callouts, <1> stays in the text" $ do
         c <- oneCode "```\nList<1>\nfoo <1>\n```\n"
         map clText (codeLines c) @?= ["List<1>", "foo <1>"]
@@ -1894,22 +1904,22 @@ codeTests =
       testCase "@caption: inlines, code style included" $ do
         c <- oneCode "@caption 設定の [code: x] の読み込み\n```\na\n```\n"
         fmap stripSpans (codeCaption c) @?= Just ["設定の ", "<code>", "x", " の読み込み"],
-      testCase "@caption on a paragraph is G02013; with no text G02069" $ do
+      testCase "@caption on a paragraph is G02013; with no text G02170 (root ADR 0547)" $ do
         errs "@caption 説明\n段落。\n" @?= ["G02013"]
-        msgs "@caption\n```\na\n```\n" @?= [("G02069", "@caption には本文を書きます")],
+        msgs "@caption\n```\na\n```\n" @?= [("G02170", "@caption には本文を書きます")],
       testCase "@caption and @label before @listing" $ do
         case body "@label cfg\n@caption 設定\n@listing x.hs lines=1...2\n" of
           [CodeBlock c] -> fmap stripSpans (codeCaption c) @?= Just ["設定"]
           other -> assertFailure (show other)
         case run ctx "@label cfg\n@caption 設定\n@listing x.hs lines=1...2\n" of
           (_, ds) -> ds @?= [],
-      testCase "the wrong arguments are G02069" $ do
+      testCase "the wrong arguments are G02069, a wrong value G02166 (root ADR 0547)" $ do
         msgs "```haskell foo\na\n```\n" @?= [("G02069", "コードブロックの開始の行には、言語の名前とキーワード引数だけを書けます")]
         msgs "``` unknown=1\na\n```\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます")]
         -- a negative number is G02103 (docs/adr ADR 0102), a range is no first line
-        msgs "``` numbers=1-2\na\n```\n" @?= [("G02069", "numbers の値が正しくありません: 1-2")]
-        msgs "``` numbers=abc\na\n```\n" @?= [("G02069", "numbers の値が正しくありません: abc")]
-        msgs "``` diff=yes\na\n```\n" @?= [("G02069", "diff の値が正しくありません: yes")]
+        msgs "``` numbers=1-2\na\n```\n" @?= [("G02166", "numbers の値が正しくありません: 1-2")]
+        msgs "``` numbers=abc\na\n```\n" @?= [("G02166", "numbers の値が正しくありません: abc")]
+        msgs "``` diff=yes\na\n```\n" @?= [("G02166", "diff の値が正しくありません: yes")]
         msgs "@listing x.hs unknown=1\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます")],
       testCase "lang= of @listing is the language; on the fence it is G02069" $ do
         c <- oneCode "@listing x.hs lines=1...1 lang=haskell\n"
@@ -2044,18 +2054,18 @@ diagnosticTests =
         akiOf "3[aki 1mm]kg\n" @?= [(1, 10, AkiAbs (maybe 0 (dimToSp 0) (parseDim "1mm")))]
         akiOf "[aki \"2pt\"]\n" @?= [(0, 11, AkiAbs (2 * 65536))]
         errs "a[aki 五分]b\n" @?= [],
-      testCase "G02055: [aki] needs one amount and no prose slot" $ do
-        let g02055 src = do
+      testCase "G02055: [aki] needs one amount it reads; G02165 the number of them, G02038 no prose slot (root ADR 0547)" $ do
+        let wrong code src = do
               let ms = msgs src
-              assertBool (show ms) (not (null ms) && all ((== "G02055") . fst) ms && all (("ベタ、全角、二分" `T.isInfixOf`) . snd) ms)
+              assertBool (show ms) (not (null ms) && all ((== code) . fst) ms && (code /= "G02055" || all (("ベタ、全角、二分" `T.isInfixOf`) . snd) ms))
               body src @?= [Paragraph Nothing [Text (mkSpan (FileId 1) 0 1) "a"]]
-        g02055 "a[aki]\n"
-        g02055 "a[aki 十分]\n"
-        g02055 "a[aki 四分: 語]\n"
-        g02055 "a[aki 四分 二分]\n"
-        g02055 "a[aki -1zw]\n"
-        g02055 "a[aki x=四分]\n"
-        g02055 "a[aki [= 1]]\n",
+        wrong "G02165" "a[aki]\n"
+        wrong "G02055" "a[aki 十分]\n"
+        wrong "G02038" "a[aki 四分: 語]\n"
+        wrong "G02165" "a[aki 四分 二分]\n"
+        wrong "G02055" "a[aki -1zw]\n"
+        wrong "G02165" "a[aki x=四分]\n"
+        wrong "G02055" "a[aki [= 1]]\n",
       testCase "root ADR 0583 I2, I3: Symbol keeps the style, swatch and font-role namespaces" $ do
         let style = either (error . show) id (parseStyle (FileId 9) "[character-styles.body]\n[color.swatches]\nbody = { cmyk = [0,0,0,100] }\n[fonts.body]\nja = \"font.otf\"\n")
             source = "@set chosen = :\"body\"\n\n[style :body: Main] [color [= chosen]: Tint] [cid 1234 font=:body collection=\"Adobe-Japan1\": 葛]\n"
@@ -2237,9 +2247,9 @@ diagnosticTests =
         map fst (msgs "[ruby: 東京|とうきょう]\n") @?= ["G02304", "G02038"]
         errs "[ruby さみだれ: 五月雨]\n" @?= []
         errs "お[ruby とう: 父]さん\n" @?= [],
-      testCase "G02017, G02018, G02150: an argument that is not a name" $ do
-        msgs "[color [= \"x\"]: a]\n" @?= [("G02017", "color にはスウォッチの名前を一つ書きます")]
-        msgs "[style [= \"x\"]: a]\n" @?= [("G02018", "style には文字スタイルの名前を一つ書きます")]
+      testCase "G02161, G02150: an argument that is not a name (root ADR 0547)" $ do
+        msgs "[color [= \"x\"]: a]\n" @?= [("G02161", "color にはスウォッチの名前を一つ書きます")]
+        msgs "[style [= \"x\"]: a]\n" @?= [("G02161", "style には文字スタイルの名前を一つ書きます")]
         msgs "[cite [= 1]]\n" @?= [("G02150", "cite のキーは名前か文字列で書きます")]
         msgs "[color red: x]\n" @?= [("G02017", "style.toml にないスウォッチです: red")]
         msgs "[cite nope]\n" @?= [("G02021", "書誌データにないキーです: nope")],

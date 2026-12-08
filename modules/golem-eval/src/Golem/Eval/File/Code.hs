@@ -50,8 +50,8 @@ codeKeys :: [Text]
 codeKeys = ["numbers", "file", "highlight", "diff", "callouts"]
 
 {- | The arguments of a code block (golem-driver ADR 0023): keyword
-arguments of 'codeKeys' and @extra@. Another key, a wrong value and a
-positional argument are G02069.
+arguments of 'codeKeys' and @extra@. Another key and a positional
+argument are G02069, a wrong value of a key G02166 (root ADR 0547).
 -}
 codeArgs :: EvalContext -> SrcSpan -> [Text] -> [A.Located A.Argument] -> M CodeArgs
 codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs Nothing Nothing Nothing False False Nothing))
@@ -65,11 +65,11 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
               <$> lineRanges ctx "コードブロックの highlight" asp v
         | k `elem` codeKeys <> extra ->
             scalar asp v >>= \case
-              -- the diagnostic of the expression is the one of its cause: no G02069 besides (the audit of 2026-11-04, F-14)
+              -- the diagnostic of the expression is the one of its cause: no G02166 besides (the audit of 2026-11-04, F-14)
               Nothing -> pure acc
               Just t -> case t >>= reading k of
                 Just f -> pure (f acc)
-                Nothing -> err "G02069" asp (k <> " の値が正しくありません: " <> fromMaybe "" t) >> pure acc
+                Nothing -> err "G02166" asp (k <> " の値が正しくありません: " <> fromMaybe "" t) >> pure acc
         | otherwise -> err "G02069" asp ("コードブロックに書けないキーです: " <> k <> "。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます") >> pure acc
       _ -> err "G02069" asp "コードブロックの開始の行には、言語の名前とキーワード引数だけを書けます" >> pure acc
     {- the text of a value: Just Nothing for a value that is no text, and
@@ -127,7 +127,7 @@ codeOf bsp ca0 start lang inSource ls = do
   hl <- case caHighlight ca of
     Nothing -> pure Set.empty
     Just (asp, rs) -> do
-      mapM_ (\n -> err "G02069" asp ("highlight の行 " <> T.pack (show n) <> " はこのコードにありません")) [n | (a, b) <- rs, n <- take 1 [x | x <- [a .. b], x `Set.notMember` present]]
+      mapM_ (\n -> err "G02167" asp ("highlight の行 " <> T.pack (show n) <> " はこのコードにありません")) [n | (a, b) <- rs, n <- take 1 [x | x <- [a .. b], x `Set.notMember` present]]
       -- only the lines the code has, however wide a range is (docs/adr ADR 0035)
       pure (Set.filter (\n -> any (\(a, b) -> a <= n && n <= b) rs) present)
   pure
@@ -162,13 +162,13 @@ codeOf bsp ca0 start lang inSource ls = do
               Just ('+', rest) -> pure (lsp, rest, Just DiffAdded, afterMark <$> tsp)
               Just ('-', rest) -> pure (lsp, rest, Just DiffRemoved, afterMark <$> tsp)
               Just (' ', rest) -> pure (lsp, rest, Just DiffContext, afterMark <$> tsp)
-              Just _ -> err "G02069" lsp "diff=true のコードの行は +、-、空白のどれかで始めます" >> pure (lsp, t, Just DiffContext, tsp)
+              Just _ -> err "G02168" lsp "diff=true のコードの行は +、-、空白のどれかで始めます" >> pure (lsp, t, Just DiffContext, tsp)
     calloutsOf (lsp, t, d, tsp)
       | not (caCallouts ca0) = pure (t, d, [], tsp)
       | otherwise = do
           let (t', ns) = lineCallouts t
               bad = [n | n <- ns, n < 1 || n > 50]
-          mapM_ (\n -> err "G02069" lsp ("注釈の印の番号は 1 から 50 までです: " <> T.pack (show n))) bad
+          mapM_ (\n -> err "G02169" lsp ("注釈の印の番号は 1 から 50 までです: " <> T.pack (show n))) bad
           pure (t', d, [fromInteger n | n <- ns, n >= 1, n <= 50], tsp)
 
 {- | The callouts at the end of a line (golem-driver ADR 0023): each @<N>@

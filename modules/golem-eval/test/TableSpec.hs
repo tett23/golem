@@ -328,8 +328,8 @@ argTests =
         fmap alignOf (table "@table x.tsv align=\"left, default ,right\"\n") @?= Just [AlignLeft, AlignDefault, AlignRight],
       testCase "one value for every column" $
         fmap alignOf (table "@table x.tsv align=right\n") @?= Just [AlignRight, AlignRight, AlignRight],
-      testCase "G02081: the number of values" $
-        run "@table x.tsv align=left,right\n" @?= ([], [("G02081", "align の値の数が表の列の数と違います（列は 3、align は 2）", 13, 29)]),
+      testCase "G02172: the number of values (root ADR 0547)" $
+        run "@table x.tsv align=left,right\n" @?= ([], [("G02172", "align の値の数が表の列の数と違います（列は 3、align は 2）", 13, 29)]),
       testCase "G02081: values" $ do
         run "@table x.tsv align=left,,right\n" @?= ([], [("G02081", "align の値は left、center、right、default のどれかです: left,,right", 13, 30)])
         codes "@table x.tsv align=middle\n" @?= ["G02081"]

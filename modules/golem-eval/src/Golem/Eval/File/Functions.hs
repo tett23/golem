@@ -24,7 +24,8 @@ import Golem.Eval.Functions
 import Golem.Syntax
 
 {- | The namespace of a command of a .emet (docs/adr/0162): Left with the
-diagnostic of a namespace the file has not imported, or what the namespace
+diagnostic of a namespace the file has not imported (@code@), or of a
+namespace of variables of a .gm (G02160, root ADR 0547), or what the namespace
 gives: its functions, or why the evaluation cannot call them (root ADR
 0461).
 -}
@@ -37,7 +38,7 @@ functionNamespace code nsp ns shown = do
   pure $ case Map.lookup ns refs of
     Just ref -> Right ref
     Nothing
-      | isVars -> Left (diagnostic code Error nsp ("名前空間 " <> ns <> " は .gm の変数の取り込みで、コマンドを持ちません: " <> shown))
+      | isVars -> Left (diagnostic "G02160" Error nsp ("名前空間 " <> ns <> " は .gm の変数の取り込みで、コマンドを持ちません: " <> shown))
       | otherwise -> Left (diagnostic code Error nsp ("未定義の名前空間 " <> ns <> " のコマンドです: " <> shown))
 
 {- | The names a function put in its output, checked as the built-in

@@ -91,11 +91,11 @@ tests =
         inlinesOf "[lang zh-Hant-TW: x]\n" @?= [[Lang z "zh-Hant-TW" [Text z "x"]]]
         inlinesOf "[lang \"de-CH-1996\": x]\n" @?= [[Lang z "de-CH-1996" [Text z "x"]]]
         msgs "[lang en-US: x][lang zh-Hant-TW: x][lang \"de-CH-1996\": x]\n" @?= [],
-      testCase "G02131: no tag, two tags, a keyword argument, an expression" $ do
+      testCase "G02131: no tag, two tags, a keyword argument; G02116: an expression (root ADR 0547)" $ do
         msgs "[lang: x]\n" @?= [wrongArgs]
         msgs "[lang en fr: x]\n" @?= [wrongArgs]
         msgs "[lang en x=y: x]\n" @?= [wrongArgs]
-        msgs "[lang [= \"en\"]: x]\n" @?= [wrongArgs],
+        msgs "[lang [= \"en\"]: x]\n" @?= [("G02116", "lang の言語のタグは語か文字列で書きます")],
       testCase "G02132: a tag not of the form of BCP 47" $ do
         msgs "[lang e_n: x]\n" @?= [wrongTag "e_n"]
         msgs "[lang 123: x]\n" @?= [wrongTag "123"]

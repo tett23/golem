@@ -34,7 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.Drawing qualified as D
-import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
+import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth, readFigureWidth)
 import Golem.Doc.IR
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
@@ -190,7 +190,7 @@ filterCommands ctx file st = CommandHandler (stRefs st) (stNsRefs st) (stListedR
                     then CommandCall [] [diagnostic "G02354" Error sp ("Inline.call で呼んだコマンドが、注を返したか、フィルタの前に決まった評価の状態を変えました: " <> name)] spent (filterCommands ctx file st)
                     else CommandCall out (map (placed sp) (reconcileStatic static (stDiags after))) spent (filterCommands ctx file kept)
     -- the errors after which the command is not evaluated: an unknown name, and the number of the arguments or slots
-    nameArityCodes = ["G02009", "G02022", "G02282", "G02120", "G02038", "G02152", "G02301"]
+    nameArityCodes = ["G02009", "G02022", "G02160", "G02282", "G02120", "G02038", "G02152", "G02301"]
     placed sp d
       | spanFile (diagSpan d) == spanFile sp = d {diagSpan = sp}
       | sp `elem` map fst (diagRelated d) = d
@@ -270,7 +270,7 @@ reconcileStatic :: [Diagnostic] -> [Diagnostic] -> [Diagnostic]
 reconcileStatic static run = sourceOnly <> matched <> unvisited
   where
     key d = (diagCode d, diagSpan d, diagMessage d)
-    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02282", "G02339"]) static
+    (sourceOnly, calls) = partition (\d -> diagCode d `elem` map DiagnosticCode ["G02009", "G02022", "G02160", "G02282", "G02339"]) static
     byKey = Map.fromList [(key d, d) | d <- calls]
     reached = Set.fromList (map key matched)
     sourceOnlyKeys = Set.fromList (map key sourceOnly)
@@ -317,7 +317,7 @@ staticChecksOf ctx file one =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -1499,7 +1499,8 @@ hasParagraphOrTable = any $ \b -> case blockBody b of
   _ -> False
 
 {- | @channel, the list of a channel a plugin declares (golem-doc ADR
-0007): one name, G02090 otherwise; style= the paragraph style of its
+0007): one declared name, G02090 otherwise, G02174 for no name or two
+(root ADR 0547); style= the paragraph style of its
 entries, body by default, G02047 when it is not defined.
 -}
 channelBlock :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M [Block]
@@ -1518,7 +1519,7 @@ resolveChannelName :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> M (May
 resolveChannelName ctx sp args = case positionalArgs args of
   [v] | Just n <- nameArg v, Map.member n (phChannels (ctxPlugins ctx)) -> pure (Just n)
   [v] -> unknownName ctx (argText v) (diagnostic "G02090" Error sp ("宣言されていないチャネルです: " <> argText v)) >> pure Nothing
-  _ -> err "G02090" sp "@channel にはチャネルの名前を一つ書きます" >> pure Nothing
+  _ -> err "G02174" sp "@channel にはチャネルの名前を一つ書きます" >> pure Nothing
 
 positionalArgs :: [A.Located A.Argument] -> [A.ArgValue]
 positionalArgs args = [value | A.Located _ (A.Positional value) <- args]
@@ -1781,7 +1782,8 @@ paginationCommand ctx sp name rule args body = case rule of
     parsed <- case args of
       [] -> pure (Right BreakPage)
       [A.Located asp (A.Positional value)] -> choiceArgument ctx sp (A.Located asp value) written typed
-      _ -> pure (Left bad)
+      -- the number of the arguments is another cause (root ADR 0547)
+      _ -> pure (Left (diagnostic "G02165" Error sp "@page-break に書く引数の数が違います。recto か verso を一つまで書きます"))
     case parsed of
       Left d -> report d >> mapM_ report (blockBodyDiagnostic name body) >> pure []
       Right side -> breakCommand sp name body (Right (ForcedBreak side))
@@ -1800,7 +1802,9 @@ pageControl sp name maxDigits args body = breakCommand sp name body . fmap PageC
       Just n <- count digits,
       n /= 0 ->
         Right (AdjustLines (if s == '-' then negate n else n))
-  _ -> Left ("G02099", "@page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です")
+    | otherwise -> Left ("G02099", "@page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です")
+  -- the number of the arguments is another cause (root ADR 0547)
+  _ -> Left ("G02165", "@page-lines に書く引数の数が違います。+1 や -1 のような行数を一つだけ書きます")
   where
     -- ASCII digits that fit in an Int
     count w
@@ -1825,7 +1829,8 @@ noPageBreak ctx sp args body
 
 {- | @need-lines N (docs/adr ADR 0030): a natural number of 1 or more and
 of at most 9 digits, G02070 otherwise; a negative number or one that is
-not an integer is G02103 or G02104 (docs/adr ADR 0102).
+not an integer is G02103 or G02104 (docs/adr ADR 0102). Not one
+positional argument is G02165 (root ADR 0547).
 -}
 needLines :: EvalContext -> SrcSpan -> Text -> Natural -> Natural -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 needLines ctx sp name lo hi args body = case args of
@@ -1834,14 +1839,15 @@ needLines ctx sp name lo hi args body = case args of
       Right n | lo <= n && n <= hi -> breakCommand sp name body (Right (PageControl (NeedLines (fromIntegral n))))
       Left NaturalReported -> mapM_ report (blockBodyDiagnostic name body) >> pure []
       _ -> usage
-  _ -> usage
+  _ -> breakCommand sp name body (Left ("G02165", "@need-lines に書く引数の数が違います。行数を一つだけ書きます"))
   where
     usage = breakCommand sp name body (Left ("G02070", "@need-lines の引数は 1 以上の整数です"))
 
 {- | @blank-line and @blank-line N (docs/adr ADR 0046, ADR 0345): one positional
 natural number; zero is kept until adjacent commands are combined. G02091 out of int64; a
 negative number or one that is not an integer is G02103 or G02104
-(docs/adr ADR 0102).
+(docs/adr ADR 0102). A word is G02092, more than one argument or a
+keyword argument G02165, and a body G02097 (root ADR 0547).
 -}
 blankLine :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 blankLine ctx sp args body =
@@ -1853,18 +1859,17 @@ blankLine ctx sp args body =
 
 blankLineCount :: EvalContext -> SrcSpan -> [A.Located A.Argument] -> [A.Located A.Block] -> M (Maybe (SrcSpan, Integer))
 blankLineCount ctx sp args body
-  | not (null body) = bad "@blank-line は本体を持てません"
-  | otherwise = case args of
+  | not (null body) = err "G02097" sp "@blank-line は本体を持てません" >> pure Nothing
+  | otherwise = countOf
+  where
+    countOf = case args of
       [] -> pure (Just (sp, 1))
       [A.Located asp (A.Positional v)] ->
         naturalArg ctx "@blank-line の引数" sp (A.Located asp v) >>= \case
           Right n -> pure (Just (asp, toInteger n))
           Left NaturalReported -> pure Nothing
-          Left NotANumber -> bad usage
-      _ -> bad usage
-  where
-    usage = "@blank-line の引数は 0 以上の整数を一つだけ書きます"
-    bad m = err "G02092" sp m >> pure Nothing
+          Left NotANumber -> err "G02092" sp "@blank-line の引数は 0 以上の整数を一つだけ書きます" >> pure Nothing
+      _ -> err "G02165" sp "@blank-line に書く引数の数が違います。行数を一つまで書きます" >> pure Nothing
 
 data WrittenBlankUnit
   = WrittenBlank !SrcSpan !SrcSpan !Integer
@@ -2095,13 +2100,13 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
     ("lang", _) -> pure (label, body)
     -- the caption of a code block: the rest of the line, inlines included (golem-driver ADR 0023)
     ("caption", CodeBlock c)
-      | null args -> err "G02069" sp "@caption には本文を書きます" >> pure (label, body)
+      | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
       | otherwise -> do
           is <- evalInlines ctx False (captionInlines args)
           pure (label, CodeBlock c {codeCaption = Just is})
     -- the caption of a table, as that of a code block (docs/adr/0262)
     ("caption", TableBlock t)
-      | null args -> err "G02069" sp "@caption には本文を書きます" >> pure (label, body)
+      | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
       | otherwise -> do
           is <- evalInlines ctx False (captionInlines args)
           pure (label, TableBlock t {tableCaption = Just is})
@@ -2125,8 +2130,9 @@ oneTableStyle = \case
 
 {- | The widths of @column-widths for a table of @n@ columns (docs/adr/0262):
 auto, a length or a percentage each; G02135 at each value that is none of
-them, G02136 when there are neither one nor @n@ values, and no widths
-(every column auto) after either.
+them, G02177 at a width of 0, G02116 at a value written as an expression
+or a command (root ADR 0547), G02136 when there are neither one nor @n@
+values, and no widths (every column auto) after any.
 -}
 columnWidths :: SrcSpan -> Int -> [A.Located A.Argument] -> M [ColumnWidth]
 columnWidths sp n args = do
@@ -2139,14 +2145,21 @@ columnWidths sp n args = do
       | otherwise -> err "G02136" sp ("@column-widths の値の数が表の列の数と違います。値を一つか列の数（" <> tshow n <> "）だけ書きます") >> pure []
   where
     one (A.Located asp a) =
-      either (\d -> report d >> pure Nothing) (pure . Just) $
-        columnWidthArg asp $ case a of
-          A.Positional value -> fromMaybe "[= ...]" (nameArg value)
-          _ -> "[= ...]"
+      either (\d -> report d >> pure Nothing) (pure . Just) $ case a of
+        A.Positional value | Just t <- nameArg value -> columnWidthArg asp t
+        A.Positional _ -> Left (diagnostic "G02116" Error asp "@column-widths の値は語か文字列で書きます")
+        _ -> columnWidthArg asp "[= ...]"
 
 columnWidthArg :: SrcSpan -> Text -> Either Diagnostic ColumnWidth
-columnWidthArg sp t =
-  maybe (Left (diagnostic "G02135" Error sp ("@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: " <> t))) Right (columnWidthOf t)
+columnWidthArg sp t = case columnWidthOf t of
+  Just w -> Right w
+  Nothing
+    | isJust (readFigureWidth t) -> Left (zeroWidthDiagnostic sp ("@column-widths の幅は 0 より大きくします: " <> t))
+    | otherwise -> Left (diagnostic "G02135" Error sp ("@column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: " <> t))
+
+-- | G02177: a width of a figure or a column that is 0 (root ADR 0547).
+zeroWidthDiagnostic :: SrcSpan -> Text -> Diagnostic
+zeroWidthDiagnostic sp = diagnostic "G02177" Error sp
 
 -- | A width of a column as written: auto, or a width as that of a figure (docs/adr/0190, docs/adr/0262).
 columnWidthOf :: Text -> Maybe ColumnWidth
@@ -2177,7 +2190,9 @@ kindDefs = \case
   EndKind -> stEndnoteDefs
 
 {- | @note name with its body (docs/adr/0263): the body evaluated here,
-its paragraphs the body of the note; G02142 for a name not of one word,
+its paragraphs the body of the note; G02142 for no name or two, G02116
+for one written as an expression, G02178 for one of characters it does not
+take (root ADR 0547),
 G02140 for a name already defined (the first wins), G02141 at each block
 of the body that is not a paragraph, which is dropped, G02143 for no body,
 G02013 for @style on a paragraph of the body, whose style is dropped.
@@ -2190,7 +2205,7 @@ noteDefinition ctx kind sp args body = case args of
       validLabel name -> do
         maybe (register name) (\runNote -> runNote sp (register name)) (ctxBuiltinNote ctx)
         pure []
-  _ -> report (noteNameDiagnostic sp) >> pure []
+  _ -> report (noteNameArgumentDiagnostic sp args) >> pure []
   where
     register name = do
       defined <- gets (any (\(n, _, _) -> n == name) . kindDefs kind)
@@ -2537,7 +2552,7 @@ styleName ctx sp args = case paragraphStyleArgument args of
   where
     use "code" = err "G02066" sp "code はコードブロックの段落スタイルです。コードは ``` か @listing で書きます" >> pure Nothing
     use name = Just . StyleRef name <$> styleKeys ctx sp name args
-    invalid = err "G02047" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
+    invalid = err "G02161" sp "@style には段落スタイルの名前を一つ書きます" >> pure Nothing
 
 paragraphStyleArgument :: [A.Located A.Argument] -> Maybe Text
 paragraphStyleArgument args
@@ -2696,7 +2711,7 @@ styleBody ctx sp headerEnd args body
       forM_ [asp | A.Located asp (A.Keyword _ _) <- args] $ \asp -> err "G02328" asp "@path に当てる @style には名前付き引数を書けません"
       case [v | A.Located _ (A.Positional v) <- args] of
         [v] | Just n <- writtenSymbolReference v -> pure (PathStyleNamed n)
-        _ -> err "G02047" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
+        _ -> err "G02161" sp "@path に当てる @style には線のスタイルの名前を一つ書きます" >> pure PathStyleUnread
     paragraphStyled = do
       ref <- styleName ctx sp args
       -- The body is validated before styling can become a successful result.
@@ -2857,7 +2872,7 @@ checkFigure style sp exists f = do
       web = figWeb f
       errors =
         figureFormatErrors sp (Just path) web
-          <> [ figurePageError sp (tshow n)
+          <> [ if isPdfFigure path then figurePageError sp (tshow n) else figureNotPdfPageError sp (tshow n)
              | Just n <- [figPage f],
                not (isPdfFigure path) || not (figurePageInRange (toInteger n))
              ]
@@ -2883,6 +2898,10 @@ figureFormatErrors sp source web =
 figurePageError :: SrcSpan -> Text -> Diagnostic
 figurePageError sp p = diagnostic "G02075" Error sp ("page は PDF の図版のページを 1 から数えた整数で書きます: " <> p)
 
+-- | G02171: a page of a figure that is no PDF, as written (root ADR 0547).
+figureNotPdfPageError :: SrcSpan -> Text -> Diagnostic
+figureNotPdfPageError sp p = diagnostic "G02171" Error sp ("page は PDF の図版にだけ書けます: " <> p)
+
 -- | The pages of a PDF figure: from 1, below 10^9.
 figurePageInRange :: Integer -> Bool
 figurePageInRange n = n >= 1 && n < 10 ^ (9 :: Int)
@@ -2896,11 +2915,13 @@ figureNeedsWeb path web = isPdfFigure path && isNothing web
 
 {- | G02031 for a wrapped
 figure without a width, G02133 at the width (@wsp@) for a width that is
-neither a length nor a percentage of the measure, or 0 (docs/adr/0190).
+neither a length nor a percentage of the measure (docs/adr/0190), and
+G02177 for a width of 0 (root ADR 0547).
 -}
 figureLayoutError :: SrcSpan -> SrcSpan -> Maybe Wrap -> Maybe Text -> Maybe Diagnostic
 figureLayoutError sp wsp wr width
   | isJust wr && isNothing width = Just (diagnostic "G02031" Error sp "回り込む図版には width が必要です")
+  | Just w <- width, isNothing (parseFigureWidth w), isJust (readFigureWidth w) = Just (zeroWidthDiagnostic wsp ("図版の width は 0 より大きくします: " <> w))
   | Just w <- width, isNothing (parseFigureWidth w) = Just (diagnostic "G02133" Error wsp ("図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: " <> w))
   | otherwise = Nothing
 
@@ -2976,7 +2997,7 @@ staticFigureArguments ctx sp args = do
 figurePageArgument :: EvalContext -> SrcSpan -> Text -> Maybe (A.Located A.ArgValue) -> M (Either () (Maybe Natural))
 figurePageArgument _ _ _ Nothing = pure (Right Nothing)
 figurePageArgument ctx sp path (Just lp@(A.Located _ p))
-  | not (isPdfFigure path) = wrongPage
+  | not (isPdfFigure path) = report (figureNotPdfPageError sp (argText p)) >> pure (Left ())
   | otherwise =
       naturalArg ctx "@figure の page" sp lp >>= \case
         Right n | figurePageInRange (toInteger n) -> pure (Right (Just n))
@@ -3123,7 +3144,7 @@ figure ctx sp args body =
           errors = independent Nothing nativeNamed (\k -> k /= "alt" && isNothing (nativeNamed k))
           fileOnly =
             [ diagnostic code Error (A.locSpan value) ("レイアウト図版には " <> key <> " を指定できません")
-            | (key, code) <- [("page", "G02075"), ("web", "G02073")],
+            | (key, code) <- [("page", "G02171"), ("web", "G02073")],
               Just value <- [keywordAt key args]
             ]
       mapM_ report (placementErrs <> errors <> fileOnly)

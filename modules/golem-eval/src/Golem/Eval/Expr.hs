@@ -22,6 +22,7 @@ module Golem.Eval.Expr
     naturalDiagnostic,
     digitsDiagnostic,
     rangeEndDiagnostic,
+    rangeEndValueDiagnostic,
     valueText,
     BinaryOp (..),
     binaryAt,
@@ -253,19 +254,23 @@ evaluate env expected le@(Located _ e) = case e of
   EError -> err "G01020" le "式を解釈できません"
 
 {- | An end of a range (docs/adr ADR 0113): a number of an integral value.
-One that is no number is G02110, one that is not an integer G02104, at
-the range.
+One that is no number is G02175 (root ADR 0547), one that is not an
+integer G02104, at the range.
 -}
 rangeEnd :: Located Expr -> Value -> Either Diagnostic Integer
 rangeEnd le v = case numberOf v of
-  Nothing -> Left (rangeEndDiagnostic (locSpan le) (valueText v))
+  Nothing -> Left (rangeEndValueDiagnostic (locSpan le) (valueText v))
   Just (_, q)
     | denominator q /= 1 -> Left (diagnostic "G02104" Error (locSpan le) ("範囲の端には整数を書きます（書かれた値 " <> exactText q <> " は整数ではありません）"))
     | otherwise -> pure (numerator q)
 
--- | G02110 at a span: an end of a range that is missing, no number or cannot be read (docs/adr ADR 0113).
+-- | G02110 at a span: an end of a range written that is missing or cannot be read (docs/adr ADR 0113).
 rangeEndDiagnostic :: SrcSpan -> Text -> Diagnostic
 rangeEndDiagnostic sp t = diagnostic "G02110" Error sp ("範囲の端には数を書きます: " <> t)
+
+-- | G02175 at a span: an end of a range whose value is no number (root ADR 0547).
+rangeEndValueDiagnostic :: SrcSpan -> Text -> Diagnostic
+rangeEndValueDiagnostic sp t = diagnostic "G02175" Error sp ("範囲の端の値が数ではありません: " <> t)
 
 {- | A value as the messages write it: a number exactly, a string in
 quotes, true, false and nil, a range as a...b, and the others by the name
@@ -393,7 +398,8 @@ equal a b = case (numberOf a, numberOf b) of
 
 {- | A function of the expression context of a .emet (docs/adr/0162):
 @pub fn@ of the .emet of a namespace. A name of a function that is no
-@pub fn@ is G02002 with why; a call through a namespace whose .emet could
+@pub fn@ is G02100 with why, one through a namespace of variables of a
+.gm is G02160 (root ADR 0547); a call through a namespace whose .emet could
 not be loaded is G02279 (root ADR 0461).
 -}
 callFunction :: Env -> Maybe ArgType -> Located Expr -> Name -> Name -> [Located Expr] -> [Located (Name, Located Expr)] -> Eval Value
@@ -401,7 +407,7 @@ callFunction env expected le ns name args kws = case Map.lookup ns (envFunctions
   Nothing -> do
     traverse_ (evaluate env Nothing) (args <> keywordValues kws)
     if Map.member ns (envNamespaces env)
-      then err "G02002" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
+      then err "G02160" le ("名前空間 " <> ns <> " は .gm の変数の取り込みで、関数を持ちません: " <> qualified)
       else err "G02002" le ("未定義の名前空間 " <> ns <> " です: " <> qualified)
   Just ref -> callRef env expected le qualified ref name args kws
   where
@@ -425,7 +431,7 @@ callRef env expected le qualified ref name args kws = case ref of
     Nothing -> do
       traverse_ (evaluate env Nothing) (args <> keywordValues kws)
       case Map.lookup name (fnOthers fns) of
-        Just why -> err "G02002" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
+        Just why -> err "G02100" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
         Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
   where
     -- without keyword arguments, the first error of the values, as before root ADR 0613
@@ -686,7 +692,7 @@ call le f args = case (f, args) of
     | f `elem` builtinExpressionNames -> err "G02007" le (f <> " の引数が不正です")
     | otherwise -> err "G02061" le ("未定義の関数 " <> f <> " です")
   where
-    tooManyDigits = err "G02086" le "小数の桁数が多すぎます（1000 桁までです）"
+    tooManyDigits = err "G02173" le "小数の桁数が多すぎます（1000 桁までです）"
     num v = maybe (typeErr le (typeName v <> " は数ではありません")) pure (numberOf v)
     -- min and max with no argument are G02007 above; the values are compared
     -- exactly, the earlier of equal ones is kept, and it is widened to the

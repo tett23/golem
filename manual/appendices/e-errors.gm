@@ -121,9 +121,12 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   その名前のコマンドがありません。
   綴りを確かめてください。
   プラグインのコマンドなら、[code: manifest.toml] にプラグインを宣言してください。
-= [strong: G02090 [code: 宣言されていないチャネルです: …]]、[strong: [code: @channel にはチャネルの名前を一つ書きます]]
+= [strong: G02090 [code: 宣言されていないチャネルです: …]]
   [code: @channel] に書いた一覧の名前を、どのプラグインも作りません。
   綴りと、その一覧を作るプラグインを [code: manifest.toml] に宣言したかを確かめてください。
+= [strong: G02174 [code: @channel にはチャネルの名前を一つ書きます]]
+  [code: @channel] に、一覧の名前を書いていないか、二つ以上書いています。
+  名前を一つ書いてください。
 = [strong: G02282 [code: プラグインの誤りのため、この名前のコマンドがあるかを決められません: …]]
   プラグインを読み込めないか、プラグインのデータに誤りがあるため、その名前のコマンドや一覧をプラグインが作るかが分かりません。
   未知のコマンド（G02022、G02009）と宣言されていないチャネル（G02090）の箇所ごとに、このエラーが出ます。
@@ -135,9 +138,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02056 [code: 強制改行は段落の中にだけ書けます。コマンドの中では使えません]]
   角括弧の中で行末に [code: \\] を書いています。
   行をまたいで斜体などを続けたいときは、行ごとにコマンドを閉じて開き直し、[code: \\] を角括弧の外に書いてください。
-= [strong: G02055 [code: aki には量を一つ書きます]] など
-  [code: \[aki 量\]] の書き方が違います。
+= [strong: G02055 [code: アキの量を読めません: …]] など
+  [code: \[aki 量\]] の量を読めません。
   [code: \[aki 四分\]]、[code: \[aki 0.2zw\]]、[code: \[aki 25%\]]、[code: \[aki 1mm\]] のように、量を一つだけ書いてください。
+= [strong: G02165 [code: aki に書く量の数が違います。…]] など
+  [code: \[aki\]]、[code: @page-break]、[code: @need-lines]、[code: @page-lines]、[code: @blank-line] に書いた引数の数が違うか、キーワード引数を書いています。
+  メッセージに、何をいくつ書くかを示しています。
+  [code: \[aki 四分\]]、[code: @page-break recto]、[code: @need-lines 5]、[code: @page-lines +1]、[code: @blank-line 2] のように書いてください。
 = [strong: G02301 [code: fill は引数を取りません]]
   [code: \[fill\]] に引数を書いています。
   [code: \[fill\]] とだけ書いてください。
@@ -170,23 +177,34 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02040 [code: 縦中横の中身は地の文に限ります]]、[strong: [code: warichu の中身は地の文に限ります]]、[strong: [code: upright の中身は地の文に限ります]]
   [code: \[tcy: ...\]]、[code: \[warichu: ...\]]、[code: \[upright: ...\]] の中に、コマンドが入っています。
   文字だけを書いてください。
-= [strong: G02017 [code: style.toml にないスウォッチです: …]]、[strong: [code: color にはスウォッチの名前を一つ書きます]]
+= [strong: G02017 [code: style.toml にないスウォッチです: …]]
   [code: \[color ...\]] の色の名前が、[code: style.toml] の [code: \[color.swatches\]] にありません。
   色を定義するか、名前の綴りを直してください。
-= [strong: G02018 [code: 定義されていない文字スタイルです: …]]、[strong: [code: style には文字スタイルの名前を一つ書きます]]
+= [strong: G02018 [code: 定義されていない文字スタイルです: …]]
   [code: \[style ...\]] の文字スタイルが定義されていません。
   [code: style.toml] に [code: \[character-styles.名前\]] を書くか、ファイルの先頭に [code: @style-def character] で定義するか、名前の綴りを直してください。
+= [strong: G02161 [code: color にはスウォッチの名前を一つ書きます]] など
+  [code: \[color ...\]]、[code: \[style ...\]]、[code: @style] に、名前を一つ書いていません。
+  名前を書いていないか、二つ以上書いているか、名前の代わりにコマンドか、値が名前にならない式を書いています。
+  [code: @style indent=4zw] のように名前付き引数だけを書いたときも、このエラーになります。
+  [code: \[color accent: 文\]]、[code: @style body] のように、名前を一つだけ書いてください。
 = [strong: G02019 [code: number-text に渡せるのは数値だけです]] など
-  [code: \[number-text ...\]] の引数が違います。
-  自然数、整数、有理数のいずれかを一つ渡し、[code: style] には [code: kanji]、[code: kanji-digits]、[code: tcy] のどれかを書いてください。
+  [code: \[number-text ...\]] の数が違います。
+  自然数、整数、有理数のいずれかを一つ渡してください。
+= [strong: G02162 [code: style は kanji、kanji-digits、tcy のいずれかです: …]]
+  [code: \[number-text ...\]] の [code: style] の値が違います。
+  [code: kanji]、[code: kanji-digits]、[code: tcy] のどれかを書いてください。
 = [strong: G02020 [code: 索引には reading が必要です]]
   [code: \[index reading=読み: 語\]] のように、読みを書いてください。
 = [strong: G02041 [code: 索引の語は地の文に限ります]]
   索引の語に、コマンドが入っています。
   文字だけを書いてください。
-= [strong: G02042 [code: 索引の sub と sub-reading は両方を書くか、両方を書きません]] など
-  副項目の [code: sub] と [code: sub-reading] の片方だけを書いているか、語か読みが空です。
+= [strong: G02042 [code: 索引の sub と sub-reading は両方を書くか、両方を書きません]]
+  副項目の [code: sub] と [code: sub-reading] の片方だけを書いています。
   副項目は [code: \[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版\]] のように、二つを両方書いてください。
+= [strong: G02163 [code: 索引の語と読みは空にできません]]
+  索引の語か読みが空です。
+  空でない文字を書いてください。
 = [strong: G02144 [code: range は begin か end です: …]]
   [code: \[index\]] の [code: range] に、[code: begin] と [code: end] のほかの値を書いています。
   範囲の始めには [code: range=begin]、終わりには [code: range=end] を書いてください。
@@ -205,7 +223,8 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02148 [code: page には頁の数、範囲、文字列を書きます: …]]
   [code: page] の値を、頁として読めません。
   [code: page=5]、[code: page=5...7]、[code: page=xii] のように書いてください。
-  負の数と空の文字列は書けません。
+  空の文字列は書けません。
+  負の数と整数でない数は、[code: page] の値として G02103 と G02104 になります。
 = [strong: G02149 [code: page は文献を一つだけ引く cite に書きます]]
   キーが二つ以上の [code: \[cite ...\]] に、[code: page] を書いています。
   文献ごとに [code: \[cite\]] を分けて、それぞれに [code: page] を書いてください。
@@ -232,6 +251,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02002 [code: 未定義の名前 … です]]、[strong: [code: 未定義の名前空間 … です]]
   定義していない変数か、取り込んでいない名前を使っています。
   [code: @set] と [code: @import] を書いたか、綴りが合っているかを確かめてください。
+= [strong: G02100 [code: … は pub fn ではないので、式からは呼べません（…）]]
+  関数のファイル（[code: .emet]）の、[code: pub fn] でない関数を、[code: \[= ...\]] の式から呼んでいます。
+  式から呼ぶ関数は [code: pub fn] で宣言してください。
+  [code: pub inline] の関数は、[code: \[ex.f ...\]] のようにインラインのコマンドとして呼びます。
+= [strong: G02160 [code: 名前空間 … は .gm の変数の取り込みで、関数を持ちません: …]] など
+  変数を取り込んだ [code: .gm] の名前空間を通して、関数かコマンドを呼んでいます。
+  関数とコマンドは、[code: .emet] を取り込んだ名前空間を通して呼んでください。
 = [strong: G02003 [code: 0 で割っています]]
   割る数が 0 になる計算です。
 = [strong: G02101 [code: 負の数の平方根は求められません]]
@@ -249,10 +275,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02102 [code: 小数点以下が 1000 桁を超える数は本文に埋め込めません。round か fixed で桁数を決めます]]
   [code: \[= 2 ** -1001\]] のように、小数点以下がとても長い数を本文に埋め込んでいます。
   [code: round] か [code: fixed] で桁数を決めてください。
-= [strong: G02086 [code: 数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）]]、[strong: [code: 小数の桁数が多すぎます（1000 桁までです）]]
-  計算の結果の数（分数なら分子か分母）が大きすぎるか、[code: round] か [code: fixed] の桁数が多すぎます。
+= [strong: G02086 [code: 数が大きすぎます（整数と、分数の分子と分母の絶対値は 2 の 4096 乗未満に限ります）]]
+  計算の結果の数（分数なら分子か分母）が大きすぎます。
   評価が終わらなくなるのを防ぐための上限です。
   式を直して、値を上限の内に収めてください。
+= [strong: G02173 [code: 小数の桁数が多すぎます（1000 桁までです）]]
+  [code: round] か [code: fixed] の桁数が 1000 を超えています。
+  桁数を 1000 以下にしてください。
 = [strong: G02091 [code: 数が意味論 IR に書ける範囲を超えています（整数と、分数の分子と分母は -2 の 63 乗以上、2 の 63 乗未満に限ります）]]
   [code: \[number-text ...\]]、[code: @number]、コードブロックの [code: numbers=]、[code: \[aki ...\]]、プラグインのコマンドの引数などに、大きすぎる整数や、約分後の分子か分母が大きすぎる有理数を渡しています。
   数として組む整数は、式の値より狭い範囲に限ります。
@@ -373,9 +402,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02031 [code: 回り込む図版には width が必要です]]
   [code: wrap] を書いた図版に、[code: width=] で幅を書いてください。
 = [strong: G02133 [code: 図版の width が読めません。寸法（10zw、50mm など）か行長の割合（50% など）で書きます: …]]
-  [code: @figure] の [code: width] が、寸法としても行長の割合としても読めないか、0 です。
+  [code: @figure] の [code: width] が、寸法としても行長の割合としても読めません。
   [code: width=50] のように単位を書いていないときや、[code: em] のような使えない単位を書いたときに起きます。
   [code: width=12zw]、[code: width=40mm] のような寸法か、[code: width=50%] のような行長の割合で書いてください。
+= [strong: G02177 [code: 図版の width は 0 より大きくします: …]]、[strong: [code: @column-widths の幅は 0 より大きくします: …]]
+  図版の [code: width] か、表の [code: @column-widths] の幅が 0 です。
+  幅を 0 より大きくしてください。
+  列の幅を決めないなら、[code: auto] と書きます。
 = [strong: G02032 [code: @figure には画像のパスを一つ書きます]]
   [code: @figure] の後に、画像のパスを一つだけ書いてください。
 = [strong: G02118 [code: 図版のキャプションには段落だけを書けます: …]]
@@ -399,14 +432,17 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G02131 [code: lang には言語のタグを一つ書きます]]
   [code: \[lang\]] か [code: @lang] に言語のタグを書いていないか、二つ以上書いています。
   [code: \[lang en: ...\]] のように、タグを一つだけ書いてください。
+  タグを [code: \[= ...\]] の式で書いたときは、G02116 になります。
 = [strong: G02132 [code: 言語のタグの形が誤っています: …]]
   [code: \[lang\]] か [code: @lang] のタグが、言語のタグの形ではありません。
   [code: en]、[code: en-US]、[code: zh-Hant-TW] のように書いてください。
 = [strong: G02124 [code: link の引数が誤っています]]
-  [code: \[link\]] に、URL を一つだけ、引用符で囲んで書いてください。
+  [code: \[link\]] に、URL を一つだけ書いてください。
+  リンクの文字は、[code: :] の後に書きます。
+= [strong: G02176 [code: link の URL は文字列で書きます]] など
+  [code: \[link\]] の URL を、文字列で書いていません（引用符で囲んでいないなど）。
   [code: \[link https://example.com/: 例\]] のように囲まずに書くと、[code: :] から後が本文になり、URL が読めません。
   [code: \[link "https://example.com/": 例\]] と書きます。
-  リンクの文字は、[code: :] の後に書きます。
 = [strong: G02125 [code: URL の形が誤っています: …]]
   [code: \[link\]] の URL に、空白や制御文字があるか、[code: https:///a] のようにホストがありません。
   空白は [code: %20]、[code: %] そのものは [code: %25] と書いてください。
@@ -425,7 +461,7 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   キャプションを付けるなら [code: @caption] を書き、付けないなら [code: @nonumber] を消してください。
 = [strong: G02135 [code: @column-widths の値が読めません。auto、寸法（10zw、30mm など）、割合（50% など）で書きます: …]]
   表の列の幅を、[code: auto]、[code: 8zw] のような寸法、[code: 25%] のような割合のどれかで書いてください。
-  0 や式は書けません。
+  0 の幅は G02177、式で書いた値は G02116 になります。
 = [strong: G02136 [code: @column-widths の値の数が表の列の数と違います。値を一つか列の数（…）だけ書きます]]
   幅を一つだけ書くか、列の数と同じ数を書いてください。
   幅を決めない列には [code: auto] と書きます。
@@ -454,8 +490,11 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   そのブロックは除かれます。
   注の本文は段落だけで書いてください。
 = [strong: G02142 [code: 注の名前を一つの語で書きます。名前は英小文字、数字、-、_ で書きます]]
-  [code: \[note\]] か [code: @note] の名前がないか、一つの語になっていません。
+  [code: \[note\]] か [code: @note] の名前がないか、二つ以上あります。
   一つの段落の注なら、[code: \[note: 本文\]] と書いてください。
+= [strong: G02178 [code: 注の名前に使えない字があります。名前は英小文字、数字、-、_ で書きます]]
+  [code: \[note\]] か [code: @note] の名前に、大文字や空白のような使えない字があります。
+  名前は英小文字、数字、[code: -]、[code: _] で書いてください。
 = [strong: G02143 [code: @note に本文がありません: …]]
   [code: @note] の次の行に、字下げした本文がありません。
   次の行から、空白二つで字下げして本文を書いてください。
@@ -482,6 +521,9 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: 1...] や [code: ...3] のように範囲の端がないか、[code: a...3] や [code: 1...2...3] のように端が数として読めません。
   [code: 1...3] のように、両端に数を書いてください。
   [code: lines] と [code: highlight] では 1 以上の数を書きます。
+= [strong: G02175 [code: 範囲の端の値が数ではありません: …]]
+  [code: \[= "a"...3\]] のように、範囲の端の式の値が数ではありません。
+  範囲の両端には、数になる式を書いてください。
 = [strong: G02251 [code: - で区切った範囲は使えません。…...… のように両端を残して ... で区切ります]]
   [code: lines=10-20] や [code: highlight=3,5-7] のように、行の範囲を [code: -] で区切っています。
   [code: -] で区切った範囲がいくつあっても、エラーは引数ごとに一つです。
@@ -507,8 +549,6 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   コードブロックや見出しだけの本体には、段落スタイルは当たりません。
 = [strong: G02047 [code: 定義されていない段落スタイルです: …]]
   [code: style.toml] に [code: \[paragraph-styles.名前\]] を書くか、ファイルの先頭に [code: @style-def paragraph] で定義するか、名前の綴りを直してください。
-  [code: @style indent=4zw] のように名前付き引数だけを書いたときも、このエラーになります。
-  名前を書いてください。
 = [strong: G02288 [code: @style の名前付き引数に書けない名前です: …]]
   [code: @style] の名前付き引数に、[code: based-on] か、段落スタイルのキーでない名前を書きました。
   その引数は使いません。
@@ -524,10 +564,24 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @style code] は書けません。
   コードは [code: ```] で囲むか [code: @listing] で載せ、本文の中のコードは [code: \[code: ...\]] で書いてください。
 = [strong: G02069 [code: コードブロックに書けないキーです: …]] など
-  コードブロックの開始の行か [code: @listing] の引数か、それが決める中身の読み方に誤りがあります。
+  コードブロックの開始の行か [code: @listing] に、書けないキーか、言語の名前のほかの位置引数を書いています。
   書けるキーは [code: numbers]、[code: file]、[code: highlight]、[code: diff]、[code: callouts] で、[code: @listing] では [code: lang] も書けます。
-  [code: highlight] の番号がコードにない、[code: diff=true] のコードに [code: +]、[code: -]、空白のどれでも始まらない行がある、注釈の印の番号が 1 から 50 の外にある、[code: @caption] にキャプションがない、といった場合も、このエラーになります。
-  メッセージの示すキーと値を直してください。
+  キーの綴りを直すか、書けないキーと位置引数を消してください。
+= [strong: G02166 [code: … の値が正しくありません: …]]
+  コードブロックの [code: numbers]、[code: diff]、[code: callouts] などのキーの値を読めません。
+  [code: numbers] には [code: true]、[code: false]、最初の行の番号を、[code: diff] と [code: callouts] には [code: true] か [code: false] を書いてください。
+= [strong: G02167 [code: highlight の行 … はこのコードにありません]]
+  [code: highlight] の番号の行が、コードにありません。
+  コードの行番号（[code: numbers] か [code: lines] の最初の行から数えます）で書いてください。
+= [strong: G02168 [code: diff=true のコードの行は +、-、空白のどれかで始めます]]
+  [code: diff=true] のコードに、[code: +]、[code: -]、空白のどれでも始まらない行があります。
+  変わらない行は、行頭に空白を一つ置いてください。
+= [strong: G02169 [code: 注釈の印の番号は 1 から 50 までです: …]]
+  注釈の印の番号が、1 から 50 の外にあります。
+  50 を超えるときは、コードブロックを分けてください。
+= [strong: G02170 [code: @caption には本文を書きます]]
+  コードブロックか表の [code: @caption] に、キャプションを書いていません。
+  キャプションを書くか、[code: @caption] を消してください。
 = [strong: G02096 [code: @printings は引数を取りません]] など
   [code: @printings]、[code: @column-break]、[code: @no-page-break] のような、引数を取らないコマンドに引数を書いています。
   コマンドの行から引数を消してください。
@@ -542,22 +596,24 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: \[\[metadata.printings\]\]] に版、刷、日付を書いてください。
 = [strong: G02058 [code: @page-break の引数は recto か verso です]]
   [code: @page-break] には何も書かないか、[code: recto] か [code: verso] を一つだけ書きます。
+  引数の数が違うときは、G02165 になります。
 = [strong: G02059 [code: @page-break と @column-break は文書の最上位にだけ置けます]]
   リストの項目や図版のキャプションの中に改ページを書いています。
   字下げをやめて、リストや図版の前か後ろに書いてください。
 = [strong: G02070 [code: @need-lines の引数は 1 以上の整数です]]
   [code: @need-lines] には 1 以上の整数を一つだけ書きます。
+  引数の数が違うときは、G02165 になります。
 = [strong: G02099 [code: @page-lines の引数は +1 や -1 のように符号を付けた 0 でない整数です]]
   [code: @page-lines] には、[code: +1] や [code: -1] のように符号を付けた 0 でない整数を一つだけ書きます。
+  引数の数が違うときは、G02165 になります。
 = [strong: G02071 [code: @no-page-break、@need-lines、@page-lines は文書の最上位にだけ置けます]]
   リストの項目や図版のキャプションの中に書いています。
   字下げをやめて、リストや図版の前か後ろに書いてください。
 = [strong: G02072 [code: @no-page-break と @page-break が同じ位置にあります]] など
   改ページを止める指定と、改ページの指定を並べて書いています。
   どちらか一方を消してください。
-= [strong: G02092 [code: @blank-line の引数は 0 以上の整数を一つだけ書きます]] など
+= [strong: G02092 [code: @blank-line の引数は 0 以上の整数を一つだけ書きます]]
   [code: @blank-line] には何も書かないか、[code: 0] 以上の整数を一つだけ書きます。
-  次の行を字下げしているなら、字下げをやめてください。
 = [strong: G02093 [code: @blank-line は文書の最上位にだけ置けます]]
   リストの項目や図版のキャプションの中に [code: @blank-line] を書いています。
   字下げをやめて、リストや図版の前か後ろに書いてください。
@@ -574,15 +630,21 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @figure] の画像の拡張子が [code: .pdf]、[code: .png]、[code: .jpg]、[code: .jpeg]、[code: .svg] のどれでもありません。
   図を PDF、PNG、JPEG、SVG のどれかに書き出し、そのファイルを指してください。
 = [strong: G02075 [code: page は PDF の図版のページを 1 から数えた整数で書きます: …]]
-  [code: page=] の値が 1 以上の整数でないか、PDF でない画像に [code: page] を書いています。
-  PDF の画像なら [code: page=3] のように書き、PNG、JPEG、SVG の画像からは [code: page] を消してください。
+  [code: page=] の値が 1 以上の整数ではありません。
+  [code: page=3] のように書いてください。
+= [strong: G02171 [code: page は PDF の図版にだけ書けます: …]]、[strong: [code: レイアウト図版には page を指定できません]]
+  PNG、JPEG、SVG の画像か、レイアウト図版に、[code: page] を書いています。
+  その図版から [code: page] を消してください。
 = [strong: G02087 [code: rotate は true か false です: …]]
   [code: rotate=] に [code: true] と [code: false] のほかの値を書いています。[code: rotate] には [code: true] か [code: false] を書いてください。
   [code: rotate=true] と [code: wrap] を両方書いたときは、このエラーでなく G02312 になります。
 = [strong: G02080 [code: format は csv か tsv です: …]]
   [code: @table] の [code: format] には、[code: csv] か [code: tsv] を書いてください。
-= [strong: G02081 [code: align の値は left、center、right、default のどれかです: …]] など
-  [code: @table] の [code: align] の値に誤りがあるか、値の数が表の列の数と合いません。
+= [strong: G02081 [code: align の値は left、center、right、default のどれかです: …]]
+  [code: @table] の [code: align] の値に誤りがあります。
+  [code: left]、[code: center]、[code: right]、[code: default] のどれかを書いてください。
+= [strong: G02172 [code: align の値の数が表の列の数と違います（…）]]
+  [code: @table] の [code: align] の値の数が、表の列の数と合いません。
   値を一つだけ書くか、列の数と同じ数を書いてください。
 = [strong: G02082 [code: 単独の CR があります。表のファイルの改行は LF か CRLF に限ります]]
   表のファイルに、LF の前にない CR があります。
@@ -620,7 +682,8 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   [code: @manifest] に、上書きする設定がありません。
   [code: @manifest paragraph-separator=line] のように書くか、行を消してください。
 = [strong: G02116 [code: 値は語か文字列で書きます]]
-  [code: @manifest] か [code: @style-def] の値を、[code: \[= ...\]] のような式で書いています。
+  [code: @manifest] か [code: @style-def] の値、言語のタグ、[code: @column-widths] の値、注の名前を、[code: \[= ...\]] のような式で書いています。
+  これらの値は、式を評価する前に読みます。
   値は語か文字列で書いてください。
 = [strong: G02117 [code: 未知のスタイルの種類です: …]]
   [code: @style-def] の種類が、[code: character]、[code: paragraph]、[code: regex] のどれでもありません。

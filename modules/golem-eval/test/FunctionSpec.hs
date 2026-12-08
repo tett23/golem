@@ -278,9 +278,9 @@ tests =
         texts "[= book.sum()]\n" @?= ["0"]
         codesOf "[= book.total(1)]\n" @?= ["G02121"]
         codesOf "[= book.total()]\n" @?= ["G02120"],
-      testCase "a function that is no pub fn in an expression is G02002, which tells why" $ do
+      testCase "a function that is no pub fn in an expression is G02100, which tells why (root ADR 0547)" $ do
         let (ds, _) = evalSource functionCtx (withImport "[= book.helper(1)]\n")
-        map diagCodeText ds @?= ["G02002"]
+        map diagCodeText ds @?= ["G02100"]
         assertBool "says pub fn" (any (Data.Text.isInfixOf "pub fn" . diagMessage) ds),
       testCase "root ADR 0461 I1: each call through a namespace whose .emet could not be loaded is G02279" $ do
         let ctx = baseCtx {ctxFunctions = FunctionTable Map.empty True Set.empty}

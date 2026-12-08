@@ -638,7 +638,7 @@ files = ["chapters/01.gm"]
 Golem のリポジトリの [code: extensions/] には、見本のフィルタが三つあります。
 使うファイルをプロジェクトの [code: functions/] に写し、上と同じく [code: \[\[filters\]\]] に書きます。
 
-- [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] の、[code: ##17:tcy##] を [code: \[number-text 17 style=tcy\]] の呼び出しにします。表記名には [code: kanji]（[code: NumberStyle.Kanji] と同じ）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits] と同じ）、[code: tcy]（[code: NumberStyle.TateChuYoko] と同じ）を書きます。知らない表記名と大きすぎる数は、[code: number-text] と同じエラー（G02019、G02091）になります。数や表記名の形が合わないものは、書いたとおり残して警告（G02350）を出します。
+- [code: number-sugar.emet] の [code: number-sugar] は、[code: ##6##] を [code: \[number-text 6\]] の、[code: ##17:tcy##] を [code: \[number-text 17 style=tcy\]] の呼び出しにします。表記名には [code: kanji]（[code: NumberStyle.Kanji] と同じ）、[code: kanji-digits]（[code: NumberStyle.KanjiDigits] と同じ）、[code: tcy]（[code: NumberStyle.TateChuYoko] と同じ）を書きます。知らない表記名と大きすぎる数は、[code: number-text] と同じエラー（G02162、G02091）になります。数や表記名の形が合わないものは、書いたとおり残して警告（G02350）を出します。
 - [code: ruby-sugar.emet] の [code: ruby-sugar] は、[code: 東京((とうきょう))] を [code: \[ruby とうきょう: 東京\]] と同じルビにします。親文字は、[code: ((] の直前に続く漢字の連なりです。直前に漢字が無いときと、読みが空のときは、書いたとおり残して警告（G02351）を出します。
 - [code: emoji-sugar.emet] の [code: emoji-sugar] は、地の文の [code: :tada:] を、[code: emoji] と同じく絵文字にします。[code: emoji.emet] と [code: emoji-names.emet] も一緒に写します。表に無い名前は、書いたとおり残して警告（G02348）を出します。
 

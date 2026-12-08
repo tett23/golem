@@ -291,10 +291,10 @@ callsTests =
         withBook [("a.gm", imported "[book.price 1000 rate=1]\n\n[book.tax-included]\n\n[book.tax-included abc]\n\n[book.emph-twice]\n\n@book.rule\n  本体\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["G02119", "G02120", "G02121", "G02122", "G02123"],
-      testCase "pub fn in the expression context; a function that is no pub fn is G02002, which tells why" $
+      testCase "pub fn in the expression context; a function that is no pub fn is G02100 (root ADR 0547), which tells why" $
         withBook [("a.gm", imported "[= book.total([1, 2])]、[= book.sum(1, 2, 3)]、[= book.sum()]\n\n[= book.helper()]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= ["G02002"]
+          codesIn e @?= ["G02100"]
           take 1 (texts e "a.gm") @?= [["3、6、0"]]
           assertBool "pub fn" (any (("pub fn" `T.isInfixOf`) . diagMessage) (evDiagnostics e)),
       testCase "root ADR 0613 I1: a pub fn called with keyword arguments returns the value of the call in the .emet with the values in the order of the signature"

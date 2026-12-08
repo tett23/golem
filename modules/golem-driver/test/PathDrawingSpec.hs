@@ -246,13 +246,13 @@ pathDrawingTests =
         let codes ds = sort [diagCode d | d <- ds, isError d]
         assertBool "an error" (not (null (codes fileDiags)))
         codes dataDiags @?= codes fileDiags,
-      testCase "root ADR 0517 I2, root ADR 0568 I2: Emet figures report independent page and width errors" $ do
+      testCase "root ADR 0517 I2, root ADR 0568 I2: Emet figures report independent page and width errors (a page of an SVG is G02171, root ADR 0547)" $ do
         let emet = TE.encodeUtf8 ("import Golem.Block\npub block fig :: Blocks\nfig = [Block.FigureBlock (Block.Figure " <> emetString ("data:image/svg+xml," <> triangle) <> " Nothing \"x\" (Just Block.WrapStart) Nothing [] (Just 1) False True)]\n")
             manuscript = "@import f.emet * as f\n\n@f.fig\n"
         withArt manuscript [("f.emet", emet)] "" $ \tmp -> do
           e <- evaluated tmp
-          sort [(code, spanStart (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G02031", "G02075"]]
-            @?= [("G02031", 23), ("G02075", 23)]
+          sort [(code, spanStart (diagSpan d)) | d <- evDiagnostics e, let DiagnosticCode code = diagCode d, code `elem` ["G02031", "G02075", "G02171"]]
+            @?= [("G02031", 23), ("G02171", 23)]
           figuresOf e "a.gm" @?= [],
       testCase "root ADR 0439 I4: two figures of the same SVG point at one image" $
         withArt "@import f.emet * as f\n\n@f.fig\n\n@f.fig\n" [("f.emet", figureEmet "fig" ("data:image/svg+xml," <> triangle))] "" $ \tmp -> do
