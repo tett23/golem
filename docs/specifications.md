@@ -1466,6 +1466,7 @@ silence-info = ["G07047"]
 
 マニフェストの `[functions.requires]` の表は、`.emet` の関数に許す要求を並べる（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、「関数の要求」の節）。
 キーは要求の種類で、今の種類は関数が読むファイルの `file`（プロジェクトのルートからの相対パスの配列）だけである。
+要求 `command` と `setting` は、ここに書かずに使える（「関数の要求」の節）。
 ほかのキーは G03101、`[functions]` の未知のキーと配列でない値は G03001 とする。
 
 ### プロジェクト全体の変数
@@ -11576,8 +11577,9 @@ REPL は、Golem のライブラリのモジュールをすべて取り込んだ
 REPL で `import Golem.Inline` を書いても誤りにならない。
 REPL で `import "lib.emet"` したファイルの中は、ほかのファイルと同じく取り込みが要る。
 
-式に許す要求の集合は空である。
+式に許す要求は `setting` の二つ（`writing-mode` と `vertical-numbers`）だけで、`file` と `command` は許さない（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
 たとえば `File.read "secret.txt"` は E05101 となり、ファイルを開かない。
+式の `Setting.writingMode` と `Setting.verticalNumbers` は、起動したディレクトリによらず `Setting.Horizontal` と `Setting.Kanji` である。
 手数の上限は評価器の `stepLimit`（1 億手）、末尾でない呼び出しの深さの上限は `depthLimit`（1 万）で、超えるとそれぞれ E04100 と E04101 になる。
 文字コード、BOM、CR は Emet のファイルと同じ規則で読み、不正な UTF-8 は G01001 とする。
 
@@ -11605,7 +11607,7 @@ Emet の言語としての性質は次のとおりである。
 - 評価は正格だが、`where` の束縛は使ったときに一度だけ評価する。末尾呼び出しは深さを増やさない。これは最適化ではなく言語の約束である。
 - `.gm` からの一つの呼び出しの評価には、手数の上限（100,000,000 手）と、末尾でない呼び出しの深さの上限（10000）がある。組み込みの関数が作る値の長さは作る前に数える（[docs/adr/0223](adr/0223-emet-sizes-before-building-values.md)）。
 - `import "パス"` は、ほかの `.emet` の公開された名前を名前空間なしで取り込む。組み込みのモジュール `List` と `String` は、つねに名前を付けて参照する。
-- 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
+- 組み込みのモジュールは、言語の核と Golem のライブラリに分かれる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。言語の核（`List`、`String`、`Symbol`、組み込みの型とコンストラクタ、`div`、型の別名 `Varargs`）は、どのファイルからも見える。Golem のライブラリ（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting`）は、`import Golem.Inline` のように取り込んだファイルでだけ見え、名前の最後の語で修飾して参照する（`Inline.text`）。型の別名 `Inlines` は `Golem.Inline` を、`Blocks` は `Golem.Block` を取り込むと見える。取り込みは推移しない。
 - 取り込まずに Golem のライブラリの修飾名か別名を書くと、書いた箇所ごとに E02110 になる。取り込めないモジュールの名前（`import Golem.Foo`）は E02100、同じモジュールの二度めより後の取り込みは行ごとに一つの E02108、使っていない `import Golem.X` は lint の E07101 である。`Inline`、`Block`、`Layout`、`File`、`Setting` は、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 - 誤りのコードは `E` と 5 桁の数字である（[docs/diagnostics.md](diagnostics.md)）。
 
@@ -11622,8 +11624,9 @@ lookupReading w = List.at 0 (List.select (String.startsWith w) (String.lines (Fi
 
 要求の書き方と検査の規則は次のとおりである。
 
-- 利用者の Emet で公開される要求の種類は `file "パス"` と `command` の二つである。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
+- 利用者の Emet で公開される要求の種類は `file "パス"`、`command`、`setting "名前"` の三つである。パスはプロジェクトのルートからの相対パスで、正規化して比べる。`File.read "パス"` の型は `<file "パス"> String` で、引数は文字列のリテラルに限る。
 - `command` は、フィルタからインラインのコマンドを呼ぶ `Inline.call` の要求である（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)、「[フィルタからのコマンドの呼び出し `Inline.call`](#フィルタからのコマンドの呼び出し-inlinecall)」）。ハンドラはフィルタを当てるときにだけ golem-driver が渡す。`command` を要求してよいのは `pub filter` の関数と種類の語の無い関数だけで、`pub inline`、`pub block`、`pub fn` の関数の型が `command` を持つときは、シグネチャのその要求の位置に E05110 を出す。`command` は `[functions.requires]` に書かず、E05104 の対象にしない。
+- `setting` は、本の設定を読む要求である（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)、「[本の設定を読む要求 `setting`](#本の設定を読む要求-setting)」）。`file` と同じく名前を文字列のリテラルで一つ持ち、名前は `writing-mode` と `vertical-numbers` の二つである。ほかの名前は、シグネチャのその要求の位置に要求ごとに E05111 とし、E05100 は出さない。名前が一つでないものは E02101 である。種類の語の有無と種類によらず、どの関数も `setting` を持てる。
 - 列を書かない矢印は要求を持たない。列の最後に `|e` を書くと開いた列になり、変数だけの列は `e String` と書く。列は集合として扱う。
 - 本体の要求は本体の中の呼び出しの要求を合わせたもので、シグネチャの本体の矢印（等式の引数の数が n なら n 個目の矢印）の列に含まれなければならない。部分適用は要求を持たない。
 - 要求を持つ関数も引数として渡せる。`List.map` などの組み込みの高階の関数は、渡された関数の要求をそのまま自分の要求にする。
@@ -11667,6 +11670,47 @@ file = ["data/words.tsv", "data/terms.tsv"]
 - ないファイルは G03102、ルートの外のパスは G03003、大文字と小文字だけが違うパスは G03004、UTF-8 でないファイルは E05103、64 MiB を超えるファイルは E05105 とする。G03102、G03003、G03004 は、`file` の配列のその要素の始まりに出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - LSP は `file` のファイルを `@table` の表のファイルと同じ仕組みで監視し、変われば評価し直す。
 - golem-driver は、`.gm` の `@import` と `[[filters]]` から `import` でたどれるすべての `.emet` のシグネチャの `file` の要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
+
+#### 本の設定を読む要求 `setting`
+
+関数は、要求 `setting` で本の書字方向と縦組みの数の表記を読める（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+読む値は、Golem のライブラリのモジュール `Golem.Setting` の二つの引数の無い関数で、参照したときに要求が生じる（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+
+```haskell
+import Golem.Setting
+
+pub data WritingMode = Horizontal | Vertical
+pub data VerticalNumbers = Kanji | KanjiDigits | Tcy | Auto | AutoDigits
+pub writingMode :: <setting "writing-mode"> WritingMode
+pub verticalNumbers :: <setting "vertical-numbers"> VerticalNumbers
+```
+
+上の `pub` の行は、`Golem.Setting` が持つ型と値である。
+値は、プラグインに渡す本の文脈（[docs/adr/0121](adr/0121-host-context-in-plugin-requests.md)）と同じく、`style.toml` の `[page]` の `writing-mode` と `[numbers]` の `vertical` から作る。
+`horizontal` は `Setting.Horizontal`、`kanji-digits` は `Setting.KanjiDigits` のように、`-` で区切った語の頭を大文字にしてつないだコンストラクタになる。
+書いていなければ `Setting.Horizontal` と `Setting.Kanji` である。
+値を文字列にせず閉じた型にするのは、綴りの誤りを型の検査で見つけるためである。
+
+`setting` は、`[functions.requires]` に書かず、E05104 の対象にしない。
+読むのは本が自身で決めた設定で、プロジェクトの外の入力を増やさないためである。
+`[functions.requires]` に `setting` のキーを書けば G03101 である。
+
+値は評価の前に `style.toml` から一つに決まり、ファイルと呼び出しの位置によらない。
+評価の入口ごとの値は次のとおりである。
+
+- `golem build`、`golem check`、LSP は、コマンド、式、フィルタ、区切り関数のどの入口にも、`style.toml` の値を渡す。
+- `golem svg` は、`--style` で渡したファイルの値を、省いたときは組み込みの既定（横組みと漢数字）を渡す。
+- `golem repl emet` は、起動したディレクトリによらず、組み込みの既定を渡す。REPL の式が持てる要求は `setting` だけである。
+
+LSP は、読み込んだ `.emet` のどれかのシグネチャが `setting` を要求しているか、プラグインが本の文脈を宣言しているときに、`style.toml` を評価が読むファイルに加える。
+`style.toml` が変われば、プロジェクトを評価し直す。
+
+利用者の Emet には、`@set` の変数と `manifest.toml` の `[vars]` を読む要求が無い。
+`@set` の変数は、同じ名前でもファイルと位置によって未定義か違う値になり、関数の結果が呼び出しの位置に依存するからである。
+`[vars]` の値の型は `manifest.toml` を読まないと決まらず、`.emet` の型の検査が `.emet` の中で閉じなくなるからである。
+どちらの値も、関数には引数で渡す（`[= book.total(vars.prices)]`）。
+フィルタに渡したい値は、`[functions.requires]` に並べたファイルに書き、`File.read` で読む。
+同梱の命令が `@set` の値を読むエフェクト `bindings` と本の文脈を読むエフェクト `context` は、利用者の `.emet` では使えず、書けば E05100 である。
 
 ### .gm から関数を使う
 
@@ -11965,7 +12009,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 そのほかに LSP は、`.emet` について次の機能を持つ。
 
 - diagnostics：読み込み、型の検査、宣言の誤り（E06100 から E06106）、lint（E07100 から E07102）を `.emet` の位置に出す。
-- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
+- 補完：`.emet` の中では、その位置で見える名前（パターンの変数、`where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前、そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタ）を、組み込みのモジュールの名前と `.` の後ろではそのモジュールの名前を、要求の列の中では要求の種類を出す。Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`File`、`Setting`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で出す種類は `file`、`command`、`setting` である（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
