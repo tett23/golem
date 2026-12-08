@@ -144,9 +144,12 @@ columnsFor g p = if odd p then pgColumns g else pgColumnsEven g
 sidenoteAreaFor :: PageGeometry -> Int -> Maybe Rect
 sidenoteAreaFor g p = (\(o, e) -> if odd p then o else e) <$> pgSidenotes g
 
-{- | The page geometry, or G07001 at the top of @fid@: style.toml, or the
+{- | The page geometry, or an error at the top of @fid@: style.toml, or the
 manifest without one (golem-driver ADR 0016). The first condition that
-fails is reported, alone. The page size and the positions of master
+fails is reported, alone, its code by the cause (root ADR 0547): G07001
+without [page] or [page.grid], G07155 for a value of the grid, G07156 for
+a type area out of the page, G07157 for sidenotes the page cannot have,
+G07158 for the footnote rule, G07159 for a paragraph or heading rule. The page size and the positions of master
 pages were checked when style.toml was read (G03017, G03018).
 -}
 pageGeometry :: FileId -> Bool -> Style -> Either [Diagnostic] PageGeometry
@@ -156,11 +159,12 @@ pageGeometry fid marks style = case stPage style of
     Nothing -> Left [err "style.toml に [page.grid] がないため、版面を計算できません"]
     Just grid -> geometry page grid (pageTrimSize page)
   where
-    err = diagnostic "G07001" Error (mkSpan fid 0 0)
+    err = errOf "G07001"
+    errOf code = diagnostic code Error (mkSpan fid 0 0)
     geometry page grid (pw, ph) = do
       fs <- case gridFontSize grid of
         Abs s | s > 0 -> Right s
-        _ -> Left [err "文字の大きさは絶対的な寸法で書いてください"]
+        _ -> Left [errOf "G07155" "文字の大きさは絶対的な寸法で書いてください"]
       let n = toInteger (gridCharacters grid)
           nLines = toInteger (gridLines grid)
           cols = toInteger (styleColumnCount style)
@@ -197,16 +201,16 @@ pageGeometry fid marks style = case stPage style of
             | otherwise = [fromInteger i * pitch + Sp (round (fromInteger (unSp fs) * baselineRatio)) | i <- [0 .. nLines - 1]]
           overflow (Rect x y w h) = x < 0 || y < 0 || x + w > pw || y + h > ph
       if n <= 0 || nLines <= 0 || cols <= 0 || pitch < fs
-        then Left [err "字数、行数、段数は 1 以上、行送りは文字の大きさ以上にしてください"]
+        then Left [errOf "G07155" "字数、行数、段数は 1 以上、行送りは文字の大きさ以上にしてください"]
         else
           if overflow odd' || overflow even'
-            then Left [err "版面がページからはみ出しています"]
+            then Left [errOf "G07156" "版面がページからはみ出しています"]
             else do
               sidenotes <- case stSidenotes style of
                 Nothing -> Right Nothing
-                Just _ | vertical -> Left [err "縦組みの版面には傍注の領域を設けられません"]
+                Just _ | vertical -> Left [errOf "G07157" "縦組みの版面には傍注の領域を設けられません"]
                 -- no sidenote column on a page of columns (docs/adr ADR 0018)
-                Just _ | cols > 1 -> Left [err "段組みの版面には傍注の領域を設けられません"]
+                Just _ | cols > 1 -> Left [errOf "G07157" "段組みの版面には傍注の領域を設けられません"]
                 Just sn -> do
                   let w = dimToSp fs (snWidth sn)
                       g = dimToSp fs (snGap sn)
@@ -219,14 +223,14 @@ pageGeometry fid marks style = case stPage style of
                       so = placeOn 1 odd'
                       se = placeOn 2 even'
                   if overflow so || overflow se
-                    then Left [err "版面と傍注の領域の合計がページからはみ出しています"]
+                    then Left [errOf "G07156" "版面と傍注の領域の合計がページからはみ出しています"]
                     else Right (Just (so, se))
               {- the rule before footnotes no longer than a line of a column, and
               the grid lines of the separator (golem-driver ADR 0024) -}
               separator <- case stNotesRule style of
                 Nothing -> Right 1
                 Just rule
-                  | maybe 0 (dimToSp fs) (rsLength rule) > columnLength -> Left [err "脚注の区切り線の length が行長を超えます"]
+                  | maybe 0 (dimToSp fs) (rsLength rule) > columnLength -> Left [errOf "G07158" "脚注の区切り線の length が行長を超えます"]
                   | otherwise -> Right (separatorLines fs pitch rule)
               -- paragraph and heading rules inside the trim and half the gap (golem-driver ADR 0027)
               let margins =
@@ -234,7 +238,7 @@ pageGeometry fid marks style = case stPage style of
                         (l1, r1, t1, b1) = side odd'
                         (l2, r2, t2, b2) = side even'
                      in (min l1 l2, min r1 r2, min t1 t2, min b1 b2)
-              mapM_ (\m -> Left [err m]) (take 1 (ruleChecks style fs columnLength (cols > 1) gap vertical margins))
+              mapM_ (\m -> Left [errOf "G07159" m]) (take 1 (ruleChecks style fs columnLength (cols > 1) gap vertical margins))
               let masters = Map.map (masterGeometry ph bindingRight odd' even') (stMasters style)
               runningHeadFits style fid ph fs pitch masters
               hidden <- if layout == SinglePage then Right Nothing else hiddenFolioGeometry fid marks style pw bindingRight [(1, odd' : maybe [] (pure . fst) sidenotes), (2, even' : maybe [] (pure . snd) sidenotes)]

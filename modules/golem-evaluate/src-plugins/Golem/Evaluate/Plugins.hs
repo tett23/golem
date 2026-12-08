@@ -196,10 +196,12 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
             | Just b <- parseOverridableBlock o = Right b
             | otherwise = Left ("上書きできる組み込みのブロックコマンドではありません: " <> n <> ".@" <> o)
           (undeclaredBlocks, keyedBlocks) = partitionEithers (mapMaybe (blockKey checkedBlockOverrides) [(c, name, p) | (name, _, p) <- plugins, c <- pluginBlocks p])
+          -- a fixed built-in block command is G06108: no declaration mends it (root ADR 0547)
+          blockCollisionCode (c, _) = maybe "G06108" (const "G06007") (parseOverridableBlock c)
           blockCollisionMessage (c, n)
             | Just _ <- parseOverridableBlock c = "組み込みのブロックコマンドと衝突しています（block-overrides で宣言してください）: " <> n <> ".@" <> c
             | otherwise = "上書きできない組み込みのブロックコマンドと衝突しています: " <> n <> ".@" <> c
-          -- the channels of the plugins (golem-doc ADR 0007): G06012 for a name declared twice, reserved or malformed
+          -- the channels of the plugins (golem-doc ADR 0007): G06012 for a name declared twice, G06109 for one reserved or malformed (root ADR 0547)
           declared = [(channelName d, (name, d)) | (name, _, p) <- plugins, d <- pluginChannels p]
           channelProviders = Map.fromListWith (flip (<>)) [(c, [n]) | (c, (n, _)) <- declared]
           channelCollisions = [(c, ns) | (c, ns) <- Map.toList channelProviders, length ns > 1]
@@ -209,11 +211,11 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
               <> [err "G06006" ("複数のプラグインが同じブロックコマンドを提供しています: @" <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- blockCollisions]
               <> [err "G06007" (collisionMessage u) | u <- undeclared]
               <> [err "G06008" m | (_, Left m) <- checkedOverrides]
-              <> [err "G06007" (blockCollisionMessage u) | u <- undeclaredBlocks]
+              <> [err (blockCollisionCode u) (blockCollisionMessage u) | u <- undeclaredBlocks]
               <> [err "G06008" m | (_, Left m) <- checkedBlockOverrides]
               <> [diagnostic code Error (fromMaybe (mkSpan mfid 0 0) spanAt) message | Just (code, spanAt, message) <- map filterError (manifestFilters manifest)]
               <> [err "G06012" ("複数のプラグインが同じチャネルを宣言しています: " <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- channelCollisions]
-              <> [err "G06012" (n <> ": このチャネルの名前は使えません: " <> c) | (n, c) <- badChannels]
+              <> [err "G06109" (n <> ": このチャネルの名前は使えません: " <> c) | (n, c) <- badChannels]
           call pname p name = PluginCommand $ \vals slots sp ->
             either (\pe -> Left [diagnostic (pluginErrorCode pe) Error sp (qualified pname name pe)]) (Right . fmap (map (ofPlugin pname))) (callCommand p name vals slots sp)
           callBlock pname p name = PluginBlockCommand $ \vals body sp ->

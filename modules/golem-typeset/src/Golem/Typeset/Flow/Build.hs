@@ -286,7 +286,7 @@ paginateBuilt inp geom capacity built
       PhysicalHeadingTooTall ident -> diagnostic "G07024" Error (atLine ident) "見出しが版面に入りません"
       PhysicalTableTooTall ident -> diagnostic "G07042" Error (atLine ident) "表の最小部分が段に収まりません"
       PhysicalTableCaptionTooTall ident -> diagnostic "G07116" Error (atLine ident) "表とキャプションの最小部分が段に収まりません"
-      PhysicalCodeTooTall ident -> diagnostic "G07043" Error (atLine ident) "コードの最小部分が段に収まりません"
+      PhysicalCodeTooTall ident -> diagnostic "G07162" Error (atLine ident) "コードの最小部分が段に収まりません"
       PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
 
@@ -337,15 +337,15 @@ physicalSettings inp geom capacity built =
              in [(lbId firstRow, (firstOffset, lastEnd))]
       _ -> []
 
--- | why @page-lines was cut short, at the head of G07037 (docs/adr ADR 0030)
+-- | why @page-lines was cut short, at the head of G07161 (docs/adr ADR 0030, root ADR 0547)
 adjustReason :: AdjustLimit -> Text
 adjustReason = \case
   AdjustNoRoom -> "段に余りがないため、"
   AdjustLinesPlaced -> "段にすでに行を置いているため、"
   AdjustOneLine -> "段には少なくとも 1 行を残すため、"
 
-{- | G07037: the manual controls of page breaks not met (docs/adr ADR
-0030); G07047: the blank lines dropped (docs/adr ADR 0046); G07100: the
+{- | G07037, G07160 and G07161: the manual controls of page breaks not met
+(docs/adr ADR 0030, root ADR 0547); G07047: the blank lines dropped (docs/adr ADR 0046); G07100: the
 headings taller than the rest of their columns, named by @names@
 (golem-layout ADR 0020).
 -}
@@ -358,12 +358,12 @@ paraOfLine built lid = (\(_, sp) -> (sp, styleAtSpan built sp)) <$> Map.lookupLE
 styleAtSpan :: Built -> SrcSpan -> Text
 styleAtSpan built sp = fromMaybe "body" (listToMaybe [n | (_, u) <- bUnits built, uSpan u == sp, Just n <- [uParaStyle u]])
 
-{- | G07037: a need-lines in a separator hold that no column fits with the
+{- | G07160: a need-lines in a separator hold that no column fits with the
 lines of the hold before it (root ADR 0398 I7).
 -}
 heldNeedNotices :: [(Int, Unit)] -> [Diagnostic]
 heldNeedNotices units =
-  [ diagnostic "G07037" Warning (uSpan u) ("区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show columnLines) <> " を超えます")
+  [ diagnostic "G07160" Warning (uSpan u) ("区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show columnLines) <> " を超えます")
   | (_, u@Unit {uKind = UHeldNeedLines before k columnLines}) <- units
   ]
 
@@ -384,7 +384,7 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       UnmetKeepNext sp | held sp -> []
       UnmetNeedLines sp k ->
         [ diagnostic
-            "G07037"
+            "G07160"
             Warning
             sp
             ( if free
@@ -392,7 +392,7 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
                 else "@need-lines " <> T.pack (show k) <> " は段の行数 " <> T.pack (show (unSp (poLines p) `div` unSp pagePitch)) <> " を超えます"
             )
         ]
-      UnmetAdjust sp k limit -> [diagnostic "G07037" Warning sp (adjustReason limit <> "@page-lines の増減を " <> T.pack (show k) <> " 行に切り詰めました")]
+      UnmetAdjust sp k limit -> [diagnostic "G07161" Warning sp (adjustReason limit <> "@page-lines の増減を " <> T.pack (show k) <> " 行に切り詰めました")]
       -- G07047: blank lines dropped at the top of a column (docs/adr ADR 0046), an info (docs/adr 0104)
       DroppedBlank sp -> [infoDiagnostic "G07047" sp "段の先頭に来た @blank-line の空きを捨てました"]
       -- G07142 is an error of the layout (root ADR 0456)
@@ -1257,10 +1257,9 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
               let (bs, set) = numberedLines fe nid (unitAt Map.! j) c (\k -> indentOf j off distance k + unitLineIndent fs (uKind (unitAt Map.! j)) k)
                   before = if gap > 0 && not (null bs) then Map.singleton nid gap else Map.empty
                in (nid + length (cLines c), boxAcc <> bs, Map.union setAcc set, Map.union gapAcc before)
+            -- a list item as any paragraph: G07028 (root ADR 0547)
             tooNarrow =
-              [ if null (uLists (unitAt Map.! j))
-                  then diagnostic "G07028" Error (uSpan (unitAt Map.! j)) "回り込む図版の脇で、字下げを引くと行が残りません"
-                  else listTooDeep (uSpan (unitAt Map.! j))
+              [ diagnostic "G07028" Error (uSpan (unitAt Map.! j)) "回り込む図版の脇で、字下げを引くと行が残りません"
               | (j, c, off, distance, _) <- parasAt,
                 any (\k -> if free && isJust (cActualIndents c) then lineTarget (cLines c !! k) <= 0 else feMeasure fe - (if narrowed j off distance k then takes j off distance k else 0) - unitLineIndent fs (uKind (unitAt Map.! j)) k - unitEndIndent (uKind (unitAt Map.! j)) <= 0) [0 .. length (cLines c) - 1]
               ]

@@ -929,7 +929,7 @@ data UnitKind
     UKeepNext !Int
   | {- | a need-lines in a separator hold that no column fits with the lines
     of the hold before it, in a column of so many lines: it places
-    nothing and is reported, G07037 (root ADR 0398 I7)
+    nothing and is reported, G07160 (root ADR 0398 I7, root ADR 0547)
     -}
     UHeldNeedLines !Int !Int !Int
   | -- | the grid lines of each column of the master frame of the pages after it (root ADR 0530)
@@ -1290,7 +1290,7 @@ data SetCode = SetCode
     -- | the index marks of the caption
     cbMarks :: [SrcSpan],
     cbNotes :: [(NoteId, [Line])],
-    -- | G07043
+    -- | G07043 and G07162
     cbErrors :: [Diagnostic],
     -- | G07030
     cbNotices :: [Diagnostic]

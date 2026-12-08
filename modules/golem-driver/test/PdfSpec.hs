@@ -1655,8 +1655,8 @@ codeTests =
       let style = horizontalStyle <> "\n[paragraph-styles.code]\npadding = \"3zw\"\n"
       r <- buildAllWith (\o -> o {optCheckOnly = True}) style "```\nx\n```\n" []
       map diagMessage (diagnosticsOf "G07043" (brDiagnostics r)) @?= ["コードブロックの行長が足りません"],
-    testCase "G07043 at the boundary: one row and its padding as tall as a page" $ do
-      rs <- mapM (\n -> (n,) . map diagMessage . diagnosticsOf "G07043" . brDiagnostics <$> buildAll (replaceIn "lines = 30" ("lines = " <> T.pack (show n)) horizontalStyle) "```\nx\n```\n" []) [1 .. 4 :: Int]
+    testCase "G07162 at the boundary: one row and its padding as tall as a page (root ADR 0547)" $ do
+      rs <- mapM (\n -> (n,) . map diagMessage . diagnosticsOf "G07162" . brDiagnostics <$> buildAll (replaceIn "lines = 30" ("lines = " <> T.pack (show n)) horizontalStyle) "```\nx\n```\n" []) [1 .. 4 :: Int]
       -- the row and its padding take two lines
       rs @?= [(1, ["コードブロックの一行が一ページに収まりません"]), (2, []), (3, []), (4, [])],
     testCase "G07043: padding that leaves exactly 8 characters is not G07043; more padding is" $ do
@@ -1666,9 +1666,16 @@ codeTests =
       [diagCode d | d <- brDiagnostics ok, isError d] @?= []
       over <- buildAllWith (\o -> o {optCheckOnly = True}) (style "2.5zw") "```\nx\n```\n" []
       map diagMessage (diagnosticsOf "G07043" (brDiagnostics over)) @?= ["コードブロックの行長が足りません"],
-    testCase "G07043: one row and its padding taller than a page" $ do
+    testCase "root ADR 0547 I2, I3: one row and its padding taller than a page is an error G07162, not G07043" $ do
       r <- buildAll (replaceIn "lines = 30" "lines = 1" horizontalStyle) "```\nx\n```\n" []
-      map diagMessage (diagnosticsOf "G07043" (brDiagnostics r)) @?= ["コードブロックの一行が一ページに収まりません"],
+      [(diagSeverity d, diagMessage d) | d <- diagnosticsOf "G07162" (brDiagnostics r)] @?= [(Error, "コードブロックの一行が一ページに収まりません")]
+      diagnosticsOf "G07043" (brDiagnostics r) @?= [],
+    testCase "root ADR 0547 I2: too little measure in a deep list and a row taller than a page are G07043 and G07162 once each" $ do
+      -- on a page of one line, a code block in a deep list (as in the test of G07043 above),
+      -- then one at the top; a code block reports the first of the two, too little measure
+      let style = replaceIn "lines = 30" "lines = 1" (replaceIn "characters = 12" "characters = 14" horizontalStyle) <> "\n[paragraph-styles.code]\npadding = \"1zw\"\n"
+      r <- buildAll style "- a\n  - b\n    - c\n\n      ```\n      x\n      ```\n\n```\ny\n```\n" []
+      [(diagCode d, spanStart (diagSpan d)) | d <- brDiagnostics r, diagCode d `elem` [DiagnosticCode "G07043", DiagnosticCode "G07162"]] @?= [(DiagnosticCode "G07043", 19), (DiagnosticCode "G07162", 48)],
     testCase "empty lines are rows, at the start, in the middle and at the end" $ do
       (_, pl) <- layoutOk horizontalStyle "```\n\nx\n\ny\n\n```\n" []
       map (map snd) (codeRows pl) @?= [[], ["x"], [], ["y"], []],

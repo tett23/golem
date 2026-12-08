@@ -194,7 +194,7 @@ paragraphWrapPitchTests =
               replaceIn "lines = 30" "lines = 5" (replaceIn "line-pitch = \"15pt\"" "line-pitch = \"10pt\"" (TE.encodeUtf8 (T.replace "[page.grid]" "[page.grid]\nalignment = \"free\"" (TE.decodeUtf8 horizontalStyle))))
         (_, layout) <- layoutOk style "@need-lines 9\n\nあ\n" []
         [(diagCode d, diagMessage d) | d <- plNotices layout]
-          @?= [(DiagnosticCode "G07037", "@need-lines 9 の長さ 90pt は段の長さ 50pt を超えます")],
+          @?= [(DiagnosticCode "G07160", "@need-lines 9 の長さ 90pt は段の長さ 50pt を超えます")],
       testCase "root ADR 0397 I13: heading exceeding adjusted free capacity reports dimensions" $ do
         let style =
               replaceIn "lines = 30" "lines = 5" (replaceIn "line-pitch = \"15pt\"" "line-pitch = \"20pt\"" (TE.encodeUtf8 (T.replace "[page.grid]" "[page.grid]\nalignment = \"free\"" (TE.decodeUtf8 horizontalStyle))))

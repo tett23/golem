@@ -128,14 +128,14 @@ visibleSeparatorTests =
     <> [ testCase ("root ADR 0398 I7: a separator hold over a need-lines that no column fits with the hold stays together in " <> T.unpack mode <> " with " <> show need <> " lines needed") $ do
            (_, layout) <- layoutOk (heldStyle mode lines' "") ("lead\n---\n@need-lines " <> T.pack (show need) <> "\n後。\n") []
            -- only the need-lines written is reported, at its position
-           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07037", "区切りからの 1 行と合わせると、@need-lines " <> T.pack (show need) <> " は段の行数 " <> T.pack (show lines') <> " を超えます", 9)]
+           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07160", "区切りからの 1 行と合わせると、@need-lines " <> T.pack (show need) <> " は段の行数 " <> T.pack (show lines') <> " を超えます", 9)]
            map (map ((/ 15) . fromSp Pt . fst) . poSlots) (plPages layout) @?= [[0], [0, 1]]
        | mode <- ["grid", "free"],
          (lines', need) <- [(2, 2 :: Int), (3, 5)]
        ]
     <> [ testCase ("root ADR 0398 I7: a separator hold over a need-lines that the hold leaves no room for stays in its empty column in " <> T.unpack mode <> " with " <> show before <> " lines of the hold before it") $ do
            (_, layout) <- layoutOk (heldStyle mode lines' "" <> TE.encodeUtf8 ("space-after = " <> T.pack (show (before - 1)) <> "\n")) "---\n@need-lines 2\n後。\n" []
-           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07037", "区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines 2 は段の行数 " <> T.pack (show lines') <> " を超えます", 4)]
+           [(diagCode d, diagMessage d, spanStart (diagSpan d)) | d <- plNotices layout] @?= [(DiagnosticCode "G07160", "区切りからの " <> T.pack (show before) <> " 行と合わせると、@need-lines 2 は段の行数 " <> T.pack (show lines') <> " を超えます", 4)]
            map (map ((/ 15) . fromSp Pt . fst) . poSlots) (plPages layout) @?= [[0, fromIntegral before]]
        | mode <- ["grid", "free"],
          (lines', before) <- [(2, 1 :: Int), (3, 2)]
