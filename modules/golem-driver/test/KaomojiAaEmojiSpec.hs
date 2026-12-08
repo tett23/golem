@@ -14,8 +14,8 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Doc.Drawing qualified as D
 import Golem.Assemble (Book (..))
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Driver
 import Golem.Emet (SourceProblem (..), loadProgram, programRequirements)
@@ -102,7 +102,9 @@ inlinesIn bs = concat [is | Block _ _ _ (Paragraph _ is) <- bs]
 
 -- | The starts of the glyphs of a drawing along its lines: the first point of each path, by line.
 glyphStarts :: D.ResolvedDrawing -> [(Rational, Rational)]
-glyphStarts (D.Drawing _ _ _ items) = [p | D.Path _ _ (D.MoveTo p : _) <- items]
+glyphStarts = \case
+  D.Drawing _ _ _ items -> [p | D.Path _ _ (D.MoveTo p : _) <- items]
+  D.Program {} -> []
 
 kaomojiAaEmojiTests :: TestTree
 kaomojiAaEmojiTests =
@@ -119,7 +121,8 @@ kaomojiAaEmojiTests =
           length (codes "G07167" (brDiagnostics r)) @?= 1
           codes "G07105" (brDiagnostics r) @?= [],
       testCase "root ADR 0602 I1: a unit that fits gives no G07167" $
-        buildChapter [TargetPdf] style "[kaomoji: (^_^)]\n" $ \_ r -> codes "G07167" (brDiagnostics r) @?= [],
+        buildChapter [TargetPdf] style "[kaomoji: (^_^)]\n" $
+          \_ r -> codes "G07167" (brDiagnostics r) @?= [],
       testCase "root ADR 0602 I3: in vertical text a unit is one box turned as a whole, as wide as in horizontal text; upright follows the characters" $ do
         (_, h) <- layoutOf style "[kaomoji: (^_^)]\n"
         (_, v) <- layoutOf verticalStyle "[kaomoji: (^_^)]\n"
@@ -152,10 +155,10 @@ kaomojiAaEmojiTests =
         -- 　(1) ␠(1/2) a(1/2) ␠ ␠ b on the first line, c on the second, at 10pt
         [x | (x, y) <- starts, Just y == listToMaybe ys] @?= [0, 10, 15, 20, 25, 30]
         length (Map.keys (Map.fromList [(y, ()) | y <- ys])) @?= 2
-        (\(D.Drawing w h _ _) -> (w, h)) drawing @?= (35, 20),
+        D.drawingSize drawing @?= (35, 20),
       testCase "root ADR 0602 I4: a tab is two spaces" $ do
         let art t = TextArt [t] Nothing Nothing 1
-            width t = either (const 0) (\(D.Drawing w _ _ _) -> w) (textArtDrawing outlineFonts defaultStyle (Sp (10 * 65536)) (art t))
+            width t = either (const 0) (fst . D.drawingSize) (textArtDrawing outlineFonts defaultStyle (Sp (10 * 65536)) (art t))
         width "a\tb" @?= width "a  b",
       testCase "root ADR 0602 I5: a picture that fits takes its natural size" $ do
         (_, l) <- layoutOf style (aaOf 12 1)

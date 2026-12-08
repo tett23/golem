@@ -22,6 +22,7 @@ import NewPlanSpec (newPlanTests)
 #endif
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
+import PdfProgramSpec (pdfProgramTests)
 import SecuritySpec
 import SettingSpec (settingTests)
 import SourcePositionSpec (sourcePositionTests)
@@ -60,6 +61,7 @@ tests =
         sugarFiltersTests,
         sugarCallTests,
         pathDrawingTests,
+        pdfProgramTests,
         varsTests,
         importGraphTests,
         unwritableNumbersTests,

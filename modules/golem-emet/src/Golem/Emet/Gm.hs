@@ -31,7 +31,7 @@ import Golem.Doc.IR
 import Golem.Doc.Made (settleMade)
 import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
-import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing)
+import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing, tProgram)
 import Golem.Emet.Core (CFun (..), Global (..))
 import Golem.Emet.IR
 import Golem.Emet.Syntax (Loc (..))
@@ -154,7 +154,7 @@ inlineFunction hs p e = MeteredInlineFunction (paramsOf e) (length [() | ArgPros
 
 blockFunction :: Handlers -> Program -> Export -> BlockFunction
 blockFunction hs p e
-  | exResult e == tDrawing = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) callDrawing
+  | exResult e `elem` [tDrawing, tProgram] = DrawingBlockFunction (paramsOf e) hasBody (exSignature e) callDrawing
   | otherwise = MeteredBlockFunction (paramsOf e) hasBody (exSignature e) call callMetered
   where
     hasBody = not (null [() | ArgBody <- exArgs e])

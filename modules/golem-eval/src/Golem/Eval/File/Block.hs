@@ -1176,11 +1176,11 @@ callBlock ctx sp shown f args body = do
 placeDrawing :: EvalContext -> SrcSpan -> D.DeclaredDrawing -> M [Block]
 placeDrawing ctx sp drawing = case resolveDrawing style drawing of
   Left why -> err "E06104" sp why >> pure []
-  Right resolved@(D.Drawing _ _ alt _) -> do
+  Right resolved -> do
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp
         source = "golem-layout:" <> tshow file <> "-" <> tshow index
-        drawingFigure = Figure source Nothing alt Nothing Nothing [] Nothing False True Nothing noPlacement
+        drawingFigure = Figure source Nothing (D.drawingAlt resolved) Nothing Nothing [] Nothing False True Nothing noPlacement
     modify' (\st -> st {stDrawings = Map.insert source resolved (stDrawings st)})
     pure [block sp (FigureBlock drawingFigure)]
   where

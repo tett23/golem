@@ -91,7 +91,6 @@ import Golem.Syntax
 import Golem.Typeset.FigureColor (RasterAnalysis (..), analyzeRaster, forceImportedPage, guardColorConversion, safeAnalyzeRaster, safeRecolorRasterBytes)
 import Golem.Typeset.Flow.Frames
 import Golem.Typeset.Flow.Heads
-import Golem.Typeset.TextArt (textArtMinScale)
 import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
@@ -99,6 +98,7 @@ import Golem.Typeset.Fonts
 import Golem.Typeset.Halftone (halftoneError, halftoneImage, halftonePixelLimit, moireNotice)
 import Golem.Typeset.PdfColor (recolorImportedPage)
 import Golem.Typeset.Svg (drawingImportedPage, figureColor, layoutDrawing, markerMessage, markerSegmentsMessage, recolorFigure, svgDrawing, unsupportedMessage)
+import Golem.Typeset.TextArt (textArtMinScale)
 import Golem.Unicode.CharClass (isLatinClass)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters)
@@ -180,8 +180,8 @@ placeFigure fe u fig content =
       lineLen = if turned then frameAlong else measure
       -- the width along the lines as written, or the measure (docs/adr/0190); the evaluation has checked it (G02133)
       written = case Map.lookup (figSource fig) (bookDrawings (piBook inp)) of
-        Just (D.Drawing w' h' _ _)
-          | not (D.isFigureDrawingSource (figSource fig)) -> Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
+        Just drawing
+          | not (D.isFigureDrawingSource (figSource fig)) -> let (w', h') = D.drawingSize drawing in Just (L.toSp L.Pt (if pgVertical geom then h' else w'))
         _ -> figureWidthSp fs lineLen <$> (figWidth fig >>= parseFigureWidth)
       -- along0: for a wrapped figure its width, for any other the width or the measure
       alongSp = fromMaybe lineLen written
