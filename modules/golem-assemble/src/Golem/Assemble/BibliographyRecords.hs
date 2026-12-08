@@ -23,7 +23,7 @@ import Golem.Syntax.Span (SrcSpan)
 formatBibliographyLabelWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text Text
 formatBibliographyLabelWithSuffix suffix style number record = do
   fragments <- recordFragments suffix False Nothing style number Nothing record (maybe [] pure (bsLabel style))
-  pure (foldMap (\case BibliographyField _ value -> value; BibliographyLiteral value -> value) fragments)
+  pure (foldMap (\case BibliographyField _ value -> value; BibliographyLiteral value -> value) (concat fragments))
 
 -- | The scope supplies the disambiguation suffix; number notation precedes it.
 formatBibliographyRecordWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text [EntryPart]
@@ -33,9 +33,9 @@ formatBibliographyRecordWithSuffix suffix style number record = do
 
 -- | The fields of a list entry whose period meets the next literal's (root ADR 0487).
 bibliographyRecordDoubledPeriodsWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text [Text]
-bibliographyRecordDoubledPeriodsWithSuffix suffix style number record = bibliographyDoubledPeriods . snd <$> recordEntryFragments suffix style number record
+bibliographyRecordDoubledPeriodsWithSuffix suffix style number record = bibliographyDoubledPeriods . concat . snd <$> recordEntryFragments suffix style number record
 
-recordEntryFragments :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text (BibliographyType, [BibliographyFragment])
+recordEntryFragments :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either Text (BibliographyType, [[BibliographyFragment]])
 recordEntryFragments suffix style number record = do
   entry <- maybe (Left "文献種別の書式がありません") Right (bibliographyTypeFor (fromMaybe "" (ceType (recordEntry record))) style)
   sources <- maybe (Left "文献種別の pieces がありません") Right (btPieces entry)
@@ -106,13 +106,13 @@ citationFragments form suffix style number location record = do
         templates <- Map.lookup kind (bsTypeCitations style)
         typeTemplate templates
   sources <- maybe (Left "citation がありません") Right (selected <|> globalTemplate style)
-  recordFragmentsDeferring (\name -> name == "first-note" && isJust target) suffix (bsCitationMode style `elem` [Just "numeric", Just "author-year"]) firstNote style number location record sources
+  concat <$> recordFragmentsDeferring (\name -> name == "first-note" && isJust target) suffix (bsCitationMode style `elem` [Just "numeric", Just "author-year"]) firstNote style number location record sources
 
-recordFragments :: Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either Text [BibliographyFragment]
+recordFragments :: Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either Text [[BibliographyFragment]]
 recordFragments suffix shortAuthor firstNote style number location record sources =
-  map fst <$> recordFragmentsDeferring (const False) suffix shortAuthor firstNote style number location record sources
+  map (map fst) <$> recordFragmentsDeferring (const False) suffix shortAuthor firstNote style number location record sources
 
-recordFragmentsDeferring :: (Text -> Bool) -> Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either Text [(BibliographyFragment, Maybe Notation)]
+recordFragmentsDeferring :: (Text -> Bool) -> Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either Text [[(BibliographyFragment, Maybe Notation)]]
 recordFragmentsDeferring defer suffix shortAuthor firstNote style number location record sources = do
   pieces <- traverse (parseBibliographyPiece bibliographyFields) sources
   let fields = concatMap bibliographyPieceFields pieces
@@ -136,7 +136,7 @@ recordFragmentsDeferring defer suffix shortAuthor firstNote style number locatio
         | Set.member key ordinalFields = recordNumberText key record <|> recordText key record
         | otherwise = recordText key record
   fragments <- renderBibliographyFragmentsDeferring defer value pieces
-  pure [(case fragment of BibliographyField "year" text -> BibliographyField "year" (text <> suffix); _ -> fragment, notation) | (fragment, notation) <- fragments]
+  pure [[(case fragment of BibliographyField "year" text -> BibliographyField "year" (text <> suffix); _ -> fragment, notation) | (fragment, notation) <- piece] | piece <- fragments]
   where
     people key = [case name of PersonalName family given -> Names.PersonalName family given; LiteralName literal -> Names.LiteralName literal | CslPerson name _ <- recordNames key record]
     names fields key

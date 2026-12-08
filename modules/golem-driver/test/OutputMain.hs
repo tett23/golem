@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Bibliography0626Spec qualified
 import BibliographyExamplesSpec qualified
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
@@ -88,6 +89,7 @@ tests skips =
              testGroup "index columns (docs/adr ADR 0025)" indexColumnTests,
              testGroup "the numerals of ref-page in vertical text (docs/adr/0118)" refPageNumeralTests,
              publicDomainTests skips,
-             BibliographyExamplesSpec.tests
+             BibliographyExamplesSpec.tests,
+             Bibliography0626Spec.tests
            ]
     )
