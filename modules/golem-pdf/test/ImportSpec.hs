@@ -28,6 +28,7 @@ import Test.Tasty
 import Test.Tasty.HUnit
 import Test.Tasty.Hedgehog (testProperty)
 import Text.Printf (printf)
+import X4OutputSpec (withOldViolations)
 
 -- ------------------------------------------------------------------ building PDFs
 
@@ -581,10 +582,13 @@ writingTests =
       let doc = formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)]
       writePdf doc @?= writePdf doc
       Right p @?= importPage 1 rgbPdf,
-    testCase "X4.verify finds nothing in a PDF figure with RGB" $ do
+    testCase "golem-pdf ADR 0016 A1: an RGB PDF figure has only the known output intent and ICC violations" $ do
       p <- importOk 1 rgbPdf
       let doc = (formDoc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, p)]) {docPdfX = Just (PdfX "fake-cmyk-profile" "JC200103" [] [] Nothing)}
-      verify (documentObjects doc) @?= [],
+      -- the fake output profile is a violation of the fixture
+      map x4Rule (verify (documentObjects doc)) @?= ["output-profile-icc"]
+      -- the output intent and the sRGB profile Golem wrote before golem-pdf ADR 0018, built back, are found
+      map x4Rule (verify (withOldViolations (documentObjects doc))) @?= ["output-condition-info", "output-profile-icc", "print-icc-profile"],
     needsTool "qpdf" (findExecutable "qpdf") $ \qpdf ->
       testCase "qpdf --check accepts a PDF figure" $ do
         exe <- qpdf

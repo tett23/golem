@@ -58,8 +58,9 @@ Golem はこの性質をプレーンテキストの上で実現する。
 
 ### PDF/X-4 と出力インテント
 
-PDF/X-4 への準拠は、Golem が生成しうる要素についての自前の検査と、qpdf による構造の検査で確かめる。
-PDF/X-4 の適合を判定できる自由な検証ツールがないためであり、入稿前の最終確認は利用者が商用のプリフライトで行う（[golem-pdf ADR 0003](golem-pdf/adr/0003-pdf-x-4-validator.md)）。
+Golem は、出力しうる要素について ISO 15930-7:2010 の要件を検査する。
+プリフライトは書き出す前の PDF のオブジェクトを検査し、CI は書き出した PDF の構造を qpdf で確かめ、同じ規則で検査する（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
+入稿前の最終確認は商用のプリフライトで行う。
 
 PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` の `[color]` に `intent`（ICC プロファイルのパス）があるときだけである（[golem-pdf ADR 0002](golem-pdf/adr/0002-pdf-x-4.md)、[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 `intent` があるときは、次の三つを書く。
@@ -67,6 +68,16 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 - **カタログの `OutputIntents`**：`S` を `GTS_PDFX` とした辞書を置く（PDF/A では二つめを足す。次の「PDF/A と PDF/UA の宣言」）。
   `DestOutputProfile` には、`intent` のファイルのバイト列を、`N` を 4 としたストリームとして埋め込む。
   `OutputConditionIdentifier` は、`intent` のパスが `JapanColor2001Coated` を含めば `JC200103`、含まなければファイル名から拡張子を除いたものとする。
+  この識別子を、ここでは印刷条件の識別子と呼ぶ。
+  出力インテントには、印刷条件の識別子に応じて、次の表の `RegistryName`、`OutputCondition`、`Info` も書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+
+  | 印刷条件 | `RegistryName` | `OutputCondition` | `Info` |
+  | --- | --- | --- | --- |
+  | ICC の登録簿にある（`JC200103` だけ） | `http://www.color.org` | `Japan Color 2001 Coated` | 書かない |
+  | 登録簿に無い（ほかのすべて） | 書かない | 印刷条件の識別子 | 印刷条件の識別子 |
+
+  `OutputConditionIdentifier`、`OutputCondition`、`Info` は、PDF のテキスト文字列で書く。
+  印字できる ASCII の文字だけなら PDFDocEncoding のリテラル文字列、それ以外の文字を含めば BOM を付けた UTF-16BE の 16 進文字列である。
 - **カタログの `Metadata`**：XMP のメタデータのストリームである。
   `pdfxid:GTS_PDFXVersion` を `PDF/X-4`、`pdf:Trapped` を `False` とし、題名、関係者の名前、日時、文書 ID とインスタンス ID、Producer を書く（[docs/adr/0033](adr/0033-colophon-contributors-and-printings.md)、[golem-pdf ADR 0005](golem-pdf/adr/0005-producer.md)）。
 - **文書情報辞書の `Trapped` と `GTS_PDFXVersion`**：`Trapped` を `False`、`GTS_PDFXVersion` を `PDF/X-4` とする。
@@ -77,6 +88,12 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 
 `pdf` のターゲットの PDF では、版（1.6）、各ページの `TrimBox` と `BleedBox`、フォントの埋め込み、文書情報辞書の `Title`、日時、`Producer` を、`intent` の有無によらず書く。
 画面で読むための `pdf-screen` のターゲットは、`intent` があっても出力インテントを書かず、版を 1.7 とする（「画面で読む PDF」の節）。
+
+Golem が内蔵する sRGB の ICC プロファイルは、ヘッダーの版を v4.2 とする（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+このプロファイルは、プロファイルの無い RGB の画像、PDF の図版の DeviceRGB、SVG の図版に付ける（「色」の節）。
+ISO 15930-7:2010 は、印刷に使う ICC プロファイルに ISO 15076-1:2005（ICC v4.2）までの版を求める。
+利用者が渡した ICC プロファイル（`intent` と、画像に埋め込まれたもの）は、版を変えずに埋め込む。
+その版が v4.2 より新しければ、`golem preflight` が G09014 で知らせる。
 
 ### PDF の題と言語
 
@@ -202,7 +219,7 @@ dev と prod の両方で同じである。
 `pdfa = "2a"` の PDF には、PDF/X-4 の PDF に次のものを足す。
 
 - カタログの `OutputIntents` の二つめに、`S` を `GTS_PDFA1` とした出力インテントを置く。
-  `DestOutputProfile` と `OutputConditionIdentifier` は、`GTS_PDFX` の出力インテントと同じにする。
+  `DestOutputProfile`、`OutputConditionIdentifier`、`RegistryName`、`OutputCondition`、`Info` は、`GTS_PDFX` の出力インテントと同じにする（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
 - XMP に `pdfaid:part`（`2`）と `pdfaid:conformance`（`A`）を書き、PDF/A が定義しない `pdf:Trapped` と `pdfxid:GTS_PDFXVersion` を、PDF/A の拡張スキーマ（`pdfaExtension:schemas`）で定義する。
   値の型は `Text`、分類は `internal` である。
 
@@ -337,6 +354,10 @@ flowchart TD
 原稿、マニフェスト、スタイルとレイアウトの定義（`style.toml`）のすべてをリポジトリで管理し、push のたびに CI が成果物をビルドする。
 このワークフローが成立する根拠は出力の**決定性**にある。
 同じ入力からバイト単位で同じ PDF が生成されるとき、そしてそのときに限り、出力の差分は変更の影響と一致する。
+
+シェイピングの要求を表す `ShapeRequest` で言語が空なら、golem-font は sofel に言語の指定なしで渡す。
+フォントとシェイピングの入力が同じとき、実行環境のロケールを変えても、グリフ、クラスタ、配置は変わらない。
+言語を明示したときは、指定された言語を使う。 [root ADR 0585](adr/0585-keep-shaping-language-independent-of-process-locale.md)
 
 決定性が可能にするのはビジュアルリグレッションテストである。
 スタイル定義を一箇所変えたとき、数百ページの中で崩れたページだけが差分として検出される。
@@ -6156,6 +6177,9 @@ CID-keyed の CFF のフォントは CID を文字のコードとし、CIDFont �
 それ以外のフォント（TrueType と、CID-keyed でない CFF）はグリフ ID を文字のコードとし、`CIDSystemInfo` を Adobe-Identity-0 とする（[golem-pdf ADR 0006](golem-pdf/adr/0006-cid-system-info.md)）。
 輪郭が CFF のフォントは `CIDFontType0` とし、サブセットから CFF の表だけを取り出して、`FontFile3` に `/Subtype /CIDFontType0C` で埋め込む。
 輪郭が TrueType のフォントは `CIDFontType2` とし、`FontFile2` に埋め込む（[golem-pdf ADR 0011](golem-pdf/adr/0011-cff-fontfile3-subtype.md)）。
+`FontFile2` のストリームの辞書には、PDF Reference 1.6 の表 5.24 に従い、`Length1` に圧縮する前のフォントのプログラムのバイト数を書く（[golem-pdf ADR 0018](golem-pdf/adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+`cvt `、`prep`、`fpgm` の表を持たないフォントにも、この三つの表は足さない。
+InDesign も Acrobat のプリフライトも、この三つの表が無いことを PDF/X-4 の違反にしないためである。
 OpenType に包んだ CFF（`/Subtype /OpenType`）は、ISO 32000-1 が認める形だが、埋め込まない。
 Chromium の PDF のビューアー（PDFium）が、OpenType に包んだ CID-keyed の CFF の文字のコードをグリフ ID として読み、和文を描かないためである。
 そのため、CFF の表を取り出せないフォントは、OpenType のまま埋め込まずにエラー（G08018）とし、PDF を書かない。
@@ -13235,18 +13259,16 @@ G09004 はこの定義、字の種類、色でまとめ、G09002 は行のブロ
 
 #### PDF/X-4 の要件とフォントの埋め込み
 
-G09014 の検査は、PDF/X-4 の適合の判定ではない（[golem-pdf ADR 0003](golem-pdf/adr/0003-pdf-x-4-validator.md)）。
-golem-pdf の `Golem.Pdf.X4.verify` が、書く前の PDF のオブジェクトに対して行う、Golem が生成しうる要素に限った自前の検査である。
-そのため、入稿の前には、商用のプリフライトでも確かめる。
+G09014 は、`Golem.Pdf.X4.verify` が組版後の PDF オブジェクトで見つけた違反と、検査できなかった箇所を報告する。
+検査の範囲は [golem-pdf の仕様](golem-pdf/specifications.md#pdfx-4-の検査) に記す（[golem-pdf ADR 0016](golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
+出力インテントを指定していない本では、設定の不足を G09014 で一つ出す。
 
-要件「JavaScript と外部への参照」の詳細は、見つけた禁止の名前を並べた `<名前>、<名前> があります` の形である（[golem-pdf ADR 0012](golem-pdf/adr/0012-x4-forbidden-names-in-found-order.md)）。
-禁止の名前は `JavaScript`、`JS`、`URI`、`Launch`、`GoToR` で、トレーラー、オブジェクトの順に走査して見つけた順に、一度ずつ「、」でつなぐ。
-ただし、ページの `/Annots` が指すリンクの注釈（`/Subtype /Link`）の `/A` が `/S /URI` のアクションであれば、その `/S` と `/URI` は数えない（[docs/adr/0182](adr/0182-external-links.md)）。
-ほかの位置の `URI`（カタログの `/URI` など）と、注釈の中のほかの禁止の名前は、今のとおり数える。
+違反と未検査には、対応する条項と、判定に使った PDF のオブジェクト番号やページ番号を示す。
+JSON は要件の名前を `requirement`、検査の識別子を `rule`、条項を `iso-clause`、判定を `verification`（`violation` または `unchecked`）に出す。
+位置があれば `pdf-object` と `pdf-pages` に出す。
 
-`Golem.Pdf.X4.verify` はフォントの埋め込みも要件として返すが、G09014 はそれを出さず、G09019 が受け持つ（[docs/adr/0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-一つの原因に一つのコードを出すためである。
-そのため、`pdf-x` を `error`、`font-embedding` を `off` にした設定では、埋め込んでいないフォントは報告されない。
+フォントの埋め込み違反は G09019 が報告する。
+そのため、`font-embedding` を `off` にすると、`pdf-x` を有効にしていても埋め込み違反を報告しない（[root ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 
 #### フォント、特色、C、M、Y の版の検査
 
@@ -13255,7 +13277,7 @@ G09019 から G09021 は、写しの三つの欄を読む（[docs/adr/0232](adr/
 
 | 欄 | 作る関数 | 中身 | 検査 |
 | --- | --- | --- | --- |
-| `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | G09019 は、出力インテントの有無によらず、その名前ごとに一つ出す |
+| `vwUnembeddedFonts` | golem-pdf の `unembeddedFonts` | `FontFile`、`FontFile2`、`FontFile3` のどれも持たないフォントの記述子の `FontName` を、オブジェクトの順に並べる | 出力インテントの指定がなければ、この欄の名前ごとに一つ出す。指定があれば `vwX4` の埋め込み違反を使う |
 | `vwSpotColorants` | `spotColorants` | すべてのオブジェクトの `Separation` と `DeviceN` の色材の名前のうち、`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` でないものを、見つけた順に一度ずつ並べる。使われているかは問わない | G09020 は、その名前ごとに一つ出す |
 | `vwPaints` | `paintsOf` | ページの内容のストリームの塗りと線を、そのときの色空間と色の成分（ストリームに書かれた文字列のまま）とともに、描く順に並べる | G09021 |
 

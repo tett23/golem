@@ -1,6 +1,6 @@
 # ADR 0012: PDF/X-4 の検査は、見つけた禁止の名前を見つけた順に並べる
 
-Status: accepted
+Status: superseded [{"part":null,"by":["docs/golem-pdf/adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md"]}]
 
 ## 文脈
 
