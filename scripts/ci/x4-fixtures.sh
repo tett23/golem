@@ -4,7 +4,7 @@
 #
 #   x4-fixtures.sh [--all] [ROOT]
 #
-# modules/golem-pdf/test/x4-fixtures.tsv has the header 規則 試料 期待 and
+# modules/golem-pdf/test/x4-fixtures.tsv has the header 規則 fixture 期待 and
 # rows of a rule, a fixture of the golem-pdf test X4FixturesSpec and the
 # state 適合, 違反 or 非該当 the checker gives the rule on it; the test
 # checks the states. This script checks the other direction:
@@ -49,7 +49,7 @@ awk -F '\t' -v all="$ALL" -v rules="$RULES" '
     bad = 0
   }
   NR == 1 {
-    if ($0 != "規則\t試料\t期待") { print "x4-fixtures: the header of the table is not 規則 試料 期待" > "/dev/stderr"; bad = 1 }
+    if ($0 != "規則\tfixture\t期待") { print "x4-fixtures: the header of the table is not 規則 fixture 期待" > "/dev/stderr"; bad = 1 }
     next
   }
   {

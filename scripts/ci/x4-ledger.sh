@@ -18,7 +18,7 @@
 #   - 種類 is ファイルの規則, 勧告, ファイル外の要件, 書き手の義務 or 読み手の義務;
 #   - 字句の規則 is はい or いいえ; 実装の規則名 is not empty; 根拠 is not -;
 #   - 状態 is 確定, 判定不能:<reason> with the reason 実行が要る, 鍵が要る,
-#     資源の上限を超えた or 読めない, 対象外, or 参照;
+#     リソースの上限を超えた or 読めない, 対象外, or 参照;
 #   - 対象外 is the state of the three kinds outside the file
 #     (ファイル外の要件, 書き手の義務, 読み手の義務) and only of them;
 #   - a row that is 確定 or 判定不能 has 適用の条件, 合格の条件 and 失敗の例;
@@ -68,7 +68,7 @@ LC_ALL=C awk -F '\t' -v work="$WORK" '
     header = "識別子\t根拠\t種類\t字句の規則\t適用の条件\t合格の条件\t失敗の例\t実装の規則名\t状態\t正の行\t備考"
     kinds["ファイルの規則"] = 1; kinds["勧告"] = 1
     outside["ファイル外の要件"] = 1; outside["書き手の義務"] = 1; outside["読み手の義務"] = 1
-    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["資源の上限を超えた"] = 1; reasons["読めない"] = 1
+    reasons["実行が要る"] = 1; reasons["鍵が要る"] = 1; reasons["リソースの上限を超えた"] = 1; reasons["読めない"] = 1
     bad = 0
   }
   function fail(msg) { printf "x4-ledger: %s:%d: %s\n", file, FNR, msg > "/dev/stderr"; bad = 1 }

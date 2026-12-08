@@ -31,6 +31,6 @@ S800-10	T.800 Annex D §D.7	ファイルの規則	はい	vertically causal codin
 S800-11	T.800 Annex F §F.3.1	ファイルの規則	はい	逆 DWT の入力	COD/COC の分解段数に対応する LL・HL・LH・HH の subband を順に統合し tile component を再構成する	分解段数を一段少なくして復元する	未実装	確定	-	Kind=decoder
 S800-12	T.800 Annex F §F.3.8.1	ファイルの規則	はい	可逆 5/3 フィルタ	整数の丸めを含む逆 lifting の式 F-5 と F-6 を順序どおり適用する	除算結果を床関数以外で丸める	未実装	確定	-	Kind=decoder
 S800-13	T.800 Annex F §F.3.8.2	ファイルの規則	はい	非可逆 9/7 フィルタ	式 F-7 の逆 scaling と4段の lifting を指定順序で適用する	4段の更新を逆順に適用する	未実装	確定	-	Kind=decoder
-S800-14	T.800 Annex G §G.1.2	ファイルの規則	はい	符号なし tile component の逆 DC shift	逆 MCT があればその後、なければ逆 DWT の後に 2^Ssiz を各試料へ加える	符号付き成分にも同じ量を加える	未実装	確定	-	Kind=decoder
+S800-14	T.800 Annex G §G.1.2	ファイルの規則	はい	符号なし tile component の逆 DC shift	逆 MCT があればその後、なければ逆 DWT の後に 2^Ssiz を各 fixture へ加える	符号付き成分にも同じ量を加える	未実装	確定	-	Kind=decoder
 S800-15	T.800 Annex G §G.2.2	ファイルの規則	はい	可逆 MCT を指定	逆 DWT 後に式 G-6～G-8 の逆 RCT を適用して3成分を復元する	ICT の実数行列を RCT に使う	未実装	確定	-	Kind=decoder
 S800-16	T.800 Annex G §G.3.2	ファイルの規則	はい	非可逆 MCT を指定	逆 DWT 後に式 G-12～G-14 の逆 ICT を適用して3成分を復元する	可逆 RCT の整数式を ICT に使う	未実装	確定	-	Kind=decoder

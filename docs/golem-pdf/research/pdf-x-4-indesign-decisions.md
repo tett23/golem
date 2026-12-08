@@ -187,7 +187,7 @@ ExtGState は TR を持たない。
 
 透明の合成の色空間を RGB にした文書では、InDesign はページの Group を `/CS/DeviceRGB` にし（3f-rgb-blend.pdf の obj 10）、Form XObject の Group を `/CS [/ICCBased 6 0 R]`（N 3）にする（obj 12、14）。
 この PDF も PDF/X-4 の宣言を保つ。
-ページの資源は DefaultRGB を持たない。
+ページのリソースは DefaultRGB を持たない。
 
 ### E-14 XMP の形
 
@@ -229,7 +229,7 @@ Unicode の Title は、BOM の付いた UTF-16BE で、U+001B の言語の印�
 
 ページの辞書（probe1-mixed.pdf の obj 12）は PieceInfo を持ち、ページの LastModified を持たない。
 PieceInfo の中のデータの辞書は LastModified を持つが、その値は BOM の付いた UTF-16BE の文字列 `D:20261208000130Z` である。
-画像の XObject（obj 10）は `/Name/X` を持ち、資源の辞書は ProcSet を持つ。
+画像の XObject（obj 10）は `/Name/X` を持ち、リソースの辞書は ProcSet を持つ。
 
 ### E-18 InDesign が選ばせないもの
 
@@ -501,7 +501,7 @@ InDesign 2027 の PDF/X の規格の選択肢は、PDF/X-1a:2001、PDF/X-3:2002�
 - 実験: InDesign は描画モード 3 を使わない。
   実験のすべての PDF の内容ストリームで、Tr の値は 0 だけだった。
 - 決定: 字義どおりに、モード 3 だけで使うグリフもプログラムにあることを求める。
-  すべての出現に求めるので、フォント辞書ごとか資源名ごとかの数え方は結論に影響しない。
+  すべての出現に求めるので、フォント辞書ごとかリソース名ごとかの数え方は結論に影響しない。
 - 推奨との差: 推奨なし。
 
 ### D-036 定義済みの CMap を名前で使うこと
@@ -817,7 +817,7 @@ InDesign 2027 の PDF/X の規格の選択肢は、PDF/X-1a:2001、PDF/X-3:2002�
 1. 名前の長さ（6.25 と表 C.1）。
    3d-spot-names.pdf の obj 9 の Separation の名前は、展開の後でも 200 バイト（/ を含めて 201 バイト）で、127 バイトの限界を超える。
 2. ページグループの色空間（6.20 と 6.4.3.2）。
-   3f-rgb-blend.pdf の obj 10 のページの Group は、CMYK の出力インテントのもとで `/CS/DeviceRGB` で、ページの資源は DefaultRGB を持たない。
+   3f-rgb-blend.pdf の obj 10 のページの Group は、CMYK の出力インテントのもとで `/CS/DeviceRGB` で、ページのリソースは DefaultRGB を持たない。
    研究の索引（`pdf-x-4-clause-rule-index.tsv` の 6.20 の 3 の行）は、この形を失敗の例に挙げている。
    D-032 の決定は、この出力を通すために 6.4.3.2 をグループに当てないことにした。
 3. 登録簿の名前（6.4.2.1）。

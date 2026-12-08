@@ -38,9 +38,9 @@ main = do
 `== ファイル名 (件数)` の行の件数が 0 なら、検査器は何も出していない。
 コマンドはどの項目も `./run pdf/<名前>.pdf` である。
 
-試料の PDF は、`$TMPDIR/x4repro/gen.py` という使い捨てのスクリプトで手で組み立てた。
+fixture の PDF は、`$TMPDIR/x4repro/gen.py` という使い捨てのスクリプトで手で組み立てた。
 このスクリプトはコミットしない。
-すべての試料は、同じ土台から一か所だけを変えて作った。
+すべての fixture は、同じ土台から一か所だけを変えて作った。
 土台は PDF 1.6 の一ページで、MediaBox `[0 0 200 200]`、TrimBox `[10 10 190 190]`、BleedBox `[5 5 195 195]` を持つ。
 出力インテントは `/S /GTS_PDFX /OutputConditionIdentifier (JC200103) /Info (Japan Color 2001 Coated)` で、出力プロファイルは 132 バイトの ICC ヘッダーとタグ数 0 だけのもの（版 4.2、`prtr`、`CMYK`、PCS `Lab `）である。
 XMP は Golem の `xmpPacket` と同じ項目を持ち、`rdf:about=""` の `rdf:Description` 一つに入れた。
@@ -71,14 +71,14 @@ XMP Specification（2005 年 6 月版）の rdf:about の節は、値は空が�
 ICC のヘッダーはデータ色空間を `Lab ` とし、`N` は 3 とした。
 装置クラスを変えて三つ作り、対照としてデータ色空間だけを `RGB ` に変えたものも作った。
 
-| 試料 | 装置クラス | データ色空間 | 件数 |
+| fixture | 装置クラス | データ色空間 | 件数 |
 | --- | --- | --- | --- |
 | `4-10b-iccbased-lab-scnr.pdf` | `scnr` | `Lab ` | 1 |
 | `4-10c-iccbased-lab-spac.pdf` | `spac` | `Lab ` | 1 |
 | `4-10-iccbased-lab.pdf` | `abst` | `Lab ` | 1 |
 | `4-10d-control-iccbased-rgb-spac.pdf` | `spac` | `RGB ` | 0 |
 
-Lab の三つの試料には、どれも次の一行が出た。
+Lab の三つの fixture には、どれも次の一行が出た。
 
 ```text
 6.4.3.3	print-icc-profile	violation	obj 7	page 1	印刷用の ICC プロファイル	ICC プロファイルのヘッダー又はタグ表が不正です
@@ -94,7 +94,7 @@ PDF Reference 1.6 の表 4.18 は、ICCBased のプロファイルのデータ�
 装置クラスが `abst` で、データ色空間が `RGB ` の `4-10e-iccbased-rgb-abst.pdf` には、検査器は何も出さなかった（`(0)`）。
 `abst` は表 4.18 に無いので、これは見逃しである。
 検査器は描画に使う ICC の装置クラスを調べていない（`Golem/Pdf/X4/Color.hs` の 140 行は出力プロファイルのときだけ `prtr` を求める）。
-`4-10-iccbased-lab.pdf` の `abst` の Lab は、正しい検査器でも違反になる試料で、Lab の誤検出の根拠には使わない。
+`4-10-iccbased-lab.pdf` の `abst` の Lab は、正しい検査器でも違反になる fixture で、Lab の誤検出の根拠には使わない。
 
 ### 4-11 ソフトマスクの DeviceGray
 
@@ -167,10 +167,10 @@ XMP Specification（2005 年 6 月版）の「Validation」の節は DTD での�
 
 ### 4-1 条項ごとの見逃し
 
-次の表の試料は、どれも土台から一か所を変えて、各条項に反するようにしたものである。
+次の表の fixture は、どれも土台から一か所を変えて、各条項に反するようにしたものである。
 表の「件数」は検査器が出した行の数である。
 
-| 試料 | 変えたところ | 反する規則 | 件数 |
+| fixture | 変えたところ | 反する規則 | 件数 |
 | --- | --- | --- | --- |
 | `4-1-6.21-printarea-trimbox.pdf` | カタログに `/ViewerPreferences << /PrintArea /TrimBox /ViewArea /ArtBox >>` | 6.21（X4-VIEW-01、X4-VIEW-03） | 0 |
 | `4-1-6.24-oc-config-without-name.pdf` | カタログに `/OCProperties << /OCGs [g] /D << /Order [] >> >>`、D に Name が無い | 6.24（PDF16-OCG-06） | 0 |
@@ -181,24 +181,24 @@ XMP Specification（2005 年 6 月版）の「Validation」の節は DTD での�
 | `4-1-6.1.2-preseparated-pages.pdf` | 二ページにし、各ページに `/SeparationInfo << /Pages [p1 p2] /DeviceColorant /Cyan >>`（二ページ目は Magenta）を置く | 6.1.2（PDF16-SEP-01） | 0 |
 | `4-1-6.9-trapnet-trapped-false-fontfauxing.pdf` | ページに `/Subtype /TrapNet` の注釈を置き、`/FontFauxing` に一つのフォント辞書を入れる。XMP の Trapped は False のまま | 6.9（X4-TRAPPED-02、X4-TRAPPED-03） | 0 |
 
-この八つの試料には、検査器は一行も出さなかった。
+この八つの fixture には、検査器は一行も出さなかった。
 判定は、8 件とも再現した。
 6.16 の X4-ALTERNATES-01 は台帳で external（ファイルの外の情報が要る規則）なので、正しい振る舞いは違反ではなく未検査の報告である。
 ほかの七つは台帳で file の規則なので、正しい振る舞いはファイルだけで違反を出すことである。
-6.1.2 の試料の対応の記録はファイルに無いので、PDF16-SEP-06 に従って未検査を出す読み方もありうる。
+6.1.2 の fixture の対応の記録はファイルに無いので、PDF16-SEP-06 に従って未検査を出す読み方もありうる。
 
-フォントの 6.5.3 と 6.5.4 は、埋め込みの TrueType を実際に持つ試料で確かめた。
+フォントの 6.5.3 と 6.5.4 は、埋め込みの TrueType を実際に持つ fixture で確かめた。
 フォントプログラムは `/System/Library/Fonts/Supplemental/Arial.ttf`（773236 バイト）を `FontFile2` にそのまま入れ、単純フォント `/Subtype /TrueType` の `A` 一字を描いた。
 Arial の `A` の送り幅は 1366/2048 em で、千分率では 667 である。
 
-| 試料 | Flags | Encoding | Widths | 反する規則 | 件数 |
+| fixture | Flags | Encoding | Widths | 反する規則 | 件数 |
 | --- | --- | --- | --- | --- | --- |
 | `4-1-6.5.3-width-mismatch.pdf` | 32（非シンボリック） | `/WinAnsiEncoding` | `[1000]` | 6.5.3（PDF16-FONT-15） | 1 |
 | `4-1-6.5.3c-control-width-667.pdf` | 32 | `/WinAnsiEncoding` | `[667]` | なし（対照） | 1 |
 | `4-1-6.5.4-nonsymbolic-tt-standardencoding.pdf` | 32 | `/StandardEncoding` | `[667]` | 6.5.4（PDF16-FONT-16） | 1 |
 | `4-1-6.5.4-symbolic-tt-winansi.pdf` | 4（シンボリック） | `/WinAnsiEncoding` | `[667]` | 6.5.4（PDF16-FONT-19） | 1 |
 
-四つの試料には、どれも同じ次の一行だけが出た。
+四つの fixture には、どれも同じ次の一行だけが出た。
 
 ```text
 6.5.2	glyph-resolution	unchecked	obj 9	page 1	欠落グリフ	単純フォントのグリフ名を検査できません
@@ -262,7 +262,7 @@ ISO 15930-7 は ICC の参照を 4.2 までとするので、検査器が版 4.3
 実際の Golem の PDF は、`scripts/ci/conformance-pdfs.sh` の写しで作った。
 写しは `$TMPDIR` で `mktemp -d` が拒まれたので、`HERE` を作業ツリーの `scripts/ci` に、`WORK` を `$TMPDIR/x4repro/work` に固定し、`trap` を外したものである。
 コマンドは作業ツリーで `GOLEM=$(cabal list-bin exe:golem) sh $TMPDIR/x4repro/conformance-pdfs.sh $TMPDIR/x4repro/golem` である。
-このスクリプトは CI の試料と同じく、出力インテントに `scripts/ci/testdata/conformance/golem-test-cmyk.icc` を使い、PDF/A-2a と PDF/UA-1 も宣言する。
+このスクリプトは CI の fixture と同じく、出力インテントに `scripts/ci/testdata/conformance/golem-test-cmyk.icc` を使い、PDF/A-2a と PDF/UA-1 も宣言する。
 できた六本（`kanikosen`、`tempest`、`figures`、`conformance-horizontal`、`conformance-vertical`、`languages`）を、`./run golem/*.pdf` と、ストリームを展開して表を数える使い捨てのスクリプトで調べた。
 
 ### 4-13 埋め込んだ TrueType のテーブル
@@ -321,7 +321,7 @@ Golem が落としたのではなく、元に無いものである。
 ```
 
 obj 37 は 364 バイトの版 4.3 の `mntr`、`GRAY` のプロファイルである。
-これは試料の画像 `examples/driver/figures/images/gray-icc.png` の iCCP チャンクの `Gray 2.2`（364 バイト、版 `04300000`）で、Golem のものではない。
+これは fixture の画像 `examples/driver/figures/images/gray-icc.png` の iCCP チャンクの `Gray 2.2`（364 バイト、版 `04300000`）で、Golem のものではない。
 判定は再現した。
 Golem 自身の sRGB の版 4.3 が、Golem の検査器に 6.4.3.3 の違反とされる。
 加えて、利用者の画像が持ち込む版 4.3 の ICC も、そのまま違反になる。

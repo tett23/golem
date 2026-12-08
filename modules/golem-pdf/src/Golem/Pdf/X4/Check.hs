@@ -97,7 +97,7 @@ reasonText :: Reason -> Text
 reasonText = \case
   NeedsExecution -> "実行が要る"
   NeedsKey -> "鍵が要る"
-  OverLimit -> "資源の上限を超えた"
+  OverLimit -> "リソースの上限を超えた"
   Unreadable -> "読めない"
 
 {- | The reasons that an uninspected finding gives when a fixed limit

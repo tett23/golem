@@ -1,4 +1,4 @@
-規則	試料	期待
+規則	fixture	期待
 X4-READ-01	minimal	適合
 X4-READ-01	broken-xref	違反
 X4-ENCRYPT-01	minimal	適合

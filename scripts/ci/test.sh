@@ -7393,7 +7393,7 @@ expect "golem-pdf ADR 0017 A1: the ledger of the repository is closed" 0
 x4f_fresh() {
   x4l_fresh
   mkdir -p "$XL/modules/golem-pdf/test"
-  printf '規則\t試料\t期待\nX4-A-01\tminimal\t適合\nX4-A-01\tbroken\t違反\nX4-U-01\tminimal\t適合\nX4-U-01\tbroken\t違反\n' >"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+  printf '規則\tfixture\t期待\nX4-A-01\tminimal\t適合\nX4-A-01\tbroken\t違反\nX4-U-01\tminimal\t適合\nX4-U-01\tbroken\t違反\n' >"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 }
 x4f_fresh
 run sh "$HERE/x4-fixtures.sh" "$XL"
