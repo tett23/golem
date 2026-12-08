@@ -69,6 +69,7 @@ test-suite golem-pdf-test
                     StructureReader
                     UuidSpec
                     X4ConformanceSpec
+                    X4OutputSpec
   -- GHC.Stats measures what reading a hostile image allocates (docs/adr ADR 0035)
   ghc-options:      -rtsopts -with-rtsopts=-T
   build-depends:

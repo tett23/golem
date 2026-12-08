@@ -1,6 +1,6 @@
 # ADR 0018: Golem の PDF/X-4 の出力を、ISO 15930-7 の検査に通す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0161: Emet の関数の要求と driver のハンドラ
 
-Status: superseded [{"part":"要求の一覧","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"},{"part":"実装しないこと","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"}]
+Status: superseded [{"part":"要求の一覧","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"},{"part":"実装しないこと","by":["docs/adr/0570-use-typed-driver-effects-for-emet-commands.md"],"kind":"supplement"},{"part":"要求の一覧","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"`manifest.toml` での許可","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"}]
 
 ## 文脈
 

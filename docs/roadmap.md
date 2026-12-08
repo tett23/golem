@@ -52,6 +52,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### diagnostics とビルドの結果
 
+- **フィルタ、Emet、マニフェストの diagnostic の位置（未実装）**：フィルタ、Emet の実行の上限、マニフェストの値の誤りの diagnostic を、ファイルの先頭ではなく原因を書いた位置に出す。地の文の出どころの表、Emet の `Span`、`spanOf`、`at`、プラグインの ABI の版 10 を足す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+- **見本の糖衣構文のフィルタの直し（未実装）**：数のフィルタの表記名と範囲の誤りを `Inline.call` で `number-text` に任せ、`code` のほかの文字スタイルの中も書き換え、隠れた欄を `inherit` で受け継ぎ、警告を糖衣構文を書いた位置に出す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。この項目は、フィルタの diagnostic の位置の項目の後に扱う。
 - **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 
 ### フォント、PDF、EPUB の出力

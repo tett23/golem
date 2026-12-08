@@ -55,12 +55,11 @@ completedPdfs =
           (code, out, err) <- readProcessWithExitCode tool ["--check", path] ""
           assertEqual (path <> "\n" <> out <> err) ExitSuccess code
         findings <- verifyPdf <$> BS.readFile path
-        -- One unregistered test CMYK output condition per book. The figures
-        -- also use one gray and one RGB profile marked ICC v4.3.
+        -- Golem's own output has no violation (golem-pdf ADR 0018). The
+        -- figures embed the gray profile of images/gray-icc.png as it is,
+        -- and it is marked ICC v4.3.
         let skipped = filter x4Unchecked findings
             violations = nub [(x4Object p, (x4Clause p, x4Rule p)) | p <- findings, not (x4Unchecked p)]
-            expected =
-              [("6.4.2.1", "output-condition-info")]
-                <> [rule | file == "figures.pdf", rule <- replicate 2 ("6.4.3.3", "print-icc-profile")]
+            expected = [("6.4.3.3", "print-icc-profile") | file == "figures.pdf"]
         assertEqual (path <> ": unchecked rules") [] skipped
         assertEqual (path <> ": " <> show findings) expected (map snd violations)

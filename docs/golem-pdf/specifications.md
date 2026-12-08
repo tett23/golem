@@ -3,13 +3,36 @@
 golem-pdf は、Golem の PDF を書き、図版を PDF に置くモジュールである。
 この文書には、[仕様書](../specifications.md) より細かい、実装の値と数え方を書く。
 
+## PDF/X-4 の出力
+
+印刷用 PDF の出力インテントは、印刷条件の識別子（`PdfX` の `pxCondition`）から、印刷条件を名づける項目を決める（[golem-pdf ADR 0018](adr/0018-make-golem-pdf-x-4-output-pass-its-own-checks.md)）。
+`Golem.Pdf.Writer` の `outputConditionEntries` は、ICC の登録簿にあると扱う印刷条件を、コードの一覧に持つ。
+その一覧は `JC200103`（名前は `Japan Color 2001 Coated`）だけであり、検査器の一覧（`knownRegistered`）とは別に持つ。
+
+| 印刷条件 | `RegistryName` | `OutputCondition` | `Info` |
+| --- | --- | --- | --- |
+| 一覧にある | `http://www.color.org` | 一覧の名前 | 書かない |
+| 一覧に無い | 書かない | 印刷条件の識別子 | 印刷条件の識別子 |
+
+`OutputConditionIdentifier`、`OutputCondition`、`Info` は `pdfTextString` で書く。
+印字できる ASCII の文字（`' '` から `'~'`）だけならリテラル文字列、それ以外は BOM を付けた UTF-16BE の 16 進文字列である。
+PDF/A を重ねた出力では、`GTS_PDFX` と `GTS_PDFA1` の二つの出力インテントに、同じ項目を書く。
+
+内蔵の sRGB のプロファイル（`Golem.Pdf.Srgb` の `srgbProfile`）は、ヘッダーの版のバイト列を `0x04 0x20 0x00 0x00`（v4.2）とする。
+タグは v4.2 にある型だけで書き、プロファイルの ID は計算せずに 0 とする。
+
+`FontFile2` のストリームの辞書には、どのフォントでも `Length1` に、圧縮する前のフォントのプログラムのバイト数を書く。
+`FontFile3` のストリームには `Length1` を書かない。
+
 ## PDF/X-4 の検査
 
 出力インテントのある印刷用 PDF を、ISO 15930-7:2010 に照らして検査する（[golem-pdf ADR 0016](adr/0016-check-generated-pdf-x-4-against-iso-15930-7.md)）。
 `Golem.Pdf.X4.verify` は書き出す前の `PdfObjects` を読み、`verifyPdf` は書き出したバイト列を PDF 図版の読み手で読み直して同じ規則を適用する。
 読み直しには図版の取り込みで使う正規化より前のオブジェクトとストリームを渡す。
 CI は横組み、縦組み、図版などの印刷用試料を qpdf と `verifyPdf` で検査する。
-試料に残る非標準の印刷条件の `Info` の欠落と、図版試料に残る v4.3 の ICC プロファイルは、検出の回帰テストに使う。
+Golem が書く出力インテントと、内蔵の sRGB のプロファイルは、`output-condition-info` と `print-icc-profile` の違反にならない（「PDF/X-4 の出力」の節）。
+そのため、この二つの検出の回帰テストは、`RegistryName` と `Info` を除いた出力インテントと、版を v4.3 にした sRGB のプロファイルを、テストの中で組み立てて検査する。
+図版の試料の `images/gray-icc.png` が持つ v4.3 のグレーのプロファイルは、利用者が渡したプロファイルとして版を変えずに埋め込まれ、CI の試料に `print-icc-profile` の違反として残る。
 
 検査結果には条項番号、規則の識別子、理由と、分かる範囲で PDF のオブジェクト番号とページ番号を持たせる。
 検査結果は違反か未検査かを示す。

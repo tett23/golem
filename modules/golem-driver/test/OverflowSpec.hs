@@ -156,7 +156,9 @@ hex = T.pack . concatMap (\w -> [digits !! fromIntegral (w `div` 16), digits !! 
 {- | The SHA-256 of 'normalised' of the PDF of the overfull book. The book
 of Japanese code of docs/adr ADR 0210 breaks since golem-layout ADR 0034;
 this is the digest of the book of a long identifier from the build before
-golem-layout ADR 0034, which the build after it gives too.
+golem-layout ADR 0034, which the build after it gives too. golem-pdf ADR
+0018 added Length1 to the stream of the TrueType font, and nothing else:
+without that entry and the 12 bytes it moves, the bytes are those of before.
 -}
 overfullPdfDigest :: T.Text
-overfullPdfDigest = "3a869f3af3cba2e9f7af3b503b98adee74c8796ad7a729fd1f16267d689ea480"
+overfullPdfDigest = "0c099c06913200babb948ef5624c5ed287191464896686d534e97652d92c710f"
