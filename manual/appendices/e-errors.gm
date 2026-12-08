@@ -1400,7 +1400,7 @@ PDF を組むときに出るエラーです。
   局所の定義が要るときは、関数を宣言してから、その関数を呼ぶ式を入力してください。
 = [strong: E02100 [code: 未定義の名前 … です]]、[strong: [code: 取り込めるモジュール … はありません]]
   定義していない名前、型、組み込みのモジュールを使っています。
-  [code: import] の後に、[code: Golem.Inline]、[code: Golem.Block]、[code: Golem.Layout]、[code: Golem.File] のどれでもないモジュールの名前を書いたときも、このエラーです。
+  [code: import] の後に、[code: Golem.Inline]、[code: Golem.Block]、[code: Golem.Layout]、[code: Golem.Pdf]、[code: Golem.File]、[code: Golem.Setting] のどれでもないモジュールの名前を書いたときも、このエラーです。
   綴りを確かめてください。
 = [strong: E02101 [code: 型が合いません: … を求める位置に … があります]] など
   式の型が、その位置で求める型と合いません。

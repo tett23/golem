@@ -604,7 +604,8 @@ rewriteBlock :: Block.Block -> Block.Block
 rewriteBlock b = case b of {
   Block.Paragraph style xs ->
     List.any marked xs
-      ? Block.inherit b (Block.Paragraph style (List.map rewriteInline xs))
+      ? Block.inherit b (Block.Paragraph style
+          (List.map rewriteInline xs))
       : b
   _ -> b
 }
