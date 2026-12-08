@@ -2861,6 +2861,7 @@ expect "determinism: a build that exits with 1" 0
 if grep -qx 'exit 1  diagnostics' "$WORK/out"; then ok; else ng "determinism: the exit code of diagnostics"; fi
 if grep -qx 'exit 0  sample' "$WORK/out"; then ok; else ng "determinism: the exit code of sample"; fi
 if grep -qx 'exit 0  functions' "$WORK/out"; then ok; else ng "determinism: the fixture of the functions of .emet (docs/adr/0162)"; fi
+if grep -qx 'exit 0  sample-markdown' "$WORK/out" && grep -qx 'exit 0  complex-horizontal-markdown' "$WORK/out"; then ok; else ng "determinism: the Markdown of sample and complex-horizontal in builds of their own (root ADR 0606)"; fi
 for book in complex-vertical complex-horizontal; do
   if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book (docs/adr/0175)"; fi
   if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in (docs/adr/0175)"; fi

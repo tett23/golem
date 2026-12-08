@@ -20,6 +20,7 @@ import IndexColumnsSpec (indexColumnsTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
+import MarkdownTargetSpec (markdownTargetTests)
 import OutputGoldenSpec
 import ReferencesSpec
 import RubyAdjacentSpec (rubyAdjacentTests)
@@ -55,6 +56,7 @@ tests skips =
         tocStylesTests,
         emetSamplesTests,
         manualEmetTests,
+        markdownTargetTests,
         testGroup "the separator after a number (golem-html ADR 0002)" numberSeparatorTests,
         testGroup "the default bullet by the output (golem-driver ADR 0044)" bulletTests,
         versionTests,

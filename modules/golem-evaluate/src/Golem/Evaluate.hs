@@ -851,7 +851,7 @@ drawingManifest chapters =
   Manifest
     { manifestMetadata = Metadata "" "" Nothing "ja" (fromGregorian 1970 1 1) Nothing Nothing [] Nothing [] [],
       manifestChapters = chapters,
-      manifestTargets = Targets Nothing Nothing False [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric,
+      manifestTargets = Targets Nothing Nothing False [] False Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric,
       manifestCheckFontLicenses = False,
       manifestPlugins = Map.empty,
       manifestFilters = [],

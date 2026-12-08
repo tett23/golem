@@ -83,6 +83,11 @@ for book in complex-vertical complex-horizontal; do
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done
+# the Markdown (root ADR 0606), in builds of their own so that the lines
+# of the builds above do not change
+build sample-markdown "$ROOT/examples/driver/sample" --target markdown
+rm -rf "$ROOT/examples/driver/sample/build"
+build complex-horizontal-markdown "$WORK/complex-horizontal" --target markdown
 # the input that gives diagnostics and ends in an error (docs/adr/0029,
 # docs/adr/0071)
 cp -R "$ROOT/scripts/env-determinism/diagnostics" "$WORK/diagnostics"
