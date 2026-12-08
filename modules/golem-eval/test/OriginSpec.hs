@@ -10,6 +10,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (EvalContext (..))
+import Golem.Eval.File.Inline (mergeText)
 import Golem.Eval.RegexStyle (applyInitialStyles, applyRegexStyles)
 import Golem.Project.Style.Types (ParaStyleDef (..), Style (..), defaultStyle, noParaDef)
 import Golem.Regex (compile)
@@ -84,10 +85,11 @@ tests =
         let a = verbatimOrigins (mkSpan (FileId 1) 0 2) "ab"
             b = tokenOrigins (mkSpan (FileId 1) 2 4)
             c = mkSpan (FileId 1) 4 9
-            ab = joinOrigins (a, "ab") (b, "#") (mkSpan (FileId 1) 0 4)
-            abc = joinOrigins (ab, "ab#") (c, "zz") (mkSpan (FileId 1) 0 9)
-        charSpans ab "ab#" @?= charSpans a "ab" <> charSpans b "#"
-        charSpans abc "ab#zz" @?= charSpans ab "ab#" <> charSpans c "zz",
+        case mergeText [Text a "ab", Text b "#", Text c "zz"] of
+          [Text abc t] -> do
+            t @?= "ab#zz"
+            charSpans abc t @?= charSpans a "ab" <> charSpans b "#" <> charSpans c "zz"
+          other -> assertFailure (show other),
       testCase "root ADR 0609 I5: the texts a regex style splits keep the origins of their characters" $ do
         let src = "a12\\#3b\n"
             r = Map.fromList [("body", [(either (error . show) id (compile "[0-9#]+"), "n")])]

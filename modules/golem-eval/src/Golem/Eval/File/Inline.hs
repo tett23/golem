@@ -21,6 +21,7 @@ module Golem.Eval.File.Inline
     blankEnd,
     noteRefs,
     evalInlines,
+    mergeText,
     builtinInlineKeywordSignature,
     builtinKeywordDiagnostics,
     knownBuiltinArguments,
@@ -421,11 +422,29 @@ noteRefs e = do
 evalInlines :: EvalContext -> Bool -> [A.Located A.Inline] -> M [Inline]
 evalInlines ctx inHeading is = mergeText . concat <$> mapM (evalInline ctx inHeading) (A.plainEscapes is)
 
+{- | Each run of neighbouring texts joined into one at once (root ADR 0617):
+the texts in a row, the range from the start of the first to the end of
+the last, and the tables of the texts in a row (root ADR 0609). The range
+is checked as 'mkSpan' checks the start of the first with the end of each
+other text in turn, and the error is that of the first one that fails.
+-}
 mergeText :: [Inline] -> [Inline]
--- the table of the origins of the text joined is those of the two in a row (root ADR 0609)
-mergeText (Text a x : Text b y : rest) = mergeText (Text (joinOrigins (a, x) (b, y) (mkSpan (spanFile a) (spanStart a) (spanEnd b))) (x <> y) : rest)
-mergeText (x : rest) = x : mergeText rest
-mergeText [] = []
+mergeText = \case
+  Text a x : rest@(Text _ _ : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | Text b y <- run]
+        start = spanStart a
+        end = case [e | e <- map (spanEnd . fst) (drop 1 pieces), start < 0 || e < start] of
+          bad : _ -> bad
+          [] -> spanEnd (fst (last pieces))
+        sp = withOrigins (concatMap (uncurry textSegments) pieces) (mkSpan (spanFile a) start end)
+     in sp `seq` Text sp (T.concat (map snd pieces)) : mergeText after
+  x : rest -> x : mergeText rest
+  [] -> []
+  where
+    isText = \case
+      Text _ _ -> True
+      _ -> False
 
 -- | Whether an expression needs document structure (refers to doc).
 usesDoc :: A.Located A.Expr -> Bool
@@ -814,7 +833,8 @@ builtinWith ctx inHeading sp b args slots = do
       | [_ : _] <- slots,
         all (\(A.Located _ a) -> case a of A.Keyword {} -> True; _ -> False) args,
         Just width <- maybe (Just (AkiZw 4)) (either (const Nothing) Just . distributeAmount . argText . A.locValue) (keywordAt "width" args),
-        akiAmountInInt64 width -> pure [HideInline sp width]
+        akiAmountInInt64 width ->
+          pure [HideInline sp width]
       | otherwise -> err "G02346" sp "hide には空でないスロットと、必要に応じて正の width を書きます" >> pure []
   where
     namedStyle withKnownName constructor code message = case [A.Located at value | A.Located at (A.Positional value) <- args] of
@@ -1076,7 +1096,7 @@ fontControl ctx command sp args slots getValue = do
       Nothing -> Right (Just Nothing)
       Just arg -> fmap Just <$> argument arg "代替文字は空でない文字列で書きます" nonEmpty
     fallbackRole (Just target, arg) =
-      fmap (target, A.locSpan arg,) <$> argument arg "フォントの役割名が空です" nonEmpty
+      fmap (target,A.locSpan arg,) <$> argument arg "フォントの役割名が空です" nonEmpty
     fallbackRole _ = Left (bad sp "出力先をキーワードで指定します")
     required k message parse = case key k of
       Just arg -> fmap (A.locSpan arg,) <$> argument arg message parse

@@ -162,14 +162,24 @@ plainEscapes = joinText . map plain
       Located sp (Escaped c) -> Located (tokenOrigins sp) (Text (T.singleton c))
       other -> other
 
-{- | Neighbouring 'Text' joined into one, whose span covers both; 'Escaped' is not
-joined (golem-parser ADR 0010).
+{- | Each run of neighbouring 'Text' joined into one at once, whose span
+covers the run, with the tables of the texts, each taken as written
+('verbatimOrigins'), in a row (root ADR 0617); 'Escaped' is not joined
+(golem-parser ADR 0010).
 -}
 joinText :: [Located Inline] -> [Located Inline]
-joinText (Located a (Text x) : Located b (Text y) : rest) =
-  joinText (Located (joinTexts (a, x) (b, y)) (Text (x <> y)) : rest)
-joinText (x : rest) = x : joinText rest
-joinText [] = []
+joinText = \case
+  Located a (Text x) : rest@(Located _ (Text _) : _) ->
+    let (run, after) = span isText rest
+        pieces = (a, x) : [(b, y) | Located b (Text y) <- run]
+        sp = withOrigins (concatMap (\(s, t) -> textSegments (verbatimOrigins s t) t) pieces) (SrcSpan (spanFile a) (spanStart a) (spanEnd (fst (last pieces))))
+     in Located sp (Text (T.concat (map snd pieces))) : joinText after
+  x : rest -> x : joinText rest
+  [] -> []
+  where
+    isText = \case
+      Located _ (Text _) -> True
+      _ -> False
 
 {- | The escaped characters that match made text, everywhere in a file:
 in every block, slot and argument (golem-parser ADR 0010). The formatter
