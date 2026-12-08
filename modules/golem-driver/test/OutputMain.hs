@@ -4,6 +4,7 @@ import BibliographyExamplesSpec qualified
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
 import BundledGoldenSpec (bundledGoldenTests)
+import BundledSpec (bundledTests)
 import CaptionParagraphsHtmlSpec (captionParagraphsHtmlTests)
 import ColophonSpec
 import ComplexFixtureSpec (complexFixtureTests)
@@ -56,6 +57,7 @@ tests skips =
         tocStylesTests,
         emetSamplesTests,
         bundledGoldenTests,
+        bundledTests,
         manualEmetTests,
         testGroup "the separator after a number (golem-html ADR 0002)" numberSeparatorTests,
         testGroup "the default bullet by the output (golem-driver ADR 0044)" bulletTests,

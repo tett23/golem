@@ -75,16 +75,9 @@ test-suite golem-evaluate-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BundledSpec
   build-depends:
     , base
-    , containers
-    , golem-doc
-    , golem-eval
     , golem-evaluate
-    , golem-parser
-    , golem-project
-    , golem-syntax
     , golem-test-support
     , text
     , tasty          >=1.4 && <1.6
