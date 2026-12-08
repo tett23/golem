@@ -52,6 +52,7 @@ import Golem.Project.Style.Types (Composition (..), Style (..), defaultStyle)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.ShowTree (showTree)
+import MarkdownImport qualified
 import Options.Applicative
 import Options.Applicative.Extra (helperWith)
 import Repl qualified
@@ -79,6 +80,7 @@ data Command
   | Lint Profile Bool Bool Format
   | Fmt Bool [FilePath]
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
+  | ImportMarkdown FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
@@ -248,7 +250,7 @@ commands =
           "プラグインを管理する"
         <> cmd "lint" (Lint <$> profileOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "lint の規則を適用する"
         <> cmd "fmt" (Fmt <$> switch (long "check" <> help "整形が必要なファイルを示すだけにする") <*> many (strArgument (metavar "FILE"))) "原稿を整形する"
-        <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する")) "外部の原稿を取り込む"
+        <> cmd "import" (subparser (commandGroup "コマンド:" <> cmd "aozora" aozoraOptions "青空文庫のテキストを Golem 原稿に変換する" <> cmd "markdown" markdownOptions "Markdown を Golem 原稿に変換する")) "外部の原稿を取り込む"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -295,6 +297,12 @@ aozoraOptions =
     <*> option (choice "原稿の種類" [("verse", Verse), ("prose", Prose)]) (long "mode" <> value Verse <> metavar "verse|prose" <> help "行を保つ韻文か、空行で分ける散文か（既定は verse）")
     <*> strArgument (metavar "INPUT")
     <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿")
+
+markdownOptions :: Parser Command
+markdownOptions =
+  ImportMarkdown
+    <$> strArgument (metavar "INPUT" <> help "Markdown のファイル（- は標準入力）")
+    <*> strOption (long "output" <> metavar "OUTPUT" <> help "新しく書く UTF-8 の原稿（- は標準出力）")
 
 {- | Puts into Japanese the phrases that optparse-applicative 0.19.0.0
 writes itself (golem-cli ADR 0004). The golden tests of golem-cli catch a
@@ -350,6 +358,7 @@ run = \case
     report fmt (BuildResult ds infos [])
   Fmt check files -> formatFiles check files
   ImportAozora encoding mode input output -> AozoraImport.run encoding mode input output
+  ImportMarkdown input output -> MarkdownImport.run putHuman input output
   Lsp -> (\c -> if c == 0 then ExitSuccess else ExitFailure c) <$> runGolemLsp
   Explain code -> explain code
   Kinsoku path -> kinsoku (fromMaybe "." path)
@@ -579,7 +588,8 @@ inspect path mode =
                 Left ds -> finishWith sources' (finish (projectStage <> ds))
                 Right (cst, synDiags)
                   | let safeSources = Map.insert fid (manuscriptInfo fid cst bytes) sources,
-                    hasErrors synDiags -> finishWith safeSources (finish (projectStage <> synDiags))
+                    hasErrors synDiags ->
+                      finishWith safeSources (finish (projectStage <> synDiags))
                   | otherwise -> do
                       let text = TE.decodeUtf8Lenient bytes
                           (ast, _, _) = parseAst fid text

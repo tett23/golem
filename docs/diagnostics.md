@@ -54,6 +54,10 @@ golem をビルドするときにこの文書を埋め込み、節の形を検�
 | 07 | レイアウト（版面、改ページ、傍注、表） | golem-layout-spec、golem-layout、golem-typeset、golem-assemble、golem-driver |
 | 08 | 出力（フォント、出力インテント） | golem-typeset、golem-driver |
 | 09 | プリフライト | golem-preflight |
+| 10 | Markdown の読み込み（`golem import markdown`） | golem-markdown |
+
+Markdown の読み込みのコードは、[root ADR 0607](adr/0607-import-markdown-as-golem-source.md) が決めたとおり、G10001 から G10010 の番号を使う。
+これは、新しいコードに 100 から 999 の番号を割り当てる上の決まりの例外である。
 
 G01031 は既存の番号を保ち、本体の束縛後に評価（golem-eval）で判定する（[root ADR 0473](adr/0473-normalize-paragraph-blocks-before-body-binding.md)）。
 
@@ -18901,3 +18905,260 @@ TOML のキーかテーブルを二度定義した。
 ### 直し方
 
 重複した定義を一つにまとめる。
+
+## G10001
+
+Markdown の入力を UTF-8 として読めません
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` の入力に、UTF-8 として読めないバイトがあった。
+位置は、読めない最初のバイトである。
+このエラーが出た実行では、出力のファイルを書かない。
+
+- メッセージ: `入力を UTF-8 として読めません`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+Shift_JIS など、UTF-8 でない文字コードで保存した Markdown を渡した。
+
+### 直し方
+
+Markdown を UTF-8 で保存し直してから、もう一度変換する。
+
+## G10002
+
+取り消し線を、中身の文字だけにしました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、Markdown の取り消し線（`~~文字~~`）を、中身の文字だけにした。
+Golem には取り消し線が無いためである。
+位置は、取り消し線の始まりの `~` である。
+
+- メッセージ: `取り消し線を、中身の文字だけにしました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+Markdown に取り消し線があった。
+
+### 直し方
+
+取り消した文字を残すかどうかを決め、変換した原稿を直す。
+残さないなら、その文字を消す。
+
+## G10003
+
+段落の中の画像を、代替テキストにしました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、`@figure` にしない画像を、その代替テキストにした。
+`@figure` になるのは、段落にただ一つ置いた画像だけである。
+文の中、見出し、表のセル、リンクの文字の中の画像と、引用と脚注の中の画像は、代替テキストになる。
+位置は、画像の `!` である。
+
+- メッセージ: `段落の中の画像を、代替テキストにしました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+アイコンなどの画像を、文の中に置いていた。
+引用や脚注の中に、画像を置いていた。
+
+### 直し方
+
+図として残すなら、変換した原稿に `@figure` を書く。
+文字のままでよければ、直さなくてよい。
+
+## G10004
+
+HTML を、文字のまま置きました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、Markdown の中の HTML を、エスケープした文字のまま置いた。
+`<ruby>` のルビのほかの HTML は、Golem の要素にしない。
+インラインの HTML はタグごとに、HTML のブロックはブロックごとに出る。
+位置は、タグかブロックの始まりである。
+
+- メッセージ: `HTML を、文字のまま置きました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+Markdown に HTML のタグやコメントを書いていた。
+
+### 直し方
+
+変換した原稿で、タグの文字を消すか、Golem のコマンドに書き換える。
+
+## G10005
+
+引用の中の段落でないブロックを、引用でないブロックにしました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、引用の中の見出し、リスト、コードブロックなどを、引用でないブロックとして置いた。
+引用は、段落ごとに `@style quote` を付けて表すためである。
+位置は、そのブロックの始まりである。
+
+- メッセージ: `引用の中の段落でないブロックを、引用でないブロックにしました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+引用の中に、段落でないブロックを書いていた。
+
+### 直し方
+
+引用として組みたいなら、変換した原稿でそのブロックの書き方を変える。
+
+## G10006
+
+入れ子の引用を、一段の引用にしました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、引用の中の引用を、外の引用と同じ一段の引用にした。
+位置は、内側の引用の始まりである。
+
+- メッセージ: `入れ子の引用を、一段の引用にしました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+`> >` のように、引用を入れ子にしていた。
+
+### 直し方
+
+引用の深さを組みで表したいなら、変換した原稿にスタイルを足す。
+
+## G10007
+
+コードブロックの中の ``` で始まる行の前に、空白を足しました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、コードブロックの中の ```` ``` ```` で始まる行の前に、空白を一つ足した。
+その行のままでは、Golem のコードブロックを閉じてしまうためである。
+足した行ごとに出る。
+位置は、その行の始まりである。
+
+- メッセージ: ``コードブロックの中の ``` で始まる行の前に、空白を足しました``
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+囲みの長いコードブロック（````` ```` ````` で囲んだものなど）の中に、```` ``` ```` で始まる行があった。
+
+### 直し方
+
+空白の足された行でよければ、直さなくてよい。
+空白を除きたいなら、その行の書き方を変える。
+
+## G10008
+
+脚注の定義の中の段落でないブロックを落としました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、脚注の定義の中の見出し、リスト、コードブロックなどを落とした。
+脚注は、段落だけを持つ `@note` にするためである。
+位置は、落としたブロックの始まりである。
+
+- メッセージ: `脚注の定義の中の段落でないブロックを落としました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+脚注の定義の中に、段落でないブロックを書いていた。
+
+### 直し方
+
+落とした中身が要るなら、変換した原稿の `@note` に文で書き足す。
+
+## G10009
+
+どこからも参照されない脚注の定義を落としました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、本文から参照されない脚注の定義を落とした。
+同じラベルの二つめ以降の定義も、参照されない定義として落とす。
+位置は、定義の始まりである。
+
+- メッセージ: `どこからも参照されない脚注の定義を落としました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+参照を消した後に、脚注の定義が残っていた。
+脚注のラベルを書き違えていた。
+
+### 直し方
+
+脚注が要るなら、変換した原稿の本文に `[note fn-<番号>]` を書き、`@note` を足す。
+
+## G10010
+
+同じ脚注の二つめ以降の参照を落としました
+
+- 重大度: 警告
+- 状態: 使用中
+
+### 意味
+
+`golem import markdown` が、同じ脚注への二つめ以降の参照を落とした。
+Golem の脚注は、一つの参照に一つの本文を持つためである。
+位置は、落とした参照の `[` である。
+
+- メッセージ: `同じ脚注の二つめ以降の参照を落としました`
+- 段階とモジュール: Markdown の読み込み（golem-markdown の `Golem.Markdown.Import`）
+- ADR: [root ADR 0607](adr/0607-import-markdown-as-golem-source.md)
+
+### 主な原因
+
+一つの脚注を、本文の何か所からも参照していた。
+
+### 直し方
+
+二つめ以降の箇所にも注が要るなら、変換した原稿に別の `@note` を足す。

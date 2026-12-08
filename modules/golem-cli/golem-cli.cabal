@@ -23,6 +23,7 @@ executable golem
   hs-source-dirs:   app shared
   main-is:          Main.hs
   other-modules:    AozoraImport
+                    MarkdownImport
                     Golem.Cli.BuildCommand
                     Golem.Cli.FontLicense
                     Repl
@@ -54,6 +55,7 @@ executable golem
     , golem-fmt
     , golem-fixtures
     , golem-lsp
+    , golem-markdown
     , golem-project
     , golem-parser
     , golem-plugin
@@ -79,6 +81,7 @@ test-suite golem-cli-test
                     FmtTableSpec
                     HalftoneSpec
                     KinsokuSpec
+                    MarkdownImportSpec
                     LocaleSpec
                     PathAnchorSpec
                     RtsSpec
@@ -103,6 +106,8 @@ test-suite golem-cli-test
     , golem-evaluate
     , golem-eval
     , golem-fmt
+    , golem-markdown
+    , golem-parser
     , golem-pdf
     , golem-project
     , golem-svg

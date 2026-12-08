@@ -177,6 +177,7 @@ golem new mybook
 | `golem fmt [--check] [FILE...]` | 原稿を整形し、表ファイルの先頭に続く BOM をすべて取り除き、改行を直す。通常の実行では対象フォルダーの `.DS_Store` も片付ける |
 | `golem lsp` | 標準入出力で LSP を話す。ワークスペースフォルダーを登録するクライアントには、一つのプロセスで複数のプロジェクトの文書に、文書を含む最も深いプロジェクトから応える（[root ADR 0595](docs/adr/0595-serve-multiple-projects-in-one-lsp-process.md)）。位置の単位は、クライアントが対応していれば UTF-8、そうでなければ UTF-16 を使う。ファイルやフォルダの改名前に参照の編集を返す。登録したワークスペースでは、プロジェクトをまたぐ移動の章登録と参照編集も計画し、エディタの外で移し終えたファイルとフォルダの参照編集も返す。ルビは補完とコードアクションで入力できる |
 | `golem import aozora FILE --output OUTPUT` | 青空文庫のテキストを Golem 原稿に変換する |
+| `golem import markdown INPUT --output OUTPUT` | Markdown を Golem 原稿に変換する。`-` は標準入力と標準出力 |
 | `golem inspect FILE --as cst\|ast\|ir\|cbor` | 構文木と IR を表示する |
 | `golem repl emet` | Emet の式を標準入力から一つずつ読み、値を表示する（[Golem ADR 0348](docs/adr/0348-revise-emet-expression-repl.md)） |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（下に詳しく書く） |
@@ -607,6 +608,11 @@ CI がその PDF を veraPDF で検証する（[docs/adr/0183](docs/adr/0183-tag
 Web やブログで表示する Markdown は `golem build --target markdown` で作り、`build/markdown/` に、原稿のファイルごとに GitHub Flavored Markdown のファイルを書く（[root ADR 0606](docs/adr/0606-markdown-output-target.md)）。
 図版の画像は HTML と同じものを同じ相対パスで写し、ルビ、圏点、言語の指定は Markdown の中の HTML の要素で書く。
 `manifest.toml` に `[targets.markdown]` を書けば、`--target` を省いた `golem build` も Markdown を作る。
+
+反対に、Markdown の原稿は `golem import markdown INPUT --output OUTPUT` で Golem の原稿に変換する（[root ADR 0607](docs/adr/0607-import-markdown-as-golem-source.md)）。
+Markdown は CommonMark 0.31.2 と GFM の表、取り消し線、タスクリスト、拡張の自動リンク、脚注の規則で読む。
+取り消し線、HTML、入れ子の引用のように Golem に無い要素は、文字だけにする、形を変える、落とす、のどれかにし、箇所ごとに G10002 から G10010 の警告を出す。
+`INPUT` と `OUTPUT` に `-` を書けば、標準入力から読み、標準出力に書く。
 
 入稿する PDF は `golem build --target pdf --profile prod` で作る。
 prod の PDF ビルドがエラーで書けなければ、前の `build/pdf/` と `pages.json` を片付ける。dev では前の結果を残す（[ADR 0326](./docs/adr/0326-discard-stale-pdf-after-build-errors.md)）。

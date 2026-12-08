@@ -616,7 +616,7 @@ explainTests =
               unused -> assertFailure ("codes in use but not in the sources (make them retired): " <> unwords (map T.unpack unused)),
           testCase "every code in the catalog is G or E, the two digits of a stage and three digits (docs/adr 0061, docs/adr/0160)" $ do
             let stages = \case
-                  "G" -> ["01", "02", "03", "04", "05", "06", "07", "08", "09"]
+                  "G" -> ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"]
                   "E" -> ["01", "02", "03", "04", "05", "06", "07"]
                   _ -> []
                 malformed c = T.length c /= 6 || T.take 2 (T.drop 1 c) `notElem` stages (T.take 1 c)
