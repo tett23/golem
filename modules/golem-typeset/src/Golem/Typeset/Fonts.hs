@@ -78,9 +78,9 @@ import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
+import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
-import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Layout.Look hiding (Kerning (..))
 import Golem.Layout.Look qualified as L
 import Golem.LayoutSpec (PageGeometry (..))
@@ -487,7 +487,8 @@ runsOf fonts look txt
     parts
       | T.any isTieBar txt = grouped (joinTieBars graphemes)
       | Just matches <- unicodeFontMatcher fonts,
-        any (matches look) graphemes = grouped graphemes
+        any (matches look) graphemes =
+          grouped graphemes
       | otherwise = filter (not . T.null) (T.groupBy (\a b -> isExtending b || latinIn look a == latinIn look b) txt)
     side r = let latin = latinIn look (T.head r) in (if latin then lkLatinFace look else lkFace look, r, latin)
 

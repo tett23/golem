@@ -2355,6 +2355,7 @@ hexInt b = case readHex (BC.unpack b) of
 it: each glyph by the ToUnicode entries, a marked span by its replacement
 (ASCII literals only).
 -}
+
 -- | The colour fonts of the fixtures, the match of unicode-fonts that selects one, and a glyph of it (root ADR 0598).
 colourSamples :: [(FilePath, T.Text, T.Text)]
 colourSamples =

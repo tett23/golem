@@ -911,8 +911,9 @@ preflightTests =
         assertBool err'' ("error[G09101]" `isInfixOf` err'')
     ]
 
--- | Isolate the unrelated checks from the synthetic output intent.
--- | The project of 'preflightProject' without the output intent: its PDF is not PDF/X-4.
+{- | Isolate the unrelated checks from the synthetic output intent.
+| The project of 'preflightProject' without the output intent: its PDF is not PDF/X-4.
+-}
 withoutIntent :: String -> [(FilePath, String)]
 withoutIntent body =
   [ (path, if path == "style.toml" then T.unpack (T.replace "\n[color]\nintent = \"intent.icc\"\n" "" (T.pack c)) else c)

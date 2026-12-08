@@ -571,7 +571,8 @@ provide fid colouredFaces body roles ruleFaces variants =
           selectFace = ruleFace role
           baseFor r = baseFrom (maybe 0 (fontFor dual role . fst) (T.uncons r)) r
           baseFrom base r
-            | not vertical, T.any isTieBar r =
+            | not vertical,
+              T.any isTieBar r =
                 fromMaybe base (find covers (base : catMaybes [la, ja]))
             | otherwise = base
             where
@@ -582,7 +583,8 @@ provide fid colouredFaces body roles ruleFaces variants =
             | vertical = graphemeClusters r
             | otherwise = joinTieBars (graphemeClusters r)
           roleRuns r
-            | not vertical, T.any isTieBar r =
+            | not vertical,
+              T.any isTieBar r =
                 [ (ix, T.concat (map snd same))
                 | (ipa, w) <- ipaWords (classIn dual) r,
                   same@((ix, _) : _) <- groupBy (on (==) fst) [(if ipa then baseFrom (ipaFaceFor role) u else baseFor u, u) | u <- unitsFor w]
@@ -611,13 +613,15 @@ provide fid colouredFaces body roles ruleFaces variants =
           -- Convert the byte offsets within a run to character indices in t.
           inText r start gs =
             let bytes = TE.encodeUtf8 r
-                tied = Map.fromList
-                  [ (n, (from, source))
-                  | not vertical, T.any isTieBar r,
-                    (from, source) <- snd (mapAccumL (\a u -> (a + T.length u, (a, u))) 0 (unitsFor r)),
-                    T.any isTieBar source,
-                    n <- [from .. from + T.length source - 1]
-                  ]
+                tied =
+                  Map.fromList
+                    [ (n, (from, source))
+                    | not vertical,
+                      T.any isTieBar r,
+                      (from, source) <- snd (mapAccumL (\a u -> (a + T.length u, (a, u))) 0 (unitsFor r)),
+                      T.any isTieBar source,
+                      n <- [from .. from + T.length source - 1]
+                    ]
                 convert sh =
                   let before = T.length (TE.decodeUtf8Lenient (BS.take (shCluster sh) bytes))
                    in case Map.lookup before tied of

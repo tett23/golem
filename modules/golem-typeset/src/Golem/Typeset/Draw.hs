@@ -810,7 +810,7 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       destination of its target (docs/adr/0267) -}
       pdfPages =
         [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
-          | pd <- drawn
+        | pd <- drawn
         ]
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
@@ -956,16 +956,16 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       imageNotices
         | not printed = []
         | otherwise =
-          mapMaybe
-            printImageNotice
-            ( [ figureView (dfPlaced f) pf
+            mapMaybe
+              printImageNotice
+              ( [ figureView (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
                   maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
-              ]
-                <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
-            )
+                ]
+                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+              )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
         orphanErrors
@@ -989,9 +989,10 @@ writeDocumentView printed version variant inp0 geom fonts layout0 intent =
       glyphKind BitmapGlyph = "ビットマップグリフ"
    in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices, colourImages, finish, firstUses)
 
--- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
--- PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
--- of 'loadScreenFigures' (root ADR 0445).
+{- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
+PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
+of 'loadScreenFigures' (root ADR 0445).
+-}
 data PdfVariant = PrintPdf !(Map Int P.ImageData) | ScreenPdf !(Maybe PdfUaPart) !(Map (Text, Int) P.FigureContent)
 
 {- | The destination of each target of a link inside the document drawn
@@ -1227,7 +1228,8 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
             readOne (ix, g, r, m) = (r, m, lfGlyphOutline fonts ix g)
             loaded = map readOne records
         pure $ case () of
-          _ | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
+          _
+            | any (\(_, _, q) -> q == OutlineReadFailure) loaded -> (FailedOutline sp, [])
             | kind : _ <- [k | (_, _, OutlineUnconvertible k) <- loaded] -> (UnsupportedOutline sp kind, [])
             | otherwise ->
                 let t = T.concat [txt' | (_, _, txt', _, _, _, _, part, _, _) <- occ, part /= ClusterRest]
@@ -1241,10 +1243,10 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
         (_, (status, ms)) : rest | drawnAsMarks status -> ms <> segments rest
         (occ, _) : rest
           | deConcealment env ->
-            let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
-                keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _, _, _) <- occ]
-                bounds = foldl1 unionRect <$> traverse glyphBounds occ
-             in P.ConcealableGlyphs bounds keys visible : segments rest
+              let visible = maybe (marksOf occ) (\t -> [P.ActualText t (marksOf occ)]) (replacement occ)
+                  keys = [(refOf ix tu, g, t) | (ix, g, t, _, tu, _, _, _, _, _) <- occ]
+                  bounds = foldl1 unionRect <$> traverse glyphBounds occ
+               in P.ConcealableGlyphs bounds keys visible : segments rest
           | Just t <- replacement occ -> [P.ActualText t (marksOf occ)] <> segments rest
           | otherwise ->
               let (plain, rest') = break (\(xs, (status, _)) -> drawnAsMarks status || isJust (replacement xs)) rest
@@ -1330,8 +1332,9 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
   where
     fonts = deFonts env
 
--- | The glyph matrix is the text matrix of the original mark, followed
--- by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
+{- | The glyph matrix is the text matrix of the original mark, followed
+by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
+-}
 outlineDirection :: Bool -> P.OutlineDirection
 outlineDirection vertical = if vertical then P.OutlineVertical else P.OutlineHorizontal
 
@@ -3002,7 +3005,7 @@ concealPages (pw, ph) identities requests pages = do
     rectangle (sp, (p, x, y, w, h))
       | p <= 0 || p > length pages = Left (concealmentError sp "黒塗りに指定した物理ページがありません")
       | x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > pw || y + h > ph =
-        Left (concealmentError sp "黒塗りの矩形が仕上がりページの範囲外です")
+          Left (concealmentError sp "黒塗りの矩形が仕上がりページの範囲外です")
       | otherwise = Right (p, [(sp, Rect x (ph - y - h) w h)])
     concealPage rects (n, page) = case Map.lookup n rects of
       Nothing -> Right (page, [], Set.empty)

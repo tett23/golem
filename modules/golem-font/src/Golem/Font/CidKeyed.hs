@@ -448,16 +448,20 @@ run font locals depth = go
       _ -> Left Unreadable
     vvcurve as st = case as of
       [] -> Right st
-      _ | odd (length as), dx1 : more <- as -> case more of
-        dya : dxb : dyb : dyc : rest' -> vvcurve rest' (curveTo (dx1, dya) (dxb, dyb) (0, dyc) st)
-        _ -> Left Unreadable
+      _
+        | odd (length as),
+          dx1 : more <- as -> case more of
+            dya : dxb : dyb : dyc : rest' -> vvcurve rest' (curveTo (dx1, dya) (dxb, dyb) (0, dyc) st)
+            _ -> Left Unreadable
       dya : dxb : dyb : dyc : rest' -> vvcurve rest' (curveTo (0, dya) (dxb, dyb) (0, dyc) st)
       _ -> Left Unreadable
     hhcurve as st = case as of
       [] -> Right st
-      _ | odd (length as), dy1 : more <- as -> case more of
-        dxa : dxb : dyb : dxc : rest' -> hhcurve rest' (curveTo (dxa, dy1) (dxb, dyb) (dxc, 0) st)
-        _ -> Left Unreadable
+      _
+        | odd (length as),
+          dy1 : more <- as -> case more of
+            dxa : dxb : dyb : dxc : rest' -> hhcurve rest' (curveTo (dxa, dy1) (dxb, dyb) (dxc, 0) st)
+            _ -> Left Unreadable
       dxa : dxb : dyb : dxc : rest' -> hhcurve rest' (curveTo (dxa, 0) (dxb, dyb) (dxc, 0) st)
       _ -> Left Unreadable
     -- hvcurveto (starting horizontal) and vhcurveto, with the last df
@@ -516,15 +520,16 @@ run font locals depth = go
         a : b : below -> go rest st {stStack = b : a : below}
         _ -> Left Unreadable
       29 -> case stStack st of
-        i : below | denominator i == 1 ->
-          let k = numerator i
-           in if k < 0
-                then case below of
-                  top : _ -> go rest st {stStack = top : below}
-                  [] -> Left Unreadable
-                else case atMaybe below (fromInteger k) of
-                  Just v -> go rest st {stStack = v : below}
-                  Nothing -> Left Unreadable
+        i : below
+          | denominator i == 1 ->
+              let k = numerator i
+               in if k < 0
+                    then case below of
+                      top : _ -> go rest st {stStack = top : below}
+                      [] -> Left Unreadable
+                    else case atMaybe below (fromInteger k) of
+                      Just v -> go rest st {stStack = v : below}
+                      Nothing -> Left Unreadable
         _ -> Left Unreadable
       30 -> case stStack st of
         j : n : below
@@ -559,7 +564,9 @@ encodeNumber v
   | denominator v == 1, n >= 108, n <= 1131 = let w = n - 108 in Just [fromInteger (247 + w `div` 256), fromInteger (w `mod` 256)]
   | denominator v == 1, n <= -108, n >= -1131 = let w = negate n - 108 in Just [fromInteger (251 + w `div` 256), fromInteger (w `mod` 256)]
   | denominator v == 1, n >= -32768, n <= 32767 = Just [28, fromInteger ((n `shiftR` 8) .&. 0xff), fromInteger (n .&. 0xff)]
-  | denominator f == 1, numerator f >= -0x80000000, numerator f <= 0x7fffffff =
+  | denominator f == 1,
+    numerator f >= -0x80000000,
+    numerator f <= 0x7fffffff =
       let u = numerator f .&. 0xffffffff
        in Just (255 : [fromInteger ((u `shiftR` s) .&. 0xff) | s <- [24, 16, 8, 0]])
   | otherwise = Nothing

@@ -366,8 +366,7 @@ data Font = Font
     of the nominal position vector (500, 880): the writer moves each glyph
     by the difference to its own, so that it is drawn where the marks put
     it.
-    -}
-    fontVerticalMetrics :: ![(GlyphId, (Rational, Rational, Rational))],
+    -} fontVerticalMetrics :: ![(GlyphId, (Rational, Rational, Rational))],
     -- | DW2 of a vertical font: the y of the position vector and w1y
     fontDefaultVertical :: !(Rational, Rational),
     fontAscent :: !Int,
@@ -550,7 +549,8 @@ outlineSpans = go
     go (OutlineCluster dir r t ms : rest) = collect dir r t [ms] rest
     go (m : rest) = m : go rest
     collect dir rect txt paths (OutlineCluster d r t ms : rest)
-      | dir == d, T.length txt + T.length t <= 120 =
+      | dir == d,
+        T.length txt + T.length t <= 120 =
           collect dir (cover rect r) (txt <> t) (ms : paths) rest
     collect dir rect txt paths rest = OutlineCluster dir rect txt (concat (reverse paths)) : go rest
     cover (Rect x y w h) (Rect x' y' w' h') =
@@ -656,11 +656,36 @@ markWithCarrier fontNames imageNames formNames shadingNames carrier = mark
                 size = max 1 across
                 scale = 200 * unSp along % unSp size
                 drawText =
-                  "BT /Outline" <> B.intDec f <> sp <> num size <> " Tf " <> ratio scale <> " Tz 3 Tr" <> nl
-                    <> matrix <> num x <> sp <> num originY
-                    <> " Tm <" <> hex4 (fromIntegral code) <> "> Tj" <> nl <> "ET" <> nl
-             in "q" <> nl <> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl
-                  <> drawText <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl <> "Q" <> nl
+                  "BT /Outline"
+                    <> B.intDec f
+                    <> sp
+                    <> num size
+                    <> " Tf "
+                    <> ratio scale
+                    <> " Tz 3 Tr"
+                    <> nl
+                    <> matrix
+                    <> num x
+                    <> sp
+                    <> num originY
+                    <> " Tm <"
+                    <> hex4 (fromIntegral code)
+                    <> "> Tj"
+                    <> nl
+                    <> "ET"
+                    <> nl
+             in "q"
+                  <> nl
+                  <> "/Span << /ActualText "
+                  <> serialize (pdfTextString t)
+                  <> " >> BDC"
+                  <> nl
+                  <> drawText
+                  <> mconcat (map mark (outlineSpans ms))
+                  <> "EMC"
+                  <> nl
+                  <> "Q"
+                  <> nl
       ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
       Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
@@ -927,7 +952,7 @@ documentObjectsWithImages strategy imageDigests input =
         Nothing -> 1
       commonResources =
         [ ("Font", ODict ([("F" <> tshow n, ORef (fontBase Map.! f)) | (f, n) <- Map.toList fontNames] <> [("Outline" <> tshow n, ORef (carrierBase n)) | (n, _) <- carrierGroups]))
-          | not (null fontOrder && null carrierGroups)
+        | not (null fontOrder && null carrierGroups)
         ]
           <> [ ( "XObject",
                  ODict
@@ -1356,6 +1381,7 @@ markGradients = \case
 {- | Content with each 'SetColor' as the 'SetRgbColor' of 'cmykToRgb' (root
 ADR 0431).
 -}
+
 {- | The glyphs of the vertical fonts moved from the nominal position vector
 (500, 880) of the marks to the position vector of each in W2 (golem-pdf
 ADR 0019), so that they are drawn where the marks put them: the
@@ -1458,8 +1484,22 @@ registrationColorSpace =
 -- | One embedded neutral glyph, aliased from each CID of the text layer.
 carrierFontObjects :: Int -> [(GlyphId, Text)] -> [Obj]
 carrierFontObjects base entries =
-  let font = Font "GolemTextCarrier" (TrueTypeProgram textCarrierProgram) False
-        [(c, 500) | (c, _) <- entries] [] (880, -1000) 800 (-200) 700 50 (0, 0, 400, 700) 0 entries ("Adobe", "Identity", 0)
+  let font =
+        Font
+          "GolemTextCarrier"
+          (TrueTypeProgram textCarrierProgram)
+          False
+          [(c, 500) | (c, _) <- entries]
+          []
+          (880, -1000)
+          800
+          (-200)
+          700
+          50
+          (0, 0, 400, 700)
+          0
+          entries
+          ("Adobe", "Identity", 0)
       aliases = BS.pack (0 : 0 : concatMap (const [0, 1]) entries)
       gidMap = OStream [("Filter", OName "FlateDecode")] (flate aliases)
    in fontObjectsWithGidMap (ORef (base + 5)) base font <> [gidMap]
