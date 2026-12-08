@@ -62,10 +62,10 @@ notationTests =
         codes "f :: Nat -> <file \"https://example.com/a.tsv\"> Nat\nf x = x\n" @?= ["G03003"],
       testCase "two paths that differ only in case are G03004" $
         codes "f :: Nat -> <file \"a.tsv\", file \"A.tsv\"> Nat\nf x = x\n" @?= ["G03004"],
-      testCase "file without one path is E02101" $
-        codes "f :: Nat -> <file> Nat\nf x = x\n" @?= ["E02101"],
-      testCase "a variable used as a type and as a requirement is E02101" $
-        codes "f :: (a -> a a) -> a -> a\nf g x = g x\n" @?= ["E02101"]
+      testCase "file without one path is E02114" $
+        codes "f :: Nat -> <file> Nat\nf x = x\n" @?= ["E02114"],
+      testCase "a variable used as a type and as a requirement is E02114" $
+        codes "f :: (a -> a a) -> a -> a\nf g x = g x\n" @?= ["E02114"]
     ]
 
 arrowTests :: TestTree

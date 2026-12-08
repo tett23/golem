@@ -76,9 +76,9 @@ notationTests =
             ds = fst (load src)
         [c | d <- ds, let { DiagnosticCode c = diagCode d }] @?= ["E05111", "E05111"]
         map (spanStart . diagSpan) ds @?= [T.length (fst (T.breakOn "setting \"language" src)), T.length (fst (T.breakOn "setting \"medium" src))],
-      testCase "root ADR 0614 I3: setting without one name is E02101" $ do
-        codes (rowOnly "setting") @?= ["E02101"]
-        codes (rowOnly "setting \"writing-mode\" \"x\"") @?= ["E02101"]
+      testCase "root ADR 0614 I3, root ADR 0547 I2: setting without one name is E02114" $ do
+        codes (rowOnly "setting") @?= ["E02114"]
+        codes (rowOnly "setting \"writing-mode\" \"x\"") @?= ["E02114"]
     ]
 
 kindTests :: TestTree

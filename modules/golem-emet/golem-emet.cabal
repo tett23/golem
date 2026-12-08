@@ -67,7 +67,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    BookSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  other-modules:    BookSpec DiagnosticSplitSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
   build-depends:
     , base
     , bytestring

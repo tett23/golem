@@ -629,11 +629,11 @@ collectTypes cx decls =
     key n = T.pack (cxPath cx) <> "#" <> n
 
 {- | The rows of a type of an alias or a data type: requirements are
-checked as those of a signature, and a variable of a row is E02101, as
+checked as those of a signature, and a variable of a row is E02114, as
 the parameters of these types are types.
 -}
 noRowVars :: Ctx -> TypeE -> Either Diagnostic ()
-noRowVars cx t = case rowDiagnostics cx Nothing t <> [diagnostic "E02101" Error (spanOf cx l) "型の別名とデータ型には要求の変数を書けません" | VarUse _ l True <- varUses Nothing t] of
+noRowVars cx t = case rowDiagnostics cx Nothing t <> [diagnostic "E02114" Error (spanOf cx l) "型の別名とデータ型には要求の変数を書けません" | VarUse _ l True <- varUses Nothing t] of
   d : _ -> Left d
   [] -> Right ()
 
@@ -641,7 +641,7 @@ noRowVars cx t = case rowDiagnostics cx Nothing t <> [diagnostic "E02101" Error 
 typeOf :: Ctx -> Map Name Ty -> TypeE -> Either Diagnostic Ty
 typeOf cx vars = go
   where
-    err l msg = Left (diagnostic "E02101" Error (spanOf cx l) msg)
+    err l msg = Left (diagnostic "E02112" Error (spanOf cx l) msg)
     undef l msg = Left (diagnostic "E02100" Error (spanOf cx l) msg)
     go = \case
       TVar l v -> maybe (undef l ("未定義の型変数 " <> v <> " です")) Right (Map.lookup v vars)
@@ -724,7 +724,7 @@ rowsOf lead t = maybe id (:) lead (go t)
       TVar {} -> []
 
 {- | The errors of the requirements of a type: E05100 once for all the
-kinds not in the list, E02101 for @file@ without one path and @setting@
+kinds not in the list, E02114 for @file@ without one path and @setting@
 without one name, E05111 for each @setting@ of a name that is no setting
 (root ADR 0614), G03003 for a path outside the root, E05102 for a
 requirement twice in a row, and G03004 for two paths of a row that differ
@@ -741,10 +741,10 @@ rowDiagnostics cx lead t =
       problems =
         concat
           [ case e of
-              FileArity -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) "file には読むファイルのパスを一つだけ書きます"]
-              SettingArity -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) "setting には読む設定の名前を一つだけ書きます"]
+              FileArity -> [diagnostic "E02114" Error (spanOf cx (reqLoc q)) "file には読むファイルのパスを一つだけ書きます"]
+              SettingArity -> [diagnostic "E02114" Error (spanOf cx (reqLoc q)) "setting には読む設定の名前を一つだけ書きます"]
               UnknownSetting n -> [diagnostic "E05111" Error (spanOf cx (reqLoc q)) ("知らない設定の名前です: " <> n <> "（読める設定: " <> T.intercalate "、" settingNames <> "）")]
-              HostArity kind -> [diagnostic "E02101" Error (spanOf cx (reqLoc q)) (kind <> " に引数はありません")]
+              HostArity kind -> [diagnostic "E02114" Error (spanOf cx (reqLoc q)) (kind <> " に引数はありません")]
               BadPath raw why -> [diagnostic "G03003" Error (spanOf cx (reqLoc q)) (why <> ": " <> raw)]
               UnknownKind _ -> []
           | qs <- checked,
@@ -823,7 +823,7 @@ collectCons cx decls =
 
 {- | The signatures and the equations of the top-level functions, grouped:
 E02104 for a signature written twice, E02107 for equations apart, E02102
-for equations without a signature, E02100 for a signature without
+for equations without a signature, E02111 for a signature without
 equations (outside the built-in modules, where it is a primitive).
 -}
 collectFuns :: Bool -> Ctx -> [Decl] -> ([Diagnostic], Map Name (FunInfo, Signature), [(Signature, [Equation])])
@@ -849,7 +849,7 @@ collectFuns prims cx decls =
           <> [diagnostic "E02104" Error (spanOf cx l) ("関数 " <> n <> " は組み込みの関数と重なります") | (n, l) <- builtinClash]
           <> [diagnostic "E02107" Error (spanOf cx l) ("関数 " <> n <> " の等式が離れています。同じ関数の等式は続けて書きます") | (n, l) <- apart]
           <> [diagnostic "E02102" Error (spanOf cx (eqNameLoc q)) ("最上位の関数 " <> eqName q <> " にシグネチャがありません") | (q : _) <- noSig]
-          <> [diagnostic "E02100" Error (spanOf cx (sigNameLoc s)) ("関数 " <> sigName s <> " の等式がありません") | s <- noEq]
+          <> [diagnostic "E02111" Error (spanOf cx (sigNameLoc s)) ("関数 " <> sigName s <> " の等式がありません") | s <- noEq]
           <> schemeDiags
       groups = [(s, eqsOf (sigName s)) | s <- Map.elems sigMap, Map.member (sigName s) infos, sigName s `notElem` map fst apart]
    in (diags, infos, sortOn (locStart . sigLoc . fst) groups)
@@ -870,7 +870,7 @@ runsOf = go []
 
 {- | The scheme of a signature: its variables in the order they appear,
 those of types and of rows. The errors of its requirements come all; a
-variable both of a type and of a row is E02101.
+variable both of a type and of a row is E02114.
 -}
 schemeOf :: Ctx -> Signature -> Either [Diagnostic] Scheme
 schemeOf cx sig =
@@ -878,7 +878,7 @@ schemeOf cx sig =
       t = sigType sig
       uses = varUses lead t
       vs = nub [v | VarUse v _ _ <- uses]
-      clash = [diagnostic "E02101" Error (spanOf cx l) ("変数 " <> v <> " を型の変数と要求の変数の両方に使っています") | VarUse v l True <- uses, any (\(VarUse w _ r) -> w == v && not r) uses]
+      clash = [diagnostic "E02114" Error (spanOf cx l) ("変数 " <> v <> " を型の変数と要求の変数の両方に使っています") | VarUse v l True <- uses, any (\(VarUse w _ r) -> w == v && not r) uses]
       vars = Map.fromList (zip vs [TG i | i <- [0 ..]])
    in case rowDiagnostics cx lead t <> take 1 clash of
         [] -> either (Left . pure) Right (Scheme vs <$> rowOf cx vars lead <*> typeOf cx vars t)
@@ -936,8 +936,8 @@ earlyRows cx n sig lead ty =
           | typed -> [diag (typeLoc (sigType sig))]
           | otherwise -> []
 
-{- | E02106: equations with different numbers of arguments, or more than
-the arrows of the signature. Fewer return a function.
+{- | E02106: equations with different numbers of arguments; E02115: more
+than the arrows of the signature (root ADR 0547). Fewer return a function.
 -}
 arityDiag :: Ctx -> Name -> Maybe Int -> [Equation] -> Maybe Diagnostic
 arityDiag cx name arrows eqs = case eqs of
@@ -947,7 +947,7 @@ arityDiag cx name arrows eqs = case eqs of
      in case [r | r <- eqs, length (eqPats r) /= n] of
           r : _ -> Just (diagnostic "E02106" Error (spanOf cx (eqNameLoc r)) ("等式どうしで引数の数が違います: " <> name <> " の最初の等式は " <> T.pack (show n) <> " 個の引数を取ります"))
           []
-            | Just a <- arrows, n > a -> Just (diagnostic "E02106" Error (spanOf cx (eqNameLoc q)) ("等式の引数がシグネチャの矢印の数より多くあります: " <> name <> " は " <> T.pack (show a) <> " 個までの引数を取ります"))
+            | Just a <- arrows, n > a -> Just (diagnostic "E02115" Error (spanOf cx (eqNameLoc q)) ("等式の引数がシグネチャの矢印の数より多くあります: " <> name <> " は " <> T.pack (show a) <> " 個までの引数を取ります"))
             | otherwise -> Nothing
 
 {- | Checks one top-level function: the places of @where@, the numbers of
@@ -1292,11 +1292,11 @@ infer cx locals = \case
   ERecord l q fs -> do
     ci <- resolveCon cx l q
     (args, res) <- conType ci
-    names <- maybe (failAt cx "E02101" l ("コンストラクタ " <> qnameText q <> " はレコードではありません")) pure (ciFields ci)
+    names <- maybe (failAt cx "E02113" l ("コンストラクタ " <> qnameText q <> " はレコードではありません")) pure (ciFields ci)
     forM_ (duplicates [(f, fl) | (f, fl, _) <- fs]) $ \(f, fl) -> failAt cx "E02104" fl ("欄 " <> f <> " を二度書いています")
     forM_ fs $ \(f, fl, _) -> unless (f `elem` names) (failAt cx "E02100" fl ("欄 " <> f <> " は " <> qnameText q <> " にありません"))
     cs <- forM (zip names args) $ \(f, t) -> case find (\(g, _, _) -> g == f) fs of
-      Nothing -> failAt cx "E02101" l ("欄 " <> f <> " がありません")
+      Nothing -> failAt cx "E02113" l ("欄 " <> f <> " がありません")
       Just (_, _, e)
         | hasCompatibleFields ci -> checkCompatible cx locals f e t
         | otherwise -> check cx locals e t
@@ -1421,7 +1421,7 @@ checkPat cx expected = \case
     (args, res) <- conType ci
     emit (KEq l res expected)
     when (length ps /= length args) $
-      failAt cx "E02101" l ("コンストラクタ " <> qnameText q <> " は " <> T.pack (show (length args)) <> " 個の引数を取ります")
+      failAt cx "E02112" l ("コンストラクタ " <> qnameText q <> " は " <> T.pack (show (length args)) <> " 個の引数を取ります")
     if ciTypeKey ci == "Bool"
       then pure (Map.empty, CPLit (LValue (VBool (ciName ci == "True"))), XCon (conKey ci) [])
       else do
@@ -1451,7 +1451,7 @@ checkPat cx expected = \case
     ci <- resolveCon cx l q
     (args, res) <- conType ci
     emit (KEq l res expected)
-    names <- maybe (failAt cx "E02101" l ("コンストラクタ " <> qnameText q <> " はレコードではありません")) pure (ciFields ci)
+    names <- maybe (failAt cx "E02113" l ("コンストラクタ " <> qnameText q <> " はレコードではありません")) pure (ciFields ci)
     forM_ (duplicates [(f, patLoc p) | (f, p) <- fs]) $ \(f, fl) -> failAt cx "E02104" fl ("欄 " <> f <> " を二度書いています")
     forM_ fs $ \(f, p) -> unless (f `elem` names) (failAt cx "E02100" (patLoc p) ("欄 " <> f <> " は " <> qnameText q <> " にありません"))
     subs <- forM (zip names args) $ \(f, t) -> case lookup f fs of
@@ -1601,7 +1601,7 @@ checkWhereBlock cx bs = do
       defs = [(eqName q, eqNameLoc q) | (q : _) <- runs]
   forM_ (duplicates [(sigName s, sigNameLoc s) | s <- sigs]) $ \(n, l) -> failAt cx "E02104" l ("局所の関数 " <> n <> " のシグネチャを二度書いています")
   forM_ (duplicates defs) $ \(n, l) -> failAt cx "E02107" l ("束縛 " <> n <> " の等式が離れています。同じ束縛の等式は続けて書きます")
-  forM_ sigs $ \s -> unless (sigName s `elem` map fst defs) (failAt cx "E02100" (sigNameLoc s) ("束縛 " <> sigName s <> " の等式がありません"))
+  forM_ sigs $ \s -> unless (sigName s `elem` map fst defs) (failAt cx "E02111" (sigNameLoc s) ("束縛 " <> sigName s <> " の等式がありません"))
   sigSchemes <- forM sigs $ \s -> either (failFirst cx) (pure . (sigName s,)) (schemeOf cx s)
   let arities = Map.fromList [(eqName q, length (eqPats q)) | q : _ <- runs]
   -- a value of where without a signature: the row of naming it is that of its body
@@ -1741,7 +1741,7 @@ gmName t = case T.uncons t of
   Nothing -> False
 
 {- | The functions .gm uses and the errors of their declarations (E06100
-to E06106), and the keyword and the variable arguments where no function
+to E06111), and the keyword and the variable arguments where no function
 .gm calls has them: in a signature of no kind or of where, a field of a
 data type and an alias (E06103, E06105). One error at most for each
 declaration, the first.
@@ -1921,7 +1921,7 @@ exportOf cx sig = case sigKind sig of
           Just _ -> ordered kind typeArity shapes
       pure (Export kind name fname (cxPath cx) args tRes typeArity (spanOf cx (sigNameLoc sig)) (sourceText (sigLoc sig)))
     exportName kind = case (kind, sigExport sig) of
-      (KindFn, Just (_, l)) -> err "E06100" l ("pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: " <> fname)
+      (KindFn, Just (_, l)) -> err "E06107" l ("pub fn は .emet の名前のまま式から呼ぶので、名前の文字列を書けません: " <> fname)
       (KindFn, Nothing) -> Right fname
       (_, Just (n, l))
         | gmName n -> Right n
@@ -1955,36 +1955,36 @@ exportOf cx sig = case sigKind sig of
         go _ _ [] = Right []
         go stage seenVar (sh : rest) = case sh of
           SPositional l t
-            | stage == 1 -> err "E06105" l ("可変長引数の後ろに位置引数は置けません: " <> fname)
-            | stage == 2 -> err "E06103" l ("キーワード引数は位置引数と可変長引数の後ろに置きます: " <> fname)
-            | stage == 3 -> err "E06102" l ("Inlines と Blocks の引数は、ほかの型の引数の後ろに置きます: " <> fname)
+            | stage == 1 -> err "E06108" l ("可変長引数の後ろに位置引数は置けません: " <> fname)
+            | stage == 2 -> err "E06108" l ("キーワード引数は位置引数と可変長引数の後ろに置きます: " <> fname)
+            | stage == 3 -> err "E06108" l ("Inlines と Blocks の引数は、ほかの型の引数の後ろに置きます: " <> fname)
             | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgPositional a :) <$> go 0 seenVar rest
           SVarargs l t
-            | seenVar -> err "E06105" l ("可変長引数は一つの関数に一つだけです: " <> fname)
-            | stage >= 2 -> err "E06105" l ("可変長引数は位置引数の最後に置きます: " <> fname)
+            | seenVar -> err "E06111" l ("可変長引数は一つの関数に一つだけです: " <> fname)
+            | stage >= 2 -> err "E06108" l ("可変長引数は位置引数の最後に置きます: " <> fname)
             | otherwise -> case gmFieldType adts arity t of
                 Nothing -> err "E06102" l (notPassable t)
                 Just a -> (ArgVarargs a :) <$> go 1 True rest
           -- a pub fn has keyword arguments too, named as names of expressions (root ADR 0613)
           SKeyword l n t d
-            | stage == 3 -> err "E06103" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
-            | kind == KindFn && argNameQuoted n -> err "E06100" (argNameLoc n) ("pub fn のキーワード引数の名前は、文字列で書けません: " <> argNameText n)
+            | stage == 3 -> err "E06108" l ("キーワード引数は散文スロットと本体の前に置きます: " <> fname)
+            | kind == KindFn && argNameQuoted n -> err "E06107" (argNameLoc n) ("pub fn のキーワード引数の名前は、文字列で書けません: " <> argNameText n)
             | kind == KindFn && not (fnKeywordName (argNameText n)) -> err "E06100" (argNameLoc n) ("pub fn のキーワード引数の名前は、英小文字で始まり、英小文字と数字だけで書きます: " <> argNameText n)
             | not (gmName (argNameText n)) -> err "E06100" (argNameLoc n) ("キーワード引数の名前は、英小文字で始まり、英小文字、数字、- だけで書きます: " <> argNameText n)
             | otherwise -> case (gmFieldType adts arity t, d) of
                 (Nothing, _) -> err "E06102" l (notPassable t)
-                (_, Nothing) -> err "E06103" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
+                (_, Nothing) -> err "E06110" l ("キーワード引数には既定の値を書きます: " <> argNameText n)
                 (Just a, Just e) -> case literalValue cx adts a e of
-                  Nothing -> err "E06103" (exprLoc e) ("キーワード引数の既定の値は " <> showTy t <> " のリテラルに限ります: " <> argNameText n)
+                  Nothing -> err "E06110" (exprLoc e) ("キーワード引数の既定の値は " <> showTy t <> " のリテラルに限ります: " <> argNameText n)
                   Just v -> (ArgKeyword (argNameText n) a v :) <$> go 2 seenVar rest
           SProse l
-            | kind /= KindInline -> err "E06102" l ("Inlines を受け取れるのはインラインのコマンドの散文スロットだけです: " <> fname)
+            | kind /= KindInline -> err "E06109" l ("Inlines を受け取れるのはインラインのコマンドの散文スロットだけです: " <> fname)
             | otherwise -> (ArgProse :) <$> go 3 seenVar rest
           SBlocks l
-            | kind /= KindBlock -> err "E06102" l ("Blocks を受け取れるのはブロックコマンドの本体だけです: " <> fname)
-            | not (null rest) -> err "E06102" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
+            | kind /= KindBlock -> err "E06109" l ("Blocks を受け取れるのはブロックコマンドの本体だけです: " <> fname)
+            | not (null rest) -> err "E06108" l ("本体の Blocks はブロックコマンドの最後の引数に置きます: " <> fname)
             | otherwise -> pure [ArgBody]
     notPassable t = ".gm から渡せない型の引数です（渡せるのは Nat、Int、Rat、String、Symbol、Bool とそれらの List）: " <> fname <> " の " <> showTy t
     sourceText (Loc a b) = TE.decodeUtf8Lenient (BS.take (b - a) (BS.drop a (TE.encodeUtf8 (cxSource cx))))

@@ -519,7 +519,7 @@ evaluateExpression session limit bytes = do
             | spanFile (diagSpan d) == fid = adjust d
             | otherwise = d {diagSpan = mkSpan fid 0 (BS.length bytes)}
       either (Left . pure . locate) Right result
-    _ -> Left [diagnostic "E01100" Error (mkSpan fid 0 0) "REPL には Emet の式を一つ入力してください"]
+    _ -> Left [diagnostic "E01105" Error (mkSpan fid 0 0) "REPL には Emet の式を一つ入力してください"]
   where
     prefix = "entry = "
     path = sessionPath

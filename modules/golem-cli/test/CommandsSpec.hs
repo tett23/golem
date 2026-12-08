@@ -645,7 +645,11 @@ replTests =
       testCase "root ADR 0348 I2: recover after a syntax error without consuming the next expression" $ do
         (code, out, err) <- runRepl "1 + )\n42\n"
         (code, out) @?= (ExitFailure 1, "42\n")
-        assertBool err ("E01100" `isInfixOf` err)
+        assertBool err ("E01100" `isInfixOf` err),
+      testCase "root ADR 0547 I2: an input that is no one expression is E01105 at its start, and the REPL goes on" $ do
+        (code, out, err) <- runRepl "x where { x = 2 }\n2\n"
+        (code, out) @?= (ExitFailure 1, "2\n")
+        lines err @?= ["E01105 [0,0): REPL には Emet の式を一つ入力してください"]
     ]
   where
     runRepl input = withSystemTempDirectory "golem-repl" $ \dir ->

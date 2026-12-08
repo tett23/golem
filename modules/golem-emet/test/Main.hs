@@ -1,6 +1,7 @@
 module Main (main) where
 
 import BookSpec (bookTests)
+import DiagnosticSplitSpec (diagnosticSplitTests)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import ExportSpec (exportTests)
@@ -101,6 +102,7 @@ tests =
           Left _ -> pure ()
           Right nodes -> assertFailure (show nodes),
       languageTests,
+      diagnosticSplitTests,
       requirementTests,
       settingTests,
       spanTests,

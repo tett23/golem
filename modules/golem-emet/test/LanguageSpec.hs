@@ -151,9 +151,9 @@ separatorTests =
         codes "data T = A deriving Eq\n" @?= ["E01102"]
         forM_ ["let", "for", "while", "lazy", "instance", "default", "then", "else", "in"] $ \w ->
           (w, codes ("f :: Nat -> Nat\nf x = " <> w <> " x\n")) @?= (w, ["E01102"]),
-      testCase "a \\u{...} that is no scalar value is E01100" $ do
-        codes "f :: String\nf = \"\\u{D800}\"\n" @?= ["E01100"]
-        codes "f :: Char\nf = '\\u{110000}'\n" @?= ["E01100"],
+      testCase "a \\u{...} that is no scalar value is E01104" $ do
+        codes "f :: String\nf = \"\\u{D800}\"\n" @?= ["E01104"]
+        codes "f :: Char\nf = '\\u{110000}'\n" @?= ["E01104"],
       testCase "the escapes of strings and characters" $ do
         r <- call "f :: String\nf = \"\\\"\\'\\\\\\n\\t\\u{6F22}\"\n" "f" [] >>= ok
         r @?= str "\"'\\\n\t漢"
@@ -181,8 +181,8 @@ whereTests =
         codes "f :: Nat -> Nat\nf x\n  | x > 1 = g\n  where {\n    g = 1\n  }\n  | otherwise = 2\n" @?= ["E01103"],
       testCase "a variable of the patterns of the arguments is not seen in where: E02100" $
         codes "f :: Nat -> Nat\nf x = g\n  where {\n    g = x + 1\n  }\n" @?= ["E02100"],
-      testCase "an equation with more arguments than the signature's arrows is E02106" $
-        codes "f :: Nat -> Nat\nf x y = x\n" @?= ["E02106"],
+      testCase "an equation with more arguments than the signature's arrows is E02115" $
+        codes "f :: Nat -> Nat\nf x y = x\n" @?= ["E02115"],
       testCase "equations with different numbers of arguments are E02106" $
         codes "f :: Nat -> Nat -> Nat\nf 0 y = y\nf x = g\n  where {\n    g y = y\n  }\n" @?= ["E02106"],
       testCase "fewer arguments than arrows return a function" $ do

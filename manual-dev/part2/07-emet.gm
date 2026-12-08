@@ -59,7 +59,7 @@ golem-emet のモジュールは、処理の段階ごとに分けてある。
 | --- | --- |
 | [code: Golem.Emet] | 入口。[code: loadProgram]、[code: callFunction]、[code: fileHandlers]、[code: programRequirements] など |
 | [code: Golem.Emet.Path] | [code: import] と要求 [code: file] のパスの正規化 |
-| [code: Golem.Emet.Parse] | 読み込み（G01001 から G01003）と文法による解析（E01100 から E01102） |
+| [code: Golem.Emet.Parse] | 読み込み（G01001 から G01003）と文法による解析（E01100 から E01102、E01104） |
 | [code: Golem.Emet.Generated] | [code: grammar/Emet.hpeg] から peg-hs が生成したパーサー |
 | [code: Golem.Emet.Syntax] | AST |
 | [code: Golem.Emet.Literal] | 数、文字列、文字のリテラルの値 |
@@ -236,7 +236,7 @@ golem-emet の [code: Golem.Emet.Gm] がこの型の値を作り、golem-driver 
 関数を呼ぶのは、プラグインと同じくファイル内評価（S0）だけである（第[ref-number ir]章の「[ref-title stages]」の節）。
 引数は組み込みのコマンドと同じく評価してから、型に写して渡す。
 数、文字列、真偽値、配列だけが渡せ、写せなければ関数を呼ばずに G02119 から G02123 にする。
-引数の並び（位置引数、可変長引数、キーワード引数、散文スロットか本体）と、渡せない型の引数は、宣言の時点で E06100 から E06106 として検査する。
+引数の並び（位置引数、可変長引数、キーワード引数、散文スロットか本体）と、渡せない型の引数は、宣言の時点で E06100 から E06111 として検査する。
 誤りのない宣言だけが [code: programExports] に入る。
 
 Golem のライブラリのモジュール [code: Inline] と [code: Block] は、意味論 IR を表すデータ型を持つ（第[ref-number ir]章）。

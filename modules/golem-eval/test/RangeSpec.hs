@@ -150,9 +150,9 @@ tests =
           testCase "a range out of the file is G02037" $ do
             msgs (listing "lines=2...9") @?= [("G02037", "@listing の lines の範囲がファイルの行（1〜3）を外れています: 2...9")]
             codes (listing "lines=0...2") @?= ["G02037"],
-          testCase ".. is G01100 at the argument" $ do
-            sites (listing "lines=1..3") @?= [("G01100", 21, 31)]
-            codes (listing "lines=\"1..3\"") @?= ["G01100"],
+          testCase "root ADR 0547 I2: .. is G01103 at the argument" $ do
+            sites (listing "lines=1..3") @?= [("G01103", 21, 31)]
+            codes (listing "lines=\"1..3\"") @?= ["G01103"],
           testCase "ADR 0342 I2: a dash separator is an error" $ do
             codeOf (listing "lines=2-3") @?= []
             codeOf (listing "lines=\"2-3\"") @?= []
@@ -171,8 +171,8 @@ tests =
             codes "``` highlight=[= [true]]\na\n```\n" @?= ["G02105"],
           testCase "the start after the end is G02106" $
             codes "``` highlight=7...3\na\n```\n" @?= ["G02106"],
-          testCase ".. is G01100" $
-            codes "``` highlight=3,5..7\na\n```\n" @?= ["G01100"],
+          testCase "root ADR 0547 I2: .. is G01103" $
+            codes "``` highlight=3,5..7\na\n```\n" @?= ["G01103"],
           testCase "ADR 0342 I2: highlight reports one error per argument" $ do
             codes "``` highlight=3,5-7\na\nb\nc\nd\ne\nf\ng\n```\n" @?= ["G02251"]
             codes "``` highlight=[= \"5-7\"]\na\nb\nc\nd\ne\nf\ng\n```\n" @?= ["G02251"]
@@ -253,7 +253,7 @@ adr0342Tests =
           ["lines=3--1", "lines=-1", "lines=\"1...-2\"", "lines=\"1, -2\""],
       testCase "ADR 0342 I1: 1.,.3, 5..,7 and 5..7 are syntax errors" $ do
         map fst3 (sevenSites (sevenListing "lines=\"1.,.3, 5..,7\"")) @?= ["G02105"]
-        map fst3 (sevenSites (sevenListing "lines=5..7")) @?= ["G01100"],
+        map fst3 (sevenSites (sevenListing "lines=5..7")) @?= ["G01103"],
       testCase "ADR 0342 I1: an evaluated end of 0 or -1 fails after evaluation" $ do
         map fst3 (sevenSites ("@set n = 0\n\n" <> sevenListing "lines=[= n]")) @?= ["G02037"]
         map fst3 (sevenSites ("@set n = 0 - 1\n\n" <> sevenListing "lines=[= n]")) @?= ["G02103"]

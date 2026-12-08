@@ -1,6 +1,6 @@
 {- | The functions .gm uses (docs/adr/0162): the kinds of pub, the names of
 commands, the arguments, the keyword and the variable arguments, and the
-errors of their declarations (E06100 to E06106).
+errors of their declarations (E06100 to E06111).
 -}
 module ExportSpec (exportTests) where
 
@@ -240,13 +240,13 @@ argumentTests :: TestTree
 argumentTests =
   testGroup
     "the arguments"
-    [ testCase "Inlines before Nat is E06102" $
-        codes "import Golem.Inline\npub inline f :: Inlines -> Nat -> Inlines\nf xs _ = xs\n" @?= ["E06102"],
+    [ testCase "Inlines before Nat is E06108" $
+        codes "import Golem.Inline\npub inline f :: Inlines -> Nat -> Inlines\nf xs _ = xs\n" @?= ["E06108"],
       testCase "an argument of a type .gm cannot pass is E06102" $
         codes "import Golem.Inline\npub inline f :: Maybe Nat -> Inlines\nf _ = []\n" @?= ["E06102"],
       testCase "a block command takes the body as its last Blocks" $ do
         codes "import Golem.Block\npub block f :: String -> Blocks -> Blocks\nf _ bs = bs\n" @?= []
-        codes "import Golem.Block\npub block f :: Blocks -> String -> Blocks\nf bs _ = bs\n" @?= ["E06102"],
+        codes "import Golem.Block\npub block f :: Blocks -> String -> Blocks\nf bs _ = bs\n" @?= ["E06108"],
       testCase "prose slots of an inline command" $
         codes "import Golem.Inline\npub inline f :: Nat -> Inlines -> Inlines -> Inlines\nf _ a b = a ++ b\n" @?= []
     ]
@@ -268,8 +268,8 @@ keywordTests =
     "keyword arguments"
     [ testCase "root ADR 0583 I2, I3: a Symbol keyword default stays typed" $ do
         codes "import Golem.Inline\npub inline f :: (name :: Symbol = :accent) -> Inlines\nf _ = []\n" @?= []
-        codes "import Golem.Inline\npub inline f :: (name :: String = :accent) -> Inlines\nf _ = []\n" @?= ["E06103"]
-        codes "import Golem.Inline\npub inline f :: (name :: Symbol = \"accent\") -> Inlines\nf _ = []\n" @?= ["E06103"],
+        codes "import Golem.Inline\npub inline f :: (name :: String = :accent) -> Inlines\nf _ = []\n" @?= ["E06110"]
+        codes "import Golem.Inline\npub inline f :: (name :: Symbol = \"accent\") -> Inlines\nf _ = []\n" @?= ["E06110"],
       testCase "root ADR 0583 I1: a concrete ADT keyword default retains its fields and type arguments" $ do
         let def value = "import Golem.Inline\npub data Box a = Box a\npub inline stamp :: (box :: Box Int = " <> value <> ") -> Inlines\nstamp _ = []\n"
         case load (def "Box 3") of
@@ -280,42 +280,42 @@ keywordTests =
                 v @?= VPublicAdt "main.emet#Box" [ArgInt] "main.emet#Box\tBox" [VInt 3]
               _ -> assertFailure "the ADT keyword default was not exported"
           (ds, _) -> assertFailure (show ds)
-        codes (def "Box \"three\"") @?= ["E06103"],
+        codes (def "Box \"three\"") @?= ["E06110"],
       testCase "keyword arguments with defaults; .emet passes them by place" $ do
         codes priceSrc @?= []
         r <- call priceSrc "fromInside" [] >>= ok
         case r of
           RList [RCon "Text" (RPrim _ : _)] -> pure ()
           other -> assertFailure (show other),
-      testCase "a keyword argument without a default is E06103" $
-        codes "import Golem.Inline\npub inline f :: (tax :: Bool) -> Inlines\nf _ = []\n" @?= ["E06103"],
-      testCase "a keyword argument after a prose slot is E06103" $
-        codes "import Golem.Inline\npub inline f :: Inlines -> (tax :: Bool = True) -> Inlines\nf xs _ = xs\n" @?= ["E06103"],
+      testCase "a keyword argument without a default is E06110" $
+        codes "import Golem.Inline\npub inline f :: (tax :: Bool) -> Inlines\nf _ = []\n" @?= ["E06110"],
+      testCase "a keyword argument after a prose slot is E06108" $
+        codes "import Golem.Inline\npub inline f :: Inlines -> (tax :: Bool = True) -> Inlines\nf xs _ = xs\n" @?= ["E06108"],
       testCase "root ADR 0613 I11: a keyword argument of pub fn after the positional ones, with a name of [a-z][a-z0-9]*, a type .gm passes and a literal default, is no error" $ do
         codes "pub fn f :: Nat -> (tax :: Bool = True) -> Nat\nf n _ = n\n" @?= []
         codes "pub fn f :: Nat -> (t2 :: Nat = 0) -> Nat\nf n _ = n\n" @?= []
         codes "pub fn f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= []
         codes "pub fn f :: Varargs Nat -> (scale :: Nat = 1) -> (unit :: String = \"円\") -> Nat\nf _ k _ = k\n" @?= [],
-      testCase "root ADR 0613 I11: a keyword argument of pub fn before a positional one, or without a default, is E06103" $ do
-        codes "pub fn f :: (tax :: Bool = True) -> Nat -> Nat\nf _ n = n\n" @?= ["E06103"]
-        codes "pub fn f :: Nat -> (tax :: Bool) -> Nat\nf n _ = n\n" @?= ["E06103"]
-        codes "pub fn f :: Nat -> (tax :: Bool = 1) -> Nat\nf n _ = n\n" @?= ["E06103"],
+      testCase "root ADR 0613 I11, root ADR 0547 I2: a keyword argument of pub fn before a positional one is E06108, and one without a literal default E06110" $ do
+        codes "pub fn f :: (tax :: Bool = True) -> Nat -> Nat\nf _ n = n\n" @?= ["E06108"]
+        codes "pub fn f :: Nat -> (tax :: Bool) -> Nat\nf n _ = n\n" @?= ["E06110"]
+        codes "pub fn f :: Nat -> (tax :: Bool = 1) -> Nat\nf n _ = n\n" @?= ["E06110"],
       testCase "root ADR 0613 I11: a type of a keyword argument of pub fn that .gm does not pass is E06102" $
         codes "import Golem.Inline\npub fn f :: Nat -> (k :: Inlines = []) -> Nat\nf n _ = n\n" @?= ["E06102"],
-      testCase "root ADR 0613 I11: a name of a keyword argument of pub fn against [a-z][a-z0-9]*, or a string, is E06100" $ do
+      testCase "root ADR 0613 I11, root ADR 0547 I2: a name of a keyword argument of pub fn against [a-z][a-z0-9]* is E06100, and a string E06107" $ do
         let messagesOf src = [(c, diagMessage d) | d <- fst (load src), let DiagnosticCode c = diagCode d]
         messagesOf "pub fn f :: Nat -> (taxRate :: Bool = True) -> Nat\nf n _ = n\n" @?= [("E06100", "pub fn のキーワード引数の名前は、英小文字で始まり、英小文字と数字だけで書きます: taxRate")]
         codes "pub fn f :: Nat -> (tax_rate :: Bool = True) -> Nat\nf n _ = n\n" @?= ["E06100"]
-        messagesOf "pub fn f :: Nat -> (\"tax\" :: Bool = True) -> Nat\nf n _ = n\n" @?= [("E06100", "pub fn のキーワード引数の名前は、文字列で書けません: tax")]
-        codes "pub fn f :: Nat -> (\"font-size\" :: Rat = 10) -> Nat\nf n _ = n\n" @?= ["E06100"],
+        messagesOf "pub fn f :: Nat -> (\"tax\" :: Bool = True) -> Nat\nf n _ = n\n" @?= [("E06107", "pub fn のキーワード引数の名前は、文字列で書けません: tax")]
+        codes "pub fn f :: Nat -> (\"font-size\" :: Rat = 10) -> Nat\nf n _ = n\n" @?= ["E06107"],
       testCase "root ADR 0613 I12: a keyword argument of pub filter and of a function of no kind is E06103" $ do
         let messagesOf src = [(c, diagMessage d) | d <- fst (load src), let DiagnosticCode c = diagCode d]
         messagesOf "import Golem.Block\npub filter f :: (k :: Bool = True) -> Blocks -> Blocks\nf _ bs = bs\n" @?= [("E06103", "フィルタはキーワード引数を持てません: f")]
         messagesOf "pub f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= [("E06103", "キーワード引数は、.gm から呼ぶインラインのコマンド、ブロックコマンド、pub fn の関数の引数にだけ書けます: f")],
       testCase "root ADR 0613 I12: a keyword argument of a function .gm does not call is E06103" $
         codes "pub f :: (tax :: Bool = True) -> Nat\nf _ = 1\n" @?= ["E06103"],
-      testCase "a default of another type is E06103" $
-        codes "import Golem.Inline\npub inline f :: (tax :: Bool = 1) -> Inlines\nf _ = []\n" @?= ["E06103"],
+      testCase "a default of another type is E06110" $
+        codes "import Golem.Inline\npub inline f :: (tax :: Bool = 1) -> Inlines\nf _ = []\n" @?= ["E06110"],
       testCase "a name of a keyword argument against the rule is E06100" $
         codes "import Golem.Inline\npub inline f :: (\"Tax\" :: Bool = True) -> Inlines\nf _ = []\n" @?= ["E06100"]
     ]
@@ -324,10 +324,10 @@ varargsTests :: TestTree
 varargsTests =
   testGroup
     "variable arguments"
-    [ testCase "Varargs twice is E06105" $
-        codes "import Golem.Inline\npub inline f :: Varargs Nat -> Varargs Nat -> Inlines\nf _ _ = []\n" @?= ["E06105"],
-      testCase "a positional argument after Varargs is E06105" $
-        codes "import Golem.Inline\npub inline f :: Varargs Nat -> Nat -> Inlines\nf _ _ = []\n" @?= ["E06105"],
+    [ testCase "Varargs twice is E06111" $
+        codes "import Golem.Inline\npub inline f :: Varargs Nat -> Varargs Nat -> Inlines\nf _ _ = []\n" @?= ["E06111"],
+      testCase "a positional argument after Varargs is E06108" $
+        codes "import Golem.Inline\npub inline f :: Varargs Nat -> Nat -> Inlines\nf _ _ = []\n" @?= ["E06108"],
       testCase "Varargs of a bare pub is E06105" $
         codes "pub f :: Varargs Nat -> Nat\nf _ = 1\n" @?= ["E06105"],
       testCase "Varargs in a field of a data type is E06105" $
