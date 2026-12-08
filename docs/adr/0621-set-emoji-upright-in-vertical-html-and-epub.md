@@ -1,6 +1,6 @@
 # ADR 0621: 縦組みの HTML と EPUB で、絵文字を正立にする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
