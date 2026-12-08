@@ -27,6 +27,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
 import KinsokuSpec (kinsokuTests)
 import LocaleSpec (localeTests)
+import MarkdownImportSpec (markdownImportTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
@@ -206,6 +207,7 @@ tests =
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,
+      markdownImportTests,
       cffRandomTests,
       localeTests,
       rtsTests,

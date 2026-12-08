@@ -131,7 +131,7 @@ block c (Block sp _ _ body) = case body of
   Heading l _ is ->
     let num = Map.lookup sp (bookHeadings (cBook c)) >>= hiNumberText
         title = numbered c (spanFile sp, Just l) (inlines c {cBreak = " "} is) num
-     in T.stripEnd (T.replicate (max 1 (min 6 l)) "#" <> " " <> edgeSpaces title)
+     in T.dropWhileEnd (== ' ') (T.replicate (max 1 (min 6 l)) "#" <> " " <> edgeSpaces title)
   BulletList items -> T.intercalate "\n" [item "- " it | it <- items]
   OrderedList items -> T.intercalate "\n" [item (T.pack (show n) <> ". ") it | (n, it) <- zip (itemNumbers items) items]
   DefList gs ->

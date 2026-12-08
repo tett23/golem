@@ -665,15 +665,20 @@ flowchart TD
     subgraph textpath["テキスト経路"]
         text["golem-text<br/>プレーンテキスト（縦書きと横書き）"]
     end
+    subgraph markdownpath["Markdown"]
+        markdown["golem-markdown<br/>Markdown の出力と取り込み"]
+    end
     assemble --> doc
     assemble --> bibliography
     assemble --> numerals
     assemble --> unicode
     cli --> driver
     cli --> lsp
+    cli --> markdown
     doc --> parser
     driver --> epub
     driver --> evaluate
+    driver --> markdown
     driver --> text
     driver --> typeset
     emet --> eval
@@ -692,6 +697,8 @@ flowchart TD
     lsp --> evaluate
     lsp --> fmt
     lsp --> preflight
+    markdown --> assemble
+    markdown --> bibliography
     pdf --> geometry
     svg --> geometry
     wasm --> driver
@@ -721,6 +728,9 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 
 - golem-length は長さの型 `Sp`、単位の変換、長さと十進の数の表記を持ち、golem のどのパッケージにも依存しない（[docs/adr/0114](adr/0114-sp-in-a-length-package.md)）。
 - golem-font は長さを持たず、位置と寸法をフォントの単位で返すので、golem-length に依存しない。
+- golem-markdown は、Markdown の出力（[root ADR 0606](adr/0606-markdown-output-target.md)）と取り込み（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)）を持つ。
+  取り込みは、ソフトな改行を空白にするかを文字クラスで決めるので、golem-unicode に依存する。
+  golem-cli は取り込みのコマンドだけを持ち、解析と変換は golem-markdown にある。
 - golem-unicode は base、containers、text だけに依存し、golem のどのパッケージにも依存しない（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
   UAX #29 の拡張書記素クラスタの分割（`Golem.Unicode.Grapheme`）と語の境界（`Golem.Unicode.Word`）、一般カテゴリが L か N かの判定（`Golem.Unicode.Category`）、JLReq の文字クラス（`Golem.Unicode.CharClass`）を持つ。
   ラテン文字のソートキーは `Golem.Unicode.Latin` が作り、golem-assemble が名前の並べ替えに使う（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
@@ -13161,6 +13171,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin fetch` | `plugins.lock` のとおりにプラグインを取得し、キャッシュする |
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
+| `golem import markdown INPUT --output OUTPUT` | Markdown を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
@@ -13389,6 +13400,96 @@ G07002 は、`[page]` の `bleed` に 0 より大きい長さを書くよう案�
 未対応または壊れた記法と文字コードの誤りでは入力ファイルと位置を報告する。
 変換を終えた原稿だけを出力先に置く。
 出力先が既にある場合はエラーにする。
+
+### golem import markdown
+
+`golem import markdown INPUT --output OUTPUT` は、Markdown を UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)）。
+INPUT が `-` なら標準入力から読み、OUTPUT が `-` なら標準出力に書く。
+出力先のファイルが既にあれば、`golem import aozora` と同じくエラーにして終了コード 1 とし、そのファイルを変えない。
+変換は、警告を出しても最後まで行う。
+diagnostics は、出力を書く前に、ほかのコマンドと同じく人が読む形で標準エラー出力に書く。
+エラーがあれば、出力を書かずに終了コード 1 とする。
+入力が UTF-8 でなければ、G10001 のエラーとする。
+
+Markdown は、CommonMark 0.31.2 と、GFM の表、取り消し線、タスクリスト、拡張の自動リンク、脚注の規則で読む。
+ブロックの解析は golem-markdown の `Golem.Markdown.Parse` に、インラインの解析は `Golem.Markdown.Inline` にある。
+どちらも Markdown の解析のライブラリを使わずに、cmark と cmark-gfm の手順に従って書いた。
+拡張の自動リンクは、`www.`、`http://`、`https://`、`ftp://` で始まるものと、電子メールのアドレスである。
+角括弧の中の文字は、拡張の自動リンクにしない。
+GFM のタグの制限（tagfilter）は、HTML を文字のまま置くので扱わない。
+golem-markdown のテストは、CommonMark 0.31.2 の仕様の 652 の例と、GFM 0.29 の仕様の拡張の 23 の例を、テストの中の HTML の出力で照らす。
+CommonMark の例のうち、拡張の自動リンクが結果を変える 5 つ（602、606、608、611、612）は、cmark-gfm の拡張を有効にしたときの HTML と照らす。
+
+変換は、次の表のとおりである。
+ブロックのあいだには空行を一つ置く。
+
+| Markdown | Golem |
+| --- | --- |
+| ATX と Setext の見出し | 同じ階層の `#`。見出しの中の強制改行は、ソフトな改行として扱う |
+| 段落 | 一行の段落。ソフトな改行は、前と後の字がどちらも欧文（`CharClass` が `Western` か `Phonetic`）なら空白一つに、それ以外なら何も無しにしてつなぐ |
+| 強制改行 | 行末の `\`。散文スロットの中（強調やリンクの文字など）の強制改行は、Golem が強制改行を段落の最上位にだけ許すので（G02056）、ソフトな改行として扱う |
+| 強調（`*`、`_`） | `[italic: ]` |
+| 強い強調（`**`、`__`） | `[strong: ]` |
+| コードスパン | `[code: ]` |
+| フェンスと字下げのコードブロック | ```` ``` ```` と情報文字列の最初の語。最初の語が Golem の言語の名前（英数字、`_`、`+`、`-`）に合わなければ、言語を付けない |
+| リンク（インラインと参照） | `[link "URL": 文字]`。リンクのタイトルは落とす |
+| 自動リンク | `[link "URL"]` |
+| 段落に一つだけ置いた画像（引用と脚注の中を除く） | `@figure パス alt="代替テキスト"` |
+| そのほかの画像（文の中、見出し、表のセル、リンクの文字、引用と脚注の中の画像） | 代替テキストの文字と G10003 |
+| 箇条書き | `- `。入れ子は 2 つの空白 |
+| 番号付きのリスト | `+ `。最初の番号が 1 でなければ、最初の項目の前に `@number N` |
+| 項目の中の二つめ以降のブロック | 空行の後に、項目の深さで下げて置く |
+| 最初のブロックが、段落でも HTML のブロックでもない項目（空の項目、リストや見出しで始まる項目）と、図版になる画像だけの段落で始まる項目 | 印の行に、エスケープした空白（`\ `）を置き、そのブロックを二つめ以降のブロックと同じく下げて置く |
+| タスクリスト | 項目の先頭の `☐ ` と `☑ ` |
+| 引用 | 中の段落ごとに、直前に `@style quote` を置く |
+| 引用の中の段落でないブロック | 引用でないブロックとして置き、G10005 |
+| 入れ子の引用 | 一段の引用として置き、G10006 |
+| 表 | `\|` の表。区切りの行の揃えは保つ。セルの中の強制改行は、ソフトな改行として扱う |
+| 主題の区切り（`***`、`---`、`___`） | `---` |
+| 脚注の参照と定義 | 参照の位置に `[note fn-K]`、ファイルの末尾に `@note fn-K` と、2 つの空白で下げた本体の段落 |
+| 脚注の定義の中の段落でないブロック | 落とし、G10008 |
+| どこからも参照されない脚注の定義、同じラベルの二つめ以降の定義 | 落とし、G10009 |
+| 同じ脚注の二つめ以降の参照 | 落とし、G10010 |
+| 取り消し線 | 中身だけと G10002 |
+| `<ruby>親文字<rt>読み</rt></ruby>`（`<rp>` を含んでよい） | `[ruby 読み: 親文字]` |
+| そのほかのインラインの HTML | エスケープした文字のままと G10004。HTML の中の改行は空白にする |
+| HTML のブロック | 空行で区切った行の集まりごとに、行を強制改行でつないだ段落と、ブロックに一つの G10004 |
+| 文字参照（`&amp;` など） | その文字 |
+
+脚注の番号 K は、本文から参照される定義に、定義の現れた順に 1 から振る。
+脚注の定義の中の参照も、本文から参照される定義の中にあれば、参照として数える。
+定義の無いラベルの参照（`[^a]`）は、脚注の参照ではなく文字として読む。
+
+Markdown の文字から作った本文は、Golem の記法として読まれないように次のとおりエスケープする。
+
+- `\` は `\\`、`[` は `\[` にする。
+- `%` の次に `%` が続くときは、前の `%` の前に `\` を置く（`%%` は `\%%`、`%%%` は `\%\%%`）。
+- 散文スロットの中（`[strong: ]` の中身、`[link]` の文字など）では、`]` と `|` の前に `\` を置く。表のセルの中では、`|` の前に `\` を置く。
+- 行頭が `#`、`-`、`+`、`=`、`@`、`|` のときは、その前に `\` を置く。行がちょうど `---` のときは `\---` に、ちょうど `:::` のときは `\:::` にする。行頭が ```` ``` ```` のときは、最初の `` ` `` の前に `\` を置く。
+- 行末の `\` は、強制改行と区別するために `\\` にする。
+- 行とスロットとセルの始まりと終わりの空白とタブは、Golem が読み飛ばすので、その前に `\` を置く。
+
+引数は、Golem の語（空白や `]`、`:`、`|`、`=`、`[`、`"`、`\`、`%` を含まない文字の列）として書けるときは引用符を付けずに書き、書けないときは文字列リテラルにする。
+ルビの読みと図版のパスがこれに当たる。
+リンクの URL と図版の `alt` は、いつも文字列リテラルにする。
+文字列リテラルの中では、`\`、`"`、`]`、`|` の前に `\` を置き、改行を空白にする。
+コードブロックの中身はエスケープしない。
+ただし、中身に ```` ``` ```` で始まる行があると Golem のコードブロックを閉じてしまうので、その行の前に空白を一つ足し、G10007 とする。
+
+警告は、起きた箇所ごとに一つ出し、Markdown の要素の始まりの行と列を指す。
+同じ入力からは、同じバイト列の原稿と同じ diagnostics が出る。
+変換した原稿を golem-parser で読むと、構文の段階（G01）の diagnostics は出ない。
+これは、golem-cli のテストが、Hedgehog で作った Markdown と ADR の境界の入力で確かめる。
+同じテストは、空白を除いた文字と、段落、見出し、項目、セル、コードブロックの数が、Markdown と変換した原稿で等しいことも、脚注とルビを含まない入力で確かめる。
+数えるときは、変換の表のとおりに読み替える。
+図版になる画像だけの段落は段落に数えず、HTML のブロックは空行で区切った行の集まりごとに一つの段落と数え、項目の印の行のエスケープした空白だけの段落は数えない。
+脚注とルビの変換は、golem-markdown のテストが変換の結果の原稿と diagnostics で確かめる。
+変換で落とす要素を含まない [root ADR 0606](adr/0606-markdown-output-target.md) の Markdown を変換し、それを Markdown にしてまた変換すると、一度目と同じ原稿になる。
+これは、golem-driver のテストが確かめる。
+
+フロントマター、数式、定義リスト、Wiki リンク、Markdown の外のルビの記法（`｜漢字《かんじ》`）は読まない。
+ファイルの先頭の `---` は、CommonMark の規則のとおりに主題の区切りか Setext の見出しとして読む。
+`@style quote` の段落スタイルは `style.toml` に足さないので、定義の無いプロジェクトでは `golem check` が未定義の段落スタイルを報告する。
 
 ### golem inspect
 
