@@ -1,5 +1,6 @@
 module Main (main) where
 
+import BundledSpec (bundledTests)
 import Data.List (sort, tails)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -18,7 +19,8 @@ tests =
     [ -- documentText is docs/diagnostics.md byte for byte (golem-driver's
       -- DiagnosticsSpec checks it), and needs no file on wasm32
       testCase "root ADR 0600 I3: docs/diagnostics.md has one G08126 and one G08128, each with its ADRs" $
-        map (rootAdrsOf documentText) ["G08126", "G08128"] @?= [[["0591", "0592"]], [["0598"]]]
+        map (rootAdrsOf documentText) ["G08126", "G08128"] @?= [[["0591", "0592"]], [["0598"]]],
+      bundledTests
     ]
 
 {- | For each section headed @## CODE@, the numbers of the root ADRs that its

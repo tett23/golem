@@ -60,7 +60,7 @@ build() {
   printf 'exit %s  %s\n' "$code" "$name"
 }
 
-for project in "$ROOT/scripts/determinism" "$ROOT/examples/driver/sample" "$ROOT/examples/driver/functions" "$ROOT/examples/driver/emet-samples"; do
+for project in "$ROOT/scripts/determinism" "$ROOT/examples/driver/sample" "$ROOT/examples/driver/functions" "$ROOT/examples/driver/emet-samples" "$ROOT/examples/driver/bundled"; do
   build "$(basename "$project")" "$project" --target html --target epub --target text
   rm -rf "$project/build"
 done
@@ -87,6 +87,10 @@ done
 # docs/adr/0071)
 cp -R "$ROOT/scripts/env-determinism/diagnostics" "$WORK/diagnostics"
 build diagnostics "$WORK/diagnostics"
+# the commands that bundled Emet implements, each with a diagnostic (root
+# ADR 0611)
+cp -R "$ROOT/modules/golem-driver/test/fixtures/bundled-diagnostics" "$WORK/bundled-diagnostics"
+build bundled-diagnostics "$WORK/bundled-diagnostics" --target html --target epub --target text
 # the manuals (docs/adr/0022, docs/adr/0024)
 [ "$MANUALS_TOO" = 1 ] || exit 0
 GOLEM=$GOLEM sh "$ROOT/scripts/manual/build.sh" manual manual-dev

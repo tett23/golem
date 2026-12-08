@@ -34,13 +34,13 @@ library
                     Golem.Evaluate.Explain
                     Golem.Evaluate.Explain.Catalog
                     Golem.Evaluate.Explain.Embedded
+                    Golem.Evaluate.Bundled
                     Golem.Evaluate.Functions
                     Golem.Evaluate.Lint
                     Golem.Evaluate.Plugins
                     Golem.Evaluate.TitleFormats
                     Golem.Evaluate.Verse
-  other-modules:    Golem.Evaluate.Bundled
-                    Golem.Evaluate.ProjectVars
+  other-modules:    Golem.Evaluate.ProjectVars
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
@@ -75,9 +75,16 @@ test-suite golem-evaluate-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
+  other-modules:    BundledSpec
   build-depends:
     , base
+    , containers
+    , golem-doc
+    , golem-eval
     , golem-evaluate
+    , golem-parser
+    , golem-project
+    , golem-syntax
     , golem-test-support
     , text
     , tasty          >=1.4 && <1.6

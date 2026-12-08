@@ -1,0 +1,16 @@
+% the commands that the bundled Emet implements (root ADR 0611), each with a diagnostic
+@import values.gm { missing }
+
+@set title = unknown
+
+@lang en_US!
+  English text.
+
+@table absent.tsv
+
+本文に注を付けます[note none]。
+
+@note one
+  定義だけの注。
+
+@frame side untitled
