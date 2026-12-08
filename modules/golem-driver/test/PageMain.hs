@@ -3,6 +3,7 @@ module Main (main) where
 import AdjustOrderSpec (adjustOrderTests)
 import AlignSpaceSpec (alignSpaceTests)
 import AroundBlocksSpec (aroundBlocksTests)
+import AroundGapSpec (aroundGapTests)
 import BoxesSpec (boxesTests)
 import CaptionSidenoteIndentSpec (captionSidenoteIndentTests)
 import CaptionSidenoteParagraphsSpec (captionSidenoteParagraphsTests)
@@ -107,6 +108,7 @@ tests =
       testGroup "root ADR 0491: fill and distribute" fillDistributeTests,
       testGroup "drop caps (root ADR 0465)" dropCapsTests,
       testGroup "blocks around the frames of wrap around (root ADR 0456)" aroundBlocksTests,
+      testGroup "the gap around the frames of wrap around (root ADR 0625)" aroundGapTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
       pageStartsTests,
       pageMapTests,

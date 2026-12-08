@@ -1,6 +1,6 @@
 # ADR 0625: 回り込むフレームと本文のあいだに空きを置く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

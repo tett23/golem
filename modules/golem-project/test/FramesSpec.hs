@@ -4,7 +4,7 @@ module FramesSpec (tests) where
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Length (Sp (..))
+import Golem.Length (Sp (..), Unit (..), toSp)
 import Golem.Project.PathData (Path (..), Segment (..), SubPath (..))
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Types (Dim (..), FrameDef (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), MasterDef (..), Style (..), frameShape)
@@ -84,5 +84,14 @@ tests =
         $ \keys -> codes (facing ("[frames.a]\n" <> keys)) @?= [DiagnosticCode "G03006"],
       testCase "root ADR 0438: the name of a frame is a style name, and its paragraph style must be there" $ do
         codes (facing ("[frames.Bad]\n" <> rect)) @?= [DiagnosticCode "G03006"]
-        length (codes (facing ("[frames.a]\n" <> rect <> "paragraph-style = \"none-such\"\n"))) @?= 1
+        length (codes (facing ("[frames.a]\n" <> rect <> "paragraph-style = \"none-such\"\n"))) @?= 1,
+      testCase "root ADR 0625 I1: a frame reads wrap-gap in the units of [figures], 1zw by default, and a negative one is G03006 alone" $ do
+        let gapOf keys = frWrapGap <$> Map.lookup "a" (framesOf (facing ("[frames.a]\n" <> rect <> keys)))
+        gapOf "" @?= Just (Zw 1)
+        gapOf "wrap-gap = \"2zw\"\n" @?= Just (Zw 2)
+        gapOf "wrap-gap = \"0\"\n" @?= Just (Abs 0)
+        gapOf "wrap-gap = \"3mm\"\nwrap = \"none\"\n" @?= Just (Abs (toSp Mm 3))
+        forM_ ["\"-1zw\"", "\"-2mm\""] $ \v -> do
+          codes (facing ("[frames.a]\n" <> rect <> "wrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03006"]
+          codes (facing ("[figures]\nwrap-gap = " <> v <> "\n")) @?= [DiagnosticCode "G03006"]
     ]

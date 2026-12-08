@@ -184,6 +184,8 @@ styleSchema =
           ("paragraph-style", ref ParaStyles),
           ("writing-mode", enum writingModeValues),
           ("wrap", enum ["none", "around"]),
+          -- the gap around a frame of wrap around (root ADR 0625)
+          ("wrap-gap", dim),
           ("text", str),
           ("line-style", ref LineStyles),
           -- the image of a frame a master page puts, and how it is fitted (root ADR 0527)
