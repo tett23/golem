@@ -326,7 +326,7 @@ silence-info = ["G07047"]
 
 `.emet` で、定義していない名前、型、型変数、コンストラクタ、組み込みのモジュール、レコードの欄を参照した。
 シグネチャだけがあって等式のない関数と束縛も、このコードとする。
-`import` の後に、Golem のライブラリのモジュール（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`）でない名前を書いたときも、このコードとする（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+`import` の後に、Golem のライブラリのモジュール（`Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting`）でない名前を書いたときも、このコードとする（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 位置はその名前である。
 
 - メッセージ: `未定義の名前 <名前> です`（型、コンストラクタ、モジュール、欄も同じ形）、`関数 <名前> の等式がありません`、`取り込めるモジュール <名前> はありません`
@@ -434,7 +434,7 @@ silence-info = ["G07047"]
 
 `.emet` の一つのファイルで、型、コンストラクタ、関数のシグネチャ、`where` の束縛のシグネチャ、レコードの欄、一つのパターンの中の変数を二度定義した。
 組み込みの型、コンストラクタ、関数、モジュールの名前と重なる定義と、`where` の束縛と同じ名前のパターンの変数も、このコードとする。
-Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`）と、[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) のために空けた `Setting` も、そのファイルが取り込むかどうかによらず、このコードとする。
+Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`、`Setting`）も、そのファイルが取り込むかどうかによらず、このコードとする。
 位置は二度めの定義である。
 
 - メッセージ: `型 <名前> を二度定義しています`、`型 <名前> は組み込みのモジュールの名前と重なります`、`変数 <名前> を一つのパターンに二度書いています`、`変数 <名前> は where の束縛と同じ名前です` など
@@ -592,7 +592,7 @@ Golem のライブラリのモジュールを取り込んでいません
 ### 意味
 
 `.emet` で、Golem のライブラリのモジュールの修飾名（`Inline.text`、`Block.Paragraph`、`Layout.Drawing`、`File.read`）か型の別名（`Inlines`、`Blocks`）を、そのモジュールを `import` で取り込まずに書いた（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
-Golem のライブラリは `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File` で、取り込んだファイルでだけ見える。
+Golem のライブラリは `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting` で、取り込んだファイルでだけ見える。
 値の位置、型の位置、コンストラクタとパターンの位置のどれでも、書いた箇所ごとに一つ出す。
 位置はその修飾名か別名で、パターンや型の適用の引数を含めない。
 
@@ -824,12 +824,14 @@ Golem に同梱した組み込み命令の中から呼んだコマンドと、�
 ### 意味
 
 `.emet` のシグネチャの要求の列に、要求の一覧にない種類を書いた。
-v1 の要求の種類は `file` と `command` の二つである（`command` は [root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+利用者の要求の種類は `file`、`command`、`setting` の三つである（`command` は [root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)、`setting` は [root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+同梱の命令のエフェクト `bindings` と `context` も、利用者の `.emet` ではこのコードになる。
+`setting` の名前の誤りは [E05111](#e05111) である。
 一つのシグネチャの知らない種類は、すべて一つの diagnostic に並べ、使える種類の一覧を添える。
 位置は、知らない種類の最初の要求である。
 `manifest.toml` の `[functions.requires]` に知らない種類のキーを書いたときは [G03101](#g03101) である。
 
-- メッセージ: `知らない要求の種類です: <種類>、…（使える種類: file、command）`
+- メッセージ: `知らない要求の種類です: <種類>、…（使える種類: file、command、setting）`
 - 段階とモジュール: Emet の型の検査（golem-emet の `Golem.Emet.Check`）
 - ADR: [docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)
 
@@ -883,7 +885,7 @@ v1 の要求の種類は `file` と `command` の二つである（`command` は
 ### 意味
 
 一つの要求の列に、同じ要求を二度書いた。
-要求の列は集合であり、二つの要求は種類とパスがどちらも等しいときに同じである。
+要求の列は集合であり、二つの要求は種類と引数（`file` のパス、`setting` の名前）がどちらも等しいときに同じである。
 パスは正規化してから比べるので、`data/./a.tsv` と `data/a.tsv` は同じ要求である。
 位置は後の要求である。
 
@@ -1122,6 +1124,35 @@ Golem が同梱する組み込み命令の要求を、登録先の処理段階�
 
 `Inline.call` は `pub filter` の関数か、そこから呼ぶ関数でだけ使う。
 `.gm` から呼ぶ関数でほかのコマンドの結果が要るときは、原稿にそのコマンドを書く。
+
+## E05111
+
+知らない設定の名前です
+
+- 重大度: エラー
+- 状態: 使用中
+
+### 意味
+
+`.emet` のシグネチャの要求 `setting` に、読める設定の名前でないものを書いた。
+読める設定は、プラグインに渡す本の文脈と同じ `writing-mode` と `vertical-numbers` の二つである。
+位置はシグネチャのその要求で、知らない名前が二つあれば、要求ごとに一つずつ出す。
+種類 `setting` は分かっているので、[E05100](#e05100) は出さない。
+名前が一つでない `<setting>` と `<setting "a" "b">` は E02101 である。
+
+- メッセージ: `知らない設定の名前です: <名前>（読める設定: vertical-numbers、writing-mode）`
+- 段階とモジュール: Emet の型の検査（golem-emet の `Golem.Emet.Check`）
+- ADR: [root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)
+
+### 主な原因
+
+- `setting "writing_mode"` のように、名前の綴りを誤った。
+- `setting "language"` のように、`setting` で読めない設定を読もうとした。
+
+### 直し方
+
+名前を `writing-mode` か `vertical-numbers` に直す。
+ほかの設定に依る値は、関数の引数で渡す。
 
 ## E06100
 

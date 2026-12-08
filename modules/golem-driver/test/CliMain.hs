@@ -23,6 +23,7 @@ import NewPlanSpec (newPlanTests)
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import SecuritySpec
+import SettingSpec (settingTests)
 import SourcePositionSpec (sourcePositionTests)
 import Test.Tasty
 import UnwritableNumbersSpec (unwritableNumbersTests)
@@ -66,6 +67,7 @@ tests =
         functionLibraryTests,
         testGroup "output and layout diagnostic codes (golem-driver ADR 0016)" outputDiagnosticTests,
         securityTests,
+        settingTests,
         exceptionsTests
       ]
         <> newTests

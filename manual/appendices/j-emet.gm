@@ -288,7 +288,7 @@ import "functions/numbers.emet"
 @nonumber
 ### Golem のライブラリを使う
 
-本文の要素、図版、ファイルの読み込みのような Golem に固有の関数と型は、Golem のライブラリにまとまっています。
+本文の要素、図版、ファイルの読み込み、本の設定のような Golem に固有の関数と型は、Golem のライブラリにまとまっています。
 Golem のライブラリのモジュールは、使うファイルの先頭に [code: import Golem.モジュール名] を書いて取り込みます。
 
 ```haskell
@@ -302,6 +302,7 @@ import Golem.Block
 | [code: import Golem.Block] | [code: Block.paragraph] などの [code: Block.] で始まる名前と、型の [code: Blocks] |
 | [code: import Golem.Layout] | [code: Layout.Drawing] などの [code: Layout.] で始まる名前 |
 | [code: import Golem.File] | [code: File.read] |
+| [code: import Golem.Setting] | [code: Setting.writingMode] などの [code: Setting.] で始まる名前 |
 
 取り込まずに使うと、使った箇所ごとにエラー（E02110）になります。
 [code: List]、[code: String]、[code: Symbol] のモジュールは言語に備わったもので、取り込まずに使えます。
@@ -457,12 +458,56 @@ filter = "drop-empty"
 [code: pub filter] と [code: pub book] は別の種類なので、[code: \[\[filters\]\]] に本のフィルタを、[code: \[\[book-filters\]\]] にフィルタを書くと、エラー（G03001）になります。
 
 @nonumber
+## 本の設定を読む
+
+関数は、本の書字方向と、縦組みの数の表記を読めます。
+読む設定は、ファイルと同じく要求としてシグネチャに書きます。
+次のフィルタは、縦組みの本では漢数字を、横組みの本では算用数字を、本文の末尾に足します。
+
+```haskell
+import Golem.Inline
+import Golem.Block
+import Golem.Setting
+
+pub filter "numerals" numerals :: Blocks -> <setting "writing-mode"> Blocks
+numerals bs = bs ++ Block.paragraph (Inline.text (digits 123))
+
+digits :: Nat -> <setting "writing-mode"> String
+digits n = case Setting.writingMode of {
+  Setting.Vertical -> String.map kanji (String.fromNat n)
+  Setting.Horizontal -> String.fromNat n
+}
+
+kanji :: Char -> Char
+kanji '1' = '一'
+kanji '2' = '二'
+kanji '3' = '三'
+kanji c = c
+```
+
+要求 [code: setting] には、読む設定の名前を文字列で一つ書きます。[index reading=せってい: 設定]
+名前は、書字方向の [code: writing-mode] と、縦組みの数の表記の [code: vertical-numbers] の二つです。
+ほかの名前を書くと、エラー（E05111）になります。
+[code: import Golem.Setting] を書いたファイルでは、値を次の二つで読みます。
+
+| 値 | 型 | とりうる値 |
+|:---|:---|:---|
+| [code: Setting.writingMode] | [code: Setting.WritingMode] | [code: Setting.Horizontal]、[code: Setting.Vertical] |
+| [code: Setting.verticalNumbers] | [code: Setting.VerticalNumbers] | [code: Setting.Kanji]、[code: Setting.KanjiDigits]、[code: Setting.Tcy]、[code: Setting.Auto]、[code: Setting.AutoDigits] |
+
+値は [code: style.toml] の [code: \[page\]] の [code: writing-mode] と、[code: \[numbers\]] の [code: vertical] で決まり、プラグインが受け取る本の文脈と同じです。
+書いていなければ、横組みと漢数字（[code: Setting.Horizontal] と [code: Setting.Kanji]）です。
+本の全体で一つに決まるので、どの章のどこから呼んでも同じ値です。
+ファイルと違い、[code: manifest.toml] の [code: \[functions.requires\]] には書きません。
+[code: golem svg] で図版を書き出すときは [code: --style] のファイルの値を、[code: golem repl emet] では横組みと漢数字を読みます。
+
+@nonumber
 ## 関数にできないこと
 
 関数は、同じ引数からは必ず同じ結果を返します。
 組むたびに結果が変わらないように、関数にできることを限っています。
 
-- [code: manifest.toml] の [code: \[functions.requires\]] に並べたファイルのほかは、読めません。ネットワーク、今日の日付、ほかのプログラムにも触れられません。
+- [code: manifest.toml] の [code: \[functions.requires\]] に並べたファイルと、本の書字方向と数の表記（[code: setting]）のほかは、読めません。ネットワーク、今日の日付、ほかのプログラムにも触れられません。
 - 原稿の [code: @set] の変数と [code: manifest.toml] の [code: \[vars\]] は、関数の中から直に読めません。[code: vars.prices] のような値を、原稿から引数として渡します。
 - 関数を呼ぶのは、ページを組む前です。ページ番号の値は読めません。ページを指す相互参照の要素を返すことはできます。
 - ブロックコマンドの関数は、見出し、目次や索引の位置、改ページ、行アキを作れません。作るとエラー（E06104）になります。
@@ -485,7 +530,7 @@ filter = "drop-empty"
 | E02100 から E02108 | 名前と型の誤り |
 | E03100 から E03102 | 場合分けの漏れと、選ばれない場合分け |
 | E04100 から E04103 | 計算の手数と深さの上限、自分の値を求める [code: where]、関数が返した値の大きさの上限 |
-| E05100 から E05108 | 要求とファイルの読み込み |
+| E05100 から E05108、E05111 | 要求とファイルの読み込み、本の設定の名前 |
 | E06100 から E06106 | 原稿から呼ぶ関数の宣言と、関数が返した本文の要素 |
 | E06130 から E06134 | 組み込みのコマンドを実装する同梱の [code: .emet] の誤り（Golem の誤り） |
 | E07100 から E07102 | 使われていない宣言（[code: golem lint] とエディタだけが出す） |

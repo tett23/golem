@@ -20,6 +20,7 @@ import InheritSpec (inheritTests)
 import LanguageSpec (languageTests)
 import LintSpec (lintTests)
 import RequirementSpec (requirementTests)
+import SettingSpec (settingTests)
 import SpanSpec (spanTests)
 import SpreadSpec (spreadTests)
 import Support qualified as S
@@ -101,6 +102,7 @@ tests =
           Right nodes -> assertFailure (show nodes),
       languageTests,
       requirementTests,
+      settingTests,
       spanTests,
       spreadTests,
       bookTests,

@@ -1,6 +1,6 @@
 # ADR 0610: 文書の全体を書き換える Emet の本のフィルタ
 
-Status: accepted
+Status: superseded [{"part":"実装すること","by":[],"kind":"note","note":"golem-lsp の .emet の補完は、種類の語（inline、block、filter、fn）をまだどれも出していないので、book も足さなかった。代わりに、pub book の名前を変えたときに manifest.toml の [[book-filters]] の filter の値を書き換えることと、.emet のファイルの名前を変えたときに [[book-filters]] の function のパスを追うことを足した"}]
 
 ## 文脈
 

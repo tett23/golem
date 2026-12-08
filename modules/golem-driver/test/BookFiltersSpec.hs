@@ -351,7 +351,29 @@ bookFiltersTests =
         withBook [("a.gm", "一の章。\n")] [("b.emet", emet), ("data/x.tsv", "語\tご\n")] ("[functions.requires]\nfile = [\"data/x.tsv\"]\n\n[[filters]]\nfunction = \"b.emet\"\nfilter = \"read\"\nfiles = [\"a.gm\"]\n\n" <> bookItems ["read"]) $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= []
-          texts (bookBlocks e "a.gm") @?= [["一の章。"], ["ファイル:語\tご\n"], ["本:語\tご\n"]],
+          texts (bookBlocks e "a.gm") @?= [["一の章。"], ["ファイル:語\tご\n"], ["本:語\tご\n"]]
+        -- the setting of the book (root ADR 0614) is the same in S0 and in the book filters
+        let modes =
+              T.unlines
+                [ header <> "import Golem.Setting",
+                  "pub book \"mode\" bookMode :: List Blocks -> <setting \"writing-mode\"> List Blocks",
+                  "bookMode bs = List.map (withText (\"本:\" ++ modeText)) bs",
+                  "pub filter \"mode\" fileMode :: Blocks -> <setting \"writing-mode\"> Blocks",
+                  "fileMode bs = withText (\"ファイル:\" ++ modeText) bs",
+                  "modeText :: <setting \"writing-mode\"> String",
+                  "modeText = case Setting.writingMode of {",
+                  "  Setting.Vertical -> \"v\"",
+                  "  Setting.Horizontal -> \"h\"",
+                  "}",
+                  "withText :: String -> Blocks -> Blocks",
+                  "withText s b = b ++ Block.paragraph (Inline.text s)"
+                ]
+        forM_ [("", "h"), ("[page]\nsize = \"A5\"\nwriting-mode = \"vertical\"\n", "v")] $ \(style, mode) ->
+          withBook [("a.gm", "一の章。\n")] [("b.emet", modes)] ("[[filters]]\nfunction = \"b.emet\"\nfilter = \"mode\"\nfiles = [\"a.gm\"]\n\n" <> bookItems ["mode"]) $ \tmp -> do
+            TIO.appendFile (tmp </> "style.toml") style
+            e <- evaluated tmp
+            codesIn e @?= []
+            texts (bookBlocks e "a.gm") @?= [["一の章。"], ["ファイル:" <> mode], ["本:" <> mode]],
       testCase "root ADR 0610 A1: a book filter adds the terms of every chapter to the end of the last one" $
         withFixture $ \tmp -> do
           ls <- pdfLines tmp

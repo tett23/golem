@@ -61,7 +61,7 @@ ADR の読み方の規則（偽の枝はどの式でもよい）に従った。
 - レコードは、位置で作る（`Book "題" 2020`）ほか、欄の名前で作れる（`Book { title = "題", year = 2020 }`）。名前で作るときは、すべての欄を一度ずつ書く。欄はパターンで取り出す。
 - 型の別名は `pub type` で公開できる。
 - `where` の束縛と同じ名前のパターンの変数は、E02104 とする。どちらを指すかを読み手に推測させないためである。
-- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`）、`Setting`（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md) のために空けてある名前）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+- 組み込みの型（`Nat`、`String`、`Inlines`、`Blocks`、`Varargs` など）、組み込みのモジュール（`List`、`String`、`Symbol`、`Inline`、`Block`、`Layout`、`File`、`Setting`）、組み込みのコンストラクタと同じ名前の型とコンストラクタ、組み込みの関数 `div` と同じ名前の関数は、E02104 とする。Golem のライブラリのモジュールの修飾の語（`Inline`、`Block`、`Layout`、`File`、`Setting`）は、そのファイルが取り込むかどうかによらず E02104 とする（[root ADR 0616](../adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 
 ## .gm から使う関数の宣言
 
@@ -136,7 +136,7 @@ Golem のライブラリは Golem に固有の API で、使うファイルが `
 | 分け | 中身 | 見え方 |
 | --- | --- | --- |
 | 言語の核 | モジュール `List`、`String`、`Symbol`、組み込みの型、コンストラクタ `True`、`False`、`Nothing`、`Just`、関数 `div`、型の別名 `Varargs` | どのファイルでも見える |
-| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File` | 取り込んだファイルでだけ見える |
+| Golem のライブラリ | `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.File`、`Golem.Setting` | 取り込んだファイルでだけ見える |
 
 ### Golem のライブラリの取り込み
 
@@ -319,6 +319,22 @@ Golem のライブラリのモジュール `File` は `File.read` だけを持�
 `File.read` の型は引数の文字列のリテラルで決まるので、検査器が特別に扱う（「要求」の節）。
 `File` は組み込みのモジュールの名前なので、取り込むかどうかによらず、利用者の型とコンストラクタの名前に使えない（E02104）。
 
+Golem のライブラリのモジュール `Setting` は、本の設定を読む型と値を持つ（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+
+```haskell
+pub data WritingMode = Horizontal | Vertical
+pub data VerticalNumbers = Kanji | KanjiDigits | Tcy | Auto | AutoDigits
+pub writingMode :: <setting "writing-mode"> WritingMode
+pub verticalNumbers :: <setting "vertical-numbers"> VerticalNumbers
+```
+
+`writingMode` と `verticalNumbers` は引数の無いプリミティブで、参照したときに要求が生じる。
+評価器は、参照した位置で、ハンドラの欄 `handleSettings`（`BookSettings`）の値を、`-` で区切った語の頭を大文字にしてつないだコンストラクタにして返す（`kanji-digits` は `KanjiDigits`）。
+欄は `Handlers` の必須の欄で、値の無いハンドラは作れない。
+`noHandlers` と REPL の評価は、組み込みの既定 `defaultBookSettings`（`horizontal` と `kanji`）を持つ。
+golem-evaluate は、`golem build`、`golem check`、LSP では `style.toml` から、`golem svg` では `--style` のファイルか組み込みの設定から、プラグインの本の文脈（`hostContext`）と同じ値を作って渡す。
+同梱の命令は、`setting` を要求できない（`permits` が拒む）。
+
 ### diagnostic を出す組み込み
 
 文字列を受けて一つの決まったコードの diagnostic を出し、評価を止めない組み込みの関数は、次の五つである。
@@ -361,8 +377,11 @@ Golem のライブラリのモジュール `File` は `File.read` だけを持�
 - パスは `Golem.Emet.Path` で字面のまま正規化し、絶対パス、URL、ルートの外は G03003 とする。シンボリックリンクの解決は、ファイルを読む golem-driver が行う。
 - 一つの列の同じ要求は E05102、大文字と小文字だけが違う二つのパスは G03004 とする。
 - `command` は引数を取らない。引数を書いたもの（`<command "a">`）は E02101 とする。
+- `setting` は名前を文字列で一つ取る。名前が一つでない（`<setting>`、`<setting "a" "b">`）ものは E02101 とする。名前が `writing-mode` と `vertical-numbers` のどちらでもなければ、要求ごとにその位置に E05111「知らない設定の名前です: <名前>（読める設定: vertical-numbers、writing-mode）」を出し、E05100 は出さない。名前の誤った要求は、列に入れない。
 
-要求の種類は `file` と `command` の二つである。
+要求の種類は `file`、`command`、`setting` の三つである。
+`setting` は本の設定を読む要求で（[root ADR 0614](../adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）、二つの要求は種類と名前がどちらも等しいときに同じである。
+`setting` は、関数の種類の語によらずどの関数も持てる。
 `command` は `Inline.call` の要求で、ハンドラはフィルタを当てるときにだけ golem-driver が渡す（[root ADR 0608](../adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 `pub inline`、`pub block`、`pub fn` の関数の型が `command` を持つときは、E05110 をシグネチャのその要求の位置に出す。
 これらの関数は `.gm` から呼ばれ、そこには `command` のハンドラが無いためである。
@@ -391,6 +410,7 @@ E05108（情報）は、最上位の関数の本体の列が閉じていると�
 `Program` は、すべての `.emet` の最上位と `where` のシグネチャに書いた `file` の要求を、書いた位置とともに持つ（`programRequirements`）。
 golem-driver は、これを `manifest.toml` の `[functions.requires]` と突き合わせて E05104 を出す。
 `command` の要求は `programRequirements` に入れず、E05104 の対象にしない。
+名前の正しい `setting` の要求は、書いた位置とともに `programRequirements` に入れる。golem-evaluate は、これがあるときに `style.toml` を評価が読むファイルに加える。E05104 の対象は `file` だけである。
 
 ## 評価
 

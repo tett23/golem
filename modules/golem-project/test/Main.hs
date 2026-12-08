@@ -490,6 +490,20 @@ pdfScreenTableTests =
   where
     alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf-screen]\n" <> extra) (manifest ["\"a.gm\""]))
 
+-- | [targets.markdown] (root ADR 0606).
+markdownTableTests :: TestTree
+markdownTableTests =
+  testGroup
+    "[targets.markdown] (root ADR 0606)"
+    [ testCase "root ADR 0606 I5: [targets.markdown] declares the Markdown target, and its absence does not" $ do
+        fmap (tgMarkdown . manifestTargets) (alone "") @?= Right True
+        fmap (tgMarkdown . manifestTargets) (parseManifest (FileId 0) (manifest ["\"a.gm\""])) @?= Right False,
+      testCase "root ADR 0606: [targets.markdown] has no keys" $
+        codes (alone "variants = [\"horizontal\"]\n") @?= ["G03001"]
+    ]
+  where
+    alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.markdown]\n" <> extra) (manifest ["\"a.gm\""]))
+
 -- | A plugin in the project, declared with path (docs/adr/0109).
 pluginPathTests :: TestTree
 pluginPathTests =
@@ -1551,6 +1565,7 @@ tests =
       pluginPathTests,
       pdfConformanceTests,
       pdfScreenTableTests,
+      markdownTableTests,
       pageNumberingTests,
       indexStyleTests,
       hiddenFolioTests,

@@ -273,6 +273,8 @@ data Targets = Targets
     tgEpub :: !(Maybe (Maybe Text)),
     tgHtml :: !Bool,
     tgText :: ![TextVariant],
+    -- | [targets.markdown]: the Markdown target is declared (root ADR 0606)
+    tgMarkdown :: !Bool,
     -- | [targets.pdf] pdfa: the PDF/A the PDF declares (docs/adr ADR 0183)
     tgPdfA :: !(Maybe PdfAPart),
     -- | [targets.pdf] pdfua: the PDF/UA the PDF declares (docs/adr ADR 0183)
@@ -637,7 +639,7 @@ manifestCode = \case
   _ -> "G03001"
 
 defaultTargets :: Targets
-defaultTargets = Targets Nothing Nothing True [] Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric
+defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing Nothing Nothing WebFontsGeneric WebFontsGeneric
 
 instance FromValue Metadata where
   fromValue = parseTableFromValue $ do
@@ -749,12 +751,14 @@ instance FromValue Targets where
     epub <- optKey "epub"
     html <- optKey "html"
     txt <- optKey "text"
+    markdown <- optKey "markdown"
     pure
       Targets
         { tgPdf = fmap ptIsbn pdf,
           tgEpub = fmap isbnOf epub,
           tgHtml = isJust (html :: Maybe WebTable),
           tgText = maybe [] textVariants txt,
+          tgMarkdown = isJust (markdown :: Maybe MarkdownTable),
           tgPdfA = pdf >>= ptPdfA,
           tgPdfUa = pdf >>= ptPdfUa,
           tgPdfScreen = fmap screenPdfUa screen,
@@ -835,6 +839,12 @@ epubFonts (IsbnTable _ _ f) = f
 
 instance FromValue IsbnTable where
   fromValue = parseTableFromValue (IsbnTable <$> optKey "isbn" <*> optKey "page-map" <*> webFontsKey)
+
+-- | [targets.markdown]: a table without keys (root ADR 0606).
+data MarkdownTable = MarkdownTable
+
+instance FromValue MarkdownTable where
+  fromValue = parseTableFromValue (pure MarkdownTable)
 
 -- | [targets.html]: fonts alone (docs/adr/0423).
 newtype WebTable = WebTable {webTableFonts :: WebFonts}
@@ -1106,7 +1116,7 @@ parseManifest fid src = do
       loc = fromMaybe (mkSpan fid 0 0) (manifestValueSpan fid src ["metadata", "language"])
   unless (isLanguageTag tag) $
     Left [diagnostic "G03119" Error loc ("language を言語のタグの形で書きます: " <> tag)]
-  if tgHtml t || not (null (tgText t)) || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
+  if tgHtml t || not (null (tgText t)) || tgMarkdown t || isJust (tgPdf t) || isJust (tgPdfScreen t) || isJust (tgEpub t)
     then Right m
     else Left [diagnostic "G03001" Error (mkSpan fid 0 0) "出力ターゲットが一つもありません"]
 
